@@ -11,6 +11,7 @@ A packaged OC application ships one directory, ``runtime/``, described by a
       product/                OC product sources (product_sources selector)
       web/                    OC Web Workspace build
       omnigent-web/           Omnigent Workbench build
+      edge/caddy              HTTPS edge (Linux bundles; private-cloud placement only)
 
 During development the same contract is satisfied by a checkout: the current
 interpreter runs the core services and ``OC_NATIVE_OMNIGENT_PYTHON`` names an
@@ -50,6 +51,8 @@ class RuntimeBundle:
     web_root: Path | None
     omnigent_web_root: Path | None
     packaged: bool
+    #: The bundled HTTPS edge; only a private-cloud placement starts it.
+    edge_binary: Path | None = None
 
     def core_environment(self) -> dict[str, str]:
         return _python_environment(self.core_paths)
@@ -101,6 +104,7 @@ def load_bundle(root: Path) -> RuntimeBundle:
     omnigent = _directory(root / "envs" / "omnigent", "Omnigent environment")
     web = root / "web"
     omnigent_web = root / "omnigent-web"
+    edge = root / "edge" / ("caddy.exe" if os.name == "nt" else "caddy")
     return RuntimeBundle(
         release_id=release_id,
         official_home=official.rstrip("/"),
@@ -111,6 +115,7 @@ def load_bundle(root: Path) -> RuntimeBundle:
         web_root=web if (web / "index.html").is_file() else None,
         omnigent_web_root=omnigent_web if (omnigent_web / "index.html").is_file() else None,
         packaged=True,
+        edge_binary=edge if edge.is_file() else None,
     )
 
 
@@ -143,6 +148,7 @@ def development_bundle(checkout: Path | None = None) -> RuntimeBundle:
         core_paths.insert(0, checkout / "vendor" / "contexture")
     web = Path(os.environ.get("OC_NATIVE_WEB_ROOT", checkout / "frontend" / "web" / "dist"))
     omnigent_web = os.environ.get("OC_NATIVE_OMNIGENT_WEB_ROOT", "").strip()
+    edge = os.environ.get("OC_NATIVE_EDGE_BINARY", "").strip()
     return RuntimeBundle(
         release_id=os.environ.get("OC_NATIVE_RELEASE_ID") or _checkout_release_id(checkout),
         official_home=os.environ.get("OC_NATIVE_OFFICIAL_HOME", DEFAULT_OFFICIAL_HOME).rstrip("/"),
@@ -155,6 +161,7 @@ def development_bundle(checkout: Path | None = None) -> RuntimeBundle:
                            if omnigent_web and (Path(omnigent_web) / "index.html").is_file()
                            else None),
         packaged=False,
+        edge_binary=Path(edge) if edge and Path(edge).is_file() else None,
     )
 
 

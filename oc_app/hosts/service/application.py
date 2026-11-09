@@ -16,6 +16,7 @@ from oc_app.platform.http import BearerAuthenticator, send_json, web_request
 from oc_app.platform.http.browser import cross_site_rejection
 
 from .health import handle_liveness
+from .ratelimit import SignInRateLimit
 from .web import WebEdge
 
 
@@ -42,6 +43,8 @@ class ServiceHost:
     browser_origins: tuple[str, ...] = ()
     #: In-process Edge (Web Workspace + route allowlist) of a native Instance.
     web: WebEdge | None = None
+    #: Sign-in rate limit of a publicly reachable (private-cloud) Instance.
+    rate_limit: SignInRateLimit | None = None
 
     async def __call__(self, scope: dict, receive: Any, send: Any) -> None:
         scope_type = scope.get("type")
@@ -63,6 +66,11 @@ class ServiceHost:
 
         if await handle_liveness(scope, send):
             return
+        if self.rate_limit is not None:
+            wait = self.rate_limit.retry_after(scope)
+            if wait is not None:
+                await self.rate_limit.reject(send, wait)
+                return
         if self.web is not None and await self.web.try_handle(scope, receive, send):
             return
         rejected = cross_site_rejection(scope, self.browser_origins)

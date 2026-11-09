@@ -123,8 +123,14 @@ def create(
     handoff_public_key_b64: str | None = None,
     discover: Callable[[str], str] | None = None,
     instance_id: str | None = None,
+    public_host: str | None = None,
 ) -> dict[str, Any]:
-    """Establish this computer's OC (idempotent)."""
+    """Establish the OC on this machine (idempotent).
+
+    Without ``public_host`` it is a local placement, reachable only from this
+    computer.  With it (a server's public IP or a DNS name) it is a
+    private-cloud placement served over HTTPS by the bundled edge.
+    """
     root = root or native_state.default_root()
     bundle = bundle or resolve_bundle()
     official = (official_home or bundle.official_home).rstrip("/")
@@ -145,10 +151,14 @@ def create(
     blocking = [row for row in report["checks"] if row["status"] == "fail"]
     if blocking:
         raise NativeError("prerequisite_missing", blocking[0]["summary"])
+    if public_host is not None and bundle.edge_binary is None:
+        raise NativeError("edge_unavailable",
+                          "这个安装包不包含 HTTPS 入口组件，无法使用公网地址。")
     try:
         result = native_state.initialize(
             root, release_id=bundle.release_id, official_home=official,
             handoff_public_key_b64=handoff_public_key_b64, instance_id=instance_id,
+            public_host=public_host,
         )
     except native_state.NativeStateError as error:
         raise NativeError("instance_invalid", f"无法在这台电脑上建立 OC：{error}") from error
@@ -163,9 +173,16 @@ def create(
 def _specs(root: Path, bundle: RuntimeBundle):
     placement = native_state.load_placement(root)
     secrets = native_state.load_secrets(root)
-    return placement, service_module.build_services(
-        root, bundle, placement, secrets, prefect_port=native_state.free_port(),
-    )
+    try:
+        specs = service_module.build_services(
+            root, bundle, placement, secrets, prefect_port=native_state.free_port(),
+        )
+    except RuntimeError as error:
+        raise NativeError("edge_unavailable",
+                          "这个安装包不包含 HTTPS 入口组件，无法使用公网地址。") from error
+    if placement.public:
+        service_module.write_edge_config(root, placement)
+    return placement, specs
 
 
 def run(root: Path | None = None, *, bundle: RuntimeBundle | None = None) -> int:
@@ -209,13 +226,15 @@ def start(
     bundle = bundle or resolve_bundle()
     if not native_state.is_initialized(root):
         raise NativeError("not_installed", "这台电脑上还没有建立 OC。")
+    launched: subprocess.Popen | None = None
     if not is_running(_state_dir(root)):
         environment = service_module.maintenance_environment(root, bundle)
         if bundle.packaged is False:
             # A development checkout passes its bundle description through.
             for name in ("OC_NATIVE_OMNIGENT_PYTHON", "OC_NATIVE_CONTEXTURE_SOURCE",
                          "OC_NATIVE_WEB_ROOT", "OC_NATIVE_OMNIGENT_WEB_ROOT",
-                         "OC_NATIVE_OFFICIAL_HOME", "OC_NATIVE_RELEASE_ID"):
+                         "OC_NATIVE_OFFICIAL_HOME", "OC_NATIVE_RELEASE_ID",
+                         "OC_NATIVE_EDGE_BINARY", "OC_NATIVE_MIN_FREE_BYTES"):
                 if os.environ.get(name):
                     environment[name] = os.environ[name]
         else:
@@ -223,7 +242,7 @@ def start(
         cwd = bundle.core_paths[0] if bundle.packaged else Path(__file__).resolve().parents[2]
         log = open(_log_dir(root) / "supervisor.log", "ab")  # noqa: SIM115 - handed to child
         try:
-            subprocess.Popen(  # noqa: S603 - product-owned argv
+            launched = subprocess.Popen(  # noqa: S603 - product-owned argv
                 [str(bundle.python), "-m", "deployment.native", "run", "--root", str(root)],
                 cwd=str(cwd), env=environment, stdin=subprocess.DEVNULL,
                 stdout=log, stderr=subprocess.STDOUT, close_fds=True, **_detached_options(),
@@ -245,9 +264,21 @@ def start(
             raise NativeError("start_failed", current.get("error") or "OC 启动失败，详情已写入诊断日志。")
         if seen_running and not current["live"]:
             raise NativeError("start_failed", "OC 启动后意外退出，详情已写入诊断日志。")
+        if launched is not None and not current["live"] and launched.poll() is not None:
+            # The supervisor refused to start; it printed its reason as JSON.
+            raise _supervisor_refusal(root)
         if time.monotonic() >= deadline:
             raise NativeError("start_timeout", "OC 启动时间过长，详情已写入诊断日志。")
         sleep(1.0)
+
+
+def _supervisor_refusal(root: Path) -> NativeError:
+    try:
+        lines = (_log_dir(root) / "supervisor.log").read_text(encoding="utf-8").strip().splitlines()
+        document = json.loads(lines[-1])
+        return NativeError(str(document["code"]), str(document["message"]))
+    except (OSError, ValueError, KeyError, IndexError, TypeError):
+        return NativeError("start_failed", "OC 无法启动，详情已写入诊断日志。")
 
 
 def stop(root: Path | None = None, *, timeout: float = 120.0,
@@ -262,6 +293,31 @@ def stop(root: Path | None = None, *, timeout: float = 120.0,
                 raise NativeError("stop_timeout", "OC 没有在预期时间内停止。")
             sleep(0.5)
     return status(root)
+
+
+def set_address(root: Path | None = None, public_host: str | None = None, *,
+                bundle: RuntimeBundle | None = None) -> dict[str, Any]:
+    """Choose how this OC is reached: a public IP, a domain, or local only.
+
+    The center must be stopped; the change applies at the next start.
+    """
+    root = root or native_state.default_root()
+    if not native_state.is_initialized(root):
+        raise NativeError("not_installed", "这台机器上还没有建立 OC。")
+    if is_running(_state_dir(root)):
+        raise NativeError("running", "请先停止 OC，再修改访问地址。")
+    if public_host is not None and (bundle or resolve_bundle()).edge_binary is None:
+        raise NativeError("edge_unavailable",
+                          "这个安装包不包含 HTTPS 入口组件，无法使用公网地址。")
+    previous = native_state.load_placement(root)
+    try:
+        updated = native_state.set_public_host(root, public_host)
+    except native_state.NativeStateError as error:
+        raise NativeError("address_invalid", str(error)) from error
+    return {"origin": updated.origin, "workbench_origin": updated.workbench_origin,
+            "public_host": updated.public_host, "previous_origin": previous.origin,
+            "changed": updated.origin != previous.origin,
+            "placement": "private-cloud" if updated.public else "local"}
 
 
 # --------------------------------------------------------------------------
@@ -296,6 +352,8 @@ def status(root: Path | None = None) -> dict[str, Any]:
         "target": instance["target"],
         "origin": placement.origin,
         "workbench_origin": placement.workbench_origin,
+        "placement": "private-cloud" if placement.public else "local",
+        "public_host": placement.public_host,
         "services": {name: {"state": row.get("state"), "restarts": row.get("restarts", 0)}
                      for name, row in services.items()},
     }
@@ -426,6 +484,8 @@ def owner_continue(root: Path | None = None, *, bundle: RuntimeBundle | None = N
     placement = native_state.load_placement(root)
     login_url = placement.origin + "/v1/auth/start?return_to=%2Fcockpit"
     if first_boot_complete(root):
+        # The recorded login URL names the address at claim time; always
+        # answer with the current one.
         return {"state": "ready_for_login", "loginUrl": login_url}
     current = status(root)
     if not current["ready"]:
@@ -461,10 +521,10 @@ def owner_continue(root: Path | None = None, *, bundle: RuntimeBundle | None = N
         open_browser=lambda url: False, apply=True,
         owner_executor=lambda *args, **kwargs: native_owner_identity(*args, bundle=bundle, **kwargs),
     )
-    return {"state": "ready_for_login", "loginUrl": result.get("login_url") or login_url}
+    return {"state": "ready_for_login", "loginUrl": login_url}
 
 
 __all__ = [
     "NativeError", "create", "doctor", "native_owner_identity", "owner_continue",
-    "run", "start", "status", "stop",
+    "run", "set_address", "start", "status", "stop",
 ]

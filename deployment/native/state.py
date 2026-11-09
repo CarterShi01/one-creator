@@ -16,6 +16,7 @@ from __future__ import annotations
 import base64
 import hashlib
 import hmac
+import ipaddress
 import json
 import os
 import re
@@ -41,6 +42,9 @@ SECRETS_FILE = "native-secrets.json"
 SECRETS_SCHEMA = "contextoctopus.native-secrets/1"
 DEFAULT_OC_PORT = 8787
 DEFAULT_WORKBENCH_PORT = 6767
+#: Public HTTPS ports of a private-cloud placement (served by the bundled edge).
+PUBLIC_PORT = 443
+PUBLIC_WORKBENCH_PORT = 8443
 SECRET_NAMES = (
     "OC_ACCOUNT_SESSION_SECRET",
     "OC_IDENTITY_ASSERTION_SECRET",
@@ -58,6 +62,7 @@ DATA_DIRECTORIES = (
     "data/prefect",
     "data/prefect/server",
     "data/prefect/worker",
+    "data/edge",
     "state/logs",
     "state/native",
 )
@@ -78,9 +83,52 @@ def default_root() -> Path:
     return Path(base) / "oc" / "instance"
 
 
+def normalize_public_host(value: str) -> str:
+    """Validate the address a private-cloud OC is reached at.
+
+    Either the server's public IPv4 address (the edge obtains an IP-address
+    certificate) or a DNS name the person pointed at the server.  Loopback,
+    private and link-local addresses cannot receive a public certificate.
+    """
+    host = str(value or "").strip().lower().rstrip(".")
+    if not host or len(host) > 253 or any(char in host for char in "/:@?#[] \t"):
+        raise NativeStateError("公网地址必须是服务器的公网 IP 或一个域名（不含 https:// 和端口）。")
+    try:
+        address = ipaddress.ip_address(host)
+    except ValueError:
+        try:
+            ascii_host = host.encode("idna").decode("ascii")
+        except UnicodeError as error:
+            raise NativeStateError("域名格式不正确。") from error
+        labels = ascii_host.split(".")
+        if (len(labels) < 2 or labels[-1].isdigit()
+                or ascii_host.endswith((".local", ".localhost", ".internal"))
+                or not all(re.fullmatch(r"[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?", label)
+                           for label in labels)):
+            raise NativeStateError("域名格式不正确。")
+        return ascii_host
+    if address.version != 4 or not address.is_global:
+        raise NativeStateError("这不是一个公网 IPv4 地址，无法为它申请 HTTPS 证书。")
+    return str(address)
+
+
+def host_is_ip(host: str) -> bool:
+    try:
+        ipaddress.ip_address(host)
+    except ValueError:
+        return False
+    return True
+
+
 @dataclass(frozen=True, slots=True)
 class Placement:
-    """Stable loopback placement of one native Instance."""
+    """Where one native Instance listens and how it is reached.
+
+    The services always listen on loopback.  A *local* placement is reached
+    there and nowhere else.  A *private-cloud* placement additionally names
+    ``public_host``; the bundled edge terminates HTTPS for it on 443 (OC) and
+    8443 (Workbench) and forwards to the same loopback services.
+    """
 
     instance_id: str
     oc_port: int
@@ -88,14 +136,33 @@ class Placement:
     official_home: str
     handoff_public_key_b64: str
     created_at: str
+    public_host: str | None = None
 
     @property
-    def origin(self) -> str:
+    def local_origin(self) -> str:
         return f"http://127.0.0.1:{self.oc_port}"
 
     @property
-    def workbench_origin(self) -> str:
+    def local_workbench_origin(self) -> str:
         return f"http://127.0.0.1:{self.workbench_port}"
+
+    @property
+    def public(self) -> bool:
+        return self.public_host is not None
+
+    @property
+    def target(self) -> str:
+        return "existing-server" if self.public else "local"
+
+    @property
+    def origin(self) -> str:
+        return f"https://{self.public_host}" if self.public else self.local_origin
+
+    @property
+    def workbench_origin(self) -> str:
+        if self.public:
+            return f"https://{self.public_host}:{PUBLIC_WORKBENCH_PORT}"
+        return self.local_workbench_origin
 
     def document(self) -> dict[str, Any]:
         return {
@@ -106,6 +173,7 @@ class Placement:
             "official_home": self.official_home,
             "handoff_public_key_b64": self.handoff_public_key_b64,
             "created_at": self.created_at,
+            "public_host": self.public_host,
         }
 
 
@@ -260,9 +328,13 @@ def _validate_public_key(value: str) -> None:
 def load_placement(root: Path) -> Placement:
     document = read_private_json(root / "config" / CONFIG_FILE)
     fields = {"schema", "instance_id", "oc_port", "workbench_port", "official_home",
-              "handoff_public_key_b64", "created_at"}
+              "handoff_public_key_b64", "created_at", "public_host"}
     if set(document) != fields or document.get("schema") != CONFIG_SCHEMA:
         raise NativeStateError("native placement is invalid")
+    if document["public_host"] is not None and (
+            not isinstance(document["public_host"], str)
+            or normalize_public_host(document["public_host"]) != document["public_host"]):
+        raise NativeStateError("native public address is invalid")
     for name in ("oc_port", "workbench_port"):
         value = document[name]
         if type(value) is not int or not 1024 <= value <= 65535:
@@ -288,6 +360,7 @@ def initialize(
     oc_port: int = DEFAULT_OC_PORT,
     workbench_port: int = DEFAULT_WORKBENCH_PORT,
     instance_id: str | None = None,
+    public_host: str | None = None,
     now: datetime | None = None,
 ) -> dict[str, Any]:
     """Create (or idempotently reconcile) one native Instance."""
@@ -297,6 +370,8 @@ def initialize(
     if not official_home.startswith("https://"):
         raise NativeStateError("official Home must be HTTPS")
     created_at = (now or datetime.now(timezone.utc)).strftime("%Y-%m-%dT%H:%M:%SZ")
+    if public_host is not None:
+        public_host = normalize_public_host(public_host)
     existing: Placement | None = None
     if is_initialized(root):
         existing = load_placement(root)
@@ -319,8 +394,10 @@ def initialize(
         # common umask 002 default) is never the Instance's trust boundary.
         root.parent.mkdir(mode=0o700, parents=True)
     try:
-        initialize_instance(root, target="local", instance_id=instance_id,
-                            created_at=created_at, apply=True)
+        initialize_instance(
+            root, instance_id=instance_id, created_at=created_at, apply=True,
+            target=(existing.target if existing is not None
+                    else "existing-server" if public_host else "local"))
     except InstanceError as error:
         raise NativeStateError(str(error)) from error
     for relative in DATA_DIRECTORIES:
@@ -339,6 +416,7 @@ def initialize(
             official_home=official_home.rstrip("/"),
             handoff_public_key_b64=handoff_public_key_b64,
             created_at=created_at,
+            public_host=public_host,
         )
         write_private_json(root / "config" / CONFIG_FILE, existing.document())
     record_native_runtime(root, release_id)
@@ -355,9 +433,29 @@ def initialize(
     }
 
 
+def set_public_host(root: Path, public_host: str | None) -> Placement:
+    """Change how the Instance is reached; takes effect at the next start.
+
+    ``None`` makes it local-only again.  Every address the product hands out
+    (sign-in, Workbench single sign-on, MCP authorization) follows this value,
+    so Agents connected through the previous address must be connected again.
+    """
+    from dataclasses import replace
+    from deployment.instance import set_native_target
+
+    current = load_placement(root)
+    updated = replace(current, public_host=(None if public_host is None
+                                            else normalize_public_host(public_host)))
+    if updated != current:
+        write_private_json(root / "config" / CONFIG_FILE, updated.document())
+    set_native_target(root, updated.target)
+    return updated
+
+
 __all__ = [
     "CONFIG_FILE", "DEFAULT_OC_PORT", "DEFAULT_WORKBENCH_PORT", "NativeStateError",
-    "Placement", "SECRET_NAMES", "default_root", "ensure_private_directory", "free_port",
-    "initialize", "is_initialized", "load_placement", "load_secrets", "port_available",
-    "read_private_json", "write_private_json",
+    "PUBLIC_PORT", "PUBLIC_WORKBENCH_PORT", "Placement", "SECRET_NAMES", "default_root",
+    "ensure_private_directory", "free_port", "host_is_ip", "initialize", "is_initialized",
+    "load_placement", "load_secrets", "normalize_public_host", "port_available",
+    "read_private_json", "set_public_host", "write_private_json",
 ]

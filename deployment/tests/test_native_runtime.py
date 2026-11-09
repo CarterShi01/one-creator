@@ -298,6 +298,256 @@ class LifecycleTest(_Directory):
         self.assertFalse(self.root.exists())
 
 
+PUBLIC_IP = "93.184.216.34"
+
+
+class PrivateCloudPlacementTest(_Directory):
+    def cloud_bundle(self):
+        from dataclasses import replace
+        edge = self.base / "caddy"
+        edge.write_text("#!/bin/sh\n")
+        return replace(_bundle(self.base), edge_binary=edge)
+
+    def test_public_host_validation(self) -> None:
+        self.assertEqual(state.normalize_public_host(" OC.Example.com. "), "oc.example.com")
+        self.assertEqual(state.normalize_public_host(PUBLIC_IP), PUBLIC_IP)
+        for bad in ("", "127.0.0.1", "10.0.0.5", "192.168.1.2", "https://oc.example.com",
+                    "oc.example.com:443", "localhost", "server", "box.local", "::1", "a b.com"):
+            with self.assertRaises(state.NativeStateError, msg=bad):
+                state.normalize_public_host(bad)
+
+    def test_services_follow_the_public_address(self) -> None:
+        self.initialize(public_host=PUBLIC_IP)
+        placement = state.load_placement(self.root)
+        self.assertEqual((placement.origin, placement.workbench_origin, placement.target),
+                         (f"https://{PUBLIC_IP}", f"https://{PUBLIC_IP}:8443", "existing-server"))
+        from deployment.instance import inspect_instance
+        self.assertEqual(inspect_instance(self.root)["target"], "existing-server")
+        specs = services.build_services(self.root, self.cloud_bundle(), placement,
+                                        state.load_secrets(self.root), prefect_port=4555)
+        by_name = {spec.name: spec for spec in specs}
+        self.assertEqual(list(by_name), ["oc-app", "prefect-server", "omnigent-server",
+                                         "work-automation", "edge"])
+        oc_app = by_name["oc-app"].environment
+        omnigent = by_name["omnigent-server"].environment
+        self.assertEqual(oc_app["OC_APP_HOST"], "127.0.0.1")  # only the edge is public
+        self.assertEqual(oc_app["OC_PRIVATE_PUBLIC_ORIGIN"], f"https://{PUBLIC_IP}")
+        self.assertEqual(oc_app["OC_COOKIE_SECURE"], "1")
+        self.assertEqual(oc_app["OC_WEB_TRUSTED_PROXY"], "1")
+        self.assertIn(PUBLIC_IP, oc_app["OC_APP_ALLOWED_HOSTS"].split(","))
+        self.assertEqual(oc_app["OC_APP_AUTH_RESOURCE"], f"https://{PUBLIC_IP}/mcp")
+        self.assertEqual(oc_app["OC_OMNIGENT_INTERNAL_URL"], placement.local_workbench_origin)
+        self.assertEqual(omnigent["OMNIGENT_OIDC_ISSUER"], f"https://{PUBLIC_IP}/v1/oidc")
+        self.assertEqual(omnigent["OMNIGENT_OIDC_INTERNAL_BASE_URL"], placement.local_origin)
+        self.assertEqual(omnigent["OMNIGENT_OIDC_REDIRECT_URI"],
+                         f"https://{PUBLIC_IP}:8443/auth/callback")
+        self.assertIn("--host", by_name["omnigent-server"].argv)
+        self.assertEqual(by_name["omnigent-server"].argv[
+            by_name["omnigent-server"].argv.index("--host") + 1], "127.0.0.1")
+        with self.assertRaises(RuntimeError):  # a desktop bundle has no edge
+            services.build_services(self.root, _bundle(self.base), placement,
+                                    state.load_secrets(self.root), prefect_port=4555)
+
+    def test_edge_config_for_ip_and_domain(self) -> None:
+        self.initialize(public_host=PUBLIC_IP)
+        text = services.render_edge_config(self.root, state.load_placement(self.root))
+        self.assertIn(f"https://{PUBLIC_IP} {{", text)
+        self.assertIn(f"https://{PUBLIC_IP}:8443 {{", text)
+        self.assertEqual(text.count("profile shortlived"), 2)
+        self.assertIn("admin off", text)
+        placement = state.load_placement(self.root)
+        self.assertIn(f"reverse_proxy 127.0.0.1:{placement.oc_port}", text)
+        self.assertIn(f"reverse_proxy 127.0.0.1:{placement.workbench_port}", text)
+        updated = state.set_public_host(self.root, "oc.example.com")
+        text = services.render_edge_config(self.root, updated)
+        self.assertIn("https://oc.example.com {", text)
+        self.assertNotIn("shortlived", text)  # a DNS name uses default automatic HTTPS
+
+    def test_address_can_move_between_local_ip_and_domain(self) -> None:
+        from deployment.instance import inspect_instance
+        from deployment.native import control
+        self.initialize()
+        self.assertEqual(state.load_placement(self.root).origin[:17], "http://127.0.0.1:")
+        bundle = self.cloud_bundle()
+        changed = control.set_address(self.root, PUBLIC_IP, bundle=bundle)
+        self.assertEqual((changed["origin"], changed["changed"], changed["placement"]),
+                         (f"https://{PUBLIC_IP}", True, "private-cloud"))
+        self.assertEqual(inspect_instance(self.root)["target"], "existing-server")
+        again = control.set_address(self.root, PUBLIC_IP, bundle=bundle)
+        self.assertFalse(again["changed"])
+        local = control.set_address(self.root, None, bundle=bundle)
+        self.assertEqual(local["placement"], "local")
+        self.assertEqual(inspect_instance(self.root)["target"], "local")
+        with self.assertRaises(control.NativeError) as raised:
+            control.set_address(self.root, "10.1.2.3", bundle=bundle)
+        self.assertEqual(raised.exception.code, "address_invalid")
+        with self.assertRaises(control.NativeError) as raised:
+            control.set_address(self.root, PUBLIC_IP, bundle=_bundle(self.base))
+        self.assertEqual(raised.exception.code, "edge_unavailable")
+
+
+class SignInRateLimitTest(unittest.TestCase):
+    def test_only_behind_the_edge_and_only_sign_in_paths(self) -> None:
+        from oc_app.hosts.service.ratelimit import SignInRateLimit
+        self.assertIsNone(SignInRateLimit.from_environment({}))
+        now = [0.0]
+        limit = SignInRateLimit.from_environment({"OC_WEB_TRUSTED_PROXY": "1"})
+        limit.clock = lambda: now[0]
+
+        def scope(path, forwarded, peer="127.0.0.1"):
+            return {"path": path, "client": (peer, 1),
+                    "headers": [(b"x-forwarded-for", forwarded.encode())]}
+
+        attacker = scope("/oauth/token", "1.1.1.1, 5.6.7.8")  # the edge appends the real peer
+        self.assertTrue(all(limit.retry_after(attacker) is None for _ in range(30)))
+        self.assertIsNotNone(limit.retry_after(attacker))
+        self.assertIsNone(limit.retry_after(scope("/oauth/token", "9.9.9.9")))
+        self.assertIsNone(limit.retry_after(scope("/v1/projects", "5.6.7.8")))
+        # A direct (non-loopback) peer cannot pick its own identity.
+        direct = scope("/oauth/token", "5.6.7.8", peer="8.8.4.4")
+        self.assertIsNone(limit.retry_after(direct))
+        now[0] = 120.0
+        self.assertIsNone(limit.retry_after(attacker))
+
+
+class _FakeSystem:
+    def __init__(self, base: Path, runtime: Path):
+        from deployment.native import server
+        self.install_root = base / "opt"
+        self.data_root = base / "var"
+        self.unit_path = base / "unit.service"
+        self.command_path = base / "contextoctopus"
+        self.service_user = "contextoctopus"
+        self.install_root.mkdir()
+        self.calls: list[list[str]] = []
+        self.printed: list[str] = []
+        self.ready_after = 0
+        self.owner_states = ["waiting_for_owner", "ready_for_login"]
+        self.fail_release: str | None = None
+        self.runtime = runtime
+        self._server = server
+
+    instance = property(lambda self: self.data_root / "instance")
+    current = property(lambda self: self.install_root / "current")
+    runtimes = property(lambda self: self.install_root / "runtime")
+
+    def out(self, text): self.printed.append(text)
+    def is_root(self): return True
+    def which(self, name): return "/bin/" + name
+    def prompt(self, question): self.printed.append(question); return ""
+    def interface_address(self): return "10.0.0.4"
+    def fetch_text(self, url, timeout=5.0): return PUBLIC_IP
+    def write(self, path, text, mode): path.write_text(text)
+
+    def run(self, argv, *, timeout=120.0, check=True, input_text=None):
+        import subprocess
+        self.calls.append(list(argv))
+        out = ""
+        if argv[0] == "runuser":
+            command = argv[argv.index("deployment.native") + 1]
+            if command == "create":
+                (self.instance / "config").mkdir(parents=True, exist_ok=True)
+                (self.instance / "config" / "native.json").write_text("{}")
+                out = json.dumps({"ok": True})
+            elif command == "status":
+                release = Path(os.readlink(self.current)).name
+                ready = release != self.fail_release
+                out = json.dumps({"ok": True, "ready": ready, "phase": "ready" if ready else "failed",
+                                  "origin": f"https://{PUBLIC_IP}"})
+            elif command == "owner-continue":
+                state_name = self.owner_states.pop(0) if len(self.owner_states) > 1 else self.owner_states[0]
+                out = json.dumps({"ok": True, "state": state_name,
+                                  "verificationUrl": "https://home.example/account#claim=2222-3333",
+                                  "loginUrl": f"https://{PUBLIC_IP}/v1/auth/start"})
+            else:
+                out = json.dumps({"ok": True, "changed": True, "origin": "https://oc.example.com"})
+        return subprocess.CompletedProcess(argv, 1 if argv[:2] == ["id", "-u"] else 0, out, "")
+
+
+def _fake_runtime(base: Path, release_id: str) -> Path:
+    runtime = base / "opt-src" / release_id
+    for part in ("python/bin", "product/deployment/native", "envs/core", "envs/omnigent", "edge"):
+        (runtime / part).mkdir(parents=True)
+    for file in ("python/bin/python3", "product/deployment/native/__main__.py", "edge/caddy"):
+        (runtime / file).write_text("")
+    (runtime / "runtime.json").write_text(json.dumps(
+        {"schema": "contextoctopus.native-bundle/1", "release_id": release_id}))
+    return runtime
+
+
+@unittest.skipIf(os.name == "nt", "the server placement is Linux-only")
+class ServerInstallTest(_Directory):
+    def setUp(self) -> None:
+        super().setUp()
+        from deployment.native import server
+        self.server = server
+        self.runtime = _fake_runtime(self.base, "1.0.0-aaaaaaaaaaaa")
+        self.system = _FakeSystem(self.base, self.runtime)
+        self._sleep = mock.patch.object(server.time, "sleep", lambda seconds: None)
+        self._sleep.start()
+        self.addCleanup(self._sleep.stop)
+        self._chmod = mock.patch.object(server.os, "chmod", lambda *a, **k: None)
+        self._chmod.start()
+        self.addCleanup(self._chmod.stop)
+
+    def commands(self):
+        return [" ".join(call[:3]) if call[0] != "runuser" else
+                "instance " + call[call.index("deployment.native") + 1] for call in self.system.calls]
+
+    def test_install_detects_address_starts_service_and_walks_the_claim(self) -> None:
+        result = self.server.install(self.system, self.runtime, None)
+        self.assertEqual(result["state"], "ready_for_login")
+        create = next(call for call in self.system.calls if "create" in call)
+        self.assertEqual(create[create.index("--public-host") + 1], PUBLIC_IP)
+        self.assertNotIn("root", create[:3])  # the Instance is created as the service user
+        self.assertEqual(create[:3], ["runuser", "-u", "contextoctopus"])
+        order = self.commands()
+        self.assertLess(order.index("useradd --system --home-dir"), order.index("instance create"))
+        self.assertLess(order.index("instance create"), order.index("systemctl enable --now"))
+        unit = self.system.unit_path.read_text()
+        self.assertIn("User=contextoctopus", unit)
+        self.assertIn("AmbientCapabilities=CAP_NET_BIND_SERVICE", unit)
+        self.assertIn("-m deployment.native run --root", unit)
+        self.assertIn("deployment.native.server", self.system.command_path.read_text())
+        text = "\n".join(self.system.printed)
+        self.assertIn("https://home.example/account#claim=2222-3333", text)
+        self.assertIn("443", text)
+        # Installing again never creates a second Instance or asks for an address.
+        self.system.calls.clear()
+        self.server.install(self.system, self.runtime, None)
+        self.assertNotIn("instance create", self.commands())
+
+    def test_explicit_host_is_used_without_detection(self) -> None:
+        self.server.install(self.system, self.runtime, "oc.example.com")
+        create = next(call for call in self.system.calls if "create" in call)
+        self.assertEqual(create[create.index("--public-host") + 1], "oc.example.com")
+
+    def test_update_switches_runtime_and_rolls_back_a_failed_start(self) -> None:
+        self.server.install(self.system, self.runtime, PUBLIC_IP)
+        newer = _fake_runtime(self.base, "1.1.0-bbbbbbbbbbbb")
+        result = self.server.update(self.system, newer)
+        self.assertEqual((result["updated"], result["release_id"]), (True, "1.1.0-bbbbbbbbbbbb"))
+        self.assertEqual(Path(os.readlink(self.system.current)), newer.resolve())
+        broken = _fake_runtime(self.base, "1.2.0-cccccccccccc")
+        self.system.fail_release = "1.2.0-cccccccccccc"
+        backups = self.system.instance / "backups"
+        backups.mkdir(parents=True, exist_ok=True)
+        (backups / "pre-update-1.2.0-cccccccccccc.zip").write_text("")
+        self.system.calls.clear()
+        with self.assertRaises(self.server.ServerError) as raised:
+            self.server.update(self.system, broken)
+        self.assertEqual(raised.exception.code, "update_rolled_back")
+        self.assertEqual(Path(os.readlink(self.system.current)), newer.resolve())
+        self.assertIn("instance restore", self.commands())
+
+    def test_incomplete_runtime_is_refused_before_any_change(self) -> None:
+        (self.runtime / "edge" / "caddy").unlink()
+        with self.assertRaises(self.server.ServerError) as raised:
+            self.server.install(self.system, self.runtime, PUBLIC_IP)
+        self.assertEqual(raised.exception.code, "runtime_invalid")
+        self.assertEqual(self.system.calls, [])
+
+
 class UpgradeBackupTest(_Directory):
     def test_pending_schema_change_is_backed_up_before_upgrade(self) -> None:
         from deployment.native import control

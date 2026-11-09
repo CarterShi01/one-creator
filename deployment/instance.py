@@ -294,6 +294,30 @@ def inspect_instance(root: Path) -> dict[str, Any]:
     }
 
 
+def set_native_target(root: Path, target: str) -> None:
+    """Record the placement of a native Instance (local ↔ server).
+
+    A native Instance is the same product wherever it runs; restoring a local
+    backup on a server, or giving a server a public address, only changes this
+    placement label.  Container-era Instances never change target.
+    """
+    _require(target in TARGETS, "unknown deployment target")
+    _real_private_directory(root)
+    marker = root / "state" / "instance.json"
+    document = _load_marker(marker)
+    _require(native_runtime_version(root) is not None, "only a native Instance changes placement")
+    if document["target"] == target:
+        return
+    temporary = marker.parent / f".{marker.name}.{os.urandom(8).hex()}"
+    _write_exclusive_json(temporary, {**document, "target": target})
+    try:
+        os.replace(temporary, marker)
+    finally:
+        if temporary.exists():
+            temporary.unlink()
+    portable.fsync_directory(marker.parent)
+
+
 def native_runtime_version(root: Path) -> str | None:
     """Return the app-bundled runtime version of a native Instance, if any."""
     path = root / "state" / NATIVE_RUNTIME_FILE

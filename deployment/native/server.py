@@ -1,0 +1,494 @@
+"""Operate OC on a person's own Linux server (the private-cloud placement).
+
+The server runs exactly the runtime the desktop application bundles.  This
+module is the root-side half: it owns the system pieces a desktop does not
+have — a dedicated service user, a systemd unit, the versioned runtime
+directory and the ``contextoctopus`` command — and delegates everything about
+the Instance itself to :mod:`deployment.native` running as the service user.
+
+    /opt/contextoctopus/runtime/<release id>/   verified runtime bundles
+    /opt/contextoctopus/current                 -> the running one
+    /var/lib/contextoctopus/instance/           the Instance (service user, 0700)
+    /etc/systemd/system/contextoctopus.service
+    /usr/local/bin/contextoctopus
+
+Nothing here talks to the OC provider except through the Instance's own
+account claim; HTTPS certificates are obtained by the bundled edge directly
+from the certificate authority.
+"""
+
+from __future__ import annotations
+
+import argparse
+import ipaddress
+import json
+import os
+import shutil
+import socket
+import subprocess
+import sys
+import time
+import urllib.request
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Any, Callable
+
+SERVICE = "contextoctopus"
+SERVICE_USER = "contextoctopus"
+INSTALL_ROOT = Path("/opt/contextoctopus")
+DATA_ROOT = Path("/var/lib/contextoctopus")
+UNIT_PATH = Path("/etc/systemd/system/contextoctopus.service")
+COMMAND_PATH = Path("/usr/local/bin/contextoctopus")
+MANIFEST_SCHEMA = "contextoctopus.native-bundle/1"
+#: Plain-text "what is my address" services, asked only when the machine's own
+#: interface address is private (NAT-ed cloud servers) and no host was given.
+ADDRESS_ECHO_URLS = ("https://api.ipify.org", "https://ipv4.icanhazip.com")
+
+
+class ServerError(RuntimeError):
+    def __init__(self, code: str, message: str) -> None:
+        super().__init__(message)
+        self.code = code
+        self.message = message
+
+
+@dataclass
+class System:
+    """Every effect on the host, replaceable in tests."""
+
+    install_root: Path = INSTALL_ROOT
+    data_root: Path = DATA_ROOT
+    unit_path: Path = UNIT_PATH
+    command_path: Path = COMMAND_PATH
+    service_user: str = SERVICE_USER
+    out: Callable[[str], None] = field(default=lambda text: print(text, flush=True))
+
+    # ---- generic effects
+    def is_root(self) -> bool:
+        return os.geteuid() == 0
+
+    def run(self, argv: list[str], *, timeout: float = 120.0, check: bool = True,
+            input_text: str | None = None) -> subprocess.CompletedProcess[str]:
+        completed = subprocess.run(argv, capture_output=True, text=True, timeout=timeout,  # noqa: S603
+                                   check=False, input=input_text)
+        if check and completed.returncode != 0:
+            raise ServerError("command_failed", f"{argv[0]} 执行失败：{completed.stderr.strip()[-300:]}")
+        return completed
+
+    def which(self, name: str) -> str | None:
+        return shutil.which(name)
+
+    def write(self, path: Path, text: str, mode: int) -> None:
+        temporary = path.with_name(f".{path.name}.{os.getpid()}")
+        temporary.write_text(text, encoding="utf-8")
+        os.chmod(temporary, mode)
+        os.replace(temporary, path)
+
+    def prompt(self, question: str) -> str | None:
+        """Ask on the controlling terminal (stdin may be the piped installer)."""
+        try:
+            with open("/dev/tty", "r+", encoding="utf-8") as terminal:
+                terminal.write(question)
+                terminal.flush()
+                return terminal.readline().strip()
+        except OSError:
+            return None
+
+    def fetch_text(self, url: str, timeout: float = 5.0) -> str:
+        opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+        with opener.open(url, timeout=timeout) as response:
+            return response.read(256).decode("ascii", "replace").strip()
+
+    def interface_address(self) -> str | None:
+        probe = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        try:
+            probe.connect(("192.0.2.1", 9))  # no packet is sent for UDP connect
+            return str(probe.getsockname()[0])
+        except OSError:
+            return None
+        finally:
+            probe.close()
+
+    # ---- derived paths
+    @property
+    def instance(self) -> Path:
+        return self.data_root / "instance"
+
+    @property
+    def current(self) -> Path:
+        return self.install_root / "current"
+
+    @property
+    def runtimes(self) -> Path:
+        return self.install_root / "runtime"
+
+
+# --------------------------------------------------------------------------
+# Runtime bundles
+
+
+def read_manifest(runtime: Path) -> dict[str, Any]:
+    try:
+        document = json.loads((runtime / "runtime.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError) as error:
+        raise ServerError("runtime_invalid", "运行组件不完整，请重新下载安装。") from error
+    if not isinstance(document, dict) or document.get("schema") != MANIFEST_SCHEMA \
+            or not isinstance(document.get("release_id"), str):
+        raise ServerError("runtime_invalid", "运行组件不完整，请重新下载安装。")
+    for part in ("python/bin/python3", "product/deployment/native/__main__.py", "envs/core",
+                 "envs/omnigent", "edge/caddy"):
+        if not (runtime / part).exists():
+            raise ServerError("runtime_invalid", f"运行组件缺少 {part}，请重新下载安装。")
+    return document
+
+
+def _python_environment(runtime: Path) -> dict[str, str]:
+    return {
+        "OC_NATIVE_RUNTIME": str(runtime),
+        "PYTHONPATH": f"{runtime}/product:{runtime}/envs/core",
+        "PYTHONNOUSERSITE": "1",
+        "PYTHONDONTWRITEBYTECODE": "1",
+        "PYTHONUTF8": "1",
+    }
+
+
+def instance_command(system: System, arguments: list[str], *, runtime: Path | None = None,
+                     timeout: float = 1200.0) -> dict[str, Any]:
+    """Run one ``python -m deployment.native`` command as the service user."""
+    runtime = runtime or system.current
+    environment = [f"{name}={value}" for name, value in _python_environment(runtime).items()]
+    argv = ["runuser", "-u", system.service_user, "--", "env", "-i",
+            "PATH=/usr/sbin:/usr/bin:/sbin:/bin", f"HOME={system.data_root}", *environment,
+            str(runtime / "python" / "bin" / "python3"), "-s", "-m", "deployment.native",
+            *arguments, "--root", str(system.instance)]
+    completed = system.run(argv, timeout=timeout, check=False)
+    lines = completed.stdout.strip().splitlines()
+    try:
+        document = json.loads(lines[-1]) if lines else {}
+    except ValueError:
+        document = {}
+    if not isinstance(document, dict) or document.get("ok") is not True:
+        raise ServerError(str(document.get("code") or "instance_command_failed"),
+                          str(document.get("message") or "OC 内部命令没有完成，请运行 contextoctopus doctor。"))
+    return document
+
+
+# --------------------------------------------------------------------------
+# Address
+
+
+def detect_public_address(system: System) -> str | None:
+    """Best-effort public IPv4 of this server; ``None`` when it is not evident."""
+    candidates = [system.interface_address()]
+    for url in ADDRESS_ECHO_URLS:
+        if candidates[0] and _is_public(candidates[0]):
+            break
+        try:
+            candidates.append(system.fetch_text(url))
+        except (OSError, ValueError):
+            continue
+    return next((value for value in candidates if value and _is_public(value)), None)
+
+
+def _is_public(value: str) -> bool:
+    try:
+        address = ipaddress.ip_address(value)
+    except ValueError:
+        return False
+    return address.version == 4 and address.is_global
+
+
+def choose_address(system: System, requested: str | None) -> str:
+    """The person's choice: this server's public IP, or their own domain."""
+    if requested:
+        return requested
+    detected = detect_public_address(system)
+    question = (
+        f"\n访问地址：检测到这台服务器的公网 IP 是 {detected}。\n"
+        "  直接回车 = 使用这个 IP；或输入你自己的域名（需已解析到这台服务器）：" if detected else
+        "\n访问地址：没有检测到公网 IP。请输入这台服务器的公网 IP 或你的域名："
+    )
+    answer = system.prompt(question)
+    if answer is None:
+        if detected:
+            return detected
+        raise ServerError("address_required", "无法确定访问地址，请用 --host 指定公网 IP 或域名。")
+    return answer or detected or choose_address(system, None)
+
+
+# --------------------------------------------------------------------------
+# System integration
+
+
+def render_unit(system: System) -> str:
+    runtime = system.current
+    environment = "\n".join(f"Environment={name}={value}"
+                            for name, value in _python_environment(runtime).items())
+    return f"""[Unit]
+Description=OC private center
+Documentation=https://oc.enjoyapier.cloud/handbook/
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User={system.service_user}
+Group={system.service_user}
+WorkingDirectory={system.data_root}
+Environment=HOME={system.data_root}
+{environment}
+ExecStart={runtime}/python/bin/python3 -s -m deployment.native run --root {system.instance}
+Restart=on-failure
+RestartSec=5
+TimeoutStopSec=150
+KillMode=control-group
+# The bundled edge binds 443/8443 without running anything as root.
+AmbientCapabilities=CAP_NET_BIND_SERVICE
+CapabilityBoundingSet=CAP_NET_BIND_SERVICE
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=full
+ProtectHome=true
+ReadWritePaths={system.data_root}
+
+[Install]
+WantedBy=multi-user.target
+"""
+
+
+def render_command(system: System) -> str:
+    runtime = system.current
+    exports = " ".join(f"{name}={value}" for name, value in _python_environment(runtime).items())
+    return f"""#!/bin/sh
+# OC server command; generated by the OC installer.
+if [ "$(id -u)" -ne 0 ]; then exec sudo "$0" "$@"; fi
+exec env {exports} {runtime}/python/bin/python3 -s -m deployment.native.server "$@"
+"""
+
+
+def _require_root(system: System) -> None:
+    if not system.is_root():
+        raise ServerError("root_required", "请用 sudo 运行这个命令。")
+    if system.which("systemctl") is None:
+        raise ServerError("systemd_required", "这台服务器没有 systemd，暂不支持。")
+
+
+def _ensure_user(system: System) -> None:
+    if system.run(["id", "-u", system.service_user], check=False).returncode != 0:
+        system.run(["useradd", "--system", "--home-dir", str(system.data_root), "--shell",
+                    "/usr/sbin/nologin", "--user-group", system.service_user])
+    system.data_root.mkdir(parents=True, exist_ok=True)
+    system.run(["chown", "-R", f"{system.service_user}:{system.service_user}", str(system.data_root)])
+    os.chmod(system.data_root, 0o700)
+
+
+def _activate_runtime(system: System, runtime: Path) -> str:
+    manifest = read_manifest(runtime)
+    link = system.current
+    temporary = link.with_name(f".current.{os.getpid()}")
+    if temporary.is_symlink() or temporary.exists():
+        temporary.unlink()
+    os.symlink(runtime, temporary)
+    os.replace(temporary, link)
+    system.write(system.unit_path, render_unit(system), 0o644)
+    system.write(system.command_path, render_command(system), 0o755)
+    system.run(["systemctl", "daemon-reload"])
+    return manifest["release_id"]
+
+
+def _wait_ready(system: System, timeout: float = 900.0,
+                sleep: Callable[[float], None] = time.sleep) -> dict[str, Any]:
+    deadline = time.monotonic() + timeout
+    while True:
+        current = instance_command(system, ["status"], timeout=60)
+        if current.get("ready"):
+            return current
+        if current.get("phase") == "failed" or time.monotonic() >= deadline:
+            raise ServerError("start_failed", str(current.get("error") or
+                              "OC 没有在预期时间内就绪，请运行 contextoctopus logs 查看原因。"))
+        sleep(3.0)
+
+
+# --------------------------------------------------------------------------
+# Commands
+
+
+def install(system: System, runtime: Path, host: str | None) -> dict[str, Any]:
+    _require_root(system)
+    runtime = runtime.resolve()
+    read_manifest(runtime)
+    _ensure_user(system)
+    existing = (system.instance / "config" / "native.json").exists()
+    release_id = _activate_runtime(system, runtime)
+    if not existing:
+        address = choose_address(system, host)
+        instance_command(system, ["create", "--public-host", address], runtime=runtime)
+    system.run(["systemctl", "enable", "--now", f"{SERVICE}.service"])
+    system.out("正在启动 OC（首次启动需要几分钟，并会自动申请 HTTPS 证书）…")
+    current = _wait_ready(system)
+    system.out(f"\nOC 已就绪：{current['origin']}")
+    system.out("请确认云服务器的安全组/防火墙已放行 TCP 80、443 和 8443 端口。")
+    return {"release_id": release_id, **finish_setup(system, wait=True)}
+
+
+def finish_setup(system: System, *, wait: bool, timeout: float = 1800.0,
+                 sleep: Callable[[float], None] = time.sleep) -> dict[str, Any]:
+    """Show the one account step and (optionally) wait until it is done."""
+    deadline = time.monotonic() + timeout
+    announced = False
+    while True:
+        result = instance_command(system, ["owner-continue"], timeout=120)
+        if result.get("state") == "ready_for_login":
+            system.out(f"\n完成。用浏览器打开并登录：{result['loginUrl']}")
+            return {"state": "ready_for_login", "loginUrl": result["loginUrl"]}
+        if not announced:
+            system.out("\n最后一步：在浏览器中打开下面的链接，用你的 OC 账户确认这是你的 OC：\n"
+                       f"  {result.get('verificationUrl')}\n")
+            announced = True
+        if not wait or time.monotonic() >= deadline:
+            system.out("确认后运行 `contextoctopus finish-setup` 完成设置。")
+            return {"state": "waiting_for_owner", "verificationUrl": result.get("verificationUrl")}
+        sleep(5.0)
+
+
+def set_address(system: System, host: str | None) -> dict[str, Any]:
+    _require_root(system)
+    system.run(["systemctl", "stop", f"{SERVICE}.service"])
+    try:
+        arguments = ["set-address", "--local"] if host is None else ["set-address", "--public-host", host]
+        result = instance_command(system, arguments)
+    finally:
+        system.run(["systemctl", "start", f"{SERVICE}.service"])
+    _wait_ready(system)
+    if result.get("changed"):
+        system.out(f"访问地址已改为 {result['origin']}。\n"
+                   "此前通过旧地址接入的 Agent 和设备需要用新地址重新连接。")
+    return result
+
+
+def update(system: System, runtime: Path) -> dict[str, Any]:
+    """Switch to a newer verified runtime; return to the previous one on failure."""
+    _require_root(system)
+    runtime = runtime.resolve()
+    target = read_manifest(runtime)["release_id"]
+    previous = Path(os.readlink(system.current)) if system.current.is_symlink() else None
+    if previous == runtime:
+        return {"updated": False, "release_id": target}
+    system.run(["systemctl", "stop", f"{SERVICE}.service"])
+    _activate_runtime(system, runtime)
+    system.run(["systemctl", "start", f"{SERVICE}.service"])
+    try:
+        _wait_ready(system)
+    except ServerError:
+        if previous is None:
+            raise
+        system.out("新版本没有正常启动，正在回到原来的版本…")
+        system.run(["systemctl", "stop", f"{SERVICE}.service"])
+        _activate_runtime(system, previous)
+        backup = system.instance / "backups" / f"pre-update-{target}.zip"
+        if backup.exists():
+            # The failed version may have migrated the data; put it back.
+            instance_command(system, ["restore", "--archive", str(backup), "--confirm"],
+                             runtime=previous)
+        system.run(["systemctl", "start", f"{SERVICE}.service"])
+        _wait_ready(system)
+        raise ServerError("update_rolled_back", "更新没有成功，已恢复到原来的版本，数据没有变化。")
+    return {"updated": True, "release_id": target,
+            "previous": previous.name if previous else None}
+
+
+def uninstall(system: System, *, delete_data: bool) -> dict[str, Any]:
+    _require_root(system)
+    system.run(["systemctl", "disable", "--now", f"{SERVICE}.service"], check=False)
+    for path in (system.unit_path, system.command_path):
+        if path.exists():
+            path.unlink()
+    system.run(["systemctl", "daemon-reload"], check=False)
+    shutil.rmtree(system.install_root, ignore_errors=True)
+    if delete_data:
+        shutil.rmtree(system.data_root, ignore_errors=True)
+        system.run(["userdel", system.service_user], check=False)
+    return {"removed": True, "data_deleted": delete_data,
+            "data_root": None if delete_data else str(system.data_root)}
+
+
+def main(argv: list[str] | None = None, *, system: System | None = None) -> int:
+    parser = argparse.ArgumentParser(prog="contextoctopus", description="管理这台服务器上的 OC。")
+    commands = parser.add_subparsers(dest="command", required=True)
+    installer = commands.add_parser("install", help="安装并启动（由安装脚本调用）")
+    installer.add_argument("--runtime", type=Path, required=True)
+    installer.add_argument("--host", help="公网 IP 或域名；省略则自动检测并询问")
+    commands.add_parser("status", help="查看状态")
+    commands.add_parser("start")
+    commands.add_parser("stop")
+    commands.add_parser("restart")
+    commands.add_parser("doctor", help="检查运行条件")
+    commands.add_parser("finish-setup", help="完成账户确认")
+    address = commands.add_parser("address", help="查看或修改访问地址")
+    address.add_argument("host", nargs="?", help="新的公网 IP 或域名；省略则显示当前地址")
+    backup = commands.add_parser("backup", help="备份全部数据到一个文件")
+    backup.add_argument("--archive", type=Path)
+    restore = commands.add_parser("restore", help="从备份恢复")
+    restore.add_argument("--archive", type=Path, required=True)
+    restore.add_argument("--confirm", action="store_true")
+    updater = commands.add_parser("update", help="切换到已下载并校验的新版本")
+    updater.add_argument("--runtime", type=Path, required=True)
+    remover = commands.add_parser("uninstall", help="卸载（默认保留数据）")
+    remover.add_argument("--delete-data", action="store_true")
+    remover.add_argument("--confirm", action="store_true")
+    logs = commands.add_parser("logs", help="查看最近的日志")
+    logs.add_argument("service", nargs="?", default="supervisor")
+    args = parser.parse_args(argv)
+    system = system or System()
+    try:
+        if args.command == "install":
+            result = install(system, args.runtime, args.host)
+        elif args.command == "status":
+            result = instance_command(system, ["status"], timeout=60)
+        elif args.command in {"start", "stop", "restart"}:
+            _require_root(system)
+            system.run(["systemctl", args.command, f"{SERVICE}.service"], timeout=300)
+            result = _wait_ready(system) if args.command != "stop" else {"stopped": True}
+        elif args.command == "doctor":
+            result = instance_command(system, ["doctor"], timeout=60)
+        elif args.command == "finish-setup":
+            result = finish_setup(system, wait=True)
+        elif args.command == "address":
+            result = (instance_command(system, ["status"], timeout=60) if args.host is None
+                      else set_address(system, args.host))
+            if args.host is None:
+                result = {key: result.get(key) for key in ("origin", "workbench_origin",
+                                                           "public_host", "placement")}
+        elif args.command == "backup":
+            extra = ["--archive", str(args.archive)] if args.archive else []
+            result = instance_command(system, ["backup", *extra])
+        elif args.command == "restore":
+            if not args.confirm:
+                raise ServerError("confirmation_required", "恢复会替换当前数据，请加上 --confirm。")
+            _require_root(system)
+            system.run(["systemctl", "stop", f"{SERVICE}.service"])
+            try:
+                result = instance_command(system, ["restore", "--archive", str(args.archive), "--confirm"])
+            finally:
+                system.run(["systemctl", "start", f"{SERVICE}.service"])
+        elif args.command == "update":
+            result = update(system, args.runtime)
+        elif args.command == "uninstall":
+            if not args.confirm:
+                raise ServerError("confirmation_required", "卸载请加上 --confirm；数据默认保留。")
+            result = uninstall(system, delete_data=args.delete_data)
+        else:
+            log = system.instance / "state" / "logs" / f"{args.service}.log"
+            completed = system.run(["tail", "-n", "200", str(log)], check=False)
+            system.out(completed.stdout)
+            return 0
+    except ServerError as error:
+        print(json.dumps({"ok": False, "code": error.code, "message": error.message},
+                         ensure_ascii=False))
+        return 2
+    print(json.dumps({"ok": True, **result}, ensure_ascii=False, sort_keys=True))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

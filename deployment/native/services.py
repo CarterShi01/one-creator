@@ -1,10 +1,12 @@
-"""The four native services and their exact process environments.
+"""The native services and their exact process environments.
 
-This is the native counterpart of ``deployment/server/compose.yaml``: the same
-service responsibilities and the same product configuration, rendered as
-loopback OS processes over SQLite.  Nothing here reads the caller's ambient
-environment except the small, explicit host allowlist below, so a person's
-shell variables can never reconfigure a service.
+Four loopback OS processes over SQLite make one OC: ``oc-app``,
+``omnigent-server``, ``prefect-server`` and ``work-automation``.  A
+private-cloud placement adds a fifth, the bundled HTTPS ``edge`` (Caddy),
+which is the only process that listens on a public interface.  Nothing here
+reads the caller's ambient environment except the small, explicit host
+allowlist below, so a person's shell variables can never reconfigure a
+service.
 """
 
 from __future__ import annotations
@@ -14,7 +16,9 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from deployment.native.bundle import RuntimeBundle
-from deployment.native.state import Placement
+from deployment.native.state import (
+    PUBLIC_PORT, PUBLIC_WORKBENCH_PORT, Placement, host_is_ip,
+)
 
 #: Host variables a child process genuinely needs to function.
 _HOST_PASSTHROUGH = (
@@ -77,12 +81,19 @@ def build_services(
     """Render the four services for one start of the Instance."""
     data = root / "data"
     storage = data / "oc"
+    # ``origin``/``workbench`` are what people and Agents use; the ``*_internal``
+    # addresses are the loopback listeners the services use among themselves.
     origin = placement.origin
     workbench = placement.workbench_origin
-    oc_internal = f"http://127.0.0.1:{placement.oc_port}"
+    oc_internal = placement.local_origin
+    workbench_internal = placement.local_workbench_origin
     prefect_api = f"http://127.0.0.1:{prefect_port}/api"
     core_cwd = bundle.core_paths[0] if bundle.packaged else Path(__file__).resolve().parents[2]
     allowed_hosts = f"127.0.0.1:{placement.oc_port},localhost:{placement.oc_port}"
+    if placement.public:
+        if bundle.edge_binary is None:
+            raise RuntimeError("this runtime has no HTTPS edge; a public address needs the Linux server bundle")
+        allowed_hosts += f",{placement.public_host},{placement.public_host}:{PUBLIC_PORT}"
 
     shared_core = {
         **bundle.core_environment(),
@@ -92,7 +103,7 @@ def build_services(
         "OC_LOCAL_CONTENT_ROOT": str(storage / "content"),
         "OC_MESSAGE_RECIPIENT_REF": "principal://owner",
         "OC_HANDS_PROVIDER": "omnigent",
-        "OC_OMNIGENT_INTERNAL_URL": workbench,
+        "OC_OMNIGENT_INTERNAL_URL": workbench_internal,
         "OC_OMNIGENT_MACHINE_CLIENT_ID": OMNIGENT_MACHINE_CLIENT_ID,
         "OC_OMNIGENT_MACHINE_CLIENT_SECRET": secrets["OC_OMNIGENT_MACHINE_CLIENT_SECRET"],
         "PREFECT_API_URL": prefect_api,
@@ -116,8 +127,9 @@ def build_services(
             "OC_IDENTITY_ASSERTION_SECRET": secrets["OC_IDENTITY_ASSERTION_SECRET"],
             "OC_IDENTITY_ISSUER": "https://api.workos.com/",
             "OC_ACCOUNT_SESSION_TTL_SECONDS": "43200",
-            # Loopback HTTP: the browser only sends Secure cookies over HTTPS.
-            "OC_COOKIE_SECURE": "0",
+            # The browser only sends Secure cookies over HTTPS; a local
+            # placement is plain loopback HTTP.
+            "OC_COOKIE_SECURE": "1" if placement.public else "0",
             "OC_IDENTITY_PROVIDER": "home_handoff",
             "OC_OFFICIAL_HOME_ORIGIN": placement.official_home,
             "OC_PRIVATE_PUBLIC_ORIGIN": origin,
@@ -147,6 +159,9 @@ def build_services(
             # The Edge responsibility now lives inside OC App.
             **({"OC_WEB_ROOT": str(bundle.web_root)} if bundle.web_root else {}),
             "OC_WEB_WORKBENCH_ORIGIN": workbench,
+            # Behind the edge the peer is always loopback; the edge supplies
+            # the real client address for sign-in rate limiting.
+            **({"OC_WEB_TRUSTED_PROXY": "1"} if placement.public else {}),
         },
     )
 
@@ -159,7 +174,7 @@ def build_services(
               "--artifact-location", str(omnigent_data / "artifacts"),
               "--no-open"),
         cwd=data / "omnigent",
-        health_url=f"{workbench}/health",
+        health_url=f"{workbench_internal}/health",
         depends_on=("oc-app",),
         environment={
             **_host_environment(data / "omnigent" / "home"),
@@ -227,7 +242,72 @@ def build_services(
             "OC_AUTOMATION_CONCURRENCY": "4",
         },
     )
-    return (oc_app, prefect, omnigent, worker)
+    if not placement.public:
+        return (oc_app, prefect, omnigent, worker)
+    edge = ServiceSpec(
+        name="edge",
+        argv=(str(bundle.edge_binary), "run", "--adapter", "caddyfile",
+              "--config", str(edge_config_path(root))),
+        cwd=data / "edge",
+        health_url=None,
+        depends_on=("oc-app", "omnigent-server"),
+        environment={
+            **_host_environment(data / "edge"),
+            "XDG_DATA_HOME": str(data / "edge"),
+            "XDG_CONFIG_HOME": str(data / "edge"),
+        },
+    )
+    return (oc_app, prefect, omnigent, worker, edge)
+
+
+def edge_config_path(root: Path) -> Path:
+    return root / "config" / "Caddyfile"
+
+
+def render_edge_config(root: Path, placement: Placement) -> str:
+    """The complete Caddyfile of a private-cloud placement.
+
+    Caddy terminates HTTPS for the one public host and forwards to the
+    loopback services; it obtains and renews the certificate itself, directly
+    with the certificate authority.  A DNS name uses Caddy's default automatic
+    HTTPS.  A bare IP address needs an explicit ACME issuer with the
+    short-lived profile (IP-address certificates are short-lived only).
+    """
+    if not placement.public:
+        raise ValueError("a local placement has no edge")
+    host = placement.public_host
+    tls = ("\ttls {\n\t\tissuer acme {\n\t\t\tprofile shortlived\n\t\t}\n\t}\n"
+           if host_is_ip(host) else "")
+    storage = (root / "data" / "edge" / "certificates").as_posix()
+
+    def site(port: int, upstream_port: int) -> str:
+        address = f"https://{host}" if port == PUBLIC_PORT else f"https://{host}:{port}"
+        return (
+            f"{address} {{\n{tls}"
+            "\theader Strict-Transport-Security \"max-age=31536000\"\n"
+            "\theader -Server\n"
+            f"\treverse_proxy 127.0.0.1:{upstream_port}\n"
+            "}\n"
+        )
+
+    return (
+        "# Generated by OC from config/native.json; do not edit.\n"
+        "{\n"
+        "\tadmin off\n"
+        "\tpersist_config off\n"
+        f"\tstorage file_system \"{storage}\"\n"
+        "}\n\n"
+        + site(PUBLIC_PORT, placement.oc_port) + "\n"
+        + site(PUBLIC_WORKBENCH_PORT, placement.workbench_port)
+    )
+
+
+def write_edge_config(root: Path, placement: Placement) -> Path:
+    path = edge_config_path(root)
+    path.write_text(render_edge_config(root, placement), encoding="utf-8")
+    from deployment import portable
+    portable.restrict(path, 0o600)
+    return path
 
 
 def _thumbprint(root: Path) -> str:
@@ -248,4 +328,5 @@ def maintenance_environment(root: Path, bundle: RuntimeBundle) -> dict[str, str]
     }
 
 
-__all__ = ["ServiceSpec", "build_services", "maintenance_environment"]
+__all__ = ["ServiceSpec", "build_services", "edge_config_path", "maintenance_environment",
+           "render_edge_config", "write_edge_config"]

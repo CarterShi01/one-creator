@@ -18,8 +18,12 @@ from deployment.native.bundle import BundleError
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="python -m deployment.native", description=__doc__)
     parser.add_argument("command", choices=(
-        "create", "run", "start", "stop", "status", "doctor", "owner-continue", "backup",
-        "restore", "uninstall"))
+        "create", "run", "start", "stop", "status", "doctor", "owner-continue", "set-address",
+        "backup", "restore", "uninstall"))
+    parser.add_argument("--public-host",
+                        help="create/set-address: the server's public IP or a domain (private cloud)")
+    parser.add_argument("--local", action="store_true",
+                        help="set-address: reachable from this computer only")
     parser.add_argument("--root", type=Path, help="Instance directory (default: per-user)")
     parser.add_argument("--official-home", help="override the official Home origin")
     parser.add_argument("--handoff-public-key-file", type=Path,
@@ -40,7 +44,12 @@ def main(argv: list[str] | None = None) -> int:
                 import base64
                 key = base64.b64encode(args.handoff_public_key_file.read_bytes()).decode("ascii")
             result = control.create(root, official_home=args.official_home,
-                                    handoff_public_key_b64=key)
+                                    handoff_public_key_b64=key, public_host=args.public_host)
+        elif args.command == "set-address":
+            if bool(args.public_host) == bool(args.local):
+                raise control.NativeError("invalid_request",
+                                          "set-address needs exactly one of --public-host or --local")
+            result = control.set_address(root, None if args.local else args.public_host)
         elif args.command == "start":
             result = control.start(root, wait=not args.no_wait)
         elif args.command == "stop":
