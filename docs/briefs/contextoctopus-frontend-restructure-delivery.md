@@ -1,10 +1,10 @@
 # ContextOctopus 前端改造交付报告
 
-Status: 代码完成；待有环境的机器完成测试与验证，再由 owner 确认合入
+Status: owner 已确认合入 master（2026-11-09）；测试与需环境的验证由有环境的机器继续完成（见 §4）
 
 Date: 2026-11-09
 
-分支：`feat/panel-into-oc-app`（worktree `.claude/worktrees/panel-merge`），已 rebase 到 `origin/master@024ffc1a`。
+分支：`feat/panel-into-oc-app`（worktree `.claude/worktrees/panel-merge`），合入前已 rebase 到 `origin/master@597ffea8`。
 
 相关：[前端终态](contextoctopus-frontend-surface-consolidation.md) ·
 [详细设计](contextoctopus-frontend-restructure-design.md)（含"实施结果"差异表） ·
@@ -51,7 +51,7 @@ Python 门面保留在顶层 `desktop/`：`deployment/` 是服务端载荷，`pr
 12. `docs` 在用文档、设计差异、`action-inventory.yaml` 改为 `/v1`
 13. `fix(security)` 安全复核修复
 14. `fix(release-host)` 官方 Home 跨镜像切换期可部署
-15. `WIP: managed Team fixtures` 及其后续：UI 合同改用托管 Team 数据（见 §6）
+15. UI 合同的托管 Team 数据：最终采用 master 的 `managedM8TeamTree`（本分支中途的 WIP 构造器已被取代），`/v1/team/tree` 由它提供（见 §6）
 
 ## 3. 本机已完成的验证
 
@@ -99,9 +99,13 @@ Python 门面保留在顶层 `desktop/`：`deployment/` 是服务端载荷，`pr
    `/api/` 到 18787）。主机上已部署文件的归属标记（`one-creator/website/operations/...`）未改动，安装脚本仍能识别。
 3. 已安装实例升级：维护、回滚、恢复已兼容含 `panel` 的旧版本。
 
-## 6. UI 合同最终结果
+## 6. UI 合同现状
 
-（由最后一轮运行填写。）
+- 迁移到 `/v1` 之后、master 改为"托管图是唯一 Team 权威"之前：网页版 5 个 CI spec 104/104 通过、全部 12 个 spec 179/181
+  （2 个为 3 worker 下的负载抖动，单独重跑通过）；客户端 49/49 通过。
+- 之后 master 把 Team 测试数据改为托管 `oc.team-tree/2`，合入前最后一次 rebase 已采用 master 的 `managedM8TeamTree`
+  并由 `/v1/team/tree` 提供。**这一版本尚未完整重跑 UI 合同**（本机最后一次完整运行被中途停止，其结果不可用）。
+- 交接要求：在有环境的机器上完整运行网页版 12 个 spec 与客户端 UI 合同，并修正与托管 Team 相关的剩余断言。
 
 ## 7. 安全复核与需要 owner 决定的事项
 
