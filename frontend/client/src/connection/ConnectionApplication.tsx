@@ -23,6 +23,9 @@ const AUTH_ERRORS: Record<string, string> = {
 
 type AgentKind = "claude-code" | "codex" | "other";
 
+/** Where the private-cloud installation is explained (the official site). */
+const OFFICIAL_SITE = "https://oc.enjoyapier.cloud";
+
 interface Feedback { readonly message: string; readonly error: boolean }
 
 function stateOf(result: RuntimeResult | ConnectionState | null | undefined): ConnectionState | null {
@@ -293,7 +296,7 @@ export function ConnectionApplication({ host }: { host: NativeHost }) {
             <button className="quiet" type="button" onClick={() => { void host.openExternal(guideUrl); }}>查看完整接入说明</button>
           </div>
           <p role="status" aria-live="polite">{copyNote}</p>
-          {local ? <p className="oc-connection__note">提示：运行在这台电脑上的 Agent 可以直接连接。运行在云端的 Agent 暂时无法访问这台电脑上的 OC。</p> : null}
+          {local ? <p className="oc-connection__note">这台电脑上的 OC 只接受这台电脑上的应用和 Agent 连接。要用手机、其他电脑或运行在云端的 Agent 访问，请把 OC 安装到你自己的云服务器上；这台电脑上的数据可以备份后恢复到服务器。<button className="quiet" type="button" onClick={() => { void host.openExternal(`${OFFICIAL_SITE}/#linux-headless`); }}>查看服务器安装方法</button></p> : null}
         </section> : null}
 
         <div className="actions">
