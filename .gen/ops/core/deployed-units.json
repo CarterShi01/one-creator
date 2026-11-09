@@ -1,7 +1,7 @@
 {
   "schema": "oc.operations-projection/2",
   "environment": "core",
-  "source_digest": "sha256:c3d6523971ea344ea9f69ff78ac502c31422f72642ef65445251a4a3789785d9",
+  "source_digest": "sha256:2b26af0167ad63f906a096207cdc3454d067898e95def5323eadc3d151b27b60",
   "units": [
     {
       "ref": "deployed-unit://core/omnigent-postgres",
@@ -13,12 +13,6 @@
       "ref": "deployed-unit://core/omnigent-server",
       "unit_id": "hands/providers/omnigent/server",
       "service": "omnigent-server",
-      "machine_ref": "machine://core-host"
-    },
-    {
-      "ref": "deployed-unit://core/oc-kanboard",
-      "unit_id": "automation/work",
-      "service": "oc-kanboard",
       "machine_ref": "machine://core-host"
     },
     {

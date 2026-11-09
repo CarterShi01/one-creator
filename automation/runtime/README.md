@@ -9,7 +9,7 @@
 显式 schema、owner/file activation、Catalog scope 与只读检查，再定向启动同代 worker。
 不要把下列历史 admission 命令当 schema 初始化，不能以全栈 clean-rebuild 替代定向窗口。
 
-This deployment owns only Prefect scheduling for automatic Kanboard Tasks.
+This deployment owns only Prefect scheduling for automatic Work Tasks.
 It starts or rejoins Omnigent Sessions through `hands/task_sessions`; it does
 not claim Cards or persist a second DAG. Runner rows are admission/resource
 records for the central worker, never extra resident consumers.

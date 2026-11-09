@@ -26,7 +26,6 @@ ROOT = Path(__file__).resolve().parents[2]
 # Code-reviewed allowlist of OWNER RECIPES, not services or arbitrary executables.
 TRUSTED = {
     'storage/storage-ops/recovery.json': ('oc-owned', 'oc-app'),
-    'storage/providers/kanboard/recovery.json': ('kanboard-owned', 'automation/work'),
     'oc_app/modules/notebook/operations/recovery.json':
         ('notebook-tree', 'oc-app/notebook/silverbullet'),
 }
@@ -39,12 +38,10 @@ ID = re.compile(r'[a-z0-9][a-z0-9-]{0,63}')
 # for existing OC/Notebook callers; the wrapper preserves that loader API too.
 HANDLERS = {
     'oc-owned': (OWNER_CLI, lambda path: load_sources(path)),
-    'kanboard-owned': (OWNER_CLI, lambda path: load_sources(path)),
     'notebook-tree': (OWNER_CLI, lambda path: load_sources(path)),
 }
 OWNER_IDENTITIES = {
     'oc-owned': ('oc-owned', 'storage'),
-    'kanboard-owned': ('kanboard-owned', 'storage/providers/kanboard'),
     'notebook-tree': ('notebook-dr', 'oc_app/modules/notebook'),
 }
 

@@ -45,7 +45,6 @@ jobs:
             --contexture-source vendor/contexture \
             --receipts-directory dist/trusted-product-receipts
           uv run python deployment/personal_image.py
-          uv run python ops/tests/selftest_kanboard_recovery.py
           uv run python deployment/tests/selftest_digitalocean_ingress.py
           uv run python deployment/tests/selftest_digitalocean_first_login.py
           uv run python deployment/marketplace/digitalocean/verify_contract.py

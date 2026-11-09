@@ -19,7 +19,6 @@ def main():
         ["ops/tests/selftest_host_cron.py"],
         ["ops/tests/selftest_agentgateway_optional_secrets.py"],
         ["ops/tests/selftest_openviking_recovery_dispatch.py"],
-        ["ops/tests/selftest_kanboard_recovery.py"],
         ["ops/tests/selftest_recovery.py"],
         ["ops/tests/selftest_final_recovery_review.py"],
         ["-m", "unittest", "ops.tests.test_external_agent_separation"],

@@ -153,7 +153,7 @@ def run(h: Harness) -> None:
         try:
             marker_a = "OMNI-MANUAL-A-" + h.run_id
             marker_b = "OMNI-MANUAL-B-" + h.run_id
-            task_created = h.check("create one manual Kanboard Task", lambda: h.mcp(
+            task_created = h.check("create one manual Work Task", lambda: h.mcp(
                 "work/create-task", {
                     "project": project,
                     "title": "Golden manual multi-session " + h.run_id,

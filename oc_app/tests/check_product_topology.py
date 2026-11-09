@@ -23,7 +23,7 @@ def check() -> None:
     assert services["oc-app"] == owner["oc-app"]
     assert "hermes" not in json.dumps(owner).lower()
     assert set(services["oc-app"]["depends_on"]) == {
-        "omnigent-server", "oc-prefect", "oc-kanboard",
+        "omnigent-server", "oc-prefect",
     }
     assert "OC_GATEWAY_URL=http://oc-agentgateway:3000" in owner["oc-app"]["environment"]
     assert "OC_RESIDENT_REPORTED_PROVIDERS_JSON=${OC_RESIDENT_REPORTED_PROVIDERS_JSON:-[]}" in owner["oc-app"]["environment"]

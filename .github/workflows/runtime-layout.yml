@@ -54,7 +54,6 @@ jobs:
           python3 ops/tests/selftest_deploy_plan.py
           python3 ops/tests/selftest_startup_catalog.py
           python3 ops/tests/selftest_host_cron.py
-          python3 ops/tests/selftest_kanboard_recovery.py
       - name: Vertical ownership catalog
         run: python3 tools/architecture/check_vertical_ownership.py
       - name: Hermes UI archive integrity

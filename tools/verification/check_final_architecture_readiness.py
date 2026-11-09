@@ -82,7 +82,7 @@ def main() -> int:
                 failures.append(f"oc-app Omnigent provider configuration is missing: {required}")
         if "omnigent-server" not in (services["oc-app"].get("depends_on") or {}):
             failures.append("oc-app does not wait for the Omnigent provider")
-    for name in ("oc-prefect", "oc-kanboard"):
+    for name in ("oc-prefect",):
         if services.get(name, {}).get("ports"):
             failures.append(f"{name} publishes a host port")
     if "oc-runner-hermes" in services:

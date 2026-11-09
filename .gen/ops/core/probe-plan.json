@@ -15,12 +15,6 @@
       "profiles": []
     },
     {
-      "unit_ref": "deployed-unit://core/oc-kanboard",
-      "kind": "compose-health",
-      "service": "oc-kanboard",
-      "profiles": []
-    },
-    {
       "unit_ref": "deployed-unit://core/oc-prefect",
       "kind": "compose-health",
       "service": "oc-prefect",

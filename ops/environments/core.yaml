@@ -147,9 +147,7 @@ units:
       manual: hands/providers/omnigent/operations/omnigent-backup.sh
       required: false
       coverage: partial-pgdump-artifacts-only-no-automated-restore
-  - id: automation/work
-    fragment: automation/runtime/compose.yaml
-    recovery: {recipe: storage/providers/kanboard/recovery.json, enabled: true, required: true}
+  - {id: automation/work, fragment: automation/runtime/compose.yaml}
   - {id: substrate/inference/router, fragment: substrate/inference/router/compose.yaml}
   - id: oc-app/notebook/silverbullet
     fragment: oc_app/modules/notebook/providers/silverbullet/compose.yaml

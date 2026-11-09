@@ -40,7 +40,7 @@ def _usage(session: dict[str, Any]) -> tuple[int, float | None]:
 
 
 def run(h: Harness) -> None:
-    with h.journey("GJ02", "Kanboard DAG → Prefect attempt → Omnigent Session"):
+    with h.journey("GJ02", "Task DAG → Prefect attempt → Omnigent Session"):
         for name in ("check_work", "check_task_sessions", "check_task_automation",
                      "check_work_context", "check_runtime_provider",
                      "check_omnigent_auth_file"):
@@ -251,7 +251,7 @@ def run(h: Harness) -> None:
                     raise JourneyFailure("automatic Task entered blocked state")
                 return current if current.get("status") == "done" else None
 
-            completed = h.check("ready Task reaches Kanboard done through Prefect", lambda:
+            completed = h.check("ready Task reaches done through Prefect", lambda:
                 wait_until(terminal_task, timeout=1200, interval=3,
                            description="automatic Task done"))
 

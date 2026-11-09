@@ -95,7 +95,7 @@ class ProductCompositionTests(unittest.TestCase):
         self.assertEqual(set(compose["services"]), {"oc-app", "information-delivery-worker", "oc-architecture"})
         self.assertNotIn("hermes", json.dumps(compose).lower())
         deps = compose["services"]["oc-app"]["depends_on"]
-        self.assertEqual(set(deps), {"omnigent-server", "oc-prefect", "oc-kanboard"})
+        self.assertEqual(set(deps), {"omnigent-server", "oc-prefect"})
 
     def test_usage_ledger_retained_without_vendor_collector(self):
         catalog, runtime = configure_storage(storage_root=self.root)

@@ -7,7 +7,6 @@ RUN apt-get update \
   && apt-get install -y --no-install-recommends ca-certificates git \
   && rm -rf /var/lib/apt/lists/* \
   && uv pip install --system --no-cache \
-       kanboard==1.1.8 \
        mcp==2.0.0 \
        prefect==3.8.3 \
        fastapi==0.139.0 \
