@@ -60,35 +60,37 @@ test("native signing and macOS notarization are required in production configura
   }
 });
 
-test("the packaged manifest uses embedded OC trust without an external verifier", () => {
+function writeRuntime(directory, manifest) {
+  for (const part of ["python", "product", "facade", path.join("envs", "core"), path.join("envs", "omnigent")]) {
+    fs.mkdirSync(path.join(directory, part), { recursive: true });
+  }
+  fs.writeFileSync(path.join(directory, "runtime.json"), JSON.stringify({
+    schema: "contextoctopus.native-bundle/1", release_id: "1.2.3-abcdefabcdef",
+    official_home: "https://oc.enjoyapier.cloud", web: true, ...manifest,
+  }));
+}
+
+test("the packaged runtime manifest is verified in place", () => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "oc-verifier-seal-test-"));
   try {
-    const directory = path.join(root, "runtime", "oc-runtime");
-    fs.mkdirSync(directory, { recursive: true });
-    fs.writeFileSync(path.join(directory, "personal-release.json"), JSON.stringify({
-      releaseUrl: "https://oc.enjoyapier.cloud/releases/personal/1.2.3/contextoctopus-personal-1.2.3.tar.gz",
-      installerImage: `oc.enjoyapier.cloud/contextoctopus/personal/installer@sha256:${"a".repeat(64)}`,
-      installerVersion: "1.2.3",
-      officialHome: "https://oc.enjoyapier.cloud/",
-    }));
-    assert.equal(releaseGate.verifyReleaseMetadata(directory).installerVersion, "1.2.3");
+    const directory = path.join(root, "runtime");
+    writeRuntime(directory, {});
+    assert.equal(releaseGate.verifyReleaseMetadata(directory).release_id, "1.2.3-abcdefabcdef");
     assert.equal(verifierDirectory({ electronPlatformName: "win32", appOutDir: root }),
-      path.join(root, "resources", "runtime", "oc-runtime"));
+      path.join(root, "resources", "runtime"));
     assert.equal(verifierDirectory({ electronPlatformName: "darwin", appOutDir: root }),
-      path.join(root, "OC.app", "Contents", "Resources", "runtime", "oc-runtime"));
+      path.join(root, "OC.app", "Contents", "Resources", "runtime"));
   } finally { fs.rmSync(root, { recursive: true }); }
 });
 
-test("external verifier metadata is rejected", () => {
-  const directory = fs.mkdtempSync(path.join(os.tmpdir(), "oc-release-trust-test-"));
+test("an unapproved account origin or incomplete runtime is rejected", () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "oc-release-trust-test-"));
   try {
-    fs.writeFileSync(path.join(directory, "personal-release.json"), JSON.stringify({
-      releaseUrl: "https://oc.enjoyapier.cloud/releases/personal/1.2.3/contextoctopus-personal-1.2.3.tar.gz",
-      installerImage: `oc.enjoyapier.cloud/contextoctopus/personal/installer@sha256:${"a".repeat(64)}`,
-      installerVersion: "1.2.3",
-      officialHome: "https://oc.enjoyapier.cloud/",
-      cosignSha256: "0".repeat(64),
-    }));
-    assert.throws(() => releaseGate.verifyReleaseMetadata(directory), /public release coordinates only/);
-  } finally { fs.rmSync(directory, { recursive: true }); }
+    const directory = path.join(root, "runtime");
+    writeRuntime(directory, { official_home: "https://evil.example" });
+    assert.throws(() => releaseGate.verifyReleaseMetadata(directory), /approved HTTPS account-service origin/);
+    writeRuntime(directory, {});
+    fs.rmSync(path.join(directory, "envs", "omnigent"), { recursive: true });
+    assert.throws(() => releaseGate.verifyReleaseMetadata(directory), /incomplete/);
+  } finally { fs.rmSync(root, { recursive: true }); }
 });

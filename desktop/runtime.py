@@ -57,8 +57,8 @@ FIELDS = {
     "enable-execution": {"confirm", "confirmed", "providerUrl", "machineRef"},
     "join": {"confirm", "confirmed", "endpoint", "authorizationCode", "code"},
     "connect-agent": {"agent", "confirm", "confirmed", "code"},
-    "create": {"confirm", "confirmed", "releaseUrl", "releaseArchive", "releaseDir",
-               "configPath", "configFile", "modelProvider", "officialHome"},
+    # The native center ships inside the application: creating it needs only consent.
+    "create": {"confirm", "confirmed"},
 }
 
 
@@ -531,15 +531,32 @@ class Effects:
             return None
         return self._authorization(saved)
 
-    def owner_continuation(self, root, endpoint):
-        if sys.platform == "win32":
-            return self._wsl_deployment("deployment-owner", root, endpoint=endpoint).get("authorization")
-        from deployment.first_boot import first_boot_plan
+    # ------------------------------------------------------------------
+    # Local center: the native (container-free) runtime, deployment.native.
+
+    @staticmethod
+    def _native():
+        from deployment.native import control
+        return control
+
+    def _native_call(self, function, *args, **kwargs):
+        control = self._native()
         try:
-            plan = first_boot_plan(root)
-        except (OSError, ValueError, RuntimeError):
+            return function(*args, **kwargs)
+        except control.NativeError as error:
+            fail(error.code, error.message)
+
+    def owner_continuation(self, root, endpoint):
+        """Read-only: the pending official claim the person still has to accept."""
+        from deployment.first_boot import first_boot_complete
+        from deployment.pairing import PairingError, pairing_review
+        try:
+            if first_boot_complete(root):
+                return None
+            review = pairing_review(root)
+        except (OSError, ValueError, RuntimeError, PairingError):
             return None
-        url = plan.get("claim_url")
+        url = review.get("claim_url")
         if not isinstance(url, str):
             return None
         parsed = urlsplit(url)
@@ -547,45 +564,12 @@ class Effects:
         if parsed.path not in {"/account", "/console"} or parsed.query or not re.fullmatch(r"claim=[2-9A-HJ-NP-Z]{4}-[2-9A-HJ-NP-Z]{4}", parsed.fragment):
             fail("invalid_response", "Owner continuation URL did not match the existing safe claim contract.")
         return {"verificationUrl": origin + parsed.path + "#" + parsed.fragment,
-                "expiresAt": plan.get("expires_at")}
+                "expiresAt": review.get("expires_at")}
 
     def begin_owner(self, root):
-        if sys.platform == "win32":
-            return self._wsl_deployment("deployment-owner-start", root).get("ready")
-        from deployment.first_boot import complete_first_boot, first_boot_plan
-        from deployment.pairing import claim_status, pair_instance
-        from deployment.status import instance_status
-        from deployment.docker_environment import local_docker_environment
-        try:
-            if first_boot_plan(root).get("state") == "ready_for_login":
-                return True
-        except (OSError, ValueError, RuntimeError):
-            pass
-        config = _json(_private_read(root / "config" / "instance.json", 1024 * 1024))
-        official = config.get("environment", {}).get("OC_OFFICIAL_HOME_ORIGIN")
-        if not official:
-            return None
-        docker_name = shutil.which("docker")
-        if not docker_name:
-            fail("docker_unavailable", "Docker must be available to complete the existing first-owner setup.")
-        runner = lambda c, cwd: self.run(c, cwd, timeout=600, env=local_docker_environment())
-        status = instance_status(root, runner=runner, probe=self._declared_probe)
-        if not status.get("ready"):
-            fail("owner_authorization_required", "Start the installed local brain before continuing its first-owner authorization.")
-        try:
-            pair_instance(root, endpoint_origin(official), status, instance_name="OC",
-                          cockpit_url="http://127.0.0.1:8787/cockpit")
-            claimed = claim_status(root)
-            if claimed.get("state") != "claimed":
-                return False
-            complete_first_boot(root, "http://127.0.0.1:8787", status, docker=Path(docker_name),
-                                timeout_seconds=1, open_browser=lambda url: False,
-                                owner_runner=runner, apply=True)
-            return True
-        except (OSError, ValueError, RuntimeError):
-            if self.owner_continuation(root, "http://127.0.0.1:8787"):
-                return False
-            fail("owner_authorization_required", "The existing first-owner authority could not be reached or completed; retry Connect when it is available.")
+        """Advance first-Owner setup one step; True once the Owner can sign in."""
+        result = self._native_call(self._native().owner_continue, root)
+        return result.get("state") == "ready_for_login"
 
     def connect_agent(self, endpoint, agent):
         if sys.platform == "win32":
@@ -890,313 +874,59 @@ class Effects:
         remove_all(client_root=self.client_root, home=Path.home())
 
     def doctor(self, root, inputs):
-        if sys.platform == "win32":
-            values = getattr(self, "_installer_values", None) or self._release_inputs({})
-            if not values.get("installerImage") or not values.get("installerVersion"):
-                return {"host_ready": False, "install_ready": False, "read_only": True,
-                        "failures": ["installer-release-metadata"],
-                        "checks": [{"id": "installer-release-metadata", "status": "fail",
-                                    "summary": "Approved signed-installer image/version metadata is unavailable.",
-                                    "remediation": "Supply the approved Personal release resources; the existing WSL/Docker installer route will then run its real Linux doctor."}]}
-            return self._wsl_deployment("deployment-doctor", root)
-        self._docker_path()
-        from deployment.doctor import run_doctor
-        from deployment.model import build_plan
-        report = run_doctor(build_plan("local", root), runner=lambda c: self.run(c, timeout=15))
-        # Doctor observations can contain raw executable output. The product
-        # surface exposes only the owner's static check descriptions/results.
-        return {
-            **{k: report[k] for k in ("read_only", "host_ready", "install_ready", "failures", "warnings") if k in report},
-            "checks": [{k: row[k] for k in ("id", "status", "summary", "remediation") if k in row}
-                       for row in report.get("checks", [])],
-        }
-
-    @staticmethod
-    def _release_inputs(inputs):
-        values = dict(inputs)
-        sources = {"releaseUrl", "releaseArchive", "releaseDir"}
-        supplied = any(k in values for k in sources)
-        candidates = [Path(__file__).parent / "resources" / "personal-release.json"]
-        if getattr(sys, "frozen", False):
-            candidates.insert(0, Path(sys.executable).parent / "personal-release.json")
-            candidates.insert(1, Path(sys.executable).parent / "resources" / "personal-release.json")
-        for path in candidates:
-            if path.is_file():
-                if path.stat().st_size > MAX_REQUEST:
-                    fail("release_invalid", "Packaged release metadata is too large.")
-                metadata = _json(path.read_bytes())
-                if not isinstance(metadata, dict):
-                    fail("release_invalid", "Packaged release metadata is invalid.")
-                values.update({k: v for k, v in metadata.items()
-                               if k in sources | {"configPath", "installerImage", "installerVersion", "officialHome"}
-                               and k not in values and (not supplied or k not in sources)})
-                break
-        return values
+        report = self._native_call(self._native().doctor, root)
+        return {"read_only": True, "host_ready": report["host_ready"],
+                "install_ready": report["host_ready"], "failures": report["failures"],
+                "checks": [{"id": row["id"], "status": row["status"], "summary": row["summary"]}
+                           for row in report["checks"]]}
 
     def account_service(self, instance_root):
-        origin = self._release_inputs({}).get("officialHome")
-        config_path = instance_root / "config" / "instance.json" if instance_root else None
-        if config_path and config_path.exists():
-            config = _json(_private_read(config_path, 1024 * 1024))
-            if not isinstance(config, dict) or not isinstance(config.get("environment"), dict):
+        from deployment.native import state as native_state
+        from deployment.native.bundle import BundleError, resolve_bundle
+        origin = None
+        if instance_root is not None and native_state.is_initialized(instance_root):
+            try:
+                origin = native_state.load_placement(instance_root).official_home
+            except native_state.NativeStateError:
                 fail("configuration_invalid", "The installed public account configuration is invalid.")
-            origin = config["environment"].get("OC_OFFICIAL_HOME_ORIGIN") or origin
+        if origin is None:
+            try:
+                origin = resolve_bundle().official_home
+            except BundleError:
+                origin = None
         if not origin:
-            return {"available": False, "reason": "This developer build has no approved official account origin. Configure a signed Personal release or use the existing browser account flow."}
+            return {"available": False, "reason": "This build has no official account origin."}
         normalized = endpoint_origin(origin)
         if not normalized.startswith("https://"):
             fail("official_home_invalid", "The official account service must be a public HTTPS origin.")
         return {"available": True, "officialOrigin": normalized}
 
-    @staticmethod
-    def _docker_path():
-        located = shutil.which("docker")
-        if located or sys.platform != "darwin":
-            return located
-        # Finder-launched applications do not inherit an interactive shell's
-        # PATH. Discover only Docker Desktop's existing native CLI locations.
-        candidates = (
-            Path("/Applications/Docker.app/Contents/Resources/bin/docker"),
-            Path.home() / ".docker" / "bin" / "docker",
-            Path("/usr/local/bin/docker"),
-        )
-        for candidate in candidates:
-            if candidate.is_file() and os.access(candidate, os.X_OK):
-                os.environ["PATH"] = str(candidate.parent) + os.pathsep + os.environ.get("PATH", "")
-                return str(candidate)
-        return None
-
-    @staticmethod
-    def _model_input(values):
-        if "modelProvider" not in values:
-            return None
-        if "configPath" in values:
-            fail("configuration_conflict", "Choose modelProvider or an existing configFile/configPath, not both.")
-        supplied = values["modelProvider"]
-        fields = {"provider", "endpoint", "api_key", "model", "dimension"}
-        if (not isinstance(supplied, dict) or set(supplied) != fields
-                or supplied.get("provider") != "openai-compatible"
-                or any(not isinstance(supplied.get(k), str) or not supplied[k].strip()
-                       for k in ("endpoint", "api_key", "model"))):
-            fail("model_provider_invalid", "Supply the supported indexing provider, endpoint, API key, embedding model and explicit dimension.")
-        from deployment.onboarding import OnboardingError, model_provider_from_values, _official_origin
-        try:
-            model = model_provider_from_values(**{k: supplied[k] for k in fields - {"provider"}})
-        except OnboardingError:
-            fail("model_provider_invalid", "The indexing provider values do not satisfy the existing deployment configuration contract.")
-        official = values.get("officialHome")
-        if not isinstance(official, str) or not official:
-            fail("official_home_required", "Supply the public officialHome origin in create input or approved Personal release metadata.")
-        try:
-            official = _official_origin(official)
-        except OnboardingError:
-            fail("official_home_invalid", "officialHome must be a credential-free public HTTPS origin.")
-        return model, official
-
-    def _wizard_config(self, path, model, official):
-        from deployment.config import CONFIG_SCHEMA, write_private_config
-        from deployment.onboarding import (
-            OnboardingError, build_personal_user_environment, discover_handoff_public_key,
-        )
-        absolute_path(str(path), "Canonical private configuration")
-        if path.exists():
-            saved = _json(_private_read(path, 1024 * 1024))
-            if (not isinstance(saved, dict) or set(saved) != {"schema", "environment"}
-                    or saved.get("schema") != CONFIG_SCHEMA or not isinstance(saved.get("environment"), dict)):
-                fail("configuration_invalid", "The existing canonical private configuration was preserved.")
-            # Never rotate or overwrite an already owned canonical input here.
-            key = saved["environment"].get("OC_HOME_HANDOFF_VERIFY_PUBLIC_KEY_B64")
-        else:
-            def open_public_key(request, *, timeout):
-                parsed = urlsplit(request.full_url)
-                origin = endpoint_origin(f"{parsed.scheme}://{parsed.netloc}")
-                status, document = self.http(origin, parsed.path)
-                stream = io.BytesIO(json.dumps(document).encode())
-                return SimpleNamespace(status=status, read=stream.read, close=stream.close,
-                                       geturl=lambda: request.full_url)
-            try:
-                key = discover_handoff_public_key(official, opener=open_public_key)
-            except (OnboardingError, FacadeError):
-                fail("official_home_unavailable", "The existing official Home verification key could not be securely discovered.")
-        try:
-            environment = build_personal_user_environment(
-                target="local", official_home=official, private_public_origin=None,
-                model_provider=model, handoff_public_key_base64=key,
-            )
-        except OnboardingError:
-            fail("configuration_invalid", "The canonical indexing/identity configuration failed the existing onboarding contract.")
-        path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
-        if os.name != "nt":
-            info = path.parent.lstat()
-            if not stat.S_ISDIR(info.st_mode) or info.st_uid != os.geteuid() or stat.S_IMODE(info.st_mode) != 0o700:
-                fail("unsafe_state", "Canonical private configuration directories must remain owner-only.")
-        write_private_config(path, environment, apply=True)
-        return str(path)
-
-    @staticmethod
-    def _create_rpc_input(values):
-        result = {"values": {k: values[k] for k in ("releaseUrl", "releaseArchive", "releaseDir") if k in values}}
-        if "modelProvider" in values:
-            result.update(modelProvider=values["modelProvider"], officialHome=values["officialHome"])
-        else:
-            result["config"] = _json(_private_read(Path(values["configPath"]), MAX_REQUEST // 2))
-        return result
-
     def prepare_create(self, root, inputs):
-        values = self._release_inputs(inputs)
-        model_input = self._model_input(values)
-        if sys.platform == "win32" and (not values.get("installerImage") or not values.get("installerVersion")):
-            fail("installer_metadata_required", "Approved digest-pinned Personal installer image/version metadata is required for the existing WSL/container installation route.")
-        sources = [k for k in ("releaseUrl", "releaseArchive", "releaseDir") if k in values]
-        if len(sources) != 1:
-            fail("release_required", "Supply exactly one signed Personal release URL, absolute archive or absolute release directory.")
-        for name in ("releaseArchive", "releaseDir", "configPath"):
-            if name in values:
-                absolute_path(values[name], name)
-        if model_input is None:
-            if "configPath" not in values:
-                fail("configuration_required", "Complete the indexing provider wizard or supply an existing owner-private deployment configuration.")
-            if not Path(values["configPath"]).is_file():
-                fail("configuration_required", "The deployment configuration file is unavailable.")
-            _private_read(Path(values["configPath"]), 1024 * 1024)
-        else:
-            model, official = model_input
-            values["modelProvider"] = {"provider": "openai-compatible", **model}
-            values["officialHome"] = official
-        if sys.platform == "win32":
-            self._installer_values = values
-            self._wsl_deployment("deployment-prepare", root, **self._create_rpc_input(values))
-            return values
-        if not self._docker_path():
-            fail("docker_unavailable", "Docker is not installed or is not in PATH.")
-        report = self.doctor(root, values)
-        if not report.get("host_ready"):
-            ids = report.get("failures", [])
-            known = {"operating-system", "architecture", "cpu", "memory", "disk",
-                     "instance-root", "docker-cli", "docker-engine", "docker-compose",
-                     "compose-project-name", "port-8787", "instance-parent"}
-            blockers = ", ".join(item for item in ids if item in known) or "host prerequisites"
-            fail("prerequisite_missing", "Local deployment is blocked by: " + blockers + ". Run doctor before retrying.")
-        return values
+        report = self.doctor(root, inputs)
+        if not report["host_ready"]:
+            failing = next(row for row in report["checks"] if row["status"] == "fail")
+            fail("prerequisite_missing", failing["summary"])
+        return {}
 
     def install(self, root, instance_id, values, staging):
-        if sys.platform == "win32":
-            self._installer_values = values
-            self._wsl_deployment("deployment-install", root, instanceId=instance_id,
-                                 **self._create_rpc_input(values))
-            return
-        from deployment.acquire import acquire_release_archive, acquire_release_url
-        from deployment.config import load_config
-        from deployment.doctor import run_doctor
-        from deployment.executor import execute_install
-        from deployment.model import build_plan
-        from deployment.release import load_release
-        from deployment.signature import verify_release_signature
-        if "releaseDir" in values:
-            release = load_release(Path(values["releaseDir"]))
-            signature = verify_release_signature(release)
-        else:
-            staging.mkdir(mode=0o700, parents=True, exist_ok=True)
-            destination = staging / ("release-" + secrets.token_hex(8))
-            if "releaseUrl" in values:
-                opener = urllib.request.build_opener(urllib.request.ProxyHandler({}), _NoRedirect()).open
-                release, signature = acquire_release_url(
-                    values["releaseUrl"], destination, opener=opener, apply=True,
-                )
-            else:
-                release, signature = acquire_release_archive(
-                    Path(values["releaseArchive"]), destination, apply=True,
-                )
-        if signature.get("verified") is not True:
-            fail("signature_invalid", "The selected Personal release did not pass the existing signature trust gate.")
-        plan = build_plan("local", root)
-        doctor = run_doctor(plan, release_available=True, runner=lambda c: self.run(c, timeout=15))
-        docker = Path(self._docker_path() or "")
-        from deployment.docker_environment import local_docker_environment
-        generated = None
-        try:
-            model_input = self._model_input(values)
-            if model_input is not None:
-                if not doctor.get("host_ready"):
-                    fail("prerequisite_missing", "The existing deployment doctor blocked local installation; no private wizard configuration was written.")
-                staging.mkdir(mode=0o700, parents=True, exist_ok=True)
-                generated = staging / ("configuration-" + secrets.token_hex(8)) / "instance.json"
-                config = Path(self._wizard_config(generated, *model_input))
-            else:
-                config = Path(values["configPath"])
-            load_config(config, release)
-            execute_install(
-                plan, doctor, release, signature, private_config=config,
-                instance_id=instance_id,
-                installed_at=datetime.now(timezone.utc).isoformat(timespec="seconds").replace("+00:00", "Z"),
-                docker=docker, apply=True,
-                runner=lambda c, cwd: self.run(c, cwd, timeout=600, env=local_docker_environment()),
-                probe=lambda item: self._declared_probe(item),
-            )
-        finally:
-            if generated is not None:
-                generated.unlink(missing_ok=True)
-                if generated.parent.exists():
-                    generated.parent.rmdir()
+        """Establish and start this computer's OC; resumable and idempotent."""
+        control = self._native()
+        created = self._native_call(control.create, root, instance_id=instance_id)
+        self._native_call(control.start, root)
         try:
             self.begin_owner(root)
         except FacadeError:
-            # Installation remains installed, but not owner-authorized.
+            # Installed and running, but the official claim is not reachable yet.
             pass
-
-    def _wsl_deployment(self, action, root, **inputs):
-        values = getattr(self, "_installer_values", None) or self._release_inputs({})
-        return self._wsl_rpc(action, key=str(root), installerImage=values.get("installerImage"),
-                             installerVersion=values.get("installerVersion"), **inputs)
-
-    def _declared_probe(self, item):
-        parsed = urlsplit(item["url"])
-        endpoint_origin(f"{parsed.scheme}://{parsed.netloc}")
-        if parsed.query or parsed.fragment:
-            return False
-        try:
-            opener = urllib.request.build_opener(urllib.request.ProxyHandler({}), _NoRedirect())
-            request = urllib.request.Request(item["url"], method="GET")
-            with opener.open(request, timeout=4) as response:
-                # Signed release probes attest HTTP status, not a JSON body.
-                # In particular the existing edge /healthz is plain text.
-                return response.status in item["statuses"]
-        except urllib.error.HTTPError as error:
-            code = error.code
-            error.close()
-            return not 300 <= code < 400 and code in item["statuses"]
-        except (OSError, urllib.error.URLError, FacadeError):
-            return False
+        return {"origin": created["origin"], "instanceId": created["instance_id"]}
 
     def local_status(self, root):
-        if sys.platform == "win32":
-            return self._wsl_deployment("deployment-status", root)
-        from deployment.status import instance_status
-        from deployment.docker_environment import local_docker_environment
-        value = instance_status(root, runner=lambda c, cwd: self.run(c, cwd, timeout=35, env=local_docker_environment()),
-                                probe=self._declared_probe)
-        value["live"] = bool(value.get("live")) or any(
-            item.get("state") in {"running", "restarting", "paused"}
-            for item in value.get("containers", [])
-        )
-        value["ownerReady"] = False
-        if value.get("installed") and value.get("ready"):
-            from deployment.first_boot import first_boot_plan
-            try:
-                value["ownerReady"] = first_boot_plan(root).get("state") == "ready_for_login"
-            except (OSError, ValueError, RuntimeError):
-                pass
+        value = self._native().status(root)
         return {key: bool(value.get(key)) for key in ("installed", "live", "ready", "ownerReady")}
 
     def local_control(self, root, start):
-        if sys.platform == "win32":
-            self._wsl_deployment("deployment-control", root, start=start)
-            return
-        from deployment.start_stop import control_instance
-        from deployment.docker_environment import local_docker_environment
-        control_instance(root, start=start, apply=True,
-                         runner=lambda c, cwd: self.run(c, cwd, timeout=90, env=local_docker_environment()),
-                         probe=self._declared_probe)
+        control = self._native()
+        self._native_call(control.start if start else control.stop, root)
 
 
 def _empty_state():
@@ -1386,8 +1116,6 @@ def _handle(action, inputs, root, effects):
         action = "disconnect"
     if state["viewerOnly"] and action in {"connect-agent", "enable-execution", "disable-execution"}:
         fail("viewer_scope", "This desktop connection is browser-only. Run Agent enrollment on the Agent's own machine.")
-    if state.get("installerImage"):
-        effects._installer_values = {"installerImage": state["installerImage"], "installerVersion": state["installerVersion"]}
     if action == "prepare-uninstall":
         if inputs.get("confirmed") is not True:
             fail("confirmation_required", "This action requires input.confirmed to be true.")
@@ -1437,23 +1165,31 @@ def _handle(action, inputs, root, effects):
     if action == "create":
         if state["mode"] == "join":
             fail("brain_conflict", "This machine joined an OC; disconnect explicitly before creating another brain.")
-        if state["mode"] == "create":
-            if effects.local_status(Path(state["instanceRoot"])).get("installed"):
-                effects.begin_owner(Path(state["instanceRoot"]))
-                result = _snapshot(state, effects)
-                state["phase"] = result["phase"]
-                _write_json(root / "state.json", state)
-                return result
-            fail("installation_incomplete", "A prior install has an unknown or incomplete outcome; preserve its data and use existing deployment recovery.")
         instance_root = root / "instance"
-        if instance_root.exists():
+        if state["mode"] == "create":
+            # Creating is idempotent: a prior attempt that stopped half way
+            # resumes on the same Instance identity and data.
+            if not effects.local_status(Path(state["instanceRoot"])).get("ready"):
+                installed = effects.install(Path(state["instanceRoot"]), state["instanceId"], {},
+                                            root / "acquisition")
+                if isinstance(installed, dict) and installed.get("origin"):
+                    state["endpoint"] = endpoint_origin(installed["origin"])
+            else:
+                effects.begin_owner(Path(state["instanceRoot"]))
+            result = _snapshot(state, effects)
+            state["phase"] = result["phase"]
+            _write_json(root / "state.json", state)
+            return result
+        if instance_root.exists() and any(instance_root.iterdir()):
             fail("instance_exists", "An existing local data directory was preserved; it cannot be initialized again.")
         values = effects.prepare_create(instance_root, inputs)
         state.update(mode="create", endpoint="http://127.0.0.1:8787", phase="error",
-                     instanceRoot=str(instance_root), instanceId=secrets.token_hex(16),
-                     installerImage=values.get("installerImage"), installerVersion=values.get("installerVersion"))
+                     instanceRoot=str(instance_root), instanceId=secrets.token_hex(16))
         _write_json(root / "state.json", state)
-        effects.install(instance_root, state["instanceId"], values, root / "acquisition")
+        installed = effects.install(instance_root, state["instanceId"], values, root / "acquisition")
+        if isinstance(installed, dict) and installed.get("origin"):
+            state["endpoint"] = endpoint_origin(installed["origin"])
+            _write_json(root / "state.json", state)
         result = _snapshot(state, effects)
         if not result["local"]["installed"] or not result["local"]["ready"]:
             fail("installation_not_ready", "Installation has not been verified ready; its local data and recovery state were retained.")

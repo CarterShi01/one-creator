@@ -8,8 +8,8 @@ const { verifyReleaseMetadata } = require("./release-gate.cjs");
 
 function verifierDirectory(context) {
   return context.electronPlatformName === "darwin"
-    ? path.join(context.appOutDir, "OC.app", "Contents", "Resources", "runtime", "oc-runtime")
-    : path.join(context.appOutDir, "resources", "runtime", "oc-runtime");
+    ? path.join(context.appOutDir, "OC.app", "Contents", "Resources", "runtime")
+    : path.join(context.appOutDir, "resources", "runtime");
 }
 
 async function sealReleaseVerifier(context) {

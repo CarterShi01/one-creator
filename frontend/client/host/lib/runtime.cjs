@@ -3,16 +3,44 @@
 const { spawn } = require("node:child_process");
 const path = require("node:path");
 
-function runtimeCommand({ packaged, resourcesPath, python = "python3" }) {
-  return packaged
-    ? { file: path.join(resourcesPath, "runtime", "oc-runtime", process.platform === "win32" ? "oc-runtime.exe" : "oc-runtime"), args: [] }
-    : { file: python, args: ["-m", "desktop.runtime"], cwd: path.resolve(__dirname, "..", "..", "..", "..") };
+// Python variables a person's machine may carry that must never reconfigure
+// the bundled interpreter (a stray PYTHONHOME would load another stdlib).
+const HOST_PYTHON_VARIABLES = [
+  "PYTHONHOME", "PYTHONPATH", "PYTHONSTARTUP", "PYTHONUSERBASE", "PYTHONSAFEPATH",
+  "PYTHONEXECUTABLE", "PYTHONINSPECT", "VIRTUAL_ENV", "CONDA_PREFIX",
+];
+
+function bundledInterpreter(runtime) {
+  return process.platform === "win32"
+    ? path.join(runtime, "python", "python.exe")
+    : path.join(runtime, "python", "bin", "python3");
+}
+
+// The packaged application ships resources/runtime (deployment/native/build_bundle.py):
+// one relocatable CPython plus the facade, product sources and dependency
+// environments. The facade is an ordinary module of that interpreter.
+function runtimeCommand({ packaged, resourcesPath, python = "python3", environment = process.env }) {
+  if (!packaged) {
+    return { file: python, args: ["-m", "desktop.runtime"], cwd: path.resolve(__dirname, "..", "..", "..", ".."), env: { ...environment } };
+  }
+  const runtime = path.join(resourcesPath, "runtime");
+  const env = { ...environment };
+  for (const name of HOST_PYTHON_VARIABLES) delete env[name];
+  Object.assign(env, {
+    PYTHONPATH: [path.join(runtime, "facade"), path.join(runtime, "product"), path.join(runtime, "envs", "core")].join(path.delimiter),
+    PYTHONNOUSERSITE: "1",
+    PYTHONDONTWRITEBYTECODE: "1",
+    PYTHONUTF8: "1",
+    OC_NATIVE_RUNTIME: runtime,
+  });
+  return { file: bundledInterpreter(runtime), args: ["-s", "-m", "desktop.runtime"], cwd: runtime, env };
 }
 
 function invokeRuntime(command, request, { timeout = 900000, spawnProcess = spawn } = {}) {
   return new Promise((resolve, reject) => {
     const child = spawnProcess(command.file, command.args, {
       cwd: command.cwd,
+      env: command.env,
       stdio: ["pipe", "pipe", "pipe"],
       windowsHide: true,
       shell: false,
@@ -61,4 +89,4 @@ function invokeRuntime(command, request, { timeout = 900000, spawnProcess = spaw
   });
 }
 
-module.exports = { invokeRuntime, runtimeCommand };
+module.exports = { HOST_PYTHON_VARIABLES, bundledInterpreter, invokeRuntime, runtimeCommand };

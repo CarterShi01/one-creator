@@ -1,17 +1,53 @@
 "use strict";
 
+// Assemble resources/runtime with deployment/native/build_bundle.py: a
+// relocatable CPython, the hash-locked dependency environments, the product
+// sources, the host-control facade and the web builds. Nothing else is needed
+// on a person's computer to run OC.
+//
+// Inputs (environment):
+//   OC_RUNTIME_PLATFORM   windows-x86_64 | linux-x86_64 | linux-arm64 | macos-arm64 | macos-x86_64
+//                         (default: this machine)
+//   OC_PYTHON_ARCHIVE     optional local python-build-standalone *install_only* archive;
+//   OC_PYTHON_SHA256      its SHA-256 (default: the pinned download in deployment/native/locks/python.json)
+//   OC_RELEASE_ID         <version>-<12 hex of the source revision> (default: package version + HEAD)
+//   OC_WEB_DIST           Web Workspace build (default: frontend/web/dist when present)
+//   OC_OMNIGENT_WEB_DIST  Omnigent Workbench build (optional)
+//   OC_DESKTOP_PYTHON     Python 3.12 used to run the builder (default: python3)
 const fs = require("node:fs");
 const path = require("node:path");
 const { spawnSync } = require("node:child_process");
-// The Electron host lives at frontend/client/host; the Python host-control
-// facade it freezes lives at the repository's desktop/ package.
+
 const root = path.resolve(__dirname, "..");
-const facade = path.resolve(root, "..", "..", "..", "desktop");
-const venv = (base) => path.join(base, ".venv", process.platform === "win32" ? "Scripts" : "bin", process.platform === "win32" ? "python.exe" : "python");
-const local = [venv(root), venv(facade)].find((candidate) => fs.existsSync(candidate));
-const python = process.env.OC_DESKTOP_PYTHON || local || "python3";
-const result = spawnSync(python, [path.join(facade, "build_runtime.py"), "--build-root", path.join(root, "build")], {
-  stdio: "inherit", shell: false, windowsHide: true,
+const repository = path.resolve(root, "..", "..", "..");
+const version = require(path.join(root, "package.json")).version;
+
+function nativePlatform() {
+  const arch = process.arch === "arm64" ? "arm64" : "x86_64";
+  if (process.platform === "win32") return "windows-x86_64";
+  if (process.platform === "darwin") return `macos-${arch}`;
+  return `linux-${arch}`;
+}
+
+function revision() {
+  const result = spawnSync("git", ["rev-parse", "HEAD"], { cwd: repository, encoding: "utf8", windowsHide: true });
+  const value = (result.stdout || "").trim();
+  return /^[0-9a-f]{40}$/.test(value) ? value.slice(0, 12) : "0".repeat(12);
+}
+
+const web = process.env.OC_WEB_DIST || path.join(repository, "frontend", "web", "dist");
+const args = [
+  path.join(repository, "deployment", "native", "build_bundle.py"),
+  "--output", path.join(root, "build", "runtime"), "--replace",
+  "--platform", process.env.OC_RUNTIME_PLATFORM || nativePlatform(),
+  "--release-id", process.env.OC_RELEASE_ID || `${version}-${revision()}`,
+  "--official-home", require(path.join(root, "package.json")).ocOfficialHome,
+];
+if (process.env.OC_PYTHON_ARCHIVE) args.push("--python-archive", process.env.OC_PYTHON_ARCHIVE, "--python-sha256", process.env.OC_PYTHON_SHA256 || "");
+if (fs.existsSync(path.join(web, "index.html"))) args.push("--web-dist", web);
+if (process.env.OC_OMNIGENT_WEB_DIST) args.push("--omnigent-web-dist", process.env.OC_OMNIGENT_WEB_DIST);
+const result = spawnSync(process.env.OC_DESKTOP_PYTHON || "python3", args, {
+  cwd: repository, stdio: "inherit", shell: false, windowsHide: true,
 });
 if (result.error) throw result.error;
 process.exitCode = result.status ?? 1;

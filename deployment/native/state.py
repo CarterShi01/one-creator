@@ -18,6 +18,7 @@ import hashlib
 import hmac
 import json
 import os
+import re
 import secrets
 import socket
 import sys
@@ -286,6 +287,7 @@ def initialize(
     handoff_public_key_b64: str,
     oc_port: int = DEFAULT_OC_PORT,
     workbench_port: int = DEFAULT_WORKBENCH_PORT,
+    instance_id: str | None = None,
     now: datetime | None = None,
 ) -> dict[str, Any]:
     """Create (or idempotently reconcile) one native Instance."""
@@ -301,7 +303,9 @@ def initialize(
         instance_id = existing.instance_id
         created_at = existing.created_at
     else:
-        instance_id = secrets.token_hex(16)
+        if instance_id is not None and not re.fullmatch(r"[0-9a-f]{32}", instance_id):
+            raise NativeStateError("Instance ID is invalid")
+        instance_id = instance_id or secrets.token_hex(16)
         if root.exists() and any(root.iterdir()):
             try:
                 instance_id = inspect_instance(root)["instance_id"]

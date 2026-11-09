@@ -9,5 +9,5 @@ module.exports = async function verifySignedResources(context) {
   const resources = platform === "darwin"
     ? path.join(context.appOutDir, "OC.app", "Contents", "Resources")
     : path.join(context.appOutDir, "resources");
-  verifyReleaseMetadata(path.join(resources, "runtime", "oc-runtime"));
+  verifyReleaseMetadata(path.join(resources, "runtime"));
 };

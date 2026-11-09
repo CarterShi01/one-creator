@@ -54,12 +54,10 @@ function exportOwnedRelease({ env = process.env, root = desktop, platform = proc
   assert.equal(receipt.filename, path.basename(paths.artifact));
   assert.equal(receipt.size, artifact.size);
   assert.equal(receipt.sha256, artifactSha256);
-  assert.equal(receipt.release_trust, "embedded-contextoctopus-ed25519-public-key");
+  assert.equal(receipt.release_trust, "bundled-native-runtime");
 
   const evidence = [
     [receiptPath, "native-verification.json"],
-    [path.join(root, "release-inputs", "receipt.json"), "personal-release-inputs.json"],
-    [path.join(root, "release-inputs", "personal-release-verification.json"), "personal-release-verification.json"],
   ];
   for (const [file, name] of evidence) regularFile(file, name);
   const destination = path.resolve(String(env.OC_DESKTOP_OWNED_EXPORT_DIR || ""));

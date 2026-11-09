@@ -95,7 +95,7 @@ async function main(args) {
     const contents = path.join(native, "OC.app", "Contents");
     const runtime = path.join(contents, "Resources", "runtime");
     assertArchitecture(path.join(contents, "MacOS", "OC"), arch);
-    assertArchitecture(path.join(runtime, "oc-runtime", "oc-runtime"), arch);
+    assertArchitecture(path.join(runtime, "python", "bin", "python3"), arch);
     const expectedRuntime = treeManifest(runtime);
     const expectedNative = treeManifest(contents, true);
     assert(Object.keys(expectedNative).length > 5, "Native inventory is incomplete");

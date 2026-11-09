@@ -3,8 +3,6 @@
     python deployment/native/build_bundle.py \\
         --output frontend/client/host/build/runtime \\
         --platform windows-x86_64 \\
-        --python-archive cpython-3.12.x+<tag>-x86_64-pc-windows-msvc-install_only_stripped.tar.gz \\
-        --python-sha256 <digest> \\
         --release-id 3.1.0-<12 hex of the source revision> \\
         [--web-dist frontend/web/dist] [--omnigent-web-dist <Workbench build>]
 
@@ -86,6 +84,26 @@ def _safe_extract(archive: tarfile.TarFile, destination: Path) -> None:
     archive.extractall(destination, filter="tar")
 
 
+def pinned_python(platform: str, cache: Path) -> tuple[Path, str]:
+    """Download (once) the pinned CPython archive for *platform* and verify it."""
+    import urllib.request
+
+    pins = json.loads((LOCKS / "python.json").read_text(encoding="utf-8"))
+    entry = pins["archives"][platform]
+    cache.mkdir(parents=True, exist_ok=True)
+    target = cache / entry["file"]
+    if not target.is_file() or _sha256(target) != entry["sha256"]:
+        partial = target.with_name(target.name + ".partial")
+        print(f"+ download {entry['file']}", flush=True)
+        with urllib.request.urlopen(pins["base_url"] + entry["file"], timeout=300) as response, \
+                open(partial, "wb") as stream:
+            shutil.copyfileobj(response, stream)
+        os.replace(partial, target)
+    if _sha256(target) != entry["sha256"]:
+        raise BuildError("the downloaded CPython archive does not match its pinned digest")
+    return target, entry["sha256"]
+
+
 def install_python(output: Path, archive: Path, expected_sha256: str) -> Path:
     if _sha256(archive) != expected_sha256.lower():
         raise BuildError("the CPython archive digest does not match --python-sha256")
@@ -107,7 +125,7 @@ def install_environment(target: Path, lock: Path, platform: str, *, uv: str) -> 
           "--python-version", PYTHON_VERSION, "--python-platform", PLATFORMS[platform],
           "--only-binary", ":all:",
           *[argument for name in SOURCE_BUILD_ALLOWED for argument in ("--no-binary", name)],
-          "--require-hashes", "--no-deps", "--no-compile", "--no-cache", "-r", str(lock)])
+          "--require-hashes", "--no-deps", "--no-compile", "-r", str(lock)])
 
 
 def install_omnigent(target: Path, platform: str, *, uv: str) -> str:
@@ -124,7 +142,7 @@ def install_omnigent(target: Path, platform: str, *, uv: str) -> str:
             raise BuildError("the Omnigent runtime release must contain exactly one wheel")
         _run([uv, "pip", "install", "--target", str(target),
               "--python-version", PYTHON_VERSION, "--python-platform", PLATFORMS[platform],
-              "--no-deps", "--no-compile", "--no-cache", str(wheels[0])])
+              "--no-deps", "--no-compile", str(wheels[0])])
     return digest
 
 
@@ -192,7 +210,14 @@ def build(arguments: argparse.Namespace) -> dict:
     if not uv:
         raise BuildError("uv is required to assemble the dependency environments")
     contexture = (arguments.contexture_source or REPO / "vendor" / "contexture" / "contexture").resolve()
-    install_python(partial, arguments.python_archive.resolve(), arguments.python_sha256)
+    if arguments.python_archive is None:
+        archive, digest = pinned_python(arguments.platform, arguments.cache or REPO / ".gen" / "native-cache")
+    else:
+        if not arguments.python_sha256:
+            raise BuildError("--python-sha256 is required with --python-archive")
+        archive, digest = arguments.python_archive.resolve(), arguments.python_sha256
+    arguments.python_sha256 = digest
+    install_python(partial, archive, digest)
     install_environment(partial / "envs" / "core", LOCKS / "core.lock", arguments.platform, uv=uv)
     omnigent_digest = install_omnigent(partial / "envs" / "omnigent", arguments.platform, uv=uv)
     receipts = stage_product(partial, contexture)
@@ -226,8 +251,10 @@ def main(argv: list[str] | None = None) -> int:
                                      formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--platform", choices=sorted(PLATFORMS), required=True)
-    parser.add_argument("--python-archive", type=Path, required=True)
-    parser.add_argument("--python-sha256", required=True)
+    parser.add_argument("--python-archive", type=Path,
+                        help="local install_only CPython archive (default: the pinned download)")
+    parser.add_argument("--python-sha256")
+    parser.add_argument("--cache", type=Path, help="download cache (default: .gen/native-cache)")
     parser.add_argument("--release-id", required=True)
     parser.add_argument("--official-home", default="https://oc.enjoyapier.cloud")
     parser.add_argument("--web-dist", type=Path)

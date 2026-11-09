@@ -1,5 +1,7 @@
 "use strict";
 
+const path = require("node:path");
+
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
 const { EventEmitter } = require("node:events");
@@ -51,10 +53,22 @@ test("failed, malformed and success-shaped nonzero responses cannot become succe
 });
 
 test("packaged applications use their bundled runtime, not system Python", () => {
-  const command = runtimeCommand({ packaged: true, resourcesPath: "resources", python: "untrusted-system-python" });
-  assert.ok(command.file.includes("oc-runtime"));
-  assert.deepEqual(command.args, []);
+  const command = runtimeCommand({
+    packaged: true, resourcesPath: "resources", python: "untrusted-system-python",
+    environment: { PATH: "/bin", PYTHONHOME: "/elsewhere", PYTHONPATH: "/evil", VIRTUAL_ENV: "/venv" },
+  });
+  const runtime = path.join("resources", "runtime");
+  assert.equal(command.file, process.platform === "win32"
+    ? path.join(runtime, "python", "python.exe") : path.join(runtime, "python", "bin", "python3"));
+  assert.deepEqual(command.args, ["-s", "-m", "desktop.runtime"]);
   assert.equal(command.file.includes("untrusted"), false);
+  assert.equal(command.env.PYTHONHOME, undefined);
+  assert.equal(command.env.VIRTUAL_ENV, undefined);
+  assert.equal(command.env.PATH, "/bin");
+  assert.equal(command.env.OC_NATIVE_RUNTIME, runtime);
+  assert.deepEqual(command.env.PYTHONPATH.split(path.delimiter), [
+    path.join(runtime, "facade"), path.join(runtime, "product"), path.join(runtime, "envs", "core"),
+  ]);
 });
 
 test("development explicitly reuses the repository module", () => {

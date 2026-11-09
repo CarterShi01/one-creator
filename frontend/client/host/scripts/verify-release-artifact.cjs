@@ -55,8 +55,8 @@ async function verifyReleaseArtifact() {
     ? require("../lifecycle-tests/public-windows.cjs").inspectSecurity(paths.artifact, paths.executable, true)
     : require("../lifecycle-tests/public-macos.cjs").inspectSecurity(paths.artifact, paths.executable, true);
   const runtimeDirectory = process.platform === "win32"
-    ? path.join(path.dirname(paths.executable), "resources", "runtime", "oc-runtime")
-    : path.join(paths.executable, "Contents", "Resources", "runtime", "oc-runtime");
+    ? path.join(path.dirname(paths.executable), "resources", "runtime")
+    : path.join(paths.executable, "Contents", "Resources", "runtime");
   verifyReleaseMetadata(runtimeDirectory);
   const details = fs.statSync(paths.artifact);
   const receipt = {
@@ -67,7 +67,7 @@ async function verifyReleaseArtifact() {
     filename: path.basename(paths.artifact),
     size: details.size,
     sha256: digest(paths.artifact),
-    release_trust: "embedded-contextoctopus-ed25519-public-key",
+    release_trust: "bundled-native-runtime",
     security,
   };
   const outputDirectory = path.join(desktop, "test-results", "release-candidate");

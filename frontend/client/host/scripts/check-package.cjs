@@ -14,28 +14,18 @@ if (process.versions.electron) {
   return;
 }
 const root = path.resolve(__dirname, "..");
-const runtime = path.join(root, "build", "runtime", "oc-runtime", process.platform === "win32" ? "oc-runtime.exe" : "oc-runtime");
-if (!fs.existsSync(runtime)) throw new Error("Bundled runtime is missing; build it before checking the package.");
-const stateRoot = fs.realpathSync.native(fs.mkdtempSync(path.join(require("node:os").tmpdir(), "oc-package-check-")));
-try {
-  const closure = spawnSync(runtime, ["--check-bundle"], { encoding: "utf8", timeout: 30000, windowsHide: true });
-  if (closure.error || closure.status !== 0) {
-    // This command is state-free and contains no credentials or user input.
-    const detail = [
-      closure.error?.code || "",
-      `exit=${closure.status}, signal=${closure.signal}`,
-      (closure.stdout || "").slice(0, 4000),
-      (closure.stderr || "").slice(0, 4000),
-    ].filter(Boolean).join("\n");
-    throw new Error(`Frozen native dependency/resource validation failed:\n${detail}`);
-  }
-  const checked = JSON.parse(closure.stdout);
-  if (checked.ok !== true || checked.result.frozen !== true || checked.result.bridgeResourcesChecked !== true) {
-    throw new Error("Frozen dependency check did not validate the actual packaged resources.");
-  }
-  const result = spawnSync(runtime, [], {
+const { runtimeCommand } = require("../lib/runtime.cjs");
+const { verifyReleaseMetadata } = require("./release-gate.cjs");
+
+function probe(resources, stateRoot) {
+  // The packaged facade must answer a fresh-install status from the bundled
+  // interpreter alone (no system Python, no network, no prior state).
+  const command = runtimeCommand({ packaged: true, resourcesPath: resources });
+  if (!fs.existsSync(command.file)) throw new Error(`Bundled interpreter is missing: ${command.file}`);
+  const result = spawnSync(command.file, command.args, {
+    cwd: command.cwd, env: command.env,
     input: JSON.stringify({ action: "status", input: {}, stateRoot }),
-    encoding: "utf8", timeout: 30000, windowsHide: true,
+    encoding: "utf8", timeout: 60000, windowsHide: true,
   });
   if (result.error || result.status !== 0) {
     let detail = result.error?.code || `exit ${result.status}`;
@@ -49,34 +39,41 @@ try {
   if (response.ok !== true || (response.result.state ?? response.result).phase !== "unconfigured") {
     throw new Error("Bundled runtime returned an invalid fresh-install status.");
   }
+}
+
+const built = path.join(root, "build", "runtime");
+if (!fs.existsSync(path.join(built, "runtime.json"))) throw new Error("Bundled runtime is missing; build it before checking the package.");
+const stateRoot = fs.realpathSync.native(fs.mkdtempSync(path.join(require("node:os").tmpdir(), "oc-package-check-")));
+try {
+  probe(path.join(root, "build"), stateRoot);
   const executable = process.platform === "win32"
     ? path.join(root, "dist", "win-unpacked", "OC.exe")
     : path.join(root, "dist", process.arch === "arm64" ? "mac-arm64" : "mac", "OC.app", "Contents", "MacOS", "OC");
   if (!fs.existsSync(executable)) throw new Error("Native desktop executable was not packaged.");
-  const packagedRuntime = process.platform === "win32"
-    ? path.join(root, "dist", "win-unpacked", "resources", "runtime", "oc-runtime")
-    : path.resolve(path.dirname(executable), "..", "Resources", "runtime", "oc-runtime");
+  const resources = process.platform === "win32"
+    ? path.join(root, "dist", "win-unpacked", "resources")
+    : path.resolve(path.dirname(executable), "..", "Resources");
+  if (process.env.OC_DESKTOP_RELEASE === "1") verifyReleaseMetadata(path.join(resources, "runtime"));
+  probe(resources, path.join(stateRoot, "packaged"));
   for (const resource of [
-    ["distribution", "cli", "oc-product.pyz"],
-    ["distribution", "cli", "oc.ps1"],
-    ["hands", "adapters", "agents.json"],
-    ["deployment", "personal-runtime.json"],
+    ["product", "oc_app", "hosts", "service", "main.py"],
+    ["product", "deployment", "native", "__main__.py"],
+    ["product", "contexture", "__init__.py"],
+    ["facade", "desktop", "runtime.py"],
+    ["product", "hands", "adapters", "agents.json"],
   ]) {
-    if (!fs.existsSync(path.join(packagedRuntime, "_internal", ...resource))) {
+    if (!fs.existsSync(path.join(resources, "runtime", ...resource))) {
       throw new Error(`Required product resource was not packaged: ${resource.join("/")}`);
     }
-    if (!fs.existsSync(path.join(packagedRuntime, "third-party-notices", "Python-LICENSE.txt"))) {
-      throw new Error("Packaged Python license notice is missing.");
-    }
-    const env = { ...process.env };
-    delete env.ELECTRON_RUN_AS_NODE;
-    const icon = spawnSync(require("electron"), [
-      __filename,
-      path.join(path.resolve(packagedRuntime, "..", ".."), "app.asar", "assets", "oc.png"),
-      path.join(stateRoot, "icon-profile"),
-    ], { env, encoding: "utf8", windowsHide: true, timeout: 30000, shell: false });
-    if (icon.error || icon.status !== 0) throw new Error("Native packaged icon check failed.");
   }
+  const env = { ...process.env };
+  delete env.ELECTRON_RUN_AS_NODE;
+  const icon = spawnSync(require("electron"), [
+    __filename,
+    path.join(resources, "app.asar", "assets", "oc.png"),
+    path.join(stateRoot, "icon-profile"),
+  ], { env, encoding: "utf8", windowsHide: true, timeout: 30000, shell: false });
+  if (icon.error || icon.status !== 0) throw new Error("Native packaged icon check failed.");
   console.log(process.env.OC_DESKTOP_RELEASE === "1"
     ? "Bundled production runtime and signed desktop executable verified."
     : "Bundled native runtime and desktop executable verified (unsigned developer build).");

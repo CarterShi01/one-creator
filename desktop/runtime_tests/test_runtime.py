@@ -83,11 +83,15 @@ class EffectsDouble:
         self._effect("prepare_create")
         return inputs
 
+    install_origin = None
+
     def install(self, root, instance_id, values, staging):
         self._effect("install")
-        root.mkdir()
+        root.mkdir(exist_ok=True)
         (root / "preserved-data").write_text("user-owned")
         self.installed = self.live = True
+        if self.install_origin:
+            return {"origin": self.install_origin, "instanceId": instance_id}
 
     def local_status(self, root):
         return {"installed": self.installed, "live": self.live, "ready": self.live,
@@ -240,7 +244,7 @@ class RuntimeTests(unittest.TestCase):
         self.assertEqual(json.loads((self.root / "state.json").read_bytes())["mode"], "join")
 
     def test_create_idempotent_owner_pending_and_preserves_data(self):
-        result = self.call("create", confirmed=True, configFile=str(self.root / "config"))["result"]
+        result = self.call("create", confirmed=True)["result"]
         self.assertEqual(result["mode"], "create")
         self.assertEqual(result["phase"], "authorization-required")
         self.effects.owner_ready = True
@@ -253,7 +257,7 @@ class RuntimeTests(unittest.TestCase):
         self.assertEqual((self.root / "instance" / "preserved-data").read_text(), "user-owned")
         self.assert_error(self.call("create", confirmed=True), "instance_exists")
 
-    def test_failed_preflight_not_configured_failed_install_not_retried(self):
+    def test_failed_preflight_not_configured_failed_install_resumes(self):
         self.effects.failure = "prepare_create"
         self.assert_error(self.call("create", confirmed=True), "operation_failed")
         self.assertFalse((self.root / "state.json").exists())
@@ -263,8 +267,25 @@ class RuntimeTests(unittest.TestCase):
         self.assertEqual(state["mode"], "create")
         self.assertEqual(state["phase"], "error")
         self.assertEqual(state["lastError"], "operation_failed")
-        self.assert_error(self.call("create", confirmed=True), "installation_incomplete")
-        self.assertEqual(self.effects.calls.count("install"), 1)
+        instance_id = state["instanceId"]
+        # The native center is resumable: retrying continues the same Instance.
+        self.effects.failure = None
+        self.assertEqual(self.call("create", confirmed=True)["result"]["mode"], "create")
+        self.assertEqual(self.effects.calls.count("install"), 2)
+        self.assertEqual(json.loads((self.root / "state.json").read_bytes())["instanceId"], instance_id)
+
+    def test_create_takes_no_release_or_provider_inputs(self):
+        for field in ("releaseUrl", "configFile", "modelProvider", "officialHome"):
+            self.assert_error(self.call("create", confirmed=True, **{field: "x"}), "invalid_input")
+        self.assertNotIn("prepare_create", self.effects.calls)
+        self.assertFalse((self.root / "state.json").exists())
+
+    def test_native_create_reports_the_chosen_origin(self):
+        self.effects.install_origin = "http://127.0.0.1:18787"
+        result = self.call("create", confirmed=True)["result"]
+        self.assertEqual(result["endpoint"], "http://127.0.0.1:18787")
+        self.assertEqual(json.loads((self.root / "state.json").read_bytes())["endpoint"],
+                         "http://127.0.0.1:18787")
 
     def test_owned_execution_and_revocation_failure_keep_connection(self):
         self.ready_join()
@@ -365,19 +386,6 @@ assert product_rpc.ProductEffects.__mro__[1] is module.Effects
         self.assertTrue(json.loads(result.stdout)["ok"])
         self.assertFalse(self.root.exists())
 
-    def test_packaged_metadata_adjacent_to_frozen_executable(self):
-        bundle = Path(self.directory.name) / "bundle"
-        bundle.mkdir()
-        (bundle / "personal-release.json").write_text(json.dumps({
-            "releaseUrl": "https://releases.contextoctopus.com/personal.tar",
-            "unexpected": "must not propagate",
-        }))
-        with mock.patch.object(runtime.sys, "frozen", True, create=True), mock.patch.object(runtime.sys, "executable", str(bundle / "oc-runtime.exe")):
-            values = runtime.Effects._release_inputs({})
-            self.assertEqual(values, {"releaseUrl": "https://releases.contextoctopus.com/personal.tar"})
-            explicit = {"releaseUrl": "https://releases.contextoctopus.com/advanced.tar"}
-            self.assertEqual(runtime.Effects._release_inputs(explicit), explicit)
-
     def test_exception_output_and_tokens_are_suppressed(self):
         def noisy(endpoint):
             print("PRIVATE-TOKEN", file=sys.stdout)
@@ -415,24 +423,6 @@ assert product_rpc.ProductEffects.__mro__[1] is module.Effects
                 runtime.Effects._http("https://brain.example", "/health/live")
             self.assertEqual(raised.exception.code, "invalid_response")
 
-    def test_signed_plain_text_release_probe_checks_status_not_json(self):
-        effects = runtime.Effects()
-        with mock.patch("urllib.request.OpenerDirector.open") as opened:
-            response = opened.return_value.__enter__.return_value
-            response.status = 200
-            response.read.return_value = b"ok\n"
-            self.assertTrue(effects._declared_probe({
-                "url": "http://127.0.0.1:8787/healthz", "statuses": [200],
-            }))
-            response.read.assert_not_called()
-            self.assertEqual(opened.call_args.kwargs["timeout"], 4)
-
-    def test_windows_create_missing_approved_installer_metadata_is_explicit(self):
-        with mock.patch.object(runtime.sys, "platform", "win32"):
-            result = runtime.dispatch({"action": "create", "input": {"confirmed": True}, "stateRoot": str(self.root)})
-        self.assert_error(result, "installer_metadata_required")
-        self.assertFalse((self.root / "state.json").exists())
-
     def test_release_trust_does_not_require_an_external_verifier(self):
         self.assertFalse(hasattr(runtime.Effects, "_cosign"))
 
@@ -442,28 +432,6 @@ assert product_rpc.ProductEffects.__mro__[1] is module.Effects
         self.assert_error(self.call("enable-execution", confirmed=True), "provider_metadata_missing")
         self.assertNotIn("enable", self.effects.calls)
         self.assertFalse(json.loads((self.root / "state.json").read_bytes())["executionEnabled"])
-
-    def test_explicit_create_prerequisite_failure_codes(self):
-        effects = runtime.Effects(client_root=Path(self.directory.name) / "private-client")
-        config = Path(self.directory.name) / "config.json"
-        runtime._private_write(config, b'{"schema":"contextoctopus.instance-config/1","environment":{}}')
-        with mock.patch.object(runtime.sys, "platform", "linux"):
-            for inputs, expected in [
-                ({}, "release_required"),
-                ({"releaseUrl": "https://releases.contextoctopus.com/personal.tar"}, "configuration_required"),
-                ({"releaseUrl": "https://releases.contextoctopus.com/personal.tar", "configFile": str(config)}, "docker_unavailable"),
-            ]:
-                with mock.patch("shutil.which", return_value=None):
-                    result = runtime.dispatch({"action": "create", "input": {"confirmed": True, **inputs},
-                                               "stateRoot": str(self.root)}, effects)
-                self.assert_error(result, expected)
-                self.assertFalse((self.root / "state.json").exists())
-            with mock.patch("shutil.which", side_effect=lambda name: str(config) if name == "docker" else None):
-                result = runtime.dispatch({"action": "create", "input": {
-                    "confirmed": True, "releaseUrl": "https://releases.contextoctopus.com/personal.tar", "configFile": str(config)},
-                    "stateRoot": str(self.root)}, effects)
-            self.assert_error(result, "prerequisite_missing")
-            self.assertFalse((self.root / "state.json").exists())
 
 
 if __name__ == "__main__":
