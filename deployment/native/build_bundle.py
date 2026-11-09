@@ -104,6 +104,51 @@ def pinned_python(platform: str, cache: Path) -> tuple[Path, str]:
     return target, entry["sha256"]
 
 
+def _digest(path: Path, algorithm: str) -> str:
+    digest = hashlib.new(algorithm)
+    with open(path, "rb") as stream:
+        for chunk in iter(lambda: stream.read(1024 * 1024), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
+def install_edge(output: Path, platform: str, cache: Path, archive: Path | None) -> str | None:
+    """Add the HTTPS edge (Caddy) to Linux bundles.
+
+    Only a private-cloud placement starts it, and that placement exists on
+    Linux servers; desktop bundles for other systems carry no edge.
+    """
+    import urllib.request
+
+    pins = json.loads((LOCKS / "edge.json").read_text(encoding="utf-8"))
+    entry = pins["archives"].get(platform)
+    if entry is None:
+        return None
+    if archive is None:
+        cache.mkdir(parents=True, exist_ok=True)
+        archive = cache / entry["file"]
+        if not archive.is_file() or _digest(archive, "sha512") != entry["sha512"]:
+            partial = archive.with_name(archive.name + ".partial")
+            print(f"+ download {entry['file']}", flush=True)
+            with urllib.request.urlopen(pins["base_url"] + entry["file"], timeout=300) as response, \
+                    open(partial, "wb") as stream:
+                shutil.copyfileobj(response, stream)
+            os.replace(partial, archive)
+    if _digest(archive, "sha512") != entry["sha512"]:
+        raise BuildError("the edge archive does not match its pinned digest")
+    edge = output / "edge"
+    edge.mkdir()
+    with tarfile.open(archive) as bundle:
+        for name in ("caddy", "LICENSE"):
+            member = bundle.getmember(name)
+            if not member.isfile():
+                raise BuildError(f"unexpected edge archive member: {name}")
+            with bundle.extractfile(member) as source, open(edge / name, "wb") as target:
+                shutil.copyfileobj(source, target)
+    os.chmod(edge / "caddy", 0o755)
+    return f"{pins['name']} {pins['version']}"
+
+
 def install_python(output: Path, archive: Path, expected_sha256: str) -> Path:
     if _sha256(archive) != expected_sha256.lower():
         raise BuildError("the CPython archive digest does not match --python-sha256")
@@ -186,6 +231,8 @@ def write_notices(output: Path) -> None:
     """Index the upstream notices that ship in place with each component."""
     lines = ["Third-party software bundled with OC.", "",
              "CPython: python/ (see its LICENSE file).", ""]
+    if (output / "edge" / "LICENSE").is_file():
+        lines += ["Caddy (HTTPS edge): edge/caddy, Apache-2.0 (edge/LICENSE).", ""]
     for environment in ("core", "omnigent"):
         lines.append(f"Python packages in envs/{environment} (license files inside each *.dist-info):")
         for info in sorted((output / "envs" / environment).glob("*.dist-info")):
@@ -230,6 +277,8 @@ def build(arguments: argparse.Namespace) -> dict:
         archive, digest = arguments.python_archive.resolve(), arguments.python_sha256
     arguments.python_sha256 = digest
     install_python(partial, archive, digest)
+    edge = install_edge(partial, arguments.platform,
+                        arguments.cache or REPO / ".gen" / "native-cache", arguments.edge_archive)
     install_environment(partial / "envs" / "core", LOCKS / "core.lock", arguments.platform, uv=uv)
     omnigent_digest = install_omnigent(partial / "envs" / "omnigent", arguments.platform, uv=uv)
     receipts = stage_product(partial, contexture)
@@ -251,6 +300,7 @@ def build(arguments: argparse.Namespace) -> dict:
         "product_manifests": receipts,
         "web": has_web,
         "workbench": has_workbench,
+        "edge": edge,
         "built_at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
     }
     (partial / "runtime.json").write_text(json.dumps(manifest, indent=2, sort_keys=True) + "\n",
@@ -268,6 +318,8 @@ def main(argv: list[str] | None = None) -> int:
                         help="local install_only CPython archive (default: the pinned download)")
     parser.add_argument("--python-sha256")
     parser.add_argument("--cache", type=Path, help="download cache (default: .gen/native-cache)")
+    parser.add_argument("--edge-archive", type=Path,
+                        help="local Caddy release archive for a Linux bundle (default: the pinned download)")
     parser.add_argument("--release-id", required=True)
     parser.add_argument("--official-home", default="https://oc.enjoyapier.cloud")
     parser.add_argument("--web-dist", type=Path)

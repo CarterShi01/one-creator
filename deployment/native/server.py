@@ -366,9 +366,27 @@ def set_address(system: System, host: str | None) -> dict[str, Any]:
     return result
 
 
-def update(system: System, runtime: Path) -> dict[str, Any]:
+def download_update(system: System) -> Path | None:
+    """Fetch the current official release; ``None`` when already up to date."""
+    from deployment.native.release import ReleaseError, fetch_runtime
+
+    running = read_manifest(system.current)
+    try:
+        fetched = fetch_runtime(str(running.get("official_home")), system.runtimes,
+                                current_release_id=running["release_id"])
+    except ReleaseError as error:
+        raise ServerError("update_unavailable", str(error)) from error
+    return None if fetched["current"] else Path(fetched["runtime"])
+
+
+def update(system: System, runtime: Path | None = None) -> dict[str, Any]:
     """Switch to a newer verified runtime; return to the previous one on failure."""
     _require_root(system)
+    if runtime is None:
+        runtime = download_update(system)
+        if runtime is None:
+            system.out("已经是最新版本。")
+            return {"updated": False, "release_id": read_manifest(system.current)["release_id"]}
     runtime = runtime.resolve()
     target = read_manifest(runtime)["release_id"]
     previous = Path(os.readlink(system.current)) if system.current.is_symlink() else None
@@ -431,8 +449,8 @@ def main(argv: list[str] | None = None, *, system: System | None = None) -> int:
     restore = commands.add_parser("restore", help="从备份恢复")
     restore.add_argument("--archive", type=Path, required=True)
     restore.add_argument("--confirm", action="store_true")
-    updater = commands.add_parser("update", help="切换到已下载并校验的新版本")
-    updater.add_argument("--runtime", type=Path, required=True)
+    updater = commands.add_parser("update", help="更新到官方发布的最新版本")
+    updater.add_argument("--runtime", type=Path, help="改用本地已解压的运行组件目录")
     remover = commands.add_parser("uninstall", help="卸载（默认保留数据）")
     remover.add_argument("--delete-data", action="store_true")
     remover.add_argument("--confirm", action="store_true")

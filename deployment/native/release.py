@@ -1,0 +1,409 @@
+"""Signed runtime releases: what a Linux server installs and updates from.
+
+Build side (the controlled release machine)::
+
+    release.py package  --bundle <runtime dir> --platform linux-x86_64 --version 3.1.0 --output <dir>
+    release.py sign     --release-dir <dir> --source-revision <sha> --private-key <pem>
+    release.py website  --receipt <receipt.json> --verification <public.json> --destination <dir>
+
+``package`` turns one built bundle (:mod:`deployment.native.build_bundle`)
+into a deterministic archive; ``sign`` writes the manifest and signs it with
+the OC release key; ``website`` renders the two files the official site
+serves — ``install.sh`` and ``server/catalog.json`` — from a publication the
+release host has received and that was verified from the public internet
+(:mod:`deployment.release_host`).
+
+Server side: :func:`fetch_runtime` is the updater.  It reads the catalog from
+the official origin, verifies the manifest signature against the public key
+pinned in this file, downloads the archive for this machine, checks it
+against the signed manifest and unpacks it beside the running version.
+"""
+
+from __future__ import annotations
+
+import argparse
+import base64
+import gzip
+import hashlib
+import json
+import os
+import platform as host_platform
+import re
+import shutil
+import sys
+import tarfile
+import urllib.error
+import urllib.request
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Any
+
+if __name__ == "__main__":
+    sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+
+from deployment.release_host import (  # noqa: E402
+    MANIFEST_NAME, MANIFEST_SCHEMA, PLATFORMS, SIGNATURE_NAME, ReleaseHostError,
+    artifact_name, parse_manifest, sha256_file,
+)
+
+CATALOG_SCHEMA = "oc.server-acquisition/2"
+SIGNATURE_SCHEMA = "contextoctopus.native-release-signature/1"
+OFFICIAL_ORIGINS = frozenset({"https://oc.enjoyapier.cloud"})
+# Product trust material: the private half is held outside the repository on
+# the controlled release machine.
+PINNED_RELEASE_PUBLIC_KEY_B64 = "rpO/4qFr05C2WiIrf0uznnhW2jDxe2r2rEqXHGzrZVo="
+_MAX_METADATA_BYTES = 64 * 1024
+
+
+class ReleaseError(RuntimeError):
+    """A release is malformed, untrusted, or could not be retrieved."""
+
+
+def _message(manifest_sha256: str) -> bytes:
+    return f"ContextOctopus native release signature v1\n{manifest_sha256}\n".encode("ascii")
+
+
+def current_platform() -> str:
+    machine = host_platform.machine().lower()
+    architecture = {"x86_64": "x86_64", "amd64": "x86_64", "aarch64": "arm64", "arm64": "arm64"}.get(machine)
+    if not sys.platform.startswith("linux") or architecture is None:
+        raise ReleaseError("runtime releases exist for Linux x86_64 and arm64 servers")
+    return f"linux-{architecture}"
+
+
+# --------------------------------------------------------------------------
+# Build side
+
+
+def package_runtime(bundle: Path, platform: str, version: str, output: Path) -> Path:
+    """Write the deterministic ``oc-runtime-<version>-<platform>.tar.gz``."""
+    if platform not in PLATFORMS:
+        raise ReleaseError("only Linux bundles are published as server releases")
+    try:
+        manifest = json.loads((bundle / "runtime.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError) as error:
+        raise ReleaseError("the bundle has no runtime manifest") from error
+    if manifest.get("platform") != platform or not str(manifest.get("release_id", "")).startswith(version + "-"):
+        raise ReleaseError("the bundle was built for another platform or version")
+    for part in ("edge/caddy", "web/index.html", "python/bin/python3", "product", "envs/core", "envs/omnigent"):
+        if not (bundle / part).exists():
+            raise ReleaseError(f"a server release needs {part} in the bundle")
+    output.mkdir(parents=True, exist_ok=True)
+    target = output / artifact_name(version, platform)
+    partial = target.with_name(target.name + ".partial")
+    root = bundle.resolve()
+    with open(partial, "wb") as raw, gzip.GzipFile(fileobj=raw, mode="wb", mtime=0, filename="") as zipped, \
+            tarfile.open(fileobj=zipped, mode="w", format=tarfile.PAX_FORMAT) as archive:
+        for path in sorted(root.rglob("*")):
+            name = path.relative_to(root).as_posix()
+            if path.is_symlink():
+                link = os.readlink(path)
+                if os.path.isabs(link) or root not in (path.parent / link).resolve().parents:
+                    raise ReleaseError(f"bundle link leaves the bundle: {name}")
+            info = archive.gettarinfo(str(path), arcname=name)
+            info.uid = info.gid = 0
+            info.uname = info.gname = ""
+            info.mtime = 0
+            info.mode = (0o755 if info.isdir() or info.mode & 0o100 else 0o644)
+            if info.isreg():
+                with open(path, "rb") as stream:
+                    archive.addfile(info, stream)
+            elif info.isdir() or info.issym():
+                archive.addfile(info)
+            else:
+                raise ReleaseError(f"unsupported bundle member: {name}")
+    os.replace(partial, target)
+    return target
+
+
+def _load_private_key(path: Path):
+    from cryptography.hazmat.primitives import serialization
+    from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+
+    info = path.lstat()
+    if not path.is_file() or path.is_symlink() or info.st_mode & 0o077 or info.st_uid != os.geteuid():
+        raise ReleaseError("the release key must be an owner-only regular file")
+    key = serialization.load_pem_private_key(path.read_bytes(), password=None)
+    if not isinstance(key, Ed25519PrivateKey):
+        raise ReleaseError("the release key is not Ed25519")
+    return key
+
+
+def sign_release(directory: Path, *, version: str, source_revision: str, private_key: Path,
+                 expected_public_key_b64: str = PINNED_RELEASE_PUBLIC_KEY_B64,
+                 created_at: str | None = None) -> dict[str, Any]:
+    """Write ``release.json`` for the packaged artifacts and sign it."""
+    from cryptography.hazmat.primitives import serialization
+
+    release_ids = set()
+    artifacts = {}
+    for platform in PLATFORMS:
+        path = directory / artifact_name(version, platform)
+        if not path.is_file():
+            raise ReleaseError(f"missing packaged runtime for {platform}")
+        with tarfile.open(path) as archive:
+            release_ids.add(json.loads(archive.extractfile("runtime.json").read())["release_id"])
+        artifacts[platform] = {"file": path.name, "size": path.stat().st_size, "sha256": sha256_file(path)}
+    if len(release_ids) != 1:
+        raise ReleaseError("the platform bundles were built from different sources")
+    manifest = {
+        "schema": MANIFEST_SCHEMA,
+        "version": version,
+        "release_id": release_ids.pop(),
+        "source_revision": source_revision,
+        "created_at": created_at or datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+        "artifacts": artifacts,
+    }
+    raw = (json.dumps(manifest, indent=2, sort_keys=True) + "\n").encode()
+    try:
+        parse_manifest(raw)
+    except ReleaseHostError as error:
+        raise ReleaseError(str(error)) from error
+    key = _load_private_key(private_key)
+    public = key.public_key().public_bytes(serialization.Encoding.Raw, serialization.PublicFormat.Raw)
+    if base64.b64encode(public).decode() != expected_public_key_b64:
+        raise ReleaseError("the release key does not match the pinned public key")
+    digest = hashlib.sha256(raw).hexdigest()
+    signature = {
+        "schema": SIGNATURE_SCHEMA,
+        "algorithm": "ed25519",
+        "key_id": "sha256:" + hashlib.sha256(public).hexdigest(),
+        "manifest_sha256": digest,
+        "signature": base64.b64encode(key.sign(_message(digest))).decode("ascii"),
+    }
+    (directory / MANIFEST_NAME).write_bytes(raw)
+    (directory / SIGNATURE_NAME).write_text(json.dumps(signature, sort_keys=True) + "\n", encoding="utf-8")
+    verify_manifest(raw, (directory / SIGNATURE_NAME).read_bytes(), public_key_b64=expected_public_key_b64)
+    return manifest
+
+
+def verify_manifest(manifest: bytes, signature: bytes, *,
+                    public_key_b64: str = PINNED_RELEASE_PUBLIC_KEY_B64) -> dict[str, Any]:
+    """Return the manifest only when the pinned release key signed these bytes."""
+    from cryptography.exceptions import InvalidSignature
+    from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
+
+    try:
+        document = json.loads(signature[:_MAX_METADATA_BYTES])
+        public = base64.b64decode(public_key_b64)
+        digest = hashlib.sha256(manifest).hexdigest()
+        if (not isinstance(document, dict)
+                or set(document) != {"schema", "algorithm", "key_id", "manifest_sha256", "signature"}
+                or document["schema"] != SIGNATURE_SCHEMA or document["algorithm"] != "ed25519"
+                or document["key_id"] != "sha256:" + hashlib.sha256(public).hexdigest()
+                or document["manifest_sha256"] != digest):
+            raise ReleaseError("the release signature does not describe this release")
+        Ed25519PublicKey.from_public_bytes(public).verify(
+            base64.b64decode(document["signature"], validate=True), _message(digest))
+        return parse_manifest(manifest)
+    except (ValueError, TypeError, KeyError, InvalidSignature, ReleaseHostError) as error:
+        raise ReleaseError("the release is not signed by the OC release key") from error
+
+
+# --------------------------------------------------------------------------
+# Website inputs
+
+_BOOTSTRAP = r'''#!/usr/bin/env bash
+# OC private-cloud installer · @@VERSION@@
+# Installs the same OC runtime the desktop application ships, as a systemd
+# service on this Linux server.  No container engine, domain or certificate setup.
+set -Eeuo pipefail
+umask 022
+die() { printf 'OC 安装：%s\n' "$*" >&2; exit 1; }
+[[ "$(uname -s)" == Linux ]] || die "这个安装脚本用于 Linux 服务器。Windows 和 Mac 请下载桌面应用。"
+(( EUID == 0 )) || die "请用 sudo 运行：curl -fsSL @@ORIGIN@@/install.sh | sudo bash"
+case "$(uname -m)" in
+  x86_64|amd64) file='@@FILE_X86_64@@'; sha='@@SHA_X86_64@@'; size='@@SIZE_X86_64@@' ;;
+  aarch64|arm64) file='@@FILE_ARM64@@'; sha='@@SHA_ARM64@@'; size='@@SIZE_ARM64@@' ;;
+  *) die "仅支持 x86_64 和 arm64 处理器。" ;;
+esac
+for command in curl sha256sum tar systemctl runuser useradd; do
+  command -v "$command" >/dev/null 2>&1 || die "缺少系统命令 $command。"
+done
+root=/opt/contextoctopus
+runtime="$root/runtime/@@RELEASE_ID@@"
+if [[ ! -f "$runtime/runtime.json" ]]; then
+  install -d -m 0755 "$root" "$root/runtime" "$root/downloads"
+  archive="$root/downloads/$file"
+  printf 'OC 安装：正在下载运行组件（@@VERSION@@）…\n' >&2
+  curl --fail --show-error --silent --proto '=https' --tlsv1.2 --max-filesize "$size" \
+    --output "$archive.partial" "@@BASE@@/$file" || die "下载失败，请检查网络后重试。"
+  [[ "$(stat -c %s "$archive.partial")" == "$size" ]] || die "下载的文件大小不对，请重试。"
+  printf '%s  %s\n' "$sha" "$archive.partial" | sha256sum --check --status - || die "下载的文件校验失败，请重试。"
+  rm -rf -- "$runtime.partial"
+  mkdir -- "$runtime.partial"
+  tar -xzf "$archive.partial" -C "$runtime.partial" --no-same-owner
+  mv -- "$runtime.partial" "$runtime"
+  rm -f -- "$archive.partial"
+fi
+export OC_NATIVE_RUNTIME="$runtime" PYTHONPATH="$runtime/product:$runtime/envs/core" \
+  PYTHONNOUSERSITE=1 PYTHONDONTWRITEBYTECODE=1 PYTHONUTF8=1
+exec "$runtime/python/bin/python3" -s -m deployment.native.server install --runtime "$runtime" "$@"
+'''
+
+
+def render_bootstrap(receipt: dict[str, Any], origin: str) -> bytes:
+    """Bind ``install.sh`` to the exact published bytes of one release."""
+    if origin not in OFFICIAL_ORIGINS:
+        raise ReleaseError("the installer must be served from an approved official origin")
+    artifacts = receipt["artifacts"]
+    base = receipt["manifest_url"].rsplit("/", 1)[0]
+    substitutions = {"@@VERSION@@": receipt["version"], "@@RELEASE_ID@@": receipt["release_id"],
+                     "@@ORIGIN@@": origin, "@@BASE@@": base}
+    for platform, token in (("linux-x86_64", "X86_64"), ("linux-arm64", "ARM64")):
+        row = artifacts[platform]
+        if not row["url"].startswith(base + "/") or not re.fullmatch(r"[0-9a-f]{64}", row["sha256"]):
+            raise ReleaseError("the publication receipt is inconsistent")
+        substitutions.update({f"@@FILE_{token}@@": row["url"].rsplit("/", 1)[1],
+                              f"@@SHA_{token}@@": row["sha256"], f"@@SIZE_{token}@@": str(row["size"])})
+    script = _BOOTSTRAP
+    for token, value in substitutions.items():
+        if not re.fullmatch(r"[A-Za-z0-9:/._+-]+", value):
+            raise ReleaseError("the publication receipt contains an unsafe value")
+        script = script.replace(token, value)
+    if "@@" in script:
+        raise ReleaseError("the installer template has an unbound value")
+    return script.encode("utf-8")
+
+
+def prepare_website(receipt_path: Path, verification_path: Path, destination: Path, *,
+                    origin: str = "https://oc.enjoyapier.cloud") -> dict[str, Any]:
+    """Create the official site's Linux entry from a publicly verified release."""
+    receipt = json.loads(receipt_path.read_bytes())
+    verification = json.loads(verification_path.read_bytes())
+    if (verification.get("ok") is not True or verification.get("release_id") != receipt.get("release_id")
+            or verification.get("artifact_count") != 4):
+        raise ReleaseError("the release has not passed public verification")
+    if destination.exists() or destination.is_symlink() or not destination.is_absolute():
+        raise ReleaseError("the website destination must be an absent absolute path")
+    script = render_bootstrap(receipt, origin)
+    catalog = {
+        "schema": CATALOG_SCHEMA,
+        "status": "available",
+        "reason": None,
+        "version": receipt["version"],
+        "release_id": receipt["release_id"],
+        "official_origin": origin,
+        "command": f"curl -fsSL {origin}/install.sh | sudo bash",
+        "manifest": {"url": receipt["manifest_url"], "sha256": receipt["manifest_sha256"]},
+        "signature": {"url": receipt["signature_url"]},
+        "runtime": receipt["artifacts"],
+        "bootstrap": {"sha256": hashlib.sha256(script).hexdigest(), "size": len(script)},
+    }
+    staging = destination.with_name(f".{destination.name}.partial")
+    shutil.rmtree(staging, ignore_errors=True)
+    staging.mkdir(parents=True)
+    (staging / "install.sh").write_bytes(script)
+    (staging / "catalog.json").write_text(json.dumps(catalog, indent=2) + "\n", encoding="utf-8")
+    (staging / "verification.json").write_text(json.dumps(verification, indent=2) + "\n", encoding="utf-8")
+    os.rename(staging, destination)
+    return catalog
+
+
+# --------------------------------------------------------------------------
+# Server side: update
+
+
+def _download(url: str, limit: int, sink: Any) -> int:
+    if not url.startswith("https://"):
+        raise ReleaseError("release files are only retrieved over HTTPS")
+    try:
+        with urllib.request.urlopen(url, timeout=120) as response:  # noqa: S310 - https only
+            size = 0
+            for chunk in iter(lambda: response.read(1024 * 1024), b""):
+                size += len(chunk)
+                if size > limit:
+                    raise ReleaseError("a release file is larger than declared")
+                sink(chunk)
+            return size
+    except (OSError, urllib.error.URLError) as error:
+        raise ReleaseError("暂时无法从官方下载更新，请稍后重试。") from error
+
+
+def fetch_runtime(origin: str, runtimes: Path, *, current_release_id: str | None = None,
+                  public_key_b64: str = PINNED_RELEASE_PUBLIC_KEY_B64,
+                  download: Any = None, platform: str | None = None) -> dict[str, Any]:
+    """Download and verify the current release; return where it was unpacked."""
+    download = download or _download
+
+    def _bytes(url: str) -> bytes:
+        chunks: list[bytes] = []
+        download(url, _MAX_METADATA_BYTES, chunks.append)
+        return b"".join(chunks)
+
+    try:
+        catalog = json.loads(_bytes(origin.rstrip("/") + "/server/catalog.json"))
+    except ValueError as error:
+        raise ReleaseError("官方的更新信息格式不正确。") from error
+    if not isinstance(catalog, dict) or catalog.get("schema") != CATALOG_SCHEMA \
+            or catalog.get("status") != "available":
+        raise ReleaseError("官方当前没有可用的版本。")
+    manifest = verify_manifest(_bytes(catalog["manifest"]["url"]), _bytes(catalog["signature"]["url"]),
+                               public_key_b64=public_key_b64)
+    release_id = manifest["release_id"]
+    target = runtimes / release_id
+    if release_id == current_release_id or (target / "runtime.json").is_file():
+        return {"release_id": release_id, "runtime": str(target),
+                "current": release_id == current_release_id}
+    row = manifest["artifacts"][platform or current_platform()]
+    base = catalog["manifest"]["url"].rsplit("/", 1)[0]
+    runtimes.mkdir(parents=True, exist_ok=True)
+    archive = runtimes / f".{row['file']}.partial"
+    digest = hashlib.sha256()
+    try:
+        with open(archive, "wb") as stream:
+            size = download(f"{base}/{row['file']}", row["size"],
+                            lambda chunk: (digest.update(chunk), stream.write(chunk)))
+        if size != row["size"] or digest.hexdigest() != row["sha256"]:
+            raise ReleaseError("下载的更新与官方签名的内容不一致，已放弃。")
+        partial = runtimes / f".{release_id}.partial"
+        shutil.rmtree(partial, ignore_errors=True)
+        partial.mkdir()
+        with tarfile.open(archive) as bundle:
+            bundle.extractall(partial, filter="tar")
+        os.rename(partial, target)
+    finally:
+        archive.unlink(missing_ok=True)
+    return {"release_id": release_id, "runtime": str(target), "current": False}
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__,
+                                     formatter_class=argparse.RawDescriptionHelpFormatter)
+    commands = parser.add_subparsers(dest="command", required=True)
+    package = commands.add_parser("package")
+    package.add_argument("--bundle", type=Path, required=True)
+    package.add_argument("--platform", choices=PLATFORMS, required=True)
+    package.add_argument("--version", required=True)
+    package.add_argument("--output", type=Path, required=True)
+    sign = commands.add_parser("sign")
+    sign.add_argument("--release-dir", type=Path, required=True)
+    sign.add_argument("--version", required=True)
+    sign.add_argument("--source-revision", required=True)
+    sign.add_argument("--private-key", type=Path, required=True)
+    website = commands.add_parser("website")
+    website.add_argument("--receipt", type=Path, required=True)
+    website.add_argument("--verification", type=Path, required=True)
+    website.add_argument("--destination", type=Path, required=True)
+    website.add_argument("--official-origin", default="https://oc.enjoyapier.cloud")
+    args = parser.parse_args(argv)
+    try:
+        if args.command == "package":
+            result: Any = {"artifact": str(package_runtime(args.bundle.resolve(), args.platform,
+                                                           args.version, args.output.resolve()))}
+        elif args.command == "sign":
+            result = sign_release(args.release_dir.resolve(), version=args.version,
+                                  source_revision=args.source_revision,
+                                  private_key=args.private_key.resolve())
+        else:
+            result = prepare_website(args.receipt.resolve(), args.verification.resolve(),
+                                     args.destination.resolve(), origin=args.official_origin)
+    except (ReleaseError, ReleaseHostError, OSError, KeyError, ValueError) as error:
+        print(json.dumps({"ok": False, "reason": str(error)}, ensure_ascii=False), file=sys.stderr)
+        return 1
+    print(json.dumps(result, sort_keys=True))
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

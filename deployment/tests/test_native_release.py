@@ -1,0 +1,202 @@
+"""Offline tests for signed runtime releases and their publication."""
+
+from __future__ import annotations
+
+import base64
+import io
+import json
+import os
+import subprocess
+import tarfile
+import tempfile
+import unittest
+from pathlib import Path
+
+from cryptography.hazmat.primitives import serialization
+from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+
+from deployment import release_host
+from deployment.native import release
+
+VERSION = "3.1.0"
+RELEASE_ID = "3.1.0-abcdefabcdef"
+BASE = "https://oc.enjoyapier.cloud/releases"
+
+
+def _bundle(root: Path, platform: str, release_id: str = RELEASE_ID) -> Path:
+    bundle = root / f"bundle-{platform}"
+    for directory in ("python/bin", "product/deployment", "envs/core", "envs/omnigent", "edge", "web"):
+        (bundle / directory).mkdir(parents=True)
+    (bundle / "python/bin/python3.12").write_text("#!/bin/sh\n")
+    os.chmod(bundle / "python/bin/python3.12", 0o755)
+    os.symlink("python3.12", bundle / "python/bin/python3")
+    (bundle / "edge/caddy").write_text(platform)
+    os.chmod(bundle / "edge/caddy", 0o755)
+    (bundle / "web/index.html").write_text("<html>")
+    (bundle / "runtime.json").write_text(json.dumps({
+        "schema": "contextoctopus.native-bundle/1", "release_id": release_id, "platform": platform}))
+    return bundle
+
+
+class ReleaseTest(unittest.TestCase):
+    def setUp(self) -> None:
+        self._tmp = tempfile.TemporaryDirectory()
+        self.root = Path(self._tmp.name)
+        key = Ed25519PrivateKey.generate()
+        self.key_path = self.root / "release.pem"
+        self.key_path.write_bytes(key.private_bytes(
+            serialization.Encoding.PEM, serialization.PrivateFormat.PKCS8, serialization.NoEncryption()))
+        os.chmod(self.key_path, 0o600)
+        self.public = base64.b64encode(key.public_key().public_bytes(
+            serialization.Encoding.Raw, serialization.PublicFormat.Raw)).decode()
+        self.release = self.root / "release"
+
+    def tearDown(self) -> None:
+        self._tmp.cleanup()
+
+    def build(self) -> dict:
+        for platform in release_host.PLATFORMS:
+            release.package_runtime(_bundle(self.root, platform), platform, VERSION, self.release)
+        return release.sign_release(self.release, version=VERSION, source_revision="a" * 40,
+                                    private_key=self.key_path, expected_public_key_b64=self.public,
+                                    created_at="2026-11-09T00:00:00Z")
+
+    def test_packaging_is_deterministic_and_keeps_modes_and_links(self) -> None:
+        bundle = _bundle(self.root, "linux-x86_64")
+        first = release.package_runtime(bundle, "linux-x86_64", VERSION, self.root / "a").read_bytes()
+        os.utime(bundle / "runtime.json", (1, 1))
+        second = release.package_runtime(bundle, "linux-x86_64", VERSION, self.root / "b").read_bytes()
+        self.assertEqual(first, second)
+        with tarfile.open(fileobj=io.BytesIO(first)) as archive:
+            self.assertTrue(archive.getmember("python/bin/python3").issym())
+            self.assertEqual(archive.getmember("edge/caddy").mode, 0o755)
+            self.assertEqual(archive.getmember("runtime.json").mode, 0o644)
+        with self.assertRaises(release.ReleaseError):  # a desktop bundle is not a server release
+            (bundle / "edge" / "caddy").unlink()
+            release.package_runtime(bundle, "linux-x86_64", VERSION, self.root / "c")
+
+    def test_signature_binds_the_manifest_to_the_pinned_key(self) -> None:
+        self.build()
+        manifest = (self.release / "release.json").read_bytes()
+        signature = (self.release / "release.json.sig").read_bytes()
+        verified = release.verify_manifest(manifest, signature, public_key_b64=self.public)
+        self.assertEqual(verified["release_id"], RELEASE_ID)
+        with self.assertRaises(release.ReleaseError):
+            release.verify_manifest(manifest.replace(b"3.1.0", b"3.1.1"), signature,
+                                    public_key_b64=self.public)
+        with self.assertRaises(release.ReleaseError):  # the product's real key did not sign this
+            release.verify_manifest(manifest, signature)
+
+    def publish(self) -> tuple[Path, Path, dict]:
+        self.build()
+        package = self.root / "publication.tar"
+        release_host.build_publication_package(self.release, package)
+        host = self.root / "host"
+        host.mkdir()
+        with open(package, "rb") as stream:
+            receipt = release_host.receive_publication(stream, host, public_base_url=BASE)
+        receipt_path = self.root / "receipt.json"
+        receipt_path.write_text(json.dumps(receipt))
+        return package, receipt_path, receipt
+
+    def test_receiver_is_idempotent_and_refuses_different_bytes(self) -> None:
+        package, receipt_path, receipt = self.publish()
+        self.assertEqual(receipt["status"], "published")
+        published = self.root / "host" / "native" / VERSION
+        self.assertEqual(sorted(path.name for path in published.iterdir()), sorted([
+            "release.json", "release.json.sig", f"oc-runtime-{VERSION}-linux-x86_64.tar.gz",
+            f"oc-runtime-{VERSION}-linux-arm64.tar.gz"]))
+        with open(package, "rb") as stream:
+            again = release_host.receive_publication(stream, self.root / "host", public_base_url=BASE)
+        self.assertEqual(again["status"], "unchanged")
+        self.assertEqual(release_host.verify_receipt(receipt_path, package, public_base_url=BASE)["version"], VERSION)
+        # Same version, different bytes.
+        other = self.root / "other"
+        for platform in release_host.PLATFORMS:
+            release.package_runtime(_bundle(self.root / "x", platform, "3.1.0-ffffffffffff"),
+                                    platform, VERSION, other)
+        release.sign_release(other, version=VERSION, source_revision="b" * 40,
+                             private_key=self.key_path, expected_public_key_b64=self.public)
+        release_host.build_publication_package(other, self.root / "other.tar")
+        with open(self.root / "other.tar", "rb") as stream, self.assertRaises(release_host.ReleaseHostError):
+            release_host.receive_publication(stream, self.root / "host", public_base_url=BASE)
+
+    def test_receiver_rejects_unexpected_and_tampered_members(self) -> None:
+        self.build()
+        evil = self.root / "evil.tar"
+        with tarfile.open(evil, "w") as bundle:
+            for name in ("release.json", "release.json.sig"):
+                bundle.add(self.release / name, arcname=name)
+            info = tarfile.TarInfo("../escape")
+            info.size = 1
+            bundle.addfile(info, io.BytesIO(b"x"))
+        host = self.root / "host"
+        host.mkdir()
+        with open(evil, "rb") as stream, self.assertRaises(release_host.ReleaseHostError):
+            release_host.receive_publication(stream, host, public_base_url=BASE)
+        artifact = self.release / f"oc-runtime-{VERSION}-linux-arm64.tar.gz"
+        artifact.write_bytes(artifact.read_bytes() + b"x")
+        with self.assertRaises(release_host.ReleaseHostError):
+            release_host.build_publication_package(self.release, self.root / "tampered.tar")
+        self.assertEqual(list((host / "native").iterdir()), [])
+
+    def test_website_entry_pins_exact_bytes_and_is_valid_bash(self) -> None:
+        _, receipt_path, receipt = self.publish()
+        verification = self.root / "public.json"
+        verification.write_text(json.dumps({"ok": True, "release_id": RELEASE_ID, "artifact_count": 4}))
+        catalog = release.prepare_website(receipt_path, verification, self.root / "site")
+        self.assertEqual(catalog["command"], "curl -fsSL https://oc.enjoyapier.cloud/install.sh | sudo bash")
+        script = (self.root / "site" / "install.sh").read_text()
+        for row in receipt["artifacts"].values():
+            self.assertIn(row["sha256"], script)
+        self.assertIn(f"/opt/contextoctopus", script)
+        self.assertIn(RELEASE_ID, script)
+        self.assertNotIn("docker", script.lower())
+        self.assertNotIn("@@", script)
+        self.assertEqual(subprocess.run(["bash", "-n", str(self.root / "site" / "install.sh")]).returncode, 0)
+        verification.write_text(json.dumps({"ok": False}))
+        with self.assertRaises(release.ReleaseError):
+            release.prepare_website(receipt_path, verification, self.root / "site2")
+
+    def test_updater_verifies_signature_and_digest_before_unpacking(self) -> None:
+        _, receipt_path, receipt = self.publish()
+        verification = self.root / "public.json"
+        verification.write_text(json.dumps({"ok": True, "release_id": RELEASE_ID, "artifact_count": 4}))
+        release.prepare_website(receipt_path, verification, self.root / "site")
+        published = self.root / "host" / "native" / VERSION
+        files = {"https://oc.enjoyapier.cloud/server/catalog.json": self.root / "site" / "catalog.json",
+                 **{f"{BASE}/native/{VERSION}/{path.name}": path for path in published.iterdir()}}
+        tamper: dict[str, bytes] = {}
+
+        def download(url, limit, sink):
+            data = tamper.get(url) or files[url].read_bytes()
+            sink(data)
+            return len(data)
+
+        runtimes = self.root / "runtimes"
+        fetched = release.fetch_runtime("https://oc.enjoyapier.cloud", runtimes, download=download,
+                                        public_key_b64=self.public, platform="linux-arm64")
+        runtime = Path(fetched["runtime"])
+        self.assertEqual((fetched["release_id"], fetched["current"]), (RELEASE_ID, False))
+        self.assertEqual((runtime / "edge" / "caddy").read_text(), "linux-arm64")
+        self.assertTrue((runtime / "python" / "bin" / "python3").is_symlink())
+        same = release.fetch_runtime("https://oc.enjoyapier.cloud", runtimes, download=download,
+                                     public_key_b64=self.public, platform="linux-arm64",
+                                     current_release_id=RELEASE_ID)
+        self.assertTrue(same["current"])
+        # A swapped archive is refused and leaves nothing behind.
+        url = f"{BASE}/native/{VERSION}/oc-runtime-{VERSION}-linux-x86_64.tar.gz"
+        original = files[url].read_bytes()
+        tamper[url] = original[:40] + bytes([original[40] ^ 0xFF]) + original[41:]
+        with self.assertRaises(release.ReleaseError):
+            release.fetch_runtime("https://oc.enjoyapier.cloud", self.root / "r2", download=download,
+                                  public_key_b64=self.public, platform="linux-x86_64")
+        self.assertEqual([path.name for path in (self.root / "r2").iterdir()], [])
+        # A manifest signed by anyone else is refused before any download.
+        with self.assertRaises(release.ReleaseError):
+            release.fetch_runtime("https://oc.enjoyapier.cloud", self.root / "r3", download=download,
+                                  platform="linux-x86_64")
+
+
+if __name__ == "__main__":
+    unittest.main()
