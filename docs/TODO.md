@@ -39,17 +39,22 @@
 
 ---
 
-## 桌面主模式去掉 Docker Desktop 依赖
+## 原生运行时接替容器发布（本地版与私有云版）
 
-- **状态**:📌 已定方向，未开始 · **归属**:founder / desktop / deployment
-- **当前事实**:客户端"设为主"时要求用户 Win/Mac 安装 Docker Desktop 并运行约 9 个服务容器。成熟的桌面优先
-  工具（Ollama、Plex、Obsidian 等）不要求用户安装 Docker；Docker Desktop 有安装门槛、大型企业商用授权要求和
-  较高内存占用，与"客户端为主"的产品定位不符。Founder 已明确这是不成熟做法，后续要去掉。
-- **不在范围**:Linux 服务器（`install.sh`）上的服务端容器化部署保持；Nginx 入口保留（2026-11-08 决定）。
-- **下一步**:单独调研桌面主模式的无 Docker 运行形态（原生进程 / 内置轻量运行时 / 精简服务数量），
-  评估各引擎（Omnigent、Prefect、Kanboard、PostgreSQL）的去容器化或替换路径，并保持与 Linux 服务端同一产品版本。
-- **引用**:[`前端终态：官网、客户端、网页版`](briefs/contextoctopus-frontend-surface-consolidation.md) ·
-  [`Local-first Personal product`](design/50-delivery/local-first-personal-product.md)
+- **状态**:🟡 代码已合入 `master`，等待真实环境验收 · **归属**:founder / deployment / desktop
+- **当前事实**:2026-11-09 Founder 决定产品只有一个交付物——内置 CPython 的原生运行时，装在自己电脑上是本地版，
+  装在自己的云服务器上是私有云版（公网 IP 或自有域名），两者都不需要 Docker、WSL、Nginx、PostgreSQL、Kanboard。
+  容器发布链（Compose、镜像、`update`/`rollback`/`backup` 等）已从仓库删除（ADR 0150）。这取代了 2026-11-08
+  "Linux 服务端保持容器化"的决定。
+- **与线上的差异**:生产官方 Home 目前仍在提供容器版 rc14 的安装入口；Founder 自己的个人中心运行的也是容器版 rc14
+  （见 [`rc14 验收`](evidence/contextoctopus-rc14-personal-center-e2e-2026-11-09.md)）。`master` 已不含管理它的代码，
+  需要对它执行更新、回滚、备份时使用 `e5d0b6a6` 的检出。容器实例的数据没有迁移到原生运行时的工具。
+- **堵点**:真实安装包（CPython、Caddy）没有在开发机构建过；裸 IP 的 HTTPS 证书签发未验证；原生发布还没有发布到官方主机。
+- **下一步**:按交接清单 T1 → T2/T3 → T14 → T11 执行。**原生发布发布并验证之前，不要用 `master` 重新构建和部署官网**
+  （官网的 Linux 安装入口会因找不到原生发布而显示不可用）。发布之后把官方 Home 的安装入口切到原生发布（交接清单 K3），
+  再决定容器版个人中心是重装为原生版还是保留到自然退役。
+- **引用**:[`交接清单`](briefs/local-native-runtime-handoff.md) · [`终态设计`](briefs/oc-commercial-end-state-design.md) ·
+  [`部署总览`](../deployment/README.md)
 
 ---
 
