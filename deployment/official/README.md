@@ -4,9 +4,24 @@ The OC provider's own infrastructure: where signed runtime releases are
 published, and the official Home (account, membership, Instance claim). It
 holds no customer Workspace data and is never in a customer's network path.
 
-## What a release is
+## Current security hold
 
-One immutable directory of public bytes per version:
+Public acquisition is intentionally closed by ADR 0152. Candidate files may be
+received and retained on the release host for controlled testing, but
+`/releases`, `/install.sh` and `/server/catalog.json` return 404, Official Home
+advertises no release, and the website renders every installer as unavailable.
+The public site also ships no JavaScript source maps.
+
+Do not enable a download merely because a candidate passes functional tests.
+One immutable candidate needs security scanning, hardening, source
+protection/package encryption, native signing and owner approval before a
+separate reviewed change may expose it. Until then, installation and onboarding
+tests use local retained bytes or a mock acquisition origin.
+
+## What a retained release candidate is
+
+One immutable directory of candidate bytes per version (private while the
+security hold is active):
 
 ```text
 https://oc.enjoyapier.cloud/releases/native/<semver>/
@@ -16,7 +31,8 @@ https://oc.enjoyapier.cloud/releases/native/<semver>/
   oc-runtime-<semver>-linux-arm64.tar.gz
 ```
 
-There is no mutable `latest`, no container image and no registry. The archive
+There is no mutable `latest`, no customer container image and no customer
+registry. The archive
 is the same bundle the desktop installers embed
 ([`deployment/native`](../README.md)). `install.sh` on the official site pins
 the exact archive checksums of one release; the server updater verifies the
@@ -48,13 +64,14 @@ CONTEXTOCTOPUS_INSTALL_RELEASE_HOST=YES \
   deployment/official/install-fallback-edge.sh /absolute/path/to/contextoctopus-release-publisher.pub
 ```
 
-Installs the receiver and adds the `/releases/` route to the existing
+Installs the receiver and adds the closed `/releases/` route to the existing
 `oc.enjoyapier.cloud` TLS server (`oc.enjoyapier.cloud.nginx.conf`), keeping an
 exact Nginx backup and rolling back if validation or the public smoke check
-fails. `releases.contextoctopus.com.nginx.conf` is the template for a future
-dedicated release origin serving the same bytes.
+fails. `releases.contextoctopus.com.nginx.conf` is a closed template for a
+future dedicated release origin; issuing DNS or a certificate does not expose
+the retained bytes.
 
-## Publishing a release
+## Building and retaining a candidate during the security hold
 
 On the controlled release machine, from a clean `master`:
 
@@ -63,25 +80,21 @@ On the controlled release machine, from a clean `master`:
 CONTEXTOCTOPUS_BUILD_OFFICIAL_RELEASE=YES \
   deployment/official/build-official-release.sh <semver>
 
-# 2. Send it to the release host (needs the RELEASE_PUBLISH_* environment).
+# 2. Optionally retain it on the release host (needs RELEASE_PUBLISH_*).
+#    The public edge remains 404; this is not publication.
 CONTEXTOCTOPUS_PUBLISH_OFFICIAL_RELEASE=YES \
 RELEASE_PUBLICATION_PACKAGE_PATH=$PWD/dist/official/<semver>/publication.tar \
 RELEASE_PUBLICATION_RECEIPT_PATH=$PWD/dist/official/<semver>/receipt.json \
   deployment/official/publish-package.sh
-
-# 3. Re-download every public file anonymously, compare with the package, and
-#    produce the official site's Linux entry (install.sh + catalog.json).
-deployment/official/publish-personal-offer.sh \
-  dist/official/<semver>/receipt.json dist/official/<semver>/publication.tar
 ```
 
-Step 3 refuses redirects and requires HTTP 200, the exact bytes,
-`Cache-Control: … immutable`, HSTS and `nosniff` for all four files. It changes
-nothing remotely; it prints the remaining operator steps: build and deploy the
-official site with `OC_SERVER_DOWNLOAD_DIR`, and set
-`OC_HOME_INSTALLER_URL`, `OC_HOME_INSTALLER_SHA256`,
-`OC_HOME_PERSONAL_RELEASE_URL` and `OC_HOME_PERSONAL_RELEASE_VERSION` on the
-official Home.
+Do not run `publish-personal-offer.sh`, build the public site with
+`OC_SERVER_DOWNLOAD_DIR`, or populate the four `OC_HOME_*` release values while
+the hold is active. The public-byte verifier is intentionally expected to fail
+with 404. Functional installation uses the retained local candidate directly.
+After a future candidate passes every ADR 0152 gate and receives explicit owner
+approval, reopening the Nginx route and the anonymous verifier is part of that
+separate reviewed change.
 
 `build-official-release.sh` takes an optional `OC_OMNIGENT_WEB_DIST` (a built
 Omnigent Workbench web UI). Without it the release works but the Workbench

@@ -85,19 +85,11 @@ http {
   }
   assert(origins, `Nginx did not become ready: ${output}`);
   const stagingOrigin = `http://${docker(["port", name, "8082/tcp"])}`;
-  const serverCatalog = JSON.parse(await readFile(resolve(root, "dist", "server", "catalog.json"), "utf8"));
-  const bootstrap = await readFile(resolve(root, "dist", "install.sh"), "utf8");
   for (const origin of [...origins, stagingOrigin]) {
     const serverResponse = await fetch(origin + "/server/catalog.json");
-    assert.equal(serverResponse.status, 200);
-    assert.match(serverResponse.headers.get("content-type"), /application\/json/);
-    assert.equal(serverResponse.headers.get("cache-control"), "no-store");
-    assert.deepEqual(await serverResponse.json(), serverCatalog);
+    assert.equal(serverResponse.status, 404);
     const scriptResponse = await fetch(origin + "/install.sh");
-    assert.equal(scriptResponse.status, 200);
-    assert.match(scriptResponse.headers.get("content-type"), /text\/x-shellscript/);
-    assert.equal(scriptResponse.headers.get("cache-control"), "no-store");
-    assert.equal(await scriptResponse.text(), bootstrap);
+    assert.equal(scriptResponse.status, 404);
     assert.equal((await fetch(origin + "/server/missing.json")).status, 404);
   }
   for (const origin of origins) {

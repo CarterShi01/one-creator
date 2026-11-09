@@ -1,5 +1,11 @@
 # ContextOctopus website
 
+> Production acquisition is currently closed by ADR 0152. The public build
+> must render Windows, macOS and Linux installation as unavailable, serve no
+> product package routes, and contain no JavaScript source maps. Positive
+> acquisition paths remain mock/local tests until a protected, scanned and
+> owner-approved immutable release is explicitly enabled.
+
 The public website for OC, written for people who are not technical: what OC is,
 how to get it, and a signed-in home that shows the OCs a person owns.
 
@@ -85,7 +91,9 @@ unified/recovery static-file ranges/headers and account routing.
 It never pulls an image, deploys, or connects to a real identity service. Its local
 loopback-only container and project-local fixture files are removed afterward.
 
-The opt-in public acquisition check starts at the deployed first page, without a
+The opt-in public acquisition check is a future post-approval gate. It must fail
+while ADR 0152's security hold is active. Once a protected candidate is
+explicitly approved, it starts at the deployed first page, without a
 session, and accepts only an explicitly approved HTTPS origin. It requires the
 visible same-origin download link, exact repository descriptor, JSON catalog,
 native MIME/attachment headers, and byte ranges. Candidate acceptance also makes
@@ -209,14 +217,15 @@ npm run sync:download-routes
 npm run check:download-routes
 ```
 
-### Required publication vs. source-only CI
+### Security hold, required publication and source-only CI
 
 Without artifacts, `npm run build` succeeds with explicit unavailable cards
 and catalog entries. Node tests always cover missing/corrupt files and required
 publication rejection. Positive byte tests run only when all supplied artifacts
 exist; skips are reported, not called successful native validation.
 
-A genuine publication build must require the files:
+A future owner-approved publication build must require the files. Do not run
+this against production while ADR 0152's security hold is active:
 
 ```powershell
 $env:OC_DOWNLOADS_REQUIRED = "1"

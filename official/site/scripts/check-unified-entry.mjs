@@ -53,6 +53,7 @@ for (const [name, document] of [["homepage", index], ["account", account], ["pri
   assert(/<noscript><style>body\s*\{\s*opacity:\s*1\s*!important/.test(document), `${name} stays hidden without JavaScript`);
 }
 assert(!assetNames.some((name) => name.endsWith(".css")), "build retains a redundant stylesheet asset");
+assert(!assetNames.some((name) => name.endsWith(".map")), "public website build exposes source maps");
 assert(!assetNames.some((name) => /^styles-.*\.js$/.test(name)), "build retains a stylesheet-only JavaScript chunk");
 assert((index.match(/<span lang="en">/g) || []).length === (index.match(/<span lang="zh">/g) || []).length, "homepage languages are out of step");
 assert(index.includes('href="/account"'), "homepage has no way to sign in");
@@ -110,6 +111,8 @@ assert(appNginx.includes("location /api/ {") && appNginx.includes("proxy_pass ht
 assert(!appNginx.includes("proxy_pass http://127.0.0.1:8787;"), "Official Home still collides with the private OC Edge port");
 assert(!nginx.includes("location /api/native-auth/"), "website overrides the official identity API authority");
 assert(nginx.includes("location = /downloads/catalog.json {") && nginx.includes("location ^~ /downloads/ {"), "public download namespace has no catalog or fail-closed fallback");
+assert(nginx.includes("location = /install.sh {\n    return 404;")
+  && nginx.includes("location = /server/catalog.json {\n    return 404;"), "unreviewed Linux acquisition is exposed");
 for (const artifact of catalog.artifacts) {
   const url = `/downloads/oc/${catalog.version}/${artifact.filename}`;
   assert(nginx.includes(`location = ${url} {`) && nginx.includes(`alias /var/www/contextoctopus/current${url};`), "native installer has no exact static public route");
@@ -144,6 +147,8 @@ assert(rollback.includes("contextoctopus-unified.last-good.conf"), "rollback can
 assert(deployer.includes("test -f dist/account.html"), "website deployer does not require the account document");
 assert(stagingNginx.includes("root /var/www/contextoctopus-staging/current;"), "staging edge does not use its isolated document root");
 assert(!stagingNginx.includes("/var/www/contextoctopus/current"), "staging edge can read the production website root");
+assert(stagingNginx.includes("location = /install.sh {\n    return 404;")
+  && stagingNginx.includes("location = /server/catalog.json {\n    return 404;"), "staging exposes unreviewed Linux acquisition");
 assert(stagingNginx.includes("try_files $uri =404;") && stagingNginx.includes("oc_download_name"), "staging downloads are not physical-file fail-closed attachments");
 assert(stagingNginx.includes('X-Robots-Tag "noindex, nofollow"'), "staging candidate can be indexed");
 assert(stagingPublisher.includes("check-staging-candidate.mjs"), "staging publisher bypasses the sealed candidate verifier");

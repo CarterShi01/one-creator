@@ -1,0 +1,56 @@
+---
+id: "0152"
+title: "公开安装获取默认关闭，直到受保护发行通过安全门"
+status: accepted
+date: 2026-11-09
+decision: "OC 的 Windows、macOS 与 Linux 安装获取默认不可用。候选包可以在受控机器上构建、签名、私下传输和 mock 全链路，但官网、Official Home、/install.sh、/server/catalog.json、/releases/ 与 OCI registry 不得向匿名公网提供产品包。只有在安全扫描、加固、源码保护/包加密、平台签名与发布来源核验全部完成，并由 owner 明确批准某一不可变候选后，才可单独开启该候选的公网获取。公开官网构建不携带 source map。"
+why: "当前候选安装包尚未完成安全扫描、加固和源码保护；把能运行的候选等同于可公开发行会泄露产品字节乃至源码。端到端工程验证不需要把候选变成匿名公网下载，二者必须拆开。"
+design_refs: [interfaces, operations, security]
+deciders: [founder, architect]
+tags: [release, acquisition, security, source-protection, official-site]
+project: "one-creator"
+depends_on: ["0150"]
+related_to: []
+supersedes: null
+superseded_by: null
+---
+
+# 0152. 公开安装获取默认关闭，直到受保护发行通过安全门
+
+## 决策
+
+开发完成、运行通过和允许匿名下载是三个不同状态。当前只允许前两者：
+
+| 表面 | 默认生产状态 |
+| --- | --- |
+| 官网 Windows / macOS 下载 | 显示 unavailable；不存在真实下载链接 |
+| 官网 Linux server 安装 | 显示 unavailable；不显示或复制 shell 命令 |
+| `/install.sh`、`/server/catalog.json` | 404 |
+| `/releases`、`/releases/**` | 404；候选字节可保留在发布机私有磁盘 |
+| Official Home install options | 四个发行字段为空，三个 placement 都返回 unavailable |
+| OCI registry | 只允许发布机 loopback 使用，不作为用户获取通道 |
+| 官网 JavaScript source map | 不生成、不部署 |
+
+本地及受控 VPS 可以用固定本地文件、fixture 或 mock origin 演练安装、认领、连接、
+备份恢复和升级。测试结果不得写成“公网发行已完成”。
+
+## 重新开放的门
+
+每个要公开的不可变候选都必须同时具备：
+
+1. 安全扫描和问题处置回执；
+2. 运行时与安装器加固回执；
+3. owner 认可的源码保护/包加密方案及验证回执；
+4. Windows Authenticode、macOS Developer ID + notarization，以及 Linux 签名清单；
+5. 从发布来源到官网下载字节的闭环 hash/provenance；
+6. owner 对该版本的明确公开批准。
+
+开启必须是一次独立代码与运维变更，不能因为文件已上传、Home 已有坐标或测试需要而
+自动发生。关闭状态仍允许官网、账户与已部署的私有 OC 正常工作。
+
+## 后果
+
+- 发布接收器和签名候选可以继续演练，但公开匿名重下载不再是当前验收手段。
+- 官网重设计可以上线；用户只看到真实可用性，不会看到不可执行的安装承诺。
+- 中心 OC 的当前端到端验证使用本机受控包完成，Windows 客户端连接测试使用 mock
+  acquisition 或已安装测试构件完成。

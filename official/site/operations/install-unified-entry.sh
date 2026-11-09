@@ -116,6 +116,8 @@ app=''
 retired_native_auth=''
 deep_link=''
 privacy_status=''
+installer_status=''
+server_catalog_status=''
 
 smoke_once() {
   homepage="$(curl --fail --silent --show-error --max-time 20 https://oc.enjoyapier.cloud/)" || return 1
@@ -123,12 +125,14 @@ smoke_once() {
   retired_native_auth="$(curl --silent --show-error --max-time 20 --output /dev/null --write-out '%{http_code} %{redirect_url}' https://oc.enjoyapier.cloud/desktop-auth)" || return 1
   deep_link="$(curl --fail --silent --show-error --max-time 20 'https://oc.enjoyapier.cloud/?v=map&kind=projects')" || return 1
   privacy_status="$(curl --silent --show-error --max-time 20 --output /dev/null --write-out '%{http_code}' https://oc.enjoyapier.cloud/privacy.html)" || return 1
+  installer_status="$(curl --silent --show-error --max-time 20 --output /dev/null --write-out '%{http_code}' https://oc.enjoyapier.cloud/install.sh)" || return 1
+  server_catalog_status="$(curl --silent --show-error --max-time 20 --output /dev/null --write-out '%{http_code}' https://oc.enjoyapier.cloud/server/catalog.json)" || return 1
 
   grep -Fq 'Keep the work.' <<<"$homepage" || return 1
-  grep -Fq '<title>Account · ContextOctopus</title>' <<<"$app" || return 1
+  grep -Fq '<title>My OC · ContextOctopus</title>' <<<"$app" || return 1
   [[ "$retired_native_auth" == "308 https://oc.enjoyapier.cloud/account" ]] || return 1
   grep -Fq 'name="oc-build-revision"' <<<"$deep_link" || return 1
-  [[ "$privacy_status" == "200" ]]
+  [[ "$privacy_status" == "200" && "$installer_status" == "404" && "$server_catalog_status" == "404" ]]
 }
 
 # `nginx -s reload` returns after signalling the master process. Existing
@@ -146,14 +150,14 @@ for attempt in $(seq 1 30); do
 done
 
 if [[ "$smoke_passed" -ne 1 ]]; then
-  printf 'unified entry smoke diagnostics: homepage=%s account=%s desktop_auth=%q deep_link=%s privacy=%q\n' \
+  printf 'unified entry smoke diagnostics: homepage=%s account=%s desktop_auth=%q deep_link=%s privacy=%q installer=%q server_catalog=%q\n' \
     "$(grep -Foc 'Keep the work.' <<<"$homepage")" \
-    "$(grep -Foc '<title>Account · ContextOctopus</title>' <<<"$app")" \
+    "$(grep -Foc '<title>My OC · ContextOctopus</title>' <<<"$app")" \
     "$retired_native_auth" \
     "$(grep -Foc 'name="oc-build-revision"' <<<"$deep_link")" \
-    "$privacy_status" >&2
+    "$privacy_status" "$installer_status" "$server_catalog_status" >&2
   false
 fi
 ROLLBACK_REQUIRED=0
 trap - ERR
-printf 'unified entry smoke passed: public downloads + /account + retired /desktop-auth\n'
+printf 'unified entry smoke passed: unavailable acquisition + /account + retired /desktop-auth\n'

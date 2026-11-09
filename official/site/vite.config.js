@@ -97,7 +97,10 @@ export default defineConfig(({ mode }) => {
     },
     build: {
       modulePreload: { polyfill: false },
-      sourcemap: true,
+      // The official site is public. Shipping source maps would expose the
+      // account and acquisition source even while product packages are held
+      // behind the security release gate.
+      sourcemap: false,
       target: "es2022",
       rollupOptions: {
         input: {

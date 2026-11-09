@@ -103,10 +103,13 @@ test "$status" = 404
 status="$(curl --silent --show-error --output /dev/null --write-out '%{http_code}' \
   --max-time 20 https://oc.enjoyapier.cloud/releases/native/not-published)"
 test "$status" = 404
+status="$(curl --silent --show-error --output /dev/null --write-out '%{http_code}' \
+  --max-time 20 https://oc.enjoyapier.cloud/releases/)"
+test "$status" = 404
 homepage="$(curl --fail --silent --show-error --max-time 20 https://oc.enjoyapier.cloud/)"
 grep -Fq 'Keep the work.' <<<"$homepage"
 trap - ERR
-printf 'Fallback release edge installed; rollback=%s\n' "$backup"
+printf 'Closed release edge installed; rollback=%s\n' "$backup"
 REMOTE_SCRIPT
 
 status="$(curl --silent --show-error --output /dev/null --write-out '%{http_code}' \
@@ -115,7 +118,10 @@ status="$(curl --silent --show-error --output /dev/null --write-out '%{http_code
 status="$(curl --silent --show-error --output /dev/null --write-out '%{http_code}' \
   --max-time 20 https://oc.enjoyapier.cloud/releases/native/not-published)"
 [[ "$status" == 404 ]] || die "unpublished artifact route returned HTTP $status"
+status="$(curl --silent --show-error --output /dev/null --write-out '%{http_code}' \
+  --max-time 20 https://oc.enjoyapier.cloud/releases/)"
+[[ "$status" == 404 ]] || die "closed release root returned HTTP $status"
 homepage="$(curl --fail --silent --show-error --max-time 20 https://oc.enjoyapier.cloud/)"
 grep -Fq 'Keep the work.' <<<"$homepage" || die 'public website smoke failed'
 
-printf 'Release host prepared at https://oc.enjoyapier.cloud/releases/\n'
+printf 'Release host prepared with public acquisition closed\n'
