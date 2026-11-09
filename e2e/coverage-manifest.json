@@ -173,7 +173,7 @@
       "spec": "frontend/web/e2e-system/journeys/work/task-lifecycle.spec.ts",
       "cases": [
         { "id": "C020", "title": "create a complete manual Task", "state": "covered" },
-        { "id": "C021", "title": "advance status and reconcile Kanboard authority", "state": "covered" },
+        { "id": "C021", "title": "advance status and reconcile OC Work authority", "state": "covered" },
         { "id": "C022", "title": "recover state in a new browser session", "state": "covered" },
         { "id": "C023", "title": "read Task Context and DAG", "state": "covered" },
         { "id": "C024", "title": "create and remove DAG dependencies", "state": "covered" },

@@ -5,7 +5,6 @@ import { enter, mode, persona } from "../../support/persona";
 import { enterTaskDag } from "../../support/task-dag";
 
 const project = persona.project;
-const providerPort = process.env.OC_SYSTEM_E2E_PROVIDER_PORT ?? "5391";
 const MUTATION_RESPONSE_TIMEOUT = 60_000;
 
 async function openBoard(page: Page): Promise<void> {
@@ -14,17 +13,8 @@ async function openBoard(page: Page): Promise<void> {
 }
 
 async function authorityTask(page: Page, title: string, knownId?: string): Promise<{ id: string; active: boolean; column: string }> {
-  if (mode === "contract") {
-    const response = await fetch(`http://127.0.0.1:${providerPort}/__e2e/state`);
-    expect(response.ok).toBe(true);
-    const state = await response.json() as {
-      tasks: Array<{ id: string; title: string; active: boolean; column: string }>;
-    };
-    const task = state.tasks.find((item) => item.title === title);
-    expect(task, `Provider authority must contain ${title}`).toBeTruthy();
-    return { id: task!.id, active: task!.active, column: task!.column };
-  }
-
+  // OC owns Work, so both modes read the same authority the product writes:
+  // the OC App Work API, never a provider behind it.
   type AuthorityBody = {
     id?: string; title?: string; status?: string;
     tasks?: Array<{ id: string; title: string; status: string }>;
@@ -139,7 +129,7 @@ test("J03 人工任务从创建、推进、跨会话恢复到归档形成真实�
       await expect(runningColumn.getByText(title, { exact: true })).toBeVisible();
       const authority = await authorityTask(page, title);
       expect(authority).toMatchObject({ active: true, column: "Work in progress" });
-      await checkpoint(page, testInfo, timeline, { case_id: "C021", step: "status-reconciled-with-authority", visible: "任务进入进行中列，并与 Kanboard authority 一致", authority, founder_review: "状态推进的反馈和当前列归属是否毫无歧义" });
+      await checkpoint(page, testInfo, timeline, { case_id: "C021", step: "status-reconciled-with-authority", visible: "任务进入进行中列，并与 OC Work authority 一致", authority, founder_review: "状态推进的反馈和当前列归属是否毫无歧义" });
     });
 
     await test.step("新浏览器会话重新登录后仍能看到权威状态", async () => {

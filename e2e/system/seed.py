@@ -31,6 +31,7 @@ from oc_app.modules.project.policies.knowledge_promotion import promotion_decisi
 from oc_app.modules.project_intent.adapters import ObjectDbProjectIntentRepository
 from oc_app.modules.project_intent.domain import IntentNode, make_ref
 from oc_app.modules.team.adapters.filesystem import JsonDraftRepository
+from oc_app.modules.work.adapters import ObjectDbWorkStore
 from automation.control import AutomationControlRepository, AutomationRunner
 from hands.control.adapters import ObjectDbHandsRepository
 from hands.control.domain import RuntimeHostLink
@@ -231,6 +232,26 @@ def seed(root: Path) -> None:
         ),
         expected_revision=None,
     )
+
+    # Knowledge-promotion review begins after an agent has completed a real
+    # Root Task. That prerequisite lives in the same Work authority the browser
+    # journey uses; only the Founder decision is performed by the test. The Task
+    # keeps the identifier its seeded evidence and promotion refer to, so Tasks
+    # created by the journeys are numbered after it.
+    work = ObjectDbWorkStore(factory=runtime.relational)
+    work.ensure_project(FIXTURE_PROJECT)
+    with runtime.relational.transaction() as connection:
+        connection.execute(
+            "INSERT INTO work_task(task_id, project, title, description, status, active, "
+            "revision, idempotency_key, metadata, created_at, updated_at) "
+            "VALUES(9001, ?, ?, ?, 'done', 1, 1, NULL, '{}', ?, ?)",
+            (FIXTURE_PROJECT, "系统 E2E：研究来源核验规则",
+             "Root Task 已形成 findings，等待 Founder 审核是否沉淀为项目知识。",
+             timestamp, timestamp),
+        )
+    seeded = work.get_task(FIXTURE_PROJECT, "9001")
+    if seeded is None or seeded["status"] != "done":
+        raise RuntimeError("could not seed the completed Root Task")
 
     # Seed the Task-owned evidence and pending metadata that precede a Founder
     # knowledge decision. The browser performs the approval and then reads the

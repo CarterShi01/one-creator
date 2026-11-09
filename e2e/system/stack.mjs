@@ -87,7 +87,6 @@ const expectedExits = new WeakSet();
 const detachedProcesses = new WeakSet();
 let stopping = false;
 let automationProcess;
-let automationAdmissionTrigger = () => {};
 
 function writeDiagnostics(exitCode) {
   const output = join(repo, "output/playwright/system");
@@ -445,33 +444,8 @@ async function startContentFixture() {
   };
 }
 
-function kanboardWire() {
-  let nextProject = 2;
-  let nextColumn = 5;
-  let nextTask = 9002;
-  let nextLink = 1;
-  let revision = 2;
+function providerWire() {
   const informationTurns = new Set();
-  // Knowledge-promotion review begins after an agent has completed a real
-  // Root Task. Keep that prerequisite in the same Kanboard authority used by
-  // the browser journey; only the Founder decision is performed by the test.
-  const projects = [{ id: "1", name: "system-e2e/_work" }];
-  const columns = ["Backlog", "Work in progress", "Blocked", "Done"].map((title, index) => ({
-    id: String(index + 1), project_id: "1", title,
-  }));
-  const tasks = [{
-    id: "9001",
-    project_id: "1",
-    column_id: "4",
-    swimlane_id: "1",
-    title: "系统 E2E：研究来源核验规则",
-    description: "Root Task 已形成 findings，等待 Founder 审核是否沉淀为项目知识。",
-    is_active: "1",
-    date_modification: "1",
-  }];
-  const metadata = new Map();
-  const links = [];
-  const methods = [];
   const informationSessions = new Map();
   const automationSessions = new Map();
   const residentRuns = new Map();
@@ -507,113 +481,11 @@ function kanboardWire() {
     if (run.stream && !run.stream.writableEnded) run.stream.end();
   };
 
-  const taskView = (task) => {
-    const column = columns.find((item) => item.id === task.column_id);
-    return { ...task, column_name: column?.title ?? "" };
-  };
-  const resultFor = (method, params) => {
-    methods.push(method);
-    if (method === "getAllProjects") return projects.map((item) => ({ ...item }));
-    if (method === "createProject") {
-      const row = { id: String(nextProject++), name: String(params.name ?? "") };
-      projects.push(row);
-      return Number(row.id);
-    }
-    if (method === "getProjectById") return projects.find((item) => Number(item.id) === Number(params.project_id)) ?? false;
-    if (method === "getColumns") return columns.filter((item) => Number(item.project_id) === Number(params.project_id)).map((item) => ({ ...item }));
-    if (method === "addColumn") {
-      const row = { id: String(nextColumn++), project_id: String(params.project_id), title: String(params.title ?? "") };
-      columns.push(row);
-      return Number(row.id);
-    }
-    if (method === "getAllTasks") return tasks
-      .filter((item) => Number(item.project_id) === Number(params.project_id)
-        && (Number(params.status_id) === 0 ? item.is_active === "0" : item.is_active === "1"))
-      .map(taskView);
-    if (method === "getTask") {
-      const found = tasks.find((item) => Number(item.id) === Number(params.task_id));
-      return found ? taskView(found) : false;
-    }
-    if (method === "getTaskMetadata") return { ...(metadata.get(String(params.task_id)) ?? {}) };
-    if (method === "saveTaskMetadata") {
-      const taskId = String(params.task_id);
-      const values = { ...(metadata.get(taskId) ?? {}), ...(params.values ?? {}) };
-      metadata.set(taskId, values);
-      if (values.oc_execution_mode === "automatic" && values.oc_materials_committed === "1") {
-        automationAdmissionTrigger();
-      }
-      return true;
-    }
-    if (method === "getAllTaskLinks") return links
-      .filter((item) => item.owner_task_id === String(params.task_id))
-      .map(({ owner_task_id: _owner, ...item }) => ({ ...item }));
-    if (method === "createTaskLink") {
-      links.push({ id: String(nextLink++), owner_task_id: String(params.task_id), task_id: String(params.opposite_task_id), label: "is blocked by" });
-      return true;
-    }
-    if (method === "removeTaskLink") {
-      const index = links.findIndex((item) => Number(item.id) === Number(params.task_link_id));
-      if (index < 0) return false;
-      links.splice(index, 1);
-      return true;
-    }
-    if (method === "createTask") {
-      const row = {
-        id: String(nextTask++),
-        project_id: String(params.project_id),
-        column_id: String(params.column_id),
-        swimlane_id: "1",
-        title: String(params.title ?? ""),
-        description: String(params.description ?? ""),
-        is_active: "1",
-        date_modification: String(revision++),
-      };
-      tasks.push(row);
-      return Number(row.id);
-    }
-    if (method === "updateTask") {
-      const found = tasks.find((item) => Number(item.id) === Number(params.id));
-      if (!found) return false;
-      if (params.title != null) found.title = String(params.title);
-      if (params.description != null) found.description = String(params.description);
-      found.date_modification = String(revision++);
-      return true;
-    }
-    if (method === "moveTaskPosition") {
-      const found = tasks.find((item) => Number(item.id) === Number(params.task_id));
-      if (!found) return false;
-      found.column_id = String(params.column_id);
-      found.date_modification = String(revision++);
-      return true;
-    }
-    if (method === "closeTask") {
-      const found = tasks.find((item) => Number(item.id) === Number(params.task_id));
-      if (!found) return false;
-      found.is_active = "0";
-      found.date_modification = String(revision++);
-      return true;
-    }
-    if (method === "createComment") return 1;
-    throw new Error(`unexpected Kanboard method: ${method}`);
-  };
-
   const server = createServer(async (request, response) => {
     if (request.method === "POST" && request.url === "/__e2e/shutdown") {
       response.writeHead(202, { "content-type": "application/json" });
       response.end(JSON.stringify({ ok: true }));
       setTimeout(() => void stop(0), 20);
-      return;
-    }
-    if (request.method === "GET" && request.url === "/__e2e/state") {
-      const visible = tasks.map((task) => ({
-        id: task.id,
-        title: task.title,
-        active: task.is_active === "1",
-        column: columns.find((item) => item.id === task.column_id)?.title ?? "",
-        metadata: { ...(metadata.get(task.id) ?? {}) },
-      }));
-      response.writeHead(200, { "content-type": "application/json" });
-      response.end(JSON.stringify({ tasks: visible, methods }));
       return;
     }
     if (request.method === "GET" && request.url === "/__e2e/processes") {
@@ -1036,23 +908,8 @@ function kanboardWire() {
       }
       return;
     }
-    if (request.method !== "POST" || request.url !== "/jsonrpc.php") {
-      response.writeHead(404, { "content-type": "application/json" });
-      response.end(JSON.stringify({ error: "not_found" }));
-      return;
-    }
-    const chunks = [];
-    for await (const chunk of request) chunks.push(chunk);
-    let call;
-    try {
-      call = JSON.parse(Buffer.concat(chunks).toString("utf8"));
-      const result = resultFor(String(call.method ?? ""), call.params ?? {});
-      response.writeHead(200, { "content-type": "application/json" });
-      response.end(JSON.stringify({ jsonrpc: "2.0", id: call.id ?? null, result }));
-    } catch (error) {
-      response.writeHead(200, { "content-type": "application/json" });
-      response.end(JSON.stringify({ jsonrpc: "2.0", id: call?.id ?? null, error: { code: -32601, message: String(error.message ?? error) } }));
-    }
+    response.writeHead(404, { "content-type": "application/json" });
+    response.end(JSON.stringify({ error: "not_found" }));
   });
   return server;
 }
@@ -1080,7 +937,7 @@ async function stop(exitCode = 0) {
   process.exit(exitCode);
 }
 
-const provider = kanboardWire();
+const provider = providerWire();
 const fatal = (kind, error) => {
   process.stderr.write(`[system-e2e] ${kind}: ${String(error?.stack ?? error)}\n`);
   void stop(1);
@@ -1196,8 +1053,6 @@ try {
       OC_HANDS_PROVIDER: "omnigent",
       OC_OMNIGENT_INTERNAL_URL: `http://127.0.0.1:${ports.provider}`,
       OC_OMNIGENT_API_TOKEN: "synthetic-omnigent-wire-token",
-      KANBOARD_URL: `http://127.0.0.1:${ports.provider}/jsonrpc.php`,
-      KANBOARD_API_TOKEN: "synthetic-wire-credential",
     }),
   });
   await waitFor(`${appBase}/health/live`, "OC App", appProcess, serviceStartupTimeoutMs);
@@ -1226,8 +1081,6 @@ try {
       OC_HANDS_PROVIDER: "omnigent",
       OC_OMNIGENT_INTERNAL_URL: `http://127.0.0.1:${ports.provider}`,
       OC_OMNIGENT_API_TOKEN: "synthetic-omnigent-wire-token",
-      KANBOARD_URL: `http://127.0.0.1:${ports.provider}/jsonrpc.php`,
-      KANBOARD_API_TOKEN: "synthetic-wire-credential",
     });
     automationProcess = start("Automation Worker", join(repo, ".venv/bin/python"), ["-m", "automation.prefect_flows", "serve", "--interval", String(automationInterval)], {
       cwd: repo,
@@ -1254,16 +1107,29 @@ try {
   // The disposable Prefect server uses SQLite. Starting recurring deployments
   // during runner/policy setup creates a maintenance backlog; starting them in
   // the same instant as the first Task commit can starve its Cockpit read.
-  // Use the real Kanboard metadata publication as the admission edge, then let
-  // the Task/DAG read settle before launching the real Prefect worker. A single
-  // real dispatch scan admits the Task; long recurring intervals keep the
-  // disposable Prefect SQLite server from starving unrelated browser reads.
+  // Use the first automatic Task committed to the Work authority as the
+  // admission edge, then let the Task/DAG read settle before launching the real
+  // Prefect worker. A single real dispatch scan admits the Task; long recurring
+  // intervals keep the disposable Prefect SQLite server from starving unrelated
+  // browser reads.
   let automationStartScheduled = false;
-  automationAdmissionTrigger = () => {
+  const automationAdmissionTrigger = () => {
     if (automationStartScheduled || automationProcess || stopping) return;
     automationStartScheduled = true;
     setTimeout(startAutomationWorker, 20_000);
   };
+  // The watcher reads the OC Object DB read-only and exits after reporting.
+  const admissionWatch = start("Work Admission Watch", join(repo, ".venv/bin/python"), [join(here, "work_watch.py"), "--root", fixtureRoot], {
+    cwd: repo,
+    env: safeEnvironment({ ...common, PYTHONPATH: `${repo}:${contextureSource}` }),
+  });
+  expectedExits.add(admissionWatch);
+  admissionWatch.stdout.on("data", (chunk) => {
+    if (String(chunk).includes("automation-admission")) automationAdmissionTrigger();
+  });
+  admissionWatch.once("exit", (code) => {
+    if (!stopping && code !== 0) void stop(1);
+  });
 
   const webProcess = start("Cockpit Next", join(webNext, "node_modules/.bin/vite"), ["preview", "--host", "127.0.0.1", "--port", String(ports.web), "--strictPort"], {
     cwd: webNext,
