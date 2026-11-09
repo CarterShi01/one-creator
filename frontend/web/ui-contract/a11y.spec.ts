@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 import axe from "axe-core";
-import { m8ManagedTeamNode, mockM5Api, mockM6KnowledgeSystemApi, mockM6TodayApi, mockReportedAutomationApi, mockM8OperationsApi, mockM9WorkbenchApi, mockProbeApi } from "./fixtures";
+import { mockM5Api, mockM6KnowledgeSystemApi, mockM6TodayApi, mockReportedAutomationApi, mockM8OperationsApi, mockM9WorkbenchApi, mockProbeApi } from "./fixtures";
 
 test.beforeEach(async ({ page }) => {
   await mockProbeApi(page);
@@ -39,7 +39,7 @@ for (const viewport of [
     { name: "M8 Team Build", path: "/cockpit?v=map&kind=team&lens=build", readyText: "告诉团队，你希望它接下来会什么" },
     { name: "M8 Team Review", path: "/cockpit?v=map&kind=team&lens=review", readyText: "从候选判断到声明治理" },
     { name: "M8 Team Run", path: "/cockpit?v=map&kind=team&lens=run", readyText: "能力优化任务" },
-    { name: "M8 Team Object", path: `/cockpit?v=map&kind=team&team_node=${encodeURIComponent(m8ManagedTeamNode("team/architect"))}`, readyText: "约束系统边界。" },
+    { name: "M8 Team Object", path: "/cockpit?v=map&kind=team&obj=role%3Aarchitect", readyText: "约束系统边界并审阅演进证据。" },
     { name: "M8 Infra", path: "/cockpit?v=onboarding&system=infra", readyText: "基础设施承重图" },
     { name: "M8 Architecture", path: "/cockpit?v=map&kind=architecture", readyText: "Role 架构与运行边界" },
     { name: "Agent Runtime Center", path: "/cockpit?v=agent", readyText: "DP 状态定义现场" },

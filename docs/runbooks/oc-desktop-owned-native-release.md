@@ -88,7 +88,7 @@ URL/tag、缺少签名身份和错误 CPU/OS。通过后才恢复锁定依赖并
 ```text
 python -m pip install --no-cache-dir -r desktop/requirements-build.txt
 npm ci --prefix frontend/client/host --no-audit --no-fund
-npm ci --prefix cockpit/workspace --no-audit --no-fund
+npm ci --prefix frontend/workspace --no-audit --no-fund
 npm ci --prefix cockpit/desktop --no-audit --no-fund
 node frontend/client/host/scripts/prepare-release-inputs.cjs
 python -X utf8 desktop/verify_personal_release.py
