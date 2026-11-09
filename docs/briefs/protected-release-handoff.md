@@ -11,6 +11,29 @@ GitHub Actions 额度，因此没有使用 Actions。下面先列已经做到什
 
 **对外发布前的硬性前提：T2（Windows 真机）和 T3（macOS 真机）通过。** 在这之前不要把安装包交给用户。
 
+## 0. owner 的决定（2026-11-09）
+
+| 事项 | 决定 |
+| --- | --- |
+| 分支 `feat/protected-release` | **留在本地，不推送、不合并**（推送会自动触发 `adr-validate`、`cockpit-validate`、`oc-app-selftest`，本月没有 Actions 额度）。分支已在本地合入 master `f1ce4203` 并复验 |
+| Windows / macOS 真机验收（T2、T3） | **交给部署测试机** |
+| 激活私钥 | **先留在开发机**，启用付费时再装到官方 Home 并删除本地副本（T4） |
+| 付费代码加密（设计文档 §5 阶段 C） | 等付费功能成为独立模块后再做 |
+
+### 测试机怎样拿到代码（不经过 GitHub 分支）
+
+分支没有推送，改用 git bundle 交付：开发机上的
+`~/handoff/feat-protected-release.bundle` 包含 master `f1ce4203` 之后本分支的全部提交。
+把这个文件拷到测试机，在测试机的仓库检出里执行：
+
+```bash
+git fetch origin                                   # 需要已有 master f1ce4203
+git fetch /path/to/feat-protected-release.bundle feat/protected-release:feat/protected-release
+git checkout feat/protected-release
+```
+
+这不会触发任何 Actions。测试机验收通过后，是否推送与合并仍由 owner 决定。
+
 ## 1. 已在开发机完成（不需要重做）
 
 | 编号 | 内容 | 结果 |
@@ -20,6 +43,7 @@ GitHub Actions 额度，因此没有使用 Actions。下面先列已经做到什
 | V3 | 冷构建与热构建耗时 | 保护阶段冷约 5 分钟/平台，热 2–15 秒 |
 | V4 | 五个平台的原生库交叉编译、链接，且可复现（两次构建逐字节相同） | 通过 |
 | V5 | 五个平台静态链接核对：取自 Python 的 290 个符号在同包运行库里全部存在，只依赖系统 C 库，macOS arm64 带签名 | 通过 |
+| V11 | 合入 master `f1ce4203`（14 个提交，一处冲突已解决）后，在 linux-arm64 上重跑完整验收六步 | 全部通过 |
 | V6 | linux-x86_64：在 qemu 用户态模拟器下运行真实的 x86_64 包——加载、冒烟、创建并启动实例、flow 完成、接口正常、停止无残留 | 通过 |
 | V7 | Windows：在 Wine + 模拟器下用包内的 Windows CPython 加载 `_oc_native.pyd`，导入全部 6 个入口模块（565 个原生模块），构建完整应用 | 通过 |
 | V8 | 发布门禁：`release.py package`、`product_artifact_gate.py`、桌面 `release-gate.cjs` 拒绝带源码或被改动的包 | 单测通过 |

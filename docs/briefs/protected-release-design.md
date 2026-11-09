@@ -1,6 +1,6 @@
 # OC 受保护发行：不泄露源码、不被伪造授权，且不拖慢发布
 
-Status: implemented on `feat/protected-release`（决策记录 ADR 0153）；linux-arm64 真机、linux-x86_64 与
+Status: implemented on `feat/protected-release`（决策记录 ADR 0153；已合入 master `f1ce4203` 的改动并复验）；linux-arm64 真机、linux-x86_64 与
 Windows 模拟环境已验证，Windows / macOS 真机验证见 [交接清单](protected-release-handoff.md)
 Date: 2026-11-09
 Related: [ADR 0152 公开获取默认关闭](../adr/0152-public-acquisition-stays-closed-until-protected-release.md) ·
@@ -12,7 +12,7 @@ Related: [ADR 0152 公开获取默认关闭](../adr/0152-public-acquisition-stay
 
 | 目标 | 做法 | 结果 |
 | --- | --- | --- |
-| 不泄露源码 | 自有 Python 全部编译成机器码，每个平台链接成一个原生库 | 安装包里 0 个 `.py`；757 个模块中 736 个为原生代码，21 个（2.7% 代码行）为无源码字节码 |
+| 不泄露源码 | 自有 Python 全部编译成机器码，每个平台链接成一个原生库 | 安装包里 0 个 `.py`；758 个模块中 737 个为原生代码，21 个（2.7% 代码行）为无源码字节码 |
 | 不被伪造授权 | 付费租约只认产品内置的官方公钥；受保护构建里校验无法用环境变量或配置关闭 | 自签租约、假官方服务、改缓存文件、去掉环境变量都拿不到付费能力 |
 | 发布不能慢 | 逐模块按内容缓存编译结果；五个平台从同一台机器交叉编译 | 日常小发布保护阶段约 10 秒；首次或换工具链时单平台约 5 分钟 |
 
@@ -103,7 +103,7 @@ Related: [ADR 0152 公开获取默认关闭](../adr/0152-public-acquisition-stay
 
 ### 3.2 构建耗时
 
-实测环境：4 核 arm64、16 GB 内存的开发机；产品共 757 个 Python 模块、约 9.95 万行
+实测环境：4 核 arm64、16 GB 内存的开发机；产品共 758 个 Python 模块、约 10 万行
 （自有代码约 7.2 万行，Contexture 约 2.7 万行）。
 
 | 场景 | 保护阶段耗时 | 说明 |
@@ -169,7 +169,7 @@ macos-arm64）依次热构建完整安装包共约 2.5 分钟。
 
 | 项 | 结果 |
 | --- | --- |
-| 全部 736 个原生模块转 C 并编译 | 零失败，产品源码零修改（除 §3.1 两处与授权加固） |
+| 全部 737 个原生模块转 C 并编译 | 零失败，产品源码零修改（除 §3.1 两处与授权加固） |
 | 五个平台交叉编译并链接 | linux-arm64、linux-x86_64、windows-x86_64、macos-arm64、macos-x86_64 全部成功 |
 | 五个平台静态链接核对（`check_native_linkage.py`） | 每个库从 Python 取用的 290 个符号在同包的 Python 运行库里全部存在；只依赖系统 C 库（Windows 为 UCRT，Linux 不高于 glibc 2.17）；导出 737 个初始化函数，与回执一致；macOS arm64 库带代码签名 |
 | 可复现 | 相同输入两次构建，五个平台的原生库逐字节相同 |
