@@ -15,6 +15,7 @@ from storage.activation import (CONTEXT_FILES_SCOPE, MEMORY_WORK_SCOPE,
 from storage.api import StorageCatalog
 from storage.files import FileConflict
 from storage.providers.local.windows_files import WindowsFileStore, safe_windows_segment
+from storage.runtime import StorageRuntime
 
 
 class WindowsNameTest(unittest.TestCase):
@@ -73,6 +74,12 @@ class WindowsFileStoreTest(unittest.TestCase):
 
 @unittest.skipUnless(os.name == "nt", "real Windows filesystem semantics")
 class WindowsActivationTest(unittest.TestCase):
+    def test_runtime_file_capabilities_use_the_windows_driver(self) -> None:
+        with tempfile.TemporaryDirectory(prefix="oc-windows-runtime-") as temporary:
+            catalog = StorageCatalog(storage_root=str(Path(temporary) / "storage"))
+            runtime = StorageRuntime.from_catalog(catalog, migrations=())
+            self.assertIsInstance(runtime.files("team.operations"), WindowsFileStore)
+
     def test_activation_manifest_lifecycle_is_atomic_and_nonmutating_on_absence(self) -> None:
         with tempfile.TemporaryDirectory(prefix="oc-windows-activation-") as temporary:
             root = Path(temporary) / "storage"

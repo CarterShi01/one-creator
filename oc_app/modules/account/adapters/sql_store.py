@@ -215,19 +215,32 @@ class AccountStore(SQLiteRepository):
         # Missing sidecars require operator/lifecycle remediation, not immutable.
         import os
         import stat
-        from storage.adapters.filesystem import DirectoryBoundary
         try:
-            # Walk ALL ancestors without following symlinks. Only metadata is
-            # read; no sidecar creation/open, chmod, DDL or native-VFS guarantee.
-            with DirectoryBoundary(self.factory.path.parent).open_dir() as parent:
+            if os.name == "nt":
+                from storage.providers.local.windows_files import inspect_windows_file
+
                 identities = set()
                 for suffix in ('', '-wal', '-shm'):
-                    facts = os.stat(self.factory.path.name + suffix, dir_fd=parent,
-                                    follow_symlinks=False)
+                    facts = inspect_windows_file(str(self.factory.path) + suffix)
                     identity = (facts.st_dev, facts.st_ino)
-                    if not stat.S_ISREG(facts.st_mode) or identity in identities:
+                    if (not stat.S_ISREG(facts.st_mode) or facts.st_nlink != 1
+                            or identity in identities):
                         raise ValueError('not distinct regular database files')
                     identities.add(identity)
+            else:
+                from storage.adapters.filesystem import DirectoryBoundary
+
+                # Walk ALL ancestors without following symlinks. Only metadata is
+                # read; no sidecar creation/open, chmod, DDL or native-VFS guarantee.
+                with DirectoryBoundary(self.factory.path.parent).open_dir() as parent:
+                    identities = set()
+                    for suffix in ('', '-wal', '-shm'):
+                        facts = os.stat(self.factory.path.name + suffix, dir_fd=parent,
+                                        follow_symlinks=False)
+                        identity = (facts.st_dev, facts.st_ino)
+                        if not stat.S_ISREG(facts.st_mode) or identity in identities:
+                            raise ValueError('not distinct regular database files')
+                        identities.add(identity)
         except (OSError, ValueError, NotImplementedError):
             raise SqlStorageError('Account authentication requires no-follow regular DB/WAL/SHM beneath its configured root; readonly rollout blocked') from None
         with bind(self):

@@ -197,6 +197,27 @@ class PlanAccess:
 
     @staticmethod
     def _private_json(path: Path, label: str) -> Any:
+        if os.name == "nt":
+            from storage.providers.local.windows_files import inspect_windows_file
+
+            before = inspect_windows_file(path)
+            descriptor = os.open(path, os.O_RDONLY | getattr(os, "O_BINARY", 0))
+            try:
+                opened = os.fstat(descriptor)
+                identity = (before.st_dev, before.st_ino)
+                if (not stat.S_ISREG(opened.st_mode) or opened.st_nlink != 1
+                        or (opened.st_dev, opened.st_ino) != identity):
+                    raise ValueError(f"{label} is not private")
+                if opened.st_size > 32 * 1024:
+                    raise ValueError(f"{label} is too large")
+                with os.fdopen(descriptor, "r", encoding="utf-8", closefd=False) as stream:
+                    loaded = json.load(stream)
+                current = inspect_windows_file(path)
+                if (current.st_dev, current.st_ino) != identity:
+                    raise ValueError(f"{label} changed while reading")
+                return loaded
+            finally:
+                os.close(descriptor)
         info = path.lstat()
         if not stat.S_ISREG(info.st_mode) or info.st_uid != os.geteuid() or info.st_nlink != 1 \
                 or stat.S_IMODE(info.st_mode) & 0o077:

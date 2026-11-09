@@ -186,7 +186,8 @@ def _copy_entry(source: Path, payload: Path, entry: dict[str, Any]) -> None:
         return
     descriptor, temporary = tempfile.mkstemp(prefix=".snapshot-", dir=target.parent)
     try:
-        os.fchmod(descriptor, entry["mode"] or 0o600)
+        if os.name != "nt":
+            os.fchmod(descriptor, entry["mode"] or 0o600)
         digest = hashlib.sha256()
         with os.fdopen(descriptor, "wb") as output, source_entry.open("rb") as stream:
             descriptor = -1
