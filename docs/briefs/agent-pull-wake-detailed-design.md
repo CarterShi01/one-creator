@@ -181,9 +181,15 @@ MCP（Work 角色，供用户的主 Agent 使用）与 HTTP（供 Cockpit 使用
 | 等待人时的时长 | 7 天 | `OC_WORK_LEASE_WAIT_SECONDS` |
 | 连续过期上限 | 3 次 | `OC_WORK_LEASE_MAX_EXPIRIES` |
 | 无人领取的提醒阈值 | 1800 秒 | `OC_WORK_UNCLAIMED_ESCALATION_SECONDS` |
+| 每个 Agent 同时持有的租约数 | 1 | `OC_WORK_LEASE_PER_AGENT` |
+| 是否向来领的 Agent 发放自动 Task | 关 | `OC_WORK_PULL_DISPATCH` |
 
-回收在两处触发：每次领取与汇报前顺带清理过期租约；后台工作线程定时清理并处理无人领取的提醒。
-两处都幂等。
+`OC_WORK_PULL_DISPATCH` 是切换前的总闸。关闭时 `next-task` 返回 `disabled`，也不产生可领与无人领取的 Message，
+旧的派发路径不受任何影响；按名字领取（`claim-task`）不受它限制。测试部署机打开它做验证实验，阶段 5 把默认值改为开并删除这个开关。
+
+回收在每次领取、汇报和查看时顺带完成。无人领取的提醒需要周期性触发：`sweep` 操作
+（`POST /v1/work/dispatch/sweep`）幂等，Cockpit 读取派发总览时会顺带执行；
+切换阶段再把它接到运行时的定时器上，保证没人打开界面时也会提醒。
 
 ### 3.7 完成判定
 
@@ -261,15 +267,19 @@ Agent 在 `register-agent` 或 `next-task` 里声明自己的唤醒方式（`eve
 
 ## 5. 接入
 
-`/api/setup` 合同与 `hands/adapters/entrypoints.json` 的变化：
+`/api/setup` 合同与 `hands/adapters/entrypoints.json` 分两步变化。
 
-- 档位从 connected / notified / managed 改为两档：`connected`（只连 MCP）与 `dispatchable`（连 MCP 且能领任务）。
-  `managed` 及其字段删除。
-- 每个目标新增 `wake`：该产品能达到的唤醒方式列表与默认方式，以及交给 Agent 的定时任务指令模板。
-- 新增 `dispatch` 段：`work/claim` 的工具引用、建议心跳间隔、接入后必须执行的「叫一声」步骤。
+阶段 4 只增补，旧客户端与前端校验不受影响：
+
+- 目录新增 `wake_levels`（六级唤醒方式及含义）与 `agent_wake`（Claude Code、Codex、Pi、Copilot、通用 MCP 的唤醒声明）。
+- 每个接入目标新增 `wake`：能达到的唤醒方式、默认方式、依据来源、是否经真机验证。目前全部标为未验证。
+  校验规则：`human` 必须排在最后；只有通知适配器为 supported 的目标才能声明 `provider`。
+- `/api/setup` 新增 `dispatch` 段：`work/claim` 的工具引用、四步接入步骤、心跳的三档间隔与交给 Agent 的定时任务指令模板、
+  给人一键唤醒用的一句话。每个 Agent 条目带上自己的 `wake`。
+
+阶段 7 再做删除：档位收为 `connected` 与 `dispatchable` 两档，删掉 `managed` 及 `oc enroll --managed`。
 
 Agent 按合同自己完成三件事：连接 MCP 并授权；选择并设置唤醒方式；调用 `register-agent`，随后由一个新会话应答探测。
-合同字段的增补在阶段 4 落地；删除 `managed` 相关字段与 `oc enroll --managed` 属于阶段 7。
 
 ---
 

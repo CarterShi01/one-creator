@@ -9,7 +9,9 @@ import tarfile
 from pathlib import PurePosixPath
 from urllib.parse import urlsplit
 
-from hands.adapters.entrypoints import capability_tiers, public_entry_catalog
+from hands.adapters.entrypoints import (
+    agent_wake, capability_tiers, dispatch_contract, public_entry_catalog,
+)
 
 from .service import ReleaseCatalog, ReleaseCorrupt, ReleaseNotFound
 
@@ -88,9 +90,11 @@ def setup_contract(origin: str, provider_url: str, catalog: ReleaseCatalog | Non
         "platforms": platforms,
         "capability_tiers": capability_tiers(),
         "entry_targets": public_entry_catalog(),
+        "dispatch": dispatch_contract(),
         "agents": [
             {"name": name, "label": label, "mcp": "supported", "managed_entry": entry,
-             "native_daily_sessions": "unsupported", "capability_tier": "managed" if entry else "connected"}
+             "native_daily_sessions": "unsupported", "capability_tier": "managed" if entry else "connected",
+             "wake": agent_wake(name)}
             for name, label, entry in (("claude", "Claude Code", "oc agent claude"),
                                        ("codex", "Codex", "oc agent codex"),
                                        ("pi", "Pi", "oc agent pi"), ("copilot", "GitHub Copilot", "oc agent copilot"),

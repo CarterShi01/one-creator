@@ -79,11 +79,12 @@
 
 交付：
 
-- `hands/adapters/entrypoints.json` 升到 `oc.agent-entry-adapters/2`：两档能力与每个目标的 `wake`。
-- `/api/setup` 输出 `dispatch` 段与心跳指令模板。
+- `hands/adapters/entrypoints.json`：新增 `wake_levels`、`agent_wake` 与每个目标的 `wake`，schema 标识不变。
+- `/api/setup` 输出 `dispatch` 段：工具引用、接入步骤、心跳间隔三档与指令模板、一键唤醒的一句话。
 - `integrations/desktop-agents/README.md` 更新。
+- 重新生成客户端与 Hand 发布包（它们打包了目录文件和能力清单摘要）。
 
-本阶段只增补字段。`managed` 相关字段的删除放在阶段 7，避免旧客户端在过渡期失效。
+本阶段只增补字段。两档能力与 `managed` 相关字段的删除放在阶段 7，避免旧客户端在过渡期失效。
 
 ## 阶段 5：切换（需先通过验证实验）
 

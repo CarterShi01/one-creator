@@ -26,6 +26,22 @@ https://<your-oc-origin>/mcp
 
 Muse 暂不在此目录和本阶段支持范围内。
 
+## 领任务与唤醒
+
+连上 MCP 之后，Agent 通过 `work/claim` 角色向 OC 领任务：`next-task` 领取，`report-progress` 汇报并续租，
+`ask-human` 提问，`submit-task` 提交。`GET /api/setup` 的 `dispatch` 段给出完整步骤，每个目标的 `wake`
+列出它能用的唤醒方式：
+
+| 方式 | 含义 | 需要什么 |
+|---|---|---|
+| `provider` | OC 经通知适配器调用厂商接口叫醒 Agent | 下面的 notified 档授权 |
+| `heartbeat` | Agent 用自己的定时任务定期来问 | 用户同意创建定时任务；每次都消耗该产品的额度 |
+| `human` | OC 提醒用户，用户让 Agent 来领 | 无 |
+
+目录里的唤醒声明目前都标为 `verified: false`：依据是厂商文档，未在真机上验证。
+要让厂商通知路由也收到「有任务可领」的提醒，把该路由的最低优先级配置为 `normal`。
+OC 侧发放自动任务由 `OC_WORK_PULL_DISPATCH` 控制，默认关闭。
+
 ## 三档能力与安装决策
 
 `hands/adapters/entrypoints.json` 是机器可读目录，`GET /api/setup` 会把它投影为

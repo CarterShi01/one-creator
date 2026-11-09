@@ -17,6 +17,12 @@ _ID = re.compile(r"^[a-z][a-z0-9-]{0,63}$")
 _TIERS = ("connected", "notified", "managed")
 _NOTIFICATION_STATES = {"supported", "conditional", "unsupported"}
 _NOTIFICATION_MODES = {"provider-message", "webhook-trigger", "next-activity-hook", "none"}
+#: How an Agent learns that OC work is waiting, strongest first. The Work lease
+#: policy uses the same ids; a test keeps the two lists equal.
+WAKE_LEVELS = ("events", "provider", "channel", "session", "heartbeat", "human")
+_WAKE_SOURCES = {"vendor-docs", "third-party", "unverified"}
+#: MCP refs of the Role and Tools an Agent uses to take work from OC.
+DISPATCH_ROLE = "work/claim"
 
 
 def _text(value: object, *, maximum: int = 240) -> str:
@@ -36,6 +42,7 @@ class AgentEntryTarget:
     connection: dict
     notification: dict
     management: dict
+    wake: dict
 
     def public(self) -> dict:
         return {
@@ -46,6 +53,7 @@ class AgentEntryTarget:
             "connection": dict(self.connection),
             "notification": dict(self.notification),
             "management": dict(self.management),
+            "wake": {**self.wake, "levels": list(self.wake["levels"])},
         }
 
 
@@ -54,6 +62,28 @@ def _string_list(value: object, label: str) -> tuple[str, ...]:
             or not all(isinstance(item, str) for item in value)):
         raise ValueError(f"invalid Agent entry {label}")
     return tuple(value)
+
+
+def _wake(value: object, *, notification_state: str | None = None) -> dict:
+    """Validate one wake declaration; ``human`` is always the last resort."""
+
+    if not isinstance(value, dict):
+        raise ValueError("invalid Agent wake declaration")
+    levels = _string_list(value.get("levels"), "wake levels")
+    if (not levels or levels[-1] != "human"
+            or tuple(level for level in WAKE_LEVELS if level in levels) != levels):
+        raise ValueError("invalid Agent wake level order")
+    selected = str(value.get("default") or "")
+    if selected not in levels:
+        raise ValueError("default Agent wake level is unavailable")
+    if value.get("source") not in _WAKE_SOURCES or not isinstance(value.get("verified"), bool):
+        raise ValueError("Agent wake declaration needs its evidence")
+    if notification_state is not None and (
+            ("provider" in levels) != (notification_state == "supported")):
+        # A conditional adapter is not a way to wake an Agent on demand.
+        raise ValueError("Agent wake level and notification capability disagree")
+    return {"levels": levels, "default": selected, "source": value["source"],
+            "verified": value["verified"]}
 
 
 def entry_catalog(path: Path = DEFAULT_ENTRYPOINT_MANIFEST) -> tuple[AgentEntryTarget, ...]:
@@ -131,8 +161,79 @@ def entry_catalog(path: Path = DEFAULT_ENTRYPOINT_MANIFEST) -> tuple[AgentEntryT
                 "requires": list(requirements),
             },
             management=dict(management),
+            wake=_wake(raw.get("wake"), notification_state=state),
         ))
     return tuple(results)
+
+
+def wake_levels(path: Path = DEFAULT_ENTRYPOINT_MANIFEST) -> list[dict]:
+    value = json.loads(path.read_text(encoding="utf-8"))
+    rows = value.get("wake_levels")
+    if not isinstance(rows, list) or tuple(row.get("id") for row in rows) != WAKE_LEVELS:
+        raise ValueError("invalid Agent wake level catalog")
+    return [{"id": row["id"], "meaning": _text(row.get("meaning"))} for row in rows]
+
+
+def agent_wake(name: str, path: Path = DEFAULT_ENTRYPOINT_MANIFEST) -> dict:
+    """The wake declaration of one executable Agent kind or of generic MCP."""
+
+    value = json.loads(path.read_text(encoding="utf-8"))
+    rows = value.get("agent_wake")
+    if not isinstance(rows, dict) or len(rows) > 32:
+        raise ValueError("invalid Agent wake catalog")
+    selected = str(name or "").strip().lower()
+    if selected not in rows:
+        raise ValueError(f"unsupported Agent wake target: {name!r}")
+    declared = _wake(rows[selected])
+    return {**declared, "levels": list(declared["levels"])}
+
+
+def dispatch_contract(path: Path = DEFAULT_ENTRYPOINT_MANIFEST) -> dict:
+    """What an Agent does, after MCP is connected, so OC can hand it work."""
+
+    return {
+        "schema": "oc.agent-dispatch/1",
+        "role": DISPATCH_ROLE,
+        "tools": {
+            "register": DISPATCH_ROLE + "/register-agent",
+            "next": DISPATCH_ROLE + "/next-task",
+            "report": DISPATCH_ROLE + "/report-progress",
+            "ask": DISPATCH_ROLE + "/ask-human",
+            "submit": DISPATCH_ROLE + "/submit-task",
+            "release": DISPATCH_ROLE + "/release-task",
+        },
+        "wake_levels": wake_levels(path),
+        "steps": [
+            "Connect this Agent to the OC MCP endpoint and complete authorization.",
+            "Pick the strongest wake level this Agent supports and set it up yourself; "
+            "ask the person before creating a scheduled task or installing a hook.",
+            "Call register-agent with your agent id, the chosen wake level and, for a "
+            "heartbeat, its interval in minutes.",
+            "Have a new session of this Agent call next-task once. OC measures how long "
+            "that takes and shows it to the person as this Agent's reachability.",
+        ],
+        "heartbeat": {
+            "suggested_minutes": 180,
+            "choices": [
+                {"id": "frugal", "minutes": 480, "meaning": "A few checks a day; lowest cost."},
+                {"id": "balanced", "minutes": 180, "meaning": "Every few hours during working hours."},
+                {"id": "prompt", "minutes": 30, "meaning": "Twice an hour; uses the most quota."},
+            ],
+            "instruction": (
+                "Use the OC connector: enter the work/claim Role and call next-task with "
+                "agent \"{agent}\". If a Task is returned, follow the instructions that come "
+                "with it until you submit or release it. If nothing is returned, end the run "
+                "without writing anything."
+            ),
+            "cost_notice": "Every check uses this Agent's own quota even when no work is waiting.",
+        },
+        "one_tap": {
+            "instruction": (
+                "Open OC through its connector, enter work/claim and call next-task; "
+                "then do what the returned Task asks."
+            ),
+        },
+    }
 
 
 def capability_tiers(path: Path = DEFAULT_ENTRYPOINT_MANIFEST) -> list[dict]:
@@ -158,6 +259,7 @@ def public_entry_catalog() -> list[dict]:
 
 
 __all__ = [
-    "AgentEntryTarget", "DEFAULT_ENTRYPOINT_MANIFEST", "capability_tiers", "entry_catalog",
-    "entry_target", "public_entry_catalog",
+    "AgentEntryTarget", "DEFAULT_ENTRYPOINT_MANIFEST", "DISPATCH_ROLE", "WAKE_LEVELS",
+    "agent_wake", "capability_tiers", "dispatch_contract", "entry_catalog", "entry_target",
+    "public_entry_catalog", "wake_levels",
 ]

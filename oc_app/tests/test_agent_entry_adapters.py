@@ -12,7 +12,8 @@ import unittest
 
 from distribution.bundle.setup import setup_contract
 from hands.adapters.entrypoints import (
-    DEFAULT_ENTRYPOINT_MANIFEST, capability_tiers, entry_catalog,
+    DEFAULT_ENTRYPOINT_MANIFEST, WAKE_LEVELS, agent_wake, capability_tiers,
+    dispatch_contract, entry_catalog, wake_levels,
 )
 from integrations.agent_adapters import (
     DuMateSessionEventAdapter, GrokStandardWebhookAdapter, QwenWorkHookAdapter,
@@ -56,6 +57,51 @@ class AgentEntryCatalogTests(unittest.TestCase):
         self.assertEqual(targets["qwen-work"].default_install_tier, "connected")
         self.assertEqual(targets["qwen-work"].notification["state"], "conditional")
         self.assertTrue(all(row.management["state"] == "unsupported" for row in targets.values()))
+
+    def test_wake_levels_match_the_lease_policy_and_every_target_ends_with_the_person(self):
+        from oc_app.modules.work.policies.task_lease import WAKE_LEVELS as POLICY_LEVELS
+
+        self.assertEqual(WAKE_LEVELS, POLICY_LEVELS)
+        self.assertEqual([row["id"] for row in wake_levels()], list(WAKE_LEVELS))
+        targets = {row.id: row for row in entry_catalog()}
+        self.assertTrue(all(row.wake["levels"][-1] == "human" for row in targets.values()))
+        self.assertEqual(targets["workbuddy"].wake["default"], "provider")
+        # A next-activity hook cannot wake an Agent, so QwenWork relies on its scheduler.
+        self.assertEqual(targets["qwen-work"].wake["levels"], ("heartbeat", "human"))
+        self.assertEqual(targets["grok"].wake["levels"], ("human",))
+        self.assertFalse(any(row.wake["verified"] for row in targets.values()))
+        self.assertEqual(agent_wake("claude")["default"], "heartbeat")
+        with self.assertRaisesRegex(ValueError, "unsupported"):
+            agent_wake("unknown-agent")
+
+    def test_catalog_rejects_a_provider_wake_level_without_a_notification_adapter(self):
+        data = json.loads(DEFAULT_ENTRYPOINT_MANIFEST.read_text())
+        grok = next(row for row in data["targets"] if row["id"] == "grok")
+        grok["wake"] = {"levels": ["provider", "human"], "default": "provider",
+                        "source": "vendor-docs", "verified": False}
+        with TemporaryDirectory() as directory:
+            path = Path(directory) / "entrypoints.json"
+            path.write_text(json.dumps(data))
+            with self.assertRaisesRegex(ValueError, "wake level and notification"):
+                entry_catalog(path)
+
+    def test_setup_contract_tells_an_agent_how_to_become_dispatchable(self):
+        from oc_app.capabilities.work.claim import ClaimRole
+
+        contract = setup_contract("https://oc.example.test", "", None)
+        dispatch = contract["dispatch"]
+        self.assertEqual(dispatch, dispatch_contract())
+        role = ClaimRole()
+        declared = {f"work/{role.name}/{tool.name}" for tool in role.tools}
+        self.assertEqual(dispatch["role"], f"work/{role.name}")
+        self.assertLessEqual(set(dispatch["tools"].values()), declared)
+        self.assertIn("{agent}", dispatch["heartbeat"]["instruction"])
+        self.assertEqual(len(dispatch["steps"]), 4)
+        agents = {row["name"]: row for row in contract["agents"]}
+        self.assertEqual(agents["mcp"]["wake"]["default"], "human")
+        self.assertEqual(agents["codex"]["wake"]["levels"], ["session", "heartbeat", "human"])
+        targets = {row["id"]: row for row in contract["entry_targets"]}
+        self.assertEqual(targets["du-mate"]["wake"]["levels"], ["provider", "heartbeat", "human"])
 
     def test_catalog_rejects_claimed_tier_without_adapter(self):
         data = json.loads(DEFAULT_ENTRYPOINT_MANIFEST.read_text())
