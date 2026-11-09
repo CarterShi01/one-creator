@@ -92,6 +92,15 @@ class StateTest(_Directory):
         self.initialize(oc_port=placement.oc_port + 1)
         self.assertEqual(state.load_placement(self.root).oc_port, placement.oc_port)
 
+    def test_upgrade_recreates_new_runtime_directories_privately(self) -> None:
+        self.initialize()
+        added = self.root / "data" / "prefect" / "server" / ".prefect"
+        added.rmdir()
+        state.ensure_runtime_directories(self.root)
+        self.assertTrue(added.is_dir())
+        if os.name != "nt":
+            self.assertEqual(added.stat().st_mode & 0o777, 0o700)
+
     def test_v1_placement_remains_readable(self) -> None:
         self.initialize(public_host="oc.example.com")
         path = self.root / "config" / state.CONFIG_FILE

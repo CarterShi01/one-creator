@@ -197,6 +197,9 @@ def run(root: Path | None = None, *, bundle: RuntimeBundle | None = None) -> int
     bundle = bundle or resolve_bundle()
     if not native_state.is_initialized(root):
         raise NativeError("not_installed", "这台电脑上还没有建立 OC。")
+    # Existing Instances gain private directories added by newer runtimes
+    # before any child receives one as HOME, PREFECT_HOME, cwd, or storage.
+    native_state.ensure_runtime_directories(root)
     placement, specs = _specs(root, bundle)
     for name in ("oc_port", "workbench_port"):
         port = getattr(placement, name)

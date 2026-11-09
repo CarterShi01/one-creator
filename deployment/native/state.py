@@ -230,6 +230,21 @@ def ensure_private_directory(path: Path) -> None:
     _check_private_directory(path)
 
 
+def ensure_runtime_directories(root: Path) -> None:
+    """Create newly introduced private data directories on every version.
+
+    ``initialize`` owns first install, but an existing Instance must also gain
+    directories introduced by a later runtime before its child processes are
+    described or started.
+    """
+    _check_private_directory(root)
+    for relative in DATA_DIRECTORIES:
+        path = root
+        for part in Path(relative).parts:
+            path = path / part
+            ensure_private_directory(path)
+
+
 def read_private_json(path: Path, *, limit: int = 256 * 1024) -> dict[str, Any]:
     try:
         info = path.lstat()
@@ -474,11 +489,7 @@ def initialize(
                     else "private-cloud" if public_host else "local"))
     except InstanceError as error:
         raise NativeStateError(str(error)) from error
-    for relative in DATA_DIRECTORIES:
-        path = root
-        for part in Path(relative).parts:
-            path = path / part
-            ensure_private_directory(path)
+    ensure_runtime_directories(root)
     created_secrets = _ensure_secrets(root)
     if existing is None:
         chosen_oc = _choose_port(oc_port, set())
