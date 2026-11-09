@@ -27,6 +27,9 @@ related:
   - 待办：在空闲机器（或恢复的 CI）上重跑；若仍超时，排查 managed 树解析/渲染耗时。
 - **未运行**：改动后的完整 CI 集合（`npm run test:ui-contract` 与 `core.spec.ts`、`a11y.spec.ts`）。
   - 待办：完整跑一遍并修复残留失败。
+- 收尾时合入的 master（2cede1d7）上，`check_single_facade_host` 在系统负载约 14 时启动/请求超时。同一检查在低负载下
+  曾连续两次通过（约 23 s）。待办：在空闲机器上复跑，确认 managed 启动（首次 seed 480 节点）与首个 Team 请求的耗时
+  预算是否需要调整。
 - 本机运行 Playwright 的前提（无 root）：
   - 浏览器：`npx playwright install --only-shell chromium`；
   - 系统库：用 `apt-get download` 取回并解包后，通过 `LD_LIBRARY_PATH` 指向；
