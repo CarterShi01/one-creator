@@ -6,6 +6,14 @@ Status: Linux release, publication, installation, update, recovery, and public
 ingress accepted as a release candidate; first Owner confirmation and native
 Windows/macOS acceptance remain open.
 
+Superseded ingress conclusion (2026-11-09): the rc.7 checks below proved that
+the center was reachable, but the Beijing-hosted reverse tunnel was only a
+transition mechanism. It is not the accepted terminal architecture. A remote
+customer center owns its public DNS and TLS ingress on the customer's machine;
+the official website remains only the acquisition, Account/pairing, release,
+and registry plane. The direct-ingress cutover is tracked separately and must
+pass before the old relay is retired.
+
 Design authority:
 
 - [Local-first Personal product](../design/50-delivery/local-first-personal-product.md)
@@ -252,15 +260,14 @@ Observed after rc.7 cutover:
 | `https://mcp.enjoyapier.cloud/api/health` | HTTP 200, `home=disabled` | private center is live and does not embed Official Home |
 | `https://studio.enjoyapier.cloud/health` | HTTP 200, `status=ok` | private Workbench runtime is live |
 
-Therefore a new domain is not required to make this center publicly reachable.
-The current production names already terminate HTTPS and traverse the retained
-managed reverse ingress. A future owner-chosen domain is a product/branding
-change, not a repair for current connectivity. Public port 22 is unnecessary;
-the website publisher continues to use the pre-existing restricted private
-publication bridge. An external probe found port 22 on the Beijing release host
-unreachable. The current private-center host still has its separate SSH daemon
-listening and had active administrator sessions during acceptance, so it was not
-disabled as a side effect of installing the product. That host-administration
+These observations proved rc.7 reachability, not the final ownership boundary.
+The retained managed reverse ingress traversed the official Beijing host and is
+therefore a temporary relay to be removed after the customer machine's own
+domain, trusted TLS, and direct 80/443 ingress pass. Public port 22 remains
+unnecessary: the website publisher uses its pre-existing restricted private
+publication bridge, while customer browsers reach the center only over HTTPS.
+An external probe found port 22 on the Beijing release host unreachable. The
+private-center host still has its separate administrator SSH channel, but that
 channel is not used by website download, OCI acquisition, browser access, or
 remote OC clients.
 
