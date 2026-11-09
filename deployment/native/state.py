@@ -37,7 +37,8 @@ from deployment.instance import (
 )
 
 CONFIG_FILE = "native.json"
-CONFIG_SCHEMA = "contextoctopus.native-config/1"
+CONFIG_SCHEMA_V1 = "contextoctopus.native-config/1"
+CONFIG_SCHEMA = "contextoctopus.native-config/2"
 SECRETS_FILE = "native-secrets.json"
 SECRETS_SCHEMA = "contextoctopus.native-secrets/1"
 DEFAULT_OC_PORT = 8787
@@ -129,8 +130,10 @@ class Placement:
 
     The services always listen on loopback.  A *local* placement is reached
     there and nowhere else.  A *private-cloud* placement additionally names
-    ``public_host``; the bundled edge terminates HTTPS for it on 443 (OC) and
-    8443 (Workbench) and forwards to the same loopback services.
+    ``public_host``; the bundled edge terminates HTTPS for it on 443 (OC) and,
+    by default, 8443 (Workbench). A host that already owns 8443 may provide a
+    distinct ``public_workbench_host``; Caddy then serves both DNS names on
+    443. This is one edge process and one OC, not a second authority.
     """
 
     instance_id: str
@@ -140,6 +143,7 @@ class Placement:
     handoff_public_key_b64: str
     created_at: str
     public_host: str | None = None
+    public_workbench_host: str | None = None
 
     @property
     def local_origin(self) -> str:
@@ -164,6 +168,8 @@ class Placement:
     @property
     def workbench_origin(self) -> str:
         if self.public:
+            if self.public_workbench_host:
+                return f"https://{self.public_workbench_host}"
             return f"https://{self.public_host}:{PUBLIC_WORKBENCH_PORT}"
         return self.local_workbench_origin
 
@@ -177,6 +183,7 @@ class Placement:
             "handoff_public_key_b64": self.handoff_public_key_b64,
             "created_at": self.created_at,
             "public_host": self.public_host,
+            "public_workbench_host": self.public_workbench_host,
         }
 
 
@@ -339,14 +346,25 @@ def _validate_public_key(value: str) -> None:
 
 def load_placement(root: Path) -> Placement:
     document = read_private_json(root / "config" / CONFIG_FILE)
-    fields = {"schema", "instance_id", "oc_port", "workbench_port", "official_home",
-              "handoff_public_key_b64", "created_at", "public_host"}
-    if set(document) != fields or document.get("schema") != CONFIG_SCHEMA:
+    v1_fields = {"schema", "instance_id", "oc_port", "workbench_port", "official_home",
+                 "handoff_public_key_b64", "created_at", "public_host"}
+    fields = {*v1_fields, "public_workbench_host"}
+    schema = document.get("schema")
+    if schema == CONFIG_SCHEMA_V1 and set(document) == v1_fields:
+        document = {**document, "schema": CONFIG_SCHEMA, "public_workbench_host": None}
+    elif schema != CONFIG_SCHEMA or set(document) != fields:
         raise NativeStateError("native placement is invalid")
     if document["public_host"] is not None and (
             not isinstance(document["public_host"], str)
             or normalize_public_host(document["public_host"]) != document["public_host"]):
         raise NativeStateError("native public address is invalid")
+    if document["public_workbench_host"] is not None and (
+            document["public_host"] is None
+            or not isinstance(document["public_workbench_host"], str)
+            or normalize_public_host(document["public_workbench_host"])
+            != document["public_workbench_host"]
+            or document["public_workbench_host"] == document["public_host"]):
+        raise NativeStateError("native Workbench public address is invalid")
     for name in ("oc_port", "workbench_port"):
         value = document[name]
         if type(value) is not int or not 1024 <= value <= 65535:
@@ -373,6 +391,7 @@ def initialize(
     workbench_port: int = DEFAULT_WORKBENCH_PORT,
     instance_id: str | None = None,
     public_host: str | None = None,
+    public_workbench_host: str | None = None,
     now: datetime | None = None,
 ) -> dict[str, Any]:
     """Create (or idempotently reconcile) one native Instance."""
@@ -384,6 +403,10 @@ def initialize(
     created_at = (now or datetime.now(timezone.utc)).strftime("%Y-%m-%dT%H:%M:%SZ")
     if public_host is not None:
         public_host = normalize_public_host(public_host)
+    if public_workbench_host is not None:
+        public_workbench_host = normalize_public_host(public_workbench_host)
+        if public_host is None or public_workbench_host == public_host:
+            raise NativeStateError("Workbench 公网域名必须和 OC 域名不同。")
     existing: Placement | None = None
     if is_initialized(root):
         existing = load_placement(root)
@@ -429,6 +452,7 @@ def initialize(
             handoff_public_key_b64=handoff_public_key_b64,
             created_at=created_at,
             public_host=public_host,
+            public_workbench_host=public_workbench_host,
         )
         write_private_json(root / "config" / CONFIG_FILE, existing.document())
     record_native_runtime(root, release_id)
@@ -445,7 +469,12 @@ def initialize(
     }
 
 
-def set_public_host(root: Path, public_host: str | None) -> Placement:
+def set_public_host(
+    root: Path,
+    public_host: str | None,
+    *,
+    public_workbench_host: str | None = None,
+) -> Placement:
     """Change how the Instance is reached; takes effect at the next start.
 
     ``None`` makes it local-only again.  Every address the product hands out
@@ -456,8 +485,19 @@ def set_public_host(root: Path, public_host: str | None) -> Placement:
     from deployment.instance import set_native_target
 
     current = load_placement(root)
-    updated = replace(current, public_host=(None if public_host is None
-                                            else normalize_public_host(public_host)))
+    normalized = None if public_host is None else normalize_public_host(public_host)
+    if normalized is None:
+        workbench = None
+    elif public_workbench_host is not None:
+        workbench = normalize_public_host(public_workbench_host)
+        if workbench == normalized:
+            raise NativeStateError("Workbench 公网域名必须和 OC 域名不同。")
+    else:
+        # Preserve an explicitly configured Workbench host only while the main
+        # address itself is unchanged. Moving the OC cannot silently carry an
+        # unrelated DNS name into the new placement.
+        workbench = current.public_workbench_host if normalized == current.public_host else None
+    updated = replace(current, public_host=normalized, public_workbench_host=workbench)
     if updated != current:
         write_private_json(root / "config" / CONFIG_FILE, updated.document())
     set_native_target(root, updated.target)
@@ -465,7 +505,7 @@ def set_public_host(root: Path, public_host: str | None) -> Placement:
 
 
 __all__ = [
-    "CONFIG_FILE", "DEFAULT_OC_PORT", "DEFAULT_WORKBENCH_PORT", "NativeStateError",
+    "CONFIG_FILE", "CONFIG_SCHEMA", "DEFAULT_OC_PORT", "DEFAULT_WORKBENCH_PORT", "NativeStateError",
     "PUBLIC_PORT", "PUBLIC_WORKBENCH_PORT", "Placement", "SECRET_NAMES", "default_root",
     "ensure_private_directory", "free_port", "host_is_ip", "initialize", "is_initialized",
     "load_placement", "load_secrets", "normalize_public_host", "port_available",

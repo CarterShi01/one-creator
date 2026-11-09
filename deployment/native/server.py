@@ -313,7 +313,12 @@ def _wait_ready(system: System, timeout: float = 900.0,
 # Commands
 
 
-def install(system: System, runtime: Path, host: str | None) -> dict[str, Any]:
+def install(
+    system: System,
+    runtime: Path,
+    host: str | None,
+    workbench_host: str | None = None,
+) -> dict[str, Any]:
     _require_root(system)
     runtime = runtime.resolve()
     read_manifest(runtime)
@@ -322,12 +327,16 @@ def install(system: System, runtime: Path, host: str | None) -> dict[str, Any]:
     release_id = _activate_runtime(system, runtime)
     if not existing:
         address = choose_address(system, host)
-        instance_command(system, ["create", "--public-host", address], runtime=runtime)
+        create = ["create", "--public-host", address]
+        if workbench_host:
+            create.extend(["--public-workbench-host", workbench_host])
+        instance_command(system, create, runtime=runtime)
     system.run(["systemctl", "enable", "--now", f"{SERVICE}.service"])
     system.out("正在启动 OC（首次启动需要几分钟，并会自动申请 HTTPS 证书）…")
     current = _wait_ready(system)
     system.out(f"\nOC 已就绪：{current['origin']}")
-    system.out("请确认云服务器的安全组/防火墙已放行 TCP 80、443 和 8443 端口。")
+    ports = "80 和 443" if workbench_host else "80、443 和 8443"
+    system.out(f"请确认云服务器的安全组/防火墙已放行 TCP {ports} 端口。")
     return {"release_id": release_id, **finish_setup(system, wait=True)}
 
 
@@ -436,6 +445,7 @@ def main(argv: list[str] | None = None, *, system: System | None = None) -> int:
     installer = commands.add_parser("install", help="安装并启动（由安装脚本调用）")
     installer.add_argument("--runtime", type=Path, required=True)
     installer.add_argument("--host", help="公网 IP 或域名；省略则自动检测并询问")
+    installer.add_argument("--workbench-host", help="8443 已占用时使用的独立 Workbench 域名")
     commands.add_parser("status", help="查看状态")
     commands.add_parser("start")
     commands.add_parser("stop")
@@ -460,7 +470,7 @@ def main(argv: list[str] | None = None, *, system: System | None = None) -> int:
     system = system or System()
     try:
         if args.command == "install":
-            result = install(system, args.runtime, args.host)
+            result = install(system, args.runtime, args.host, args.workbench_host)
         elif args.command == "status":
             result = instance_command(system, ["status"], timeout=60)
         elif args.command in {"start", "stop", "restart"}:

@@ -127,6 +127,7 @@ def create(
     discover: Callable[[str], str] | None = None,
     instance_id: str | None = None,
     public_host: str | None = None,
+    public_workbench_host: str | None = None,
 ) -> dict[str, Any]:
     """Establish the OC on this machine (idempotent).
 
@@ -161,7 +162,7 @@ def create(
         result = native_state.initialize(
             root, release_id=bundle.release_id, official_home=official,
             handoff_public_key_b64=handoff_public_key_b64, instance_id=instance_id,
-            public_host=public_host,
+            public_host=public_host, public_workbench_host=public_workbench_host,
         )
     except native_state.NativeStateError as error:
         raise NativeError("instance_invalid", f"无法在这台电脑上建立 OC：{error}") from error

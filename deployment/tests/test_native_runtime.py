@@ -87,6 +87,18 @@ class StateTest(_Directory):
         self.initialize(oc_port=placement.oc_port + 1)
         self.assertEqual(state.load_placement(self.root).oc_port, placement.oc_port)
 
+    def test_v1_placement_remains_readable(self) -> None:
+        self.initialize(public_host="oc.example.com")
+        path = self.root / "config" / state.CONFIG_FILE
+        document = json.loads(path.read_text())
+        document["schema"] = state.CONFIG_SCHEMA_V1
+        document.pop("public_workbench_host")
+        state.write_private_json(path, document)
+        placement = state.load_placement(self.root)
+        self.assertEqual(placement.public_host, "oc.example.com")
+        self.assertIsNone(placement.public_workbench_host)
+        self.assertEqual(placement.workbench_origin, "https://oc.example.com:8443")
+
     def test_invalid_key_is_rejected(self) -> None:
         with self.assertRaises(state.NativeStateError):
             state.initialize(self.root, release_id="1.2.3-abcdefabcdef",
@@ -427,6 +439,29 @@ class PrivateCloudPlacementTest(_Directory):
         self.assertIn("https://oc.example.com {", text)
         self.assertNotIn("shortlived", text)  # a DNS name uses default automatic HTTPS
 
+    def test_distinct_workbench_domain_shares_standard_https_port(self) -> None:
+        self.initialize(public_host="oc.example.com",
+                        public_workbench_host="studio.example.com")
+        placement = state.load_placement(self.root)
+        self.assertEqual(placement.origin, "https://oc.example.com")
+        self.assertEqual(placement.workbench_origin, "https://studio.example.com")
+        text = services.render_edge_config(self.root, placement)
+        self.assertIn("https://oc.example.com {", text)
+        self.assertIn("https://studio.example.com {", text)
+        self.assertNotIn(":8443", text)
+        specs = services.build_services(self.root, self.cloud_bundle(), placement,
+                                        state.load_secrets(self.root), prefect_port=4555)
+        omnigent = next(spec for spec in specs if spec.name == "omnigent-server")
+        self.assertEqual(omnigent.environment["OMNIGENT_OIDC_REDIRECT_URI"],
+                         "https://studio.example.com/auth/callback")
+        with self.assertRaises(state.NativeStateError):
+            state.initialize(self.base / "bad" / "instance",
+                             release_id="1.2.3-abcdefabcdef",
+                             official_home="https://home.example.com",
+                             handoff_public_key_b64=_public_key(),
+                             public_host="oc.example.com",
+                             public_workbench_host="oc.example.com")
+
     def test_address_can_move_between_local_ip_and_domain(self) -> None:
         from deployment.instance import inspect_instance
         from deployment.native import control
@@ -690,6 +725,13 @@ class ServerInstallTest(_Directory):
         self.server.install(self.system, self.runtime, "oc.example.com")
         create = next(call for call in self.system.calls if "create" in call)
         self.assertEqual(create[create.index("--public-host") + 1], "oc.example.com")
+
+    def test_distinct_workbench_host_is_forwarded_to_native_create(self) -> None:
+        self.server.install(self.system, self.runtime, "oc.example.com", "studio.example.com")
+        create = next(call for call in self.system.calls if "create" in call)
+        self.assertEqual(create[create.index("--public-workbench-host") + 1],
+                         "studio.example.com")
+        self.assertIn("80 和 443", "\n".join(self.system.printed))
 
     def test_update_switches_runtime_and_rolls_back_a_failed_start(self) -> None:
         self.server.install(self.system, self.runtime, PUBLIC_IP)

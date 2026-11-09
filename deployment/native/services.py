@@ -283,12 +283,12 @@ def render_edge_config(root: Path, placement: Placement) -> str:
     if not placement.public:
         raise ValueError("a local placement has no edge")
     host = placement.public_host
-    tls = ("\ttls {\n\t\tissuer acme {\n\t\t\tprofile shortlived\n\t\t}\n\t}\n"
-           if host_is_ip(host) else "")
     storage = (root / "data" / "edge" / "certificates").as_posix()
 
-    def site(port: int, upstream_port: int) -> str:
-        address = f"https://{host}" if port == PUBLIC_PORT else f"https://{host}:{port}"
+    def site(site_host: str, port: int, upstream_port: int) -> str:
+        tls = ("\ttls {\n\t\tissuer acme {\n\t\t\tprofile shortlived\n\t\t}\n\t}\n"
+               if host_is_ip(site_host) else "")
+        address = f"https://{site_host}" if port == PUBLIC_PORT else f"https://{site_host}:{port}"
         return (
             f"{address} {{\n{tls}"
             "\theader Strict-Transport-Security \"max-age=31536000\"\n"
@@ -306,8 +306,10 @@ def render_edge_config(root: Path, placement: Placement) -> str:
         f"\t\troot \"{storage}\"\n"
         "\t}\n"
         "}\n\n"
-        + site(PUBLIC_PORT, placement.oc_port) + "\n"
-        + site(PUBLIC_WORKBENCH_PORT, placement.workbench_port)
+        + site(host, PUBLIC_PORT, placement.oc_port) + "\n"
+        + site(placement.public_workbench_host or host,
+               PUBLIC_PORT if placement.public_workbench_host else PUBLIC_WORKBENCH_PORT,
+               placement.workbench_port)
     )
 
 
