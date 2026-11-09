@@ -76,6 +76,12 @@ must be mode `0600`, and requires an offline encrypted backup.
 dedicated-site template remains `releases.contextoctopus.com.nginx.conf`;
 certificate issuance and its enablement remain separate reviewed operations.
 
+`official-home.site.nginx.conf` is the complete official-plane site. It owns
+only `oc.enjoyapier.cloud`; it must not contain a customer center hostname or
+proxy to a customer center. A customer cloud deployment terminates its own DNS
+and TLS on that customer's machine. Historical `mcp.enjoyapier.cloud` and
+`studio.enjoyapier.cloud` relays are not part of the release-host contract.
+
 ## Publication and acceptance
 
 `.github/workflows/release.yml` is source verification only and has no formal
