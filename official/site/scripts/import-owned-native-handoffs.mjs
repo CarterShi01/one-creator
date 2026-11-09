@@ -41,8 +41,7 @@ function handoffShape(handoff, sourceSha, version) {
   assert.equal(handoff.version, version, "Owned native handoff version differs.");
   assert(Number.isSafeInteger(handoff.artifact.size) && handoff.artifact.size > 0);
   assert(/^[a-f0-9]{64}$/.test(handoff.artifact.sha256));
-  assert.deepEqual(handoff.evidence, ["native-verification.json", "personal-release-inputs.json",
-    "personal-release-verification.json"]);
+  assert.deepEqual(handoff.evidence, ["native-verification.json"]);
   return handoff;
 }
 
@@ -52,8 +51,7 @@ async function verifyBundle(directory, definition, sourceSha, version) {
     `Owned ${definition.platform}:${definition.arch} bundle must be an owned directory.`);
   const root = await realpath(directory);
   const entries = (await readdir(root)).sort();
-  const expected = [definition.filename, "handoff.json", "native-verification.json",
-    "personal-release-inputs.json", "personal-release-verification.json"].sort();
+  const expected = [definition.filename, "handoff.json", "native-verification.json"].sort();
   assert.deepEqual(entries, expected, `Owned ${definition.platform}:${definition.arch} bundle contains unexpected files.`);
   const handoff = handoffShape(await boundedJson(join(root, "handoff.json"), "Owned native handoff"), sourceSha, version);
   const target = `${definition.platform}:${definition.arch}`;
@@ -73,7 +71,8 @@ async function verifyBundle(directory, definition, sourceSha, version) {
   assert.equal(native.filename, definition.filename);
   assert.equal(native.size, handoff.artifact.size);
   assert.equal(native.sha256, handoff.artifact.sha256);
-  assert.equal(native.release_trust, "embedded-contextoctopus-ed25519-public-key");
+  // The OC center ships inside the application; there is no separate release to verify.
+  assert.equal(native.release_trust, "bundled-native-runtime");
   assert(Number.isFinite(Date.parse(native.verified_at)), "Native verification receipt has no valid time.");
   if (definition.platform === "windows") {
     exactKeys(native.security, ["installer_authenticode", "installed_executable_authenticode", "mark_of_the_web"],
@@ -95,36 +94,7 @@ async function verifyBundle(directory, definition, sourceSha, version) {
     "macOS security receipt has no Developer ID Application authority.");
   }
 
-  const inputs = await boundedJson(join(root, "personal-release-inputs.json"), "Personal release input receipt");
-  exactKeys(inputs, ["schema", "target", "signature_verifier", "metadata"], "Personal release input receipt");
-  assert.equal(inputs.schema, "oc.desktop-release-inputs/2");
-  assert.equal(inputs.target, target);
-  assert.equal(inputs.signature_verifier, "embedded-contextoctopus-ed25519-public-key");
-  exactKeys(inputs.metadata, ["releaseUrl", "installerImage", "installerVersion", "officialHome"],
-    "Personal release metadata");
-  assert.equal(inputs.metadata.officialHome, "https://oc.enjoyapier.cloud/");
-  const releaseUrl = new URL(inputs.metadata.releaseUrl);
-  assert.equal(releaseUrl.origin, "https://oc.enjoyapier.cloud");
-  assert.equal(releaseUrl.pathname,
-    `/releases/personal/${inputs.metadata.installerVersion}/contextoctopus-personal-${inputs.metadata.installerVersion}.tar.gz`,
-  "Personal release URL and installer version differ.");
-  assert.equal(releaseUrl.search, "");
-  assert.equal(releaseUrl.hash, "");
-  assert(/^oc\.enjoyapier\.cloud\/contextoctopus\/personal\/installer@sha256:[a-f0-9]{64}$/.test(inputs.metadata.installerImage),
-    "Personal installer image is not an exact official digest.");
-
-  const personal = await boundedJson(join(root, "personal-release-verification.json"), "Personal release verification");
-  exactKeys(personal, ["schema", "manifest_sha256", "release_id", "release_url", "signature_algorithm",
-    "signature_authority", "signature_key_id", "verified_at", "version"], "Personal release verification");
-  assert.equal(personal.schema, "oc.desktop-personal-release-verification/2");
-  assert.equal(personal.signature_algorithm, "ed25519");
-  assert.equal(personal.signature_authority, "contextoctopus-official-release-v1");
-  assert(/^sha256:[a-f0-9]{64}$/.test(personal.manifest_sha256));
-  assert(/^sha256:[a-f0-9]{64}$/.test(personal.signature_key_id));
-  assert(Number.isFinite(Date.parse(personal.verified_at)), "Personal release verification has no valid time.");
-  assert.equal(personal.version, inputs.metadata.installerVersion);
-  assert.equal(personal.release_url, inputs.metadata.releaseUrl);
-  return { root, artifactPath, handoff, native, inputs, personal };
+  return { root, artifactPath, handoff, native };
 }
 
 export async function importOwnedNativeHandoffs({ handoffRoot, destination, receipt, sourceSha, version }) {
@@ -142,11 +112,6 @@ export async function importOwnedNativeHandoffs({ handoffRoot, destination, rece
   for (const definition of definitions) {
     bundles.push(await verifyBundle(join(root, `${definition.platform}-${definition.arch}`), definition, sourceSha, version));
   }
-  const releaseIdentity = bundles.map(({ inputs, personal }) => ({ metadata: inputs.metadata,
-    version: personal.version, release_id: personal.release_id, manifest_sha256: personal.manifest_sha256,
-    signature_key_id: personal.signature_key_id }));
-  assert(releaseIdentity.slice(1).every((value) => JSON.stringify(value) === JSON.stringify(releaseIdentity[0])),
-    "Owned native builders did not verify the same Personal release.");
   const output = resolve(destination);
   const receiptPath = resolve(receipt);
   assert.equal(await realpath(dirname(output)), dirname(output), "Owned native import parent must be canonical.");
@@ -171,7 +136,6 @@ export async function importOwnedNativeHandoffs({ handoffRoot, destination, rece
     source_ref: "refs/heads/master",
     build_authority: "operator-owned",
     version,
-    personal_release: releaseIdentity[0],
     artifacts: bundles.map(({ handoff }) => ({ target: handoff.target, ...handoff.artifact })),
   };
   await writeFile(receiptPath, `${JSON.stringify(document, null, 2)}\n`, { flag: "wx", mode: 0o600 });

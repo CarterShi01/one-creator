@@ -3,7 +3,7 @@ import { HOME_INSTALL_OPTIONS_SCHEMA, type HomeInstallOptionsView } from "../../
 const SHA256 = /^[0-9a-f]{64}$/;
 const DEDICATED_RELEASE_HOST = "releases.contextoctopus.com";
 const FALLBACK_RELEASE_HOST = "oc.enjoyapier.cloud";
-const FALLBACK_RELEASE_PREFIX = "/releases/personal/";
+const FALLBACK_RELEASE_PREFIX = "/releases/native/";
 
 export interface HomeInstallerPublication {
   readonly officialHome: string;
@@ -51,23 +51,22 @@ function trustedReleaseUrl(value: string): string {
   return normalized;
 }
 
-function installerCommand(
-  target: "local" | "existing-server",
-  publication: HomeInstallerPublication,
-): string {
-  const installerUrl = shellQuote(publicHttpsUrl(publication.installerUrl, "installer URL"));
-  const releaseUrl = shellQuote(trustedReleaseUrl(publication.releaseUrl));
+/**
+ * The one server command. ``install.sh`` is served by the official site and is
+ * itself bound to the exact signed runtime archive of the published release,
+ * so the command needs no version, checksum or release argument.
+ */
+function serverCommand(publication: HomeInstallerPublication): string {
   const officialHome = shellQuote(publicHttpsUrl(publication.officialHome, "official Home"));
+  const installerUrl = publicHttpsUrl(publication.installerUrl, "installer URL");
+  if (installerUrl !== `${officialHome}/install.sh`) {
+    throw new Error("installer URL must be the official install.sh entry");
+  }
+  trustedReleaseUrl(publication.releaseUrl);
   if (!SHA256.test(publication.installerSha256)) {
     throw new Error("installer SHA-256 must be 64 lowercase hexadecimal characters");
   }
-  const file = "contextoctopus-installer";
-  return [
-    `curl --fail --show-error --silent --location --proto '=https' --tlsv1.2 -o ${file} ${installerUrl}`,
-    `printf '%s  %s\\n' ${publication.installerSha256} ${file} | sha256sum --check -`,
-    `chmod 700 ${file}`,
-    `./${file} install --target ${target} --release-url ${releaseUrl} --official-home ${officialHome} --apply`,
-  ].join(" && ");
+  return `curl -fsSL ${officialHome}/install.sh | sudo bash`;
 }
 
 /**
@@ -88,11 +87,11 @@ export function homeInstallOptions(
       reason,
     });
   if (!publication) {
-    const reason = "The signed Personal installer is finishing public availability checks. Installation will appear here when it is ready.";
+    const reason = "The signed OC release is finishing public availability checks. Installation will appear here when it is ready.";
     return {
       schema: HOME_INSTALL_OPTIONS_SCHEMA,
       options: [
-        unavailable("local", "verified_installer", "Copy verified install command", reason),
+        unavailable("local", "verified_installer", "Download OC", reason),
         unavailable("recommended_cloud", "provider_marketplace", "Continue to cloud provider", reason),
         unavailable("existing_server", "verified_installer", "Copy verified install command", reason),
       ],
@@ -100,8 +99,8 @@ export function homeInstallOptions(
   }
   const releaseVersion = publication.releaseVersion.trim();
   if (!releaseVersion || releaseVersion.length > 80) throw new Error("release version is invalid");
-  const localCommand = installerCommand("local", publication);
-  const serverCommand = installerCommand("existing-server", publication);
+  const command = serverCommand(publication);
+  const officialHome = publicHttpsUrl(publication.officialHome, "official Home");
   const marketplace = publication.marketplaceUrl
     ? publicHttpsUrl(publication.marketplaceUrl, "marketplace URL") : null;
   const cloud = marketplace ? {
@@ -117,21 +116,22 @@ export function homeInstallOptions(
     "recommended_cloud",
     "provider_marketplace",
     "Continue to cloud provider",
-    "The recommended-cloud image is completing provider review. You can install on this computer or an existing server now.",
+    "A provider-hosted one-click image is not offered yet. You can install on this computer or on your own server now.",
   );
   return {
     schema: HOME_INSTALL_OPTIONS_SCHEMA,
     options: [
       {
+        // This computer runs the desktop application; nothing is typed.
         placement: "local", status: "available", delivery: "verified_installer",
-        action_label: "Copy verified install command", action_url: null,
-        command: localCommand, release_version: releaseVersion, reason: null,
+        action_label: "Download OC", action_url: `${officialHome}/#downloads`,
+        command: null, release_version: releaseVersion, reason: null,
       },
       cloud,
       {
         placement: "existing_server", status: "available", delivery: "verified_installer",
         action_label: "Copy verified install command", action_url: null,
-        command: serverCommand, release_version: releaseVersion, reason: null,
+        command, release_version: releaseVersion, reason: null,
       },
     ],
   };

@@ -4,10 +4,10 @@ import { join, resolve } from "node:path";
 import { renderServerInstall, validateServerCatalog } from "../src/server-install.js";
 
 const unavailable = {
-  schema: "oc.server-acquisition/1", status: "unavailable",
-  reason: "The Linux center installer is completing public release checks. Installation is not yet available.",
-  version: null, official_origin: "https://oc.enjoyapier.cloud", command: null,
-  installer: null, release: null, bootstrap: null, cloud: { status: "coming-soon" },
+  schema: "oc.server-acquisition/2", status: "unavailable",
+  reason: "The Linux server installer is completing public release checks. Installation is not yet available.",
+  version: null, release_id: null, official_origin: "https://oc.enjoyapier.cloud", command: null,
+  manifest: null, signature: null, runtime: null, bootstrap: null,
 };
 const unavailableScript = "#!/usr/bin/env bash\nprintf '%s\\n' 'OC Linux center installation is not published. No changes were made.' >&2\nexit 1\n";
 
@@ -36,17 +36,20 @@ export async function loadServerEntry(directory) {
       createHash("sha256").update(script).digest("hex") !== catalog.bootstrap.sha256) {
     throw new Error("Linux bootstrap bytes differ from the approved catalog");
   }
+  // verification.json is the anonymous public re-download proof written by
+  // deployment/release_host.py verify-publication.
   const proof = JSON.parse(await readRegular(join(directory, "verification.json"), 128 * 1024));
-  const files = proof.publication?.artifacts;
-  if (proof.publication?.ok !== true || proof.publication.version !== catalog.version ||
-      proof.publication.artifact_count !== 5 || !Array.isArray(files) || files.length !== 5 ||
-      proof.images?.ok !== true || proof.images.access !== "anonymous-exact-digest" || proof.images.image_count !== 7 ||
-      !Array.isArray(proof.images.images) ||
-      proof.images.images.map((image) => image.name).join(",") !== "installer,edge,oc-app,kanboard,omnigent,postgres,work-automation" ||
-      [catalog.installer, catalog.release].some((artifact) =>
-        !files.some((file) => file.url === artifact.url && file.sha256 === artifact.sha256 &&
-          file.redirected === false && file.immutable_cache === true))) {
-    throw new Error("Linux website publication is missing its bound public-file and anonymous-image evidence");
+  const files = proof.artifacts;
+  const expected = [
+    { url: catalog.manifest.url, sha256: catalog.manifest.sha256 },
+    ...Object.values(catalog.runtime).map((artifact) => ({ url: artifact.url, sha256: artifact.sha256 })),
+  ];
+  if (proof.ok !== true || proof.version !== catalog.version || proof.release_id !== catalog.release_id ||
+      proof.artifact_count !== 4 || !Array.isArray(files) || files.length !== 4 ||
+      !files.some((file) => file.url === catalog.signature.url) ||
+      expected.some((artifact) => !files.some((file) => file.url === artifact.url &&
+        file.sha256 === artifact.sha256 && file.redirected === false && file.immutable_cache === true))) {
+    throw new Error("Linux website publication is missing its bound public-file evidence");
   }
   return { catalog, script };
 }

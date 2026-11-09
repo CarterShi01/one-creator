@@ -1,37 +1,46 @@
-const schema = "oc.server-acquisition/1";
-const origins = new Set(["https://oc.enjoyapier.cloud", "https://contextoctopus.com", "https://www.contextoctopus.com"]);
+const schema = "oc.server-acquisition/2";
+const origins = new Set(["https://oc.enjoyapier.cloud"]);
 const digest = /^[a-f0-9]{64}$/;
+const platforms = ["linux-x86_64", "linux-arm64"];
 
+// The catalog is produced by deployment/native/release.py from one publicly
+// verified, signed runtime release. There is no container image or separate
+// installer any more: install.sh downloads the pinned runtime archive itself.
 export function validateServerCatalog(value) {
   if (!value || value.schema !== schema || !["available", "unavailable"].includes(value.status) ||
-      value.cloud?.status !== "coming-soon" || !origins.has(value.official_origin)) {
+      !origins.has(value.official_origin)) {
     throw new Error("Invalid Linux server catalog");
   }
   if (value.status === "unavailable") {
     if (typeof value.reason !== "string" || !value.reason || value.command !== null ||
-        value.version !== null || value.installer !== null || value.release !== null || value.bootstrap !== null) {
+        value.version !== null || value.release_id !== null || value.manifest !== null ||
+        value.signature !== null || value.runtime !== null || value.bootstrap !== null) {
       throw new Error("Unavailable server catalog cannot advertise an installer");
     }
     return value;
   }
   if (!/^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/.test(value.version) || value.reason !== null ||
-      value.command !== `curl -fsSL ${value.official_origin}/install.sh | bash` ||
-      !digest.test(value.installer?.sha256) || !digest.test(value.release?.sha256) ||
-      !digest.test(value.bootstrap?.sha256) || !Number.isSafeInteger(value.installer.size) ||
-      value.installer.size <= 0 || value.installer.size > 1024 * 1024 ||
-      !Number.isSafeInteger(value.bootstrap.size) || value.bootstrap.size <= 0 || value.bootstrap.size > 64 * 1024) {
+      typeof value.release_id !== "string" || !value.release_id.startsWith(`${value.version}-`) ||
+      !/-[0-9a-f]{12}$/.test(value.release_id) ||
+      value.command !== `curl -fsSL ${value.official_origin}/install.sh | sudo bash` ||
+      !digest.test(value.manifest?.sha256) || !digest.test(value.bootstrap?.sha256) ||
+      !Number.isSafeInteger(value.bootstrap.size) || value.bootstrap.size <= 0 || value.bootstrap.size > 64 * 1024 ||
+      !value.runtime || Object.keys(value.runtime).sort().join(",") !== [...platforms].sort().join(",")) {
     throw new Error("Invalid verified Linux installation metadata");
   }
-  for (const [artifact, filename] of [
-    [value.installer, `contextoctopus-installer-${value.version}`],
-    [value.release, `contextoctopus-personal-${value.version}.tar.gz`],
-  ]) {
-    const url = new URL(artifact.url);
-    const prefix = url.hostname === "oc.enjoyapier.cloud" ? "/releases/personal/" : "/personal/";
-    if (url.protocol !== "https:" || !["oc.enjoyapier.cloud", "releases.contextoctopus.com"].includes(url.hostname) ||
-        url.username || url.password || url.search || url.hash || (url.port && url.port !== "443") ||
-        url.pathname !== `${prefix}${value.version}/${filename}` || artifact.url !== url.origin + url.pathname) {
-      throw new Error("Linux files must use the immutable official publication");
+  const base = `${value.official_origin}/releases/native/${value.version}/`;
+  const files = [
+    [value.manifest.url, "release.json"],
+    [value.signature?.url, "release.json.sig"],
+    ...platforms.map((platform) => [value.runtime[platform]?.url, `oc-runtime-${value.version}-${platform}.tar.gz`]),
+  ];
+  for (const [url, filename] of files) {
+    if (url !== `${base}${filename}`) throw new Error("Linux files must use the immutable official publication");
+  }
+  for (const platform of platforms) {
+    const artifact = value.runtime[platform];
+    if (!digest.test(artifact.sha256) || !Number.isSafeInteger(artifact.size) || artifact.size <= 0) {
+      throw new Error("Invalid verified Linux runtime metadata");
     }
   }
   return value;
@@ -49,8 +58,8 @@ export function renderServerInstall(catalog) {
       <pre><code data-server-command>${available ? escapeHtml(catalog.command) : "Installation is not published yet."}</code></pre>
       <button class="button button-primary" type="button" data-server-copy disabled>Copy install command <span aria-hidden="true">↗</span></button>
     </div>
-    <p class="server-status" data-server-status role="status">${available ? `Personal ${escapeHtml(catalog.version)} · verified official files · no download sign-in.` : escapeHtml(catalog.reason)}</p>
-    ${available ? `<noscript><p>Select and copy the command above, or download the verified installer directly.</p></noscript><details class="download-integrity" data-server-files><summary>Fixed-version files &amp; verification</summary><p><a href="${escapeHtml(catalog.installer.url)}">Download installer</a> · <a href="${escapeHtml(catalog.release.url)}">Download signed release</a></p><code>SHA-256 ${catalog.installer.sha256}</code></details>` : ""}
+    <p class="server-status" data-server-status role="status">${available ? `OC ${escapeHtml(catalog.version)} · signed official files · no Docker, domain or certificate setup.` : escapeHtml(catalog.reason)}</p>
+    ${available ? `<noscript><p>Select and copy the command above.</p></noscript><details class="download-integrity" data-server-files><summary>Fixed-version files &amp; verification</summary><p><a href="${escapeHtml(catalog.manifest.url)}">Signed release manifest</a></p>${platforms.map((platform) => `<p><a href="${escapeHtml(catalog.runtime[platform].url)}">${platform}</a><br><code>SHA-256 ${catalog.runtime[platform].sha256}</code></p>`).join("")}</details>` : ""}
   </div>`;
 }
 
@@ -68,7 +77,7 @@ export function wireServerInstall(document, { fetchCatalog = () => fetch("/serve
     if (!verifiedCommand) return;
     try {
       await clipboard.writeText(verifiedCommand);
-      status.textContent = "Copied. Run it in an interactive SSH terminal on your Linux server.";
+      status.textContent = "Copied. Run it in an SSH terminal on your Linux server.";
     } catch {
       status.textContent = "Clipboard access was blocked. Select and copy the verified command above.";
     }

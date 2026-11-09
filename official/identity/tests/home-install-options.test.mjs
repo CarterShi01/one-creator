@@ -5,9 +5,9 @@ import { homeInstallOptions } from "../dist/src/home/install-options.js";
 
 const publication = {
   officialHome: "https://contextoctopus.example",
-  installerUrl: "https://releases.contextoctopus.example/installer/v1.2.3/contextoctopus-installer",
+  installerUrl: "https://contextoctopus.example/install.sh",
   installerSha256: "a".repeat(64),
-  releaseUrl: "https://oc.enjoyapier.cloud/releases/personal/v1.2.3/release.tar.gz",
+  releaseUrl: "https://oc.enjoyapier.cloud/releases/native/1.2.3/release.json",
   releaseVersion: "1.2.3",
   marketplaceUrl: "https://marketplace.digitalocean.com/apps/contextoctopus",
 };
@@ -24,22 +24,20 @@ test("unpublished installation never emits a command or outbound URL", () => {
   assert.doesNotMatch(result.options[0].reason, /backup|restore|rollback/i);
 });
 
-test("published installation binds every placement to one immutable release", () => {
+test("published installation offers the desktop download and the one server command", () => {
   const result = homeInstallOptions(publication);
   const [local, cloud, existing] = result.options;
   assert.equal(local.status, "available");
-  assert.match(local.command, /sha256sum --check/);
-  assert.match(local.command, /--target local/);
-  assert.match(local.command, /--official-home https:\/\/contextoctopus\.example/);
-  assert.match(local.command, /--official-home https:\/\/contextoctopus\.example --apply$/);
+  assert.equal(local.command, null);
+  assert.equal(local.action_url, "https://contextoctopus.example/#downloads");
   assert.equal(cloud.action_url, publication.marketplaceUrl);
   assert.equal(cloud.command, null);
-  assert.match(existing.command, /--target existing-server/);
-  assert.match(existing.command, /--apply$/);
+  assert.equal(existing.command, "curl -fsSL https://contextoctopus.example/install.sh | sudo bash");
+  assert.doesNotMatch(existing.command, /docker|--target|--release-url/i);
   assert.ok(result.options.every((option) => option.release_version === "1.2.3"));
 });
 
-test("verified local and existing-server installation do not wait for Marketplace review", () => {
+test("local and server installation do not wait for a provider image", () => {
   const result = homeInstallOptions({ ...publication, marketplaceUrl: null });
   const [local, cloud, existing] = result.options;
   assert.equal(local.status, "available");
@@ -48,15 +46,15 @@ test("verified local and existing-server installation do not wait for Marketplac
   assert.equal(cloud.action_url, null);
   assert.equal(cloud.command, null);
   assert.equal(cloud.release_version, null);
-  assert.match(cloud.reason, /provider review/);
-  assert.match(local.command, /--target local/);
-  assert.match(existing.command, /--target existing-server/);
+  assert.match(cloud.reason, /not offered yet/);
+  assert.match(existing.command, /install\.sh \| sudo bash$/);
 });
 
 test("installation publication rejects unsafe and partial trust material", () => {
-  assert.throws(() => homeInstallOptions({ ...publication, installerUrl: "http://releases.example/installer" }), /public HTTPS/);
+  assert.throws(() => homeInstallOptions({ ...publication, installerUrl: "http://contextoctopus.example/install.sh" }), /public HTTPS/);
+  assert.throws(() => homeInstallOptions({ ...publication, installerUrl: "https://mirror.example/install.sh" }), /official install\.sh/);
   assert.throws(() => homeInstallOptions({ ...publication, releaseUrl: "https://mirror.example/release.tar.gz" }), /dedicated host/);
-  assert.throws(() => homeInstallOptions({ ...publication, releaseUrl: "https://oc.enjoyapier.cloud/personal/release.tar.gz" }), /reviewed fallback/);
+  assert.throws(() => homeInstallOptions({ ...publication, releaseUrl: "https://oc.enjoyapier.cloud/personal/release.json" }), /reviewed fallback/);
   assert.throws(() => homeInstallOptions({ ...publication, installerSha256: "ABC" }), /SHA-256/);
   assert.throws(() => homeInstallOptions({ ...publication, marketplaceUrl: "https://user:secret@example.com/app" }), /credential-free/);
 });

@@ -130,13 +130,19 @@ try {
   const serverContext = await browser.newContext();
   const serverPage = await serverContext.newPage();
   const serverSource = await readFile(resolve(root, "src", "server-install.js"), "utf8");
+  const serverBase = "https://oc.enjoyapier.cloud/releases/native/1.2.3/";
   const serverCatalog = {
-    schema: "oc.server-acquisition/1", status: "available", reason: null, version: "1.2.3",
+    schema: "oc.server-acquisition/2", status: "available", reason: null, version: "1.2.3",
+    release_id: "1.2.3-abcdefabcdef",
     official_origin: "https://oc.enjoyapier.cloud",
-    command: "curl -fsSL https://oc.enjoyapier.cloud/install.sh | bash",
-    installer: { url: "https://oc.enjoyapier.cloud/releases/personal/1.2.3/contextoctopus-installer-1.2.3", size: 5120, sha256: "a".repeat(64) },
-    release: { url: "https://oc.enjoyapier.cloud/releases/personal/1.2.3/contextoctopus-personal-1.2.3.tar.gz", sha256: "b".repeat(64) },
-    bootstrap: { size: 4096, sha256: "c".repeat(64) }, cloud: { status: "coming-soon" },
+    command: "curl -fsSL https://oc.enjoyapier.cloud/install.sh | sudo bash",
+    manifest: { url: `${serverBase}release.json`, sha256: "a".repeat(64) },
+    signature: { url: `${serverBase}release.json.sig` },
+    runtime: {
+      "linux-x86_64": { url: `${serverBase}oc-runtime-1.2.3-linux-x86_64.tar.gz`, size: 123456789, sha256: "b".repeat(64) },
+      "linux-arm64": { url: `${serverBase}oc-runtime-1.2.3-linux-arm64.tar.gz`, size: 123456789, sha256: "d".repeat(64) },
+    },
+    bootstrap: { size: 4096, sha256: "c".repeat(64) },
   };
   async function installationFixture({ failure = false, changed = false } = {}) {
     await serverPage.setContent(renderServerInstall(serverCatalog));
@@ -156,7 +162,7 @@ try {
   assert.equal(await serverPage.locator("[data-server-copy]").isEnabled(), true);
   await serverPage.locator("[data-server-copy]").click();
   assert.equal(await serverPage.evaluate(() => window.copiedCommand), serverCatalog.command);
-  assert.match(await serverPage.locator("[data-server-status]").innerText(), /interactive SSH/);
+  assert.match(await serverPage.locator("[data-server-status]").innerText(), /SSH terminal/);
   for (const options of [{ failure: true }, { changed: true }]) {
     await installationFixture(options);
     assert.equal(await serverPage.locator("[data-server-copy]").isDisabled(), true);
