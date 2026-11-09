@@ -14,7 +14,10 @@ const files = [
 
 export function renderDownloadRoutes(release) {
   validateReleaseDescriptor(release);
-  const locations = release.artifacts.map((artifact) => {
+  // An artifact descriptor can remain visible while a release is held back,
+  // but an unavailable artifact must never acquire an Nginx byte route. This
+  // keeps the public edge fail-closed even if old files still exist on disk.
+  const locations = release.artifacts.filter((artifact) => artifact.available).map((artifact) => {
     const url = `/downloads/oc/${release.version}/${artifact.filename}`;
     return `location = ${url} {
     alias /var/www/contextoctopus/current${url};
