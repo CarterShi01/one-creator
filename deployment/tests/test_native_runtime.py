@@ -101,6 +101,19 @@ class StateTest(_Directory):
         if os.name != "nt":
             self.assertEqual(added.stat().st_mode & 0o777, 0o700)
 
+    @unittest.skipIf(os.name == "nt", "POSIX modes are not the Windows trust boundary")
+    def test_upgrade_restricts_but_never_follows_runtime_directory(self) -> None:
+        self.initialize()
+        results = self.root / "data" / "prefect" / "worker" / "results"
+        os.chmod(results, 0o755)
+        state.ensure_runtime_directories(self.root)
+        self.assertEqual(results.stat().st_mode & 0o777, 0o700)
+
+        results.rmdir()
+        results.symlink_to(self.root / "data" / "oc", target_is_directory=True)
+        with self.assertRaises(state.NativeStateError):
+            state.ensure_runtime_directories(self.root)
+
     def test_v1_placement_remains_readable(self) -> None:
         self.initialize(public_host="oc.example.com")
         path = self.root / "config" / state.CONFIG_FILE

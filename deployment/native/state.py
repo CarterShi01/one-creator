@@ -224,9 +224,20 @@ def _check_private_directory(path: Path) -> None:
         raise NativeStateError("Instance directory must be a real owner-only directory")
 
 
-def ensure_private_directory(path: Path) -> None:
+def ensure_private_directory(path: Path, *, restrict_owned: bool = False) -> None:
     if not path.exists() and not path.is_symlink():
         path.mkdir(mode=0o700, parents=False)
+    elif restrict_owned:
+        try:
+            info = path.lstat()
+        except OSError as error:
+            raise NativeStateError("Instance directory is missing") from error
+        # Older product versions created a few exact runtime-owned
+        # directories with the process umask (typically 0755).  Tighten only
+        # a real directory owned by this Instance user; links and foreign
+        # ownership still fail closed in _check_private_directory below.
+        if portable.owned_directory(info) and not portable.private_directory(info):
+            portable.restrict(path, 0o700)
     _check_private_directory(path)
 
 
@@ -242,7 +253,7 @@ def ensure_runtime_directories(root: Path) -> None:
         path = root
         for part in Path(relative).parts:
             path = path / part
-            ensure_private_directory(path)
+            ensure_private_directory(path, restrict_owned=True)
 
 
 def read_private_json(path: Path, *, limit: int = 256 * 1024) -> dict[str, Any]:
