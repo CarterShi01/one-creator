@@ -96,6 +96,13 @@ from deployment.onboarding import (
     onboarding_summary,
     prompt_private_public_origin,
 )
+from deployment.origin_migration import (
+    ORIGIN_MIGRATION_PLAN_SCHEMA,
+    ORIGIN_MIGRATION_RECEIPT_SCHEMA,
+    OriginMigrationError,
+    execute_origin_migration,
+    plan_origin_migration,
+)
 from deployment.owner import (
     OWNER_IDENTITY_PLAN_SCHEMA,
     OWNER_IDENTITY_RESULT_SCHEMA,
@@ -1825,6 +1832,25 @@ def main() -> int:
             )
             assert replacement_environment.read_bytes() == b'VALUE="after"\n'
             assert replacement_environment.stat().st_mode & 0o777 == 0o600
+            replacement_private = root / "replace-private.json"
+            write_private_config(replacement_private, {"VALUE": "before"}, apply=True)
+            try:
+                write_private_config(replacement_private, {"VALUE": "after"}, apply=True)
+            except ConfigError:
+                pass
+            else:
+                raise AssertionError("private configuration changed without replacement authority")
+            write_private_config(
+                replacement_private,
+                {"VALUE": "after"},
+                replace=True,
+                apply=True,
+            )
+            assert json.loads(replacement_private.read_text(encoding="utf-8")) == {
+                "schema": CONFIG_SCHEMA,
+                "environment": {"VALUE": "after"},
+            }
+            assert replacement_private.stat().st_mode & 0o777 == 0o600
             docker = root / "docker"
             docker.write_text("fixture", encoding="utf-8")
             docker.chmod(0o700)
@@ -2184,6 +2210,116 @@ def main() -> int:
             )
             assert personal_canonical["environment"] == personal_input
             assert not set(load_personal_secrets(personal_placement.instance_root)) & set(personal_input)
+
+            direct_private = "https://carter-oc.enjoyapier.cloud"
+            direct_workbench = "https://carter-studio.enjoyapier.cloud"
+            migration_plan = plan_origin_migration(
+                personal_placement.instance_root,
+                direct_private,
+                direct_workbench,
+            )
+            assert migration_plan["schema"] == ORIGIN_MIGRATION_PLAN_SCHEMA
+            assert migration_plan["allowed"] is True
+            assert migration_plan["changed"] == [
+                "OC_APP_ALLOWED_HOSTS",
+                "OC_OMNIGENT_PUBLIC_ORIGIN",
+                "OC_PRIVATE_PUBLIC_ORIGIN",
+            ]
+            try:
+                plan_origin_migration(
+                    personal_placement.instance_root,
+                    "http://carter-oc.enjoyapier.cloud",
+                    direct_workbench,
+                )
+            except OriginMigrationError as error:
+                assert str(error) == "private-origin-must-be-a-canonical-https-origin"
+            else:
+                raise AssertionError("origin migration accepted public HTTP")
+            migration_receipt = execute_origin_migration(
+                personal_placement.instance_root,
+                direct_private,
+                direct_workbench,
+                operation_id="a" * 32,
+                migrated_at="2026-11-09T01:00:00Z",
+                docker=docker,
+                runner=personal_runner,
+                probe=lambda item: item["id"] == "product-edge-ready",
+                public_probe=lambda private, workbench: {
+                    "private": {"origin": private, "ok": True},
+                    "workbench": {"origin": workbench, "ok": True},
+                },
+                apply=True,
+            )
+            assert migration_receipt["schema"] == ORIGIN_MIGRATION_RECEIPT_SCHEMA
+            assert migration_receipt["ok"] is True
+            assert migration_receipt["result"] == "migrated"
+            migrated_config = json.loads(
+                (personal_placement.instance_root / "config/instance.json").read_text(encoding="utf-8"),
+            )["environment"]
+            assert migrated_config["OC_APP_ALLOWED_HOSTS"] == "carter-oc.enjoyapier.cloud"
+            assert migrated_config["OC_PRIVATE_PUBLIC_ORIGIN"] == direct_private
+            assert migrated_config["OC_OMNIGENT_PUBLIC_ORIGIN"] == direct_workbench
+            migrated_runtime = (
+                personal_placement.instance_root / "config/runtime.env"
+            ).read_text(encoding="utf-8")
+            assert direct_private in migrated_runtime
+            assert direct_workbench in migrated_runtime
+            assert not any(
+                secret in json.dumps(migration_receipt)
+                for secret in load_personal_secrets(personal_placement.instance_root).values()
+            )
+
+            failed_up = [True]
+
+            def failed_migration_runner(command, cwd):
+                if command[-3:] == ("config", "--format", "json"):
+                    return _done(command, stdout=json.dumps(personal_model))
+                if "up" in command and failed_up[0]:
+                    failed_up[0] = False
+                    return _done(command, returncode=2)
+                return _done(command)
+
+            try:
+                execute_origin_migration(
+                    personal_placement.instance_root,
+                    "https://next-oc.enjoyapier.cloud",
+                    "https://next-studio.enjoyapier.cloud",
+                    operation_id="b" * 32,
+                    migrated_at="2026-11-09T01:10:00Z",
+                    docker=docker,
+                    runner=failed_migration_runner,
+                    probe=lambda item: True,
+                    public_probe=lambda private, workbench: {
+                        "private": {"origin": private, "ok": True},
+                        "workbench": {"origin": workbench, "ok": True},
+                    },
+                    apply=True,
+                )
+            except OriginMigrationError as error:
+                assert error.receipt is not None
+                assert error.receipt["result"] == "rolled-back"
+            else:
+                raise AssertionError("failed origin migration was reported as successful")
+            rolled_back_config = json.loads(
+                (personal_placement.instance_root / "config/instance.json").read_text(encoding="utf-8"),
+            )["environment"]
+            assert rolled_back_config["OC_PRIVATE_PUBLIC_ORIGIN"] == direct_private
+            assert rolled_back_config["OC_OMNIGENT_PUBLIC_ORIGIN"] == direct_workbench
+            with mock.patch("builtins.print") as output:
+                assert contextoctopus.main([
+                    "migrate-origin",
+                    "--instance-root", str(personal_placement.instance_root),
+                    "--private-public-origin", "https://next-oc.enjoyapier.cloud",
+                    "--workbench-public-origin", "https://next-studio.enjoyapier.cloud",
+                    "--json",
+                ]) == 0
+                emitted = json.loads(output.call_args.args[0])
+                assert emitted["schema"] == ORIGIN_MIGRATION_PLAN_SCHEMA
+                assert emitted["allowed"] is True
+                assert emitted["to"] == {
+                    "private_origin": "https://next-oc.enjoyapier.cloud",
+                    "workbench_origin": "https://next-studio.enjoyapier.cloud",
+                }
 
             retry_placement = build_plan("local", root / "personal-retry-instance")
             retry_doctor = {

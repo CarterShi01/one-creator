@@ -89,6 +89,16 @@ python3 deployment/contextoctopus.py finish-setup \
 python3 deployment/contextoctopus.py connection --target existing-server \
   --instance-root /opt/contextoctopus
 
+python3 deployment/contextoctopus.py migrate-origin \
+  --instance-root /opt/contextoctopus \
+  --private-public-origin https://my-oc.example.com \
+  --workbench-public-origin https://my-studio.example.com
+# After DNS, trusted TLS, and both public health probes are ready:
+python3 deployment/contextoctopus.py migrate-origin \
+  --instance-root /opt/contextoctopus \
+  --private-public-origin https://my-oc.example.com \
+  --workbench-public-origin https://my-studio.example.com --apply
+
 python3 deployment/contextoctopus.py backup \
   --instance-root /opt/contextoctopus --apply
 python3 deployment/contextoctopus.py restore \
@@ -118,6 +128,10 @@ user-managed recovery credential exists in the base path.
 `connection` returns the non-secret Windows/macOS connection card for a ready
 center. Joining clients need the private HTTPS origin and the same OC Account,
 not Docker, SSH, a database credential, or an Agent token.
+`migrate-origin` coordinates the private Workspace host, Workbench host, and
+OC host allowlist. The apply path first requires the new public DNS/TLS health
+probes, atomically rewrites canonical configuration, reconciles the current
+signed release, and restores the previous origins if readiness fails.
 
 ## Release invariants
 

@@ -71,6 +71,12 @@ curl -fsSL https://oc.enjoyapier.cloud/install.sh | bash
 `ingress-plan` 提供 Caddy/Nginx review-only 片段。安装器不擅自修改已有 edge；8932 不暴露公网。
 这是一条产品前提，不是通过忽略证书或绑定 `0.0.0.0:8932` 消除的“摩擦”。
 
+云主机用户以后增加或更换域名时，不直接编辑 Compose 环境。`migrate-origin` 先要求新的
+Workspace 与 Workbench origin 已经直接解析到该用户实例、具备受信任 TLS，并分别通过公开
+健康探针；随后以一个操作联动私有 origin、Workbench origin 与 OC host allowlist，重建当前
+签名版本并运行产品探针。任何配置、Compose 或 readiness 失败都恢复旧的规范配置和旧 origin，
+并留下不含凭证的迁移回执。官网域名或官方发布机不能作为私人实例的隐式反向代理。
+
 安装后终端给出一次性认领 URL；在 Windows/Mac 的浏览器打开，用官方身份登录，核对实例并
 **Claim as Owner**。claim 在 fragment，不进入 HTTP request；它不是客户端连接凭证。
 Deployment 轮询现有持钥证明协议、缓存 activation、预授权私有 Owner，返回私有登录入口。
@@ -126,6 +132,7 @@ Linux 和原生安装包都由官方自有发行服务器提供，不能向最�
 - 缺发行、文件变更、错误目录、HTML fallback、私有镜像、下载重定向均拒绝安装。
 - `curl | bash` 在 SSH 中仍可输入隐藏密钥和完成认领；无终端明确失败，不挂死。
 - amd64/arm64 的 Linux 实机完成安装、Owner 登录、重连、状态与恢复流程。
+- 已部署云实例能在新 DNS/TLS 先就绪后受控迁移 origin；失败保留旧入口，成功后客户端只携带新地址。
 - Windows/Mac viewer 无 Docker/WSL/Agent 环境也能连接 Linux，权限由私有登录裁决。
 - 界面可达不等于已登录；未授权、无成员关系、离线、TLS 错误均不产生新中心或 Agent 凭据。
 - 云入口未开放不影响自部署；不操作其他 workload、反代或防火墙。

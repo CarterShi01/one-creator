@@ -53,6 +53,11 @@ from deployment.onboarding import (
     discover_handoff_public_key,
     prompt_private_public_origin,
 )
+from deployment.origin_migration import (
+    OriginMigrationError,
+    execute_origin_migration,
+    plan_origin_migration,
+)
 from deployment.owner import (
     OwnerBootstrapError,
     execute_owner_identity,
@@ -241,7 +246,7 @@ def main(argv: list[str] | None = None) -> int:
         "command", choices=(
             "plan", "doctor", "install", "update", "rollback", "backup", "restore", "status", "diagnostics", "handoff", "connection",
             "owner-identity", "acquire-release", "ingress-plan", "inspect-release", "cloud-plan",
-            "pair", "claim-status", "activation-refresh", "finish-setup",
+            "pair", "claim-status", "activation-refresh", "finish-setup", "migrate-origin",
         ),
     )
     parser.add_argument("--target", choices=TARGETS, default="local")
@@ -252,6 +257,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--release-destination", type=Path)
     parser.add_argument("--config", type=Path)
     parser.add_argument("--private-public-origin")
+    parser.add_argument("--workbench-public-origin")
     parser.add_argument("--backup-evidence", type=Path)
     parser.add_argument(
         "--managed-ingress-receipt",
@@ -409,6 +415,43 @@ def main(argv: list[str] | None = None) -> int:
         document = instance_status(instance_root)
         print(json.dumps(document, ensure_ascii=False, indent=2, sort_keys=True) if args.json else _human_status(document))
         return 0 if document["ready"] else 1
+    if args.command == "migrate-origin":
+        if not args.private_public_origin or not args.workbench_public_origin:
+            parser.error(
+                "migrate-origin requires --private-public-origin and --workbench-public-origin",
+            )
+        try:
+            document = plan_origin_migration(
+                instance_root,
+                args.private_public_origin,
+                args.workbench_public_origin,
+            )
+            if args.apply:
+                docker_name = shutil.which("docker")
+                if docker_name is None:
+                    raise OriginMigrationError("docker-unavailable")
+                migrated_at = datetime.datetime.now(datetime.UTC).isoformat().replace(
+                    "+00:00", "Z",
+                )
+                document = execute_origin_migration(
+                    instance_root,
+                    args.private_public_origin,
+                    args.workbench_public_origin,
+                    operation_id=secrets.token_hex(16),
+                    migrated_at=migrated_at,
+                    docker=Path(docker_name),
+                    apply=True,
+                )
+        except (ConfigError, OriginMigrationError, ReleaseError, RuntimeError, ValueError) as error:
+            document = {
+                "schema": "contextoctopus.origin-migration-result/1",
+                "ok": False,
+                "reason": str(error),
+            }
+            print(json.dumps(document, ensure_ascii=False, indent=2, sort_keys=True))
+            return 1
+        print(json.dumps(document, ensure_ascii=False, indent=2, sort_keys=True))
+        return 0 if document.get("allowed", document.get("ok")) is True else 1
     if args.command == "finish-setup":
         connection = None
         try:

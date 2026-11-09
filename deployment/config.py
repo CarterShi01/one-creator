@@ -234,6 +234,7 @@ def write_private_config(
     path: Path,
     environment: dict[str, str],
     *,
+    replace: bool = False,
     apply: bool = False,
 ) -> None:
     """Persist the canonical secret-bearing input for future release checks."""
@@ -247,14 +248,40 @@ def write_private_config(
             existing = path.read_bytes()
         except OSError as error:
             raise ConfigError("existing private configuration is unreadable") from error
-        if not (
+        safe_existing = (
             stat.S_ISREG(info.st_mode)
             and info.st_uid == os.geteuid()
             and info.st_nlink == 1
             and stat.S_IMODE(info.st_mode) == 0o600
-            and existing == payload
-        ):
+        )
+        if not safe_existing:
             raise ConfigError("existing private configuration conflicts with requested input")
+        if existing == payload:
+            return
+        if not replace:
+            raise ConfigError("existing private configuration conflicts with requested input")
+        temporary = path.parent / f".{path.name}.{secrets.token_hex(8)}"
+        flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL
+        if hasattr(os, "O_NOFOLLOW"):
+            flags |= os.O_NOFOLLOW
+        try:
+            descriptor = os.open(temporary, flags, 0o600)
+            with os.fdopen(descriptor, "wb") as stream:
+                stream.write(payload)
+                stream.flush()
+                os.fsync(stream.fileno())
+            os.replace(temporary, path)
+            os.chmod(path, 0o600, follow_symlinks=False)
+            parent = os.open(path.parent, os.O_RDONLY | os.O_DIRECTORY)
+            try:
+                os.fsync(parent)
+            finally:
+                os.close(parent)
+        except OSError as error:
+            raise ConfigError("private configuration cannot be replaced") from error
+        finally:
+            if temporary.exists():
+                temporary.unlink()
         return
     flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL
     if hasattr(os, "O_NOFOLLOW"):
