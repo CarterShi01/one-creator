@@ -648,7 +648,7 @@
       "server": "mcp-server://oc-app"
     }
   ],
-  "content_digest": "sha256:73774d9567c88273b9f3fd99f8cf00d4761c820862d3e900c79e628c545b5138",
+  "content_digest": "sha256:540766a908e39dfb55c8cda3c3ab5637791f5073748a80644bcefcc126339f35",
   "operations": [
     {
       "contexture_ref": "account/account-session-epoch",
@@ -3003,10 +3003,82 @@
       "wire_name": "contexture_invoke"
     },
     {
+      "contexture_ref": "work/answer-task-question",
+      "primitive": "tool",
+      "read_only": false,
+      "ref": "oc-app://tool/work/answer-task-question",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke"
+    },
+    {
       "contexture_ref": "work/archive-task",
       "primitive": "tool",
       "read_only": false,
       "ref": "oc-app://tool/work/archive-task",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke"
+    },
+    {
+      "contexture_ref": "work/claim/ask-human",
+      "primitive": "tool",
+      "read_only": false,
+      "ref": "oc-app://tool/work/claim/ask-human",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke"
+    },
+    {
+      "contexture_ref": "work/claim/claim-task",
+      "primitive": "tool",
+      "read_only": false,
+      "ref": "oc-app://tool/work/claim/claim-task",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke"
+    },
+    {
+      "contexture_ref": "work/claim/next-task",
+      "primitive": "tool",
+      "read_only": false,
+      "ref": "oc-app://tool/work/claim/next-task",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke"
+    },
+    {
+      "contexture_ref": "work/claim/register-agent",
+      "primitive": "tool",
+      "read_only": false,
+      "ref": "oc-app://tool/work/claim/register-agent",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke"
+    },
+    {
+      "contexture_ref": "work/claim/release-task",
+      "primitive": "tool",
+      "read_only": false,
+      "ref": "oc-app://tool/work/claim/release-task",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke"
+    },
+    {
+      "contexture_ref": "work/claim/report-progress",
+      "primitive": "tool",
+      "read_only": false,
+      "ref": "oc-app://tool/work/claim/report-progress",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke"
+    },
+    {
+      "contexture_ref": "work/claim/submit-task",
+      "primitive": "tool",
+      "read_only": false,
+      "ref": "oc-app://tool/work/claim/submit-task",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke"
+    },
+    {
+      "contexture_ref": "work/control-task",
+      "primitive": "tool",
+      "read_only": false,
+      "ref": "oc-app://tool/work/control-task",
       "server": "mcp-server://oc-app",
       "wire_name": "contexture_invoke"
     },
@@ -3017,6 +3089,14 @@
       "ref": "oc-app://tool/work/create-task",
       "server": "mcp-server://oc-app",
       "wire_name": "contexture_invoke"
+    },
+    {
+      "contexture_ref": "work/dispatch-status",
+      "primitive": "tool",
+      "read_only": true,
+      "ref": "oc-app://tool/work/dispatch-status",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke_read_only"
     },
     {
       "contexture_ref": "work/get-task",
@@ -3047,6 +3127,14 @@
       "primitive": "tool",
       "read_only": false,
       "ref": "oc-app://tool/work/move-task",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke"
+    },
+    {
+      "contexture_ref": "work/ping-agent",
+      "primitive": "tool",
+      "read_only": false,
+      "ref": "oc-app://tool/work/ping-agent",
       "server": "mcp-server://oc-app",
       "wire_name": "contexture_invoke"
     },
@@ -3203,6 +3291,14 @@
       "wire_name": "contexture_invoke"
     },
     {
+      "contexture_ref": "work/set-dispatch-pause",
+      "primitive": "tool",
+      "read_only": false,
+      "ref": "oc-app://tool/work/set-dispatch-pause",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke"
+    },
+    {
       "contexture_ref": "work/task-attempts",
       "primitive": "tool",
       "read_only": true,
@@ -3267,6 +3363,14 @@
       "wire_name": "contexture_invoke_read_only"
     },
     {
+      "contexture_ref": "work/task-lease",
+      "primitive": "tool",
+      "read_only": true,
+      "ref": "oc-app://tool/work/task-lease",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke_read_only"
+    },
+    {
       "contexture_ref": "work/update-task",
       "primitive": "tool",
       "read_only": false,
@@ -3312,5 +3416,5 @@
       ]
     }
   ],
-  "source_revision": "sha256:31c9e40e230d47d777c045c5d07756d094325b3ce9960b501112e38f4957da99"
+  "source_revision": "sha256:1a20377706f5dc578ce1091af7cceb8041196af7e99ae7a96437039287c8c85e"
 }

@@ -44,6 +44,7 @@ def registered_schemas():
         *identity_schema_contributions(), *passwordless_schema_contributions(),
         *reconciliation_schemas(), *oauth_schema_contributions(),
         work_tasks_schema_contribution(), retired_notebook_contribution(),
+        work_leases_schema_contribution(),
     )
 
 
@@ -52,6 +53,14 @@ def work_tasks_schema_contribution():
     from storage.api import Migration
     from oc_app.modules.work.adapters.objectdb_store import WORK_TASKS_SCHEMA_SQL
     return Migration("work.tasks.v1", "work.tasks", 1, WORK_TASKS_SCHEMA_SQL, (), baseline=False)
+
+
+def work_leases_schema_contribution():
+    """Task leases, their timeline, dispatch pause and Agent presence."""
+    from storage.api import Migration
+    from oc_app.modules.work.adapters.objectdb_leases import WORK_LEASES_SCHEMA_SQL
+    return Migration("work.leases.v1", "work.leases", 1, WORK_LEASES_SCHEMA_SQL,
+                     ("work.tasks.v1",), baseline=False)
 
 
 def storage_runtime(path: str | Path | None = None, *, policy: SQLitePolicy | None = None,

@@ -86,7 +86,7 @@ class RuntimeInstructionReviewNativeTests(unittest.IsolatedAsyncioTestCase):
     async def test_exact_approved_seed_reopens_all_143_templates_and_zero_review_gaps(self):
         root, compiled, manifest, _, inventory, result, _ = native_fixture("reopen")
         self.assertEqual(result.pending_instruction_reviews, ())
-        self.assertEqual(len(inventory.reviews), 143)
+        self.assertEqual(len(inventory.reviews), 144)
         host = Host()
         with patch("sqlite3.connect", side_effect=AssertionError("No business SQL")):
             with FileJournal.open(root / "journal", schema=journal_schema()) as journal:
@@ -104,7 +104,7 @@ class RuntimeInstructionReviewNativeTests(unittest.IsolatedAsyncioTestCase):
                 try:
                     restored = owner.read(manifest.graph_id)
                     self.assertEqual(restored.definition_digest, result.plan.definition_digest)
-                    self.assertEqual(len(restored.definition.nodes), 471)
+                    self.assertEqual(len(restored.definition.nodes), 485)
                     for identity, review in inventory.reviews.items():
                         self.assertEqual(restored.definition.nodes[identity].instruction_template, review.template)
                     self.assertEqual(reviewed_instructions(compiled, manifest), inventory.reviews)

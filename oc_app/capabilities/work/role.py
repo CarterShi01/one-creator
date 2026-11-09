@@ -4,6 +4,7 @@ from contexture import Role, Tool
 
 from oc_app.capabilities.access import services
 
+from .claim import ClaimRole
 from .execution import RootTaskExecutionRole, TaskExecutionRole
 from .planning_role import PlanningRole
 
@@ -149,6 +150,83 @@ class TaskAttempts(Tool):
         return services(self).automation_api.attempts(project, task_id, limit=limit)
 
 
+class TaskLease(Tool):
+    def __init__(self) -> None:
+        super().__init__(
+            name="task-lease",
+            description="Read who holds a Task, its earlier attempts and its progress timeline.",
+            read_only=True,
+        )
+
+    async def invoke(self, project: str, task_id: str, limit: int = 100) -> dict:
+        return services(self).work_lease_api.task_lease(project, task_id, limit=limit)
+
+
+class ControlTask(Tool):
+    def __init__(self) -> None:
+        super().__init__(
+            name="control-task",
+            description="Stop, pause, resume or steer the Agent that holds a Task.",
+        )
+
+    async def invoke(self, project: str, task_id: str, action: str, note: str = "",
+                     expected_control_revision: int | None = None) -> dict:
+        return services(self).work_lease_api.control_task(
+            project, task_id, action, note=note,
+            expected_control_revision=expected_control_revision,
+        )
+
+
+class AnswerTaskQuestion(Tool):
+    def __init__(self) -> None:
+        super().__init__(
+            name="answer-task-question",
+            description="Answer the open question of the Agent that holds a Task.",
+        )
+
+    async def invoke(self, project: str, task_id: str, answer: str,
+                     question_id: str | None = None) -> dict:
+        return services(self).work_lease_api.answer_question(
+            project, task_id, answer, question_id=question_id,
+        )
+
+
+class DispatchStatus(Tool):
+    def __init__(self) -> None:
+        super().__init__(
+            name="dispatch-status",
+            description="See paused scopes, held and waiting Tasks, and how reachable each Agent is.",
+            read_only=True,
+        )
+
+    async def invoke(self, project: str | None = None) -> dict:
+        return services(self).work_lease_api.dispatch_status(project)
+
+
+class SetDispatchPause(Tool):
+    def __init__(self) -> None:
+        super().__init__(
+            name="set-dispatch-pause",
+            description="Pause or resume handing Tasks to Agents, for one project or everywhere.",
+        )
+
+    async def invoke(self, paused: bool, project: str | None = None, note: str = "") -> dict:
+        return services(self).work_lease_api.set_dispatch_pause(
+            paused, project=project, note=note,
+        )
+
+
+class PingAgent(Tool):
+    def __init__(self) -> None:
+        super().__init__(
+            name="ping-agent",
+            description="Start a reachability check; the Agent's next call answers it.",
+        )
+
+    async def invoke(self, agent_key: str) -> dict:
+        return services(self).work_lease_api.ping_agent(agent_key)
+
+
 class WorkRole(Role):
     def __init__(self) -> None:
         super().__init__(
@@ -163,11 +241,12 @@ class WorkRole(Role):
                 "task-execution or root-task-execution from Work's server-selected execution "
                 "descriptor; do not guess Root identity or bypass their Publications."
             ),
-            children=[PlanningRole(), TaskExecutionRole(), RootTaskExecutionRole()],
+            children=[PlanningRole(), TaskExecutionRole(), RootTaskExecutionRole(), ClaimRole()],
             tools=[
                 ListTasks(), GetTask(), ReadyTasks(), TaskGraph(), CreateTask(), UpdateTask(),
                 MoveTask(), AddDependency(), RemoveDependency(), ArchiveTask(), AddComment(),
-                ListComments(), TaskAttempts(),
+                ListComments(), TaskAttempts(), TaskLease(), ControlTask(),
+                AnswerTaskQuestion(), DispatchStatus(), SetDispatchPause(), PingAgent(),
             ],
         )
 

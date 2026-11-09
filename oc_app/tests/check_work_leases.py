@@ -1,0 +1,405 @@
+"""Contract checks for Agents claiming, reporting on and submitting Tasks."""
+
+from __future__ import annotations
+
+import tempfile
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
+
+from oc_app.bootstrap.storage import storage_runtime
+from oc_app.modules.work.adapters import ObjectDbLeaseRepository, ObjectDbWorkStore
+from oc_app.modules.work.application import (
+    LeaseMessages, WorkActor, WorkApplication, WorkLeaseApplication,
+)
+from oc_app.modules.work.domain import LeaseConflict
+from oc_app.modules.work.policies.task_lease import LeaseSettings
+from oc_app.tests.content_fixture import content_fixture
+
+
+class Clock:
+    def __init__(self) -> None:
+        self.now = datetime(2026, 11, 9, 8, 0, 0, tzinfo=timezone.utc)
+
+    def __call__(self) -> str:
+        return self.now.strftime("%Y-%m-%dT%H:%M:%SZ")
+
+    def advance(self, seconds: int) -> None:
+        self.now += timedelta(seconds=seconds)
+
+
+class Attention:
+    """Records attention calls; ``open`` mirrors the one-open-Message rule."""
+
+    def __init__(self) -> None:
+        self.calls: list[tuple] = []
+        self.open: set[tuple] = set()
+
+    def _raise(self, kind: str, key: object, payload: object) -> dict | None:
+        if (kind, key) in self.open:
+            return None
+        self.open.add((kind, key))
+        self.calls.append((kind, key, payload))
+        return {"ok": True}
+
+    def _resolve(self, kind: str, key: object) -> int:
+        if (kind, key) in self.open:
+            self.open.discard((kind, key))
+            self.calls.append(("resolve_" + kind, key, None))
+            return 1
+        return 0
+
+    def available(self, project, *, count, at):
+        return self._raise("available", project, count)
+
+    def resolve_available(self, project, *, at):
+        return self._resolve("available", project)
+
+    def unclaimed(self, project, task, *, at):
+        return self._raise("unclaimed", (project, str(task["id"])), None)
+
+    def resolve_unclaimed(self, project, task_id, *, at):
+        return self._resolve("unclaimed", (project, str(task_id)))
+
+    def waiting(self, lease, *, at):
+        return self._raise("waiting", lease["lease_id"], None)
+
+    def resolve_waiting(self, lease, *, at):
+        return self._resolve("waiting", lease["lease_id"])
+
+    def blocked(self, lease, *, reason, at):
+        return self._raise("blocked", (lease["project"], str(lease["task_id"])), reason)
+
+    def resolve_blocked(self, project, task_id, *, at):
+        return self._resolve("blocked", (project, str(task_id)))
+
+    def completed(self, lease, *, at):
+        self.calls.append(("completed", lease["lease_id"], None))
+        return {"ok": True}
+
+    def kinds(self) -> list[str]:
+        return [call[0] for call in self.calls]
+
+
+class Sink:
+    """A MessageSink that keeps Messages in memory."""
+
+    def __init__(self) -> None:
+        self.rows: list[dict] = []
+
+    def publish(self, *, source_event_key, message_type, summary, occurred_at,
+                instruction="", subject_refs=(), evidence_refs=()):
+        row = {"source_event_key": source_event_key, "message_type": message_type,
+               "summary": summary, "instruction": instruction,
+               "subject_refs": tuple(subject_refs), "state": "open"}
+        self.rows.append(row)
+        return {"ok": True, "created": True, "message": row}
+
+    def resolve(self, *, source_event_key, resolved_at=""):
+        for row in self.rows:
+            if row["source_event_key"] == source_event_key:
+                row["state"] = "resolved"
+        return {"ok": True}
+
+    def open_for(self, *, message_type, subject_ref):
+        return tuple(row for row in self.rows if row["state"] == "open"
+                     and row["message_type"] == message_type
+                     and subject_ref in row["subject_refs"])
+
+    def open(self, *, message_type):
+        return tuple(row for row in self.rows
+                     if row["state"] == "open" and row["message_type"] == message_type)
+
+
+class Identity:
+    """The principal and credential behind the current call."""
+
+    def __init__(self) -> None:
+        self.principal, self.client, self.founder = "alice", "oc-hand-laptop", True
+
+    def use(self, principal: str, client: str, *, founder: bool = True) -> None:
+        self.principal, self.client, self.founder = principal, client, founder
+
+    def actor(self) -> WorkActor:
+        return WorkActor(self.principal, founder=self.founder, allowed_projects=("demo",))
+
+    def credential(self) -> dict:
+        return {"client_id": self.client, "label": self.client}
+
+
+def _automatic(work, title, **values):
+    return work.create_task(
+        "demo", title, assignee="automation-operator", execution_mode="automatic",
+        acceptance=[f"{title} is verified"], **values,
+    )["task"]
+
+
+def _publish_evidence(work, task_id) -> None:
+    subject = f"kanban://demo/_work/{task_id}"
+    work.write_context(subject, ref="findings.md", body="Done; see the diff.")
+    work.write_context(subject, ref="acceptance.md", body="Verified.\n\nOC-ACCEPTANCE: PASS\n")
+
+
+def check() -> None:
+    with (tempfile.TemporaryDirectory(prefix="oc-work-leases-") as directory,
+          content_fixture(directory) as content):
+        runtime = storage_runtime(Path(directory) / "oc.db")
+        runtime.initialize()
+        clock, identity, attention = Clock(), Identity(), Attention()
+        work = WorkApplication(
+            ObjectDbWorkStore(factory=runtime.relational), actor=identity.actor,
+            project_lookup=lambda slug: {"slug": slug}, context_storage=content.tasks,
+            team=type("Team", (), {"resolve_assignment": staticmethod(
+                lambda project, assignee: {"profile": {
+                    "name": assignee, "hand": "pi", "compatible_harnesses": ["pi"],
+                }}
+            )})(),
+        )
+        repository = ObjectDbLeaseRepository(factory=runtime.relational)
+        open_projects = {"demo": True}
+        leases = WorkLeaseApplication(
+            work, repository, actor=identity.actor, clock=clock,
+            credential=identity.credential,
+            settings=LeaseSettings(ttl_seconds=600, max_expiries=3, unclaimed_seconds=1800,
+                                   pull_dispatch=True),
+            attention=attention,
+            agent_aliases=lambda agent: frozenset({"pi"}) if agent == "pi-coding" else frozenset(),
+            project_open=lambda slug: open_projects.get(slug, True),
+            project_slugs=lambda: ("demo",),
+        )
+
+        first = _automatic(work, "Prepare")
+        second = _automatic(work, "Execute", dependencies=[first["id"]])
+        assert work.get_task("demo", first["id"])["status"] == "ready"
+
+        # An Agent of another kind is offered nothing and is told why.
+        nothing = leases.next_task("codex")
+        assert nothing["work"] is None and nothing["reason"] == "none"
+        assert nothing["skipped"][0]["reason"] == "another Agent kind"
+        assert ("available", "demo", 1) in attention.calls
+
+        # An alias of the required Hand may claim; the claim moves the Task.
+        claimed = leases.next_task("pi-coding")["work"]
+        token = claimed["lease"]["token"]
+        assert claimed["task"]["id"] == first["id"] and claimed["lease"]["attempt_no"] == 1
+        assert claimed["execution"]["execution_ref"] == "work/task-execution"
+        assert claimed["execution"]["subject_ref"] == f"kanban://demo/_work/{first['id']}"
+        assert claimed["control"]["desired"] == "continue"
+        assert work.get_task("demo", first["id"])["status"] == "running"
+        assert "resolve_available" in attention.kinds()
+
+        # Exclusivity: the same Agent is busy, another Agent finds nothing, and a
+        # direct claim of the held Task fails at the store's unique constraint.
+        assert leases.next_task("pi-coding")["reason"] == "busy"
+        identity.use("alice", "oc-hand-desktop")
+        assert leases.next_task("pi")["work"] is None
+        try:
+            leases.claim_task("demo", first["id"], "pi")
+        except ValueError as error:
+            assert "not ready" in str(error)
+        else:
+            raise AssertionError("a held Task was claimed twice")
+        try:
+            repository.create({
+                "lease_id": "wl_" + "0" * 32, "project": "demo", "task_id": first["id"],
+                "state": "active", "holder": {"key": "x"}, "expires_at": clock(),
+                "created_at": clock(), "updated_at": clock(),
+            }, "another-hash")
+        except LeaseConflict:
+            pass
+        else:
+            raise AssertionError("two live leases were stored for one Task")
+
+        # A token is bound to its principal.
+        identity.use("mallory", "oc-hand-other")
+        try:
+            leases.report_progress(token, "stolen")
+        except PermissionError:
+            pass
+        else:
+            raise AssertionError("another principal used the lease token")
+        identity.use("alice", "oc-hand-laptop")
+
+        # Progress extends the lease and is recorded on the timeline.
+        clock.advance(300)
+        report = leases.report_progress(token, "Half way", percent=50)
+        assert report["ok"] and report["control"]["desired"] == "continue"
+        assert report["expires_at"] > claimed["lease"]["expires_at"]
+        view = leases.task_lease("demo", first["id"])
+        assert [event["kind"] for event in view["timeline"]] == ["claimed", "progress"]
+        assert view["lease"]["last_progress"]["percent"] == 50
+        assert "token" not in str(view)
+
+        # Submitting without evidence changes nothing.
+        refused = leases.submit_task(token)
+        assert refused["ok"] is False and refused["missing"]
+        assert work.get_task("demo", first["id"])["status"] == "running"
+
+        # A person redirects, pauses and resumes; the Agent confirms receipt.
+        steered = leases.control_task("demo", first["id"], "steer", note="Use the new API")
+        assert steered["lease"]["control_delivered"] is False
+        report = leases.report_progress(token, "Noted")
+        assert report["control"] == {"desired": "continue", "note": "Use the new API", "revision": 1}
+        leases.report_progress(token, "Applied", control_revision=1)
+        assert leases.task_lease("demo", first["id"])["lease"]["control_delivered"] is True
+        leases.control_task("demo", first["id"], "pause", note="Hold on")
+        assert leases.report_progress(token, "Paused")["control"]["desired"] == "pause"
+        assert leases.submit_task(token)["reason"] == "the lease is paused"
+        leases.control_task("demo", first["id"], "resume")
+        assert leases.report_progress(token, "Back")["control"]["desired"] == "continue"
+        try:
+            leases.control_task("demo", first["id"], "steer", note="late",
+                                expected_control_revision=1)
+        except LeaseConflict:
+            pass
+        else:
+            raise AssertionError("a stale control revision was accepted")
+
+        # A question parks the lease until a person answers.
+        asked = leases.ask_human(token, "Ship on Friday?", options=["yes", "no"])
+        assert asked["state"] == "waiting_human" and asked["control"]["desired"] == "wait"
+        assert "waiting" in attention.kinds()
+        assert leases.submit_task(token)["ok"] is False
+        clock.advance(3600)  # Longer than the working lease; waiting does not expire it.
+        assert leases.report_progress(token, "Still waiting")["control"]["desired"] == "wait"
+        answered = leases.answer_question("demo", first["id"], "yes",
+                                          question_id=asked["question_id"])
+        assert answered["lease"]["state"] == "active"
+        assert "resolve_waiting" in attention.kinds()
+        report = leases.report_progress(token, "Got it")
+        assert report["answer"]["text"] == "yes" and report["control"]["desired"] == "continue"
+
+        # With evidence the Task completes and its dependent becomes claimable.
+        _publish_evidence(work, first["id"])
+        done = leases.submit_task(token, "Prepared")
+        assert done["ok"] and done["task"]["status"] == "done"
+        assert done["unblocked"] == [f"kanban://demo/_work/{second['id']}"]
+        assert "completed" in attention.kinds()
+        ended = leases.report_progress(token, "after the end")
+        assert ended["ended"] and ended["control"]["desired"] == "stop"
+
+        # A lease that is not renewed expires; the Task is offered again with history.
+        held = leases.next_task("pi")["work"]
+        assert held["task"]["id"] == second["id"]
+        clock.advance(601)
+        identity.use("alice", "oc-hand-desktop")
+        again = leases.next_task("pi")["work"]
+        assert again["lease"]["attempt_no"] == 2
+        assert again["earlier_attempts"][0]["state"] == "expired"
+        identity.use("alice", "oc-hand-laptop")
+        assert leases.report_progress(held["lease"]["token"], "late")["state"] == "expired"
+
+        # Repeated expiry blocks the Task and asks a person to look.
+        clock.advance(601)
+        third = leases.next_task("pi")["work"]
+        assert third["lease"]["attempt_no"] == 3
+        clock.advance(601)
+        assert leases.next_task("pi")["work"] is None
+        assert work.get_task("demo", second["id"])["status"] == "blocked"
+        assert ("blocked", ("demo", second["id"]), "expired") in attention.calls
+        assert leases.task_lease("demo", second["id"])["timeline"][-1]["detail"]["exhausted"]
+
+        # A person stops a running lease; the Agent learns on its next call.
+        work.move_task("demo", second["id"], "todo")
+        running = leases.next_task("pi")["work"]
+        assert running["lease"]["attempt_no"] == 4
+        assert "resolve_blocked" in attention.kinds()
+        leases.control_task("demo", second["id"], "stop", note="Wrong approach")
+        stopped = leases.report_progress(running["lease"]["token"], "working")
+        assert stopped["ended"] and stopped["state"] == "revoked"
+        assert work.get_task("demo", second["id"])["status"] == "blocked"
+
+        # Releasing gives the Task back to the queue.
+        work.move_task("demo", second["id"], "todo")
+        given = leases.next_task("pi")["work"]
+        released = leases.release_task(given["lease"]["token"], "Missing credentials")
+        assert released["task_status"] in {"todo", "ready"}
+        assert work.get_task("demo", second["id"])["status"] == "ready"
+
+        # Pausing dispatch stops handing out work, per project and everywhere.
+        leases.set_dispatch_pause(True, project="demo", note="Release freeze")
+        assert leases.next_task("pi")["work"] is None
+        assert leases.dispatch_status()["projects"][0]["paused"] is True
+        leases.set_dispatch_pause(False, project="demo")
+        leases.set_dispatch_pause(True)
+        assert leases.next_task("pi")["reason"] == "paused"
+        identity.use("bob", "oc-hand-bob", founder=False)
+        try:
+            leases.set_dispatch_pause(False)
+        except PermissionError:
+            pass
+        else:
+            raise AssertionError("a non-owner resumed dispatch everywhere")
+        identity.use("alice", "oc-hand-laptop")
+        leases.set_dispatch_pause(False)
+        open_projects["demo"] = False
+        assert leases.next_task("pi")["work"] is None
+        open_projects["demo"] = True
+
+        # A Task nobody claims raises attention once it has waited long enough.
+        assert leases.sweep()["unclaimed"] == 0
+        clock.advance(1801)
+        assert leases.sweep()["unclaimed"] == 1
+        assert leases.sweep()["unclaimed"] == 0
+        final = leases.next_task("pi")["work"]
+        assert ("resolve_unclaimed", ("demo", second["id"]), None) in attention.calls
+
+        # Reachability is measured: a probe is answered by the Agent's next call.
+        identity.use("alice", "oc-hand-phone")
+        registered = leases.register_agent("workbuddy", "heartbeat", heartbeat_minutes=30)
+        assert registered["agent"]["probe_pending"] is True
+        assert registered["agent"]["state"] == "needs_reminder"
+        clock.advance(40)
+        leases.next_task("workbuddy")
+        agents = {row["agent"]: row for row in leases.dispatch_status()["agents"]}
+        assert agents["workbuddy"]["state"] == "periodic"
+        assert agents["workbuddy"]["last_wake_latency_seconds"] == 40
+        clock.advance(2 * 30 * 60 + 1)
+        agents = {row["agent"]: row for row in leases.dispatch_status()["agents"]}
+        assert agents["workbuddy"]["state"] == "needs_reminder"
+        pinged = leases.ping_agent(agents["workbuddy"]["agent_key"])
+        assert pinged["agent"]["probe_pending"] is True
+
+        # Until a deployment opts in, automatic Tasks are not handed out and no
+        # attention is raised; claiming a named Task still works.
+        dormant = WorkLeaseApplication(
+            work, repository, actor=identity.actor, clock=clock,
+            credential=identity.credential, settings=LeaseSettings(), attention=attention,
+            project_slugs=lambda: ("demo",),
+        )
+        before = len(attention.calls)
+        assert dormant.next_task("pi")["reason"] == "disabled"
+        assert dormant.sweep()["unclaimed"] == 0
+        assert dormant.dispatch_status()["projects"][0]["accepting"] is False
+        assert all(call[0].startswith("resolve_") for call in attention.calls[before:])
+
+        # A manual Task can be claimed by name and completes under the same gate.
+        identity.use("alice", "oc-hand-laptop")
+        leases.release_task(final["lease"]["token"], "Switching to the manual Task")
+        manual = work.create_task("demo", "Review by hand")["task"]
+        named = leases.claim_task("demo", manual["id"], "codex")["work"]
+        assert named["task"]["execution_mode"] == "manual"
+        _publish_evidence(work, manual["id"])
+        assert leases.submit_task(named["lease"]["token"])["task"]["status"] == "done"
+
+        # The Message projection keeps one open "available" item per project.
+        sink = Sink()
+        messages = LeaseMessages(sink)
+        assert messages.available("demo", count=2, at=clock()) is not None
+        assert messages.available("demo", count=3, at=clock()) is None
+        assert "work/claim" in sink.rows[0]["instruction"]
+        assert messages.resolve_available("demo", at=clock()) == 1
+        lease = {"lease_id": "wl_" + "a" * 32, "project": "demo", "task_id": "7",
+                 "question": {"id": "q_1", "text": "secret detail"}}
+        messages.waiting(lease, at=clock())
+        assert "secret detail" not in str(sink.rows)
+        assert messages.resolve_waiting(lease, at=clock()) == 1
+
+
+def main() -> int:
+    check()
+    print("Work leases: claim, renew, ask, control, submit, expire and reachability pass")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

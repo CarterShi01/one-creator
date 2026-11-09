@@ -1122,6 +1122,67 @@ class WorkApplication:
         self._invalidate_board_cache(slug)
         return result
 
+    # ------------------------------------------------ lease state machine
+    # The operations below serve only ``WorkLeaseApplication``. They are
+    # not part of ``WorkAPI`` and must never be mapped to a Tool or HTTP route:
+    # the lease application authenticates the holder before it calls them.
+    def authorize_lease_project(self, project: str, *, write: bool = True) -> str:
+        """Normalize *project* and require the caller's access to it."""
+
+        return self._project(project, action="update" if write else "read")
+
+    def lease_tasks(self, project: str) -> list[dict]:
+        """Active Tasks with derived ready state, without caller authorization."""
+
+        return self._project_tasks(str(project))
+
+    def lease_transition(self, project: str, task_id: str, status: str, *,
+                         expected_revision: str | None = None) -> dict:
+        """Move a Task as the lease state machine requires (never to ``done``)."""
+
+        target = "todo" if status == "ready" else str(status)
+        if target not in {"todo", "running", "blocked"}:
+            raise ValueError("a lease may move a Task to todo, running or blocked only")
+        result = self.store.move_task(
+            str(project), self._task_id(task_id), status=target,
+            expected_revision=expected_revision,
+        )
+        self._invalidate_board_cache(str(project))
+        return result
+
+    def complete_leased_task(self, project: str, task_id: str, *,
+                             expected_revision: str | None = None) -> dict:
+        """Finish a Task for its lease holder after the server-owned evidence gate.
+
+        An automatic Task has no approving person in the loop, so its published
+        findings and acceptance evidence are the whole gate.  A manual Task
+        keeps the ordinary completion rule of ``move_task``.
+        """
+
+        slug = self._project(project, action="update")
+        selected = self._require_task(slug, task_id)
+        decision = self.completion_decision(slug, str(selected["id"]))
+        if not decision["allowed"]:
+            raise ValueError(
+                "Task completion evidence is incomplete: " + ", ".join(decision["missing"])
+            )
+        if (selected.get("execution") or {}).get("mode") != "automatic":
+            moved = self.move_task(slug, str(selected["id"]), "done",
+                                   expected_revision=expected_revision)
+            return {**moved, "completion": decision}
+        current = next(
+            row for row in self._with_ready(self.store.list_tasks(slug))
+            if row["id"] == selected["id"]
+        )
+        if current.get("status") not in {"ready", "running"}:
+            raise ValueError("task dependencies are not complete")
+        moved = self.store.move_task(
+            slug, self._task_id(task_id), status="done",
+            expected_revision=expected_revision,
+        )
+        self._invalidate_board_cache(slug)
+        return {**moved, "completion": decision}
+
     def add_dependency(self, project: str, task_id: str, depends_on: str) -> dict:
         slug = self._project(project, action="update")
         child = self._require_task(slug, task_id)

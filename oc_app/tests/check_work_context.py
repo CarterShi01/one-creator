@@ -58,6 +58,7 @@ async def check() -> None:
         work = await api.open("work")
         assert {role["ref"] for role in work["roles"]} == {
             "work/planning", "work/task-execution", "work/root-task-execution",
+            "work/claim",
         }
         assert "Task context body" not in str(work)
         execution = await api.open("work/task-execution")

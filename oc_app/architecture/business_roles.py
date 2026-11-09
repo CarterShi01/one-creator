@@ -48,7 +48,7 @@ BUSINESS_DOMAINS = (
         "work",
         "Work",
         "Own Project Tasks, their lifecycle, and the single business dependency DAG.",
-        "OC Work is authoritative; Ready is derived and OC stores no shadow Task, claim, lease, or execution state.",
+        "OC Work is authoritative; Ready is derived, and one exclusive lease per Task decides which Agent may run it.",
         "work/task-graph",
     ),
     BusinessDomainSpec(

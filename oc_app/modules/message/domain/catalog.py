@@ -26,6 +26,21 @@ MESSAGE_TYPES: dict[str, MessageDefinition] = {
     "automation.dispatch.unroutable": MessageDefinition(
         "automation.prefect", "action_required", "high", "source",
     ),
+    "work.dispatch.available": MessageDefinition(
+        "work.dispatch", "update", "normal", "source",
+    ),
+    "work.dispatch.unclaimed": MessageDefinition(
+        "work.dispatch", "action_required", "high", "source",
+    ),
+    "work.lease.waiting": MessageDefinition(
+        "work.dispatch", "action_required", "urgent", "source",
+    ),
+    "work.lease.blocked": MessageDefinition(
+        "work.dispatch", "action_required", "high", "source",
+    ),
+    "work.lease.completed": MessageDefinition(
+        "work.dispatch", "update", "normal", "acknowledge",
+    ),
     "project.knowledge-promotion.pending": MessageDefinition(
         "project.knowledge-promotion", "action_required", "high", "source",
     ),

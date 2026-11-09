@@ -1,5 +1,5 @@
 {
-  "content_digest": "sha256:519ed8bdf09f4c1ef51a0f56e1ed9fb2971f1d108ea0c77aaf34432894cfdcc5",
+  "content_digest": "sha256:9cc72cd57081ecdf34e65b8f70e24c3063fbf6529d95a58aaeb368cb93f1e8f2",
   "schema": "oc.mcp-role-map/2",
   "surfaces": [
     {
@@ -12,11 +12,11 @@
           "name": "one-creator",
           "view": "model"
         },
-        "content_digest": "sha256:e8ad59335fc6c0439f74e710fe0b81e5dcff9f34653ebfd00140b84570833c63",
+        "content_digest": "sha256:cd493622201aec545e9b005fd037dbe59998884b671df31a3fa281c5b33fb9c7",
         "counts": {
-          "role": 78,
+          "role": 79,
           "skill": 65,
-          "tool": 328
+          "tool": 341
         },
         "nodes": [
           {
@@ -2692,6 +2692,11 @@
                 "slot": "child"
               },
               {
+                "kind": "role",
+                "ref": "work/claim",
+                "slot": "child"
+              },
+              {
                 "kind": "tool",
                 "ref": "work/list-tasks",
                 "slot": "tool"
@@ -2754,6 +2759,36 @@
               {
                 "kind": "tool",
                 "ref": "work/task-attempts",
+                "slot": "tool"
+              },
+              {
+                "kind": "tool",
+                "ref": "work/task-lease",
+                "slot": "tool"
+              },
+              {
+                "kind": "tool",
+                "ref": "work/control-task",
+                "slot": "tool"
+              },
+              {
+                "kind": "tool",
+                "ref": "work/answer-task-question",
+                "slot": "tool"
+              },
+              {
+                "kind": "tool",
+                "ref": "work/dispatch-status",
+                "slot": "tool"
+              },
+              {
+                "kind": "tool",
+                "ref": "work/set-dispatch-pause",
+                "slot": "tool"
+              },
+              {
+                "kind": "tool",
+                "ref": "work/ping-agent",
                 "slot": "tool"
               }
             ],
@@ -4354,12 +4389,403 @@
           },
           {
             "dependents": [],
+            "description": "Claim, report on and submit one Task under an exclusive lease.",
+            "extensions": {},
+            "kind": "role",
+            "members": [
+              {
+                "kind": "tool",
+                "ref": "work/claim/register-agent",
+                "slot": "tool"
+              },
+              {
+                "kind": "tool",
+                "ref": "work/claim/next-task",
+                "slot": "tool"
+              },
+              {
+                "kind": "tool",
+                "ref": "work/claim/claim-task",
+                "slot": "tool"
+              },
+              {
+                "kind": "tool",
+                "ref": "work/claim/report-progress",
+                "slot": "tool"
+              },
+              {
+                "kind": "tool",
+                "ref": "work/claim/ask-human",
+                "slot": "tool"
+              },
+              {
+                "kind": "tool",
+                "ref": "work/claim/submit-task",
+                "slot": "tool"
+              },
+              {
+                "kind": "tool",
+                "ref": "work/claim/release-task",
+                "slot": "tool"
+              }
+            ],
+            "name": "claim",
+            "ordinal": 3,
+            "parent_ref": "work",
+            "plane": "model",
+            "presentation": null,
+            "ref": "work/claim",
+            "role": {
+              "authored_instructions": "Use this Role when OC work is waiting for an Agent. Call next-task with your agent id (for example claude, codex, workbuddy); it returns either one Task with a lease, or the reason nothing is offered and when to ask again. The lease token proves you hold the Task: pass it to every later call and never show it to anyone. Follow the `instructions` returned with the Task: work in the execution Role it names, call report-progress at the stated interval, and obey `control` in every answer: continue, pause, wait or stop. Ask a person with ask-human instead of guessing. Finish with submit-task; it succeeds only after findings and acceptance evidence are published. If you cannot continue, call release-task. Do not change the Task's lifecycle column yourself and do not work on a Task you do not hold.",
+              "effective_instructions": "Use this Role when OC work is waiting for an Agent. Call next-task with your agent id (for example claude, codex, workbuddy); it returns either one Task with a lease, or the reason nothing is offered and when to ask again. The lease token proves you hold the Task: pass it to every later call and never show it to anyone. Follow the `instructions` returned with the Task: work in the execution Role it names, call report-progress at the stated interval, and obey `control` in every answer: continue, pause, wait or stop. Ask a person with ask-human instead of guessing. Finish with submit-task; it succeeds only after findings and acceptance evidence are published. If you cannot continue, call release-task. Do not change the Task's lifecycle column yourself and do not work on a Task you do not hold.",
+              "post_process_ref": null,
+              "pre_process_ref": null
+            },
+            "skill": null,
+            "tool": null,
+            "uses": []
+          },
+          {
+            "dependents": [],
+            "description": "Declare this Agent's kind and how it learns of waiting work; starts a reachability check.",
+            "extensions": {},
+            "kind": "tool",
+            "members": [],
+            "name": "register-agent",
+            "ordinal": 0,
+            "parent_ref": "work/claim",
+            "plane": "model",
+            "presentation": null,
+            "ref": "work/claim/register-agent",
+            "role": null,
+            "skill": null,
+            "tool": {
+              "execution_available": true,
+              "input_schema": {
+                "properties": {
+                  "agent": {
+                    "type": "string"
+                  },
+                  "detail": {
+                    "default": "",
+                    "type": "string"
+                  },
+                  "heartbeat_minutes": {
+                    "anyOf": [
+                      {
+                        "type": "integer"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "default": null
+                  },
+                  "wake": {
+                    "default": "human",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "agent"
+                ],
+                "type": "object"
+              },
+              "read_only": false
+            },
+            "uses": []
+          },
+          {
+            "dependents": [],
+            "description": "Claim the next automatic Task this Agent may run, or learn why none is offered.",
+            "extensions": {},
+            "kind": "tool",
+            "members": [],
+            "name": "next-task",
+            "ordinal": 1,
+            "parent_ref": "work/claim",
+            "plane": "model",
+            "presentation": null,
+            "ref": "work/claim/next-task",
+            "role": null,
+            "skill": null,
+            "tool": {
+              "execution_available": true,
+              "input_schema": {
+                "properties": {
+                  "agent": {
+                    "type": "string"
+                  },
+                  "heartbeat_minutes": {
+                    "anyOf": [
+                      {
+                        "type": "integer"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "default": null
+                  },
+                  "project": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "default": null
+                  },
+                  "wake": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "default": null
+                  }
+                },
+                "required": [
+                  "agent"
+                ],
+                "type": "object"
+              },
+              "read_only": false
+            },
+            "uses": []
+          },
+          {
+            "dependents": [],
+            "description": "Claim one named ready Task, automatic or manual.",
+            "extensions": {},
+            "kind": "tool",
+            "members": [],
+            "name": "claim-task",
+            "ordinal": 2,
+            "parent_ref": "work/claim",
+            "plane": "model",
+            "presentation": null,
+            "ref": "work/claim/claim-task",
+            "role": null,
+            "skill": null,
+            "tool": {
+              "execution_available": true,
+              "input_schema": {
+                "properties": {
+                  "agent": {
+                    "type": "string"
+                  },
+                  "project": {
+                    "type": "string"
+                  },
+                  "task_id": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "project",
+                  "task_id",
+                  "agent"
+                ],
+                "type": "object"
+              },
+              "read_only": false
+            },
+            "uses": []
+          },
+          {
+            "dependents": [],
+            "description": "Report one sentence of progress, extend the lease and receive the current instruction.",
+            "extensions": {},
+            "kind": "tool",
+            "members": [],
+            "name": "report-progress",
+            "ordinal": 3,
+            "parent_ref": "work/claim",
+            "plane": "model",
+            "presentation": null,
+            "ref": "work/claim/report-progress",
+            "role": null,
+            "skill": null,
+            "tool": {
+              "execution_available": true,
+              "input_schema": {
+                "properties": {
+                  "control_revision": {
+                    "anyOf": [
+                      {
+                        "type": "integer"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "default": null
+                  },
+                  "lease": {
+                    "type": "string"
+                  },
+                  "percent": {
+                    "anyOf": [
+                      {
+                        "type": "integer"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "default": null
+                  },
+                  "summary": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "lease",
+                  "summary"
+                ],
+                "type": "object"
+              },
+              "read_only": false
+            },
+            "uses": []
+          },
+          {
+            "dependents": [],
+            "description": "Ask the person a question or for approval and wait for the answer.",
+            "extensions": {},
+            "kind": "tool",
+            "members": [],
+            "name": "ask-human",
+            "ordinal": 4,
+            "parent_ref": "work/claim",
+            "plane": "model",
+            "presentation": null,
+            "ref": "work/claim/ask-human",
+            "role": null,
+            "skill": null,
+            "tool": {
+              "execution_available": true,
+              "input_schema": {
+                "properties": {
+                  "lease": {
+                    "type": "string"
+                  },
+                  "options": {
+                    "anyOf": [
+                      {
+                        "items": {
+                          "type": "string"
+                        },
+                        "type": "array"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "default": null
+                  },
+                  "question": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "lease",
+                  "question"
+                ],
+                "type": "object"
+              },
+              "read_only": false
+            },
+            "uses": []
+          },
+          {
+            "dependents": [],
+            "description": "Finish the held Task once findings and acceptance evidence are published.",
+            "extensions": {},
+            "kind": "tool",
+            "members": [],
+            "name": "submit-task",
+            "ordinal": 5,
+            "parent_ref": "work/claim",
+            "plane": "model",
+            "presentation": null,
+            "ref": "work/claim/submit-task",
+            "role": null,
+            "skill": null,
+            "tool": {
+              "execution_available": true,
+              "input_schema": {
+                "properties": {
+                  "lease": {
+                    "type": "string"
+                  },
+                  "summary": {
+                    "default": "",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "lease"
+                ],
+                "type": "object"
+              },
+              "read_only": false
+            },
+            "uses": []
+          },
+          {
+            "dependents": [],
+            "description": "Give the held Task back with a reason; blocked keeps it off the queue.",
+            "extensions": {},
+            "kind": "tool",
+            "members": [],
+            "name": "release-task",
+            "ordinal": 6,
+            "parent_ref": "work/claim",
+            "plane": "model",
+            "presentation": null,
+            "ref": "work/claim/release-task",
+            "role": null,
+            "skill": null,
+            "tool": {
+              "execution_available": true,
+              "input_schema": {
+                "properties": {
+                  "blocked": {
+                    "default": false,
+                    "type": "boolean"
+                  },
+                  "lease": {
+                    "type": "string"
+                  },
+                  "reason": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "lease",
+                  "reason"
+                ],
+                "type": "object"
+              },
+              "read_only": false
+            },
+            "uses": []
+          },
+          {
+            "dependents": [],
             "description": "List Tasks on one Project board.",
             "extensions": {},
             "kind": "tool",
             "members": [],
             "name": "list-tasks",
-            "ordinal": 3,
+            "ordinal": 4,
             "parent_ref": "work",
             "plane": "model",
             "presentation": null,
@@ -4398,7 +4824,7 @@
             "kind": "tool",
             "members": [],
             "name": "get-task",
-            "ordinal": 4,
+            "ordinal": 5,
             "parent_ref": "work",
             "plane": "model",
             "presentation": null,
@@ -4433,7 +4859,7 @@
             "kind": "tool",
             "members": [],
             "name": "ready-tasks",
-            "ordinal": 5,
+            "ordinal": 6,
             "parent_ref": "work",
             "plane": "model",
             "presentation": null,
@@ -4470,7 +4896,7 @@
             "kind": "tool",
             "members": [],
             "name": "task-graph",
-            "ordinal": 6,
+            "ordinal": 7,
             "parent_ref": "work",
             "plane": "model",
             "presentation": null,
@@ -4516,7 +4942,7 @@
             "kind": "tool",
             "members": [],
             "name": "create-task",
-            "ordinal": 7,
+            "ordinal": 8,
             "parent_ref": "work",
             "plane": "model",
             "presentation": null,
@@ -4658,7 +5084,7 @@
             "kind": "tool",
             "members": [],
             "name": "update-task",
-            "ordinal": 8,
+            "ordinal": 9,
             "parent_ref": "work",
             "plane": "model",
             "presentation": null,
@@ -4760,7 +5186,7 @@
             "kind": "tool",
             "members": [],
             "name": "move-task",
-            "ordinal": 9,
+            "ordinal": 10,
             "parent_ref": "work",
             "plane": "model",
             "presentation": null,
@@ -4810,7 +5236,7 @@
             "kind": "tool",
             "members": [],
             "name": "add-dependency",
-            "ordinal": 10,
+            "ordinal": 11,
             "parent_ref": "work",
             "plane": "model",
             "presentation": null,
@@ -4849,7 +5275,7 @@
             "kind": "tool",
             "members": [],
             "name": "remove-dependency",
-            "ordinal": 11,
+            "ordinal": 12,
             "parent_ref": "work",
             "plane": "model",
             "presentation": null,
@@ -4888,7 +5314,7 @@
             "kind": "tool",
             "members": [],
             "name": "archive-task",
-            "ordinal": 12,
+            "ordinal": 13,
             "parent_ref": "work",
             "plane": "model",
             "presentation": null,
@@ -4923,7 +5349,7 @@
             "kind": "tool",
             "members": [],
             "name": "add-comment",
-            "ordinal": 13,
+            "ordinal": 14,
             "parent_ref": "work",
             "plane": "model",
             "presentation": null,
@@ -4962,7 +5388,7 @@
             "kind": "tool",
             "members": [],
             "name": "list-comments",
-            "ordinal": 14,
+            "ordinal": 15,
             "parent_ref": "work",
             "plane": "model",
             "presentation": null,
@@ -4997,7 +5423,7 @@
             "kind": "tool",
             "members": [],
             "name": "task-attempts",
-            "ordinal": 15,
+            "ordinal": 16,
             "parent_ref": "work",
             "plane": "model",
             "presentation": null,
@@ -5026,6 +5452,262 @@
                 "type": "object"
               },
               "read_only": true
+            },
+            "uses": []
+          },
+          {
+            "dependents": [],
+            "description": "Read who holds a Task, its earlier attempts and its progress timeline.",
+            "extensions": {},
+            "kind": "tool",
+            "members": [],
+            "name": "task-lease",
+            "ordinal": 17,
+            "parent_ref": "work",
+            "plane": "model",
+            "presentation": null,
+            "ref": "work/task-lease",
+            "role": null,
+            "skill": null,
+            "tool": {
+              "execution_available": true,
+              "input_schema": {
+                "properties": {
+                  "limit": {
+                    "default": 100,
+                    "type": "integer"
+                  },
+                  "project": {
+                    "type": "string"
+                  },
+                  "task_id": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "project",
+                  "task_id"
+                ],
+                "type": "object"
+              },
+              "read_only": true
+            },
+            "uses": []
+          },
+          {
+            "dependents": [],
+            "description": "Stop, pause, resume or steer the Agent that holds a Task.",
+            "extensions": {},
+            "kind": "tool",
+            "members": [],
+            "name": "control-task",
+            "ordinal": 18,
+            "parent_ref": "work",
+            "plane": "model",
+            "presentation": null,
+            "ref": "work/control-task",
+            "role": null,
+            "skill": null,
+            "tool": {
+              "execution_available": true,
+              "input_schema": {
+                "properties": {
+                  "action": {
+                    "type": "string"
+                  },
+                  "expected_control_revision": {
+                    "anyOf": [
+                      {
+                        "type": "integer"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "default": null
+                  },
+                  "note": {
+                    "default": "",
+                    "type": "string"
+                  },
+                  "project": {
+                    "type": "string"
+                  },
+                  "task_id": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "project",
+                  "task_id",
+                  "action"
+                ],
+                "type": "object"
+              },
+              "read_only": false
+            },
+            "uses": []
+          },
+          {
+            "dependents": [],
+            "description": "Answer the open question of the Agent that holds a Task.",
+            "extensions": {},
+            "kind": "tool",
+            "members": [],
+            "name": "answer-task-question",
+            "ordinal": 19,
+            "parent_ref": "work",
+            "plane": "model",
+            "presentation": null,
+            "ref": "work/answer-task-question",
+            "role": null,
+            "skill": null,
+            "tool": {
+              "execution_available": true,
+              "input_schema": {
+                "properties": {
+                  "answer": {
+                    "type": "string"
+                  },
+                  "project": {
+                    "type": "string"
+                  },
+                  "question_id": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "default": null
+                  },
+                  "task_id": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "project",
+                  "task_id",
+                  "answer"
+                ],
+                "type": "object"
+              },
+              "read_only": false
+            },
+            "uses": []
+          },
+          {
+            "dependents": [],
+            "description": "See paused scopes, held and waiting Tasks, and how reachable each Agent is.",
+            "extensions": {},
+            "kind": "tool",
+            "members": [],
+            "name": "dispatch-status",
+            "ordinal": 20,
+            "parent_ref": "work",
+            "plane": "model",
+            "presentation": null,
+            "ref": "work/dispatch-status",
+            "role": null,
+            "skill": null,
+            "tool": {
+              "execution_available": true,
+              "input_schema": {
+                "properties": {
+                  "project": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "default": null
+                  }
+                },
+                "type": "object"
+              },
+              "read_only": true
+            },
+            "uses": []
+          },
+          {
+            "dependents": [],
+            "description": "Pause or resume handing Tasks to Agents, for one project or everywhere.",
+            "extensions": {},
+            "kind": "tool",
+            "members": [],
+            "name": "set-dispatch-pause",
+            "ordinal": 21,
+            "parent_ref": "work",
+            "plane": "model",
+            "presentation": null,
+            "ref": "work/set-dispatch-pause",
+            "role": null,
+            "skill": null,
+            "tool": {
+              "execution_available": true,
+              "input_schema": {
+                "properties": {
+                  "note": {
+                    "default": "",
+                    "type": "string"
+                  },
+                  "paused": {
+                    "type": "boolean"
+                  },
+                  "project": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "default": null
+                  }
+                },
+                "required": [
+                  "paused"
+                ],
+                "type": "object"
+              },
+              "read_only": false
+            },
+            "uses": []
+          },
+          {
+            "dependents": [],
+            "description": "Start a reachability check; the Agent's next call answers it.",
+            "extensions": {},
+            "kind": "tool",
+            "members": [],
+            "name": "ping-agent",
+            "ordinal": 22,
+            "parent_ref": "work",
+            "plane": "model",
+            "presentation": null,
+            "ref": "work/ping-agent",
+            "role": null,
+            "skill": null,
+            "tool": {
+              "execution_available": true,
+              "input_schema": {
+                "properties": {
+                  "agent_key": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "agent_key"
+                ],
+                "type": "object"
+              },
+              "read_only": false
             },
             "uses": []
           },
@@ -19818,7 +20500,7 @@
           "name": "one-creator-architecture",
           "view": "model"
         },
-        "content_digest": "sha256:2c2c84129a8d7c030ae6947443e53dd743c7bc40ab2b54106b944567a5ce29e8",
+        "content_digest": "sha256:930f8a0b7c81027db8b3bccf0e5c552ae96299bccdb5f7f518d7818482b765ed",
         "counts": {
           "role": 22,
           "skill": 1,
@@ -20715,8 +21397,8 @@
             "presentation": null,
             "ref": "one-creator-business/work",
             "role": {
-              "authored_instructions": "Runtime owner: Work. OC Work is authoritative; Ready is derived and OC stores no shadow Task, claim, lease, or execution state. Representative Runtime capability: `work/task-graph`. This Architecture node is context only: it has no Binding and cannot invoke the Runtime capability. Execution requires a separate authorized Runtime MCP session.",
-              "effective_instructions": "Runtime owner: Work. OC Work is authoritative; Ready is derived and OC stores no shadow Task, claim, lease, or execution state. Representative Runtime capability: `work/task-graph`. This Architecture node is context only: it has no Binding and cannot invoke the Runtime capability. Execution requires a separate authorized Runtime MCP session.",
+              "authored_instructions": "Runtime owner: Work. OC Work is authoritative; Ready is derived, and one exclusive lease per Task decides which Agent may run it. Representative Runtime capability: `work/task-graph`. This Architecture node is context only: it has no Binding and cannot invoke the Runtime capability. Execution requires a separate authorized Runtime MCP session.",
+              "effective_instructions": "Runtime owner: Work. OC Work is authoritative; Ready is derived, and one exclusive lease per Task decides which Agent may run it. Representative Runtime capability: `work/task-graph`. This Architecture node is context only: it has no Binding and cannot invoke the Runtime capability. Execution requires a separate authorized Runtime MCP session.",
               "post_process_ref": null,
               "pre_process_ref": null
             },

@@ -30,7 +30,7 @@ ROUTING_DESCRIPTIONS = {
     "resident": "管理持久 Agent 提供的无人值守工作和外部服务连接。",
 }
 
-EXPECTED_COUNTS = {"role": 78, "skill": 65, "tool": 328}
+EXPECTED_COUNTS = {"role": 79, "skill": 65, "tool": 341}
 RETIRED_PASSWORD_TOOLS = frozenset({
     "account/authenticate-account",
     "account/invite-account",

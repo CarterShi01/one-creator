@@ -65,6 +65,16 @@ facts:
     cas/idempotency: Task revision CAS and caller idempotency key
     projection: Task list, detail, Ready set and dependency graph
     recovery: Instance backup (Object DB) and graph validation
+  - fact: task-execution-lease
+    owner_module: work
+    authority_kind: oc-authority
+    authority_location: storage://oc.object-db#work_task_lease (with work_task_lease_event, work_task_offer, work_dispatch_control, work_agent_presence)
+    writer: work lease application through the Object DB lease repository
+    readers: [cockpit-read-models]
+    transaction: one lease row write; UNIQUE(task_id, is_open) admits one live lease per Task
+    cas/idempotency: lease revision CAS, hash-only holder token and holder-acknowledged control revision
+    projection: Task lease view, progress timeline, dispatch status and Agent reachability
+    recovery: Instance backup (Object DB); an unrenewed lease expires and the Task is offered again
   - fact: task-context-execution-documents
     owner_module: project
     authority_kind: oc-authority

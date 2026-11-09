@@ -29,6 +29,7 @@ _PINS = {
     "project-intent": "ff72b23a660f3e86062c1ac01d7a168081908605f5124f7e350806f20de2d316",
     "reconciliation": "a5b32285ac4b526338e7ad96f090e1a8c3d6f79c1415f55f28af9001aea02852",
     "work": "34d270e57d9a678480b8d70a4a9596b29ac99261acba197063751e95e0b64f87",
+    "work/claim": "8ac766aa7fabbbae2c38c54e10ec091112c50b5dc940b15fa7c6927b9b948aae",
     "work/planning": "90d6ab3a513250c7870be296fe6843c9cb930be9213a1120b8ef59b9791a51db",
     "work/planning/plan-work": "6deff9eb113b116eb7a48db60bf21a91e7e19fe861146278a57b23242a1e9b5b",
     "work/planning/frame-outcome": "00193d147e12eb8785173c6a8c6a4706ab1aef5b011de8fc30c563fa9dcda486",
@@ -187,6 +188,13 @@ _NAVIGATION = {
         ("Enter `planning` to", "planning", "work/planning"),
         ("enter task-execution or", "task-execution", "work/task-execution"),
         ("or root-task-execution from", "root-task-execution", "work/root-task-execution"),
+    ),
+    "work/claim": (
+        ("Call next-task with", "next-task", "work/claim/next-task"),
+        ("call report-progress at", "report-progress", "work/claim/report-progress"),
+        ("with ask-human instead", "ask-human", "work/claim/ask-human"),
+        ("Finish with submit-task;", "submit-task", "work/claim/submit-task"),
+        ("call release-task.", "release-task", "work/claim/release-task"),
     ),
     "work/planning": (
         ("until commit-plan.", "commit-plan", "work/planning/commit-plan"),

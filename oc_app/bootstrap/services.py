@@ -40,8 +40,14 @@ from ..modules.account.adapters.sql_store import AccountStore
 from ..modules.authorization.adapters import AccountPrincipalDirectory, SqlAuthorizationRepository
 from ..modules.authorization.application import AuthorizationService
 from ..modules.authorization.domain.model import AccessRequest, ResourceScope
-from ..modules.work.adapters import ObjectDbPlanReceiptRepository, ObjectDbWorkStore
-from ..modules.work.application import WorkActor, WorkApplication
+from ..modules.work.adapters import (
+    ObjectDbLeaseRepository, ObjectDbPlanReceiptRepository, ObjectDbWorkStore,
+)
+from ..modules.work.application import (
+    LeaseMessages, WorkActor, WorkApplication, WorkLeaseApplication,
+)
+from ..modules.work.application.lease_messages import PRODUCER_ID as WORK_DISPATCH_PRODUCER
+from ..modules.work.policies import LeaseSettings
 from ..modules.team.adapters import (
     ContextureProfileCatalog, ExpertComposeTeamWriter, ExpertNetProfileCatalog,
     JsonDraftRepository,
@@ -629,6 +635,25 @@ class ApplicationServices:
             self.hands_provider, hands=self.hands_api,
             runtime_center=self.runtime_center_api, clock=self.clock,
         )
+        self.work_lease_repository = ObjectDbLeaseRepository(factory=self.relational)
+        self.work_lease_api = WorkLeaseApplication(
+            self.work_api, self.work_lease_repository,
+            actor=lambda: WorkActor(
+                principal_id=self.caller().principal_id,
+                founder=self.caller().founder,
+                allowed_projects=self.caller().allowed_projects,
+            ),
+            clock=self.clock,
+            credential=self._credential_facts,
+            settings=LeaseSettings.from_environment(),
+            attention=LeaseMessages(BoundMessageSink(
+                self.message_api, WORK_DISPATCH_PRODUCER,
+                configured_message_recipient_ref, self.clock,
+            )),
+            agent_aliases=self._agent_kind_aliases,
+            project_slugs=lambda: tuple(row.slug for row in self.project_repository.projects()),
+            audit=self._audit_work_lease,
+        )
         self.plan_api = PlanAccess.from_environment()
         self.instance_address_api = InstanceAddress.from_environment(actor=self._human_caller)
         schedule_provider = UnavailableScheduleProvider()
@@ -804,6 +829,48 @@ class ApplicationServices:
             "target_refs": [event["target_ref"]],
             "outcome": "applied",
             "evidence_refs": [f"oc-app://automation-control/revision/{event['revision']}"],
+        })
+
+    @staticmethod
+    def _credential_facts() -> dict:
+        """Which credential is calling, so two Agents of one person stay distinct."""
+
+        principal = current_principal()
+        if principal is None:
+            return {}
+        claims = principal.claims if isinstance(principal.claims, dict) else {}
+        return {
+            "client_id": str(principal.client_id or ""),
+            "label": str(claims.get("hand") or principal.client_id or ""),
+        }
+
+    @staticmethod
+    def _agent_kind_aliases(agent: str) -> frozenset[str]:
+        """Every id the adapter catalog gives the same Agent kind."""
+
+        from hands.adapters.catalog import adapters
+
+        for row in adapters():
+            identifiers = frozenset({row.id, row.name, *row.aliases})
+            if agent in identifiers:
+                return identifiers
+        return frozenset()
+
+    def _audit_work_lease(self, event: dict) -> object:
+        canonical = json.dumps(event, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
+        receipt_id = "work-lease:" + hashlib.sha256(canonical.encode()).hexdigest()[:32]
+        target = (
+            f"kanban://{event['project']}/_work/{event['task_id']}"
+            if event.get("task_id") else "cockpit://work/dispatch"
+        )
+        return self.audit_api.append({
+            "receipt_id": receipt_id,
+            "type": "change",
+            "timestamp": event["occurred_at"],
+            "actor": event["actor"],
+            "target_refs": [target],
+            "outcome": "applied",
+            "evidence_refs": [f"oc-app://work-lease/{event['action']}"],
         })
 
     def _audit_message(self, event: dict) -> object:

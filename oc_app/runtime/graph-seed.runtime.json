@@ -353,6 +353,38 @@
    "oc.rt.node.26387d7f4134de49067e"
   ],
   [
+   "work/claim",
+   "oc.rt.node.fcd154ef3066d78fdd2f"
+  ],
+  [
+   "work/claim/register-agent",
+   "oc.rt.node.1171122ef0fc80d0ae04"
+  ],
+  [
+   "work/claim/next-task",
+   "oc.rt.node.af1191346d3911cf0bd0"
+  ],
+  [
+   "work/claim/claim-task",
+   "oc.rt.node.d9d0ddc5de849832fa0b"
+  ],
+  [
+   "work/claim/report-progress",
+   "oc.rt.node.1b6b19618178e86da691"
+  ],
+  [
+   "work/claim/ask-human",
+   "oc.rt.node.3aa07da5de5c462d0ea4"
+  ],
+  [
+   "work/claim/submit-task",
+   "oc.rt.node.849fa6cac9d7eefeb241"
+  ],
+  [
+   "work/claim/release-task",
+   "oc.rt.node.0b7bc1f92678f7c072ab"
+  ],
+  [
    "work/list-tasks",
    "oc.rt.node.2c642daac21ef259cfe0"
   ],
@@ -403,6 +435,30 @@
   [
    "work/task-attempts",
    "oc.rt.node.01b8b3098002fe124447"
+  ],
+  [
+   "work/task-lease",
+   "oc.rt.node.d81b0fc888cce22eb986"
+  ],
+  [
+   "work/control-task",
+   "oc.rt.node.bff4ff26ed4bbb002509"
+  ],
+  [
+   "work/answer-task-question",
+   "oc.rt.node.58aff19804c4de2d738b"
+  ],
+  [
+   "work/dispatch-status",
+   "oc.rt.node.6887bdc3af2f1cc56f0f"
+  ],
+  [
+   "work/set-dispatch-pause",
+   "oc.rt.node.7310867df08450bc452e"
+  ],
+  [
+   "work/ping-agent",
+   "oc.rt.node.a98a7ef08ef901c92040"
   ],
   [
    "hands",

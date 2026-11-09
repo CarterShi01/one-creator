@@ -56,7 +56,24 @@ NEW_FIXTURE_IDS = {
     "team/architect/threat-modeling": "review-fixture-added-threat-model",
     "team/security/secret-scan": "review-fixture-added-secret-scan",
 }
+# Roles added after the committed baseline (their bodies are pinned in _PINS).
+NEW_ROLE_FIXTURE_IDS = {
+    "work/claim": "review-fixture-added-work-claim",
+}
 NEW_TOOL_FIXTURE_IDS = {
+    "work/task-lease": "review-fixture-lease-read",
+    "work/control-task": "review-fixture-lease-control",
+    "work/answer-task-question": "review-fixture-lease-answer",
+    "work/dispatch-status": "review-fixture-dispatch-status",
+    "work/set-dispatch-pause": "review-fixture-dispatch-pause",
+    "work/ping-agent": "review-fixture-agent-ping",
+    "work/claim/register-agent": "review-fixture-claim-register",
+    "work/claim/next-task": "review-fixture-claim-next",
+    "work/claim/claim-task": "review-fixture-claim-named",
+    "work/claim/report-progress": "review-fixture-claim-report",
+    "work/claim/ask-human": "review-fixture-claim-ask",
+    "work/claim/submit-task": "review-fixture-claim-submit",
+    "work/claim/release-task": "review-fixture-claim-release",
     "team/ops/govern/review-draft-graph": "review-fixture-authoring-review",
     "team/ops/govern/dispatch-draft-graph": "review-fixture-authoring-dispatch",
     "team/ops/govern/draft-graph-status": "review-fixture-authoring-status",
@@ -93,6 +110,7 @@ def cold_runtime(*, storage_root=None, gateway=None, plan_lease_refresher=None, 
         for ordinal, row in enumerate(original["index"])
     }
     identities.update(NEW_FIXTURE_IDS)
+    identities.update(NEW_ROLE_FIXTURE_IDS)
     identities.update(NEW_TOOL_FIXTURE_IDS)
     manifest = SeedManifest(
         "runtime", "oc.runtime.semantic-review-fixture", compiled.name,
@@ -154,16 +172,20 @@ def cold_shadow(compiled, manifest, catalog, reviews, *, observed_effects=None):
 
 
 class RuntimeInstructionReviewTests(unittest.TestCase):
-    def test_all_143_programs_pinned_and_original_140_bodies_and_ids_unchanged(self):
+    def test_all_144_programs_pinned_and_original_140_bodies_and_ids_unchanged(self):
         compiled, manifest, _ = cold_runtime()
         inventory = review_inventory(compiled, manifest)
         nodes = {ref: node for ref, node in compiled.index.walk() if isinstance(node, (Role, Skill))}
         snapshot = json.loads(INVENTORY.read_text())
-        self.assertEqual(len(nodes), 143)
-        self.assertEqual(len(inventory.source_digests), 143)
-        self.assertEqual(len(inventory.reviews), 143)
+        self.assertEqual(len(nodes), 144)
+        self.assertEqual(len(inventory.source_digests), 144)
+        self.assertEqual(len(inventory.reviews), 144)
         self.assertEqual(set(nodes), set(_PINS))
-        self.assertEqual(set(nodes) - {row["ref"] for row in snapshot["programs"]}, set(NEW_FIXTURE_IDS))
+        self.assertEqual(set(nodes) - {row["ref"] for row in snapshot["programs"]},
+                         set(NEW_FIXTURE_IDS) | set(NEW_ROLE_FIXTURE_IDS))
+        for ref in NEW_ROLE_FIXTURE_IDS:
+            self.assertIsInstance(nodes[ref], Role)
+            self.assertEqual(hashlib.sha256(nodes[ref].instructions.encode()).hexdigest(), _PINS[ref])
         ids = dict(manifest.node_ids)
         for ordinal, row in enumerate(snapshot["index"]):
             self.assertEqual(ids[row["ref"]], f"review-fixture-node-{ordinal}")
@@ -191,10 +213,10 @@ class RuntimeInstructionReviewTests(unittest.TestCase):
         self.assertTrue(all(count == 0 for count in effects.values()))
         identities = dict(manifest.node_ids)
         self.assertEqual(result.pending_instruction_reviews, ())
-        self.assertEqual(len(result.lowered.literal_inventory), 143)
+        self.assertEqual(len(result.lowered.literal_inventory), 144)
         self.assertTrue(all(row.status == "unreviewed" for row in result.lowered.literal_inventory))
-        self.assertEqual(len(result.plan.definition.nodes), 471)
-        self.assertEqual(len(bridge.execution), 328)
+        self.assertEqual(len(result.plan.definition.nodes), 485)
+        self.assertEqual(len(bridge.execution), 341)
         self.assertEqual(result.plan.definition.as_json()["presentations"]["default_locale"], "zh-CN")
         self.assertEqual(bridge.contracts.locale, "zh-CN")
         for ref, node in compiled.index.walk():
@@ -231,7 +253,7 @@ class RuntimeInstructionReviewTests(unittest.TestCase):
             self.assertEqual(hashlib.sha256(node.instructions.encode()).hexdigest(), _PINS[ref])
         inventory = review_inventory(compiled, manifest)
         result, bridge = cold_shadow(compiled, manifest, catalog, inventory.reviews)
-        self.assertEqual(len(bridge.execution), 328)
+        self.assertEqual(len(bridge.execution), 341)
         self.assertEqual(result.pending_instruction_reviews, ())
         scan = nodes["team/security/secret-scan"]
         assert isinstance(scan, Skill)
@@ -275,7 +297,7 @@ class RuntimeInstructionReviewTests(unittest.TestCase):
             self.assertEqual(rebuilt, node.instructions)
             self.assertTrue(set(targets) <= set(identities.values()))
             converted += len(targets)
-        self.assertEqual(converted, 172)
+        self.assertEqual(converted, 177)
 
     def test_prompt_business_resource_cli_paths_and_external_hand_names_stay_text(self):
         compiled, manifest, _ = cold_runtime()

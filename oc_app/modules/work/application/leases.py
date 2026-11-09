@@ -1,0 +1,829 @@
+"""Agents claim, report on and submit Tasks under one exclusive lease per Task.
+
+OC never enters an Agent Session.  An Agent that is awake calls in, receives a
+Task and a secret lease token, and every later call both extends the lease and
+returns what the person currently wants (continue, pause, stop).  A lease that
+is not extended expires and the Task is offered again.  Work stays the only
+authority for Task lifecycle; this application only decides who may move it.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import secrets
+from collections.abc import Callable
+from dataclasses import dataclass, field
+from typing import Any, Protocol
+
+from ..domain import LeaseConflict
+from ..policies.task_lease import (
+    CLOSED_STATES,
+    CONTROL_ACTIONS,
+    HOLDER_INSTRUCTIONS,
+    OPEN_STATES,
+    TASK_LEASE_POLICY,
+    LeaseSettings,
+    agent_id,
+    claim_refusal,
+    clean_text,
+    control_view,
+    format_time,
+    hand_matches,
+    later,
+    parse_time,
+    reachability,
+    seconds_between,
+    wake_level,
+)
+from .service import WorkActor
+
+TENANT_SCOPE = "tenant"
+
+
+class LeaseStore(Protocol):
+    def create(self, lease: dict, token_hash: str) -> dict: ...
+    def get(self, lease_id: str) -> dict | None: ...
+    def by_token(self, token_hash: str) -> dict | None: ...
+    def open_for_task(self, project: str, task_id: str) -> dict | None: ...
+    def history(self, project: str, task_id: str, *, limit: int = 20) -> list[dict]: ...
+    def save(self, lease: dict, *, expected_revision: int) -> dict: ...
+    def open_expired(self, now: str, *, limit: int = 200) -> list[dict]: ...
+    def open_for_holder(self, holder_key: str) -> list[dict]: ...
+    def open_all(self, projects: tuple[str, ...] | None = None, *,
+                 limit: int = 500) -> list[dict]: ...
+    def append_event(self, lease: dict, kind: str, *, actor: str, summary: str,
+                     detail: dict | None = None, at: str) -> dict: ...
+    def events(self, project: str, task_id: str, *, limit: int = 200) -> list[dict]: ...
+    def control(self, scope: str) -> dict: ...
+    def set_control(self, scope: str, *, paused: bool, note: str, actor: str,
+                    at: str) -> dict: ...
+    def presence(self, agent_key: str) -> dict | None: ...
+    def save_presence(self, presence: dict) -> dict: ...
+    def presences(self, principal: str, *, limit: int = 100) -> list[dict]: ...
+    def sync_offers(self, project: str, task_ids: list[str], *, at: str) -> dict[str, str]: ...
+
+
+class LeaseAttention(Protocol):
+    """Durable attention for people and wake-ups for Agents."""
+
+    def available(self, project: str, *, count: int, at: str) -> dict | None: ...
+    def resolve_available(self, project: str, *, at: str) -> int: ...
+    def unclaimed(self, project: str, task: dict, *, at: str) -> dict | None: ...
+    def resolve_unclaimed(self, project: str, task_id: object, *, at: str) -> int: ...
+    def waiting(self, lease: dict, *, at: str) -> dict: ...
+    def resolve_waiting(self, lease: dict, *, at: str) -> int: ...
+    def blocked(self, lease: dict, *, reason: str, at: str) -> dict | None: ...
+    def resolve_blocked(self, project: str, task_id: object, *, at: str) -> int: ...
+    def completed(self, lease: dict, *, at: str) -> dict: ...
+
+
+def _token_hash(token: object) -> str:
+    return hashlib.sha256(str(token or "").encode("utf-8")).hexdigest()
+
+
+def _project_scope(project: str) -> str:
+    return f"project://{project}"
+
+
+@dataclass(slots=True)
+class WorkLeaseApplication:
+    work: Any
+    repository: LeaseStore
+    actor: Callable[[], WorkActor]
+    clock: Callable[[], str]
+    #: Facts about the credential behind this call (``client_id``, ``label``);
+    #: empty for a signed-in person.
+    credential: Callable[[], dict] | None = None
+    settings: LeaseSettings = field(default_factory=LeaseSettings)
+    attention: LeaseAttention | None = None
+    #: Other ids the same Agent kind answers to, from the adapter catalog.
+    agent_aliases: Callable[[str], frozenset[str]] | None = None
+    #: Whether a project currently accepts automatic dispatch; ``None`` = always.
+    project_open: Callable[[str], bool] | None = None
+    project_slugs: Callable[[], tuple[str, ...]] | None = None
+    audit: Callable[[dict], object] | None = None
+
+    # ------------------------------------------------------------ helpers
+    def _now(self) -> str:
+        """The current instant in the one format every stored time uses."""
+
+        return format_time(parse_time(self.clock()))
+
+    def _accepting(self, project: str) -> bool:
+        """Whether automatic Tasks of *project* are handed out to Agents now."""
+
+        return self.settings.pull_dispatch and (
+            self.project_open is None or bool(self.project_open(project))
+        )
+
+    def _holder(self, agent: object) -> dict:
+        selected = agent_id(agent)
+        principal = str(self.actor().principal_id)
+        facts = dict(self.credential() or {}) if self.credential is not None else {}
+        client = clean_text(facts.get("client_id"), 200)
+        key = hashlib.sha256(
+            "\0".join((principal, client, selected)).encode("utf-8")
+        ).hexdigest()[:32]
+        return {
+            "principal": principal, "client_id": client, "agent": selected,
+            "label": clean_text(facts.get("label"), 120) or selected, "key": key,
+        }
+
+    def _attend(self, operation: str, *args: object, **kwargs: object) -> object | None:
+        """Attention is an observer: a Message failure never undoes a lease change."""
+
+        if self.attention is None:
+            return None
+        try:
+            return getattr(self.attention, operation)(*args, **kwargs)
+        except Exception:
+            return None
+
+    def _record(self, action: str, lease: dict, **facts: object) -> None:
+        if self.audit is None:
+            return
+        try:
+            self.audit({
+                "action": action, "lease_id": lease["lease_id"],
+                "project": lease["project"], "task_id": lease["task_id"],
+                "actor": str(self.actor().principal_id), "occurred_at": self._now(), **facts,
+            })
+        except Exception:
+            pass
+
+    def _event(self, lease: dict, kind: str, summary: str, *, actor: str | None = None,
+               detail: dict | None = None, at: str | None = None) -> None:
+        self.repository.append_event(
+            lease, kind, actor=actor or str(self.actor().principal_id),
+            summary=clean_text(summary, 500), detail=detail, at=at or self._now(),
+        )
+
+    @staticmethod
+    def _public(lease: dict) -> dict:
+        """The lease as anyone but its holder may see it; the token never appears."""
+
+        holder = lease.get("holder") or {}
+        return {
+            "lease_id": lease["lease_id"], "project": lease["project"],
+            "task_id": lease["task_id"], "attempt_no": lease["attempt_no"],
+            "state": lease["state"], "expires_at": lease["expires_at"],
+            "holder": {"agent": holder.get("agent"), "label": holder.get("label"),
+                       "key": holder.get("key")},
+            "control": control_view(lease),
+            "control_delivered": (
+                int(lease.get("acked_control_revision") or 0)
+                >= int(lease.get("control_revision") or 0)
+            ),
+            "question": lease.get("question"),
+            "answer": lease.get("answer"),
+            "last_progress": lease.get("last_progress"),
+            "close": lease.get("close"),
+            "created_at": lease["created_at"], "updated_at": lease["updated_at"],
+        }
+
+    def _paused(self, project: str) -> dict | None:
+        tenant = self.repository.control(TENANT_SCOPE)
+        if tenant["paused"]:
+            return tenant
+        scoped = self.repository.control(_project_scope(project))
+        if scoped["paused"]:
+            return scoped
+        return None
+
+    def _claimable(self, project: str) -> list[dict]:
+        """Automatic Tasks that could be handed out now, oldest first."""
+
+        rows = [
+            task for task in self.work.lease_tasks(project)
+            if claim_refusal(task, automatic_only=True) is None
+        ]
+        return sorted(rows, key=lambda task: int(task["id"]))
+
+    def _refresh_attention(self, project: str, *, now: str) -> dict[str, str]:
+        """Record which Tasks are on offer and keep one ``available`` Message in step.
+
+        Returns each offered Task id with the instant it was first offered.
+        """
+
+        try:
+            rows = (self._claimable(project)
+                    if self._accepting(project) and not self._paused(project) else [])
+            offers = self.repository.sync_offers(
+                project, [str(task["id"]) for task in rows], at=now,
+            )
+        except Exception:
+            return {}
+        if rows:
+            self._attend("available", project, count=len(rows), at=now)
+        else:
+            self._attend("resolve_available", project, at=now)
+        return offers
+
+    # ------------------------------------------------------------ closing
+    def _close(self, lease: dict, state: str, *, reason: str, detail: str = "",
+               now: str) -> dict:
+        closed = {
+            **lease, "state": state, "updated_at": now,
+            "close": {"reason": reason, "detail": clean_text(detail, 500), "at": now},
+        }
+        return self.repository.save(closed, expected_revision=int(lease["revision"]))
+
+    def _return_task(self, lease: dict, *, blocked: bool) -> dict | None:
+        """Give the Task back to the board after a lease ends without success."""
+
+        try:
+            current = self.work.lease_tasks(lease["project"])
+            task = next((row for row in current if str(row["id"]) == str(lease["task_id"])), None)
+            if task is None or task.get("status") not in {"running", "blocked"}:
+                return task
+            target = "blocked" if blocked else "todo"
+            if task.get("status") == target:
+                return task
+            return self.work.lease_transition(
+                lease["project"], str(lease["task_id"]), target,
+                expected_revision=str(task.get("revision")),
+            )["task"]
+        except Exception:
+            return None
+
+    def _consecutive_expiries(self, project: str, task_id: str) -> int:
+        count = 0
+        for row in self.repository.history(project, task_id, limit=self.settings.max_expiries + 1):
+            if row["state"] != "expired":
+                break
+            count += 1
+        return count
+
+    def _expire(self, lease: dict, *, now: str) -> dict | None:
+        try:
+            closed = self._close(lease, "expired", reason="expired", now=now)
+        except LeaseConflict:
+            return None
+        exhausted = (
+            self._consecutive_expiries(closed["project"], str(closed["task_id"]))
+            >= self.settings.max_expiries
+        )
+        self._event(closed, "expired", "The lease was not renewed in time", actor="system",
+                    detail={"exhausted": exhausted}, at=now)
+        self._return_task(closed, blocked=exhausted)
+        self._attend("resolve_waiting", closed, at=now)
+        if exhausted:
+            self._attend("blocked", closed, reason="expired", at=now)
+        self._refresh_attention(closed["project"], now=now)
+        return closed
+
+    def _expire_due(self, *, now: str) -> int:
+        return sum(
+            self._expire(lease, now=now) is not None
+            for lease in self.repository.open_expired(now)
+        )
+
+    def sweep(self) -> dict:
+        """Expire overdue leases and raise attention for Tasks nobody claims.
+
+        Every lease operation already expires overdue holds on its way in, so a
+        periodic caller of this operation is needed only for the second half:
+        noticing that offered Tasks have waited too long.
+        """
+
+        now = self._now()
+        expired = self._expire_due(now=now)
+        unclaimed = 0
+        slugs = tuple(self.project_slugs()) if self.project_slugs is not None else ()
+        for project in slugs:
+            try:
+                unclaimed += self._escalate_unclaimed(project, now=now)
+            except Exception:
+                continue
+        return {"ok": True, "expired": expired, "unclaimed": unclaimed, "observed_at": now}
+
+    def _escalate_unclaimed(self, project: str, *, now: str) -> int:
+        offers = self._refresh_attention(project, now=now)
+        raised = 0
+        for task_id, offered_at in sorted(offers.items(), key=lambda item: int(item[0])):
+            if seconds_between(offered_at, now) < self.settings.unclaimed_seconds:
+                continue
+            if self._attend("unclaimed", project, {"id": task_id}, at=now) is not None:
+                raised += 1
+        return raised
+
+    # ------------------------------------------------------------ holding
+    def _held(self, token: object, *, now: str) -> tuple[dict | None, dict | None]:
+        """Return ``(lease, None)`` for a live hold or ``(None, ended)`` otherwise."""
+
+        lease = self.repository.by_token(_token_hash(token))
+        if lease is None:
+            raise PermissionError("unknown lease token")
+        if (lease.get("holder") or {}).get("principal") != str(self.actor().principal_id):
+            raise PermissionError("lease belongs to another principal")
+        if lease["state"] in OPEN_STATES and lease["expires_at"] <= now:
+            lease = self._expire(lease, now=now) or self.repository.get(lease["lease_id"]) or lease
+        if lease["state"] in CLOSED_STATES:
+            return None, {
+                "ok": False, "ended": True, "state": lease["state"],
+                "lease_id": lease["lease_id"], "close": lease.get("close"),
+                "control": control_view(lease),
+            }
+        return lease, None
+
+    def _touch_presence(self, holder: dict, *, now: str, level: object = None,
+                        heartbeat_minutes: object = None, detail: object = None) -> dict:
+        current = self.repository.presence(holder["key"]) or {
+            "agent_key": holder["key"], "principal": holder["principal"],
+            "client_id": holder["client_id"], "agent": holder["agent"],
+            "label": holder["label"], "wake_level": "human", "heartbeat_minutes": 0,
+            "wake_detail": "", "created_at": now,
+        }
+        updated = {**current, "label": holder["label"], "last_seen_at": now}
+        if level is not None:
+            updated["wake_level"] = wake_level(level)
+        if heartbeat_minutes is not None:
+            updated["heartbeat_minutes"] = max(0, min(int(heartbeat_minutes), 7 * 24 * 60))
+        if detail is not None:
+            updated["wake_detail"] = clean_text(detail, 200)
+        sent = updated.get("probe_sent_at")
+        if sent and not updated.get("probe_answered_at"):
+            updated["probe_answered_at"] = now
+            updated["last_wake_latency_seconds"] = max(0, seconds_between(sent, now))
+        return self.repository.save_presence(updated)
+
+    # ------------------------------------------------------- Agent-facing
+    def register_agent(self, agent: str, wake: str = "human", *,
+                       heartbeat_minutes: int | None = None, detail: str = "") -> dict:
+        """Declare how this Agent learns of waiting work and start a reachability probe."""
+
+        holder = self._holder(agent)
+        now = self._now()
+        presence = self._touch_presence(
+            holder, now=now, level=wake, heartbeat_minutes=heartbeat_minutes or 0,
+            detail=detail,
+        )
+        presence = self.repository.save_presence({
+            **presence, "probe_sent_at": now, "probe_answered_at": None,
+            "last_wake_latency_seconds": None,
+        })
+        return {
+            "ok": True, "agent": self._agent_view(presence, now=now),
+            "next_step": (
+                "Have a new session of this Agent call next-task once; OC measures how "
+                "long that takes and shows it as this Agent's reachability."
+            ),
+        }
+
+    def next_task(self, agent: str, project: str | None = None, *,
+                  wake: str | None = None, heartbeat_minutes: int | None = None) -> dict:
+        """Claim the next automatic Task this Agent may run, or say why there is none."""
+
+        holder = self._holder(agent)
+        now = self._now()
+        self._expire_due(now=now)
+        self._touch_presence(holder, now=now, level=wake, heartbeat_minutes=heartbeat_minutes)
+        retry = self.settings.report_every_seconds
+        if not self.settings.pull_dispatch:
+            return {"ok": True, "work": None, "reason": "disabled", "retry_after_seconds": retry}
+        if self.repository.control(TENANT_SCOPE)["paused"]:
+            return {"ok": True, "work": None, "reason": "paused", "retry_after_seconds": retry}
+        held = self.repository.open_for_holder(holder["key"])
+        if len(held) >= self.settings.per_agent:
+            return {
+                "ok": True, "work": None, "reason": "busy", "retry_after_seconds": retry,
+                "held": [self._public(row) for row in held],
+            }
+        aliases = (self.agent_aliases(holder["agent"]) if self.agent_aliases is not None
+                   else frozenset())
+        skipped: list[dict] = []
+        candidates = self._candidate_projects(project)
+        for slug in candidates:
+            if self._paused(slug) or not self._accepting(slug):
+                continue
+            for task in self._claimable(slug):
+                if not hand_matches((task.get("execution") or {}).get("hand"),
+                                    holder["agent"], aliases):
+                    skipped.append({"task_ref": task.get("ref"), "reason": "another Agent kind"})
+                    continue
+                try:
+                    return self._claim(slug, task, holder, now=now)
+                except LeaseConflict:
+                    continue
+                except (RuntimeError, ValueError) as error:
+                    skipped.append({"task_ref": task.get("ref"), "reason": str(error)[:200]})
+        for slug in candidates:
+            # Work this Agent kind cannot take still needs someone's attention.
+            self._escalate_unclaimed(slug, now=now)
+        return {"ok": True, "work": None, "reason": "none", "retry_after_seconds": retry,
+                "skipped": skipped[:20]}
+
+    def claim_task(self, project: str, task_id: str, agent: str) -> dict:
+        """Claim one named ready Task, automatic or manual."""
+
+        holder = self._holder(agent)
+        now = self._now()
+        self._expire_due(now=now)
+        self._touch_presence(holder, now=now)
+        slug = self._require_project_write(project)
+        task = self.work.get_task(slug, task_id)
+        paused = self._paused(slug)
+        if paused is not None:
+            raise RuntimeError("dispatch is paused for " + paused["scope"])
+        refusal = claim_refusal(task, automatic_only=False)
+        if refusal is not None:
+            raise ValueError(refusal)
+        aliases = (self.agent_aliases(holder["agent"]) if self.agent_aliases is not None
+                   else frozenset())
+        if not hand_matches((task.get("execution") or {}).get("hand"), holder["agent"], aliases):
+            raise ValueError("this Task is assigned to another Agent kind")
+        if len(self.repository.open_for_holder(holder["key"])) >= self.settings.per_agent:
+            raise RuntimeError("this Agent already holds its maximum number of Tasks")
+        return self._claim(slug, task, holder, now=now)
+
+    def _candidate_projects(self, project: str | None) -> tuple[str, ...]:
+        if project:
+            try:
+                return (self._require_project_write(project),)
+            except (PermissionError, KeyError, ValueError):
+                return ()
+        actor = self.actor()
+        slugs = tuple(self.project_slugs()) if self.project_slugs is not None else ()
+        if not actor.founder:
+            slugs = tuple(slug for slug in slugs if slug in actor.allowed_projects) or tuple(
+                actor.allowed_projects)
+        return tuple(slug for slug in sorted(set(slugs)) if self._can_write(slug))
+
+    def _require_project_write(self, project: str) -> str:
+        return self.work.authorize_lease_project(project, write=True)
+
+    def _can_write(self, project: str) -> bool:
+        try:
+            self._require_project_write(project)
+        except (PermissionError, KeyError, ValueError):
+            return False
+        return True
+
+    def _claim(self, project: str, task: dict, holder: dict, *, now: str) -> dict:
+        self._require_project_write(project)
+        descriptor = self.work.task_execution(project, str(task["id"]))
+        try:
+            prepared = self.work.prepare_context(project, str(task["id"]))
+        except (RuntimeError, FileNotFoundError):
+            prepared = None
+        token = secrets.token_urlsafe(32)
+        lease = self.repository.create({
+            "schema_version": "oc.work-task-lease/1", **TASK_LEASE_POLICY,
+            "lease_id": "wl_" + secrets.token_hex(16),
+            "project": project, "task_id": str(task["id"]), "state": "active",
+            "holder": holder, "task_revision": str(task.get("revision") or ""),
+            "execution": descriptor, "expires_at": later(now, self.settings.ttl_seconds),
+            "control": {"desired": "continue", "note": ""},
+            "control_revision": 0, "acked_control_revision": 0,
+            "question": None, "answer": None, "last_progress": None, "close": None,
+            "created_at": now, "updated_at": now,
+        }, _token_hash(token))
+        try:
+            moved = self.work.lease_transition(
+                project, str(task["id"]), "running",
+                expected_revision=str(task.get("revision")),
+            )["task"]
+        except Exception as error:
+            self._close(lease, "released", reason="task-changed", detail=str(error), now=now)
+            raise LeaseConflict("Task changed while it was being claimed") from error
+        self._event(lease, "claimed", f"Claimed by {holder['label']}",
+                    detail={"attempt_no": lease["attempt_no"], "agent": holder["agent"]}, at=now)
+        self._attend("resolve_blocked", project, task["id"], at=now)
+        self._attend("resolve_unclaimed", project, task["id"], at=now)
+        self._refresh_attention(project, now=now)
+        self._record("lease-claimed", lease, agent=holder["agent"])
+        return {"ok": True, "work": self._work_view(lease, moved, token, prepared)}
+
+    def _work_view(self, lease: dict, task: dict, token: str, prepared: dict | None) -> dict:
+        earlier = [
+            {"attempt_no": row["attempt_no"], "state": row["state"],
+             "close": row.get("close"), "question": row.get("question"),
+             "answer": row.get("answer"), "last_progress": row.get("last_progress")}
+            for row in self.repository.history(lease["project"], str(lease["task_id"]), limit=6)
+            if row["lease_id"] != lease["lease_id"]
+        ]
+        return {
+            "lease": {
+                "lease_id": lease["lease_id"], "token": token,
+                "attempt_no": lease["attempt_no"], "state": lease["state"],
+                "expires_at": lease["expires_at"],
+                "report_every_seconds": self.settings.report_every_seconds,
+            },
+            "task": {
+                "id": task.get("id"), "ref": task.get("ref"), "project": lease["project"],
+                "title": task.get("title"), "description": task.get("description"),
+                "status": task.get("status"), "revision": task.get("revision"),
+                "dependencies": task.get("dependencies") or [],
+                "execution_mode": (task.get("execution") or {}).get("mode"),
+            },
+            "execution": {**lease["execution"], "subject_ref": task.get("ref")},
+            "inherited": prepared,
+            "instructions": HOLDER_INSTRUCTIONS,
+            "control": control_view(lease),
+            "earlier_attempts": earlier,
+        }
+
+    def report_progress(self, lease: str, summary: str, *, percent: int | None = None,
+                        control_revision: int | None = None) -> dict:
+        """Record one sentence of progress, extend the lease and return what to do next."""
+
+        now = self._now()
+        held, ended = self._held(lease, now=now)
+        if held is None:
+            return ended
+        text = clean_text(summary, 500, required=True, label="summary")
+        progress = {"summary": text, "at": now}
+        if percent is not None:
+            progress["percent"] = max(0, min(int(percent), 100))
+        updated = {**held, "last_progress": progress, "updated_at": now}
+        if held["state"] == "active":
+            updated["expires_at"] = later(now, self.settings.ttl_seconds)
+        acked = False
+        if control_revision is not None:
+            confirmed = min(int(control_revision), int(held.get("control_revision") or 0))
+            if confirmed > int(held.get("acked_control_revision") or 0):
+                updated["acked_control_revision"] = confirmed
+                acked = True
+        saved = self.repository.save(updated, expected_revision=int(held["revision"]))
+        self._event(saved, "progress", text, detail={
+            key: value for key, value in progress.items() if key == "percent"
+        }, at=now)
+        if acked:
+            self._event(saved, "control_acked", "The Agent received the latest instruction",
+                        detail={"control_revision": saved["acked_control_revision"]}, at=now)
+        paused = self._paused(saved["project"])
+        control = control_view(saved)
+        if paused is not None and control["desired"] == "continue":
+            control = {**control, "desired": "pause",
+                       "note": paused.get("note") or "Dispatch is paused"}
+        return {
+            "ok": True, "state": saved["state"], "lease_id": saved["lease_id"],
+            "expires_at": saved["expires_at"],
+            "report_every_seconds": self.settings.report_every_seconds,
+            "control": control, "answer": saved.get("answer"),
+        }
+
+    def ask_human(self, lease: str, question: str, *, options: list[str] | None = None) -> dict:
+        """Park the lease on a question only a person can answer."""
+
+        now = self._now()
+        held, ended = self._held(lease, now=now)
+        if held is None:
+            return ended
+        text = clean_text(question, 2000, required=True, label="question")
+        choices = [clean_text(value, 200) for value in (options or ())][:8]
+        choices = [value for value in choices if value]
+        asked = {
+            "id": "q_" + secrets.token_hex(8), "text": text, "options": choices,
+            "asked_at": now,
+        }
+        saved = self.repository.save({
+            **held, "state": "waiting_human", "question": asked, "answer": None,
+            "expires_at": later(now, self.settings.wait_seconds), "updated_at": now,
+        }, expected_revision=int(held["revision"]))
+        self._event(saved, "asked", text, detail={"question_id": asked["id"],
+                                                   "options": choices}, at=now)
+        self._attend("waiting", saved, at=now)
+        return {
+            "ok": True, "state": saved["state"], "lease_id": saved["lease_id"],
+            "question_id": asked["id"], "expires_at": saved["expires_at"],
+            "poll_after_seconds": self.settings.report_every_seconds,
+            "control": control_view(saved),
+        }
+
+    def submit_task(self, lease: str, summary: str = "") -> dict:
+        """Finish the Task when its published evidence passes the completion gate."""
+
+        now = self._now()
+        held, ended = self._held(lease, now=now)
+        if held is None:
+            return ended
+        if held["state"] != "active":
+            return {"ok": False, "ended": False, "state": held["state"],
+                    "reason": "the lease is waiting for a person", "control": control_view(held)}
+        if control_view(held)["desired"] == "pause":
+            return {"ok": False, "ended": False, "state": held["state"],
+                    "reason": "the lease is paused", "control": control_view(held)}
+        project, task_id = held["project"], str(held["task_id"])
+        decision = self.work.completion_decision(project, task_id)
+        if not decision.get("allowed"):
+            missing = list(decision.get("missing") or ())
+            self._event(held, "rejected", "Submission lacks completion evidence",
+                        detail={"missing": missing}, at=now)
+            return {"ok": False, "ended": False, "state": held["state"],
+                    "reason": "completion evidence is incomplete", "missing": missing,
+                    "completion": decision, "control": control_view(held)}
+        task = self.work.get_task(project, task_id)
+        try:
+            done = self.work.complete_leased_task(
+                project, task_id, expected_revision=str(task.get("revision")),
+            )
+        except (ValueError, PermissionError) as error:
+            self._event(held, "rejected", str(error), at=now)
+            return {"ok": False, "ended": False, "state": held["state"],
+                    "reason": str(error), "control": control_view(held)}
+        closed = self._close(held, "succeeded", reason="submitted",
+                             detail=clean_text(summary, 500), now=now)
+        self._event(closed, "submitted", clean_text(summary, 500) or "Task completed", at=now)
+        self._attend("resolve_waiting", closed, at=now)
+        self._attend("resolve_blocked", project, task_id, at=now)
+        self._attend("completed", closed, at=now)
+        self._refresh_attention(project, now=now)
+        self._record("lease-submitted", closed)
+        unblocked = [
+            row.get("ref") for row in self._claimable(project)
+            if task_id in {str(value) for value in row.get("dependencies") or ()}
+        ]
+        return {"ok": True, "ended": True, "state": closed["state"],
+                "task": done["task"], "completion": done.get("completion"),
+                "unblocked": unblocked}
+
+    def release_task(self, lease: str, reason: str, *, blocked: bool = False) -> dict:
+        """Give the Task back; ``blocked`` keeps it off the queue until a person acts."""
+
+        now = self._now()
+        held, ended = self._held(lease, now=now)
+        if held is None:
+            return ended
+        text = clean_text(reason, 500, required=True, label="reason")
+        closed = self._close(held, "released", reason="released", detail=text, now=now)
+        self._event(closed, "released", text, detail={"blocked": bool(blocked)}, at=now)
+        task = self._return_task(closed, blocked=bool(blocked))
+        self._attend("resolve_waiting", closed, at=now)
+        if blocked:
+            self._attend("blocked", closed, reason="released", at=now)
+        self._refresh_attention(closed["project"], now=now)
+        self._record("lease-released", closed, blocked=bool(blocked))
+        return {"ok": True, "ended": True, "state": closed["state"],
+                "task_status": (task or {}).get("status")}
+
+    # ------------------------------------------------------ person-facing
+    def _task_scope(self, project: str, task_id: str, *, write: bool) -> tuple[str, dict]:
+        slug = self.work.authorize_lease_project(project, write=write)
+        return slug, self.work.get_task(slug, task_id)
+
+    def task_lease(self, project: str, task_id: str, *, limit: int = 100) -> dict:
+        """The Task's current hold, earlier attempts and progress timeline."""
+
+        self._expire_due(now=self._now())
+        slug, task = self._task_scope(project, task_id, write=False)
+        identifier = str(task["id"])
+        history = self.repository.history(slug, identifier, limit=20)
+        current = next((row for row in history if row["state"] in OPEN_STATES), None)
+        return {
+            "project": slug, "task_id": identifier, "task_status": task.get("status"),
+            "lease": self._public(current) if current else None,
+            "attempts": [self._public(row) for row in history],
+            "timeline": self.repository.events(slug, identifier, limit=limit),
+            "observed_at": self._now(),
+        }
+
+    def control_task(self, project: str, task_id: str, action: str, *, note: str = "",
+                     expected_control_revision: int | None = None) -> dict:
+        """Stop, pause, resume or redirect the Agent holding one Task."""
+
+        selected = str(action or "").strip().lower()
+        if selected not in CONTROL_ACTIONS:
+            raise ValueError("action must be stop, pause, resume or steer")
+        slug, task = self._task_scope(project, task_id, write=True)
+        lease = self.repository.open_for_task(slug, str(task["id"]))
+        if lease is None:
+            raise KeyError("this Task has no live lease")
+        if (expected_control_revision is not None
+                and int(expected_control_revision) != int(lease.get("control_revision") or 0)):
+            raise LeaseConflict("the lease control changed; read it again")
+        now = self._now()
+        text = clean_text(note, 1000, required=selected == "steer", label="note")
+        if selected == "stop":
+            closed = self._close(lease, "revoked", reason="revoked", detail=text, now=now)
+            self._event(closed, "revoked", text or "Stopped by a person", at=now)
+            self._return_task(closed, blocked=True)
+            self._attend("resolve_waiting", closed, at=now)
+            self._attend("blocked", closed, reason="revoked", at=now)
+            self._refresh_attention(slug, now=now)
+            self._record("lease-revoked", closed)
+            return {"ok": True, "lease": self._public(closed)}
+        previous = lease.get("control") or {}
+        desired = {"pause": "pause", "resume": "continue"}.get(
+            selected, str(previous.get("desired") or "continue"))
+        saved = self.repository.save({
+            **lease,
+            "control": {"desired": desired,
+                        "note": text if selected in {"steer", "pause"} else ""},
+            "control_revision": int(lease.get("control_revision") or 0) + 1,
+            "updated_at": now,
+        }, expected_revision=int(lease["revision"]))
+        self._event(saved, "control", text or selected,
+                    detail={"action": selected, "control_revision": saved["control_revision"]},
+                    at=now)
+        self._record("lease-control", saved, control=selected)
+        return {"ok": True, "lease": self._public(saved)}
+
+    def answer_question(self, project: str, task_id: str, answer: str, *,
+                        question_id: str | None = None) -> dict:
+        """Answer the holder's open question and let the lease run again."""
+
+        slug, task = self._task_scope(project, task_id, write=True)
+        lease = self.repository.open_for_task(slug, str(task["id"]))
+        if lease is None or lease["state"] != "waiting_human" or not lease.get("question"):
+            raise KeyError("this Task has no open question")
+        asked = lease["question"]
+        if question_id is not None and str(question_id) != asked["id"]:
+            raise LeaseConflict("that question is no longer the open one")
+        now = self._now()
+        text = clean_text(answer, 4000, required=True, label="answer")
+        saved = self.repository.save({
+            **lease, "state": "active",
+            "answer": {"question_id": asked["id"], "text": text,
+                       "answered_by": str(self.actor().principal_id), "answered_at": now},
+            "expires_at": later(now, self.settings.ttl_seconds), "updated_at": now,
+        }, expected_revision=int(lease["revision"]))
+        self._event(saved, "answered", text, detail={"question_id": asked["id"]}, at=now)
+        self._attend("resolve_waiting", saved, at=now)
+        self._record("lease-answered", saved)
+        return {"ok": True, "lease": self._public(saved)}
+
+    # ----------------------------------------------------------- dispatch
+    def _agent_view(self, presence: dict, *, now: str) -> dict:
+        return {
+            "agent_key": presence["agent_key"], "agent": presence["agent"],
+            "label": presence.get("label"), "wake_detail": presence.get("wake_detail") or "",
+            **reachability(presence, now=now),
+        }
+
+    def dispatch_status(self, project: str | None = None) -> dict:
+        """What is paused, what is held, what waits, and which Agents can be reached."""
+
+        self.sweep()
+        now = self._now()
+        actor = self.actor()
+        slugs = self._candidate_projects(project)
+        projects = []
+        for slug in slugs:
+            waiting = self._claimable(slug)
+            projects.append({
+                "project": slug,
+                "paused": bool(self.repository.control(_project_scope(slug))["paused"]),
+                "accepting": self._accepting(slug),
+                "waiting": len(waiting),
+                "oldest_waiting_task": waiting[0].get("ref") if waiting else None,
+            })
+        return {
+            "paused": bool(self.repository.control(TENANT_SCOPE)["paused"]),
+            "control": self.repository.control(TENANT_SCOPE),
+            "projects": projects,
+            "held": [self._public(row) for row in self.repository.open_all(slugs)],
+            "agents": [self._agent_view(row, now=now)
+                       for row in self.repository.presences(str(actor.principal_id))],
+            "settings": {
+                "pull_dispatch": self.settings.pull_dispatch,
+                "lease_seconds": self.settings.ttl_seconds,
+                "report_every_seconds": self.settings.report_every_seconds,
+                "unclaimed_after_seconds": self.settings.unclaimed_seconds,
+            },
+            "observed_at": now,
+        }
+
+    def set_dispatch_pause(self, paused: bool, *, project: str | None = None,
+                           note: str = "") -> dict:
+        """Pause or resume handing out Tasks, everywhere or for one project."""
+
+        actor = self.actor()
+        now = self._now()
+        slug = None
+        if project:
+            slug = self._require_project_write(project)
+            scope = _project_scope(slug)
+        else:
+            if not actor.founder:
+                raise PermissionError("only an owner may pause dispatch everywhere")
+            scope = TENANT_SCOPE
+        saved = self.repository.set_control(
+            scope, paused=bool(paused), note=clean_text(note, 300),
+            actor=str(actor.principal_id), at=now,
+        )
+        for selected in ((slug,) if slug else self._candidate_projects(None)):
+            self._refresh_attention(selected, now=now)
+        if self.audit is not None:
+            try:
+                self.audit({"action": "dispatch-pause", "scope": scope, "paused": bool(paused),
+                            "actor": str(actor.principal_id), "occurred_at": now})
+            except Exception:
+                pass
+        return {"ok": True, "control": saved}
+
+    def ping_agent(self, agent_key: str) -> dict:
+        """Start a reachability probe; the Agent's next call answers it."""
+
+        presence = self.repository.presence(str(agent_key))
+        if presence is None or presence.get("principal") != str(self.actor().principal_id):
+            raise KeyError(agent_key)
+        now = self._now()
+        saved = self.repository.save_presence({
+            **presence, "probe_sent_at": now, "probe_answered_at": None,
+            "last_wake_latency_seconds": None,
+        })
+        return {"ok": True, "agent": self._agent_view(saved, now=now)}
+
+
+__all__ = ["LeaseAttention", "LeaseStore", "TENANT_SCOPE", "WorkLeaseApplication"]
