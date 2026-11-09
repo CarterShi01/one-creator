@@ -107,6 +107,11 @@ test("public and recovery edge configs serve only the exact immutable native fil
     assert.match(nginx, /location \^~ \/downloads\/ \{\s*return 404;/);
     for (const artifact of release.artifacts) {
       const url = `/downloads/oc/${release.version}/${artifact.filename}`;
+      if (!artifact.available) {
+        assert.doesNotMatch(nginx, new RegExp(`location = ${url.replaceAll(".", "\\\\.")} \\{`));
+        assert(!nginx.includes(`filename="${artifact.filename}"`));
+        continue;
+      }
       const block = nginx.slice(nginx.indexOf(`location = ${url} {`)).split("\n}")[0];
       assert.match(block, /gzip off;/);
       assert.match(block, /max_ranges 1;/);
@@ -116,6 +121,8 @@ test("public and recovery edge configs serve only the exact immutable native fil
       assert(block.includes('Cache-Control "public, max-age=31536000, immutable";'));
       assert.doesNotMatch(block, /proxy_pass|try_files|rewrite/);
     }
+    assert.match(nginx, /location = \/v2 \{ return 404; \}/);
+    assert.match(nginx, /location \^~ \/v2\/ \{ return 404; \}/);
   }
   const unified = await readFile(new URL("../operations/contextoctopus.unified.nginx.conf", import.meta.url), "utf8");
   assert.match(unified, /location = \/account \{\s*alias \/var\/www\/contextoctopus\/current\/account\.html;/);

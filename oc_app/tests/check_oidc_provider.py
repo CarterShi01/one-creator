@@ -114,10 +114,12 @@ async def main() -> None:
               "scope": "openid email", "state": "st1", "nonce": "nn1",
               "code_challenge": challenge, "code_challenge_method": "S256"}
     query = urlencode(params)
+    login_start = "/v1/auth/start?return_to=%2F%3Foidc_resume%3D1"
 
-    # Anonymous: pending authorization cookie, then resume after login.
+    # Anonymous: preserve the pending authorization and enter the ordinary OC
+    # login immediately; after its callback the Workspace shell resumes it.
     pending = await call(app, "GET", "/v1/oidc/authorize", query=query)
-    assert pending["status"] == 302 and pending["headers"]["location"] == ["/?oidc_resume=1"]
+    assert pending["status"] == 302 and pending["headers"]["location"] == [login_start]
     cookie = pending["headers"]["set-cookie"][0]
     assert cookie.startswith("__Host-oc_oidc_pending=") and "SameSite=Lax" in cookie
     pending_value = cookie.split(";", 1)[0].split("=", 1)[1]
@@ -187,14 +189,14 @@ async def main() -> None:
     for bearer in ("oc_hand_machine", "oc_app_session_x", "oc1.alice"):
         attempt = await call(app, "GET", "/v1/oidc/authorize", query=query,
                              headers={"authorization": f"Bearer {bearer}"})
-        assert attempt["headers"]["location"] == ["/?oidc_resume=1"], (bearer, attempt["headers"])
+        assert attempt["headers"]["location"] == [login_start], (bearer, attempt["headers"])
     machine_cookie = await call(app, "GET", "/v1/oidc/authorize", query=query,
                                 headers={"cookie": "oc_session=oc_hand_machine"})
-    assert machine_cookie["headers"]["location"] == ["/?oidc_resume=1"]
+    assert machine_cookie["headers"]["location"] == [login_start]
     # A member without runtime.workbench gets no code either.
     permissions["value"] = []
     unauthorized = await call(app, "GET", "/v1/oidc/authorize", query=query, headers={"cookie": "oc_session=oc1.alice"})
-    assert unauthorized["headers"]["location"] == ["/?oidc_resume=1"]
+    assert unauthorized["headers"]["location"] == [login_start]
     permissions["value"] = ["runtime.workbench"]
 
     # Workbench entry requires a session and runtime.workbench.

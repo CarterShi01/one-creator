@@ -113,10 +113,16 @@ assert(!nginx.includes("location /api/native-auth/"), "website overrides the off
 assert(nginx.includes("location = /downloads/catalog.json {") && nginx.includes("location ^~ /downloads/ {"), "public download namespace has no catalog or fail-closed fallback");
 assert(nginx.includes("location = /install.sh {\n    return 404;")
   && nginx.includes("location = /server/catalog.json {\n    return 404;"), "unreviewed Linux acquisition is exposed");
+assert(nginx.includes("location = /v2 { return 404; }")
+  && nginx.includes("location ^~ /v2/ { return 404; }"), "held product package namespace falls through to the website");
 for (const artifact of catalog.artifacts) {
   const url = `/downloads/oc/${catalog.version}/${artifact.filename}`;
-  assert(nginx.includes(`location = ${url} {`) && nginx.includes(`alias /var/www/contextoctopus/current${url};`), "native installer has no exact static public route");
-  assert(nginx.includes(`filename="${artifact.filename}"`), "native download is not an attachment");
+  if (artifact.available) {
+    assert(nginx.includes(`location = ${url} {`) && nginx.includes(`alias /var/www/contextoctopus/current${url};`), "available native installer has no exact static public route");
+    assert(nginx.includes(`filename="${artifact.filename}"`), "native download is not an attachment");
+  } else {
+    assert(!nginx.includes(`location = ${url} {`) && !nginx.includes(`filename="${artifact.filename}"`), "unavailable native installer retains a public byte route");
+  }
 }
 assert(nginx.includes("try_files /index.html =404;"), "public root has no fail-closed website document");
 assert(nginx.includes("omnigent_auth"), "provider completion compatibility is missing");

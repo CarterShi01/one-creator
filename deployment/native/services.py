@@ -213,7 +213,7 @@ def build_services(
     prefect_home = data / "prefect" / "server"
     prefect = ServiceSpec(
         name="prefect-server",
-        argv=(str(bundle.python), "-m", "prefect", "server", "start",
+        argv=(str(bundle.python), "-m", "deployment.native.prefect_server", "server", "start",
               "--host", "127.0.0.1", "--port", str(prefect_port)),
         cwd=prefect_home,
         health_url=f"{prefect_api}/health",
@@ -224,6 +224,12 @@ def build_services(
             "PREFECT_HOME": str(prefect_home),
             "PREFECT_API_DATABASE_CONNECTION_URL": _sqlite_uri(
                 prefect_home / "prefect.db", driver="sqlite+aiosqlite"),
+            # MarkLateRuns is a dashboard annotation, not an execution
+            # prerequisite. On the embedded SQLite edition it races the
+            # scheduler/runner for the sole writer slot every few seconds and
+            # can repeatedly fail while inserting a synthetic Late state.
+            # The runner still picks up overdue SCHEDULED runs normally.
+            "PREFECT_SERVER_SERVICES_LATE_RUNS_ENABLED": "false",
             "PREFECT_SERVER_ANALYTICS_ENABLED": "false",
             "PREFECT_UI_ENABLED": "false",
             "DO_NOT_TRACK": "1",
@@ -243,7 +249,11 @@ def build_services(
             **shared_core,
             "PREFECT_HOME": str(worker_home),
             "PREFECT_RESULTS_LOCAL_STORAGE_PATH": str(worker_home / "results"),
-            "OC_AUTOMATION_CONCURRENCY": "4",
+            # The Personal native runtime deliberately embeds Prefect on
+            # SQLite. Serial execution avoids competing maintenance writes
+            # while still preserving Prefect's durable queue; higher parallel
+            # throughput belongs to a future external-database edition.
+            "OC_AUTOMATION_CONCURRENCY": "1",
             # The worker has no Team of its own: it reads the served one.
             "OC_AUTOMATION_TEAM_URL": oc_internal,
             "OC_AUTOMATION_TEAM_TOKEN": secrets["OC_AUTOMATION_TEAM_TOKEN"],
@@ -283,14 +293,15 @@ def render_edge_config(root: Path, placement: Placement) -> str:
     if not placement.public:
         raise ValueError("a local placement has no edge")
     host = placement.public_host
-    tls = ("\ttls {\n\t\tissuer acme {\n\t\t\tprofile shortlived\n\t\t}\n\t}\n"
-           if host_is_ip(host) else "")
     storage = (root / "data" / "edge" / "certificates").as_posix()
 
-    def site(port: int, upstream_port: int) -> str:
-        address = f"https://{host}" if port == PUBLIC_PORT else f"https://{host}:{port}"
+    def site(site_host: str, port: int, upstream_port: int) -> str:
+        tls = ("\ttls {\n\t\tissuer acme {\n\t\t\tprofile shortlived\n\t\t}\n\t}\n"
+               if host_is_ip(site_host) else "")
+        bind = f"\tbind {placement.edge_bind_address}\n" if placement.edge_bind_address else ""
+        address = f"https://{site_host}" if port == PUBLIC_PORT else f"https://{site_host}:{port}"
         return (
-            f"{address} {{\n{tls}"
+            f"{address} {{\n{bind}{tls}"
             "\theader Strict-Transport-Security \"max-age=31536000\"\n"
             "\theader -Server\n"
             f"\treverse_proxy 127.0.0.1:{upstream_port}\n"
@@ -306,8 +317,10 @@ def render_edge_config(root: Path, placement: Placement) -> str:
         f"\t\troot \"{storage}\"\n"
         "\t}\n"
         "}\n\n"
-        + site(PUBLIC_PORT, placement.oc_port) + "\n"
-        + site(PUBLIC_WORKBENCH_PORT, placement.workbench_port)
+        + site(host, PUBLIC_PORT, placement.oc_port) + "\n"
+        + site(placement.public_workbench_host or host,
+               PUBLIC_PORT if placement.public_workbench_host else PUBLIC_WORKBENCH_PORT,
+               placement.workbench_port)
     )
 
 

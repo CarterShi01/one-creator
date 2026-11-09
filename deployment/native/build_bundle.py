@@ -234,6 +234,39 @@ def copy_web(source: Path | None, destination: Path, label: str) -> bool:
     return True
 
 
+def remove_source_maps(output: Path) -> int:
+    """Remove source maps bundled by either OC or an upstream dependency.
+
+    Runtime packages are customer-distributable artifacts.  Debug symbols can
+    be retained separately by a future protected release pipeline, but they
+    must not ride inside the downloadable runtime itself.
+    """
+    removed = 0
+    for path in output.rglob("*"):
+        if path.is_file() and path.suffix.lower() == ".map":
+            path.unlink()
+            removed += 1
+    return removed
+
+
+def make_runtime_readable(output: Path) -> None:
+    """Make immutable bundle bytes traversable by a dedicated service user.
+
+    The installed runtime is root-owned, while the supervisor intentionally
+    runs without root.  Temporary staging directories can otherwise leave a
+    selected source tree at mode 0700 even though every file inside is safe to
+    read.  A runtime bundle contains no Instance data or secrets.
+    """
+    for path in (output, *output.rglob("*")):
+        if path.is_symlink():
+            continue
+        mode = path.stat().st_mode & 0o777
+        if path.is_dir():
+            os.chmod(path, mode | 0o055)
+        elif path.is_file():
+            os.chmod(path, mode | 0o044)
+
+
 def write_notices(output: Path) -> None:
     """Index the upstream notices that ship in place with each component."""
     lines = ["Third-party software bundled with OC.", "",
@@ -332,6 +365,9 @@ def build(arguments: argparse.Namespace) -> dict:
     receipts = stage_product(partial, contexture)
     has_web = copy_web(arguments.web_dist, partial / "web", "Web Workspace")
     has_workbench = copy_web(arguments.omnigent_web_dist, partial / "omnigent-web", "Workbench")
+    removed_source_maps = remove_source_maps(partial)
+    if removed_source_maps:
+        print(f"+ removed {removed_source_maps} distributable source maps", flush=True)
     write_notices(partial)
     protection = None
     if arguments.source_product:
@@ -360,6 +396,7 @@ def build(arguments: argparse.Namespace) -> dict:
     }
     (partial / "runtime.json").write_text(json.dumps(manifest, indent=2, sort_keys=True) + "\n",
                                           encoding="utf-8")
+    make_runtime_readable(partial)
     os.replace(partial, output)
     return manifest
 

@@ -66,6 +66,43 @@ def protected_artifacts(files: dict[str, bytes], inventory: dict[str, str]) -> t
     return allowed, errors
 
 
+SOURCE_MAP_DIRECTIVE = re.compile(rb"sourceMappingURL\s*=\s*data:", re.I)
+
+
+def inspect_distributable(root: Path) -> dict:
+    """Reject source disclosure and bytes unreadable by the service account."""
+    if not root.is_dir():
+        raise ProductBoundaryError(f"distributable directory does not exist: {root}")
+    maps = []
+    inline_maps = []
+    unreadable = []
+    file_count = 0
+    for path in (root, *root.rglob("*")):
+        if path.is_symlink():
+            continue
+        mode = path.stat().st_mode & 0o777
+        relative = "." if path == root else path.relative_to(root).as_posix()
+        if path.is_dir() and mode & 0o005 != 0o005:
+            unreadable.append(relative)
+        if not path.is_file():
+            continue
+        file_count += 1
+        if mode & 0o004 != 0o004:
+            unreadable.append(relative)
+        if path.suffix.lower() == ".map":
+            maps.append(relative)
+        elif path.suffix.lower() in {".js", ".mjs", ".cjs", ".css", ".html"}:
+            if SOURCE_MAP_DIRECTIVE.search(path.read_bytes()):
+                inline_maps.append(relative)
+    errors = [*(f"distributable source map: {name}" for name in maps),
+              *(f"inline distributable source map: {name}" for name in inline_maps),
+              *(f"runtime path is unreadable by the service account: {name}"
+                for name in unreadable)]
+    if errors:
+        raise ProductBoundaryError("\n".join(sorted(errors)))
+    return {"file_count": file_count, "source_maps": 0}
+
+
 def inspect_files(files: dict[str, bytes], *, payload: bool = True,
                   expected_receipts: dict[str, dict] | None = None) -> dict:
     rules = policy()
@@ -184,6 +221,7 @@ def main() -> int:
     parser.add_argument("--directory", type=Path)
     parser.add_argument("--allow-source", action="store_true",
                         help="accept a development payload that carries Python sources")
+    parser.add_argument("--bundle-directory", type=Path)
     parser.add_argument("--report", type=Path)
     args = parser.parse_args()
     try:
@@ -204,8 +242,10 @@ def main() -> int:
                 raise ProductBoundaryError(
                     "the product is not protected: it ships Python sources (see --allow-source)")
             result = inspect_files(files)
+        elif args.bundle_directory:
+            result = inspect_distributable(args.bundle_directory)
         else:
-            raise ProductBoundaryError("choose --source or --directory")
+            raise ProductBoundaryError("choose --source, --directory or --bundle-directory")
     except (ProductBoundaryError, OSError, ValueError) as error:
         print(str(error), file=sys.stderr)
         return 1

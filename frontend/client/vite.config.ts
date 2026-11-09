@@ -34,5 +34,5 @@ export default defineConfig(() => ({
     ],
     dedupe: ["react", "react-dom", "@tanstack/react-query", "@patternfly/react-core", "@patternfly/react-icons", "zustand"],
   },
-  build: { outDir: "dist", sourcemap: true, manifest: true },
+  build: { outDir: "dist", sourcemap: false, manifest: true },
 }));

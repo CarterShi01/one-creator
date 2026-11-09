@@ -97,7 +97,10 @@ test("release contract rejects channel, label, version and signer states that co
 });
 
 test("exact edge routes are generated from the same signed release descriptor", () => {
-  const release = signedRelease();
+  const release = {
+    ...signedRelease(),
+    artifacts: signedRelease().artifacts.map((artifact) => ({ ...artifact, available: true })),
+  };
   const rendered = renderDownloadRoutes(release);
   for (const artifact of release.artifacts) {
     assert.match(rendered, new RegExp(`/downloads/oc/${release.version.replaceAll(".", "\\.")}/${artifact.filename.replaceAll(".", "\\.")}`));
@@ -108,4 +111,13 @@ test("exact edge routes are generated from the same signed release descriptor", 
   const source = `before\n# BEGIN OC GENERATED DOWNLOAD ROUTES\nstale\n# END OC GENERATED DOWNLOAD ROUTES\nafter\n`;
   assert.equal(replaceDownloadRoutes(source, rendered), `before\n${rendered}\nafter\n`);
   assert.throws(() => replaceDownloadRoutes("no markers", rendered));
+});
+
+test("held artifacts never acquire an edge byte route", () => {
+  const held = signedRelease();
+  const rendered = renderDownloadRoutes(held);
+  assert.equal(rendered, "# BEGIN OC GENERATED DOWNLOAD ROUTES\n\n# END OC GENERATED DOWNLOAD ROUTES");
+  for (const artifact of held.artifacts) {
+    assert.doesNotMatch(rendered, new RegExp(artifact.filename.replaceAll(".", "\\.")));
+  }
 });

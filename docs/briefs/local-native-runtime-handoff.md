@@ -8,6 +8,34 @@ Design: [终态设计](oc-commercial-end-state-design.md) · ADR 0150 · [部署
 开发机已经完成重构代码，以及开发机上能做的全部验证。这份清单写明**已经验证过什么**、
 **必须在真实环境验证什么**、**已知问题和后续工作**，每项都有做法和通过标准。
 
+## 部署测试机最终回执（2026-11-10）
+
+这份清单随后已在真实 Linux x86_64 云机接棒执行。当前正式测试实例是原生 systemd 版本
+`0.4.1-private.11-69edf1d5d860`，地址为 `carter-oc.enjoyapier.cloud`，独立 Workbench 地址为
+`carter-studio.enjoyapier.cloud`。内置 Caddy、真实域名证书、5 个原生进程、更新、备份、恢复、
+重启和 Windows VPS 外部访问均已通过；旧 Docker、Hermes 和 Notebook 运行面已清理。
+
+测试中修复并落到 `master` 的关键问题包括：私有云 placement 向 Official Home 的合同映射、
+Prefect 新旧数据目录权限、升级新增目录准备、Workbench 匿名 OIDC 从裸 401 改为进入
+一个 OC Account 登录、本地更新包在切换前原子纳管到 `/opt`，以及嵌入式 Prefect SQLite
+写事务的串行化。最终版本跨越三分钟和多轮真实维护调度，5/5 healthy、0 重启、Prefect
+ERROR 0、`database is locked` 0。证据见
+[Linux center acceptance](../evidence/contextoctopus-local-first-linux-center-acceptance-2026-11-08.md)。
+
+最终备份是
+`/var/lib/contextoctopus/instance/backups/acceptance-private11.zip`（SHA-256
+`312f351985cc577ab883026ac52c427e5ae7536209db32489deba018c6731a52`）。系统只保留 private11
+和 private10 rollback；本地 private8-11 明文构建目录及复用的 Web 输入已经删除。
+
+**安全覆盖规则：下面 T11/T12 中所有公网发布命令现在只代表未来流程，不授权执行。**
+依据 ADR 0152，安装包尚未完成安全扫描、加固、源码保护/包加密、平台签名和来源核验，官网必须
+显示不可用；`/install.sh`、`/server/catalog.json`、`/releases/**`、`/v2/**` 和包直链必须保持
+404。当前端到端测试只使用本地固定文件、fixture 或 mock origin。只有 owner 明确批准一个完成
+全部安全门的不可变候选后，才能单独开放它。
+
+尚未自动完成的唯一正式实例步骤是首次 Owner 认领：它必须由 owner 本人在官方登录页提供凭证，
+不能用 mock 身份替代。Windows/macOS 的正式安装与连接验收也必须等待受保护且签名的包。
+
 ---
 
 ## 0. 结论
@@ -83,7 +111,8 @@ python deployment/native/build_bundle.py --output /tmp/oc-runtime --platform lin
 
 ### T2 私有云：IP 证书原型（最大的未验证点）
 
-在一台有公网 IPv4、放行 80/443/8443 的 Linux 服务器上：
+在一台有公网 IPv4、放行 80/443/8443 的 Linux 服务器上；如果 8443 已被
+同机服务占用，也可以把一个独立 Workbench 域名解析到同一地址，让两者都走 443：
 
 ```bash
 sudo OC_NATIVE_RUNTIME=/tmp/oc-runtime PYTHONPATH=/tmp/oc-runtime/product:/tmp/oc-runtime/envs/core \
@@ -96,6 +125,8 @@ sudo OC_NATIVE_RUNTIME=/tmp/oc-runtime PYTHONPATH=/tmp/oc-runtime/product:/tmp/o
   `/var/lib/contextoctopus/instance/config/Caddyfile`，对 IP 使用 `tls { issuer acme { profile shortlived } }`。
   Let's Encrypt 已正式支持 IP 证书，但 Caddy 侧我只找到测试环境的成功案例和一个状态不明的问题报告。
 - 通过标准：浏览器打开 `https://<IP>` 无证书警告；`https://<IP>:8443` 的 Workbench 同样可信；
+- 独立 Workbench 域名模式的通过标准：主域名与 Workbench 域名均在 443 上获得可信证书，
+  Omnigent OIDC callback 使用 Workbench 域名；
   证书到期前自动续期（有效期约 6 天，观察至少一次续期）。
 - **如果不通过**：先看 `/var/lib/contextoctopus/instance/state/logs/edge.log`。可调整的只有
   `deployment/native/services.py` 的 `render_edge_config`（例如显式指定 ACME 目录或换用 ZeroSSL）。
@@ -108,7 +139,7 @@ sudo OC_NATIVE_RUNTIME=/tmp/oc-runtime PYTHONPATH=/tmp/oc-runtime/product:/tmp/o
 | 安装时不带 `--host` | 自动检测到公网 IP 并询问；直接回车使用 IP |
 | 安装时带 `--host oc.example.com`（域名已解析） | 使用域名，证书为域名证书 |
 | systemd | `systemctl status contextoctopus` 为 active；服务以 `contextoctopus` 用户运行，**没有任何进程是 root**；重启服务器后自动启动 |
-| 端口 | 对外只有 80/443/8443；`ss -ltnp` 中 8787、6767 和 Prefect 端口只在 127.0.0.1 |
+| 端口 | 对外只有 80/443/8443；或独立 Workbench 域名模式下只有 80/443。`ss -ltnp` 中 8787、6767 和 Prefect 端口只在 127.0.0.1 |
 | 认领 | 安装结束打印认领链接；浏览器确认后自动继续并打印登录地址（会写入正式官方 Home，见 T10） |
 | `contextoctopus address <域名>` / `<IP>` | 切换后能用新地址登录；旧地址接入的 Agent 需重新连接（预期行为） |
 | `contextoctopus backup` / `restore` | 恢复后数据与备份时一致 |
@@ -248,7 +279,8 @@ J04（自动任务）在自动任务提交后约 20 秒启动 Automation Worker 
 | K4 | 私有云实例切换访问地址后（无论用命令还是设置页），官方 Home 中登记的实例地址不会自动更新 | 账户页的「打开 Workspace」可能指向旧地址 | 给官方 Home 增加实例地址更新接口，或在切换后重新登记 |
 | K5 | ~~网页里没有访问地址设置页~~ **已解决**（V16）：可在产品里查看地址与证书、更换 IP 或域名 | 真实证书与真实重启未验证；面板没有浏览器级测试 | 见 T14、T7 |
 | K6 | 只支持公网 IPv4 和域名，不支持 IPv6 地址和内网地址 | 纯内网服务器无法使用私有云形态 | 按需求再评估（内网需要自签或内部 CA） |
-| K7 | Workbench 使用 8443 端口 | 个别网络会拦截非标准端口 | 若成为问题，改为同一端口下按路径或子域名转发（需要 Omnigent 支持） |
+| K7 | 已解决：默认保持同域名 8443；8443 被占用或受网络限制时，可给 `create` / server `install` 传独立 Workbench 域名，由同一个 Caddy 在 443 上按 SNI 服务两个域名 | 普通用户仍只需一个地址；高级部署需要第二条 DNS 记录 | 保留两种模式的运行时与真实证书回归 |
+| K7b | 已解决：server install 自动把 Caddy 绑定到云机的具体 IPv4 网卡，而不是 `0.0.0.0` | 同机 Tailscale Serve 等接口专属 443 不再阻断 OC；公网 NAT 仍落到该网卡 | 保留与 Tailscale Serve 并存的真实主机回归 |
 | K8 | 运维用的 Compose 栈（`ops/`，创始人自己的多机环境）仍然用 Docker 运行 oc-app、Prefect、Omnigent | 不属于用户产品；其中的 Kanboard 服务已移除 | 该环境是否也改为原生运行时，另行决定 |
 | K9 | Windows 上「连接已有 OC」后的旧式 `connect-agent` 和 `oc` 客户端仍依赖 WSL | 只影响旧接入方式；新界面不使用 | 确认无人使用后删除 WSL 桥 |
 | K10 | 「已有 Agent 连接」只能说明有过授权，无法区分是哪个 Agent | 提示较粗 | 让 `/v1/account/hands` 带上 OAuth 客户端名 |

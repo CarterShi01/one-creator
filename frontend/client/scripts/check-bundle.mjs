@@ -11,16 +11,20 @@ assert.match(html, /name="oc-frontend-surface" content="desktop"/);
 assert.doesNotMatch(html, /\/src\/|serviceWorker|frontend\/web\//);
 const assets = await readdir(resolve(dist, "assets"));
 const maps = assets.filter((name) => name.endsWith(".map"));
-assert.ok(maps.length, "Independent build must provide source-map dependency evidence");
-const sources = new Set();
-for (const name of maps) {
-  const map = JSON.parse(await readFile(resolve(dist, "assets", name), "utf8"));
-  for (const source of map.sources) {
-    assert.doesNotMatch(source, /(?:^|[/\\])frontend[/\\]web(?:[/\\]|$)/, `Web dependency in ${name}: ${source}`);
-    sources.add(source);
-  }
-}
-assert.ok([...sources].some((source) => source.includes("workspace/src/")), "Shared product kernel missing");
-assert.ok([...sources].some((source) => source.includes("DesktopWorkspaceShell.tsx")), "Desktop shell missing");
-assert.ok([...sources].some((source) => source.includes("ConnectionApplication.tsx")), "Connection screen missing");
-process.stdout.write(`✓ independent Desktop artifact: ${sources.size} mapped sources, no Web modules, bundled for the oc-app protocol\n`);
+assert.equal(maps.length, 0, "Distributable client must not contain source maps");
+
+// The Vite plugin rejects Web module IDs while it still owns the complete
+// module graph.  Post-build, use the non-secret manifest plus stable runtime
+// selectors to prove that the shared kernel, Desktop shell and connection
+// screen all reached the independent artifact without publishing source maps.
+const manifestText = await readFile(resolve(dist, ".vite", "manifest.json"), "utf8");
+assert.doesNotMatch(manifestText, /(?:^|[/\\])frontend[/\\]web(?:[/\\]|$)/, "Web dependency in build manifest");
+assert.match(manifestText, /workspace\/src\//, "Shared product kernel missing");
+const javascript = (await Promise.all(
+  assets.filter((name) => name.endsWith(".js"))
+    .map((name) => readFile(resolve(dist, "assets", name), "utf8")),
+)).join("\n");
+assert.match(javascript, /data-desktop-sidebar/, "Desktop shell missing");
+assert.match(javascript, /data-connection-header/, "Connection screen missing");
+assert.doesNotMatch(javascript, /sourceMappingURL\s*=\s*data:/i, "Inline source map in client artifact");
+process.stdout.write("✓ independent Desktop artifact: no source maps or Web modules, shared kernel and client surfaces bundled\n");

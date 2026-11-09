@@ -6,6 +6,7 @@ import asyncio
 import base64
 import json
 import os
+import stat
 import sys
 import tempfile
 import time
@@ -90,7 +91,12 @@ class StateTest(_Directory):
         self.assertEqual(state.load_secrets(self.root), secrets_before)
         self.assertIn("OC_OMNIGENT_MACHINE_CLIENT_SECRET_HASH", secrets_before)
         if os.name != "nt":
-            for path in (self.root, self.root / "config", self.root / "data" / "oc"):
+            private_directories = (
+                self.root,
+                self.root / "config",
+                *(self.root / relative for relative in state.DATA_DIRECTORIES),
+            )
+            for path in private_directories:
                 self.assertEqual(path.stat().st_mode & 0o777, 0o700, path)
             self.assertEqual((self.root / "config" / state.SECRETS_FILE).stat().st_mode & 0o777,
                              0o600)
@@ -109,6 +115,53 @@ class StateTest(_Directory):
         self.assertNotEqual(placement.oc_port, port)
         self.initialize(oc_port=placement.oc_port + 1)
         self.assertEqual(state.load_placement(self.root).oc_port, placement.oc_port)
+
+    def test_upgrade_recreates_new_runtime_directories_privately(self) -> None:
+        self.initialize()
+        added = self.root / "data" / "prefect" / "server" / ".prefect"
+        added.rmdir()
+        state.ensure_runtime_directories(self.root)
+        self.assertTrue(added.is_dir())
+        if os.name != "nt":
+            self.assertEqual(added.stat().st_mode & 0o777, 0o700)
+
+    @unittest.skipIf(os.name == "nt", "POSIX modes are not the Windows trust boundary")
+    def test_upgrade_restricts_but_never_follows_runtime_directory(self) -> None:
+        self.initialize()
+        results = self.root / "data" / "prefect" / "worker" / "results"
+        os.chmod(results, 0o755)
+        state.ensure_runtime_directories(self.root)
+        self.assertEqual(results.stat().st_mode & 0o777, 0o700)
+
+        results.rmdir()
+        results.symlink_to(self.root / "data" / "oc", target_is_directory=True)
+        with self.assertRaises(state.NativeStateError):
+            state.ensure_runtime_directories(self.root)
+
+    def test_v1_placement_remains_readable(self) -> None:
+        self.initialize(public_host="oc.example.com")
+        path = self.root / "config" / state.CONFIG_FILE
+        document = json.loads(path.read_text())
+        document["schema"] = state.CONFIG_SCHEMA_V1
+        document.pop("public_workbench_host")
+        document.pop("edge_bind_address")
+        state.write_private_json(path, document)
+        placement = state.load_placement(self.root)
+        self.assertEqual(placement.public_host, "oc.example.com")
+        self.assertIsNone(placement.public_workbench_host)
+        self.assertEqual(placement.workbench_origin, "https://oc.example.com:8443")
+
+    def test_v2_placement_remains_readable(self) -> None:
+        self.initialize(public_host="oc.example.com",
+                        public_workbench_host="studio.example.com")
+        path = self.root / "config" / state.CONFIG_FILE
+        document = json.loads(path.read_text())
+        document["schema"] = state.CONFIG_SCHEMA_V2
+        document.pop("edge_bind_address")
+        state.write_private_json(path, document)
+        placement = state.load_placement(self.root)
+        self.assertEqual(placement.workbench_origin, "https://studio.example.com")
+        self.assertIsNone(placement.edge_bind_address)
 
     def test_invalid_key_is_rejected(self) -> None:
         with self.assertRaises(state.NativeStateError):
@@ -145,6 +198,7 @@ class ServicesTest(_Directory):
         self.assertNotIn("OC_WORK_STORE", oc_app)  # native default is the Object DB
         # Automation reads the served Team through OC App with its own workload token.
         worker = by_name["work-automation"].environment
+        self.assertEqual(worker["OC_AUTOMATION_CONCURRENCY"], "1")
         self.assertEqual(worker["OC_AUTOMATION_TEAM_URL"], f"http://127.0.0.1:{placement.oc_port}")
         self.assertEqual(worker["OC_AUTOMATION_TEAM_TOKEN"], oc_app["OC_AUTOMATION_TEAM_TOKEN"])
         self.assertGreaterEqual(len(worker["OC_AUTOMATION_TEAM_TOKEN"]), 48)
@@ -157,6 +211,10 @@ class ServicesTest(_Directory):
         self.assertTrue(uri.startswith("sqlite:///"))
         self.assertTrue(by_name["prefect-server"].environment[
             "PREFECT_API_DATABASE_CONNECTION_URL"].startswith("sqlite+aiosqlite:///"))
+        self.assertEqual(by_name["prefect-server"].argv[1:4],
+                         ("-m", "deployment.native.prefect_server", "server"))
+        self.assertEqual(by_name["prefect-server"].environment[
+            "PREFECT_SERVER_SERVICES_LATE_RUNS_ENABLED"], "false")
         self.assertEqual(by_name["work-automation"].environment["PREFECT_API_URL"],
                          "http://127.0.0.1:4555/api")
 
@@ -402,12 +460,17 @@ class PrivateCloudPlacementTest(_Directory):
                     "oc.example.com:443", "localhost", "server", "box.local", "::1", "a b.com"):
             with self.assertRaises(state.NativeStateError, msg=bad):
                 state.normalize_public_host(bad)
+        self.assertEqual(state.normalize_edge_bind_address("10.0.0.4"), "10.0.0.4")
+        for bad in ("", "localhost", "0.0.0.0", "127.0.0.1", "169.254.1.2", "::1"):
+            with self.assertRaises(state.NativeStateError, msg=bad):
+                state.normalize_edge_bind_address(bad)
 
     def test_services_follow_the_public_address(self) -> None:
-        self.initialize(public_host=PUBLIC_IP)
+        self.initialize(public_host=PUBLIC_IP, edge_bind_address="10.0.0.4")
         placement = state.load_placement(self.root)
         self.assertEqual((placement.origin, placement.workbench_origin, placement.target),
                          (f"https://{PUBLIC_IP}", f"https://{PUBLIC_IP}:8443", "private-cloud"))
+        self.assertEqual(placement.edge_bind_address, "10.0.0.4")
         from deployment.instance import inspect_instance
         self.assertEqual(inspect_instance(self.root)["target"], "private-cloud")
         specs = services.build_services(self.root, self.cloud_bundle(), placement,
@@ -436,12 +499,13 @@ class PrivateCloudPlacementTest(_Directory):
                                     state.load_secrets(self.root), prefect_port=4555)
 
     def test_edge_config_for_ip_and_domain(self) -> None:
-        self.initialize(public_host=PUBLIC_IP)
+        self.initialize(public_host=PUBLIC_IP, edge_bind_address="10.0.0.4")
         text = services.render_edge_config(self.root, state.load_placement(self.root))
         self.assertIn(f"https://{PUBLIC_IP} {{", text)
         self.assertIn(f"https://{PUBLIC_IP}:8443 {{", text)
         self.assertEqual(text.count("profile shortlived"), 2)
         self.assertIn("admin off", text)
+        self.assertEqual(text.count("\tbind 10.0.0.4"), 2)
         placement = state.load_placement(self.root)
         self.assertIn(f"reverse_proxy 127.0.0.1:{placement.oc_port}", text)
         self.assertIn(f"reverse_proxy 127.0.0.1:{placement.workbench_port}", text)
@@ -450,20 +514,55 @@ class PrivateCloudPlacementTest(_Directory):
         self.assertIn("https://oc.example.com {", text)
         self.assertNotIn("shortlived", text)  # a DNS name uses default automatic HTTPS
 
+    def test_distinct_workbench_domain_shares_standard_https_port(self) -> None:
+        self.initialize(public_host="oc.example.com",
+                        public_workbench_host="studio.example.com",
+                        edge_bind_address="10.0.0.4")
+        placement = state.load_placement(self.root)
+        self.assertEqual(placement.origin, "https://oc.example.com")
+        self.assertEqual(placement.workbench_origin, "https://studio.example.com")
+        text = services.render_edge_config(self.root, placement)
+        self.assertIn("https://oc.example.com {", text)
+        self.assertIn("https://studio.example.com {", text)
+        self.assertNotIn(":8443", text)
+        self.assertEqual(text.count("\tbind 10.0.0.4"), 2)
+        specs = services.build_services(self.root, self.cloud_bundle(), placement,
+                                        state.load_secrets(self.root), prefect_port=4555)
+        omnigent = next(spec for spec in specs if spec.name == "omnigent-server")
+        self.assertEqual(omnigent.environment["OMNIGENT_OIDC_REDIRECT_URI"],
+                         "https://studio.example.com/auth/callback")
+        with self.assertRaises(state.NativeStateError):
+            state.initialize(self.base / "bad" / "instance",
+                             release_id="1.2.3-abcdefabcdef",
+                             official_home="https://home.example.com",
+                             handoff_public_key_b64=_public_key(),
+                             public_host="oc.example.com",
+                             public_workbench_host="oc.example.com")
+        with self.assertRaises(state.NativeStateError):
+            state.initialize(self.base / "bad-bind" / "instance",
+                             release_id="1.2.3-abcdefabcdef",
+                             official_home="https://home.example.com",
+                             handoff_public_key_b64=_public_key(),
+                             edge_bind_address="10.0.0.4")
+
     def test_address_can_move_between_local_ip_and_domain(self) -> None:
         from deployment.instance import inspect_instance
         from deployment.native import control
         self.initialize()
         self.assertEqual(state.load_placement(self.root).origin[:17], "http://127.0.0.1:")
         bundle = self.cloud_bundle()
-        changed = control.set_address(self.root, PUBLIC_IP, bundle=bundle)
+        changed = control.set_address(
+            self.root, PUBLIC_IP, bundle=bundle, edge_bind_address="10.0.0.4")
         self.assertEqual((changed["origin"], changed["changed"], changed["placement"]),
                          (f"https://{PUBLIC_IP}", True, "private-cloud"))
         self.assertEqual(inspect_instance(self.root)["target"], "private-cloud")
+        self.assertEqual(state.load_placement(self.root).edge_bind_address, "10.0.0.4")
         again = control.set_address(self.root, PUBLIC_IP, bundle=bundle)
         self.assertFalse(again["changed"])
+        self.assertEqual(state.load_placement(self.root).edge_bind_address, "10.0.0.4")
         local = control.set_address(self.root, None, bundle=bundle)
         self.assertEqual(local["placement"], "local")
+        self.assertIsNone(state.load_placement(self.root).edge_bind_address)
         self.assertEqual(inspect_instance(self.root)["target"], "local")
         with self.assertRaises(control.NativeError) as raised:
             control.set_address(self.root, "10.1.2.3", bundle=bundle)
@@ -602,6 +701,63 @@ class SignInRateLimitTest(unittest.TestCase):
         self.assertIsNone(limit.retry_after(attacker))
 
 
+class OfficialHomePairingPlacementTest(_Directory):
+    def _pair(self, *, public: bool) -> list[tuple[str, dict]]:
+        from deployment.instance import STATUS_SCHEMA, inspect_instance
+        from deployment.pairing import ensure_instance_identity, pair_instance
+
+        self.initialize(public_host="oc.example.com" if public else None,
+                        edge_bind_address="10.0.0.4" if public else None)
+        instance = inspect_instance(self.root)
+        identity = ensure_instance_identity(self.root)
+        current = {
+            "schema": STATUS_SCHEMA,
+            "ready": True,
+            "instance_id": instance["instance_id"],
+            "release_id": instance["current_release_id"],
+            "version": "1.2.3",
+        }
+        calls: list[tuple[str, dict]] = []
+
+        def post(url, body):
+            calls.append((url, body))
+            if url.endswith("/registration-challenges"):
+                return {
+                    "challenge_id": "challenge_12345678",
+                    "nonce": "n" * 32,
+                    "instance_id": instance["instance_id"],
+                    "public_key_thumbprint": identity["public_key_thumbprint"],
+                    "expires_at": "2099-01-01T00:00:00Z",
+                }
+            return {
+                "claim_id": "claim_123456789",
+                "claim_secret": "claim1." + "s" * 32,
+                "human_code": "2222-3333",
+                "claim_path": "/account#claim=2222-3333",
+                "expires_at": "2099-01-01T00:15:00Z",
+            }
+
+        pair_instance(
+            self.root,
+            "https://home.example.com",
+            current,
+            instance_name="My OC",
+            cockpit_url=("https://oc.example.com/cockpit" if public else "/cockpit"),
+            post=post,
+        )
+        return calls
+
+    def test_private_cloud_is_an_owner_managed_existing_server(self) -> None:
+        calls = self._pair(public=True)
+        self.assertEqual(calls[1][1]["placement"], "existing_server")
+        self.assertEqual(calls[1][1]["cockpit_path"], "https://oc.example.com/cockpit")
+
+    def test_loopback_runtime_is_a_local_install(self) -> None:
+        calls = self._pair(public=False)
+        self.assertEqual(calls[1][1]["placement"], "local")
+        self.assertEqual(calls[1][1]["cockpit_path"], "/cockpit")
+
+
 class _FakeSystem:
     def __init__(self, base: Path, runtime: Path):
         from deployment.native import server
@@ -662,6 +818,8 @@ def _fake_runtime(base: Path, release_id: str) -> Path:
         (runtime / part).mkdir(parents=True)
     for file in ("python/bin/python3", "product/product-files-native.json", "edge/caddy"):
         (runtime / file).write_text("")
+    os.chmod(runtime / "python/bin/python3", 0o755)
+    os.chmod(runtime / "edge/caddy", 0o755)
     (runtime / "runtime.json").write_text(json.dumps(
         {"schema": "contextoctopus.native-bundle/1", "release_id": release_id}))
     return runtime
@@ -678,9 +836,6 @@ class ServerInstallTest(_Directory):
         self._sleep = mock.patch.object(server.time, "sleep", lambda seconds: None)
         self._sleep.start()
         self.addCleanup(self._sleep.stop)
-        self._chmod = mock.patch.object(server.os, "chmod", lambda *a, **k: None)
-        self._chmod.start()
-        self.addCleanup(self._chmod.stop)
 
     def commands(self):
         return [" ".join(call[:3]) if call[0] != "runuser" else
@@ -691,6 +846,7 @@ class ServerInstallTest(_Directory):
         self.assertEqual(result["state"], "ready_for_login")
         create = next(call for call in self.system.calls if "create" in call)
         self.assertEqual(create[create.index("--public-host") + 1], PUBLIC_IP)
+        self.assertEqual(create[create.index("--edge-bind-address") + 1], "10.0.0.4")
         self.assertNotIn("root", create[:3])  # the Instance is created as the service user
         self.assertEqual(create[:3], ["runuser", "-u", "contextoctopus"])
         order = self.commands()
@@ -714,12 +870,29 @@ class ServerInstallTest(_Directory):
         create = next(call for call in self.system.calls if "create" in call)
         self.assertEqual(create[create.index("--public-host") + 1], "oc.example.com")
 
+    def test_distinct_workbench_host_is_forwarded_to_native_create(self) -> None:
+        self.server.install(self.system, self.runtime, "oc.example.com", "studio.example.com")
+        create = next(call for call in self.system.calls if "create" in call)
+        self.assertEqual(create[create.index("--public-workbench-host") + 1],
+                         "studio.example.com")
+        self.assertIn("80 和 443", "\n".join(self.system.printed))
+
+    def test_address_change_keeps_the_concrete_server_interface(self) -> None:
+        self.server.install(self.system, self.runtime, "old.example.com")
+        self.system.calls.clear()
+        self.server.set_address(self.system, "new.example.com")
+        change = next(call for call in self.system.calls if "set-address" in call)
+        self.assertEqual(change[change.index("--edge-bind-address") + 1], "10.0.0.4")
+
     def test_update_switches_runtime_and_rolls_back_a_failed_start(self) -> None:
         self.server.install(self.system, self.runtime, PUBLIC_IP)
         newer = _fake_runtime(self.base, "1.1.0-bbbbbbbbbbbb")
         result = self.server.update(self.system, newer)
         self.assertEqual((result["updated"], result["release_id"]), (True, "1.1.0-bbbbbbbbbbbb"))
-        self.assertEqual(Path(os.readlink(self.system.current)), newer.resolve())
+        managed_newer = self.system.runtimes / "1.1.0-bbbbbbbbbbbb"
+        self.assertEqual(Path(os.readlink(self.system.current)), managed_newer)
+        self.assertTrue((managed_newer / "runtime.json").is_file())
+        self.assertFalse(str(managed_newer).startswith(str(newer.parent)))
         broken = _fake_runtime(self.base, "1.2.0-cccccccccccc")
         self.system.fail_release = "1.2.0-cccccccccccc"
         backups = self.system.instance / "backups"
@@ -729,8 +902,22 @@ class ServerInstallTest(_Directory):
         with self.assertRaises(self.server.ServerError) as raised:
             self.server.update(self.system, broken)
         self.assertEqual(raised.exception.code, "update_rolled_back")
-        self.assertEqual(Path(os.readlink(self.system.current)), newer.resolve())
+        self.assertEqual(Path(os.readlink(self.system.current)), managed_newer)
         self.assertIn("instance restore", self.commands())
+
+    def test_external_runtime_is_staged_with_service_readable_modes(self) -> None:
+        private_parent = self.base / "private"
+        runtime = _fake_runtime(private_parent, "1.3.0-dddddddddddd")
+        os.chmod(runtime, 0o700)
+        os.chmod(runtime / "python", 0o700)
+        os.chmod(runtime / "python" / "bin" / "python3", 0o700)
+        self.server.update(self.system, runtime)
+        managed = self.system.runtimes / "1.3.0-dddddddddddd"
+        self.assertEqual(Path(os.readlink(self.system.current)), managed)
+        self.assertEqual(stat.S_IMODE(managed.stat().st_mode), 0o755)
+        self.assertEqual(stat.S_IMODE((managed / "python").stat().st_mode), 0o755)
+        self.assertEqual(stat.S_IMODE((managed / "runtime.json").stat().st_mode), 0o644)
+        self.assertEqual(stat.S_IMODE((managed / "python/bin/python3").stat().st_mode), 0o755)
 
     def test_incomplete_runtime_is_refused_before_any_change(self) -> None:
         (self.runtime / "edge" / "caddy").unlink()

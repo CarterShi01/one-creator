@@ -45,7 +45,9 @@ export default defineConfig({
   preview: { proxy: apiProxy },
   build: {
     outDir: "dist",
-    sourcemap: true,
+    // User runtimes are distributable product artifacts.  Keep application
+    // sources out of the package until a protected symbol pipeline exists.
+    sourcemap: false,
     manifest: true,
   },
 });

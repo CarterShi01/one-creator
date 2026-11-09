@@ -1,10 +1,11 @@
 # ContextOctopus local-first Linux center acceptance
 
-Date: 2026-11-08
+Date: 2026-11-08; final native re-acceptance 2026-11-10
 
-Status: Linux release, publication, installation, update, recovery, and public
-ingress accepted as a release candidate; first Owner confirmation and native
-Windows/macOS acceptance remain open.
+Status: native Linux center, lifecycle, direct HTTPS ingress, external access,
+and retired-runtime cleanup accepted. Public product acquisition is deliberately
+closed by ADR 0152; first Owner confirmation and signed Windows/macOS packages
+remain open.
 
 Superseded ingress conclusion (2026-11-09): the rc.7 checks below proved that
 the center was reachable, but the Beijing-hosted reverse tunnel was only a
@@ -14,13 +15,78 @@ the official website remains only the acquisition, Account/pairing, release,
 and registry plane. The direct-ingress cutover is tracked separately and must
 pass before the old relay is retired.
 
+Final supersession (2026-11-10): the Compose/OCI rc.7 exercise recorded below
+is retained as historical migration evidence only. The accepted center is now
+the native systemd installation:
+
+| Property | Final observation |
+| --- | --- |
+| Source revision in the runtime | `69edf1d5d860b1be95cb2f46a2cdaafc04b601ef` |
+| Installed release | `0.4.1-private.11-69edf1d5d860` |
+| Rollback release | `0.4.1-private.10-64b4cbf50708` |
+| Instance ID | `10b3cd0fee6d2c8ef45c7e80a72d1bd1` |
+| Product origin | `https://carter-oc.enjoyapier.cloud` |
+| Workbench origin | `https://carter-studio.enjoyapier.cloud` |
+| Lifecycle | `contextoctopus.service` active and enabled; phase `ready` |
+| Runtime services | OC App, Prefect, Omnigent, work automation, bundled Caddy; 5/5 healthy |
+| Persistence | product-owned SQLite/files; no PostgreSQL, Kanboard, OpenViking, Docker, or system Nginx |
+| Owner | `ownerReady=false`; real Account sign-in/claim remains a human credential boundary |
+
+The real install, repeated update/rollback, backup, restore, restart,
+direct-domain TLS and Windows-VPS access paths passed. The final data backup is
+`/var/lib/contextoctopus/instance/backups/acceptance-private11.zip` (4,424,591
+bytes, 558 files, mode 0600, SHA-256
+`312f351985cc577ab883026ac52c427e5ae7536209db32489deba018c6731a52`).
+After the private11 cutover, five observation samples across more than three
+minutes and many 15-second maintenance cycles recorded zero service restarts,
+zero Prefect errors and zero SQLite lock failures. The former Docker center was
+retained only until restore acceptance completed, then removed.
+
+The final deployment exercise also corrected three defects that only appeared
+on the real systemd host:
+
+- `f61dc5cf7`: an explicit local update path is copied atomically into the
+  root-owned `/opt/contextoctopus/runtime/<release>` boundary before activation,
+  instead of linking systemd to a path hidden by `ProtectHome`;
+- `64b4cbf50`: the nonessential Prefect Late-state dashboard writer is disabled
+  for the embedded SQLite edition; and
+- `69edf1d5d`: embedded Prefect write transactions start with `BEGIN IMMEDIATE`,
+  so scheduler and runner writes queue instead of failing during a deferred
+  read-to-write upgrade.
+
+Only private11 and one rollback runtime remain under `/opt`. All private8-11
+build directories and copied web input used for local acceptance were deleted;
+there is no unpacked candidate package left in the developer account. Disk use
+returned to 81% with about 19 GiB available.
+
+Production acquisition is fail-closed. Commit `76b91823c` makes unavailable
+desktop descriptors generate no Nginx byte route and prevents `/v2/**` from
+falling through to the website SPA. Public observations after deployment:
+
+| Public surface | Result |
+| --- | --- |
+| Website Windows/macOS entries | `Not available yet`; no download link |
+| Website Linux server entry | `The server version is not published yet`; no shell command |
+| `/downloads/catalog.json` | 200 metadata only; all three artifacts `available=false`, `url=null` |
+| `/install.sh`, `/server/catalog.json` | 404 |
+| `/releases/**`, `/v2/**`, old package URLs | 404 |
+| Public website source maps | none |
+
+The same results were re-observed from the Windows VPS on 2026-11-10. That external machine also
+received HTTP 200 from the center health/server-info and Workbench root, proving
+that the private center is reachable independently of the official website.
+
+> Every later rc.7 command, image digest, OCI/publication statement and
+> nine-container topology in this document describes the superseded validation
+> path. It must not be used to reopen acquisition or reconstruct the product.
+
 Design authority:
 
 - [Local-first Personal product](../design/50-delivery/local-first-personal-product.md)
 - [Local-first Personal delivery execution plan](../briefs/contextoctopus-local-first-personal-delivery-execution-plan.md)
 - [Linux center acquisition](../design/50-delivery/linux-center-acquisition.md)
 
-## Decision
+## Historical Compose decision (superseded by the native decision above)
 
 The current host is now a real customer-controlled ContextOctopus center, not a
 source-checkout development deployment. It runs the signed, website-published
@@ -140,11 +206,13 @@ are:
 | PostgreSQL | `sha256:aa6cb33cf4c19c765cefcf48d96176258800870a9a1e930ad126200f9d825139` |
 | Prefect/automation | `sha256:36b9322b7290021683f7aa1084625e40c4b790212137c3e485282e6e8294d12e` |
 
-The official Linux catalog reports `status=available`, the same version and
-the same installer/release hashes. The acquisition command is:
+The historical Linux catalog reported `status=available`, the same version and
+the same installer/release hashes. ADR 0152 supersedes that publication: the
+catalog and installer now return 404 and this historical command must not be
+used:
 
 ```sh
-curl -fsSL https://oc.enjoyapier.cloud/install.sh | bash
+# unavailable until the protected, signed release gate is explicitly approved
 ```
 
 This route has no GitHub Release, GitHub Actions artifact, GHCR, source
@@ -401,33 +469,26 @@ macOS.
 
 ## Retirement and host hygiene
 
-The following exact historical product-owned runtime was removed after route
-and ownership checks:
+After native backup/restore acceptance, the nine stopped legacy Personal
+containers, their 61 exact ContextOctopus image IDs, and the old
+`official-0.2.2-rc.1` instance root were removed. No global image or volume
+prune was used. A recovery archive was first copied to
+`/var/lib/contextoctopus/instance/backups/legacy-docker-0.2.2-rc.1.tar.gz`,
+mode 0600, with SHA-256
+`31e3e93fcf1cc3313787b85b4a07b1d6bbcbad07b2ee9cbf9def483bc63c8227`.
 
-- Hermes configuration/data/runtime roots and historical Hermes release roots;
-- the retired Hermes provider storage roots;
-- old `oc-gateway`, `oc-tailscale`, `oc-panel`, and `oc-omnigent-edge`
-  containers on the Beijing release host; and
-- their exact unreferenced historical images.
+Final exact searches found no ContextOctopus, Hermes or Notebook container or
+image, and no Hermes/Notebook process, systemd unit or Nginx configuration. The
+disabled `oc-notebook-autocommit.service`, Notebook virtual host/allow file and
+the historical Hermes Nginx backup were removed. System Nginx remains disabled
+and inactive; the product edge is its bundled Caddy.
 
-Final checks found no Hermes image, container, service, or process. The
-`oc-notebook-autocommit.service` unit remains installed only as an inert
-historical unit and is confirmed `disabled` and `inactive`.
-
-The rc.7 cutover also removed the two exact, unused anonymous Kanboard volumes
-created by the former image-declared mount behavior. The active Kanboard now
-uses bounded tmpfs for `/var/www/app/plugins` and `/etc/nginx/ssl`, while its
-owned data bind remains under the Instance root. No unrelated volume was
-pruned.
-
-Unrelated `shadowbox`, `lisa-cn-upstream-relay`, and
-`oc-beijing-ssh-bridge` workloads were preserved. No global image/volume prune
-was used. The current and previous signed OC release images remain intentionally
-available for rollback.
-
-Disposable build cache cleanup after rc.6 reclaimed 6.157 GB without pruning
-images or volumes. Root filesystem use fell to 83%, leaving approximately
-17 GiB free at final inspection.
+Unrelated `oc-derper`, four restricted bridge containers, `shadowbox`, and
+`lisa-cn-upstream-relay` were preserved and remained running. Tailscale Serve
+was not changed. Obsolete native build duplicates and unprotected local
+candidate bundles were also deleted; the installed current release and exactly
+one rollback release remain. Root filesystem use fell from 94% to 81%, leaving
+approximately 19 GiB free.
 
 ## Acceptance ledger
 
@@ -435,27 +496,20 @@ images or volumes. Root filesystem use fell to 83%, leaving approximately
 | --- | --- |
 | Terminal local-first design and execution plan | accepted and committed |
 | Base runtime without OpenViking | passed |
-| Nine-service release contract | passed |
-| Clean source tests and publication tests | passed |
-| Signed multi-architecture OCI publication | passed |
-| Anonymous exact-digest registry acquisition | passed for all release images |
-| Official website Linux acquisition | passed |
-| Fresh Linux install path | passed in this execution series |
-| rc.2 -> rc.3 -> rc.4 update chain | passed |
-| rc.5 immutable candidate rejection | passed; failure retained and not overwritten |
-| rc.4 -> rc.6 guarded update and previous pointer | passed |
-| rc.6 -> rc.7 official-website update and previous pointer | passed |
-| Rollback pointer retained | passed |
+| Native five-process release contract | passed |
+| Real CPython/Caddy x86_64 bundle; no source maps | passed |
+| systemd install and automatic start | passed |
+| Native update and exact previous pointer | passed; one rollback retained |
 | Consistent backup and isolated restore | passed |
-| rc.4, pre-rc.6, and pre-rc.7 consistency snapshots and service resume | passed |
-| HTTPS public center and Workbench ingress | passed |
-| Expired claim renewal | passed against production Home |
-| Unauthenticated center -> official one-Account login redirect | passed again after rc.7 in Firefox; sign-in choices rendered |
-| First Owner browser confirmation | fresh claim and owner action required; prior claim expired |
+| Direct customer-domain center and Workbench TLS | passed |
+| Windows-VPS external access | passed |
+| Unauthenticated center/Workbench -> one-Account sign-in | passed in Firefox; no raw OIDC 401 |
+| Official website public acquisition security hold | passed; UI unavailable and package namespaces 404 |
+| First Owner browser confirmation | owner action required; never replaced with a mock identity on the formal instance |
 | One-login Owner -> Workspace -> Workbench journey | waiting on the human confirmation boundary |
-| Hermes and historical OC runtime retirement | passed |
-| Windows x64 signed native acquisition/connect journey | not accepted; signing authority absent, hosted runner blocked by billing, and real-machine control endpoint unavailable |
-| macOS x64/arm64 notarized acquisition/connect journeys | not accepted; signing/notarization authority and eligible native labs absent; hosted runner blocked by billing |
+| Legacy Docker, Hermes and Notebook retirement | passed |
+| Windows x64 signed package acquisition/connect journey | not accepted; intentionally unpublished pending protection/signing |
+| macOS x64/arm64 notarized package journeys | not accepted; intentionally unpublished pending protection/signing |
 
 ## Next authorized actions
 
@@ -463,11 +517,12 @@ images or volumes. Root filesystem use fell to 83%, leaving approximately
    one OC Account, and confirms this Instance.
 2. Run `claim-status` and the normal first-Owner completion path, then verify
    Workspace and Omnigent admission without a second credential form.
-3. Keep rc.7 labeled as a release candidate until the first-Owner journey is
-   accepted.
-4. Produce platform-signed Windows x64 and notarized macOS x64/arm64 artifacts
-   through the existing native candidate gates, publish them on the official
-   website, and run the protected real-machine acquisition/connect suites.
+3. Keep all acquisition routes closed. Local files and mock origins are the
+   accepted test mechanism until the security gate below is complete.
+4. Before any candidate is exposed, complete security scanning, hardening,
+   owner-approved source protection/package encryption, platform signing and
+   provenance verification required by ADR 0152. Then obtain explicit owner
+   approval for that immutable candidate and run the real-machine suites.
 
 No architecture or deployment change is required merely to assign a different
 domain later. That can be handled as a controlled ingress/identity-origin
