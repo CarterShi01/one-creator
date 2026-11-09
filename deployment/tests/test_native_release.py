@@ -63,12 +63,18 @@ class ReleaseTest(unittest.TestCase):
 
     def test_packaging_is_deterministic_and_keeps_modes_and_links(self) -> None:
         bundle = _bundle(self.root, "linux-x86_64")
+        native = bundle / "envs/core/native-extension.so"
+        native.write_bytes(b"native-extension")
+        os.link(native, bundle / "envs/omnigent/native-extension.so")
         first = release.package_runtime(bundle, "linux-x86_64", VERSION, self.root / "a").read_bytes()
         os.utime(bundle / "runtime.json", (1, 1))
         second = release.package_runtime(bundle, "linux-x86_64", VERSION, self.root / "b").read_bytes()
         self.assertEqual(first, second)
         with tarfile.open(fileobj=io.BytesIO(first)) as archive:
             self.assertTrue(archive.getmember("python/bin/python3").issym())
+            hardlink = archive.getmember("envs/omnigent/native-extension.so")
+            self.assertTrue(hardlink.islnk())
+            self.assertEqual(hardlink.linkname, "envs/core/native-extension.so")
             self.assertEqual(archive.getmember("edge/caddy").mode, 0o755)
             self.assertEqual(archive.getmember("runtime.json").mode, 0o644)
         with self.assertRaises(release.ReleaseError):  # a desktop bundle is not a server release
