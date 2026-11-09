@@ -11,8 +11,8 @@ last_reconciled: "2026-09-12"
 > **状态：已退役（2026-11-08）。** `tools/release-cockpit.sh`、`cockpit/release-remote.sh`、`cockpit/deploy-*.sh`
 > 以及被同步的 Panel/Gateway 源码已删除，北京机 `oc-cockpit` 工作区不再是发布目标，本文仅作历史记录保留。
 > 替代：产品前端位于 `frontend/`（网页版构建 `frontend/web` 由 Personal Edge 镜像打包），服务端按
-> `deployment/personal/README.md` 的 Personal release 发布；官网与官方身份服务按 `deployment/release-host/README.md`
-> 发布（`deployment/release-host/official-home.compose.yaml`、`website/operations/`）。
+> `deployment/personal/README.md` 的 Personal release 发布；官网与官方身份服务按 `deployment/official/README.md`
+> 发布（`deployment/official/official-home.compose.yaml`、`official/site/operations/`）。
 
 目标:在核心机 Codex 里执行一条命令完成日常发布:
 

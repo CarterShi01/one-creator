@@ -54,7 +54,7 @@ def main():
         if name == 'web':
             old_mock = destination / 'mock-hermes'
             if old_mock.exists(): shutil.rmtree(old_mock)
-    for name in ['docs/handbook', 'website', 'tools']:
+    for name in ['docs/handbook', 'official/site', 'official/identity/contract', 'tools']:
         shutil.copytree(ROOT / name, CACHE / name, dirs_exist_ok=True,
                         ignore=shutil.ignore_patterns('node_modules', 'dist', '__pycache__'))
     vectors = 'vendor/contexture/spec/node-catalog/canonicalization-vectors.json'

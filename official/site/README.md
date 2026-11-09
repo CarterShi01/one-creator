@@ -72,7 +72,7 @@ tests, checks descriptor-generated edge routes and the unified entry, and checks
 shared brand tokens/mark. Browser
 tests use the **already installed** `frontend/client/host/node_modules/playwright`; no new
 browser framework is added. They start and stop their own local Vite servers.
-Screenshots are saved under `website/test-results/website/`.
+Screenshots are saved under `official/site/test-results/website/`.
 Optional `npm run test:edge` uses an **already installed** local
 `nginxinc/nginx-unprivileged` image (or `OC_WEBSITE_NGINX_IMAGE`) to verify actual
 unified/recovery static-file ranges/headers and account routing.
@@ -221,7 +221,7 @@ npm run check:unified
 npm run preview
 ```
 
-`OC_DOWNLOAD_ARTIFACT_DIR` defaults to `../frontend/client/host/dist`, relative to `website/`.
+`OC_DOWNLOAD_ARTIFACT_DIR` defaults to `../../frontend/client/host/dist`, relative to `official/site/`.
 No new installer is invented and no existing binary's release identity changes.
 The output includes about 398 MB of native files. `dist/` is disposable/ignored.
 

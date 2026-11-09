@@ -164,7 +164,7 @@ python3 deployment/personal_image.py
 python3 -m pytest -q deployment/tests/test_personal_snapshot.py
 ```
 
-The public website/catalog remains fail-closed until an actual signed RC has
+The public official/site/catalog remains fail-closed until an actual signed RC has
 passed official-origin installation and Linux acceptance. Windows/macOS are not
 called stable until the real signed/notarized packages and joined-client path
 have independent evidence.

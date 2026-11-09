@@ -8,7 +8,7 @@ import { build, createServer, preview } from "vite";
 import { renderServerInstall } from "../src/server-install.js";
 
 const root = fileURLToPath(new URL("../", import.meta.url));
-const desktopRequire = createRequire(new URL("../../frontend/client/host/package.json", import.meta.url));
+const desktopRequire = createRequire(new URL("../../../frontend/client/host/package.json", import.meta.url));
 const { chromium } = desktopRequire("playwright");
 const screenshots = resolve(root, "test-results", "website");
 await mkdir(screenshots, { recursive: true });

@@ -138,7 +138,7 @@ OC_CANDIDATE_VERSION=<desktop version>
 执行：
 
 ```text
-npm --prefix website run import:owned-native
+npm --prefix official/site run import:owned-native
 ```
 
 导入器逐字节复核三个 artifact、三个原生验证回执、source/version/target 和 Personal
@@ -149,7 +149,7 @@ Authenticode、codesign、Gatekeeper 和 notarization ticket 验证实际下载�
 ## 4. Linux 组装并发布到官网
 
 用 `OC_DESKTOP_OWNED_ARTIFACT_DIR` 作为唯一 artifact 输入运行
-`website/scripts/assemble-release-candidate.mjs`，然后以同一个已验证 Linux server entry
+`official/site/scripts/assemble-release-candidate.mjs`，然后以同一个已验证 Linux server entry
 构建官网。必须运行 website verify、browser、edge、candidate seal 和 staging/browser
 acquisition gates；不得手工改 `downloads/release.json` 或 catalog。
 
@@ -164,7 +164,7 @@ OC_DESKTOP_SEAL_RELEASE_CANDIDATE=1
 OC_DESKTOP_CANDIDATE_PUBLIC_ORIGIN=https://oc.enjoyapier.cloud/
 ```
 
-`npm --prefix website run seal:release-candidate` 会使用这些自有坐标；不读取
+`npm --prefix official/site run seal:release-candidate` 会使用这些自有坐标；不读取
 `GITHUB_SHA` 或 `GITHUB_RUN_ID`。正式 cutover 仍走当前受限 private publisher bridge，
 官网固定版本 URL、hash、缓存策略和回滚回执保持不变。
 

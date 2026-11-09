@@ -7,8 +7,8 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { validateReleaseDescriptor } from "../src/release-contract.js";
 
 const website = fileURLToPath(new URL("../", import.meta.url));
-const repository = resolve(website, "..");
-const sourcePackage = JSON.parse(await readFile(resolve(repository, "desktop", "package.json"), "utf8"));
+const repository = resolve(website, "..", "..");
+const sourcePackage = JSON.parse(await readFile(resolve(repository, "frontend", "client", "host", "package.json"), "utf8"));
 
 export function publicOrigin(value) {
   const parsed = new URL(value);
@@ -130,7 +130,7 @@ async function run() {
   assert(values.notes.every(Boolean), "Missing candidate release note.");
   const destination = resolve(values.destination);
   assert.equal(destination, resolve(website, "downloads", "release.json"),
-    "The release assembly job may replace only website/downloads/release.json.");
+    "The release assembly job may replace only official/site/downloads/release.json.");
   const descriptor = await assembleReleaseCandidate({
     version: values.version,
     sourceVersion: sourcePackage.version,

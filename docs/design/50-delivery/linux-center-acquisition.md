@@ -140,7 +140,7 @@ Linux 和原生安装包都由官方自有发行服务器提供，不能向最�
 本机合同测试不是 Linux、Mac 或生产部署验收。实际发布与原生联调由部署机器按 runbook 执行。
 
 代码锚点：`deployment/server_acquisition.py:1`、`deployment/contextoctopus.py:1`、
-`deployment/handoff.py:1`、`website/scripts/server-downloads.mjs:1`、
+`deployment/handoff.py:1`、`official/site/scripts/server-downloads.mjs:1`、
 `frontend/client/src/connection/ConnectionApplication.tsx:1`、`desktop/runtime.py:1436`。
 
 ## 调研依据

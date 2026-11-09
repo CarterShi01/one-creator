@@ -14,7 +14,7 @@ on:
       - "frontend/frontend-core/**"
       - "frontend/client/**"
       - "frontend/workspace/**"
-      - "website/**"
+      - "official/site/**"
       - ".github/workflows/desktop-validate.yml"
       - ".github/workflows/desktop-release-candidate.yml"
       - ".github/workflows/desktop-release-stage.yml"
@@ -68,7 +68,7 @@ jobs:
           npm ci --prefix frontend/workspace --no-audit --no-fund
           npm ci --prefix frontend/web --no-audit --no-fund
           npm ci --prefix frontend/client --no-audit --no-fund
-          npm ci --prefix website --no-audit --no-fund
+          npm ci --prefix official/site --no-audit --no-fund
           npm ci --prefix frontend/client/host --ignore-scripts --no-audit --no-fund
           cd frontend/web
           npx playwright install --with-deps chromium
@@ -78,10 +78,10 @@ jobs:
           npm --prefix frontend/web run lint
           npm --prefix frontend/client run build
           npm --prefix frontend/client run lint
-          npm --prefix website run verify
-          npm --prefix website run test:browser
+          npm --prefix official/site run verify
+          npm --prefix official/site run test:browser
           docker pull nginxinc/nginx-unprivileged:1.29.4-alpine@sha256:a6c4f61f456b85b8fdf7ec7ab28cc3e299440e6fb4a9dea520e5fd8fd440025e
-          npm --prefix website run test:edge
+          npm --prefix official/site run test:edge
       - name: Account, legacy entry, plan, claim and Workspace browser journeys
         working-directory: frontend/web
         run: |
@@ -98,7 +98,7 @@ jobs:
             frontend/web/dist/
             frontend/client/dist/
             frontend/web/output/desktop-workspace/
-            website/test-results/
+            official/site/test-results/
   native:
     strategy:
       fail-fast: false

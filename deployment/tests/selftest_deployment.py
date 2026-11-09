@@ -2055,7 +2055,7 @@ def main() -> int:
             ):
                 assert forbidden_release_authority not in release_workflow
             local_release = (
-                ROOT / "deployment/release-host/build-official-release.sh"
+                ROOT / "deployment/official/build-official-release.sh"
             ).read_text(encoding="utf-8")
             for required_release_step in (
                 "official_registry=oc.enjoyapier.cloud",

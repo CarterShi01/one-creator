@@ -20,7 +20,7 @@
     "check:staging-candidate": "node scripts/check-staging-candidate.mjs",
     "sync:download-routes": "node scripts/sync-download-edge.mjs --write",
     "check:download-routes": "node scripts/sync-download-edge.mjs --check",
-    "check:unified": "node scripts/check-unified-entry.mjs && node ../tools/verify-contextoctopus-visual-contract.mjs",
+    "check:unified": "node scripts/check-unified-entry.mjs && node ../../tools/verify-contextoctopus-visual-contract.mjs",
     "verify": "node scripts/verify.mjs",
     "check:account": "tsc -p account/tsconfig.json"
   },

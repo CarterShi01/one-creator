@@ -58,7 +58,7 @@ OC App 不再维护 WorkItem、WorkPlan、Execution 或自研 Runner。它只负
 | `frontend/` | 网页版、客户端界面与共享 Workspace 内核（数据只来自 OC App `/v1`） |
 | `desktop/` | OC Windows/macOS 客户端的 Electron 主进程与本机服务端管理门面；界面来自 `frontend/client` 并打进安装包，当前为开发预览 |
 | `official/` | 团队运营的官方后台：`official/identity` 官方身份服务（WorkOS 登录、账户、认领激活、身份交接签发） |
-| `website/` | 官网静态页与官网账户区（`/account`），及官方主机 Nginx 片段（`website/operations/`） |
+| `official/site/` | 官网静态页与官网账户区（`/account`），及官方主机 Nginx 片段（`official/site/operations/`） |
 | `deployment/` | Personal 服务端 release（`deployment/personal`）、官方 release host 与生命周期工具 |
 | `distribution/` | Claude Code、Codex 等通用客户端 managed-unit 分发 |
 | `storage/` | OC 自有数据的路径、介质、备份与恢复边界 |

@@ -53,7 +53,7 @@ async function verifyFile(directory, artifact) {
   return { path: actual, stat: after, artifact };
 }
 
-export async function loadPublication({ artifactDirectory = resolve(websiteRoot, "..", "desktop", "dist"), required = false } = {}) {
+export async function loadPublication({ artifactDirectory = resolve(websiteRoot, "..", "..", "frontend", "client", "host", "dist"), required = false } = {}) {
   const files = new Map();
   const artifacts = await Promise.all(release.artifacts.map(async (artifact) => {
     try {

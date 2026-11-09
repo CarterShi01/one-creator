@@ -50,7 +50,7 @@ ssh -N -L 5500:127.0.0.1:5000 beijing-idea-factory
 export CONTEXTOCTOPUS_BUILD_OFFICIAL_RELEASE=YES
 export CONTEXTOCTOPUS_RECOVERY_TESTED_AT=<UTC-RFC3339-from-approved-recovery-evidence>
 export CONTEXTOCTOPUS_PUSH_REGISTRY=127.0.0.1:5500
-deployment/release-host/build-official-release.sh <approved-new-version>
+deployment/official/build-official-release.sh <approved-new-version>
 ```
 
 脚本会把 Edge、Panel、OC App、Omnigent、Automation 和 installer 产品镜像，
@@ -90,7 +90,7 @@ GitHub/GHCR/Docker Hub。内部构建可从上游仓库取得第三方镜像，�
 ```bash
 OC_SERVER_DOWNLOAD_DIR=/absolute/new-server-entry \
 VITE_BASE_PATH=/contextoctopus/ \
-npm --prefix website run build
+npm --prefix official/site run build
 ```
 
 原生下载仍使用既有 `OC_DOWNLOAD_ARTIFACT_DIR`、descriptor 和三个精确原生文件。
@@ -99,10 +99,10 @@ npm --prefix website run build
 
 检查输出：
 
-- `website/dist/index.html`：有 Linux 中心卡和真正的一条命令；云始终 Coming later。
-- `website/dist/install.sh`：和 input 完全一致。
-- `website/dist/server/catalog.json`：和 input 完全一致。
-- `website/dist/downloads/catalog.json`：仍恰好三个 Windows/Mac 项。
+- `official/site/dist/index.html`：有 Linux 中心卡和真正的一条命令；云始终 Coming later。
+- `official/site/dist/install.sh`：和 input 完全一致。
+- `official/site/dist/server/catalog.json`：和 input 完全一致。
+- `official/site/dist/downloads/catalog.json`：仍恰好三个 Windows/Mac 项。
 
 Nginx unified、fallback 和 staging 都增加了精确 `/install.sh` 与 `/server/catalog.json` 路由；
 必须连同新版 snippet 一起发布，不能只换 HTML。脚本和目录均 no-store、nosniff、无 SPA fallback。

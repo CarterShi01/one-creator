@@ -131,7 +131,7 @@ async function candidateContext(options) {
   const descriptorPath = releaseDescriptorFile(options.descriptorPath);
   const publicationPath = releaseDescriptorFile(options.publicationPath);
   const release = boundedJson(descriptorPath, "Interactive candidate descriptor");
-  const contract = await import(pathToFileURL(path.join(repository, "website", "src", "release-contract.js")));
+  const contract = await import(pathToFileURL(path.join(repository, "official", "site", "src", "release-contract.js")));
   contract.validateReleaseDescriptor(release);
   assert.equal(release.version, options.expectedVersion, "Interactive candidate version differs from the requested version.");
   assert.equal(release.channel, "release-candidate", "Interactive acceptance requires a release-candidate descriptor.");

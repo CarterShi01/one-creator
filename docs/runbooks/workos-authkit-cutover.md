@@ -5,7 +5,7 @@ path; there is no Cockpit password fallback.
 
 > Update 2026-11-08: the Panel is removed. WorkOS now terminates in the official
 > identity service (`official/identity`, `127.0.0.1:18787`, deployed by
-> `deployment/release-host/official-home.compose.yaml`). It establishes only the
+> `deployment/official/official-home.compose.yaml`). It establishes only the
 > official `oc_home_session`; it never calls an Instance's OC App. An Instance
 > signs a human in through `/v1/auth/start` → official Ed25519 identity handoff
 > (`ih1.`) → `/v1/auth/callback`, verified inside OC App

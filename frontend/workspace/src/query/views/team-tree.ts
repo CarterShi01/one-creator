@@ -12,19 +12,23 @@ function record(value: unknown): Record<string, unknown> | null {
     ? value as Record<string, unknown> : null;
 }
 
+/** Code-point key order (Python `sorted`), without allocating per comparison. */
+function compareCodePoints(a: string, b: string): number {
+  if (a === b) return 0;
+  for (let i = 0; i < a.length && i < b.length;) {
+    const left = a.codePointAt(i)!;
+    const right = b.codePointAt(i)!;
+    if (left !== right) return left - right;
+    i += left > 0xffff ? 2 : 1;
+  }
+  return a.length - b.length;
+}
+
 function canonical(value: unknown): string {
   if (Array.isArray(value)) return `[${value.map(canonical).join(",")}]`;
   if (value != null && typeof value === "object") {
     const row = value as Record<string, unknown>;
-    const compare = (a: string, b: string): number => {
-      const left = Array.from(a, (item) => item.codePointAt(0)!);
-      const right = Array.from(b, (item) => item.codePointAt(0)!);
-      for (let i = 0; i < Math.min(left.length, right.length); i += 1) {
-        if (left[i] !== right[i]) return left[i]! - right[i]!;
-      }
-      return left.length - right.length;
-    };
-    return `{${Object.keys(row).sort(compare).map((key) => `${JSON.stringify(key)}:${canonical(row[key])}`).join(",")}}`;
+    return `{${Object.keys(row).sort(compareCodePoints).map((key) => `${JSON.stringify(key)}:${canonical(row[key])}`).join(",")}}`;
   }
   return JSON.stringify(value);
 }

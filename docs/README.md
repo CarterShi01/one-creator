@@ -7,7 +7,7 @@
 
 | 文件 | 摘要 |
 |---|---|
-| [`cockpit-one-command-release.md`](cockpit-one-command-release.md) | 已退役:北京机 Panel/Gateway 发布程序与 `tools/release-cockpit.sh` 已删除;服务端发布见 `deployment/personal`,官网/官方身份服务见 `deployment/release-host`。 |
+| [`cockpit-one-command-release.md`](cockpit-one-command-release.md) | 已退役:北京机 Panel/Gateway 发布程序与 `tools/release-cockpit.sh` 已删除;服务端发布见 `deployment/personal`,官网/官方身份服务见 `deployment/official`。 |
 | [`codex-onboarding-runbook.md`](codex-onboarding-runbook.md) | 每个 OS account 一次 curl bootstrap；之后 Codex 内通过 OC App MCP Prompt 使用 OC，Client、credential、Project Binding 与 Runner 均由 Agent 管理。 |
 | [`core-to-beijing-connectivity-runbook.md`](core-to-beijing-connectivity-runbook.md) | 新加坡核心机 → 北京暴露机 连通 runbook(避坑 + 持久化) |
 | [`dify-deploy-runbook.md`](dify-deploy-runbook.md) | 北京 Dify 部署 runbook(公网产品实例 · 2c/4G · pgvector) |

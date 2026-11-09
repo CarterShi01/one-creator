@@ -16,7 +16,7 @@ const [index, start, privacy, sitemap, manifestSource, nginx, canonicalNginx, ed
   readFile(new URL("operations/contextoctopus.unified.nginx.conf", root), "utf8"),
   readFile(new URL("operations/contextoctopus.nginx.conf", root), "utf8"),
   readFile(new URL("operations/bootstrap-edge.sh", root), "utf8"),
-  readFile(new URL("../frontend/web/public/sw.js", root), "utf8"),
+  readFile(new URL("../../frontend/web/public/sw.js", root), "utf8"),
   readFile(new URL("operations/install-unified-entry.sh", root), "utf8"),
   readFile(new URL("operations/rollback-unified-entry.sh", root), "utf8"),
   readFile(new URL("operations/deploy-static.sh", root), "utf8"),
@@ -33,7 +33,7 @@ const [stagingNginx, stagingPublisher, stagingInstaller, stagingWorkflow] = awai
   readFile(new URL("operations/contextoctopus.staging.nginx.conf", root), "utf8"),
   readFile(new URL("operations/publish-staging-candidate.sh", root), "utf8"),
   readFile(new URL("operations/install-staging-candidate.sh", root), "utf8"),
-  readFile(new URL("../.github/workflows/desktop-release-stage.yml", root), "utf8"),
+  readFile(new URL("../../.github/workflows/desktop-release-stage.yml", root), "utf8"),
 ]);
 
 assert(index.includes('src="/contextoctopus/assets/'), "homepage assets are not isolated below /contextoctopus/");
@@ -124,7 +124,7 @@ assert((nginx.match(/add_header Content-Security-Policy/g) || []).length >= 4, "
 assert((nginx.match(/add_header Strict-Transport-Security/g) || []).length >= 6, "website routes do not consistently establish HSTS");
 assert(canonicalNginx.includes("include /etc/nginx/snippets/oc-cockpit-next-app.conf;"), "canonical host does not include Cockpit");
 assert(canonicalNginx.includes("include /etc/nginx/snippets/contextoctopus-unified.conf;"), "canonical host does not include the public entry");
-assert(!canonicalNginx.includes("location /assets/"), "canonical host reintroduces the website/Cockpit asset collision");
+assert(!canonicalNginx.includes("location /assets/"), "canonical host reintroduces the official/site/Cockpit asset collision");
 assert(edgeBootstrap.includes('"$HERE/contextoctopus.unified.nginx.conf"'), "canonical bootstrap does not publish the unified route contract");
 assert(edgeBootstrap.includes("https://contextoctopus.com/account") && edgeBootstrap.includes("308 https://contextoctopus.com/account"), "canonical bootstrap does not smoke Account and the retired native sign-in redirect");
 assert(edgeBootstrap.includes("?v=map&kind=projects"), "canonical bootstrap does not smoke a historical deep link");

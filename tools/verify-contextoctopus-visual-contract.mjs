@@ -3,9 +3,9 @@ import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const repository = resolve(fileURLToPath(new URL("..", import.meta.url)));
-const websiteCss = await readFile(resolve(repository, "website/src/styles.css"), "utf8");
+const websiteCss = await readFile(resolve(repository, "official/site/src/styles.css"), "utf8");
 const productCss = await readFile(resolve(repository, "frontend/workspace/src/design/styles/tokens.css"), "utf8");
-const websiteMarkup = await readFile(resolve(repository, "website/index.html"), "utf8");
+const websiteMarkup = await readFile(resolve(repository, "official/site/index.html"), "utf8");
 const productMark = await readFile(resolve(repository, "frontend/workspace/src/ui/primitives/BrandMark.tsx"), "utf8");
 const productEntry = await readFile(resolve(repository, "frontend/workspace/src/platform/product-entry.ts"), "utf8");
 
@@ -28,7 +28,7 @@ function tokenValue(source, token, file) {
 }
 
 for (const token of sharedTokens) {
-  const websiteValue = tokenValue(websiteCss, token, "website/src/styles.css");
+  const websiteValue = tokenValue(websiteCss, token, "official/site/src/styles.css");
   const productValue = tokenValue(productCss, token, "frontend/workspace/src/design/styles/tokens.css");
   if (websiteValue !== productValue) {
     throw new Error(`${token} drifted: Website=${websiteValue}, product=${productValue}`);

@@ -101,7 +101,7 @@ test("native workflow consumes the same sealed candidate instead of the checked-
     "public-native-acquisition-validate.yml"), "utf8");
   assert.match(workflow, /getWorkflowRun/);
   assert.match(workflow, /run-id: \$\{\{ inputs\.candidate_run_id \}\}/);
-  assert.match(workflow, /npm --prefix website run verify:release-candidate/);
+  assert.match(workflow, /npm --prefix official/site run verify:release-candidate/);
   assert.match(workflow, /OC_PUBLIC_RELEASE_DESCRIPTOR: \$\{\{ github\.workspace \}\}\/candidate\/downloads\/release\.json/g);
   assert.match(workflow, /OC_PUBLIC_CANDIDATE_SOURCE_SHA/);
   assert.match(workflow, /OC_PUBLIC_CANDIDATE_RUN_ID/);

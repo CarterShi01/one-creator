@@ -69,6 +69,6 @@ with a compatible Web re-export/CLI wrapper left behind.
 Desktop-specific moves from `web-next/src` to `desktop/src`:
 `app/shell/DesktopWorkspaceShell.tsx`, `app/shell/desktop-workspace-shell.css`,
 `app/chrome/WorkspaceCommandPalette.tsx`.
-Web retained `App`, bootstrap, Home/Account (since moved to `website/account`), setup, Mobile Next, SystemTopBar and
+Web retained `App`, bootstrap, Home/Account (since moved to `official/site/account`), setup, Mobile Next, SystemTopBar and
 browser/mobile shell; its old application gate is extracted into this package's
 new `app/workspace/WorkspaceApplication.tsx` with the simple shell prop.

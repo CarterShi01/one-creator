@@ -83,15 +83,15 @@ export default defineConfig(({ mode }) => {
     resolve: {
       alias: {
         // Brand tokens and BrandMark only: the official site must not import the product kernel.
-        "@oc-brand/design/styles": resolve(import.meta.dirname, "../frontend/workspace/src/design/styles"),
-        "@oc-brand/ui/primitives": resolve(import.meta.dirname, "../frontend/workspace/src/ui/primitives"),
-        "@oc/contract/home": resolve(import.meta.dirname, "../official/identity/contract/home.ts"),
+        "@oc-brand/design/styles": resolve(import.meta.dirname, "../../frontend/workspace/src/design/styles"),
+        "@oc-brand/ui/primitives": resolve(import.meta.dirname, "../../frontend/workspace/src/ui/primitives"),
+        "@oc/contract/home": resolve(import.meta.dirname, "../identity/contract/home.ts"),
       },
       // Aliased brand sources live outside this package; resolve React from here.
       dedupe: ["react", "react-dom"],
     },
     server: {
-      fs: { allow: [resolve(import.meta.dirname, "..")] },
+      fs: { allow: [resolve(import.meta.dirname, "../..")] },
       proxy: {
         "/api": { target: env.OC_OFFICIAL_IDENTITY_ORIGIN || "http://127.0.0.1:18787", changeOrigin: false },
       },

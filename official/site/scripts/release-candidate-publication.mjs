@@ -9,7 +9,7 @@ import { validateReleaseDescriptor } from "../src/release-contract.js";
 
 const website = fileURLToPath(new URL("../", import.meta.url));
 const require = createRequire(import.meta.url);
-const { releaseAuthority } = require("../../frontend/client/host/scripts/release-authority.cjs");
+const { releaseAuthority } = require("../../../frontend/client/host/scripts/release-authority.cjs");
 const manifestRelative = "test-results/release-candidate/publication.json";
 const controlled = [
   "dist",

@@ -47,7 +47,7 @@ async function main() {
     require_signed: requireSigned, candidate: { ...candidate, descriptor_sha256: digest(descriptor) }, status: "failed",
   };
   try {
-    const contract = await import(pathToFileURL(path.join(repository, "website", "src", "release-contract.js")));
+    const contract = await import(pathToFileURL(path.join(repository, "official", "site", "src", "release-contract.js")));
     contract.validateReleaseDescriptor(release);
     assertVersionCoherent(release.version, evidence.source_version);
     const receipt = JSON.parse(fs.readFileSync(path.join(acquisitionOutput, `${platform}-${arch}.json`), "utf8"));

@@ -62,7 +62,7 @@ jobs:
         run: |
           node --input-type=module -e '
             import assert from "node:assert/strict";
-            const { publicOrigin } = await import("./website/scripts/test-public-acquisition.mjs");
+            const { publicOrigin } = await import("./official/site/scripts/test-public-acquisition.mjs");
             assert(/^[a-f0-9]{40}$/.test(process.env.OC_PUBLIC_CANDIDATE_SOURCE_SHA), "Source SHA must be 40 lowercase hex characters.");
             assert.equal(process.env.OC_PUBLIC_NATIVE_CONFIRMATION, "RUN-PUBLIC-NATIVE", "Native confirmation differs.");
             const hosts = process.env.OC_PUBLIC_ALLOWED_HOSTS.split(",").map((value) => value.trim()).filter(Boolean);
@@ -111,7 +111,7 @@ jobs:
           OC_DESKTOP_CANDIDATE_RUN_ID: ${{ inputs.candidate_run_id }}
           OC_DESKTOP_CANDIDATE_VERSION: ${{ inputs.version }}
           OC_DESKTOP_CANDIDATE_PUBLIC_ORIGIN: ${{ inputs.candidate_public_origin }}
-        run: npm --prefix website run verify:release-candidate
+        run: npm --prefix official/site run verify:release-candidate
 
   public-native:
     needs: verify
@@ -153,7 +153,7 @@ jobs:
           OC_DESKTOP_CANDIDATE_RUN_ID: ${{ inputs.candidate_run_id }}
           OC_DESKTOP_CANDIDATE_VERSION: ${{ inputs.version }}
           OC_DESKTOP_CANDIDATE_PUBLIC_ORIGIN: ${{ inputs.candidate_public_origin }}
-        run: npm --prefix website run verify:release-candidate
+        run: npm --prefix official/site run verify:release-candidate
       - name: Restore locked acquisition dependencies
         run: npm ci --prefix frontend/client/host --ignore-scripts --no-audit --no-fund
       - name: Install the browser used for the public first-page journey
@@ -167,8 +167,8 @@ jobs:
           OC_PUBLIC_RELEASE_DESCRIPTOR: ${{ github.workspace }}/candidate/downloads/release.json
           OC_PUBLIC_ACQUISITION_FULL: "1"
           OC_PUBLIC_ACQUISITION_ARTIFACT_DIR: ${{ runner.temp }}/oc-public-native-artifact
-          OC_PUBLIC_ACQUISITION_OUTPUT: ${{ github.workspace }}/website/test-results/public-native-acquisition
-        run: node website/scripts/test-public-acquisition.mjs
+          OC_PUBLIC_ACQUISITION_OUTPUT: ${{ github.workspace }}/official/site/test-results/public-native-acquisition
+        run: node official/site/scripts/test-public-acquisition.mjs
       - name: Verify native signature, install, first window, data preservation and uninstall
         env:
           CI: "true"
@@ -181,7 +181,7 @@ jobs:
           OC_PUBLIC_CANDIDATE_RUN_ID: ${{ inputs.candidate_run_id }}
           OC_PUBLIC_CANDIDATE_VERSION: ${{ inputs.version }}
           OC_PUBLIC_ACQUISITION_ARTIFACT_DIR: ${{ runner.temp }}/oc-public-native-artifact
-          OC_PUBLIC_ACQUISITION_OUTPUT: ${{ github.workspace }}/website/test-results/public-native-acquisition
+          OC_PUBLIC_ACQUISITION_OUTPUT: ${{ github.workspace }}/official/site/test-results/public-native-acquisition
           OC_PUBLIC_NATIVE_OUTPUT: ${{ github.workspace }}/frontend/client/host/test-results/public-native
         run: npm --prefix frontend/client/host run test:public-native
       - uses: actions/upload-artifact@v4
@@ -191,7 +191,7 @@ jobs:
           path: |
             candidate/downloads/release.json
             candidate/test-results/release-candidate/publication.json
-            website/test-results/public-native-acquisition/
+            official/site/test-results/public-native-acquisition/
             frontend/client/host/test-results/public-native/
           if-no-files-found: error
           retention-days: 30

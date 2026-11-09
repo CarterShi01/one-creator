@@ -113,7 +113,7 @@ jobs:
           OC_STAGING_PUBLIC_ORIGIN: ${{ inputs.staging_origin }}
           OC_STAGING_DEPLOY_HOST: ${{ inputs.staging_deploy_host }}
           OC_STAGING_ALLOWED_HOSTS: ${{ inputs.allowed_hosts }}
-        run: npm --prefix website run check:staging-candidate
+        run: npm --prefix official/site run check:staging-candidate
 
   stage:
     needs: verify
@@ -145,7 +145,7 @@ jobs:
           OC_STAGING_PUBLIC_ORIGIN: ${{ inputs.staging_origin }}
           OC_STAGING_DEPLOY_HOST: ${{ inputs.staging_deploy_host }}
           OC_STAGING_ALLOWED_HOSTS: ${{ inputs.allowed_hosts }}
-        run: npm --prefix website run check:staging-candidate
+        run: npm --prefix official/site run check:staging-candidate
       - name: Configure the staging-only SSH identity
         env:
           OC_STAGING_SSH_PRIVATE_KEY: ${{ secrets.OC_STAGING_SSH_PRIVATE_KEY }}
@@ -171,7 +171,7 @@ jobs:
           OC_STAGING_PUBLIC_ORIGIN: ${{ inputs.staging_origin }}
           OC_STAGING_DEPLOY_HOST: ${{ inputs.staging_deploy_host }}
           OC_STAGING_ALLOWED_HOSTS: ${{ inputs.allowed_hosts }}
-        run: website/operations/publish-staging-candidate.sh
+        run: official/site/operations/publish-staging-candidate.sh
       - uses: actions/upload-artifact@v4
         with:
           name: staging-release-contract-${{ inputs.candidate_run_id }}
@@ -220,12 +220,12 @@ jobs:
           OC_PUBLIC_TARGET: ${{ matrix.target }}
           OC_PUBLIC_RELEASE_DESCRIPTOR: ${{ github.workspace }}/candidate-contract/downloads/release.json
           OC_PUBLIC_ACQUISITION_FULL: "1"
-          OC_PUBLIC_ACQUISITION_OUTPUT: ${{ github.workspace }}/website/test-results/staging-acquisition
-        run: node website/scripts/test-public-acquisition.mjs
+          OC_PUBLIC_ACQUISITION_OUTPUT: ${{ github.workspace }}/official/site/test-results/staging-acquisition
+        run: node official/site/scripts/test-public-acquisition.mjs
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: staging-acquisition-${{ matrix.slug }}
-          path: website/test-results/staging-acquisition/
+          path: official/site/test-results/staging-acquisition/
           if-no-files-found: error
           retention-days: 30

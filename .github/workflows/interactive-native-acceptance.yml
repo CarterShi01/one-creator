@@ -72,7 +72,7 @@ jobs:
         run: |
           node --input-type=module -e '
             import assert from "node:assert/strict";
-            const { stagingAllowedHosts, stagingOrigin } = await import("./website/scripts/check-staging-candidate.mjs");
+            const { stagingAllowedHosts, stagingOrigin } = await import("./official/site/scripts/check-staging-candidate.mjs");
             assert(/^[a-f0-9]{40}$/.test(process.env.OC_INTERACTIVE_SOURCE_SHA), "Source SHA must be 40 lowercase hex characters.");
             assert.equal(process.env.OC_INTERACTIVE_CONFIRMATION, "RUN-INTERACTIVE-CANDIDATE", "Interactive confirmation differs.");
             const wait = Number(process.env.OC_INTERACTIVE_WAIT_SECONDS);
@@ -164,7 +164,7 @@ jobs:
           OC_DESKTOP_CANDIDATE_RUN_ID: ${{ inputs.candidate_run_id }}
           OC_DESKTOP_CANDIDATE_VERSION: ${{ inputs.version }}
           OC_DESKTOP_CANDIDATE_PUBLIC_ORIGIN: ${{ inputs.candidate_public_origin }}
-        run: npm --prefix website run verify:release-candidate
+        run: npm --prefix official/site run verify:release-candidate
 
   interactive:
     needs: verify
@@ -218,7 +218,7 @@ jobs:
           OC_DESKTOP_CANDIDATE_RUN_ID: ${{ inputs.candidate_run_id }}
           OC_DESKTOP_CANDIDATE_VERSION: ${{ inputs.version }}
           OC_DESKTOP_CANDIDATE_PUBLIC_ORIGIN: ${{ inputs.candidate_public_origin }}
-        run: npm --prefix website run verify:release-candidate
+        run: npm --prefix official/site run verify:release-candidate
       - name: Create one empty browser download directory
         run: |
           node -e "require('node:fs').mkdirSync(process.env.OC_INTERACTIVE_DOWNLOAD_DIR, { recursive: false })"

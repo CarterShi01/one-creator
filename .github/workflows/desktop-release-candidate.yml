@@ -216,10 +216,10 @@ jobs:
           cache: npm
           cache-dependency-path: |
             frontend/client/host/package-lock.json
-            website/package-lock.json
-      - name: Restore locked website/browser dependencies
+            official/site/package-lock.json
+      - name: Restore locked official/site/browser dependencies
         run: |
-          npm ci --prefix website --no-audit --no-fund
+          npm ci --prefix official/site --no-audit --no-fund
           npm ci --prefix frontend/client/host --ignore-scripts --no-audit --no-fund
           cd desktop
           npx playwright install --with-deps chromium
@@ -235,11 +235,11 @@ jobs:
           OC_DESKTOP_CANDIDATE_ARTIFACT_DIR: ${{ github.workspace }}/candidate-artifacts
           OC_DESKTOP_CANDIDATE_RELEASE_NOTE: ${{ inputs.release_note }}
           OC_DESKTOP_CANDIDATE_PUBLIC_ORIGIN: ${{ inputs.public_origin }}
-        run: node website/scripts/assemble-release-candidate.mjs
+        run: node official/site/scripts/assemble-release-candidate.mjs
       - name: Generate exact edge routes and validate source-only fallback
         run: |
-          npm --prefix website run sync:download-routes
-          npm --prefix website run verify
+          npm --prefix official/site run sync:download-routes
+          npm --prefix official/site run verify
       - name: Build and exercise the complete publishable website candidate
         env:
           OC_DOWNLOADS_REQUIRED: "1"
@@ -248,36 +248,36 @@ jobs:
           VITE_CANONICAL_URL: ${{ inputs.public_origin }}
           VITE_SOCIAL_IMAGE_URL: ${{ inputs.public_origin }}social-card.png
         run: |
-          npm --prefix website run build
-          npm --prefix website run check:unified
-          npm --prefix website run test:browser
+          npm --prefix official/site run build
+          npm --prefix official/site run check:unified
+          npm --prefix official/site run test:browser
           docker pull nginxinc/nginx-unprivileged:1.29.4-alpine@sha256:a6c4f61f456b85b8fdf7ec7ab28cc3e299440e6fb4a9dea520e5fd8fd440025e
-          npm --prefix website run test:edge
+          npm --prefix official/site run test:edge
       - name: Seal the tested publication for artifact-first staging
         env:
           OC_DESKTOP_SEAL_RELEASE_CANDIDATE: "1"
-          OC_DESKTOP_CANDIDATE_ROOT: ${{ github.workspace }}/website
+          OC_DESKTOP_CANDIDATE_ROOT: ${{ github.workspace }}/official/site
           OC_DESKTOP_CANDIDATE_SOURCE_SHA: ${{ github.sha }}
           OC_DESKTOP_CANDIDATE_RUN_ID: ${{ github.run_id }}
           OC_DESKTOP_CANDIDATE_VERSION: ${{ inputs.version }}
           OC_DESKTOP_CANDIDATE_PUBLIC_ORIGIN: ${{ inputs.public_origin }}
         run: |
-          npm --prefix website run seal:release-candidate
-          npm --prefix website run verify:release-candidate
+          npm --prefix official/site run seal:release-candidate
+          npm --prefix official/site run verify:release-candidate
       - name: Attest the closed publication manifest
         if: ${{ !github.event.repository.private }}
         uses: actions/attest-build-provenance@v2
         with:
-          subject-path: website/test-results/release-candidate/publication.json
+          subject-path: official/site/test-results/release-candidate/publication.json
       - uses: actions/upload-artifact@v4
         with:
           name: oc-desktop-release-candidate-${{ inputs.version }}-${{ github.sha }}
           path: |
-            website/dist/
-            website/downloads/release.json
-            website/operations/contextoctopus.unified.nginx.conf
-            website/operations/contextoctopus.fallback.nginx.conf
-            website/operations/contextoctopus.staging.nginx.conf
-            website/test-results/
+            official/site/dist/
+            official/site/downloads/release.json
+            official/site/operations/contextoctopus.unified.nginx.conf
+            official/site/operations/contextoctopus.fallback.nginx.conf
+            official/site/operations/contextoctopus.staging.nginx.conf
+            official/site/test-results/
           if-no-files-found: error
           retention-days: 30

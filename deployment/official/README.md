@@ -43,7 +43,7 @@ Production still runs the legacy Panel image taken from a Personal publication;
 the Compose environment is a superset that serves both images. Switch
 `OC_OFFICIAL_HOME_IMAGE` to a published identity image before publishing a
 Personal release without a Panel image: `publish-personal-offer.sh` still
-selects the Home image from the publication and refuses such a release. The official site's Nginx snippets in `website/operations/` proxy
+selects the Home image from the publication and refuses such a release. The official site's Nginx snippets in `official/site/operations/` proxy
 `/api/` to that port. It never calls an Instance's OC App and never sets an
 Instance cookie; "open Workspace" redirects to `<instance>/v1/auth/start`.
 
@@ -70,7 +70,7 @@ public edge can be prepared end to end with:
 
 ```bash
 CONTEXTOCTOPUS_INSTALL_RELEASE_HOST=YES \
-  deployment/release-host/install-fallback-edge.sh \
+  deployment/official/install-fallback-edge.sh \
   /absolute/path/to/contextoctopus-release-publisher.pub
 ```
 
@@ -113,7 +113,7 @@ With an SSH tunnel from local `127.0.0.1:5500` to the release host's
 CONTEXTOCTOPUS_BUILD_OFFICIAL_RELEASE=YES \
 CONTEXTOCTOPUS_RECOVERY_TESTED_AT=<approved-UTC-evidence-time> \
 CONTEXTOCTOPUS_PUSH_REGISTRY=127.0.0.1:5500 \
-deployment/release-host/build-official-release.sh <semver>
+deployment/official/build-official-release.sh <semver>
 ```
 
 Set `CONTEXTOCTOPUS_PUBLISH_RELEASE_FILES=YES` only after the publisher SSH
@@ -150,7 +150,7 @@ python3 deployment/public_oci.py \
 
 It accesses only `oc.enjoyapier.cloud` and requires the registry's
 `Docker-Content-Digest` to equal every
-signed reference. `deployment/release-host/publish-personal-offer.sh` runs both
+signed reference. `deployment/official/publish-personal-offer.sh` runs both
 verifiers before opening SSH or changing production Home configuration.
 
 Run the complete offline acceptance with:
