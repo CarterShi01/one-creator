@@ -61,10 +61,21 @@ def _write_manifest(document: dict[str, Any], selected: StorageCatalog) -> None:
     path = _path(selected)
     payload = (json.dumps(document, ensure_ascii=False, indent=2,
                           sort_keys=True) + "\n").encode("utf-8")
-    from .adapters.filesystem import DirectoryBoundary
-    from .files import atomic_replace_at
-    with DirectoryBoundary(path.parent, create=True).open_dir() as fd:
-        atomic_replace_at(fd, path.name, payload, mode=0o600)
+    if os.name == "nt":
+        from .providers.local.windows_files import WindowsFileStore
+
+        WindowsFileStore(path.parent).write(
+            path.name,
+            payload,
+            max_bytes=1_048_576,
+            mode=0o600,
+        )
+    else:
+        from .adapters.filesystem import DirectoryBoundary
+        from .files import atomic_replace_at
+
+        with DirectoryBoundary(path.parent, create=True).open_dir() as fd:
+            atomic_replace_at(fd, path.name, payload, mode=0o600)
 
 
 def _catalog(value: StorageCatalog | None) -> StorageCatalog:
@@ -79,14 +90,23 @@ def _path(value: StorageCatalog | None = None) -> Path:
 def read_activation(value: StorageCatalog | None = None) -> dict[str, Any]:
     path = _path(value)
     try:
-        from .adapters.filesystem import DirectoryBoundary
-        from .files import open_file_at
-        with DirectoryBoundary(path.parent).open_dir() as fd:
-            with open_file_at(fd, path.name) as stream:
-                raw = stream.read(1_048_577)
-                if len(raw) > 1_048_576:
-                    raise StorageActivationError("activation manifest too large")
-                loaded = json.loads(raw)
+        if os.name == "nt":
+            from .providers.local.windows_files import (WindowsFileStore,
+                                                         inspect_windows_path)
+
+            inspect_windows_path(path)
+            row = WindowsFileStore(path.parent).read(path.name, byte_budget=1_048_577)
+            raw = row["data"]
+        else:
+            from .adapters.filesystem import DirectoryBoundary
+            from .files import open_file_at
+
+            with DirectoryBoundary(path.parent).open_dir() as fd:
+                with open_file_at(fd, path.name) as stream:
+                    raw = stream.read(1_048_577)
+        if len(raw) > 1_048_576:
+            raise StorageActivationError("activation manifest too large")
+        loaded = json.loads(raw)
     except FileNotFoundError:
         return {}
     except (OSError, UnicodeError, json.JSONDecodeError) as exc:

@@ -9,6 +9,10 @@ import unittest
 from pathlib import Path
 
 from storage.adapters.filesystem import UnsafePath
+from storage.activation import (CONTEXT_FILES_SCOPE, MEMORY_WORK_SCOPE,
+                                OBJECT_DB_SCOPE, OC_CORE_SCOPE, activate_scope,
+                                read_activation, require_activation, revoke_scope)
+from storage.api import StorageCatalog
 from storage.files import FileConflict
 from storage.providers.local.windows_files import WindowsFileStore, safe_windows_segment
 
@@ -65,6 +69,34 @@ class WindowsFileStoreTest(unittest.TestCase):
                 )
         with self.assertRaises(UnsafePath):
             self.store.list("escape")
+
+
+@unittest.skipUnless(os.name == "nt", "real Windows filesystem semantics")
+class WindowsActivationTest(unittest.TestCase):
+    def test_activation_manifest_lifecycle_is_atomic_and_nonmutating_on_absence(self) -> None:
+        with tempfile.TemporaryDirectory(prefix="oc-windows-activation-") as temporary:
+            root = Path(temporary) / "storage"
+            catalog = StorageCatalog(storage_root=str(root))
+            self.assertEqual(read_activation(catalog), {})
+            self.assertFalse(root.exists())
+            for scope in (
+                MEMORY_WORK_SCOPE, OC_CORE_SCOPE, OBJECT_DB_SCOPE, CONTEXT_FILES_SCOPE,
+            ):
+                activate_scope(
+                    scope,
+                    mode="fresh",
+                    source_digest="sha256:" + scope,
+                    value=catalog,
+                )
+            self.assertEqual(
+                require_activation(OBJECT_DB_SCOPE, catalog)["source_digest"],
+                "sha256:object-db",
+            )
+            self.assertTrue(
+                revoke_scope(CONTEXT_FILES_SCOPE, reason="test", value=catalog)["revoked"]
+            )
+            path = catalog.location("storage.activation", purpose="admin").path
+            self.assertTrue((path.parent / ".oc-storage" / "write.lock").is_file())
 
 
 if __name__ == "__main__":

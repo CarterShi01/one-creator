@@ -75,6 +75,11 @@ def _inspect(path: Path) -> os.stat_result:
     return info
 
 
+def inspect_windows_path(path: str | Path) -> os.stat_result:
+    """Inspect one existing path without following a Windows reparse point."""
+    return _inspect(Path(path))
+
+
 def _walk_directory(path: Path, *, create: bool) -> os.stat_result:
     """Walk lexically from the drive root and reject every reparse point."""
     anchor = Path(path.anchor)
@@ -407,4 +412,4 @@ class WindowsFileStore:
                 target.unlink()
 
 
-__all__ = ["WindowsFileStore", "safe_windows_segment"]
+__all__ = ["WindowsFileStore", "inspect_windows_path", "safe_windows_segment"]
