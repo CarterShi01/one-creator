@@ -24,7 +24,7 @@ from deployment.recovery import (
     recovery_command,
     validate_recovery_bindings,
 )
-from deployment.release import Release, load_release
+from deployment.release import Release, load_installed_release
 from deployment.timestamps import validate_utc_timestamp
 
 WRITER_MAINTENANCE_SCHEMA = "contextoctopus.writer-maintenance/1"
@@ -52,7 +52,7 @@ def backup_plan(
     current_id = instance.get("current_release_id")
     if not isinstance(current_id, str):
         raise BackupError("current-release-unavailable")
-    release = load_release(instance_root / "releases" / current_id)
+    release = load_installed_release(instance_root / "releases" / current_id)
     document = plan_backup(release, recovery_config)
     blockers = list(document["blockers"])
     try:
@@ -169,7 +169,7 @@ def execute_backup(
         current_id = instance.get("current_release_id")
         if not isinstance(current_id, str):
             raise BackupError("current-release-unavailable")
-        release = load_release(instance_root / "releases" / current_id)
+        release = load_installed_release(instance_root / "releases" / current_id)
         plan = plan_backup(release, recovery_config)
         if not plan["allowed"]:
             raise BackupError("backup-plan-blocked")

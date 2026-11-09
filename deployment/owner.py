@@ -14,7 +14,7 @@ from deployment.compose import command_prefix
 from deployment.docker_environment import local_docker_environment
 from deployment.handoff import validated_endpoint
 from deployment.instance import inspect_instance, maintenance_lock
-from deployment.release import load_release
+from deployment.release import load_installed_release
 from deployment.status import STATUS_SCHEMA
 
 OWNER_IDENTITY_PLAN_SCHEMA = "contextoctopus.owner-identity-plan/1"
@@ -133,7 +133,7 @@ def execute_owner_identity(
             or release_id != plan["release_id"]
         ):
             raise OwnerBootstrapError("instance changed after owner-identity planning")
-        release = load_release(instance_root / "releases" / release_id)
+        release = load_installed_release(instance_root / "releases" / release_id)
         prefix = command_prefix(docker, instance_root, release)
         command = (
             *prefix,

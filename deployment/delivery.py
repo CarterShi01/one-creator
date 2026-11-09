@@ -25,6 +25,12 @@ OFFICIAL_IMAGE_REPOSITORIES: Final[dict[str, str]] = {
 OFFICIAL_CONTROL_IMAGE_REPOSITORIES: Final[dict[str, str]] = {
     "official-identity": "contextoctopus/official/identity",
 }
+# Historical Personal releases carried Panel as a separate image.  It is not
+# part of the current publication set, but an already-installed signed release
+# must remain readable so that backup, update and rollback can retire it safely.
+LEGACY_OFFICIAL_IMAGE_REPOSITORIES: Final[dict[str, str]] = {
+    "panel": "contextoctopus/personal/panel",
+}
 
 _DIGEST = re.compile(r"sha256:[0-9a-f]{64}")
 _REFERENCE = re.compile(
@@ -52,7 +58,12 @@ def official_image_prefix(name: str) -> str:
     return f"{OFFICIAL_REGISTRY}/{official_repository(name)}"
 
 
-def parse_official_image(name: str, reference: object) -> tuple[str, str]:
+def parse_official_image(
+    name: str,
+    reference: object,
+    *,
+    allow_legacy: bool = False,
+) -> tuple[str, str]:
     """Return repository and digest for one exact official image reference."""
     if not isinstance(reference, str):
         raise DeliveryPolicyError(f"{name} image reference is not a string")
@@ -61,7 +72,12 @@ def parse_official_image(name: str, reference: object) -> tuple[str, str]:
         raise DeliveryPolicyError(
             f"{name} image must use the official OC registry and a sha256 digest",
         )
-    expected = official_repository(name)
+    try:
+        expected = official_repository(name)
+    except DeliveryPolicyError:
+        if not allow_legacy or name not in LEGACY_OFFICIAL_IMAGE_REPOSITORIES:
+            raise
+        expected = LEGACY_OFFICIAL_IMAGE_REPOSITORIES[name]
     if match.group("repository") != expected:
         raise DeliveryPolicyError(f"{name} image uses the wrong official repository")
     return match.group("repository"), match.group("digest")
@@ -75,6 +91,7 @@ def official_image_reference(name: str, digest: str) -> str:
 
 __all__ = [
     "DeliveryPolicyError",
+    "LEGACY_OFFICIAL_IMAGE_REPOSITORIES",
     "OFFICIAL_CONTROL_IMAGE_REPOSITORIES",
     "OFFICIAL_IMAGE_REPOSITORIES",
     "OFFICIAL_ORIGIN",

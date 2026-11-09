@@ -167,7 +167,12 @@ from deployment.recovery import (
     validate_backup_evidence,
     validate_recovery_bindings,
 )
-from deployment.release import INSPECTION_SCHEMA, ReleaseError, load_release
+from deployment.release import (
+    INSPECTION_SCHEMA,
+    ReleaseError,
+    load_installed_release,
+    load_release,
+)
 from deployment.rollback import (
     ROLLBACK_RECEIPT_SCHEMA,
     RollbackError,
@@ -1209,6 +1214,62 @@ def main() -> int:
             version="1.1.2",
             directory="release-1-next",
         ))
+        legacy_panel_root = _release(
+            root,
+            data_format=1,
+            version="1.0.9",
+            directory="legacy-panel-release",
+        )
+        legacy_panel_manifest = json.loads(
+            (legacy_panel_root / "release.json").read_text(encoding="utf-8"),
+        )
+        legacy_panel_manifest["images"].insert(1, {
+            "name": "panel",
+            "reference": (
+                "oc.enjoyapier.cloud/contextoctopus/personal/panel@sha256:"
+                + "9" * 64
+            ),
+        })
+        (legacy_panel_root / "release.json").write_text(
+            json.dumps(legacy_panel_manifest, sort_keys=True), encoding="utf-8",
+        )
+        try:
+            load_release(legacy_panel_root)
+        except ReleaseError:
+            pass
+        else:
+            raise AssertionError("a new release could reintroduce the retired Panel")
+        legacy_panel_release = load_installed_release(legacy_panel_root)
+        assert {image["name"] for image in legacy_panel_release.images} == {
+            "edge", "panel", "oc-app", "kanboard", "omnigent", "postgres",
+            "work-automation",
+        }
+
+        foreign_legacy_root = _release(
+            root,
+            data_format=1,
+            version="1.0.8",
+            directory="foreign-legacy-panel-release",
+        )
+        foreign_legacy_manifest = json.loads(
+            (foreign_legacy_root / "release.json").read_text(encoding="utf-8"),
+        )
+        foreign_legacy_manifest["images"].insert(1, {
+            "name": "panel",
+            "reference": (
+                "oc.enjoyapier.cloud/contextoctopus/personal/edge@sha256:"
+                + "8" * 64
+            ),
+        })
+        (foreign_legacy_root / "release.json").write_text(
+            json.dumps(foreign_legacy_manifest, sort_keys=True), encoding="utf-8",
+        )
+        try:
+            load_installed_release(foreign_legacy_root)
+        except ReleaseError as error:
+            assert "wrong official repository" in str(error)
+        else:
+            raise AssertionError("legacy compatibility accepted a foreign Panel image")
         release_schema = json.loads(
             (ROOT / "deployment/schemas/release.schema.json").read_text(encoding="utf-8"),
         )

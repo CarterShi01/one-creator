@@ -83,7 +83,13 @@ from deployment.providers.digitalocean_ingress import (
     load_prepared_ingress_receipt,
 )
 from deployment.recovery import RecoveryEvidenceError, load_backup_evidence
-from deployment.release import Release, ReleaseError, load_release, rejected_inspection
+from deployment.release import (
+    Release,
+    ReleaseError,
+    load_installed_release,
+    load_release,
+    rejected_inspection,
+)
 from deployment.rollback import RollbackError, execute_rollback, plan_rollback
 from deployment.signature import verify_release_signature
 from deployment.status import instance_status
@@ -140,7 +146,9 @@ def _viewer_connection(instance_root: Path) -> dict:
     if not status.get("ready"):
         raise HandoffError("instance must be ready before reporting a connection")
     instance = inspect_instance(instance_root)
-    release = load_release(instance_root / "releases" / instance["current_release_id"])
+    release = load_installed_release(
+        instance_root / "releases" / instance["current_release_id"],
+    )
     environment = load_config(instance_root / "config" / "instance.json", release)
     endpoint = environment.get("OC_PRIVATE_PUBLIC_ORIGIN")
     if not endpoint:
@@ -467,7 +475,9 @@ def main(argv: list[str] | None = None) -> int:
                     release_id = instance.get("current_release_id")
                     if not isinstance(release_id, str):
                         raise FirstBootError("current-release-unavailable")
-                    release = load_release(instance_root / "releases" / release_id)
+                    release = load_installed_release(
+                        instance_root / "releases" / release_id,
+                    )
                     environment = load_config(instance_root / "config" / "instance.json", release)
                     endpoint = environment.get("OC_PRIVATE_PUBLIC_ORIGIN")
                     if not endpoint:
@@ -605,7 +615,9 @@ def main(argv: list[str] | None = None) -> int:
             current_id = instance.get("current_release_id")
             if not isinstance(current_id, str):
                 raise PersonalSnapshotError("current-release-unavailable")
-            current_release = load_release(instance_root / "releases" / current_id)
+            current_release = load_installed_release(
+                instance_root / "releases" / current_id,
+            )
             docker_name = shutil.which("docker")
             document = {
                 "schema": "contextoctopus.personal-snapshot-plan/1",
@@ -688,7 +700,9 @@ def main(argv: list[str] | None = None) -> int:
             previous_id = instance.get("previous_release_id")
             if not isinstance(previous_id, str):
                 raise RollbackError("previous-release-unavailable")
-            previous = load_release(instance_root / "releases" / previous_id)
+            previous = load_installed_release(
+                instance_root / "releases" / previous_id,
+            )
             signature = verify_release_signature(previous)
             document = plan_rollback(
                 instance_root,
@@ -727,7 +741,9 @@ def main(argv: list[str] | None = None) -> int:
             current_id = instance.get("current_release_id")
             if not isinstance(current_id, str):
                 raise UpdateError("current-release-unavailable")
-            current = load_release(instance_root / "releases" / current_id)
+            current = load_installed_release(
+                instance_root / "releases" / current_id,
+            )
             release = load_release(args.release_dir)
             signature = verify_release_signature(release)
             backup = load_backup_evidence(

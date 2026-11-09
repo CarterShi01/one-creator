@@ -33,6 +33,8 @@ _VERSION = re.compile(r"[0-9]+\.[0-9]+\.[0-9]+(?:-[0-9A-Za-z.-]+)?")
 _ID = re.compile(r"[a-z][a-z0-9-]{0,63}")
 _MAX_MANIFEST_BYTES = 1024 * 1024
 _MAX_ARTIFACT_BYTES = 16 * 1024 * 1024
+_CURRENT_IMAGE_NAMES = frozenset(OFFICIAL_IMAGE_REPOSITORIES) - {"installer"}
+_LEGACY_PANEL_IMAGE_NAMES = _CURRENT_IMAGE_NAMES | {"panel"}
 
 
 class ReleaseError(ValueError):
@@ -157,7 +159,7 @@ def _validate_compose_source(path: Path) -> None:
         )
 
 
-def load_release(root: Path) -> Release:
+def load_release(root: Path, *, allow_legacy_panel: bool = False) -> Release:
     """Validate bytes and semantics without executing release-provided content."""
     _require(root.is_absolute(), "release root must be absolute")
     _require(root.is_dir() and not root.is_symlink(), "release root must be a real directory")
@@ -229,12 +231,17 @@ def load_release(root: Path) -> Release:
             "Personal release cannot contain a resident Hermes image",
         )
         try:
-            parse_official_image(image["name"], reference)
+            parse_official_image(
+                image["name"], reference, allow_legacy=allow_legacy_panel,
+            )
         except DeliveryPolicyError as error:
             raise ReleaseError(str(error)) from error
         normalized_images.append({"name": image["name"], "reference": reference})
+    allowed_image_sets = {_CURRENT_IMAGE_NAMES}
+    if allow_legacy_panel:
+        allowed_image_sets.add(_LEGACY_PANEL_IMAGE_NAMES)
     _require(
-        image_names == set(OFFICIAL_IMAGE_REPOSITORIES) - {"installer"},
+        image_names in allowed_image_sets,
         "Personal release must contain the exact official image set",
     )
 
@@ -319,6 +326,17 @@ def load_release(root: Path) -> Release:
         recovery_owners=tuple(owners),
         manifest_sha256="sha256:" + hashlib.sha256(raw).hexdigest(),
     )
+
+
+def load_installed_release(root: Path) -> Release:
+    """Read a current or rollback release, including the retired Panel shape.
+
+    Acquisition, inspection and release building continue to call
+    :func:`load_release` and therefore cannot introduce a new Panel release.
+    This compatibility path is only for lifecycle state that was installed by
+    an earlier trusted product version.
+    """
+    return load_release(root, allow_legacy_panel=True)
 
 
 def rejected_inspection(error: ReleaseError) -> dict[str, Any]:

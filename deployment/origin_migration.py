@@ -36,7 +36,7 @@ from deployment.instance import inspect_instance, maintenance_lock, require_rece
 from deployment.model import build_plan
 from deployment.pairing import ensure_instance_identity
 from deployment.personal_first_run import load_personal_runtime_environment
-from deployment.release import Release, load_release
+from deployment.release import Release, load_installed_release
 from deployment.timestamps import validate_utc_timestamp
 
 ORIGIN_MIGRATION_PLAN_SCHEMA = "contextoctopus.origin-migration-plan/1"
@@ -92,7 +92,7 @@ def _current(instance_root: Path) -> tuple[dict[str, Any], Release, dict[str, st
     release_id = instance.get("current_release_id")
     if not isinstance(release_id, str):
         raise OriginMigrationError("current-release-unavailable")
-    release = load_release(instance_root / "releases" / release_id)
+    release = load_installed_release(instance_root / "releases" / release_id)
     if not is_full_personal_release(release):
         raise OriginMigrationError("origin-migration-requires-personal-release")
     environment = load_config(instance_root / "config" / "instance.json", release)

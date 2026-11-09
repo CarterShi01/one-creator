@@ -33,7 +33,7 @@ from deployment.model import build_plan
 from deployment.pairing import ensure_instance_identity
 from deployment.personal_first_run import load_personal_runtime_environment
 from deployment.platforms import current_architecture
-from deployment.release import Release, load_release
+from deployment.release import Release, load_installed_release
 from deployment.signature import signature_matches_release
 from deployment.timestamps import validate_utc_timestamp
 
@@ -84,8 +84,8 @@ def plan_rollback(
     previous_id = instance.get("previous_release_id")
     if not isinstance(current_id, str) or not isinstance(previous_id, str):
         raise RollbackError("current-and-previous-releases-are-required")
-    current = load_release(instance_root / "releases" / current_id)
-    previous = load_release(instance_root / "releases" / previous_id)
+    current = load_installed_release(instance_root / "releases" / current_id)
+    previous = load_installed_release(instance_root / "releases" / previous_id)
     blockers = []
     if current.data_format != previous.data_format:
         blockers.append("data-format-changed-use-isolated-restore")
@@ -169,8 +169,8 @@ def execute_rollback(
         previous_id = instance.get("previous_release_id")
         if not isinstance(current_id, str) or not isinstance(previous_id, str):
             raise RollbackError("current-and-previous-releases-are-required")
-        current = load_release(instance_root / "releases" / current_id)
-        previous = load_release(instance_root / "releases" / previous_id)
+        current = load_installed_release(instance_root / "releases" / current_id)
+        previous = load_installed_release(instance_root / "releases" / previous_id)
         if not _signature_ok(signature, previous):
             raise RollbackError("previous-release-signature-not-verified")
         action = plan_rollback(instance_root, signature_verified=True)

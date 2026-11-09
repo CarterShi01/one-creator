@@ -68,7 +68,7 @@ def control_instance(root: Path, *, start: bool, apply: bool = False,
     """Never install, pull, remove volumes, force a Host, or target another brain."""
     from deployment.compose import command_prefix
     from deployment.instance import inspect_instance, maintenance_lock
-    from deployment.release import load_release
+    from deployment.release import load_installed_release
     from deployment.status import instance_status, _run, _probe
 
     if apply is not True or type(start) is not bool:
@@ -82,7 +82,7 @@ def control_instance(root: Path, *, start: bool, apply: bool = False,
         current = instance.get("current_release_id")
         if current is None:
             raise ServiceControlError("instance-has-no-installed-release")
-        release = load_release(root / "releases" / current)
+        release = load_installed_release(root / "releases" / current)
         _receipt_owns_current(root, instance, current)
         prefix = command_prefix(docker, root, release)
         observed = runner((str(docker), "compose", "ls", "--all", "--format", "json"), release.root)

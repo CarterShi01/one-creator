@@ -27,7 +27,7 @@ from deployment.instance import (
     write_receipt,
 )
 from deployment.personal_maintenance import personal_writer_maintenance
-from deployment.release import Release, load_release
+from deployment.release import Release, load_installed_release
 from deployment.timestamps import validate_utc_timestamp
 
 SNAPSHOT_SCHEMA = "contextoctopus.personal-snapshot/1"
@@ -99,7 +99,7 @@ def _current(instance_root: Path) -> tuple[dict[str, Any], Release]:
     release_id = instance.get("current_release_id")
     if not isinstance(release_id, str):
         raise PersonalSnapshotError("current-release-unavailable")
-    release = load_release(instance_root / "releases" / release_id)
+    release = load_installed_release(instance_root / "releases" / release_id)
     if not is_full_personal_release(release):
         raise PersonalSnapshotError("whole-instance-snapshot-requires-personal-release")
     return instance, release

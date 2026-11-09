@@ -41,7 +41,7 @@ from deployment.model import build_plan
 from deployment.pairing import ensure_instance_identity
 from deployment.personal_first_run import load_personal_runtime_environment
 from deployment.platforms import current_architecture
-from deployment.release import Release, load_release
+from deployment.release import Release, load_installed_release, load_release
 from deployment.signature import signature_matches_release
 from deployment.timestamps import validate_utc_timestamp
 
@@ -183,7 +183,7 @@ def execute_update(
         current_id = instance.get("current_release_id")
         if not isinstance(current_id, str):
             raise UpdateError("current-release-unavailable")
-        current = load_release(instance_root / "releases" / current_id)
+        current = load_installed_release(instance_root / "releases" / current_id)
         state = {
             "schema": STATE_SCHEMA,
             "instance_id": instance["instance_id"],

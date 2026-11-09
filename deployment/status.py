@@ -13,7 +13,7 @@ from typing import Any
 from deployment.compose import command_prefix
 from deployment.docker_environment import local_docker_environment
 from deployment.instance import InstanceError, inspect_instance
-from deployment.release import ReleaseError, load_release
+from deployment.release import ReleaseError, load_installed_release
 
 STATUS_SCHEMA = "contextoctopus.instance-status/1"
 Runner = Callable[[Sequence[str], Path], subprocess.CompletedProcess[str]]
@@ -74,7 +74,7 @@ def instance_status(
             "reason": "no-current-release",
         }
     try:
-        release = load_release(root / "releases" / current)
+        release = load_installed_release(root / "releases" / current)
     except ReleaseError:
         return {
             "schema": STATUS_SCHEMA,
