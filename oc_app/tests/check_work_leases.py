@@ -381,6 +381,14 @@ def check() -> None:
         _publish_evidence(work, manual["id"])
         assert leases.submit_task(named["lease"]["token"])["task"]["status"] == "done"
 
+        # A Task a person finishes by hand ends the lease of whoever held it.
+        handmade = work.create_task("demo", "Finish by hand")["task"]
+        holding = leases.claim_task("demo", handmade["id"], "codex")["work"]
+        _publish_evidence(work, handmade["id"])
+        work.move_task("demo", handmade["id"], "done")
+        closed = leases.report_progress(holding["lease"]["token"], "still here")
+        assert closed["ended"] and closed["close"]["reason"] == "task-closed"
+
         # The Message projection keeps one open "available" item per project.
         sink = Sink()
         messages = LeaseMessages(sink)

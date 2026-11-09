@@ -318,6 +318,8 @@ class WorkLeaseApplication:
             raise PermissionError("lease belongs to another principal")
         if lease["state"] in OPEN_STATES and lease["expires_at"] <= now:
             lease = self._expire(lease, now=now) or self.repository.get(lease["lease_id"]) or lease
+        if lease["state"] in OPEN_STATES:
+            lease = self._end_if_task_closed(lease, now=now)
         if lease["state"] in CLOSED_STATES:
             return None, {
                 "ok": False, "ended": True, "state": lease["state"],
@@ -325,6 +327,21 @@ class WorkLeaseApplication:
                 "control": control_view(lease),
             }
         return lease, None
+
+    def _end_if_task_closed(self, lease: dict, *, now: str) -> dict:
+        """A Task a person finished or archived no longer has anything to hold."""
+
+        task = self.work.lease_task(lease["project"], str(lease["task_id"]))
+        if task is not None and task.get("status") not in {"done", "archived"}:
+            return lease
+        try:
+            closed = self._close(lease, "revoked", reason="task-closed", now=now)
+        except LeaseConflict:
+            return self.repository.get(lease["lease_id"]) or lease
+        self._event(closed, "revoked", "The Task was finished or archived by a person",
+                    actor="system", at=now)
+        self._attend("resolve_waiting", closed, at=now)
+        return closed
 
     def _touch_presence(self, holder: dict, *, now: str, level: object = None,
                         heartbeat_minutes: object = None, detail: object = None) -> dict:

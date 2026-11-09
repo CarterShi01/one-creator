@@ -1131,6 +1131,11 @@ class WorkApplication:
 
         return self._project(project, action="update" if write else "read")
 
+    def lease_task(self, project: str, task_id: str) -> dict | None:
+        """One stored Task, or ``None`` once it no longer exists."""
+
+        return self.store.get_task(str(project), self._task_id(task_id))
+
     def lease_tasks(self, project: str) -> list[dict]:
         """Active Tasks with derived ready state, without caller authorization."""
 
