@@ -528,23 +528,33 @@ class WorkLeaseApplication:
         """Record one sentence of progress, extend the lease and return what to do next."""
 
         now = self._now()
-        held, ended = self._held(lease, now=now)
-        if held is None:
-            return ended
         text = clean_text(summary, 500, required=True, label="summary")
         progress = {"summary": text, "at": now}
         if percent is not None:
             progress["percent"] = max(0, min(int(percent), 100))
-        updated = {**held, "last_progress": progress, "updated_at": now}
-        if held["state"] == "active":
-            updated["expires_at"] = later(now, self.settings.ttl_seconds)
-        acked = False
-        if control_revision is not None:
-            confirmed = min(int(control_revision), int(held.get("control_revision") or 0))
-            if confirmed > int(held.get("acked_control_revision") or 0):
-                updated["acked_control_revision"] = confirmed
-                acked = True
-        saved = self.repository.save(updated, expected_revision=int(held["revision"]))
+        saved, acked = None, False
+        # A person may steer or answer at the same instant; the report is the
+        # holder's heartbeat, so it re-reads and applies again rather than fail.
+        for _ in range(3):
+            held, ended = self._held(lease, now=now)
+            if held is None:
+                return ended
+            updated = {**held, "last_progress": progress, "updated_at": now}
+            if held["state"] == "active":
+                updated["expires_at"] = later(now, self.settings.ttl_seconds)
+            acked = False
+            if control_revision is not None:
+                confirmed = min(int(control_revision), int(held.get("control_revision") or 0))
+                if confirmed > int(held.get("acked_control_revision") or 0):
+                    updated["acked_control_revision"] = confirmed
+                    acked = True
+            try:
+                saved = self.repository.save(updated, expected_revision=int(held["revision"]))
+                break
+            except LeaseConflict:
+                continue
+        if saved is None:
+            raise LeaseConflict("the lease is changing; report again")
         self._event(saved, "progress", text, detail={
             key: value for key, value in progress.items() if key == "percent"
         }, at=now)

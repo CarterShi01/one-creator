@@ -52,6 +52,8 @@ TEST_MODULES = (
     "check_reconciliation_saga",
     "check_work",
     "check_work_context",
+    "check_work_leases",
+    "check_work_lease_composition",
 )
 
 
