@@ -1,6 +1,7 @@
 # Agent 领任务与唤醒：实施计划
 
-> 状态：阶段 0—4 已在分支 `feat/agent-pull-wake` 落地（本机只跑了相关单项检查）；阶段 5—9 未开始。
+> 状态：阶段 0—4 的后端与阶段 6 的第一步已在分支 `feat/agent-pull-wake` 落地（开发机只跑了相关单项检查，
+> 没有做界面）；其余未开始。
 > 设计见 [`agent-pull-wake-detailed-design.md`](agent-pull-wake-detailed-design.md)，
 > 当前进度与待办见 [`agent-pull-wake-handoff.md`](agent-pull-wake-handoff.md)。
 
@@ -19,10 +20,10 @@
 | 0 | 调研、设计、计划、交接文档 | 文档 | 完成 |
 | 1 | 领任务合同：租约、时间线、暂停开关、MCP 工具 | 新增 | 完成 |
 | 2 | 人机往返：提问与回答、停止与改方向、HTTP 路由、Message | 新增 | 完成 |
-| 3 | 唤醒：可领与无人领取的 Message、在线记录、叫一声、后台回收 | 新增 | 完成 |
+| 3 | 唤醒：可领与无人领取的 Message、在线记录、叫一声、回收 | 新增 | 完成；提醒的定时触发留到阶段 5 |
 | 4 | 接入合同：两档能力、唤醒方式目录、心跳指令模板 | 新增 | 完成 |
 | 5 | 切换：自动执行改道、结果写入校验租约、Cockpit 改读新接口 | 改造 | 未开始，需先通过验证实验 |
-| 6 | 搬走寄居代码、改造连带功能 | 改造 | 未开始 |
+| 6 | 搬走寄居代码、改造连带功能 | 改造 | 第 1 步完成，其余未开始 |
 | 7 | 删除 Omnigent：界面、接口、客户端、部署、provider | 删除 | 未开始 |
 | 8 | Prefect 退役 | 删除 | 未开始 |
 | 9 | L1 MCP Events、钩子包 | 新增 | 未开始，依赖外部条件 |
@@ -67,7 +68,7 @@
 
 - `work.dispatch.available` 与 `work.dispatch.unclaimed` 的发布与结束。
 - Agent 在线记录、`register-agent`、`ping-agent`、可达性派生。
-- 后台线程：回收过期租约、处理无人领取提醒。
+- 回收过期租约（每次租约操作顺带完成）与处理无人领取提醒的 `sweep` 操作。
 
 验收：
 
@@ -90,7 +91,8 @@
 
 前置：在测试部署机上完成下面的验证实验并得到创始人确认。
 
-1. 自动 Task 不再由 Prefect 派发：停用 `oc-work-dispatch` 与 `oc-work-task` 部署，`ready_tasks` 即为可领队列。
+1. 自动 Task 不再由 Prefect 派发：停用 `oc-work-dispatch` 与 `oc-work-task` 部署，`ready_tasks` 即为可领队列；
+   `OC_WORK_PULL_DISPATCH` 的默认值改为开，随后删除这个开关；把 `sweep` 接到运行时的定时器上。
 2. `move_task` 中「自动 Task 只能由 Prefect 身份完成」的判断改为「只能经租约提交完成」。
 3. `write-result`、`append-result`、`append-notes` 在 Task 有未结束租约时要求带令牌。
 4. Cockpit：Task 执行面板改读 `/v1/work/lease`；Agent 页改读 `/v1/work/dispatch`；「今日」的等待项改用 `work.lease.waiting`。
@@ -105,7 +107,7 @@
 
 ## 阶段 6：搬走寄居代码与改造连带功能
 
-1. `DisabledHandsProvider` 与 `configured_hands_provider` 移出 `hands/providers/omnigent/`。
+1. `DisabledHandsProvider` 与 `configured_hands_provider` 移出 `hands/providers/omnigent/`（已完成，现位于 `hands/providers/`）。
 2. 知识同步收缩到上传来源。
 3. Team 能力获取去掉会话验证。
 4. 自动化执行者列表改读 `hands/adapters/agents.json`，随后与 Runner 一起退役。

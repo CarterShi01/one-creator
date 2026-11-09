@@ -143,7 +143,7 @@ Prefect 与 Omnigent 均为 Apache-2.0，允许商用、修改、闭源再分发
 | Omnigent 许可 | Apache-2.0，仓库含 `LICENSE` 与 `NOTICE`；`source.lock.yaml` 同记 |
 | 安装包内的声明 | 已带 `THIRD-PARTY-NOTICES.txt`；各包 `dist-info/licenses` 下有 LICENSE / NOTICE |
 
-待办与需要留意的点：
+需要留意的点：
 
 1. **修改声明未核实。** OC 分发的是打了 15 个补丁的 Omnigent。Apache-2.0 第 4(b) 条要求
    改过的文件带修改声明，需检查 wheel 内是否满足。

@@ -1,3 +1,3 @@
-from .facade import WorkAPI
+from .facade import WorkAPI, WorkLeaseAPI
 
-__all__ = ["WorkAPI"]
+__all__ = ["WorkAPI", "WorkLeaseAPI"]

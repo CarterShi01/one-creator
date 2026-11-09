@@ -1,6 +1,6 @@
 # Agent 领任务与唤醒：详细设计
 
-> 状态：设计稿，阶段 1—4 的后端已在分支 `feat/agent-pull-wake` 落地，未经真机验证。
+> 状态：设计稿，阶段 1—4 的后端已在分支 `feat/agent-pull-wake` 落地，默认关闭，未经真机验证；界面未做。
 > 落地顺序见 [`agent-pull-wake-implementation-plan.md`](agent-pull-wake-implementation-plan.md)，
 > 交接见 [`agent-pull-wake-handoff.md`](agent-pull-wake-handoff.md)。
 >
@@ -302,12 +302,13 @@ Runner 与 Lane 表在阶段 7 随旧路径删除。
 
 ## 7. 数据
 
-Object DB 新增迁移 `work.leases.v1`（追加在迁移清单末尾），四张表：
+Object DB 新增迁移 `work.leases.v1`（追加在迁移清单末尾），五张表：
 
 | 表 | 主键 | 说明 |
 |---|---|---|
 | `work_task_lease` | `lease_id` | 一行一次执行；`(project, task_id)` 上有未结束租约的部分唯一索引 |
 | `work_task_lease_event` | 自增 | 进展时间线，只追加 |
+| `work_task_offer` | `(project, task_id)` | 每张可领 Task 首次被提供的时间，用来判断无人领取多久 |
 | `work_dispatch_control` | `scope` | `tenant` 或 `project://<slug>` 的暂停开关 |
 | `work_agent_presence` | `agent_key` | Agent 在线与可达记录 |
 
@@ -326,7 +327,8 @@ Object DB 新增迁移 `work.leases.v1`（追加在迁移清单末尾），四�
 | MCP 工具 | `oc_app/capabilities/work/claim.py`（Agent 侧角色）与 `role.py`（人侧工具） |
 | Message 映射 | `oc_app/modules/work/application/lease_messages.py`，经 `MessageSink` |
 | HTTP 路由 | `oc_app/http_api/routes.py` |
-| 组合 | `oc_app/bootstrap/services.py`、`bootstrap/storage.py`、`bootstrap/background_workers.py` |
+| 组合 | `oc_app/bootstrap/services.py`、`bootstrap/storage.py` |
+| 接入合同 | `hands/adapters/entrypoints.json` 与 `entrypoints.py`、`distribution/bundle/setup.py` |
 
 Work 不依赖 `automation/`、`hands/` 的任何代码。Agent 种类匹配与项目开关通过组合根注入的函数提供。
 
@@ -352,6 +354,8 @@ Work 不依赖 `automation/`、`hands/` 的任何代码。Agent 种类匹配与�
 | 会话中途关闭后新会话接手 | 新会话领取时得到上一轮的问答与事件摘要 |
 | 人回答时原会话已不在 | 租约回到 active 并重新计时；到期后回收，新执行者在领取返回里拿到问答 |
 | 人在 Agent 工作时修改 Task | 租约保存领取时的 revision；提交时以当前 Task 的证据为准 |
+| 人手动把 Task 标为完成或归档 | 持有者下一次调用时租约结束，返回 `stop` |
+| 汇报与人的控制操作同时发生 | 汇报重新读取并再应用一次，不向 Agent 报错 |
 | 依赖在执行中被改动导致 Task 不再就绪 | 提交时校验状态，不满足则拒绝并返回原因 |
 | 派发暂停 | `next-task` 返回 `paused`；持有者下次汇报收到 `pause` |
 | 通知适配器故障 | 不影响 Message 提交；Agent 仍可经心跳或人提醒来领 |
