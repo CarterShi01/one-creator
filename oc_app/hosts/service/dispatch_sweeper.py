@@ -35,7 +35,7 @@ def start_dispatch_sweeper(lease_api: Any, *, interval: float | None = None,
     def loop() -> None:
         while not stopped.wait(period):
             try:
-                lease_api.sweep()
+                lease_api.sweep_unattended()
             except Exception:
                 # The next round tries again; a failed sweep changes no state.
                 _LOG.exception("Work dispatch sweep failed")

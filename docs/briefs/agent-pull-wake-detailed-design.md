@@ -85,7 +85,8 @@ Omnigent、Host、受管会话、执行现场工作台全部退出。Prefect 在
 | `expires_at` | 到期时间。每次汇报顺延 |
 | 持有者 | 所属用户、凭据 `client_id`、声明的 Agent 种类 |
 | 执行描述 | 领取时冻结的 `task_execution_descriptor`，含角色入口、分配摘要和图版本 pin |
-| 控制 | `desired`（continue / pause / stop）、说明文字、`control_revision`、Agent 已确认的 revision |
+| 控制 | `desired`（continue / pause / stop）、方向说明、暂停原因、`control_revision`、Agent 已确认的 revision |
+| 归还标记 | 租约非成功结束后，Task 是否已从 running 移回看板；未完成时由下一次操作或清理补做 |
 | 问答 | 当前问题、选项、答案 |
 
 约束：一个 Task 最多一份未结束的租约（`active` 或 `waiting_human`），由数据库的部分唯一索引保证。
@@ -143,7 +144,10 @@ MCP 角色 `work/claim`。
 | `stop` | 立刻停止并不再写入；租约已被收回 |
 | `wait` | 正在等人回答，按建议间隔再问 |
 
-`control.note` 携带人给出的方向调整。Agent 在下一次汇报里回传 `control_revision`，OC 据此记录「已送达」。
+`control.note` 是人给出的方向调整，一直有效到下一次调整，不会被暂停或继续覆盖；
+`control.pause_reason` 只在暂停时出现。Agent 在下一次汇报里回传 `control_revision`，OC 据此记录「已送达」。
+
+Agent 提问后若人已回答而 Agent 尚未读到，再次调用 `ask-human` 会先返回这条答案而不是覆盖它。
 
 ### 3.4 人侧操作
 
@@ -295,8 +299,8 @@ Agent 按合同自己完成三件事：连接 MCP 并授权；选择并设置唤
 | 接管与交还 | 不再需要。人可停止租约后自己或让另一个 Agent 用 `claim-task` 接手 |
 | Runner、Host、工作区解析 | Agent 自己在本机的项目目录里工作；项目与目录的对应沿用 Project Binding |
 
-项目的自动执行开关沿用 `project_automation_policy.enabled`，作为领取资格里「项目未暂停」的来源之一；
-Runner 与 Lane 表在阶段 7 随旧路径删除。
+项目级的开关就是该项目的派发暂停（`set-dispatch-pause` 带项目参数），不再读取旧的
+`project_automation_policy`。Runner 与 Lane 表在阶段 7 随旧路径删除。
 
 ---
 
@@ -339,6 +343,8 @@ Work 不依赖 `automation/`、`hands/` 的任何代码。Agent 种类匹配与�
 - 令牌只在领取响应里出现一次；库里存 SHA-256。日志、事件、Message 都只写 `lease_id`。
 - 持有者校验同时比较令牌与调用者所属用户，另一个用户拿到令牌也不能使用。
 - 人侧控制操作要求项目写权限；回答问题与停止计入审计收据。
+- 持有者的每次调用都重新校验项目写权限。手动触发清理只允许 owner；服务进程内的定时清理不经过接口。
+- 来自 HTTP 的开关参数必须是真正的布尔值，字符串 `"false"` 会被拒绝而不是当作真。
 - 进展、问题、答案、方向调整的文字有长度上限，写入前去除控制字符。
 - Message 与通知事件不含任务内容、令牌或问题原文。
 
@@ -354,6 +360,12 @@ Work 不依赖 `automation/`、`hands/` 的任何代码。Agent 种类匹配与�
 | 会话中途关闭后新会话接手 | 新会话领取时得到上一轮的问答与事件摘要 |
 | 人回答时原会话已不在 | 租约回到 active 并重新计时；到期后回收，新执行者在领取返回里拿到问答 |
 | 人在 Agent 工作时修改 Task | 租约保存领取时的 revision；提交时以当前 Task 的证据为准 |
+| 租约已结束但 Task 没能移回看板（写入失败或进程中断） | 租约带着归还标记，下一次租约操作或清理会补做，Task 不会卡在 running |
+| 人把被持有的 Task 移到阻塞 | 租约结束时不改动它，人的决定优先 |
+| 人把被持有的 Task 移回待办 | 它不出现在可领队列里，也不触发提醒，直到租约结束 |
+| 人解除阻塞后再次过期 | 连续过期的计数从解除之后重新开始 |
+| 提交成功的同一瞬间人改了租约 | Task 已完成，租约重读后仍按成功结束，不向 Agent 报错 |
+| 持有者被取消了项目权限 | 之后的汇报、提问、放弃都被拒绝，租约到期回收 |
 | 人手动把 Task 标为完成或归档 | 持有者下一次调用时租约结束，返回 `stop` |
 | 汇报与人的控制操作同时发生 | 汇报重新读取并再应用一次，不向 Agent 报错 |
 | 依赖在执行中被改动导致 Task 不再就绪 | 提交时校验状态，不满足则拒绝并返回原因 |

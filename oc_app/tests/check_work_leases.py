@@ -238,14 +238,20 @@ def check() -> None:
         steered = leases.control_task("demo", first["id"], "steer", note="Use the new API")
         assert steered["lease"]["control_delivered"] is False
         report = leases.report_progress(token, "Noted")
-        assert report["control"] == {"desired": "continue", "note": "Use the new API", "revision": 1}
+        assert report["control"] == {"desired": "continue", "note": "Use the new API",
+                                     "pause_reason": "", "revision": 1}
         leases.report_progress(token, "Applied", control_revision=1)
         assert leases.task_lease("demo", first["id"])["lease"]["control_delivered"] is True
         leases.control_task("demo", first["id"], "pause", note="Hold on")
-        assert leases.report_progress(token, "Paused")["control"]["desired"] == "pause"
+        paused = leases.report_progress(token, "Paused")["control"]
+        # The pause carries its own reason and keeps the standing direction.
+        assert (paused["desired"], paused["pause_reason"], paused["note"]) == (
+            "pause", "Hold on", "Use the new API")
         assert leases.submit_task(token)["reason"] == "the lease is paused"
         leases.control_task("demo", first["id"], "resume")
-        assert leases.report_progress(token, "Back")["control"]["desired"] == "continue"
+        resumed = leases.report_progress(token, "Back")["control"]
+        assert (resumed["desired"], resumed["pause_reason"], resumed["note"]) == (
+            "continue", "", "Use the new API")
         try:
             leases.control_task("demo", first["id"], "steer", note="late",
                                 expected_control_revision=1)
@@ -265,8 +271,15 @@ def check() -> None:
                                           question_id=asked["question_id"])
         assert answered["lease"]["state"] == "active"
         assert "resolve_waiting" in attention.kinds()
+        # A retried question never discards an answer the holder has not read.
+        retried = leases.ask_human(token, "Ship on Friday?")
+        assert retried["asked"] is False and retried["answer"]["text"] == "yes"
         report = leases.report_progress(token, "Got it")
         assert report["answer"]["text"] == "yes" and report["control"]["desired"] == "continue"
+        again = leases.ask_human(token, "And announce it?")
+        assert again["asked"] is True and again["state"] == "waiting_human"
+        leases.answer_question("demo", first["id"], "no")
+        assert leases.report_progress(token, "Understood")["answer"]["text"] == "no"
 
         # With evidence the Task completes and its dependent becomes claimable.
         _publish_evidence(work, first["id"])
@@ -403,6 +416,164 @@ def check() -> None:
         assert messages.resolve_waiting(lease, at=clock()) == 1
 
 
+class Proxy:
+    """Stand in for a collaborator and replace a few of its operations."""
+
+    def __init__(self, target, **overrides) -> None:
+        self._target, self._overrides = target, overrides
+
+    def __getattr__(self, name):
+        if name in self._overrides:
+            return self._overrides[name]
+        return getattr(self._target, name)
+
+
+def check_recovery_and_boundaries() -> None:
+    """Failures between the lease row and the Task row, and who may do what."""
+
+    with (tempfile.TemporaryDirectory(prefix="oc-work-leases-edge-") as directory,
+          content_fixture(directory) as content):
+        runtime = storage_runtime(Path(directory) / "oc.db")
+        runtime.initialize()
+        clock, identity, attention = Clock(), Identity(), Attention()
+        work = WorkApplication(
+            ObjectDbWorkStore(factory=runtime.relational), actor=identity.actor,
+            project_lookup=lambda slug: {"slug": slug}, context_storage=content.tasks,
+            team=type("Team", (), {"resolve_assignment": staticmethod(
+                lambda project, assignee: {"profile": {
+                    "name": assignee, "hand": "pi", "compatible_harnesses": ["pi"],
+                }}
+            )})(),
+        )
+        repository = ObjectDbLeaseRepository(factory=runtime.relational)
+        faults = {"give_back": 0, "close": 0, "revoked_access": False}
+
+        def flaky_transition(project, task_id, status, **values):
+            if status != "running" and faults["give_back"] > 0:
+                faults["give_back"] -= 1
+                raise RuntimeError("database is busy")
+            return work.lease_transition(project, task_id, status, **values)
+
+        def guarded_project(project, *, write=True):
+            if faults["revoked_access"]:
+                raise PermissionError("project_not_found")
+            return work.authorize_lease_project(project, write=write)
+
+        def flaky_save(lease, *, expected_revision):
+            if lease["state"] == "succeeded" and faults["close"] > 0:
+                faults["close"] -= 1
+                raise LeaseConflict("lease changed concurrently")
+            return repository.save(lease, expected_revision=expected_revision)
+
+        leases = WorkLeaseApplication(
+            Proxy(work, lease_transition=flaky_transition,
+                  authorize_lease_project=guarded_project),
+            Proxy(repository, save=flaky_save),
+            actor=identity.actor, clock=clock, credential=identity.credential,
+            settings=LeaseSettings(ttl_seconds=600, max_expiries=2, unclaimed_seconds=1800,
+                                   pull_dispatch=True),
+            attention=attention, project_slugs=lambda: ("demo",),
+        )
+        task = _automatic(work, "Recover")
+
+        # A give-back that fails leaves a marker, and the next sweep finishes it.
+        held = leases.next_task("pi")["work"]
+        faults["give_back"] = 2   # the expiry itself and its immediate retry both fail
+        clock.advance(601)
+        assert leases.sweep()["expired"] == 1
+        assert work.get_task("demo", task["id"])["status"] == "running"
+        assert len(repository.unsettled()) == 1
+        leases.sweep()
+        assert work.get_task("demo", task["id"])["status"] == "ready"
+        assert repository.unsettled() == []
+        assert leases.report_progress(held["lease"]["token"], "late")["state"] == "expired"
+
+        # A person's block on a held Task survives the lease ending.
+        held = leases.next_task("pi")["work"]
+        work.move_task("demo", task["id"], "blocked")
+        clock.advance(601)
+        leases.sweep()
+        assert work.get_task("demo", task["id"])["status"] == "blocked"
+
+        # That expiry was the second in a row, so it used up the budget of two.
+        # After a person unblocks the Task, the budget starts again.
+        assert leases.task_lease("demo", task["id"])["attempts"][0]["close"]["exhausted"] is True
+        work.move_task("demo", task["id"], "todo")
+        assert leases.next_task("pi")["work"] is not None
+        clock.advance(601)
+        leases.sweep()
+        assert work.get_task("demo", task["id"])["status"] == "ready"     # first of a new run
+        assert leases.next_task("pi")["work"] is not None
+        clock.advance(601)
+        leases.sweep()
+        assert work.get_task("demo", task["id"])["status"] == "blocked"   # second in a row
+        work.move_task("demo", task["id"], "todo")
+
+        # A held Task a person moved back to to-do is not advertised to others.
+        held = leases.next_task("pi")["work"]
+        work.move_task("demo", task["id"], "todo")
+        assert leases.dispatch_status()["projects"][0]["waiting"] == 0
+        assert ("available", "demo") not in attention.open
+        identity.use("alice", "oc-hand-desktop")
+        assert leases.next_task("pi")["work"] is None
+        identity.use("alice", "oc-hand-laptop")
+
+        # A submit that finishes the Task succeeds even if the lease changes under it.
+        _publish_evidence(work, task["id"])
+        faults["close"] = 1
+        done = leases.submit_task(held["lease"]["token"], "Recovered")
+        assert done["ok"] and done["task"]["status"] == "done"
+        assert leases.task_lease("demo", task["id"])["attempts"][0]["state"] == "succeeded"
+
+        # An unclaimed reminder is withdrawn when its Task leaves the queue.
+        waiting = _automatic(work, "Never claimed")
+        leases.sweep()
+        clock.advance(1801)
+        assert leases.sweep()["unclaimed"] == 1
+        work.archive_task("demo", waiting["id"])
+        leases.sweep()
+        assert ("resolve_unclaimed", ("demo", waiting["id"]), None) in attention.calls
+
+        # Untyped input and unprivileged callers are refused.
+        for bad in ("false", 1, None):
+            try:
+                leases.set_dispatch_pause(bad)
+            except ValueError:
+                pass
+            else:
+                raise AssertionError(f"{bad!r} was accepted as a pause flag")
+        assert leases.dispatch_status()["paused"] is False
+        identity.use("bob", "oc-hand-bob", founder=False)
+        try:
+            leases.sweep()
+        except PermissionError:
+            pass
+        else:
+            raise AssertionError("a non-owner ran the dispatch sweep")
+        assert leases.sweep_unattended()["ok"] is True
+
+        # A holder who loses project access can no longer act on the lease.
+        identity.use("alice", "oc-hand-laptop")
+        another = work.create_task("demo", "Access withdrawn")["task"]
+        token = leases.claim_task("demo", another["id"], "codex")["work"]["lease"]["token"]
+        faults["revoked_access"] = True
+        for call in (lambda: leases.report_progress(token, "still here"),
+                     lambda: leases.release_task(token, "leaving")):
+            try:
+                call()
+            except PermissionError:
+                pass
+            else:
+                raise AssertionError("a holder without project access acted on its lease")
+        faults["revoked_access"] = False
+        try:
+            leases.release_task(token, "leaving", blocked="yes")
+        except ValueError:
+            pass
+        else:
+            raise AssertionError("a non-boolean blocked flag was accepted")
+
+
 def check_sweeper() -> None:
     """The serving process sweeps on a clock only while dispatch is on."""
 
@@ -429,10 +600,10 @@ def check_sweeper() -> None:
         swept.set()
         return {"ok": True}
 
-    dormant = SimpleNamespace(settings=LeaseSettings(), sweep=sweep)
+    dormant = SimpleNamespace(settings=LeaseSettings(), sweep_unattended=sweep)
     assert start_dispatch_sweeper(dormant) is None
     stop = threading.Event()
-    active = SimpleNamespace(settings=LeaseSettings(pull_dispatch=True), sweep=sweep)
+    active = SimpleNamespace(settings=LeaseSettings(pull_dispatch=True), sweep_unattended=sweep)
     thread = start_dispatch_sweeper(active, interval=0.01, stop=stop)
     try:
         assert swept.wait(5), "the sweeper never ran a second round"
@@ -444,6 +615,7 @@ def check_sweeper() -> None:
 
 def main() -> int:
     check()
+    check_recovery_and_boundaries()
     check_sweeper()
     print("Work leases: claim, renew, ask, control, submit, expire and reachability pass")
     return 0

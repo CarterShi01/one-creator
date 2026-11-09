@@ -3,7 +3,8 @@
 A lease row is one Agent's exclusive hold on one Task.  ``is_open`` is ``1``
 while the hold is live and ``NULL`` afterwards, so the ``UNIQUE(task_id,
 is_open)`` constraint admits any number of finished holds but only one live
-hold per Task.  The lease token is never stored, only its SHA-256.
+hold per Task.  ``unsettled`` is ``1`` while a closed lease still owes its Task
+a move off ``running``.  The lease token is never stored, only its SHA-256.
 """
 
 from __future__ import annotations
@@ -26,6 +27,7 @@ CREATE TABLE IF NOT EXISTS work_task_lease (
   state       TEXT NOT NULL CHECK (state IN
               ('active','waiting_human','succeeded','released','expired','revoked')),
   is_open     INTEGER CHECK (is_open IS NULL OR is_open = 1),
+  unsettled   INTEGER CHECK (unsettled IS NULL OR unsettled = 1),
   token_hash  TEXT NOT NULL UNIQUE,
   holder_key  TEXT NOT NULL,
   expires_at  TEXT NOT NULL,
@@ -38,6 +40,7 @@ CREATE TABLE IF NOT EXISTS work_task_lease (
 );
 CREATE INDEX IF NOT EXISTS ix_work_task_lease_expiry ON work_task_lease(is_open, expires_at);
 CREATE INDEX IF NOT EXISTS ix_work_task_lease_holder ON work_task_lease(holder_key, is_open);
+CREATE INDEX IF NOT EXISTS ix_work_task_lease_unsettled ON work_task_lease(unsettled, updated_at);
 
 CREATE TABLE IF NOT EXISTS work_task_lease_event (
   event_id    INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -163,13 +166,15 @@ class ObjectDbLeaseRepository(SQLiteRepository):
         """Replace one lease under optimistic concurrency."""
 
         is_open = 1 if lease["state"] in OPEN_STATES else None
+        unsettled = 1 if (lease.get("give_back") or {}).get("state") == "pending" else None
         updated = {**lease, "revision": int(expected_revision) + 1}
         try:
             with self._write() as connection:
                 result = connection.execute(
-                    "UPDATE work_task_lease SET state=?, is_open=?, expires_at=?, revision=?, "
-                    "updated_at=?, doc=? WHERE lease_id=? AND revision=?",
-                    (updated["state"], is_open, updated["expires_at"], updated["revision"],
+                    "UPDATE work_task_lease SET state=?, is_open=?, unsettled=?, expires_at=?, "
+                    "revision=?, updated_at=?, doc=? WHERE lease_id=? AND revision=?",
+                    (updated["state"], is_open, unsettled, updated["expires_at"],
+                     updated["revision"],
                      updated["updated_at"],
                      _encode({k: v for k, v in updated.items() if k != "revision"}),
                      updated["lease_id"], int(expected_revision)),
@@ -185,6 +190,16 @@ class ObjectDbLeaseRepository(SQLiteRepository):
             rows = connection.execute(
                 "SELECT doc, revision FROM work_task_lease WHERE is_open=1 AND expires_at<=? "
                 "ORDER BY expires_at LIMIT ?", (str(now), max(1, min(int(limit), 500))),
+            ).fetchall()
+        return [self._lease(row) for row in rows]
+
+    def unsettled(self, *, limit: int = 200) -> list[dict]:
+        """Closed leases whose Task has not yet been given back to the board."""
+
+        with self._read() as connection:
+            rows = connection.execute(
+                "SELECT doc, revision FROM work_task_lease WHERE unsettled=1 "
+                "ORDER BY updated_at LIMIT ?", (max(1, min(int(limit), 500)),),
             ).fetchall()
         return [self._lease(row) for row in rows]
 
@@ -240,8 +255,12 @@ class ObjectDbLeaseRepository(SQLiteRepository):
         } for row in rows]
 
     # ------------------------------------------------------------- offers
-    def sync_offers(self, project: str, task_ids: list[str], *, at: str) -> dict[str, str]:
-        """Make the offer set equal *task_ids*; keep the first-offered instant."""
+    def sync_offers(self, project: str, task_ids: list[str], *,
+                    at: str) -> tuple[dict[str, str], list[str]]:
+        """Make the offer set equal *task_ids*; keep the first-offered instant.
+
+        Returns the current offers and the Task ids that just left the set.
+        """
 
         wanted = {_task_id(value) for value in task_ids}
         with self._write() as connection:
@@ -250,7 +269,8 @@ class ObjectDbLeaseRepository(SQLiteRepository):
                 (str(project),),
             ).fetchall()
             current = {int(row["task_id"]): row["offered_at"] for row in rows}
-            for stale in set(current) - wanted:
+            dropped = sorted(set(current) - wanted)
+            for stale in dropped:
                 connection.execute(
                     "DELETE FROM work_task_offer WHERE project=? AND task_id=?",
                     (str(project), stale),
@@ -261,7 +281,8 @@ class ObjectDbLeaseRepository(SQLiteRepository):
                     (str(project), fresh, str(at)),
                 )
                 current[fresh] = str(at)
-        return {str(task_id): current[task_id] for task_id in sorted(wanted)}
+        return ({str(task_id): current[task_id] for task_id in sorted(wanted)},
+                [str(task_id) for task_id in dropped])
 
     # ------------------------------------------------------------ control
     def control(self, scope: str) -> dict:

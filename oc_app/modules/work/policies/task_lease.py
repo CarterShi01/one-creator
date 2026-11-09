@@ -42,7 +42,8 @@ HOLDER_INSTRUCTIONS = (
     "You hold this Task exclusively until the lease ends. Enter the execution Role named "
     "in `execution.execution_ref` and work only on this Task. Call report-progress with one "
     "short sentence at least every `report_every_seconds`; each call extends the lease and "
-    "returns `control`. On `pause`, save resumable state to notes.md and report again later. "
+    "returns `control`; follow the direction in `control.note` when it is not empty. On "
+    "`pause`, save resumable state to notes.md and report again later. "
     "On `stop`, stop immediately and write nothing more: the lease is gone. Use ask-human "
     "when a person must decide, then keep reporting until an answer arrives. Publish findings "
     "and acceptance evidence through the execution Role's publication, then call submit-task. "
@@ -177,7 +178,9 @@ def control_view(lease: dict) -> dict:
         desired = "wait"
     return {
         "desired": desired,
+        # The person's standing direction; it survives a pause and a resume.
         "note": str(control.get("note") or ""),
+        "pause_reason": str(control.get("pause_reason") or "") if desired == "pause" else "",
         "revision": int(lease.get("control_revision") or 0),
     }
 
