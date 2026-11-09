@@ -20,6 +20,9 @@ deploy_host="${CONTEXTOCTOPUS_DEPLOY_HOST:-beijing-idea-factory}"
 expected_version="${CONTEXTOCTOPUS_EXPECT_CURRENT_PERSONAL_VERSION:-}"
 repository_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 
+[[ "$expected_version" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]] || \
+  die 'CONTEXTOCTOPUS_EXPECT_CURRENT_PERSONAL_VERSION must name the current release'
+
 [[ -f "$receipt" && ! -L "$receipt" ]] || die 'receipt must be a regular file'
 [[ -f "$package" && ! -L "$package" ]] || die 'publication package must be a regular file'
 command -v ssh >/dev/null 2>&1 || die 'ssh is required'

@@ -2934,9 +2934,20 @@ def main() -> int:
                 raise AssertionError("unready instance issued a connection handoff")
 
             update_calls = []
+            update_environment_observations = []
 
             def update_runner(command, cwd):
                 update_calls.append((tuple(command), cwd))
+                if command[-1:] == ("down",) or command[-5:] == (
+                    "up", "--detach", "--wait", "--wait-timeout", "180",
+                ):
+                    update_environment_observations.append((
+                        cwd,
+                        "down" if command[-1:] == ("down",) else "up",
+                        (local.instance_root / "config/runtime.env").read_text(
+                            encoding="utf-8",
+                        ),
+                    ))
                 if command[-3:] == ("config", "--format", "json"):
                     return _done(command, stdout=json.dumps(compose_model))
                 return _done(command)
@@ -2967,6 +2978,21 @@ def main() -> int:
                 release_v1_patch.release_id,
             )
             assert any(call[0][-1] == "down" for call in update_calls)
+            first_current_down = next(
+                environment for cwd, action, environment in update_environment_observations
+                if cwd.name == release_v1.release_id and action == "down"
+            )
+            for reference in release_owned_environment(release_v1).values():
+                assert reference in first_current_down
+            for reference in release_owned_environment(release_v1_patch).values():
+                if reference not in release_owned_environment(release_v1).values():
+                    assert reference not in first_current_down
+            first_target_up = next(
+                environment for cwd, action, environment in update_environment_observations
+                if cwd.name == release_v1_patch.release_id and action == "up"
+            )
+            for reference in release_owned_environment(release_v1_patch).values():
+                assert reference in first_target_up
             assert _backup_receipt_fields({
                 "schema": "contextoctopus.personal-snapshot-receipt/1",
                 "operation_id": "9" * 32,
@@ -3118,9 +3144,20 @@ def main() -> int:
             assert rollback_action["to_release_id"] == release_v1.release_id
             assert rollback_action["restores_data"] is False
             rollback_calls = []
+            rollback_environment_observations = []
 
             def rollback_runner(command, cwd):
                 rollback_calls.append((tuple(command), cwd))
+                if command[-1:] == ("down",) or command[-5:] == (
+                    "up", "--detach", "--wait", "--wait-timeout", "180",
+                ):
+                    rollback_environment_observations.append((
+                        cwd,
+                        "down" if command[-1:] == ("down",) else "up",
+                        (local.instance_root / "config/runtime.env").read_text(
+                            encoding="utf-8",
+                        ),
+                    ))
                 if command[-3:] == ("config", "--format", "json"):
                     return _done(command, stdout=json.dumps(compose_model))
                 return _done(command)
@@ -3143,6 +3180,18 @@ def main() -> int:
                 "current": release_v1.release_id,
                 "previous": release_v1_patch.release_id,
             }
+            rollback_current_down = next(
+                environment for cwd, action, environment in rollback_environment_observations
+                if cwd.name == release_v1_patch.release_id and action == "down"
+            )
+            for reference in release_owned_environment(release_v1_patch).values():
+                assert reference in rollback_current_down
+            rollback_previous_up = next(
+                environment for cwd, action, environment in rollback_environment_observations
+                if cwd.name == release_v1.release_id and action == "up"
+            )
+            for reference in release_owned_environment(release_v1).values():
+                assert reference in rollback_previous_up
             assert any(call[0][-1] == "down" for call in rollback_calls)
 
             failed_manual_probes = iter((False, True))

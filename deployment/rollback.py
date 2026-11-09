@@ -14,6 +14,7 @@ from typing import Any
 
 from deployment.compose import COMPOSE_PROJECT, command_prefix
 from deployment.config import (
+    ConfigError,
     is_full_personal_release,
     load_config,
     release_owned_environment,
@@ -132,6 +133,17 @@ def _invoke(
     return result
 
 
+def _write_runtime_environment(
+    path: Path,
+    environment: dict[str, str],
+    failure: str,
+) -> None:
+    try:
+        write_environment(path, environment, replace=True, apply=True)
+    except (ConfigError, OSError) as error:
+        raise RollbackError(failure) from error
+
+
 def _probe_release(release: Release, probe: Probe) -> list[dict[str, Any]]:
     evidence = [{"id": item["id"], "ok": bool(probe(item))} for item in release.probes]
     if not all(item["ok"] for item in evidence):
@@ -179,46 +191,83 @@ def execute_rollback(
         if current_architecture() not in previous.architectures:
             raise RollbackError("previous-release-does-not-support-host-architecture")
 
-        user_environment = load_config(instance_root / "config" / "instance.json", previous)
+        current_user_environment = load_config(
+            instance_root / "config" / "instance.json", current,
+        )
+        previous_user_environment = load_config(
+            instance_root / "config" / "instance.json", previous,
+        )
         identity = ensure_instance_identity(instance_root)
-        write_environment(
-            instance_root / "config" / "runtime.env",
-            {
-                **user_environment,
-                **release_owned_environment(previous),
-                **(
-                    load_personal_runtime_environment(instance_root)
-                    if is_full_personal_release(previous)
-                    else {}
-                ),
-                **runtime_owned_environment(
-                    instance_root,
-                    instance_id=instance["instance_id"],
-                    instance_key_thumbprint=identity["public_key_thumbprint"],
-                ),
-            },
-            replace=True,
-            apply=True,
+        personal_environment = (
+            load_personal_runtime_environment(instance_root)
+            if is_full_personal_release(current) or is_full_personal_release(previous)
+            else {}
+        )
+        owned_environment = runtime_owned_environment(
+            instance_root,
+            instance_id=instance["instance_id"],
+            instance_key_thumbprint=identity["public_key_thumbprint"],
+        )
+        current_environment = {
+            **current_user_environment,
+            **release_owned_environment(current),
+            **(
+                personal_environment
+                if is_full_personal_release(current)
+                else {}
+            ),
+            **owned_environment,
+        }
+        previous_environment = {
+            **previous_user_environment,
+            **release_owned_environment(previous),
+            **(
+                personal_environment
+                if is_full_personal_release(previous)
+                else {}
+            ),
+            **owned_environment,
+        }
+        runtime_path = instance_root / "config" / "runtime.env"
+        _write_runtime_environment(
+            runtime_path,
+            previous_environment,
+            "previous-runtime-environment-write-failed",
         )
         placement = build_plan(instance["target"], instance_root)
         current_prefix = command_prefix(docker, instance_root, current)
         previous_prefix = command_prefix(docker, instance_root, previous)
-        rendered = _invoke(
-            runner,
-            (*previous_prefix, "config", "--format", "json"),
-            previous.root,
-            "previous-compose-config-failed",
-        )
         try:
-            model = json.loads(rendered.stdout)
-            compose_evidence = validate_compose_model(model, previous, placement)
-        except (json.JSONDecodeError, InstallError) as error:
-            raise RollbackError("previous-compose-model-invalid") from error
+            rendered = _invoke(
+                runner,
+                (*previous_prefix, "config", "--format", "json"),
+                previous.root,
+                "previous-compose-config-failed",
+            )
+            try:
+                model = json.loads(rendered.stdout)
+                compose_evidence = validate_compose_model(model, previous, placement)
+            except (json.JSONDecodeError, InstallError) as error:
+                raise RollbackError("previous-compose-model-invalid") from error
+        finally:
+            # The current release remains live throughout this validation.
+            # Always restore its exact environment, including when the
+            # previous model is rejected, so a later restart stays valid.
+            _write_runtime_environment(
+                runtime_path,
+                current_environment,
+                "current-runtime-environment-restore-failed",
+            )
 
         try:
             _invoke(
                 runner, (*current_prefix, "down"), current.root,
                 "current-compose-down-failed",
+            )
+            _write_runtime_environment(
+                runtime_path,
+                previous_environment,
+                "previous-runtime-environment-write-failed",
             )
             _invoke(
                 runner,
@@ -234,6 +283,11 @@ def execute_rollback(
                 pass
             current_ready = False
             try:
+                _write_runtime_environment(
+                    runtime_path,
+                    current_environment,
+                    "current-runtime-environment-restore-failed",
+                )
                 restarted = runner(
                     (*current_prefix, "up", "--detach", "--wait", "--wait-timeout", "180"),
                     current.root,

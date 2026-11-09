@@ -13,6 +13,7 @@ from typing import Any
 
 from deployment.compose import COMPOSE_PROJECT, command_prefix
 from deployment.config import (
+    ConfigError,
     is_full_personal_release,
     load_config,
     release_owned_environment,
@@ -90,6 +91,17 @@ def _compose(
     result = _invoke(runner, command, cwd, failure + "-execution-failed")
     if result.returncode != 0:
         raise UpdateError(failure)
+
+
+def _write_runtime_environment(
+    path: Path,
+    environment: dict[str, str],
+    failure: str,
+) -> None:
+    try:
+        write_environment(path, environment, replace=True, apply=True)
+    except (ConfigError, OSError) as error:
+        raise UpdateError(failure) from error
 
 
 def _verify_staged_signature(release: Release, signature: dict[str, Any]) -> None:
@@ -244,53 +256,71 @@ def execute_update(
             ),
             **owned_environment,
         }
-        write_environment(
-            instance_root / "config" / "runtime.env",
-            {
-                **target_user_environment,
-                **release_owned_environment(target),
-                **(
-                    personal_environment
-                    if is_full_personal_release(target)
-                    else {}
-                ),
-                **owned_environment,
-            },
-            replace=True,
-            apply=True,
+        target_environment = {
+            **target_user_environment,
+            **release_owned_environment(target),
+            **(
+                personal_environment
+                if is_full_personal_release(target)
+                else {}
+            ),
+            **owned_environment,
+        }
+        runtime_path = instance_root / "config" / "runtime.env"
+        _write_runtime_environment(
+            runtime_path,
+            target_environment,
+            "target-runtime-environment-write-failed",
         )
         placement = build_plan(instance["target"], instance_root)
         target_prefix = command_prefix(docker, instance_root, target)
         current_prefix = command_prefix(docker, instance_root, current)
 
-        rendered = _invoke(
-            runner,
-            (*target_prefix, "config", "--format", "json"),
-            target.root,
-            "compose-config-execution-failed",
-        )
-        if rendered.returncode != 0:
-            raise UpdateError("compose-config-failed")
         try:
-            compose_model = json.loads(rendered.stdout)
-        except (ValueError, TypeError) as error:
-            raise UpdateError("compose-config-output-invalid") from error
-        try:
-            compose_evidence = validate_compose_model(compose_model, target, placement)
-        except InstallError as error:
-            raise UpdateError(str(error)) from error
-        _compose(
-            runner,
-            (*target_prefix, "pull", "--policy", "always"),
-            target.root,
-            "compose-pull-failed",
-        )
+            rendered = _invoke(
+                runner,
+                (*target_prefix, "config", "--format", "json"),
+                target.root,
+                "compose-config-execution-failed",
+            )
+            if rendered.returncode != 0:
+                raise UpdateError("compose-config-failed")
+            try:
+                compose_model = json.loads(rendered.stdout)
+            except (ValueError, TypeError) as error:
+                raise UpdateError("compose-config-output-invalid") from error
+            try:
+                compose_evidence = validate_compose_model(compose_model, target, placement)
+            except InstallError as error:
+                raise UpdateError(str(error)) from error
+            _compose(
+                runner,
+                (*target_prefix, "pull", "--policy", "always"),
+                target.root,
+                "compose-pull-failed",
+            )
+        finally:
+            # runtime.env is shared by every installed release.  Target
+            # validation deliberately uses the target environment, but an
+            # older Compose model may require a release-owned variable that
+            # the target removed (for example the former Panel image).  Even a
+            # failed preflight must leave the live release restartable.
+            _write_runtime_environment(
+                runtime_path,
+                current_environment,
+                "current-runtime-environment-restore-failed",
+            )
 
         migration_attempted = False
         migrated = False
         migration_evidence = None
         try:
             _compose(runner, (*current_prefix, "down"), current.root, "current-compose-down-failed")
+            _write_runtime_environment(
+                runtime_path,
+                target_environment,
+                "target-runtime-environment-write-failed",
+            )
             migration_attempted = current.data_format != target.data_format
             migration_evidence = _migration_evidence(current, target, migration)
             migrated = migration_evidence is not None
@@ -316,11 +346,10 @@ def execute_update(
                     # can turn a recoverable target failure into a second,
                     # unrelated rollback failure. Restore the exact canonical
                     # environment for the current release before starting it.
-                    write_environment(
-                        instance_root / "config" / "runtime.env",
+                    _write_runtime_environment(
+                        runtime_path,
                         current_environment,
-                        replace=True,
-                        apply=True,
+                        "current-runtime-environment-restore-failed",
                     )
                     rollback = runner(
                         (*current_prefix, "up", "--detach", "--wait", "--wait-timeout", "180"),
@@ -332,7 +361,7 @@ def execute_update(
                             _probe_release(current, probe)
                         except UpdateError:
                             rollback_started = False
-                except (OSError, subprocess.SubprocessError):
+                except (OSError, subprocess.SubprocessError, UpdateError):
                     rollback_started = False
             result = "restore-required" if restore_required else (
                 "rolled-back" if rollback_started else "rollback-failed"
