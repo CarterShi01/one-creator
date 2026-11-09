@@ -190,7 +190,7 @@ env -i PATH=/usr/bin:/bin HOME=$HOME PYTHONPATH=$R/product:$R/envs/core PYTHONNO
 | K4 | `deployment/owner.py` 里 `ACCOUNT_DATABASE = /var/lib/one-creator/storage/state/oc.db`，而 compose 把存储挂在 `/var/lib/contextoctopus/storage` | 服务器版首个 Owner 写入可能失败 | 在 Docker 环境复核；原生版用真实路径，不受影响 |
 | K5 | Windows 上「连接已有 OC」的设备登记、旧的 `connect-agent`、以及 Agent 侧 `oc` 客户端（`distribution/cli/oc.ps1`）仍然依赖 WSL | 只影响旧的接入方式 | 新界面改为 Agent 直接用 HTTP+OAuth 连 `/mcp`，不需要 `oc` 客户端；旧 WSL 桥可在确认无人使用后删除 |
 | K6 | 服务器 compose 仍使用 Kanboard（`OC_WORK_STORE=kanboard`） | 两种 Work 存储并存 | 服务器侧迁移：`python -m oc_app.modules.work.migrate_kanboard --url … --apply`，然后从 compose、镜像清单、快照/恢复中移除 Kanboard |
-| K7 | 「已连接 ✓」的实时状态尚未实现 | Agent 接入后界面不会自动显示成功 | 需要一个列出 MCP OAuth 授权的 `/v1` 接口（`/v1/account/hands` 只列 hand 凭据） |
+| K7 | 「已连接 ✓」：界面每 5 秒读取 `/v1/account/hands`，出现未吊销的 `oauth_mcp`/`hand` 凭据即显示 | 只能说明"有 Agent 授权过"，无法区分是哪个 Agent | 测试机在 T7 中确认显示时机；如需按 Agent 显示名称，可让该接口带上 OAuth 客户端名 |
 | K8 | Windows on Arm 不是构建目标 | 这类设备需用 x64 版本 | `cryptography` 没有 win-arm64 wheel |
 | K9 | `package-validated-mac.cjs` 和 `lifecycle-tests/common.cjs` 依赖已退役的 PyInstaller 产物或旧界面文字 | macOS 手工流程不可用 | macOS 工作恢复时重做 |
 | K10 | macOS 自动更新和钥匙串需要正式签名 | 测试版每次重新构建会弹钥匙串授权 | 签名资质到位后补测 |

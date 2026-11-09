@@ -71,6 +71,7 @@ export function ConnectionApplication({ host }: { host: NativeHost }) {
   const [showJoin, setShowJoin] = useState(Boolean(prefilledEndpoint));
   const [agent, setAgent] = useState<AgentKind>("claude-code");
   const [copyNote, setCopyNote] = useState("");
+  const [connectedAgents, setConnectedAgents] = useState(0);
   const busyRef = useRef(false);
 
   const render = useCallback((result: RuntimeResult) => {
@@ -141,6 +142,25 @@ export function ConnectionApplication({ host }: { host: NativeHost }) {
   const instructions = endpoint ? agentInstructions(agent, mcpUrl, guideUrl) : null;
 
   const enterWorkspace = () => { window.location.assign("/cockpit"); };
+
+  useEffect(() => {
+    // An Agent that completed MCP authorization (or a classic enrollment)
+    // holds an Agent credential of this Account: show it as connected.
+    if (!signedIn || !reachable) return;
+    let stopped = false;
+    const check = async () => {
+      try {
+        const response = await host.api.request({ path: "/v1/account/hands" });
+        if (response.status !== 200) return;
+        const hands = (JSON.parse(response.body)?.hands ?? []) as { kind?: string; revoked?: boolean }[];
+        const count = hands.filter((row) => (row.kind === "oauth_mcp" || row.kind === "hand") && !row.revoked).length;
+        if (!stopped) setConnectedAgents(count);
+      } catch { /* offline: keep the last observation */ }
+    };
+    void check();
+    const timer = window.setInterval(() => { void check(); }, 5000);
+    return () => { stopped = true; window.clearInterval(timer); };
+  }, [host, signedIn, reachable]);
 
   useEffect(() => {
     // At application start, go straight to the Workspace when this computer is
@@ -259,6 +279,7 @@ export function ConnectionApplication({ host }: { host: NativeHost }) {
 
         {endpoint && instructions ? <section className="agent-instructions" aria-labelledby="agent-title">
           <h2 id="agent-title">{ownerPending ? "第三步：" : ""}连接你的 Agent</h2>
+          {connectedAgents > 0 ? <p id="agent-connected" className="oc-connection__success" role="status">✓ 已有 Agent 连接到这个 OC。</p> : null}
           <div className="choices" role="group" aria-label="选择你使用的 Agent">
             {([["claude-code", "Claude Code"], ["codex", "Codex"], ["other", "其他 Agent"]] as const).map(([kind, name]) =>
               <button key={kind} id={`agent-${kind}`} className="choice" type="button" aria-pressed={agent === kind} onClick={() => { setAgent(kind); setCopyNote(""); }}>
