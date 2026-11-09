@@ -298,5 +298,33 @@ class LifecycleTest(_Directory):
         self.assertFalse(self.root.exists())
 
 
+class UpgradeBackupTest(_Directory):
+    def test_pending_schema_change_is_backed_up_before_upgrade(self) -> None:
+        from deployment.native import control
+        self.initialize()
+        (self.root / "state" / "native" / control.SQL_ACTIVATION_FILE).write_text("{}")
+        calls = []
+
+        def command(root, bundle, arguments, **kwargs):
+            calls.append(arguments[-1])
+            return {"status": "blocked"} if arguments[-1] == "check" else {"status": "ready"}
+
+        with mock.patch.object(control, "_core_command", side_effect=command):
+            control._activate_sql(self.root, _bundle(self.base))
+        self.assertEqual(calls, ["check", "upgrade"])
+        backups = list((self.root / "backups").glob("pre-update-*.zip"))
+        self.assertEqual(len(backups), 1)
+        calls.clear()
+
+        def ready(root, bundle, arguments, **kwargs):
+            calls.append(arguments[-1])
+            return {"status": "ready"}
+
+        with mock.patch.object(control, "_core_command", side_effect=ready):
+            control._activate_sql(self.root, _bundle(self.base))
+        self.assertEqual(calls, ["check", "upgrade"])
+        self.assertEqual(len(list((self.root / "backups").glob("pre-update-*.zip"))), 1)
+
+
 if __name__ == "__main__":
     unittest.main()

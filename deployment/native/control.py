@@ -49,7 +49,7 @@ def _log_dir(root: Path) -> Path:
 
 
 def _core_command(root: Path, bundle: RuntimeBundle, arguments: list[str], *,
-                  timeout: float = 300.0) -> dict[str, Any]:
+                  timeout: float = 300.0, check: bool = True) -> dict[str, Any]:
     environment = service_module.maintenance_environment(root, bundle)
     cwd = bundle.core_paths[0] if bundle.packaged else Path(__file__).resolve().parents[2]
     try:
@@ -69,7 +69,7 @@ def _core_command(root: Path, bundle: RuntimeBundle, arguments: list[str], *,
         document = json.loads(output[-1]) if output else {}
     except json.JSONDecodeError:
         document = {"raw": output[-1][:400]}
-    if completed.returncode != 0:
+    if completed.returncode != 0 and check:
         raise NativeError("runtime_command_failed",
                           "OC 的数据准备步骤没有完成，详情已写入诊断日志。")
     return document if isinstance(document, dict) else {"result": document}
@@ -79,6 +79,14 @@ def _activate_sql(root: Path, bundle: RuntimeBundle) -> None:
     """Create and activate the OC SQL authority once, then keep it upgraded."""
     marker = _state_dir(root) / SQL_ACTIVATION_FILE
     if marker.exists():
+        checked = _core_command(root, bundle, ["-m", "oc_app.hosts.cli.storage_sql", "check"],
+                                check=False)
+        if checked.get("status") != "ready":
+            # An application update brought schema changes: keep a restorable
+            # copy of the pre-update data before migrating it.
+            from deployment.native.lifecycle import backup
+            backup(root, archive=root / "backups" / f"pre-update-{bundle.release_id}.zip")
+            _prune_backups(root)
         _core_command(root, bundle, ["-m", "oc_app.hosts.cli.storage_sql", "upgrade"])
         return
     storage = root / "data" / "oc"
@@ -93,6 +101,14 @@ def _activate_sql(root: Path, bundle: RuntimeBundle) -> None:
         "schema": "contextoctopus.native-sql-activation/1",
         "release_id": bundle.release_id,
     })
+
+
+def _prune_backups(root: Path, keep: int = 3) -> None:
+    """Keep only the newest automatic pre-update backups."""
+    automatic = sorted((root / "backups").glob("pre-update-*.zip"),
+                       key=lambda path: path.stat().st_mtime, reverse=True)
+    for stale in automatic[keep:]:
+        stale.unlink(missing_ok=True)
 
 
 # --------------------------------------------------------------------------

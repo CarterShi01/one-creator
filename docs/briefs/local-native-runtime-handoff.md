@@ -28,7 +28,7 @@ CPython 加上 4 个普通进程（`oc-app`、`omnigent-server`、`prefect-serve
 | V1 | Omnigent 0.14.0（OC 补丁 wheel）用 SQLite 原生启动 | ✅ | 见计划 §1 |
 | V2 | Prefect 3.8.3 用 SQLite 原生启动 | ✅ | 见计划 §1 |
 | V3 | 原生 `WorkStore` 跑完整 Work 契约 + 专项测试 + Kanboard 迁移测试 | ✅ 7/7 | `python -m unittest oc_app.tests.test_work_objectdb_store` |
-| V4 | 原生运行时单测（状态、端口、服务环境隔离、supervisor 依赖顺序/崩溃重启/停止、Web edge、备份恢复、篡改备份拒绝、卸载） | ✅ 10/10 | `python -m unittest deployment.tests.test_native_runtime` |
+| V4 | 原生运行时单测（状态、端口、服务环境隔离、supervisor 依赖顺序/崩溃重启/停止、Web edge、备份恢复、篡改备份拒绝、卸载、升级前自动备份） | ✅ 11/11 | `python -m unittest deployment.tests.test_native_runtime` |
 | V5 | 桌面 facade 测试（含新增原生中心测试） | ✅ | 逐个运行 `desktop/runtime_tests/test_*.py` |
 | V6 | 从仓库启动 4 个服务，整体 `ready` | ✅ | `python -m deployment.native create/start`（见 §3.1） |
 | V7 | **从构建出的安装包目录启动**（不依赖仓库和开发虚拟环境） | ✅ | 见 §3.2；CPython 用的是本机 3.12 替代（见 T2） |
@@ -36,7 +36,7 @@ CPython 加上 4 个普通进程（`oc-app`、`omnigent-server`、`prefect-serve
 | V9 | Workbench `/auth/login` → OC App `/v1/oidc/authorize`（一个账户，不二次登录） | ✅ 跳转正确 | 真正登录需官方 Home（T6） |
 | V10 | MCP：`/mcp` 401 + `resource_metadata` → 资源文档 → 授权服务器文档 → `/oauth/register` 动态注册 → 未登录时 `/oauth/authorize` 跳到账户登录 | ✅ | 完成授权需真实登录（T7） |
 | V11 | 崩溃恢复：`kill -9` Omnigent 后约 40 秒自动恢复健康 | ✅ | |
-| V12 | 停止：所有子进程 8 秒内退出，不残留 | ✅（Linux） | Windows 见 T3 |
+| V12 | 停止：所有子进程 8 秒内退出，不残留；supervisor 被 `kill -9` 时子进程随之退出（Linux PDEATHSIG） | ✅（Linux） | Windows 见 T3 |
 | V13 | 备份 → 修改 → 恢复：数据回到备份时刻，旧状态保存在 `backups/pre-restore-*` | ✅ | `python -m deployment.native backup/restore` |
 | V14 | 依赖锁：core / omnigent 两个环境在 Windows x86_64、Linux x86_64/arm64、macOS arm64 上全部能用二进制 wheel 解析 | ✅（dry-run） | 见计划 §4 P3 |
 | V15 | 部署自检、存储自检、产品源码边界、Work 架构、领域布局、仓库卫生 | ✅ | 见 §5 |
@@ -195,7 +195,7 @@ env -i PATH=/usr/bin:/bin HOME=$HOME PYTHONPATH=$R/product:$R/envs/core PYTHONNO
 | K9 | `package-validated-mac.cjs` 和 `lifecycle-tests/common.cjs` 依赖已退役的 PyInstaller 产物或旧界面文字 | macOS 手工流程不可用 | macOS 工作恢复时重做 |
 | K10 | macOS 自动更新和钥匙串需要正式签名 | 测试版每次重新构建会弹钥匙串授权 | 签名资质到位后补测 |
 | O1 | 冷启动优化 | 首次体验 | 若 T4 超过 60 秒：OC App 与 Prefect 并行启动；Workbench 和 worker 改为按需启动 |
-| O2 | 更新前自动备份 | 数据安全 | 当 `storage_sql upgrade` 有待执行迁移时，先自动 `backup` |
+| O2 | ~~更新前自动备份~~ ✅ 已实现 | 数据安全 | 有待执行迁移时先生成 `backups/pre-update-<版本>.zip`（保留最近 3 份）；测试机需在真实版本升级中验证 |
 
 ---
 
