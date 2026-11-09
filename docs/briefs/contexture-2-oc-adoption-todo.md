@@ -44,7 +44,8 @@ related:
 - `python -m oc_app.tests.check_runtime_http`（60 s 启动预算）
   - 本机已在放宽预算下通过两者（`OC_TEST_STARTUP_TIMEOUT=400 OC_TEST_REQUEST_TIMEOUT=120`；负载约 9–16 时首启 seed
     约 90 s、单次 discover 约 11 s），功能已确认正确。待办仅是在空闲机器上用默认预算（60 s / 5 s）确认时间达标。
-- `python -m unittest oc_app.tests.test_graph_managed`（需 `OC_NODE` 指向 Node 22，且 `cockpit/panel` 已 `npm ci && npx tsc -p .`）
+- ~~`python -m unittest oc_app.tests.test_graph_managed`~~ 已在本机 managed-only 版本上完整通过（18/18，约 28 min）。
+  复跑需 `OC_NODE` 指向 Node 22，且 `cockpit/panel` 已 `npm ci && npx tsc -p .`。
 - `cockpit/web-next` 下 `npm run test:ui-contract`（含 500-Role 用例的 10 s 预算）
 
 ## 2. Personal 恢复引擎 —— 未开始（需 Docker 环境与发布方设计）
