@@ -140,7 +140,9 @@ def main() -> int:
         elif args.directory:
             files = {p.relative_to(args.directory).as_posix(): regular(
                 args.directory, p.relative_to(args.directory).as_posix()).read_bytes()
-                for p in args.directory.rglob("*") if not p.is_dir()}
+                for p in args.directory.rglob("*")
+                # Bytecode is produced by the bundle builder from these sources.
+                if not p.is_dir() and "__pycache__" not in p.parts}
             result = inspect_files(files)
         else:
             raise ProductBoundaryError("choose --source or --directory")

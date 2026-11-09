@@ -91,8 +91,8 @@ from pathlib import Path
 receipt = json.loads(Path(sys.argv[1]).read_text(encoding="utf-8"))
 with Path(sys.argv[2]).open("a", encoding="utf-8") as output:
     for key in (
-        "status", "version", "publication_url", "installer_url",
-        "installer_sha256", "release_url", "release_sha256",
+        "status", "version", "release_id", "manifest_url",
+        "manifest_sha256", "signature_url",
     ):
         value = receipt[key]
         if not isinstance(value, str) or "\n" in value or "\r" in value:
