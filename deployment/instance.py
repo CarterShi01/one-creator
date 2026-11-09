@@ -1,11 +1,10 @@
-"""Owned instance layout and atomic release pointers."""
+"""The owner-private layout and identity marker of one OC Instance."""
 
 from __future__ import annotations
 
 import json
 import os
 import re
-import shutil
 import stat
 from collections.abc import Iterator
 from contextlib import contextmanager
@@ -13,19 +12,20 @@ from pathlib import Path
 from typing import Any
 
 from deployment import portable
-from deployment.model import TARGETS
-from deployment.release import Release, load_release
-from deployment.signature import SIGNATURE_FILE
 from deployment.timestamps import validate_utc_timestamp
 
 LAYOUT_SCHEMA = "contextoctopus.instance-layout/1"
 LAYOUT_VERSION = 1
-DIRECTORIES = ("config", "data", "releases", "backups", "state")
+DIRECTORIES = ("config", "data", "backups", "state")
+#: Where an Instance runs: on the person's own computer (loopback only) or on
+#: their own server behind the bundled HTTPS edge.  Same product either way.
+TARGETS = ("local", "private-cloud")
+STATUS_SCHEMA = "contextoctopus.instance-status/1"
 _INSTANCE_ID = re.compile(r"[0-9a-f]{32}")
 _RELEASE_ID = re.compile(r"[0-9]+\.[0-9]+\.[0-9]+(?:-[0-9A-Za-z.-]+)?-[0-9a-f]{12}")
 _RECEIPT_NAME = re.compile(r"[a-z0-9][a-z0-9.-]{0,95}\.json")
-#: An app-bundled (native) Instance has no staged release slots: its runtime
-#: version is the installed application's version, recorded here.
+#: The runtime is not part of the Instance: it ships with the application (or
+#: the server's runtime directory).  The version that last ran is recorded here.
 NATIVE_RUNTIME_FILE = "native-runtime.json"
 NATIVE_RUNTIME_SCHEMA = "contextoctopus.native-runtime/1"
 
@@ -190,122 +190,23 @@ def initialize_instance(
     return {**document, "reconciled": False}
 
 
-def _release_pointer(releases: Path, name: str) -> str | None:
-    pointer = releases / name
-    if not pointer.exists() and not pointer.is_symlink():
-        return None
-    _require(pointer.is_symlink(), f"{name} release pointer must be a symlink")
-    value = os.readlink(pointer)
-    _require(bool(_RELEASE_ID.fullmatch(value)), f"{name} release pointer is unsafe")
-    _real_private_directory(releases / value)
-    return value
-
-
-def switch_release(root: Path, release_id: str, *, apply: bool = False) -> dict[str, Any]:
-    """Atomically switch current; retain the former current as previous."""
-    _require(apply is True, "release switch requires apply")
-    _real_private_directory(root)
-    _load_marker(root / "state" / "instance.json")
-    releases = root / "releases"
-    _real_private_directory(releases)
-    _require(bool(_RELEASE_ID.fullmatch(release_id)), "invalid release ID")
-    _real_private_directory(releases / release_id)
-    current = _release_pointer(releases, "current")
-    previous = _release_pointer(releases, "previous")
-    if current == release_id:
-        return {"current": current, "previous": previous, "changed": False}
-
-    nonce = os.urandom(8).hex()
-    pending_current = releases / f".current-{nonce}"
-    pending_previous = releases / f".previous-{nonce}"
-    restore_previous = releases / f".restore-previous-{nonce}"
-    previous_replaced = False
-    current_replaced = False
-    try:
-        os.symlink(release_id, pending_current)
-        if current is not None:
-            os.symlink(current, pending_previous)
-            os.replace(pending_previous, releases / "previous")
-            previous_replaced = True
-        os.replace(pending_current, releases / "current")
-        current_replaced = True
-    except OSError as error:
-        if previous_replaced and not current_replaced:
-            try:
-                if previous is None:
-                    (releases / "previous").unlink()
-                else:
-                    os.symlink(previous, restore_previous)
-                    os.replace(restore_previous, releases / "previous")
-            except OSError as recovery_error:
-                raise InstanceError(
-                    "release pointer switch failed and previous pointer recovery failed",
-                ) from recovery_error
-        raise InstanceError("release pointer switch failed") from error
-    finally:
-        for path in (pending_current, pending_previous, restore_previous):
-            try:
-                path.unlink()
-            except FileNotFoundError:
-                pass
-    try:
-        descriptor = os.open(releases, os.O_RDONLY | os.O_DIRECTORY)
-        try:
-            os.fsync(descriptor)
-        finally:
-            os.close(descriptor)
-    except OSError as error:
-        raise InstanceError("release pointer directory sync failed") from error
-    return {"current": release_id, "previous": current, "changed": True}
-
-
-def rollback_release(root: Path, *, apply: bool = False) -> dict[str, Any]:
-    """Swap current and previous; caller must already prove data compatibility."""
-    _require(apply is True, "release rollback requires apply")
-    releases = root / "releases"
-    current = _release_pointer(releases, "current")
-    previous = _release_pointer(releases, "previous")
-    if current is None or previous is None:
-        raise InstanceError("current and previous releases are required")
-    switched = switch_release(root, previous, apply=True)
-    _require(switched["previous"] == current, "rollback release pointers changed unexpectedly")
-    return {**switched, "rollback": True}
-
-
 def inspect_instance(root: Path) -> dict[str, Any]:
-    """Read the owned identity and release pointers without exposing config."""
+    """Read the owned identity and runtime version without exposing config."""
     _real_private_directory(root)
     marker = _load_marker(root / "state" / "instance.json")
-    releases = root / "releases"
-    _real_private_directory(releases)
-    current = _release_pointer(releases, "current")
-    previous = _release_pointer(releases, "previous")
-    native = native_runtime_version(root)
-    if native is not None:
-        _require(current is None and previous is None,
-                 "a native Instance cannot also carry staged releases")
-        current = native
-    return {
-        **marker,
-        "root": str(root),
-        "current_release_id": current,
-        "previous_release_id": previous,
-        "native": native is not None,
-    }
+    return {**marker, "root": str(root), "current_release_id": native_runtime_version(root)}
 
 
 def set_native_target(root: Path, target: str) -> None:
-    """Record the placement of a native Instance (local ↔ server).
+    """Record the placement of an Instance (local ↔ private cloud).
 
-    A native Instance is the same product wherever it runs; restoring a local
-    backup on a server, or giving a server a public address, only changes this
-    placement label.  Container-era Instances never change target.
+    An Instance is the same product wherever it runs; restoring a local backup
+    on a server, or giving a server a public address, only changes this label.
     """
     _require(target in TARGETS, "unknown deployment target")
     _real_private_directory(root)
     marker = root / "state" / "instance.json"
     document = _load_marker(marker)
-    _require(native_runtime_version(root) is not None, "only a native Instance changes placement")
     if document["target"] == target:
         return
     temporary = marker.parent / f".{marker.name}.{os.urandom(8).hex()}"
@@ -356,54 +257,6 @@ def record_native_runtime(root: Path, release_id: str) -> None:
         if temporary.exists():
             temporary.unlink()
     portable.fsync_directory(path.parent)
-
-
-def stage_release(root: Path, release: Release, *, apply: bool = False) -> Path:
-    """Copy only validated release material into its immutable instance slot."""
-    _require(apply is True, "release staging requires apply")
-    _real_private_directory(root)
-    _load_marker(root / "state" / "instance.json")
-    releases = root / "releases"
-    _real_private_directory(releases)
-    destination = releases / release.release_id
-    if destination.exists() or destination.is_symlink():
-        _real_private_directory(destination)
-        staged = load_release(destination)
-        _require(
-            staged.manifest_sha256 == release.manifest_sha256,
-            "staged release identity conflicts with requested release",
-        )
-        return destination
-
-    try:
-        destination.mkdir(mode=0o700)
-    except OSError as error:
-        raise InstanceError("release destination cannot be created") from error
-    sources = {
-        Path("release.json"): release.root / "release.json",
-        Path(SIGNATURE_FILE): release.root / SIGNATURE_FILE,
-        release.compose_path.relative_to(release.root): release.compose_path,
-        release.config_schema_path.relative_to(release.root): release.config_schema_path,
-    }
-    try:
-        for relative, source in sources.items():
-            target = destination / relative
-            target.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
-            shutil.copyfile(source, target, follow_symlinks=False)
-            os.chmod(target, 0o400, follow_symlinks=False)
-        staged = load_release(destination)
-        _require(
-            staged.manifest_sha256 == release.manifest_sha256,
-            "staged release differs from verified release",
-        )
-        descriptor = os.open(destination, os.O_RDONLY | os.O_DIRECTORY)
-        try:
-            os.fsync(descriptor)
-        finally:
-            os.close(descriptor)
-    except (OSError, ValueError) as error:
-        raise InstanceError("release staging failed; partial directory retained") from error
-    return destination
 
 
 def write_receipt(

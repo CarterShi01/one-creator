@@ -1,14 +1,10 @@
-"""Non-secret handoff from a ready instance to the existing OC Client."""
+"""The address contract of an Instance for each placement."""
 
 from __future__ import annotations
 
 import ipaddress
-from pathlib import Path
-from typing import Any
 from urllib.parse import urlsplit, urlunsplit
 
-from deployment.instance import inspect_instance
-from deployment.status import STATUS_SCHEMA
 
 HANDOFF_SCHEMA = "contextoctopus.agent-connection-handoff/1"
 
@@ -48,68 +44,10 @@ def validated_endpoint(value: str, target: str) -> str:
     if target == "local" and (parsed.scheme != "http" or not loopback):
         raise HandoffError("local connection must use loopback HTTP")
     if target != "local" and parsed.scheme != "https":
-        raise HandoffError("remote connection must use HTTPS")
+        raise HandoffError("a private-cloud connection must use HTTPS")
     netloc = hostname
     if ":" in hostname and not hostname.startswith("["):
         netloc = f"[{hostname}]"
     if port is not None:
         netloc += f":{port}"
     return urlunsplit((parsed.scheme, netloc, "", "", ""))
-
-
-def connection_handoff(
-    instance_root: Path,
-    endpoint: str,
-    status: dict[str, Any],
-) -> dict[str, Any]:
-    """Return argv and ownership boundaries, never a credential or shell text."""
-    instance = inspect_instance(instance_root)
-    if not (
-        status.get("schema") == STATUS_SCHEMA
-        and status.get("installed") is True
-        and status.get("live") is True
-        and status.get("ready") is True
-        and status.get("instance_id") == instance["instance_id"]
-        and status.get("release_id") == instance["current_release_id"]
-    ):
-        raise HandoffError("instance must be ready before connecting an Agent")
-    origin = validated_endpoint(endpoint, instance["target"])
-    return {
-        "schema": HANDOFF_SCHEMA,
-        "instance_id": instance["instance_id"],
-        "release_id": instance["current_release_id"],
-        "target": instance["target"],
-        "endpoint": origin,
-        "contains_credential": False,
-        "credential_authority": "private-instance-device-authorization",
-        "client_command_argv": ["oc", "connect", "--server", origin],
-        "deployment_complete": True,
-        "distribution_complete": False,
-        "next_owner": "distribution",
-    }
-
-
-def viewer_connection(
-    instance_root: Path,
-    endpoint: str,
-    status: dict[str, Any],
-    *,
-    owner_setup_complete: bool,
-) -> dict[str, Any]:
-    """Describe browser/desktop access without granting a workload credential."""
-    handoff = connection_handoff(instance_root, endpoint, status)
-    origin = handoff["endpoint"]
-    return {
-        "schema": "contextoctopus.viewer-connection/1",
-        "ok": True,
-        "instance_id": handoff["instance_id"],
-        "release_id": handoff["release_id"],
-        "endpoint": origin,
-        "workspace_url": origin + "/cockpit",
-        "login_url": origin + "/v1/auth/start?return_to=%2Fcockpit",
-        "owner_setup": "complete" if owner_setup_complete else "required",
-        "authentication_authority": "private-instance-browser-session",
-        "contains_credential": False,
-        "desktop_requires": ["OC-application", "HTTPS-reachability", "private-member-sign-in"],
-        "agent_authorized": False,
-    }

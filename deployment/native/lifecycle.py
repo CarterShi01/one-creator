@@ -177,8 +177,7 @@ def restore(root: Path | None = None, *, archive: Path) -> dict[str, Any]:
                         os.replace(root / top, aside / top)
             else:
                 root.mkdir(mode=0o700, parents=True)
-                for name in ("releases", "backups"):
-                    (root / name).mkdir(mode=0o700, exist_ok=True)
+                (root / "backups").mkdir(mode=0o700, exist_ok=True)
             for top in _INCLUDED:
                 if (staging / top).exists():
                     os.replace(staging / top, root / top)

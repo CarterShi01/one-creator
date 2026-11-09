@@ -1,6 +1,6 @@
 """Fail-closed product source selection. No imports of selected application code.
 
-CLI: --root REPO --payload oc-app|installer [--destination ABSENT_DIRECTORY].
+CLI: --root REPO --payload oc-app|native [--destination ABSENT_DIRECTORY].
 Selection validates mixed modules before copying; failure never produces payload.
 The JSON receipt records exact paths and hashes, not private file contents.
 """
@@ -255,7 +255,7 @@ def stage(root: Path, payload: str, destination: Path, contexture_source: Path |
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--root", type=Path, required=True)
-    parser.add_argument("--payload", choices=["oc-app", "installer", "native"], required=True)
+    parser.add_argument("--payload", choices=["oc-app", "native"], required=True)
     parser.add_argument("--destination", type=Path)
     parser.add_argument("--contexture-source", type=Path)
     args = parser.parse_args()

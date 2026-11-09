@@ -1,7 +1,7 @@
-"""Product boundary gate: source, staged payload or exported image tar.
+"""Product boundary gate: source selection and the staged product of a runtime bundle.
 
-No application imports, credentials, Docker builds or registry writes. Image mode
-inspects a local/pulled image via docker create/export (never runs its entrypoint).
+No application imports, credentials, builds or network access.  ``--directory``
+inspects the ``product/`` directory of a built bundle (or any staged payload).
 """
 from __future__ import annotations
 
@@ -10,11 +10,7 @@ from email.parser import BytesParser
 import json
 from pathlib import Path
 import re
-import shlex
-import subprocess
 import sys
-import tarfile
-import tempfile
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
@@ -30,7 +26,7 @@ def inspect_files(files: dict[str, bytes], *, payload: bool = True,
     rules = policy()
     errors = []
     listed = {}
-    receipts = [n for n in files if re.fullmatch(r"product-files-(oc-app|installer)\.json", n)]
+    receipts = [n for n in files if re.fullmatch(r"product-files-(oc-app|native)\.json", n)]
     if payload and not receipts:
         errors.append("missing product file inventory")
     for name in receipts:
@@ -106,74 +102,24 @@ def validate_inventory_selection(receipt: dict) -> None:
 
 
 def check_contract(root: Path) -> dict:
-    import yaml
+    """The runtime bundle is assembled only from reviewed, selected sources."""
     rules = policy()
-    compose = yaml.safe_load((root / "deployment/server/compose.yaml").read_text())
-    if set(compose["services"]) != set(rules["services"]):
-        raise ProductBoundaryError("product service set differs from the reviewed Personal profile")
-    for payload in ["oc-app", "installer"]:
-        source = (root / f"deployment/server/{payload}.Dockerfile").read_text()
-        if f"--payload {payload} --destination /product" not in source:
-            raise ProductBoundaryError("Dockerfile bypasses source selection")
-        runtime = source.rsplit(" AS runtime", 1)[-1]
-        for line in runtime.splitlines():
-            if line.startswith("COPY ") and not line.startswith("COPY --from="):
-                raise ProductBoundaryError("unselected runtime COPY")
-    ignore = (root / ".dockerignore").read_text().splitlines()
-    if "hermes" not in ignore:
-        raise ProductBoundaryError("root context exposes Hermes engine")
-    for kind in ("oc-app", "installer", "edge"):
-        dockerfile = (root / f"deployment/server/{kind}.Dockerfile").read_text()
-        for line in dockerfile.splitlines():
-            if not re.match(r"\s*(COPY|ADD)\s", line, re.I):
-                continue
-            tokens = shlex.split(line, comments=True)
-            if not tokens or tokens[0].upper() not in {"COPY", "ADD"}:
-                continue
-            if any(t.startswith("--from=") for t in tokens):
-                continue
-            if tokens[0].upper() == "ADD" or any(
-                    resource not in rules["build_resources"][kind] for resource in tokens[1:-1]):
-                raise ProductBoundaryError("unreviewed or broad build resource COPY")
+    services = (root / "deployment/native/services.py").read_text(encoding="utf-8")
+    declared = set(re.findall(r'^\s+name="([a-z-]+)",$', services, re.M))
+    if declared != set(rules["services"]):
+        raise ProductBoundaryError("product service set differs from the reviewed runtime")
+    builder = (root / "deployment/native/build_bundle.py").read_text(encoding="utf-8")
+    for payload in rules["payloads"]:
+        if f'stage(REPO, "{payload}"' not in builder:
+            raise ProductBoundaryError("the bundle builder bypasses source selection")
+    if "shutil.copytree(REPO" in builder or "copytree(REPO" in builder:
+        raise ProductBoundaryError("the bundle builder copies unselected sources")
+    for lock in ("core.lock", "omnigent.lock", "python.json", "edge.json"):
+        if not (root / "deployment/native/locks" / lock).is_file():
+            raise ProductBoundaryError(f"missing dependency pin: {lock}")
+    if "--require-hashes" not in builder:
+        raise ProductBoundaryError("dependency environments must be hash-locked")
     return {"services": rules["services"]}
-
-
-def exported_image(archive: Path, kind: str, expected_receipts: dict[str, dict] | None = None) -> dict:
-    owned = {}
-    external = {}
-    with tarfile.open(archive) as stream:
-        for item in stream:
-            name = item.name.removeprefix("./")
-            if ".." in Path(name).parts or name.startswith("/"):
-                raise ProductBoundaryError("unsafe image member")
-            own = name.startswith("opt/contextoctopus/")
-            if any(part.lower() in {"hermes", "hermes-home", "founder-ambient"} for part in name.split("/")):
-                raise ProductBoundaryError(f"dedicated image path: {name}")
-            relevant = (own or name.startswith(("app/", "usr/share/nginx/html/", "opt/python/"))
-                        or name.lower().endswith((".dist-info/metadata", "/package.json", "/package-lock.json")))
-            if not relevant or item.isdir():
-                continue
-            if not item.isfile():
-                raise ProductBoundaryError(f"image payload link/special file: {name}")
-            if item.size > 64 * 1024 * 1024:
-                raise ProductBoundaryError("oversized product member")
-            data = stream.extractfile(item).read()
-            target = name.removeprefix("opt/contextoctopus/") if own else name
-            table = owned if own else external
-            if target in table:
-                raise ProductBoundaryError("duplicate artifact member")
-            table[target] = data
-    if kind in {"oc-app", "installer"} and not owned:
-        raise ProductBoundaryError("image has no product payload")
-    if kind == "installer" and "product-files-installer.json" not in owned:
-        raise ProductBoundaryError("installer inventory missing")
-    if kind in {"oc-app", "installer"} and expected_receipts is None:
-        raise ProductBoundaryError("image verification requires trusted source receipts")
-    result = inspect_files(owned, expected_receipts=expected_receipts) if owned else {}
-    result["external"] = inspect_files(external, payload=False)
-    if not owned and not external:
-        raise ProductBoundaryError("empty exported artifact")
-    return result
 
 
 def main() -> int:
@@ -181,12 +127,7 @@ def main() -> int:
     parser.add_argument("--root", type=Path, default=ROOT)
     parser.add_argument("--source", action="store_true")
     parser.add_argument("--directory", type=Path)
-    parser.add_argument("--image")
-    parser.add_argument("--kind", choices=["oc-app", "installer", "edge"], default="oc-app")
     parser.add_argument("--report", type=Path)
-    parser.add_argument("--platform", choices=["linux/amd64", "linux/arm64"])
-    parser.add_argument("--expected-receipts", type=Path,
-                        help="CI-owned receipts generated before building; never from the image")
     args = parser.parse_args()
     try:
         result = {}
@@ -194,36 +135,23 @@ def main() -> int:
             from product_source_boundary import check as check_source_boundary
             result["source_boundary"] = check_source_boundary(args.root)
             result["contract"] = check_contract(args.root)
-            for kind in ["oc-app", "installer"]:
+            for kind in policy()["payloads"]:
                 result[kind] = select(args.root, kind)[0]
         elif args.directory:
             files = {p.relative_to(args.directory).as_posix(): regular(
                 args.directory, p.relative_to(args.directory).as_posix()).read_bytes()
                 for p in args.directory.rglob("*") if not p.is_dir()}
             result = inspect_files(files)
-        elif args.image:
-            expected = (json.loads(args.expected_receipts.read_text())
-                        if args.expected_receipts else None)
-            if args.kind in {"oc-app", "installer"} and expected is None:
-                raise ProductBoundaryError("--expected-receipts required for Python images")
-            platform = ["--platform", args.platform] if args.platform else []
-            container = subprocess.check_output(["docker", "create", *platform, args.image], text=True).strip()
-            try:
-                with tempfile.TemporaryDirectory() as temp:
-                    archive = Path(temp) / "image.tar"
-                    subprocess.run(["docker", "export", "--output", str(archive), container], check=True)
-                    result = exported_image(archive, args.kind, expected)
-            finally:
-                subprocess.run(["docker", "rm", container], check=True, stdout=subprocess.DEVNULL)
         else:
-            parser.error("choose --source, --directory or --image")
-        if args.report:
-            args.report.write_text(json.dumps(result, sort_keys=True) + "\n")
-        print(json.dumps({"ok": True, "checks": list(result)}, sort_keys=True))
-        return 0
-    except (ProductBoundaryError, OSError, ValueError, subprocess.SubprocessError) as error:
-        print(str(error))
+            raise ProductBoundaryError("choose --source or --directory")
+    except (ProductBoundaryError, OSError, ValueError) as error:
+        print(str(error), file=sys.stderr)
         return 1
+    if args.report:
+        args.report.write_text(json.dumps(result, sort_keys=True) + "\n")
+    print(json.dumps({key: (value if not isinstance(value, dict) or len(value) < 8 else "ok")
+                      for key, value in result.items()}, sort_keys=True))
+    return 0
 
 
 if __name__ == "__main__":

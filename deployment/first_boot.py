@@ -4,18 +4,15 @@ from __future__ import annotations
 
 import json
 import os
-import stat
-import subprocess
 import time
 import webbrowser
-from collections.abc import Callable, Sequence
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
 from deployment import portable
 from deployment.handoff import validated_endpoint
 from deployment.instance import inspect_instance, write_receipt
-from deployment.owner import execute_owner_identity
 from deployment.pairing import claim_status, pairing_review, refresh_activation
 
 FIRST_BOOT_PLAN_SCHEMA = "contextoctopus.first-boot-plan/1"
@@ -23,7 +20,6 @@ FIRST_BOOT_RESULT_SCHEMA = "contextoctopus.first-boot-result/2"
 FIRST_BOOT_COMPLETION_SCHEMA = "contextoctopus.first-boot-completion/1"
 FIRST_BOOT_COMPLETION_FILE = "first-boot.json"
 
-Runner = Callable[[Sequence[str], Path], subprocess.CompletedProcess[str]]
 OpenBrowser = Callable[[str], bool]
 Clock = Callable[[], float]
 Sleeper = Callable[[float], None]
@@ -144,15 +140,13 @@ def complete_first_boot(
     endpoint: str,
     status: dict[str, Any],
     *,
-    docker: Path | None = None,
+    owner_executor: Callable[..., dict[str, Any]],
     timeout_seconds: int = 900,
     open_browser: OpenBrowser = webbrowser.open,
     clock: Clock = time.monotonic,
     sleep: Sleeper = time.sleep,
     claim_reader: Callable[[Path], dict[str, Any]] = claim_status,
     activation_reader: Callable[[Path], dict[str, Any]] = refresh_activation,
-    owner_executor: Callable[..., dict[str, Any]] = execute_owner_identity,
-    owner_runner: Runner | None = None,
     review_notifier: ReviewNotifier | None = None,
     apply: bool = False,
 ) -> dict[str, Any]:
@@ -161,10 +155,6 @@ def complete_first_boot(
         raise FirstBootError("first boot completion requires apply")
     if type(timeout_seconds) is not int or not 1 <= timeout_seconds <= 3600:
         raise FirstBootError("claim timeout must be between 1 and 3600 seconds")
-    if docker is not None and (
-        not docker.is_absolute() or not docker.is_file() or not os.access(docker, os.X_OK)
-    ):
-        raise FirstBootError("docker path must be an absolute executable file")
     instance = inspect_instance(instance_root)
     endpoint = validated_endpoint(endpoint, instance["target"])
     login_prefix = endpoint.rstrip("/") + "/v1/auth/start?"
@@ -217,11 +207,6 @@ def complete_first_boot(
         "display_name": owner["display_name"],
         "apply": True,
     }
-    if docker is not None:
-        # The container executor needs Docker; a native executor does not.
-        owner_arguments["docker"] = docker
-    if owner_runner is not None:
-        owner_arguments["runner"] = owner_runner
     provisioned = owner_executor(instance_root, endpoint, status, **owner_arguments)
     login_url = provisioned.get("login_url") if isinstance(provisioned, dict) else None
     if (

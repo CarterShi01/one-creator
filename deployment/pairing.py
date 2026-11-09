@@ -21,8 +21,7 @@ from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey, Ed25519PublicKey
 
 from deployment import portable
-from deployment.instance import inspect_instance
-from deployment.status import STATUS_SCHEMA
+from deployment.instance import STATUS_SCHEMA, inspect_instance
 
 PAIRING_SCHEMA = "contextoctopus.instance-pairing/1"
 BINDING_SCHEMA = "contextoctopus.official-binding/1"

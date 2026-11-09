@@ -1,11 +1,9 @@
 """Synthetic boundary fixtures only: never use provider homes or real data."""
 from __future__ import annotations
 
-import io
 import json
 from pathlib import Path
 import sys
-import tarfile
 import tempfile
 import unittest
 
@@ -13,7 +11,7 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(Path(__file__).parent))
 from deployment.product_sources import MANIFEST, ProductBoundaryError, digest, policy, select, stage, violations
-from product_artifact_gate import check_contract, exported_image, inspect_files
+from product_artifact_gate import check_contract, inspect_files
 
 
 class ProductBoundaryTests(unittest.TestCase):
@@ -121,38 +119,6 @@ class ProductBoundaryTests(unittest.TestCase):
         self.assertFalse(violations("oc_app/optional.py", b'try:\n import optional_provider\nexcept ImportError:\n pass\n', policy()))
         inspect_files({"dependency/lazy.py": b'importlib.import_module(module)\n'}, payload=False)
 
-    def test_final_image_filesystem_requires_external_receipt(self):
-        files = self.inventory({"oc_app/ports.py": b'pass\n'})
-        expected = {"product-files-oc-app.json": json.loads(files["product-files-oc-app.json"])}
-        archive = self.root.parent / "image.tar"
-        def image(values):
-            with tarfile.open(archive, "w") as stream:
-                for name, data in values.items():
-                    item = tarfile.TarInfo("opt/contextoctopus/" + name)
-                    item.size = len(data)
-                    stream.addfile(item, io.BytesIO(data))
-        image(files)
-        exported_image(archive, "oc-app", expected)
-        with self.assertRaises(ProductBoundaryError):
-            exported_image(archive, "oc-app")
-        for values in [self.inventory({"oc_app/ports.py": b'replaced=True\n'}),
-                       {**files, "oc_app/extra.py": b'pass\n'},
-                       {"product-files-oc-app.json": files["product-files-oc-app.json"]}]:
-            image(values)
-            with self.assertRaises(ProductBoundaryError):
-                exported_image(archive, "oc-app", expected)
-
-    def test_no_artifact_and_compose_mismatch(self):
-        archive = self.root.parent / "empty.tar"
-        with tarfile.open(archive, "w"):
-            pass
-        with self.assertRaises(ProductBoundaryError):
-            exported_image(archive, "edge")
-        from unittest.mock import patch
-        with patch("yaml.safe_load", return_value={"services": {"hermes": {}}}):
-            with self.assertRaises(ProductBoundaryError):
-                check_contract(ROOT)
-
     def test_contexture_cache_and_type_markers(self):
         self.clean()
         source = self.root.parent / "contexture"
@@ -220,29 +186,10 @@ class ProductBoundaryTests(unittest.TestCase):
         result = stage(self.root, "oc-app", self.root.parent / "product", contexture)
         self.assertIn("contexture/__init__.py", result["files"])
 
-    def test_marketplace_manifest_and_payload_negative(self):
-        from deployment.marketplace.digitalocean.host_bundle import HOST_FILES, HostBundleError, _check_product_host
-        self.assertEqual(tuple(policy()["marketplace_host_files"]), HOST_FILES)
-        _check_product_host({"deployment/host.py": b'pass\n'})
-        with self.assertRaises(HostBundleError):
-            _check_product_host({"deployment/host.py": b'from hermes.api import client\n'})
-
     def test_source_native_artifact_negative(self):
         self.clean()
         self.write("oc_app/provider.so", b'opaque\x00')
         with self.assertRaises(ProductBoundaryError): select(self.root, "oc-app")
-
-    def test_real_docker_contract_not_full_source_pass(self):
-        self.assertEqual(len(check_contract(ROOT)["services"]), 8)
-
-    def test_export_tar_link_rejected_without_extract(self):
-        archive = self.root.parent / "image.tar"
-        with tarfile.open(archive, "w") as stream:
-            item = tarfile.TarInfo("opt/contextoctopus/oc_app/provider.py")
-            item.type = tarfile.SYMTYPE
-            item.linkname = "/outside"
-            stream.addfile(item)
-        with self.assertRaises(ProductBoundaryError): exported_image(archive, "oc-app")
 
     def test_missing_required_roots_and_files_fail_closed(self):
         self.clean()
@@ -325,14 +272,31 @@ class ProductBoundaryTests(unittest.TestCase):
         (self.root / "distribution/targets/hermes.yaml").unlink()
         check(self.root)
 
-    def test_build_resource_broad_copy_is_rejected(self):
+    def test_runtime_contract_binds_services_selection_and_pins(self):
+        self.assertEqual(set(check_contract(ROOT)["services"]),
+                         {"oc-app", "prefect-server", "omnigent-server", "work-automation", "edge"})
         import shutil
-        shutil.copytree(ROOT / "deployment/server", self.root / "deployment/server")
-        shutil.copyfile(ROOT / ".dockerignore", self.root / ".dockerignore")
-        dockerfile = self.root / "deployment/server/edge.Dockerfile"
-        dockerfile.write_text(dockerfile.read_text() + "\nCOPY frontend/web ./\n")
-        with self.assertRaisesRegex(ProductBoundaryError, "broad build resource"):
+        shutil.copytree(ROOT / "deployment/native", self.root / "deployment/native")
+        builder = self.root / "deployment/native/build_bundle.py"
+        original = builder.read_text()
+        builder.write_text(original.replace('stage(REPO, "native"', 'copy(REPO, "native"'))
+        with self.assertRaisesRegex(ProductBoundaryError, "bypasses source selection"):
             check_contract(self.root)
+        builder.write_text(original.replace("--require-hashes", "--no-hashes"))
+        with self.assertRaisesRegex(ProductBoundaryError, "hash-locked"):
+            check_contract(self.root)
+        builder.write_text(original)
+        (self.root / "deployment/native/locks/edge.json").unlink()
+        with self.assertRaisesRegex(ProductBoundaryError, "dependency pin"):
+            check_contract(self.root)
+
+    def test_native_payload_carries_the_server_command_and_updater(self):
+        files = set(select(ROOT, "native")[1])
+        for name in ("deployment/native/server.py", "deployment/native/release.py",
+                     "deployment/release_host.py", "deployment/native/supervisor.py"):
+            self.assertIn(name, files)
+        self.assertNotIn("deployment/native/build_bundle.py", files)
+        self.assertFalse(any("docker" in name or "compose" in name for name in files))
 
 
 if __name__ == "__main__":

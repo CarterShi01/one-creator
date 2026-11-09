@@ -29,19 +29,10 @@ def main():
     parser.add_argument("--deployment-suite", action="store_true")
     parser.add_argument("--audit", action="store_true")
     args = parser.parse_args()
-    installer_dockerfile = (ROOT / "deployment/server/installer.Dockerfile").read_text()
-    release_builder = (ROOT / "deployment/official/build-official-release.sh").read_text()
-    assert "WORKDIR /opt/contextoctopus-installer" in installer_dockerfile
-    assert 'ENTRYPOINT ["python", "-B", "/opt/contextoctopus-installer/deployment/contextoctopus.py"]' in installer_dockerfile
-    assert "dst=/opt/contextoctopus" in release_builder and '"$installer_image" --help' in release_builder
     if args.audit:
-        for kind in ("oc-app", "installer"):
+        for kind in ("oc-app", "native"):
             receipt, files = select(ROOT, kind)
             print("SELECTION", kind, len(files), receipt["manifest_sha256"], flush=True)
-        for folder in ["deployment/providers", "ops/recovery"]:
-            print("OVERLAY_NON_PYTHON", folder, [p.relative_to(ROOT).as_posix()
-                  for p in (ROOT / folder).rglob("*") if p.is_file()
-                  and p.suffix != ".py" and "__pycache__" not in p.parts], flush=True)
         subprocess.run(["git", "--no-pager", "status", "--short", "--", "deployment", ".dockerignore", ".github", "tools/verification"], cwd=ROOT, check=True)
         subprocess.run(["git", "--no-pager", "rev-parse", "HEAD"], cwd=ROOT, check=True)
         subprocess.run(["git", "--no-pager", "diff", "--check", "--", "deployment", ".dockerignore", ".github", "tools/verification"], cwd=ROOT, check=True)
@@ -66,7 +57,7 @@ def main():
         external.mkdir()
         (external / "__init__.py").write_text("raise AssertionError('external runtime imported')\n")
         shutil.rmtree(external)
-        for kind in ("oc-app", "installer"):
+        for kind in ("oc-app", "native"):
             for folder in policy()["required_roots"][kind]:
                 (workspace / folder).mkdir(parents=True, exist_ok=True)
             for name, data in select(ROOT, kind)[1].items():
@@ -99,54 +90,35 @@ def main():
             inspect_files(files, expected_receipts=expected)
         verify_payload({"product-files-oc-app.json": receipt})
         print("COMPLETE_SELECTION_SYNTAX_DATA_AND_RECEIPTS_PASS", flush=True)
-        print("INSTALLER", list(select(ROOT, "installer")[1]), flush=True)
+        print("NATIVE", list(select(ROOT, "native")[1]), flush=True)
         environment = dict(os.environ, PYTHONPATH=str(destination), PYTHONDONTWRITEBYTECODE="1")
         probe = Path(__file__).with_name("product_runtime_probe.py").read_text()
         result = subprocess.run([sys.executable, "-B", "-c", probe], cwd=temporary, env=environment)
         if result.returncode:
             return result.returncode
-        installer = Path(temporary) / "installer"
-        installer_receipt = stage(workspace, "installer", installer)
+        native = Path(temporary) / "native"
+        native_receipt = stage(workspace, "native", native)
         if args.receipts_directory:
             args.receipts_directory.mkdir(parents=True, exist_ok=True)
-            app_receipt = {"product-files-oc-app.json": receipt}
-            (args.receipts_directory / "oc-app.json").write_text(json.dumps(app_receipt, sort_keys=True) + "\n")
-            (args.receipts_directory / "installer.json").write_text(json.dumps({
-                **app_receipt, "product-files-installer.json": installer_receipt}, sort_keys=True) + "\n")
-        shutil.copytree(installer, destination, dirs_exist_ok=True)
+            (args.receipts_directory / "product.json").write_text(json.dumps({
+                "product-files-oc-app.json": receipt,
+                "product-files-native.json": native_receipt}, sort_keys=True) + "\n")
+        # The bundle's product/ directory is exactly these two payloads together.
+        shutil.copytree(native, destination, dirs_exist_ok=True)
         verify_payload({"product-files-oc-app.json": receipt,
-                "product-files-installer.json": installer_receipt})
+                        "product-files-native.json": native_receipt})
         result = subprocess.run([sys.executable, "-B", "-c",
-            "import deployment.contextoctopus, ops.recovery.cli; print('INSTALLER_INHERITED_ENTRYPOINTS_PASS')"],
+            "import deployment.native.control, deployment.native.server, deployment.native.release, "
+            "deployment.native.lifecycle; print('NATIVE_RUNTIME_ENTRYPOINTS_PASS')"],
             cwd=temporary, env=environment)
         if result.returncode:
             return result.returncode
         if args.deployment_suite:
-            tests = [
-                "deployment/tests/selftest_deployment.py",
-                "deployment/tests/selftest_digitalocean_ingress.py",
-                "deployment/tests/selftest_digitalocean_first_login.py",
-                "deployment/tests/selftest_personal_owner_bootstrap.py",
-                "deployment/tests/test_personal_snapshot.py",
-                "deployment/tests/selftest_release_host.py",
-                "deployment/tests/selftest_public_oci.py",
-                "deployment/marketplace/digitalocean/verify_contract.py",
-                "tools/verification/test_product_artifact_gate.py",
-                "deployment/personal_image.py",
-            ]
-            for name in tests:
+            for name in ("deployment.tests.test_native_runtime", "deployment.tests.test_native_release",
+                         "tools.verification.test_product_artifact_gate"):
                 print("RUN_DEPLOYMENT_SUITE", name, flush=True)
-                result = subprocess.run([sys.executable, "-B", "-u", str(ROOT / name)], cwd=ROOT, env=environment)
-                if result.returncode:
-                    return result.returncode
-            for command in [
-                ["bash", "-n", "deployment/marketplace/digitalocean/scripts/verify-packer-template.sh"],
-                [sys.executable, "-B", "tools/verification/product_source_boundary.py"],
-                [sys.executable, "-B", "tools/verification/product_artifact_gate.py", "--source"],
-                ["git", "--no-pager", "diff", "--check", "--", "deployment", ".dockerignore", ".github", "tools/verification"],
-            ]:
-                print("RUN_FINAL_GATE", command, flush=True)
-                result = subprocess.run(command, cwd=ROOT, env=environment)
+                result = subprocess.run([sys.executable, "-B", "-m", "unittest", name], cwd=ROOT,
+                                        env=dict(os.environ, PYTHONDONTWRITEBYTECODE="1"))
                 if result.returncode:
                     return result.returncode
             print("ALL_LOCAL_DEPLOYMENT_CHECKS_PASS", flush=True)

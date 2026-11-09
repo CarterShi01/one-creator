@@ -74,7 +74,6 @@ class StateTest(_Directory):
         from deployment.instance import inspect_instance
         instance = inspect_instance(self.root)
         self.assertEqual(instance["current_release_id"], "1.2.3-abcdefabcdef")
-        self.assertTrue(instance["native"])
 
     def test_busy_preferred_port_is_replaced_once(self) -> None:
         import socket
@@ -320,9 +319,9 @@ class PrivateCloudPlacementTest(_Directory):
         self.initialize(public_host=PUBLIC_IP)
         placement = state.load_placement(self.root)
         self.assertEqual((placement.origin, placement.workbench_origin, placement.target),
-                         (f"https://{PUBLIC_IP}", f"https://{PUBLIC_IP}:8443", "existing-server"))
+                         (f"https://{PUBLIC_IP}", f"https://{PUBLIC_IP}:8443", "private-cloud"))
         from deployment.instance import inspect_instance
-        self.assertEqual(inspect_instance(self.root)["target"], "existing-server")
+        self.assertEqual(inspect_instance(self.root)["target"], "private-cloud")
         specs = services.build_services(self.root, self.cloud_bundle(), placement,
                                         state.load_secrets(self.root), prefect_port=4555)
         by_name = {spec.name: spec for spec in specs}
@@ -372,7 +371,7 @@ class PrivateCloudPlacementTest(_Directory):
         changed = control.set_address(self.root, PUBLIC_IP, bundle=bundle)
         self.assertEqual((changed["origin"], changed["changed"], changed["placement"]),
                          (f"https://{PUBLIC_IP}", True, "private-cloud"))
-        self.assertEqual(inspect_instance(self.root)["target"], "existing-server")
+        self.assertEqual(inspect_instance(self.root)["target"], "private-cloud")
         again = control.set_address(self.root, PUBLIC_IP, bundle=bundle)
         self.assertFalse(again["changed"])
         local = control.set_address(self.root, None, bundle=bundle)

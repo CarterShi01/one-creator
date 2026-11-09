@@ -152,7 +152,7 @@ class Placement:
 
     @property
     def target(self) -> str:
-        return "existing-server" if self.public else "local"
+        return "private-cloud" if self.public else "local"
 
     @property
     def origin(self) -> str:
@@ -397,7 +397,7 @@ def initialize(
         initialize_instance(
             root, instance_id=instance_id, created_at=created_at, apply=True,
             target=(existing.target if existing is not None
-                    else "existing-server" if public_host else "local"))
+                    else "private-cloud" if public_host else "local"))
     except InstanceError as error:
         raise NativeStateError(str(error)) from error
     for relative in DATA_DIRECTORIES:

@@ -77,21 +77,17 @@ assert product_rpc.ProductEffects.__mro__[1] is runtime.Effects
 assert "create" in runtime.ACTIONS
 """)
 
-    def test_core_selection_rejects_desktop_imports_and_tracks_edge_resources(self):
+    def test_core_selection_rejects_desktop_imports(self):
         rules = policy()
         self.assertTrue(violations("distribution/bundle/fixture.py", b"from desktop import runtime", rules))
         self.assertTrue(violations("deployment/fixture.py", b"__import__('desktop.runtime')", rules))
-        for kind in ("oc-app", "installer"):
+        for kind in ("oc-app", "native"):
             _, selected = select(ROOT, kind)
             self.assertNotIn("distribution/client/product_rpc.py", selected)
             self.assertFalse(any(name.startswith("desktop/") for name in selected))
             if kind == "oc-app":
                 self.assertIn("distribution/bundle/setup.py", selected)
                 self.assertNotIn("distribution/client/enrollment.py", selected)
-        expected = {"deployment/server/generate-machine-routes.mjs",
-                    "deployment/server/oc-app-proxy.conf",
-                    "deployment/server/public-surface.generated.ts"}
-        self.assertTrue(expected.issubset(set(rules["build_resources"]["edge"])))
 
 
 if __name__ == "__main__":

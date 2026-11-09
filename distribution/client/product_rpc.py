@@ -18,147 +18,6 @@ import urllib.error
 from desktop import runtime as facade
 
 
-class DeploymentContainer:
-    """The shipped signed-installer launcher, with Linux custody inside WSL."""
-
-    def __init__(self, *, bridge_root, run, home=None):
-        self.bridge_root, self.run = bridge_root, run
-        self.home = home or Path.home()
-
-    def root_for(self, key):
-        import hashlib
-        return self.home / ".oc" / "product" / "instances" / hashlib.sha256(key.encode()).hexdigest()[:32]
-
-    def _input_path(self, value):
-        if Path(value).is_absolute():
-            return value
-        converted = self.run(["wslpath", "-a", "-u", value], timeout=10)
-        path = converted.stdout.strip()
-        if converted.returncode or not path.startswith("/") or any(ord(c) < 32 for c in path):
-            facade.fail("invalid_path", "Installer input cannot be safely addressed inside WSL.")
-        return path
-
-    def invoke(self, action, inputs):
-        from deployment.build_personal_installer import build_personal_installer
-        import re
-        import secrets
-        if "modelProvider" in inputs and inputs.get("config") is not None:
-            facade.fail("configuration_conflict", "Choose wizard values or an advanced private configuration, not both.")
-        image, version = inputs.get("installerImage"), inputs.get("installerVersion")
-        if (not isinstance(image, str) or not re.fullmatch(
-                r"oc\.enjoyapier\.cloud/contextoctopus/personal/installer@sha256:[0-9a-f]{64}", image)
-                or not isinstance(version, str) or not re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+(?:-[0-9A-Za-z.-]+)?", version)):
-            facade.fail("installer_metadata_required", "Approved digest-pinned installer image and version are required in Personal release metadata.")
-        key = inputs.get("key")
-        if not isinstance(key, str) or not key or len(key) > 4096:
-            facade.fail("invalid_path", "A product-owned instance custody key is required.")
-        root = self.root_for(key)
-        facade.absolute_path(str(root), "WSL instance")
-        parent = root.parent
-        observe = action in {"deployment-doctor", "deployment-status", "deployment-owner"}
-        existing = action in {"deployment-control", "deployment-owner-start"}
-        if not observe and not existing:
-            parent.mkdir(mode=0o700, parents=True, exist_ok=True)
-        launcher_parent = self.bridge_root if observe or existing else parent
-        launcher = launcher_parent / (".installer-" + secrets.token_hex(8))
-        build_personal_installer(launcher, version=version, image=image)
-        values = {k: v for k, v in inputs.get("values", {}).items()
-                  if k in {"releaseUrl", "releaseArchive", "releaseDir"}}
-        if "modelProvider" in inputs:
-            values.update(modelProvider=inputs["modelProvider"], officialHome=inputs.get("officialHome"))
-        command = ["/bin/bash", str(launcher), "product-rpc", "--instance-root", str(root),
-                   "--product-bridge", str(self.bridge_root / "bridge_main.py")]
-        if observe:
-            command.append("--product-observe")
-        elif existing:
-            command.append("--product-existing")
-        for field in ("releaseArchive", "releaseDir"):
-            if field in values:
-                values[field] = self._input_path(values[field])
-                command.extend(["--release-archive" if field == "releaseArchive" else "--release-dir", values[field]])
-        config = inputs.get("config")
-        config_path = None
-        if config is not None:
-            config_path = parent / ("input-" + root.name) / "instance.json"
-            facade._write_json(config_path, config)
-            values["configPath"] = str(config_path)
-            command.extend(["--config", str(config_path)])
-        payload = {"action": action, "input": {
-            "root": str(root), "values": values, "instanceId": inputs.get("instanceId"),
-            "start": inputs.get("start"), "endpoint": inputs.get("endpoint"),
-        }}
-        if action in {"deployment-prepare", "deployment-install"}:
-            workdir = parent / ("work-" + root.name)
-            command.extend(["--product-workdir", str(workdir)])
-            payload["input"]["workdir"] = str(workdir)
-        try:
-            completed = self.run(command, timeout=850, input_bytes=json.dumps(payload).encode())
-        finally:
-            launcher.unlink(missing_ok=True)
-            if config_path is not None:
-                config_path.unlink(missing_ok=True)
-                try:
-                    config_path.parent.rmdir()
-                except OSError:
-                    pass
-        if not completed.stdout.strip():
-            facade.fail("installer_runtime_unavailable", "The approved signed-installer container could not run; check the WSL local Docker socket, Compose plugin and approved image availability.")
-        document = facade._json(completed.stdout.encode())
-        if not isinstance(document, dict) or type(document.get("ok")) is not bool:
-            facade.fail("invalid_response", "The signed installer returned an invalid structured result.")
-        if not document["ok"]:
-            error = document.get("error", {})
-            facade.fail(error.get("code", "deployment_failed"),
-                        error.get("message", "The existing signed installation failed."))
-        if completed.returncode or not isinstance(document.get("result"), dict):
-            facade.fail("deployment_failed", "The signed installer did not confirm operation completion.")
-        return document["result"]
-
-
-def deployment_worker(request, *, effects=None):
-    effects = effects or facade.Effects()
-    if not isinstance(request, dict) or set(request) != {"action", "input"}:
-        facade.fail("invalid_request", "Expected one signed-installer worker request.")
-    inputs, action = request["input"], request["action"]
-    allowed = {"deployment-prepare", "deployment-doctor", "deployment-install", "deployment-status",
-               "deployment-control", "deployment-owner", "deployment-owner-start"}
-    if not isinstance(action, str) or action not in allowed:
-        facade.fail("unknown_action", "Unknown signed-installer operation.")
-    if not isinstance(inputs, dict) or set(inputs) - {"root", "values", "instanceId", "start", "endpoint", "workdir"}:
-        facade.fail("invalid_input", "Unsupported signed-installer fields.")
-    root = facade.absolute_path(inputs.get("root"), "WSL instance")
-    values = inputs.get("values") or {}
-    if not isinstance(values, dict):
-        facade.fail("invalid_input", "Installer values must be an object.")
-    if action == "deployment-prepare":
-        effects.prepare_create(root, values)
-        return {"prepared": True}
-    if action == "deployment-doctor":
-        return effects.doctor(root, {})
-    if action == "deployment-install":
-        import re
-        if not isinstance(inputs.get("instanceId"), str) or not re.fullmatch(r"[a-f0-9]{32}", inputs["instanceId"]):
-            facade.fail("invalid_input", "Installer operation requires its reserved instance identity.")
-        prepared = effects.prepare_create(root, values)
-        workdir = facade.absolute_path(inputs.get("workdir"), "Installer workspace")
-        if workdir == root or root in workdir.parents:
-            facade.fail("invalid_path", "Installer workspace must not populate an uninstalled instance root.")
-        effects.install(root, inputs["instanceId"], prepared, workdir / "acquisition")
-        return effects.local_status(root)
-    if action == "deployment-status":
-        return {**effects.local_status(root), "exists": root.exists()}
-    if action == "deployment-control":
-        if type(inputs.get("start")) is not bool:
-            facade.fail("invalid_input", "Service control requires an explicit boolean.")
-        effects.local_control(root, inputs["start"])
-        return effects.local_status(root)
-    if action == "deployment-owner":
-        return {"authorization": effects.owner_continuation(root, facade.endpoint_origin(inputs["endpoint"]))}
-    if action == "deployment-owner-start":
-        return {"ready": effects.begin_owner(root)}
-    facade.fail("unknown_action", "Unknown signed-installer operation.")
-
-
 class ProductEffects(facade.Effects):
     def __init__(self, *, bridge_root: Path, **kwargs):
         super().__init__(**kwargs)
@@ -351,14 +210,6 @@ def execute(request, *, effects):
     action, inputs = request["action"], request["input"]
     if not isinstance(action, str) or not isinstance(inputs, dict):
         facade.fail("invalid_input", "Client input must be an object.")
-    if isinstance(action, str) and action.startswith("deployment-"):
-        if action not in {"deployment-prepare", "deployment-doctor", "deployment-install", "deployment-status",
-                          "deployment-control", "deployment-owner", "deployment-owner-start"}:
-            facade.fail("unknown_action", "Unknown signed-installer operation.")
-        if set(inputs) - {"key", "installerImage", "installerVersion", "values", "config", "modelProvider",
-                          "officialHome", "instanceId", "start", "endpoint"}:
-            facade.fail("invalid_input", "Unknown signed-installer controller fields.")
-        return DeploymentContainer(bridge_root=effects.bridge_root, run=effects.run).invoke(action, inputs)
     fields = {
         "check": {"endpoint"}, "authorized": {"endpoint"},
         "enroll": {"endpoint", "code"}, "pending": {"endpoint"},
@@ -421,16 +272,13 @@ def main(argv=None, *, bridge_root=None, effects=None, stdin=None, stdout=None):
         return proxy(["--hand", "mcp"])
     output = stdout or sys.stdout
     try:
-        if argv and argv != ["--deployment-worker"]:
+        if argv:
             facade.fail("invalid_request", "Client RPC accepts only bounded stdin JSON.")
         body = (stdin or sys.stdin.buffer).read(facade.MAX_REQUEST + 1)
         if len(body) > facade.MAX_REQUEST:
             facade.fail("request_too_large", "Client request exceeded its size limit.")
         with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
-            if argv == ["--deployment-worker"]:
-                result = deployment_worker(facade._json(body), effects=effects)
-            else:
-                result = execute(facade._json(body), effects=effects or ProductEffects(bridge_root=bridge_root))
+            result = execute(facade._json(body), effects=effects or ProductEffects(bridge_root=bridge_root))
         response = {"ok": True, "result": result}
     except Exception as error:
         response = {"ok": False, "error": facade._public_error(error)}

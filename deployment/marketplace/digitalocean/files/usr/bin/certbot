@@ -1,3 +1,0 @@
-#!/bin/sh
-set -eu
-exec /opt/contextoctopus-marketplace/venv/bin/certbot "$@"

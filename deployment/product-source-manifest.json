@@ -1,35 +1,237 @@
 {
   "schema": "contextoctopus.product-source/1",
-  "reviewed_dynamic_imports": {"oc_app/bootstrap/authentication.py": ["module_name"], "oc_app/modules/notifications/adapters/agent_plugins.py": ["module_name"], "contexture/core/__init__.py": ["module_name"], "contexture/core/model/__init__.py": ["module"], "contexture/__init__.py": ["module"], "contexture/server/__init__.py": ["module_name"], "contexture/cli/project.py": ["module_name"]},
-  "services": ["edge", "oc-app", "kanboard", "omnigent-postgres", "omnigent-server", "prefect-postgres", "prefect-server", "work-automation"],
-  "required_roots": {"oc-app": ["oc_app/bootstrap", "oc_app/modules", "automation", "hands", "storage/core", "substrate", "distribution/bundle", "distribution/resolve"], "installer": ["deployment/providers", "ops/recovery"], "native": ["deployment/native"]},
-  "required_files": {"oc-app": ["oc_app/__init__.py", "oc_app/bootstrap/application.py", "oc_app/bootstrap/services.py", "oc_app/runtime/graph-seed.runtime.json", "storage/core/layout.yaml", "hands/adapters/agents.json", "hands/adapters/entrypoints.json", "docs/reference/team-sources/sources.yaml"], "installer": ["deployment/contextoctopus.py", "deployment/providers/__init__.py", "ops/recovery/cli.py"], "native": ["deployment/native/__main__.py", "deployment/native/supervisor.py"]},
-  "no_mock_roots": ["hermes", "founder-ambient"],
-  "build_resources": {
-    "oc-app": ["deployment/server/requirements.lock", "deployment/product_sources.py", "deployment/product-source-manifest.json"],
-    "installer": ["deployment/product_sources.py", "deployment/product-source-manifest.json"],
-    "edge": ["frontend/workspace/package.json", "frontend/workspace/package-lock.json", "frontend/workspace/tsconfig.json", "frontend/workspace/src", "frontend/web/package.json", "frontend/web/package-lock.json", "frontend/web/index.html", "frontend/web/tsconfig.json", "frontend/web/tsconfig.app.json", "frontend/web/tsconfig.node.json", "frontend/web/vite.config.ts", "frontend/web/src", "frontend/web/public", "frontend/web/scripts/build-handbook.mjs", "frontend/frontend-core", "frontend/contract", "docs/handbook", "deployment/server/nginx.conf.template", "deployment/server/generate-machine-routes.mjs", "deployment/server/oc-app-proxy.conf", "deployment/server/oc-app-human-proxy.conf", "deployment/server/public-surface.generated.ts"]
+  "reviewed_dynamic_imports": {
+    "oc_app/bootstrap/authentication.py": [
+      "module_name"
+    ],
+    "oc_app/modules/notifications/adapters/agent_plugins.py": [
+      "module_name"
+    ],
+    "contexture/core/__init__.py": [
+      "module_name"
+    ],
+    "contexture/core/model/__init__.py": [
+      "module"
+    ],
+    "contexture/__init__.py": [
+      "module"
+    ],
+    "contexture/server/__init__.py": [
+      "module_name"
+    ],
+    "contexture/cli/project.py": [
+      "module_name"
+    ]
   },
-  "legacy_dedicated_names": ["storage/provider_home.py", "oc_app/modules/assistant/**", "oc_app/http_api/assistant.py", "oc_app/modules/speech/**", "oc_app/http_api/speech.py", "oc_app/modules/resident/adapters/hermes.py", "oc_app/modules/schedule/adapters/hermes.py", "oc_app/modules/schedule/adapters/adopt_system_jobs.py", "oc_app/modules/schedule/adapters/jobs.py", "oc_app/modules/schedule/adapters/run_now.py", "oc_app/modules/team/adapters/hermes_usage.py", "distribution/apply/hermes_package_applier.py", "distribution/cli/oc-hermes-mock", "distribution/targets/hermes.yaml", "frontend/web/mock-hermes/**", "frontend/web/vite.mock-hermes.config.ts"],
+  "services": [
+    "oc-app",
+    "prefect-server",
+    "omnigent-server",
+    "work-automation",
+    "edge"
+  ],
+  "required_roots": {
+    "oc-app": [
+      "oc_app/bootstrap",
+      "oc_app/modules",
+      "automation",
+      "hands",
+      "storage/core",
+      "substrate",
+      "distribution/bundle",
+      "distribution/resolve"
+    ],
+    "native": [
+      "deployment/native"
+    ]
+  },
+  "required_files": {
+    "oc-app": [
+      "oc_app/__init__.py",
+      "oc_app/bootstrap/application.py",
+      "oc_app/bootstrap/services.py",
+      "oc_app/runtime/graph-seed.runtime.json",
+      "storage/core/layout.yaml",
+      "hands/adapters/agents.json",
+      "hands/adapters/entrypoints.json",
+      "docs/reference/team-sources/sources.yaml"
+    ],
+    "native": [
+      "deployment/native/__main__.py",
+      "deployment/native/supervisor.py",
+      "deployment/native/server.py",
+      "deployment/instance.py",
+      "deployment/pairing.py"
+    ]
+  },
+  "no_mock_roots": [
+    "hermes",
+    "founder-ambient"
+  ],
+  "legacy_dedicated_names": [
+    "storage/provider_home.py",
+    "oc_app/modules/assistant/**",
+    "oc_app/http_api/assistant.py",
+    "oc_app/modules/speech/**",
+    "oc_app/http_api/speech.py",
+    "oc_app/modules/resident/adapters/hermes.py",
+    "oc_app/modules/schedule/adapters/hermes.py",
+    "oc_app/modules/schedule/adapters/adopt_system_jobs.py",
+    "oc_app/modules/schedule/adapters/jobs.py",
+    "oc_app/modules/schedule/adapters/run_now.py",
+    "oc_app/modules/team/adapters/hermes_usage.py",
+    "distribution/apply/hermes_package_applier.py",
+    "distribution/cli/oc-hermes-mock",
+    "distribution/targets/hermes.yaml",
+    "frontend/web/mock-hermes/**",
+    "frontend/web/vite.mock-hermes.config.ts"
+  ],
   "source_boundary": {
-    "product_python_roots": ["oc_app", "automation", "hands", "storage", "substrate", "distribution", "deployment", "ops"],
-    "runtime_forbidden_import_roots": ["ops", "oc_app", "storage", "distribution", "hands", "automation", "substrate", "deployment", "cockpit"],
-    "runtime_excluded_paths": ["hermes/tests/**", "hermes/integrations/**"],
-    "reviewed_historical_paths": ["docs/**", "architecture/**", "founder-ambient/*.md", "**/tests/**", "**/test_*.py", "**/.gen/releases/**", "**/README.md"],
-    "ui_roots": ["frontend/web/src", "frontend/workspace/src", "frontend/frontend-core/src", "frontend/contract"],
-    "ui_entries": ["frontend/web/src/app/bootstrap/main.tsx"],
-    "ui_aliases": {"@/": "frontend/workspace/src/", "@frontend/workspace/": "frontend/workspace/src/", "@frontend/workspace": "frontend/workspace/src/index.ts", "@oc/contract/": "frontend/contract/", "@frontend/frontend-core/": "frontend/frontend-core/src/", "@frontend/frontend-core": "frontend/frontend-core/src/index.ts"}
+    "product_python_roots": [
+      "oc_app",
+      "automation",
+      "hands",
+      "storage",
+      "substrate",
+      "distribution",
+      "deployment",
+      "ops"
+    ],
+    "runtime_forbidden_import_roots": [
+      "ops",
+      "oc_app",
+      "storage",
+      "distribution",
+      "hands",
+      "automation",
+      "substrate",
+      "deployment",
+      "cockpit"
+    ],
+    "runtime_excluded_paths": [
+      "hermes/tests/**",
+      "hermes/integrations/**"
+    ],
+    "reviewed_historical_paths": [
+      "docs/**",
+      "architecture/**",
+      "founder-ambient/*.md",
+      "**/tests/**",
+      "**/test_*.py",
+      "**/.gen/releases/**",
+      "**/README.md"
+    ],
+    "ui_roots": [
+      "frontend/web/src",
+      "frontend/workspace/src",
+      "frontend/frontend-core/src",
+      "frontend/contract"
+    ],
+    "ui_entries": [
+      "frontend/web/src/app/bootstrap/main.tsx"
+    ],
+    "ui_aliases": {
+      "@/": "frontend/workspace/src/",
+      "@frontend/workspace/": "frontend/workspace/src/",
+      "@frontend/workspace": "frontend/workspace/src/index.ts",
+      "@oc/contract/": "frontend/contract/",
+      "@frontend/frontend-core/": "frontend/frontend-core/src/",
+      "@frontend/frontend-core": "frontend/frontend-core/src/index.ts"
+    }
   },
-  "marketplace_host_files": ["deployment/__init__.py", "deployment/compose.py", "deployment/docker_environment.py", "deployment/instance.py", "deployment/model.py", "deployment/pairing.py", "deployment/portable.py", "deployment/providers/__init__.py", "deployment/providers/digitalocean_first_login.py", "deployment/providers/digitalocean_ingress.py", "deployment/release.py", "deployment/status.py", "deployment/timestamps.py"],
   "payloads": {
-    "oc-app": {"include": ["oc_app/*.py", "oc_app/bootstrap/**/*.py", "oc_app/capabilities/**/*.py", "oc_app/hosts/**/*.py", "oc_app/http_api/**/*.py", "oc_app/kernel/**/*.py", "oc_app/modules/**/*.py", "oc_app/platform/**/*.py", "oc_app/runtime/**/*.py", "oc_app/runtime/graph-seed.runtime.json", "automation/**/*.py", "hands/**/*.py", "hands/adapters/agents.json", "hands/adapters/entrypoints.json", "storage/*.py", "storage/adapters/**/*.py", "storage/providers/kanboard/**/*.py", "storage/providers/local/**/*.py", "substrate/**/*.py", "distribution/__init__.py", "distribution/bundle/**/*.py", "distribution/resolve/**/*.py", "distribution/cli/oc", "distribution/cli/oc.ps1", "deployment/__init__.py", "deployment/personal_owner_bootstrap.py", "deployment/personal_snapshot_helper.py", "oc_app/capabilities/**/*.json", "oc_app/capabilities/**/domain.yaml", "oc_app/capabilities/**/*.md", "oc_app/modules/**/declaration_data/personal/*.yaml", "oc_app/modules/project/context_genres.yaml", "storage/core/layout.yaml", "storage/core/layout.schema.json", "storage/providers/kanboard/recovery*.json", "docs/reference/team-sources/sources.yaml"]},
-    "installer": {"inherits": "oc-app", "include": ["deployment/*.py", "deployment/providers/**/*.py", "ops/recovery/**/*.py"]},
-    "native": {"inherits": "oc-app", "include": ["deployment/*.py", "deployment/native/*.py"]}
+    "oc-app": {
+      "include": [
+        "oc_app/*.py",
+        "oc_app/bootstrap/**/*.py",
+        "oc_app/capabilities/**/*.py",
+        "oc_app/hosts/**/*.py",
+        "oc_app/http_api/**/*.py",
+        "oc_app/kernel/**/*.py",
+        "oc_app/modules/**/*.py",
+        "oc_app/platform/**/*.py",
+        "oc_app/runtime/**/*.py",
+        "oc_app/runtime/graph-seed.runtime.json",
+        "automation/**/*.py",
+        "hands/**/*.py",
+        "hands/adapters/agents.json",
+        "hands/adapters/entrypoints.json",
+        "storage/*.py",
+        "storage/adapters/**/*.py",
+        "storage/providers/local/**/*.py",
+        "substrate/**/*.py",
+        "distribution/__init__.py",
+        "distribution/bundle/**/*.py",
+        "distribution/resolve/**/*.py",
+        "distribution/cli/oc",
+        "distribution/cli/oc.ps1",
+        "deployment/__init__.py",
+        "deployment/personal_owner_bootstrap.py",
+        "oc_app/capabilities/**/*.json",
+        "oc_app/capabilities/**/domain.yaml",
+        "oc_app/capabilities/**/*.md",
+        "oc_app/modules/**/declaration_data/personal/*.yaml",
+        "oc_app/modules/project/context_genres.yaml",
+        "storage/core/layout.yaml",
+        "storage/core/layout.schema.json",
+        "docs/reference/team-sources/sources.yaml"
+      ]
+    },
+    "native": {
+      "inherits": "oc-app",
+      "include": [
+        "deployment/*.py",
+        "deployment/native/*.py"
+      ]
+    }
   },
-  "exclude": ["**/tests/**", "**/test_*.py", "**/selftest_*.py", "**/__pycache__/**", "**/README.md", "desktop/**", "distribution/client/product_rpc.py", "oc_app/bootstrap/project_tree_cutover.py", "oc_app/hosts/cli/project_tree_cutover.py", "deployment/browser_onboarding.py", "deployment/build_personal_installer.py", "deployment/build_personal_release.py", "deployment/openviking_bootstrap.py", "deployment/personal_image.py", "deployment/personal_restore.py", "deployment/personal_runtime.py", "deployment/product_sources.py", "deployment/public_oci.py", "deployment/release_host.py", "deployment/restore.py", "deployment/restore_business_probe.py", "deployment/restore_cutover.py", "deployment/server_acquisition.py", "deployment/native/build_bundle.py"],
-  "payload_forbidden_import_roots": ["desktop"],
-  "payload_forbidden_terms": {"oc-app": ["hermes", "openviking"], "installer": ["openviking"], "native": ["openviking"]},
-  "forbidden_dependencies": ["hermes", "hermes-agent", "hermes-ai", "skillopt", "skillopt-sleep"],
-  "dedicated_identifiers": ["resident-hermes", "information-hermes", "notebook-hermes", "team-hermes", "hermes-cron", "hermes-hub", "provider.hermes.home", "provider-hermes"],
-  "bundle_signatures": ["/api/assistant/turns", "/api/notebook-assistant/turns", "hermes-cron", "information-hermes", "resident-provider://hermes"]
+  "exclude": [
+    "**/tests/**",
+    "**/test_*.py",
+    "**/selftest_*.py",
+    "**/__pycache__/**",
+    "**/README.md",
+    "desktop/**",
+    "distribution/client/product_rpc.py",
+    "oc_app/bootstrap/project_tree_cutover.py",
+    "oc_app/hosts/cli/project_tree_cutover.py",
+    "deployment/product_sources.py",
+    "deployment/native/build_bundle.py"
+  ],
+  "payload_forbidden_import_roots": [
+    "desktop"
+  ],
+  "payload_forbidden_terms": {
+    "oc-app": [
+      "hermes",
+      "openviking"
+    ],
+    "native": [
+      "openviking"
+    ]
+  },
+  "forbidden_dependencies": [
+    "hermes",
+    "hermes-agent",
+    "hermes-ai",
+    "skillopt",
+    "skillopt-sleep"
+  ],
+  "dedicated_identifiers": [
+    "resident-hermes",
+    "information-hermes",
+    "notebook-hermes",
+    "team-hermes",
+    "hermes-cron",
+    "hermes-hub",
+    "provider.hermes.home",
+    "provider-hermes"
+  ],
+  "bundle_signatures": [
+    "/api/assistant/turns",
+    "/api/notebook-assistant/turns",
+    "hermes-cron",
+    "information-hermes",
+    "resident-provider://hermes"
+  ]
 }
