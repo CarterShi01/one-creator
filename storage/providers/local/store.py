@@ -14,7 +14,13 @@ from pathlib import Path
 from typing import Any, Mapping
 
 from storage.adapters.filesystem import DirectoryBoundary, normalize_relative_path
-from storage.files import FileConflict, FileTooLarge, FileStore, rename_noreplace_at
+from storage.files import (FileConflict, FileTooLarge, FileStore as PosixFileStore,
+                           rename_noreplace_at)
+
+if os.name == "nt":
+    from storage.providers.local.windows_files import WindowsFileStore as FileStore
+else:
+    FileStore = PosixFileStore
 
 MAX_FILE_BYTES = 8 * 1024 * 1024
 _MAX_SEARCH_NODES = 10_000
@@ -146,7 +152,7 @@ class LocalContentStore:
         current = self.stat(source, hash_content=expected_etag is not None)
         if expected_etag is not None and current.get("etag") != expected_etag:
             raise FileConflict("file revision mismatch")
-        if current["kind"] == "file":
+        if current["kind"] == "file" or os.name == "nt":
             return self._files.move(source, target, expected_etag=expected_etag)
         full_source, full_target = self._full(source), self._full(target)
         boundary = DirectoryBoundary(self.config.root)
@@ -181,6 +187,9 @@ class LocalContentStore:
             raise FileTooLarge("local content delete exceeds 9999 children")
         for child in children:
             self.delete(child["path"], recursive=True)
+        if os.name == "nt":
+            self._files.delete(relative)
+            return
         full = self._full(relative)
         boundary = DirectoryBoundary(self.config.root)
         with self.locked():
