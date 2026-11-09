@@ -1,4 +1,4 @@
-"""Small agent-facing surface over Kanboard-authoritative Project work."""
+"""Small agent-facing surface over Work-authoritative Project work."""
 
 from contexture import Role, Tool
 
@@ -20,7 +20,7 @@ class ListTasks(Tool):
 
 class GetTask(Tool):
     def __init__(self) -> None:
-        super().__init__(name="get-task", description="Read one Kanboard-authoritative Task.", read_only=True)
+        super().__init__(name="get-task", description="Read one Work-authoritative Task.", read_only=True)
 
     async def invoke(self, project: str, task_id: str) -> dict:
         return services(self).work_api.get_task(project, task_id)
@@ -84,7 +84,7 @@ class UpdateTask(Tool):
 
 class MoveTask(Tool):
     def __init__(self) -> None:
-        super().__init__(name="move-task", description="Move a Task to a native Kanboard lifecycle column.")
+        super().__init__(name="move-task", description="Move a Task to a lifecycle column.")
 
     async def invoke(self, project: str, task_id: str, status: str,
                      expected_revision: str | None = None) -> dict:
@@ -155,7 +155,7 @@ class WorkRole(Role):
             name="work",
             description="Manage Tasks, status, dependencies, plans and attempts; not Project direction or identity.",
             instructions=(
-                "Kanboard is the Task, lifecycle and dependency authority. Ready is derived from "
+                "OC Work is the Task, lifecycle and dependency authority. Ready is derived from "
                 "completed dependencies; do not create parallel lifecycle or dependency state. "
                 "A complete affair is one Root Task plus its transitive dependency closure; derive "
                 "that Root as the unique final sink and never persist separate membership. "

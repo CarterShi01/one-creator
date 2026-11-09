@@ -1,4 +1,4 @@
-"""One Task's execution projection across Kanboard, Prefect and Omnigent."""
+"""One Task's execution projection across OC Work, Prefect and Omnigent."""
 
 from __future__ import annotations
 
@@ -302,7 +302,7 @@ class TaskExecutionApplication:
             source_results={
                 "omnigent": {"state": "accepted", "result": result},
                 "prefect": {"state": "pending_reconcile" if automatic else "not_applicable"},
-                "kanboard": {"state": "unchanged"},
+                "work": {"state": "unchanged"},
             },
             next_step=(
                 "wait for reconciler to resume Prefect and Task, then re-read owner truth"
@@ -499,7 +499,7 @@ class TaskExecutionApplication:
         return self._receipt(
             site, "retry", "accepted",
             source_results={
-                "kanboard": {"state": "applied", "result": result},
+                "work": {"state": "applied", "result": result},
                 "prefect": {"state": "pending_dispatch"},
                 "omnigent": {"state": "unchanged"},
             },

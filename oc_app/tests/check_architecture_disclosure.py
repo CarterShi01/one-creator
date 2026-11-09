@@ -76,7 +76,7 @@ async def check() -> None:
     session = await first.server().surface.api.open(
         "one-creator-system/hand-management/hands-control"
     )
-    assert [card["name"] for card in work["tools"]] == ["authority-kanboard"]
+    assert [card["name"] for card in work["tools"]] == ["authority-oc-work"]
     assert [card["name"] for card in automation["tools"]] == ["provider-prefect"]
     assert [card["name"] for card in session["tools"]] == ["provider-omnigent"]
     assert "single business dependency DAG" in work["instructions"]

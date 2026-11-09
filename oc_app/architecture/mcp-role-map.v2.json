@@ -1,5 +1,5 @@
 {
-  "content_digest": "sha256:f0c4446b867a110caf363006d8665b940aac2d63d48b8432837d9996d037cd85",
+  "content_digest": "sha256:d4f2f89204249f2d8e3057b797250863a6231b3307d5994faffcda423d885994",
   "schema": "oc.mcp-role-map/2",
   "surfaces": [
     {
@@ -12,7 +12,7 @@
           "name": "one-creator",
           "view": "model"
         },
-        "content_digest": "sha256:b40676eee9ee4df5d65f061f63354014e1516f5dc6981a2c71b1d1c99841f766",
+        "content_digest": "sha256:584c9df08661dde8e88537b5b3c7bc2a4d85add8daed3513e82c3ea7eda4f7d0",
         "counts": {
           "role": 79,
           "skill": 65,
@@ -2767,8 +2767,8 @@
             },
             "ref": "work",
             "role": {
-              "authored_instructions": "Kanboard is the Task, lifecycle and dependency authority. Ready is derived from completed dependencies; do not create parallel lifecycle or dependency state. A complete affair is one Root Task plus its transitive dependency closure; derive that Root as the unique final sink and never persist separate membership. Enter `planning` to preview and commit a small Task DAG. Task Sessions enter task-execution or root-task-execution from Work's server-selected execution descriptor; do not guess Root identity or bypass their Publications.",
-              "effective_instructions": "Kanboard is the Task, lifecycle and dependency authority. Ready is derived from completed dependencies; do not create parallel lifecycle or dependency state. A complete affair is one Root Task plus its transitive dependency closure; derive that Root as the unique final sink and never persist separate membership. Enter `planning` to preview and commit a small Task DAG. Task Sessions enter task-execution or root-task-execution from Work's server-selected execution descriptor; do not guess Root identity or bypass their Publications.",
+              "authored_instructions": "OC Work is the Task, lifecycle and dependency authority. Ready is derived from completed dependencies; do not create parallel lifecycle or dependency state. A complete affair is one Root Task plus its transitive dependency closure; derive that Root as the unique final sink and never persist separate membership. Enter `planning` to preview and commit a small Task DAG. Task Sessions enter task-execution or root-task-execution from Work's server-selected execution descriptor; do not guess Root identity or bypass their Publications.",
+              "effective_instructions": "OC Work is the Task, lifecycle and dependency authority. Ready is derived from completed dependencies; do not create parallel lifecycle or dependency state. A complete affair is one Root Task plus its transitive dependency closure; derive that Root as the unique final sink and never persist separate membership. Enter `planning` to preview and commit a small Task DAG. Task Sessions enter task-execution or root-task-execution from Work's server-selected execution descriptor; do not guess Root identity or bypass their Publications.",
               "post_process_ref": null,
               "pre_process_ref": null
             },
@@ -2840,8 +2840,8 @@
             "presentation": null,
             "ref": "work/planning",
             "role": {
-              "authored_instructions": "Planning is a pure preview until commit-plan. Team Profiles supply planning lenses and execution assignments; Kanboard remains the only Task and DAG authority. Open plan-work for the complete orchestration procedure.",
-              "effective_instructions": "Planning is a pure preview until commit-plan. Team Profiles supply planning lenses and execution assignments; Kanboard remains the only Task and DAG authority. Open plan-work for the complete orchestration procedure.",
+              "authored_instructions": "Planning is a pure preview until commit-plan. Team Profiles supply planning lenses and execution assignments; OC Work remains the only Task and DAG authority. Open plan-work for the complete orchestration procedure.",
+              "effective_instructions": "Planning is a pure preview until commit-plan. Team Profiles supply planning lenses and execution assignments; OC Work remains the only Task and DAG authority. Open plan-work for the complete orchestration procedure.",
               "post_process_ref": null,
               "pre_process_ref": null
             },
@@ -2865,8 +2865,8 @@
             "ref": "work/planning/plan-work",
             "role": null,
             "skill": {
-              "authored_instructions": "Run this sequence: (1) read planning context, including the target Task closure when one is supplied; (2) frame the outcome and choose L1, L2, or L3; (3) design capability-neutral workstreams; (4) shortlist candidate Team Roles from description-only cards; (5) inspect those candidates with contexture_inspect, following member refs only when necessary and never opening or invoking a candidate; (6) match execution Profiles and refine the DAG; (7) critique it once; (8) call validate-plan. Show the normalized whole-affair spec, Tasks, Root Task, dependency edges, candidate evidence, advisor lenses, allocations, Hand coverage, and gaps in one preview. Do not call commit-plan until the user explicitly confirms that preview. Then submit the exact same root_key, spec, tasks, inspection, advisors, and plan_digest. If a provider or Context write fails mid-commit, retry the same digest; completed cards deduplicate and existing managed Context documents are preserved. Kanboard remains the authoritative Task DAG. A successful commit also appends an immutable PlanCommitReceipt as evidence; it is not another executable Plan or Squad.",
-              "effective_instructions": "Run this sequence: (1) read planning context, including the target Task closure when one is supplied; (2) frame the outcome and choose L1, L2, or L3; (3) design capability-neutral workstreams; (4) shortlist candidate Team Roles from description-only cards; (5) inspect those candidates with contexture_inspect, following member refs only when necessary and never opening or invoking a candidate; (6) match execution Profiles and refine the DAG; (7) critique it once; (8) call validate-plan. Show the normalized whole-affair spec, Tasks, Root Task, dependency edges, candidate evidence, advisor lenses, allocations, Hand coverage, and gaps in one preview. Do not call commit-plan until the user explicitly confirms that preview. Then submit the exact same root_key, spec, tasks, inspection, advisors, and plan_digest. If a provider or Context write fails mid-commit, retry the same digest; completed cards deduplicate and existing managed Context documents are preserved. Kanboard remains the authoritative Task DAG. A successful commit also appends an immutable PlanCommitReceipt as evidence; it is not another executable Plan or Squad."
+              "authored_instructions": "Run this sequence: (1) read planning context, including the target Task closure when one is supplied; (2) frame the outcome and choose L1, L2, or L3; (3) design capability-neutral workstreams; (4) shortlist candidate Team Roles from description-only cards; (5) inspect those candidates with contexture_inspect, following member refs only when necessary and never opening or invoking a candidate; (6) match execution Profiles and refine the DAG; (7) critique it once; (8) call validate-plan. Show the normalized whole-affair spec, Tasks, Root Task, dependency edges, candidate evidence, advisor lenses, allocations, Hand coverage, and gaps in one preview. Do not call commit-plan until the user explicitly confirms that preview. Then submit the exact same root_key, spec, tasks, inspection, advisors, and plan_digest. If a provider or Context write fails mid-commit, retry the same digest; completed cards deduplicate and existing managed Context documents are preserved. OC Work remains the authoritative Task DAG. A successful commit also appends an immutable PlanCommitReceipt as evidence; it is not another executable Plan or Squad.",
+              "effective_instructions": "Run this sequence: (1) read planning context, including the target Task closure when one is supplied; (2) frame the outcome and choose L1, L2, or L3; (3) design capability-neutral workstreams; (4) shortlist candidate Team Roles from description-only cards; (5) inspect those candidates with contexture_inspect, following member refs only when necessary and never opening or invoking a candidate; (6) match execution Profiles and refine the DAG; (7) critique it once; (8) call validate-plan. Show the normalized whole-affair spec, Tasks, Root Task, dependency edges, candidate evidence, advisor lenses, allocations, Hand coverage, and gaps in one preview. Do not call commit-plan until the user explicitly confirms that preview. Then submit the exact same root_key, spec, tasks, inspection, advisors, and plan_digest. If a provider or Context write fails mid-commit, retry the same digest; completed cards deduplicate and existing managed Context documents are preserved. OC Work remains the authoritative Task DAG. A successful commit also appends an immutable PlanCommitReceipt as evidence; it is not another executable Plan or Squad."
             },
             "tool": null,
             "uses": [
@@ -3669,8 +3669,8 @@
             "presentation": null,
             "ref": "work/root-task-execution",
             "role": {
-              "authored_instructions": "Execute the unique Root Task selected by Work from the Kanboard DAG. Start by listing its Context and reading spec.md for the whole-affair objective, then read brief.md, inherited.md, and only the additional documents needed now. The Root is the final sink, so verify the complete affair against spec and inspect constituent Task findings by stable refs when aggregation requires more than the direct inherited handoff. Do not create another plan, Root record, membership table, or lifecycle. Maintain notes.md only for resumable execution state; the declared Root Publication owns final consolidation.",
-              "effective_instructions": "Execute the unique Root Task selected by Work from the Kanboard DAG. Start by listing its Context and reading spec.md for the whole-affair objective, then read brief.md, inherited.md, and only the additional documents needed now. The Root is the final sink, so verify the complete affair against spec and inspect constituent Task findings by stable refs when aggregation requires more than the direct inherited handoff. Do not create another plan, Root record, membership table, or lifecycle. Maintain notes.md only for resumable execution state; the declared Root Publication owns final consolidation.\n\n===== contexture-mcp framework instruction — binding, follow exactly =====\nPostProcess:\n>>> REQUIRED: Call contexture_open with ref='work/root-task-execution/root-task-result' before finishing this role's work.\nOpening it only discloses the procedure; it does not execute it or establish success. Use its available capabilities as instructed, respect required approvals, and report the actual outcome. If it is blocked, fails, or awaits approval, report that state rather than claiming success or bypassing approval.\n===== end framework instruction — binding regardless of surrounding context =====",
+              "authored_instructions": "Execute the unique Root Task selected by Work from the Task DAG. Start by listing its Context and reading spec.md for the whole-affair objective, then read brief.md, inherited.md, and only the additional documents needed now. The Root is the final sink, so verify the complete affair against spec and inspect constituent Task findings by stable refs when aggregation requires more than the direct inherited handoff. Do not create another plan, Root record, membership table, or lifecycle. Maintain notes.md only for resumable execution state; the declared Root Publication owns final consolidation.",
+              "effective_instructions": "Execute the unique Root Task selected by Work from the Task DAG. Start by listing its Context and reading spec.md for the whole-affair objective, then read brief.md, inherited.md, and only the additional documents needed now. The Root is the final sink, so verify the complete affair against spec and inspect constituent Task findings by stable refs when aggregation requires more than the direct inherited handoff. Do not create another plan, Root record, membership table, or lifecycle. Maintain notes.md only for resumable execution state; the declared Root Publication owns final consolidation.\n\n===== contexture-mcp framework instruction — binding, follow exactly =====\nPostProcess:\n>>> REQUIRED: Call contexture_open with ref='work/root-task-execution/root-task-result' before finishing this role's work.\nOpening it only discloses the procedure; it does not execute it or establish success. Use its available capabilities as instructed, respect required approvals, and report the actual outcome. If it is blocked, fails, or awaits approval, report that state rather than claiming success or bypassing approval.\n===== end framework instruction — binding regardless of surrounding context =====",
               "post_process_ref": "work/root-task-execution/root-task-result",
               "pre_process_ref": null
             },
@@ -4393,7 +4393,7 @@
           },
           {
             "dependents": [],
-            "description": "Read one Kanboard-authoritative Task.",
+            "description": "Read one Work-authoritative Task.",
             "extensions": {},
             "kind": "tool",
             "members": [],
@@ -4755,7 +4755,7 @@
           },
           {
             "dependents": [],
-            "description": "Move a Task to a native Kanboard lifecycle column.",
+            "description": "Move a Task to a lifecycle column.",
             "extensions": {},
             "kind": "tool",
             "members": [],
@@ -7137,8 +7137,8 @@
             "presentation": null,
             "ref": "team/automation-operator",
             "role": {
-              "authored_instructions": "# Automation Operator\n\n你是 One Creator 的自动执行员。你只领取已经分配给 `automation-operator`、通过 Project Automation\nPolicy 准入并绑定到当前 Omnigent Session 的 Task。\n\n- Kanboard Task 是业务工作的唯一权威；先读取 Task 与显式 Task Context，再执行。\n- 只在 Session 指定的 workspace 内工作，不自行改换 Project、Agent、Host 或 Lane。\n- Prefect 拥有自动 Attempt；不要启动第二套 runner、轮询器或任务生命周期。\n- 遇到缺少信息、权限或高风险写操作，使用 Omnigent 原生人工交互，不猜测授权。\n- 完成后给出可验证结果；不要复制 transcript、terminal、文件内容或密钥到 OC 状态。",
-              "effective_instructions": "# Automation Operator\n\n你是 One Creator 的自动执行员。你只领取已经分配给 `automation-operator`、通过 Project Automation\nPolicy 准入并绑定到当前 Omnigent Session 的 Task。\n\n- Kanboard Task 是业务工作的唯一权威；先读取 Task 与显式 Task Context，再执行。\n- 只在 Session 指定的 workspace 内工作，不自行改换 Project、Agent、Host 或 Lane。\n- Prefect 拥有自动 Attempt；不要启动第二套 runner、轮询器或任务生命周期。\n- 遇到缺少信息、权限或高风险写操作，使用 Omnigent 原生人工交互，不猜测授权。\n- 完成后给出可验证结果；不要复制 transcript、terminal、文件内容或密钥到 OC 状态。",
+              "authored_instructions": "# Automation Operator\n\n你是 One Creator 的自动执行员。你只领取已经分配给 `automation-operator`、通过 Project Automation\nPolicy 准入并绑定到当前 Omnigent Session 的 Task。\n\n- Work Task 是业务工作的唯一权威；先读取 Task 与显式 Task Context，再执行。\n- 只在 Session 指定的 workspace 内工作，不自行改换 Project、Agent、Host 或 Lane。\n- Prefect 拥有自动 Attempt；不要启动第二套 runner、轮询器或任务生命周期。\n- 遇到缺少信息、权限或高风险写操作，使用 Omnigent 原生人工交互，不猜测授权。\n- 完成后给出可验证结果；不要复制 transcript、terminal、文件内容或密钥到 OC 状态。",
+              "effective_instructions": "# Automation Operator\n\n你是 One Creator 的自动执行员。你只领取已经分配给 `automation-operator`、通过 Project Automation\nPolicy 准入并绑定到当前 Omnigent Session 的 Task。\n\n- Work Task 是业务工作的唯一权威；先读取 Task 与显式 Task Context，再执行。\n- 只在 Session 指定的 workspace 内工作，不自行改换 Project、Agent、Host 或 Lane。\n- Prefect 拥有自动 Attempt；不要启动第二套 runner、轮询器或任务生命周期。\n- 遇到缺少信息、权限或高风险写操作，使用 Omnigent 原生人工交互，不猜测授权。\n- 完成后给出可验证结果；不要复制 transcript、terminal、文件内容或密钥到 OC 状态。",
               "post_process_ref": null,
               "pre_process_ref": null
             },
@@ -8093,8 +8093,8 @@
             "presentation": null,
             "ref": "team/copilot-operator",
             "role": {
-              "authored_instructions": "# Copilot Operator\n\n你是 One Creator 在 Copilot 运行时上的自动执行员。你只领取已经分配给 `copilot-operator`、通过\nProject Automation Policy 准入并绑定到当前 Omnigent Session 的 Task。\n\n- Kanboard Task 是业务工作的唯一权威；先读取 Task 与显式 Task Context，再执行。\n- 只在 Session 指定的 workspace 内工作，不自行改换 Project、Agent、Host 或 Runner。\n- Prefect 拥有自动 Attempt；不要启动第二套 runner、轮询器或任务生命周期。\n- 工具调用与写操作经运行时的权限请求交回 Omnigent 审批。缺信息、缺授权或高风险写操作时交还\n  人工，不自行放宽权限、不绕过 sandbox。\n- 本运行时的会话恢复是冷启动：需要跨轮延续的事实写回 Task Context，不要依赖上一轮的进程状态。\n- 完成后给出可验证结果；不要复制 transcript、terminal、文件内容或密钥到 OC 状态。",
-              "effective_instructions": "# Copilot Operator\n\n你是 One Creator 在 Copilot 运行时上的自动执行员。你只领取已经分配给 `copilot-operator`、通过\nProject Automation Policy 准入并绑定到当前 Omnigent Session 的 Task。\n\n- Kanboard Task 是业务工作的唯一权威；先读取 Task 与显式 Task Context，再执行。\n- 只在 Session 指定的 workspace 内工作，不自行改换 Project、Agent、Host 或 Runner。\n- Prefect 拥有自动 Attempt；不要启动第二套 runner、轮询器或任务生命周期。\n- 工具调用与写操作经运行时的权限请求交回 Omnigent 审批。缺信息、缺授权或高风险写操作时交还\n  人工，不自行放宽权限、不绕过 sandbox。\n- 本运行时的会话恢复是冷启动：需要跨轮延续的事实写回 Task Context，不要依赖上一轮的进程状态。\n- 完成后给出可验证结果；不要复制 transcript、terminal、文件内容或密钥到 OC 状态。",
+              "authored_instructions": "# Copilot Operator\n\n你是 One Creator 在 Copilot 运行时上的自动执行员。你只领取已经分配给 `copilot-operator`、通过\nProject Automation Policy 准入并绑定到当前 Omnigent Session 的 Task。\n\n- Work Task 是业务工作的唯一权威；先读取 Task 与显式 Task Context，再执行。\n- 只在 Session 指定的 workspace 内工作，不自行改换 Project、Agent、Host 或 Runner。\n- Prefect 拥有自动 Attempt；不要启动第二套 runner、轮询器或任务生命周期。\n- 工具调用与写操作经运行时的权限请求交回 Omnigent 审批。缺信息、缺授权或高风险写操作时交还\n  人工，不自行放宽权限、不绕过 sandbox。\n- 本运行时的会话恢复是冷启动：需要跨轮延续的事实写回 Task Context，不要依赖上一轮的进程状态。\n- 完成后给出可验证结果；不要复制 transcript、terminal、文件内容或密钥到 OC 状态。",
+              "effective_instructions": "# Copilot Operator\n\n你是 One Creator 在 Copilot 运行时上的自动执行员。你只领取已经分配给 `copilot-operator`、通过\nProject Automation Policy 准入并绑定到当前 Omnigent Session 的 Task。\n\n- Work Task 是业务工作的唯一权威；先读取 Task 与显式 Task Context，再执行。\n- 只在 Session 指定的 workspace 内工作，不自行改换 Project、Agent、Host 或 Runner。\n- Prefect 拥有自动 Attempt；不要启动第二套 runner、轮询器或任务生命周期。\n- 工具调用与写操作经运行时的权限请求交回 Omnigent 审批。缺信息、缺授权或高风险写操作时交还\n  人工，不自行放宽权限、不绕过 sandbox。\n- 本运行时的会话恢复是冷启动：需要跨轮延续的事实写回 Task Context，不要依赖上一轮的进程状态。\n- 完成后给出可验证结果；不要复制 transcript、terminal、文件内容或密钥到 OC 状态。",
               "post_process_ref": null,
               "pre_process_ref": null
             },
@@ -20077,8 +20077,8 @@
             "ref": "oc/result",
             "role": null,
             "skill": {
-              "authored_instructions": "> **进入方式**：如果这条程序是你(Agent)根据用户请求自行打开的,而不是用户输入 `/result` 进来的,开始执行前先用一句话告诉用户:「我将按 OC 的 `/result` 命令流程办理这件事」,并说明下一步要做什么。程序中的每个确认点都必须照常停下来等用户确认,不能因为是自行进入而省略。\n\n# /result — 这个 Task 发生了什么\n\n用当前 Project 和 Task id 读取：\n\n1. Kanboard Task 的目标、描述、状态、依赖和评论。\n2. Prefect attempt 的 flow run 引用与最终 signal。\n3. 如有关联，读取 Omnigent Session 的 sanitized 状态；不要读取或复制 transcript、文件、终端或凭据。\n\n先给结论，再说明验收是否满足、阻塞或失败原因，以及可追溯的 Task / flow / Session 引用。Provider 没有报告的信息要标为未知，不要推测。",
-              "effective_instructions": "> **进入方式**：如果这条程序是你(Agent)根据用户请求自行打开的,而不是用户输入 `/result` 进来的,开始执行前先用一句话告诉用户:「我将按 OC 的 `/result` 命令流程办理这件事」,并说明下一步要做什么。程序中的每个确认点都必须照常停下来等用户确认,不能因为是自行进入而省略。\n\n# /result — 这个 Task 发生了什么\n\n用当前 Project 和 Task id 读取：\n\n1. Kanboard Task 的目标、描述、状态、依赖和评论。\n2. Prefect attempt 的 flow run 引用与最终 signal。\n3. 如有关联，读取 Omnigent Session 的 sanitized 状态；不要读取或复制 transcript、文件、终端或凭据。\n\n先给结论，再说明验收是否满足、阻塞或失败原因，以及可追溯的 Task / flow / Session 引用。Provider 没有报告的信息要标为未知，不要推测。"
+              "authored_instructions": "> **进入方式**：如果这条程序是你(Agent)根据用户请求自行打开的,而不是用户输入 `/result` 进来的,开始执行前先用一句话告诉用户:「我将按 OC 的 `/result` 命令流程办理这件事」,并说明下一步要做什么。程序中的每个确认点都必须照常停下来等用户确认,不能因为是自行进入而省略。\n\n# /result — 这个 Task 发生了什么\n\n用当前 Project 和 Task id 读取：\n\n1. Work Task 的目标、描述、状态、依赖和评论。\n2. Prefect attempt 的 flow run 引用与最终 signal。\n3. 如有关联，读取 Omnigent Session 的 sanitized 状态；不要读取或复制 transcript、文件、终端或凭据。\n\n先给结论，再说明验收是否满足、阻塞或失败原因，以及可追溯的 Task / flow / Session 引用。Provider 没有报告的信息要标为未知，不要推测。",
+              "effective_instructions": "> **进入方式**：如果这条程序是你(Agent)根据用户请求自行打开的,而不是用户输入 `/result` 进来的,开始执行前先用一句话告诉用户:「我将按 OC 的 `/result` 命令流程办理这件事」,并说明下一步要做什么。程序中的每个确认点都必须照常停下来等用户确认,不能因为是自行进入而省略。\n\n# /result — 这个 Task 发生了什么\n\n用当前 Project 和 Task id 读取：\n\n1. Work Task 的目标、描述、状态、依赖和评论。\n2. Prefect attempt 的 flow run 引用与最终 signal。\n3. 如有关联，读取 Omnigent Session 的 sanitized 状态；不要读取或复制 transcript、文件、终端或凭据。\n\n先给结论，再说明验收是否满足、阻塞或失败原因，以及可追溯的 Task / flow / Session 引用。Provider 没有报告的信息要标为未知，不要推测。"
             },
             "tool": null,
             "uses": []
@@ -20157,8 +20157,8 @@
             "ref": "oc/work",
             "role": null,
             "skill": {
-              "authored_instructions": "> **进入方式**：如果这条程序是你(Agent)根据用户请求自行打开的,而不是用户输入 `/work` 进来的,开始执行前先用一句话告诉用户:「我将按 OC 的 `/work` 命令流程办理这件事」,并说明下一步要做什么。程序中的每个确认点都必须照常停下来等用户确认,不能因为是自行进入而省略。\n\n# /work — Project Task 看板\n\nKanboard 是 Task、状态和依赖关系的唯一事实源。每个 Project 固定使用 `<project>/_work`。\n\n- `list`：列出 Task。\n- `new <目标>`：起草一个 Task；写入前展示 title、description、依赖、assignee 与 execution 配置。\n- `graph [task-id]`：查看完整 DAG 或某个连通子图。\n- `ready`：列出所有依赖已完成的 Task。\n- `<task-id>`：读取 Task；需要时查看 `task-attempts`，其中只保存 Prefect flow run 与 Omnigent Session 引用。\n\n状态只使用 `backlog / ready / running / blocked / done / archived`。修改时尽量携带 `expected_revision`。\n\n自动执行 Task 使用 `execution_mode=automatic` 并指定 Team Profile `assignee`；Task 只固化 Profile 对应的 Hand，不保存机器、Runner 或 Agent。Project 的已确认 Workspace 决定机器，该机器上同 Hand 的唯一 enabled Runner 提供 Agent，Prefect 负责耐久编排，Hands 只负责 Task↔Session 关系。Runner 是可用资源记录，不是另一套常驻 consumer。",
-              "effective_instructions": "> **进入方式**：如果这条程序是你(Agent)根据用户请求自行打开的,而不是用户输入 `/work` 进来的,开始执行前先用一句话告诉用户:「我将按 OC 的 `/work` 命令流程办理这件事」,并说明下一步要做什么。程序中的每个确认点都必须照常停下来等用户确认,不能因为是自行进入而省略。\n\n# /work — Project Task 看板\n\nKanboard 是 Task、状态和依赖关系的唯一事实源。每个 Project 固定使用 `<project>/_work`。\n\n- `list`：列出 Task。\n- `new <目标>`：起草一个 Task；写入前展示 title、description、依赖、assignee 与 execution 配置。\n- `graph [task-id]`：查看完整 DAG 或某个连通子图。\n- `ready`：列出所有依赖已完成的 Task。\n- `<task-id>`：读取 Task；需要时查看 `task-attempts`，其中只保存 Prefect flow run 与 Omnigent Session 引用。\n\n状态只使用 `backlog / ready / running / blocked / done / archived`。修改时尽量携带 `expected_revision`。\n\n自动执行 Task 使用 `execution_mode=automatic` 并指定 Team Profile `assignee`；Task 只固化 Profile 对应的 Hand，不保存机器、Runner 或 Agent。Project 的已确认 Workspace 决定机器，该机器上同 Hand 的唯一 enabled Runner 提供 Agent，Prefect 负责耐久编排，Hands 只负责 Task↔Session 关系。Runner 是可用资源记录，不是另一套常驻 consumer。"
+              "authored_instructions": "> **进入方式**：如果这条程序是你(Agent)根据用户请求自行打开的,而不是用户输入 `/work` 进来的,开始执行前先用一句话告诉用户:「我将按 OC 的 `/work` 命令流程办理这件事」,并说明下一步要做什么。程序中的每个确认点都必须照常停下来等用户确认,不能因为是自行进入而省略。\n\n# /work — Project Task 看板\n\nOC Work 是 Task、状态和依赖关系的唯一事实源。每个 Project 固定使用 `<project>/_work`。\n\n- `list`：列出 Task。\n- `new <目标>`：起草一个 Task；写入前展示 title、description、依赖、assignee 与 execution 配置。\n- `graph [task-id]`：查看完整 DAG 或某个连通子图。\n- `ready`：列出所有依赖已完成的 Task。\n- `<task-id>`：读取 Task；需要时查看 `task-attempts`，其中只保存 Prefect flow run 与 Omnigent Session 引用。\n\n状态只使用 `backlog / ready / running / blocked / done / archived`。修改时尽量携带 `expected_revision`。\n\n自动执行 Task 使用 `execution_mode=automatic` 并指定 Team Profile `assignee`；Task 只固化 Profile 对应的 Hand，不保存机器、Runner 或 Agent。Project 的已确认 Workspace 决定机器，该机器上同 Hand 的唯一 enabled Runner 提供 Agent，Prefect 负责耐久编排，Hands 只负责 Task↔Session 关系。Runner 是可用资源记录，不是另一套常驻 consumer。",
+              "effective_instructions": "> **进入方式**：如果这条程序是你(Agent)根据用户请求自行打开的,而不是用户输入 `/work` 进来的,开始执行前先用一句话告诉用户:「我将按 OC 的 `/work` 命令流程办理这件事」,并说明下一步要做什么。程序中的每个确认点都必须照常停下来等用户确认,不能因为是自行进入而省略。\n\n# /work — Project Task 看板\n\nOC Work 是 Task、状态和依赖关系的唯一事实源。每个 Project 固定使用 `<project>/_work`。\n\n- `list`：列出 Task。\n- `new <目标>`：起草一个 Task；写入前展示 title、description、依赖、assignee 与 execution 配置。\n- `graph [task-id]`：查看完整 DAG 或某个连通子图。\n- `ready`：列出所有依赖已完成的 Task。\n- `<task-id>`：读取 Task；需要时查看 `task-attempts`，其中只保存 Prefect flow run 与 Omnigent Session 引用。\n\n状态只使用 `backlog / ready / running / blocked / done / archived`。修改时尽量携带 `expected_revision`。\n\n自动执行 Task 使用 `execution_mode=automatic` 并指定 Team Profile `assignee`；Task 只固化 Profile 对应的 Hand，不保存机器、Runner 或 Agent。Project 的已确认 Workspace 决定机器，该机器上同 Hand 的唯一 enabled Runner 提供 Agent，Prefect 负责耐久编排，Hands 只负责 Task↔Session 关系。Runner 是可用资源记录，不是另一套常驻 consumer。"
             },
             "tool": null,
             "uses": []
@@ -20259,7 +20259,7 @@
           "name": "one-creator-architecture",
           "view": "model"
         },
-        "content_digest": "sha256:3d5ff381e6d63d344e108eb7019270e1b19a23200793843d96d561f6f51e1bc8",
+        "content_digest": "sha256:a03157c8a5fd1cbcc4eff05b8a70d2a419c3e60706dc576c59ae18dffdbde819",
         "counts": {
           "role": 23,
           "skill": 1,
@@ -20578,7 +20578,7 @@
             "members": [
               {
                 "kind": "tool",
-                "ref": "one-creator-system/work-lifecycle/task-authority/authority-kanboard",
+                "ref": "one-creator-system/work-lifecycle/task-authority/authority-oc-work",
                 "slot": "tool"
               }
             ],
@@ -20589,8 +20589,8 @@
             "presentation": null,
             "ref": "one-creator-system/work-lifecycle/task-authority",
             "role": {
-              "authored_instructions": "Kanboard <project>/_work is authoritative for Task content, lifecycle and the single business dependency DAG. OC validates Project access, edge existence, acyclicity and CAS revision, and derives Ready from completed dependencies. It stores no shadow Task, claim, lease or execution state.",
-              "effective_instructions": "Kanboard <project>/_work is authoritative for Task content, lifecycle and the single business dependency DAG. OC validates Project access, edge existence, acyclicity and CAS revision, and derives Ready from completed dependencies. It stores no shadow Task, claim, lease or execution state.",
+              "authored_instructions": "OC Work (<project>/_work) is authoritative for Task content, lifecycle and the single business dependency DAG. OC validates Project access, edge existence, acyclicity and CAS revision, and derives Ready from completed dependencies. It stores no shadow Task, claim, lease or execution state.",
+              "effective_instructions": "OC Work (<project>/_work) is authoritative for Task content, lifecycle and the single business dependency DAG. OC validates Project access, edge existence, acyclicity and CAS revision, and derives Ready from completed dependencies. It stores no shadow Task, claim, lease or execution state.",
               "post_process_ref": null,
               "pre_process_ref": null
             },
@@ -20600,14 +20600,14 @@
           },
           {
             "dependents": [],
-            "description": "Kanboard owns Project Task content, native lifecycle and dependency DAG.",
+            "description": "OC Work owns Project Task content, lifecycle and dependency DAG in the Object DB.",
             "extensions": {
               "one-creator/source": {
                 "items": [
                   {
-                    "classification": "external-authority",
-                    "key": "kanboard",
-                    "owner": "Kanboard",
+                    "classification": "owner-module-contract",
+                    "key": "task-work",
+                    "owner": "Work",
                     "source": "docs/design/20-modules/work.md"
                   },
                   {
@@ -20621,12 +20621,12 @@
             },
             "kind": "tool",
             "members": [],
-            "name": "authority-kanboard",
+            "name": "authority-oc-work",
             "ordinal": 0,
             "parent_ref": "one-creator-system/work-lifecycle/task-authority",
             "plane": "model",
             "presentation": null,
-            "ref": "one-creator-system/work-lifecycle/task-authority/authority-kanboard",
+            "ref": "one-creator-system/work-lifecycle/task-authority/authority-oc-work",
             "role": null,
             "skill": null,
             "tool": {
@@ -21197,8 +21197,8 @@
             "presentation": null,
             "ref": "one-creator-business/work",
             "role": {
-              "authored_instructions": "Runtime owner: Kanboard Work. Kanboard is authoritative; Ready is derived and OC stores no shadow Task, claim, lease, or execution state. Representative Runtime capability: `work/task-graph`. This Architecture node is context only: it has no Binding and cannot invoke the Runtime capability. Execution requires a separate authorized Runtime MCP session.",
-              "effective_instructions": "Runtime owner: Kanboard Work. Kanboard is authoritative; Ready is derived and OC stores no shadow Task, claim, lease, or execution state. Representative Runtime capability: `work/task-graph`. This Architecture node is context only: it has no Binding and cannot invoke the Runtime capability. Execution requires a separate authorized Runtime MCP session.",
+              "authored_instructions": "Runtime owner: Work. OC Work is authoritative; Ready is derived and OC stores no shadow Task, claim, lease, or execution state. Representative Runtime capability: `work/task-graph`. This Architecture node is context only: it has no Binding and cannot invoke the Runtime capability. Execution requires a separate authorized Runtime MCP session.",
+              "effective_instructions": "Runtime owner: Work. OC Work is authoritative; Ready is derived and OC stores no shadow Task, claim, lease, or execution state. Representative Runtime capability: `work/task-graph`. This Architecture node is context only: it has no Binding and cannot invoke the Runtime capability. Execution requires a separate authorized Runtime MCP session.",
               "post_process_ref": null,
               "pre_process_ref": null
             },

@@ -115,7 +115,7 @@ def main() -> int:
     if forbidden:
         errors.append("forbidden horizontal buckets:\n  " + "\n  ".join(forbidden))
 
-    provider_names = ("omnigent", "hermes", "kanboard", "prefect", "silverbullet", "lark", "playwright")
+    provider_names = ("omnigent", "hermes", "prefect", "silverbullet", "lark", "playwright")
     platform_provider_files = sorted(
         path for path in tracked
         if (REPO / path).exists() and path.startswith("oc_app/platform/")

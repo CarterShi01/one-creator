@@ -17,7 +17,7 @@ oc:
 
 用当前 Project 和 Task id 读取：
 
-1. Kanboard Task 的目标、描述、状态、依赖和评论。
+1. Work Task 的目标、描述、状态、依赖和评论。
 2. Prefect attempt 的 flow run 引用与最终 signal。
 3. 如有关联，读取 Omnigent Session 的 sanitized 状态；不要读取或复制 transcript、文件、终端或凭据。
 

@@ -178,7 +178,7 @@ class PlanWork(Skill):
                 "confirms that preview. Then submit the exact same root_key, spec, tasks, inspection, advisors, and plan_digest. "
                 "If a provider or Context write fails mid-commit, retry the same digest; completed "
                 "cards deduplicate and existing managed Context documents are preserved. "
-                "Kanboard remains the authoritative Task DAG. A successful commit also appends an "
+                "OC Work remains the authoritative Task DAG. A successful commit also appends an "
                 "immutable PlanCommitReceipt as evidence; it is not another executable Plan or Squad."
             ),
             uses=(
@@ -200,7 +200,7 @@ class PlanningRole(Role):
             description="Inspect Team candidates, preview, and idempotently commit an allocated Task DAG.",
             instructions=(
                 "Planning is a pure preview until commit-plan. Team Profiles supply planning lenses "
-                "and execution assignments; Kanboard remains the only Task and DAG authority. Open "
+                "and execution assignments; OC Work remains the only Task and DAG authority. Open "
                 "plan-work for the complete orchestration procedure."
             ),
             skills=[

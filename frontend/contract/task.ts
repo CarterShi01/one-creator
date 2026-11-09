@@ -1,4 +1,4 @@
-/** Kanboard-authoritative Project Task surface. */
+/** Work-authoritative Project Task surface. */
 
 export const TASK_STATUS = [
   "todo", "ready", "running", "blocked", "done", "archived",

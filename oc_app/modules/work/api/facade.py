@@ -1,4 +1,4 @@
-"""Public contract for the project-scoped Kanboard work surface."""
+"""Public contract for the project-scoped Work surface."""
 
 from typing import Protocol
 

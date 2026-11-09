@@ -17,7 +17,7 @@ from oc_app.modules.project.adapters import (
 from oc_app.modules.project.application import ProjectWorkspaceActor, ProjectWorkspaceApplication
 from oc_app.modules.team.adapters import JsonDraftRepository
 from oc_app.modules.team.application import TeamActor, TeamApplication
-from oc_app.modules.work.adapters import ObjectDbPlanReceiptRepository, work_store
+from oc_app.modules.work.adapters import ObjectDbPlanReceiptRepository, ObjectDbWorkStore
 from oc_app.modules.work.application import WorkActor, WorkApplication
 from oc_app.modules.project.adapters.task_context_storage import ContentTaskContextStorage
 from oc_app.modules.account.adapters import users as account_users
@@ -174,7 +174,7 @@ def build_automation_application(*, object_db_path: str | Path | None = None,
         row.project for row in policies.policies() if row.enabled
     )
     work = WorkApplication(
-        work_store(factory),
+        ObjectDbWorkStore(factory=factory),
         actor=lambda: WorkActor(
             principal_id=principal, founder=True,
             allowed_projects=visible_projects(),

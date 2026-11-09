@@ -1,4 +1,4 @@
-"""Parent-native Journal/SQL proof; Kanboard, content and Session I/O are simulated."""
+"""Parent-native Journal/SQL proof; Work, content and Session I/O are simulated."""
 
 import json
 import sqlite3

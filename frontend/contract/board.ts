@@ -1,11 +1,11 @@
-/** Shared presentation types for Kanboard Tasks and scheduled jobs. */
+/** Shared presentation types for Work Tasks and scheduled jobs. */
 
 export const BOARD_CARD_STATUS = [
   "todo", "ready", "running", "blocked", "done", "archived", "unknown",
 ] as const;
 export type BoardCardStatus = (typeof BOARD_CARD_STATUS)[number];
 
-/** Kanboard owns four physical columns; Ready is a dependency-derived view. */
+/** Work has four lifecycle states; Ready is a dependency-derived view. */
 export const BOARD_COLUMNS = ["todo", "ready", "running", "blocked", "done"] as const;
 export type BoardColumn = (typeof BOARD_COLUMNS)[number];
 

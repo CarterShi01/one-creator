@@ -1,4 +1,4 @@
-"""Start or attach Omnigent Sessions from a Kanboard-authoritative Task."""
+"""Start or attach Omnigent Sessions from a Work-authoritative Task."""
 
 from __future__ import annotations
 

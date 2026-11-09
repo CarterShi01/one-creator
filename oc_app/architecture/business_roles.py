@@ -46,9 +46,9 @@ BUSINESS_DOMAINS = (
     ),
     BusinessDomainSpec(
         "work",
-        "Kanboard Work",
+        "Work",
         "Own Project Tasks, their lifecycle, and the single business dependency DAG.",
-        "Kanboard is authoritative; Ready is derived and OC stores no shadow Task, claim, lease, or execution state.",
+        "OC Work is authoritative; Ready is derived and OC stores no shadow Task, claim, lease, or execution state.",
         "work/task-graph",
     ),
     BusinessDomainSpec(

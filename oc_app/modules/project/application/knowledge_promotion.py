@@ -112,7 +112,7 @@ class ProjectKnowledgeApplication:
             raise ValueError("unknown knowledge promotion state")
         selected_task = str(task_id or "").strip()
         if selected_task and not selected_task.isdigit():
-            raise ValueError("task_id must be a Kanboard integer id")
+            raise ValueError("task_id must be an integer Task id")
         rows, next_cursor = self.repository.list(
             slug, state=selected_state, task_id=selected_task,
             cursor=str(cursor or ""), limit=limit,

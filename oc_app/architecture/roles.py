@@ -103,16 +103,16 @@ class TaskAuthority(Role):
             name="task-authority",
             description="Own Project Task lifecycle and dependency semantics without a shadow business graph.",
             instructions=(
-                "Kanboard <project>/_work is authoritative for Task content, lifecycle "
+                "OC Work (<project>/_work) is authoritative for Task content, lifecycle "
                 "and the single business dependency DAG. OC validates Project access, "
                 "edge existence, acyclicity and CAS revision, and derives Ready from "
                 "completed dependencies. It stores no shadow Task, claim, lease or "
                 "execution state."
             ),
             tools=[StructuralFact(
-                name="authority-kanboard",
+                name="authority-oc-work",
                 description=(
-                    "Kanboard owns Project Task content, native lifecycle and dependency DAG."
+                    "OC Work owns Project Task content, lifecycle and dependency DAG in the Object DB."
                 ),
             )],
         )

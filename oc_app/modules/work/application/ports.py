@@ -1,4 +1,4 @@
-"""Persistence port for Kanboard-native project work."""
+"""Persistence port for project work."""
 
 from typing import Protocol
 

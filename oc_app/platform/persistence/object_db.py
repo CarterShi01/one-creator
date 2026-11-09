@@ -228,7 +228,7 @@ CREATE INDEX IF NOT EXISTS ix_task_session_task
 """
 
 # Prefect owns run lifecycle, retry and scheduling.  This table is only the
-# cross-system identity join needed to navigate from one Kanboard Task to its
+# cross-system identity join needed to navigate from one Work Task to its
 # Prefect run and Omnigent Session; it intentionally has no copied run state.
 AUTOMATION_ATTEMPT_SCHEMA_SQL = """
 CREATE TABLE IF NOT EXISTS automation_attempt_binding (

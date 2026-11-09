@@ -70,13 +70,6 @@ CONTRACTS = (
         ("hands/capabilities", "hands/task-sessions", "hands/task-session-get"),
     ),
     SourceContract(
-        "kanboard",
-        "Kanboard",
-        "external-authority",
-        "docs/design/20-modules/work.md",
-        ("work/task-graph",),
-    ),
-    SourceContract(
         "prefect",
         "Prefect",
         "runtime-provider",
@@ -155,8 +148,8 @@ NODE_SOURCE_KEYS = {
     "one-creator-system/work-lifecycle/task-authority": (
         "task-work", "task-work-decision",
     ),
-    "one-creator-system/work-lifecycle/task-authority/authority-kanboard": (
-        "kanboard", "task-work-decision",
+    "one-creator-system/work-lifecycle/task-authority/authority-oc-work": (
+        "task-work", "task-work-decision",
     ),
     "one-creator-system/work-lifecycle/task-automation": (
         "task-work", "task-work-decision",

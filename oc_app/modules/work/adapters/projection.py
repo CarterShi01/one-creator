@@ -1,9 +1,7 @@
 """The one Task document shape every Work persistence adapter returns.
 
-Adapters differ only in where columns, metadata and links live; the projected
-Task (status vocabulary, allocation fallback, execution flags, references) is
-defined once here so the Object DB store and the Kanboard adapter can never
-drift apart.
+The projected Task (status vocabulary, allocation fallback, execution flags,
+references) is defined once here, apart from where its rows are stored.
 """
 
 from __future__ import annotations

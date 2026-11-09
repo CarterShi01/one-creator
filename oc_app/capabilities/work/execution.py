@@ -1,4 +1,4 @@
-"""Task execution Roles selected from Kanboard DAG membership."""
+"""Task execution Roles selected from Task DAG membership."""
 
 from contexture import PostProcess, Role
 
@@ -36,7 +36,7 @@ class RootTaskExecutionRole(TaskExecutionRole):
             name="root-task-execution",
             description="Execute and consolidate the unique Root Task of one affair.",
             instructions=(
-                "Execute the unique Root Task selected by Work from the Kanboard DAG. Start by "
+                "Execute the unique Root Task selected by Work from the Task DAG. Start by "
                 "listing its Context and reading spec.md for the whole-affair objective, then "
                 "read brief.md, inherited.md, and only the additional documents needed now. "
                 "The Root is the final sink, so verify the complete affair against spec and "

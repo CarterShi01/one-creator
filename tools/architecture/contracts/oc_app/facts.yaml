@@ -57,14 +57,14 @@ facts:
     recovery: resume the same run from operation receipts; raw Provider transcript and upload body are never recovery state
   - fact: project-task-and-dependency-dag
     owner_module: work
-    authority_kind: external-authority
-    authority_location: Kanboard project://<project>/_work
-    writer: work application through Kanboard adapter
+    authority_kind: oc-authority
+    authority_location: storage://oc.object-db#work_task (board <project>/_work)
+    writer: work application through the Object DB WorkStore
     readers: [automation, task-sessions, cockpit-read-models]
     transaction: one native Task mutation or dependency replacement
     cas/idempotency: Task revision CAS and caller idempotency key
     projection: Task list, detail, Ready set and dependency graph
-    recovery: Kanboard backup and graph validation
+    recovery: Instance backup (Object DB) and graph validation
   - fact: task-context-execution-documents
     owner_module: project
     authority_kind: oc-authority
@@ -74,7 +74,7 @@ facts:
     transaction: one atomic Markdown document write; inherited document deterministically recompiled before Session activation
     cas/idempotency: document etag plus stable Task Context ref; managed spec/brief/inherited deny Agent overwrite
     projection: Project Resource and Task execution detail
-    recovery: durable Git history plus recompilation from Kanboard direct dependencies
+    recovery: durable Git history plus recompilation from direct Task dependencies
   - fact: project-knowledge-promotion
     owner_module: project
     authority_kind: oc-authority-with-external-application

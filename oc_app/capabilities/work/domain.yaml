@@ -1,10 +1,10 @@
 schema_version: 1
 domain: work
 title: Work
-summary: Project-scoped Kanboard Tasks; each complete affair is a native dependency DAG whose unique sink is the Root Task.
+summary: Project-scoped Work Tasks; each complete affair is a native dependency DAG whose unique sink is the Root Task.
 truth:
-  kind: provider
-  owner: kanboard
+  kind: sqlite-store
+  owner: work
   paths: [oc_app/modules/work/**/*.py, oc_app/capabilities/work/**/*.py]
 resources:
   read:
@@ -12,9 +12,9 @@ resources:
   - {name: task, uriTemplate: 'kanban://{project}/_work/{task}', visibility: scoped, status: implemented}
   - {name: task-context, uriTemplate: 'project://{project}/work/tasks/{task}/context/{path}', visibility: scoped, storage: 'content://projects/{project}/work/tasks/{task}/context', status: implemented}
 mutations:
-- {name: commit-task-plan, kind: batch-create-rooted-task-dag, writes: [provider://kanboard, 'content://projects/{project}/work/tasks'], approval: explicit-preview-confirmation, exposure: child-role, implemented_by: oc_app/modules/work/application/service.py, validate_after: ['uv run python -m oc_app.tests.check_work_planning'], status: implemented}
-- {name: create-task, kind: create, writes: [provider://kanboard], approval: project-authorized, exposure: tool, implemented_by: oc_app/modules/work/application/service.py, validate_after: ['uv run python -m oc_app.tests.check_work'], status: implemented}
-- {name: update-task, kind: update, writes: [provider://kanboard], approval: project-authorized, exposure: tool, implemented_by: oc_app/modules/work/application/service.py, validate_after: ['uv run python -m oc_app.tests.check_work'], status: implemented}
-- {name: dependency, kind: update-dag, writes: [provider://kanboard], approval: project-authorized, exposure: tool, implemented_by: oc_app/modules/work/domain/graph.py, validate_after: ['uv run python -m oc_app.tests.check_work'], status: implemented}
+- {name: commit-task-plan, kind: batch-create-rooted-task-dag, writes: [storage://oc.object-db#work_task, 'content://projects/{project}/work/tasks'], approval: explicit-preview-confirmation, exposure: child-role, implemented_by: oc_app/modules/work/application/service.py, validate_after: ['uv run python -m oc_app.tests.check_work_planning'], status: implemented}
+- {name: create-task, kind: create, writes: [storage://oc.object-db#work_task], approval: project-authorized, exposure: tool, implemented_by: oc_app/modules/work/application/service.py, validate_after: ['uv run python -m oc_app.tests.check_work'], status: implemented}
+- {name: update-task, kind: update, writes: [storage://oc.object-db#work_task], approval: project-authorized, exposure: tool, implemented_by: oc_app/modules/work/application/service.py, validate_after: ['uv run python -m oc_app.tests.check_work'], status: implemented}
+- {name: dependency, kind: update-dag, writes: [storage://oc.object-db#work_task], approval: project-authorized, exposure: tool, implemented_by: oc_app/modules/work/domain/graph.py, validate_after: ['uv run python -m oc_app.tests.check_work'], status: implemented}
 - {name: task-context-write, kind: write-context-document, writes: ['content://projects/{project}/work/tasks/{task}/context'], approval: project-authorized, exposure: child-role, implemented_by: oc_app/modules/project/adapters/task_context_storage.py, validate_after: ['uv run python -m oc_app.tests.check_work_context'], status: implemented}
-- {name: task-context-inheritance, kind: compile-direct-dependency-findings, reads: [provider://kanboard, 'content://projects/{project}/work/tasks'], writes: ['content://projects/{project}/work/tasks'], approval: system-derived, exposure: session-start, implemented_by: oc_app/modules/work/application/service.py, validate_after: ['uv run python -m oc_app.tests.check_work_context', 'uv run python -m oc_app.tests.check_task_sessions'], status: implemented}
+- {name: task-context-inheritance, kind: compile-direct-dependency-findings, reads: [storage://oc.object-db#work_task, 'content://projects/{project}/work/tasks'], writes: ['content://projects/{project}/work/tasks'], approval: system-derived, exposure: session-start, implemented_by: oc_app/modules/work/application/service.py, validate_after: ['uv run python -m oc_app.tests.check_work_context', 'uv run python -m oc_app.tests.check_task_sessions'], status: implemented}

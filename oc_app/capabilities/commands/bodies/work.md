@@ -23,7 +23,7 @@ oc:
 
 # /work — Project Task 看板
 
-Kanboard 是 Task、状态和依赖关系的唯一事实源。每个 Project 固定使用 `<project>/_work`。
+OC Work 是 Task、状态和依赖关系的唯一事实源。每个 Project 固定使用 `<project>/_work`。
 
 - `list`：列出 Task。
 - `new <目标>`：起草一个 Task；写入前展示 title、description、依赖、assignee 与 execution 配置。

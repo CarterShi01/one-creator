@@ -1,8 +1,8 @@
-"""Prefect deployments for automatic Kanboard Tasks.
+"""Prefect deployments for automatic Work Tasks.
 
 The dispatcher sees only derived-ready automatic Tasks.  One flow run owns
 one Task turn, Omnigent owns the Session, and all Task lifecycle writes go
-straight back to Kanboard. Task Context is read progressively by the Agent.
+straight back to the Task. Task Context is read progressively by the Agent.
 """
 
 from __future__ import annotations
@@ -121,7 +121,7 @@ def reconcile_control_transitions(repository, client) -> dict:
                 # before cancellation.  A cancelling/cancelled Prefect run is
                 # authoritative proof that the stop leg landed, so finish the
                 # durable blocked marker; the normal operator-stop reconciler
-                # will repair Kanboard and Omnigent afterwards.
+                # will repair the Task and Omnigent afterwards.
                 if state_type in {"CANCELLING", "CANCELLED"}:
                     controlled = repository.update_control(
                         attempt, mode="human_control",
@@ -458,7 +458,7 @@ def reconcile_human_waits() -> dict:
             _messages(app).resolve_waiting(observed)
             resumed += 1
     # Reconcile only the newest Attempt for each Task.  Older Attempts are
-    # history, not independent actionable work; querying Kanboard once per
+    # history, not independent actionable work; querying Work once per
     # historical row made this maintenance flow both misleading and slow.
     recent_attempts = repository.recent(limit=200)
     stale_waiting_resolved = _messages(app).resolve_stale_waiting(
@@ -523,7 +523,7 @@ def deployments(*, projects: tuple[str, ...] | None = None, interval: int = 15,
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description="Prefect automation for OC Kanboard Tasks")
+    parser = argparse.ArgumentParser(description="Prefect automation for OC Work Tasks")
     parser.add_argument("command", choices=("serve", "deploy", "dispatch", "health"))
     parser.add_argument("--projects", default=None, help="comma-separated Project slugs")
     parser.add_argument("--interval", type=int, default=15)

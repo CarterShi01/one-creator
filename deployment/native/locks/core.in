@@ -1,4 +1,4 @@
-# Native Personal "core" environment: OC App, the Prefect server and the
+# The "core" environment of the OC runtime: OC App, the Prefect server and the
 # product automation worker share one interpreter and this closure.
 #
 # Every direct requirement is exact.  ``core.lock`` is generated with
@@ -6,7 +6,20 @@
 #     deployment/native/locks/core.in -o deployment/native/locks/core.lock
 # and is the only input the bundle builder installs.  Contexture is copied
 # from the reviewed vendored source, never resolved from an index.
--r ../../server/requirements.in
+anyio==4.14.2
+cryptography==50.0.0
+httpx2==2.12.0
+jsonschema==4.26.0
+# Contexture 2.x runtime closure (managed graph: JCS digests, compiled schema
+# validation, persistent history). Keep aligned with vendor/contexture/pyproject.toml.
+jsonschema-rs==0.60.3
+mcp==2.1.1
+mcp-types==2.1.1
+pydantic==2.13.4
+PyYAML==6.0.3
+rfc8785==0.1.4
+rpds-py==2026.9.1
+uvicorn==0.52.4
 prefect==3.8.3
 fastapi==0.139.0
 sqlalchemy==2.0.52

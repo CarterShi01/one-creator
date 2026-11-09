@@ -1,4 +1,4 @@
-"""Framework-neutral orchestration of one automatic Kanboard Task attempt."""
+"""Framework-neutral orchestration of one automatic Work Task attempt."""
 
 from __future__ import annotations
 
@@ -49,7 +49,7 @@ class AutomationOutcomeReporter(Protocol):
 
 @dataclass(slots=True)
 class TaskAutomationApplication:
-    """Coordinates references; Kanboard, Omnigent and Prefect retain state."""
+    """Coordinates references; OC Work, Omnigent and Prefect retain state."""
 
     work: WorkAPI
     task_sessions: TaskSessionApplication
@@ -487,7 +487,7 @@ class TaskAutomationApplication:
         return decide_task_completion(view)
 
     def attempts(self, project: str, task_id: str, *, limit: int = 100) -> dict:
-        # Authorize and validate against the Kanboard authority first.
+        # Authorize and validate against the Work authority first.
         task = self.work.get_task(project, task_id)
         return self.attempts_for_authorized_task(task, limit=limit)
 
@@ -590,7 +590,7 @@ class TaskAutomationApplication:
     def stop(self, attempt_id: str, expected_revision: int, *,
              expected_task_revision: str | None = None,
              reason: str = "Stopped by operator") -> dict:
-        """Cancel Prefect before marking the Kanboard Task blocked.
+        """Cancel Prefect before marking the Task blocked.
 
         The caller still stops the live Omnigent Session separately.  These are
         independent authorities, so a failed cancellation never leaves a Task
@@ -633,7 +633,7 @@ class TaskAutomationApplication:
             if attempt.control_mode == "automation_control" else attempt
         )
         # Prefect is now terminal.  Persist that coordination fact before
-        # touching Kanboard so the reconciler can deterministically finish a
+        # touching the Task so the reconciler can deterministically finish a
         # partial stop instead of allowing the dispatcher to revive the work.
         updated = self.repository.update_outcome(
             controlled.attempt_id, outcome="blocked", reason=str(reason)[:1000],
@@ -715,7 +715,7 @@ class TaskAutomationApplication:
               expected_task_revision: str, *, reason: str = "Retry requested by operator") -> dict:
         """Return one latest blocked automatic Task to dispatcher admission.
 
-        Retry never resumes a failed Flow.  It moves the Kanboard authority to
+        Retry never resumes a failed Flow.  It moves the Work authority to
         ``todo``; the normal dispatcher then creates a new Attempt and Session
         while the blocked Attempt remains immutable history.
         """

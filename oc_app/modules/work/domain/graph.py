@@ -1,4 +1,4 @@
-"""DAG invariants and read projections over native Kanboard Task links."""
+"""DAG invariants and read projections over native Task links."""
 
 from __future__ import annotations
 
@@ -62,7 +62,7 @@ def ready_ids(tasks: list[dict]) -> set[str]:
 def dag_membership(tasks: list[dict]) -> dict[str, dict]:
     """Derive every Task's terminal Root(s) from dependency links.
 
-    A Root Task is a native Kanboard Task with no downstream dependant. A
+    A Root Task is a native Task with no downstream dependant. A
     healthy planned affair gives every member exactly one reachable Root. A
     legacy or manually edited Task can still fan out to several Roots; that
     ambiguity is exposed instead of being hidden behind ownership metadata.

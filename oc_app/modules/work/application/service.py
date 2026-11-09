@@ -1,4 +1,4 @@
-"""Project-scoped Task and DAG use cases with Kanboard as the only authority."""
+"""Project-scoped Task and DAG use cases with OC Work as the only authority."""
 
 from __future__ import annotations
 
@@ -147,7 +147,7 @@ class WorkApplication:
 
         The human-facing board defaults to Root Tasks: one card is one complete
         affair.  Internal attention projections may explicitly request every
-        execution Task without creating a second Kanboard authority.
+        execution Task without creating a second Task authority.
         """
         selected_status = str(status or "").strip().lower()
         if selected_status not in {"todo", "ready", "running", "blocked", "done"}:
@@ -194,7 +194,7 @@ class WorkApplication:
                      cursor: str | None = None, limit: int = 30) -> dict:
         """Page Root Tasks, including archived affairs, for Resource browsing.
 
-        Kanboard remains the lifecycle authority. This projection only helps a
+        OC Work remains the lifecycle authority. This projection only helps a
         person find Task-scoped Markdown inside the owning Project.
         """
         slug = self._project(project)
@@ -806,7 +806,7 @@ class WorkApplication:
                 "context_ref": context.get("ref"),
             })
 
-        # Kanboard has no cross-Task transaction. Build the complete native DAG
+        # Task creation is one transaction per Task. Build the complete native DAG
         # and every brief first, then publish automatic Tasks from the Root
         # backwards. Sources become dispatchable only after the batch exists.
         receipts_by_key = {row["key"]: row for row in receipts}
@@ -1475,7 +1475,7 @@ class WorkApplication:
     def _task_id(value: object) -> str:
         task_id = str(value or "").strip()
         if not task_id or not task_id.isdigit():
-            raise ValueError("task_id must be a Kanboard integer id")
+            raise ValueError("task_id must be an integer Task id")
         return task_id
 
     def _require_task(self, project: str, task_id: str) -> dict:
@@ -1569,7 +1569,7 @@ class WorkApplication:
 
         This is a short-lived read-through optimization, not an authority: every
         mutation clears it and the next window re-derives membership from
-        Kanboard links.
+        Task links.
         """
         now = monotonic()
         with self._board_cache_lock:

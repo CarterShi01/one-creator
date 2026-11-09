@@ -47,7 +47,7 @@ def registered_schemas():
 
 
 def work_tasks_schema_contribution():
-    """The Object DB Work authority (native replacement of Kanboard)."""
+    """The Object DB Work authority (Tasks, dependencies, comments)."""
     from storage.api import Migration
     from oc_app.modules.work.adapters.objectdb_store import WORK_TASKS_SCHEMA_SQL
     return Migration("work.tasks.v1", "work.tasks", 1, WORK_TASKS_SCHEMA_SQL, (), baseline=False)

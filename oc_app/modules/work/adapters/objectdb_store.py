@@ -1,12 +1,10 @@
 """Object DB Work authority: Tasks, dependencies and comments in OC's SQLite.
 
-This replaces the external Kanboard service for a native Instance.  It keeps
-Kanboard's observable contract (the :class:`WorkStore` port and the shared
-Task projection): global integer Task ids, an "is blocked by" dependency set,
-archive-not-delete, author-attributed comments, and a ``revision`` token that
-is both an optimistic-concurrency guard and a recency order.  Revisions come
-from one Instance-wide logical clock so sorting by revision still means
-"most recently changed first", exactly as Kanboard's modification time did.
+The :class:`WorkStore` port over OC's own database: global integer Task ids,
+a "depends on" set per Task, archive-not-delete, author-attributed comments,
+and a ``revision`` token that is both an optimistic-concurrency guard and a
+recency order.  Revisions come from one Instance-wide logical clock, so
+sorting by revision means "most recently changed first".
 """
 
 from __future__ import annotations
@@ -296,47 +294,6 @@ class ObjectDbWorkStore(SQLiteRepository):
             "body": row["body"],
             "created_at": row["created_at"],
         } for row in rows]
-
-    # ------------------------------------------------------------ import
-    def import_task(self, *, project: str, task_id: int, title: str, description: str,
-                    status: str, active: bool, revision: int, metadata: dict,
-                    dependencies: list[int], comments: list[dict]) -> bool:
-        """Insert one Task with its original id (Kanboard migration only)."""
-        values = owned_metadata(metadata)
-        with self._write() as connection:
-            if connection.execute("SELECT 1 FROM work_task WHERE task_id=?",
-                                  (task_id,)).fetchone() is not None:
-                return False
-            connection.execute(
-                "INSERT OR IGNORE INTO work_board(project, created_at) VALUES(?, ?)",
-                (project, _now()),
-            )
-            now = _now()
-            connection.execute(
-                "INSERT INTO work_task(task_id, project, title, description, status, active, "
-                "revision, idempotency_key, metadata, created_at, updated_at) "
-                "VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-                (task_id, project, title, description, status, 1 if active else 0, revision,
-                 values.get("oc_idempotency_key") or None, json.dumps(values, sort_keys=True),
-                 now, now),
-            )
-            for comment in comments:
-                connection.execute(
-                    "INSERT INTO work_task_comment(task_id, author, body, created_at) "
-                    "VALUES(?, ?, ?, ?)",
-                    (task_id, comment.get("author"), str(comment.get("body") or ""),
-                     comment.get("created_at") or now),
-                )
-        return True
-
-    def import_dependencies(self, task_id: int, dependencies: list[int]) -> None:
-        with self._write() as connection:
-            connection.executemany(
-                "INSERT OR IGNORE INTO work_task_dependency(task_id, depends_on) VALUES(?, ?)",
-                [(task_id, dependency) for dependency in dependencies
-                 if connection.execute("SELECT 1 FROM work_task WHERE task_id=?",
-                                       (dependency,)).fetchone() is not None],
-            )
 
 
 __all__ = ["ObjectDbWorkStore", "WORK_TASKS_SCHEMA_SQL"]

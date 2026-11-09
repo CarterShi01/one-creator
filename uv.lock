@@ -1304,15 +1304,6 @@ wheels = [
 ]
 
 [[package]]
-name = "kanboard"
-version = "1.1.8"
-source = { registry = "https://pypi.org/simple" }
-sdist = { url = "https://files.pythonhosted.org/packages/d8/de/0a31e6533512071c54cf37c346fe11e97b0cd85ce9451ce4f5803bfb6a25/kanboard-1.1.8.tar.gz", hash = "sha256:a26e00c7e9e7cb034840fc8505946f4834ff10721da5eae5225cc3b00ce3c7bb", size = 7700, upload-time = "2026-03-25T03:37:09.125Z" }
-wheels = [
-    { url = "https://files.pythonhosted.org/packages/06/83/7e0207d00effaf988cc6ff4ed06cb46c27524a52a7bbec3710b50dfd9462/kanboard-1.1.8-py3-none-any.whl", hash = "sha256:0208db86424488876a2eda51f8aed01fa9df3470e900efd7f2a9b9d578742858", size = 6642, upload-time = "2026-03-25T03:37:07.89Z" },
-]
-
-[[package]]
 name = "mako"
 version = "1.4.1"
 source = { registry = "https://pypi.org/simple" }
@@ -1710,7 +1701,6 @@ dependencies = [
     { name = "cryptography" },
     { name = "httpx2" },
     { name = "jsonschema" },
-    { name = "kanboard" },
     { name = "prefect" },
     { name = "pydantic" },
     { name = "pywebpush" },
@@ -1725,7 +1715,6 @@ requires-dist = [
     { name = "cryptography", specifier = ">=43,<51" },
     { name = "httpx2", specifier = ">=2.12,<3" },
     { name = "jsonschema", specifier = ">=4.18,<5" },
-    { name = "kanboard", specifier = "==1.1.8" },
     { name = "prefect", specifier = "==3.8.3" },
     { name = "pydantic", specifier = ">=2" },
     { name = "pywebpush", specifier = ">=2.5,<3" },

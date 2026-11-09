@@ -33,17 +33,6 @@ components:
     migration_wave: W5
     status: migrated
 
-  - id: kanboard
-    class: product-adapter
-    lifecycle_owner: oc-app/work
-    authority: Project Task, lifecycle and dependency DAG
-    consumers: [oc-app-work, task-sessions, work-automation]
-    state_custody: [storage://kanboard]
-    current_paths: [oc_app/modules/work/adapters]
-    target_paths: [oc_app/modules/work/adapters]
-    migration_wave: W8
-    status: migrated
-
   - id: silverbullet
     class: product-adapter
     lifecycle_owner: oc-app/notebook/providers/silverbullet

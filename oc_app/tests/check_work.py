@@ -143,13 +143,6 @@ def check(store=None) -> None:
         pass
     else:
         raise AssertionError("comments of a missing Task were listed")
-    from oc_app.modules.work.adapters.kanboard import _comment
-    assert _comment({"id": 7, "date_creation": 86400,
-                     "comment": "<!-- oc:author=bob -->\nline 1\nline 2"}) == {
-        "comment_id": "7", "author": "bob", "body": "line 1\nline 2",
-        "created_at": "1970-01-02T00:00:00Z",
-    }
-    assert _comment({"id": 8, "comment": "written in Kanboard"})["author"] is None
     second = app.create_task(
         "project://demo", "Execute", dependencies=[first_id],
         assignee="automation-operator", execution_mode="automatic",

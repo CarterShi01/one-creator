@@ -42,7 +42,7 @@ _ACCEPTANCE_PASS = re.compile(r"(?mi)^\s*OC-ACCEPTANCE:\s*PASS\s*$")
 def direct_handoff_sources(
     dependencies: Iterable[object], findings: dict[str, dict],
 ) -> tuple[dict, ...]:
-    """Select only non-empty findings from direct Kanboard predecessors."""
+    """Select only non-empty findings from direct predecessors."""
 
     rows: list[dict] = []
     for value in dependencies:
@@ -62,7 +62,7 @@ def direct_handoff_sources(
 
 
 def task_execution_descriptor(task: dict) -> dict:
-    """Select the one canonical execution surface from Kanboard DAG facts."""
+    """Select the one canonical execution surface from Task DAG facts."""
 
     dag = task.get("dag") if isinstance(task, dict) else None
     role = str((dag or {}).get("role") or "")

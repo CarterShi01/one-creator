@@ -1,4 +1,4 @@
-"""Read-only HTTP projection for Project Tasks and their Kanboard DAG."""
+"""Read-only HTTP projection for Project Tasks and their dependency DAG."""
 
 from dataclasses import dataclass
 from typing import Any
