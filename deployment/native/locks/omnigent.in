@@ -1,0 +1,47 @@
+# Native Personal "omnigent" environment (separate because Omnigent needs
+# mcp<2 while OC App runs mcp 2.x).  The Omnigent wheel itself is OC's
+# reviewed, patched build (distribution/.gen/releases/omnigent-runtime.tar.gz)
+# and is installed with --no-deps; this file is its runtime closure, taken
+# from the wheel's own Requires-Dist (no optional extras).  Regenerate with
+#   uv pip compile --universal --generate-hashes --python-version 3.12 \
+#     deployment/native/locks/omnigent.in -o deployment/native/locks/omnigent.lock
+omnigent-client==0.14.0
+omnigent-ui-sdk==0.14.0
+pyyaml<7,>=6.0
+json5<1,>=0.10
+openai<2.45,>=1.0
+rich<15,>=14
+prompt_toolkit<4,>=3.0
+mcp<2,>=1.0
+starlette<2,>=1.0.1
+uvicorn[standard]<1,>=0.30
+websockets<15,>=10.4
+httpx<1,>=0.27
+ftfy>=6.0
+psutil<8,>=5.9
+cel-python>=0.5
+keyring<26,>=24
+pillow<13,>=12.2
+tomlkit<1,>=0.12
+alembic<2,>=1.0
+anyio<5,>=4.0
+cachetools<7,>=5.0
+filelock>=3.0
+click<10,>=8.0
+fastapi<1,>=0.100
+pexpect<5,>=4.9; platform_system != "Windows"
+pyte<1,>=0.8; platform_system != "Windows"
+pydantic<3,>=2.0
+sqlalchemy<3,>=2.0
+zstandard<1,>=0.22
+tiktoken<1,>=0.7
+opentelemetry-api<2,>=1.20
+claude-agent-sdk>=0.1.62
+openai-agents>=0.0.17
+PyJWT[crypto]<3,>=2.8
+argon2-cffi<24,>=23.1
+packaging<26,>=23
+certifi>=2023.7
+protobuf<8,>=6
+python-dateutil<3,>=2.8
+tzdata>=2024.1; platform_system == "Windows"

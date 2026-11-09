@@ -1,0 +1,14 @@
+# Native Personal "core" environment: OC App, the Prefect server and the
+# product automation worker share one interpreter and this closure.
+#
+# Every direct requirement is exact.  ``core.lock`` is generated with
+#   uv pip compile --universal --generate-hashes --python-version 3.12 \
+#     deployment/native/locks/core.in -o deployment/native/locks/core.lock
+# and is the only input the bundle builder installs.  Contexture is copied
+# from the reviewed vendored source, never resolved from an index.
+-r ../../server/requirements.in
+prefect==3.8.3
+fastapi==0.139.0
+sqlalchemy==2.0.52
+httpx==0.28.1
+pywebpush==2.5.0

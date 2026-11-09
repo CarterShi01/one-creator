@@ -255,7 +255,7 @@ def stage(root: Path, payload: str, destination: Path, contexture_source: Path |
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--root", type=Path, required=True)
-    parser.add_argument("--payload", choices=["oc-app", "installer"], required=True)
+    parser.add_argument("--payload", choices=["oc-app", "installer", "native"], required=True)
     parser.add_argument("--destination", type=Path)
     parser.add_argument("--contexture-source", type=Path)
     args = parser.parse_args()
