@@ -53,8 +53,9 @@ export CONTEXTOCTOPUS_PUSH_REGISTRY=127.0.0.1:5500
 deployment/release-host/build-official-release.sh <approved-new-version>
 ```
 
-脚本会把 OC 四个产品镜像和 Kanboard/OpenViking 镜像全部放到
-`oc.enjoyapier.cloud/contextoctopus/...`，生成只含官网引用的 release，使用 OC 自有
+脚本会把 Edge、Panel、OC App、Omnigent、Automation 和 installer 产品镜像，
+以及 Kanboard/PostgreSQL 镜像全部放到 `oc.enjoyapier.cloud/contextoctopus/...`。
+基础版不构建或发布 OpenViking。脚本生成只含官网引用的 release，使用 OC 自有
 Ed25519 密钥签名，并对匿名 exact-digest 拉取做验证。它默认只生成本机 retained package；
 配置受限 publisher SSH 环境并显式设置 `CONTEXTOCTOPUS_PUBLISH_RELEASE_FILES=YES` 后才发布静态五文件。
 
