@@ -23,34 +23,18 @@
 
 ---
 
-## 前端改造 P8b：剩余目录迁移
+## 前端改造：新目录在发布/签名工作流中跑通一次
 
-- **状态**:⏸ 已定方向，延期 · **归属**:architect / desktop / deployment
-- **当前事实**:Panel 已删除，前端包已迁到 `frontend/`（`workspace`、`contract`、`frontend-core`、`web`、`client`）。
-  以下目录仍在原路径：顶层 `desktop/`（Electron 主进程 + Python 本机服务端管理门面）、`official/site/`（官网与账户区）、
-  `official/site/operations` 与 `deployment/official`（官方主机部署）、`deployment/server`（服务端 release）。
-- **堵点**:这些目录被客户端签名/发布、官网发布与 release host 工作流按路径引用，本机无法验证
-  （无 Docker、无图形会话、无签名环境），贸然迁移可能打断发布链。
-- **下一步**:在可运行发布/签名工作流的环境中依次迁移：`desktop/` → `frontend/client`（Electron 主进程部分）+
-  `deployment/control`（`runtime.py` 等 Python 门面）；`official/site/` → `official/site`；`official/site/operations` +
-  `deployment/official` → `deployment/official`；`deployment/server` → `deployment/server`；同步更新
-  CI 工作流、打包脚本、`distribution/` 引用与文档。
-- **验收**:客户端签名包、官网发布与服务端 release 在新路径下各跑通一次；仓库内不再有旧路径引用。
-- **引用**:[`前端改造详细设计`](briefs/contextoctopus-frontend-restructure-design.md) §2、§6 ·
-  [`前端改造实施计划`](briefs/contextoctopus-frontend-restructure-plan.md)
-
----
-
-## `action-inventory.yaml` 改为 `/v1` 路由
-
-- **状态**:📌 待做 · **归属**:frontend
-- **当前事实**:`frontend/web/migration/action-inventory.yaml` 仍按已删除的 Panel `/api/*` 路由登记动作；
-  前端现已直接调用 OC App `/v1`（整形在 `frontend/workspace/src/query/views/`）。
-- **下一步**:按设计文档附录 A 的路由去向把每条动作改写为实际 `/v1` 路径（或前端视图层组合），
-  并更新读取该清单的迁移检查与 UI contract。
-- **验收**:清单中不再出现 `/api/*`（`/api/setup` 除外）；迁移检查通过。
-- **引用**:`frontend/web/migration/action-inventory.yaml` ·
-  [`前端改造详细设计`](briefs/contextoctopus-frontend-restructure-design.md) 附录 A
+- **状态**:⏳ 待有环境的机器验证 · **归属**:desktop / deployment / operator
+- **当前事实**:目录已迁移：`frontend/client`（界面）+ `frontend/client/host`（Electron 主进程、preload、打包、原生测试），
+  Python 本机控制门面仍是顶层 `desktop/` 包（`build_runtime.py --build-root` 写入 host 的 `build/`）；`official/site`（原 `website/`，
+  含其 operations）；`deployment/official`（原 `deployment/release-host`）；`deployment/server`（原 `deployment/personal`）。
+  六条客户端发布/签名工作流、官网发布脚本与产物路径已同步修改，但本机无法运行它们。
+- **下一步**:在 CI 或构建机依次跑：`desktop-validate`（含 `npm --prefix frontend/client/host run dist` 与 UI 测试）、
+  `desktop-release-candidate`（含 `prepare-release-inputs`、签名、`verify:release-artifact`）、`public-native-acquisition-validate`
+  （确认上传产物内路径为 `frontend/client/host/test-results/public-native/…`）、官网 `npm --prefix official/site run verify` 与发布候选组装。
+- **验收**:签名安装包、官网发布候选与服务端 release 在新路径下各跑通一次。
+- **引用**:[`前端改造交付报告`](briefs/contextoctopus-frontend-restructure-delivery.md)
 
 ---
 

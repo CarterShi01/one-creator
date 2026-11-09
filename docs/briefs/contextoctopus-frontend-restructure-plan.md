@@ -1,6 +1,6 @@
 # ContextOctopus 前端改造实施计划
 
-Status: P1–P7、P8a、P9 已完成；待 owner 确认合入
+Status: P1–P9 已完成；测试与需环境的验证见交付报告；待 owner 确认合入
 
 Date: 2026-11-08
 
@@ -23,7 +23,7 @@ Date: 2026-11-08
 | P5 官方后台与官网 | 完成 | `official/identity`（18787）、`website/account` |
 | P6 部署 | 完成 | Personal 去掉 `panel`；兼容旧版已安装实例的维护、回滚、恢复 |
 | P7 删除与引用清理 | 完成 | UI 合同与系统旅程改用 `/v1` |
-| P8 目录搬迁 | 部分完成（P8a） | `cockpit/*` → `frontend/*`；`desktop/`、`website/`、`deployment/personal` 的搬迁推迟（见 TODO），原因：牵涉本机无法验证的发布/签名工作流 |
+| P8 目录搬迁 | 完成 | `cockpit/*` → `frontend/*`；Electron 主机 → `frontend/client/host`（Python 门面留在 `desktop/`）；`website/` → `official/site`；`deployment/release-host` → `deployment/official`；`deployment/personal` → `deployment/server`；发布/签名工作流已同步改路径，需在有环境的机器上跑通一次 |
 | P9 CI 与文档 | 完成 | |
 | P10 交付 | 等待 owner 确认 | 需在 CI/构建机复核：镜像构建、Electron 图形界面与打包、原生安装器、系统级 e2e 旅程 |
 
