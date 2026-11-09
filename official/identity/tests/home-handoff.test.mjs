@@ -156,3 +156,16 @@ test("opening a Cockpit always starts the Instance's own login", async () => {
     "http://127.0.0.1:8787/v1/auth/start?return_to=%2F",
   );
 });
+
+test("handoff continuation page resumes without executable inline content", async () => {
+  const { homeHandoffLoginPage } = await import("../dist/src/home/handoff-login.js");
+  const state = "s".repeat(43);
+  const nonce = "n".repeat(43);
+  const returnTo = `/api/home/identity-handoff?instance_id=private-handoff-01&state=${state}&nonce=${nonce}`;
+  const page = homeHandoffLoginPage(returnTo);
+  assert.equal(page.headers["content-security-policy"], "default-src 'none'; frame-ancestors 'none'; base-uri 'none'");
+  assert.doesNotMatch(page.body, /<script/i);
+  const target = `/api/auth/start?return_to=${encodeURIComponent(returnTo)}`;
+  assert.ok(page.body.includes(`<meta http-equiv="refresh" content="0;url=${target}">`));
+  assert.throws(() => homeHandoffLoginPage("/elsewhere"));
+});

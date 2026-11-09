@@ -1,4 +1,3 @@
-import { randomBytes } from "node:crypto";
 import { safeReturnTo } from "../identity-client.js";
 import { HomeDomainError } from "./errors.js";
 import type { OfficialIdentityHandoffService } from "./handoff.js";
@@ -36,16 +35,19 @@ export function existingHomeHandoffLogin(
 
 export function homeHandoffLoginPage(returnTo: string) {
   if (!handoffRequest(returnTo)) throw new Error("invalid handoff login continuation");
-  const nonce = randomBytes(24).toString("base64url");
   const target = `/api/auth/start?return_to=${encodeURIComponent(returnTo)}`;
+  const escapedTarget = target.replaceAll("&", "&amp;").replaceAll('"', "&quot;")
+    .replaceAll("<", "&lt;").replaceAll(">", "&gt;");
   // Commit an official-origin document before resuming: Strict cookies remain
   // withheld throughout a cross-site redirect chain, even in a shared Session.
+  // A same-origin meta refresh deliberately avoids executable inline content:
+  // the public edge may add a second strict CSP and multiple policies intersect.
   return {
     headers: {
       "content-type": "text/html; charset=utf-8", "cache-control": "no-store",
       "referrer-policy": "no-referrer",
-      "content-security-policy": `default-src 'none'; script-src 'nonce-${nonce}'; frame-ancestors 'none'; base-uri 'none'`,
+      "content-security-policy": "default-src 'none'; frame-ancestors 'none'; base-uri 'none'",
     },
-    body: `<!doctype html><meta charset="utf-8"><title>Continue to OC</title><p>Returning to your OC…</p><script nonce="${nonce}">location.replace(${JSON.stringify(target)})</script><noscript><a href="${target}">Continue to OC</a></noscript>`,
+    body: `<!doctype html><meta charset="utf-8"><meta http-equiv="refresh" content="0;url=${escapedTarget}"><title>Continue to OC</title><p>Returning to your OC…</p><a href="${escapedTarget}">Continue to OC</a>`,
   };
 }
