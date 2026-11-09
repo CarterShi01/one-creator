@@ -23,24 +23,34 @@ SOURCE_MAP_DIRECTIVE = re.compile(rb"sourceMappingURL\s*=\s*data:", re.I)
 
 
 def inspect_distributable(root: Path) -> dict:
-    """Reject debug artifacts that disclose bundled application sources."""
+    """Reject source disclosure and bytes unreadable by the service account."""
     if not root.is_dir():
         raise ProductBoundaryError(f"distributable directory does not exist: {root}")
     maps = []
     inline_maps = []
+    unreadable = []
     file_count = 0
-    for path in root.rglob("*"):
+    for path in (root, *root.rglob("*")):
+        if path.is_symlink():
+            continue
+        mode = path.stat().st_mode & 0o777
+        relative = "." if path == root else path.relative_to(root).as_posix()
+        if path.is_dir() and mode & 0o005 != 0o005:
+            unreadable.append(relative)
         if not path.is_file():
             continue
         file_count += 1
-        relative = path.relative_to(root).as_posix()
+        if mode & 0o004 != 0o004:
+            unreadable.append(relative)
         if path.suffix.lower() == ".map":
             maps.append(relative)
         elif path.suffix.lower() in {".js", ".mjs", ".cjs", ".css", ".html"}:
             if SOURCE_MAP_DIRECTIVE.search(path.read_bytes()):
                 inline_maps.append(relative)
     errors = [*(f"distributable source map: {name}" for name in maps),
-              *(f"inline distributable source map: {name}" for name in inline_maps)]
+              *(f"inline distributable source map: {name}" for name in inline_maps),
+              *(f"runtime path is unreadable by the service account: {name}"
+                for name in unreadable)]
     if errors:
         raise ProductBoundaryError("\n".join(sorted(errors)))
     return {"file_count": file_count, "source_maps": 0}

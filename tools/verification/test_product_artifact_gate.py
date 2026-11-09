@@ -11,7 +11,7 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(Path(__file__).parent))
 from deployment.product_sources import MANIFEST, ProductBoundaryError, digest, policy, select, stage, violations
-from deployment.native.build_bundle import remove_source_maps
+from deployment.native.build_bundle import make_runtime_readable, remove_source_maps
 from product_artifact_gate import check_contract, inspect_distributable, inspect_files
 
 
@@ -178,6 +178,18 @@ class ProductBoundaryTests(unittest.TestCase):
         self.assertEqual(remove_source_maps(bundle), 2)
         self.assertFalse(any(path.suffix.lower() == ".map" for path in bundle.rglob("*")))
         inspect_distributable(bundle)
+
+    def test_bundle_is_readable_by_a_dedicated_service_user(self):
+        bundle = self.root / "permission-bundle"
+        self.write("permission-bundle/product/oc_app/app.py", b"product = True\n")
+        (bundle / "product").chmod(0o700)
+        (bundle / "product/oc_app/app.py").chmod(0o600)
+        with self.assertRaisesRegex(ProductBoundaryError, "service account"):
+            inspect_distributable(bundle)
+        make_runtime_readable(bundle)
+        inspect_distributable(bundle)
+        self.assertEqual((bundle / "product").stat().st_mode & 0o005, 0o005)
+        self.assertEqual((bundle / "product/oc_app/app.py").stat().st_mode & 0o004, 0o004)
 
     def test_launcher_default(self):
         self.assertTrue(violations("distribution/cli/oc", b'OC_DEFAULT_AGENT=hermes\n', policy()))
