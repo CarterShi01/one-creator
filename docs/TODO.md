@@ -4,34 +4,38 @@
 > 规矩:一项一行块,写清 **状态 · 归属 · 堵点 · 下一步 · 引用**;做完就删(不留已完成噪音,历史在 git)。
 > 详情各归其位(ADR / runbook / design),这里只放指针 + 当前卡在哪。**不写真 IP/凭证**(见 [[dont-commit-ips-acl-to-git]])。
 
-最近更新:2026-11-08
+最近更新:2026-11-09
 
 ---
 
-## 官方 Home 切换到 official/identity 镜像
+## 官方 Home Owner 认领最终人工验收
 
-- **状态**:⏳ 部署前必须完成 · **归属**:deployment / operator
-- **当前事实**:生产官方 Home 仍运行旧 Panel 镜像；Personal 发布物已不再包含 Panel。受控发布脚本现在会独立构建、
-  发布并匿名校验 `contextoctopus/official/identity`，offer 发布必须显式传入其精确 digest，不能再从 Personal 发布物选 Home。
-- **堵点**:尚未执行生产切换及真实 WorkOS/认领/身份交接验收。
-- **下一步**:用新发布流程生成身份镜像，执行带源停机状态备份和自动回滚的 Home 切换；验证 `/api/health`、WorkOS 登录、
-  认领与身份交接，再发布无 Panel 的 Personal offer。
+- **状态**:🟡 生产切换与 WorkOS 路由已完成，等待 Founder 一次账号验证 · **归属**:founder / deployment
+- **当前事实**:官方 Home 已运行独立 `official/identity` 镜像；官网 `/account`、`/api/home`、WorkOS 登录、Personal offer
+  与无 Panel rc14 均已部署。Windows 浏览器已从 Account 进入 WorkOS 和既有 Google 账号密码页；个人中心登录入口只交接到
+  官方 identity，不再依赖旧 Panel。
+- **堵点**:Google 密码/二次验证必须由账号本人完成；现有短期 claim 已按设计过期。
+- **下一步**:Founder 在当前 Windows Chrome 完成 Google 验证；随后重新生成短期 claim，执行 `claim-status --apply`、
+  `activation-refresh --apply`，验证个人中心浏览器会话与 Workbench SSO。
 - **验收**:官方 Home 以 identity 镜像运行，私有 OC 的"打开 Workspace"经 `/v1/auth/start` 与身份交接登录成功。
+- **证据**:[`rc14 个人中心部署与 Onboarding 验收`](evidence/contextoctopus-rc14-personal-center-e2e-2026-11-09.md)
 
 ---
 
 ## 前端改造：新目录在发布/签名工作流中跑通一次
 
-- **状态**:⏳ 待有环境的机器验证 · **归属**:desktop / deployment / operator
+- **状态**:🟡 Linux/Web/Client 合同已复验，正式原生签名 lane 待提供 · **归属**:desktop / deployment / operator
 - **当前事实**:目录已迁移：`frontend/client`（界面）+ `frontend/client/host`（Electron 主进程、preload、打包、原生测试），
   Python 本机控制门面仍是顶层 `desktop/` 包（`build_runtime.py --build-root` 写入 host 的 `build/`）；`official/site`（原 `website/`，
   含其 operations）；`deployment/official`（原 `deployment/release-host`）；`deployment/server`（原 `deployment/personal`）。
-  六条客户端发布/签名工作流、官网发布脚本与产物路径已同步修改，但本机无法运行它们。
-- **下一步**:在 CI 或构建机依次跑：`desktop-validate`（含 `npm --prefix frontend/client/host run dist` 与 UI 测试）、
-  `desktop-release-candidate`（含 `prepare-release-inputs`、签名、`verify:release-artifact`）、`public-native-acquisition-validate`
-  （确认上传产物内路径为 `frontend/client/host/test-results/public-native/…`）、官网 `npm --prefix official/site run verify` 与发布候选组装。
+  当前 Linux 机器已完成 Web UI 85/85、a11y 51/51、Client UI 49/49、Client host 49/49、官网 isolated edge、
+  rc14 发布/回滚/快照及真实八服务部署。Windows VPS 没有 Authenticode 身份；Mac x64/arm64 原生 lane 尚未提供，官网三项
+  原生下载因此继续 fail closed 为 `artifact-missing`。
+- **下一步**:在三台受控原生构建机按 `docs/runbooks/oc-desktop-owned-native-release.md` 生成同一 master-bound handoff；
+  Linux 导入后执行签名产物复核、官网候选组装、public-native acquisition 与 interactive native acceptance。
 - **验收**:签名安装包、官网发布候选与服务端 release 在新路径下各跑通一次。
 - **引用**:[`前端改造交付报告`](briefs/contextoctopus-frontend-restructure-delivery.md)
+  · [`rc14 个人中心部署与 Onboarding 验收`](evidence/contextoctopus-rc14-personal-center-e2e-2026-11-09.md)
 
 ---
 
