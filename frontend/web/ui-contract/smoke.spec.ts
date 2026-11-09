@@ -632,7 +632,7 @@ test("M8 Architecture restores Role deep links and retains ancestors when a memb
   await expect(page).toHaveURL(/role_surface=runtime/);
   await page.getByRole("searchbox", { name: "搜索 Role、Skill 或 Tool" }).fill("receipt_id");
   await expect(page.getByRole("treeitem", { name: /Team.*team/ })).toBeVisible();
-  await page.getByRole("treeitem", { name: /^architect ctxg:/i }).click();
+  await page.getByRole("treeitem", { name: /^architect team\/architect/i }).click();
   await expect(page.getByRole("button", { name: /records\.read.*读取回执/ })).toBeVisible();
 });
 

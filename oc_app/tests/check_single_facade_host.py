@@ -38,7 +38,7 @@ def _get(url: str, *, token: str | None = None, host: str | None = None) -> tupl
         **({"Host": host} if host else {}),
     })
     try:
-        with urllib.request.urlopen(request, timeout=5) as response:
+        with urllib.request.urlopen(request, timeout=float(os.environ.get("OC_TEST_REQUEST_TIMEOUT", "5"))) as response:
             return int(response.status), json.loads(response.read() or b"{}")
     except urllib.error.HTTPError as error:
         raw = error.read()

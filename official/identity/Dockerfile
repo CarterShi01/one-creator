@@ -7,7 +7,9 @@
 #
 # 只服务 `/api/*`；官网静态文件（含 account.html）由官网 Nginx 直接提供。
 
-FROM node:24-alpine AS build
+ARG NODE_IMAGE=node:24-alpine@sha256:8a32c8cf649a49915a66e81e7a609223c708d0adabf288ee3f4077d765542f85
+
+FROM ${NODE_IMAGE} AS build
 WORKDIR /src
 
 COPY package.json package-lock.json ./
@@ -18,7 +20,12 @@ COPY contract ./contract
 COPY src ./src
 RUN npm run build
 
-FROM node:24-alpine
+FROM ${NODE_IMAGE}
+ARG SOURCE_REVISION=unknown
+LABEL org.opencontainers.image.title="ContextOctopus Official Identity" \
+      org.opencontainers.image.description="Official account, instance claim and identity handoff authority" \
+      org.opencontainers.image.source="https://oc.enjoyapier.cloud" \
+      org.opencontainers.image.revision="${SOURCE_REVISION}"
 WORKDIR /app
 ENV NODE_ENV=production
 

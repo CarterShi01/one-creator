@@ -124,7 +124,12 @@ from .message_integrations import (
 from storage.api import content_store_from_env
 from .storage import configure_storage
 from ..modules.information.adapters.outbox import SqliteInformationUnitOfWork
-from ..platform.invocation.principal import Caller, caller_from_current_principal
+from ..platform.invocation.principal import (
+    Caller,
+    caller_from_current_principal,
+    is_automation_team_reader,
+)
+from contexture import current_principal
 from ..platform.storage_health import StorageHealthApplication
 from .live_access import LiveAccessResolver
 from .access_administration import ProjectAccessAdministration, TenantAccessAdministration
@@ -634,7 +639,7 @@ class ApplicationServices:
             runtime_center=self.runtime_center_api, clock=self.clock,
         )
         self.plan_api = PlanAccess.from_environment()
-        self.instance_address_api = InstanceAddress.from_environment(actor=self.caller)
+        self.instance_address_api = InstanceAddress.from_environment(actor=self._human_caller)
         schedule_provider = UnavailableScheduleProvider()
         self.schedule_api = ScheduleApplication(
             schedule_provider,
@@ -871,6 +876,16 @@ class ApplicationServices:
     ) -> None:
         if not self._authorization_enforced:
             return
+        # Automation is a product-owned workload, not another user Account.
+        # Its exact verified identity may only read the managed Team
+        # declaration projection; all writes and every other OC resource keep
+        # using the normal live Authorization decision below.
+        if (
+            action == "read"
+            and resource_type == "team.declaration-governance-learning-usage"
+            and is_automation_team_reader(current_principal())
+        ):
+            return
         caller = self.caller()
         decision = self.authorization_api.decide(
             caller.principal_id,
@@ -975,6 +990,12 @@ class ApplicationServices:
         if write and project.status == "archived":
             raise PermissionError("archived Project context is read-only")
         return self.caller().principal_id
+
+    def _human_caller(self) -> Caller:
+        """The caller of a route that no product workload may use."""
+        if is_automation_team_reader(current_principal()):
+            raise PermissionError("this credential can only read the managed Team")
+        return self.caller()
 
     def caller(self) -> Caller:
         return caller_from_current_principal(

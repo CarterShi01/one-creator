@@ -115,7 +115,7 @@ independent retained path and every planned removal has an owner and rollback.
 - C7. Reject Hermes and base OpenViking in source payload, image list, Compose,
   recovery, and publication contracts.
 
-Gate C: all nine services render as one valid digest-pinned Compose project,
+Gate C: all eight services render as one valid digest-pinned Compose project,
 only Edge has ingress, and offline deployment self-tests pass.
 
 ### Phase D — one Account and Workbench admission

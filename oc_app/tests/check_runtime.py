@@ -9,8 +9,13 @@ from unittest.mock import patch
 from contexture import Principal
 from contexture.server import ServeError
 
-from oc_app.bootstrap.authentication import EnvironmentTokenVerifier, configured_auth
+from oc_app.bootstrap.authentication import (
+    AutomationTeamTokenVerifier,
+    EnvironmentTokenVerifier,
+    configured_auth,
+)
 from oc_app.hosts.service.main import options_from_environment
+from oc_app.platform.invocation.principal import caller_from_principal
 
 
 class Verifier:
@@ -61,6 +66,39 @@ def check() -> None:
         assert principal is not None and principal.subject == "founder"
         assert "founder" in principal.scopes and principal.claims["projects"] == ["alpha"]
         assert asyncio.run(verifier.verify("unknown")) is None
+
+    with patch.dict(os.environ, {"OC_AUTOMATION_TEAM_TOKEN": "workload-secret"}, clear=True):
+        verifier = AutomationTeamTokenVerifier()
+        principal = asyncio.run(verifier.verify("workload-secret"))
+        assert principal is not None and principal.subject == "automation://prefect"
+        assert principal.scopes == frozenset()
+        assert principal.claims == {
+            "credential_kind": "internal_service",
+            "service": "automation-team-read",
+            "contexture_select": ["team"],
+        }
+        caller = caller_from_principal(
+            principal,
+            access_resolver=lambda *_: (_ for _ in ()).throw(
+                AssertionError("internal Team reader must not require a second Account")
+            ),
+        )
+        assert caller.principal_id == "automation://prefect"
+        assert caller.founder is False and caller.permissions == frozenset()
+        spoofed = Principal(
+            subject="automation://prefect",
+            claims={**principal.claims, "service": "different-service"},
+        )
+        try:
+            caller_from_principal(
+                spoofed,
+                access_resolver=lambda *_: (_ for _ in ()).throw(PermissionError("denied")),
+            )
+        except PermissionError:
+            pass
+        else:
+            raise AssertionError("near-match internal workload bypassed live Account authority")
+        assert asyncio.run(verifier.verify("wrong")) is None
 
     with patch.dict(os.environ, {
         "OC_APP_TOKEN_VERIFIER": "oc_app.tests.check_runtime:MigrationCollisionVerifier",

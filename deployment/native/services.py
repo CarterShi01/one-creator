@@ -125,6 +125,10 @@ def build_services(
             "OC_TENANT_ID": placement.instance_id,
             "OC_ACCOUNT_SESSION_SECRET": secrets["OC_ACCOUNT_SESSION_SECRET"],
             "OC_IDENTITY_ASSERTION_SECRET": secrets["OC_IDENTITY_ASSERTION_SECRET"],
+            # Product-owned workload authentication, not a user Account: it can
+            # only read the managed Team projection used by Automation.
+            "OC_AUTOMATION_TEAM_TOKEN": secrets["OC_AUTOMATION_TEAM_TOKEN"],
+            "OC_APP_TOKEN_VERIFIER": "oc_app.bootstrap.authentication:AutomationTeamTokenVerifier",
             "OC_IDENTITY_ISSUER": "https://api.workos.com/",
             "OC_ACCOUNT_SESSION_TTL_SECONDS": "43200",
             # The browser only sends Secure cookies over HTTPS; a local
@@ -240,6 +244,9 @@ def build_services(
             "PREFECT_HOME": str(worker_home),
             "PREFECT_RESULTS_LOCAL_STORAGE_PATH": str(worker_home / "results"),
             "OC_AUTOMATION_CONCURRENCY": "4",
+            # The worker has no Team of its own: it reads the served one.
+            "OC_AUTOMATION_TEAM_URL": oc_internal,
+            "OC_AUTOMATION_TEAM_TOKEN": secrets["OC_AUTOMATION_TEAM_TOKEN"],
         },
     )
     if not placement.public:

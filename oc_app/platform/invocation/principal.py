@@ -15,6 +15,8 @@ from contexture import Principal, current_principal
 
 
 ACCOUNT_MANAGE = "account.manage"
+AUTOMATION_TEAM_READER_SUBJECT = "automation://prefect"
+AUTOMATION_TEAM_READER_SERVICE = "automation-team-read"
 
 
 class AccessContextView(Protocol):
@@ -56,6 +58,26 @@ class Caller:
         return self.principal_id if self.principal_id.startswith("principal://") else f"principal://{self.principal_id}"
 
 
+def is_automation_team_reader(principal: Principal | None) -> bool:
+    """Recognize the installer-owned, non-Account Team reader exactly.
+
+    This workload is authenticated by ``AutomationTeamTokenVerifier``.  The
+    strict shape prevents a normal Account, Hand, or OAuth credential from
+    entering the product-internal exception used for the managed Team feed.
+    """
+
+    if principal is None:
+        return False
+    return (
+        principal.subject == AUTOMATION_TEAM_READER_SUBJECT
+        and principal.client_id is None
+        and not principal.scopes
+        and principal.claims.get("credential_kind") == "internal_service"
+        and principal.claims.get("service") == AUTOMATION_TEAM_READER_SERVICE
+        and principal.claims.get("contexture_select") == ["team"]
+    )
+
+
 def caller_from_access_context(context: AccessContextView) -> Caller:
     """Compatibility projection from the live Authorization decision context."""
     projects = tuple(sorted(
@@ -91,6 +113,17 @@ def caller_from_principal(
     principal_id = str(principal.subject or principal.client_id or "").strip()
     if not principal_id:
         raise PermissionError("authenticated principal needs a subject or client_id")
+    if is_automation_team_reader(principal):
+        # Product workload, not a second human Account.  It receives no OC
+        # domain permission; the sole read exception is enforced at the Team
+        # tenant-resource boundary and graph routing remains Team-capped.
+        return Caller(
+            principal_id=principal_id,
+            founder=False,
+            permissions=frozenset(),
+            permission_revision=1,
+            tenant_id="personal",
+        )
     if access_resolver is not None:
         # Tenant, roles, projects, and capabilities come only from server-side
         # live authority. Client claims remain authentication metadata.
@@ -150,5 +183,5 @@ def caller_from_current_principal(*, test_principal: str | None = None,
 
 __all__ = [
     "Caller", "caller_from_access_context", "caller_from_current_principal",
-    "caller_from_principal",
+    "caller_from_principal", "is_automation_team_reader",
 ]

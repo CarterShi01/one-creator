@@ -10,10 +10,12 @@ REMOTE_SOURCE="/home/deploy/contextoctopus-unified.nginx.conf"
 DESKTOP_MAP_SOURCE="$HERE/oc-cockpit-desktop-map.conf"
 REMOTE_DESKTOP_MAP="/home/deploy/oc-cockpit-desktop-map.conf"
 
-scp \
-  "$HERE/contextoctopus.unified.nginx.conf" \
-  "$DESKTOP_MAP_SOURCE" \
-  "$DEPLOY_HOST:/home/deploy/"
+# Use the exact remote paths consumed below. The source file's local basename
+# contains a dot (`contextoctopus.unified...`), while the intentionally stable
+# remote handoff path contains a hyphen (`contextoctopus-unified...`). Copying
+# both files to only the directory would leave the old handoff file untouched.
+scp "$HERE/contextoctopus.unified.nginx.conf" "$DEPLOY_HOST:$REMOTE_SOURCE"
+scp "$DESKTOP_MAP_SOURCE" "$DEPLOY_HOST:$REMOTE_DESKTOP_MAP"
 
 ssh "$DEPLOY_HOST" \
   "ALPINE_IMAGE='$ALPINE_IMAGE' REMOTE_SOURCE='$REMOTE_SOURCE' REMOTE_DESKTOP_MAP='$REMOTE_DESKTOP_MAP' bash -s" \
@@ -109,16 +111,49 @@ rollback_on_smoke_failure() {
 }
 trap rollback_on_smoke_failure ERR
 
-homepage="$(curl --fail --silent --show-error --max-time 20 https://oc.enjoyapier.cloud/)"
-app="$(curl --fail --silent --show-error --max-time 20 https://oc.enjoyapier.cloud/account)"
-retired_native_auth="$(curl --silent --show-error --max-time 20 --output /dev/null --write-out '%{http_code} %{redirect_url}' https://oc.enjoyapier.cloud/desktop-auth)"
-deep_link="$(curl --fail --silent --show-error --max-time 20 'https://oc.enjoyapier.cloud/?v=map&kind=projects')"
+homepage=''
+app=''
+retired_native_auth=''
+deep_link=''
+privacy_status=''
 
-grep -Fq 'Keep the work.' <<<"$homepage"
-grep -Fq '<title>Account · ContextOctopus</title>' <<<"$app"
-[[ "$retired_native_auth" == "308 https://oc.enjoyapier.cloud/account" ]]
-grep -Fq 'name="oc-build-revision"' <<<"$deep_link"
-curl --fail --silent --show-error --max-time 20 https://oc.enjoyapier.cloud/privacy.html >/dev/null
+smoke_once() {
+  homepage="$(curl --fail --silent --show-error --max-time 20 https://oc.enjoyapier.cloud/)" || return 1
+  app="$(curl --fail --silent --show-error --max-time 20 https://oc.enjoyapier.cloud/account)" || return 1
+  retired_native_auth="$(curl --silent --show-error --max-time 20 --output /dev/null --write-out '%{http_code} %{redirect_url}' https://oc.enjoyapier.cloud/desktop-auth)" || return 1
+  deep_link="$(curl --fail --silent --show-error --max-time 20 'https://oc.enjoyapier.cloud/?v=map&kind=projects')" || return 1
+  privacy_status="$(curl --silent --show-error --max-time 20 --output /dev/null --write-out '%{http_code}' https://oc.enjoyapier.cloud/privacy.html)" || return 1
+
+  grep -Fq 'Keep the work.' <<<"$homepage" || return 1
+  grep -Fq '<title>Account · ContextOctopus</title>' <<<"$app" || return 1
+  [[ "$retired_native_auth" == "308 https://oc.enjoyapier.cloud/account" ]] || return 1
+  grep -Fq 'name="oc-build-revision"' <<<"$deep_link" || return 1
+  [[ "$privacy_status" == "200" ]]
+}
+
+# `nginx -s reload` returns after signalling the master process. Existing
+# workers can still serve a few connections while the new workers take over,
+# so a single immediate request can observe the exact pre-change route and
+# trigger a false rollback. Require one coherent observation of every route,
+# bounded to 30 seconds.
+smoke_passed=0
+for attempt in $(seq 1 30); do
+  if smoke_once; then
+    smoke_passed=1
+    break
+  fi
+  sleep 1
+done
+
+if [[ "$smoke_passed" -ne 1 ]]; then
+  printf 'unified entry smoke diagnostics: homepage=%s account=%s desktop_auth=%q deep_link=%s privacy=%q\n' \
+    "$(grep -Foc 'Keep the work.' <<<"$homepage")" \
+    "$(grep -Foc '<title>Account · ContextOctopus</title>' <<<"$app")" \
+    "$retired_native_auth" \
+    "$(grep -Foc 'name="oc-build-revision"' <<<"$deep_link")" \
+    "$privacy_status" >&2
+  false
+fi
 ROLLBACK_REQUIRED=0
 trap - ERR
 printf 'unified entry smoke passed: public downloads + /account + retired /desktop-auth\n'

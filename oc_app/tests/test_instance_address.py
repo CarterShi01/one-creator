@@ -59,6 +59,20 @@ class InstanceAddressTest(unittest.TestCase):
         with self.assertRaises(AddressRejected):
             facade.change("oc.example.com")
 
+    def test_a_caller_that_cannot_be_resolved_reads_nothing(self) -> None:
+        class NotAMember(RuntimeError):
+            pass
+
+        def refuse():
+            raise NotAMember("no membership")
+
+        for root in (None, Path("/instance")):
+            facade = InstanceAddress(root, actor=refuse, read=lambda _: CLOUD)
+            with self.assertRaises(NotAMember):
+                facade.status()
+            with self.assertRaises(NotAMember):
+                facade.change("oc.example.com")
+
     def test_only_an_account_manager_of_a_private_cloud_may_change(self) -> None:
         self.assertFalse(self.facade().status()["can_change"])
         self.assertTrue(self.facade(permissions={"account.manage"}).status()["can_change"])

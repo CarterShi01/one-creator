@@ -52,6 +52,9 @@ SECRET_NAMES = (
     "OC_OMNIGENT_OIDC_CLIENT_SECRET",
     "OC_OMNIGENT_OIDC_COOKIE_SECRET",
     "OC_OIDC_SIGNING_PRIVATE_KEY_B64",
+    # Workload secret shared by OC App and the automation worker only: the
+    # worker reads the managed Team through OC App with it and nothing else.
+    "OC_AUTOMATION_TEAM_TOKEN",
 )
 DATA_DIRECTORIES = (
     "data/oc",
@@ -294,8 +297,17 @@ def _ensure_secrets(root: Path) -> bool:
 
 def load_secrets(root: Path) -> dict[str, str]:
     """Return the service secrets plus values derived from them."""
-    document = read_private_json(root / "config" / SECRETS_FILE)
+    path = root / "config" / SECRETS_FILE
+    document = read_private_json(path)
     environment = document.get("environment")
+    if (document.get("schema") == SECRETS_SCHEMA and isinstance(environment, dict)
+            and environment and set(environment) < set(SECRET_NAMES)):
+        # An Instance created by an earlier runtime: a newer runtime may need
+        # a secret that did not exist then.  Existing secrets never change.
+        environment = {**environment, **{name: _new_secret(name) for name in SECRET_NAMES
+                                         if name not in environment}}
+        document = {**document, "environment": environment}
+        write_private_json(path, document)
     if (document.get("schema") != SECRETS_SCHEMA or not isinstance(environment, dict)
             or set(environment) != set(SECRET_NAMES)
             or any(not isinstance(value, str) or len(value) < 48 or not value.isascii()

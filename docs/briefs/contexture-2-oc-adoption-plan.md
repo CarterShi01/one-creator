@@ -300,9 +300,9 @@ systemd 单元未登记到 startup catalog；`test_graph_bootstrap` 仍 patch �
 ### 本轮未做（需要外部条件或产品/安全决策，已绕过）
 
 - B1 剩余：ExpertCompose 改为 bundle 导入来源（外部服务）。
-- master 自身遗留（非本次范围）：`deployment/personal_restore.py` 的恢复引擎按旧的五服务 OpenViking 版
-  Personal 设计，而当前 Personal 为九服务（Prefect、Omnigent Postgres 等，无 OpenViking）。需要按新服务集
-  重新设计恢复任务（各服务数据如何备份、恢复顺序与探针），且必须在可运行 Docker 的环境验证。
+- 后续部署整合已完成：旧五服务 OpenViking `personal_restore.py` 已退出，当前八服务 Personal（含 Prefect、
+  Omnigent Postgres，无 Panel/OpenViking）统一使用完整实例、全写入服务停机的快照恢复，并已在可运行 Docker
+  的环境验证创建、校验、恢复和回滚链路。
 - ExpertCompose 服务端（外部）：本地只实现了 OC 侧导入；Blueprint 的发布/拉取仍由 ExpertCompose 服务负责。
 - 约束（保留）：managed 模式下，任何新增的进程内 Team 读取都必须处在 catalog request 作用域内
   （HTTP/MCP 已由宿主建立），否则 `profile_scope_invalid`；进程外消费者用 `RemoteProfileCatalog`。

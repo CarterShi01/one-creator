@@ -120,6 +120,15 @@ class ServicesTest(_Directory):
                          omnigent["OMNIGENT_OIDC_REDIRECT_URI"])
         self.assertNotIn("KANBOARD_URL", oc_app)
         self.assertNotIn("OC_WORK_STORE", oc_app)  # native default is the Object DB
+        # Automation reads the served Team through OC App with its own workload token.
+        worker = by_name["work-automation"].environment
+        self.assertEqual(worker["OC_AUTOMATION_TEAM_URL"], f"http://127.0.0.1:{placement.oc_port}")
+        self.assertEqual(worker["OC_AUTOMATION_TEAM_TOKEN"], oc_app["OC_AUTOMATION_TEAM_TOKEN"])
+        self.assertGreaterEqual(len(worker["OC_AUTOMATION_TEAM_TOKEN"]), 48)
+        self.assertEqual(oc_app["OC_APP_TOKEN_VERIFIER"],
+                         "oc_app.bootstrap.authentication:AutomationTeamTokenVerifier")
+        self.assertNotIn("OC_AUTOMATION_TEAM_TOKEN", omnigent)
+        self.assertNotIn("OC_AUTOMATION_TEAM_TOKEN", by_name["prefect-server"].environment)
         self.assertIn("--database-uri", by_name["omnigent-server"].argv)
         uri = by_name["omnigent-server"].argv[by_name["omnigent-server"].argv.index("--database-uri") + 1]
         self.assertTrue(uri.startswith("sqlite:///"))
@@ -127,6 +136,26 @@ class ServicesTest(_Directory):
             "PREFECT_API_DATABASE_CONNECTION_URL"].startswith("sqlite+aiosqlite:///"))
         self.assertEqual(by_name["work-automation"].environment["PREFECT_API_URL"],
                          "http://127.0.0.1:4555/api")
+
+    def test_a_secret_added_by_a_newer_runtime_is_backfilled_once(self) -> None:
+        self.initialize()
+        path = self.root / "config" / state.SECRETS_FILE
+        before = state.load_secrets(self.root)
+        document = json.loads(path.read_text())
+        del document["environment"]["OC_AUTOMATION_TEAM_TOKEN"]
+        path.write_text(json.dumps(document))
+        os.chmod(path, 0o600)
+        after = state.load_secrets(self.root)
+        self.assertGreaterEqual(len(after["OC_AUTOMATION_TEAM_TOKEN"]), 48)
+        self.assertNotEqual(after["OC_AUTOMATION_TEAM_TOKEN"], before["OC_AUTOMATION_TEAM_TOKEN"])
+        for name in state.SECRET_NAMES[:-1]:
+            self.assertEqual(after[name], before[name], name)
+        self.assertEqual(state.load_secrets(self.root), after)  # stable afterwards
+        document["environment"]["UNKNOWN"] = "x" * 60
+        path.write_text(json.dumps(document))
+        os.chmod(path, 0o600)
+        with self.assertRaises(state.NativeStateError):
+            state.load_secrets(self.root)
 
 
 _SERVER = """

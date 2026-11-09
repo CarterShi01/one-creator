@@ -101,6 +101,13 @@ issuing). The official site's Nginx snippets in `official/site/operations/`
 proxy `/api/` to that port. It never calls an Instance's OC App and never sets
 an Instance cookie; "open Workspace" redirects to `<instance>/v1/auth/start`.
 
+The official Home is the provider's own service and still runs as a container
+on the official host; that is unrelated to how customers install OC. Building
+and publishing its image, and switching the running Home to it, are operator
+steps. A guarded cutover with backup and rollback existed for container
+releases (`publish-personal-offer.sh` at `188eb2f6`); it was tied to the
+container publication and has to be rebuilt for runtime releases.
+
 `official-home.site.nginx.conf` is the complete official-plane site. It owns
 only `oc.enjoyapier.cloud` and must not contain or proxy to a customer
 hostname: a customer's private-cloud OC terminates its own TLS on the

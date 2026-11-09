@@ -1,8 +1,8 @@
 # OC 原生运行时与两种部署形态：交接清单（给部署测试机）
 
-Date: 2026-11-09（第 3 版：覆盖本地与私有云两种形态；前端已编译并跑过测试，系统 E2E 框架已去掉 Kanboard，
-访问地址设置页已实现）
-Branch: `feat/local-native-runtime`
+Date: 2026-11-09（第 4 版：已与 `master` 合并。覆盖本地与私有云两种形态；前端已编译并跑过测试，
+系统 E2E 框架已去掉 Kanboard，访问地址设置页已实现）
+Branch: `master`（由 `feat/local-native-runtime` 合并而来，合并时的取舍见 §3.1）
 Design: [终态设计](oc-commercial-end-state-design.md) · ADR 0150 · [部署总览](../../deployment/README.md)
 
 开发机已经完成重构代码，以及开发机上能做的全部验证。这份清单写明**已经验证过什么**、
@@ -38,7 +38,7 @@ Electron 宿主、Web、官网、官方身份服务）已通过类型检查、li
 |---|---|---|
 | V1 | Omnigent 0.14.0 与 Prefect 3.8.3 脱离容器、用 SQLite 原生运行 | ✅ |
 | V2 | Work 契约在 Object DB 存储上全部通过（`check_work` + 专项测试） | ✅ |
-| V3 | 原生运行时与私有云形态单测：状态、端口、公网地址校验、服务环境、入口配置（IP/域名）、地址切换、**运行中由产品发起的地址切换（请求、校验、supervisor 中断后在同一进程内换地址重启）、证书状态读取**、登录限速、supervisor、Web 边界、备份恢复、升级前备份、服务器安装/更新/回滚（模拟系统调用） | ✅ 24 项 |
+| V3 | 原生运行时与私有云形态单测：状态、端口、公网地址校验、服务环境、入口配置（IP/域名）、地址切换、**运行中由产品发起的地址切换（请求、校验、supervisor 中断后在同一进程内换地址重启）、证书状态读取**、登录限速、supervisor、Web 边界、备份恢复、升级前备份、服务器安装/更新/回滚（模拟系统调用） | ✅ 25 项 |
 | V4 | 签名发布单测：确定性打包、签名与验签、接收端幂等与拒绝篡改、`install.sh` 生成与 `bash -n`、更新器先验签再下载 | ✅ 6 项 |
 | V5 | 本地形态：从安装包目录启动，4 个进程就绪；内置边界行为逐项对照原 Nginx 配置 | ✅ |
 | V6 | **私有云形态**：从安装包目录启动，5 个进程就绪（HTTPS 入口用占位进程代替 Caddy）；以公网 Host 访问时登录签发地址、MCP 资源地址、Workbench 单点登录跳转、CSP 全部使用公网地址；伪造 Host 被拒绝；同一来源第 31 次令牌请求返回 429 | ✅ |
@@ -51,7 +51,8 @@ Electron 宿主、Web、官网、官方身份服务）已通过类型检查、li
 | V13 | 回归：见 §5 | ✅ |
 | V14 | **前端编译与测试**（Node 22.11，依赖取自 `frontend/workspace` 的 `npm ci`，另补装本机架构的 rolldown/oxlint 原生绑定）：Workspace、桌面客户端、Web 的 `tsc -b` 全部 0 错误；oxlint 0 错误；架构边界、CSS token、视觉契约检查通过；Workspace 单测 42 项、Electron 宿主单测 43 项、Web 脚本测试 16 项、迁移控制面检查通过；桌面客户端与 Web 的 `vite build`、手册构建、桌面产物检查（`check-bundle`）通过；官方身份服务 `tsc -b` 与 36 项测试通过；官网 `check:account` 与整套 `verify`（构建 + 37 项测试中 36 通过 1 跳过 + 下载路由 + 统一入口 + 视觉契约）通过 | ✅ 详见 T7 |
 | V15 | **系统 E2E 框架去掉 Kanboard**：`e2e/system/stack.mjs` 不再模拟 Kanboard JSON-RPC；预置任务 9001 由 `seed.py` 写入 OC 的 Work 数据集；测试改为读 OC 自己的 `/v1/work` 接口；自动任务的准入信号由只读监视 Work 数据集的 `work_watch.py` 给出。已验证：脚本语法、E2E 架构检查（`check-system-e2e.mjs`）、种子任务写入后编号从 9002 继续、监视器在自动任务提交后恰好报告一次。**整套系统 E2E 没有实际运行**（见 T13） | ✅ 部分 |
-| V16 | **访问地址设置页**：`GET/POST /v1/system/address`（读取对所有登录用户开放，修改需要 `account.manage`）；Workspace「系统 → 接入与权限 → 访问地址」面板；后端 4 项测试；前端通过类型检查、lint 和构建；**真实进程集成测试**（私有云形态、5 个进程、占位入口）：运行中提交换地址请求后，supervisor 在同一进程内（进程号不变）停止服务、切换地址并重新就绪；登录签发地址随之变为新地址，旧 Host 被拒绝（421），入口配置已重写，结果记录可在接口中读到，停止后无残留进程 | ✅ 部分，见 T14 |
+| V16 | **访问地址设置页**：`GET/POST /v1/system/address`（读取对所有登录用户开放，修改需要 `account.manage`）；Workspace「系统 → 接入与权限 → 访问地址」面板；后端 5 项测试；前端通过类型检查、lint 和构建；**真实进程集成测试**（私有云形态、5 个进程、占位入口）：运行中提交换地址请求后，supervisor 在同一进程内（进程号不变）停止服务、切换地址并重新就绪；登录签发地址随之变为新地址，旧 Host 被拒绝（421），入口配置已重写，结果记录可在接口中读到，停止后无残留进程 | ✅ 部分，见 T14 |
+| V17 | **自动化读取 Team 的工作负载令牌**（合并 master 时补进原生运行时）：每个实例生成 `OC_AUTOMATION_TEAM_TOKEN`，只交给 OC App 和自动化 worker；旧实例缺少这个密钥时自动补齐，已有密钥不变。真实进程验证（本地形态 4 个进程）：worker 用它读到 39 个 Team 角色；无令牌或错误令牌返回 401；用它访问项目、任务、成员一律被拒，访问地址接口返回 403。**在这之前原生运行时没有配置它，worker 无法读取 Team，自动任务不可能被调度** | ✅ |
 
 实测资源（本地形态，无 Caddy）：常驻内存约 710 MB。冷启动在 2 核 aarch64 上约 3.5 分钟，
 不代表真实机器（见 T4）。
@@ -216,6 +217,7 @@ bash e2e/run.sh        # 或 npm --prefix frontend/web run test:system
 通过标准：J03（任务生命周期）中任务创建、推进、跨会话恢复、依赖、归档的 authority 断言全部通过；
 J04（自动任务）在自动任务提交后约 20 秒启动 Automation Worker 并完成一次调度；
 知识沉淀审核用例能读到预置任务 9001。如果自动任务一直不被调度，先看进程 `Work Admission Watch` 的输出。
+另外请核对一点：隔离栈启动 Automation Worker 时没有设置 `OC_AUTOMATION_TEAM_URL` / `OC_AUTOMATION_TEAM_TOKEN`（`master` 上也是如此），而 worker 读取 Team 需要它们（见 V17）。如果 J04 因为读不到 Team 而失败，在 `e2e/system/stack.mjs` 里给 OC App 的 `OC_APP_TOKENS_JSON` 加一个 `automation://prefect` 的内部令牌并传给 worker。
 
 ### T14 访问地址设置页（真实服务器）
 
@@ -239,7 +241,7 @@ J04（自动任务）在自动任务提交后约 20 秒启动 Automation Worker 
 |---|---|---|---|
 | K1 | ~~端到端测试框架仍在模拟 Kanboard~~ **已解决**（V15）：框架改为使用 OC 自己的 Work 数据 | 整套系统 E2E 尚未实际运行 | 见 T13 |
 | K2 | Omnigent wheel 不含 Workbench 前端 | Workbench 页面只有 API | 从上游构建或提取 `web/dist`，通过 `OC_OMNIGENT_WEB_DIST` 传入构建 |
-| K3 | 官方 Home 的生产更新自动化已移除：旧的 `publish-personal-offer.sh` 会修改生产环境变量、切换镜像并带回滚，现在只做公开验证并打印要设置的四个变量 | 发布新版本时需要运维手动更新官方 Home | 官方 Home 切到 identity 镜像后重建这段自动化 |
+| K3 | 官方 Home 的生产更新自动化没有随原生发布重建：`publish-personal-offer.sh` 只做公开验证并打印要设置的四个变量。合并前的 `master`（`188eb2f6`）为**容器发布**实现过完整的一套：单独构建并发布官方 identity 镜像（`build-official-release.sh` 的 `build_official_identity`）、带备份和自动回滚的 Home 切换（`publish-personal-offer.sh` 的第三个参数），但它依赖 7 个 OCI 镜像的匿名拉取校验（`public_oci.py`）、官方镜像仓库和 `/releases/personal/` 路径，这些已随容器发布链删除，合并时没有保留 | 发布新版本时需要运维手动更新官方 Home；官方 identity 镜像的构建与发布目前没有脚本 | 以 `188eb2f6` 的两个脚本为参考，把「identity 镜像发布 + 带回滚的 Home 切换」改写到原生发布（`/releases/native/<版本>/`、`install.sh`）上；官方 Home 自己仍可以用容器运行，这与用户产品无关 |
 | K4 | 私有云实例切换访问地址后（无论用命令还是设置页），官方 Home 中登记的实例地址不会自动更新 | 账户页的「打开 Workspace」可能指向旧地址 | 给官方 Home 增加实例地址更新接口，或在切换后重新登记 |
 | K5 | ~~网页里没有访问地址设置页~~ **已解决**（V16）：可在产品里查看地址与证书、更换 IP 或域名 | 真实证书与真实重启未验证；面板没有浏览器级测试 | 见 T14、T7 |
 | K6 | 只支持公网 IPv4 和域名，不支持 IPv6 地址和内网地址 | 纯内网服务器无法使用私有云形态 | 按需求再评估（内网需要自签或内部 CA） |
@@ -251,6 +253,26 @@ J04（自动任务）在自动任务提交后约 20 秒启动 Automation Worker 
 | K12 | 签名：Windows/macOS 安装包未签名 | 测试期需要手动放行 | 资质到位后接入构建并补测 macOS 自动更新 |
 | K13 | 设计文档 `instance-deployment.md`、`linux-center-acquisition.md` 只加了失效说明，正文未按新合同重写 | 文档与实现不一致的部分已标注 | 验收通过后重写 |
 | K14 | 历史 runbook、evidence 仍描述容器流程 | 仅历史记录 | 保留 |
+
+---
+
+## 3.1 与 master 合并时的取舍（2026-11-09）
+
+本分支从 `0775f4cf` 分出后，`master` 又有 10 个提交（到 `188eb2f6`），其中 7 个继续在改容器发布链
+（去掉 Panel 后的 Personal 发布、旧 Panel 实例的升级与回滚、更新时迁移密钥等）。合并原则：
+**用户产品以本分支为准，其余以 master 为准。**
+
+| master 侧的改动 | 合并结果 |
+|---|---|
+| 容器发布链的 22 个文件（`update.py`、`rollback.py`、`release.py`、`public_oci.py`、`server/compose.yaml`、`personal_*.py` 及其测试等） | 保持删除。原生运行时没有这些概念；从旧容器实例升级的路径因此不存在（前提：没有带真实数据的旧实例） |
+| 官方发布脚本与说明（`build-official-release.sh`、`publish-personal-offer.sh`、两个 README） | 保留本分支的原生发布版本；master 的 identity 镜像发布与 Home 切换没有保留，见 K3 |
+| OC App：`authentication.py`、`graph_team.py`、`services.py`、`principal.py` 及相关测试 | 全部并入 |
+| Omnigent 容器入口等待 OIDC（`oc_server_entrypoint.py`、`server.Dockerfile`） | 并入。它只用于运维 Compose 栈（K8）；原生运行时用启动顺序解决同一问题 |
+| 官方 identity 的 `Dockerfile`、官网 `install-unified-entry.sh`、`official-home.compose.yaml` | 并入（Compose 文件里的说明已按原生发布改写） |
+| 自动化读取 Team 的工作负载令牌（`AutomationTeamTokenVerifier`，master 接在容器编排里） | OC App 侧并入；容器编排已删除，所以**改接到原生运行时**（`deployment/native/state.py`、`services.py`），见 V17 |
+| `check_single_facade_host.py` 的 `OC_TEST_REQUEST_TIMEOUT`、文档与界面契约测试的改动 | 并入 |
+
+被取代的容器发布链代码都在 Git 历史里（`188eb2f6` 及之前），需要参考时可以直接查看。
 
 ---
 
@@ -302,11 +324,11 @@ python tools/architecture/generate_mcp_role_map.py --check
 python tools/architecture/generate_graph_seed.py --check
 ```
 
-第 2 版提交前完整运行过一次，全部通过。第 3 版提交前（2026-11-09，开发机）重跑了其中与本轮改动有关的 34 项（原生运行时、签名发布、访问地址接口、Work 存储、产品源码门禁、指令审查、产品/供应商分离、图版本、桌面 facade 10 个文件、HTTP API、HTTP 会话、单一人类接口、公开接口面、Work 契约、模块契约、产品暂存、领域布局、仓库卫生、最终架构就绪、角色图与图种子、存储自检、运维三项），**全部通过**；另有下面单列的一项受本机负载影响。汇总：
+第 2 版提交前完整运行过一次，全部通过。与 `master` 合并之后（2026-11-09，开发机）在合并结果上重跑了 39 项（原生运行时、签名发布、访问地址接口、Work 存储、产品源码门禁、指令审查、产品/供应商分离、图版本、桌面 facade 10 个文件、HTTP API、HTTP 会话、两项单一接口检查、公开接口面、Work 契约、模块契约、产品暂存、领域布局、仓库卫生、最终架构就绪、角色图与图种子、存储自检、运维三项，以及 master 带来的 `test_omnigent_server_entrypoint`、`check_mcp_oauth_http`、`check_runtime`、`check_runtime_http`），**全部通过**。汇总：
 
 | 范围 | 结果 |
 |---|---|
-| 原生运行时与私有云形态（24 项单测）、签名发布（6 项单测）、访问地址接口（4 项单测） | 通过 |
+| 原生运行时与私有云形态（25 项单测）、签名发布（6 项单测）、访问地址接口（5 项单测） | 通过 |
 | Work 存储、产品源码门禁（34 项）、Agent 指令审查（11 项）、产品/供应商分离、图版本、托管图 | 通过 |
 | 桌面 facade：10 个测试文件 | 通过（PowerShell 编码 2 项在 Linux 上跳过） |
 | OC App 模块契约 | 36 项全部通过 |
@@ -340,12 +362,7 @@ tsc -p account/tsconfig.json && node scripts/verify.mjs                         
 Storybook 构建、`host` 的 `test:ui`、官网的 `test:browser`，以及官网自身入口的 `test:edge`
 （它用一个 Nginx 容器镜像测试官方网站的边缘配置，属于官方站点的运维检查，与用户产品无关）。
 
-受本机负载影响、需要测试机复核的一项：
-
-- `python -m oc_app.tests.check_single_facade_host`：接口数量与路由部分通过；真实进程部分对每个请求有写死的
-  5 秒上限，而这台 2 核机器当时有其他进程长期占用一个核，首个带登录的请求（首次组装服务）耗时约 13–15 秒，
-  因此超时。把上限放宽后该检查通过；用本次改动之前的代码实测同一请求为 13.4 秒，改动之后 14.6 秒，
-  与本次改动无关。请在测试机上按原样运行确认。
+关于 `python -m oc_app.tests.check_single_facade_host`：合并前它在开发机上超时过，原因是另一个会话遗留的进程长期占用一个核，首个带登录的请求耗时 13–15 秒，超过测试里 5 秒的上限（改动前后实测分别为 13.4 秒和 14.6 秒，与本次改动无关）。该进程停掉后，这项检查按默认上限通过。机器较慢时可以用 master 带来的 `OC_TEST_STARTUP_TIMEOUT`、`OC_TEST_REQUEST_TIMEOUT` 放宽。
 
 新增 Work 数据集带来一个新的数据库迁移（`work.tasks.v1`），存储自检中写死的迁移数量、表数量和账本末尾顺序
 已同步更新（`selftest_relational.py`、`selftest_transactions.py`、`selftest_oc_owned_preflight.py`）。

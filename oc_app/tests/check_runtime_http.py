@@ -60,6 +60,10 @@ def _entries(value) -> list[dict]:
     return found
 
 
+# Loaded hosts can widen the per-request budget (default: httpx 5 s).
+REQUEST_TIMEOUT = float(os.environ.get("OC_TEST_REQUEST_TIMEOUT", "5"))
+
+
 async def _resolve(session, path: str) -> str:
     """Walk managed references by name from discover (never a path argument)."""
     names = path.split("/")
@@ -76,7 +80,7 @@ async def _resolve(session, path: str) -> str:
 
 
 async def _who(url: str, token: str) -> dict:
-    async with httpx2.AsyncClient(headers={"Authorization": f"Bearer {token}"}) as client:
+    async with httpx2.AsyncClient(timeout=REQUEST_TIMEOUT, headers={"Authorization": f"Bearer {token}"}) as client:
         async with streamable_http_client(url, http_client=client) as streams:
             async with ClientSession(streams[0], streams[1]) as session:
                 await session.initialize()
@@ -91,7 +95,7 @@ async def _two_callers(url: str) -> tuple[dict, dict]:
 
 
 async def _refs(url: str, token: str, *paths: str) -> list[str]:
-    async with httpx2.AsyncClient(headers={"Authorization": f"Bearer {token}"}) as client:
+    async with httpx2.AsyncClient(timeout=REQUEST_TIMEOUT, headers={"Authorization": f"Bearer {token}"}) as client:
         async with streamable_http_client(url, http_client=client) as streams:
             async with ClientSession(streams[0], streams[1]) as session:
                 await session.initialize()
@@ -101,7 +105,7 @@ async def _refs(url: str, token: str, *paths: str) -> list[str]:
 async def _selected(url: str, token: str, selection: str, outside_ref: str) -> tuple[list[str], bool]:
     """Roots visible under a Contexture-Select header, and whether an outside ref is refused."""
     headers = {"Authorization": f"Bearer {token}", "Contexture-Select": selection}
-    async with httpx2.AsyncClient(headers=headers) as client:
+    async with httpx2.AsyncClient(timeout=REQUEST_TIMEOUT, headers=headers) as client:
         async with streamable_http_client(url, http_client=client) as streams:
             async with ClientSession(streams[0], streams[1]) as session:
                 await session.initialize()
@@ -168,7 +172,7 @@ def check() -> None:
         try:
             # Compiling the full Role/Publication graph can exceed 20 seconds on
             # cold or mounted WSL workspaces; this remains a bounded startup check.
-            deadline = time.monotonic() + 60
+            deadline = time.monotonic() + float(os.environ.get("OC_TEST_STARTUP_TIMEOUT", "60"))
             while time.monotonic() < deadline:
                 if process.poll() is not None:
                     raise AssertionError(f"OC App exited during startup: {process.stderr.read()}")

@@ -75,11 +75,12 @@ class InstanceAddress:
         raw_root = os.environ.get("CONTEXTOCTOPUS_INSTANCE_ROOT", "").strip()
         return cls(Path(raw_root) if raw_root else None, actor=actor)
 
-    def _may_manage(self) -> bool:
-        actor = self._actor()
+    @staticmethod
+    def _may_manage(actor: AddressActor) -> bool:
         return bool(actor.founder) or ADDRESS_MANAGE in frozenset(actor.permissions)
 
-    def _view(self, info: dict[str, Any] | None, **extra: Any) -> dict[str, Any]:
+    def _view(self, info: dict[str, Any] | None, actor: AddressActor,
+              **extra: Any) -> dict[str, Any]:
         if info is None:
             return {"schema": SCHEMA, "managed": False, "placement": None,
                     "public_host": None, "address_kind": None, "origin": None,
@@ -91,14 +92,17 @@ class InstanceAddress:
             **{name: info.get(name) for name in (
                 "placement", "public_host", "address_kind", "origin",
                 "workbench_origin", "pending_host", "certificate", "last_change")},
-            "can_change": info.get("placement") == "private-cloud" and self._may_manage(),
+            "can_change": info.get("placement") == "private-cloud" and self._may_manage(actor),
             **extra,
         }
 
     def status(self) -> dict[str, Any]:
+        # Resolving the caller is the access check: the composition refuses a
+        # product workload credential here, before anything is read.
+        actor = self._actor()
         if self.instance_root is None:
-            return self._view(None)
-        return self._view(self._read(self.instance_root))
+            return self._view(None, actor)
+        return self._view(self._read(self.instance_root), actor)
 
     def change(self, public_host: str, acknowledge_mismatch: bool = False) -> dict[str, Any]:
         actor = self._actor()
@@ -109,7 +113,7 @@ class InstanceAddress:
         if not isinstance(public_host, str) or not isinstance(acknowledge_mismatch, bool):
             raise TypeError("public_host must be a string")
         info = self._change(self.instance_root, public_host, acknowledge_mismatch)
-        return self._view(info, changed=bool(info.get("changed")))
+        return self._view(info, actor, changed=bool(info.get("changed")))
 
 
 __all__ = ["AddressRejected", "InstanceAddress", "SCHEMA"]
