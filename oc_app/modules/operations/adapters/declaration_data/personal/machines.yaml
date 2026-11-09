@@ -2,16 +2,16 @@ schema_version: 1
 machines:
   - name: personal-instance
     title: Personal Instance
-    description: The one user-controlled machine that runs this private ContextOctopus Instance.
+    description: The person's own computer or server that runs this private OC Instance.
     platform: linux
     machine_type: virtual
     layer: host
     area: private-instance
     trust_zone: user-controlled
-    declared_in: deployment/server/README.md
+    declared_in: deployment/README.md
     critical: true
-    doctor: {check: "cmd:docker info"}
+    doctor: {check: "cmd:uname -s"}
     recovery:
-      how: Reinstall the signed Personal release, then restore the verified owner backups.
-      data: Instance configuration and owner backup sets
+      how: Reinstall OC, then restore an Instance backup.
+      data: The Instance directory (one backup archive)
     presence: active

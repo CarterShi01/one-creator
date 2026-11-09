@@ -51,9 +51,7 @@ def main() -> int:
             assert {
                 row["name"] for row in services.operations_declarations.deployed_units()
             } == {
-                "product-edge", "oc-app", "kanboard",
-                "omnigent-postgres", "omnigent-server",
-                "prefect-postgres", "prefect-server", "work-automation",
+                "oc-app", "omnigent-server", "prefect-server", "work-automation", "https-edge",
             }
             assert services.operations_declarations.validation_errors() == []
             assert services.operations_declarations.findings() == []

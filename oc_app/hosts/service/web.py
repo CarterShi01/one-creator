@@ -1,10 +1,8 @@
 """The Edge responsibility, served in-process by OC App.
 
-The containerized release placed an Nginx ``edge`` in front of OC App to serve
-the Web Workspace, forward ``/v1``, ``/mcp`` and the machine routes, and apply
-the browser-security contract.  A native Instance has no separate edge
-process, so this module carries the same contract
-(``deployment/server/nginx.conf.template``):
+OC App itself serves the Web Workspace and enforces the external route and
+browser-security contract (a private-cloud placement puts only a TLS
+terminator in front of it):
 
 * only ``/v1/``, ``/mcp`` and the canonical public machine routes reach the
   application; machine routes are forwarded without browser cookies except

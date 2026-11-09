@@ -19,13 +19,11 @@ from pathlib import Path
 from oc_app.http_api.application import path_owner
 from oc_app.http_api.public_surface import (
     DIRECT_ONLY_CLIENT_PATHS, NON_ROUTE_PUBLIC_PATHS, PublicPath, public_surface,
-    render_gateway_module,
 )
 from oc_app.http_api.routes import HANDS_CONTROL_ROUTES, HUMAN_ROUTES
 
 
 REPO = Path(__file__).resolve().parents[2]
-GENERATED = REPO / "deployment" / "server" / "public-surface.generated.ts"
 
 #: Everything that runs on a user's machine and talks to the OC App endpoint.
 #: Hand providers talk to their own private Provider endpoints and are out of
@@ -50,13 +48,6 @@ def _client_calls() -> dict[str, set[str]]:
         for match in _CALLED_PATH.finditer(text):
             calls.setdefault(match.group(1), set()).add(str(source.relative_to(REPO)))
     return calls
-
-
-def _generated_is_current() -> None:
-    assert GENERATED.read_text(encoding="utf-8") == render_gateway_module(), (
-        "deployment/server/public-surface.generated.ts is stale; run "
-        "tools/gateway/generate_public_surface.py"
-    )
 
 
 def _client_calls_are_declared() -> None:
@@ -96,7 +87,6 @@ def _entries_have_handlers() -> None:
 
 
 def check() -> None:
-    _generated_is_current()
     _client_calls_are_declared()
     _entries_have_handlers()
 

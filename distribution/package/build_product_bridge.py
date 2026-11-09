@@ -10,10 +10,7 @@ import zipfile
 ROOT = Path(__file__).resolve().parents[2]
 PUBLIC_JSON = frozenset({
     "hands/adapters/agents.json",
-    "deployment/personal-runtime.json",
     "deployment/product-source-manifest.json",
-    "deployment/server/config.schema.json",
-    "deployment/schemas/release.schema.json",
 })
 ENTRY = r'''
 import hashlib, os, pathlib, shutil, stat, sys, zipfile

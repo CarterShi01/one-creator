@@ -132,30 +132,9 @@ def main() -> int:
         assert item["host_role"] == "core"
     provider = by_path["storage/providers/openviking/compose.yaml"]
     assert provider["disposition"] == "managed-required"
-    personal = by_path["deployment/server/compose.yaml"]
-    assert personal == {
-        "id": "contextoctopus-personal",
-        "path": "deployment/server/compose.yaml",
-        "kind": "compose-project",
-        "host_role": "personal-instance",
-        "disposition": "managed-entry",
-        "managed_by": "deployment/server",
-    }
-    assert personal["path"] not in environment_paths()
-    marketplace_units = {
-        path: by_path[path]
-        for path in {
-            "deployment/marketplace/digitalocean/files/etc/systemd/system/contextoctopus-caddy.service",
-            "deployment/marketplace/digitalocean/files/etc/systemd/system/certbot.service",
-            "deployment/marketplace/digitalocean/files/etc/systemd/system/certbot.timer",
-        }
-    }
-    assert all(item["host_role"] == "personal-instance" for item in marketplace_units.values())
-    assert all(item["disposition"] == "managed-fragment" for item in marketplace_units.values())
-    assert all(
-        item["managed_by"] == "deployment/marketplace/digitalocean"
-        for item in marketplace_units.values()
-    )
+    # The Personal center is not a repository startup unit any more: its
+    # systemd unit is generated on the server by deployment/native/server.py.
+    assert not any(item["host_role"] == "personal-instance" for item in by_path.values())
     deployment = yaml.safe_load(ENVIRONMENT.read_text(encoding="utf-8"))["deployment"]
     assert "openviking" not in deployment.get("optional_features", {})
     assert any(project["id"] == "openviking" for project in deployment["required_projects"])

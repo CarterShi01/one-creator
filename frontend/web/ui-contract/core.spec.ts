@@ -324,9 +324,10 @@ test("machine link uses one focused OC login and reveals a paste-back code", asy
 });
 
 test("server Edge CSP and Provider frame-ancestors permit only the declared cross-origin boundary", async () => {
-  const edge = await readFile(fileURLToPath(new URL("../../../deployment/server/nginx.conf.template", import.meta.url)), "utf8");
+  // The Edge contract is served in-process by OC App.
+  const edge = await readFile(fileURLToPath(new URL("../../../oc_app/hosts/service/web.py", import.meta.url)), "utf8");
   const providerNginx = await readFile(fileURLToPath(new URL("../../../hands/providers/omnigent/operations/omnigent-studio.nginx.conf", import.meta.url)), "utf8");
-  expect(edge).toContain("frame-src ${OC_OMNIGENT_PUBLIC_ORIGIN}");
+  expect(edge).toContain("frame-src {workbench_origin};");
   expect(edge).toContain("connect-src 'self'");
   expect(edge).not.toContain("_oc_desktop");
   expect(edge).not.toContain("panel:8787");
