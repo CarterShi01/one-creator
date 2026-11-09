@@ -5,15 +5,16 @@ on:
     branches: ["master", "feat/oc-unified-desktop-*", "feat/oc-desktop-first-entry-*", "feat/oc-agent-led-entry-*", "feat/oc-desktop-workspace-*", "feat/oc-desktop-interaction-*"]
     paths: &paths
       - "desktop/**"
+      - "frontend/client/**"
       - "deployment/**"
       - "distribution/**"
-      - "cockpit/panel/**"
-      - "cockpit/contract/**"
-      - "cockpit/web-next/**"
-      - "cockpit/frontend-core/**"
-      - "cockpit/desktop/**"
-      - "cockpit/workspace/**"
-      - "website/**"
+      - "official/identity/**"
+      - "frontend/contract/**"
+      - "frontend/web/**"
+      - "frontend/frontend-core/**"
+      - "frontend/client/**"
+      - "frontend/workspace/**"
+      - "official/site/**"
       - ".github/workflows/desktop-validate.yml"
       - ".github/workflows/desktop-release-candidate.yml"
       - ".github/workflows/desktop-release-stage.yml"
@@ -45,17 +46,15 @@ jobs:
       - name: Private device approval and transport contracts
         run: |
           python -m pip install PyYAML cryptography jsonschema
-          npm ci --prefix cockpit/panel --no-audit --no-fund
-          npm --prefix cockpit/panel run build
-          node --test deployment/tests/personal-machine-routes.test.mjs cockpit/panel/tests/home-*.test.mjs cockpit/panel/tests/native-auth.test.mjs cockpit/panel/tests/identity-client.test.mjs cockpit/panel/tests/private-device-handoff.test.mjs
+          npm ci --prefix official/identity --no-audit --no-fund
+          npm --prefix official/identity test
+          node --test deployment/tests/personal-machine-routes.test.mjs
           python -m unittest discover -s deployment/tests -p test_personal_client_transport.py -v
           python -m unittest deployment.tests.test_server_acquisition deployment.tests.test_server_bootstrap deployment.tests.test_viewer_connection -v
           python -X utf8 -m deployment.tests.selftest_deployment
           python -X utf8 -m distribution.tests.selftest_agent_enrollment
       - name: Pinned nginx syntax with no network or published ports
         run: node deployment/tests/check_personal_nginx.mjs
-      - name: Independent desktop and Web static artifacts
-        run: node deployment/tests/check_desktop_frontend.mjs
   entry-web:
     runs-on: ubuntu-24.04
     timeout-minutes: 20
@@ -66,25 +65,25 @@ jobs:
           node-version: "22"
       - name: Restore locked frontend and website dependencies
         run: |
-          npm ci --prefix cockpit/workspace --no-audit --no-fund
-          npm ci --prefix cockpit/web-next --no-audit --no-fund
-          npm ci --prefix cockpit/desktop --no-audit --no-fund
-          npm ci --prefix website --no-audit --no-fund
-          npm ci --prefix desktop --ignore-scripts --no-audit --no-fund
-          cd cockpit/web-next
+          npm ci --prefix frontend/workspace --no-audit --no-fund
+          npm ci --prefix frontend/web --no-audit --no-fund
+          npm ci --prefix frontend/client --no-audit --no-fund
+          npm ci --prefix official/site --no-audit --no-fund
+          npm ci --prefix frontend/client/host --ignore-scripts --no-audit --no-fund
+          cd frontend/web
           npx playwright install --with-deps chromium
       - name: Production frontend and brand contracts
         run: |
-          npm --prefix cockpit/web-next run build
-          npm --prefix cockpit/web-next run lint
-          npm --prefix cockpit/desktop run build
-          npm --prefix cockpit/desktop run lint
-          npm --prefix website run verify
-          npm --prefix website run test:browser
+          npm --prefix frontend/web run build
+          npm --prefix frontend/web run lint
+          npm --prefix frontend/client run build
+          npm --prefix frontend/client run lint
+          npm --prefix official/site run verify
+          npm --prefix official/site run test:browser
           docker pull nginxinc/nginx-unprivileged:1.29.4-alpine@sha256:a6c4f61f456b85b8fdf7ec7ab28cc3e299440e6fb4a9dea520e5fd8fd440025e
-          npm --prefix website run test:edge
+          npm --prefix official/site run test:edge
       - name: Account, legacy entry, plan, claim and Workspace browser journeys
-        working-directory: cockpit/web-next
+        working-directory: frontend/web
         run: |
           npx playwright test --config playwright.ui-contract.config.ts ui-contract/core.spec.ts ui-contract/entry.spec.ts ui-contract/setup.spec.ts --workers=2
           npx playwright test --config playwright.ui-contract.config.ts ui-contract/desktop-workspace.spec.ts --workers=2
@@ -95,11 +94,11 @@ jobs:
         with:
           name: oc-desktop-first-entry-web-evidence
           path: |
-            cockpit/web-next/test-results/
-            cockpit/web-next/dist/
-            cockpit/desktop/dist/
-            cockpit/web-next/output/desktop-workspace/
-            website/test-results/
+            frontend/web/test-results/
+            frontend/web/dist/
+            frontend/client/dist/
+            frontend/web/output/desktop-workspace/
+            official/site/test-results/
   native:
     strategy:
       fail-fast: false
@@ -117,7 +116,7 @@ jobs:
         with:
           node-version: "22"
           cache: npm
-          cache-dependency-path: desktop/package-lock.json
+          cache-dependency-path: frontend/client/host/package-lock.json
       - uses: actions/setup-python@v5
         id: python
         with:
@@ -127,20 +126,20 @@ jobs:
           OPENSSL_STATIC: "1"
         run: |
           python -m pip install --no-cache-dir -r desktop/requirements-build.txt
-          npm ci --prefix desktop --no-audit --no-fund
-          npm ci --prefix cockpit/workspace --no-audit --no-fund
-          npm ci --prefix cockpit/web-next --no-audit --no-fund
-          npm ci --prefix cockpit/desktop --no-audit --no-fund
+          npm ci --prefix frontend/client/host --no-audit --no-fund
+          npm ci --prefix frontend/workspace --no-audit --no-fund
+          npm ci --prefix frontend/web --no-audit --no-fund
+          npm ci --prefix frontend/client --no-audit --no-fund
       - name: Complete client frontend build
         run: |
-          npm --prefix cockpit/desktop run build
-          npm --prefix cockpit/desktop run lint
+          npm --prefix frontend/client run build
+          npm --prefix frontend/client run lint
       - name: Runtime and orchestration invariants
         run: |
           python -m unittest discover -s desktop/runtime_tests -v
           python -X utf8 -m distribution.tests.selftest_omnigent_connect
           python -X utf8 -m distribution.tests.selftest_agent_adapters
-          npm --prefix desktop test
+          npm --prefix frontend/client/host test
       - name: Existing POSIX MCP transport regression
         if: runner.os == 'macOS'
         run: python -m distribution.tests.selftest_client_mcp_bridge
@@ -162,40 +161,35 @@ jobs:
       - name: Real Electron journey with isolated fixture transport
         env:
           OC_DESKTOP_PYTHON: ${{ steps.python.outputs.python-path }}
-        run: npm --prefix desktop run test:ui
-      - name: Real Electron with complete shared desktop business workspace
-        env:
-          OC_DESKTOP_PYTHON: ${{ steps.python.outputs.python-path }}
-        run: npm --prefix desktop run test:workspace
+        run: npm --prefix frontend/client/host run test:ui
       - name: Native developer package
         env:
           CSC_IDENTITY_AUTO_DISCOVERY: "false"
           OC_DESKTOP_PYTHON: ${{ steps.python.outputs.python-path }}
         run: |
-          npm --prefix desktop run dist
-          npm --prefix desktop run dist:check
+          npm --prefix frontend/client/host run dist
+          npm --prefix frontend/client/host run dist:check
       - name: Launch the actual packaged native application
-        run: npm --prefix desktop run test:packaged
+        run: npm --prefix frontend/client/host run test:packaged
       - name: Native installation, version replacement and data-preserving uninstall
         env:
           OC_DESKTOP_LIFECYCLE_CI: ephemeral-only
           CSC_IDENTITY_AUTO_DISCOVERY: "false"
         run: |
-          npm --prefix desktop run build:upgrade-fixture
-          npm --prefix desktop run test:lifecycle
+          npm --prefix frontend/client/host run build:upgrade-fixture
+          npm --prefix frontend/client/host run test:lifecycle
       - uses: actions/upload-artifact@v4
         with:
           name: oc-installers-${{ matrix.os }}
           path: |
-            desktop/dist/OC-*.exe
-            desktop/dist/OC-*.dmg
-            !desktop/dist/OC-upgrade-*
+            frontend/client/host/dist/OC-*.exe
+            frontend/client/host/dist/OC-*.dmg
+            !frontend/client/host/dist/OC-upgrade-*
           if-no-files-found: error
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: oc-desktop-${{ matrix.os }}-developer-evidence
           path: |
-            desktop/test-results/
-            desktop/workspace-test-results/
+            frontend/client/host/test-results/
           if-no-files-found: warn

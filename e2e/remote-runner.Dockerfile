@@ -23,7 +23,7 @@ RUN sed -i \
 RUN npm exec --yes "playwright@${PLAYWRIGHT_VERSION}" install ffmpeg \
     && npm cache clean --force
 
-WORKDIR /workspace/cockpit/web-next
+WORKDIR /workspace/frontend/web
 
 # Source and credentials are mounted only when a run starts.  The reusable
 # image contains the browser runtime, never repository data or E2E secrets.

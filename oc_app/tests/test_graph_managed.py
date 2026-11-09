@@ -501,37 +501,24 @@ class ManagedCompositionTests(unittest.IsolatedAsyncioTestCase):
         async with again.administration():
             self.assertEqual(again.head().definition_digest, digest)
 
-    def assert_panel_accepts(self, served):
-        """The built Panel validates the served surface (digests recomputed in TS)."""
+    def assert_role_map_accepts(self, served):
+        """OC App's /v1/system/role-map composes the served surface over the static map."""
         import json
-        import shutil
-        import subprocess
-        node = os.environ.get("OC_NODE") or shutil.which("node")
-        module = Path(__file__).resolve().parents[2] / "cockpit/panel/dist/panel/src/role-map.js"
-        if not node or not module.is_file():
-            self.fail("node and a built Panel are required (cockpit/panel: npm ci && npx tsc -p .)")
-        payload = self.root / "served.json"
-        payload.write_text(json.dumps(served), encoding="utf-8")
-        script = ("import {loadRoleMap, withServedRuntime} from %s; import {readFileSync} from 'node:fs';"
-                  "const map = withServedRuntime(loadRoleMap(), JSON.parse(readFileSync(%s, 'utf8')));"
-                  "console.log(JSON.stringify({ok: true, surfaces: map.surfaces.map((s) => s.id),"
-                  " nodes: map.surfaces[0].catalog.nodes.length}));") % (
-                      json.dumps(module.as_uri()), json.dumps(str(payload)))
-        result = subprocess.run([node, "--input-type=module", "-e", script], capture_output=True, text=True,
-                                cwd=module.parents[3], timeout=60,
-                                env={**os.environ, "OC_ROLE_MAP_PATH": str(
-                                    module.parents[3] / "resources/role-map/current.v2.json")})
-        self.assertEqual(result.returncode, 0, result.stderr[-2000:])
-        report = json.loads(result.stdout)
-        self.assertEqual(report["surfaces"], ["runtime", "architecture"])
-        self.assertEqual(report["nodes"], len(served["surface"]["catalog"]["nodes"]))
+
+        from oc_app.http_api.server_info import ROLE_MAP_FILE, role_map_digest, with_served_runtime
+        merged = with_served_runtime(json.loads(ROLE_MAP_FILE.read_text(encoding="utf-8")), served)
+        self.assertEqual([surface["id"] for surface in merged["surfaces"]], ["runtime", "architecture"])
+        self.assertEqual(len(merged["surfaces"][0]["catalog"]["nodes"]),
+                         len(served["surface"]["catalog"]["nodes"]))
+        body = {key: value for key, value in merged.items() if key != "content_digest"}
+        self.assertEqual(merged["content_digest"], role_map_digest(body))
 
     async def test_served_runtime_role_map_surface_matches_the_reviewed_map(self):
         import json
 
         from oc_app.bootstrap.graph_role_map import runtime_surface
         offline = json.loads((Path(__file__).resolve().parents[2]
-                              / "cockpit/panel/resources/role-map/current.v2.json").read_text(encoding="utf-8"))
+                              / "oc_app/architecture/mcp-role-map.v2.json").read_text(encoding="utf-8"))
         expected = next(item for item in offline["surfaces"] if item["id"] == "runtime")["catalog"]
         async with self.graph.administration():
             self.graph.seed()
@@ -554,7 +541,7 @@ class ManagedCompositionTests(unittest.IsolatedAsyncioTestCase):
                 served = await runtime_surface(self.graph, locale="zh-CN")
             refs = {node["ref"] for node in served["surface"]["catalog"]["nodes"]}
             self.assertIn("team/dev/review", refs)
-            self.assert_panel_accepts(served)
+            self.assert_role_map_accepts(served)
             self.assertEqual(served["surface"]["catalog"]["counts"]["skill"], expected["counts"]["skill"] + 1)
 
     async def test_project_navigation_is_read_only_and_filtered_per_caller(self):

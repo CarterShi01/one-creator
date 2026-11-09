@@ -137,12 +137,13 @@ def main() -> int:
             }
             path = "/oauth/authorize?" + urlencode(authorize)
             status, headers, _ = _request(port, "GET", path)
-            assert status == 303 and headers["location"].startswith("/api/auth/start?")
+            assert status == 303 and headers["location"].startswith("/v1/auth/start?")
             status, headers, consent = _request(
                 port, "GET", path, headers={"cookie": f"oc_session={session}"},
             )
             assert status == 200 and b"OAuth HTTP Test" in consent
             assert "frame-ancestors 'none'" in headers["content-security-policy"]
+            assert "form-action 'self' http://127.0.0.1:49152;" in headers["content-security-policy"]
 
             approval = urlencode({**authorize, "decision": "approve"}).encode()
             status, headers, _ = _request(

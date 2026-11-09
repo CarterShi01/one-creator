@@ -60,7 +60,7 @@ class WizardFixture:
             "deployment.config.write_private_config", wraps=config.write_private_config))
         self.release = types.SimpleNamespace(
             root=directory / "release", release_id="fixture-release",
-            config_schema_path=ROOT / "deployment" / "personal" / "config.schema.json",
+            config_schema_path=ROOT / "deployment" / "server" / "config.schema.json",
         )
         self.signature = {"verified": True}
         self.stack.enter_context(mock.patch("deployment.release.load_release", return_value=self.release))

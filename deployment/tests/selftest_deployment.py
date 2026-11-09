@@ -8,6 +8,7 @@ import datetime
 import hashlib
 import io
 import json
+from dataclasses import replace
 import os
 import subprocess
 import sys
@@ -52,6 +53,7 @@ from deployment.build_personal_release import (
 from deployment.config import (
     CONFIG_SCHEMA,
     ConfigError,
+    is_full_personal_release,
     load_config,
     release_owned_environment,
     render_environment,
@@ -270,7 +272,6 @@ def _release(
         "config_schema": {"path": "config.schema.json", "sha256": _digest(config_schema)},
         "images": [
             {"name": "edge", "reference": "oc.enjoyapier.cloud/contextoctopus/personal/edge@sha256:" + "b" * 64},
-            {"name": "panel", "reference": "oc.enjoyapier.cloud/contextoctopus/personal/panel@sha256:" + "c" * 64},
             {"name": "oc-app", "reference": "oc.enjoyapier.cloud/contextoctopus/personal/oc-app@sha256:" + "a" * 64},
             {"name": "kanboard", "reference": "oc.enjoyapier.cloud/contextoctopus/mirror/kanboard@sha256:" + "d" * 64},
             {"name": "omnigent", "reference": "oc.enjoyapier.cloud/contextoctopus/personal/omnigent@sha256:" + "e" * 64},
@@ -295,18 +296,14 @@ def _release(
 def _personal_release(root: Path) -> Path:
     release = root / "personal-release"
     release.mkdir()
-    compose = (ROOT / "deployment/personal/compose.yaml").read_bytes()
-    config_schema = (ROOT / "deployment/personal/config.schema.json").read_bytes()
+    compose = (ROOT / "deployment/server/compose.yaml").read_bytes()
+    config_schema = (ROOT / "deployment/server/config.schema.json").read_bytes()
     (release / "compose.yaml").write_bytes(compose)
     (release / "config.schema.json").write_bytes(config_schema)
     images = [
         {
             "name": "edge",
             "reference": "oc.enjoyapier.cloud/contextoctopus/personal/edge@sha256:" + "b" * 64,
-        },
-        {
-            "name": "panel",
-            "reference": "oc.enjoyapier.cloud/contextoctopus/personal/panel@sha256:" + "c" * 64,
         },
         {
             "name": "oc-app",
@@ -408,7 +405,7 @@ def main() -> int:
     assert image_contract["runtime_profile"] == "personal"
     assert image_contract["runtime_services"] == [
         "edge", "kanboard", "oc-app", "omnigent-postgres", "omnigent-server",
-        "panel", "prefect-postgres", "prefect-server", "work-automation",
+        "prefect-postgres", "prefect-server", "work-automation",
     ]
     assert image_contract["optional_provider_packages"] == []
     assert image_contract["user_setup_field_count"] == 6
@@ -636,7 +633,7 @@ def main() -> int:
         "personal-ingress", "official-release",
         }
         assert runtime_selection["required"][0]["source"] == (
-            "deployment/personal/oc-app.Dockerfile"
+            "deployment/server/oc-app.Dockerfile"
         )
         assert "omnigent" not in runtime_release_gate["deferred_optional"]
         assert "resident-hermes" not in runtime_release_gate["deferred_optional"]
@@ -996,7 +993,7 @@ def main() -> int:
             assert status == pairing_status
             owner_arguments.append(kwargs)
             return {
-                "login_url": "http://127.0.0.1:8787/api/auth/start?return_to=%2Fconsole",
+                "login_url": "http://127.0.0.1:8787/v1/auth/start?return_to=%2Fconsole",
             }
 
         setup_result = complete_first_boot(
@@ -1022,7 +1019,7 @@ def main() -> int:
         assert waited == [2.0]
         assert opened_urls == [
             "https://oc.example.com/console#claim=ABCD-EFGH",
-            "http://127.0.0.1:8787/api/auth/start?return_to=%2Fconsole",
+            "http://127.0.0.1:8787/v1/auth/start?return_to=%2Fconsole",
         ]
         assert owner_arguments[0]["user_id"] == "owner-123456789abc"
         assert setup_notifications[0]["claim_url"] == (
@@ -1999,7 +1996,7 @@ def main() -> int:
             assert built_release["schema"] == BUILD_RESULT_SCHEMA
             assert built_release["ok"] is True
             assert built_release["signed"] is False
-            assert built_release["image_count"] == 7
+            assert built_release["image_count"] == 6
             assembled_release = load_release(built_release_root)
             assert assembled_release.version == "2.1.0"
             assert {row["name"] for row in assembled_release.images} == set(personal_images)
@@ -2058,7 +2055,7 @@ def main() -> int:
             ):
                 assert forbidden_release_authority not in release_workflow
             local_release = (
-                ROOT / "deployment/release-host/build-official-release.sh"
+                ROOT / "deployment/official/build-official-release.sh"
             ).read_text(encoding="utf-8")
             for required_release_step in (
                 "official_registry=oc.enjoyapier.cloud",
@@ -2109,11 +2106,6 @@ def main() -> int:
                 "networks": {"private": {"external": False}},
             }
             personal_model["services"]["edge"]["volumes"] = [{
-                "type": "tmpfs",
-                "target": "/tmp",
-                "tmpfs": {"size": str(16 * 1024 * 1024), "mode": 0o1777},
-            }]
-            personal_model["services"]["panel"]["volumes"] = [{
                 "type": "tmpfs",
                 "target": "/tmp",
                 "tmpfs": {"size": str(16 * 1024 * 1024), "mode": 0o1777},
@@ -2211,7 +2203,19 @@ def main() -> int:
                 personal_placement.instance_root / "config/runtime.env"
             ).read_text(encoding="utf-8")
             assert personal_images["edge"] in personal_runtime
-            assert personal_images["panel"] in personal_runtime
+            assert "CONTEXTOCTOPUS_PANEL_IMAGE" not in personal_runtime
+            # A release published before the Panel moved into OC App stays a
+            # full Personal release, so rollback and restore can still render
+            # its environment, including the legacy Panel image.
+            legacy_panel_reference = "registry.example/contextoctopus/panel@sha256:" + "f" * 64
+            legacy_release = replace(personal_release, images=(
+                *personal_release.images,
+                {"name": "panel", "reference": legacy_panel_reference},
+            ))
+            assert is_full_personal_release(legacy_release)
+            assert release_owned_environment(legacy_release)["CONTEXTOCTOPUS_PANEL_IMAGE"] == legacy_panel_reference
+            assert "CONTEXTOCTOPUS_PANEL_IMAGE" not in release_owned_environment(personal_release)
+            assert "CONTEXTOCTOPUS_RELEASE_VERSION=" in personal_runtime
             assert personal_images["oc-app"] in personal_runtime
             assert "OPENVIKING" not in personal_runtime
             personal_canonical = json.loads(
@@ -2511,9 +2515,13 @@ def main() -> int:
             else:
                 raise AssertionError("unclean writer exit was reported drained")
 
+            # An installed release from before the Panel moved into OC App
+            # still runs the legacy ``panel`` service; it must stay updatable.
+            legacy_services = (*PERSONAL_SERVICES, "panel")
+
             def legacy_panel_stop_runner(command, cwd):
                 if command[-2:] == ("config", "--services"):
-                    return _done(command, stdout="\n".join(PERSONAL_SERVICES) + "\n")
+                    return _done(command, stdout="\n".join(legacy_services) + "\n")
                 if "stop" in command or "/bin/chown" in command:
                     return _done(command)
                 if command[-4:] == ("ps", "--all", "--format", "json"):
@@ -2523,7 +2531,7 @@ def main() -> int:
                             "State": "exited",
                             "ExitCode": 137 if service == "panel" else 0,
                         }
-                        for service in PERSONAL_SERVICES
+                        for service in legacy_services
                     ]))
                 raise AssertionError(command)
 
@@ -2569,7 +2577,7 @@ def main() -> int:
             )
             assert owner_plan["schema"] == OWNER_IDENTITY_PLAN_SCHEMA
             assert owner_plan["login_url"] == (
-                "http://127.0.0.1:8787/api/auth/start?return_to=%2Fcockpit"
+                "http://127.0.0.1:8787/v1/auth/start?return_to=%2Fcockpit"
             )
             assert owner_plan["authentication_authority"] == "workos"
             assert owner_plan["local_password_created"] is False

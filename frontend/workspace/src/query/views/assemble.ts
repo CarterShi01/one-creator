@@ -1,0 +1,237 @@
+import type { SourceRecord, AuthorityReadSet, SourceStatus } from "@oc/contract/authority-read";
+import type { OcReader } from "./reader";
+import { projectTeam } from "./team";
+import { notebookIndexEntries } from "./notebook";
+
+type Row = Record<string, unknown>;
+
+function object(value: unknown): Row {
+  return value != null && typeof value === "object" && !Array.isArray(value) ? value as Row : {};
+}
+
+function rows(value: unknown, key: string): Row[] {
+  const found = object(value)[key];
+  return Array.isArray(found) ? found.filter((item): item is Row => item != null && typeof item === "object" && !Array.isArray(item)) : [];
+}
+
+function jsonBody(value: unknown): Row {
+  const content = object(value).content;
+  if (typeof content !== "string") return {};
+  try { return object(JSON.parse(content)); } catch { return {}; }
+}
+
+function now(): string {
+  return new Date().toISOString();
+}
+
+function probeError(error: unknown): string {
+  if (!(error instanceof Error)) return String(error).slice(0, 240);
+  const status = (error as Error & { status?: unknown }).status;
+  const prefix = typeof status === "number" ? `upstream ${status}: ` : "";
+  const message = error.message.trim() || error.name;
+  return `${prefix}${message}`.slice(0, 240);
+}
+
+async function probe<T>(sources: Record<string, SourceStatus>, name: string, call: () => Promise<T>): Promise<T | null> {
+  try {
+    const value = await call();
+    if (value == null) {
+      sources[name] = { ok: false, state: "unavailable", fetched_at: now(), error: "not_found" };
+      return null;
+    }
+    sources[name] = { ok: true, state: "ok", fetched_at: now(), error: null };
+    return value;
+  } catch (error) {
+    sources[name] = {
+      ok: false,
+      state: "unavailable",
+      fetched_at: now(),
+      error: probeError(error),
+    };
+    return null;
+  }
+}
+
+export type ExperienceResource = "projects" | "focus"
+  | "team" | "team_resources" | "team_drafts" | "team_ops" | "cron" | "notebook"
+  | "records" | "storage" | "infra";
+
+export type SpaceResourceKind = "project" | "role" | "team-resource" | "infra";
+
+/** Read only the authorities consumed by one Space object surface. */
+export function spaceObjectResources(kind: SpaceResourceKind): readonly ExperienceResource[] {
+  // A Project Type is a binding to a published Team Role. Read the lightweight
+  // roster too, or the detail surface would render every valid Type as an
+  // unresolved `team/{type}` dependency.
+  if (kind === "project") return ["projects", "team"];
+  if (kind === "infra") return ["infra"];
+  return ["projects", "team", "team_resources", "team_drafts", "team_ops"];
+}
+
+export async function assembleAuthorityReadSet(
+  reader: OcReader,
+  permissions: ReadonlySet<string>,
+  requested?: ReadonlySet<ExperienceResource>,
+): Promise<AuthorityReadSet> {
+  const sources: Record<string, SourceStatus> = {};
+  const take = (name: ExperienceResource) => requested == null || requested.has(name);
+  const [projectDoc, focusDoc, rosterDoc, resourceDoc, draftDoc, teamOpsDoc,
+    scheduleDoc, notebookDoc, recordDoc, storageDoc, infraDoc] = await Promise.all([
+    take("projects") ? probe(sources, "projects", () => reader.get("/v1/projects")) : Promise.resolve(null),
+    take("focus") ? probe(sources, "focus", () => reader.get(
+      `/v1/project-resources/read?subject_ref=${encodeURIComponent("project://focus")}&ref=${encodeURIComponent("project://focus/context/resources/focus.json")}&byte_budget=65536`,
+    )) : Promise.resolve(null),
+    take("team") ? probe(sources, "team", () => reader.get("/v1/team/roster")) : Promise.resolve(null),
+    take("team_resources") ? probe(sources, "team_resources", () => reader.get("/v1/team/resources")) : Promise.resolve(null),
+    permissions.has("team.govern") && take("team_drafts")
+      ? probe(sources, "team_drafts", () => reader.get("/v1/team/drafts"))
+      : Promise.resolve(null),
+    permissions.has("team.optimize") && take("team_ops")
+      ? probe(sources, "team_ops", () => reader.get("/v1/team/ops/overview"))
+      : Promise.resolve(null),
+    permissions.has("schedule.manage") && take("cron")
+      ? probe(sources, "cron", () => reader.get("/v1/schedule/list"))
+      : Promise.resolve(null),
+    take("notebook") ? probe(sources, "notebook", () => reader.get("/v1/notebook/list?limit=300")) : Promise.resolve(null),
+    take("records") ? probe(sources, "records", () => reader.get("/v1/receipts?limit=200")) : Promise.resolve(null),
+    take("storage") ? probe(sources, "storage", () => reader.get("/v1/storage/health")) : Promise.resolve(null),
+    take("infra") ? probe(sources, "infra", () => reader.get("/v1/operations/catalog")) : Promise.resolve(null),
+  ]);
+  const rawProjects = rows(projectDoc, "projects");
+  if (sources.projects?.ok) sources.projects.state = rawProjects.length ? "ok" : "empty";
+  // Project intent graphs are detail resources and are fetched only when a
+  // project workspace opens its Intent tab.
+  const intentPairs: readonly (readonly [string, unknown])[] = [];
+  if (take("projects")) {
+    sources.project_intents = {
+      ok: projectDoc != null,
+      state: projectDoc == null ? "unavailable" : "empty",
+      fetched_at: now(),
+      error: projectDoc == null ? "project_source_unavailable" : null,
+    };
+  }
+  const team = projectTeam(rosterDoc, resourceDoc, draftDoc, teamOpsDoc);
+  const rosterRows = rows(rosterDoc, "roles");
+  const resourceRows = rows(resourceDoc, "resources");
+  const draftRows = rows(draftDoc, "drafts");
+  if (sources.team?.ok) sources.team.state = rosterRows.length ? "ok" : "empty";
+  if (sources.team_resources?.ok) sources.team_resources.state = resourceRows.length ? "ok" : "empty";
+  if (sources.team_drafts?.ok) sources.team_drafts.state = draftRows.length ? "ok" : "empty";
+  if (sources.team_ops?.ok) {
+    const opsRows = rows(teamOpsDoc, "runs").length + rows(teamOpsDoc, "routines").length;
+    sources.team_ops.state = opsRows ? "ok" : "empty";
+  }
+  const focus = jsonBody(focusDoc);
+  if (sources.focus?.ok) sources.focus.state = focus.main_thread || (Array.isArray(focus.week_top) && focus.week_top.length) ? "ok" : "empty";
+  const schedule = object(scheduleDoc);
+  const cronRows = Array.isArray(schedule.jobs) ? schedule.jobs.map(object) : [];
+  const rawScheduler = object(schedule.scheduler);
+  if (sources.cron?.ok) sources.cron.state = cronRows.length ? "ok" : "empty";
+  const notebookEntries = notebookIndexEntries(rows(notebookDoc, "entries"));
+  if (sources.notebook?.ok) sources.notebook.state = notebookEntries.length ? "ok" : "empty";
+  const cronStates = new Set(["idle", "running", "disabled", "error", "unknown"]);
+  const validRecordTypes = new Set(["answer", "change", "run", "task"]);
+  const validOutcomes = new Set(["answered", "degraded", "applied", "staged", "completed", "accepted", "failed", "canceled", "rejected"]);
+  const records = rows(recordDoc, "records").flatMap((entry): SourceRecord[] => {
+    const type = String(entry.type ?? "");
+    const outcome = String(entry.outcome ?? "");
+    if (!validRecordTypes.has(type) || !validOutcomes.has(outcome)) return [];
+    return [{
+      schema_version: 1,
+      receipt_id: String(entry.receipt_id ?? ""),
+      type: type as SourceRecord["type"],
+      timestamp: String(entry.timestamp ?? ""),
+      actor: String(entry.actor ?? ""),
+      target_refs: Array.isArray(entry.target_refs) ? entry.target_refs.map(String) : [],
+      outcome: outcome as SourceRecord["outcome"],
+      evidence_refs: Array.isArray(entry.evidence_refs) ? entry.evidence_refs.map(String) : [],
+      ...(typeof entry.resource_ref === "string"
+        ? { resource_ref: entry.resource_ref }
+        : typeof entry.memory_ref === "string" && entry.memory_ref.startsWith("project://")
+          ? { resource_ref: entry.memory_ref }
+          : {}),
+    }];
+  });
+  if (sources.records?.ok) sources.records.state = records.length ? "ok" : "empty";
+  const storage = object(storageDoc);
+  if (storageDoc != null && storage.available !== true) {
+    sources.storage = { ok: false, state: "unavailable", fetched_at: now(), error: "receipt_unavailable" };
+  } else if (sources.storage?.ok && storage.stale === true) {
+    sources.storage.state = "partial";
+  }
+  const infra = object(infraDoc);
+  const infraBuckets = object(infra.buckets) as AuthorityReadSet["infra"]["buckets"];
+  const infraAtoms = Object.values(infraBuckets).flat();
+  if (sources.infra?.ok) sources.infra.state = infraAtoms.length ? "ok" : "empty";
+  if (take("infra")) {
+    sources.health = infra.health_available === true
+      ? { ok: true, state: "ok", fetched_at: now(), error: null }
+      : { ok: false, state: "unavailable", fetched_at: now(), error: "health_receipt_unavailable" };
+  }
+  return ({
+    schema_version: 1,
+    observed_at: now(),
+    sources,
+    focus: {
+      main_thread: typeof focus.main_thread === "string" ? focus.main_thread : "",
+      week_top: Array.isArray(focus.week_top) ? focus.week_top.map(String) : [],
+      not_doing: Array.isArray(focus.not_doing) ? focus.not_doing.map(String) : [],
+      ...(typeof focus.mainline_ref === "string" ? { mainline_ref: focus.mainline_ref } : {}),
+      ...(Array.isArray(focus.weekly_refs)
+        ? { weekly_refs: focus.weekly_refs.filter((value): value is string => typeof value === "string").slice(0, 32) }
+        : {}),
+    },
+    records: recordDoc == null ? undefined : records,
+    cron: scheduleDoc == null ? undefined : cronRows.map((job) => {
+      const candidate = job.enabled === false ? "disabled" : String(job.state ?? "unknown");
+      return {
+        id: String(job.id ?? ""), name: String(job.name ?? ""), schedule: String(job.schedule ?? ""),
+        schedule_display: typeof job.schedule_display === "string" ? job.schedule_display : null,
+        enabled: job.enabled !== false,
+        state: (cronStates.has(candidate) ? candidate : "unknown") as "idle" | "running" | "disabled" | "error" | "unknown",
+        next_run_at: typeof job.next_run_at === "string" ? job.next_run_at : null,
+        last_run_at: typeof job.last_run_at === "string" ? job.last_run_at : null,
+        last_status: typeof job.last_status === "string" ? job.last_status : null,
+        last_error: typeof job.last_error === "string" ? job.last_error : null,
+        profile: typeof job.profile === "string" ? job.profile : null,
+        model: typeof job.model === "string" ? job.model : null,
+        provider: typeof job.provider === "string" ? job.provider : null,
+        skills: Array.isArray(job.skills) ? job.skills.map(String).slice(0, 32) : [],
+        deliver: typeof job.deliver === "string" ? job.deliver : null,
+        repeat: typeof job.repeat === "boolean" ? job.repeat : null,
+        no_agent: job.no_agent === true,
+        has_prompt: typeof job.prompt === "string" && job.prompt.length > 0,
+        has_script: typeof job.script === "string" && job.script.length > 0,
+        ...(typeof job.project_ref === "string" ? { project_ref: job.project_ref } : {}),
+        ...(typeof job.profile_ref === "string" ? { profile_ref: job.profile_ref } : {}),
+        ...(typeof job.last_session_ref === "string" ? { last_session_ref: job.last_session_ref } : {}),
+      };
+    }),
+    scheduler: scheduleDoc == null ? undefined : {
+      provider: String(rawScheduler.provider ?? "unknown"),
+      instance_id: String(rawScheduler.instance_id ?? "cron"),
+      lifecycle: String(rawScheduler.lifecycle ?? "persistent"),
+      state: (["ready", "degraded", "unavailable"].includes(String(rawScheduler.state))
+        ? String(rawScheduler.state) : "degraded") as "ready" | "degraded" | "unavailable",
+      timezone: String(rawScheduler.timezone ?? ""),
+      ticker_alive: object(rawScheduler.ticker).alive === true,
+      last_tick_at: typeof object(rawScheduler.ticker).last_tick_at === "number"
+        ? Number(object(rawScheduler.ticker).last_tick_at) : null,
+      running_count: Object.keys(object(rawScheduler.running_here)).length,
+    },
+    infra: {
+      buckets: infraBuckets,
+      findings: Array.isArray(infra.findings) ? infra.findings.map(String) : [],
+    },
+    projects: rawProjects as unknown as AuthorityReadSet["projects"],
+    storage: storageDoc == null ? null : storage as unknown as NonNullable<AuthorityReadSet["storage"]>,
+    project_intents: projectDoc == null ? null : Object.fromEntries(
+      intentPairs.filter((entry): entry is NonNullable<typeof entry> => entry != null),
+    ) as AuthorityReadSet["project_intents"],
+    learning: {
+      ...(notebookDoc == null ? {} : { notebook: notebookEntries }),
+    },
+    team,
+    opportunity: [],
+  }) as AuthorityReadSet;
+}

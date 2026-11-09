@@ -22,7 +22,7 @@
 - 从 Task 进入时的 Task Context；
 - 从原页面返回的路径。
 
-用户只在存在多个真实可用选项且最近使用事实不能消歧时选择机器、Workspace 或 Agent。Project 的共享自动执行路线不能代替当前账号的现场环境。进入后是上游原生响应式现场，terminal、chat、files、WebSocket/SSE 不经 Panel 复制；首次 Provider 登录需要在顶层页面完成。
+用户只在存在多个真实可用选项且最近使用事实不能消歧时选择机器、Workspace 或 Agent。Project 的共享自动执行路线不能代替当前账号的现场环境。进入后是上游原生响应式现场，terminal、chat、files、WebSocket/SSE 不经 OC 复制或转发；首次 Provider 登录需要在顶层页面完成。
 
 ## 三种 Session Context
 

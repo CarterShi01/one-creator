@@ -52,9 +52,9 @@ This boundary is deliberate:
 - Cockpit is a quiet, information-dense instrument workspace. Marketing-scale
   typography and decoration must not enter its daily work surface.
 
-Implementation anchors: `website/src/styles.css:1`,
-`cockpit/workspace/src/design/styles/tokens.css:1`, and
-`cockpit/workspace/src/design/tokens.ts:1`.
+Implementation anchors: `official/site/src/styles.css:1`,
+`frontend/workspace/src/design/styles/tokens.css:1`, and
+`frontend/workspace/src/design/tokens.ts:1`.
 
 Desktop navigation keeps the five existing domains and reveals one current or
 previewed branch at a time. Duplicate domain tabs give way to the visible sidebar

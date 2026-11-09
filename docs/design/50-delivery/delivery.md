@@ -55,21 +55,22 @@ Agent 执行接入时可明确确认并安装/复用 Provider Host，承接本�
 Project Binding 仍使用一次性 ticket、immutable manifest、唯一 applier 和 receipt；manifest 只含逻辑
 target 与相对路径闭集，不允许服务端指定宿主绝对路径。
 
-`cockpit/desktop` 是完整客户端前端主入口，`cockpit/web-next` 是浏览器/mobile/Account/setup 适配。
-两者共用 `cockpit/workspace` 内核，分别构建与发布；`/cockpit?surface=desktop` 在同一 OC origin
-选择独立客户端发布物及 `/_oc_desktop/` 资源，普通 `/cockpit` 使用 Web/PWA 发布物。
+`frontend/client` 是完整客户端前端主入口，`frontend/web` 是浏览器/mobile/Account/setup 适配。
+两者共用 `frontend/workspace` 内核，分别构建与发布：客户端界面全部打进安装包、从 `oc-app://workspace`
+加载，服务端只回答数据请求；`/cockpit` 由服务端 Edge 提供 Web/PWA 发布物。
 [`desktop/`](../../../desktop/README.md) 提供 Windows/macOS 同一个 OC 应用，内部复用
 Deployment 的本机生命周期，承接启动主 OC / 连接已有 OC 和账户入口。桌面不调用 Agent 安装或 Host
 激活；只提供交给 Agent 执行的指引。官网提供原生下载，Linux 无界面主脑与 Agent 接入继续走公开 CLI；
 `/account` 承接身份、方案、组件和认领，`/console`、`/app` 仅兼容跳转，`/cockpit` 及业务深链接保留。
-客户端连接态只保存地址和角色，不触碰 Client 凭据、WSL 或独立 Host；连接权限由 Workspace 的浏览器
-身份判断。右上角显示原生连接/运行状态；共享桌面业务壳提供完整导航与左下角账户，连接工具页在需要时
-单独显示，不占据业务工作面的第二条侧栏。全宽隔离视图不获得 native IPC。
+客户端连接态保存地址、角色和本设备的 `app_session` 凭证（经 `/v1/auth/client/*` 回环 + PKCE 登录获得，
+封存在系统钥匙串，只由主进程附加到 `/v1` 请求，可在成员凭证中单独吊销）；它代表人类 Account，不是机器准入凭据，
+不触碰 Client 凭据、WSL 或独立 Host。右上角显示原生连接/运行状态；共享桌面业务壳提供完整导航与左下角账户，连接工具页在需要时
+单独显示，不占据业务工作面的第二条侧栏。页面只经 preload 的 `window.oc` 窄桥请求主进程，不获得 Node。
 客户端不成为第二个业务 [authority](../glossary.md#authority)。开发预览的真实安装与平台验收已有
 [交付验收记录](../../../desktop/README.md#status-and-honest-boundaries)；正式发行仍需发布者签名与 Apple notarization。
-客户端与 Web 各自使用 immutable release 和原子 `current` 指针；客户端发布可以不构建或替换 Web，
-并保留已打开页面依赖的旧哈希资源。客户端没有 Web Service Worker，Web Worker 也不接管客户端请求；
-Web Service Worker 不缓存 `/api/*`。客户端发布物缺失必须明确失败，不用旧 Web 冒充完整客户端。
+客户端随安装包发布，Web 使用 immutable release 和原子 `current` 指针；客户端发布不构建或替换 Web。
+客户端没有 Web Service Worker，Web Worker 也不接管客户端请求；Web Service Worker 不缓存 `/v1/*`。
+客户端连接时以 `/v1/server-info` 的 `api_contract` 做兼容检查，不兼容时提示升级，不用旧 Web 冒充完整客户端。
 Capacitor/iOS、商店通道不属于当前桌面开发预览。原生签名与 notarization 是正式发行门槛。`oc-next` 是候选通道；正式 `oc`
 切换仍要求 Founder 显式批准并预先验证 `oc-legacy` 回退入口。
 

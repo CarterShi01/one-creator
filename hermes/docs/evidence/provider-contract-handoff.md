@@ -31,6 +31,6 @@
 ## Reproducibility
 - Validation snapshot/logs: /tmp/oc-ui-contract-review-20261106.
 - Node 22 cache: /tmp/oc-ui-node-22/bin.
-- Dependencies reused from /tmp/oc-product-ui-separation-20261105/cockpit/web-next/node_modules; no dependency install in the worktree.
+- Dependencies reused from /tmp/oc-product-ui-separation-20261105/frontend/web/node_modules; no dependency install in the worktree.
 - Logs include source-tsc.log, ui-list-final.log, system-list-final.log, expanded-tsc-final.log and expanded-tsc-baseline.log.
 - Archives retain complete original mixed-purpose files for evidence. They are historical snapshots, not a second executable suite.

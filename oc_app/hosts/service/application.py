@@ -13,6 +13,7 @@ from starlette.requests import Request
 
 from oc_app.http_api import HttpApiApplication
 from oc_app.platform.http import BearerAuthenticator, send_json, web_request
+from oc_app.platform.http.browser import cross_site_rejection
 
 from .health import handle_liveness
 
@@ -36,6 +37,8 @@ class ServiceHost:
     http: HttpApiApplication
     authenticate: BearerAuthenticator
     security: TransportSecurityMiddleware
+    #: Browser origins allowed to change state with the ``oc_session`` cookie.
+    browser_origins: tuple[str, ...] = ()
 
     async def __call__(self, scope: dict, receive: Any, send: Any) -> None:
         scope_type = scope.get("type")
@@ -56,6 +59,10 @@ class ServiceHost:
             return
 
         if await handle_liveness(scope, send):
+            return
+        rejected = cross_site_rejection(scope, self.browser_origins)
+        if rejected is not None:
+            await send_json(send, 403, {"error": rejected})
             return
         if await self.http.try_handle(scope, receive, send):
             return

@@ -132,14 +132,14 @@ def main() -> int:
         assert item["host_role"] == "core"
     provider = by_path["storage/providers/openviking/compose.yaml"]
     assert provider["disposition"] == "managed-required"
-    personal = by_path["deployment/personal/compose.yaml"]
+    personal = by_path["deployment/server/compose.yaml"]
     assert personal == {
         "id": "contextoctopus-personal",
-        "path": "deployment/personal/compose.yaml",
+        "path": "deployment/server/compose.yaml",
         "kind": "compose-project",
         "host_role": "personal-instance",
         "disposition": "managed-entry",
-        "managed_by": "deployment/personal",
+        "managed_by": "deployment/server",
     }
     assert personal["path"] not in environment_paths()
     marketplace_units = {

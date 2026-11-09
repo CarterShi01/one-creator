@@ -1,0 +1,34 @@
+{
+  "compilerOptions": {
+    "tsBuildInfoFile": "./node_modules/.tmp/tsconfig.app.tsbuildinfo",
+    "target": "ES2022",
+    "useDefineForClassFields": true,
+    "lib": ["ES2022", "DOM", "DOM.Iterable"],
+    "allowJs": false,
+    "skipLibCheck": true,
+    "esModuleInterop": true,
+    "allowSyntheticDefaultImports": true,
+    "strict": true,
+    "forceConsistentCasingInFileNames": true,
+    "module": "ESNext",
+    "moduleResolution": "Bundler",
+    "resolveJsonModule": true,
+    "isolatedModules": true,
+    "noEmit": true,
+    "jsx": "react-jsx",
+    "noUncheckedIndexedAccess": true,
+    "exactOptionalPropertyTypes": true,
+    "noFallthroughCasesInSwitch": true,
+    "noUnusedLocals": true,
+    "noUnusedParameters": true,
+    "paths": {
+      "@/*": ["../workspace/src/*"],
+      "@frontend/workspace": ["../workspace/src/index.ts"],
+      "@frontend/workspace/*": ["../workspace/src/*"],
+      "@oc/contract/*": ["../contract/*"],
+      "@frontend/frontend-core": ["../frontend-core/src/index.ts"],
+      "@frontend/frontend-core/*": ["../frontend-core/src/*"]
+    }
+  },
+  "include": ["src", ".storybook", "../workspace/src", "../frontend-core/src", "../contract"]
+}

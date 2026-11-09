@@ -41,7 +41,7 @@ bash e2e/run.sh review
 ```
 
 这些是验收环境的一次性维护绑定，不是日常命令参数。`release` 和 `review` 必须使用将亲自体验结果的同一
-Founder browser Session；runner 会请求 `/api/me` 并拒绝非 `founder` principal。系统 E2E 不接受账号密码或
+Founder browser Session；runner 会请求 `/v1/me` 并拒绝非 `founder` principal。系统 E2E 不接受账号密码或
 本地登录回退；`OC_E2E_SESSION_TOKEN` 必须来自已经完成 WorkOS 登录的短期 Account Session。J11/J12 还要求仅在进程环境注入：
 `OC_E2E_{CORE,BEIJING,SINGAPORE}_HOST_ID`、对应 `*_WORKSPACE`、`OC_E2E_{CODEX,PI}_AGENT_ID`，以及
 `OC_E2E_{BEIJING,SINGAPORE}_{PROJECT,RUNNER}`。这些值用于先核对真实拓扑，再从可见页面启动核心 Codex、
@@ -63,7 +63,7 @@ bash e2e/pack-remote-source.sh HEAD \
 ```
 
 `npm run report:bundle` 是 Cockpit Next 生产构建门：总 gzip、最大 JS 和最大 CSS 分别受
-`cockpit/web-next/bundle-budget.json` 约束。预算保护页面体验，但不替代 Full 的真人功能闭环。
+`frontend/web/bundle-budget.json` 约束。预算保护页面体验，但不替代 Full 的真人功能闭环。
 
 live phase 只收集 manifest 中具备真实部署资格的 Journey；当前包括 J03、J08、J10、J11、J12。
 `review` 对没有 live-qualified Journey 的功能会在创建任何线上数据前失败，不会静默 skip 或产生 0-test 假绿。
@@ -74,8 +74,8 @@ live phase 只收集 manifest 中具备真实部署资格的 Journey；当前包
 目录责任：
 
 - `system/`：隔离 stack、最小 seed 和外部 Provider wire；
-- `cockpit/web-next/e2e-system/`：唯一系统 Persona Journey；
-- `cockpit/web-next/ui-contract/`：快速浏览器 mock、布局与 a11y，不称作 E2E；
+- `frontend/web/e2e-system/`：唯一系统 Persona Journey；
+- `frontend/web/ui-contract/`：快速浏览器 mock、布局与 a11y，不称作 E2E；
 - `tools/verification/provider_journeys/`：迁移期 Provider 验证素材，不再是公开 E2E 命令；
 - `tools/verification/deployment_contract/`：部署态 MCP 能力/边界检查，不称作 E2E；
 - `coverage-manifest.json`：用户 capability、Journey、Case、风险与变更影响路径。
@@ -96,7 +96,7 @@ J02/J14 的公共 Provider 观察面不是原生会话、流式事件或对话�
 `resident-assistant` / `conversation-control` 保留旧 feature ID 兼容调用方，
 但仅选择其当前通用产品旅程，并显式列出相关原生退役义务。
 
-离线入口：`node cockpit/web-next/scripts/check-system-e2e.mjs` 检查可执行 spec，
+离线入口：`node frontend/web/scripts/check-system-e2e.mjs` 检查可执行 spec，
 `node e2e/validate-inventory.mjs` 校验归档路径与退役账目，
 `node --test e2e/inventory.test.mjs` 验证防误选和负向合同。
 `bash e2e/run.sh check --all --plan` 只展示计划；Playwright 的 `test --list`

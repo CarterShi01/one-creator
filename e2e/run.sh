@@ -5,7 +5,7 @@ set -euo pipefail
 
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO="$(cd "$HERE/.." && pwd)"
-WEB_NEXT="$REPO/cockpit/web-next"
+WEB_NEXT="$REPO/frontend/web"
 command="${1:-help}"
 shift || true
 active_run_id=""

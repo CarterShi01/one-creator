@@ -88,9 +88,9 @@ assert "create" in runtime.ACTIONS
             if kind == "oc-app":
                 self.assertIn("distribution/bundle/setup.py", selected)
                 self.assertNotIn("distribution/client/enrollment.py", selected)
-        expected = {"deployment/personal/generate-machine-routes.mjs",
-                    "deployment/personal/oc-app-proxy.conf",
-                    "cockpit/gateway/src/public-surface.generated.ts"}
+        expected = {"deployment/server/generate-machine-routes.mjs",
+                    "deployment/server/oc-app-proxy.conf",
+                    "deployment/server/public-surface.generated.ts"}
         self.assertTrue(expected.issubset(set(rules["build_resources"]["edge"])))
 
 

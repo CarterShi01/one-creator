@@ -2,7 +2,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import type { AssistantApprovalChoice, AssistantRun, AssistantSession } from "@oc/contract/assistant";
-import type { RouteSnapshot } from "@cockpit/frontend-core";
+import type { RouteSnapshot } from "@frontend/frontend-core";
 import { F8Conversation } from "@/floorplans";
 import { EvidenceFooter, IdentityBand } from "@/ui";
 import { assistantApi, notebookAssistantApi, streamAssistantEvents } from "@/query/assistant.api";

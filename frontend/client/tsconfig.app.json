@@ -1,0 +1,16 @@
+{
+  "extends": "../workspace/tsconfig.json",
+  "compilerOptions": {
+    "tsBuildInfoFile": "./node_modules/.cache/desktop-app.tsbuildinfo",
+    "paths": {
+      "@/*": ["../workspace/src/*"],
+      "@frontend/workspace": ["../workspace/src/index.ts"],
+      "@frontend/workspace/*": ["../workspace/src/*"],
+      "@frontend/client": ["./src/index.ts"],
+      "@oc/contract/*": ["../contract/*"],
+      "@frontend/frontend-core": ["../frontend-core/src/index.ts"],
+      "@frontend/frontend-core/*": ["../frontend-core/src/*"]
+    }
+  },
+  "include": ["src", "../workspace/src", "../frontend-core/src", "../contract"]
+}

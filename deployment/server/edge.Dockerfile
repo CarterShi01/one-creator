@@ -1,0 +1,54 @@
+# syntax=docker/dockerfile:1.7
+
+ARG NODE_IMAGE=node:24-alpine@sha256:8a32c8cf649a49915a66e81e7a609223c708d0adabf288ee3f4077d765542f85
+ARG EDGE_IMAGE=nginxinc/nginx-unprivileged:1.29.4-alpine@sha256:a6c4f61f456b85b8fdf7ec7ab28cc3e299440e6fb4a9dea520e5fd8fd440025e
+
+FROM --platform=$BUILDPLATFORM ${NODE_IMAGE} AS workspace-dependencies
+WORKDIR /src/workspace
+COPY frontend/workspace/package.json frontend/workspace/package-lock.json ./
+RUN npm ci --ignore-scripts
+COPY frontend/workspace/tsconfig.json ./
+COPY frontend/workspace/src ./src
+
+FROM --platform=$BUILDPLATFORM ${NODE_IMAGE} AS build
+WORKDIR /src/web
+COPY frontend/web/package.json frontend/web/package-lock.json ./
+RUN npm ci --ignore-scripts
+COPY frontend/frontend-core /src/frontend-core
+COPY frontend/contract /src/contract
+COPY --from=workspace-dependencies /src/workspace /src/workspace
+COPY frontend/web/index.html frontend/web/tsconfig.json frontend/web/tsconfig.app.json frontend/web/tsconfig.node.json frontend/web/vite.config.ts ./
+COPY frontend/web/src ./src
+COPY frontend/web/public ./public
+COPY frontend/web/scripts/build-handbook.mjs ./scripts/build-handbook.mjs
+COPY deployment/server/public-surface.generated.ts /src/public-surface.generated.ts
+COPY deployment/server/generate-machine-routes.mjs /src/generate-machine-routes.mjs
+RUN node /src/generate-machine-routes.mjs \
+    --surface /src/public-surface.generated.ts --output /src/oc-machine-routes.conf
+COPY docs/handbook /src/handbook
+ARG SOURCE_REVISION=unknown
+ENV VITE_APP_CHANNEL=personal \
+    VITE_APP_ORIGIN= \
+    VITE_APP_VERSION=personal \
+    VITE_BUILD_REVISION=${SOURCE_REVISION} \
+    VITE_OMNIGENT_WORKBENCH_URL= \
+    VITE_OMNIGENT_SSO_ENABLED=0 \
+    OC_HANDBOOK_SOURCE_DIR=/src/handbook
+RUN npm run build
+
+FROM ${EDGE_IMAGE} AS runtime
+ARG SOURCE_REVISION=unknown
+LABEL org.opencontainers.image.title="ContextOctopus Personal Edge" \
+      org.opencontainers.image.description="One private Cockpit web and API entry" \
+      org.opencontainers.image.source="https://oc.enjoyapier.cloud" \
+      org.opencontainers.image.revision="${SOURCE_REVISION}"
+ENV NGINX_ENVSUBST_FILTER=^(OC_OFFICIAL_HOME_ORIGIN|OC_OMNIGENT_PUBLIC_ORIGIN)$
+COPY --from=build /src/web/dist /usr/share/nginx/html
+COPY --from=build /src/oc-machine-routes.conf /etc/nginx/oc-machine-routes.conf
+COPY deployment/server/oc-app-proxy.conf /etc/nginx/oc-app-proxy.conf
+COPY deployment/server/oc-app-human-proxy.conf /etc/nginx/oc-app-human-proxy.conf
+COPY deployment/server/nginx.conf.template /etc/nginx/templates/default.conf.template
+USER 101:101
+EXPOSE 8080
+HEALTHCHECK --interval=20s --timeout=4s --start-period=10s --retries=5 \
+  CMD wget -q -T 3 -O /dev/null http://127.0.0.1:8080/healthz || exit 1

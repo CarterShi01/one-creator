@@ -1,0 +1,29 @@
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "useDefineForClassFields": true,
+    "lib": ["ES2022", "DOM", "DOM.Iterable"],
+    "skipLibCheck": true,
+    "strict": true,
+    "forceConsistentCasingInFileNames": true,
+    "module": "ESNext",
+    "moduleResolution": "Bundler",
+    "isolatedModules": true,
+    "noEmit": true,
+    "jsx": "react-jsx",
+    "noUncheckedIndexedAccess": true,
+    "exactOptionalPropertyTypes": true,
+    "noFallthroughCasesInSwitch": true,
+    "noUnusedLocals": true,
+    "noUnusedParameters": true,
+    "types": [],
+    "paths": {
+      "@oc-brand/design/styles/*": ["../../../frontend/workspace/src/design/styles/*"],
+      "@oc-brand/ui/primitives/*": ["../../../frontend/workspace/src/ui/primitives/*"],
+      "@oc/contract/home": ["../../identity/contract/home.ts"],
+      "react": ["../node_modules/@types/react"],
+      "react/jsx-runtime": ["../node_modules/@types/react/jsx-runtime"]
+    }
+  },
+  "include": ["./**/*.ts", "./**/*.tsx", "../../../frontend/workspace/src/ui/primitives/BrandMark.tsx"]
+}

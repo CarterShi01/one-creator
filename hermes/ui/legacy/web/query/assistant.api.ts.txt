@@ -1,6 +1,6 @@
 // Historical archive only; old aliases are not runtime dependencies.
 import type { AssistantEvent, AssistantRun, AssistantApprovalChoice, AssistantMessageMode } from "@oc/contract/assistant";
-import { CockpitApiError, apiErrorKind } from "@cockpit/frontend-core";
+import { CockpitApiError, apiErrorKind } from "@frontend/frontend-core";
 import { apiClient } from "./api-client";
 
 export interface AssistantCapabilities { readonly ok?: boolean; readonly resident?: boolean; readonly resident_id?: string; readonly capabilities?: Record<string, unknown>; readonly [key: string]: unknown; }

@@ -84,12 +84,12 @@ Linux 的获取命令、首次认领与 Windows/Mac 连接旅程见
 6. 所有位置都显示同一 OC 的 Agent 接入指引。用户把一句话交给目标机器已有的 Agent；它检测自身
    环境、执行受控安装器，再主动连接 MCP。需受管执行时，在同一接入流程明确确认范围，
    再由已有 Provider Host 生命周期安装/复用机器组件，而不是要求安装另一款助手。
-7. 连接/启动/状态入口位于桌面右上角，账户位于左下角。远端内容显示在无 Node/preload/native IPC 的
-   隔离视图，原生壳一直可见。业务维护继续使用其现有领域公开面。
+7. 连接/启动/状态入口位于桌面右上角，账户位于左下角。客户端界面全部随安装包从 `oc-app://workspace`
+   加载，服务端只回答主进程代发的 `/v1` 数据请求，不再嵌入远程页面。业务维护继续使用其现有领域公开面。
 
 实例 ready 后，首次建 Owner 复用 Account 的空库身份 bootstrap。Deployment 的 `owner-identity`
 只负责校验实例身份、placement 对应的浏览器 origin，并在受信任 `oc-app` 镜像内预授权 Owner 邮箱；
-它不创建或保存密码。用户从返回的 `/api/auth/start?return_to=%2Fcockpit` 进入 WorkOS，验证后的 issuer/subject
+它不创建或保存密码。用户从返回的 `/v1/auth/start?return_to=%2Fcockpit` 经官网身份交接进入 WorkOS，验证后的 issuer/subject
 与私有 Owner 绑定。成功建立首个 Owner 后 Account 永久关闭该入口。这个步骤发生在服务器安装之后、
 Distribution 连接 Agent 之前。
 

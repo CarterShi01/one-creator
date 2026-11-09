@@ -72,7 +72,7 @@ jobs:
         run: |
           node --input-type=module -e '
             import assert from "node:assert/strict";
-            const { stagingAllowedHosts, stagingOrigin } = await import("./website/scripts/check-staging-candidate.mjs");
+            const { stagingAllowedHosts, stagingOrigin } = await import("./official/site/scripts/check-staging-candidate.mjs");
             assert(/^[a-f0-9]{40}$/.test(process.env.OC_INTERACTIVE_SOURCE_SHA), "Source SHA must be 40 lowercase hex characters.");
             assert.equal(process.env.OC_INTERACTIVE_CONFIRMATION, "RUN-INTERACTIVE-CANDIDATE", "Interactive confirmation differs.");
             const wait = Number(process.env.OC_INTERACTIVE_WAIT_SECONDS);
@@ -156,7 +156,7 @@ jobs:
           OC_PUBLIC_CANDIDATE_VERSION: ${{ inputs.version }}
           OC_PUBLIC_ORIGIN: ${{ inputs.origin }}
           OC_PUBLIC_RELEASE_DESCRIPTOR: ${{ github.workspace }}/candidate/downloads/release.json
-        run: node desktop/scripts/check-public-native-evidence.cjs
+        run: node frontend/client/host/scripts/check-public-native-evidence.cjs
       - name: Verify the sealed publication before interactive-machine approval
         env:
           OC_DESKTOP_CANDIDATE_ROOT: ${{ github.workspace }}/candidate
@@ -164,7 +164,7 @@ jobs:
           OC_DESKTOP_CANDIDATE_RUN_ID: ${{ inputs.candidate_run_id }}
           OC_DESKTOP_CANDIDATE_VERSION: ${{ inputs.version }}
           OC_DESKTOP_CANDIDATE_PUBLIC_ORIGIN: ${{ inputs.candidate_public_origin }}
-        run: npm --prefix website run verify:release-candidate
+        run: npm --prefix official/site run verify:release-candidate
 
   interactive:
     needs: verify
@@ -218,19 +218,19 @@ jobs:
           OC_DESKTOP_CANDIDATE_RUN_ID: ${{ inputs.candidate_run_id }}
           OC_DESKTOP_CANDIDATE_VERSION: ${{ inputs.version }}
           OC_DESKTOP_CANDIDATE_PUBLIC_ORIGIN: ${{ inputs.candidate_public_origin }}
-        run: npm --prefix website run verify:release-candidate
+        run: npm --prefix official/site run verify:release-candidate
       - name: Create one empty browser download directory
         run: |
           node -e "require('node:fs').mkdirSync(process.env.OC_INTERACTIVE_DOWNLOAD_DIR, { recursive: false })"
       - name: Refuse a shared, dirty, headless or mismatched lab
-        run: node desktop/scripts/check-interactive-lab.cjs
+        run: node frontend/client/host/scripts/check-interactive-lab.cjs
       - name: Print the operator handoff paths
         run: |
           node -e "console.log('Origin:', process.env.OC_PUBLIC_ORIGIN, '\nBrowser download directory:', process.env.OC_INTERACTIVE_DOWNLOAD_DIR, '\nEvidence workspace:', process.env.OC_INTERACTIVE_EVIDENCE_ROOT, '\nRepository checkout:', process.cwd())"
       - name: Prepare the candidate-bound human evidence workspace
-        run: node desktop/scripts/interactive-acceptance-evidence.cjs prepare
+        run: node frontend/client/host/scripts/interactive-acceptance-evidence.cjs prepare
       - name: Wait for the visible Edge/Safari, installer, first-use, upgrade and uninstall journey
-        run: node desktop/scripts/interactive-acceptance-evidence.cjs wait
+        run: node frontend/client/host/scripts/interactive-acceptance-evidence.cjs wait
       - name: Remind the operator that infrastructure reset remains mandatory
         if: always()
         run: |

@@ -43,25 +43,25 @@ ACTIVE_SOURCES = (
 )
 
 RETIRED_NATIVE_SESSION_SOURCES = (
-    "cockpit/frontend-core/src/route.ts",
-    "cockpit/frontend-core/src/surface.ts",
-    "cockpit/web-next/public/sw.js",
-    "cockpit/web-next/src/surfaces/knowledge/knowledge-surface.tsx",
-    "cockpit/frontend-core/src/surface.ts",
-    "cockpit/web-next/surfaces.yaml",
-    "cockpit/web-next/surfaces.yaml",
+    "frontend/frontend-core/src/route.ts",
+    "frontend/frontend-core/src/surface.ts",
+    "frontend/web/public/sw.js",
+    "frontend/workspace/src/surfaces/knowledge/knowledge-surface.tsx",
+    "frontend/frontend-core/src/surface.ts",
+    "frontend/web/surfaces.yaml",
+    "frontend/web/surfaces.yaml",
 )
 
 RETIRED_DIRECT_BINDING_SOURCES = (
     "oc_app/bootstrap/services.py",
     "oc_app/http_api/application.py",
-    "cockpit/panel/src/server.ts",
-    "cockpit/web-next/src/query/index.ts",
-    "cockpit/web-next/src/surfaces/index.ts",
-    "cockpit/web-next/src/app/shell/CockpitNextApplication.tsx",
-    "cockpit/web-next/src/surfaces/agent/provider-observation-surface.tsx",
-    "cockpit/web-next/src/surfaces/agent/provider-surface.tsx",
-    "cockpit/web-next/src/surfaces/knowledge/knowledge-surface.tsx",
+    "frontend/workspace/src/query/views/routes.ts",
+    "frontend/workspace/src/query/index.ts",
+    "frontend/workspace/src/surfaces/index.ts",
+    "frontend/web/src/app/shell/CockpitNextApplication.tsx",
+    "frontend/workspace/src/surfaces/agent/provider-observation-surface.tsx",
+    "frontend/workspace/src/surfaces/agent/provider-surface.tsx",
+    "frontend/workspace/src/surfaces/knowledge/knowledge-surface.tsx",
     "e2e/coverage-manifest.json",
 )
 
@@ -70,9 +70,8 @@ FORBIDDEN_PATHS = (
     "oc_app/http_api/assistant.py",
     "oc_app/modules/speech",
     "oc_app/http_api/speech.py",
-    "cockpit/panel/src/speech.ts",
-    "cockpit/web-next/src/query/speech.api.ts",
-    "cockpit/web-next/src/surfaces/assistant",
+    "frontend/web/src/query/speech.api.ts",
+    "frontend/workspace/src/surfaces/assistant",
     "ops/deploy/provision_notebook.py",
     "ops/deploy/provision_information.py",
     "distribution/targets/hermes.yaml",
@@ -216,7 +215,7 @@ def main() -> int:
         errors.append("Account lost the legacy Assistant permission no-op migration")
     if 'RETIRED_CAPABILITY_IDS = frozenset({"assistant.use"})' not in authorization_capabilities:
         errors.append("Authorization lost the legacy Assistant capability no-op migration")
-    if "Speech can record browser audio" in (ROOT / "cockpit/web-next/README.md").read_text(encoding="utf-8"):
+    if "Speech can record browser audio" in (ROOT / "frontend/web/README.md").read_text(encoding="utf-8"):
         errors.append("Cockpit README still advertises Core-native Speech")
     if "语音转写、朗读和通知是 Cockpit 的输入输出辅助" in (
         ROOT / "docs/handbook/10-agent-and-automation.md"

@@ -23,7 +23,7 @@ BUILD_RESULT_SCHEMA = "contextoctopus.personal-release-build/1"
 _VERSION = re.compile(r"[0-9]+\.[0-9]+\.[0-9]+(?:-[0-9A-Za-z.-]+)?")
 _REFERENCE = re.compile(r"[^\s@]+@sha256:[0-9a-f]{64}")
 _IMAGE_NAMES = (
-    "edge", "panel", "oc-app", "kanboard", "omnigent", "postgres",
+    "edge", "oc-app", "kanboard", "omnigent", "postgres",
     "work-automation",
 )
 
@@ -69,8 +69,8 @@ def build_personal_release(
         raise PersonalReleaseBuildError("release timestamps must be UTC RFC3339") from error
     if set(images) != set(_IMAGE_NAMES):
         raise PersonalReleaseBuildError("release requires the exact Personal image set")
-    compose_source = source_root / "deployment/personal/compose.yaml"
-    schema_source = source_root / "deployment/personal/config.schema.json"
+    compose_source = source_root / "deployment/server/compose.yaml"
+    schema_source = source_root / "deployment/server/config.schema.json"
     if not compose_source.is_file() or not schema_source.is_file():
         raise PersonalReleaseBuildError("reviewed Personal inputs are unavailable")
 

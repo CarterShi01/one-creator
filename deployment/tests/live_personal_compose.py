@@ -47,7 +47,6 @@ from storage.providers.openviking.config import OpenVikingConfig
 from storage.providers.openviking.store import OpenVikingStore
 
 OC_APP_IMAGE = os.environ.get("OC_PERSONAL_OC_APP_IMAGE", "contextoctopus-personal-oc-app:verify")
-PANEL_IMAGE = os.environ.get("OC_PERSONAL_PANEL_IMAGE", "contextoctopus-personal-panel:verify")
 EDGE_IMAGE = os.environ.get("OC_PERSONAL_EDGE_IMAGE", "contextoctopus-personal-edge:verify")
 KANBOARD_IMAGE = os.environ.get(
     "OC_PERSONAL_KANBOARD_IMAGE",
@@ -354,10 +353,9 @@ def restore_candidate_acceptance(
         data_format=1,
         architectures=("amd64", "arm64"),
         compose_path=compose,
-        config_schema_path=ROOT / "deployment/personal/config.schema.json",
+        config_schema_path=ROOT / "deployment/server/config.schema.json",
         images=tuple({"name": name, "reference": image} for name, image in (
             ("edge", EDGE_IMAGE),
-            ("panel", PANEL_IMAGE),
             ("oc-app", OC_APP_IMAGE),
             ("kanboard", KANBOARD_IMAGE),
             ("openviking", OPENVIKING_IMAGE),
@@ -542,7 +540,7 @@ def main() -> int:
         raise LiveFailure("Docker CLI is unavailable")
     free_port(LIVE_PORT)
     model_gateway, model_port = docker_bridge_fixture_endpoint(docker)
-    for image in (OC_APP_IMAGE, PANEL_IMAGE, EDGE_IMAGE, KANBOARD_IMAGE, OPENVIKING_IMAGE):
+    for image in (OC_APP_IMAGE, EDGE_IMAGE, KANBOARD_IMAGE, OPENVIKING_IMAGE):
         run((docker, "image", "inspect", image), cwd=ROOT, phase="image-inspect", timeout=20)
 
     raw_root = Path(tempfile.mkdtemp(prefix="contextoctopus-personal-live-"))
@@ -550,7 +548,7 @@ def main() -> int:
     instance_root = raw_root / "instance"
     project = "contextoctopus-live-" + secrets.token_hex(4)
     model_container = project + "-models"
-    compose = ROOT / "deployment/personal/compose.yaml"
+    compose = ROOT / "deployment/server/compose.yaml"
     override = raw_root / "live-port.yaml"
     override.write_text(
         "services:\n"
@@ -602,7 +600,6 @@ def main() -> int:
                 instance_key_thumbprint=identity["public_key_thumbprint"],
             ),
             "CONTEXTOCTOPUS_OC_APP_IMAGE": OC_APP_IMAGE,
-            "CONTEXTOCTOPUS_PANEL_IMAGE": PANEL_IMAGE,
             "CONTEXTOCTOPUS_EDGE_IMAGE": EDGE_IMAGE,
             "CONTEXTOCTOPUS_KANBOARD_IMAGE": KANBOARD_IMAGE,
             "CONTEXTOCTOPUS_OPENVIKING_IMAGE": OPENVIKING_IMAGE,

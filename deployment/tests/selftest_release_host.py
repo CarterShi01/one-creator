@@ -40,7 +40,6 @@ IMAGE = (
 )
 IMAGES = {
     "edge": "oc.enjoyapier.cloud/contextoctopus/personal/edge@sha256:" + "1" * 64,
-    "panel": "oc.enjoyapier.cloud/contextoctopus/personal/panel@sha256:" + "2" * 64,
     "oc-app": "oc.enjoyapier.cloud/contextoctopus/personal/oc-app@sha256:" + "3" * 64,
     "kanboard": "oc.enjoyapier.cloud/contextoctopus/mirror/kanboard@sha256:" + "4" * 64,
     "omnigent": "oc.enjoyapier.cloud/contextoctopus/personal/omnigent@sha256:" + "5" * 64,
@@ -376,7 +375,7 @@ def main() -> int:
             "RELEASE_PUBLICATION_RECEIPT_PATH": str(transport_receipt),
         }
         transport = subprocess.run(
-            [str(ROOT / "deployment/release-host/publish-package.sh")],
+            [str(ROOT / "deployment/official/publish-package.sh")],
             capture_output=True,
             check=False,
             env=transport_env,
@@ -394,7 +393,7 @@ def main() -> int:
         unguarded_env.pop("CONTEXTOCTOPUS_PUBLISH_OFFICIAL_RELEASE")
         unguarded_env["RELEASE_PUBLICATION_RECEIPT_PATH"] = str(base / "must-not-exist.json")
         unguarded = subprocess.run(
-            [str(ROOT / "deployment/release-host/publish-package.sh")],
+            [str(ROOT / "deployment/official/publish-package.sh")],
             capture_output=True,
             check=False,
             env=unguarded_env,

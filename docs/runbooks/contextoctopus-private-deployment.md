@@ -1,6 +1,6 @@
 # ContextOctopus Personal 部署 Runbook
 
-状态：九服务 Personal RC 验收流程
+状态：八服务 Personal RC 验收流程（Panel 已移除，OC App `/v1` 是唯一面向人的 API）
 
 日期：2026-11-08
 
@@ -48,13 +48,13 @@ Bootstrap 只从官网读取：
 
 ## 私有 Instance 拓扑
 
-安装器把以下九个服务作为一个事务单元：
+安装器把以下八个服务作为一个事务单元：
 
 ```text
 private HTTPS
     |
-  Edge -- static Workspace
-    |-- /api --> Panel -- one Account/session/OIDC
+  Edge -- static Workspace (web build)
+    |-- /v1  --> OC App -- one Account/session (oc_session cookie)/OIDC (/v1/oidc)
     |-- /mcp --> OC App -- Project/Work/Memory/policy
     `-- Workbench discovery --> Omnigent Server --> Omnigent PostgreSQL
                                  |
@@ -64,7 +64,7 @@ OC App --> Kanboard              |
 
 Compose 只发布 `127.0.0.1:8787`（Edge）和 `127.0.0.1:6767`
 （Workbench）。远程中心的 HTTPS Edge 只代理这两个明确入口；数据库、
-Panel、OC App、Kanboard 和 Prefect 端口不得公开。
+OC App、Kanboard 和 Prefect 端口不得公开。除 `/api/setup` 外，`/api/*` 一律返回 404。
 
 ## 首次启动
 
@@ -72,9 +72,9 @@ Panel、OC App、Kanboard 和 Prefect 端口不得公开。
 2. 只读 doctor 检查 Linux、Docker Compose、CPU/内存、至少 5 GiB 可用磁盘、
    loopback 端口和 Compose project 冲突。
 3. 本地生成数据库、OIDC、cookie、Kanboard 和 workload secrets；用户不填写。
-4. 初始化持久目录和数据库 owner，启动九服务并等待健康探针。
+4. 初始化持久目录和数据库 owner，启动八服务并等待健康探针。
 5. 使用官方 OC Account claim 第一个 Owner；正常用户只经历一次登录。
-6. Panel 用同一主体向 Omnigent 完成 OIDC + PKCE handoff，不出现第二套账号。
+6. OC App（issuer `<origin>/v1/oidc`）用同一主体向 Omnigent 完成 OIDC + PKCE handoff，不出现第二套账号。
 
 基础版使用本地文件内容存储和文本搜索。首次启动没有模型、embedding、
 向量维度或 OpenViking 配置。Hermes 不属于发布内容。
@@ -97,10 +97,10 @@ contextoctopus-installer connection --target existing-server \
   --instance-root /opt/contextoctopus
 ```
 
-备份会停掉并确认全部九服务退出，使用无网络、只读、drop-capability 的
+备份会停掉并确认全部八服务退出，使用无网络、只读、drop-capability 的
 OC App helper 捕获 OC、Kanboard、Omnigent、Prefect、私有配置和 Instance
 identity，校验 archive 后恢复服务。恢复会校验当前 Instance/release 绑定，
-原子替换完整 data root，并保留旧 root 供失败回滚。
+原子替换完整 data root，并保留旧 root 供失败回滚。维护、回滚与恢复仍识别带 `panel` 服务/镜像的旧版已安装 release。
 
 ## 同机部署官网与个人中心
 
@@ -133,8 +133,8 @@ identity，校验 archive 后恢复服务。恢复会校验当前 Instance/relea
 
 ## RC 验收清单
 
-- 九服务健康，只有两个 loopback 发布端口；
-- Edge、Panel、OC App 权限边界不合并；
+- 八服务健康，只有两个 loopback 发布端口；
+- Edge 与 OC App 权限边界不合并；浏览器只经 Edge 的 `/v1/` 访问 OC App；
 - 本地内容、Project、Work、Kanboard、Workbench 和一次 Prefect flow 成功；
 - 一个 OC Account 登录，Omnigent 不要求第二账号；
 - 官网暂时不可用时，已建立的私有 session 仍能使用本地数据；

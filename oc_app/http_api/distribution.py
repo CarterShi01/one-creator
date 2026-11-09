@@ -9,7 +9,7 @@ from urllib.parse import parse_qs
 from contexture import Principal
 from contexture.web import WebRequest
 
-from oc_app.platform.http import BearerAuthenticator
+from oc_app.platform.http import HUMAN_SESSION_KINDS, BearerAuthenticator
 from oc_app.platform.http.operations import execute_operation
 from oc_app.modules.distribution.api import DistributionAPI, DistributionActor
 
@@ -37,14 +37,14 @@ async def _json(send: Any, status: int, value: object) -> None:
 def _may_read(principal: Principal) -> bool:
     return bool(
         "distribution:read" in set(principal.scopes)
-        or principal.claims.get("credential_kind") == "account_session"
+        or principal.claims.get("credential_kind") in HUMAN_SESSION_KINDS
     )
 
 
 def _may_write(principal: Principal) -> bool:
     return _may_read(principal) and bool(
         "distribution:write-receipt" in set(principal.scopes)
-        or principal.claims.get("credential_kind") == "account_session"
+        or principal.claims.get("credential_kind") in HUMAN_SESSION_KINDS
     )
 
 

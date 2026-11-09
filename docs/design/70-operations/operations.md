@@ -20,7 +20,7 @@ acceptance_questions:
 
 运维不是产品责任 ontology。`hands/` 与 `substrate/` 是明确的执行适配/底座 owner；仓库共置的外部 Agent
 软件包拥有独立运维入口。`storage/`、
-`distribution/`、`cockpit/` 与 `ops/` 是 custody、交付、界面或环境结构。目录不会自动成为 Contexture
+`distribution/`、`frontend/` 与 `ops/` 是 custody、交付、界面或环境结构。目录不会自动成为 Contexture
 Role；OC App 只为稳定的人/Agent 抽象提供 Capability，容器、连接、进程和任务实例不进入 Disclosure。
 
 ## 1. 产品责任与物理事实

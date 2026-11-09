@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: Exact desktop/package.json version to build
+        description: Exact frontend/client/host/package.json version to build
         required: true
         type: string
       personal_release_url:
@@ -59,7 +59,7 @@ jobs:
           OC_DESKTOP_PERSONAL_INSTALLER_VERSION: ${{ inputs.personal_installer_version }}
           OC_DESKTOP_OFFICIAL_HOME: ${{ inputs.official_home }}
           OC_DESKTOP_PUBLIC_ORIGIN: ${{ inputs.public_origin }}
-        run: node desktop/scripts/check-release-request.cjs
+        run: node frontend/client/host/scripts/check-release-request.cjs
 
   verify-personal:
     needs: preflight
@@ -82,7 +82,7 @@ jobs:
           OC_DESKTOP_PERSONAL_INSTALLER_IMAGE: ${{ inputs.personal_installer_image }}
           OC_DESKTOP_PERSONAL_INSTALLER_VERSION: ${{ inputs.personal_installer_version }}
           OC_DESKTOP_OFFICIAL_HOME: ${{ inputs.official_home }}
-        run: node desktop/scripts/prepare-release-inputs.cjs
+        run: node frontend/client/host/scripts/prepare-release-inputs.cjs
       - name: Acquire and verify the exact signed Personal release once
         run: python -X utf8 desktop/verify_personal_release.py
       - uses: actions/upload-artifact@v4
@@ -90,8 +90,8 @@ jobs:
         with:
           name: oc-personal-release-evidence
           path: |
-            desktop/release-inputs/receipt.json
-            desktop/release-inputs/personal-release-verification.json
+            frontend/client/host/release-inputs/receipt.json
+            frontend/client/host/release-inputs/personal-release-verification.json
           if-no-files-found: error
           retention-days: 30
 
@@ -105,19 +105,19 @@ jobs:
           - runner: windows-2022
             target: windows:x64
             slug: windows-x64
-            artifact: desktop/dist/OC-*-win-x64.exe
+            artifact: frontend/client/host/dist/OC-*-win-x64.exe
             csc_link_secret: OC_WINDOWS_CSC_LINK
             csc_password_secret: OC_WINDOWS_CSC_KEY_PASSWORD
           - runner: macos-15-intel
             target: macos:x64
             slug: macos-x64
-            artifact: desktop/dist/OC-*-mac-x64.zip
+            artifact: frontend/client/host/dist/OC-*-mac-x64.zip
             csc_link_secret: OC_MAC_CSC_LINK
             csc_password_secret: OC_MAC_CSC_KEY_PASSWORD
           - runner: macos-15
             target: macos:arm64
             slug: macos-arm64
-            artifact: desktop/dist/OC-*-mac-arm64.zip
+            artifact: frontend/client/host/dist/OC-*-mac-arm64.zip
             csc_link_secret: OC_MAC_CSC_LINK
             csc_password_secret: OC_MAC_CSC_KEY_PASSWORD
     runs-on: ${{ matrix.runner }}
@@ -128,7 +128,7 @@ jobs:
         with:
           node-version: "22"
           cache: npm
-          cache-dependency-path: desktop/package-lock.json
+          cache-dependency-path: frontend/client/host/package-lock.json
       - uses: actions/setup-python@v5
         id: python
         with:
@@ -142,15 +142,15 @@ jobs:
           APPLE_ID: ${{ matrix.target != 'windows:x64' && secrets.OC_APPLE_ID || '' }}
           APPLE_APP_SPECIFIC_PASSWORD: ${{ matrix.target != 'windows:x64' && secrets.OC_APPLE_APP_SPECIFIC_PASSWORD || '' }}
           APPLE_TEAM_ID: ${{ matrix.target != 'windows:x64' && secrets.OC_APPLE_TEAM_ID || '' }}
-        run: node desktop/scripts/check-release-environment.cjs
+        run: node frontend/client/host/scripts/check-release-environment.cjs
       - name: Restore locked native build dependencies
         env:
           OPENSSL_STATIC: "1"
         run: |
           python -m pip install --no-cache-dir -r desktop/requirements-build.txt
-          npm ci --prefix desktop --no-audit --no-fund
-          npm ci --prefix cockpit/workspace --no-audit --no-fund
-          npm ci --prefix cockpit/desktop --no-audit --no-fund
+          npm ci --prefix frontend/client/host --no-audit --no-fund
+          npm ci --prefix frontend/workspace --no-audit --no-fund
+          npm ci --prefix frontend/client --no-audit --no-fund
       - name: Fetch and pin approved public release inputs
         env:
           OC_DESKTOP_RELEASE_TARGET: ${{ matrix.target }}
@@ -158,11 +158,11 @@ jobs:
           OC_DESKTOP_PERSONAL_INSTALLER_IMAGE: ${{ inputs.personal_installer_image }}
           OC_DESKTOP_PERSONAL_INSTALLER_VERSION: ${{ inputs.personal_installer_version }}
           OC_DESKTOP_OFFICIAL_HOME: ${{ inputs.official_home }}
-        run: node desktop/scripts/prepare-release-inputs.cjs
+        run: node frontend/client/host/scripts/prepare-release-inputs.cjs
       - name: Build the complete primary desktop frontend
         run: |
-          npm --prefix cockpit/desktop run build
-          npm --prefix cockpit/desktop run lint
+          npm --prefix frontend/client run build
+          npm --prefix frontend/client run lint
       - name: Build the signed and notarized native candidate
         env:
           OC_DESKTOP_RELEASE: "1"
@@ -174,15 +174,15 @@ jobs:
           APPLE_APP_SPECIFIC_PASSWORD: ${{ matrix.target != 'windows:x64' && secrets.OC_APPLE_APP_SPECIFIC_PASSWORD || '' }}
           APPLE_TEAM_ID: ${{ matrix.target != 'windows:x64' && secrets.OC_APPLE_TEAM_ID || '' }}
         run: |
-          npm --prefix desktop run dist
-          npm --prefix desktop run dist:check
-          npm --prefix desktop run test:packaged
+          npm --prefix frontend/client/host run dist
+          npm --prefix frontend/client/host run dist:check
+          npm --prefix frontend/client/host run test:packaged
       - name: Verify signer identity, Gatekeeper/notarization and sealed bytes
         env:
           CI: "true"
           OC_DESKTOP_RELEASE: "1"
           OC_DESKTOP_LIFECYCLE_CI: ephemeral-only
-        run: npm --prefix desktop run verify:release-artifact
+        run: npm --prefix frontend/client/host run verify:release-artifact
       - uses: actions/upload-artifact@v4
         with:
           name: oc-release-bytes-${{ matrix.slug }}
@@ -194,8 +194,8 @@ jobs:
         with:
           name: oc-release-native-evidence-${{ matrix.slug }}
           path: |
-            desktop/release-inputs/receipt.json
-            desktop/test-results/release-candidate/
+            frontend/client/host/release-inputs/receipt.json
+            frontend/client/host/test-results/release-candidate/
           if-no-files-found: error
           retention-days: 30
 
@@ -215,12 +215,12 @@ jobs:
           node-version: "22"
           cache: npm
           cache-dependency-path: |
-            desktop/package-lock.json
-            website/package-lock.json
-      - name: Restore locked website/browser dependencies
+            frontend/client/host/package-lock.json
+            official/site/package-lock.json
+      - name: Restore locked official/site/browser dependencies
         run: |
-          npm ci --prefix website --no-audit --no-fund
-          npm ci --prefix desktop --ignore-scripts --no-audit --no-fund
+          npm ci --prefix official/site --no-audit --no-fund
+          npm ci --prefix frontend/client/host --ignore-scripts --no-audit --no-fund
           cd desktop
           npx playwright install --with-deps chromium
       - uses: actions/download-artifact@v4
@@ -235,11 +235,11 @@ jobs:
           OC_DESKTOP_CANDIDATE_ARTIFACT_DIR: ${{ github.workspace }}/candidate-artifacts
           OC_DESKTOP_CANDIDATE_RELEASE_NOTE: ${{ inputs.release_note }}
           OC_DESKTOP_CANDIDATE_PUBLIC_ORIGIN: ${{ inputs.public_origin }}
-        run: node website/scripts/assemble-release-candidate.mjs
+        run: node official/site/scripts/assemble-release-candidate.mjs
       - name: Generate exact edge routes and validate source-only fallback
         run: |
-          npm --prefix website run sync:download-routes
-          npm --prefix website run verify
+          npm --prefix official/site run sync:download-routes
+          npm --prefix official/site run verify
       - name: Build and exercise the complete publishable website candidate
         env:
           OC_DOWNLOADS_REQUIRED: "1"
@@ -248,36 +248,36 @@ jobs:
           VITE_CANONICAL_URL: ${{ inputs.public_origin }}
           VITE_SOCIAL_IMAGE_URL: ${{ inputs.public_origin }}social-card.png
         run: |
-          npm --prefix website run build
-          npm --prefix website run check:unified
-          npm --prefix website run test:browser
+          npm --prefix official/site run build
+          npm --prefix official/site run check:unified
+          npm --prefix official/site run test:browser
           docker pull nginxinc/nginx-unprivileged:1.29.4-alpine@sha256:a6c4f61f456b85b8fdf7ec7ab28cc3e299440e6fb4a9dea520e5fd8fd440025e
-          npm --prefix website run test:edge
+          npm --prefix official/site run test:edge
       - name: Seal the tested publication for artifact-first staging
         env:
           OC_DESKTOP_SEAL_RELEASE_CANDIDATE: "1"
-          OC_DESKTOP_CANDIDATE_ROOT: ${{ github.workspace }}/website
+          OC_DESKTOP_CANDIDATE_ROOT: ${{ github.workspace }}/official/site
           OC_DESKTOP_CANDIDATE_SOURCE_SHA: ${{ github.sha }}
           OC_DESKTOP_CANDIDATE_RUN_ID: ${{ github.run_id }}
           OC_DESKTOP_CANDIDATE_VERSION: ${{ inputs.version }}
           OC_DESKTOP_CANDIDATE_PUBLIC_ORIGIN: ${{ inputs.public_origin }}
         run: |
-          npm --prefix website run seal:release-candidate
-          npm --prefix website run verify:release-candidate
+          npm --prefix official/site run seal:release-candidate
+          npm --prefix official/site run verify:release-candidate
       - name: Attest the closed publication manifest
         if: ${{ !github.event.repository.private }}
         uses: actions/attest-build-provenance@v2
         with:
-          subject-path: website/test-results/release-candidate/publication.json
+          subject-path: official/site/test-results/release-candidate/publication.json
       - uses: actions/upload-artifact@v4
         with:
           name: oc-desktop-release-candidate-${{ inputs.version }}-${{ github.sha }}
           path: |
-            website/dist/
-            website/downloads/release.json
-            website/operations/contextoctopus.unified.nginx.conf
-            website/operations/contextoctopus.fallback.nginx.conf
-            website/operations/contextoctopus.staging.nginx.conf
-            website/test-results/
+            official/site/dist/
+            official/site/downloads/release.json
+            official/site/operations/contextoctopus.unified.nginx.conf
+            official/site/operations/contextoctopus.fallback.nginx.conf
+            official/site/operations/contextoctopus.staging.nginx.conf
+            official/site/test-results/
           if-no-files-found: error
           retention-days: 30

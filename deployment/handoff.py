@@ -106,7 +106,7 @@ def viewer_connection(
         "release_id": handoff["release_id"],
         "endpoint": origin,
         "workspace_url": origin + "/cockpit",
-        "login_url": origin + "/api/auth/start?return_to=%2Fcockpit",
+        "login_url": origin + "/v1/auth/start?return_to=%2Fcockpit",
         "owner_setup": "complete" if owner_setup_complete else "required",
         "authentication_authority": "private-instance-browser-session",
         "contains_credential": False,

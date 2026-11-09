@@ -40,7 +40,7 @@ external/inference
 **/test_*.py
 e2e/report
 *.log
-cockpit/desktop/dist
-cockpit/desktop/output
-cockpit/web-next/dist
-cockpit/web-next/output
+frontend/client/dist
+frontend/client/output
+frontend/web/dist
+frontend/web/output

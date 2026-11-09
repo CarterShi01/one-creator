@@ -25,7 +25,7 @@ python -m deployment.contextoctopus owner-identity \
   --owner-id founder --owner-email founder@example.com --owner-name Founder --apply
 ```
 
-应用结果给出 `/api/auth/start` 登录地址。远程部署只能使用已审核的 HTTPS Cockpit origin。首个账号建立后，再次 bootstrap 会明确返回 `bootstrap_closed`。
+应用结果给出 `/v1/auth/start` 登录地址。远程部署只能使用已审核的 HTTPS Cockpit origin。首个账号建立后，再次 bootstrap 会明确返回 `bootstrap_closed`。
 
 ## 邀请成员
 

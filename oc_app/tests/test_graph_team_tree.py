@@ -5,7 +5,6 @@ from __future__ import annotations
 import asyncio
 import json
 import os
-import shutil
 import socket
 import threading
 import unittest
@@ -200,59 +199,29 @@ class NativeTeamTreeJourneyTests(unittest.IsolatedAsyncioTestCase):
                         self.assertEqual(response.status_code, 200)
                         self.assertEqual(response.json()["source"], "accepted-graph")
                         self.assertEqual(execute.call_count, 0)
-                        panel_listener = socket.socket()
-                        panel_listener.bind(("127.0.0.1", 0))
-                        panel_port = panel_listener.getsockname()[1]
-                        panel_listener.close()
-                        node_path = os.environ.get("OC_NODE") or shutil.which("node")
-                        panel = Path.cwd() / "cockpit/panel"
-                        if node_path is None or not (panel / "dist/panel/src/server.js").is_file():
-                            # Explicit precondition, never a silent skip: this journey runs
-                            # the real built Panel (cd cockpit/panel && npm ci && npm run build).
-                            self.fail("Actual Panel journey needs node (OC_NODE or PATH) and a built Panel")
-                        node = Path(node_path)
-                        environment = dict(os.environ)
-                        environment.update({
-                            "OC_PANEL_HOST": "127.0.0.1", "OC_PANEL_PORT": str(panel_port),
-                            "OC_APP_BASE_URL": f"http://127.0.0.1:{port}",
-                            "OC_LOGIN_BYPASS": "1", "OC_LOGIN_BYPASS_PRINCIPAL_TOKEN": j.token,
-                            "OC_HOME_ENABLED": "0", "OC_IDENTITY_PROVIDER": "", "OC_OIDC_PROVIDER_ENABLED": "0",
-                            "OC_ROLE_MAP_PATH": "must-not-read-static-artifact.json",
-                        })
-                        process = await asyncio.create_subprocess_exec(
-                            str(node), "dist/panel/src/server.js", cwd=panel, env=environment,
-                            stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.STDOUT,
-                        )
-                        try:
-                            for _ in range(100):
-                                try:
-                                    health = await client.get(f"http://127.0.0.1:{panel_port}/api/health")
-                                    if health.status_code == 200:
-                                        break
-                                except httpx.ConnectError:
-                                    pass
-                                await asyncio.sleep(0.05)
-                            else:
-                                self.fail("Actual Panel server did not become ready")
-                            bff = await client.get(f"http://127.0.0.1:{panel_port}/api/team/tree")
-                            self.assertEqual(bff.status_code, 200, bff.text)
-                            self.assertEqual(bff.headers["cache-control"], "private, no-store")
-                            self.assertEqual(bff.json()["view"]["generation_uuid"], GENERATION_ONE)
-                            again = await client.get(f"http://127.0.0.1:{panel_port}/api/team/tree",
-                                headers={"if-none-match": bff.headers["etag"]})
+                        # The browser and desktop clients read this exact route
+                        # directly. The managed tree comes from the accepted
+                        # graph (the only Team authority); the static role-map
+                        # artifact is never consulted.
+                        from oc_app.http_api.server_info import ServerInfoHttpApplication
+                        with patch.object(ServerInfoHttpApplication, "_load_role_map",
+                                          side_effect=AssertionError("must not read static artifact")) as role_map:
+                            direct = await client.get(f"http://127.0.0.1:{port}/v1/team/tree",
+                                headers={"authorization": f"Bearer {j.token}"})
+                            self.assertEqual(direct.status_code, 200, direct.text)
+                            self.assertEqual(direct.json()["source"], "accepted-graph")
+                            self.assertEqual(direct.json()["view"]["generation_uuid"], GENERATION_ONE)
+                            again = await client.get(f"http://127.0.0.1:{port}/v1/team/tree",
+                                headers={"authorization": f"Bearer {j.token}"})
                             self.assertEqual(again.status_code, 200)
-                            record_wire("actual-bff", bff.json())
+                            self.assertEqual(again.json()["view"]["generation_uuid"], GENERATION_ONE)
+                            record_wire("actual-direct", direct.json())
                             j.state.revoked = True
-                            denied = await client.get(f"http://127.0.0.1:{panel_port}/api/team/tree")
+                            denied = await client.get(f"http://127.0.0.1:{port}/v1/team/tree",
+                                headers={"authorization": f"Bearer {j.token}"})
                             self.assertEqual(denied.status_code, 403)
-                            self.assertEqual(execute.call_count, 0)
-                        finally:
-                            if process.returncode is None:
-                                process.terminate()
-                            logs, _ = await process.communicate()
-                            destination = os.environ.get("OC_TEAM_TREE_WIRE_EVIDENCE_DIR")
-                            if destination:
-                                (Path(destination) / "actual-bff-server.log").write_bytes(logs or b"")
+                            self.assertEqual(role_map.call_count, 0)
+                        self.assertEqual(execute.call_count, 0)
             finally:
                 server.should_exit = True
                 await task

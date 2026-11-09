@@ -36,7 +36,7 @@ function globMatches(pattern, path) {
 }
 
 function noProductImpact(path) {
-  return /^(?:docs\/|e2e\/|tools\/verification\/|cockpit\/web-next\/e2e-system\/|cockpit\/web-next\/scripts\/check-system-e2e\.mjs$|\.github\/|output\/|\.ua\/|README(?:\.md)?$|\.gitignore$)/.test(path)
+  return /^(?:docs\/|e2e\/|tools\/verification\/|frontend\/web\/e2e-system\/|frontend\/web\/scripts\/check-system-e2e\.mjs$|\.github\/|output\/|\.ua\/|README(?:\.md)?$|\.gitignore$)/.test(path)
     || /\.md$/.test(path);
 }
 

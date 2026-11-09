@@ -182,7 +182,7 @@ def _mount(source: Path, target: str, *, readonly: bool = False) -> str:
 
 def _images(release: Release) -> dict[str, str]:
     rows = {row["name"]: row["reference"] for row in release.images}
-    if set(rows) != {"edge", "panel", "oc-app", "kanboard", "openviking"}:
+    if set(rows) != {"edge", "oc-app", "kanboard", "openviking"}:
         raise PersonalRestoreError("candidate-requires-full-personal-release")
     return rows
 

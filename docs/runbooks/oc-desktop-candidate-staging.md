@@ -41,7 +41,7 @@ util-linux `flock`. The publisher verifies the complete uploaded `dist/` tree
 again on the host before it can create a release or move `current`.
 
 The dedicated TLS `server` includes the reviewed
-`website/operations/contextoctopus.staging.nginx.conf`. That version-independent
+`official/site/operations/contextoctopus.staging.nginx.conf`. That version-independent
 snippet points only to the staging `current` symlink, blocks indexing, exposes an
 anonymous `/api/me` projection, serves catalog/native files with fail-closed
 physical-file checks and returns 404 for unknown downloads and application
@@ -106,7 +106,7 @@ OC_CANDIDATE_PUBLIC_ORIGIN=https://candidate-canonical.example/ \
 OC_STAGING_PUBLIC_ORIGIN=https://candidate-staging.example/ \
 OC_STAGING_ALLOWED_HOSTS=candidate-staging.example \
 OC_STAGING_DEPLOY_HOST=deploy@candidate-host \
-website/operations/publish-staging-candidate.sh
+official/site/operations/publish-staging-candidate.sh
 ```
 
 It prints a plan and performs no SSH call. Actual publication additionally

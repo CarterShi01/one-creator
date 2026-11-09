@@ -4,7 +4,51 @@
 > 规矩:一项一行块,写清 **状态 · 归属 · 堵点 · 下一步 · 引用**;做完就删(不留已完成噪音,历史在 git)。
 > 详情各归其位(ADR / runbook / design),这里只放指针 + 当前卡在哪。**不写真 IP/凭证**(见 [[dont-commit-ips-acl-to-git]])。
 
-最近更新:2026-11-04
+最近更新:2026-11-08
+
+---
+
+## 官方 Home 切换到 official/identity 镜像
+
+- **状态**:⏳ 部署前必须完成 · **归属**:deployment / operator
+- **当前事实**:生产官方 Home（`deployment/official/official-home.compose.yaml`）运行的是 Personal 发布物里的
+  旧 Panel 镜像；`deployment/official/publish-personal-offer.sh` 发布 offer 时也从发布物中选取 Panel 镜像作为
+  Home 镜像。本分支的 Personal 发布物不再包含 Panel 镜像。
+- **堵点**:官方身份服务（`official/identity`）的镜像构建与发布尚未接入 release host 流程。
+- **下一步**:在 release host 构建并发布 `official/identity` 镜像（`official/identity/Dockerfile`，监听 18787）；
+  把 `OC_OFFICIAL_HOME_IMAGE` 切到该镜像并验证 `/api/health`、WorkOS 登录、认领与身份交接；随后让
+  `publish-personal-offer.sh` 改为固定使用官方身份镜像，而不是从 Personal 发布物里选 Panel 镜像。
+  在此之前发布不含 Panel 的 Personal 版本，脚本会拒绝（失败即停）。
+- **验收**:官方 Home 以 identity 镜像运行，私有 OC 的"打开 Workspace"经 `/v1/auth/start` 与身份交接登录成功。
+
+---
+
+## 前端改造：新目录在发布/签名工作流中跑通一次
+
+- **状态**:⏳ 待有环境的机器验证 · **归属**:desktop / deployment / operator
+- **当前事实**:目录已迁移：`frontend/client`（界面）+ `frontend/client/host`（Electron 主进程、preload、打包、原生测试），
+  Python 本机控制门面仍是顶层 `desktop/` 包（`build_runtime.py --build-root` 写入 host 的 `build/`）；`official/site`（原 `website/`，
+  含其 operations）；`deployment/official`（原 `deployment/release-host`）；`deployment/server`（原 `deployment/personal`）。
+  六条客户端发布/签名工作流、官网发布脚本与产物路径已同步修改，但本机无法运行它们。
+- **下一步**:在 CI 或构建机依次跑：`desktop-validate`（含 `npm --prefix frontend/client/host run dist` 与 UI 测试）、
+  `desktop-release-candidate`（含 `prepare-release-inputs`、签名、`verify:release-artifact`）、`public-native-acquisition-validate`
+  （确认上传产物内路径为 `frontend/client/host/test-results/public-native/…`）、官网 `npm --prefix official/site run verify` 与发布候选组装。
+- **验收**:签名安装包、官网发布候选与服务端 release 在新路径下各跑通一次。
+- **引用**:[`前端改造交付报告`](briefs/contextoctopus-frontend-restructure-delivery.md)
+
+---
+
+## 桌面主模式去掉 Docker Desktop 依赖
+
+- **状态**:📌 已定方向，未开始 · **归属**:founder / desktop / deployment
+- **当前事实**:客户端"设为主"时要求用户 Win/Mac 安装 Docker Desktop 并运行约 9 个服务容器。成熟的桌面优先
+  工具（Ollama、Plex、Obsidian 等）不要求用户安装 Docker；Docker Desktop 有安装门槛、大型企业商用授权要求和
+  较高内存占用，与"客户端为主"的产品定位不符。Founder 已明确这是不成熟做法，后续要去掉。
+- **不在范围**:Linux 服务器（`install.sh`）上的服务端容器化部署保持；Nginx 入口保留（2026-11-08 决定）。
+- **下一步**:单独调研桌面主模式的无 Docker 运行形态（原生进程 / 内置轻量运行时 / 精简服务数量），
+  评估各引擎（Omnigent、Prefect、Kanboard、PostgreSQL）的去容器化或替换路径，并保持与 Linux 服务端同一产品版本。
+- **引用**:[`前端终态：官网、客户端、网页版`](briefs/contextoctopus-frontend-surface-consolidation.md) ·
+  [`Local-first Personal product`](design/50-delivery/local-first-personal-product.md)
 
 ---
 
@@ -43,9 +87,8 @@
   `runner_online=true` 与多轮连续控制；⑤ 保存回执后删除本条。
 - **验收**:真实 iPhone 收到 Push 且点击可回到 `/m`；手机创建的 Session 在 PC Web 可见；空闲
   Runner 可由手机链路拉起，并仅通过对话完成发令、结果读取和一次结构化问答。
-- **引用**:`cockpit/web-next/src/mobile-next/MobileSessionLauncher.tsx` ·
-  `cockpit/web-next/src/mobile-next/MobileResidentChatSurface.tsx` ·
-  `cockpit/web-next/src/mobile-next/MobileMessagesSurface.tsx` ·
+- **引用**:`frontend/web/src/mobile-next/MobileSessionLauncher.tsx` ·
+  `frontend/web/src/mobile-next/MobileMessagesSurface.tsx` ·
   `oc_app/capabilities/hands/role.py` · `hands/providers/omnigent/provider.py` ·
   `docs/runbooks/cockpit-next-system-e2e-review.md` §阶段 11
 
@@ -56,7 +99,7 @@
 - **状态**:▶ Cockpit Legacy 已完成仓内退役；其余外部运行态候选待验证 ·
   **归属**:architect / repository-hygiene
 - **范围**:盘点并收敛仓库中的历史与重复实现，至少覆盖：① Cockpit Web 已按 ADR 0138 收敛为
-  `cockpit/web-next` 单一 canonical 产品，删除 Legacy 源码、发布、测试和 dormant fallback；②
+  `frontend/web`（原 `cockpit/web-next`）单一 canonical 产品，删除 Legacy 源码、发布、测试和 dormant fallback；②
   `ops/`、`distribution/`、`tools/` 中约 4–5 万行配置/运维资产，逐项区分线上仍在用的
   部署/恢复/探针合同、仅测试或演练、生成物、依赖锁文件和已失效的历史实现；③ 线上
   `oc_app` 的模块、adapter、route、provider glue 与重复存储/兼容路径，核对真实 import、
@@ -102,7 +145,7 @@
 - **验收**:真实 Provider 实验留下可追溯的输入、候选、Founder 决策、应用版本与行为变化证据；
   失败或无改善也形成明确回执，不以合同 mock 冒充质量结论。
 - **引用**:`docs/runbooks/cockpit-next-system-e2e-review.md` §阶段 7、阶段 12 ·
-  `cockpit/web-next/e2e-system/journeys/team/draft-governance.spec.ts`
+  `frontend/web/e2e-system/journeys/team/draft-governance.spec.ts`
 
 ---
 
@@ -364,7 +407,7 @@ auto-company 那批提案已有出处(见「目标层/组合层治理」节的�
   状态:待设计 · 归属:创始人 + architect · 下一步:在“独立 Memory 页”与“Project/WorkItem 横切抽屉”间
   选最小形态 → 正文仍经 OC App 权限读、按需取、不进快照 → 补跨 principal 同貌负例与浏览器 E2E ·
   引用:[`docs/design/20-modules/knowledge.md`](design/20-modules/knowledge.md) ·
-  `oc_app/modules/memory/application/service.py` · `cockpit/panel/src/project.ts`
+  `oc_app/modules/memory/application/service.py` · `frontend/workspace/src/query/views/project.ts`
 
 ---
 
@@ -504,10 +547,11 @@ auto-company 那批提案已有出处(见「目标层/组合层治理」节的�
   `oc-private-edge`、`oc-cockpit-backend`、`oc-account-api`、`oc-runner-relay`、`oc-distribution`
   已按精确名称移除且未删除卷，旧端口无监听。测试后异机 Git 备份已远端验证，严格 Storage Doctor
   为零 error、零 warning；无临时环境注入的 compose 重入也已验证。
-- **后续性能项**:`/api/work` 当前约 553 KB / 31 秒，功能正确但冷浏览器会话可能超时；分页/裁剪
-  另立性能工作，不回退本项完成状态。北京部署专用 override 仍让 Panel/Gateway 共用一个 Tailscale
-  sidecar，与仓库默认双 sidecar 的最小权限拓扑差异需另行收敛。
-- **引用**:`tools/release-cockpit.sh` · `ops/compose/stack.yml::oc-app` ·
+- **后续性能项**:原 Panel `/api/work` 当时约 553 KB / 31 秒，功能正确但冷浏览器会话可能超时；
+  Panel 退出后该组合改由前端视图层（`frontend/workspace/src/query/views/work.ts`）直接读 `/v1/work/*`，
+  分页/裁剪仍另立性能工作，不回退本项完成状态。北京 Panel/Gateway 及其 Tailscale sidecar
+  override 已随 Panel 一并删除，原拓扑差异不再存在。
+- **引用**:`ops/compose/stack.yml::oc-app` ·
   `tools/verification/check_final_architecture_readiness.py` ·
   `docs/evidence/cockpit/2026-08-27-refactor/DEPLOYMENT.md`
 

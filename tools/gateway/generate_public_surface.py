@@ -13,7 +13,7 @@ import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(os.path.dirname(HERE))
-OUT = os.path.join(REPO, "cockpit", "gateway", "src", "public-surface.generated.ts")
+OUT = os.path.join(REPO, "deployment", "server", "public-surface.generated.ts")
 if REPO not in sys.path:
     sys.path.insert(0, REPO)
 from oc_app.http_api.public_surface import render_gateway_module  # noqa: E402

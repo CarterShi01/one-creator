@@ -2,13 +2,19 @@
 
 > 状态：代码和自动化门禁已就绪；本文动作尚未在生产执行
 >
+> **2026-11-08 更新：** Panel 已移除，OIDC provider 现在由 OC App 提供（`oc_app/http_api/oidc/provider.py`），
+> issuer 为 `<origin>/v1/oidc`。Personal 部署由安装器本地生成 signing key 与 Client secret，并在
+> `deployment/server/compose.yaml` 中为 `oc-app` 与 `omnigent-server` 写入对应变量，因此新 Instance 不需要第 2、4 节的手工步骤。
+> 原 `cockpit/operations/bootstrap-omnigent-oidc.sh` 与北京公网 Panel 部署已删除；第 5–8 节的 Omnigent 侧迁移、
+> 验收与回滚仍适用于把既有 Omnigent `accounts` 用户迁到 OC OIDC。
+>
 > 适用：三人阶段，从 Omnigent `accounts` 登录切到 Cockpit Account 无感 OIDC
 
 ## 1. 边界与停止条件
 
 本切换只统一可见登录，不改变 terminal/files/WS/SSE 数据路径，也不自动扩大 Omnigent 历史 Session ACL。任一条件不满足就停止：
 
-- Cockpit 与 Omnigent 两个公网 origin 没有有效 HTTPS，或不属于同一 registrable site（OC Session 为 `SameSite=Strict`）；
+- Cockpit 与 Omnigent 两个公网 origin 没有有效 HTTPS，或不属于同一 registrable site（OC Session 为 `SameSite=Lax`，写请求另有 Origin 校验）；
 - 无法先完成 Omnigent 数据库备份；
 - 当前 Founder 的 OC Account ID 或待迁移的 Omnigent username 未经只读核对；
 - issuer discovery/JWKS 不能从 Omnigent 宿主访问；
@@ -21,14 +27,9 @@
 
 在受信任运维机选择一个尚不存在的专用目录：
 
-```bash
-cockpit/operations/bootstrap-omnigent-oidc.sh \
-  --output-dir /srv/oc-secrets/omnigent-oidc-20260901 \
-  --cockpit-origin https://oc.enjoyapier.cloud \
-  --omnigent-origin https://studio.enjoyapier.cloud
-```
-
-脚本生成 RSA-3072 signing key、随机 Client secret，以及 Cockpit/Omnigent 两份 env fragment。分别送到对应宿主，保持目录 `0700`、文件 `0600`。Cockpit fragment 只给 Panel 容器；Vite build 只接收布尔开关，不接收任何 secret。
+原 bootstrap 脚本已随 Panel 删除。Personal 安装器在首次启动时本地生成 RSA signing key（`OC_OIDC_SIGNING_PRIVATE_KEY_B64`）
+与 Client secret（`OC_OMNIGENT_OIDC_CLIENT_SECRET`），只注入 `oc-app` 与 `omnigent-server` 容器；前端构建不接收任何 secret。
+手工准备时保持 secret 目录 `0700`、文件 `0600`。
 
 首次准备时先令 `OC_OIDC_PROVIDER_ENABLED=0`，完成下面的路由和只读检查后再启用。
 
@@ -51,11 +52,11 @@ hands/providers/omnigent/operations/omnigent-ingress.nginx.example.conf
 
 ## 4. 启用并验证 Cockpit issuer
 
-将 Cockpit fragment 合入公网 Cockpit `.env`，设置 `OC_OIDC_PROVIDER_ENABLED=1`，重新构建 Web 并部署 Panel/Web。随后验证：
+在 `oc-app` 环境中设置 `OC_OIDC_PROVIDER_ENABLED=1`（Personal compose 默认开启，issuer 为 `${OC_PRIVATE_PUBLIC_ORIGIN}/v1/oidc`），重启 `oc-app`。随后验证（`<origin>` 为私有 Instance 的 HTTPS origin）：
 
 ```bash
-curl -fsS https://oc.enjoyapier.cloud/api/oidc/.well-known/openid-configuration
-curl -fsS https://oc.enjoyapier.cloud/api/oidc/jwks
+curl -fsS https://<origin>/v1/oidc/.well-known/openid-configuration
+curl -fsS https://<origin>/v1/oidc/jwks
 ```
 
 检查 discovery 中 issuer、authorization endpoint、token endpoint、JWKS URI 均为精确 Cockpit HTTPS origin；JWKS 只含公钥。错误 `client_id`、callback、非 S256 challenge 必须 fail closed。
@@ -128,7 +129,7 @@ curl -fsS http://127.0.0.1:6767/health
 2. 备份当前数据库；
 3. 使用 Omnigent 上游 identity migration 做显式反向映射 `carter@accounts.one-creator.local -> root`，先 dry-run 后 commit；
 4. 恢复 `OC_OMNIGENT_AUTH_PROVIDER=accounts` 并重建 Omnigent Server；
-5. 设置 Cockpit `OC_OIDC_PROVIDER_ENABLED=0`，重新部署 Panel/Web；
+5. 在 `oc-app` 环境中设置 `OC_OIDC_PROVIDER_ENABLED=0` 并重启 `oc-app`；
 6. 验证 Founder、服务身份、Host/Runner 和历史 Session；记录切换期间新建的 Partner identity，逐条裁决，不批量猜测反向用户名。
 
 不要直接恢复旧数据库覆盖切换后的新 Session 数据，除非已明确接受该时间点之后的数据丢失。

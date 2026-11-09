@@ -74,7 +74,8 @@ Resources, the activation marker, Project scopes, and memberships.
 
 ## 5. Deploy and smoke test
 
-Deploy OC App and Panel, then verify with authenticated requests:
+Deploy OC App and the web build (served by Edge; it calls OC App `/v1`
+directly), then verify with authenticated requests:
 
 - Project list contains former Areas and Goals with their tags and hierarchy;
 - each migrated overview and Goal Context file is readable as a Project

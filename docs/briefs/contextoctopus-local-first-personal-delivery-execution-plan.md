@@ -86,7 +86,7 @@ single explainable direction.
 
 - B1. Record Beijing Nginx routes, active services, Compose projects, storage
   roots, and the owning deployment scripts without reading secret values.
-- B2. Classify each OC-named unit as official website/download/registry/account,
+- B2. Classify each OC-named unit as official official/site/download/registry/account,
   historical private Cockpit/Agent/Workbench, or unrelated.
 - B3. Prove which current routes depend on `oc-panel`, `oc-gateway`, Tailscale,
   and `oc-omnigent-edge`.
@@ -184,7 +184,7 @@ Gate G: real engines and real release bytes pass; no mock result is accepted.
 
 ### Phase H — RC publication and Linux center cutover
 
-- H1. Publish an explicitly labeled RC in the public website/catalog.
+- H1. Publish an explicitly labeled RC in the public official/site/catalog.
 - H2. Inventory and back up old owned OC/Hermes state on the selected Linux
   center host.
 - H3. Stop/remove exact old OC/Hermes units, containers, images, and owned

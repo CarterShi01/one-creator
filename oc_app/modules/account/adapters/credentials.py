@@ -26,9 +26,14 @@ def configure_project_api(api: object) -> None:
 LABEL = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,47}$")
 MACHINE_REF = re.compile(r"^machine://[a-z0-9][a-z0-9._-]{0,127}$")
 ENGINES = frozenset({"cc", "codex", "mcp", "client"})
-KINDS = frozenset({"hand", "architecture", "bootstrap", "client", "oauth_mcp"})
+KINDS = frozenset({"hand", "architecture", "bootstrap", "client", "oauth_mcp", "app_session"})
 MAX_BOOTSTRAP_TTL = 60 * 60
 MAX_OAUTH_TTL = 24 * 60 * 60
+#: A human OC desktop application session: one per device, individually
+#: revocable, bound to the Account session epoch like a browser session.
+DEFAULT_APP_SESSION_TTL = 90 * 24 * 60 * 60
+MAX_APP_SESSION_TTL = 180 * 24 * 60 * 60
+
 
 
 def path() -> Path:
@@ -109,7 +114,12 @@ def issue(label: str, *, owner: str, engine: str = "cc", kind: str = "hand",
         if not str(oauth_client_id or "").strip(): raise ValueError("oauth_client_id_required")
         if not str(oauth_resource or "").strip(): raise ValueError("oauth_resource_required")
         if tuple(oauth_scopes or ()) != ("oc:mcp",): raise ValueError("invalid_oauth_scopes")
-    elif any(value is not None for value in (oauth_client_id, oauth_resource, oauth_scopes)):
+    elif credential_kind == "app_session":
+        ttl = int(ttl_seconds or DEFAULT_APP_SESSION_TTL)
+        if ttl < 60 or ttl > MAX_APP_SESSION_TTL: raise ValueError("invalid_app_session_ttl")
+        if adapter != "client": raise ValueError("app_session_requires_client_engine")
+    if credential_kind != "oauth_mcp" and any(
+            value is not None for value in (oauth_client_id, oauth_resource, oauth_scopes)):
         raise ValueError("oauth_metadata_requires_oauth_credential")
     if projects:
         raise ValueError("credential project claims are retired; Authorization resolves scope live")
@@ -129,6 +139,8 @@ def issue(label: str, *, owner: str, engine: str = "cc", kind: str = "hand",
                "revoked": False}
         if machine:
             row["machine_ref"] = machine
+        if credential_kind == "app_session":
+            row["app_session_account_epoch"] = int(account.get("session_epoch", 1))
         if credential_kind == "oauth_mcp":
             row.update({
                 "oauth_client_id": str(oauth_client_id),
@@ -191,8 +203,11 @@ def revoke(label: str, *, owner: str, kind: str | None = None,
 
 
 def public_admission(*, selected: Path | None = None) -> dict:
+    # Desktop application sessions are human credentials, not machine
+    # admission: they never enter the hash list consumed by machine routes.
     return {"principals": [{"h": row["hash"], "u": row["owner"], "e": row["engine"]}
-                           for row in _load(selected) if _active(row)]}
+                           for row in _load(selected)
+                           if _active(row) and row.get("kind") != "app_session"]}
 
 
 def verify(token: str, *, selected: Path | None = None, project_api=None,
@@ -216,6 +231,8 @@ def verify(token: str, *, selected: Path | None = None, project_api=None,
         if row.get("oauth_account_epoch") != account.get("session_epoch"):
             return None
         scopes.add("oc:mcp")
+    if kind == "app_session" and row.get("app_session_account_epoch") != account.get("session_epoch"):
+        return None
     if kind == "architecture": scopes.add("oc:architecture")
     if kind == "client": scopes.add("client:manage")
     # A machine Client has exactly the infrastructure capability needed by its

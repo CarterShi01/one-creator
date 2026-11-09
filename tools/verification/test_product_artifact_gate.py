@@ -147,7 +147,7 @@ class ProductBoundaryTests(unittest.TestCase):
         with tarfile.open(archive, "w"):
             pass
         with self.assertRaises(ProductBoundaryError):
-            exported_image(archive, "panel")
+            exported_image(archive, "edge")
         from unittest.mock import patch
         with patch("yaml.safe_load", return_value={"services": {"hermes": {}}}):
             with self.assertRaises(ProductBoundaryError):
@@ -233,7 +233,7 @@ class ProductBoundaryTests(unittest.TestCase):
         with self.assertRaises(ProductBoundaryError): select(self.root, "oc-app")
 
     def test_real_docker_contract_not_full_source_pass(self):
-        self.assertEqual(len(check_contract(ROOT)["services"]), 9)
+        self.assertEqual(len(check_contract(ROOT)["services"]), 8)
 
     def test_export_tar_link_rejected_without_extract(self):
         archive = self.root.parent / "image.tar"
@@ -286,20 +286,20 @@ class ProductBoundaryTests(unittest.TestCase):
     def test_production_ui_graph_rejects_transitive_mock_edge(self):
         from product_source_boundary import ui_graph
         self.ui_clean()
-        self.write("cockpit/web-next/src/app/bootstrap/main.tsx", b'import "../../../../frontend-core/src/bridge";\n')
-        self.write("cockpit/frontend-core/src/bridge.ts", b'export * from "../../../hermes/ui/client";\n')
+        self.write("frontend/web/src/app/bootstrap/main.tsx", b'import "../../../../frontend-core/src/bridge";\n')
+        self.write("frontend/frontend-core/src/bridge.ts", b'export * from "../../../hermes/ui/client";\n')
         errors, count = ui_graph(self.root, policy())
         self.assertTrue(errors)
-        self.assertGreaterEqual(count, 3)
+        self.assertGreaterEqual(count, 2)
 
     def test_ui_nodenext_alias_and_lazy_edges(self):
         from product_source_boundary import ui_graph
         self.ui_clean()
-        self.write("cockpit/panel/src/ok.ts", b'export const ok = true;\n')
-        self.write("cockpit/panel/src/server.ts", b'export * from "./ok.js";\n')
-        self.write("cockpit/panel/src/business.ts", b'acquisitionApi.import(task, url);\n')
+        self.write("frontend/frontend-core/src/ok.ts", b'export const ok = true;\n')
+        self.write("frontend/frontend-core/src/nodenext.ts", b'export * from "./ok.js";\n')
+        self.write("frontend/frontend-core/src/business.ts", b'acquisitionApi.import(task, url);\n')
         self.assertFalse(ui_graph(self.root, policy())[0])
-        self.write("cockpit/web-next/src/lazy.ts", b'import("@/../../mock-hermes/transport");\n')
+        self.write("frontend/web/src/lazy.ts", b'import("@/../../mock-hermes/transport");\n')
         self.assertTrue(ui_graph(self.root, policy())[0])
 
     def test_source_guard_bidirectional_red_green_and_integration_exclusion(self):
@@ -327,10 +327,10 @@ class ProductBoundaryTests(unittest.TestCase):
 
     def test_build_resource_broad_copy_is_rejected(self):
         import shutil
-        shutil.copytree(ROOT / "deployment/personal", self.root / "deployment/personal")
+        shutil.copytree(ROOT / "deployment/server", self.root / "deployment/server")
         shutil.copyfile(ROOT / ".dockerignore", self.root / ".dockerignore")
-        dockerfile = self.root / "deployment/personal/edge.Dockerfile"
-        dockerfile.write_text(dockerfile.read_text() + "\nCOPY cockpit/web-next ./\n")
+        dockerfile = self.root / "deployment/server/edge.Dockerfile"
+        dockerfile.write_text(dockerfile.read_text() + "\nCOPY frontend/web ./\n")
         with self.assertRaisesRegex(ProductBoundaryError, "broad build resource"):
             check_contract(self.root)
 

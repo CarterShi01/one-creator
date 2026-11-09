@@ -1,7 +1,13 @@
-"""Personal transport contract: real Panel and device-grant logic, fixture ports.
+"""Personal transport contract: Edge routing decisions and real device-grant logic.
 
-The Account HTTP/session and persistence ports are isolated test doubles. These
-tests do not claim a live Nginx image, WorkOS login, or production credentials.
+The Edge fixture executes the same decisions as ``nginx.conf.template`` plus the
+generated machine routes: ``/v1/*`` goes to OC App with the browser session
+cookie and the public Host, machine routes go to OC App with cookies stripped,
+and the removed Node Panel API (``/api/*``) is not forwarded. The OC App
+HTTP/session layer and persistence ports are isolated test doubles; the real
+browser session and identity handoff are covered by
+``oc_app/tests/check_http_session.py``. These tests do not claim a live Nginx
+image, WorkOS login, or production credentials.
 """
 from __future__ import annotations
 
@@ -13,14 +19,11 @@ import http.client
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import importlib
 import json
-import os
 from pathlib import Path
-import socket
 import subprocess
 import sys
 import tempfile
 import threading
-import time
 import types
 import unittest
 from urllib.parse import urlsplit
@@ -105,6 +108,12 @@ class Authority(Handler):
         headers = {key.lower(): value for key, value in self.headers.items()}
         state.observations.append((method, path, headers))
         token = self.headers.get("Authorization", "").removeprefix("Bearer ")
+        # OC App accepts the HttpOnly browser session cookie as well as Bearer.
+        cookies = dict(
+            item.strip().split("=", 1) for item in self.headers.get("Cookie", "").split(";")
+            if "=" in item
+        )
+        session = token or cookies.get("oc_session", "")
         with state.sql.bind(state.store):
             if path == "/health/live":
                 return self.respond(200, {"ok": True, "service": "oc-app"})
@@ -112,7 +121,7 @@ class Authority(Handler):
                 rows = [{"h": hashlib.sha256(CLIENT.encode()).hexdigest(), "u": "owner", "e": "client"}] if state.issued else []
                 return self.respond(200, {"principals": rows})
             if path == "/v1/account/self":
-                if token != SESSION:
+                if session != SESSION:
                     return self.respond(403 if token == CLIENT else 401, {"error": "account_session_required"})
                 return self.respond(200, {"ok": True, "account": {
                     "id": "owner", "role": "owner", "session_epoch": 1,
@@ -133,7 +142,7 @@ class Authority(Handler):
                 return self.respond(200 if result.get("ok") else 400, result)
             prefix = "/v1/account/device-authorizations/"
             if path.startswith(prefix):
-                if token != SESSION:
+                if session != SESSION:
                     return self.respond(403 if token == CLIENT else 401, {"error": "account_session_required"})
                 code = path[len(prefix):]
                 result = state.grants.approve(code, owner="owner") if method == "POST" else state.grants.get(code)
@@ -146,6 +155,11 @@ class Authority(Handler):
                                     {"ok": token == CLIENT and bool(state.issued), "hands": []})
             if path == "/oc":
                 return self.respond(200, "OC_APP_BASE_URL=" + state.origin)
+            if path == "/v1/auth/start":
+                return self.respond(302, "", {"Location": "https://home.example.test/api/home/identity-handoff"
+                                                          "?instance_id=personal-transport-test"})
+            if path.startswith("/v1/"):
+                return self.respond(401 if session != SESSION else 404, {"error": "not_found"})
             return self.respond(404, {"error": "not_found"})
 
 
@@ -154,8 +168,11 @@ class Edge(Handler):
     def handle_request(self, method):
         state = self.server.fixture
         path = urlsplit(self.path).path
-        if path.startswith("/api/"):
-            target, machine = state.panel, False
+        exact = next((r for r in state.routes if path == r["path"] and r["match"] == "exact"), None)
+        if exact is None and path.startswith("/v1/"):
+            target, machine = state.authority, False
+        elif exact is None and path.startswith("/api/"):
+            return self.respond(404, {"error": "not_forwarded"})
         else:
             row = next((r for r in state.routes if path == r["path"] if r["match"] == "exact"), None)
             if row is None:
@@ -170,7 +187,7 @@ class Edge(Handler):
                                            "x-forwarded-proto", "x-real-ip", "content-length"}}
         if machine:
             outgoing = {key: value for key, value in outgoing.items() if key.lower() != "cookie"}
-        outgoing.update({"Host": "oc-app:8932" if machine else urlsplit(state.origin).netloc,
+        outgoing.update({"Host": "oc-app:8932" if machine else self.headers.get("Host", ""),
                          "X-Forwarded-Proto": "http", "X-Real-IP": "127.0.0.1", "X-Forwarded-For": "127.0.0.1"})
         body = self.body() if method == "POST" else None
         status, value, headers = request(target, self.path, method=method, body=body, headers=outgoing)
@@ -189,8 +206,8 @@ class PersonalClientTransportTests(unittest.TestCase):
         cls.sql = importlib.import_module(package.__name__ + ".sql_store")
         program = """
 import {readFileSync} from 'node:fs';
-import {machineSurface,renderMachineRoutes} from './deployment/personal/generate-machine-routes.mjs';
-const source=readFileSync('./cockpit/gateway/src/public-surface.generated.ts','utf8');
+import {machineSurface,renderMachineRoutes} from './deployment/server/generate-machine-routes.mjs';
+const source=readFileSync('./deployment/server/public-surface.generated.ts','utf8');
 console.log(JSON.stringify({routes:machineSurface(source),config:renderMachineRoutes(source)}));
 """
         result = subprocess.run(["node", "--input-type=module", "-e", program], cwd=ROOT,
@@ -205,42 +222,8 @@ console.log(JSON.stringify({routes:machineSurface(source),config:renderMachineRo
         self.routes = [{"path": "/health/live", "match": "exact", "auth": "anonymous"}, *self.generated["routes"]]
         self.authority_server = self.serve(Authority)
         self.authority = f"http://127.0.0.1:{self.authority_server.server_port}"
-        with socket.socket() as selected:
-            selected.bind(("127.0.0.1", 0))
-            port = selected.getsockname()[1]
-        self.panel = f"http://127.0.0.1:{port}"
         self.edge_server = self.serve(Edge)
         self.origin = f"http://127.0.0.1:{self.edge_server.server_port}"
-        from cryptography.hazmat.primitives import serialization
-        from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
-        public = Ed25519PrivateKey.generate().public_key().public_bytes(
-            serialization.Encoding.PEM, serialization.PublicFormat.SubjectPublicKeyInfo)
-        environment = {k: v for k, v in os.environ.items() if not k.startswith("OC_")}
-        environment.update({
-            "OC_PANEL_HOST": "127.0.0.1", "OC_PANEL_PORT": str(port), "OC_APP_BASE_URL": self.authority,
-            "OC_COOKIE_SECURE": "0", "OC_IDENTITY_PROVIDER": "home_handoff", "OC_HOME_ENABLED": "0",
-            "OC_OIDC_PROVIDER_ENABLED": "0", "OC_OFFICIAL_HOME_ORIGIN": "https://home.example.test",
-            "OC_PRIVATE_PUBLIC_ORIGIN": self.origin, "CONTEXTOCTOPUS_INSTANCE_ID": "personal-transport-test",
-            "CONTEXTOCTOPUS_INSTANCE_KEY_THUMBPRINT": "a" * 64,
-            "OC_HOME_HANDOFF_VERIFY_PUBLIC_KEY_B64": base64.b64encode(public).decode(),
-            "OC_IDENTITY_ASSERTION_SECRET": "personal-transport-fixture-secret-" + "x" * 32,
-        })
-        self.process = subprocess.Popen(
-            ["node", str(ROOT / "cockpit" / "panel" / "dist" / "panel" / "src" / "server.js")],
-            cwd=ROOT / "cockpit" / "panel", env=environment,
-            stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True, encoding="utf-8",
-        )
-        self.addCleanup(self.stop_panel)
-        deadline = time.monotonic() + 10
-        while time.monotonic() < deadline:
-            if self.process.poll() is not None:
-                self.fail("Panel failed to start: " + self.process.stderr.read())
-            try:
-                if request(self.panel, "/api/health")[0] == 200:
-                    return
-            except OSError:
-                time.sleep(0.05)
-        self.fail("Panel did not become ready")
 
     def serve(self, handler):
         server = ThreadingHTTPServer(("127.0.0.1", 0), handler)
@@ -255,16 +238,6 @@ console.log(JSON.stringify({routes:machineSurface(source),config:renderMachineRo
         self.addCleanup(stop)
         return server
 
-    def stop_panel(self):
-        if self.process.poll() is None:
-            self.process.terminate()
-            try:
-                self.process.wait(timeout=5)
-            except subprocess.TimeoutExpired:
-                self.process.kill()
-                self.process.wait(timeout=5)
-        self.process.stderr.close()
-
     def start_request(self):
         status, value, _ = request(self.origin, "/v1/account/device-authorizations", method="POST", body={
             "agent": "mcp", "machine_ref": "machine://personal-worker", "machine_label": "Personal worker",
@@ -276,15 +249,20 @@ console.log(JSON.stringify({routes:machineSurface(source),config:renderMachineRo
 
     def test_start_private_browser_approval_and_one_shot_exchange(self):
         code = self.start_request()
-        path = "/api/device-authorizations/" + code
+        path = "/v1/account/device-authorizations/" + code
         self.assertEqual(request(self.origin, path)[0], 401)
         self.assertEqual(request(self.origin, path, method="POST", body={}, headers={
             "X-OC-User": "owner", "X-Forwarded-User": "owner",
         })[0], 401)
         self.assertEqual(request(self.origin, path, headers={"Cookie": "oc_home_session=official-only"})[0], 401)
+        self.assertEqual(request(self.origin, "/api/device-authorizations/" + code,
+                                 headers={"Cookie": "oc_session=" + SESSION})[0], 404)
         browser = {"Cookie": "oc_session=" + SESSION}
         status, detail, _ = request(self.origin, path, headers=browser)
         self.assertEqual(status, 200)
+        forwarded = self.observations[-1][2]
+        self.assertEqual(forwarded["cookie"], "oc_session=" + SESSION)
+        self.assertEqual(forwarded["host"], urlsplit(self.origin).netloc)
         self.assertEqual(detail["machine_ref"], "machine://personal-worker")
         status, approval, _ = request(self.origin, path, method="POST", body={}, headers=browser)
         self.assertEqual(status, 200)
@@ -311,9 +289,26 @@ console.log(JSON.stringify({routes:machineSurface(source),config:renderMachineRo
             self.assertEqual(request(self.origin, path)[0], 401)
         self.assertEqual(request(self.origin, "/bundle/client",
                                  headers={"Authorization": "Bearer invalid", "Cookie": "oc_session=" + SESSION})[0], 401)
-        for path in ("/v1/account/self", "/v1/account/device-authorizations/ABCD-EFGH",
-                     "/v1/account/identity-session", "/v1/not-public"):
-            self.assertEqual(request(self.origin, path, headers={"Authorization": "Bearer " + SESSION})[0], 404)
+        # The removed Panel API is not forwarded anywhere.
+        for path in ("/api/health", "/api/me", "/api/oidc/.well-known/openid-configuration"):
+            self.assertEqual(request(self.origin, path, headers={"Cookie": "oc_session=" + SESSION})[0], 404)
+        # /v1 is the OC App human API: every path reaches OC App, which owns
+        # authentication; the Edge no longer narrows it to the machine rows.
+        self.assertEqual(request(self.origin, "/v1/account/self", headers={"Cookie": "oc_session=" + SESSION})[0], 200)
+        self.assertEqual(request(self.origin, "/v1/account/self", headers={"Authorization": "Bearer " + SESSION})[0], 200)
+        self.assertEqual(request(self.origin, "/v1/not-public")[0], 401)
+        self.assertEqual(request(self.origin, "/v1/not-public", headers={"Cookie": "oc_session=" + SESSION})[0], 404)
+        status, _, _ = request(self.origin, "/v1/account/self", headers={
+            "Forwarded": "host=spoof.invalid;proto=https", "X-Forwarded-Host": "spoof.invalid",
+            "X-Forwarded-For": "203.0.113.8", "X-Forwarded-Proto": "https", "Cookie": "oc_session=" + SESSION,
+        })
+        self.assertEqual(status, 200)
+        human = self.observations[-1][2]
+        self.assertEqual(human["host"], urlsplit(self.origin).netloc)
+        self.assertEqual(human["x-forwarded-for"], "127.0.0.1")
+        self.assertEqual(human["x-forwarded-proto"], "http")
+        self.assertNotIn("x-forwarded-host", human)
+        self.assertNotIn("forwarded", human)
         status, health, _ = request(self.origin, "/health/live", headers={
             "Host": "spoof.invalid", "Forwarded": "host=spoof.invalid;proto=https",
             "X-Forwarded-Host": "spoof.invalid", "X-Forwarded-For": "203.0.113.8",
@@ -334,37 +329,56 @@ console.log(JSON.stringify({routes:machineSurface(source),config:renderMachineRo
         self.assertIn(self.origin, bootstrap)
         self.assertNotIn("spoof.invalid", bootstrap)
 
-    def test_private_login_keeps_official_handoff_and_link_return_target(self):
-        status, _, headers = request(self.origin, "/api/auth/start?return_to=%2Flink%3Frequest%3DABCD-EFGH",
+    def test_private_login_reaches_oc_app_with_return_target(self):
+        status, _, headers = request(self.origin, "/v1/auth/start?return_to=%2Flink%3Frequest%3DABCD-EFGH",
                                      headers={"X-Forwarded-Host": "spoof.invalid"})
         self.assertEqual(status, 302)
-        target = urlsplit(headers["location"])
+        method, path, forwarded = self.observations[-1]
+        self.assertEqual((method, path), ("GET", "/v1/auth/start"))
+        self.assertNotIn("x-forwarded-host", forwarded)
+        self.assertEqual(forwarded["host"], urlsplit(self.origin).netloc)
+        target = urlsplit({key.lower(): value for key, value in headers.items()}["location"])
         self.assertEqual((target.scheme, target.netloc, target.path),
                          ("https", "home.example.test", "/api/home/identity-handoff"))
         self.assertIn("instance_id=personal-transport-test", target.query)
 
     def test_source_configuration_pins_origin_and_retains_owner_claim_routes(self):
         import yaml
-        compose = yaml.safe_load((ROOT / "deployment" / "personal" / "compose.yaml").read_text())
+        compose = yaml.safe_load((ROOT / "deployment" / "server" / "compose.yaml").read_text())
         environment = compose["services"]["oc-app"]["environment"]
         private = "${OC_PRIVATE_PUBLIC_ORIGIN:?private Cockpit origin required}"
         self.assertEqual(environment["OC_APP_PUBLIC_URL"], private)
         self.assertEqual(environment["OC_APP_AUTH_ISSUER"], private)
         self.assertEqual(environment["OC_APP_AUTH_RESOURCE"], private + "/mcp")
         self.assertEqual(environment["OC_DEVICE_VERIFICATION_URL"], private + "/link")
-        self.assertEqual(compose["services"]["panel"]["environment"]["OC_IDENTITY_PROVIDER"], "home_handoff")
-        self.assertEqual(compose["services"]["panel"]["environment"]["OC_PANEL_PUBLIC_URL"], private)
-        nginx = (ROOT / "deployment" / "personal" / "nginx.conf.template").read_text()
+        self.assertNotIn("panel", compose["services"])
+        self.assertEqual(environment["OC_IDENTITY_PROVIDER"], "home_handoff")
+        self.assertEqual(environment["OC_PRIVATE_PUBLIC_ORIGIN"], private)
+        self.assertEqual(environment["OC_OIDC_ISSUER"], private + "/v1/oidc")
+        self.assertTrue(environment["OC_APP_ALLOWED_ORIGINS"].startswith(private + ","))
+        omnigent = compose["services"]["omnigent-server"]["environment"]
+        self.assertEqual(omnigent["OMNIGENT_OIDC_ISSUER"], private + "/v1/oidc")
+        self.assertEqual(omnigent["OMNIGENT_OIDC_INTERNAL_BASE_URL"], "http://oc-app:8932")
+        self.assertEqual(compose["services"]["edge"]["depends_on"], {
+            "oc-app": {"condition": "service_healthy"},
+            "omnigent-server": {"condition": "service_healthy"},
+        })
+        nginx = (ROOT / "deployment" / "server" / "nginx.conf.template").read_text()
         for path in ["/account", "/console", "/app"]:
             self.assertIn("location = " + path + " { return 303 ${OC_OFFICIAL_HOME_ORIGIN}/account$is_args$args; }", nginx)
         self.assertIn("include /etc/nginx/oc-machine-routes.conf;", nginx)
-        shared = (ROOT / "deployment" / "personal" / "oc-app-proxy.conf").read_text()
+        self.assertIn("location /v1/ {\n        include /etc/nginx/oc-app-human-proxy.conf;", nginx)
+        human = (ROOT / "deployment" / "server" / "oc-app-human-proxy.conf").read_text()
+        self.assertIn("proxy_set_header Cookie $http_cookie;", human)
+        self.assertIn("proxy_set_header Host $host;", human)
+        shared = (ROOT / "deployment" / "server" / "oc-app-proxy.conf").read_text()
         self.assertIn("proxy_set_header Host oc-app:8932;", shared)
         self.assertIn('proxy_set_header X-Forwarded-Host "";', shared)
         self.assertIn("proxy_set_header X-Forwarded-For $remote_addr;", shared)
-        self.assertNotIn("$proxy_add_x_forwarded_for", nginx + shared)
-        self.assertIn("location = /v1/account/device-authorizations/exchange", self.generated["config"])
-        self.assertNotIn("location = /v1/account/identity-session", self.generated["config"])
+        self.assertNotIn("$proxy_add_x_forwarded_for", nginx + shared + human)
+        self.assertNotIn("location = /v1/", self.generated["config"])
+        self.assertNotIn("location ^~ /v1/", self.generated["config"])
+        self.assertIn("location = /api/setup", self.generated["config"])
 
 
 if __name__ == "__main__":

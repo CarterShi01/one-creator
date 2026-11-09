@@ -79,7 +79,7 @@ def owner_identity_plan(
         raise OwnerBootstrapError("instance must be ready before first-owner setup")
     selected_id, selected_email, selected_name = _identity(user_id, email, display_name)
     origin = validated_endpoint(endpoint, instance["target"])
-    login_url = origin + "/api/auth/start?" + urlencode({"return_to": "/cockpit"})
+    login_url = origin + "/v1/auth/start?" + urlencode({"return_to": "/cockpit"})
     return {
         "schema": OWNER_IDENTITY_PLAN_SCHEMA,
         "allowed": True,

@@ -10,7 +10,8 @@ on:
     paths:
       - "deployment/**"
       - "oc_app/**"
-      - "cockpit/**"
+      - "frontend/**"
+      - "official/**"
       - "ops/**"
       - "tools/verification/**"
       - ".github/workflows/release.yml"

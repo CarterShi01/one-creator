@@ -8,9 +8,9 @@
 name: cockpit-validate
 on:
   pull_request:
-    paths: ["cockpit/**", "e2e/**", "tools/verification/**", "oc_app/**", "storage/**", "pyproject.toml", "uv.lock", ".github/workflows/cockpit-validate.yml"]
+    paths: ["frontend/**", "official/**", "e2e/**", "tools/verification/**", "oc_app/**", "storage/**", "pyproject.toml", "uv.lock", ".github/workflows/cockpit-validate.yml"]
   push:
-    paths: ["cockpit/**", "e2e/**", "tools/verification/**", "oc_app/**", "storage/**", "pyproject.toml", "uv.lock", ".github/workflows/cockpit-validate.yml"]
+    paths: ["frontend/**", "official/**", "e2e/**", "tools/verification/**", "oc_app/**", "storage/**", "pyproject.toml", "uv.lock", ".github/workflows/cockpit-validate.yml"]
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: ${{ github.ref != 'refs/heads/master' }}
@@ -25,11 +25,13 @@ jobs:
         with:
           node-version: "24"
           cache: "npm"
-          cache-dependency-path: "cockpit/panel/package-lock.json"
-      - run: npm ci --prefix cockpit/panel
-      - run: npm ci --prefix cockpit/workspace
-      - run: npm ci --prefix cockpit/web-next
-      - run: npm ci --prefix cockpit/desktop
+          cache-dependency-path: |
+            frontend/workspace/package-lock.json
+            frontend/web/package-lock.json
+            frontend/client/package-lock.json
+      - run: npm ci --prefix frontend/workspace
+      - run: npm ci --prefix frontend/web
+      - run: npm ci --prefix frontend/client
       - uses: astral-sh/setup-uv@v6
         with:
           version: "0.8.22"
@@ -39,24 +41,23 @@ jobs:
           uv pip install PyYAML
           .venv/bin/python ops/source_manager.py prepare --id contexture
           uv sync --frozen
-      - name: Panel production image
-        # 构建上下文是 `cockpit`(原来是 oc-cockpit 的仓根)—— Dockerfile 里的相对路径不变。
-        run: docker build -f cockpit/panel/Dockerfile -t oc-panel-ci cockpit
-      - name: Panel compile
-        run: npm --prefix cockpit/panel run build
+      - name: Shared Workspace kernel typecheck and views-layer tests
+        run: |
+          npm --prefix frontend/workspace run typecheck
+          npm --prefix frontend/workspace test
       - name: Complete client typecheck, lint, and production build
         run: |
-          npm --prefix cockpit/desktop run build
-          npm --prefix cockpit/desktop run lint
+          npm --prefix frontend/client run build
+          npm --prefix frontend/client run lint
       - name: Web compatibility typecheck, lint, and production build
         run: |
-          npm --prefix cockpit/web-next run build
-          npm --prefix cockpit/web-next run lint
+          npm --prefix frontend/web run build
+          npm --prefix frontend/web run lint
       - name: Install Playwright Chromium
-        working-directory: cockpit/web-next
+        working-directory: frontend/web
         run: npx playwright install --with-deps chromium
       - name: Cockpit Next UI contracts
-        working-directory: cockpit/web-next
+        working-directory: frontend/web
         run: npm run test:ui-contract
       - name: Cockpit Next system E2E
         run: bash e2e/run.sh contract

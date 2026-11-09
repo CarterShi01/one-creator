@@ -2,6 +2,8 @@
 
 Status: accepted implementation target
 
+> **2026-11-08 amendment:** surfaces, routes and code organization are superseded by [frontend surface consolidation](contextoctopus-frontend-surface-consolidation.md) (official site / client / web, user-deployed server).
+
 Date: 2026-11-04
 
 Language: English is authoritative

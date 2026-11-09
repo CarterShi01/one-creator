@@ -18,21 +18,22 @@ The complete frontend, backend, engines, and private data run on that private
 Instance. The official website provides acquisition, updates, identity,
 pairing, and Plan metadata; it is not a customer Workspace or data plane.
 
-The initial Personal release is one nine-service product:
+The initial Personal release is one eight-service product:
 
 1. Edge
-2. Panel
-3. OC App
-4. Kanboard
-5. Omnigent Server
-6. Omnigent PostgreSQL
-7. Prefect Server
-8. Prefect PostgreSQL
-9. Automation Worker
+2. OC App
+3. Kanboard
+4. Omnigent Server
+5. Omnigent PostgreSQL
+6. Prefect Server
+7. Prefect PostgreSQL
+8. Automation Worker
 
-Only Edge (`127.0.0.1:8787`) and the private Workbench
+Edge serves the web build and forwards the one human API (OC App `/v1`, browser
+session cookie), MCP and distribution paths to OC App; there is no separate
+Node BFF. Only Edge (`127.0.0.1:8787`) and the private Workbench
 (`127.0.0.1:6767`) are published by Compose, both on loopback. A remote
-placement's existing HTTPS ingress proxies to those exact surfaces. Panel,
+placement's existing HTTPS ingress proxies to those exact surfaces.
 OC App, Kanboard, Prefect, Omnigent PostgreSQL, and workload credentials stay
 private. The person sees one OC Account; generated database, OIDC, Kanboard,
 and workload credentials are machine secrets, not additional accounts.
@@ -163,7 +164,7 @@ python3 deployment/personal_image.py
 python3 -m pytest -q deployment/tests/test_personal_snapshot.py
 ```
 
-The public website/catalog remains fail-closed until an actual signed RC has
+The public official/site/catalog remains fail-closed until an actual signed RC has
 passed official-origin installation and Linux acceptance. Windows/macOS are not
 called stable until the real signed/notarized packages and joined-client path
 have independent evidence.

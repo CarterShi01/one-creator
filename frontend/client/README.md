@@ -1,0 +1,66 @@
+# OC client interface (`@frontend/client`)
+
+The renderer of the Windows/macOS client. The native container (Electron main
+process, preload, keychain, local-server control) is owned by the repository's
+top-level `desktop/`. Five primary categories, all domain surfaces, mutations and
+privacy gates come from `../workspace` (`@frontend/workspace`), never from Web
+source/runtime.
+
+## Build and development
+
+From this directory (Node >=20.19):
+
+```powershell
+npm --prefix ..\workspace ci
+npm ci
+npm run typecheck
+npm run build
+npm run lint
+npm run test:ui-contract
+npm run dev -- --port 5309
+```
+
+`build` produces `dist` and (`scripts/check-bundle.mjs`) checks the bundle; the Vite
+build fails if any module from `frontend/web` is pulled in. `npm --prefix ../../desktop
+run app:build` (`frontend/client/host/scripts/build-app.cjs`) builds this package and copies `dist`
+(without source maps) to `frontend/client/host/app`, which the installer ships.
+
+## How the client loads and talks to the server
+
+- The whole interface is bundled into the installer and served by the main process
+  from `oc-app://workspace/` (`frontend/client/host/lib/app-protocol.cjs`). The server is never
+  asked for HTML or scripts; it only answers data requests.
+- `src/native.ts` detects the preload bridge `window.oc`. When present, the shared
+  `apiClient` is configured with `baseUrl: ""` and a fetch that forwards every
+  `/v1/...` request over IPC to the main process (`frontend/client/host/lib/api-proxy.cjs`), which
+  attaches this device's `app_session` credential from the OS keychain
+  (`frontend/client/host/lib/credential-store.cjs`). The credential is never visible to the page.
+- `/connect` (`src/connection/ConnectionApplication.tsx`) is the connection screen:
+  become primary / connect an existing OC, first Owner setup, device sign-in
+  (`frontend/client/host/lib/device-auth.cjs`, loopback + PKCE against `/v1/auth/client/*`),
+  start/stop the local server, Agent instructions and uninstall preparation.
+  Sign-in and sign-out navigate here.
+- Everything else is `WorkspaceApplication` wrapped in `DesktopWorkspaceShell`
+  (`src/App.tsx`). Account management opens the official website `/account` and
+  the Workbench opens in the system browser, both via `window.oc`.
+- The layout is fixed to Desktop at startup (`initializeWorkspacePresentation("desktop")`);
+  the client never registers a PWA service worker.
+
+`playwright.ui-contract.config.ts` runs `ui-contract/entry.spec.ts` and
+`ui-contract/desktop-workspace.spec.ts` against the Vite dev server, mocking the `/v1` human API.
+
+## Shell
+
+Interaction: one current/previewed navigation branch, conditional duplicate
+domain tabs, object sections/views retained, compact account/tools and an
+optional project directory controlled from the path bar. Narrow directory
+selection uses HTML dialog with Escape/focus restoration; choosing a project
+does not replace its existing features or mutation handlers.
+
+The package exports `DesktopWorkspaceShell`, `WorkspaceCommandPalette` and
+`registeredWorkspaceDestinations` (`src/index.ts`). Its entry never imports Web.
+`@/…` always means the shared Workspace kernel, not this package or Web.
+
+Stable selectors remain `[data-workspace-shell="desktop"]`, `[data-desktop-sidebar]`,
+`[data-desktop-header]`, `[data-desktop-canvas]`, `[data-desktop-collapse]`,
+`[data-desktop-command-trigger]`, `[data-desktop-palette]`, `[data-desktop-account]`.

@@ -124,16 +124,16 @@ download collector printed by the job after the Edge/Safari download, for
 example:
 
 ```text
-node desktop/scripts/interactive-acceptance-evidence.cjs capture-download <evidence-root>
+node frontend/client/host/scripts/interactive-acceptance-evidence.cjs capture-download <evidence-root>
 ```
 
 The quarantine receipt uses schema `oc.interactive-quarantine/1`; the cleanup
 receipt uses `oc.interactive-cleanup/1`. Their exact fields are enforced by
-`desktop/lib/interactive-acceptance.cjs`. Edit only the prepared template, then
+`frontend/client/host/lib/interactive-acceptance.cjs`. Edit only the prepared template, then
 run the finalizer command printed in the job log, for example:
 
 ```text
-node desktop/scripts/interactive-acceptance-evidence.cjs finalize <evidence-root>
+node frontend/client/host/scripts/interactive-acceptance-evidence.cjs finalize <evidence-root>
 ```
 
 The finalizer verifies every required human claim and receipt, computes size and

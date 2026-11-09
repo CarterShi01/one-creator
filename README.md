@@ -46,7 +46,7 @@ OC App 不再维护 WorkItem、WorkPlan、Execution 或自研 Runner。它只负
 - Project、身份、权限、Goal、Team、Memory 等 OC 业务能力；
 - Project 与 Kanboard board 的作用域约束；
 - Task ↔ Prefect attempt ↔ Omnigent Session 的引用关联；
-- Cockpit 和 Agent 所需的薄 API / MCP 能力。
+- Cockpit 和 Agent 所需的薄 API / MCP 能力：面向人的唯一 HTTP API 是 OC App `/v1`（浏览器 `oc_session` cookie 或客户端设备凭证），没有独立的 BFF。
 
 ## 目录
 
@@ -55,8 +55,11 @@ OC App 不再维护 WorkItem、WorkPlan、Execution 或自研 Runner。它只负
 | `oc_app/` | OC 业务模块、HTTP/MCP 适配器和 Object DB 引用关系 |
 | `automation/` | Prefect Task 自动化 flow 与生产组合 |
 | `hands/` | Omnigent Provider、Host/Harness/Session 清单和 Task-Session 关联 |
-| `cockpit/` | Panel BFF 与 Web 界面；Project 内展示 Task 看板和 DAG |
-| `desktop/` | OC Windows/macOS 桌面交付与统一建立/加入入口；复用 Deployment、Distribution 和现有 Workspace，当前为开发预览 |
+| `frontend/` | 网页版、客户端界面与共享 Workspace 内核（数据只来自 OC App `/v1`） |
+| `desktop/` | OC Windows/macOS 客户端的 Electron 主进程与本机服务端管理门面；界面来自 `frontend/client` 并打进安装包，当前为开发预览 |
+| `official/` | 团队运营的官方后台：`official/identity` 官方身份服务（WorkOS 登录、账户、认领激活、身份交接签发） |
+| `official/site/` | 官网静态页与官网账户区（`/account`），及官方主机 Nginx 片段（`official/site/operations/`） |
+| `deployment/` | Personal 服务端 release（`deployment/server`）、官方 release host 与生命周期工具 |
 | `distribution/` | Claude Code、Codex 等通用客户端 managed-unit 分发 |
 | `storage/` | OC 自有数据的路径、介质、备份与恢复边界 |
 | `ops/` | Compose、环境声明、部署和观察工具 |

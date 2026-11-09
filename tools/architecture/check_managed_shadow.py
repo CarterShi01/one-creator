@@ -2,7 +2,7 @@
 
 Lowers the current static Runtime into the managed seed definition (exactly
 what ``graph_admin seed`` would commit, no store or SQL) and compares it with
-the Runtime surface of ``cockpit/panel/resources/role-map/current.v2.json`` by
+the Runtime surface of ``oc_app/architecture/mcp-role-map.v2.json`` by
 ref: kind, name, description, parent and ordered members. Exit 0 only on zero
 differences; otherwise print a bounded JSON report.
 
@@ -21,7 +21,7 @@ ROOT = Path(__file__).resolve().parents[2]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-ROLE_MAP = ROOT / "cockpit/panel/resources/role-map/current.v2.json"
+ROLE_MAP = ROOT / "oc_app/architecture/mcp-role-map.v2.json"
 _SLOT = {"children": "child", "skills": "skill", "tools": "tool",
          "pre_process": "pre_process", "post_process": "post_process"}
 

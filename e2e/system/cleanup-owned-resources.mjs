@@ -15,12 +15,12 @@ for (const resource of resources) {
   let endpoint;
   let data;
   if (resource.kind === "task" && resource.project && resource.task_id) {
-    endpoint = `/api/projects/${encodeURIComponent(resource.project)}/tasks`;
-    data = { action: "archive", task_id: resource.task_id };
+    endpoint = "/v1/work/tasks/archive";
+    data = { project: resource.project, task_id: resource.task_id };
   } else if (resource.kind === "runtime-session") {
     const id = resource.ref.replace(/^omnigent-session:\/\//, "");
-    endpoint = `/api/runtime/sessions/${encodeURIComponent(id)}/archive`;
-    data = { archived: true };
+    endpoint = "/v1/runtime-session/archive";
+    data = { session_ref: id, archived: true };
   } else {
     throw new Error(`unsupported exact cleanup resource ${resource.kind}:${resource.ref}`);
   }

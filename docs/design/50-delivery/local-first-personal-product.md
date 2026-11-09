@@ -2,6 +2,8 @@
 
 Status: terminal product and delivery decision
 
+> **2026-11-08 frontend amendment (implemented):** the Panel BFF is removed; OC App `/v1` is the one human API. The client's interface is bundled in the installer and reads only data from the server `/v1`; the server no longer serves Desktop Workspace artifacts. §4–§5 below describe this state. Directory and packaging terminal state: [frontend surface consolidation](../../briefs/contextoctopus-frontend-surface-consolidation.md).
+
 Date: 2026-11-08
 
 Authority: this document supersedes the Personal runtime selections in
@@ -47,7 +49,7 @@ The normal user understands only:
 - **this OC** — the center established on this machine; and
 - **existing OC** — a center selected by its private HTTPS address.
 
-Edge, Panel, OC App, Omnigent, Prefect, Kanboard, PostgreSQL, containers,
+Edge, OC App, Omnigent, Prefect, Kanboard, PostgreSQL, containers,
 service credentials, OIDC clients, image registries, and release manifests are
 implementation details. They do not appear as installation choices, separate
 products, or additional accounts.
@@ -105,22 +107,19 @@ The initial commercial-quality Personal release retains the current open-source
 engines while presenting one product lifecycle.
 
 ```text
-OC Desktop or browser
+OC Desktop (bundled UI, data via main process) or browser
         |
         | one private HTTPS origin
         v
 Edge ----------------------------------------------------- public boundary
-  | serves Web/Desktop Workspace assets
-  | /api -> Panel
-  | /mcp -> OC App
+  | serves the Web Workspace assets
+  | /v1 -> OC App (human API, cookies forwarded)
+  | /mcp, /api/setup -> OC App
   ` workbench discovery -> private Omnigent origin
         |
-Panel ---------------------------------------------------- presentation boundary
-  | local browser session and official identity handoff
-  | frontend-specific projections and commands
-  ` OC principal -> Omnigent OIDC handoff
-        |
 OC App --------------------------------------------------- domain authority
+  | /v1 human API: browser session, official identity handoff,
+  |   desktop device login, Omnigent OIDC provider, server info
   | Account, Project, Work, Memory, policy, MCP
   |-- local content store
   |-- Kanboard adapter
@@ -134,13 +133,12 @@ Private engines:
   Automation Worker -> OC App / Kanboard / Omnigent / Prefect
 ```
 
-The initial center therefore has nine persistent implementation services:
+The center therefore has eight persistent implementation services:
 
 | Service | Product responsibility | Exposure |
 | --- | --- | --- |
 | Edge | Static product frontend, route allowlist, security headers, one ingress | private HTTPS ingress only |
-| Panel | Browser session, identity handoff, BFF, Omnigent OIDC bridge | through Edge only |
-| OC App | Account and domain authority, MCP, application APIs | through Edge/Panel only |
+| OC App | Account and domain authority, `/v1` human API (sessions, identity handoff, device login, Omnigent OIDC), MCP | through Edge only |
 | Kanboard | Work persistence adapter | private network only |
 | Omnigent Server | execution sessions, terminal, files, Workbench ACL | private routed origin only |
 | Omnigent PostgreSQL | Omnigent persistence | private network only |
@@ -148,11 +146,11 @@ The initial center therefore has nine persistent implementation services:
 | Prefect PostgreSQL | Prefect persistence | private network only |
 | Automation Worker | product-owned flow execution | private network only |
 
-Nine containers do not mean nine products. The installer/controller treats
+Eight containers do not mean eight products. The installer/controller treats
 them as one transactional unit and reports one OC state: installing, ready,
 degraded, stopping, stopped, updating, rolling back, or recovery required.
 
-## 5. Edge, Panel, Desktop, and OC App boundaries
+## 5. Edge, Desktop, frontend, and OC App boundaries
 
 ### 5.1 Native Desktop
 
@@ -161,39 +159,43 @@ The signed native application owns local first-run and lifecycle behavior:
 - start here or connect to an existing OC;
 - prerequisite checks and approved release acquisition;
 - local start, stop, background, repair, and uninstall controls;
-- a trusted local onboarding window; and
-- an unprivileged Workspace window connected to the selected center.
+- a connection screen (`/connect`) and the whole Workspace interface, both
+  bundled in the signed installer and served from `oc-app://workspace`; and
+- a per-device human credential (`app_session`, obtained by loopback + PKCE
+  sign-in, sealed in the OS keychain) that only the main process attaches to
+  `/v1` data requests.
 
-It does not contain a shadow business database, accept commands from remote web
-content, or silently establish a center when a joined center is offline.
+It loads no remote web content, never exposes the credential to the page, does
+not contain a shadow business database, and does not silently establish a
+center when a joined center is offline.
 
 ### 5.2 Edge
 
 Edge remains independent from OC App. It packages and serves the private
-Instance's Web and Desktop Workspace artifacts and enforces the external route,
-cache, and browser-security contract. It contains no domain authority.
+Instance's Web Workspace artifact, proxies `/v1` to OC App with cookies, and
+enforces the external route, cache, and browser-security contract (other
+`/api/*` paths than `/api/setup` return 404). It contains no domain authority.
 
 The Edge responsibility is durable; the separate Nginx container is not. A
 future implementation may embed the responsibility in an owned product host,
 but the current release keeps the isolated container.
 
-### 5.3 Panel
+### 5.3 Frontend views layer
 
-Panel is not a frontend bundle. It is the frontend-specific backend that owns
-browser admission, local Session cookies, official identity handoff, UI-shaped
-projections, bounded mutations, and the Omnigent OIDC handoff. It remains
-separate from OC App so browser and presentation behavior cannot become the
-domain authority.
-
-Panel may compose data for a screen but must not invent or persist authoritative
-Project, Work, Account, or execution policy. Those decisions remain in OC App
-or the engine that owns the protected resource.
+The former Node Panel BFF is removed. UI-shaped projections and screen
+compositions run in the frontend itself (`frontend/workspace/src/query/views/`)
+and only read and write `/v1`. They may compose data for a screen but must not
+invent or persist authoritative Project, Work, Account, or execution policy.
+Those decisions remain in OC App or the engine that owns the protected resource.
 
 ### 5.4 OC App
 
 OC App owns product domains, local Account adjudication, authorization, MCP,
-and adapter contracts. It does not serve frontend assets or absorb browser,
-native-window, cache, or CSP implementation concerns.
+and adapter contracts, and is the one human API under `/v1`: the `oc_session`
+browser cookie, official identity handoff, desktop device login, the Omnigent
+OIDC provider, and server info. Cookie-authenticated state changes must carry
+an allowed same-host `Origin` or `Sec-Fetch-Site: same-origin`. It does not
+serve frontend assets or absorb native-window, cache, or CSP concerns.
 
 ## 6. One Account, one perceived login
 
@@ -266,7 +268,7 @@ product. Release-host preflight retains the approved five-GiB free-space floor.
 - A technical Workbench origin may be derived and returned by authenticated
   Instance configuration; the user never configures or signs in to it
   separately.
-- Internal containers do not publish database, Panel, OC App, Kanboard,
+- Internal containers do not publish database, OC App, Kanboard,
   Omnigent, or Prefect ports to the public interface.
 - Linux loopback HTTP is allowed only for exact local operation.
 - Port 22 is operator maintenance, not a product connection protocol.
