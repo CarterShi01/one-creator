@@ -52,7 +52,8 @@ related:
   - 图存储所在卷可写；
   - 自动化 worker 已配置 `OC_AUTOMATION_TEAM_URL` / `OC_AUTOMATION_TEAM_TOKEN`（缺失即拒绝启动）；
   - 外部脚本/客户端改用 discover 返回的 `ctxg:` 引用（managed MCP 不接受路径字符串）。
-- `deployment/doctor.py`（Docker 宿主自检）尚未加入图存储检查。离线可用 `graph_admin doctor`。
+- 已完成：`deployment/doctor.py` 增加 `managed-graph-store` 检查（`data/oc/state/graph/runtime` 不存在 = 首启 seed；存在则
+  必须是可写的真实目录，不能是链接）；链/回执/语义的离线校验用 `graph_admin doctor`。
 
 ## 4. 代码层遗留
 

@@ -1685,6 +1685,15 @@ def main() -> int:
             assert healthy["host_ready"] is True
             assert healthy["install_ready"] is True
             assert healthy["failures"] == []
+            graph_store = next(check for check in healthy["checks"] if check["id"] == "managed-graph-store")
+            assert graph_store["status"] == "pass" and graph_store["observed"] == "absent"
+            from deployment.doctor import GRAPH_STORE, _graph_store_check
+            store_root = root / "graph-store-check"
+            (store_root / GRAPH_STORE).mkdir(parents=True)
+            assert _graph_store_check(store_root).status == "pass"
+            (store_root / GRAPH_STORE).rmdir()
+            (store_root / GRAPH_STORE).symlink_to(root)
+            assert _graph_store_check(store_root).status == "fail"
             trusted_release_check = next(
                 check for check in healthy["checks"] if check["id"] == "personal-release"
             )

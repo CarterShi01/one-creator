@@ -163,6 +163,32 @@ def _capacity_check(
     }, None if status == "pass" else remediation)
 
 
+GRAPH_STORE = Path("data") / "oc" / "state" / "graph" / "runtime"
+
+
+def _graph_store_check(instance_root: Path) -> Check:
+    """The managed Runtime graph journal (Storage Catalog oc.runtime-graph).
+
+    Personal binds ``<instance>/data/oc`` as the OC storage root, so the graph
+    store lives at ``data/oc/state/graph/runtime``. Absent is fine: the OC
+    service seeds an empty store once on first start. Present must be a real,
+    writable directory (the journal has a single owner and appends records).
+    """
+    store = instance_root / GRAPH_STORE
+    expected = "absent (seeded on first start) or a writable real directory"
+    if not store.exists() and not store.is_symlink():
+        return Check("managed-graph-store", "pass", "Managed Team graph store will be seeded on first start.",
+                     "absent", expected)
+    unsafe = store.is_symlink() or not store.is_dir() or not os.access(store, os.R_OK | os.W_OK | os.X_OK)
+    return Check(
+        "managed-graph-store", "fail" if unsafe else "pass",
+        "Managed Team graph store is not a writable real directory." if unsafe
+        else "Managed Team graph store is a writable directory.",
+        str(store), expected,
+        "Restore the store from backup or fix its ownership; never replace it with a link." if unsafe else None,
+    )
+
+
 def run_doctor(
     plan: DeploymentPlan,
     *,
@@ -236,6 +262,7 @@ def run_doctor(
         "writable existing parent",
         None if os.access(parent, os.W_OK | os.X_OK) else "Choose a writable root or run the documented privileged bootstrap.",
     ))
+    checks.append(_graph_store_check(plan.instance_root))
     if plan.instance_root.exists() and plan.instance_root.is_dir():
         entries = list(plan.instance_root.iterdir())
         marker = plan.instance_root / "state" / "instance.json"
