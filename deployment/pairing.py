@@ -231,6 +231,21 @@ def _exchange_message(claim_id: str, secret_digest: str, nonce: str, requested_a
     )).encode()
 
 
+def _home_placement(target: str) -> str:
+    """Translate the private runtime layout into the official Home contract.
+
+    The private runtime intentionally has only two execution targets.  Home
+    distinguishes a server installed by its owner from a future
+    provider-managed image, so ``private-cloud`` is the former rather than the
+    latter.
+    """
+    if target == "local":
+        return "local"
+    if target == "private-cloud":
+        return "existing_server"
+    raise PairingError("Instance placement is unsupported by official Home")
+
+
 def _activation_request_message(instance_id: str, thumbprint: str,
                                 nonce: str, requested_at: str) -> bytes:
     return "\n".join((
@@ -414,7 +429,7 @@ def pair_instance(
         raise PairingError("official Home challenge does not match this Instance")
     metadata = {
         "instance_name": name,
-        "placement": str(instance["target"]).replace("-", "_"),
+        "placement": _home_placement(str(instance["target"])),
         "version": status.get("version"),
         "cockpit_path": str(cockpit_url),
     }

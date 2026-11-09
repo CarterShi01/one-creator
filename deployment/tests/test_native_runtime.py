@@ -67,7 +67,12 @@ class StateTest(_Directory):
         self.assertEqual(state.load_secrets(self.root), secrets_before)
         self.assertIn("OC_OMNIGENT_MACHINE_CLIENT_SECRET_HASH", secrets_before)
         if os.name != "nt":
-            for path in (self.root, self.root / "config", self.root / "data" / "oc"):
+            private_directories = (
+                self.root,
+                self.root / "config",
+                *(self.root / relative for relative in state.DATA_DIRECTORIES),
+            )
+            for path in private_directories:
                 self.assertEqual(path.stat().st_mode & 0o777, 0o700, path)
             self.assertEqual((self.root / "config" / state.SECRETS_FILE).stat().st_mode & 0o777,
                              0o600)
@@ -643,6 +648,63 @@ class SignInRateLimitTest(unittest.TestCase):
         self.assertIsNone(limit.retry_after(direct))
         now[0] = 120.0
         self.assertIsNone(limit.retry_after(attacker))
+
+
+class OfficialHomePairingPlacementTest(_Directory):
+    def _pair(self, *, public: bool) -> list[tuple[str, dict]]:
+        from deployment.instance import STATUS_SCHEMA, inspect_instance
+        from deployment.pairing import ensure_instance_identity, pair_instance
+
+        self.initialize(public_host="oc.example.com" if public else None,
+                        edge_bind_address="10.0.0.4" if public else None)
+        instance = inspect_instance(self.root)
+        identity = ensure_instance_identity(self.root)
+        current = {
+            "schema": STATUS_SCHEMA,
+            "ready": True,
+            "instance_id": instance["instance_id"],
+            "release_id": instance["current_release_id"],
+            "version": "1.2.3",
+        }
+        calls: list[tuple[str, dict]] = []
+
+        def post(url, body):
+            calls.append((url, body))
+            if url.endswith("/registration-challenges"):
+                return {
+                    "challenge_id": "challenge_12345678",
+                    "nonce": "n" * 32,
+                    "instance_id": instance["instance_id"],
+                    "public_key_thumbprint": identity["public_key_thumbprint"],
+                    "expires_at": "2099-01-01T00:00:00Z",
+                }
+            return {
+                "claim_id": "claim_123456789",
+                "claim_secret": "claim1." + "s" * 32,
+                "human_code": "2222-3333",
+                "claim_path": "/account#claim=2222-3333",
+                "expires_at": "2099-01-01T00:15:00Z",
+            }
+
+        pair_instance(
+            self.root,
+            "https://home.example.com",
+            current,
+            instance_name="My OC",
+            cockpit_url=("https://oc.example.com/cockpit" if public else "/cockpit"),
+            post=post,
+        )
+        return calls
+
+    def test_private_cloud_is_an_owner_managed_existing_server(self) -> None:
+        calls = self._pair(public=True)
+        self.assertEqual(calls[1][1]["placement"], "existing_server")
+        self.assertEqual(calls[1][1]["cockpit_path"], "https://oc.example.com/cockpit")
+
+    def test_loopback_runtime_is_a_local_install(self) -> None:
+        calls = self._pair(public=False)
+        self.assertEqual(calls[1][1]["placement"], "local")
+        self.assertEqual(calls[1][1]["cockpit_path"], "/cockpit")
 
 
 class _FakeSystem:
