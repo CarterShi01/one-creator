@@ -48,7 +48,8 @@ class PreflightTests(unittest.TestCase):
                     "oc_app/platform/messaging/sqlite_store.py",
                     "oc_app/modules/account/adapters/sql_store.py",
                     "oc_app/modules/schedule/adapters/ownership.py",
-                    "oc_app/modules/message/adapters/migrations.py"):
+                    "oc_app/modules/message/adapters/migrations.py",
+                    "oc_app/modules/work/adapters/objectdb_store.py"):
             text = (p.REPO / ref).read_text(encoding="utf-8")
             created = set(re.findall(r"CREATE TABLE (?:IF NOT EXISTS\s+)?(\w+)", text))
             dropped = set(re.findall(r"DROP TABLE (?:IF EXISTS\s+)?(\w+)", text))
@@ -74,9 +75,9 @@ class PreflightTests(unittest.TestCase):
         self.assertEqual(declared, tables)
         # Source inventory: ObjectDB 23 + Hands 1 + Messaging 2 + Account 9
         # + Schedule 2 + Message 3 + Team 2 + Usage 4 + the Project Tree
-        # cutover marker; the Storage migration ledger remains excluded.
-        self.assertEqual(len(tables), 47)
-        self.assertEqual(len(declared), 47)
+        # cutover marker + native Work 4; the Storage migration ledger remains excluded.
+        self.assertEqual(len(tables), 51)
+        self.assertEqual(len(declared), 51)
 
     def test_account_registry_exposes_only_passwordless_identity_storage(self):
         account = next(row for row in self.document["datasets"] if row["dataset_id"] == "sql.account")

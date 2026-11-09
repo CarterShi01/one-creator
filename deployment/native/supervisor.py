@@ -15,6 +15,7 @@ import json
 import os
 import signal
 import subprocess
+import sys
 import time
 import urllib.error
 import urllib.request
@@ -89,6 +90,15 @@ def _rotate(path: Path) -> None:
     os.replace(path, previous)
 
 
+def _die_with_parent() -> None:  # pragma: no cover - runs in the forked child
+    """Linux: deliver SIGTERM to the service if the supervisor disappears."""
+    try:
+        import ctypes
+        ctypes.CDLL("libc.so.6", use_errno=True).prctl(1, signal.SIGTERM)  # PR_SET_PDEATHSIG
+    except (OSError, AttributeError):
+        pass
+
+
 def _spawn(spec: ServiceSpec, log_dir: Path):
     log_path = log_dir / spec.log_file
     _rotate(log_path)
@@ -100,6 +110,8 @@ def _spawn(spec: ServiceSpec, log_dir: Path):
                                     | getattr(subprocess, "CREATE_NO_WINDOW", 0))
     else:
         options["start_new_session"] = True
+        if sys.platform.startswith("linux"):
+            options["preexec_fn"] = _die_with_parent
     process = subprocess.Popen(  # noqa: S603 - argv is product-owned
         list(spec.argv), cwd=str(spec.cwd), env=spec.environment,
         stdin=subprocess.DEVNULL, stdout=log, stderr=subprocess.STDOUT,
@@ -186,12 +198,21 @@ class Supervisor:
         signature = json.dumps({**document, "updated_at": None}, sort_keys=True)
         if not force and signature == self._last_written:
             return
-        self._last_written = signature
         path = self.state_dir / STATE_FILE
         temporary = path.with_name(f".{path.name}.{os.getpid()}")
         temporary.write_text(json.dumps(document, sort_keys=True, indent=2) + "\n", encoding="utf-8")
         portable.restrict(temporary, 0o600)
-        os.replace(temporary, path)
+        for attempt in range(5):
+            try:
+                os.replace(temporary, path)
+                break
+            except PermissionError:
+                # Windows refuses to replace a file another process is reading
+                # (a status call); the next tick writes again.
+                time.sleep(0.05 * (attempt + 1))
+        else:
+            return
+        self._last_written = signature
 
     # -------------------------------------------------------------- lifecycle
     def request_stop(self, *_: Any) -> None:

@@ -30,6 +30,7 @@ HOST_FILES = (
     "deployment/instance.py",
     "deployment/model.py",
     "deployment/pairing.py",
+    "deployment/portable.py",
     "deployment/providers/__init__.py",
     "deployment/providers/digitalocean_first_login.py",
     "deployment/providers/digitalocean_ingress.py",

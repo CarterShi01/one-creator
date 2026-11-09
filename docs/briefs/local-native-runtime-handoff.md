@@ -213,6 +213,9 @@ python -m unittest oc_app.tests.test_product_provider_separation
 python tools/verification/check_domain_layout.py
 python tools/verification/check_repository_hygiene.py
 python deployment/tests/selftest_deployment.py
+python deployment/tests/check_product_staging.py --contexture-source "$PWD/vendor/contexture"
+python storage/storage-ops/selftest_oc_owned_preflight.py
+python -m unittest tools.verification.test_product_artifact_gate
 python deployment/product_sources.py --root . --payload native
 for f in desktop/runtime_tests/test_*.py; do python -m unittest "$(echo ${f%.py} | tr / .)"; done
 bash storage/storage-ops/run-selftests.sh
