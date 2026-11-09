@@ -93,11 +93,24 @@ class StateTest(_Directory):
         document = json.loads(path.read_text())
         document["schema"] = state.CONFIG_SCHEMA_V1
         document.pop("public_workbench_host")
+        document.pop("edge_bind_address")
         state.write_private_json(path, document)
         placement = state.load_placement(self.root)
         self.assertEqual(placement.public_host, "oc.example.com")
         self.assertIsNone(placement.public_workbench_host)
         self.assertEqual(placement.workbench_origin, "https://oc.example.com:8443")
+
+    def test_v2_placement_remains_readable(self) -> None:
+        self.initialize(public_host="oc.example.com",
+                        public_workbench_host="studio.example.com")
+        path = self.root / "config" / state.CONFIG_FILE
+        document = json.loads(path.read_text())
+        document["schema"] = state.CONFIG_SCHEMA_V2
+        document.pop("edge_bind_address")
+        state.write_private_json(path, document)
+        placement = state.load_placement(self.root)
+        self.assertEqual(placement.workbench_origin, "https://studio.example.com")
+        self.assertIsNone(placement.edge_bind_address)
 
     def test_invalid_key_is_rejected(self) -> None:
         with self.assertRaises(state.NativeStateError):
@@ -391,12 +404,17 @@ class PrivateCloudPlacementTest(_Directory):
                     "oc.example.com:443", "localhost", "server", "box.local", "::1", "a b.com"):
             with self.assertRaises(state.NativeStateError, msg=bad):
                 state.normalize_public_host(bad)
+        self.assertEqual(state.normalize_edge_bind_address("10.0.0.4"), "10.0.0.4")
+        for bad in ("", "localhost", "0.0.0.0", "127.0.0.1", "169.254.1.2", "::1"):
+            with self.assertRaises(state.NativeStateError, msg=bad):
+                state.normalize_edge_bind_address(bad)
 
     def test_services_follow_the_public_address(self) -> None:
-        self.initialize(public_host=PUBLIC_IP)
+        self.initialize(public_host=PUBLIC_IP, edge_bind_address="10.0.0.4")
         placement = state.load_placement(self.root)
         self.assertEqual((placement.origin, placement.workbench_origin, placement.target),
                          (f"https://{PUBLIC_IP}", f"https://{PUBLIC_IP}:8443", "private-cloud"))
+        self.assertEqual(placement.edge_bind_address, "10.0.0.4")
         from deployment.instance import inspect_instance
         self.assertEqual(inspect_instance(self.root)["target"], "private-cloud")
         specs = services.build_services(self.root, self.cloud_bundle(), placement,
@@ -425,12 +443,13 @@ class PrivateCloudPlacementTest(_Directory):
                                     state.load_secrets(self.root), prefect_port=4555)
 
     def test_edge_config_for_ip_and_domain(self) -> None:
-        self.initialize(public_host=PUBLIC_IP)
+        self.initialize(public_host=PUBLIC_IP, edge_bind_address="10.0.0.4")
         text = services.render_edge_config(self.root, state.load_placement(self.root))
         self.assertIn(f"https://{PUBLIC_IP} {{", text)
         self.assertIn(f"https://{PUBLIC_IP}:8443 {{", text)
         self.assertEqual(text.count("profile shortlived"), 2)
         self.assertIn("admin off", text)
+        self.assertEqual(text.count("\tbind 10.0.0.4"), 2)
         placement = state.load_placement(self.root)
         self.assertIn(f"reverse_proxy 127.0.0.1:{placement.oc_port}", text)
         self.assertIn(f"reverse_proxy 127.0.0.1:{placement.workbench_port}", text)
@@ -441,7 +460,8 @@ class PrivateCloudPlacementTest(_Directory):
 
     def test_distinct_workbench_domain_shares_standard_https_port(self) -> None:
         self.initialize(public_host="oc.example.com",
-                        public_workbench_host="studio.example.com")
+                        public_workbench_host="studio.example.com",
+                        edge_bind_address="10.0.0.4")
         placement = state.load_placement(self.root)
         self.assertEqual(placement.origin, "https://oc.example.com")
         self.assertEqual(placement.workbench_origin, "https://studio.example.com")
@@ -449,6 +469,7 @@ class PrivateCloudPlacementTest(_Directory):
         self.assertIn("https://oc.example.com {", text)
         self.assertIn("https://studio.example.com {", text)
         self.assertNotIn(":8443", text)
+        self.assertEqual(text.count("\tbind 10.0.0.4"), 2)
         specs = services.build_services(self.root, self.cloud_bundle(), placement,
                                         state.load_secrets(self.root), prefect_port=4555)
         omnigent = next(spec for spec in specs if spec.name == "omnigent-server")
@@ -461,6 +482,12 @@ class PrivateCloudPlacementTest(_Directory):
                              handoff_public_key_b64=_public_key(),
                              public_host="oc.example.com",
                              public_workbench_host="oc.example.com")
+        with self.assertRaises(state.NativeStateError):
+            state.initialize(self.base / "bad-bind" / "instance",
+                             release_id="1.2.3-abcdefabcdef",
+                             official_home="https://home.example.com",
+                             handoff_public_key_b64=_public_key(),
+                             edge_bind_address="10.0.0.4")
 
     def test_address_can_move_between_local_ip_and_domain(self) -> None:
         from deployment.instance import inspect_instance
@@ -468,14 +495,18 @@ class PrivateCloudPlacementTest(_Directory):
         self.initialize()
         self.assertEqual(state.load_placement(self.root).origin[:17], "http://127.0.0.1:")
         bundle = self.cloud_bundle()
-        changed = control.set_address(self.root, PUBLIC_IP, bundle=bundle)
+        changed = control.set_address(
+            self.root, PUBLIC_IP, bundle=bundle, edge_bind_address="10.0.0.4")
         self.assertEqual((changed["origin"], changed["changed"], changed["placement"]),
                          (f"https://{PUBLIC_IP}", True, "private-cloud"))
         self.assertEqual(inspect_instance(self.root)["target"], "private-cloud")
+        self.assertEqual(state.load_placement(self.root).edge_bind_address, "10.0.0.4")
         again = control.set_address(self.root, PUBLIC_IP, bundle=bundle)
         self.assertFalse(again["changed"])
+        self.assertEqual(state.load_placement(self.root).edge_bind_address, "10.0.0.4")
         local = control.set_address(self.root, None, bundle=bundle)
         self.assertEqual(local["placement"], "local")
+        self.assertIsNone(state.load_placement(self.root).edge_bind_address)
         self.assertEqual(inspect_instance(self.root)["target"], "local")
         with self.assertRaises(control.NativeError) as raised:
             control.set_address(self.root, "10.1.2.3", bundle=bundle)
@@ -703,6 +734,7 @@ class ServerInstallTest(_Directory):
         self.assertEqual(result["state"], "ready_for_login")
         create = next(call for call in self.system.calls if "create" in call)
         self.assertEqual(create[create.index("--public-host") + 1], PUBLIC_IP)
+        self.assertEqual(create[create.index("--edge-bind-address") + 1], "10.0.0.4")
         self.assertNotIn("root", create[:3])  # the Instance is created as the service user
         self.assertEqual(create[:3], ["runuser", "-u", "contextoctopus"])
         order = self.commands()
@@ -732,6 +764,13 @@ class ServerInstallTest(_Directory):
         self.assertEqual(create[create.index("--public-workbench-host") + 1],
                          "studio.example.com")
         self.assertIn("80 和 443", "\n".join(self.system.printed))
+
+    def test_address_change_keeps_the_concrete_server_interface(self) -> None:
+        self.server.install(self.system, self.runtime, "old.example.com")
+        self.system.calls.clear()
+        self.server.set_address(self.system, "new.example.com")
+        change = next(call for call in self.system.calls if "set-address" in call)
+        self.assertEqual(change[change.index("--edge-bind-address") + 1], "10.0.0.4")
 
     def test_update_switches_runtime_and_rolls_back_a_failed_start(self) -> None:
         self.server.install(self.system, self.runtime, PUBLIC_IP)

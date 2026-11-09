@@ -198,6 +198,15 @@ def _is_public(value: str) -> bool:
     return address.version == 4 and address.is_global
 
 
+def _is_concrete_ipv4(value: str) -> bool:
+    try:
+        address = ipaddress.ip_address(value)
+    except ValueError:
+        return False
+    return (address.version == 4 and not address.is_unspecified and not address.is_loopback
+            and not address.is_link_local and not address.is_multicast)
+
+
 def choose_address(system: System, requested: str | None) -> str:
     """The person's choice: this server's public IP, or their own domain."""
     if requested:
@@ -328,6 +337,9 @@ def install(
     if not existing:
         address = choose_address(system, host)
         create = ["create", "--public-host", address]
+        bind_address = system.interface_address()
+        if bind_address and _is_concrete_ipv4(bind_address):
+            create.extend(["--edge-bind-address", bind_address])
         if workbench_host:
             create.extend(["--public-workbench-host", workbench_host])
         instance_command(system, create, runtime=runtime)
@@ -364,7 +376,12 @@ def set_address(system: System, host: str | None) -> dict[str, Any]:
     _require_root(system)
     system.run(["systemctl", "stop", f"{SERVICE}.service"])
     try:
-        arguments = ["set-address", "--local"] if host is None else ["set-address", "--public-host", host]
+        arguments = (["set-address", "--local"] if host is None
+                     else ["set-address", "--public-host", host])
+        if host is not None:
+            bind_address = system.interface_address()
+            if bind_address and _is_concrete_ipv4(bind_address):
+                arguments.extend(["--edge-bind-address", bind_address])
         result = instance_command(system, arguments)
     finally:
         system.run(["systemctl", "start", f"{SERVICE}.service"])

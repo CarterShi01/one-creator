@@ -24,6 +24,8 @@ def main(argv: list[str] | None = None) -> int:
                         help="create/set-address: the server's public IP or a domain (private cloud)")
     parser.add_argument("--public-workbench-host",
                         help="create: optional distinct Workbench domain when port 8443 is occupied")
+    parser.add_argument("--edge-bind-address",
+                        help="create/set-address: concrete server IPv4 interface for HTTPS")
     parser.add_argument("--local", action="store_true",
                         help="set-address: reachable from this computer only")
     parser.add_argument("--root", type=Path, help="Instance directory (default: per-user)")
@@ -47,12 +49,15 @@ def main(argv: list[str] | None = None) -> int:
                 key = base64.b64encode(args.handoff_public_key_file.read_bytes()).decode("ascii")
             result = control.create(root, official_home=args.official_home,
                                     handoff_public_key_b64=key, public_host=args.public_host,
-                                    public_workbench_host=args.public_workbench_host)
+                                    public_workbench_host=args.public_workbench_host,
+                                    edge_bind_address=args.edge_bind_address)
         elif args.command == "set-address":
             if bool(args.public_host) == bool(args.local):
                 raise control.NativeError("invalid_request",
                                           "set-address needs exactly one of --public-host or --local")
-            result = control.set_address(root, None if args.local else args.public_host)
+            result = control.set_address(
+                root, None if args.local else args.public_host,
+                edge_bind_address=args.edge_bind_address)
         elif args.command == "start":
             result = control.start(root, wait=not args.no_wait)
         elif args.command == "stop":

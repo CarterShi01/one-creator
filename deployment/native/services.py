@@ -288,9 +288,10 @@ def render_edge_config(root: Path, placement: Placement) -> str:
     def site(site_host: str, port: int, upstream_port: int) -> str:
         tls = ("\ttls {\n\t\tissuer acme {\n\t\t\tprofile shortlived\n\t\t}\n\t}\n"
                if host_is_ip(site_host) else "")
+        bind = f"\tbind {placement.edge_bind_address}\n" if placement.edge_bind_address else ""
         address = f"https://{site_host}" if port == PUBLIC_PORT else f"https://{site_host}:{port}"
         return (
-            f"{address} {{\n{tls}"
+            f"{address} {{\n{bind}{tls}"
             "\theader Strict-Transport-Security \"max-age=31536000\"\n"
             "\theader -Server\n"
             f"\treverse_proxy 127.0.0.1:{upstream_port}\n"

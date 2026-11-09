@@ -38,7 +38,8 @@ from deployment.instance import (
 
 CONFIG_FILE = "native.json"
 CONFIG_SCHEMA_V1 = "contextoctopus.native-config/1"
-CONFIG_SCHEMA = "contextoctopus.native-config/2"
+CONFIG_SCHEMA_V2 = "contextoctopus.native-config/2"
+CONFIG_SCHEMA = "contextoctopus.native-config/3"
 SECRETS_FILE = "native-secrets.json"
 SECRETS_SCHEMA = "contextoctopus.native-secrets/1"
 DEFAULT_OC_PORT = 8787
@@ -116,6 +117,24 @@ def normalize_public_host(value: str) -> str:
     return str(address)
 
 
+def normalize_edge_bind_address(value: str) -> str:
+    """Validate one concrete host interface used by the bundled edge.
+
+    Cloud VMs are commonly behind NAT and may also run Tailscale Serve on its
+    own interface.  Binding the edge to the VM's real IPv4 interface avoids
+    stealing unrelated interface-specific listeners while remaining reachable
+    through the cloud public address.
+    """
+    try:
+        address = ipaddress.ip_address(str(value or "").strip())
+    except ValueError as error:
+        raise NativeStateError("HTTPS 监听地址必须是这台服务器的 IPv4 地址。") from error
+    if (address.version != 4 or address.is_unspecified or address.is_loopback
+            or address.is_link_local or address.is_multicast):
+        raise NativeStateError("HTTPS 监听地址必须是这台服务器的非回环 IPv4 地址。")
+    return str(address)
+
+
 def host_is_ip(host: str) -> bool:
     try:
         ipaddress.ip_address(host)
@@ -144,6 +163,7 @@ class Placement:
     created_at: str
     public_host: str | None = None
     public_workbench_host: str | None = None
+    edge_bind_address: str | None = None
 
     @property
     def local_origin(self) -> str:
@@ -184,6 +204,7 @@ class Placement:
             "created_at": self.created_at,
             "public_host": self.public_host,
             "public_workbench_host": self.public_workbench_host,
+            "edge_bind_address": self.edge_bind_address,
         }
 
 
@@ -348,10 +369,14 @@ def load_placement(root: Path) -> Placement:
     document = read_private_json(root / "config" / CONFIG_FILE)
     v1_fields = {"schema", "instance_id", "oc_port", "workbench_port", "official_home",
                  "handoff_public_key_b64", "created_at", "public_host"}
-    fields = {*v1_fields, "public_workbench_host"}
+    v2_fields = {*v1_fields, "public_workbench_host"}
+    fields = {*v2_fields, "edge_bind_address"}
     schema = document.get("schema")
     if schema == CONFIG_SCHEMA_V1 and set(document) == v1_fields:
-        document = {**document, "schema": CONFIG_SCHEMA, "public_workbench_host": None}
+        document = {**document, "schema": CONFIG_SCHEMA, "public_workbench_host": None,
+                    "edge_bind_address": None}
+    elif schema == CONFIG_SCHEMA_V2 and set(document) == v2_fields:
+        document = {**document, "schema": CONFIG_SCHEMA, "edge_bind_address": None}
     elif schema != CONFIG_SCHEMA or set(document) != fields:
         raise NativeStateError("native placement is invalid")
     if document["public_host"] is not None and (
@@ -365,6 +390,12 @@ def load_placement(root: Path) -> Placement:
             != document["public_workbench_host"]
             or document["public_workbench_host"] == document["public_host"]):
         raise NativeStateError("native Workbench public address is invalid")
+    if document["edge_bind_address"] is not None and (
+            document["public_host"] is None
+            or not isinstance(document["edge_bind_address"], str)
+            or normalize_edge_bind_address(document["edge_bind_address"])
+            != document["edge_bind_address"]):
+        raise NativeStateError("native HTTPS bind address is invalid")
     for name in ("oc_port", "workbench_port"):
         value = document[name]
         if type(value) is not int or not 1024 <= value <= 65535:
@@ -392,6 +423,7 @@ def initialize(
     instance_id: str | None = None,
     public_host: str | None = None,
     public_workbench_host: str | None = None,
+    edge_bind_address: str | None = None,
     now: datetime | None = None,
 ) -> dict[str, Any]:
     """Create (or idempotently reconcile) one native Instance."""
@@ -407,6 +439,10 @@ def initialize(
         public_workbench_host = normalize_public_host(public_workbench_host)
         if public_host is None or public_workbench_host == public_host:
             raise NativeStateError("Workbench 公网域名必须和 OC 域名不同。")
+    if edge_bind_address is not None:
+        edge_bind_address = normalize_edge_bind_address(edge_bind_address)
+        if public_host is None:
+            raise NativeStateError("只有公网 OC 才能指定 HTTPS 监听地址。")
     existing: Placement | None = None
     if is_initialized(root):
         existing = load_placement(root)
@@ -453,6 +489,7 @@ def initialize(
             created_at=created_at,
             public_host=public_host,
             public_workbench_host=public_workbench_host,
+            edge_bind_address=edge_bind_address,
         )
         write_private_json(root / "config" / CONFIG_FILE, existing.document())
     record_native_runtime(root, release_id)
@@ -474,6 +511,7 @@ def set_public_host(
     public_host: str | None,
     *,
     public_workbench_host: str | None = None,
+    edge_bind_address: str | None = None,
 ) -> Placement:
     """Change how the Instance is reached; takes effect at the next start.
 
@@ -488,6 +526,7 @@ def set_public_host(
     normalized = None if public_host is None else normalize_public_host(public_host)
     if normalized is None:
         workbench = None
+        bind_address = None
     elif public_workbench_host is not None:
         workbench = normalize_public_host(public_workbench_host)
         if workbench == normalized:
@@ -497,7 +536,11 @@ def set_public_host(
         # address itself is unchanged. Moving the OC cannot silently carry an
         # unrelated DNS name into the new placement.
         workbench = current.public_workbench_host if normalized == current.public_host else None
-    updated = replace(current, public_host=normalized, public_workbench_host=workbench)
+    if normalized is not None:
+        bind_address = (normalize_edge_bind_address(edge_bind_address)
+                        if edge_bind_address is not None else current.edge_bind_address)
+    updated = replace(current, public_host=normalized, public_workbench_host=workbench,
+                      edge_bind_address=bind_address)
     if updated != current:
         write_private_json(root / "config" / CONFIG_FILE, updated.document())
     set_native_target(root, updated.target)
@@ -505,9 +548,11 @@ def set_public_host(
 
 
 __all__ = [
-    "CONFIG_FILE", "CONFIG_SCHEMA", "DEFAULT_OC_PORT", "DEFAULT_WORKBENCH_PORT", "NativeStateError",
+    "CONFIG_FILE", "CONFIG_SCHEMA", "CONFIG_SCHEMA_V1", "CONFIG_SCHEMA_V2",
+    "DEFAULT_OC_PORT", "DEFAULT_WORKBENCH_PORT", "NativeStateError",
     "PUBLIC_PORT", "PUBLIC_WORKBENCH_PORT", "Placement", "SECRET_NAMES", "default_root",
     "ensure_private_directory", "free_port", "host_is_ip", "initialize", "is_initialized",
+    "normalize_edge_bind_address",
     "load_placement", "load_secrets", "normalize_public_host", "port_available",
     "read_private_json", "set_public_host", "write_private_json",
 ]

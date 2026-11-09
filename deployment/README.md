@@ -30,7 +30,9 @@ supervisor ─┬─ oc-app            domain authority, /v1 human API, MCP, Web
 Every service listens on loopback. In a private-cloud placement the edge is the
 only public listener; it obtains and renews its certificate directly from the
 certificate authority (a short-lived IP certificate for a bare IP, default
-automatic HTTPS for a domain).
+automatic HTTPS for a domain). On a NAT-ed server it binds only the concrete
+host interface detected during installation, so an unrelated Tailscale Serve
+listener can keep the same port on its own interface.
 
 | Module | Role |
 |---|---|

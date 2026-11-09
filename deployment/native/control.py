@@ -128,6 +128,7 @@ def create(
     instance_id: str | None = None,
     public_host: str | None = None,
     public_workbench_host: str | None = None,
+    edge_bind_address: str | None = None,
 ) -> dict[str, Any]:
     """Establish the OC on this machine (idempotent).
 
@@ -163,6 +164,7 @@ def create(
             root, release_id=bundle.release_id, official_home=official,
             handoff_public_key_b64=handoff_public_key_b64, instance_id=instance_id,
             public_host=public_host, public_workbench_host=public_workbench_host,
+            edge_bind_address=edge_bind_address,
         )
     except native_state.NativeStateError as error:
         raise NativeError("instance_invalid", f"无法在这台电脑上建立 OC：{error}") from error
@@ -315,7 +317,8 @@ def stop(root: Path | None = None, *, timeout: float = 120.0,
 
 
 def set_address(root: Path | None = None, public_host: str | None = None, *,
-                bundle: RuntimeBundle | None = None) -> dict[str, Any]:
+                bundle: RuntimeBundle | None = None,
+                edge_bind_address: str | None = None) -> dict[str, Any]:
     """Choose how this OC is reached: a public IP, a domain, or local only.
 
     The center must be stopped; the change applies at the next start.
@@ -330,7 +333,8 @@ def set_address(root: Path | None = None, public_host: str | None = None, *,
                           "这个安装包不包含 HTTPS 入口组件，无法使用公网地址。")
     previous = native_state.load_placement(root)
     try:
-        updated = native_state.set_public_host(root, public_host)
+        updated = native_state.set_public_host(
+            root, public_host, edge_bind_address=edge_bind_address)
     except native_state.NativeStateError as error:
         raise NativeError("address_invalid", str(error)) from error
     return {"origin": updated.origin, "workbench_origin": updated.workbench_origin,

@@ -249,6 +249,7 @@ J04（自动任务）在自动任务提交后约 20 秒启动 Automation Worker 
 | K5 | ~~网页里没有访问地址设置页~~ **已解决**（V16）：可在产品里查看地址与证书、更换 IP 或域名 | 真实证书与真实重启未验证；面板没有浏览器级测试 | 见 T14、T7 |
 | K6 | 只支持公网 IPv4 和域名，不支持 IPv6 地址和内网地址 | 纯内网服务器无法使用私有云形态 | 按需求再评估（内网需要自签或内部 CA） |
 | K7 | 已解决：默认保持同域名 8443；8443 被占用或受网络限制时，可给 `create` / server `install` 传独立 Workbench 域名，由同一个 Caddy 在 443 上按 SNI 服务两个域名 | 普通用户仍只需一个地址；高级部署需要第二条 DNS 记录 | 保留两种模式的运行时与真实证书回归 |
+| K7b | 已解决：server install 自动把 Caddy 绑定到云机的具体 IPv4 网卡，而不是 `0.0.0.0` | 同机 Tailscale Serve 等接口专属 443 不再阻断 OC；公网 NAT 仍落到该网卡 | 保留与 Tailscale Serve 并存的真实主机回归 |
 | K8 | 运维用的 Compose 栈（`ops/`，创始人自己的多机环境）仍然用 Docker 运行 oc-app、Prefect、Omnigent | 不属于用户产品；其中的 Kanboard 服务已移除 | 该环境是否也改为原生运行时，另行决定 |
 | K9 | Windows 上「连接已有 OC」后的旧式 `connect-agent` 和 `oc` 客户端仍依赖 WSL | 只影响旧接入方式；新界面不使用 | 确认无人使用后删除 WSL 桥 |
 | K10 | 「已有 Agent 连接」只能说明有过授权，无法区分是哪个 Agent | 提示较粗 | 让 `/v1/account/hands` 带上 OAuth 客户端名 |
