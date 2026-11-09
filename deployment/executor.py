@@ -150,6 +150,14 @@ def validate_compose_model(
                         "/var/www/app/plugins": {0o777},
                     },
                 }
+                # Releases published before the Panel UI moved into OC App
+                # mounted one bounded, non-persistent /tmp filesystem.  Keep
+                # that exact signed-release rollback path without widening
+                # the service surface accepted for current Personal releases.
+                if any(image.get("name") == "panel" for image in release.images):
+                    allowed_tmpfs["panel"] = {
+                        "/tmp": {0o1777},
+                    }
                 allowed_modes = allowed_tmpfs.get(service_name, {}).get(
                     volume.get("target"),
                 )

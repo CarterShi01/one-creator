@@ -2331,6 +2331,30 @@ def main() -> int:
             assert personal_snapshot_consistency(legacy_release) == "all-nine-services-source-stopped"
             assert release_owned_environment(legacy_release)["CONTEXTOCTOPUS_PANEL_IMAGE"] == legacy_panel_reference
             assert "CONTEXTOCTOPUS_PANEL_IMAGE" not in release_owned_environment(personal_release)
+            legacy_panel_model = json.loads(json.dumps(personal_model))
+            legacy_panel_model["services"]["panel"] = {
+                "image": legacy_panel_reference,
+                "volumes": [{
+                    "type": "tmpfs",
+                    "target": "/tmp",
+                    "tmpfs": {
+                        "size": str(16 * 1024 * 1024),
+                        "mode": 0o1777,
+                    },
+                }],
+            }
+            legacy_panel_evidence = validate_compose_model(
+                legacy_panel_model, legacy_release, personal_placement,
+            )
+            assert legacy_panel_evidence["service_count"] == len(personal_model["services"]) + 1
+            try:
+                validate_compose_model(
+                    legacy_panel_model, personal_release, personal_placement,
+                )
+            except InstallError as error:
+                assert str(error) == "compose-tmpfs-outside-closed-runtime-set"
+            else:
+                raise AssertionError("current Personal release accepted legacy Panel tmpfs")
             assert "CONTEXTOCTOPUS_RELEASE_VERSION=" in personal_runtime
             assert personal_images["oc-app"] in personal_runtime
             assert "OPENVIKING" not in personal_runtime
