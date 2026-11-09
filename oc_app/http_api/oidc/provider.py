@@ -28,6 +28,8 @@ PENDING_TTL_SECONDS = 5 * 60
 ID_TOKEN_TTL_SECONDS = 5 * 60
 MAX_CODES = 1024
 _URL_SAFE = re.compile(r"^[A-Za-z0-9._~-]+$")
+_LOGIN_RESUME = "/?oidc_resume=1"
+_LOGIN_START = "/v1/auth/start?" + urlencode({"return_to": _LOGIN_RESUME})
 
 
 @dataclass(frozen=True, slots=True)
@@ -229,7 +231,12 @@ class OidcProvider:
             return validated
         if principal_id is None:
             pending = self._sign_pending(query)
-            return _redirect("/?oidc_resume=1", ("set-cookie", self._cookie(pending, PENDING_TTL_SECONDS)))
+            # Workbench can be the first surface a person opens.  Preserve its
+            # signed pending authorization, then enter the ordinary OC login
+            # immediately.  Returning to the Workspace shell first made its
+            # bootstrap call ``resume`` while still anonymous and stranded a
+            # new browser on a raw 401 response.
+            return _redirect(_LOGIN_START, ("set-cookie", self._cookie(pending, PENDING_TTL_SECONDS)))
         self._prune()
         code = _b64url(secrets.token_bytes(32))
         self._codes[_digest(code)] = {
