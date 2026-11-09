@@ -227,6 +227,21 @@ def copy_web(source: Path | None, destination: Path, label: str) -> bool:
     return True
 
 
+def remove_source_maps(output: Path) -> int:
+    """Remove source maps bundled by either OC or an upstream dependency.
+
+    Runtime packages are customer-distributable artifacts.  Debug symbols can
+    be retained separately by a future protected release pipeline, but they
+    must not ride inside the downloadable runtime itself.
+    """
+    removed = 0
+    for path in output.rglob("*"):
+        if path.is_file() and path.suffix.lower() == ".map":
+            path.unlink()
+            removed += 1
+    return removed
+
+
 def write_notices(output: Path) -> None:
     """Index the upstream notices that ship in place with each component."""
     lines = ["Third-party software bundled with OC.", "",
@@ -285,6 +300,9 @@ def build(arguments: argparse.Namespace) -> dict:
     receipts = stage_product(partial, contexture)
     has_web = copy_web(arguments.web_dist, partial / "web", "Web Workspace")
     has_workbench = copy_web(arguments.omnigent_web_dist, partial / "omnigent-web", "Workbench")
+    removed_source_maps = remove_source_maps(partial)
+    if removed_source_maps:
+        print(f"+ removed {removed_source_maps} distributable source maps", flush=True)
     write_notices(partial)
     if not arguments.no_compile:
         precompile(partial)

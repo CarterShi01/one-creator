@@ -11,7 +11,8 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(Path(__file__).parent))
 from deployment.product_sources import MANIFEST, ProductBoundaryError, digest, policy, select, stage, violations
-from product_artifact_gate import check_contract, inspect_files
+from deployment.native.build_bundle import remove_source_maps
+from product_artifact_gate import check_contract, inspect_distributable, inspect_files
 
 
 class ProductBoundaryTests(unittest.TestCase):
@@ -153,6 +154,30 @@ class ProductBoundaryTests(unittest.TestCase):
     def test_cockpit_compiled_bundle(self):
         with self.assertRaises(ProductBoundaryError):
             inspect_files({"assets/app.js": b'fetch("/api/assistant/turns")'}, payload=False)
+
+    def test_distributable_rejects_external_and_inline_source_maps(self):
+        clean = self.root / "clean-bundle"
+        clean.mkdir()
+        self.write("clean-bundle/assets/app.js", b"console.log('product')\n")
+        self.assertEqual(inspect_distributable(clean)["source_maps"], 0)
+
+        self.write("clean-bundle/assets/app.js.map", b'{"sourcesContent":["secret source"]}')
+        with self.assertRaisesRegex(ProductBoundaryError, "distributable source map"):
+            inspect_distributable(clean)
+        (clean / "assets/app.js.map").unlink()
+
+        self.write("clean-bundle/assets/app.js", b"//# sourceMappingURL=data:application/json;base64,e30=\n")
+        with self.assertRaisesRegex(ProductBoundaryError, "inline distributable source map"):
+            inspect_distributable(clean)
+
+    def test_bundle_builder_removes_dependency_source_maps(self):
+        bundle = self.root / "bundle"
+        self.write("bundle/web/app.js.map", b"own source")
+        self.write("bundle/envs/core/vendor.MAP", b"upstream source")
+        self.write("bundle/web/app.js", b"console.log('runtime')\n")
+        self.assertEqual(remove_source_maps(bundle), 2)
+        self.assertFalse(any(path.suffix.lower() == ".map" for path in bundle.rglob("*")))
+        inspect_distributable(bundle)
 
     def test_launcher_default(self):
         self.assertTrue(violations("distribution/cli/oc", b'OC_DEFAULT_AGENT=hermes\n', policy()))

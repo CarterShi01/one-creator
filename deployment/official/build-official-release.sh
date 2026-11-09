@@ -76,6 +76,8 @@ for platform in linux-x86_64 linux-arm64; do
     "${workbench_args[@]}" >&2
   "$python" tools/verification/product_artifact_gate.py \
     --directory "$output_root/bundles/$platform/product" >&2
+  "$python" tools/verification/product_artifact_gate.py \
+    --bundle-directory "$output_root/bundles/$platform" >&2
   "$python" deployment/native/release.py package \
     --bundle "$output_root/bundles/$platform" \
     --platform "$platform" \

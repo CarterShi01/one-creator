@@ -19,6 +19,31 @@ from deployment.product_sources import (  # noqa: E402
 )
 
 NATIVE = (".so", ".pyd", ".dll", ".pyc", ".pyo", ".a", ".o", ".whl", ".zip")
+SOURCE_MAP_DIRECTIVE = re.compile(rb"sourceMappingURL\s*=\s*data:", re.I)
+
+
+def inspect_distributable(root: Path) -> dict:
+    """Reject debug artifacts that disclose bundled application sources."""
+    if not root.is_dir():
+        raise ProductBoundaryError(f"distributable directory does not exist: {root}")
+    maps = []
+    inline_maps = []
+    file_count = 0
+    for path in root.rglob("*"):
+        if not path.is_file():
+            continue
+        file_count += 1
+        relative = path.relative_to(root).as_posix()
+        if path.suffix.lower() == ".map":
+            maps.append(relative)
+        elif path.suffix.lower() in {".js", ".mjs", ".cjs", ".css", ".html"}:
+            if SOURCE_MAP_DIRECTIVE.search(path.read_bytes()):
+                inline_maps.append(relative)
+    errors = [*(f"distributable source map: {name}" for name in maps),
+              *(f"inline distributable source map: {name}" for name in inline_maps)]
+    if errors:
+        raise ProductBoundaryError("\n".join(sorted(errors)))
+    return {"file_count": file_count, "source_maps": 0}
 
 
 def inspect_files(files: dict[str, bytes], *, payload: bool = True,
@@ -127,6 +152,7 @@ def main() -> int:
     parser.add_argument("--root", type=Path, default=ROOT)
     parser.add_argument("--source", action="store_true")
     parser.add_argument("--directory", type=Path)
+    parser.add_argument("--bundle-directory", type=Path)
     parser.add_argument("--report", type=Path)
     args = parser.parse_args()
     try:
@@ -144,8 +170,10 @@ def main() -> int:
                 # Bytecode is produced by the bundle builder from these sources.
                 if not p.is_dir() and "__pycache__" not in p.parts}
             result = inspect_files(files)
+        elif args.bundle_directory:
+            result = inspect_distributable(args.bundle_directory)
         else:
-            raise ProductBoundaryError("choose --source or --directory")
+            raise ProductBoundaryError("choose --source, --directory or --bundle-directory")
     except (ProductBoundaryError, OSError, ValueError) as error:
         print(str(error), file=sys.stderr)
         return 1

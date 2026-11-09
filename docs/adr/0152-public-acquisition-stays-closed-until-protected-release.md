@@ -30,6 +30,7 @@ superseded_by: null
 | Official Home install options | 四个发行字段为空，三个 placement 都返回 unavailable |
 | OCI registry | 只允许发布机 loopback 使用，不作为用户获取通道 |
 | 官网 JavaScript source map | 不生成、不部署 |
+| 用户运行包 source map | OC 与上游依赖均剔除；整包发布门禁拒绝外部及内嵌 map |
 
 本地及受控 VPS 可以用固定本地文件、fixture 或 mock origin 演练安装、认领、连接、
 备份恢复和升级。测试结果不得写成“公网发行已完成”。
