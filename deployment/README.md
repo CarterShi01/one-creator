@@ -68,6 +68,14 @@ sudo contextoctopus uninstall --confirm      # keeps data unless --delete-data
 After an address change, Agents and devices connected through the old address
 must connect again with the new one.
 
+An account manager can also see the address and the certificate, and move a
+private-cloud OC to another IP or domain, in the product itself: System →
+接入与权限 → 访问地址 (`GET|POST /v1/system/address`). The running supervisor
+applies that request by stopping its services, switching the address and
+starting them again in the same process, so systemd sees no restart. Turning
+an OC local-only, or a local one public, stays a decision made on the machine
+with the `address` command.
+
 Development, from a checkout:
 
 ```bash

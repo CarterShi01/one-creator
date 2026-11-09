@@ -72,7 +72,7 @@ jobs:
       - name: Native runtime, private-cloud placement and signed release contracts
         run: |
           uv run python -m unittest deployment.tests.test_native_runtime deployment.tests.test_native_release -v
-          uv run python -m unittest oc_app.tests.test_work_objectdb_store -v
+          uv run python -m unittest oc_app.tests.test_work_objectdb_store oc_app.tests.test_instance_address -v
       - name: Storage custody boundary and selftests
         run: |
           uv run python storage/storage-ops/check_path_boundary.py

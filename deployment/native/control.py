@@ -11,6 +11,7 @@ import json
 import os
 import platform
 import shutil
+import socket
 import subprocess
 import sys
 import time
@@ -26,6 +27,8 @@ from deployment.native.supervisor import (
 
 STATUS_SCHEMA = "contextoctopus.instance-status/1"
 SQL_ACTIVATION_FILE = "sql-activation.json"
+ADDRESS_REQUEST_FILE = "address-request.json"
+ADDRESS_RESULT_FILE = "address-result.json"
 MIN_FREE_BYTES = 1024 ** 3
 
 
@@ -199,9 +202,24 @@ def run(root: Path | None = None, *, bundle: RuntimeBundle | None = None) -> int
                               f"端口 {port} 已被其他程序占用，请关闭占用它的程序后重试。")
     from deployment.instance import record_native_runtime
     record_native_runtime(root, bundle.release_id)
-    supervisor = Supervisor(_state_dir(root), _log_dir(root), specs,
-                            prepare=lambda: _activate_sql(root, bundle))
-    return supervisor.run()
+    request = _state_dir(root) / ADDRESS_REQUEST_FILE
+    if request.exists():
+        # A request left behind by a previous run is applied before services
+        # start, so the unit never starts on an address the person replaced.
+        _apply_address_request(root)
+        placement, specs = _specs(root, bundle)
+    while True:
+        supervisor = Supervisor(_state_dir(root), _log_dir(root), specs,
+                                prepare=lambda: _activate_sql(root, bundle),
+                                interrupt=request.exists)
+        code = supervisor.run()
+        if not supervisor.interrupted or supervisor.stop_requested or code != 0:
+            return code
+        # The address was changed from inside the product.  Every service is
+        # down; apply the change and bring the same unit up on the new address
+        # without ending this process, so a service manager sees no restart.
+        _apply_address_request(root)
+        placement, specs = _specs(root, bundle)
 
 
 def _detached_options() -> dict[str, Any]:
@@ -318,6 +336,162 @@ def set_address(root: Path | None = None, public_host: str | None = None, *,
             "public_host": updated.public_host, "previous_origin": previous.origin,
             "changed": updated.origin != previous.origin,
             "placement": "private-cloud" if updated.public else "local"}
+
+
+# --------------------------------------------------------------------------
+# Address as seen and changed from inside the running product
+
+
+def _write_json(path: Path, document: dict[str, Any]) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    temporary = path.with_name(f".{path.name}.{os.getpid()}")
+    temporary.write_text(json.dumps(document, sort_keys=True) + "\n", encoding="utf-8")
+    os.replace(temporary, path)
+
+
+def _read_json(path: Path) -> dict[str, Any] | None:
+    try:
+        document = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    return document if isinstance(document, dict) else None
+
+
+def _apply_address_request(root: Path) -> None:
+    """Apply a pending address request; never raise, the unit must restart."""
+    state_dir = _state_dir(root)
+    request = state_dir / ADDRESS_REQUEST_FILE
+    document = _read_json(request) or {}
+    host = document.get("public_host")
+    result: dict[str, Any] = {"public_host": host, "at": time.strftime(
+        "%Y-%m-%dT%H:%M:%SZ", time.gmtime())}
+    try:
+        if not isinstance(host, str) or not host:
+            raise native_state.NativeStateError("地址切换请求不完整。")
+        previous = native_state.load_placement(root)
+        updated = native_state.set_public_host(root, host)
+        result.update(applied=True, origin=updated.origin, previous_origin=previous.origin)
+    except Exception as error:  # noqa: BLE001 - recorded for the person, unit restarts
+        result.update(applied=False, error=str(error)[:300])
+    try:
+        _write_json(state_dir / ADDRESS_RESULT_FILE, result)
+    finally:
+        try:
+            request.unlink()
+        except FileNotFoundError:
+            pass
+
+
+def _resolve_host(host: str) -> tuple[str, ...]:
+    try:
+        rows = socket.getaddrinfo(host, 443, family=socket.AF_INET, type=socket.SOCK_STREAM)
+    except OSError:
+        return ()
+    return tuple(sorted({str(row[4][0]) for row in rows}))
+
+
+def certificate_status(root: Path, host: str) -> dict[str, Any] | None:
+    """The certificate the edge currently holds for ``host``, if any.
+
+    Read from the edge's own certificate store; nothing is requested from the
+    network and no private key is opened.
+    """
+    store = root / "data" / "edge" / "certificates"
+    try:
+        candidates = sorted(store.rglob(f"{host}.crt"),
+                            key=lambda path: path.stat().st_mtime, reverse=True)
+    except OSError:
+        return None
+    for candidate in candidates:
+        try:
+            from cryptography import x509
+            certificate = x509.load_pem_x509_certificate(candidate.read_bytes())
+            expires = getattr(certificate, "not_valid_after_utc", None)
+            if expires is None:  # cryptography < 42
+                from datetime import timezone
+                expires = certificate.not_valid_after.replace(tzinfo=timezone.utc)
+            organization = certificate.issuer.get_attributes_for_oid(
+                x509.NameOID.ORGANIZATION_NAME)
+            common = certificate.issuer.get_attributes_for_oid(x509.NameOID.COMMON_NAME)
+            issuer = " ".join(str(item.value) for item in (*organization[:1], *common[:1]))
+        except Exception:  # noqa: BLE001 - an unreadable file is "no certificate yet"
+            continue
+        return {"not_after": expires.strftime("%Y-%m-%dT%H:%M:%SZ"),
+                "issuer": issuer[:120],
+                "valid": expires.timestamp() > time.time()}
+    return None
+
+
+def address_info(root: Path | None = None) -> dict[str, Any]:
+    """How this OC is reached, for the settings page of the running product."""
+    root = root or native_state.default_root()
+    if not native_state.is_initialized(root):
+        raise NativeError("not_installed", "这台机器上还没有建立 OC。")
+    placement = native_state.load_placement(root)
+    state_dir = _state_dir(root)
+    pending = (_read_json(state_dir / ADDRESS_REQUEST_FILE) or {}).get("public_host")
+    last = _read_json(state_dir / ADDRESS_RESULT_FILE)
+    host = placement.public_host
+    return {
+        "placement": "private-cloud" if placement.public else "local",
+        "public_host": host,
+        "address_kind": (None if host is None
+                         else "ip" if native_state.host_is_ip(host) else "domain"),
+        "origin": placement.origin,
+        "workbench_origin": placement.workbench_origin,
+        "pending_host": pending if isinstance(pending, str) else None,
+        "certificate": certificate_status(root, host) if host else None,
+        "last_change": last,
+    }
+
+
+def request_address_change(
+    root: Path | None = None, public_host: str = "", *,
+    acknowledge_mismatch: bool = False,
+    resolve: Callable[[str], tuple[str, ...]] = _resolve_host,
+) -> dict[str, Any]:
+    """Ask the running unit to move to another public address.
+
+    Only a private-cloud OC has a public address; turning one local-only, or a
+    local one public, is a decision made on the machine itself with the
+    ``address`` command.  The running supervisor applies the request within a
+    few seconds: it stops the services, switches the address and starts them
+    again, so every sign-in and Agent connection must be made again at the new
+    address.
+    """
+    root = root or native_state.default_root()
+    if not native_state.is_initialized(root):
+        raise NativeError("not_installed", "这台机器上还没有建立 OC。")
+    placement = native_state.load_placement(root)
+    if not placement.public:
+        raise NativeError("local_only",
+                          "本地版只在这台电脑上使用，没有公网地址可以修改。")
+    try:
+        host = native_state.normalize_public_host(public_host)
+    except native_state.NativeStateError as error:
+        raise NativeError("address_invalid", str(error)) from error
+    if host == placement.public_host:
+        return {**address_info(root), "changed": False}
+    if not native_state.host_is_ip(host):
+        resolved = resolve(host)
+        if not resolved:
+            raise NativeError(
+                "address_unresolved",
+                f"域名 {host} 还没有解析到任何地址。请先在域名服务商处把它指向这台服务器，"
+                "等解析生效后再试。")
+        current = placement.public_host or ""
+        if (native_state.host_is_ip(current) and current not in resolved
+                and not acknowledge_mismatch):
+            raise NativeError(
+                "address_mismatch",
+                f"域名 {host} 现在指向 {'、'.join(resolved[:3])}，不是这台服务器当前的地址 "
+                f"{current}。如果确认域名最终会到达这台服务器（例如经过了转发），可以选择仍然切换。")
+    state_dir = _state_dir(root)
+    if not is_running(state_dir):
+        updated = native_state.set_public_host(root, host)
+        return {**address_info(root), "changed": updated.origin != placement.origin}
+    _write_json(state_dir / ADDRESS_REQUEST_FILE, {"public_host": host})
+    return {**address_info(root), "changed": True}
 
 
 # --------------------------------------------------------------------------
@@ -525,6 +699,7 @@ def owner_continue(root: Path | None = None, *, bundle: RuntimeBundle | None = N
 
 
 __all__ = [
-    "NativeError", "create", "doctor", "native_owner_identity", "owner_continue",
+    "NativeError", "address_info", "certificate_status", "create", "doctor",
+    "native_owner_identity", "owner_continue", "request_address_change",
     "run", "set_address", "start", "status", "stop",
 ]

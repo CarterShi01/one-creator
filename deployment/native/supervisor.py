@@ -156,6 +156,7 @@ class Supervisor:
         specs: tuple[ServiceSpec, ...],
         *,
         prepare: Callable[[], None] | None = None,
+        interrupt: Callable[[], bool] | None = None,
         clock: Callable[[], float] = time.monotonic,
         prober: Callable[[str], bool] = probe,
     ) -> None:
@@ -171,6 +172,10 @@ class Supervisor:
         self.services = {spec.name: _Service(spec) for spec in specs}
         self.order = names
         self.prepare = prepare
+        #: Asked once per tick; a true answer stops the unit cleanly so the
+        #: caller can change its configuration and run it again.
+        self.interrupt = interrupt
+        self.interrupted = False
         self.clock = clock
         self.prober = prober
         self.phase = "starting"
@@ -218,6 +223,10 @@ class Supervisor:
     def request_stop(self, *_: Any) -> None:
         self._stop = True
 
+    @property
+    def stop_requested(self) -> bool:
+        return self._stop
+
     def _install_signal_handlers(self) -> None:
         for name in ("SIGTERM", "SIGINT", "SIGBREAK", "SIGHUP"):
             value = getattr(signal, name, None)
@@ -244,6 +253,9 @@ class Supervisor:
                     if stop_path.exists():
                         self._stop = True
                         break
+                    if self.interrupt is not None and self.interrupt():
+                        self.interrupted = True
+                        break
                     self._tick()
                     self._write_state()
                     if self.phase == "failed":
@@ -260,6 +272,9 @@ class Supervisor:
                 self.phase = "failed" if failed else "stopped"
                 self._write_state(force=True)
                 if stop_path.exists():
+                    # A stop asked for while the services were already going
+                    # down still counts: the caller must not run the unit again.
+                    self._stop = True
                     stop_path.unlink()
             return 1 if self.phase == "failed" else 0
 

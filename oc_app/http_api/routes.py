@@ -30,6 +30,8 @@ class ApiRoute:
 HUMAN_ROUTES = (
     ApiRoute("GET", "/v1/plan", "plan_api", "status"),
     ApiRoute("GET", "/v1/system/external-tools", "external_tools_api", "overview"),
+    ApiRoute("GET", "/v1/system/address", "instance_address_api", "status"),
+    ApiRoute("POST", "/v1/system/address", "instance_address_api", "change"),
     ApiRoute("GET", "/v1/hands/onboarding", "hands_api", "onboarding"),
     ApiRoute("POST", "/v1/work/tasks", "work_api", "create_task", 201),
     ApiRoute("POST", "/v1/work/tasks/update", "work_api", "update_task"),

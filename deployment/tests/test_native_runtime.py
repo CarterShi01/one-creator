@@ -187,6 +187,42 @@ class SupervisorTest(_Directory):
         self.assertFalse(is_running(state_dir))
         self.assertIn("start b", (logs / "b.log").read_text())
 
+    def test_interrupt_stops_cleanly_and_is_told_apart_from_a_stop(self) -> None:
+        state_dir = self.base / "state"
+        logs = self.base / "logs"
+        state_dir.mkdir(mode=0o700)
+        logs.mkdir()
+        flag = self.base / "reconfigure"
+
+        def ready_then_flagged() -> bool:
+            document = read_state(state_dir)
+            return bool(document and document["phase"] == "ready" and flag.exists())
+
+        supervisor = Supervisor(state_dir, logs, (self._spec("a", state.free_port()),),
+                                interrupt=ready_then_flagged)
+        import threading
+        codes: list[int] = []
+        worker = threading.Thread(target=lambda: codes.append(supervisor.run()))
+        worker.start()
+        try:
+            deadline = time.monotonic() + 60
+            while time.monotonic() < deadline:
+                document = read_state(state_dir)
+                if document and document["phase"] == "ready":
+                    break
+                time.sleep(0.3)
+            flag.write_text("x")
+        finally:
+            worker.join(timeout=60)
+            if worker.is_alive():
+                (state_dir / STOP_FILE).write_text("stop")
+                worker.join(timeout=60)
+        self.assertEqual(codes, [0])
+        self.assertTrue(supervisor.interrupted)
+        self.assertFalse(supervisor.stop_requested)
+        self.assertEqual(read_state(state_dir)["phase"], "stopped")
+        self.assertFalse(is_running(state_dir))
+
 
 class WebEdgeTest(unittest.TestCase):
     def setUp(self) -> None:
@@ -383,6 +419,111 @@ class PrivateCloudPlacementTest(_Directory):
         with self.assertRaises(control.NativeError) as raised:
             control.set_address(self.root, PUBLIC_IP, bundle=_bundle(self.base))
         self.assertEqual(raised.exception.code, "edge_unavailable")
+
+    def test_address_request_from_the_running_product(self) -> None:
+        from deployment.native import control
+        self.initialize()
+        self.assertEqual(control.address_info(self.root)["placement"], "local")
+        with self.assertRaises(control.NativeError) as raised:
+            control.request_address_change(self.root, "oc.example.com")
+        self.assertEqual(raised.exception.code, "local_only")
+
+        control.set_address(self.root, PUBLIC_IP, bundle=self.cloud_bundle())
+        info = control.address_info(self.root)
+        self.assertEqual((info["placement"], info["address_kind"], info["origin"],
+                          info["pending_host"], info["certificate"]),
+                         ("private-cloud", "ip", f"https://{PUBLIC_IP}", None, None))
+
+        def code(host, **kwargs):
+            with self.assertRaises(control.NativeError) as raised:
+                control.request_address_change(self.root, host, **kwargs)
+            return raised.exception.code
+
+        self.assertEqual(code("10.0.0.8"), "address_invalid")
+        self.assertEqual(code("oc.example.com", resolve=lambda _: ()), "address_unresolved")
+        self.assertEqual(code("oc.example.com", resolve=lambda _: ("1.1.1.1",)),
+                         "address_mismatch")
+        self.assertFalse(control.request_address_change(self.root, PUBLIC_IP)["changed"])
+        self.assertFalse((self.root / "state" / "native" / control.ADDRESS_REQUEST_FILE).exists())
+
+        # While the unit runs, the request is only recorded; the supervisor applies it.
+        with mock.patch.object(control, "is_running", return_value=True):
+            asked = control.request_address_change(
+                self.root, "OC.Example.com", resolve=lambda _: (PUBLIC_IP,))
+        self.assertEqual((asked["changed"], asked["pending_host"], asked["public_host"]),
+                         (True, "oc.example.com", PUBLIC_IP))
+        control._apply_address_request(self.root)
+        applied = control.address_info(self.root)
+        self.assertEqual((applied["public_host"], applied["address_kind"],
+                          applied["pending_host"], applied["last_change"]["applied"],
+                          applied["last_change"]["previous_origin"]),
+                         ("oc.example.com", "domain", None, True, f"https://{PUBLIC_IP}"))
+
+        # A stopped unit is changed at once; a detour is allowed when acknowledged.
+        moved = control.request_address_change(
+            self.root, PUBLIC_IP, resolve=lambda _: ())
+        self.assertEqual((moved["changed"], moved["public_host"]), (True, PUBLIC_IP))
+        forced = control.request_address_change(
+            self.root, "oc.example.com", resolve=lambda _: ("1.1.1.1",),
+            acknowledge_mismatch=True)
+        self.assertEqual(forced["public_host"], "oc.example.com")
+
+    def test_running_unit_restarts_itself_on_the_requested_address(self) -> None:
+        from deployment.native import control
+        self.initialize(public_host=PUBLIC_IP)
+        bundle = self.cloud_bundle()
+        request = self.root / "state" / "native" / control.ADDRESS_REQUEST_FILE
+        runs: list[str] = []
+
+        class FakeSupervisor:
+            def __init__(self, state_dir, log_dir, specs, *, prepare, interrupt):
+                self.specs = specs
+                self.interrupt = interrupt
+                self.interrupted = False
+                self.stop_requested = False
+
+            def run(self) -> int:
+                oc_app = next(spec for spec in self.specs if spec.name == "oc-app")
+                runs.append(oc_app.environment["OC_APP_PUBLIC_URL"])
+                if len(runs) == 1:
+                    request.write_text(json.dumps({"public_host": "oc.example.com"}))
+                    self.interrupted = self.interrupt()
+                return 0
+
+        with mock.patch.object(control, "Supervisor", FakeSupervisor), \
+                mock.patch.object(state, "port_available", return_value=True):
+            self.assertEqual(control.run(self.root, bundle=bundle), 0)
+        self.assertEqual(runs, [f"https://{PUBLIC_IP}", "https://oc.example.com"])
+        self.assertFalse(request.exists())
+        self.assertIn("https://oc.example.com {",
+                      services.edge_config_path(self.root).read_text())
+
+    def test_certificate_status_reads_the_edge_store(self) -> None:
+        import datetime
+        from cryptography import x509
+        from deployment.native import control
+        self.initialize(public_host=PUBLIC_IP)
+        self.assertIsNone(control.certificate_status(self.root, PUBLIC_IP))
+        key = Ed25519PrivateKey.generate()
+        now = datetime.datetime.now(datetime.timezone.utc).replace(microsecond=0)
+        name = x509.Name([x509.NameAttribute(x509.NameOID.ORGANIZATION_NAME, "Test CA"),
+                          x509.NameAttribute(x509.NameOID.COMMON_NAME, "T1")])
+        certificate = (x509.CertificateBuilder().subject_name(name).issuer_name(name)
+                       .public_key(key.public_key()).serial_number(7)
+                       .not_valid_before(now - datetime.timedelta(days=1))
+                       .not_valid_after(now + datetime.timedelta(days=5))
+                       .sign(key, None))
+        folder = (self.root / "data" / "edge" / "certificates" / "certificates"
+                  / "acme-v02.api.letsencrypt.org-directory" / PUBLIC_IP)
+        folder.mkdir(parents=True)
+        (folder / f"{PUBLIC_IP}.crt").write_bytes(
+            certificate.public_bytes(serialization.Encoding.PEM))
+        (folder / f"{PUBLIC_IP}.key").write_text("never read")
+        found = control.certificate_status(self.root, PUBLIC_IP)
+        self.assertEqual(found, {
+            "not_after": (now + datetime.timedelta(days=5)).strftime("%Y-%m-%dT%H:%M:%SZ"),
+            "issuer": "Test CA T1", "valid": True})
+        self.assertEqual(control.address_info(self.root)["certificate"], found)
 
 
 class SignInRateLimitTest(unittest.TestCase):

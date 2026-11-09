@@ -1,6 +1,7 @@
 import type { SystemPage } from "@oc/contract/experience";
 import type { RuntimeConnectionSetup, RuntimeOnboarding } from "@oc/contract/runtime-onboarding";
 import type { ExternalToolsPage } from "@oc/contract/external-tools";
+import type { InstanceAddress, InstanceAddressRequest } from "@oc/contract/instance-address";
 import { apiClient } from "./api-client";
 import { currentPrincipal, deploymentAddresses, ocReader } from "./views/client";
 import { hands, issueHand, memberCommand, membersPage, projectAccess, revokeHand } from "./views/routes";
@@ -48,6 +49,10 @@ export const systemApi = {
     runtimeOnboarding(ocReader, await currentPrincipal(signal), await deploymentAddresses()),
   status: async (signal?: AbortSignal): Promise<SystemPage> => systemStatusPage(ocReader, await currentPrincipal(signal)),
   externalTools: (signal?: AbortSignal) => apiClient.get<ExternalToolsPage>("/v1/system/external-tools", signal),
+  address: (signal?: AbortSignal) => apiClient.get<InstanceAddress>("/v1/system/address", signal),
+  changeAddress: (request: InstanceAddressRequest) => apiClient.request<InstanceAddress>("/v1/system/address", {
+    method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(request),
+  }),
   hands: (_signal?: AbortSignal) => hands(ocReader),
   myAccess: (signal?: AbortSignal) => apiClient.get<MyAccess>("/v1/account/access", signal),
   members: (_signal?: AbortSignal) => membersPage<MembersPage>(ocReader),

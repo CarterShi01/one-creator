@@ -621,6 +621,11 @@ export async function mockM6KnowledgeSystemApi(page: Page) {
     return route.fulfill({ contentType: "application/json", body: JSON.stringify({ ok: true, note: "已撤销；最多 60 秒完全失效。" }) });
   });
   await page.route("**/v1/storage/health", (route) => route.fulfill({ contentType: "application/json", body: JSON.stringify({ available: true, stale: true, generated_at: "2026-09-01T20:00:00+08:00", age_seconds: 3900, ok: false, items: { beijing: { available: true, ok: false, metrics: { mount_ok: true, usage_percent: 94 }, target_ref: "infra://storage/beijing" }, archive: { available: false, ok: null, metrics: {} } }, summary: { total: 2, healthy: 0, unhealthy: 1, unavailable: 1 } }) }));
+  // The contract fixture is not run by the installed runtime, so it has no access address to manage.
+  await page.route("**/v1/system/address", (route) => route.fulfill({ contentType: "application/json", body: JSON.stringify({
+    schema: "oc.instance-address/1", managed: false, placement: null, public_host: null, address_kind: null, origin: null,
+    workbench_origin: null, pending_host: null, certificate: null, last_change: null, can_change: false,
+  }) }));
   await page.route("**/v1/system/external-tools", (route) => route.fulfill({ contentType: "application/json", body: JSON.stringify({
     schema: "oc.external-tools/1", observed_at: "2026-09-01T21:05:00+08:00", source: { ok: true, state: "ok" }, count: 2,
     external_tools: [

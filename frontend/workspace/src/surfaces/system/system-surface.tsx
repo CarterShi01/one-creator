@@ -11,6 +11,7 @@ import { probeQueries, queryKeys, systemApi, systemQueries, type AccountMember, 
 import "./system-surface.css";
 import { ConnectionDiagnostics } from "./machine-onboarding";
 import { InformationConnections } from "./information-connections";
+import { InstanceAddressSurface } from "./instance-address";
 
 function systemHref(kind: "connections" | "health", parameter?: { key: string; value: string }): string {
   const params = new URLSearchParams({ v: "onboarding" });
@@ -54,12 +55,17 @@ function ConnectionsSurface({ route, onNavigate }: { readonly route: RouteSnapsh
   const access = useQuery(systemQueries.myAccess());
   const canManageAccounts = access.data?.capabilities.includes("account.manage")
     ?? principal.data?.principal?.permissions?.includes("account.manage") === true;
-  const view = route.params.connection_view === "external-tools" ? "external-tools" : route.params.connection_view === "members" ? "members" : "programs";
+  const address = useQuery(systemQueries.address());
+  const hasAddress = address.data?.managed === true;
+  const view = route.params.connection_view === "external-tools" ? "external-tools" : route.params.connection_view === "members" ? "members"
+    : route.params.connection_view === "address" && hasAddress ? "address" : "programs";
   const navigation = <PageTabs label="接入与权限工作视角" current={view} onNavigate={onNavigate} items={[
     { id: "programs", label: "程序访问", href: systemHref("connections", { key: "connection_view", value: "programs" }) },
     { id: "external-tools", label: "外部工具", href: systemHref("connections", { key: "connection_view", value: "external-tools" }) },
     ...(canManageAccounts ? [{ id: "members", label: "成员与权限", href: systemHref("connections", { key: "connection_view", value: "members" }) }] : []),
+    ...(hasAddress ? [{ id: "address", label: "访问地址", href: systemHref("connections", { key: "connection_view", value: "address" }) }] : []),
   ]} />;
+  if (view === "address") return <InstanceAddressSurface navigation={navigation} canonicalHref={systemHref("connections", { key: "connection_view", value: "address" })} />;
   if (view === "members") return canManageAccounts ? <MembersSurface navigation={navigation} /> : <section className="oc-m6-system-state" role="alert"><h1>无法管理成员与权限</h1><p>当前账号没有 account.manage 权限。</p></section>;
   if (view === "programs") return <ProgramAccessSurface navigation={navigation} />;
   if (view === "external-tools") return <ExternalToolsSurface navigation={navigation} />;

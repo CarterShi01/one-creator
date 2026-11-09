@@ -96,7 +96,7 @@ from ..modules.operations.adapters import (
     OperationsDeclarationRepository,
     PersistedOperationsProjection,
 )
-from ..modules.operations.application import OperationsApplication
+from ..modules.operations.application import InstanceAddress, OperationsApplication
 from ..modules.notebook.adapters import MarkdownGitNotebook
 from ..modules.notebook.application import NotebookApplication
 from ..modules.project.adapters.task_context_storage import (
@@ -634,6 +634,7 @@ class ApplicationServices:
             runtime_center=self.runtime_center_api, clock=self.clock,
         )
         self.plan_api = PlanAccess.from_environment()
+        self.instance_address_api = InstanceAddress.from_environment(actor=self.caller)
         schedule_provider = UnavailableScheduleProvider()
         self.schedule_api = ScheduleApplication(
             schedule_provider,
