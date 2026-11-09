@@ -3,7 +3,7 @@ name: Personal source verification
 # GitHub is an internal source/CI convenience only. It has no production
 # registry credentials, release signing key, package publication permission or
 # official-host mutation path. Formal releases are built and signed on the
-# controlled deployment machine with build-official-release.sh.
+# controlled deployment machine with deployment/official/build-official-release.sh.
 on:
   workflow_dispatch:
   pull_request:
@@ -42,13 +42,6 @@ jobs:
           uv run python tools/verification/product_source_boundary.py
           uv run python tools/verification/product_artifact_gate.py --source
           uv run python deployment/tests/check_product_staging.py \
-            --contexture-source vendor/contexture \
-            --receipts-directory dist/trusted-product-receipts
-          uv run python deployment/personal_image.py
-          uv run python deployment/tests/selftest_digitalocean_ingress.py
-          uv run python deployment/tests/selftest_digitalocean_first_login.py
-          uv run python deployment/marketplace/digitalocean/verify_contract.py
-          deployment/marketplace/digitalocean/scripts/verify-packer-template.sh
-          uv run python deployment/tests/selftest_release_host.py
-          uv run python deployment/tests/selftest_public_oci.py
-          uv run python deployment/tests/selftest_deployment.py
+            --contexture-source "$PWD/vendor/contexture" \
+            --receipts-directory dist/trusted-product-receipts \
+            --deployment-suite

@@ -32,7 +32,7 @@ permissions:
   contents: read
 
 jobs:
-  personal-edge:
+  native-runtime:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
@@ -43,18 +43,16 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - name: Private device approval and transport contracts
+      - name: Official identity, native runtime, release and enrollment contracts
         run: |
-          python -m pip install PyYAML cryptography jsonschema
+          python -m pip install uv==0.13.7
+          python ops/source_manager.py prepare --id contexture
+          uv pip install --system -r pyproject.toml
           npm ci --prefix official/identity --no-audit --no-fund
           npm --prefix official/identity test
-          node --test deployment/tests/personal-machine-routes.test.mjs
-          python -m unittest discover -s deployment/tests -p test_personal_client_transport.py -v
-          python -m unittest deployment.tests.test_server_acquisition deployment.tests.test_server_bootstrap deployment.tests.test_viewer_connection -v
-          python -X utf8 -m deployment.tests.selftest_deployment
+          export PYTHONPATH="$PWD/vendor/contexture:$PWD"
+          python -m unittest deployment.tests.test_native_runtime deployment.tests.test_native_release -v
           python -X utf8 -m distribution.tests.selftest_agent_enrollment
-      - name: Pinned nginx syntax with no network or published ports
-        run: node deployment/tests/check_personal_nginx.mjs
   entry-web:
     runs-on: ubuntu-24.04
     timeout-minutes: 20
