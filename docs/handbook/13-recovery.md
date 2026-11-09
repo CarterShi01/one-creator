@@ -7,7 +7,7 @@
 1. **身份**：右上角账号是否正确，是否仍有目标 Project 权限；
 2. **业务对象**：Project、Task、revision、控制模式是否仍是预期；
 3. **运行路线**：机器在线、Agent 可用、Workspace confirmed、默认 Agent/worker ready；
-4. **外部 authority**：Kanboard、Prefect、Omnigent、当前 Agent、Notebook 或 Storage 是否可达。
+4. **运行组件**：Work、Prefect、Omnigent、当前 Agent、Notebook 或 Storage 是否可达。
 
 从最外层第一个不成立的事实开始处理。页面应区分 empty、unknown、unavailable 和 failure；“没有数据”不是它们的通用翻译。
 

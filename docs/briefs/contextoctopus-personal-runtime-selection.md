@@ -1,5 +1,8 @@
 # ContextOctopus Personal 最小 Runtime 选择
 
+> **2026-11-09（ADR 0150）：本文描述的 Docker Compose 交付已退役。** 现在只有一个原生运行时和两种部署形态
+> （本地 / 私有云），见 [部署总览](../../deployment/README.md) 与 [终态设计](oc-commercial-end-state-design.md)。以下内容仅作历史记录。
+
 > **2026-11-08 terminal amendment:** this historical minimum selection is
 > superseded by the [local-first Personal product design](../design/50-delivery/local-first-personal-product.md).
 > The base release now uses the owned local content provider, excludes base

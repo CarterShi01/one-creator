@@ -68,7 +68,7 @@
 | 账号、权限、凭据台账 | OC Account |
 | Project、Type、Tag、层级与 Resource | Project owner；Type 行为来自 Team Role |
 | Team 与 Team Resource | Team owner |
-| Task 生命周期、状态、依赖 | Kanboard / Work owner |
+| Task 生命周期、状态、依赖 | OC Work |
 | Task Context 的物理文件 | Project Resource；生命周期由 Work owner 管理 |
 | 自动调度、暂停、重试 | Prefect |
 | Agent、Host、Session、实时用量 | Omnigent 等 Hands Provider |

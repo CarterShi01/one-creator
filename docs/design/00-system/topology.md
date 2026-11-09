@@ -2,7 +2,7 @@
 doc: design
 title: "系统拓扑与部署单元"
 status: current
-summary: "Kanboard 管工作，Prefect 管调度，Omnigent 管执行现场，OC 管业务与引用关系。"
+summary: "OC Work 管工作，Prefect 管调度，Omnigent 管执行现场，OC 管业务与引用关系。"
 canon_ref: system
 last_reconciled: "2026-11-06"
 owns: [runtime-topology]
@@ -15,7 +15,7 @@ owns: [runtime-topology]
 | 单元 | 唯一责任 |
 |---|---|
 | OC App | Project、身份权限、Goal/Team/Memory 与跨系统引用 |
-| Kanboard | Project Task、状态和依赖 DAG |
+| OC Work（Object DB） | Project Task、状态和依赖 DAG |
 | Prefect | automatic Task 的 flow、重试、超时、暂停和恢复 |
 | Omnigent Server | Agent、Host、Harness、Session、现场、用量和 Workbench |
 | Omnigent Host | 机器侧 Harness、workspace 和 Session 执行 |
@@ -31,12 +31,12 @@ Human / Agent
      ├── External Agent ── OC MCP/HTTP ──► claim / heartbeat / result
      └── Workbench ──direct── Omnigent Session 现场
 
-Kanboard Task ── Prefect Flow Run ── Omnigent Session ── Host/Harness
+Work Task ── Prefect Flow Run ── Omnigent Session ── Host/Harness
        └──────────── OC 只保存 opaque ref join ───────────┘
 ```
 
 OC App 不再暴露 Runner Machine API，也不向执行节点下发自研 claim。自动化服务主动读取
-Kanboard、提交 Prefect deployment、调用 Omnigent HTTP API，并将最终 Task 状态写回 Kanboard。
+OC Work、提交 Prefect deployment、调用 Omnigent HTTP API，并将最终 Task 状态写回 OC Work。
 Workbench 的 transcript、terminal、files 和实时控制直接留在 Omnigent 边界。
 
 `ops/environments/core.yaml` 选择 owner-local runtime fragments，

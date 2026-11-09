@@ -24,7 +24,7 @@ owns: [object-db, external-authorities]
 | Project Tree、tag、Schedule ownership | 各 OC Object DB owner 表 | Goal/Area 是 Project tag；Project 成员 DTO 由 Authorization 投影 |
 | Team Draft/Ops/Acquisition/Learning/taskset/suggestions | OC SQL `oc_team_record(kind, id, …)` | 一条领域记录一个 row；内嵌 proposal/body/evidence 保真，不是整份旧 ledger 大 blob |
 | OC Usage event/cursor/sweep | OC SQL；event/cursor 同事务 | OC 自有计量，不复制 provider session/transcript authority |
-| Task、状态、评论、DAG | Kanboard | 否 |
+| Task、状态、评论、DAG | OC Work（Object DB `sql.work-tasks`，ADR 0150） | 否 |
 | Task 执行 Context 文档 | Project Resource `project://*/work/tasks/*/context` | 原始 Markdown；不复制 Task 字段或 DAG |
 | Project 长期记忆、notes、通用资源 | Project Resource `project://*/context/*` | 原始正文、附件与来源；无独立 Memory owner |
 | Project 六文种（project-resource） | 中央 Project Resource | 原始 Markdown；每文种单写 |
@@ -53,7 +53,7 @@ Usage 无 producer ID 推送可能丢/重，pull 保留 generation/来源身份�
 没有为各表另建物理库/Catalog。新的 scope 激活、schema ledger、owner import 与 backup receipt 互不替代。
 
 Project Resource、Notebook、Project Git、Provider Home 等按各自 owner/adapter 与 Storage Catalog 的 custody
-规则管理。Kanboard 只保存 Task meta 与 `context_ref`；Task Context 的 working/archived 与长期 Resource 的
+规则管理。OC Work 只保存 Task meta 与 `context_ref`；Task Context 的 working/archived 与长期 Resource 的
 curated 语义由具体 Project/Work 用例表达。`memory://` 只作为迁移期读取别名，不参与新写入。
 
 Message 是通信 authority，不是被报告事实的 authority。`producer_id + source_event_key` 唯一且
@@ -69,7 +69,7 @@ Resident 的 Agent Reported 账本同样不是宿主执行状态 authority。Pro
 
 `ExecutionSite` 是请求期投影，不对应 Object DB 表。远程控制可以保存
 metadata-only Audit receipt 和既有 Attempt 控制协调字段，但不得保存 Omnigent item 正文、完整 elicitation
-payload、terminal、文件、Prefect live state 或 Kanboard 状态副本。Assistant envelope 只传递经认证请求提供的
+payload、terminal、文件、Prefect live state 或 Task 状态副本。Assistant envelope 只传递经认证请求提供的
 opaque `context_ref`；Message 摘要与 ref 不能升级为第二份执行现场事实。
 
 代码锚点：`oc_app/platform/persistence/object_db.py:1`、`hands/task_sessions/repository.py:1`、

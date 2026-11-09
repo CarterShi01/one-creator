@@ -247,7 +247,8 @@ def precompile(output: Path) -> None:
         print("! host Python is not 3.12; skipping bytecode precompilation", flush=True)
         return
     for tree in ("product", "facade", "envs/core", "envs/omnigent"):
-        compileall.compile_dir(str(output / tree), quiet=1, workers=0,
+        # One worker: a process pool was killed for memory on small build machines.
+        compileall.compile_dir(str(output / tree), quiet=1, workers=1,
                                invalidation_mode=compileall.py_compile.PycInvalidationMode.UNCHECKED_HASH)
 
 

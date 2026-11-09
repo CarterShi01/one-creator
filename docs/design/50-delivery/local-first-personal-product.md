@@ -4,18 +4,18 @@ Status: terminal product and delivery decision
 
 > **2026-11-08 frontend amendment (implemented):** the Panel BFF is removed; OC App `/v1` is the one human API. The client's interface is bundled in the installer and reads only data from the server `/v1`; the server no longer serves Desktop Workspace artifacts. §4–§5 below describe this state. Directory and packaging terminal state: [frontend surface consolidation](../../briefs/contextoctopus-frontend-surface-consolidation.md).
 
-> **2026-11-09 native runtime amendment (implemented on `feat/local-native-runtime`):**
-> on a person's own computer the center no longer runs as containers. The desktop
-> application ships a bundled runtime (`deployment/native`): one relocatable
-> CPython and four supervised loopback processes — OC App (which now also carries
-> the Edge responsibility, `oc_app/hosts/service/web.py`), Omnigent Server, Prefect
-> Server and the automation worker — persisting to SQLite in one owner-private
-> Instance directory. PostgreSQL, Nginx, Kanboard (replaced by the Object DB
-> `WorkStore`), Docker and WSL are absent from that placement. Agents connect
-> directly to the private `/mcp` over HTTP + OAuth. The containerized release in
-> §4 remains the frozen server placement. Plan and handoff:
-> [plan](../../briefs/local-native-runtime-plan.md),
-> [handoff](../../briefs/local-native-runtime-handoff.md).
+> **2026-11-09 native runtime amendment (ADR 0150, implemented):** the center is
+> no longer delivered as containers anywhere. One bundled runtime
+> (`deployment/native`) — a relocatable CPython and four supervised loopback
+> processes over SQLite, with the Edge responsibility inside OC App — is the only
+> deliverable, in exactly two placements: **local** (reachable only from that
+> computer) and **private cloud** (the person's own server; a bundled HTTPS edge
+> serves the server's public IP or the person's own domain). PostgreSQL, Nginx,
+> Kanboard, Docker and WSL are gone, and the official plane stays out of the
+> data and network path. §4, §5.2, §9 and §10 below describe the retired
+> container topology and are superseded by
+> [the end-state design](../../briefs/oc-commercial-end-state-design.md) and
+> [`deployment/README.md`](../../../deployment/README.md).
 
 Date: 2026-11-08
 

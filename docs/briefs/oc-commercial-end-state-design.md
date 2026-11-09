@@ -1,6 +1,7 @@
 # OC 可商业化终态：两种部署，官方只管账户
 
-Status: proposal（第 2 版）— 等待产品负责人确认
+Status: accepted（第 2 版，2026-11-09 确认）— 已实现，决策记录见 ADR 0150；待真实环境验收
+（[交接清单](local-native-runtime-handoff.md)）
 Date: 2026-11-09
 Related: [本机原生运行时计划](local-native-runtime-plan.md) · [交接清单](local-native-runtime-handoff.md) ·
 [Local-first Personal product](../design/50-delivery/local-first-personal-product.md)
@@ -58,17 +59,17 @@ Related: [本机原生运行时计划](local-native-runtime-plan.md) · [交接�
 
 官方服务暂时不可用时，已登录的会话继续有效，OC 照常工作。
 
-## 5. 要做的工作
+## 5. 实现状态
 
-| 步骤 | 内容 |
-|---|---|
-| C1 | Linux 服务器安装：同一个运行时 + systemd 单元 + 一条安装命令；退役 Docker 发布链（compose、镜像清单、容器快照与恢复） |
-| C2 | 现有服务器实例升级时，把 Kanboard 和 PostgreSQL 中的数据自动迁入新存储，然后移除 Kanboard |
-| C3 | HTTPS 入口：内置 Caddy，IP 证书为默认，自有域名为可选；OC App 的对外地址改为可配置的公网地址 |
-| C4 | 本地版界面：接入云端 Agent 时说明本地版的边界 |
-| C5 | 交接清单增加私有云版的验收项，与本地版用同一套标准 |
+| 步骤 | 内容 | 状态 |
+|---|---|---|
+| C1 | Linux 服务器安装：同一个运行时 + systemd + 一条安装命令（`deployment/native/server.py`、`release.py`）；Docker 发布链已删除 | 已实现，systemd 与真实安装待测试机验证 |
+| C2 | Kanboard 与 PostgreSQL 移除。确认没有带真实数据的旧实例，因此不提供迁移，直接删除 | 已完成 |
+| C3 | HTTPS 入口：内置 Caddy，IP 或自有域名由用户选择，可随时切换（`contextoctopus address`）；登录、Workbench、MCP 授权地址全部跟随 | 已实现；真实证书签发待测试机验证 |
+| C4 | 本地版界面说明本地边界并指向服务器安装 | 已实现，前端未编译 |
+| C5 | 交接清单包含两种形态的验收项 | 已完成 |
 
-C1、C2 不依赖任何待定决策，可以立即开始。
+访问地址目前通过服务器命令查看和切换；网页里的设置页没有做，列为后续项。
 
 ## 6. 风险与未验证项
 

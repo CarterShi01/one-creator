@@ -35,7 +35,7 @@ Agent ── 自有模型、MCP、Connector ─→ 实际执行与工具证据
 
 ```text
 Project
-  └─ Kanboard Task / DAG       工作内容、依赖、状态、完成权威
+  └─ Work Task / DAG           工作内容、依赖、状态、完成权威（OC Object DB）
        └─ Prefect flow run     调度、重试、超时、暂停与恢复
             └─ Omnigent Session
                                Agent、Host、Harness、现场与模型用量
@@ -44,9 +44,19 @@ Project
 OC App 不再维护 WorkItem、WorkPlan、Execution 或自研 Runner。它只负责：
 
 - Project、身份、权限、Goal、Team、Memory 等 OC 业务能力；
-- Project 与 Kanboard board 的作用域约束；
+- Project Task、生命周期与依赖 DAG（OC Work）；
 - Task ↔ Prefect attempt ↔ Omnigent Session 的引用关联；
 - Cockpit 和 Agent 所需的薄 API / MCP 能力：面向人的唯一 HTTP API 是 OC App `/v1`（浏览器 `oc_session` cookie 或客户端设备凭证），没有独立的 BFF。
+
+## 安装与部署
+
+同一个 OC 只有两种装法，装的是同一个运行时，数据可以互相迁移（[部署总览](deployment/README.md)，ADR 0150）：
+
+- **本地**：下载桌面应用，双击安装，点「开始使用」。只有这台电脑上的应用和 Agent 能访问。
+- **私有云**：在自己的 Linux 服务器上运行 `curl -fsSL https://oc.enjoyapier.cloud/install.sh | sudo bash`。
+  自动获得 HTTPS，访问地址可以直接用服务器的公网 IP，也可以换成自己的域名。
+
+两种都不需要 Docker、数据库或证书配置。官方只负责账户、会员和安装包更新，不保存也不经手用户数据。
 
 ## 目录
 
@@ -59,7 +69,7 @@ OC App 不再维护 WorkItem、WorkPlan、Execution 或自研 Runner。它只负
 | `desktop/` | OC Windows/macOS 客户端的 Electron 主进程与本机服务端管理门面；界面来自 `frontend/client` 并打进安装包，当前为开发预览 |
 | `official/` | 团队运营的官方后台：`official/identity` 官方身份服务（WorkOS 登录、账户、认领激活、身份交接签发） |
 | `official/site/` | 官网静态页与官网账户区（`/account`），及官方主机 Nginx 片段（`official/site/operations/`） |
-| `deployment/` | 本机原生运行时（`deployment/native`：安装包内置、无需 Docker）、冻结的服务器 release（`deployment/server`）、官方 release host 与生命周期工具 |
+| `deployment/` | 唯一的交付物：原生运行时（`deployment/native`），两种部署形态（本地 / 私有云），以及签名发布与官方 release host |
 | `distribution/` | Claude Code、Codex 等通用客户端 managed-unit 分发 |
 | `storage/` | OC 自有数据的路径、介质、备份与恢复边界 |
 | `ops/` | Compose、环境声明、部署和观察工具 |
@@ -71,16 +81,11 @@ OC App 不再维护 WorkItem、WorkPlan、Execution 或自研 Runner。它只负
 
 ## 自动任务
 
-Kanboard Task 选择 `execution.mode=automatic` 和 `lane_ref`。Project Automation Policy 决定 Project
+Work Task 选择 `execution.mode=automatic` 和 `lane_ref`。Project Automation Policy 决定 Project
 是否进入中心 dispatcher；Automation Lane 固定 registered Omnigent Agent 与逻辑 placement selector。
-部署配置再把 selector 解析为 Omnigent Host 与绝对 workspace，这些机器路径不会写回 Kanboard。
+部署配置再把 selector 解析为 Omnigent Host 与绝对 workspace，这些机器路径不会写回 Task。
 
-```bash
-export OC_AUTOMATION_PLACEMENTS_JSON='{"beijing":{"provider_host_ref":"<host-id>","workspace":"/workspace"}}'
-docker compose --profile work-v1 up -d oc-kanboard oc-prefect oc-work-automation
-```
-
-服务启动后在 Cockpit「运行中心」创建并 probe Lane，确认 Agent/Host ready 后启用 Lane 和对应 Project
+Prefect 与自动化 worker 由运行时的 supervisor 随 OC 一起启动，不需要单独部署。在 Cockpit「运行中心」创建并 probe Lane，确认 Agent/Host ready 后启用 Lane 和对应 Project
 Policy。Resident worker 只读持久化 Policy，不读取环境变量 Project allow-list。
 
 完成判定以 Omnigent 为准：Session 回到 `idle` 且已有模型用量，才把 Task 移到 `done`；`failed` 会阻塞 Task，elicitation 会暂停 Prefect 等待人工处理。OC 不复制 transcript 或 Session 生命周期。
@@ -100,7 +105,7 @@ bash storage/storage-ops/run-selftests.sh
 `CONTEXTURE_SRC` 必须指向经过仓库补丁物化的 content-addressed 构建源；直接使用
 `vendor/contexture` 或 `.venv` 中未打补丁的基础包会缺少 OC 使用的扩展合同。
 
-Cockpit 与其他模块各自还有就近的 build/selftest。生产发布前应同时跑离线门禁和 Kanboard → Prefect → Omnigent 的真实模型回归。
+Cockpit 与其他模块各自还有就近的 build/selftest。生产发布前应同时跑离线门禁和 Task → Prefect → Omnigent 的真实模型回归。
 
 ## 设计入口
 

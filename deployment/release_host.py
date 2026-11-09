@@ -249,6 +249,8 @@ def _fetch(url: str, sink: Any) -> dict[str, Any]:
             if response.status != 200:
                 raise ReleaseHostError(f"public file did not return 200: {url}")
             cache = str(response.headers.get("Cache-Control") or "").lower()
+            hardened = (bool(response.headers.get("Strict-Transport-Security"))
+                        and str(response.headers.get("X-Content-Type-Options") or "").lower() == "nosniff")
             size = 0
             for chunk in iter(lambda: response.read(1024 * 1024), b""):
                 size += len(chunk)
@@ -257,7 +259,8 @@ def _fetch(url: str, sink: Any) -> dict[str, Any]:
                 sink(chunk)
     except (OSError, urllib.error.URLError) as error:
         raise ReleaseHostError(f"public file is not retrievable: {url}") from error
-    return {"url": url, "size": size, "redirected": False, "immutable_cache": "immutable" in cache}
+    return {"url": url, "size": size, "redirected": False,
+            "immutable_cache": "immutable" in cache, "hardened": hardened}
 
 
 def verify_publication(receipt_path: Path, package: Path, *,
@@ -278,6 +281,8 @@ def verify_publication(receipt_path: Path, package: Path, *,
             raise ReleaseHostError(f"public file differs from the published release: {url}")
         if not row["immutable_cache"]:
             raise ReleaseHostError(f"public file is not served as immutable: {url}")
+        if not row.pop("hardened"):
+            raise ReleaseHostError(f"public file lacks HSTS or nosniff: {url}")
         artifacts.append({**row, "sha256": digest})
     return {"schema": PUBLIC_VERIFICATION_SCHEMA, "ok": True, "version": receipt["version"],
             "release_id": receipt["release_id"], "artifact_count": len(artifacts),

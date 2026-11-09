@@ -10,6 +10,11 @@ owns: [linux-center-acquisition]
 
 # Linux 中心获取与远程客户端旅程
 
+> **2026-11-09（ADR 0150）：** 交付物已从 Docker Compose 改为一个原生运行时，部署形态只有本地与私有云两种；
+> 安装、更新、备份、访问地址的现行合同见 [`deployment/README.md`](../../../deployment/README.md) 与
+> [终态设计](../../briefs/oc-commercial-end-state-design.md)。本页中涉及容器、镜像、Compose、外部 HTTPS 边缘和
+> Marketplace 镜像的内容不再有效，待按新合同重写。
+
 ## 产品决定
 
 一个 OC 中心，多种访问窗口。Windows/macOS 原生下载是完整客户端；Linux 下载是中心安装器，不是

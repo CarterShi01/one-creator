@@ -1,5 +1,8 @@
 # Linux 中心：发行、官网入口与远程客户端验收
 
+> **2026-11-09（ADR 0150）：本文描述的 Docker Compose 交付已退役。** 现在只有一个原生运行时和两种部署形态
+> （本地 / 私有云），见 [部署总览](../../deployment/README.md) 与 [终态设计](../../docs/briefs/oc-commercial-end-state-design.md)。以下内容仅作历史记录。
+
 日期：2026-11-08。设计：[Linux 中心获取与远程客户端旅程](../design/50-delivery/linux-center-acquisition.md)。
 
 本 runbook 交给受控部署机器执行。官网是客户唯一的下载、镜像和信任入口；GitHub/GHCR
