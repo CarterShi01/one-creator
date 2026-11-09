@@ -115,6 +115,7 @@ def main():
             return result.returncode
         if args.deployment_suite:
             for name in ("deployment.tests.test_native_runtime", "deployment.tests.test_native_release",
+                         "deployment.tests.test_protect",
                          "tools.verification.test_product_artifact_gate"):
                 print("RUN_DEPLOYMENT_SUITE", name, flush=True)
                 result = subprocess.run([sys.executable, "-B", "-m", "unittest", name], cwd=ROOT,

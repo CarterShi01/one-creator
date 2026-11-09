@@ -88,6 +88,7 @@ def package_runtime(bundle: Path, platform: str, version: str, output: Path) -> 
     for part in ("edge/caddy", "web/index.html", "python/bin/python3", "product", "envs/core", "envs/omnigent"):
         if not (bundle / part).exists():
             raise ReleaseError(f"a server release needs {part} in the bundle")
+    _require_protected(bundle, manifest)
     output.mkdir(parents=True, exist_ok=True)
     target = output / artifact_name(version, platform)
     partial = target.with_name(target.name + ".partial")
@@ -125,6 +126,25 @@ def package_runtime(bundle: Path, platform: str, version: str, output: Path) -> 
                 raise ReleaseError(f"unsupported bundle member: {name}")
     os.replace(partial, target)
     return target
+
+
+def _require_protected(bundle: Path, manifest: dict[str, Any]) -> None:
+    """A release never ships Python source (deployment/native/protect.py)."""
+    library = (manifest.get("protection") or {}).get("library")
+    if not isinstance(library, dict) or library.get("file") not in {"_oc_native.so", "_oc_native.pyd"}:
+        raise ReleaseError("a release bundle must be built protected; this one ships Python sources")
+    try:
+        receipt = json.loads((bundle / "product" / "product-protection.json").read_text(encoding="utf-8"))
+        digest = sha256_file(bundle / "product" / library["file"])
+    except (OSError, ValueError) as error:
+        raise ReleaseError("the protected product is incomplete") from error
+    if not isinstance(receipt, dict) or (receipt.get("library") or {}).get("sha256") != digest \
+            or library.get("sha256") != digest:
+        raise ReleaseError("the native product library does not match its protection receipt")
+    for root in (bundle / "product", bundle / "facade"):
+        for path in root.rglob("*"):
+            if path.suffix in {".py", ".pyx", ".pxd", ".c", ".h", ".o"}:
+                raise ReleaseError(f"source in a release bundle: {path.relative_to(bundle).as_posix()}")
 
 
 def _load_private_key(path: Path):

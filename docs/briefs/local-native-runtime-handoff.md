@@ -77,6 +77,9 @@ python deployment/native/build_bundle.py --output /tmp/oc-runtime --platform lin
   二进制从未下载和校验过**。固定版本与摘要在 `deployment/native/locks/python.json`、`edge.json`。
 - 通过标准：`/tmp/oc-runtime/runtime.json` 中 `edge` 为 `caddy 2.11.9`、`web` 为 true；
   `/tmp/oc-runtime/python/bin/python3 -c "import ssl, sqlite3"` 成功；把目录移动到另一路径后仍能运行。
+- 自 ADR 0153 起这条命令默认产出**不含 Python 源码**的受保护安装包（`runtime.json` 的 `protection`
+  非空，`product/` 下没有 `.py`）；首次构建多约 5 分钟，之后走编译缓存。验证项见
+  [受保护发行交接清单](protected-release-handoff.md)。
 
 ### T2 私有云：IP 证书原型（最大的未验证点）
 

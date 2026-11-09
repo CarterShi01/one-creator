@@ -8,6 +8,19 @@
 
 ---
 
+## 受保护发行：真机验证与正式激活公钥
+
+- **状态**:🟡 已实现并在 linux-arm64 端到端验证，其余平台只完成交叉编译 · **归属**:deployment / founder
+- **当前事实**:安装包不再携带 Python 源码（ADR 0153）：产品编译为每平台一个原生库，授权只信任产品内置公钥，
+  受保护构建里校验不可关闭。`_PINNED_ACTIVATION_KEYS` 目前为空，受保护的包只提供 Free。
+- **堵点**:开发机没有 Windows、macOS、x86_64 与签名身份；正式激活签名密钥尚未生成。
+- **下一步**:按交接清单 T1–T3 在发布机、Windows、macOS 上各构建并运行一次；owner 生成正式激活密钥并内置公钥（T4），
+  确认方案满足 ADR 0152 的源码保护门（T5）。
+- **验收**:三个平台的受保护安装包真实启动；付费账号在受保护的包上 `/v1/plan` 返回 `active`，自签租约被拒绝。
+- **引用**:[`受保护发行设计`](briefs/protected-release-design.md) · [`交接清单`](briefs/protected-release-handoff.md)
+
+---
+
 ## 官方 Home Owner 认领最终人工验收
 
 - **状态**:🟡 生产切换与 WorkOS 路由已完成，等待 Founder 一次账号验证 · **归属**:founder / deployment

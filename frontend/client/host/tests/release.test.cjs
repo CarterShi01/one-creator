@@ -64,9 +64,16 @@ function writeRuntime(directory, manifest) {
   for (const part of ["python", "product", "facade", path.join("envs", "core"), path.join("envs", "omnigent")]) {
     fs.mkdirSync(path.join(directory, part), { recursive: true });
   }
+  const library = Buffer.from("native product library");
+  const sha256 = require("node:crypto").createHash("sha256").update(library).digest("hex");
+  fs.writeFileSync(path.join(directory, "product", "_oc_native.so"), library);
+  fs.writeFileSync(path.join(directory, "product", "product-protection.json"), JSON.stringify({
+    schema: "contextoctopus.product-protection/1", library: { file: "_oc_native.so", sha256 },
+  }));
   fs.writeFileSync(path.join(directory, "runtime.json"), JSON.stringify({
     schema: "contextoctopus.native-bundle/1", release_id: "1.2.3-abcdefabcdef",
-    official_home: "https://oc.enjoyapier.cloud", web: true, ...manifest,
+    official_home: "https://oc.enjoyapier.cloud", web: true,
+    protection: { library: { file: "_oc_native.so", sha256 } }, ...manifest,
   }));
 }
 
@@ -80,6 +87,23 @@ test("the packaged runtime manifest is verified in place", () => {
       path.join(root, "resources", "runtime"));
     assert.equal(verifierDirectory({ electronPlatformName: "darwin", appOutDir: root }),
       path.join(root, "OC.app", "Contents", "Resources", "runtime"));
+  } finally { fs.rmSync(root, { recursive: true }); }
+});
+
+test("a runtime that ships Python source or another library is not releasable", () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "oc-release-protection-test-"));
+  try {
+    const directory = path.join(root, "runtime");
+    writeRuntime(directory, { protection: null });
+    assert.throws(() => releaseGate.verifyReleaseMetadata(directory), /built protected/);
+    writeRuntime(directory, {});
+    fs.mkdirSync(path.join(directory, "product", "oc_app"));
+    fs.writeFileSync(path.join(directory, "product", "oc_app", "leak.py"), "secret = 1\n");
+    assert.throws(() => releaseGate.verifyReleaseMetadata(directory), /Python source was packaged/);
+    fs.rmSync(path.join(directory, "product", "oc_app"), { recursive: true });
+    assert.equal(releaseGate.verifyReleaseMetadata(directory).release_id, "1.2.3-abcdefabcdef");
+    fs.appendFileSync(path.join(directory, "product", "_oc_native.so"), "patched");
+    assert.throws(() => releaseGate.verifyReleaseMetadata(directory), /does not match its protection receipt/);
   } finally { fs.rmSync(root, { recursive: true }); }
 });
 

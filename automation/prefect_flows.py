@@ -7,6 +7,14 @@ straight back to the Task. Task Context is read progressively by the Agent.
 
 from __future__ import annotations
 
+if __name__ == "__main__":
+    # ``python -m automation.prefect_flows`` serves the flows of the importable
+    # module, never of ``__main__``: a flow run then loads its flow by module
+    # path, which needs no source file in the installed product.
+    from automation.prefect_flows import main as _main
+
+    raise SystemExit(_main())
+
 import argparse
 import os
 import time
@@ -23,6 +31,7 @@ from prefect.client.schemas.objects import (
 )
 from prefect.context import get_run_context
 from prefect.deployments import run_deployment
+from prefect.deployments.runner import EntrypointType
 from prefect.flow_runs import suspend_flow_run
 from prefect.states import Cancelled
 
@@ -500,12 +509,12 @@ def deployments(*, projects: tuple[str, ...] | None = None, interval: int = 15,
     task_deployment = execute_task.to_deployment(
         name="execute-task", work_pool_name=work_pool,
         concurrency_limit=max(1, int(os.environ.get("OC_AUTOMATION_CONCURRENCY", "4"))),
-        tags=[TAG],
+        tags=[TAG], entrypoint_type=EntrypointType.MODULE_PATH,
     )
     dispatcher = dispatch_ready.to_deployment(
         name="scan-ready", interval=max(5, interval), work_pool_name=work_pool,
         parameters={"projects": list(projects) if projects is not None else None},
-        tags=[TAG, "oc-work-dispatcher"],
+        tags=[TAG, "oc-work-dispatcher"], entrypoint_type=EntrypointType.MODULE_PATH,
         concurrency_limit=ConcurrencyLimitConfig(
             limit=1, collision_strategy=ConcurrencyLimitStrategy.CANCEL_NEW,
             grace_period_seconds=60,
@@ -514,6 +523,7 @@ def deployments(*, projects: tuple[str, ...] | None = None, interval: int = 15,
     reconciler = reconcile_human_waits.to_deployment(
         name="resume-human-waits", interval=max(10, interval),
         work_pool_name=work_pool, tags=[TAG, "oc-work-reconciler"],
+        entrypoint_type=EntrypointType.MODULE_PATH,
         concurrency_limit=ConcurrencyLimitConfig(
             limit=1, collision_strategy=ConcurrencyLimitStrategy.CANCEL_NEW,
             grace_period_seconds=60,
@@ -554,10 +564,6 @@ def main(argv: list[str] | None = None) -> int:
     print("maintenance_recovery=" + str(reap_stale_maintenance_runs()))
     serve(*selected, limit=max(1, int(os.environ.get("OC_AUTOMATION_CONCURRENCY", "4"))))
     return 0
-
-
-if __name__ == "__main__":
-    raise SystemExit(main())
 
 
 __all__ = [

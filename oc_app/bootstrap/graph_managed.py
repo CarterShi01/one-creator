@@ -98,6 +98,11 @@ def load_seed_manifest(path: Path = SEED_PATH) -> SeedManifest:
 
 def build_identity(root: Path = ROOT) -> str:
     """Digest of the deployed OC code and dependency closure (release pin)."""
+    # An installed product has no Python sources; its protection receipt
+    # records the digest of every source it was built from.
+    receipt = root / "product-protection.json"
+    if receipt.is_file():
+        return "sha256:" + hashlib.sha256(receipt.read_bytes()).hexdigest()
     digest = hashlib.sha256()
     files = sorted(p for p in (root / "oc_app").rglob("*.py") if "/tests/" not in p.as_posix())
     files += [root / "uv.lock", root / "oc_app/runtime/contexture.source.lock.yaml"]

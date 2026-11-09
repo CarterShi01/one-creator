@@ -43,6 +43,8 @@ automatic HTTPS for a domain).
 | `native/server.py` | the root-side server command: service user, systemd unit, update with rollback |
 | `native/release.py` | signed runtime releases, `install.sh`, the updater |
 | `native/build_bundle.py` | assemble a bundle for one platform from hash-locked inputs (`native/locks/`) |
+| `native/protect.py` | compile the product into one native library per platform; no Python source ships |
+| `native/native_loader.py` | the entry module of that library: resolves product module names to the code inside it |
 
 Shared with both placements: `instance.py` (owner-private layout and identity),
 `pairing.py` and `first_boot.py` (official account claim), `portable.py`
@@ -85,6 +87,36 @@ python -m deployment.native create --root /tmp/oc/instance
 python -m deployment.native start  --root /tmp/oc/instance
 ```
 
+## The product ships without source
+
+A bundle never carries the product's Python sources (ADR 0153,
+[design and measurements](../docs/briefs/protected-release-design.md)).
+`build_bundle.py` stages the reviewed sources (`product_sources.py`) and then
+`native/protect.py` replaces them:
+
+```text
+product/_oc_native.so (.pyd)     every natively compiled product module
+product/<package>/__init__.pyc   placeholder that loads the library on first import
+product/**/<module>.pyc          the few modules that must stay interpreted (no source)
+product/product-protection.json  receipt: source digests, tiers, library digest, toolchain
+```
+
+Each module is translated to C by Cython and compiled by the pinned Zig
+toolchain (`native/locks/protect.lock`), which cross-compiles all five
+platforms from any build machine; no system compiler is needed. Results are
+cached by content under `<cache>/protect/` (default `.gen/native-cache`), so a
+release recompiles only the modules that changed: about 2–15 seconds for a
+routine release, about five minutes per platform after a toolchain or Python
+change. Which modules stay interpreted, which must be native, and the Plan
+enforcement stamp are the `protection` section of
+`product-source-manifest.json`.
+
+`--source-product` keeps the sources for development; every release path
+refuses such a bundle. In a protected build the Plan is always enforced and a
+paid lease is accepted only when signed by an official key pinned in
+`oc_app/modules/plan/application/access.py`
+(`python deployment/native/protect.py pin --public-key <pem>` prints an entry).
+
 ## Releases
 
 `official/build-official-release.sh` builds both Linux bundles, packages and
@@ -97,10 +129,17 @@ built by `frontend/client/host` and embed the same bundle.
 ## Tests
 
 ```bash
-python -m unittest deployment.tests.test_native_runtime deployment.tests.test_native_release
+python -m unittest deployment.tests.test_native_runtime deployment.tests.test_native_release \
+    deployment.tests.test_protect
 python deployment/tests/check_product_staging.py --contexture-source "$PWD/vendor/contexture"
 python -m unittest tools.verification.test_product_artifact_gate
+# after changing the protection rules or the toolchain (both bundles for this machine):
+python deployment/tests/check_protected_equivalence.py --protected <bundle> --source <source bundle>
 ```
+
+The build tests in `test_protect` compile a small product and run only where
+`uv` is available and the pinned CPython archive of this platform is already
+in the build cache.
 
 What could not be verified on the development machine (Windows, real
 certificates, systemd, front-end builds) is listed in the

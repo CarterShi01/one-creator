@@ -635,9 +635,9 @@ class _FakeSystem:
 
 def _fake_runtime(base: Path, release_id: str) -> Path:
     runtime = base / "opt-src" / release_id
-    for part in ("python/bin", "product/deployment/native", "envs/core", "envs/omnigent", "edge"):
+    for part in ("python/bin", "product", "envs/core", "envs/omnigent", "edge"):
         (runtime / part).mkdir(parents=True)
-    for file in ("python/bin/python3", "product/deployment/native/__main__.py", "edge/caddy"):
+    for file in ("python/bin/python3", "product/product-files-native.json", "edge/caddy"):
         (runtime / file).write_text("")
     (runtime / "runtime.json").write_text(json.dumps(
         {"schema": "contextoctopus.native-bundle/1", "release_id": release_id}))
