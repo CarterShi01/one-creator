@@ -69,4 +69,4 @@ Agent 先解析全部 Type，打开每个 Type Role 及相关 Skill，再展示 
 
 - **推荐**：打开[Project](04-project.md)，确认它的资源和真实执行目录。
 - 要开始一件工作：进入[选择正确的使用方式](05-choose-a-work-mode.md)。
-- 要沉淀材料：进入[信息、Project Resource 与 Notebook](11-information-and-knowledge.md)。
+- 要沉淀材料：进入[信息与 Project Resource](11-information-and-knowledge.md)。

@@ -95,17 +95,10 @@ CONTRACTS = (
     ),
     SourceContract(
         "knowledge",
-        "Project Resources + Notebook",
+        "Project Resources",
         "owner-module-contract",
         "docs/design/60-data/authorities.md",
-        ("notebook/search", "project/resource/search"),
-    ),
-    SourceContract(
-        "silverbullet",
-        "Notebook provider",
-        "external-authority",
-        "docs/design/60-data/authorities.md",
-        ("notebook/read",),
+        ("project/resource/search",),
     ),
     SourceContract(
         "deployment",
@@ -158,9 +151,6 @@ NODE_SOURCE_KEYS = {
         "prefect", "task-work-decision",
     ),
     "one-creator-system/knowledge-context": ("knowledge",),
-    "one-creator-system/knowledge-context/provider-silverbullet": (
-        "silverbullet",
-    ),
     "one-creator-system/deployment-boundaries": ("deployment",),
     "one-creator-business": ("business-domain-catalog",),
     **{

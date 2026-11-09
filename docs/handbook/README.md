@@ -36,7 +36,7 @@ last_reviewed: 2026-11-07
 | 8 | [使用交互式 Agent](08-interactive-work.md) | 在本机 Agent 或 Cockpit 执行现场持续开发 |
 | 9 | [让 OC 自动执行](09-automatic-work.md) | 配置一次项目运行路线并处理 HITL |
 | 10 | [使用外部 Agent 与自动化](10-agent-and-automation.md) | 连接可替换 Agent、处理批准和管理自动化 |
-| 11 | [信息、Project Resource 与 Notebook](11-information-and-knowledge.md) | 把项目材料放入统一目录，并保留独立 Notebook |
+| 11 | [信息与 Project Resource](11-information-and-knowledge.md) | 把项目材料放入统一目录 |
 | 12 | [团队能力与治理](12-team.md) | 咨询角色、审核能力草案并持续改进团队 |
 | 13 | [诊断、恢复与安全退出](13-recovery.md) | 判断故障层次并安全恢复工作 |
 | 14 | [Owner：成员、权限与凭据](14-owner-administration.md) | 邀请成员、配置权限和撤销访问 |
@@ -52,7 +52,7 @@ last_reviewed: 2026-11-07
 
 三种入口共享同一个账号范围和 OC App 业务规则。浏览器缓存、Agent 聊天记录、运行日志和本地文件都不能成为第二份 Project、Task 或权限事实。
 
-当前产品面向一个小型、互信的单组织团队。Project 是方向、工作和长期材料的共同归属；成员只看到当前账号获授权的 Project，以及其中的 Task、Resource 和团队工作现场。能力权限决定能否使用 Assistant、Automation、Runtime 等高风险能力；账号秘密、个人 Schedule、Notebook 权限和尚未绑定团队 Task 的 Session 仍按各自 authority 隔离。`private/public` 描述 Project 是否允许向组织外出境，不代替组织内授权。
+当前产品面向一个小型、互信的单组织团队。Project 是方向、工作和长期材料的共同归属；成员只看到当前账号获授权的 Project，以及其中的 Task、Resource 和团队工作现场。能力权限决定能否使用 Assistant、Automation、Runtime 等高风险能力；账号秘密、个人 Schedule 和尚未绑定团队 Task 的 Session 仍按各自 authority 隔离。`private/public` 描述 Project 是否允许向组织外出境，不代替组织内授权。
 
 ## 文档约定
 

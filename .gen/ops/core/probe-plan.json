@@ -41,12 +41,6 @@
       "profiles": []
     },
     {
-      "unit_ref": "deployed-unit://core/silverbullet",
-      "kind": "container-running",
-      "service": "silverbullet",
-      "profiles": []
-    },
-    {
       "unit_ref": "deployed-unit://core/playwright-mcp",
       "kind": "compose-health",
       "service": "playwright-mcp",

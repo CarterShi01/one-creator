@@ -63,7 +63,7 @@ export const Unavailable: Story = { args: { state: "unavailable" } };
 
 const manyItems = Array.from({ length: 1000 }, (_, index) => ({
   id: `note-${index}`,
-  label: `笔记 ${String(index + 1).padStart(4, "0")} · 一段用于验证千条索引稳定性的中文长标题`,
+  label: `资料 ${String(index + 1).padStart(4, "0")} · 一段用于验证千条索引稳定性的中文长标题`,
   description: index % 3 === 0 ? "今天更新" : "历史记录",
   group: index % 2 ? "Project Resource" : "Daily",
 }));
@@ -71,10 +71,10 @@ const manyItems = Array.from({ length: 1000 }, (_, index) => ({
 export const ThousandItemIndex: Story = {
   render: () => <div style={{ height: "100vh", overflow: "hidden" }}><F3IndexReader
     label="千条知识索引"
-    route={{ canonicalHref: "/cockpit?v=notebook&notebook=source", restorationKey: "note-0" }}
+    route={{ canonicalHref: "/cockpit?v=map&kind=projects&obj=project%3Aalgorithm_practice&ptab=content", restorationKey: "note-0" }}
     toolbar={<><label htmlFor="note-search">搜索</label><input id="note-search" /></>}
     secondary={<div style={{ height: "100%", overflow: "auto" }}><AccessibleIndex items={manyItems} selectedId="note-0" /></div>}
-    primary={<article style={{ maxWidth: "var(--oc-reader-measure)", padding: "var(--oc-page-gutter)" }}><h1>笔记 0001</h1><p>读者宽度保持稳定，长文本不会把索引和详情挤出工作面。</p></article>}
+    primary={<article style={{ maxWidth: "var(--oc-reader-measure)", padding: "var(--oc-page-gutter)" }}><h1>资料 0001</h1><p>读者宽度保持稳定，长文本不会把索引和详情挤出工作面。</p></article>}
   /></div>,
 };
 

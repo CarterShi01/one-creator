@@ -80,13 +80,6 @@ BUSINESS_DOMAINS = (
         "team/ops/inspect/list-hands",
     ),
     BusinessDomainSpec(
-        "notebook",
-        "Notebook",
-        "Own the OC-facing contract for external Markdown and Git knowledge.",
-        "Notebook paths are stable refs while content authority remains in the external knowledge provider.",
-        "notebook/search",
-    ),
-    BusinessDomainSpec(
         "account",
         "Account",
         "Own platform accounts, session epoch, and admission credentials.",

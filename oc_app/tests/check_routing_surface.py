@@ -16,7 +16,7 @@ from oc_app.app import app
 
 ROOT_REFS = (
     "project", "project-intent", "reconciliation", "work", "hands",
-    "infrastructure", "team", "information", "message", "notebook",
+    "infrastructure", "team", "information", "message",
     "account", "resident", "schedule", "audit", "oc",
 )
 
@@ -27,11 +27,10 @@ ROUTING_DESCRIPTIONS = {
     "infrastructure": "读取机器身份、平台、信任和恢复声明；实时主机属于执行端。",
     "information": "接收、丰富、分流和投递连接器事件；不存储文档。",
     "message": "读取并处理当前主体的持久收件箱。",
-    "notebook": "管理与项目资源相互独立的 Obsidian Vault 笔记。",
     "resident": "管理持久 Agent 提供的无人值守工作和外部服务连接。",
 }
 
-EXPECTED_COUNTS = {"role": 79, "skill": 62, "tool": 333}
+EXPECTED_COUNTS = {"role": 78, "skill": 65, "tool": 328}
 RETIRED_PASSWORD_TOOLS = frozenset({
     "account/authenticate-account",
     "account/invite-account",
@@ -40,7 +39,7 @@ RETIRED_PASSWORD_TOOLS = frozenset({
 })
 ROOT_TITLES_ZH = (
     "项目", "项目意图", "知识同步", "工作", "执行端", "基础设施",
-    "团队", "信息", "消息", "笔记", "账户", "常驻能力", "计划任务",
+    "团队", "信息", "消息", "账户", "常驻能力", "计划任务",
     "审计", "OC 命令",
 )
 FIXTURE = Path(__file__).with_name("fixtures") / "routing_cases.v1.json"

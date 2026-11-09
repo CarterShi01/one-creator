@@ -15,8 +15,9 @@ class VerificationTests(unittest.TestCase):
     def test_full_manifest_retains_old_suites_without_nested_batches(self):
         cases = runner.cases()
         # Project Resource now owns the former Desk/Context content paths; the
-        # three retired compatibility checks must not remain in the manifest.
-        self.assertEqual(len([v for v in cases.values() if "file-business" in v]), 7)
+        # three retired compatibility checks must not remain in the manifest,
+        # and the three Notebook checks left with Notebook (ADR 0151).
+        self.assertEqual(len([v for v in cases.values() if "file-business" in v]), 4)
         # Hermes-owned Team runtime/profile checks left the Core acceptance
         # manifest; the remaining 15 cases cover OC Team facts and usage only.
         self.assertEqual(len([v for v in cases.values() if "TeamUsage" in v]), 15)

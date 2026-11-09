@@ -86,7 +86,7 @@ class FinalRecoveryTests(unittest.TestCase):
 
     def test_job_unit_recipe_entry_and_keyref_binding(self):
         run = self.captured()
-        for field, value in (('job_id', 'notebook-dr'), ('unit', 'other-unit'),
+        for field, value in (('job_id', 'other-job'), ('unit', 'other-unit'),
                              ('recipe_sha256', 'a'*64), ('owner_entry_sha256', 'a'*64)):
             altered = copy.deepcopy(run)
             altered['jobs'][0][field] = value

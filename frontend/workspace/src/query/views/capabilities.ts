@@ -23,8 +23,6 @@ export const L0_CAPABILITIES = [
   { id: "declaration.upsert", effect: "write" },
   { id: "task.create", effect: "write" },
   { id: "infra.manage", effect: "write" },
-  { id: "recall.notebook", effect: "read" },
-  { id: "notebook.capture", effect: "write" },
 ] as const satisfies readonly CapabilityDescriptor[];
 
 export const CAPABILITY_IDS: ReadonlySet<string> = new Set(

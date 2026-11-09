@@ -262,7 +262,7 @@ class FileStore:
     """Cold directory capability. Paths are relative; no automatic root discovery.
 
     expected_etag is sha256:<hex>; None means unconditional. create_only is
-    explicit. expected_mtime_ns preserves native Notebook's existing token.
+    explicit. expected_mtime_ns preserves a native caller's existing token.
     A lock_root can cover subtrees; it must lexically contain this root, and
     every component is subsequently opened NOFOLLOW. It grants no Desk policy.
     """

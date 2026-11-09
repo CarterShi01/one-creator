@@ -36,7 +36,6 @@ export const navigationBranches: readonly NavigationBranch[] = [
       { id: "team-governance", label: "治理", href: "/cockpit?v=map&kind=team&team_area=governance" },
       { id: "team-learning", label: "能力优化", href: "/cockpit?v=map&kind=team&team_area=learning" },
     ] },
-    { id: "notebook", label: "笔记", href: "/cockpit?v=notebook&notebook=source", component: "projects" },
     { id: "architecture", label: "架构", href: "/cockpit?v=map&kind=architecture", component: "projects" },
   ] },
   { id: "system", label: "系统", href: "/cockpit?v=onboarding&connection_view=programs", icon: "system", children: [
@@ -81,13 +80,13 @@ export function componentForSurface(surfaceId: string): HomeComponentId {
   if (surfaceId === "today.attention" || surfaceId === "chat.conversation" || surfaceId.startsWith("agent.")) return "work";
   if (surfaceId.startsWith("space.team.")) return "expert_teams";
   if (surfaceId === "space.projects.index" || surfaceId.startsWith("space.project.")
-      || surfaceId === "notebook" || surfaceId === "space.architecture") return "projects";
+      || surfaceId === "space.architecture") return "projects";
   return "core";
 }
 
 export function activeDomain(route: RouteSnapshot): DomainId {
   if (!route.params.v) return "today";
-  if (route.params.v === "map" || route.params.v === "notebook") return "space";
+  if (route.params.v === "map") return "space";
   if (route.params.v === "onboarding") return "system";
   if (route.params.v === "chat" || route.params.v === "agent") return route.params.v;
   return "today";
@@ -97,7 +96,6 @@ export function navigationNodeIsCurrent(item: NavigationNode, currentSurfaceId: 
   if (item.children?.some((child) => navigationNodeIsCurrent(child, currentSurfaceId))) return true;
   const target = resolveSurface(item.href).surfaceId;
   if (target === currentSurfaceId) return true;
-  if (item.id === "notebook" && currentSurfaceId === "notebook") return true;
   if (item.id === "team-roles" && currentSurfaceId === "space.team.object") return true;
   if (item.id === "agent-automation" && currentSurfaceId.startsWith("agent.automation.")) return true;
   return item.id === "projects" && currentSurfaceId.startsWith("space.project.");

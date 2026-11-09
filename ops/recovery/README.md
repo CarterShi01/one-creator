@@ -16,8 +16,6 @@
 [cli.py](cli.py) 是手工隔离入口；`--help` 可执行。
 [orchestrator.py](orchestrator.py) 仅从 [core 声明](../environments/core.yaml) 的 units 与现有 required projects 选择
 代码白名单中的 [OC recipe](../../storage/storage-ops/recovery.json) 与
-[Kanboard Work recipe](../../storage/providers/kanboard/recovery.json)、
-[Notebook recipe](../../oc_app/modules/notebook/operations/recovery.json)，以及
 [OpenViking recipe](../../storage/providers/openviking/recovery.json)。没有扫描目录执行任意脚本、
 动态 plugin、第二份 service catalog 或 provider 私有 DB 接口。
 Omnigent 只公开引用其 owner wrapper，manual/partial（PG dump/artifacts 不等于完整恢复）；
@@ -99,7 +97,7 @@ state root 必须预先人工创建于源码 checkout 外、mode 0700，不能�
 ```
 
 sources 沿用 [OC 本地 backup 合同](../../docs/evidence/oc-owned-storage-recovery-2026-09-10.md)，
-不从 Catalog/P0 推断实际数据位置。Notebook 配置 job ID 为 `notebook-dr`，只准 tree resource，
+不从 Catalog/P0 推断实际数据位置。Notebook 已退出产品，不再有 `notebook-dr` job 或 `notebook-tree` handler；以下 tree resource 规则适用于其他原生树，
 必须显式包括原生正文/元数据；其 sources 与 OC 重复选同一物理树时，仍共用物理锁。
 key file 由用户以安全方式提供（0600，非空）；GPG 的 passphrase-file 读取第一个换行前的口令，
 请提供足够随机强度的一行口令，不能复用短密码。回执只记 `key_ref`，不记内容或 key 路径。
@@ -229,7 +227,7 @@ publication 和解密 key_ref 不变。新目标仍须不同于源 endpoint、�
 Ops 回执记录 `restore_destination_sha256` / `destination_approval_sha256`，owner 标记记录
 `destination_sha256` / `destination_approval_sha256`，不披露原始目标定位或凭据。
 不自动启用生产，不覆盖失败后的部分目标，不绕过现有版本/配置的独立 compatibility gate。
-旧 `oc-owned` / `notebook-tree` 不接受这些参数；不指定时原默认恢复合同不变。
+旧 `oc-owned` 不接受这些参数；不指定时原默认恢复合同不变。
 
 ### 互斥和生产边界
 
@@ -311,7 +309,7 @@ Git 不管理 secret value、OAuth/session、TLS 私钥、真实数据库和个�
 1. 根目录 `.env` 可恢复，且 `python3 ops/deploy/oc.py readiness` 只报告变量齐备、不输出变量值；
 2. 若启用 DERP/Tailscale/OAuth/Lark 等 feature，相应证书、身份目录和 token 有独立备份；
 3. 外部 Agent 需要延续身份时，其 owner-local Home 有独立备份；若允许重新登录，可以不保留旧登录态；
-4. `OC_STORAGE_ROOT`、`OC_NOTEBOOK_DIR`、`HANDS_WORKSPACE` 的去留已经人工决定。
+4. `OC_STORAGE_ROOT`、`HANDS_WORKSPACE` 以及旧主机上遗留的 `OC_NOTEBOOK_DIR` 的去留已经人工决定。
 
 环境和 Compose 中新增恢复必需项时，应更新 `ops/environments/core.yaml` 或 owner fragment，让 readiness
 自动发现；不要在本文复制第二份变量表。

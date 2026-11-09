@@ -53,7 +53,7 @@ test("Team cross-role work unfolds in recursive A0 and the selected Role owns on
   await page.goto("/cockpit?v=map&kind=projects");
   const navigation = page.getByRole("navigation", { name: "业务导航" });
   await expect(navigation.getByRole("link", { name: /项目/ })).toHaveAttribute("aria-current", "page");
-  await expect(navigation.locator('.oc-application-navigation__sections[data-depth="1"] > li > .oc-application-navigation__section-row > a')).toHaveText(["项目", "团队", "笔记", "架构"]);
+  await expect(navigation.locator('.oc-application-navigation__sections[data-depth="1"] > li > .oc-application-navigation__section-row > a')).toHaveText(["项目", "团队", "架构"]);
   await expect(navigation.locator(".oc-application-navigation__sections small")).toHaveCount(0);
   await navigation.getByRole("link", { name: /团队/ }).click();
 
@@ -76,11 +76,11 @@ test("Team cross-role work unfolds in recursive A0 and the selected Role owns on
   await capture(page, "team-desktop");
 });
 
-test("Space keeps Project, Team, Notebook and Architecture while Work lives inside Project", async ({ page }) => {
+test("Space keeps Project, Team and Architecture while Work lives inside Project", async ({ page }) => {
   test.slow();
   const navigation = page.getByRole("navigation", { name: "业务导航" });
   await page.goto("/cockpit?v=map&kind=projects&obj=project%3Aalgorithm_practice&ptab=work");
-  await expect(navigation.locator('.oc-application-navigation__sections[data-depth="1"] > li > .oc-application-navigation__section-row > a')).toHaveText(["项目", "团队", "笔记", "架构"]);
+  await expect(navigation.locator('.oc-application-navigation__sections[data-depth="1"] > li > .oc-application-navigation__section-row > a')).toHaveText(["项目", "团队", "架构"]);
   const taskTabs = page.getByRole("navigation", { name: "工作视图" });
   await expect(taskTabs.getByRole("link")).toHaveText(["看板", "执行 DAG", "自动化"]);
   await expect(taskTabs.getByRole("link", { name: "看板" })).toHaveAttribute("aria-current", "page");
@@ -100,10 +100,7 @@ test("Space keeps Project, Team, Notebook and Architecture while Work lives insi
   await expect(page).toHaveURL(/work_view=dag&task=305/);
   await page.getByRole("navigation", { name: "工作视图" }).getByRole("link", { name: "看板" }).click();
   await expect(page).toHaveURL(/kind=projects&obj=project%3Aalgorithm_practice&ptab=work&task=305/);
-  await page.goto("/cockpit?v=notebook&notebook=source");
-  await expect(navigation.getByRole("link", { name: "笔记", exact: true })).toHaveAttribute("aria-current", "page");
-  await expect(page.getByRole("heading", { level: 1, name: "笔记", exact: true })).toBeVisible();
-  await expect(page.getByRole("navigation", { name: "笔记三级导航" })).toHaveCount(0);
+  await expect(navigation.getByRole("link", { name: "笔记", exact: true })).toHaveCount(0);
   await page.goto("/cockpit?v=map&kind=architecture");
   await expect(navigation.getByRole("link", { name: "架构" })).toHaveAttribute("aria-current", "page");
   await expect(navigation.getByRole("link", { name: "基础设施" })).toHaveCount(0);

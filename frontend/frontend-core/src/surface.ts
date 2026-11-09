@@ -40,7 +40,6 @@ const surfaces = [
   ["space.team.learning", "F5-dense-operations", ["v", "kind", "team_area"]],
   ["space.team.object", "F2-object-workspace", ["v", "kind", "obj"]],
   ["space.architecture", "F4-hierarchy-browser", ["v", "kind", "role_surface", "role_ref"]],
-  ["notebook", "F3-index-reader", ["v", "notebook", "note"]],
   ["system.connections", "F10-settings-admission", ["v", "system", "connection_view"]],
   ["system.integrations", "F4-hierarchy-browser", ["v", "system", "capability"]],
   ["system.health", "F5-dense-operations", ["v", "system", "health_view", "source"]],
@@ -100,7 +99,6 @@ function surfaceId(route: RouteSnapshot): string {
     if (p.agent_view === "execution") return "agent.execution";
     return "agent.runtime";
   }
-  if (p.v === "notebook") return "notebook";
   if (p.v === "onboarding") {
     if (p.system === "health") return "system.health";
     if (p.system === "infra") return "system.infrastructure";
@@ -148,7 +146,7 @@ export function resolveSurface(input: string | URL, capabilities: PlatformCapabi
   if (!definition) throw new Error(`Surface manifest is missing ${id}`);
   const context = (["v", "agent_view", "automation_view", "kind", "obj", "ptab", "team_area", "team_node", "team_view", "system", "knowledge"] as const)
     .flatMap((key) => route.params[key] ? [{ key, value: route.params[key] }] : []);
-  const detailKey = (["session", "agent", "run", "binding", "project", "job", "task", "intent", "doc", "promotion", "note", "desk_path", "role_ref", "runtime_resource", "capability", "team_item", "obj"] as const)
+  const detailKey = (["session", "agent", "run", "binding", "project", "job", "task", "intent", "doc", "promotion", "desk_path", "role_ref", "runtime_resource", "capability", "team_item", "obj"] as const)
     .find((key) => route.params[key]);
   const detail = detailKey ? { kind: detailKey, value: route.params[detailKey]! } : undefined;
   const support = id === "agent.execution" && capabilities.embeddedWorkbench === false ? "unavailable" : definition.support;

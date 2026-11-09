@@ -63,8 +63,8 @@ def seed(root: Path) -> None:
         mode="fresh",
         source_digest="system-e2e-fixture",
     )
-    # Managed content uses the HTTP Store; Notebook initializes its independent
-    # native FileStore below. Project resolve-only discovery needs no file gate.
+    # Managed content uses the HTTP Store. Project resolve-only discovery needs
+    # no file gate.
     initialize_empty(dataset='account',factory=runtime.relational)
     initialize_empty(dataset='team',factory=runtime.relational)
     initialize_empty(dataset='usage',factory=runtime.relational)
@@ -342,17 +342,6 @@ def seed(root: Path) -> None:
         },
         now=timestamp,
     ))
-
-    # Notebook is an external human-owned authority. Seed one pre-existing
-    # source note so the Persona can prove index -> on-demand body -> reload.
-    notebook = resolved / "notebook"
-    (notebook / "e2e").mkdir(parents=True, exist_ok=True)
-    (notebook / "e2e" / "founder-review-path.md").write_text(
-        "# Founder Review Path\n\n只在 Cockpit Next 中复核自动 Journey 留下的可见业务结果。\n",
-        encoding="utf-8",
-    )
-    from storage import FileStore
-    FileStore(notebook).initialize()
 
     # A pending, concrete Team Draft is the review Journey's prerequisite.
     # The browser owns the consequential action: explicit confirmation and the

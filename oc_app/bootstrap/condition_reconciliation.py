@@ -7,9 +7,6 @@ from ..modules.account.adapters.sql_store import AccountStore
 from ..modules.message import (
     BoundMessageSink, MessageActor, MessageApplication, ObjectDbMessageRepository,
 )
-from ..modules.notebook.adapters import MarkdownGitNotebook
-from ..modules.notebook.application import NotebookApplication
-from ..modules.notebook.messages import NotebookMessages
 from ..modules.operations.learning_messages import (
     LearningObservabilityMessages,
 )
@@ -43,13 +40,4 @@ def reconcile_learning_observability(*, stale: bool, observed_at: str,
     ).reconcile(stale=stale, observed_at=observed_at)
 
 
-def reconcile_notebook_metadata(*, observed_at: str, storage_catalog=None, sql_runtime=None) -> dict:
-    clock = lambda: observed_at
-    metadata = NotebookApplication(MarkdownGitNotebook()).list_metadata(limit=10_000)
-    return NotebookMessages(
-          _sink("notebook.metadata", "condition-reconciler", clock,
-              storage_catalog=storage_catalog, sql_runtime=sql_runtime),
-    ).reconcile(metadata, observed_at=observed_at)
-
-
-__all__ = ["reconcile_learning_observability", "reconcile_notebook_metadata"]
+__all__ = ["reconcile_learning_observability"]

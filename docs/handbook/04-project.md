@@ -66,5 +66,5 @@ Project 使用三组固定页面和二级视图：
 ## 下一步
 
 - **推荐**：进入[选择正确的使用方式](05-choose-a-work-mode.md)。
-- 要整理材料：进入[信息、Project Resource 与 Notebook](11-information-and-knowledge.md)。
+- 要整理材料：进入[信息与 Project Resource](11-information-and-knowledge.md)。
 - 需要后台执行：进入[自动执行](09-automatic-work.md)。

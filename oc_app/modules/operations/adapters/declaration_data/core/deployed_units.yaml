@@ -21,7 +21,7 @@
 #   account     账号/凭证/额度
 # domain(仅 category: mechanism 填,前期写死封闭集,不做可配置):
 #   scheduling         调度·编排(cron 引擎/workflow/housekeeping)
-#   knowledge-storage  知识·存储(notebook/kanban/memory/records)
+#   knowledge-storage  知识·存储(memory/records)
 #   io-access          接入·IO(社交类/信息类/relay)
 #   routing            路由·调用(模型路由)
 #   runtime-substrate  运行时基底(brain 核心运行时/宿主容器引擎——其余机制隐式坐落其上)
@@ -68,26 +68,6 @@ deployed_units:
     critical: true
     doctor: { check: "cmd:docker info" }
     recovery: { how: "宿主装 docker + 用户入 docker 组", data: none }
-  - name: host-cron-notebook-backup
-    owner_ref: operations/deployment
-    layer: host
-    area: notebook
-    category: mechanism
-    domain: scheduling
-    declared_in: ops/deploy/reconcile_host_cron.py
-    critical: false
-    doctor: { check: "host-cron:notebook-backup.sh" }
-    recovery: { how: "python3 ops/deploy/reconcile_host_cron.py --env-file .env", data: "同步机制由 Notebook Module 提供" }
-  - name: notebook-git-sync
-    owner_ref: oc-app/notebook
-    layer: host
-    area: notebook
-    category: mechanism
-    domain: knowledge-storage
-    declared_in: oc_app/modules/notebook/operations/notebook-backup.sh
-    critical: false
-    doctor: { check: declared }
-    recovery: { how: "由 ops 注册 host cron；也可带 OC_NOTEBOOK_DIR 手动运行", data: "oc-notebook-bus + OC_NOTEBOOK_DIR" }
   - name: host-cron-doctor
     owner_ref: operations/system-health
     layer: host
@@ -155,16 +135,6 @@ deployed_units:
     critical: true
     doctor: { check: "container:oc-app" }
     recovery: { how: "ops/deploy/up.sh --image one-creator/oc-app:0119", data: "Storage 业务真相 + OC App 源码" }
-  - name: silverbullet
-    owner_ref: oc_app/modules/notebook/providers/silverbullet
-    layer: compose
-    area: notebook
-    category: mechanism
-    domain: knowledge-storage
-    declared_in: ops/compose/stack.yml
-    critical: false
-    doctor: { check: "container:oc-silverbullet" }
-    recovery: { how: "ops/deploy/up.sh --image ghcr.io/silverbulletmd/silverbullet@sha256:c5f99879153d9e89025b2a9d6b76a0927935bd71c06d66f3a7ad60fc77621c6d", data: "notebook(独立 git repo)" }
   - name: lark-mcp
     owner_ref: substrate/tool_access/providers/lark-mcp
     layer: compose
@@ -349,18 +319,6 @@ deployed_units:
     critical: true
     doctor: { check: "storage:cutover", timeout_s: 30 }
     recovery: { how: "按 Storage 空机恢复顺序：Git clone → DB import → Desk/provider snapshot", data: "Git + Desk snapshot + provider snapshot" }
-  - name: notebook
-    owner_ref: storage/durable-workspaces
-    layer: data-store
-    area: knowledge
-    category: mechanism
-    domain: knowledge-storage
-    # Notebook 内容权威由部署时 OC_NOTEBOOK_DIR 指向的外部 Git 仓库承担；
-    # 仓内只声明协议与运维入口，不把样例内容伪装成运行时 authority。
-    declared_in: oc_app/modules/notebook/providers/silverbullet/runtime.yaml
-    critical: false
-    doctor: { check: declared }
-    recovery: { how: "按 Notebook Authority 的 Vault backup/restore runbook 恢复", data: "git 备份 ✓" }
   # Project Resources use one OpenViking content tree per Project.
   - name: project-resource-space
     owner_ref: storage/durable-workspaces

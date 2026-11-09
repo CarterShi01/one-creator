@@ -80,9 +80,11 @@ def _structure() -> None:
     human_routes = {(route.method, route.path) for route in HUMAN_ROUTES}
     # 162 + the three Team draft-graph routes (review/dispatch/status)
     # + the explicit Task Profile upgrade (C6)
-    # + reading and changing the access address of this OC.
-    assert len(HUMAN_ROUTES) == 168
-    assert len(human_routes) == 168
+    # + reading and changing the access address of this OC,
+    # - the three Notebook routes (ADR 0151).
+    assert len(HUMAN_ROUTES) == 165
+    assert len(human_routes) == 165
+    assert not any(path.startswith("/v1/notebook") for _, path in human_routes)
     assert {("GET", "/v1/system/address"), ("POST", "/v1/system/address")} <= human_routes
     assert {("POST", "/v1/team/draft-graph/review"), ("POST", "/v1/team/draft-graph/dispatch"),
             ("GET", "/v1/team/draft-graph/status"),

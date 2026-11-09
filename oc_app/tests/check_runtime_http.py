@@ -151,11 +151,11 @@ def check() -> None:
                     "subject": "founder", "scopes": ["oc:founder", "oc:mcp"],
                     "claims": {"credential_kind": "hand"},
                 },
-                "notebook-token": {
-                    "subject": "external-notebook-agent", "scopes": ["oc:mcp"],
+                "message-token": {
+                    "subject": "external-message-agent", "scopes": ["oc:mcp"],
                     "claims": {
                         "credential_kind": "hand",
-                        "contexture_select": ["notebook"],
+                        "contexture_select": ["message"],
                     },
                 },
             }),
@@ -192,8 +192,8 @@ def check() -> None:
             roots, refused = asyncio.run(_selected(url, "founder-token", "team", project_ref))
             assert "team" in roots and "project" not in roots, roots
             assert refused
-            roots, sibling_refused = asyncio.run(_selected(url, "notebook-token", "notebook,team", architect_ref))
-            assert "notebook" in roots and "team" not in roots, roots
+            roots, sibling_refused = asyncio.run(_selected(url, "message-token", "message,team", architect_ref))
+            assert "message" in roots and "team" not in roots, roots
             assert sibling_refused
         finally:
             process.terminate()

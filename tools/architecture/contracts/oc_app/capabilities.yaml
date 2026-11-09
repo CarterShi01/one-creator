@@ -3,7 +3,7 @@ as_of: 2026-11-06
 compiled_baseline:
   git_sha: 627ea899+hermes-core-exit
   command: uv run contexture inspect --all --json
-  expected_tool_count: 333
+  expected_tool_count: 328
 derivation:
   id: "tool://<current_ref>"
   current_ref/route: "each tools[].ref; host routes are enumerated separately"
@@ -133,14 +133,6 @@ tools:
   - {ref: message/list-messages, read_only: true}
   - {ref: message/mark-message-read, read_only: false}
   - {ref: message/snooze-message, read_only: false}
-  - {ref: notebook/capture, read_only: false}
-  - {ref: notebook/create, read_only: false}
-  - {ref: notebook/delete, read_only: false}
-  - {ref: notebook/edit, read_only: false}
-  - {ref: notebook/list-metadata, read_only: true}
-  - {ref: notebook/move, read_only: false}
-  - {ref: notebook/read, read_only: true}
-  - {ref: notebook/search, read_only: true}
   - {ref: reconciliation/decide-reconciliation, read_only: false}
   - {ref: reconciliation/get-reconciliation, read_only: true}
   - {ref: reconciliation/list-sources, read_only: true}
@@ -287,10 +279,13 @@ tools:
   - {ref: team/ops/discover/search-capabilities, read_only: false}
   - {ref: team/ops/govern/create-draft, read_only: false}
   - {ref: team/ops/govern/decide-draft, read_only: false}
+  - {ref: team/ops/govern/dispatch-draft-graph, read_only: false}
+  - {ref: team/ops/govern/draft-graph-status, read_only: true}
   - {ref: team/ops/govern/get-draft, read_only: true}
   - {ref: team/ops/govern/list-drafts, read_only: true}
   - {ref: team/ops/govern/promote-capability, read_only: false}
   - {ref: team/ops/govern/promote-run, read_only: false}
+  - {ref: team/ops/govern/review-draft-graph, read_only: false}
   - {ref: team/ops/inspect/get-role, read_only: true}
   - {ref: team/ops/inspect/list-hands, read_only: true}
   - {ref: team/ops/inspect/list-resources, read_only: true}

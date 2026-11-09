@@ -19,14 +19,14 @@ def main() -> int:
     with tempfile.TemporaryDirectory(prefix="oc-host-cron-", dir="/tmp") as raw:
         env_file = Path(raw) / ".env"
         env_file.write_text(
-            "OC_STORAGE_ROOT=/srv/oc/storage\n"
-            "OC_NOTEBOOK_DIR=/srv/oc/notebook\n",
+            "OC_STORAGE_ROOT=/srv/oc/storage\n",
             encoding="utf-8",
         )
         current = "\n".join((
             "PATH=/usr/bin:/bin",
             "7 * * * * /srv/unrelated-job",
             "*/15 * * * * /old/notebook-backup.sh",
+            "5 * * * * docker exec oc-app python3 -m oc_app.hosts.workers.message_conditions",
             reconcile_host_cron.BEGIN,
             "0 * * * * /old/ops/observe/doctor.py",
             reconcile_host_cron.END,
@@ -35,20 +35,21 @@ def main() -> int:
         desired = reconcile_host_cron.reconcile_text(current, env_file)
 
         assert "7 * * * * /srv/unrelated-job" in desired
-        assert "/old/notebook-backup.sh" not in desired
+        # Notebook is no longer a product module: an upgrade strips its old lines.
+        assert "notebook-backup.sh" not in desired
+        assert "OC_NOTEBOOK_DIR" not in desired
+        assert "message_conditions" not in desired
         assert desired.count(reconcile_host_cron.BEGIN) == 1
         assert desired.count(reconcile_host_cron.END) == 1
-        assert "OC_NOTEBOOK_DIR=/srv/oc/notebook" in desired
-        assert "/oc_app/modules/notebook/operations/notebook-backup.sh" in desired
         assert reconcile_host_cron.reconcile_text(desired, env_file) == desired
 
-        env_file.write_text("OC_STORAGE_ROOT=/srv/oc/storage\n", encoding="utf-8")
+        env_file.write_text("OC_STORAGE_ROOT=relative\n", encoding="utf-8")
         try:
             reconcile_host_cron.managed_block(env_file)
         except RuntimeError as error:
-            assert "OC_NOTEBOOK_DIR" in str(error)
+            assert "OC_STORAGE_ROOT" in str(error)
         else:
-            raise AssertionError("missing OC_NOTEBOOK_DIR was accepted")
+            raise AssertionError("relative OC_STORAGE_ROOT was accepted")
 
     print("PASS host cron registration contract")
     return 0

@@ -13,8 +13,6 @@ export { messageApi } from "./message.api";
 export { messageQueries } from "./message.queries";
 export { informationApi } from "./information.api";
 export { informationQueries } from "./information.queries";
-export { notebookApi } from "./knowledge.api";
-export { notebookQueries } from "./knowledge.queries";
 export { systemApi } from "./system.api";
 export { systemQueries } from "./system.queries";
 export type { AccountMember, HandRecord, MembersPage, MyAccess, ProjectMembership, ProjectRole, TenantRole } from "./system.api";

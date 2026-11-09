@@ -15,7 +15,7 @@ from oc_app.app import app
 
 async def check() -> None:
     expected = {
-        "audit", "infrastructure", "notebook",
+        "audit", "infrastructure",
         "project", "project-intent", "reconciliation", "team", "work", "hands",
         "account", "resident", "schedule", "information", "message", "oc",
     }
@@ -88,8 +88,6 @@ async def check() -> None:
         "hands/host-links", "hands/link-host",
         "infrastructure/machines/list", "infrastructure/machines/get",
         "infrastructure/machines/validate",
-        "notebook/list-metadata", "notebook/search", "notebook/read", "notebook/capture",
-        "notebook/create", "notebook/edit", "notebook/move", "notebook/delete",
         "audit/append",
         "account/get-my-account", "account/account-session-epoch", "account/my-projects",
         "account/get-account-permissions", "account/permission-catalog", "account/set-account-permissions",

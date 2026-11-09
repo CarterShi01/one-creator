@@ -2,7 +2,6 @@ import type {
   AutomationPage,
   CockpitOverview,
   CreateOptions,
-  NotebookPage,
   ResourcePage,
   SourceObservation,
   SpacePage,
@@ -67,16 +66,6 @@ export function automationPageOf(value: AuthorityReadSet): AutomationPage {
       state: jobs === null ? "unavailable" : jobs.length ? "ok" : "empty",
       fetched_at: value.observed_at,
     },
-  });
-}
-
-export function notebookPageOf(value: AuthorityReadSet): NotebookPage {
-  const notebook = Array.isArray(value.learning?.notebook) ? value.learning.notebook : null;
-  return redactPage({
-    observed_at: value.observed_at,
-    notebook,
-    sources: Object.fromEntries(Object.entries(observations(value)).filter(([name]) =>
-      name === "notebook")),
   });
 }
 

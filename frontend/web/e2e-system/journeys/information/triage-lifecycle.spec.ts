@@ -4,7 +4,7 @@ import { journey } from "../../support/metadata";
 import { enter, mode } from "../../support/persona";
 
 test("J06 Founder 复核 Information owner、未接入处理器与知识读取沉淀", journey({
-  id: "J06", area: "information", risk: "high", cases: ["C050", "C051", "C052", "C053", "C054", "C055"], smoke: true,
+  id: "J06", area: "information", risk: "high", cases: ["C050", "C051", "C053", "C055"], smoke: true,
 }), async ({ page }, testInfo) => {
   test.setTimeout(600_000);
   const timeline: JourneyCheckpoint[] = [];
@@ -113,61 +113,10 @@ test("J06 Founder 复核 Information owner、未接入处理器与知识读取�
       });
     });
 
-    await test.step("C052 在 Cockpit Next 快速记录并立即读回 Notebook 原文", async () => {
-      await page.goto("/?v=notebook&notebook=source");
-      await expect(page.getByRole("heading", { level: 1, name: "笔记", exact: true })).toBeVisible();
-      await page.getByRole("button", { name: "＋ 快速记下" }).click();
-      await expect(page.getByRole("heading", { level: 2, name: "快速记下" })).toBeVisible();
-      await page.getByLabel("标题").fill("System E2E 即时记录");
-      await page.getByLabel("正文").fill("Founder 在 Cockpit Next 中记录一条可追溯的真实 Notebook 正文。");
-      const captured = page.waitForResponse((response) => response.request().method() === "POST"
-        && new URL(response.url()).pathname === "/v1/notebook/captures");
-      await page.getByRole("button", { name: "写入 Notebook" }).click();
-      const response = await captured;
-      expect(response.status()).toBe(201);
-      const payload = await response.json() as { path?: string; ref?: string; note_kind?: string };
-      const relpath = String(payload.path ?? "");
-      expect(payload).toMatchObject({ note_kind: "fleeting", ref: `notebook://${relpath}` });
-      expect(relpath).toMatch(/^inbox\/.+-fleeting\.md$/);
-      await expect(page).toHaveURL(new RegExp(`note=${encodeURIComponent(relpath)}`));
-      const reader = page.locator("article").filter({ hasText: `notebook://${relpath}` });
-      await expect(reader).toContainText("System E2E 即时记录");
-      await expect(reader).toContainText("Founder 在 Cockpit Next 中记录一条可追溯的真实 Notebook 正文。");
-      await page.reload();
-      await expect(page.locator("article").filter({ hasText: `notebook://${relpath}` })).toContainText("System E2E 即时记录");
-      await checkpoint(page, testInfo, timeline, {
-        case_id: "C052", step: "notebook-captured-and-read", visible: "快速记录写入后直接打开 Authority 原文，刷新仍保持同一路径与正文",
-        authority: { note_kind: "fleeting", ref: payload.ref, path_generated_by_server: true, persisted: true }, founder_review: "快速记录是否足够轻，写入后的落点、原文和归属是否立即明确",
-      });
-    });
-
-    await test.step("C054 从 Notebook 索引按需读取人的原始笔记", async () => {
-      await page.goto("/?v=notebook&notebook=source");
-      await expect(page.getByRole("heading", { level: 1, name: "笔记", exact: true })).toBeVisible();
-      await page.getByRole("searchbox", { name: "查找人的笔记" }).fill("founder-review-path");
-      const note = page.getByRole("treeitem", { name: /founder-review-path\.md/ });
-      await expect(note).toBeVisible();
-      await note.click();
-      const reader = page.locator("article").filter({
-        has: page.getByRole("heading", { level: 2, name: "founder-review-path.md" }),
-      });
-      await expect(reader).toContainText("只在 Cockpit Next 中复核自动 Journey 留下的可见业务结果。");
-      await expect(reader).toContainText("notebook://e2e/founder-review-path.md");
-      await page.reload();
-      await expect(page.locator("article").filter({
-        has: page.getByRole("heading", { level: 2, name: "founder-review-path.md" }),
-      })).toContainText("只在 Cockpit Next 中复核自动 Journey 留下的可见业务结果。");
-      await checkpoint(page, testInfo, timeline, {
-        case_id: "C054", step: "notebook-source-read", visible: "人的 Notebook 先返回索引，选择后按需读取原文，并在整页刷新后恢复同一笔记",
-        authority: { ref: "notebook://e2e/founder-review-path.md", body: "on-demand", persisted: true }, founder_review: "原始笔记与 OC 长期记忆的归属差异是否明确，索引与正文阅读是否顺手",
-      });
-    });
-
     expect(transport.filter((item) => item.method === "POST"
       && item.path === "/v1/messages/msg_ec65b278915b2f4aa491222f/read" && item.status === 200)).toHaveLength(1);
     expect(transport.filter((item) => item.method === "POST" && item.path === "/v1/information/process")).toHaveLength(0);
     expect(transport.filter((item) => item.method === "GET" && item.path === "/v1/information/events" && item.status === 200).length).toBeGreaterThanOrEqual(2);
-    expect(transport.filter((item) => item.method === "POST" && item.path === "/v1/notebook/captures" && item.status === 201)).toHaveLength(1);
     // The promotion id now travels in the request body (checked on the response wait above).
     expect(transport.filter((item) => item.method === "POST"
       && item.path === "/v1/project-knowledge/decision" && item.status === 200)).toHaveLength(1);

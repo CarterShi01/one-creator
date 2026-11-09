@@ -26,7 +26,6 @@ services:
     - OC_OPENVIKING_ROOT_URI=${OC_OPENVIKING_ROOT_URI:?explicit OpenViking resource root required}
     - OC_OPENVIKING_COORDINATION_DIR=/var/lib/one-creator/storage/providers/openviking/coordination
     - OC_MESSAGE_RECIPIENT_REF=${OC_MESSAGE_RECIPIENT_REF:?explicit Message recipient principal required}
-    - OC_NOTEBOOK_DIR=/notebook
     - OC_APP_HOST=0.0.0.0
     - OC_APP_PORT=8932
     - OC_APP_TOKEN_VERIFIER=oc_app.bootstrap.authentication:EnvironmentTokenVerifier
@@ -78,7 +77,6 @@ services:
     - ./.gen:/one-creator/.gen:ro
     - ./vendor/contexture:/opt/contexture:ro
     - ${OC_STORAGE_ROOT:-./oc-storage}:/var/lib/one-creator/storage
-    - ${OC_NOTEBOOK_DIR:-../oc-notebook-vault}:/notebook
     ports:
     - ${OC_TS_IP:?OC_TS_IP must be set to the core Tailnet address}:8932:8932
     healthcheck:

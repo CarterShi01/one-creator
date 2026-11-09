@@ -369,27 +369,14 @@ class FilesTests(unittest.TestCase):
             self.files.write("legacy.txt", "中文\n".encode())
         self.assertEqual(self.files.read("legacy.txt")["data"], "中文\n".encode())
 
-    def test_context_etag_and_notebook_native_mtime(self):
+    def test_context_etag_and_symlink_refusal(self):
         from oc_app.platform.context_storage import ContextTree
-        from oc_app.modules.notebook.adapters import MarkdownGitNotebook
         context = ContextTree(self.root, ref_prefix="context://fixture")
         written = context.write("body.md", "old")
         self.assertEqual(written["etag"], hashlib.sha256(b"old").hexdigest())
-        notebook = MarkdownGitNotebook(str(self.root))
-        before = notebook.read("body.md")
-        notebook.edit("body.md", "old", "new", expected_mtime_ns=before["mtime_ns"])
-        with self.assertRaises(FileConflict):
-            notebook.edit("body.md", "new", "stale", expected_mtime_ns=before["mtime_ns"])
         link = self.root / "linked.md"
         link.symlink_to(self.root / "body.md")
-        with self.assertRaises(UnsafePath): notebook.edit("linked.md", "new", "bad")
         with self.assertRaises(UnsafePath): context.write("linked.md", "bad")
-        # Universal-newline shrinking must not make a truncated oversized read
-        # look small enough to overwrite and silently discard its unread tail.
-        oversized = b"unique\n" + b"\r\n" * 600_000
-        self.files.write("oversized.md", oversized)
-        with self.assertRaises(ValueError): notebook.edit("oversized.md", "unique", "changed")
-        self.assertEqual((self.root / "oversized.md").read_bytes(), oversized)
 
     def test_windows_capability_fails_closed(self):
         with mock.patch("storage.adapters.filesystem.require_safe_filesystem",
@@ -399,8 +386,7 @@ class FilesTests(unittest.TestCase):
 
     def test_retired_mechanics_and_bounded_listing(self):
         import ast
-        for relative in ("oc_app/platform/context_storage.py",
-                         "oc_app/modules/notebook/adapters/markdown_git.py"):
+        for relative in ("oc_app/platform/context_storage.py",):
             source = (REPO / relative).read_text()
             tree = ast.parse(source)
             calls = [ast.unparse(node.func) for node in ast.walk(tree) if isinstance(node, ast.Call)]

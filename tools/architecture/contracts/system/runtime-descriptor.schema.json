@@ -9,7 +9,7 @@
     "schema_version": {"const": 1},
     "id": {"type": "string", "pattern": "^[a-z][a-z0-9-]*$"},
     "status": {"enum": ["required", "optional"]},
-    "kind": {"enum": ["gateway", "inference", "execution", "tool", "notebook", "connector", "automation", "storage"]},
+    "kind": {"enum": ["gateway", "inference", "execution", "tool", "connector", "automation", "storage"]},
     "upstream": {"type": "string", "minLength": 3},
     "version": {"type": "string", "minLength": 1, "not": {"enum": ["latest", "main", "master", "head"]}},
     "image": {"type": "string", "minLength": 3},

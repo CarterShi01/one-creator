@@ -57,10 +57,6 @@ RUNTIME_PRESENTATION = PresentationCatalog(
                     title="消息",
                     description="读取并处理当前主体的持久收件箱。",
                 ),
-                "notebook": NodePresentation(
-                    title="笔记",
-                    description="管理与项目资源相互独立的 Obsidian Vault 笔记。",
-                ),
                 "account": NodePresentation(
                     title="账户",
                     description="管理账户、准入、权限和会话撤销。",
@@ -129,10 +125,6 @@ RUNTIME_PRESENTATION = PresentationCatalog(
                 "message": NodePresentation(
                     title="Messages",
                     description="Read and disposition this principal's durable Inbox.",
-                ),
-                "notebook": NodePresentation(
-                    title="Notebook",
-                    description="Manage Obsidian Vault notes independently from Project Resources.",
                 ),
                 "account": NodePresentation(
                     title="Accounts",

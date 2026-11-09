@@ -37,7 +37,7 @@ TEST_MODULES = (
     "check_message_command_http",
     "check_message_mcp",
     "check_message_migration",
-    "check_notebook_domain",
+    "check_message_notebook_retirement",
     "check_mobile_push",
     "check_operations_domain",
     "check_plan_access",

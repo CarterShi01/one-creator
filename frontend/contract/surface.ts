@@ -10,7 +10,6 @@ export const NAV_KEYS = [
   "projects",
   "team",
   "infra",
-  "notebook",
   "storage",
   "onboarding",
 ] as const;
@@ -20,19 +19,13 @@ export type GuideKey = "onboarding";
 
 /**
  * Another entry in the third section: what I've already figured out.
- * Notebook contains a primary conversational management surface and a peer
- * read-only raw-material browser.
  *
  * Same section as the guide entries, not folded into the domain keys, for
  * the exact same reason stated there: a domain badge answers only "how
- * many need you," and notebook never carries an exception — mixing it in
- * would corrupt what the badge means.
- *
- * The browser itself is read-only. Obsidian remains the primary direct editor;
- * External Agents write through the OC MCP Notebook Authority rather than a
- * public filesystem or rich editor.
+ * many need you," and these entries never carry an exception — mixing them
+ * in would corrupt what the badge means.
  */
-export type LoreKey = "notebook" | "storage";
+export type LoreKey = "storage";
 
 /**
  * The left column's first section: the human-agent boundary. Two

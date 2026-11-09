@@ -90,10 +90,10 @@ def main():
         unrelated.parent.mkdir(parents=True)
         unrelated.write_text('{"schema_version": 7, "generated_at": "fixture"}\n',
                              encoding="utf-8")
-        sibling = backups / "notebook/one"
+        sibling = backups / "other-owner/one"
         (sibling / "payload").mkdir(parents=True)
         (sibling / "snapshot.json").write_text(json.dumps({
-            "schema": 1, "channel": "notebook",
+            "schema": 1, "channel": "other-owner",
             "created_at": "2026-08-14T00:00:00Z", "entries": [],
         }) + "\n", encoding="utf-8")
 

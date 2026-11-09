@@ -46,7 +46,6 @@ RETIRED_NATIVE_SESSION_SOURCES = (
     "frontend/frontend-core/src/route.ts",
     "frontend/frontend-core/src/surface.ts",
     "frontend/web/public/sw.js",
-    "frontend/workspace/src/surfaces/knowledge/knowledge-surface.tsx",
     "frontend/frontend-core/src/surface.ts",
     "frontend/web/surfaces.yaml",
     "frontend/web/surfaces.yaml",
@@ -61,7 +60,6 @@ RETIRED_DIRECT_BINDING_SOURCES = (
     "frontend/web/src/app/shell/CockpitNextApplication.tsx",
     "frontend/workspace/src/surfaces/agent/provider-observation-surface.tsx",
     "frontend/workspace/src/surfaces/agent/provider-surface.tsx",
-    "frontend/workspace/src/surfaces/knowledge/knowledge-surface.tsx",
     "e2e/coverage-manifest.json",
 )
 

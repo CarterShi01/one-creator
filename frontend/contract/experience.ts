@@ -6,7 +6,6 @@ import type {
   TeamSummary,
 } from "./cockpit.js";
 import type { StorageHealthProjection } from "./authority-read.js";
-import type { NotebookIndexEntry } from "./notebook.js";
 
 /** One independently observed section of a composed experience response. */
 export interface SectionObservation {
@@ -56,12 +55,6 @@ export interface AutomationPage {
   jobs: CronJobProjection[] | null;
   scheduler: import("./authority-read.js").SchedulerProjection | null;
   source: SourceObservation;
-}
-
-export interface NotebookPage {
-  observed_at: string;
-  notebook: NotebookIndexEntry[] | null;
-  sources: Record<string, SourceObservation>;
 }
 
 export interface SystemPage {

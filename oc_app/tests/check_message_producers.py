@@ -3,7 +3,6 @@
 
 from __future__ import annotations
 
-from oc_app.modules.notebook.messages import NotebookMessages
 from oc_app.modules.operations.messages import OperationsMessages
 from oc_app.modules.operations.learning_messages import LearningObservabilityMessages
 
@@ -33,14 +32,6 @@ class Sink:
 
 def main() -> None:
     now = "2026-09-06T03:00:00Z"
-    notebook_sink = Sink("notebook.metadata")
-    notebook = NotebookMessages(notebook_sink)
-    entries = {"entries": [{"path": f"inbox/{i}.md", "body": "secret"} for i in range(5)]}
-    assert notebook.reconcile(entries, observed_at=now)["published"] == 1
-    assert notebook.reconcile(entries, observed_at=now)["published"] == 0
-    assert "secret" not in str(notebook_sink.rows)
-    assert notebook.reconcile({"entries": []}, observed_at=now)["resolved"] == 1
-
     operations_sink = Sink("operations.health")
     operations = OperationsMessages(operations_sink)
     resources = [{"name": "database", "recovery": {"how": "restart from runbook"}}]

@@ -253,6 +253,25 @@ DROP TABLE message_cutover_intent;
 """
 
 
+# Notebook left the product, and with it the only producer that could resolve
+# its inbox-backlog Messages.  Withdraw the open ones so they do not stay in
+# the inbox forever; resolved and withdrawn history is kept unchanged.
+MESSAGE_V2_RETIRE_NOTEBOOK_SQL = r"""
+UPDATE message
+SET state='withdrawn',
+    withdrawn_at=strftime('%Y-%m-%dT%H:%M:%SZ','now'),
+    revision=revision+1,
+    doc=json_set(doc,
+      '$.state','withdrawn',
+      '$.withdrawn_at',strftime('%Y-%m-%dT%H:%M:%SZ','now'),
+      '$.withdraw_reason','producer-retired',
+      '$.revision',revision+1)
+WHERE producer_id='notebook.metadata'
+  AND message_type='notebook.inbox.backlog'
+  AND state='open';
+"""
+
+
 def schema_contributions() -> tuple[Migration, ...]:
     return (Migration(
         "message.v1", "message", 1, MESSAGE_V1_SQL,
@@ -260,4 +279,12 @@ def schema_contributions() -> tuple[Migration, ...]:
     ),)
 
 
-__all__ = ["MESSAGE_V1_SQL", "schema_contributions"]
+def retired_notebook_contribution() -> Migration:
+    """Appended after the historical registry prefix (see bootstrap.storage)."""
+    return Migration(
+        "message.v2", "message", 2, MESSAGE_V2_RETIRE_NOTEBOOK_SQL, ("message.v1",),
+    )
+
+
+__all__ = ["MESSAGE_V1_SQL", "MESSAGE_V2_RETIRE_NOTEBOOK_SQL",
+           "retired_notebook_contribution", "schema_contributions"]

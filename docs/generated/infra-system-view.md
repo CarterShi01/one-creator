@@ -12,9 +12,7 @@
 | `docker-daemon` | mechanism | substrate | ★ | — | 宿主装 docker + 用户入 docker 组 |
 | `host-cron-doctor` | mechanism | substrate |  | ops/observe/doctor.py | 运行 python3 ops/deploy/reconcile_host_cron.py，恢复每小时 Doctor 与 Message 条件协调任务 |
 | `host-cron-learning-heartbeat` | mechanism | learning | ★ | storage/storage-ops/learning_heartbeat.sh | python3 ops/deploy/reconcile_host_cron.py |
-| `host-cron-notebook-backup` | mechanism | notebook |  | ops/deploy/reconcile_host_cron.py | python3 ops/deploy/reconcile_host_cron.py --env-file .env |
 | `nginx` | mechanism | deploy |  | ops/host/nginx | 宿主 nginx + certbot;cp ops/host/nginx/*.conf 模板(见 remote-access runbook) |
-| `notebook-git-sync` | mechanism | notebook |  | oc_app/modules/notebook/operations/notebook-backup.sh | 由 ops 注册 host cron；也可带 OC_NOTEBOOK_DIR 手动运行 |
 | `usage-sweep` | mechanism | usage |  | oc_app/hosts/workers/team_usage.py | python3 ops/deploy/reconcile_host_cron.py |
 
 ### L1 常驻栈
@@ -35,7 +33,6 @@
 | `lark-mcp` | mechanism | info-gateway |  | substrate/tool_access/providers/lark/compose.yaml | ops/deploy/up.sh --image one-creator/lark-mcp:1 |
 | `oc-app` | mechanism | application | ★ | oc_app/runtime/compose.yaml | ops/deploy/up.sh --image one-creator/oc-app:0119 |
 | `oc-architecture` | mechanism | generated |  | oc_app/runtime/compose.yaml | reconcile owner runtime fragment |
-| `oc-kanboard` | mechanism | generated |  | automation/runtime/compose.yaml | reconcile owner runtime fragment |
 | `oc-prefect` | mechanism | generated |  | automation/runtime/compose.yaml | reconcile owner runtime fragment |
 | `oc-prefect-postgres` | mechanism | generated |  | automation/runtime/compose.yaml | reconcile owner runtime fragment |
 | `oc-work-automation` | mechanism | execution |  | automation/runtime/compose.yaml | 启动 work-v1 profile；检查 Kanboard、Prefect 与 Omnigent 健康 |
@@ -43,7 +40,6 @@
 | `omnigent-server` | mechanism | generated |  | hands/providers/omnigent/compose.yaml | reconcile owner runtime fragment |
 | `otel-ingest` | mechanism | usage |  | substrate/observability/telemetry_ingest/compose.yaml | ops/deploy/up.sh --image one-creator/oc-app:0119 |
 | `playwright-mcp` | mechanism | hands |  | substrate/tool_access/providers/playwright/compose.yaml | ops/deploy/up.sh --image mcr.microsoft.com/playwright/mcp@sha256:d238ec7bc98cc4e22df0696d6031dad5b8a4b46781f4f0abaa3bfadeedb43b9a |
-| `silverbullet` | mechanism | notebook |  | oc_app/modules/notebook/providers/silverbullet/compose.yaml | ops/deploy/up.sh --image ghcr.io/silverbulletmd/silverbullet@sha256:c5f99879153d9e89025b2a9d6b76a0927935bd71c06d66f3a7ad60fc77621c6d |
 
 ### L2 容器内动态
 
@@ -65,7 +61,6 @@
 | 对象 | 类型 | 域 | 关键 | 声明处 | 恢复 |
 |---|---|---|---|---|---|
 | `lark-credentials` | account | info-gateway |  | ops/compose/stack.yml | 飞书开放平台重新申请 app 凭证并只注入使用它的外部 Agent 或工具 runtime |
-| `notebook` | mechanism | knowledge |  | oc_app/modules/notebook/providers/silverbullet/runtime.yaml | 按 Notebook Authority 的 Vault backup/restore runbook 恢复 |
 | `project-resource-space` | mechanism | project-content | ★ | oc_app/modules/project/adapters/content_storage.py | 按 OpenViking 原版公开备份/恢复合同核验；本地旧 Git 副本不是当前正文 |
 | `router-config` | account | router | ★ | substrate/inference/router/config.yaml | cp config.example.yaml + 填 provider key(gitignored,4 worktree 手同步) |
 | `storage-custody` | mechanism | data | ★ | storage/core/layout.yaml | 按 Storage 空机恢复顺序：Git clone → DB import → Desk/provider snapshot |

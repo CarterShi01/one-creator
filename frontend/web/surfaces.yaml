@@ -18,7 +18,7 @@ surfaces:
     platforms: [desktop, web, mobile]
     floorplan: F1-attention-worklist
     reads: [overview, message.list, message.get, information.events]
-    actions: [message.read, message.snooze, message.acknowledge, notebook.capture]
+    actions: [message.read, message.snooze, message.acknowledge]
     priority: 20
     migration: migrate
     status: complete
@@ -135,7 +135,7 @@ surfaces:
     platforms: [desktop, web]
     floorplan: F2-object-workspace
     reads: [resource]
-    actions: [ui.reveal-evidence, notebook.capture]
+    actions: [ui.reveal-evidence]
     priority: 1
     migration: migrate
     status: complete
@@ -239,7 +239,7 @@ surfaces:
     platforms: [desktop, web]
     floorplan: F2-object-workspace
     reads: [resource]
-    actions: [notebook.capture]
+    actions: []
     priority: 34
     migration: migrate
     status: complete
@@ -254,19 +254,6 @@ surfaces:
     reads: [system.role-map]
     actions: []
     priority: 35
-    migration: migrate
-    status: complete
-
-  - id: notebook
-    title: 笔记
-    canonical_route: "/?v=notebook&notebook=source"
-    legacy_match: "v=memory&knowledge=notebook|v=notebook"
-    route_params: [v, notebook, note]
-    platforms: [desktop, web]
-    floorplan: F3-index-reader
-    reads: [notebook.list-metadata, notebook.search, notebook.read]
-    actions: [notebook.capture]
-    priority: 23
     migration: migrate
     status: complete
 

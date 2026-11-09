@@ -140,11 +140,11 @@ class PreflightTests(unittest.TestCase):
             p.validate_registry(document)
 
     def test_only_explicit_json_recipe_references_allowed(self):
-        p.source_reference("oc_app/modules/notebook/operations/recovery.json")
         p.source_reference("storage/storage-ops/recovery.json")
         p.source_reference("storage/providers/openviking/recovery.json")
         p.source_reference("storage/providers/openviking/recovery.py")
-        for ref in ("storage/core/oc-owned-resources.json", "oc_app/providers/private.json"):
+        for ref in ("storage/core/oc-owned-resources.json", "oc_app/providers/private.json",
+                    "oc_app/modules/notebook/operations/recovery.json"):
             with self.assertRaises(p.Invalid):
                 p.source_reference(ref)
 

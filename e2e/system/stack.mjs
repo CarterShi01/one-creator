@@ -249,47 +249,6 @@ function runAutomationTurn(session, appBase) {
   children.push({ name, child });
 }
 
-function runResidentCapture(appBase, runId) {
-  return new Promise((resolveAction, rejectAction) => {
-    const name = "Resident approved MCP capture";
-    const child = spawn(join(repo, ".venv/bin/python"), [
-      join(here, "resident_capture.py"), "--app", appBase, "--run-id", runId,
-    ], {
-      cwd: repo,
-      env: safeEnvironment({
-        PYTHONPATH: `${repo}:${contextureSource}`,
-        OC_TOKEN: handToken,
-      }),
-      detached: false,
-      stdio: ["ignore", "pipe", "pipe"],
-    });
-    const tail = [];
-    const stdout = [];
-    processTails.set(name, tail);
-    const remember = (chunk) => {
-      for (const line of String(chunk).split(/\r?\n/).filter(Boolean)) {
-        tail.push(line.replace(/(authorization|cookie|token|password)[=: ]+\S+/gi, "$1=[redacted]"));
-        if (tail.length > 80) tail.shift();
-      }
-    };
-    child.stdout.on("data", (chunk) => { stdout.push(String(chunk)); remember(chunk); });
-    child.stderr.on("data", remember);
-    child.once("exit", (code, signal) => {
-      if (code !== 0) {
-        rejectAction(new Error(`Resident capture exited (${code ?? signal}): ${tail.slice(-8).join(" | ")}`));
-        return;
-      }
-      try {
-        const lines = stdout.join("").split(/\r?\n/).filter(Boolean);
-        resolveAction(JSON.parse(lines.at(-1) ?? "{}"));
-      } catch (error) {
-        rejectAction(new Error(`Resident capture returned an invalid receipt: ${String(error.message ?? error)}`));
-      }
-    });
-    children.push({ name, child });
-  });
-}
-
 function runResidentGoal(appBase, runId) {
   return new Promise((resolveAction, rejectAction) => {
     const name = "Resident approved Goal write";
@@ -329,19 +288,6 @@ function runResidentGoal(appBase, runId) {
     });
     children.push({ name, child });
   });
-}
-
-async function captureResidentReceipt(appBase, runId) {
-  let failure;
-  for (let attempt = 1; attempt <= 3; attempt += 1) {
-    try {
-      return await runResidentCapture(appBase, runId);
-    } catch (error) {
-      failure = error;
-      if (attempt < 3) await new Promise((done) => setTimeout(done, attempt * 500));
-    }
-  }
-  throw failure;
 }
 
 function runInformationTurn(eventId, appBase) {
@@ -830,7 +776,7 @@ function providerWire() {
         run.status = "running";
         residentEvent(run, "approval.resolved", { choice: body.choice });
         const isGoal = run.scenario === "goal";
-        residentEvent(run, "tool.started", { tool_call_id: "tool_invoke_1", name: "mcp__oc_app__contexture_invoke", arguments: { capability: isGoal ? "project/create-project + project/resource/write" : "notebook/capture" } });
+        residentEvent(run, "tool.started", { tool_call_id: "tool_invoke_1", name: "mcp__oc_app__contexture_invoke", arguments: { capability: isGoal ? "project/create-project + project/resource/write" : "none (receipt only)" } });
         // The provider proxy has a bounded response timeout. A real
         // provider acknowledges an approved action before its asynchronous
         // tool completes, so keep that wire truth here too.
@@ -838,7 +784,9 @@ function providerWire() {
         response.end(JSON.stringify({ ok: true, status: run.status }));
         const action = isGoal
           ? runResidentGoal(`http://127.0.0.1:${ports.app}`, run.run_id)
-          : captureResidentReceipt(`http://127.0.0.1:${ports.app}`, run.run_id);
+          // Notebook left the product, so the plain approval scenario writes no
+          // OC Authority; it only proves the approval round trip and receipt.
+          : Promise.resolve({ ok: true, receipt_only: true });
         void action.then((result) => {
           const message = isGoal
             ? "goal Type Project 已经由 team/goal 完成 Founder 批准并写入 Authority；现在可以在项目资源页复核。"
@@ -1040,7 +988,6 @@ try {
           },
         },
       }),
-      OC_NOTEBOOK_DIR: join(fixtureRoot, "notebook"),
       OC_INFORMATION_HERMES_URL: `http://127.0.0.1:${ports.provider}`,
       OC_INFORMATION_HERMES_KEY: "synthetic-information-wire-key",
       // Different authority spelling is intentional: production forbids the

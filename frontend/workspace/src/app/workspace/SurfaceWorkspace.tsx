@@ -1,7 +1,7 @@
 import { lazy, Suspense, useEffect } from "react";
 import { formatRoute, resolveSurface, surfaceSupportsPlatform, type RouteSnapshot } from "@frontend/frontend-core";
 import type { HomeComponentId } from "@oc/contract/home";
-import { M5SpaceSurface, M6SystemSurface, M6TodaySurface, NotebookSurface, ProviderObservationSurface } from "@/surfaces";
+import { M5SpaceSurface, M6SystemSurface, M6TodaySurface, ProviderObservationSurface } from "@/surfaces";
 import { UnsupportedSurfaceHandoff } from "@/ui";
 import { activeNavigationLeaf, componentForSurface, navigationBranches, type DomainId } from "@/app/navigation/navigation.model";
 import { PRODUCT_NAME } from "@/platform/product-entry";
@@ -46,7 +46,6 @@ export function SurfaceWorkspace({ route, active, enabledComponents }: {
   }
   const isM5Space = surface.surfaceId === "space.projects.index" || surface.surfaceId.startsWith("space.project.");
   const isToday = surface.surfaceId === "today.attention";
-  const isNotebook = surface.surfaceId === "notebook";
   const isM6System = surface.surfaceId === "system.connections" || surface.surfaceId === "system.integrations" || surface.surfaceId === "system.health";
   const isProviderObservation = surface.surfaceId === "chat.conversation";
   const isM8Operations = surface.surfaceId.startsWith("space.team.") || surface.surfaceId === "space.architecture" || surface.surfaceId === "system.infrastructure";
@@ -54,12 +53,11 @@ export function SurfaceWorkspace({ route, active, enabledComponents }: {
   const fallback = <section className="oc-next-recovery" aria-busy="true"><h1>正在载入工作面</h1><p>当前位置与服务端权限保持不变。</p></section>;
   const props = { surfaceId: surface.surfaceId, route, onNavigate: navigateWorkspace };
   return <div className={`oc-next-surface${isAgent ? " oc-next-surface--workbench" : ""}`} data-workspace-surface={surface.surfaceId}>
-    {!desktop ? <header className="oc-next-mobile-bar"><strong>{title}</strong><span>{isAgent ? "AGENT" : isM8Operations ? "M8" : isProviderObservation ? "PROVIDER" : isToday || isNotebook || isM6System ? "M6" : isM5Space ? "M5" : "NEXT"}</span></header> : null}
+    {!desktop ? <header className="oc-next-mobile-bar"><strong>{title}</strong><span>{isAgent ? "AGENT" : isM8Operations ? "M8" : isProviderObservation ? "PROVIDER" : isToday || isM6System ? "M6" : isM5Space ? "M5" : "NEXT"}</span></header> : null}
     {isAgent ? <Suspense fallback={fallback}><AgentSurface {...props} /></Suspense>
       : isM8Operations ? <Suspense fallback={fallback}><M8OperationsSurface {...props} /></Suspense>
       : isProviderObservation ? <ProviderObservationSurface {...props} />
       : isToday ? <M6TodaySurface route={route} onNavigate={navigateWorkspace} showBrowserPushSetup={!desktop} />
-      : isNotebook ? <NotebookSurface {...props} />
       : isM6System ? <M6SystemSurface {...props} />
       : isM5Space ? <M5SpaceSurface {...props} />
       : <UnsupportedSurfaceHandoff title={title} reason="这个产品面尚未开放。当前位置已保留，请从可用导航继续。" />}

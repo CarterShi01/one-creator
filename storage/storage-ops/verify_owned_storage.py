@@ -137,7 +137,7 @@ def isolated_environment(directory, guard):
     env.update(HOME=str(home), XDG_CONFIG_HOME=str(home / "config"), XDG_CACHE_HOME=str(home / "cache"),
                GNUPGHOME=str(home / "gnupg"), TMPDIR=str(directory),
                OC_STORAGE_ROOT=str(directory / "storage"), OC_PLATFORM_ROOT=str(directory / "platform"),
-               OC_NOTEBOOK_DIR=str(directory / "vault"), PYTHONPATH=str(guard) + os.pathsep + str(REPO),
+               PYTHONPATH=str(guard) + os.pathsep + str(REPO),
                PYTHONDONTWRITEBYTECODE="1", PYTHONUNBUFFERED="1", PYTHONUTF8="1",
                PREFECT_SERVER_ANALYTICS_ENABLED="false", OC_TEST_STARTUP_TIMEOUT="90",
                GIT_CONFIG_NOSYSTEM="1", GIT_CONFIG_GLOBAL="/dev/null", GIT_TERMINAL_PROMPT="0",

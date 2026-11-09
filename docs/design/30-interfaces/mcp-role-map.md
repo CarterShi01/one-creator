@@ -22,8 +22,8 @@ owns: [mcp-role-map]
 
 | MCP | Endpoint | 执行边界 | Gateway tools | Prompts | Role / Skill / Tool |
 |---|---|---|---|---|---|
-| Runtime MCP | `:8932 /mcp` | `runtime` | `contexture_discover`, `contexture_inspect`, `contexture_open`, `contexture_invoke_read_only`, `contexture_invoke` | `do`, `next`, `ask`, `result`, `learn`, `adopt`, `oc`, `work`, `project`, `team`, `goto` | 79 / 65 / 336 |
-| Architecture MCP | `:8933 /architecture/mcp` | `disclosure-only` | `contexture_discover`, `contexture_inspect`, `contexture_open` | `brain`, `goto` | 23 / 1 / 6 |
+| Runtime MCP | `:8932 /mcp` | `runtime` | `contexture_discover`, `contexture_inspect`, `contexture_open`, `contexture_invoke_read_only`, `contexture_invoke` | `do`, `next`, `ask`, `result`, `learn`, `adopt`, `oc`, `work`, `project`, `team`, `goto` | 78 / 65 / 328 |
+| Architecture MCP | `:8933 /architecture/mcp` | `disclosure-only` | `contexture_discover`, `contexture_inspect`, `contexture_open` | `brain`, `goto` | 22 / 1 / 5 |
 
 ## 2. Runtime MCP
 
@@ -96,7 +96,6 @@ owns: [mcp-role-map]
 │       └── `team/ops/operate` — Operate providers, runs, and background routines.
 ├── `information` — Ingest, enrich, triage and deliver connector events; not document storage.
 ├── `message` — Read and disposition this principal's durable Inbox.
-├── `notebook` — Manage Obsidian Vault notes independently from Project Resources.
 ├── `account` — Manage accounts, admission, permissions and session revocation.
 ├── `resident` — Manage unattended work and external service connections supplied by persistent Agent providers; not Code Agent Sessions, Machines, or Team tools.
 │   ├── `resident/providers` — Inspect persistent Agent provider bindings, capability offers, and observed readiness.
@@ -179,7 +178,6 @@ owns: [mcp-role-map]
 | `team/ops/operate` | Operate providers, runs, and background routines. | 0 | 1 | 8 |
 | `information` | Ingest, enrich, triage and deliver connector events; not document storage. | 0 | 0 | 6 |
 | `message` | Read and disposition this principal's durable Inbox. | 0 | 0 | 5 |
-| `notebook` | Manage Obsidian Vault notes independently from Project Resources. | 0 | 0 | 8 |
 | `account` | Manage accounts, admission, permissions and session revocation. | 0 | 0 | 10 |
 | `resident` | Manage unattended work and external service connections supplied by persistent Agent providers; not Code Agent Sessions, Machines, or Team tools. | 3 | 0 | 1 |
 | `resident/providers` | Inspect persistent Agent provider bindings, capability offers, and observed readiness. | 0 | 1 | 3 |
@@ -202,7 +200,7 @@ owns: [mcp-role-map]
 │   │   ├── `one-creator-system/work-lifecycle/task-authority` — Own Project Task lifecycle and dependency semantics without a shadow business graph.
 │   │   └── `one-creator-system/work-lifecycle/task-automation` — Own one automatic Task turn without creating a second business lifecycle.
 │   ├── `one-creator-system/resident-capabilities` — Describe the provider-neutral boundary for persistent Agent capabilities.
-│   ├── `one-creator-system/knowledge-context` — Own durable Project Resources while preserving Notebook authority.
+│   ├── `one-creator-system/knowledge-context` — Own durable Project Resources.
 │   └── `one-creator-system/deployment-boundaries` — Explain declared deployed units without turning them into product owners.
 └── `one-creator-business` — Read OC App through its real business-domain ownership boundaries.
     ├── `one-creator-business/project` — Own the nested Project tree, inert Tags, lifecycle, access, and Project Resources.
@@ -213,7 +211,6 @@ owns: [mcp-role-map]
     ├── `one-creator-business/hands` — Own the OC-facing facade for Omnigent Agent, Host, Harness, and Session lifecycle.
     ├── `one-creator-business/infrastructure` — Own machine identity and assurance exposed to OC business policy.
     ├── `one-creator-business/team` — Own Profiles, Hands, Skills, roster composition, and declaration decisions.
-    ├── `one-creator-business/notebook` — Own the OC-facing contract for external Markdown and Git knowledge.
     ├── `one-creator-business/account` — Own platform accounts, session epoch, and admission credentials.
     ├── `one-creator-business/schedule` — Own scheduled-work semantics, authorization, and provider-job ownership.
     └── `one-creator-business/audit` — Own metadata-only, owner-scoped change receipts.
@@ -229,9 +226,9 @@ owns: [mcp-role-map]
 | `one-creator-system/work-lifecycle/task-authority` | Own Project Task lifecycle and dependency semantics without a shadow business graph. | 0 | 0 | 1 |
 | `one-creator-system/work-lifecycle/task-automation` | Own one automatic Task turn without creating a second business lifecycle. | 0 | 0 | 1 |
 | `one-creator-system/resident-capabilities` | Describe the provider-neutral boundary for persistent Agent capabilities. | 0 | 0 | 2 |
-| `one-creator-system/knowledge-context` | Own durable Project Resources while preserving Notebook authority. | 0 | 0 | 1 |
+| `one-creator-system/knowledge-context` | Own durable Project Resources. | 0 | 0 | 0 |
 | `one-creator-system/deployment-boundaries` | Explain declared deployed units without turning them into product owners. | 0 | 0 | 0 |
-| `one-creator-business` | Read OC App through its real business-domain ownership boundaries. | 12 | 0 | 0 |
+| `one-creator-business` | Read OC App through its real business-domain ownership boundaries. | 11 | 0 | 0 |
 | `one-creator-business/project` | Own the nested Project tree, inert Tags, lifecycle, access, and Project Resources. | 0 | 0 | 0 |
 | `one-creator-business/project-intent` | Own the typed normative intent graph inside a Project. | 0 | 0 | 0 |
 | `one-creator-business/reconciliation` | Reconcile authorized Session, Agent and uploaded evidence into reviewable OC owner plans. | 0 | 0 | 0 |
@@ -240,7 +237,6 @@ owns: [mcp-role-map]
 | `one-creator-business/hands` | Own the OC-facing facade for Omnigent Agent, Host, Harness, and Session lifecycle. | 0 | 0 | 0 |
 | `one-creator-business/infrastructure` | Own machine identity and assurance exposed to OC business policy. | 0 | 0 | 0 |
 | `one-creator-business/team` | Own Profiles, Hands, Skills, roster composition, and declaration decisions. | 0 | 0 | 0 |
-| `one-creator-business/notebook` | Own the OC-facing contract for external Markdown and Git knowledge. | 0 | 0 | 0 |
 | `one-creator-business/account` | Own platform accounts, session epoch, and admission credentials. | 0 | 0 | 0 |
 | `one-creator-business/schedule` | Own scheduled-work semantics, authorization, and provider-job ownership. | 0 | 0 | 0 |
 | `one-creator-business/audit` | Own metadata-only, owner-scoped change receipts. | 0 | 0 | 0 |

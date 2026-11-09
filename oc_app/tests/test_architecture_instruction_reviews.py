@@ -27,10 +27,10 @@ from oc_app.tests.test_graph_native import GENERATION_ONE
 
 
 class ArchitectureInstructionReviewTests(unittest.TestCase):
-    def test_all_24_source_pins_and_exact_same_graph_navigation(self):
+    def test_all_23_source_pins_and_exact_same_graph_navigation(self):
         compiled, manifest = fixture()
         reviews = reviewed_instructions(compiled, manifest)
-        self.assertEqual(len(reviews), 24)
+        self.assertEqual(len(reviews), 23)
         identities = dict(manifest.node_ids)
         nodes = dict(compiled.index.walk())
         expected = {

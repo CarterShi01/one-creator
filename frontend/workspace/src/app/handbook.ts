@@ -16,7 +16,7 @@ const chapters = {
   interactive: { file: "08-interactive-work.html", title: "使用交互式 Agent" },
   automatic: { file: "09-automatic-work.html", title: "让 OC 自动执行" },
   assistant: { file: "10-agent-and-automation.html", title: "使用外部 Agent 与自动化" },
-  knowledge: { file: "11-information-and-knowledge.html", title: "信息、Project Resource 与 Notebook" },
+  knowledge: { file: "11-information-and-knowledge.html", title: "信息与 Project Resource" },
   team: { file: "12-team.html", title: "团队能力与治理" },
   recovery: { file: "13-recovery.html", title: "诊断、恢复与安全退出" },
   owner: { file: "14-owner-administration.html", title: "Owner：成员、权限与凭据" },
@@ -37,7 +37,7 @@ function chapterFor(surfaceId: string, route: RouteSnapshot): HandbookChapter {
   if (surfaceId === "space.project.overview") return chapters.project;
   if (surfaceId === "space.project.intent-extension") return chapters.project;
   if (surfaceId === "space.project.work") return chapters.planning;
-  if (surfaceId === "space.project.content" || surfaceId === "notebook") return chapters.knowledge;
+  if (surfaceId === "space.project.content") return chapters.knowledge;
   if (surfaceId === "system.integrations") return chapters.knowledge;
   if (surfaceId.startsWith("space.team.") || surfaceId === "space.architecture") return chapters.team;
   if (surfaceId === "system.connections") return chapters.owner;

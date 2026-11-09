@@ -440,8 +440,9 @@ class TransactionTests(unittest.TestCase):
             current.check()
         # Includes Team consolidation, Account recovery/identity/passwordless,
         # Notifications, Message, Assistant bindings, Authorization, Project
-        # Tree, Resident reports, Reconciliation state, and Work Tasks.
-        self.assertEqual(current.upgrade()["registered"], 18)
+        # Tree, Resident reports, Reconciliation state, Work Tasks, and the
+        # Notebook Message retirement.
+        self.assertEqual(current.upgrade()["registered"], 19)
         with current.relational.read() as conn:
             upgraded = dict(conn.execute('SELECT migration_id,checksum FROM oc_storage_migration'))
             self.assertEqual({key:upgraded[key] for key in checksums}, checksums)

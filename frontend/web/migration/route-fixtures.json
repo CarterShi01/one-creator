@@ -3,12 +3,12 @@
   "route_params": [
     "v", "assistant", "assistant_target", "provider_target", "agent_view", "automation_view", "agent", "run", "binding", "job", "capability", "workbench", "session", "project", "task", "task_project", "task_scope", "origin", "lane", "entry",
     "kind", "tag", "obj", "dim", "group", "q", "ptab", "content_view", "work_view", "extension", "task_view", "intent", "doc", "promotion", "root", "path", "today_view", "act", "f", "mode", "msg",
-    "lens", "team_area", "division", "team_node", "team_view", "team_item", "team_task", "axis", "bucket", "knowledge", "notebook", "note", "system", "source",
+    "lens", "team_area", "division", "team_node", "team_view", "team_item", "team_task", "axis", "bucket", "knowledge", "system", "source",
     "desk_path", "health_view", "connection_view", "role_surface", "role_ref", "runtime_view", "runtime_resource", "seed", "sel"
   ],
   "history_policy": {
-    "push": ["v", "agent", "run", "binding", "job", "capability", "session", "project", "task", "obj", "intent", "doc", "promotion", "root", "path", "msg", "team_item", "team_task", "note", "desk_path", "source", "connection_view", "role_ref", "runtime_resource"],
-    "replace": ["assistant", "assistant_target", "provider_target", "agent_view", "automation_view", "workbench", "task_project", "task_scope", "origin", "lane", "entry", "kind", "tag", "dim", "group", "q", "ptab", "content_view", "work_view", "extension", "task_view", "today_view", "act", "f", "mode", "lens", "team_area", "division", "team_node", "team_view", "axis", "bucket", "knowledge", "notebook", "system", "health_view", "role_surface", "runtime_view", "seed", "sel"],
+    "push": ["v", "agent", "run", "binding", "job", "capability", "session", "project", "task", "obj", "intent", "doc", "promotion", "root", "path", "msg", "team_item", "team_task", "desk_path", "source", "connection_view", "role_ref", "runtime_resource"],
+    "replace": ["assistant", "assistant_target", "provider_target", "agent_view", "automation_view", "workbench", "task_project", "task_scope", "origin", "lane", "entry", "kind", "tag", "dim", "group", "q", "ptab", "content_view", "work_view", "extension", "task_view", "today_view", "act", "f", "mode", "lens", "team_area", "division", "team_node", "team_view", "axis", "bucket", "knowledge", "system", "health_view", "role_surface", "runtime_view", "seed", "sel"],
     "client_persist_only": ["context_nav_collapsed", "tree_expanded", "detail_pane_size", "theme", "density"]
   },
   "fixtures": [
@@ -60,10 +60,8 @@
     { "id": "legacy-knowledge-memory", "input": "/?v=memory&knowledge=memory&doc=repo%3A%2F%2Fmemory", "canonical": "/?v=map&kind=projects&tag=memory", "surface": "space.projects.index", "migration": "replace" },
     { "id": "legacy-knowledge-files", "input": "/?v=memory&knowledge=files&desk_path=projects%2Fone", "canonical": "/?v=map&kind=projects&tag=memory", "surface": "space.projects.index", "migration": "replace" },
     { "id": "knowledge-memory-library", "input": "/?v=memory", "canonical": "/?v=map&kind=projects&tag=memory", "surface": "space.projects.index", "migration": "replace" },
-    { "id": "knowledge-notebook-source", "input": "/?v=memory&knowledge=notebook", "canonical": "/?v=notebook&notebook=source", "surface": "notebook", "migration": "replace" },
-    { "id": "knowledge-notebook-agent", "input": "/?v=memory&knowledge=notebook&notebook=agent", "canonical": "/?v=chat", "surface": "chat.conversation", "migration": "replace" },
-    { "id": "knowledge-notebook-explicit-source", "input": "/?v=memory&knowledge=notebook&notebook=source&note=2026%2F09%2F01.md", "canonical": "/?v=notebook&notebook=source&note=2026%2F09%2F01.md", "surface": "notebook", "migration": "replace" },
-    { "id": "legacy-notebook", "input": "/?v=notebook&note=2026%2F09%2F01.md", "canonical": "/?v=notebook&notebook=source&note=2026%2F09%2F01.md", "surface": "notebook", "migration": "replace" },
+    { "id": "retired-notebook-knowledge", "input": "/?v=memory&knowledge=notebook", "canonical": "/", "surface": "today.attention", "migration": "replace" },
+    { "id": "retired-notebook", "input": "/?v=notebook", "canonical": "/", "surface": "today.attention", "migration": "replace" },
     { "id": "system-connections", "input": "/?v=onboarding&system=connections", "canonical": "/?v=onboarding&connection_view=programs", "surface": "system.connections", "migration": "replace" },
     { "id": "legacy-machine-connections", "input": "/?v=onboarding&connection_view=machines", "canonical": "/?v=agent&agent_view=connections", "surface": "agent.connections", "migration": "replace" },
     { "id": "legacy-system-files", "input": "/?v=onboarding&system=files&desk_path=projects%2Fone", "canonical": "/?v=map&kind=projects&tag=memory", "surface": "space.projects.index", "migration": "replace" },

@@ -14,7 +14,6 @@
 | 管理团队能力与角色 | 空间 → Team |
 | 查看任务与运行现场 | 空间 → Work |
 | 查看系统结构和 Role Map | 空间 → 架构 |
-| 阅读和整理个人主动输入的材料 | Notebook |
 | 接入 Agent、通知、机器、程序和成员 | 系统 → 接入与权限 |
 | 查看来源、存储和连接诊断 | 系统 → 健康 |
 
@@ -55,7 +54,6 @@
 | connected | Agent 已通过 MCP 连接 OC；OC 不能主动唤醒或控制它 |
 | notified | Agent 在 connected 基础上可收到 OC Message 提醒；仍不代表 Session 受管 |
 | managed | OC 可通过声明的 Session Provider 创建和控制受管 Agent Session |
-| Notebook | 与 Obsidian 打通、由用户主动阅读和思考形成的独立笔记 |
 | Team | 组织可复用的角色、能力和协作资源，不是 Project 的替代品 |
 | Team Resource | Team 下的 Skill、规则或能力资料；不形成独立顶层对象 |
 | receipt | 一次写入、绑定、批准或运行的不可变证据摘要 |
@@ -73,7 +71,6 @@
 | 自动调度、暂停、重试 | Prefect |
 | Agent、Host、Session、实时用量 | Omnigent 等 Hands Provider |
 | Agent Session、模型、MCP 与 scheduler 现场 | 对应外部 Agent Provider |
-| Notebook 正文 | Notebook owner |
 | Git 代码和仓库文档 | Project Git |
 
 Session 的实时内容始终由 Hands Provider 持有；OC 只保存恢复所需的关联引用，并在需要协作跟踪时保存 Task 绑定。未绑定团队 Task 的 Session 按当前账号的 Host 身份隔离，即使已有 Project 上下文也仍是个人现场；绑定团队 Task 后才在团队范围共享。

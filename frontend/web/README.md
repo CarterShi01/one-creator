@@ -19,7 +19,7 @@ receives server credentials. UI-shaped compositions run in the browser
 `vite.config.ts`). Other environment defaults are documented in `.env.example`.
 
 Messages, external Provider observations, Automation, Information Capabilities, Goals, Projects, the four Project
-materials, Team's five capability and operations Surfaces, Infra, Memory, Notebook, Connections, Files, Health,
+materials, Team's five capability and operations Surfaces, Infra, Memory, Connections, Files, Health,
 Architecture and both Workbench Surfaces are native journeys. No catalogued product Surface depends on a Legacy UI
 fallback.
 

@@ -37,7 +37,7 @@ test("legacy Account entry paths hand off to the official website and preserve i
   await expect(page.getByRole("heading", { name: "Official Account" })).toBeVisible();
 });
 
-test("M6 shell exposes Agent as a primary destination and keeps Notebook inside Space", async ({ page }) => {
+test("M6 shell exposes Agent as a primary destination and lists the Space sections", async ({ page }) => {
   await page.goto("/cockpit");
   const global = page.getByRole("navigation", { name: "业务导航" });
   for (const label of ["消息", "外部 Agent", "Agent", "空间", "系统"]) {
@@ -50,7 +50,7 @@ test("M6 shell exposes Agent as a primary destination and keeps Notebook inside 
   await global.getByRole("link", { name: /空间/ }).click();
   await expect(page).toHaveURL(/\?v=map&kind=projects$/);
   await expect(page.getByRole("heading", { level: 1, name: "项目" })).toBeVisible();
-  await expect(global.locator("li[data-current=true] .oc-application-navigation__sections a")).toHaveText(["项目", "团队", "笔记", "架构"]);
+  await expect(global.locator("li[data-current=true] .oc-application-navigation__sections a")).toHaveText(["项目", "团队", "架构"]);
   await page.goBack();
   await expect(page).toHaveURL(/\/cockpit$/);
   await expect(page.getByRole("heading", { level: 1, name: "待我处理" })).toBeVisible();
@@ -345,40 +345,21 @@ test("M6 Messages separates external information and records Message disposition
   await expect(page.getByText("当前筛选下没有待处理事项。")).toBeVisible();
 });
 
-test("legacy Project Resources and Notebook retrieve original bodies on demand", async ({ page }) => {
-  // This journey crosses two independently loaded reading surfaces and opens
-  // both Project and Notebook trees; keep its assertions strict while giving
-  // the complete multi-surface path a matching lifecycle budget.
-  test.setTimeout(60_000);
+test("legacy Project Resources retrieve original bodies on demand", async ({ page }) => {
   await page.goto("/cockpit?v=map&kind=projects&obj=project%3Aalgorithm_practice&ptab=resources&path=resources");
   await page.getByRole("button", { name: /^文件 memory\.md/ }).click();
   await expect(page).toHaveURL(/doc=project%3A%2F%2Falgorithm_practice%2Fcontext%2Fresources%2Fmemory.md/);
   await expect(page.getByText("三次卡顿都发生在状态定义阶段。")).toBeVisible();
-  await page.goto("/cockpit?v=notebook&notebook=source");
-  await expect(page.getByRole("heading", { name: "笔记", exact: true })).toBeVisible();
-  expect(new URL(page.url()).searchParams.get("notebook")).toBe("source");
-  await expect(page.getByRole("navigation", { name: "笔记三级导航" })).toHaveCount(0);
-  await page.getByRole("button", { name: "外部 Agent 能力" }).click();
-  await expect(page).toHaveURL(/v=chat/);
-  await expect(page.getByRole("heading", { name: "Agent 能力", exact: true })).toBeVisible();
-  await expect(page.getByText("此处只展示 Provider 上报事实", { exact: false })).toBeVisible();
-  await page.getByRole("navigation", { name: "业务导航" }).getByRole("link", { name: "笔记", exact: true }).click();
-  expect(new URL(page.url()).searchParams.get("notebook")).toBe("source");
-  const inbox = page.getByRole("treeitem", { name: /inbox.*1/ });
-  await expect(inbox).toHaveAttribute("aria-expanded", "false");
-  await inbox.click();
-  await page.getByRole("treeitem", { name: /dp-review.md/ }).click();
-  await expect(page.getByText("原始复盘：先写状态含义，再推转移。")).toBeVisible();
 });
 
-test("Notebook canonicalizes an incomplete route to the explicit source view", async ({ page }) => {
-  await page.goto("/cockpit?v=notebook");
-  await expect.poll(() => new URL(page.url()).searchParams.get("notebook")).toBe("source");
-  await expect(page.getByRole("heading", { name: "笔记", exact: true })).toBeVisible();
-  await expect(page.getByRole("navigation", { name: "业务导航" }).getByRole("link", { name: "笔记", exact: true })).toHaveAttribute("aria-current", "page");
-  await page.reload();
-  expect(new URL(page.url()).searchParams.get("notebook")).toBe("source");
-  await expect(page.getByRole("heading", { name: "笔记", exact: true })).toBeVisible();
+test("retired Notebook links land on the home page", async ({ page }) => {
+  for (const link of ["/cockpit?v=notebook", "/cockpit?v=notebook&notebook=source&note=inbox%2Fdp-review.md",
+    "/cockpit?v=memory&knowledge=notebook"]) {
+    await page.goto(link);
+    await expect(page).toHaveURL(/\/cockpit$/);
+    await expect(page.getByRole("heading", { level: 1, name: "待我处理" })).toBeVisible();
+  }
+  await expect(page.getByRole("navigation", { name: "业务导航" }).getByRole("link", { name: "笔记", exact: true })).toHaveCount(0);
 });
 
 test("M6 System issues one-time admission and distinguishes health states", async ({ page }) => {
@@ -416,14 +397,8 @@ test("M6 System issues one-time admission and distinguishes health states", asyn
   await expect(page.getByRole("heading", { name: "Singapore 2" })).toBeVisible();
 });
 
-test("Notebook and Project Resources preserve 390px list-to-reader navigation", async ({ page }) => {
+test("Project Resources preserve 390px list-to-reader navigation", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto("/cockpit?v=notebook&notebook=source");
-  await page.getByRole("treeitem", { name: /inbox.*1/ }).click();
-  await page.getByRole("treeitem", { name: /dp-review.md/ }).click();
-  await expect(page.getByText("原始复盘：先写状态含义，再推转移。")).toBeVisible();
-  await page.getByRole("button", { name: "← 返回索引" }).click();
-  await expect(page.getByLabel("查找人的笔记")).toBeVisible();
   await page.goto("/cockpit?v=map&kind=projects&obj=project%3Aalgorithm_practice&ptab=resources&path=resources&doc=project%3A%2F%2Falgorithm_practice%2Fcontext%2Fresources%2Fmemory.md");
   await expect(page.getByText("三次卡顿都发生在状态定义阶段。")).toBeVisible();
   const layout = await page.evaluate(() => ({ width: document.documentElement.scrollWidth, client: document.documentElement.clientWidth, offenders: [...document.querySelectorAll<HTMLElement>("body *")].filter((element) => element.getBoundingClientRect().right > document.documentElement.clientWidth + 1).slice(0, 8).map((element) => ({ tag: element.tagName, className: element.className, right: element.getBoundingClientRect().right, width: element.getBoundingClientRect().width })) }));
@@ -1018,7 +993,7 @@ test("Mobile Next primary controls keep 44px touch targets", async ({ page }) =>
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
 });
 
-test("M10 mobile More reaches Notebook and System with modal focus return", async ({ page }) => {
+test("M10 mobile More reaches System with modal focus return", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/");
   const more = page.getByRole("button", { name: "更多" });

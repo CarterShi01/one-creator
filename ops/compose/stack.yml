@@ -204,20 +204,6 @@ services:
     restart: unless-stopped
     networks:
     - oc-runtime-net
-  silverbullet:
-    image: ghcr.io/silverbulletmd/silverbullet@sha256:c5f99879153d9e89025b2a9d6b76a0927935bd71c06d66f3a7ad60fc77621c6d
-    container_name: oc-silverbullet
-    user: ${UID:-1000}:${GID:-1000}
-    ports:
-    - 127.0.0.1:3000:3000
-    environment:
-    - SB_USER=${SB_USER:-}
-    - SB_READ_ONLY=1
-    volumes:
-    - ${OC_NOTEBOOK_DIR:-../oc-notebook-vault}:/space
-    restart: unless-stopped
-    networks:
-    - oc-runtime-net
   playwright-mcp:
     image: mcr.microsoft.com/playwright/mcp@sha256:d238ec7bc98cc4e22df0696d6031dad5b8a4b46781f4f0abaa3bfadeedb43b9a
     container_name: oc-playwright-mcp
@@ -377,7 +363,6 @@ services:
     - OC_OPENVIKING_COORDINATION_DIR=/var/lib/one-creator/storage/providers/openviking/coordination
     - OC_MESSAGE_RECIPIENT_REF=${OC_MESSAGE_RECIPIENT_REF:?explicit Message recipient
       principal required}
-    - OC_NOTEBOOK_DIR=/notebook
     - OC_APP_HOST=0.0.0.0
     - OC_APP_PORT=8932
     - OC_APP_TOKEN_VERIFIER=oc_app.bootstrap.authentication:EnvironmentTokenVerifier
@@ -423,7 +408,6 @@ services:
     - ./.gen:/one-creator/.gen:ro
     - ./vendor/contexture:/opt/contexture:ro
     - ${OC_STORAGE_ROOT:-./oc-storage}:/var/lib/one-creator/storage
-    - ${OC_NOTEBOOK_DIR:-../oc-notebook-vault}:/notebook
     ports:
     - ${OC_TS_IP:?OC_TS_IP must be set to the core Tailnet address}:8932:8932
     healthcheck:

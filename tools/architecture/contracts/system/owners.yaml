@@ -33,17 +33,6 @@ components:
     migration_wave: W5
     status: migrated
 
-  - id: silverbullet
-    class: product-adapter
-    lifecycle_owner: oc-app/notebook/providers/silverbullet
-    authority: Notebook provider index and serving runtime
-    consumers: [oc-app-notebook, human]
-    state_custody: [storage://notebook]
-    current_paths: [oc_app/modules/notebook/providers/silverbullet, oc_app/modules/notebook/operations]
-    target_paths: [oc_app/modules/notebook/providers/silverbullet]
-    migration_wave: W8
-    status: migrated
-
   - id: agentgateway
     class: shared-substrate
     lifecycle_owner: substrate/tool-access/gateway
