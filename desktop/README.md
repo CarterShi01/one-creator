@@ -7,11 +7,13 @@ local server, and prepares uninstall. It never serves a user interface.
 
 | File | Role |
 |---|---|
-| `runtime.py` | The facade: a closed JSON-over-stdio action set (`status`, `doctor`, `create`, `connect-view`, `start`, `stop`, `disconnect-view`, `owner-continue`, `prepare-uninstall`, `account-service`) |
-| `build_runtime.py` | Freezes the facade with PyInstaller into `<build-root>/runtime/oc-runtime` (the Electron host passes `frontend/client/host/build`) |
-| `bundle_check.py` | Self-check of a frozen bundle |
-| `verify_personal_release.py` | Verifies approved Personal release inputs |
-| `runtime_tests/` | Python tests (`python -m unittest discover -s desktop/runtime_tests -t .`) |
+| `runtime.py` | The facade: a closed JSON-over-stdio action set (`status`, `doctor`, `create`, `connect-view`, `start`, `stop`, `disconnect-view`, `owner-continue`, `prepare-uninstall`, `account-service`). The local center is driven through [`deployment.native`](../deployment/native/__init__.py); creating it needs only consent and is resumable |
+| `bundle_check.py` | Self-check used by the legacy WSL product bridge |
+| `runtime_tests/` | Python tests (`python -m unittest desktop.runtime_tests.test_runtime`, one module at a time) |
+
+The packaged application runs this facade with its bundled interpreter
+(`resources/runtime/python`, see `deployment/native/build_bundle.py`); there is
+no frozen executable any more.
 
 The Electron host that calls this facade over stdio lives at
 [`frontend/client/host`](../frontend/client/host/README.md); the interface it

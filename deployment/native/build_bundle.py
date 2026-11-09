@@ -182,6 +182,18 @@ def copy_web(source: Path | None, destination: Path, label: str) -> bool:
     return True
 
 
+def write_notices(output: Path) -> None:
+    """Index the upstream notices that ship in place with each component."""
+    lines = ["Third-party software bundled with OC.", "",
+             "CPython: python/ (see its LICENSE file).", ""]
+    for environment in ("core", "omnigent"):
+        lines.append(f"Python packages in envs/{environment} (license files inside each *.dist-info):")
+        for info in sorted((output / "envs" / environment).glob("*.dist-info")):
+            lines.append(f"  {info.name[:-len('.dist-info')]}")
+        lines.append("")
+    (output / "THIRD-PARTY-NOTICES.txt").write_text("\n".join(lines), encoding="utf-8")
+
+
 def precompile(output: Path) -> None:
     """Ship bytecode so a first start does not compile the whole closure."""
     if sys.version_info[:2] != (3, 12):
@@ -223,6 +235,7 @@ def build(arguments: argparse.Namespace) -> dict:
     receipts = stage_product(partial, contexture)
     has_web = copy_web(arguments.web_dist, partial / "web", "Web Workspace")
     has_workbench = copy_web(arguments.omnigent_web_dist, partial / "omnigent-web", "Workbench")
+    write_notices(partial)
     if not arguments.no_compile:
         precompile(partial)
     manifest = {

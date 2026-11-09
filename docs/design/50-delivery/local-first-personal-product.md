@@ -4,6 +4,19 @@ Status: terminal product and delivery decision
 
 > **2026-11-08 frontend amendment (implemented):** the Panel BFF is removed; OC App `/v1` is the one human API. The client's interface is bundled in the installer and reads only data from the server `/v1`; the server no longer serves Desktop Workspace artifacts. §4–§5 below describe this state. Directory and packaging terminal state: [frontend surface consolidation](../../briefs/contextoctopus-frontend-surface-consolidation.md).
 
+> **2026-11-09 native runtime amendment (implemented on `feat/local-native-runtime`):**
+> on a person's own computer the center no longer runs as containers. The desktop
+> application ships a bundled runtime (`deployment/native`): one relocatable
+> CPython and four supervised loopback processes — OC App (which now also carries
+> the Edge responsibility, `oc_app/hosts/service/web.py`), Omnigent Server, Prefect
+> Server and the automation worker — persisting to SQLite in one owner-private
+> Instance directory. PostgreSQL, Nginx, Kanboard (replaced by the Object DB
+> `WorkStore`), Docker and WSL are absent from that placement. Agents connect
+> directly to the private `/mcp` over HTTP + OAuth. The containerized release in
+> §4 remains the frozen server placement. Plan and handoff:
+> [plan](../../briefs/local-native-runtime-plan.md),
+> [handoff](../../briefs/local-native-runtime-handoff.md).
+
 Date: 2026-11-08
 
 Authority: this document supersedes the Personal runtime selections in

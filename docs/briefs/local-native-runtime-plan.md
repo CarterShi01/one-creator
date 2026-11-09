@@ -1,6 +1,7 @@
 # OC 本机原生运行时：去 Docker 重构计划
 
-Status: in progress（分支 `feat/local-native-runtime`）
+Status: development complete on `feat/local-native-runtime`; real-environment validation handed off
+（[交接清单](local-native-runtime-handoff.md)）
 Date: 2026-11-09
 Owner decision: 目标用户是会用 Code Agent / 个人 Agent、但不一定会编程的普通用户。
 安装包必须做到「下载 → 双击 → 登录 → 就绪」，不依赖 Docker、WSL、Nginx、PostgreSQL、PHP。
@@ -57,59 +58,71 @@ OC 安装包
 | D1 | 本机中心 = 一个 supervisor 管理 4 个 OS 进程，全部 SQLite | 零前置依赖 |
 | D2 | 两个 Python 环境（core / omnigent），共用内置 CPython | `mcp` 主版本冲突 |
 | D3 | 端口在初始化时选定并持久化（默认 8787 / 6767，被占用则另选空闲端口）；Prefect 端口每次启动可变 | MCP OAuth issuer、OIDC redirect、Agent 配置都绑定 origin，必须稳定；Prefect 仅内部使用 |
-| D4 | Kanboard → `ObjectDbWorkStore`（OC Object DB 新 owner `work.tasks`）；**所有部署形态统一**，compose 同步移除 kanboard | 一种 Work 权威，不留双实现；提供一次性 Kanboard 数据迁移工具 |
+| D4 | Kanboard → `ObjectDbWorkStore`（OC Object DB 新 owner `work.tasks`），原生形态默认使用；冻结的 compose 形态以 `OC_WORK_STORE=kanboard` 显式保留 Kanboard | **修订**：Kanboard 深度嵌在服务器发布链路（镜像清单、快照、恢复、OCI 镜像），开发机无 Docker 无法验证对它的改动。提供一次性迁移工具 `oc_app.modules.work.migrate_kanboard`，服务器侧退役另行完成（交接清单 K6） |
 | D5 | Task 引用格式 `kanban://<project>/_work/<id>` 保持不变 | 它是已持久化到 Prefect、Omnigent、回执中的引用身份；改名是独立重构，不与本次耦合 |
 | D6 | Prefect 保留（SQLite、子进程） | 3 个 flow 依赖其重试、超时、挂起/恢复；替换另行评估 |
 | D7 | OC App 内置 Web 托管：静态文件、SPA 回退、缓存头、安全头、`/healthz`、官方 Home 重定向、机器路由剥离 Cookie | 等价替换 Nginx edge 的职责 |
 | D8 | 桌面端本机中心不再走「签名 release 下载 + 容器安装」：运行时随安装包分发，版本即 App 版本，更新即 App 更新 | 普通用户只有一个东西要更新 |
 | D9 | Windows 本机中心原生运行，不再经过 WSL | 卡点 #1 |
+| D12 | Agent 直接以 HTTP + OAuth 连接本机 OC 的 `/mcp`，不再需要安装 `oc` 客户端 | Windows 上的 `oc` 客户端（`oc.ps1`）同样依赖 WSL；OC App 已提供完整的 MCP OAuth（发现、动态注册、授权） |
+| D13 | 启动顺序：OC App 先于 Omnigent | Omnigent 启动时必须拿到 OC App 的 OIDC discovery，否则直接退出（compose 的依赖顺序与此相反，见交接清单 K3） |
 | D10 | Linux 服务器 Docker Compose 部署冻结（继续可用、不再扩展），仅随 D4 移除 kanboard | 用户已同意「先冻结」 |
 | D11 | 首次体验：去掉 create/join 选择题，默认本机中心；「连接已有 OC」移入次级入口 | 卡点 #3 |
 
 ## 4. 阶段与任务
 
 ### P1 原生运行时核心（A1–A3）
-- [ ] `deployment/native/`：布局、端口、密钥生成、服务定义、supervisor（启动顺序、健康检查、
+- [x] `deployment/native/`：布局、端口、密钥生成、服务定义、supervisor（启动顺序、健康检查、
       崩溃退避重启、优雅停止、单实例锁、日志落盘、状态文件）、CLI（`init/run/start/stop/status/doctor`，JSON 输出）
-- [ ] OC App 内置 Web 托管（`oc_app/hosts/service/web.py`），由 `OC_WEB_ROOT` 启用
-- [ ] Omnigent / Prefect 的 SQLite 与原生环境变量组装
-- [ ] 本机集成冒烟：4 进程拉起并全部健康（Linux）
+- [x] OC App 内置 Web 托管（`oc_app/hosts/service/web.py`），由 `OC_WEB_ROOT` 启用
+- [x] Omnigent / Prefect 的 SQLite 与原生环境变量组装
+- [x] 本机集成冒烟：4 进程拉起并全部健康（Linux）
 
 ### P2 Kanboard 替换（A5）
-- [ ] `oc_app/modules/work/adapters/objectdb_store.py` 实现 `WorkStore`
-- [ ] Object DB 迁移 `work.tasks.v1`（追加到注册表末尾）
-- [ ] `services.py` / `automation/runtime.py` 切换；删除 `KanboardWorkStore` 与 `kanboard` 依赖
-- [ ] 一次性迁移工具 `python -m oc_app.modules.work.migrate_kanboard`
-- [ ] compose 移除 kanboard 服务与相关环境变量、密钥、目录、镜像清单
-- [ ] 单元测试（契约与 Kanboard 适配器行为一致）
+- [x] `oc_app/modules/work/adapters/objectdb_store.py` 实现 `WorkStore`
+- [x] Object DB 迁移 `work.tasks.v1`（追加到注册表末尾）
+- [x] `services.py` / `automation/runtime.py` 经 `work_store()` 选择（原生默认 Object DB）
+- [x] 一次性迁移工具 `python -m oc_app.modules.work.migrate_kanboard`
+- [ ] ~~compose 移除 kanboard~~ → 改为显式 `OC_WORK_STORE=kanboard`，服务器侧退役转交（K6）
+- [x] 单元测试（契约与 Kanboard 适配器行为一致）
 
 ### P3 安装包运行时构建（A4）
-- [ ] `deployment/native/build_bundle.py`：内置 CPython、两个环境（哈希锁定依赖）、产品源码、
+- [x] `deployment/native/build_bundle.py`：内置 CPython、两个环境（哈希锁定依赖）、产品源码、
       Web 产物、Workbench 产物 → `frontend/client/host/build/runtime`
-- [ ] 锁文件 `deployment/native/requirements-core.lock`、`requirements-omnigent.lock`
-- [ ] Electron `runtime.cjs` 指向内置 Python 运行 facade（替代 PyInstaller 冻结）
+- [x] 锁文件 `deployment/native/requirements-core.lock`、`requirements-omnigent.lock`
+- [x] Electron `runtime.cjs` 指向内置 Python 运行 facade（替代 PyInstaller 冻结）
 
 ### P4 桌面 facade 原生化
-- [ ] `desktop/runtime.py` 本机 `create/start/stop/status/doctor/owner` 改走 `deployment.native`
-- [ ] 移除本机中心路径上的 Docker、WSL、release 下载依赖
-- [ ] Owner 首次认领：Account CLI 由 `docker exec` 改为原生进程调用
-- [ ] App 退出、重启时 supervisor 生命周期（后台常驻 / 随 App 停止）
+- [x] `desktop/runtime.py` 本机 `create/start/stop/status/doctor/owner` 改走 `deployment.native`
+- [x] 移除本机中心路径上的 Docker、WSL、release 下载依赖
+- [x] Owner 首次认领：Account CLI 由 `docker exec` 改为原生进程调用
+- [x] App 退出、重启时 supervisor 生命周期（后台常驻 / 随 App 停止）
 
 ### P5 生命周期（A6）
-- [ ] 备份：SQLite 在线备份（OC、Omnigent、Prefect）+ 内容目录 + 配置 → 单个归档
-- [ ] 恢复：停止 → 校验 → 替换 → 启动
-- [ ] 卸载：移除运行时状态，业务数据需显式确认才删除
-- [ ] doctor：端口、磁盘、目录权限、进程健康
+- [x] 备份：SQLite 在线备份（OC、Omnigent、Prefect）+ 内容目录 + 配置 → 单个归档
+- [x] 恢复：停止 → 校验 → 替换 → 启动
+- [x] 卸载：移除运行时状态，业务数据需显式确认才删除
+- [x] doctor：端口、磁盘、目录权限、进程健康
 
 ### P6 首次体验（B1–B4）
-- [ ] 连接页去掉选择题：首次打开直接「正在准备你的 OC」→ 登录
-- [ ] Agent 接入向导（Code Agent 一句话 / 个人 Agent MCP 地址 + 授权），实时显示已连接
-- [ ] 错误信息改为用户语言，提供「重试 / 导出诊断」
+- [x] 连接页去掉选择题：首次打开直接「正在准备你的 OC」→ 登录
+- [x] Agent 接入向导（Claude Code / Codex / 其他 Agent：HTTP MCP + OAuth）
+- [ ] 实时显示「已连接」（需要新的 `/v1` 接口，K7）
+- [x] 错误信息改为用户语言，提供「重试 / 导出诊断」
 
 ### P7 文档与交接
-- [ ] 更新设计文档、README、部署文档
-- [ ] 交接清单 `docs/briefs/local-native-runtime-handoff.md`
+- [x] 更新设计文档、README、部署文档
+- [x] 交接清单 `docs/briefs/local-native-runtime-handoff.md`
 
 ## 5. 进度记录
 
-见 §4 勾选与交接清单。
+| 日期 | 提交 | 内容 |
+|---|---|---|
+| 2026-11-09 | `6fb10189` | 原生运行时核心、内置 edge、ObjectDB WorkStore、跨平台实例/配对状态 |
+| 2026-11-09 | — | 备份/恢复/卸载与离线测试 |
+| 2026-11-09 | — | 安装包运行时构建器与依赖锁 |
+| 2026-11-09 | `5c95c658` | 桌面 facade 与 Electron 宿主改用内置运行时 |
+| 2026-11-09 | `9e93e78d` | CI 工作流 |
+| 2026-11-09 | `37b5e491` | 一键首次体验与 Agent 接入向导 |
+
+验证结果与剩余工作见[交接清单](local-native-runtime-handoff.md)。

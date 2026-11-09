@@ -157,41 +157,28 @@ Current design and implementation:
 
 ## Build on the target operating system
 
-Create an isolated Python environment and install `requirements-build.txt`.
-`build_runtime.py` uses `desktop/.venv` if present, otherwise the invoking Python.
-
-Windows:
-
-```powershell
-python3 -m venv desktop\.venv
-desktop\.venv\Scripts\python.exe -m pip install -r desktop\requirements-build.txt
-npm --prefix frontend/client/host run build
-npm --prefix frontend/client/host run dist:check
-npm --prefix frontend/client/host run dist
-```
-
-macOS:
+The installer carries the whole OC center: `scripts/build-runtime.cjs` runs
+`deployment/native/build_bundle.py`, which assembles `build/runtime/` from the
+pinned CPython (`deployment/native/locks/python.json`), the hash-locked
+`core` and `omnigent` environments, the reviewed product sources, the facade and
+the Web Workspace build. It needs Python 3.12 with `uv`, and network access to
+the package index and the CPython release (or `OC_PYTHON_ARCHIVE` +
+`OC_PYTHON_SHA256` for a local archive).
 
 ```sh
-python3 -m venv desktop/.venv
-OPENSSL_STATIC=1 desktop/.venv/bin/python -m pip install -r desktop/requirements-build.txt
-npm --prefix frontend/client/host run build
+python ops/source_manager.py prepare --id contexture
+python -m pip install uv==0.13.7
+npm --prefix frontend/client run build
+npm --prefix frontend/web run build
+npm --prefix frontend/client/host run build        # unpacked developer application
+npm --prefix frontend/client/host run dist         # installer (NSIS on Windows)
 npm --prefix frontend/client/host run dist:check
-npm --prefix frontend/client/host run dist
 ```
 
-`build` creates an unpacked native developer application. `dist` creates the
-platform installer (NSIS on Windows, DMG/ZIP on macOS). Builds are native; do not
-call a cross-compiled or configured target a passed native acceptance run.
-Artifacts are under `frontend/client/host/dist`; the native facade is under
-`frontend/client/host/build/runtime/oc-runtime`.
-`dist:check` executes the frozen dependency/resource closure and reads the
-packaged OC icon through Electron; it does not merely check that files exist.
-These checks use isolated temporary state, not the user's installed OC.
-On Intel macOS, if `cryptography` must build from source, keep
-`OPENSSL_STATIC=1`: dynamically linking it to Homebrew OpenSSL can collide with
-CPython's separately bundled `libssl.3.dylib`. The frozen self-check validates
-the real cryptographic binding rather than accepting a successful compilation.
+`dist:check` runs a fresh-install status probe with the bundled interpreter,
+both from `build/runtime` and from the packaged application, and reads the
+packaged icon through Electron. Optional inputs: `OC_RUNTIME_PLATFORM`,
+`OC_RELEASE_ID`, `OC_WEB_DIST`, `OC_OMNIGENT_WEB_DIST` (Workbench build).
 
 ### Resource-only Mac developer archives
 
@@ -245,38 +232,16 @@ real installation or copy client credentials between machines.
 ## Distribution gates
 
 `OC_DESKTOP_RELEASE=1` enables the production packaging gate. It requires a
-signing identity and approved Personal release metadata; macOS also requires
-Apple signing/notarization configuration. Do not supply fake identities.
-Stage approved public assets in the ignored `frontend/client/host/release-inputs/` directory:
-`personal-release.json` only. The build copies that named asset beside the
-facade. Do not put signing
-credentials in this directory; signing credentials remain in the native build
-environment.
+signing identity (macOS also Apple notarization) and a complete bundled runtime
+whose `runtime.json` names an exact release identity, the approved official
+account origin and the Web Workspace build. There are no separate Personal
+release coordinates or installer images any more: the OC center is part of the
+application. Do not supply fake identities.
 
-The metadata is placed beside the facade as `personal-release.json`, with an
-approved HTTPS `releaseUrl`; the runtime verifies the OC-owned Ed25519 release
-signature with its embedded public key and requires no external verifier.
-Windows also requires `installerImage` (the approved Personal installer OCI
-digest) and `installerVersion`. The approved HTTPS `officialHome` origin supplies
-the existing account/owner flow without asking a novice for another server URL.
-Production metadata accepts only these four
-public fields. Private configuration, credentials and machine-specific paths
-must never be shipped in it; advanced development inputs remain local requests.
-
-`scripts/prepare-release-inputs.cjs` is the only automated input preparer. It
-accepts only the versioned official Personal archive path, the official-registry
-digest-pinned installer image and approved public origins.
-The Linux x64 asset is used only by the candidate trust preflight; Windows and
-macOS builds embed their matching native asset. `verify_personal_release.py`
-then performs the existing bounded acquisition and fixed OC-owned Ed25519
-signature verification once before any signed native jobs are allocated. This
-verification is offline after download and does not depend on a Git-hosting
-identity, transparency service or external verifier binary.
-
-The native runtime includes Python and dependency notices under
-`third-party-notices/`. Electron/Chromium notices remain in the application
-distribution. The checked-in OC icon can be regenerated from its owned SVG with
-`npm --prefix frontend/client/host run icon:generate`; no remote assets or fonts are fetched.
+Upstream notices ship in place: CPython's license under `runtime/python/` and
+each Python package's license inside its `*.dist-info`, indexed by
+`runtime/THIRD-PARTY-NOTICES.txt`. Electron/Chromium notices remain in the
+application distribution.
 
 The CI workflow runs unit tests, isolated Electron journeys and native developer
 builds on Windows x64, macOS Intel x64 and macOS Apple Silicon. Signing, real server installation, real device approval,

@@ -6,6 +6,19 @@ Instance. The terminal product contract is
 the active delivery work is tracked in the
 [execution plan](../docs/briefs/contextoctopus-local-first-personal-delivery-execution-plan.md).
 
+## Two placements
+
+- **This computer (default).** The desktop application ships the whole center
+  as a bundled runtime — no Docker, WSL, Nginx, PostgreSQL or PHP. See
+  [`native/`](native/__init__.py): `python -m deployment.native
+  {create,start,stop,status,doctor,owner-continue,backup,restore,uninstall}`,
+  the bundle builder `native/build_bundle.py`, and the
+  [plan](../docs/briefs/local-native-runtime-plan.md) /
+  [handoff](../docs/briefs/local-native-runtime-handoff.md).
+- **A Linux server (frozen).** The signed container release under
+  [`server/`](server/README.md), described below. It keeps Kanboard as its Work
+  store (`OC_WORK_STORE=kanboard`) until its own migration.
+
 ## Product boundary
 
 A user downloads one signed product from the official website and chooses one
