@@ -48,6 +48,9 @@
 .oc-connection__feedback { border-left: 3px solid #087985; background: #e7f3f4; padding: 12px 15px; margin: 18px 0; line-height: 1.8; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 13px; }
 .oc-connection__feedback[data-error="true"] { border-color: #b4232d; background: #fff2f2; color: #b4232d; }
 .oc-connection__error { color: #b4232d !important; }
+.oc-connection .agent-instructions .choices { grid-template-columns: repeat(3, 1fr); margin: 16px 0; }
+.oc-connection .agent-instructions .choice { padding: 14px 16px; text-align: center; }
+.oc-connection__note { color: #5f6f7a; font-size: 12px; }
 .oc-connection pre { white-space: pre-wrap; overflow-wrap: anywhere; color: #5f6f7a; line-height: 1.8; font-size: 12px; max-height: 280px; overflow: auto; padding: 16px; background: #f3f6f8; border-radius: 7px; }
 .oc-connection footer { margin-top: 28px; font-size: 11px; color: #5f6f7a; }
 @media (max-width: 1000px) { .oc-connection__promise { visibility: hidden; } .oc-connection .choices { grid-template-columns: 1fr; } }

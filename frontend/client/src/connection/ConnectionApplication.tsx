@@ -3,21 +3,25 @@ import type { AuthState, ConnectionState, NativeHost, RuntimeResult, ServerCompa
 import "./connection.css";
 
 /**
- * The client's own connection screen: choose to host the primary OC on this
- * computer or connect to an existing one, sign this device in, and manage the
- * local server. Business work happens in the Workspace once all three are ready.
+ * The client's own first screen. A person who opens OC for the first time sees
+ * one action — "开始使用" — which checks this computer, establishes the OC that
+ * runs here and starts it (everything ships inside the application; nothing
+ * else is installed). Afterwards the screen walks through the remaining steps
+ * in order: confirm the OC belongs to them, sign this computer in, connect an
+ * Agent, enter the Workspace. Connecting to an OC that runs elsewhere and every
+ * management action stay available, but out of the first-run path.
  */
 
 const PHASE_NAMES: Record<string, string> = {
-  unconfigured: "尚未连接", ready: "可达", offline: "暂不可达", stopped: "已停止",
-  "authorization-required": "待身份设置", error: "需要处理",
+  unconfigured: "尚未开始", ready: "运行中", offline: "正在启动", stopped: "已停止",
+  "authorization-required": "待确认身份", error: "需要处理",
 };
 
 const AUTH_ERRORS: Record<string, string> = {
   keychain_unavailable: "系统钥匙串不可用，无法安全保存登录状态。",
 };
 
-type Choice = "create" | "join" | null;
+type AgentKind = "claude-code" | "codex" | "other";
 
 interface Feedback { readonly message: string; readonly error: boolean }
 
@@ -25,6 +29,33 @@ function stateOf(result: RuntimeResult | ConnectionState | null | undefined): Co
   if (!result) return null;
   const candidate = (result as RuntimeResult).state ?? result;
   return candidate && typeof candidate === "object" && "phase" in candidate ? candidate as ConnectionState : null;
+}
+
+function doctorProblem(result: RuntimeResult | null): string | null {
+  if (!result || result.doctor?.host_ready !== false) return null;
+  const failures = (result.doctor.checks ?? []).filter((check) => check.status === "fail")
+    .map((check) => `${check.summary}${check.remediation ? `\n${check.remediation}` : ""}`);
+  return failures.join("\n") || "这台电脑暂时不满足运行 OC 的条件。";
+}
+
+/** Copy-ready connection instructions for each kind of Agent. */
+function agentInstructions(kind: AgentKind, mcpUrl: string, guideUrl: string) {
+  if (kind === "claude-code") {
+    return {
+      intro: "在终端里运行下面这一行，然后在 Claude Code 里输入 /mcp，按提示在浏览器中授权即可。",
+      command: `claude mcp add --transport http oc ${mcpUrl}`,
+    };
+  }
+  if (kind === "codex") {
+    return {
+      intro: "在终端里依次运行下面两行；第二行会打开浏览器完成授权。",
+      command: `codex mcp add oc --url ${mcpUrl}\ncodex mcp login oc`,
+    };
+  }
+  return {
+    intro: "在你的 Agent 的 MCP（工具连接）设置里添加下面的地址；首次使用时会在浏览器中授权。也可以把第二段话直接发给 Agent，让它按指引自己完成接入。",
+    command: `${mcpUrl}\n\n请按照 ${guideUrl} 的接入指引，把当前 Agent 接入我的 OC。请先说明会做哪些改动，经我确认后再执行。`,
+  };
 }
 
 export function ConnectionApplication({ host }: { host: NativeHost }) {
@@ -37,36 +68,35 @@ export function ConnectionApplication({ host }: { host: NativeHost }) {
   const [compatibility, setCompatibility] = useState<ServerCompatibility | null>(null);
   const [busy, setBusy] = useState(false);
   const [feedback, setFeedback] = useState<Feedback | null>(null);
-  const [choice, setChoice] = useState<Choice>(prefilledEndpoint ? "join" : null);
-  const [hostReady, setHostReady] = useState(false);
+  const [showJoin, setShowJoin] = useState(Boolean(prefilledEndpoint));
+  const [agent, setAgent] = useState<AgentKind>("claude-code");
   const [copyNote, setCopyNote] = useState("");
   const busyRef = useRef(false);
 
   const render = useCallback((result: RuntimeResult) => {
-    if (typeof result.doctor?.host_ready === "boolean") setHostReady(result.doctor.host_ready);
     const next = stateOf(result);
     if (next) setState(next);
     setDiagnostics(JSON.stringify(result, null, 2));
   }, []);
 
-  const operation = useCallback(async (label: string, task: () => Promise<RuntimeResult | null | void>) => {
+  /** Run one host operation; progress and errors are reported in plain words. */
+  const operation = useCallback(async (label: string, task: () => Promise<RuntimeResult | null | void>,
+    { quiet = false }: { quiet?: boolean } = {}) => {
     if (busyRef.current) return null;
     busyRef.current = true;
     setBusy(true);
-    setFeedback({ message: `${label}…`, error: false });
+    if (!quiet) setFeedback({ message: `${label}…`, error: false });
     try {
       const result = await task();
       if (result) render(result);
-      if (result && result.doctor?.host_ready === false) {
-        const failures = (result.doctor.checks ?? []).filter((check) => check.status === "fail")
-          .map((check) => `${check.summary}${check.remediation ? `\n${check.remediation}` : ""}`);
-        setFeedback({ message: `${label}：尚不满足主脑运行条件。\n${failures.join("\n") || (result.doctor.failures ?? []).join("、")}`, error: true });
-      } else setFeedback({ message: `${label}：已收到结果，请以当前状态为准。`, error: false });
+      const problem = doctorProblem(result ?? null);
+      if (problem) setFeedback({ message: problem, error: true });
+      else if (!quiet) setFeedback(null);
       return result ?? null;
     } catch (error) {
-      let message = error instanceof Error ? error.message : "操作失败，结果尚未确认。";
+      let message = error instanceof Error ? error.message : "操作没有完成，请重试。";
       try { render(await host.server.invoke("status")); }
-      catch (stateError) { message += `\n状态复核未成功：${stateError instanceof Error ? stateError.message : String(stateError)}`; }
+      catch { message += "\n暂时无法读取 OC 的状态。"; }
       setFeedback({ message, error: true });
       return null;
     } finally {
@@ -88,11 +118,10 @@ export function ConnectionApplication({ host }: { host: NativeHost }) {
     const offState = host.server.onState((next) => { setState(next); void refreshAccess(); });
     const offAuth = host.auth.onChange((next) => { setAuth(next); void refreshAccess(); });
     void (async () => {
-      let result = await operation("读取 OC 状态", () => host.server.invoke("status"));
-      let current = stateOf(result);
+      const result = await operation("正在读取 OC 状态", () => host.server.invoke("status"), { quiet: true });
+      const current = stateOf(result);
       if (current?.mode === "create" && current.phase === "stopped" && current.local?.installed) {
-        result = await operation("启动主 OC", () => host.server.invoke("start"));
-        current = stateOf(result);
+        await operation("正在启动你的 OC", () => host.server.invoke("start"));
       }
       await refreshAccess();
     })();
@@ -100,15 +129,16 @@ export function ConnectionApplication({ host }: { host: NativeHost }) {
   }, [host, operation, refreshAccess]);
 
   const configured = Boolean(state?.mode);
+  const local = state?.mode === "create";
   const reachable = state?.phase === "ready";
   const signedIn = auth?.phase === "signed_in";
   const workspaceReady = configured && reachable && signedIn && compatibility?.compatible === true;
-  const ownerPending = state?.mode === "create" && state.phase === "authorization-required";
+  const ownerPending = local && state?.phase === "authorization-required";
   const verificationUrl = ownerPending ? state?.authorization?.verificationUrl ?? null : null;
-  const guideUrl = state?.endpoint ? `${state.endpoint}/setup` : null;
-  const agentPrompt = guideUrl
-    ? `请按照 ${guideUrl} 的接入指引，把当前 Agent 接入我的 OC。请先说明安装和后台执行范围，经我确认后执行；不要创建另一份主脑。`
-    : "";
+  const endpoint = state?.endpoint ?? null;
+  const guideUrl = endpoint ? `${endpoint}/setup` : "";
+  const mcpUrl = endpoint ? `${endpoint}/mcp` : "";
+  const instructions = endpoint ? agentInstructions(agent, mcpUrl, guideUrl) : null;
 
   const enterWorkspace = () => { window.location.assign("/cockpit"); };
 
@@ -119,53 +149,47 @@ export function ConnectionApplication({ host }: { host: NativeHost }) {
     else if (autoEnter.current && state && auth && compatibility) autoEnter.current = false;
   }, [workspaceReady, state, auth, compatibility]);
 
+  async function start() {
+    // Clicking "开始使用" is the person's consent to run OC on this computer.
+    const checked = await operation("正在检查这台电脑", () => host.server.invoke("doctor"));
+    if (!checked || checked.doctor?.host_ready !== true) return;
+    await operation("正在准备你的 OC，首次大约需要一两分钟", () => host.server.invoke("create", { confirmed: true }));
+    await refreshAccess();
+  }
+
+  async function confirmOwner() {
+    const result = await operation("正在打开身份确认页面", () => host.server.invoke("owner-continue", { confirmed: true }));
+    const next = stateOf(result);
+    const url = next?.phase === "authorization-required" ? next.authorization?.verificationUrl : null;
+    if (url) {
+      await host.openExternal(url);
+      setFeedback({ message: "已在浏览器中打开确认页面。确认后回到这里点击「我已确认」。", error: false });
+    }
+  }
+
   async function signIn() {
-    setFeedback({ message: "已在系统浏览器中打开登录页；确认后会自动返回。", error: false });
+    setFeedback({ message: "已在浏览器中打开登录页；完成后会自动回到这里。", error: false });
     try {
       const next = await host.auth.signIn();
       setAuth(next);
       await refreshAccess();
-      setFeedback({ message: "这台设备已登录 OC。", error: false });
+      setFeedback(null);
     } catch (error) {
-      setFeedback({ message: error instanceof Error ? error.message : "登录未完成。", error: true });
+      setFeedback({ message: error instanceof Error ? error.message : "登录没有完成，请重试。", error: true });
       await refreshAccess();
     }
   }
 
   async function submitJoin(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const endpoint = String(new FormData(event.currentTarget).get("endpoint") ?? "").trim();
-    await operation("连接已有 OC", () => host.server.invoke("connect-view", { endpoint, confirmed: true }));
+    const target = String(new FormData(event.currentTarget).get("endpoint") ?? "").trim();
+    await operation("正在连接", () => host.server.invoke("connect-view", { endpoint: target, confirmed: true }));
     await refreshAccess();
   }
 
-  async function submitCreate(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (!hostReady) { setFeedback({ message: "请先检查主脑运行条件。", error: true }); return; }
-    const form = new FormData(event.currentTarget);
-    const text = (name: string) => String(form.get(name) ?? "").trim();
-    const input: Record<string, unknown> = { confirmed: form.get("consent") === "on" };
-    if (text("releaseUrl")) input.releaseUrl = text("releaseUrl");
-    if (text("releaseArchive")) input.releaseArchive = text("releaseArchive");
-    if (text("configFile")) input.configFile = text("configFile");
-    else input.modelProvider = {
-      provider: "openai-compatible", endpoint: text("indexEndpoint"), api_key: String(form.get("indexKey") ?? ""),
-      model: text("indexModel"), dimension: Number(form.get("indexDimension")),
-    };
-    if (!input.configFile && text("officialHome")) input.officialHome = text("officialHome");
-    const keyField = event.currentTarget.elements.namedItem("indexKey");
-    try { await operation("启动主 OC", () => host.server.invoke("create", input)); }
-    finally { if (keyField instanceof HTMLInputElement) keyField.value = ""; }
-    await refreshAccess();
+  function copy(text: string, done: string) {
+    void navigator.clipboard.writeText(text).then(() => setCopyNote(done), () => setCopyNote("复制被阻止了，请手动选择上面的文字复制。"));
   }
-
-  async function pickFile(kind: "releaseArchive" | "configFile", target: HTMLInputElement | null) {
-    const selected = await host.selectFile(kind);
-    if (selected && target) target.value = selected;
-  }
-
-  const releaseArchiveRef = useRef<HTMLInputElement>(null);
-  const configFileRef = useRef<HTMLInputElement>(null);
 
   return <div className="oc-connection" data-platform={host.platform}>
     <header className="oc-connection__header" data-connection-header>
@@ -175,125 +199,112 @@ export function ConnectionApplication({ host }: { host: NativeHost }) {
       </button>
       <p className="oc-connection__promise">你的上下文，持续相连。</p>
       <span className="oc-connection__summary">
-        <span id="role-label">{state?.mode === "create" ? "主 OC · 本机" : state?.mode === "join" ? "连接已有 OC" : "尚未选择 OC"}</span>
-        <small id="connection-location" title={state?.endpoint ?? ""}>{state?.endpoint ?? "选择主 OC"}</small>
+        <span id="role-label">{local ? "在这台电脑上运行" : state?.mode === "join" ? "已连接其他电脑上的 OC" : "欢迎"}</span>
+        <small id="connection-location" title={endpoint ?? ""}>{state?.mode === "join" ? endpoint : ""}</small>
       </span>
       <span id="phase" className="oc-connection__badge" data-phase={state?.phase ?? "checking"}>{PHASE_NAMES[state?.phase ?? ""] ?? "正在检查"}</span>
     </header>
     <main className="oc-connection__main">
-      <header className="oc-connection__heading">
-        <span className="eyebrow">连接与运行设置</span>
-        <button className="quiet" type="button" disabled={busy}
-          onClick={() => { void operation("重新检查", () => host.server.invoke(choice === "create" && !configured ? "doctor" : "status")).then(refreshAccess); }}>重新检查</button>
-      </header>
-      <section aria-label="当前 OC">
-        <h1>{state?.mode === "create" ? "这台电脑承载你的主 OC。" : state?.mode === "join" ? "正在使用已有 OC。" : "启动自己的 OC，或连接已有 OC。"}</h1>
-        <p>{state?.endpoint
-          ? `${state.endpoint} · 这台电脑上的 OC 客户端通过该地址读取数据。`
-          : "一套 OC 只有一台主机提供服务端；其余电脑上的客户端都连接到它。"}</p>
-      </section>
-      {feedback ? <div id="feedback" className="oc-connection__feedback" role="status" aria-live="polite" data-error={feedback.error}>{feedback.message}</div> : null}
+      {feedback ? <div id="feedback" className="oc-connection__feedback" role="status" aria-live="polite" data-error={feedback.error}>
+        {feedback.message}
+        {feedback.error ? <div className="actions">
+          <button className="quiet" type="button" disabled={busy} onClick={() => { void operation("正在重新检查", () => host.server.invoke(configured ? "status" : "doctor")).then(refreshAccess); }}>重试</button>
+          <button className="quiet" type="button" onClick={() => copy(diagnostics, "诊断信息已复制，可以发给我们的支持人员。")}>复制诊断信息</button>
+        </div> : null}
+      </div> : null}
 
-      {!configured ? <section>
-        <div className="choices" role="group" aria-label="选择使用方式">
-          <button id="choose-create" className="choice" type="button" aria-pressed={choice === "create"} disabled={busy}
-            onClick={() => { setChoice("create"); setHostReady(false); void operation("检查主脑运行条件", () => host.server.invoke("doctor")); }}>
-            <strong>设为主（在本机启动 OC）</strong><span>这台电脑承载服务端与全部业务数据</span>
-          </button>
-          <button id="choose-join" className="choice" type="button" aria-pressed={choice === "join"} disabled={busy} onClick={() => setChoice("join")}>
-            <strong>连接已有 OC</strong><span>连接到主机或服务器，不新建主脑</span>
-          </button>
+      {!configured ? <section aria-label="开始使用">
+        <h1>欢迎使用 OC</h1>
+        <p>OC 会在这台电脑上运行。你的项目和资料都只保存在这台电脑里，不需要安装任何其他软件。</p>
+        <div className="actions">
+          <button id="create-submit" type="button" disabled={busy} onClick={() => { void start(); }}>开始使用</button>
         </div>
-        {choice === "join" ? <form onSubmit={(event) => { void submitJoin(event); }}>
-          <h2>连接已有 OC</h2>
-          <label>OC 地址<input id="endpoint" name="endpoint" type="url" required placeholder="https://oc.example.com" autoComplete="url" spellCheck={false} defaultValue={prefilledEndpoint} /></label>
-          <p>粘贴主机或 Linux 服务器上的 OC 地址，不需要密码、API token 或配对码。连接后用这台电脑登录即可使用。</p>
-          <button type="submit" disabled={busy}>连接</button>
-        </form> : null}
-        {choice === "create" ? <form onSubmit={(event) => { void submitCreate(event); }}>
-          <h2>在这里启动主 OC</h2>
-          <p>本机主脑复用可信 Personal 发行与安装流程，需要满足运行条件和签名验证。</p>
-          <button className="secondary" type="button" disabled={busy} onClick={() => { void operation("检查主脑运行条件", () => host.server.invoke("doctor")); }}>检查主脑运行条件</button>
-          <fieldset id="indexing-config" disabled={!hostReady || busy}>
-            <legend>资料索引配置</legend>
-            <p>只用于本机资料索引，不是 Agent 登录。密钥仅保存在本机私有配置。</p>
-            <label>兼容 OpenAI 的嵌入服务地址<input id="index-endpoint" name="indexEndpoint" type="url" autoComplete="off" placeholder="https://…/v1" /></label>
-            <label>服务 API 密钥<input id="index-key" name="indexKey" type="password" autoComplete="new-password" /></label>
-            <label>嵌入模型名称<input id="index-model" name="indexModel" autoComplete="off" spellCheck={false} /></label>
-            <label>向量维度<input id="index-dimension" name="indexDimension" type="number" min={1} step={1} placeholder="使用服务声明的维度" /></label>
-            <details><summary>高级：账户入口</summary><label>官方账户入口<input name="officialHome" type="url" placeholder="安装包中的官方入口" autoComplete="off" /></label></details>
-          </fieldset>
-          <details>
-            <summary>发行与配置（高级／开发预览）</summary>
-            <p>生产包需要获批发行信息。缺少发行时不会以模拟安装冒充成功。</p>
-            <label>签名发行地址<input name="releaseUrl" type="url" placeholder="https://…/personal-release.tar.gz" /></label>
-            <label>或发行归档<span className="file-field"><input name="releaseArchive" ref={releaseArchiveRef} readOnly /><button type="button" onClick={() => { void pickFile("releaseArchive", releaseArchiveRef.current); }}>选择文件</button></span></label>
-            <label>私有主脑配置<span className="file-field"><input name="configFile" ref={configFileRef} readOnly /><button type="button" onClick={() => { void pickFile("configFile", configFileRef.current); }}>选择文件</button></span></label>
-          </details>
-          <label className="consent"><input id="create-consent" name="consent" type="checkbox" required disabled={!hostReady || busy} />我确认在本机建立主脑并启动服务；这不会自动接入或控制 Agent。</label>
-          <button id="create-submit" type="submit" disabled={!hostReady || busy}>启动主 OC</button>
-        </form> : null}
+        {!showJoin
+          ? <p><button id="choose-join" className="quiet" type="button" disabled={busy} onClick={() => setShowJoin(true)}>已经在另一台电脑或服务器上使用 OC？连接到它</button></p>
+          : <form onSubmit={(event) => { void submitJoin(event); }}>
+            <h2>连接到已有的 OC</h2>
+            <label>OC 地址<input id="endpoint" name="endpoint" type="url" required placeholder="https://oc.example.com" autoComplete="url" spellCheck={false} defaultValue={prefilledEndpoint} /></label>
+            <p>粘贴那台电脑或服务器上 OC 的地址即可，不需要密码。连接后用你的 OC 账户登录这台电脑。</p>
+            <div className="actions">
+              <button type="submit" disabled={busy}>连接</button>
+              <button className="quiet" type="button" disabled={busy} onClick={() => setShowJoin(false)}>返回</button>
+            </div>
+          </form>}
       </section> : <section>
+        <h1>{workspaceReady ? "一切就绪。" : local ? "你的 OC 已在这台电脑上运行。" : "已连接到你的 OC。"}</h1>
+
         {ownerPending ? <section id="authorization-step" className="step">
-          <h2>完成主 OC 的首次身份设置</h2>
-          <p>认领主脑并设置 Owner；这是业务身份，不是 Agent 安装。</p>
+          <h2>第一步：确认这是你的 OC</h2>
+          <p>在浏览器中用你的 OC 账户确认一次，以后就不需要再做这一步。</p>
           <div className="actions">
-            <button id="owner-continue" className="secondary" type="button" disabled={busy} onClick={() => { void operation("继续首次身份设置", () => host.server.invoke("owner-continue", { confirmed: true })); }}>发起／继续首次身份设置</button>
-            {verificationUrl ? <button className="secondary" type="button" disabled={busy} onClick={() => { void host.openExternal(verificationUrl); }}>打开主脑认领页面</button> : null}
+            <button id="owner-continue" type="button" disabled={busy} onClick={() => { void confirmOwner(); }}>{verificationUrl ? "我已确认" : "在浏览器中确认"}</button>
+            {verificationUrl ? <button className="quiet" type="button" disabled={busy} onClick={() => { void host.openExternal(verificationUrl); }}>重新打开确认页面</button> : null}
           </div>
         </section> : null}
 
-        <section className="step" aria-label="这台设备的登录">
-          <h2>这台电脑的登录</h2>
-          {signedIn ? <p>已登录{auth?.account ? `：${auth.account}` : ""}。这台设备的登录可在"成员与凭证"中单独吊销。</p>
-            : auth?.phase === "waiting" ? <p>已在系统浏览器中打开登录页；确认后会自动返回。</p>
-              : <p>连接后需要用你的 OC 账户登录这台电脑。登录在系统浏览器中完成，凭证只保存在这台电脑的钥匙串。</p>}
+        <section className="step" aria-label="这台电脑的登录">
+          <h2>{ownerPending ? "第二步：" : ""}登录这台电脑</h2>
+          {signedIn ? <p>已登录{auth?.account ? `：${auth.account}` : ""}。</p>
+            : auth?.phase === "waiting" ? <p>已在浏览器中打开登录页；完成后会自动回到这里。</p>
+              : <p>用你的 OC 账户登录。登录在浏览器中完成，登录状态只保存在这台电脑上。</p>}
           {auth?.error ? <p className="oc-connection__error">{AUTH_ERRORS[auth.error] ?? auth.error}</p> : null}
           {compatibility && !compatibility.compatible ? <p className="oc-connection__error">
-            {compatibility.reason === "unsupported_api_contract" ? "该 OC 服务端版本与此客户端不兼容，请升级客户端或服务端。" : "尚未确认 OC 服务端版本。"}
+            {compatibility.reason === "unsupported_api_contract" ? "这个 OC 的版本与当前应用不匹配，请把两边都更新到最新版本。" : "暂时无法确认 OC 的版本，请稍后重试。"}
           </p> : null}
           <div className="actions">
-            {!signedIn ? <button id="sign-in" type="button" disabled={busy || !reachable || auth?.phase === "waiting"} onClick={() => { void signIn(); }}>登录这台电脑</button> : null}
+            {!signedIn ? <button id="sign-in" type="button" disabled={busy || !reachable || ownerPending || auth?.phase === "waiting"} onClick={() => { void signIn(); }}>登录</button> : null}
             {auth?.phase === "waiting" ? <button className="quiet" type="button" onClick={() => { void host.auth.cancel().then(setAuth); }}>取消登录</button> : null}
-            {signedIn ? <button className="quiet" type="button" disabled={busy}
-              onClick={() => { if (window.confirm("退出这台电脑的登录？服务端数据与其他设备不受影响。")) void host.auth.signOut().then(setAuth); }}>退出登录</button> : null}
           </div>
         </section>
+
+        {endpoint && instructions ? <section className="agent-instructions" aria-labelledby="agent-title">
+          <h2 id="agent-title">{ownerPending ? "第三步：" : ""}连接你的 Agent</h2>
+          <div className="choices" role="group" aria-label="选择你使用的 Agent">
+            {([["claude-code", "Claude Code"], ["codex", "Codex"], ["other", "其他 Agent"]] as const).map(([kind, name]) =>
+              <button key={kind} id={`agent-${kind}`} className="choice" type="button" aria-pressed={agent === kind} onClick={() => { setAgent(kind); setCopyNote(""); }}>
+                <strong>{name}</strong>
+              </button>)}
+          </div>
+          <p>{instructions.intro}</p>
+          <pre id="agent-prompt">{instructions.command}</pre>
+          <div className="actions">
+            <button className="secondary" type="button" onClick={() => copy(instructions.command, "已复制。")}>复制</button>
+            <button className="quiet" type="button" onClick={() => { void host.openExternal(guideUrl); }}>查看完整接入说明</button>
+          </div>
+          <p role="status" aria-live="polite">{copyNote}</p>
+          {local ? <p className="oc-connection__note">提示：运行在这台电脑上的 Agent 可以直接连接。运行在云端的 Agent 暂时无法访问这台电脑上的 OC。</p> : null}
+        </section> : null}
 
         <div className="actions">
           <button id="enter-workspace" type="button" disabled={!workspaceReady || busy} onClick={enterWorkspace}>进入工作区</button>
-          {state?.mode === "create" ? <button className="secondary" type="button" disabled={busy} onClick={() => { void operation("启动主 OC", () => host.server.invoke("start")); }}>启动主 OC</button> : null}
-          {state?.mode === "create" ? <button className="quiet" type="button" disabled={busy}
-            onClick={() => { if (window.confirm("停止后，连接到这台主机的设备将暂时不可达。项目不会删除，独立 Agent 组件不会停止。")) void operation("停止主 OC", () => host.server.invoke("stop")); }}>停止主 OC</button> : null}
-          <button id="disconnect" className="quiet" type="button" disabled={busy}
-            onClick={() => { if (window.confirm("断开当前 OC？主脑数据与独立 Agent 接入组件将保留。")) void operation("断开 OC", () => host.server.invoke("disconnect-view", { confirmed: true })).then(refreshAccess); }}>断开当前 OC</button>
-          <button className="quiet" type="button" onClick={() => { void host.openAccount(); }}>账户与套餐</button>
         </div>
 
-        <section className="agent-instructions" aria-labelledby="agent-title">
-          <span className="eyebrow">交给你的 Agent</span><h2 id="agent-title">让 Agent 按指引主动接入。</h2>
-          <p>在目标机器上，把下面这句话发给已有 Agent。由它检查自己的环境、执行安装器并完成连接；OC 不主动扫描或安装 Agent。</p>
-          <pre id="agent-prompt">{agentPrompt}</pre>
+        <details className="step"><summary>管理</summary>
           <div className="actions">
-            <button className="secondary" type="button" disabled={!guideUrl}
-              onClick={() => { void navigator.clipboard.writeText(agentPrompt).then(() => setCopyNote("已复制。把它交给目标机器上的 Agent 执行。"), () => setCopyNote("复制被阻止，请手动选择并复制上方指引。")); }}>复制接入指引</button>
-            <button className="quiet" type="button" disabled={!guideUrl} onClick={() => { if (guideUrl) void host.openExternal(guideUrl); }}>查看完整指引</button>
+            {local ? <button className="secondary" type="button" disabled={busy} onClick={() => { void operation("正在启动 OC", () => host.server.invoke("start")); }}>启动 OC</button> : null}
+            {local ? <button className="quiet" type="button" disabled={busy}
+              onClick={() => { if (window.confirm("停止后，你的 Agent 和其他设备会暂时无法使用 OC。数据不会删除。")) void operation("正在停止 OC", () => host.server.invoke("stop")); }}>停止 OC</button> : null}
+            <button className="quiet" type="button" onClick={() => { void host.openAccount(); }}>账户与套餐</button>
+            {signedIn ? <button className="quiet" type="button" disabled={busy}
+              onClick={() => { if (window.confirm("退出这台电脑的登录？你的数据和其他设备不受影响。")) void host.auth.signOut().then(setAuth); }}>退出登录</button> : null}
+            <button id="disconnect" className="quiet" type="button" disabled={busy}
+              onClick={() => { if (window.confirm(local ? "断开后这台电脑不再显示这个 OC，数据会完整保留，可以随时重新开始使用。" : "断开与这个 OC 的连接？那边的数据不受影响。")) void operation("正在断开", () => host.server.invoke("disconnect-view", { confirmed: true })).then(refreshAccess); }}>断开</button>
           </div>
-          <p role="status" aria-live="polite">{copyNote}</p>
-        </section>
-
-        <details className="step"><summary>卸载应用前</summary>
-          <p>{state?.execution?.owned || state?.execution?.enabled
-            ? "旧版桌面曾认领执行组件。准备卸载会验证并停止这些旧版认领组件；未知或非本应用拥有的组件与全部项目数据保持不变。"
-            : "连接态只清理桌面选择；独立 Agent 接入组件由其自己的退出流程管理。主 OC 数据始终保留。"}</p>
-          <UninstallControl busy={busy} onPrepare={async (confirmed) => {
-            const result = await operation("准备卸载", () => host.server.invoke("prepare-uninstall", { confirmed }));
-            if (result?.safeToUninstall) setFeedback({ message: "卸载准备完成，数据已保留。可以关闭 OC 并通过系统移除应用。", error: false });
-          }} />
+          <details><summary>卸载应用前</summary>
+            <p>{state?.execution?.owned || state?.execution?.enabled
+              ? "旧版应用曾在这台电脑上启用执行组件。准备卸载会先停止它们；你的项目数据保持不变。"
+              : "准备卸载只会清理这个应用的连接设置，你的项目数据始终保留。"}</p>
+            <UninstallControl busy={busy} onPrepare={async (confirmed) => {
+              const result = await operation("正在准备卸载", () => host.server.invoke("prepare-uninstall", { confirmed }));
+              if (result?.safeToUninstall) setFeedback({ message: "已准备好卸载，数据已保留。现在可以关闭 OC 并在系统设置中移除这个应用。", error: false });
+            }} />
+          </details>
         </details>
       </section>}
-      <details><summary>状态与诊断</summary><pre id="diagnostics">{diagnostics}</pre></details>
-      <footer>连接中断不会创建第二个主脑 · 每台设备的登录可单独吊销</footer>
+      <details><summary>诊断信息</summary>
+        <pre id="diagnostics">{diagnostics}</pre>
+        <button className="quiet" type="button" onClick={() => copy(diagnostics, "诊断信息已复制。")}>复制诊断信息</button>
+      </details>
     </main>
   </div>;
 }
@@ -301,7 +312,7 @@ export function ConnectionApplication({ host }: { host: NativeHost }) {
 function UninstallControl({ busy, onPrepare }: { busy: boolean; onPrepare: (confirmed: boolean) => Promise<void> }) {
   const [confirmed, setConfirmed] = useState(false);
   return <>
-    <label className="consent"><input type="checkbox" checked={confirmed} onChange={(event) => setConfirmed(event.target.checked)} />我确认按当前角色准备卸载并保留数据。</label>
+    <label className="consent"><input type="checkbox" checked={confirmed} onChange={(event) => setConfirmed(event.target.checked)} />我确认准备卸载，并保留全部数据。</label>
     <button className="danger" type="button" disabled={busy} onClick={() => { void onPrepare(confirmed); }}>准备卸载</button>
   </>;
 }

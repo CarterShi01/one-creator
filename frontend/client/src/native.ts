@@ -74,7 +74,6 @@ export interface NativeHost {
   };
   openAccount(): Promise<void>;
   openExternal(url: string): Promise<{ opened: boolean }>;
-  selectFile(kind: "releaseArchive" | "configFile"): Promise<string | null>;
   openMenu(): Promise<void>;
 }
 

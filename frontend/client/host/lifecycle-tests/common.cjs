@@ -95,12 +95,12 @@ async function firstWindow(executable, work, { prepare = false } = {}) {
       "The actual app must receive the explicit isolated local state root.");
     const page = await app.firstWindow({ timeout: 60000 });
     try {
-      await expect(page.locator("#phase")).toHaveText("尚未建立或加入", { timeout: 60000 });
+      await expect(page.locator("#phase")).toHaveText("尚未开始", { timeout: 60000 });
     } catch (error) {
       const detail = await page.locator("#feedback").textContent();
       throw new Error(`Packaged ${identity.version} first-window failure: ${detail || error.message}`);
     }
-    await expect(page.locator("#choose-create")).toBeVisible();
+    await expect(page.locator("#create-submit")).toBeVisible();
     await expect(page.locator("#choose-join")).toBeVisible();
     const state = await page.evaluate(() => window.oc.invoke("status", {}));
     assert.equal(state.phase, "unconfigured", "The first window did not use the bundled runtime.");

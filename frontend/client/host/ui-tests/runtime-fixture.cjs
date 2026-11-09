@@ -51,7 +51,7 @@ process.stdin.on("end", async () => {
     process.stdout.write(JSON.stringify({
       ok: true, result: { ...state, doctor: {
         host_ready: ready,
-        checks: ready ? [] : [{ status: "fail", summary: "Docker 运行环境未就绪", remediation: "准备完成后重新检查。" }],
+        checks: ready ? [] : [{ status: "fail", summary: "磁盘剩余空间不足 1 GB，请清理后重试。" }],
       } },
     }));
     return;
@@ -72,7 +72,7 @@ process.stdin.on("end", async () => {
       process.stdout.write(JSON.stringify({ ok: true, result: state }));
       return;
     }
-    process.stdout.write(JSON.stringify({ ok: false, error: { code: "prerequisite_missing", message: "测试环境缺少签名发行；未建立本地主脑。" } }));
+    process.stdout.write(JSON.stringify({ ok: false, error: { code: "prerequisite_missing", message: "测试环境无法启动 OC；未建立本地主脑。" } }));
     process.exitCode = 1;
     return;
   }

@@ -384,12 +384,6 @@ else {
       return { opened: true };
     });
     ipcMain.handle("oc:external", async (event, value) => { authorize(event); return confirmExternal(value); });
-    ipcMain.handle("oc:select-file", async (event, kind) => {
-      authorize(event);
-      if (!["releaseArchive", "configFile"].includes(kind)) throw new Error("不支持的文件类型。");
-      const selected = await dialog.showOpenDialog(window, { properties: ["openFile"] });
-      return selected.canceled ? null : selected.filePaths[0];
-    });
 
     await load("/connect?auto=1");
     statusTimer = setInterval(() => {

@@ -12,15 +12,13 @@ async function launch(state, extra = {}) {
   delete env.ELECTRON_RUN_AS_NODE;
   const app = await electron.launch({ args: [path.resolve(__dirname, ".."), "--disable-gpu"], env });
   const page = await app.firstWindow();
-  await expect(page.locator("#phase")).toHaveText("尚未连接");
+  await expect(page.locator("#phase")).toHaveText("尚未开始");
   return { app, page };
 }
 
-async function fillIndex(page) {
-  await page.locator("#index-endpoint").fill("https://embeddings.example/v1");
-  await page.locator("#index-key").fill("fixture-index-secret");
-  await page.locator("#index-model").fill("fixture-embedding-model");
-  await page.locator("#index-dimension").fill("1536");
+async function openManagement(page) {
+  const details = page.locator("details", { has: page.locator("summary", { hasText: "管理" }) });
+  if (!(await details.evaluate((node) => node.open))) await details.locator("summary").first().click();
 }
 
 /** A minimal OC server: server facts, the desktop login endpoints and a session probe. */
@@ -102,8 +100,10 @@ test("a joined client signs this device in through the server and enters the bun
     await page.locator("#choose-join").click();
     await page.locator("#endpoint").fill(origin);
     await page.getByRole("button", { name: "连接", exact: true }).click();
-    await expect(page.locator("#phase")).toHaveText("可达");
-    await expect(page.locator("#role-label")).toHaveText("连接已有 OC");
+    await expect(page.locator("#phase")).toHaveText("运行中");
+    await expect(page.locator("#role-label")).toHaveText("已连接其他电脑上的 OC");
+    await expect(page.locator("#agent-prompt")).toContainText(`claude mcp add --transport http oc ${origin}/mcp`);
+    await page.locator("#agent-other").click();
     await expect(page.locator("#agent-prompt")).toContainText(`${origin}/setup`);
     await expect(page.locator("#enter-workspace")).toBeDisabled();
     const state = await page.evaluate(() => window.oc.server.invoke("status"));
@@ -133,57 +133,55 @@ test("a joined client signs this device in through the server and enters the bun
     await page.screenshot({ path: info.outputPath("bundled-workspace.png") });
 
     await page.goto(`${APP_ORIGIN}/connect`);
+    await openManagement(page);
     page.once("dialog", (dialog) => dialog.accept());
     await page.getByRole("button", { name: "退出登录", exact: true }).click();
     await expect(page.locator("#sign-in")).toBeVisible();
     expect(server.revoked).toBe(`Bearer ${token}`);
+    await openManagement(page);
     page.once("dialog", (dialog) => dialog.accept());
     await page.locator("#disconnect").click();
-    await expect(page.locator("#phase")).toHaveText("尚未连接");
+    await expect(page.locator("#phase")).toHaveText("尚未开始");
   } finally {
     if (app) await app.close();
     await new Promise((resolve) => server.close(resolve));
   }
 });
 
-test("create prerequisites fail explicitly without leaking secrets into diagnostics", async ({}, info) => {
+test("one click starts OC on this computer; a failed start is explained and changes nothing", async ({}, info) => {
   const { app, page } = await launch(info.outputPath("create-failure"));
   try {
-    await page.locator("#choose-create").click();
-    await expect(page.locator("#create-submit")).toBeEnabled();
-    await fillIndex(page);
-    await page.locator("#create-consent").check();
+    // There is no choice, form, release, model or key to fill in.
+    await expect(page.locator("#choose-create, #create-consent, #indexing-config, #index-key")).toHaveCount(0);
+    await expect(page.locator("#create-submit")).toHaveText("开始使用");
     await page.locator("#create-submit").click();
     await expect(page.locator("#feedback")).toContainText("未建立本地主脑");
-    await expect(page.locator("#phase")).toHaveText("尚未连接");
-    await expect(page.locator("#index-key")).toHaveValue("");
-    await expect(page.locator("#diagnostics")).not.toContainText("fixture-index-secret");
+    await expect(page.locator("#feedback")).toHaveAttribute("data-error", "true");
+    await expect(page.locator("#phase")).toHaveText("尚未开始");
   } finally { await app.close(); }
 });
 
-test("only a local primary continues first-owner setup; there is no Agent picker or execution toggle", async ({}, info) => {
+test("only a local OC continues first-owner setup; there is no execution toggle", async ({}, info) => {
   const { app, page } = await launch(info.outputPath("owner"), { OC_DESKTOP_FIXTURE_OWNER_REQUIRED: "1" });
   try {
-    await page.locator("#choose-create").click();
-    await fillIndex(page);
-    await page.locator("#create-consent").check();
     await page.locator("#create-submit").click();
-    await expect(page.locator("#phase")).toHaveText("待身份设置");
-    await expect(page.locator("#role-label")).toHaveText("主 OC · 本机");
+    await expect(page.locator("#phase")).toHaveText("待确认身份");
+    await expect(page.locator("#role-label")).toHaveText("在这台电脑上运行");
     await expect(page.locator("#authorization-step")).toBeVisible();
-    await expect(page.locator("#agent, #connect-agent, #enable-execution")).toHaveCount(0);
+    await expect(page.locator("#sign-in")).toBeDisabled();
+    await expect(page.locator("#connect-agent, #enable-execution")).toHaveCount(0);
     await page.locator("#owner-continue").click();
-    await expect(page.locator("#phase")).toHaveText("可达");
+    await expect(page.locator("#phase")).toHaveText("运行中");
   } finally { await app.close(); }
 });
 
-test("failed doctor keeps indexing inputs disabled before asking for configuration secrets", async ({}, info) => {
+test("a failed computer check is explained in plain words before anything is created", async ({}, info) => {
   const { app, page } = await launch(info.outputPath("doctor"), { OC_DESKTOP_FIXTURE_DOCTOR_FAIL: "1" });
   try {
-    await page.locator("#choose-create").click();
-    await expect(page.locator("#feedback")).toContainText("Docker 运行环境未就绪");
-    await expect(page.locator("#indexing-config")).toBeDisabled();
-    await expect(page.locator("#create-submit")).toBeDisabled();
+    await page.locator("#create-submit").click();
+    await expect(page.locator("#feedback")).toContainText("磁盘剩余空间不足");
+    await expect(page.locator("#phase")).toHaveText("尚未开始");
+    expect(await page.evaluate(() => window.oc.server.invoke("status"))).toMatchObject({ mode: null });
   } finally { await app.close(); }
 });
 
@@ -221,11 +219,11 @@ test("real Python viewer does not require WSL, Docker or Agent authorization", a
   const app = await electron.launch({ args: [path.resolve(__dirname, ".."), "--disable-gpu"], env });
   try {
     const page = await app.firstWindow();
-    await expect(page.locator("#phase")).toHaveText("尚未连接");
+    await expect(page.locator("#phase")).toHaveText("尚未开始");
     await page.locator("#choose-join").click();
     await page.locator("#endpoint").fill(`http://127.0.0.1:${server.address().port}`);
     await page.getByRole("button", { name: "连接", exact: true }).click();
-    await expect(page.locator("#phase")).toHaveText("可达");
+    await expect(page.locator("#phase")).toHaveText("运行中");
     expect(await page.evaluate(() => window.oc.server.invoke("status"))).toMatchObject({ viewerOnly: true, agents: [] });
   } finally { await app.close(); await new Promise((resolve) => server.close(resolve)); }
 });

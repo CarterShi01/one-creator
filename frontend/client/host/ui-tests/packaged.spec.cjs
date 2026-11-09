@@ -19,8 +19,8 @@ test("installed native application opens without a backend and uses explicitly i
     expect(await app.evaluate(({ app }) => app.isPackaged)).toBe(true);
     expect(await app.evaluate(({ app }) => app.getPath("userData"))).toBe(path.join(stateRoot, "browser-profile"));
     expect(page.url().startsWith("oc-app://workspace/connect")).toBe(true);
-    await expect(page.locator("#phase")).toHaveText("尚未连接", { timeout: 15000 });
-    await expect(page.locator("#choose-create")).toBeVisible();
+    await expect(page.locator("#phase")).toHaveText("尚未开始", { timeout: 15000 });
+    await expect(page.locator("#create-submit")).toBeVisible();
     await expect(page.locator("#choose-join")).toBeVisible();
     const state = await page.evaluate(() => window.oc.server.invoke("status"));
     expect(state.mode).toBeNull();
