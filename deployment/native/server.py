@@ -23,8 +23,10 @@ import argparse
 import ipaddress
 import json
 import os
+import re
 import shutil
 import socket
+import stat
 import subprocess
 import sys
 import time
@@ -40,6 +42,7 @@ DATA_ROOT = Path("/var/lib/contextoctopus")
 UNIT_PATH = Path("/etc/systemd/system/contextoctopus.service")
 COMMAND_PATH = Path("/usr/local/bin/contextoctopus")
 MANIFEST_SCHEMA = "contextoctopus.native-bundle/1"
+RELEASE_ID = re.compile(r"[0-9]+\.[0-9]+\.[0-9]+(?:-[0-9A-Za-z.-]+)?-[0-9a-f]{12}")
 #: Plain-text "what is my address" services, asked only when the machine's own
 #: interface address is private (NAT-ed cloud servers) and no host was given.
 ADDRESS_ECHO_URLS = ("https://api.ipify.org", "https://ipv4.icanhazip.com")
@@ -133,13 +136,70 @@ def read_manifest(runtime: Path) -> dict[str, Any]:
     except (OSError, ValueError) as error:
         raise ServerError("runtime_invalid", "运行组件不完整，请重新下载安装。") from error
     if not isinstance(document, dict) or document.get("schema") != MANIFEST_SCHEMA \
-            or not isinstance(document.get("release_id"), str):
+            or not isinstance(document.get("release_id"), str) \
+            or not RELEASE_ID.fullmatch(document["release_id"]):
         raise ServerError("runtime_invalid", "运行组件不完整，请重新下载安装。")
     for part in ("python/bin/python3", "product/deployment/native/__main__.py", "envs/core",
                  "envs/omnigent", "edge/caddy"):
         if not (runtime / part).exists():
             raise ServerError("runtime_invalid", f"运行组件缺少 {part}，请重新下载安装。")
+    for part in ("python/bin/python3", "edge/caddy"):
+        if not (runtime / part).stat().st_mode & 0o111:
+            raise ServerError("runtime_invalid", f"运行组件 {part} 无法执行，请重新下载安装。")
     return document
+
+
+def _managed_runtime(system: System, runtime: Path) -> Path:
+    """Copy a local bundle into the immutable system runtime directory.
+
+    Official downloads are already extracted there.  The explicit
+    ``--runtime`` path is also useful for an offline install or a release
+    acceptance test, and may point into a user's home or a temporary mount.
+    The service deliberately cannot read those locations (``ProtectHome``),
+    so every activated version must first become a root-owned, traversable
+    directory below ``/opt/contextoctopus/runtime``.
+    """
+    runtime = runtime.resolve()
+    manifest = read_manifest(runtime)
+    target = system.runtimes / manifest["release_id"]
+    if runtime == target.resolve(strict=False):
+        return runtime
+    if target.is_symlink():
+        raise ServerError("runtime_invalid", "已有的运行组件路径不是受管目录。")
+    if target.exists():
+        read_manifest(target)
+        return target
+
+    # Refuse links that would make the managed copy depend on bytes outside
+    # the selected bundle.  Relative links within CPython (for example
+    # python3 -> python3.12) remain links in the staged version.
+    for path in runtime.rglob("*"):
+        info = path.lstat()
+        if path.is_symlink():
+            resolved = path.resolve()
+            if resolved != runtime and runtime not in resolved.parents:
+                raise ServerError("runtime_invalid", "运行组件包含指向目录外的链接。")
+        elif not (stat.S_ISREG(info.st_mode) or stat.S_ISDIR(info.st_mode)):
+            raise ServerError("runtime_invalid", "运行组件包含不支持的文件类型。")
+
+    system.runtimes.mkdir(parents=True, exist_ok=True)
+    partial = system.runtimes / f".{manifest['release_id']}.{os.getpid()}.partial"
+    try:
+        shutil.rmtree(partial, ignore_errors=True)
+        shutil.copytree(runtime, partial, symlinks=True)
+        for path in (partial, *partial.rglob("*")):
+            if path.is_symlink():
+                continue
+            mode = path.stat().st_mode
+            if path.is_dir():
+                os.chmod(path, 0o755)
+            elif path.is_file():
+                os.chmod(path, 0o755 if mode & 0o111 else 0o644)
+        read_manifest(partial)
+        os.rename(partial, target)
+    finally:
+        shutil.rmtree(partial, ignore_errors=True)
+    return target
 
 
 def _python_environment(runtime: Path) -> dict[str, str]:
@@ -292,6 +352,7 @@ def _ensure_user(system: System) -> None:
 
 
 def _activate_runtime(system: System, runtime: Path) -> str:
+    runtime = _managed_runtime(system, runtime)
     manifest = read_manifest(runtime)
     link = system.current
     temporary = link.with_name(f".current.{os.getpid()}")
@@ -342,7 +403,7 @@ def install(
             create.extend(["--edge-bind-address", bind_address])
         if workbench_host:
             create.extend(["--public-workbench-host", workbench_host])
-        instance_command(system, create, runtime=runtime)
+        instance_command(system, create)
     system.run(["systemctl", "enable", "--now", f"{SERVICE}.service"])
     system.out("正在启动 OC（首次启动需要几分钟，并会自动申请 HTTPS 证书）…")
     current = _wait_ready(system)

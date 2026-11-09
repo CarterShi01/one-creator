@@ -6,6 +6,7 @@ import asyncio
 import base64
 import json
 import os
+import stat
 import sys
 import tempfile
 import time
@@ -790,6 +791,8 @@ def _fake_runtime(base: Path, release_id: str) -> Path:
         (runtime / part).mkdir(parents=True)
     for file in ("python/bin/python3", "product/deployment/native/__main__.py", "edge/caddy"):
         (runtime / file).write_text("")
+    os.chmod(runtime / "python/bin/python3", 0o755)
+    os.chmod(runtime / "edge/caddy", 0o755)
     (runtime / "runtime.json").write_text(json.dumps(
         {"schema": "contextoctopus.native-bundle/1", "release_id": release_id}))
     return runtime
@@ -806,9 +809,6 @@ class ServerInstallTest(_Directory):
         self._sleep = mock.patch.object(server.time, "sleep", lambda seconds: None)
         self._sleep.start()
         self.addCleanup(self._sleep.stop)
-        self._chmod = mock.patch.object(server.os, "chmod", lambda *a, **k: None)
-        self._chmod.start()
-        self.addCleanup(self._chmod.stop)
 
     def commands(self):
         return [" ".join(call[:3]) if call[0] != "runuser" else
@@ -862,7 +862,10 @@ class ServerInstallTest(_Directory):
         newer = _fake_runtime(self.base, "1.1.0-bbbbbbbbbbbb")
         result = self.server.update(self.system, newer)
         self.assertEqual((result["updated"], result["release_id"]), (True, "1.1.0-bbbbbbbbbbbb"))
-        self.assertEqual(Path(os.readlink(self.system.current)), newer.resolve())
+        managed_newer = self.system.runtimes / "1.1.0-bbbbbbbbbbbb"
+        self.assertEqual(Path(os.readlink(self.system.current)), managed_newer)
+        self.assertTrue((managed_newer / "runtime.json").is_file())
+        self.assertFalse(str(managed_newer).startswith(str(newer.parent)))
         broken = _fake_runtime(self.base, "1.2.0-cccccccccccc")
         self.system.fail_release = "1.2.0-cccccccccccc"
         backups = self.system.instance / "backups"
@@ -872,8 +875,22 @@ class ServerInstallTest(_Directory):
         with self.assertRaises(self.server.ServerError) as raised:
             self.server.update(self.system, broken)
         self.assertEqual(raised.exception.code, "update_rolled_back")
-        self.assertEqual(Path(os.readlink(self.system.current)), newer.resolve())
+        self.assertEqual(Path(os.readlink(self.system.current)), managed_newer)
         self.assertIn("instance restore", self.commands())
+
+    def test_external_runtime_is_staged_with_service_readable_modes(self) -> None:
+        private_parent = self.base / "private"
+        runtime = _fake_runtime(private_parent, "1.3.0-dddddddddddd")
+        os.chmod(runtime, 0o700)
+        os.chmod(runtime / "python", 0o700)
+        os.chmod(runtime / "python" / "bin" / "python3", 0o700)
+        self.server.update(self.system, runtime)
+        managed = self.system.runtimes / "1.3.0-dddddddddddd"
+        self.assertEqual(Path(os.readlink(self.system.current)), managed)
+        self.assertEqual(stat.S_IMODE(managed.stat().st_mode), 0o755)
+        self.assertEqual(stat.S_IMODE((managed / "python").stat().st_mode), 0o755)
+        self.assertEqual(stat.S_IMODE((managed / "runtime.json").stat().st_mode), 0o644)
+        self.assertEqual(stat.S_IMODE((managed / "python/bin/python3").stat().st_mode), 0o755)
 
     def test_incomplete_runtime_is_refused_before_any_change(self) -> None:
         (self.runtime / "edge" / "caddy").unlink()
