@@ -22,22 +22,22 @@ npm run dev -- --port 5309
 
 `build` produces `dist` and (`scripts/check-bundle.mjs`) checks the bundle; the Vite
 build fails if any module from `frontend/web` is pulled in. `npm --prefix ../../desktop
-run app:build` (`desktop/scripts/build-app.cjs`) builds this package and copies `dist`
-(without source maps) to `desktop/app`, which the installer ships.
+run app:build` (`frontend/client/host/scripts/build-app.cjs`) builds this package and copies `dist`
+(without source maps) to `frontend/client/host/app`, which the installer ships.
 
 ## How the client loads and talks to the server
 
 - The whole interface is bundled into the installer and served by the main process
-  from `oc-app://workspace/` (`desktop/lib/app-protocol.cjs`). The server is never
+  from `oc-app://workspace/` (`frontend/client/host/lib/app-protocol.cjs`). The server is never
   asked for HTML or scripts; it only answers data requests.
 - `src/native.ts` detects the preload bridge `window.oc`. When present, the shared
   `apiClient` is configured with `baseUrl: ""` and a fetch that forwards every
-  `/v1/...` request over IPC to the main process (`desktop/lib/api-proxy.cjs`), which
+  `/v1/...` request over IPC to the main process (`frontend/client/host/lib/api-proxy.cjs`), which
   attaches this device's `app_session` credential from the OS keychain
-  (`desktop/lib/credential-store.cjs`). The credential is never visible to the page.
+  (`frontend/client/host/lib/credential-store.cjs`). The credential is never visible to the page.
 - `/connect` (`src/connection/ConnectionApplication.tsx`) is the connection screen:
   become primary / connect an existing OC, first Owner setup, device sign-in
-  (`desktop/lib/device-auth.cjs`, loopback + PKCE against `/v1/auth/client/*`),
+  (`frontend/client/host/lib/device-auth.cjs`, loopback + PKCE against `/v1/auth/client/*`),
   start/stop the local server, Agent instructions and uninstall preparation.
   Sign-in and sign-out navigate here.
 - Everything else is `WorkspaceApplication` wrapped in `DesktopWorkspaceShell`

@@ -8,7 +8,7 @@ const {
 } = require("../lib/public-acquisition.cjs");
 
 const desktop = path.resolve(__dirname, "..");
-const repository = path.resolve(desktop, "..");
+const repository = path.resolve(desktop, "..", "..", "..");
 
 function required(name) {
   const value = process.env[name];

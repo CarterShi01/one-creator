@@ -83,7 +83,7 @@ function valuesFromEnvironment(env) {
 
 async function prepare(values, platform = process.platform, arch = process.arch) {
   targetAsset(values.target, platform, arch);
-  assert(!fs.existsSync(output), "desktop/release-inputs already exists; use a clean checkout for a release build.");
+  assert(!fs.existsSync(output), "frontend/client/host/release-inputs already exists; use a clean checkout for a release build.");
   await mkdir(output, { recursive: true, mode: 0o700 });
   try {
     const metadata = releaseMetadata({

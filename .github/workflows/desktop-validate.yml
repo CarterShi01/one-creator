@@ -5,6 +5,7 @@ on:
     branches: ["master", "feat/oc-unified-desktop-*", "feat/oc-desktop-first-entry-*", "feat/oc-agent-led-entry-*", "feat/oc-desktop-workspace-*", "feat/oc-desktop-interaction-*"]
     paths: &paths
       - "desktop/**"
+      - "frontend/client/**"
       - "deployment/**"
       - "distribution/**"
       - "official/identity/**"
@@ -68,7 +69,7 @@ jobs:
           npm ci --prefix frontend/web --no-audit --no-fund
           npm ci --prefix frontend/client --no-audit --no-fund
           npm ci --prefix website --no-audit --no-fund
-          npm ci --prefix desktop --ignore-scripts --no-audit --no-fund
+          npm ci --prefix frontend/client/host --ignore-scripts --no-audit --no-fund
           cd frontend/web
           npx playwright install --with-deps chromium
       - name: Production frontend and brand contracts
@@ -115,7 +116,7 @@ jobs:
         with:
           node-version: "22"
           cache: npm
-          cache-dependency-path: desktop/package-lock.json
+          cache-dependency-path: frontend/client/host/package-lock.json
       - uses: actions/setup-python@v5
         id: python
         with:
@@ -125,7 +126,7 @@ jobs:
           OPENSSL_STATIC: "1"
         run: |
           python -m pip install --no-cache-dir -r desktop/requirements-build.txt
-          npm ci --prefix desktop --no-audit --no-fund
+          npm ci --prefix frontend/client/host --no-audit --no-fund
           npm ci --prefix frontend/workspace --no-audit --no-fund
           npm ci --prefix frontend/web --no-audit --no-fund
           npm ci --prefix frontend/client --no-audit --no-fund
@@ -138,7 +139,7 @@ jobs:
           python -m unittest discover -s desktop/runtime_tests -v
           python -X utf8 -m distribution.tests.selftest_omnigent_connect
           python -X utf8 -m distribution.tests.selftest_agent_adapters
-          npm --prefix desktop test
+          npm --prefix frontend/client/host test
       - name: Existing POSIX MCP transport regression
         if: runner.os == 'macOS'
         run: python -m distribution.tests.selftest_client_mcp_bridge
@@ -160,35 +161,35 @@ jobs:
       - name: Real Electron journey with isolated fixture transport
         env:
           OC_DESKTOP_PYTHON: ${{ steps.python.outputs.python-path }}
-        run: npm --prefix desktop run test:ui
+        run: npm --prefix frontend/client/host run test:ui
       - name: Native developer package
         env:
           CSC_IDENTITY_AUTO_DISCOVERY: "false"
           OC_DESKTOP_PYTHON: ${{ steps.python.outputs.python-path }}
         run: |
-          npm --prefix desktop run dist
-          npm --prefix desktop run dist:check
+          npm --prefix frontend/client/host run dist
+          npm --prefix frontend/client/host run dist:check
       - name: Launch the actual packaged native application
-        run: npm --prefix desktop run test:packaged
+        run: npm --prefix frontend/client/host run test:packaged
       - name: Native installation, version replacement and data-preserving uninstall
         env:
           OC_DESKTOP_LIFECYCLE_CI: ephemeral-only
           CSC_IDENTITY_AUTO_DISCOVERY: "false"
         run: |
-          npm --prefix desktop run build:upgrade-fixture
-          npm --prefix desktop run test:lifecycle
+          npm --prefix frontend/client/host run build:upgrade-fixture
+          npm --prefix frontend/client/host run test:lifecycle
       - uses: actions/upload-artifact@v4
         with:
           name: oc-installers-${{ matrix.os }}
           path: |
-            desktop/dist/OC-*.exe
-            desktop/dist/OC-*.dmg
-            !desktop/dist/OC-upgrade-*
+            frontend/client/host/dist/OC-*.exe
+            frontend/client/host/dist/OC-*.dmg
+            !frontend/client/host/dist/OC-upgrade-*
           if-no-files-found: error
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: oc-desktop-${{ matrix.os }}-developer-evidence
           path: |
-            desktop/test-results/
+            frontend/client/host/test-results/
           if-no-files-found: warn

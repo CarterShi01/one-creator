@@ -13,7 +13,7 @@ Web / Client → workspace/（视图层 query/views）→ OC App /v1/* → Modul
 - `contract/`：Workspace kernel 与两端共用的 TypeScript 合同；
 - `frontend-core/`：路由与工作面解析；
 - `workspace/`：不依赖平台入口的共享产品 kernel（路由、身份门、查询/状态、`query/views` 视图层、UI 与全部业务工作面）；
-- `client/`：客户端界面（`@frontend/client`；整体打包进 Electron 安装包，由顶层 `desktop/` 的 `npm run app:build` 复制到 `desktop/app`，从 `oc-app://workspace` 加载）；
+- `client/`：客户端界面（`@frontend/client`；整体打包进 Electron 安装包，由 `frontend/client/host`（Electron 主进程与打包）的 `npm run app:build` 复制到 `frontend/client/host/app`，从 `oc-app://workspace` 加载）；
 - `web/`：网页版（浏览器/手机 `/m`、`/setup` `/link` 设备接入）、UI contract 与系统 Persona Journey。
 
 服务端部署见 `deployment/personal`（Edge 只提供网页版静态文件并把 `/v1`、`/mcp`、分发路径转给 OC App）；

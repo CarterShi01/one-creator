@@ -99,8 +99,8 @@ async function main() {
     fs.writeFileSync(contextPath(prepared.root), `${JSON.stringify(finalizerOptions, null, 2)}\n`, { flag: "wx", mode: 0o600 });
     console.log(`Prepared interactive evidence workspace: ${prepared.root}`);
     console.log(`Capture these exact files: ${prepared.required_files.join(", ")}`);
-    console.log(`After the browser download run: node desktop/scripts/interactive-acceptance-evidence.cjs capture-download ${JSON.stringify(prepared.root)}`);
-    console.log(`Edit journey.template.json, then run: node desktop/scripts/interactive-acceptance-evidence.cjs finalize ${JSON.stringify(prepared.root)}`);
+    console.log(`After the browser download run: node frontend/client/host/scripts/interactive-acceptance-evidence.cjs capture-download ${JSON.stringify(prepared.root)}`);
+    console.log(`Edit journey.template.json, then run: node frontend/client/host/scripts/interactive-acceptance-evidence.cjs finalize ${JSON.stringify(prepared.root)}`);
     return;
   }
   if (mode === "validate") {

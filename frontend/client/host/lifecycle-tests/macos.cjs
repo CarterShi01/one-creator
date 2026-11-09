@@ -2,7 +2,7 @@
 
 // CI-EPHEMERAL-ONLY, disposable macOS VM/profile:
 // CI=true OC_DESKTOP_LIFECYCLE_CI=ephemeral-only \
-//   node desktop/lifecycle-tests/macos.cjs <initial.dmg> <upgraded.dmg>
+//   node frontend/client/host/lifecycle-tests/macos.cjs <initial.dmg> <upgraded.dmg>
 // No chmod, Gatekeeper exception, quarantine stripping or privilege escalation.
 // App removal remains ordinary app deletion after the in-app runtime action.
 const {

@@ -7,7 +7,7 @@ const { spawnSync } = require("node:child_process");
 const { pathToFileURL } = require("node:url");
 const { digest, releaseDescriptorFile } = require("./public-acquisition.cjs");
 
-const repository = path.resolve(__dirname, "..", "..");
+const repository = path.resolve(__dirname, "..", "..", "..", "..");
 const evidenceFiles = [
   ["homepage_screenshot", "homepage.png"],
   ["download_receipt", "download-receipt.json"],

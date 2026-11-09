@@ -203,10 +203,10 @@ jobs:
         with:
           node-version: "22"
           cache: npm
-          cache-dependency-path: desktop/package-lock.json
+          cache-dependency-path: frontend/client/host/package-lock.json
       - name: Restore the locked acquisition browser
         run: |
-          npm ci --prefix desktop --ignore-scripts --no-audit --no-fund
+          npm ci --prefix frontend/client/host --ignore-scripts --no-audit --no-fund
           cd desktop
           npx playwright install --with-deps chromium
       - uses: actions/download-artifact@v4

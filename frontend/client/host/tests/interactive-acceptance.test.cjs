@@ -161,7 +161,7 @@ test("interactive evidence rejects mutation, wrong candidate and incomplete huma
 });
 
 test("interactive workflow targets three protected human-visible native labs", () => {
-  const workflow = fs.readFileSync(path.join(__dirname, "..", "..", ".github", "workflows",
+  const workflow = fs.readFileSync(path.join(__dirname, "..", "..", "..", "..", ".github", "workflows",
     "interactive-native-acceptance.yml"), "utf8");
   assert.match(workflow, /environment: oc-desktop-interactive/);
   assert.match(workflow, /\["self-hosted","oc-ui","windows-11","x64"\]/);

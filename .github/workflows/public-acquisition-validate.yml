@@ -41,11 +41,11 @@ jobs:
           node-version: "22"
           cache: npm
           cache-dependency-path: |
-            desktop/package-lock.json
+            frontend/client/host/package-lock.json
             website/package-lock.json
       - name: Restore locked browser and website dependencies
         run: |
-          npm ci --prefix desktop --ignore-scripts --no-audit --no-fund
+          npm ci --prefix frontend/client/host --ignore-scripts --no-audit --no-fund
           npm ci --prefix website --no-audit --no-fund
           cd desktop
           npx playwright install --with-deps chromium

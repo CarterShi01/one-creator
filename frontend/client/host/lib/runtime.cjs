@@ -6,7 +6,7 @@ const path = require("node:path");
 function runtimeCommand({ packaged, resourcesPath, python = "python3" }) {
   return packaged
     ? { file: path.join(resourcesPath, "runtime", "oc-runtime", process.platform === "win32" ? "oc-runtime.exe" : "oc-runtime"), args: [] }
-    : { file: python, args: ["-m", "desktop.runtime"], cwd: path.resolve(__dirname, "..", "..") };
+    : { file: python, args: ["-m", "desktop.runtime"], cwd: path.resolve(__dirname, "..", "..", "..", "..") };
 }
 
 function invokeRuntime(command, request, { timeout = 900000, spawnProcess = spawn } = {}) {

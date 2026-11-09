@@ -70,7 +70,7 @@ npm run test:browser
 `verify` is cross-platform: it builds under `/contextoctopus/`, runs focused Node
 tests, checks descriptor-generated edge routes and the unified entry, and checks
 shared brand tokens/mark. Browser
-tests use the **already installed** `desktop/node_modules/playwright`; no new
+tests use the **already installed** `frontend/client/host/node_modules/playwright`; no new
 browser framework is added. They start and stop their own local Vite servers.
 Screenshots are saved under `website/test-results/website/`.
 Optional `npm run test:edge` uses an **already installed** local
@@ -122,7 +122,7 @@ scripts/fonts are same-origin assets and no credentials enter a public bundle.
 `downloads/release.json` is the canonical desktop **download descriptor**. It
 pins the supplied Windows x64, Mac Apple Silicon (arm64), and Mac Intel (x64)
 files, exact sizes, SHA-256, native MIME types, signing status, channel, and
-release notes. Do not edit `desktop/package.json` to publish a catalog.
+release notes. Do not edit `frontend/client/host/package.json` to publish a catalog.
 
 The checked-in public descriptor remains the 0.2.1 preview while desktop source
 has advanced independently. Windows is a newly built NSIS preview installer.
@@ -153,7 +153,7 @@ The same validated publication supplies:
    verifies the staged copy again, then renames it. **Do not commit binaries.**
 
 Dev middleware serves verified source files. Preview middleware revalidates
-the **built** files and catalog, not `desktop/dist`, so preview exercises the
+the **built** files and catalog, not `frontend/client/host/dist`, so preview exercises the
 actual static publication. Changed/missing files fail closed, never HTML or an
 authentication redirect. After replacing local artifacts, restart Vite.
 
@@ -221,7 +221,7 @@ npm run check:unified
 npm run preview
 ```
 
-`OC_DOWNLOAD_ARTIFACT_DIR` defaults to `../desktop/dist`, relative to `website/`.
+`OC_DOWNLOAD_ARTIFACT_DIR` defaults to `../frontend/client/host/dist`, relative to `website/`.
 No new installer is invented and no existing binary's release identity changes.
 The output includes about 398 MB of native files. `dist/` is disposable/ignored.
 
@@ -230,7 +230,7 @@ The output includes about 398 MB of native files. `dist/` is disposable/ignored.
 The manual `OC signed desktop release candidate` workflow builds and verifies the
 three production artifacts on their native architectures before the website sees
 them. `scripts/assemble-release-candidate.mjs` accepts only those exact regular,
-nonsymlink files, requires their version to equal `desktop/package.json`, rejects
+nonsymlink files, requires their version to equal `frontend/client/host/package.json`, rejects
 missing or extra directory entries, and derives size and SHA-256 from unchanged
 bytes. It replaces the checked-in developer-preview descriptor only inside the
 ephemeral workflow checkout, emits `release-candidate` signing states, regenerates

@@ -57,7 +57,7 @@ OC_DESKTOP_RELEASE_AUTHORITY=operator-owned
 OC_DESKTOP_SOURCE_REF=refs/heads/master
 OC_DESKTOP_SOURCE_SHA=<approved-40-character-sha>
 OC_DESKTOP_EPHEMERAL_BUILD=YES
-OC_CANDIDATE_VERSION=<desktop/package.json version>
+OC_CANDIDATE_VERSION=<frontend/client/host/package.json version>
 OC_CANDIDATE_RELEASE_NOTE=<approved note>
 OC_DESKTOP_PERSONAL_RELEASE_URL=<immutable official URL>
 OC_DESKTOP_PERSONAL_INSTALLER_IMAGE=<official exact digest>
@@ -77,9 +77,9 @@ lane 加载 `CSC_LINK`、`CSC_KEY_PASSWORD`、`APPLE_ID`、
 先执行真实 source 门：
 
 ```text
-node desktop/scripts/check-owned-release-source.cjs
-node desktop/scripts/check-release-request.cjs
-node desktop/scripts/check-release-environment.cjs
+node frontend/client/host/scripts/check-owned-release-source.cjs
+node frontend/client/host/scripts/check-release-request.cjs
+node frontend/client/host/scripts/check-release-environment.cjs
 ```
 
 它拒绝脏 worktree、非获批 SHA、feature branch、非一次性机器、版本分裂、可变
@@ -87,26 +87,26 @@ URL/tag、缺少签名身份和错误 CPU/OS。通过后才恢复锁定依赖并
 
 ```text
 python -m pip install --no-cache-dir -r desktop/requirements-build.txt
-npm ci --prefix desktop --no-audit --no-fund
+npm ci --prefix frontend/client/host --no-audit --no-fund
 npm ci --prefix cockpit/workspace --no-audit --no-fund
 npm ci --prefix cockpit/desktop --no-audit --no-fund
-node desktop/scripts/prepare-release-inputs.cjs
+node frontend/client/host/scripts/prepare-release-inputs.cjs
 python -X utf8 desktop/verify_personal_release.py
 npm --prefix cockpit/desktop run build
 npm --prefix cockpit/desktop run lint
-npm --prefix desktop test
-npm --prefix desktop run test:ui
-npm --prefix desktop run test:workspace
-npm --prefix desktop run dist
-npm --prefix desktop run dist:check
-npm --prefix desktop run test:packaged
-npm --prefix desktop run verify:release-artifact
+npm --prefix frontend/client/host test
+npm --prefix frontend/client/host run test:ui
+npm --prefix frontend/client/host run test:workspace
+npm --prefix frontend/client/host run dist
+npm --prefix frontend/client/host run dist:check
+npm --prefix frontend/client/host run test:packaged
+npm --prefix frontend/client/host run verify:release-artifact
 ```
 
 给 `OC_DESKTOP_OWNED_EXPORT_DIR` 一个不存在的绝对目录，再执行：
 
 ```text
-npm --prefix desktop run export:owned-release
+npm --prefix frontend/client/host run export:owned-release
 ```
 
 每个目录恰好包含一个平台文件、`handoff.json`、原生签名验证回执、Personal 输入

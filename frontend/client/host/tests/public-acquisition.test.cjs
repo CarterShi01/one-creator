@@ -52,7 +52,7 @@ function nativeEvidenceFixture() {
   })}\n`);
   const descriptorSha256 = createHash("sha256").update(fs.readFileSync(descriptorPath)).digest("hex");
   for (const [target, slug, file, signing, digestDigit] of lanes) {
-    const directory = path.join(root, `public-native-${candidateRunId}-${slug}`, "desktop", "test-results", "public-native");
+    const directory = path.join(root, `public-native-${candidateRunId}-${slug}`, "frontend", "client", "host", "test-results", "public-native");
     fs.mkdirSync(directory, { recursive: true });
     fs.writeFileSync(path.join(directory, file), JSON.stringify({
       schema: "oc.public-native-acquisition/1", observed_at: "2026-11-07T12:00:00.000Z", target,
@@ -97,7 +97,7 @@ test("public native acceptance binds one explicit candidate descriptor and workf
 });
 
 test("native workflow consumes the same sealed candidate instead of the checked-in preview descriptor", () => {
-  const workflow = fs.readFileSync(path.join(__dirname, "..", "..", ".github", "workflows",
+  const workflow = fs.readFileSync(path.join(__dirname, "..", "..", "..", "..", ".github", "workflows",
     "public-native-acquisition-validate.yml"), "utf8");
   assert.match(workflow, /getWorkflowRun/);
   assert.match(workflow, /run-id: \$\{\{ inputs\.candidate_run_id \}\}/);
@@ -125,14 +125,14 @@ test("interactive allocation rejects missing or candidate-split public-native ev
   });
   fs.rmSync(path.join(missing.root, `public-native-${missing.candidateRunId}-macos-arm64`), { recursive: true });
   assert.throws(() => checkPublicNativeEvidence(missing), /exactly the three/);
-  const receipt = path.join(split.root, `public-native-${split.candidateRunId}-macos-x64`, "desktop", "test-results",
+  const receipt = path.join(split.root, `public-native-${split.candidateRunId}-macos-x64`, "frontend", "client", "host", "test-results",
     "public-native", "macos-x64.json");
   const changed = JSON.parse(fs.readFileSync(receipt, "utf8"));
   changed.candidate.descriptor_sha256 = "e".repeat(64);
   fs.writeFileSync(receipt, JSON.stringify(changed));
   assert.throws(() => checkPublicNativeEvidence(split), /sealed candidate descriptor/);
   const artifactReceipt = path.join(artifactSplit.root, `public-native-${artifactSplit.candidateRunId}-windows-x64`,
-    "desktop", "test-results", "public-native", "windows-x64.json");
+    "frontend", "client", "host", "test-results", "public-native", "windows-x64.json");
   const changedArtifact = JSON.parse(fs.readFileSync(artifactReceipt, "utf8"));
   changedArtifact.sha256 = "f".repeat(64);
   fs.writeFileSync(artifactReceipt, JSON.stringify(changedArtifact));

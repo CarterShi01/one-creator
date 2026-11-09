@@ -55,7 +55,7 @@ function checkPublicNativeEvidence({ root, candidateRunId, sourceSha, version, o
   const artifactDigests = new Set();
   for (const [target, slug, receiptName, signing] of lanes) {
     const receipt = readReceipt(path.join(canonicalRoot, `public-native-${candidateRunId}-${slug}`,
-      "desktop", "test-results", "public-native", receiptName));
+      "frontend", "client", "host", "test-results", "public-native", receiptName));
     assert.equal(receipt.schema, "oc.public-native-acquisition/1");
     assert.equal(receipt.status, "passed", `${target} public-native lane did not pass.`);
     assert.equal(receipt.target, target);

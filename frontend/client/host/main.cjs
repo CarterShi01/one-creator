@@ -43,7 +43,7 @@ function appRoot() {
   const candidates = [
     process.env.OC_DESKTOP_APP_ROOT,
     path.join(__dirname, "app"),
-    path.join(__dirname, "..", "frontend", "client", "dist"),
+    path.join(__dirname, "..", "dist"),
   ].filter(Boolean);
   const found = candidates.find((candidate) => fs.existsSync(path.join(candidate, "index.html")));
   if (!found) throw new Error("OC 界面文件缺失，请重新安装。");

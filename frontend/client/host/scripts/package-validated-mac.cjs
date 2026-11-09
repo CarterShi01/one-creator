@@ -17,12 +17,12 @@ const baseline = {
 };
 const nativeSources = [
   "desktop/runtime.py", "desktop/bundle_check.py", "desktop/build_runtime.py",
-  "desktop/requirements-build.txt", "desktop/scripts/build-runtime.cjs",
-  "desktop/scripts/package-notices.py", "desktop/assets",
+  "desktop/requirements-build.txt", "frontend/client/host/scripts/build-runtime.cjs",
+  "frontend/client/host/scripts/package-notices.py", "frontend/client/host/assets",
   "distribution", "deployment", "hands/adapters",
 ];
 const applicationFiles = [
-  "main.cjs", "preload.cjs", "lib", "ui", "assets", "scripts", "installer",
+  "main.cjs", "preload.cjs", "lib", "app", "assets", "scripts", "installer",
 ];
 const digest = (bytes) => createHash("sha256").update(bytes).digest("hex");
 function command(program, args, cwd) {
@@ -77,11 +77,11 @@ async function main(args) {
   assert.equal(digest(fs.readFileSync(archive)), descriptor.sha256, "Unapproved native baseline archive");
   assert.equal(command("git", ["-c", "core.autocrlf=true", "diff", "--name-only", baseline.revision, "--", ...nativeSources], source), "", "Native sources changed; rebuild on a Mac");
   assert.equal(command("git", ["ls-files", "--others", "--exclude-standard", "--", ...nativeSources], source), "", "Untracked native inputs require native acceptance");
-  assert.equal(command("git", ["-c", "core.autocrlf=true", "diff", "--name-only", "HEAD", "--", "desktop"], source), "", "Commit application resources before packaging");
-  assert.equal(command("git", ["ls-files", "--others", "--exclude-standard", "--", "desktop"], source), "", "Commit new application resources before packaging");
-  const metadata = JSON.parse(fs.readFileSync(path.join(source, "desktop", "package.json"), "utf8"));
+  assert.equal(command("git", ["-c", "core.autocrlf=true", "diff", "--name-only", "HEAD", "--", "desktop", "frontend/client"], source), "", "Commit application resources before packaging");
+  assert.equal(command("git", ["ls-files", "--others", "--exclude-standard", "--", "desktop", "frontend/client"], source), "", "Commit new application resources before packaging");
+  const metadata = JSON.parse(fs.readFileSync(path.join(source, "frontend", "client", "host", "package.json"), "utf8"));
   assert.equal(Object.keys(metadata.dependencies || {}).length, 0, "New application dependencies require native acceptance");
-  const config = require(path.join(source, "desktop", "electron-builder.config.cjs"));
+  const config = require(path.join(source, "frontend", "client", "host", "electron-builder.config.cjs"));
   assert.deepEqual(config.protocols, [{ name: "Open OC", schemes: ["contextoctopus"] }]);
   fs.mkdirSync(output, { recursive: true });
   const artifact = path.join(output, `OC-${metadata.version}-mac-${arch}.zip`);
@@ -104,7 +104,7 @@ async function main(args) {
     const stage = path.join(scratch, "project");
     fs.mkdirSync(stage);
     for (const name of applicationFiles) {
-      fs.cpSync(path.join(source, "desktop", name), path.join(stage, name), { recursive: true });
+      fs.cpSync(path.join(source, "frontend", "client", "host", name), path.join(stage, name), { recursive: true });
     }
     const application = { ...metadata };
     delete application.build;
@@ -134,7 +134,7 @@ async function main(args) {
     const asar = require("@electron/asar");
     const asarPath = path.join(current, "Resources", "app.asar");
     for (const file of ["main.cjs", "preload.cjs", "lib/policy.cjs", "lib/app-link.cjs", "lib/app-protocol.cjs", "lib/api-proxy.cjs", "lib/device-auth.cjs", "lib/credential-store.cjs"]) {
-      assert.deepEqual(asar.extractFile(asarPath, file), fs.readFileSync(path.join(source, "desktop", file)), `Stale application resource: ${file}`);
+      assert.deepEqual(asar.extractFile(asarPath, file), fs.readFileSync(path.join(source, "frontend", "client", "host", file)), `Stale application resource: ${file}`);
     }
     const packed = JSON.parse(asar.extractFile(asarPath, "package.json").toString("utf8"));
     assert.equal(packed.version, metadata.version);

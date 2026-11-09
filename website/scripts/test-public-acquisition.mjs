@@ -9,7 +9,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { validateReleaseDescriptor } from "../src/release-contract.js";
 
 const root = fileURLToPath(new URL("../", import.meta.url));
-const desktopRequire = createRequire(new URL("../../desktop/package.json", import.meta.url));
+const desktopRequire = createRequire(new URL("../../frontend/client/host/package.json", import.meta.url));
 const defaultHosts = ["contextoctopus.com", "www.contextoctopus.com", "oc.enjoyapier.cloud"];
 
 export function publicOrigin(value, allowedHosts = defaultHosts) {

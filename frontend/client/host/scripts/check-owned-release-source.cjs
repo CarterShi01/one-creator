@@ -5,7 +5,7 @@ const { execFileSync } = require("node:child_process");
 const path = require("node:path");
 const { releaseAuthority } = require("./release-authority.cjs");
 
-const repository = path.resolve(__dirname, "..", "..");
+const repository = path.resolve(__dirname, "..", "..", "..", "..");
 
 function runGit(root, args) {
   return execFileSync("git", ["-C", root, ...args], { encoding: "utf8" }).trim();

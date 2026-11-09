@@ -205,4 +205,4 @@ Surface fallback 或回滚目标；发布回滚只在 Next 的不可变 revision
 `frontend/workspace/src/surfaces/operations/architecture-surface.tsx:1`、
 `frontend/workspace/src/surfaces/operations/team-panorama.tsx:1`、
 `frontend/workspace/src/surfaces/operations/team-surface.tsx:1`、`oc_app/http_api/server_info.py:1`、
-`desktop/lib/api-proxy.cjs:1`。
+`frontend/client/host/lib/api-proxy.cjs:1`。

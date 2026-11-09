@@ -38,7 +38,7 @@ function boundedJson(file, label) {
 
 function exportOwnedRelease({ env = process.env, root = desktop, platform = process.platform, arch = process.arch,
   sourceVerifier = checkOwnedReleaseSource } = {}) {
-  const source = sourceVerifier(env, path.resolve(root, ".."));
+  const source = sourceVerifier(env, path.resolve(root, "..", "..", ".."));
   assert.equal(source.authority, "operator-owned", "Native handoff export requires operator-owned release authority.");
   const version = require(path.join(root, "package.json")).version;
   const paths = releaseArtifactPaths(root, version, platform, arch);
