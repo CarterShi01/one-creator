@@ -56,6 +56,57 @@ test("M6 shell exposes Agent as a primary destination and keeps Notebook inside 
   await expect(page.getByRole("heading", { level: 1, name: "待我处理" })).toBeVisible();
 });
 
+test("installed local OC explains that its address is loopback-only", async ({ page }) => {
+  await page.unroute("**/v1/system/address");
+  await page.route("**/v1/system/address", (route) => route.fulfill({ json: {
+    schema: "oc.instance-address/1", managed: true, placement: "local",
+    public_host: "127.0.0.1", address_kind: "ip", origin: "http://127.0.0.1:8000",
+    workbench_origin: "http://127.0.0.1:8080", pending_host: null,
+    certificate: null, last_change: null, can_change: false,
+  } }));
+
+  await page.goto("/cockpit?v=onboarding&connection_view=address");
+  await expect(page.getByRole("heading", { name: "这是本地版" })).toBeVisible();
+  await expect(page.getByText("OC 只在这台电脑上运行")).toBeVisible();
+  await expect(page.getByText("http://127.0.0.1:8000", { exact: true })).toBeVisible();
+  await expect(page.getByRole("link", { name: "查看服务器安装方法" })).toHaveAttribute("href", "https://oc.enjoyapier.cloud/#linux-headless");
+  await expect(page.getByRole("textbox", { name: "换成新的地址" })).toHaveCount(0);
+});
+
+test("private-cloud OC exposes its public address and confirms an administrator change", async ({ page }) => {
+  const current = {
+    schema: "oc.instance-address/1", managed: true, placement: "private-cloud",
+    public_host: "203.0.113.10", address_kind: "ip", origin: "https://203.0.113.10",
+    workbench_origin: "https://203.0.113.10:8443", pending_host: null,
+    certificate: { valid: true, not_after: "2027-02-01T00:00:00Z", issuer: "Let's Encrypt" },
+    last_change: null, can_change: true,
+  } as const;
+  let requested: Record<string, unknown> | null = null;
+  await page.unroute("**/v1/system/address");
+  await page.route("**/v1/system/address", async (route) => {
+    if (route.request().method() === "POST") {
+      requested = route.request().postDataJSON() as Record<string, unknown>;
+      return route.fulfill({ json: { ...current, public_host: "oc.example.com", address_kind: "domain", origin: "https://oc.example.com", workbench_origin: "https://oc.example.com:8443", pending_host: "oc.example.com", changed: true } });
+    }
+    return route.fulfill({ json: current });
+  });
+
+  await page.goto("/cockpit?v=onboarding&connection_view=address");
+  await expect(page.getByRole("heading", { name: "你的 OC 在这个地址" })).toBeVisible();
+  await expect(page.getByText("https://203.0.113.10", { exact: true })).toBeVisible();
+  await expect(page.getByText("https://203.0.113.10:8443", { exact: true })).toBeVisible();
+  await expect(page.getByText(/有效，到期时间.*Let's Encrypt/)).toBeVisible();
+
+  await page.getByRole("textbox", { name: "换成新的地址" }).fill("oc.example.com");
+  await page.getByRole("button", { name: "更换地址" }).click();
+  const confirmation = page.getByRole("alertdialog", { name: "确认更换访问地址" });
+  await expect(confirmation).toContainText("把访问地址换成 oc.example.com？");
+  await confirmation.getByRole("button", { name: "确认更换" }).click();
+  await expect(page.getByRole("heading", { name: "OC 正在换到新地址" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "https://oc.example.com" })).toBeVisible();
+  expect(requested).toEqual({ public_host: "oc.example.com" });
+});
+
 test("M6 mobile notification enrollment is user-triggered and revocable per device", async ({ page }) => {
   await page.addInitScript(() => {
     const originalMatchMedia = window.matchMedia.bind(window);
