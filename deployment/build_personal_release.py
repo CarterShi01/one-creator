@@ -69,8 +69,8 @@ def build_personal_release(
         raise PersonalReleaseBuildError("release timestamps must be UTC RFC3339") from error
     if set(images) != set(_IMAGE_NAMES):
         raise PersonalReleaseBuildError("release requires the exact Personal image set")
-    compose_source = source_root / "deployment/personal/compose.yaml"
-    schema_source = source_root / "deployment/personal/config.schema.json"
+    compose_source = source_root / "deployment/server/compose.yaml"
+    schema_source = source_root / "deployment/server/config.schema.json"
     if not compose_source.is_file() or not schema_source.is_file():
         raise PersonalReleaseBuildError("reviewed Personal inputs are unavailable")
 

@@ -12,7 +12,7 @@ last_reconciled: "2026-08-27"
 > **状态：已退役（2026-11-08）。** 北京 Gateway 与 Panel 及其部署文件（`cockpit/gateway`、`cockpit/panel`、
 > `cockpit/docker-compose.yml`、`cockpit/release-remote.sh`、`tools/release-cockpit.sh`）已删除，本文流程不再可执行，
 > 仅作历史记录保留。替代：面向人的访问由私有 Instance 的 OC App `/v1` 提供（经 Edge，见
-> `deployment/personal/README.md` 与 [Personal 部署 Runbook](runbooks/contextoctopus-private-deployment.md)）；
+> `deployment/server/README.md` 与 [Personal 部署 Runbook](runbooks/contextoctopus-private-deployment.md)）；
 > 官方身份服务为 `official/identity`（`127.0.0.1:18787`，由 `deployment/official/official-home.compose.yaml` 部署，
 > 官网 Nginx 片段在 `official/site/operations/`）。下列 tailnet ACL 若仍存在，应按第 1 节先导出后撤销
 > `tag:public-gw` 与 `tag:cockpit-panel`。

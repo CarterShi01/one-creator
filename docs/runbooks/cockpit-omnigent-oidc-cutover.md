@@ -4,7 +4,7 @@
 >
 > **2026-11-08 更新：** Panel 已移除，OIDC provider 现在由 OC App 提供（`oc_app/http_api/oidc/provider.py`），
 > issuer 为 `<origin>/v1/oidc`。Personal 部署由安装器本地生成 signing key 与 Client secret，并在
-> `deployment/personal/compose.yaml` 中为 `oc-app` 与 `omnigent-server` 写入对应变量，因此新 Instance 不需要第 2、4 节的手工步骤。
+> `deployment/server/compose.yaml` 中为 `oc-app` 与 `omnigent-server` 写入对应变量，因此新 Instance 不需要第 2、4 节的手工步骤。
 > 原 `cockpit/operations/bootstrap-omnigent-oidc.sh` 与北京公网 Panel 部署已删除；第 5–8 节的 Omnigent 侧迁移、
 > 验收与回滚仍适用于把既有 Omnigent `accounts` 用户迁到 OC OIDC。
 >

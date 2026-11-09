@@ -6,7 +6,7 @@ deployed_units:
     area: cockpit
     category: mechanism
     domain: io-access
-    declared_in: deployment/personal/README.md
+    declared_in: deployment/server/README.md
     critical: true
     doctor: {check: "container:contextoctopus-edge-1"}
     recovery: {how: Reconcile the signed Personal release, data: none}
@@ -18,7 +18,7 @@ deployed_units:
     area: product
     category: mechanism
     domain: runtime-substrate
-    declared_in: deployment/personal/README.md
+    declared_in: deployment/server/README.md
     critical: true
     doctor: {check: "container:contextoctopus-oc-app-1"}
     recovery: {how: Reconcile the signed Personal release, data: OC-owned backup}
@@ -34,7 +34,7 @@ deployed_units:
     area: work
     category: mechanism
     domain: knowledge-storage
-    declared_in: deployment/personal/README.md
+    declared_in: deployment/server/README.md
     critical: true
     doctor: {check: "container:contextoctopus-kanboard-1"}
     recovery: {how: Restore the verified Work owner backup, data: Kanboard database}
@@ -45,7 +45,7 @@ deployed_units:
     area: runtime
     category: mechanism
     domain: knowledge-storage
-    declared_in: deployment/personal/README.md
+    declared_in: deployment/server/README.md
     critical: true
     doctor: {check: "container:contextoctopus-omnigent-postgres-1"}
     recovery: {how: Restore the stopped runtime owner backup, data: Omnigent PostgreSQL}
@@ -56,7 +56,7 @@ deployed_units:
     area: runtime
     category: mechanism
     domain: runtime-substrate
-    declared_in: deployment/personal/README.md
+    declared_in: deployment/server/README.md
     critical: true
     doctor: {check: "container:contextoctopus-omnigent-server-1"}
     recovery: {how: Restore the stopped runtime owner backup, data: Omnigent sessions and artifacts}
@@ -68,7 +68,7 @@ deployed_units:
     area: automation
     category: mechanism
     domain: knowledge-storage
-    declared_in: deployment/personal/README.md
+    declared_in: deployment/server/README.md
     critical: true
     doctor: {check: "container:contextoctopus-prefect-postgres-1"}
     recovery: {how: Restore the stopped runtime owner backup, data: Prefect PostgreSQL}
@@ -79,7 +79,7 @@ deployed_units:
     area: automation
     category: mechanism
     domain: scheduling
-    declared_in: deployment/personal/README.md
+    declared_in: deployment/server/README.md
     critical: true
     doctor: {check: "container:contextoctopus-prefect-server-1"}
     recovery: {how: Restore the stopped runtime owner backup, data: Prefect orchestration}
@@ -91,7 +91,7 @@ deployed_units:
     area: automation
     category: mechanism
     domain: scheduling
-    declared_in: deployment/personal/README.md
+    declared_in: deployment/server/README.md
     critical: true
     doctor: {check: "container:contextoctopus-work-automation-1"}
     recovery: {how: Reconcile the signed Personal release, data: Prefect results in runtime backup}

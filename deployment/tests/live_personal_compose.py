@@ -353,7 +353,7 @@ def restore_candidate_acceptance(
         data_format=1,
         architectures=("amd64", "arm64"),
         compose_path=compose,
-        config_schema_path=ROOT / "deployment/personal/config.schema.json",
+        config_schema_path=ROOT / "deployment/server/config.schema.json",
         images=tuple({"name": name, "reference": image} for name, image in (
             ("edge", EDGE_IMAGE),
             ("oc-app", OC_APP_IMAGE),
@@ -548,7 +548,7 @@ def main() -> int:
     instance_root = raw_root / "instance"
     project = "contextoctopus-live-" + secrets.token_hex(4)
     model_container = project + "-models"
-    compose = ROOT / "deployment/personal/compose.yaml"
+    compose = ROOT / "deployment/server/compose.yaml"
     override = raw_root / "live-port.yaml"
     override.write_text(
         "services:\n"

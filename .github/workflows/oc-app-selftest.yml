@@ -78,7 +78,7 @@ jobs:
       - name: Build the immutable Personal OC App image
         run: |
           docker build \
-            --file deployment/personal/oc-app.Dockerfile \
+            --file deployment/server/oc-app.Dockerfile \
             --build-arg SOURCE_REVISION="$GITHUB_SHA" \
             --tag contextoctopus-personal-oc-app:ci \
             .
@@ -89,7 +89,7 @@ jobs:
       - name: Build the same-instance Personal Edge image
         run: |
           docker build \
-            --file deployment/personal/edge.Dockerfile \
+            --file deployment/server/edge.Dockerfile \
             --build-arg SOURCE_REVISION="$GITHUB_SHA" \
             --tag contextoctopus-personal-edge:ci \
             .

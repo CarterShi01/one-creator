@@ -28,12 +28,12 @@
 - **状态**:⏸ 已定方向，延期 · **归属**:architect / desktop / deployment
 - **当前事实**:Panel 已删除，前端包已迁到 `frontend/`（`workspace`、`contract`、`frontend-core`、`web`、`client`）。
   以下目录仍在原路径：顶层 `desktop/`（Electron 主进程 + Python 本机服务端管理门面）、`official/site/`（官网与账户区）、
-  `official/site/operations` 与 `deployment/official`（官方主机部署）、`deployment/personal`（服务端 release）。
+  `official/site/operations` 与 `deployment/official`（官方主机部署）、`deployment/server`（服务端 release）。
 - **堵点**:这些目录被客户端签名/发布、官网发布与 release host 工作流按路径引用，本机无法验证
   （无 Docker、无图形会话、无签名环境），贸然迁移可能打断发布链。
 - **下一步**:在可运行发布/签名工作流的环境中依次迁移：`desktop/` → `frontend/client`（Electron 主进程部分）+
   `deployment/control`（`runtime.py` 等 Python 门面）；`official/site/` → `official/site`；`official/site/operations` +
-  `deployment/official` → `deployment/official`；`deployment/personal` → `deployment/server`；同步更新
+  `deployment/official` → `deployment/official`；`deployment/server` → `deployment/server`；同步更新
   CI 工作流、打包脚本、`distribution/` 引用与文档。
 - **验收**:客户端签名包、官网发布与服务端 release 在新路径下各跑通一次；仓库内不再有旧路径引用。
 - **引用**:[`前端改造详细设计`](briefs/contextoctopus-frontend-restructure-design.md) §2、§6 ·

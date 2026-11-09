@@ -8,7 +8,7 @@ machines:
     layer: host
     area: private-instance
     trust_zone: user-controlled
-    declared_in: deployment/personal/README.md
+    declared_in: deployment/server/README.md
     critical: true
     doctor: {check: "cmd:docker info"}
     recovery:

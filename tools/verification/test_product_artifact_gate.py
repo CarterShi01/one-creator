@@ -327,9 +327,9 @@ class ProductBoundaryTests(unittest.TestCase):
 
     def test_build_resource_broad_copy_is_rejected(self):
         import shutil
-        shutil.copytree(ROOT / "deployment/personal", self.root / "deployment/personal")
+        shutil.copytree(ROOT / "deployment/server", self.root / "deployment/server")
         shutil.copyfile(ROOT / ".dockerignore", self.root / ".dockerignore")
-        dockerfile = self.root / "deployment/personal/edge.Dockerfile"
+        dockerfile = self.root / "deployment/server/edge.Dockerfile"
         dockerfile.write_text(dockerfile.read_text() + "\nCOPY frontend/web ./\n")
         with self.assertRaisesRegex(ProductBoundaryError, "broad build resource"):
             check_contract(self.root)

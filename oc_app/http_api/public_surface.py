@@ -9,7 +9,7 @@ so a new Client call (Project Binding) shipped while the edge still answered
 * entrances owned by non-route applications (MCP, installers, account
   enrollment, distribution) are declared below;
 * ``tools/gateway/generate_public_surface.py`` renders
-  ``deployment/personal/public-surface.generated.ts``;
+  ``deployment/server/public-surface.generated.ts``;
 * ``oc_app/tests/check_public_surface.py`` fails when the generated module
   drifts, when a Client call site uses a path declared neither public nor
   direct-only, or when a public entry has no App handler behind it.

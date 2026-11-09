@@ -29,7 +29,7 @@ def main():
     parser.add_argument("--deployment-suite", action="store_true")
     parser.add_argument("--audit", action="store_true")
     args = parser.parse_args()
-    installer_dockerfile = (ROOT / "deployment/personal/installer.Dockerfile").read_text()
+    installer_dockerfile = (ROOT / "deployment/server/installer.Dockerfile").read_text()
     release_builder = (ROOT / "deployment/official/build-official-release.sh").read_text()
     assert "WORKDIR /opt/contextoctopus-installer" in installer_dockerfile
     assert 'ENTRYPOINT ["python", "-B", "/opt/contextoctopus-installer/deployment/contextoctopus.py"]' in installer_dockerfile

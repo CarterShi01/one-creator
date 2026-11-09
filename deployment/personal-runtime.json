@@ -7,13 +7,13 @@
     {
       "id": "oc-app",
       "purpose": "Project, Work, Experts, account, MCP and lifecycle API authority",
-      "source": "deployment/personal/oc-app.Dockerfile",
+      "source": "deployment/server/oc-app.Dockerfile",
       "release_shape": "immutable-image"
     },
     {
       "id": "cockpit",
       "purpose": "same-instance first-run, daily UI and System lifecycle surface",
-      "source": "deployment/personal/compose.yaml",
+      "source": "deployment/server/compose.yaml",
       "release_shape": "static-web-behind-one-edge"
     },
     {

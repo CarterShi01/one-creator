@@ -144,14 +144,14 @@ def validate_personal_image(repository_root: Path) -> dict[str, Any]:
         raise PersonalImageContractError("Personal managed graph seed is invalid") from error
     if seed.get("schema") != "oc.graph-seed/1" or not seed.get("node_ids"):
         raise PersonalImageContractError("Personal managed graph seed is incomplete")
-    dockerfile = root / "deployment" / "personal" / "oc-app.Dockerfile"
-    edge_dockerfile = root / "deployment" / "personal" / "edge.Dockerfile"
-    installer_dockerfile = root / "deployment" / "personal" / "installer.Dockerfile"
+    dockerfile = root / "deployment" / "server" / "oc-app.Dockerfile"
+    edge_dockerfile = root / "deployment" / "server" / "edge.Dockerfile"
+    installer_dockerfile = root / "deployment" / "server" / "installer.Dockerfile"
     omnigent_dockerfile = root / "hands" / "providers" / "omnigent" / "server.Dockerfile"
     automation_dockerfile = root / "automation" / "runtime" / "Dockerfile"
-    compose_file = root / "deployment" / "personal" / "compose.yaml"
-    config_schema_file = root / "deployment" / "personal" / "config.schema.json"
-    lockfile = root / "deployment" / "personal" / "requirements.lock"
+    compose_file = root / "deployment" / "server" / "compose.yaml"
+    config_schema_file = root / "deployment" / "server" / "config.schema.json"
+    lockfile = root / "deployment" / "server" / "requirements.lock"
     source = dockerfile.read_text(encoding="utf-8")
     if f"ARG PYTHON_IMAGE={_BASE}" not in source:
         raise PersonalImageContractError("Personal Python base is not digest-pinned")

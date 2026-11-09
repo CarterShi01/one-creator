@@ -1,9 +1,9 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
-import { BROWSER_SESSION_MACHINE_PATHS, machineSurface, renderMachineRoutes } from "../personal/generate-machine-routes.mjs";
+import { BROWSER_SESSION_MACHINE_PATHS, machineSurface, renderMachineRoutes } from "../server/generate-machine-routes.mjs";
 
-const source = await readFile(new URL("../personal/public-surface.generated.ts", import.meta.url), "utf8");
+const source = await readFile(new URL("../server/public-surface.generated.ts", import.meta.url), "utf8");
 
 test("Personal machine routes preserve the canonical gateway projection and existing browser pages", () => {
   const rows = machineSurface(source);
@@ -35,8 +35,8 @@ test("MCP OAuth consent keeps the browser session while other machine routes str
 });
 
 test("the Edge forwards /v1 to OC App with the browser session and canonical forwarding headers", async () => {
-  const template = await readFile(new URL("../personal/nginx.conf.template", import.meta.url), "utf8");
-  const human = await readFile(new URL("../personal/oc-app-human-proxy.conf", import.meta.url), "utf8");
+  const template = await readFile(new URL("../server/nginx.conf.template", import.meta.url), "utf8");
+  const human = await readFile(new URL("../server/oc-app-human-proxy.conf", import.meta.url), "utf8");
   const block = template.slice(template.indexOf("location /v1/ {")).split("\n    }")[0];
   assert.ok(block.includes("include /etc/nginx/oc-app-human-proxy.conf;"));
   assert.ok(!block.includes("oc-app-proxy.conf;"));
@@ -53,8 +53,8 @@ test("the Edge forwards /v1 to OC App with the browser session and canonical for
 });
 
 test("the Edge serves the web build only and no longer routes to the Node Panel or a desktop UI", async () => {
-  const template = await readFile(new URL("../personal/nginx.conf.template", import.meta.url), "utf8");
-  const dockerfile = await readFile(new URL("../personal/edge.Dockerfile", import.meta.url), "utf8");
+  const template = await readFile(new URL("../server/nginx.conf.template", import.meta.url), "utf8");
+  const dockerfile = await readFile(new URL("../server/edge.Dockerfile", import.meta.url), "utf8");
   for (const removed of ["panel:8787", "$panel_backend", "_oc_desktop", "surface = desktop", "@desktop_ui_unavailable"]) {
     assert.ok(!template.includes(removed), removed);
   }
@@ -65,8 +65,8 @@ test("the Edge serves the web build only and no longer routes to the Node Panel 
   for (const removed of ["desktop-build", "desktop-artifact", "frontend/client", "_oc_desktop", "VITE_API_BASE=/api"]) {
     assert.ok(!dockerfile.includes(removed), removed);
   }
-  assert.ok(dockerfile.includes("COPY deployment/personal/public-surface.generated.ts /src/public-surface.generated.ts"));
-  assert.ok(dockerfile.includes("COPY deployment/personal/oc-app-human-proxy.conf /etc/nginx/oc-app-human-proxy.conf"));
+  assert.ok(dockerfile.includes("COPY deployment/server/public-surface.generated.ts /src/public-surface.generated.ts"));
+  assert.ok(dockerfile.includes("COPY deployment/server/oc-app-human-proxy.conf /etc/nginx/oc-app-human-proxy.conf"));
 });
 
 test("only canonical anonymous entrances omit the bearer-presence guard", () => {
@@ -94,7 +94,7 @@ test("malformed route declarations cannot become nginx directives or anonymous r
 });
 
 test("shared proxy metadata is overwritten without stripping legitimate authorization", async () => {
-  const proxy = await readFile(new URL("../personal/oc-app-proxy.conf", import.meta.url), "utf8");
+  const proxy = await readFile(new URL("../server/oc-app-proxy.conf", import.meta.url), "utf8");
   assert.ok(proxy.includes("proxy_set_header Authorization $http_authorization;"));
   assert.ok(proxy.includes("proxy_set_header Host oc-app:8932;"));
   assert.ok(proxy.includes('proxy_set_header Forwarded "";'));

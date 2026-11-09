@@ -296,8 +296,8 @@ def _release(
 def _personal_release(root: Path) -> Path:
     release = root / "personal-release"
     release.mkdir()
-    compose = (ROOT / "deployment/personal/compose.yaml").read_bytes()
-    config_schema = (ROOT / "deployment/personal/config.schema.json").read_bytes()
+    compose = (ROOT / "deployment/server/compose.yaml").read_bytes()
+    config_schema = (ROOT / "deployment/server/config.schema.json").read_bytes()
     (release / "compose.yaml").write_bytes(compose)
     (release / "config.schema.json").write_bytes(config_schema)
     images = [
@@ -633,7 +633,7 @@ def main() -> int:
         "personal-ingress", "official-release",
         }
         assert runtime_selection["required"][0]["source"] == (
-            "deployment/personal/oc-app.Dockerfile"
+            "deployment/server/oc-app.Dockerfile"
         )
         assert "omnigent" not in runtime_release_gate["deferred_optional"]
         assert "resident-hermes" not in runtime_release_gate["deferred_optional"]

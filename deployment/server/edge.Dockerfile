@@ -21,8 +21,8 @@ COPY frontend/web/index.html frontend/web/tsconfig.json frontend/web/tsconfig.ap
 COPY frontend/web/src ./src
 COPY frontend/web/public ./public
 COPY frontend/web/scripts/build-handbook.mjs ./scripts/build-handbook.mjs
-COPY deployment/personal/public-surface.generated.ts /src/public-surface.generated.ts
-COPY deployment/personal/generate-machine-routes.mjs /src/generate-machine-routes.mjs
+COPY deployment/server/public-surface.generated.ts /src/public-surface.generated.ts
+COPY deployment/server/generate-machine-routes.mjs /src/generate-machine-routes.mjs
 RUN node /src/generate-machine-routes.mjs \
     --surface /src/public-surface.generated.ts --output /src/oc-machine-routes.conf
 COPY docs/handbook /src/handbook
@@ -45,9 +45,9 @@ LABEL org.opencontainers.image.title="ContextOctopus Personal Edge" \
 ENV NGINX_ENVSUBST_FILTER=^(OC_OFFICIAL_HOME_ORIGIN|OC_OMNIGENT_PUBLIC_ORIGIN)$
 COPY --from=build /src/web/dist /usr/share/nginx/html
 COPY --from=build /src/oc-machine-routes.conf /etc/nginx/oc-machine-routes.conf
-COPY deployment/personal/oc-app-proxy.conf /etc/nginx/oc-app-proxy.conf
-COPY deployment/personal/oc-app-human-proxy.conf /etc/nginx/oc-app-human-proxy.conf
-COPY deployment/personal/nginx.conf.template /etc/nginx/templates/default.conf.template
+COPY deployment/server/oc-app-proxy.conf /etc/nginx/oc-app-proxy.conf
+COPY deployment/server/oc-app-human-proxy.conf /etc/nginx/oc-app-human-proxy.conf
+COPY deployment/server/nginx.conf.template /etc/nginx/templates/default.conf.template
 USER 101:101
 EXPOSE 8080
 HEALTHCHECK --interval=20s --timeout=4s --start-period=10s --retries=5 \

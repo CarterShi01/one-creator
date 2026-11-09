@@ -48,10 +48,10 @@ Build and inspect local candidates:
 
 ```bash
 python3 deployment/personal_image.py
-docker build -f deployment/personal/oc-app.Dockerfile \
+docker build -f deployment/server/oc-app.Dockerfile \
   --build-arg SOURCE_REVISION="$(git rev-parse HEAD)" \
   -t contextoctopus-personal-oc-app:verify .
-docker build -f deployment/personal/installer.Dockerfile \
+docker build -f deployment/server/installer.Dockerfile \
   --build-arg OC_APP_IMAGE=contextoctopus-personal-oc-app:verify \
   --build-arg SOURCE_REVISION="$(git rev-parse HEAD)" \
   -t contextoctopus-personal-installer:verify .

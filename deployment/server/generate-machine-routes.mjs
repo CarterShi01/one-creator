@@ -34,7 +34,7 @@ export function renderMachineRoutes(source) {
     locations.unshift({ path: "/health/live", match: "exact", auth: "anonymous" });
   }
   return [
-    "# Generated from deployment/personal/public-surface.generated.ts; upstream retains authentication.",
+    "# Generated from deployment/server/public-surface.generated.ts; upstream retains authentication.",
     ...locations.map((row) => [
       `location ${row.match === "exact" ? "=" : "^~"} ${row.path} {`,
       ...(row.auth === "bearer"

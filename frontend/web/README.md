@@ -51,5 +51,5 @@ application; its `shell` prop injects either Web's browser/mobile chrome or the 
 desktop shell. Neither the shared kernel nor the client build imports Web.
 Storybook adapter fixtures live in `.storybook/stories` and render kernel UI/floorplans.
 Clean builds install kernel dependencies before this package; the Edge image
-(`deployment/personal/edge.Dockerfile`) does so explicitly. Versions remain pinned and
+(`deployment/server/edge.Dockerfile`) does so explicitly. Versions remain pinned and
 Vite dedupes React/React Query singletons.

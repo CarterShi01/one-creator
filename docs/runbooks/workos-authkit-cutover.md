@@ -57,7 +57,7 @@ WORKOS_LOGOUT_RETURN_URI=https://oc.enjoyapier.cloud/
 ```
 
 Private OC App (Instance; set by the Personal installer in
-`deployment/personal/compose.yaml`):
+`deployment/server/compose.yaml`):
 
 ```dotenv
 OC_IDENTITY_PROVIDER=home_handoff

@@ -16,7 +16,7 @@ Web / Client → workspace/（视图层 query/views）→ OC App /v1/* → Modul
 - `client/`：客户端界面（`@frontend/client`；整体打包进 Electron 安装包，由 `frontend/client/host`（Electron 主进程与打包）的 `npm run app:build` 复制到 `frontend/client/host/app`，从 `oc-app://workspace` 加载）；
 - `web/`：网页版（浏览器/手机 `/m`、`/setup` `/link` 设备接入）、UI contract 与系统 Persona Journey。
 
-服务端部署见 `deployment/personal`（Edge 只提供网页版静态文件并把 `/v1`、`/mcp`、分发路径转给 OC App）；
+服务端部署见 `deployment/server`（Edge 只提供网页版静态文件并把 `/v1`、`/mcp`、分发路径转给 OC App）；
 官方账号与身份服务见 `official/identity`。
 
 两端保留“消息 / 外部 Agent / Agent / 空间 / 系统”五个一级入口与所有现有子工作面，展示 OC 拥有的事实与治理。

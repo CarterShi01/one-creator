@@ -18,7 +18,7 @@ items:
   - {id: windows-bridges, path: hands/remote_access/bridges/compose.yaml, kind: compose-project, host_role: core, disposition: managed-entry, managed_by: core/default}
 
   # Separately deployed machine roles. They are inventoried here, but core apply never starts them.
-  - {id: contextoctopus-personal, path: deployment/personal/compose.yaml, kind: compose-project, host_role: personal-instance, disposition: managed-entry, managed_by: deployment/personal}
+  - {id: contextoctopus-personal, path: deployment/server/compose.yaml, kind: compose-project, host_role: personal-instance, disposition: managed-entry, managed_by: deployment/server}
   - {id: contextoctopus-marketplace-caddy, path: deployment/marketplace/digitalocean/files/etc/systemd/system/contextoctopus-caddy.service, kind: systemd-unit, host_role: personal-instance, disposition: managed-fragment, managed_by: deployment/marketplace/digitalocean}
   - {id: contextoctopus-marketplace-certbot, path: deployment/marketplace/digitalocean/files/etc/systemd/system/certbot.service, kind: systemd-unit, host_role: personal-instance, disposition: managed-fragment, managed_by: deployment/marketplace/digitalocean}
   - {id: contextoctopus-marketplace-certbot-timer, path: deployment/marketplace/digitalocean/files/etc/systemd/system/certbot.timer, kind: systemd-timer, host_role: personal-instance, disposition: managed-fragment, managed_by: deployment/marketplace/digitalocean}

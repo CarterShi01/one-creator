@@ -108,11 +108,11 @@ def validate_inventory_selection(receipt: dict) -> None:
 def check_contract(root: Path) -> dict:
     import yaml
     rules = policy()
-    compose = yaml.safe_load((root / "deployment/personal/compose.yaml").read_text())
+    compose = yaml.safe_load((root / "deployment/server/compose.yaml").read_text())
     if set(compose["services"]) != set(rules["services"]):
         raise ProductBoundaryError("product service set differs from the reviewed Personal profile")
     for payload in ["oc-app", "installer"]:
-        source = (root / f"deployment/personal/{payload}.Dockerfile").read_text()
+        source = (root / f"deployment/server/{payload}.Dockerfile").read_text()
         if f"--payload {payload} --destination /product" not in source:
             raise ProductBoundaryError("Dockerfile bypasses source selection")
         runtime = source.rsplit(" AS runtime", 1)[-1]
@@ -123,7 +123,7 @@ def check_contract(root: Path) -> dict:
     if "hermes" not in ignore:
         raise ProductBoundaryError("root context exposes Hermes engine")
     for kind in ("oc-app", "installer", "edge"):
-        dockerfile = (root / f"deployment/personal/{kind}.Dockerfile").read_text()
+        dockerfile = (root / f"deployment/server/{kind}.Dockerfile").read_text()
         for line in dockerfile.splitlines():
             if not re.match(r"\s*(COPY|ADD)\s", line, re.I):
                 continue

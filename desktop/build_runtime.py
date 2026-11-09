@@ -47,7 +47,7 @@ def main() -> None:
         (root / "distribution" / "cli" / "oc.ps1", "distribution/cli"),
         (root / "hands" / "adapters" / "agents.json", "hands/adapters"),
         (root / "deployment" / "schemas", "deployment/schemas"),
-        (root / "deployment" / "personal", "deployment/personal"),
+        (root / "deployment" / "server", "deployment/server"),
         (root / "deployment" / "personal-runtime.json", "deployment"),
     ]:
         command.extend(["--add-data", f"{source}{os.pathsep}{target}"])

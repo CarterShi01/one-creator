@@ -206,8 +206,8 @@ class PersonalClientTransportTests(unittest.TestCase):
         cls.sql = importlib.import_module(package.__name__ + ".sql_store")
         program = """
 import {readFileSync} from 'node:fs';
-import {machineSurface,renderMachineRoutes} from './deployment/personal/generate-machine-routes.mjs';
-const source=readFileSync('./deployment/personal/public-surface.generated.ts','utf8');
+import {machineSurface,renderMachineRoutes} from './deployment/server/generate-machine-routes.mjs';
+const source=readFileSync('./deployment/server/public-surface.generated.ts','utf8');
 console.log(JSON.stringify({routes:machineSurface(source),config:renderMachineRoutes(source)}));
 """
         result = subprocess.run(["node", "--input-type=module", "-e", program], cwd=ROOT,
@@ -344,7 +344,7 @@ console.log(JSON.stringify({routes:machineSurface(source),config:renderMachineRo
 
     def test_source_configuration_pins_origin_and_retains_owner_claim_routes(self):
         import yaml
-        compose = yaml.safe_load((ROOT / "deployment" / "personal" / "compose.yaml").read_text())
+        compose = yaml.safe_load((ROOT / "deployment" / "server" / "compose.yaml").read_text())
         environment = compose["services"]["oc-app"]["environment"]
         private = "${OC_PRIVATE_PUBLIC_ORIGIN:?private Cockpit origin required}"
         self.assertEqual(environment["OC_APP_PUBLIC_URL"], private)
@@ -363,15 +363,15 @@ console.log(JSON.stringify({routes:machineSurface(source),config:renderMachineRo
             "oc-app": {"condition": "service_healthy"},
             "omnigent-server": {"condition": "service_healthy"},
         })
-        nginx = (ROOT / "deployment" / "personal" / "nginx.conf.template").read_text()
+        nginx = (ROOT / "deployment" / "server" / "nginx.conf.template").read_text()
         for path in ["/account", "/console", "/app"]:
             self.assertIn("location = " + path + " { return 303 ${OC_OFFICIAL_HOME_ORIGIN}/account$is_args$args; }", nginx)
         self.assertIn("include /etc/nginx/oc-machine-routes.conf;", nginx)
         self.assertIn("location /v1/ {\n        include /etc/nginx/oc-app-human-proxy.conf;", nginx)
-        human = (ROOT / "deployment" / "personal" / "oc-app-human-proxy.conf").read_text()
+        human = (ROOT / "deployment" / "server" / "oc-app-human-proxy.conf").read_text()
         self.assertIn("proxy_set_header Cookie $http_cookie;", human)
         self.assertIn("proxy_set_header Host $host;", human)
-        shared = (ROOT / "deployment" / "personal" / "oc-app-proxy.conf").read_text()
+        shared = (ROOT / "deployment" / "server" / "oc-app-proxy.conf").read_text()
         self.assertIn("proxy_set_header Host oc-app:8932;", shared)
         self.assertIn('proxy_set_header X-Forwarded-Host "";', shared)
         self.assertIn("proxy_set_header X-Forwarded-For $remote_addr;", shared)

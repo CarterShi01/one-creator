@@ -107,8 +107,8 @@ PY
 }
 
 "$python" distribution/package/build_omnigent_runtime.py >&2
-oc_app_digest="$(build_image oc-app deployment/personal/oc-app.Dockerfile)"
-edge_digest="$(build_image edge deployment/personal/edge.Dockerfile)"
+oc_app_digest="$(build_image oc-app deployment/server/oc-app.Dockerfile)"
+edge_digest="$(build_image edge deployment/server/edge.Dockerfile)"
 # These audited build bases already live in the OC-owned registry. Rebuilding a
 # customer release must not reintroduce a GitHub/GHCR acquisition path.
 omnigent_base_digest=sha256:9a964b9eb9c60122faf4f1fbbcd8e4284029978467dd3056871828c5df5e042f
@@ -132,7 +132,7 @@ for attempt in 1 2 3 4 5 6; do
   [[ "$attempt" != 6 ]] || die 'official OC App image did not become readable'
   sleep 3
 done
-installer_digest="$(build_image installer deployment/personal/installer.Dockerfile \
+installer_digest="$(build_image installer deployment/server/installer.Dockerfile \
   --build-arg "OC_APP_IMAGE=$oc_app_image")"
 installer_image="$official_registry/contextoctopus/personal/installer@$installer_digest"
 for attempt in 1 2 3 4 5 6; do
