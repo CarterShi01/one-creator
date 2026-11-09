@@ -33,6 +33,13 @@ if (stackSource.includes('join(repo, "vendor/contexture")')) {
 if (!stackSource.includes('OC_MESSAGE_RECIPIENT_REF: "principal://e2e-owner"')) {
   failures.push("e2e/system/stack.mjs: Automation completion must use an explicit synthetic Message recipient");
 }
+if (!stackSource.includes('OC_CONTENT_PROVIDER: "local"')
+    || !stackSource.includes("OC_LOCAL_CONTENT_ROOT:")) {
+  failures.push("e2e/system/stack.mjs: Personal contract E2E must use the bundled local content provider");
+}
+if (/OC_OPENVIKING_|startContentFixture|openviking_fixture/.test(stackSource)) {
+  failures.push("e2e/system/stack.mjs: Personal contract E2E must not assemble the optional OpenViking adapter");
+}
 const forbiddenBrowserFakes = [
   [/(?:page|context)\.route\s*\(/, "browser route interception"],
   [/routeFromHAR\s*\(/, "HAR replay"],

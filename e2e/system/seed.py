@@ -49,9 +49,8 @@ def seed(root: Path) -> None:
     from oc_app.bootstrap.storage import activate_sql_storage, configure_storage
     from oc_app.bootstrap.owner_import import initialize_empty
     from oc_app.modules.account.adapters.sql_store import AccountStore
-    from storage.providers.openviking import OpenVikingConfig, OpenVikingStore
-    config = OpenVikingConfig.from_env()
-    store = OpenVikingStore(config)
+    from storage.api import content_store_from_env
+    store = content_store_from_env(storage_root=resolved)
     store.initialize()
     store.mkdir("content/projects")
 
@@ -63,8 +62,8 @@ def seed(root: Path) -> None:
         mode="fresh",
         source_digest="system-e2e-fixture",
     )
-    # Managed content uses the HTTP Store. Project resolve-only discovery needs
-    # no file gate.
+    # Managed content uses the same local Store shipped by Personal. Project
+    # resolve-only discovery needs no separate provider or network fixture.
     initialize_empty(dataset='account',factory=runtime.relational)
     initialize_empty(dataset='team',factory=runtime.relational)
     initialize_empty(dataset='usage',factory=runtime.relational)

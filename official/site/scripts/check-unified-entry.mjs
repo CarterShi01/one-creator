@@ -29,6 +29,9 @@ assert(homeAsset, "website build has no hashed home entry");
 const homeScript = await readFile(new URL(`dist/assets/${homeAsset}`, root), "utf8");
 const manifest = JSON.parse(manifestSource);
 const edgeQueryKeys = nginx.match(/\(\^\|&\)\(([^)]+)\)=/)?.[1].split("|") ?? [];
+const serviceWorkerQueryKeys = [...(serviceWorker.match(
+  /const APP_ROOT_QUERY_KEYS = new Set\(\[([\s\S]*?)\]\);/,
+)?.[1].matchAll(/"([^"]+)"/g) ?? [])].map((match) => match[1]);
 const [stagingNginx, stagingPublisher, stagingInstaller, stagingWorkflow] = await Promise.all([
   readFile(new URL("operations/contextoctopus.staging.nginx.conf", root), "utf8"),
   readFile(new URL("operations/publish-staging-candidate.sh", root), "utf8"),
@@ -129,7 +132,10 @@ assert(edgeBootstrap.includes('"$HERE/contextoctopus.unified.nginx.conf"'), "can
 assert(edgeBootstrap.includes("https://contextoctopus.com/account") && edgeBootstrap.includes("308 https://contextoctopus.com/account"), "canonical bootstrap does not smoke Account and the retired native sign-in redirect");
 assert(edgeBootstrap.includes("?v=map&kind=projects"), "canonical bootstrap does not smoke a historical deep link");
 assert(edgeQueryKeys.length > 50, "unified edge query allowlist was not parsed");
-assert(edgeQueryKeys.every((key) => serviceWorker.includes(`"${key}"`)), `service worker and unified edge disagree on application-root query keys: ${edgeQueryKeys.filter((key) => !serviceWorker.includes(`"${key}"`)).join(", ")}`);
+assert(serviceWorkerQueryKeys.length > 50, "service worker application query allowlist was not parsed");
+assert(serviceWorkerQueryKeys.every((key) => edgeQueryKeys.includes(key)), `unified edge omits active application-root query keys: ${serviceWorkerQueryKeys.filter((key) => !edgeQueryKeys.includes(key)).join(", ")}`);
+const retiredQueryKeys = ["assistant_session", "notebook", "notebook_session", "note"];
+assert(retiredQueryKeys.every((key) => edgeQueryKeys.includes(key) && !serviceWorkerQueryKeys.includes(key)), "retired query keys must remain edge-only bookmark compatibility");
 assert(installer.includes("oc-cockpit.pre-contextoctopus-unified"), "installer has no exact pre-change backup");
 assert(installer.includes("contextoctopus-unified.last-good.conf"), "installer does not snapshot the immediate last-known-good route snippet");
 assert(installer.includes("oc-cockpit-desktop-map.conf") && installer.includes("DESKTOP_MAP_INCLUDE"), "installer does not install the HTTP document map required by the unified route");

@@ -49,8 +49,8 @@ async function checkHttp(origin, { fullBytes = false } = {}) {
 
 async function openContext(origin, options = {}) {
   const context = await browser.newContext(options);
-  await context.route("**/api/me", (route) => route.fulfill({
-    contentType: "application/json", body: '{"authed":false}',
+  await context.route("**/api/home", (route) => route.fulfill({
+    status: 204,
   }));
   const page = await context.newPage();
   const errors = [];
@@ -173,19 +173,21 @@ try {
   report.push("Linux center: verified copy command; HTML catalog outage and changed release remove all installation actions");
 
   const signedIn = await browser.newContext({ viewport: { width: 1440, height: 1000 } });
-  await signedIn.route("**/api/me", (route) => route.fulfill({ contentType: "application/json", body: '{"authed":true}' }));
-  let protectedRequests = 0;
-  await signedIn.route("**/api/home", (route) => { protectedRequests += 1; return route.abort(); });
+  let accountProbes = 0;
+  await signedIn.route("**/api/home", (route) => {
+    accountProbes += 1;
+    return route.fulfill({ contentType: "application/json", body: '{"account":{"id":"fixture"}}' });
+  });
   const signedPage = await signedIn.newPage();
   await signedPage.goto(origin, { waitUntil: "networkidle" });
   assert.equal(await signedPage.locator("[data-account-label]").innerText(), "My account");
   assert.equal(await signedPage.locator("[data-download-cta]").count(), 3);
   assert.equal(await signedPage.locator("[data-native-download]").count(), available ? 3 : 0);
-  assert.equal(protectedRequests, 0);
+  assert.equal(accountProbes, 1);
   assert.equal(await signedPage.getByText("Open Console", { exact: true }).count(), 0);
   await signedPage.screenshot({ path: resolve(screenshots, "signed-in.png") });
   await signedIn.close();
-  report.push("authenticated session: downloads unchanged; no protected Home request");
+  report.push("authenticated session: one official Home account probe; downloads unchanged");
 
   const narrow = await openContext(origin, { viewport: { width: 390, height: 844 },
     userAgent: "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 Version/18.0 Safari/605.1.15" });
@@ -214,7 +216,7 @@ try {
   report.push("no JavaScript: server-rendered verified download links remain usable");
 
   const outage = await browser.newContext({ viewport: { width: 390, height: 844 } });
-  await outage.route("**/api/me", (route) => route.fulfill({ status: 503, body: "unavailable" }));
+  await outage.route("**/api/home", (route) => route.fulfill({ status: 503, body: "unavailable" }));
   await outage.route("**/downloads/catalog.json", (route) => route.fulfill({ status: 503, body: "unavailable" }));
   const outagePage = await outage.newPage();
   await outagePage.goto(origin, { waitUntil: "networkidle" });
@@ -229,7 +231,9 @@ try {
   const invalidCatalog = structuredClone(catalog);
   invalidCatalog.artifacts[0].available = true;
   invalidCatalog.artifacts[0].url = "https://example.test/private-actions/download";
-  await malformed.route("**/api/me", (route) => route.fulfill({ contentType: "application/json", body: '{"authed":false}' }));
+  await malformed.route("**/api/home", (route) => route.fulfill({
+    status: 204,
+  }));
   await malformed.route("**/downloads/catalog.json", (route) => route.fulfill({
     contentType: "application/json", body: JSON.stringify(invalidCatalog),
   }));
