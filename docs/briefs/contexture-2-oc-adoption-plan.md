@@ -1,7 +1,7 @@
 ---
 doc: execution-plan
 title: "OC 适配 Contexture 2.0：平迁、改造、新增与执行计划"
-status: in-progress
+status: closed
 owner: agent-interface
 created: "2026-11-08"
 related:
@@ -16,7 +16,8 @@ related:
 
 # OC 适配 Contexture 2.0：平迁、改造、新增与执行计划
 
-> 状态：执行中。本文是方案与执行计划，不是现状描述；现状以 `docs/design` 与代码为准。
+> 状态：已收尾（2026-11-09）。未完成/未验证事项见 [任务收尾 TODO](./contexture-2-oc-adoption-todo.md)。
+> 本文是方案与执行计划，不是现状描述；现状以 `docs/design` 与代码为准。
 > 框架侧对应：`contexture-mcp` 2.0.0（managed runtime、导入导出与合并、有界内存），
 > 规范决策见其 `spec/managed/decisions.md` R01–R14。
 

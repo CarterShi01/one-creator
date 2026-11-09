@@ -1,3 +1,4 @@
+import { sealTeamTree } from "../../contract/fixtures/managed-team-tree.mjs";
 import type { Page } from "@playwright/test";
 
 export async function mockProbeApi(page: Page) {
@@ -363,15 +364,52 @@ export const m8RoleMapFixture = {
   surfaces: m8RoleMapFixtureSource.surfaces.map(({ counts: _counts, roots: _roots, ...surface }) => ({ ...surface, catalog: fixtureCatalog({ ...surface, counts: _counts, roots: _roots }) })),
 };
 
-export const m8TeamTreeFixture = {
-  schema: "oc.team-tree/1",
-  content_digest: "m8-team-tree-digest",
-  surfaces: m8RoleMapFixture.surfaces,
-  roster: [
-    { name: "architect", division: "engineering", hand: "claude-code", is_orchestrator: true, description: "约束系统边界。", assignable: true },
-    { name: "operator", division: "operations", hand: "claude-code", is_orchestrator: false, description: "维护运行链路。", assignable: true },
-  ],
-};
+type CatalogNode = { ref: string; name: string; kind: "role" | "skill" | "tool"; description: string; parent_ref: string | null; ordinal: number; members: { ref: string; kind: "role" | "skill" | "tool"; slot: string }[]; uses: string[]; dependents: string[] };
+
+/** Managed Team snapshot (the only Team wire) derived from the M8 Role Map Team subtree. */
+export function managedM8TeamTree(source: { surfaces: { id: string; catalog: { nodes: unknown[] } }[] } = m8RoleMapFixture,
+  actorId = "e2e") {
+  const graph = "oc.runtime.ui-fixture";
+  const generation = "00000000-0000-4000-8000-0000000000e2";
+  const encode = (value: string) => Buffer.from(value).toString("base64url");
+  const ref = (id: string) => `ctxg:v1:${encode(graph)}:${generation}:${encode(id)}`;
+  const runtime = source.surfaces.find((surface) => surface.id === "runtime")!.catalog.nodes as CatalogNode[];
+  const inTeam = (path: string) => path === "team" || path.startsWith("team/");
+  const team = runtime.filter((node) => inTeam(node.ref));
+  const nodes = team.map((node) => ({
+    ref: ref(node.ref), name: node.name, kind: node.kind, description: node.description, presentation: null,
+    plane: "model", parent_ref: node.parent_ref === null ? null : ref(node.parent_ref), ordinal: node.parent_ref === null ? 0 : node.ordinal,
+    members: node.members.filter((member) => inTeam(member.ref)).map((member) => ({ ref: ref(member.ref), kind: member.kind, slot: member.slot })),
+    uses: node.uses.filter(inTeam).map(ref), dependents: node.dependents.filter(inTeam).map(ref),
+    role: null, skill: null, tool: null, extensions: {},
+  }));
+  const counts = { role: 0, skill: 0, tool: 0 };
+  team.forEach((node) => { counts[node.kind] += 1; });
+  const profiles = team.filter((node) => node.parent_ref === "team" && node.kind === "role");
+  const hands: Record<string, [string, string]> = { architect: ["engineering", "claude-code"], operator: ["operations", "claude-code"] };
+  return sealTeamTree({
+    schema: "oc.team-tree/2", source: "accepted-graph", readiness: "read-only-metadata",
+    observed_at: "2026-11-08T00:00:00+00:00",
+    view: { actor_id: actorId, tenant_id: "personal", authority_revision: "1", graph_id: graph, revision: "1", generation_uuid: generation },
+    root_ref: ref("team"),
+    identities: team.map((node) => ({ ref: ref(node.ref), node_id: node.ref,
+      ...(profiles.includes(node) ? { profile_id: node.name } : {}) })),
+    catalog: {
+      schema: "contexture.node-catalog/v1",
+      application: { name: "Team", mode: "disclosure-only", view: "model", detail: "summary", locale: null, execution_bound: false },
+      roots: [ref("team")], counts, nodes,
+    },
+    roster: profiles.map((node) => ({
+      name: node.name, division: hands[node.name]?.[0] ?? "", hand: hands[node.name]?.[1] ?? "claude-code",
+      description: node.description, assignable: false,
+      is_orchestrator: node.members.some((member) => member.kind === "skill" && team.find((item) => item.ref === member.ref)?.name === "kanban-orchestrator"),
+      graph_version: { graph_id: graph, node_id: node.ref, revision: "1", generation_uuid: generation,
+        skill_node_ids: node.members.filter((member) => member.kind === "skill").map((member) => member.ref), reference: ref(node.ref) },
+    })),
+  });
+}
+
+export const m8TeamTreeFixture = managedM8TeamTree();
 
 export async function mockM8OperationsApi(page: Page) {
   await page.route("**/api/system/role-map", (route) => route.fulfill({ contentType: "application/json", body: JSON.stringify(m8RoleMapFixture) }));

@@ -64,7 +64,7 @@ test("Team cross-role work unfolds in recursive A0 and the selected Role owns on
   await expect(navigation.getByRole("link", { name: "能力优化" })).toBeVisible();
   await expect(page.getByRole("navigation", { name: /Role 分区/ })).toHaveCount(0);
   await capture(page, "team-root-desktop");
-  await page.getByRole("treeitem", { name: /operator.*team\/operator/i }).click();
+  await page.getByRole("treeitem", { name: /^operator ctxg:/i }).click();
   const sections = page.getByRole("navigation", { name: "operator Role 分区" });
   await expect(sections).toBeVisible();
   const tabs = sections.getByRole("link");
@@ -285,11 +285,11 @@ test("a direct DAG renders its selected Task without a separate project-index re
 
 test("mobile Team keeps the selected Role page in the reading flow", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto("/cockpit?v=map&kind=team&team_node=role%3Ateam%252Foperator");
+  await page.goto("/cockpit?v=map&kind=team&team_node=role%3Aoc.runtime.ui-fixture%3Ateam%252Foperator");
   const detail = page.getByRole("article", { name: "operator Role 概况" });
   await expect(detail).toBeVisible();
   await expect(detail.getByRole("heading", { level: 2, name: "operator" })).toBeVisible();
-  await expect(page.getByRole("navigation", { name: "operator Role 分区" }).getByRole("link")).toHaveText(["概况", "Skills 1", "MCP 1", "Tools 1"]);
+  await expect(page.getByRole("navigation", { name: "operator Role 分区" }).getByRole("link")).toHaveText(["概况", "Skills 1", "MCP 0", "Tools 1"]); // managed metadata here carries no MCP bindings
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
   await capture(page, "team-role-mobile");
 });

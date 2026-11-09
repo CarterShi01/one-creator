@@ -1,5 +1,5 @@
 import { expect, test, type Locator } from "@playwright/test";
-import { m5SpacePageFixture, m8RoleMapFixture, m8TeamTreeFixture, m9AgentCenterFixture, m9RuntimeCenterFixture, mockEmptyHome, mockHomeApi, mockM5Api, mockM6KnowledgeSystemApi, mockM6TodayApi, mockReportedAutomationApi, mockM8OperationsApi, mockM9WorkbenchApi, mockProbeApi } from "./fixtures";
+import { m5SpacePageFixture, m8RoleMapFixture, managedM8TeamTree, m9AgentCenterFixture, m9RuntimeCenterFixture, mockEmptyHome, mockHomeApi, mockM5Api, mockM6KnowledgeSystemApi, mockM6TodayApi, mockReportedAutomationApi, mockM8OperationsApi, mockM9WorkbenchApi, mockProbeApi } from "./fixtures";
 
 function agentCenterWithRuntime(runtime: typeof m9RuntimeCenterFixture) {
   return { ...structuredClone(m9AgentCenterFixture), observed_at: runtime.observed_at, runtime };
@@ -674,8 +674,8 @@ test("M8 Team directory keeps Role scope and capability sections in one workspac
   await expect(page.getByRole("tree", { name: "Team Role 目录" })).toBeVisible();
   await expect(page.getByRole("article", { name: "Team 团队概况" })).toBeVisible();
   await expect(page.getByRole("navigation", { name: /Team Role 分区/ })).toHaveCount(0);
-  await page.getByRole("treeitem", { name: /operator.*team\/operator/i }).click();
-  await expect(page).toHaveURL(/team_node=role%3Ateam%252Foperator/);
+  await page.getByRole("treeitem", { name: /^operator ctxg:/i }).click();
+  await expect(page).toHaveURL(/team_node=role%3Aoc\.runtime\.ui-fixture%3Ateam%252Foperator/);
   const sections = page.getByRole("navigation", { name: /operator Role 分区/ });
   await expect(sections.getByRole("link")).toHaveCount(4);
   await expect(sections.getByRole("link", { name: /Skills/ })).toBeVisible();
@@ -692,31 +692,23 @@ test("M8 Team directory keeps Role scope and capability sections in one workspac
   await expect(page.getByRole("article", { name: "Team 团队概况" })).toBeVisible();
 });
 
-test("M8 Team deep-links Skill procedures and Tool contracts from their Role", async ({ page }) => {
+test("M8 Team deep-links accepted Skills and Tools by exact reference, metadata only", async ({ page }) => {
+  // The managed Team directory discloses accepted metadata only; procedures and
+  // Tool contracts stay with their owners (see the Architecture tests below).
   await page.goto("/cockpit?v=map&kind=team");
   await page.getByRole("searchbox", { name: "搜索 Role 或成员能力" }).fill("records.read");
-  await page.getByRole("treeitem", { name: /architect.*team\/architect/i }).click();
+  await page.getByRole("treeitem", { name: /^architect ctxg:/i }).click();
   await page.getByRole("navigation", { name: /architect Role 分区/ }).getByRole("link", { name: /Tools/ }).click();
   await page.getByRole("button", { name: /records\.read/ }).click();
-  await expect(page).toHaveURL(/team_view=tools&team_item=tool%3Arecords\.read/);
+  await expect(page).toHaveURL(/team_view=tools&team_item=ctxg/);
   await expect(page.getByRole("heading", { level: 3, name: "records.read" })).toBeVisible();
-  await expect(page.locator(".oc-m8-capability-detail > p").filter({ hasText: "读取回执。" })).toBeVisible();
-  await expect(page.getByRole("heading", { name: "调用参数" })).toBeVisible();
-  await expect(page.getByText("receipt_id", { exact: true })).toBeVisible();
-  await expect(page.getByText("要读取的回执 id。", { exact: true })).toBeVisible();
-  await page.getByRole("navigation", { name: /architect Role 分区/ }).getByRole("link", { name: /MCP/ }).click();
-  await page.getByRole("button", { name: /brain-mcp/ }).click();
-  await expect(page).toHaveURL(/team_view=mcp&team_item=team-resource%3Abrain-mcp/);
-  await expect(page.getByRole("heading", { level: 3, name: "brain-mcp" })).toBeVisible();
-  await expect(page.getByText("这是 Role 使用的 MCP server/connection")).toBeVisible();
-  await page.goto("/cockpit?v=map&kind=team&obj=skill%3Asource-grounding");
-  await expect(page).toHaveURL(/team_view=skills&team_item=skill%3Asource-grounding/);
+  await expect(page.getByText("要读取的回执 id。", { exact: true })).toHaveCount(0); // no static Tool contract
+  await page.getByRole("navigation", { name: /architect Role 分区/ }).getByRole("link", { name: /Skills/ }).click();
+  await page.getByRole("button", { name: /source-grounding/ }).click();
+  await expect(page).toHaveURL(/team_view=skills&team_item=ctxg/);
   await expect(page.getByRole("heading", { level: 3, name: "source-grounding" })).toBeVisible();
-  await expect(page.locator(".oc-m8-capability-detail > p").filter({ hasText: "绑定来源。" })).toBeVisible();
-  await expect(page.getByRole("heading", { name: "完整执行流程" })).toBeVisible();
-  await expect(page.getByText("找到一手来源。", { exact: true })).toBeVisible();
-  await expect(page.getByText("把结论绑定到证据。", { exact: true })).toBeVisible();
-  await expect(page.getByRole("treeitem", { name: /architect.*team\/architect/i })).toHaveAttribute("aria-selected", "true");
+  await expect(page.getByText("当前目录仅披露 metadata，未签收流程正文；不会回退静态说明。")).toBeVisible();
+  await expect(page.getByRole("treeitem", { name: /^architect ctxg:/i })).toHaveAttribute("aria-selected", "true");
 });
 
 test("M8 Architecture opens Role, Skill and Tool nodes with routing descriptions", async ({ page }) => {
@@ -879,7 +871,7 @@ test("M8 Architecture restores Role deep links and retains ancestors when a memb
   await expect(page).toHaveURL(/role_surface=runtime/);
   await page.getByRole("searchbox", { name: "搜索 Role、Skill 或 Tool" }).fill("receipt_id");
   await expect(page.getByRole("treeitem", { name: /Team.*team/ })).toBeVisible();
-  await page.getByRole("treeitem", { name: /architect.*team\/architect/i }).click();
+  await page.getByRole("treeitem", { name: /^architect ctxg:/i }).click();
   await expect(page.getByRole("button", { name: /records\.read.*读取回执/ })).toBeVisible();
 });
 
@@ -904,11 +896,12 @@ test("M8 Team directory keeps a 500-Role fixture operable while capabilities rem
     roleNodes.push({ ref, name: `Role ${index}`, kind: "role", description: `Capability owner ${index}`, presentation: null, plane: "model", parent_ref: "team", ordinal: index, members: [{ ref: skillRef, kind: "skill", slot: "skill" }], uses: [], dependents: [], role: { authored_instructions: "bounded", effective_instructions: "bounded", pre_process_ref: null, post_process_ref: null }, skill: null, tool: null, extensions: {} });
     roleNodes.push({ ref: skillRef, name: `Skill ${index}`, kind: "skill", description: "stress capability", presentation: null, plane: "model", parent_ref: ref, ordinal: 0, members: [], uses: [], dependents: [], role: null, skill: { authored_instructions: "", effective_instructions: "" }, tool: null, extensions: {} });
   }
-  const stressed = structuredClone(m8TeamTreeFixture) as unknown as { surfaces: Array<{ catalog: { nodes: Record<string, unknown>[]; counts: { role: number; skill: number; tool: number } } }> };
-  const root = stressed.surfaces[0]!.catalog.nodes.find((node) => node.ref === "team")!;
+  const source = structuredClone(m8RoleMapFixture) as unknown as { surfaces: Array<{ id: string; catalog: { nodes: Record<string, unknown>[] } }> };
+  const root = source.surfaces[0]!.catalog.nodes.find((node) => node.ref === "team")!;
   root.members = rootMembers;
-  stressed.surfaces[0]!.catalog.nodes = [root, ...roleNodes];
-  stressed.surfaces[0]!.catalog.counts = { role: 521, skill: 520, tool: 0 };
+  root.uses = [];
+  source.surfaces[0]!.catalog.nodes = [root, ...roleNodes];
+  const stressed = managedM8TeamTree(source as unknown as Parameters<typeof managedM8TeamTree>[0]);
   await page.route("**/api/team/tree", (route) => route.fulfill({ contentType: "application/json", body: JSON.stringify(stressed) }));
   await page.goto("/cockpit?v=map&kind=team");
   const started = Date.now();
