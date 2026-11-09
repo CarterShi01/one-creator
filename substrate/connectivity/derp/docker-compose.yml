@@ -1,6 +1,6 @@
 # ── 自建 Tailscale DERP 中继(独立 overlay,与主栈/ happy 栈解耦)──────────────
 # 为什么需要它:中国手机/Mac 经 Tailscale 连本机时,官方 DERP 墙内不稳;自建一个本机 DERP
-#   做兜底中继(直连优先,连不上才走它)→ 私域(relay/notebook/webui 全留 tailnet)在墙内也稳。
+#   做兜底中继(直连优先,连不上才走它)→ 私域(relay/webui 全留 tailnet)在墙内也稳。
 # 安全:① -verify-clients 只为【本 tailnet 节点】中继 → 陌生人白嫖不了;② 只中继加密 WireGuard 包,
 #   看不到内容;③ 从源码 build、钉版本,不引第三方镜像。
 #

@@ -169,7 +169,7 @@ def _snapshot_health(root: Path, max_age_seconds: int) -> dict:
                 continue
             if document.get("schema") != 1:
                 raise ValueError("unknown Storage snapshot schema")
-            # Other authorities (for example Notebook) use the same generic
+            # Other authorities use the same generic
             # snapshot format and may share the backup root.  This cutover gate
             # owns only Desk and Provider freshness; valid sibling channels are
             # outside its required set, not corruption.

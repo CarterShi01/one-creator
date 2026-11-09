@@ -29,7 +29,6 @@
       "OC_OPENVIKING_ROOT_URI",
       "OC_GATEWAY_TOKEN",
       "OC_IDENTITY_ASSERTION_SECRET",
-      "OC_NOTEBOOK_DIR",
       "HANDS_WORKSPACE",
       "OC_OMNIGENT_POSTGRES_PASSWORD",
       "OC_OMNIGENT_ACCOUNTS_COOKIE_SECRET",
@@ -45,7 +44,6 @@
     ],
     "managed_paths": [
       "${OC_STORAGE_ROOT}",
-      "${OC_NOTEBOOK_DIR}",
       "${HANDS_WORKSPACE}"
     ]
   },
@@ -131,17 +129,6 @@
       "headers": {
         "Authorization": "Bearer ${OC_ROUTER_HEALTH_KEY:-local-router-key}"
       }
-    },
-    {
-      "id": "silverbullet-http",
-      "project": "one-creator",
-      "kind": "http",
-      "url": "http://127.0.0.1:3000/",
-      "statuses": [
-        200,
-        302,
-        401
-      ]
     },
     {
       "id": "playwright-mcp",

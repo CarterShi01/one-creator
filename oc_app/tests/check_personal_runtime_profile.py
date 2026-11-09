@@ -65,6 +65,7 @@ def main() -> int:
             assert services.resident_api.registrations == ()
             assert not hasattr(services, "assistant_api")
             assert not hasattr(services, "notebook_assistant_api")
+            assert not hasattr(services, "notebook_api")
             result = asyncio.run(services.schedule_api.list_schedules())
             assert result["ok"] is False
             assert result["error"]["code"] == OptionalProviderUnavailable.code

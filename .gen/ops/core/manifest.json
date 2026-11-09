@@ -2,7 +2,7 @@
   "schema": "oc.runtime-build/1",
   "environment": "core",
   "source": "ops/environments/core.yaml",
-  "content_digest": "sha256:2b26af0167ad63f906a096207cdc3454d067898e95def5323eadc3d151b27b60",
+  "content_digest": "sha256:65ececca55a10c489521e7a35fe41f64fbd1a64cc3c4ee47d3fa8ce6a3bc4d64",
   "provenance": [
     {
       "unit": "hands/providers/omnigent/server",
@@ -18,11 +18,6 @@
       "unit": "substrate/inference/router",
       "fragment": "substrate/inference/router/compose.yaml",
       "sha256": "0edb99383f6f9f1503c8ca85a931a57c2d7b76f4afc89651fc49f1da8ba66c1d"
-    },
-    {
-      "unit": "oc-app/notebook/silverbullet",
-      "fragment": "oc_app/modules/notebook/providers/silverbullet/compose.yaml",
-      "sha256": "8f6c2162a0a6ea6b04e752c1cdf2002a26942153e4eb8c1d69676868eee279b2"
     },
     {
       "unit": "substrate/tool-access/playwright",
@@ -47,7 +42,7 @@
     {
       "unit": "oc-app",
       "fragment": "oc_app/runtime/compose.yaml",
-      "sha256": "28db0faed5df5f9f7e9fb2c758047a34bc8e7d4da65c0390f6b0e35de9f070a0"
+      "sha256": "b5ed75211b0190f280f98d24cc6156b132c081c671ebe405fbd1de1b78d160eb"
     }
   ],
   "source_locks": [

@@ -6,7 +6,6 @@ const sourceUrl = (path) => new URL(path.replace(/^\.\.\/src\/(?:surfaces|query)
 const read = (path) => readFileSync(sourceUrl(path), "utf8");
 test("product entrypoints do not import native conversations", () => {
   for (const path of ["../src/surfaces/agent/provider-observation-surface.tsx",
-    "../src/surfaces/knowledge/knowledge-surface.tsx",
     "../src/mobile-next/MobileNextApplication.tsx",
     "../src/surfaces/operations/team-acquisition.tsx"]) {
     const source = read(path);
@@ -18,9 +17,7 @@ test("product entrypoints do not import native conversations", () => {
     const source = read(path);
     assert.match(source, /ProviderSurface/);
   }
-  const notebook = read("../src/surfaces/knowledge/knowledge-surface.tsx");
-  assert.match(notebook, /notebookProviderHref/);
-  assert.doesNotMatch(notebook, /ProviderSurface|notebookAssistantHref/);
+  assert.equal(existsSync(sourceUrl("../src/surfaces/knowledge")), false);
   assert.doesNotMatch(read("../src/query/index.ts"), /assistant\.api|assistant\.queries/);
   assert.equal(existsSync(sourceUrl("../src/surfaces/assistant")), false);
   assert.doesNotMatch(read("../src/query/index.ts"), /speech\.api|speechApi/);

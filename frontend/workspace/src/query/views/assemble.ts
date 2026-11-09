@@ -1,7 +1,6 @@
 import type { SourceRecord, AuthorityReadSet, SourceStatus } from "@oc/contract/authority-read";
 import type { OcReader } from "./reader";
 import { projectTeam } from "./team";
-import { notebookIndexEntries } from "./notebook";
 
 type Row = Record<string, unknown>;
 
@@ -53,7 +52,7 @@ async function probe<T>(sources: Record<string, SourceStatus>, name: string, cal
 }
 
 export type ExperienceResource = "projects" | "focus"
-  | "team" | "team_resources" | "team_drafts" | "team_ops" | "cron" | "notebook"
+  | "team" | "team_resources" | "team_drafts" | "team_ops" | "cron"
   | "records" | "storage" | "infra";
 
 export type SpaceResourceKind = "project" | "role" | "team-resource" | "infra";
@@ -76,7 +75,7 @@ export async function assembleAuthorityReadSet(
   const sources: Record<string, SourceStatus> = {};
   const take = (name: ExperienceResource) => requested == null || requested.has(name);
   const [projectDoc, focusDoc, rosterDoc, resourceDoc, draftDoc, teamOpsDoc,
-    scheduleDoc, notebookDoc, recordDoc, storageDoc, infraDoc] = await Promise.all([
+    scheduleDoc, recordDoc, storageDoc, infraDoc] = await Promise.all([
     take("projects") ? probe(sources, "projects", () => reader.get("/v1/projects")) : Promise.resolve(null),
     take("focus") ? probe(sources, "focus", () => reader.get(
       `/v1/project-resources/read?subject_ref=${encodeURIComponent("project://focus")}&ref=${encodeURIComponent("project://focus/context/resources/focus.json")}&byte_budget=65536`,
@@ -92,7 +91,6 @@ export async function assembleAuthorityReadSet(
     permissions.has("schedule.manage") && take("cron")
       ? probe(sources, "cron", () => reader.get("/v1/schedule/list"))
       : Promise.resolve(null),
-    take("notebook") ? probe(sources, "notebook", () => reader.get("/v1/notebook/list?limit=300")) : Promise.resolve(null),
     take("records") ? probe(sources, "records", () => reader.get("/v1/receipts?limit=200")) : Promise.resolve(null),
     take("storage") ? probe(sources, "storage", () => reader.get("/v1/storage/health")) : Promise.resolve(null),
     take("infra") ? probe(sources, "infra", () => reader.get("/v1/operations/catalog")) : Promise.resolve(null),
@@ -127,8 +125,6 @@ export async function assembleAuthorityReadSet(
   const cronRows = Array.isArray(schedule.jobs) ? schedule.jobs.map(object) : [];
   const rawScheduler = object(schedule.scheduler);
   if (sources.cron?.ok) sources.cron.state = cronRows.length ? "ok" : "empty";
-  const notebookEntries = notebookIndexEntries(rows(notebookDoc, "entries"));
-  if (sources.notebook?.ok) sources.notebook.state = notebookEntries.length ? "ok" : "empty";
   const cronStates = new Set(["idle", "running", "disabled", "error", "unknown"]);
   const validRecordTypes = new Set(["answer", "change", "run", "task"]);
   const validOutcomes = new Set(["answered", "degraded", "applied", "staged", "completed", "accepted", "failed", "canceled", "rejected"]);
@@ -228,9 +224,6 @@ export async function assembleAuthorityReadSet(
     project_intents: projectDoc == null ? null : Object.fromEntries(
       intentPairs.filter((entry): entry is NonNullable<typeof entry> => entry != null),
     ) as AuthorityReadSet["project_intents"],
-    learning: {
-      ...(notebookDoc == null ? {} : { notebook: notebookEntries }),
-    },
     team,
     opportunity: [],
   }) as AuthorityReadSet;

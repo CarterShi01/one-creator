@@ -125,16 +125,6 @@ facts:
     cas/idempotency: content digest plus installation id
     projection: target manifest
     recovery: rebuild artifact; retain receipts
-  - fact: notebook
-    owner_module: notebook
-    authority_kind: external-authority
-    authority_location: configured Markdown Git repositories
-    writer: notebook adapter through explicit capture
-    readers: [agent, cockpit-read-models]
-    transaction: repository-specific commit
-    cas/idempotency: revision and capture id
-    projection: notebook metadata and search index
-    recovery: upstream Git history
   - fact: schedule
     owner_module: schedule
     authority_kind: external-authority

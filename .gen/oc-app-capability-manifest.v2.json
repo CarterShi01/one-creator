@@ -648,7 +648,7 @@
       "server": "mcp-server://oc-app"
     }
   ],
-  "content_digest": "sha256:a27f1c72cbeaf9e78feaaeae4c4b1e924a87c1a292a4230a51899e51f60bfffb",
+  "content_digest": "sha256:73774d9567c88273b9f3fd99f8cf00d4761c820862d3e900c79e628c545b5138",
   "operations": [
     {
       "contexture_ref": "account/account-session-epoch",
@@ -1121,70 +1121,6 @@
       "ref": "oc-app://tool/message/snooze-message",
       "server": "mcp-server://oc-app",
       "wire_name": "contexture_invoke"
-    },
-    {
-      "contexture_ref": "notebook/capture",
-      "primitive": "tool",
-      "read_only": false,
-      "ref": "oc-app://tool/notebook/capture",
-      "server": "mcp-server://oc-app",
-      "wire_name": "contexture_invoke"
-    },
-    {
-      "contexture_ref": "notebook/create",
-      "primitive": "tool",
-      "read_only": false,
-      "ref": "oc-app://tool/notebook/create",
-      "server": "mcp-server://oc-app",
-      "wire_name": "contexture_invoke"
-    },
-    {
-      "contexture_ref": "notebook/delete",
-      "primitive": "tool",
-      "read_only": false,
-      "ref": "oc-app://tool/notebook/delete",
-      "server": "mcp-server://oc-app",
-      "wire_name": "contexture_invoke"
-    },
-    {
-      "contexture_ref": "notebook/edit",
-      "primitive": "tool",
-      "read_only": false,
-      "ref": "oc-app://tool/notebook/edit",
-      "server": "mcp-server://oc-app",
-      "wire_name": "contexture_invoke"
-    },
-    {
-      "contexture_ref": "notebook/list-metadata",
-      "primitive": "tool",
-      "read_only": true,
-      "ref": "oc-app://tool/notebook/list-metadata",
-      "server": "mcp-server://oc-app",
-      "wire_name": "contexture_invoke_read_only"
-    },
-    {
-      "contexture_ref": "notebook/move",
-      "primitive": "tool",
-      "read_only": false,
-      "ref": "oc-app://tool/notebook/move",
-      "server": "mcp-server://oc-app",
-      "wire_name": "contexture_invoke"
-    },
-    {
-      "contexture_ref": "notebook/read",
-      "primitive": "tool",
-      "read_only": true,
-      "ref": "oc-app://tool/notebook/read",
-      "server": "mcp-server://oc-app",
-      "wire_name": "contexture_invoke_read_only"
-    },
-    {
-      "contexture_ref": "notebook/search",
-      "primitive": "tool",
-      "read_only": true,
-      "ref": "oc-app://tool/notebook/search",
-      "server": "mcp-server://oc-app",
-      "wire_name": "contexture_invoke_read_only"
     },
     {
       "contexture_ref": "project-intent/accept-intent-node",
@@ -3376,5 +3312,5 @@
       ]
     }
   ],
-  "source_revision": "sha256:3a5d70f6257d2d697e1f3df0fd22ecf9afcf3ddcdb2de12bf29d00b836c0786d"
+  "source_revision": "sha256:31c9e40e230d47d777c045c5d07756d094325b3ce9960b501112e38f4957da99"
 }

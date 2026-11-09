@@ -14,7 +14,7 @@ test("accounting retains two retired Journeys and six native Cases, not passes",
   assert.equal(result.total_journeys, 15);
   assert.equal(result.runnable_journeys, 13);
   assert.equal(result.retired_native_cases, 6);
-  assert.equal(result.total_cases, 69);
+  assert.equal(result.total_cases, 67);
   assert.equal(result.total_cases, result.runnable_cases + 6);
   assert.equal(result.passed_cases, null);
 });

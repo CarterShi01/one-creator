@@ -146,10 +146,10 @@ def _selftest():
     # a real CC OTLP/JSON payload: skill_activated, a Skill-tool tool_result, and a non-skill event
     payload = {"resourceLogs": [{"scopeLogs": [{"logRecords": [
         {"eventName": "claude_code.skill_activated",
-         "attributes": [{"key": "skill.name", "value": {"stringValue": "notebook-gardening"}},
+         "attributes": [{"key": "skill.name", "value": {"stringValue": "weekly-review"}},
                         {"key": "invocation_trigger", "value": {"stringValue": "user-slash"}}]},
         {"attributes": [{"key": "event.name", "value": {"stringValue": "claude_code.skill_activated"}},
-                        {"key": "skill.name", "value": {"stringValue": "notebook-gardening"}}]},   # the older attribute form
+                        {"key": "skill.name", "value": {"stringValue": "weekly-review"}}]},   # the older attribute form
         {"eventName": "claude_code.tool_result",
          "attributes": [{"key": "tool_name", "value": {"stringValue": "Skill"}},
                         {"key": "tool_parameters", "value": {"stringValue": "{\"skill_name\": \"write-adr\"}"}}]},
@@ -158,8 +158,8 @@ def _selftest():
     ]}]}]}
     evs = fold(payload)
     chk("fold:skill_activated(新 eventName + 旧 event.name)+ Skill-tool 都抽出,普通 Read 不数",
-        sorted(evs) == sorted([("notebook-gardening", "skill", "claude-code"),
-                               ("notebook-gardening", "skill", "claude-code"),
+        sorted(evs) == sorted([("weekly-review", "skill", "claude-code"),
+                               ("weekly-review", "skill", "claude-code"),
                                ("write-adr", "skill", "claude-code")]))
     chk("空/坏 payload 不抛", fold(None) == [] and fold({}) == [])
     from oc_app.tests.team_sql_fixture import fixture
@@ -167,8 +167,8 @@ def _selftest():
     with fixture() as runtime, fixture() as second:
         store = oc_usage.UsageStore(factory=runtime.relational)
         chk("ingest 记 3 条", ingest(payload, store=store, source='otel:test') == 3)
-        chk("台账聚合(notebook-gardening=2 write-adr=1)",
-            store.usage_counts() == {"notebook-gardening": 2, "write-adr": 1})
+        chk("台账聚合(weekly-review=2 write-adr=1)",
+            store.usage_counts() == {"weekly-review": 2, "write-adr": 1})
         receiver = oc_usage.UsageStore(factory=second.relational)
         srv = HTTPServer(("127.0.0.1", 0), _Handler)
         srv.timeout = 5
@@ -180,7 +180,7 @@ def _selftest():
                 data=json.dumps(payload).encode(), headers={"Content-Type": "application/json"})
             with urllib.request.urlopen(req, timeout=5) as response:
                 chk("HTTP 端到端:POST /v1/logs → 200 + 台账有计数",
-                    response.status == 200 and receiver.usage_counts().get('notebook-gardening') == 2)
+                    response.status == 200 and receiver.usage_counts().get('weekly-review') == 2)
         finally:
             thread.join(10)
             srv.server_close()

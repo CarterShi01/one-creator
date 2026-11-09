@@ -1,7 +1,7 @@
 ---
 id: "0135"
 title: "Notebook Hermes 经 Contexture 深层选择管理 Obsidian Vault"
-status: accepted
+status: superseded
 date: 2026-09-07
 decision: "Notebook 终态只保留 notebook Authority 与 team/notebook-editor Profile；专属 API-only Hermes 仅经 OC MCP 管理 Vault，token claim 与 Contexture-Select 共同限制深层 surface；Cockpit Next 提供笔记速览和笔记管理两个三级页签；Git 每 15 分钟双向同步。"
 why: "Obsidian 已覆盖人的原生编辑体验，而 Cockpit 需要的是可远程复用、可审计且不绕过 OC Authority 的 Agent 管理链。旧 gardener、synthesizer 与 notebook-manager 的目标已被统一 editor Profile 和现有功能覆盖，继续保留只会制造重复身份与定时副作用。"
@@ -12,8 +12,12 @@ project: "one-creator"
 depends_on: ["0062", "0090", "0119"]
 related_to: ["0082", "0126"]
 supersedes: ["0090"]
-superseded_by: null
+superseded_by: "0151"
 ---
+
+<!-- ADR-STATUS-BANNER:START (auto, gen-adr-index.py) -->
+> ⚠️ **历史决策,已被取代([0151](0151-notebook-exits-oc-core.md))——不代表现行设计。** **现状真相在 `docs/design/`,别把本文当 live 约束**(ADR-0023:ADR 是按需查的档案,不是推理上下文;当时对、今天未必)。
+<!-- ADR-STATUS-BANNER:END -->
 
 # Notebook Hermes 经 Contexture 深层选择管理 Obsidian Vault
 

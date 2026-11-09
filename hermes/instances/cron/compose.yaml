@@ -40,7 +40,6 @@ services:
       - ${OC_CRON_STATE_ROOT:-./oc-storage/providers/hermes-cron}:/state
       - hermes-agent-src-v021:/opt/hermes:ro
       - ${HANDS_WORKSPACE:-../../oc-hands-workspace}:/workspace
-      - ${OC_NOTEBOOK_DIR:-../oc-notebook-vault}:/notebook
       - ./hermes:/one-creator/hermes:ro
       - ./oc_app:/one-creator/oc_app:ro
       - ./storage:/one-creator/storage:ro

@@ -15,7 +15,6 @@ dependencies:
   - {source_module: automation, target_module: hands, contract: ExecutionSiteReadQuery, interaction: query, required_consistency: request}
   - {source_module: automation, target_module: message, contract: AutomationMessageSink, interaction: event, required_consistency: durable-before-pause}
   - {source_module: message, target_module: account, contract: PrincipalExistenceQuery, interaction: query, required_consistency: request}
-  - {source_module: notebook, target_module: message, contract: NotebookMessageSink, interaction: event, required_consistency: idempotent-projection}
   - {source_module: operations, target_module: message, contract: OperationsMessageSink, interaction: event, required_consistency: idempotent-projection}
   - {source_module: team, target_module: account, contract: PrincipalAccountQuery, interaction: query, required_consistency: request}
   - {source_module: distribution, target_module: account, contract: AdmissionCredentialCommand, interaction: command, required_consistency: request}

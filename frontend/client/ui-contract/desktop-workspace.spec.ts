@@ -29,7 +29,7 @@ test("one desktop sidebar contains all registered primary and nested product des
   await expect(page.locator(".oc-system-top-bar, .oc-next-mobile-nav")).toHaveCount(0);
   const navigation = page.getByRole("navigation", { name: "业务导航", exact: true });
   await expect(navigation).toHaveCount(1);
-  const ids = ["today", "chat", "agent", "space", "system", "agent-runtime", "agent-connections", "agent-knowledge", "agent-automation", "projects", "team", "notebook", "architecture", "team-roles", "team-build", "team-governance", "team-learning", "connections", "integrations", "health", "infrastructure"];
+  const ids = ["today", "chat", "agent", "space", "system", "agent-runtime", "agent-connections", "agent-knowledge", "agent-automation", "projects", "team", "architecture", "team-roles", "team-build", "team-governance", "team-learning", "connections", "integrations", "health", "infrastructure"];
   const found = new Set<string>();
   const collect = async () => {
     for (const destination of await navigation.locator("[data-navigation-id]:visible").all()) {
@@ -167,7 +167,6 @@ const scenarios = [
   { name: "team-governance", path: "/cockpit?v=map&kind=team&team_area=governance", surface: "space.team.governance", text: "从候选判断到声明治理" },
   { name: "team-learning", path: "/cockpit?v=map&kind=team&team_area=learning", surface: "space.team.learning", text: "能力优化任务" },
   { name: "team-object", path: "/cockpit?v=map&kind=team&obj=role%3Aarchitect", surface: "space.team.object", text: "约束系统边界并审阅演进证据。" },
-  { name: "notebook", path: "/cockpit?v=notebook&notebook=source", surface: "notebook", text: "人的笔记" },
   { name: "architecture", path: "/cockpit?v=map&kind=architecture", surface: "space.architecture", text: "Role 架构与运行边界" },
   { name: "system-access", path: "/cockpit?v=onboarding&connection_view=programs", surface: "system.connections", text: "外部程序凭据" },
   { name: "system-integrations", path: "/cockpit?v=onboarding&system=integrations", surface: "system.integrations", text: "这里展示常驻 Agent 能提供的系统能力和外部连接" },

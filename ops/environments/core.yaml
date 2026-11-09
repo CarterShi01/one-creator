@@ -62,7 +62,6 @@ deployment:
       - OC_OPENVIKING_ROOT_URI
       - OC_GATEWAY_TOKEN
       - OC_IDENTITY_ASSERTION_SECRET
-      - OC_NOTEBOOK_DIR
       - HANDS_WORKSPACE
       - OC_OMNIGENT_POSTGRES_PASSWORD
       - OC_OMNIGENT_ACCOUNTS_COOKIE_SECRET
@@ -75,7 +74,7 @@ deployment:
     # A directory at this path is invalid (Docker would otherwise create one
     # silently when the bind source is missing).
     required_files: [substrate/inference/router/config.yaml]
-    managed_paths: ["${OC_STORAGE_ROOT}", "${OC_NOTEBOOK_DIR}", "${HANDS_WORKSPACE}"]
+    managed_paths: ["${OC_STORAGE_ROOT}", "${HANDS_WORKSPACE}"]
   required_projects:
     - id: agentgateway
       compose_files: [substrate/tool_access/gateway/docker-compose.agentgateway.yml]
@@ -99,7 +98,6 @@ deployment:
     - {id: architecture-ready, project: one-creator, kind: http, url: "http://${OC_TS_IP:?OC_TS_IP required}:8933/health/ready", statuses: [200]}
     - {id: omnigent-health, project: one-creator, kind: http, url: "http://127.0.0.1:${OC_OMNIGENT_PORT:-6767}/health", statuses: [200]}
     - {id: router-models, project: one-creator, kind: http, url: "http://127.0.0.1:8317/v1/models", statuses: [200], headers: {Authorization: "Bearer ${OC_ROUTER_HEALTH_KEY:-local-router-key}"}}
-    - {id: silverbullet-http, project: one-creator, kind: http, url: "http://127.0.0.1:3000/", statuses: [200, 302, 401]}
     - {id: playwright-mcp, project: one-creator, kind: mcp, url: "http://127.0.0.1:8931/mcp", statuses: [200]}
     - {id: lark-mcp, project: one-creator, kind: mcp, url: "http://127.0.0.1:3001/mcp", statuses: [200]}
     - {id: otel-port, project: one-creator, kind: tcp, host: 127.0.0.1, port: 4318}
@@ -149,9 +147,6 @@ units:
       coverage: partial-pgdump-artifacts-only-no-automated-restore
   - {id: automation/work, fragment: automation/runtime/compose.yaml}
   - {id: substrate/inference/router, fragment: substrate/inference/router/compose.yaml}
-  - id: oc-app/notebook/silverbullet
-    fragment: oc_app/modules/notebook/providers/silverbullet/compose.yaml
-    recovery: {recipe: oc_app/modules/notebook/operations/recovery.json, enabled: true, required: false}
   - {id: substrate/tool-access/playwright, fragment: substrate/tool_access/providers/playwright/compose.yaml}
   - {id: substrate/tool-access/github, fragment: substrate/tool_access/providers/github/compose.yaml}
   - {id: substrate/tool-access/lark, fragment: substrate/tool_access/providers/lark/compose.yaml}

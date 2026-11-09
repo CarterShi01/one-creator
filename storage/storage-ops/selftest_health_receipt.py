@@ -51,7 +51,8 @@ def main():
                "private-scope", "database ")))
     check("unknown canonical signals remain explicitly unavailable",
           safe["items"]["recovery_restore_drill"]["available"] is False
-          and safe["items"]["notebook_federation"]["ok"] is None)
+          and safe["items"]["derived_index"]["ok"] is None
+          and "notebook_federation" not in safe["items"])
 
     with tempfile.TemporaryDirectory(prefix="oc-storage-health-") as temporary:
         catalog = StorageCatalog(storage_root=Path(temporary) / "storage")

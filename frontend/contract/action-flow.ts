@@ -42,7 +42,7 @@ import type { NavKey } from "./surface.js";
 
 /** Stable product domains used to group ActionFlow entry points. */
 export const ACTION_DOMAINS = [
-  "project", "task", "team", "infra", "cockpit", "notebook", "context", "system",
+  "project", "task", "team", "infra", "cockpit", "context", "system",
 ] as const;
 export type ActionDomainKey = (typeof ACTION_DOMAINS)[number];
 
@@ -64,7 +64,7 @@ export type ActionRuntime = (typeof ACTION_RUNTIMES)[number];
 
 export interface ActionFlowDescriptor {
   schema_version: 1;
-  /** A stable id, e.g. `notebook.capture` / `project.create` / `idea.appraise`. */
+  /** A stable id, e.g. `project.create` / `idea.appraise`. */
   id: string;
   label: string;
   /** Uses the action-plane domain closed set. */
@@ -237,37 +237,11 @@ export interface ActionFlowRunRef {
  * actions is the actual self-replicating injection surface.
  */
 export const ACTION_FLOW_CATALOG: readonly ActionFlowDescriptor[] = [
-  // ── Capture a thought ──────────────────────────────────────────────────
-  //
-  // Zero friction is a hard requirement, or capture dies: no title, no slug, no
-  // confirmation dialog, no category to pick — type and hit enter, hence
-  // direct_commit, skipping all three guidance steps.
-  //
-  // The only thing auto-attached is the context at the time (view plus
-  // selection, already free in BotContext), so three weeks later you still
-  // know what you were looking at.
-  //
-  // A collaborator dropping a thought is high value and low risk. The shared
-  // inbox keeps forced author attribution.
-  {
-    schema_version: 1,
-    id: "notebook.capture.fleeting",
-    label: "记录杂思",
-    domain: "notebook",
-    affinity: ["act", "home", "projects"],
-    when: "冒出一个想法、一句判断、一条根因,先接住,以后再整理。",
-    runtime: "deterministic",
-    tools: ["notebook.capture"],
-    commits: ["notebook.capture"],
-    audiences: ["founder", "partner"],
-    direct_commit: true,
-  },
-
   // ── Idea appraisal (must branch) ───────────────────────────────────────
   //
   //   appraise ─┬─ qualifies     → upsert a project, or create a Project Task
-  //             └─ does not     → capture{idea}, archived with why it was
-  //                                judged not worth doing
+  //             └─ does not     → an explicit "not now" conclusion that says
+  //                                why it was judged not worth doing
   //
   // "Did not qualify" is a first-class exit, not a failure. Without this
   // branch every idea gets pushed into a project and this action becomes a
@@ -286,54 +260,17 @@ export const ACTION_FLOW_CATALOG: readonly ActionFlowDescriptor[] = [
     runtime: "agent",
     prompt:
       "团队成员抛来一个 idea,判断它值不值得占注意力。" +
-      "先查 notebook 里有没有同类结论(尤其『当时判断不做』的),再对照 areas 的注意力配额与在跑的项目。" +
+      "先查项目资源里有没有同类结论(尤其『当时判断不做』的),再对照 areas 的注意力配额与在跑的项目。" +
       "★ 结论必须落到三个出口之一:立项(declaration.upsert)/ 加入既有项目的 Task / " +
-      "**明确不做**(notebook.capture 存档,写清为什么当时判断不做)。" +
+      "**明确不做**(在提案里写清为什么当时判断不做)。" +
       "『不做』是一等结论,不是失败 —— 每个 idea 都被推成项目才是这个流程失败。" +
       "落盘一律回座舱确认门,你只出结构化提案。",
     tools: [
-      "recall.notebook",
       "resource.read",
       "declaration.upsert",
       "task.create",
-      "notebook.capture",
     ],
-    commits: ["declaration.upsert", "task.create", "notebook.capture"],
-    audiences: ["founder", "partner"],
-  },
-
-  // ── Surface a conclusion ───────────────────────────────────────────────
-  //
-  // The one irreplaceable position in the whole system. Promoting a conclusion
-  // from the stream into long-term memory needs a human gate, and the system
-  // never had one until now.
-  //
-  // The cockpit is that gate — the only place in the system where a person is
-  // actively judging something. The thought "don't do this again" that occurs
-  // while reviewing or finishing a Task currently dies in a transient comment
-  // comment nobody reads twice.
-  //
-  // Designed within the existing free-text-write restriction rather than
-  // around it: a two-stage flow (the system drafts from a receipt, a person
-  // edits and confirms), append-only, with forced provenance.
-  {
-    schema_version: 1,
-    id: "notebook.deposit",
-    label: "上浮结论",
-    domain: "notebook",
-    // `runs` also carries receipt history; the record view is now a secondary
-    // drawer on that page
-    affinity: ["act", "home"],
-    when: "刚做完一次判断,把「以后别这么干」写成能被未来检索到的结论。",
-    runtime: "agent",
-    prompt:
-      "团队成员刚做完一次判断,要把其中的教训上浮成未来能被检索到的结论。" +
-      "依据当前 receipt / 卡上下文起草**一条**结论:一句话主张 + 触发条件 + 当时的依据。" +
-      "先 recall.notebook 查有没有同类条目 —— 有就提议合并或修订,不要造重复。" +
-      "★ 只起草,不落盘:上浮必须经人工门(这正是座舱存在的理由),你产出的是待人改与确认的草稿。" +
-      "强制带 provenance(哪张卡/哪次回执),append-only,不改写既有条目。",
-    tools: ["resource.read", "recall.notebook", "notebook.capture"],
-    commits: ["notebook.capture"],
+    commits: ["declaration.upsert", "task.create"],
     audiences: ["founder", "partner"],
   },
 ] as const;

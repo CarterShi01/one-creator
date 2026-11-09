@@ -123,8 +123,7 @@ class DispatchTests(unittest.TestCase):
 
     def test_exact_argv_and_legacy_owner_api(self):
         bundle, target = ROOT / 'fixture-bundle', ROOT / 'fixture-target'
-        for handler, cli in ((None, ops.OWNER_CLI), ('oc-owned', ops.OWNER_CLI),
-                             ('notebook-tree', ops.OWNER_CLI), (JOB, ENTRY)):
+        for handler, cli in ((None, ops.OWNER_CLI), ('oc-owned', ops.OWNER_CLI), (JOB, ENTRY)):
             settings = dict(self.settings)
             if handler is not None:
                 settings['_trusted_handler'] = handler
@@ -163,7 +162,7 @@ class DispatchTests(unittest.TestCase):
             else:
                 self.assertNotIn('--restore-destination', argv)
                 self.assertNotIn('--approve-destination', argv)
-        for handler in ('oc-owned', 'notebook-tree'):
+        for handler in ('oc-owned',):
             commands = Mock()
             with self.assertRaisesRegex(ops.RecoveryError, 'destination-requires-openviking-restore'):
                 ops.owner(commands, 'restore', {**settings, '_trusted_handler': handler},
@@ -450,7 +449,7 @@ class ExecutionTests(unittest.TestCase):
             {'action': 'run'}, {'action': 'verify'}, {'apply': False},
             {'approved_window': False}, {'restore_destination': None, 'approve_destination': 'e' * 64})]
         cases += [(self.config, selected, valid) for selected in (
-            [], ['oc-owned'], ['notebook-dr'], ['unknown'], [JOB, 'oc-owned'], [JOB, JOB])]
+            [], ['oc-owned'], ['other-job'], ['unknown'], [JOB, 'oc-owned'], [JOB, JOB])]
         with ExitStack() as stack:
             for name in ('plan', 'private_directory', 'private_work', 'save',
                          'load_openviking_destination', 'Commands'):
@@ -636,7 +635,7 @@ class CliTests(unittest.TestCase):
             ['restore', '--job', JOB, '--approved-window', *destination],
             ['restore', '--job', JOB, '--apply', '--approved-window', '--approve-destination', 'e' * 64],
             ['restore', '--job', 'oc-owned', '--apply', '--approved-window', *destination],
-            ['restore', '--job', JOB, '--job', 'notebook-dr', '--apply', '--approved-window', *destination],
+            ['restore', '--job', JOB, '--job', 'other-job', '--apply', '--approved-window', *destination],
         ]
         with patch.object(cli, 'load_config') as load, patch.object(cli, 'execute') as execute:
             for argv in cases:

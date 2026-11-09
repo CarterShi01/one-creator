@@ -183,7 +183,7 @@ Do not run two Cron writers against the same Home. No automated deletion/migrati
 Required: HERMES_MOCK_STATE_ROOT (absolute, separate from original OC storage),
 HERMES_OC_BASE_URL, HERMES_OC_MCP_URL, HERMES_MODEL, HERMES_MODEL_BASE_URL,
 HERMES_MODEL_API_KEY, HERMES_<ROLE>_OC_TOKEN and HERMES_<ROLE>_API_KEY for
-CONVERSATION/CRON/INFORMATION/NOTEBOOK/TEAM. Tokens are existing ordinary identities,
+CONVERSATION/CRON/INFORMATION/TEAM (Notebook was retired, ADR 0151). Tokens are existing ordinary identities,
 not generated privileged registry entries. Old ops provision_information/notebook
 fail before reading any env file. No API_SERVER_KEY shared with OC product.
 

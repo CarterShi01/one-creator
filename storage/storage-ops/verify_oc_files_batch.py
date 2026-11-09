@@ -9,8 +9,7 @@ import tempfile
 REPO = Path(__file__).resolve().parents[2]
 CHECKS = (
     "check_project_resources", "check_project_tree_cutover", "check_work_context",
-    "check_notebook_adapter",
-    "check_notebook_domain", "check_notebook_surface", "check_platform_boundaries",
+    "check_platform_boundaries",
 )
 CONTENT_CHECKS = (
     "storage.providers.openviking.test_openviking",
@@ -27,7 +26,7 @@ def main():
     with tempfile.TemporaryDirectory(prefix="oc-p2c-batch-", dir="/tmp") as temporary:
         env = {key: value for key, value in os.environ.items() if not key.startswith("OC_")}
         env.update(OC_STORAGE_ROOT=temporary, OC_PLATFORM_ROOT=temporary + "/platform",
-                   OC_NOTEBOOK_DIR=temporary + "/vault", HOME=temporary + "/home",
+                   HOME=temporary + "/home",
                    TMPDIR="/tmp", PYTHONPATH=str(REPO), PYTHONDONTWRITEBYTECODE="1")
         modules = tuple("oc_app.tests." + name for name in CHECKS) + CONTENT_CHECKS
         for name in modules:

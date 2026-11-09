@@ -154,14 +154,14 @@ def cold_shadow(compiled, manifest, catalog, reviews, *, observed_effects=None):
 
 
 class RuntimeInstructionReviewTests(unittest.TestCase):
-    def test_all_144_programs_pinned_and_original_141_bodies_and_ids_unchanged(self):
+    def test_all_143_programs_pinned_and_original_140_bodies_and_ids_unchanged(self):
         compiled, manifest, _ = cold_runtime()
         inventory = review_inventory(compiled, manifest)
         nodes = {ref: node for ref, node in compiled.index.walk() if isinstance(node, (Role, Skill))}
         snapshot = json.loads(INVENTORY.read_text())
-        self.assertEqual(len(nodes), 144)
-        self.assertEqual(len(inventory.source_digests), 144)
-        self.assertEqual(len(inventory.reviews), 144)
+        self.assertEqual(len(nodes), 143)
+        self.assertEqual(len(inventory.source_digests), 143)
+        self.assertEqual(len(inventory.reviews), 143)
         self.assertEqual(set(nodes), set(_PINS))
         self.assertEqual(set(nodes) - {row["ref"] for row in snapshot["programs"]}, set(NEW_FIXTURE_IDS))
         ids = dict(manifest.node_ids)
@@ -191,10 +191,10 @@ class RuntimeInstructionReviewTests(unittest.TestCase):
         self.assertTrue(all(count == 0 for count in effects.values()))
         identities = dict(manifest.node_ids)
         self.assertEqual(result.pending_instruction_reviews, ())
-        self.assertEqual(len(result.lowered.literal_inventory), 144)
+        self.assertEqual(len(result.lowered.literal_inventory), 143)
         self.assertTrue(all(row.status == "unreviewed" for row in result.lowered.literal_inventory))
-        self.assertEqual(len(result.plan.definition.nodes), 480)
-        self.assertEqual(len(bridge.execution), 336)
+        self.assertEqual(len(result.plan.definition.nodes), 471)
+        self.assertEqual(len(bridge.execution), 328)
         self.assertEqual(result.plan.definition.as_json()["presentations"]["default_locale"], "zh-CN")
         self.assertEqual(bridge.contracts.locale, "zh-CN")
         for ref, node in compiled.index.walk():
@@ -231,7 +231,7 @@ class RuntimeInstructionReviewTests(unittest.TestCase):
             self.assertEqual(hashlib.sha256(node.instructions.encode()).hexdigest(), _PINS[ref])
         inventory = review_inventory(compiled, manifest)
         result, bridge = cold_shadow(compiled, manifest, catalog, inventory.reviews)
-        self.assertEqual(len(bridge.execution), 336)
+        self.assertEqual(len(bridge.execution), 328)
         self.assertEqual(result.pending_instruction_reviews, ())
         scan = nodes["team/security/secret-scan"]
         assert isinstance(scan, Skill)
@@ -304,7 +304,6 @@ class RuntimeInstructionReviewTests(unittest.TestCase):
             self.assertIn(literal, text("team/office-docs-codex"))
         self.assertIn("ticnote-api", text("team/personal-assistant"))
         self.assertIn("team://surface/{project}", text("team/cto"))
-        self.assertIn("notebook://", text("notebook"))
         self.assertEqual(
             [(prompt.name, prompt.opens) for prompt in compiled.prompts],
             [(name, "oc/" + name) for name in
@@ -315,7 +314,7 @@ class RuntimeInstructionReviewTests(unittest.TestCase):
             [("project://index", "project/list-projects"), ("resident://manifest", "resident/manifest")],
         )
 
-    def test_all_144_templates_render_exact_refs_and_formal_processes_without_execution(self):
+    def test_all_143_templates_render_exact_refs_and_formal_processes_without_execution(self):
         compiled, manifest, catalog = cold_runtime()
         inventory = review_inventory(compiled, manifest)
         result, _ = cold_shadow(compiled, manifest, catalog, inventory.reviews)

@@ -116,7 +116,7 @@
 | [0132](0132-cockpit-next-retains-independent-oc-next-product-origin.md) | Cockpit Next 保持独立 oc-next 产品入口，不切换 Legacy 正式域名 | ↩️ superseded | 2026-09-04 | founder | → 0138 |
 | [0133](0133-information-hermes-officer-and-message-surface.md) | Information Hermes、InfoInteractionOfficer 与消息工作面 | ✅ accepted | 2026-09-06 | founder, architect |  |
 | [0134](0134-founder-communication-bus-v1.md) | Founder Communication Bus V1：确定性 Push、持久 Inbox、源事实只留引用 | ↩️ superseded | 2026-09-06 | founder, architect | → 0142 |
-| [0135](0135-notebook-hermes-contexture-managed-obsidian-vault.md) | Notebook Hermes 经 Contexture 深层选择管理 Obsidian Vault | ✅ accepted | 2026-09-07 | founder, architect | 取代 ['0090'] |
+| [0135](0135-notebook-hermes-contexture-managed-obsidian-vault.md) | Notebook Hermes 经 Contexture 深层选择管理 Obsidian Vault | ↩️ superseded | 2026-09-07 | founder, architect | → 0151 |
 | [0136](0136-memory-owns-task-context-with-scope-and-trust.md) | Memory 以 scope 和 trust 同时承载 Task 执行记录与长期记忆 | ✅ accepted | 2026-09-07 | founder, architect |  |
 | [0137](0137-project-documents-single-write-to-central-desk-or-project-git.md) | Project 多文种按 policy 单写到中央私有 Desk 或 Project Git | ✅ accepted | 2026-09-07 | founder, architect |  |
 | [0138](0138-cockpit-next-becomes-the-single-canonical-web.md) | Cockpit Next 接管唯一 canonical Web 并退役 Legacy | ✅ accepted | 2026-09-12 | founder | 取代 ['0132'] |
@@ -131,3 +131,5 @@
 | [0147](0147-profile-scoped-automation-runners.md) | Automation Runner 可按 Team Profile 区分同 Hand 的执行通道 | ✅ accepted | 2026-10-30 | founder, architect |  |
 | [0148](0148-agent-source-reconciliation-unifies-agent-web-and-continuous-sync.md) | Source Reconciliation 统一 Agent、Web 与持续上下文更新 | ✅ accepted | 2026-11-05 | founder, architect |  |
 | [0149](0149-hermes-family-and-direct-dependencies-exit-oc-core.md) | Hermes 族及直接依赖闭包退出 OC Core | ✅ accepted | 2026-11-06 | founder, architect |  |
+| [0150](0150-one-native-runtime-two-placements-and-oc-owned-work.md) | 一个原生运行时、两种部署形态；Work Task 权威进入 OC Object DB | ✅ accepted | 2026-11-09 | founder, architect |  |
+| [0151](0151-notebook-exits-oc-core.md) | Notebook 整体退出 OC Core | ✅ accepted | 2026-11-09 | founder, architect | 取代 ['0135'] |

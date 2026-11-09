@@ -35,9 +35,6 @@ MESSAGE_TYPES: dict[str, MessageDefinition] = {
     "operations.learning_observability.stale": MessageDefinition(
         "operations.host-watchdog", "action_required", "urgent", "source",
     ),
-    "notebook.inbox.backlog": MessageDefinition(
-        "notebook.metadata", "action_required", "normal", "source",
-    ),
     "idea_factory.daily_top3": MessageDefinition(
         "idea_factory.daily", "update", "normal", "acknowledge",
     ),

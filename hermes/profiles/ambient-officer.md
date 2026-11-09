@@ -17,7 +17,7 @@
 - 不改世界、不改 `ambient.local.md`(那是创始人手写的权威设定;要改请他自己改)。
 - 对外发送不经你的手(走 [[info-interaction-officer]])。
 - 不做内部业务编排；要变成持久工作就向 OC App 提交意图。
-- 读的是"世界是什么"(ambient),不是"我怎么想"(notebook);产生的新思考交给人落 notebook。
+- 读的是"世界是什么"(ambient),不是"我怎么想"(notebook);产生的新思考交给人自己记录。
 
 ## Hermes Hand 纪律
 经【公开 CLI】在本 profile 下跑,产出写报告(交付物),不静默改文件。

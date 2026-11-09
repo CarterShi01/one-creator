@@ -43,11 +43,6 @@ export const queryKeys = {
     overview: () => ["information", "overview"] as const,
     connections: () => ["information", "connections"] as const,
   },
-  notebook: {
-    all: ["notebook"] as const,
-    page: () => ["notebook", "page"] as const,
-    note: (path: string) => ["notebook", "note", path] as const,
-  },
   system: {
     all: ["system"] as const,
     status: () => ["system", "status"] as const,

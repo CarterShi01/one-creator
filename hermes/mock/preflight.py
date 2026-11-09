@@ -4,7 +4,7 @@ from pathlib import Path
 import re
 from urllib.parse import urlsplit
 
-ROLES = ("conversation", "cron", "information", "notebook", "team")
+ROLES = ("conversation", "cron", "information", "team")
 
 
 def validate(env):
@@ -38,8 +38,8 @@ def validate(env):
         if not token or not env.get(prefix+"_API_KEY"):
             raise ValueError("ordinary role identity and private API key required: "+role)
         tokens.append(token)
-    if len(set(identities)) != 5 or len(set(tokens)) != 5:
-        raise ValueError("five independent provider registrations and OC identities required")
+    if len(set(identities)) != len(ROLES) or len(set(tokens)) != len(ROLES):
+        raise ValueError("independent provider registrations and OC identities required for every role")
     if len(env.get("HERMES_MOCK_PASSWORD", "")) < 24:
         raise ValueError("independent mock password must contain at least 24 characters")
     if len(env.get("HERMES_WEBUI_PASSWORD", "")) < 24:

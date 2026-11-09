@@ -27,7 +27,6 @@ for (const viewport of [
     { name: "M5 project work", path: "/cockpit?v=map&kind=projects&obj=project%3Aalgorithm_practice&ptab=work", readyText: "DP 状态定义复盘" },
     { name: "M5 project DAG", path: "/cockpit?v=map&kind=projects&obj=project%3Aalgorithm_practice&ptab=work&work_view=dag&task=305", readyText: "执行 TASK #305 · 最终集成" },
     { name: "Project Content", path: "/cockpit?v=map&kind=projects&obj=project%3Aalgorithm_practice&ptab=content", readyText: "项目资料" },
-    { name: "Notebook", path: "/cockpit?v=notebook&notebook=source", readyText: "人的笔记" },
     { name: "Agent connections", path: "/cockpit?v=agent&agent_view=connections", readyText: "Agent 与连接" },
     { name: "M6 program access", path: "/cockpit?v=onboarding&connection_view=programs", readyText: "外部程序凭据" },
     { name: "M6 health", path: "/cockpit?v=onboarding&system=health", readyText: "数据源健康" },

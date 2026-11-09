@@ -92,6 +92,7 @@ def package_runtime(bundle: Path, platform: str, version: str, output: Path) -> 
     target = output / artifact_name(version, platform)
     partial = target.with_name(target.name + ".partial")
     root = bundle.resolve()
+    regular_members: set[str] = set()
     with open(partial, "wb") as raw, gzip.GzipFile(fileobj=raw, mode="wb", mtime=0, filename="") as zipped, \
             tarfile.open(fileobj=zipped, mode="w", format=tarfile.PAX_FORMAT) as archive:
         for path in sorted(root.rglob("*")):
@@ -108,6 +109,16 @@ def package_runtime(bundle: Path, platform: str, version: str, output: Path) -> 
             if info.isreg():
                 with open(path, "rb") as stream:
                     archive.addfile(info, stream)
+                regular_members.add(name)
+            elif info.islnk():
+                # uv installs from its cache with hard links.  TarFile records
+                # the second environment's copy as a hard-link entry, not as
+                # a regular file.  Keep that space-efficient representation,
+                # but only when it points to a regular member we already put
+                # in this archive; an arbitrary or forward link is refused.
+                if info.linkname not in regular_members:
+                    raise ReleaseError(f"bundle hard link has no archived target: {name}")
+                archive.addfile(info)
             elif info.isdir() or info.issym():
                 archive.addfile(info)
             else:

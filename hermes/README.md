@@ -1,8 +1,8 @@
 # Hermes — 独立日常常驻 Agent mock
 
 本目录拥有独立 Hermes mock 的运行子系统：上游 overlay、tracked patch、原生状态桥、
-五个角色实例、私有 facade、迁移及部署入口。它继续承担日常工作，不是测试结束后必须下线的服务。
-OC 产品不打包或启动它；五个普通身份通过公开 OC MCP 使用 OC，不读取 OC 私有模块、数据库或 Home。
+四个角色实例、私有 facade、迁移及部署入口。它继续承担日常工作，不是测试结束后必须下线的服务。
+OC 产品不打包或启动它；四个普通身份通过公开 OC MCP 使用 OC，不读取 OC 私有模块、数据库或 Home。
 
 ## 当前定位与两阶段顺序
 
@@ -10,7 +10,7 @@ OC 有三条使用主线路，Hermes 在第三条承担完整的常驻响应职�
 
 1. **交互式 Hand**：统一在 Omnigent Workbench 管理 Agent 与多 Session；
 2. **Task 自动执行**：Prefect 调度 Omnigent Session；
-3. **外部常驻 Agent**：独立 Hermes 的 Conversation、Cron、Information、Notebook、Team
+3. **外部常驻 Agent**：独立 Hermes 的 Conversation、Cron、Information、Team
 分别承担对话、无人值守执行、信息、笔记和团队协作；Muse/Grok Bot 将来可以替换或并存。
 
 前两条不要求经过 Resident Hermes；作为一种 Hand 的 Hermes 仍可被 Omnigent 使用。业务读写都经过
@@ -45,7 +45,7 @@ OC 有三条使用主线路，Hermes 在第三条承担完整的常驻响应职�
 | `build/source_manager.py` | Hermes 自有锁、checkout 和补丁物化，不调用 OC Ops |
 | `client/` | 显式选择的原生客户端安装、配置与独立生命周期入口 |
 | `ui/` | 独立私有 UI、package/lock、构建和边界测试；旧 UI 留作非执行归档 |
-| `profiles/` | Hermes 专用 Ambient、Information、Notebook Profile；不进入 OC Team Profile catalog |
+| `profiles/` | Hermes 专用 Ambient、Information Profile；不进入 OC Team Profile catalog |
 | `compat/` | 已退出产品的 Assistant/HTTP/Team/部署适配器与非执行历史源码，不是默认运行依赖 |
 | `tests/integration/` | 显式双侧集成测试，不进入产品或 mock 默认运行包 |
 
@@ -64,11 +64,11 @@ OC 有三条使用主线路，Hermes 在第三条承担完整的常驻响应职�
 **唯一独立生命周期入口为 [mock/operate.py](mock/operate.py)**，不是 core 的 up/apply/release。
 先读 [部署、迁移、验收与回滚手册](docs/deployment.md)。`plan`、`render`、
 `migration-plan` 不启动容器；`build/up/verify/stop` 必须显式 `--confirm-runtime`。
-`up` 要求独立 mode-0600 私有 env、五个已准备好的原生 Home、普通身份和 Provider 注册、独立 UI 制品，
+`up` 要求独立 mode-0600 私有 env、四个已准备好的原生 Home、普通身份和 Provider 注册、独立 UI 制品，
 以及迁移完成的 LangBot/RSSHub 状态与独立传输凭据。
 只解析该文件一次，不继承 shell 的模型/身份/Compose 覆盖；拒绝 ambient Docker 控制，固定本机 Unix socket。
 
-独立装配共有十三个服务：五角色、上游 Conversation WebUI、conversation-reporter、mock-facade，
+独立装配共有十二个服务：四角色（Notebook 已随 ADR 0151 下线）、上游 Conversation WebUI、conversation-reporter、mock-facade，
 以及 Hermes 单消费者的 LangBot 两服务、RSSHub 两服务和可选 n8n。它们只进入 Hermes 项目和独立网络，
 不挂载 OC 私有源码/数据；n8n 仅在显式 `--enable-n8n` 时启动。Conversation Home 在 state 根的
 conversation/，其余角色在各自 role/home/，直接依赖状态在 langbot/、rsshub-poller/、n8n/；详见手册。

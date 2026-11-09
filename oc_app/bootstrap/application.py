@@ -10,7 +10,6 @@ from ..capabilities.hands import HandsRole
 from ..capabilities.information import InformationRole
 from ..capabilities.infrastructure import InfrastructureRole
 from ..capabilities.message import MessageRole
-from ..capabilities.notebook import NotebookRole
 from ..capabilities.project import ProjectRole
 from ..capabilities.reconciliation import ReconciliationRole
 from ..capabilities.project_intent import ProjectIntentRole
@@ -54,7 +53,6 @@ app = Contexture(
         Team,
         InformationRole,
         MessageRole,
-        NotebookRole,
         AccountRole,
         ResidentRole,
         ScheduleRole,

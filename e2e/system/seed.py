@@ -49,9 +49,8 @@ def seed(root: Path) -> None:
     from oc_app.bootstrap.storage import activate_sql_storage, configure_storage
     from oc_app.bootstrap.owner_import import initialize_empty
     from oc_app.modules.account.adapters.sql_store import AccountStore
-    from storage.providers.openviking import OpenVikingConfig, OpenVikingStore
-    config = OpenVikingConfig.from_env()
-    store = OpenVikingStore(config)
+    from storage.api import content_store_from_env
+    store = content_store_from_env(storage_root=resolved)
     store.initialize()
     store.mkdir("content/projects")
 
@@ -63,8 +62,8 @@ def seed(root: Path) -> None:
         mode="fresh",
         source_digest="system-e2e-fixture",
     )
-    # Managed content uses the HTTP Store; Notebook initializes its independent
-    # native FileStore below. Project resolve-only discovery needs no file gate.
+    # Managed content uses the same local Store shipped by Personal. Project
+    # resolve-only discovery needs no separate provider or network fixture.
     initialize_empty(dataset='account',factory=runtime.relational)
     initialize_empty(dataset='team',factory=runtime.relational)
     initialize_empty(dataset='usage',factory=runtime.relational)
@@ -342,17 +341,6 @@ def seed(root: Path) -> None:
         },
         now=timestamp,
     ))
-
-    # Notebook is an external human-owned authority. Seed one pre-existing
-    # source note so the Persona can prove index -> on-demand body -> reload.
-    notebook = resolved / "notebook"
-    (notebook / "e2e").mkdir(parents=True, exist_ok=True)
-    (notebook / "e2e" / "founder-review-path.md").write_text(
-        "# Founder Review Path\n\n只在 Cockpit Next 中复核自动 Journey 留下的可见业务结果。\n",
-        encoding="utf-8",
-    )
-    from storage import FileStore
-    FileStore(notebook).initialize()
 
     # A pending, concrete Team Draft is the review Journey's prerequisite.
     # The browser owns the consequential action: explicit confirmation and the

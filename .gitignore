@@ -16,9 +16,8 @@
 # explicit OC_STORAGE_ROOT outside the checkout; neither form belongs in Git.
 /oc-storage/
 
-# The federated Notebook Vault is external (`OC_NOTEBOOK_DIR`, mounted at
-# `/notebook` in containers). `docs/archive/notebook-vault/` is immutable
-# migration evidence and is never a runtime fallback.
+# Notebook is no longer part of OC. `docs/archive/notebook-vault/` is immutable
+# migration evidence only.
 
 # founder-ambient: both ambient.md (template) AND ambient.local.md (real record) are tracked —
 # 创始人决定把 ambient 跟项目一起维护在 repo（2026-06-25）。⚠️ ambient.local.md 含人设/人脉/财务，

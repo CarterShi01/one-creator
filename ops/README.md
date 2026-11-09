@@ -149,7 +149,7 @@ python3 ops/deploy/oc.py readiness
 
 [recovery/cli.py](recovery/cli.py) 按环境既有 unit 引用白名单 owner recipe，提供只读 plan、
 显式审批 run、status、远端 payload verify、空目标 restore。配置和状态须在仓库外私密目录；
-不读默认 `.env`、业务 Home 或真实远端。OC 与独立 Notebook tree 灾备可用；
+不读默认 `.env`、业务 Home 或真实远端。OC 灾备可用；
 Omnigent 仅列公开 wrapper/manual/partial，其余 owner 如实 not-configured。
 
 当前发布支持临时/受控本地 bare Git 的真实 GPG 加密 payload，不是只推 manifest；

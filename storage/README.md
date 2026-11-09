@@ -22,7 +22,7 @@ compile/inspect 不初始化 I/O，首次正文操作 not-ready。HTTP/MCP 仍�
   `MemorySearchRepository`、`search_work_memory` 与旧 `unsupported on local` 分支亦已移除。
 - Desk/Memory/Task/Project Desk、Project notes/resources 与 Goal Context 正文接线唯一 OV；
   后两者分别为 `content/projects/{slug}/{notes|resources}`、`content/goals/{slug}/context`。
-  其他 FS/SQL、native Project Git、Notebook 与外部 Agent native Home 不变。正文授权与生命周期仍归原 owner。
+  其他 FS/SQL、native Project Git 与外部 Agent native Home 不变（Notebook 已退出产品）。正文授权与生命周期仍归原 owner。
 - [layout](core/layout.yaml) 本期追加 OV home/coordination 两个 stores（当前 34）；
   下方 32-store 记录是历史基线，旧 ID/路径与 SQL checksum 保留。
   `desk.files`、`memory.global`、`project.memory`、`memory.task-context`、`project.notes`、
@@ -97,7 +97,7 @@ B0/B1/B2/C1/C2 local-tested；generator/check、registry32与SQL旧基线兼容�
   v2 历史 scope 仍按原合同读取；这不证明旧 layout、旧 JSON 或旧 binary 自动兼容新 SQL 路由。
   v1 仍要求原显式升级；新 owner/文件切换必须重核数据并独立激活。
 - Project/Desk 同一 OV owner adapter 的 quota/trash/CAS/actor 政策；Memory/Task 正文唯一 OV，
-  Goal 与 Project notes/resources 也同源；Notebook/native Project Git 保留原接缝。
+  Goal 与 Project notes/resources 也同源；native Project Git 保留原接缝。
   原子文件机制转发及零消费者 atomic_file 残留已删除，已消费的 Team SQL aliases、Account/Schedule facade 不误删。
 
 ## 统一本地验收

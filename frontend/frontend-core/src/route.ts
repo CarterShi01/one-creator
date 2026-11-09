@@ -1,7 +1,7 @@
 export const ROUTE_PARAM_ORDER = [
   "v", "assistant", "assistant_target", "provider_target", "agent_view", "automation_view", "agent", "run", "binding", "job", "capability", "workbench", "session", "project", "task", "task_project", "task_scope", "origin", "lane", "entry",
   "kind", "tag", "obj", "dim", "group", "q", "ptab", "content_view", "work_view", "extension", "task_view", "intent", "doc", "promotion", "root", "path", "today_view", "act", "f", "mode", "msg",
-  "lens", "team_area", "division", "team_node", "team_view", "team_item", "team_task", "axis", "bucket", "knowledge", "notebook", "note", "system", "source",
+  "lens", "team_area", "division", "team_node", "team_view", "team_item", "team_task", "axis", "bucket", "knowledge", "system", "source",
   "desk_path", "health_view", "connection_view", "role_surface", "role_ref", "runtime_view", "runtime_resource", "seed", "sel", "surface",
 ] as const;
 
@@ -14,7 +14,7 @@ export const ROUTE_HISTORY_POLICY: Readonly<Record<RouteParam, Exclude<HistoryPo
   project: "push", task: "push", task_project: "replace", task_scope: "replace", origin: "replace", lane: "replace", entry: "replace", kind: "replace", tag: "replace", obj: "push",
   dim: "replace", group: "replace", q: "replace", ptab: "replace", content_view: "replace", work_view: "replace", extension: "replace", task_view: "replace", intent: "push", doc: "push", promotion: "push", root: "push", path: "push", today_view: "replace", act: "replace",
   f: "replace", mode: "replace", msg: "push", lens: "replace", team_area: "replace", division: "replace",
-  team_node: "replace", team_view: "replace", team_item: "push", team_task: "push", axis: "replace", bucket: "replace", knowledge: "replace", notebook: "replace", note: "push", system: "replace",
+  team_node: "replace", team_view: "replace", team_item: "push", team_task: "push", axis: "replace", bucket: "replace", knowledge: "replace", system: "replace",
   source: "push", desk_path: "push", health_view: "replace", connection_view: "push", role_surface: "replace", role_ref: "push", runtime_view: "replace", runtime_resource: "push",
   seed: "replace", sel: "replace", surface: "replace",
 };
@@ -70,7 +70,6 @@ function surfaceParamKeys(params: Partial<Record<RouteParam, string>>): readonly
     if (params.kind === "architecture") return ["v", "kind", "role_surface", "role_ref"];
     return ["v", "kind", "tag", "obj"];
   }
-  if (v === "notebook") return ["v", "notebook", "note"];
   if (v === "onboarding") return params.system === "infra"
     ? ["v", "system", "axis", "q", "bucket", "obj"]
     : params.system === "health" ? ["v", "system", "source", "health_view"]
@@ -130,7 +129,8 @@ function migrateAliases(params: Partial<Record<RouteParam, string>>): void {
       params.v = "map";
       break;
     case "notebook":
-      params.v = "notebook";
+      // Notebook left the product; its old links land on the home page.
+      delete params.v;
       break;
     case "desk":
       params.v = "map";
@@ -230,7 +230,8 @@ function migrateAliases(params: Partial<Record<RouteParam, string>>): void {
     }
   }
   if (params.v === "memory") {
-    if (params.knowledge === "notebook") params.v = "notebook";
+    // Notebook left the product; its old links land on the home page.
+    if (params.knowledge === "notebook") delete params.v;
     else {
       params.v = "map";
       params.kind = "projects";
@@ -238,11 +239,6 @@ function migrateAliases(params: Partial<Record<RouteParam, string>>): void {
       delete params.doc;
     }
     delete params.knowledge;
-  }
-  if (params.v === "notebook" && params.notebook === "agent") {
-    params.v = "chat";
-    delete params.notebook;
-    delete params.note;
   }
   if (params.v === "onboarding" && params.system === "files") {
     params.v = "map";
@@ -263,7 +259,7 @@ function migrateAliases(params: Partial<Record<RouteParam, string>>): void {
 }
 
 function applyDefaults(params: Partial<Record<RouteParam, string>>): void {
-  const acceptedViews = new Set(["home", "chat", "agent", "map", "notebook", "onboarding"]);
+  const acceptedViews = new Set(["home", "chat", "agent", "map", "onboarding"]);
   if (!acceptedViews.has(params.v ?? "home")) params.v = "home";
   if (params.v === "home") delete params.v;
   if (!params.v) {
@@ -350,9 +346,6 @@ function applyDefaults(params: Partial<Record<RouteParam, string>>): void {
         delete params.sel;
       }
     }
-  }
-  if (params.v === "notebook") {
-    params.notebook = "source";
   }
   if (params.v === "onboarding") {
     if (!new Set(["connections", "integrations", "health", "infra"]).has(params.system ?? "connections")) delete params.system;

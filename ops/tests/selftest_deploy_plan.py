@@ -47,8 +47,9 @@ def main() -> int:
         "one-creator", "agentgateway", "windows-bridges", "openviking"
     ]
     assert base.projects[0].profiles == ("work-v1",)
+    assert "OC_NOTEBOOK_DIR" not in base.required_env
     assert set(base.required_env) >= {
-        "OC_TS_IP", "OC_STORAGE_ROOT", "OC_NOTEBOOK_DIR", "HANDS_WORKSPACE",
+        "OC_TS_IP", "OC_STORAGE_ROOT", "HANDS_WORKSPACE",
         "OC_IDENTITY_ASSERTION_SECRET",
         "OC_OMNIGENT_POSTGRES_PASSWORD", "OC_OMNIGENT_ACCOUNTS_COOKIE_SECRET",
         "OC_OMNIGENT_INIT_ADMIN_PASSWORD",
@@ -62,7 +63,7 @@ def main() -> int:
     assert base.managed_build_bases == ()
     assert not any("HERMES" in key or key.startswith("OC_CRON_") for key in base.required_env)
     assert set(base.required_commands) == {"git", "docker", "crontab"}
-    assert len(base.managed_paths) == 3
+    assert len(base.managed_paths) == 2
     assert base.required_files == ("substrate/inference/router/config.yaml", "${OC_OPENVIKING_CONFIG_FILE}")
     assert "${OC_STORAGE_ROOT}/providers/openviking/home" in base.required_paths
     assert "${OC_STORAGE_ROOT}/providers/openviking/home" not in base.managed_paths
@@ -156,7 +157,6 @@ def main() -> int:
         values = {name: "selftest-value-long-enough-for-policy" for name in required}
         values.update({
             "OC_STORAGE_ROOT": str(fixture / "storage"),
-            "OC_NOTEBOOK_DIR": str(fixture / "notebook"),
             "HANDS_WORKSPACE": str(fixture / "hands"),
             "OC_TAILSCALE_RUN_DIR": str(fixture),
             "OC_TEAM_STATE_ROOT": str(fixture / "team-hermes"),
@@ -234,7 +234,7 @@ def main() -> int:
             router_config.write_text("host: 0.0.0.0\n", encoding="utf-8")
             oc.preflight(base, env_file, offline=False, require_sources=False)
             path_evidence = oc._prepare_managed_paths(base, env_file)
-            assert len(path_evidence) == 3
+            assert len(path_evidence) == 2
             hook_evidence = oc._post_apply(base, env_file)
             assert [item["hook"] for item in hook_evidence] == ["host-cron"]
             assert not any(arg.endswith("-hermes") for command in calls for arg in command)

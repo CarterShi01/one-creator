@@ -588,20 +588,6 @@ export async function mockM6KnowledgeSystemApi(page: Page) {
     access_revision: 1, permission_revision: 1,
     memberships: [{ scope_kind: "tenant", scope_ref: "tenant://oc", role: "owner", revision: 1 }],
   } }));
-  await page.route("**/v1/notebook/list?*", (route) => route.fulfill({ contentType: "application/json", body: JSON.stringify({
-    entries: [
-      { path: "daily/2026-09-01.md", ref: "notebook://daily/2026-09-01.md", bytes: 31 },
-      { path: "inbox/dp-review.md", ref: "notebook://inbox/dp-review.md", bytes: 54 },
-    ],
-  }) }));
-  await page.route("**/v1/notebook/read?*", (route) => {
-    const params = new URL(route.request().url()).searchParams;
-    const path = params.get("ref") ?? params.get("path");
-    const content = path === "inbox/dp-review.md" ? "原始复盘：先写状态含义，再推转移。" : "今日记录：完成 M6 工作面。";
-    return route.fulfill({ contentType: "application/json", body: JSON.stringify({
-      file: path, content, ref: `notebook://${path}`, bytes: content.length, returned_bytes: content.length, truncated: false,
-    }) });
-  });
   await page.route("**/v1/hands/agent-adapters", (route) => route.fulfill({ json: { adapters: [
     { agent: "pi", label: "Pi", command: "oc agent pi", resume_command: "oc agent pi --resume" },
     { agent: "codex", label: "Codex", command: "oc agent codex", resume_command: "oc agent codex --resume" },

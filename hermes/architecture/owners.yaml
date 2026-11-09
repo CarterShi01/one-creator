@@ -50,16 +50,6 @@ components:
     target_paths: [hermes/instances/information]
     migration_wave: W11
     status: migrated
-  - id: notebook-hermes
-    class: product-runtime
-    lifecycle_owner: hermes/instances/notebook
-    authority: Notebook editing Sessions and tool-scoped execution
-    consumers: [oc-app-notebook]
-    state_custody: [hermes://state/notebook]
-    current_paths: [hermes/instances/notebook]
-    target_paths: [hermes/instances/notebook]
-    migration_wave: W11
-    status: migrated
   - id: team-hermes
     class: product-runtime
     lifecycle_owner: hermes/instances/team

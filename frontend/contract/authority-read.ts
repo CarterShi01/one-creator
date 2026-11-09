@@ -1,5 +1,4 @@
 import type { CronJobProjection } from "./board.js";
-import type { NotebookIndexEntry } from "./notebook.js";
 import type { TeamGraphVersion } from "./team-tree.js";
 
 /**
@@ -71,7 +70,6 @@ export interface AuthorityReadSet {
   project_intents?: Record<string, ProjectIntentGraph> | null;
   /** Receipt-only Storage administration health; Doctor is never run by page requests. */
   storage?: StorageHealthProjection | null;
-  learning: { notebook?: NotebookIndexEntry[] };
   team: {
     roster: IndexEntry[];
     /**
@@ -103,7 +101,7 @@ export interface SchedulerProjection {
  *
  * `body` is deliberately absent and must stay absent: it is the node's prose,
  * and putting it here would broadcast every node's full text on every page query
- * refresh — the same failure the notebook contract already rules out. Bodies
+ * refresh. Bodies
  * travel one node at a time through the on-demand read endpoint.
  */
 export interface ProjectIntentNode {

@@ -100,7 +100,7 @@
       "expected_refs": ["information"]
     },
     {
-      "id": "project-resource-not-notebook",
+      "id": "project-resource-directory",
       "kind": "near-neighbor",
       "message": "用 OC 系统在项目 P 的资源里创建一个目录。",
       "activation": "explicit",

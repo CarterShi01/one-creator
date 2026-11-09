@@ -16,13 +16,12 @@ DEFAULT_MAX_AGE_SECONDS = 6 * 3600
 _ITEMS = (
     "object_database", "runtime_databases", "activation", "git_backup",
     "desk_snapshot", "provider_snapshot", "recovery_restore_drill",
-    "derived_index", "notebook_federation",
+    "derived_index",
 )
 _TARGET_REFS = {
     "runtime_databases": "/?v=workbench&workbench=center",
     "desk_snapshot": "/?v=onboarding&system=files",
     "provider_snapshot": "/?v=onboarding&system=connections",
-    "notebook_federation": "/?v=memory&knowledge=notebook",
 }
 
 
@@ -81,7 +80,6 @@ def safe_receipt(report, *, generated_at=None):
         # safer than deriving green from the absence of a reported error.
         "recovery_restore_drill": _item(available=False),
         "derived_index": _item(available=False),
-        "notebook_federation": _item(available=False),
     }
     for name, target_ref in _TARGET_REFS.items():
         items[name]["target_ref"] = target_ref

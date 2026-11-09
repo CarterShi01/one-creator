@@ -1,6 +1,6 @@
 # 账号、身份与登录
 
-OC 是邀请制的单组织协作系统。账号定义“谁在使用”，Project 定义“工作和材料属于哪个业务范围”，机器和 Agent 是该账号可调用的执行环境。用户只看到自己有权访问的 Project；账号秘密、个人 Schedule、Notebook 权限和未绑定的个人 Session 始终按各自 authority 隔离。
+OC 是邀请制的单组织协作系统。账号定义“谁在使用”，Project 定义“工作和材料属于哪个业务范围”，机器和 Agent 是该账号可调用的执行环境。用户只看到自己有权访问的 Project；账号秘密、个人 Schedule 和未绑定的个人 Session 始终按各自 authority 隔离。
 
 ## 普通成员首次登录
 

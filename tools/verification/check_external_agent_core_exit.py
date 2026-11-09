@@ -46,7 +46,6 @@ RETIRED_NATIVE_SESSION_SOURCES = (
     "frontend/frontend-core/src/route.ts",
     "frontend/frontend-core/src/surface.ts",
     "frontend/web/public/sw.js",
-    "frontend/workspace/src/surfaces/knowledge/knowledge-surface.tsx",
     "frontend/frontend-core/src/surface.ts",
     "frontend/web/surfaces.yaml",
     "frontend/web/surfaces.yaml",
@@ -61,7 +60,6 @@ RETIRED_DIRECT_BINDING_SOURCES = (
     "frontend/web/src/app/shell/CockpitNextApplication.tsx",
     "frontend/workspace/src/surfaces/agent/provider-observation-surface.tsx",
     "frontend/workspace/src/surfaces/agent/provider-surface.tsx",
-    "frontend/workspace/src/surfaces/knowledge/knowledge-surface.tsx",
     "e2e/coverage-manifest.json",
 )
 
@@ -93,7 +91,6 @@ REQUIRED_EXTERNAL_ASSETS = (
     "hermes/instances/information/connectors/rsshub/docker-compose.rsshub.yml",
     "hermes/profiles/ambient-officer.md",
     "hermes/profiles/info-interaction-officer.md",
-    "hermes/profiles/notebook-editor.md",
     "hermes/compat/oc_app/http_api/assistant.py.archived",
     "hermes/compat/oc_app/http_api/speech.py.archived",
     "hermes/compat/oc_app/modules/speech/__init__.py.archived",

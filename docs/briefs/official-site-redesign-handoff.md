@@ -1,8 +1,8 @@
 # 官网重新设计：交接说明
 
-Status: 开发完成，待部署机器验收与发布
+Status: 开发完成，已合入 `master`，待部署测试机验收与发布
 Date: 2026-11-09
-Branch: `feat/official-site-redesign`（基于 `master` `04dfb50b`，未提交）
+Branch: `master`（由 `feat/official-site-redesign` 合并而来）
 Related: [官网 README](../../official/site/README.md) · [视觉规范](../design/30-interfaces/contextoctopus-visual-system.md) ·
 [原生运行时交接清单](local-native-runtime-handoff.md)
 
@@ -41,6 +41,9 @@ Node 22.21，依赖取自 `frontend/workspace` 的 `node_modules`（做法同原
 
 跳过的 1 项是需要真实安装包的字节校验，开发机没有安装包。
 
+合并 `master`（`b3184837`）时，`scripts/test-browser.mjs` 与 master 上对旧测试的修补冲突，保留了重写后的版本；
+`scripts/check-unified-entry.mjs` 自动合并。合并后上面三项检查重新运行，结果相同。
+
 开发机上的局限：
 
 - 没有安装包和服务器发布，所以「下载可用」和「服务器命令可用」两种状态只用模拟数据看过界面，没有走真实文件。
@@ -61,7 +64,7 @@ Node 22.21，依赖取自 `frontend/workspace` 的 `node_modules`（做法同原
 | D7 | 线上验收认领：安装器给出的 `/account#claim=<码>` 链接，未登录时提示登录，登录后显示「Is this your OC? / 这是你的 OC 吗？」，确认后出现在列表里 | 如描述 |
 | D8 | 在 Mac（Safari、Chrome）和 Windows（Edge）上各点一次主按钮 | 下载到对应平台的安装包；Mac 的 Safari 默认给 Apple 芯片版并有说明 |
 
-**仍然有效的限制**（原生运行时交接清单 §3.1）：原生发布发布到官方主机并验证之前，不要用这个分支重新构建、部署官网。
+**仍然有效的限制**（原生运行时交接清单 §3.1）：原生发布发布到官方主机并验证之前，不要用 `master` 重新构建、部署官网。
 没有原生发布时，首页的服务器卡片会显示「服务器版本尚未发布」。
 
 ## 4. 需要产品负责人确认的内容

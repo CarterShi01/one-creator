@@ -21,8 +21,6 @@ def mount_read(root):
     subprocess.run(['mount', '-o', 'remount,bind,ro', root], check=True, capture_output=True)
     files = FileStore(root)
     assert files.read('body.md')['data'] == b'body'
-    from oc_app.modules.notebook.adapters import MarkdownGitNotebook
-    assert MarkdownGitNotebook(root).read('body.md')['body'] == 'body'
     try:
         files.write('forbidden', b'x')
     except OSError:
@@ -60,7 +58,7 @@ class FilesReview(unittest.TestCase):
         tree.write('body.md', 'body')
         self.assertEqual(tree.read('body.md')['content'], 'body')
 
-    def test_real_chmod_and_bind_readonly_notebook(self):
+    def test_real_chmod_and_bind_readonly_files(self):
         self.assertNotEqual(os.geteuid(), 0)
         files = FileStore(self.root)
         files.write('body.md', b'body')

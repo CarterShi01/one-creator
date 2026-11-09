@@ -1,25 +1,22 @@
 /**
  * The remaining Panel product routes, ported as browser-side compositions:
- * resident automations, information, messages, schedule (cron), notebook,
+ * resident automations, information, messages, schedule (cron),
  * actions catalog, intents, audit-record retry, Team tree, hands and members.
  */
 import type { CronJobDetail, CronRunDetail, CronRunPage } from "@oc/contract/cron";
 import type { ActionFlowDescriptor } from "@oc/contract/action-flow";
 import type { Intent } from "@oc/contract/intent";
 import type { MessagePage, MessageView } from "@oc/contract/message";
-import type { NoteCaptureResult, NotebookReadResult } from "@oc/contract/notebook";
 import type { AuditStatus, RecordAppendRequest } from "@oc/contract/receipt";
 import type { ResidentAutomation, ResidentAutomationActionResult, ResidentAutomationPage,
   ResidentConnectionsPage, ResidentRunOutput, ResidentRunPage } from "@oc/contract/resident";
 import { NAV_KEYS, type NavKey } from "@oc/contract/surface";
 import type { ManagedTeamTreeSnapshot } from "@oc/contract/team-tree";
 import { actionFlowsFor } from "./actions";
-import { acceptCapture, captureToolCall } from "./capture";
 import { acceptCronAction, buildCronJobDetail, buildCronRunDetail, buildCronRuns, cronActionRef,
   cronActionToolCall, isCronJobId, isCronRunFilename } from "./cron";
 import { accept } from "./intents";
 import { messagePage, messageView } from "./messages";
-import { notebookCaptureResult, notebookReadResult } from "./notebook";
 import { rejected, record, type OcReader } from "./reader";
 import { acceptRecordSource, appendRecord, intentRecord } from "./records";
 import { acceptResidentAutomationAction, residentActionCall, residentAutomation, residentAutomationPage,
@@ -234,53 +231,6 @@ export async function cronAction(reader: OcReader, principal: ViewPrincipal, bod
   });
   // run_now answers status:"running", which the caller polls; others return the job.
   return { ok: true, status: typeof response.status === "string" ? response.status : null, job: response.job ?? null, audit: status };
-}
-
-// ---- Notebook ---------------------------------------------------------------
-
-export async function notebookNote(reader: OcReader, rawPath: string, signal?: AbortSignal): Promise<NotebookReadResult> {
-  const rel = rawPath.trim();
-  if (!rel || rel.startsWith("/") || rel.includes("..") || rel.includes("\0")) {
-    throw rejected(400, "invalid_path", "path 必须是 notebook 内的相对路径");
-  }
-  const result = notebookReadResult(await reader.get(
-    `/v1/notebook/read?ref=${encodeURIComponent(rel)}&byte_budget=20000`, signal));
-  if (!result) throw rejected(404, "not_found", "读不到这一篇");
-  return result;
-}
-
-export async function notebookCapture(reader: OcReader, principal: ViewPrincipal, body: unknown): Promise<NoteCaptureResult> {
-  const checked = acceptCapture(body, principal);
-  if (!checked.ok) throw rejected(400, "invalid_capture", checked.reason);
-  const call = captureToolCall(checked.value);
-  let raw: unknown;
-  try {
-    raw = await reader.post("/v1/notebook/captures", call.args);
-  } catch (error) {
-    if ((error as { status?: unknown }).status === 0) throw error;
-    throw rejected(422, "rejected_by_authority", error instanceof Error ? error.message : String(error));
-  }
-  const result = notebookCaptureResult(raw);
-  if (!result) throw rejected(422, "rejected_by_authority", "笔记权威拒绝了这次写入");
-  const ref = result.ref;
-  // Once persisted it must leave a trace; an audit failure never rewrites the result.
-  const status = await audit(reader, {
-    receipt_id: `notebook:${checked.value.note_kind}:${Date.now()}`,
-    type: "change",
-    timestamp: new Date().toISOString(),
-    actor: "cockpit",
-    target_refs: [ref],
-    outcome: "applied",
-    evidence_refs: checked.value.source_ref ? [ref, checked.value.source_ref] : [ref],
-  });
-  return {
-    ok: true,
-    note_kind: checked.value.note_kind,
-    relpath: result.relpath,
-    bytes: typeof result.bytes === "number" ? result.bytes : checked.value.body.length,
-    ref,
-    audit: status,
-  } as NoteCaptureResult;
 }
 
 // ---- Action catalog -----------------------------------------------------------

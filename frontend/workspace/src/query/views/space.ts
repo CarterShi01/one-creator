@@ -1,13 +1,13 @@
 /**
- * Space / Today / Notebook / System pages composed from several `/v1` reads.
+ * Space / Today / System pages composed from several `/v1` reads.
  * Ported from the Panel routes `/api/space*`, `/api/overview`,
- * `/api/automation`, `/api/notebook`, `/api/system/status`, `/api/create/options`.
+ * `/api/automation`, `/api/system/status`, `/api/create/options`.
  */
-import type { AutomationPage, CockpitOverview, CreateOptions, NotebookPage, ResourcePage,
+import type { AutomationPage, CockpitOverview, CreateOptions, ResourcePage,
   SpaceIndexPage, SpacePage, SystemPage } from "@oc/contract/experience";
 import type { AuthorityReadSet } from "@oc/contract/authority-read";
 import { assembleAuthorityReadSet, spaceObjectResources, type ExperienceResource, type SpaceResourceKind } from "./assemble";
-import { automationPageOf, createOptionsOf, notebookPageOf, overviewOf, resourcePageOf, spacePageOf, systemPageOf } from "./experience";
+import { automationPageOf, createOptionsOf, overviewOf, resourcePageOf, spacePageOf, systemPageOf } from "./experience";
 import { rejected, statusOf, type OcReader } from "./reader";
 
 export interface ViewPrincipal {
@@ -40,10 +40,6 @@ export async function spacePage(reader: OcReader, principal: ViewPrincipal): Pro
 
 export async function automationPage(reader: OcReader, principal: ViewPrincipal): Promise<AutomationPage> {
   return automationPageOf(await readAuthorityResources(reader, principal, ["cron"]));
-}
-
-export async function notebookPage(reader: OcReader, principal: ViewPrincipal): Promise<NotebookPage> {
-  return notebookPageOf(await readAuthorityResources(reader, principal, ["notebook"]));
 }
 
 export async function systemStatusPage(reader: OcReader, principal: ViewPrincipal): Promise<SystemPage> {

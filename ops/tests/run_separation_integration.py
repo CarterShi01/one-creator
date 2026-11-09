@@ -32,7 +32,7 @@ def main():
         print("EXIT", code, flush=True)
     print("OPS_INTEGRATION_RESULTS", results, flush=True)
     audit_paths = ["ops", "hands/providers/omnigent/compose.yaml", "hands/remote_access",
-                   "substrate", "oc_app/modules/notebook/providers/silverbullet/compose.yaml"]
+                   "substrate"]
     diff_code = subprocess.call(["git", "--no-pager", "-c", "core.autocrlf=false",
                                  "diff", "--check", "--", *audit_paths])
     print("SCOPED_DIFF_CHECK_EXIT", diff_code, flush=True)

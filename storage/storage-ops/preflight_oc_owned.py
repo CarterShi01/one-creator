@@ -68,7 +68,6 @@ def source_reference(value):
     require("providers" not in relative.split("/") or relative in PROVIDER_SOURCE_REFS)
     require(Path(relative).suffix in {".py", ".sh", ".yaml"} or relative in {
         "storage/storage-ops/recovery.json",
-        "oc_app/modules/notebook/operations/recovery.json",
         "storage/providers/openviking/recovery.json",
     })
     # Trusted repository references; even their final symlink is not followed.

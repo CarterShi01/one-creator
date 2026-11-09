@@ -23,6 +23,7 @@ BUSINESS_CHECKS = (
     "check_project_adoption_saga", "check_message", "check_message_http",
     "check_message_command_http", "check_message_mcp",
     "check_message_migration",
+    "check_message_notebook_retirement",
     "check_work_planning", "check_audit_domain", "check_account_domain", "check_account_recovery",
     "check_information_delivery", "check_runtime", "check_architecture_auth",
     "check_request_principal", "check_task_automation", "check_automation_messages",

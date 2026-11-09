@@ -39,7 +39,7 @@ Type 与 Tag 不同：
 
 完整执行所打开 Type Skill 的创建/修改方法，展示 Project 与相应 Resource 草案并等用户确认。新建调用 `project/create-project`；更新先回读 revision，再调用 `project/update-project`。`exposure` 不通过这两个工具随意修改。
 
-Goal 与 Area 使用 `types: [goal]` / `types: [area]`，其方法来自 `team/goal` / `team/area`；不要创建平行对象或另找专用命令。Memory、Knowledge 等纯分类仍可使用 Tag；正文和约束写 Project Resource。Notebook 本轮仍是独立的人类阅读与思考入口。
+Goal 与 Area 使用 `types: [goal]` / `types: [area]`，其方法来自 `team/goal` / `team/area`；不要创建平行对象或另找专用命令。Memory、Knowledge 等纯分类仍可使用 Tag；正文和约束写 Project Resource。
 
 ## 可选 Workspace 绑定
 

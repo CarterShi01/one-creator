@@ -47,7 +47,7 @@ class RecoveryTests(unittest.TestCase):
                          'resources': [
                              {'id': 'db', 'kind': 'sqlite', 'path': 'oc.db', 'datasets': ['sql.project'],
                               'format_version': 'fixture-1', 'sensitivity': 'restricted', 'exclusions': []},
-                             {'id': 'vault', 'kind': 'tree', 'path': 'vault', 'datasets': ['files.notebook'],
+                             {'id': 'vault', 'kind': 'tree', 'path': 'vault', 'datasets': ['files.fixture'],
                               'format_version': 'fixture-1', 'sensitivity': 'restricted',
                               'exclusions': [{'path': '.oc-storage/write.lock', 'reason': 'cooperative lock'}]}],
                          'uncovered': []}
@@ -222,18 +222,18 @@ class RecoveryTests(unittest.TestCase):
         self.assertEqual(result['jobs'][0]['reason'], 'gpg-not-configured')
 
     def test_16_partial_and_independent_job_continues(self):
-        notebook_sources = self.base / 'notebook.json'
+        aux_sources = self.base / 'aux.json'
         doc = copy.deepcopy(self.document)
         doc['resources'] = [doc['resources'][1]]
-        write_json(notebook_sources, doc)
-        notebook = copy.deepcopy(self.settings)
-        notebook['sources'] = str(notebook_sources)
-        self.config['jobs']['notebook-dr'] = notebook
+        write_json(aux_sources, doc)
+        aux = copy.deepcopy(self.settings)
+        aux['sources'] = str(aux_sources)
+        self.config['jobs']['aux-owned'] = aux
         self.settings['publication']['max_bytes'] = 1
         result = ops.execute(self.config, apply=True, source_stopped=True, approved_window=True)
         self.assertFalse(result['ok'])
         jobs = {r['job_id']: r for r in result['jobs'] if r['job_id']}
-        self.assertEqual(jobs['notebook-dr']['status'], 'verified', result)
+        self.assertEqual(jobs['aux-owned']['status'], 'verified', result)
         self.assertEqual(jobs['oc-owned']['status'], 'failed')
 
     def test_17_receipt_cannot_inject_command(self):
@@ -269,7 +269,7 @@ class RecoveryTests(unittest.TestCase):
 
     def test_21_cron_unconfigured_dedupe_and_overlap(self):
         env = self.base / 'fixture.env'
-        env.write_text('OC_STORAGE_ROOT=/fixture/storage\nOC_NOTEBOOK_DIR=/fixture/vault\n')
+        env.write_text('OC_STORAGE_ROOT=/fixture/storage\n')
         self.assertEqual(cron.recovery_verify_line(), '')
         old = '0 4 * * * python /old/ops/recovery/cli.py run\n7 * * * * /unrelated\n'
         text = cron.reconcile_text(old, env)
@@ -427,16 +427,16 @@ class RecoveryTests(unittest.TestCase):
     def test_37_later_independent_owner_runs_after_failure(self):
         doc = copy.deepcopy(self.document)
         doc['resources'] = [doc['resources'][1]]
-        notebook_sources = self.base / 'notebook-sources.json'
-        write_json(notebook_sources, doc)
-        notebook = copy.deepcopy(self.settings)
-        notebook['sources'] = str(notebook_sources)
-        notebook['publication']['max_bytes'] = 1
-        self.config['jobs']['notebook-dr'] = notebook
+        aux_sources = self.base / 'aux-sources.json'
+        write_json(aux_sources, doc)
+        aux = copy.deepcopy(self.settings)
+        aux['sources'] = str(aux_sources)
+        aux['publication']['max_bytes'] = 1
+        self.config['jobs']['aux-owned'] = aux
         result = ops.execute(self.config, apply=True, source_stopped=True, approved_window=True)
         jobs = [r for r in result['jobs'] if r['job_id']]
         self.assertEqual([(r['job_id'], r['status']) for r in jobs],
-                         [('notebook-dr', 'failed'), ('oc-owned', 'verified'),
+                         [('aux-owned', 'failed'), ('oc-owned', 'verified'),
                           ('openviking-content', 'not-configured')])
         self.assertFalse(result['ok'])
 

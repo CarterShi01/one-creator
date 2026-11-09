@@ -1617,42 +1617,6 @@
    "oc.rt.node.f639326a236148e26f9f"
   ],
   [
-   "notebook",
-   "oc.rt.node.b53bcf919f24746d7209"
-  ],
-  [
-   "notebook/list-metadata",
-   "oc.rt.node.7dac909b04ceaac047d3"
-  ],
-  [
-   "notebook/search",
-   "oc.rt.node.4d7a6efdce1c248d555c"
-  ],
-  [
-   "notebook/read",
-   "oc.rt.node.f4f44b183319ddc9503b"
-  ],
-  [
-   "notebook/capture",
-   "oc.rt.node.6490c6ba0f19dfff95f6"
-  ],
-  [
-   "notebook/create",
-   "oc.rt.node.141e09409626c7ea1c5d"
-  ],
-  [
-   "notebook/edit",
-   "oc.rt.node.b4e69d3efef4984d6979"
-  ],
-  [
-   "notebook/move",
-   "oc.rt.node.a591efe2f638db121ece"
-  ],
-  [
-   "notebook/delete",
-   "oc.rt.node.8fa9492b3744f0871e7d"
-  ],
-  [
    "account",
    "oc.rt.node.9af211329b2fc82e5efe"
   ],

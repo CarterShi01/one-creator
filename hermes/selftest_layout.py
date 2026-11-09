@@ -15,7 +15,6 @@ REQUIRED = (
     "hermes/docs/deployment.md",
     "hermes/mock/.env.example",
     "hermes/profiles/info-interaction-officer.md",
-    "hermes/profiles/notebook-editor.md",
     "hermes/architecture/owners.yaml",
     "hermes/operations/startup-catalog.yaml",
     "hermes/operations/deployed_units.yaml",
@@ -140,9 +139,8 @@ def main() -> int:
     personal = (ROOT / "oc_app/capabilities/team/profiles/personal-assistant.md").read_text(encoding="utf-8")
     if "Hermes" in personal or "外部 Agent" not in personal:
         failures.append("Core personal-assistant is not provider-neutral")
-    notebook = (ROOT / "hermes/profiles/notebook-editor.md").read_text(encoding="utf-8")
     information = (ROOT / "hermes/profiles/info-interaction-officer.md").read_text(encoding="utf-8")
-    if "notebook" not in notebook.lower() or "Information" not in information:
+    if (ROOT / "hermes/instances/notebook").exists() or "Information" not in information:
         failures.append("Hermes-owned Profile prompts are incomplete")
 
     if failures:

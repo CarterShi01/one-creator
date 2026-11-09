@@ -37,7 +37,7 @@ test("legacy Account entry paths hand off to the official website and preserve i
   await expect(page.getByRole("heading", { name: "Official Account" })).toBeVisible();
 });
 
-test("M6 shell exposes Agent as a primary destination and keeps Notebook inside Space", async ({ page }) => {
+test("M6 shell exposes Agent as a primary destination and lists the Space sections", async ({ page }) => {
   await page.goto("/cockpit");
   const global = page.getByRole("navigation", { name: "业务导航" });
   for (const label of ["消息", "外部 Agent", "Agent", "空间", "系统"]) {
@@ -50,10 +50,61 @@ test("M6 shell exposes Agent as a primary destination and keeps Notebook inside 
   await global.getByRole("link", { name: /空间/ }).click();
   await expect(page).toHaveURL(/\?v=map&kind=projects$/);
   await expect(page.getByRole("heading", { level: 1, name: "项目" })).toBeVisible();
-  await expect(global.locator("li[data-current=true] .oc-application-navigation__sections a")).toHaveText(["项目", "团队", "笔记", "架构"]);
+  await expect(global.locator("li[data-current=true] .oc-application-navigation__sections a")).toHaveText(["项目", "团队", "架构"]);
   await page.goBack();
   await expect(page).toHaveURL(/\/cockpit$/);
   await expect(page.getByRole("heading", { level: 1, name: "待我处理" })).toBeVisible();
+});
+
+test("installed local OC explains that its address is loopback-only", async ({ page }) => {
+  await page.unroute("**/v1/system/address");
+  await page.route("**/v1/system/address", (route) => route.fulfill({ json: {
+    schema: "oc.instance-address/1", managed: true, placement: "local",
+    public_host: "127.0.0.1", address_kind: "ip", origin: "http://127.0.0.1:8000",
+    workbench_origin: "http://127.0.0.1:8080", pending_host: null,
+    certificate: null, last_change: null, can_change: false,
+  } }));
+
+  await page.goto("/cockpit?v=onboarding&connection_view=address");
+  await expect(page.getByRole("heading", { name: "这是本地版" })).toBeVisible();
+  await expect(page.getByText("OC 只在这台电脑上运行")).toBeVisible();
+  await expect(page.getByText("http://127.0.0.1:8000", { exact: true })).toBeVisible();
+  await expect(page.getByRole("link", { name: "查看服务器安装方法" })).toHaveAttribute("href", "https://oc.enjoyapier.cloud/#linux-headless");
+  await expect(page.getByRole("textbox", { name: "换成新的地址" })).toHaveCount(0);
+});
+
+test("private-cloud OC exposes its public address and confirms an administrator change", async ({ page }) => {
+  const current = {
+    schema: "oc.instance-address/1", managed: true, placement: "private-cloud",
+    public_host: "203.0.113.10", address_kind: "ip", origin: "https://203.0.113.10",
+    workbench_origin: "https://203.0.113.10:8443", pending_host: null,
+    certificate: { valid: true, not_after: "2027-02-01T00:00:00Z", issuer: "Let's Encrypt" },
+    last_change: null, can_change: true,
+  } as const;
+  let requested: Record<string, unknown> | null = null;
+  await page.unroute("**/v1/system/address");
+  await page.route("**/v1/system/address", async (route) => {
+    if (route.request().method() === "POST") {
+      requested = route.request().postDataJSON() as Record<string, unknown>;
+      return route.fulfill({ json: { ...current, public_host: "oc.example.com", address_kind: "domain", origin: "https://oc.example.com", workbench_origin: "https://oc.example.com:8443", pending_host: "oc.example.com", changed: true } });
+    }
+    return route.fulfill({ json: current });
+  });
+
+  await page.goto("/cockpit?v=onboarding&connection_view=address");
+  await expect(page.getByRole("heading", { name: "你的 OC 在这个地址" })).toBeVisible();
+  await expect(page.getByText("https://203.0.113.10", { exact: true })).toBeVisible();
+  await expect(page.getByText("https://203.0.113.10:8443", { exact: true })).toBeVisible();
+  await expect(page.getByText(/有效，到期时间.*Let's Encrypt/)).toBeVisible();
+
+  await page.getByRole("textbox", { name: "换成新的地址" }).fill("oc.example.com");
+  await page.getByRole("button", { name: "更换地址" }).click();
+  const confirmation = page.getByRole("alertdialog", { name: "确认更换访问地址" });
+  await expect(confirmation).toContainText("把访问地址换成 oc.example.com？");
+  await confirmation.getByRole("button", { name: "确认更换" }).click();
+  await expect(page.getByRole("heading", { name: "OC 正在换到新地址" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "https://oc.example.com" })).toBeVisible();
+  expect(requested).toEqual({ public_host: "oc.example.com" });
 });
 
 test("M6 mobile notification enrollment is user-triggered and revocable per device", async ({ page }) => {
@@ -294,40 +345,21 @@ test("M6 Messages separates external information and records Message disposition
   await expect(page.getByText("当前筛选下没有待处理事项。")).toBeVisible();
 });
 
-test("legacy Project Resources and Notebook retrieve original bodies on demand", async ({ page }) => {
-  // This journey crosses two independently loaded reading surfaces and opens
-  // both Project and Notebook trees; keep its assertions strict while giving
-  // the complete multi-surface path a matching lifecycle budget.
-  test.setTimeout(60_000);
+test("legacy Project Resources retrieve original bodies on demand", async ({ page }) => {
   await page.goto("/cockpit?v=map&kind=projects&obj=project%3Aalgorithm_practice&ptab=resources&path=resources");
   await page.getByRole("button", { name: /^文件 memory\.md/ }).click();
   await expect(page).toHaveURL(/doc=project%3A%2F%2Falgorithm_practice%2Fcontext%2Fresources%2Fmemory.md/);
   await expect(page.getByText("三次卡顿都发生在状态定义阶段。")).toBeVisible();
-  await page.goto("/cockpit?v=notebook&notebook=source");
-  await expect(page.getByRole("heading", { name: "笔记", exact: true })).toBeVisible();
-  expect(new URL(page.url()).searchParams.get("notebook")).toBe("source");
-  await expect(page.getByRole("navigation", { name: "笔记三级导航" })).toHaveCount(0);
-  await page.getByRole("button", { name: "外部 Agent 能力" }).click();
-  await expect(page).toHaveURL(/v=chat/);
-  await expect(page.getByRole("heading", { name: "Agent 能力", exact: true })).toBeVisible();
-  await expect(page.getByText("此处只展示 Provider 上报事实", { exact: false })).toBeVisible();
-  await page.getByRole("navigation", { name: "业务导航" }).getByRole("link", { name: "笔记", exact: true }).click();
-  expect(new URL(page.url()).searchParams.get("notebook")).toBe("source");
-  const inbox = page.getByRole("treeitem", { name: /inbox.*1/ });
-  await expect(inbox).toHaveAttribute("aria-expanded", "false");
-  await inbox.click();
-  await page.getByRole("treeitem", { name: /dp-review.md/ }).click();
-  await expect(page.getByText("原始复盘：先写状态含义，再推转移。")).toBeVisible();
 });
 
-test("Notebook canonicalizes an incomplete route to the explicit source view", async ({ page }) => {
-  await page.goto("/cockpit?v=notebook");
-  await expect.poll(() => new URL(page.url()).searchParams.get("notebook")).toBe("source");
-  await expect(page.getByRole("heading", { name: "笔记", exact: true })).toBeVisible();
-  await expect(page.getByRole("navigation", { name: "业务导航" }).getByRole("link", { name: "笔记", exact: true })).toHaveAttribute("aria-current", "page");
-  await page.reload();
-  expect(new URL(page.url()).searchParams.get("notebook")).toBe("source");
-  await expect(page.getByRole("heading", { name: "笔记", exact: true })).toBeVisible();
+test("retired Notebook links land on the home page", async ({ page }) => {
+  for (const link of ["/cockpit?v=notebook", "/cockpit?v=notebook&notebook=source&note=inbox%2Fdp-review.md",
+    "/cockpit?v=memory&knowledge=notebook"]) {
+    await page.goto(link);
+    await expect(page).toHaveURL(/\/cockpit$/);
+    await expect(page.getByRole("heading", { level: 1, name: "待我处理" })).toBeVisible();
+  }
+  await expect(page.getByRole("navigation", { name: "业务导航" }).getByRole("link", { name: "笔记", exact: true })).toHaveCount(0);
 });
 
 test("M6 System issues one-time admission and distinguishes health states", async ({ page }) => {
@@ -365,14 +397,8 @@ test("M6 System issues one-time admission and distinguishes health states", asyn
   await expect(page.getByRole("heading", { name: "Singapore 2" })).toBeVisible();
 });
 
-test("Notebook and Project Resources preserve 390px list-to-reader navigation", async ({ page }) => {
+test("Project Resources preserve 390px list-to-reader navigation", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto("/cockpit?v=notebook&notebook=source");
-  await page.getByRole("treeitem", { name: /inbox.*1/ }).click();
-  await page.getByRole("treeitem", { name: /dp-review.md/ }).click();
-  await expect(page.getByText("原始复盘：先写状态含义，再推转移。")).toBeVisible();
-  await page.getByRole("button", { name: "← 返回索引" }).click();
-  await expect(page.getByLabel("查找人的笔记")).toBeVisible();
   await page.goto("/cockpit?v=map&kind=projects&obj=project%3Aalgorithm_practice&ptab=resources&path=resources&doc=project%3A%2F%2Falgorithm_practice%2Fcontext%2Fresources%2Fmemory.md");
   await expect(page.getByText("三次卡顿都发生在状态定义阶段。")).toBeVisible();
   const layout = await page.evaluate(() => ({ width: document.documentElement.scrollWidth, client: document.documentElement.clientWidth, offenders: [...document.querySelectorAll<HTMLElement>("body *")].filter((element) => element.getBoundingClientRect().right > document.documentElement.clientWidth + 1).slice(0, 8).map((element) => ({ tag: element.tagName, className: element.className, right: element.getBoundingClientRect().right, width: element.getBoundingClientRect().width })) }));
@@ -967,7 +993,7 @@ test("Mobile Next primary controls keep 44px touch targets", async ({ page }) =>
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
 });
 
-test("M10 mobile More reaches Notebook and System with modal focus return", async ({ page }) => {
+test("M10 mobile More reaches System with modal focus return", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/");
   const more = page.getByRole("button", { name: "更多" });

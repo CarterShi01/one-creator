@@ -94,7 +94,7 @@ function writeDiagnostics(exitCode) {
   writeFileSync(join(output, "stack-process-tail.json"), `${JSON.stringify({
     captured_at: new Date().toISOString(),
     exit_code: exitCode,
-    content_provider_evidence: "fake-openviking-http-contract-not-live",
+    content_provider_evidence: "personal-local-content-provider",
     processes: Object.fromEntries([...processTails].map(([name, tail]) => [name, tail.slice(-80)])),
   }, null, 2)}\n`, { mode: 0o600 });
 }
@@ -249,47 +249,6 @@ function runAutomationTurn(session, appBase) {
   children.push({ name, child });
 }
 
-function runResidentCapture(appBase, runId) {
-  return new Promise((resolveAction, rejectAction) => {
-    const name = "Resident approved MCP capture";
-    const child = spawn(join(repo, ".venv/bin/python"), [
-      join(here, "resident_capture.py"), "--app", appBase, "--run-id", runId,
-    ], {
-      cwd: repo,
-      env: safeEnvironment({
-        PYTHONPATH: `${repo}:${contextureSource}`,
-        OC_TOKEN: handToken,
-      }),
-      detached: false,
-      stdio: ["ignore", "pipe", "pipe"],
-    });
-    const tail = [];
-    const stdout = [];
-    processTails.set(name, tail);
-    const remember = (chunk) => {
-      for (const line of String(chunk).split(/\r?\n/).filter(Boolean)) {
-        tail.push(line.replace(/(authorization|cookie|token|password)[=: ]+\S+/gi, "$1=[redacted]"));
-        if (tail.length > 80) tail.shift();
-      }
-    };
-    child.stdout.on("data", (chunk) => { stdout.push(String(chunk)); remember(chunk); });
-    child.stderr.on("data", remember);
-    child.once("exit", (code, signal) => {
-      if (code !== 0) {
-        rejectAction(new Error(`Resident capture exited (${code ?? signal}): ${tail.slice(-8).join(" | ")}`));
-        return;
-      }
-      try {
-        const lines = stdout.join("").split(/\r?\n/).filter(Boolean);
-        resolveAction(JSON.parse(lines.at(-1) ?? "{}"));
-      } catch (error) {
-        rejectAction(new Error(`Resident capture returned an invalid receipt: ${String(error.message ?? error)}`));
-      }
-    });
-    children.push({ name, child });
-  });
-}
-
 function runResidentGoal(appBase, runId) {
   return new Promise((resolveAction, rejectAction) => {
     const name = "Resident approved Goal write";
@@ -329,19 +288,6 @@ function runResidentGoal(appBase, runId) {
     });
     children.push({ name, child });
   });
-}
-
-async function captureResidentReceipt(appBase, runId) {
-  let failure;
-  for (let attempt = 1; attempt <= 3; attempt += 1) {
-    try {
-      return await runResidentCapture(appBase, runId);
-    } catch (error) {
-      failure = error;
-      if (attempt < 3) await new Promise((done) => setTimeout(done, attempt * 500));
-    }
-  }
-  throw failure;
 }
 
 function runInformationTurn(eventId, appBase) {
@@ -395,52 +341,12 @@ async function waitFor(url, name, child, timeoutMs = serviceStartupTimeoutMs) {
   throw new Error(`${name} did not become ready at ${url}`);
 }
 
-async function startContentFixture() {
-  // One HTTP authority, just like the external Provider wire below. No SDK
-  // mock, local body mirror, real credentials or fallback to a live endpoint.
-  const child = start("Fake OpenViking (contract only)", join(repo, ".venv/bin/python"), [
-    join(here, "openviking_fixture.py"),
-  ], { cwd: repo, env: safeEnvironment({ PYTHONPATH: repo }) });
-  const receipt = await new Promise((done, reject) => {
-    let pending = "";
-    const finish = (error, value) => {
-      clearTimeout(timer);
-      child.stdout.off("data", onData);
-      child.off("error", onError);
-      child.off("exit", onExit);
-      if (error) reject(error);
-      else done(value);
-    };
-    const onError = () => finish(new Error("OpenViking protocol fixture failed to start"));
-    const onExit = () => finish(new Error("OpenViking protocol fixture exited before readiness"));
-    const onData = (chunk) => {
-      pending += String(chunk);
-      if (pending.length > 8192) return finish(new Error("Invalid OpenViking fixture receipt size"));
-      const end = pending.indexOf("\n");
-      if (end < 0) return;
-      try { finish(null, JSON.parse(pending.slice(0, end))); }
-      catch { finish(new Error("Invalid OpenViking fixture receipt")); }
-    };
-    const timer = setTimeout(() => finish(new Error("OpenViking protocol fixture startup timed out")), 15_000);
-    child.stdout.on("data", onData);
-    child.once("error", onError);
-    child.once("exit", onExit);
-  });
-  if (receipt.fixture !== "fake-openviking-http-contract-not-live"
-      || !/^http:\/\/127\.0\.0\.1:\d+$/.test(receipt.endpoint ?? "")
-      || receipt.root_uri !== "viking://resources/oc-content"
-      || receipt.api_key !== "isolated-test-key-not-a-secret") {
-    throw new Error("Unexpected OpenViking protocol fixture identity");
-  }
-  await waitFor(`${receipt.endpoint}/api/v1/fs/stat?uri=${encodeURIComponent("viking://resources")}`,
-    "Fake OpenViking (contract only)", child);
-  process.stdout.write("[system-e2e] OpenViking HTTP protocol double: NOT real OV/live evidence\n");
+function localContentEnvironment() {
+  // Personal ships one model-free local content provider. Keep contract E2E on
+  // the same product path instead of reviving the optional OpenViking adapter.
   return {
-    OC_CONTENT_PROVIDER: "openviking",
-    OC_OPENVIKING_URL: receipt.endpoint,
-    OC_OPENVIKING_API_KEY: receipt.api_key,
-    OC_OPENVIKING_ROOT_URI: receipt.root_uri,
-    OC_OPENVIKING_COORDINATION_DIR: join(fixtureRoot, "providers/openviking/coordination"),
+    OC_CONTENT_PROVIDER: "local",
+    OC_LOCAL_CONTENT_ROOT: join(fixtureRoot, "content"),
   };
 }
 
@@ -830,7 +736,7 @@ function providerWire() {
         run.status = "running";
         residentEvent(run, "approval.resolved", { choice: body.choice });
         const isGoal = run.scenario === "goal";
-        residentEvent(run, "tool.started", { tool_call_id: "tool_invoke_1", name: "mcp__oc_app__contexture_invoke", arguments: { capability: isGoal ? "project/create-project + project/resource/write" : "notebook/capture" } });
+        residentEvent(run, "tool.started", { tool_call_id: "tool_invoke_1", name: "mcp__oc_app__contexture_invoke", arguments: { capability: isGoal ? "project/create-project + project/resource/write" : "none (receipt only)" } });
         // The provider proxy has a bounded response timeout. A real
         // provider acknowledges an approved action before its asynchronous
         // tool completes, so keep that wire truth here too.
@@ -838,7 +744,9 @@ function providerWire() {
         response.end(JSON.stringify({ ok: true, status: run.status }));
         const action = isGoal
           ? runResidentGoal(`http://127.0.0.1:${ports.app}`, run.run_id)
-          : captureResidentReceipt(`http://127.0.0.1:${ports.app}`, run.run_id);
+          // Notebook left the product, so the plain approval scenario writes no
+          // OC Authority; it only proves the approval round trip and receipt.
+          : Promise.resolve({ ok: true, receipt_only: true });
         void action.then((result) => {
           const message = isGoal
             ? "goal Type Project 已经由 team/goal 完成 Founder 批准并写入 Authority；现在可以在项目资源页复核。"
@@ -969,7 +877,7 @@ try {
   } else {
     checked("npm", ["run", "build"], { cwd: webNext, env: webEnvironment });
   }
-  const contentEnvironment = await startContentFixture();
+  const contentEnvironment = localContentEnvironment();
   checked(join(repo, ".venv/bin/python"), [join(here, "seed.py"), "--root", fixtureRoot], {
     cwd: repo,
     env: safeEnvironment({
@@ -1040,7 +948,6 @@ try {
           },
         },
       }),
-      OC_NOTEBOOK_DIR: join(fixtureRoot, "notebook"),
       OC_INFORMATION_HERMES_URL: `http://127.0.0.1:${ports.provider}`,
       OC_INFORMATION_HERMES_KEY: "synthetic-information-wire-key",
       // Different authority spelling is intentional: production forbids the

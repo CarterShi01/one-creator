@@ -29,7 +29,7 @@ The Vite loader denies source imports outside this package, even when OC is adja
 Mock credentials and Home remain owned by Hermes; do not copy them into product images or installers.
 
 The mock still uses its own native approval conversation. OC business approval, Task, Information,
-Notebook and Team truth remains accessed through the same ordinary MCP authorization as every Agent.
+Team truth remains accessed through the same ordinary MCP authorization as every Agent.
 No provider start/pause controls are synthesized in the product read-only Provider surface.
 
 Offline protocol check uses the real private facade and actual TypeScript transport with

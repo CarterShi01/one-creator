@@ -97,8 +97,6 @@ from ..modules.operations.adapters import (
     PersistedOperationsProjection,
 )
 from ..modules.operations.application import InstanceAddress, OperationsApplication
-from ..modules.notebook.adapters import MarkdownGitNotebook
-from ..modules.notebook.application import NotebookApplication
 from ..modules.project.adapters.task_context_storage import (
     ContentTaskContextStorage,
 )
@@ -477,13 +475,6 @@ class ApplicationServices:
             actor_ref=lambda: self.caller().ref,
             clock=self.project_intent_clock,
             authorize_project=self._authorize_project_access,
-        )
-        self.notebook_repository = MarkdownGitNotebook()
-        self.notebook_api = NotebookApplication(
-            self.notebook_repository,
-            authorize=lambda action: self._authorize_tenant_resource(
-                action, "notebook.vault-document",
-            ),
         )
         if personal:
             personal_declarations = (

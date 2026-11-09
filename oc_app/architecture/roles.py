@@ -192,19 +192,11 @@ class KnowledgeContext(Role):
     def __init__(self) -> None:
         super().__init__(
             name="knowledge-context",
-            description="Own durable Project Resources while preserving Notebook authority.",
+            description="Own durable Project Resources.",
             instructions=(
-                "Project Resources own OC long-term documents and memory; Notebook remains the "
-                "separate human reading and thinking surface. Open the provider fact only when the physical "
-                "knowledge store affects a decision."
+                "Project Resources own OC long-term documents and memory. A person's own "
+                "notes tool is outside OC and never an OC authority."
             ),
-            tools=[StructuralFact(
-                name="provider-silverbullet",
-                description=(
-                    "SilverBullet is a Notebook implementation/authority for knowledge "
-                    "content, not a product responsibility owner."
-                ),
-            )],
         )
 
 

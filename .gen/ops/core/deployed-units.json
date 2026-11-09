@@ -1,7 +1,7 @@
 {
   "schema": "oc.operations-projection/2",
   "environment": "core",
-  "source_digest": "sha256:2b26af0167ad63f906a096207cdc3454d067898e95def5323eadc3d151b27b60",
+  "source_digest": "sha256:65ececca55a10c489521e7a35fe41f64fbd1a64cc3c4ee47d3fa8ce6a3bc4d64",
   "units": [
     {
       "ref": "deployed-unit://core/omnigent-postgres",
@@ -37,12 +37,6 @@
       "ref": "deployed-unit://core/cli-proxy-api",
       "unit_id": "substrate/inference/router",
       "service": "cli-proxy-api",
-      "machine_ref": "machine://core-host"
-    },
-    {
-      "ref": "deployed-unit://core/silverbullet",
-      "unit_id": "oc-app/notebook/silverbullet",
-      "service": "silverbullet",
       "machine_ref": "machine://core-host"
     },
     {
