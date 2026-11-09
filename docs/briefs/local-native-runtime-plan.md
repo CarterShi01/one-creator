@@ -1,6 +1,6 @@
 # OC 本机原生运行时：去 Docker 重构计划
 
-Status: development complete on `feat/local-native-runtime`; real-environment validation handed off
+Status: development complete on `feat/local-native-runtime` (three phases, see §6 and §7); real-environment validation handed off
 （[交接清单](local-native-runtime-handoff.md)）
 Date: 2026-11-09
 Owner decision: 目标用户是会用 Code Agent / 个人 Agent、但不一定会编程的普通用户。
@@ -145,3 +145,14 @@ OC 安装包
 
 验证结果与剩余工作见[交接清单](local-native-runtime-handoff.md)。
 
+## 7. 第三阶段：收尾（2026-11-09）
+
+第二阶段交付时留下的三处缺口已补上：
+
+| 内容 | 状态 |
+|---|---|
+| 系统 E2E 框架去掉 Kanboard：种子任务写入 OC 的 Work 数据集，测试读 OC 自己的 `/v1/work`，自动任务准入信号来自只读监视 Work 数据集 | 已完成；整套 E2E 的实际运行留给测试机 |
+| 访问地址设置页：`/v1/system/address` 读取与修改、supervisor 在同一进程内换地址重启、Workspace 面板 | 已完成；真实进程集成测试通过，真实证书与浏览器测试留给测试机 |
+| 前端编译与测试：Workspace、桌面客户端、Electron 宿主、Web、官网、官方身份服务 | 类型检查、lint、单元测试、生产构建全部在开发机实际运行并通过；浏览器与 Electron 层面的测试留给测试机 |
+
+结果与剩余工作见[交接清单](local-native-runtime-handoff.md) 的 V14–V16、T7、T13、T14。

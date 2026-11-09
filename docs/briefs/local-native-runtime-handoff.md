@@ -1,6 +1,7 @@
 # OC 原生运行时与两种部署形态：交接清单（给部署测试机）
 
-Date: 2026-11-09（第 2 版，覆盖本地与私有云两种形态）
+Date: 2026-11-09（第 3 版：覆盖本地与私有云两种形态；前端已编译并跑过测试，系统 E2E 框架已去掉 Kanboard，
+访问地址设置页已实现）
 Branch: `feat/local-native-runtime`
 Design: [终态设计](oc-commercial-end-state-design.md) · ADR 0150 · [部署总览](../../deployment/README.md)
 
@@ -22,9 +23,12 @@ OC 现在只有一个交付物：内置 CPython 的原生运行时。它有两�
 Docker、WSL、Nginx、PostgreSQL、Kanboard 已全部移除；Docker Compose 发布链（约 2.5 万行）已删除。
 官方只负责账户、会员和安装包更新，不保存也不转发用户数据和流量。
 
-开发机（Linux aarch64，无 root、无 Docker、无 Node、无公网 IP）上，两种形态都已**从构建出的安装包目录**
-跑通到全部服务就绪。**没有**验证的是：Windows、systemd 真实安装、真实 HTTPS 证书、前端编译与打包、
-官方 Home 认领、真实 Agent 接入、发布到官方主机。这些必须由测试机完成。
+开发机（Linux aarch64，无 root、无 Docker、无公网 IP；Node 22 是为这次验证临时装进用户目录的）上，
+两种形态都已**从构建出的安装包目录**跑通到全部服务就绪；前端各部分（Workspace、桌面客户端界面与
+Electron 宿主、Web、官网、官方身份服务）已通过类型检查、lint、单元测试和生产构建（V14）。
+**没有**验证的是：Windows、systemd 真实安装、真实 HTTPS 证书、Electron 打包、浏览器界面测试
+（Playwright）、完整系统 E2E 的实际运行、官方 Home 认领、真实 Agent 接入、发布到官方主机。
+这些必须由测试机完成。
 
 ---
 
@@ -34,7 +38,7 @@ Docker、WSL、Nginx、PostgreSQL、Kanboard 已全部移除；Docker Compose �
 |---|---|---|
 | V1 | Omnigent 0.14.0 与 Prefect 3.8.3 脱离容器、用 SQLite 原生运行 | ✅ |
 | V2 | Work 契约在 Object DB 存储上全部通过（`check_work` + 专项测试） | ✅ |
-| V3 | 原生运行时与私有云形态单测：状态、端口、公网地址校验、服务环境、入口配置（IP/域名）、地址切换、登录限速、supervisor、Web 边界、备份恢复、升级前备份、服务器安装/更新/回滚（模拟系统调用） | ✅ 20 项 |
+| V3 | 原生运行时与私有云形态单测：状态、端口、公网地址校验、服务环境、入口配置（IP/域名）、地址切换、**运行中由产品发起的地址切换（请求、校验、supervisor 中断后在同一进程内换地址重启）、证书状态读取**、登录限速、supervisor、Web 边界、备份恢复、升级前备份、服务器安装/更新/回滚（模拟系统调用） | ✅ 24 项 |
 | V4 | 签名发布单测：确定性打包、签名与验签、接收端幂等与拒绝篡改、`install.sh` 生成与 `bash -n`、更新器先验签再下载 | ✅ 6 项 |
 | V5 | 本地形态：从安装包目录启动，4 个进程就绪；内置边界行为逐项对照原 Nginx 配置 | ✅ |
 | V6 | **私有云形态**：从安装包目录启动，5 个进程就绪（HTTPS 入口用占位进程代替 Caddy）；以公网 Host 访问时登录签发地址、MCP 资源地址、Workbench 单点登录跳转、CSP 全部使用公网地址；伪造 Host 被拒绝；同一来源第 31 次令牌请求返回 429 | ✅ |
@@ -44,7 +48,10 @@ Docker、WSL、Nginx、PostgreSQL、Kanboard 已全部移除；Docker Compose �
 | V10 | 备份 → 修改 → 恢复；篡改的备份被拒绝且不改动现有数据 | ✅ |
 | V11 | 依赖锁在 Windows x64、Linux x64/arm64、macOS arm64 上全部能用二进制包解析（dry-run） | ✅ |
 | V12 | 安装包构建器完整跑通（含字节码预编译、产品源码门禁）；CPython 与 Caddy 用占位物代替 | ✅ 部分，见 T1 |
-| V13 | 回归：35 项检查全部通过，见 §5 | ✅ |
+| V13 | 回归：见 §5 | ✅ |
+| V14 | **前端编译与测试**（Node 22.11，依赖取自 `frontend/workspace` 的 `npm ci`，另补装本机架构的 rolldown/oxlint 原生绑定）：Workspace、桌面客户端、Web 的 `tsc -b` 全部 0 错误；oxlint 0 错误；架构边界、CSS token、视觉契约检查通过；Workspace 单测 42 项、Electron 宿主单测 43 项、Web 脚本测试 16 项、迁移控制面检查通过；桌面客户端与 Web 的 `vite build`、手册构建、桌面产物检查（`check-bundle`）通过；官方身份服务 `tsc -b` 与 36 项测试通过；官网 `check:account` 与整套 `verify`（构建 + 37 项测试中 36 通过 1 跳过 + 下载路由 + 统一入口 + 视觉契约）通过 | ✅ 详见 T7 |
+| V15 | **系统 E2E 框架去掉 Kanboard**：`e2e/system/stack.mjs` 不再模拟 Kanboard JSON-RPC；预置任务 9001 由 `seed.py` 写入 OC 的 Work 数据集；测试改为读 OC 自己的 `/v1/work` 接口；自动任务的准入信号由只读监视 Work 数据集的 `work_watch.py` 给出。已验证：脚本语法、E2E 架构检查（`check-system-e2e.mjs`）、种子任务写入后编号从 9002 继续、监视器在自动任务提交后恰好报告一次。**整套系统 E2E 没有实际运行**（见 T13） | ✅ 部分 |
+| V16 | **访问地址设置页**：`GET/POST /v1/system/address`（读取对所有登录用户开放，修改需要 `account.manage`）；Workspace「系统 → 接入与权限 → 访问地址」面板；后端 4 项测试；前端通过类型检查、lint 和构建；**真实进程集成测试**（私有云形态、5 个进程、占位入口）：运行中提交换地址请求后，supervisor 在同一进程内（进程号不变）停止服务、切换地址并重新就绪；登录签发地址随之变为新地址，旧 Host 被拒绝（421），入口配置已重写，结果记录可在接口中读到，停止后无残留进程 | ✅ 部分，见 T14 |
 
 实测资源（本地形态，无 Caddy）：常驻内存约 710 MB。冷启动在 2 核 aarch64 上约 3.5 分钟，
 不代表真实机器（见 T4）。
@@ -53,7 +60,7 @@ Docker、WSL、Nginx、PostgreSQL、Kanboard 已全部移除；Docker Compose �
 
 ## 2. 必须在测试机上完成的验证
 
-> 顺序建议：T1 → T2/T3（私有云，最关键的未知点）→ T5–T9（Windows 与桌面）→ T10–T12。
+> 顺序建议：T1 → T2/T3（私有云，最关键的未知点）→ T14 → T5–T9（Windows 与桌面）→ T13 → T10–T12。
 
 ### T1 构建真实安装包（Linux x86_64）
 
@@ -134,23 +141,32 @@ npm --prefix frontend/client/host run dist:check
 - Omnigent 与 Prefect 在 Windows 上原生运行是否正常（开发机只验证过 Linux）。
 - 公司电脑上常见的杀毒软件是否拦截。
 
-### T7 前端编译与界面测试
+### T7 前端：浏览器与 Electron 层面的测试
 
-开发机没有 Node，**以下文件改动后从未编译或运行过**，必须先修正再继续：
+开发机上已经完成的部分见 V14：所有前端代码都编译过，不依赖浏览器的测试都跑过。实际运行中查出并修正了
+两处问题：官网的 `tests/entry.test.mjs` 仍在断言已删除的 Docker 安装文案；`oc_app/tests/check_single_facade_host.py`
+里写死的人类接口数量。
 
-- `frontend/client/src/connection/ConnectionApplication.tsx`、`connection.css`、`native.ts`
-- `frontend/client/host/lib/runtime.cjs`、`main.cjs`、`preload.cjs`、`scripts/*.cjs`、`tests/*.cjs`、`ui-tests/*.cjs`、`lifecycle-tests/common.cjs`
-- `frontend/web/ui-contract/core.spec.ts`、`frontend/contract/*.ts`（仅注释）
-- `official/site/src/server-install.js`、`scripts/server-downloads.mjs`、`scripts/test-browser.mjs`、
-  `scripts/import-owned-native-handoffs.mjs`、`tests/*.mjs`、`account/HomeApplication.tsx`、`index.html`
-- `official/identity/src/home/install-options.ts`、`tests/home-install-options.test.mjs`
+开发机**做不了**的是需要浏览器或 Electron 的部分（没有磁盘空间装 Chromium，也没有显示环境）：
 
 ```bash
-npm --prefix frontend/client run typecheck && npm --prefix frontend/client run lint
-npm --prefix frontend/client/host test && npm --prefix frontend/client/host run test:ui
-npm --prefix official/identity test
-npm --prefix official/site run verify && npm --prefix official/site run test:browser
+npm ci --prefix frontend/workspace && npm ci --prefix frontend/web && npm ci --prefix frontend/client
+npm --prefix frontend/web run verify                 # 含 Playwright ui-contract、a11y、Storybook 构建
+npm --prefix frontend/client run test:ui-contract    # 桌面界面契约
+npm --prefix frontend/client/host run test:ui        # Electron 界面测试
+npm --prefix official/site run test:browser
 ```
+
+需要特别看的界面（都是这次新写或改写、只经过编译而没有在浏览器里看过的）：
+
+- 桌面连接页（一键开始、Owner 确认、登录、Agent 接入向导、本地边界说明）。
+- Workspace「系统 → 接入与权限 → 访问地址」面板。它**没有浏览器级测试**；ui-contract 的夹具
+  （`frontend/web/ui-contract/fixtures.ts`）只提供了「非安装包运行」的应答，所以现有用例里这个页签不出现。
+  建议测试机补一条 ui-contract 用例覆盖私有云与本地两种应答。
+
+备注：开发机的 Node 是 22.11.0，Vite 8 要求 20.19+ 或 22.12+，构建时有版本警告但成功；测试机请用满足要求的版本。
+`frontend/web/scripts/check-release.mjs`（只属于 `verify:release`）有 3 项失败，涉及的文件本分支没有改动，
+在 `master` 上同样失败，见 §5。
 
 ### T8 首次体验（本地）
 
@@ -190,17 +206,42 @@ deployment/official/publish-personal-offer.sh <receipt> <publication.tar>
 通过标准：5 分钟内完成「下载 → 安装 → 开始使用 → 确认身份 → 登录 → 连上 Agent → 看到第一个任务」。
 另找 1–2 位有云服务器的用户做私有云安装，通过标准：10 分钟内从一条命令到浏览器登录成功。
 
+### T13 完整系统 E2E
+
+```bash
+bash e2e/run.sh        # 或 npm --prefix frontend/web run test:system
+```
+
+框架已经去掉 Kanboard（V15），但整套流程需要 Playwright、Prefect 和一次完整的 Web 构建，开发机没有跑。
+通过标准：J03（任务生命周期）中任务创建、推进、跨会话恢复、依赖、归档的 authority 断言全部通过；
+J04（自动任务）在自动任务提交后约 20 秒启动 Automation Worker 并完成一次调度；
+知识沉淀审核用例能读到预置任务 9001。如果自动任务一直不被调度，先看进程 `Work Admission Watch` 的输出。
+
+### T14 访问地址设置页（真实服务器）
+
+在 T3 装好的私有云实例上，用管理员账号打开「系统 → 接入与权限 → 访问地址」：
+
+| 步骤 | 通过标准 |
+|---|---|
+| 查看 | 显示当前地址、Workbench 地址、证书到期时间和签发机构（来自 Caddy 的证书目录） |
+| 填一个没有解析的域名 | 被拒绝，提示先做域名解析 |
+| 填一个解析到别处的域名 | 提示域名指向的地址与当前不符，可以选择「仍然更换」 |
+| 换成已解析到本机的域名 | 页面提示正在切换；一到两分钟后新地址可以登录，证书为域名证书；`systemctl status contextoctopus` 的主进程号**没有变化**，服务没有被 systemd 重启 |
+| 普通成员账号 | 能看到地址，看不到更换表单；直接调用接口返回 403 |
+| 换错地址后的恢复 | 在服务器上 `sudo contextoctopus address <原地址>` 能换回 |
+| 本地版 | 页签显示「这是本地版」和服务器安装指引，没有更换表单 |
+
 ---
 
 ## 3. 已知问题与后续工作
 
 | # | 问题 | 影响 | 建议 |
 |---|---|---|---|
-| K1 | **端到端测试框架仍在模拟 Kanboard**：`e2e/system/stack.mjs` 用假的 Kanboard JSON-RPC 预置任务并提供 `/__e2e/state` | 系统级 E2E 中依赖预置任务 9001 和看板状态断言的用例会失败 | 改为用 `e2e/system/seed.py` 把任务写入 Object DB，`/__e2e/state` 改读 `/v1` 的任务接口 |
+| K1 | ~~端到端测试框架仍在模拟 Kanboard~~ **已解决**（V15）：框架改为使用 OC 自己的 Work 数据 | 整套系统 E2E 尚未实际运行 | 见 T13 |
 | K2 | Omnigent wheel 不含 Workbench 前端 | Workbench 页面只有 API | 从上游构建或提取 `web/dist`，通过 `OC_OMNIGENT_WEB_DIST` 传入构建 |
 | K3 | 官方 Home 的生产更新自动化已移除：旧的 `publish-personal-offer.sh` 会修改生产环境变量、切换镜像并带回滚，现在只做公开验证并打印要设置的四个变量 | 发布新版本时需要运维手动更新官方 Home | 官方 Home 切到 identity 镜像后重建这段自动化 |
-| K4 | 私有云实例切换访问地址后，官方 Home 中登记的实例地址不会自动更新 | 账户页的「打开 Workspace」可能指向旧地址 | 给官方 Home 增加实例地址更新接口，或在 `set-address` 后重新登记 |
-| K5 | 访问地址只能用服务器命令查看和切换，网页里没有设置页 | 不影响功能 | `/v1/server-info` 已返回 `public_origin`，可在系统页只读展示 |
+| K4 | 私有云实例切换访问地址后（无论用命令还是设置页），官方 Home 中登记的实例地址不会自动更新 | 账户页的「打开 Workspace」可能指向旧地址 | 给官方 Home 增加实例地址更新接口，或在切换后重新登记 |
+| K5 | ~~网页里没有访问地址设置页~~ **已解决**（V16）：可在产品里查看地址与证书、更换 IP 或域名 | 真实证书与真实重启未验证；面板没有浏览器级测试 | 见 T14、T7 |
 | K6 | 只支持公网 IPv4 和域名，不支持 IPv6 地址和内网地址 | 纯内网服务器无法使用私有云形态 | 按需求再评估（内网需要自签或内部 CA） |
 | K7 | Workbench 使用 8443 端口 | 个别网络会拦截非标准端口 | 若成为问题，改为同一端口下按路径或子域名转发（需要 Omnigent 支持） |
 | K8 | 运维用的 Compose 栈（`ops/`，创始人自己的多机环境）仍然用 Docker 运行 oc-app、Prefect、Omnigent | 不属于用户产品；其中的 Kanboard 服务已移除 | 该环境是否也改为原生运行时，另行决定 |
@@ -245,7 +286,8 @@ curl -H "Host: <公网 IP 或域名>" http://127.0.0.1:8787/v1/oidc/.well-known/
 ```bash
 export PYTHONPATH=vendor/contexture:.
 python -m unittest deployment.tests.test_native_runtime deployment.tests.test_native_release \
-  oc_app.tests.test_work_objectdb_store tools.verification.test_product_artifact_gate \
+  oc_app.tests.test_work_objectdb_store oc_app.tests.test_instance_address \
+  tools.verification.test_product_artifact_gate \
   oc_app.tests.test_runtime_instruction_reviews oc_app.tests.test_product_provider_separation \
   oc_app.tests.test_work_graph_versions_native
 for f in desktop/runtime_tests/test_*.py; do python -m unittest "$(echo ${f%.py} | tr / .)"; done
@@ -260,11 +302,11 @@ python tools/architecture/generate_mcp_role_map.py --check
 python tools/architecture/generate_graph_seed.py --check
 ```
 
-最后一次完整运行（2026-11-09，开发机，提交前）的结果：**以上命令全部通过**，共 35 项：
+第 2 版提交前完整运行过一次，全部通过。第 3 版提交前（2026-11-09，开发机）重跑了其中与本轮改动有关的 34 项（原生运行时、签名发布、访问地址接口、Work 存储、产品源码门禁、指令审查、产品/供应商分离、图版本、桌面 facade 10 个文件、HTTP API、HTTP 会话、单一人类接口、公开接口面、Work 契约、模块契约、产品暂存、领域布局、仓库卫生、最终架构就绪、角色图与图种子、存储自检、运维三项），**全部通过**；另有下面单列的一项受本机负载影响。汇总：
 
 | 范围 | 结果 |
 |---|---|
-| 原生运行时与私有云形态（20 项单测）、签名发布（6 项单测） | 通过 |
+| 原生运行时与私有云形态（24 项单测）、签名发布（6 项单测）、访问地址接口（4 项单测） | 通过 |
 | Work 存储、产品源码门禁（34 项）、Agent 指令审查（11 项）、产品/供应商分离、图版本、托管图 | 通过 |
 | 桌面 facade：10 个测试文件 | 通过（PowerShell 编码 2 项在 Linux 上跳过） |
 | OC App 模块契约 | 36 项全部通过 |
@@ -273,6 +315,37 @@ python tools/architecture/generate_graph_seed.py --check
 | 运维：启动目录、部署计划、生成运行时一致性 | 通过 |
 | 架构：领域布局、仓库卫生、最终架构就绪、角色图与图种子一致性、架构披露 | 通过 |
 | HTTP 会话、单一人类接口、Agent 接入自检、Owner 数据集初始化 | 通过 |
+
+**前端**（V14）实际执行的命令（`$N` 为 `frontend/workspace/node_modules`，其余目录用符号链接借用它）：
+
+```bash
+# frontend/workspace
+tsc -b && oxlint src scripts && node scripts/check-architecture.mjs && npm test          # 42 项
+# frontend/client
+tsc -b && oxlint src scripts vite.config.ts && node ../workspace/scripts/check-architecture.mjs --desktop
+vite build && node scripts/check-bundle.mjs
+# frontend/client/host
+node --check lib/*.cjs main.cjs preload.cjs scripts/*.cjs && node --test tests/*.test.cjs  # 43 项
+# frontend/web
+tsc -b && node scripts/lint-source.mjs && node scripts/check-architecture.mjs && node scripts/check-css-tokens.mjs
+node --test scripts/*.test.mjs && node scripts/validate-migration.mjs                      # 16 项
+vite build && node scripts/build-handbook.mjs && node scripts/check-system-e2e.mjs
+# official/identity
+tsc -b && node --test tests/*.test.mjs                                                     # 36 项
+# official/site
+tsc -p account/tsconfig.json && node scripts/verify.mjs                                    # 37 项：36 通过，1 跳过
+```
+
+全部通过。没有执行的只有需要浏览器、Electron 或 Docker 的部分：Playwright（ui-contract、a11y、system）、
+Storybook 构建、`host` 的 `test:ui`、官网的 `test:browser`，以及官网自身入口的 `test:edge`
+（它用一个 Nginx 容器镜像测试官方网站的边缘配置，属于官方站点的运维检查，与用户产品无关）。
+
+受本机负载影响、需要测试机复核的一项：
+
+- `python -m oc_app.tests.check_single_facade_host`：接口数量与路由部分通过；真实进程部分对每个请求有写死的
+  5 秒上限，而这台 2 核机器当时有其他进程长期占用一个核，首个带登录的请求（首次组装服务）耗时约 13–15 秒，
+  因此超时。把上限放宽后该检查通过；用本次改动之前的代码实测同一请求为 13.4 秒，改动之后 14.6 秒，
+  与本次改动无关。请在测试机上按原样运行确认。
 
 新增 Work 数据集带来一个新的数据库迁移（`work.tasks.v1`），存储自检中写死的迁移数量、表数量和账本末尾顺序
 已同步更新（`selftest_relational.py`、`selftest_transactions.py`、`selftest_oc_owned_preflight.py`）。
@@ -284,6 +357,7 @@ python tools/architecture/generate_graph_seed.py --check
 - `tools/architecture/check_vertical_ownership.py` 与 `tools/verification/product_artifact_gate.py --source`
   的源码边界扫描：工作区里的 `.claude/worktrees/` 副本导致重复和误报，在干净检出中应消失。
 - `docs/adr/scripts/validate-adr.py`：27 处既有问题（本次新增的 ADR 0150 通过）。
+- `frontend/web/scripts/check-release.mjs`（仅 `verify:release` 使用）：3 项失败（`agent.execution` 的 provider 边界、`project.workspace-select` 的处置状态、`oc-cockpit-next-app.conf` 中 HSTS 头的数量为 9 而检查期望 7）。涉及的 `surfaces.yaml`、`migration/` 和该 Nginx 配置在本分支没有任何改动，与 `master` 完全相同。
 
 `tools/architecture/check_oc_app_contracts.py` 报告能力台账缺少三个 `team/ops/govern/*` 工具；
 这些工具不在本次改动范围内，但我没能在 `master` 上复现确认（旧代码依赖已卸载的包），请测试机核对。

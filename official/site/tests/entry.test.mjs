@@ -40,8 +40,11 @@ test("Linux guidance is visible and honest, without fabricating a fourth native 
   assert.match(index, /aria-label="Choose what to install"/);
   assert.match(index, /Linux center <span/);
   assert.match(index, /Recommended cloud · Coming later/);
-  assert.match(index, /existing-server/);
-  assert.match(index, /Deployment installer/);
+  // The server runs the same OC as the desktop: one systemd service, no container engine.
+  assert.match(index, /No Docker, no domain and no certificate setup/);
+  assert.match(index, /one systemd service under its own user/);
+  assert.match(index, /<code>contextoctopus status<\/code>/);
+  assert.doesNotMatch(index, /existing-server|Deployment installer|Docker Engine|Compose 2/);
   assert.match(index, /There is no Linux native desktop download/);
   assert.match(index, /No OC desktop is required/);
   assert.match(index, /Documentation is guidance, not a downloadable or verified release/);
