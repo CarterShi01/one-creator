@@ -39,7 +39,10 @@ from deployment.instance import (
 from deployment.lifecycle import STATE_SCHEMA, plan_update
 from deployment.model import build_plan
 from deployment.pairing import ensure_instance_identity
-from deployment.personal_first_run import load_personal_runtime_environment
+from deployment.personal_first_run import (
+    load_personal_runtime_environment,
+    upgrade_personal_secrets,
+)
 from deployment.platforms import current_architecture
 from deployment.release import Release, load_installed_release, load_release
 from deployment.signature import signature_matches_release
@@ -217,11 +220,15 @@ def execute_update(
             target,
         )
         identity = ensure_instance_identity(instance_root)
-        personal_environment = (
-            load_personal_runtime_environment(instance_root)
-            if is_full_personal_release(target) or is_full_personal_release(current)
-            else {}
-        )
+        if is_full_personal_release(target) or is_full_personal_release(current):
+            # Personal credentials are instance-owned and stable.  A newer
+            # release may add a bounded credential, but must never rotate the
+            # existing Account, database, OIDC or service credentials while
+            # crossing an older installed release.
+            upgrade_personal_secrets(instance_root, apply=True)
+            personal_environment = load_personal_runtime_environment(instance_root)
+        else:
+            personal_environment = {}
         owned_environment = runtime_owned_environment(
             instance_root,
             instance_id=instance["instance_id"],

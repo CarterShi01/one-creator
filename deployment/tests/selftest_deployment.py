@@ -131,6 +131,7 @@ from deployment.personal_first_run import (
     load_personal_runtime_environment,
     load_personal_secrets,
     prepare_personal_runtime,
+    upgrade_personal_secrets,
 )
 from deployment.personal_image import IMAGE_CONTRACT_SCHEMA, validate_personal_image
 from deployment.personal_maintenance import (
@@ -506,14 +507,25 @@ def main() -> int:
             "environment": previous_generated,
         }) + "\n", encoding="utf-8")
         previous_path.chmod(0o600)
-        upgraded = prepare_personal_runtime(upgrade_root, personal_input, apply=True)
-        assert upgraded["secrets_created"] is False
+        previous_runtime = load_personal_runtime_environment(upgrade_root)
+        assert "OC_AUTOMATION_TEAM_TOKEN" not in previous_runtime
+        assert "OC_OMNIGENT_MACHINE_CLIENT_SECRET_HASH" in previous_runtime
+        try:
+            upgrade_personal_secrets(upgrade_root)
+        except PersonalPreparationError as error:
+            assert str(error) == "Personal secret upgrade requires apply"
+        else:
+            raise AssertionError("Personal secret upgrade did not require apply")
+        upgrade_personal_secrets(upgrade_root, apply=True)
         upgraded_generated = load_personal_secrets(upgrade_root)
         assert {
             name: value for name, value in upgraded_generated.items()
             if name != "OC_AUTOMATION_TEAM_TOKEN"
         } == previous_generated
         assert len(upgraded_generated["OC_AUTOMATION_TEAM_TOKEN"]) >= 48
+        upgraded = prepare_personal_runtime(upgrade_root, personal_input, apply=True)
+        assert upgraded["secrets_created"] is False
+        assert load_personal_secrets(upgrade_root) == upgraded_generated
 
         model_key = "fixture-model-key-never-sent-home"
         assert prompt_private_public_origin("local", input_fn=lambda label: "unused") is None

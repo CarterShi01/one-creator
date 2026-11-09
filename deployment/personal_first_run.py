@@ -195,12 +195,17 @@ def load_personal_runtime_environment(
     environment = {
         name: generated[name]
         for name in _GENERATED_NAMES
+        if name in generated
     }
-    environment["OC_OMNIGENT_MACHINE_CLIENT_SECRET_HASH"] = hmac.new(
-        bytes.fromhex(generated["OC_OMNIGENT_OIDC_COOKIE_SECRET"]),
-        generated["OC_OMNIGENT_MACHINE_CLIENT_SECRET"].encode("utf-8"),
-        hashlib.sha256,
-    ).hexdigest()
+    if {
+        "OC_OMNIGENT_MACHINE_CLIENT_SECRET",
+        "OC_OMNIGENT_OIDC_COOKIE_SECRET",
+    }.issubset(generated):
+        environment["OC_OMNIGENT_MACHINE_CLIENT_SECRET_HASH"] = hmac.new(
+            bytes.fromhex(generated["OC_OMNIGENT_OIDC_COOKIE_SECRET"]),
+            generated["OC_OMNIGENT_MACHINE_CLIENT_SECRET"].encode("utf-8"),
+            hashlib.sha256,
+        ).hexdigest()
     return environment
 
 
@@ -239,18 +244,32 @@ def _replace_generated(path: Path, environment: dict[str, str]) -> None:
             temporary.unlink()
 
 
+def upgrade_personal_secrets(
+    instance_root: Path,
+    *,
+    apply: bool = False,
+) -> dict[str, str]:
+    """Add installer-owned credentials introduced after an Instance install."""
+    if apply is not True:
+        raise PersonalPreparationError("Personal secret upgrade requires apply")
+    path = instance_root / "config" / PERSONAL_SECRET_FILE
+    if not (path.exists() or path.is_symlink()):
+        raise PersonalPreparationError("Personal generated secrets are unavailable")
+    environment = _load_generated(path)
+    changed = False
+    for name in _GENERATED_NAMES:
+        if name not in environment:
+            environment[name] = _new_generated_value(name)
+            changed = True
+    if changed:
+        _replace_generated(path, environment)
+    return environment
+
+
 def _ensure_generated(instance_root: Path) -> tuple[dict[str, str], bool]:
     path = instance_root / "config" / PERSONAL_SECRET_FILE
     if path.exists() or path.is_symlink():
-        environment = _load_generated(path)
-        changed = False
-        for name in _GENERATED_NAMES:
-            if name not in environment:
-                environment[name] = _new_generated_value(name)
-                changed = True
-        if changed:
-            _replace_generated(path, environment)
-        return environment, False
+        return upgrade_personal_secrets(instance_root, apply=True), False
     environment = {name: _new_generated_value(name) for name in _GENERATED_NAMES}
     _write_private_json(path, {
         "schema": PERSONAL_SECRETS_SCHEMA,
