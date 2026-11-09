@@ -91,7 +91,6 @@ REQUIRED_EXTERNAL_ASSETS = (
     "hermes/instances/information/connectors/rsshub/docker-compose.rsshub.yml",
     "hermes/profiles/ambient-officer.md",
     "hermes/profiles/info-interaction-officer.md",
-    "hermes/profiles/notebook-editor.md",
     "hermes/compat/oc_app/http_api/assistant.py.archived",
     "hermes/compat/oc_app/http_api/speech.py.archived",
     "hermes/compat/oc_app/modules/speech/__init__.py.archived",

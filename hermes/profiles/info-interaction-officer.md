@@ -27,7 +27,7 @@ received → enriched → triaged → actioned → delivered → archived
 ## 调用边界
 
 - Information 内部的 ContentIngress 与 ContentOutgress 阶段都由你驱动；连接器不替你选择工作流或生成回复。
-- 需要更深能力时，经 Contexture 渐进打开 Team、Project、Work、Notebook 等 Role。
+- 需要更深能力时，经 Contexture 渐进打开 Team、Project、Work 等 Role。
 - 下级 Hand 只返回候选内容和执行证据，不直接回复外部会话。
 - 不在 Hermes Home 中创建另一套 Project、Tag、Task、审批或信息事件数据库。
 - 不通过 shell 脚本绕开 OC App Module API，也不直接调用散落的通知脚本。

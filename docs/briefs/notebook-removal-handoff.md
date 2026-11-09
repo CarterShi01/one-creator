@@ -1,6 +1,6 @@
 # Notebook 退出 OC Core：交接清单（给部署测试机）
 
-Date: 2026-11-09
+Date: 2026-11-09（第 2 版：founder 确认 Hermes 的 Notebook 实例一并下线，见 §2.1）
 Branch: `refactor/remove-notebook`（基于 `master` `04dfb50b`），合入 `master` 后由测试机接棒
 Decision: [ADR 0151](../adr/0151-notebook-exits-oc-core.md)（取代 ADR 0135）
 
@@ -27,16 +27,16 @@ Vault 里的笔记内容本来就不在 OC 数据里，删代码不会删任何�
 | SilverBullet、Vault 备份 cron、`notebook-dr` 灾备、`OC_NOTEBOOK_DIR` | 删除；cron 协调器会从旧主机清掉 `notebook-backup.sh` 和 `message_conditions` 两行 |
 | 架构图 knowledge-context | 只描述 Project Resource；SilverBullet 结构事实删除 |
 | 用户手册第 11 章 | 改为“信息与 Project Resource” |
+| Hermes 的 Notebook 实例（founder 已确认下线） | 删除 `hermes/instances/notebook`、`notebook-editor` Profile、`notebook_provider_contract`；mock 由五角色改为四角色（Conversation/Cron/Information/Team），独立装配由 13 个服务变为 12 个；Information 的 Contexture 选择去掉 `notebook`；conversation/cron 不再挂载 Vault。部署机下线步骤见 §2.1 |
 
 **保留不动（有意为之）**
 
-- `hermes/instances/notebook` 等 Hermes 包内的 Notebook 实例：属于 ADR 0149 的外部 Agent 包，不在核心里。
-  它依赖的 `notebook` Role 已不存在，**这个实例已经没有后端**，是否下线由 Hermes 包决定（见 §4）。
 - 负向门禁里的 notebook 条目（`deployment/product-source-manifest.json` 的 `dedicated_identifiers`、
   `bundle_signatures`，`tools/verification/check_external_agent_core_exit.py`，
   `deployment/tests/product_runtime_probe.py`）：它们断言 Notebook **不会回来**。
 - `.dockerignore` 里的 `oc-notebook-vault`：防止旧主机上的 Vault 目录被打进镜像。
 - SQL 迁移 `message.v1` 和迁移报告里的 `notebook://` scheme：历史数据迁移，不能改。
+- `hermes/compat/`、`hermes/docs/legacy/`、`hermes/ui/legacy/` 里的 Notebook 档案：不可执行的历史档案。
 - 历史文档：ADR 0090/0135、`docs/briefs|research|handoff|evidence`、`docs/handbook/90-product-review.md`、
   `docs/archive/notebook-vault/`。
 - `founder-ambient/*`、`substrate/connectivity/derp/*`：founder 的个人记录和旧主机网络笔记，不是产品代码。
@@ -91,6 +91,28 @@ Vault 里的笔记内容本来就不在 OC 数据里，删代码不会删任何�
 | T6 | 原生安装包 | 按 local-native-runtime handoff 构建本地与私有云安装包并启动 | 服务就绪；`/v1/notebook/*` 返回 404；Agent 的 discover 里没有 `notebook` |
 | T7 | 真实 Agent 接入 | Claude Code / Codex 接入后打开 OC MCP 根 | 根列表不含 Notebook；`/project` 命令正文不再提 Notebook |
 | T8 | 旧书签 | 浏览器打开 `/cockpit?v=notebook&notebook=source&note=x.md`、`/?v=memory&knowledge=notebook` | 都落到首页“待我处理”，不报错 |
+| T9 | 下线 Notebook Hermes | 按 §2.1 执行 | 见 §2.1 末尾的通过标准 |
+
+### 2.1 部署机：下线 Notebook Hermes
+
+新版 Hermes mock 只有四个角色。`hermes/mock/operate.py up` 不带 `--remove-orphans`，
+所以**旧的 `notebook-hermes` 容器不会自己停**，需要手工处理。按顺序执行，每一步先看清对象再动：
+
+1. 盘点：`docker ps -a --format '{{.Names}} {{.Label "com.docker.compose.project"}}' | grep -i notebook`，
+   记下它属于 `hermes-mock`（或自选 `hermes-mock*`）项目，还是旧 Core Compose 项目。
+2. 停止并删除容器（只删这一个服务）：
+   `docker compose -p <项目名> rm -s -f notebook-hermes`；若是旧 Core 项目里的独立容器，用 `docker rm -f notebook-hermes`。
+3. 撤销它在 OC 上的普通身份：在 OC 系统 → 接入与权限里吊销 `HERMES_NOTEBOOK_OC_TOKEN`（旧部署叫
+   `OC_NOTEBOOK_TOKEN`）对应的程序凭据，并删除 Provider 注册 `hermes-notebook`。
+4. 从 Hermes 私有 env 删除 `HERMES_NOTEBOOK_PROVIDER_ID`、`HERMES_NOTEBOOK_OC_TOKEN`、`HERMES_NOTEBOOK_API_KEY`
+   （新 preflight 不再读取它们；删除是为了不留无用秘密）。旧 Core `.env` 里的 `OC_NOTEBOOK_*` 同理。
+5. 归档状态目录 `<HERMES_MOCK_STATE_ROOT>/notebook/`（旧部署为 `OC_NOTEBOOK_HERMES_STATE_ROOT`）：
+   先打包备份，确认一周无需回看后再删。**不要动** `OC_NOTEBOOK_DIR` 指向的 Vault 本身（§4 第 3 条由 founder 决定）。
+6. 拉取最新 master 后照常 `python hermes/mock/operate.py up --env-file <private env> --confirm-runtime`，
+   再 `verify`。
+
+通过标准：`verify` 显示 11 个服务（启用 n8n 为 12 个）、没有 `notebook-hermes`；其余四个角色
+Home/config、日程开关和报告回执与下线前一致；OC 上该凭据状态为已吊销。
 
 ---
 
@@ -112,8 +134,7 @@ Vault 里的笔记内容本来就不在 OC 数据里，删代码不会删任何�
 
 ## 4. 留给 founder 决定的事
 
-1. **Hermes 的 Notebook 实例**（`hermes/instances/notebook`、`hermes/profiles/notebook-editor.md` 等）已没有后端；
-   部署机上如果还在跑 `notebook-hermes`，它的每次调用都会失败。建议在 Hermes 包里下线。
+1. ~~Hermes 的 Notebook 实例~~：founder 已确认下线，代码已删除，部署机步骤见 §2.1。
 2. **两条 Project 声明的文字**：`oc_app/modules/project/adapters/declarations/data/learning.yaml` 与
    `weekly-intake.yaml` 的健康标准写着“每周至少一条新信息进入 Notebook”。这是 founder 自己的目标措辞，未改。
 3. **旧主机上的 Vault 和 SilverBullet 容器**：代码不再管理它们，需要人工决定保留、迁出还是停掉。

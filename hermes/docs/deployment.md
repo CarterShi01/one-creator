@@ -5,7 +5,7 @@ OC owner 在公开管理合同中完成。本文命令是交接步骤，不表�
 
 ## 1. 目标与发布顺序
 
-Hermes mock 继续承接日常对话、定时工作、Information、Notebook、Team，不限于测试、不因隔离下线。
+Hermes mock 继续承接日常对话、定时工作、Information、Team（Notebook 已随 ADR 0151 下线），不限于测试、不因隔离下线。
 OC 提供共享工作事实与公开 MCP；Hermes 拥有原生会话、私人记忆、日程和凭据。将来可替换或多 Agent
 并存，但同一工作/日程必须明确唯一执行者，不能让旧新 Cron 同时写同一 Home 或重复执行。
 
@@ -38,13 +38,13 @@ Marketplace 与 core 启停均不包含 Hermes，也不把它留作隐藏选项�
 架构和 source-volume 内容版本，不能宣称完全可复现。
 - 外部模型路由、公开 OC HTTPS/MCP、现有 agentgateway/Omnigent 分别运营；mock 不启动、重置或替换它们。
 
-### 五个普通身份及 Provider 配置
+### 四个普通身份及 Provider 配置
 
-按 Conversation、Cron、Information、Notebook、Team 各准备一个普通 OC principal/token 和独立
+按 Conversation、Cron、Information、Team 各准备一个普通 OC principal/token 和独立
 agent-reported Provider 注册；不是 owner/admin token，不使用产品 reserved identity 或旧自动 provision。
-每个 Provider 绑定对应 principal，ID 满足 `[a-z0-9][a-z0-9-]{0,63}` 且五个不同，五个 OC token 也必须不同。
+每个 Provider 绑定对应 principal，ID 满足 `[a-z0-9][a-z0-9-]{0,63}` 且互不相同，各 OC token 也必须不同。
 注册的 offer ceiling 仅对应 `native.conversation`、`native.cron`、`native.information`、
-`native.notebook`、`native.team`；报告中的能力声明不能授予额外权限。
+`native.team`；报告中的能力声明不能授予额外权限。
 
 每个普通身份还需其真实日常工作所需的最小业务 scope。不要因为“模型能聊天”便把 OC MCP admission
 当成通过；必须用各自身份验证公开 discover/open、业务工具权限和四类 Resident report：
@@ -73,9 +73,9 @@ ref，再调用既有合同；不配置 `HERMES_REPORT_REF`，不新建接收器
 | `HERMES_MOCK_UI_DIST` | 包含 index.html 的独立 UI 绝对制品目录 |
 | `HERMES_MOCK_ORIGIN`、`HERMES_MOCK_PASSWORD` | 专属完整 origin（不带路径）与至少 24 字符独立密码 |
 | `HERMES_WEBUI_PASSWORD` | 上游 WebUI 的独立密码，至少 24 字符 |
-| `HERMES_<ROLE>_OC_TOKEN` | 五个普通身份；ROLE 为 CONVERSATION/CRON/INFORMATION/NOTEBOOK/TEAM |
-| `HERMES_<ROLE>_PROVIDER_ID` | 五个独立注册并绑定该身份的 Provider ID |
-| `HERMES_<ROLE>_API_KEY` | 五角色各自的私有原生 API key，不与 OC 产品 API_SERVER_KEY 共用 |
+| `HERMES_<ROLE>_OC_TOKEN` | 四个普通身份；ROLE 为 CONVERSATION/CRON/INFORMATION/TEAM |
+| `HERMES_<ROLE>_PROVIDER_ID` | 四个独立注册并绑定该身份的 Provider ID |
+| `HERMES_<ROLE>_API_KEY` | 四角色各自的私有原生 API key，不与 OC 产品 API_SERVER_KEY 共用 |
 | `LARK_APP_ID`、`LARK_APP_SECRET`、`LARK_NOTIFY_CHAT_ID` | Hermes-owned LangBot 传输身份与允许的通知群 |
 
 可选 `UID`/`GID`（未配置默认 1000）、`HERMES_MOCK_PROJECT`（默认 hermes-mock，与显式
@@ -99,14 +99,13 @@ unix:///var/run/docker.sock 和临时空 Docker config，不使用保存的远�
 <state>/cron/receipts/              # 运行/投递回执与持久证据
 <state>/cron/workspaces/
 <state>/information/home/           # 同级还有 receipts/、workspaces/
-<state>/notebook/home/              # 同级还有 receipts/、workspaces/
 <state>/team/home/                  # 同级还有 receipts/、workspaces/
 <state>/langbot/                    # 从旧连接器数据只复制迁移；不再放在仓库或 Core 项目
 <state>/rsshub-poller/              # feeds、去重与轮询状态；不再位于 OC_STORAGE_ROOT
 <state>/n8n/                        # 可选 n8n 私有 store；仅 --enable-n8n 时挂载
 ```
 
-五个 Home 的实际 config 必须已存在；private preflight 不自动 seed 新 Home。新安装也须先通过原生
+四个 Home 的实际 config 必须已存在；private preflight 不自动 seed 新 Home。新安装也须先通过原生
 owner 流程准备合法 Home，再使用此入口。owner 预建独立 state 根、迁移目标的父目录和
 conversation-reporting/，核对实际 UID/GID 可写权限；不能为修权限而递归修改旧 OC storage。
 原生 sessions/jobs、ledger/outbox、receipts、workspaces 必须保留。
@@ -123,11 +122,11 @@ dotenv/profile secret scope 不重新夺回旧值优先级。
 
 ## 4. 安全复制迁移：先停 writer，再生成清单
 
-先盘点旧容器实际挂载、五角色路径、原生日程开关、已知在途执行、报告回执和旧镜像。只停止旧 Hermes
+先盘点旧容器实际挂载、四角色路径、原生日程开关、已知在途执行、报告回执和旧镜像。只停止旧 Hermes
 writer/ticker（含会写同一 Conversation Home 的 WebUI），不要停 core、gateway、router 或 Omnigent。
 暂停日程/等待在途结束是 owner 的运行操作；`--writers-stopped` 只是声明，不会检查或停止进程。
 
-以下示例仅展示参数；用真实绝对路径替换占位目录，**对五个角色逐个执行**，不能把示例当自动迁移脚本：
+以下示例仅展示参数；用真实绝对路径替换占位目录，**对四个角色逐个执行**，不能把示例当自动迁移脚本：
 
 ```bash
 python hermes/mock/migrate.py preflight --role conversation --source-type home --source /old/conversation-home --destination /new/mock/conversation --manifest /private/conversation-copy.json
@@ -135,7 +134,7 @@ python hermes/mock/migrate.py preflight --role cron --source-type state --source
 python hermes/mock/migrate.py copy --manifest /private/cron-copy.json --confirm-manifest-sha256 <preflight返回的digest> --writers-stopped
 ```
 
-Conversation 仅接受 `home`，直接复制到 conversation/。Cron/Information/Notebook/Team 优先选择
+Conversation 仅接受 `home`，直接复制到 conversation/。Cron/Information/Team 优先选择
 `state`，整体保留 home/、receipts/、workspaces/；只有确实没有旧 resource state、仅有原生 Home 时才用
 `home`，工具复制到 role/home/ 并新建空 receipts/workspaces。不能把 state 当 Home，或只复制 Home
 却丢弃已有回执。destination 最后一级必须正好是该小写 role 名。
@@ -177,8 +176,8 @@ python hermes/mock/operate.py verify --env-file /private/mock-v1.env --confirm-r
 物化补丁并构建 base/overlay 镜像，有网络和 Docker 副作用，不是离线检查。`up` 在 Docker 调用前执行
 私有 preflight，随后只对独立项目 `up -d --wait`；`verify` **只是 Compose ps JSON**，不是 MCP、
 模型、浏览器或逐角色业务验收。默认项目 hermes-mock，自选 `--project` 必须以 hermes-mock 开头，
-并在每次 up/verify/stop 保持一致。十三个声明服务包括原八服务与 LangBot/RSSHub 各两服务、可选 n8n；
-默认启动十二个，只有显式 `--enable-n8n` 才启动第十三个。所有直接依赖与 Hermes 共享独立 mock 网络，
+并在每次 up/verify/stop 保持一致。十二个声明服务包括原七服务与 LangBot/RSSHub 各两服务、可选 n8n；
+默认启动十一个，只有显式 `--enable-n8n` 才启动第十二个。所有直接依赖与 Hermes 共享独立 mock 网络，
 不再使用 `one-creator_hermes-net`、Core Compose project 或 `OC_STORAGE_ROOT`。
 
 独立 UI 由 facade 在 loopback 8788（可配置）提供，只代理该 Conversation 的 native API/SSE。
@@ -242,10 +241,10 @@ all production green：
 
 - [ ] amd64、arm64 分别构建/验证镜像、锁 source/patch、真实 source-volume 内容与 UID 读取权限；
 每个拟支持架构都要实际容器验收，不能仅凭跨架构 build 声明。无 root/preparer 第九服务。
-- [ ] 独立项目默认十二服务启动（启用 n8n 时十三服务）、五角色实际 Home/config 与
+- [ ] 独立项目默认十一服务启动（启用 n8n 时十二服务）、四角色实际 Home/config 与
 state/receipt/workspace 挂载正确；LangBot/RSSHub 的项目标签、网络和状态根均属于 Hermes；旧源/卷保持，
 缺 config/冲突 env 的失败不会隐式初始化空 Home；无 OC private source/db/Home 挂载。
-- [ ] 五个普通身份真实 public MCP initialize/discover/open、各自最小业务 scope、Provider principal
+- [ ] 四个普通身份真实 public MCP initialize/discover/open、各自最小业务 scope、Provider principal
 绑定与 native.role ceiling 通过；跨 principal 和越权 report 被拒绝，不增加权限“修绿”。
 - [ ] 每角色 Provider/Connection 观测和实际适用 Definition/Run 上报、精确接收回执、丢 ack/重启重放
 及 unknown 恢复通过；被动 availability 不替代 MCP 就绪或业务结果。
@@ -276,5 +275,5 @@ state 副本和镜像/source-volume 供审计。stop 不撤销已提交的 OC �
 不能直接覆盖旧源。既有未知结果先人工收口，不能自动重跑。
 
 独立版本回退应使用已保存的旧 image/source-volume 和匹配 env/UI/状态方案。单纯降镜像但保留新卷
-可能仍在运行新源码；单纯回退 state 会倒退报告序号。恢复后核五身份、日程开关、实际 Session 与
+可能仍在运行新源码；单纯回退 state 会倒退报告序号。恢复后核四身份、日程开关、实际 Session 与
 报告连续性，确认唯一 writer，再恢复日常流量。现有有效连接、原生记忆和日程不因阶段二归档代码而撤销。

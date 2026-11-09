@@ -9,8 +9,7 @@ import subprocess
 
 CONTEXTURE_SELECTIONS = {
     "cron": "team,work,project/resource/read",
-    "information": "information,team,project,work,notebook",
-    "notebook": "notebook",
+    "information": "information,team,project,work",
     "team": "team",
 }
 CONTEXTURE_GATEWAY_TOOLS = [
@@ -89,7 +88,7 @@ def prepare(role, home):
 
 if __name__ == "__main__":
     role = sys.argv[1]
-    if role not in {"conversation", "cron", "information", "notebook", "team"}:
+    if role not in {"conversation", "cron", "information", "team"}:
         raise SystemExit("unsupported mock instance")
     prepare(role, Path(os.environ["HERMES_HOME"]))
     if role == "conversation":

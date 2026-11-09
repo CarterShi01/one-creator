@@ -38,7 +38,7 @@ def expected(box, provider="hermes-mock-test"):
 class SeparationTests(unittest.TestCase):
     def test_render_isolated(self):
         payload = render()
-        self.assertEqual(len(payload["services"]), 13)
+        self.assertEqual(len(payload["services"]), 12)
         for name, service in payload["services"].items():
             if name not in DIRECT_DEPENDENCIES:
                 self.assertIn("hermes-mock/", service["image"])

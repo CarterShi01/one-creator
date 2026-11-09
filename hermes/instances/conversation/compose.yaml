@@ -31,7 +31,6 @@ services:
     - type: bind
       source: ${OC_STORAGE_ROOT:-./oc-storage}/providers/hermes/home
       target: /home/hermes/.hermes
-    - ${OC_NOTEBOOK_DIR:-../oc-notebook-vault}:/notebook
     - hermes-agent-src-v021:/opt/hermes
     - ${HANDS_WORKSPACE:-../../oc-hands-workspace}:/workspace
     - ./docker:/one-creator/docker
@@ -131,7 +130,6 @@ services:
     - type: bind
       source: ${OC_STORAGE_ROOT:-./oc-storage}/providers/hermes/home
       target: /home/hermeswebui/.hermes
-    - ${OC_NOTEBOOK_DIR:-../oc-notebook-vault}:/notebook
     - hermes-agent-src-v021:/home/hermeswebui/.hermes/hermes-agent:ro
     - ${HANDS_WORKSPACE:-../../oc-hands-workspace}:/workspace
     - ./docker:/one-creator/docker

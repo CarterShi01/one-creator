@@ -10,7 +10,7 @@ import yaml
 ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
-ROLES = ("conversation", "cron", "information", "notebook", "team")
+ROLES = ("conversation", "cron", "information", "team")
 DIRECT_DEPENDENCIES = ("n8n", "langbot", "langbot_plugin_runtime", "rsshub", "rsshub-poller")
 
 
@@ -112,7 +112,7 @@ def render(root=ROOT):
                     service["command"] = ["/one-creator/hermes/mock_bootstrap.py", role]
                     service["healthcheck"] = {"test": ["CMD", "/opt/hermes/.venv/bin/python", "-c",
                         "import urllib.request; urllib.request.urlopen('http://127.0.0.1:" +
-                        str({"cron": 8645, "team": 8644, "information": 8646, "notebook": 8647}[role]) +
+                        str({"cron": 8645, "team": 8644, "information": 8646}[role]) +
                         "/health/ready', timeout=3).read()"], "interval": "30s", "timeout": "5s", "retries": 3}
                 else:
                     # Keep upstream s6 gateway and existing native sessions/config.

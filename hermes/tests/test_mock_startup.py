@@ -15,8 +15,7 @@ from hermes.reported import EvidenceOutbox, migrate_legacy_instance
 class StartupTests(unittest.TestCase):
     def test_role_profiles_keep_valid_contexture_selection(self):
         selections = {"cron": "team,work,project/resource/read", "team": "team",
-                      "information": "information,team,project,work,notebook",
-                      "notebook": "notebook"}
+                      "information": "information,team,project,work"}
         with tempfile.TemporaryDirectory() as folder:
             for role, selection in selections.items():
                 home = Path(folder) / role
@@ -45,20 +44,20 @@ class StartupTests(unittest.TestCase):
                 state / "receipts/provider-evidence.sqlite3", "hermes-mock", "resource")
             outbox.put("legacy-capability", "capability", "oc-app", {"state": "ready"})
             with patch.dict(os.environ, {
-                    "OC_NOTEBOOK_MODEL": "offline",
-                    "OC_NOTEBOOK_MODEL_BASE_URL": "https://router.invalid/v1",
+                    "OC_INFORMATION_MODEL": "offline",
+                    "OC_INFORMATION_MODEL_BASE_URL": "https://router.invalid/v1",
                     "OC_MCP_URL": "https://oc.invalid/mcp",
                     "OC_TOKEN": "ordinary-role-token",
             }):
-                prepare("notebook", home)
+                prepare("information", home)
             value = yaml.safe_load((home / "config.yaml").read_text())
             self.assertEqual(value["user_setting"], {"preserve": True})
             validate_contexture_surface(value["mcp_servers"]["oc-app"],
-                                       selection="notebook", instance="notebook")
+                                       selection="information,team,project,work", instance="information")
             pending = EvidenceOutbox(
-                state / "receipts/provider-evidence.sqlite3", "hermes-mock", "notebook"
+                state / "receipts/provider-evidence.sqlite3", "hermes-mock", "information"
             ).pending()
-            self.assertEqual([row["instance"] for row in pending], ["notebook"])
+            self.assertEqual([row["instance"] for row in pending], ["information"])
 
     def test_delivered_legacy_outbox_cannot_be_rebound(self):
         with tempfile.TemporaryDirectory() as folder:
@@ -77,7 +76,8 @@ class StartupTests(unittest.TestCase):
 
     def test_agent_and_direct_dependency_entrypoints_environment_and_mounts(self):
         services = render()["services"]
-        self.assertEqual(len(services), 13)
+        self.assertEqual(len(services), 12)
+        self.assertNotIn("notebook-hermes", services)
         for role in ROLES:
             name = "hermes-agent" if role == "conversation" else role + "-hermes"
             service = services[name]

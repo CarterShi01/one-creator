@@ -11,7 +11,7 @@ OC 的 Project、Work、Team、审批、结果和审计不随之迁移或删除�
 
 | 内容 | 当前所有权 |
 | --- | --- |
-| 五角色运行、native hook、MCP sender、outbox | 本目录运行代码 |
+| 四角色运行、native hook、MCP sender、outbox | 本目录运行代码 |
 | 上游 source locks、checkout、补丁物化、镜像 overlay | [build/](build/source_manager.py)；checkout/output 均在本目录 |
 | 独立私有 UI、package/lock、构建和 transport 测试 | [ui/](ui/README.md)，不依赖 Cockpit 源码 |
 | 显式选择的 Hermes 客户端、安装器与历史分发包 | [client/](client/README.md)，退出产品默认 catalog |
@@ -41,8 +41,8 @@ Mock 侧只复制本目录，再拒绝产品模块导入，验证独立 source p
 ## 四、部署交接
 
 部署机先拉取最终 master 并记录完整 commit，然后按
-[部署手册](docs/deployment.md) 依次核对独立 source、UI、私有 env、五身份与
-五角色 Home/state。新的 UI 构建位置为本目录的 ui/，不能继续调用 Cockpit 的旧 mock 构建脚本。
+[部署手册](docs/deployment.md) 依次核对独立 source、UI、私有 env、四身份与
+四角色 Home/state。新的 UI 构建位置为本目录的 ui/，不能继续调用 Cockpit 的旧 mock 构建脚本。
 core 不再包含 Hermes source locks，不能用产品 source-manager 的 prepare all 获取 mock 上游。
 
 本次不操作线上服务，不搬用户数据、不撤销有效身份、不删除旧卷。部署机负责真实架构镜像、卷与

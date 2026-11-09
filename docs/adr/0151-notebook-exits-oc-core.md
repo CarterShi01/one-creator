@@ -30,7 +30,7 @@ Notebook 不再是 OC 的业务域。删除而不是迁出：没有新的 `noteb
 | `notebook.inbox.backlog` 消息 | 类型删除；追加迁移 `message.v2` 把仍为 open 的此类消息撤回（`withdraw_reason=producer-retired`），历史不改 |
 | 架构图 knowledge-context | 只说明 Project Resource；SilverBullet 结构事实删除 |
 
-`hermes/instances/notebook` 属于 ADR 0149 的外部 Agent 包，本决策不修改它；它依赖的 `notebook` Role 已不存在，是否下线由 Hermes 包自己决定。
+Hermes 包里的 Notebook 实例（`hermes/instances/notebook`、`notebook-editor` Profile）随之下线：Hermes mock 由五角色变为四角色（Conversation、Cron、Information、Team）。
 
 ## 后果
 

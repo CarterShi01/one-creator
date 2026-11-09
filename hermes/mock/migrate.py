@@ -6,7 +6,7 @@ import os
 from pathlib import Path
 import stat
 
-ROLES = ("conversation", "cron", "information", "notebook", "team")
+ROLES = ("conversation", "cron", "information", "team")
 DIRECT_COMPONENTS = ("langbot", "rsshub-poller")
 
 
