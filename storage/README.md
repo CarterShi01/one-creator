@@ -187,7 +187,7 @@ python3 storage/storage-ops/refresh_health.py --help
 
 严格 custody gate 使用 `doctor.py --require-activation --require-backups`。它只证明地址、迁移证据、
 数据库、Provider contract 与三条备份健康，不替业务域证明“新地址上的业务主路可用”。
-Project/Goal/Memory 等业务对象只保存逻辑引用；Kanboard Task、Prefect flow 和
+Project/Goal/Memory 等业务对象只保存逻辑引用；Work Task、Prefect flow 和
 Omnigent Session 的正文与运行状态分别留在各自 authority，不在 Storage 复制第二份。
 Snapshot 目标必须独立于 `OC_STORAGE_ROOT`，通过 `OC_STORAGE_SNAPSHOT_ROOT` 或
 `--snapshot-root` 明确配置。

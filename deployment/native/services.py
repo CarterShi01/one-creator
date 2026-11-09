@@ -295,7 +295,9 @@ def render_edge_config(root: Path, placement: Placement) -> str:
         "{\n"
         "\tadmin off\n"
         "\tpersist_config off\n"
-        f"\tstorage file_system \"{storage}\"\n"
+        "\tstorage file_system {\n"
+        f"\t\troot \"{storage}\"\n"
+        "\t}\n"
         "}\n\n"
         + site(PUBLIC_PORT, placement.oc_port) + "\n"
         + site(PUBLIC_WORKBENCH_PORT, placement.workbench_port)
