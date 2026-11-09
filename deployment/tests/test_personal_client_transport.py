@@ -359,6 +359,14 @@ console.log(JSON.stringify({routes:machineSurface(source),config:renderMachineRo
         omnigent = compose["services"]["omnigent-server"]["environment"]
         self.assertEqual(omnigent["OMNIGENT_OIDC_ISSUER"], private + "/v1/oidc")
         self.assertEqual(omnigent["OMNIGENT_OIDC_INTERNAL_BASE_URL"], "http://oc-app:8932")
+        self.assertEqual(compose["services"]["oc-app"]["depends_on"], {
+            "kanboard": {"condition": "service_healthy"},
+            "prefect-server": {"condition": "service_healthy"},
+        })
+        self.assertEqual(compose["services"]["omnigent-server"]["depends_on"], {
+            "omnigent-postgres": {"condition": "service_healthy"},
+            "oc-app": {"condition": "service_healthy"},
+        })
         self.assertEqual(compose["services"]["edge"]["depends_on"], {
             "oc-app": {"condition": "service_healthy"},
             "omnigent-server": {"condition": "service_healthy"},
@@ -370,7 +378,7 @@ console.log(JSON.stringify({routes:machineSurface(source),config:renderMachineRo
         self.assertIn("location /v1/ {\n        include /etc/nginx/oc-app-human-proxy.conf;", nginx)
         human = (ROOT / "deployment" / "server" / "oc-app-human-proxy.conf").read_text()
         self.assertIn("proxy_set_header Cookie $http_cookie;", human)
-        self.assertIn("proxy_set_header Host $host;", human)
+        self.assertIn("proxy_set_header Host $http_host;", human)
         shared = (ROOT / "deployment" / "server" / "oc-app-proxy.conf").read_text()
         self.assertIn("proxy_set_header Host oc-app:8932;", shared)
         self.assertIn('proxy_set_header X-Forwarded-Host "";', shared)

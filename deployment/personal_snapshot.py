@@ -18,7 +18,7 @@ from collections.abc import Callable, Sequence
 from pathlib import Path
 from typing import Any
 
-from deployment.config import is_full_personal_release
+from deployment.config import is_full_personal_release, personal_snapshot_consistency
 from deployment.docker_environment import local_docker_environment
 from deployment.instance import (
     inspect_instance,
@@ -150,7 +150,7 @@ def create_personal_snapshot(
     runner: Runner = _run,
     apply: bool = False,
 ) -> dict[str, Any]:
-    """Stop all nine services, capture every persistent root, verify, and resume."""
+    """Stop the full Personal stack, capture every persistent root, verify, and resume."""
     if apply is not True:
         raise PersonalSnapshotError("snapshot-requires-apply")
     if not _OPERATION_ID.fullmatch(operation_id):
@@ -239,7 +239,7 @@ def create_personal_snapshot(
             "file_count": helper["file_count"],
             "payload_bytes": helper["payload_bytes"],
             "coverage": list(SNAPSHOT_COVERAGE),
-            "consistency": "all-nine-services-source-stopped",
+            "consistency": personal_snapshot_consistency(release),
             "verified": True,
             "services_resumed": True,
         }
@@ -270,7 +270,10 @@ def load_snapshot_receipt(path: Path, instance_root: Path) -> dict[str, Any]:
         and document.get("verified") is True
         and document.get("services_resumed") is True
         and document.get("coverage") == list(SNAPSHOT_COVERAGE)
-        and document.get("consistency") == "all-nine-services-source-stopped"
+        and document.get("consistency") in {
+            "all-eight-services-source-stopped",
+            "all-nine-services-source-stopped",
+        }
         and isinstance(document.get("operation_id"), str)
         and _OPERATION_ID.fullmatch(document["operation_id"])
         and isinstance(document.get("archive_sha256"), str)
@@ -282,6 +285,7 @@ def load_snapshot_receipt(path: Path, instance_root: Path) -> dict[str, Any]:
         document["instance_id"] != instance["instance_id"]
         or document["release_id"] != release.release_id
         or document["manifest_sha256"] != release.manifest_sha256
+        or document["consistency"] != personal_snapshot_consistency(release)
     ):
         raise PersonalSnapshotError("snapshot-does-not-match-current-instance")
     archive = Path(document["archive"])

@@ -22,6 +22,9 @@ OFFICIAL_IMAGE_REPOSITORIES: Final[dict[str, str]] = {
     "postgres": "contextoctopus/mirror/postgres",
     "work-automation": "contextoctopus/personal/work-automation",
 }
+OFFICIAL_CONTROL_IMAGE_REPOSITORIES: Final[dict[str, str]] = {
+    "official-identity": "contextoctopus/official/identity",
+}
 
 _DIGEST = re.compile(r"sha256:[0-9a-f]{64}")
 _REFERENCE = re.compile(
@@ -37,7 +40,10 @@ class DeliveryPolicyError(ValueError):
 
 def official_repository(name: str) -> str:
     try:
-        return OFFICIAL_IMAGE_REPOSITORIES[name]
+        return {
+            **OFFICIAL_IMAGE_REPOSITORIES,
+            **OFFICIAL_CONTROL_IMAGE_REPOSITORIES,
+        }[name]
     except KeyError as error:
         raise DeliveryPolicyError("unknown official image name") from error
 
@@ -69,6 +75,7 @@ def official_image_reference(name: str, digest: str) -> str:
 
 __all__ = [
     "DeliveryPolicyError",
+    "OFFICIAL_CONTROL_IMAGE_REPOSITORIES",
     "OFFICIAL_IMAGE_REPOSITORIES",
     "OFFICIAL_ORIGIN",
     "OFFICIAL_REGISTRY",

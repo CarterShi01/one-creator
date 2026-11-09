@@ -23,6 +23,7 @@ from deployment.public_oci import (
     PUBLIC_OCI_SCHEMA,
     PublicOciError,
     publication_images,
+    verify_official_image,
     verify_publication_images,
 )
 from deployment.release_host import ReleaseHostError, build_publication_package
@@ -182,6 +183,18 @@ def main() -> int:
         assert len(verified["images"]) == 7
         assert len(registry.requests) == 21
         assert all("Basic " not in (request.get_header("Authorization") or "") for request in registry.requests)
+
+        identity = (
+            "oc.enjoyapier.cloud/contextoctopus/official/identity@sha256:"
+            + "9" * 64
+        )
+        identity_registry = AnonymousRegistry()
+        identity_result = verify_official_image(
+            "official-identity", identity, identity_registry,
+        )
+        assert identity_result["image_count"] == 1
+        assert identity_result["images"][0]["repository"] == "contextoctopus/official/identity"
+        assert len(identity_registry.requests) == 3
 
         wrong = AnonymousRegistry()
         wrong.wrong_digest_for = "personal/oc-app"

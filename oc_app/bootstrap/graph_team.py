@@ -146,6 +146,11 @@ class TeamGraphProjection:
         format_reference(plan.definition.graph_id, generation_uuid, plan.index.preorder[0])
         known_hands = {hand.name for hand in hands}
         profile_hands = known_hands | {EXTERNAL_AGENT.name}
+        # These canonical digests cover the entire managed graph.  Computing
+        # them once per Profile made a single Team read monopolize the ASGI
+        # event loop for minutes on the production graph.
+        definition_digest = plan.definition_digest
+        manifest_digest = plan.manifest.manifest_digest
         identities = set()
         profiles = []
         for identity in plan.index.preorder:
@@ -177,8 +182,8 @@ class TeamGraphProjection:
                 is_orchestrator=any(plan.definition.nodes[child].name == "kanban-orchestrator" for child in skills),
                 compatible_harnesses=tuple(metadata["compatible_harnesses"]),
                 graph_version=ProfileGraphVersion(
-                    plan.definition.graph_id, identity, revision, plan.definition_digest,
-                    plan.manifest.manifest_digest, generation_uuid, skills,
+                    plan.definition.graph_id, identity, revision, definition_digest,
+                    manifest_digest, generation_uuid, skills,
                     format_reference(plan.definition.graph_id, generation_uuid, identity),
                     profile_digest=_profile_digest(plan, identity),
                 ),
@@ -233,6 +238,9 @@ class AcceptedTeamCatalog:
     def __init__(self, hands: tuple[HandDescriptor, ...]):
         self._hands = tuple(hands)
         self._scope: ContextVar[_Scope | None] = ContextVar("oc-accepted-team-catalog", default=None)
+        self._projection_key: tuple[str, str] | None = None
+        self._projection: TeamGraphProjection | None = None
+        self._projection_lock = asyncio.Lock()
 
     @property
     def hand_types(self) -> tuple[HandDescriptor, ...]:
@@ -250,8 +258,21 @@ class AcceptedTeamCatalog:
             raise GraphError("profile_scope_invalid", "A real managed request runtime is required")
         async with runtime.request(selection=selection, run_context=run_context) as request:
             snapshot = await request.projection_snapshot()
-            projection = TeamGraphProjection.build(snapshot.plan, revision=snapshot.revision,
-                generation_uuid=snapshot.generation_uuid, hands=self._hands)
+            key = (snapshot.revision, snapshot.generation_uuid)
+            async with self._projection_lock:
+                projection = self._projection if self._projection_key == key else None
+                if projection is None:
+                    # Canonicalization is deliberately CPU-bound.  Keep the
+                    # first read from blocking health/auth/browser requests;
+                    # subsequent reads reuse the immutable accepted generation.
+                    projection = await asyncio.to_thread(
+                        TeamGraphProjection.build,
+                        snapshot.plan,
+                        revision=snapshot.revision,
+                        generation_uuid=snapshot.generation_uuid,
+                        hands=self._hands,
+                    )
+                    self._projection_key, self._projection = key, projection
             with self.bind(projection,
                     evidence=CatalogEvidence(snapshot.context, snapshot.authorized_ids), current=current):
                 yield self

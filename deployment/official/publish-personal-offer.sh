@@ -10,10 +10,12 @@ die() {
 
 [[ "${CONTEXTOCTOPUS_PUBLISH_PERSONAL_OFFER:-}" == YES ]] || \
   die 'set CONTEXTOCTOPUS_PUBLISH_PERSONAL_OFFER=YES for this production mutation'
-[[ "$#" == 2 ]] || die 'usage: publish-personal-offer.sh RECEIPT PUBLICATION_PACKAGE'
+[[ "$#" == 3 ]] || \
+  die 'usage: publish-personal-offer.sh RECEIPT PUBLICATION_PACKAGE OFFICIAL_IDENTITY_IMAGE'
 
 receipt="$1"
 package="$2"
+home_image="$3"
 deploy_host="${CONTEXTOCTOPUS_DEPLOY_HOST:-beijing-idea-factory}"
 expected_version="${CONTEXTOCTOPUS_EXPECT_CURRENT_PERSONAL_VERSION:-}"
 repository_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
@@ -47,24 +49,36 @@ if (
     document.get("schema") != "contextoctopus.public-oci-verification/1"
     or document.get("ok") is not True
     or document.get("access") != "anonymous-exact-digest"
-    or document.get("image_count") != 8
-    or len(document.get("images", [])) != 8
+    or document.get("image_count") != 7
+    or len(document.get("images", [])) != 7
 ):
     raise SystemExit("anonymous OCI verification result is invalid")
 print(document["image_count"])
 ' <<<"$image_verification")" || die 'anonymous OCI verification result is invalid'
-[[ "$image_count" == 8 ]] || die 'Personal publication must expose the installer and seven runtime OCI images'
-home_image="$(python3 -c '
+[[ "$image_count" == 7 ]] || die 'Personal publication must expose the installer and six runtime OCI images'
+home_verification="$({
+  python3 "$repository_root/deployment/public_oci.py" \
+    --image-name official-identity \
+    --image-reference "$home_image"
+})" || die 'official identity image is not anonymously pullable'
+python3 -c '
 import json, sys
 document = json.load(sys.stdin)
-rows = [row for row in document.get("images", []) if row.get("name") == "panel"]
-if len(rows) != 1:
-    raise SystemExit("Personal publication does not contain one Panel image")
+expected = sys.argv[1]
+rows = document.get("images", [])
+if (
+    document.get("schema") != "contextoctopus.public-oci-verification/1"
+    or document.get("ok") is not True
+    or document.get("access") != "anonymous-exact-digest"
+    or document.get("image_count") != 1
+    or len(rows) != 1
+):
+    raise SystemExit("official identity verification result is invalid")
 row = rows[0]
-if row.get("registry") != "oc.enjoyapier.cloud" or row.get("repository") != "contextoctopus/personal/panel":
-    raise SystemExit("Personal Panel image is outside the official registry boundary")
-print("{}/{}@{}".format(row["registry"], row["repository"], row["digest"]))
-' <<<"$image_verification")" || die 'official Home image selection failed'
+actual = "{}/{}@{}".format(row["registry"], row["repository"], row["digest"])
+if row.get("name") != "official-identity" or actual != expected:
+    raise SystemExit("official identity verification does not match the requested image")
+' "$home_image" <<<"$home_verification" || die 'official identity image verification is invalid'
 
 mapfile -t offer < <(python3 -c '
 import json, sys
@@ -126,8 +140,8 @@ effective_home="$(
 test "$effective_home" = 1
 test "$(docker inspect "$container" --format '{{index .Config.Labels "com.docker.compose.project"}}')" = contextoctopus-official-home
 test "$(docker inspect "$container" --format '{{index .Config.Labels "com.docker.compose.service"}}')" = official-home
-test "$image_count" = 8
-[[ "$home_image" =~ ^oc\.enjoyapier\.cloud/contextoctopus/personal/panel@sha256:[0-9a-f]{64}$ ]]
+test "$image_count" = 7
+[[ "$home_image" =~ ^oc\.enjoyapier\.cloud/contextoctopus/official/identity@sha256:[0-9a-f]{64}$ ]]
 
 # The initial Official Home separation intentionally reused the existing
 # secret-bearing Home env file and supplied four non-secret Compose inputs at
@@ -276,7 +290,7 @@ rollback() {
 }
 trap 'rollback "$LINENO"' ERR
 
-# Stop the authority before copying its state. A newer Panel may migrate the
+# Stop the authority before copying its state. A newer identity service may migrate the
 # Home schema as it starts; the source-stopped byte copy is what makes rollback
 # to the previous image possible if that migration or a later smoke check
 # fails. A successful migration is allowed to change the state digest.

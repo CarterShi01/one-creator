@@ -13,47 +13,40 @@ related:
 # Contexture 2.0 OC 适配：任务收尾 TODO
 
 本任务（Contexture 2.x 托管运行时 + OC 适配，managed 为唯一 Team 权威）于 2026-11-09 收尾。
-已完成内容与证据见 [执行计划 §5](./contexture-2-oc-adoption-plan.md#5-进展记录)。以下是**未完成或未验证**的事项，
-按建议顺序排列。GitHub CI 已停用期间，所有结论都来自本地门禁（2 核 arm64）。
+已完成内容与证据见 [执行计划 §5](./contexture-2-oc-adoption-plan.md#5-进展记录)。以下记录本次接力机器的
+收尾状态及仍需后续推进的事项。GitHub CI 已停用期间，所有结论都来自本地门禁与真实 Docker 全栈验收。
 
-## 1. 前端 UI 合约（Playwright）完整回归 —— 未完成验证
+## 1. 前端 UI 合约（Playwright）完整回归 —— 已完成
 
-- 本次已把 `cockpit/web-next/ui-contract` 的 Team mock 换成 managed `oc.team-tree/2`
+- 本次已把 `frontend/web/ui-contract` 的 Team mock 换成 managed `oc.team-tree/2`
   （`fixtures.ts` 的 `managedM8TeamTree()`），并把 Team 相关断言改为 managed 语义
   （节点引用为 `ctxg:`、Team 目录只披露 metadata、`team_node=role:<graph>:<node>`）。
-- 已验证：layout/smoke/managed-team 中与 Team 相关的用例除下一条外全部通过。
-- **未通过/未定论**：`smoke.spec.ts`「M8 Team directory keeps a 500-Role fixture operable…」要求 10 s
-  内渲染完成。实测约 16.2 s，但当时另一会话在跑整套 Playwright，系统负载约 17.8，结果不可信。
-  - 待办：在空闲机器（或恢复的 CI）上重跑；若仍超时，排查 managed 树解析/渲染耗时。
-- **未运行**：改动后的完整 CI 集合（`npm run test:ui-contract` 与 `core.spec.ts`、`a11y.spec.ts`）。
-  - 待办：完整跑一遍并修复残留失败。
-- 收尾时合入的 master（2cede1d7）上，`check_single_facade_host` 在系统负载约 14 时启动/请求超时。同一检查在低负载下
-  曾连续两次通过（约 23 s）。待办：在空闲机器上复跑，确认 managed 启动（首次 seed 480 节点）与首个 Team 请求的耗时
-  预算是否需要调整。
+- 已验证：web UI 合同 85/85、a11y 4/4、client UI 合同 49/49；500-Role 场景在空闲机器预算内通过。
+- `check_single_facade_host` 默认预算通过；`check_runtime_http` 默认预算 41.8 s 通过；managed Team/HTTP 图测试
+  28/28 通过。首个 Team 投影的 CPU 密集 canonical digest 已改为每代只计算一次并在线程执行，避免阻塞 ASGI 主循环。
 - 本机运行 Playwright 的前提（无 root）：
   - 浏览器：`npx playwright install --only-shell chromium`；
   - 系统库：用 `apt-get download` 取回并解包后，通过 `LD_LIBRARY_PATH` 指向；
   - 字体：同法取 `fonts-dejavu-core`、`fonts-wqy-microhei`，用 `FONTCONFIG_FILE` 指向。缺字体时页面文字宽度为 0，
     Playwright 会判定为 hidden。
 
-### 接力机器需复跑（本机负载 12–20 下超时，非崩溃）
+### 接力机器复跑结果
 
 在 `feat`/master 最新提交上，于空闲机器依次执行：
 
 - `python -m oc_app.tests.check_single_facade_host`
 - `python -m oc_app.tests.check_runtime_http`（60 s 启动预算）
-  - 本机已在放宽预算下通过两者（`OC_TEST_STARTUP_TIMEOUT=400 OC_TEST_REQUEST_TIMEOUT=120`；负载约 9–16 时首启 seed
-    约 90 s、单次 discover 约 11 s），功能已确认正确。待办仅是在空闲机器上用默认预算（60 s / 5 s）确认时间达标。
+  - 两者已在默认预算（60 s / 5 s）通过。
 - ~~`python -m unittest oc_app.tests.test_graph_managed`~~ 已在本机 managed-only 版本上完整通过（18/18，约 28 min）。
-  复跑需 `OC_NODE` 指向 Node 22，且 `cockpit/panel` 已 `npm ci && npx tsc -p .`。
-- `cockpit/web-next` 下 `npm run test:ui-contract`（含 500-Role 用例的 10 s 预算）
+  复跑需 `OC_NODE` 指向 Node 22。
+- `frontend/web` 下 `npm run test:ui-contract`（含 500-Role 用例的 10 s 预算）已通过。
 
-## 2. Personal 恢复引擎 —— 未开始（需 Docker 环境与发布方设计）
+## 2. Personal 恢复引擎 —— 已由完整实例快照替代
 
-- `deployment/personal_restore.py` 仍按旧的五服务 OpenViking 版 Personal 编排恢复。当前 Personal 为九服务
-  （edge、panel、oc-app、kanboard、prefect-server/postgres、omnigent-server/postgres、work-automation），
+- 部署整合已移除旧五服务 OpenViking 恢复器；当前 Panel-less Personal 使用八服务完整实例快照恢复
+  （edge、oc-app、kanboard、prefect-server/postgres、omnigent-server/postgres、work-automation），
   已无 OpenViking。
-- 待办：
+- 已完成：
   - 按新服务集定义每个服务的数据备份任务、恢复顺序与业务探针；
   - 把 managed 图存储（Storage Catalog `oc.runtime-graph`，owned backup `tree` 资源）纳入恢复；
   - 在可运行 Docker 的环境做真实恢复演练。

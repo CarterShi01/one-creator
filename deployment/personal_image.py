@@ -257,10 +257,13 @@ def validate_personal_image(repository_root: Path) -> dict[str, Any]:
     )):
         raise PersonalImageContractError("Personal installer image contains an untrusted bootstrap path")
     if f"FROM {_OMNIGENT_BASE}" not in omnigent_source \
-            or "distribution/.gen/releases/omnigent-runtime.tar.gz" not in omnigent_source:
+            or "distribution/.gen/releases/omnigent-runtime.tar.gz" not in omnigent_source \
+            or "COPY hands/providers/omnigent/oc_server_entrypoint.py /app/oc_server_entrypoint.py" not in omnigent_source \
+            or 'CMD ["python", "/app/oc_server_entrypoint.py"]' not in omnigent_source:
         raise PersonalImageContractError("Personal Omnigent image is not source-lock-bound")
     if f"ARG PYTHON_IMAGE={_BASE}" not in automation_source \
             or f"ARG UV_IMAGE={_UV_BASE}" not in automation_source \
+            or f"ARG CONTEXTURE_SOURCE={expected_source}/contexture" not in automation_source \
             or "prefect==3.8.3" not in automation_source \
             or "--payload oc-app" not in automation_source \
             or "COPY --from=product-source /product/ /one-creator/" not in automation_source \
@@ -344,6 +347,15 @@ def validate_personal_image(repository_root: Path) -> dict[str, Any]:
     if oc_app_environment.get("OC_IDENTITY_PROVIDER") != "home_handoff" \
             or "${OC_PRIVATE_PUBLIC_ORIGIN" not in str(oc_app_environment.get("OC_APP_ALLOWED_ORIGINS", "")):
         raise PersonalImageContractError("Personal OC App must own the private browser session")
+    automation_environment = services["work-automation"].get("environment", {})
+    if oc_app_environment.get("OC_APP_TOKEN_VERIFIER") != (
+        "oc_app.bootstrap.authentication:AutomationTeamTokenVerifier"
+    ) or "OC_AUTOMATION_TEAM_TOKEN" not in oc_app_environment \
+            or automation_environment.get("OC_AUTOMATION_TEAM_URL") != "http://oc-app:8932" \
+            or "OC_AUTOMATION_TEAM_TOKEN" not in automation_environment:
+        raise PersonalImageContractError(
+            "Personal Automation must read the served managed Team with its bounded workload token",
+        )
     return {
         "schema": IMAGE_CONTRACT_SCHEMA,
         "ok": True,

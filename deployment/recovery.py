@@ -12,6 +12,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any
 
+from deployment.config import personal_snapshot_consistency
 from deployment.release import SUPPORTED_RECOVERY_OWNERS, Release
 
 RECOVERY_PLAN_SCHEMA = "contextoctopus.recovery-plan/1"
@@ -199,7 +200,7 @@ def validate_backup_evidence(
                 "omnigent-postgres", "prefect-server-data", "prefect-postgres",
                 "prefect-worker-data", "private-instance-config", "instance-identity",
             ]
-            and evidence.get("consistency") == "all-nine-services-source-stopped"
+            and evidence.get("consistency") == personal_snapshot_consistency(release)
             and evidence.get("verified") is True
             and evidence.get("services_resumed") is True,
             "Personal snapshot does not prove complete consistent coverage",

@@ -86,6 +86,22 @@ build_image() {
   metadata_digest "$metadata"
 }
 
+build_official_identity() {
+  local repository="contextoctopus/official/identity"
+  local metadata="$output_root/metadata/official-identity.json"
+  docker buildx build \
+    --file "$repo_root/official/identity/Dockerfile" \
+    --platform linux/amd64,linux/arm64 \
+    --push \
+    --sbom=true \
+    --provenance=mode=max \
+    --tag "$push_registry/$repository:build-${revision:0:12}" \
+    --metadata-file "$metadata" \
+    --build-arg "SOURCE_REVISION=$revision" \
+    "$repo_root/official/identity" >&2
+  metadata_digest "$metadata"
+}
+
 mirror_image() {
   local name="$1" source="$2"
   local repository="contextoctopus/mirror/$name"
@@ -107,6 +123,8 @@ PY
 }
 
 "$python" distribution/package/build_omnigent_runtime.py >&2
+official_identity_digest="$(build_official_identity)"
+official_identity_image="$official_registry/contextoctopus/official/identity@$official_identity_digest"
 oc_app_digest="$(build_image oc-app deployment/server/oc-app.Dockerfile)"
 edge_digest="$(build_image edge deployment/server/edge.Dockerfile)"
 # These audited build bases already live in the OC-owned registry. Rebuilding a
@@ -140,6 +158,15 @@ for attempt in 1 2 3 4 5 6; do
   [[ "$attempt" != 6 ]] || die 'official installer image did not become readable'
   sleep 3
 done
+for attempt in 1 2 3 4 5 6; do
+  docker buildx imagetools inspect "$official_identity_image" >/dev/null 2>&1 && break
+  [[ "$attempt" != 6 ]] || die 'official identity image did not become readable'
+  sleep 3
+done
+"$python" "$repo_root/deployment/public_oci.py" \
+  --image-name official-identity \
+  --image-reference "$official_identity_image" >/dev/null
+printf '%s\n' "$official_identity_image" > "$output_root/official-home-image.txt"
 installer_probe="$(mktemp -d /tmp/contextoctopus-installer-probe.XXXXXX)"
 cleanup_installer_probe() {
   find "$installer_probe" -mindepth 1 -delete >/dev/null 2>&1 || true
@@ -202,3 +229,4 @@ if [[ "${CONTEXTOCTOPUS_PUBLISH_RELEASE_FILES:-}" == YES ]]; then
 fi
 
 printf 'Official release candidate ready: %s\n' "$publication"
+printf 'Official identity image ready: %s\n' "$official_identity_image"

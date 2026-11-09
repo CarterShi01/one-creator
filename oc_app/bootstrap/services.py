@@ -124,7 +124,12 @@ from .message_integrations import (
 from storage.api import content_store_from_env
 from .storage import configure_storage
 from ..modules.information.adapters.outbox import SqliteInformationUnitOfWork
-from ..platform.invocation.principal import Caller, caller_from_current_principal
+from ..platform.invocation.principal import (
+    Caller,
+    caller_from_current_principal,
+    is_automation_team_reader,
+)
+from contexture import current_principal
 from ..platform.storage_health import StorageHealthApplication
 from .live_access import LiveAccessResolver
 from .access_administration import ProjectAccessAdministration, TenantAccessAdministration
@@ -869,6 +874,16 @@ class ApplicationServices:
         self, action: str, resource_type: str = "goal.organization",
     ) -> None:
         if not self._authorization_enforced:
+            return
+        # Automation is a product-owned workload, not another user Account.
+        # Its exact verified identity may only read the managed Team
+        # declaration projection; all writes and every other OC resource keep
+        # using the normal live Authorization decision below.
+        if (
+            action == "read"
+            and resource_type == "team.declaration-governance-learning-usage"
+            and is_automation_team_reader(current_principal())
+        ):
             return
         caller = self.caller()
         decision = self.authorization_api.decide(

@@ -91,10 +91,9 @@ Python 门面保留在顶层 `desktop/`：`deployment/` 是服务端载荷，`pr
 
 ## 5. 部署前必须完成
 
-1. **官方 Home 切换到 `official/identity` 镜像。** 生产官方 Home 目前运行 Personal 发布物里的旧 Panel 镜像，
-   `deployment/official/publish-personal-offer.sh` 也从发布物里选 Panel 镜像。发布不含 Panel 的版本前，需构建并发布
-   `official/identity` 镜像、把 `OC_OFFICIAL_HOME_IMAGE` 切过去并验证 WorkOS 登录、认领、身份交接；脚本在此之前会拒绝
-   发布此类版本（失败即停）。见 `docs/TODO.md`。
+1. **官方 Home 切换到 `official/identity` 镜像。** 受控发布脚本已独立构建并匿名校验身份镜像，offer 发布也只接受显式的
+   官方 identity digest，不再从 Personal 发布物选 Panel。生产仍需执行带备份/回滚的切换并验证 WorkOS 登录、认领、身份交接。
+   见 `docs/TODO.md`。
 2. 官方主机部署 `official/site/operations` 的新片段（`/account` 由 `account.html` 提供，`/desktop-auth` 308 到 `/account`，
    `/api/` 到 18787）。主机上已部署文件的归属标记（`one-creator/website/operations/...`）未改动，安装脚本仍能识别。
 3. 已安装实例升级：维护、回滚、恢复已兼容含 `panel` 的旧版本。

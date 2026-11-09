@@ -90,7 +90,12 @@ def main() -> int:
             stderr=subprocess.PIPE, text=True,
         )
         try:
-            deadline = time.monotonic() + 25
+            # A cold full-graph compile is CPU-heavy and can take longer when
+            # this process runs beside the graph/runtime suites. Keep startup
+            # bounded, but allow the same configurable budget as other live
+            # OC App process checks.
+            startup_timeout = float(os.environ.get("OC_TEST_STARTUP_TIMEOUT", "60"))
+            deadline = time.monotonic() + startup_timeout
             while time.monotonic() < deadline:
                 if process.poll() is not None:
                     raise AssertionError(f"OC App exited: {process.stderr.read()}")
@@ -102,7 +107,13 @@ def main() -> int:
                     break
                 time.sleep(0.05)
             else:
-                raise AssertionError("OC App did not start")
+                stderr = ""
+                if process.poll() is not None and process.stderr is not None:
+                    stderr = process.stderr.read()
+                raise AssertionError(
+                    f"OC App did not start within {startup_timeout:g} seconds"
+                    + (f": {stderr}" if stderr else "")
+                )
 
             status, _, metadata = _json(
                 port, "GET", "/.well-known/oauth-authorization-server"

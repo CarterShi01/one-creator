@@ -40,10 +40,10 @@ target image is the official identity service
 ([`official/identity`](../../official/identity/README.md): WorkOS sign-in, Home
 account, claims/activation, preview billing and identity-handoff issuing).
 Production still runs the legacy Panel image taken from a Personal publication;
-the Compose environment is a superset that serves both images. Switch
-`OC_OFFICIAL_HOME_IMAGE` to a published identity image before publishing a
-Personal release without a Panel image: `publish-personal-offer.sh` still
-selects the Home image from the publication and refuses such a release. The official site's Nginx snippets in `official/site/operations/` proxy
+the Compose environment is a superset that serves both images. The controlled
+release build now publishes `contextoctopus/official/identity` separately, and
+`publish-personal-offer.sh` requires that exact digest as its third argument,
+proves anonymous retrieval, and cuts Home over with rollback protection. The official site's Nginx snippets in `official/site/operations/` proxy
 `/api/` to that port. It never calls an Instance's OC App and never sets an
 Instance cookie; "open Workspace" redirects to `<instance>/v1/auth/start`.
 
@@ -114,6 +114,17 @@ CONTEXTOCTOPUS_BUILD_OFFICIAL_RELEASE=YES \
 CONTEXTOCTOPUS_RECOVERY_TESTED_AT=<approved-UTC-evidence-time> \
 CONTEXTOCTOPUS_PUSH_REGISTRY=127.0.0.1:5500 \
 deployment/official/build-official-release.sh <semver>
+```
+
+The build retains the exact Home image reference in
+`dist/official/<semver>/official-home-image.txt`. After static publication,
+publish the offer and perform the guarded Home cutover with:
+
+```bash
+CONTEXTOCTOPUS_PUBLISH_PERSONAL_OFFER=YES \
+deployment/official/publish-personal-offer.sh \
+  <publication-receipt.json> <publication-package.tar.gz> \
+  "$(cat dist/official/<semver>/official-home-image.txt)"
 ```
 
 Set `CONTEXTOCTOPUS_PUBLISH_RELEASE_FILES=YES` only after the publisher SSH

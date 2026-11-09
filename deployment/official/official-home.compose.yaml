@@ -8,10 +8,9 @@ name: contextoctopus-official-home
 # Personal publication here.  The replacement is the official identity service
 # (official/identity), which reads the same OC_HOME_*/WORKOS_*/OC_IDENTITY_*
 # settings, listens on OC_PANEL_PORT (18787) and ignores the Panel-only
-# settings below, so this file serves both images.  Switch
-# OC_OFFICIAL_HOME_IMAGE to the identity image before publishing a Personal
-# release without a Panel image (publish-personal-offer.sh refuses such a
-# release while it still selects the Home image from the publication).
+# settings below, so this file serves both images. The guarded offer publisher
+# now accepts only an explicit, digest-pinned official identity image and
+# verifies it through anonymous registry access before the cutover.
 services:
   official-home:
     image: ${OC_OFFICIAL_HOME_IMAGE:?exact Official Home image required}

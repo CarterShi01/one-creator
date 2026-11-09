@@ -22,7 +22,7 @@ Date: 2026-11-08
 | 设备凭证 `kind="device"`、`oc_device_` 前缀 | `kind="app_session"`、`oc_app_session_` 前缀，默认 90 天、上限 180 天；`HUMAN_SESSION_KINDS = {account_session, app_session}`；不进入机器准入哈希表 | 与机器凭证在命名上明确区分 |
 | role-map 运行时由已编译应用计算 | 服务静态产物 `oc_app/architecture/mcp-role-map.v2.json`（生成器 `--check` 校验）；托管图开启时以 `/v1/graph/role-map-surface` 的 Runtime 面替换（与 master 的 Panel 行为一致），`x-oc-role-map-source` 标明来源 | 避免启动期副作用；承接 master 新增的托管图能力 |
 | 浏览器会话 cookie `SameSite=Lax`，无额外 CSRF 措施 | `SameSite=Lax` + 主机级跨站防护（带 cookie 的写请求须有允许的 `Origin`、与 `Host` 同源的 `Origin` 或 `Sec-Fetch-Site: same-origin`）+ 登录流程绑定发起浏览器的 `__Host-oc_login` 短期 cookie | Strict 会让从官网返回的登录重定向链丢失新 cookie；写请求由 Origin 校验防护，登录 CSRF 由绑定 cookie 防护（安全复核结论） |
-| 官方身份服务监听 8787 | `127.0.0.1:18787`（与私有 OC 的 `127.0.0.1:8787` 隔离），由 `deployment/release-host/official-home.compose.yaml` 部署 | 与 master 同期的官方 Home 隔离一致 |
+| 官方身份服务监听 8787 | `127.0.0.1:18787`（与私有 OC 的 `127.0.0.1:8787` 隔离），由 `deployment/official/official-home.compose.yaml` 部署 | 与 master 同期的官方 Home 隔离一致 |
 | P8 目录：`frontend/shared/*`、`frontend/client`（含 Python 门面）、`deployment/control`、`official/site`、`deployment/official` | `cockpit/*` → `frontend/{workspace,contract,frontend-core,web,client}`（包作用域 `@frontend/*`）；Electron 主进程/preload/打包/原生测试 → `frontend/client/host`；Python 本机控制门面**保留为顶层 `desktop/` 包**；`website/`（含其 operations）→ `official/site`；`deployment/release-host` → `deployment/official`；`deployment/personal` → `deployment/server` | `deployment/` 是服务端载荷，`product-source-manifest.json` 禁止载荷导入该门面，所以门面不能进 `deployment/control`；官网 operations 与其构建、测试强耦合，随官网一起搬；发布物把 `compose.yaml` 复制到自身根目录，改名不影响已安装实例与回滚 |
 | 旧版 Personal（含 `panel` 服务）无专门处理 | 维护、回滚、恢复仍识别含 `panel` 服务/镜像的已安装旧版本，保证可快照、升级与回滚 | 升级路径不能被新合同阻断 |
 | 官网"打开客户端"链接 | `contextoctopus://connect?origin=<cockpit origin>`，客户端只预填连接，仍需本人确认与登录 | — |
@@ -360,8 +360,8 @@ Python 实现，与原 `oidc-provider.ts` 行为一致：
 - 机器路由生成输入从 `cockpit/gateway/src/public-surface.generated.ts` 迁到
   `deployment/server/public-surface.generated.ts`（生成器 `tools/gateway/generate_public_surface.py` 改输出路径）。
 - 发布与校验代码去掉 panel 镜像：`personal_image.py`、`build_personal_release.py`、`public_oci.py`、
-  `release_host.py`、`config.py`、`delivery.py`、`executor.py`、`personal_maintenance.py`、`personal_restore.py`、
-  `schemas/release.schema.json`、`product-source-manifest.json`、`release-host/build-official-release.sh` 与相关测试；
+  `release_host.py`、`config.py`、`delivery.py`、`executor.py`、`personal_maintenance.py`、`personal_snapshot.py`、
+  `schemas/release.schema.json`、`product-source-manifest.json`、`deployment/official/build-official-release.sh` 与相关测试；
   `deployed_units.yaml` 删除 `core/panel` 单元。
 
 ### 6.2 `deployment/control`
@@ -377,7 +377,7 @@ Python 实现，与原 `oidc-provider.ts` 行为一致：
   `prepare-release-inputs`、`verify-release-artifact`、`package-validated-mac`、`test-public-native-acquisition`、
   `check-public-native-evidence`、`check-interactive-lab`、`interactive-acceptance-evidence` 及其库
   `interactive-acceptance.cjs`、`public-acquisition.cjs`）。
-- `deployment/official/`：`website/operations/*`（去掉 Cockpit 片段依赖）、`deployment/release-host/*`、
+- `deployment/official/`：官网 operations（去掉 Cockpit 片段依赖）、原 `deployment/release-host/*`、
   官方后台 compose 与 Nginx（`/api/` → identity，`/account` → `account.html`）。
 
 ### 6.4 CI

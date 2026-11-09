@@ -31,6 +31,7 @@ from deployment.config import (
     ConfigError,
     is_full_personal_release,
     load_config,
+    personal_snapshot_consistency,
     write_private_config,
 )
 from deployment.diagnostics import diagnostics_report
@@ -612,7 +613,11 @@ def main(argv: list[str] | None = None) -> int:
                 "allowed": docker_name is not None and is_full_personal_release(current_release),
                 "release_id": current_release.release_id,
                 "coverage": list(SNAPSHOT_COVERAGE),
-                "consistency": "all-nine-services-source-stopped",
+                "consistency": (
+                    personal_snapshot_consistency(current_release)
+                    if is_full_personal_release(current_release)
+                    else "not-applicable"
+                ),
                 "destination": str(instance_root / "backups" / "snapshots"),
             }
             if args.apply:

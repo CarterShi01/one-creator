@@ -55,6 +55,7 @@ from deployment.config import (
     ConfigError,
     is_full_personal_release,
     load_config,
+    personal_snapshot_consistency,
     release_owned_environment,
     render_environment,
     write_environment,
@@ -451,6 +452,7 @@ def main() -> int:
         generated = load_personal_secrets(prepared_root)
         assert set(generated) == {
             "OC_ACCOUNT_SESSION_SECRET",
+            "OC_AUTOMATION_TEAM_TOKEN",
             "OC_IDENTITY_ASSERTION_SECRET",
             "OC_KANBOARD_API_TOKEN",
             "OC_OMNIGENT_MACHINE_CLIENT_SECRET",
@@ -469,13 +471,44 @@ def main() -> int:
         assert repeated["local_content_initialized"] is True
         assert load_personal_secrets(prepared_root) == generated
         assert set(load_personal_runtime_environment(prepared_root)) == {
-            "OC_ACCOUNT_SESSION_SECRET", "OC_IDENTITY_ASSERTION_SECRET",
+            "OC_ACCOUNT_SESSION_SECRET", "OC_AUTOMATION_TEAM_TOKEN",
+            "OC_IDENTITY_ASSERTION_SECRET",
             "OC_KANBOARD_API_TOKEN", "OC_OMNIGENT_MACHINE_CLIENT_SECRET",
             "OC_OMNIGENT_MACHINE_CLIENT_SECRET_HASH",
             "OC_OMNIGENT_OIDC_CLIENT_SECRET", "OC_OMNIGENT_OIDC_COOKIE_SECRET",
             "OC_OMNIGENT_POSTGRES_PASSWORD", "OC_OIDC_SIGNING_PRIVATE_KEY_B64",
             "OC_PREFECT_POSTGRES_PASSWORD",
         }
+
+        # An installed pre-managed-Team release has the previous complete
+        # secret set.  Upgrade adds exactly the bounded workload token without
+        # rotating any existing database, OIDC or Account secret.
+        upgrade_root = root / "upgrade-instance"
+        initialize_instance(
+            upgrade_root,
+            target="local",
+            instance_id="8" * 32,
+            created_at="2026-10-29T10:00:00Z",
+            apply=True,
+        )
+        previous_generated = {
+            name: value for name, value in generated.items()
+            if name != "OC_AUTOMATION_TEAM_TOKEN"
+        }
+        previous_path = upgrade_root / "config" / PERSONAL_SECRET_FILE
+        previous_path.write_text(json.dumps({
+            "schema": "contextoctopus.personal-secrets/1",
+            "environment": previous_generated,
+        }) + "\n", encoding="utf-8")
+        previous_path.chmod(0o600)
+        upgraded = prepare_personal_runtime(upgrade_root, personal_input, apply=True)
+        assert upgraded["secrets_created"] is False
+        upgraded_generated = load_personal_secrets(upgrade_root)
+        assert {
+            name: value for name, value in upgraded_generated.items()
+            if name != "OC_AUTOMATION_TEAM_TOKEN"
+        } == previous_generated
+        assert len(upgraded_generated["OC_AUTOMATION_TEAM_TOKEN"]) >= 48
 
         model_key = "fixture-model-key-never-sent-home"
         assert prompt_private_public_origin("local", input_fn=lambda label: "unused") is None
@@ -2059,6 +2092,8 @@ def main() -> int:
             ).read_text(encoding="utf-8")
             for required_release_step in (
                 "official_registry=oc.enjoyapier.cloud",
+                "build_official_identity",
+                "contextoctopus/official/identity",
                 "--platform linux/amd64,linux/arm64",
                 "--sbom=true",
                 "--provenance=mode=max",
@@ -2067,6 +2102,12 @@ def main() -> int:
                 "CONTEXTOCTOPUS_PUBLISH_RELEASE_FILES",
             ):
                 assert required_release_step in local_release
+            offer_publisher = (
+                ROOT / "deployment/official/publish-personal-offer.sh"
+            ).read_text(encoding="utf-8")
+            assert "--image-name official-identity" in offer_publisher
+            assert "contextoctopus/official/identity@sha256:" in offer_publisher
+            assert 'row.get("name") == "panel"' not in offer_publisher
             try:
                 build_personal_release(
                     root / "unsafe-built-personal-release",
@@ -2213,6 +2254,8 @@ def main() -> int:
                 {"name": "panel", "reference": legacy_panel_reference},
             ))
             assert is_full_personal_release(legacy_release)
+            assert personal_snapshot_consistency(personal_release) == "all-eight-services-source-stopped"
+            assert personal_snapshot_consistency(legacy_release) == "all-nine-services-source-stopped"
             assert release_owned_environment(legacy_release)["CONTEXTOCTOPUS_PANEL_IMAGE"] == legacy_panel_reference
             assert "CONTEXTOCTOPUS_PANEL_IMAGE" not in release_owned_environment(personal_release)
             assert "CONTEXTOCTOPUS_RELEASE_VERSION=" in personal_runtime

@@ -52,6 +52,10 @@ services:
       PREFECT_API_URL: http://prefect-server:4200/api
       OC_ACCOUNT_SESSION_SECRET: ${OC_ACCOUNT_SESSION_SECRET:?Account session secret required}
       OC_IDENTITY_ASSERTION_SECRET: ${OC_IDENTITY_ASSERTION_SECRET:?per-Instance assertion secret required}
+      # Product-owned workload authentication.  This is not a user Account:
+      # it can only read the managed Team projection used by Automation.
+      OC_AUTOMATION_TEAM_TOKEN: ${OC_AUTOMATION_TEAM_TOKEN:?Automation Team workload token required}
+      OC_APP_TOKEN_VERIFIER: oc_app.bootstrap.authentication:AutomationTeamTokenVerifier
       OC_IDENTITY_ISSUER: ${OC_IDENTITY_ISSUER:-https://api.workos.com/}
       OC_ACCOUNT_SESSION_TTL_SECONDS: "43200"
       # OC App serves the whole human API under /v1: the browser session
@@ -110,7 +114,6 @@ services:
     restart: unless-stopped
     depends_on:
       kanboard: {condition: service_healthy}
-      omnigent-server: {condition: service_healthy}
       prefect-server: {condition: service_healthy}
     networks:
       private: {}
@@ -213,6 +216,10 @@ services:
         protocol: tcp
     depends_on:
       omnigent-postgres: {condition: service_healthy}
+      # Omnigent resolves OIDC discovery during process startup.  Keep this a
+      # one-way dependency: OC App must never wait for Omnigent, otherwise a
+      # fresh install deadlocks before either service can become healthy.
+      oc-app: {condition: service_healthy}
     security_opt: [no-new-privileges:true]
     healthcheck:
       test: [CMD, python, -c, "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=3).read()"]
@@ -293,6 +300,8 @@ services:
       PREFECT_HOME: /var/lib/contextoctopus/prefect-client
       PREFECT_RESULTS_LOCAL_STORAGE_PATH: /var/lib/contextoctopus/prefect-client/results
       OC_AUTOMATION_CONCURRENCY: "4"
+      OC_AUTOMATION_TEAM_URL: http://oc-app:8932
+      OC_AUTOMATION_TEAM_TOKEN: ${OC_AUTOMATION_TEAM_TOKEN:?Automation Team workload token required}
     volumes:
       - type: bind
         source: ${CONTEXTOCTOPUS_DATA_ROOT:?owned data root required}/oc

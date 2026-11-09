@@ -117,12 +117,12 @@ python3 deployment/contextoctopus.py diagnostics \
   --instance-root /opt/contextoctopus --json
 ```
 
-`backup --apply` stops and proves all nine services stopped, captures the
+`backup --apply` stops and proves all eight current services stopped, captures the
 complete persistent data/config/identity set with the networkless helper in the
 pinned OC App image, verifies the archive, and resumes the exact release.
 `restore --apply` verifies instance/release identity and archive bytes, stops
 the whole product, atomically swaps the data root, retains the previous root
-for rollback, and resumes all nine services. No per-engine recovery prompt or
+for rollback, and resumes all eight services. No per-engine recovery prompt or
 user-managed recovery credential exists in the base path.
 
 `finish-setup` resumes the one Account/Owner handoff after interruption.

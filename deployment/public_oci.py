@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Verify that every OCI image in one Personal publication is anonymously readable."""
+"""Verify exact Personal-publication or official-control OCI image access."""
 
 from __future__ import annotations
 
@@ -367,12 +367,40 @@ def verify_publication_images(
     }
 
 
+def verify_official_image(
+    name: str,
+    reference: str,
+    transport: Transport = _network_transport,
+) -> dict[str, object]:
+    """Prove one non-Personal official image is anonymously readable by digest."""
+    image = _parse_reference(name, reference)
+    verified = verify_image(image, transport)
+    return {
+        "schema": PUBLIC_OCI_SCHEMA,
+        "ok": True,
+        "access": "anonymous-exact-digest",
+        "image_count": 1,
+        "images": [verified],
+    }
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--publication-package", type=Path, required=True)
+    parser.add_argument("--publication-package", type=Path)
+    parser.add_argument("--image-name")
+    parser.add_argument("--image-reference")
     args = parser.parse_args(argv)
+    if (args.image_name is None) != (args.image_reference is None):
+        parser.error("--image-name and --image-reference must be supplied together")
+    if args.publication_package is None and args.image_name is None:
+        parser.error("one publication package or official image is required")
+    if args.publication_package is not None and args.image_name is not None:
+        parser.error("publication and single-image verification are separate operations")
     try:
-        result = verify_publication_images(args.publication_package)
+        if args.publication_package is not None:
+            result = verify_publication_images(args.publication_package)
+        else:
+            result = verify_official_image(args.image_name, args.image_reference)
     except PublicOciError as error:
         print(json.dumps({"schema": PUBLIC_OCI_SCHEMA, "ok": False, "reason": str(error)}, sort_keys=True))
         return 1

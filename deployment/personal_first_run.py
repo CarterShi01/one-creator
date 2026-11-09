@@ -19,18 +19,21 @@ from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
 
 PERSONAL_SECRETS_SCHEMA = "contextoctopus.personal-secrets/1"
 PERSONAL_SECRET_FILE = "personal-secrets.json"
-_PREVIOUS_GENERATED_NAMES = (
+_LEGACY_GENERATED_NAMES = (
     "OC_ACCOUNT_SESSION_SECRET",
     "OC_IDENTITY_ASSERTION_SECRET",
     "OC_KANBOARD_API_TOKEN",
 )
-_GENERATED_NAMES = _PREVIOUS_GENERATED_NAMES + (
+_PREVIOUS_GENERATED_NAMES = _LEGACY_GENERATED_NAMES + (
     "OC_OMNIGENT_MACHINE_CLIENT_SECRET",
     "OC_OMNIGENT_OIDC_CLIENT_SECRET",
     "OC_OMNIGENT_OIDC_COOKIE_SECRET",
     "OC_OMNIGENT_POSTGRES_PASSWORD",
     "OC_OIDC_SIGNING_PRIVATE_KEY_B64",
     "OC_PREFECT_POSTGRES_PASSWORD",
+)
+_GENERATED_NAMES = _PREVIOUS_GENERATED_NAMES + (
+    "OC_AUTOMATION_TEAM_TOKEN",
 )
 _DIRECTORIES = (
     "data/oc",
@@ -166,7 +169,9 @@ def _load_generated(path: Path) -> dict[str, str]:
         raise PersonalPreparationError("Personal generated secret schema is invalid")
     environment = document.get("environment")
     if not isinstance(environment, dict) or frozenset(environment) not in {
-        frozenset(_GENERATED_NAMES), frozenset(_PREVIOUS_GENERATED_NAMES),
+        frozenset(_GENERATED_NAMES),
+        frozenset(_PREVIOUS_GENERATED_NAMES),
+        frozenset(_LEGACY_GENERATED_NAMES),
     }:
         raise PersonalPreparationError("Personal generated secret set is invalid")
     for value in environment.values():

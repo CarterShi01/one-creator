@@ -34,6 +34,7 @@ RUNTIME_OWNED_NAMES = frozenset({
     "CONTEXTOCTOPUS_RUNTIME_UID",
     "CONTEXTOCTOPUS_WORK_AUTOMATION_IMAGE",
     "OC_ACCOUNT_SESSION_SECRET",
+    "OC_AUTOMATION_TEAM_TOKEN",
     "OC_IDENTITY_ASSERTION_SECRET",
     "OC_KANBOARD_API_TOKEN",
     "OC_OMNIGENT_MACHINE_CLIENT_SECRET",
@@ -158,6 +159,15 @@ def is_full_personal_release(release: Release) -> bool:
         {image["name"] for image in release.images} in (PERSONAL_IMAGE_NAMES, LEGACY_PERSONAL_IMAGE_NAMES)
         and set(release.recovery_owners) == {"personal-instance"}
     )
+
+
+def personal_snapshot_consistency(release: Release) -> str:
+    """Name the exact closed service set paused for a Personal snapshot."""
+    if not is_full_personal_release(release):
+        raise ConfigError("snapshot consistency requires a full Personal release")
+    if any(image.get("name") == "panel" for image in release.images):
+        return "all-nine-services-source-stopped"
+    return "all-eight-services-source-stopped"
 
 
 def render_environment(environment: dict[str, str]) -> bytes:
