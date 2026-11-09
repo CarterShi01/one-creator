@@ -8,17 +8,24 @@ Design: [终态设计](oc-commercial-end-state-design.md) · ADR 0150 · [部署
 开发机已经完成重构代码，以及开发机上能做的全部验证。这份清单写明**已经验证过什么**、
 **必须在真实环境验证什么**、**已知问题和后续工作**，每项都有做法和通过标准。
 
-## 部署测试机最终回执（2026-11-09）
+## 部署测试机最终回执（2026-11-10）
 
 这份清单随后已在真实 Linux x86_64 云机接棒执行。当前正式测试实例是原生 systemd 版本
-`0.4.1-private.7-e184c38edaf1`，地址为 `carter-oc.enjoyapier.cloud`，独立 Workbench 地址为
+`0.4.1-private.11-69edf1d5d860`，地址为 `carter-oc.enjoyapier.cloud`，独立 Workbench 地址为
 `carter-studio.enjoyapier.cloud`。内置 Caddy、真实域名证书、5 个原生进程、更新、备份、恢复、
 重启和 Windows VPS 外部访问均已通过；旧 Docker、Hermes 和 Notebook 运行面已清理。
 
 测试中修复并落到 `master` 的关键问题包括：私有云 placement 向 Official Home 的合同映射、
-Prefect 新旧数据目录权限、升级新增目录准备，以及 Workbench 匿名 OIDC 从裸 401 改为进入
-一个 OC Account 登录。证据见
+Prefect 新旧数据目录权限、升级新增目录准备、Workbench 匿名 OIDC 从裸 401 改为进入
+一个 OC Account 登录、本地更新包在切换前原子纳管到 `/opt`，以及嵌入式 Prefect SQLite
+写事务的串行化。最终版本跨越三分钟和多轮真实维护调度，5/5 healthy、0 重启、Prefect
+ERROR 0、`database is locked` 0。证据见
 [Linux center acceptance](../evidence/contextoctopus-local-first-linux-center-acceptance-2026-11-08.md)。
+
+最终备份是
+`/var/lib/contextoctopus/instance/backups/acceptance-private11.zip`（SHA-256
+`312f351985cc577ab883026ac52c427e5ae7536209db32489deba018c6731a52`）。系统只保留 private11
+和 private10 rollback；本地 private8-11 明文构建目录及复用的 Web 输入已经删除。
 
 **安全覆盖规则：下面 T11/T12 中所有公网发布命令现在只代表未来流程，不授权执行。**
 依据 ADR 0152，安装包尚未完成安全扫描、加固、源码保护/包加密、平台签名和来源核验，官网必须

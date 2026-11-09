@@ -1,6 +1,6 @@
 # ContextOctopus local-first Linux center acceptance
 
-Date: 2026-11-08
+Date: 2026-11-08; final native re-acceptance 2026-11-10
 
 Status: native Linux center, lifecycle, direct HTTPS ingress, external access,
 and retired-runtime cleanup accepted. Public product acquisition is deliberately
@@ -15,15 +15,15 @@ the official website remains only the acquisition, Account/pairing, release,
 and registry plane. The direct-ingress cutover is tracked separately and must
 pass before the old relay is retired.
 
-Final supersession (2026-11-09): the Compose/OCI rc.7 exercise recorded below
+Final supersession (2026-11-10): the Compose/OCI rc.7 exercise recorded below
 is retained as historical migration evidence only. The accepted center is now
 the native systemd installation:
 
 | Property | Final observation |
 | --- | --- |
-| Source revision in the runtime | `e184c38edaf125c42feebc01b481ae52b88f2329` |
-| Installed release | `0.4.1-private.7-e184c38edaf1` |
-| Rollback release | `0.4.1-private.6-d40c913beec5` |
+| Source revision in the runtime | `69edf1d5d860b1be95cb2f46a2cdaafc04b601ef` |
+| Installed release | `0.4.1-private.11-69edf1d5d860` |
+| Rollback release | `0.4.1-private.10-64b4cbf50708` |
 | Instance ID | `10b3cd0fee6d2c8ef45c7e80a72d1bd1` |
 | Product origin | `https://carter-oc.enjoyapier.cloud` |
 | Workbench origin | `https://carter-studio.enjoyapier.cloud` |
@@ -32,11 +32,32 @@ the native systemd installation:
 | Persistence | product-owned SQLite/files; no PostgreSQL, Kanboard, OpenViking, Docker, or system Nginx |
 | Owner | `ownerReady=false`; real Account sign-in/claim remains a human credential boundary |
 
-The real install, update, backup, restore, restart, direct-domain TLS and
-Windows-VPS access paths passed. The final restore used
-`/var/lib/contextoctopus/instance/backups/acceptance-private7.zip`; the service
-returned to `ready` with all five processes healthy. The former Docker center
-was retained only until that restore acceptance completed, then removed.
+The real install, repeated update/rollback, backup, restore, restart,
+direct-domain TLS and Windows-VPS access paths passed. The final data backup is
+`/var/lib/contextoctopus/instance/backups/acceptance-private11.zip` (4,424,591
+bytes, 558 files, mode 0600, SHA-256
+`312f351985cc577ab883026ac52c427e5ae7536209db32489deba018c6731a52`).
+After the private11 cutover, five observation samples across more than three
+minutes and many 15-second maintenance cycles recorded zero service restarts,
+zero Prefect errors and zero SQLite lock failures. The former Docker center was
+retained only until restore acceptance completed, then removed.
+
+The final deployment exercise also corrected three defects that only appeared
+on the real systemd host:
+
+- `f61dc5cf7`: an explicit local update path is copied atomically into the
+  root-owned `/opt/contextoctopus/runtime/<release>` boundary before activation,
+  instead of linking systemd to a path hidden by `ProtectHome`;
+- `64b4cbf50`: the nonessential Prefect Late-state dashboard writer is disabled
+  for the embedded SQLite edition; and
+- `69edf1d5d`: embedded Prefect write transactions start with `BEGIN IMMEDIATE`,
+  so scheduler and runner writes queue instead of failing during a deferred
+  read-to-write upgrade.
+
+Only private11 and one rollback runtime remain under `/opt`. All private8-11
+build directories and copied web input used for local acceptance were deleted;
+there is no unpacked candidate package left in the developer account. Disk use
+returned to 81% with about 19 GiB available.
 
 Production acquisition is fail-closed. Commit `76b91823c` makes unavailable
 desktop descriptors generate no Nginx byte route and prevents `/v2/**` from
@@ -51,7 +72,7 @@ falling through to the website SPA. Public observations after deployment:
 | `/releases/**`, `/v2/**`, old package URLs | 404 |
 | Public website source maps | none |
 
-The same results were observed from the Windows VPS. That external machine also
+The same results were re-observed from the Windows VPS on 2026-11-10. That external machine also
 received HTTP 200 from the center health/server-info and Workbench root, proving
 that the private center is reachable independently of the official website.
 
@@ -65,7 +86,7 @@ Design authority:
 - [Local-first Personal delivery execution plan](../briefs/contextoctopus-local-first-personal-delivery-execution-plan.md)
 - [Linux center acquisition](../design/50-delivery/linux-center-acquisition.md)
 
-## Decision
+## Historical Compose decision (superseded by the native decision above)
 
 The current host is now a real customer-controlled ContextOctopus center, not a
 source-checkout development deployment. It runs the signed, website-published
@@ -185,11 +206,13 @@ are:
 | PostgreSQL | `sha256:aa6cb33cf4c19c765cefcf48d96176258800870a9a1e930ad126200f9d825139` |
 | Prefect/automation | `sha256:36b9322b7290021683f7aa1084625e40c4b790212137c3e485282e6e8294d12e` |
 
-The official Linux catalog reports `status=available`, the same version and
-the same installer/release hashes. The acquisition command is:
+The historical Linux catalog reported `status=available`, the same version and
+the same installer/release hashes. ADR 0152 supersedes that publication: the
+catalog and installer now return 404 and this historical command must not be
+used:
 
 ```sh
-curl -fsSL https://oc.enjoyapier.cloud/install.sh | bash
+# unavailable until the protected, signed release gate is explicitly approved
 ```
 
 This route has no GitHub Release, GitHub Actions artifact, GHCR, source
