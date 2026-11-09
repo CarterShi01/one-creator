@@ -34,7 +34,11 @@ https://oc.enjoyapier.cloud/releases/native/<semver>/
 There is no mutable `latest`, no customer container image and no customer
 registry. The archive
 is the same bundle the desktop installers embed
-([`deployment/native`](../README.md)). `install.sh` on the official site pins
+([`deployment/native`](../README.md)). It carries no Python source: the
+product is one native library (ADR 0153), and `release.py package` refuses a
+bundle that is not protected or does not match its protection receipt. The
+release machine needs no C compiler; keep `.gen/native-cache/protect/` between
+releases so a build recompiles only what changed. `install.sh` on the official site pins
 the exact archive checksums of one release; the server updater verifies the
 manifest signature against the public key pinned in
 `deployment/native/release.py` before downloading anything else.

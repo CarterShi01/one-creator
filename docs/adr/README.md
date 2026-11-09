@@ -134,4 +134,5 @@
 | [0150](0150-one-native-runtime-two-placements-and-oc-owned-work.md) | 一个原生运行时、两种部署形态；Work Task 权威进入 OC Object DB | ✅ accepted | 2026-11-09 | founder, architect |  |
 | [0151](0151-notebook-exits-oc-core.md) | Notebook 整体退出 OC Core | ✅ accepted | 2026-11-09 | founder, architect | 取代 ['0135'] |
 | [0152](0152-public-acquisition-stays-closed-until-protected-release.md) | 公开安装获取默认关闭，直到受保护发行通过安全门 | ✅ accepted | 2026-11-09 | founder, architect |  |
+| [0153](0153-product-ships-as-one-native-library-with-pinned-plan-trust.md) | 发行物不携带 Python 源码：产品编译为每平台一个原生库，授权只信任内置公钥 | ✅ accepted | 2026-11-09 | founder, architect |  |
 | [0154](0154-agents-pull-work-under-a-lease-and-omnigent-exits.md) | Agent 经 MCP 领任务并持租约执行，唤醒复用 Message；Omnigent 退出 | 🟡 proposed | 2026-11-09 | founder, architect |  |

@@ -15,7 +15,7 @@ if (process.versions.electron) {
 }
 const root = path.resolve(__dirname, "..");
 const { runtimeCommand } = require("../lib/runtime.cjs");
-const { verifyReleaseMetadata } = require("./release-gate.cjs");
+const { verifyReleaseMetadata, verifyProtectedProduct } = require("./release-gate.cjs");
 
 function probe(resources, stateRoot) {
   // The packaged facade must answer a fresh-install status from the bundled
@@ -55,7 +55,16 @@ try {
     : path.resolve(path.dirname(executable), "..", "Resources");
   if (process.env.OC_DESKTOP_RELEASE === "1") verifyReleaseMetadata(path.join(resources, "runtime"));
   probe(resources, path.join(stateRoot, "packaged"));
-  for (const resource of [
+  // A protected product (the default build) has one native library and no
+  // Python source; only an explicit developer build still carries sources.
+  const packaged = JSON.parse(fs.readFileSync(path.join(resources, "runtime", "runtime.json"), "utf8"));
+  if (packaged.protection) verifyProtectedProduct(path.join(resources, "runtime"), packaged);
+  for (const resource of packaged.protection ? [
+    ["product", packaged.protection.library.file],
+    ["product", "oc_app", "__init__.pyc"],
+    ["facade", "desktop", "__init__.pyc"],
+    ["product", "hands", "adapters", "agents.json"],
+  ] : [
     ["product", "oc_app", "hosts", "service", "main.py"],
     ["product", "deployment", "native", "__main__.py"],
     ["product", "contexture", "__init__.py"],

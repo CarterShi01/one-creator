@@ -139,7 +139,7 @@ def read_manifest(runtime: Path) -> dict[str, Any]:
             or not isinstance(document.get("release_id"), str) \
             or not RELEASE_ID.fullmatch(document["release_id"]):
         raise ServerError("runtime_invalid", "运行组件不完整，请重新下载安装。")
-    for part in ("python/bin/python3", "product/deployment/native/__main__.py", "envs/core",
+    for part in ("python/bin/python3", "product/product-files-native.json", "envs/core",
                  "envs/omnigent", "edge/caddy"):
         if not (runtime / part).exists():
             raise ServerError("runtime_invalid", f"运行组件缺少 {part}，请重新下载安装。")

@@ -8,13 +8,19 @@
 
 The result is everything a person's computer needs to run OC with no other
 software installed: a relocatable CPython (python-build-standalone), the two
-hash-locked dependency environments, the reviewed product sources (the
-``oc-app`` and ``native`` payloads of ``product-source-manifest.json``), the
-desktop host-control facade, and the two web builds.  Dependencies are
-resolved for the *target* platform (``uv pip install --python-platform``) with
-binary wheels only, so a Windows bundle can be assembled on a Linux build
-machine.  The layout is described by ``runtime.json``
-(:mod:`deployment.native.bundle`).
+hash-locked dependency environments, the product (the ``oc-app`` and
+``native`` payloads of ``product-source-manifest.json`` and the desktop
+host-control facade) and the two web builds.  Dependencies are resolved for
+the *target* platform (``uv pip install --python-platform``) with binary
+wheels only, and the product is cross-compiled, so a Windows bundle can be
+assembled on a Linux build machine.  The layout is described by
+``runtime.json`` (:mod:`deployment.native.bundle`).
+
+The product never ships as Python source: the reviewed sources are compiled
+into one native library by :mod:`deployment.native.protect`, whose compile
+cache (under ``--cache``) makes a rebuild cost only what changed.
+``--source-product`` keeps the sources instead; such a bundle is for
+development and is refused by every release path.
 """
 
 from __future__ import annotations
@@ -24,6 +30,7 @@ import compileall
 import hashlib
 import json
 import os
+import platform as host_platform
 import re
 import shutil
 import subprocess
@@ -274,12 +281,52 @@ def write_notices(output: Path) -> None:
     (output / "THIRD-PARTY-NOTICES.txt").write_text("\n".join(lines), encoding="utf-8")
 
 
-def precompile(output: Path) -> None:
+def host_platform_name() -> str | None:
+    """The bundle platform this build machine can run, if any."""
+    machine = {"x86_64": "x86_64", "amd64": "x86_64", "aarch64": "arm64", "arm64": "arm64"}.get(
+        host_platform.machine().lower())
+    system = {"linux": "linux", "darwin": "macos", "win32": "windows"}.get(sys.platform)
+    name = f"{system}-{machine}"
+    return name if name in PLATFORMS else None
+
+
+def protect_product(output: Path, arguments: argparse.Namespace, archive: Path, cache: Path,
+                    uv: str) -> dict:
+    """Replace the staged sources with the native library; verify it when it can run here."""
+    sys.path.insert(0, str(REPO))
+    from deployment.native import protect
+    from deployment.product_sources import policy
+
+    try:
+        receipt = protect.protect(
+            output / "product", output / "facade", arguments.platform, python_archive=archive,
+            python_sha256=arguments.python_sha256.lower(), cache=cache, uv=uv, jobs=arguments.jobs)
+        summary = {"schema": receipt["schema"], "library": receipt["library"],
+                   "coverage": receipt["coverage"], "toolchain": receipt["toolchain"],
+                   "build": receipt["build"], "verified": None}
+        if arguments.platform == host_platform_name():
+            interpreter = output / "python" / ("python.exe" if os.name == "nt" else "bin/python3")
+            summary["verified"] = protect.smoke(
+                output, interpreter, list(policy()["protection"]["smoke_imports"]))
+        else:
+            print(f"! {arguments.platform} cannot run on this machine; the protected product "
+                  "was built but not imported", flush=True)
+    except protect.ProtectionError as error:
+        raise BuildError(str(error)) from error
+    build = summary["build"]
+    print(f"+ protected product: {summary['coverage']['native_modules']} native modules, "
+          f"{summary['coverage']['interpreted_line_share']:.1%} of lines as bytecode; "
+          f"compiled {build['compiled']}, reused {build['reused']} in {build['seconds']}s", flush=True)
+    return summary
+
+
+def precompile(output: Path, *, product: bool) -> None:
     """Ship bytecode so a first start does not compile the whole closure."""
     if sys.version_info[:2] != (3, 12):
         print("! host Python is not 3.12; skipping bytecode precompilation", flush=True)
         return
-    for tree in ("product", "facade", "envs/core", "envs/omnigent"):
+    # A protected product has no Python source left to compile.
+    for tree in (("product", "facade") if product else ()) + ("envs/core", "envs/omnigent"):
         # One worker: a process pool was killed for memory on small build machines.
         compileall.compile_dir(str(output / tree), quiet=1, workers=1,
                                invalidation_mode=compileall.py_compile.PycInvalidationMode.UNCHECKED_HASH)
@@ -303,16 +350,16 @@ def build(arguments: argparse.Namespace) -> dict:
     if not uv:
         raise BuildError("uv is required to assemble the dependency environments")
     contexture = (arguments.contexture_source or REPO / "vendor" / "contexture" / "contexture").resolve()
+    cache = (arguments.cache or REPO / ".gen" / "native-cache").resolve()
     if arguments.python_archive is None:
-        archive, digest = pinned_python(arguments.platform, arguments.cache or REPO / ".gen" / "native-cache")
+        archive, digest = pinned_python(arguments.platform, cache)
     else:
         if not arguments.python_sha256:
             raise BuildError("--python-sha256 is required with --python-archive")
         archive, digest = arguments.python_archive.resolve(), arguments.python_sha256
     arguments.python_sha256 = digest
     install_python(partial, archive, digest)
-    edge = install_edge(partial, arguments.platform,
-                        arguments.cache or REPO / ".gen" / "native-cache", arguments.edge_archive)
+    edge = install_edge(partial, arguments.platform, cache, arguments.edge_archive)
     install_environment(partial / "envs" / "core", LOCKS / "core.lock", arguments.platform, uv=uv)
     omnigent_digest = install_omnigent(partial / "envs" / "omnigent", arguments.platform, uv=uv)
     receipts = stage_product(partial, contexture)
@@ -322,8 +369,14 @@ def build(arguments: argparse.Namespace) -> dict:
     if removed_source_maps:
         print(f"+ removed {removed_source_maps} distributable source maps", flush=True)
     write_notices(partial)
+    protection = None
+    if arguments.source_product:
+        print("! --source-product: this bundle ships Python sources and cannot be released",
+              flush=True)
+    else:
+        protection = protect_product(partial, arguments, archive, cache, uv)
     if not arguments.no_compile:
-        precompile(partial)
+        precompile(partial, product=protection is None)
     manifest = {
         "schema": "contextoctopus.native-bundle/1",
         "release_id": arguments.release_id,
@@ -335,6 +388,7 @@ def build(arguments: argparse.Namespace) -> dict:
         "omnigent_lock_sha256": _sha256(LOCKS / "omnigent.lock"),
         "omnigent_release": omnigent_digest,
         "product_manifests": receipts,
+        "protection": protection,
         "web": has_web,
         "workbench": has_workbench,
         "edge": edge,
@@ -365,6 +419,9 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--contexture-source", type=Path)
     parser.add_argument("--uv")
     parser.add_argument("--no-compile", action="store_true")
+    parser.add_argument("--source-product", action="store_true",
+                        help="development only: ship the product as Python source (unreleasable)")
+    parser.add_argument("--jobs", type=int, help="parallel compilers (default: by CPUs and memory)")
     parser.add_argument("--replace", action="store_true")
     arguments = parser.parse_args(argv)
     try:

@@ -2,6 +2,10 @@
 
 No application imports, credentials, builds or network access.  ``--directory``
 inspects the ``product/`` directory of a built bundle (or any staged payload).
+A bundle product must be protected (``deployment/native/protect.py``): no
+Python source, one native library that matches its receipt, and bytecode only
+for the modules the receipt declares interpreted.  ``--allow-source`` accepts
+a development payload that still carries its sources.
 """
 from __future__ import annotations
 
@@ -19,6 +23,49 @@ from deployment.product_sources import (  # noqa: E402
 )
 
 NATIVE = (".so", ".pyd", ".dll", ".pyc", ".pyo", ".a", ".o", ".whl", ".zip")
+PROTECTION_RECEIPT = "product-protection.json"
+PROTECTION_SCHEMA = "contextoctopus.product-protection/1"
+LIBRARY_NAMES = ("_oc_native.so", "_oc_native.pyd")
+#: The host-control facade ships beside the product and is protected with it.
+FACADE_SOURCES = ("facade/desktop/__init__.py", "facade/desktop/runtime.py")
+
+
+def protected_artifacts(files: dict[str, bytes], inventory: dict[str, str]) -> tuple[set[str], list[str]]:
+    """What a protected product may contain in place of its reviewed sources."""
+    errors: list[str] = []
+    try:
+        receipt = json.loads(files[PROTECTION_RECEIPT])
+        library = receipt["library"]
+        modules = receipt["modules"]
+        assert receipt["schema"] == PROTECTION_SCHEMA and isinstance(modules, dict)
+        assert library["file"] in LIBRARY_NAMES
+    except (KeyError, TypeError, ValueError, AssertionError):
+        return set(), ["protection receipt is invalid"]
+    allowed = {PROTECTION_RECEIPT, library["file"]}
+    if library["file"] not in files or digest(files[library["file"]]) != library.get("sha256"):
+        errors.append("native library does not match the protection receipt")
+    sources = {name: expected for name, expected in inventory.items() if name.endswith(".py")}
+    compiled = {name: entry for name, entry in modules.items() if not name.startswith("facade/")}
+    if set(modules) - set(compiled) - set(FACADE_SOURCES):
+        errors.append("protection receipt lists an unknown facade module")
+    for name in sorted(set(sources) ^ set(compiled)):
+        errors.append(f"reviewed source and protected module sets differ: {name}")
+    for name, entry in compiled.items():
+        if not isinstance(entry, dict) or entry.get("tier") not in {"native", "interpreted"}:
+            errors.append(f"protection receipt entry is invalid: {name}")
+            continue
+        if name in sources and entry.get("sha256") != sources[name]:
+            errors.append(f"protected module was not built from the reviewed source: {name}")
+        bytecode = name[:-3] + ".pyc"
+        if entry["tier"] == "interpreted" or name.count("/") == 1 and name.endswith("/__init__.py"):
+            # Interpreted modules, and the placeholder that loads the library
+            # when a top-level package is imported first.
+            allowed.add(bytecode)
+            if bytecode not in files:
+                errors.append(f"protected module has no bytecode: {name}")
+    return allowed, errors
+
+
 SOURCE_MAP_DIRECTIVE = re.compile(rb"sourceMappingURL\s*=\s*data:", re.I)
 
 
@@ -64,6 +111,8 @@ def inspect_files(files: dict[str, bytes], *, payload: bool = True,
     receipts = [n for n in files if re.fullmatch(r"product-files-(oc-app|native)\.json", n)]
     if payload and not receipts:
         errors.append("missing product file inventory")
+    protected = payload and PROTECTION_RECEIPT in files
+    artifacts: set[str] = set()
     for name in receipts:
         receipt = json.loads(files[name])
         if expected_receipts is not None and receipt != expected_receipts.get(name):
@@ -77,8 +126,14 @@ def inspect_files(files: dict[str, bytes], *, payload: bool = True,
             if path in listed:
                 errors.append(f"duplicate inventory path: {path}")
             listed[path] = expected
-            if path not in files or digest(files[path]) != expected:
+            if protected and path.endswith(".py"):
+                if path in files:
+                    errors.append(f"Python source in a protected product: {path}")
+            elif path not in files or digest(files[path]) != expected:
                 errors.append(f"inventory content mismatch: {path}")
+    if protected:
+        artifacts, problems = protected_artifacts(files, listed)
+        errors.extend(problems)
     if expected_receipts is not None and set(receipts) != set(expected_receipts):
         errors.append("trusted inventory set mismatch")
     dependencies = set()
@@ -86,6 +141,8 @@ def inspect_files(files: dict[str, bytes], *, payload: bool = True,
         lower = name.lower()
         if forbidden_path(name, rules) or "hermes-home" in lower.split("/"):
             errors.append(f"dedicated payload path: {name}")
+        if name in artifacts:
+            continue
         if payload and name not in receipts and name not in listed:
             errors.append(f"unlisted product file: {name}")
         if lower.endswith(NATIVE) or re.search(r"\.so(?:\.|$)", lower):
@@ -162,6 +219,8 @@ def main() -> int:
     parser.add_argument("--root", type=Path, default=ROOT)
     parser.add_argument("--source", action="store_true")
     parser.add_argument("--directory", type=Path)
+    parser.add_argument("--allow-source", action="store_true",
+                        help="accept a development payload that carries Python sources")
     parser.add_argument("--bundle-directory", type=Path)
     parser.add_argument("--report", type=Path)
     args = parser.parse_args()
@@ -179,6 +238,9 @@ def main() -> int:
                 for p in args.directory.rglob("*")
                 # Bytecode is produced by the bundle builder from these sources.
                 if not p.is_dir() and "__pycache__" not in p.parts}
+            if PROTECTION_RECEIPT not in files and not args.allow_source:
+                raise ProductBoundaryError(
+                    "the product is not protected: it ships Python sources (see --allow-source)")
             result = inspect_files(files)
         elif args.bundle_directory:
             result = inspect_distributable(args.bundle_directory)

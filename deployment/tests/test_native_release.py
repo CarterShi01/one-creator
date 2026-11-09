@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import base64
+import hashlib
 import io
 import json
 import os
@@ -33,8 +34,13 @@ def _bundle(root: Path, platform: str, release_id: str = RELEASE_ID) -> Path:
     (bundle / "edge/caddy").write_text(platform)
     os.chmod(bundle / "edge/caddy", 0o755)
     (bundle / "web/index.html").write_text("<html>")
+    library = {"file": "_oc_native.so", "sha256": hashlib.sha256(platform.encode()).hexdigest()}
+    (bundle / "product/_oc_native.so").write_text(platform)
+    (bundle / "product/product-protection.json").write_text(json.dumps(
+        {"schema": "contextoctopus.product-protection/1", "library": library}))
     (bundle / "runtime.json").write_text(json.dumps({
-        "schema": "contextoctopus.native-bundle/1", "release_id": release_id, "platform": platform}))
+        "schema": "contextoctopus.native-bundle/1", "release_id": release_id, "platform": platform,
+        "protection": {"library": library}}))
     return bundle
 
 
@@ -80,6 +86,21 @@ class ReleaseTest(unittest.TestCase):
         with self.assertRaises(release.ReleaseError):  # a desktop bundle is not a server release
             (bundle / "edge" / "caddy").unlink()
             release.package_runtime(bundle, "linux-x86_64", VERSION, self.root / "c")
+
+    def test_only_a_protected_bundle_can_be_packaged(self) -> None:
+        bundle = _bundle(self.root, "linux-x86_64")
+        (bundle / "product/deployment/pairing.py").write_text("secret = 1\n")
+        with self.assertRaisesRegex(release.ReleaseError, "source in a release bundle"):
+            release.package_runtime(bundle, "linux-x86_64", VERSION, self.root / "a")
+        (bundle / "product/deployment/pairing.py").unlink()
+        (bundle / "product/_oc_native.so").write_text("another library")
+        with self.assertRaisesRegex(release.ReleaseError, "does not match its protection receipt"):
+            release.package_runtime(bundle, "linux-x86_64", VERSION, self.root / "a")
+        manifest = json.loads((bundle / "runtime.json").read_text())
+        manifest["protection"] = None  # built with --source-product
+        (bundle / "runtime.json").write_text(json.dumps(manifest))
+        with self.assertRaisesRegex(release.ReleaseError, "must be built protected"):
+            release.package_runtime(bundle, "linux-x86_64", VERSION, self.root / "a")
 
     def test_signature_binds_the_manifest_to_the_pinned_key(self) -> None:
         self.build()

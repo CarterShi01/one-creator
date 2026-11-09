@@ -160,10 +160,18 @@ Current design and implementation:
 The installer carries the whole OC center: `scripts/build-runtime.cjs` runs
 `deployment/native/build_bundle.py`, which assembles `build/runtime/` from the
 pinned CPython (`deployment/native/locks/python.json`), the hash-locked
-`core` and `omnigent` environments, the reviewed product sources, the facade and
-the Web Workspace build. It needs Python 3.12 with `uv`, and network access to
+`core` and `omnigent` environments, the product, the facade and the Web
+Workspace build. It needs Python 3.12 with `uv`, and network access to
 the package index and the CPython release (or `OC_PYTHON_ARCHIVE` +
 `OC_PYTHON_SHA256` for a local archive).
+
+The product and the facade ship without Python source: the builder compiles
+them into one native library (`deployment/native/protect.py`, ADR 0153) with a
+pinned toolchain it downloads itself, so no compiler has to be installed. The
+first build on a machine takes about five minutes longer; later builds reuse
+the compile cache (`.gen/native-cache`, or `OC_NATIVE_CACHE`). `OC_SOURCE_PRODUCT=1`
+builds a developer runtime that keeps the sources; `OC_DESKTOP_RELEASE=1`
+refuses it.
 
 ```sh
 python ops/source_manager.py prepare --id contexture

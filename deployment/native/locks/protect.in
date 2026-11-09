@@ -1,0 +1,11 @@
+# The build-time toolchain of the protected product (deployment/native/protect.py).
+# Neither package ships in a bundle: Cython turns the reviewed product sources
+# into C, and the Zig toolchain compiles that C for every target platform from
+# any build machine.
+#
+# ``protect.lock`` is generated with
+#   uv pip compile --universal --generate-hashes --python-version 3.12 \
+#     deployment/native/locks/protect.in -o deployment/native/locks/protect.lock
+# Changing either version invalidates the compile cache (a full rebuild).
+Cython==3.3.1
+ziglang==0.17.1

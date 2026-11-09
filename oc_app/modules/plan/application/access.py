@@ -2,6 +2,12 @@
 
 No business request contacts the official service. Invalid, missing, or expired
 paid evidence falls back to Free while keeping the private Instance usable.
+
+A released product is built protected (``deployment.native.protect``).  In
+that build the Plan is always enforced and a paid lease counts only when it is
+signed by an official key pinned in this module: neither the process
+environment nor the activation cache — both writable by whoever runs the
+Instance — can switch enforcement off or introduce a signing key.
 """
 
 from __future__ import annotations
@@ -20,6 +26,35 @@ from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
 
 from ..domain import PlanDecision
+
+#: ``True`` only in a protected product; the build rewrites this exact line.
+_PROTECTED_BUILD = False  # stamped by deployment.native.protect
+
+#: Official activation signing keys a protected product trusts: key ID (the
+#: first 24 hex digits of the SHA-256 of the DER public key) to the raw
+#: Ed25519 public key, base64.  The private halves exist only in the official
+#: service.  ``deployment/native/protect.py pin`` prints an entry; to rotate,
+#: add the new key here one release before the official service signs with it.
+_PINNED_ACTIVATION_KEYS: dict[str, str] = {
+    # activation-v1, created 2026-11-09
+    "bd0ee836abfa2dc611bbae67": "4ICvgCqBruQDcfad3DVOMQmCi5GAXEhXov2t7GsczUc=",
+}
+
+
+def _pinned_keys() -> dict[str, Ed25519PublicKey]:
+    """The pinned keys; an entry whose ID is not its key's is never trusted."""
+    keys: dict[str, Ed25519PublicKey] = {}
+    for key_id, encoded in _PINNED_ACTIVATION_KEYS.items():
+        try:
+            key = Ed25519PublicKey.from_public_bytes(base64.b64decode(encoded, validate=True))
+        except ValueError:
+            continue
+        der = key.public_bytes(
+            serialization.Encoding.DER, serialization.PublicFormat.SubjectPublicKeyInfo,
+        )
+        if hashlib.sha256(der).hexdigest()[:24] == key_id:
+            keys[key_id] = key
+    return keys
 
 
 def _b64url(value: bytes) -> str:
@@ -63,10 +98,14 @@ class PlanAccess:
         instance_id: str | None = None,
         public_key_thumbprint: str | None = None,
         binding_path: Path | None = None,
+        trusted_keys: dict[str, Ed25519PublicKey] | None = None,
         clock: Callable[[], datetime.datetime] = lambda: datetime.datetime.now(datetime.UTC),
     ) -> None:
         self.cache_path = cache_path
-        self.enforced = enforced
+        # ``trusted_keys`` set: only those keys verify a lease.  Unset (a
+        # development checkout): the keys the official Home delivered with it.
+        self.enforced = enforced or _PROTECTED_BUILD
+        self.trusted_keys = _pinned_keys() if _PROTECTED_BUILD else trusted_keys
         self.official_home = official_home
         self.instance_id = instance_id
         self.public_key_thumbprint = public_key_thumbprint
@@ -208,7 +247,7 @@ class PlanAccess:
         raw_keys = document.get("verification_keys")
         if not isinstance(raw_keys, list) or not 1 <= len(raw_keys) <= 4:
             raise ValueError("activation keys are invalid")
-        for item in raw_keys:
+        for item in () if self.trusted_keys is not None else raw_keys:
             if not isinstance(item, dict) or set(item) != {"key_id", "public_key_pem"}:
                 raise ValueError("activation key is invalid")
             key = serialization.load_pem_public_key(item["public_key_pem"].encode())
@@ -249,9 +288,9 @@ class PlanAccess:
             raise ValueError("activation lease binding is invalid")
         if _b64url(_canonical(payload)) != parts[1]:
             raise ValueError("activation lease is not canonical")
-        key = keys.get(payload["key_id"])
+        key = (keys if self.trusted_keys is None else self.trusted_keys).get(payload["key_id"])
         if key is None:
-            raise ValueError("activation lease key is unavailable")
+            raise ValueError("activation lease key is not trusted")
         key.verify(_decode(parts[2]), parts[1].encode("ascii"))
         now = self.clock().astimezone(datetime.UTC)
         issued_at = _instant(payload["issued_at"])

@@ -42,6 +42,58 @@ class ProductBoundaryTests(unittest.TestCase):
                    "files": {n: digest(d) for n, d in files.items()}}
         return {**files, "product-files-oc-app.json": json.dumps(receipt).encode()}
 
+    def protected(self, sources, *, interpreted=()):
+        """The shipped form of reviewed sources: one library, a receipt, no Python source."""
+        library = b"native product library"
+        modules = {name: {"sha256": digest(data), "tier": "interpreted" if name in interpreted else "native"}
+                   for name, data in sources.items() if name.endswith(".py")}
+        files = {name: data for name, data in self.inventory(sources).items() if not name.endswith(".py")}
+        files["_oc_native.so"] = library
+        files["product-protection.json"] = json.dumps({
+            "schema": "contextoctopus.product-protection/1", "modules": modules,
+            "library": {"file": "_oc_native.so", "sha256": digest(library)}}).encode()
+        for name in [*interpreted, "oc_app/__init__.py"]:
+            files[name[:-3] + ".pyc"] = b"bytecode"
+        return files
+
+    def test_protected_product_is_exactly_its_receipt(self):
+        sources = {"oc_app/__init__.py": b"", "oc_app/ports.py": b"class AgentPort: pass\n",
+                   "oc_app/modules/project/domain/entities.py": b"import pydantic\n",
+                   "oc_app/capabilities/work/domain.yaml": b"name: work\n"}
+        interpreted = ("oc_app/modules/project/domain/entities.py",)
+        files = self.protected(sources, interpreted=interpreted)
+        self.assertEqual(inspect_files(files)["file_count"], len(files))
+
+        def refused(change, message):
+            changed = dict(files)
+            change(changed)
+            with self.assertRaisesRegex(ProductBoundaryError, message):
+                inspect_files(changed)
+
+        refused(lambda f: f.update({"oc_app/ports.py": sources["oc_app/ports.py"]}),
+                "Python source in a protected product")
+        refused(lambda f: f.update({"oc_app/extra.pyc": b"bytecode"}), "unlisted product file")
+        refused(lambda f: f.update({"oc_app/helper.so": b"elf"}), "unlisted product file")
+        refused(lambda f: f.update({"_oc_native.so": b"patched"}), "native library does not match")
+        refused(lambda f: f.pop("oc_app/modules/project/domain/entities.pyc"), "has no bytecode")
+        refused(lambda f: f.pop("oc_app/__init__.pyc"), "has no bytecode")
+
+        def receipt(change):
+            def apply(changed):
+                document = json.loads(changed["product-protection.json"])
+                change(document)
+                changed["product-protection.json"] = json.dumps(document).encode()
+            return apply
+
+        refused(receipt(lambda d: d["modules"].pop("oc_app/ports.py")), "module sets differ")
+        refused(receipt(lambda d: d["modules"].update({"oc_app/unreviewed.py": {"sha256": "0" * 64, "tier": "native"}})),
+                "module sets differ")
+        refused(receipt(lambda d: d["modules"]["oc_app/ports.py"].update(sha256="0" * 64)),
+                "not built from the reviewed source")
+        refused(receipt(lambda d: d["modules"].update({"facade/other.py": {"sha256": "0" * 64, "tier": "native"}})),
+                "unknown facade module")
+        refused(receipt(lambda d: d.update(schema="other")), "protection receipt is invalid")
+
     def test_staging_and_exact_inventory(self):
         self.clean()
         destination = self.root.parent / "product"

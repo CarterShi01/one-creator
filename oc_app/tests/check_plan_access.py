@@ -7,6 +7,7 @@ import base64
 import datetime
 import hashlib
 import json
+import os
 import sys
 import tempfile
 from pathlib import Path
@@ -131,6 +132,75 @@ async def check_background_refresh(instance_root: Path) -> None:
     assert refresher.last_error is None
 
 
+def check_pinned_trust(path: Path, official_key: Ed25519PrivateKey) -> None:
+    """Only pinned keys verify a lease; a protected build cannot be switched off."""
+    from oc_app.modules.plan.application import access
+
+    def instance(**options) -> PlanAccess:
+        return PlanAccess(path, official_home=OFFICIAL_HOME, instance_id=INSTANCE_ID,
+                          public_key_thumbprint=THUMBPRINT, clock=lambda: NOW, **options)
+
+    def lease(key: Ed25519PrivateKey) -> None:
+        write_cache(path, private_key=key, expires=NOW + datetime.timedelta(days=7),
+                    grace=NOW + datetime.timedelta(days=21))
+
+    # Every key pinned in the repository must be well formed: a malformed
+    # entry would silently leave paying customers on Free.
+    assert len(access._pinned_keys()) == len(access._PINNED_ACTIVATION_KEYS)
+
+    public = official_key.public_key()
+    der = public.public_bytes(
+        serialization.Encoding.DER, serialization.PublicFormat.SubjectPublicKeyInfo)
+    key_id = hashlib.sha256(der).hexdigest()[:24]
+    forger = Ed25519PrivateKey.generate()
+
+    # A lease whose cache carries its own, self-consistent signing key is the
+    # forgery a private-Instance operator can produce.  It verifies only when
+    # the keys delivered with the lease are trusted (a development checkout).
+    lease(forger)
+    assert instance(enforced=True).decision("work.scheduling")["allowed"] is True
+    pinned = instance(enforced=True, trusted_keys={key_id: public})
+    assert pinned.decision("work.scheduling") == {
+        "allowed": False, "capability": "work.scheduling", "plan_id": "free",
+        "state": "needs_attention", "reason": "activation-evidence-invalid",
+        "expires_at": None, "offline_grace_until": None,
+    }
+    lease(official_key)
+    assert pinned.decision("work.scheduling")["allowed"] is True
+
+    # The protected product: enforcement and trust come from the build, not
+    # from the caller, the environment, or the cache.
+    raw = base64.b64encode(public.public_bytes(
+        serialization.Encoding.Raw, serialization.PublicFormat.Raw)).decode()
+    saved = (access._PROTECTED_BUILD, dict(access._PINNED_ACTIVATION_KEYS),
+             os.environ.pop("OC_PLAN_ENFORCED", None))
+    try:
+        access._PROTECTED_BUILD = True
+        access._PINNED_ACTIVATION_KEYS.clear()
+        assert PlanAccess(None, enforced=False).decision("work.scheduling")["allowed"] is False
+        assert PlanAccess.from_environment().status()["state"] == "needs_attention"
+        assert instance(enforced=False).decision("work.scheduling")["allowed"] is False
+        lease(forger)
+        assert instance(enforced=True, trusted_keys={
+            hashlib.sha256(forger.public_key().public_bytes(
+                serialization.Encoding.DER, serialization.PublicFormat.SubjectPublicKeyInfo,
+            )).hexdigest()[:24]: forger.public_key(),
+        }).decision("work.scheduling")["allowed"] is False
+        access._PINNED_ACTIVATION_KEYS[key_id] = raw
+        assert instance(enforced=False).decision("work.scheduling")["allowed"] is False
+        lease(official_key)
+        assert instance(enforced=False).decision("work.scheduling")["allowed"] is True
+        access._PINNED_ACTIVATION_KEYS.clear()
+        access._PINNED_ACTIVATION_KEYS["0" * 24] = raw  # an ID that is not the key's
+        assert instance(enforced=False).decision("work.scheduling")["allowed"] is False
+    finally:
+        access._PROTECTED_BUILD = saved[0]
+        access._PINNED_ACTIVATION_KEYS.clear()
+        access._PINNED_ACTIVATION_KEYS.update(saved[1])
+        if saved[2] is not None:
+            os.environ["OC_PLAN_ENFORCED"] = saved[2]
+
+
 def check() -> None:
     with tempfile.TemporaryDirectory(prefix="oc-plan-access-") as directory:
         path = Path(directory) / "activation-cache.json"
@@ -219,6 +289,7 @@ def check() -> None:
 
         unmanaged = PlanAccess(None, enforced=False)
         assert unmanaged.decision("work.scheduling")["allowed"] is True
+        check_pinned_trust(path, signing_key)
         asyncio.run(check_background_refresh(Path(directory)))
 
 

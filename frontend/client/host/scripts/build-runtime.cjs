@@ -14,6 +14,9 @@
 //   OC_WEB_DIST           Web Workspace build (default: frontend/web/dist when present)
 //   OC_OMNIGENT_WEB_DIST  Omnigent Workbench build (optional)
 //   OC_DESKTOP_PYTHON     Python 3.12 used to run the builder (default: python3)
+//   OC_SOURCE_PRODUCT     1 = developer build that ships Python sources (never releasable);
+//                         by default the product is compiled into one native library
+//   OC_NATIVE_CACHE       build cache, including the compile cache (default: .gen/native-cache)
 const fs = require("node:fs");
 const path = require("node:path");
 const { spawnSync } = require("node:child_process");
@@ -46,6 +49,8 @@ const args = [
 if (process.env.OC_PYTHON_ARCHIVE) args.push("--python-archive", process.env.OC_PYTHON_ARCHIVE, "--python-sha256", process.env.OC_PYTHON_SHA256 || "");
 if (fs.existsSync(path.join(web, "index.html"))) args.push("--web-dist", web);
 if (process.env.OC_OMNIGENT_WEB_DIST) args.push("--omnigent-web-dist", process.env.OC_OMNIGENT_WEB_DIST);
+if (process.env.OC_SOURCE_PRODUCT === "1") args.push("--source-product");
+if (process.env.OC_NATIVE_CACHE) args.push("--cache", process.env.OC_NATIVE_CACHE);
 const result = spawnSync(process.env.OC_DESKTOP_PYTHON || "python3", args, {
   cwd: repository, stdio: "inherit", shell: false, windowsHide: true,
 });

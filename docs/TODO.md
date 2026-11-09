@@ -8,6 +8,22 @@
 
 ---
 
+## 受保护发行：Windows / macOS 真机验证与激活私钥安置
+
+- **状态**:🟡 已实现；linux-arm64 真机、linux-x86_64（模拟器整机）与 Windows（Wine 下加载并导入全部入口）已验证 ·
+  **归属**:deployment / founder
+- **当前事实**:安装包不再携带 Python 源码（ADR 0153）：产品编译为每平台一个原生库，授权只信任产品内置公钥，
+  受保护构建里校验不可关闭。正式激活公钥 `activation-v1` 已内置；私钥在开发机的仓库外目录。
+- **堵点**:开发机没有 Windows、macOS 真机与签名身份；本月没有 GitHub Actions 额度。
+- **owner 决定（2026-11-09）**:改动已合并并推送到 master；真机验收交给部署测试机；激活私钥先留开发机。
+- **下一步**:在 Windows 与 macOS 真机上各运行一次 `deployment/tests/validate_protected_bundle.py`（交接清单 T2、T3，
+  **对外发布的前提**）；启用付费前把激活私钥装到官方 Home 并删除开发机副本（T4）；owner 确认方案满足
+  ADR 0152 的源码保护门（T5）。
+- **验收**:Windows 与 macOS 的受保护安装包真实启动；付费账号在受保护的包上 `/v1/plan` 返回 `active`。
+- **引用**:[`受保护发行设计`](briefs/protected-release-design.md) · [`交接清单`](briefs/protected-release-handoff.md)
+
+---
+
 ## 官方 Home Owner 认领最终人工验收
 
 - **状态**:🟡 生产切换与 WorkOS 路由已完成，等待 Founder 一次账号验证 · **归属**:founder / deployment

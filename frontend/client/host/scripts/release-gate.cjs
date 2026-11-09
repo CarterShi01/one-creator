@@ -1,13 +1,52 @@
 "use strict";
 
+const crypto = require("node:crypto");
 const fs = require("node:fs");
 const path = require("node:path");
 
 const APPROVED_OFFICIAL_HOMES = new Set(["https://oc.enjoyapier.cloud"]);
 
+const SOURCE_SUFFIXES = new Set([".py", ".pyx", ".pxd", ".c", ".h", ".o"]);
+
+function sourceFiles(directory) {
+  const found = [];
+  for (const entry of fs.readdirSync(directory, { withFileTypes: true })) {
+    const target = path.join(directory, entry.name);
+    if (entry.isDirectory()) found.push(...sourceFiles(target));
+    else if (SOURCE_SUFFIXES.has(path.extname(entry.name))) found.push(target);
+  }
+  return found;
+}
+
+// A released product carries no Python source: its modules are compiled into
+// one native library (deployment/native/protect.py) that must be the one the
+// runtime manifest and the product's protection receipt both name.
+function verifyProtectedProduct(directory, manifest) {
+  const library = manifest.protection?.library;
+  if (!library || !["_oc_native.so", "_oc_native.pyd"].includes(library.file)) {
+    throw new Error("Production runtime must be built protected; this one ships Python sources.");
+  }
+  const receiptPath = path.join(directory, "product", "product-protection.json");
+  const libraryPath = path.join(directory, "product", library.file);
+  if (!fs.existsSync(receiptPath) || !fs.existsSync(libraryPath)) {
+    throw new Error("The protected product is incomplete.");
+  }
+  const receipt = JSON.parse(fs.readFileSync(receiptPath, "utf8"));
+  const digest = crypto.createHash("sha256").update(fs.readFileSync(libraryPath)).digest("hex");
+  if (receipt.schema !== "contextoctopus.product-protection/1"
+      || receipt.library?.sha256 !== digest || library.sha256 !== digest) {
+    throw new Error("The native product library does not match its protection receipt.");
+  }
+  const sources = [...sourceFiles(path.join(directory, "product")), ...sourceFiles(path.join(directory, "facade"))];
+  if (sources.length) {
+    throw new Error(`Python source was packaged with a protected product: ${path.relative(directory, sources[0])}`);
+  }
+}
+
 // The bundled runtime describes itself in runtime/runtime.json
 // (deployment/native/build_bundle.py). A production package must carry a
-// complete, versioned runtime bound to the approved official account origin.
+// complete, versioned, protected runtime bound to the approved official
+// account origin.
 function verifyReleaseMetadata(directory) {
   const manifestPath = path.join(directory, "runtime.json");
   if (!fs.existsSync(manifestPath) || !fs.lstatSync(manifestPath).isFile()
@@ -28,6 +67,7 @@ function verifyReleaseMetadata(directory) {
     if (!fs.existsSync(path.join(directory, part))) throw new Error(`The bundled runtime is incomplete: ${part}`);
   }
   if (manifest.web !== true) throw new Error("Production runtime requires the Web Workspace build.");
+  verifyProtectedProduct(directory, manifest);
   return manifest;
 }
 
@@ -44,3 +84,4 @@ module.exports = async function releaseGate() {
   verifyReleaseMetadata(path.resolve(__dirname, "..", "build", "runtime"));
 };
 module.exports.verifyReleaseMetadata = verifyReleaseMetadata;
+module.exports.verifyProtectedProduct = verifyProtectedProduct;

@@ -196,8 +196,43 @@
     "oc_app/bootstrap/project_tree_cutover.py",
     "oc_app/hosts/cli/project_tree_cutover.py",
     "deployment/product_sources.py",
-    "deployment/native/build_bundle.py"
+    "deployment/native/build_bundle.py",
+    "deployment/native/protect.py",
+    "deployment/native/native_loader.py"
   ],
+  "protection": {
+    "interpreted_import_roots": [
+      "prefect",
+      "pydantic"
+    ],
+    "interpreted": [
+      "contexture/server/surface/prompts.py",
+      "contexture/server/surface/resources.py"
+    ],
+    "require_native": [
+      "oc_app/modules/plan/**",
+      "oc_app/modules/schedule/**",
+      "oc_app/bootstrap/services.py",
+      "deployment/pairing.py",
+      "deployment/native/release.py"
+    ],
+    "max_interpreted_line_share": 0.05,
+    "stamps": [
+      {
+        "path": "oc_app/modules/plan/application/access.py",
+        "line": "_PROTECTED_BUILD = False  # stamped by deployment.native.protect",
+        "replacement": "_PROTECTED_BUILD = True"
+      }
+    ],
+    "smoke_imports": [
+      "oc_app.bootstrap.application",
+      "oc_app.hosts.service.main",
+      "automation.prefect_flows",
+      "deployment.native.__main__",
+      "deployment.native.server",
+      "desktop.runtime"
+    ]
+  },
   "payload_forbidden_import_roots": [
     "desktop"
   ],
