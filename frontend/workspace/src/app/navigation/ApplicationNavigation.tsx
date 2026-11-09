@@ -1,6 +1,6 @@
 import { useEffect, type MouseEvent } from "react";
 import { NavigationIcon } from "@/ui/enterprise";
-import { PRODUCT_MARK } from "@/platform/product-entry";
+import { BrandMark } from "@/ui/primitives";
 import { useWorkspaceUi } from "@/state";
 import { activeNavigationPath, navigationNodeIsCurrent, type DomainId, type NavigationBranch, type NavigationNode } from "./navigation.model";
 import "./application-navigation.css";
@@ -69,7 +69,7 @@ export function ApplicationNavigation({ active, currentSurfaceId, collapsed, ver
       })}
     </ul></div>
     {presentation !== "desktop" ? <footer className="oc-application-navigation__version" title={`OC ${version} · build ${buildRevision}`}>
-      <span aria-hidden>{PRODUCT_MARK}</span><div><strong>{version}</strong><small>{buildRevision === "local" ? "LOCAL BUILD" : `BUILD ${buildRevision.slice(0, 10)}`}</small></div>
+      <BrandMark /><div><strong>{version}</strong><small>{buildRevision === "local" ? "LOCAL BUILD" : `BUILD ${buildRevision.slice(0, 10)}`}</small></div>
     </footer> : null}
   </nav>;
 }

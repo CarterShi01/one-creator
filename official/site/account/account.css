@@ -10,7 +10,7 @@
 
 /* One centred message at a time. */
 .moment { display: grid; justify-items: center; gap: 16px; max-width: 520px; margin: clamp(24px, 8vh, 96px) auto 0; text-align: center; }
-.moment-mark { width: 56px; height: 56px; margin-bottom: 8px; color: var(--text); }
+.brand-mark.moment-mark { width: 72px; height: 72px; margin-bottom: 4px; }
 .moment h1 { font-size: clamp(1.875rem, 5vw, 2.5rem); letter-spacing: -.035em; }
 .moment > p { color: var(--text-soft); font-size: 1.125rem; }
 .moment > .fine { margin-top: 0; font-size: .9375rem; }

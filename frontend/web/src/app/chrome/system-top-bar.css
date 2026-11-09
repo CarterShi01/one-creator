@@ -26,10 +26,9 @@
   width: 32px;
   height: 32px;
   flex: 0 0 32px;
-  padding: 7px;
-  color: #fff;
+  padding: 5px;
+  color: var(--oc-brand-trace-bright);
   background: var(--oc-brand-abyss);
-  --oc-brand-mark-core: rgb(255 255 255 / 12%);
 }
 
 .oc-system-top-bar__brand > span { display: grid; min-width: 0; gap: 4px; }
@@ -55,7 +54,7 @@
 @media (max-width: 767px) {
   .oc-system-top-bar { grid-template-columns: 48px 44px minmax(0, 1fr) auto auto auto; padding-top: var(--oc-safe-top); height: calc(var(--oc-shell-topbar-height) + var(--oc-safe-top)); }
   .oc-system-top-bar__brand { width: 48px; padding: 0 8px; border-right: 0; }
-  .oc-system-top-bar__brand > .oc-brand-mark { width: 32px; height: 32px; padding: 7px; }
+  .oc-system-top-bar__brand > .oc-brand-mark { width: 32px; height: 32px; padding: 5px; }
   .oc-system-top-bar__brand > span,
   .oc-system-top-bar__promise,
   .oc-system-top-bar__status span { display: none; }

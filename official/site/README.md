@@ -25,6 +25,11 @@ computer (desktop download) or on the person's own Linux server (one command).
 - **Light and dark** follow the system. Brand roles (`--oc-brand-*`) are shared
   with the product and checked by `tools/verify-contextoctopus-visual-contract.mjs`;
   the website's own roles (`--bg`, `--surface`, `--text` ...) have a dark reading.
+- **One logo.** The octopus is defined in `tools/brand/mark.mjs`. `public/favicon.svg`
+  and `public/social-card.svg` are generated from it
+  (`node tools/brand/build-brand-assets.mjs`, with `--png` for `social-card.png`);
+  the pages and `account/Mark.tsx` repeat its geometry and the same check fails
+  when they differ.
 - **Signed in means "my OC".** The home page asks `GET /api/home` (official
   session). A signed-in visitor who opens the bare `/` is taken to `/account`; a
   link that names a part of the page (`/#downloads`, `/#linux-headless`) is

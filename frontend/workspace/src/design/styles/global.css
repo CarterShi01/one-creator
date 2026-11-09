@@ -24,22 +24,15 @@
   box-sizing: border-box;
 }
 
+/* The logo draws itself; a surface only chooses its size and the octopus colour. */
 .oc-brand-mark {
+  flex: none;
   overflow: visible;
-  fill: none;
-  stroke: currentcolor;
-  stroke-linecap: round;
-  stroke-width: 1.9;
-}
-
-.oc-brand-mark__core {
-  fill: var(--oc-brand-mark-core, var(--oc-color-trace-soft));
-  stroke: currentcolor;
+  color: var(--oc-brand-trace);
 }
 
 .oc-brand-mark__pulse {
   fill: var(--oc-brand-pulse);
-  stroke: var(--oc-brand-pulse);
 }
 
 html {

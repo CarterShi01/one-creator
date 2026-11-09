@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import type { AuthState, ConnectionState, NativeHost, RuntimeResult, ServerCompatibility } from "../native";
+import { BrandMark } from "@/ui/primitives";
 import "./connection.css";
 
 /**
@@ -217,7 +218,7 @@ export function ConnectionApplication({ host }: { host: NativeHost }) {
   return <div className="oc-connection" data-platform={host.platform}>
     <header className="oc-connection__header" data-connection-header>
       <button className="oc-connection__brand" type="button" aria-label="应用菜单" onClick={() => { void host.openMenu(); }}>
-        <svg className="oc-connection__mark" viewBox="0 0 40 40" aria-hidden="true"><circle className="mark-core" cx="20" cy="20" r="7.5" /><path d="M20 2.8v7M20 30.2v7M2.8 20h7M30.2 20h7M7.8 7.8l4.9 4.9M27.3 27.3l4.9 4.9M32.2 7.8l-4.9 4.9M12.7 27.3l-4.9 4.9" /><circle className="mark-pulse" cx="32.2" cy="7.8" r="2" /></svg>
+        <BrandMark className="oc-connection__mark" />
         <strong>OC</strong>
       </button>
       <p className="oc-connection__promise">你的上下文，持续相连。</p>

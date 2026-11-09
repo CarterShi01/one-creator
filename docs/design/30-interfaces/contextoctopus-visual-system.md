@@ -78,8 +78,10 @@ of Agent. The visual identity therefore combines two ideas:
 2. **Context Trace** — a precise teal line connecting an Agent, a record, and a
    private Cockpit. A single coral pulse identifies the human activation point.
 
-The octopus is expressed as a networked mark and branching context paths, not as
-a literal mascot or decorative tentacle illustration.
+The logo is an octopus, because the product is named after one: a round head,
+two eyes, six visible arms, and one raised arm holding a coral dot — the thing it
+keeps for you. It is a simple, friendly figure, not a detailed illustration; the
+branching Context Trace remains the motif for diagrams and connections.
 
 ## 3. Shared foundations
 
@@ -95,6 +97,7 @@ a literal mascot or decorative tentacle illustration.
 | Rule | `#DDE5EA` | structural separation |
 | Trace | `#087985` | current path, connection, live context |
 | Trace soft | `#E7F3F4` | selected or connected surface |
+| Trace bright | `#5CC6CF` | the logo and accents on a dark ground |
 | Pulse | `#FF6652` | brand activation point; used sparingly |
 
 Operational colors remain separate: attention `#9A5A00`, critical `#B4232D`,
@@ -129,10 +132,30 @@ behavior do not.
 
 ### 3.4 Shared identity asset
 
-The canonical mark has a central context node, eight outward paths, and one
-Pulse endpoint. Website may render it in open space; Account and Cockpit place
-the same geometry in their product chrome. `CO` remains an accessible text
-fallback, not a competing logo.
+There is one logo, the octopus, and it is the only mark anywhere: the website,
+the account, the Workspace (web and desktop), the mobile surface, the device
+setup pages, the handbook, boot screens, favicons, application icons and the
+share card. Letter marks such as `CO` are retired.
+
+- **Definition**: `tools/brand/mark.mjs` holds the geometry (64×64 grid: a head
+  with two cut-out eyes, six arms stroked at 5.4 with round ends, and the dot)
+  and the colours.
+- **Generated files**: `node tools/brand/build-brand-assets.mjs` writes the two
+  favicons, the desktop icon source and the share card; `--png` also renders the
+  desktop icon, the web-app icons and the share card image.
+- **Hand-placed copies**: `BrandMark` (product), `Mark` (website account), the
+  website pages, the two boot screens and the handbook header repeat the
+  geometry verbatim. `tools/verify-contextoctopus-visual-contract.mjs` fails
+  when any copy differs, when a generated file is stale, or when a retired mark
+  reappears.
+- **Colour**: on a light ground the octopus is Trace; on a dark ground it is
+  Trace bright; the dot is always Pulse. A surface chooses only the logo's size
+  and, through CSS `color`, which of the two it is.
+- **On a tile** (favicons and application icons): an Abyss tile with the Trace
+  bright octopus. Maskable web-app icons fill the square and keep the octopus in
+  the safe centre.
+- Do not recolour the dot, redraw the arms, add a face expression, or set the
+  logo in any other colour.
 
 ## 4. Surface expression
 

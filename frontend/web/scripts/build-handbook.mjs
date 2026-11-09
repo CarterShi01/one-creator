@@ -64,7 +64,8 @@ a:focus-visible, summary:focus-visible { outline: 3px solid var(--focus); outlin
 .skip-link:focus { transform: translateY(0); }
 .product-bar { position: sticky; z-index: 20; top: 0; display: grid; min-height: 52px; grid-template-columns: auto minmax(0, 1fr) auto; align-items: stretch; color: #dce5e9; background: var(--graphite); border-bottom: 1px solid #2b3943; }
 .brand { display: grid; grid-template-columns: 58px auto; align-items: center; color: #fff; text-decoration: none; }
-.brand-mark { display: grid; height: 100%; place-items: center; background: var(--trace); font: 750 .75rem/1 var(--data); letter-spacing: .08em; }
+.brand-mark { display: grid; height: 100%; place-items: center; background: #0b1117; }
+.brand-octopus { width: 30px; height: 30px; overflow: visible; color: #5cc6cf; }
 .brand-name { padding-inline: 1rem; font: 640 .94rem/1 var(--display); white-space: nowrap; }
 .publication { align-self: center; color: #93a3ad; font: .66rem/1 var(--data); letter-spacing: .12em; text-transform: uppercase; }
 .back-to-cockpit { display: flex; min-height: 44px; align-items: center; gap: .55rem; padding-inline: 1.1rem; color: #dce5e9; font-size: .78rem; text-decoration: none; }
@@ -346,7 +347,7 @@ function pageHtml({ file, title, outline, html }, documents, revision) {
 <body>
   <a class="skip-link" href="#handbook-content">跳到正文</a>
   <header class="product-bar">
-    <a class="brand" href="/cockpit" aria-label="返回 ContextOctopus 工作台"><span class="brand-mark">CO</span><strong class="brand-name">ContextOctopus</strong></a>
+    <a class="brand" href="/cockpit" aria-label="返回 ContextOctopus 工作台"><span class="brand-mark"><svg class="brand-octopus" viewBox="0 0 64 64" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" d="M15 23a16 16.5 0 1 0 32 0a16 16.5 0 1 0-32 0zM22.3 24.5a2.5 2.5 0 1 0 5 0a2.5 2.5 0 1 0-5 0zM34.7 24.5a2.5 2.5 0 1 0 5 0a2.5 2.5 0 1 0-5 0z" /><path fill="none" stroke="currentColor" stroke-width="5.4" stroke-linecap="round" d="M19 31C15 38 9 40 5.5 35M43 30C47 35 54.5 33.5 56 25.5M24 35C23 43 18 48 11.5 48M38 35C39 43 44 48 50.5 48M29 36C29 44 27.5 50 22.5 54.5M33 36C33 44 34.5 50 39.5 54.5" /><circle cx="56.5" cy="19" r="4" fill="#ff6652" /></svg></span><strong class="brand-name">ContextOctopus</strong></a>
     <span class="publication">Handbook · 产品使用手册</span>
     <a class="back-to-cockpit" href="/cockpit"><strong>回到 Cockpit</strong><span aria-hidden="true">↗</span></a>
   </header>

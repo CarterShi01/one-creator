@@ -1,6 +1,7 @@
 .oc-device-setup { display: grid; min-height: 100dvh; place-items: center; padding: var(--oc-space-6); color: var(--oc-color-graphite); background: var(--oc-color-canvas); font-family: var(--oc-font-body); }
 .oc-device-setup__sheet, .oc-device-setup__state { display: grid; width: min(480px, 100%); gap: var(--oc-space-5); padding: clamp(1.5rem, 5vw, 3rem); border: 1px solid var(--oc-color-line); background: var(--oc-color-workspace); box-shadow: var(--oc-elevation-surface); }
-.oc-device-setup__brand { justify-self: start; color: var(--oc-color-graphite); font: 780 .82rem/1 var(--oc-font-data); letter-spacing: .16em; text-decoration: none; }
+.oc-device-setup__brand { display: inline-flex; justify-self: start; text-decoration: none; }
+.oc-device-setup__brand > .oc-brand-mark { width: 36px; height: 36px; }
 .oc-device-setup__sheet header, .oc-device-setup__state { align-content: center; }
 .oc-device-setup__sheet header { display: grid; gap: var(--oc-space-3); }
 .oc-device-setup__sheet header span, .oc-device-setup__state > span { color: var(--oc-color-trace); font: 680 .7rem/1 var(--oc-font-data); letter-spacing: .12em; text-transform: uppercase; }

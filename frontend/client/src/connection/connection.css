@@ -5,9 +5,7 @@
 .oc-connection[data-platform="win32"] .oc-connection__header { padding-right: 156px; }
 .oc-connection[data-platform="darwin"] .oc-connection__header { padding-left: 88px; }
 .oc-connection__brand { display: flex; width: 64px; height: 32px; align-items: center; gap: 8px; padding: 0; border: 0; border-radius: 4px; color: #18242d; background: transparent; font-size: 14px; }
-.oc-connection__mark { width: 24px; height: 24px; flex-shrink: 0; fill: none; stroke: #087985; stroke-width: 1.6; stroke-linecap: round; }
-.oc-connection__mark .mark-core { fill: #e7f3f4; }
-.oc-connection__mark .mark-pulse { fill: #ff6652; stroke: #ff6652; }
+.oc-connection__mark { width: 24px; height: 24px; color: #087985; }
 .oc-connection__promise { flex: 1; min-width: 0; color: #5f6f7a; font-size: 12px; }
 .oc-connection__summary { display: grid; min-width: 0; gap: 2px; font-size: 12px; }
 .oc-connection__summary small { max-width: 240px; overflow: hidden; color: #5f6f7a; font-size: 10px; text-overflow: ellipsis; white-space: nowrap; }

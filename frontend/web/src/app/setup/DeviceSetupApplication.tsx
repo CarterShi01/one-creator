@@ -1,7 +1,8 @@
 import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { admissionApi, deviceAuthorizationApi, probeApi } from "@/query/api-client";
-import { ACCOUNT_HOME_PATH, PRODUCT_MARK } from "@/platform/product-entry";
+import { ACCOUNT_HOME_PATH, PRODUCT_NAME } from "@/platform/product-entry";
+import { BrandMark } from "@/ui/primitives";
 import { useOfficialOrigin } from "@/app/chrome/official-links";
 import { validateAgentSetup } from "@oc/contract/agent-setup";
 import "./device-setup.css";
@@ -39,7 +40,7 @@ function SetupInstructions() {
   };
   return <main className="oc-device-setup oc-device-setup--instructions">
     <section className="oc-device-setup__sheet">
-      <a className="oc-device-setup__brand" href={ACCOUNT_HOME_PATH}>{PRODUCT_MARK}</a>
+      <a className="oc-device-setup__brand" href={ACCOUNT_HOME_PATH} aria-label={PRODUCT_NAME}><BrandMark /></a>
       <header><span>同一个 OC · 每个 Agent 各自授权</span><h1>把指令交给你现有的 Agent</h1></header>
       <p>Agent 识别自己的环境并执行安装器，主动把当前 Agent 和所在机器接入所选 OC。只运行 Agent 的机器不需要安装 OC 桌面应用。</p>
       {setup.isPending ? <p aria-busy="true">正在读取这份 OC 的安装合同…</p> : null}
@@ -85,7 +86,7 @@ function ConnectionLogin() {
   const loginUrl = admissionApi.loginUrl(returnTo);
   return <main className="oc-device-setup">
     <section className="oc-device-setup__sheet">
-      <a className="oc-device-setup__brand" href={ACCOUNT_HOME_PATH}>{PRODUCT_MARK}</a>
+      <a className="oc-device-setup__brand" href={ACCOUNT_HOME_PATH} aria-label={PRODUCT_NAME}><BrandMark /></a>
       <header><span>连接开发机</span><h1>登录并继续</h1></header>
       <p>使用你登录 ContextOctopus 的同一个 Google 账号或邮箱。Agent 不会接触你的登录凭据。</p>
       <a className="oc-device-setup__login" href={loginUrl}>登录并继续</a>
@@ -127,7 +128,7 @@ function Approval({ requestCode }: { readonly requestCode: string }) {
 
   return <main className="oc-device-setup">
     <section className="oc-device-setup__sheet">
-      <a className="oc-device-setup__brand" href={ACCOUNT_HOME_PATH}>{PRODUCT_MARK}</a>
+      <a className="oc-device-setup__brand" href={ACCOUNT_HOME_PATH} aria-label={PRODUCT_NAME}><BrandMark /></a>
       {authorizationCode ? <>
         <header><span>连接已允许</span><h1>复制一次性验证码</h1></header>
         <p>把下面的验证码粘贴回刚才的 Agent。验证码只能使用一次。</p>

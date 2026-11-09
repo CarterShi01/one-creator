@@ -13,6 +13,7 @@
   --oc-brand-rule: #dde5ea;
   --oc-brand-trace: #087985;
   --oc-brand-trace-soft: #e7f3f4;
+  --oc-brand-trace-bright: #5cc6cf;
   --oc-brand-pulse: #ff6652;
 
   --bg: var(--oc-brand-canvas);
@@ -44,7 +45,7 @@
     --text: #eef3f6;
     --text-soft: #9aabb6;
     --line: #26343f;
-    --accent: #5cc6cf;
+    --accent: var(--oc-brand-trace-bright);
     --accent-soft: #11292e;
     --ok: #5cc48a;
     --warn: #e2a84b;
@@ -107,9 +108,8 @@ html:not([data-ready]) body { opacity: 0; animation: oc-reveal 0s linear .8s for
 .site-header { position: sticky; z-index: 100; top: 0; background: color-mix(in srgb, var(--bg) 88%, transparent); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); }
 .site-header .wrap { display: flex; align-items: center; gap: 24px; height: 68px; }
 .brand { display: inline-flex; align-items: center; gap: 10px; font: 600 1.125rem/1 var(--font-display); letter-spacing: -.02em; text-decoration: none; }
-.brand-mark { width: 28px; height: 28px; overflow: visible; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
-.brand-mark circle:first-child { fill: var(--accent-soft); }
-.brand-mark .brand-signal { fill: var(--oc-brand-pulse); stroke: none; }
+/* The logo draws itself; a surface only chooses its size. The octopus is the accent colour. */
+.brand-mark { flex: none; width: 32px; height: 32px; overflow: visible; color: var(--accent); }
 .site-nav { display: flex; gap: 28px; margin-left: auto; }
 .site-nav a { color: var(--text-soft); font-size: 1rem; text-decoration: none; }
 .site-nav a:hover { color: var(--text); }
@@ -143,7 +143,7 @@ html:not([data-ready]) body { opacity: 0; animation: oc-reveal 0s linear .8s for
 .trace-lines .trace-rest { stroke: var(--line); stroke-dasharray: 4 5; opacity: 1; }
 .trace-home { align-self: center; padding: 22px 24px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); box-shadow: var(--shadow); }
 .trace-home header { display: flex; align-items: center; gap: 12px; padding-bottom: 16px; border-bottom: 1px solid var(--line); }
-.trace-home header .brand-mark { width: 34px; height: 34px; }
+.trace-home header .brand-mark { width: 40px; height: 40px; }
 .trace-home header strong { display: block; font: 600 1.125rem/1.2 var(--font-display); }
 .trace-home header small { color: var(--text-soft); font-size: .875rem; }
 .trace-home ul { display: grid; gap: 4px; margin-top: 12px; }
@@ -277,7 +277,7 @@ html:not([data-ready]) body { opacity: 0; animation: oc-reveal 0s linear .8s for
 @media (max-width: 380px) {
   .site-header .wrap { gap: 6px; }
   .brand { gap: 8px; font-size: 1rem; }
-  .brand-mark { width: 24px; height: 24px; }
+  .brand-mark { width: 28px; height: 28px; }
   .header-actions { gap: 2px; }
   .lang-toggle { padding: 0 8px; }
   .header-actions .btn-sm { padding: 0 12px; }
