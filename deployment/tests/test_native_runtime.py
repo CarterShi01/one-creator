@@ -188,6 +188,8 @@ class ServicesTest(_Directory):
         self.assertTrue(uri.startswith("sqlite:///"))
         self.assertTrue(by_name["prefect-server"].environment[
             "PREFECT_API_DATABASE_CONNECTION_URL"].startswith("sqlite+aiosqlite:///"))
+        self.assertEqual(by_name["prefect-server"].argv[1:4],
+                         ("-m", "deployment.native.prefect_server", "server"))
         self.assertEqual(by_name["prefect-server"].environment[
             "PREFECT_SERVER_SERVICES_LATE_RUNS_ENABLED"], "false")
         self.assertEqual(by_name["work-automation"].environment["PREFECT_API_URL"],

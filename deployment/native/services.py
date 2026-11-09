@@ -213,7 +213,7 @@ def build_services(
     prefect_home = data / "prefect" / "server"
     prefect = ServiceSpec(
         name="prefect-server",
-        argv=(str(bundle.python), "-m", "prefect", "server", "start",
+        argv=(str(bundle.python), "-m", "deployment.native.prefect_server", "server", "start",
               "--host", "127.0.0.1", "--port", str(prefect_port)),
         cwd=prefect_home,
         health_url=f"{prefect_api}/health",
