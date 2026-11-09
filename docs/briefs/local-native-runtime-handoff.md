@@ -223,6 +223,6 @@ bash storage/storage-ops/run-selftests.sh
 
 - `tools/architecture/check_vertical_ownership.py` 在本次改动前就失败（工作区里生成目录的
   `runtime.yaml` 副本导致 id 重复），与本次无关。
-- `tools/verification/check_oc_app_module_contracts.py` 在开发机上超过 5 分钟未完成，请在测试机上跑完。
+- `tools/verification/check_oc_app_module_contracts.py`：36/36 通过（开发机上约 9 分钟）。
 - `desktop/runtime_tests/test_wizard_config.py` 在 master 上就有 7 个失败（它测试的是已经过时的
   模型向导 + Docker 安装路径），本次已删除并由 `test_native_center.py` 取代。
