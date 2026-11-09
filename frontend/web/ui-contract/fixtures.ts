@@ -352,7 +352,7 @@ export async function mockM8OperationsApi(page: Page) {
   await page.route("**/v1/team/**", async (route) => {
     const path = new URL(route.request().url()).pathname;
     if (path.endsWith("/tree") && route.request().method() === "GET") {
-      await route.fulfill({ contentType: "application/json", body: JSON.stringify({ schema: "oc.team-tree-source/1", source: "static" }) });
+      await route.fulfill({ contentType: "application/json", body: JSON.stringify(m8TeamTreeFixture) });
       return;
     }
     // Space authorities (`mockSpaceAuthorities`) own the roster, resources, drafts and ops reads.
