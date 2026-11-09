@@ -22,7 +22,7 @@
 
 ### 机器架构（我做 OC 用的 4 台 · 同一私有 tailnet · 不写 IP）
 1. **Ubuntu 开发/主控机（新加坡云）** — 跑 OC App、Storage、Hermes Resident Provider、Claude Code 与 one-creator 开发；**设计权威 + repo 权威**；Cockpit / Hermes WebUI 都在这台。
-2. **Mac（本机笔记本）** — 主力交互机；经 tailscale 上 webui 看板 / notebook。
+2. **Mac（本机笔记本）** — 主力交互机；经 tailscale 上 webui 看板。
 3. **iPhone** — 移动操控（Happy 操控 Claude Code）+ 飞书通知/审批。
 4. **Windows VPS（新加坡）** — Codex 第二只手（执行/worker）；装 app/登录态/四层 MCP（浏览器/UIA/computer-use）；对 repo 只读。
 > 另有：北京一台**暴露测试 VPS**——不进核心 tailnet、对 GitHub 只读（隔离区，不算核心 4 台）。
@@ -32,7 +32,7 @@ OC = glue-only 缝在协议三角（AG-UI/MCP/A2A）上：**接入体验 + OC Ap
 1. **团队管理 + 工作编排**：team as-code 名册；Kanboard 管 Task/DAG，Prefect 管自动化，Omnigent 集中管理 Hand/Host/Session；Hermes/CC/Codex 经同一 OC App MCP 业务面协作。
 2. **学习回流**：`/learn` 人工策展 + 每周 reflect 把踩过的坑炼成可复用 skill 回脑。
 3. **Resident trigger pipeline**：Hermes 承接 Gateway、外部事件与 cron 触发，业务 mutation 回到 OC App authority。
-4. **标准、记忆与数据托管**：ADR（架构决策）· notebook（思想）· **ambient（物理世界，即本系统）** · 信息交互官（飞书 IM 进出）· workflow 定义层 · Storage Catalog/Central Desk。
+4. **标准、记忆与数据托管**：ADR（架构决策）· **ambient（物理世界，即本系统）** · 信息交互官（飞书 IM 进出）· workflow 定义层 · Storage Catalog/Central Desk。
 
 ## 投资 / 财务
 - 目前只声明启动资金 **6 万人民币（自有）**，见「人设」。其余持仓/敞口待补。

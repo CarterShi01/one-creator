@@ -8,7 +8,7 @@
 
 1. **控制与数据主机 / Ubuntu 主控机（新加坡云）** — CORE — **中枢**：OC App（单一业务门面）+ Storage（统一托管）+ Hermes Resident Provider/Hand + Cockpit/Hermes WebUI + CC（设计权威 + repo 权威）。**当前也兼任 DERP 中继**（墙内 iPhone 进 tailnet 的桥）。 — live；**2 核 7.4G，已满载**（装不下第二套控制栈）。
 2. **Windows 手 VPS（新加坡）** — CORE — **执行/工作机**：Codex 第二只手（worker）+ 四层万能手 MCP（a-win UIA / a-browser / a-cu computer-use）；装 app / 登录态。对大脑**只读·只够到手面端口**（worker 降权，防 pivot）；对 repo 只读。 — live。
-3. **Mac（本机笔记本）** — CORE — **个人主交互机**：经 tailscale 上 webui / notebook；Obsidian 同步端。 — live。
+3. **Mac（本机笔记本）** — CORE — **个人主交互机**：经 tailscale 上 webui。 — live。
 4. **iPhone（墙内）** — CORE — **移动操控**：Happy 操控 CC + 飞书通知/审批；经 DERP 中继进 tailnet。 — live。
 5. **Ubuntu L3 承载机（新加坡云，`vm-4-13-ubuntu`，2核/1.9G/59G，Docker 未装）** — CORE — **L3 工具承载机**：私域 Dify + 自定义 MCP + 重型 L3，**大脑机驱动（消费 + 部署）**。 — **已入 tailnet（2026-06-30，同 tailnet 已验）；大脑机/CC agent → L3 SSH 已验通（经宿主 socat 中转,端口 2223,B 路径）；防 pivot 实测 L3 够不到大脑；✅ 公网口已删（tailnet-only，仅留可选 41641/udp + 腾讯云 VNC 后门）；✅ L3 栈：Docker v29.6 + swap 4G(swappiness 10)；**私域 Dify 1.15.0 已部署**（12 容器 healthy，pgvector，端口 80，restart:always，只 OC 核心调，`/install`=200，**管理员账号已建**）；✅ brain+Mac+Windows→L3:80 ACL；✅ **模型 provider 已配并 active（LKEAP `hy3-preview`/tc-code，OpenAI 兼容，凭证验证通过）**；⏳ OC 核心↔Dify 运行时接线（把 Dify 当 L3 工具注册进 Hermes）待做**。
 

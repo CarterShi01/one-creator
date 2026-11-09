@@ -1,6 +1,6 @@
 # Notebook 退出 OC Core：交接清单（给部署测试机）
 
-Date: 2026-11-09（第 2 版：founder 确认 Hermes 的 Notebook 实例一并下线，见 §2.1）
+Date: 2026-11-09（第 3 版：Hermes 的 Notebook 实例下线，见 §2.1；旧主机上的 Notebook 全部清除，见 §2.2；两条 Project 声明已改写）
 Branch: `refactor/remove-notebook`（基于 `master` `04dfb50b`），合入 `master` 后由测试机接棒
 Decision: [ADR 0151](../adr/0151-notebook-exits-oc-core.md)（取代 ADR 0135）
 
@@ -39,7 +39,6 @@ Vault 里的笔记内容本来就不在 OC 数据里，删代码不会删任何�
 - `hermes/compat/`、`hermes/docs/legacy/`、`hermes/ui/legacy/` 里的 Notebook 档案：不可执行的历史档案。
 - 历史文档：ADR 0090/0135、`docs/briefs|research|handoff|evidence`、`docs/handbook/90-product-review.md`、
   `docs/archive/notebook-vault/`。
-- `founder-ambient/*`、`substrate/connectivity/derp/*`：founder 的个人记录和旧主机网络笔记，不是产品代码。
 - `official/site/operations/contextoctopus.unified.nginx.conf` 的旧参数列表：只用于把旧链接转交给产品，
   且官网当前不能从 master 重建（见 local-native-runtime handoff §3.1）。
 
@@ -92,6 +91,7 @@ Vault 里的笔记内容本来就不在 OC 数据里，删代码不会删任何�
 | T7 | 真实 Agent 接入 | Claude Code / Codex 接入后打开 OC MCP 根 | 根列表不含 Notebook；`/project` 命令正文不再提 Notebook |
 | T8 | 旧书签 | 浏览器打开 `/cockpit?v=notebook&notebook=source&note=x.md`、`/?v=memory&knowledge=notebook` | 都落到首页“待我处理”，不报错 |
 | T9 | 下线 Notebook Hermes | 按 §2.1 执行 | 见 §2.1 末尾的通过标准 |
+| T10 | 清除旧主机上的 Notebook | 按 §2.2 执行 | 见 §2.2 末尾的通过标准 |
 
 ### 2.1 部署机：下线 Notebook Hermes
 
@@ -114,6 +114,35 @@ Vault 里的笔记内容本来就不在 OC 数据里，删代码不会删任何�
 通过标准：`verify` 显示 11 个服务（启用 n8n 为 12 个）、没有 `notebook-hermes`；其余四个角色
 Home/config、日程开关和报告回执与下线前一致；OC 上该凭据状态为已吊销。
 
+### 2.2 部署机：清除旧主机上的 Notebook（founder 已决定全部删除）
+
+Notebook 的运行物都在旧核心主机（新加坡机）上，代码已不再管理它们。founder 的决定是**全部删除**。
+笔记库（Vault）是 founder 的个人笔记，删除不可恢复，所以**第 1 步的离机备份必须先完成并核验**，否则不要往下做。
+
+1. **离机备份 Vault（必须先做）**：读出旧 `.env` 的 `OC_NOTEBOOK_DIR`（通常是 `oc-notebook-vault`）。
+   `tar --zstd -cf notebook-vault-<日期>.tar.zst -C <父目录> <vault 目录名>`（包含 `.git`），
+   计算 `sha256sum`，把归档拷到离开这台主机的位置（founder 自己的电脑或私有对象存储），
+   在目标位置重新计算哈希并比对一致；再列出归档里的文件数，和源目录 `find <vault> -type f | wc -l` 比对。
+   如果 Vault 有 Git 远端，同时记录远端地址和最新提交号（`git -C <vault> remote -v; git -C <vault> log -1`）。
+2. **停止并删除 SilverBullet**：`docker ps -a | grep -i silverbullet` 确认容器名（应为 `oc-silverbullet`），
+   `docker rm -f oc-silverbullet`，再删除镜像 `ghcr.io/silverbulletmd/silverbullet`（`docker images | grep silverbullet` 后 `docker rmi <id>`）。
+3. **确认 cron 已清理**：`crontab -l | grep -i -E 'notebook|message_conditions'` 应无输出；如有残留，
+   用 master 的 `python3 ops/deploy/reconcile_host_cron.py --env-file .env` 重跑一次（它会移除旧行并保留其他用户行）。
+4. **删除对外入口**：
+   - nginx 站点 `notebook.enjoyapier.cloud`：删除 `/etc/nginx/sites-enabled/` 与 `sites-available/` 中对应配置，`sudo nginx -t && sudo systemctl reload nginx`；
+   - 证书：重签当前证书去掉该 SAN（`sudo certbot certonly --nginx --cert-name <现有证书名> -d enjoyapier.cloud -d studio.enjoyapier.cloud -d derp.enjoyapier.cloud`，按实际仍在用的域名列全）；
+   - DNS：删除 `notebook.enjoyapier.cloud` 记录；如果 `tailscale serve` 曾暴露 3000 端口，`tailscale serve status` 后关闭对应条目。
+5. **删除秘密与变量**：从旧 Core `.env` 删除 `OC_NOTEBOOK_DIR`、`SB_USER`、`OC_NOTEBOOK_TOKEN`、`OC_NOTEBOOK_HERMES_*`、`OC_NOTEBOOK_MODEL*`；
+   在 OC 上吊销仍存在的 Notebook 相关程序凭据（与 §2.1 第 3 步合并做）。
+6. **删除 Vault 和衍生数据**：确认第 1 步的离机归档核验通过后，删除 Vault 目录本身；
+   再删除 `/tmp/oc-notebook-backup.log`、`/tmp/oc-message-conditions.log`，以及 SilverBullet 的索引/数据卷（如有，`docker volume ls | grep -i silverbullet`）。
+7. **Vault 的 Git 远端（如有）**：仓库托管处的 Vault 仓库是否删除，由 founder 本人在托管平台操作；本清单不代为删除远端。
+8. **Mac 上的 Obsidian 同步**：founder 的 Mac 是旧 Vault 的 Obsidian 同步端；本地那份笔记不在 OC 管理范围，由 founder 自行处理。
+
+通过标准：离机归档存在且哈希一致；主机上 `docker ps -a`、`docker images`、`docker volume ls` 无 silverbullet；
+`crontab -l` 无 notebook 行；`curl -I https://notebook.enjoyapier.cloud` 解析失败或不再返回 SilverBullet；
+`.env` 中没有 `OC_NOTEBOOK_*`/`SB_USER`；Vault 目录已不存在。
+
 ---
 
 ## 3. 开发中发现的 master 原有问题
@@ -135,9 +164,10 @@ Home/config、日程开关和报告回执与下线前一致；OC 上该凭据状
 ## 4. 留给 founder 决定的事
 
 1. ~~Hermes 的 Notebook 实例~~：founder 已确认下线，代码已删除，部署机步骤见 §2.1。
-2. **两条 Project 声明的文字**：`oc_app/modules/project/adapters/declarations/data/learning.yaml` 与
-   `weekly-intake.yaml` 的健康标准写着“每周至少一条新信息进入 Notebook”。这是 founder 自己的目标措辞，未改。
-3. **旧主机上的 Vault 和 SilverBullet 容器**：代码不再管理它们，需要人工决定保留、迁出还是停掉。
+2. ~~两条 Project 声明的文字~~：已改为“每周至少一条新信息写入 Project Resource”。
+3. ~~旧主机上的 Vault 和 SilverBullet~~：founder 决定全部删除，步骤见 §2.2（先离机备份 Vault）。
+
+founder-ambient 记录、DERP 说明和 Machine 声明里的 Notebook 字样也已一并删除。
 
 ---
 

@@ -1,14 +1,14 @@
 # `substrate/connectivity/derp/` —— 自建 Tailscale DERP 中继
 
 让【中国手机/Mac】经 Tailscale 连本机(新加坡)时有一个**本机 DERP 兜底**:官方 DERP 墙内不稳,
-自建的就在新加坡机、公网可达 → 直连打不通时走它中继,私域(relay / notebook / webui 全留 tailnet)
+自建的就在新加坡机、公网可达 → 直连打不通时走它中继,私域(relay / webui 全留 tailnet)
 在墙内也稳。**这台机器的核心机密不上公网,DERP 只是哑加密中继 + 只服务你的节点。**
 
 ## 拓扑
 ```
 中国 手机/Mac ──(Tailscale: 直连优先,打不通走 DERP)──> 新加坡 Ubuntu
    tailnet 节点                                          ├─ oc-derper(本 DERP,公网 8443/3478,-verify-clients)
-                                                         ├─ happy relay / notebook / webui … ← 全私域(只 tailnet 可达)
+                                                         ├─ happy relay / webui … ← 全私域(只 tailnet 可达)
                                                          └─ CC 跑这,直连 Anthropic(唯一对外面)
 ```
 - **安全点**:① `-verify-clients` → 只为本 tailnet 节点中继,**陌生人白嫖不了**;② 只见加密 WireGuard 包;
@@ -23,7 +23,7 @@
 ```bash
 # 把你当前证书的所有域名都列上,末尾加 derp.（certbot 会用这份 SAN 列表替换)
 sudo certbot certonly --nginx --expand \
-  -d enjoyapier.cloud -d notebook.enjoyapier.cloud -d studio.enjoyapier.cloud \
+  -d enjoyapier.cloud -d studio.enjoyapier.cloud \
   -d derp.enjoyapier.cloud
 ```
 
