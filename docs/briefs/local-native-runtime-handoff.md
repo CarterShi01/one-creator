@@ -11,21 +11,26 @@ Design: [终态设计](oc-commercial-end-state-design.md) · ADR 0150 · [部署
 ## 部署测试机最终回执（2026-11-10）
 
 这份清单随后已在真实 Linux x86_64 云机接棒执行。当前正式测试实例是原生 systemd 版本
-`0.4.1-private.11-69edf1d5d860`，地址为 `carter-oc.enjoyapier.cloud`，独立 Workbench 地址为
+`0.4.1-private.18-a5a076c1e13f`，地址为 `carter-oc.enjoyapier.cloud`，独立 Workbench 地址为
 `carter-studio.enjoyapier.cloud`。内置 Caddy、真实域名证书、5 个原生进程、更新、备份、恢复、
 重启和 Windows VPS 外部访问均已通过；旧 Docker、Hermes 和 Notebook 运行面已清理。
 
 测试中修复并落到 `master` 的关键问题包括：私有云 placement 向 Official Home 的合同映射、
 Prefect 新旧数据目录权限、升级新增目录准备、Workbench 匿名 OIDC 从裸 401 改为进入
-一个 OC Account 登录、本地更新包在切换前原子纳管到 `/opt`，以及嵌入式 Prefect SQLite
-写事务的串行化。最终版本跨越三分钟和多轮真实维护调度，5/5 healthy、0 重启、Prefect
-ERROR 0、`database is locked` 0。证据见
+一个 OC Account 登录、本地更新包在切换前原子纳管到 `/opt`，嵌入式 Prefect SQLite
+写事务的串行化，以及 Windows 本地存储/锁/激活/严格 NTFS durable journal 和受保护 Owner CLI。
+最终版本 5/5 healthy、0 重启，新启动边界后 ERROR/Traceback 0，并持续完成自动化流。证据见
 [Linux center acceptance](../evidence/contextoctopus-local-first-linux-center-acceptance-2026-11-08.md)。
 
 最终备份是
-`/var/lib/contextoctopus/instance/backups/acceptance-private11.zip`（SHA-256
-`312f351985cc577ab883026ac52c427e5ae7536209db32489deba018c6731a52`）。系统只保留 private11
-和 private10 rollback；本地 private8-11 明文构建目录及复用的 Web 输入已经删除。
+`/var/lib/contextoctopus/instance/backups/acceptance-private18.zip`（SHA-256
+`b0a2003db90abed5d48c8450d550419c4179c483db4053616cbc8f75e8d5c1f4`）。系统只保留 private18
+和 private17 rollback；本地候选、Windows 传输包和旧运行时均已删除。
+
+同一 private18 受保护运行时已在 Windows x64 真机以全新目录通过 4/4 服务启动、自动化流、零
+Traceback 和停止验收；随后 mock 官网认领/激活证据驱动实际 Owner 写入，得到 `ownerReady=true`、
+`authentication_authority=workos`、`local_password_created=false`。该结果不替代 Founder 本人的真实
+WorkOS 登录，也不授权发布未签名包。Windows Defender 当前关闭，macOS 真机仍缺，二者继续是发布门。
 
 **安全覆盖规则：下面 T11/T12 中所有公网发布命令现在只代表未来流程，不授权执行。**
 依据 ADR 0152，安装包尚未完成安全扫描、加固、源码保护/包加密、平台签名和来源核验，官网必须
@@ -54,9 +59,10 @@ Docker、WSL、Nginx、PostgreSQL、Kanboard 已全部移除；Docker Compose �
 开发机（Linux aarch64，无 root、无 Docker、无公网 IP；Node 22 是为这次验证临时装进用户目录的）上，
 两种形态都已**从构建出的安装包目录**跑通到全部服务就绪；前端各部分（Workspace、桌面客户端界面与
 Electron 宿主、Web、官网、官方身份服务）已通过类型检查、lint、单元测试和生产构建（V14）。
-**没有**验证的是：Windows、systemd 真实安装、真实 HTTPS 证书、Electron 打包、浏览器界面测试
-（Playwright）、完整系统 E2E 的实际运行、官方 Home 认领、真实 Agent 接入、发布到官方主机。
-这些必须由测试机完成。
+**交接前在开发机上没有**验证的是：Windows、systemd 真实安装、真实 HTTPS 证书、Electron 打包、
+浏览器界面测试（Playwright）、完整系统 E2E 的实际运行、官方 Home 认领、真实 Agent 接入、发布到
+官方主机。其中 Linux/systemd/HTTPS/Playwright 与 Windows 受保护运行时现已由本节顶部的测试机回执
+覆盖；真实 Owner、签名安装器、macOS 和正式公开发布仍未完成。
 
 ---
 
