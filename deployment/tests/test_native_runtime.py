@@ -7,6 +7,7 @@ import base64
 import json
 import os
 import stat
+import subprocess
 import sys
 import tempfile
 import time
@@ -756,6 +757,43 @@ class OfficialHomePairingPlacementTest(_Directory):
         calls = self._pair(public=False)
         self.assertEqual(calls[1][1]["placement"], "local")
         self.assertEqual(calls[1][1]["cockpit_path"], "/cockpit")
+
+
+class NativeOwnerProvisioningTest(_Directory):
+    def test_protected_account_cli_uses_explicit_utf8_entry_point(self) -> None:
+        from deployment.instance import STATUS_SCHEMA, inspect_instance
+        from deployment.native import control
+
+        initialized = self.initialize()
+        instance = inspect_instance(self.root)
+        status = {
+            "schema": STATUS_SCHEMA,
+            "installed": True,
+            "live": True,
+            "ready": True,
+            "instance_id": instance["instance_id"],
+            "release_id": instance["current_release_id"],
+        }
+        completed = subprocess.CompletedProcess([], 0, "✓ {}\n", "")
+        with mock.patch("deployment.native.control.subprocess.run", return_value=completed) as run:
+            result = control.native_owner_identity(
+                self.root,
+                initialized["origin"],
+                status,
+                user_id="owner-one",
+                email="owner@example.com",
+                display_name="Owner",
+                apply=True,
+                bundle=_bundle(self.base),
+            )
+        command = run.call_args.args[0]
+        self.assertEqual(command[1:3], ["-s", "-c"])
+        self.assertIn("users import _main", command[3])
+        self.assertNotIn("-m", command)
+        self.assertEqual(run.call_args.kwargs["encoding"], "utf-8")
+        self.assertEqual(run.call_args.kwargs["errors"], "replace")
+        self.assertEqual(result["owner_id"], "owner-one")
+        self.assertFalse(result["local_password_created"])
 
 
 class _FakeSystem:
