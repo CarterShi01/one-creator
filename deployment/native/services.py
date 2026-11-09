@@ -243,7 +243,11 @@ def build_services(
             **shared_core,
             "PREFECT_HOME": str(worker_home),
             "PREFECT_RESULTS_LOCAL_STORAGE_PATH": str(worker_home / "results"),
-            "OC_AUTOMATION_CONCURRENCY": "4",
+            # The Personal native runtime deliberately embeds Prefect on
+            # SQLite. Serial execution avoids competing maintenance writes
+            # while still preserving Prefect's durable queue; higher parallel
+            # throughput belongs to a future external-database edition.
+            "OC_AUTOMATION_CONCURRENCY": "1",
             # The worker has no Team of its own: it reads the served one.
             "OC_AUTOMATION_TEAM_URL": oc_internal,
             "OC_AUTOMATION_TEAM_TOKEN": secrets["OC_AUTOMATION_TEAM_TOKEN"],

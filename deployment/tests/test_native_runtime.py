@@ -174,6 +174,7 @@ class ServicesTest(_Directory):
         self.assertNotIn("OC_WORK_STORE", oc_app)  # native default is the Object DB
         # Automation reads the served Team through OC App with its own workload token.
         worker = by_name["work-automation"].environment
+        self.assertEqual(worker["OC_AUTOMATION_CONCURRENCY"], "1")
         self.assertEqual(worker["OC_AUTOMATION_TEAM_URL"], f"http://127.0.0.1:{placement.oc_port}")
         self.assertEqual(worker["OC_AUTOMATION_TEAM_TOKEN"], oc_app["OC_AUTOMATION_TEAM_TOKEN"])
         self.assertGreaterEqual(len(worker["OC_AUTOMATION_TEAM_TOKEN"]), 48)

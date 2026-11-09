@@ -8,6 +8,27 @@ Design: [终态设计](oc-commercial-end-state-design.md) · ADR 0150 · [部署
 开发机已经完成重构代码，以及开发机上能做的全部验证。这份清单写明**已经验证过什么**、
 **必须在真实环境验证什么**、**已知问题和后续工作**，每项都有做法和通过标准。
 
+## 部署测试机最终回执（2026-11-09）
+
+这份清单随后已在真实 Linux x86_64 云机接棒执行。当前正式测试实例是原生 systemd 版本
+`0.4.1-private.7-e184c38edaf1`，地址为 `carter-oc.enjoyapier.cloud`，独立 Workbench 地址为
+`carter-studio.enjoyapier.cloud`。内置 Caddy、真实域名证书、5 个原生进程、更新、备份、恢复、
+重启和 Windows VPS 外部访问均已通过；旧 Docker、Hermes 和 Notebook 运行面已清理。
+
+测试中修复并落到 `master` 的关键问题包括：私有云 placement 向 Official Home 的合同映射、
+Prefect 新旧数据目录权限、升级新增目录准备，以及 Workbench 匿名 OIDC 从裸 401 改为进入
+一个 OC Account 登录。证据见
+[Linux center acceptance](../evidence/contextoctopus-local-first-linux-center-acceptance-2026-11-08.md)。
+
+**安全覆盖规则：下面 T11/T12 中所有公网发布命令现在只代表未来流程，不授权执行。**
+依据 ADR 0152，安装包尚未完成安全扫描、加固、源码保护/包加密、平台签名和来源核验，官网必须
+显示不可用；`/install.sh`、`/server/catalog.json`、`/releases/**`、`/v2/**` 和包直链必须保持
+404。当前端到端测试只使用本地固定文件、fixture 或 mock origin。只有 owner 明确批准一个完成
+全部安全门的不可变候选后，才能单独开放它。
+
+尚未自动完成的唯一正式实例步骤是首次 Owner 认领：它必须由 owner 本人在官方登录页提供凭证，
+不能用 mock 身份替代。Windows/macOS 的正式安装与连接验收也必须等待受保护且签名的包。
+
 ---
 
 ## 0. 结论
