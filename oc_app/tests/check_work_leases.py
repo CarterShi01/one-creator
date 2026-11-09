@@ -403,8 +403,48 @@ def check() -> None:
         assert messages.resolve_waiting(lease, at=clock()) == 1
 
 
+def check_sweeper() -> None:
+    """The serving process sweeps on a clock only while dispatch is on."""
+
+    import logging
+    import threading
+    from types import SimpleNamespace
+
+    from oc_app.hosts.service.dispatch_sweeper import (
+        start_dispatch_sweeper, sweep_interval_seconds,
+    )
+
+    # The first round fails on purpose; keep its expected traceback out of the output.
+    logging.getLogger("oc_app.hosts.service.dispatch_sweeper").disabled = True
+
+    assert sweep_interval_seconds(LeaseSettings(unclaimed_seconds=1800)) == 300
+    assert sweep_interval_seconds(LeaseSettings(unclaimed_seconds=60)) == 30
+    swept = threading.Event()
+    calls: list[int] = []
+
+    def sweep() -> dict:
+        calls.append(1)
+        if len(calls) == 1:
+            raise RuntimeError("a failed round must not stop the sweeper")
+        swept.set()
+        return {"ok": True}
+
+    dormant = SimpleNamespace(settings=LeaseSettings(), sweep=sweep)
+    assert start_dispatch_sweeper(dormant) is None
+    stop = threading.Event()
+    active = SimpleNamespace(settings=LeaseSettings(pull_dispatch=True), sweep=sweep)
+    thread = start_dispatch_sweeper(active, interval=0.01, stop=stop)
+    try:
+        assert swept.wait(5), "the sweeper never ran a second round"
+    finally:
+        stop.set()
+        thread.join(5)
+    assert not thread.is_alive() and len(calls) >= 2
+
+
 def main() -> int:
     check()
+    check_sweeper()
     print("Work leases: claim, renew, ask, control, submit, expire and reachability pass")
     return 0
 

@@ -55,6 +55,8 @@ def main() -> None:
         locale=locale,
         **managed_service_options(locale=locale),
     )
+    from .dispatch_sweeper import start_dispatch_sweeper
+    start_dispatch_sweeper(application.compiled.index.channels.services.work_lease_api)
     import uvicorn
     uvicorn.run(
         application,
