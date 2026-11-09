@@ -108,7 +108,7 @@ from ..modules.project.adapters.task_context_storage import (
 )
 from hands.control.adapters import ObjectDbHandsRepository
 from hands.control.application import HandsActor, HandsApplication
-from hands.providers.omnigent import configured_hands_provider
+from hands.providers import DisabledHandsProvider, configured_hands_provider
 from hands.task_sessions import TaskSessionActor, TaskSessionApplication
 from hands.task_sessions.repository import TaskSessionRepository
 from automation import (
@@ -506,7 +506,6 @@ class ApplicationServices:
             ),
         )
         if personal:
-            from hands.providers.omnigent import DisabledHandsProvider
             self.hands_provider = DisabledHandsProvider()
         else:
             self.hands_provider = configured_hands_provider()

@@ -7,7 +7,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from hands.control.adapters import ObjectDbHandsRepository
-from hands.providers.omnigent import configured_hands_provider
+from hands.providers import configured_hands_provider
 from hands.task_sessions import TaskSessionActor, TaskSessionApplication
 from hands.task_sessions.repository import TaskSessionRepository
 from oc_app.capabilities.team import declarations as team_declarations

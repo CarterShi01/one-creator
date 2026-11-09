@@ -20,7 +20,7 @@ def _prefect_health_status(url: str, timeout: float) -> int:
 def worker_healthcheck(*, provider=None, prefect_probe=None) -> dict:
     """Verify the worker's two external authorities without loading Prefect."""
 
-    from hands.providers.omnigent import configured_hands_provider
+    from hands.providers import configured_hands_provider
 
     api = os.environ.get("PREFECT_API_URL", "http://127.0.0.1:4200/api").rstrip("/")
     probe = prefect_probe or _prefect_health_status
