@@ -224,6 +224,12 @@ def build_services(
             "PREFECT_HOME": str(prefect_home),
             "PREFECT_API_DATABASE_CONNECTION_URL": _sqlite_uri(
                 prefect_home / "prefect.db", driver="sqlite+aiosqlite"),
+            # MarkLateRuns is a dashboard annotation, not an execution
+            # prerequisite. On the embedded SQLite edition it races the
+            # scheduler/runner for the sole writer slot every few seconds and
+            # can repeatedly fail while inserting a synthetic Late state.
+            # The runner still picks up overdue SCHEDULED runs normally.
+            "PREFECT_SERVER_SERVICES_LATE_RUNS_ENABLED": "false",
             "PREFECT_SERVER_ANALYTICS_ENABLED": "false",
             "PREFECT_UI_ENABLED": "false",
             "DO_NOT_TRACK": "1",
