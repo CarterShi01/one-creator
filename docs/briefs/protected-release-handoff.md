@@ -15,24 +15,14 @@ GitHub Actions 额度，因此没有使用 Actions。下面先列已经做到什
 
 | 事项 | 决定 |
 | --- | --- |
-| 分支 `feat/protected-release` | **留在本地，不推送、不合并**（推送会自动触发 `adr-validate`、`cockpit-validate`、`oc-app-selftest`，本月没有 Actions 额度）。分支已在本地合入 master `f1ce4203` 并复验 |
+| 合并与推送 | 先决定留在本地，随后改为**合并并推送到 master**（owner 明确选择，知悉会触发 Actions 工作流）。master 自该提交起默认产出受保护的安装包 |
 | Windows / macOS 真机验收（T2、T3） | **交给部署测试机** |
 | 激活私钥 | **先留在开发机**，启用付费时再装到官方 Home 并删除本地副本（T4） |
 | 付费代码加密（设计文档 §5 阶段 C） | 等付费功能成为独立模块后再做 |
 
-### 测试机怎样拿到代码（不经过 GitHub 分支）
+### 测试机怎样拿到代码
 
-分支没有推送，改用 git bundle 交付：开发机上的
-`~/handoff/feat-protected-release.bundle` 包含 master `f1ce4203` 之后本分支的全部提交。
-把这个文件拷到测试机，在测试机的仓库检出里执行：
-
-```bash
-git fetch origin                                   # 需要已有 master f1ce4203
-git fetch /path/to/feat-protected-release.bundle feat/protected-release:feat/protected-release
-git checkout feat/protected-release
-```
-
-这不会触发任何 Actions。测试机验收通过后，是否推送与合并仍由 owner 决定。
+改动已在 master 上，测试机 `git pull origin master` 即可，然后按 §2 运行验收命令。
 
 ## 1. 已在开发机完成（不需要重做）
 

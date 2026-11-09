@@ -1,6 +1,6 @@
 # OC 受保护发行：不泄露源码、不被伪造授权，且不拖慢发布
 
-Status: implemented on `feat/protected-release`（决策记录 ADR 0153；已合入 master `f1ce4203` 的改动并复验）；linux-arm64 真机、linux-x86_64 与
+Status: implemented，已合并进 master（决策记录 ADR 0153）；linux-arm64 真机、linux-x86_64 与
 Windows 模拟环境已验证，Windows / macOS 真机验证见 [交接清单](protected-release-handoff.md)
 Date: 2026-11-09
 Related: [ADR 0152 公开获取默认关闭](../adr/0152-public-acquisition-stays-closed-until-protected-release.md) ·
