@@ -15,6 +15,7 @@
     "test:edge": "node scripts/test-edge.mjs",
     "test:public-acquisition": "node scripts/test-public-acquisition.mjs",
     "seal:release-candidate": "node scripts/release-candidate-publication.mjs seal",
+    "import:owned-native": "node scripts/import-owned-native-handoffs.mjs",
     "verify:release-candidate": "node scripts/release-candidate-publication.mjs verify",
     "check:staging-candidate": "node scripts/check-staging-candidate.mjs",
     "sync:download-routes": "node scripts/sync-download-edge.mjs --write",

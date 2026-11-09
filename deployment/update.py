@@ -208,26 +208,46 @@ def execute_update(
         staged_root = stage_release(instance_root, release, apply=True)
         target = load_release(staged_root)
         _verify_staged_signature(target, signature)
-        user_environment = load_config(
+        current_user_environment = load_config(
+            instance_root / "config" / "instance.json",
+            current,
+        )
+        target_user_environment = load_config(
             instance_root / "config" / "instance.json",
             target,
         )
         identity = ensure_instance_identity(instance_root)
+        personal_environment = (
+            load_personal_runtime_environment(instance_root)
+            if is_full_personal_release(target) or is_full_personal_release(current)
+            else {}
+        )
+        owned_environment = runtime_owned_environment(
+            instance_root,
+            instance_id=instance["instance_id"],
+            instance_key_thumbprint=identity["public_key_thumbprint"],
+        )
+        current_environment = {
+            **current_user_environment,
+            **release_owned_environment(current),
+            **(
+                personal_environment
+                if is_full_personal_release(current)
+                else {}
+            ),
+            **owned_environment,
+        }
         write_environment(
             instance_root / "config" / "runtime.env",
             {
-                **user_environment,
+                **target_user_environment,
                 **release_owned_environment(target),
                 **(
-                    load_personal_runtime_environment(instance_root)
+                    personal_environment
                     if is_full_personal_release(target)
                     else {}
                 ),
-                **runtime_owned_environment(
-                    instance_root,
-                    instance_id=instance["instance_id"],
-                    instance_key_thumbprint=identity["public_key_thumbprint"],
-                ),
+                **owned_environment,
             },
             replace=True,
             apply=True,
@@ -283,6 +303,18 @@ def execute_update(
             restore_required = migrated or migration_attempted
             if not restore_required:
                 try:
+                    # runtime.env is instance-global. The target release's
+                    # digest-pinned images and interpolation defaults cannot
+                    # be used to restart the previous Compose model: doing so
+                    # can turn a recoverable target failure into a second,
+                    # unrelated rollback failure. Restore the exact canonical
+                    # environment for the current release before starting it.
+                    write_environment(
+                        instance_root / "config" / "runtime.env",
+                        current_environment,
+                        replace=True,
+                        apply=True,
+                    )
                     rollback = runner(
                         (*current_prefix, "up", "--detach", "--wait", "--wait-timeout", "180"),
                         current.root,

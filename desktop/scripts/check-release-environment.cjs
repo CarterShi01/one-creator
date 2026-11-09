@@ -2,10 +2,10 @@
 
 const assert = require("node:assert/strict");
 const packageVersion = require("../package.json").version;
+const { releaseAuthority } = require("./release-authority.cjs");
 
 function checkReleaseEnvironment(env = process.env, platform = process.platform, arch = process.arch) {
-  assert.equal(env.CI, "true", "Signed desktop candidates run only in CI.");
-  assert.equal(env.GITHUB_REF, "refs/heads/master", "Signed desktop candidates build only from master.");
+  const authority = releaseAuthority(env, { requireEphemeral: true });
   assert.equal(env.OC_CANDIDATE_VERSION, packageVersion,
     `Candidate ${env.OC_CANDIDATE_VERSION || "(missing)"} differs from desktop source ${packageVersion}.`);
   assert(platform === "win32" && arch === "x64" || platform === "darwin" && ["x64", "arm64"].includes(arch),
@@ -16,13 +16,13 @@ function checkReleaseEnvironment(env = process.env, platform = process.platform,
       assert(env[name], `Signed macOS candidate requires ${name}.`);
     }
   }
-  return { version: packageVersion, platform, arch };
+  return { version: packageVersion, platform, arch, authority: authority.kind };
 }
 
 if (require.main === module) {
   try {
     const result = checkReleaseEnvironment();
-    console.log(`Release environment accepted for ${result.platform}:${result.arch} v${result.version}.`);
+    console.log(`Release environment accepted for ${result.platform}:${result.arch} v${result.version} by ${result.authority}.`);
   } catch (error) {
     console.error(`FAIL: signed desktop release environment: ${error.message}`);
     process.exitCode = 1;

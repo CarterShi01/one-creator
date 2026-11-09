@@ -140,20 +140,27 @@ def validate_compose_model(
                     size = int(size)
                 allowed_tmpfs = {
                     "edge": {
-                        "/etc/nginx/conf.d",
-                        "/tmp",
-                        "/var/cache/nginx",
-                        "/var/run",
+                        "/etc/nginx/conf.d": {0o777, 0o1777},
+                        "/tmp": {0o777, 0o1777},
+                        "/var/cache/nginx": {0o777, 0o1777},
+                        "/var/run": {0o777, 0o1777},
                     },
-                    "panel": {"/tmp"},
+                    "kanboard": {
+                        "/etc/nginx/ssl": {0o700},
+                        "/var/www/app/plugins": {0o777},
+                    },
+                    "panel": {"/tmp": {0o777, 0o1777}},
                 }
+                allowed_modes = allowed_tmpfs.get(service_name, {}).get(
+                    volume.get("target"),
+                )
                 if (
                     volume.get("source") is not None
-                    or volume.get("target") not in allowed_tmpfs.get(service_name, set())
+                    or allowed_modes is None
                     or not isinstance(options, dict)
                     or type(size) is not int
                     or not 1 <= size <= 64 * 1024 * 1024
-                    or options.get("mode") not in {0o777, 0o1777}
+                    or options.get("mode") not in allowed_modes
                 ):
                     raise InstallError("compose-tmpfs-outside-closed-runtime-set")
                 continue

@@ -16,7 +16,7 @@ Design authority:
 
 The current host is now a real customer-controlled ContextOctopus center, not a
 source-checkout development deployment. It runs the signed, website-published
-`0.2.2-rc.4` Personal release acquired from the official ContextOctopus origin.
+`0.2.2-rc.7` Personal release acquired from the official ContextOctopus origin.
 All nine implementation services are healthy and controlled as one product
 lifecycle. The private center and its Workbench are reachable through the
 existing HTTPS ingress; no public SSH port is part of product acquisition or
@@ -31,8 +31,8 @@ backups.
 This is not a complete cross-platform GA acceptance. Two gates remain honest
 and explicit:
 
-1. the first Owner must confirm the time-bounded Instance claim in a browser;
-   the machine is currently waiting for that human confirmation; and
+1. the first Owner must start a fresh time-bounded Instance claim and confirm it
+   in a browser; the last unconfirmed claim has expired; and
 2. signed Windows x64 and notarized macOS x64/arm64 packages have not been
    published and exercised on eligible native machines.
 
@@ -84,38 +84,39 @@ or deployment boundary.
 
 ## Source corrections found by the first full deployment
 
-The first commercial-path deployment exposed three lifecycle defects. Each was
-corrected on `master`, regression-tested, published in a new signed release,
-and re-exercised on the real center.
+The first commercial-path deployment exposed lifecycle and packaged-runtime
+defects. Each was corrected on `master`, regression-tested, published in a new
+signed release, and re-exercised on the real center.
 
 | Commit | Defect | Accepted result |
 | --- | --- | --- |
 | `37d278c9` | update execution could not safely operate through the packaged installer mounts | updates use a receipt-safe instance root and retain release-switch rollback |
 | `721ef6b4` | packaged lifecycle receipts could become unwritable/nested incorrectly | update, snapshot, and restore receipts persist in the owned instance root |
 | `0927ed83` | an expired local claim permanently blocked retry and an HTTP error was mislabeled as unreachable Home | ordinary `pair` removes only an expired claim and creates a fresh bounded claim; pending valid claims still fail closed |
+| `db572c65` | the identity-handoff response depended on an inline script that was rejected after the public and application CSP policies were combined | handoff uses a same-origin meta refresh and reaches the official one-Account login without an inline-script exception |
+| `a01f37f1` | a failed update left the instance-global runtime environment pinned to target images before attempting to restart the previous release | same-data-format rollback restores the exact canonical environment of the current release before restart |
+| `a01f37f1` | the official OC App selector included Python files below `oc_app/runtime` but omitted the required managed graph JSON seed | the seed is a required, validated product file and both architecture images load all 480 managed nodes |
+| `3306a4a0` | Kanboard created two Docker-managed anonymous volumes outside the product-owned backup and lifecycle boundary | the release gives the two transient paths bounded tmpfs mounts, rejects anonymous-volume regressions in release tests, and leaves only explicitly owned persistent data |
 
 The release source is the clean pushed revision
-`0927ed8384b8b537a82c7ba32e63537c4dbab95d`, retained in `origin/master`
-history. While this acceptance was being recorded, `master` advanced through
-`72472f02` with separately versioned Team-runtime and startup-catalog work. The
-local source checkout was reconciled to that latest revision, but those later
-source changes were deliberately not injected into the already signed rc.4
-deployment. They require the next explicit build, signature, publication, and
-update cycle.
+`3306a4a0e66068c41725841f53461d85bf7157fd`, retained in `origin/master`
+history and embedded in every rc.7 product image. The immutable rc.5 candidate
+was not mutated after its failure: its evidence was retained, the defects were
+fixed on `master`, and distinct rc.6 and rc.7 releases were built and accepted.
 
-## Official rc.4 publication evidence
+## Official rc.7 publication evidence
 
 | Item | Evidence |
 | --- | --- |
-| Version | `0.2.2-rc.4` |
-| Release ID | `0.2.2-rc.4-b1d9460d5698` |
-| Release manifest | `sha256:b1d9460d5698249d3303336cf26142ec6264038cc49c5ed08137b08651861b4e` |
-| Manifest signature | `sha256:73f1b2cc3b722b03f20212cc37e605d634adf38cb7d52b6675792c53bf5b82ab` |
-| Installer OCI digest | `sha256:59da347e08a3b460894d9f366ba2f50c622f2a0308643dd6e4d8227135227ea5` |
-| Installer launcher SHA-256 | `1c7606570eda45bddebb954be50e3046b1363c9d45cb014ecea57c88984140e3` |
-| Release archive SHA-256 | `914e890f1e3a65d83db35bb30c2594e7235645bc0d6fb4f4b9f0e8c19cb4e28e` |
-| Publication package SHA-256 | `dccfdefaf4699518cb9d8ebed4f51f2eacfd3c446c70f243a558642e295f17c8` |
-| Public bootstrap SHA-256 | `1bbf1e64dc1a8578743914e8318beef14053c248104fc03c8686c2f9e83895e2` |
+| Version | `0.2.2-rc.7` |
+| Release ID | `0.2.2-rc.7-a1ab80b08dd6` |
+| Release manifest | `sha256:a1ab80b08dd6054e80af26ba958b1fdaab0c1381c6f8760e20d67b1b6025ee28` |
+| Manifest signature | `sha256:ce2e584b2c81824209662f618cb588b20076494eecdf6e731b0dab7f903bbc5d` |
+| Installer OCI digest | `sha256:42e2c2576dae0c76b0624146068be618048ed4bb5e10da29459645bffc22a8f9` |
+| Installer launcher SHA-256 | `68f10f37e48df6119e0560903b60fb840d48eba8c1981379ec6e2a5c70f2c906` |
+| Release archive SHA-256 | `dea1209eee6a7115842f25bc6451d250380a5fb4e700d0cc0e12c8b8fddcd305` |
+| Publication package SHA-256 | `c8c79367ab667e7e607dcf29f7df11c21ed455d9f112f0e161b4f637e016ce78` |
+| Public bootstrap SHA-256 | `3328b08ae0e40a28053da6f956d9ae9cd184fe555545f457cd1455a22b283ea2` |
 
 All eight OCI images referenced by the release were anonymously pulled and
 verified by exact digest after publication. The active product image digests
@@ -123,11 +124,13 @@ are:
 
 | Image | Digest |
 | --- | --- |
-| Edge | `sha256:34828a672ebefcd20fb9c6e51695f23c7570e3a42acc499aa13ffa418b2fb9b3` |
-| Panel | `sha256:64efc8f7efae77836ae0afcc7021e73f29f8108c0994367c2916e9cabd965843` |
-| OC App | `sha256:9eaf458e6c9e45f495e1da3ae3cf23b1bde2b90a016a3d32aa9b3240d42cbaa4` |
-| Omnigent | `sha256:1267a53116cf54992a7373e149b9d7fcd323b7243b375f466dd83447ce42a5e8` |
-| Prefect/automation | `sha256:31803323b198ca315d0eec46a887479ec66222b74ade481b5e45009e7e2c3972` |
+| Edge | `sha256:6c444b5606ac32762053a83bfcd3d53497729985c73e421467353e3393b33578` |
+| Panel | `sha256:b8ce8acc852c2121576e80bfdfd588e68e8ea4562176e005d3052e6b6d8b203f` |
+| OC App | `sha256:51430f1e819c78ac619dadf4dfc497578203d08519aafb204d30d00aa1a2c28f` |
+| Kanboard | `sha256:e9dc25fa37246a89a9b353b5657222961bd221afa463c32112307bc0385cca29` |
+| Omnigent | `sha256:2c0fe236057660f6c756c65eb5aa4f9fc88a9582f8aa4a14e0733f08060b2aa3` |
+| PostgreSQL | `sha256:aa6cb33cf4c19c765cefcf48d96176258800870a9a1e930ad126200f9d825139` |
+| Prefect/automation | `sha256:36b9322b7290021683f7aa1084625e40c4b790212137c3e485282e6e8294d12e` |
 
 The official Linux catalog reports `status=available`, the same version and
 the same installer/release hashes. The acquisition command is:
@@ -148,8 +151,8 @@ The installed instance is:
 | Instance ID | `404ea2f83f0cc77dfe725374b675fc4a` |
 | Target | `existing-server` |
 | Instance root | `/home/claude-user/.contextoctopus/official-0.2.2-rc.1` |
-| Current release | `0.2.2-rc.4-b1d9460d5698` |
-| Previous rollback release | `0.2.2-rc.3-d78ba84a6143` |
+| Current release | `0.2.2-rc.7-a1ab80b08dd6` |
+| Previous rollback release | `0.2.2-rc.6-83010ff4f000` |
 | Data format | `1` |
 | Product state | `installed=true`, `live=true`, `ready=true`, reason `ready` |
 | Runtime | all nine services `running` and `healthy` |
@@ -160,13 +163,32 @@ storage identity; the authoritative current release is the immutable release
 pointer and status above. Renaming the live storage root during an update would
 create risk without changing product identity.
 
-The rc.3 to rc.4 update passed backup validation, stopped the previous release,
+The rc.4 to rc.6 update passed backup validation, stopped the previous release,
 started the exact target release, waited for all nine services, ran the product
-probe, and atomically retained rc.3 as the previous release. Update receipt:
+probe, and atomically retained rc.4 as the previous release. Update receipt:
 
 ```text
-state/receipts/update-c066de5ebb2923afe1ba972fe4b3da2d.json
-operation_id = c066de5ebb2923afe1ba972fe4b3da2d
+state/receipts/update-620b6559d124f58e5fc0f9cf2ebe07f6.json
+operation_id = 620b6559d124f58e5fc0f9cf2ebe07f6
+result       = updated
+restore_required = false
+```
+
+The rejected rc.5 attempt is also retained as evidence. It failed before the
+release pointer changed because its OC App image omitted the managed graph
+seed. The original updater then also failed to restart rc.4 because it reused
+rc.5's instance-global environment. The host was recovered to a healthy rc.4,
+both defects were regression-tested, and rc.6 proved the corrected update path.
+
+The subsequent rc.6 to rc.7 update was acquired from the public official
+website rather than from the source tree. It verified the signed archive,
+consumed snapshot `3b84632307e110c43e11c20b0a594aa0`, started the exact
+digest-pinned rc.7 release, passed all nine health checks and the product probe,
+and atomically retained rc.6 as the rollback release. Update receipt:
+
+```text
+state/receipts/update-020da9b6bcbea388de24024f2f324f92.json
+operation_id = 020da9b6bcbea388de24024f2f324f92
 result       = updated
 restore_required = false
 ```
@@ -197,9 +219,32 @@ After the rc.4 update, a new all-nine-services consistency snapshot passed:
 The snapshot archive and receipts are owner-local operational material and are
 not publication artifacts.
 
+Immediately before rc.6, a further all-nine-services snapshot passed:
+
+| Property | Evidence |
+| --- | --- |
+| Operation | `2a987f4849858fdbb6601e55f6e28d41` |
+| Receipt | `state/receipts/snapshot-2a987f4849858fdbb6601e55f6e28d41.json` |
+| Archive SHA-256 | `066e4d80ab2df997aa251c0c79b5265fb2e5b243352e38e6647669efe336f24b` |
+| Payload | 181,184,197 bytes, 4,048 files |
+| Coverage | OC App, Kanboard, Omnigent artifacts/database, Prefect server/database/worker, private config, instance identity |
+| Result | `verified=true`, `services_resumed=true` |
+
+Immediately before rc.7, the production-path updater required and consumed a
+new all-nine-services snapshot:
+
+| Property | Evidence |
+| --- | --- |
+| Operation | `3b84632307e110c43e11c20b0a594aa0` |
+| Receipt | `state/receipts/snapshot-3b84632307e110c43e11c20b0a594aa0.json` |
+| Archive SHA-256 | `aaedaf270b3d2938da2f23b7ac11ca8edb2048b4f02c559d4027a1812b8cd8ef` |
+| Payload | 198,668,676 bytes, 4,480 files |
+| Coverage | OC App, Kanboard, Omnigent artifacts/database, Prefect server/database/worker, private config, instance identity |
+| Result | `verified=true`, `services_resumed=true` |
+
 ## Public ingress and domain evidence
 
-Observed after rc.4 cutover:
+Observed after rc.7 cutover:
 
 | Request | Result | Meaning |
 | --- | --- | --- |
@@ -212,7 +257,12 @@ The current production names already terminate HTTPS and traverse the retained
 managed reverse ingress. A future owner-chosen domain is a product/branding
 change, not a repair for current connectivity. Public port 22 is unnecessary;
 the website publisher continues to use the pre-existing restricted private
-publication bridge.
+publication bridge. An external probe found port 22 on the Beijing release host
+unreachable. The current private-center host still has its separate SSH daemon
+listening and had active administrator sessions during acceptance, so it was not
+disabled as a side effect of installing the product. That host-administration
+channel is not used by website download, OCI acquisition, browser access, or
+remote OC clients.
 
 `home=disabled` on `mcp.enjoyapier.cloud` is the expected separation-of-planes
 signal, not a degradation. Account/claim authority lives only at the official
@@ -221,7 +271,7 @@ origin.
 ## Pairing and one-Account state
 
 The expired-claim recovery behavior was exercised against the real official
-Home after installing rc.4:
+Home during this release series:
 
 1. the installer detected the expired local claim;
 2. it durably removed only that expired claim;
@@ -230,11 +280,33 @@ Home after installing rc.4:
 5. `claim-status` returned `state=waiting_for_owner`, not the former false
    `official Home is unreachable` result.
 
+That unconfirmed claim later expired, and rc.7 now reports that state honestly.
 No claim secret is included in this evidence. The remaining Owner confirmation
-is deliberately human-only and time bounded. After confirmation, the installer
-must exchange the claim for the local one-Account binding and then the Owner
-Workspace/Omnigent single-sign-on journey can be accepted. If the claim expires,
-the ordinary `pair` command now safely generates another one.
+is deliberately human-only and time bounded. After a fresh claim is confirmed,
+the installer must exchange it for the local one-Account binding and then the
+Owner Workspace/Omnigent single-sign-on journey can be accepted.
+
+The unauthenticated browser path was nevertheless accepted through the human
+boundary. A real Chromium session followed:
+
+```text
+mcp.enjoyapier.cloud/cockpit
+  -> private /api/auth/start
+  -> oc.enjoyapier.cloud/api/home/identity-handoff
+  -> official /api/auth/start
+  -> WorkOS AuthKit Sign in
+```
+
+All product-owned requests returned HTTP 200 or 302 and the former inline-script
+CSP rejection did not recur. The browser stopped at the expected email/social
+sign-in page without supplying Owner credentials.
+
+After the rc.7 website publication and center update, a fresh real Firefox
+session repeated the public journey. `https://mcp.enjoyapier.cloud` reached the
+hosted one-Account `Sign in` page and rendered the email, Google, Microsoft,
+GitHub, and Apple choices. The browser emitted third-party AuthKit CSP
+report-only diagnostics, but they did not block rendering or navigation. The
+session was closed without entering a credential.
 
 ## Runtime integration evidence
 
@@ -252,6 +324,74 @@ health mocks:
 The base content adapter is the local filesystem implementation. Neither
 OpenViking nor a vector/model/embedding credential is required for first boot.
 
+## Native desktop acceptance boundary
+
+A 2026-11-09 recheck confirmed that the missing Windows/macOS acceptance is an
+execution-authority and native-lab boundary, not a failing product test being
+hidden as success:
+
+- the latest Windows, macOS, Linux, and Web GitHub-hosted jobs were rejected
+  before a runner was allocated (`runner_id=0`, no executed steps); the GitHub
+  check annotation reports failed account payments or an insufficient Actions
+  spending limit;
+- repository Actions secrets contain only the restricted website publication
+  bridge credentials. The required Windows signing certificate/password, macOS
+  signing certificate/password, Apple ID app-specific password, and Apple Team
+  ID are not configured; and
+- the available Windows real-machine control endpoint was unreachable at the
+  transport layer during the recheck, while no eligible macOS x64/arm64 lab was
+  available as a substitute.
+
+Therefore no unsigned package, source build, browser-only check, or Linux-side
+simulation is being promoted as native acceptance. The already-passed local
+desktop contract tests remain useful engineering evidence, but the public
+catalog correctly keeps Windows and macOS unavailable until the signed bytes
+and real native journeys pass the existing release gates.
+
+The most recent full code-side desktop download/verification suite was proved
+independently of those native gates. From a clean source snapshot, desktop
+`0.4.1` accepted the immutable rc.6 release URL and installer digest, verified
+the downloaded Personal archive with its embedded ContextOctopus Ed25519 public key, and
+matched release ID `0.2.2-rc.6-83010ff4f000` and manifest
+`sha256:83010ff4f0007ad3392493bad460023079445ca91bd35ce030e64efc2363fc05`.
+The desktop security/release suite passed 43/43, the independent Desktop
+frontend built and passed lint/architecture boundaries, and all ten viewer and
+private-browser transport tests passed.
+
+After the rc.7 cutover, the Linux publisher refreshed the shared native-build
+preflight from its stale local rc.4 input to the exact public rc.7 URL and
+installer digest. The desktop verifier independently downloaded the website
+archive, verified its embedded Ed25519 signature, and matched release ID
+`0.2.2-rc.7-a1ab80b08dd6` and manifest
+`sha256:a1ab80b08dd6054e80af26ba958b1fdaab0c1381c6f8760e20d67b1b6025ee28`.
+The current desktop security/release contract suite passed 45/45 and the
+release-candidate Python checks passed 2/2. This prepares the common input but
+does not substitute for a signed native build or real-machine acceptance.
+
+Against the live rc.7 installation, the stable `connection --json` contract
+returned release ID `0.2.2-rc.7-a1ab80b08dd6`,
+`https://mcp.enjoyapier.cloud`, the `/cockpit` Workspace URL, no credential,
+and `agent_authorized=false`. It correctly reports
+`owner_setup=required`: the address handoff is ready, while the human Owner
+claim remains an explicit prerequisite rather than a hidden second account or
+an Agent token.
+
+The repository now also has a GitHub-independent operator-owned native release
+path. A controlled Windows x64, Intel Mac, or Apple Silicon Mac builder must
+prove a clean checkout at the approved `master` SHA, use an explicitly
+disposable build environment, run the same signing/notarization and packaged
+runtime gates, and export one source-bound handoff containing no signing
+credential. The Linux publisher accepts only the exact three-target set,
+rehashes all bytes, verifies their native and Personal-release receipts agree,
+and emits a closed import receipt before website assembly. Candidate sealing
+accepts explicit operator-owned source/build coordinates, so neither native
+production nor website publication requires a GitHub-hosted runner or artifact.
+
+This new path is contract-tested, not represented as native acceptance: no real
+Windows/macOS signing identity or three-platform handoff has yet passed through
+it. The public catalog therefore remains correctly unavailable for Windows and
+macOS.
+
 ## Retirement and host hygiene
 
 The following exact historical product-owned runtime was removed after route
@@ -267,13 +407,20 @@ Final checks found no Hermes image, container, service, or process. The
 `oc-notebook-autocommit.service` unit remains installed only as an inert
 historical unit and is confirmed `disabled` and `inactive`.
 
+The rc.7 cutover also removed the two exact, unused anonymous Kanboard volumes
+created by the former image-declared mount behavior. The active Kanboard now
+uses bounded tmpfs for `/var/www/app/plugins` and `/etc/nginx/ssl`, while its
+owned data bind remains under the Instance root. No unrelated volume was
+pruned.
+
 Unrelated `shadowbox`, `lisa-cn-upstream-relay`, and
 `oc-beijing-ssh-bridge` workloads were preserved. No global image/volume prune
 was used. The current and previous signed OC release images remain intentionally
 available for rollback.
 
-Disposable build cache cleanup reduced root filesystem use from 85% to 80%,
-leaving approximately 19 GiB free at final inspection.
+Disposable build cache cleanup after rc.6 reclaimed 6.157 GB without pruning
+images or volumes. Root filesystem use fell to 83%, leaving approximately
+17 GiB free at final inspection.
 
 ## Acceptance ledger
 
@@ -288,24 +435,28 @@ leaving approximately 19 GiB free at final inspection.
 | Official website Linux acquisition | passed |
 | Fresh Linux install path | passed in this execution series |
 | rc.2 -> rc.3 -> rc.4 update chain | passed |
+| rc.5 immutable candidate rejection | passed; failure retained and not overwritten |
+| rc.4 -> rc.6 guarded update and previous pointer | passed |
+| rc.6 -> rc.7 official-website update and previous pointer | passed |
 | Rollback pointer retained | passed |
 | Consistent backup and isolated restore | passed |
-| rc.4 consistency snapshot and service resume | passed |
+| rc.4, pre-rc.6, and pre-rc.7 consistency snapshots and service resume | passed |
 | HTTPS public center and Workbench ingress | passed |
 | Expired claim renewal | passed against production Home |
-| First Owner browser confirmation | waiting for owner |
-| One-login Owner -> Workspace -> Workbench journey | blocked by the pending human confirmation |
+| Unauthenticated center -> official one-Account login redirect | passed again after rc.7 in Firefox; sign-in choices rendered |
+| First Owner browser confirmation | fresh claim and owner action required; prior claim expired |
+| One-login Owner -> Workspace -> Workbench journey | waiting on the human confirmation boundary |
 | Hermes and historical OC runtime retirement | passed |
-| Windows x64 signed native acquisition/connect journey | not accepted; signed native artifact and eligible lab run absent |
-| macOS x64/arm64 notarized acquisition/connect journeys | not accepted; notarized artifacts and eligible lab runs absent |
+| Windows x64 signed native acquisition/connect journey | not accepted; signing authority absent, hosted runner blocked by billing, and real-machine control endpoint unavailable |
+| macOS x64/arm64 notarized acquisition/connect journeys | not accepted; signing/notarization authority and eligible native labs absent; hosted runner blocked by billing |
 
 ## Next authorized actions
 
-1. The Owner opens the current time-bounded claim URL, signs in with the one OC
-   Account, and confirms this Instance.
+1. Start a fresh time-bounded claim; the Owner opens its URL, signs in with the
+   one OC Account, and confirms this Instance.
 2. Run `claim-status` and the normal first-Owner completion path, then verify
    Workspace and Omnigent admission without a second credential form.
-3. Keep rc.4 labeled as a release candidate until the first-Owner journey is
+3. Keep rc.7 labeled as a release candidate until the first-Owner journey is
    accepted.
 4. Produce platform-signed Windows x64 and notarized macOS x64/arm64 artifacts
    through the existing native candidate gates, publish them on the official

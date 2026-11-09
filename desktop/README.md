@@ -294,6 +294,13 @@ descriptor and exact edge routes from those three bytes, runs source/browser/edg
 checks with required downloads, and uploads one publishable website candidate.
 It does not deploy, promote `stable`, or substitute for the interactive OS journey.
 
+An equivalent operator-owned producer is available for controlled Windows and
+Mac build machines when GitHub-hosted runners are unavailable. It enforces the
+same master/source, signing, notarization, packaged-runtime and native receipt
+gates, exports three source-bound handoffs, and lets the Linux publisher import
+only their exact bytes. See
+[`docs/runbooks/oc-desktop-owned-native-release.md`](../docs/runbooks/oc-desktop-owned-native-release.md).
+
 The separate `OC desktop candidate staging acceptance` workflow is the only
 artifact-first continuation. It downloads one named candidate run, verifies its
 closed publication manifest, requires approval through the

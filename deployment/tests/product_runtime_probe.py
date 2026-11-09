@@ -26,6 +26,9 @@ with tempfile.TemporaryDirectory() as temporary, patch.dict(os.environ, {
     compiled = compile_application(declaration)
     catalog = compiled.catalog(view="model", detail="definition").snapshot().as_json()
     assert catalog["nodes"] and catalog["roots"]
+    from oc_app.bootstrap.graph_managed import load_seed_manifest
+    seed = load_seed_manifest()
+    assert seed.graph_id == "oc.runtime.main" and seed.node_ids
     assert not app.relational.path.exists()
     print("ACTUAL_APPLICATION_AND_READONLY_CATALOG_PASS", catalog["counts"], flush=True)
     for module in ["oc_app.capabilities.team.profiles.info_interaction_officer",
