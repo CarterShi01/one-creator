@@ -1,5 +1,5 @@
 /** Official Home API client (same-origin `/api/home*` on the official identity service). */
-import type { HomeCatalogView, HomeCheckoutView, HomeClaimPreview, HomeComponentId, HomeInstallOptionsView, HomeInstanceView, HomePlanId, HomeView } from "@oc/contract/home";
+import type { HomeCatalogView, HomeCheckoutView, HomeClaimPreview, HomeComponentId, HomeInstanceView, HomePlanId, HomeView } from "@oc/contract/home";
 
 export type HomeSessionView =
   | { readonly kind: "ready"; readonly home: HomeView }
@@ -73,16 +73,6 @@ export const homeApi = {
     });
     if (!response.ok) throw new Error(`Plan catalog returned HTTP ${response.status}.`);
     return response.json() as Promise<HomeCatalogView>;
-  },
-
-  async installOptions(signal?: AbortSignal): Promise<HomeInstallOptionsView> {
-    const response = await fetch("/api/home/install-options", {
-      credentials: "same-origin",
-      headers: { accept: "application/json" },
-      ...(signal ? { signal } : {}),
-    });
-    if (!response.ok) throw new Error(`Installation options returned HTTP ${response.status}.`);
-    return response.json() as Promise<HomeInstallOptionsView>;
   },
 
   async createCheckout(input: {

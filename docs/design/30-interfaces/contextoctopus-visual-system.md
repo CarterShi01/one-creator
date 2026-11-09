@@ -2,9 +2,9 @@
 doc: design
 title: "ContextOctopus Visual System"
 status: current
-summary: "One brand language, a complete client-first frontend, independent Web compatibility, shared Workspace features, and thin native OC chrome."
+summary: "One brand language, a plain-language public website with its own signed-in home, a complete client-first frontend, shared Workspace features, and thin native OC chrome."
 canon_ref: interfaces
-last_reconciled: "2026-11-07"
+last_reconciled: "2026-11-09"
 owns: []
 ---
 
@@ -19,7 +19,7 @@ component library.
 
 ```text
 shared brand contract
-  ├── public Website kit       explanation, direct Windows/Mac downloads
+  ├── public Website kit       explanation, downloads, and "My OC" (/account)
   └── product UI kit
         ├── shared workspace  one route/nav/controller/entity implementation
         │     ├── desktop     complete primary client; independent artifact
@@ -29,14 +29,19 @@ shared brand contract
 
 The three surfaces share the mark, semantic color roles, product vocabulary,
 type roles, spacing rhythm, focus treatment, and the Context Trace signature.
-The Website keeps its dependency-free HTML/CSS components. Account and Cockpit
-may share low-level React product primitives because they ship in the same Web
-application, but they do not share page layouts.
+The Website keeps its dependency-free HTML/CSS components. The official Account
+(`/account`, "My OC") is part of the Website: it uses the Website's stylesheet,
+header and buttons, and imports nothing from the product except the official
+Home contract types. It does not share page layouts with Cockpit.
 
 This boundary is deliberate:
 
-- Website must stay fast, independently deployable, and expressive enough to
-  explain the product.
+- Website must stay fast, independently deployable, and understandable by a
+  person who is not technical: plain words, one main action per screen, English
+  and Chinese, light and dark. Commands, checksums and release mechanics sit
+  behind a disclosure, never in the first screen.
+- A signed-in visitor's home on the Website is their own OC list (`/account`);
+  the introduction is for people who have not signed in.
 - OC is one installed product. Its native host manages the local lifecycle;
   an unprivileged Account view reuses official identity/Plan authorities.
   `/account` is also a browser recovery fallback; `/console` and `/app` are
@@ -100,7 +105,8 @@ every link or icon.
 
 - Website display: Schibsted Grotesk. It carries the public thesis and is never
   imported into dense Cockpit views.
-- Website body: Source Sans 3.
+- Website body: Source Sans 3. Both fall back to the stable system CJK fonts
+  below for Chinese; Chinese headings use no negative letter-spacing.
 - Product display/body: Red Hat Display and Red Hat Text for Latin, followed by
   stable system CJK fallbacks (`PingFang SC`, `Microsoft YaHei UI`, and
   `Noto Sans CJK SC`).
@@ -113,7 +119,8 @@ behavior do not.
 ### 3.3 Shape, spacing, and motion
 
 - Use a 4px base spacing unit and align major sections to an 8px rhythm.
-- Radius is 0, 4, or 6px. A working interface is not a wall of floating cards.
+- Product radius is 0, 4, or 6px. A working interface is not a wall of floating
+  cards. The Website is softer: 14–20px surfaces and fully rounded buttons.
 - Use alignment and quiet rules before shadows. Shadows are reserved for a
   temporary layer or a clearly elevated object.
 - Product controls transition in 120–180ms. Respect reduced motion.
@@ -131,12 +138,12 @@ fallback, not a competing logo.
 
 | Property | Website | OC app / Account settings | Private Cockpit |
 |---|---|---|---|
-| Primary job | understand and download | establish/join OC; manage identity and settings | perform and inspect work |
-| Density | low, editorial | low–medium | high |
+| Primary job | understand, download, and reach "My OC" | establish/join OC; manage identity and settings | perform and inspect work |
+| Density | low, plain-language | low–medium | high |
 | Dominant type | expressive display | product display | product UI/CJK |
-| Signature | one app / one Brain Trace | Account-to-OC custody Trace | current route and live context Trace |
+| Signature | any assistant → one OC Trace | Account-to-OC custody Trace | current route and live context Trace |
 | Pulse use | primary CTA and mark | mark or one activation moment | mark only; operations use semantic status colors |
-| Navigation | small public header | Account header and task actions | stable product shell and business tree |
+| Navigation | small public header with language switch | Account header and task actions | stable product shell and business tree |
 | Component ownership | Website kit | product UI kit | product UI kit + floorplans |
 
 The transition must feel like entering progressively deeper layers of the same
@@ -146,8 +153,7 @@ never enables machine execution. Browser Workspace remains directly usable.
 It must not feel like several products, or require a Console detour.
 
 The exact promise `Keep the work. Change the agent.` is a cross-surface brand
-contract. Website uses it as the public thesis; Account uses it in restrained
-chrome. Dense Cockpit chrome uses the same mark, color roles and named
+contract. Website uses it as the public thesis (Chinese: `工作留下，AI 随你换。`). Dense Cockpit chrome uses the same mark, color roles and named
 `Account & settings` and `Open OC app` transitions. A brand mark always
 returns to the current surface home; it never hides a cross-surface transition.
 

@@ -1,16 +1,20 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-title-zh="我的 OC · ContextOctopus">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="theme-color" content="#f3f6f8" />
+    <meta name="color-scheme" content="light dark" />
+    <meta name="theme-color" content="#f3f6f8" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#0b1117" media="(prefers-color-scheme: dark)" />
     <meta name="robots" content="noindex" />
     <link rel="icon" href="%BASE_URL%favicon.svg" type="image/svg+xml" />
-    <title>Account · ContextOctopus</title>
+    <link rel="stylesheet" href="/src/styles.css" />
+    <noscript><style>body { opacity: 1 !important; animation: none !important; }</style></noscript>
+    <title>My OC · ContextOctopus</title>
   </head>
   <body>
     <div id="root"></div>
-    <noscript>ContextOctopus Account settings require JavaScript. Downloads remain available at <a href="/#downloads">contextoctopus.com</a>.</noscript>
+    <noscript><p class="wrap">Your ContextOctopus account needs JavaScript. Downloads are still available on the <a href="/#downloads">home page</a>.</p></noscript>
     <script type="module" src="/account/main.tsx"></script>
   </body>
 </html>

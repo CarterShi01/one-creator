@@ -1,21 +1,17 @@
 import { useEffect, useId, useRef, useState } from "react";
-import { HANDBOOK_PATH, PRODUCT_SITE_PATH } from "./product-entry";
-import "./account-menu.css";
+import { useT } from "./i18n";
 
-/** Official-site account menu (simplified from the workspace chrome menu). */
-export function AccountMenu({
-  email,
-  onLogout,
-  displayName,
-}: {
+/** Who is signed in, with the way out. */
+export function AccountMenu({ email, displayName, onLogout }: {
   readonly email: string;
+  readonly displayName: string;
   readonly onLogout: () => void;
-  readonly displayName?: string;
 }) {
-  const label = displayName?.trim() || email.trim() || "Account";
-  const initial = label.trim().slice(0, 1).toUpperCase() || "A";
+  const { t } = useT();
+  const label = displayName.trim() || email.trim();
   const [open, setOpen] = useState(false);
   const root = useRef<HTMLDivElement>(null);
+  const trigger = useRef<HTMLButtonElement>(null);
   const popoverId = useId();
   useEffect(() => {
     if (!open) return;
@@ -23,10 +19,9 @@ export function AccountMenu({
       if (!root.current?.contains(event.target as Node)) setOpen(false);
     };
     const close = (event: KeyboardEvent) => {
-      if (event.key === "Escape") {
-        setOpen(false);
-        root.current?.querySelector<HTMLButtonElement>(".oc-account-menu__trigger")?.focus();
-      }
+      if (event.key !== "Escape") return;
+      setOpen(false);
+      trigger.current?.focus();
     };
     document.addEventListener("pointerdown", dismiss);
     document.addEventListener("keydown", close);
@@ -35,17 +30,16 @@ export function AccountMenu({
       document.removeEventListener("keydown", close);
     };
   }, [open]);
-  return <div ref={root} className="oc-account-menu" data-open={open || undefined} data-placement="below">
-    <button className="oc-account-menu__trigger" type="button" aria-label={`${email || label} account menu`} aria-expanded={open} aria-controls={popoverId} onClick={() => setOpen((value) => !value)}>
-      <b aria-hidden="true">{initial}</b>
-      <span><strong>{label}</strong><small>Account</small></span>
-      <i aria-hidden="true">⌄</i>
+  return <div ref={root} className="account-menu">
+    <button ref={trigger} className="account-menu-trigger" type="button" aria-label={t("Account menu", "账户菜单")}
+      aria-expanded={open} aria-controls={popoverId} onClick={() => setOpen((value) => !value)}>
+      <span aria-hidden="true">{(label || "?").slice(0, 1).toUpperCase()}</span>
     </button>
-    {open ? <div className="oc-account-menu__popover" id={popoverId}>
-      <header><span>Signed in as</span><strong>{email || label}</strong></header>
-      <a href={PRODUCT_SITE_PATH}>Product site</a>
-      <a href={HANDBOOK_PATH}>Help &amp; docs</a>
-      <button type="button" onClick={onLogout}>Sign out</button>
+    {open ? <div className="account-menu-popover" id={popoverId}>
+      <p><small>{t("Signed in as", "当前登录")}</small><strong>{email || label}</strong></p>
+      <a href="/handbook/">{t("Help", "帮助")}</a>
+      <a href="/privacy.html">{t("Privacy", "隐私")}</a>
+      <button type="button" onClick={onLogout}>{t("Sign out", "退出登录")}</button>
     </div> : null}
   </div>;
 }

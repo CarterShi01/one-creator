@@ -1,33 +1,102 @@
-import { platformHint, renderDownloads } from "./download-view.js";
+import { bi } from "./bilingual.js";
+import { detectPlatform, recommendedArtifact, renderDownloads } from "./download-view.js";
+import { reveal, startLanguage } from "./i18n.js";
 import { validateReleaseDescriptor } from "./release-contract.js";
-import { wireAgentInstruction, wireInstanceForm } from "./workspace-url.js";
 import { wireServerInstall } from "./server-install.js";
+import { forgetSession, rememberSession, sessionExpected } from "./session-hint.js";
 import release from "../downloads/release.json";
 
 validateReleaseDescriptor(release);
+startLanguage();
 
 const canonicalUrl = import.meta.env.VITE_CANONICAL_URL || "https://contextoctopus.com";
 document.querySelector("[data-canonical]").href = `${canonicalUrl.replace(/\/$/, "")}/`;
 document.querySelector("[data-year]").textContent = new Date().getFullYear();
-document.querySelector("[data-platform-hint]").textContent =
-  platformHint(navigator.userAgentData?.platform || navigator.platform, navigator.userAgent);
 
-async function reflectAccountState() {
+// A signed-in person's home is their own OC, not this introduction. A link that
+// names a part of this page (for example #downloads) is honoured as written.
+const arrivedForThisPage = window.location.hash.length > 1;
+async function enterAccount() {
+  let signedIn = false;
   try {
-    // The official session probe: 200 means signed in to the official Account,
-    // anything else (401 anonymous, 404 disabled, network failure) leaves the label alone.
     const response = await fetch("/api/home", { credentials: "same-origin", headers: { accept: "application/json" } });
-    if (response.status !== 200) return;
-    // Account status is secondary. It never changes or hides the download actions.
-    document.querySelectorAll("[data-account-label]").forEach((label) => {
-      label.textContent = "My account";
-    });
+    signedIn = response.status === 200;
   } catch {
-    // Download and direct Workspace access do not depend on official account availability.
+    // The introduction and the downloads never depend on the account service.
   }
+  if (!signedIn) {
+    forgetSession();
+    reveal();
+    return;
+  }
+  rememberSession();
+  // The path check keeps a misrouted edge from sending the visitor round in circles.
+  if (!arrivedForThisPage && window.location.pathname !== "/account") {
+    window.location.replace("/account");
+    return;
+  }
+  for (const link of document.querySelectorAll("[data-account-link]")) link.innerHTML = bi("My OC", "我的 OC");
+  reveal();
+}
+// Only someone who was signed in last time waits for the answer; everyone else sees the page at once.
+if (!sessionExpected() || arrivedForThisPage) reveal();
+void enterAccount();
+
+const hero = document.querySelector("[data-hero-download]");
+const heroLabel = document.querySelector("[data-hero-download-label]");
+const heroNote = document.querySelector("[data-hero-note]");
+
+async function detectVisitor() {
+  let architecture = "";
+  try {
+    architecture = (await navigator.userAgentData?.getHighEntropyValues?.(["architecture"]))?.architecture || "";
+  } catch {
+    // Most browsers do not say; the page then offers the common choice and explains it.
+  }
+  const visitor = detectPlatform(navigator.userAgentData?.platform || navigator.platform, navigator.userAgent, architecture);
+  // An iPad presents itself as a Mac; only a touch screen tells them apart.
+  return visitor.os === "macos" && navigator.maxTouchPoints > 1 ? { os: "mobile", arch: null } : visitor;
 }
 
+function resetHero() {
+  hero.setAttribute("href", "#downloads");
+  hero.removeAttribute("download");
+  heroLabel.innerHTML = bi("Download OC", "下载 OC");
+}
+
+function presentForVisitor(catalog, visitor) {
+  resetHero();
+  if (visitor.os === "mobile") {
+    heroNote.innerHTML = bi("OC runs on Mac and Windows computers. Open this page on your computer to download it.",
+      "OC 运行在 Mac 和 Windows 电脑上，请在电脑上打开本页下载。");
+    return;
+  }
+  if (visitor.os === "linux") {
+    hero.setAttribute("href", "#linux-headless");
+    heroLabel.innerHTML = bi("Get OC", "获取 OC");
+    heroNote.innerHTML = bi("On Linux, OC installs on a server with one line. The desktop app is for Mac and Windows.",
+      "在 Linux 上，OC 用一行命令装在服务器上。桌面应用支持 Mac 和 Windows。");
+    return;
+  }
+  const artifact = recommendedArtifact(catalog, visitor);
+  if (!artifact) return;
+  const row = document.querySelector(`[data-download-platform="${artifact.platform}"][data-download-arch="${artifact.arch}"]`);
+  row?.setAttribute("data-recommended", "");
+  hero.setAttribute("href", artifact.url);
+  hero.setAttribute("download", artifact.filename);
+  const name = artifact.platform === "macos" ? "Mac" : "Windows";
+  heroLabel.innerHTML = bi(`Download for ${name}`, `下载 ${name} 版`);
+  heroNote.innerHTML = artifact.platform === "macos" && !visitor.arch
+    ? bi('Free. For Macs with an Apple chip, 2020 and later. <a href="#downloads">Other downloads</a>',
+      '免费。适用于 Apple 芯片的 Mac（2020 年及以后）。<a href="#downloads">其他版本</a>')
+    : bi('Free. No sign-up to download. <a href="#downloads">Other downloads</a>',
+      '免费。下载无需注册。<a href="#downloads">其他版本</a>');
+}
+
+// The page was built with one release. Downloads stay offered only while the
+// live catalog says exactly the same thing; anything else withdraws the links.
 async function refreshDownloads() {
+  const grid = document.querySelector("[data-download-grid]");
   const status = document.querySelector("[data-download-status]");
   try {
     const response = await fetch("/downloads/catalog.json", { credentials: "omit", cache: "no-store",
@@ -44,49 +113,21 @@ async function refreshDownloads() {
             artifact.url !== null || !["artifact-missing", "artifact-invalid"].includes(artifact.unavailableReason)))) {
       throw new Error("Invalid release catalog");
     }
-    document.querySelector("[data-download-grid]").innerHTML = renderDownloads(catalog);
-    const available = catalog.artifacts.filter((artifact) => artifact.available).length;
-    status.textContent = available === 3 ? "All three installers verified · direct downloads · no sign-in." :
-      available ? "Some installers are unavailable. Only verified files can be downloaded." :
-        "Installers are unavailable on this host. No download has been published.";
+    grid.innerHTML = renderDownloads(catalog);
+    status.textContent = "";
+    presentForVisitor(catalog, await detectVisitor());
   } catch {
-    document.querySelectorAll("[data-native-download]").forEach((link) => {
+    for (const link of document.querySelectorAll("[data-native-download]")) {
       const notice = document.createElement("span");
-      notice.className = "download-unavailable";
-      notice.textContent = "Download unavailable";
+      notice.className = "dl-unavailable";
+      notice.innerHTML = bi("Not available right now", "暂时无法下载");
       link.replaceWith(notice);
-    });
-    status.textContent = "Cannot verify the public release catalog. Downloads are unavailable; please try again later.";
+    }
+    resetHero();
+    status.innerHTML = bi("Downloads cannot be confirmed right now. Please try again in a few minutes.",
+      "暂时无法确认下载文件，请过几分钟再试。");
   }
 }
 
-void reflectAccountState();
 void refreshDownloads();
-wireInstanceForm(document);
-wireAgentInstruction(document);
 void wireServerInstall(document);
-
-const nav = document.querySelector("[data-nav]");
-const navToggle = document.querySelector("[data-nav-toggle]");
-function closeNavigation({ restoreFocus = false } = {}) {
-  const wasOpen = navToggle.getAttribute("aria-expanded") === "true";
-  navToggle.setAttribute("aria-expanded", "false");
-  navToggle.setAttribute("aria-label", "Open navigation");
-  nav.dataset.open = "false";
-  if (restoreFocus && wasOpen) navToggle.focus();
-}
-navToggle.addEventListener("click", () => {
-  const open = navToggle.getAttribute("aria-expanded") === "true";
-  navToggle.setAttribute("aria-expanded", String(!open));
-  navToggle.setAttribute("aria-label", open ? "Open navigation" : "Close navigation");
-  nav.dataset.open = String(!open);
-});
-nav.addEventListener("click", (event) => {
-  if (event.target instanceof HTMLAnchorElement) closeNavigation();
-});
-document.addEventListener("keydown", (event) => {
-  if (event.key === "Escape") closeNavigation({ restoreFocus: true });
-});
-document.addEventListener("pointerdown", (event) => {
-  if (!nav.contains(event.target) && !navToggle.contains(event.target)) closeNavigation();
-});

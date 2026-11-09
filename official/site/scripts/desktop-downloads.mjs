@@ -4,6 +4,7 @@ import { copyFile, lstat, mkdir, open, readFile, realpath, rename, rm } from "no
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { pipeline } from "node:stream/promises";
+import { bi } from "../src/bilingual.js";
 import { renderDownloads } from "../src/download-view.js";
 import { releasePresentation, validateReleaseDescriptor } from "../src/release-contract.js";
 
@@ -12,24 +13,17 @@ export const release = JSON.parse(await readFile(new URL("../downloads/release.j
 const nativePrefix = `/downloads/oc/${release.version}/`;
 validateReleaseDescriptor(release);
 
+// The page templates carry no release wording of their own: the channel decides
+// what a visitor is told, and an unresolved placeholder fails the build.
 export function transformReleaseHtml(html, descriptor = release) {
   const presentation = releasePresentation(descriptor);
+  const question = presentation.question
+    ? `<details class="faq-item" data-release-question><summary>${bi(presentation.question.q.en, presentation.question.q.zh)}</summary><p>${bi(presentation.question.a.en, presentation.question.a.zh)}</p></details>`
+    : "";
   const replacements = {
     "%OC_DESKTOP_VERSION%": descriptor.version,
-    "%OC_RELEASE_LABEL%": presentation.label,
-    "%OC_RELEASE_HERO_DETAIL%": presentation.heroDetail,
-    "%OC_RELEASE_WARNING_TITLE%": presentation.warningTitle,
-    "%OC_RELEASE_WARNING_BODY%": presentation.warningBody,
-    "%OC_RELEASE_SOURCE_NOTE%": presentation.sourceNoteHtml,
-    "%OC_RELEASE_FLOW_NOTE%": presentation.flowNote,
-    "%OC_RELEASE_PRICING_TITLE%": presentation.pricingTitleHtml,
-    "%OC_RELEASE_PRICING_INTRO%": presentation.pricingIntro,
-    "%OC_RELEASE_PLAN_LABEL%": presentation.planLabel,
-    "%OC_RELEASE_PLAN_HEADING%": presentation.planHeading,
-    "%OC_RELEASE_PLAN_BODY%": presentation.planBodyHtml,
-    "%OC_RELEASE_PLAN_META%": presentation.planMeta,
-    "%OC_RELEASE_SUPPORT_BODY%": presentation.supportBodyHtml,
-    "%OC_RELEASE_START_STATUS%": presentation.startStatus,
+    "%OC_RELEASE_BADGE%": bi(presentation.badge.en, presentation.badge.zh),
+    "%OC_RELEASE_QUESTION%": question,
   };
   let output = html;
   for (const [token, value] of Object.entries(replacements)) output = output.replaceAll(token, value);
@@ -162,7 +156,10 @@ export function desktopDownloads({ artifactDirectory, required = false } = {}) {
     name: "oc-verified-desktop-downloads",
     configResolved(config) { outputDirectory = resolve(config.root, config.build.outDir); },
     async configureServer(server) {
-      server.middlewares.use(downloadMiddleware(await getPublication()));
+      const downloads = downloadMiddleware(await getPublication());
+      // In development the page script imports the descriptor as a module from the same folder name.
+      server.middlewares.use((request, response, next) =>
+        (request.url || "").startsWith("/downloads/release.json?") ? next() : downloads(request, response, next));
     },
     async configurePreviewServer(server) {
       const built = await loadPublication({ artifactDirectory: join(outputDirectory, "downloads", "oc", release.version), required });

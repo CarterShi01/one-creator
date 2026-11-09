@@ -147,7 +147,7 @@ http {
   assert.deepEqual(await (await fetch(stagingOrigin + "/api/me")).json(), { authed: false });
   const account = await fetch(origins[0] + "/account?advanced=server");
   assert.equal(account.status, 200);
-  assert.match(await account.text(), /<title>Account · ContextOctopus<\/title>/);
+  assert.match(await account.text(), /<title>My OC · ContextOctopus<\/title>/);
   const retired = await fetch(origins[0] + "/desktop-auth?request=opaque-test-id", { redirect: "manual" });
   assert.equal(retired.status, 308);
   assert(retired.headers.get("location").endsWith("/account"));

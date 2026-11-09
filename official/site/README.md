@@ -1,60 +1,57 @@
 # ContextOctopus website
 
-The public, English download-first entry for **one OC desktop application**.
-Dependency-free HTML/CSS/JavaScript with Vite and existing bundled fonts; no
-application imports, analytics, embedded password form, or payment collection.
-An authenticated website session changes only the secondary Account label.
-Downloads never become “Open Console.”
+The public website for OC, written for people who are not technical: what OC is,
+how to get it, and a signed-in home that shows the OCs a person owns.
 
-The static pages stay dependency-free. The separate `account.html` entry
-(`account/`) is the React Account area backed by the official identity service
-(`official/identity`, same-origin `/api/home*` and `/api/auth/*`). It imports
-only brand tokens and `BrandMark` from the product UI (Vite alias `@oc-brand`)
-and the Home contract from `official/identity/contract/home.ts`. The homepage
-Account label probes `GET /api/home` (official session) and never an OC instance.
+| Page | Route | What it is for |
+| --- | --- | --- |
+| `index.html` | `/` | Introduction and downloads. Static HTML with a small script; complete without JavaScript. |
+| `account.html` | `/account` | "My OC": sign in, confirm a newly installed OC, open an OC, plan and features. React. |
+| `privacy.html` | `/privacy.html` | Plain-language privacy notice. `noindex`. |
 
-## Agent-led and Linux entry
+There is no fourth page and no placement wizard. Installation is explained in one
+place (the home page's "Get OC" section) for both ways of running OC: on a
+computer (desktop download) or on the person's own Linux server (one command).
 
-The Linux center card is independent of the three native desktop downloads.
-It offers one checksum-bound bootstrap command only after the official Personal
-files and every digest-pinned OCI image have passed public acquisition gates.
-Recommended cloud remains visibly coming later and never blocks self-hosting.
-The command is for an interactive SSH terminal; existing Docker/Compose and an
-HTTPS edge to loopback port 8787 are prerequisites, not silently installed.
+## How it behaves
 
-On the deployment machine, run `deployment/server_acquisition.py` with the
-retained publication package and receiver receipt, or consume the release
-workflow's `contextoctopus-server-entry-<version>` artifact. Set
-`OC_SERVER_DOWNLOAD_DIR` to that verified directory when building this website.
-The build rechecks `catalog.json`, `install.sh` and their bound public evidence;
-a configured invalid input fails the build. Without an input, the Linux card is
-unavailable and `install.sh` exits nonzero without installing. The build publishes
-`/server/catalog.json` and `/install.sh`; immutable Linux files remain on the
-existing official `/releases/personal/<version>/` host, never GitHub download URLs.
-See the [design](../docs/design/50-delivery/linux-center-acquisition.md) and
-[publication and remote-client runbook](../docs/runbooks/oc-linux-center-publication.md).
+- **Two languages.** Every string exists in English and Chinese in the same
+  document; `<html lang>` decides which is shown (`src/styles.css`). Page
+  templates use the shorthand `{{English||中文}}`, expanded at build time by
+  `src/bilingual.js`; scripts use `bi(en, zh)`, and the account uses
+  `t(en, zh)`. The language is the saved choice, otherwise the browser's
+  (`src/i18n.js`). It is never a query parameter: the edge hands some query keys
+  on `/` to the application. Without JavaScript the page is English.
+- **Light and dark** follow the system. Brand roles (`--oc-brand-*`) are shared
+  with the product and checked by `tools/verify-contextoctopus-visual-contract.mjs`;
+  the website's own roles (`--bg`, `--surface`, `--text` ...) have a dark reading.
+- **Signed in means "my OC".** The home page asks `GET /api/home` (official
+  session). A signed-in visitor who opens the bare `/` is taken to `/account`; a
+  link that names a part of the page (`/#downloads`, `/#linux-headless`) is
+  honoured as written, so downloads stay reachable. The website never asks an OC
+  instance anything. Downloads never need an account.
+- **The main button downloads for the visitor's own computer** (Windows, or Mac)
+  once the live catalog confirms the file. A Mac's chip cannot be read reliably
+  (Safari reports every Mac as Intel), so an unknown Mac is offered the Apple
+  chip build and told so, with the other downloads one click away. Phones are
+  told to use a computer; Linux is pointed at the server command.
+- **Release state in plain words.** `src/release-contract.js` maps the channel
+  (`dev-preview`, `release-candidate`, `stable`) to a badge, one sentence under
+  the downloads and, for an unsigned preview, a "why does my computer warn me"
+  question. Checksums and signing details sit behind "File details".
+- **Server command.** The copy button works only after the live
+  `/server/catalog.json` confirms the exact command the page was built with;
+  otherwise the command is removed, not guessed. Without a published server
+  release the card says so and `install.sh` exits nonzero without installing.
 
-After starting or selecting an OC, copy its instruction to an **existing Agent**.
-The Agent identifies its own environment and executes the installer; OC desktop
-does not discover Agents or activate a Provider Host. The existing-OC form can
-generate this instruction locally without transmitting or storing the address.
-It points to the selected OC's anonymous `GET /api/setup` (`oc.agent-setup/1`),
-not an official service's authority or an invented central Client CDN.
+The anchors `#downloads` and `#linux-headless` are a contract with the product:
+the desktop client and the Workspace link to them. `/account#claim=<code>` is the
+link an installer shows; the account page keeps the code through sign-in and
+asks one question ("Is this your OC?").
 
-MCP admission and optional Host execution require distinct consent. Agent-only
-machines need no OC desktop. The visible `#linux-headless` section distinguishes
-Linux center creation (existing Deployment, verified Personal release,
-`existing-server` target) from Agent enrollment against an existing OC.
-Unavailable releases must stop installation; handbook pages are not release
-availability evidence. There is no Linux desktop artifact. The three Windows /
-Mac catalog checks and immutable native filenames remain unchanged.
-
-The published native preview remains **0.2.1** even though current source
-implements the Agent-led entry. A visible note beside downloads and the journey
-distinguishes these facts. Producing and verifying the newer native application
-belongs to the deployment-machine build/publication process; source changes
-never imply that the current source version exists as a Windows, Mac or Linux
-download.
+The account imports nothing from the product except the official Home contract
+types (`official/identity/contract/home.ts`). Opening an OC always goes through
+`/api/home/cockpits/:id/open`, which hands over to that OC's own sign-in.
 
 ## Develop and verify
 
@@ -63,16 +60,20 @@ npm ci --ignore-scripts
 Copy-Item .env.example .env.local
 npm run dev
 npm test
+npm run check:account
 npm run verify
 npm run test:browser
 ```
 
-`verify` is cross-platform: it builds under `/contextoctopus/`, runs focused Node
+`verify` is cross-platform: it builds under `/contextoctopus/`, runs the Node
 tests, checks descriptor-generated edge routes and the unified entry, and checks
-shared brand tokens/mark. Browser
-tests use the **already installed** `frontend/client/host/node_modules/playwright`; no new
-browser framework is added. They start and stop their own local Vite servers.
-Screenshots are saved under `official/site/test-results/website/`.
+shared brand tokens/mark. Browser tests use the **already installed**
+`frontend/client/host/node_modules/playwright`; no new browser framework is
+added. They start and stop their own local Vite servers, and exercise the home
+page (both languages, dark, 390px/320px, no JavaScript, catalog outage) and the
+account page against a stand-in for the official account service (sign-in,
+empty state, list, plan and feature dialogs, claim). Screenshots are saved under
+`official/site/test-results/website/`.
 Optional `npm run test:edge` uses an **already installed** local
 `nginxinc/nginx-unprivileged` image (or `OC_WEBSITE_NGINX_IMAGE`) to verify actual
 unified/recovery static-file ranges/headers and account routing.
@@ -142,7 +143,7 @@ GitHub Actions URL, redirect, token, or login requirement.
 
 The same validated publication supplies:
 
-1. Server-rendered, usable-without-JavaScript download cards.
+1. A server-rendered download list that works without JavaScript.
 2. `GET /downloads/catalog.json` (`no-store`).
 3. `GET` / `HEAD` `/downloads/oc/<version>/<filename>` with native Content-Type,
    attachment filename, exact Content-Length, nosniff, immutable caching,
@@ -188,12 +189,12 @@ is retained and labeled as expected, not as a verified downloadable file.
 No local filesystem paths are disclosed. A `dev-preview` must contain only
 `unsigned` artifacts. `release-candidate` and `stable` require Windows
 `authenticode` plus macOS `developer-id-notarized`; a stable version cannot be a
-prerelease SemVer. The homepage, cards, compatibility page and warnings are
+prerelease SemVer. The home page's badge, download list and note are
 rendered from that same state, so a signed release cannot still be labeled as an
 unsigned preview. The checked-in 0.2.1 files remain an **unsigned DEV PREVIEW,
 not stable**. The website explains OS warnings without recommending disabling
-system-wide protections. Safari's `Intel` user agent is **never** used to guess
-the Mac chip.
+system-wide protections. Safari's `Intel` user agent is **never** used to conclude
+that a Mac has an Intel chip.
 
 After changing the descriptor, regenerate the two exact Nginx whitelists and
 review the diff. CI and `verify` fail if either edge configuration is stale:
@@ -272,15 +273,9 @@ the sealed descriptor. Host provisioning, secrets and the exact sequence are doc
 | `OC_DOWNLOADS_REQUIRED` | `1`: fail publication unless all three files verify; otherwise explicit unavailable |
 
 `VITE_PRIMARY_URL`, `VITE_PRIMARY_LABEL`, and `VITE_CONSOLE_URL` are retired:
-configuration cannot redirect acquisition into an account/placement funnel.
-`/account` is a secondary account, plan, claim and recovery fallback.
-`start.html` is a noindex compatibility document pointing to public downloads
-and the direct existing-Workspace form, not a placement wizard.
-
-The direct browser form accepts an HTTPS **origin**, or loopback HTTP
-(`localhost`, `127.0.0.1`, `[::1]`), and navigates to that origin's `/cockpit`.
-It rejects credentials, queries, fragments and paths; does not store or send
-the address to Home; and does not infer a Workspace from website login.
+configuration cannot redirect acquisition into an account funnel. There is no
+"open an OC by address" form: an OC is opened from the account's list, from the
+desktop application, or by its own address.
 
 ### Static hosting and disaster recovery
 
@@ -294,11 +289,11 @@ types, Content-Length/ranges, nosniff and immutable cache headers; the catalog
 must not be cached immutable. Missing download paths must return 404, never an
 SPA fallback, auth gateway, or proxy success.
 
-The checked-in unified edge routes `/account` internally to the application
-document (preserving query), `/api/` to the official identity service
+The checked-in unified edge routes `/account` internally to `account.html`
+(preserving query), `/api/` to the official identity service
 (`official/identity` on `127.0.0.1:18787`, see `operations/oc-cockpit-next-app.conf`),
-legacy `/app` to `/account` (preserving query), and legacy `/start` to
-`/#downloads`. The desktop client no longer signs in to the official website, so
+legacy `/app` to `/account` (preserving query), and legacy `/start`,
+`/start.html` to `/#downloads`. The desktop client no longer signs in to the official website, so
 there is no native-auth flow; account management is opened from the client in the
 system browser. `/console` compatibility stays application-owned.
 Download routes are an exact descriptor-generated static whitelist with a
@@ -307,14 +302,15 @@ The static publisher defaults to required-artifact mode. **No
 installer/publisher has been run.**
 Do not assume a website build edits a running edge. Preserve legacy query/hash
 claim continuity in the application; do not convert fragments into server query
-parameters. `contextoctopus://open` is an optional, user-clicked installed-app
-shortcut; it carries no endpoint, credentials, query, hash, or execution consent.
+parameters. `contextoctopus://connect?origin=<OC origin>` is an optional,
+user-clicked shortcut in the account's list that asks the installed app to open
+that OC; it carries no credentials or execution consent.
 
 For disaster recovery, `VITE_BASE_PATH=./` keeps asset links relocatable. Download
 URLs deliberately remain canonical same-origin `/downloads/...`; the recovery
 host must publish that root namespace alongside the relocated website. `/api`,
 `/account`, `/cockpit`, and `/handbook/` remain application-owned. No-JavaScript
-download cards and public catalog links still work independently of Home.
+download links and the public catalog still work independently of Home.
 
 Existing deployment installers retain their exact prior-config and last-good
 backups, nginx validation, non-pruning releases, and rollback semantics. This

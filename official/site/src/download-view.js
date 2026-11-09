@@ -1,41 +1,74 @@
-import { signingPresentation } from "./release-contract.js";
+import { bi, escapeHtml } from "./bilingual.js";
+import { releasePresentation, signingPresentation } from "./release-contract.js";
 
-export function platformLabel(artifact) {
-  if (artifact.platform === "windows") return "Windows x64";
-  return artifact.arch === "arm64" ? "Mac Apple Silicon" : "Mac Intel";
+const names = {
+  "windows:x64": { en: "Windows", zh: "Windows", detail: { en: "Windows 10 or 11", zh: "Windows 10 或 11" } },
+  "macos:arm64": { en: "Mac with Apple chip", zh: "Mac（Apple 芯片）", detail: { en: "M1 or newer, 2020 and later", zh: "M1 及更新机型，2020 年以后" } },
+  "macos:x64": { en: "Mac with Intel chip", zh: "Mac（Intel 芯片）", detail: { en: "Older Macs", zh: "较早的 Mac" } },
+};
+
+export function platformName(artifact) {
+  return names[`${artifact.platform}:${artifact.arch}`];
 }
 
-export function platformHint(platform = "", userAgent = "") {
+/**
+ * Which installer this visitor most likely needs. A Mac never reveals its chip
+ * reliably (Safari reports every Mac as Intel), so `arch` is null unless the
+ * browser states it; the page then offers Apple chip first and says so.
+ */
+export function detectPlatform(platform = "", userAgent = "", architecture = "") {
   const value = `${platform} ${userAgent}`;
-  if (/iPhone|iPad|Android/i.test(value)) return "On mobile? Download on your Windows PC or Mac.";
-  if (/Mac/i.test(value)) return "On a Mac? Choose Apple Silicon or Intel. Check Apple menu → About This Mac.";
-  if (/Win/i.test(value)) return "On Windows? Choose the x64 installer below.";
-  return "Choose your computer below. macOS users: check About This Mac for your chip.";
+  if (/iPhone|iPad|iPod|Android/i.test(value)) return { os: "mobile", arch: null };
+  if (/Mac/i.test(value)) {
+    return { os: "macos", arch: architecture === "arm" ? "arm64" : architecture === "x86" ? "x64" : null };
+  }
+  if (/Win/i.test(value)) return { os: "windows", arch: "x64" };
+  if (/Linux|X11|CrOS/i.test(value)) return { os: "linux", arch: null };
+  return { os: "unknown", arch: null };
 }
 
-function escapeHtml(value) {
-  return String(value).replace(/[&<>"']/g, (character) => ({
-    "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;",
-  })[character]);
+export function isAvailable(catalog, artifact) {
+  return artifact.available === true && artifact.url === `/downloads/oc/${catalog.version}/${artifact.filename}`;
 }
+
+/** The installer to put on the main button, or null when the visitor has to choose. */
+export function recommendedArtifact(catalog, detected) {
+  if (detected.os !== "macos" && detected.os !== "windows") return null;
+  const arch = detected.arch ?? (detected.os === "macos" ? "arm64" : "x64");
+  const artifact = catalog.artifacts.find((candidate) => candidate.platform === detected.os && candidate.arch === arch);
+  return artifact && isAvailable(catalog, artifact) ? artifact : null;
+}
+
+function megabytes(size) {
+  return `${Math.round(size / 1e6)} MB`;
+}
+
+const downloadIcon = '<svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><path d="M10 3v10m0 0 4-4m-4 4-4-4M4 16.5h12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 
 export function renderDownloads(catalog) {
-  return catalog.artifacts.map((artifact) => {
-    const label = platformLabel(artifact);
-    const signature = signingPresentation(artifact);
-    const available = artifact.available === true && artifact.url ===
-      `/downloads/oc/${catalog.version}/${artifact.filename}`;
-    return `<article class="download-card" data-download-platform="${escapeHtml(artifact.platform)}">
-      <div class="download-platform"><span aria-hidden="true">${artifact.platform === "windows" ? "⊞" : "⌘"}</span><h3>${label}</h3></div>
-      <p class="download-meta">v${escapeHtml(catalog.version)} · ${(artifact.size / 1e6).toFixed(1)} MB · ${escapeHtml(artifact.filename.split(".").pop().toUpperCase())}</p>
+  const presentation = releasePresentation(catalog);
+  const rows = catalog.artifacts.map((artifact) => {
+    const name = platformName(artifact);
+    const available = isAvailable(catalog, artifact);
+    return `<li class="dl" data-download-platform="${escapeHtml(artifact.platform)}" data-download-arch="${escapeHtml(artifact.arch)}">
+      <div class="dl-name"><strong>${bi(name.en, name.zh)}</strong><small>${bi(name.detail.en, name.detail.zh)} · ${megabytes(artifact.size)}</small></div>
       ${available
-        ? `<a class="button button-download" href="${escapeHtml(artifact.url)}" download="${escapeHtml(artifact.filename)}" data-native-download>Download for ${label}<span aria-hidden="true">↓</span></a>`
-        : `<span class="download-unavailable" role="status">Download unavailable</span><p class="unavailable-detail">No verified installer is published for this platform.</p>`}
-      <p class="signing-status">${escapeHtml(signature.compact)} · ${escapeHtml(catalog.label)}</p>
-      ${artifact.platform === "macos" && artifact.filename.endsWith(".zip") ? '<p class="signing-status">Unzip, then move OC.app to Applications.</p>' : ""}
-      <details class="download-integrity"><summary>File details &amp; SHA-256</summary>
-        <dl><div><dt>File</dt><dd>${escapeHtml(artifact.filename)}</dd></div><div><dt>Size</dt><dd>${artifact.size.toLocaleString("en-US")} bytes</dd></div><div><dt>SHA-256${available ? "" : " (expected)"}</dt><dd><code>${escapeHtml(artifact.sha256)}</code></dd></div><div><dt>Signature</dt><dd>${escapeHtml(signature.detail)}</dd></div></dl>
-      </details>
-    </article>`;
+        ? `<a class="btn btn-ghost" href="${escapeHtml(artifact.url)}" download="${escapeHtml(artifact.filename)}" data-native-download>${downloadIcon}${bi("Download", "下载")}</a>`
+        : `<span class="dl-unavailable" role="status">${bi("Not available yet", "暂未提供")}</span>`}
+    </li>`;
   }).join("\n");
+  const files = catalog.artifacts.map((artifact) => {
+    const signature = signingPresentation(artifact);
+    return `<div><dt>${escapeHtml(artifact.filename)}</dt><dd>${artifact.size.toLocaleString("en-US")} bytes · ${escapeHtml(signature.detail)}<br><code>SHA-256${isAvailable(catalog, artifact) ? "" : " (expected)"} ${escapeHtml(artifact.sha256)}</code></dd></div>`;
+  }).join("");
+  const zipped = catalog.artifacts.some((artifact) => artifact.platform === "macos" && artifact.filename.endsWith(".zip"));
+  return `<ul class="dl-list">${rows}</ul>
+    <p class="fine">${bi(`Version ${escapeHtml(catalog.version)} · ${presentation.badge.en}. ${presentation.note.en}`,
+      `版本 ${escapeHtml(catalog.version)} · ${presentation.badge.zh}。${presentation.note.zh}`)}</p>
+    <details class="download-integrity"><summary>${bi("Using a Mac?", "使用 Mac？")}</summary>
+      <p>${bi("To see which Mac you have, open the Apple menu, choose About This Mac, and look for “Chip” or “Processor”.",
+        "想知道是哪种 Mac：点左上角的苹果菜单，选「关于本机」，查看「芯片」或「处理器」。")}</p>
+      ${zipped ? `<p>${bi("After downloading, open the file, then drag OC into Applications.", "下载后打开文件，再把 OC 拖进「应用程序」。")}</p>` : ""}
+    </details>
+    <details class="download-integrity"><summary>${bi("File details and checksums", "文件信息与校验值")}</summary><dl>${files}</dl></details>`;
 }

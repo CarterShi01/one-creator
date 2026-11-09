@@ -2,95 +2,102 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { readFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
-import { agentEnrollmentInstruction, instanceAppUrl } from "../src/workspace-url.js";
-import { platformHint, renderDownloads } from "../src/download-view.js";
+import { bi, expandBilingual } from "../src/bilingual.js";
+import { detectPlatform, recommendedArtifact, renderDownloads } from "../src/download-view.js";
+import { preferredLanguage } from "../src/i18n.js";
 import { loadPublication, release, transformReleaseHtml } from "../scripts/desktop-downloads.mjs";
 
-test("existing Workspace access allows only credential-free secure origins or loopback", () => {
-  assert.equal(instanceAppUrl("https://work.example.test:8443"), "https://work.example.test:8443/cockpit");
-  assert.equal(instanceAppUrl("http://127.0.0.1:8000"), "http://127.0.0.1:8000/cockpit");
-  assert.equal(instanceAppUrl("http://localhost:8000"), "http://localhost:8000/cockpit");
-  assert.equal(instanceAppUrl("http://[::1]:8000"), "http://[::1]:8000/cockpit");
-  for (const value of ["javascript:alert(1)", "file:///C:/", "https://user:pass@work.test",
-    "http://remote.test", "https://work.test/cockpit", "https://work.test?token=x", "https://work.test#claim=x",
-    "http://localhost.attacker.test", "//work.test", "not a URL", "https:/work.test",
-    "https://work.test/a/..", "https://work.test/%2e/", "https://work.test\\@attacker.test",
-    "https://work.test?", "https://work.test#", "https://work.test/\n"]) {
-    assert.throws(() => instanceAppUrl(value), undefined, value);
+const read = (path) => readFile(new URL(path, import.meta.url), "utf8");
+const page = async (path) => transformReleaseHtml(expandBilingual(await read(path)));
+const safariOnAnyMac = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) Version/18.0 Safari/605.1";
+const everythingAvailable = { ...release, artifacts: release.artifacts.map((artifact) => ({
+  ...artifact, available: true, url: `/downloads/oc/${release.version}/${artifact.filename}`,
+})) };
+
+test("every page says everything in both languages", async () => {
+  assert.equal(bi("Open", "打开"), '<span lang="en">Open</span><span lang="zh">打开</span>');
+  assert.throws(() => expandBilingual("<p>{{only English}}</p>"));
+  for (const path of ["../index.html", "../privacy.html"]) {
+    const html = await page(path);
+    assert.doesNotMatch(html, /\{\{|\}\}|\|\|/, path);
+    const english = (html.match(/<span lang="en">/g) || []).length;
+    assert(english > 10, path);
+    assert.equal((html.match(/<span lang="zh">/g) || []).length, english, path);
+    assert.match(html, /data-lang-toggle/, path);
+    // The page is complete in English when its script never runs.
+    assert.match(html, /<html lang="en"/);
+    assert.match(html, /<noscript><style>body \{ opacity: 1 !important/);
   }
 });
 
-test("Agent instruction targets only the selected private OC and separates MCP from Host consent", () => {
-  const instruction = agentEnrollmentInstruction("https://selected.example.test:8443");
-  assert.match(instruction, /https:\/\/selected\.example\.test:8443\/api\/setup/);
-  assert.match(instruction, /Identify your own platform/);
-  assert.match(instruction, /execute the verified installer/);
-  assert.match(instruction, /Agent-only machine needs no OC desktop/);
-  assert.match(instruction, /--mcp-only/);
-  assert.match(instruction, /--managed --confirmed/);
-  assert.match(instruction, /unsupported native IDE\/CLI/);
-  assert.doesNotMatch(instruction, /oc\.enjoyapier\.cloud|setup\?origin=|setup\?token=/);
-  assert.throws(() => agentEnrollmentInstruction("https://user:secret@private.test"));
-  assert.throws(() => agentEnrollmentInstruction("https://private.test?token=x"));
+test("the language follows the visitor's browser and defaults to English", () => {
+  assert.equal(preferredLanguage(["zh-CN", "en"]), "zh");
+  assert.equal(preferredLanguage(["zh-Hant-TW"]), "zh");
+  assert.equal(preferredLanguage(["en-GB", "zh-CN"]), "en");
+  assert.equal(preferredLanguage(["fr-FR", "zh-CN"]), "zh");
+  assert.equal(preferredLanguage(["fr-FR"]), "en");
+  assert.equal(preferredLanguage([undefined]), "en");
 });
 
-test("Linux guidance is visible and honest, without fabricating a fourth native download", async () => {
-  const index = transformReleaseHtml(await readFile(new URL("../index.html", import.meta.url), "utf8"));
+test("the main download button offers the visitor's own computer and never guesses a Mac chip", () => {
+  // Safari reports every Mac as Intel, so the chip stays unknown unless the browser states it.
+  assert.deepEqual(detectPlatform("MacIntel", safariOnAnyMac), { os: "macos", arch: null });
+  assert.deepEqual(detectPlatform("macOS", "", "arm"), { os: "macos", arch: "arm64" });
+  assert.deepEqual(detectPlatform("macOS", "", "x86"), { os: "macos", arch: "x64" });
+  assert.deepEqual(detectPlatform("Win32"), { os: "windows", arch: "x64" });
+  assert.equal(detectPlatform("Linux x86_64").os, "linux");
+  assert.equal(detectPlatform("MacIntel", "iPad").os, "mobile");
+  assert.equal(detectPlatform("", "Android").os, "mobile");
+  const pick = (visitor) => recommendedArtifact(everythingAvailable, visitor)?.filename;
+  assert.equal(pick({ os: "macos", arch: null }), `OC-${release.version}-mac-arm64.zip`);
+  assert.equal(pick({ os: "macos", arch: "x64" }), `OC-${release.version}-mac-x64.zip`);
+  assert.equal(pick({ os: "windows", arch: "x64" }), `OC-${release.version}-win-x64.exe`);
+  for (const os of ["linux", "mobile", "unknown"]) assert.equal(pick({ os, arch: null }), undefined);
+});
+
+test("a download that is not published renders no link and no main-button target", async () => {
+  const { catalog } = await loadPublication({ artifactDirectory: fileURLToPath(new URL("./nonexistent-artifacts", import.meta.url)) });
+  const html = renderDownloads(catalog);
+  assert.equal((html.match(/Not available yet/g) || []).length, 3);
+  assert.doesNotMatch(html, /href=|data-native-download/);
+  assert.match(html, /SHA-256 \(expected\)/);
+  assert.equal(recommendedArtifact(catalog, { os: "windows", arch: "x64" }), null);
+});
+
+test("published downloads are plain links with their checksums", () => {
+  const html = renderDownloads(everythingAvailable);
+  for (const artifact of release.artifacts) {
+    assert(html.includes(`href="/downloads/oc/${release.version}/${artifact.filename}" download="${artifact.filename}" data-native-download`));
+    assert(html.includes(artifact.sha256));
+  }
+  assert.equal((html.match(/data-native-download/g) || []).length, 3);
+});
+
+test("the home page offers exactly two ways to run OC and invents no third", async () => {
+  const index = await page("../index.html");
+  // Links already shipped in the product point at these two places.
+  assert.match(index, /id="downloads"/);
   assert.match(index, /id="linux-headless"/);
-  assert.match(index, /aria-label="Choose what to install"/);
-  assert.match(index, /Linux center <span/);
-  assert.match(index, /Recommended cloud · Coming later/);
-  // The server runs the same OC as the desktop: one systemd service, no container engine.
-  assert.match(index, /No Docker, no domain and no certificate setup/);
-  assert.match(index, /one systemd service under its own user/);
-  assert.match(index, /<code>contextoctopus status<\/code>/);
-  assert.doesNotMatch(index, /existing-server|Deployment installer|Docker Engine|Compose 2/);
-  assert.match(index, /There is no Linux native desktop download/);
-  assert.match(index, /No OC desktop is required/);
-  assert.match(index, /Documentation is guidance, not a downloadable or verified release/);
-  assert.match(index, /data-agent-instruction-copy/);
-  if (release.channel === "stable") assert.doesNotMatch(index, /data-source-release-note/);
-  else {
-    assert.match(index, /data-source-release-note/);
-    if (release.channel === "dev-preview") {
-      assert.match(index, /installers predate the Agent-led setup/);
-      assert.match(index, /updated flow is in current source, not a newly published native download/);
-      assert.match(index, /produced and verified on each native platform before publication/);
-    } else assert.match(index, /published for native acceptance/);
-  }
+  assert.match(index, /On this computer/);
+  assert.match(index, /On your own server/);
+  assert.match(index, /<code>contextoctopus<\/code>/);
+  assert.doesNotMatch(index, /Recommended cloud|Coming later|Docker Engine|Compose|Marketplace/);
   assert.doesNotMatch(index, /href="[^"]*(?:\.AppImage|\.deb|\.rpm|linux[^"]*\.tar)/i);
   assert.equal(release.artifacts.length, 3);
 });
 
-test("Safari Intel user agent never implies an Apple architecture", () => {
-  const hint = platformHint("MacIntel", "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) Version/18.0 Safari/605.1");
-  assert.match(hint, /Choose Apple Silicon or Intel/);
-  assert.match(platformHint("Win32"), /x64/);
-  assert.match(platformHint("Linux"), /Choose your computer/);
-  assert.match(platformHint("MacIntel", "iPad"), /mobile/);
-});
-
-test("unavailable catalog renders no native link or success-shaped fallback", async () => {
-  const { catalog } = await loadPublication({ artifactDirectory: fileURLToPath(new URL("./nonexistent-artifacts", import.meta.url)) });
-  const html = renderDownloads(catalog);
-  assert.equal((html.match(/Download unavailable/g) || []).length, 3);
-  assert.doesNotMatch(html, /href=|data-native-download/);
-  assert.match(html, /SHA-256 \(expected\)/);
-});
-
-test("public entry keeps downloads independent from authentication", async () => {
-  const [index, main, start] = await Promise.all(["../index.html", "../src/main.js", "../start.html"].map(
-    (path) => readFile(new URL(path, import.meta.url), "utf8")));
-  assert.match(index, /data-instance-form/);
+test("downloads never depend on signing in; signing in only changes where a visitor lands", async () => {
+  const [index, main] = await Promise.all([page("../index.html"), read("../src/main.js")]);
   assert.match(index, /href="\/account"/);
-  assert.match(start, /href="\/#downloads"/);
-  assert.doesNotMatch(index + main + start, /Open Console|create-cockpit|\/console|VITE_PRIMARY_URL|VITE_CONSOLE_URL/);
-  // The account label probes only the official session; the website never probes an Instance.
+  assert.match(index, /No sign-up to download/);
+  assert.doesNotMatch(index + main, /Open Console|create-cockpit|\/console|VITE_PRIMARY_URL|VITE_CONSOLE_URL|data-instance-form/);
+  // The website asks only the official account service, never an OC.
   assert.match(main, /fetch\("\/api\/home"/);
-  assert.doesNotMatch(main, /\/api\/me\b/);
-  const accountFunction = main.slice(main.indexOf("async function reflectAccountState"), main.indexOf("async function refreshDownloads"));
-  assert.doesNotMatch(accountFunction, /data-download-cta|data-native-download|hidden\s*=/);
-  assert.match(index, /href="contextoctopus:\/\/open"/);
+  assert.doesNotMatch(main, /\/api\/me\b|\/cockpit|\/v1\//);
+  const account = main.slice(main.indexOf("async function enterAccount"), main.indexOf("const hero ="));
+  assert.match(account, /window\.location\.replace\("\/account"\)/);
+  assert.match(account, /arrivedForThisPage/);
+  assert.doesNotMatch(account, /data-native-download|data-hero-download|hidden\s*=/);
 });
 
 test("public and recovery edge configs serve only the exact immutable native files", async () => {

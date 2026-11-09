@@ -23,7 +23,7 @@ npm audit --audit-level=high
 OC_DOWNLOADS_REQUIRED="${OC_DOWNLOADS_REQUIRED:-1}" VITE_BASE_PATH="$WEBSITE_BASE_PATH" VITE_SOCIAL_IMAGE_URL="$WEBSITE_SOCIAL_IMAGE_URL" npm run build
 npm run check:unified
 test -f dist/index.html
-test -f dist/start.html
+test -f dist/account.html
 test -f dist/privacy.html
 
 REMOTE_STAGE="$(ssh "$DEPLOY_HOST" 'mktemp -d /home/deploy/contextoctopus-upload.XXXXXX')"
@@ -38,7 +38,7 @@ cleanup() {
 trap cleanup EXIT
 
 tar -C dist -czf - . | ssh "$DEPLOY_HOST" "tar -xzf - -C '$REMOTE_STAGE'"
-ssh "$DEPLOY_HOST" "test -f '$REMOTE_STAGE/index.html' && test -f '$REMOTE_STAGE/start.html' && test -f '$REMOTE_STAGE/privacy.html'"
+ssh "$DEPLOY_HOST" "test -f '$REMOTE_STAGE/index.html' && test -f '$REMOTE_STAGE/account.html' && test -f '$REMOTE_STAGE/privacy.html'"
 
 ssh "$DEPLOY_HOST" \
   "docker run --rm -e RELEASE_ID='$RELEASE_ID' -v '$REMOTE_STAGE:/source:ro' -v /var/www/contextoctopus:/target '$ALPINE_IMAGE' sh -ec '

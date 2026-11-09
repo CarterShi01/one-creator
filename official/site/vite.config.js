@@ -3,6 +3,7 @@ import react from "@vitejs/plugin-react";
 import { resolve } from "node:path";
 import { desktopDownloads } from "./scripts/desktop-downloads.mjs";
 import { serverDownloads } from "./scripts/server-downloads.mjs";
+import { expandBilingual } from "./src/bilingual.js";
 
 function inlineWebsiteStyles() {
   let base;
@@ -69,6 +70,10 @@ export default defineConfig(({ mode }) => {
             socialImage.href.replaceAll("&", "&amp;").replaceAll('"', "&quot;")),
         },
       },
+      {
+        name: "oc-bilingual-pages",
+        transformIndexHtml: { order: "pre", handler: (html) => expandBilingual(html) },
+      },
       desktopDownloads({
         artifactDirectory: env.OC_DOWNLOAD_ARTIFACT_DIR
           ? resolve(import.meta.dirname, env.OC_DOWNLOAD_ARTIFACT_DIR) : undefined,
@@ -81,14 +86,8 @@ export default defineConfig(({ mode }) => {
       inlineWebsiteStyles(),
     ],
     resolve: {
-      alias: {
-        // Brand tokens and BrandMark only: the official site must not import the product kernel.
-        "@oc-brand/design/styles": resolve(import.meta.dirname, "../../frontend/workspace/src/design/styles"),
-        "@oc-brand/ui/primitives": resolve(import.meta.dirname, "../../frontend/workspace/src/ui/primitives"),
-        "@oc/contract/home": resolve(import.meta.dirname, "../identity/contract/home.ts"),
-      },
-      // Aliased brand sources live outside this package; resolve React from here.
-      dedupe: ["react", "react-dom"],
+      // The only code shared with anything else is the official Home contract (types).
+      alias: { "@oc/contract/home": resolve(import.meta.dirname, "../identity/contract/home.ts") },
     },
     server: {
       fs: { allow: [resolve(import.meta.dirname, "../..")] },
@@ -103,7 +102,6 @@ export default defineConfig(({ mode }) => {
       rollupOptions: {
         input: {
           home: resolve(import.meta.dirname, "index.html"),
-          start: resolve(import.meta.dirname, "start.html"),
           privacy: resolve(import.meta.dirname, "privacy.html"),
           account: resolve(import.meta.dirname, "account.html"),
         },

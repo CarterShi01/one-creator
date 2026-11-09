@@ -4,6 +4,5 @@ export const queryKeys = {
     all: ["home"] as const,
     current: () => ["home", "current"] as const,
     catalog: () => ["home", "catalog"] as const,
-    installOptions: () => ["home", "install-options"] as const,
   },
 };

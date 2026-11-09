@@ -1,13 +1,14 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
+import { expandBilingual } from "../src/bilingual.js";
 import { renderDownloads } from "../src/download-view.js";
 import { releasePresentation, signingPresentation, validateReleaseDescriptor } from "../src/release-contract.js";
 import { transformReleaseHtml } from "../scripts/desktop-downloads.mjs";
 import { renderDownloadRoutes, replaceDownloadRoutes } from "../scripts/sync-download-edge.mjs";
 
 const current = JSON.parse(await readFile(new URL("../downloads/release.json", import.meta.url), "utf8"));
-const pageTemplates = ["../index.html", "../start.html"];
+const pageTemplates = ["../index.html"];
 
 function releaseFixture(channel) {
   const version = channel === "dev-preview" ? "1.0.0-dev.1"
@@ -36,20 +37,25 @@ test("the active descriptor matches its declared presentation and signing state"
   const presentation = releasePresentation(current);
   assert.equal(presentation.label, current.label);
   assert.equal(current.artifacts.every((artifact) => artifact.signing === "unsigned"), current.channel === "dev-preview");
-  if (current.channel === "stable") assert.equal(presentation.sourceNoteHtml, "");
-  else assert.match(presentation.sourceNoteHtml, new RegExp(`v${current.version.replaceAll(".", "\\.")}`));
+  assert.equal(presentation.signed, current.channel !== "dev-preview");
 });
 
-test("release contract preserves the honest unsigned preview state", () => {
+test("an unsigned preview says so in plain words, in both languages", () => {
   assert.equal(validateReleaseDescriptor(preview), preview);
   const presentation = releasePresentation(preview);
   assert.equal(presentation.label, "DEV PREVIEW");
-  assert.match(presentation.warningBody, /unsigned and not notarized/);
-  assert.match(presentation.sourceNoteHtml, new RegExp(`Published v${preview.version.replaceAll(".", "\\.")}`));
-  const html = transformReleaseHtml("%OC_RELEASE_LABEL% | %OC_RELEASE_START_STATUS% | %OC_RELEASE_SOURCE_NOTE%", preview);
-  assert.match(html, /DEV PREVIEW/);
-  assert.match(html, /not a stable release/);
+  assert.match(presentation.note.en, /not signed yet/);
+  assert.match(presentation.note.zh, /尚未签名/);
+  assert.match(presentation.question.a.en, /do not turn off your computer's protection/);
+  const html = transformReleaseHtml("%OC_RELEASE_BADGE% | v%OC_DESKTOP_VERSION% | %OC_RELEASE_QUESTION%", preview);
+  assert.match(html, /Early preview/);
+  assert.match(html, /早期预览版/);
+  assert.match(html, /data-release-question/);
+  assert(html.includes(`v${preview.version}`));
   assert.doesNotMatch(html, /%OC_/);
+  assert.throws(() => transformReleaseHtml("%OC_RELEASE_UNKNOWN%", preview));
+  const catalog = { ...preview, artifacts: preview.artifacts.map((artifact) => ({ ...artifact, available: false, url: null, unavailableReason: "artifact-missing" })) };
+  assert.match(renderDownloads(catalog), /not signed yet/);
 });
 
 for (const channel of ["release-candidate", "stable"]) {
@@ -57,22 +63,20 @@ for (const channel of ["release-candidate", "stable"]) {
     const release = signedRelease(channel);
     assert.equal(validateReleaseDescriptor(release), release);
     const presentation = releasePresentation(release);
-    assert.match(presentation.heroDetail, /signed/);
-    assert.doesNotMatch(presentation.warningBody, /unsigned|disable system-wide/i);
+    assert.equal(presentation.signed, true);
+    assert.equal(presentation.question, null);
+    assert.doesNotMatch(presentation.note.en, /not signed|warning/i);
     const catalog = { ...release, artifacts: release.artifacts.map((artifact) => ({
       ...artifact, available: true, url: `/downloads/oc/${release.version}/${artifact.filename}`,
     })) };
     const cards = renderDownloads(catalog);
     assert.match(cards, /Authenticode signed/);
-    assert.match(cards, /Developer ID signed · notarized/);
-    assert.doesNotMatch(cards, /Unsigned|DEV PREVIEW/);
-    const html = transformReleaseHtml("%OC_RELEASE_LABEL% | %OC_RELEASE_WARNING_BODY% | %OC_RELEASE_PLAN_META%", release);
-    assert.match(html, new RegExp(release.label));
-    assert.doesNotMatch(html, /%OC_|unsigned/i);
+    assert.match(cards, /Developer ID signed and notarized/);
+    assert.doesNotMatch(cards, /Unsigned|not signed|Early preview/);
     for (const template of pageTemplates) {
-      const page = transformReleaseHtml(await readFile(new URL(template, import.meta.url), "utf8"), release);
-      assert.match(page, new RegExp(release.label));
-      assert.doesNotMatch(page, /%OC_RELEASE_|DEV PREVIEW|unsigned and not notarized/i);
+      const page = transformReleaseHtml(expandBilingual(await readFile(new URL(template, import.meta.url), "utf8")), release);
+      assert.doesNotMatch(page, /%OC_|Early preview|not signed|data-release-question/i);
+      assert(page.includes(`v${release.version}`));
     }
   });
 }

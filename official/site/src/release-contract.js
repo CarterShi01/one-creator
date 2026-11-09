@@ -1,57 +1,44 @@
 const VERSION = /^\d+\.\d+\.\d+(?:-[0-9A-Za-z]+(?:[.-][0-9A-Za-z]+)*)?$/;
 const SHA256 = /^[a-f0-9]{64}$/;
 
+// What each release channel means to a person who is about to install OC.
+// Plain words, in both languages; the page shows exactly one of these states.
 const channels = {
   "dev-preview": {
     label: "DEV PREVIEW",
     signed: false,
-    heroDetail: (version) => `v${version} · unsigned`,
-    warningTitle: "Developer preview, not a stable release.",
-    warningBody: "These installers are unsigned and not notarized. Windows SmartScreen or macOS Gatekeeper may warn or block installation. Only proceed if you trust this preview and have verified the checksum; do not disable system-wide security protections.",
-    sourceNote: (version) => `Published v${version} installers predate the Agent-led setup described below and may show older setup controls. The updated flow is in current source, not a newly published native download. A version-coherent build must be produced and verified on each native platform before publication; this page does not claim that current source is already available.`,
-    flowNote: "Current source flow. The published preview above can still have an older native setup UI; its download version and availability are reported separately.",
-    pricingTitle: "Try the preview.<br />Keep control.",
-    pricingIntro: "The OC developer preview is available without a download fee. Your hosting and agent-provider costs remain yours.",
-    planLabel: "DEVELOPER PREVIEW",
-    planHeading: "No payment to download.",
-    planBody: 'Plan and component settings live in the application, with <a href="/account" data-account-link>Account</a> as a browser fallback. Preview billing is not a real payment.',
-    planMeta: (version) => `Unsigned · v${version} · not a stable release`,
-    supportBody: 'Read the <a href="/handbook/">documentation</a> for setup and recovery. Preview support uses your existing invitation channel. Account and subscription access remain available at <a href="/account" data-account-link>Account</a>, even without the application.',
-    startStatus: (version) => `v${version} · unsigned DEV PREVIEW · not a stable release.`,
+    badge: { en: "Early preview", zh: "早期预览版" },
+    note: {
+      en: "This early preview is not signed yet, so Windows or macOS may show a security warning the first time you open it.",
+      zh: "早期预览版尚未签名，第一次打开时 Windows 或 macOS 可能会弹出安全提示。",
+    },
+    question: {
+      q: { en: "Why does my computer warn me when I install OC?", zh: "为什么安装 OC 时电脑会弹出安全提示？" },
+      a: {
+        en: "OC is in early preview and its installers are not signed yet. Windows and macOS warn about any app that is not signed. If you would rather wait, the signed release is on its way. Please do not turn off your computer's protection for it.",
+        zh: "OC 目前是早期预览版，安装包还没有签名。Windows 和 macOS 会对所有未签名的应用给出提示。如果你想等一等，签名的正式版很快就会发布。请不要为此关闭电脑的安全保护。",
+      },
+    },
   },
   "release-candidate": {
     label: "RELEASE CANDIDATE",
     signed: true,
-    heroDetail: (version) => `v${version} · signed candidate`,
-    warningTitle: "Release candidate for validation.",
-    warningBody: "The Windows installer is signed; the macOS apps are Developer ID signed and notarized. This candidate is not yet the general release. Verify the publisher and checksum, then use a clean test machine for installation.",
-    sourceNote: (version) => `Release candidate v${version} is published for native acceptance. It must complete the Windows and macOS acquisition journeys before promotion; this label is not a stable-release claim.`,
-    flowNote: "Candidate setup flow. Validate these steps from the signed public download through first use before promotion.",
-    pricingTitle: "Validate the next release.<br />Keep control.",
-    pricingIntro: "This signed candidate is available for release validation. Your hosting and agent-provider costs remain yours.",
-    planLabel: "RELEASE CANDIDATE",
-    planHeading: "Test the signed candidate.",
-    planBody: 'Plan and component settings live in the application, with <a href="/account" data-account-link>Account</a> as a browser fallback. Candidate status does not imply general availability.',
-    planMeta: (version) => `Signed · v${version} · release candidate`,
-    supportBody: 'Read the <a href="/handbook/">documentation</a> for setup and recovery. Report candidate findings through the release-validation channel. Account and subscription access remain available at <a href="/account" data-account-link>Account</a>, even without the application.',
-    startStatus: (version) => `v${version} · signed RELEASE CANDIDATE · validation only.`,
+    badge: { en: "Release candidate", zh: "候选发布版" },
+    note: {
+      en: "This is a signed test version for final checks before the release.",
+      zh: "这是正式发布前用于最后检查的签名测试版。",
+    },
+    question: null,
   },
   stable: {
     label: "CURRENT RELEASE",
     signed: true,
-    heroDetail: (version) => `v${version} · signed`,
-    warningTitle: "Signed current release.",
-    warningBody: "The Windows installer is Authenticode signed; the macOS apps are Developer ID signed and notarized. Verify the publisher and checksum before installation. System security prompts should identify the published signer.",
-    sourceNote: () => "",
-    flowNote: "Released setup flow. The steps below describe the current signed application and keep Account, machine, MCP, and execution approvals separate.",
-    pricingTitle: "Start with OC.<br />Keep control.",
-    pricingIntro: "The current OC release is available without a separate download fee. Your hosting and agent-provider costs remain yours.",
-    planLabel: "CURRENT RELEASE",
-    planHeading: "Download the signed release.",
-    planBody: 'Plan and component settings live in the application, with <a href="/account" data-account-link>Account</a> as a browser fallback. Download access does not require sign-in.',
-    planMeta: (version) => `Signed · v${version} · current release`,
-    supportBody: 'Read the <a href="/handbook/">documentation</a> for setup and recovery. Use the support channel published for your Account or release. Account and subscription access remain available at <a href="/account" data-account-link>Account</a>, even without the application.',
-    startStatus: (version) => `v${version} · signed CURRENT RELEASE.`,
+    badge: { en: "Latest version", zh: "最新版本" },
+    note: {
+      en: "Signed for Windows and macOS. Your computer shows our name when you install.",
+      zh: "已为 Windows 和 macOS 签名，安装时电脑会显示我们的名称。",
+    },
+    question: null,
   },
 };
 
@@ -119,21 +106,5 @@ export function signingPresentation(artifact) {
 export function releasePresentation(release) {
   validateReleaseDescriptor(release);
   const value = channels[release.channel];
-  return {
-    label: value.label,
-    heroDetail: value.heroDetail(release.version),
-    warningTitle: value.warningTitle,
-    warningBody: value.warningBody,
-    sourceNoteHtml: value.sourceNote(release.version)
-      ? `<p class="setup-note" data-source-release-note>${value.sourceNote(release.version)}</p>` : "",
-    flowNote: value.flowNote,
-    pricingTitleHtml: value.pricingTitle,
-    pricingIntro: value.pricingIntro,
-    planLabel: value.planLabel,
-    planHeading: value.planHeading,
-    planBodyHtml: value.planBody,
-    planMeta: value.planMeta(release.version),
-    supportBodyHtml: value.supportBody,
-    startStatus: value.startStatus(release.version),
-  };
+  return { label: value.label, signed: value.signed, badge: value.badge, note: value.note, question: value.question };
 }

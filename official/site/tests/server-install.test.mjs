@@ -28,12 +28,16 @@ test("Linux acquisition stays independent of native and Marketplace artifacts", 
   assert.equal(unavailable.catalog.command, null);
   assert.match(unavailable.script, /exit 1/);
   const html = renderServerInstall(catalog);
-  assert.match(html, /Copy install command/);
+  assert.match(html, /data-server-command>curl -fsSL https:\/\/oc\.enjoyapier\.cloud\/install\.sh \| sudo bash</);
   assert.match(html, /1\.2\.3/);
   assert.doesNotMatch(html, /\.exe|\.dmg|\.AppImage/);
+  // The copy button stays off until the live catalog confirms this exact command.
   assert.match(html, /data-server-copy disabled/);
-  assert.match(html, /<noscript><p>Select and copy/);
-  assert.match(renderServerInstall(unavailable.catalog), /disabled/);
+  assert.match(html, /<noscript><p class="fine">Select the line above and copy it/);
+  const missing = renderServerInstall(unavailable.catalog);
+  assert.match(missing, /not published yet/);
+  assert.match(missing, /尚未发布/);
+  assert.doesNotMatch(missing, /curl|data-server-copy|data-server-command/);
 });
 
 test("catalog rejects wrong origins, mutable files and success-shaped unavailable states", () => {
@@ -49,11 +53,14 @@ test("catalog rejects wrong origins, mutable files and success-shaped unavailabl
   ]) assert.throws(() => validateServerCatalog(value));
 });
 
-test("the rendered entry needs no container engine, domain or certificate", () => {
+test("the rendered entry is one line, in both languages, with its checksums", () => {
   const html = renderServerInstall(catalog);
   assert.match(html, /sudo bash/);
-  assert.match(html, /no Docker, domain or certificate setup/);
+  assert.match(html, /Run this one line on your server/);
+  assert.match(html, /在服务器上运行这一行命令/);
+  assert.match(html, /no Docker, no domain name and no certificates to arrange/);
   assert.match(html, /linux-arm64/);
+  assert(html.includes("b".repeat(64)));
 });
 
 test("configured acquisition must bind the exact bootstrap and public verification evidence", async () => {
