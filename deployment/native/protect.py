@@ -102,10 +102,11 @@ TARGETS = {
                            ("-fPIC",), ("-s",)),
     "linux-arm64": Target("aarch64-linux-gnu.2.17", ".so", "python/include/python3.12",
                           ("-fPIC",), ("-s",)),
-    "macos-arm64": Target("aarch64-macos.11.0", ".so", "python/include/python3.12",
-                          ("-fPIC",), ("-Wl,-undefined,dynamic_lookup",)),
-    "macos-x86_64": Target("x86_64-macos.10.15", ".so", "python/include/python3.12",
-                           ("-fPIC",), ("-Wl,-undefined,dynamic_lookup",)),
+    # The install name is fixed: by default it would record the build directory.
+    "macos-arm64": Target("aarch64-macos.11.0", ".so", "python/include/python3.12", ("-fPIC",),
+                          ("-Wl,-undefined,dynamic_lookup", "-Wl,-install_name,_oc_native.so")),
+    "macos-x86_64": Target("x86_64-macos.10.15", ".so", "python/include/python3.12", ("-fPIC",),
+                           ("-Wl,-undefined,dynamic_lookup", "-Wl,-install_name,_oc_native.so")),
     # CPython for Windows is an MSVC build; a C extension built for the GNU
     # ABI links against its import library and shares no C runtime objects.
     "windows-x86_64": Target("x86_64-windows-gnu", ".pyd", "python/include",
@@ -582,7 +583,9 @@ def smoke(bundle: Path, python: Path, imports: list[str]) -> dict:
         "loaded = sum(1 for name in _oc_native._MODULES if name in sys.modules)\n"
         "print(json.dumps({'loaded': loaded, 'native': len(_oc_native._MODULES)}))\n"
     )
-    paths = [bundle / "facade", bundle / "product", bundle / "envs" / "core"]
+    from deployment.native.bundle import site_paths
+
+    paths = [bundle / "facade", bundle / "product", *site_paths(bundle / "envs" / "core")]
     environment = {name: os.environ[name] for name in ("SYSTEMROOT", "PATH", "TEMP", "TMP", "TMPDIR")
                    if name in os.environ}
     environment.update(PYTHONPATH=os.pathsep.join(str(path) for path in paths if path.is_dir()),
@@ -628,6 +631,43 @@ def activation_pin(public_key_pem: bytes) -> tuple[str, str]:
     return hashlib.sha256(der).hexdigest()[:24], base64.b64encode(raw).decode("ascii")
 
 
+def new_activation_key(directory: Path, name: str) -> tuple[str, str]:
+    """Create an official activation signing key outside the repository.
+
+    Writes ``<name>.pem`` (the private key), ``<name>.env`` (the same key as the
+    official Home expects it, ``OC_HOME_ACTIVATION_SIGNING_PRIVATE_KEY_B64``)
+    and ``<name>.public.pem``; returns the entry to pin in the product.  The
+    private files are owner-only and an existing key is never overwritten.
+    """
+    import base64
+
+    from cryptography.hazmat.primitives import serialization
+    from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+
+    directory = directory.expanduser().resolve()
+    if REPO in [directory, *directory.parents]:
+        raise ProtectionError("the activation private key must live outside the repository")
+    directory.mkdir(parents=True, exist_ok=True)
+    os.chmod(directory, 0o700)
+    private, environment, public = (directory / f"{name}{suffix}"
+                                    for suffix in (".pem", ".env", ".public.pem"))
+    if any(path.exists() for path in (private, environment, public)):
+        raise ProtectionError(f"an activation key named {name} already exists in {directory}")
+    key = Ed25519PrivateKey.generate()
+    pem = key.private_bytes(serialization.Encoding.PEM, serialization.PrivateFormat.PKCS8,
+                            serialization.NoEncryption())
+    public_pem = key.public_key().public_bytes(serialization.Encoding.PEM,
+                                               serialization.PublicFormat.SubjectPublicKeyInfo)
+    for path, content in ((private, pem),
+                          (environment, b"OC_HOME_ACTIVATION_SIGNING_PRIVATE_KEY_B64="
+                           + base64.b64encode(pem) + b"\n")):
+        descriptor = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+        with os.fdopen(descriptor, "wb") as stream:
+            stream.write(content)
+    public.write_bytes(public_pem)
+    return activation_pin(public_pem)
+
+
 def main(argv: list[str] | None = None) -> int:
     import argparse
 
@@ -636,12 +676,20 @@ def main(argv: list[str] | None = None) -> int:
     pin = commands.add_parser(
         "pin", help="print the pinned-key entry for an official activation public key (PEM)")
     pin.add_argument("--public-key", type=Path, required=True)
+    create = commands.add_parser(
+        "new-activation-key",
+        help="create an official activation signing key outside the repository and print its pin")
+    create.add_argument("--directory", type=Path, required=True)
+    create.add_argument("--name", default="activation-v1")
     verify = commands.add_parser("verify", help="check a bundle's product against its receipt")
     verify.add_argument("--product", type=Path, required=True)
     arguments = parser.parse_args(argv)
     try:
         if arguments.command == "pin":
             key_id, encoded = activation_pin(arguments.public_key.read_bytes())
+            print(f'    "{key_id}": "{encoded}",')
+        elif arguments.command == "new-activation-key":
+            key_id, encoded = new_activation_key(arguments.directory, arguments.name)
             print(f'    "{key_id}": "{encoded}",')
         else:
             receipt = verify_receipt(arguments.product)

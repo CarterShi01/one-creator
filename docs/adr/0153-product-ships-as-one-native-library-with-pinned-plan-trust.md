@@ -57,8 +57,9 @@ ADR 0152 把「owner 认可的源码保护方案及验证回执」列为重新�
 
 - 受保护构建把 `PlanAccess` 中的 `_PROTECTED_BUILD` 置为真：校验恒为开启，租约只用
   `_PINNED_ACTIVATION_KEYS` 中的公钥验证。
-- 该表为空时受保护的产品只提供 Free。正式签名密钥生成后用
-  `deployment/native/protect.py pin --public-key <pem>` 生成条目并提交。
+- 已内置第一把正式激活公钥 `activation-v1`；私钥只在官方服务一侧，不进仓库。该表为空或条目无效时
+  受保护的产品只提供 Free。新密钥用 `deployment/native/protect.py new-activation-key`（或已有公钥用
+  `pin --public-key <pem>`）生成条目并提交。
 - 开发检出（未受保护）保持原行为，便于联调预览环境。
 
 ### 4. 发布门禁
@@ -79,8 +80,11 @@ ADR 0152 把「owner 认可的源码保护方案及验证回执」列为重新�
 - 新增依赖 pydantic 模型或 Prefect flow 的模块会自动归为解释执行，并计入占比上限。
 - 静态规则判断不了第三方库是否要求真正的 Python 函数对象；调整保护规则或升级工具链后用
   `deployment/tests/check_protected_equivalence.py` 对比带源码的包与受保护的包的行为。
-- Windows 与 macOS 的原生库只完成了交叉编译与链接，真实系统上的加载与签名需要在对应机器上验证
-  （见交接清单）。
+- linux-arm64 真机运行；linux-x86_64 在用户态模拟器下整机启动；Windows 库在 Wine 下被包内的
+  Windows CPython 加载并导入全部入口模块；macOS 只有静态链接核对。Windows 的多进程整机启动、
+  安装器与 macOS 的加载和签名需要在对应机器上验证（见交接清单）。
+- 运行时把依赖环境中 `.pth` 文件列出的目录一并加入搜索路径（pywin32 依赖它；此前 OC App 在 Windows
+  上因此无法启动）。
 
 设计与实测数据见 [受保护发行设计](../briefs/protected-release-design.md)，
 验证交接见 [交接清单](../briefs/protected-release-handoff.md)。

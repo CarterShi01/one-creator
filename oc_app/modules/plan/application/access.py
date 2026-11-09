@@ -32,10 +32,13 @@ _PROTECTED_BUILD = False  # stamped by deployment.native.protect
 
 #: Official activation signing keys a protected product trusts: key ID (the
 #: first 24 hex digits of the SHA-256 of the DER public key) to the raw
-#: Ed25519 public key, base64.  The private halves never leave the official
-#: service.  Print an entry with ``deployment/native/protect.py pin``.  While
-#: this is empty a protected product grants Free only.
-_PINNED_ACTIVATION_KEYS: dict[str, str] = {}
+#: Ed25519 public key, base64.  The private halves exist only in the official
+#: service.  ``deployment/native/protect.py pin`` prints an entry; to rotate,
+#: add the new key here one release before the official service signs with it.
+_PINNED_ACTIVATION_KEYS: dict[str, str] = {
+    # activation-v1, created 2026-11-09
+    "bd0ee836abfa2dc611bbae67": "4ICvgCqBruQDcfad3DVOMQmCi5GAXEhXov2t7GsczUc=",
+}
 
 
 def _pinned_keys() -> dict[str, Ed25519PublicKey]:

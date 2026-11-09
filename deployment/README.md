@@ -114,8 +114,15 @@ enforcement stamp are the `protection` section of
 `--source-product` keeps the sources for development; every release path
 refuses such a bundle. In a protected build the Plan is always enforced and a
 paid lease is accepted only when signed by an official key pinned in
-`oc_app/modules/plan/application/access.py`
-(`python deployment/native/protect.py pin --public-key <pem>` prints an entry).
+`oc_app/modules/plan/application/access.py`. The key pair exists for paid
+plans only: the official service signs a lease after payment, the product
+verifies it; Free never involves it. `protect.py new-activation-key` creates a
+key outside the repository and prints its entry; `protect.py pin` prints the
+entry of an existing public key.
+
+The bundled dependency environments sit on `PYTHONPATH`, where Python reads no
+`.pth` files; `bundle.site_paths` adds the directories those files name
+(pywin32 needs them, and the MCP SDK imports pywin32 on Windows).
 
 ## Releases
 
@@ -135,6 +142,10 @@ python deployment/tests/check_product_staging.py --contexture-source "$PWD/vendo
 python -m unittest tools.verification.test_product_artifact_gate
 # after changing the protection rules or the toolchain (both bundles for this machine):
 python deployment/tests/check_protected_equivalence.py --protected <bundle> --source <source bundle>
+# will the target system's loader accept the library? (any platform's bundle; needs `lief`)
+python deployment/tests/check_native_linkage.py --bundle <bundle>
+# everything above plus a live Instance, on one real machine, with a report:
+python deployment/tests/validate_protected_bundle.py --work <dir> --report report.json
 ```
 
 The build tests in `test_protect` compile a small product and run only where

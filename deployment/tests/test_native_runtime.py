@@ -54,6 +54,29 @@ class _Directory(unittest.TestCase):
                                 handoff_public_key_b64=_public_key(), **kwargs)
 
 
+class BundleEnvironmentTest(_Directory):
+    def test_path_files_of_a_bundled_environment_are_honoured(self) -> None:
+        # pywin32 is importable only through the directories its .pth names,
+        # and PYTHONPATH entries are not site directories.
+        from deployment.native.bundle import _python_environment, site_paths
+
+        product = self.base / "product"
+        environment = self.base / "envs" / "core"
+        for directory in (product, environment / "win32" / "lib", environment / "elsewhere"):
+            directory.mkdir(parents=True)
+        (environment / "pywin32.pth").write_text(
+            "# .pth file for the PyWin32 extensions\nwin32\nwin32\\lib\npythonwin\n"
+            "import pywin32_bootstrap\n", encoding="utf-8")
+        (environment / "other.pth").write_text("import os; os.environ['X'] = '1'\n", encoding="utf-8")
+        self.assertEqual(site_paths(environment),
+                         [environment, environment / "win32", environment / "win32" / "lib"])
+        self.assertEqual(site_paths(product), [product])
+        self.assertEqual(
+            _python_environment((product, environment))["PYTHONPATH"].split(os.pathsep),
+            [str(product), str(environment), str(environment / "win32"),
+             str(environment / "win32" / "lib")])
+
+
 class StateTest(_Directory):
     def test_initialize_is_idempotent_and_owner_private(self) -> None:
         first = self.initialize()

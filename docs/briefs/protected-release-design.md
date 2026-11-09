@@ -1,7 +1,7 @@
 # OC 受保护发行：不泄露源码、不被伪造授权，且不拖慢发布
 
-Status: implemented on `feat/protected-release`（决策记录 ADR 0153）；Windows / macOS 真机验证见
-[交接清单](protected-release-handoff.md)
+Status: implemented on `feat/protected-release`（决策记录 ADR 0153）；linux-arm64 真机、linux-x86_64 与
+Windows 模拟环境已验证，Windows / macOS 真机验证见 [交接清单](protected-release-handoff.md)
 Date: 2026-11-09
 Related: [ADR 0152 公开获取默认关闭](../adr/0152-public-acquisition-stays-closed-until-protected-release.md) ·
 [ADR 0153](../adr/0153-product-ships-as-one-native-library-with-pinned-plan-trust.md) ·
@@ -142,11 +142,17 @@ macos-arm64）依次热构建完整安装包共约 2.5 分钟。
 
 - 构建标记（stamp）机制：manifest 的 `protection.stamps` 声明「某文件的某一整行在受保护构建中替换成什么」。
   行必须恰好出现一次，被标记的文件必须在 `require_native` 中；回执里记录的是替换前（审查过的）源码摘要。
-- **正式签名公钥尚未内置。** 官方 Home 目前只有预览计费才配置激活签名密钥，正式密钥还不存在。
-  `_PINNED_ACTIVATION_KEYS` 为空时受保护的产品只提供 Free（安全方向的默认值）。
-  生成正式密钥后执行 `python deployment/native/protect.py pin --public-key <公钥.pem>`，
-  把输出的一行加入该表并提交；轮换时同时保留新旧两把。预览环境若要在受保护的包上验证付费链路，
-  需要把预览公钥同样加入。
+- **正式激活公钥已内置**（`activation-v1`，密钥 ID `bd0ee836abfa2dc611bbae67`，2026-11-09 生成）。
+  这对密钥只用于付费套餐：官方服务在用户付费后用私钥签发租约，产品用内置公钥确认租约是官方签的；
+  免费用户不涉及它。私钥不在仓库里，生成在开发机的
+  `~/.local/share/contextoctopus-official/activation/`（仅本人可读），启用付费前要装到官方 Home
+  （`activation-v1.env` 中的 `OC_HOME_ACTIVATION_SIGNING_PRIVATE_KEY_B64`）并离线备份，然后从开发机删除。
+  已验证：按官方 Home 的方式（Node）加载这把私钥，算出的密钥 ID 与内置的一致、签名能被内置公钥验证；
+  在受保护的二进制里，它签的租约得到 `active`，自签的租约被拒绝。
+- 轮换：`python deployment/native/protect.py new-activation-key --directory <仓库外目录> --name activation-v2`
+  生成新密钥并打印内置条目（已有公钥则用 `pin --public-key`）；新公钥先随一个版本发出去，官方再换用新私钥。
+  表为空或条目格式不对时受保护的产品只提供 Free，`check_plan_access` 会检查仓库里的条目都有效。
+- 预览环境用的是另一把密钥；要在受保护的包上联调预览付费链路，需把预览公钥临时加入该表。
 - 开发检出（未受保护）行为不变：仍可用环境变量开关、信任随租约下发的公钥，便于联调。
 - `deployment/pairing.py` 仍负责向官方取租约并写缓存；是否放行由 `PlanAccess` 独立判定。
 
@@ -164,7 +170,11 @@ macos-arm64）依次热构建完整安装包共约 2.5 分钟。
 | 项 | 结果 |
 | --- | --- |
 | 全部 736 个原生模块转 C 并编译 | 零失败，产品源码零修改（除 §3.1 两处与授权加固） |
-| 五个平台交叉编译并链接 | linux-arm64、linux-x86_64、windows-x86_64、macos-arm64、macos-x86_64 全部成功；Windows 库只依赖 `python312.dll` 与系统 UCRT |
+| 五个平台交叉编译并链接 | linux-arm64、linux-x86_64、windows-x86_64、macos-arm64、macos-x86_64 全部成功 |
+| 五个平台静态链接核对（`check_native_linkage.py`） | 每个库从 Python 取用的 290 个符号在同包的 Python 运行库里全部存在；只依赖系统 C 库（Windows 为 UCRT，Linux 不高于 glibc 2.17）；导出 737 个初始化函数，与回执一致；macOS arm64 库带代码签名 |
+| 可复现 | 相同输入两次构建，五个平台的原生库逐字节相同 |
+| linux-x86_64（用户态模拟器 qemu 下运行真实的 x86_64 包） | 原生库加载、入口导入冒烟通过；创建并启动实例，四个服务健康，自动化 flow `Completed`，MCP/OIDC/Workbench 正常，停止后无残留 |
+| Windows（Wine 兼容层 + 模拟器下运行包内的 Windows CPython） | `_oc_native.pyd` 被加载，6 个入口模块全部导入成功，565 个原生模块初始化（与 Linux 相同），完整应用构建成功，授权门禁生效；局限见 §4.2 |
 | 从受保护的包创建并启动实例（本地形态） | OC App、Prefect、Omnigent、自动化 worker 四个进程 20 秒就绪；所有日志无 traceback |
 | Prefect flow 在无源码的包里执行 | 调度与对账 flow 持续以 `Completed` 结束 |
 | HTTP 行为 | `/health/live`、`/v1/server-info`、`/mcp` 401 与资源元数据、OIDC 发现文档、Workbench 健康检查均正常 |
@@ -193,6 +203,27 @@ macos-arm64）依次热构建完整安装包共约 2.5 分钟。
 第一次对比发现了一个真实差异（`check_mcp_presentation`：MCP 提示词注册失败），原因是上面提到的
 两个 Contexture 模块；把它们列为解释执行后差异消失。这个对比已固化为
 `deployment/tests/check_protected_equivalence.py`（约 4 分钟），作为每次调整保护规则或升级工具链后的验证。
+
+### 4.2 Windows 与 x86_64 是怎么验证的，以及还差什么
+
+开发机是 arm64 Linux，没有 Windows、macOS、x86_64，也没有可用的 GitHub Actions 额度。能做的是：
+
+- **x86_64**：用 qemu 用户态模拟器直接运行 x86_64 的安装包（包内解释器、依赖和原生库都是真实的
+  x86_64 代码），完成了整机启动。差的只是真实硬件上的一次确认，风险很低。
+- **Windows**：在模拟器里用 Wine 运行包内自带的 Windows CPython（MSVC 构建），加载用 GNU ABI 构建的
+  `_oc_native.pyd` 并导入全部入口模块。这回答了最大的未知——两种工具链构建的代码能否一起工作。
+  Wine 在这个环境里不能创建子进程，所以**多进程的整机启动、安装器、杀毒软件的反应没有验证**，
+  这些必须在真实 Windows 上做一次（交接清单 T2）。
+- **macOS**：没有任何办法运行，只有静态核对（符号、依赖、CPU 类型、代码签名）。真机验证见 T3。
+
+这次 Windows 验证还发现并修复了一个**与保护无关、原本就存在**的问题：运行时把依赖环境放在
+`PYTHONPATH` 上，Python 不会处理其中的 `.pth` 文件，而 pywin32 的模块只能通过 `pywin32.pth` 列出的目录
+找到；MCP SDK 在 Windows 上会导入它们，所以 OC App 在 Windows 上启动即失败。现在运行时
+（`deployment/native/bundle.py` 的 `site_paths`）会把 `.pth` 列出的目录一并加入搜索路径。
+
+Windows 上的行为测试（模块契约检查的带源码/受保护对比）没有做成：在这套模拟环境里 Wine 运行测试进程会
+挂起或在初始化标准输出时失败，这是模拟环境的问题，无法区分产品行为，因此不作为证据。Windows 上的
+行为等价由真机上的 `validate_protected_bundle.py` 验证（它包含同一套对比）。
 
 ## 5. 残余风险与后续阶段
 
@@ -239,8 +270,15 @@ python tools/verification/product_artifact_gate.py --directory /tmp/oc-runtime/p
 python deployment/tests/check_protected_equivalence.py \
     --protected /tmp/oc-runtime --source /tmp/oc-runtime-source
 
-# 内置一把官方激活公钥
+# 内置一把官方激活公钥（已有公钥），或在仓库之外生成一对新的
 python deployment/native/protect.py pin --public-key activation-public.pem
+python deployment/native/protect.py new-activation-key --directory ~/.local/share/contextoctopus-official/activation --name activation-v2
+
+# 在一台真机（Windows / macOS / Linux）上完成全部验收
+python deployment/tests/validate_protected_bundle.py --work <目录> --report report.json
+
+# 不运行也能做的核对（任何平台的包）
+python deployment/tests/check_native_linkage.py --bundle /tmp/oc-runtime
 ```
 
 常见情况：
@@ -265,4 +303,7 @@ python deployment/native/protect.py pin --public-key activation-public.pem
 | `deployment/product-source-manifest.json` → `protection` | 解释执行规则、必须原生的模块、占比上限、构建标记、冒烟入口 |
 | `deployment/tests/test_protect.py` | 规则测试与真实编译测试 |
 | `deployment/tests/check_protected_equivalence.py` | 带源码的包与受保护的包的行为对比 |
+| `deployment/tests/check_native_linkage.py` | 不运行也能确认的事：目标系统的加载器是否会接受这个库（需要 `lief`） |
+| `deployment/tests/validate_protected_bundle.py` | 在一台真机上一条命令完成构建、门禁、对比与整机启动，并输出报告 |
+| `.github/workflows/protected-product-validate.yml` | 同一个验收脚本的 Actions 包装；只能手工触发，不会自动消耗额度 |
 | `oc_app/modules/plan/application/access.py` | 内置信任锚与强制校验 |

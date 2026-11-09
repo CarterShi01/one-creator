@@ -28,6 +28,10 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT))
+
+from deployment.native.bundle import site_paths  # noqa: E402
+
 #: Checks whose premise is a source checkout or an unprotected build.
 EXPECTED = {
     "check_authorization_architecture": "reads a product .py file to inspect its source",
@@ -48,7 +52,7 @@ def _verdicts(bundle: Path, checks: list[str], scratch: Path, jobs: int) -> dict
     environment = {name: os.environ[name] for name in ("PATH", "SYSTEMROOT", "TEMP", "TMP", "TMPDIR")
                    if name in os.environ}
     environment.update(
-        PYTHONPATH=os.pathsep.join((str(product), str(bundle / "envs" / "core"))),
+        PYTHONPATH=os.pathsep.join(map(str, (product, *site_paths(bundle / "envs" / "core")))),
         PYTHONDONTWRITEBYTECODE="1", PYTHONNOUSERSITE="1", PYTHONUTF8="1")
 
     def one(check: str) -> tuple[str, tuple[bool, str]]:

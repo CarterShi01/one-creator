@@ -61,11 +61,41 @@ class RuntimeBundle:
         return _python_environment(self.omnigent_paths)
 
 
+def site_paths(directory: Path) -> list[Path]:
+    """``directory`` followed by the directories its ``.pth`` files add.
+
+    The bundled environments are put on ``PYTHONPATH``, where Python does not
+    read ``.pth`` files.  Most packages do not need one; pywin32 does — its
+    modules (``pywintypes``, ``win32api``, …) live in subdirectories that only
+    ``pywin32.pth`` names, and the MCP SDK imports them on Windows.
+    """
+    paths = [directory]
+    try:
+        files = sorted(directory.glob("*.pth"))
+    except OSError:
+        return paths
+    for file in files:
+        try:
+            lines = file.read_text(encoding="utf-8", errors="replace").splitlines()
+        except OSError:
+            continue
+        for line in lines:
+            line = line.strip()
+            # ``import …`` lines are code that only the site machinery runs.
+            if not line or line.startswith("#") or line.split(None, 1)[0] == "import":
+                continue
+            candidate = directory / line.replace("\\", "/")
+            if candidate.is_dir() and candidate not in paths:
+                paths.append(candidate)
+    return paths
+
+
 def _python_environment(paths: tuple[Path, ...]) -> dict[str, str]:
     environment = {"PYTHONNOUSERSITE": "1", "PYTHONUNBUFFERED": "1",
                    "PYTHONDONTWRITEBYTECODE": "1", "PYTHONUTF8": "1"}
     if paths:
-        environment["PYTHONPATH"] = os.pathsep.join(str(path) for path in paths)
+        environment["PYTHONPATH"] = os.pathsep.join(
+            str(entry) for path in paths for entry in site_paths(path))
     return environment
 
 
@@ -182,5 +212,5 @@ def resolve_bundle(explicit: Path | None = None) -> RuntimeBundle:
 
 __all__ = [
     "BundleError", "DEFAULT_OFFICIAL_HOME", "MANIFEST", "MANIFEST_SCHEMA",
-    "RuntimeBundle", "development_bundle", "load_bundle", "resolve_bundle",
+    "RuntimeBundle", "development_bundle", "load_bundle", "resolve_bundle", "site_paths",
 ]

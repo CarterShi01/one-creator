@@ -123,6 +123,34 @@ class RulesTest(unittest.TestCase):
             serialization.Encoding.Raw, serialization.PublicFormat.Raw))
 
 
+class ActivationKeyTest(unittest.TestCase):
+    def test_a_new_key_is_private_never_overwritten_and_never_in_the_repository(self) -> None:
+        from cryptography.hazmat.primitives import serialization
+
+        with tempfile.TemporaryDirectory() as directory:
+            home = Path(directory) / "activation"
+            key_id, encoded = protect.new_activation_key(home, "activation-test")
+            private = home / "activation-test.pem"
+            self.assertEqual((key_id, encoded),
+                             protect.activation_pin((home / "activation-test.public.pem").read_bytes()))
+            if os.name != "nt":
+                self.assertEqual(private.stat().st_mode & 0o777, 0o600)
+                self.assertEqual((home / "activation-test.env").stat().st_mode & 0o777, 0o600)
+            # The .env line is the PEM as the official Home reads it.
+            import base64
+
+            name, _, value = (home / "activation-test.env").read_text().strip().partition("=")
+            self.assertEqual(name, "OC_HOME_ACTIVATION_SIGNING_PRIVATE_KEY_B64")
+            loaded = serialization.load_pem_private_key(base64.b64decode(value), password=None)
+            self.assertEqual(loaded.private_bytes_raw(),
+                             serialization.load_pem_private_key(private.read_bytes(), None).private_bytes_raw())
+            with self.assertRaisesRegex(protect.ProtectionError, "already exists"):
+                protect.new_activation_key(home, "activation-test")
+        with self.assertRaisesRegex(protect.ProtectionError, "outside the repository"):
+            protect.new_activation_key(REPO / "deployment" / "keys", "activation-test")
+        self.assertFalse((REPO / "deployment" / "keys").exists())
+
+
 def _toolchain() -> tuple[str, Path, str, str] | None:
     uv = os.environ.get("OC_UV") or shutil.which("uv")
     platform = build_bundle.host_platform_name()

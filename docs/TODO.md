@@ -8,15 +8,17 @@
 
 ---
 
-## 受保护发行：真机验证与正式激活公钥
+## 受保护发行：Windows / macOS 真机验证与激活私钥安置
 
-- **状态**:🟡 已实现并在 linux-arm64 端到端验证，其余平台只完成交叉编译 · **归属**:deployment / founder
+- **状态**:🟡 已实现；linux-arm64 真机、linux-x86_64（模拟器整机）与 Windows（Wine 下加载并导入全部入口）已验证 ·
+  **归属**:deployment / founder
 - **当前事实**:安装包不再携带 Python 源码（ADR 0153）：产品编译为每平台一个原生库，授权只信任产品内置公钥，
-  受保护构建里校验不可关闭。`_PINNED_ACTIVATION_KEYS` 目前为空，受保护的包只提供 Free。
-- **堵点**:开发机没有 Windows、macOS、x86_64 与签名身份；正式激活签名密钥尚未生成。
-- **下一步**:按交接清单 T1–T3 在发布机、Windows、macOS 上各构建并运行一次；owner 生成正式激活密钥并内置公钥（T4），
-  确认方案满足 ADR 0152 的源码保护门（T5）。
-- **验收**:三个平台的受保护安装包真实启动；付费账号在受保护的包上 `/v1/plan` 返回 `active`，自签租约被拒绝。
+  受保护构建里校验不可关闭。正式激活公钥 `activation-v1` 已内置；私钥在开发机的仓库外目录。
+- **堵点**:开发机没有 Windows、macOS 真机与签名身份；本月没有 GitHub Actions 额度。
+- **下一步**:在 Windows 与 macOS 真机上各运行一次 `deployment/tests/validate_protected_bundle.py`（交接清单 T2、T3，
+  **对外发布的前提**）；启用付费前把激活私钥装到官方 Home 并删除开发机副本（T4）；owner 确认方案满足
+  ADR 0152 的源码保护门（T5）。
+- **验收**:Windows 与 macOS 的受保护安装包真实启动；付费账号在受保护的包上 `/v1/plan` 返回 `active`。
 - **引用**:[`受保护发行设计`](briefs/protected-release-design.md) · [`交接清单`](briefs/protected-release-handoff.md)
 
 ---
