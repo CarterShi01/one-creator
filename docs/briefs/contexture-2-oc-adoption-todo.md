@@ -36,6 +36,15 @@ related:
   - 字体：同法取 `fonts-dejavu-core`、`fonts-wqy-microhei`，用 `FONTCONFIG_FILE` 指向。缺字体时页面文字宽度为 0，
     Playwright 会判定为 hidden。
 
+### 接力机器需复跑（本机负载 12–20 下超时，非崩溃）
+
+在 `feat`/master 最新提交上，于空闲机器依次执行：
+
+- `python -m oc_app.tests.check_single_facade_host`
+- `python -m oc_app.tests.check_runtime_http`（60 s 启动预算）
+- `python -m unittest oc_app.tests.test_graph_managed`（需 `OC_NODE` 指向 Node 22，且 `cockpit/panel` 已 `npm ci && npx tsc -p .`）
+- `cockpit/web-next` 下 `npm run test:ui-contract`（含 500-Role 用例的 10 s 预算）
+
 ## 2. Personal 恢复引擎 —— 未开始（需 Docker 环境与发布方设计）
 
 - `deployment/personal_restore.py` 仍按旧的五服务 OpenViking 版 Personal 编排恢复。当前 Personal 为九服务
@@ -57,7 +66,8 @@ related:
 
 ## 4. 代码层遗留
 
-- `build_service_host` 仍允许不传 managed 工厂的组合，仅供单元测试夹具使用。可改为测试专用入口，或全部切到 managed 夹具。
+- 已完成：`build_service_host` 改为 managed-only（缺 `graph_config` / `team_catalog` / `managed_graph_factory` 即拒绝），
+  调用方统一用 `graph_managed.managed_service_options()`；static/shadow Host 组合与对应测试已删除。
 - 前端 `operations.api` 的 Team 视图对 managed 只显示 metadata。若要在 Team 页展示 Skill 流程正文或 Tool 契约，
   需走受治理的指令披露（typed-template 审阅），不能回退静态说明。
 

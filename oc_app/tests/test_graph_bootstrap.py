@@ -137,34 +137,17 @@ class GraphBootstrapTests(unittest.TestCase):
             bootstrap_graph(compiled(), dataset="architecture", config=GraphRuntimeConfig("managed"),
                 manifest=manifest(), adapter=SimpleNamespace(owner=object(), runtime=object()))
 
-    def test_service_static_equivalence_and_shadow_uses_same_compilation(self):
-        # Exercise the actual composition function without business repositories,
-        # transport listeners, outbound connections or duplicate compilation.
+    def test_service_host_is_managed_only(self):
+        # The static and shadow Host compositions were removed with the static
+        # Team path; a Host without the managed graph is refused before any I/O.
         from oc_app.bootstrap import service
-        from oc_app.bootstrap.graph_runtime import GraphBootstrapResult
-        c = SimpleNamespace(index=SimpleNamespace(channels=SimpleNamespace(services=object())))
-        surface = SimpleNamespace(server=object(), application=object(), transport={})
         opts = SimpleNamespace(transport="streamable-http", auth=None)
-        with patch.object(service, "content_store_from_env"), \
-             patch("oc_app.bootstrap.storage.configure_storage", return_value=(SimpleNamespace(instance_root="/tmp/oc-unused-root"), object())), \
-             patch.object(service, "compile_application", return_value=c) as compiler, \
-             patch.object(service, "build_mcp_surface", return_value=surface) as build_surface, \
-             patch.object(service, "build_http_api", return_value=object()), \
-             patch.object(service, "transport_security", return_value=object()):
-            host = service.build_service_host(opts)
-            self.assertIs(host.compiled, c)
-            self.assertIs(host.server, surface.server)
-            compiler.assert_called_once()
-            build_surface.assert_called_once_with(c, opts, locale=None)
-            compiler.reset_mock()
-            build_surface.reset_mock()
-            with patch("oc_app.bootstrap.graph_runtime.bootstrap_graph",
-                       return_value=GraphBootstrapResult(c, "shadow")) as seam:
-                host = service.build_service_host(opts, graph_config=GraphRuntimeConfig("shadow"))
-                self.assertIs(host.compiled, c)
-                self.assertIs(seam.call_args.args[0], c)
-                compiler.assert_called_once()
-                build_surface.assert_called_once_with(c, opts, locale=None)
+        with patch("oc_app.bootstrap.storage.configure_storage",
+                   side_effect=AssertionError("no storage before managed validation")):
+            for kwargs in ({}, {"graph_config": GraphRuntimeConfig("shadow")},
+                           {"graph_config": GraphRuntimeConfig("managed")}):
+                with self.assertRaisesRegex(ValueError, "managed-only"):
+                    service.build_service_host(opts, **kwargs)
 
     def test_real_journal_exact_seed_restart_never_reseed_and_real_ports(self):
         schema = json.loads((Path(contexture.__file__).parent.parent /

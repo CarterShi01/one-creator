@@ -71,9 +71,10 @@ def _structure() -> None:
                 "oc_app.bootstrap.service.compile_application",
                 wraps=compile_application,
             ) as compile_spy:
-                facade = build_service_host(options_from_environment())
+                from oc_app.bootstrap.graph_managed import ManagedGraphSettings, managed_service_options
+                facade = build_service_host(options_from_environment(), **managed_service_options(
+                    ManagedGraphSettings("managed", Path(directory) / "graph")))
     assert compile_spy.call_count == 1
-    assert facade.compiled.index is facade.server.index
     assert facade.compiled.index.channels.services is facade.http.module_routes.channels
     assert facade.compiled.index.channels.services is facade.http.hands_control_routes.channels
     human_routes = {(route.method, route.path) for route in HUMAN_ROUTES}

@@ -76,7 +76,7 @@ class ManagedCompositionTests(unittest.IsolatedAsyncioTestCase):
         self.root = storage_root()
         compiled, _, catalog = cold_runtime(storage_root=str(self.root / "storage"),
                                             gateway=object(), plan_lease_refresher=object())
-        self.compiled = compiled
+        self.compiled, self.team_catalog = compiled, catalog
         self.settings = ManagedGraphSettings("managed", self.root / "graph")
         self.policy = OCHostPolicy(live_caller)
         self.graph = ManagedOCGraph(compiled, self.settings, self.policy, build="sha256:" + "1" * 64)
@@ -183,6 +183,9 @@ class ManagedCompositionTests(unittest.IsolatedAsyncioTestCase):
 
         from oc_app.bootstrap import service
         from oc_app.bootstrap.graph_runtime import GraphRuntimeConfig
+        # The managed-only Host shares one accepted Team catalog with its graph.
+        self.graph = ManagedOCGraph(self.compiled, self.settings, self.policy, build="sha256:" + "1" * 64,
+                                    team_catalog=self.team_catalog)
         async with self.graph.administration():
             self.graph.seed()
         options = ContextureOptions(transport="streamable-http", host="127.0.0.1", port=18932,
@@ -190,9 +193,9 @@ class ManagedCompositionTests(unittest.IsolatedAsyncioTestCase):
         with patch.object(service, "content_store_from_env"), \
              patch("oc_app.bootstrap.storage.configure_storage", return_value=(SimpleNamespace(instance_root="/tmp/oc-unused-root"), object())), \
              patch.object(service, "compile_application", return_value=self.compiled), \
-             patch.object(service, "build_http_api", return_value=object()), \
              patch.object(service, "transport_security", return_value=object()):
             host = service.build_service_host(options, graph_config=GraphRuntimeConfig("managed"),
+                                              team_catalog=self.team_catalog,
                                               managed_graph_factory=lambda compiled: self.graph)
             with self.assertRaises(ValueError):
                 service.build_service_host(options, managed_graph_factory=lambda compiled: self.graph)

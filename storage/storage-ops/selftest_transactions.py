@@ -386,7 +386,11 @@ class TransactionTests(unittest.TestCase):
         from oc_app.bootstrap.background_workers import build_information_delivery_worker
         from automation.runtime import build_automation_application
         other_root = Path(self.temp.name) / "other"
-        with patch.dict(os.environ, {"OC_STORAGE_ROOT": str(other_root)}), \
+        # The automation worker reads Team from the served managed graph; the
+        # source is configured but never contacted during cold assembly.
+        with patch.dict(os.environ, {"OC_STORAGE_ROOT": str(other_root),
+                                     "OC_AUTOMATION_TEAM_URL": "http://127.0.0.1:1",
+                                     "OC_AUTOMATION_TEAM_TOKEN": "cold-assembly"}), \
                 patch("sqlite3.connect", side_effect=AssertionError("cold DB")), \
                 patch("socket.socket", side_effect=AssertionError("cold network")):
             services = ApplicationServices(storage_catalog=self.catalog, sql_runtime=self.runtime)
@@ -499,9 +503,12 @@ class TransactionTests(unittest.TestCase):
         with patch.dict(os.environ, environment), \
             patch("sqlite3.connect", side_effect=AssertionError("cold service DB")), \
                 patch("socket.socket", side_effect=AssertionError("cold service network")):
+            from oc_app.bootstrap.graph_managed import ManagedGraphSettings, managed_service_options
             host = build_service_host(
                 ContextureOptions(transport="streamable-http", host="127.0.0.1", port=8932),
                 storage_catalog=self.catalog, sql_runtime=self.runtime,
+                **managed_service_options(ManagedGraphSettings(
+                    "managed", self.catalog.instance_root / "state/graph/runtime")),
             )
         self.assertIs(host.compiled.index.channels.services.relational, self.factory)
         self.assertIs(host.compiled.index.channels.services, host.http.module_routes.channels)

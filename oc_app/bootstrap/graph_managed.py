@@ -761,6 +761,18 @@ class ManagedOCGraph:
                           transport=transport)
 
 
+def managed_service_options(settings: ManagedGraphSettings | None = None, *,
+                            locale: str = "zh-CN") -> dict:
+    """``build_service_host`` keyword arguments for the managed (only) Team mode."""
+    from oc_app.capabilities.team.declarations import hand_descriptors
+
+    from .graph_team import AcceptedTeamCatalog
+    settings = settings or ManagedGraphSettings.from_env()
+    team_catalog = AcceptedTeamCatalog(hand_descriptors())
+    return {"graph_config": settings.config, "team_catalog": team_catalog,
+            "managed_graph_factory": managed_graph_factory(settings, locale=locale, team_catalog=team_catalog)}
+
+
 def managed_graph_factory(settings: ManagedGraphSettings, *, locale: str = "zh-CN",
                           team_catalog=None):
     """``build_service_host(managed_graph_factory=...)`` hook for managed mode."""
@@ -882,5 +894,5 @@ class ManagedGraphHttp:
 GraphStatusHttp = ManagedGraphHttp
 
 
-__all__ = ["GraphStatusHttp", "ManagedGraphHttp", "LateRuntime", "ManagedGraphSettings", "ManagedOCGraph", "build_identity",
+__all__ = ["GraphStatusHttp", "ManagedGraphHttp", "managed_service_options", "LateRuntime", "ManagedGraphSettings", "ManagedOCGraph", "build_identity",
            "load_seed_manifest", "managed_graph_factory", "seed_mutability"]

@@ -44,22 +44,16 @@ def main() -> None:
     runtime.check()
     options = options_from_environment(storage_catalog=catalog, sql_runtime=runtime)
     configure_logging(options.log_level)
-    from oc_app.bootstrap.graph_managed import ManagedGraphSettings, managed_graph_factory
-    from oc_app.bootstrap.graph_team import AcceptedTeamCatalog
-    from oc_app.capabilities.team.declarations import hand_descriptors
+    from oc_app.bootstrap.graph_managed import managed_service_options
     locale = os.environ.get("OC_MCP_LOCALE", "zh-CN")
     # The managed graph is the only runtime Team authority (decision 1); the
     # static Team mode was removed. Source declarations are the reviewed seed.
-    graph = ManagedGraphSettings.from_env()
-    team_catalog = AcceptedTeamCatalog(hand_descriptors())
     application = build_service_host(
         options,
         storage_catalog=catalog,
         sql_runtime=runtime,
         locale=locale,
-        graph_config=graph.config,
-        team_catalog=team_catalog,
-        managed_graph_factory=managed_graph_factory(graph, locale=locale, team_catalog=team_catalog),
+        **managed_service_options(locale=locale),
     )
     import uvicorn
     uvicorn.run(
