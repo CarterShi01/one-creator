@@ -1,7 +1,7 @@
 ---
 doc: research-index
 title: "docs/research/ — 深度背景层(调研快照 + 设计深挖)· 非现行真相源"
-last_reconciled: "2026-11-05"
+last_reconciled: "2026-11-09"
 adrs: ["0027"]
 ---
 
@@ -43,6 +43,9 @@ OC 文档原本只分三类(代码 / `design/` 现状 / `adr/` 决策),但 `docs
 - [`post-migration-progressive-disclosure-audit.md`](post-migration-progressive-disclosure-audit.md) — Distribution / Agent Profile / Team 大迁移后的披露面回归审计：恢复“短入口 + 按需正文 + 按接收者分通道”旧原则，复核迁移提交链与既有 `ResolvedProfile → InstallationPlan` 分层，定位 operations/entrypoint/lifecycle 语义未穿透，结论是补完统一 logical disclosure 的 `plan → render → adapter`，不新增平行 Disclosure 层（2026-08-16；ADR 0117 已修订，P1/P2 与三端 cold/base adapter 已落地；provider-aware receipt 第一阶段与五条 deterministic golden journey 已落地；同会话精确刷新与 live journey 仍待实施）。
 
 ### 常驻 Agent / Connector 接入
+
+- [`agent-wake-ladder-and-coverage-2026-11-09.md`](agent-wake-ladder-and-coverage-2026-11-09.md) — 反向连接的通用解法：Agent 经 MCP 领任务 + 六级唤醒阶梯（MCP Events / 厂商触发接口 / 渠道 @ / 会话内驻留 / 定时心跳 / 人一键唤醒）；国内外 Code、Personal、办公 Agent 的逐家覆盖结论与可信度；任务为协调单位、不保证回到同一会话的立场；接入与派活的产品设计和体验指标；记录创始人 2026-11-09 彻底下掉 Omnigent 的方向、失去的能力、代码影响面、八步删除顺序与删除前的验证实验（未经真机验证，待 ADR）。
+- [`agent-connection-protocol-positioning-2026-11-09.md`](agent-connection-protocol-positioning-2026-11-09.md) — 双向连接的协议定位：正向 MCP、反向会话控制对应 ACP、A2A 留给远端对等 Agent；Omnigent 是 ACP 的能力超集而非协议超集；核实当前 5 个 Agent 走厂商 SDK、ACP 未实际启用、A2A 已不在代码里；附向统一协议靠拢的触发条件表与 Prefect / Omnigent 的 Apache-2.0 商用风险（2026-11-09 快照）。
 
 - [`resident-agent-first-product-direction-2026-10-27.md`](resident-agent-first-product-direction-2026-10-27.md) — Muse、Grok Bot 等常驻 Agent 作为日常入口、OC 作为共享工作大脑的方向备忘；只记录迁移前提，不据此实施或退休 Hermes。
 - [`muse-connector-platform-approval-readiness-2026-10-28.md`](muse-connector-platform-approval-readiness-2026-10-28.md) — Muse 支持 MCP 但公开分发走 Connector 审核；区分 Connector/MCP，核实主体与三阶段安全审核门槛、非排他/非背书边界、OC 当前准备度、窄 V1 范围和产品成熟后的重启条件；本轮明确延后。

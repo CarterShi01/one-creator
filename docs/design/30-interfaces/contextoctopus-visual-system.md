@@ -143,7 +143,7 @@ share card. Letter marks such as `CO` are retired.
 - **Generated files**: `node tools/brand/build-brand-assets.mjs` writes the two
   favicons, the desktop icon source and the share card; `--png` also renders the
   desktop icon, the web-app icons and the share card image.
-- **Hand-placed copies**: `BrandMark` (product), `Mark` (website account), the
+- **Repeated copies**: `BrandMark` (product), `Mark` (website account), the
   website pages, the two boot screens and the handbook header repeat the
   geometry verbatim. `tools/verify-contextoctopus-visual-contract.mjs` fails
   when any copy differs, when a generated file is stale, or when a retired mark
