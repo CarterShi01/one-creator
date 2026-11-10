@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import base64
+import json
 from collections.abc import Mapping
 from typing import Any
 
@@ -44,6 +45,25 @@ class ProjectSpacePort:
             raise ValueError("only text can be restored outside resources/") from None
         return self.api.write_resource(subject, ref=context_path, body=body,
                                        expected_etag=expected_etag)
+
+
+class WorkSpacePort:
+    """Read-only ``task.md`` cards for every Task the caller can see."""
+
+    def __init__(self, work_api: Any) -> None:
+        self.api = work_api
+
+    def task_cards(self) -> dict[str, bytes]:
+        cards: dict[str, bytes] = {}
+        for task in self.api.list_tasks(include_archived=True, limit=1000).get("tasks") or ():
+            fields = {"id": task["id"], "title": task.get("title"), "project": task.get("project"),
+                      "status": task.get("status"), "assignee": task.get("assignee"),
+                      "dependencies": list(task.get("dependencies") or ())}
+            lines = ["---", *(f"{k}: {json.dumps(v, ensure_ascii=False)}" for k, v in fields.items()),
+                     "---"]
+            body = str(task.get("description") or "")
+            cards[str(task["id"])] = ("\n".join(lines) + "\n" + body + "\n").encode("utf-8")
+        return cards
 
 
 class ManagedTeamSpace:
@@ -145,4 +165,4 @@ class ManagedTeamSpace:
                 "deleted": list(overlay.deleted)}
 
 
-__all__ = ["ManagedTeamSpace", "ProjectSpacePort"]
+__all__ = ["ManagedTeamSpace", "ProjectSpacePort", "WorkSpacePort"]

@@ -69,7 +69,7 @@ from ..modules.plan import PlanAccess
 from ..modules.space.adapters import ContentSpaceFolder
 from ..modules.space.application import SpaceApplication
 from ..platform.file_history import FileHistory
-from .space import ProjectSpacePort
+from .space import ProjectSpacePort, WorkSpacePort
 from ..modules.resident.adapters.reports import SqlResidentReportRepository
 from ..modules.resident.adapters.configuration import (
     reported_provider_configurations, reported_provider_declarations,
@@ -346,6 +346,7 @@ class ApplicationServices:
             clock=self.clock,
             access_authorize=self._authorize_work_access,
         )
+        self.space_api.work = WorkSpacePort(self.work_api)
         self.account_store = AccountStore(factory=self.relational, project_api=self.project_api)
         self.account_oauth = self.account_store.adapter(account_oauth)
         self.audit_api = AuditApplication(

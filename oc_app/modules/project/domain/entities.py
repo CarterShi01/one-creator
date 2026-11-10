@@ -10,6 +10,8 @@ from .document_policy import ProjectDocumentPolicy, default_document_policy
 
 
 Slug = Annotated[str, Field(pattern=r"^[a-z0-9](?:[a-z0-9._-]{0,30}[a-z0-9])?$")]
+# ``project=none`` selects Tasks without a Project (ADR 0156).
+RESERVED_SLUGS = frozenset({"none"})
 Principal = Annotated[str, Field(pattern=r"^principal://[a-z][a-z0-9-]*$")]
 Revision = Annotated[int, Field(ge=1)]
 Tag = Annotated[
@@ -69,6 +71,8 @@ class Project(BaseModel):
     def parent_is_not_self(self) -> "Project":
         if self.parent == self.slug:
             raise ValueError("a Project cannot be its own parent")
+        if self.slug in RESERVED_SLUGS:
+            raise ValueError(f"'{self.slug}' is reserved (Work filters Tasks without a Project by it)")
         return self
 
 

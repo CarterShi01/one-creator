@@ -9,7 +9,7 @@ from pathlib import Path
 import tempfile
 import zipfile
 
-from oc_app.bootstrap.space import ProjectSpacePort
+from oc_app.bootstrap.space import ProjectSpacePort, WorkSpacePort
 from oc_app.modules.project.adapters import ObjectDbProjectRepository
 from oc_app.modules.project.adapters.content_storage import ContentProjectContextStorage
 from oc_app.modules.project.application import ProjectApplication
@@ -54,6 +54,12 @@ class FakeTeam:
         return {"revision": 3}
 
 
+class FakeWorkApi:
+    def list_tasks(self, *, include_archived: bool, limit: int) -> dict:
+        return {"tasks": [{"id": "7", "title": "Ship", "project": None, "status": "todo",
+                           "assignee": None, "dependencies": [], "description": "Ship the folder."}]}
+
+
 class Space:
     """One isolated OC space: SQL Projects, local content, history and the Space owner."""
 
@@ -90,7 +96,7 @@ class Space:
             folder=ContentSpaceFolder(self.store, self.history, local=True),
             history=self.history, projects=ProjectSpacePort(self.projects),
             authorize_admin=admin, actor=lambda: "principal://founder", clock=self.clock,
-            team=self.team, oc_version="test",
+            team=self.team, work=WorkSpacePort(FakeWorkApi()), oc_version="test",
         )
 
     def project(self, slug: str, **fields) -> None:
@@ -193,7 +199,10 @@ def check_export_import(root: Path) -> None:
     names = set(zipfile.ZipFile(io.BytesIO(archive)).namelist())
     assert {".oc/manifest.json", "projects/root/project.md", "projects/child/project.md",
             "projects/child/notes/plan.md", "projects/child/resources/logo.bin",
-            "team/team/roles/writer/skills/tone/SKILL.md", "work/7/context/notes.md"} <= names
+            "team/team/roles/writer/skills/tone/SKILL.md", "work/7/context/notes.md",
+            "work/7/task.md"} <= names
+    card = zipfile.ZipFile(io.BytesIO(archive)).read("work/7/task.md").decode()
+    assert card.startswith('---\nid: "7"\ntitle: "Ship"\nproject: null') and card.endswith("Ship the folder.\n")
     assert any(name.startswith(".oc/history/log/") for name in names)
     manifest = json.loads(zipfile.ZipFile(io.BytesIO(archive)).read(".oc/manifest.json"))
     assert manifest["format"] == "oc.space/v1" and manifest["projects"] == ["child", "root"]
@@ -212,7 +221,7 @@ def check_export_import(root: Path) -> None:
     assert preview["projects"]["update"] == 2 and preview["projects"]["unchanged"] == 0
     reasons = {item["path"]: item["reason"] for item in preview["projects"]["refused"]}
     assert "projects/orphan/" in reasons and "projects/child/.oc-meta/trash/x" in reasons
-    assert preview["team"]["changes"] == 2 and preview["work"]["skipped"] == 1
+    assert preview["team"]["changes"] == 2 and preview["work"]["skipped"] == 2
     result = target.space.import_commit(preview["import_id"])
     assert result["projects"] == {"created": 1, "files_written": 2}, result
     assert result["team"]["revision"] == 3 and not result["failed"]
