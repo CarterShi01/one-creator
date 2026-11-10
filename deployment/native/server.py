@@ -454,9 +454,18 @@ def download_update(system: System) -> Path | None:
     from deployment.native.release import ReleaseError, fetch_runtime
 
     running = read_manifest(system.current)
+    announced = -1
+
+    def progress(received: int, total: int) -> None:
+        nonlocal announced
+        percent = received * 100 // total
+        if percent == 100 or percent >= announced + 5:
+            announced = percent
+            system.out(f"正在下载更新：{percent}%（{received // 1048576}/{(total + 1048575) // 1048576}MB）")
+
     try:
         fetched = fetch_runtime(str(running.get("official_home")), system.runtimes,
-                                current_release_id=running["release_id"])
+                                current_release_id=running["release_id"], progress=progress)
     except ReleaseError as error:
         raise ServerError("update_unavailable", str(error)) from error
     return None if fetched["current"] else Path(fetched["runtime"])
