@@ -8,6 +8,20 @@
 
 ---
 
+## 安装包体积与下载、安装、更新时长
+
+- **状态**:🟡 方案已定稿，未实施 · **归属**:deployment（部署测试机）/ founder
+- **当前事实**:Linux 包 361MiB、解包 994MiB，Windows 安装器 317MiB。Omnigent 与 Prefect 删除后，
+  再做 CPython 裁剪、xz 归档、标准库预编译、下载续传，Linux 包预计约 50MB、安装后约 215MB（开发机实测推算）。
+  Caddy 按 owner 决定保留，安装包只有一种。
+- **堵点**:等 Omnigent、Prefect 删除合入 master；全部验证需要真机，开发机不做。
+- **下一步**:测试机按交接清单先建度量脚本量基线，再做第一批 M1–M4 并回填回执表；
+  分层更新、桌面端更新方式、是否加 CDN 三项拿到数据后由 owner 决定。
+- **验收**:交接清单 §2 的六项预算达标。
+- **引用**:[`方案与交接清单`](briefs/install-size-and-time-reduction-handoff.md)
+
+---
+
 ## 受保护发行：Windows / macOS 真机验证与激活私钥安置
 
 - **状态**:🟡 已实现；Linux 与 Windows x64 受保护运行时已在真机运行，macOS、平台签名与安全扫描仍待完成 ·
