@@ -163,7 +163,7 @@ test("paired Instance refreshes a signed lease while Free remains tokenless", ()
       publicKeyThumbprint: publicKeyThumbprint(context.instanceKeys.publicPem),
       catalogVersion: CATALOG_VERSION,
     }, context.now());
-    assert(verified.payload.capabilities.includes("work.scheduling"));
+    assert(!verified.payload.capabilities.includes("work.scheduling"));
     assert.equal(context.repository.read().activations.at(-1).leaseId, verified.payload.lease_id);
     assert.equal(context.repository.read().activations.length, 1);
     assert.equal(
