@@ -119,8 +119,22 @@ cleanup_smoke() {
 trap cleanup_smoke EXIT
 
 PREVIEW_ACCESS_CODE="${CONTEXTOCTOPUS_PREVIEW_ACCESS_CODE:-}"
+PREVIEW_COOKIE_JAR="${CONTEXTOCTOPUS_PREVIEW_COOKIE_JAR:-}"
 CURL_AUTH=()
-if [[ -n "$PREVIEW_ACCESS_CODE" ]]; then
+if [[ -n "$PREVIEW_ACCESS_CODE" && -n "$PREVIEW_COOKIE_JAR" ]]; then
+  echo 'set only one of CONTEXTOCTOPUS_PREVIEW_ACCESS_CODE or CONTEXTOCTOPUS_PREVIEW_COOKIE_JAR' >&2
+  false
+elif [[ -n "$PREVIEW_COOKIE_JAR" ]]; then
+  [[ "$PREVIEW_COOKIE_JAR" == /* && -f "$PREVIEW_COOKIE_JAR" && ! -L "$PREVIEW_COOKIE_JAR" ]] || {
+    echo 'CONTEXTOCTOPUS_PREVIEW_COOKIE_JAR must be one absolute regular file' >&2
+    false
+  }
+  [[ "$(stat -c '%a' "$PREVIEW_COOKIE_JAR")" == 600 ]] || {
+    echo 'CONTEXTOCTOPUS_PREVIEW_COOKIE_JAR must have mode 0600' >&2
+    false
+  }
+  CURL_AUTH=(--cookie "$PREVIEW_COOKIE_JAR")
+elif [[ -n "$PREVIEW_ACCESS_CODE" ]]; then
   [[ "$PREVIEW_ACCESS_CODE" =~ ^[A-Za-z0-9-]{20,128}$ ]] || {
     echo 'CONTEXTOCTOPUS_PREVIEW_ACCESS_CODE has an invalid format' >&2
     false
@@ -137,6 +151,9 @@ if [[ -n "$PREVIEW_ACCESS_CODE" ]]; then
     false
   }
   CURL_AUTH=(--cookie "$cookie_jar")
+else
+  echo 'unified production smoke requires a preview code or an existing mode-0600 preview cookie jar' >&2
+  false
 fi
 
 homepage=''

@@ -116,6 +116,12 @@ site with `OC_SERVER_DOWNLOAD_DIR`, deploy it, and populate the four `OC_HOME_*`
 release values only from that verified output. Never put the preview code or
 cookie into Git, a URL, a shell argument, or a CI secret.
 
+The unified Nginx installer accepts that same mode-0600
+`CONTEXTOCTOPUS_PREVIEW_COOKIE_JAR` for its post-reload production smoke. An
+operator may instead supply `CONTEXTOCTOPUS_PREVIEW_ACCESS_CODE`; setting both
+is rejected. Production installation now fails before mutation if neither
+credential is available, rather than relying on a misleading anonymous smoke.
+
 Removing the preview gate and enabling anonymous acquisition remains a separate
 future ADR 0152 approval.
 
