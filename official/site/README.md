@@ -9,6 +9,15 @@
 The public website for OC, written for people who are not technical: what OC is,
 how to get it, and a signed-in home that shows the OCs a person owns.
 
+During the temporary private preview, the production edge protects every route
+with `auth_request` before serving this website, Account APIs, or held download
+namespaces. An invited tester sees `public/preview-access.html`, submits one
+preview code to the loopback official identity service, and receives a signed
+HttpOnly seven-day session. The code and signing secret are never part of this
+static build. `/api/health` remains available to uptime monitoring. Removing
+the preview gate is an explicit operator change; it does not alter the separate
+security hold on installers.
+
 | Page | Route | What it is for |
 | --- | --- | --- |
 | `index.html` | `/` | Introduction and downloads. Static HTML with a small script; complete without JavaScript. |

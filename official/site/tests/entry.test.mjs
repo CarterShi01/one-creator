@@ -130,3 +130,30 @@ test("public and recovery edge configs serve only the exact immutable native fil
   assert.match(unified, /return 308 \/account\$is_args\$args;/);
   assert.match(unified, /return 308 "\/#downloads";/);
 });
+
+test("the temporary preview gate validates only on the server and covers every public route", async () => {
+  const [page, script, nginx, compose] = await Promise.all([
+    readFile(new URL("../public/preview-access.html", import.meta.url), "utf8"),
+    readFile(new URL("../public/preview-access.js", import.meta.url), "utf8"),
+    readFile(new URL("../operations/contextoctopus.unified.nginx.conf", import.meta.url), "utf8"),
+    readFile(new URL("../../../deployment/official/official-home.compose.yaml", import.meta.url), "utf8"),
+  ]);
+  assert.match(page, /Private preview · OC/);
+  assert.match(page, /内测码/);
+  assert.match(page, /name="robots" content="noindex,nofollow,noarchive"/);
+  assert.doesNotMatch(page + script, /OC-PREVIEW-[A-Z0-9-]{12,}|ACCESS_CODE_SHA256|SESSION_SECRET/);
+  assert.match(script, /fetch\("\/api\/preview\/access"/);
+  assert.doesNotMatch(script, /localStorage|sessionStorage/);
+  assert.match(script, /body: JSON\.stringify\(\{ code: input\.value \}\)/);
+
+  assert.match(nginx, /^auth_request \/_oc_preview_access_check;$/m);
+  assert.match(nginx, /^error_page 401 =200 \/preview-access\.html;$/m);
+  assert.match(nginx, /location = \/_oc_preview_access_check \{\s*internal;\s*auth_request off;/);
+  assert.match(nginx, /proxy_pass http:\/\/127\.0\.0\.1:18787\/api\/preview\/session;/);
+  assert.match(nginx, /location = \/api\/preview\/access \{\s*auth_request off;/);
+  assert.match(nginx, /location = \/api\/health \{\s*auth_request off;/);
+  assert.match(nginx, /X-Robots-Tag "noindex, nofollow, noarchive"/);
+
+  assert.match(compose, /OC_PREVIEW_ACCESS_CODE_SHA256: \$\{OC_PREVIEW_ACCESS_CODE_SHA256:-\}/);
+  assert.match(compose, /OC_PREVIEW_SESSION_SECRET_B64: \$\{OC_PREVIEW_SESSION_SECRET_B64:-\}/);
+});

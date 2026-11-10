@@ -12,6 +12,14 @@ received and retained on the release host for controlled testing, but
 advertises no release, and the website renders every installer as unavailable.
 The public site also ships no JavaScript source maps.
 
+The production website is additionally behind a temporary invited-tester gate.
+Its cleartext code is operator-held only: Official Home receives
+`OC_PREVIEW_ACCESS_CODE_SHA256` and an independent
+`OC_PREVIEW_SESSION_SECRET_B64`, while Nginx validates the signed HttpOnly
+session through a loopback `auth_request`. This gate limits who can inspect the
+changing website; it does not approve or publish any installer. The acquisition
+security hold below remains authoritative after a tester enters the site.
+
 Do not enable a download merely because a candidate passes functional tests.
 One immutable candidate needs security scanning, hardening, source
 protection/package encryption, native signing and owner approval before a

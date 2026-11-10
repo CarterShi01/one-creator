@@ -27,6 +27,11 @@ try {
   await writeFile(resolve(scratch, "desktop", "index.html"), '<meta name="oc-frontend-surface" content="desktop"><h1>Independent client route fixture</h1>');
   await writeFile(resolve(scratch, "desktop", "assets", "client.js"), 'export const client = "independent";');
   await writeFile(resolve(scratch, "oc-device-setup.conf"), "# Not exercised by this public-edge route check.\n");
+  const unifiedSource = await readFile(resolve(root, "operations", "contextoctopus.unified.nginx.conf"), "utf8");
+  await writeFile(resolve(scratch, "contextoctopus-unified.conf"), unifiedSource.replace(
+    "proxy_set_header X-Real-IP $remote_addr;\n}",
+    "proxy_set_header X-Real-IP $remote_addr;\n    proxy_set_header X-Preview-Test $http_x_oc_preview_test;\n}",
+  ));
   await writeFile(resolve(scratch, "nginx.conf"), `
 pid /workspace/nginx.pid;
 error_log stderr;
@@ -53,6 +58,16 @@ http {
         listen 8082;
         include /etc/nginx/snippets/contextoctopus-staging.conf;
     }
+    # Loopback stand-in for the official identity service. Normal route tests
+    # are admitted; one explicit header exercises the unauthenticated gate.
+    server {
+        listen 18787;
+        location = /api/preview/session {
+            if ($http_x_preview_test = deny) { return 401; }
+            return 204;
+        }
+        location / { return 502; }
+    }
 }
 `);
   const mount = (source, target, readonly = true) => ["--mount", `type=bind,source=${source},target=${target}${readonly ? ",readonly" : ""}`];
@@ -66,7 +81,7 @@ http {
     ...mount(resolve(root, "operations", "oc-cockpit-next-app.conf"), "/etc/nginx/snippets/oc-cockpit-next-app.conf"),
     ...mount(resolve(root, "operations", "oc-cockpit-desktop-map.conf"), "/etc/nginx/snippets/oc-cockpit-desktop-map.conf"),
     ...mount(resolve(scratch, "oc-device-setup.conf"), "/etc/nginx/snippets/oc-device-setup.conf"),
-    ...mount(resolve(root, "operations", "contextoctopus.unified.nginx.conf"), "/etc/nginx/snippets/contextoctopus-unified.conf"),
+    ...mount(resolve(scratch, "contextoctopus-unified.conf"), "/etc/nginx/snippets/contextoctopus-unified.conf"),
     ...mount(resolve(root, "operations", "contextoctopus.fallback.nginx.conf"), "/etc/nginx/snippets/contextoctopus-fallback.conf"),
     ...mount(resolve(root, "operations", "contextoctopus.staging.nginx.conf"), "/etc/nginx/snippets/contextoctopus-staging.conf"),
     "--entrypoint", "nginx", image, "-c", "/workspace/nginx.conf", "-g", "daemon off;"];
@@ -84,6 +99,11 @@ http {
     await new Promise((resolve) => setTimeout(resolve, 200));
   }
   assert(origins, `Nginx did not become ready: ${output}`);
+  const gated = await fetch(origins[0] + "/", { headers: { "x-oc-preview-test": "deny" } });
+  assert.equal(gated.status, 200);
+  assert.match(gated.headers.get("x-robots-tag"), /noindex/);
+  assert.match(await gated.text(), /OC \/ private preview/);
+  assert.equal((await fetch(origins[0] + "/preview-access.js")).status, 200);
   const stagingOrigin = `http://${docker(["port", name, "8082/tcp"])}`;
   for (const origin of [...origins, stagingOrigin]) {
     const serverResponse = await fetch(origin + "/server/catalog.json");

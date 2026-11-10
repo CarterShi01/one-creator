@@ -1,0 +1,214 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="color-scheme" content="light dark" />
+    <meta name="robots" content="noindex,nofollow,noarchive" />
+    <title>Private preview · OC</title>
+    <style>
+      :root {
+        color-scheme: light;
+        --ink: #102638;
+        --muted: #5d6b75;
+        --paper: #edf4f7;
+        --card: rgba(255, 255, 255, 0.82);
+        --line: rgba(16, 38, 56, 0.15);
+        --focus: #087f8c;
+        --signal: #e56b52;
+        --error: #a33b31;
+      }
+
+      * { box-sizing: border-box; }
+
+      html, body { min-height: 100%; }
+
+      body {
+        margin: 0;
+        min-height: 100vh;
+        display: grid;
+        place-items: center;
+        padding: 28px 18px;
+        color: var(--ink);
+        background:
+          linear-gradient(var(--line) 1px, transparent 1px),
+          linear-gradient(90deg, var(--line) 1px, transparent 1px),
+          var(--paper);
+        background-size: 42px 42px;
+        font-family: "Avenir Next", Avenir, "Segoe UI", system-ui, sans-serif;
+      }
+
+      main {
+        width: min(100%, 470px);
+        padding: clamp(28px, 7vw, 48px);
+        border: 1px solid rgba(255, 255, 255, 0.92);
+        border-radius: 24px;
+        background: var(--card);
+        box-shadow: 0 24px 70px rgba(21, 53, 70, 0.13);
+        backdrop-filter: blur(16px);
+      }
+
+      .status {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        margin: 0 0 46px;
+        color: var(--muted);
+        font-family: ui-monospace, "SFMono-Regular", Consolas, monospace;
+        font-size: 11px;
+        font-weight: 650;
+        letter-spacing: 0.13em;
+        text-transform: uppercase;
+      }
+
+      .status::before {
+        content: "";
+        width: 9px;
+        height: 9px;
+        border: 2px solid var(--signal);
+        border-radius: 50%;
+        box-shadow: 0 0 0 5px rgba(229, 107, 82, 0.12);
+        animation: breathe 2.8s ease-in-out infinite;
+      }
+
+      h1 {
+        max-width: 9ch;
+        margin: 0;
+        font-family: Iowan Old Style, "Palatino Linotype", Palatino, Georgia, serif;
+        font-size: clamp(44px, 12vw, 70px);
+        font-weight: 500;
+        letter-spacing: -0.055em;
+        line-height: 0.94;
+      }
+
+      .intro {
+        margin: 24px 0 30px;
+        color: var(--muted);
+        font-size: 16px;
+        line-height: 1.65;
+      }
+
+      label {
+        display: block;
+        margin-bottom: 9px;
+        font-size: 13px;
+        font-weight: 700;
+        letter-spacing: 0.01em;
+      }
+
+      .field {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) auto;
+        gap: 8px;
+      }
+
+      input, button {
+        min-height: 50px;
+        border-radius: 12px;
+        font: inherit;
+      }
+
+      input {
+        min-width: 0;
+        border: 1px solid rgba(16, 38, 56, 0.22);
+        padding: 0 15px;
+        color: var(--ink);
+        background: rgba(255, 255, 255, 0.72);
+        font-family: ui-monospace, "SFMono-Regular", Consolas, monospace;
+        font-size: 15px;
+        letter-spacing: 0.035em;
+        outline: none;
+      }
+
+      input:focus { border-color: var(--focus); box-shadow: 0 0 0 3px rgba(8, 127, 140, 0.15); }
+
+      button {
+        border: 0;
+        padding: 0 20px;
+        color: #fff;
+        background: var(--ink);
+        font-weight: 700;
+        cursor: pointer;
+        transition: transform 160ms ease, background 160ms ease;
+      }
+
+      button:hover { background: #17415a; transform: translateY(-1px); }
+      button:focus-visible { outline: 3px solid rgba(8, 127, 140, 0.35); outline-offset: 2px; }
+      button:disabled { cursor: wait; opacity: 0.68; transform: none; }
+
+      .message {
+        min-height: 22px;
+        margin: 12px 0 0;
+        color: var(--error);
+        font-size: 13px;
+        line-height: 1.55;
+      }
+
+      .footnote {
+        margin: 24px 0 0;
+        padding-top: 18px;
+        border-top: 1px solid var(--line);
+        color: var(--muted);
+        font-size: 12px;
+        line-height: 1.55;
+      }
+
+      html[lang="en"] [lang="zh"], html[lang="zh"] [lang="en"] { display: none; }
+
+      @keyframes breathe {
+        50% { box-shadow: 0 0 0 9px rgba(229, 107, 82, 0.04); }
+      }
+
+      @media (max-width: 430px) {
+        main { border-radius: 18px; }
+        .field { grid-template-columns: 1fr; }
+        button { width: 100%; }
+      }
+
+      @media (prefers-color-scheme: dark) {
+        :root {
+          color-scheme: dark;
+          --ink: #e7f1f4;
+          --muted: #a4b4bd;
+          --paper: #0b151c;
+          --card: rgba(16, 31, 41, 0.86);
+          --line: rgba(194, 220, 230, 0.08);
+          --focus: #5fcbd0;
+          --error: #ff9585;
+        }
+        main { border-color: rgba(255, 255, 255, 0.08); box-shadow: 0 28px 80px rgba(0, 0, 0, 0.34); }
+        input { border-color: rgba(231, 241, 244, 0.2); background: rgba(5, 13, 18, 0.58); }
+        button { color: #102638; background: #dcecf0; }
+        button:hover { background: #fff; }
+      }
+
+      @media (prefers-reduced-motion: reduce) {
+        *, *::before { animation: none !important; transition: none !important; }
+      }
+    </style>
+    <script src="/preview-access.js" defer></script>
+  </head>
+  <body>
+    <main>
+      <p class="status"><span lang="en">OC / private preview</span><span lang="zh">OC / 内部测试</span></p>
+      <h1><span lang="en">A quiet door.</span><span lang="zh">暂时，轻叩此门。</span></h1>
+      <p class="intro">
+        <span lang="en">OC is changing quickly. During this preview, the website is open only to invited testers.</span>
+        <span lang="zh">OC 正在快速迭代。内测期间，官网仅向受邀测试者开放。</span>
+      </p>
+      <form data-preview-form>
+        <label for="preview-code"><span lang="en">Preview code</span><span lang="zh">内测码</span></label>
+        <div class="field">
+          <input id="preview-code" name="code" type="password" required autofocus autocomplete="current-password"
+            autocapitalize="none" spellcheck="false" maxlength="256" />
+          <button type="submit"><span lang="en">Enter</span><span lang="zh">进入官网</span></button>
+        </div>
+        <p class="message" data-preview-message role="status" aria-live="polite"></p>
+      </form>
+      <p class="footnote">
+        <span lang="en">No email or account is needed. Access stays on this browser for seven days.</span>
+        <span lang="zh">无需邮箱或账号。验证后，本浏览器将在七天内保持访问权限。</span>
+      </p>
+    </main>
+  </body>
+</html>
