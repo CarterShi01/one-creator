@@ -39,11 +39,6 @@ def _identifier(prefix: str) -> str:
     return f"{prefix}_{uuid.uuid4().hex}"
 
 
-def _safe_fragment(value: str) -> str:
-    normalized = re.sub(r"[^A-Za-z0-9._~-]+", "-", value).strip("-.").lower()
-    return normalized[:80] or hashlib.sha256(value.encode()).hexdigest()[:16]
-
-
 _PRIVATE_KEY = re.compile(
     r"-----BEGIN [^-\n]*PRIVATE KEY-----.*?-----END [^-\n]*PRIVATE KEY-----",
     re.IGNORECASE | re.DOTALL,
@@ -66,11 +61,17 @@ def _redact_sensitive_text(value: str) -> str:
     return _PROVIDER_TOKEN.sub("[REDACTED TOKEN]", value)
 
 
+
+_UPLOAD_ONLY = (
+    "only uploaded sources can be reconciled: OC does not read Agent Sessions. "
+    "Have the Agent upload the conversation excerpt instead"
+)
+
+
 @dataclass(slots=True)
 class ReconciliationApplication:
     repository: ReconciliationRepository
     actor_ref: Callable[[], str]
-    hands_api: Any
     project_api: Any
     team_api: Any
     schedule_api: Any
@@ -79,38 +80,24 @@ class ReconciliationApplication:
     managed_targets: bool = False
 
     def overview(self, agent_ref: str = "", limit: int = 100) -> dict:
+        """Projects, runs and bindings; OC reads no Agent Sessions.
+
+        Evidence reaches OC only when an Agent or a person uploads it, so
+        there is no session inventory to list. ``agent_ref`` and ``limit``
+        remain accepted for older callers.
+        """
+
         owner = self.actor_ref()
-        agents = self.hands_api.agents()
-        sessions = self.hands_api.sessions(limit=max(1, min(int(limit), 100)))
-        session_rows = list(sessions.get("data") or [])
-        if agent_ref:
-            session_rows = [row for row in session_rows if row.get("agent_ref") == agent_ref]
-        source_rows = []
-        for row in session_rows:
-            source_ref = self._source_ref(row)
-            checkpoint = self.repository.coverage(owner, source_ref)
-            source_rows.append({
-                "source_ref": source_ref,
-                "session_ref": row.get("ref"),
-                "agent_ref": row.get("agent_ref"),
-                "agent_name": row.get("agent_name"),
-                "title": row.get("title"),
-                "status": row.get("status"),
-                "updated_at": row.get("updated_at"),
-                "observed_at": row.get("observed_at"),
-                "coverage": checkpoint.model_dump(mode="json") if checkpoint else None,
-            })
         projects = self.project_api.list_projects()
         return {
             "schema_version": "oc.agent-knowledge/1",
-            "observed_at": sessions.get("observed_at") or agents.get("observed_at") or self.clock(),
-            "availability": sessions.get("availability", "unknown"),
-            "agents": agents.get("data") or [],
-            "sources": source_rows,
+            "observed_at": self.clock(),
+            "availability": "upload-only",
+            "agents": [],
+            "sources": [],
             "projects": projects.get("projects") or [],
             "bindings": [row.model_dump(mode="json") for row in self.repository.list_bindings(owner)],
             "runs": [self._run_view(row, include_plan=False) for row in self.repository.list_runs(owner, 50)],
-            **({"error": sessions["error"]} if sessions.get("error") else {}),
         }
 
     def get(self, run_ref: str) -> dict:
@@ -156,6 +143,8 @@ class ReconciliationApplication:
                     raise ValueError("upload content must contain 1 byte through 2 MiB")
                 selector_value["upload_ref"] = "upload://" + hashlib.sha256(raw.encode()).hexdigest()
             selector_model = SourceSelector.model_validate(selector_value)
+            if selector_model.kind != "upload":
+                raise ValueError(_UPLOAD_ONLY)
             scope_model = ReconcileScope.model_validate(scope or {})
             target_model = TargetPolicy.model_validate(target_policy or {})
 
@@ -352,6 +341,8 @@ class ReconciliationApplication:
         trigger: dict | None = None, binding_ref: str | None = None,
         expected_revision: int | None = None,
     ) -> dict:
+        if SourceSelector.model_validate(dict(selector or {})).kind != "upload":
+            raise ValueError(_UPLOAD_ONLY)
         owner = self.actor_ref()
         selected_trigger = dict(trigger or {"kind": "manual"})
         if selected_trigger.get("kind") not in {"manual", "schedule"}:
@@ -479,67 +470,7 @@ class ReconciliationApplication:
     ) -> tuple[list[dict], list[dict], dict[str, list[str]]]:
         if selector.kind == "upload":
             return self._collect_upload(owner, selector, scope, upload)
-        if selector.kind == "session":
-            sessions = [self.hands_api.session(selector.session_ref)]
-        else:
-            page = self.hands_api.sessions(limit=scope.max_sessions)
-            if page.get("availability") != "available":
-                raise RuntimeError("Session source is unavailable")
-            sessions = list(page.get("data") or [])
-            if selector.kind == "agent":
-                sessions = [row for row in sessions if row.get("agent_ref") == selector.agent_ref]
-        sessions = sessions[:scope.max_sessions]
-        evidence: list[dict] = []
-        summaries: list[dict] = []
-        candidates: dict[str, list[str]] = {}
-        for session in sessions:
-            session_ref = str(session.get("ref") or "")
-            if not session_ref:
-                continue
-            source_ref = self._source_ref(session)
-            checkpoint = self.repository.coverage(owner, source_ref)
-            committed = set(checkpoint.committed_item_refs if checkpoint else ())
-            selected = []
-            candidate_refs = []
-            after = None
-            remaining = scope.max_items_per_session
-            has_more = False
-            text_truncated = False
-            observed_at = None
-            while remaining > 0:
-                progress = self.hands_api.session_progress(
-                    session_ref, after=after, limit=min(remaining, 20),
-                )
-                page = list(progress.get("items") or [])
-                observed_at = progress.get("observed_at") or observed_at
-                text_truncated = text_truncated or progress.get("text_truncated") is True
-                for item in page:
-                    row = self._safe_item(source_ref, item)
-                    if row is None or not self._kind_selected(row, scope.kinds):
-                        continue
-                    if scope.coverage == "uncovered" and row["evidence_ref"] in committed:
-                        continue
-                    selected.append(row)
-                    candidate_refs.append(row["evidence_ref"])
-                remaining -= len(page)
-                after = progress.get("next_cursor")
-                has_more = bool(after)
-                if not after or not page:
-                    break
-            candidates[source_ref] = candidate_refs
-            evidence.extend(selected)
-            summaries.append({
-                "source_ref": source_ref,
-                "session_ref": session_ref,
-                "agent_ref": session.get("agent_ref"),
-                "title": session.get("title"),
-                "candidate_items": len(candidate_refs),
-                "committed_items": len(committed),
-                "has_more": has_more,
-                "text_truncated": text_truncated,
-                "observed_at": observed_at,
-            })
-        return evidence, summaries, candidates
+        raise ValueError(_UPLOAD_ONLY)
 
     def _collect_upload(
         self, owner: str, selector: SourceSelector, scope: ReconcileScope,
@@ -639,12 +570,6 @@ class ReconciliationApplication:
             "type": "uploaded-text", "role": "human", "created_at": None,
             "text": normalized[index:index + 800],
         } for index in range(0, len(normalized), 800)][:limit]
-
-    @staticmethod
-    def _source_ref(session: dict) -> str:
-        provider = _safe_fragment(str(session.get("provider") or "provider"))
-        ref = str(session.get("ref") or "")
-        return f"session://{provider}/{ref}"
 
     @staticmethod
     def _safe_item(source_ref: str, item: dict) -> dict | None:

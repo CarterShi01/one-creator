@@ -15,45 +15,20 @@ from oc_app.modules.reconciliation.application import ReconciliationApplication
 NOW = "2026-11-05T00:00:00Z"
 
 
-class Hands:
-    def __init__(self): self.assistant_text = "Use one reconciliation protocol."
+def conversation(assistant: str = "Use one reconciliation protocol.") -> str:
+    """A ChatGPT export an Agent or person uploads; it carries a secret and a hidden turn."""
 
-    def agents(self):
-        return {"availability": "available", "observed_at": NOW,
-                "data": [{"provider": "omnigent", "ref": "codex", "name": "Codex"}]}
-
-    def sessions(self, **_query):
-        return {"availability": "available", "observed_at": NOW,
-                "data": [self.session("session-1")], "next_cursor": None}
-
-    def session(self, ref):
-        return {"provider": "omnigent", "ref": ref, "title": "Design session",
-                "status": "idle", "agent_ref": "codex", "agent_name": "Codex",
-                "updated_at": 1, "observed_at": NOW}
-
-    def session_progress(self, ref, **_query):
-        return {"session": self.session(ref), "items": [
-            {"ref": "item-2", "type": "message", "role": "assistant",
-             "text": self.assistant_text, "created_at": 2},
-            {"ref": "item-1", "type": "message", "role": "user",
-             "text": ("Update this session to OC. Authorization: Bearer "
-                      "secret-token-123456789. key sk-abcdefghijklmnop"),
-             "created_at": 1},
-            {"ref": "hidden", "type": "reasoning", "role": "assistant",
-             "text": "private chain", "created_at": 1},
-        ], "next_cursor": None, "text_truncated": False, "observed_at": NOW}
-
-
-class FlakyHands(Hands):
-    def __init__(self):
-        super().__init__()
-        self.attempts = 0
-
-    def session_progress(self, ref, **query):
-        self.attempts += 1
-        if self.attempts == 1:
-            raise RuntimeError("temporary Provider read failure")
-        return super().session_progress(ref, **query)
+    return json.dumps({"mapping": {
+        "sys": {"message": {"id": "sys", "author": {"role": "system"},
+                              "content": {"parts": ["private chain"]}, "create_time": 0}},
+        "user": {"message": {"id": "user", "author": {"role": "user"},
+                               "content": {"parts": [
+                                   "Update this session to OC. Authorization: Bearer "
+                                   "secret-token-123456789. key sk-abcdefghijklmnop"]},
+                               "create_time": 1}},
+        "assistant": {"message": {"id": "assistant", "author": {"role": "assistant"},
+                                    "content": {"parts": [assistant]}, "create_time": 2}},
+    }})
 
 
 class Projects:
@@ -85,13 +60,13 @@ class Schedules:
     async def delete_schedule(self, job_id): return {"ok": True, "id": job_id}
 
 
-def application(path: Path, hands=None):
+def application(path: Path):
     runtime = storage_runtime(path)
     runtime.initialize()
     projects = Projects()
     service = ReconciliationApplication(
         ObjectDbReconciliationRepository(factory=runtime.relational),
-        actor_ref=lambda: "principal://founder", hands_api=hands or Hands(),
+        actor_ref=lambda: "principal://founder",
         project_api=projects, team_api=Team(), schedule_api=Schedules(),
         clock=lambda: NOW,
     )
@@ -101,15 +76,17 @@ def application(path: Path, hands=None):
 async def check() -> None:
     with tempfile.TemporaryDirectory(prefix="oc-reconciliation-contract-") as directory:
         runtime, projects, service = application(Path(directory) / "object.db")
+        upload = {"name": "design.json", "content": conversation()}
         preview = service.request(
-            selector={"kind": "session", "session_ref": "session-1"},
+            selector={"kind": "upload"}, upload=upload,
             scope={"coverage": "uncovered"},
             target_policy={"project_ref": "project://one-creator"},
             idempotency_key="request-1",
         )
+        source_ref = preview["source_summary"][0]["source_ref"]
         assert preview["state"] == "awaiting_review"
         assert preview["plan"]["operations"][0]["action"] == "write_project_context"
-        assert len(preview["candidate_coverage"]["session://omnigent/session-1"]) == 2
+        assert len(preview["candidate_coverage"][source_ref]) == 2
         with runtime.relational.read() as connection:
             run_doc = connection.execute("SELECT doc FROM reconcile_run").fetchone()["doc"]
             assert "Update this session" not in run_doc
@@ -135,26 +112,24 @@ async def check() -> None:
         assert "sk-abcdefghijklmnop" not in project_body
         assert "Bearer [REDACTED]" in project_body
         replay = service.request(
-            selector={"kind": "session", "session_ref": "session-1"},
+            selector={"kind": "upload"}, upload=upload,
             target_policy={"project_ref": "project://one-creator"},
             idempotency_key="request-1",
         )
         assert replay["run_ref"] == preview["run_ref"]
 
         incremental = service.request(
-            selector={"kind": "session", "session_ref": "session-1"},
+            selector={"kind": "upload"}, upload=upload,
             target_policy={"project_ref": "project://one-creator"},
             idempotency_key="request-2",
         )
         assert incremental["state"] == "finalized"
         assert incremental["plan"]["operations"][0]["action"] == "skip_evidence"
-        checkpoint = service.repository.coverage(
-            "principal://founder", "session://omnigent/session-1",
-        )
+        checkpoint = service.repository.coverage("principal://founder", source_ref)
         assert checkpoint is not None and len(checkpoint.committed_item_refs) == 2
 
         rescan = service.request(
-            selector={"kind": "session", "session_ref": "session-1"},
+            selector={"kind": "upload"}, upload=upload,
             scope={"coverage": "all_available"},
             target_policy={"project_ref": "project://one-creator"},
             idempotency_key="request-all-available",
@@ -166,16 +141,17 @@ async def check() -> None:
         assert len(projects.resources) == 1
         assert rescanned["receipts"][0]["result"]["deduped"] is True
 
-        # A Provider rewrite with the same native item ref must become new
-        # evidence instead of being hidden behind the old Coverage identity.
-        service.hands_api.assistant_text = "Use one reviewed reconciliation protocol."
-        rewritten = service.request(
-            selector={"kind": "session", "session_ref": "session-1"},
-            target_policy={"project_ref": "project://one-creator"},
-            idempotency_key="request-rewrite",
-        )
-        assert rewritten["state"] == "awaiting_review"
-        assert len(rewritten["candidate_coverage"]["session://omnigent/session-1"]) == 1
+        # OC reads no Agent Sessions: every other source kind is refused.
+        for selector in ({"kind": "session", "session_ref": "session-1"},
+                         {"kind": "agent", "agent_ref": "codex"}, {"kind": "all"}):
+            try:
+                service.request(selector=selector, idempotency_key=f"refused-{selector['kind']}")
+            except ValueError as error:
+                assert "only uploaded sources" in str(error)
+            else:
+                raise AssertionError(f"a {selector['kind']} source was accepted")
+        overview = service.overview()
+        assert overview["availability"] == "upload-only" and overview["sources"] == []
 
         chatgpt = json.dumps({"mapping": {
             "sys": {"message": {"id": "sys", "author": {"role": "system"},
@@ -231,61 +207,16 @@ async def check() -> None:
         assert "hidden instruction" not in service.team_api.drafts[0]["body"]
         assert "[OC:rop_" in service.schedule_api.jobs[0]["name"]
 
-        binding = await service.put_binding(
-            selector={"kind": "agent", "agent_ref": "codex"},
-            scope_policy={"coverage": "uncovered"},
-            target_policy={"project_ref": "project://one-creator"},
-            authorization_ref="authorization://founder/reconciliation",
-            trigger={"kind": "schedule", "schedule": "0 2 * * *", "name": "Nightly context"},
-        )
-        assert binding["binding"]["trigger_ref"] == "schedule://job-2"
-        first = service.trigger_binding(binding["binding"]["binding_ref"], "occurrence-1")
-        second = service.trigger_binding(binding["binding"]["binding_ref"], "occurrence-1")
-        assert first["run_ref"] == second["run_ref"]
-        revised = await service.put_binding(
-            binding_ref=binding["binding"]["binding_ref"],
-            expected_revision=binding["binding"]["revision"],
-            selector={"kind": "agent", "agent_ref": "codex"},
-            scope_policy={"coverage": "uncovered"},
-            target_policy={"project_ref": "project://one-creator"},
-            authorization_ref="authorization://founder/reconciliation",
-            trigger={"kind": "manual"},
-        )
-        assert revised["binding"]["trigger_ref"] is None
-        revoked = await service.set_binding_state(
-            binding_ref=revised["binding"]["binding_ref"], state="revoked",
-            expected_revision=revised["binding"]["revision"],
-        )
         try:
-            await service.set_binding_state(
-                binding_ref=revoked["binding"]["binding_ref"], state="active",
-                expected_revision=revoked["binding"]["revision"],
+            await service.put_binding(
+                selector={"kind": "agent", "agent_ref": "codex"},
+                target_policy={"project_ref": "project://one-creator"},
+                authorization_ref="authorization://founder/reconciliation",
             )
         except ValueError as error:
-            assert "cannot be reactivated" in str(error)
+            assert "only uploaded sources" in str(error)
         else:
-            raise AssertionError("revoked SyncBinding must be terminal")
-
-    with tempfile.TemporaryDirectory(prefix="oc-reconciliation-source-retry-") as directory:
-        flaky = FlakyHands()
-        _runtime, _projects, service = application(
-            Path(directory) / "object.db", hands=flaky,
-        )
-        command = {
-            "selector": {"kind": "session", "session_ref": "session-1"},
-            "target_policy": {"project_ref": "project://one-creator"},
-            "idempotency_key": "same-source-attempt",
-        }
-        try:
-            service.request(**command)
-        except RuntimeError:
-            pass
-        else:
-            raise AssertionError("the first Provider failure must surface")
-        recovered = service.request(**command)
-        assert recovered["state"] == "awaiting_review"
-        assert recovered["revision"] == 4
-        assert flaky.attempts == 2
+            raise AssertionError("a continuous binding to Agent Sessions was accepted")
 
 
 def main() -> int:

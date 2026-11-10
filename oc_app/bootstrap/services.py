@@ -670,7 +670,6 @@ class ApplicationServices:
         self.reconciliation_api = ReconciliationApplication(
             self.reconciliation_repository,
             actor_ref=lambda: self.caller().ref,
-            hands_api=self.hands_api,
             project_api=self.project_api,
             team_api=self.team_api,
             schedule_api=self.schedule_api,
@@ -812,10 +811,22 @@ class ApplicationServices:
             raise RuntimeError(f"Automation Runner Agent is not registered: {selected}")
         return agent
 
-    def _team_target_receipt(self, provider_session_ref: str) -> dict:
-        """Verify that construction evidence names a live Hands provider Session."""
-        value = self.hands_provider.get_session(str(provider_session_ref))
-        return value.as_dict() if callable(getattr(value, "as_dict", None)) else dict(value)
+    def _team_target_receipt(self, run_ref: str) -> dict:
+        """Verify that construction evidence names a Work lease that finished its Task.
+
+        The target Hand proves the change by completing a Task under a lease;
+        ``run_ref`` is that lease as ``task://lease/<id>`` (or the bare id).
+        """
+        lease_id = str(run_ref or "").strip().removeprefix("task://lease/")
+        lease = self.work_lease_repository.get(lease_id) if lease_id.startswith("wl_") else None
+        if lease is None or lease.get("state") != "succeeded":
+            return {}
+        return {
+            "ref": f"task://lease/{lease_id}",
+            "project": lease["project"], "task_id": lease["task_id"],
+            "agent": (lease.get("holder") or {}).get("agent"),
+            "completed_at": (lease.get("close") or {}).get("at"),
+        }
 
     def _audit_automation_control(self, event: dict) -> object:
         canonical = json.dumps(event, ensure_ascii=False, sort_keys=True, separators=(",", ":"))

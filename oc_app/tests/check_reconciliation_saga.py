@@ -6,7 +6,7 @@ import asyncio
 import tempfile
 from pathlib import Path
 
-from oc_app.tests.check_reconciliation_contract import Projects, application
+from oc_app.tests.check_reconciliation_contract import Projects, application, conversation
 
 
 class FailAfterWrite(Projects):
@@ -28,7 +28,8 @@ async def check() -> None:
         failing = FailAfterWrite()
         service.project_api = failing
         preview = service.request(
-            selector={"kind": "session", "session_ref": "session-1"},
+            selector={"kind": "upload"},
+            upload={"name": "design.json", "content": conversation()},
             target_policy={"project_ref": "project://one-creator"},
             idempotency_key="recover-1",
         )

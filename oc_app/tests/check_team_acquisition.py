@@ -185,9 +185,9 @@ async def check():
         validation = service.record_target_validation(
             task_id=ident, change_id=change["change_id"],
             expected_revision=prepared["task"]["revision"], target_hand="claude-code",
-            provider_run_ref="omnigent-run://paper-check-1", outcome="passed",
+            provider_run_ref="task://lease/wl_0000000000000000000000000000paper", outcome="passed",
             summary="Completed the representative paper verification task",
-            evidence_refs=["omnigent-session://paper-check-1/output"])
+            evidence_refs=["task://lease/wl_0000000000000000000000000000paper/findings.md"])
         submitted = service.submit_change(
             task_id=ident, change_id=change["change_id"],
             expected_revision=validation["task"]["revision"], request_key="submit-1")
@@ -355,7 +355,7 @@ async def check():
             validated_internal = internal.record_target_validation(
                 task_id=task["task_id"], change_id=internal_change["change_id"],
                 expected_revision=prepared_internal["task"]["revision"],
-                target_hand="claude-code", provider_run_ref=f"hand-session://{goal}",
+                target_hand="claude-code", provider_run_ref=f"task://lease/{goal}",
                 outcome="passed", summary=f"Representative {goal} task passed",
                 evidence_refs=[f"runlog://{goal}/output"])
             submitted_internal = internal.submit_change(task_id=task["task_id"],

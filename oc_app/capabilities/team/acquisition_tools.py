@@ -162,7 +162,7 @@ class PrepareCapabilityChange(Tool):
 
 
 class RecordTargetValidation(Tool):
-    def __init__(self): super().__init__(name="record-target-validation", description="Verify a real Hands provider Session, then bind its task evidence to one exact prepared change revision.")
+    def __init__(self): super().__init__(name="record-target-validation", description="Verify a Work lease (task://lease/<id>) that completed a Task, then bind its evidence to one exact prepared change revision.")
     async def invoke(self, task_id: str, change_id: str, expected_revision: int,
                      target_hand: str, provider_run_ref: str, outcome: str,
                      summary: str, evidence_refs: list[str],
