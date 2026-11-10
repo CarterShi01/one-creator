@@ -20,7 +20,8 @@ test("Task record projection retains archived Root Tasks", () => {
     dag: { role: "root", root_id: "9", root_ids: ["9"], size: 3 },
   }] });
   assert.equal(page.tasks[0]?.status, "archived");
-  assert.equal(page.tasks[0]?.context_ref, "project://demo/work/tasks/9/context");
+  assert.equal(page.tasks[0]?.context_ref, "work://task/9/context");
+  assert.equal(page.tasks[0]?.project, "demo");
 });
 
 test("Project Resource boundary accepts Task documents but rejects traversal", () => {
@@ -65,4 +66,26 @@ test("automatic Task open to any Agent serving the Project maps to a bounded no-
     action: "create", title: "Manual", acceptance: ["done"],
     execution_mode: "manual", use_project_default_agent: true,
   }).ok, false);
+});
+
+test("a Task without a Project normalizes to project null and work:// refs", () => {
+  const task = normalizeTask({ id: "11", project: null, title: "Loose idea", status: "todo", execution: { mode: "manual" } });
+  assert.equal(task?.project, null);
+  assert.equal(task?.ref, "work://task/11");
+  assert.equal(task?.context_ref, "work://task/11/context");
+});
+
+test("Work mutations: create carries the optional Project, the rest name the Task alone", () => {
+  const checked = acceptTaskMutation({ action: "create", title: "Loose", acceptance: ["done"], execution_mode: "automatic", use_project_default_agent: true });
+  assert.equal(checked.ok, true);
+  if (!checked.ok) return;
+  const loose = taskMutationTarget(null, checked.value);
+  assert.equal(loose.path, "/v1/work/tasks");
+  assert.equal("project" in loose.body, false);
+  assert.match(loose.body.allocation.rationale, /any connected Agent/);
+  assert.equal(taskMutationTarget("demo", checked.value).body.project, "demo");
+  const move = acceptTaskMutation({ action: "move", task_id: "11", status: "done" });
+  assert.equal(move.ok, true);
+  if (!move.ok) return;
+  assert.deepEqual(taskMutationTarget("demo", move.value), { path: "/v1/work/tasks/move", body: { task_id: "11", status: "done" } });
 });

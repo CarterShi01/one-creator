@@ -61,14 +61,14 @@
     {
       "id": "manual-work",
       "title": "人工任务与执行 DAG",
-      "paths": ["oc_app/modules/work/**", "oc_app/modules/project/adapters/task_context_storage.py", "frontend/workspace/src/query/views/project-tasks.ts", "frontend/frontend-core/src/route.ts", "frontend/frontend-core/src/surface.ts", "frontend/web/src/surfaces/space/task*.tsx", "frontend/web/src/surfaces/space/space-surface.tsx"],
+      "paths": ["oc_app/modules/work/**", "oc_app/modules/project/adapters/task_context_storage.py", "frontend/workspace/src/query/views/project-tasks.ts", "frontend/frontend-core/src/route.ts", "frontend/frontend-core/src/surface.ts", "frontend/workspace/src/surfaces/work/**", "frontend/workspace/src/query/views/work.ts"],
       "journeys": ["J03"],
       "review_journeys": ["J03"]
     },
     {
       "id": "agent-task-dispatch",
       "title": "Agent 领任务与 Founder 租约控制",
-      "paths": ["oc_app/modules/work/application/leases.py", "oc_app/capabilities/work/claim.py", "frontend/workspace/src/query/views/dispatch.ts", "frontend/workspace/src/surfaces/space/lease-panel.tsx"],
+      "paths": ["oc_app/modules/work/application/leases.py", "oc_app/capabilities/work/claim.py", "frontend/workspace/src/query/views/dispatch.ts", "frontend/workspace/src/surfaces/work/lease-panel.tsx"],
       "journeys": ["J16"],
       "review_journeys": []
     },
@@ -178,7 +178,7 @@
         { "id": "C024", "title": "create and remove DAG dependencies", "state": "covered" },
         { "id": "C025", "title": "archive removes the Task from active work", "state": "covered" }
       ],
-      "paths": ["oc_app/modules/work/**", "oc_app/modules/project/adapters/task_context_storage.py", "frontend/workspace/src/query/views/project-tasks.ts", "frontend/web/src/surfaces/space/task*.tsx"]
+      "paths": ["oc_app/modules/work/**", "oc_app/modules/project/adapters/task_context_storage.py", "frontend/workspace/src/query/views/project-tasks.ts", "frontend/workspace/src/surfaces/work/**", "frontend/workspace/src/query/views/work.ts"]
     },
     {
       "id": "J06",
@@ -309,7 +309,7 @@
         { "id": "C150", "title": "waiting Agent question and holder are visible", "state": "covered" },
         { "id": "C151", "title": "answer, steer, pause, resume and stop reconcile with Work authority", "state": "covered" }
       ],
-      "paths": ["oc_app/modules/work/application/leases.py", "oc_app/capabilities/work/claim.py", "frontend/workspace/src/query/views/dispatch.ts", "frontend/workspace/src/surfaces/space/lease-panel.tsx"]
+      "paths": ["oc_app/modules/work/application/leases.py", "oc_app/capabilities/work/claim.py", "frontend/workspace/src/query/views/dispatch.ts", "frontend/workspace/src/surfaces/work/lease-panel.tsx"]
     }
   ]
 }

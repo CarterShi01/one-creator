@@ -6,7 +6,8 @@ export interface MobileNextSource {
 
 /** One whole affair (root Task) that an Agent is working on right now. */
 export interface MobileNextWorkItem {
-  readonly project: string;
+  /** null for a Task without a Project (ADR 0156). */
+  readonly project: string | null;
   /** The canonical root Task, even when the held lease belongs to a child Task. */
   readonly root_task_id: string;
   readonly title: string;

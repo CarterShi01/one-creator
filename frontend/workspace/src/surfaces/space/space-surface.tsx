@@ -4,17 +4,13 @@ import { formatRoute, patchRoute, type RouteSnapshot } from "@frontend/frontend-
 import type { ProjectCard } from "@oc/contract/cockpit";
 import type { ProjectIntentGraph, ProjectIntentNode } from "@oc/contract/authority-read";
 import type { ResourcePage, SpaceIndexPage, SpacePage } from "@oc/contract/experience";
-import type { ProjectTask, TaskContextDocument, TaskMutationRequest, TaskStatus } from "@oc/contract/task";
 import { PROJECT_DOCUMENT_GENRES, type ProjectDocumentEntry, type ProjectDocumentGenre,
   type ProjectDocumentPolicy } from "@oc/contract/project-documents";
 import type { KnowledgePromotion } from "@oc/contract/project-knowledge";
-import { F2ObjectWorkspace, F3IndexReader, F4HierarchyBrowser, F6BoardTaskObject, F7GraphObjectDetail } from "@/floorplans";
+import { F2ObjectWorkspace, F3IndexReader, F4HierarchyBrowser } from "@/floorplans";
 import { EvidenceFooter, IdentityBand, SectionNavigation, ViewNavigation } from "@/ui";
-import { agentApi, agentQueries, instantLabel, invalidateAfterReceipt, machineLoadLabel, queryKeys, spaceApi, spaceQueries, unattendedMachines } from "@/query";
-import { useTaskBoard } from "./task-board";
-import { TaskDagCanvas } from "./task-dag";
+import { invalidateAfterReceipt, queryKeys, spaceApi, spaceQueries } from "@/query";
 import { ProjectWorkspace } from "./project-directory";
-import { LeasePanel } from "./lease-panel";
 import "./space-surface.css";
 
 export interface M5SpaceSurfaceProps {
@@ -23,13 +19,6 @@ export interface M5SpaceSurfaceProps {
   readonly onNavigate: (href: string) => void;
 }
 
-export const statusLabel: Record<TaskStatus, string> = {
-  todo: "待办", ready: "就绪", running: "进行中", blocked: "阻塞", done: "完成", archived: "归档",
-};
-function taskActionLabel(task: ProjectTask, status: "todo" | "running" | "blocked" | "done"): string {
-  return task.execution.mode === "automatic" && task.status === "blocked" && status === "todo"
-    ? "重新执行" : statusLabel[status];
-}
 const intentKind: Record<ProjectIntentNode["kind"], string> = {
   intent: "意图", constraint: "约束", assumption: "假设", decision: "决定", evidence: "证据",
 };
@@ -49,8 +38,8 @@ function replaceSurfaceHref(href: string): void {
   window.dispatchEvent(new Event("cockpit-route-change"));
 }
 
-function projectHref(slug: string, tab?: "content" | "work", detail?: Record<string, string>, context?: RouteSnapshot): string {
-  const params = new URLSearchParams({ v: "map", kind: "projects", obj: `project:${slug}` });
+function projectHref(slug: string, tab?: "content", detail?: Record<string, string>, context?: RouteSnapshot): string {
+  const params = new URLSearchParams({ v: "projects", obj: `project:${slug}` });
   for (const key of ["tag", "dim", "group", "q"] as const) {
     const value = context?.params[key];
     if (value) params.set(key, value);
@@ -65,7 +54,7 @@ function projectIntentHref(slug: string, detail?: Record<string, string>, contex
 }
 
 function projectIndexHref(context?: RouteSnapshot): string {
-  const params = new URLSearchParams({ v: "map", kind: "projects" });
+  const params = new URLSearchParams({ v: "projects" });
   for (const key of ["tag", "dim", "group", "q"] as const) {
     const value = context?.params[key];
     if (value) params.set(key, value);
@@ -78,7 +67,7 @@ function projectParent(route: RouteSnapshot, slug: string) {
 }
 
 function projectTagHref(tag: string, context?: RouteSnapshot): string {
-  const params = new URLSearchParams({ v: "map", kind: "projects", tag });
+  const params = new URLSearchParams({ v: "projects", tag });
   if (context?.params.q) params.set("q", context.params.q);
   return `/cockpit?${params.toString()}`;
 }
@@ -110,12 +99,16 @@ function ColdPageLoading() {
   return <section className="oc-m5-state" aria-busy="true"><span>COMPOSING</span><h1>正在组合工作面</h1><p>等待各权威返回，不提前填入猜测值。</p></section>;
 }
 
+/** A Project's Tasks live in Work, filtered by this Project (ADR 0156). */
+function projectWorkHref(project: string): string {
+  return `/cockpit?${new URLSearchParams({ v: "work", project }).toString()}`;
+}
+
 function MaterialNav({ project, route, current, onNavigate }: {
-  readonly project: string; readonly route: RouteSnapshot; readonly current: "overview" | "content" | "work"; readonly onNavigate: (href: string) => void;
+  readonly project: string; readonly route: RouteSnapshot; readonly current: "overview" | "content"; readonly onNavigate: (href: string) => void;
 }) {
   const tabs = [["overview", "概况", projectHref(project, undefined, undefined, route)],
-    ["content", "内容", projectHref(project, "content", undefined, route)],
-    ["work", "工作", projectHref(project, "work", undefined, route)]] as const;
+    ["content", "内容", projectHref(project, "content", undefined, route)]] as const;
   return <SectionNavigation label="项目页面" current={current} items={tabs.map(([id, label, href]) => ({ id, label, href }))} onNavigate={onNavigate} />;
 }
 
@@ -143,10 +136,9 @@ function ProjectIndex({ page, route, hasMore, loadingMore, onMore }: { readonly 
   const bySlug = new Map(projects.map((project) => [project.slug, project]));
   const roots = projects.filter((project) => !project.parent || !bySlug.has(project.parent)).length;
   return <section className="oc-project-index-welcome" id="project-index-title" tabIndex={-1}>
-    <span>PROJECT DIRECTORY</span><h1>项目就是目录</h1><p>父节点与叶子节点都是完整项目，都可以拥有自己的内容和工作。请从项目目录树选择一个目录。</p>
+    <span>PROJECT DIRECTORY</span><h1>项目就是目录</h1><p>父节点与叶子节点都是完整项目，都可以拥有自己的内容。请从项目目录树选择一个目录；项目的任务在“工作”里按项目筛选。</p>
     {route.params.tag ? <p role="status">当前标签筛选：<strong>#{route.params.tag}</strong></p> : null}
-    <dl><div><dt>可见项目</dt><dd>{projects.length}{hasMore ? ` / ${page.total}` : ""}</dd></div><div><dt>根项目</dt><dd>{roots}</dd></div><div><dt>固定页面</dt><dd>概况 · 内容 · 工作</dd></div></dl>
-    {route.params.ptab === "work" ? <p role="status">原“工作”入口已并入项目。选择一个项目后将直接进入它的工作页。</p> : null}
+    <dl><div><dt>可见项目</dt><dd>{projects.length}{hasMore ? ` / ${page.total}` : ""}</dd></div><div><dt>根项目</dt><dd>{roots}</dd></div><div><dt>固定页面</dt><dd>概况 · 内容</dd></div></dl>
     {hasMore ? <button type="button" disabled={loadingMore} onClick={onMore}>{loadingMore ? "正在加载全部项目…" : "继续加载项目目录"}</button> : null}
     <aside><strong>创建项目</strong><p>项目仍由 Agent 创建；创建后会按 parent 关系出现在同一棵目录树中。</p></aside>
   </section>;
@@ -169,7 +161,7 @@ function ProjectOverview({ page, project, route, onNavigate }: { readonly page: 
       <section className="oc-project-summary"><span>PROJECT PROFILE</span><h2>{project.description ?? "尚未填写项目说明"}</h2><p>{parent ? `${parent.title} / ${project.title}` : project.title}</p></section>
       <section className="oc-m5-readings"><div><small>运行</small><strong>{valueOrUnknown(project.running)}</strong></div><div><small>阻塞</small><strong data-alert={(project.blocked ?? 0) > 0 || undefined}>{valueOrUnknown(project.blocked)}</strong></div><div><small>就绪</small><strong>{valueOrUnknown(project.ready)}</strong></div><div><small>实例</small><strong>{project.instances?.length ?? 0}</strong></div></section>
       {project.instances?.length ? <section className="oc-m5-instance-list"><span>RUNNING MATERIAL</span>{project.instances.map((instance) => <div key={`${instance.kind}:${instance.name}`}><strong>{instance.name}</strong><small>{instance.kind} · {instance.state}</small><p>{instance.detail ?? "没有更多说明"}</p></div>)}</section> : null}
-      <aside className="oc-m5-object-facts"><span>目录信息</span><dl><div><dt>上级项目</dt><dd>{parent?.title ?? "根项目"}</dd></div><div><dt>工作目录</dt><dd>{project.slug}/_work（派生）</dd></div><div><dt>可见范围</dt><dd>{project.exposure ?? "未声明"}</dd></div><div><dt>状态</dt><dd>{project.status}</dd></div></dl><div className="oc-m5-project-tags" aria-label="项目类型">{project.types.length ? project.types.map((type) => publishedRoles.has(type) ? <button key={type} type="button" onClick={() => onNavigate(`/cockpit?v=map&kind=team&obj=role:${encodeURIComponent(type)}`)}>类型 · {type}</button> : <span key={type} role="status">阻断 · 缺少 team/{type}</span>) : <span>普通项目</span>}</div><div className="oc-m5-project-tags" aria-label="项目标签">{project.tags.length ? project.tags.map((tag) => <button key={tag} type="button" onClick={() => onNavigate(projectTagHref(tag, route))}>#{tag}</button>) : <span>无标签</span>}</div></aside>
+      <aside className="oc-m5-object-facts"><span>目录信息</span><dl><div><dt>上级项目</dt><dd>{parent?.title ?? "根项目"}</dd></div><div><dt>任务</dt><dd><a href={projectWorkHref(project.slug)} onClick={(event) => { event.preventDefault(); onNavigate(projectWorkHref(project.slug)); }}>在工作中查看 →</a></dd></div><div><dt>可见范围</dt><dd>{project.exposure ?? "未声明"}</dd></div><div><dt>状态</dt><dd>{project.status}</dd></div></dl><div className="oc-m5-project-tags" aria-label="项目类型">{project.types.length ? project.types.map((type) => publishedRoles.has(type) ? <button key={type} type="button" onClick={() => onNavigate(`/cockpit?v=team&obj=role:${encodeURIComponent(type)}`)}>类型 · {type}</button> : <span key={type} role="status">阻断 · 缺少 team/{type}</span>) : <span>普通项目</span>}</div><div className="oc-m5-project-tags" aria-label="项目标签">{project.tags.length ? project.tags.map((tag) => <button key={tag} type="button" onClick={() => onNavigate(projectTagHref(tag, route))}>#{tag}</button>) : <span>无标签</span>}</div></aside>
     </article>}
     evidence={<EvidenceFooter observedAt={page.observed_at} items={[{ label: "Object", value: `project:${project.slug}` }, { label: "Truth", value: "Authority composition" }]} />} />;
 }
@@ -340,7 +332,7 @@ function ProjectResourcesMaterial({ page, project, route, onNavigate }: { readon
       {mutate.isError ? <p role="alert">{mutate.error instanceof Error ? mutate.error.message : "内容操作失败"}</p> : null}
       {listing.isPending ? <p>正在读取项目目录…</p> : listing.isError ? <p role="alert">{listing.error instanceof Error ? listing.error.message : "项目目录读取失败"}</p> : entries.length ? <div>{entries.map((entry) => <article key={entry.ref}><button type="button" disabled={entry.enabled === false} aria-current={entry.ref === selected || undefined} onClick={() => open(entry)}><span>{resourceKind(entry)}</span><strong>{entry.name}</strong><small>{entry.enabled === false ? "未启用" : entry.location === "project-git" ? "项目 Git" : entry.bytes == null ? "" : `${entry.bytes} B`}</small></button>{writable && entry.etag ? <button type="button" aria-label={`回收 ${entry.name}`} disabled={mutate.isPending} onClick={() => mutate.mutate({ action: "trash", path: resourceRelative(project.slug, entry.ref), expectedEtag: entry.etag!, name: entry.name, parent: directory })}>回收</button> : null}</article>)}</div> : <p>这个目录还没有资源。</p>}
     </section>}
-    primary={<section className="oc-m5-resource-reader" id="project-resources-title" tabIndex={-1}>{query.trim() ? <section className="oc-m5-resource-results"><header><span>项目云端语义搜索</span><strong>{search.data?.count ?? 0} 条结果</strong></header>{search.isPending ? <p>正在检索项目内容…</p> : search.isError ? <p role="alert">{search.error instanceof Error ? search.error.message : "项目内容搜索失败"}</p> : !search.data?.hits.length ? <p>没有匹配的项目内容。</p> : search.data.hits.map((hit) => { const relative = resourceRelative(project.slug, hit.ref); const collection = relative.split("/")[0] ?? ""; const targetView = (PROJECT_DOCUMENT_GENRES as readonly string[]).includes(collection) ? "documents" : "library"; return <button type="button" key={hit.ref} onClick={() => onNavigate(projectHref(project.slug, "content", { ...(targetView === "documents" ? { content_view: "documents" } : {}), ...(relative ? { path: resourceParent(relative) } : {}), doc: hit.ref }, route))}><strong>{hit.name}</strong><p>{hit.snippet}</p><code>{hit.ref}</code></button>; })}</section> : listing.data?.kind === "external-listing" && listing.data.target ? <div className="oc-m5-git-target"><span>项目 Git</span><h2>{parts.at(-1) ?? "长期文档"}</h2><p>这类长期文档由 Agent 在项目工作区中直接维护。</p><code>{listing.data.target.relative_path}</code><dl><div><dt>工作区</dt><dd>{listing.data.target.workspace_ref ?? "尚未确认"}</dd></div><div><dt>机器</dt><dd>{listing.data.target.machine_ref ?? "尚未确认"}</dd></div></dl></div> : selected ? <article className="oc-m5-resource-document"><header><span>{view === "documents" ? "LONG-LIVED DOCUMENT" : "PROJECT MATERIAL"}</span><h2>{selected.split("/").at(-1) || "项目内容"}</h2><code>{selected}</code></header>{body.isPending ? <p>正在读取项目内容。</p> : body.isError ? <p role="alert">{body.error instanceof Error ? body.error.message : "正文读取失败"}</p> : editing ? <textarea aria-label="内容正文" rows={20} value={draftBody} onChange={(event) => setDraftBody(event.target.value)} /> : <pre>{body.data?.encoding === "base64" ? `[binary base64]\n${body.data.content}` : body.data?.content ?? ""}</pre>}{body.data?.truncated ? <small>正文已按读取预算截断，不能直接编辑。</small> : null}{view === "library" && ["notes", "resources"].some((collection) => selectedPath.startsWith(`${collection}/`)) && body.data && !body.data.truncated ? <div className="oc-m5-resource-actions">{body.data.encoding !== "base64" ? editing ? <><button type="button" disabled={mutate.isPending} onClick={() => mutate.mutate({ action: "write", ref: selected, body: draftBody, expectedEtag: body.data!.etag })}>保存</button><button type="button" onClick={() => { setEditing(false); setDraftBody(body.data!.content); }}>取消</button></> : <button type="button" onClick={() => setEditing(true)}>编辑</button> : <span>二进制文件保持原始字节，不在浏览器内编辑。</span>}<form onSubmit={(event: FormEvent) => { event.preventDefault(); const value = moveTarget.trim(); if (!value || !selectedEtag) return; const target = value.includes("/") ? value : `${resourceParent(selectedPath)}/${value}`; mutate.mutate({ action: "move", source: selectedPath, target, expectedEtag: selectedEtag }); }}><label>移动 / 归档到<input value={moveTarget} onChange={(event) => setMoveTarget(event.target.value)} placeholder={selectedPath} /></label><button type="submit" disabled={!moveTarget.trim() || !selectedEtag || mutate.isPending}>移动</button></form></div> : null}</article> : <div className="oc-m5-document-empty"><strong>{view === "documents" ? "选择一个长期文档分类" : "选择项目资料目录或文件"}</strong><p>{view === "documents" ? "产品、设计、决策、调研、运行手册与参考资料共享同一内容模型，并按项目策略保存。" : "项目资料只承载 notes 与 resources；任务上下文留在工作 / 执行 DAG。"}</p></div>}</section>}
+    primary={<section className="oc-m5-resource-reader" id="project-resources-title" tabIndex={-1}>{query.trim() ? <section className="oc-m5-resource-results"><header><span>项目云端语义搜索</span><strong>{search.data?.count ?? 0} 条结果</strong></header>{search.isPending ? <p>正在检索项目内容…</p> : search.isError ? <p role="alert">{search.error instanceof Error ? search.error.message : "项目内容搜索失败"}</p> : !search.data?.hits.length ? <p>没有匹配的项目内容。</p> : search.data.hits.map((hit) => { const relative = resourceRelative(project.slug, hit.ref); const collection = relative.split("/")[0] ?? ""; const targetView = (PROJECT_DOCUMENT_GENRES as readonly string[]).includes(collection) ? "documents" : "library"; return <button type="button" key={hit.ref} onClick={() => onNavigate(projectHref(project.slug, "content", { ...(targetView === "documents" ? { content_view: "documents" } : {}), ...(relative ? { path: resourceParent(relative) } : {}), doc: hit.ref }, route))}><strong>{hit.name}</strong><p>{hit.snippet}</p><code>{hit.ref}</code></button>; })}</section> : listing.data?.kind === "external-listing" && listing.data.target ? <div className="oc-m5-git-target"><span>项目 Git</span><h2>{parts.at(-1) ?? "长期文档"}</h2><p>这类长期文档由 Agent 在项目工作区中直接维护。</p><code>{listing.data.target.relative_path}</code><dl><div><dt>工作区</dt><dd>{listing.data.target.workspace_ref ?? "尚未确认"}</dd></div><div><dt>机器</dt><dd>{listing.data.target.machine_ref ?? "尚未确认"}</dd></div></dl></div> : selected ? <article className="oc-m5-resource-document"><header><span>{view === "documents" ? "LONG-LIVED DOCUMENT" : "PROJECT MATERIAL"}</span><h2>{selected.split("/").at(-1) || "项目内容"}</h2><code>{selected}</code></header>{body.isPending ? <p>正在读取项目内容。</p> : body.isError ? <p role="alert">{body.error instanceof Error ? body.error.message : "正文读取失败"}</p> : editing ? <textarea aria-label="内容正文" rows={20} value={draftBody} onChange={(event) => setDraftBody(event.target.value)} /> : <pre>{body.data?.encoding === "base64" ? `[binary base64]\n${body.data.content}` : body.data?.content ?? ""}</pre>}{body.data?.truncated ? <small>正文已按读取预算截断，不能直接编辑。</small> : null}{view === "library" && ["notes", "resources"].some((collection) => selectedPath.startsWith(`${collection}/`)) && body.data && !body.data.truncated ? <div className="oc-m5-resource-actions">{body.data.encoding !== "base64" ? editing ? <><button type="button" disabled={mutate.isPending} onClick={() => mutate.mutate({ action: "write", ref: selected, body: draftBody, expectedEtag: body.data!.etag })}>保存</button><button type="button" onClick={() => { setEditing(false); setDraftBody(body.data!.content); }}>取消</button></> : <button type="button" onClick={() => setEditing(true)}>编辑</button> : <span>二进制文件保持原始字节，不在浏览器内编辑。</span>}<form onSubmit={(event: FormEvent) => { event.preventDefault(); const value = moveTarget.trim(); if (!value || !selectedEtag) return; const target = value.includes("/") ? value : `${resourceParent(selectedPath)}/${value}`; mutate.mutate({ action: "move", source: selectedPath, target, expectedEtag: selectedEtag }); }}><label>移动 / 归档到<input value={moveTarget} onChange={(event) => setMoveTarget(event.target.value)} placeholder={selectedPath} /></label><button type="submit" disabled={!moveTarget.trim() || !selectedEtag || mutate.isPending}>移动</button></form></div> : null}</article> : <div className="oc-m5-document-empty"><strong>{view === "documents" ? "选择一个长期文档分类" : "选择项目资料目录或文件"}</strong><p>{view === "documents" ? "产品、设计、决策、调研、运行手册与参考资料共享同一内容模型，并按项目策略保存。" : "项目资料只承载 notes 与 resources；任务上下文在“工作”的依赖图里。"}</p></div>}</section>}
     evidence={<EvidenceFooter observedAt={page.observed_at} items={[{ label: "Tree", value: `project://${project.slug}/context` }, { label: "Selected", value: selected || directory || "root" }, { label: "Search", value: query.trim() ? "semantic" : "not requested" }]} />} />;
 }
 
@@ -373,213 +365,11 @@ function ProjectKnowledgeMaterial({ page, project, route, onNavigate }: { readon
     evidence={<EvidenceFooter observedAt={page.observed_at} items={[{ label: "Candidate", value: selectedId || "not selected" }, { label: "Draft authority", value: selected?.draft_ref ?? "Task Context" }, { label: "Target authority", value: selected?.target_location ?? "Project policy" }]} />} />;
 }
 
-function WorkViewTabs({ project, route, current, task, onNavigate }: { readonly project: string; readonly route: RouteSnapshot; readonly current: "board" | "dag" | "automation"; readonly task?: string | undefined; readonly onNavigate: (href: string) => void }) {
-  return <ViewNavigation label="工作视图" current={current} onNavigate={onNavigate} items={[
-    { id: "board", label: "看板", href: projectHref(project, "work", task ? { task } : undefined, route) },
-    { id: "dag", label: "执行 DAG", href: projectHref(project, "work", { work_view: "dag", ...(task ? { task, sel: task } : {}) }, route) },
-    { id: "automation", label: "自动化", href: projectHref(project, "work", { work_view: "automation" }, route) },
-  ]} />;
-}
-
-function ProjectBoardMaterial({ page, project, route, onNavigate }: { readonly page: ResourcePage; readonly project: ProjectCard; readonly route: RouteSnapshot; readonly onNavigate: (href: string) => void }) {
-  const query = route.params.q ?? "";
-  const selectedId = route.params.task ?? "";
-  // A direct Task route is an object read, not a five-column board read. Load
-  // the complete Task first, then hydrate its surrounding board in the
-  // background. This keeps detail latency independent from board fan-out.
-  const selectedQuery = useQuery({ ...spaceQueries.task(project.slug, selectedId),
-    enabled: Boolean(selectedId) });
-  const columns = useTaskBoard(project.slug, query, !selectedId || !selectedQuery.isPending);
-  const loaded = columns.flatMap((column) => column.query.data?.pages.flatMap((value) => value.tasks) ?? []);
-  const loadedSelected = loaded.find((task) => task.id === selectedId);
-  const selectedCandidate = selectedQuery.data ?? loadedSelected;
-  const selected = selectedCandidate?.dag.role === "root" ? selectedCandidate : undefined;
-  const mutation = useMutation({ mutationFn: (request: TaskMutationRequest) => spaceApi.mutateTask(project.slug, request),
-    onSuccess: () => invalidateAfterReceipt([queryKeys.space.taskBoard(), queryKeys.space.resource("project", project.slug)]) });
-  const [creating, setCreating] = useState(false);
-  const boardPending = columns.every((column) => column.query.isPending) && !selected;
-  const firstError = columns.find((column) => column.query.isError)?.query.error;
-  const board = `${project.slug}/_work`;
-  return <F6BoardTaskObject label="项目工作" state={boardPending ? "loading" : firstError ? "partial" : "normal"} route={{ canonicalHref: projectHref(project.slug, "work", undefined, route), detailParam: "task", detailPresentation: "split", selectionActive: Boolean(selected), restorationKey: "tasks-title", parent: projectParent(route, project.slug) }} onNavigate={onNavigate}
-    identity={<ProjectIdentity projects={allProjects(page)} project={project} />}
-    tertiaryNavigation={<div className="oc-project-navigation-stack"><MaterialNav project={project.slug} route={route} current="work" onNavigate={onNavigate} /><WorkViewTabs project={project.slug} route={route} current="board" task={selected?.id} onNavigate={onNavigate} /></div>}
-    toolbar={<div className="oc-m5-task-toolbar oc-m5-project-task-toolbar"><label data-grow="true"><span>查找任务</span><input type="search" value={query} onChange={(event) => onNavigate(projectHref(project.slug, "work", { q: event.target.value }, route))} placeholder="任务目标" /></label><button type="button" onClick={() => setCreating((value) => !value)}>＋ 新建任务</button><button type="button" onClick={() => columns.forEach((column) => void column.query.refetch())}>刷新</button></div>}
-    primary={<div className="oc-m5-board" id="tasks-title" tabIndex={-1}>{creating ? <CreateTask project={project.slug} kind="affair" busy={mutation.isPending} onCancel={() => setCreating(false)} onCreate={(request) => mutation.mutate(request, { onSuccess: () => setCreating(false) })} /> : null}
-      {mutation.isError ? <p role="alert" className="oc-m5-mutation-error">{mutation.error instanceof Error ? mutation.error.message : "写入失败"}</p> : null}
-      {columns.map(({ status, query: column }) => { const rows = column.data?.pages.flatMap((value) => value.tasks) ?? []; const total = column.data?.pages[0]?.total ?? rows.length; return <section key={status}><header><strong>{statusLabel[status]}</strong><span>{column.isPending ? "…" : <>{rows.length}{total > rows.length ? ` / ${total}` : ""}</>}</span></header>{column.isPending ? <p aria-live="polite">正在读取本列…</p> : column.isError ? <p role="alert">本列暂不可达。</p> : null}{rows.map((task) => <button type="button" key={task.id} data-dag-role={task.dag.role} data-restoration-key={`task:${task.id}`} aria-current={selected?.id === task.id || undefined} onClick={() => onNavigate(projectHref(project.slug, "work", { task: task.id, ...(query ? { q: query } : {}) }, route))}><small>任务 #{task.id}</small><strong>{task.title}</strong><small>{task.dag.size ?? 1} 个执行 Task</small></button>)}{column.hasNextPage ? <button className="oc-m5-load-more" type="button" disabled={column.isFetchingNextPage} onClick={() => void column.fetchNextPage()}>{column.isFetchingNextPage ? "正在加载…" : "加载本列更多"}</button> : null}</section>; })}</div>}
-    detail={selected ? <AffairDetail task={selected} projectTitle={project.title} busy={mutation.isPending} onMutate={(request) => mutation.mutate(request)} onOpenDag={() => onNavigate(projectHref(project.slug, "work", { work_view: "dag", task: selected.id, sel: selected.id, ...(query ? { q: query } : {}) }, route))} /> : route.params.task && selectedQuery.isError ? <aside className="oc-m5-task-empty"><span>完整任务</span><h2>这件任务无法读取</h2><p>{selectedQuery.error instanceof Error ? selectedQuery.error.message : "请检查任务是否仍然存在。"}</p></aside> : <aside className="oc-m5-task-empty"><span>完整任务</span><h2>选择一件任务</h2><p>项目看板只展示完整任务；进入执行 DAG 后再处理具体 Task。</p></aside>}
-    evidence={<EvidenceFooter items={[{ label: "Board", value: board }, { label: "Card", value: "one Root Task per affair" }, { label: "State", value: firstError ? "partial" : "authority confirmed" }]} />} />;
-}
-
-type CreateMode = "manual" | "automatic" | "autopilot";
-
-/** OC Autopilot (ADR 0155): which machine and Agent run it; a pointer to add a machine when none is online. */
-function AutopilotChoice({ project, machine, agent, onMachine, onAgent }: {
-  readonly project: string; readonly machine: string; readonly agent: string;
-  readonly onMachine: (value: string) => void; readonly onAgent: (value: string) => void;
-}) {
-  const dispatch = useQuery(agentQueries.dispatch());
-  const setup = useQuery(agentQueries.autopilotSetup());
-  const machines = unattendedMachines(dispatch.data, project);
-  const labels = new Map((setup.data?.agents ?? []).map((row) => [row.id, row.label] as const));
-  const chosen = machines.find((row) => row.machine === machine);
-  const agents = [...new Set((chosen ? [chosen] : machines).flatMap((row) => row.agents))].sort();
-  if (dispatch.isPending) return <section className="oc-m5-create-readiness"><span>自动驾驶</span><p>正在查看你的机器…</p></section>;
-  if (!machines.length) {
-    return <section className="oc-m5-create-readiness"><span>自动驾驶 · 还没有在线的机器</span>
-      <p>自动驾驶需要在跑 Agent 的机器上装一次 OC 自动驾驶。<a href="/cockpit?v=agent&agent_view=autopilot">去添加机器 →</a></p>
-      <small>也可以先创建，任务会等机器上线后被领走。</small></section>;
-  }
-  return <section className="oc-m5-create-readiness" data-ready="true"><span>自动驾驶</span>
-    <label>在哪台机器上<select value={machine} onChange={(event) => { onMachine(event.target.value); onAgent(""); }}>
-      <option value="">任意在线的机器</option>
-      {machines.map((row) => <option key={row.machine} value={row.machine}>{row.label} · {machineLoadLabel(row)}</option>)}
-    </select></label>
-    <label>用哪个 Agent<select value={agent} onChange={(event) => onAgent(event.target.value)}>
-      <option value="">任意就绪的 Agent</option>
-      {agents.map((id) => <option key={id} value={id}>{labels.get(id) ?? id}</option>)}
-    </select></label>
-    <p>机器上的 Agent 会一轮轮推进到提交通过验收；卡住会自动重开，叫停几秒内生效。</p></section>;
-}
-
-export function CreateTask({ project, kind = "affair", busy, onCancel, onCreate }: { readonly project: string; readonly kind?: "affair" | "task"; readonly busy: boolean; readonly onCancel: () => void; readonly onCreate: (request: Extract<TaskMutationRequest, { action: "create" }>) => void }) {
-  const [title, setTitle] = useState(""); const [description, setDescription] = useState(""); const [acceptance, setAcceptance] = useState("");
-  const [requestId] = useState(() => crypto.randomUUID());
-  const [dependencies, setDependencies] = useState(""); const [brief, setBrief] = useState(""); const [mode, setMode] = useState<CreateMode>("manual");
-  const [machine, setMachine] = useState(""); const [agent, setAgent] = useState("");
-  const automatic = mode !== "manual";
-  const criteria = acceptance.split("\n").map((item) => item.trim()).filter(Boolean);
-  const dependencyIds = dependencies.split(/[\s,，]+/).map((item) => item.trim().replace(/^#/, "")).filter(Boolean);
-  return <form className="oc-m5-create-task" onSubmit={(event: FormEvent) => { event.preventDefault(); onCreate({ action: "create", request_id: requestId, title: title.trim(), description, acceptance: criteria, dependencies: kind === "task" ? dependencyIds : [], execution_mode: automatic ? "automatic" : "manual", ...(automatic ? { use_project_default_agent: true as const } : {}), ...(mode === "autopilot" ? { unattended: true as const, ...(machine ? { machine } : {}), ...(agent ? { agent } : {}) } : {}), ...(brief.trim() ? { brief: brief.trim() } : {}), ...(kind === "affair" ? { spec: { objective: description.trim() || title.trim(), desired_outcomes: [description.trim() || title.trim()], success_criteria: criteria, in_scope: [], out_of_scope: [], constraints: [], assumptions: [], source_refs: [] } } : {}) }); }}>
-    <span>{kind === "affair" ? "新建完整任务" : "新建执行 Task"} · {project}</span><label>标题<input required maxLength={200} value={title} onChange={(event) => setTitle(event.target.value)} autoFocus /></label>
-    <label>任务目标<textarea rows={3} value={description} onChange={(event) => setDescription(event.target.value)} placeholder="要完成什么，最终交付什么结果" /></label><label>推进方式<select value={mode} onChange={(event) => setMode(event.target.value as CreateMode)}><option value="manual">我来推进</option><option value="automatic">交给 Agent（它来领取）</option><option value="autopilot">自动驾驶（在你的机器上持续执行到通过）</option></select></label>
-    <label className="oc-m5-create-acceptance">完成标准 <small>每行一条，Agent 会据此提交验收证据</small><textarea required rows={4} value={acceptance} onChange={(event) => setAcceptance(event.target.value)} placeholder={"例如：测试全部通过\n例如：变更已部署到测试环境"} /></label>
-    {kind === "task" ? <label>上游 Task <small>可选，用编号连接协作上下文</small><input value={dependencies} onChange={(event) => setDependencies(event.target.value)} pattern="[0-9# ,，]*" placeholder="#12, #15" /></label> : null}
-    <label>执行补充 <small>可选，写入本 Task 的执行约定</small><textarea rows={4} value={brief} onChange={(event) => setBrief(event.target.value)} placeholder="边界、注意事项或验证方式" /></label>
-    {mode === "autopilot" ? <AutopilotChoice project={project} machine={machine} agent={agent} onMachine={setMachine} onAgent={setAgent} /> : null}
-    {mode === "automatic" ? <section className="oc-m5-create-readiness" data-ready="true"><span>AGENT 领取</span><p>Task 就绪后，服务这个项目的 Agent 会在下一次查看时领取并执行；可在“Agent / 任务派发”里看到它的进展。</p></section> : null}
-    <div><button disabled={busy || !title.trim() || criteria.length === 0}>{busy ? "正在创建…" : "创建 Task"}</button><button type="button" onClick={onCancel}>取消</button></div></form>;
-}
-
-export function AffairDetail({ task, projectTitle, busy, onMutate, onOpenDag }: {
-  readonly task: ProjectTask;
-  readonly projectTitle: string;
-  readonly busy: boolean;
-  readonly onMutate: (request: TaskMutationRequest) => void;
-  readonly onOpenDag: () => void;
-}) {
-  return <aside className="oc-m5-task-detail oc-m5-affair-detail"><span>完整任务 · #{task.id}</span><h2>{task.title}</h2><p>{task.description || "这件任务还没有补充目标说明。"}</p>
-    <button type="button" className="oc-m5-open-dag" onClick={onOpenDag}>进入执行 DAG · {task.dag.size ?? 1} 个 Task →</button>
-    <dl><div><dt>所属项目</dt><dd>{projectTitle}</dd></div><div><dt>整件事状态</dt><dd>{statusLabel[task.status]}</dd></div><div><dt>执行拆解</dt><dd>{task.dag.size ?? 1} 个 Task</dd></div></dl>
-    <section className="oc-m5-affair-actions"><header><span>整件事</span><strong>推进状态</strong></header><div>{(["todo", "running", "blocked", "done"] as const).map((status) => <button type="button" key={status} disabled={busy || task.status === status || status === "done" && task.execution.mode === "automatic"} title={status === "todo" && task.execution.mode === "automatic" && task.status === "blocked" ? "保留之前的领取记录，让 Agent 按当前 Task 内容重新领取" : status === "done" && task.execution.mode === "automatic" ? "自动任务由领取它的 Agent 提交执行发现并通过全部验收后完成" : undefined} onClick={() => onMutate({ action: "move", task_id: task.id, status, expected_revision: task.revision })}>{taskActionLabel(task, status)}</button>)}</div></section>
-  </aside>;
-}
-
-export function TaskDetail({ task, project, busy, onMutate, relation }: { readonly task: ProjectTask; readonly project: string; readonly busy: boolean; readonly onMutate: (request: TaskMutationRequest) => void; readonly onNavigate: (href: string) => void; readonly relation?: { readonly upstream: string[]; readonly downstream: string[]; readonly root: boolean } }) {
-  const context = useQuery({ ...spaceQueries.context(project, task.id), enabled: Boolean(task.id) });
-  const [dependency, setDependency] = useState("");
-  return <aside className="oc-m5-task-detail"><span>执行 TASK #{task.id}{relation?.root ? " · 最终集成" : ""}</span><h2>{task.title}</h2><p>{task.description || "没有执行说明。"}</p>
-    <dl><div><dt>状态</dt><dd>{statusLabel[task.status]}</dd></div><div><dt>推进方式</dt><dd>{executionLabel(task)}</dd></div>{task.execution.mode === "automatic" ? <div><dt>执行材料</dt><dd>{task.execution.materials_committed ? "已发布，可派发" : "待补齐，不会派发"}</dd></div> : null}{task.assignee ? <div><dt>兼容执行身份</dt><dd>{task.assignee}</dd></div> : null}<div><dt>协作上下文</dt><dd>{task.context_ref ? "已建立" : "未建立"}</dd></div></dl>
-    {relation ? <dl className="oc-m5-task-relation"><div><dt>直接上游</dt><dd>{relation.upstream.length ? relation.upstream.map((id) => `#${id}`).join("、") : "无"}</dd></div><div><dt>直接下游</dt><dd>{relation.downstream.length ? relation.downstream.map((id) => `#${id}`).join("、") : relation.root ? "最终汇点" : "无"}</dd></div></dl> : null}
-    <div className="oc-m5-task-actions">{(["todo", "running", "blocked", "done"] as const).map((status) => <button type="button" key={status} disabled={busy || task.status === status || status === "done" && task.execution.mode === "automatic"} title={status === "todo" && task.execution.mode === "automatic" && task.status === "blocked" ? "保留之前的领取记录，让 Agent 按当前 Task 内容重新领取" : status === "done" && task.execution.mode === "automatic" ? "自动 Task 由领取它的 Agent 提交执行发现并通过全部验收后完成" : undefined} onClick={() => onMutate({ action: "move", task_id: task.id, status, expected_revision: task.revision })}>{taskActionLabel(task, status)}</button>)}<button type="button" disabled={busy} onClick={() => onMutate({ action: "archive", task_id: task.id })}>归档</button></div>
-    {task.execution.mode === "automatic" && task.status !== "done" ? <p className="oc-m5-task-completion-note">自动 Task 会在产出执行发现并明确全部验收通过后完成。</p> : null}
-    <section className="oc-m5-task-dependencies"><header><span>上游协作</span><strong>{task.dependencies.length ? `${task.dependencies.length} 个 Task` : "没有依赖"}</strong></header>{task.dependencies.length ? <div>{task.dependencies.map((id) => <span key={id}>Task #{id}<button type="button" aria-label={`移除 Task ${id} 依赖`} disabled={busy} onClick={() => onMutate({ action: "remove_dependency", task_id: task.id, depends_on: id })}>×</button></span>)}</div> : <p>连接上游 Task 后，执行前会自动汇入它的“执行发现”。</p>}<form onSubmit={(event) => { event.preventDefault(); const id = dependency.trim().replace(/^#/, ""); if (!/^\d+$/.test(id)) return; onMutate({ action: "add_dependency", task_id: task.id, depends_on: id }); setDependency(""); }}><input aria-label="上游 Task 编号" inputMode="numeric" pattern="#?[0-9]+" value={dependency} onChange={(event) => setDependency(event.target.value)} placeholder="Task 编号" /><button disabled={busy || !/^#?\d+$/.test(dependency.trim())}>添加上游</button></form></section>
-    <TaskContextPanel query={context} />
-    <LeasePanel project={project} task={task} />
-  </aside>;
-}
-
-function executionLabel(task: ProjectTask): string {
-  if (task.execution.mode !== "automatic") return "人工推进";
-  if (!task.execution.unattended) return "交给 Agent";
-  const where = task.execution.machine ? task.execution.machine.replace(/^machine:\/\//, "") : "任意机器";
-  return `自动驾驶 · ${where}${task.execution.agent ? ` · ${task.execution.agent}` : ""}`;
-}
-
-const contextLabels: Record<TaskContextDocument["name"], { readonly title: string; readonly description: string }> = {
-  "spec.md": { title: "事项说明", description: "整件事的目标、范围、约束与成功标准" },
-  "brief.md": { title: "任务约定", description: "目标、范围与完成标准" },
-  "inherited.md": { title: "上游交接", description: "依赖 Task 自动汇入的执行发现" },
-  "notes.md": { title: "续做笔记", description: "同一 Task 内留给下一次继续工作的现场说明" },
-  "findings.md": { title: "执行发现", description: "提供给用户和下游 Task 的可靠结论" },
-  "acceptance.md": { title: "验收证据", description: "逐项验证结果和最终通过结论" },
-};
-
-function TaskContextPanel({ query }: { readonly query: { isPending: boolean; isError: boolean; error: unknown; data: { documents: TaskContextDocument[] } | undefined } }) {
-  return <section className="oc-m5-task-context"><header><span>协作材料</span><strong>随执行自动流转</strong></header>{query.isPending ? <p>正在读取 Task 协作材料…</p> : query.isError ? <p role="alert">{query.error instanceof Error ? query.error.message : "协作材料不可达"}</p> : <div>{query.data?.documents.map((document) => { const labels = contextLabels[document.name]; return <details key={document.name} open={document.name === "acceptance.md" && document.present}><summary><span><strong>{labels.title}</strong><small>{labels.description}</small></span><em>{document.present ? "已有内容" : "等待产生"}</em></summary>{document.present ? <pre>{document.content}</pre> : <p>这份材料会在相关执行阶段自动产生。</p>}{document.truncated ? <small>内容已按读取预算截断。</small> : null}</details>; })}</div>}</section>;
-}
-
-function ProjectDagMaterial({ page, project, route, onNavigate }: { readonly page: ResourcePage; readonly project: ProjectCard; readonly route: RouteSnapshot; readonly onNavigate: (href: string) => void }) {
-  const task = route.params.task ?? "";
-  const [draft, setDraft] = useState(task);
-  useEffect(() => setDraft(task), [task]);
-  const dag = useQuery({ ...spaceQueries.taskDag(project.slug, task), enabled: /^\d+$/.test(task) });
-  const selectedId = route.params.sel ?? dag.data?.selected_id ?? task;
-  const selected = dag.data?.cards.find((card) => card.id === selectedId);
-  const upstream = dag.data?.links.filter((link) => link.child === selectedId).map((link) => link.parent) ?? [];
-  const downstream = dag.data?.links.filter((link) => link.parent === selectedId).map((link) => link.child) ?? [];
-  const rootTask = dag.data?.root_id ?? task;
-  const mutation = useMutation({ mutationFn: (request: TaskMutationRequest) => spaceApi.mutateTask(project.slug, request), onSuccess: async () => invalidateAfterReceipt([queryKeys.space.taskBoard(), queryKeys.space.taskDag(project.slug, task)]) });
-  return <F7GraphObjectDetail label="项目工作 · 执行 DAG" state={dag.isError ? "partial" : "normal"} route={{ canonicalHref: projectHref(project.slug, "work", { work_view: "dag", ...(task ? { task } : {}), ...(route.params.sel ? { sel: route.params.sel } : {}) }, route), detailParam: "sel", detailPresentation: "split", detailPersistent: true, selectionActive: Boolean(selected), restorationKey: "task-dag-title", parent: { href: projectHref(project.slug, "work", rootTask ? { task: rootTask } : undefined, route), label: "返回工作看板", restorationKey: `task:${rootTask}` } }} onNavigate={onNavigate}
-    identity={<ProjectIdentity projects={allProjects(page)} project={project} />}
-    tertiaryNavigation={<div className="oc-project-navigation-stack"><MaterialNav project={project.slug} route={route} current="work" onNavigate={onNavigate} /><WorkViewTabs project={project.slug} route={route} current="dag" task={rootTask} onNavigate={onNavigate} /></div>}
-    toolbar={<form className="oc-m5-task-toolbar oc-m5-dag-toolbar" onSubmit={(event) => { event.preventDefault(); if (/^\d+$/.test(draft)) onNavigate(projectHref(project.slug, "work", { work_view: "dag", task: draft, sel: draft }, route)); }}><label><span>任务编号</span><input inputMode="numeric" pattern="[0-9]+" value={draft} onChange={(event) => setDraft(event.target.value)} placeholder="例如 305" /></label><button disabled={!/^\d+$/.test(draft)}>打开执行 DAG</button></form>}
-    primary={<section className="oc-m5-dag-workspace" id="task-dag-title" tabIndex={-1}>{!task ? <div className="oc-m5-dag-empty"><strong>从看板选择一件工作</strong><p>DAG 展示这个 Project 中一件完整工作的上下游执行关系。</p></div> : dag.isPending ? <div className="oc-m5-dag-empty"><strong>正在读取完整 DAG…</strong></div> : dag.isError ? <div className="oc-m5-dag-empty" role="alert"><strong>这件工作的 DAG 未能完整读取</strong><p>{dag.error instanceof Error ? dag.error.message : "请核实 Task 编号。"}</p></div> : <TaskDagCanvas graph={dag.data} selectedId={selectedId} onSelect={(id) => onNavigate(projectHref(project.slug, "work", { work_view: "dag", task, sel: id }, route))} />}</section>}
-    detail={selected && dag.data ? <TaskDetail task={selected} project={project.slug} busy={mutation.isPending} onMutate={(request) => mutation.mutate(request)} onNavigate={onNavigate} relation={{ upstream, downstream, root: selected.id === dag.data.root_id }} /> : <aside className="oc-m5-task-empty"><span>执行 TASK</span><h2>选择一个执行节点</h2><p>这里查看依赖、协作材料，以及 Agent 的领取、进展和问答。</p></aside>}
-    evidence={<EvidenceFooter items={[{ label: "Project", value: project.slug }, { label: "Contract", value: "one Root Task dependency closure" }, { label: "Limit", value: "100, explicit overflow" }]} />} />;
-}
-
-function ProjectAutomationMaterial({ page, project, route, onNavigate }: { readonly page: ResourcePage; readonly project: ProjectCard; readonly route: RouteSnapshot; readonly onNavigate: (href: string) => void }) {
-  const client = useQueryClient();
-  const dispatch = useQuery(agentQueries.projectDispatch(project.slug));
-  const definitionRef = `project://${project.slug}/context/resources/automation.md`;
-  const definition = useQuery(spaceQueries.resourceBody(project.slug, definitionRef));
-  const [editing, setEditing] = useState(false);
-  const [draft, setDraft] = useState("");
-  useEffect(() => setDraft(definition.data?.content ?? `# ${project.title} 自动化\n\n## 触发条件\n\n## 执行动作\n\n## 验收与人工介入\n`), [definition.data?.content, project.title]);
-  const saveDefinition = useMutation({
-    mutationFn: () => spaceApi.writeResource(project.slug, definitionRef, draft, definition.data?.etag),
-    onSuccess: async () => { setEditing(false); await client.invalidateQueries({ queryKey: queryKeys.space.resourceBody(project.slug, definitionRef) }); },
-  });
-  const row = dispatch.data?.projects.find((item) => item.project === project.slug);
-  const held = dispatch.data?.held.filter((lease) => lease.project === project.slug) ?? [];
-  // Schedules live on OC Autopilot machines; OC only shows what they report (ADR 0155).
-  const schedules = (dispatch.data?.machines ?? []).flatMap((machine) => machine.schedules
-    .filter((schedule) => schedule.project === project.slug)
-    .map((schedule) => ({ ...schedule, machine: machine.label, online: machine.online })));
-  const pause = useMutation({
-    mutationFn: (paused: boolean) => agentApi.pause({ paused, project: project.slug }),
-    onSuccess: async () => invalidateAfterReceipt([queryKeys.agent.all]),
-  });
-  return <F2ObjectWorkspace label="项目工作 · 自动化" state={dispatch.isError ? "partial" : sourceState(page)} route={{ canonicalHref: projectHref(project.slug, "work", { work_view: "automation" }, route), restorationKey: "project-automation-title", parent: projectParent(route, project.slug) }} onNavigate={onNavigate}
-    identity={<ProjectIdentity projects={allProjects(page)} project={project} />}
-    tertiaryNavigation={<div className="oc-project-navigation-stack"><MaterialNav project={project.slug} route={route} current="work" onNavigate={onNavigate} /><WorkViewTabs project={project.slug} route={route} current="automation" onNavigate={onNavigate} /></div>}
-    primary={<section className="oc-project-automation" id="project-automation-title" tabIndex={-1}>
-      <header><span>PROJECT AUTOMATION</span><h2>这个项目如何持续运行</h2><p>定义留在项目资料中。就绪的自动 Task 由服务这个项目的 Agent 自己领取；OC 只记录，不调度也不启动 Agent。</p></header>
-      <article className="oc-project-automation__definition"><header><div><span>项目内定义</span><strong>resources/automation.md</strong></div>{!editing ? <button type="button" onClick={() => setEditing(true)}>{definition.data ? "编辑说明" : "创建说明"}</button> : null}</header>
-        {editing ? <><textarea aria-label="自动化说明" rows={16} value={draft} onChange={(event) => setDraft(event.target.value)} /><div><button type="button" disabled={saveDefinition.isPending || !draft.trim()} onClick={() => saveDefinition.mutate()}>保存项目定义</button><button type="button" onClick={() => { setEditing(false); setDraft(definition.data?.content ?? draft); }}>取消</button></div></> : definition.isPending ? <p>正在读取项目定义…</p> : definition.data ? <pre>{definition.data.content}</pre> : <p>尚未定义。这里先用普通项目文本描述触发条件、动作、验收与人工介入，不引入新的自动化模型。</p>}
-        {saveDefinition.isError ? <p role="alert">{saveDefinition.error instanceof Error ? saveDefinition.error.message : "自动化说明保存失败"}</p> : null}
-      </article>
-      {schedules.length ? <article className="oc-project-automation__definition"><header><div><span>机器上的定时</span><strong>由 OC 自动驾驶在各自机器上运行，这里只显示</strong></div></header>
-        <ul>{schedules.map((schedule) => <li key={`${schedule.machine}:${schedule.id}`}><strong>{schedule.title}</strong> · {schedule.every} · {schedule.machine}{schedule.online ? "" : "（离线）"}<small>上次 {instantLabel(schedule.last_run_at)} · 下次 {instantLabel(schedule.next_run_at)}</small></li>)}</ul>
-        <p>改定时请在那台机器上用 <code>oc-autopilot schedule</code>。到点时自动驾驶会在本项目建一张自动驾驶任务并自己领走。</p></article> : null}
-    </section>}
-    detail={<aside className="oc-project-automation__policy"><span>任务派发</span>{dispatch.isPending ? <p>正在读取派发状态…</p> : dispatch.isError || !row ? <p role="alert">{dispatch.error instanceof Error ? dispatch.error.message : "派发状态暂不可达。"}</p> : <><strong>{row.paused ? "本项目已暂停派发" : row.accepting ? "正在接受领取" : "全局派发已暂停"}</strong><dl><div><dt>等待领取</dt><dd>{row.waiting} 个 Task</dd></div><div><dt>正在进行</dt><dd>{held.length} 个 Task</dd></div></dl><button type="button" disabled={pause.isPending} onClick={() => pause.mutate(!row.paused)}>{row.paused ? "恢复本项目派发" : "暂停本项目派发"}</button><p>暂停只影响新的领取；已经被领取的 Task 继续进行。</p></>}{pause.isError ? <p role="alert">{pause.error instanceof Error ? pause.error.message : "派发状态未能更新"}</p> : null}<button type="button" onClick={() => onNavigate("/cockpit?v=agent")}>在 Agent 中查看任务派发 →</button></aside>}
-    evidence={<EvidenceFooter observedAt={dispatch.data?.observed_at ?? page.observed_at} items={[{ label: "Definition", value: definitionRef }, { label: "Dispatch", value: row ? (row.paused ? "paused" : "accepting") : "unknown" }]} />} />;
-}
-
-function ProjectWorkMaterial(props: { readonly page: ResourcePage; readonly project: ProjectCard; readonly route: RouteSnapshot; readonly onNavigate: (href: string) => void }) {
-  if (props.route.params.work_view === "dag") return <ProjectDagMaterial {...props} />;
-  if (props.route.params.work_view === "automation") return <ProjectAutomationMaterial {...props} />;
-  return <ProjectBoardMaterial {...props} />;
-}
-
 function ProjectSurface({ page, route, surfaceId, onNavigate }: { readonly page: ResourcePage; readonly route: RouteSnapshot; readonly surfaceId: string; readonly onNavigate: (href: string) => void }) {
   const slug = objectId(route, "project"); const project = findProject(page, slug);
-  if (!project) return <PageFailure error={new Error(`Project ${slug} 不存在或当前身份不可见。`)} onRetry={() => onNavigate("/cockpit?v=map&kind=projects")} />;
-  if (surfaceId === "space.project.intent-extension") return <IntentMaterial page={page} project={project} route={route} onNavigate={onNavigate} />;
-  if (surfaceId === "space.project.content") return route.params.content_view === "review" ? <ProjectKnowledgeMaterial page={page} project={project} route={route} onNavigate={onNavigate} /> : <ProjectResourcesMaterial page={page} project={project} route={route} onNavigate={onNavigate} />;
-  if (surfaceId === "space.project.work") return <ProjectWorkMaterial page={page} project={project} route={route} onNavigate={onNavigate} />;
+  if (!project) return <PageFailure error={new Error(`Project ${slug} 不存在或当前身份不可见。`)} onRetry={() => onNavigate("/cockpit?v=projects")} />;
+  if (surfaceId === "projects.intent-extension") return <IntentMaterial page={page} project={project} route={route} onNavigate={onNavigate} />;
+  if (surfaceId === "projects.content") return route.params.content_view === "review" ? <ProjectKnowledgeMaterial page={page} project={project} route={route} onNavigate={onNavigate} /> : <ProjectResourcesMaterial page={page} project={project} route={route} onNavigate={onNavigate} />;
   return <ProjectOverview page={page} project={project} route={route} onNavigate={onNavigate} />;
 }
 
@@ -592,8 +382,7 @@ function ProjectRouteStateSurface({ projects, project, route, surfaceId, state, 
   readonly onRetry?: () => void;
   readonly onNavigate: (href: string) => void;
 }) {
-  const current = surfaceId === "space.project.content" ? "content"
-    : surfaceId === "space.project.work" ? "work" : "overview";
+  const current = surfaceId === "projects.content" ? "content" : "overview";
   return <F2ObjectWorkspace label="项目页面" state={state}
     route={{ canonicalHref: projectHref(project.slug, current === "overview" ? undefined : current, undefined, route), restorationKey: "project-object-title", parent: projectParent(route, project.slug) }}
     onNavigate={onNavigate}
@@ -604,7 +393,7 @@ function ProjectRouteStateSurface({ projects, project, route, surfaceId, state, 
 
 export function M5SpaceSurface({ surfaceId, route, onNavigate }: M5SpaceSurfaceProps) {
   const project = objectId(route, "project"); const isObject = Boolean(project);
-  const identityOnly = surfaceId === "space.project.content" || surfaceId === "space.project.work";
+  const identityOnly = surfaceId === "projects.content";
   const index = useInfiniteQuery({ ...spaceQueries.index(route.params.tag ?? "", route.params.q ?? ""), enabled: !isObject });
   const resource = useQuery({
     ...spaceQueries.resource("project", project, identityOnly ? "identity" : undefined),

@@ -1,6 +1,4 @@
 import type { ResourcePage, SpaceIndexPage, SpacePage } from "@oc/contract/experience";
-import type { ProjectTask, TaskBoardColumnPage, TaskContextView, TaskDagPage, TaskMutationRequest, TaskRecordPage } from "@oc/contract/task";
-import type { LeaseControlAction } from "@oc/contract/work-dispatch";
 import type { ProjectDocumentBody, ProjectDocumentGenre, ProjectDocumentListing,
   ProjectDocumentPolicy, ProjectDocumentPolicyView, ProjectDocumentTarget,
   ProjectResourceMutation, ProjectResourceSearch } from "@oc/contract/project-documents";
@@ -9,12 +7,10 @@ import { currentPrincipal, ocReader } from "./views/client";
 import { spaceIndexPage, spacePage, spaceResourcePage } from "./views/space";
 import {
   decideKnowledgePromotion, knowledgePromotion,
-  knowledgePromotions, listProjectDocuments, listProjectResources, mutateProjectResource, mutateProjectTask,
-  projectDocumentPolicy, projectDocumentTarget, projectTask, readProjectDocument, readProjectIntentNode,
-  readProjectResource, readTaskDag, searchProjectResources, taskBoardColumnPage, taskContext,
-  taskRecords, updateProjectDocumentPolicy,
+  knowledgePromotions, listProjectDocuments, listProjectResources, mutateProjectResource,
+  projectDocumentPolicy, projectDocumentTarget, readProjectDocument, readProjectIntentNode,
+  readProjectResource, searchProjectResources, updateProjectDocumentPolicy,
 } from "./views/work";
-import { answerLease, controlLease, taskLease } from "./views/dispatch";
 
 const reader = ocReader;
 
@@ -25,25 +21,6 @@ export const spaceApi = {
   resource: async (kind: "project" | "role" | "team-resource" | "infra", id: string,
                    scope?: "identity", signal?: AbortSignal): Promise<ResourcePage> =>
     spaceResourcePage(reader, await currentPrincipal(signal), kind, id, scope),
-  task: (project: string, taskId: string, signal?: AbortSignal): Promise<ProjectTask> =>
-    projectTask(reader, project, taskId, signal),
-  taskColumn: (status: string, project: string, query: string, cursor: string,
-               signal?: AbortSignal): Promise<TaskBoardColumnPage> =>
-    taskBoardColumnPage(reader, { status, project, q: query, cursor, limit: 20 }, signal),
-  taskDag: (project: string, taskId: string, signal?: AbortSignal): Promise<TaskDagPage> =>
-    readTaskDag(reader, project, taskId, signal),
-  taskRecords: (project: string, query: string, cursor: string, signal?: AbortSignal): Promise<TaskRecordPage> =>
-    taskRecords(reader, { project, q: query, cursor, limit: 30 }, signal),
-  mutateTask: (project: string, request: TaskMutationRequest): Promise<unknown> =>
-    mutateProjectTask(reader, project, request),
-  /** The Task's current hold, earlier attempts and progress timeline. */
-  lease: (project: string, taskId: string, signal?: AbortSignal) => taskLease(reader, project, taskId, signal),
-  controlLease: (project: string, taskId: string, action: LeaseControlAction, note = "", expectedControlRevision?: number) =>
-    controlLease(reader, project, taskId, action, { note, ...(expectedControlRevision === undefined ? {} : { expectedControlRevision }) }),
-  answerLease: (project: string, taskId: string, answer: string, questionId?: string) =>
-    answerLease(reader, project, taskId, answer, questionId),
-  context: (project: string, taskId: string, signal?: AbortSignal) =>
-    taskContext<TaskContextView>(reader, project, taskId, signal),
   documentPolicy: (project: string, signal?: AbortSignal) =>
     projectDocumentPolicy<ProjectDocumentPolicyView>(reader, project, signal),
   updateDocumentPolicy: (project: string, policy: ProjectDocumentPolicy, expectedRevision: number) =>

@@ -2,21 +2,22 @@ import type { ReactNode } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { DispatchOverview, DispatchProject, Lease } from "@oc/contract/work-dispatch";
 import { F5DenseOperations } from "@/floorplans";
-import { EvidenceFooter, IdentityBand } from "@/ui";
+import { EvidenceFooter } from "@/ui";
 import {
-  agentApi, agentQueries, durationLabel, instantLabel, leaseStateLabel, queryKeys, taskDetailHref, taskFromRef,
+  agentApi, agentQueries, durationLabel, instantLabel, leaseStateLabel, queryKeys, taskDetailHref, taskFromRef, taskProjectLabel,
 } from "@/query";
+import "../agent/agent-surface.css";
 
-function TaskLink({ project, taskId, children, onNavigate }: { readonly project: string; readonly taskId: string; readonly children: ReactNode; readonly onNavigate: (href: string) => void }) {
-  const href = taskDetailHref(project, taskId);
+export function TaskLink({ taskId, children, onNavigate }: { readonly taskId: string; readonly children: ReactNode; readonly onNavigate: (href: string) => void }) {
+  const href = taskDetailHref(taskId);
   return <a href={href} onClick={(event) => { event.preventDefault(); onNavigate(href); }}>{children}</a>;
 }
 
-function HeldLease({ lease, onNavigate }: { readonly lease: Lease; readonly onNavigate: (href: string) => void }) {
+export function HeldLease({ lease, onNavigate }: { readonly lease: Lease; readonly onNavigate: (href: string) => void }) {
   const waiting = lease.state === "waiting_human" && lease.question;
   return <article className="oc-dispatch-lease" data-state={lease.state}>
     <header>
-      <TaskLink project={lease.project} taskId={lease.task_id} onNavigate={onNavigate}><strong>{lease.project} · Task #{lease.task_id}</strong></TaskLink>
+      <TaskLink taskId={lease.task_id} onNavigate={onNavigate}><strong>{taskProjectLabel(lease.project)} · Task #{lease.task_id}</strong></TaskLink>
       <span className="oc-dispatch-chip" data-state={lease.state}>{leaseStateLabel[lease.state]}</span>
       {waiting ? <span className="oc-dispatch-badge">有问题等你回答</span> : null}
       {lease.control.desired === "pause" ? <span className="oc-dispatch-badge" data-tone="muted">已要求暂停</span> : null}
@@ -39,17 +40,23 @@ function ProjectRow({ row, busy, onPause, onNavigate }: { readonly row: Dispatch
   return <article className="oc-dispatch-project" data-paused={row.paused || undefined}>
     <div><strong>{row.project}</strong><small>{row.paused ? "本项目已暂停派发" : row.accepting ? "正在接受领取" : "暂不派发（全局已暂停）"}</small></div>
     <span><b>{row.waiting}</b> 个 Task 等待领取</span>
-    <span>{oldest ? <TaskLink project={oldest.project} taskId={oldest.taskId} onNavigate={onNavigate}>最早等待：Task #{oldest.taskId}</TaskLink> : "没有等待中的 Task"}</span>
+    <span>{oldest ? <TaskLink taskId={oldest.taskId} onNavigate={onNavigate}>最早等待：Task #{oldest.taskId}</TaskLink> : "没有等待中的 Task"}</span>
     <button type="button" disabled={busy} onClick={() => onPause(row)}>{row.paused ? "恢复本项目派发" : "暂停本项目派发"}</button>
   </article>;
 }
 
-export function DispatchSurface({ navigation, onNavigate }: {
+/** Work › 任务派发: who holds which Task, what waits, and pausing new claims. */
+export function DispatchSurface({ project, identity, navigation, onNavigate }: {
+  /** "" for everything, "none" for Tasks without a Project, or a slug. */
+  readonly project: string;
+  readonly identity: ReactNode;
   readonly navigation: ReactNode;
   readonly onNavigate: (href: string) => void;
 }) {
   const client = useQueryClient();
-  const dispatch = useQuery(agentQueries.dispatch());
+  const all = useQuery({ ...agentQueries.dispatch(), enabled: !project });
+  const filtered = useQuery({ ...agentQueries.projectDispatch(project), enabled: Boolean(project) });
+  const dispatch = project ? filtered : all;
   const pause = useMutation({
     mutationFn: agentApi.pause,
     onSuccess: async () => { await client.invalidateQueries({ queryKey: queryKeys.agent.all }); },
@@ -61,11 +68,11 @@ export function DispatchSurface({ navigation, onNavigate }: {
   const questions = page.held.filter((lease) => lease.state === "waiting_human").length;
   const held = [...page.held].sort((left, right) => Number(right.state === "waiting_human") - Number(left.state === "waiting_human")
     || (right.last_progress?.at ?? right.updated_at).localeCompare(left.last_progress?.at ?? left.updated_at));
-  return <F5DenseOperations label="Agent Dispatch" state="normal" route={{ canonicalHref: "/cockpit?v=agent", restorationKey: "agent-dispatch-title" }}
-    identity={<IdentityBand eyebrow="Agent" title="任务派发" meta={<span>{page.held.length} 个 Task 正在进行 · {waiting} 个等待领取 · {questions} 个问题等你回答</span>}
-      actions={<button type="button" disabled={pause.isPending} onClick={() => pause.mutate({ paused: !page.paused })}>{page.paused ? "恢复全部派发" : "暂停全部派发"}</button>} />}
+  const canonicalHref = `/cockpit?${new URLSearchParams({ v: "work", work_view: "dispatch", ...(project ? { project } : {}) }).toString()}`;
+  return <F5DenseOperations label="任务派发" state="normal" route={{ canonicalHref, restorationKey: "agent-dispatch-title" }}
+    identity={identity}
     tertiaryNavigation={navigation}
-    toolbar={<div className="oc-agent-tools"><p>就绪的自动 Task 由服务该项目的 Agent 自己领取；OC 不调度、不启动 Agent。暂停只影响新的领取，已领取的 Task 继续进行。</p><button type="button" disabled={dispatch.isFetching} onClick={() => void dispatch.refetch()}>{dispatch.isFetching ? "正在刷新…" : "刷新"}</button></div>}
+    toolbar={<div className="oc-agent-tools"><p>{page.held.length} 个 Task 正在进行 · {waiting} 个等待领取 · {questions} 个问题等你回答。就绪的自动 Task 由 Agent 自己领取；OC 不调度、不启动 Agent。暂停只影响新的领取，已领取的 Task 继续进行。</p><button type="button" disabled={pause.isPending} onClick={() => pause.mutate({ paused: !page.paused })}>{page.paused ? "恢复全部派发" : "暂停全部派发"}</button><button type="button" disabled={dispatch.isFetching} onClick={() => void dispatch.refetch()}>{dispatch.isFetching ? "正在刷新…" : "刷新"}</button></div>}
     primary={<main className="oc-dispatch" id="agent-dispatch-title" tabIndex={-1}>
       {page.paused ? <aside className="oc-agent-warning" role="status"><strong>派发已全部暂停</strong><p>Agent 不会领到新的 Task。{page.control.note ? `说明：${page.control.note}` : ""}</p></aside> : null}
       {pause.isError ? <p className="oc-dispatch-error" role="alert">{pause.error instanceof Error ? pause.error.message : "暂停状态未能更新"}</p> : null}

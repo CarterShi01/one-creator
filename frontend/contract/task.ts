@@ -29,9 +29,12 @@ export interface TaskDagMembership {
 
 export interface ProjectTask {
   id: string;
+  /** `work://task/{id}` (ADR 0156). */
   ref: string;
+  /** `work://task/{id}/context`. */
   context_ref: string;
-  project: string;
+  /** The optional Project this Task belongs to; null for a Task without a Project. */
+  project: string | null;
   board: string;
   title: string;
   description: string;
@@ -86,7 +89,7 @@ export interface TaskRecordPage {
 
 export interface TaskDagPage {
   schema_version: "oc.task-dag/2";
-  project: string;
+  project: string | null;
   board: string;
   root_id: string;
   selected_id: string;

@@ -13,8 +13,8 @@ import { BrandMark } from "@/ui/primitives";
 function MobileNextShell({ principal, onLogout }: { readonly principal: PrincipalProbe; readonly onLogout: () => void }) {
   const route = useMobileRoute();
   const scope = `${principal.principal?.kind ?? "account"}:${principal.principal?.id ?? principal.user ?? "anonymous"}`;
-  useEffect(() => { document.title = `${route === "messages" ? "消息" : route === "chat" ? "外部 Agent" : "进行中"} · ${PRODUCT_NAME}`; }, [route]);
-  const tabs: readonly [MobileRoute, string, string][] = [["messages", "消息", "收件"], ["chat", "Agent", "能力"], ["work", "进行中", "Root"]];
+  useEffect(() => { document.title = `${route === "messages" ? "消息" : route === "chat" ? "外部 Agent" : "工作"} · ${PRODUCT_NAME}`; }, [route]);
+  const tabs: readonly [MobileRoute, string, string][] = [["messages", "消息", "收件"], ["chat", "Agent", "外部"], ["work", "工作", "进行中"]];
   return <MobileContextProvider scope={scope}><main className="oc-mobile-next">
     <header className="oc-mobile-next__topbar"><a href="/m" aria-label={`${PRODUCT_NAME} 移动工作台首页`}><BrandMark /></a><div><strong>{PRODUCT_NAME.toUpperCase()}</strong><small>随身指令台</small></div><button type="button" onClick={onLogout}>退出</button></header>
     <section className="oc-mobile-next__content" aria-live="polite">

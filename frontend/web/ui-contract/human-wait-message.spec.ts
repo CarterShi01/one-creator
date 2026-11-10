@@ -8,23 +8,25 @@ const message: Message = {
   recipient_ref: "principal://e2e", producer_id: "work.dispatch", source_event_key: "waiting:lease-305:q-305",
   message_type: "work.lease.waiting", kind: "action_required", priority: "urgent",
   summary: "Task #305 的 Claude Code 正在等你回答", instruction: "打开 Task 回答 Agent 的问题。",
-  subject_refs: ["project://algorithm_practice", "kanban://algorithm_practice/_work/305", "task://lease/lease-305"],
+  subject_refs: ["project://algorithm_practice", "work://task/305", "task://lease/lease-305"],
   evidence_refs: ["task://lease/lease-305"], completion_policy: "source", state: "open",
   occurred_at: "2026-10-28T00:00:00Z", received_at: "2026-10-28T00:00:01Z",
   resolved_at: null, withdrawn_at: null, withdraw_reason: null, revision: 1, payload_digest: "a".repeat(64),
 };
 
 test("waiting-lease navigation rejects ambiguous, malformed and unrelated messages", () => {
-  const task = "kanban://algorithm_practice/_work/305";
+  const task = "work://task/305";
   for (const changes of [
     { producer_id: "untrusted" }, { producer_id: "automation.prefect" }, { message_type: "operations.component.red" },
     { subject_refs: ["project://algorithm_practice"] },
-    { subject_refs: [task, "kanban://other/_work/1"] },
-    { subject_refs: ["kanban://algorithm_practice/_work/305?next=https://evil.test"] },
-    { subject_refs: ["kanban://algorithm_practice/../_work/305"] },
+    { subject_refs: [task, "work://task/1"] },
+    { subject_refs: ["work://task/305?next=https://evil.test"] },
+    { subject_refs: ["work://task/../305"] },
+    // The retired project-scoped identity is not parsed any more (ADR 0156).
+    { subject_refs: ["kanban://algorithm_practice/_work/305"] },
   ]) expect(messageTaskLink({ ...message, ...changes } as Message)).toBeNull();
   expect(messageTaskLink({ ...message, subject_refs: [...message.subject_refs, ...message.subject_refs] })).toEqual(messageTaskLink(message));
-  expect(messageTaskLink(message)?.href).toBe("/cockpit?v=map&kind=projects&obj=project%3Aalgorithm_practice&ptab=work&work_view=dag&task=305&sel=305");
+  expect(messageTaskLink(message)?.href).toBe("/cockpit?v=work&work_view=dag&task=305");
   expect(messageTaskLink({ ...message, state: "resolved" })?.label).toBe("查看 Task");
 });
 
@@ -50,9 +52,9 @@ for (const entry of ["/", "/m"]) test(`waiting lease message from ${entry} opens
   await expect(page.getByRole("link", { name: "进入执行现场" })).toHaveCount(0);
   await page.getByRole("link", { name: "去回答问题", exact: true }).click();
   const url = new URL(page.url());
-  expect(url.searchParams.get("obj")).toBe("project:algorithm_practice");
+  expect(url.searchParams.get("v")).toBe("work");
   expect(url.searchParams.get("work_view")).toBe("dag");
-  expect(url.searchParams.get("sel")).toBe("305");
+  expect(url.searchParams.get("task")).toBe("305");
   const question = page.locator(".oc-m5-lease").getByRole("form", { name: "回答 Agent 的问题" });
   await expect(question).toContainText("先复盘哪一道题？");
   expect(writes).toEqual([]);
