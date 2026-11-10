@@ -1,0 +1,34 @@
+diff --git a/omnigent/cli_config.py b/omnigent/cli_config.py
+index da7b37c..c8ce3a1 100644
+--- a/omnigent/cli_config.py
++++ b/omnigent/cli_config.py
+@@ -655,7 +655,7 @@ def _add_model_interactive(
+     base_option_count = len(options)
+     options = options + [
+         AddOption(
+-            label=f"\N{GEAR}\N{VARIATION SELECTOR-16} {d.display_name or d.name} — "
++            label=f"\N{GEAR}\ufe0f {d.display_name or d.name} — "
+             "from your Codex config",
+             description=(
+                 f"Use the {str(d.model_provider)!r} provider your ~/.codex/config.toml "
+diff --git a/omnigent/onboarding/configure_models.py b/omnigent/onboarding/configure_models.py
+index 42de420..cddaa13 100644
+--- a/omnigent/onboarding/configure_models.py
++++ b/omnigent/onboarding/configure_models.py
+@@ -59,13 +59,13 @@ LOCAL_KIND = "local"
+ # see omnigent.inner.banner._display_width.)
+ _KIND_GLYPH: dict[str, str] = {
+     KEY_KIND: "\N{KEY}",
+-    SUBSCRIPTION_KIND: "\N{ADMISSION TICKETS}\N{VARIATION SELECTOR-16}",
++    SUBSCRIPTION_KIND: "\N{ADMISSION TICKETS}\ufe0f",
+     GATEWAY_KIND: "\N{GLOBE WITH MERIDIANS}",
+-    LOCAL_KIND: "\N{DESKTOP COMPUTER}\N{VARIATION SELECTOR-16}",
++    LOCAL_KIND: "\N{DESKTOP COMPUTER}\ufe0f",
+     DATABRICKS_KIND: "\N{BRICK}",
+     # GEAR carries a VS16 for the same 2-cell-emoji rendering reason as the
+     # ADMISSION TICKETS glyph above.
+-    CLI_CONFIG_KIND: "\N{GEAR}\N{VARIATION SELECTOR-16}",
++    CLI_CONFIG_KIND: "\N{GEAR}\ufe0f",
+     # CLOUD for Bedrock-style gateways (AWS Bedrock, corporate AI gateways)
+     BEDROCK_KIND: "\N{CLOUD}",
+ }

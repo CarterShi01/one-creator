@@ -193,6 +193,7 @@
 |---|---|
 | 上游、锁定提交、构建与运行环境 | `upstream.json` |
 | 补丁：Pillow、tiktoken、keyring 改为可选导入 | `patches/0001-oc-autopilot-slim.patch` |
+| 补丁：把 CPython-only Unicode 名称改成 Cython 等价写法 | `patches/0002-native-cython-unicode.patch` |
 | 最小依赖（67 个包，带哈希，跨平台） | `requirements.in` / `requirements.lock` |
 | Web 前端 | 构建时 `OMNIGENT_SKIP_WEB_UI=true` |
 
@@ -206,11 +207,14 @@
 
 ## 6. 打包与发布
 
-- `autopilot/packaging/build.py`：取锁定提交、打补丁、构建 Omnigent 三个包与 oc-autopilot 的 wheel，打成
-  `oc-autopilot-<版本>.tar.gz`（5.8 MB）并写 `SHA256SUMS`、`LATEST`、`install.sh`。
-- `autopilot/install.sh`：读 `LATEST`、下载、校验、建 `venv-<版本>`、按哈希锁装依赖、`current` 指向新版本、自检通过后删旧版本；
-  带 `--oc --token` 时注册、起服务、问项目文件夹。服务经 `current` 启动，升级不需重装服务。
-- 发布在官方站 `/autopilot/` 下。
+- `autopilot/packaging/build.py` 只生成受控构建的四个内部 wheel 输入，不再生成用户包；默认调用不会产出旧源码包。
+- `deployment/official/autopilot_bundle.py` 为每个平台安装固定 CPython 与哈希锁依赖，把 `oc_autopilot`、Omnigent 及 SDK 的
+  Python 模块统一交给原生保护器。Autopilot 私有层和本地修改的上游模块必须 100% native；Pydantic 兼容模块与 Alembic
+  迁移使用有上限、收据可见的 sourceless `.pyc`。包内不含产品 `.py/.pyi`、C/C++ 中间源码、对象、wheel、源码压缩包或 source map。
+- `deployment/official/autopilot_release.py` 生成 `oc-autopilot-<版本>-<平台>.tar.xz` 的签名矩阵与安装器。安装器内置公钥，校验
+  Ed25519 清单、完整文件大小/SHA-256、机器码收据和源码泄漏，再原子切换 `current`；不调用系统 Python 或包仓库。
+- 当前平台矩阵只有完成过机器码与真机验收的 Linux x86_64/arm64。macOS/Windows 不以源码 wheel 兜底。
+- 官网 `/autopilot/*` 在首个保护包通过前全部 404；内测码只是访问控制，不是源码保护。
 
 ## 7. 测试
 
@@ -225,4 +229,4 @@
 
 ## 8. 不做与以后
 
-- 跨机器现场工作台（创始人不需要）；Windows；收费与源码保护；把手头已开的会话交给自动驾驶；自动升级。
+- 跨机器现场工作台（创始人不需要）；Windows 原生包；收费；把手头已开的会话交给自动驾驶；自动升级。

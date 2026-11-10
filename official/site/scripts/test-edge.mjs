@@ -27,10 +27,19 @@ try {
   await writeFile(resolve(scratch, "app", "index.html"), '<meta name="oc-build-revision" content="route-fixture"><h1>Application route fixture</h1>');
   await writeFile(resolve(scratch, "desktop", "index.html"), '<meta name="oc-frontend-surface" content="desktop"><h1>Independent client route fixture</h1>');
   await writeFile(resolve(scratch, "desktop", "assets", "client.js"), 'export const client = "independent";');
-  await writeFile(resolve(scratch, "autopilot", "install.sh"), "#!/bin/sh\nexit 0\n");
-  await writeFile(resolve(scratch, "autopilot", "release.json"), '{"fixture":true}\n');
+  await writeFile(resolve(scratch, "autopilot", "install.sh"), "#!/usr/bin/env bash\nexit 0\n");
+  await writeFile(resolve(scratch, "autopilot", "release.json"), JSON.stringify({
+    schema: "oc.autopilot-native-publication/2",
+    version: "0.1.0",
+    artifacts: {
+      "linux-x86_64": {
+        file: "oc-autopilot-0.1.0-linux-x86_64.tar.xz",
+        protection: { proprietary_native: true },
+      },
+    },
+  }) + "\n");
   await writeFile(resolve(scratch, "autopilot", "release.json.sig"), Buffer.alloc(64, 1));
-  await writeFile(resolve(scratch, "autopilot", "oc-autopilot-0.1.0.tar.gz"), Buffer.alloc(128, 2));
+  await writeFile(resolve(scratch, "autopilot", "oc-autopilot-0.1.0-linux-x86_64.tar.xz"), Buffer.alloc(128, 2));
   await writeFile(resolve(scratch, "oc-device-setup.conf"), "# Not exercised by this public-edge route check.\n");
   const unifiedSource = await readFile(resolve(root, "operations", "contextoctopus.unified.nginx.conf"), "utf8");
   await writeFile(resolve(scratch, "contextoctopus-unified.conf"), unifiedSource.replace(
@@ -121,17 +130,35 @@ http {
   assert.equal((await fetch(stagingOrigin + "/server/catalog.json")).status, 404);
   assert.equal((await fetch(stagingOrigin + "/install.sh")).status, 404);
   assert.equal((await fetch(stagingOrigin + "/server/missing.json")).status, 404);
-  for (const path of [
-    "/autopilot",
-    "/autopilot/install.sh",
-    "/autopilot/release.json",
-    "/autopilot/release.json.sig",
-    "/autopilot/oc-autopilot-0.1.0-linux-x86_64.tar.xz",
-  ]) {
-    assert.equal((await fetch(origins[0] + path)).status, 404);
-    assert.equal((await fetch(origins[0] + path, {
-      headers: { "x-oc-preview-test": "deny" },
-    })).status, 404);
+  for (const origin of origins) {
+    const installer = await fetch(origin + "/autopilot/install.sh", {
+      headers: { "x-oc-preview-test": "deny", "x-preview-test": "deny" },
+    });
+    assert.equal(installer.status, 200);
+    assert.match(await installer.text(), /^#!\/usr\/bin\/env bash/m);
+
+    const manifest = await fetch(origin + "/autopilot/release.json");
+    assert.equal(manifest.status, 200);
+    assert.equal((await manifest.json()).schema, "oc.autopilot-native-publication/2");
+    assert.equal((await fetch(origin + "/autopilot/release.json.sig")).status, 200);
+    const archive = await fetch(origin + "/autopilot/oc-autopilot-0.1.0-linux-x86_64.tar.xz", {
+      headers: { Range: "bytes=0-31" },
+    });
+    assert.equal(archive.status, 206);
+    assert.equal(archive.headers.get("content-type"), "application/x-xz");
+    assert.equal(archive.headers.get("content-disposition"), 'attachment; filename="oc-autopilot-0.1.0-linux-x86_64.tar.xz"');
+    assert.equal((await archive.arrayBuffer()).byteLength, 32);
+    assert.equal((await fetch(origin + "/autopilot/unknown.tar.xz")).status, 404);
+  }
+  const denyHeaders = { "x-oc-preview-test": "deny", "x-preview-test": "deny" };
+  const deniedUnified = await fetch(origins[0] + "/autopilot/release.json", { headers: denyHeaders });
+  assert.equal(deniedUnified.status, 200);
+  assert.match(await deniedUnified.text(), /OC \/ private preview/);
+  const deniedFallback = await fetch(origins[1] + "/autopilot/release.json", { headers: denyHeaders });
+  assert.equal(deniedFallback.status, 401);
+  for (const origin of origins) {
+    assert.equal((await fetch(origin + "/autopilot")).status, 404);
+    assert.equal((await fetch(origin + "/autopilot/oc-autopilot-0.1.0.tar.gz")).status, 404);
   }
   for (const origin of origins) {
     const response = await fetch(origin + "/downloads/catalog.json");

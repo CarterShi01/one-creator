@@ -536,8 +536,10 @@ def protect(product: Path, facade: Path | None, platform: str, *, python_archive
         for directory in sorted((path for path in root.rglob("*") if path.is_dir()), reverse=True):
             if not any(directory.iterdir()):
                 directory.rmdir()
+    source_suffixes = {".py", ".pyi", ".pyx", ".pxd", ".c", ".cc", ".cpp", ".cxx",
+                       ".h", ".hpp", ".o", ".obj"}
     residue = [path.as_posix() for root in roots for path in root.rglob("*")
-               if path.suffix in {".py", ".pyx", ".pxd", ".c", ".h", ".o"}]
+               if path.suffix.lower() in source_suffixes]
     if residue:
         raise ProtectionError("source remains in the protected product: " + ", ".join(residue[:5]))
 
@@ -610,8 +612,10 @@ def verify_receipt(product: Path) -> dict:
     path = product / str(library.get("file"))
     if path.parent != product or not path.is_file() or _sha256(path) != library.get("sha256"):
         raise ProtectionError("the native library does not match the protection receipt")
+    source_suffixes = {".py", ".pyi", ".pyx", ".pxd", ".c", ".cc", ".cpp", ".cxx",
+                       ".h", ".hpp", ".o", ".obj"}
     for source in product.rglob("*"):
-        if source.suffix in {".py", ".pyx", ".pxd", ".c", ".h", ".o"}:
+        if source.suffix.lower() in source_suffixes:
             raise ProtectionError(f"source in a protected product: {source.relative_to(product)}")
     return receipt
 

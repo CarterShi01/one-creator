@@ -8,8 +8,10 @@
 |---|---|
 | `oc_autopilot/` | 自动驾驶本体（标准库 Python）：接入、租约客户端、驱动循环、Omnigent 引擎、定时、服务、命令行 |
 | `omnigent/` | 精简版 Omnigent：锁定的上游提交、精简补丁、带哈希的最小依赖锁 |
-| `packaging/build.py` | 构建发布包（`oc-autopilot-<版本>.tar.gz`、`SHA256SUMS`、`LATEST`、`install.sh`） |
-| `install.sh` | 用户级安装（无 root） |
+| `packaging/build.py` | 只构建受控机器上的内部 wheel 输入；wheel 不得进入用户包 |
+| `../deployment/official/autopilot_bundle.py` | 内置 Python/依赖并把产品模块编译为平台机器码 |
+| `../deployment/official/autopilot_release.py` | 扫描源码泄漏、签名平台清单并生成无系统 Python 依赖的安装器 |
+| `install.sh` | 已停用的旧源码安装器（只会 fail closed） |
 | `tests/` | 单元、端到端（真 OC MCP）、真实链路脚本 |
 
 ```bash
@@ -17,8 +19,15 @@
 cd autopilot && PYTHONPATH=.:tests python3 -m unittest tests.test_driver tests.test_parts
 # 端到端（主仓库虚拟环境）
 PYTHONPATH=.:autopilot:autopilot/tests .venv/bin/python -m unittest autopilot/tests/test_e2e_real_oc.py
-# 构建
-python3 autopilot/packaging/build.py --out dist/autopilot --uv "$(command -v uv)"
+# 正式机器码构建（要求干净 master 和发布机私钥）
+CONTEXTOCTOPUS_BUILD_AUTOPILOT_RELEASE=YES \
+  deployment/official/build-autopilot-release.sh
+# 仅构建内部输入（不可发布给用户）
+python3 autopilot/packaging/build.py --internal-wheels --out /tmp/oc-autopilot-wheels
 # 刷新依赖锁
 python3 autopilot/packaging/build.py --lock --uv "$(command -v uv)"
 ```
+
+正式用户包目前明确支持 Linux x86_64 与 arm64。它是自包含的，不要求
+Docker、系统 Python、venv、uv、PyPI、GitHub 或 GHCR。macOS/Windows 必须在各自
+机器码包完成构建与真机验收后才能加入签名平台清单，不能由安装器猜测兼容。

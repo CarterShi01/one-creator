@@ -8,8 +8,9 @@ version = "0.1.0"
 description = "OC Autopilot: runs unattended OC Tasks with the Code Agents on this machine"
 requires-python = ">=3.12"
 license = { text = "Proprietary" }
-# OC Autopilot itself is standard-library only. Its engine, the slim Omnigent
-# build (autopilot/omnigent), is installed next to it by install.sh.
+# OC Autopilot itself is standard-library only. The controlled release build
+# compiles it and the slim Omnigent engine into the same protected native
+# runtime; this project metadata is only an internal build input.
 dependencies = []
 
 [project.scripts]

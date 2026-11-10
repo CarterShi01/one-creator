@@ -55,8 +55,9 @@ Design: [详细设计](oc-autopilot-detailed-design.md) · [实施计划](oc-aut
 **执行器**：单元 23 项（`cd autopilot && PYTHONPATH=.:tests python3 -m unittest tests.test_driver tests.test_parts`）；
 端到端（`PYTHONPATH=.:autopilot:autopilot/tests .venv/bin/python -m unittest autopilot/tests/test_e2e_real_oc.py`）。
 
-**精简 Omnigent 与打包**：`python3 autopilot/packaging/build.py` 产出 5.8 MB 压缩包；本地文件服务器模拟官方站，
-`curl … | sh` 下载、校验、安装通过，安装后 125 MB（原版不含前端 494 MB）。安装好的 Omnigent `omnigent start` 起
+**旧源码原型（已作废）**：曾由 `python3 autopilot/packaging/build.py` 产出 5.8 MB wheel 压缩包，并在本地文件服务器
+完成安装；该包包含可恢复的产品 Python 源码，不能作为商业发布证据，构建入口和官网路由均已 fail closed。当前接棒任务
+必须以 `deployment/official/autopilot_bundle.py` 的自包含平台机器码包重新完成以下运行证据。旧原型安装后的 Omnigent 曾能 `omnigent start` 起
 server 与 Host 免登录；会话专属 Agent 包建会话、OC 的 MCP 只挂在该会话、发消息、查状态、停止、按标签找回都按预期；
 真实 Claude Code 在会话里收到消息。Host 的可用性报告实测：隔离环境里 Claude 为 `needs-auth`、其余为未安装，执行器
 据此不领任务（不白开会话）。**用这台开发机的真实 Claude 登录跑完任务会消耗创始人额度，没有做。**
@@ -70,14 +71,14 @@ server 与 Host 免登录；会话专属 Agent 包建会话、OC 的 MCP 只挂�
 
 ## 3. 测试部署机必须验证
 
-准备：一台或多台装好并登录了 Agent 的 Linux 机器（Ubuntu 22.04/24.04，`python3.12`、`python3.12-venv`），尽量覆盖
+准备：一台或多台装好并登录了 Agent 的 Linux 机器（Ubuntu 22.04/24.04；不预装 Python/venv/uv），尽量覆盖
 Claude Code、Codex 与至少一个其他 Agent（OpenCode / Qwen Code / Cursor …）；一个真实部署的 OC，设置
 `OC_OFFICIAL_HOME_ORIGIN`。
 
 | # | 内容 | 通过标准 |
 |---|---|---|
-| T1 | 发布：在发布机运行 `build.py`，把 `install.sh`、`LATEST`、`SHA256SUMS`、`oc-autopilot-<版本>.tar.gz` 放到 `<官方站>/autopilot/` | 文件可下载，校验和一致 |
-| T2 | 添加机器：OC → Agent → 自动驾驶 → 添加机器 → 生成安装命令 → 在机器上粘贴运行（分别在有 / 没有 `uv` 的机器） | 安装、注册、服务启动成功；终端问项目文件夹；页面在一分钟内显示「已上线」；记录安装体积与用时 |
+| T1 | 发布：在干净 `master` 上运行 `build-autopilot-release.sh`，发布签名清单、安装器与 Linux x86_64/arm64 `.tar.xz` | 私有层全 native；无产品源码/wheel；两个归档、Ed25519、大小与 SHA-256 一致 |
+| T2 | 添加机器：OC → Agent → 自动驾驶 → 添加机器 → 生成安装命令 → 在无 Python/uv 的干净用户目录粘贴运行 | 自包含安装、注册、用户服务启动成功；页面一分钟内显示「已上线」；记录下载/安装体积与用时 |
 | T3 | 安装码安全 | 同一条命令在第二台机器上运行被拒（码已用过）；超过 1 小时的码被拒 |
 | T4 | 机器页 | 显示就绪的 Agent（与 `oc-autopilot agents` 一致）、并发、服务的项目；`oc-autopilot doctor` 全绿 |
 | T5 | 各 Agent 跑完任务：新建「自动驾驶」任务，依次指定 Claude Code、Codex、另一个 Agent | 几秒内被对应 Agent 领走；时间线有「开工」；Agent 真正完成并通过验收；或运行 `current/bin/python autopilot/tests/real_chain.py --project <项目> --agent <agent>` 退出码 0 |
@@ -99,7 +100,7 @@ Claude Code、Codex 与至少一个其他 Agent（OpenCode / Qwen Code / Cursor 
 | K2 | 精简补丁基于上游 0.14.0（Alpha）；升级上游要重跑构建、`omnigent start` 与真实链路 |
 | K3 | 会话专属 Agent 包里带本机凭据，存在本机 Omnigent 数据目录；T12 确认权限 |
 | K4 | Host 启动时探测所有适配，未装的 Agent 在 Host 日志里报警告；无害 |
-| K5 | 安装包带 Python 源码（创始人：先不考虑付费与保护） |
+| K5 | **已关闭**：旧 wheel 原型含 Python 源码，已删除发布物并关闭路由；新发布门禁要求私有层 100% native、产品树无 `.py`/wheel/构建中间源码，签名和安装时都会复验 |
 | K6 | 未设置 `OC_OFFICIAL_HOME_ORIGIN` 时，添加机器页提示联系管理员 |
 | K7 | 开发分支名仍叫 `feat/oc-sprite`，已合并进 master，不再使用 |
 

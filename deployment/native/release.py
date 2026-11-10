@@ -144,7 +144,8 @@ def _require_protected(bundle: Path, manifest: dict[str, Any]) -> None:
         raise ReleaseError("the native product library does not match its protection receipt")
     for root in (bundle / "product", bundle / "facade"):
         for path in root.rglob("*"):
-            if path.suffix in {".py", ".pyx", ".pxd", ".c", ".h", ".o"}:
+            if path.suffix.lower() in {".py", ".pyi", ".pyx", ".pxd", ".c", ".cc",
+                                       ".cpp", ".cxx", ".h", ".hpp", ".o", ".obj"}:
                 raise ReleaseError(f"source in a release bundle: {path.relative_to(bundle).as_posix()}")
 
 

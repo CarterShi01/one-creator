@@ -11,7 +11,8 @@
     "."
   ],
   "patches": [
-    "patches/0001-oc-autopilot-slim.patch"
+    "patches/0001-oc-autopilot-slim.patch",
+    "patches/0002-native-cython-unicode.patch"
   ],
   "build_environment": {
     "OMNIGENT_SKIP_WEB_UI": "true"
