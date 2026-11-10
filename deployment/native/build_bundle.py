@@ -285,23 +285,6 @@ def install_environment(target: Path, lock: Path, platform: str, *, uv: str) -> 
           "--require-hashes", "--no-deps", "--no-compile", "-r", str(lock)])
 
 
-def remove_type_declarations(product: Path) -> int:
-    """Discard static typing inputs that have no runtime meaning.
-
-    Upstream product sources may publish ``.pyi`` files or a ``py.typed``
-    marker for type checkers.  They are source-form declarations, so the
-    protected customer bundle must neither compile nor distribute them.
-    Keep the protection gate strict and remove these reviewed, non-runtime
-    inputs while the selected product is still in controlled staging.
-    """
-    removed = 0
-    for path in product.rglob("*"):
-        if path.is_file() and (path.suffix.lower() == ".pyi" or path.name == "py.typed"):
-            path.unlink()
-            removed += 1
-    return removed
-
-
 def stage_product(output: Path, contexture: Path) -> dict[str, str]:
     sys.path.insert(0, str(REPO))
     from deployment.product_sources import stage
@@ -321,9 +304,6 @@ def stage_product(output: Path, contexture: Path) -> dict[str, str]:
                     raise BuildError(f"payloads overlap: {destination.relative_to(product)}")
                 destination.parent.mkdir(parents=True, exist_ok=True)
                 shutil.copy2(source, destination)
-    removed_types = remove_type_declarations(product)
-    if removed_types:
-        print(f"+ removed {removed_types} static type declarations", flush=True)
     facade = output / "facade" / "desktop"
     facade.mkdir(parents=True)
     for name in ("__init__.py", "runtime.py"):

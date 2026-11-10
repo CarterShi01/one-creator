@@ -227,7 +227,13 @@ def stage(root: Path, payload: str, destination: Path, contexture_source: Path |
             if not source.is_file():
                 continue
             relative = source.relative_to(contexture_source).as_posix()
-            if source.name not in {"py.typed", ".gitignore"} and source.suffix not in {".py", ".pyi", ".tmpl", ".json", ".yaml", ".yml", ".md"}:
+            # Type-checker declarations are source-form development inputs,
+            # not runtime product bytes.  Exclude them before the trusted
+            # inventory is generated so the receipt and protected payload
+            # remain exactly equivalent.
+            if source.name == "py.typed" or source.suffix.lower() == ".pyi":
+                continue
+            if source.name != ".gitignore" and source.suffix not in {".py", ".tmpl", ".json", ".yaml", ".yml", ".md"}:
                 raise ProductBoundaryError(f"unreviewed Contexture artifact: {relative}")
             data = regular(contexture_source, relative).read_bytes()
             issues = violations("contexture/" + relative, data, policy())

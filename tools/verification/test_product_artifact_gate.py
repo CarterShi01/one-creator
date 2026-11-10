@@ -172,7 +172,7 @@ class ProductBoundaryTests(unittest.TestCase):
         self.assertFalse(violations("oc_app/optional.py", b'try:\n import optional_provider\nexcept ImportError:\n pass\n', policy()))
         inspect_files({"dependency/lazy.py": b'importlib.import_module(module)\n'}, payload=False)
 
-    def test_contexture_cache_and_type_markers(self):
+    def test_contexture_cache_and_type_declarations_are_excluded(self):
         self.clean()
         source = self.root.parent / "contexture"
         (source / "__pycache__").mkdir(parents=True)
@@ -181,7 +181,8 @@ class ProductBoundaryTests(unittest.TestCase):
         (source / "__init__.pyi").write_bytes(b'')
         (source / "__pycache__/cached.pyc").write_bytes(b'cache')
         result = stage(self.root, "oc-app", self.root.parent / "product", source)
-        self.assertIn("contexture/py.typed", result["files"])
+        self.assertNotIn("contexture/py.typed", result["files"])
+        self.assertNotIn("contexture/__init__.pyi", result["files"])
         self.assertNotIn("contexture/__pycache__/cached.pyc", result["files"])
 
     def test_compiled_files_never_exempt_even_if_listed(self):
