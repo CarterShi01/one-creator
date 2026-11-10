@@ -266,8 +266,8 @@ try {
     manifest: { url: `${serverBase}release.json`, sha256: "a".repeat(64) },
     signature: { url: `${serverBase}release.json.sig` },
     runtime: {
-      "linux-x86_64": { url: `${serverBase}oc-runtime-1.2.3-linux-x86_64.tar.gz`, size: 123456789, sha256: "b".repeat(64) },
-      "linux-arm64": { url: `${serverBase}oc-runtime-1.2.3-linux-arm64.tar.gz`, size: 123456789, sha256: "d".repeat(64) },
+      "linux-x86_64": { url: `${serverBase}oc-runtime-1.2.3-linux-x86_64.tar.xz`, size: 123456789, sha256: "b".repeat(64) },
+      "linux-arm64": { url: `${serverBase}oc-runtime-1.2.3-linux-arm64.tar.xz`, size: 123456789, sha256: "d".repeat(64) },
     },
     bootstrap: { size: 4096, sha256: "c".repeat(64) },
   };

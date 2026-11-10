@@ -34,7 +34,7 @@ export function validateServerCatalog(value) {
   const files = [
     [value.manifest.url, "release.json"],
     [value.signature?.url, "release.json.sig"],
-    ...platforms.map((platform) => [value.runtime[platform]?.url, `oc-runtime-${value.version}-${platform}.tar.gz`]),
+    ...platforms.map((platform) => [value.runtime[platform]?.url, `oc-runtime-${value.version}-${platform}.tar.xz`]),
   ];
   for (const [url, filename] of files) {
     if (url !== `${base}${filename}`) throw new Error("Linux files must use the immutable official publication");
