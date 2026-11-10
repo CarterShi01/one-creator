@@ -66,9 +66,16 @@
       "review_journeys": ["J03"]
     },
     {
-      "id": "scheduled-work",
-      "title": "公共 Provider 自动化观察与无接入边界",
-      "paths": ["oc_app/modules/schedule/**", "oc_app/capabilities/schedule/**", "hermes/api/schedule_client.py", "frontend/workspace/src/query/views/cron.ts", "frontend/web/src/surfaces/agent/automation-surface.tsx"],
+      "id": "agent-task-dispatch",
+      "title": "Agent 领任务与 Founder 租约控制",
+      "paths": ["oc_app/modules/work/application/leases.py", "oc_app/capabilities/work/claim.py", "frontend/workspace/src/query/views/dispatch.ts", "frontend/workspace/src/surfaces/space/lease-panel.tsx"],
+      "journeys": ["J16"],
+      "review_journeys": []
+    },
+    {
+      "id": "agent-automation-records",
+      "title": "Agent 自动化记录与无接入边界",
+      "paths": ["oc_app/modules/resident/**", "frontend/workspace/src/query/views/agent-center.ts", "frontend/web/src/surfaces/agent/automation-surface.tsx"],
       "journeys": ["J15"],
       "review_journeys": []
     },
@@ -288,7 +295,21 @@
         { "id": "C143", "title": "no native pause or resume authority is offered", "state": "covered" },
         { "id": "C144", "title": "reload preserves empty Provider state without scheduler writes", "state": "covered" }
       ],
-      "paths": ["oc_app/modules/schedule/**", "oc_app/capabilities/schedule/**", "hermes/api/schedule_client.py", "frontend/workspace/src/query/views/cron.ts", "frontend/web/src/surfaces/agent/automation-surface.tsx"]
+      "paths": ["oc_app/modules/resident/**", "frontend/workspace/src/query/views/agent-center.ts", "frontend/web/src/surfaces/agent/automation-surface.tsx"]
+    },
+    {
+      "id": "J16",
+      "area": "work",
+      "title": "Founder answers and controls a held Agent Task lease",
+      "risk": "critical",
+      "modes": ["contract"],
+      "evidence": "contract",
+      "spec": "frontend/web/e2e-system/journeys/work/agent-lease-control.spec.ts",
+      "cases": [
+        { "id": "C150", "title": "waiting Agent question and holder are visible", "state": "covered" },
+        { "id": "C151", "title": "answer, steer, pause, resume and stop reconcile with Work authority", "state": "covered" }
+      ],
+      "paths": ["oc_app/modules/work/application/leases.py", "oc_app/capabilities/work/claim.py", "frontend/workspace/src/query/views/dispatch.ts", "frontend/workspace/src/surfaces/space/lease-panel.tsx"]
     }
   ]
 }

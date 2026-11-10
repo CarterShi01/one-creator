@@ -99,7 +99,9 @@ export function LeasePanel({ project, task }: { readonly project: string; readon
         {lease.control.desired === "pause" ? <p className="oc-m5-lease-note">已要求暂停{lease.control.pause_reason ? `：${lease.control.pause_reason}` : ""}</p> : null}
         {lease.control.note ? <p className="oc-m5-lease-note">当前方向：{lease.control.note}</p> : null}
         {lease.control.revision > 0 ? <small>{lease.control_delivered ? "Agent 已收到最新指令。" : "最新指令会在 Agent 下一次调用 OC 时送达。"}</small> : null}
-        <QuestionBox key={lease.question?.id ?? "none"} lease={lease} busy={busy} onAnswer={(text, questionId) => answer.mutate({ text, questionId })} />
+        {lease.state === "waiting_human"
+          ? <QuestionBox key={lease.question?.id ?? "none"} lease={lease} busy={busy} onAnswer={(text, questionId) => answer.mutate({ text, questionId })} />
+          : null}
         <LeaseControls lease={lease} busy={busy} onControl={(action, note) => control.mutate({ action, ...(note ? { note } : {}) })} />
       </> : <p className="oc-m5-lease-empty">尚未被任何 Agent 领取。{task.execution.mode === "automatic"
         ? (task.status === "done" || task.status === "archived" ? "" : "Task 就绪后，服务这个项目的 Agent 会来领取。")
