@@ -409,13 +409,21 @@ def protect_product(output: Path, arguments: argparse.Namespace, archive: Path, 
 def precompile(output: Path, *, product: bool) -> None:
     """Ship bytecode so a first start does not compile the whole closure."""
     if sys.version_info[:2] != (3, 12):
-        print("! host Python is not 3.12; skipping bytecode precompilation", flush=True)
-        return
+        raise BuildError("Python 3.12 is required to precompile a release bundle")
+    standard_library = (output / "python" / "Lib" if (output / "python" / "Lib").is_dir()
+                        else output / "python" / "lib" / "python3.12")
+    if not standard_library.is_dir():
+        raise BuildError("the bundled Python 3.12 standard library is missing")
     # A protected product has no Python source left to compile.
-    for tree in (("product", "facade") if product else ()) + ("envs/core",):
+    trees = ([output / name for name in ("product", "facade")] if product else [])
+    trees.extend((output / "envs" / "core", standard_library))
+    for tree in trees:
         # One worker: a process pool was killed for memory on small build machines.
-        compileall.compile_dir(str(output / tree), quiet=1, workers=1,
-                               invalidation_mode=compileall.py_compile.PycInvalidationMode.UNCHECKED_HASH)
+        ok = compileall.compile_dir(
+            str(tree), quiet=1, workers=1,
+            invalidation_mode=compileall.py_compile.PycInvalidationMode.UNCHECKED_HASH)
+        if not ok:
+            raise BuildError(f"could not precompile every Python file under {tree.relative_to(output)}")
 
 
 def build(arguments: argparse.Namespace) -> dict:

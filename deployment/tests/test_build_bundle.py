@@ -94,5 +94,41 @@ class TrimPythonTest(unittest.TestCase):
         self.assertIsNone(build_bundle._macho_dylib_names(executable))
 
 
+@unittest.skipUnless(build_bundle.sys.version_info[:2] == (3, 12), "bytecode must be made by Python 3.12")
+class PrecompileTest(unittest.TestCase):
+    def setUp(self) -> None:
+        self.temporary = tempfile.TemporaryDirectory()
+        self.bundle = Path(self.temporary.name) / "bundle"
+        for name in ("python/lib/python3.12/stdlib.py", "envs/core/dependency.py",
+                     "product/application.py", "facade/desktop/runtime.py"):
+            _file(self.bundle / name, b"VALUE = 1\n")
+
+    def tearDown(self) -> None:
+        self.temporary.cleanup()
+
+    def test_standard_library_dependencies_and_source_product_are_compiled(self) -> None:
+        build_bundle.precompile(self.bundle, product=True)
+        for name in ("python/lib/python3.12/__pycache__/stdlib.cpython-312.pyc",
+                     "envs/core/__pycache__/dependency.cpython-312.pyc",
+                     "product/__pycache__/application.cpython-312.pyc",
+                     "facade/desktop/__pycache__/runtime.cpython-312.pyc"):
+            self.assertTrue((self.bundle / name).is_file(), name)
+
+    def test_protected_product_is_not_compiled_but_runtime_is(self) -> None:
+        build_bundle.precompile(self.bundle, product=False)
+        self.assertFalse((self.bundle / "product/__pycache__").exists())
+        self.assertTrue((self.bundle / "python/lib/python3.12/__pycache__/stdlib.cpython-312.pyc").is_file())
+
+    def test_wrong_host_python_is_a_release_build_error(self) -> None:
+        with mock.patch.object(build_bundle.sys, "version_info", (3, 11)):
+            with self.assertRaisesRegex(build_bundle.BuildError, "Python 3.12"):
+                build_bundle.precompile(self.bundle, product=False)
+
+    def test_a_compile_error_fails_the_build(self) -> None:
+        _file(self.bundle / "envs/core/broken.py", b"not valid python !!!\n")
+        with self.assertRaisesRegex(build_bundle.BuildError, "could not precompile"):
+            build_bundle.precompile(self.bundle, product=False)
+
+
 if __name__ == "__main__":
     unittest.main()
