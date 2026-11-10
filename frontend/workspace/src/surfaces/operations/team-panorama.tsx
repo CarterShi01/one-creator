@@ -16,13 +16,13 @@ function TeamStatsStrip({ page, model, managed }: { readonly page: SpacePage; re
   const portal = page.team.portal!;
   const divisions = managed ? new Set(model.nodes.flatMap((node) => node.portalRole?.division ? [node.portalRole.division] : [])).size : page.team.divisions.length;
   const items = [
-    ["ROLES", model.counts.roles, `${divisions} divisions`],
-    ["SKILLS", model.counts.uniqueSkills, `${model.counts.skillInstances} bindings`],
-    ["MCP", model.counts.uniqueMcp, `${model.counts.mcpInstances} bindings`],
-    ["TOOLS", model.counts.uniqueTools, `${model.counts.toolInstances} bindings`],
-    ["ATTENTION", (portal.stats.pending_drafts ?? portal.drafts?.length ?? 0) + portal.health.length, `${portal.stats.pending_drafts ?? portal.drafts?.length ?? 0} drafts · ${portal.health.length} health${managed ? " · 独立治理读取" : ""}`],
+    ["Role", model.counts.roles, `${divisions} 个分组`],
+    ["Skill", model.counts.uniqueSkills, `${model.counts.skillInstances} 次引用`],
+    ["MCP", model.counts.uniqueMcp, `${model.counts.mcpInstances} 次引用`],
+    ["Tool", model.counts.uniqueTools, `${model.counts.toolInstances} 次引用`],
+    ["待处理", (portal.stats.pending_drafts ?? portal.drafts?.length ?? 0) + portal.health.length, `${portal.stats.pending_drafts ?? portal.drafts?.length ?? 0} 个草案 · ${portal.health.length} 项体检${managed ? " · 独立治理读取" : ""}`],
   ] as const;
-  return <section className="oc-m8-team-stats" aria-label="团队能力读数">{items.map(([label, value, note]) => <div key={label} data-tone={label === "ATTENTION" && value > 0 ? "attention" : undefined}><span>{label}</span><strong>{value}</strong><small title={note}>{note}</small></div>)}</section>;
+  return <section className="oc-m8-team-stats" aria-label="团队能力读数">{items.map(([label, value, note]) => <div key={label} data-tone={label === "待处理" && value > 0 ? "attention" : undefined}><span>{label}</span><strong>{value}</strong><small title={note}>{note}</small></div>)}</section>;
 }
 
 function pathTo(model: TeamGraphModel, id: string): TeamGraphNode[] {
@@ -81,7 +81,7 @@ function TeamRoleDirectory({ model, visibleIds, selectedId, query, onSelect }: {
   };
   append(model.rootId, 0);
   return <section className="oc-m8-team-directory">
-    <header><span>TEAM / ROLE</span><strong>{model.counts.roles} Roles</strong></header>
+    <header><strong>{model.counts.roles} Roles</strong></header>
     <nav aria-label="Role 路径">{selectedPath.map((node, index) => <button type="button" key={node.id} aria-current={node.id === selectedId || undefined} onClick={() => onSelect(node.id)}>{index ? "/ " : ""}{node.label}</button>)}</nav>
     <AccessibleTree rows={rows} label="Team Role 目录" onSelect={onSelect} onToggle={(id, expanded) => setExpanded(`team-role:${id}`, expanded)} />
   </section>;
@@ -162,12 +162,12 @@ export function TeamPanorama({ page, route, onNavigate }: { readonly page: Space
     replacePatch({ team_view: null, team_item: null });
   }, [invalidManagedSelection, route.params.team_item, route.params.team_view, selected?.kind]);
 
-  if (roleMap.isPending) return <section className="oc-m8-state" aria-busy="true"><span>TEAM DIRECTORY</span><h1>正在读取 Team Role 目录</h1></section>;
-  if (roleMap.isError) return <section className="oc-m8-state" role="alert"><span>ROLE MAP</span><h1>Team Role 目录不可达</h1><p>{errorText(roleMap.error)}</p><button type="button" onClick={() => void roleMap.refetch()}>重试</button></section>;
+  if (roleMap.isPending) return <section className="oc-m8-state" aria-busy="true"><h1>正在读取 Team Role 目录</h1></section>;
+  if (roleMap.isError) return <section className="oc-m8-state" role="alert"><h1>Team Role 目录不可达</h1><p>{errorText(roleMap.error)}</p><button type="button" onClick={() => void roleMap.refetch()}>重试</button></section>;
   if (invalidManagedSelection) {
-    return <section className="oc-m8-state" role="alert"><span>ACCEPTED VERSION REFUSED</span><h1>所选引用不属于当前授权 generation</h1><p>旧 pin 不会被名称或静态 ref 替换；请明确选择当前版本。</p><button type="button" onClick={() => onNavigate(currentPatch({ team_node: null, team_item: null, team_view: null }))}>读取当前授权目录</button></section>;
+    return <section className="oc-m8-state" role="alert"><h1>所选引用不属于当前授权 generation</h1><p>旧 pin 不会被名称或静态 ref 替换；请明确选择当前版本。</p><button type="button" onClick={() => onNavigate(currentPatch({ team_node: null, team_item: null, team_view: null }))}>读取当前授权目录</button></section>;
   }
-  if (!model || !projection || !selected) return <section className="oc-m8-state" role="alert"><span>TEAM ROOT</span><h1>当前授权目录中没有 Team 子树</h1><p>不会用其他运行根或静态目录伪造成团队关系。</p></section>;
+  if (!model || !projection || !selected) return <section className="oc-m8-state" role="alert"><h1>当前授权目录中没有 Team 子树</h1><p>不会用其他运行根或静态目录伪造成团队关系。</p></section>;
 
   const value = counts(selected);
   const sectionItems = [

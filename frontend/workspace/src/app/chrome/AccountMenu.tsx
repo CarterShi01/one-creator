@@ -24,7 +24,7 @@ export function AccountMenu({
   readonly placement?: "below" | "above";
   readonly displayName?: string;
 }) {
-  const label = displayName?.trim() || email.trim() || "Account";
+  const label = displayName?.trim() || email.trim() || "账户";
   const initial = label.trim().slice(0, 1).toUpperCase() || "A";
   const [open, setOpen] = useState(false);
   const root = useRef<HTMLDivElement>(null);
@@ -49,18 +49,18 @@ export function AccountMenu({
     };
   }, [open, placement]);
   return <div ref={root} className="oc-account-menu" data-open={open || undefined} data-placement={placement}>
-    <button className="oc-account-menu__trigger" type="button" aria-label={`${email || label} account menu`} aria-expanded={open} aria-controls={popoverId} onClick={() => setOpen((value) => !value)}>
+    <button className="oc-account-menu__trigger" type="button" aria-expanded={open} aria-controls={popoverId} onClick={() => setOpen((value) => !value)}>
       <b aria-hidden="true">{initial}</b>
-      <span><strong>{label}</strong><small>Account</small></span>
+      <span><strong>{label}</strong>{email && email !== label ? <small>{email}</small> : null}<em className="oc-visually-hidden"> 账户菜单</em></span>
       <i aria-hidden="true">⌄</i>
     </button>
     {open ? <div className="oc-account-menu__popover" id={popoverId}>
-      <header><span>Signed in as</span><strong>{email || label}</strong></header>
+      <header><span>当前账户</span><strong>{email || label}</strong></header>
       {onManage && managementLabel ? <button type="button" onClick={() => { setOpen(false); onManage(); }}>{managementLabel}</button>
         : managementHref && managementLabel ? <a href={managementHref}>{managementLabel}</a> : null}
-      {productSiteHref ? <a href={productSiteHref}>Product site</a> : null}
-      <a href={handbookHref}>Help &amp; docs</a>
-      <button type="button" onClick={onLogout}>Sign out</button>
+      {productSiteHref ? <a href={productSiteHref}>官网</a> : null}
+      <a href={handbookHref}>帮助与文档</a>
+      <button type="button" onClick={onLogout}>退出登录</button>
     </div> : null}
   </div>;
 }

@@ -137,7 +137,7 @@ test("Project overview uses the workspace width and keeps directory facts in the
 test("Project navigation keeps the directory and page chrome while only the content canvas reloads", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 1000 });
   await page.goto("/cockpit?v=projects");
-  await expect(page.getByRole("heading", { level: 1, name: "项目就是目录" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "选择一个项目" })).toBeVisible();
 
   let releaseEntry!: () => void;
   const entryReady = new Promise<void>((resolve) => { releaseEntry = resolve; });
@@ -446,5 +446,5 @@ test("desktop business tree scrolls independently while the OC version stays fix
   const [navigationBox, versionBox] = await Promise.all([navigation.boundingBox(), page.locator(".oc-application-navigation__version").boundingBox()]);
   expect(navigationBox).not.toBeNull(); expect(versionBox).not.toBeNull();
   expect(Math.round(versionBox!.y + versionBox!.height)).toBe(Math.round(navigationBox!.y + navigationBox!.height));
-  await expect(page.getByText("v2.3.0", { exact: true })).toBeVisible();
+  await expect(page.getByText("版本 v2.3.0", { exact: true })).toBeVisible();
 });

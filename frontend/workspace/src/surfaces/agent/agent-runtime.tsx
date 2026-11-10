@@ -22,8 +22,8 @@ export function AgentRuntimeSurface({ navigation, onNavigate }: {
   readonly onNavigate: (href: string) => void;
 }) {
   const dispatch = useQuery(agentQueries.dispatch());
-  if (dispatch.isPending) return <section className="oc-agent-state" aria-busy="true"><span>AGENT RUNTIME</span><h1>正在读取 Agent 运行情况</h1></section>;
-  if (dispatch.isError) return <section className="oc-agent-state" role="alert"><span>SOURCE FAILURE</span><h1>Agent 运行情况暂不可达</h1><p>{dispatch.error instanceof Error ? dispatch.error.message : "读取失败"}</p><button type="button" onClick={() => void dispatch.refetch()}>重新读取</button></section>;
+  if (dispatch.isPending) return <section className="oc-agent-state" aria-busy="true"><h1>正在读取 Agent 运行情况</h1></section>;
+  if (dispatch.isError) return <section className="oc-agent-state" role="alert"><h1>Agent 运行情况暂不可达</h1><p>{dispatch.error instanceof Error ? dispatch.error.message : "读取失败"}</p><button type="button" onClick={() => void dispatch.refetch()}>重新读取</button></section>;
   const page = dispatch.data;
   const held = [...page.held].sort(byUrgency);
   const byAgent = new Map<string, Lease[]>();
@@ -47,7 +47,7 @@ export function AgentRuntimeSurface({ navigation, onNavigate }: {
       {page.paused ? <aside className="oc-agent-warning" role="status"><strong>派发已全部暂停</strong><p>Agent 不会领到新的 Task；已领取的 Task 继续进行。</p></aside> : null}
       {page.agents.length ? <section className="oc-agent-cards" aria-label="Agent 运行情况">{page.agents.map(row)}</section>
         : <section className="oc-agent-empty"><h2>尚未接入 Agent</h2><p>接入的 Agent 会在登记后出现在这里，并显示它正在做的 Task。</p></section>}
-      {others.length ? <section className="oc-dispatch-group" aria-labelledby="agent-runtime-others"><header><span>OTHER HOLDERS</span><h2 id="agent-runtime-others">其他持有者</h2><small>{others.length} 个 Task</small></header>
+      {others.length ? <section className="oc-dispatch-group" aria-labelledby="agent-runtime-others"><header><h2 id="agent-runtime-others">其他持有者</h2><small>{others.length} 个 Task</small></header>
         <div className="oc-dispatch-leases">{others.map((lease) => <HeldLease key={lease.lease_id} lease={lease} onNavigate={onNavigate} />)}</div></section> : null}
     </main>}
     detail={null}

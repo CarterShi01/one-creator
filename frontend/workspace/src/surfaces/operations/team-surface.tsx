@@ -24,10 +24,10 @@ export function M8TeamSurface({ surfaceId, route, onNavigate }: TeamSurfaceProps
   const query = isObject && !isCapability ? objectPage : page;
   const capabilityPending = isObject && isCapability && roleMap.isPending;
   const capabilityError = isObject && isCapability && roleMap.isError;
-  if (query.isPending || capabilityPending) return <section className="oc-m8-state" aria-busy="true"><span>TEAM COMPOSITION</span><h1>正在组合团队工作面</h1></section>;
-  if (query.isError || capabilityError) return <section className="oc-m8-state" role="alert"><span>TEAM FAILURE</span><h1>团队工作面没有载入</h1><p>{errorText(query.error ?? roleMap.error)}</p><button type="button" onClick={() => { void query.refetch(); if (isCapability) void roleMap.refetch(); }}>重新读取</button></section>;
+  if (query.isPending || capabilityPending) return <section className="oc-m8-state" aria-busy="true"><h1>正在组合团队工作面</h1></section>;
+  if (query.isError || capabilityError) return <section className="oc-m8-state" role="alert"><h1>团队工作面没有载入</h1><p>{errorText(query.error ?? roleMap.error)}</p><button type="button" onClick={() => { void query.refetch(); if (isCapability) void roleMap.refetch(); }}>重新读取</button></section>;
   if (!query.data!.team.portal) return <TeamUnavailable onRetry={() => void query.refetch()} />;
-  if (isObject && isCapability && roleMap.data) return <section className="oc-m8-state" role="alert"><span>ACCEPTED REFERENCE REQUIRED</span><h1>旧名称链接不选择 managed 节点</h1><p>请从当前授权 Team 目录选择准确 node / generation ref；不会回退静态 Role Map。</p><button type="button" onClick={() => onNavigate("/cockpit?v=team")}>打开当前 Team</button></section>;
+  if (isObject && isCapability && roleMap.data) return <section className="oc-m8-state" role="alert"><h1>旧名称链接不选择 managed 节点</h1><p>请从当前授权 Team 目录选择准确 node / generation ref；不会回退静态 Role Map。</p><button type="button" onClick={() => onNavigate("/cockpit?v=team")}>打开当前 Team</button></section>;
   if (isObject) return <TeamObject page={query.data!} route={route} onNavigate={onNavigate} />;
   if (surfaceId === "team.build") return <BuildLens page={page.data!} taskId={route.params.team_task ?? ""} onNavigate={onNavigate} />;
   if (surfaceId === "team.governance") return <ReviewLens page={page.data!} onNavigate={onNavigate} />;

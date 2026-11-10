@@ -155,7 +155,7 @@ function HistoryPanel({ path, isFile, current, onNavigate, onRestored }: {
   const entries = history.data?.pages.flatMap((page) => page.entries) ?? [];
   const toggle = (id: string, mode: "view" | "diff") => setOpen(open?.id === id && open.mode === mode ? null : { id, mode });
   return <section className="oc-files-history" aria-labelledby="files-history-title">
-    <header><span>HISTORY</span><h2 id="files-history-title">变更记录</h2><small>{path || "整个空间"}</small></header>
+    <header><h2 id="files-history-title">变更记录</h2><small>{path || "整个空间"}</small></header>
     {confirm ? <section className="oc-files-dialog" role="alertdialog" aria-modal="true" aria-label="确认恢复">
       <strong>把 {confirm.path} 恢复到 {instantLabel(confirm.at)} 的版本？</strong>
       <p>恢复会作为一次新的写入记录下来，当前内容仍保留在变更记录里。</p>
@@ -193,7 +193,7 @@ function ImportDialog({ preview, receipt, busy, error, onConfirm, onClose }: {
 }) {
   const refused = [...preview.projects.refused.map((row) => ({ ...row, area: "项目" })), ...preview.team.refused.map((row) => ({ ...row, area: "团队" }))];
   return <div className="oc-files-dialog-backdrop"><section className="oc-files-dialog" role="dialog" aria-modal="true" aria-labelledby="files-import-title">
-    <header><span>IMPORT PREVIEW</span><h2 id="files-import-title">{receipt ? "导入完成" : "导入预览"}</h2></header>
+    <header><h2 id="files-import-title">{receipt ? "导入完成" : "导入预览"}</h2></header>
     {receipt ? <dl className="oc-files-counts">
       <div><dt>新建项目</dt><dd>{receipt.projects.created}</dd></div>
       <div><dt>写入文件</dt><dd>{receipt.projects.files_written}</dd></div>
@@ -297,8 +297,8 @@ export function FilesSurface({ route, onNavigate }: { readonly route: RouteSnaps
     return out;
   }, [branches, expanded, expandedDirs, localPath, path]);
 
-  if (root.isPending) return <section className="oc-m6-system-state" role="status"><span>READING AUTHORITY</span><h1>正在读取空间</h1><p>不会用上次的结果填补当前未知。</p></section>;
-  if (root.isError) return <section className="oc-m6-system-state" role="alert"><span>SOURCE FAILURE</span><h1>空间文件没有到达</h1><p>{textError(root.error)}</p><button type="button" onClick={() => void root.refetch()}>重新读取</button></section>;
+  if (root.isPending) return <section className="oc-m6-system-state" role="status"><h1>正在读取空间</h1><p>不会用上次的结果填补当前未知。</p></section>;
+  if (root.isError) return <section className="oc-m6-system-state" role="alert"><h1>空间文件没有到达</h1><p>{textError(root.error)}</p><button type="button" onClick={() => void root.refetch()}>重新读取</button></section>;
 
   const hint = readOnlyHint(path);
   const missing = Boolean(path) && parentListing.isSuccess && !selectedEntry && listing.isError;

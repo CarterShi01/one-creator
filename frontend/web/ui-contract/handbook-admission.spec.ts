@@ -13,14 +13,14 @@ function admitted(id: string, permissions: readonly string[] = []) {
 
 test("the global handbook entry follows the current product surface", async ({ page }) => {
   await page.route("**/v1/me", (route) => route.fulfill({ json: admitted("founder", ["account.manage"]) }));
-  // The handbook entry lives in the Account menu ("Help & docs") since the unified identity chrome.
+  // The handbook entry lives in the Account menu ("帮助与文档") since the unified identity chrome.
   await page.goto("/");
-  await page.getByRole("button", { name: /account menu/ }).click();
-  await expect(page.getByRole("link", { name: "Help & docs" })).toHaveAttribute("href", "/handbook/06-daily-loop.html");
+  await page.getByRole("button", { name: /账户菜单/ }).click();
+  await expect(page.getByRole("link", { name: "帮助与文档" })).toHaveAttribute("href", "/handbook/06-daily-loop.html");
 
   await page.goto("/?v=onboarding&connection_view=members");
-  await page.getByRole("button", { name: /account menu/ }).click();
-  await expect(page.getByRole("link", { name: "Help & docs" })).toHaveAttribute("href", "/handbook/14-owner-administration.html");
+  await page.getByRole("button", { name: /账户菜单/ }).click();
+  await expect(page.getByRole("link", { name: "帮助与文档" })).toHaveAttribute("href", "/handbook/14-owner-administration.html");
 });
 
 test("admission delegates authentication and recovery to WorkOS", async ({ page }) => {

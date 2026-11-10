@@ -70,9 +70,10 @@ export function ContextTrace({ segments, label = "当前位置" }: { readonly se
 }
 
 export function IdentityBand({
-  eyebrow, title, meta, actions,
+  title, meta, actions,
 }: {
-  readonly eyebrow: string;
+  /** Kept for callers; a page is named by its title, not by an English section label above it. */
+  readonly eyebrow?: string;
   readonly title: string;
   readonly meta?: ReactNode;
   readonly actions?: ReactNode;
@@ -80,7 +81,6 @@ export function IdentityBand({
   return (
     <header className="oc-identity-band">
       <div className="oc-identity-band__identity">
-        <p>{eyebrow}</p>
         <h1 tabIndex={-1} data-restoration-key="surface-title">{title}</h1>
         {meta ? <div className="oc-identity-band__meta">{meta}</div> : null}
       </div>
@@ -90,11 +90,32 @@ export function IdentityBand({
 }
 
 export interface EvidenceItem { readonly label: string; readonly value: ReactNode; }
+
+const cjk = /[\u3400-\u9fff]/;
+function freshnessLabel(instant: string): string {
+  const at = new Date(instant);
+  if (Number.isNaN(at.getTime())) return instant;
+  const sameYear = at.getFullYear() === new Date().getFullYear();
+  return new Intl.DateTimeFormat("zh-CN", {
+    ...(sameYear ? {} : { year: "numeric" }), month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit", hour12: false,
+  }).format(at);
+}
+
+/**
+ * The quiet line under a page: the facts a person reads (plain-language labels) and when the
+ * page was last read. Provenance written for engineers stays one click away under "数据来源".
+ */
 export function EvidenceFooter({ items, observedAt }: { readonly items: readonly EvidenceItem[]; readonly observedAt?: string }) {
+  const facts = items.filter((item) => cjk.test(item.label));
+  const provenance = items.filter((item) => !cjk.test(item.label));
   return (
     <footer className="oc-evidence-footer" aria-label="依据与新鲜度">
-      <dl>{items.map((item) => <div key={item.label}><dt>{item.label}</dt><dd>{item.value}</dd></div>)}</dl>
-      {observedAt ? <time dateTime={observedAt}>观测于 {observedAt}</time> : null}
+      {facts.length ? <dl>{facts.map((item) => <div key={item.label}><dt>{item.label}</dt><dd>{item.value}</dd></div>)}</dl> : null}
+      {provenance.length ? <details className="oc-evidence-footer__provenance">
+        <summary>数据来源</summary>
+        <dl>{provenance.map((item) => <div key={item.label}><dt>{item.label}</dt><dd>{item.value}</dd></div>)}</dl>
+      </details> : null}
+      {observedAt ? <time dateTime={observedAt} title={observedAt}>更新于 {freshnessLabel(observedAt)}</time> : null}
     </footer>
   );
 }
@@ -134,7 +155,7 @@ export function AccessibleIndex({
 export function UnsupportedSurfaceHandoff({ title, reason }: { readonly title: string; readonly reason: string }) {
   return (
     <section className="oc-unsupported-handoff" aria-labelledby="unsupported-title">
-      <p>Next 尚未接管</p>
+      <p>暂不可用</p>
       <h1 id="unsupported-title" tabIndex={-1} data-restoration-key="surface-title">{title}</h1>
       <span>{reason}</span>
     </section>

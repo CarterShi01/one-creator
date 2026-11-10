@@ -21,9 +21,9 @@ test.beforeEach(async ({ page }) => {
 
 test("Workspace keeps browser use and links Account settings to the official website", async ({ page }) => {
   await page.goto("/cockpit");
-  await expect(page.getByRole("link", { name: "ContextOctopus Workspace home" })).toHaveAttribute("href", "/cockpit");
-  await page.getByRole("button", { name: /builder@example.com account menu/ }).click();
-  await expect(page.getByRole("link", { name: "Account & settings", exact: true })).toHaveAttribute("href", "https://contextoctopus.example/account");
+  await expect(page.getByRole("link", { name: "ContextOctopus 首页" })).toHaveAttribute("href", "/cockpit");
+  await page.getByRole("button", { name: /builder@example.com.*账户菜单/ }).click();
+  await expect(page.getByRole("link", { name: "账户与设置", exact: true })).toHaveAttribute("href", "https://contextoctopus.example/account");
 });
 
 test("legacy Account entry paths hand off to the official website and preserve intent", async ({ page }) => {
@@ -45,7 +45,7 @@ test("M6 shell lists 消息 · Agent · 项目 · 团队 · 工作 · 系统", a
   expect(await global.locator(".oc-application-navigation__sections").first().getByRole("link").allTextContents()).toEqual(["接入与权限", "信息集成", "健康", "基础设施", "文件", "架构"]);
   await global.getByRole("link", { name: "项目", exact: true }).click();
   await expect(page).toHaveURL(/\?v=projects$/);
-  await expect(page.getByRole("heading", { level: 1, name: "项目就是目录" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "选择一个项目" })).toBeVisible();
   await global.getByRole("button", { name: "展开工作" }).click();
   expect(await global.locator("li", { has: page.getByRole("link", { name: "工作", exact: true }) }).locator(".oc-application-navigation__sections a").allTextContents()).toEqual(["看板", "依赖图", "任务派发"]);
   await page.goBack();
@@ -147,9 +147,9 @@ test("M6 mobile notification enrollment is user-triggered and revocable per devi
   await page.goto("/");
   await expect(page.getByRole("heading", { name: "关键事项通知" })).toBeVisible();
   expect(await page.evaluate(() => Boolean((window as typeof window & { __pushSubscribed?: boolean }).__pushSubscribed))).toBe(false);
-  await page.getByRole("button", { name: "在这台 iPhone 开启通知" }).click();
+  await page.getByRole("button", { name: "开启通知", exact: true }).click();
   await expect(page.getByText("这台设备已连接关键事项通知。")).toBeVisible();
-  await expect(page.getByLabel("手机通知").getByText("已连接", { exact: true })).toBeVisible();
+  await expect(page.getByLabel("手机通知").getByText("已开启", { exact: true })).toBeVisible();
   expect(await page.evaluate(() => Boolean((window as typeof window & { __pushPermissionRequested?: boolean }).__pushPermissionRequested))).toBe(true);
   expect(await page.evaluate(() => Boolean((window as typeof window & { __pushSubscribed?: boolean }).__pushSubscribed))).toBe(true);
   await page.getByRole("button", { name: "发送测试通知" }).click();
@@ -308,7 +308,7 @@ test("M6 Messages separates external information and records Message disposition
   await page.getByRole("button", { name: /决定是否调整动态规划训练配比/ }).click();
   await expect(page).toHaveURL(/msg=msg_0123456789abcdef01234567/);
   await page.getByRole("button", { name: "标记已读" }).click();
-  await expect(page.getByText("READ", { exact: true })).toBeVisible();
+  await expect(page.getByText("已读", { exact: true })).toBeVisible();
   await page.getByRole("navigation", { name: "消息视角" }).getByRole("link", { name: /状态更新/ }).click();
   await expect(page.getByText("当前筛选下没有待处理事项。")).toBeVisible();
 });
@@ -921,7 +921,7 @@ test("M5 intent index keeps a 1000-node authority graph responsive", async ({ pa
 test("M4 mobile shell opens a focused business navigator", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/cockpit?v=projects");
-  await expect(page.getByRole("heading", { level: 1, name: "项目就是目录" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "选择一个项目" })).toBeVisible();
   await page.getByRole("button", { name: "展开业务导航" }).click();
   const dialog = page.getByRole("dialog", { name: "业务导航" });
   await expect(dialog).toBeVisible();
@@ -939,10 +939,9 @@ test("Mobile Next primary controls keep 44px touch targets", async ({ page }) =>
   const targets = [
     page.getByRole("link", { name: "ContextOctopus 移动工作台首页" }),
     page.getByRole("button", { name: "退出" }),
-    page.getByRole("button", { name: "在这台 iPhone 开启通知" }),
-    page.getByRole("button", { name: "去聊天" }),
+    page.getByRole("button", { name: "标记已读" }),
     page.getByRole("button", { name: "两小时后提醒" }),
-    ...await page.getByRole("navigation", { name: "Mobile Next 导航" }).getByRole("link").all(),
+    ...await page.getByRole("navigation", { name: "主要导航" }).getByRole("link").all(),
   ];
   for (const target of targets) await expectTouchTarget(target);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);

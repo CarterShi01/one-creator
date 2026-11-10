@@ -26,6 +26,8 @@ for (const presentation of [
     await page.goto(presentation.path, { waitUntil: "domcontentloaded" });
     await expect(page.getByText("决定是否调整动态规划训练配比").first()).toBeVisible();
     await expect(page.getByLabel("手机通知")).toBeVisible();
-    await expect(page.getByRole("button", { name: "在这台 iPhone 开启通知" })).toBeVisible();
+    // The fixture server has no Web Push key: say so plainly and offer no dead button.
+    await expect(page.getByLabel("手机通知")).toContainText("这个 OC 还没有启用手机通知");
+    await expect(page.getByLabel("手机通知").getByRole("button")).toHaveCount(0);
   });
 }

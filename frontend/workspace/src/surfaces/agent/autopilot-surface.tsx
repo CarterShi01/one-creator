@@ -41,7 +41,7 @@ function AddMachine({ known, onClose }: { readonly known: ReadonlySet<string>; r
   const command = registration.data ? autopilotInstallCommand(setup.data, registration.data.token) : null;
   const joined = (dispatch.data?.machines ?? []).filter((machine) => machine.online && !known.has(machine.machine));
   return <section className="oc-dispatch-group" aria-labelledby="autopilot-add-title">
-    <header><span>ADD MACHINE</span><h2 id="autopilot-add-title">添加一台机器</h2><button type="button" onClick={onClose}>关闭</button></header>
+    <header><h2 id="autopilot-add-title">添加一台机器</h2><button type="button" onClick={onClose}>关闭</button></header>
     <ol className="oc-autopilot-steps">
       <li>在要自动干活的机器上准备好 Agent：安装并登录 Claude Code、Codex 或其他支持的 Agent。需要 Linux 或 macOS、Python 3.12+。</li>
       <li>生成安装命令（含一次性安装码，1 小时内有效，只能用一次）：
@@ -85,7 +85,7 @@ export function AutopilotSurface({ navigation, onNavigate }: {
       {adding ? <AddMachine known={new Set(machines.map((machine) => machine.machine))} onClose={() => setAdding(false)} /> : null}
       {remove.isError ? <p className="oc-dispatch-error" role="alert">{remove.error instanceof Error ? remove.error.message : "移除失败"}</p> : null}
       <section className="oc-dispatch-group" aria-labelledby="autopilot-machines-title">
-        <header><span>MACHINES</span><h2 id="autopilot-machines-title">机器</h2><small>{machines.length} 台</small></header>
+        <header><h2 id="autopilot-machines-title">机器</h2><small>{machines.length} 台</small></header>
         {dispatch.isPending ? <p>正在读取机器…</p>
           : machines.length ? <div className="oc-dispatch-projects">{machines.map((machine) => <MachineCard key={machine.machine} machine={machine} labels={labels} busy={remove.isPending} onRemove={(item) => remove.mutate(item)} onNavigate={onNavigate} />)}</div>
           : <p>还没有机器。点「添加机器」，在跑 Agent 的机器上运行一条命令即可。</p>}

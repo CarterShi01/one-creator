@@ -28,7 +28,8 @@
 .oc-brand-mark {
   flex: none;
   overflow: visible;
-  color: var(--oc-brand-trace);
+  /* Trace on a light ground, bright Trace on a dark one. */
+  color: var(--oc-color-trace);
 }
 
 .oc-brand-mark__pulse {
@@ -66,7 +67,7 @@ button:focus-visible {
   top: 0.75rem;
   left: 0.75rem;
   padding: 0.65rem 0.9rem;
-  color: white;
+  color: #fff;
   background: var(--oc-graphite);
   transform: translateY(-180%);
 }

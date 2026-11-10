@@ -291,6 +291,11 @@ test("machine link uses one focused OC login and reveals a paste-back code", asy
   await expect(page.getByText("Singapore 2")).toBeVisible();
   await expect(page.getByText("Pi", { exact: true })).toBeVisible();
   await expect(page.getByText("项目", { exact: true })).toHaveCount(0);
+  await expect(page.getByText("ABCD-EFGH", { exact: true })).toBeVisible();
+  // Declining is local: nothing is granted and the request is left to expire.
+  await page.getByRole("button", { name: "不是我发起的" }).click();
+  await expect(page.getByRole("heading", { name: "没有允许这次连接" })).toBeVisible();
+  await page.getByRole("button", { name: "重新查看请求" }).click();
   await page.getByRole("button", { name: "允许连接" }).click();
   await expect(page.getByRole("heading", { name: "复制一次性验证码" })).toBeVisible();
   await expect(page.getByText("JKLM-NPQR-STUV", { exact: true })).toBeVisible();

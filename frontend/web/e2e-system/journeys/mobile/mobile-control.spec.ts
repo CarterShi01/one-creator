@@ -13,8 +13,8 @@ test("J14 手机消息、外部 Agent 与进行中保留通用产品边界", jou
   observeTransport(page, transport);
   try {
     await enter(page, "/m", "消息");
-    const navigation = page.getByRole("navigation", { name: "Mobile Next 导航" });
-    await expect(navigation.getByRole("link")).toHaveText(["收件消息", "能力Agent", "Root进行中"]);
+    const navigation = page.getByRole("navigation", { name: "主要导航" });
+    await expect(navigation.getByRole("link")).toHaveText(["消息", "Agent", "工作"]);
     await checkpoint(page, testInfo, timeline, {
       case_id: "C130", step: "mobile-generic-shell", visible: "手机使用消息、Agent 能力与进行中三个入口。",
       authority: { principal: persona.user, routes: ["/m", "/m/chat", "/m/work"] }, founder_review: "是否不再把产品入口标为专用聊天",

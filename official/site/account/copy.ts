@@ -51,7 +51,7 @@ export const planCopy: Readonly<Record<HomePlanId, Phrase>> = {
 export const componentCopy: Readonly<Record<HomeComponentId, { readonly name: Phrase; readonly about: Phrase }>> = {
   core: {
     name: ["Basics", "基础功能"],
-    about: ["Sign-in, private storage and connecting AI assistants", "登录、私有存储，以及接入 AI 助手"],
+    about: ["Sign-in, private storage and connecting agents", "登录、私有存储，以及接入 Agent"],
   },
   projects: {
     name: ["Projects", "项目"],
@@ -63,6 +63,6 @@ export const componentCopy: Readonly<Record<HomeComponentId, { readonly name: Ph
   },
   expert_teams: {
     name: ["Expert teams", "专家团队"],
-    about: ["Reusable roles and skills for your AI assistants", "可复用的角色和技能，供你的 AI 助手使用"],
+    about: ["Reusable roles and skills for your agents", "可复用的角色和技能，供你的 Agent 使用"],
   },
 };

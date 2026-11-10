@@ -121,9 +121,9 @@ export function M8ArchitectureSurface({ route, onNavigate }: { readonly route: R
   const included = selectedListRow && !windowed.includes(selectedListRow) ? [...windowed, selectedListRow] : windowed;
   useEffect(() => setLimit(250), [surfaceId, needle]);
   useEffect(() => { for (const ref of selectedListRow?.ancestors ?? []) setExpanded(`architecture:${ref}`, true); }, [selectedListRow, setExpanded]);
-  if (query.isPending) return <section className="oc-m8-state" aria-busy="true"><span>ARCHITECTURE AUTHORITY</span><h1>正在读取 Role Map</h1></section>;
-  if (query.isError) return <section className="oc-m8-state" role="alert"><span>ROLE MAP FAILURE</span><h1>架构声明没有载入</h1><p>{query.error instanceof Error ? query.error.message : "读取失败"}</p><button type="button" onClick={() => void query.refetch()}>重新读取</button></section>;
-  if (!surface) return <section className="oc-m8-state" role="alert"><span>ROLE SURFACE</span><h1>服务端没有声明这个命令面</h1></section>;
+  if (query.isPending) return <section className="oc-m8-state" aria-busy="true"><h1>正在读取 Role Map</h1></section>;
+  if (query.isError) return <section className="oc-m8-state" role="alert"><h1>架构声明没有载入</h1><p>{query.error instanceof Error ? query.error.message : "读取失败"}</p><button type="button" onClick={() => void query.refetch()}>重新读取</button></section>;
+  if (!surface) return <section className="oc-m8-state" role="alert"><h1>服务端没有声明这个命令面</h1></section>;
   const hasSelection = Boolean(route.params.role_ref);
   const treeRows: AccessibleTreeRow[] = included.filter((item) => needle || item.ancestors.every((ref) => expandedIds.has(`architecture:${ref}`))).map((item) => {
     const children = catalogChildren(surface.catalog, item.role.ref, { kind: "role" });

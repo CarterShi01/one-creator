@@ -4,7 +4,7 @@ title: "ContextOctopus Visual System"
 status: current
 summary: "One brand language, a plain-language public website with its own signed-in home, a complete client-first frontend, shared Workspace features, and thin native OC chrome."
 canon_ref: interfaces
-last_reconciled: "2026-11-09"
+last_reconciled: "2026-11-10"
 owns: []
 ---
 
@@ -70,8 +70,11 @@ optional docked/temporary context, not a permanent second global sidebar.
 
 ## 2. Product-specific direction
 
-The subject is a durable, private context layer that lets work survive a change
-of Agent. The visual identity therefore combines two ideas:
+The product is a privately deployed context space that all of a person's Agents
+share: every Agent reads and writes the same projects, tasks and decisions, and
+the space runs on the person's own computer or server. The tone on every surface
+is **calm precision** (沉稳精密): light first, dark following the system, restrained
+colour, plain words, one clear action per screen. The visual identity combines two ideas:
 
 1. **Durable field** — cool, quiet neutral surfaces that feel stable and do not
    compete with the work.
@@ -98,11 +101,13 @@ branching Context Trace remains the motif for diagrams and connections.
 | Trace | `#087985` | current path, connection, live context |
 | Trace soft | `#E7F3F4` | selected or connected surface |
 | Trace bright | `#5CC6CF` | the logo and accents on a dark ground |
-| Pulse | `#FF6652` | brand activation point; used sparingly |
+| Pulse | `#FF6652` | the dot in the logo; nothing else |
 
 Operational colors remain separate: attention `#9A5A00`, critical `#B4232D`,
 and success `#247A4B`. Pulse is not an error color, and Trace is not applied to
-every link or icon.
+every link or icon. The product's one filled action is Trace with the
+`--oc-color-on-trace` text colour (white on light, near-black on dark); the
+Website's primary action is neutral ink (Abyss on light, inverted on dark).
 
 ### 3.2 Type roles
 
@@ -113,8 +118,11 @@ every link or icon.
 - Product display/body: Red Hat Display and Red Hat Text for Latin, followed by
   stable system CJK fallbacks (`PingFang SC`, `Microsoft YaHei UI`, and
   `Noto Sans CJK SC`).
-- Data and utility labels: Red Hat Mono or IBM Plex Mono with system monospace
-  fallbacks.
+- Labels, counts and metadata use the body face with tabular figures
+  (`--oc-font-data`). Monospace (`--oc-font-code`) is for code, commands and
+  identifiers only. No uppercase, letter-spaced English labels above Chinese titles.
+- Product scale: page title 18px, section title 15–18px, body 13–14px,
+  metadata 12px, nothing below 11px.
 
 Type sizes may differ by surface; roles, weight hierarchy, and sentence-case
 behavior do not.
@@ -122,13 +130,27 @@ behavior do not.
 ### 3.3 Shape, spacing, and motion
 
 - Use a 4px base spacing unit and align major sections to an 8px rhythm.
-- Product radius is 0, 4, or 6px. A working interface is not a wall of floating
-  cards. The Website is softer: 14–20px surfaces and fully rounded buttons.
+- Product radius is 4px (small parts), 6px (controls) or 10px (frames and
+  cards). A working interface is not a wall of floating cards. The Website is
+  slightly softer: 14px surfaces and 10px buttons.
 - Use alignment and quiet rules before shadows. Shadows are reserved for a
   temporary layer or a clearly elevated object.
 - Product controls transition in 120–180ms. Respect reduced motion.
 - Focus is always visible and uses a 3px outline with sufficient offset.
-- Primary touch targets are at least 44px on narrow screens.
+- Controls are 34px tall with a pointer and at least 44px on narrow screens
+  (`--oc-control-size`).
+
+#### Controls, states and words
+
+- Every button, field and select starts from `frontend/workspace/src/design/styles/controls.css`:
+  outlined by default, `.is-primary` for the one action a screen is for, `.quiet`
+  for refresh/cancel/close, `.danger` for removal. A surface writes only what differs.
+- State is a small pill or a dot with a word; never a coloured slab or a left stripe on text.
+- An empty region says what it is for and what to do next; it does not draw an empty box.
+- Chrome is Chinese and plain. Internal terms (authority, truth, digest, receipt,
+  milestone codes) do not appear in titles, eyebrows or status text; provenance for
+  engineers sits behind 「数据来源」 in the page footer, next to "更新于" in local time.
+- Navigation icons are one line set (20px grid, 1.5 stroke) in `NavigationIcon`.
 
 ### 3.4 Shared identity asset
 
@@ -165,7 +187,7 @@ share card. Letter marks such as `CO` are retired.
 | Density | low, plain-language | low–medium | high |
 | Dominant type | expressive display | product display | product UI/CJK |
 | Signature | any assistant → one OC Trace | Account-to-OC custody Trace | current route and live context Trace |
-| Pulse use | primary CTA and mark | mark or one activation moment | mark only; operations use semantic status colors |
+| Pulse use | mark only | mark only | mark only; operations use semantic status colors |
 | Navigation | small public header with language switch | Account header and task actions | stable product shell and business tree |
 | Component ownership | Website kit | product UI kit | product UI kit + floorplans |
 
@@ -176,7 +198,9 @@ never enables machine execution. Browser Workspace remains directly usable.
 It must not feel like several products, or require a Console detour.
 
 The exact promise `Keep the work. Change the agent.` is a cross-surface brand
-contract. Website uses it as the public thesis (Chinese: `工作留下，AI 随你换。`). Dense Cockpit chrome uses the same mark, color roles and named
+contract. The Website's thesis is the positioning itself (`所有 Agent，共用一份上下文。` /
+`One shared context for all your agents.`); the promise (Chinese: `工作留下，AI 随你换。`)
+is one of its three benefits and stays in the footer. Dense Cockpit chrome uses the same mark, color roles and named
 `Account & settings` and `Open OC app` transitions. A brand mark always
 returns to the current surface home; it never hides a cross-surface transition.
 

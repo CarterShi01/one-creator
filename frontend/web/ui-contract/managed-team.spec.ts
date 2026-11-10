@@ -20,6 +20,7 @@ test("accepted Team shows renamed Role, stable Profile, new Skill and exact retu
   await page.route("**/v1/team/tree", (route) => route.fulfill({ json: tree }));
   await page.goto("/cockpit?v=team");
   await expect(page.getByRole("tree", { name: "Team Role 目录" })).toBeVisible();
+  await page.getByText("数据来源", { exact: true }).click();
   await expect(page.getByText("Accepted Graph · 当前授权 metadata · 只读候选接线")).toBeVisible();
   await page.getByRole("treeitem", { name: /renamed/ }).click();
   await expect(page).toHaveURL(/team_node=role%3Aoc.runtime.team-fixture%3Aprofile-id/);

@@ -5,16 +5,16 @@ import test from "node:test";
 const source = async (path) => readFile(new URL(path.startsWith("src/surfaces/")
   ? `../../workspace/${path}` : `../${path}`, import.meta.url), "utf8");
 
-test("mobile dispatch messages keep chat and link only to the validated Task detail", async () => {
+test("mobile dispatch messages act on the Message itself and link only to the validated Task detail", async () => {
   const messages = await source("src/mobile-next/MobileMessagesSurface.tsx");
-  assert.match(messages, /ref: message\.ref/);
+  // The phone has no chat to carry a Message into; it must not offer a control that goes nowhere.
+  assert.doesNotMatch(messages, /去聊天|继续对话/);
   assert.match(messages, /messageQueries\.list\("open"\)/);
   assert.match(messages, /messageApi\.(read|snooze|acknowledge)/);
-  assert.match(messages, /去聊天/);
   assert.doesNotMatch(messages, /查看完整页面/);
   assert.match(messages, /import \{ messageTaskLink \}/);
   assert.match(messages, /const taskLink = messageTaskLink\(message\)/);
-  assert.match(messages, /taskLink \? <a href=\{taskLink\.href\}>\{taskLink\.label\}<\/a> : null/);
+  assert.match(messages, /taskLink \? <a className="oc-mobile-next__primary" href=\{taskLink\.href\}>/);
   assert.doesNotMatch(messages, /进入执行现场|session:\/\//);
   assert.doesNotMatch(messages, /href=\{message\./);
 });

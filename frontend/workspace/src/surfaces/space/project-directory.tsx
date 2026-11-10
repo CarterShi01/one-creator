@@ -197,7 +197,7 @@ export function ProjectWorkspace({ projects, selected, route, onNavigate, childr
     if (desktop) window.requestAnimationFrame(() => primary.current?.focus({ preventScroll: true }));
   };
   const contents = <div className="oc-project-directory-content">
-      <header><button type="button" onClick={() => onSelect("")}><span>PROJECTS</span><strong>项目目录</strong></button><button type="button" aria-label="关闭项目目录" onClick={dismiss}>×</button></header>
+      <header><button type="button" onClick={() => onSelect("")}><strong>全部项目</strong></button><button type="button" aria-label="关闭项目目录" onClick={dismiss}>×</button></header>
       <label className="oc-project-tree-search"><span>查找项目</span><input type="search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="名称、路径、类型或标签" /></label>
       <ProjectDirectory projects={projects} selected={selected} query={query} showContext={false} onSelect={onSelect} />
     </div>;

@@ -298,7 +298,7 @@ export function ReviewLens({ page, onNavigate }: LensProps) {
   return (
     <OperationShell page={page} lens="review" onNavigate={onNavigate}>
       <header>
-        <span>HUMAN JUDGEMENT</span>
+        
         <h2>从候选判断到声明治理</h2>
         <p>来源证据由 Agent 知识同步进入 Team Draft；机器候选、人工 Draft 与结构体检各自保留动作边界。</p>
         <a
@@ -488,7 +488,7 @@ export function RunLens({ page, onNavigate }: LensProps) {
   return (
     <OperationShell page={page} lens="run" onNavigate={onNavigate}>
       <header>
-        <span>REVIEWED EVIDENCE OPTIMIZATION</span>
+        
         <h2>能力优化任务</h2>
         <p>这里只消费已经人工审核的 Taskset；Session、Agent 与上传来源统一在 Agent → 知识同步采集。</p>
         <a
