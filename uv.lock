@@ -437,7 +437,7 @@ wheels = [
 
 [[package]]
 name = "contexture-mcp"
-version = "2.1.1"
+version = "2.2.0"
 source = { directory = "vendor/contexture" }
 dependencies = [
     { name = "anyio" },

@@ -1,6 +1,6 @@
 schema_version: 1
 id: contexture
 repository: https://github.com/CarterShi01/contexture-mcp.git
-commit: 2cccfc48391b3ff4ec335f4cc26b9800777b326c
+commit: 56fcaa43c3aa1b10f20f86a9e3965539420d45fc
 checkout: vendor/contexture
 patches: []
