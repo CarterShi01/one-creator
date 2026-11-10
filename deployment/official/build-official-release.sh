@@ -28,7 +28,9 @@ version="$1"
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 repo_root="$(cd "$here/../.." && pwd)"
 cd "$repo_root"
-python="$repo_root/.venv/bin/python"
+# Product bytecode is version-specific. Do not inherit whichever interpreter a
+# developer happened to use for the repository virtual environment.
+python="${CONTEXTOCTOPUS_BUILD_PYTHON:-/usr/bin/python3.12}"
 signing_key="${CONTEXTOCTOPUS_RELEASE_SIGNING_KEY:-/home/claude-user/.local/share/contextoctopus-release/signing/release-v1.pem}"
 output_root="${CONTEXTOCTOPUS_RELEASE_OUTPUT_ROOT:-$repo_root/dist/official/$version}"
 
@@ -40,6 +42,10 @@ for command in git npm uv sha256sum tar; do
   command -v "$command" >/dev/null 2>&1 || die "missing required command: $command"
 done
 [[ -x "$python" ]] || die 'the locked project Python environment is unavailable'
+[[ "$($python -c 'import sys; print(".".join(map(str, sys.version_info[:2])))')" == 3.12 ]] || \
+  die 'CONTEXTOCTOPUS_BUILD_PYTHON must be Python 3.12'
+"$python" -c 'import cryptography' >/dev/null 2>&1 || \
+  die 'the Python 3.12 release environment is missing cryptography'
 [[ "$(git -C "$repo_root" branch --show-current)" == master ]] || die 'official releases require master'
 [[ -z "$(git -C "$repo_root" status --porcelain)" ]] || die 'official releases require a clean worktree'
 revision="$(git -C "$repo_root" rev-parse HEAD)"

@@ -101,6 +101,12 @@ RELEASE_PUBLICATION_RECEIPT_PATH=$PWD/dist/official/<semver>/receipt.json \
   deployment/official/publish-package.sh
 ```
 
+The build interpreter defaults to `/usr/bin/python3.12` because the protected
+bundle contains a bounded set of version-specific bytecode. On another release
+host set `CONTEXTOCTOPUS_BUILD_PYTHON` to an absolute Python 3.12 executable
+with `cryptography`; the script refuses every other minor version before it
+creates release bytes.
+
 Exchange the operator-held preview code into a mode-0600 temporary Netscape
 cookie jar, then pass its absolute path as
 `CONTEXTOCTOPUS_PREVIEW_COOKIE_JAR` to `publish-personal-offer.sh`. The verifier
