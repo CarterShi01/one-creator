@@ -221,7 +221,7 @@ export function ConnectionApplication({ host }: { host: NativeHost }) {
         <BrandMark className="oc-connection__mark" />
         <strong>OC</strong>
       </button>
-      <p className="oc-connection__promise">你的上下文，持续相连。</p>
+      <span className="oc-connection__promise" />
       <span className="oc-connection__summary">
         <span id="role-label">{local ? "在这台电脑上运行" : state?.mode === "join" ? "已连接其他电脑上的 OC" : "欢迎"}</span>
         <small id="connection-location" title={endpoint ?? ""}>{state?.mode === "join" ? endpoint : ""}</small>
@@ -239,7 +239,7 @@ export function ConnectionApplication({ host }: { host: NativeHost }) {
 
       {!configured ? <section aria-label="开始使用">
         <h1>欢迎使用 OC</h1>
-        <p>OC 会在这台电脑上运行。你的项目和资料都只保存在这台电脑里，不需要安装任何其他软件。</p>
+        <p>OC 是你所有 Agent 共用的上下文空间。它会在这台电脑上运行，你的项目和资料都只保存在这台电脑里，不需要安装任何其他软件。</p>
         <div className="actions">
           <button id="create-submit" type="button" disabled={busy} onClick={() => { void start(); }}>开始使用</button>
         </div>

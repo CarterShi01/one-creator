@@ -55,7 +55,7 @@ export function WorkspaceCommandPalette({ branches, onClose }: {
     }}
     onClick={(event) => { if (event.target === event.currentTarget) onClose(); }}>
     <div className="oc-workspace-palette__body">
-      <header><h2 id={`${id}-title`}>前往工作面</h2><button type="button" aria-label="关闭导航面板" onClick={onClose}>Esc</button></header>
+      <header><h2 id={`${id}-title`}>前往工作面</h2><button type="button" onClick={onClose}>Esc<span className="oc-visually-hidden"> 关闭导航面板</span></button></header>
       <input ref={input} role="combobox" aria-label="查找产品导航" placeholder="输入页面名称…" value={query} aria-expanded="true"
         aria-controls={`${id}-results`} aria-autocomplete="list" aria-activedescendant={matches[activeIndex] ? `${id}-${matches[activeIndex].id}` : undefined}
         onChange={(event) => { setQuery(event.target.value); setSelected(0); }}

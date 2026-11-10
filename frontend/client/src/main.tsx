@@ -5,6 +5,7 @@ import "@/design/styles/framework.css";
 import "@/design/styles/tokens.css";
 import "@/design/styles/patternfly-theme.css";
 import "@/design/styles/global.css";
+import "@/design/styles/controls.css";
 import "@/floorplans/floorplans.css";
 import "@/ui/patterns/patterns.css";
 import "@/app/workspace/workspace-application.css";

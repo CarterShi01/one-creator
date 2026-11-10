@@ -1,0 +1,124 @@
+/*
+ * Base controls. Every button, field and select in the product starts from here,
+ * so a surface only writes what makes its control different. Selectors stay at
+ * element specificity: any surface rule that names a class still wins.
+ */
+button:where(:not([class*="pf-v6-"])),
+input:where(:not([class*="pf-v6-"])),
+select:where(:not([class*="pf-v6-"])),
+textarea:where(:not([class*="pf-v6-"])) {
+  font-family: inherit;
+  font-size: .8125rem;
+  line-height: 1.4;
+  letter-spacing: 0;
+}
+
+button:where(:not([class*="pf-v6-"])) {
+  min-height: var(--oc-control-size);
+  padding: 0 var(--oc-space-3);
+  border: 1px solid var(--oc-color-line-strong);
+  border-radius: var(--oc-radius-medium);
+  color: var(--oc-color-graphite);
+  background: var(--oc-color-instrument);
+  font-weight: 550;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color var(--oc-motion-trace), border-color var(--oc-motion-trace), color var(--oc-motion-trace), box-shadow var(--oc-motion-trace);
+}
+button:where(:not([class*="pf-v6-"])):hover { border-color: var(--oc-color-steel); background: var(--oc-color-workspace); }
+button:where(:not([class*="pf-v6-"])):active { background: var(--oc-color-canvas); }
+button:where(:not([class*="pf-v6-"])):disabled,
+button:where(:not([class*="pf-v6-"]))[aria-disabled="true"] { opacity: .5; cursor: not-allowed; }
+
+/* The one action a screen is for. */
+button:where(.is-primary, .primary, [data-variant="primary"]) {
+  border-color: var(--oc-color-trace);
+  color: var(--oc-color-on-trace);
+  background: var(--oc-color-trace);
+}
+button:where(.is-primary, .primary, [data-variant="primary"]):hover { border-color: var(--oc-color-trace-strong); background: var(--oc-color-trace-strong); }
+
+/* Present but not competing: refresh, cancel, close. */
+button:where(.quiet, [data-variant="quiet"]) { border-color: transparent; color: var(--oc-color-steel); background: transparent; }
+button:where(.quiet, [data-variant="quiet"]):hover { border-color: transparent; color: var(--oc-color-graphite); background: color-mix(in srgb, var(--oc-color-steel) 12%, transparent); }
+
+button:where(.danger, [data-variant="danger"]) { border-color: color-mix(in srgb, var(--oc-color-critical) 45%, var(--oc-color-line)); color: var(--oc-color-critical); }
+button:where(.danger, [data-variant="danger"]):hover { border-color: var(--oc-color-critical); background: color-mix(in srgb, var(--oc-color-critical) 7%, var(--oc-color-instrument)); }
+
+input:where(:not([type="checkbox"], [type="radio"], [type="range"], [type="file"], [type="color"], [class*="pf-v6-"])),
+select:where(:not([class*="pf-v6-"])),
+textarea:where(:not([class*="pf-v6-"])) {
+  min-height: var(--oc-control-size);
+  padding: 0 var(--oc-space-3);
+  border: 1px solid var(--oc-color-line-strong);
+  border-radius: var(--oc-radius-medium);
+  color: var(--oc-color-graphite);
+  background-color: var(--oc-color-instrument);
+  transition: border-color var(--oc-motion-trace), box-shadow var(--oc-motion-trace);
+}
+textarea:where(:not([class*="pf-v6-"])) { padding-block: var(--oc-space-2); line-height: 1.55; }
+input:where(:not([class*="pf-v6-"]))::placeholder,
+textarea:where(:not([class*="pf-v6-"]))::placeholder { color: color-mix(in srgb, var(--oc-color-steel) 78%, transparent); }
+input:where(:not([type="checkbox"], [type="radio"], [type="range"], [type="file"], [class*="pf-v6-"])):hover,
+select:where(:not([class*="pf-v6-"])):hover,
+textarea:where(:not([class*="pf-v6-"])):hover { border-color: var(--oc-color-steel); }
+input:where(:not([type="checkbox"], [type="radio"], [type="range"], [type="file"], [class*="pf-v6-"])):focus,
+select:where(:not([class*="pf-v6-"])):focus,
+textarea:where(:not([class*="pf-v6-"])):focus {
+  border-color: var(--oc-color-trace);
+  outline: none;
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--oc-color-trace) 20%, transparent);
+}
+input:where(:not([class*="pf-v6-"])):disabled,
+select:where(:not([class*="pf-v6-"])):disabled,
+textarea:where(:not([class*="pf-v6-"])):disabled { opacity: .55; cursor: not-allowed; }
+
+select:where(:not([class*="pf-v6-"], [multiple])) {
+  padding-inline-end: 30px;
+  appearance: none;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%235f6f7a' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m4 6 4 4 4-4'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 9px center;
+  background-size: 14px;
+  cursor: pointer;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-oc-theme="light"]) select:where(:not([class*="pf-v6-"], [multiple])) {
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%2393a3b0' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m4 6 4 4 4-4'/%3E%3C/svg%3E");
+  }
+}
+
+input:where([type="checkbox"], [type="radio"]) { width: 16px; height: 16px; margin: 0; accent-color: var(--oc-color-trace); cursor: pointer; }
+
+:where(a, button, input, select, textarea, summary, [tabindex="0"]):focus-visible {
+  outline: 2px solid var(--oc-color-focus);
+  outline-offset: 2px;
+}
+/* Programmatic focus (route restoration) lands on a region; it must not draw a frame around it. */
+[tabindex="-1"]:focus,
+[tabindex="-1"]:focus-visible { outline: none; }
+
+a:where(:not([class])) { color: var(--oc-color-trace); text-decoration-thickness: 1px; text-underline-offset: 3px; }
+a:where(:not([class])):hover { color: var(--oc-color-trace-strong); }
+
+::selection { color: var(--oc-color-graphite); background: color-mix(in srgb, var(--oc-color-trace) 24%, transparent); }
+
+/* A status word next to an object: a dot and a word, never a coloured slab. */
+.oc-status { display: inline-flex; align-items: center; gap: 6px; color: var(--oc-color-steel); font-size: .75rem; font-weight: 550; white-space: nowrap; }
+.oc-status::before { width: 7px; height: 7px; flex: none; border-radius: 50%; background: currentcolor; content: ""; }
+.oc-status[data-tone="positive"] { color: var(--oc-color-success); }
+.oc-status[data-tone="attention"] { color: var(--oc-color-attention); }
+.oc-status[data-tone="critical"] { color: var(--oc-color-critical); }
+.oc-status[data-tone="trace"] { color: var(--oc-color-trace); }
+
+/* What a region says when it has nothing to show, and what to do next. */
+.oc-empty { display: grid; max-width: 30rem; justify-items: center; gap: var(--oc-space-2); margin: 0 auto; padding: var(--oc-space-12) var(--oc-space-6); color: var(--oc-color-steel); text-align: center; }
+.oc-empty > svg { width: 28px; height: 28px; margin-bottom: var(--oc-space-2); fill: none; stroke: var(--oc-color-line-strong); stroke-linecap: round; stroke-linejoin: round; stroke-width: 1.5; }
+.oc-empty > strong { color: var(--oc-color-graphite); font-size: .9375rem; font-weight: 600; }
+.oc-empty > p { margin: 0; font-size: .8125rem; line-height: 1.6; }
+.oc-empty > :is(button, a) { margin-top: var(--oc-space-3); }
+
+code, pre, kbd, samp { font-family: var(--oc-font-code) !important; }
+body { font-variant-numeric: tabular-nums; -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility; }
+
+.oc-visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }

@@ -25,9 +25,13 @@
   --oc-color-line: var(--oc-brand-rule);
   --oc-color-line-strong: #c7d2da;
   --oc-color-focus: #006edb;
+  --oc-color-on-trace: #ffffff;
+  --oc-color-trace-strong: #066672;
   --oc-font-display: "Red Hat Display", "PingFang SC", "Microsoft YaHei UI", "Noto Sans CJK SC", system-ui, sans-serif;
   --oc-font-body: "Red Hat Text", "PingFang SC", "Microsoft YaHei UI", "Noto Sans CJK SC", system-ui, sans-serif;
-  --oc-font-data: "Red Hat Mono", "IBM Plex Mono", "SFMono-Regular", "Cascadia Code", Consolas, monospace;
+  /* Labels, counts and metadata read in the body face; only code is monospaced. */
+  --oc-font-data: var(--oc-font-body);
+  --oc-font-code: "Red Hat Mono", "IBM Plex Mono", "SFMono-Regular", "Cascadia Code", Consolas, monospace;
   --oc-font-size-utility: 0.6875rem;
   --oc-font-size-body: 0.875rem;
   --oc-font-size-title: 1.25rem;
@@ -41,7 +45,7 @@
   --oc-space-8: 32px;
   --oc-space-10: 40px;
   --oc-space-12: 48px;
-  --oc-control-size: 40px;
+  --oc-control-size: 34px;
   --oc-touch-target: 44px;
   --oc-page-gutter: clamp(18px, 2.4vw, 28px);
   --oc-reader-measure: 52rem;
@@ -54,6 +58,7 @@
   --oc-detail-pane-width: 360px;
   --oc-radius-small: 4px;
   --oc-radius-medium: 6px;
+  --oc-radius-large: 10px;
   --oc-elevation-surface: 0 1px 2px rgb(24 36 45 / 7%);
   --oc-elevation-detail: 0 10px 28px rgb(24 36 45 / 12%);
   --oc-motion-trace: 120ms;
@@ -65,7 +70,7 @@
 }
 
 [data-oc-density="compact"] {
-  --oc-control-size: 32px;
+  --oc-control-size: 30px;
   --oc-page-gutter: clamp(12px, 2vw, 24px);
 }
 
@@ -86,6 +91,8 @@
   --oc-color-line: #2b3943;
   --oc-color-line-strong: #52636f;
   --oc-color-focus: #72d7df;
+  --oc-color-on-trace: #04252a;
+  --oc-color-trace-strong: #7fd9e2;
   --oc-elevation-surface: 0 1px 2px rgb(0 0 0 / 28%);
   --oc-elevation-detail: 0 16px 40px rgb(0 0 0 / 38%);
 }
@@ -106,6 +113,8 @@
   --oc-color-line: CanvasText;
   --oc-color-line-strong: CanvasText;
   --oc-color-focus: Highlight;
+  --oc-color-on-trace: Canvas;
+  --oc-color-trace-strong: LinkText;
   --oc-elevation-surface: none;
 }
 
@@ -127,6 +136,8 @@
     --oc-color-line: #33424e;
     --oc-color-line-strong: #657684;
     --oc-color-focus: #72d7df;
+  --oc-color-on-trace: #04252a;
+  --oc-color-trace-strong: #7fd9e2;
     --oc-elevation-surface: 0 1px 2px rgb(0 0 0 / 28%);
   }
 }
@@ -155,7 +166,14 @@
     --oc-color-line: CanvasText;
     --oc-color-line-strong: CanvasText;
     --oc-color-focus: Highlight;
+  --oc-color-on-trace: Canvas;
+  --oc-color-trace-strong: LinkText;
     --oc-elevation-detail: none;
     --oc-elevation-surface: none;
   }
+}
+
+/* Fingers need a larger target than a pointer does. */
+@media (max-width: 767px) {
+  :root { --oc-control-size: 44px; }
 }

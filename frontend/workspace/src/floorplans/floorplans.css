@@ -189,3 +189,20 @@
   .oc-floorplan[data-has-route-exit="true"] .oc-floorplan__back { width: 44px; height: 44px; align-self: start; margin-top: var(--oc-space-2); }
   .oc-floorplan[data-has-route-exit="true"] .oc-identity-band { padding-left: var(--oc-space-2); }
 }
+
+/* A frame is as tall as what it holds; an empty list does not draw an empty box. */
+.oc-floorplan__main { min-height: 0; border-radius: var(--oc-radius-large); }
+.oc-floorplan__detail { border-radius: var(--oc-radius-large); }
+.oc-floorplan__primary { background: var(--oc-color-instrument); }
+.oc-floorplan__canvas { padding-top: var(--oc-space-5); }
+.oc-floorplan__toolbar { min-height: 52px; border-bottom: 1px solid var(--oc-color-line); background: var(--oc-color-instrument); font-size: .8125rem; }
+/* Surfaces made of their own cards sit directly on the canvas. */
+.oc-floorplan__main:has(> .oc-floorplan__primary > :is(.oc-agent-directory, .oc-dispatch, .oc-card-surface)) { overflow: visible; border: 0; border-radius: 0; background: transparent; box-shadow: none; }
+.oc-floorplan__main:has(> .oc-floorplan__primary > :is(.oc-agent-directory, .oc-dispatch, .oc-card-surface)) > .oc-floorplan__primary { background: transparent; }
+.oc-floorplan-state { grid-template-columns: 1fr; justify-items: center; gap: var(--oc-space-2); text-align: center; }
+.oc-floorplan-state > span { width: 36px; height: 36px; grid-row: auto; margin-bottom: var(--oc-space-2); border-radius: 50%; border-color: var(--oc-color-line-strong); font-size: 1rem; }
+.oc-floorplan-state strong { font-size: .9375rem; font-weight: 600; }
+.oc-floorplan-state p { font-size: .8125rem; }
+.oc-floorplan-state button { justify-self: center; min-height: var(--oc-control-size); margin-top: var(--oc-space-3); }
+.oc-floorplan__detail-controls button { width: 32px; min-height: 32px; height: 32px; padding: 0; border-color: transparent; box-shadow: none; }
+.oc-floorplan__detail-controls button:hover { border-color: transparent; background: var(--oc-color-workspace); }

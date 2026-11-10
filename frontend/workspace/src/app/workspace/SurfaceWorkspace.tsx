@@ -31,12 +31,12 @@ export function SurfaceWorkspace({ route, active, enabledComponents }: {
     return () => window.removeEventListener("cockpit-focus-restoration", restore);
   }, [title]);
   if (!enabledComponents.has(requiredComponent)) {
-    const componentName = requiredComponent === "expert_teams" ? "Expert Teams"
-      : requiredComponent === "projects" ? "Projects" : requiredComponent === "work" ? "Work" : "Core";
+    const componentName = requiredComponent === "expert_teams" ? "团队"
+      : requiredComponent === "projects" ? "项目" : requiredComponent === "work" ? "工作" : "核心";
     return <main className="oc-next-recovery" data-component-hidden={requiredComponent}>
-      {!desktop ? <span>COMPONENT HIDDEN</span> : null}<h1>{componentName} is hidden in this Workspace.</h1>
-      <p>Your data is still present. Enable the Component in Account settings to restore its navigation and return here.</p>
-      <AccountSettingsLink>Manage Components in Account settings</AccountSettingsLink>
+      <h1>「{componentName}」在这个 OC 里已隐藏</h1>
+      <p>数据仍然保留。在账户设置里重新启用后，导航会恢复，你也可以回到这里。</p>
+      <AccountSettingsLink>去账户设置启用</AccountSettingsLink>
     </main>;
   }
   if (!surfaceSupportsPlatform(surface.surfaceId, currentSurfacePlatform())) {
@@ -54,7 +54,7 @@ export function SurfaceWorkspace({ route, active, enabledComponents }: {
   const fallback = <section className="oc-next-recovery" aria-busy="true"><h1>正在载入工作面</h1><p>当前位置与服务端权限保持不变。</p></section>;
   const props = { surfaceId: surface.surfaceId, route, onNavigate: navigateWorkspace };
   return <div className="oc-next-surface" data-workspace-surface={surface.surfaceId}>
-    {!desktop ? <header className="oc-next-mobile-bar"><strong>{title}</strong><span>{isAgent ? "AGENT" : isWork ? "WORK" : isM8Operations ? "M8" : isToday || isM6System ? "M6" : isM5Space ? "M5" : "NEXT"}</span></header> : null}
+    {!desktop ? <header className="oc-next-mobile-bar"><strong>{title}</strong></header> : null}
     {isAgent ? <Suspense fallback={fallback}><AgentSurface {...props} /></Suspense>
       : isWork ? <Suspense fallback={fallback}><WorkSurface {...props} /></Suspense>
       : isM8Operations ? <Suspense fallback={fallback}><M8OperationsSurface {...props} /></Suspense>

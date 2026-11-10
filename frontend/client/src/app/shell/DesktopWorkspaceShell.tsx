@@ -10,6 +10,8 @@ import { SurfaceWorkspace } from "@/app/workspace/SurfaceWorkspace";
 import { WorkspaceLink, navigateWorkspace } from "@/app/workspace/workspace-route";
 import { getPlatformBridge } from "@/platform/runtime";
 import { PRODUCT_NAME } from "@/platform/product-entry";
+import { BrandMark } from "@/ui/primitives";
+import { NavigationIcon } from "@/ui/enterprise";
 import "./desktop-workspace-shell.css";
 
 export function DesktopWorkspaceShell({ principal, onLogout, controller }: WorkspaceShellProps) {
@@ -41,20 +43,20 @@ export function DesktopWorkspaceShell({ principal, onLogout, controller }: Works
     return () => window.removeEventListener("keydown", keydown);
   }, []);
   const email = principal.principal?.identity?.email ?? "";
-  const accountName = principal.principal?.identity?.display_name || email || (principal.bypass ? "Local preview" : "Local account");
+  const accountName = principal.principal?.identity?.display_name || email || (principal.bypass ? "本地预览" : "本机账户");
   return <div className="oc-desktop-workspace" data-workspace-shell="desktop" data-sidebar-collapsed={collapsed} data-active-navigation-visible={activeNavigationVisible}>
     <a className="oc-skip-link" href="#oc-next-workspace">跳到主要工作面</a>
     <aside className="oc-desktop-workspace__sidebar" data-desktop-sidebar aria-label="Workspace 导航与账户">
-      <header className="oc-desktop-workspace__identity" title={PRODUCT_NAME}><span aria-hidden="true">OC</span><strong>Workspace</strong></header>
+      <header className="oc-desktop-workspace__identity" title={PRODUCT_NAME}><BrandMark /><strong>{PRODUCT_NAME}</strong></header>
       <ApplicationNavigation active={active} currentSurfaceId={surface.surfaceId} branches={branches} collapsed={collapsed}
         version="" buildRevision="" presentation="desktop" onNavigate={navigateWorkspace} expandedDomain={expandedDomain} onExpandDomain={setExpandedDomain} />
       <footer className="oc-desktop-workspace__footer" data-desktop-account>
         <div className="oc-desktop-workspace__utilities">
-          {connectionSettings ? <button type="button" title="连接设置" onClick={() => { void getPlatformBridge().openConnection(); }}><span aria-hidden="true">⛭</span><span>连接设置</span></button> : null}
-          <a href={handbook.href} title="帮助与文档" aria-label="帮助与文档"><span aria-hidden="true">?</span></a>
+          {connectionSettings ? <button type="button" title="连接设置" onClick={() => { void getPlatformBridge().openConnection(); }}><NavigationIcon name="connection" /><span>连接设置</span></button> : null}
+          <a href={handbook.href} title="帮助与文档" aria-label="帮助与文档"><NavigationIcon name="help" />{connectionSettings ? null : <span>帮助与文档</span>}</a>
         </div>
         <AccountMenu email={email} displayName={accountName} placement="above" onManage={() => { void getPlatformBridge().openAccount(); }}
-          managementLabel="Account & settings" handbookHref={handbook.href} onLogout={onLogout} />
+          managementLabel="账户与设置" handbookHref={handbook.href} onLogout={onLogout} />
       </footer>
     </aside>
     <div className="oc-desktop-workspace__work">
@@ -66,7 +68,7 @@ export function DesktopWorkspaceShell({ principal, onLogout, controller }: Works
           项目目录<span aria-hidden="true">{directoryOpen ? "‹" : "›"}</span>
         </button> : null}
         <nav aria-label="工作面路径" className="oc-desktop-workspace__breadcrumb">
-          <span>Workspace</span>{path.map((node, index) => <span key={node.id}><i aria-hidden="true">/</i>{index === path.length - 1 ? <strong aria-current="page">{node.label}</strong> : <WorkspaceLink href={node.href}>{node.label}</WorkspaceLink>}</span>)}
+          {path.map((node, index) => <span key={node.id}>{index ? <i aria-hidden="true">/</i> : null}{index === path.length - 1 ? <strong aria-current="page">{node.label}</strong> : <WorkspaceLink href={node.href}>{node.label}</WorkspaceLink>}</span>)}
         </nav>
         <button type="button" className="oc-desktop-workspace__jump" data-desktop-command-trigger aria-haspopup="dialog" aria-expanded={paletteOpen} onClick={() => setPaletteOpen(true)}>
           前往<kbd>{/Mac|iPhone|iPad/.test(navigator.platform) ? "⌘ K" : "Ctrl K"}</kbd>

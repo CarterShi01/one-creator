@@ -1,9 +1,10 @@
 import { useEffect, type MouseEvent } from "react";
 import { NavigationIcon } from "@/ui/enterprise";
-import { BrandMark } from "@/ui/primitives";
 import { useWorkspaceUi } from "@/state";
 import { activeNavigationPath, navigationNodeIsCurrent, type DomainId, type NavigationBranch, type NavigationNode } from "./navigation.model";
 import "./application-navigation.css";
+
+const Chevron = () => <span aria-hidden><svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"><path d="m4 6 4 4 4-4" /></svg></span>;
 
 export function ApplicationNavigation({ active, currentSurfaceId, collapsed, version, buildRevision, branches, onNavigate, presentation = "browser", expandedDomain, onExpandDomain }: {
   readonly active: DomainId;
@@ -44,7 +45,7 @@ export function ApplicationNavigation({ active, currentSurfaceId, collapsed, ver
       return <li key={item.id} data-current={current || undefined}>
         <div className="oc-application-navigation__section-row">
           <a href={item.href} data-navigation-id={item.id} aria-current={current && !children.length ? "page" : undefined} onClick={(event) => follow(event, item.href, children.length ? key : undefined)}><span>{item.label}</span></a>
-          {children.length ? <button type="button" aria-label={`${expanded ? "收起" : "展开"}${item.label}`} aria-expanded={expanded} onClick={() => setNodeExpanded(key, !expanded)}><span aria-hidden>⌄</span></button> : null}
+          {children.length ? <button type="button" aria-label={`${expanded ? "收起" : "展开"}${item.label}`} aria-expanded={expanded} onClick={() => setNodeExpanded(key, !expanded)}><Chevron /></button> : null}
         </div>
         {children.length && expanded ? renderNodes(children, branchId, depth + 1) : null}
       </li>;
@@ -62,14 +63,14 @@ export function ApplicationNavigation({ active, currentSurfaceId, collapsed, ver
             <a href={branch.href} data-navigation-id={branch.id} title={branch.label} onClick={(event) => follow(event, branch.href, key, branch.id)} aria-current={current && !branch.children.length ? "page" : undefined}>
               <NavigationIcon name={branch.icon} /><span>{branch.label}</span>
             </a>
-            {!collapsed && branch.children.length ? <button type="button" aria-label={`${expanded ? "收起" : "展开"}${branch.label}`} aria-expanded={expanded} onClick={() => onExpandDomain ? onExpandDomain(expanded ? undefined : branch.id) : setNodeExpanded(key, !expanded)}><span aria-hidden>⌄</span></button> : null}
+            {!collapsed && branch.children.length ? <button type="button" aria-label={`${expanded ? "收起" : "展开"}${branch.label}`} aria-expanded={expanded} onClick={() => onExpandDomain ? onExpandDomain(expanded ? undefined : branch.id) : setNodeExpanded(key, !expanded)}><Chevron /></button> : null}
           </div>
           {!collapsed && expanded && branch.children.length ? renderNodes(branch.children, branch.id, 1) : null}
         </li>;
       })}
     </ul></div>
     {presentation !== "desktop" ? <footer className="oc-application-navigation__version" title={`OC ${version} · build ${buildRevision}`}>
-      <BrandMark /><div><strong>{version}</strong><small>{buildRevision === "local" ? "LOCAL BUILD" : `BUILD ${buildRevision.slice(0, 10)}`}</small></div>
+      <small>版本 {version}</small>
     </footer> : null}
   </nav>;
 }

@@ -300,7 +300,7 @@ function WorkAutomation({ route, projects, onNavigate }: { readonly route: Route
     identity={<WorkIdentity route={route} view="automation" projects={projects} onNavigate={onNavigate} />}
     tertiaryNavigation={<WorkNavigation route={route} current="automation" onNavigate={onNavigate} />}
     primary={<section className="oc-project-automation" id="project-automation-title" tabIndex={-1}>
-      <header><span>PROJECT AUTOMATION</span><h2>{title} 如何持续运行</h2><p>定义留在项目资料中。就绪的自动 Task 由服务这个项目的 Agent 自己领取；OC 只记录，不调度也不启动 Agent。</p></header>
+      <header><h2>{title} 如何持续运行</h2><p>定义留在项目资料中。就绪的自动 Task 由服务这个项目的 Agent 自己领取；OC 只记录，不调度也不启动 Agent。</p></header>
       <article className="oc-project-automation__definition"><header><div><span>项目内定义</span><strong>resources/automation.md</strong></div>{!editing ? <button type="button" onClick={() => setEditing(true)}>{definition.data ? "编辑说明" : "创建说明"}</button> : null}</header>
         {editing ? <><textarea aria-label="自动化说明" rows={16} value={draft} onChange={(event) => setDraft(event.target.value)} /><div><button type="button" disabled={saveDefinition.isPending || !draft.trim()} onClick={() => saveDefinition.mutate()}>保存项目定义</button><button type="button" onClick={() => { setEditing(false); setDraft(definition.data?.content ?? draft); }}>取消</button></div></> : definition.isPending ? <p>正在读取项目定义…</p> : definition.data ? <pre>{definition.data.content}</pre> : <p>尚未定义。这里先用普通项目文本描述触发条件、动作、验收与人工介入，不引入新的自动化模型。</p>}
         {saveDefinition.isError ? <p role="alert">{saveDefinition.error instanceof Error ? saveDefinition.error.message : "自动化说明保存失败"}</p> : null}

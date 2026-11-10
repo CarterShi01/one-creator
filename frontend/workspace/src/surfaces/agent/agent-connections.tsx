@@ -46,7 +46,7 @@ function AgentCard({ agent, selected, busy, onSelect, onPing }: {
 
 function SetupDrawer({ onClose }: { readonly onClose: () => void }) {
   const setup = useQuery(agentQueries.setupInstruction());
-  return <aside className="oc-agent-detail" aria-label="接入 Agent"><span>CONNECT AGENT</span><h2>让 Agent 接入 OC</h2>
+  return <aside className="oc-agent-detail" aria-label="接入 Agent"><h2>让 Agent 接入 OC</h2>
     <p>把指令交给你现有的 Agent。它会读取所选 OC 的接入合同、完成 MCP 授权，然后自己来领取任务。OC 不发现、不安装、不启动 Agent。</p>
     {setup.isPending ? <p role="status">正在读取所选 OC 的地址…</p> : <CopyText value={setup.data?.instruction ?? null} label="复制给 Agent" />}
     {setup.data ? <a href={setup.data.setupUrl}>查看所选 OC 的完整接入合同</a> : null}
@@ -99,8 +99,8 @@ export function AgentConnectionsSurface({ route, navigation, onNavigate }: {
     if (key) params.set("agent", key);
     onNavigate(`/cockpit?${params.toString()}`);
   };
-  if (dispatch.isPending) return <section className="oc-agent-state" aria-busy="true"><span>AGENT DIRECTORY</span><h1>正在读取已接入的 Agent</h1></section>;
-  if (dispatch.isError) return <section className="oc-agent-state" role="alert"><span>SOURCE FAILURE</span><h1>Agent 连接暂不可达</h1><p>已有接入不会因此被删除，也不会被显示成“没有”。</p><button type="button" onClick={() => void dispatch.refetch()}>重新读取</button></section>;
+  if (dispatch.isPending) return <section className="oc-agent-state" aria-busy="true"><h1>正在读取已接入的 Agent</h1></section>;
+  if (dispatch.isError) return <section className="oc-agent-state" role="alert"><h1>Agent 连接暂不可达</h1><p>已有接入不会因此被删除，也不会被显示成“没有”。</p><button type="button" onClick={() => void dispatch.refetch()}>重新读取</button></section>;
   const counts = { on_call: 0, periodic: 0, needs_reminder: 0 };
   for (const agent of agents) counts[agent.state] += 1;
   return <F5DenseOperations label="Agent Connections" state="normal" route={{ canonicalHref: "/cockpit?v=agent&agent_view=connections", detailParam: "agent", detailPresentation: "drawer", selectionActive: Boolean(selected || showSetup), restorationKey: "agent-connections-title" }}
@@ -114,6 +114,6 @@ export function AgentConnectionsSurface({ route, navigation, onNavigate }: {
         : <section className="oc-agent-empty"><h2>尚未接入 Agent</h2><p>产品可独立使用。接入的 Agent 会经 MCP 访问 OC，并在登记后出现在这里。</p><button type="button" onClick={() => setShowSetup(true)}>查看接入方式</button></section>}
     </main>}
     detail={showSetup ? <SetupDrawer onClose={() => setShowSetup(false)} /> : selected ? <AgentDetail agent={selected} />
-      : <aside className="oc-agent-detail"><span>AGENT FIRST</span><h2>选择一个 Agent</h2><p>查看它的唤醒方式、最近一次调用和实测响应。</p></aside>}
+      : <aside className="oc-agent-detail"><h2>选择一个 Agent</h2><p>查看它的唤醒方式、最近一次调用和实测响应。</p></aside>}
     evidence={<EvidenceFooter observedAt={dispatch.data.observed_at} items={[{ label: "Agent", value: "register-agent 登记" }, { label: "响应", value: "OC 实测" }, { label: "状态", value: "Work dispatch" }]} />} />;
 }

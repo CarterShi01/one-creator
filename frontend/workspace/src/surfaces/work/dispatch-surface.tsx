@@ -63,8 +63,8 @@ export function DispatchSurface({ project, identity, navigation, onNavigate }: {
     mutationFn: agentApi.pause,
     onSuccess: async () => { await client.invalidateQueries({ queryKey: queryKeys.agent.all }); },
   });
-  if (dispatch.isPending) return <section className="oc-agent-state" aria-busy="true"><span>DISPATCH</span><h1>正在读取任务派发</h1></section>;
-  if (dispatch.isError) return <section className="oc-agent-state" role="alert"><span>SOURCE FAILURE</span><h1>任务派发暂不可达</h1><p>{dispatch.error instanceof Error ? dispatch.error.message : "读取失败"}</p><button type="button" onClick={() => void dispatch.refetch()}>重新读取</button></section>;
+  if (dispatch.isPending) return <section className="oc-agent-state" aria-busy="true"><h1>正在读取任务派发</h1></section>;
+  if (dispatch.isError) return <section className="oc-agent-state" role="alert"><h1>任务派发暂不可达</h1><p>{dispatch.error instanceof Error ? dispatch.error.message : "读取失败"}</p><button type="button" onClick={() => void dispatch.refetch()}>重新读取</button></section>;
   const page: DispatchOverview = dispatch.data;
   const waiting = page.projects.reduce((total, row) => total + row.waiting, 0);
   const questions = page.held.filter((lease) => lease.state === "waiting_human").length;
@@ -79,13 +79,13 @@ export function DispatchSurface({ project, identity, navigation, onNavigate }: {
       {page.paused ? <aside className="oc-agent-warning" role="status"><strong>派发已全部暂停</strong><p>Agent 不会领到新的 Task。{page.control.note ? `说明：${page.control.note}` : ""}</p></aside> : null}
       {pause.isError ? <p className="oc-dispatch-error" role="alert">{pause.error instanceof Error ? pause.error.message : "暂停状态未能更新"}</p> : null}
       <section className="oc-dispatch-group" aria-labelledby="dispatch-held-title">
-        <header><span>IN PROGRESS</span><h2 id="dispatch-held-title">正在进行</h2><small>{page.held.length} 个 Task</small></header>
+        <header><h2 id="dispatch-held-title">正在进行</h2><small>{page.held.length} 个 Task</small></header>
         {held.length ? <div className="oc-dispatch-leases">{held.map((lease) => <HeldLease key={lease.lease_id} lease={lease} onNavigate={onNavigate} />)}</div>
           : <p>现在没有 Agent 持有 Task。{waiting ? "等待中的 Task 会在 Agent 下一次查看时被领取。" : ""}</p>}
       </section>
       {page.machines?.length ? <p className="oc-dispatch-autopilot">自动驾驶：{page.machines.filter((row) => row.online).length} 台机器在线 · <a href="/cockpit?v=agent&agent_view=autopilot" onClick={(event) => { event.preventDefault(); onNavigate("/cockpit?v=agent&agent_view=autopilot"); }}>管理机器 →</a></p> : null}
       <section className="oc-dispatch-group" aria-labelledby="dispatch-projects-title">
-        <header><span>PROJECTS</span><h2 id="dispatch-projects-title">各项目</h2><small>{page.projects.length} 个项目</small></header>
+        <header><h2 id="dispatch-projects-title">各项目</h2><small>{page.projects.length} 个项目</small></header>
         {page.projects.length ? <div className="oc-dispatch-projects">{page.projects.map((row) => <ProjectRow key={row.project ?? "none"} row={row} busy={pause.isPending} onNavigate={onNavigate} onPause={(item) => { if (item.project) pause.mutate({ paused: !item.paused, project: item.project }); }} />)}</div>
           : <p>还没有可以派发的项目。</p>}
       </section>

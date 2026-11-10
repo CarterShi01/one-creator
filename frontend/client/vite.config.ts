@@ -34,5 +34,7 @@ export default defineConfig(() => ({
     ],
     dedupe: ["react", "react-dom", "@tanstack/react-query", "@patternfly/react-core", "@patternfly/react-icons", "zustand"],
   },
+  // Fonts and styles resolve from the shared Workspace package next door.
+  server: { fs: { allow: [".."] } },
   build: { outDir: "dist", sourcemap: false, manifest: true },
 }));

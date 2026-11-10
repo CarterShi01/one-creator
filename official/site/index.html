@@ -1,29 +1,29 @@
 <!doctype html>
-<html lang="en" data-title-zh="ContextOctopus — 工作留下，AI 随你换">
+<html lang="en" data-title-zh="ContextOctopus — 所有 Agent，共用一份上下文">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="color-scheme" content="light dark" />
     <meta name="theme-color" content="#f3f6f8" media="(prefers-color-scheme: light)" />
     <meta name="theme-color" content="#0b1117" media="(prefers-color-scheme: dark)" />
-    <meta name="description" content="Keep the work. Change the agent. OC is a private home for your projects, tasks and decisions, so any AI assistant can pick up where the last one left off." />
+    <meta name="description" content="OC is a private, shared context space for AI agents. It runs on your own computer or server, and every agent you use reads and writes the same projects, tasks and decisions." />
     <meta property="og:type" content="website" />
     <meta property="og:site_name" content="ContextOctopus" />
     <meta property="og:url" content="https://contextoctopus.com/" />
-    <meta property="og:title" content="ContextOctopus — Keep the work. Change the agent." />
-    <meta property="og:description" content="A private home for your projects, tasks and decisions. Any AI assistant picks up where the last one left off." />
+    <meta property="og:title" content="ContextOctopus — One shared context for all your agents." />
+    <meta property="og:description" content="A private, shared context space for AI agents. Runs on your own computer or server." />
     <meta property="og:image" content="%VITE_SOCIAL_IMAGE_URL%" />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
     <meta name="twitter:card" content="summary_large_image" />
-    <meta name="twitter:title" content="ContextOctopus — Keep the work. Change the agent." />
-    <meta name="twitter:description" content="A private home for your projects, tasks and decisions. Free for Mac and Windows." />
+    <meta name="twitter:title" content="ContextOctopus — One shared context for all your agents." />
+    <meta name="twitter:description" content="A private, shared context space for AI agents. Free for Mac and Windows." />
     <meta name="twitter:image" content="%VITE_SOCIAL_IMAGE_URL%" />
     <link rel="canonical" href="https://contextoctopus.com/" data-canonical />
     <link rel="icon" href="%BASE_URL%favicon.svg" type="image/svg+xml" />
     <link rel="stylesheet" href="/src/styles.css" />
     <noscript><style>body { opacity: 1 !important; animation: none !important; }</style></noscript>
-    <title>ContextOctopus — Keep the work. Change the agent.</title>
+    <title>ContextOctopus — One shared context for all your agents.</title>
   </head>
   <body>
     <a class="skip-link" href="#main">{{Skip to content||跳到正文}}</a>
@@ -35,6 +35,7 @@
         </a>
         <nav class="site-nav" aria-label="Primary">
           <a href="#how">{{How it works||如何使用}}</a>
+          <a href="#downloads">{{Deploy||部署}}</a>
           <a href="#pricing">{{Pricing||价格}}</a>
           <a href="#faq">{{Questions||常见问题}}</a>
         </nav>
@@ -48,59 +49,61 @@
     <main id="main" tabindex="-1">
       <section class="hero wrap" id="top" aria-labelledby="hero-title">
         <p class="badge"><span>%OC_RELEASE_BADGE% · v%OC_DESKTOP_VERSION%</span></p>
-        <h1 id="hero-title">{{Keep the work.<br /><em>Change the agent.</em>||工作留下，<br /><em>AI 随你换。</em>}}</h1>
-        <p class="lede">{{OC is a private home for your projects, tasks and decisions. Whichever AI assistant you use today, it picks up right where the last one left off.||OC 是你的项目、任务和决定的私人归宿。不管今天用哪个 AI 助手，它都能接着上一个的进度继续做。}}</p>
+        <h1 id="hero-title">{{One shared context<br /><em>for all your agents.</em>||所有 Agent，<br /><em>共用一份上下文。</em>}}</h1>
+        <p class="lede">{{OC is a private, shared context space for AI agents. It runs on your own computer or server, and every agent you use reads and writes the same projects, tasks and decisions.||OC 是私有部署的多 Agent 共享上下文空间。它运行在你自己的电脑或服务器上，你用的每个 Agent 都读写同一份项目、任务和决定。}}</p>
         <div class="hero-actions">
           <a class="btn btn-primary btn-lg" href="#downloads" data-hero-download><svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><path d="M10 3v10m0 0 4-4m-4 4-4-4M4 16.5h12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" /></svg><span data-hero-download-label>{{Download OC||下载 OC}}</span></a>
           <a class="btn btn-ghost btn-lg" href="#how">{{See how it works||了解如何使用}}</a>
         </div>
         <p class="hero-note" data-hero-note>{{Free. No sign-up to download. For Mac and Windows.||免费。下载无需注册。支持 Mac 和 Windows。}}</p>
 
-        <figure class="trace" aria-label="Several AI assistants all connect to one OC that keeps your projects, tasks and decisions.">
-          <ul class="trace-agents">
-            <li>Claude Code</li>
-            <li>Codex</li>
-            <li>Hermes</li>
-            <li class="trace-more">{{Any other AI assistant||其他 AI 助手}}</li>
+        <figure class="space" aria-label="Several AI agents work at the same time on one private OC that holds your projects, tasks and decisions.">
+          <ul class="space-agents">
+            <li><strong>Claude Code</strong><small>{{Writing code||正在写代码}}</small></li>
+            <li><strong>Codex</strong><small>{{Reviewing changes||正在审查改动}}</small></li>
+            <li><strong>Hermes</strong><small>{{Gathering material||正在整理资料}}</small></li>
+            <li class="space-more"><strong>{{Any other agent||其他 Agent}}</strong><small>{{Joins the same way||用同样的方式接入}}</small></li>
           </ul>
-          <svg class="trace-lines" viewBox="0 0 100 240" preserveAspectRatio="none" aria-hidden="true">
-            <path d="M0 30C58 30 42 120 100 120" />
-            <path d="M0 90C50 90 50 120 100 120" />
-            <path d="M0 150C50 150 50 120 100 120" />
-            <path class="trace-rest" d="M0 210C58 210 42 120 100 120" />
+          <svg class="space-lines" viewBox="0 0 100 284" preserveAspectRatio="none" aria-hidden="true">
+            <path d="M0 31C58 31 42 142 100 142" />
+            <path d="M0 105C50 105 50 142 100 142" />
+            <path d="M0 179C50 179 50 142 100 142" />
+            <path class="space-rest" d="M0 253C58 253 42 142 100 142" />
           </svg>
-          <div class="trace-home">
+          <div class="space-home">
             <header>
               <svg class="brand-mark" viewBox="0 0 64 64" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" d="M15 23a16 16.5 0 1 0 32 0a16 16.5 0 1 0-32 0zM22.3 24.5a2.5 2.5 0 1 0 5 0a2.5 2.5 0 1 0-5 0zM34.7 24.5a2.5 2.5 0 1 0 5 0a2.5 2.5 0 1 0-5 0z" /><path fill="none" stroke="currentColor" stroke-width="5.4" stroke-linecap="round" d="M19 31C15 38 9 40 5.5 35M43 30C47 35 54.5 33.5 56 25.5M24 35C23 43 18 48 11.5 48M38 35C39 43 44 48 50.5 48M29 36C29 44 27.5 50 22.5 54.5M33 36C33 44 34.5 50 39.5 54.5" /><circle cx="56.5" cy="19" r="4" fill="#ff6652" /></svg>
-              <div><strong>{{Your OC||你的 OC}}</strong><small>{{Lives on your own computer||安放在你自己的电脑上}}</small></div>
+              <div><strong>{{Your OC||你的 OC}}</strong><small>{{Shared context space||共享上下文空间}}</small></div>
+              <span class="space-private"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="10.5" width="14" height="10" rx="2.5" /><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5" /></svg>{{Private||私有}}</span>
             </header>
             <ul>
-              <li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7.5a2 2 0 0 1 2-2h4l2 2.5h8a2 2 0 0 1 2 2V17a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" /></svg><span>{{Projects||项目}}</span><small>{{What you are working on, and why||正在做什么，为什么做}}</small></li>
-              <li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7l2 2 3.5-3.5M4 15l2 2 3.5-3.5M13 8h7M13 16h7" /></svg><span>{{Tasks||任务}}</span><small>{{What is done, and what comes next||做完了什么，接下来做什么}}</small></li>
-              <li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 21V4m0 1h11l-2.5 3.5L17 12H6" /></svg><span>{{Decisions||决定}}</span><small>{{What was settled along the way||一路上定下了什么}}</small></li>
+              <li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7.5a2 2 0 0 1 2-2h4l2 2.5h8a2 2 0 0 1 2 2V17a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" /></svg><span>{{Projects||项目}}</span><small>{{Goals, background and materials||目标、背景和资料}}</small></li>
+              <li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7l2 2 3.5-3.5M4 15l2 2 3.5-3.5M13 8h7M13 16h7" /></svg><span>{{Tasks||任务}}</span><small>{{Who is doing what, and how far along||谁在做什么，做到了哪一步}}</small></li>
+              <li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 21V4m0 1h11l-2.5 3.5L17 12H6" /></svg><span>{{Decisions||决定}}</span><small>{{What was settled, and why||定下了什么，为什么}}</small></li>
             </ul>
+            <footer>{{Runs on your own computer or server||运行在你自己的电脑或服务器上}}</footer>
           </div>
         </figure>
       </section>
 
       <section class="section section-alt" aria-labelledby="why-title">
         <div class="wrap">
-          <div class="section-head"><h2 id="why-title">{{Your work lasts longer than any chat.||你的工作，比任何一次对话都长久。}}</h2></div>
+          <div class="section-head"><h2 id="why-title">{{Built for work that takes more than one agent||为多 Agent 协作而设计}}</h2></div>
           <div class="benefits">
             <article>
-              <span class="benefit-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3-9 5 9 5 9-5zM3 13l9 5 9-5" /></svg></span>
-              <h3>{{Everything in one place||所有工作，一个地方}}</h3>
-              <p>{{Projects, tasks and the decisions behind them stay together, so nothing gets lost in old chats.||项目、任务，以及背后的每个决定都放在一起，不会再淹没在旧对话里。}}</p>
-            </article>
-            <article>
-              <span class="benefit-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h13m0 0-3.5-3.5M17 8l-3.5 3.5M20 16H7m0 0 3.5-3.5M7 16l3.5 3.5" /></svg></span>
-              <h3>{{Switch AI whenever you like||AI 想换就换}}</h3>
-              <p>{{Try a new assistant any time. It reads what is already there and carries on, with no need to explain everything again.||随时换用新的 AI 助手。它会读到已有的内容直接接手，不用从头再讲一遍。}}</p>
+              <span class="benefit-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3" /><circle cx="4.5" cy="6" r="1.8" /><circle cx="19.5" cy="6" r="1.8" /><circle cx="12" cy="20.5" r="1.8" /><path d="M6 7l3.6 3M18 7l-3.6 3M12 15v3.7" /></svg></span>
+              <h3>{{One context, shared by every agent||一份上下文，所有 Agent 共用}}</h3>
+              <p>{{Each agent sees the same projects, tasks and decisions. What one finishes, the next can read at once, with no copying between chats.||每个 Agent 看到的都是同一份项目、任务和决定。一个做完的，另一个马上能读到，不用在对话之间来回复制。}}</p>
             </article>
             <article>
               <span class="benefit-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="10.5" width="14" height="10" rx="2.5" /><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5" /></svg></span>
-              <h3>{{Private by default||默认私密}}</h3>
-              <p>{{OC runs on your own computer. Your work is never uploaded to us, and we cannot read it.||OC 运行在你自己的电脑上。你的工作内容不会上传给我们，我们也看不到。}}</p>
+              <h3>{{Private, because you run it||私有，因为由你自己部署}}</h3>
+              <p>{{OC runs on your own computer or your own server. Your work is never uploaded to us. We keep only your account and plan.||OC 运行在你自己的电脑或服务器上。你的工作内容不会上传给我们，我们只保存你的账户和套餐。}}</p>
+            </article>
+            <article>
+              <span class="benefit-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h13m0 0-3.5-3.5M17 8l-3.5 3.5M20 16H7m0 0 3.5-3.5M7 16l3.5 3.5" /></svg></span>
+              <h3>{{Keep the work. Change the agent.||工作留下，AI 随你换。}}</h3>
+              <p>{{Add a new agent or drop an old one any time. The work stays in OC, so nobody has to explain everything again.||随时加入新的 Agent，或换掉旧的。工作留在 OC 里，不用从头再讲一遍。}}</p>
             </article>
           </div>
         </div>
@@ -110,9 +113,9 @@
         <div class="wrap">
           <div class="section-head"><h2 id="how-title">{{Up and running in three steps||三步就能用起来}}</h2></div>
           <ol class="steps">
-            <li><h3>{{Download and open||下载并打开}}</h3><p>{{Install OC like any other app, then click Start. There is nothing else to set up.||像装普通软件一样装好 OC，点「开始使用」。不需要其他设置。}}</p></li>
+            <li><h3>{{Install OC||安装 OC}}</h3><p>{{Install it like any other app, then click Start. There is nothing else to set up.||像装普通软件一样装好，点「开始使用」。不需要其他设置。}}</p></li>
             <li><h3>{{Sign in once||登录一次}}</h3><p>{{Use Google or your email to confirm this OC is yours.||用 Google 或邮箱登录，确认这个 OC 属于你。}}</p></li>
-            <li><h3>{{Connect your AI||接上你的 AI}}</h3><p>{{OC gives you a short message. Paste it to your AI assistant and it connects by itself.||OC 会给你一小段话，粘贴给你的 AI 助手，它就会自己连上。}}</p></li>
+            <li><h3>{{Connect your agents||接入你的 Agent}}</h3><p>{{OC gives you a short message. Paste it to each agent and it connects by itself.||OC 会给你一小段话，粘贴给每个 Agent，它就会自己连上。}}</p></li>
           </ol>
         </div>
       </section>
@@ -120,21 +123,21 @@
       <section class="section section-alt" id="downloads" aria-labelledby="downloads-title">
         <div class="wrap">
           <div class="section-head">
-            <h2 id="downloads-title">{{Get OC||获取 OC}}</h2>
-            <p>{{Choose where OC should live. It is the same OC either way, and you can move it later.||选一个地方安放 OC。两种方式是同一个 OC，以后也可以搬家。}}</p>
+            <h2 id="downloads-title">{{Run it where you choose||部署在你自己的地方}}</h2>
+            <p>{{Two ways to run OC. It is the same OC either way, and you can move it later.||两种部署方式，是同一个 OC，以后也可以搬家。}}</p>
           </div>
           <div class="get">
             <article class="card" id="desktop">
               <span class="tag">{{Best for most people||适合大多数人}}</span>
               <h3>{{On this computer||装在这台电脑上}}</h3>
-              <p>{{Install it like any app. Only the apps and AI assistants on this computer can reach it, which keeps it private.||像装普通软件一样安装。只有这台电脑上的应用和 AI 助手能访问它，所以足够私密。}}</p>
+              <p>{{Install it like any app. Only the apps and agents on this computer can reach it.||像装普通软件一样安装。只有这台电脑上的应用和 Agent 能访问它。}}</p>
               <div data-download-grid><!-- OC_DOWNLOADS --></div>
               <p class="fine" data-download-status role="status"></p>
             </article>
             <article class="card" id="linux-headless">
               <span class="tag">{{Always on||全天在线}}</span>
               <h3>{{On your own server||装在你自己的服务器上}}</h3>
-              <p>{{Choose this to reach OC from your phone, other computers, or AI assistants that run in the cloud. You need a Linux server that you manage.||想用手机、其他电脑或云端的 AI 助手访问 OC，就选这个。需要一台由你自己管理的 Linux 服务器。}}</p>
+              <p>{{Choose this to reach OC from your phone, other computers, or agents that run in the cloud. You need a Linux server that you manage.||想用手机、其他电脑或云端的 Agent 访问 OC，就选这个。需要一台由你自己管理的 Linux 服务器。}}</p>
               <!-- OC_SERVER_INSTALL -->
               <details class="download-integrity">
                 <summary>{{What the server needs||服务器需要什么}}</summary>
@@ -162,7 +165,7 @@
               <p class="plan-price">{{For your own work||满足个人使用}}</p>
               <ul class="plain-list">
                 <li>{{Projects, tasks and expert teams||项目、任务和专家团队}}</li>
-                <li>{{Connect one AI assistant||接入一个 AI 助手}}</li>
+                <li>{{Connect one agent||接入一个 Agent}}</li>
                 <li>{{Backup, restore and updates||备份、恢复和更新}}</li>
               </ul>
             </article>
@@ -172,7 +175,7 @@
               <ul class="plain-list">
                 <li>{{Everything in Free||包含免费版的全部功能}}</li>
                 <li>{{Automation and scheduled work||自动化与定时任务}}</li>
-                <li>{{More AI assistants and more than one OC||更多 AI 助手，多个 OC}}</li>
+                <li>{{More agents and more than one OC||更多 Agent，多个 OC}}</li>
               </ul>
             </article>
           </div>
@@ -184,8 +187,9 @@
         <div class="wrap">
           <div class="section-head"><h2 id="faq-title">{{Questions||常见问题}}</h2></div>
           <div class="faq">
-            <details class="faq-item"><summary>{{Do I need to know how to code?||需要会写代码吗？}}</summary><p>{{No. Installing OC is like installing any app, and connecting an AI assistant is copy and paste.||不需要。安装 OC 和安装普通软件一样，接入 AI 助手只需要复制粘贴。}}</p></details>
-            <details class="faq-item"><summary>{{Which AI assistants work with OC?||OC 支持哪些 AI 助手？}}</summary><p>{{Claude Code, Codex, Hermes, and other assistants that support MCP, the common way AI assistants connect to tools.||Claude Code、Codex、Hermes，以及其他支持 MCP 的助手。MCP 是 AI 助手连接工具的通用方式。}}</p></details>
+            <details class="faq-item"><summary>{{What is an agent, and which ones work with OC?||什么是 Agent？OC 支持哪些？}}</summary><p>{{An agent is an AI assistant that can do work for you, such as Claude Code, Codex or Hermes. Any agent that supports MCP, the common way AI assistants connect to tools, can join your OC.||Agent 就是能替你动手做事的 AI 助手，比如 Claude Code、Codex、Hermes。只要支持 MCP（AI 助手连接工具的通用方式），就能接入你的 OC。}}</p></details>
+            <details class="faq-item"><summary>{{Do agents get in each other's way?||多个 Agent 同时工作会不会乱？}}</summary><p>{{No. A task is held by one agent at a time, and what each agent did and decided is written to the same place, where the others read it.||不会。一个任务同一时间只由一个 Agent 领取；每个 Agent 做了什么、定了什么，都记在同一个地方，其他 Agent 接着读。}}</p></details>
+            <details class="faq-item"><summary>{{Do I need to know how to code?||需要会写代码吗？}}</summary><p>{{No. Installing OC is like installing any app, and connecting an agent is copy and paste.||不需要。安装 OC 和安装普通软件一样，接入 Agent 只需要复制粘贴。}}</p></details>
             <details class="faq-item"><summary>{{Where is my work kept?||我的工作内容存在哪里？}}</summary><p>{{On the computer or server where you installed OC. We keep only your account, your plan, and a record of which OC is yours. We never receive your projects, conversations or files.||存在你安装 OC 的那台电脑或服务器上。我们只保存你的账户、套餐，以及哪个 OC 属于你的记录，不会接收你的项目、对话或文件。}}</p></details>
             <details class="faq-item"><summary>{{Can I use it on my phone or another computer?||能在手机或另一台电脑上用吗？}}</summary><p>{{Yes, when OC is installed on your own server. An OC installed on your computer works only on that computer, which is what keeps it private. You can move from one to the other with a backup.||可以，前提是把 OC 装在你自己的服务器上。装在电脑上的 OC 只能在那台电脑上使用，这正是它私密的原因。两者之间可以通过备份互相迁移。}}</p></details>
             %OC_RELEASE_QUESTION%

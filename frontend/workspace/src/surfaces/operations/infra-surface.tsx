@@ -34,14 +34,14 @@ function groupFor(row: InfraRow, axis: InfraAxis): string {
 }
 
 function InfraDetail({ row }: { readonly row: InfraRow | undefined }) {
-  if (!row) return <aside className="oc-m8-node-detail"><span>INFRA OBJECT</span><h2>选择一个基础设施对象</h2><p>详情会显示声明、断言、波及面和恢复路径。</p></aside>;
+  if (!row) return <aside className="oc-m8-node-detail"><h2>选择一个基础设施对象</h2><p>详情会显示声明、断言、波及面和恢复路径。</p></aside>;
   return <aside className="oc-m8-infra-detail"><span>{row.bucket} · {layerLabel[row.layer] ?? row.layer}</span><h2>{row.title ?? row.name}</h2><p>{row.description || "没有对象说明。"}</p><dl><div><dt>Presence</dt><dd>{row.presence ? "在手" : "缺失"}</dd></div><div><dt>Health</dt><dd data-health={row.health}>{healthLabel[row.health]}</dd></div><div><dt>Critical</dt><dd>{row.critical ? "承重" : "非承重"}</dd></div><div><dt>Declared</dt><dd>{row.declared_in ?? "未声明来源"}</dd></div></dl><section><h3>断言 · {row.expectations.length}</h3>{row.expectations.length ? row.expectations.map((item) => <article key={item.name} data-health={item.state}><strong>{item.name}</strong><span>{item.state} · {item.severity}</span><p>{item.detail}</p></article>) : <p>没有任何断言看着它；这不是健康证据。</p>}</section><section><h3>波及能力</h3><p>{row.impacted_capabilities.join(" · ") || "未声明"}</p></section><section><h3>恢复路径</h3><p>{row.recover_how || (row.critical ? "承重但没有声明恢复方法。" : "未声明")}</p></section></aside>;
 }
 
 function InfraCanvas({ axis, rows, limit, selectedId, onSelect, onMore }: { readonly axis: InfraAxis; readonly rows: readonly InfraRow[]; readonly limit: number; readonly selectedId: string; readonly onSelect: (row: InfraRow) => void; readonly onMore: () => void }) {
   if (axis === "gap") {
     const risky = rows.filter((row) => gaps(row).length);
-    return <section className="oc-m8-infra-gaps" id="infra-title" tabIndex={-1}><header><span>RISK QUEUE</span><h2>{risky.length} 个需要判断的缺口</h2><p>缺失、故障、无人观测、不可恢复分别保留，不折叠成一个“异常”。</p></header>{risky.map((row, index) => <button type="button" key={row.name} onClick={() => onSelect(row)} aria-current={row.name === selectedId || undefined} data-severity={severity(row)}><span>{String(index + 1).padStart(2, "0")}</span><div><small>{gaps(row).map((gap) => gapLabel[gap]).join(" · ")}</small><strong>{row.title ?? row.name}</strong><p>{row.description ?? row.declared_in ?? "没有对象说明"}</p></div><dl><div><dt>波及</dt><dd>{row.impacted_capabilities.length}</dd></div><div><dt>恢复</dt><dd>{row.recover_how ? "已声明" : "缺失"}</dd></div></dl></button>)}</section>;
+    return <section className="oc-m8-infra-gaps" id="infra-title" tabIndex={-1}><header><h2>{risky.length} 个需要判断的缺口</h2><p>缺失、故障、无人观测、不可恢复分别保留，不折叠成一个“异常”。</p></header>{risky.map((row, index) => <button type="button" key={row.name} onClick={() => onSelect(row)} aria-current={row.name === selectedId || undefined} data-severity={severity(row)}><span>{String(index + 1).padStart(2, "0")}</span><div><small>{gaps(row).map((gap) => gapLabel[gap]).join(" · ")}</small><strong>{row.title ?? row.name}</strong><p>{row.description ?? row.declared_in ?? "没有对象说明"}</p></div><dl><div><dt>波及</dt><dd>{row.impacted_capabilities.length}</dd></div><div><dt>恢复</dt><dd>{row.recover_how ? "已声明" : "缺失"}</dd></div></dl></button>)}</section>;
   }
   if (axis === "layer") {
     const layers = [...new Set(rows.map((row) => row.layer))].sort((a, b) => Object.keys(layerLabel).indexOf(a) - Object.keys(layerLabel).indexOf(b));
@@ -65,9 +65,9 @@ export function M8InfraSurface({ route, onNavigate }: { readonly route: RouteSna
   const filtered = useMemo(() => rows.filter((row) => match(row, query) && (!bucket || row.bucket === bucket)).sort((a, b) => severity(b) - severity(a) || groupFor(a, axis).localeCompare(groupFor(b, axis)) || a.name.localeCompare(b.name)), [rows, query, bucket, axis]);
   const selectedRows = objectPage.data ? flatten(objectPage.data.infra) : rows;
   const selected = selectedId ? selectedRows.find((row) => row.name === selectedId) : undefined;
-  if (page.isPending) return <section className="oc-m8-state" aria-busy="true"><span>INFRA COMPOSITION</span><h1>正在读取承重路径</h1></section>;
-  if (page.isError) return <section className="oc-m8-state" role="alert"><span>INFRA FAILURE</span><h1>基础设施目录没有到达</h1><p>{page.error instanceof Error ? page.error.message : "读取失败"}</p><button type="button" onClick={() => void page.refetch()}>重新读取</button></section>;
-  const source = page.data.sources.infra; if (!source?.ok && !rows.length) return <section className="oc-m8-state" role="alert"><span>INFRA UNAVAILABLE</span><h1>目录来源不可用</h1><p>{source?.detail ?? "Authority 没有返回任何可确认对象。"}</p><button type="button" onClick={() => void page.refetch()}>重试</button></section>;
+  if (page.isPending) return <section className="oc-m8-state" aria-busy="true"><h1>正在读取承重路径</h1></section>;
+  if (page.isError) return <section className="oc-m8-state" role="alert"><h1>基础设施目录没有到达</h1><p>{page.error instanceof Error ? page.error.message : "读取失败"}</p><button type="button" onClick={() => void page.refetch()}>重新读取</button></section>;
+  const source = page.data.sources.infra; if (!source?.ok && !rows.length) return <section className="oc-m8-state" role="alert"><h1>目录来源不可用</h1><p>{source?.detail ?? "Authority 没有返回任何可确认对象。"}</p><button type="button" onClick={() => void page.refetch()}>重试</button></section>;
   const exceptions = rows.filter((row) => severity(row) > 0).slice(0, 6);
   const buckets = [...new Set(rows.map((row) => row.bucket))];
   return <F5DenseOperations label="基础设施控制台" state={!source?.ok ? "partial" : "normal"} route={{ canonicalHref: "/cockpit?v=onboarding&system=infra", detailParam: "obj", selectionActive: Boolean(selectedId), restorationKey: "infra-title" }}

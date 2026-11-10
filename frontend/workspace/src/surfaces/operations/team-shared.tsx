@@ -28,7 +28,7 @@ export function TeamIdentity({ page, lens, snapshot }: { readonly page: SpacePag
 }
 
 export function TeamUnavailable({ onRetry }: { readonly onRetry: () => void }) {
-  return <section className="oc-m8-state" role="alert"><span>TEAM AUTHORITY</span><h1>团队声明没有到达</h1><p>不会用 Role 计数伪造资源门户。</p><button type="button" onClick={onRetry}>重新读取</button></section>;
+  return <section className="oc-m8-state" role="alert"><h1>团队声明没有到达</h1><p>不会用 Role 计数伪造资源门户。</p><button type="button" onClick={onRetry}>重新读取</button></section>;
 }
 
 export function OperationShell({ page, lens, children }: { readonly page: SpacePage; readonly lens: string; readonly children: ReactNode; readonly onNavigate: (href: string) => void }) {

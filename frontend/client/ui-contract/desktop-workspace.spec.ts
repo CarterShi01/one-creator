@@ -139,8 +139,7 @@ test("desktop Messages omits browser Push enrollment while retaining the actual 
   await page.goto(desktop("/cockpit"), { waitUntil: "domcontentloaded" });
   await expect(page.getByText("决定是否调整动态规划训练配比").first()).toBeVisible();
   await expect(page.locator(".oc-m6-notification-setup")).toHaveCount(0);
-  await expect(page.getByText("MOBILE SIGNAL", { exact: true })).toHaveCount(0);
-  await expect(page.getByRole("button", { name: "在这台 iPhone 开启通知" })).toHaveCount(0);
+  await expect(page.getByLabel("手机通知")).toHaveCount(0);
   await page.getByRole("button", { name: /决定是否调整动态规划训练配比/ }).click();
   const receipt = page.waitForResponse((response) => new URL(response.url()).pathname.endsWith("/read") && response.request().method() === "POST");
   await page.getByRole("button", { name: "标记已读", exact: true }).click();
@@ -157,7 +156,7 @@ const scenarios = [
   { name: "agent-connections", path: "/cockpit?v=agent&agent_view=connections", surface: "agent.connections", text: "Claude Code · Singapore 2" },
   { name: "agent-knowledge", path: "/cockpit?v=agent&agent_view=knowledge", surface: "agent.knowledge", text: "会话内容" },
   { name: "agent-automation", path: "/cockpit?v=agent&agent_view=automation", surface: "agent.automation.schedules", text: "每日复盘" },
-  { name: "projects", path: "/cockpit?v=projects", surface: "projects.index", text: "项目就是目录" },
+  { name: "projects", path: "/cockpit?v=projects", surface: "projects.index", text: "选择一个项目" },
   { name: "project-overview", path: "/cockpit?v=projects&obj=project%3Aalgorithm_practice", surface: "projects.overview", text: "建立可复盘的算法训练闭环。" },
   { name: "project-intent", path: "/cockpit?v=projects&obj=project%3Aalgorithm_practice&extension=intent", surface: "projects.intent-extension", text: "形成稳定的算法推导能力" },
   { name: "project-content", path: "/cockpit?v=projects&obj=project%3Aalgorithm_practice&ptab=content", surface: "projects.content", text: "项目资料" },
@@ -251,7 +250,7 @@ test("900px selected DAG and long CJK object/account labels stay within the desk
   await expect(page.getByLabel("项目").locator("option:checked")).toHaveText(project.title);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
   await screenshot(page, "900-project-dag-long-labels");
-  const trigger = page.getByRole("button", { name: "long-context-owner@example.com account menu" });
+  const trigger = page.getByRole("button", { name: /long-context-owner@example.com.*账户菜单/ });
   await expect(trigger).toBeInViewport();
   await trigger.click();
   await expect(page.locator(".oc-account-menu__popover")).toBeInViewport();
@@ -342,10 +341,10 @@ test("bottom account opens upward with official native management, safe connecti
   await page.setViewportSize({ width: 900, height: 664 });
   await page.goto(desktop("/cockpit?v=agent"));
   await expect(page.getByRole("heading", { name: "运行", exact: true, level: 1 })).toBeVisible();
-  const trigger = page.getByRole("button", { name: "builder@example.com account menu" });
+  const trigger = page.getByRole("button", { name: /builder@example.com.*账户菜单/ });
   await trigger.click();
   const popover = page.locator(".oc-account-menu__popover");
-  await expect(popover.getByRole("button", { name: "Account & settings" })).toBeVisible();
+  await expect(popover.getByRole("button", { name: "账户与设置" })).toBeVisible();
   // Without a native host there is no connection screen, so no inert control is offered.
   await expect(page.getByRole("button", { name: "连接设置", exact: true })).toHaveCount(0);
   const boxes = await Promise.all([trigger.boundingBox(), popover.boundingBox()]);
@@ -357,11 +356,11 @@ test("bottom account opens upward with official native management, safe connecti
   // Without a native host, Account management opens the official site's Account page in a new window.
   await page.context().route("https://contextoctopus.example/**", (route) => route.fulfill({ contentType: "text/html", body: "<!doctype html><title>Official Account</title>" }));
   await trigger.click();
-  const [account] = await Promise.all([page.waitForEvent("popup"), popover.getByRole("button", { name: "Account & settings" }).click()]);
+  const [account] = await Promise.all([page.waitForEvent("popup"), popover.getByRole("button", { name: "账户与设置" }).click()]);
   await account.waitForURL("https://contextoctopus.example/account");
   await account.close();
   await trigger.click();
-  await popover.getByRole("button", { name: "Sign out" }).click();
+  await popover.getByRole("button", { name: "退出登录" }).click();
   await expect.poll(() => logout).toBe(1);
 });
 

@@ -1,5 +1,5 @@
 .oc-work-identity-actions { display: flex; flex-wrap: wrap; align-items: end; gap: var(--oc-space-3); }
-.oc-work-filter { display: grid; gap: var(--oc-space-1); font-size: .78rem; }
+.oc-work-filter { display: grid; gap: var(--oc-space-1); font-size: .8125rem; }
 .oc-work-filter select { min-width: 12rem; max-width: 100%; }
 .oc-work-project-link { border: 0; background: none; padding: 0; color: inherit; text-decoration: underline; cursor: pointer; font: inherit; }
 @media (max-width: 720px) {

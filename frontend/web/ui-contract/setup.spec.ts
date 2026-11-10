@@ -86,14 +86,21 @@ test("public setup is anonymous and sends existing Agents to their own environme
   expect(instruction).toContain("register-agent");
   expect(instruction).not.toMatch(/--managed|--confirmed|Provider Host/);
   expect(instruction).not.toContain("oc.enjoyapier.cloud");
-  await expect(page.getByRole("heading", { name: "先接入 MCP" })).toBeVisible();
-  await expect(page.getByRole("heading", { name: "让 Agent 领取任务" })).toBeVisible();
-  await expect(page.getByText("Call register-agent with your agent id", { exact: false })).toBeVisible();
+  await expect(page.getByRole("status")).toContainText("现在粘贴到 Agent 的对话里。");
+  // Three plain steps stay on the page; reference material is collapsed until asked for.
+  for (const step of ["接入", "选择唤醒方式", "领取第一个任务"]) {
+    await expect(page.getByRole("heading", { level: 2, name: step, exact: true })).toBeVisible();
+  }
+  await expect(page.getByText("每 180 分钟（建议）", { exact: false })).toBeHidden();
+  await page.getByText("唤醒方式与查看频率").click();
   await expect(page.getByText("每 180 分钟（建议）", { exact: false })).toBeVisible();
+  await expect(page.getByText("工作时间里每隔几小时看一次。")).toBeVisible();
+  await expect(page.getByText("Agent 的客户端订阅 OC 的事件", { exact: false })).toBeVisible();
+  await expect(page.getByText("Call register-agent with your agent id", { exact: false })).toBeVisible();
   await expect(page.getByText("Every check uses this Agent's own quota", { exact: false })).toBeVisible();
-  await expect(page.getByRole("heading", { name: "下一次 Session 的能力边界" })).toBeVisible();
-  await expect(page.getByText("WorkBuddy：默认 notified", { exact: false })).toBeVisible();
-  await expect(page.getByText("原生日常 Session 自动捕获不支持", { exact: false })).toBeVisible();
+  await page.getByText("能力边界与已知限制").click();
+  await expect(page.getByText("WorkBuddy：默认连接并接收提醒；可接收 OC 的提醒", { exact: false })).toBeVisible();
+  await expect(page.getByText("原生日常会话自动捕获不支持", { exact: false })).toBeVisible();
   await expect(page.getByText(/oc agent|--managed|托管执行|Provider Host/)).toHaveCount(0);
   await expect(page.getByRole("link", { name: "打开 OC 应用" })).toHaveCount(0);
   expect(privateRequests).toEqual([]);
@@ -163,7 +170,9 @@ test("setup tolerates an older contract that still lists the retired managed tie
   });
   await page.goto("/setup");
   await expect(page.getByRole("button", { name: "复制给 Agent 的指令" })).toBeVisible();
-  await expect(page.getByRole("heading", { name: "让 Agent 领取任务" })).toHaveCount(0);
+  await expect(page.getByRole("heading", { name: "接入", exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "领取第一个任务" })).toHaveCount(0);
+  await expect(page.getByText("唤醒方式与查看频率")).toHaveCount(0);
   await expect(page.getByText(/oc agent|--managed|托管执行/)).toHaveCount(0);
 });
 

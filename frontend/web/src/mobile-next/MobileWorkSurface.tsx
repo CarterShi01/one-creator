@@ -3,27 +3,53 @@ import type { MobileNextWorkItem } from "@oc/contract/mobile-next";
 import { mobileNextQueries, taskDetailHref, taskProjectLabel } from "@/query";
 import { useMobileContext } from "./mobile-context";
 import { prepareCompatibilityReturn } from "./mobile-compat";
+import { relativeTime } from "./mobile-time";
 
 /** The most urgent held Task inside the affair in Work, where its question and progress live. */
 function workTaskHref(row: MobileNextWorkItem): string {
   return taskDetailHref(row.active_task_ids[0] ?? row.root_task_id);
 }
 
-export function MobileWorkSurface({ onChat }: { readonly onChat: () => void }) {
-  const work = useQuery(mobileNextQueries.work());
+function WorkCard({ row }: { readonly row: MobileNextWorkItem }) {
   const { setPending, scope } = useMobileContext();
+  const waiting = row.status === "waiting_human";
+  const updated = relativeTime(row.updated_at);
+  return <article data-waiting={waiting || undefined}>
+    <header><span>{waiting ? "等你回答" : "进行中"}</span><small>{taskProjectLabel(row.project)}</small></header>
+    <h2>{row.title}</h2>
+    <dl>
+      <div><dt>Agent</dt><dd>{row.agent ?? "未知"}</dd></div>
+      <div><dt>最近进展{updated ? ` · ${updated}` : ""}</dt><dd>{row.progress ?? "还没有进展汇报"}</dd></div>
+    </dl>
+    <footer><a className={waiting ? "oc-mobile-next__primary" : "oc-mobile-next__secondary"} href={workTaskHref(row)} onClick={(event) => {
+      const target = event.currentTarget.href.replace(window.location.origin, "");
+      const context = { ref: `work://task/${row.root_task_id}`, kind: "task" as const, label: row.title, legacyHref: target };
+      setPending(context);
+      const href = prepareCompatibilityReturn(scope, context, target, "/m/work");
+      if (!href) event.preventDefault();
+    }}>{waiting ? "去回答问题" : "查看任务"}</a></footer>
+  </article>;
+}
+
+export function MobileWorkSurface() {
+  const work = useQuery(mobileNextQueries.work());
   const rows = work.data?.items ?? [];
-  const unavailable = Object.entries(work.data?.sources ?? {}).filter(([, source]) => source.availability !== "available").map(([name]) => name);
-  const taskRef = (row: MobileNextWorkItem) => `work://task/${row.root_task_id}`;
-  return <section className="oc-mobile-next__surface" aria-label="进行中">
-    <header className="oc-mobile-next__heading"><span>ROOT WORK / LIVE</span><h1>进行中</h1><p>以任务为单位，告诉你它由哪个 Agent 推进、最近一次进展是什么。</p></header>
-    {work.isPending ? <div className="oc-mobile-next__empty" aria-busy="true"><strong>正在确认进行中任务</strong></div> : null}
-    {work.isError ? <div className="oc-mobile-next__warning" role="alert">进行中的任务暂时不可达。<button type="button" onClick={() => void work.refetch()}>重新读取</button></div> : null}
-    {unavailable.length ? <p className="oc-mobile-next__warning" role="status">部分数据不完整；未知不等于没有在进行。</p> : null}
-    {!work.isPending && !work.isError && !rows.length ? <div className="oc-mobile-next__empty"><strong>{work.data?.partial ? "进行中工作暂时无法完整确认" : "当前没有被 Agent 领取的任务"}</strong><p>Agent 领取的 Task 和等你回答的问题会在这里出现。</p></div> : <div className="oc-mobile-next__work-list">{rows.map((row: MobileNextWorkItem) => <article key={row.root_task_id} data-waiting={row.status === "waiting_human" || undefined}>
-      <header><span>{row.status === "waiting_human" ? "等你回答" : "进行中"}</span><small>{taskProjectLabel(row.project)}</small></header><h2>{row.title}</h2>
-      <dl><div><dt>Agent</dt><dd>{row.agent ?? "Agent 未知"}</dd></div><div><dt>最近进展</dt><dd>{row.progress ?? "还没有进展汇报"}</dd></div></dl>
-      <footer><button type="button" onClick={() => { setPending({ ref: taskRef(row), kind: "task", label: row.title, legacyHref: workTaskHref(row) }); onChat(); }}>继续对话</button><a href={workTaskHref(row)} onClick={(event) => { const target = event.currentTarget.href.replace(window.location.origin, ""); const context = { ref: taskRef(row), kind: "task" as const, label: row.title, legacyHref: target }; setPending(context); const href = prepareCompatibilityReturn(scope, context, target, "/m/work"); if (!href) event.preventDefault(); }}>{row.status === "waiting_human" ? "去回答问题" : "查看完整页面"}</a></footer>
-    </article>)}</div>}
+  const waiting = rows.filter((row) => row.status === "waiting_human");
+  const active = rows.filter((row) => row.status !== "waiting_human");
+  const unavailable = Object.values(work.data?.sources ?? {}).some((source) => source.availability !== "available");
+  const summary = !rows.length ? "Agent 正在做的任务，和它们等你回答的问题。"
+    : [waiting.length ? `${waiting.length} 个等你回答` : "", active.length ? `${active.length} 个进行中` : ""].filter(Boolean).join(" · ");
+  return <section className="oc-mobile-next__surface" aria-label="工作">
+    <header className="oc-mobile-next__heading"><h1>工作</h1><p>{summary}</p></header>
+    {work.isPending ? <div className="oc-mobile-next__empty" aria-busy="true"><strong>正在读取进行中的任务…</strong></div> : null}
+    {work.isError ? <div className="oc-mobile-next__warning" role="alert"><span>进行中的任务暂时读取不到。</span><button type="button" onClick={() => void work.refetch()}>重新读取</button></div> : null}
+    {unavailable ? <p className="oc-mobile-next__warning" role="status">部分数据暂时读取不到，列表可能不完整。</p> : null}
+    {!work.isPending && !work.isError && !rows.length ? <div className="oc-mobile-next__empty">
+      <svg aria-hidden="true" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="3" /><path d="M8.5 9.5h7M8.5 14.5h4.5" /></svg>
+      <strong>{work.data?.partial ? "暂时无法确认进行中的任务" : "现在没有 Agent 在做的任务"}</strong>
+      <p>Agent 领取任务后，它的进展和等你回答的问题会出现在这里。</p>
+    </div> : null}
+    {waiting.length ? <section className="oc-mobile-next__group" aria-label="等你回答"><h2>等你回答</h2><div className="oc-mobile-next__list">{waiting.map((row) => <WorkCard key={row.root_task_id} row={row} />)}</div></section> : null}
+    {active.length ? <section className="oc-mobile-next__group" aria-label="进行中"><h2>进行中</h2><div className="oc-mobile-next__list">{active.map((row) => <WorkCard key={row.root_task_id} row={row} />)}</div></section> : null}
   </section>;
 }

@@ -89,14 +89,14 @@ function valueOrUnknown(value: number | null): string {
 }
 
 function PageFailure({ error, onRetry }: { readonly error: unknown; readonly onRetry: () => void }) {
-  return <section className="oc-m5-state" role="alert"><span>READ FAILURE</span><h1>权威数据没有到达</h1>
+  return <section className="oc-m5-state" role="alert"><h1>权威数据没有到达</h1>
     <p>{error instanceof Error ? error.message : "无法读取这个工作面。"}</p><button type="button" onClick={onRetry}>重新读取</button></section>;
 }
 
 // Cold entry only. Route-to-route loading belongs to the active Floorplan so
 // navigation, identity and directory context remain mounted.
 function ColdPageLoading() {
-  return <section className="oc-m5-state" aria-busy="true"><span>COMPOSING</span><h1>正在组合工作面</h1><p>等待各权威返回，不提前填入猜测值。</p></section>;
+  return <section className="oc-m5-state" aria-busy="true"><h1>正在组合工作面</h1><p>等待各权威返回，不提前填入猜测值。</p></section>;
 }
 
 /** A Project's Tasks live in Work, filtered by this Project (ADR 0156). */
@@ -136,11 +136,11 @@ function ProjectIndex({ page, route, hasMore, loadingMore, onMore }: { readonly 
   const bySlug = new Map(projects.map((project) => [project.slug, project]));
   const roots = projects.filter((project) => !project.parent || !bySlug.has(project.parent)).length;
   return <section className="oc-project-index-welcome" id="project-index-title" tabIndex={-1}>
-    <span>PROJECT DIRECTORY</span><h1>项目就是目录</h1><p>父节点与叶子节点都是完整项目，都可以拥有自己的内容。请从项目目录树选择一个目录；项目的任务在“工作”里按项目筛选。</p>
+    <h1>选择一个项目</h1><p>从项目目录里选择一个项目，查看它的概况和内容。上级项目和子项目都是完整的项目；项目的任务在「工作」里按项目筛选。</p>
     {route.params.tag ? <p role="status">当前标签筛选：<strong>#{route.params.tag}</strong></p> : null}
-    <dl><div><dt>可见项目</dt><dd>{projects.length}{hasMore ? ` / ${page.total}` : ""}</dd></div><div><dt>根项目</dt><dd>{roots}</dd></div><div><dt>固定页面</dt><dd>概况 · 内容</dd></div></dl>
+    <dl><div><dt>项目</dt><dd>{projects.length}{hasMore ? ` / ${page.total}` : ""}</dd></div><div><dt>顶层项目</dt><dd>{roots}</dd></div></dl>
     {hasMore ? <button type="button" disabled={loadingMore} onClick={onMore}>{loadingMore ? "正在加载全部项目…" : "继续加载项目目录"}</button> : null}
-    <aside><strong>创建项目</strong><p>项目仍由 Agent 创建；创建后会按 parent 关系出现在同一棵目录树中。</p></aside>
+    <aside><strong>怎么新建项目</strong><p>让已接入的 Agent 创建：告诉它项目名称和它属于哪个上级项目，创建后会出现在目录里。</p></aside>
   </section>;
 }
 
@@ -158,10 +158,10 @@ function ProjectOverview({ page, project, route, onNavigate }: { readonly page: 
     identity={<ProjectIdentity projects={allProjects(page)} project={project} />}
     tertiaryNavigation={<div className="oc-project-navigation-stack"><MaterialNav project={project.slug} route={route} current="overview" onNavigate={onNavigate} /><OverviewViewTabs project={project.slug} route={route} current="status" onNavigate={onNavigate} /></div>}
     primary={<article className="oc-m5-project-overview" id="project-object-title" tabIndex={-1}>
-      <section className="oc-project-summary"><span>PROJECT PROFILE</span><h2>{project.description ?? "尚未填写项目说明"}</h2><p>{parent ? `${parent.title} / ${project.title}` : project.title}</p></section>
+      <section className="oc-project-summary"><h2>{project.description ?? "尚未填写项目说明"}</h2><p>{parent ? `${parent.title} / ${project.title}` : project.title}</p></section>
       <section className="oc-m5-readings"><div><small>运行</small><strong>{valueOrUnknown(project.running)}</strong></div><div><small>阻塞</small><strong data-alert={(project.blocked ?? 0) > 0 || undefined}>{valueOrUnknown(project.blocked)}</strong></div><div><small>就绪</small><strong>{valueOrUnknown(project.ready)}</strong></div><div><small>实例</small><strong>{project.instances?.length ?? 0}</strong></div></section>
-      {project.instances?.length ? <section className="oc-m5-instance-list"><span>RUNNING MATERIAL</span>{project.instances.map((instance) => <div key={`${instance.kind}:${instance.name}`}><strong>{instance.name}</strong><small>{instance.kind} · {instance.state}</small><p>{instance.detail ?? "没有更多说明"}</p></div>)}</section> : null}
-      <aside className="oc-m5-object-facts"><span>目录信息</span><dl><div><dt>上级项目</dt><dd>{parent?.title ?? "根项目"}</dd></div><div><dt>任务</dt><dd><a href={projectWorkHref(project.slug)} onClick={(event) => { event.preventDefault(); onNavigate(projectWorkHref(project.slug)); }}>在工作中查看 →</a></dd></div><div><dt>可见范围</dt><dd>{project.exposure ?? "未声明"}</dd></div><div><dt>状态</dt><dd>{project.status}</dd></div></dl><div className="oc-m5-project-tags" aria-label="项目类型">{project.types.length ? project.types.map((type) => publishedRoles.has(type) ? <button key={type} type="button" onClick={() => onNavigate(`/cockpit?v=team&obj=role:${encodeURIComponent(type)}`)}>类型 · {type}</button> : <span key={type} role="status">阻断 · 缺少 team/{type}</span>) : <span>普通项目</span>}</div><div className="oc-m5-project-tags" aria-label="项目标签">{project.tags.length ? project.tags.map((tag) => <button key={tag} type="button" onClick={() => onNavigate(projectTagHref(tag, route))}>#{tag}</button>) : <span>无标签</span>}</div></aside>
+      {project.instances?.length ? <section className="oc-m5-instance-list">{project.instances.map((instance) => <div key={`${instance.kind}:${instance.name}`}><strong>{instance.name}</strong><small>{instance.state === "blocked" ? "阻塞" : instance.state === "running" ? "进行中" : instance.state === "ready" ? "就绪" : instance.state === "dead" ? "已停止" : instance.state}</small><p>{instance.detail ?? "没有更多说明"}</p></div>)}</section> : null}
+      <aside className="oc-m5-object-facts"><span>目录信息</span><dl><div><dt>上级项目</dt><dd>{parent?.title ?? "根项目"}</dd></div><div><dt>任务</dt><dd><a href={projectWorkHref(project.slug)} onClick={(event) => { event.preventDefault(); onNavigate(projectWorkHref(project.slug)); }}>在工作中查看 →</a></dd></div><div><dt>可见范围</dt><dd>{project.exposure === "private" ? "私有" : project.exposure === "public" ? "公开" : project.exposure ?? "未声明"}</dd></div><div><dt>状态</dt><dd>{project.status === "active" ? "进行中" : project.status === "archived" ? "已归档" : project.status === "paused" ? "已暂停" : project.status}</dd></div></dl><div className="oc-m5-project-tags" aria-label="项目类型">{project.types.length ? project.types.map((type) => publishedRoles.has(type) ? <button key={type} type="button" onClick={() => onNavigate(`/cockpit?v=team&obj=role:${encodeURIComponent(type)}`)}>类型 · {type}</button> : <span key={type} role="status">阻断 · 缺少 team/{type}</span>) : <span>普通项目</span>}</div><div className="oc-m5-project-tags" aria-label="项目标签">{project.tags.length ? project.tags.map((tag) => <button key={tag} type="button" onClick={() => onNavigate(projectTagHref(tag, route))}>#{tag}</button>) : <span>无标签</span>}</div></aside>
     </article>}
     evidence={<EvidenceFooter observedAt={page.observed_at} items={[{ label: "Object", value: `project:${project.slug}` }, { label: "Truth", value: "Authority composition" }]} />} />;
 }
@@ -201,7 +201,7 @@ function IntentGraph({ graph, selected, project, route, onNavigate }: { readonly
 }
 
 function BodyReader({ label, query, empty }: { readonly label: string; readonly query: { isPending: boolean; isError: boolean; error: unknown; data: { content: string; truncated: boolean } | undefined }; readonly empty: string }) {
-  return <article className="oc-m5-reader"><span>ON-DEMAND BODY</span><h2>{label}</h2>{query.isPending ? <p>{empty}</p> : query.isError ? <p role="alert">{query.error instanceof Error ? query.error.message : "正文读取失败"}</p> : query.data?.content ? <pre>{query.data.content}</pre> : <p>这份材料没有正文。</p>}{query.data?.truncated ? <small>正文已由权威按预算截断。</small> : null}</article>;
+  return <article className="oc-m5-reader"><h2>{label}</h2>{query.isPending ? <p>{empty}</p> : query.isError ? <p role="alert">{query.error instanceof Error ? query.error.message : "正文读取失败"}</p> : query.data?.content ? <pre>{query.data.content}</pre> : <p>这份材料没有正文。</p>}{query.data?.truncated ? <small>正文已由权威按预算截断。</small> : null}</article>;
 }
 
 const documentGenreLabels = {

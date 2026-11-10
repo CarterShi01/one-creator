@@ -64,7 +64,7 @@ function RunDetail({ run, busy, onDecision, onResume }: {
           <div><strong>{operationLabel(operation.action)}</strong><p>{operation.reason}</p><small>{operation.target_ref ?? `${operation.evidence_refs.length} 条证据`}</small></div>
         </article>)}
       </section>
-      <div className="oc-reconcile-digest"><span>PLAN DIGEST</span><code>{run.plan.plan_digest}</code></div>
+      <div className="oc-reconcile-digest"><code>{run.plan.plan_digest}</code></div>
     </> : null}
     {run.state === "awaiting_review" ? <div className="oc-reconcile-decisions">
       <button type="button" disabled={busy} onClick={() => onDecision("approve_exact")}>批准这一版计划</button>
@@ -164,8 +164,8 @@ export function AgentKnowledgeSurface({ route, navigation, onNavigate }: {
     setNotice(""); request.mutate(command);
   };
   const busy = request.isPending || decide.isPending || resume.isPending || bindingState.isPending;
-  if (page.isPending) return <section className="oc-agent-state" aria-busy="true"><span>KNOWLEDGE RECONCILIATION</span><h1>正在读取 Agent 知识覆盖</h1></section>;
-  if (page.isError || !page.data) return <section className="oc-agent-state" role="alert"><span>SOURCE FAILURE</span><h1>知识同步暂不可达</h1><p>Coverage 不会因此前移。</p><button type="button" onClick={() => void page.refetch()}>重新读取</button></section>;
+  if (page.isPending) return <section className="oc-agent-state" aria-busy="true"><h1>正在读取 Agent 知识覆盖</h1></section>;
+  if (page.isError || !page.data) return <section className="oc-agent-state" role="alert"><h1>知识同步暂不可达</h1><p>Coverage 不会因此前移。</p><button type="button" onClick={() => void page.refetch()}>重新读取</button></section>;
   const activeRun = detail.data ?? page.data.runs.find((row) => row.run_ref === selectedRunRef);
   return <F5DenseOperations label="Agent Knowledge" state={page.data.availability === "available" ? "normal" : "partial"}
     route={{ canonicalHref: "/cockpit?v=agent&agent_view=knowledge", detailParam: "run", detailPresentation: "split", selectionActive: Boolean(activeRun), restorationKey: "agent-knowledge-title" }}
@@ -179,7 +179,7 @@ export function AgentKnowledgeSurface({ route, navigation, onNavigate }: {
     </div>}
     primary={<main className="oc-reconcile-workspace" id="agent-knowledge-title" tabIndex={-1}>
       <section className="oc-reconcile-builder" aria-labelledby="reconcile-builder-title">
-        <header><div><span>NEW RECONCILIATION</span><h2 id="reconcile-builder-title">更新到 OC</h2></div><p>上传 Agent 或 ChatGPT 导出的会话，生成可审阅的更新计划。</p></header>
+        <header><div><h2 id="reconcile-builder-title">更新到 OC</h2></div><p>上传 Agent 或 ChatGPT 导出的会话，生成可审阅的更新计划。</p></header>
         <div className="oc-reconcile-fields">
           <label><span>Coverage 范围</span><select value={coverage} onChange={(event) => setCoverage(event.target.value as typeof coverage)}><option value="uncovered">仅同步尚未覆盖的内容</option><option value="all_available">重新审阅当前全部可用内容</option></select></label>
           <label><span>Project 落点</span><select value={project} onChange={(event) => setProject(event.target.value)}><option value="">选择 Project…</option>{page.data.projects.map((row) => <option key={projectRef(row)} value={projectRef(row)}>{projectLabel(row)}</option>)}</select></label>
@@ -189,9 +189,9 @@ export function AgentKnowledgeSurface({ route, navigation, onNavigate }: {
         <div className="oc-reconcile-upload"><div><label><span>会话名称</span><input value={uploadName} onChange={(event) => setUploadName(event.target.value)} maxLength={200} placeholder="例如：ChatGPT 产品设计会话" /></label><label><span>选择导出文件</span><input type="file" accept=".json,.md,.txt,text/plain,application/json,text/markdown" onChange={(event) => { const file = event.target.files?.[0]; if (!file) return; if (file.size > 2 * 1024 * 1024) { setNotice("文件不能超过 2 MiB。"); return; } setUploadName(file.name); void file.text().then(setUploadContent, () => setNotice("无法读取这个文件。")); }} /></label></div><label><span>会话内容</span><textarea value={uploadContent} onChange={(event) => setUploadContent(event.target.value)} rows={8} placeholder="选择 ChatGPT 导出文件，或直接粘贴会话内容；原文只在本次请求中使用，不另建 transcript 数据库。" /></label></div>
         <div className="oc-reconcile-submit"><button type="button" disabled={busy} onClick={submit}>{request.isPending ? "正在采集…" : "生成更新计划"}</button><p role="status">{notice}</p></div>
       </section>
-      <section className="oc-reconcile-ledger" aria-labelledby="reconcile-ledger-title"><header><div><span>COVERAGE LEDGER</span><h2 id="reconcile-ledger-title">来源与最近计划</h2></div><small>{page.data.sources.reduce((total, row) => total + (row.coverage?.committed_item_refs.length ?? 0), 0)} 条证据已确认覆盖</small></header><div className="oc-reconcile-ledger-grid"><div><h3>来源</h3>{!page.data.sources.length ? <p>只接受上传的会话；OC 不再读取 Agent 的会话。</p> : null}{page.data.sources.map((row) => <article key={row.source_ref}><div><strong>{row.title || row.session_ref}</strong><small>{row.agent_name || row.agent_ref || "Agent"}</small></div><span>{row.coverage ? `${row.coverage.committed_item_refs.length} 已覆盖 · r${row.coverage.revision}` : "尚未同步"}</span></article>)}</div><div><h3>计划</h3>{page.data.runs.length ? page.data.runs.map((run) => <button type="button" key={run.run_ref} aria-current={run.run_ref === selectedRunRef || undefined} onClick={() => openRun(run.run_ref)}><span data-state={run.state}>{runState(run.state)}</span><strong>{run.selector.kind} · {run.target_policy.project_ref?.replace("project://", "") || "未指定落点"}</strong><small>{run.updated_at}</small></button>) : <p>还没有同步计划。</p>}</div></div></section>
-      {page.data.bindings.length ? <section className="oc-sync-bindings"><header><span>CONTINUOUS</span><h2>已有的持续同步</h2></header><p>持续同步已不能新建；已有的可以暂停或撤销。</p>{page.data.bindings.map((row) => <BindingRow key={row.binding_ref} binding={row} busy={busy} onState={(item, state) => bindingState.mutate({ row: item, state })} />)}</section> : null}
+      <section className="oc-reconcile-ledger" aria-labelledby="reconcile-ledger-title"><header><div><h2 id="reconcile-ledger-title">来源与最近计划</h2></div><small>{page.data.sources.reduce((total, row) => total + (row.coverage?.committed_item_refs.length ?? 0), 0)} 条证据已确认覆盖</small></header><div className="oc-reconcile-ledger-grid"><div><h3>来源</h3>{!page.data.sources.length ? <p>只接受上传的会话；OC 不再读取 Agent 的会话。</p> : null}{page.data.sources.map((row) => <article key={row.source_ref}><div><strong>{row.title || row.session_ref}</strong><small>{row.agent_name || row.agent_ref || "Agent"}</small></div><span>{row.coverage ? `${row.coverage.committed_item_refs.length} 已覆盖 · r${row.coverage.revision}` : "尚未同步"}</span></article>)}</div><div><h3>计划</h3>{page.data.runs.length ? page.data.runs.map((run) => <button type="button" key={run.run_ref} aria-current={run.run_ref === selectedRunRef || undefined} onClick={() => openRun(run.run_ref)}><span data-state={run.state}>{runState(run.state)}</span><strong>{run.selector.kind} · {run.target_policy.project_ref?.replace("project://", "") || "未指定落点"}</strong><small>{run.updated_at}</small></button>) : <p>还没有同步计划。</p>}</div></div></section>
+      {page.data.bindings.length ? <section className="oc-sync-bindings"><header><h2>已有的持续同步</h2></header><p>持续同步已不能新建；已有的可以暂停或撤销。</p>{page.data.bindings.map((row) => <BindingRow key={row.binding_ref} binding={row} busy={busy} onState={(item, state) => bindingState.mutate({ row: item, state })} />)}</section> : null}
     </main>}
-    detail={detail.isPending ? <aside className="oc-reconcile-detail" aria-busy="true"><span>LOADING PLAN</span><h2>正在读取精确计划</h2></aside> : activeRun ? <RunDetail run={activeRun} busy={busy} onDecision={(decisionValue) => decide.mutate({ run: activeRun, decision: decisionValue })} onResume={() => resume.mutate(activeRun)} /> : undefined}
+    detail={detail.isPending ? <aside className="oc-reconcile-detail" aria-busy="true"><h2>正在读取精确计划</h2></aside> : activeRun ? <RunDetail run={activeRun} busy={busy} onDecision={(decisionValue) => decide.mutate({ run: activeRun, decision: decisionValue })} onResume={() => resume.mutate(activeRun)} /> : undefined}
     evidence={<EvidenceFooter observedAt={page.data.observed_at} items={[{ label: "来源", value: "上传的会话" }, { label: "提交", value: "Project / Team / Schedule owner" }, { label: "覆盖", value: "仅在批准或明确忽略后原子前移" }]} />} />;
 }

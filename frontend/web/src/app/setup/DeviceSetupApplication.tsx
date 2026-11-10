@@ -1,10 +1,10 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { admissionApi, deviceAuthorizationApi, probeApi } from "@/query/api-client";
 import { ACCOUNT_HOME_PATH, PRODUCT_NAME } from "@/platform/product-entry";
 import { BrandMark } from "@/ui/primitives";
 import { useOfficialOrigin } from "@/app/chrome/official-links";
-import { validateAgentSetup, type AgentDispatchContract, type WakeLevel } from "@oc/contract/agent-setup";
+import { validateAgentSetup, type AgentDispatchContract, type CapabilityTier, type WakeLevel } from "@oc/contract/agent-setup";
 import "./device-setup.css";
 
 const agentNames = { pi: "Pi", codex: "Codex", claude: "Claude", mcp: "通用 MCP", autopilot: "OC 自动驾驶" } as const;
@@ -13,17 +13,43 @@ const wakeLabel: Readonly<Record<WakeLevel, string>> = {
   resident: "OC 自动驾驶", events: "订阅 OC 事件", provider: "厂商消息接口", channel: "频道里提及", session: "会话内唤醒",
   heartbeat: "定时查看", human: "由你提醒",
 };
+/** Plain-language meaning per stable wake level id; the server text stays in the raw contract. */
+const wakeMeaning: Readonly<Record<WakeLevel, string>> = {
+  resident: "这台机器上的 OC 自动驾驶会自己领取并推进任务。",
+  events: "Agent 的客户端订阅 OC 的事件，有任务时马上知道。",
+  provider: "OC 通过 Agent 厂商的消息接口通知它。",
+  channel: "在 Agent 所在的频道里提及它。",
+  session: "Agent 在自己打开的会话里被唤醒。",
+  heartbeat: "Agent 用自己的定时任务，每隔一段时间来看一次。",
+  human: "OC 提醒你，由你告诉 Agent 去领取任务。",
+};
+const heartbeatMeaning: Readonly<Record<string, string>> = {
+  frugal: "一天看几次，最省额度。", balanced: "工作时间里每隔几小时看一次。", prompt: "一小时看两次，最及时，也最耗额度。",
+};
+const tierLabel: Readonly<Record<CapabilityTier, string>> = { connected: "只连接", notified: "连接并接收提醒" };
+const platformLabel: Readonly<Record<string, string>> = { linux: "Linux", macos: "macOS", windows: "Windows" };
 
-function DispatchSteps({ dispatch }: { readonly dispatch: AgentDispatchContract }) {
-  return <section aria-labelledby="setup-dispatch"><h2 id="setup-dispatch">让 Agent 领取任务</h2>
-    <p>接入 MCP 后，Agent 进入 {dispatch.role}，领取就绪的自动 Task 并在租约内完成。OC 不调度、不启动 Agent；Agent 多快能领到任务，取决于它的唤醒方式。</p>
-    <ol>{dispatch.steps.map((step) => <li key={step}>{step}</li>)}</ol>
+function Brand() {
+  return <a className="oc-device-setup__brand" href={ACCOUNT_HOME_PATH} aria-label={PRODUCT_NAME}><BrandMark /><span aria-hidden="true">{PRODUCT_NAME}</span></a>;
+}
+
+function StatePage({ tone, title, children, busy }: { readonly tone?: "error"; readonly title: string; readonly children?: ReactNode; readonly busy?: boolean }) {
+  return <main className="oc-device-setup"><section className="oc-device-setup__state" role={tone === "error" ? "alert" : undefined} aria-busy={busy || undefined} data-tone={tone}>
+    <BrandMark /><h1>{title}</h1>{children}
+  </section></main>;
+}
+
+function DispatchDetails({ dispatch }: { readonly dispatch: AgentDispatchContract }) {
+  return <details><summary>唤醒方式与查看频率</summary>
     <h3>唤醒方式（由强到弱）</h3>
-    <ul>{dispatch.wake_levels.map((level) => <li key={level.id}><strong>{wakeLabel[level.id]}</strong>：{level.meaning}</li>)}</ul>
+    <ul>{dispatch.wake_levels.map((level) => <li key={level.id}><strong>{wakeLabel[level.id]}</strong>：{wakeMeaning[level.id]}</li>)}</ul>
     <h3>定时查看的频率</h3>
-    <ul>{dispatch.heartbeat.choices.map((choice) => <li key={choice.id}>每 {choice.minutes} 分钟{choice.minutes === dispatch.heartbeat.suggested_minutes ? "（建议）" : ""}：{choice.meaning}</li>)}</ul>
-    <p>{dispatch.heartbeat.cost_notice}</p>
-  </section>;
+    <ul>{dispatch.heartbeat.choices.map((choice) => <li key={choice.id}><strong>每 {choice.minutes} 分钟{choice.minutes === dispatch.heartbeat.suggested_minutes ? "（建议）" : ""}</strong>：{heartbeatMeaning[choice.id] ?? choice.meaning}</li>)}</ul>
+    <p>每次查看都会消耗这个 Agent 自己的额度，即使当时没有任务。</p>
+    <h3>Agent 读到的原始步骤</h3>
+    <ol lang="en">{dispatch.steps.map((step) => <li key={step}>{step}</li>)}</ol>
+    <p lang="en">{dispatch.heartbeat.cost_notice}</p>
+  </details>;
 }
 
 function requestFromLocation(): string {
@@ -55,44 +81,51 @@ function SetupInstructions() {
     try { await navigator.clipboard.writeText(instruction); setCopied(true); setCopyFailure(""); }
     catch { setCopyFailure("浏览器未允许自动复制，请手动选择指令复制。"); }
   };
+  const available = contract ? contract.software.state !== "unavailable" : false;
   return <main className="oc-device-setup oc-device-setup--instructions">
     <section className="oc-device-setup__sheet">
-      <a className="oc-device-setup__brand" href={ACCOUNT_HOME_PATH} aria-label={PRODUCT_NAME}><BrandMark /></a>
-      <header><span>同一个 OC · 每个 Agent 各自授权</span><h1>把指令交给你现有的 Agent</h1></header>
-      <p>Agent 识别自己的环境并执行安装器，主动把当前 Agent 接入所选 OC，之后自己来领取任务。只运行 Agent 的机器不需要安装 OC 桌面应用。</p>
-      {setup.isPending ? <p aria-busy="true">正在读取这份 OC 的安装合同…</p> : null}
-      {setup.isError ? <div role="alert"><p>安装合同暂不可用。请重试或检查所选 OC 地址；不要根据文档猜测安装命令。</p><button type="button" onClick={() => void setup.refetch()}>重试安装合同</button></div> : null}
+      <Brand />
+      <header><h1>把指令交给你现有的 Agent</h1>
+        <p>复制下面的指令发给 Agent，它会自己接入这个 OC，之后自己来领取任务。只运行 Agent 的机器不需要安装 OC 桌面应用。</p></header>
+      {setup.isPending ? <p aria-busy="true">正在读取这个 OC 的接入信息…</p> : null}
+      {setup.isError ? <div className="oc-device-setup__alert" role="alert"><p>安装合同暂不可用。请重试，或检查所选 OC 地址；不要根据文档猜测安装命令。</p><button type="button" onClick={() => void setup.refetch()}>重试安装合同</button></div> : null}
       {contract ? <>
-        <p>所选 OC：<strong>{contract.oc_origin}</strong></p>
-        <a href={contract.contract_url}>机器可读安装合同（JSON）</a>
-        {contract.software.state === "unavailable" ? <p role="alert">安装软件不可用：{contract.software.reason}。当前不能执行安装，请稍后重试。</p> : <>
-          <blockquote>{instruction}</blockquote>
-          <button type="button" onClick={() => void copy()}>{copied ? "已复制指令" : "复制给 Agent 的指令"}</button>
-          {copyFailure ? <p role="alert">{copyFailure}</p> : null}
-        </>}
-        <section aria-labelledby="setup-consent"><h2 id="setup-consent">先接入 MCP</h2>
-          <p>MCP：{contract.consent.mcp.scope}</p>
-          <p>在浏览器核对 /link 请求，只把一次性验证码交回发起请求的 Agent。登录桌面、加入成员和授权 Agent 彼此独立。OC 不会在你的机器上启动、托管或接管任何 Agent 会话。</p>
-        </section>
-        {contract.dispatch ? <DispatchSteps dispatch={contract.dispatch} /> : null}
-        <details><summary>Agent 安装入口与平台要求</summary>
-          {contract.platforms.map((platform) => <section key={platform.platform}><h3>{platform.platform}</h3>
-            <a href={platform.readme_url}>安装说明</a>
-            <ul>{platform.requirements.map((item) => <li key={item}>{item}</li>)}</ul>
-            {platform.bootstrap_command ? <pre><code>{platform.bootstrap_command}</code></pre> : null}
-            {platform.enrollment_command ? <pre><code>{platform.enrollment_command}</code></pre> : null}
-          </section>)}
-        </details>
-        <section aria-labelledby="setup-sessions"><h2 id="setup-sessions">下一次 Session 的能力边界</h2>
-          <p>MCP 配置生效可能需要新建 Agent Session。MCP 已连接，不等于原生 IDE / CLI 的新对话会自动出现在 OC。</p>
-          {contract.entry_targets?.length ? <><p>桌面 Agent 按两档接入：connected 只连接 MCP；notified 还可接收 OC 的提醒。</p>
-            <ul>{contract.entry_targets.map((target) => <li key={target.id}>{target.label}：默认 {target.default_install_tier}；通知为 {target.notification.state === "supported" ? target.notification.mode : target.notification.state === "conditional" ? `${target.notification.mode}（条件式）` : "不支持"}{target.wake ? `；唤醒方式默认${wakeLabel[target.wake.default]}` : ""}。</li>)}</ul></> : null}
-          <ul>{contract.limitations.map((item) => <li key={item}>{item}</li>)}</ul>
-          <ul>{contract.agents.map((agent) => <li key={agent.name}>{agent.label}：MCP 支持；{agent.wake ? `可用唤醒方式：${agent.wake.levels.map((level) => wakeLabel[level]).join("、")}${agent.wake.verified ? "" : "（尚未实测）"}；` : ""}原生日常 Session 自动捕获{agent.native_daily_sessions === "unsupported" ? "不支持" : "未验证"}。</li>)}</ul>
-        </section>
+        <p className="oc-device-setup__origin"><span>接入到</span><strong>{contract.oc_origin}</strong></p>
+        {!available ? <div className="oc-device-setup__alert" role="alert"><p>安装软件不可用：{contract.software.reason}。当前不能执行安装，请稍后重试。</p></div> : <div className="oc-device-setup__instruction">
+          <blockquote tabIndex={0} aria-label="给 Agent 的指令">{instruction}</blockquote>
+          <div><button type="button" data-copied={copied || undefined} onClick={() => void copy()}>{copied ? "已复制指令" : "复制给 Agent 的指令"}</button>
+            <span role="status">{copied ? "现在粘贴到 Agent 的对话里。" : ""}</span></div>
+          {copyFailure ? <p className="oc-device-setup__error" role="alert">{copyFailure}</p> : null}
+        </div>}
+        <ol className="oc-device-setup__steps">
+          <li><h2>接入</h2><p>Agent 会给你一个链接。在浏览器里核对机器和 Agent 后点「允许连接」，再把一次性验证码交回给它。授权范围：{contract.consent.mcp.scope}。</p></li>
+          {contract.dispatch ? <>
+            <li><h2>选择唤醒方式</h2><p>Agent 会选它能做到的最及时的方式；创建定时任务前会先问你。它多快能领到任务，取决于这一步。</p></li>
+            <li><h2>领取第一个任务</h2><p>接入完成后，Agent 在一个新会话里领取一次任务。之后有就绪的任务，它会自己来领。</p></li>
+          </> : null}
+        </ol>
+        <p className="oc-device-setup__note">OC 不会在你的机器上启动、托管或接管任何 Agent 会话，也不会接触你的登录凭据。登录、加入成员和授权 Agent 彼此独立。</p>
+        <div className="oc-device-setup__more">
+          {contract.dispatch ? <DispatchDetails dispatch={contract.dispatch} /> : null}
+          <details><summary>Agent 安装入口与平台要求</summary>
+            {contract.platforms.map((platform) => <section key={platform.platform}><h3>{platformLabel[platform.platform] ?? platform.platform}</h3>
+              <ul>{platform.requirements.map((item) => <li key={item}>{item}</li>)}</ul>
+              {platform.bootstrap_command ? <pre><code>{platform.bootstrap_command}</code></pre> : null}
+              {platform.enrollment_command ? <pre><code>{platform.enrollment_command}</code></pre> : null}
+              <a href={platform.readme_url}>安装说明</a>
+            </section>)}
+          </details>
+          <details><summary>能力边界与已知限制</summary>
+            <p>接入生效可能需要新建一个 Agent 会话。接入成功，不等于 Agent 自己客户端里的新对话会自动出现在 OC。</p>
+            {contract.entry_targets?.length ? <ul>{contract.entry_targets.map((target) => <li key={target.id}>{target.label}：默认{tierLabel[target.default_install_tier]}；{target.notification.state === "supported" ? "可接收 OC 的提醒" : target.notification.state === "conditional" ? "满足条件时可接收 OC 的提醒" : "不支持接收提醒"}{target.wake ? `；默认唤醒方式为${wakeLabel[target.wake.default]}` : ""}。</li>)}</ul> : null}
+            <ul>{contract.agents.map((agent) => <li key={agent.name}>{agent.label}：支持接入；{agent.wake ? `可用唤醒方式：${agent.wake.levels.map((level) => wakeLabel[level]).join("、")}${agent.wake.verified ? "" : "（尚未实测）"}；` : ""}原生日常会话自动捕获{agent.native_daily_sessions === "unsupported" ? "不支持" : "未验证"}。</li>)}</ul>
+            <ul>{contract.limitations.map((item) => <li key={item}>{item}</li>)}</ul>
+            <p>没有图形界面的 Linux 机器使用同一份接入合同；不提供 Linux 桌面版下载。</p>
+          </details>
+        </div>
+        <footer><a href={contract.contract_url}>机器可读安装合同（JSON）</a>
+          {officialOrigin ? <><a href={`${officialOrigin}/#linux-headless`}>在 Linux 服务器上部署 OC</a><a href={`${officialOrigin}/#downloads`}>下载桌面版</a></> : null}</footer>
       </> : null}
-      <p>Linux 无头机器使用同一 Agent 接入合同；中心部署复用 Deployment 安装路径。没有 Linux 桌面下载或开机自动恢复保证。</p>
-      {officialOrigin ? <p><a href={`${officialOrigin}/#linux-headless`}>Linux 中心部署与无头 Agent 说明</a> · <a href={`${officialOrigin}/#downloads`}>Windows / Mac 桌面下载</a></p> : null}
     </section>
   </main>;
 }
@@ -102,10 +135,10 @@ function ConnectionLogin() {
   const loginUrl = admissionApi.loginUrl(returnTo);
   return <main className="oc-device-setup">
     <section className="oc-device-setup__sheet">
-      <a className="oc-device-setup__brand" href={ACCOUNT_HOME_PATH} aria-label={PRODUCT_NAME}><BrandMark /></a>
-      <header><span>连接开发机</span><h1>登录并继续</h1></header>
-      <p>使用你登录 ContextOctopus 的同一个 Google 账号或邮箱。Agent 不会接触你的登录凭据。</p>
-      <a className="oc-device-setup__login" href={loginUrl}>登录并继续</a>
+      <Brand />
+      <header><h1>登录并继续</h1>
+        <p>有一个 Agent 请求连接你的 OC。请先用你登录 {PRODUCT_NAME} 的同一个 Google 账号或邮箱登录；Agent 不会接触你的登录凭据。</p></header>
+      <a className="oc-device-setup__primary" href={loginUrl}>登录并继续</a>
     </section>
   </main>;
 }
@@ -114,6 +147,7 @@ function Approval({ requestCode }: { readonly requestCode: string }) {
   const [authorizationCode, setAuthorizationCode] = useState("");
   const [copied, setCopied] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [declined, setDeclined] = useState(false);
   const [failure, setFailure] = useState("");
   const request = useQuery({
     queryKey: ["account", "device-authorization", requestCode],
@@ -139,29 +173,45 @@ function Approval({ requestCode }: { readonly requestCode: string }) {
     }
   };
 
-  if (request.isPending) return <main className="oc-device-setup"><section className="oc-device-setup__state" aria-busy="true"><span>OC</span><h1>正在读取连接请求</h1></section></main>;
-  if (request.isError || !detail) return <main className="oc-device-setup"><section className="oc-device-setup__state" role="alert"><span>OC</span><h1>连接链接已失效</h1><p>回到 Agent，让它重新执行 OC 接入即可。</p></section></main>;
+  if (request.isPending) return <StatePage title="正在读取连接请求…" busy />;
+  if (request.isError || !detail) return <StatePage tone="error" title="连接链接已失效"><p>请求可能已过期或已被使用。回到 Agent，让它重新执行 OC 接入即可。</p></StatePage>;
+  if (declined) return <StatePage title="没有允许这次连接"><p>这台机器没有获得任何访问权限，请求会自动过期。如果不是你发起的，可以直接关闭本页。</p>
+    <button type="button" className="oc-device-setup__quiet" onClick={() => setDeclined(false)}>重新查看请求</button></StatePage>;
 
+  const expires = new Date(detail.expires_at);
+  const autopilot = detail.agent === "autopilot";
   return <main className="oc-device-setup">
     <section className="oc-device-setup__sheet">
-      <a className="oc-device-setup__brand" href={ACCOUNT_HOME_PATH} aria-label={PRODUCT_NAME}><BrandMark /></a>
+      <Brand />
       {authorizationCode ? <>
-        <header><span>连接已允许</span><h1>复制一次性验证码</h1></header>
-        <p>把下面的验证码粘贴回刚才的 Agent。验证码只能使用一次。</p>
+        <header><p className="oc-device-setup__badge">连接已允许</p><h1>复制一次性验证码</h1>
+          <p>把下面的验证码粘贴回刚才的 Agent。验证码只能使用一次。</p></header>
         <code className="oc-device-setup__code" aria-live="polite">{authorizationCode}</code>
-        <button type="button" onClick={() => void copy()}>{copied ? "已复制" : "复制验证码"}</button>
+        <button type="button" className="oc-device-setup__primary" onClick={() => void copy()}>{copied ? "已复制" : "复制验证码"}</button>
         <p className="oc-device-setup__note">粘贴后可以关闭本页，Agent 会继续完成安装和连接。</p>
       </> : <>
-        <header><span>连接开发机</span><h1>允许连接这台机器？</h1></header>
-        <p>确认这是你刚刚在 Agent 中发起的连接。</p>
+        <header><h1>允许连接这台机器？</h1>
+          <p>确认这是你刚刚在 Agent 中发起的连接，并且请求码与 Agent 显示的一致。</p></header>
         <dl>
           <div><dt>机器</dt><dd>{detail.machine_label}</dd></div>
           <div><dt>Agent</dt><dd>{agentNames[detail.agent]}</dd></div>
+          <div><dt>请求码</dt><dd><code>{detail.user_code}</code></dd></div>
         </dl>
-        <p className="oc-device-setup__note">{detail.agent === "autopilot"
-          ? "允许后，这台机器上的 OC 自动驾驶会在你选定的文件夹里自动执行任务；它能做什么只由那台机器上的设置决定。"
-          : "只授权这台机器和当前 Agent。其他 Agent、项目和已有对话不会被接管。"}</p>
-        <button type="button" onClick={() => void approve()} disabled={busy}>{busy ? "正在允许…" : detail.state === "approved" ? "重新生成验证码" : "允许连接"}</button>
+        <ul className="oc-device-setup__grants" aria-label="允许后">
+          {autopilot ? <>
+            <li>这台机器上的 OC 自动驾驶会在你选定的文件夹里自动执行任务。</li>
+            <li>它能做什么，只由那台机器上的设置决定。</li>
+          </> : <>
+            <li>只授权这台机器和当前 Agent。</li>
+            <li>其他 Agent、项目和已有对话不会被接管。</li>
+          </>}
+          <li>Agent 不会接触你的登录凭据。</li>
+        </ul>
+        <div className="oc-device-setup__actions">
+          <button type="button" className="oc-device-setup__primary" onClick={() => void approve()} disabled={busy}>{busy ? "正在允许…" : detail.state === "approved" ? "重新生成验证码" : "允许连接"}</button>
+          <button type="button" className="oc-device-setup__quiet" onClick={() => setDeclined(true)} disabled={busy}>不是我发起的</button>
+        </div>
+        {Number.isNaN(expires.valueOf()) ? null : <p className="oc-device-setup__expiry">请求在 <time dateTime={detail.expires_at}>{expires.toLocaleTimeString("zh-CN", { hour: "2-digit", minute: "2-digit" })}</time> 前有效。</p>}
       </>}
       {failure ? <p className="oc-device-setup__error" role="alert">{failure}</p> : null}
     </section>
@@ -170,16 +220,16 @@ function Approval({ requestCode }: { readonly requestCode: string }) {
 
 function DeviceApprovalApplication({ requestCode }: { readonly requestCode: string }) {
   const principal = useQuery({ queryKey: ["probe", "principal"], queryFn: ({ signal }) => probeApi.principal(signal) });
-  if (!requestCode) return <main className="oc-device-setup"><section className="oc-device-setup__state" role="alert"><span>OC</span><h1>连接链接不完整</h1><p>请使用 Agent 给出的完整链接。</p></section></main>;
-  if (principal.isPending) return <main className="oc-device-setup"><section className="oc-device-setup__state" aria-busy="true"><span>OC</span><h1>正在确认登录</h1></section></main>;
-  if (principal.isError) return <main className="oc-device-setup"><section className="oc-device-setup__state" role="alert"><span>OC</span><h1>暂时无法连接 OC</h1><button type="button" onClick={() => void principal.refetch()}>重试</button></section></main>;
+  if (!requestCode) return <StatePage tone="error" title="连接链接不完整"><p>请使用 Agent 给出的完整链接。</p></StatePage>;
+  if (principal.isPending) return <StatePage title="正在确认登录…" busy />;
+  if (principal.isError) return <StatePage tone="error" title="暂时无法连接 OC"><p>检查网络后重试。</p><button type="button" className="oc-device-setup__primary" onClick={() => void principal.refetch()}>重试</button></StatePage>;
   if (principal.data.login_required && !principal.data.authed) return <ConnectionLogin />;
   return <Approval requestCode={requestCode} />;
 }
 
 export function DeviceSetupApplication() {
   const requestCode = requestFromLocation();
-  useEffect(() => { document.title = window.location.pathname === "/setup" ? "Agent 主动接入 · OC" : "连接开发机 · OC"; }, []);
+  useEffect(() => { document.title = window.location.pathname === "/setup" ? "接入 Agent · OC" : "允许连接 · OC"; }, []);
   if (!requestCode && window.location.pathname === "/setup") return <SetupInstructions />;
   return <DeviceApprovalApplication requestCode={requestCode} />;
 }

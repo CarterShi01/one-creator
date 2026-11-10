@@ -1,3 +1,4 @@
+import { BrandMark } from "@/ui/primitives";
 import { useEffect, useLayoutEffect, useMemo, useRef, type ComponentType } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { admissionApi, probeQueries, queryClient, type PrincipalProbe } from "@/query";
@@ -40,8 +41,9 @@ export function AdmissionGate() {
         ? "本次登录请求已经过期，请重新开始。"
         : entry.error ? "登录没有完成，请重新尝试。" : "正在前往安全登录页…";
   return <main className="oc-admission-gate"><section>
-    <header><span>CONTEXTOCTOPUS / IDENTITY</span><strong>{PRODUCT_NAME}</strong><p>{message}</p></header>
-    {entry.error ? <p className="oc-admission-gate__error" role="alert">{message}</p> : <p role="status">你可以使用 Google 账号或邮箱继续。</p>}
+    <div className="oc-admission-gate__brand"><BrandMark /><span>{PRODUCT_NAME}</span></div>
+    <header><strong>{entry.error ? "登录没有完成" : "正在登录"}</strong><p>{message}</p></header>
+    {entry.error ? <p className="oc-admission-gate__error oc-visually-hidden" role="alert">{message}</p> : <p role="status">你可以使用 Google 账号或邮箱继续。</p>}
     <a className="oc-admission-gate__continue" href={entry.loginUrl} onClick={(event) => {
       if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
       event.preventDefault(); admissionApi.signIn(entry.returnTo);
@@ -79,8 +81,8 @@ export function WorkspaceApplication({ shell }: { readonly shell: ComponentType<
     document.addEventListener("visibilitychange", resume);
     return () => { window.removeEventListener("cockpit-authentication-required", refreshPrincipal); window.removeEventListener("cockpit-platform-resume", refreshAll); document.removeEventListener("visibilitychange", resume); };
   }, [refetchPrincipal]);
-  if (principal.isPending) return <main className="oc-next-recovery" aria-busy="true"><span>IDENTITY</span><h1>正在恢复工作面</h1><p>验证服务端会话后继续，不会先显示错误身份。</p></main>;
-  if (principal.isError) return <main className="oc-next-recovery"><span>CONNECTION</span><h1>无法确认当前会话</h1><p>这是连接故障，不是“未登录”。当前位置仍然保留。</p><button type="button" onClick={() => void principal.refetch()}>重新连接</button>{getPlatformBridge().capabilities.connectionSettings ? <button type="button" onClick={() => { void getPlatformBridge().openConnection(); }}>连接设置</button> : null}</main>;
+  if (principal.isPending) return <main className="oc-next-recovery" aria-busy="true"><h1>正在恢复工作面</h1><p>验证服务端会话后继续，不会先显示错误身份。</p></main>;
+  if (principal.isError) return <main className="oc-next-recovery"><h1>无法确认当前会话</h1><p>这是连接故障，不是“未登录”。当前位置仍然保留。</p><button type="button" onClick={() => void principal.refetch()}>重新连接</button>{getPlatformBridge().capabilities.connectionSettings ? <button type="button" onClick={() => { void getPlatformBridge().openConnection(); }}>连接设置</button> : null}</main>;
   if (principal.data.login_required && !principal.data.authed) return <AdmissionGate />;
   const principalScope = `${principal.data.principal?.kind ?? "account"}:${principal.data.principal?.id ?? principal.data.user ?? "anonymous"}`;
   return <PreferencesProvider channel="next" principalScope={principalScope}><WorkspaceUiProvider><ApplicationShell shell={shell} principal={principal.data} onLogout={() => admissionApi.logout()} /></WorkspaceUiProvider></PreferencesProvider>;
