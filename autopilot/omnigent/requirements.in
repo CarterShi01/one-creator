@@ -1,5 +1,5 @@
-# OC Sprite slim Omnigent runtime (ADR 0155). Upstream core dependencies minus what
-# OC Sprite never uses: claude-agent-sdk (bundles a second Claude Code, 327 MB),
+# OC Autopilot slim Omnigent runtime (ADR 0155). Upstream core dependencies minus what
+# OC Autopilot never uses: claude-agent-sdk (bundles a second Claude Code, 327 MB),
 # openai / openai-agents (SDK harnesses), tiktoken, pillow, keyring, and the
 # uvicorn[standard] extras. Patch 0001 makes the three top-level imports optional.
 # Regenerate the lock with packaging/build.py --lock.

@@ -1,14 +1,14 @@
 #!/usr/bin/env python3
-"""Build the OC Sprite release: the Sprite itself plus the slim Omnigent it drives.
+"""Build the OC Autopilot release: the Autopilot itself plus the slim Omnigent it drives.
 
-    python3 sprite/packaging/build.py --out dist/sprite [--upstream-dir DIR] [--uv PATH]
-    python3 sprite/packaging/build.py --lock            # refresh sprite/omnigent/requirements.lock
+    python3 autopilot/packaging/build.py --out dist/autopilot [--upstream-dir DIR] [--uv PATH]
+    python3 autopilot/packaging/build.py --lock            # refresh autopilot/omnigent/requirements.lock
 
-Steps: take Omnigent at the commit pinned in sprite/omnigent/upstream.json (a
-clean local checkout or a fresh fetch), apply sprite/omnigent/patches, build
-wheels for the Omnigent packages without the web UI, build the oc-sprite wheel,
+Steps: take Omnigent at the commit pinned in autopilot/omnigent/upstream.json (a
+clean local checkout or a fresh fetch), apply autopilot/omnigent/patches, build
+wheels for the Omnigent packages without the web UI, build the oc-autopilot wheel,
 and pack them with install.sh and the hashed dependency lock into
-``oc-sprite-<version>.tar.gz`` plus ``SHA256SUMS``.
+``oc-autopilot-<version>.tar.gz`` plus ``SHA256SUMS``.
 """
 
 from __future__ import annotations
@@ -33,11 +33,11 @@ def run(command: list[str], **kwargs) -> None:
     subprocess.run(command, check=True, **kwargs)
 
 
-def sprite_version() -> str:
-    for line in (SPRITE / "oc_sprite" / "__init__.py").read_text().splitlines():
+def autopilot_version() -> str:
+    for line in (SPRITE / "oc_autopilot" / "__init__.py").read_text().splitlines():
         if line.startswith("__version__"):
             return line.split("=", 1)[1].strip().strip('"')
-    raise SystemExit("oc_sprite.__version__ not found")
+    raise SystemExit("oc_autopilot.__version__ not found")
 
 
 def upstream() -> dict:
@@ -86,22 +86,22 @@ def lock(uv: str) -> None:
     path = OMNIGENT / "requirements.lock"
     lines = path.read_text().splitlines()
     lines[1] = ("#    uv pip compile --universal --python-version 3.12 --generate-hashes "
-                "sprite/omnigent/requirements.in -o sprite/omnigent/requirements.lock")
+                "autopilot/omnigent/requirements.in -o autopilot/omnigent/requirements.lock")
     path.write_text("\n".join(lines) + "\n")
 
 
 def build(out: Path, source: Path | None, uv: str | None) -> Path:
     pinned = upstream()
-    version = sprite_version()
+    version = autopilot_version()
     out.mkdir(parents=True, exist_ok=True)
-    with tempfile.TemporaryDirectory(prefix="oc-sprite-build-") as directory:
+    with tempfile.TemporaryDirectory(prefix="oc-autopilot-build-") as directory:
         work = Path(directory)
         tree = work / "omnigent"
         checkout(tree, pinned, source)
         for patch in pinned["patches"]:
             run(["git", "-C", str(tree), "apply", "--check", str(OMNIGENT / patch)])
             run(["git", "-C", str(tree), "apply", str(OMNIGENT / patch)])
-        stage = work / f"oc-sprite-{version}"
+        stage = work / f"oc-autopilot-{version}"
         wheels = stage / "wheels"
         wheels.mkdir(parents=True)
         environment = {**os.environ, **pinned.get("build_environment", {})}
@@ -113,13 +113,13 @@ def build(out: Path, source: Path | None, uv: str | None) -> Path:
         shutil.copy2(OMNIGENT / "upstream.json", stage / "upstream.json")
         (stage / "VERSION").write_text(version + "\n")
         manifest = {
-            "schema": "oc.sprite-release/1", "version": version,
+            "schema": "oc.autopilot-release/1", "version": version,
             "omnigent": {"commit": pinned["commit"], "version": pinned["version"],
                          "patches": pinned["patches"]},
             "wheels": {path.name: sha256(path) for path in sorted(wheels.iterdir())},
         }
         (stage / "release.json").write_text(json.dumps(manifest, indent=2) + "\n")
-        archive = out / f"oc-sprite-{version}.tar.gz"
+        archive = out / f"oc-autopilot-{version}.tar.gz"
         with tarfile.open(archive, "w:gz") as tar:
             tar.add(stage, arcname=stage.name)
     shutil.copy2(SPRITE / "install.sh", out / "install.sh")
@@ -132,7 +132,7 @@ def build(out: Path, source: Path | None, uv: str | None) -> Path:
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("--out", type=Path, default=Path("dist/sprite"))
+    parser.add_argument("--out", type=Path, default=Path("dist/autopilot"))
     parser.add_argument("--upstream-dir", type=Path, help="a clean checkout of the pinned Omnigent commit")
     parser.add_argument("--uv", default=shutil.which("uv"), help="uv binary (pip wheel is the fallback)")
     parser.add_argument("--lock", action="store_true", help="regenerate requirements.lock and exit")

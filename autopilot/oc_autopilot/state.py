@@ -1,4 +1,4 @@
-"""What the Sprite must remember across a restart: held leases and schedule runs.
+"""What the Autopilot must remember across a restart: held leases and schedule runs.
 
 Held leases carry their token, so the file is owner-only like the credentials.
 """
@@ -10,7 +10,7 @@ from dataclasses import asdict, dataclass, field
 
 from .config import Paths, write_private
 
-SCHEMA = "oc.sprite-state/1"
+SCHEMA = "oc.autopilot-state/1"
 
 
 @dataclass

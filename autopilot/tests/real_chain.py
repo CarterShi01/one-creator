@@ -1,16 +1,16 @@
-"""Real chain: OC → OC Sprite → slim Omnigent → the real Claude Code / Codex → OC.
+"""Real chain: OC → OC Autopilot → slim Omnigent → the real Claude Code / Codex → OC.
 
-Creates one small unattended Task, runs the Sprite's driver until the Task is
+Creates one small unattended Task, runs the Autopilot's driver until the Task is
 done, given back or the time limit is hit, and prints the Task's timeline.
 
-Against a real OC that this machine's Sprite is connected to (test machine):
+Against a real OC that this machine's Autopilot is connected to (test machine):
 
-    oc-sprite connect https://<oc>          # once; then add the project folder
-    oc-sprite project add <project> <empty git folder>
-    python sprite/tests/real_chain.py --project <project> --agent claude
+    oc-autopilot connect https://<oc>          # once; then add the project folder
+    oc-autopilot project add <project> <empty git folder>
+    python autopilot/tests/real_chain.py --project <project> --agent claude
 
 On a dev box without any OC deployment, ``--fixture`` starts OC App in-process
-(needs OC's interpreter: PYTHONPATH=.:sprite:sprite/tests .venv/bin/python …).
+(needs OC's interpreter: PYTHONPATH=.:autopilot:autopilot/tests .venv/bin/python …).
 """
 
 from __future__ import annotations
@@ -22,15 +22,15 @@ import tempfile
 import time
 from pathlib import Path
 
-from oc_sprite.config import Config, Credentials, Paths
-from oc_sprite.driver import Driver
-from oc_sprite.engine.omnigent import OmnigentEngine
-from oc_sprite.oc import LeaseClient, McpSession
-from oc_sprite.schedules import ANY_AGENT
-from oc_sprite.state import State
+from oc_autopilot.config import Config, Credentials, Paths
+from oc_autopilot.driver import Driver
+from oc_autopilot.engine.omnigent import OmnigentEngine
+from oc_autopilot.oc import LeaseClient, McpSession
+from oc_autopilot.schedules import ANY_AGENT
+from oc_autopilot.state import State
 
 TASK = ("Create a file named SPRITE_CHECK.md in the working folder containing exactly the line "
-        "'OC Sprite real chain OK', then publish findings and acceptance evidence for this Task "
+        "'OC Autopilot real chain OK', then publish findings and acceptance evidence for this Task "
         "and submit it.")
 
 
@@ -38,16 +38,16 @@ def run(config: Config, token: str, project: str, agent: str, minutes: float,
         data_dir: Path, timeline) -> dict:
     client = LeaseClient(McpSession(config.oc_url, token), agent, machine=config.machine_ref)
     created = client.create_task({
-        "project": project, "title": "OC Sprite real chain check", "description": TASK,
+        "project": project, "title": "OC Autopilot real chain check", "description": TASK,
         "execution_mode": "automatic", "allocation": ANY_AGENT,
         "acceptance": ["SPRITE_CHECK.md exists with the exact line"],
-        "runner": "sprite", "machine": config.machine_ref,
-        "idempotency_key": f"sprite-real-chain-{int(time.time())}",
+        "unattended": True, "machine": config.machine_ref, "agent": agent,
+        "idempotency_key": f"autopilot-real-chain-{int(time.time())}",
     })["task"]
     print("created", created["ref"])
     engine = OmnigentEngine(url=config.omnigent_url, data_dir=data_dir,
                             full_access=config.full_access)
-    driver = Driver(config, engine, {agent: client}, state=State(), mcp_tokens={agent: token})
+    driver = Driver(config, engine, {agent: client}, state=State(), mcp_token=token)
     deadline = time.monotonic() + minutes * 60
     seen_hold = False
     while time.monotonic() < deadline:
@@ -72,7 +72,7 @@ def main() -> int:
     paths = Paths.default()
     if not args.fixture:
         config = Config.load(paths)
-        token = Credentials(paths).hand(args.agent)
+        token = Credentials(paths).machine
         if not (config.connected and token and args.project in config.projects):
             raise SystemExit("connect first and add the project folder (see the docstring)")
         session = McpSession(config.oc_url, token)
@@ -84,11 +84,11 @@ def main() -> int:
     from test_e2e_real_oc import MACHINE, real_oc
     with contextlib.ExitStack() as stack:
         services, tokens, base, root = stack.enter_context(real_oc())
-        folder = Path(tempfile.mkdtemp(prefix="sprite-real-chain-"))
+        folder = Path(tempfile.mkdtemp(prefix="autopilot-real-chain-"))
         config = Config(oc_url=base, machine_label="build-01", machine_ref=MACHINE,
                         agents=[args.agent], projects={"apollo": str(folder)},
                         max_rounds=3, stall_minutes=3, max_restarts=1, poll_seconds=3)
-        token = tokens["build-01-sprite-claude"]
+        token = tokens["build-01-autopilot"]
         timeline = lambda project, task_id: services.work_lease_api.task_lease(  # noqa: E731
             project, task_id)
         result = run(config, token, "apollo", args.agent, args.minutes,

@@ -1,4 +1,4 @@
-"""``oc-sprite``: connect this machine to an OC and run unattended Tasks here."""
+"""``oc-autopilot``: connect this machine to an OC and run Autopilot Tasks here."""
 
 from __future__ import annotations
 
@@ -10,10 +10,14 @@ import signal
 import sys
 import threading
 
-from . import __version__, detect, pairing, service
+import os
+import shutil
+import subprocess
+
+from . import __version__, pairing, service
 from .config import AGENT_KINDS, LIMITS, WORKTREE_MODES, Config, Credentials, Paths, Schedule
 from .driver import Driver
-from .engine.omnigent import OmnigentEngine
+from .engine.omnigent import AGENTS, OmnigentEngine
 from .http import HttpError, check_base_url, json_request
 from .oc import LeaseClient, McpSession, OCError
 from .schedules import ScheduleRunner
@@ -28,54 +32,72 @@ def _out(text: str = "") -> None:
 
 def _require_connected(config: Config) -> None:
     if not config.connected:
-        raise SystemExit("还没有连接 OC。先运行：oc-sprite connect https://你的-oc-地址")
+        raise SystemExit("还没有连接 OC。先运行：oc-autopilot connect https://你的-oc-地址")
 
 
 # --------------------------------------------------------------- connect
+def _engine(config: Config, paths: Paths, *, start: bool = True) -> OmnigentEngine:
+    return OmnigentEngine(url=config.omnigent_url, start=start, full_access=config.full_access,
+                          data_dir=paths.state_dir / "omnigent")
+
+
+def _agent_report(config: Config, paths: Paths) -> dict[str, str]:
+    engine = _engine(config, paths)
+    engine.ensure_ready()
+    return engine.agents()
+
+
 def cmd_connect(args, paths: Paths) -> int:
     config = Config.load(paths)
-    pending = pairing.PendingLink.load(paths)
-    if args.code:
-        if pending is None:
-            raise SystemExit("没有待完成的连接（可能已过期）。请重新运行 oc-sprite connect <OC 地址>")
-        link = pending
+    if args.label:
+        config.machine_label, config.machine_ref = args.label, ""
+        config.__post_init__()
+    if args.token:
+        if not args.oc_url:
+            raise SystemExit("用法：oc-autopilot connect <OC 地址> --token <安装码>")
+        pairing.register(check_base_url(args.oc_url), args.token, config, paths)
     else:
-        config.oc_url = check_base_url(args.oc_url)
-        if args.label:
-            config.machine_label = args.label
-            config.machine_ref = ""
-            config.__post_init__()
-        link = pairing.start(config, paths)
-        _out("在任意设备上打开下面的地址，确认允许这台机器连接：")
-        _out(f"  {link.verification_url}")
-        _out(f"  接入码：{link.user_code}（10 分钟内有效）")
-        _out("确认后页面会给出一个授权码。")
-        if not sys.stdin.isatty():
-            _out(f"拿到授权码后运行：oc-sprite connect --code <授权码>")
-            return WAITING_APPROVAL
-        try:
-            code = input("请粘贴授权码：").strip()
-        except EOFError:
-            code = ""
-        if not code:
-            _out("没有输入授权码。拿到后运行：oc-sprite connect --code <授权码>")
-            return WAITING_APPROVAL
-        args.code = code
-    agents = _agents_from(args.agents) or detect.installed_agents() or list(AGENT_KINDS)
-    result = pairing.finish(link, args.code, config, paths, agents)
+        pending = pairing.PendingLink.load(paths)
+        if args.code:
+            if pending is None:
+                raise SystemExit("没有待完成的连接（可能已过期）。请重新运行 oc-autopilot connect <OC 地址>")
+            link = pending
+        else:
+            config.oc_url = check_base_url(args.oc_url)
+            link = pairing.start(config, paths)
+            _out("在任意设备上打开下面的地址，确认允许这台机器连接：")
+            _out(f"  {link.verification_url}")
+            _out(f"  接入码：{link.user_code}（10 分钟内有效）")
+            _out("确认后页面会给出一个授权码。")
+            if not sys.stdin.isatty():
+                _out("拿到授权码后运行：oc-autopilot connect --code <授权码>")
+                return WAITING_APPROVAL
+            try:
+                code = input("请粘贴授权码：").strip()
+            except EOFError:
+                code = ""
+            if not code:
+                _out("没有输入授权码。拿到后运行：oc-autopilot connect --code <授权码>")
+                return WAITING_APPROVAL
+            args.code = code
+        pairing.finish(link, args.code, config, paths)
     config = Config.load(paths)
-    _out(f"已连接 {config.oc_url}（本机：{config.machine_label}，可驱动：{'、'.join(result['agents'])}）")
-    missing = [row["agent"] for row in detect.agents() if row["agent"] in agents and not row["installed"]]
-    if missing:
-        _out(f"提示：本机还没装 {'、'.join(missing)}，装好并登录后小精灵才能驱动它。")
-    _out("")
-    _out("下一步：告诉小精灵每个项目在本机的哪个文件夹（只会为这些项目领任务）：")
-    _out("  oc-sprite project add <项目名> <文件夹>")
+    _out(f"已连接 {config.oc_url}（本机：{config.machine_label}）")
+    try:
+        report = _agent_report(config, paths)
+        ready = [AGENTS[agent]["label"] for agent, state in report.items() if state == "ready"]
+        _out("本机可驱动的 Agent：" + ("、".join(ready) if ready else "暂无（安装并登录 Claude Code、Codex 等任一 Agent 后自动出现）"))
+    except Exception as error:  # noqa: BLE001 - the connection itself succeeded
+        _out(f"本机引擎暂未就绪：{error}（后台服务启动时会再试）")
     if not args.no_service:
         try:
             _out(service.install(paths))
         except RuntimeError as error:
             _out(f"没有安装后台服务：{error}")
+    if not config.projects:
+        _out("")
+        _out("最后一步：告诉自动驾驶每个项目在本机的哪个文件夹（只会为这些项目领任务）：")
+        _out("  oc-autopilot project add <项目名> <文件夹>")
     return 0
 
 
@@ -85,7 +107,7 @@ def _agents_from(value: str | None) -> list[str]:
     chosen = [item.strip() for item in value.split(",") if item.strip()]
     unknown = [item for item in chosen if item not in AGENT_KINDS]
     if unknown:
-        raise SystemExit("不支持的 Agent：" + "、".join(unknown))
+        raise SystemExit("不支持的 Agent：" + "、".join(unknown) + "；支持：" + "、".join(AGENT_KINDS))
     return chosen
 
 
@@ -96,7 +118,7 @@ def cmd_project(args, paths: Paths) -> int:
         folder = config.add_project(args.project, args.folder)
         config.save(paths)
         _out(f"项目 {args.project} → {folder}")
-        _out("小精灵会在下一次向 OC 登记时（几秒到十分钟内，或重启服务后）开始为它领任务。")
+        _out("自动驾驶会在下一次向 OC 登记时（几秒到十分钟内，或重启服务后）开始为它领任务。")
     elif args.action == "remove":
         if config.projects.pop(args.project, None) is None:
             raise SystemExit(f"没有配置项目 {args.project}")
@@ -104,33 +126,58 @@ def cmd_project(args, paths: Paths) -> int:
         _out(f"已移除项目 {args.project}")
     else:
         if not config.projects:
-            _out("还没有配置项目。用 oc-sprite project add <项目名> <文件夹> 添加。")
+            _out("还没有配置项目。用 oc-autopilot project add <项目名> <文件夹> 添加。")
         for project, folder in sorted(config.projects.items()):
             _out(f"{project}\t{folder}")
     return 0
 
 
+COPILOT_SDK = "github-copilot-sdk>=1,<2"
+
+
+def _install_copilot() -> None:
+    """GitHub Copilot runs through its SDK, which only the people who want it install."""
+
+    if shutil.which("uv"):
+        command = ["uv", "pip", "install", "-q", "--python", sys.executable, COPILOT_SDK]
+    else:
+        command = [sys.executable, "-m", "pip", "install", "-q", COPILOT_SDK]
+    result = subprocess.run(command, capture_output=True, text=True, timeout=600,
+                            env={**os.environ, "PIP_DISABLE_PIP_VERSION_CHECK": "1"})
+    if result.returncode != 0:
+        raise RuntimeError("安装 GitHub Copilot SDK 失败：" + (result.stderr or result.stdout)[-300:])
+
+
 def cmd_agents(args, paths: Paths) -> int:
     config = Config.load(paths)
-    changed = False
-    for agent in _agents_from(args.enable):
-        if agent not in config.agents:
-            _require_connected(config)
-            credentials = Credentials(paths)
-            pairing.issue_hand(config.oc_url, credentials.get("client"), config.machine_ref,
-                               agent, credentials)
+    enable, disable = _agents_from(args.enable), _agents_from(args.disable)
+    if "copilot" in enable:
+        _install_copilot()
+        _out("已安装 GitHub Copilot SDK；重启服务后生效：oc-autopilot service install")
+    if args.only is not None:
+        config.agents = _agents_from(args.only)
+    for agent in enable:
+        if config.agents and agent not in config.agents:
             config.agents.append(agent)
-            changed = True
-    for agent in _agents_from(args.disable):
-        if agent in config.agents:
+    for agent in disable:
+        if not config.agents:
+            config.agents = [kind for kind in AGENT_KINDS if kind not in disable]
+        elif agent in config.agents:
             config.agents.remove(agent)
-            changed = True
-    if changed:
+    if enable or disable or args.only is not None:
         config.save(paths)
-    for row in detect.agents():
-        mark = "启用" if row["agent"] in config.agents else "未启用"
-        installed = "已安装" if row["installed"] else "未安装"
-        _out(f"{row['agent']}\t{mark}\t{installed}\t{row['path'] or ''}")
+    try:
+        report = _agent_report(config, paths)
+    except Exception as error:  # noqa: BLE001 - still show the allowlist
+        report = {}
+        _out(f"（本机引擎未就绪，无法读取 Agent 状态：{error}）")
+    labels = {"ready": "就绪", "binary-missing": "未安装", "needs-auth": "需要登录",
+              "version-too-low": "版本过低", "unavailable": "不可用"}
+    for agent in AGENT_KINDS:
+        allowed = not config.agents or agent in config.agents
+        state = labels.get(report.get(agent, ""), report.get(agent, "—"))
+        _out(f"{AGENTS[agent]['label']}\t{agent}\t{state}\t{'允许' if allowed else '已停用'}")
+    _out("默认驱动所有就绪的 Agent；用 --only claude,codex 限定，--disable 停用，--enable copilot 安装 Copilot。")
     return 0
 
 
@@ -156,7 +203,7 @@ def cmd_set(args, paths: Paths) -> int:
     else:
         raise SystemExit("可设置：" + "、".join([*LIMITS, "worktrees", "omnigent_url", "full_access"]))
     config.save(paths)
-    _out(f"{args.key} = {getattr(config, args.key)}（重启服务后生效：oc-sprite service install）")
+    _out(f"{args.key} = {getattr(config, args.key)}（重启服务后生效：oc-autopilot service install）")
     return 0
 
 
@@ -195,7 +242,7 @@ def cmd_status(args, paths: Paths) -> int:
         "concurrency": config.concurrency, "holds": [
             {"task": hold.task_ref, "title": hold.title, "agent": hold.agent, "slot": hold.slot,
              "round": hold.round, "restarts": hold.restarts} for hold in state.holds],
-        "service": service.status(), "omnigent": detect.omnigent(),
+        "service": service.status(),
     }
     if config.connected:
         try:
@@ -206,7 +253,7 @@ def cmd_status(args, paths: Paths) -> int:
     if args.json:
         _out(json.dumps(report, ensure_ascii=False, indent=2))
         return 0
-    _out(f"OC 小精灵 {__version__}")
+    _out(f"OC 自动驾驶 {__version__}")
     _out(f"OC：{config.oc_url or '未连接'}" + ("" if not config.connected else
          ("（可达）" if report.get("oc_reachable") else "（连不上）")))
     _out(f"本机：{config.machine_label}（{config.machine_ref}）  并发：{config.concurrency}")
@@ -227,20 +274,15 @@ def _logging(paths: Paths, verbose: bool) -> None:
 
 
 def build_driver(config: Config, paths: Paths, *, engine=None) -> Driver:
-    credentials = Credentials(paths)
-    tokens = {agent: credentials.hand(agent) for agent in config.agents if credentials.hand(agent)}
-    if not tokens:
-        raise SystemExit("没有任何 Agent 的凭据；请重新运行 oc-sprite connect")
-    clients = {agent: LeaseClient(McpSession(config.oc_url, token), agent,
-                                  machine=config.machine_ref)
-               for agent, token in tokens.items()}
+    token = Credentials(paths).machine
+    if not token:
+        raise SystemExit("没有本机凭据；请在 OC 里「添加机器」后重新运行安装命令，或运行 oc-autopilot connect")
+    session = McpSession(config.oc_url, token)
+    clients = {agent: LeaseClient(session, agent, machine=config.machine_ref) for agent in AGENT_KINDS}
     state = State.load(paths)
-    first = next(iter(clients.values()))
-    engine = engine or OmnigentEngine(url=config.omnigent_url, full_access=config.full_access,
-                                      data_dir=paths.state_dir / "omnigent")
-    return Driver(config, engine, clients, state=state,
+    return Driver(config, engine or _engine(config, paths), clients, state=state,
                   save=lambda value: value.save(paths),
-                  schedules=ScheduleRunner(config, state, first), mcp_tokens=tokens)
+                  schedules=ScheduleRunner(config, state, clients["claude"]), mcp_token=token)
 
 
 def cmd_run(args, paths: Paths) -> int:
@@ -252,8 +294,8 @@ def cmd_run(args, paths: Paths) -> int:
     for sign in (signal.SIGTERM, signal.SIGINT):
         signal.signal(sign, lambda *_: stop.set())
     problems = driver.register()
-    if problems and len(problems) == len(driver.clients):
-        logging.getLogger("oc_sprite").error("无法向 OC 登记：%s", "；".join(problems))
+    if problems and len(problems) == len(driver.active):
+        logging.getLogger("oc_autopilot").error("无法向 OC 登记：%s", "；".join(problems))
     driver.run(stop)
     return 0
 
@@ -279,28 +321,24 @@ def cmd_doctor(args, paths: Paths) -> int:
         _out(("✓ " if good else "✗ ") + text)
 
     line(config.connected, f"已连接 OC：{config.oc_url or '否'}")
-    credentials = Credentials(paths)
-    for agent in config.agents:
-        line(bool(credentials.hand(agent)), f"{agent} 的 OC 凭据")
-    for row in detect.agents():
-        if row["agent"] in config.agents:
-            line(row["installed"], f"{row['agent']} 已安装" + ("" if row["signed_in_hint"] else "（没找到登录痕迹，请确认已登录）"))
-    line(bool(detect.omnigent()), "omnigent 已安装")
+    token = Credentials(paths).machine
+    line(bool(token), "本机的 OC 凭据")
     line(bool(config.projects), f"已配置项目：{len(config.projects)} 个")
-    if config.connected and config.agents and credentials.hand(config.agents[0]):
+    if config.connected and token:
         try:
-            client = LeaseClient(McpSession(config.oc_url, credentials.hand(config.agents[0])),
-                                 config.agents[0], machine=config.machine_ref)
-            client.session.invoke("work/dispatch-status", {})
+            McpSession(config.oc_url, token).invoke("work/dispatch-status", {})
             line(True, "OC 的 MCP 可调用")
         except OCError as error:
             line(False, f"调用 OC 失败：{error}")
     try:
-        OmnigentEngine(url=config.omnigent_url, start=False,
-                       data_dir=paths.state_dir / "omnigent").ensure_ready()
+        report = _agent_report(config, paths)
         line(True, "本机 Omnigent 在运行")
+        ready = [AGENTS[agent]["label"] for agent, state in report.items() if state == "ready"
+                 and (not config.agents or agent in config.agents)]
+        line(bool(ready), "可驱动的 Agent：" + ("、".join(ready) or "无（安装并登录任一支持的 Agent）"))
     except Exception as error:  # noqa: BLE001 - doctor reports everything
-        line(False, f"本机 Omnigent：{error}（服务启动时会自动执行 omnigent start）")
+        line(False, f"本机 Omnigent：{error}")
+    line(service.status() in {"active", "运行中"}, f"后台服务：{service.status()}")
     return 0 if ok else 1
 
 
@@ -319,14 +357,14 @@ def cmd_disconnect(args, paths: Paths) -> int:
 
 # ----------------------------------------------------------------- parser
 def parser() -> argparse.ArgumentParser:
-    root = argparse.ArgumentParser(prog="oc-sprite", description="OC 小精灵：在这台机器上无人值守地执行 OC 任务")
-    root.add_argument("--version", action="version", version=f"oc-sprite {__version__}")
+    root = argparse.ArgumentParser(prog="oc-autopilot", description="OC 自动驾驶：在这台机器上无人值守地执行 OC 任务")
+    root.add_argument("--version", action="version", version=f"oc-autopilot {__version__}")
     commands = root.add_subparsers(dest="command", required=True)
 
     connect = commands.add_parser("connect", help="连接中心 OC")
     connect.add_argument("oc_url", nargs="?", help="OC 地址，例如 https://oc.example.com")
-    connect.add_argument("--code", help="在 OC 页面拿到的授权码（完成之前发起的连接）")
-    connect.add_argument("--agents", help="要驱动的 Agent，逗号分隔：claude,codex（默认取本机已安装的）")
+    connect.add_argument("--token", help="OC「添加机器」页面给出的一次性安装码")
+    connect.add_argument("--code", help="（备用）接入码流程里 OC 页面给出的授权码")
     connect.add_argument("--label", help="这台机器在 OC 里显示的名字（默认主机名）")
     connect.add_argument("--no-service", action="store_true", help="不安装后台服务")
     connect.set_defaults(handler=cmd_connect)
@@ -338,8 +376,9 @@ def parser() -> argparse.ArgumentParser:
     project.set_defaults(handler=cmd_project)
 
     agents = commands.add_parser("agents", help="查看或调整要驱动的 Agent")
-    agents.add_argument("--enable")
-    agents.add_argument("--disable")
+    agents.add_argument("--enable", help="允许或安装（copilot）这些 Agent，逗号分隔")
+    agents.add_argument("--disable", help="停用这些 Agent，逗号分隔")
+    agents.add_argument("--only", help="只驱动这些 Agent，逗号分隔；空字符串恢复为全部就绪的")
     agents.set_defaults(handler=cmd_agents)
 
     settings = commands.add_parser("set", help="调整设置：" + "、".join([*LIMITS, "worktrees", "omnigent_url", "full_access"]))
@@ -382,11 +421,11 @@ def main(argv: list[str] | None = None) -> int:
     args = parser().parse_args(argv)
     paths = Paths.default()
     if args.command == "connect" and not args.code and not args.oc_url:
-        raise SystemExit("用法：oc-sprite connect https://你的-oc-地址")
+        raise SystemExit("用法：oc-autopilot connect https://你的-oc-地址 [--token 安装码]")
     if args.command == "project" and args.action == "add" and not (args.project and args.folder):
-        raise SystemExit("用法：oc-sprite project add <项目名> <文件夹>")
+        raise SystemExit("用法：oc-autopilot project add <项目名> <文件夹>")
     if args.command == "project" and args.action == "remove" and not args.project:
-        raise SystemExit("用法：oc-sprite project remove <项目名>")
+        raise SystemExit("用法：oc-autopilot project remove <项目名>")
     if args.command == "schedule" and args.action in {"add", "remove"} and not args.id:
         raise SystemExit("定时需要 --id")
     if args.command == "schedule" and args.action == "add" and not (args.project and args.title):
@@ -394,7 +433,7 @@ def main(argv: list[str] | None = None) -> int:
     try:
         return int(args.handler(args, paths) or 0)
     except (ValueError, RuntimeError, OCError) as error:
-        print(f"oc-sprite：{error}", file=sys.stderr)
+        print(f"oc-autopilot：{error}", file=sys.stderr)
         return 1
 
 

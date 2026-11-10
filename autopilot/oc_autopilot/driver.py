@@ -10,7 +10,7 @@ One tick does, in order:
 2. Create Tasks for schedules that are due.
 3. On free concurrency slots, ask OC for unattended work for this machine.
 
-The lease stays the only authority (ADR 0155): the Sprite never submits on the
+The lease stays the only authority (ADR 0155): the Autopilot never submits on the
 Agent's behalf, and everything it decides about rounds and restarts is written
 to the Task's timeline with ``report-progress``.
 """
@@ -31,7 +31,7 @@ from .oc import LeaseClient, OCError
 from .schedules import ScheduleRunner
 from .state import Hold, State
 
-log = logging.getLogger("oc_sprite.driver")
+log = logging.getLogger("oc_autopilot.driver")
 REGISTER_EVERY = 600.0
 ENGINE_RETRY = 60.0
 CLAIM_BACKOFF = 300.0
@@ -41,15 +41,17 @@ class Driver:
     def __init__(self, config: Config, engine: Engine, clients: dict[str, LeaseClient], *,
                  state: State | None = None, save: Callable[[State], None] | None = None,
                  clock: Callable[[], float] = time.monotonic, schedules: ScheduleRunner | None = None,
-                 mcp_tokens: dict[str, str] | None = None) -> None:
+                 mcp_token: str = "") -> None:
         self.config = config
         self.engine = engine
-        self.clients = {agent: clients[agent] for agent in config.agents if agent in clients}
+        #: A lease client per Agent kind; which of them work now is ``active``.
+        self.clients = dict(clients)
+        self.active: list[str] = []
         self.state = state or State()
         self._save = save or (lambda _state: None)
         self.clock = clock
         self.schedules = schedules
-        self.mcp_tokens = mcp_tokens or {}
+        self.mcp_token = mcp_token
         self._next_claim = 0.0
         self._next_register = 0.0
         self._claim_paused_until = 0.0
@@ -90,12 +92,29 @@ class Driver:
         return {hold.slot for hold in self.state.holds}
 
     # ------------------------------------------------------------ presence
+    def refresh_agents(self) -> dict[str, str]:
+        """Which Agents to drive: what the local Host reports ready, within the allowlist."""
+
+        try:
+            report = self.engine.agents()
+        except EngineError as error:
+            log.warning("读不到本机 Agent 状态：%s", error)
+            return {}
+        allowed = set(self.config.agents) or set(self.clients)
+        self.active = [agent for agent in self.clients
+                       if agent in allowed and report.get(agent) == "ready"]
+        return report
+
     def register(self) -> list[str]:
-        """Tell OC this machine is on call, with what it serves and keeps."""
+        """Tell OC this machine is on call, with each Agent it can drive now."""
 
         problems = []
+        self.refresh_agents()
+        if not self.active:
+            log.warning("本机没有可驱动的 Agent：请安装并登录至少一个支持的 Agent")
         summary = self.schedules.summary() if self.schedules else []
-        for agent, client in self.clients.items():
+        for agent in self.active:
+            client = self.clients[agent]
             try:
                 client.register(label=self.config.machine_label, capacity=self.config.concurrency,
                                 version=__version__, projects=sorted(self.config.projects),
@@ -143,7 +162,7 @@ class Driver:
         self._save(self.state)
 
     def run(self, stop: threading.Event) -> None:
-        log.info("OC 小精灵 %s 在 %s 上运行，连接 %s", __version__, self.config.machine_label,
+        log.info("OC 自动驾驶 %s 在 %s 上运行，连接 %s", __version__, self.config.machine_label,
                  self.config.oc_url)
         while not stop.is_set():
             try:
@@ -160,7 +179,7 @@ class Driver:
             self._stop_session(hold)
             try:
                 self.clients[hold.agent].release(
-                    hold.token, f"OC 小精灵在 {self.config.machine_label} 上停止运行，任务交回", blocked=False)
+                    hold.token, f"OC 自动驾驶在 {self.config.machine_label} 上停止运行，任务交回", blocked=False)
             except (OCError, KeyError) as error:
                 log.warning("交回 %s 失败：%s", hold.task_ref, error)
             self._drop(hold)
@@ -190,14 +209,15 @@ class Driver:
             hold.activity_at, hold.sent_at = now, 0.0
             if not hold.session or self.engine.state(hold.session).status == GONE:
                 hold.session = ""
-                self._restart(hold, "小精灵重启后原会话已不在", now=now, count=False)
+                self._restart(hold, "自动驾驶重启后原会话已不在", now=now, count=False)
 
     # -------------------------------------------------------------- claim
     def _claim_free(self, now: float) -> None:
         free = [slot for slot in range(self.config.concurrency) if slot not in self.busy_slots()]
         for slot in free:
             attempts = 0
-            for agent, client in self.clients.items():
+            for agent in self.active:
+                client = self.clients[agent]
                 while attempts < 3:
                     attempts += 1
                     try:
@@ -244,14 +264,14 @@ class Driver:
             hold.session = self._open(hold, restart_note="")
         except EngineError as error:
             log.error("为 %s 开会话失败：%s", hold.task_ref, error)
-            client.release(hold.token, f"小精灵在 {self.config.machine_label} 上无法开会话：{error}"[:480],
+            client.release(hold.token, f"自动驾驶在 {self.config.machine_label} 上无法开会话：{error}"[:480],
                            blocked=False)
             self._claim_paused_until = now + CLAIM_BACKOFF
             self._engine_ready = False
             return False
         hold.activity = self._activity(hold)
         self.state.holds.append(hold)
-        self._report(hold, f"OC 小精灵在 {self.config.machine_label} 上开工（{agent}，第 1 轮）")
+        self._report(hold, f"OC 自动驾驶在 {self.config.machine_label} 上开工（{agent}，第 1 轮）")
         log.info("开始 %s：%s", hold.task_ref, hold.title)
         return True
 
@@ -269,7 +289,7 @@ class Driver:
             first_message=prompts.first_message(hold.work, machine_label=self.config.machine_label,
                                                  restart_note=restart_note),
             mcp_url=self.config.oc_url.rstrip("/") + "/mcp",
-            mcp_token=self.mcp_tokens.get(hold.agent, ""),
+            mcp_token=self.mcp_token,
             labels={"oc.lease": hold.lease_id, "oc.task": hold.task_ref},
             branch=self._branch(hold.project, hold.task_id, attempt, hold.workspace)
             if not hold.restarts else "",
@@ -347,7 +367,7 @@ class Driver:
             return
         if count:
             hold.restarts += 1
-        note = (f"{why}，小精灵已停掉上一个会话并开了这个新会话。请先调用 report-progress 看当前指令，"
+        note = (f"{why}，自动驾驶已停掉上一个会话并开了这个新会话。请先调用 report-progress 看当前指令，"
                 "并检查工作目录里已有的改动，接着完成任务。")
         try:
             hold.session = self._open(hold, restart_note=note)

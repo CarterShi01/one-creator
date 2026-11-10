@@ -15,12 +15,12 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from unittest.mock import patch
 
-from oc_sprite import pairing
-from oc_sprite.config import Config, Credentials, Paths, Schedule
-from oc_sprite.engine.base import GONE, IDLE, SessionSpec
-from oc_sprite.engine.omnigent import OmnigentEngine
-from oc_sprite.schedules import ScheduleRunner, due_slot, next_run
-from oc_sprite.state import State
+from oc_autopilot import pairing
+from oc_autopilot.config import AGENT_KINDS, Config, Credentials, Paths, Schedule
+from oc_autopilot.engine.base import GONE, IDLE, SessionSpec
+from oc_autopilot.engine.omnigent import OmnigentEngine
+from oc_autopilot.schedules import ScheduleRunner, due_slot, next_run
+from oc_autopilot.state import State
 
 from fakes import FakeLeases
 
@@ -107,9 +107,9 @@ class ConfigTest(Temp):
         with self.assertRaises(ValueError):
             Schedule(id="x", project="demo", title="t", every_minutes=10, daily_at="01:00").validate()
         credentials = Credentials(self.paths)
-        credentials.put("hand-claude", "secret")
-        self.assertEqual(credentials.hand("claude"), "secret")
-        self.assertEqual(stat.S_IMODE(os.stat(self.paths.credentials_dir / "hand-claude").st_mode), 0o600)
+        credentials.put("machine", "secret")
+        self.assertEqual(credentials.machine, "secret")
+        self.assertEqual(stat.S_IMODE(os.stat(self.paths.credentials_dir / "machine").st_mode), 0o600)
 
 
 class ScheduleTest(Temp):
@@ -135,16 +135,34 @@ class ScheduleTest(Temp):
         created = runner.tick()
         self.assertEqual({row["schedule"] for row in created}, {"hourly", "nightly"})
         arguments = oc.created[0]
-        self.assertEqual((arguments["runner"], arguments["machine"]), ("sprite", "machine://box"))
+        self.assertEqual((arguments["unattended"], arguments["machine"]), (True, "machine://box"))
         self.assertEqual(arguments["execution_mode"], "automatic")
-        self.assertTrue(arguments["idempotency_key"].startswith("sprite-box-"))
+        self.assertTrue(arguments["idempotency_key"].startswith("autopilot-box-"))
         self.assertEqual(runner.tick(), [])
         summary = {row["id"]: row for row in runner.summary()}
         self.assertEqual(summary["nightly"]["next_run_at"], "2026-11-11T02:00")
 
 
 class PairingTest(Temp):
-    def test_device_flow_issues_one_credential_per_agent(self):
+    def test_install_code_registers_this_machine_once(self):
+        server = FakeHttp()
+        try:
+            server.routes[("POST", "/v1/account/autopilot/register")] = lambda request: (
+                (401, {"error": "unauthorized"}) if request["headers"].get("Authorization") != "Bearer code-1"
+                else (201, {"ok": True, "token": "oc_hand_box-autopilot", "label": "box-autopilot",
+                            "principal_ref": "principal://alice", "machine_ref": request["body"]["machine_ref"]}))
+            config = Config(machine_label="box")
+            pairing.register(server.url, "code-1", config, self.paths)
+            self.assertEqual(server.requests[0]["body"], {"machine_ref": "machine://box", "machine_label": "box"})
+            loaded = Config.load(self.paths)
+            self.assertEqual((loaded.oc_url, loaded.principal_ref), (server.url, "principal://alice"))
+            self.assertEqual(Credentials(self.paths).machine, "oc_hand_box-autopilot")
+            with self.assertRaisesRegex(RuntimeError, "安装码"):
+                pairing.register(server.url, "spent", config, self.paths)
+        finally:
+            server.close()
+
+    def test_device_code_fallback_issues_one_machine_credential(self):
         server = FakeHttp()
         try:
             server.routes[("POST", "/v1/account/device-authorizations")] = lambda request: (201, {
@@ -158,18 +176,17 @@ class PairingTest(Temp):
                 "token": "oc_hand_" + request["body"]["label"], "label": request["body"]["label"]})
             config = Config(oc_url=server.url, machine_label="box")
             link = pairing.start(config, self.paths)
-            self.assertEqual(server.requests[0]["body"]["agent"], "sprite")
+            self.assertEqual(server.requests[0]["body"]["agent"], "autopilot")
             self.assertEqual(len(server.requests[0]["body"]["code_challenge"]), 43)
             self.assertEqual(pairing.PendingLink.load(self.paths).user_code, "ABCD-EFGH")
-            pairing.finish(link, "wxyz-2345-6789", config, self.paths, ["claude", "codex"])
+            pairing.finish(link, "wxyz-2345-6789", config, self.paths)
             exchange = server.requests[1]["body"]
             self.assertEqual(exchange["authorization_code"], "WXYZ-2345-6789")
             self.assertEqual(exchange["code_verifier"], link.verifier)
             self.assertEqual(server.requests[2]["headers"]["Authorization"], "Bearer oc_client_x")
-            self.assertEqual(server.requests[2]["body"], {"label": "box-sprite-claude", "engine": "mcp"})
-            credentials = Credentials(self.paths)
-            self.assertEqual(credentials.hand("codex"), "oc_hand_box-sprite-codex")
-            self.assertEqual(Config.load(self.paths).agents, ["claude", "codex"])
+            self.assertEqual(server.requests[2]["body"], {"label": "box-autopilot", "engine": "mcp"})
+            self.assertEqual(len(server.requests), 3)
+            self.assertEqual(Credentials(self.paths).machine, "oc_hand_box-autopilot")
             self.assertIsNone(pairing.PendingLink.load(self.paths))
         finally:
             server.close()
@@ -181,7 +198,10 @@ class OmnigentEngineTest(unittest.TestCase):
         try:
             server.routes[("GET", "/health")] = {"status": "ok"}
             server.routes[("GET", "/v1/agents")] = {"data": [{"id": "agent-claude", "name": "claude-native-ui"}]}
-            server.routes[("GET", "/v1/hosts")] = {"hosts": [{"host_id": "h1", "online": True}]}
+            server.routes[("GET", "/v1/hosts")] = {"hosts": [{"host_id": "h1", "online": True,
+                "configured_harnesses": {"claude-native": True, "codex-native": "needs-auth",
+                                         "kimi-native": True, "opencode-native": True,
+                                         "pi-native": "binary-missing"}}]}
             server.routes[("POST", "/v1/sessions")] = {"session_id": "conv_1"}
             server.routes[("POST", "/v1/sessions/conv_1/events")] = {"ok": True}
             server.routes[("GET", "/v1/sessions/conv_1")] = {"id": "conv_1", "status": "idle",
@@ -209,6 +229,25 @@ class OmnigentEngineTest(unittest.TestCase):
             engine.stop(ref)
             self.assertEqual(server.requests[-1]["body"], {"type": "stop_session"})
             self.assertEqual(engine.state("missing").status, GONE)
+            report = engine.agents()
+            self.assertEqual((report["claude"], report["codex"], report["pi"], report["goose"]),
+                             ("ready", "needs-auth", "binary-missing", "unavailable"))
+            self.assertEqual(set(report), set(AGENT_KINDS))
+
+            def executor(agent, full):
+                engine.full_access = full
+                spec = SessionSpec(agent=agent, workspace="/w", title="t", first_message="m",
+                                   mcp_url="https://oc/mcp", mcp_token="tok")
+                with tarfile.open(fileobj=io.BytesIO(engine.bundle(spec))) as archive:
+                    return json.loads(archive.extractfile("config.yaml").read())["executor"]["config"]
+
+            self.assertEqual(executor("claude", True), {"harness": "claude-native",
+                                                        "permission_mode": "bypassPermissions"})
+            self.assertEqual(executor("codex", False), {"harness": "codex-native", "yolo": False})
+            self.assertEqual(executor("kimi", True), {"harness": "kimi-native", "yolo": True})
+            self.assertEqual(executor("antigravity", False), {"harness": "antigravity-native"})
+            self.assertEqual(executor("opencode", True), {"harness": "opencode-native"})
+            self.assertEqual(executor("copilot", False), {"harness": "copilot"})
         finally:
             server.close()
 

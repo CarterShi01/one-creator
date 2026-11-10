@@ -1,9 +1,9 @@
-"""Connect this machine's Sprite to a central OC with a one-time code.
+"""Connect this machine's Autopilot to a central OC with a one-time code.
 
 The same device authorization OC already uses for ``oc enroll`` (PKCE, the
 person approves in OC, the page shows a code to paste back), with the request
-kind ``sprite``.  The machine's client credential then issues one MCP
-credential per Agent kind the Sprite will drive.
+kind ``autopilot``.  The machine's client credential then issues one MCP
+credential per Agent kind the Autopilot will drive.
 """
 
 from __future__ import annotations
@@ -56,9 +56,9 @@ def _fail(error: HttpError, action: str) -> RuntimeError:
     detail = error.detail()
     hints = {
         "rate_limited": "请求太频繁，请稍后再试",
-        "invalid_agent": "这个 OC 版本还不认识 OC 小精灵，请先升级 OC",
-        "invalid_authorization_code": "授权码不对或已用过，请重新运行 oc-sprite connect",
-        "expired": "授权已过期，请重新运行 oc-sprite connect",
+        "invalid_agent": "这个 OC 版本还不认识 OC 自动驾驶，请先升级 OC",
+        "invalid_authorization_code": "授权码不对或已用过，请重新运行 oc-autopilot connect",
+        "expired": "授权已过期，请重新运行 oc-autopilot connect",
     }
     return RuntimeError(f"{action}失败：{hints.get(detail, detail or str(error))}")
 
@@ -69,7 +69,7 @@ def start(config: Config, paths: Paths) -> PendingLink:
     verifier, challenge = pkce_pair()
     try:
         value = json_request("POST", config.oc_url + "/v1/account/device-authorizations", body={
-            "agent": "sprite", "machine_ref": config.machine_ref,
+            "agent": "autopilot", "machine_ref": config.machine_ref,
             "machine_label": config.machine_label, "code_challenge": challenge,
         })
     except HttpError as error:
@@ -88,9 +88,39 @@ def start(config: Config, paths: Paths) -> PendingLink:
     return link
 
 
-def finish(link: PendingLink, authorization_code: str, config: Config, paths: Paths,
-           agents: list[str]) -> dict:
-    """Exchange the approved code and issue one MCP credential per Agent kind."""
+def _connected(config: Config, paths: Paths, *, oc_url: str, machine_ref: str,
+               machine_label: str, principal_ref: str, token: str) -> dict:
+    Credentials(paths).put("machine", token)
+    config.oc_url, config.machine_ref, config.machine_label = oc_url, machine_ref, machine_label
+    config.principal_ref = principal_ref
+    config.save(paths)
+    paths.pending_link.unlink(missing_ok=True)
+    return {"principal_ref": principal_ref, "machine_ref": machine_ref}
+
+
+def register(oc_url: str, code: str, config: Config, paths: Paths) -> dict:
+    """Spend the one-time install code a signed-in person got in OC (the usual path)."""
+
+    try:
+        value = json_request(
+            "POST", oc_url + "/v1/account/autopilot/register",
+            headers={"Authorization": "Bearer " + code.strip()},
+            body={"machine_ref": config.machine_ref, "machine_label": config.machine_label},
+        )
+    except HttpError as error:
+        if error.status == 401:
+            raise RuntimeError("安装码无效、已过期或已经用过；请在 OC 里重新「添加机器」") from None
+        raise _fail(error, "注册这台机器") from None
+    token = str((value or {}).get("token") or "") if isinstance(value, dict) else ""
+    if not token:
+        raise RuntimeError("OC 没有返回这台机器的凭据")
+    return _connected(config, paths, oc_url=oc_url, machine_ref=str(value.get("machine_ref")),
+                      machine_label=config.machine_label,
+                      principal_ref=str(value.get("principal_ref") or ""), token=token)
+
+
+def finish(link: PendingLink, authorization_code: str, config: Config, paths: Paths) -> dict:
+    """Device-code fallback: exchange the approved code, then issue the machine credential."""
 
     code = authorization_code.strip().upper()
     try:
@@ -105,35 +135,19 @@ def finish(link: PendingLink, authorization_code: str, config: Config, paths: Pa
         raise RuntimeError("OC 没有返回这台机器的凭据")
     credentials = Credentials(paths)
     credentials.put("client", client)
-    issued = {}
-    for agent in agents:
-        issued[agent] = issue_hand(link.oc_url, client, link.machine_ref, agent, credentials)
-    config.oc_url = link.oc_url
-    config.machine_ref = link.machine_ref
-    config.machine_label = link.machine_label
-    config.principal_ref = str(value.get("principal_ref") or "")
-    config.agents = list(agents)
-    config.save(paths)
-    paths.pending_link.unlink(missing_ok=True)
-    return {"principal_ref": config.principal_ref, "agents": sorted(issued)}
-
-
-def issue_hand(oc_url: str, client_token: str, machine_ref: str, agent: str,
-               credentials: Credentials) -> str:
-    """Issue the MCP credential one Agent kind's sessions and this Sprite share."""
-
-    label = f"{machine_slug(machine_ref.removeprefix('machine://'))[:30]}-sprite-{agent}"
+    label = f"{machine_slug(link.machine_ref.removeprefix('machine://'))[:37]}-autopilot"
     try:
-        value = json_request("POST", oc_url + "/v1/account/hands",
-                             headers={"Authorization": "Bearer " + client_token},
-                             body={"label": label, "engine": "mcp"})
+        issued = json_request("POST", link.oc_url + "/v1/account/hands",
+                              headers={"Authorization": "Bearer " + client},
+                              body={"label": label, "engine": "mcp"})
     except HttpError as error:
-        raise _fail(error, f"为 {agent} 签发凭据") from None
-    token = str((value or {}).get("token") or "") if isinstance(value, dict) else ""
+        raise _fail(error, "签发本机凭据") from None
+    token = str((issued or {}).get("token") or "") if isinstance(issued, dict) else ""
     if not token:
-        raise RuntimeError(f"OC 没有返回 {agent} 的凭据")
-    credentials.put("hand-" + agent, token)
-    return label
+        raise RuntimeError("OC 没有返回这台机器的凭据")
+    return _connected(config, paths, oc_url=link.oc_url, machine_ref=link.machine_ref,
+                      machine_label=link.machine_label,
+                      principal_ref=str(value.get("principal_ref") or ""), token=token)
 
 
-__all__ = ["PendingLink", "finish", "issue_hand", "pkce_pair", "start"]
+__all__ = ["PendingLink", "finish", "pkce_pair", "register", "start"]

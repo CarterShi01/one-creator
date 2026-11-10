@@ -4,8 +4,8 @@ from __future__ import annotations
 
 import itertools
 
-from oc_sprite.engine.base import GONE, IDLE, RUNNING, EngineError, SessionState
-from oc_sprite.oc import OCError
+from oc_autopilot.engine.base import GONE, IDLE, RUNNING, EngineError, SessionState
+from oc_autopilot.oc import OCError
 
 
 class Clock:
@@ -113,6 +113,7 @@ class FakeEngine:
         self.stopped: list[str] = []
         self.ready_failures = 0
         self.fail_open = False
+        self.ready = {"claude": "ready", "codex": "ready"}
         self._ids = itertools.count(1)
 
     def ensure_ready(self) -> None:
@@ -147,6 +148,9 @@ class FakeEngine:
 
     def find(self, labels):
         return None
+
+    def agents(self) -> dict:
+        return dict(self.ready)
 
     def describe(self) -> dict:
         return {"engine": "fake"}

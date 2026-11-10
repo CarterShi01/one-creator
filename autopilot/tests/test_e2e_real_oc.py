@@ -1,11 +1,11 @@
-"""End to end on one machine: the real OC App MCP over HTTP and the real Sprite driver.
+"""End to end on one machine: the real OC App MCP over HTTP and the real Autopilot driver.
 
 Only the Agent session is scripted: the test plays the Agent through the same
-MCP endpoint and credential the Sprite would hand to Claude Code or Codex.
+MCP endpoint and credential the Autopilot would hand to Claude Code or Codex.
 
 Run with OC's interpreter from the repository root:
 
-    PYTHONPATH=.:sprite:sprite/tests .venv/bin/python -m unittest sprite.tests.test_e2e_real_oc
+    PYTHONPATH=.:autopilot:autopilot/tests .venv/bin/python -m unittest autopilot.tests.test_e2e_real_oc
 """
 
 from __future__ import annotations
@@ -35,12 +35,12 @@ from oc_app.modules.project.domain import Project
 from oc_app.tests.account_sql_fixture import account_store, bind
 from oc_app.tests.content_fixture import content_fixture
 
-from oc_sprite.config import Config, Schedule
-from oc_sprite.driver import Driver
-from oc_sprite.engine.base import IDLE
-from oc_sprite.oc import LeaseClient, McpSession, OCError
-from oc_sprite.schedules import ANY_AGENT, ScheduleRunner
-from oc_sprite.state import State
+from oc_autopilot.config import Config, Schedule
+from oc_autopilot.driver import Driver
+from oc_autopilot.engine.base import IDLE
+from oc_autopilot.oc import LeaseClient, McpSession, OCError
+from oc_autopilot.schedules import ANY_AGENT, ScheduleRunner
+from oc_autopilot.state import State
 
 from fakes import Clock, FakeEngine
 
@@ -50,7 +50,7 @@ MACHINE = "machine://build-01"
 
 @contextmanager
 def real_oc():
-    with tempfile.TemporaryDirectory(prefix="sprite-e2e-") as directory, \
+    with tempfile.TemporaryDirectory(prefix="autopilot-e2e-") as directory, \
             content_fixture(directory) as content:
         root = Path(directory)
         path = root / "object.db"
@@ -58,14 +58,14 @@ def real_oc():
         with bind(store):
             users.ensure_owner("alice")
             tokens = {label: credentials.issue(label, owner="alice", engine="mcp")["token"]
-                      for label in ("build-01-sprite-claude", "laptop-claude")}
+                      for label in ("build-01-autopilot", "laptop-claude")}
         ObjectDbProjectRepository(factory=store.factory).put(Project.model_validate({
             "slug": "apollo", "title": "Apollo", "tags": ["category:product"],
             "description": "Project apollo.", "owner_ref": "principal://alice",
             "revision": 1, "created_at": NOW, "updated_at": NOW,
         }), expected_revision=None)
         environment = {**content.environment, "OC_RUNTIME_PROFILE": "personal",
-                       "OC_ACCOUNT_SESSION_SECRET": "sprite-e2e-session-secret-0123456789"}
+                       "OC_ACCOUNT_SESSION_SECRET": "autopilot-e2e-session-secret-0123456789"}
         with patch.dict(os.environ, environment, clear=False), bind(store):
             services = ApplicationServices(goal_db_path=path, storage_root=directory,
                                            principal="alice", founder=True)
@@ -74,7 +74,7 @@ def real_oc():
                 def __init__(self):
                     self.services = services
 
-            compiled = compile_application(Contexture(name="sprite-e2e", roots=(WorkRole,),
+            compiled = compile_application(Contexture(name="autopilot-e2e", roots=(WorkRole,),
                                                       channels=Runtime))
             sock = socket.socket()
             sock.bind(("127.0.0.1", 0))
@@ -109,7 +109,7 @@ def _token(message: str) -> str:
     return re.search(r"不要展示给任何人）：(\S+)", message).group(1)
 
 
-class SpriteEndToEndTest(unittest.TestCase):
+class AutopilotEndToEndTest(unittest.TestCase):
     def test_unattended_tasks_through_the_real_lease_contract(self):
         with real_oc() as (services, tokens, base, root):
             work, leases = services.work_api, services.work_lease_api
@@ -117,7 +117,7 @@ class SpriteEndToEndTest(unittest.TestCase):
             folder.mkdir()
             unattended = work.create_task(
                 "apollo", "Refactor the parser", execution_mode="automatic",
-                allocation=ANY_AGENT, acceptance=["Parser tests pass"], runner="sprite",
+                allocation=ANY_AGENT, acceptance=["Parser tests pass"], unattended=True,
             )["task"]
 
             # An ordinary Agent connected to the same OC is never offered it.
@@ -125,7 +125,7 @@ class SpriteEndToEndTest(unittest.TestCase):
             plain = laptop.session.invoke("work/claim/next-task",
                                           {"agent": "claude", "project": "apollo"})
             self.assertIsNone(plain["work"])
-            self.assertIn("runs unattended on a machine",
+            self.assertIn("runs on OC Autopilot",
                           {row["reason"] for row in plain.get("skipped") or ()})
 
             config = Config(oc_url=base, machine_label="build-01", machine_ref=MACHINE,
@@ -134,18 +134,18 @@ class SpriteEndToEndTest(unittest.TestCase):
                             schedules=[Schedule(id="nightly", project="apollo",
                                                 title="Nightly dependency audit",
                                                 every_minutes=60)])
-            sprite_token = tokens["build-01-sprite-claude"]
-            client = LeaseClient(McpSession(base, sprite_token), "claude", machine=MACHINE)
+            autopilot_token = tokens["build-01-autopilot"]
+            client = LeaseClient(McpSession(base, autopilot_token), "claude", machine=MACHINE)
             engine, clock, state = FakeEngine(), Clock(), State()
             schedules = ScheduleRunner(config, state, client)
             driver = Driver(config, engine, {"claude": client}, state=state, clock=clock,
-                            schedules=schedules, mcp_tokens={"claude": sprite_token})
+                            schedules=schedules, mcp_token=autopilot_token)
 
             def tick(seconds=5):
                 clock.advance(seconds)
                 driver.tick()
 
-            # The Sprite registers, then claims the unattended Task first (oldest id).
+            # The Autopilot registers, then claims the unattended Task first (oldest id).
             tick()
             self.assertEqual(len(driver.state.holds), 1)
             hold = driver.state.holds[0]
@@ -161,7 +161,7 @@ class SpriteEndToEndTest(unittest.TestCase):
             created = [row for row in work.list_tasks("apollo")["tasks"]
                        if row["title"] == "Nightly dependency audit"]
             self.assertEqual(len(created), 1)
-            self.assertEqual(created[0]["execution"]["runner"], "sprite")
+            self.assertIs(created[0]["execution"]["unattended"], True)
             self.assertEqual(created[0]["execution"]["machine"], MACHINE)
 
             # The person sees the machine on call, with its schedule.
@@ -172,7 +172,7 @@ class SpriteEndToEndTest(unittest.TestCase):
             self.assertEqual(machines[0]["projects"], ["apollo"])
 
             # The session (played by the test) works through the same credential.
-            agent = McpSession(base, sprite_token)
+            agent = McpSession(base, autopilot_token)
             agent.invoke("work/claim/report-progress", {"lease": token, "summary": "Read the code"})
             engine.finish_turn(ref)
             tick(20)
@@ -197,7 +197,7 @@ class SpriteEndToEndTest(unittest.TestCase):
                                   {"lease": token, "summary": "Renaming"})["answer"]
             self.assertEqual(answer["text"], "Yes, rename it")
 
-            # Evidence, then submission by the session; the Sprite ends the session.
+            # Evidence, then submission by the session; the Autopilot ends the session.
             subject = unattended["ref"]
             work.write_context(subject, ref="findings.md", body="Parser refactored.")
             work.write_context(subject, ref="acceptance.md",

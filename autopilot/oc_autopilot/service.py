@@ -1,4 +1,4 @@
-"""Run the Sprite in the background as the person's own service (no root)."""
+"""Run the Autopilot in the background as the person's own service (no root)."""
 
 from __future__ import annotations
 
@@ -11,8 +11,8 @@ from pathlib import Path
 
 from .config import Paths
 
-UNIT = "oc-sprite.service"
-LAUNCH_LABEL = "ai.contextoctopus.oc-sprite"
+UNIT = "oc-autopilot.service"
+LAUNCH_LABEL = "ai.contextoctopus.oc-autopilot"
 
 
 def _home() -> Path:
@@ -20,37 +20,37 @@ def _home() -> Path:
 
 
 def _installed_python() -> Path:
-    root = os.environ.get("OC_SPRITE_INSTALL_DIR") or str(_home() / ".local" / "share" / "oc-sprite")
+    root = os.environ.get("OC_AUTOPILOT_INSTALL_DIR") or str(_home() / ".local" / "share" / "oc-autopilot")
     return Path(root) / "current" / "bin" / "python"
 
 
 def command() -> list[str]:
-    """How the service starts the Sprite.
+    """How the service starts the Autopilot.
 
-    An installed Sprite starts through the stable ``current`` link, so an
+    An installed Autopilot starts through the stable ``current`` link, so an
     upgrade (which replaces the versioned environment) needs no new unit.
     """
 
     installed = _installed_python()
     python = str(installed) if installed.exists() else sys.executable
-    return [python, "-m", "oc_sprite", "run"]
+    return [python, "-m", "oc_autopilot", "run"]
 
 
 def _source_path() -> str:
-    """Only a source checkout needs PYTHONPATH; an installed Sprite has none."""
+    """Only a source checkout needs PYTHONPATH; an installed Autopilot has none."""
 
     return "" if _installed_python().exists() else str(Path(__file__).resolve().parent.parent)
 
 
 def systemd_unit(paths: Paths) -> str:
     environment = ""
-    if os.environ.get("OC_SPRITE_HOME"):
-        environment = f"Environment=OC_SPRITE_HOME={os.environ['OC_SPRITE_HOME']}\n"
+    if os.environ.get("OC_AUTOPILOT_HOME"):
+        environment = f"Environment=OC_AUTOPILOT_HOME={os.environ['OC_AUTOPILOT_HOME']}\n"
     path = os.environ.get("PATH", "/usr/local/bin:/usr/bin:/bin")
     source = _source_path()
     return (
         "[Unit]\n"
-        "Description=OC Sprite — unattended OC Tasks on this machine\n"
+        "Description=OC Autopilot — unattended OC Tasks on this machine\n"
         "After=network-online.target\n\n"
         "[Service]\n"
         f"ExecStart={shlex.join(command())}\n"
@@ -106,7 +106,7 @@ def install(paths: Paths) -> str:
             raise RuntimeError(f"launchctl 失败：{detail}")
         return f"已安装为 launchd 服务：{target}"
     if shutil.which("systemctl") is None:
-        raise RuntimeError("这台机器没有 systemd；请用 `oc-sprite run` 在前台运行，或交给你自己的进程管理器")
+        raise RuntimeError("这台机器没有 systemd；请用 `oc-autopilot run` 在前台运行，或交给你自己的进程管理器")
     target = Path(os.environ.get("XDG_CONFIG_HOME") or _home() / ".config") / "systemd" / "user" / UNIT
     target.parent.mkdir(parents=True, exist_ok=True)
     target.write_text(systemd_unit(paths), encoding="utf-8")
@@ -119,7 +119,7 @@ def install(paths: Paths) -> str:
     if shutil.which("loginctl"):
         ok, detail = _run(["loginctl", "show-user", os.environ.get("USER", ""), "-p", "Linger"])
         if ok and detail.strip().endswith("=no"):
-            note = ("\n提示：要让小精灵在你退出登录后继续运行，请执行一次 "
+            note = ("\n提示：要让自动驾驶在你退出登录后继续运行，请执行一次 "
                     "`loginctl enable-linger $USER`（可能需要管理员）。")
     return f"已安装为用户级 systemd 服务：{target}{note}"
 

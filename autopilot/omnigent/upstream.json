@@ -1,15 +1,22 @@
 {
-  "schema": "oc.sprite-omnigent-upstream/1",
+  "schema": "oc.autopilot-omnigent-upstream/1",
   "repository": "https://github.com/omnigent-ai/omnigent.git",
   "commit": "fc89a3ba3c4698a7d742343b443a7b2bdc01120a",
   "version": "0.14.0",
   "license": "Apache-2.0",
   "status": "alpha",
-  "packages": ["sdks/python-client", "sdks/ui", "."],
-  "patches": ["patches/0001-oc-sprite-slim.patch"],
-  "build_environment": {"OMNIGENT_SKIP_WEB_UI": "true"},
+  "packages": [
+    "sdks/python-client",
+    "sdks/ui",
+    "."
+  ],
+  "patches": [
+    "patches/0001-oc-autopilot-slim.patch"
+  ],
+  "build_environment": {
+    "OMNIGENT_SKIP_WEB_UI": "true"
+  },
   "runtime_environment": {
-    "OMNIGENT_SEED_NATIVE_AGENTS": "claude,codex",
     "OMNIGENT_NO_UPDATE_CHECK": "1"
   }
 }

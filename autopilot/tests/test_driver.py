@@ -6,10 +6,10 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from oc_sprite.config import Config
-from oc_sprite.driver import Driver
-from oc_sprite.engine.base import FAILED, IDLE, WAITING_INPUT
-from oc_sprite.state import State
+from oc_autopilot.config import Config
+from oc_autopilot.driver import Driver
+from oc_autopilot.engine.base import FAILED, IDLE, WAITING_INPUT
+from oc_autopilot.state import State
 
 from fakes import Clock, FakeEngine, FakeLeases
 
@@ -20,7 +20,7 @@ class DriverTest(unittest.TestCase):
         self.folder = Path(self.tmp.name) / "demo"
         self.folder.mkdir()
         self.config = Config(oc_url="https://oc.example.test", machine_label="box",
-                             agents=["claude", "codex"], projects={"demo": str(self.folder)},
+                             agents=[], projects={"demo": str(self.folder)},
                              max_rounds=3, stall_minutes=10, max_restarts=1)
         self.oc, self.engine, self.clock = FakeLeases(), FakeEngine(), Clock()
         self.saved: list[int] = []
@@ -33,7 +33,7 @@ class DriverTest(unittest.TestCase):
         clients = {agent: self.oc.client(agent) for agent in ("claude", "codex")}
         return Driver(self.config, self.engine, clients, state=state, clock=self.clock,
                       save=lambda value: self.saved.append(len(value.holds)),
-                      mcp_tokens={"claude": "hand-claude", "codex": "hand-codex"})
+                      mcp_token="machine-token")
 
     def tick(self, seconds: float = 5) -> None:
         self.clock.advance(seconds)
@@ -56,7 +56,7 @@ class DriverTest(unittest.TestCase):
         self.assertEqual(spec.workspace, str(self.folder))
         self.assertIn(hold.token, spec.first_message)
         self.assertIn("无人值守", spec.first_message)
-        self.assertEqual(spec.mcp_token, "hand-claude")
+        self.assertEqual(spec.mcp_token, "machine-token")
         self.assertEqual(spec.mcp_url, "https://oc.example.test/mcp")
         self.assertEqual(spec.labels["oc.lease"], hold.lease_id)
         self.assertIn("开工", lease["reports"][0])
@@ -201,6 +201,18 @@ class DriverTest(unittest.TestCase):
         self.assertEqual([row.lease_id for row in self.driver.state.holds], [hold.lease_id])
         self.assertIn("重启后", self.engine.opened[-1][1].first_message)
         self.assertEqual(other_task["title"], "Second")
+
+    def test_only_ready_and_allowed_agents_register_and_claim(self):
+        self.engine.ready = {"claude": "needs-auth", "codex": "ready"}
+        self.oc.add_task()
+        self.tick()
+        registered = {call[1] for call in self.oc.calls if call[0] == "register"}
+        self.assertEqual(registered, {"codex"})
+        self.assertEqual(self.driver.state.holds[0].agent, "codex")
+        self.assertEqual(self.engine.opened[0][1].agent, "codex")
+        self.config.agents = ["claude"]
+        self.assertEqual(self.driver.refresh_agents()["codex"], "ready")
+        self.assertEqual(self.driver.active, [])
 
     def test_engine_not_ready_claims_nothing(self):
         self.engine.ready_failures = 1

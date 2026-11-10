@@ -66,7 +66,7 @@ def request(method: str, url: str, *, headers: dict[str, str] | None = None,
     if isinstance(body, dict):
         data = json.dumps(body, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
         sent.setdefault("Content-Type", "application/json")
-    sent.setdefault("User-Agent", "oc-sprite/1")
+    sent.setdefault("User-Agent", "oc-autopilot/1")
     prepared = urllib.request.Request(url, data=data, method=method, headers=sent)
     try:
         with _OPENER.open(prepared, timeout=timeout) as response:

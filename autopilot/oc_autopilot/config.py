@@ -1,6 +1,6 @@
-"""Local configuration, credentials and state of one OC Sprite.
+"""Local configuration, credentials and state of one OC Autopilot.
 
-Everything that decides what the Sprite may do on this machine lives here and
+Everything that decides what the Autopilot may do on this machine lives here and
 nowhere else: which Projects it works on, in which folders, with which Agents
 and how many at once.  OC cannot change it (ADR 0155).
 """
@@ -14,12 +14,14 @@ import socket
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
 
-SCHEMA = "oc.sprite-config/1"
-AGENT_KINDS = ("claude", "codex")
+SCHEMA = "oc.autopilot-config/1"
+#: Every Agent kind OC Autopilot can drive through its local Omnigent.
+AGENT_KINDS = ("claude", "codex", "cursor", "opencode", "qwen", "kimi", "kiro", "goose",
+               "antigravity", "pi", "hermes", "copilot")
 _PROJECT = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,79}$")
 _SLUG = re.compile(r"[^a-z0-9._-]+")
 
-#: Settings a person may change with ``oc-sprite set``; (minimum, maximum).
+#: Settings a person may change with ``oc-autopilot set``; (minimum, maximum).
 LIMITS = {
     "concurrency": (1, 8),
     "max_rounds": (1, 50),
@@ -38,19 +40,19 @@ def _home() -> Path:
 
 @dataclass(frozen=True)
 class Paths:
-    """Where this Sprite keeps its files; ``OC_SPRITE_HOME`` puts them all in one folder."""
+    """Where this Autopilot keeps its files; ``OC_AUTOPILOT_HOME`` puts them all in one folder."""
 
     config_dir: Path
     state_dir: Path
 
     @classmethod
     def default(cls) -> "Paths":
-        root = os.environ.get("OC_SPRITE_HOME")
+        root = os.environ.get("OC_AUTOPILOT_HOME")
         if root:
             base = Path(root).expanduser()
             return cls(base / "config", base / "state")
-        config = Path(os.environ.get("XDG_CONFIG_HOME") or _home() / ".config") / "oc-sprite"
-        state = Path(os.environ.get("XDG_STATE_HOME") or _home() / ".local" / "state") / "oc-sprite"
+        config = Path(os.environ.get("XDG_CONFIG_HOME") or _home() / ".config") / "oc-autopilot"
+        state = Path(os.environ.get("XDG_STATE_HOME") or _home() / ".local" / "state") / "oc-autopilot"
         return cls(config, state)
 
     @property
@@ -71,7 +73,7 @@ class Paths:
 
     @property
     def log_file(self) -> Path:
-        return self.state_dir / "oc-sprite.log"
+        return self.state_dir / "oc-autopilot.log"
 
 
 def machine_slug(label: str) -> str:
@@ -85,7 +87,7 @@ def default_machine_label() -> str:
 
 @dataclass
 class Schedule:
-    """A local schedule: at each due time the Sprite creates one unattended Task."""
+    """A local schedule: at each due time the Autopilot creates one unattended Task."""
 
     id: str
     project: str
@@ -120,6 +122,8 @@ class Config:
     machine_label: str = field(default_factory=default_machine_label)
     machine_ref: str = ""
     principal_ref: str = ""
+    #: Agents this machine may drive; empty means every Agent the local Host
+    #: reports ready (installed and signed in).
     agents: list[str] = field(default_factory=list)
     projects: dict[str, str] = field(default_factory=dict)
     concurrency: int = 1
@@ -148,7 +152,7 @@ class Config:
             return cls()
         raw = json.loads(paths.config_file.read_text(encoding="utf-8"))
         if not isinstance(raw, dict) or raw.get("schema") != SCHEMA:
-            raise ValueError(f"{paths.config_file} 不是 OC 小精灵的配置文件")
+            raise ValueError(f"{paths.config_file} 不是 OC 自动驾驶的配置文件")
         values = {key: raw[key] for key in cls.__dataclass_fields__ if key in raw}
         values["schedules"] = [Schedule(**row) for row in raw.get("schedules") or ()]
         config = cls(**values)
@@ -190,7 +194,7 @@ class Config:
         if not path.is_dir():
             raise ValueError(f"文件夹不存在：{path}")
         if path == Path(path.anchor) or path == _home().resolve():
-            raise ValueError("不能把整个磁盘或主目录交给小精灵，请选一个项目文件夹")
+            raise ValueError("不能把整个磁盘或主目录交给自动驾驶，请选一个项目文件夹")
         self.projects[project] = str(path)
         return path
 
@@ -234,8 +238,11 @@ class Credentials:
             return ""
         return path.read_text(encoding="utf-8").strip()
 
-    def hand(self, agent: str) -> str:
-        return self.get("hand-" + agent)
+    @property
+    def machine(self) -> str:
+        """This machine's one MCP credential, shared by all its Agents and sessions."""
+
+        return self.get("machine")
 
     def clear(self) -> None:
         if self.root.is_dir():

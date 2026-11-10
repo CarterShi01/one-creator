@@ -1,18 +1,20 @@
-"""Omnigent as the Sprite's local engine.
+"""Omnigent as the Autopilot's local engine.
 
-The Sprite carries Omnigent and runs it on this machine only: ``omnigent start``
+The Autopilot carries Omnigent and runs it on this machine only: ``omnigent start``
 brings up a local server bound to 127.0.0.1 (single user, no login, which is
 upstream's loopback default) and registers this machine as its Host.  The
-Sprite then uses the server's public session API:
+Autopilot then uses the server's public session API:
 
 * open  — ``POST /v1/sessions`` as ``multipart/form-data`` with a session-scoped
-  Agent bundle: the native harness (``claude-native`` / ``codex-native``) plus
-  one MCP tool ``oc`` pointing at OC.  Built-in Agents are read-only, so the
+  Agent bundle: the Agent's harness (``claude-native``, ``codex-native``, …,
+  ``copilot``) plus one MCP tool ``oc`` pointing at OC.  Built-in Agents are read-only, so the
   bundle is how OC's MCP reaches this session and no other; then
   ``POST /v1/sessions/{id}/events`` sends the first message.
 * send  — another ``message`` event.
 * stop  — a ``stop_session`` event.
 * state — ``GET /v1/sessions/{id}``.
+* which Agents are ready — the Host's own ``configured_harnesses`` report
+  (``GET /v1/hosts``), never a second detection of our own.
 
 Interface facts come from the provider OC used before ADR 0154 and from the
 pinned upstream source (0.14.0); the real-machine run is on the test machine.
@@ -36,8 +38,32 @@ from urllib.parse import quote, urlencode, urlsplit
 from ..http import HttpError, json_request, request
 from .base import FAILED, GONE, IDLE, RUNNING, WAITING_INPUT, EngineError, SessionSpec, SessionState
 
-#: Upstream's native harness per Agent kind the Sprite drives.
-HARNESSES = {"claude": "claude-native", "codex": "codex-native"}
+#: Every Agent the pinned Omnigent can drive: its harness, its display name, and
+#: how "full access" is expressed for it.  Native harnesses run the vendor CLI
+#: the person installed and signed in; ``copilot`` uses GitHub's SDK, which the
+#: person enables on the machine (``oc-autopilot agents --enable copilot``).
+#:
+#: Autonomy, from upstream's ``ExecutorSpec.config`` contract: ``permission_mode``
+#: ``bypassPermissions`` maps to the claude-native / antigravity-native skip
+#: flags; ``yolo`` toggles the codex / cursor bypass (on by default upstream)
+#: and is an opt-in for kimi.  The other harnesses follow the Agent's own
+#: settings on that machine.
+AGENTS: dict[str, dict] = {
+    "claude": {"harness": "claude-native", "label": "Claude Code", "autonomy": "permission_mode"},
+    "codex": {"harness": "codex-native", "label": "Codex", "autonomy": "yolo"},
+    "cursor": {"harness": "cursor-native", "label": "Cursor", "autonomy": "yolo"},
+    "opencode": {"harness": "opencode-native", "label": "OpenCode", "autonomy": None},
+    "qwen": {"harness": "qwen-native", "label": "Qwen Code", "autonomy": None},
+    "kimi": {"harness": "kimi-native", "label": "Kimi", "autonomy": "yolo"},
+    "kiro": {"harness": "kiro-native", "label": "Kiro", "autonomy": None},
+    "goose": {"harness": "goose-native", "label": "Goose", "autonomy": None},
+    "antigravity": {"harness": "antigravity-native", "label": "Antigravity",
+                    "autonomy": "permission_mode"},
+    "pi": {"harness": "pi-native", "label": "Pi", "autonomy": None},
+    "hermes": {"harness": "hermes-native", "label": "Hermes", "autonomy": None},
+    "copilot": {"harness": "copilot", "label": "GitHub Copilot", "autonomy": None},
+}
+HARNESSES = {agent: row["harness"] for agent, row in AGENTS.items()}
 _STATUS = {
     "launching": RUNNING, "running": RUNNING, "waiting": RUNNING, "active": RUNNING,
     "idle": IDLE, "completed": IDLE, "stopped": GONE, "archived": GONE,
@@ -45,8 +71,8 @@ _STATUS = {
 }
 
 
-#: Runtime settings of the slim build (sprite/omnigent/upstream.json).
-RUNTIME_ENVIRONMENT = {"OMNIGENT_SEED_NATIVE_AGENTS": "claude,codex", "OMNIGENT_NO_UPDATE_CHECK": "1"}
+#: Runtime settings of the slim build (autopilot/omnigent/upstream.json).
+RUNTIME_ENVIRONMENT = {"OMNIGENT_NO_UPDATE_CHECK": "1"}
 
 
 def _default_data_dir() -> Path:
@@ -66,7 +92,7 @@ class OmnigentEngine:
                  full_access: bool = False, data_dir: Path | None = None, timeout: float = 15.0,
                  runner=subprocess.run, sleep=time.sleep) -> None:
         self.full_access = full_access
-        #: The Sprite keeps its own Omnigent data apart from any Omnigent the person runs.
+        #: The Autopilot keeps its own Omnigent data apart from any Omnigent the person runs.
         self.data_dir = Path(data_dir) if data_dir else _default_data_dir()
         self._configured = _loopback(url) if url else ""
         self.url = self._configured
@@ -86,7 +112,7 @@ class OmnigentEngine:
         query = "?" + urlencode(params) if params else ""
         try:
             return json_request(method, self.url + path + query, body=body,
-                                headers={"X-Omnigent-Client": "oc-sprite"}, timeout=self.timeout)
+                                headers={"X-Omnigent-Client": "oc-autopilot"}, timeout=self.timeout)
         except HttpError as error:
             if error.status == 404:
                 raise KeyError(path) from None
@@ -114,7 +140,7 @@ class OmnigentEngine:
         sibling = Path(sys.executable).parent / "omnigent"
         found = self.binary or (str(sibling) if sibling.exists() else "") or shutil.which("omnigent") or ""
         if not found:
-            raise EngineError("没有找到 omnigent；请重新运行小精灵的安装脚本")
+            raise EngineError("没有找到 omnigent；请重新运行自动驾驶的安装脚本")
         return found
 
     # ------------------------------------------------------------- engine
@@ -140,16 +166,32 @@ class OmnigentEngine:
         self.url = _loopback(url)
         self._host = ""
 
-    def _host_id(self) -> str:
-        if self._host:
-            return self._host
+    def _online_host(self) -> dict:
         payload = self._call("GET", "/v1/hosts")
         rows = payload.get("hosts") if isinstance(payload, dict) else payload
         online = [row for row in rows or () if isinstance(row, dict)
                   and (row.get("online") is True or str(row.get("status", "")).lower() == "online")]
         if not online:
             raise EngineError("Omnigent 里没有在线的本机 Host；运行 omnigent start 后重试")
-        self._host = str(online[0].get("host_id") or online[0].get("id"))
+        return online[0]
+
+    def agents(self) -> dict[str, str]:
+        """Each Agent kind and what the Host says about it: ready, binary-missing, needs-auth …"""
+
+        reported = self._online_host().get("configured_harnesses")
+        reported = reported if isinstance(reported, dict) else {}
+        result = {}
+        for agent, row in AGENTS.items():
+            value = reported.get(row["harness"])
+            result[agent] = ("ready" if value is True else "unavailable" if value in (False, None)
+                             else str(value))
+        return result
+
+    def _host_id(self) -> str:
+        if self._host:
+            return self._host
+        host = self._online_host()
+        self._host = str(host.get("host_id") or host.get("id"))
         return self._host
 
     def bundle(self, spec: SessionSpec) -> bytes:
@@ -159,13 +201,17 @@ class OmnigentEngine:
         if not harness:
             raise EngineError(f"不支持的 Agent：{spec.agent}")
         executor: dict = {"harness": harness}
-        if spec.agent == "claude":
-            executor["permission_mode"] = "bypassPermissions" if self.full_access else "auto"
-        else:
+        autonomy = AGENTS[spec.agent]["autonomy"]
+        if autonomy == "permission_mode":
+            if self.full_access:
+                executor["permission_mode"] = "bypassPermissions"
+            elif spec.agent == "claude":
+                executor["permission_mode"] = "auto"
+        elif autonomy == "yolo":
             executor["yolo"] = bool(self.full_access)
         config = {
-            "spec_version": 1, "name": f"oc_sprite_{spec.agent}",
-            "description": "OC Sprite: one unattended OC Task.",
+            "spec_version": 1, "name": f"oc_autopilot_{spec.agent}",
+            "description": "OC Autopilot: one unattended OC Task.",
             "executor": {"type": "omnigent", "config": executor},
             "os_env": {"type": "caller_process", "cwd": ".", "sandbox": {"type": "none"}},
             "tools": {"oc": {
@@ -174,7 +220,7 @@ class OmnigentEngine:
                 "headers": {"Authorization": "Bearer " + spec.mcp_token},
             }},
         }
-        # JSON is valid YAML, so the Sprite needs no YAML library.
+        # JSON is valid YAML, so the Autopilot needs no YAML library.
         text = json.dumps(config, ensure_ascii=False, indent=1).encode("utf-8")
         buffer = io.BytesIO()
         with tarfile.open(fileobj=buffer, mode="w:gz") as archive:
@@ -184,7 +230,7 @@ class OmnigentEngine:
         return buffer.getvalue()
 
     def _multipart(self, path: str, metadata: dict, bundle: bytes) -> object:
-        boundary = "oc-sprite-" + secrets.token_hex(12)
+        boundary = "oc-autopilot-" + secrets.token_hex(12)
         parts = [
             f"--{boundary}\r\nContent-Disposition: form-data; name=\"metadata\"\r\n"
             "Content-Type: application/json\r\n\r\n".encode() + json.dumps(metadata).encode() + b"\r\n",
@@ -195,7 +241,7 @@ class OmnigentEngine:
         try:
             _, _, raw = request("POST", self.url + path, body=b"".join(parts), timeout=self.timeout,
                                 headers={"Content-Type": f"multipart/form-data; boundary={boundary}",
-                                         "Accept": "application/json", "X-Omnigent-Client": "oc-sprite"})
+                                         "Accept": "application/json", "X-Omnigent-Client": "oc-autopilot"})
         except HttpError as error:
             raise EngineError(f"Omnigent POST {path}: {error} {error.detail()}".strip()) from None
         try:
@@ -206,7 +252,7 @@ class OmnigentEngine:
     def open(self, spec: SessionSpec) -> str:
         metadata: dict = {
             "host_id": self._host_id(), "host_type": "external", "workspace": spec.workspace,
-            "title": spec.title[:200], "labels": {"oc.sprite": "1", **spec.labels},
+            "title": spec.title[:200], "labels": {"oc.autopilot": "1", **spec.labels},
         }
         if spec.branch:
             metadata["git"] = {"branch_name": spec.branch}

@@ -1,5 +1,5 @@
 diff --git a/omnigent/onboarding/secrets.py b/omnigent/onboarding/secrets.py
-index 3d02fa6..0d8d513 100644
+index 3d02fa6..ee4af2d 100644
 --- a/omnigent/onboarding/secrets.py
 +++ b/omnigent/onboarding/secrets.py
 @@ -36,13 +36,18 @@ from __future__ import annotations
@@ -11,7 +11,7 @@ index 3d02fa6..0d8d513 100644
 +try:
 +    import keyring
 +    import keyring.errors
-+except ImportError:  # OC Sprite slim build: the 0600 file backend only.
++except ImportError:  # OC Autopilot slim build: the 0600 file backend only.
 +    keyring = None  # type: ignore[assignment]
  
  # The subset of keyring exceptions that mean "this backend can't serve the
@@ -34,7 +34,7 @@ index 3d02fa6..0d8d513 100644
  
  def active_backend() -> str:
 diff --git a/omnigent/runtime/compaction.py b/omnigent/runtime/compaction.py
-index 9799239..840b9ee 100644
+index 9799239..d07bd2f 100644
 --- a/omnigent/runtime/compaction.py
 +++ b/omnigent/runtime/compaction.py
 @@ -19,7 +19,10 @@ import logging
@@ -44,7 +44,7 @@ index 9799239..840b9ee 100644
 -import tiktoken
 +try:
 +    import tiktoken
-+except ImportError:  # OC Sprite slim build: estimate without tiktoken.
++except ImportError:  # OC Autopilot slim build: estimate without tiktoken.
 +    tiktoken = None  # type: ignore[assignment]
  
  from omnigent.entities import (
@@ -59,28 +59,8 @@ index 9799239..840b9ee 100644
      try:
          enc = tiktoken.encoding_for_model(bare_model)
      except KeyError:
-diff --git a/omnigent/server/app.py b/omnigent/server/app.py
-index 38078f7..bbb1ef7 100644
---- a/omnigent/server/app.py
-+++ b/omnigent/server/app.py
-@@ -828,7 +828,15 @@ def _ensure_default_native_agents(
-     """
-     from omnigent.native.native_coding_agents import NATIVE_CODING_AGENTS
- 
-+    # OC Sprite slim build: seed only the native agents named in
-+    # OMNIGENT_SEED_NATIVE_AGENTS (comma-separated keys); unset seeds all.
-+    _seed_only = {
-+        key.strip() for key in os.environ.get("OMNIGENT_SEED_NATIVE_AGENTS", "").split(",")
-+        if key.strip()
-+    }
-     for agent in NATIVE_CODING_AGENTS:
-+        if _seed_only and agent.key not in _seed_only:
-+            continue
-         provider = native_provider_for_key(agent.key)
-         if provider is None:
-             raise OmnigentError(
 diff --git a/omnigent/server/server_config.py b/omnigent/server/server_config.py
-index fc57adf..e58c954 100644
+index fc57adf..fb299ec 100644
 --- a/omnigent/server/server_config.py
 +++ b/omnigent/server/server_config.py
 @@ -41,7 +41,13 @@ from types import MappingProxyType
@@ -90,7 +70,7 @@ index fc57adf..e58c954 100644
 -from PIL import Image, ImageSequence, UnidentifiedImageError
 +try:
 +    from PIL import Image, ImageSequence, UnidentifiedImageError
-+except ImportError:  # OC Sprite slim build: no Pillow, so no custom raster branding.
++except ImportError:  # OC Autopilot slim build: no Pillow, so no custom raster branding.
 +    Image = ImageSequence = None  # type: ignore[assignment]
 +
 +    class UnidentifiedImageError(Exception):  # type: ignore[no-redef]

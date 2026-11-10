@@ -1,9 +1,9 @@
-"""The only conversation OC Sprite has with OC: the Work lease contract over MCP.
+"""The only conversation OC Autopilot has with OC: the Work lease contract over MCP.
 
 Tools are reached through Contexture's ``contexture_invoke`` with their path
 refs (``work/claim/next-task`` …).  Every call uses the Agent kind's own hand
-credential, the same one the Sprite hands to the sessions it starts, so the
-session and the Sprite act as one lease holder.
+credential, the same one the Autopilot hands to the sessions it starts, so the
+session and the Autopilot act as one lease holder.
 """
 
 from __future__ import annotations
@@ -60,7 +60,7 @@ class McpSession:
                 self._ready, self._session = False, None
                 raise _Restart() from None
             if error.status in {401, 403}:
-                raise OCError("OC 拒绝了小精灵的凭据，请重新运行 oc-sprite connect") from None
+                raise OCError("OC 拒绝了自动驾驶的凭据，请重新运行 oc-autopilot connect") from None
             raise OCError(f"无法连接 OC：{error}", reachable=error.status is not None) from None
         if method == "initialize":
             self._session = response_headers.get("mcp-session-id")
@@ -85,7 +85,7 @@ class McpSession:
     def _initialize(self) -> None:
         result = self._rpc("initialize", {
             "protocolVersion": self._protocol, "capabilities": {},
-            "clientInfo": {"name": "oc-sprite", "version": "1"},
+            "clientInfo": {"name": "oc-autopilot", "version": "1"},
         })
         protocol = result.get("protocolVersion")
         if protocol not in PROTOCOLS:
@@ -142,7 +142,7 @@ def _text_of(result: dict) -> str:
 
 
 class LeaseClient:
-    """``work/claim`` and the few ``work`` calls a Sprite needs, for one Agent kind."""
+    """``work/claim`` and the few ``work`` calls a Autopilot needs, for one Agent kind."""
 
     def __init__(self, session: McpSession, agent: str, *, machine: str) -> None:
         self.session, self.agent, self.machine = session, agent, machine
@@ -156,7 +156,7 @@ class LeaseClient:
             "agent": self.agent, "wake": "resident", "machine": self.machine,
             "machine_label": label, "capacity": capacity, "version": version,
             "projects": projects, "schedules": schedules,
-            "detail": f"OC Sprite {version} on {label}",
+            "detail": f"OC Autopilot {version} on {label}",
         })
 
     def next_task(self, slot: int) -> dict:

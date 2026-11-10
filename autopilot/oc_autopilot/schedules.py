@@ -1,6 +1,6 @@
-"""Schedules live on the Sprite; OC only shows them (ADR 0155, "automation is record-only").
+"""Schedules live on the Autopilot; OC only shows them (ADR 0155, "automation is record-only").
 
-At each due time the Sprite creates one unattended Task for this machine in
+At each due time the Autopilot creates one unattended Task for this machine in
 the schedule's Project.  The Task's idempotency key names the due slot, so a
 retry after a crash never creates the same run twice.
 """
@@ -16,11 +16,11 @@ from .state import State
 
 ANY_AGENT = {
     "state": "no_team_required", "assignments": [], "alternatives": [],
-    "rationale": "Created by an OC Sprite schedule; any Agent on that machine may run it.",
+    "rationale": "Created by an OC Autopilot schedule; any Agent on that machine may run it.",
     "capability_gaps": [],
 }
 _RETRY = timedelta(minutes=5)
-log = logging.getLogger("oc_sprite.schedules")
+log = logging.getLogger("oc_autopilot.schedules")
 
 
 def _parse(value: str | None) -> datetime | None:
@@ -81,14 +81,14 @@ class ScheduleRunner:
                 log.warning("定时 %s 的项目 %s 没有配置本机文件夹，跳过", schedule.id, schedule.project)
                 self._failed_at[schedule.id] = now
                 continue
-            key = f"sprite-{machine_slug(self.config.machine_ref.removeprefix('machine://'))}-{schedule.id}-{slot}"
+            key = f"autopilot-{machine_slug(self.config.machine_ref.removeprefix('machine://'))}-{schedule.id}-{slot}"
             try:
                 result = self.client.create_task({
                     "project": schedule.project, "title": schedule.title,
                     "description": schedule.description, "execution_mode": "automatic",
                     "allocation": ANY_AGENT,
                     "acceptance": schedule.acceptance or [f"{schedule.title}：已完成并附上结果"],
-                    "runner": "sprite", "machine": self.config.machine_ref,
+                    "unattended": True, "machine": self.config.machine_ref,
                     "idempotency_key": key[:120],
                 })
             except OCError as error:
