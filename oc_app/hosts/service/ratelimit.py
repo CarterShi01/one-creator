@@ -19,7 +19,7 @@ from typing import Any, Callable
 
 LIMITED_PREFIXES = (
     "/v1/auth/", "/v1/account/device-authorizations", "/oauth/token", "/oauth/register",
-    "/oauth/authorize", "/v1/oidc/token",
+    "/oauth/authorize",
 )
 CAPACITY = 30.0
 REFILL_PER_SECOND = 0.5

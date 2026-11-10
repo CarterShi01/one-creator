@@ -22,8 +22,8 @@ owns: [mcp-role-map]
 
 | MCP | Endpoint | 执行边界 | Gateway tools | Prompts | Role / Skill / Tool |
 |---|---|---|---|---|---|
-| Runtime MCP | `:8932 /mcp` | `runtime` | `contexture_discover`, `contexture_inspect`, `contexture_open`, `contexture_invoke_read_only`, `contexture_invoke` | `do`, `next`, `ask`, `result`, `learn`, `adopt`, `oc`, `work`, `project`, `team`, `goto` | 79 / 65 / 341 |
-| Architecture MCP | `:8933 /architecture/mcp` | `disclosure-only` | `contexture_discover`, `contexture_inspect`, `contexture_open` | `brain`, `goto` | 22 / 1 / 5 |
+| Runtime MCP | `:8932 /mcp` | `runtime` | `contexture_discover`, `contexture_inspect`, `contexture_open`, `contexture_invoke_read_only`, `contexture_invoke` | `do`, `next`, `ask`, `result`, `learn`, `adopt`, `oc`, `work`, `project`, `team`, `goto` | 77 / 65 / 306 |
+| Architecture MCP | `:8933 /architecture/mcp` | `disclosure-only` | `contexture_discover`, `contexture_inspect`, `contexture_open` | `brain`, `goto` | 19 / 1 / 5 |
 
 ## 2. Runtime MCP
 
@@ -32,8 +32,8 @@ owns: [mcp-role-map]
 │   ├── `project/types` — Resolve mandatory Project Types to Team Roles before typed work.
 │   └── `project/resource` — Read and govern a Project's Resource tree and promotion queue.
 ├── `project-intent` — Manage a Project's normative decisions, constraints, links and review states.
-├── `reconciliation` — 把授权的 Session、Agent、上传会话与持续来源更新到 OC。
-├── `work` — Manage Tasks, status, dependencies, plans and attempts; not Project direction or identity.
+├── `reconciliation` — 把 Agent 或人上传的会话内容经审阅更新到 OC。
+├── `work` — Manage Tasks, status, dependencies, plans and leases; not Project direction or identity.
 │   ├── `work/planning` — Inspect Team candidates, preview, and idempotently commit an allocated Task DAG.
 │   ├── `work/task-execution` — Execute one ordinary Task from its managed inputs.
 │   │   └── `work/task-execution/task-result` — Publish reviewable Task findings and acceptance evidence.
@@ -42,19 +42,17 @@ owns: [mcp-role-map]
 │   │       ├── `work/root-task-execution/root-task-result/task-result` — Publish reviewable Task findings and acceptance evidence.
 │   │       └── `work/root-task-execution/root-task-result/project-knowledge` — Contribute selected Root findings to curated Project knowledge.
 │   └── `work/claim` — Claim, report on and submit one Task under an exclusive lease.
-├── `hands` — Control existing Hand Sessions and Task links; never offload this chat's work.
-│   └── `hands/execution-control` — Handle an explicit actionable Message and remotely inspect or control existing Hand execution sites; not a general task-execution or delegation mechanism.
-├── `infrastructure` — Read Machine identity, platform, trust and recovery; live Hosts are hands.
+├── `infrastructure` — Read Machine identity, platform, trust and recovery declarations.
 │   └── `infrastructure/machines` — Own stable Machine identity, platform, trust boundary, and recovery declarations.
 ├── `team` — 谁来做：业务身份、它们会什么、够得到什么。
 │   ├── `team/area` — Area Project 的强制 Type Role：定义长期责任域的边界、标准、Resource 和审查方法。
-│   ├── `team/automation-operator` — 自动执行员:领取已通过 Project Policy 准入的 Task，在指定工作区内执行，需要判断或授权时通过 Omnigent 原生 HITL 交还人工。
+│   ├── `team/automation-operator` — 自动执行员:领取已通过 Project Policy 准入的 Task，在指定工作区内执行，需要判断或授权时经 ask-human 交还人工。
 │   ├── `team/architect` — 系统架构师：选型、接口契约、技术路线、架构评审。不写实现，不 merge。
 │   ├── `team/code-reviewer` — 独立代码评审(独立第二人,非作者):代码质量/可维护性/最佳实践,不跑运行测试
 │   ├── `team/code-reviewer-codex` — 第二意见代码评审(Codex/GPT 系,非 Anthropic 模型交叉验证):与 code-reviewer 结对复审同一 diff,专抓单模型盲区/成见;高风险 diff…
 │   ├── `team/claude-vscode-operator` — Windows 工作区 Claude 自动执行员:在日常 VS Code 工作区对应的 OC-owned Claude 运行时执行 automatic Task；与后台 Claude SDK 通道保持显式可区分。
 │   ├── `team/content-writer` — 内容创作:种草/科普/文案内容草稿,品牌嗓音
-│   ├── `team/copilot-operator` — Copilot 自动执行员:在 Copilot 运行时领取已通过 Project Policy 准入的 Task，在指定工作区内执行，需要判断或授权时通过 Omnigent 原生 HITL 交还人工。
+│   ├── `team/copilot-operator` — Copilot 自动执行员:在 Copilot 运行时经租约领取并执行 Task，在指定工作区内执行，需要判断或授权时经 ask-human 交还人工。
 │   ├── `team/copilot-vscode-operator` — Windows 工作区 Copilot 自动执行员:在日常 VS Code 工作区对应的受管运行时执行 automatic Task；与后台 Copilot 通道保持显式可区分。
 │   ├── `team/cto` — 路由型总指挥：把目标拆成别人能领走的任务图，按能力派活，升级与日报。自己不执行，不合并。
 │   ├── `team/data` — 数据/ML 工程:表格与数据集整理、格式转换、数据采集/清洗管线、质量评估、模型训练输入与(后续)微调流水线;【不做】普通笔记编辑
@@ -115,8 +113,8 @@ owns: [mcp-role-map]
 | `project/types` | Resolve mandatory Project Types to Team Roles before typed work. | 0 | 0 | 1 |
 | `project/resource` | Read and govern a Project's Resource tree and promotion queue. | 0 | 0 | 13 |
 | `project-intent` | Manage a Project's normative decisions, constraints, links and review states. | 0 | 0 | 13 |
-| `reconciliation` | 把授权的 Session、Agent、上传会话与持续来源更新到 OC。 | 0 | 0 | 8 |
-| `work` | Manage Tasks, status, dependencies, plans and attempts; not Project direction or identity. | 4 | 0 | 19 |
+| `reconciliation` | 把 Agent 或人上传的会话内容经审阅更新到 OC。 | 0 | 0 | 8 |
+| `work` | Manage Tasks, status, dependencies, plans and leases; not Project direction or identity. | 4 | 0 | 18 |
 | `work/planning` | Inspect Team candidates, preview, and idempotently commit an allocated Task DAG. | 0 | 5 | 5 |
 | `work/task-execution` | Execute one ordinary Task from its managed inputs. | 1 | 0 | 3 |
 | `work/task-execution/task-result` | Publish reviewable Task findings and acceptance evidence. | 0 | 0 | 3 |
@@ -125,19 +123,17 @@ owns: [mcp-role-map]
 | `work/root-task-execution/root-task-result/task-result` | Publish reviewable Task findings and acceptance evidence. | 0 | 0 | 3 |
 | `work/root-task-execution/root-task-result/project-knowledge` | Contribute selected Root findings to curated Project knowledge. | 0 | 0 | 6 |
 | `work/claim` | Claim, report on and submit one Task under an exclusive lease. | 0 | 0 | 7 |
-| `hands` | Control existing Hand Sessions and Task links; never offload this chat's work. | 1 | 0 | 20 |
-| `hands/execution-control` | Handle an explicit actionable Message and remotely inspect or control existing Hand execution sites; not a general task-execution or delegation mechanism. | 0 | 0 | 14 |
-| `infrastructure` | Read Machine identity, platform, trust and recovery; live Hosts are hands. | 1 | 0 | 0 |
+| `infrastructure` | Read Machine identity, platform, trust and recovery declarations. | 1 | 0 | 0 |
 | `infrastructure/machines` | Own stable Machine identity, platform, trust boundary, and recovery declarations. | 0 | 0 | 3 |
 | `team` | 谁来做：业务身份、它们会什么、够得到什么。 | 40 | 0 | 0 |
 | `team/area` | Area Project 的强制 Type Role：定义长期责任域的边界、标准、Resource 和审查方法。 | 0 | 1 | 0 |
-| `team/automation-operator` | 自动执行员:领取已通过 Project Policy 准入的 Task，在指定工作区内执行，需要判断或授权时通过 Omnigent 原生 HITL 交还人工。 | 0 | 0 | 0 |
+| `team/automation-operator` | 自动执行员:领取已通过 Project Policy 准入的 Task，在指定工作区内执行，需要判断或授权时经 ask-human 交还人工。 | 0 | 0 | 0 |
 | `team/architect` | 系统架构师：选型、接口契约、技术路线、架构评审。不写实现，不 merge。 | 0 | 7 | 2 |
 | `team/code-reviewer` | 独立代码评审(独立第二人,非作者):代码质量/可维护性/最佳实践,不跑运行测试 | 0 | 1 | 10 |
 | `team/code-reviewer-codex` | 第二意见代码评审(Codex/GPT 系,非 Anthropic 模型交叉验证):与 code-reviewer 结对复审同一 diff,专抓单模型盲区/成见;高风险 diff… | 0 | 1 | 2 |
 | `team/claude-vscode-operator` | Windows 工作区 Claude 自动执行员:在日常 VS Code 工作区对应的 OC-owned Claude 运行时执行 automatic Task；与后台 Claude SDK 通道保持显式可区分。 | 0 | 0 | 0 |
 | `team/content-writer` | 内容创作:种草/科普/文案内容草稿,品牌嗓音 | 0 | 1 | 0 |
-| `team/copilot-operator` | Copilot 自动执行员:在 Copilot 运行时领取已通过 Project Policy 准入的 Task，在指定工作区内执行，需要判断或授权时通过 Omnigent 原生 HITL 交还人工。 | 0 | 0 | 0 |
+| `team/copilot-operator` | Copilot 自动执行员:在 Copilot 运行时经租约领取并执行 Task，在指定工作区内执行，需要判断或授权时经 ask-human 交还人工。 | 0 | 0 | 0 |
 | `team/copilot-vscode-operator` | Windows 工作区 Copilot 自动执行员:在日常 VS Code 工作区对应的受管运行时执行 automatic Task；与后台 Copilot 通道保持显式可区分。 | 0 | 0 | 0 |
 | `team/cto` | 路由型总指挥：把目标拆成别人能领走的任务图，按能力派活，升级与日报。自己不执行，不合并。 | 0 | 1 | 0 |
 | `team/data` | 数据/ML 工程:表格与数据集整理、格式转换、数据采集/清洗管线、质量评估、模型训练输入与(后续)微调流水线;【不做】普通笔记编辑 | 0 | 0 | 0 |
@@ -196,21 +192,18 @@ owns: [mcp-role-map]
 ```text
 ├── `one-creator-system` — Read One Creator by stable product responsibilities and authority seams.
 │   ├── `one-creator-system/product-direction` — Own why work exists, where it belongs, and how acceptance is judged.
-│   ├── `one-creator-system/hand-management` — Expose the Hand abstraction while separating identity, reference joins, and live execution custody.
-│   │   └── `one-creator-system/hand-management/hands-control` — Own the execution-resource facade and Task-to-Session reference seam.
-│   ├── `one-creator-system/work-lifecycle` — Separate business Task/DAG authority from one-turn automation custody.
+│   ├── `one-creator-system/hand-management` — Expose the Hand abstraction while keeping Agent Sessions with the Agents.
+│   ├── `one-creator-system/work-lifecycle` — Separate business Task/DAG authority from how automatic Tasks reach Agents.
 │   │   ├── `one-creator-system/work-lifecycle/task-authority` — Own Project Task lifecycle and dependency semantics without a shadow business graph.
-│   │   └── `one-creator-system/work-lifecycle/task-automation` — Own one automatic Task turn without creating a second business lifecycle.
+│   │   └── `one-creator-system/work-lifecycle/task-automation` — Run automatic Tasks through Agents that claim them, with no scheduler in OC.
 │   ├── `one-creator-system/resident-capabilities` — Describe the provider-neutral boundary for persistent Agent capabilities.
 │   ├── `one-creator-system/knowledge-context` — Own durable Project Resources.
 │   └── `one-creator-system/deployment-boundaries` — Explain declared deployed units without turning them into product owners.
 └── `one-creator-business` — Read OC App through its real business-domain ownership boundaries.
     ├── `one-creator-business/project` — Own the nested Project tree, inert Tags, lifecycle, access, and Project Resources.
     ├── `one-creator-business/project-intent` — Own the typed normative intent graph inside a Project.
-    ├── `one-creator-business/reconciliation` — Reconcile authorized Session, Agent and uploaded evidence into reviewable OC owner plans.
+    ├── `one-creator-business/reconciliation` — Reconcile evidence that Agents or people upload into reviewable OC owner plans.
     ├── `one-creator-business/work` — Own Project Tasks, their lifecycle, and the single business dependency DAG.
-    ├── `one-creator-business/automation` — Own scheduling, retry, concurrency, and durable pause for one automatic Task turn.
-    ├── `one-creator-business/hands` — Own the OC-facing facade for Omnigent Agent, Host, Harness, and Session lifecycle.
     ├── `one-creator-business/infrastructure` — Own machine identity and assurance exposed to OC business policy.
     ├── `one-creator-business/team` — Own Profiles, Hands, Skills, roster composition, and declaration decisions.
     ├── `one-creator-business/account` — Own platform accounts, session epoch, and admission credentials.
@@ -222,21 +215,18 @@ owns: [mcp-role-map]
 |---|---|---:|---:|---:|
 | `one-creator-system` | Read One Creator by stable product responsibilities and authority seams. | 6 | 1 | 0 |
 | `one-creator-system/product-direction` | Own why work exists, where it belongs, and how acceptance is judged. | 0 | 0 | 0 |
-| `one-creator-system/hand-management` | Expose the Hand abstraction while separating identity, reference joins, and live execution custody. | 1 | 0 | 0 |
-| `one-creator-system/hand-management/hands-control` | Own the execution-resource facade and Task-to-Session reference seam. | 0 | 0 | 1 |
-| `one-creator-system/work-lifecycle` | Separate business Task/DAG authority from one-turn automation custody. | 2 | 0 | 0 |
+| `one-creator-system/hand-management` | Expose the Hand abstraction while keeping Agent Sessions with the Agents. | 0 | 0 | 1 |
+| `one-creator-system/work-lifecycle` | Separate business Task/DAG authority from how automatic Tasks reach Agents. | 2 | 0 | 0 |
 | `one-creator-system/work-lifecycle/task-authority` | Own Project Task lifecycle and dependency semantics without a shadow business graph. | 0 | 0 | 1 |
-| `one-creator-system/work-lifecycle/task-automation` | Own one automatic Task turn without creating a second business lifecycle. | 0 | 0 | 1 |
+| `one-creator-system/work-lifecycle/task-automation` | Run automatic Tasks through Agents that claim them, with no scheduler in OC. | 0 | 0 | 1 |
 | `one-creator-system/resident-capabilities` | Describe the provider-neutral boundary for persistent Agent capabilities. | 0 | 0 | 2 |
 | `one-creator-system/knowledge-context` | Own durable Project Resources. | 0 | 0 | 0 |
 | `one-creator-system/deployment-boundaries` | Explain declared deployed units without turning them into product owners. | 0 | 0 | 0 |
-| `one-creator-business` | Read OC App through its real business-domain ownership boundaries. | 11 | 0 | 0 |
+| `one-creator-business` | Read OC App through its real business-domain ownership boundaries. | 9 | 0 | 0 |
 | `one-creator-business/project` | Own the nested Project tree, inert Tags, lifecycle, access, and Project Resources. | 0 | 0 | 0 |
 | `one-creator-business/project-intent` | Own the typed normative intent graph inside a Project. | 0 | 0 | 0 |
-| `one-creator-business/reconciliation` | Reconcile authorized Session, Agent and uploaded evidence into reviewable OC owner plans. | 0 | 0 | 0 |
+| `one-creator-business/reconciliation` | Reconcile evidence that Agents or people upload into reviewable OC owner plans. | 0 | 0 | 0 |
 | `one-creator-business/work` | Own Project Tasks, their lifecycle, and the single business dependency DAG. | 0 | 0 | 0 |
-| `one-creator-business/automation` | Own scheduling, retry, concurrency, and durable pause for one automatic Task turn. | 0 | 0 | 0 |
-| `one-creator-business/hands` | Own the OC-facing facade for Omnigent Agent, Host, Harness, and Session lifecycle. | 0 | 0 | 0 |
 | `one-creator-business/infrastructure` | Own machine identity and assurance exposed to OC business policy. | 0 | 0 | 0 |
 | `one-creator-business/team` | Own Profiles, Hands, Skills, roster composition, and declaration decisions. | 0 | 0 | 0 |
 | `one-creator-business/account` | Own platform accounts, session epoch, and admission credentials. | 0 | 0 | 0 |

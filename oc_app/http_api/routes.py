@@ -32,7 +32,6 @@ HUMAN_ROUTES = (
     ApiRoute("GET", "/v1/system/external-tools", "external_tools_api", "overview"),
     ApiRoute("GET", "/v1/system/address", "instance_address_api", "status"),
     ApiRoute("POST", "/v1/system/address", "instance_address_api", "change"),
-    ApiRoute("GET", "/v1/hands/onboarding", "hands_api", "onboarding"),
     ApiRoute("POST", "/v1/work/tasks", "work_api", "create_task", 201),
     ApiRoute("POST", "/v1/work/tasks/update", "work_api", "update_task"),
     ApiRoute("POST", "/v1/work/tasks/upgrade-profiles", "work_api", "upgrade_task_profiles"),
@@ -42,7 +41,6 @@ HUMAN_ROUTES = (
     ApiRoute("POST", "/v1/work/tasks/archive", "work_api", "archive_task"),
     ApiRoute("POST", "/v1/work/comments", "work_api", "add_comment", 201),
     ApiRoute("GET", "/v1/work/comments", "work_api", "list_comments"),
-    ApiRoute("GET", "/v1/work/attempts", "automation_api", "attempts"),
     ApiRoute("GET", "/v1/work/lease", "work_lease_api", "task_lease"),
     ApiRoute("POST", "/v1/work/lease/control", "work_lease_api", "control_task"),
     ApiRoute("POST", "/v1/work/lease/answer", "work_lease_api", "answer_question"),
@@ -50,7 +48,6 @@ HUMAN_ROUTES = (
     ApiRoute("POST", "/v1/work/dispatch/pause", "work_lease_api", "set_dispatch_pause"),
     ApiRoute("POST", "/v1/work/dispatch/sweep", "work_lease_api", "sweep"),
     ApiRoute("POST", "/v1/work/agents/ping", "work_lease_api", "ping_agent"),
-    ApiRoute("GET", "/v1/runtime-center", "runtime_center_api", "runtime_center"),
     ApiRoute("GET", "/v1/reconciliation/overview", "reconciliation_api", "overview"),
     ApiRoute("GET", "/v1/reconciliation/run", "reconciliation_api", "get"),
     ApiRoute("POST", "/v1/reconciliation/request", "reconciliation_api", "request", 201),
@@ -60,41 +57,13 @@ HUMAN_ROUTES = (
     ApiRoute("POST", "/v1/reconciliation/binding", "reconciliation_api", "put_binding"),
     ApiRoute("POST", "/v1/reconciliation/binding/state", "reconciliation_api", "set_binding_state"),
     ApiRoute("POST", "/v1/reconciliation/binding/trigger", "reconciliation_api", "trigger_binding", 201),
-    ApiRoute("POST", "/v1/runtime-session/start", "runtime_center_api", "start_project_session", 201),
-    ApiRoute("POST", "/v1/runtime-session/archive", "runtime_center_api", "set_session_archived"),
-    ApiRoute("POST", "/v1/runtime-workspace/revoke", "runtime_center_api", "revoke_project_workspace"),
-    ApiRoute("GET", "/v1/automation/runner/probe", "runtime_center_api", "probe_runner"),
-    ApiRoute("GET", "/v1/automation/project/readiness", "runtime_center_api", "project_automation_readiness"),
-    ApiRoute("GET", "/v1/work/task-execution", "task_execution_api", "task_execution"),
-    ApiRoute("GET", "/v1/work/execution-progress", "task_execution_api", "execution_progress"),
-    ApiRoute("GET", "/v1/work/execution-questions", "task_execution_api", "pending_questions"),
-    ApiRoute("POST", "/v1/work/execution-command", "task_execution_api", "send_execution_command"),
-    ApiRoute("POST", "/v1/work/execution-question", "task_execution_api", "answer_execution_question"),
-    ApiRoute("POST", "/v1/work/execution-stop", "task_execution_api", "stop_execution"),
-    ApiRoute("POST", "/v1/work/attempts/takeover", "automation_api", "request_takeover"),
-    ApiRoute("POST", "/v1/work/attempts/return", "automation_api", "return_control"),
-    ApiRoute("GET", "/v1/automation/runners", "automation_control_api", "list_runners"),
-    ApiRoute("GET", "/v1/automation/runner", "automation_control_api", "get_runner"),
-    ApiRoute("POST", "/v1/automation/runners", "automation_control_api", "create_runner", 201),
-    ApiRoute("POST", "/v1/automation/runners/update", "automation_control_api", "update_runner"),
-    ApiRoute("POST", "/v1/automation/runners/drain", "automation_control_api", "drain_runner"),
-    ApiRoute("GET", "/v1/automation/projects", "automation_control_api", "list_project_policies"),
-    ApiRoute("GET", "/v1/automation/project", "automation_control_api", "get_project_policy"),
-    ApiRoute("POST", "/v1/automation/project", "automation_control_api", "set_project_policy"),
     ApiRoute("GET", "/v1/project-workspaces", "project_workspace_api", "list_workspaces"),
     ApiRoute("GET", "/v1/workspaces", "project_workspace_api", "list_workspace_instances"),
     ApiRoute("GET", "/v1/project-workspace", "project_workspace_api", "get_workspace"),
     ApiRoute("POST", "/v1/project-workspace", "project_workspace_api", "set_workspace"),
     ApiRoute("POST", "/v1/project-workspace/select", "project_workspace_api", "select_workspace"),
     ApiRoute("POST", "/v1/project-workspace/confirm", "project_workspace_api", "confirm_workspace"),
-    ApiRoute("GET", "/v1/hands/agents", "hands_api", "agents"),
-    ApiRoute("GET", "/v1/hands/task-sessions", "task_sessions_api", "list"),
-    ApiRoute("GET", "/v1/hands/task-session", "task_sessions_api", "get"),
-    ApiRoute("GET", "/v1/hands/task-session-candidates", "task_sessions_api", "candidates"),
-    ApiRoute("POST", "/v1/hands/task-sessions/start", "task_sessions_api", "create_manual", 201),
-    ApiRoute("POST", "/v1/hands/task-sessions/attach", "task_sessions_api", "attach", 201),
-    ApiRoute("POST", "/v1/hands/task-sessions/activate", "task_sessions_api", "activate"),
-    ApiRoute("POST", "/v1/hands/task-sessions/release", "task_sessions_api", "release"),
+    ApiRoute("POST", "/v1/project-workspace/revoke", "project_workspace_api", "revoke_workspace"),
     ApiRoute("GET", "/v1/project-documents/policy", "project_api", "get_document_policy"),
     ApiRoute("POST", "/v1/project-documents/policy", "project_api", "replace_document_policy"),
     ApiRoute("GET", "/v1/project-documents/target", "project_api", "resolve_document_target"),
@@ -204,17 +173,12 @@ HUMAN_ROUTES = (
     ApiRoute("GET", "/v1/operations/validate", "operations_api", "validate"),
 )
 
-# Host pairing is cluster lifecycle management, so OC Client may call this
-# narrow surface with its client-device credential. It is intentionally not
-# part of the general human route set and exposes no Session/terminal/file
-# operation. The Client credential carries only ``runtime.infrastructure`` on
-# this non-MCP surface; HandsApplication validates the Provider Host plus the
-# declared OC Machine before writing the link.
-HANDS_CONTROL_ROUTES = (
-    ApiRoute("GET", "/v1/hands/agent-adapters", "hands_api", "agent_adapters", public=True),
-    ApiRoute("POST", "/v1/hands/host-links", "hands_api", "link_host", public=True),
+# OC Client reports what it observes on its machine with its client-device
+# credential. This narrow surface is not part of the general human route set;
+# the Client credential carries only ``runtime.infrastructure`` here.
+CLIENT_ROUTES = (
     ApiRoute("POST", "/v1/workspaces/observe", "project_workspace_api", "observe_workspace",
              public=True),
 )
 
-__all__ = ["HANDS_CONTROL_ROUTES", "HUMAN_ROUTES", "ApiRoute"]
+__all__ = ["CLIENT_ROUTES", "HUMAN_ROUTES", "ApiRoute"]

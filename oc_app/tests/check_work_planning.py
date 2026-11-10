@@ -96,7 +96,6 @@ async def check() -> None:
             name="work-planning-test", roots=(WorkRole,),
             channels=SimpleNamespace(
                 work_api=application,
-                automation_api=SimpleNamespace(attempts=lambda *_args, **_kwargs: {}),
             ),
         )
         api = SystemAPI(compiled.disclosure)

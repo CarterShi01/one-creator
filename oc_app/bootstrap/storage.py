@@ -14,11 +14,13 @@ from oc_app.platform.persistence.object_db import (
 
 
 def registered_schemas():
-    from hands.control.adapters.persistence import schema_contributions as hands_schemas
     from oc_app.platform.messaging.sqlite_store import schema_contributions as messaging_schemas
     from oc_app.modules.account.adapters.sql_store import schema_contributions as account_schemas
     from oc_app.modules.authorization.adapters import schema_contributions as authorization_schemas
-    from oc_app.bootstrap.retired_schemas import assistant_schema_contributions
+    from oc_app.bootstrap.retired_schemas import (
+        assistant_schema_contributions,
+        hands_host_link_schema_contributions as hands_schemas,
+    )
     from oc_app.modules.resident.adapters.reports import schema_contributions as resident_schemas
     from oc_app.modules.schedule.adapters.ownership import schema_contributions as schedule_schemas
     from oc_app.modules.team.adapters.sql_state import schema_contributions as team_schemas

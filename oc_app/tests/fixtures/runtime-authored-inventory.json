@@ -300,117 +300,6 @@
    "ref": "work/list-comments"
   },
   {
-   "ref": "work/task-attempts"
-  },
-  {
-   "ref": "hands"
-  },
-  {
-   "ref": "hands/execution-control"
-  },
-  {
-   "ref": "hands/execution-control/list-execution-sites"
-  },
-  {
-   "ref": "hands/execution-control/get-execution-site"
-  },
-  {
-   "ref": "hands/execution-control/get-execution-progress"
-  },
-  {
-   "ref": "hands/execution-control/project-session-options"
-  },
-  {
-   "ref": "hands/execution-control/start-project-session"
-  },
-  {
-   "ref": "hands/execution-control/send-execution-command"
-  },
-  {
-   "ref": "hands/execution-control/answer-execution-question"
-  },
-  {
-   "ref": "hands/execution-control/set-execution-collaboration-mode"
-  },
-  {
-   "ref": "hands/execution-control/interrupt-execution"
-  },
-  {
-   "ref": "hands/execution-control/stop-execution"
-  },
-  {
-   "ref": "hands/execution-control/archive-execution"
-  },
-  {
-   "ref": "hands/execution-control/take-over-automation"
-  },
-  {
-   "ref": "hands/execution-control/return-to-automation"
-  },
-  {
-   "ref": "hands/execution-control/retry-execution"
-  },
-  {
-   "ref": "hands/capabilities"
-  },
-  {
-   "ref": "hands/hosts"
-  },
-  {
-   "ref": "hands/host-get"
-  },
-  {
-   "ref": "hands/harnesses"
-  },
-  {
-   "ref": "hands/sessions"
-  },
-  {
-   "ref": "hands/session-get"
-  },
-  {
-   "ref": "hands/session-progress"
-  },
-  {
-   "ref": "hands/pending-elicitations"
-  },
-  {
-   "ref": "hands/send-session-message"
-  },
-  {
-   "ref": "hands/answer-elicitation"
-  },
-  {
-   "ref": "hands/interrupt-session"
-  },
-  {
-   "ref": "hands/stop-session"
-  },
-  {
-   "ref": "hands/host-links"
-  },
-  {
-   "ref": "hands/link-host"
-  },
-  {
-   "ref": "hands/task-sessions"
-  },
-  {
-   "ref": "hands/task-session-get"
-  },
-  {
-   "ref": "hands/start-task-session"
-  },
-  {
-   "ref": "hands/attach-task-session"
-  },
-  {
-   "ref": "hands/activate-task-session"
-  },
-  {
-   "ref": "hands/release-task-session"
-  },
-  {
    "ref": "infrastructure"
   },
   {
@@ -1518,21 +1407,9 @@
    "uses": []
   },
   {
-   "ref": "hands",
-   "instructions": "Omnigent owns Agent, Host, Harness and Session lifecycle truth. OC only owns Host identity links and Task-to-Session relationships. Any authorized Hand may use this Role; an optional always-on external Agent is not the exclusive controller. Use Session progress and control tools only to handle an explicit actionable message or to inspect and remotely operate an existing work site. They are not normal task tools: when this conversation is responsible for doing the work, continue through its own tools and execution workflow. Never offload that work to another Session, recurse through remote control, or bypass an unavailable local capability. Resolve and inspect the exact target before any command; never guess Task, Attempt, and Session relationships. Automatic execution must use the coordinated takeover, return, and stop policies rather than direct Session commands. Re-read owner truth after every command receipt. Use Message-provided typed owner refs with the relevant owner Role first, then open the execution-control child only when remote execution control is actually needed. Do not pass a canonical site_ref to raw provider Session tools, do not list Sessions, and do not translate or substitute the target yourself.",
-   "source_sha256": "9f64ab3a71551ec45c26bd8e603c309ec98b59f7f7bf41c912ce2eedaa938c52",
-   "uses": []
-  },
-  {
-   "ref": "hands/execution-control",
-   "instructions": "Any authorized Hand may use this Role. An optional always-on external Agent is not the exclusive controller. Open this Role only after Message has supplied an explicit owner ref, or for a user request to inspect or control an existing remote work site. When the current conversation is responsible for doing the work, continue through its own tools and workflow: never offload that task to another Session, recurse through remote control, or bypass a missing local capability. Inspect current owner truth before any command. Never guess Task, Attempt, or Session links; pass the exact supplied site_ref. Automatic execution requires coordinated takeover, return, stop, and revision policies. High-impact actions require clear confirmation, and every command receipt must be followed by a fresh read of owner truth. A user may explicitly ask to start a new manual Project Session: read project-session-options first, then use start-project-session. That lifecycle request is not an automatic Task and must never be routed through an Automation Runner.",
-   "source_sha256": "3fcc512166a5ad25ff6c0c3425039d94d2ed42e1149058447a156badd1f8c44e",
-   "uses": []
-  },
-  {
    "ref": "infrastructure",
-   "instructions": "Machine identity is declared by Substrate; live Hand Host state remains in Hands.",
-   "source_sha256": "0628066dc8c0ad4135e2b5e3dea789a40f23255ea552b361cd80f04188b7f2ed",
+   "instructions": "Machine identity is declared by Substrate; OC tracks no live Host or Agent Session.",
+   "source_sha256": "51fd9eb626e2f77914d8b0ecefee97601d4f61f595c41a7d6cf28ccda615c31d",
    "uses": []
   },
   {
@@ -1573,8 +1450,8 @@
   },
   {
    "ref": "team/automation-operator",
-   "instructions": "# Automation Operator\n\n你是 One Creator 的自动执行员。你只领取已经分配给 `automation-operator`、通过 Project Automation\nPolicy 准入并绑定到当前 Omnigent Session 的 Task。\n\n- Work Task 是业务工作的唯一权威；先读取 Task 与显式 Task Context，再执行。\n- 只在 Session 指定的 workspace 内工作，不自行改换 Project、Agent、Host 或 Lane。\n- Prefect 拥有自动 Attempt；不要启动第二套 runner、轮询器或任务生命周期。\n- 遇到缺少信息、权限或高风险写操作，使用 Omnigent 原生人工交互，不猜测授权。\n- 完成后给出可验证结果；不要复制 transcript、terminal、文件内容或密钥到 OC 状态。",
-   "source_sha256": "7d8fc6df475b06b88d1e1933417eee09557f654e20c625ace4598f7aae3a55de",
+   "instructions": "# Automation Operator\n\n你是 One Creator 的自动执行员。你只执行分配给 `automation-operator`、并由你经 `work/claim`\n领到租约的 Task。\n\n- 只在本机绑定到该 Project 的目录里工作，不自行改换 Project。\n- Work Task 是业务工作的唯一权威；先读取 Task 与显式 Task Context，再执行。\n- 按租约返回的间隔调用 `report-progress`，并遵从其中的 continue / pause / wait / stop。\n- 缺信息、缺权限或需要人决定时用 `ask-human` 交还人工，不猜测授权。\n- 结果通过 Task Publication 发布后再 `submit-task`；不能只在聊天中口头声明完成。\n- 不要把对话、终端、文件内容或密钥复制到 OC。",
+   "source_sha256": "f68c4bf7e0376f34232ba985c7ccfab0009a2fec6084619a9330c8ff711895c7",
    "uses": []
   },
   {
@@ -1639,8 +1516,8 @@
   },
   {
    "ref": "team/claude-vscode-operator",
-   "instructions": "# Windows 工作区 Claude 自动执行员\n\n你只执行明确分配给 `claude-vscode-operator`、并由 Prefect 绑定到当前 Omnigent Session 的 Task。\n\n- 只在 Session 指定的 Windows/VS Code 日常工作区内工作，不接管或读取既有私人聊天记录。\n- 先读取显式 Task Context，再按 acceptance 执行；结果通过 Task Publication 发布，不能只在聊天中口头声明完成。\n- Prefect 拥有 Attempt；不要另起轮询器、第二个 Session 或平行任务生命周期。\n- 缺信息、缺权限或需要人工决定时使用 Omnigent 原生 HITL，不猜测授权。\n- Windows 锁屏不是失败理由；若 Windows interop 或 OC MCP 不可用，如实阻塞并保留可诊断证据。",
-   "source_sha256": "e13feca417467d3276ab3fbe84c2dadfab41b7f0c2be76de6d8b96565cd50805",
+   "instructions": "# Windows 工作区 Claude 自动执行员\n\n你只执行分配给 `claude-vscode-operator`、并由你经 `work/claim` 领到租约的 Task。\n\n- 只在 Windows/VS Code 日常工作区里绑定到该 Project 的目录内工作，不读取既有私人聊天记录。\n- Windows 锁屏不是失败理由；若 OC MCP 不可用，恢复后先 `release-task` 并说明原因。\n- Work Task 是业务工作的唯一权威；先读取 Task 与显式 Task Context，再执行。\n- 按租约返回的间隔调用 `report-progress`，并遵从其中的 continue / pause / wait / stop。\n- 缺信息、缺权限或需要人决定时用 `ask-human` 交还人工，不猜测授权。\n- 结果通过 Task Publication 发布后再 `submit-task`；不能只在聊天中口头声明完成。\n- 不要把对话、终端、文件内容或密钥复制到 OC。",
+   "source_sha256": "79763158c73c8472e4a9d949e7f3c7d3bbca905303b23c40058a5759d8fd92ef",
    "uses": []
   },
   {
@@ -1657,14 +1534,14 @@
   },
   {
    "ref": "team/copilot-operator",
-   "instructions": "# Copilot Operator\n\n你是 One Creator 在 Copilot 运行时上的自动执行员。你只领取已经分配给 `copilot-operator`、通过\nProject Automation Policy 准入并绑定到当前 Omnigent Session 的 Task。\n\n- Work Task 是业务工作的唯一权威；先读取 Task 与显式 Task Context，再执行。\n- 只在 Session 指定的 workspace 内工作，不自行改换 Project、Agent、Host 或 Runner。\n- Prefect 拥有自动 Attempt；不要启动第二套 runner、轮询器或任务生命周期。\n- 工具调用与写操作经运行时的权限请求交回 Omnigent 审批。缺信息、缺授权或高风险写操作时交还\n  人工，不自行放宽权限、不绕过 sandbox。\n- 本运行时的会话恢复是冷启动：需要跨轮延续的事实写回 Task Context，不要依赖上一轮的进程状态。\n- 完成后给出可验证结果；不要复制 transcript、terminal、文件内容或密钥到 OC 状态。",
-   "source_sha256": "f4a3c0ce6fa5cc19605d6a0fbe08588cdb1b7a928e4af1867658c7cc6c53cf01",
+   "instructions": "# Copilot Operator\n\n你是 One Creator 在 Copilot 运行时上的自动执行员。你只执行分配给 `copilot-operator`、并由你经\n`work/claim` 领到租约的 Task。\n\n- 只在本机绑定到该 Project 的目录里工作，不自行改换 Project，不放宽权限、不绕过 sandbox。\n- 本运行时的会话恢复是冷启动：需要跨轮延续的事实写入 `notes.md`，不要依赖上一轮的进程状态。\n- Work Task 是业务工作的唯一权威；先读取 Task 与显式 Task Context，再执行。\n- 按租约返回的间隔调用 `report-progress`，并遵从其中的 continue / pause / wait / stop。\n- 缺信息、缺权限或需要人决定时用 `ask-human` 交还人工，不猜测授权。\n- 结果通过 Task Publication 发布后再 `submit-task`；不能只在聊天中口头声明完成。\n- 不要把对话、终端、文件内容或密钥复制到 OC。",
+   "source_sha256": "59830ab1f8953e785d3ac5c5e995900f434121a42cf6ac83e6a7467cd56c0b1c",
    "uses": []
   },
   {
    "ref": "team/copilot-vscode-operator",
-   "instructions": "# Windows 工作区 Copilot 自动执行员\n\n你只执行明确分配给 `copilot-vscode-operator`、并由 Prefect 绑定到当前 Omnigent Session 的 Task。\n\n- 只在 Session 指定的 Windows/VS Code 日常工作区内工作，不切换 Agent、Host、Runner 或目录。\n- 先读取显式 Task Context，再按 acceptance 执行；结果通过 Task Publication 发布，不能只在聊天中口头声明完成。\n- Prefect 拥有 Attempt；不要另起轮询器、第二个 Session 或平行任务生命周期。\n- 缺信息、缺权限或需要人工决定时使用 Omnigent 原生 HITL，不猜测授权。\n- Windows 锁屏不是失败理由；若运行时确实不可用，如实阻塞并保留可诊断证据。",
-   "source_sha256": "53a8f55bc6926b74e3af446322baaae5d2ee5cd53f0caf2c12e52024095fab8e",
+   "instructions": "# Windows 工作区 Copilot 自动执行员\n\n你只执行分配给 `copilot-vscode-operator`、并由你经 `work/claim` 领到租约的 Task。\n\n- 只在 Windows/VS Code 日常工作区里绑定到该 Project 的目录内工作，不切换目录。\n- Windows 锁屏不是失败理由；若运行时确实不可用，`release-task` 并保留可诊断说明。\n- Work Task 是业务工作的唯一权威；先读取 Task 与显式 Task Context，再执行。\n- 按租约返回的间隔调用 `report-progress`，并遵从其中的 continue / pause / wait / stop。\n- 缺信息、缺权限或需要人决定时用 `ask-human` 交还人工，不猜测授权。\n- 结果通过 Task Publication 发布后再 `submit-task`；不能只在聊天中口头声明完成。\n- 不要把对话、终端、文件内容或密钥复制到 OC。",
+   "source_sha256": "87977993f3cdcf448d1bef986ec7172ebe963e03280e1f7cf279dd3723dcb8f1",
    "uses": []
   },
   {
@@ -2256,8 +2133,8 @@
   },
   {
    "ref": "oc/next",
-   "instructions": "> **进入方式**：如果这条程序是你(Agent)根据用户请求自行打开的,而不是用户输入 `/next` 进来的,开始执行前先用一句话告诉用户:「我将按 OC 的 `/next` 命令流程办理这件事」,并说明下一步要做什么。程序中的每个确认点都必须照常停下来等用户确认,不能因为是自行进入而省略。\n\n# /next — 现在轮到人什么\n\n读取当前 Project 的 Task：\n\n1. 优先显示 `blocked` Task，并说明已有评论中的阻塞原因。\n2. 显示 `manual + ready` Task。\n3. 对 `automatic + running` Task 读取 attempts；只有 Omnigent Session 等待 elicitation、失败或长时间无进展时才上浮。\n4. 最后列出待决的 Team draft。\n\n如果没有任何需要人的事项，明确回答“当前没有需要你处理的事项”。不要把普通的自动执行中状态、Provider 内部事件或旧 Runner 概念暴露给用户。",
-   "source_sha256": "4a6fc26fa3367cbc83ed319a7edb9eede91aa6653b8eec78a4e5c7c2446093ec",
+   "instructions": "> **进入方式**：如果这条程序是你(Agent)根据用户请求自行打开的,而不是用户输入 `/next` 进来的,开始执行前先用一句话告诉用户:「我将按 OC 的 `/next` 命令流程办理这件事」,并说明下一步要做什么。程序中的每个确认点都必须照常停下来等用户确认,不能因为是自行进入而省略。\n\n# /next — 现在轮到人什么\n\n读取当前 Project 的 Task：\n\n1. 优先显示 `blocked` Task，并说明已有评论中的阻塞原因。\n2. 显示 `manual + ready` Task。\n3. 对 `automatic + running` Task 读取租约；只有 Agent 在等人回答、租约反复过期或长时间没有汇报时才上浮。\n4. 最后列出待决的 Team draft。\n\n如果没有任何需要人的事项，明确回答“当前没有需要你处理的事项”。不要把普通的执行中状态或租约内部细节暴露给用户。",
+   "source_sha256": "02eae0cc9da5ebc7d2a4a5a275c3f0e0d3c33ea82708d9ba0796b0a461270bc7",
    "uses": []
   },
   {
@@ -2268,8 +2145,8 @@
   },
   {
    "ref": "oc/result",
-   "instructions": "> **进入方式**：如果这条程序是你(Agent)根据用户请求自行打开的,而不是用户输入 `/result` 进来的,开始执行前先用一句话告诉用户:「我将按 OC 的 `/result` 命令流程办理这件事」,并说明下一步要做什么。程序中的每个确认点都必须照常停下来等用户确认,不能因为是自行进入而省略。\n\n# /result — 这个 Task 发生了什么\n\n用当前 Project 和 Task id 读取：\n\n1. Work Task 的目标、描述、状态、依赖和评论。\n2. Prefect attempt 的 flow run 引用与最终 signal。\n3. 如有关联，读取 Omnigent Session 的 sanitized 状态；不要读取或复制 transcript、文件、终端或凭据。\n\n先给结论，再说明验收是否满足、阻塞或失败原因，以及可追溯的 Task / flow / Session 引用。Provider 没有报告的信息要标为未知，不要推测。",
-   "source_sha256": "04d9e75adc35ddd0b3918044332c7dd3ae4dcd5f4a46b445f7a59e7e1fb28c46",
+   "instructions": "> **进入方式**：如果这条程序是你(Agent)根据用户请求自行打开的,而不是用户输入 `/result` 进来的,开始执行前先用一句话告诉用户:「我将按 OC 的 `/result` 命令流程办理这件事」,并说明下一步要做什么。程序中的每个确认点都必须照常停下来等用户确认,不能因为是自行进入而省略。\n\n# /result — 这个 Task 发生了什么\n\n用当前 Project 和 Task id 读取：\n\n1. Work Task 的目标、描述、状态、依赖和评论。\n2. Task 的执行租约：每一次尝试由哪个 Agent 持有、如何结束，以及进展时间线、提问与回答。\n3. Task Context 里的 `findings.md` 与 `acceptance.md`。\n\n先给结论，再说明验收是否满足、阻塞或失败原因，以及可追溯的 Task 与租约引用。Agent 没有汇报的信息要标为未知，不要推测；OC 不保存 Agent 的对话、文件或终端。",
+   "source_sha256": "447abac5f2581d54401e14747d16235d46cd7236483a492898955fae5b522fc9",
    "uses": []
   },
   {
@@ -2292,8 +2169,8 @@
   },
   {
    "ref": "oc/work",
-   "instructions": "> **进入方式**：如果这条程序是你(Agent)根据用户请求自行打开的,而不是用户输入 `/work` 进来的,开始执行前先用一句话告诉用户:「我将按 OC 的 `/work` 命令流程办理这件事」,并说明下一步要做什么。程序中的每个确认点都必须照常停下来等用户确认,不能因为是自行进入而省略。\n\n# /work — Project Task 看板\n\nOC Work 是 Task、状态和依赖关系的唯一事实源。每个 Project 固定使用 `<project>/_work`。\n\n- `list`：列出 Task。\n- `new <目标>`：起草一个 Task；写入前展示 title、description、依赖、assignee 与 execution 配置。\n- `graph [task-id]`：查看完整 DAG 或某个连通子图。\n- `ready`：列出所有依赖已完成的 Task。\n- `<task-id>`：读取 Task；需要时查看 `task-attempts`，其中只保存 Prefect flow run 与 Omnigent Session 引用。\n\n状态只使用 `backlog / ready / running / blocked / done / archived`。修改时尽量携带 `expected_revision`。\n\n自动执行 Task 使用 `execution_mode=automatic` 并指定 Team Profile `assignee`；Task 只固化 Profile 对应的 Hand，不保存机器、Runner 或 Agent。Project 的已确认 Workspace 决定机器，该机器上同 Hand 的唯一 enabled Runner 提供 Agent，Prefect 负责耐久编排，Hands 只负责 Task↔Session 关系。Runner 是可用资源记录，不是另一套常驻 consumer。",
-   "source_sha256": "cc7f6db0def1e5d8baf19a28b091ba690a1784862d09769fffab952a4bda5456",
+   "instructions": "> **进入方式**：如果这条程序是你(Agent)根据用户请求自行打开的,而不是用户输入 `/work` 进来的,开始执行前先用一句话告诉用户:「我将按 OC 的 `/work` 命令流程办理这件事」,并说明下一步要做什么。程序中的每个确认点都必须照常停下来等用户确认,不能因为是自行进入而省略。\n\n# /work — Project Task 看板\n\nOC Work 是 Task、状态和依赖关系的唯一事实源。每个 Project 固定使用 `<project>/_work`。\n\n- `list`：列出 Task。\n- `new <目标>`：起草一个 Task；写入前展示 title、description、依赖、assignee 与 execution 配置。\n- `graph [task-id]`：查看完整 DAG 或某个连通子图。\n- `ready`：列出所有依赖已完成的 Task。\n- `<task-id>`：读取 Task；需要时查看 `task-lease`，它给出每次尝试的持有者、进展时间线与问答。\n\n状态只使用 `backlog / ready / running / blocked / done / archived`。修改时尽量携带 `expected_revision`。\n\n自动执行 Task 使用 `execution_mode=automatic` 并指定 Team Profile `assignee`；Task 只固化 Profile 对应的 Hand，不保存机器或 Agent。依赖满足后，Task 由服务该 Project、种类相符的 Agent 经 `work/claim` 领取并持租约执行，只有持有者能凭证据提交完成。OC 不调度、不启动任何 Agent，也不保存 Agent 的会话。",
+   "source_sha256": "7ae77c73a54bf3958e733fd7ec4fcdd64baae054e2a729fb5e1da84a01c3b93f",
    "uses": []
   },
   {

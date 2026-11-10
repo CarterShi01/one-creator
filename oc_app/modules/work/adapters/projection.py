@@ -27,8 +27,8 @@ def board_for(project: str) -> str:
 
 
 def task_ref(project: str, task_id: str) -> str:
-    # The reference format is a persisted identity (Prefect parameters,
-    # Omnigent Sessions, receipts); it is independent of the storage engine.
+    # The reference format is a persisted identity (leases, Messages,
+    # receipts); it is independent of the storage engine.
     return f"kanban://{board_for(project)}/{task_id}"
 
 

@@ -8,8 +8,7 @@ oc:
     profiles: []
     operations:
     - oc-app://tool/work/get-task
-    - oc-app://tool/work/task-attempts
-    - oc-app://tool/hands/task-session-get
+    - oc-app://tool/work/task-lease
     resources: []
 ---
 
@@ -18,7 +17,7 @@ oc:
 用当前 Project 和 Task id 读取：
 
 1. Work Task 的目标、描述、状态、依赖和评论。
-2. Prefect attempt 的 flow run 引用与最终 signal。
-3. 如有关联，读取 Omnigent Session 的 sanitized 状态；不要读取或复制 transcript、文件、终端或凭据。
+2. Task 的执行租约：每一次尝试由哪个 Agent 持有、如何结束，以及进展时间线、提问与回答。
+3. Task Context 里的 `findings.md` 与 `acceptance.md`。
 
-先给结论，再说明验收是否满足、阻塞或失败原因，以及可追溯的 Task / flow / Session 引用。Provider 没有报告的信息要标为未知，不要推测。
+先给结论，再说明验收是否满足、阻塞或失败原因，以及可追溯的 Task 与租约引用。Agent 没有汇报的信息要标为未知，不要推测；OC 不保存 Agent 的对话、文件或终端。

@@ -13,11 +13,10 @@ if TYPE_CHECKING:
 _PINS = {
     "one-creator-system": "2490fa7a06cd6ded86f1910580372cd27a2330ee3e0fbbbe457348d4903ae2f2",
     "one-creator-system/product-direction": "b24af6c236b18d128e693d1e3361ae3c828ebda6bec96f830ba99b24a00ebf21",
-    "one-creator-system/hand-management": "5e6aff7abcca2cba845015702038f52c1d5246905d78646ba57e33b96368f130",
-    "one-creator-system/hand-management/hands-control": "c09a00605bfc1a3860ab2d8392ba6c05160dce5d85a00e4aeae737cca17f4502",
-    "one-creator-system/work-lifecycle": "339979e8b2f4e961d385ef93491a14d58b895440aee27399d5f36ea9ba13159b",
-    "one-creator-system/work-lifecycle/task-authority": "0095c36f862ae032b2e0237dd08e83f7484e9b934712fe3326d211f4cb1bc682",
-    "one-creator-system/work-lifecycle/task-automation": "8481d65f3827c75414527082d87eff517d7b8a0fec1f5e9c10c1355126b7ee9f",
+    "one-creator-system/hand-management": "5a589f26c8d77563b833714931265f5c75c49df16f5366609791ef18d245e5b2",
+    "one-creator-system/work-lifecycle": "538a2748ca1e086e442a717503f5c4506a9714356cc7de128bb5612c0065b2f7",
+    "one-creator-system/work-lifecycle/task-authority": "9b96cee832d9285229bac8e8d89357a462ca3c5af17f595133b3f31e53cb742e",
+    "one-creator-system/work-lifecycle/task-automation": "4643ad5ba06c550a1feb8c802712b250071934be3dcd8c278e6f8604c498ae57",
     "one-creator-system/resident-capabilities": "4b7d33bdd8ca701ba0797b5614f8e22316b75361db0ce5ecbe73d38abeee8e42",
     "one-creator-system/knowledge-context": "35a9cf0236399651135b0534c8759cdc3b04ef6ff97830fc89b15482482d0b5b",
     "one-creator-system/deployment-boundaries": "b32988f2c678239509f35f7d8fd5bf4c4de0ad75f02c25ca58da02a0faf43cb6",
@@ -25,10 +24,8 @@ _PINS = {
     "one-creator-business": "65da8c292c2924610b50486174d3f80a77900380c356611c4ddf877beb813645",
     "one-creator-business/project": "22b2f7484e845169474a45c69f01e9551b11271d1a4da1d3a6beec4a1a7ca6de",
     "one-creator-business/project-intent": "9e9e0809524d0dc1158d9f487186a3c6a0e33acc96f58358fe6bf083be5cd245",
-    "one-creator-business/reconciliation": "9bcd5964f5457a88bd87738f6d37cd25df8531b4d02bbfe4433ab73e455117c4",
+    "one-creator-business/reconciliation": "555a31840ba5dc93ef29460a01376b7744de51eb4b3f8020b4090e515fd77c57",
     "one-creator-business/work": "34f6ff60842bc00207e564b8081cafc93c2ecf58aa72554339c31856c9766fbe",
-    "one-creator-business/automation": "71b212d061813f78d654e2dea93bb293e3539098dfdcf6f4980d6fd1b4b0df96",
-    "one-creator-business/hands": "2e32c5d1653da6b598b11c9fc1c2cbd40366170ff4a223cfa20834f10021d38b",
     "one-creator-business/infrastructure": "7335ab34bbc0de535b4d6103e3cb754c839b6020d432e801edd01eab54353537",
     "one-creator-business/team": "d88b50e18e06207c6e1df61a7dcc4877d68b895830f6f414d5bdaf91080155de",
     "one-creator-business/account": "bf3e00255c80cce4f3a2dd6db9a10e513e3a0b9a5c5a743b71bad7a9d085e8a5",
@@ -37,13 +34,9 @@ _PINS = {
 }
 
 _NAVIGATION = {
-    "one-creator-system/hand-management": (
-        ("hands-control", "one-creator-system/hand-management/hands-control"),
-    ),
     "one-creator-system/work-lifecycle": (
         ("task-authority", "one-creator-system/work-lifecycle/task-authority"),
         ("task-automation", "one-creator-system/work-lifecycle/task-automation"),
-        ("hand-management/hands-control", "one-creator-system/hand-management/hands-control"),
     ),
 }
 

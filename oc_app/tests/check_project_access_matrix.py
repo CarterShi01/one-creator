@@ -94,15 +94,11 @@ def check() -> None:
                     slug="apollo", expected_revision=1, title="Denied",
                 ),
                 lambda: services.work_api.add_comment("apollo", "1", "must deny before provider I/O"),
-                lambda: services.automation_control_api.set_project_policy(
-                    project="apollo", enabled=False,
-                ),
+                lambda: services.work_lease_api.set_dispatch_pause(True, project="apollo"),
                 lambda: services.project_workspace_api.set_workspace(
                     project="apollo", machine_ref="machine://missing", workspace="/tmp",
                 ),
-                lambda: services.task_sessions_api.attach(
-                    "apollo", "1", "foreign-session", "viewer-cannot-execute",
-                ),
+                lambda: services.work_lease_api.claim_task("apollo", "1", "codex"),
             ):
                 try:
                     operation()

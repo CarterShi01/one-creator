@@ -40,8 +40,8 @@ BUSINESS_DOMAINS = (
     BusinessDomainSpec(
         "reconciliation",
         "Source Reconciliation",
-        "Reconcile authorized Session, Agent and uploaded evidence into reviewable OC owner plans.",
-        "Cold start, incremental and continuous updates share Coverage; historical evidence cannot instruct or approve owner writes.",
+        "Reconcile evidence that Agents or people upload into reviewable OC owner plans.",
+        "Every update is an upload judged against Coverage; historical evidence cannot instruct or approve owner writes.",
         "reconciliation/get-reconciliation",
     ),
     BusinessDomainSpec(
@@ -50,20 +50,6 @@ BUSINESS_DOMAINS = (
         "Own Project Tasks, their lifecycle, and the single business dependency DAG.",
         "OC Work is authoritative; Ready is derived, and one exclusive lease per Task decides which Agent may run it.",
         "work/task-graph",
-    ),
-    BusinessDomainSpec(
-        "automation",
-        "Prefect Automation",
-        "Own scheduling, retry, concurrency, and durable pause for one automatic Task turn.",
-        "Prefect owns Flow Runs but not the business DAG; OC persists only Task/Flow/Session reference joins.",
-        "work/task-attempts",
-    ),
-    BusinessDomainSpec(
-        "hands",
-        "Hands",
-        "Own the OC-facing facade for Omnigent Agent, Host, Harness, and Session lifecycle.",
-        "Omnigent retains live execution state; Task-to-Session bindings contain references only.",
-        "hands/capabilities",
     ),
     BusinessDomainSpec(
         "infrastructure",

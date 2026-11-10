@@ -38,8 +38,8 @@ CONTRACTS = (
         "task-work-decision",
         "OC Architecture",
         "design-decision",
-        "docs/adr/0126-kanboard-task-omnigent-hand-prefect-attempt.md",
-        ("work/task-graph", "work/task-attempts", "hands/task-sessions"),
+        "docs/adr/0154-agents-pull-work-under-a-lease-and-omnigent-exits.md",
+        ("work/task-graph", "work/claim/next-task", "work/task-lease"),
     ),
     SourceContract(
         "product-direction",
@@ -60,28 +60,14 @@ CONTRACTS = (
         "Work",
         "owner-module-contract",
         "docs/design/20-modules/work.md",
-        ("work/task-graph", "work/task-attempts"),
+        ("work/task-graph", "work/task-lease"),
     ),
     SourceContract(
-        "hands-control",
-        "Hands Plane",
-        "product-responsibility-contract",
+        "agent-dispatch",
+        "Work",
+        "owner-module-contract",
         "docs/design/20-modules/work.md",
-        ("hands/capabilities", "hands/task-sessions", "hands/task-session-get"),
-    ),
-    SourceContract(
-        "prefect",
-        "Prefect",
-        "runtime-provider",
-        "docs/design/20-modules/work.md",
-        ("work/task-attempts",),
-    ),
-    SourceContract(
-        "omnigent",
-        "Omnigent",
-        "runtime-provider",
-        "docs/design/20-modules/work.md",
-        ("hands/task-session-get",),
+        ("work/claim/next-task", "work/claim/report-progress", "work/claim/submit-task"),
     ),
     SourceContract(
         "resident-capabilities",
@@ -123,13 +109,8 @@ NODE_SOURCE_KEYS = {
     "one-creator-system": ("architecture-decision", "vertical-ownership-decision"),
     "one-creator-system/brain": ("architecture-decision", "vertical-ownership-decision"),
     "one-creator-system/product-direction": ("product-direction", "task-work-decision"),
-    "one-creator-system/hand-management": ("hand-management",),
-    "one-creator-system/hand-management/hands-control": (
-        "hands-control", "task-work-decision",
-    ),
-    "one-creator-system/hand-management/hands-control/provider-omnigent": (
-        "omnigent",
-    ),
+    "one-creator-system/hand-management": ("hand-management", "task-work-decision"),
+    "one-creator-system/hand-management/agent-pull": ("agent-dispatch", "task-work-decision"),
     "one-creator-system/resident-capabilities": ("resident-capabilities",),
     "one-creator-system/resident-capabilities/provider-contract": (
         "resident-capabilities",
@@ -145,10 +126,10 @@ NODE_SOURCE_KEYS = {
         "task-work", "task-work-decision",
     ),
     "one-creator-system/work-lifecycle/task-automation": (
-        "task-work", "task-work-decision",
+        "agent-dispatch", "task-work-decision",
     ),
-    "one-creator-system/work-lifecycle/task-automation/provider-prefect": (
-        "prefect", "task-work-decision",
+    "one-creator-system/work-lifecycle/task-automation/lease-dispatch": (
+        "agent-dispatch", "task-work-decision",
     ),
     "one-creator-system/knowledge-context": ("knowledge",),
     "one-creator-system/deployment-boundaries": ("deployment",),

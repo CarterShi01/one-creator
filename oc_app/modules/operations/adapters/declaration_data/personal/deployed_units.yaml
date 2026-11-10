@@ -2,7 +2,7 @@ schema_version: 1
 # The Personal center is one bundled runtime: ordinary loopback processes
 # supervised by deployment/native, persisting to SQLite in the Instance.  The
 # supervisor health-checks and restarts every unit; the probes below are the
-# default loopback ports of the two stable listeners.
+# default loopback port of the OC App listener.
 deployed_units:
   - name: oc-app
     owner_ref: oc-app
@@ -15,44 +15,6 @@ deployed_units:
     doctor: {check: "port:127.0.0.1:8787"}
     recovery: {how: The supervisor restarts it; restore an Instance backup if data is damaged, data: OC Object DB and local content}
     surfaces: [oc-app://private/mcp]
-
-  - name: omnigent-server
-    owner_ref: hands/omnigent
-    layer: host
-    area: runtime
-    category: mechanism
-    domain: runtime-substrate
-    declared_in: deployment/native/services.py
-    critical: true
-    doctor: {check: "port:127.0.0.1:6767"}
-    recovery: {how: The supervisor restarts it; restore an Instance backup if data is damaged, data: Omnigent sessions and artifacts (SQLite)}
-    depends_on_refs: [deployed-unit://core/oc-app]
-
-  - name: prefect-server
-    owner_ref: automation
-    layer: host
-    area: automation
-    category: mechanism
-    domain: scheduling
-    declared_in: deployment/native/services.py
-    critical: false
-    doctor: {check: declared}
-    recovery: {how: The supervisor restarts it; restore an Instance backup if data is damaged, data: Prefect orchestration (SQLite)}
-
-  - name: work-automation
-    owner_ref: automation
-    layer: host
-    area: automation
-    category: mechanism
-    domain: scheduling
-    declared_in: deployment/native/services.py
-    critical: false
-    doctor: {check: declared}
-    recovery: {how: The supervisor restarts it, data: none}
-    depends_on_refs:
-      - deployed-unit://core/oc-app
-      - deployed-unit://core/omnigent-server
-      - deployed-unit://core/prefect-server
 
   - name: https-edge
     owner_ref: deployment

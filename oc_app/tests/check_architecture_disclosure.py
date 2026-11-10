@@ -65,29 +65,25 @@ async def check() -> None:
         assert provider not in warm
 
     # A realistic Brain reading journey keeps the OC-facing Hand abstraction,
-    # Hands execution custody and business work control distinct, then opens a
-    # provider only when the decision actually depends on it.
+    # Task authority and how Tasks reach Agents distinct.
     work = await first.server().surface.api.open(
         "one-creator-system/work-lifecycle/task-authority"
     )
     automation = await first.server().surface.api.open(
         "one-creator-system/work-lifecycle/task-automation"
     )
-    session = await first.server().surface.api.open(
-        "one-creator-system/hand-management/hands-control"
-    )
+    hands = await first.server().surface.api.open("one-creator-system/hand-management")
     assert [card["name"] for card in work["tools"]] == ["authority-oc-work"]
-    assert [card["name"] for card in automation["tools"]] == ["provider-prefect"]
-    assert [card["name"] for card in session["tools"]] == ["provider-omnigent"]
+    assert [card["name"] for card in automation["tools"]] == ["lease-dispatch"]
+    assert [card["name"] for card in hands["tools"]] == ["agent-pull"]
+    assert hands["roles"] == []
     assert "single business dependency DAG" in work["instructions"]
-    assert "reference joins" in automation["instructions"]
-    assert "references only" in session["instructions"]
-    opened = await first.server().surface.api.open(
-        "one-creator-system/hand-management/hands-control"
-    )
-    omnigent = opened["tools"][0]
-    assert omnigent["ref"].endswith("provider-omnigent")
-    assert "input_schema" not in omnigent and "read_only" not in omnigent
+    assert "no scheduler" in automation["instructions"]
+    assert "never triggered by it" in automation["instructions"]
+    assert "no Agent Session" in hands["instructions"]
+    pull = hands["tools"][0]
+    assert pull["ref"].endswith("agent-pull")
+    assert "input_schema" not in pull and "read_only" not in pull
     brain = await first.server().surface.api.open("one-creator-system/brain")
     for section in (
         "facts", "inferences", "options", "trade-offs", "risks",
@@ -118,7 +114,7 @@ async def check() -> None:
     manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
     manifest["operations"] = [
         item for item in manifest["operations"]
-        if item.get("contexture_ref") != "hands/task-session-get"
+        if item.get("contexture_ref") != "work/claim/next-task"
     ]
     with tempfile.TemporaryDirectory(prefix="oc-architecture-drift-") as directory:
         changed = Path(directory) / "manifest.json"
@@ -126,7 +122,7 @@ async def check() -> None:
         try:
             validate_architecture(first, runtime_manifest=changed)
         except ValueError as error:
-            assert "hands/task-session-get" in str(error)
+            assert "work/claim/next-task" in str(error)
         else:
             raise AssertionError("Architecture differential drift was accepted")
 

@@ -9,24 +9,12 @@ gate admits a Copilot Runner Agent on a Copilot-capable Host.
 
 from __future__ import annotations
 
-from automation.policies.dispatch import dispatch_decision
 from hands.adapters import adapters
+from oc_app.modules.work.policies.task_lease import hand_matches
 from oc_app.capabilities.team.declarations import hand_descriptors, profile_descriptors
 from oc_app.capabilities.team.hands import BY_NAME, COPILOT
 from oc_app.capabilities.team.profiles import placements
 from oc_app.modules.team.application import TeamActor, TeamApplication
-
-HOST = {
-    "online": True,
-    "configured_harnesses": ("claude", "claude-native", "copilot"),
-    "harness_readiness": {"claude": True, "copilot": True},
-}
-RESOURCE = {
-    "machine_ref": "machine://desk",
-    "project_workspace": {"workspace": "/srv/work", "machine_ref": "machine://desk"},
-    "compatible_harnesses": ("copilot",),
-}
-
 
 class Catalog:
     """The real declaration catalog, as the Team module consumes it."""
@@ -39,16 +27,6 @@ class Drafts:
     def rows(self): return []
 
     def save(self, rows): return None
-
-
-def _refuses(**overrides) -> None:
-    arguments = {"resource": RESOURCE, "host_ref": "host-1",
-                 "agent": {"harness": "copilot"}, "host": HOST, **overrides}
-    try:
-        dispatch_decision(**arguments)
-    except RuntimeError:
-        return
-    raise AssertionError(f"dispatch should have been refused for {overrides}")
 
 
 def main() -> int:
@@ -91,22 +69,14 @@ def main() -> int:
     )
     assert claude_vscode["profile"]["hand"] == "claude-code"
 
-    # The dispatch gate accepts a Copilot Runner Agent on a Copilot-capable Host.
-    decision = dispatch_decision(resource=RESOURCE, host_ref="host-1",
-                                 agent={"harness": "copilot"}, host=HOST)
-    assert decision["allowed"] is True
-    assert decision["agent_harness"] == "copilot"
-    assert decision["machine_ref"] == "machine://desk"
+    # A Copilot Agent may take a Task whose Hand is copilot; another kind may not.
+    copilot = next(row for row in adapters() if row.name == "copilot")
+    aliases = frozenset({copilot.id, copilot.name, *copilot.aliases})
+    assert hand_matches("copilot", "copilot", aliases)
+    assert not hand_matches("copilot", "claude", frozenset())
+    assert hand_matches(None, "claude", frozenset())
 
-    # It still refuses a harness the slot does not declare, an unknown harness,
-    # a Host that cannot run it, and a Host that is not online.
-    _refuses(agent={"harness": "claude-native"})
-    _refuses(agent={"harness": ""})
-    _refuses(host={**HOST, "configured_harnesses": ("claude",)})
-    _refuses(host={**HOST, "online": False})
-    _refuses(host_ref="")
-
-    print("oc_app Team: Copilot Hand, Profile and automatic dispatch admission pass")
+    print("oc_app Team: Copilot Hand, Profile and lease admission pass")
     return 0
 
 

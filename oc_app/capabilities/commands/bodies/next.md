@@ -20,7 +20,7 @@ oc:
 
 1. 优先显示 `blocked` Task，并说明已有评论中的阻塞原因。
 2. 显示 `manual + ready` Task。
-3. 对 `automatic + running` Task 读取 attempts；只有 Omnigent Session 等待 elicitation、失败或长时间无进展时才上浮。
+3. 对 `automatic + running` Task 读取租约；只有 Agent 在等人回答、租约反复过期或长时间没有汇报时才上浮。
 4. 最后列出待决的 Team draft。
 
-如果没有任何需要人的事项，明确回答“当前没有需要你处理的事项”。不要把普通的自动执行中状态、Provider 内部事件或旧 Runner 概念暴露给用户。
+如果没有任何需要人的事项，明确回答“当前没有需要你处理的事项”。不要把普通的执行中状态或租约内部细节暴露给用户。

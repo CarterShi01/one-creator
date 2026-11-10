@@ -6,7 +6,6 @@ from ..capabilities.account import AccountRole
 from ..capabilities.audit import AuditRole
 from ..capabilities.commands import PROMPTS as COMMAND_PROMPTS
 from ..capabilities.commands import CommandsRole
-from ..capabilities.hands import HandsRole
 from ..capabilities.information import InformationRole
 from ..capabilities.infrastructure import InfrastructureRole
 from ..capabilities.message import MessageRole
@@ -48,7 +47,6 @@ app = Contexture(
         ProjectIntentRole,
         ReconciliationRole,
         WorkRole,
-        HandsRole,
         InfrastructureRole,
         Team,
         InformationRole,

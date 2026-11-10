@@ -2,7 +2,6 @@
 
 from contexture import Role, Tool
 
-from automation.control.api import RuntimeWorkspaceLifecycleAPI
 from oc_app.capabilities.access import services
 from oc_app.modules.project.api import ProjectAPI, ProjectWorkspaceAPI
 
@@ -16,10 +15,6 @@ def _api(tool: Tool) -> ProjectAPI:
 
 def _workspace_api(tool: Tool) -> ProjectWorkspaceAPI:
     return services(tool).project_workspace_api
-
-
-def _runtime_api(tool: Tool) -> RuntimeWorkspaceLifecycleAPI:
-    return services(tool).runtime_center_api
 
 
 class ListProjects(Tool):
@@ -129,7 +124,7 @@ class SelectProjectWorkspace(Tool):
         super().__init__(
             name="select-project-workspace",
             description=(
-                "Select one active bound Workspace as the Project automation route under CAS."
+                "Select one active bound Workspace as the Project's default Workspace under CAS."
             ),
         )
 
@@ -147,13 +142,13 @@ class RevokeProjectWorkspace(Tool):
             name="revoke-project-workspace",
             description=(
                 "Revoke a Project Workspace binding under CAS, retain audit history, "
-                "retire its route, and disable new Project automation."
+                "and retire it as the Project's default Workspace."
             ),
         )
 
     async def invoke(self, project: str, workspace_ref: str,
                      expected_revision: int, reason: str) -> dict:
-        return _runtime_api(self).revoke_project_workspace(
+        return _workspace_api(self).revoke_workspace(
             project=project, workspace_ref=workspace_ref,
             expected_revision=expected_revision, reason=reason,
         )

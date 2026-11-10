@@ -19,7 +19,7 @@ import json
 from dataclasses import dataclass
 from typing import Literal
 
-from .routes import HANDS_CONTROL_ROUTES, HUMAN_ROUTES
+from .routes import CLIENT_ROUTES, HUMAN_ROUTES
 
 
 @dataclass(frozen=True, slots=True)
@@ -72,7 +72,6 @@ NON_ROUTE_PUBLIC_PATHS: tuple[PublicPath, ...] = (
     PublicPath("/v1/account/device-authorizations/exchange",
                "one-time device code exchange", auth="anonymous"),
     PublicPath("/v1/account/hands", "register a local Agent hand credential"),
-    PublicPath("/v1/account/enrollment-metadata", "this admitted Client's machine and execution-provider coordinates"),
     PublicPath("/v1/account/credentials/",
                "`oc leave` revokes this machine's own credentials", match="prefix"),
 )
@@ -83,9 +82,6 @@ NON_ROUTE_PUBLIC_PATHS: tuple[PublicPath, ...] = (
 DIRECT_ONLY_CLIENT_PATHS: dict[str, str] = {
     "/v1/account/self": "operator-supplied WorkOS account session introspection",
     "/v1/account/client-credentials": "operator-supplied WorkOS account session enrollment",
-    "/v1/hosts/": "OC Client resident sessions query the private Omnigent Provider directly",
-    "/v1/sessions": "OC Client resident sessions create against the private Omnigent Provider directly",
-    "/v1/sessions/": "OC Client resident sessions control the private Omnigent Provider directly",
 }
 
 
@@ -94,7 +90,7 @@ def public_surface() -> tuple[PublicPath, ...]:
 
     seen: set[str] = set()
     rows: list[PublicPath] = []
-    for route in (*HANDS_CONTROL_ROUTES, *HUMAN_ROUTES):
+    for route in (*CLIENT_ROUTES, *HUMAN_ROUTES):
         if route.public and route.path not in seen:
             seen.add(route.path)
             rows.append(PublicPath(route.path, f"{route.channel}.{route.operation}"))

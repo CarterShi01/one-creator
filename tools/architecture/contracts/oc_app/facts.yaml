@@ -60,7 +60,7 @@ facts:
     authority_kind: oc-authority
     authority_location: storage://oc.object-db#work_task (board <project>/_work)
     writer: work application through the Object DB WorkStore
-    readers: [automation, task-sessions, cockpit-read-models]
+    readers: [cockpit-read-models]
     transaction: one native Task mutation or dependency replacement
     cas/idempotency: Task revision CAS and caller idempotency key
     projection: Task list, detail, Ready set and dependency graph
@@ -80,7 +80,7 @@ facts:
     authority_kind: oc-authority
     authority_location: provider://openviking/content/projects/<project>/work/tasks/<task>/context
     writer: work context application plus Task-scoped Agent tools
-    readers: [work, task-sessions, automation, project, cockpit-read-models]
+    readers: [work, project, cockpit-read-models]
     transaction: one atomic Markdown document write; inherited document deterministically recompiled before Session activation
     cas/idempotency: document etag plus stable Task Context ref; managed spec/brief/inherited deny Agent overwrite
     projection: Project Resource and Task execution detail
@@ -110,7 +110,7 @@ facts:
     authority_kind: code-declaration-plus-review-state
     authority_location: oc_app/capabilities/team plus storage://system/team-drafts.json
     writer: team application
-    readers: [automation, cockpit-read-models]
+    readers: [cockpit-read-models]
     transaction: declaration pull request or draft-decision commit
     cas/idempotency: draft decision id
     projection: roster projected with ProfileCatalog
@@ -155,36 +155,6 @@ facts:
     cas/idempotency: bound provider plus reporter principal; monotonic target sequence; reporter idempotency key
     projection: freshness-bounded Resident Provider capability tree; never host live-state authority
     recovery: Object DB backup followed by provider-host reconciliation and report replay
-  - fact: hands-session-live-truth
-    owner_module: hands
-    authority_kind: external-authority
-    authority_location: Omnigent Server PostgreSQL plus artifact store and connected Hosts
-    writer: Omnigent Server, Host, Harness and authenticated Workbench
-    readers: [hands-control, task-sessions, cockpit-browser-direct]
-    transaction: provider-owned Session and Host lifecycle
-    cas/idempotency: atomic Session plus session-scoped Agent bind; OC intent label and durable no-replay fence; unknown network outcome requires reconciliation
-    projection: bounded sanitized Hands facade without transcript, terminal, files or workspace
-    recovery: Omnigent DB plus artifact restore, Host reconnect, then snapshot-first reconcile
-  - fact: task-session-binding
-    owner_module: task-sessions
-    authority_kind: oc-authority
-    authority_location: storage://oc.object-db#task_session_binding
-    writer: Task Session application
-    readers: [automation, cockpit-read-models]
-    transaction: reserve one Task-to-Session reference after provider create or attach; activate collaboration only after recoverable message delivery
-    cas/idempotency: project plus Task plus caller idempotency key; provider intent/delivery digest; binding revision CAS
-    projection: binding and collaboration policy receipt joined on demand with fresh Omnigent Session and usage
-    recovery: Object DB backup plus provider intent reconciliation
-  - fact: automation-attempt-binding
-    owner_module: automation
-    authority_kind: oc-authority
-    authority_location: storage://oc.object-db#automation_attempt_binding
-    writer: Task Automation application
-    readers: [prefect-worker, cockpit-read-models]
-    transaction: reserve one Task revision to Prefect Flow Run and Task Session refs with dispatch and execution policy receipts
-    cas/idempotency: caller idempotency key plus unique Prefect Flow Run ref
-    projection: Task attempt refs; live execution remains in Prefect and Omnigent
-    recovery: Object DB backup followed by Prefect and Session reconciliation
   - fact: audit-record
     owner_module: audit
     authority_kind: oc-authority

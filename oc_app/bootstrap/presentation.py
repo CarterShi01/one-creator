@@ -35,15 +35,11 @@ RUNTIME_PRESENTATION = PresentationCatalog(
                 ),
                 "work": NodePresentation(
                     title="工作",
-                    description="管理任务、状态、依赖、计划和执行尝试；不管理项目方向或身份。",
-                ),
-                "hands": NodePresentation(
-                    title="执行端",
-                    description="控制既有 Agent 执行会话及其任务关联；不转交当前对话的工作。",
+                    description="管理任务、状态、依赖、计划和执行租约；不管理项目方向或身份。",
                 ),
                 "infrastructure": NodePresentation(
                     title="基础设施",
-                    description="读取机器身份、平台、信任和恢复声明；实时主机属于执行端。",
+                    description="读取机器身份、平台、信任和恢复声明。",
                 ),
                 "team": NodePresentation(
                     title="团队",
@@ -104,15 +100,11 @@ RUNTIME_PRESENTATION = PresentationCatalog(
                 ),
                 "work": NodePresentation(
                     title="Work",
-                    description="Manage Tasks, status, dependencies, plans, and attempts; not Project direction or identity.",
-                ),
-                "hands": NodePresentation(
-                    title="Hands",
-                    description="Control existing Agent execution sessions and Task links; never offload this chat's work.",
+                    description="Manage Tasks, status, dependencies, plans, and execution leases; not Project direction or identity.",
                 ),
                 "infrastructure": NodePresentation(
                     title="Infrastructure",
-                    description="Read Machine identity, platform, trust, and recovery; live Hosts belong to Hands.",
+                    description="Read Machine identity, platform, trust, and recovery declarations.",
                 ),
                 "team": NodePresentation(
                     title="Team",

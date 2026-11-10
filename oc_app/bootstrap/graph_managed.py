@@ -258,7 +258,6 @@ class ManagedOCGraph:
         self.journal: Any = None
         self.team_authoring: Any = None
         self.reconciliation_versions: Any = None
-        self.worker_capabilities: Any = None
 
     @property
     def graph_id(self) -> str:
@@ -461,14 +460,10 @@ class ManagedOCGraph:
                     self.runtime.current = runtime
                     team = self._attach_team_authoring()
                     reconciliation = self._attach_reconciliation_versions()
-                    sessions = self._attach_worker_capabilities()
                     try:
                         yield self
                     finally:
                         self.runtime.current = None
-                        if sessions is not None and sessions.execution_support is self.worker_capabilities:
-                            sessions.execution_support = None
-                        self.worker_capabilities = None
                         if (reconciliation is not None
                                 and reconciliation.target_versions is self.reconciliation_versions):
                             reconciliation.target_versions = None
@@ -509,19 +504,6 @@ class ManagedOCGraph:
                 context = self.policy.principal_context(principal)
             return NativeTransportEvidence(context, principal, self.evidence.selection)
         return TrustedHttpContexts(resolve)
-
-    def _attach_worker_capabilities(self):
-        """B4: managed Task sessions admit workers on Provider-attested readiness."""
-        services = getattr(getattr(self.compiled.index, "channels", None), "services", None)
-        sessions = getattr(services, "task_sessions_api", None)
-        provider = getattr(sessions, "provider", None)
-        if sessions is None or sessions.execution_support is not None or not all(
-                callable(getattr(provider, name, None)) for name in ("get_host", "list_agents", "capabilities")):
-            return None
-        from hands.task_sessions.provider_capabilities import ProviderWorkerCapabilitySource
-        self.worker_capabilities = ProviderWorkerCapabilitySource(provider)
-        sessions.execution_support = self.worker_capabilities
-        return sessions
 
     def _attach_reconciliation_versions(self):
         services = getattr(getattr(self.compiled.index, "channels", None), "services", None)

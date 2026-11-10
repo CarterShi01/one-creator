@@ -27,14 +27,9 @@ class WorkspaceAPI:
         self.calls.append(("select_workspace", command))
         return {"created": True, "workspace": {"project": command["project"]}}
 
-
-class RuntimeAPI:
-    def __init__(self) -> None:
-        self.calls: list[tuple[str, dict]] = []
-
-    def revoke_project_workspace(self, **command):
-        self.calls.append(("revoke_project_workspace", command))
-        return {"changed": True, "automation_disabled": True}
+    def revoke_workspace(self, **command):
+        self.calls.append(("revoke_workspace", command))
+        return {"changed": True}
 
 
 class ProjectAPI:
@@ -52,12 +47,8 @@ class ProjectAPI:
 
 async def check() -> None:
     workspace = WorkspaceAPI()
-    runtime = RuntimeAPI()
     project = ProjectAPI()
-    channels = SimpleNamespace(
-        project_api=project, project_workspace_api=workspace,
-        runtime_center_api=runtime,
-    )
+    channels = SimpleNamespace(project_api=project, project_workspace_api=workspace)
     api = SystemAPI(compile_parts(
         name="project-workspace-mcp", roots=(ProjectRole,), channels=channels,
     ).disclosure)
@@ -69,7 +60,7 @@ async def check() -> None:
     assert created["created"] is True
     assert project.calls[-1] == ("upsert_project", {
         "slug": "demo", "description": None, "title": "Demo",
-        "parent": "product", "tags": ["goal:ship"],
+        "parent": "product", "types": None, "tags": ["goal:ship"],
     })
 
     revised = await api.invoke("project/update-project", {
@@ -78,7 +69,7 @@ async def check() -> None:
     assert revised["revision"] == 2
     assert project.calls[-1] == ("revise_project", {
         "slug": "demo", "expected_revision": 1, "description": None,
-        "title": "Revised", "parent": None, "tags": None,
+        "title": "Revised", "parent": None, "types": None, "tags": None,
     })
 
     listed = await api.invoke_read_only(
@@ -103,8 +94,8 @@ async def check() -> None:
         "project": "demo", "workspace_ref": "workspace://demo",
         "expected_revision": 4, "reason": "machine retired",
     })
-    assert revoked == {"changed": True, "automation_disabled": True}
-    assert runtime.calls[-1] == ("revoke_project_workspace", {
+    assert revoked == {"changed": True}
+    assert workspace.calls[-1] == ("revoke_workspace", {
         "project": "demo", "workspace_ref": "workspace://demo",
         "expected_revision": 4, "reason": "machine retired",
     })

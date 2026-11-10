@@ -3,7 +3,7 @@ as_of: 2026-11-06
 compiled_baseline:
   git_sha: 627ea899+hermes-core-exit
   command: uv run contexture inspect --all --json
-  expected_tool_count: 341
+  expected_tool_count: 306
 derivation:
   id: "tool://<current_ref>"
   current_ref/route: "each tools[].ref; host routes are enumerated separately"
@@ -35,29 +35,6 @@ policy_exceptions:
   - refs: [account/invite-identity-account, account/set-account-status, account/revoke-account-sessions]
     scope: founder-or-account-admin
     approval: privileged command policy
-  - refs: [hands/link-host, hands/start-task-session, hands/attach-task-session, hands/activate-task-session, hands/release-task-session, hands/send-session-message, hands/answer-elicitation, hands/interrupt-session, hands/stop-session]
-    scope: founder-only; Task Session controls additionally require an authorized Project Task
-    approval: privileged command policy
-  - refs: [hands/capabilities, hands/hosts, hands/host-get, hands/harnesses, hands/sessions, hands/session-get, hands/session-progress, hands/pending-elicitations, hands/host-links]
-    scope: founder-only global Provider inventory
-    approval: none
-    audit: access metadata only; never transcript, terminal, files, workspace or credential
-  - refs: [hands/execution-control/list-execution-sites, hands/execution-control/get-execution-site, hands/execution-control/get-execution-progress, hands/execution-control/project-session-options]
-    scope: authorized runtime.workbench principal plus Project or Session visibility
-    approval: none
-    audit: access metadata only; never transcript, terminal, files, workspace or credential
-  - refs: [hands/execution-control/start-project-session, hands/execution-control/send-execution-command, hands/execution-control/answer-execution-question, hands/execution-control/set-execution-collaboration-mode, hands/execution-control/interrupt-execution]
-    scope: authorized runtime.workbench principal plus Project or Session visibility; automatic manual commands additionally require automation.manage and human_control
-    approval: host policy when the current request is not already an explicit operator command
-    audit: metadata-only command receipt; never transcript, terminal, files, workspace or credential
-  - refs: [hands/execution-control/stop-execution, hands/execution-control/archive-execution, hands/execution-control/take-over-automation, hands/execution-control/return-to-automation, hands/execution-control/retry-execution]
-    scope: authorized runtime.workbench principal plus Project or Session visibility; automatic controls additionally require automation.manage
-    approval: explicit high-impact confirmation bound to the current target and revision
-    audit: metadata-only command receipt and owner revision outcome
-  - refs: [hands/task-session-get, hands/task-sessions]
-    scope: owner plus authorized OC Project Task
-    approval: none
-    audit: access metadata only
   - refs: [project/knowledge/decide-knowledge-promotion]
     scope: founder-only Project knowledge decision
     approval: privileged command policy plus promotion revision CAS
@@ -85,40 +62,6 @@ tools:
   - {ref: account/set-account-permissions, read_only: false}
   - {ref: account/set-account-status, read_only: false}
   - {ref: audit/append, read_only: false}
-  - {ref: hands/activate-task-session, read_only: false}
-  - {ref: hands/attach-task-session, read_only: false}
-  - {ref: hands/capabilities, read_only: true}
-  - {ref: hands/execution-control/get-execution-progress, read_only: true}
-  - {ref: hands/execution-control/get-execution-site, read_only: true}
-  - {ref: hands/execution-control/list-execution-sites, read_only: true}
-  - {ref: hands/execution-control/project-session-options, read_only: true}
-  - {ref: hands/execution-control/answer-execution-question, read_only: false}
-  - {ref: hands/execution-control/archive-execution, read_only: false}
-  - {ref: hands/execution-control/interrupt-execution, read_only: false}
-  - {ref: hands/execution-control/retry-execution, read_only: false}
-  - {ref: hands/execution-control/return-to-automation, read_only: false}
-  - {ref: hands/execution-control/send-execution-command, read_only: false}
-  - {ref: hands/execution-control/set-execution-collaboration-mode, read_only: false}
-  - {ref: hands/execution-control/start-project-session, read_only: false}
-  - {ref: hands/execution-control/stop-execution, read_only: false}
-  - {ref: hands/execution-control/take-over-automation, read_only: false}
-  - {ref: hands/harnesses, read_only: true}
-  - {ref: hands/host-get, read_only: true}
-  - {ref: hands/host-links, read_only: true}
-  - {ref: hands/hosts, read_only: true}
-  - {ref: hands/link-host, read_only: false}
-  - {ref: hands/release-task-session, read_only: false}
-  - {ref: hands/answer-elicitation, read_only: false}
-  - {ref: hands/interrupt-session, read_only: false}
-  - {ref: hands/pending-elicitations, read_only: true}
-  - {ref: hands/session-get, read_only: true}
-  - {ref: hands/session-progress, read_only: true}
-  - {ref: hands/sessions, read_only: true}
-  - {ref: hands/send-session-message, read_only: false}
-  - {ref: hands/start-task-session, read_only: false}
-  - {ref: hands/stop-session, read_only: false}
-  - {ref: hands/task-session-get, read_only: true}
-  - {ref: hands/task-sessions, read_only: true}
   - {ref: information/enrich-event, read_only: false}
   - {ref: information/get-event, read_only: true}
   - {ref: information/ingest-event, read_only: false}
@@ -411,15 +354,13 @@ tools:
   - {ref: work/ready-tasks, read_only: true}
   - {ref: work/remove-dependency, read_only: false}
   - {ref: work/set-dispatch-pause, read_only: false}
-  - {ref: work/task-attempts, read_only: true}
   - {ref: work/task-graph, read_only: true}
   - {ref: work/task-lease, read_only: true}
   - {ref: work/update-task, read_only: false}
 host_routes:
   - {consumer: system-host, method: GET|HEAD, route: /health/live, target: host-only-liveness}
   - {consumer: mcp-host, method: '*', route: /mcp, target: compiled-contexture-runtime}
-  - {consumer: cockpit-rest, method: GET|POST, route: /v1/work/*, target: work_api/work_lease_api/automation_api}
-  - {consumer: cockpit-rest, method: GET|POST, route: /v1/hands/task-session*, target: task_sessions_api}
+  - {consumer: cockpit-rest, method: GET|POST, route: /v1/work/*, target: work_api/work_lease_api}
   - {consumer: cockpit-rest, method: '*', route: /v1/<explicit-module-routes>, target: oc_app/http_api/routes.py:HUMAN_ROUTES}
   - {consumer: account-host, method: GET|POST, route: '/admission|/v1/account/*|/v1/bootstrap/sessions', target: account-api}
   - {consumer: distribution-host, method: GET|POST, route: '/oc|/v1/bootstrap/oc|/bundle/*|/v1/distribution/*', target: distribution-api}

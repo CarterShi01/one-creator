@@ -1,7 +1,7 @@
 """Which runtimes a business identity can be placed on.
 
-Here a Hand is a runtime *type* from the shared adapter catalog. Host/Harness/Session
-instances are managed by Omnigent and are not duplicated as static Infra seats.
+Here a Hand is a runtime *type* from the shared adapter catalog: the kind of Agent
+that may claim a Task. OC holds no Agent Session, Host or machine seat for it.
 
 A Hand is a value, not a node: nothing in the disclosure tree is a Hand, and a
 profile names one the way it names its division.  Runtime paths, installation
@@ -27,9 +27,8 @@ class Hand:
     when_to_use: str
     #: Which kinds of equipment the seat can carry.
     supports: frozenset[str] = field(default_factory=frozenset)
-    #: Omnigent harness ids that can faithfully execute this runtime type.
-    #: This is identity compatibility only; live Agent/Host readiness remains
-    #: owned by Omnigent.
+    #: Agent kind ids (and their aliases) that may claim Tasks of this runtime
+    #: type. This is identity compatibility only; OC tracks no live readiness.
     harnesses: frozenset[str] = field(default_factory=frozenset)
 
     def __str__(self) -> str:                      # so an f-string yields the wire name

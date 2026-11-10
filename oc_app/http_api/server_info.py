@@ -64,10 +64,6 @@ def server_info(environ: dict[str, str] | None = None) -> dict:
         "api_contract": API_CONTRACT,
         "official_origin": value("OC_OFFICIAL_HOME_ORIGIN"),
         "public_origin": value("OC_PRIVATE_PUBLIC_ORIGIN") or value("OC_APP_PUBLIC_URL"),
-        "workbench": {
-            "url": value("OC_OMNIGENT_WORKBENCH_URL"),
-            "sso_enabled": str(env.get("OC_OIDC_PROVIDER_ENABLED", "")).strip() == "1",
-        },
     }
 
 

@@ -138,18 +138,6 @@ class ListComments(Tool):
         return services(self).work_api.list_comments(project, task_id)
 
 
-class TaskAttempts(Tool):
-    def __init__(self) -> None:
-        super().__init__(
-            name="task-attempts",
-            description="List Prefect run and Omnigent Session references for one Task.",
-            read_only=True,
-        )
-
-    async def invoke(self, project: str, task_id: str, limit: int = 100) -> dict:
-        return services(self).automation_api.attempts(project, task_id, limit=limit)
-
-
 class TaskLease(Tool):
     def __init__(self) -> None:
         super().__init__(
@@ -231,7 +219,7 @@ class WorkRole(Role):
     def __init__(self) -> None:
         super().__init__(
             name="work",
-            description="Manage Tasks, status, dependencies, plans and attempts; not Project direction or identity.",
+            description="Manage Tasks, status, dependencies, plans and leases; not Project direction or identity.",
             instructions=(
                 "OC Work is the Task, lifecycle and dependency authority. Ready is derived from "
                 "completed dependencies; do not create parallel lifecycle or dependency state. "
@@ -245,7 +233,7 @@ class WorkRole(Role):
             tools=[
                 ListTasks(), GetTask(), ReadyTasks(), TaskGraph(), CreateTask(), UpdateTask(),
                 MoveTask(), AddDependency(), RemoveDependency(), ArchiveTask(), AddComment(),
-                ListComments(), TaskAttempts(), TaskLease(), ControlTask(),
+                ListComments(), TaskLease(), ControlTask(),
                 AnswerTaskQuestion(), DispatchStatus(), SetDispatchPause(), PingAgent(),
             ],
         )

@@ -106,21 +106,6 @@ from ..modules.operations.application import InstanceAddress, OperationsApplicat
 from ..modules.project.adapters.task_context_storage import (
     ContentTaskContextStorage,
 )
-from hands.control.adapters import ObjectDbHandsRepository
-from hands.control.application import HandsActor, HandsApplication
-from hands.providers import DisabledHandsProvider, configured_hands_provider
-from hands.task_sessions import TaskSessionActor, TaskSessionApplication
-from hands.task_sessions.repository import TaskSessionRepository
-from automation import (
-    AutomationAttemptRepository,
-    AutomationControlActor,
-    AutomationControlApplication,
-    AutomationControlRepository,
-    PrefectRuntimeProbe,
-    RuntimeCenterApplication,
-    TaskExecutionApplication,
-    TaskAutomationApplication,
-)
 from .message_integrations import (
     ProjectKnowledgeMessageProjection,
     configured_message_recipient_ref,
@@ -131,7 +116,6 @@ from ..modules.information.adapters.outbox import SqliteInformationUnitOfWork
 from ..platform.invocation.principal import (
     Caller,
     caller_from_current_principal,
-    is_automation_team_reader,
 )
 from contexture import current_principal
 from ..platform.storage_health import StorageHealthApplication
@@ -140,10 +124,7 @@ from .access_administration import ProjectAccessAdministration, TenantAccessAdmi
 from ..platform.connectors.agent_gateway import (
     ExternalToolsProjection, ExternalToolStatusRegistry,
 )
-from .optional_providers import (
-    UnavailableScheduleProvider,
-    unavailable_runtime_probe,
-)
+from .optional_providers import UnavailableScheduleProvider
 from .runtime_profile import selected_runtime_profile
 
 
@@ -505,12 +486,7 @@ class ApplicationServices:
                 action, "operations.deployed-unit-health",
             ),
         )
-        if personal:
-            self.hands_provider = DisabledHandsProvider()
-        else:
-            self.hands_provider = configured_hands_provider()
         self.team_ops_api.acquisition.target_receipts = self._team_target_receipt
-        self.hands_repository = ObjectDbHandsRepository(factory=self.relational)
         self.project_workspace_repository = ObjectDbProjectWorkspaceRepository(factory=self.relational)
         self.project_workspace_api = ProjectWorkspaceApplication(
             self.project_workspace_repository,
@@ -532,107 +508,9 @@ class ApplicationServices:
             revoke_binding_evidence=(
                 self.project_binding_repository.revoke_applied_receipts
             ),
-            runtime_machine_for_host=lambda principal_id, host_ref: (
-                link.machine_ref if (
-                    link := self.hands_repository.host_link(
-                        principal_id if principal_id.startswith("principal://")
-                        else f"principal://{principal_id}",
-                        "omnigent", host_ref,
-                    )
-                ) else None
-            ),
-            runtime_machine_owned=lambda principal_id, machine_ref: (
-                self._runtime_machine_owned_by_principal(principal_id, machine_ref)
-                or self.account_api.machine_enrolled(principal_id, machine_ref)
-            ),
+            runtime_machine_owned=self.account_api.machine_enrolled,
             access_authorize=self._authorize_project_access,
-            audit=self._audit_automation_control,
-        )
-        self.automation_control_repository = AutomationControlRepository(factory=self.relational)
-        self.automation_control_api = AutomationControlApplication(
-            self.automation_control_repository,
-            actor=lambda: AutomationControlActor(
-                principal_id=self.caller().principal_id,
-                founder=self.caller().founder,
-                allowed_projects=self.caller().allowed_projects,
-                permissions=self.caller().permissions,
-            ),
-            project_exists=self._project_exists,
-            team=self.team_api,
-            project_workspaces=self.project_workspace_api,
-            machine_exists=lambda ref: (
-                ref in self.machine_declarations.machine_refs()
-                or self.account_api.machine_enrolled(self.caller().principal_id, ref)
-            ),
-            agent_resolver=self._runtime_agent,
-            clock=self.clock,
-            audit=self._audit_automation_control,
-            access_authorize=self._authorize_project_access,
-        )
-        self.task_sessions_repository = TaskSessionRepository(factory=self.relational)
-        self.task_sessions_api = TaskSessionApplication(
-            self.work_api, self.hands_provider, self.task_sessions_repository,
-            actor=lambda: TaskSessionActor(
-                principal_id=self.caller().principal_id,
-                founder=self.caller().founder,
-                allowed_projects=self.caller().allowed_projects,
-                permissions=self.caller().permissions,
-            ),
-            clock=self.clock,
-            workspace_resolver=self.project_workspace_api.resolve_confirmed,
-            host_resolver=self._runtime_host_for_current_owner,
-            session_owner=self._runtime_session_owned_by_actor,
-            access_authorize=self._authorize_project_access,
-        )
-        self.automation_repository = AutomationAttemptRepository(factory=self.relational)
-        prefect_control = None
-        if not personal:
-            from automation.prefect_control import PrefectAttemptControl
-            prefect_control = PrefectAttemptControl()
-        self.automation_api = TaskAutomationApplication(
-            self.work_api, self.task_sessions_api, self.automation_repository,
-            clock=self.clock,
-            suspend_flow=(prefect_control.suspend if prefect_control else None),
-            resume_flow=(prefect_control.resume if prefect_control else None),
-            cancel_flow=(prefect_control.cancel if prefect_control else None),
-            audit=self._audit_automation_attempt_control,
-        )
-        self.hands_api = HandsApplication(
-            self.hands_provider,
-            actor=lambda: HandsActor(
-                principal_id=self.caller().principal_id,
-                founder=self.caller().founder,
-                allowed_projects=self.caller().allowed_projects,
-                permissions=self.caller().permissions,
-            ),
-            repository=self.hands_repository,
-            clock=self.clock,
-            machine_exists=lambda ref: ref in self.machine_declarations.machine_refs(),
-            audit=self._audit_execution_session_control,
-            session_access=self._runtime_session_access,
-            machine_enrolled=self.account_api.machine_enrolled,
-        )
-        self.runtime_center_api = RuntimeCenterApplication(
-            self.automation_control_api, self.project_workspace_api,
-            self.hands_repository, self.hands_provider,
-            self.task_sessions_repository, self.automation_repository,
-            prefect_probe=(
-                unavailable_runtime_probe(self.clock)
-                if personal else PrefectRuntimeProbe(clock=self.clock)
-            ),
-            project_slugs=lambda: tuple(row.slug for row in self.project_repository.projects()),
-            project_allows_new_sessions=lambda slug: (
-                (row := self.project_repository.project(slug)) is not None
-                and row.status != "archived"
-            ),
-            task_getter=self.work_api.get_task,
-            progress_getter=self.hands_api.session_progress,
-            questions_getter=self.hands_api.pending_elicitations,
-        )
-        self.task_execution_api = TaskExecutionApplication(
-            self.work_api, self.task_sessions_api, self.automation_api,
-            self.hands_provider, hands=self.hands_api,
-            runtime_center=self.runtime_center_api, clock=self.clock,
+            audit=self._audit_workspace,
         )
         self.work_lease_repository = ObjectDbLeaseRepository(factory=self.relational)
         self.work_lease_api = WorkLeaseApplication(
@@ -750,67 +628,6 @@ class ApplicationServices:
     def _project_exists(self, slug: str) -> bool:
         return self.project_repository.project(str(slug)) is not None
 
-    def _runtime_host_for_current_owner(self, machine_ref: str) -> str:
-        owner = self.caller().ref
-        rows = [row for row in self.hands_repository.host_links_for_machine(
-            "omnigent", str(machine_ref)
-        ) if row.owner_ref == owner]
-        if len(rows) != 1:
-            raise RuntimeError(
-                f"Machine {machine_ref} requires one Omnigent Host link for {owner}"
-            )
-        return rows[0].provider_host_ref
-
-    def _runtime_machine_owned_by_principal(
-        self, principal_id: str, machine_ref: str,
-    ) -> bool:
-        owner = (
-            principal_id if principal_id.startswith("principal://")
-            else f"principal://{principal_id}"
-        )
-        return any(
-            row.owner_ref == owner
-            for row in self.hands_repository.host_links_for_machine(
-                "omnigent", str(machine_ref),
-            )
-        )
-
-    def _runtime_session_owned_by_actor(self, actor: object, session: object) -> bool:
-        principal = str(getattr(actor, "principal_id", "") or "")
-        owner = principal if principal.startswith("principal://") else f"principal://{principal}"
-        host_ref = str(getattr(session, "host_ref", "") or "")
-        if not principal or not host_ref:
-            return False
-        return self.hands_repository.host_link(
-            owner, getattr(self.hands_provider, "name", ""), host_ref,
-        ) is not None
-
-    def _runtime_session_access(self, actor: object, session: object,
-                                action: str = "read") -> bool:
-        if self._runtime_session_owned_by_actor(actor, session):
-            return True
-        session_ref = str(getattr(session, "ref", "") or "")
-        binding = self.task_sessions_repository.by_session(
-            getattr(self.hands_provider, "name", ""), session_ref,
-        )
-        allowed = bool(
-            binding is not None
-            and binding.project in set(getattr(actor, "allowed_projects", ()) or ())
-        )
-        if allowed:
-            self._authorize_project_access(binding.project, action)
-        return allowed
-
-    def _runtime_agent(self, agent_ref: str) -> object:
-        selected = str(agent_ref).removeprefix("agent://")
-        agent = next(
-            (row for row in self.hands_provider.list_agents() if row.ref == selected),
-            None,
-        )
-        if agent is None:
-            raise RuntimeError(f"Automation Runner Agent is not registered: {selected}")
-        return agent
-
     def _team_target_receipt(self, run_ref: str) -> dict:
         """Verify that construction evidence names a Work lease that finished its Task.
 
@@ -828,9 +645,9 @@ class ApplicationServices:
             "completed_at": (lease.get("close") or {}).get("at"),
         }
 
-    def _audit_automation_control(self, event: dict) -> object:
+    def _audit_workspace(self, event: dict) -> object:
         canonical = json.dumps(event, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
-        receipt_id = "automation:" + hashlib.sha256(canonical.encode()).hexdigest()[:32]
+        receipt_id = "workspace:" + hashlib.sha256(canonical.encode()).hexdigest()[:32]
         return self.audit_api.append({
             "receipt_id": receipt_id,
             "type": "change",
@@ -838,7 +655,7 @@ class ApplicationServices:
             "actor": event["actor"],
             "target_refs": [event["target_ref"]],
             "outcome": "applied",
-            "evidence_refs": [f"oc-app://automation-control/revision/{event['revision']}"],
+            "evidence_refs": [f"oc-app://project-workspace/revision/{event['revision']}"],
         })
 
     @staticmethod
@@ -917,42 +734,10 @@ class ApplicationServices:
             if owner_ref is not None else self.audit_api.append(payload)
         )
 
-    def _audit_automation_attempt_control(self, event: dict) -> object:
-        canonical = json.dumps(event, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
-        receipt_id = "attempt-control:" + hashlib.sha256(canonical.encode()).hexdigest()[:32]
-        return self.audit_api.append({
-            "receipt_id": receipt_id, "type": "change",
-            "timestamp": event["timestamp"], "actor": self.caller().principal_id,
-            "target_refs": [f"automation://attempt/{event['attempt_id']}"],
-            "outcome": "applied",
-            "evidence_refs": [f"oc-app://automation-control/revision/{event['revision']}"],
-        })
-
-    def _audit_execution_session_control(self, event: dict) -> object:
-        canonical = json.dumps(event, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
-        receipt_id = "execution-control:" + hashlib.sha256(canonical.encode()).hexdigest()[:32]
-        evidence = str(event.get("command_ref") or event["action"])
-        return self.audit_api.append({
-            "receipt_id": receipt_id, "type": "change",
-            "timestamp": event["timestamp"], "actor": event["actor"],
-            "target_refs": [event["target_ref"]], "outcome": "applied",
-            "evidence_refs": [f"oc-app://execution-control/{event['action']}/{evidence}"],
-        })
-
     def _authorize_tenant_resource(
         self, action: str, resource_type: str = "goal.organization",
     ) -> None:
         if not self._authorization_enforced:
-            return
-        # Automation is a product-owned workload, not another user Account.
-        # Its exact verified identity may only read the managed Team
-        # declaration projection; all writes and every other OC resource keep
-        # using the normal live Authorization decision below.
-        if (
-            action == "read"
-            and resource_type == "team.declaration-governance-learning-usage"
-            and is_automation_team_reader(current_principal())
-        ):
             return
         caller = self.caller()
         decision = self.authorization_api.decide(
@@ -1060,9 +845,7 @@ class ApplicationServices:
         return self.caller().principal_id
 
     def _human_caller(self) -> Caller:
-        """The caller of a route that no product workload may use."""
-        if is_automation_team_reader(current_principal()):
-            raise PermissionError("this credential can only read the managed Team")
+        """The caller of a route that only a person may use."""
         return self.caller()
 
     def caller(self) -> Caller:

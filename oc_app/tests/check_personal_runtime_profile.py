@@ -50,13 +50,11 @@ def main() -> int:
             assert machines["machines"][0]["ref"] == "machine://personal-instance"
             assert {
                 row["name"] for row in services.operations_declarations.deployed_units()
-            } == {
-                "oc-app", "omnigent-server", "prefect-server", "work-automation", "https-edge",
-            }
+            } == {"oc-app", "https-edge"}
             assert services.operations_declarations.validation_errors() == []
             assert services.operations_declarations.findings() == []
-            assert services.hands_provider.capabilities().availability == "disabled"
-            assert services.runtime_center_api.prefect_probe()["availability"] == "unavailable"
+            assert not hasattr(services, "hands_provider")
+            assert not hasattr(services, "runtime_center_api")
             assert not hasattr(services.team_ops_api, "collaborator")
             assert services.team_ops_api.executions.descriptors() == []
             assert "skill-hub" not in {

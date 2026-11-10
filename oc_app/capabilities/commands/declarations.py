@@ -25,7 +25,7 @@ COMMANDS: "OrderedDict[str, tuple[str, str]]" = OrderedDict([
               "(通常直接回车即可)")),
     ("ask", ("落地之前先推敲:这个要求合不合理、时机对不对、视角对不对、天花板在哪;产物是一份丰富到位的 agent prompt。议事面 /ask discuss 召集多角色辩一轮",
              "<一个想法 / 一个问题 / 一句要求>")),
-    ("result", ("按 Task、Prefect attempt 和 Omnigent Session 引用解释执行结果",
+    ("result", ("按 Task、执行租约与结果文档解释执行结果",
                 "<task-id>")),
     ("learn", ("把当前 Session 通过统一知识同步计划沉淀到 Project，并可形成 Team/Schedule 候选",
                "[可选:聚焦主题、Project 或目标候选]")),

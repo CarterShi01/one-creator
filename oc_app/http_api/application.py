@@ -6,7 +6,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from oc_app.platform.http import BearerAuthenticator, CredentialKindAuthenticator, send_json
-from .routes import HANDS_CONTROL_ROUTES, HUMAN_ROUTES
+from .routes import CLIENT_ROUTES, HUMAN_ROUTES
 from .routing import ModuleRouteHttpApplication
 from .project import ProjectHttpQuery
 from .team import TeamHttpQuery
@@ -17,7 +17,6 @@ from .distribution import DistributionHttpApplication
 from .notifications import NotificationHttpApplication
 from .message import MessageHttpApplication
 from .message_commands import MessageCommandHttpApplication
-from .oidc import OidcHttpApplication, build_oidc_application
 from .server_info import ServerInfoHttpApplication
 from .session import SessionHttpApplication
 
@@ -61,7 +60,7 @@ class HttpApiApplication:
 
     module_queries: ModuleQueryHttpApplication
     module_routes: ModuleRouteHttpApplication
-    hands_control_routes: ModuleRouteHttpApplication
+    client_routes: ModuleRouteHttpApplication
     account: AccountHttpApplication
     oauth: OAuthHttpApplication
     distribution: DistributionHttpApplication
@@ -69,16 +68,13 @@ class HttpApiApplication:
     messages: MessageHttpApplication
     message_commands: MessageCommandHttpApplication
     session: SessionHttpApplication | None = None
-    oidc: OidcHttpApplication | None = None
     server_info: ServerInfoHttpApplication | None = None
 
     def __post_init__(self) -> None:
-        # The session and OIDC surfaces compose existing human routes (the
-        # Account self projection) through in-process sub-requests.
+        # The session surface composes existing human routes (the Account
+        # self projection) through in-process sub-requests.
         if self.session is not None:
             self.session.handle = self.try_handle
-        if self.oidc is not None:
-            self.oidc.handle = self.try_handle
         if self.server_info is not None:
             self.server_info.handle = self.try_handle
 
@@ -91,8 +87,6 @@ class HttpApiApplication:
         if self.server_info is not None and await self.server_info.try_handle(scope, receive, send):
             return True
         if self.session is not None and await self.session.try_handle(scope, receive, send):
-            return True
-        if self.oidc is not None and await self.oidc.try_handle(scope, receive, send):
             return True
         if await self.oauth.try_handle(scope, receive, send):
             return True
@@ -111,7 +105,7 @@ class HttpApiApplication:
             return True
         if await self.messages.try_handle(scope, receive, send):
             return True
-        if await self.hands_control_routes.try_handle(scope, receive, send):
+        if await self.client_routes.try_handle(scope, receive, send):
             return True
         if await self.module_routes.try_handle(scope, receive, send):
             return True
@@ -142,14 +136,14 @@ def build_http_api(channels: Any, authenticate: BearerAuthenticator) -> HttpApiA
     human = CredentialKindAuthenticator(
         authenticate, denied=frozenset({"bootstrap", "client", "oauth_mcp"}),
     )
-    hands_control = CredentialKindAuthenticator(
+    client = CredentialKindAuthenticator(
         authenticate, denied=frozenset({"bootstrap", "oauth_mcp"}),
     )
     return HttpApiApplication(
         module_queries=build_module_query_api(channels, human),
         module_routes=build_module_route_api(channels, human),
-        hands_control_routes=ModuleRouteHttpApplication(
-            hands_control, channels, HANDS_CONTROL_ROUTES,
+        client_routes=ModuleRouteHttpApplication(
+            client, channels, CLIENT_ROUTES,
         ),
         account=AccountHttpApplication(
             authenticate, channels.account_api,
@@ -192,7 +186,6 @@ def build_http_api(channels: Any, authenticate: BearerAuthenticator) -> HttpApiA
             session_secret=channels.account_session_secret,
             session_ttl=channels.account_session_ttl,
         ),
-        oidc=build_oidc_application(authenticate),
         server_info=ServerInfoHttpApplication(human),
     )
 

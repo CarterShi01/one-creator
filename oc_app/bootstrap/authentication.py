@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import importlib
-import hmac
 import json
 import os
 from typing import Any
@@ -42,29 +41,6 @@ class EnvironmentTokenVerifier(TokenVerifier):
                 claims=dict(value.get("claims") or {}),
             )
         return None
-
-
-class AutomationTeamTokenVerifier(TokenVerifier):
-    """Verify the installer-owned, read-only Automation Team workload token.
-
-    The token is not a second Account or a user-facing credential.  It is a
-    per-Instance workload secret shared only by OC App and the product-owned
-    automation worker.  Its principal has no domain permissions and its
-    Contexture selection is capped at the managed Team subtree.
-    """
-
-    async def verify(self, token: str):
-        expected = os.environ.get("OC_AUTOMATION_TEAM_TOKEN", "")
-        if not expected or not hmac.compare_digest(str(token), expected):
-            return None
-        return Principal(
-            subject="automation://prefect",
-            claims={
-                "credential_kind": "internal_service",
-                "service": "automation-team-read",
-                "contexture_select": ["team"],
-            },
-        )
 
 
 def configured_auth(*, issuer: str, resource: str, storage_catalog=None,
@@ -131,5 +107,5 @@ def configured_auth(*, issuer: str, resource: str, storage_catalog=None,
 
 
 __all__ = [
-    "AutomationTeamTokenVerifier", "EnvironmentTokenVerifier", "configured_auth",
+    "EnvironmentTokenVerifier", "configured_auth",
 ]

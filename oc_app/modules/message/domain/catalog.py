@@ -14,6 +14,10 @@ class MessageDefinition:
 
 
 MESSAGE_TYPES: dict[str, MessageDefinition] = {
+    # ``automation.prefect`` was retired with Prefect on 2026-11-10; nothing
+    # publishes these four types any more. They stay so stored Messages and the
+    # legacy-inbox migration report still validate. Work leases use
+    # ``work.dispatch``.
     "automation.hitl.waiting": MessageDefinition(
         "automation.prefect", "action_required", "urgent", "source",
     ),

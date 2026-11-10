@@ -20,7 +20,7 @@ from oc_app.http_api.application import path_owner
 from oc_app.http_api.public_surface import (
     DIRECT_ONLY_CLIENT_PATHS, NON_ROUTE_PUBLIC_PATHS, PublicPath, public_surface,
 )
-from oc_app.http_api.routes import HANDS_CONTROL_ROUTES, HUMAN_ROUTES
+from oc_app.http_api.routes import CLIENT_ROUTES, HUMAN_ROUTES
 
 
 REPO = Path(__file__).resolve().parents[2]
@@ -70,8 +70,8 @@ def _client_calls_are_declared() -> None:
 
 
 def _entries_have_handlers() -> None:
-    routed = {route.path for route in (*HUMAN_ROUTES, *HANDS_CONTROL_ROUTES)}
-    for route in (*HUMAN_ROUTES, *HANDS_CONTROL_ROUTES):
+    routed = {route.path for route in (*HUMAN_ROUTES, *CLIENT_ROUTES)}
+    for route in (*HUMAN_ROUTES, *CLIENT_ROUTES):
         assert not route.public or route.path in routed
     for entry in NON_ROUTE_PUBLIC_PATHS:
         if entry.path == "/mcp":

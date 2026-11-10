@@ -21,8 +21,8 @@ class CopilotOperator(Profile):
         super().__init__(
             name="copilot-operator",
             description=(
-                "Copilot 自动执行员:在 Copilot 运行时领取已通过 Project Policy 准入的 Task，"
-                "在指定工作区内执行，需要判断或授权时通过 Omnigent 原生 HITL 交还人工。"
+                "Copilot 自动执行员:在 Copilot 运行时经租约领取并执行 Task，"
+                "在指定工作区内执行，需要判断或授权时经 ask-human 交还人工。"
             ),
             instructions=bodies.profile("copilot-operator"),
         )

@@ -87,13 +87,20 @@ class HandManagement(Role):
     def __init__(self) -> None:
         super().__init__(
             name="hand-management",
-            description="Expose the Hand abstraction while separating identity, reference joins, and live execution custody.",
+            description="Expose the Hand abstraction while keeping Agent Sessions with the Agents.",
             instructions=(
                 "Account and Team own identity, profiles, authorization and participation. "
-                "The Hands facade exposes execution resources and keeps only stable business "
-                "reference joins. Open hands-control when concrete Session custody matters."
+                "An Agent connects to OC over MCP and takes Tasks under a Work lease. OC holds "
+                "no Agent Session, Host or execution custody, and reaches an Agent only through "
+                "durable Messages delivered by notification adapters."
             ),
-            children=[HandsControl()],
+            tools=[StructuralFact(
+                name="agent-pull",
+                description=(
+                    "Agents claim Tasks over MCP; OC keeps leases, progress and questions, "
+                    "never the Agent's Session, terminal, files or transcript."
+                ),
+            )],
         )
 
 
@@ -106,13 +113,14 @@ class TaskAuthority(Role):
                 "OC Work (<project>/_work) is authoritative for Task content, lifecycle "
                 "and the single business dependency DAG. OC validates Project access, "
                 "edge existence, acyclicity and CAS revision, and derives Ready from "
-                "completed dependencies. It stores no shadow Task, claim, lease or "
-                "execution state."
+                "completed dependencies. Work also holds the one exclusive execution "
+                "lease per Task, so only its holder may complete an automatic Task."
             ),
             tools=[StructuralFact(
                 name="authority-oc-work",
                 description=(
-                    "OC Work owns Project Task content, lifecycle and dependency DAG in the Object DB."
+                    "OC Work owns Project Task content, lifecycle, dependency DAG and "
+                    "execution leases in the Object DB."
                 ),
             )],
         )
@@ -122,38 +130,19 @@ class TaskAutomation(Role):
     def __init__(self) -> None:
         super().__init__(
             name="task-automation",
-            description="Own one automatic Task turn without creating a second business lifecycle.",
+            description="Run automatic Tasks through Agents that claim them, with no scheduler in OC.",
             instructions=(
-                "Prefect owns Flow Run scheduling, concurrency, retry and durable pause for "
-                "one automatic Task turn. OC persists only Task, Flow Run and Session "
-                "reference joins; a Flow Run never owns the business DAG or proves Task "
-                "completion. HITL is reflected as a blocked Task plus a paused attempt."
+                "OC runs no scheduler, flow engine or Agent Session. A ready automatic Task "
+                "is offered to Agents; one claims it and holds a lease that it renews by "
+                "reporting progress. An unrenewed lease expires and the Task is offered "
+                "again; a question parks the lease until a person answers. Automations "
+                "that live on Agents are recorded by OC and never triggered by it."
             ),
             tools=[StructuralFact(
-                name="provider-prefect",
+                name="lease-dispatch",
                 description=(
-                    "Prefect owns one-Task Flow Run attempts, retries, waits and checkpoints."
-                ),
-            )],
-        )
-
-
-class HandsControl(Role):
-    def __init__(self) -> None:
-        super().__init__(
-            name="hands-control",
-            description="Own the execution-resource facade and Task-to-Session reference seam.",
-            instructions=(
-                "Hands exposes Agent, Host, Harness and Session lifecycle under the OC grant. "
-                "Task Session bindings contain references only: Omnigent retains live Session, "
-                "workspace, terminal, transcript, files, usage and control state. Business "
-                "Task ordering and completion remain in the Work domain."
-            ),
-            tools=[StructuralFact(
-                name="provider-omnigent",
-                description=(
-                    "Omnigent owns physical Host/Harness/Session readiness and the live "
-                    "workspace, terminal, transcript, files, usage, and control plane."
+                    "Work offers ready automatic Tasks, hands one exclusive lease per Task "
+                    "and completes the Task only through the holder's evidence-gated submit."
                 ),
             )],
         )
@@ -163,12 +152,12 @@ class WorkLifecycle(Role):
     def __init__(self) -> None:
         super().__init__(
             name="work-lifecycle",
-            description="Separate business Task/DAG authority from one-turn automation custody.",
+            description="Separate business Task/DAG authority from how automatic Tasks reach Agents.",
             instructions=(
                 "Open task-authority for Task truth and dependency readiness. Open "
-                "task-automation for scheduling, retry and durable pause. Session custody "
-                "stays under hand-management/hands-control; the seams share stable refs, "
-                "not copied state machines."
+                "task-automation for how automatic Tasks reach Agents through leases. "
+                "Agents keep their own Sessions; the seams share stable refs, not "
+                "copied state machines."
             ),
             children=[TaskAuthority(), TaskAutomation()],
         )

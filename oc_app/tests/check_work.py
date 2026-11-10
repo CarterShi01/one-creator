@@ -209,7 +209,7 @@ def check(store=None) -> None:
     try:
         app.move_task("demo", second_id, "done")
     except PermissionError as error:
-        assert "evidence check" in str(error)
+        assert "submit-task" in str(error)
     else:
         raise AssertionError("a user bypassed automatic completion evidence")
     store.move_task("demo", second_id, status="done", expected_revision=None)

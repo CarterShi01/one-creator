@@ -91,52 +91,36 @@ class API:
         self.calls.append(("set_workspace", arguments))
         return {"created": True, "workspace": {"project": arguments["project"]}}
 
-    def set_project_policy(self, **arguments):
-        self.calls.append(("set_project_policy", arguments))
-        return {"created": True, "policy": {"project": arguments["project"]}}
-
-    def runtime_center(self, session_limit: int = 200):
-        if self.parallel_barrier is not None:
-            self.parallel_barrier.wait(timeout=2)
-        arguments = {"session_limit": session_limit}
-        self.calls.append(("runtime_center", arguments))
-        return {"schema_version": "oc.runtime-center/3", "partial": False}
-
-    def start_project_session(self, project: str, workspace_ref: str,
-                              provider_agent_ref: str, idempotency_key: str):
-        arguments = {
-            "project": project,
-            "workspace_ref": workspace_ref,
-            "provider_agent_ref": provider_agent_ref,
-            "idempotency_key": idempotency_key,
-        }
-        self.calls.append(("start_project_session", arguments))
-        return {"schema_version": "oc.project-session-start/1",
-                "session": {"ref": "project-session-1"}}
-
-    def revoke_project_workspace(self, project: str, workspace_ref: str,
-                                 expected_revision: int, reason: str):
+    def revoke_workspace(self, project: str, workspace_ref: str,
+                         expected_revision: int, reason: str):
         arguments = {
             "project": project, "workspace_ref": workspace_ref,
             "expected_revision": expected_revision, "reason": reason,
         }
-        self.calls.append(("revoke_project_workspace", arguments))
-        return {"changed": True, "automation_disabled": True}
+        self.calls.append(("revoke_workspace", arguments))
+        return {"changed": True}
 
-    def task_execution(self, project: str, task_id: str, limit: int = 100):
+    def task_lease(self, project: str, task_id: str, limit: int = 100):
         if self.parallel_barrier is not None:
             self.parallel_barrier.wait(timeout=2)
-        self.calls.append(("task_execution", {"project": project, "task_id": task_id, "limit": limit}))
-        return {"schema_version": "oc.task-execution/2", "task": {"id": task_id}}
+        self.calls.append(("task_lease", {"project": project, "task_id": task_id, "limit": limit}))
+        return {"project": project, "task_id": task_id, "lease": None, "timeline": []}
 
-    def create_manual(self, project: str, task_id: str, idempotency_key: str,
-                      provider_agent_ref: str, dispatch_initial: bool = False):
-        arguments = {"project": project, "task_id": task_id,
-                     "idempotency_key": idempotency_key,
-                     "provider_agent_ref": provider_agent_ref,
-                     "dispatch_initial": dispatch_initial}
-        self.calls.append(("create_manual", arguments))
-        return {"binding": {"binding_id": "tsb_00000000000000000000000000000001"}}
+    def dispatch_status(self, project: str | None = None):
+        if self.parallel_barrier is not None:
+            self.parallel_barrier.wait(timeout=2)
+        self.calls.append(("dispatch_status", {"project": project}))
+        return {"paused": False, "projects": [], "held": [], "agents": []}
+
+    def control_task(self, project: str, task_id: str, action: str, note: str = "",
+                     expected_control_revision: int | None = None):
+        self.calls.append(("control_task", {"project": project, "task_id": task_id,
+                                            "action": action, "note": note}))
+        return {"ok": True, "lease": {"state": "revoked" if action == "stop" else "active"}}
+
+    def set_dispatch_pause(self, paused: bool, project: str | None = None, note: str = ""):
+        self.calls.append(("set_dispatch_pause", {"paused": paused, "project": project}))
+        return {"ok": True, "control": {"paused": paused}}
 
     def activate(self, binding_id: str, expected_revision: int | None = None):
         self.calls.append(("activate", {"binding_id": binding_id,
@@ -232,10 +216,8 @@ async def check() -> None:
     channels = SimpleNamespace(
         work_api=api, storage_health_api=api, schedule_api=api, audit_api=api,
         team_ops_api=api,
-        infrastructure_api=api, operations_api=api, automation_control_api=api,
-        project_workspace_api=api,
-        runtime_center_api=api,
-        task_execution_api=api, task_sessions_api=api, automation_api=api,
+        infrastructure_api=api, operations_api=api,
+        project_workspace_api=api, work_lease_api=api,
         project_api=api,
         external_tools_api=api,
         resident_api=api,
@@ -286,47 +268,25 @@ async def check() -> None:
     assert await request(app, "GET", "/v1/system/external-tools") == (
         200, {"schema": "oc.external-tools/1", "count": 0, "external_tools": []},
     )
-    runners = await request(app, "GET", "/v1/automation/runners")
-    assert runners == (200, {"count": 1, "runners": [{"runner_ref": "beijing-pi"}]})
-    assert api.calls[-1] == ("list_runners", {})
-    created_runner = await request(app, "POST", "/v1/automation/runners", body={
-        "runner_ref": "beijing-pi", "name": "Beijing Pi",
-        "machine_ref": "machine://beijing", "hand": "pi",
-        "agent_ref": "agent://pi", "status": "disabled",
-    })
-    assert created_runner[0] == 201 and created_runner[1]["created"] is True
-    policy = await request(app, "POST", "/v1/automation/project", body={
-        "project": "demo", "enabled": True, "max_concurrency": 2,
-    })
-    assert policy[0] == 200 and policy[1]["policy"]["project"] == "demo"
     workspace = await request(app, "POST", "/v1/project-workspace", body={
         "project": "demo", "machine_ref": "machine://beijing", "workspace": "/srv/demo",
     })
     assert workspace[0] == 200 and workspace[1]["workspace"]["project"] == "demo"
-    runtime = await request(app, "GET", "/v1/runtime-center?session_limit=25")
-    assert runtime == (200, {"schema_version": "oc.runtime-center/3", "partial": False})
-    assert api.calls[-1] == ("runtime_center", {"session_limit": 25})
-    project_session = await request(app, "POST", "/v1/runtime-session/start", body={
-        "project": "demo", "workspace_ref": "workspace://demo",
-        "provider_agent_ref": "pi",
-        "idempotency_key": "founder-start-1",
-    })
-    assert project_session[0] == 201
-    assert project_session[1]["session"]["ref"] == "project-session-1"
-    assert api.calls[-1] == ("start_project_session", {
-        "project": "demo", "workspace_ref": "workspace://demo",
-        "provider_agent_ref": "pi",
-        "idempotency_key": "founder-start-1",
-    })
-    revoked = await request(app, "POST", "/v1/runtime-workspace/revoke", body={
+    revoked = await request(app, "POST", "/v1/project-workspace/revoke", body={
         "project": "demo", "workspace_ref": "workspace://demo",
         "expected_revision": 2, "reason": "machine retired",
     })
-    assert revoked == (200, {"changed": True, "automation_disabled": True})
-    assert api.calls[-1] == ("revoke_project_workspace", {
+    assert revoked == (200, {"changed": True})
+    assert api.calls[-1] == ("revoke_workspace", {
         "project": "demo", "workspace_ref": "workspace://demo",
         "expected_revision": 2, "reason": "machine retired",
     })
+    stopped = await request(app, "POST", "/v1/work/lease/control", body={
+        "project": "demo", "task_id": "41", "action": "stop", "note": "wrong approach",
+    })
+    assert stopped == (200, {"ok": True, "lease": {"state": "revoked"}})
+    paused = await request(app, "POST", "/v1/work/dispatch/pause", body={"paused": True})
+    assert paused[1]["control"]["paused"] is True
     overview = await request(
         app, "GET", "/v1/reconciliation/overview?agent_ref=codex&limit=25",
     )
@@ -335,7 +295,7 @@ async def check() -> None:
         "overview", {"agent_ref": "codex", "limit": 25},
     )
     preview = await request(app, "POST", "/v1/reconciliation/request", body={
-        "selector": {"kind": "session", "session_ref": "session-1"},
+        "selector": {"kind": "upload"},
         "scope": {"coverage": "uncovered"},
         "target_policy": {"project_ref": "project://demo"},
         "idempotency_key": "http-request-1",
@@ -349,26 +309,15 @@ async def check() -> None:
         },
     )
     assert decided_reconciliation[1]["state"] == "finalized"
-    execution = await request(app, "GET", "/v1/work/task-execution?project=demo&task_id=41")
-    assert execution[1]["task"]["id"] == "41"
+    lease = await request(app, "GET", "/v1/work/lease?project=demo&task_id=41")
+    assert lease[1]["task_id"] == "41"
     api.parallel_barrier = threading.Barrier(2)
-    parallel_runtime, parallel_execution = await asyncio.gather(
-        request(app, "GET", "/v1/runtime-center?session_limit=25"),
-        request(app, "GET", "/v1/work/task-execution?project=demo&task_id=41"),
+    parallel_dispatch, parallel_lease = await asyncio.gather(
+        request(app, "GET", "/v1/work/dispatch"),
+        request(app, "GET", "/v1/work/lease?project=demo&task_id=41"),
     )
     api.parallel_barrier = None
-    assert parallel_runtime[0] == 200 and parallel_execution[0] == 200
-    manual = await request(app, "POST", "/v1/hands/task-sessions/start", body={
-        "project": "demo", "task_id": "41", "idempotency_key": "manual-request-1",
-        "provider_agent_ref": "pi", "dispatch_initial": False,
-    })
-    assert manual[0] == 201
-    assert api.calls[-1][0] == "create_manual" and api.calls[-1][1]["dispatch_initial"] is False
-    activated = await request(app, "POST", "/v1/hands/task-sessions/activate", body={
-        "binding_id": "tsb_00000000000000000000000000000001",
-        "expected_revision": 1,
-    })
-    assert activated[1]["binding"]["collaboration_state"] == "active"
+    assert parallel_dispatch[0] == 200 and parallel_lease[0] == 200
     promotions = await request(
         app, "GET", "/v1/project-knowledge/promotions?project=demo&state=pending",
     )

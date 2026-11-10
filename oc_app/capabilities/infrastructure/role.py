@@ -44,8 +44,8 @@ class InfrastructureRole(Role):
     def __init__(self):
         super().__init__(
             name="infrastructure",
-            description="Read Machine identity, platform, trust and recovery; live Hosts are hands.",
-            instructions="Machine identity is declared by Substrate; live Hand Host state remains in Hands.",
+            description="Read Machine identity, platform, trust and recovery declarations.",
+            instructions="Machine identity is declared by Substrate; OC tracks no live Host or Agent Session.",
             children=[Machines()],
         )
 

@@ -92,9 +92,8 @@ class TrustedHttpContexts:
 # These channels reach Team directly or through Project Type/assignment ports.
 # Public binding receipts remain on their existing bootstrap contract.
 _CATALOG_CHANNELS = frozenset({
-    "team_api", "team_ops_api", "project_api", "work_api",
-    "automation_control_api", "runtime_center_api", "reconciliation_api",
-    "task_sessions_api", "task_execution_api",
+    "team_api", "team_ops_api", "project_api", "work_api", "work_lease_api",
+    "reconciliation_api",
 })
 _QUERY_PATHS = frozenset({
     "/v1/team/roster", "/v1/team/resources", "/v1/team/tree",
@@ -162,7 +161,7 @@ class ManagedHttpApiApplication(HttpApiApplication):
         return any(
             route.method == method and route.path == path and not route.public
             and route.channel in _CATALOG_CHANNELS
-            for routes in (self.module_routes.routes, self.hands_control_routes.routes)
+            for routes in (self.module_routes.routes, self.client_routes.routes)
             for route in routes
         )
 

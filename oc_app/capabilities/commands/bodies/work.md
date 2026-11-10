@@ -29,8 +29,8 @@ OC Work 是 Task、状态和依赖关系的唯一事实源。每个 Project 固�
 - `new <目标>`：起草一个 Task；写入前展示 title、description、依赖、assignee 与 execution 配置。
 - `graph [task-id]`：查看完整 DAG 或某个连通子图。
 - `ready`：列出所有依赖已完成的 Task。
-- `<task-id>`：读取 Task；需要时查看 `task-attempts`，其中只保存 Prefect flow run 与 Omnigent Session 引用。
+- `<task-id>`：读取 Task；需要时查看 `task-lease`，它给出每次尝试的持有者、进展时间线与问答。
 
 状态只使用 `backlog / ready / running / blocked / done / archived`。修改时尽量携带 `expected_revision`。
 
-自动执行 Task 使用 `execution_mode=automatic` 并指定 Team Profile `assignee`；Task 只固化 Profile 对应的 Hand，不保存机器、Runner 或 Agent。Project 的已确认 Workspace 决定机器，该机器上同 Hand 的唯一 enabled Runner 提供 Agent，Prefect 负责耐久编排，Hands 只负责 Task↔Session 关系。Runner 是可用资源记录，不是另一套常驻 consumer。
+自动执行 Task 使用 `execution_mode=automatic` 并指定 Team Profile `assignee`；Task 只固化 Profile 对应的 Hand，不保存机器或 Agent。依赖满足后，Task 由服务该 Project、种类相符的 Agent 经 `work/claim` 领取并持租约执行，只有持有者能凭证据提交完成。OC 不调度、不启动任何 Agent，也不保存 Agent 的会话。

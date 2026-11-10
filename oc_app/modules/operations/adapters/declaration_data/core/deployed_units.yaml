@@ -114,17 +114,6 @@ deployed_units:
     recovery: { how: "宿主 nginx + certbot;cp ops/host/nginx/*.conf 模板(见 remote-access runbook)", data: "证书在宿主" }
 
   # ── L1 常驻栈(compose)──────────────────────────────────────────────────────
-  - name: oc-work-automation
-    owner_ref: automation
-    layer: compose
-    area: execution
-    category: mechanism
-    domain: scheduling
-    declared_in: automation/runtime/compose.yaml
-    critical: false
-    doctor: { check: "path:automation/prefect_flows.py" }
-    recovery: { how: "启动 work-v1 profile；检查 Kanboard、Prefect 与 Omnigent 健康", data: "Prefect 保存 Flow Run；OC 只保存 Task/Flow/Session 引用" }
-    presence: "work-v1 profile；扫描 automatic Ready Task 并唤起 Omnigent Hand"
   - name: oc-app
     owner_ref: operations/deployment
     layer: compose

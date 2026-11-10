@@ -9,10 +9,8 @@ import tempfile
 import unittest
 from unittest import mock
 
-from contexture import Principal
 from distribution.bundle.service import ReleaseCatalog
 from distribution.bundle.setup import setup_contract
-from oc_app.http_api.account import AccountHttpApplication
 from oc_app.http_api.application import path_owner
 from oc_app.http_api.distribution import DistributionHttpApplication
 from oc_app.http_api.public_surface import public_surface
@@ -46,7 +44,6 @@ class SetupEntryTests(unittest.TestCase):
         self.assertEqual(path_owner("/api/setup"), "distribution")
         entries = {entry.path: entry.auth for entry in public_surface()}
         self.assertEqual(entries["/api/setup"], "anonymous")
-        self.assertEqual(entries["/v1/account/enrollment-metadata"], "bearer")
 
     def test_available_release_requires_verified_current_client_module(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -74,31 +71,6 @@ class SetupEntryTests(unittest.TestCase):
             self.assertNotIn("--managed", value["platforms"][0]["enrollment_command"])
             (root / "client.tar.gz").write_bytes(b"changed")
             self.assertEqual(setup_contract("https://my-oc.example", "", catalog)["software"]["state"], "unavailable")
-
-    def test_current_client_metadata_does_not_accept_another_machine_or_human_session(self):
-        principal = Principal(subject="owner", scopes=frozenset({"client:manage"}),
-                              claims={"credential_kind": "client", "hand": "device-one"})
-        async def authenticate(_request):
-            return principal
-        api = mock.Mock()
-        api.get_account.return_value = {"status": "active", "effective_permissions": []}
-        api.list_credentials.return_value = [
-            {"kind": "client", "label": "other", "machine_ref": "machine://other", "revoked": False},
-            {"kind": "client", "label": "device-one", "machine_ref": "machine://one", "revoked": False},
-        ]
-        application = AccountHttpApplication(authenticate, api)
-        with mock.patch.dict(os.environ, {"OC_RUNTIME_PUBLIC_URL": "https://execution.example/runtime"}):
-            status, body = asyncio.run(request(application, "/v1/account/enrollment-metadata"))
-        self.assertEqual(status, 200)
-        self.assertEqual(body["identity"], {"principal_ref": "principal://owner", "machine_ref": "machine://one", "admitted": True})
-        self.assertEqual(body["provider"]["server_url"], "https://execution.example/runtime")
-        principal = Principal(subject="owner", scopes=frozenset(), claims={"credential_kind": "account_session"})
-        status, _ = asyncio.run(request(application, "/v1/account/enrollment-metadata"))
-        self.assertEqual(status, 403)
-        principal = Principal(subject="owner", scopes=frozenset({"client:manage"}),
-                              claims={"credential_kind": "client", "hand": "missing"})
-        status, _ = asyncio.run(request(application, "/v1/account/enrollment-metadata"))
-        self.assertEqual(status, 409)
 
 
 if __name__ == "__main__":
