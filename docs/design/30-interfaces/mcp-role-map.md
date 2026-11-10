@@ -11,8 +11,8 @@ owns: [mcp-role-map]
 # 双 MCP Role 图谱
 
 术语索引：[Task DAG](../glossary.md#task-dag)、[Root Task](../glossary.md#root-task)、[Contexture](../glossary.md#contexture)、[Role](../glossary.md#role)、
-[Hand](../glossary.md#hand)、[Host](../glossary.md#host)、
-[Substrate](../glossary.md#substrate)、[Runtime Provider](../glossary.md#runtime-provider)、
+[Hand](../glossary.md#hand)、[Task Lease](../glossary.md#task-lease)、
+[Wake Level](../glossary.md#wake-level)、[Substrate](../glossary.md#substrate)、
 [authority](../glossary.md#authority)、[principal](../glossary.md#principal)。
 
 > 本页由 `tools/architecture/generate_mcp_role_map.py` 从当前 Contexture 声明确定性生成。
@@ -22,8 +22,8 @@ owns: [mcp-role-map]
 
 | MCP | Endpoint | 执行边界 | Gateway tools | Prompts | Role / Skill / Tool |
 |---|---|---|---|---|---|
-| Runtime MCP | `:8932 /mcp` | `runtime` | `contexture_discover`, `contexture_inspect`, `contexture_open`, `contexture_invoke_read_only`, `contexture_invoke` | `do`, `next`, `ask`, `result`, `learn`, `adopt`, `oc`, `work`, `project`, `team`, `goto` | 77 / 65 / 306 |
-| Architecture MCP | `:8933 /architecture/mcp` | `disclosure-only` | `contexture_discover`, `contexture_inspect`, `contexture_open` | `brain`, `goto` | 19 / 1 / 5 |
+| Runtime MCP | `:8932 /mcp` | `runtime` | `contexture_discover`, `contexture_inspect`, `contexture_open`, `contexture_invoke_read_only`, `contexture_invoke` | `do`, `next`, `ask`, `result`, `learn`, `adopt`, `oc`, `work`, `project`, `team`, `goto` | 76 / 63 / 288 |
+| Architecture MCP | `:8933 /architecture/mcp` | `disclosure-only` | `contexture_discover`, `contexture_inspect`, `contexture_open` | `brain`, `goto` | 18 / 1 / 5 |
 
 ## 2. Runtime MCP
 
@@ -98,11 +98,10 @@ owns: [mcp-role-map]
 ├── `account` — Manage accounts, admission, permissions and session revocation.
 ├── `resident` — Manage unattended work and external service connections supplied by persistent Agent providers; not Code Agent Sessions, Machines, or Team tools.
 │   ├── `resident/providers` — Inspect persistent Agent provider bindings, capability offers, and observed readiness.
-│   ├── `resident/automations` — Manage unattended work definitions and inspect their provider executions.
-│   │   ├── `resident/automations/definitions` — Read and change unattended work intent, triggers, context, and output policy.
-│   │   └── `resident/automations/runs` — Start and diagnose concrete executions of Resident Automation Definitions.
+│   ├── `resident/automations` — Records of automations that Agents run on their own platforms.
+│   │   ├── `resident/automations/definitions` — Read and report the automations Agents run on their own platforms.
+│   │   └── `resident/automations/runs` — Read and report the runs of automations Agents run themselves.
 │   └── `resident/connections` — Inspect external channels, data sources, and applications reachable through Resident providers.
-├── `schedule` — Manage scheduled work and provider jobs.
 ├── `audit` — Maintain metadata-only change receipts.
 └── `oc` — OC 的命令入口：新建/绑定项目、规划任务、接入本机等完整流程。
 ```
@@ -179,11 +178,10 @@ owns: [mcp-role-map]
 | `account` | Manage accounts, admission, permissions and session revocation. | 0 | 0 | 10 |
 | `resident` | Manage unattended work and external service connections supplied by persistent Agent providers; not Code Agent Sessions, Machines, or Team tools. | 3 | 0 | 1 |
 | `resident/providers` | Inspect persistent Agent provider bindings, capability offers, and observed readiness. | 0 | 1 | 3 |
-| `resident/automations` | Manage unattended work definitions and inspect their provider executions. | 2 | 0 | 0 |
-| `resident/automations/definitions` | Read and change unattended work intent, triggers, context, and output policy. | 0 | 2 | 9 |
-| `resident/automations/runs` | Start and diagnose concrete executions of Resident Automation Definitions. | 0 | 1 | 5 |
+| `resident/automations` | Records of automations that Agents run on their own platforms. | 2 | 0 | 0 |
+| `resident/automations/definitions` | Read and report the automations Agents run on their own platforms. | 0 | 1 | 3 |
+| `resident/automations/runs` | Read and report the runs of automations Agents run themselves. | 0 | 0 | 4 |
 | `resident/connections` | Inspect external channels, data sources, and applications reachable through Resident providers. | 0 | 1 | 3 |
-| `schedule` | Manage scheduled work and provider jobs. | 0 | 0 | 11 |
 | `audit` | Maintain metadata-only change receipts. | 0 | 0 | 1 |
 | `oc` | OC 的命令入口：新建/绑定项目、规划任务、接入本机等完整流程。 | 0 | 10 | 0 |
 
@@ -207,7 +205,6 @@ owns: [mcp-role-map]
     ├── `one-creator-business/infrastructure` — Own machine identity and assurance exposed to OC business policy.
     ├── `one-creator-business/team` — Own Profiles, Hands, Skills, roster composition, and declaration decisions.
     ├── `one-creator-business/account` — Own platform accounts, session epoch, and admission credentials.
-    ├── `one-creator-business/schedule` — Own scheduled-work semantics, authorization, and provider-job ownership.
     └── `one-creator-business/audit` — Own metadata-only, owner-scoped change receipts.
 ```
 
@@ -222,7 +219,7 @@ owns: [mcp-role-map]
 | `one-creator-system/resident-capabilities` | Describe the provider-neutral boundary for persistent Agent capabilities. | 0 | 0 | 2 |
 | `one-creator-system/knowledge-context` | Own durable Project Resources. | 0 | 0 | 0 |
 | `one-creator-system/deployment-boundaries` | Explain declared deployed units without turning them into product owners. | 0 | 0 | 0 |
-| `one-creator-business` | Read OC App through its real business-domain ownership boundaries. | 9 | 0 | 0 |
+| `one-creator-business` | Read OC App through its real business-domain ownership boundaries. | 8 | 0 | 0 |
 | `one-creator-business/project` | Own the nested Project tree, inert Tags, lifecycle, access, and Project Resources. | 0 | 0 | 0 |
 | `one-creator-business/project-intent` | Own the typed normative intent graph inside a Project. | 0 | 0 | 0 |
 | `one-creator-business/reconciliation` | Reconcile evidence that Agents or people upload into reviewable OC owner plans. | 0 | 0 | 0 |
@@ -230,7 +227,6 @@ owns: [mcp-role-map]
 | `one-creator-business/infrastructure` | Own machine identity and assurance exposed to OC business policy. | 0 | 0 | 0 |
 | `one-creator-business/team` | Own Profiles, Hands, Skills, roster composition, and declaration decisions. | 0 | 0 | 0 |
 | `one-creator-business/account` | Own platform accounts, session epoch, and admission credentials. | 0 | 0 | 0 |
-| `one-creator-business/schedule` | Own scheduled-work semantics, authorization, and provider-job ownership. | 0 | 0 | 0 |
 | `one-creator-business/audit` | Own metadata-only, owner-scoped change receipts. | 0 | 0 | 0 |
 
 ## 使用方式

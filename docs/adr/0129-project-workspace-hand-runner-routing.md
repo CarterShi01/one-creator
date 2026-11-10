@@ -1,14 +1,21 @@
 ---
 id: "0129"
 title: "自动 Task 按 ProjectWorkspace 与 Hand 匹配 Automation Runner"
-status: accepted
+status: superseded
 date: 2026-08-31
 deciders: [founder]
 tags: [project, team, task, automation, runner, omnigent]
 decision: "Task 只冻结 Team Profile 与 Hand；ProjectWorkspace 唯一决定 Machine/workspace；Automation Runner 表达某 Machine 上已启用的 Hand→Omnigent Agent 能力；中心 Worker 仅按三者精确交集派发，不再让 Task、selector、Lane 或 Project Policy 选择机器。"
 supersedes: ["0128"]
 depends_on: ["0126"]
+superseded_by: "0154"
 ---
+
+<!-- ADR-STATUS-BANNER:START (auto, gen-adr-index.py) -->
+> ⚠️ **历史决策,已被取代([0154](0154-agents-pull-work-under-a-lease-and-omnigent-exits.md))——不代表现行设计。** **现状真相在 `docs/design/`,别把本文当 live 约束**(ADR-0023:ADR 是按需查的档案,不是推理上下文;当时对、今天未必)。
+<!-- ADR-STATUS-BANNER:END -->
+
+> 2026-11-10 由 [ADR 0154](0154-agents-pull-work-under-a-lease-and-omnigent-exits.md) 取代：Omnigent 与 Prefect 已删除，自动 Task 由 Agent 经 MCP 持租约领取；OC 不运行自动化。
 
 # ADR 0129 · ProjectWorkspace × Hand × Runner
 

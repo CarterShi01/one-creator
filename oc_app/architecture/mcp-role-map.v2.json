@@ -1,5 +1,5 @@
 {
-  "content_digest": "sha256:217c8aa82f66041cde65811abdfce43f7520d66ce6b223bca011d315ed0dbc62",
+  "content_digest": "sha256:83fded187fb50aa9af1b9ef4432c544d026adc61407e24ea023143aeda729d18",
   "schema": "oc.mcp-role-map/2",
   "surfaces": [
     {
@@ -12,11 +12,11 @@
           "name": "one-creator",
           "view": "model"
         },
-        "content_digest": "sha256:7dac741364106d7a3e46d41dcb8b2ef96f33ded769590f5f0200fe8a07796e6d",
+        "content_digest": "sha256:fab0d04c3b2138904cb8436481a70e68ca5e6e3dfe93b9579915499034c8a35c",
         "counts": {
-          "role": 77,
-          "skill": 65,
-          "tool": 306
+          "role": 76,
+          "skill": 63,
+          "tool": 288
         },
         "nodes": [
           {
@@ -16504,7 +16504,7 @@
             "parent_ref": null,
             "plane": "model",
             "presentation": {
-              "description": "管理持久 Agent 提供的无人值守工作和外部服务连接。",
+              "description": "记录 Agent 自己运行的自动化和外部服务连接；OC 不运行、不触发。",
               "title": "常驻能力"
             },
             "ref": "resident",
@@ -16586,8 +16586,7 @@
           },
           {
             "dependents": [
-              "resident/providers/diagnose-provider",
-              "resident/automations/definitions/author-automation"
+              "resident/providers/diagnose-provider"
             ],
             "description": "List bound persistent Agent providers without private configuration.",
             "extensions": {},
@@ -16623,8 +16622,6 @@
           {
             "dependents": [
               "resident/providers/diagnose-provider",
-              "resident/automations/definitions/author-automation",
-              "resident/automations/runs/recover-automation-run",
               "resident/connections/diagnose-connection"
             ],
             "description": "Read one provider's declaration, offers, observation evidence, and freshness.",
@@ -16717,7 +16714,7 @@
           },
           {
             "dependents": [],
-            "description": "Manage unattended work definitions and inspect their provider executions.",
+            "description": "Records of automations that Agents run on their own platforms.",
             "extensions": {},
             "kind": "role",
             "members": [
@@ -16739,8 +16736,8 @@
             "presentation": null,
             "ref": "resident/automations",
             "role": {
-              "authored_instructions": "Open definitions to inspect or change what should run, its trigger, context, and output policy. Open runs to start or diagnose a concrete execution. A Definition is not a Run, and a Resident Run is not a Work Task Attempt. Provider outage must not be repaired by silently changing user intent or deleting the Definition.",
-              "effective_instructions": "Open definitions to inspect or change what should run, its trigger, context, and output policy. Open runs to start or diagnose a concrete execution. A Definition is not a Run, and a Resident Run is not a Work Task Attempt. Provider outage must not be repaired by silently changing user intent or deleting the Definition.",
+              "authored_instructions": "Automation does not belong to OC: Agents run their own scheduled tasks and report them here, and OC only keeps the record. Open definitions for what an automation does and its declared schedule; open runs for what it reported. A Definition is not a Run, and a Run is not a Work Task.",
+              "effective_instructions": "Automation does not belong to OC: Agents run their own scheduled tasks and report them here, and OC only keeps the record. Open definitions for what an automation does and its declared schedule; open runs for what it reported. A Definition is not a Run, and a Run is not a Work Task.",
               "post_process_ref": null,
               "pre_process_ref": null
             },
@@ -16750,18 +16747,13 @@
           },
           {
             "dependents": [],
-            "description": "Read and change unattended work intent, triggers, context, and output policy.",
+            "description": "Read and report the automations Agents run on their own platforms.",
             "extensions": {},
             "kind": "role",
             "members": [
               {
                 "kind": "skill",
-                "ref": "resident/automations/definitions/author-automation",
-                "slot": "skill"
-              },
-              {
-                "kind": "skill",
-                "ref": "resident/automations/definitions/change-automation",
+                "ref": "resident/automations/definitions/record-automation",
                 "slot": "skill"
               },
               {
@@ -16772,36 +16764,6 @@
               {
                 "kind": "tool",
                 "ref": "resident/automations/definitions/get",
-                "slot": "tool"
-              },
-              {
-                "kind": "tool",
-                "ref": "resident/automations/definitions/validate",
-                "slot": "tool"
-              },
-              {
-                "kind": "tool",
-                "ref": "resident/automations/definitions/create",
-                "slot": "tool"
-              },
-              {
-                "kind": "tool",
-                "ref": "resident/automations/definitions/update",
-                "slot": "tool"
-              },
-              {
-                "kind": "tool",
-                "ref": "resident/automations/definitions/pause",
-                "slot": "tool"
-              },
-              {
-                "kind": "tool",
-                "ref": "resident/automations/definitions/resume",
-                "slot": "tool"
-              },
-              {
-                "kind": "tool",
-                "ref": "resident/automations/definitions/delete",
                 "slot": "tool"
               },
               {
@@ -16817,8 +16779,8 @@
             "presentation": null,
             "ref": "resident/automations/definitions",
             "role": {
-              "authored_instructions": "List without instruction bodies, then get the exact automation_ref before a change. Validate the complete proposed Definition against the selected Provider before create or update. Preserve context_refs as OC refs instead of copying mutable OC data into the instruction. Check supported_actions and freshness, use the current revision when provided, obtain clear confirmation for delete or material schedule/output changes, and re-read after every receipt.",
-              "effective_instructions": "List without instruction bodies, then get the exact automation_ref before a change. Validate the complete proposed Definition against the selected Provider before create or update. Preserve context_refs as OC refs instead of copying mutable OC data into the instruction. Check supported_actions and freshness, use the current revision when provided, obtain clear confirmation for delete or material schedule/output changes, and re-read after every receipt.",
+              "authored_instructions": "These are records. The Agent that owns an automation creates, changes, and runs it on its own platform and reports its current Definition here; OC never creates, changes, pauses, or triggers it. List without instruction bodies, then get one automation_ref for detail.",
+              "effective_instructions": "These are records. The Agent that owns an automation creates, changes, and runs it on its own platform and reports its current Definition here; OC never creates, changes, pauses, or triggers it. List without instruction bodies, then get one automation_ref for detail.",
               "post_process_ref": null,
               "pre_process_ref": null
             },
@@ -16828,55 +16790,25 @@
           },
           {
             "dependents": [],
-            "description": "Turn an unattended-work request into a valid provider-bound Definition.",
+            "description": "Keep OC's record of an automation you run on your own platform current.",
             "extensions": {},
             "kind": "skill",
             "members": [],
-            "name": "author-automation",
+            "name": "record-automation",
             "ordinal": 0,
             "parent_ref": "resident/automations/definitions",
             "plane": "model",
             "presentation": null,
-            "ref": "resident/automations/definitions/author-automation",
+            "ref": "resident/automations/definitions/record-automation",
             "role": null,
             "skill": {
-              "authored_instructions": "1. Inspect candidate Providers and select only one with fresh evidence for every required capability. 2. Write a self-contained instruction, but keep changing OC facts as context_refs. 3. Make trigger timezone, output policy, and failure attention explicit. 4. Validate the complete proposal. 5. Show the material behavior and obtain confirmation before create. 6. Create once with an idempotency key and re-read the returned automation_ref. Never test authoring by creating a disposable live schedule.",
-              "effective_instructions": "1. Inspect candidate Providers and select only one with fresh evidence for every required capability. 2. Write a self-contained instruction, but keep changing OC facts as context_refs. 3. Make trigger timezone, output policy, and failure attention explicit. 4. Validate the complete proposal. 5. Show the material behavior and obtain confirmation before create. 6. Create once with an idempotency key and re-read the returned automation_ref. Never test authoring by creating a disposable live schedule."
+              "authored_instructions": "1. Create, change, pause, or delete the scheduled task on your own platform; OC never does this for you. 2. Report its current Definition with the next generation number, including its schedule as you declared it and what it does. 3. Re-read the record and confirm it matches what your platform now holds.",
+              "effective_instructions": "1. Create, change, pause, or delete the scheduled task on your own platform; OC never does this for you. 2. Report its current Definition with the next generation number, including its schedule as you declared it and what it does. 3. Re-read the record and confirm it matches what your platform now holds."
             },
             "tool": null,
             "uses": [
-              "resident/providers/list",
-              "resident/providers/get",
-              "resident/automations/definitions/validate",
-              "resident/automations/definitions/create",
+              "resident/automations/definitions/report",
               "resident/automations/definitions/get"
-            ]
-          },
-          {
-            "dependents": [],
-            "description": "Safely change, pause, resume, or delete an existing Automation Definition.",
-            "extensions": {},
-            "kind": "skill",
-            "members": [],
-            "name": "change-automation",
-            "ordinal": 1,
-            "parent_ref": "resident/automations/definitions",
-            "plane": "model",
-            "presentation": null,
-            "ref": "resident/automations/definitions/change-automation",
-            "role": null,
-            "skill": {
-              "authored_instructions": "1. Get the exact Definition and current revision. 2. Preserve fields the user did not ask to change and validate the complete resulting Definition. 3. Explain changes to trigger, instruction, context, output, Provider, or enabled state. 4. Obtain clear confirmation for delete or material behavioral changes. 5. Send one idempotent write with the expected revision. 6. Re-read the Definition and report convergence; a receipt alone is not convergence.",
-              "effective_instructions": "1. Get the exact Definition and current revision. 2. Preserve fields the user did not ask to change and validate the complete resulting Definition. 3. Explain changes to trigger, instruction, context, output, Provider, or enabled state. 4. Obtain clear confirmation for delete or material behavioral changes. 5. Send one idempotent write with the expected revision. 6. Re-read the Definition and report convergence; a receipt alone is not convergence."
-            },
-            "tool": null,
-            "uses": [
-              "resident/automations/definitions/get",
-              "resident/automations/definitions/validate",
-              "resident/automations/definitions/update",
-              "resident/automations/definitions/pause",
-              "resident/automations/definitions/resume",
-              "resident/automations/definitions/delete"
             ]
           },
           {
@@ -16886,7 +16818,7 @@
             "kind": "tool",
             "members": [],
             "name": "list",
-            "ordinal": 2,
+            "ordinal": 1,
             "parent_ref": "resident/automations/definitions",
             "plane": "model",
             "presentation": null,
@@ -16929,16 +16861,14 @@
           },
           {
             "dependents": [
-              "resident/automations/definitions/author-automation",
-              "resident/automations/definitions/change-automation",
-              "resident/automations/runs/recover-automation-run"
+              "resident/automations/definitions/record-automation"
             ],
             "description": "Read one Automation Definition, provider binding, revision, and supported actions.",
             "extensions": {},
             "kind": "tool",
             "members": [],
             "name": "get",
-            "ordinal": 3,
+            "ordinal": 2,
             "parent_ref": "resident/automations/definitions",
             "plane": "model",
             "presentation": null,
@@ -16964,282 +16894,14 @@
           },
           {
             "dependents": [
-              "resident/automations/definitions/author-automation",
-              "resident/automations/definitions/change-automation"
+              "resident/automations/definitions/record-automation"
             ],
-            "description": "Validate and normalize a complete Automation Definition proposal without writing.",
-            "extensions": {},
-            "kind": "tool",
-            "members": [],
-            "name": "validate",
-            "ordinal": 4,
-            "parent_ref": "resident/automations/definitions",
-            "plane": "model",
-            "presentation": null,
-            "ref": "resident/automations/definitions/validate",
-            "role": null,
-            "skill": null,
-            "tool": {
-              "execution_available": true,
-              "input_schema": {
-                "properties": {
-                  "proposal": {
-                    "additionalProperties": true,
-                    "type": "object"
-                  }
-                },
-                "required": [
-                  "proposal"
-                ],
-                "type": "object"
-              },
-              "read_only": true
-            },
-            "uses": []
-          },
-          {
-            "dependents": [
-              "resident/automations/definitions/author-automation"
-            ],
-            "description": "Create one validated unattended Automation Definition through a selected Provider.",
-            "extensions": {},
-            "kind": "tool",
-            "members": [],
-            "name": "create",
-            "ordinal": 5,
-            "parent_ref": "resident/automations/definitions",
-            "plane": "model",
-            "presentation": null,
-            "ref": "resident/automations/definitions/create",
-            "role": null,
-            "skill": null,
-            "tool": {
-              "execution_available": true,
-              "input_schema": {
-                "properties": {
-                  "context_refs": {
-                    "items": {
-                      "type": "string"
-                    },
-                    "type": "array"
-                  },
-                  "idempotency_key": {
-                    "type": "string"
-                  },
-                  "instruction": {
-                    "type": "string"
-                  },
-                  "name": {
-                    "type": "string"
-                  },
-                  "output_policy": {
-                    "additionalProperties": true,
-                    "type": "object"
-                  },
-                  "provider_ref": {
-                    "type": "string"
-                  },
-                  "trigger": {
-                    "additionalProperties": true,
-                    "type": "object"
-                  }
-                },
-                "required": [
-                  "name",
-                  "instruction",
-                  "trigger",
-                  "context_refs",
-                  "output_policy",
-                  "provider_ref",
-                  "idempotency_key"
-                ],
-                "type": "object"
-              },
-              "read_only": false
-            },
-            "uses": []
-          },
-          {
-            "dependents": [
-              "resident/automations/definitions/change-automation"
-            ],
-            "description": "Apply a revision-guarded patch to one Automation Definition.",
-            "extensions": {},
-            "kind": "tool",
-            "members": [],
-            "name": "update",
-            "ordinal": 6,
-            "parent_ref": "resident/automations/definitions",
-            "plane": "model",
-            "presentation": null,
-            "ref": "resident/automations/definitions/update",
-            "role": null,
-            "skill": null,
-            "tool": {
-              "execution_available": true,
-              "input_schema": {
-                "properties": {
-                  "automation_ref": {
-                    "type": "string"
-                  },
-                  "expected_revision": {
-                    "type": "string"
-                  },
-                  "idempotency_key": {
-                    "type": "string"
-                  },
-                  "patch": {
-                    "additionalProperties": true,
-                    "type": "object"
-                  }
-                },
-                "required": [
-                  "automation_ref",
-                  "patch",
-                  "expected_revision",
-                  "idempotency_key"
-                ],
-                "type": "object"
-              },
-              "read_only": false
-            },
-            "uses": []
-          },
-          {
-            "dependents": [
-              "resident/automations/definitions/change-automation"
-            ],
-            "description": "Pause future triggers for one Automation Definition without stopping an active Run.",
-            "extensions": {},
-            "kind": "tool",
-            "members": [],
-            "name": "pause",
-            "ordinal": 7,
-            "parent_ref": "resident/automations/definitions",
-            "plane": "model",
-            "presentation": null,
-            "ref": "resident/automations/definitions/pause",
-            "role": null,
-            "skill": null,
-            "tool": {
-              "execution_available": true,
-              "input_schema": {
-                "properties": {
-                  "automation_ref": {
-                    "type": "string"
-                  },
-                  "expected_revision": {
-                    "type": "string"
-                  },
-                  "idempotency_key": {
-                    "type": "string"
-                  },
-                  "reason": {
-                    "default": "",
-                    "type": "string"
-                  }
-                },
-                "required": [
-                  "automation_ref",
-                  "expected_revision",
-                  "idempotency_key"
-                ],
-                "type": "object"
-              },
-              "read_only": false
-            },
-            "uses": []
-          },
-          {
-            "dependents": [
-              "resident/automations/definitions/change-automation"
-            ],
-            "description": "Resume future triggers for one paused Automation Definition after validation.",
-            "extensions": {},
-            "kind": "tool",
-            "members": [],
-            "name": "resume",
-            "ordinal": 8,
-            "parent_ref": "resident/automations/definitions",
-            "plane": "model",
-            "presentation": null,
-            "ref": "resident/automations/definitions/resume",
-            "role": null,
-            "skill": null,
-            "tool": {
-              "execution_available": true,
-              "input_schema": {
-                "properties": {
-                  "automation_ref": {
-                    "type": "string"
-                  },
-                  "expected_revision": {
-                    "type": "string"
-                  },
-                  "idempotency_key": {
-                    "type": "string"
-                  }
-                },
-                "required": [
-                  "automation_ref",
-                  "expected_revision",
-                  "idempotency_key"
-                ],
-                "type": "object"
-              },
-              "read_only": false
-            },
-            "uses": []
-          },
-          {
-            "dependents": [
-              "resident/automations/definitions/change-automation"
-            ],
-            "description": "Delete one Automation Definition while retaining provider-supported Run history.",
-            "extensions": {},
-            "kind": "tool",
-            "members": [],
-            "name": "delete",
-            "ordinal": 9,
-            "parent_ref": "resident/automations/definitions",
-            "plane": "model",
-            "presentation": null,
-            "ref": "resident/automations/definitions/delete",
-            "role": null,
-            "skill": null,
-            "tool": {
-              "execution_available": true,
-              "input_schema": {
-                "properties": {
-                  "automation_ref": {
-                    "type": "string"
-                  },
-                  "expected_revision": {
-                    "type": "string"
-                  },
-                  "idempotency_key": {
-                    "type": "string"
-                  }
-                },
-                "required": [
-                  "automation_ref",
-                  "expected_revision",
-                  "idempotency_key"
-                ],
-                "type": "object"
-              },
-              "read_only": false
-            },
-            "uses": []
-          },
-          {
-            "dependents": [],
             "description": "Report one bounded Automation Definition snapshot owned by this Provider principal.",
             "extensions": {},
             "kind": "tool",
             "members": [],
             "name": "report",
-            "ordinal": 10,
+            "ordinal": 3,
             "parent_ref": "resident/automations/definitions",
             "plane": "model",
             "presentation": null,
@@ -17291,15 +16953,10 @@
           },
           {
             "dependents": [],
-            "description": "Start and diagnose concrete executions of Resident Automation Definitions.",
+            "description": "Read and report the runs of automations Agents run themselves.",
             "extensions": {},
             "kind": "role",
             "members": [
-              {
-                "kind": "skill",
-                "ref": "resident/automations/runs/recover-automation-run",
-                "slot": "skill"
-              },
               {
                 "kind": "tool",
                 "ref": "resident/automations/runs/list",
@@ -17317,11 +16974,6 @@
               },
               {
                 "kind": "tool",
-                "ref": "resident/automations/runs/start",
-                "slot": "tool"
-              },
-              {
-                "kind": "tool",
                 "ref": "resident/automations/runs/report",
                 "slot": "tool"
               }
@@ -17333,8 +16985,8 @@
             "presentation": null,
             "ref": "resident/automations/runs",
             "role": {
-              "authored_instructions": "Start only an existing Definition named by automation_ref. List bounded Run metadata before reading an output body. Diagnose from the Definition, Provider evidence, and Run record together; never infer business completion from provider success alone. A retry is a new Run, not a mutation of history. Re-read after start and preserve unknown when the Provider cannot prove a terminal state.",
-              "effective_instructions": "Start only an existing Definition named by automation_ref. List bounded Run metadata before reading an output body. Diagnose from the Definition, Provider evidence, and Run record together; never infer business completion from provider success alone. A retry is a new Run, not a mutation of history. Re-read after start and preserve unknown when the Provider cannot prove a terminal state.",
+              "authored_instructions": "The owning Agent reports each Run state transition. List bounded Run metadata before reading an output body; never infer business completion from provider success alone, and keep unknown when the Agent has not reported a terminal state. OC cannot start or retry a Run.",
+              "effective_instructions": "The owning Agent reports each Run state transition. List bounded Run metadata before reading an output body; never infer business completion from provider success alone, and keep unknown when the Agent has not reported a terminal state. OC cannot start or retry a Run.",
               "post_process_ref": null,
               "pre_process_ref": null
             },
@@ -17344,41 +16996,12 @@
           },
           {
             "dependents": [],
-            "description": "Diagnose a failed, missing, stale, or blocked Automation Run.",
-            "extensions": {},
-            "kind": "skill",
-            "members": [],
-            "name": "recover-automation-run",
-            "ordinal": 0,
-            "parent_ref": "resident/automations/runs",
-            "plane": "model",
-            "presentation": null,
-            "ref": "resident/automations/runs/recover-automation-run",
-            "role": null,
-            "skill": {
-              "authored_instructions": "1. Get the Definition and Provider evidence. 2. List Runs and select the exact run_ref. 3. Read bounded output only when metadata is insufficient. 4. Classify definition error, provider outage, connection failure, authorization need, or unknown; do not rewrite intent to hide an outage. 5. If the Definition remains valid and the user approves, start one new Run with an idempotency key. 6. Re-read the new Run and report what remains unproven.",
-              "effective_instructions": "1. Get the Definition and Provider evidence. 2. List Runs and select the exact run_ref. 3. Read bounded output only when metadata is insufficient. 4. Classify definition error, provider outage, connection failure, authorization need, or unknown; do not rewrite intent to hide an outage. 5. If the Definition remains valid and the user approves, start one new Run with an idempotency key. 6. Re-read the new Run and report what remains unproven."
-            },
-            "tool": null,
-            "uses": [
-              "resident/automations/definitions/get",
-              "resident/providers/get",
-              "resident/automations/runs/list",
-              "resident/automations/runs/get",
-              "resident/automations/runs/get-output",
-              "resident/automations/runs/start"
-            ]
-          },
-          {
-            "dependents": [
-              "resident/automations/runs/recover-automation-run"
-            ],
             "description": "List bounded Run metadata for one Automation Definition without output bodies.",
             "extensions": {},
             "kind": "tool",
             "members": [],
             "name": "list",
-            "ordinal": 1,
+            "ordinal": 0,
             "parent_ref": "resident/automations/runs",
             "plane": "model",
             "presentation": null,
@@ -17422,15 +17045,13 @@
             "uses": []
           },
           {
-            "dependents": [
-              "resident/automations/runs/recover-automation-run"
-            ],
+            "dependents": [],
             "description": "Read one Automation Run state, evidence, usage, and output descriptors.",
             "extensions": {},
             "kind": "tool",
             "members": [],
             "name": "get",
-            "ordinal": 2,
+            "ordinal": 1,
             "parent_ref": "resident/automations/runs",
             "plane": "model",
             "presentation": null,
@@ -17455,15 +17076,13 @@
             "uses": []
           },
           {
-            "dependents": [
-              "resident/automations/runs/recover-automation-run"
-            ],
+            "dependents": [],
             "description": "Read one bounded Automation Run output selected by opaque output_ref.",
             "extensions": {},
             "kind": "tool",
             "members": [],
             "name": "get-output",
-            "ordinal": 3,
+            "ordinal": 2,
             "parent_ref": "resident/automations/runs",
             "plane": "model",
             "presentation": null,
@@ -17496,54 +17115,13 @@
             "uses": []
           },
           {
-            "dependents": [
-              "resident/automations/runs/recover-automation-run"
-            ],
-            "description": "Start one new Run of an existing enabled Automation Definition.",
-            "extensions": {},
-            "kind": "tool",
-            "members": [],
-            "name": "start",
-            "ordinal": 4,
-            "parent_ref": "resident/automations/runs",
-            "plane": "model",
-            "presentation": null,
-            "ref": "resident/automations/runs/start",
-            "role": null,
-            "skill": null,
-            "tool": {
-              "execution_available": true,
-              "input_schema": {
-                "properties": {
-                  "automation_ref": {
-                    "type": "string"
-                  },
-                  "idempotency_key": {
-                    "type": "string"
-                  },
-                  "reason": {
-                    "default": "",
-                    "type": "string"
-                  }
-                },
-                "required": [
-                  "automation_ref",
-                  "idempotency_key"
-                ],
-                "type": "object"
-              },
-              "read_only": false
-            },
-            "uses": []
-          },
-          {
             "dependents": [],
             "description": "Report one bounded state transition for an Automation Run owned by this Provider principal.",
             "extensions": {},
             "kind": "tool",
             "members": [],
             "name": "report",
-            "ordinal": 5,
+            "ordinal": 3,
             "parent_ref": "resident/automations/runs",
             "plane": "model",
             "presentation": null,
@@ -17861,516 +17439,6 @@
           },
           {
             "dependents": [],
-            "description": "Manage scheduled work and provider jobs.",
-            "extensions": {},
-            "kind": "role",
-            "members": [
-              {
-                "kind": "tool",
-                "ref": "schedule/list-schedule",
-                "slot": "tool"
-              },
-              {
-                "kind": "tool",
-                "ref": "schedule/get-schedule",
-                "slot": "tool"
-              },
-              {
-                "kind": "tool",
-                "ref": "schedule/schedule-runs",
-                "slot": "tool"
-              },
-              {
-                "kind": "tool",
-                "ref": "schedule/schedule-run-output",
-                "slot": "tool"
-              },
-              {
-                "kind": "tool",
-                "ref": "schedule/create-schedule",
-                "slot": "tool"
-              },
-              {
-                "kind": "tool",
-                "ref": "schedule/update-schedule",
-                "slot": "tool"
-              },
-              {
-                "kind": "tool",
-                "ref": "schedule/delete-schedule",
-                "slot": "tool"
-              },
-              {
-                "kind": "tool",
-                "ref": "schedule/pause-schedule",
-                "slot": "tool"
-              },
-              {
-                "kind": "tool",
-                "ref": "schedule/resume-schedule",
-                "slot": "tool"
-              },
-              {
-                "kind": "tool",
-                "ref": "schedule/run-schedule-now",
-                "slot": "tool"
-              },
-              {
-                "kind": "tool",
-                "ref": "schedule/schedule-status",
-                "slot": "tool"
-              }
-            ],
-            "name": "schedule",
-            "ordinal": 10,
-            "parent_ref": null,
-            "plane": "model",
-            "presentation": {
-              "description": "管理定时工作和 Provider 作业。",
-              "title": "计划任务"
-            },
-            "ref": "schedule",
-            "role": {
-              "authored_instructions": "The connected external scheduler owns physical jobs and delivery; Schedule owns OC authorization and job ownership.",
-              "effective_instructions": "The connected external scheduler owns physical jobs and delivery; Schedule owns OC authorization and job ownership.",
-              "post_process_ref": null,
-              "pre_process_ref": null
-            },
-            "skill": null,
-            "tool": null,
-            "uses": []
-          },
-          {
-            "dependents": [],
-            "description": "List the caller's scheduled jobs without prompt or script bodies.",
-            "extensions": {},
-            "kind": "tool",
-            "members": [],
-            "name": "list-schedule",
-            "ordinal": 0,
-            "parent_ref": "schedule",
-            "plane": "model",
-            "presentation": null,
-            "ref": "schedule/list-schedule",
-            "role": null,
-            "skill": null,
-            "tool": {
-              "execution_available": true,
-              "input_schema": {
-                "properties": {},
-                "type": "object"
-              },
-              "read_only": true
-            },
-            "uses": []
-          },
-          {
-            "dependents": [],
-            "description": "Read one owned schedule, including its prompt or script body.",
-            "extensions": {},
-            "kind": "tool",
-            "members": [],
-            "name": "get-schedule",
-            "ordinal": 1,
-            "parent_ref": "schedule",
-            "plane": "model",
-            "presentation": null,
-            "ref": "schedule/get-schedule",
-            "role": null,
-            "skill": null,
-            "tool": {
-              "execution_available": true,
-              "input_schema": {
-                "properties": {
-                  "job_id": {
-                    "type": "string"
-                  }
-                },
-                "required": [
-                  "job_id"
-                ],
-                "type": "object"
-              },
-              "read_only": true
-            },
-            "uses": []
-          },
-          {
-            "dependents": [],
-            "description": "List output metadata for one owned schedule.",
-            "extensions": {},
-            "kind": "tool",
-            "members": [],
-            "name": "schedule-runs",
-            "ordinal": 2,
-            "parent_ref": "schedule",
-            "plane": "model",
-            "presentation": null,
-            "ref": "schedule/schedule-runs",
-            "role": null,
-            "skill": null,
-            "tool": {
-              "execution_available": true,
-              "input_schema": {
-                "properties": {
-                  "job_id": {
-                    "type": "string"
-                  },
-                  "limit": {
-                    "default": 50,
-                    "type": "integer"
-                  },
-                  "offset": {
-                    "default": 0,
-                    "type": "integer"
-                  }
-                },
-                "required": [
-                  "job_id"
-                ],
-                "type": "object"
-              },
-              "read_only": true
-            },
-            "uses": []
-          },
-          {
-            "dependents": [],
-            "description": "Read one owned schedule run output.",
-            "extensions": {},
-            "kind": "tool",
-            "members": [],
-            "name": "schedule-run-output",
-            "ordinal": 3,
-            "parent_ref": "schedule",
-            "plane": "model",
-            "presentation": null,
-            "ref": "schedule/schedule-run-output",
-            "role": null,
-            "skill": null,
-            "tool": {
-              "execution_available": true,
-              "input_schema": {
-                "properties": {
-                  "filename": {
-                    "type": "string"
-                  },
-                  "job_id": {
-                    "type": "string"
-                  }
-                },
-                "required": [
-                  "job_id",
-                  "filename"
-                ],
-                "type": "object"
-              },
-              "read_only": true
-            },
-            "uses": []
-          },
-          {
-            "dependents": [],
-            "description": "Create a founder-owned unattended schedule.",
-            "extensions": {},
-            "kind": "tool",
-            "members": [],
-            "name": "create-schedule",
-            "ordinal": 4,
-            "parent_ref": "schedule",
-            "plane": "model",
-            "presentation": null,
-            "ref": "schedule/create-schedule",
-            "role": null,
-            "skill": null,
-            "tool": {
-              "execution_available": true,
-              "input_schema": {
-                "properties": {
-                  "deliver": {
-                    "anyOf": [
-                      {
-                        "type": "string"
-                      },
-                      {
-                        "type": "null"
-                      }
-                    ],
-                    "default": null
-                  },
-                  "model": {
-                    "anyOf": [
-                      {
-                        "type": "string"
-                      },
-                      {
-                        "type": "null"
-                      }
-                    ],
-                    "default": null
-                  },
-                  "name": {
-                    "anyOf": [
-                      {
-                        "type": "string"
-                      },
-                      {
-                        "type": "null"
-                      }
-                    ],
-                    "default": null
-                  },
-                  "prompt": {
-                    "type": "string"
-                  },
-                  "provider": {
-                    "anyOf": [
-                      {
-                        "type": "string"
-                      },
-                      {
-                        "type": "null"
-                      }
-                    ],
-                    "default": null
-                  },
-                  "schedule": {
-                    "type": "string"
-                  },
-                  "skills": {
-                    "anyOf": [
-                      {
-                        "items": {
-                          "type": "string"
-                        },
-                        "type": "array"
-                      },
-                      {
-                        "type": "null"
-                      }
-                    ],
-                    "default": null
-                  }
-                },
-                "required": [
-                  "prompt",
-                  "schedule"
-                ],
-                "type": "object"
-              },
-              "read_only": false
-            },
-            "uses": []
-          },
-          {
-            "dependents": [],
-            "description": "Patch allowed fields on one owned schedule.",
-            "extensions": {},
-            "kind": "tool",
-            "members": [],
-            "name": "update-schedule",
-            "ordinal": 5,
-            "parent_ref": "schedule",
-            "plane": "model",
-            "presentation": null,
-            "ref": "schedule/update-schedule",
-            "role": null,
-            "skill": null,
-            "tool": {
-              "execution_available": true,
-              "input_schema": {
-                "properties": {
-                  "job_id": {
-                    "type": "string"
-                  },
-                  "updates": {
-                    "additionalProperties": true,
-                    "type": "object"
-                  }
-                },
-                "required": [
-                  "job_id",
-                  "updates"
-                ],
-                "type": "object"
-              },
-              "read_only": false
-            },
-            "uses": []
-          },
-          {
-            "dependents": [],
-            "description": "Delete one owned schedule; historical outputs remain provider-owned.",
-            "extensions": {},
-            "kind": "tool",
-            "members": [],
-            "name": "delete-schedule",
-            "ordinal": 6,
-            "parent_ref": "schedule",
-            "plane": "model",
-            "presentation": null,
-            "ref": "schedule/delete-schedule",
-            "role": null,
-            "skill": null,
-            "tool": {
-              "execution_available": true,
-              "input_schema": {
-                "properties": {
-                  "job_id": {
-                    "type": "string"
-                  }
-                },
-                "required": [
-                  "job_id"
-                ],
-                "type": "object"
-              },
-              "read_only": false
-            },
-            "uses": []
-          },
-          {
-            "dependents": [],
-            "description": "Pause one owned schedule.",
-            "extensions": {},
-            "kind": "tool",
-            "members": [],
-            "name": "pause-schedule",
-            "ordinal": 7,
-            "parent_ref": "schedule",
-            "plane": "model",
-            "presentation": null,
-            "ref": "schedule/pause-schedule",
-            "role": null,
-            "skill": null,
-            "tool": {
-              "execution_available": true,
-              "input_schema": {
-                "properties": {
-                  "job_id": {
-                    "type": "string"
-                  },
-                  "reason": {
-                    "anyOf": [
-                      {
-                        "type": "string"
-                      },
-                      {
-                        "type": "null"
-                      }
-                    ],
-                    "default": null
-                  }
-                },
-                "required": [
-                  "job_id"
-                ],
-                "type": "object"
-              },
-              "read_only": false
-            },
-            "uses": []
-          },
-          {
-            "dependents": [],
-            "description": "Resume one owned schedule.",
-            "extensions": {},
-            "kind": "tool",
-            "members": [],
-            "name": "resume-schedule",
-            "ordinal": 8,
-            "parent_ref": "schedule",
-            "plane": "model",
-            "presentation": null,
-            "ref": "schedule/resume-schedule",
-            "role": null,
-            "skill": null,
-            "tool": {
-              "execution_available": true,
-              "input_schema": {
-                "properties": {
-                  "job_id": {
-                    "type": "string"
-                  }
-                },
-                "required": [
-                  "job_id"
-                ],
-                "type": "object"
-              },
-              "read_only": false
-            },
-            "uses": []
-          },
-          {
-            "dependents": [],
-            "description": "Start one owned schedule run without blocking the request.",
-            "extensions": {},
-            "kind": "tool",
-            "members": [],
-            "name": "run-schedule-now",
-            "ordinal": 9,
-            "parent_ref": "schedule",
-            "plane": "model",
-            "presentation": null,
-            "ref": "schedule/run-schedule-now",
-            "role": null,
-            "skill": null,
-            "tool": {
-              "execution_available": true,
-              "input_schema": {
-                "properties": {
-                  "job_id": {
-                    "type": "string"
-                  }
-                },
-                "required": [
-                  "job_id"
-                ],
-                "type": "object"
-              },
-              "read_only": false
-            },
-            "uses": []
-          },
-          {
-            "dependents": [],
-            "description": "Read this process's in-flight status for an owned schedule.",
-            "extensions": {},
-            "kind": "tool",
-            "members": [],
-            "name": "schedule-status",
-            "ordinal": 10,
-            "parent_ref": "schedule",
-            "plane": "model",
-            "presentation": null,
-            "ref": "schedule/schedule-status",
-            "role": null,
-            "skill": null,
-            "tool": {
-              "execution_available": true,
-              "input_schema": {
-                "properties": {
-                  "job_id": {
-                    "anyOf": [
-                      {
-                        "type": "string"
-                      },
-                      {
-                        "type": "null"
-                      }
-                    ],
-                    "default": null
-                  }
-                },
-                "type": "object"
-              },
-              "read_only": true
-            },
-            "uses": []
-          },
-          {
-            "dependents": [],
             "description": "Maintain metadata-only change receipts.",
             "extensions": {},
             "kind": "role",
@@ -18382,7 +17450,7 @@
               }
             ],
             "name": "audit",
-            "ordinal": 11,
+            "ordinal": 10,
             "parent_ref": null,
             "plane": "model",
             "presentation": {
@@ -18530,7 +17598,7 @@
               }
             ],
             "name": "oc",
-            "ordinal": 12,
+            "ordinal": 11,
             "parent_ref": null,
             "plane": "model",
             "presentation": {
@@ -18766,7 +17834,6 @@
           "message",
           "account",
           "resident",
-          "schedule",
           "audit",
           "oc"
         ],
@@ -18808,9 +17875,9 @@
           "name": "one-creator-architecture",
           "view": "model"
         },
-        "content_digest": "sha256:4023a0f6fccfc1384a5719477300c449bea736be0f4f752fc44310a55a37c2a7",
+        "content_digest": "sha256:d853a611520f710a7b5fd3105e72bcd3336ae29517d03aa188960259bbd872cd",
         "counts": {
-          "role": 19,
+          "role": 18,
           "skill": 1,
           "tool": 5
         },
@@ -19511,11 +18578,6 @@
               },
               {
                 "kind": "role",
-                "ref": "one-creator-business/schedule",
-                "slot": "child"
-              },
-              {
-                "kind": "role",
                 "ref": "one-creator-business/audit",
                 "slot": "child"
               }
@@ -19772,39 +18834,6 @@
           },
           {
             "dependents": [],
-            "description": "Own scheduled-work semantics, authorization, and provider-job ownership.",
-            "extensions": {
-              "one-creator/source": {
-                "items": [
-                  {
-                    "classification": "runtime-domain-projection",
-                    "key": "business-domain-catalog",
-                    "owner": "OC App owner modules",
-                    "source": "oc_app/bootstrap/application.py"
-                  }
-                ]
-              }
-            },
-            "kind": "role",
-            "members": [],
-            "name": "schedule",
-            "ordinal": 7,
-            "parent_ref": "one-creator-business",
-            "plane": "model",
-            "presentation": null,
-            "ref": "one-creator-business/schedule",
-            "role": {
-              "authored_instructions": "Runtime owner: Schedule. Schedule owns OC intent and access while the connected external scheduler owns physical jobs, clock, and delivery. Representative Runtime capability: `schedule/list-schedule`. This Architecture node is context only: it has no Binding and cannot invoke the Runtime capability. Execution requires a separate authorized Runtime MCP session.",
-              "effective_instructions": "Runtime owner: Schedule. Schedule owns OC intent and access while the connected external scheduler owns physical jobs, clock, and delivery. Representative Runtime capability: `schedule/list-schedule`. This Architecture node is context only: it has no Binding and cannot invoke the Runtime capability. Execution requires a separate authorized Runtime MCP session.",
-              "post_process_ref": null,
-              "pre_process_ref": null
-            },
-            "skill": null,
-            "tool": null,
-            "uses": []
-          },
-          {
-            "dependents": [],
             "description": "Own metadata-only, owner-scoped change receipts.",
             "extensions": {
               "one-creator/source": {
@@ -19821,7 +18850,7 @@
             "kind": "role",
             "members": [],
             "name": "audit",
-            "ordinal": 8,
+            "ordinal": 7,
             "parent_ref": "one-creator-business",
             "plane": "model",
             "presentation": null,

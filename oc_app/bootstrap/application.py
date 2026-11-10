@@ -13,7 +13,6 @@ from ..capabilities.project import ProjectRole
 from ..capabilities.reconciliation import ReconciliationRole
 from ..capabilities.project_intent import ProjectIntentRole
 from ..capabilities.resident import ResidentRole
-from ..capabilities.schedule import ScheduleRole
 from ..capabilities.team import Team
 from ..capabilities.work import WorkRole
 from .presentation import RUNTIME_PRESENTATION
@@ -53,7 +52,6 @@ app = Contexture(
         MessageRole,
         AccountRole,
         ResidentRole,
-        ScheduleRole,
         AuditRole,
         CommandsRole,
     ),

@@ -59,11 +59,7 @@ RUNTIME_PRESENTATION = PresentationCatalog(
                 ),
                 "resident": NodePresentation(
                     title="常驻能力",
-                    description="管理持久 Agent 提供的无人值守工作和外部服务连接。",
-                ),
-                "schedule": NodePresentation(
-                    title="计划任务",
-                    description="管理定时工作和 Provider 作业。",
+                    description="记录 Agent 自己运行的自动化和外部服务连接；OC 不运行、不触发。",
                 ),
                 "audit": NodePresentation(
                     title="审计",
@@ -124,11 +120,7 @@ RUNTIME_PRESENTATION = PresentationCatalog(
                 ),
                 "resident": NodePresentation(
                     title="Resident capabilities",
-                    description="Manage unattended work and external service connections supplied by persistent Agents.",
-                ),
-                "schedule": NodePresentation(
-                    title="Schedules",
-                    description="Manage scheduled work and provider jobs.",
+                    description="Records of automations and service connections that Agents run themselves; OC never runs or triggers them.",
                 ),
                 "audit": NodePresentation(
                     title="Audit",

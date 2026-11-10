@@ -23,8 +23,6 @@ path; there is no Cockpit password fallback.
   single-use Ed25519 identity handoff bound to the instance id, key thumbprint,
   callback origin and nonce, then issues the local `oc1.` Account session as
   the HttpOnly `oc_session` cookie.
-- Omnigent's downstream OIDC provider remains separate. It consumes the local
-  Account session after this login has completed.
 
 ## Staging application
 

@@ -1140,43 +1140,16 @@
    "ref": "resident/automations/definitions"
   },
   {
-   "ref": "resident/automations/definitions/author-automation"
-  },
-  {
-   "ref": "resident/automations/definitions/change-automation"
-  },
-  {
    "ref": "resident/automations/definitions/list"
   },
   {
    "ref": "resident/automations/definitions/get"
   },
   {
-   "ref": "resident/automations/definitions/validate"
-  },
-  {
-   "ref": "resident/automations/definitions/create"
-  },
-  {
-   "ref": "resident/automations/definitions/update"
-  },
-  {
-   "ref": "resident/automations/definitions/pause"
-  },
-  {
-   "ref": "resident/automations/definitions/resume"
-  },
-  {
-   "ref": "resident/automations/definitions/delete"
-  },
-  {
    "ref": "resident/automations/definitions/report"
   },
   {
    "ref": "resident/automations/runs"
-  },
-  {
-   "ref": "resident/automations/runs/recover-automation-run"
   },
   {
    "ref": "resident/automations/runs/list"
@@ -1186,9 +1159,6 @@
   },
   {
    "ref": "resident/automations/runs/get-output"
-  },
-  {
-   "ref": "resident/automations/runs/start"
   },
   {
    "ref": "resident/automations/runs/report"
@@ -1210,42 +1180,6 @@
   },
   {
    "ref": "resident/manifest"
-  },
-  {
-   "ref": "schedule"
-  },
-  {
-   "ref": "schedule/list-schedule"
-  },
-  {
-   "ref": "schedule/get-schedule"
-  },
-  {
-   "ref": "schedule/schedule-runs"
-  },
-  {
-   "ref": "schedule/schedule-run-output"
-  },
-  {
-   "ref": "schedule/create-schedule"
-  },
-  {
-   "ref": "schedule/update-schedule"
-  },
-  {
-   "ref": "schedule/delete-schedule"
-  },
-  {
-   "ref": "schedule/pause-schedule"
-  },
-  {
-   "ref": "schedule/resume-schedule"
-  },
-  {
-   "ref": "schedule/run-schedule-now"
-  },
-  {
-   "ref": "schedule/schedule-status"
   },
   {
    "ref": "audit"
@@ -2031,59 +1965,21 @@
   },
   {
    "ref": "resident/automations",
-   "instructions": "Open definitions to inspect or change what should run, its trigger, context, and output policy. Open runs to start or diagnose a concrete execution. A Definition is not a Run, and a Resident Run is not a Work Task Attempt. Provider outage must not be repaired by silently changing user intent or deleting the Definition.",
-   "source_sha256": "a2d7093467e8f02075a102128af14d8857177a6557878c8715e6de2ca87f7022",
+   "instructions": "Automation does not belong to OC: Agents run their own scheduled tasks and report them here, and OC only keeps the record. Open definitions for what an automation does and its declared schedule; open runs for what it reported. A Definition is not a Run, and a Run is not a Work Task.",
+   "source_sha256": "c8ba9bc84e2b156772d87f56d5adc77851f97553be8cb941cd27a35682bce421",
    "uses": []
   },
   {
    "ref": "resident/automations/definitions",
-   "instructions": "List without instruction bodies, then get the exact automation_ref before a change. Validate the complete proposed Definition against the selected Provider before create or update. Preserve context_refs as OC refs instead of copying mutable OC data into the instruction. Check supported_actions and freshness, use the current revision when provided, obtain clear confirmation for delete or material schedule/output changes, and re-read after every receipt.",
-   "source_sha256": "9a89335f08a8ff5315a46bb54022591b4acfc039c133db48a810016b43b3fcea",
+   "instructions": "These are records. The Agent that owns an automation creates, changes, and runs it on its own platform and reports its current Definition here; OC never creates, changes, pauses, or triggers it. List without instruction bodies, then get one automation_ref for detail.",
+   "source_sha256": "9c374afec189e17571bcf90560adb187290b451abe11bc759fe5708f38ddcb49",
    "uses": []
-  },
-  {
-   "ref": "resident/automations/definitions/author-automation",
-   "instructions": "1. Inspect candidate Providers and select only one with fresh evidence for every required capability. 2. Write a self-contained instruction, but keep changing OC facts as context_refs. 3. Make trigger timezone, output policy, and failure attention explicit. 4. Validate the complete proposal. 5. Show the material behavior and obtain confirmation before create. 6. Create once with an idempotency key and re-read the returned automation_ref. Never test authoring by creating a disposable live schedule.",
-   "source_sha256": "613eb3dae61d6b8c43e4440f01dc3ae647c4534dbb716251a0ca6e30b3cfbce3",
-   "uses": [
-    "resident/providers/list",
-    "resident/providers/get",
-    "resident/automations/definitions/validate",
-    "resident/automations/definitions/create",
-    "resident/automations/definitions/get"
-   ]
-  },
-  {
-   "ref": "resident/automations/definitions/change-automation",
-   "instructions": "1. Get the exact Definition and current revision. 2. Preserve fields the user did not ask to change and validate the complete resulting Definition. 3. Explain changes to trigger, instruction, context, output, Provider, or enabled state. 4. Obtain clear confirmation for delete or material behavioral changes. 5. Send one idempotent write with the expected revision. 6. Re-read the Definition and report convergence; a receipt alone is not convergence.",
-   "source_sha256": "e64a1d119bd8121900517cca4721a146b442a9407f94684f3da905c051e9e751",
-   "uses": [
-    "resident/automations/definitions/get",
-    "resident/automations/definitions/validate",
-    "resident/automations/definitions/update",
-    "resident/automations/definitions/pause",
-    "resident/automations/definitions/resume",
-    "resident/automations/definitions/delete"
-   ]
   },
   {
    "ref": "resident/automations/runs",
-   "instructions": "Start only an existing Definition named by automation_ref. List bounded Run metadata before reading an output body. Diagnose from the Definition, Provider evidence, and Run record together; never infer business completion from provider success alone. A retry is a new Run, not a mutation of history. Re-read after start and preserve unknown when the Provider cannot prove a terminal state.",
-   "source_sha256": "ef181d488ec6626d9cbfc8f3a9546b07c45e0f54c57fb74fff233fd2856b2401",
+   "instructions": "The owning Agent reports each Run state transition. List bounded Run metadata before reading an output body; never infer business completion from provider success alone, and keep unknown when the Agent has not reported a terminal state. OC cannot start or retry a Run.",
+   "source_sha256": "6fc334d110e244213d9b874b86d4e65f25b20e584b64c35a58b6af5debb0fda2",
    "uses": []
-  },
-  {
-   "ref": "resident/automations/runs/recover-automation-run",
-   "instructions": "1. Get the Definition and Provider evidence. 2. List Runs and select the exact run_ref. 3. Read bounded output only when metadata is insufficient. 4. Classify definition error, provider outage, connection failure, authorization need, or unknown; do not rewrite intent to hide an outage. 5. If the Definition remains valid and the user approves, start one new Run with an idempotency key. 6. Re-read the new Run and report what remains unproven.",
-   "source_sha256": "2b6136815b0550f7b2a2e369202f5819199788f471b79d6d597821414fd62f5b",
-   "uses": [
-    "resident/automations/definitions/get",
-    "resident/providers/get",
-    "resident/automations/runs/list",
-    "resident/automations/runs/get",
-    "resident/automations/runs/get-output",
-    "resident/automations/runs/start"
-   ]
   },
   {
    "ref": "resident/connections",
@@ -2100,12 +1996,6 @@
     "resident/connections/get",
     "resident/providers/get"
    ]
-  },
-  {
-   "ref": "schedule",
-   "instructions": "The connected external scheduler owns physical jobs and delivery; Schedule owns OC authorization and job ownership.",
-   "source_sha256": "70f7e2b1ea38a1379e698a087b214be35f0a067ba37e9641b05c29f2b8392055",
-   "uses": []
   },
   {
    "ref": "audit",

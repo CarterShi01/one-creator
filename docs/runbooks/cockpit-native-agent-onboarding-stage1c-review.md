@@ -20,8 +20,11 @@ PowerShell facade；facade 在已有 WSL 中安装 OC Client，并在 Windows �
 PowerShell 只承担宿主 adapter。
 首次接入不以 Session 为完成门，后续运行能力仍由同一 Client 提供，用户不需要手动进入 WSL。
 
-安装后用 `oc agent pi|codex|claude` 从同一目录重开现场。直接运行原生命令仍然可用，但 OC 不扫描、
-追认或接管已经存在的裸进程。本步因此没有伪造“发现了当前对话”。
+安装后用户继续直接运行原生 Agent；OC 不扫描、追认或接管已经存在的进程。本步因此没有伪造“发现了当前对话”。
+
+> 2026-11-10 更新：`oc agent`、`oc connect` 与 `oc enroll --managed` 已删除（ADR 0154）。当前接入命令是
+> `oc enroll --agent claude|codex|pi|copilot|mcp`，只配置 MCP；Agent 之后经 `work/claim` 领取 Task，
+> 唤醒方式见 `/api/setup` 的 `dispatch` 段。
 
 ## 身份和三个业务维度
 
@@ -43,7 +46,7 @@ PowerShell 只承担宿主 adapter。
 - `oc bootstrap --agent <name> --runtime <url>` 可用于已经安装的机器。
 - `OC_ACCOUNT_TOKEN` 仅作为受控 operator/test 覆盖；普通用户始终走浏览器设备授权，不在 Agent
   对话或环境变量中输入人类登录凭据。
-- `oc sync`、`oc doctor`、`oc connect`、`oc agent` 和旧的内部兼容入口不变。
+- `oc sync`、`oc doctor` 和旧的内部兼容入口不变。
 
 ## 架构归属
 

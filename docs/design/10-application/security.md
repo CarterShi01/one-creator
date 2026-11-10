@@ -66,7 +66,7 @@ Capability 的交集。Tenant owner/admin 不隐式读取他人的 Desk、Assist
 ## 4. 写操作防线
 
 - revision/CAS 防止无感覆盖并发修改；
-- idempotency key 防止 HTTP、Prefect 或 Provider 重试产生重复副作用；
+- idempotency key 防止 HTTP、MCP 或 Provider 重试产生重复副作用；
 - machine identity 绑定 credential label，调用者不能冒充其他 node；
 - 高影响操作要求可信 approval receipt，客户端布尔字段不是审批；
 - Audit Module 记录可追踪收据，日志不替代业务 ledger。

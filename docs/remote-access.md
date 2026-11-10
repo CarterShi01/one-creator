@@ -36,7 +36,7 @@ last_reconciled: "2026-08-30"
   且 ③ 必须逐条满足 ADR-0082 §5 的五条硬条件。
 - `HERMES_WEBUI_PASSWORD` **仍然必须设**(根 `./.env`):它是 tailnet 之内的第二道锁,不是暴露许可证。
 
-Hermes Studio 已于 2026-08-30 退役；其历史容器不再自启，原域名将改作 Omnigent Workbench，见文末。
+Hermes Studio 已于 2026-08-30 退役；其历史容器不再自启，原域名现已停用，见文末。
 
 ---
 
@@ -106,18 +106,8 @@ curl -I https://notebook.enjoyapier.cloud     # 应 401(要求 SB_USER 登录)
 
 ---
 
-## `studio.enjoyapier.cloud` → Omnigent Workbench（2026-08-30 重新分配）
+## `studio.enjoyapier.cloud`（已停用）
 
-Hermes Studio 已从 `ops/environments/core.yaml` 移除，核心机容器停止且取消自动重启；历史数据卷保留用于
-回滚，`HERMES_STUDIO_PASSWORD` 已停用。不要再按旧文档启动或公开 Hermes Studio。
-
-该域名现已用于 Hands Provider 的 Omnigent Workbench。浏览器从 Cockpit 直接连接它，运行数据面不经过
-OC App 或 Cockpit `/api`。权威配置与签发顺序见：
-
-- `hands/providers/omnigent/operations/omnigent-studio-acme.bootstrap.conf`
-- `hands/providers/omnigent/operations/omnigent-studio.nginx.conf`
-- `docs/runbooks/omnigent-pi-hy3-operations.md`
-
-2026-08-30 已完成 DNS、有效 TLS、WebSocket、同站 cookie、双向 CSP 与 Session ACL 验证。
-Omnigent Server 继续只监听核心机 loopback，由北京反向隧道接入；北京只是 TLS/WS
-入口、静态资源缓存和一台执行 Host，不是 Server 所在地。不得把核心机 6767 改成公网监听。
+Hermes Studio 于 2026-08-30 退役，之后该域名用于 Omnigent Workbench；Omnigent 于 2026-11-10 按
+ADR 0154 删除，该域名目前没有服务。核心机上的 Workbench 站点、反向隧道与证书需要运维单独下线；
+旧配置可从 tag `pre-omnigent-prefect-removal-2026-11-10` 查阅。

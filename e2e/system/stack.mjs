@@ -279,17 +279,9 @@ function providerWire() {
   const informationTurns = new Set();
   const informationSessions = new Map();
   const residentRuns = new Map();
-  const scheduleJobs = new Map();
-  const scheduleRuns = new Map();
   let nextResidentRun = 1;
   let nextExecutionContextRun = 1;
-  let nextScheduleJob = 1;
 
-  const nextScheduleAt = () => new Date(Date.now() + 60 * 60 * 1000).toISOString();
-  const scheduleEnvelope = (response, status, result) => {
-    response.writeHead(status, { "content-type": "application/json" });
-    response.end(JSON.stringify({ ok: status < 400, ...(status < 400 ? { result } : { error: result }) }));
-  };
 
   const residentEvent = (run, event, payload) => {
     const event_id = `event_${run.events.length + 1}`;
@@ -328,133 +320,6 @@ function providerWire() {
       for await (const chunk of request) chunks.push(chunk);
       return JSON.parse(Buffer.concat(chunks).toString("utf8") || "{}");
     };
-    if (requestUrl.pathname.startsWith("/v1/schedules")) {
-      if (request.headers.authorization !== "Bearer synthetic-schedule-wire-key") {
-        scheduleEnvelope(response, 401, { code: "unauthorized", message: "invalid schedule provider credential" });
-        return;
-      }
-      if (requestUrl.pathname === "/v1/schedules/status" && request.method === "GET") {
-        scheduleEnvelope(response, 200, {
-          provider: "hermes-cron", instance_id: "cron-hermes-system-e2e",
-          lifecycle: "persistent", timezone: "Asia/Shanghai",
-          ticker: { alive: true, last_tick_at: Math.floor(Date.now() / 1000) },
-          running_here: {},
-        });
-        return;
-      }
-      if (requestUrl.pathname === "/v1/schedules" && request.method === "GET") {
-        scheduleEnvelope(response, 200, [...scheduleJobs.values()]);
-        return;
-      }
-      if (requestUrl.pathname === "/v1/schedules" && request.method === "POST") {
-        const body = await jsonBody();
-        const id = `system-e2e-cron-${String(nextScheduleJob++).padStart(2, "0")}`;
-        const job = {
-          id, name: String(body.name ?? id), prompt: String(body.prompt ?? ""),
-          schedule: String(body.schedule ?? ""), schedule_display: String(body.schedule ?? ""),
-          enabled: true, state: "idle", next_run_at: nextScheduleAt(),
-          last_run_at: null, last_status: null, last_error: null,
-          profile: "oc-cockpit", model: body.model || null,
-          provider: body.provider || "contract-wire", deliver: body.deliver || "local",
-          skills: Array.isArray(body.skills) ? body.skills : [], no_agent: false,
-        };
-        scheduleJobs.set(id, job);
-        scheduleRuns.set(id, []);
-        scheduleEnvelope(response, 201, job);
-        return;
-      }
-      const scheduleOutput = /^\/v1\/schedules\/([^/]+)\/outputs\/([^/]+)$/.exec(requestUrl.pathname);
-      if (scheduleOutput && request.method === "GET") {
-        const jobId = decodeURIComponent(scheduleOutput[1]);
-        const filename = decodeURIComponent(scheduleOutput[2]);
-        const run = (scheduleRuns.get(jobId) ?? []).find((item) => item.filename === filename);
-        if (!run) scheduleEnvelope(response, 404, { code: "not-found", message: "schedule output not found" });
-        else scheduleEnvelope(response, 200, { job_id: jobId, filename, content: run.content, snippet: run.snippet, usage: run.usage });
-        return;
-      }
-      const scheduleHistory = /^\/v1\/schedules\/([^/]+)\/runs$/.exec(requestUrl.pathname);
-      if (scheduleHistory && request.method === "GET") {
-        const jobId = decodeURIComponent(scheduleHistory[1]);
-        if (!scheduleJobs.has(jobId)) {
-          scheduleEnvelope(response, 404, { code: "not-found", message: "schedule job not found" });
-          return;
-        }
-        const allRuns = scheduleRuns.get(jobId) ?? [];
-        const offset = Math.max(0, Number(requestUrl.searchParams.get("offset") ?? 0));
-        const limit = Math.max(1, Number(requestUrl.searchParams.get("limit") ?? 50));
-        scheduleEnvelope(response, 200, {
-          job_id: jobId,
-          runs: allRuns.slice(offset, offset + limit).map(({ content: _content, snippet: _snippet, ...entry }) => entry),
-          total: allRuns.length,
-          offset,
-        });
-        return;
-      }
-      const scheduleAction = /^\/v1\/schedules\/([^/]+)\/(pause|resume|run)$/.exec(requestUrl.pathname);
-      if (scheduleAction && request.method === "POST") {
-        await jsonBody();
-        const jobId = decodeURIComponent(scheduleAction[1]);
-        const operation = scheduleAction[2];
-        const job = scheduleJobs.get(jobId);
-        if (!job) {
-          scheduleEnvelope(response, 404, { code: "not-found", message: "schedule job not found" });
-          return;
-        }
-        if (operation === "pause") {
-          Object.assign(job, { enabled: false, state: "disabled", next_run_at: null });
-          scheduleEnvelope(response, 200, job);
-          return;
-        }
-        if (operation === "resume") {
-          Object.assign(job, { enabled: true, state: "idle", next_run_at: nextScheduleAt() });
-          scheduleEnvelope(response, 200, job);
-          return;
-        }
-        const now = new Date();
-        const filename = `run-${String((scheduleRuns.get(jobId) ?? []).length + 1).padStart(2, "0")}.md`;
-        const content = "# Cron Hermes 运行结果\n\n**Model:** contract-wire\n**Provider:** system-e2e\n**Total tokens:** 128\n\n## Response\n\n定时任务已在独立 Cron Session 中完成，并保留了可按需读取的运行产物。\n";
-        const run = {
-          filename, size: Buffer.byteLength(content), modified: now.getTime() / 1000,
-          usage: { model: "contract-wire", provider: "system-e2e", total_tokens: 128, duration_seconds: 1.25 },
-          content, snippet: "定时任务已在独立 Cron Session 中完成。",
-        };
-        scheduleRuns.get(jobId).unshift(run);
-        Object.assign(job, {
-          state: "idle", last_run_at: now.toISOString(), last_status: "completed",
-          next_run_at: nextScheduleAt(),
-        });
-        scheduleEnvelope(response, 200, { status: "running", job_id: jobId });
-        return;
-      }
-      const scheduleJob = /^\/v1\/schedules\/([^/]+)$/.exec(requestUrl.pathname);
-      if (scheduleJob) {
-        const jobId = decodeURIComponent(scheduleJob[1]);
-        const job = scheduleJobs.get(jobId);
-        if (!job) {
-          scheduleEnvelope(response, 404, { code: "not-found", message: "schedule job not found" });
-          return;
-        }
-        if (request.method === "GET") {
-          scheduleEnvelope(response, 200, job);
-          return;
-        }
-        if (request.method === "PATCH") {
-          const body = await jsonBody();
-          Object.assign(job, body.updates ?? {});
-          job.schedule_display = job.schedule;
-          job.next_run_at = job.enabled ? nextScheduleAt() : null;
-          scheduleEnvelope(response, 200, job);
-          return;
-        }
-        if (request.method === "DELETE") {
-          scheduleJobs.delete(jobId);
-          scheduleEnvelope(response, 200, { deleted: true, id: jobId });
-          return;
-        }
-      }
-      scheduleEnvelope(response, 404, { code: "not-found", message: "unknown schedule provider route" });
-      return;
-    }
     if (requestUrl.pathname === "/open-apis/auth/v3/tenant_access_token/internal" && request.method === "POST") {
       await jsonBody();
       response.writeHead(200, { "content-type": "application/json" });
@@ -771,8 +636,6 @@ try {
       // The isolated wire fixture still accepts both loopback authorities.
       OC_HERMES_ASSISTANT_URL: `http://localhost:${ports.provider}`,
       OC_HERMES_ASSISTANT_KEY: "synthetic-resident-wire-key",
-      OC_HERMES_SCHEDULE_URL: `http://127.0.0.1:${ports.provider}`,
-      OC_HERMES_SCHEDULE_KEY: "synthetic-schedule-wire-key",
     }),
   });
   await waitFor(`${appBase}/health/live`, "OC App", appProcess, serviceStartupTimeoutMs);

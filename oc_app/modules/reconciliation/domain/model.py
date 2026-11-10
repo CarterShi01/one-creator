@@ -106,6 +106,7 @@ class TargetPolicy(BaseModel):
 
     project_ref: str | None = Field(default=None, pattern=r"^project://[A-Za-z0-9._~-]{1,128}$")
     team_candidate: TeamCandidatePolicy | None = None
+    #: Accepted only so plans stored before Schedule retired still load.
     schedule_candidate: ScheduleCandidatePolicy | None = None
 
 

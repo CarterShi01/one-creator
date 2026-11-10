@@ -3,7 +3,7 @@ as_of: 2026-11-06
 compiled_baseline:
   git_sha: 627ea899+hermes-core-exit
   command: uv run contexture inspect --all --json
-  expected_tool_count: 306
+  expected_tool_count: 288
 derivation:
   id: "tool://<current_ref>"
   current_ref/route: "each tools[].ref; host routes are enumerated separately"
@@ -122,20 +122,13 @@ tools:
   - {ref: project/select-project-workspace, read_only: false}
   - {ref: project/types/resolve, read_only: true}
   - {ref: project/update-project, read_only: false}
-  - {ref: resident/automations/definitions/create, read_only: false}
-  - {ref: resident/automations/definitions/delete, read_only: false}
   - {ref: resident/automations/definitions/get, read_only: true}
   - {ref: resident/automations/definitions/list, read_only: true}
-  - {ref: resident/automations/definitions/pause, read_only: false}
   - {ref: resident/automations/definitions/report, read_only: false}
-  - {ref: resident/automations/definitions/resume, read_only: false}
-  - {ref: resident/automations/definitions/update, read_only: false}
-  - {ref: resident/automations/definitions/validate, read_only: true}
   - {ref: resident/automations/runs/get, read_only: true}
   - {ref: resident/automations/runs/get-output, read_only: true}
   - {ref: resident/automations/runs/list, read_only: true}
   - {ref: resident/automations/runs/report, read_only: false}
-  - {ref: resident/automations/runs/start, read_only: false}
   - {ref: resident/connections/get, read_only: true}
   - {ref: resident/connections/list, read_only: true}
   - {ref: resident/connections/report-observation, read_only: false}
@@ -143,17 +136,6 @@ tools:
   - {ref: resident/providers/get, read_only: true}
   - {ref: resident/providers/list, read_only: true}
   - {ref: resident/providers/report-observation, read_only: false}
-  - {ref: schedule/create-schedule, read_only: false}
-  - {ref: schedule/delete-schedule, read_only: false}
-  - {ref: schedule/get-schedule, read_only: true}
-  - {ref: schedule/list-schedule, read_only: true}
-  - {ref: schedule/pause-schedule, read_only: false}
-  - {ref: schedule/resume-schedule, read_only: false}
-  - {ref: schedule/run-schedule-now, read_only: false}
-  - {ref: schedule/schedule-run-output, read_only: true}
-  - {ref: schedule/schedule-runs, read_only: true}
-  - {ref: schedule/schedule-status, read_only: true}
-  - {ref: schedule/update-schedule, read_only: false}
   - {ref: team/architect/look-up-library-docs, read_only: true}
   - {ref: team/architect/resolve-library-id, read_only: true}
   - {ref: team/code-reviewer-codex/look-up-library-docs, read_only: true}

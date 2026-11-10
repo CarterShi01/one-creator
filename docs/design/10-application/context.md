@@ -4,7 +4,7 @@ title: "Task 执行发布与 Project Resource"
 status: current
 summary: "Work 以 Execution Role 和 Publication 收口 Task 结果；Task Context 与长期知识都使用 Project Resource 地址，Root 再提交受治理的知识提升。"
 canon_ref: application
-last_reconciled: "2026-10-21"
+last_reconciled: "2026-11-10"
 owns: [context-role, context-storage]
 ---
 
@@ -22,7 +22,7 @@ Context 不是独立业务实体，也不是每次调用前拼装的全库 promp
 
 ```text
 Task 执行链（working / archived）
-Kanboard Task/DAG ──Root 判定──> Work Execution Role
+Work Task/DAG ─────Root 判定──> Work Execution Role
                                    ├── Project Task Context
                                    └── Publication ──> findings + acceptance
 
@@ -43,7 +43,7 @@ project://<project>/work/tasks/<task>/context/<document>   一份 Task 执行文
 ```
 
 新写入和新合同只生成 `project://`。`memory://project/.../tasks/.../context/...` 与早期 `kanban://.../context`
-仅由 Task Context decoder 作为迁移期读入别名接受，不再代表一个 Memory owner。Kanboard 保存 Task、状态、
+仅由 Task Context decoder 作为迁移期读入别名接受，不再代表一个 Memory owner。Work 保存 Task、状态、
 依赖、评论和必要 ref，不保存 Markdown 长正文。
 
 ## 2. 执行与发布 Role 图
@@ -62,21 +62,21 @@ OC Application
 └── ProjectRole → ProjectKnowledgeRole
 ```
 
-Role 图是静态能力声明，不复制运行时 Task DAG，也不保存 Project、Task、Session、Attempt 或审批状态。
+Role 图是静态能力声明，不复制运行时 Task DAG，也不保存 Project、Task、租约或审批状态。
 Team 的 Role、Skill、Tool 仍由 Team 声明；Agent 只是承担 Role 的运行主体。
 
-普通 Task 进入 `work/task-execution`；DAG 唯一汇点进入 `work/root-task-execution`。Work 只依据 Kanboard
-下游依赖派生的 `dag.role` 选择入口，多汇点或未知图失败关闭。Session 收到 execution ref 后先 open Role，
+普通 Task 进入 `work/task-execution`；DAG 唯一汇点进入 `work/root-task-execution`。Work 只依据 Task
+下游依赖派生的 `dag.role` 选择入口，多汇点或未知图失败关闭。Agent 领取 Task 收到 execution ref 后先 open Role，
 Contexture 再渐进披露 publication ref；open 不执行 Tool，也不把自然语言指令冒充完成保证。
 
 ## 3. Task Context
 
 ### 3.1 责任边界
 
-- **Kanboard**：Task、状态、DAG 原生依赖和归档事实的唯一 authority。
-- **Work Application**：控制 Context 生命周期、编译直接依赖交接、执行完成门。
+- **Work**：Task、状态、DAG 依赖、执行租约和归档事实的唯一 authority；控制 Context 生命周期、
+  编译直接依赖交接、执行完成门。
 - **Project Resource adapter**：保存 Task Context Markdown，提供稳定 ref、授权和按需 list/read/write。
-- **Omnigent**：Session、transcript、terminal 和 files 的 authority；Context 不复制完整聊天或 workspace。
+- **Agent**：自己的会话、对话记录、终端和文件；Context 不复制完整聊天或 workspace。
 - **Cockpit**：查询和导航，不维护 Task/Context 镜像，也不把正文批量塞进 Board。
 
 每个 Task 的目录固定为：
@@ -91,23 +91,23 @@ project://<project>/work/tasks/<task>/context/
 └── acceptance.md  # 逐项验收证据
 ```
 
-Root 是 Kanboard DAG 的唯一汇点，不是额外 WorkItem。`spec.md`、`brief.md`、`inherited.md` 由流程维护，
+Root 是 Task DAG 的唯一汇点，不是额外 WorkItem。`spec.md`、`brief.md`、`inherited.md` 由流程维护，
 Agent 不能覆写；其余文档由执行过程维护。单节点事项中，同一 Task 同时是 Root 和执行节点。
 
 ### 3.2 产生、交接、完成与归档
 
 1. Planning 产生结构化 spec，并拆成只有唯一汇点的原生 Task DAG。
 2. `commit-plan` 创建 Task 与依赖，给 Root 写 spec，给每个节点写 brief；全部成功后才发布 automatic Task。
-3. 创建或激活协作 Session 前，Work 只读取直接依赖的 `findings.md`，确定性重算当前 Task 的
-   `inherited.md`；不建立 mailbox、关系表或第二张图。
-4. Agent 按需读取 brief/inherited，执行中维护 notes；transcript 只留引用。
-5. Publication 写 findings 与 acceptance。非 Founder/automatic 完成仍要求非空 findings 和独立的
-   `OC-ACCEPTANCE: PASS`，因此漏读指令不能绕过完成门。
+3. Agent 领取 Task、租约确立后，Work 只读取直接依赖的 `findings.md`，确定性重算当前 Task 的
+   `inherited.md` 并随领取结果返回；不建立 mailbox、关系表或第二张图。
+4. Agent 按需读取 brief/inherited，执行中维护 notes，并经 `report-progress` 续租。
+5. Publication 写 findings 与 acceptance，Agent 再调用 `submit-task`。自动 Task 只能经有效租约完成，
+   且要求非空 findings 和独立的 `OC-ACCEPTANCE: PASS`，因此漏读指令不能绕过完成门。
 6. Task 归档后 Context 不删除并变为只读，`trust=archived` 只说明这次工作发生过，不自动成为长期知识。
 
-automatic Session 创建时自动进入 Task 协作；空白人工 Session 和关联现场默认保持普通工作台。用户显式选择
-“进入 Task 协作”后，服务端重算 inherited、幂等投递合同，并把 Task revision、Context ref、execution ref、
-publication ref 和 policy receipt 写入 binding。release 只解除引用，不删除上游 Session。
+自动 Task 与手动 Task 用同一条领取路径：Agent 调 `next-task` 领下一条自动 Task，或调 `claim-task` 按名
+领取一条 ready Task（自动或手动）。领取结果带 Task revision、execution ref、Holder 指令和重算后的
+`inherited.md`；`release-task` 只结束租约，不改动 Task Context。
 
 ## 4. Project 长期知识
 
@@ -142,7 +142,7 @@ pending ──Founder reject──> rejected
 
 ## 6. 不变量
 
-1. Kanboard 不存 Context 长正文；Project Resource 不拥有 Task 生命周期或 DAG。
+1. Work 不存 Context 长正文；Project Resource 不拥有 Task 生命周期或 DAG。
 2. Task Context 不因出现在项目目录中而成为 curated 知识。
 3. Project 文档按文种单写；Project Resource 与 Project Git 不隐式双写或镜像。
 4. 稳定业务 ref 不暴露物理根；所有持久路径由 adapter/Storage Catalog 解析。
@@ -150,7 +150,7 @@ pending ──Founder reject──> rejected
 6. archived Task Context 只读；所有写入继续执行授权、路径、大小与 CAS 检查。
 7. Agent 对 curated 文档没有绕过治理的直接写工具。
 8. Role containment 不复制 Task DAG、Team Role 或运行状态。
-9. ordinary/root 只由 Work 从 Kanboard DAG 派生；UI、Hands、Automation 不重新判断。
+9. ordinary/root 只由 Work 从 Task DAG 派生；UI 与 Agent 不重新判断。
 10. Publication 是收尾责任的渐进披露，不是自动回调或存储 owner。
 
 代码锚点：`oc_app/modules/work/application/task_context.py:1`、
@@ -161,4 +161,4 @@ pending ──Founder reject──> rejected
 `oc_app/modules/project/policies/knowledge_promotion.py:1`、
 `oc_app/capabilities/work/execution.py:1`、`oc_app/capabilities/work/publication.py:1`、
 `oc_app/capabilities/project/knowledge_role.py:1`、`oc_app/capabilities/project/publication.py:1`、
-`hands/task_sessions/application.py:1`。
+`oc_app/modules/work/application/leases.py:1`。

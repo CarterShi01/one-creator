@@ -20,14 +20,6 @@ def _now() -> str:
     return datetime.now(UTC).isoformat().replace("+00:00", "Z")
 
 
-class UnavailableScheduleProvider:
-    def _unavailable(self, *_args: object, **_kwargs: object):
-        raise OptionalProviderUnavailable("scheduling is not enabled on this Instance")
-
-    list_jobs = detail = runs = run_output = create = update = delete = _unavailable
-    pause = resume = run_now = status = _unavailable
-
-
 def unavailable_runtime_probe(
     clock: Callable[[], str] = _now,
 ) -> Callable[[], dict]:
@@ -48,6 +40,5 @@ def unavailable_runtime_probe(
 
 __all__ = [
     "OptionalProviderUnavailable",
-    "UnavailableScheduleProvider",
     "unavailable_runtime_probe",
 ]

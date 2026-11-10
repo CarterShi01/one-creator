@@ -82,28 +82,6 @@ class ReportedResidentProvider:
             raise KeyError("Resident Automation not found")
         return {"ok": True, "automation": self._observed(record["payload"])}
 
-    async def validate_definition(self, proposal: dict) -> dict:
-        return _unsupported()
-
-    async def create_definition(self, proposal: dict) -> dict:
-        return _unsupported()
-
-    async def update_definition(self, external_id: str, patch: dict,
-                                expected_revision: str = "") -> dict:
-        return _unsupported()
-
-    async def delete_definition(self, external_id: str,
-                                expected_revision: str = "") -> dict:
-        return _unsupported()
-
-    async def pause_definition(self, external_id: str, reason: str = "",
-                               expected_revision: str = "") -> dict:
-        return _unsupported()
-
-    async def resume_definition(self, external_id: str,
-                                expected_revision: str = "") -> dict:
-        return _unsupported()
-
     async def list_runs(self, external_id: str, offset: int = 0,
                         limit: int = 50) -> dict:
         parent = automation_ref(self.provider_id, external_id)
@@ -123,9 +101,6 @@ class ReportedResidentProvider:
 
     async def get_run_output(self, external_id: str, run_external_id: str,
                              byte_budget: int = 262_144) -> dict:
-        return _unsupported()
-
-    async def start_run(self, external_id: str) -> dict:
         return _unsupported()
 
     async def list_connections(self) -> dict:

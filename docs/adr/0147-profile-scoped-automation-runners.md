@@ -1,7 +1,7 @@
 ---
 id: "0147"
 title: "Automation Runner 可按 Team Profile 区分同 Hand 的执行通道"
-status: accepted
+status: superseded
 date: 2026-10-30
 decision: "Automation Runner 增加可选 profile 绑定；automatic Task 仍只冻结 Team Profile 与 Hand，不保存 Runner 或 Agent。派发时先按 ProjectWorkspace + Hand 找到候选，再优先选择与 Task Profile 精确绑定的 Runner；只有不存在精确绑定时才使用存量无 profile 的通用 Runner。同一 Machine + Hand + Profile 最多一个 enabled Runner，无 profile 的通用槽也最多一个。"
 why: "一台机器可同时拥有后台 Copilot/Claude 与日常 VS Code 工作区 Copilot/Claude；两组通道分别共享同一个 Hand，却需要不同 Omnigent Agent。原 Machine + Hand 唯一约束无法表达四条通路，切换 Project default 或禁用既有 Runner 会破坏已验收通道，而把 Runner/Agent 写进 Task 又会泄漏物理放置。Profile 已是用户选择的业务执行身份，因此它是最窄且可理解的区分维度。"
@@ -11,7 +11,14 @@ tags: [automation, runner, profile, omnigent, prefect, routing, vscode]
 project: "one-creator"
 depends_on: ["0129"]
 related_to: ["0119", "0126", "0141"]
+superseded_by: "0154"
 ---
+
+<!-- ADR-STATUS-BANNER:START (auto, gen-adr-index.py) -->
+> ⚠️ **历史决策,已被取代([0154](0154-agents-pull-work-under-a-lease-and-omnigent-exits.md))——不代表现行设计。** **现状真相在 `docs/design/`,别把本文当 live 约束**(ADR-0023:ADR 是按需查的档案,不是推理上下文;当时对、今天未必)。
+<!-- ADR-STATUS-BANNER:END -->
+
+> 2026-11-10 由 [ADR 0154](0154-agents-pull-work-under-a-lease-and-omnigent-exits.md) 取代：Omnigent 与 Prefect 已删除，自动 Task 由 Agent 经 MCP 持租约领取；OC 不运行自动化。
 
 # 0147. Automation Runner 可按 Team Profile 区分同 Hand 的执行通道
 

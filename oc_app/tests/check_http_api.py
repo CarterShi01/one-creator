@@ -45,8 +45,6 @@ class API:
     def catalog(self, **arguments):
         return {"available": True, "buckets": {}}
 
-    async def list_schedules(self, **arguments):
-        return {"schedules": []}
 
     def list_providers(self, **arguments):
         self.calls.append(("list_providers", arguments))
@@ -64,7 +62,7 @@ class API:
         self.calls.append(("list_automations", arguments))
         return {"schema": "oc.resident-automations/1", "automations": []}
 
-    def create_automation(self, proposal):
+    def create_automation(self, proposal):  # must never be reachable over HTTP
         self.calls.append(("create_automation", proposal))
         return {"ok": True, "automation": {"ref": "resident-automation://muse/daily"}}
 
@@ -214,7 +212,7 @@ async def check() -> None:
     api = API()
     reconciliation = ReconciliationHTTPAPI()
     channels = SimpleNamespace(
-        work_api=api, storage_health_api=api, schedule_api=api, audit_api=api,
+        work_api=api, storage_health_api=api, audit_api=api,
         team_ops_api=api,
         infrastructure_api=api, operations_api=api,
         project_workspace_api=api, work_lease_api=api,
@@ -236,7 +234,10 @@ async def check() -> None:
     })
     assert moved == (200, {"ok": True, "task": {"id": "41", "status": "running"}})
 
-    assert await request(app, "GET", "/v1/schedule/list") == (200, {"schedules": []})
+    # OC schedules nothing and never writes or triggers an Agent's automation.
+    assert not [row for row in HUMAN_ROUTES if row.path.startswith("/v1/schedule/")]
+    assert not [row for row in HUMAN_ROUTES
+                if row.path.startswith("/v1/resident/") and row.method != "GET"]
     providers = await request(app, "GET", "/v1/team/ops/providers")
     assert providers == (200, {"count": 1, "providers": [{"name": "skillopt-sleep"}]})
     assert await request(app, "GET", "/v1/resident/manifest") == (
@@ -249,18 +250,7 @@ async def check() -> None:
     assert api.calls[-1] == ("list_automations", {
         "provider_ref": "resident-provider://muse", "limit": 25,
     })
-    created_resident = await request(app, "POST", "/v1/resident/automations", body={
-        "name": "Daily", "instruction": "Summarize OC",
-        "trigger": {"type": "schedule", "expression": "@daily"},
-        "context_refs": [], "output_policy": {"mode": "native-chat"},
-        "provider_ref": "resident-provider://muse", "idempotency_key": "daily-1",
-    })
-    assert created_resident[0] == 201
-    assert api.calls[-1][0] == "create_automation"
-    assert (await request(app, "POST", "/v1/resident/automation-run/start", body={
-        "automation_ref": "resident-automation://muse/daily",
-        "idempotency_key": "run-1",
-    }))[1]["state"] == "queued"
+    assert all(call[0] not in {"create_automation", "start_run"} for call in api.calls)
     assert (await request(app, "GET", "/v1/resident/connections?limit=50"))[0] == 200
     assert (await request(app, "GET", "/v1/receipts?limit=25"))[1]["limit"] == 25
     assert await request(app, "GET", "/v1/storage/health") == (200, {"available": False})
@@ -327,7 +317,7 @@ async def check() -> None:
         "decision": "approve", "expected_revision": 1,
     })
     assert decided[1]["promotion"]["state"] == "applied"
-    assert await request(app, "GET", "/v1/schedule/list", token="bad") == (
+    assert await request(app, "GET", "/v1/resident/manifest", token="bad") == (
         401, {"error": "unauthorized"},
     )
 

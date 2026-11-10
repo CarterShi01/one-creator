@@ -100,17 +100,17 @@
 | [0116](0116-workflow-retired-into-team-skill-sedimentation.md) | workflow 从一级目录退役,降为 /learn 的一种沉淀 method;编排是角色能力不是系统能力 | ✅ accepted | 2026-08-14 | founder | 取代 ['0019', '0031', '0054'] |
 | [0117](0117-domain-brain-agent-profile-distribution-compilation-boundaries.md) | Agent 接口采用双投影编译链：Brain MCP 与 Agent Profile 平级，Distribution 只消费两份发布物 | ✅ accepted | 2026-08-15 | founder, architect |  |
 | [0118](0118-team-roster-as-contexture-subtree-and-foreign-mcp-through-gateway-channel.md) | Team 的声明就是类：profile 编译成 Contexture 子树，可集中的外部 MCP 经 agentgateway 回到 Tool 节点 | ✅ accepted | 2026-08-23 | founder, architect |  |
-| [0119](0119-runner-truth-execution-realign-acp-prefect-kanboard.md) | L1/L2/L3 归还生态：执行接口收敛 ACP，运行时机制交给 Prefect，Task 存储/卡语义交给 Kanboard，自研只留产品语义 | ✅ accepted | 2026-08-24 | founder, architect |  |
+| [0119](0119-runner-truth-execution-realign-acp-prefect-kanboard.md) | L1/L2/L3 归还生态：执行接口收敛 ACP，运行时机制交给 Prefect，Task 存储/卡语义交给 Kanboard，自研只留产品语义 | ↩️ superseded | 2026-08-24 | founder, architect | → 0154 |
 | [0120](0120-three-usage-lines-and-resident-hermes-terminal-position.md) | OC 三条使用主线路与 Hermes 终态：交互 Hand、Runner 自动执行、Resident Provider | ✅ accepted | 2026-08-28 | founder, architect | 取代 ['0016', '0088'] |
 | [0121](0121-learning-governance-and-core-system-schedule-ownership.md) | 学习终态走显式 DraftDecision；核心机系统 schedule 归 Operations 声明 | ↩️ superseded | 2026-08-27 | founder, architect | → 0130 |
 | [0122](0122-omnigent-runtime-plane-direct-workbench-and-managed-session-role.md) | Omnigent 成为 Agent 运行平面；Workbench 直连，OC 只编排受管 Session | ↩️ superseded | 2026-08-29 | founder, architect | → 0125 |
 | [0123](0123-suspend-architecture-brain-and-retire-directory-derived-roles.md) | 暂停 Architecture/Brain，撤销由源码与部署目录派生的系统 Role | ↩️ superseded | 2026-08-29 | founder, architect | → 0124 |
 | [0124](0124-independent-architecture-disclosure-and-brain.md) | 以独立只披露 Application 恢复 Architecture/Brain 决策面 | ✅ accepted | 2026-08-29 | founder, architect | 取代 ['0123'] |
 | [0125](0125-brain-hands-resident-hermes-substrate-vertical-ownership.md) | Brain、Hands、Resident Hermes 与 Substrate 按产品责任垂直切分 | ✅ accepted | 2026-08-29 | founder, architect | 取代 ['0122'] |
-| [0126](0126-kanboard-task-omnigent-hand-prefect-attempt.md) | Project work 收敛为 Kanboard Task、Omnigent Hand、Prefect Attempt | ✅ accepted | 2026-08-30 | founder |  |
+| [0126](0126-kanboard-task-omnigent-hand-prefect-attempt.md) | Project work 收敛为 Kanboard Task、Omnigent Hand、Prefect Attempt | ↩️ superseded | 2026-08-30 | founder | → 0154 |
 | [0127](0127-retire-cockpit-semantic-catalog.md) | 退役 Cockpit Semantic Catalog，系统上下文归双 MCP Role 图谱与实时 Authority | ✅ accepted | 2026-08-30 | founder, architect |  |
 | [0128](0128-cockpit-runtime-center-automation-lanes.md) | Cockpit 运行中心采用中心 Worker、Automation Lane 与统一 Task Session | ↩️ superseded | 2026-08-31 | founder | → 0129 |
-| [0129](0129-project-workspace-hand-runner-routing.md) | 自动 Task 按 ProjectWorkspace 与 Hand 匹配 Automation Runner | ✅ accepted | 2026-08-31 | founder | 取代 ['0128'] |
+| [0129](0129-project-workspace-hand-runner-routing.md) | 自动 Task 按 ProjectWorkspace 与 Hand 匹配 Automation Runner | ↩️ superseded | 2026-08-31 | founder | → 0154 |
 | [0130](0130-contexture-team-ops-skillopt-provider-native-cron.md) | Team Ops 保持 Contexture-first；SkillOpt-Sleep 以受限 MCP 接入并复用原生 cron | ✅ accepted | 2026-08-31 | founder, architect | 取代 ['0121'] |
 | [0131](0131-cockpit-next-web-and-installable-mobile-web-release-scope.md) | Cockpit Next 当前产品范围收敛为桌面 Web 与可安装移动 Web | ✅ accepted | 2026-09-04 | founder |  |
 | [0132](0132-cockpit-next-retains-independent-oc-next-product-origin.md) | Cockpit Next 保持独立 oc-next 产品入口，不切换 Legacy 正式域名 | ↩️ superseded | 2026-09-04 | founder | → 0138 |
@@ -128,11 +128,11 @@
 | [0144](0144-project-tree-is-the-single-content-model.md) | Project Tree 成为唯一内容模型 | ✅ accepted | 2026-10-20 | founder, architect |  |
 | [0145](0145-space-is-three-trees-and-two-lenses.md) | 空间由三棵真实树与两个工作视图组成 | ✅ accepted | 2026-10-21 | founder, architect |  |
 | [0146](0146-project-types-require-team-roles.md) | Project Type 是由 Team Role 强制执行的行为契约 | ✅ accepted | 2026-10-29 | founder, architect |  |
-| [0147](0147-profile-scoped-automation-runners.md) | Automation Runner 可按 Team Profile 区分同 Hand 的执行通道 | ✅ accepted | 2026-10-30 | founder, architect |  |
+| [0147](0147-profile-scoped-automation-runners.md) | Automation Runner 可按 Team Profile 区分同 Hand 的执行通道 | ↩️ superseded | 2026-10-30 | founder, architect | → 0154 |
 | [0148](0148-agent-source-reconciliation-unifies-agent-web-and-continuous-sync.md) | Source Reconciliation 统一 Agent、Web 与持续上下文更新 | ✅ accepted | 2026-11-05 | founder, architect |  |
 | [0149](0149-hermes-family-and-direct-dependencies-exit-oc-core.md) | Hermes 族及直接依赖闭包退出 OC Core | ✅ accepted | 2026-11-06 | founder, architect |  |
 | [0150](0150-one-native-runtime-two-placements-and-oc-owned-work.md) | 一个原生运行时、两种部署形态；Work Task 权威进入 OC Object DB | ✅ accepted | 2026-11-09 | founder, architect |  |
 | [0151](0151-notebook-exits-oc-core.md) | Notebook 整体退出 OC Core | ✅ accepted | 2026-11-09 | founder, architect | 取代 ['0135'] |
 | [0152](0152-public-acquisition-stays-closed-until-protected-release.md) | 公开安装获取默认关闭，直到受保护发行通过安全门 | ✅ accepted | 2026-11-09 | founder, architect |  |
 | [0153](0153-product-ships-as-one-native-library-with-pinned-plan-trust.md) | 发行物不携带 Python 源码：产品编译为每平台一个原生库，授权只信任内置公钥 | ✅ accepted | 2026-11-09 | founder, architect |  |
-| [0154](0154-agents-pull-work-under-a-lease-and-omnigent-exits.md) | Agent 经 MCP 领任务并持租约执行，唤醒复用 Message；Omnigent 退出 | 🟡 proposed | 2026-11-09 | founder, architect |  |
+| [0154](0154-agents-pull-work-under-a-lease-and-omnigent-exits.md) | Agent 经 MCP 领任务并持租约执行，唤醒复用 Message；Omnigent 退出 | ✅ accepted | 2026-11-10 | founder, architect | 取代 ['0119', '0126', '0129', '0147'] |

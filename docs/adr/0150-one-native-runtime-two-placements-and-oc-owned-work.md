@@ -14,6 +14,8 @@ supersedes: null
 superseded_by: null
 ---
 
+> 2026-11-10 按 [ADR 0154](0154-agents-pull-work-under-a-lease-and-omnigent-exits.md) 修订：原生运行时只运行 `oc-app`，私有云再加 `edge`；`omnigent-server`、`prefect-server` 与 `work-automation` 已删除，只占 443。
+
 # 0150. 一个原生运行时、两种部署形态；Work Task 权威进入 OC Object DB
 
 ## 决策

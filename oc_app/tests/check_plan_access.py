@@ -1,4 +1,4 @@
-"""Signed Plan cache, offline grace, Free fallback, and real Schedule gate."""
+"""Signed Plan cache, offline grace and Free fallback decisions."""
 
 from __future__ import annotations
 
@@ -20,7 +20,6 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 from oc_app.modules.plan import PlanAccess, PlanLeaseRefresher
-from oc_app.modules.schedule.application import ScheduleActor, ScheduleApplication
 
 
 NOW = datetime.datetime(2026, 10, 31, 8, 0, tzinfo=datetime.UTC)
@@ -79,33 +78,6 @@ def write_cache(path: Path, *, private_key: Ed25519PrivateKey,
     }
     path.write_text(json.dumps(document, sort_keys=True), encoding="utf-8")
     path.chmod(0o600)
-
-
-class Provider:
-    def __init__(self) -> None:
-        self.creates = 0
-
-    def create(self, prompt, schedule, name, deliver, skills, model, provider):
-        self.creates += 1
-        return {"id": "schedule-01", "prompt": prompt, "schedule": schedule}
-
-
-class Ownership:
-    def claim(self, job_id, principal_id):
-        assert (job_id, principal_id) == ("schedule-01", "owner")
-
-    def owner_of(self, job_id):
-        return "owner"
-
-
-def application(access: PlanAccess, provider: Provider) -> ScheduleApplication:
-    return ScheduleApplication(
-        provider, Ownership(),
-        actor=lambda: ScheduleActor(
-            principal_id="owner", permissions=frozenset({"schedule.manage"}),
-        ),
-        capability=access.decision,
-    )
 
 
 async def check_background_refresh(instance_root: Path) -> None:
@@ -240,11 +212,7 @@ def check() -> None:
             path, enforced=True, binding_path=binding_path, clock=lambda: NOW,
         )
         assert discovered.decision("work.scheduling")["allowed"] is True
-        provider = Provider()
-        created = asyncio.run(application(active, provider).create_schedule(
-            prompt="Daily review", schedule="0 9 * * *",
-        ))
-        assert created["ok"] is True and provider.creates == 1
+        assert active.decision("work.scheduling")["allowed"] is True
 
         offline = PlanAccess(
             path, enforced=True, official_home=OFFICIAL_HOME,
@@ -258,17 +226,9 @@ def check() -> None:
             instance_id=INSTANCE_ID, public_key_thumbprint=THUMBPRINT,
             clock=lambda: NOW + datetime.timedelta(days=22),
         )
-        blocked_provider = Provider()
-        blocked = asyncio.run(application(expired, blocked_provider).create_schedule(
-            prompt="Must not reach provider", schedule="0 9 * * *",
-        ))
-        assert blocked == {"ok": False, "error": {
-            "code": "plan-capability-required",
-            "message": "Personal Pro is required to create a schedule.",
-            "capability": "work.scheduling", "plan_id": "free",
-            "state": "needs_attention",
-        }}
-        assert blocked_provider.creates == 0
+        blocked = expired.decision("work.scheduling")
+        assert blocked["allowed"] is not True
+        assert (blocked.get("plan_id"), blocked.get("state")) == ("free", "needs_attention")
 
         tampered = json.loads(path.read_text(encoding="utf-8"))
         tampered["activation_token"] += "!"
@@ -295,4 +255,4 @@ def check() -> None:
 
 if __name__ == "__main__":
     check()
-    print("OC Plan access: signed lease, offline grace, Free fallback and Schedule gate pass")
+    print("OC Plan access: signed lease, offline grace, and Free fallback pass")

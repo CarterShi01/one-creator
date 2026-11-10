@@ -2,6 +2,8 @@
 
 > **2026-11-09（ADR 0150）：本文描述的 Docker Compose 交付已退役。** 现在只有一个原生运行时和两种部署形态
 > （本地 / 私有云），见 [部署总览](../../deployment/README.md) 与 [终态设计](../../docs/briefs/oc-commercial-end-state-design.md)。以下内容仅作历史记录。
+> 2026-11-10 起，下文中的 Omnigent、Workbench、OIDC handoff、Automation Worker 与 Prefect 也已删除
+> （[ADR 0154](../adr/0154-agents-pull-work-under-a-lease-and-omnigent-exits.md)）；原生运行时只运行 OC App，私有云另加 HTTPS edge。
 
 状态：八服务 Personal RC 验收流程（Panel 已移除，OC App `/v1` 是唯一面向人的 API）
 

@@ -57,18 +57,9 @@ class ProductCompositionTests(unittest.TestCase):
         with self.assertRaises(RuntimeError):
             asyncio.run(sources._hub({"operation": "search"}))
 
-    def test_schedule_no_provider_preserves_plan_and_ownership(self):
-        app = self.app(principal="ordinary", permissions=frozenset({"schedule.manage"}))
-        app.storage_runtime.initialize()
-        from oc_app.bootstrap.owner_import import initialize_empty
-        initialize_empty(dataset="schedule", factory=app.relational)
-        app.schedule_api.capability = lambda _: {"allowed": False}
-        result = asyncio.run(app.schedule_api.create_schedule(prompt="x", schedule="@daily"))
-        self.assertEqual(result["error"]["code"], "plan-capability-required")
-        app.schedule_api.capability = lambda _: {"allowed": True}
-        result = asyncio.run(app.schedule_api.create_schedule(prompt="x", schedule="@daily"))
-        self.assertEqual(result["error"]["code"], "optional-provider-unavailable")
-        self.assertIsNone(app.schedule_api.ownership.owner_of("uncreated"))
+    def test_no_schedule_service_exists(self):
+        app = self.app(principal="ordinary")
+        self.assertFalse(hasattr(app, "schedule_api"))
 
     def test_information_absent_processor_is_not_processing_ready(self):
         app = self.app(principal="ordinary")
@@ -94,8 +85,7 @@ class ProductCompositionTests(unittest.TestCase):
         compose = yaml.safe_load((ROOT / "oc_app/runtime/compose.yaml").read_text())
         self.assertEqual(set(compose["services"]), {"oc-app", "information-delivery-worker", "oc-architecture"})
         self.assertNotIn("hermes", json.dumps(compose).lower())
-        deps = compose["services"]["oc-app"]["depends_on"]
-        self.assertEqual(set(deps), {"omnigent-server", "oc-prefect"})
+        self.assertNotIn("depends_on", compose["services"]["oc-app"])
 
     def test_usage_ledger_retained_without_vendor_collector(self):
         catalog, runtime = configure_storage(storage_root=self.root)

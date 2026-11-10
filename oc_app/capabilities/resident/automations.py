@@ -26,72 +26,6 @@ class GetAutomation(Tool):
         return await services(self).resident_api.get_automation(automation_ref)
 
 
-class ValidateAutomation(Tool):
-    def __init__(self) -> None:
-        super().__init__(name="validate", description="Validate and normalize a complete Automation Definition proposal without writing.", read_only=True)
-
-    async def invoke(self, proposal: dict) -> dict:
-        return await services(self).resident_api.validate_automation(proposal)
-
-
-class CreateAutomation(Tool):
-    def __init__(self) -> None:
-        super().__init__(name="create", description="Create one validated unattended Automation Definition through a selected Provider.")
-
-    async def invoke(self, name: str, instruction: str, trigger: dict,
-                     context_refs: list[str], output_policy: dict,
-                     provider_ref: str, idempotency_key: str) -> dict:
-        return await services(self).resident_api.create_automation({
-            "name": name, "instruction": instruction, "trigger": trigger,
-            "context_refs": context_refs, "output_policy": output_policy,
-            "provider_ref": provider_ref, "idempotency_key": idempotency_key,
-        })
-
-
-class UpdateAutomation(Tool):
-    def __init__(self) -> None:
-        super().__init__(name="update", description="Apply a revision-guarded patch to one Automation Definition.")
-
-    async def invoke(self, automation_ref: str, patch: dict, expected_revision: str,
-                     idempotency_key: str) -> dict:
-        return await services(self).resident_api.update_automation(
-            automation_ref, patch, expected_revision, idempotency_key,
-        )
-
-
-class PauseAutomation(Tool):
-    def __init__(self) -> None:
-        super().__init__(name="pause", description="Pause future triggers for one Automation Definition without stopping an active Run.")
-
-    async def invoke(self, automation_ref: str, expected_revision: str,
-                     idempotency_key: str, reason: str = "") -> dict:
-        return await services(self).resident_api.pause_automation(
-            automation_ref, reason, expected_revision, idempotency_key,
-        )
-
-
-class ResumeAutomation(Tool):
-    def __init__(self) -> None:
-        super().__init__(name="resume", description="Resume future triggers for one paused Automation Definition after validation.")
-
-    async def invoke(self, automation_ref: str, expected_revision: str,
-                     idempotency_key: str) -> dict:
-        return await services(self).resident_api.resume_automation(
-            automation_ref, expected_revision, idempotency_key,
-        )
-
-
-class DeleteAutomation(Tool):
-    def __init__(self) -> None:
-        super().__init__(name="delete", description="Delete one Automation Definition while retaining provider-supported Run history.")
-
-    async def invoke(self, automation_ref: str, expected_revision: str,
-                     idempotency_key: str) -> dict:
-        return await services(self).resident_api.delete_automation(
-            automation_ref, expected_revision, idempotency_key,
-        )
-
-
 class ReportAutomationDefinition(Tool):
     def __init__(self) -> None:
         super().__init__(
@@ -108,48 +42,20 @@ class ReportAutomationDefinition(Tool):
         )
 
 
-class AuthorAutomation(Skill):
+class RecordAutomation(Skill):
     def __init__(self) -> None:
         super().__init__(
-            name="author-automation",
-            description="Turn an unattended-work request into a valid provider-bound Definition.",
+            name="record-automation",
+            description="Keep OC's record of an automation you run on your own platform current.",
             instructions=(
-                "1. Inspect candidate Providers and select only one with fresh evidence for every "
-                "required capability. 2. Write a self-contained instruction, but keep changing OC "
-                "facts as context_refs. 3. Make trigger timezone, output policy, and failure attention "
-                "explicit. 4. Validate the complete proposal. 5. Show the material behavior and obtain "
-                "confirmation before create. 6. Create once with an idempotency key and re-read the "
-                "returned automation_ref. Never test authoring by creating a disposable live schedule."
+                "1. Create, change, pause, or delete the scheduled task on your own platform; OC never "
+                "does this for you. 2. Report its current Definition with the next generation number, "
+                "including its schedule as you declared it and what it does. 3. Re-read the record and "
+                "confirm it matches what your platform now holds."
             ),
             uses=(
-                "resident/providers/list", "resident/providers/get",
-                "resident/automations/definitions/validate",
-                "resident/automations/definitions/create",
+                "resident/automations/definitions/report",
                 "resident/automations/definitions/get",
-            ),
-        )
-
-
-class ChangeAutomation(Skill):
-    def __init__(self) -> None:
-        super().__init__(
-            name="change-automation",
-            description="Safely change, pause, resume, or delete an existing Automation Definition.",
-            instructions=(
-                "1. Get the exact Definition and current revision. 2. Preserve fields the user did not "
-                "ask to change and validate the complete resulting Definition. 3. Explain changes to "
-                "trigger, instruction, context, output, Provider, or enabled state. 4. Obtain clear "
-                "confirmation for delete or material behavioral changes. 5. Send one idempotent write "
-                "with the expected revision. 6. Re-read the Definition and report convergence; a receipt "
-                "alone is not convergence."
-            ),
-            uses=(
-                "resident/automations/definitions/get",
-                "resident/automations/definitions/validate",
-                "resident/automations/definitions/update",
-                "resident/automations/definitions/pause",
-                "resident/automations/definitions/resume",
-                "resident/automations/definitions/delete",
             ),
         )
 
@@ -158,21 +64,15 @@ class AutomationDefinitionsRole(Role):
     def __init__(self) -> None:
         super().__init__(
             name="definitions",
-            description="Read and change unattended work intent, triggers, context, and output policy.",
+            description="Read and report the automations Agents run on their own platforms.",
             instructions=(
-                "List without instruction bodies, then get the exact automation_ref before a change. "
-                "Validate the complete proposed Definition against the selected Provider before create "
-                "or update. Preserve context_refs as OC refs instead of copying mutable OC data into "
-                "the instruction. Check supported_actions and freshness, use the current revision when "
-                "provided, obtain clear confirmation for delete or material schedule/output changes, "
-                "and re-read after every receipt."
+                "These are records. The Agent that owns an automation creates, changes, and runs it "
+                "on its own platform and reports its current Definition here; OC never creates, "
+                "changes, pauses, or triggers it. List without instruction bodies, then get one "
+                "automation_ref for detail."
             ),
-            skills=[AuthorAutomation(), ChangeAutomation()],
-            tools=[
-                ListAutomations(), GetAutomation(), ValidateAutomation(), CreateAutomation(),
-                UpdateAutomation(), PauseAutomation(), ResumeAutomation(), DeleteAutomation(),
-                ReportAutomationDefinition(),
-            ],
+            skills=[RecordAutomation()],
+            tools=[ListAutomations(), GetAutomation(), ReportAutomationDefinition()],
         )
 
 
@@ -205,17 +105,6 @@ class GetAutomationRunOutput(Tool):
         )
 
 
-class StartAutomationRun(Tool):
-    def __init__(self) -> None:
-        super().__init__(name="start", description="Start one new Run of an existing enabled Automation Definition.")
-
-    async def invoke(self, automation_ref: str, idempotency_key: str,
-                     reason: str = "") -> dict:
-        return await services(self).resident_api.start_run(
-            automation_ref, idempotency_key=idempotency_key, reason=reason,
-        )
-
-
 class ReportAutomationRun(Tool):
     def __init__(self) -> None:
         super().__init__(
@@ -233,42 +122,20 @@ class ReportAutomationRun(Tool):
         )
 
 
-class RecoverAutomationRun(Skill):
-    def __init__(self) -> None:
-        super().__init__(
-            name="recover-automation-run",
-            description="Diagnose a failed, missing, stale, or blocked Automation Run.",
-            instructions=(
-                "1. Get the Definition and Provider evidence. 2. List Runs and select the exact run_ref. "
-                "3. Read bounded output only when metadata is insufficient. 4. Classify definition error, "
-                "provider outage, connection failure, authorization need, or unknown; do not rewrite intent "
-                "to hide an outage. 5. If the Definition remains valid and the user approves, start one new "
-                "Run with an idempotency key. 6. Re-read the new Run and report what remains unproven."
-            ),
-            uses=(
-                "resident/automations/definitions/get", "resident/providers/get",
-                "resident/automations/runs/list", "resident/automations/runs/get",
-                "resident/automations/runs/get-output", "resident/automations/runs/start",
-            ),
-        )
-
-
 class AutomationRunsRole(Role):
     def __init__(self) -> None:
         super().__init__(
             name="runs",
-            description="Start and diagnose concrete executions of Resident Automation Definitions.",
+            description="Read and report the runs of automations Agents run themselves.",
             instructions=(
-                "Start only an existing Definition named by automation_ref. List bounded Run metadata "
-                "before reading an output body. Diagnose from the Definition, Provider evidence, and Run "
-                "record together; never infer business completion from provider success alone. A retry is "
-                "a new Run, not a mutation of history. Re-read after start and preserve unknown when the "
-                "Provider cannot prove a terminal state."
+                "The owning Agent reports each Run state transition. List bounded Run metadata "
+                "before reading an output body; never infer business completion from provider "
+                "success alone, and keep unknown when the Agent has not reported a terminal state. "
+                "OC cannot start or retry a Run."
             ),
-            skills=[RecoverAutomationRun()],
             tools=[
                 ListAutomationRuns(), GetAutomationRun(), GetAutomationRunOutput(),
-                StartAutomationRun(), ReportAutomationRun(),
+                ReportAutomationRun(),
             ],
         )
 
@@ -277,12 +144,12 @@ class AutomationsRole(Role):
     def __init__(self) -> None:
         super().__init__(
             name="automations",
-            description="Manage unattended work definitions and inspect their provider executions.",
+            description="Records of automations that Agents run on their own platforms.",
             instructions=(
-                "Open definitions to inspect or change what should run, its trigger, context, and "
-                "output policy. Open runs to start or diagnose a concrete execution. A Definition "
-                "is not a Run, and a Resident Run is not a Work Task Attempt. Provider outage must "
-                "not be repaired by silently changing user intent or deleting the Definition."
+                "Automation does not belong to OC: Agents run their own scheduled tasks and report "
+                "them here, and OC only keeps the record. Open definitions for what an automation "
+                "does and its declared schedule; open runs for what it reported. A Definition is "
+                "not a Run, and a Run is not a Work Task."
             ),
             children=[AutomationDefinitionsRole(), AutomationRunsRole()],
         )

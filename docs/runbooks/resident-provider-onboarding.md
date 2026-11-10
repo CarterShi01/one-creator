@@ -88,8 +88,8 @@ OC_RESIDENT_REPORTED_PROVIDERS_JSON=[
 5. 停止上报并越过测试 TTL，验证对象变为 stale 而不是消失；恢复上报后重新 fresh。
 6. 用另一个 principal 尝试写 Muse，必须被 reporter binding 拒绝。
 
-验收期间不需要也不允许 OC 控制 Muse 主聊天或云电脑。以后若供应商提供稳定、可授权、可审计的正式控制
-API，再新增一个 `api-managed` Adapter；稳定 ref、Contexture 树和 Cockpit DTO 不因此改变。
+OC 不控制 Muse 主聊天或云电脑，也不运行、触发、暂停或修改宿主的自动化；即使供应商以后提供控制 API，
+OC 仍只记录宿主上报的事实。
 
 ## 5. 回滚
 

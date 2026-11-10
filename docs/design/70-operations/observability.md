@@ -2,15 +2,15 @@
 doc: design
 title: "可观测性与故障诊断"
 status: current
-summary: "存活、依赖健康、Provider 运行态、业务状态和验证收据各自独立；页面查询保留 unknown/unavailable，不把缺信号解释为正常。"
+summary: "存活、依赖健康、Agent 可达性、业务状态和验证收据各自独立；页面查询保留 unknown/unavailable，不把缺信号解释为正常。"
 canon_ref: operations
-last_reconciled: "2026-09-21"
+last_reconciled: "2026-11-10"
 owns: [observability]
 ---
 
 # 可观测性与故障诊断
 
-术语索引：[Contexture](../glossary.md#contexture)、[Role](../glossary.md#role)、[Telemetry](../glossary.md#telemetry)、[owner Module](../glossary.md#owner-module)、[authority](../glossary.md#authority)、[Host](../glossary.md#host)。
+术语索引：[Contexture](../glossary.md#contexture)、[Role](../glossary.md#role)、[Telemetry](../glossary.md#telemetry)、[owner Module](../glossary.md#owner-module)、[authority](../glossary.md#authority)。
 
 ## 1. 信号分层
 
@@ -18,19 +18,19 @@ owns: [observability]
 |---|---|---|
 | liveness | 进程能否响应 | `/health/live`、容器 healthcheck |
 | dependency health | Storage/Provider/服务是否可用 | Doctor 与安全 receipt |
-| runtime | Agent、Host、Harness、Session 是否可用 | Omnigent API / Workbench |
-| workflow | flow attempt 是否运行/重试 | Prefect |
-| business state | Kanboard Task、Project 当前状态 | owner Module / 外部 authority |
+| Agent 可达性 | 某个 Agent 多久能响应「有任务可领」 | Work `dispatch-status`（`GET /v1/work/dispatch`）的 Agent 段 |
+| 执行进展 | 某个 Task 由谁持有、最近一次汇报、是否在等人 | Work `task-lease`（`GET /v1/work/lease`） |
+| business state | Work Task、Project 当前状态 | owner Module / 外部 authority |
 | verification receipt | 某档合同测试是否通过 | verification/e2e report |
 | external tool binding | 外部 MCP 声明、session 与合同是否一致 | Team McpBinding + AgentGatewayChannel registry |
 
-这些信号不能互相推出。服务 live 不表示依赖可用，Omnigent Session active 不表示 Task 已完成，Prefect
-Flow Run 成功也不能替代 Kanboard 的业务状态。
+这些信号不能互相推出。服务 live 不表示依赖可用；Agent 显示随叫随到不表示它会领到某个 Task；租约 active
+只表示持有者按时汇报，Task 是否完成仍以 Work 状态为准。
 
 ## 2. unknown、freshness 与页面隔离
 
-缺行、过期或 Provider 不可达必须保留 unknown/unavailable；不能转成空列表或绿色。Omnigent 保留
-Host/Session 的实时状态；health receipt 携带生成时间。前端视图层在每次页面读取内记录各上游来源
+缺行、过期或 Provider 不可达必须保留 unknown/unavailable；不能转成空列表或绿色。Agent 的进程与会话
+状态 OC 看不到，可达性只来自 Agent 自己的调用与探测响应；health receipt 携带生成时间。前端视图层在每次页面读取内记录各上游来源
 状态；某一来源失败只使对应 section 降级，不写入跨请求缓存，也不把旧值冒充当前值。
 
 ## 3. 请求路径与诊断路径
@@ -58,6 +58,6 @@ Contexture Runtime 在披露链路之外自动记录最小 Node 使用统计：R
 错误次数和最后使用时间。上报失败不得改变业务调用结果，统计也不能反向影响 Agent 路由；当前没有
 公开的通用 Telemetry Tool。
 
-代码锚点：`oc_app/hosts/service/health.py:1`、`hands/providers/omnigent/provider.py:1`、
+代码锚点：`oc_app/hosts/service/health.py:1`、`oc_app/modules/work/policies/task_lease.py:1`、
 `ops/observe/doctor.py:171`、`ops/observe/infra_view.py:1`、
 `frontend/workspace/src/query/views/assemble.ts:1`、`storage/health.py:1`。

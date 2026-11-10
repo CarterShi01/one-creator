@@ -271,61 +271,6 @@ class ResidentApplication:
             result["automation"].setdefault("observed_at", self.clock())
         return result
 
-    async def validate_automation(self, proposal: dict) -> dict:
-        provider_ref = str(proposal.get("provider_ref") or "").strip()
-        if not provider_ref:
-            candidates = [item for item in self.registrations if item.automations is not None]
-            if len(candidates) != 1:
-                raise ValueError("provider_ref is required")
-            backend = candidates[0].automations
-        else:
-            provider_id, = parse_ref(provider_ref, expected="resident-provider")
-            backend = self._registration(provider_id).automations
-        if backend is None:
-            raise ValueError("resident-action-unsupported")
-        return await backend.validate_definition(proposal)
-
-    async def create_automation(self, proposal: dict) -> dict:
-        _required_idempotency_key(str(proposal.get("idempotency_key") or ""))
-        validated = await self.validate_automation(proposal)
-        if validated.get("ok") is False:
-            return validated
-        provider_id, = parse_ref(
-            validated["proposal"]["provider_ref"], expected="resident-provider",
-        )
-        backend = self._registration(provider_id).automations
-        if backend is None:
-            raise ValueError("resident-action-unsupported")
-        return await backend.create_definition(validated["proposal"])
-
-    async def update_automation(self, automation_ref: str, patch: dict,
-                                expected_revision: str = "",
-                                idempotency_key: str = "") -> dict:
-        _idempotency_key(idempotency_key)
-        backend, external_id = self._automation(automation_ref)
-        return await backend.update_definition(external_id, patch, expected_revision)
-
-    async def delete_automation(self, automation_ref: str,
-                                expected_revision: str = "",
-                                idempotency_key: str = "") -> dict:
-        _idempotency_key(idempotency_key)
-        backend, external_id = self._automation(automation_ref)
-        return await backend.delete_definition(external_id, expected_revision)
-
-    async def pause_automation(self, automation_ref: str, reason: str = "",
-                               expected_revision: str = "",
-                               idempotency_key: str = "") -> dict:
-        _idempotency_key(idempotency_key)
-        backend, external_id = self._automation(automation_ref)
-        return await backend.pause_definition(external_id, reason, expected_revision)
-
-    async def resume_automation(self, automation_ref: str,
-                                expected_revision: str = "",
-                                idempotency_key: str = "") -> dict:
-        _idempotency_key(idempotency_key)
-        backend, external_id = self._automation(automation_ref)
-        return await backend.resume_definition(external_id, expected_revision)
-
     async def list_runs(self, automation_ref: str, state: str = "",
                         limit: int = 50, cursor: str | None = None) -> dict:
         backend, external_id = self._automation(automation_ref)
@@ -345,12 +290,6 @@ class ResidentApplication:
             raise ValueError("resident-output-not-found")
         backend, external_id, run_external_id = self._run(run_ref)
         return await backend.get_run_output(external_id, run_external_id, byte_budget)
-
-    async def start_run(self, automation_ref: str, idempotency_key: str = "",
-                        reason: str = "") -> dict:
-        _idempotency_key(idempotency_key)
-        backend, external_id = self._automation(automation_ref)
-        return await backend.start_run(external_id)
 
     async def list_connections(self, provider_ref: str = "", kind: str = "",
                                direction: str = "", state: str = "",

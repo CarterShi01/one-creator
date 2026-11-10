@@ -648,7 +648,7 @@
       "server": "mcp-server://oc-app"
     }
   ],
-  "content_digest": "sha256:e8c40826b778aaaff122d416597b739e6779072cc38dce9b613065dd99350a0a",
+  "content_digest": "sha256:cde4e264cbf5aca8f1dd004d65430798c04e3f53ceb1ff898fad7d7fd057c8f5",
   "operations": [
     {
       "contexture_ref": "account/account-session-epoch",
@@ -1219,22 +1219,6 @@
       "wire_name": "contexture_invoke"
     },
     {
-      "contexture_ref": "resident/automations/definitions/create",
-      "primitive": "tool",
-      "read_only": false,
-      "ref": "oc-app://tool/resident/automations/definitions/create",
-      "server": "mcp-server://oc-app",
-      "wire_name": "contexture_invoke"
-    },
-    {
-      "contexture_ref": "resident/automations/definitions/delete",
-      "primitive": "tool",
-      "read_only": false,
-      "ref": "oc-app://tool/resident/automations/definitions/delete",
-      "server": "mcp-server://oc-app",
-      "wire_name": "contexture_invoke"
-    },
-    {
       "contexture_ref": "resident/automations/definitions/get",
       "primitive": "tool",
       "read_only": true,
@@ -1251,44 +1235,12 @@
       "wire_name": "contexture_invoke_read_only"
     },
     {
-      "contexture_ref": "resident/automations/definitions/pause",
-      "primitive": "tool",
-      "read_only": false,
-      "ref": "oc-app://tool/resident/automations/definitions/pause",
-      "server": "mcp-server://oc-app",
-      "wire_name": "contexture_invoke"
-    },
-    {
       "contexture_ref": "resident/automations/definitions/report",
       "primitive": "tool",
       "read_only": false,
       "ref": "oc-app://tool/resident/automations/definitions/report",
       "server": "mcp-server://oc-app",
       "wire_name": "contexture_invoke"
-    },
-    {
-      "contexture_ref": "resident/automations/definitions/resume",
-      "primitive": "tool",
-      "read_only": false,
-      "ref": "oc-app://tool/resident/automations/definitions/resume",
-      "server": "mcp-server://oc-app",
-      "wire_name": "contexture_invoke"
-    },
-    {
-      "contexture_ref": "resident/automations/definitions/update",
-      "primitive": "tool",
-      "read_only": false,
-      "ref": "oc-app://tool/resident/automations/definitions/update",
-      "server": "mcp-server://oc-app",
-      "wire_name": "contexture_invoke"
-    },
-    {
-      "contexture_ref": "resident/automations/definitions/validate",
-      "primitive": "tool",
-      "read_only": true,
-      "ref": "oc-app://tool/resident/automations/definitions/validate",
-      "server": "mcp-server://oc-app",
-      "wire_name": "contexture_invoke_read_only"
     },
     {
       "contexture_ref": "resident/automations/runs/get",
@@ -1319,14 +1271,6 @@
       "primitive": "tool",
       "read_only": false,
       "ref": "oc-app://tool/resident/automations/runs/report",
-      "server": "mcp-server://oc-app",
-      "wire_name": "contexture_invoke"
-    },
-    {
-      "contexture_ref": "resident/automations/runs/start",
-      "primitive": "tool",
-      "read_only": false,
-      "ref": "oc-app://tool/resident/automations/runs/start",
       "server": "mcp-server://oc-app",
       "wire_name": "contexture_invoke"
     },
@@ -1383,94 +1327,6 @@
       "primitive": "tool",
       "read_only": false,
       "ref": "oc-app://tool/resident/providers/report-observation",
-      "server": "mcp-server://oc-app",
-      "wire_name": "contexture_invoke"
-    },
-    {
-      "contexture_ref": "schedule/create-schedule",
-      "primitive": "tool",
-      "read_only": false,
-      "ref": "oc-app://tool/schedule/create-schedule",
-      "server": "mcp-server://oc-app",
-      "wire_name": "contexture_invoke"
-    },
-    {
-      "contexture_ref": "schedule/delete-schedule",
-      "primitive": "tool",
-      "read_only": false,
-      "ref": "oc-app://tool/schedule/delete-schedule",
-      "server": "mcp-server://oc-app",
-      "wire_name": "contexture_invoke"
-    },
-    {
-      "contexture_ref": "schedule/get-schedule",
-      "primitive": "tool",
-      "read_only": true,
-      "ref": "oc-app://tool/schedule/get-schedule",
-      "server": "mcp-server://oc-app",
-      "wire_name": "contexture_invoke_read_only"
-    },
-    {
-      "contexture_ref": "schedule/list-schedule",
-      "primitive": "tool",
-      "read_only": true,
-      "ref": "oc-app://tool/schedule/list-schedule",
-      "server": "mcp-server://oc-app",
-      "wire_name": "contexture_invoke_read_only"
-    },
-    {
-      "contexture_ref": "schedule/pause-schedule",
-      "primitive": "tool",
-      "read_only": false,
-      "ref": "oc-app://tool/schedule/pause-schedule",
-      "server": "mcp-server://oc-app",
-      "wire_name": "contexture_invoke"
-    },
-    {
-      "contexture_ref": "schedule/resume-schedule",
-      "primitive": "tool",
-      "read_only": false,
-      "ref": "oc-app://tool/schedule/resume-schedule",
-      "server": "mcp-server://oc-app",
-      "wire_name": "contexture_invoke"
-    },
-    {
-      "contexture_ref": "schedule/run-schedule-now",
-      "primitive": "tool",
-      "read_only": false,
-      "ref": "oc-app://tool/schedule/run-schedule-now",
-      "server": "mcp-server://oc-app",
-      "wire_name": "contexture_invoke"
-    },
-    {
-      "contexture_ref": "schedule/schedule-run-output",
-      "primitive": "tool",
-      "read_only": true,
-      "ref": "oc-app://tool/schedule/schedule-run-output",
-      "server": "mcp-server://oc-app",
-      "wire_name": "contexture_invoke_read_only"
-    },
-    {
-      "contexture_ref": "schedule/schedule-runs",
-      "primitive": "tool",
-      "read_only": true,
-      "ref": "oc-app://tool/schedule/schedule-runs",
-      "server": "mcp-server://oc-app",
-      "wire_name": "contexture_invoke_read_only"
-    },
-    {
-      "contexture_ref": "schedule/schedule-status",
-      "primitive": "tool",
-      "read_only": true,
-      "ref": "oc-app://tool/schedule/schedule-status",
-      "server": "mcp-server://oc-app",
-      "wire_name": "contexture_invoke_read_only"
-    },
-    {
-      "contexture_ref": "schedule/update-schedule",
-      "primitive": "tool",
-      "read_only": false,
-      "ref": "oc-app://tool/schedule/update-schedule",
       "server": "mcp-server://oc-app",
       "wire_name": "contexture_invoke"
     },
@@ -3136,5 +2992,5 @@
       ]
     }
   ],
-  "source_revision": "sha256:6c5042f36d3ac4be15dad43416efd878605a227738e8975d9c4bf169554b5c33"
+  "source_revision": "sha256:3b751960e5cd5d7d238e17355f46866bd2731b3ff3666c034e2a7847586fa308"
 }

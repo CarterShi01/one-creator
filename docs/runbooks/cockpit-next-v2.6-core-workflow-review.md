@@ -57,13 +57,10 @@ npx playwright test --config playwright.ui-contract.config.ts ui-contract/smoke.
    `notes.md`、`findings.md`、`acceptance.md` 不应被合并成同一个不透明正文。
 6. 点击“任务看板”返回，再点击“查看项目任务看板”。应回到同一项目的“任务”材料页，并保留刚才选择的 Task。
 
-### B. Task → Session → 原 Task
+### B. Task → Session → 原 Task（已删除）
 
-1. 从同一 Root 再进入执行 DAG，选择已有 Session 的执行节点并点击“打开 Session 现场”。
-2. Omnigent 工作区应在明确的 Provider 边界中打开；Cockpit 不伪造 Terminal、Files、Transcript 或 Diff。
-3. 点击“返回 Task #…”后，应回到原项目、原 Task，而不是回到首页或另一个项目。
-4. 返回后的事项 Root 仍不直接展示运行记录；重新进入执行 DAG 后，Attempt、Session、token 统计及人工接管入口才应
-   出现在执行层。
+Session 现场、Attempt 与人工接管随 Omnigent 一起删除（ADR 0154），本路径不再验收。自动 Task 的持有者、
+进展时间线和待回答的问题现在来自 Work 租约（`GET /v1/work/lease`）。
 
 ### C. Notebook 默认视图
 
@@ -74,10 +71,8 @@ npx playwright test --config playwright.ui-contract.config.ts ui-contract/smoke.
 
 ### D. Runtime 回跳与移动端边界
 
-1. 打开 `/?v=workbench`，从“可继续的现场”进入一个 Session，再使用“返回全部现场”。焦点应回到原入口；
-   “查看 Task #…”应进入关联 Task，而不是把 Session 来源与 Task 关系混为一谈。
-2. 将视口切到 390 × 844，重复 A、C 两条路径。整页不应左右晃动；宽表可以在自己的容器内横向滚动。
-3. 将浏览器缩放到 200%，主要导航、详情和返回入口仍应可达，文字不得覆盖关键动作。
+1. 将视口切到 390 × 844，重复 A、C 两条路径。整页不应左右晃动；宽表可以在自己的容器内横向滚动。
+2. 将浏览器缩放到 200%，主要导航、详情和返回入口仍应可达，文字不得覆盖关键动作。
 
 ## 3. 判定标准
 

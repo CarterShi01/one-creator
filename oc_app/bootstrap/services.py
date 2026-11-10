@@ -63,8 +63,6 @@ from ..modules.team.providers.capability_checks import CapabilityCheckers
 from ..modules.team.providers.capability_registry import (
     CapabilityExecutionAdapter, CapabilityExecutionRegistry,
 )
-from ..modules.schedule.adapters.filesystem import FileScheduleOwnership
-from ..modules.schedule.application import ScheduleActor, ScheduleApplication
 from ..modules.plan import PlanAccess
 from ..modules.resident.adapters.reports import SqlResidentReportRepository
 from ..modules.resident.adapters.configuration import (
@@ -124,7 +122,6 @@ from .access_administration import ProjectAccessAdministration, TenantAccessAdmi
 from ..platform.connectors.agent_gateway import (
     ExternalToolsProjection, ExternalToolStatusRegistry,
 )
-from .optional_providers import UnavailableScheduleProvider
 from .runtime_profile import selected_runtime_profile
 
 
@@ -533,24 +530,12 @@ class ApplicationServices:
         )
         self.plan_api = PlanAccess.from_environment()
         self.instance_address_api = InstanceAddress.from_environment(actor=self._human_caller)
-        schedule_provider = UnavailableScheduleProvider()
-        self.schedule_api = ScheduleApplication(
-            schedule_provider,
-            FileScheduleOwnership(factory=self.relational),
-            actor=lambda: ScheduleActor(
-                principal_id=self.caller().principal_id,
-                founder=self.caller().founder,
-                permissions=self.caller().permissions,
-            ),
-            capability=self.plan_api.decision,
-        )
         self.reconciliation_repository = ObjectDbReconciliationRepository(factory=self.relational)
         self.reconciliation_api = ReconciliationApplication(
             self.reconciliation_repository,
             actor_ref=lambda: self.caller().ref,
             project_api=self.project_api,
             team_api=self.team_api,
-            schedule_api=self.schedule_api,
             clock=self.clock,
         )
         reported_declarations = reported_provider_declarations()

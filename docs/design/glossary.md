@@ -51,20 +51,20 @@ Project 的当前可写执行目录与稳定 Machine 的关系。`ProjectWorkspa
 
 ### Root Task
 
-一件完整工作的最终集成与整体验收 Task，也是其 Kanboard 原生依赖 DAG 中没有下游的唯一汇点。
+一件完整工作的最终集成与整体验收 Task，也是其 Work 依赖 DAG 中没有下游的唯一汇点。
 Root 不是容器、父卡或持久归属字段；它和成员关系都从 `blocks / is blocked by` 依赖边实时推导。
 
 ### Task DAG
 
-一个 Root Task 及其全部传递上游依赖组成的闭合工作图。节点都是普通 Kanboard Task，边只有原生业务
+一个 Root Task 及其全部传递上游依赖组成的闭合工作图。节点都是普通 Work Task，边只有业务
 依赖；OC 不另存成员数组、事项对象或第二张 DAG。现行完整合同见
 [`20-modules/work.md`](20-modules/work.md)。
 
 ### Task Context
 
 Work 控制生命周期的 Task 范围 Markdown 执行记录，以
-`project://<project>/work/tasks/<task>/context` 寻址，正文落在 Project Resource 存储边界。Work 按 Kanboard
-DAG 管理 `spec/brief/inherited`；Task Context 自身不拥有状态、DAG 或 Session。旧 `memory://...` 只作为迁移
+`project://<project>/work/tasks/<task>/context` 寻址，正文落在 Project Resource 存储边界。Work 按 Task
+DAG 管理 `spec/brief/inherited`；Task Context 自身不拥有状态、DAG 或租约。旧 `memory://...` 只作为迁移
 兼容输入，不再写出。其 trust 为 working/archived，不自动等于可供未来任务默认相信的长期知识。
 
 ### Project Document Policy
@@ -72,11 +72,19 @@ DAG 管理 `spec/brief/inherited`；Task Context 自身不拥有状态、DAG 或
 Project 对 product、design、adr、research、runbook、reference 六文种的 revisioned 路由声明。每个文种
 可以关闭，或单写到中央私有 Desk / 已确认 ProjectWorkspace 的原生 Git；不允许双写镜像。
 
-### Automation Runner
+### Task Lease
 
-中心 Automation Worker 可调度的一项 `Machine + Hand → registered Agent` 资源。Runner 是准入、状态与
-并发记录，不是独立进程，也不领取不在该 Machine 的 Project。现场 Host/Harness/Session 仍以 Runtime
-Provider 为权威。
+Work 授予一个 Agent 对一个 Task 的排他执行权。Agent 经 MCP `work/claim` 的 `next-task` 或 `claim-task`
+领取，得到只返回一次的令牌；之后的 `report-progress`、`ask-human`、`submit-task`、`release-task` 都凭令牌
+进行。每个 Task 至多一份未结束的租约（数据库唯一约束），默认 15 分钟，每次汇报顺延并返回人的当前指令
+（continue / pause / wait / stop）。到期未续则 Task 回到可领队列，连续 3 次过期后阻塞并通知人。
+自动 Task 只能经有效租约提交完成。
+
+### Wake Level
+
+Agent 得知有任务可领的方式，由强到弱为 events、provider、channel、session、heartbeat、human。
+Agent 在 `register-agent` 时声明。OC 只提交一条持久 Message（`work.dispatch.*`），由通知适配器送达；
+heartbeat 是 Agent 自己的定时任务调用 `next-task`，human 是提醒人去叫 Agent。
 
 ### Substrate
 
@@ -111,7 +119,7 @@ owner Module 在 `api/` 暴露的进程内业务合同：稳定的 Command、Que
 
 ### Adapter
 
-把入站协议翻译到 Module API，或把 Application Port 接到 Object DB、文件、Git、Kanboard、Prefect
+把入站协议翻译到 Module API，或把 Application Port 接到 Object DB、文件、Git、通知渠道
 等具体技术的边缘实现。Adapter 翻译形状，不决定业务政策。
 
 ### Host
@@ -126,7 +134,7 @@ owner Module 再根据它和业务对象执行授权。
 
 ### authority
 
-对一类事实有最终解释权的系统或 owner。OC 自有数据库/文件、Kanboard、Prefect、Notebook 或外部 Agent
+对一类事实有最终解释权的系统或 owner。OC 自有数据库/文件、外部 Provider 或外部 Agent
 都可分别成为 authority；cache、projection、observation 和 recovery evidence 不是第二 authority。
 
 ### projection
@@ -140,15 +148,10 @@ Projection 可缓存、可重建，不能接受绕过 owner 的业务写。
 
 ### Hands Plane
 
-OC 的一级产品责任域，代码位于 `hands/`。它管理 Host、Harness、Session live control 与 Task Session
-binding；OC App 中的 `HandsRole` 只是面向人和 Agent 的稳定 facade。Project Task、依赖 DAG 与完成状态
-属于 Kanboard Work，不属于 Hands。
-
-### Runtime Provider
-
-拥有 Agent Session、Host/Harness readiness、terminal、transcript、文件、usage 与 live status 的外部
-authority。当前实现为固定源码版本的 Omnigent。OC 只通过公开 API 读取现场事实或执行授权管理动作，
-不挂 Provider DB/artifact，也不复制正文。
+代码位于 `hands/` 的 Agent 接入目录。`hands/adapters/agents.json` 只记录 Agent 种类的身份
+（`oc.agent-adapters/2`），`hands/adapters/entrypoints.json` 记录接入目标、能力档（connected、notified）与
+各种类支持的 Wake Level。OC 不管理 Agent 的会话或运行时；Project Task、依赖 DAG、租约与完成状态
+属于 Work。
 
 ### Object DB
 

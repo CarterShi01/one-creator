@@ -56,15 +56,14 @@ Project Resource。选择取决于是否需要容器、结构化推理或长正�
 
 ## 4. Source Reconciliation 与组合关系
 
-Reconciliation 是跨来源消费 owner，不是新的内容容器。它从授权的 Session、Agent 或 request-scoped upload
+Reconciliation 是跨来源消费 owner，不是新的内容容器。它只从 Agent 主动上传的来源（request-scoped upload）
 读取限界证据，以 `selector + scope + Coverage` 统一冷启动、增量、全量重审和持续同步；冻结精确计划后，
-只有当前用户批准同一 digest 才调用 Project、Team 或 Schedule 的公开 Application API。Owner operation
+只有当前用户批准同一 digest 才调用 Project 或 Team 的公开 Application API。Owner operation
 receipt 支持同一 run 恢复，Coverage 只在批准或明确 dismiss 的终态事务中前移。
 
 已批准但停在 `applying` 的 run 可以用原 plan digest 恢复；恢复仍先用原 revision/CAS claim，
-不创建平行 saga。已保存的成功 Owner receipt 也必须匹配同一 plan digest。Schedule 写后确认丢失时，
-必须成功查到既有 job 或确认不存在才可继续；缺少或失败的 lookup 明确报 `owner_receipt_unknown`，
-不能把未知当作不存在而重复创建。Project Resource 恢复仍经原公开 Owner API 和 provenance 去重；
+不创建平行 saga。已保存的成功 Owner receipt 也必须匹配同一 plan digest。Owner 写后确认丢失且无法查明时，
+明确报 `owner_receipt_unknown`，不能把未知当作不存在而重复创建。Project Resource 恢复仍经原公开 Owner API 和 provenance 去重；
 这些本地 registered-SQL 场景不代替生产 Provider、进程故障或部署签收。
 
 Managed Reconciliation 可显式注入可信 target-version capture/async fence。目标 Graph ID/revision/

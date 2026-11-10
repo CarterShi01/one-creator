@@ -55,6 +55,7 @@ NEW_FIXTURE_IDS = {
     "team/architect/write-adr-from-decision": "review-fixture-added-adr",
     "team/architect/threat-modeling": "review-fixture-added-threat-model",
     "team/security/secret-scan": "review-fixture-added-secret-scan",
+    "resident/automations/definitions/record-automation": "review-fixture-added-record-automation",
 }
 # Roles added after the committed baseline (their bodies are pinned in _PINS).
 NEW_ROLE_FIXTURE_IDS = {
@@ -172,14 +173,14 @@ def cold_shadow(compiled, manifest, catalog, reviews, *, observed_effects=None):
 
 
 class RuntimeInstructionReviewTests(unittest.TestCase):
-    def test_all_142_programs_pinned_and_original_140_bodies_and_ids_unchanged(self):
+    def test_all_139_programs_pinned_and_original_140_bodies_and_ids_unchanged(self):
         compiled, manifest, _ = cold_runtime()
         inventory = review_inventory(compiled, manifest)
         nodes = {ref: node for ref, node in compiled.index.walk() if isinstance(node, (Role, Skill))}
         snapshot = json.loads(INVENTORY.read_text())
-        self.assertEqual(len(nodes), 142)
-        self.assertEqual(len(inventory.source_digests), 142)
-        self.assertEqual(len(inventory.reviews), 142)
+        self.assertEqual(len(nodes), 139)
+        self.assertEqual(len(inventory.source_digests), 139)
+        self.assertEqual(len(inventory.reviews), 139)
         self.assertEqual(set(nodes), set(_PINS))
         self.assertEqual(set(nodes) - {row["ref"] for row in snapshot["programs"]},
                          set(NEW_FIXTURE_IDS) | set(NEW_ROLE_FIXTURE_IDS))
@@ -213,10 +214,10 @@ class RuntimeInstructionReviewTests(unittest.TestCase):
         self.assertTrue(all(count == 0 for count in effects.values()))
         identities = dict(manifest.node_ids)
         self.assertEqual(result.pending_instruction_reviews, ())
-        self.assertEqual(len(result.lowered.literal_inventory), 142)
+        self.assertEqual(len(result.lowered.literal_inventory), 139)
         self.assertTrue(all(row.status == "unreviewed" for row in result.lowered.literal_inventory))
-        self.assertEqual(len(result.plan.definition.nodes), 448)
-        self.assertEqual(len(bridge.execution), 306)
+        self.assertEqual(len(result.plan.definition.nodes), 427)
+        self.assertEqual(len(bridge.execution), 288)
         self.assertEqual(result.plan.definition.as_json()["presentations"]["default_locale"], "zh-CN")
         self.assertEqual(bridge.contracts.locale, "zh-CN")
         for ref, node in compiled.index.walk():
@@ -253,7 +254,7 @@ class RuntimeInstructionReviewTests(unittest.TestCase):
             self.assertEqual(hashlib.sha256(node.instructions.encode()).hexdigest(), _PINS[ref])
         inventory = review_inventory(compiled, manifest)
         result, bridge = cold_shadow(compiled, manifest, catalog, inventory.reviews)
-        self.assertEqual(len(bridge.execution), 306)
+        self.assertEqual(len(bridge.execution), 288)
         self.assertEqual(result.pending_instruction_reviews, ())
         scan = nodes["team/security/secret-scan"]
         assert isinstance(scan, Skill)

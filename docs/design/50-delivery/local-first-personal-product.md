@@ -4,16 +4,13 @@ Status: terminal product and delivery decision
 
 > **2026-11-08 frontend amendment (implemented):** the Panel BFF is removed; OC App `/v1` is the one human API. The client's interface is bundled in the installer and reads only data from the server `/v1`; the server no longer serves Desktop Workspace artifacts. §4–§5 below describe this state. Directory and packaging terminal state: [frontend surface consolidation](../../briefs/contextoctopus-frontend-surface-consolidation.md).
 
-> **2026-11-09 native runtime amendment (ADR 0150, implemented):** the center is
-> no longer delivered as containers anywhere. One bundled runtime
-> (`deployment/native`) — a relocatable CPython and four supervised loopback
-> processes over SQLite, with the Edge responsibility inside OC App — is the only
-> deliverable, in exactly two placements: **local** (reachable only from that
-> computer) and **private cloud** (the person's own server; a bundled HTTPS edge
-> serves the server's public IP or the person's own domain). PostgreSQL, Nginx,
-> Kanboard, Docker and WSL are gone, and the official plane stays out of the
-> data and network path. §4, §5.2, §9 and §10 below describe the retired
-> container topology and are superseded by
+> **Native runtime (ADR 0150, ADR 0154):** the center is delivered as one
+> bundled runtime (`deployment/native`) in exactly two placements: **local**
+> (reachable only from that computer) and **private cloud** (the person's own
+> server; a bundled HTTPS edge serves the server's public IP or the person's own
+> domain). The runtime supervises `oc-app` only, plus `edge` in a private-cloud
+> placement. §4, §5.2 and §10 describe that runtime; §9 still describes the
+> container-era acquisition path and is superseded by
 > [the end-state design](../../briefs/oc-commercial-end-state-design.md) and
 > [`deployment/README.md`](../../../deployment/README.md).
 
@@ -21,9 +18,8 @@ Date: 2026-11-08
 
 Authority: this document supersedes the Personal runtime selections in
 `contextoctopus-personal-runtime-selection.md` and
-`contextoctopus-private-deployment-execution-plan.md` wherever they defer
-Omnigent, Prefect, or the automation worker, or make OpenViking part of the
-base Personal runtime. It does not weaken the identity, authorization, storage,
+`contextoctopus-private-deployment-execution-plan.md` wherever they make
+OpenViking part of the base Personal runtime. It does not weaken the identity, authorization, storage,
 backup, or immutable-release contracts in the existing design set.
 
 Related contracts:
@@ -32,7 +28,6 @@ Related contracts:
 - [Linux center acquisition](linux-center-acquisition.md)
 - [Unified desktop design](../../briefs/oc-unified-desktop-design.md)
 - [Unified entry and identity](../../briefs/contextoctopus-unified-entry-auth-experience.md)
-- [Cockpit to Omnigent seamless identity](../../briefs/cockpit-omnigent-seamless-auth-terminal-design.md)
 - [Commercial packaging and activation](../../briefs/contextoctopus-commercial-packaging-and-entitlements.md)
 
 ## 1. One product rule
@@ -62,9 +57,8 @@ The normal user understands only:
 - **this OC** — the center established on this machine; and
 - **existing OC** — a center selected by its private HTTPS address.
 
-Edge, OC App, Omnigent, Prefect, Kanboard, PostgreSQL, containers,
-service credentials, OIDC clients, image registries, and release manifests are
-implementation details. They do not appear as installation choices, separate
+Edge, OC App, the supervisor, SQLite, service credentials, and release
+manifests are implementation details. They do not appear as installation choices, separate
 products, or additional accounts.
 
 ```text
@@ -88,13 +82,12 @@ The operator-maintained official plane may provide only:
 - deliberately submitted, previewed, redacted support diagnostics.
 
 It must not store or proxy Projects, Work, Expert Teams, Memory, prompts,
-private files, execution output, Omnigent sessions, Prefect runs, backups,
+private files, execution output, Task leases, backups,
 model/provider credentials, Agent credentials, or recovery material.
 
 The official website and one private Instance may be colocated on the same
 physical Linux host for acceptance or owner operation. Colocation does not
-merge the planes. They require separate Compose projects, networks, storage
-roots, secrets, lifecycle commands, backup sets, and ingress routes. Removing
+merge the planes. They require separate storage roots, secrets, lifecycle commands, backup sets, and ingress routes. Removing
 or restoring one plane must not mutate the other.
 
 ### 3.2 Private Instance plane
@@ -105,8 +98,9 @@ The private Instance owns:
 - browser sessions admitted from the one OC Account;
 - local roles, Project access, device and Agent authorization;
 - all domain data and local content;
-- execution sessions, automation state, task state, databases, backups, and
-  recovery; and
+- Work state (Tasks, dependencies, execution leases and their timelines),
+  records of automations that Agents report, databases, backups, and recovery;
+  and
 - the product's start, stop, update, rollback, backup, restore, export, doctor,
   and uninstall behavior.
 
@@ -116,52 +110,45 @@ changes, or expired universal identity may still require the official plane.
 
 ## 4. Installed product topology
 
-The initial commercial-quality Personal release retains the current open-source
-engines while presenting one product lifecycle.
-
 ```text
 OC Desktop (bundled UI, data via main process) or browser
         |
-        | one private HTTPS origin
+        | local: loopback HTTP     private cloud: one HTTPS origin on 443
         v
-Edge ----------------------------------------------------- public boundary
-  | serves the Web Workspace assets
-  | /v1 -> OC App (human API, cookies forwarded)
-  | /mcp, /api/setup -> OC App
-  ` workbench discovery -> private Omnigent origin
+edge (private cloud only, bundled Caddy) ---------------- public boundary
         |
-OC App --------------------------------------------------- domain authority
+        v
+oc-app (loopback, SQLite) -------------------------------- domain authority
   | /v1 human API: browser session, official identity handoff,
-  |   desktop device login, Omnigent OIDC provider, server info
-  | Account, Project, Work, Memory, policy, MCP
-  |-- local content store
-  |-- Kanboard adapter
-  |-- Omnigent adapter
-  `-- Prefect/automation integration
+  |   desktop device login, server info
+  | Web Workspace assets, /mcp, /api/setup
+  | Account, Project, Work (Tasks, leases), Memory, Message, policy
+  `-- local content store
 
-Private engines:
-  Kanboard
-  Omnigent Server -> Omnigent PostgreSQL
-  Prefect Server  -> Prefect PostgreSQL
-  Automation Worker -> OC App / Kanboard / Omnigent / Prefect
+Agents (on any machine) --MCP--> oc-app: claim Tasks under a lease
 ```
 
-The center therefore has eight persistent implementation services:
+The supervisor runs one service, `oc-app`, plus `edge` in a private-cloud
+placement:
 
 | Service | Product responsibility | Exposure |
 | --- | --- | --- |
-| Edge | Static product frontend, route allowlist, security headers, one ingress | private HTTPS ingress only |
-| OC App | Account and domain authority, `/v1` human API (sessions, identity handoff, device login, Omnigent OIDC), MCP | through Edge only |
-| Kanboard | Work persistence adapter | private network only |
-| Omnigent Server | execution sessions, terminal, files, Workbench ACL | private routed origin only |
-| Omnigent PostgreSQL | Omnigent persistence | private network only |
-| Prefect Server | automation orchestration | private network only |
-| Prefect PostgreSQL | Prefect persistence | private network only |
-| Automation Worker | product-owned flow execution | private network only |
+| `oc-app` | Account and domain authority, `/v1` human API, Web Workspace, MCP, the Work dispatch sweeper | loopback only |
+| `edge` | HTTPS certificate and termination for the public IP or domain | port 443 (private cloud only) |
 
-Eight containers do not mean eight products. The installer/controller treats
-them as one transactional unit and reports one OC state: installing, ready,
-degraded, stopping, stopped, updating, rolling back, or recovery required.
+Agents are not part of the runtime. They connect over MCP, claim automatic
+Tasks with `work/claim`, and hold a lease while they work (see
+[task automation runtime](../40-runtime/task-automation-runtime.md)). OC never
+installs, starts, or controls an Agent, and never runs the automations an Agent
+schedules for itself; it only records them.
+
+Instances created by an earlier runtime keep starting: older placement files
+load and drop the retired Workbench port and host, retired machine secrets stay
+in the secrets file but are handed to no process, and leftover `data/omnigent`
+and `data/prefect` directories are neither created nor deleted.
+
+The installer/controller reports one OC state: installing, ready, degraded,
+stopping, stopped, updating, rolling back, or recovery required.
 
 ## 5. Edge, Desktop, frontend, and OC App boundaries
 
@@ -171,7 +158,8 @@ The signed native application owns local first-run and lifecycle behavior:
 
 - start here or connect to an existing OC;
 - prerequisite checks and approved release acquisition;
-- local start, stop, background, repair, and uninstall controls;
+- local start, stop, background, repair, and uninstall controls (there is no
+  separate control to enable or disable execution on the machine);
 - a connection screen (`/connect`) and the whole Workspace interface, both
   bundled in the signed installer and served from `oc-app://workspace`; and
 - a per-device human credential (`app_session`, obtained by loopback + PKCE
@@ -184,14 +172,12 @@ center when a joined center is offline.
 
 ### 5.2 Edge
 
-Edge remains independent from OC App. It packages and serves the private
-Instance's Web Workspace artifact, proxies `/v1` to OC App with cookies, and
-enforces the external route, cache, and browser-security contract (other
-`/api/*` paths than `/api/setup` return 404). It contains no domain authority.
-
-The Edge responsibility is durable; the separate Nginx container is not. A
-future implementation may embed the responsibility in an owned product host,
-but the current release keeps the isolated container.
+In a private-cloud placement `edge` is the only public listener. It obtains and
+renews the certificate for the server's public IP or the person's domain and
+forwards to `oc-app` on loopback. It contains no domain authority. A local
+placement has no edge; the desktop and browser reach `oc-app` on loopback.
+`oc-app` serves the Web Workspace and enforces the route and browser-security
+contract (other `/api/*` paths than `/api/setup` return 404).
 
 ### 5.3 Frontend views layer
 
@@ -205,10 +191,10 @@ Those decisions remain in OC App or the engine that owns the protected resource.
 
 OC App owns product domains, local Account adjudication, authorization, MCP,
 and adapter contracts, and is the one human API under `/v1`: the `oc_session`
-browser cookie, official identity handoff, desktop device login, the Omnigent
-OIDC provider, and server info. Cookie-authenticated state changes must carry
-an allowed same-host `Origin` or `Sec-Fetch-Site: same-origin`. It does not
-serve frontend assets or absorb native-window, cache, or CSP concerns.
+browser cookie, official identity handoff, desktop device login, and server
+info. Cookie-authenticated state changes must carry
+an allowed same-host `Origin` or `Sec-Fetch-Site: same-origin`. It serves the
+Web Workspace build but does not absorb native-window concerns.
 
 ## 6. One Account, one perceived login
 
@@ -216,13 +202,12 @@ There is one human OC Account and one perceived login. The official identity
 service proves the person; the private Instance maps the immutable issuer and
 subject to its local Owner/member role and permissions.
 
-Omnigent must receive the same admitted principal through Authorization Code +
-PKCE OIDC. A normal user never sees an Omnigent password, separate login form,
-admin account, Kanboard account, Prefect account, or database account.
+A normal user never sees a separate login form, admin account, or database
+account.
 
 One Account does not mean copying one raw password or bearer into every
-container. Database passwords, OIDC client secrets, signing keys, Kanboard API
-credentials, and workload credentials are product-owned machine secrets. The
+process. Session and identity-assertion signing secrets and Agent workload
+credentials are product-owned machine secrets. The
 installer generates, scopes, stores, rotates, and backs them up without asking
 the user to understand or reuse them. Compromise or rotation of one service
 credential must not become compromise or rotation of the human Account.
@@ -277,22 +262,20 @@ product. Release-host preflight retains the approved five-GiB free-space floor.
 
 ## 10. Network and placement
 
-- The private Instance exposes one customer-entered HTTPS origin on port 443.
-- A technical Workbench origin may be derived and returned by authenticated
-  Instance configuration; the user never configures or signs in to it
-  separately.
-- Internal containers do not publish database, OC App, Kanboard,
-  Omnigent, or Prefect ports to the public interface.
-- Linux loopback HTTP is allowed only for exact local operation.
+- A private-cloud Instance exposes one HTTPS origin on port 443, served by
+  `edge`; `oc-app` listens on loopback only.
+- A local Instance is reachable only from that computer over loopback HTTP.
+- After an address change, Agents and devices connected through the old
+  address connect again with the new one.
 - Port 22 is operator maintenance, not a product connection protocol.
-- Joining clients communicate with the center; workers do not require a mesh
-  or direct links to one another.
+- Joining clients and Agents communicate with the center; they do not require
+  a mesh or direct links to one another.
 
 ## 11. Storage and lifecycle
 
 Official-plane and private-plane storage roots are disjoint even when
-colocated. Private Instance backup includes domain data, content, Kanboard,
-Omnigent, Prefect, configuration required to interpret them, identity mappings,
+colocated. Private Instance backup includes domain data, content,
+configuration required to interpret them, identity mappings,
 and encrypted/otherwise protected machine-secret recovery. It excludes image
 layers, caches, official website state, and unrelated host data.
 
@@ -310,8 +293,9 @@ A release is not stable until all of the following pass with real bytes:
 2. a clean Linux environment installs the complete center without source code;
 3. first Owner claim and the one Account login succeed;
 4. Project/Work/local content work without OpenViking or a model key;
-5. the same principal enters Omnigent without another credential form;
-6. a real Prefect-backed automation completes through the product worker;
+5. an Agent connected over MCP claims an automatic Task, holds the lease, and
+   completes it through `submit-task` with passing evidence;
+6. an expired lease returns the Task to the queue, and a stopped lease blocks it;
 7. only the intended private HTTPS surface is reachable;
 8. restart, update, rollback, backup, restore, export, doctor, and safe
    uninstall behave as one product;
@@ -324,5 +308,4 @@ A release is not stable until all of the following pass with real bytes:
     signing/notarization evidence. Unsigned bytes remain explicitly labeled RC
     or developer preview.
 
-Reducing the number of open-source services and adding the paid OpenViking
-capability follow this baseline; neither may block the first complete journey.
+Adding the paid OpenViking capability follows this baseline; neither may block the first complete journey.

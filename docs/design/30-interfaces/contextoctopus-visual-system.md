@@ -52,8 +52,8 @@ This boundary is deliberate:
   full-width sandboxed view under the native titlebar, without a competing
   installation sidebar or a second Web product bar.
 - Native connection/Account recovery stays available through closed focus links.
-  Remote views have no native IPC. Agent discovery, installation and Host
-  activation remain in the Agent-executed enrollment flow.
+  Remote views have no native IPC. Connecting an Agent over MCP and choosing
+  its wake level remain in the Agent-executed enrollment flow.
 - Cockpit is a quiet, information-dense instrument workspace. Marketing-scale
   typography and decoration must not enter its daily work surface.
 

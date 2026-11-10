@@ -94,11 +94,10 @@ async def exercise() -> None:
         listed = await app.list_automations()
         assert "instruction" not in listed["automations"][0]
         assert (await app.get_automation(automation))["automation"]["instruction"] == "Read OC and summarize"
-        assert (await app.create_automation({
-            "name": "Cannot push", "instruction": "x",
-            "trigger": {"type": "schedule", "expression": "@daily"},
-            "provider_ref": provider.provider_ref, "idempotency_key": "cannot-push",
-        }))["error"]["code"] == "resident-action-unsupported"
+        # Records only: OC has no way to create, change or start an Agent's automation.
+        for gone in ("validate_automation", "create_automation", "update_automation",
+                     "pause_automation", "resume_automation", "delete_automation", "start_run"):
+            assert not hasattr(app, gone), gone
 
         run = run_ref("muse-fixture", "morning", "run-1")
         await app.report_run_transition(

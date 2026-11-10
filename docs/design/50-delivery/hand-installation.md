@@ -2,9 +2,9 @@
 doc: design
 title: "Hand 安装、升级与卸载"
 status: current
-summary: "下载 OC 后启动或连接主脑；Agent 按同一指引主动执行一次接入，Client/MCP 与明确批准的 Host 各自保留可恢复事务。"
+summary: "下载 OC 后启动或连接主脑；Agent 按同一指引主动执行一次接入，Client 与 MCP 登记保留可恢复事务。"
 canon_ref: delivery
-last_reconciled: "2026-11-07"
+last_reconciled: "2026-11-10"
 owns: [hand-installation]
 ---
 
@@ -12,13 +12,13 @@ owns: [hand-installation]
 
 同一个 [OC 桌面应用](../../../desktop/README.md) 只有启动主 OC 与连接已有 OC 两种身份。
 它不发现、安装或托管本机 Agent；只显示指引。用户把指引交给目标机器的 Agent，由 Agent 执行本机
-Client、设备授权与 [Host](../glossary.md#host) 生命周期，不另引入“机器助手”产品。
+Client 安装、设备授权与 MCP 登记，不另引入“机器助手”产品。
 
 桌面优先入口见[产品流程](../../briefs/oc-desktop-first-entry-product-design.md)：
 官网直接下载 → 启动自己的 OC 或连接已有 OC → Agent 根据指引主动接入。
 账户、方案与组件设置由客户端打开同一个低权限 `/account` 页面；浏览器保留恢复入口，
 旧 `/console`、`/app` 仅兼容跳转。Workspace 的 `/cockpit` 及业务深链接不变。
-账户登录、机器接入、Agent 注册与受管执行是四个独立授权面；退出账户不停止机器或撤销 Agent。
+账户登录、机器接入与 Agent 注册是三个独立授权面；退出账户不停止机器或撤销 Agent。
 
 术语索引：[Contexture](../glossary.md#contexture)。
 
@@ -36,8 +36,8 @@ owned-file ledger 支持幂等安装、升级和卸载。
 
 现行生产无界面接入流程只有一次：官方 `curl … | sh` 下载固定 endpoint 的 launcher，随后在同一 bootstrap 内登录、
 安装 Client managed unit、检测 Claude Code/Codex、为各 workload 签发独立 credential、安装 target adapter。
-Task 自动化由服务端 Prefect 部署负责，不向每台 Hand 安装 OC 的业务编排器。Agent 接入可明确启用
-本机 Provider Host；会话生命周期和控制仍由 Provider 承重。
+OC 不向任何机器安装执行器或 Agent 运行时。接入完成后，Agent 按 `/api/setup` 的 `dispatch` 段自行设置
+唤醒方式，经 MCP 的 `work/claim` 领取 Task；会话由 Agent 自己管理。
 不要求随后配置 PATH、export Token 或再运行 Project 命令；安装器也不修改 shell profile。
 
 ## 2. 安装事务

@@ -1,31 +1,29 @@
 ---
 doc: design
-title: "Host、Worker 与 Provider 集成"
+title: "服务进程与 Provider 集成"
 status: current
-summary: "Provider 通过 owner-local Port/Adapter 接入；Resident 用稳定能力域统一 API-managed 与 Agent-reported 常驻 Agent。"
+summary: "Provider 通过 owner-local Port/Adapter 接入；Resident 只记录 Agent 上报的 Provider、自动化与连接。"
 canon_ref: runtime
-last_reconciled: "2026-11-06"
+last_reconciled: "2026-11-10"
 owns: [service-hosts, workers, external-integrations]
 ---
 
-# Host、Worker 与 Provider 集成
+# 服务进程与 Provider 集成
 
 术语索引：[Contexture](../glossary.md#contexture)、[Adapter](../glossary.md#adapter)、
-[Application](../glossary.md#application)、[Role](../glossary.md#role)、[Host](../glossary.md#host)、
+[Application](../glossary.md#application)、[Role](../glossary.md#role)、
 [Task Context](../glossary.md#task-context)、[authority](../glossary.md#authority)、[Hand](../glossary.md#hand)、
-[principal](../glossary.md#principal)。
+[principal](../glossary.md#principal)、[Object DB](../glossary.md#object-db)。
 
 ## 1. Port / Adapter
 
-Application 定义 Repository、ScheduleProvider、WorkStore 或 SessionProvider 等 Protocol；Adapter 把 HTTP、
+Application 定义 Repository、WorkStore 或租约 Repository 等 Protocol；Adapter 把 HTTP、
 文件或外部 API 翻译成稳定 DTO。业务 Module 不 import Provider 私有包，也不读其数据库、artifact 或 Home。
 
 ## 2. 主要 Provider
 
-- Kanboard adapter 只管理 `<project>/_work` Task 与 dependency link。
-- Omnigent adapter 使用固定版本公开 API；Workbench 浏览器直连其 HTTPS origin。
-- Prefect flow 调用 Task Automation application，每个 Flow Run 只拥有一次尝试。
-- 任意外部 Agent 以普通 principal 主动调用公开 OC MCP/HTTP；Agent 专用 runtime、UI、client、connector、
+- Work 的 Task、依赖边与执行租约存放在 OC 自己的 Object DB（`objectdb_store`、`objectdb_leases`）。
+- 任意外部 Agent 以普通 principal 主动调用公开 OC MCP/HTTP，经 `work/claim` 领取 Task；Agent 专用 runtime、UI、client、connector、
   Profile、Home、构建、部署与恢复不进入产品 image/installer/Marketplace，也不作为隐藏选装。
 - IM、RSS 和 webhook connector 只负责收发协议，不能调用 OC App domain API；Information Module 内部的
   ContentIngress 阶段富化材料，ContentOutgress 阶段通过事务 Outbox 交付。
@@ -33,23 +31,24 @@ Application 定义 Repository、ScheduleProvider、WorkStore 或 SessionProvider
 
 ### Resident Provider
 
-`agent-reported` Provider 绑定普通 principal，offer ceiling 只声明宿主真实支持的能力。Provider、Definition、
+Resident 只做记录。Provider 绑定普通 principal，offer ceiling 只声明宿主真实支持的能力。Provider、Definition、
 Run、Connection 四类 report 只上报有界原生证据；声明不授予权限，不使用 reserved principal、Core 共享密钥
 或 OC 私有数据挂载。原生 Home、execution ledger、outbox、日程与完整会话仍归外部 Agent。
 
 Runtime Contexture 只发布一棵稳定的 `resident` 能力树：`providers` 管 Provider 声明、Offer 与新鲜度，
-`automations/definitions` 管无人值守意图，`automations/runs` 管具体执行证据，`connections` 管 Provider 可达的
+`automations/definitions` 记录 Agent 上的定时任务与触发器，`automations/runs` 记录它们每次运行的证据，`connections` 管 Provider 可达的
 外部渠道和应用。Provider 实例不生成供应商专属 Role。
 
-`api-managed` Provider 可以经窄 Adapter 执行其真实控制 API；`agent-reported` Provider 不要求供应商 API，
-由绑定的宿主 principal 通过同一 OC MCP 上报 Provider、Definition、Run 和 Connection 的有界事实。Report
+Resident 对外只有查询（Provider、Connection、Automation Definition、Run 的 list/get）和四个上报 Tool：
+`report-provider-observation`、`report-connection-observation`、`report-automation-definition`、
+`report-automation-run`。绑定的宿主 principal 经同一 OC MCP 上报有界事实。OC 不创建、修改、暂停、恢复、
+删除或立即运行任何自动化，也不调用供应商控制接口；自动化的运行与重试都归 Agent。OC 没有自己的定时日程。Report
 ledger 只保存状态、摘要、引用、digest、`observed_at` 和单调 generation/sequence，不保存 transcript、浏览器帧、
 Cookie、Token 或 Provider Home。超出 freshness TTL 的证据标记为 `stale`，不能推导成对象不存在。
 
-能力目录采用最终一致：宿主启动、升级、授权或连接变化时增量上报，并以日级全量对账兜底。用户刚提交的
-Automation 写动作必须立即回读 owner truth；Run 的 queued/running/terminal 转换也应在状态变化时上报，不能
-等待日级扫描。Project、Task、Document、Information Event 等业务结果仍调用各 owner Tool 写入，不进入
-Resident ledger。Machine、普通 Code Agent Session、Team external MCP 与 agentgateway 继续属于各自领域。
+记录采用最终一致：宿主启动、升级、授权或连接变化时增量上报，并以日级全量上报兜底。Run 的
+queued/running/terminal 转换应在状态变化时上报，不能等待日级扫描。Project、Task、Document、Information Event 等业务结果仍调用各 owner Tool 写入，不进入
+Resident ledger。Machine、Team external MCP 与 agentgateway 继续属于各自领域。
 
 ### 外部 MCP、Channel 与 agentgateway
 
@@ -80,12 +79,13 @@ PAT 不能阻止 Cointent route 启动，反之亦然。由于 pinned agentgatew
 `oc-unconfigured-no-credential` sentinel：目标 leaf 对该 Bearer fail closed，OC 将对应 binding 观测为
 unavailable，而共享网关与其他 binding 继续运行。
 
-## 3. Host 与 Worker
+## 3. 服务进程与后台工作
 
-Host 管启动、监听、认证、health 和 adapter mount；Worker 管周期、重试、批量扫描与长 I/O。Prefect worker
-是自动化执行者，不是新的业务 authority。新增常驻进程必须声明 lifecycle owner、公开合同和恢复方式。
+原生运行时只运行 `oc-app`；私有云放置再加 HTTPS `edge`。OC App service host 管启动、监听、认证、health 和
+adapter mount。进程内的派发清扫线程只回收到期租约、发出待领提醒 Message，不启动任何 Agent。新增常驻进程
+或后台线程必须声明 lifecycle owner、公开合同和恢复方式，且不得运行或触发 Agent 的自动化。
 
-真实 OC App service host 与 automation worker 都从部署配置构造同一个 OpenViking 正文连接；编译、inspect
+OC App service host 从部署配置构造 OpenViking 正文连接；编译、inspect
 和静态生成只使用不发起 I/O 的冷装配。Project notes/resources、Goal Context、Desk、Memory 与 Task Context
 共用 provider 机制，但授权和业务状态仍由各 owner 解释。
 
@@ -103,4 +103,4 @@ OpenViking 是 core required project。部署声明、provider binding、源数�
 
 代码锚点：`oc_app/bootstrap/service.py`、`oc_app/bootstrap/services.py`、
 `storage/providers/openviking/operations.py`、`storage/providers/openviking/recovery.py`、
-`automation/prefect_flows.py`、`oc_app/modules/resident/application/service.py`。
+`oc_app/hosts/service/dispatch_sweeper.py`、`oc_app/modules/resident/application/service.py`。

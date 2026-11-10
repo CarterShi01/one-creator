@@ -21,8 +21,6 @@ acceptance_questions:
 > [终态设计](../../briefs/oc-commercial-end-state-design.md)。本页中涉及容器、镜像、Compose、外部 HTTPS 边缘和
 > Marketplace 镜像的内容不再有效，待按新合同重写。
 
-术语索引：[Host](../glossary.md#host)。
-
 ## 先抓住一个关键
 
 用户不是在选择三种 ContextOctopus，而是在选择同一个私有实例放在哪里：
@@ -59,12 +57,12 @@ Operations  是仓库维护者管理具体环境的内部执行层，可被 Depl
 - `ops/` 继续管理本仓库当前的开发/生产环境投影、source checkout 和复杂主机拓扑。现有
   `ops/deploy/oc.py` 是内部环境部署器，不直接暴露为个人用户的一键安装器。
 
-桌面只调用 Deployment 建立本机主 OC，或保存已有 OC 的浏览器连接。它不发现或安装本机 Agent，
-也不启用机器执行。Agent 在自己的机器执行接入指引，调用 Distribution；两边仍各写收据，
+桌面只调用 Deployment 建立本机主 OC，或保存已有 OC 的浏览器连接。它不发现、安装或控制本机 Agent，
+也没有执行开关。Agent 在自己的机器执行接入指引，调用 Distribution；两边仍各写收据，
 任一步失败都不会冒充另一部分成功。
 
-两者之间只传一份无密钥 handoff：已 ready 实例的 ID、当前 release、规范化 endpoint，以及
-`oc connect --server <endpoint>` 的 argv。它不包含 device code、token 或宿主配置；本机实例只允许
+两者之间只传一份无密钥的地址合同（`contextoctopus.agent-connection-handoff/1`）：按放置校验过的规范化
+endpoint。它不包含 device code、token 或宿主配置；本机实例只允许
 loopback HTTP，远程实例只允许 HTTPS。真正的设备授权、workload credential 签发和 Agent 原生配置仍完全由
 Distribution 认领。
 
@@ -87,8 +85,8 @@ Linux 的获取命令、首次认领与 Windows/Mac 连接旅程见
 5. 首次打开 Cockpit 前，在私有实例内预授权首个 Owner 的官方登录邮箱；WorkOS 只证明身份，私有实例仍
    独立裁决成员关系、权限和工作数据。
 6. 所有位置都显示同一 OC 的 Agent 接入指引。用户把一句话交给目标机器已有的 Agent；它检测自身
-   环境、执行受控安装器，再主动连接 MCP。需受管执行时，在同一接入流程明确确认范围，
-   再由已有 Provider Host 生命周期安装/复用机器组件，而不是要求安装另一款助手。
+   环境、执行受控安装器（`oc enroll --agent …`），再主动连接 MCP，并按 `/api/setup` 的 `dispatch` 段设置
+   唤醒方式、经 `work/claim` 领取 Task。OC 不在该机器上安装或运行任何 Agent 运行时。
 7. 连接/启动/状态入口位于桌面右上角，账户位于左下角。客户端界面全部随安装包从 `oc-app://workspace`
    加载，服务端只回答主进程代发的 `/v1` 数据请求，不再嵌入远程页面。业务维护继续使用其现有领域公开面。
 
@@ -104,7 +102,7 @@ Distribution 连接 Agent 之前。
 这些能力决定用户是否敢把数据放进产品，不是收费开关。
 
 付费只增加使用深度，例如多用户/多机器、企业 OIDC/SCIM、精细权限、审计与保留策略、集中实例管理、
-高级 Prefect/Omnigent 编排、HA 和支持 SLA。许可证不可禁用本地导出、恢复或安全更新，也不可让私有实例
+HA 和支持 SLA。许可证不可禁用本地导出、恢复或安全更新，也不可让私有实例
 因官方账号服务不可用而停止已有工作。
 
 ## 实例与账号边界
@@ -179,7 +177,7 @@ Compose，确认 data format 相同后才停当前版本。上一版本启动和
 ## 当前实现边界
 
 仓库现有 Compose 是 source-built 的 operator 环境，其中包括 Tailscale、Windows bridge、
-OpenViking、Prefect/Omnigent 和特定容量策略。它可作为能力来源和验证环境，但不是 Personal release。
+OpenViking 和特定容量策略。它可作为能力来源和验证环境，但不是 Personal release。
 产品安装正式开放前必须完成独立的 Personal runtime selection、可发布镜像、release 签名、配置生成和
 端到端恢复演练；在这些 gate 完成前，CLI 必须明确报告 `release-not-available`，不得用当前 core 环境伪装
 一键安装成功。

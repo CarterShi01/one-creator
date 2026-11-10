@@ -4,7 +4,7 @@ title: "Cockpit 人类界面"
 status: current
 summary: "客户端是完整前端主入口，Web 是兼容适配；两者复用 Workspace 内核、独立发布，直接调用 OC App 唯一的人类 API `/v1`。"
 canon_ref: interfaces
-last_reconciled: "2026-11-08"
+last_reconciled: "2026-11-10"
 owns: [cockpit]
 ---
 
@@ -12,7 +12,7 @@ owns: [cockpit]
 
 术语索引：[Task DAG](../glossary.md#task-dag)、[Root Task](../glossary.md#root-task)、[owner Module](../glossary.md#owner-module)、
 [principal](../glossary.md#principal)、[Domain](../glossary.md#domain)、[Hand](../glossary.md#hand)、
-[Capability](../glossary.md#capability)、[Adapter](../glossary.md#adapter)、[canon](../glossary.md#canon)、[Host](../glossary.md#host)。
+[Capability](../glossary.md#capability)、[Adapter](../glossary.md#adapter)、[canon](../glossary.md#canon)。
 
 服务端只有一套面向人的 API：OC App（`:8932`）的 `/v1`。网页版调用链是 `Browser → Edge(Nginx) /v1/ → OC App`，
 浏览器以 HttpOnly、`SameSite=Lax` 的 `oc_session` cookie（Account 签发的 `oc1.` 会话）认证；客户端调用链是
@@ -20,11 +20,6 @@ owns: [cockpit]
 OC App 做认证、ACL、业务规则、CAS、幂等和审计；cookie 认证的修改类请求还必须带允许的同源 `Origin` 或
 `Sec-Fetch-Site: same-origin`，否则在路由前被拒绝。原 Node Panel/BFF 已删除：它做的页面组合、字段白名单与 DTO
 整形改由浏览器内的视图层 `frontend/workspace/src/query/views/` 完成，只调用 `/v1` 并整形，不承担授权判断。
-
-工作台的「执行现场」调用链独立为 `Browser → runtime HTTPS origin → Omnigent Server`。执行现场 iframe 和“独立打开”
-复用上游响应式 Web UI；terminal/chat/files/Session API、WebSocket 与 SSE 不经过 OC App。
-Omnigent 的 HttpOnly session/ACL 负责运行面身份；构建参数、URL query 与 localStorage 都不携带 bearer。
-生产使用与 Cockpit 同 registrable site 的 HTTPS sibling，首次登录循环时在顶层完成登录。
 
 客户端前端位于 `frontend/client`，是完整功能与交互设计的主入口；`frontend/web` 保留
 Web/mobile/Account/setup 适配，可采用滞后的已发布产物。两者从 `frontend/workspace` 复用路由、
@@ -36,13 +31,12 @@ Web/mobile/Account/setup 适配，可采用滞后的已发布产物。两者从 
 项目目录从当前路径旁按需打开：宽工作区可显示 240px 目录，窄工作区采用原生 HTML dialog，
 选择/关闭后恢复焦点，不丢目录搜索、树、对象页面或直接链接。原生 48px 标题栏保留系统窗口控件、
 完整应用菜单、历史操作和右上当前主 OC 地址/角色/可达性；产品路径栏为 40px。
-连接态只记录所选主脑地址并检查可达性，不申请机器 workload credential、不检查 WSL/Agent/Host。
+连接态只记录所选主脑地址并检查可达性，不申请机器 workload credential、不检查 WSL 或 Agent。
 整个客户端界面随安装包发布，从 `oc-app://workspace` 加载，不再嵌入远程页面；页面没有 Node，只经 preload 的
 `window.oc` 窄桥（api.request、auth、server 控制、openAccount、openExternal、selectFile、openMenu）请求主进程，
 设备凭证封存在系统钥匙串，页面永远看不到。连接页 `/connect` 承担设为主/连接已有 OC、首个 Owner 认领、登录、
-启停本机服务端、Agent 接入指引与卸载准备；`contextoctopus://connect?origin=` 可预填连接。账户管理与 Workbench
-都用系统浏览器打开（官网 `/account` 与 Workbench 地址）。
-Agent 安装与执行接入由目标机器 Agent 主动执行 `/setup` 指引，桌面不提供扫描/注册/启用执行按钮。
+启停本机服务端、Agent 接入指引与卸载准备；`contextoctopus://connect?origin=` 可预填连接。账户管理用系统浏览器打开官网 `/account`。
+Agent 接入由目标机器上的 Agent 主动执行 `/setup` 指引（MCP 连接加 `dispatch` 段的唤醒方式），桌面不提供扫描、注册或启停执行的按钮。
 连接页与业务工作面是同一应用的不同路由，显示业务工作面时不再同时占据第二条 240px 安装侧栏。
 官方账户“打开 Workspace”只跳转到实例的 `/v1/auth/start`，由实例经签名身份交接自行建立会话。
 手机/浏览器 Web Push 接入面不在桌面展示，桌面不冒充已有原生通知能力；Message 查询和业务处置仍然共用。
@@ -152,22 +146,26 @@ logout/401 同样清理，前端不跨请求缓存 Account self 授权投影。
 是授权；最终裁决始终在 OC App。写成功后重新查询受影响资源，不在浏览器模拟业务状态。
 
 一级“消息”直接 Pull `/v1/messages`（视图层整形）；PC 与 Phone 共用 `frontend/contract/message.ts` 的 canonical DTO。
-前端不在概览读取中扫描 Runtime Center、Task 列、Operations 或 Notebook 猜消息，Account 也不保存
+前端不在概览读取中扫描派发总览、Task 列或 Operations 猜消息，Account 也不保存
 另一份 triage 真相。`kind/priority` 决定展示，`subject_refs/evidence_refs` 指回 owner；
 `completion_policy=source` 只能回源处理，read/snooze 不能冒充解决。
 浏览器与桌面共用“消息 / 外部 Agent / Agent / 空间 / 系统”五个一级入口。
-“Agent”包含“运行中心 / Agent 与连接 / 知识同步 / 自动化”；“空间”包含“项目 / 团队 / 笔记 / 架构”。
+“Agent”包含“任务派发 / Agent 与连接 / 知识同步 / 自动化”；“空间”包含“项目 / 团队 / 笔记 / 架构”。
 团队继续下钻“角色与能力 / 能力建设 / 治理 / 能力优化”，项目对象保留“概况 / 内容 / 工作”及工作内的看板和执行 DAG。
-“自动化”读取 Provider 与 Automation Definition/Run，并只在公开合同支持时显示控制按钮；
+“任务派发”读取 `GET /v1/work/dispatch`：暂停范围、被持有与等待人回答的 Task、各 Agent 的唤醒方式与实测响应，
+可暂停或恢复派发，并对 Agent“叫一声”（`POST /v1/work/agents/ping`）；“Agent 与连接”用同一份数据展示 Agent 卡片。
+Task 详情的租约面板读取 `GET /v1/work/lease`，展示持有者、第几次领取、到期时间、进展时间线与未决问题，
+可回答问题、停止、暂停、恢复或附说明改方向。`work.dispatch` 的 Message 在“消息”里直接链接到对应 Task 详情；
+手机端从被持有的租约按 Root 事务分组展示进行中与等你回答的工作。
+“自动化”只读展示 Agent 上报的 Provider、Automation Definition 与 Run，没有创建、暂停或立即运行按钮；
+
 “系统 → 信息集成”读取 Provider/Offer/Connection 的 freshness-qualified 投影，不编码供应商品牌。
 
 Cockpit 不提供绑定特定 Agent 的聊天 relay。外部 Agent 从自己的客户端主动调用 OC MCP/HTTP；模型、Session、
-transcript、MCP 与凭据都留在 Agent。工作台的「运行中心」展示 OC 拥有的 Attempt/Binding/Observation，
-「执行现场」可由浏览器直连可选 Omnigent origin，用于 Session、terminal 和 files；这不使 Omnigent 成为
-Core Agent Runtime。
+transcript、MCP 与凭据都留在 Agent。Cockpit 不提供终端、文件、diff 或完整对话视图，这些由 Agent 自己的界面提供。
 
-Message 只携带 typed owner refs。外部 Agent主动打开 `message` Role，再按 ref 打开所需业务域；Runtime Center
-不把 Message 翻译成供应商 Session，OC 也不创建或继续任何 native conversation。
+Message 只携带 typed owner refs。外部 Agent主动打开 `message` Role，再按 ref 打开所需业务域；OC 不把 Message 翻译成供应商 Session，
+也不创建或继续任何 native conversation。
 
 「系统」包含「接入与权限 / 信息集成 / 健康 / 基础设施」四个二级页。“接入与权限”管理机器、普通 Code
 Agent、程序凭据、成员与权限；“信息集成”展示常驻 Provider 的 Offer 与 Connection。两者不合并成一张
@@ -201,7 +199,8 @@ Surface fallback 或回滚目标；发布回滚只在 Next 的不可变 revision
 `frontend/workspace/src/query/api-client.ts:1`、`frontend/workspace/src/query/message.api.ts:1`、
 `frontend/workspace/src/surfaces/agent/automation-surface.tsx:1`、
 `frontend/workspace/src/surfaces/system/information-connections.tsx:1`、
-`frontend/workspace/src/surfaces/workbench/center-surface.tsx:1`、
+`frontend/workspace/src/surfaces/agent/dispatch-surface.tsx:1`、
+`frontend/workspace/src/surfaces/space/lease-panel.tsx:1`、
 `frontend/workspace/src/surfaces/operations/architecture-surface.tsx:1`、
 `frontend/workspace/src/surfaces/operations/team-panorama.tsx:1`、
 `frontend/workspace/src/surfaces/operations/team-surface.tsx:1`、`oc_app/http_api/server_info.py:1`、

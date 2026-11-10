@@ -2,16 +2,16 @@
 doc: design
 title: "身份与协作：Account、Authorization、Team、Hands、Audit"
 status: current
-summary: "协作模块把身份凭据、团队能力、Omnigent Hands 与审计收据分开治理，运行会话不再在 OC 内复制。"
+summary: "协作模块把身份凭据、团队能力、Agent 种类目录与审计收据分开治理；OC 不保存 Agent 的会话。"
 canon_ref: modules
-last_reconciled: "2026-10-15"
+last_reconciled: "2026-11-10"
 owns: [account, authorization, team, audit]
 ---
 
 # 身份与协作
 
 术语索引：[Contexture](../glossary.md#contexture)、[Role](../glossary.md#role)、
-[Hand](../glossary.md#hand)、[Host](../glossary.md#host)、[Capability](../glossary.md#capability)、[canon](../glossary.md#canon)。
+[Hand](../glossary.md#hand)、[Capability](../glossary.md#capability)、[canon](../glossary.md#canon)、[Host](../glossary.md#host)、[authority](../glossary.md#authority)。
 
 ## 1. Account
 
@@ -23,7 +23,7 @@ Account 表中的旧 role/permission 字段仅作 bootstrap 与迁移证据，�
 
 Authorization 是本轮唯一新增一级 Module，拥有 Tenant、ResourceScope、Membership/Role、CapabilityAssignment、
 AccessContext/Decision 与 access revision。Account public PrincipalDirectory 是其身份状态端口；Project、Work、
-Hands、Automation 等只调用公开授权 API，不 join 私表。`Project.members` 保留为迁移证据并冻结写入，成员管理
+Resident 等只调用公开授权 API，不 join 私表。`Project.members` 保留为迁移证据并冻结写入，成员管理
 统一写 Authorization。最后一个 active Tenant/Project owner 由领域层保护。
 
 ## 3. Team
@@ -35,10 +35,10 @@ Hand 只是该身份的执行落点元数据，不是树中的第五种节点。
 父子归属。完整 ref 始终保留树路径，因此同名 Skill/Tool 被多个 Role 组合时既能看见复用，也能追溯每个
 真实声明实例。
 
-Team Module 保存 DraftDecision 等声明治理。声明经 catalog 投影成普通 DTO 供 Project、Automation 和
+Team Module 保存 DraftDecision 等声明治理。声明经 catalog 投影成普通 DTO 供 Project、Work 和
 Cockpit 查询。Team 的 active model 不包含 Squad 或运行时安装范围。automatic Task 选择一个 Profile，
-并冻结该 Profile 的 Hand；运行时再按 ProjectWorkspace 的 Machine 精确匹配同 Hand Runner。Team selector
-只用于目录查询，不参与 Task 派发。Team 不拥有 Project Task、机器位置或 Session 完成状态。
+并冻结该 Profile 的 Hand，作为 Task 的 `execution.hand`；只有该种类的 Agent 能领取这个 Task。Team selector
+只用于目录查询，不参与 Task 派发。Team 不拥有 Project Task、机器位置或执行租约。
 
 ### 3.1 MCP 化适配原则
 
@@ -51,7 +51,7 @@ MCP 服务，Contexture 树就是这些知识与能力的可发现索引；MCP �
 当前集中托管的远端 MCP 通过 `AgentGatewayChannel → agentgateway` 接入：credential 集中托管，每个
 Profile 以 `McpBinding` 声明实际需要的合同 Tool，网关精确授权由同一合同生成。MCP binding 不进入
 `list_resources()`；Team Resource 只保留有独立业务身份和生命周期的资源。需要贴着工作区运行的 `serena`、`codebase-memory` 等
-本机能力仍由 Hand/Host 持有，不为追求形式统一而绕远端 gateway。新适配至少要明确稳定名称与 schema、
+本机能力由用户机器上的 Agent 自己连接，不为追求形式统一而绕远端 gateway。新适配至少要明确稳定名称与 schema、
 读写性、credential custody、来源和版本、许可、安全审查、健康与错误语义，才可以成为 Team 内部资源。
 
 共享 curated bindings 是 Context7、Playwright 和 GitHub。GitHub 的多个 Profile 继续拿到各自 20 个稳定
@@ -127,7 +127,7 @@ managed catalog 还要求 trusted contexts，组合根直接构造 request-pinne
 或让任意 no-op `HttpApiApplication` 返回值冒充集成。产品 prebuilt Distribution artifact 仍按 immutable
 digest 读取，graph pin 不签收构建工具链与包内容的版本化迁移。
 这些是候选接缝，不代表生产已激活：完整 HTTP/background scope provider、Team decision→Graph
-commit/outbox、真正 worker Attempt 冻结/升级、前端同版（Panel/BFF 已删除）、141 Runtime 与24 Architecture
+commit/outbox、执行侧的版本冻结/升级、前端同版（Panel/BFF 已删除）、141 Runtime 与24 Architecture
 instruction 审阅和全部 deployment journeys 仍未签收。真实 native Journal 两代 fixture 已证明
 新增 Skill、Role 改名、同代 DTO/Type/assignment、旧 pin 保真以及身份漂移拒绝，不冒充完整 WP12。
 完整 Runtime 的冷构造验证还使用真实 `ApplicationServices`/`OcApplicationRuntime`，
@@ -166,9 +166,8 @@ parent2 历史 receipt，也不签收 production/deployment、authoring outbox �
 2026-11-07 Work candidate 增量：Team 的 accepted `graph_version` 不再被 Work assignment
 normalization 丢弃，而是进入 approved digest、allocation metadata 与有界 execution descriptor。
 新的 author assertion 只能与真实 Team snapshot 比对，不能代替它；更换旧 allocation 要重新
-review 精确版本并提供当前 Task revision。Provider 的现有 Agent/Host inventory 尚无可信
-installed per-worker graph capability，因此 managed Automation/TaskSession 明确 fail closed，
-不补造 Attempt adoption evidence。Work native Journal/SQL receipt 仍待 parent 跑独立新 label，
+review 精确版本并提供当前 Task revision。OC 不掌握执行 Agent 实际装载了哪一代 Team，
+因此不声称 Agent 已采纳某个 graph 版本。Work native Journal/SQL receipt 仍待 parent 跑独立新 label，
 本节上面的 12-gate HTTP qualification 与 40-test 证据保持原样，不转作 worker acceptance。
 
 2026-11-07 **Runtime 指令与 Team authoring 本地资格增量**：最新确认后恢复此前完整实施方案，
@@ -196,19 +195,16 @@ lint 只保留已逐句确认存在于 upstream HEAD 的 routing TRY004/BLE001 b
 证据：[Team authoring parent4 receipt](../../verification/devbox-team-authoring-20261107-parent4/receipt.json)；
 此前 parent3 的两脚本资格保留为历史证据。
 这些关闭的是本地 candidate authoring 闭环与明确边界，不提供生产 source resolver、worker installed
-capability、实际 Session adoption 或部署通过证据；WP12 的其余 owner/consumer/journey 仍需逐项验收。
+capability、Agent 侧采纳或部署通过证据；WP12 的其余 owner/consumer/journey 仍需逐项验收。
 
-## 4. Hands 与 Omnigent
+## 4. Hands：Agent 种类目录
 
-Omnigent 原生拥有 Agent、Host、Harness、Session、消息、批准、终端、文件与 usage。用户在 Workbench
-手动切换 Agent，并可为同一 Agent 打开多个 Session。OC 的 Hands facade 只做受限的 inventory 和业务
-引用，不保存 transcript 或复制 Session 状态机；Project 长链路仍用 Kanboard Task 跟踪。
-
-OC registered Hand 的静态安全 bootstrap 只有一份 provider 级 canonical source，不属于任何具体 Agent。
-Agent declaration 仅保存 executor、model、sandbox 与 Tool 连接差异；物化器自动发现全部 declaration，
-把 canonical source 确定性嵌入每个 Omnigent 所需的自足 bundle。bundle-local instructions 是带 digest 的
-生成物，不可单独维护；新增、删除或改名 Agent 不需要修改共享指令或 roster。具体 Task Role、Tool 与
-Publication 由当前 Session 和 Contexture disclosure 提供，不进入静态 bundle。
+Hand 是 Agent 的种类，例如 `claude`、`codex`、`pi`、`copilot`。`hands/adapters/agents.json`
+（`oc.agent-adapters/2`）只登记身份：id、显示名、别名、可执行文件名与支持的接入方式；它不描述安装、
+启动或会话。Agent 由用户在自己的机器或云端运行，经 `oc enroll --agent <种类>` 接入 OC MCP，再进入
+`work/claim` 领任务。Task 的 `execution.hand` 与 Agent 种类或别名相同时，该 Agent 才能领取。
+各种类支持的唤醒方式在 `hands/adapters/entrypoints.json`。OC 不保存 Agent 的对话、终端或文件；
+Task Role、Tool 与 Publication 由领取结果和 Contexture disclosure 提供。
 
 ## 5. Audit
 
@@ -218,13 +214,13 @@ Audit 追加不可变 receipt，记录 actor、动作、对象和结果。它用
 ## 6. 边界示例
 
 团队能力变更先形成 Draft，由可信主体决策后才进入运行治理；Agent 自己不能通过一条消息给自己
-增加权限。Omnigent Session 回答“交互和执行怎样”，Kanboard Task 回答“业务工作处于什么状态”，
-Task Session binding 只关联二者，不成为第三套状态机。
+增加权限。Work Task 回答“业务工作处于什么状态”，Task 租约记录“哪个 Agent 正在做、做到哪里、
+人要它怎样”；Agent 自己的会话不进入 OC。
 
 代码锚点：`oc_app/modules/account/application/service.py:16`、
 `oc_app/capabilities/team/role.py:9`、`oc_app/capabilities/team/profile.py:34`、
 `oc_app/capabilities/team/tools/__init__.py:1`、`oc_app/modules/team/application/service.py:24`、
 `oc_app/modules/team/application/ops_service.py:1`、`oc_app/modules/team/providers/skillopt_sleep/server.py:1`、
-`oc_app/capabilities/commands/bodies/learn.md:1`、`hands/task_sessions/application.py:1`、
-`hands/providers/omnigent/materialize_agents.py:1`、
+`oc_app/capabilities/commands/bodies/learn.md:1`、`hands/adapters/catalog.py:1`、
+`oc_app/modules/work/application/leases.py:1`、
 `oc_app/modules/audit/application/service.py:10`。

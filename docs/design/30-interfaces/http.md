@@ -4,7 +4,7 @@ title: "Human HTTP 合同"
 status: current
 summary: "Human HTTP 用显式路由把 Cockpit 查询和动作映射到 Module API；没有通用 Tool RPC。"
 canon_ref: interfaces
-last_reconciled: "2026-10-27"
+last_reconciled: "2026-11-10"
 owns: [human-http]
 ---
 
@@ -17,11 +17,10 @@ owns: [human-http]
 
 | 组 | 主要能力 |
 |---|---|
-| Work | Project Task create/update/move/archive/comment、dependency、attempt query |
-| Hands | Task Session list/get/start/attach/release |
+| Work | Project Task create/update/move/archive/comment、dependency；租约查看、控制、回答问题（`/v1/work/lease*`）；派发总览、暂停、清扫与 Agent 可达性测量（`/v1/work/dispatch*`、`/v1/work/agents/ping`） |
 | Goal / Project / Intent | 方向、项目、绑定与规范图 |
 | Memory / Notebook / Desk | 按 owner scope 的知识和文件操作 |
-| Team / Agent State / Schedule | 人类治理；Provider/Automation/Run/Connection；Schedule 发布受治理触发意图 |
+| Team / Resident | 人类治理；Provider、Connection、Automation 与 Run 的只读记录 |
 | Operations / Storage / Audit | 声明诊断、健康与收据 |
 | Message | principal-scoped list/detail/read/snooze/acknowledge；不提供通用 publish |
 | Account / Authorization | `/self`、`/access`、成员邀请/状态、Tenant role、Capability 与 Project Membership 管理 |
@@ -40,8 +39,8 @@ material 读取的执行入口。下表是实际同版消费面，不靠 URL 前
 | Team roster/resources 与 Team/TeamOps 显式路由 | accepted Profile metadata、Skill、construction material |
 | Project API 非 public 路由 | Type resolver → Team；public binding/receipt 合同保持原样 |
 | Work 查询/显式路由 | planning roster、Task assignee → Team |
-| AutomationControl / RuntimeCenter / Reconciliation 显式路由 | Team Profile/Hand/治理的直接或传递 owner port |
-| TaskSession / TaskExecution 显式路由 | Work/context 的传递读；不更改 worker/Attempt 冻结 authority |
+| Work 租约与派发显式路由（`work_lease_api`） | Work 与 Team 的传递 owner port |
+| Reconciliation 显式路由 | Team Profile/治理的直接或传递 owner port |
 | authenticated Distribution bundle/target manifest/artifact | 明确注入的 generator 可在同一 owned worker 中读取 accepted material |
 
 普通 managed 响应最多 16 MiB（可明确收窄）、1024 个 ASGI message；超过预算返回 413，不先发送成功。
@@ -77,10 +76,11 @@ Account endpoint 先验证 credential 与 live account epoch，再由 Authorizat
 Tenant role 变更要求 owner；Project members 写入要求该 Project 的 `administer` 动作。不可见 Project 与不存在
 资源采用同一拒绝语义，Capability/Membership CAS 冲突不被前端覆盖。
 
-Cockpit 只使用显式 `/v1/resident/*` Human HTTP：列表组合 Provider 与 Automation/Connection，详情按稳定 ref
-读取，动作按对象的 `control_mode` 和 `supported_actions` 收窄。宿主的四类 Report 写入只通过 Runtime MCP
-typed Tool 暴露，不增加通用 HTTP report 或任意树更新接口。`/v1/schedule/*` 与 Information Connection
-接口承担兼容调用；Cockpit 自动化与信息集成页的读取合同统一为 Resident。
+Cockpit 只使用显式 `/v1/resident/*` Human HTTP 读取 Provider、Connection、Automation 与 Run：列表与详情按稳定
+ref 读取，没有创建、修改、暂停、恢复、删除或立即运行。自动化由 Agent 自己运行，OC 只保存记录；记录只来自
+Agent 经 Runtime MCP typed Tool 上报的四类 Report（provider observation、connection observation、
+automation definition、automation run），不增加通用 HTTP report 或任意树更新接口。OC 没有 Schedule 能力，
+不提供 `/v1/schedule/*`。
 
 隔离的 Idea Factory 定时进程使用独立 `credential_kind=producer` 凭据调用唯一的
 `POST /internal/v1/message-commands/idea-top3`。服务端固定 producer、message type、priority、summary 与 refs；

@@ -173,5 +173,5 @@ OC_DESKTOP_CANDIDATE_PUBLIC_ORIGIN=https://oc.enjoyapier.cloud/
 同一 source SHA 和三个 artifact hash 必须贯穿：native handoff、Linux import、website
 descriptor、staging 下载、生产下载和三台真实客户端。每个平台从官网浏览器下载后完成
 OS 签名/安全检查、安装、打开 OC、选择“连接已有 OC”、连接
-`https://mcp.enjoyapier.cloud`、用同一个 OC Account 登录、访问 Workspace/Workbench、
+`https://mcp.enjoyapier.cloud`、用同一个 OC Account 登录、访问 Workspace、
 重启恢复和卸载数据边界。缺任何一条都不能把 Windows/macOS 标记为 available 或 GA。

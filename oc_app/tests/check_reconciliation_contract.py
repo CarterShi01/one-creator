@@ -49,17 +49,6 @@ class Team:
         return {"ok": True, "draft": command}
 
 
-class Schedules:
-    def __init__(self): self.jobs = []
-    async def create_schedule(self, **command):
-        self.jobs.append(command)
-        return {"ok": True, "job": {"id": f"job-{len(self.jobs)}", **command}}
-    async def pause_schedule(self, job_id, _reason=None): return {"ok": True, "job": {"id": job_id}}
-    async def resume_schedule(self, job_id): return {"ok": True, "job": {"id": job_id}}
-    async def update_schedule(self, job_id, updates): return {"ok": True, "job": {"id": job_id, **updates}}
-    async def delete_schedule(self, job_id): return {"ok": True, "id": job_id}
-
-
 def application(path: Path):
     runtime = storage_runtime(path)
     runtime.initialize()
@@ -67,7 +56,7 @@ def application(path: Path):
     service = ReconciliationApplication(
         ObjectDbReconciliationRepository(factory=runtime.relational),
         actor_ref=lambda: "principal://founder",
-        project_api=projects, team_api=Team(), schedule_api=Schedules(),
+        project_api=projects, team_api=Team(),
         clock=lambda: NOW,
     )
     return runtime, projects, service
@@ -164,18 +153,25 @@ async def check() -> None:
                                         "content": {"parts": ["Use Coverage checkpoints."]},
                                         "create_time": 2}},
         }})
+        # OC does not create schedules: a target that asks for one is refused.
+        try:
+            service.request(
+                selector={"kind": "upload"},
+                upload={"name": "chatgpt.json", "content": chatgpt},
+                target_policy={"project_ref": "project://one-creator", "schedule_candidate": {
+                    "name": "Weekly knowledge review", "schedule": "0 9 * * 1",
+                    "prompt": "Review the latest approved OC knowledge changes.",
+                }},
+                idempotency_key="chatgpt-upload-0",
+            )
+        except ValueError as error:
+            assert "schedule-retired" in str(error)
+        else:
+            raise AssertionError("a schedule candidate must be refused")
         uploaded = service.request(
             selector={"kind": "upload"},
             upload={"name": "chatgpt.json", "content": chatgpt},
-            target_policy={
-                "project_ref": "project://one-creator",
-                "team_candidate": {},
-                "schedule_candidate": {
-                    "name": "Weekly knowledge review",
-                    "schedule": "0 9 * * 1",
-                    "prompt": "Review the latest approved OC knowledge changes.",
-                },
-            },
+            target_policy={"project_ref": "project://one-creator", "team_candidate": {}},
             idempotency_key="chatgpt-upload-1",
         )
         body = uploaded["plan"]["operations"][0]["payload"]["body"]
@@ -184,7 +180,7 @@ async def check() -> None:
         assert "hidden instruction" not in body
         assert uploaded["source_summary"][0]["retention"].startswith("request-scoped")
         assert [row["action"] for row in uploaded["plan"]["operations"]] == [
-            "write_project_context", "create_team_draft", "create_schedule",
+            "write_project_context", "create_team_draft",
         ]
         try:
             await service.decide(
@@ -205,7 +201,6 @@ async def check() -> None:
         assert service.team_api.drafts[0]["source"].startswith("reconciliation:")
         assert "Design a durable knowledge sync" in service.team_api.drafts[0]["body"]
         assert "hidden instruction" not in service.team_api.drafts[0]["body"]
-        assert "[OC:rop_" in service.schedule_api.jobs[0]["name"]
 
         try:
             await service.put_binding(

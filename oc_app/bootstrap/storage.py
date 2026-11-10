@@ -20,9 +20,9 @@ def registered_schemas():
     from oc_app.bootstrap.retired_schemas import (
         assistant_schema_contributions,
         hands_host_link_schema_contributions as hands_schemas,
+        schedule_schema_contributions as schedule_schemas,
     )
     from oc_app.modules.resident.adapters.reports import schema_contributions as resident_schemas
-    from oc_app.modules.schedule.adapters.ownership import schema_contributions as schedule_schemas
     from oc_app.modules.team.adapters.sql_state import schema_contributions as team_schemas
     from oc_app.modules.team.adapters.sql_usage import schema_contributions as usage_schemas
     from oc_app.modules.account.adapters.sql_store import recovery_schema_contributions

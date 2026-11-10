@@ -4,13 +4,13 @@ title: "Two-stage Team-aware planning"
 status: current
 summary: "Planning shortlists Team Profiles by description, inspects candidate structure without activation, then commits an allocated Task DAG and immutable evidence."
 canon_ref: modules
-last_reconciled: "2026-09-08"
+last_reconciled: "2026-11-10"
 ---
 
 # Two-stage Team-aware planning
 
 术语索引：[Application](../glossary.md#application)、[Contexture](../glossary.md#contexture)、
-[Hand](../glossary.md#hand)、[Host](../glossary.md#host)、[Object DB](../glossary.md#object-db)、
+[Hand](../glossary.md#hand)、[Object DB](../glossary.md#object-db)、
 [Role](../glossary.md#role)、[Task DAG](../glossary.md#task-dag)、[authority](../glossary.md#authority)、
 [canon](../glossary.md#canon)、[projection](../glossary.md#projection)。
 
@@ -52,11 +52,12 @@ refs retained as planning evidence. The allocation rationale is mandatory.
 
 Manual Tasks may have zero or many assignments. An automatic assigned Task must
 have exactly one lead; that lead alone projects to the compatibility `assignee` and
-frozen execution Hand. Contributors and reviewers do not create additional
-Sessions. An automatic unresolved Task is valid planning output but remains
-non-dispatchable. An automatic no-team-required Task may use the Project's
-existing default Automation slot. Machine, workspace, Runner, Agent, Host,
-Harness, Session and claim/lease facts never enter the Plan.
+frozen execution Hand, which limits which Agent kind may claim the Task.
+Contributors and reviewers do not claim the Task. An automatic unresolved Task
+is valid planning output but remains non-dispatchable. An automatic
+no-team-required Task names no Agent kind, so any Agent serving the Project may
+claim it. Machine, workspace, Agent instance and claim/lease facts never enter
+the Plan.
 
 ## Authority and evidence
 
@@ -113,7 +114,7 @@ coordinates in the normalized plan/digest and durable `oc_allocation_json`;
 author-supplied coordinates are comparison evidence only and cannot override the
 trusted version. A supplied old or unsupported version makes validation fail.
 The compatibility `profile_ref` remains `team/<business-id>`; the returned
-managed ref stays in typed version evidence, not in Hand/Runner permissions.
+managed ref stays in typed version evidence, not in Hand permissions.
 Alternatives and inspection remain non-binding evidence.
 
 Commit recomputes the exact preview; a different version requires a different
@@ -123,9 +124,8 @@ allocation carrying the reviewed exact coordinates and the current Task CAS
 revision; unrelated edits cannot silently upgrade it. Legacy/static normalization
 and execution descriptor bytes remain unchanged when version evidence is absent.
 
-This bounded candidate **does not yet support managed worker adoption**. The
-existing Provider inventory does not prove installed per-worker graph capability;
-automatic admission and TaskSession start/continue refuse managed execution
-before Provider effects. Native Journal/SQL qualification is parent-run pending,
+This bounded candidate **does not support worker adoption**: OC does not know
+which Team generation the claiming Agent has loaded, so it does not claim that
+an Agent adopted a graph version. Native Journal/SQL qualification is parent-run pending,
 not covered by the earlier HTTP receipt. The exact runner is
 `docs/verification/devbox-oc-work-version-20261107-run1/runner.py`.

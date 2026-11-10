@@ -29,7 +29,7 @@ owns: [linux-center-acquisition]
 Linux 自部署不依赖 Marketplace 审核。已有云主机属于“自己的 Linux 服务器”，不是推荐云产品。
 推荐云未来仍是用户向云商付款、实例归用户、工作数据留在私有实例；官方只保存主动认领关系。
 
-术语索引：[Hand](../glossary.md#hand)、[Host](../glossary.md#host)。
+术语索引：[Hand](../glossary.md#hand)。
 
 ## 官网信息架构与视觉
 
@@ -76,11 +76,9 @@ curl -fsSL https://oc.enjoyapier.cloud/install.sh | bash
 `ingress-plan` 提供 Caddy/Nginx review-only 片段。安装器不擅自修改已有 edge；8932 不暴露公网。
 这是一条产品前提，不是通过忽略证书或绑定 `0.0.0.0:8932` 消除的“摩擦”。
 
-云主机用户以后增加或更换域名时，不直接编辑 Compose 环境。`migrate-origin` 先要求新的
-Workspace 与 Workbench origin 已经直接解析到该用户实例、具备受信任 TLS，并分别通过公开
-健康探针；随后以一个操作联动私有 origin、Workbench origin 与 OC host allowlist，重建当前
-签名版本并运行产品探针。任何配置、Compose 或 readiness 失败都恢复旧的规范配置和旧 origin，
-并留下不含凭证的迁移回执。官网域名或官方发布机不能作为私人实例的隐式反向代理。
+云主机用户以后更换 IP 或域名时，用 `sudo contextoctopus address <新地址>`，或由账户管理者在产品的
+系统 → 接入与权限 → 访问地址中操作（`POST /v1/system/address`）。只有一个 Workspace origin，
+由 443 上的 `edge` 提供 HTTPS。地址变化后，经旧地址接入的 Agent 与设备需要用新地址重新连接。官网域名或官方发布机不能作为私人实例的隐式反向代理。
 
 安装后终端给出一次性认领 URL；在 Windows/Mac 的浏览器打开，用官方身份登录，核对实例并
 **Claim as Owner**。claim 在 fragment，不进入 HTTP request；它不是客户端连接凭证。
@@ -110,7 +108,7 @@ SSH 重连通过 `finish-setup --apply --no-open-browser` 继续，不重建实�
 
 不引入共享 API key、连接短码、自签名 TLS 绕过、`contextoctopus://...?token=...` 或静默切换远端的深链接。
 账户登录不会授予 Agent workload 权限，退出官方账户不会停止 Linux 中心。
-Agent 接入仍由目标机器上的 Agent执行 `/api/setup` 指引和自己的设备授权；Provider Host 执行需要独立同意。
+Agent 接入仍由目标机器上的 Agent 执行 `/api/setup` 指引和自己的设备授权；OC 不在该机器上安装或运行 Agent。
 
 ## 官方服务器 custody 与发布
 

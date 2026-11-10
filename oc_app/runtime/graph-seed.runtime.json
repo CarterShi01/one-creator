@@ -1601,12 +1601,8 @@
    "oc.rt.node.9caaf35c7eeae9a2d670"
   ],
   [
-   "resident/automations/definitions/author-automation",
-   "oc.rt.node.5ea8539446c309c15e94"
-  ],
-  [
-   "resident/automations/definitions/change-automation",
-   "oc.rt.node.2c2817af06725c589fc1"
+   "resident/automations/definitions/record-automation",
+   "oc.rt.node.dfa8ea0ca705b6963d29"
   ],
   [
    "resident/automations/definitions/list",
@@ -1617,40 +1613,12 @@
    "oc.rt.node.ef3c03e87713bef852c9"
   ],
   [
-   "resident/automations/definitions/validate",
-   "oc.rt.node.cc0e7b6768f171b60b3b"
-  ],
-  [
-   "resident/automations/definitions/create",
-   "oc.rt.node.3758a4169b646d925844"
-  ],
-  [
-   "resident/automations/definitions/update",
-   "oc.rt.node.8d2507630d367d4224ff"
-  ],
-  [
-   "resident/automations/definitions/pause",
-   "oc.rt.node.f558f26bf6632b849280"
-  ],
-  [
-   "resident/automations/definitions/resume",
-   "oc.rt.node.557ae3def9a7610cdb07"
-  ],
-  [
-   "resident/automations/definitions/delete",
-   "oc.rt.node.e634a8be478f46b1d4a0"
-  ],
-  [
    "resident/automations/definitions/report",
    "oc.rt.node.e8714606e32ed717333c"
   ],
   [
    "resident/automations/runs",
    "oc.rt.node.944a6ac5b20eb395b54f"
-  ],
-  [
-   "resident/automations/runs/recover-automation-run",
-   "oc.rt.node.9688917b8c8a88bf6ecc"
   ],
   [
    "resident/automations/runs/list",
@@ -1663,10 +1631,6 @@
   [
    "resident/automations/runs/get-output",
    "oc.rt.node.f96744a704988d14c3df"
-  ],
-  [
-   "resident/automations/runs/start",
-   "oc.rt.node.3e22719697d4750fb292"
   ],
   [
    "resident/automations/runs/report",
@@ -1695,54 +1659,6 @@
   [
    "resident/manifest",
    "oc.rt.node.f73b4327d1258ddcb089"
-  ],
-  [
-   "schedule",
-   "oc.rt.node.5f72005e81c4ecbd5aa3"
-  ],
-  [
-   "schedule/list-schedule",
-   "oc.rt.node.a5fadfdd0b15f3788bcf"
-  ],
-  [
-   "schedule/get-schedule",
-   "oc.rt.node.96c5770e19230b08f11f"
-  ],
-  [
-   "schedule/schedule-runs",
-   "oc.rt.node.c27683a8d1ef36886e64"
-  ],
-  [
-   "schedule/schedule-run-output",
-   "oc.rt.node.0d530dfe74794ceacfc8"
-  ],
-  [
-   "schedule/create-schedule",
-   "oc.rt.node.7da229743b0775536ab3"
-  ],
-  [
-   "schedule/update-schedule",
-   "oc.rt.node.ddfa193801053b1f6ada"
-  ],
-  [
-   "schedule/delete-schedule",
-   "oc.rt.node.99595af4294ef494a569"
-  ],
-  [
-   "schedule/pause-schedule",
-   "oc.rt.node.fdfd70404848cb0d7645"
-  ],
-  [
-   "schedule/resume-schedule",
-   "oc.rt.node.6169d703393ce0cf8587"
-  ],
-  [
-   "schedule/run-schedule-now",
-   "oc.rt.node.c497d7de514d94afd9c9"
-  ],
-  [
-   "schedule/schedule-status",
-   "oc.rt.node.0640ae96e8a4a825ebd0"
   ],
   [
    "audit",

@@ -15,6 +15,8 @@ supersedes: null
 superseded_by: null
 ---
 
+> 2026-11-10 按 [ADR 0154](0154-agents-pull-work-under-a-lease-and-omnigent-exits.md) 修订：Prefect 已从运行时删除，不再是需要保持解释执行的依赖。
+
 # 0153. 发行物不携带 Python 源码：产品编译为每平台一个原生库，授权只信任内置公钥
 
 ## 背景

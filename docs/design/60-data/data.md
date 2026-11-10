@@ -4,7 +4,7 @@ title: "数据、存储与权威"
 status: current
 summary: "业务 owner 解释事实，Storage Catalog 解释物理 custody；Object DB、Git 文本、普通目录与外部 Provider authority 按增长、事务和恢复需求分别托管。"
 canon: data
-last_reconciled: "2026-08-30"
+last_reconciled: "2026-11-10"
 acceptance_questions:
   - "业务 authority 与物理 Storage custody 有什么区别？"
   - "Storage Catalog 如何把逻辑 store 映射到 scope、介质和恢复策略？"
@@ -25,10 +25,10 @@ durability 和 recovery。把二者分开，才能在不改变业务语义的情
 
 | 介质 | 适合 | 示例 |
 |---|---|---|
-| Object DB / SQLite | 有界结构、关系、revision、原子更新 | Goal、Project、Audit、Task/Attempt 引用 binding |
+| Object DB / SQLite | 有界结构、关系、revision、原子更新 | Goal、Project、Audit、Task 与执行租约 |
 | Git 管理文本/文件 | 人可审查、增长无界、需要版本与合并 | Memory、项目声明、Team 运营文件 |
 | 普通受管目录 | 大文件或高频个人文件 | Desk |
-| Provider-native storage | 外部系统解释和升级的状态 | Agent Home、Kanboard、Prefect、Notebook |
+| Provider-native storage | 外部系统解释和升级的状态 | Agent Home、Agent 自己的会话与定时任务 |
 
 ## 2. 非 authority 数据
 

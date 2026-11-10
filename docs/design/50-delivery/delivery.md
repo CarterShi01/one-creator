@@ -2,22 +2,22 @@
 doc: design
 title: "交付与分发架构"
 status: current
-summary: "桌面只启动或连接主 OC；Agent 按指引主动运行 Distribution 接入 MCP 与经批准的 Host，业务自动化不下发到桌面。"
+summary: "桌面只启动或连接主 OC；Agent 按指引主动运行 Distribution 接入 MCP，再经 MCP 领取 Task；OC 不在任何机器上安装或运行 Agent。"
 canon: delivery
-last_reconciled: "2026-11-07"
+last_reconciled: "2026-11-10"
 owns: [distribution]
 acceptance_questions:
   - "Deployment 与 Distribution 如何分工；Distribution 会安装和排除哪些材料？"
   - "不同外部 Agent 怎样得到同一 OC App MCP 入口？"
   - "安装事务如何认领文件并支持 reconcile、rollback 与 uninstall？"
   - "Project Binding ticket、manifest 与 receipt 分别承担什么？"
-  - "为什么服务端 Task Automation 不随 Hand bootstrap 下发？"
+  - "为什么 Hand bootstrap 不安装任何执行器或 Agent 运行时？"
 ---
 
 # 交付与分发架构
 
 术语索引：[Hand](../glossary.md#hand)、[Role](../glossary.md#role)、
-[Contexture](../glossary.md#contexture)、[Host](../glossary.md#host)。
+[Contexture](../glossary.md#contexture)。
 
 服务端实例安装由 [ContextOctopus 实例部署](instance-deployment.md) 认领。Deployment 负责把一套
 ContextOctopus 服务及其数据根安装到本机或用户自己的服务器；Distribution 只在实例 ready 之后把 Hand
@@ -48,9 +48,9 @@ digest 和来源闭包，不能用新 manifest 给旧 tar 换标签。构建 `--
 正文和仓库文件不在清单中。Client 可变状态位于 `~/.oc/client/`，包括 connection、credential、
 installed-state、Project Binding journal 和 migration receipt。
 
-Kanboard → Prefect → Omnigent 自动执行是服务端 `automation/` 的职责，不下发业务编排器到每台机器。
-Agent 执行接入时可明确确认并安装/复用 Provider Host，承接本机执行；Host 不是新的业务权威，
-也不意味着普通 MCP 接入自动获得后台执行、任意目录或历史 Session 读取权。
+Distribution 不向任何机器安装执行器或 Agent 运行时。Agent 接入 MCP 后，按 `/api/setup` 的 `dispatch` 段
+自行设置唤醒方式，经 `work/claim` 领取自动 Task（见 [Agent 种类目录与接入](../40-runtime/agent-adapters.md)）。
+接入 MCP 不授予任意目录或历史会话的读取权。
 
 Project Binding 仍使用一次性 ticket、immutable manifest、唯一 applier 和 receipt；manifest 只含逻辑
 target 与相对路径闭集，不允许服务端指定宿主绝对路径。
@@ -59,12 +59,12 @@ target 与相对路径闭集，不允许服务端指定宿主绝对路径。
 两者共用 `frontend/workspace` 内核，分别构建与发布：客户端界面全部打进安装包、从 `oc-app://workspace`
 加载，服务端只回答数据请求；`/cockpit` 由服务端 Edge 提供 Web/PWA 发布物。
 [`desktop/`](../../../desktop/README.md) 提供 Windows/macOS 同一个 OC 应用，内部复用
-Deployment 的本机生命周期，承接启动主 OC / 连接已有 OC 和账户入口。桌面不调用 Agent 安装或 Host
-激活；只提供交给 Agent 执行的指引。官网提供原生下载，Linux 无界面主脑与 Agent 接入继续走公开 CLI；
+Deployment 的本机生命周期，承接启动主 OC / 连接已有 OC 和账户入口。桌面不安装、启动或控制 Agent，
+也没有执行开关；只提供交给 Agent 执行的接入指引。官网提供原生下载，Linux 无界面主脑与 Agent 接入继续走公开 CLI；
 `/account` 承接身份、方案、组件和认领，`/console`、`/app` 仅兼容跳转，`/cockpit` 及业务深链接保留。
 客户端连接态保存地址、角色和本设备的 `app_session` 凭证（经 `/v1/auth/client/*` 回环 + PKCE 登录获得，
 封存在系统钥匙串，只由主进程附加到 `/v1` 请求，可在成员凭证中单独吊销）；它代表人类 Account，不是机器准入凭据，
-不触碰 Client 凭据、WSL 或独立 Host。右上角显示原生连接/运行状态；共享桌面业务壳提供完整导航与左下角账户，连接工具页在需要时
+不触碰 Client 凭据或 WSL。右上角显示原生连接/运行状态；共享桌面业务壳提供完整导航与左下角账户，连接工具页在需要时
 单独显示，不占据业务工作面的第二条侧栏。页面只经 preload 的 `window.oc` 窄桥请求主进程，不获得 Node。
 客户端不成为第二个业务 [authority](../glossary.md#authority)。开发预览的真实安装与平台验收已有
 [交付验收记录](../../../desktop/README.md#status-and-honest-boundaries)；正式发行仍需发布者签名与 Apple notarization。

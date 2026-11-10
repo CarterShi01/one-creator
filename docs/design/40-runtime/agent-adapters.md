@@ -1,119 +1,80 @@
 ---
 doc: design
-title: "Configurable Agent adapters and resident sessions"
+title: "Agent 种类目录与接入"
 status: current
-summary: "One Host, a shared adapter catalog, and Provider-owned sessions."
+summary: "Agent 种类目录只记身份；接入目录声明连接档位与唤醒方式；Agent 用 oc enroll 接入 MCP，再按 /api/setup 的 dispatch 段设置唤醒并领取 Task。"
 canon_ref: runtime
-last_reconciled: "2026-10-28"
+last_reconciled: "2026-11-10"
 ---
 
-# Agent adapters and resident sessions
+# Agent 种类目录与接入
 
-Terminology: [Host](../glossary.md#host), [Hand](../glossary.md#hand),
-[Adapter](../glossary.md#adapter), [Runtime Provider](../glossary.md#runtime-provider),
-[principal](../glossary.md#principal), and [authority](../glossary.md#authority).
+术语索引：[Hand](../glossary.md#hand)、[Adapter](../glossary.md#adapter)、
+[principal](../glossary.md#principal)、[authority](../glossary.md#authority)、[Role](../glossary.md#role)。
 
-## Boundaries
+## 1. 边界
 
-- A Machine's execution environment runs one user Host service, not one service
-  per IDE, Agent, Project or terminal. Multiple independent sessions use it.
-- Omnigent owns execution, authorization to its Hosts, Session state, transcript,
-  approvals and usage. OC owns admission, bindings and bounded Client receipts.
-- MCP client registration is not a runtime adapter. VS Code Copilot connecting
-  to OC does not make an arbitrary existing Local-harness conversation managed.
-- A background session is created on an explicit online Host through the public
-  Provider Session API. Closing its initiating terminal does not stop the Host.
+- OC 不在用户机器上安装、启动或控制任何 Agent 运行时。Agent 用自己的入口（CLI、IDE、桌面或云端应用）运行，
+  经 MCP 主动调用 OC。
+- Agent 的会话、对话、终端、文件与用量归 Agent 自己；OC 只保存 Task、租约、进展时间线、问答和结果文档。
+- 接入 MCP 不等于能被唤醒。Agent 怎样得知有任务可领，由它自己按 `/api/setup` 的 `dispatch` 段设置，
+  并用 `work/claim/register-agent` 告诉 OC。
 
-## One declarative catalog
+## 2. Agent 种类目录
 
-`hands/adapters/agents.json` declares identities, aliases, capabilities, compatible
-harnesses, dependency modules/extras, resume semantics and one of two strategies:
+`hands/adapters/agents.json`（schema `oc.agent-adapters/2`）只登记 OC 按名字认识的 Agent 种类：
+`id`、`name`、`label`、`aliases`、`binary`、兼容的 `harnesses`（Team Hand 接受的种类 id）、`supports`
+（如 `mcp`、`skill`、`hook`）和说明。目前有 `pi`、`codex`、`claude-code`（名 `claude`）、`copilot`。
 
-1. `native`: an explicit upstream native CLI entrypoint.
-2. `sdk`: upstream `run --harness <declared harness>`.
+目录不含命令模板、安装步骤或依赖。标准库加载器拒绝有歧义的别名、非法 id 和不是简单可执行名的 `binary`。
+只有随部署发布的目录可信；Agent 上报的任何内容都不会变成命令。Client 包携带同一份目录，Team 由它投影
+Hand 描述，Cockpit 经 OC App 读取它的公开视图，其中每个种类的接入命令是 `oc enroll --agent <name>`。
+`next-task` 用目录里的别名判断 Task 的 `execution.hand` 是否与领取者的种类匹配。
 
-The standard-library loader rejects ambiguous aliases, shell templates and
-unknown strategies. Only deployment-owned catalog data is executable configuration;
-Provider inventory never becomes a command. The Client bundle ships the same
-catalog, Team projects Hand descriptors from it, and Cockpit reads its public DTO
-from OC App. A new Agent using an existing strategy needs a declaration, not a
-copied installer, daemon or credential implementation.
+## 3. 接入目录与档位
 
-## Lifecycle
+`hands/adapters/entrypoints.json`（schema `oc.agent-entry-adapters/2`）声明：
 
-- Agent-led `oc enroll --agent NAME --managed --confirmed` composes the scoped
-  MCP bootstrap, selected adapter preparation, existing Host connection and
-  authenticated machine binding. `--mcp-only` does not activate a Host.
-  Browser device approval continues the same command with `--code`; reruns
-  reuse an existing live Host and independent per-Agent credentials.
-- Enrollment reads `oc.agent-enrollment-metadata/1` using the current Client
-  credential. Public setup metadata and the desktop browser session cannot
-  authorize execution or choose a different machine.
-- `oc agent list` lists configured adapters, not live availability.
-- `oc agent check <name>` separates dependencies, Provider-reported readiness and
-  unverified execution. It also checks the common caller-process sandbox binary
-  (Linux: bubblewrap; macOS: sandbox-exec). Neither binary presence nor a resolvable
-  token proves successful sandbox activation or subscription entitlement.
-- `oc agent prepare <name>` installs declared extras into the exact pinned
-  Provider environment; no credentials, service definitions or sessions change.
-- `oc agent <name>` keeps the interactive path; `--resume` follows Provider semantics.
-- `oc agent <name> --background --request-id <id>` creates a Host-owned session
-  through the same bundle protocol for every adapter. Optional `-p` submits a turn.
-- `oc agent session status|send|stop <ref>` operates only on an explicitly named
-  OC Client resident session whose Host matches this environment.
+| 段 | 内容 |
+|---|---|
+| `tiers` | 两档：`connected`（Agent 主动调用 OC MCP，OC 不能唤醒它）与 `notified`（OC 能经 Message 通知或触发它，它再经 MCP 读取事实） |
+| `wake_levels` | 唤醒方式，强到弱：`events`、`provider`、`channel`、`session`、`heartbeat`、`human` |
+| `agent_wake` | 每个 Agent 种类支持的唤醒方式与默认值；`claude`、`codex` 为 `session`/`heartbeat`/`human`，默认 `heartbeat`；`mcp` 为 `heartbeat`/`human`；`pi`、`copilot` 只有 `human` |
+| `targets` | 桌面与云端办公 Agent 的接入目标：可用档位、默认档位、MCP 连接方式、通知适配器和唤醒方式 |
 
-Creation uses a private, locked metadata-only request journal. A completed request
-reuses its Session ref. An uncertain create fails closed and requires reconciliation
-against the Provider request label rather than blindly posting again. Message
-delivery has its own locked, metadata-only receipt. The SDK event path was observed
-to allocate a new item id rather than honor the native `stable_id`; OC therefore
-does not rely on that field for exactly-once delivery. Reuse `--delivery-key` on a
-retry: completed delivery reuses the receipt; uncertain delivery fails closed and
-requires inspection, never blind repost. No local transcript or shadow status DB
-is introduced. Session state is always re-read after control actions.
+一个目标声明了 `notified`，就必须有受支持的通知适配器，反之亦然；加载器会检查这一点。
+`agent_wake` 里的 `verified` 标记该信息是否已在真实环境验证；当前均为 `false`。
 
-## Copilot is one adapter
+## 4. `/api/setup`
 
-The pinned Omnigent version already implements Copilot SDK execution. Its optional
-SDK dependency is not in the base installation. Copilot uses the shared SDK
-strategy and dependency mechanism, with independent official runtime authorization;
-OC never copies VS Code tokens. OC assigns a stable, path-safe provider session id,
-uses the SDK's persisted session metadata to resume after process loss, and reconnects
-the same history when its model, prompt, or tool configuration changes.
+`/api/setup` 返回 schema `oc.agent-setup/2`，包含：
 
-This provider resume does not authorize post-hoc adoption of an arbitrary Local-
-harness or historical IDE conversation. Current VS Code releases can discover
-repository-associated external Copilot-harness sessions from a compatible Copilot
-session store. OC may expose one of its named sessions through that official path
-only when Host, store, workspace-path conventions, and single-writer handoff have
-been verified on the target machine. Until then, the UI must report the surfaces as
-unlinked rather than copying a transcript or implying live control.
+- `platforms`：各平台的引导命令与 `oc enroll --agent mcp` 命令；Client 发布不可用时为空并给出原因。
+- `capability_tiers` 与 `entry_targets`：来自接入目录。
+- `agents`：每个 Agent 种类的 `enroll_command` 与唤醒方式。
+- `dispatch`：领任务合同（schema `oc.agent-dispatch/1`），即 `work/claim` 的各个 Tool、唤醒方式、
+  四个设置步骤、心跳建议（默认 180 分钟，可选 480 / 180 / 30）与费用提示、一键唤醒用的指令。
+- `consent`、`authorization`（设备授权路径）与 `limitations`。
 
-The adapter catalog reports managed-launch, original CLI, original IDE and
-existing-session capabilities separately. Current supported `oc agent` entry
-points create subsequent managed Sessions without another enrollment; bare
-original CLI/IDE capture is marked unsupported, not inferred from MCP readiness
-or Host presence. This is a visible capability boundary, not a second enrollment
-step hidden in the UI.
+心跳每次检查都消耗 Agent 在厂商处的额度，即使没有任务；`dispatch` 段要求 Agent 在创建定时任务或安装钩子前先问人。
 
-On Windows with a WSL Host, the Linux and Windows ``~/.copilot`` directories are
-different authorities. OC must not point a WSL Copilot process at a Windows
-SQLite/WAL store over DrvFS/9p. A supported bridge may instead launch an official
-Windows Copilot runtime through an explicitly configured SDK connection while the
-Omnigent Host remains in WSL. That mode converts only repository metadata from
-``/mnt/<drive>/...`` to the corresponding Windows path; it does not read, copy, or
-rewrite the provider store. The runtime executable, interop behavior, IDE discovery,
-and ownership handoff are target-machine acceptance gates, not inferred defaults.
+## 5. 接入流程
 
-## Acceptance and safety
+`oc enroll --agent claude|codex|pi|copilot|mcp` 由 Agent 自己执行：
 
-Preserve Claude/Codex/Pi behavior, deny command injection and cross-Host control,
-exercise dependency absence and ambiguous creation, verify packaging freshness,
-and run two turns from separate controller processes against one Session. An idle
-session with zero output/usage is not an execution pass. Runtime auth, company
-policy, directory trust and tool approvals remain explicit gates. Do not enable
-Project automation merely by enabling a Host or installing an adapter.
+1. 用设备授权取得本机 Client 凭证（浏览器批准后以 `--code` 继续同一命令）；
+2. 经 `oc mcp proxy --hand <种类>` 完成一次 MCP 初始化并列出 Tool；
+3. 写出 stdio 登记声明（`registrations/<agent>.json`）。Claude、Codex 的原生 MCP 配置由 OC 写入，结果为 `ready`；
+   其他种类需要在 Agent 自己的界面里登记这份声明，结果为 `partial`，原因 `external-mcp-registration-required`。
 
-Code anchors: `hands/adapters/catalog.py:1`, `hands/adapters/agents.json:1`,
-`distribution/client/agent_runtime.py:1`, `distribution/client/omnigent_host.py:1`, and
-`hands/providers/omnigent/provider.py:1`.
+结果是 `oc.agent-enrollment/1`，其 `next` 指向 Role `work/claim` 和 `/api/setup#dispatch`：Agent 读取 `dispatch` 段，
+设置自己支持的最强唤醒方式，调用 `register-agent`，再让一个新会话调用一次 `next-task`。OC 测量这次调用的耗时，
+作为该 Agent 的可达性显示给人。重复执行会复用已有凭证。
+
+## 6. 验收与安全
+
+接入必须拒绝命令注入与歧义别名，检查打包新鲜度，并验证 MCP 真正列出了 Tool。接入或登记唤醒方式不会让
+任何 Project 自动开始执行；只有 Task 设为 automatic 且就绪，Agent 才能领到它。
+
+代码锚点：`hands/adapters/catalog.py:1`、`hands/adapters/agents.json:1`、`hands/adapters/entrypoints.py:1`、
+`hands/adapters/entrypoints.json:1`、`distribution/bundle/setup.py:1`、`distribution/client/enrollment.py:1`。

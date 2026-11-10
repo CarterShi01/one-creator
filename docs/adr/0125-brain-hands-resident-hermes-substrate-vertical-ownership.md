@@ -15,6 +15,8 @@ depends_on: ["0119", "0120", "0124"]
 related_to: ["0113", "0117", "0121", "0124"]
 ---
 
+> 2026-11-10 按 [ADR 0154](0154-agents-pull-work-under-a-lease-and-omnigent-exits.md) 修订：`hands/` 不再拥有 Host、Harness、Session 与 Omnigent Provider，只保留 Agent 种类目录与接入分档。
+
 # 0125. Brain、Hands、Resident Hermes 与 Substrate 按产品责任垂直切分
 
 > **一句话（Y-statement）**：在 Omnigent 已证明统一 Agent 运行平面的价值、但目录与状态 ownership 仍

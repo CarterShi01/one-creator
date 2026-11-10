@@ -22,17 +22,19 @@
 | 3 | 文档与笔记 | 项目文档、知识 → 笔记、Desk | J02、J06、J08 | contract 预审通过；Desk 搜索模式与回收恢复反馈、Information 分栏流水线已修复并回归 |
 | 4 | 团队基础能力 | 成员与权限、团队全景 | J01、J07 | contract 预审通过；补齐成员表/Role 全景证据，修复键盘索引选择后详情落在视口外 |
 | 5 | Task 协作 | 项目/全局任务看板、Root、DAG、Context | J03 | contract 预审通过；纠正 ready 语义，补齐两节点 DAG 与 Task Context 正文证据，修复任务索引加载态误导 |
-| 6 | 自动化 | 项目自动路线、Attempt、Session、HITL | J04、J11、J12、J13 | 2026-09-22 J04/J13 contract 与 J11/J12 live/full 全部通过；三机语义/用量、双项目跨机自动闭环及清理均已接受 |
+| 6 | 自动化 | 自动 Task 的领取、租约、问答与叫停 | 无（J04、J11、J12 已删除，J13 已退役） | 2026-11-10 起自动 Task 由 Agent 经 MCP 领取并持租约执行（ADR 0154）；新路径尚无系统 E2E Journey，验收以测试部署机实验为准 |
 | 7 | 复杂团队能力 | Team Draft、taskset、provider、能力优化 | J07 | 2026-11-05 J07 已改为验证 Team 只消费 Reconciliation Draft；Session 来源采集已退役到 Agent → 知识同步 |
 | 8 | 项目深度管理 | 意图、记忆、知识提升、执行材料 | J02、J03、J06 | 2026-09-22 contract 预审通过；新增 C013/C014 补齐意图图与项目记忆正文，知识提升和执行材料边界复核成立 |
 | 9 | Goal 管理 | 空间 → 目标；Agent/authority 写入边界 | J02 | 2026-09-22 J02/C015 contract 通过；Agent 完整草案、Founder 单次批准、幂等 Authority 写入与 Goal owner 页刷新回读已接受 |
-| 10 | Cron 定时任务 | 自动化 → Cron Hermes | J15 | 2026-09-23 J15/C140–C144 contract 通过；创建、运行产物、暂停/恢复、修改、删除与刷新清理已接受 |
+| 10 | 自动化记录 | 自动化页（只读） | J15 | OC 不再创建或运行定时任务；J15/C140–C144 现在只验证未连接 Provider 时的空态和页面上不存在日程控制 |
 | 11 | Hermes 外部媒体/IM/录音闭环 | 信息集成、消息分诊、移动语音、Notebook/Outbox | J06、J14 部分覆盖 | 2026-10-13 真实 Lark A/B 面、OAuth 滚动续期、腾讯 TokenHub ASR/TTS、手机物理麦克风转写、移动播报及聊天恢复体验均已闭合，Founder 实机验收接受 |
 | 12 | 受治理的自进化闭环 | Agent 知识同步 → Team Draft → taskset/eval → apply receipt | J07 部分覆盖 | 2026-11-05 采集、Coverage 和 Draft 边界已实现；真实 Provider 的候选质量、held-out eval 与 canary 仍按独立验收，不冒充为自动修改 live prompt |
 
 每轮结果写入本表的状态，并保留 run-id、Case ID 和当前 revision；不要使用笼统的“功能基本可用”覆盖尚未演练的阶段。
 
 ### 当前 Review 记录
+
+以下是按日期保留的审查记录。其中涉及 J04、J11、J12、J13、Omnigent Session、运行中心与 Cron 日程的段落描述的是已删除的功能，只作历史证据，不再是验收依据。
 
 2026-09-21 在 revision `87dcf4b3` 上执行 `e2e-20260921133440-a546bf6d`，J01/J02 共 2 条 Journey 自动通过且资源已清理。随后按截图和 timeline 预审发现：C011 实际是 Agent-only 创建边界而非浏览器创建；C010 没有走声明中的 Area/Goal 链且 fixture 显示 `Goals 0`；C012 只证明策略持久化，没有证明材料正文。对应 manifest、runbook 和 J02 路径已纠正。
 
@@ -102,7 +104,7 @@ bash e2e/run.sh check
 bash e2e/run.sh check --feature manual-work
 
 # 主动验证一个用户功能，或先查看 planner 为什么会选择它
-bash e2e/run.sh check --feature automation-control
+bash e2e/run.sh check --feature system-diagnosis
 bash e2e/run.sh check --plan
 
 # 当前可执行的全部 Journey
@@ -113,7 +115,7 @@ bash e2e/run.sh check --all
 `bash e2e/run.sh status` 找到 run-id，确认后执行 `bash e2e/run.sh cleanup <run-id>`。`contract/full`、
 area/Journey/Case 选择是迁移期维护者接口，不是日常 Founder 流程。
 
-`contract` 构建并提供生产版 Cockpit Next，启动隔离的 Panel、OC App、Prefect Server/Worker、Information Delivery Worker 和确定性外部 Provider wire。自动 Task、Resident 与 Information Officer 的外部动作都使用运行时 Hand 凭据经认证 MCP 进入产品边界。它使用临时数据根和合成凭据，不读取仓库 `.env`，也不调用付费模型；浏览器不拦截产品 API。
+`contract` 构建并提供生产版 Cockpit Next，启动隔离的 OC App、Information Delivery Worker 和确定性外部 Provider wire。Resident 与 Information Officer 的外部动作都使用运行时 Hand 凭据经认证 MCP 进入产品边界。它使用临时数据根和合成凭据，不读取仓库 `.env`，也不调用付费模型；浏览器不拦截产品 API。
 
 ## 2. Journey 目录
 
@@ -122,18 +124,15 @@ area/Journey/Case 选择是迁移期维护者接口，不是日常 Founder 流�
 | J01 | 错误登录关闭失败、深链恢复、退出、邀请与成员权限 | 身份、范围和权限后果是否清楚 |
 | J02 | 从方向进入 Agent 已创建的项目，确认创建边界、维护长期材料策略，并在 Founder 批准后写入 Goal | Area/Goal/Project 关系、Agent-only 创建边界、Goal 写入治理与材料归属 |
 | J03 | 创建人工 Task，推进状态、查看 DAG/Context、归档 | 看板、完整任务和执行 Task 是否容易区分 |
-| J04 | 配置自动执行，形成 Prefect Attempt/Session，接管、归还并自动完成 | 自动化落点、控制权、证据和完成可信度 |
-| J05 | 在 Resident 助理中完成会话、批准、真实 Notebook 写入、澄清、排队、插入和停止 | 连续工作现场、有后果动作边界与 owner 页面结果 |
 | J06 | 分诊外部信息，观察 Officer 富化、判断、Outbox 送达与回执，再快速记录、审核知识并读取 Notebook 原文 | 来源、个人判断、Officer、可靠送达和长期知识归属 |
 | J07 | 审核 Team Draft、taskset、provider candidate 与学习建议 | 建议、验证、批准和应用是否分层 |
 | J08 | 新建目录、上传、阅读、移动、回收和恢复文件 | 路径、etag、回收可逆性与刷新恢复 |
 | J09 | 签发一次性程序配置、关闭秘密、撤销和设备授权 | 一次性秘密与长期台账是否明确分离 |
 | J10 | 查看来源/存储健康、连接诊断和双 Role Map | unknown/unreachable 不冒充健康，声明与运行面不混淆 |
-| J11 | 从执行现场进入核心 Codex、北京 Pi、新加坡 Pi | 三台机器精确落点、真实语义回复、模型标识与非零 token |
-| J12 | 在两个项目分别发起北京/新加坡 Pi 自动 Task | Project→Runner→Machine 不回退；findings、PASS、Attempt、Session 构成闭环 |
-| J13 | 从桌面消息或执行现场进入 Resident 对话 | 同一 Founder、PC 深链、Task/Session 上下文与后续控制路径一致 |
-| J14 | 在 390px 手机指令台从消息进入对话，并新建 PC 共用的 Project Session | 当前 `/m` 三入口、上下文刷新恢复、共享 Session 精确落点与语音 fail-closed |
-| J15 | 安排、运行、暂停/恢复、修改并删除一项 Cron Hermes 工作 | 调度实例身份、自包含任务、完整产物、持久状态与清理是否可信 |
+| J14 | 在 390px 手机端从消息进入工作导航，查看公开 Provider 的观测 | 当前 `/m` 入口、刷新恢复，页面上没有原生会话或语音执行控制 |
+| J15 | 打开自动化页，在没有连接 Provider 时看到空态 | 空态说明清楚，页面上没有日程的创建、运行或暂停控制 |
+
+J04、J11、J12 已随 Omnigent 与 Prefect 删除；J05、J13 已退役，只在 `retired_journeys` 中保留记录。
 
 机器清单以 `e2e/coverage-manifest.json` 为准；不要用页面点击数或一个笼统百分比代替 Case 的业务义务。
 
@@ -178,18 +177,9 @@ output/playwright/system/
    重跑完整 Journey；维护者仍可在迁移期使用精确 Case 选择定位。
 7. 最后填写 Founder Acceptance Receipt 的总结、阻断项、非阻断摩擦、Review 人和时间。
 
-J04 人工 Review 特别检查：
-
-1. 新 Runner 默认 disabled，Machine → Hand → Agent 关系是否易懂；
-2. Workspace、默认 Agent 与“开启自动化”是否是清晰的三个边界；
-3. automatic Task 进入 DAG 后，Attempt、Session、运行状态是否能被非实现者理解；
-4. “人工接管/归还自动控制”的后果与反馈是否足以防止并行误操作；
-5. 自动完成后，Task 状态、succeeded Attempt、`findings.md` 与逐项 `acceptance.md` 是否共同构成可信交付；
-6. 返回项目看板后，Root Task 是否位于“完成”列且刷新仍成立。
-
-J11/J12 人工 Review 还要检查：从 Cockpit 进入 Studio 的身份交接是否自然；选择 Machine、Agent、Workspace 时
-是否足以避免误选；真实回复返回后 Cockpit 是否能恢复相同 Session；automatic Task 是否明确显示唯一 Attempt、
-Session、执行机器、模型发布的 findings 与逐项 PASS，且北京任务没有跑到新加坡（反之亦然）。
+自动 Task 目前没有系统 E2E Journey。人工复做时检查：Task 被一个 Agent 领取后，Task 详情能看到持有者、
+进展时间线和待回答的问题；回答问题、暂停、停止后，Agent 下一次汇报拿到对应指令；自动完成后，Task 状态、
+`findings.md` 与逐项 `acceptance.md`（含 `OC-ACCEPTANCE: PASS`）共同构成可信交付，刷新后仍成立。
 
 ## 5. 候选环境自动验证
 
@@ -199,25 +189,13 @@ Session、执行机器、模型发布的 findings 与逐项 PASS，且北京任�
 export OC_E2E_COCKPIT_ORIGIN='https://candidate.example'
 export OC_E2E_SESSION_TOKEN='<short-lived token from secret store>'
 export OC_E2E_PROJECT='<dedicated test project>'
-export OC_E2E_CORE_HOST_ID='<current core Host id>'
-export OC_E2E_BEIJING_HOST_ID='<current Beijing Host id>'
-export OC_E2E_SINGAPORE_HOST_ID='<current Singapore 2 Host id>'
-export OC_E2E_CODEX_AGENT_ID='<registered Codex agent id>'
-export OC_E2E_PI_AGENT_ID='<registered Pi agent id>'
-export OC_E2E_CORE_WORKSPACE='<core test workspace>'
-export OC_E2E_BEIJING_WORKSPACE='<Beijing test workspace>'
-export OC_E2E_SINGAPORE_WORKSPACE='<Singapore test workspace>'
-export OC_E2E_BEIJING_PROJECT='<Beijing canary project>'
-export OC_E2E_SINGAPORE_PROJECT='<Singapore canary project>'
-export OC_E2E_BEIJING_RUNNER='<Beijing Pi runner>'
-export OC_E2E_SINGAPORE_RUNNER='<Singapore Pi runner>'
 bash e2e/run.sh release
 ```
 
 公开的 `release/review` 不接受普通测试账号替代 Founder Session，也不接受账号密码或本地登录回退；
 `OC_E2E_SESSION_TOKEN` 必须来自已完成 WorkOS 登录的短期 Founder Account Session。不要把真实值放进命令参数、仓库文件、截图或 CI 日志。`full` 中创建的资源必须带本轮唯一
 标识并可归档/释放；清理失败就是测试失败。Contract 产生的
-确定性 Agent 回执只证明协议装配，不得用于签署 J11/J12 或任何模型语义验收。
+确定性 Agent 回执只证明协议装配，不得用于签署任何模型语义验收。
 
 ## 6. 发布接受标准
 
@@ -226,7 +204,7 @@ bash e2e/run.sh release
 - 受影响 Journey 自动全绿，关键发布至少通过 smoke；
 - 浏览器没有产品 API mock，关键动作真实经过 Next → Panel → OC App → authority；
 - 写入结果经 reload、重登或新 context 恢复；
-- 没有重复 Attempt/Session、未解释的 cleanup 或敏感 artifact；
+- 没有重复的 Task 租约、未解释的 cleanup 或敏感 artifact；
 - `founder-review.md` 的阻断项为空，所有摩擦都绑定 Case ID；
 - 本地 diff 和待提交文件通过凭据扫描，不包含真实账号、token 或运行制品。
 

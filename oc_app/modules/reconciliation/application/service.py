@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import hashlib
-import inspect
 import json
 import re
 import uuid
@@ -62,6 +61,14 @@ def _redact_sensitive_text(value: str) -> str:
 
 
 
+def _new_target(target_policy: dict | None) -> TargetPolicy:
+    """A new target may not ask OC to create a schedule; stored ones still load."""
+    target = TargetPolicy.model_validate(target_policy or {})
+    if target.schedule_candidate is not None:
+        raise ValueError("schedule-retired: OC does not create schedules; the Agent schedules its own work")
+    return target
+
+
 _UPLOAD_ONLY = (
     "only uploaded sources can be reconciled: OC does not read Agent Sessions. "
     "Have the Agent upload the conversation excerpt instead"
@@ -74,7 +81,6 @@ class ReconciliationApplication:
     actor_ref: Callable[[], str]
     project_api: Any
     team_api: Any
-    schedule_api: Any
     clock: Callable[[], str] = _now
     target_versions: ReconciliationVersionSource | None = None
     managed_targets: bool = False
@@ -146,7 +152,7 @@ class ReconciliationApplication:
             if selector_model.kind != "upload":
                 raise ValueError(_UPLOAD_ONLY)
             scope_model = ReconcileScope.model_validate(scope or {})
-            target_model = TargetPolicy.model_validate(target_policy or {})
+            target_model = _new_target(target_policy)
 
         stamp = self.clock()
         run_ref = _identifier("rrun")
@@ -345,8 +351,10 @@ class ReconciliationApplication:
             raise ValueError(_UPLOAD_ONLY)
         owner = self.actor_ref()
         selected_trigger = dict(trigger or {"kind": "manual"})
-        if selected_trigger.get("kind") not in {"manual", "schedule"}:
-            raise ValueError("binding trigger kind must be manual or schedule")
+        if selected_trigger.get("kind") != "manual":
+            # OC never schedules: an Agent that wants a periodic sync runs its
+            # own scheduled task and calls trigger-binding.
+            raise ValueError("binding trigger kind must be manual; OC does not schedule syncs")
         stamp = self.clock()
         current = None
         if binding_ref:
@@ -363,58 +371,15 @@ class ReconciliationApplication:
         if not re.fullmatch(r"rbind_[a-f0-9]{32}", ref):
             raise ValueError("binding_ref is invalid")
         trigger_ref = current.trigger_ref if current else None
-        current_trigger_kind = str((current.trigger if current else {}).get("kind") or "manual")
-        selected_trigger_kind = str(selected_trigger.get("kind"))
-        if (current is not None and current_trigger_kind == "schedule"
-                and trigger_ref and selected_trigger_kind != "schedule"):
-            job_id = trigger_ref.removeprefix("schedule://")
-            result = await self.schedule_api.delete_schedule(job_id)
-            if result.get("ok") is not True:
-                raise RuntimeError("Schedule authority rejected the trigger removal")
+        if current is not None and str(current.trigger.get("kind") or "manual") != "manual":
+            # A binding stored with a retired schedule trigger keeps its record;
+            # revising it makes it manual and forgets the scheduler job ref.
             trigger_ref = None
-        if selected_trigger_kind == "schedule" and trigger_ref is None:
-            expression = str(selected_trigger.get("schedule") or "").strip()
-            if not expression:
-                raise ValueError("schedule trigger requires a cron expression")
-            prompt = (
-                "Open the OC reconciliation Role. Trigger the active SyncBinding "
-                f"{ref} exactly once for this schedule occurrence. Do not approve business changes."
-            )
-            existing = await self._existing_schedule(ref)
-            if existing is not None:
-                trigger_ref = f"schedule://{existing['id']}"
-            else:
-                label = str(selected_trigger.get("name") or "OC knowledge sync")
-                result = await self.schedule_api.create_schedule(
-                    prompt=prompt, schedule=expression,
-                    name=f"{label[:80]} [OC:{ref}]",
-                )
-                if result.get("ok") is not True:
-                    raise RuntimeError("Schedule authority rejected the SyncBinding trigger")
-                trigger_ref = f"schedule://{result['job']['id']}"
-                if current is not None and current.state == "paused":
-                    paused = await self.schedule_api.pause_schedule(
-                        str(result["job"]["id"]), "SyncBinding remains paused",
-                    )
-                    if paused.get("ok") is not True:
-                        raise RuntimeError("Schedule authority rejected the paused trigger state")
-        elif (current is not None and selected_trigger_kind == "schedule"
-              and selected_trigger != current.trigger):
-            expression = str(selected_trigger.get("schedule") or "").strip()
-            if not expression:
-                raise ValueError("schedule trigger requires a cron expression")
-            job_id = str(trigger_ref).removeprefix("schedule://")
-            label = str(selected_trigger.get("name") or "OC knowledge sync")
-            result = await self.schedule_api.update_schedule(job_id, {
-                "schedule": expression, "name": f"{label[:80]} [OC:{ref}]",
-            })
-            if result.get("ok") is not True:
-                raise RuntimeError("Schedule authority rejected the trigger revision")
         binding = SyncBinding(
             binding_ref=ref, owner_ref=owner,
             selector=SourceSelector.model_validate(selector),
             scope_policy=ReconcileScope.model_validate(scope_policy or {}),
-            target_policy=TargetPolicy.model_validate(target_policy or {}),
+            target_policy=_new_target(target_policy),
             authorization_ref=str(authorization_ref),
             state=current.state if current else "active",
             trigger=selected_trigger, trigger_ref=trigger_ref,
@@ -437,16 +402,6 @@ class ReconciliationApplication:
             raise ValueError("a revoked sync binding cannot be reactivated")
         if current.state == state:
             return {"binding": current.model_dump(mode="json")}
-        if current.trigger_ref and current.trigger_ref.startswith("schedule://"):
-            job_id = current.trigger_ref.removeprefix("schedule://")
-            if state == "active":
-                result = await self.schedule_api.resume_schedule(job_id)
-            elif state == "paused":
-                result = await self.schedule_api.pause_schedule(job_id, "SyncBinding paused")
-            else:
-                result = await self.schedule_api.delete_schedule(job_id)
-            if result.get("ok") is not True:
-                raise RuntimeError("Schedule authority rejected the SyncBinding state change")
         updated = current.model_copy(update={
             "state": state, "revision": current.revision + 1,
             "updated_at": self.clock(),
@@ -655,14 +610,6 @@ class ReconciliationApplication:
                 "evidence_refs": evidence_refs,
                 "reason": "只创建 Team draft，后续仍需 Team 决策与评测",
             })
-        if evidence and target.schedule_candidate is not None:
-            operations.append({
-                "owner": "schedule", "action": "create_schedule",
-                "target_ref": None,
-                "payload": target.schedule_candidate.model_dump(mode="json"),
-                "evidence_refs": evidence_refs,
-                "reason": "将明确选择的定时定义交给 Schedule owner 创建",
-            })
         if not operations:
             operations.append({
                 "owner": "reconciliation", "action": "skip_evidence",
@@ -770,35 +717,9 @@ class ReconciliationApplication:
             payload["idempotency_key"] = operation.operation_id
             return self.team_api.submit_draft(**payload)
         if operation.action == "create_schedule":
-            existing = await self._existing_schedule(operation.operation_id, required=recovering)
-            if existing is not None:
-                return {"ok": True, "job": existing, "deduped": True}
-            payload = {key: value for key, value in operation.payload.items() if key != VERSION_FIELD}
-            label = str(payload.get("name") or "OC reconciliation schedule")
-            payload["name"] = f"{label[:72]} [OC:{operation.operation_id}]"
-            result = await self.schedule_api.create_schedule(**payload)
-            if result.get("ok") is not True:
-                raise RuntimeError("Schedule authority rejected the operation")
-            return result
+            # Plans recorded before Schedule retired may still hold this step.
+            raise ValueError("schedule-retired: OC no longer creates schedules")
         raise ValueError(f"unsupported reconciliation operation: {operation.action}")
-
-    async def _existing_schedule(self, marker: str, *, required: bool = False) -> dict | None:
-        listing = getattr(self.schedule_api, "list_schedules", None)
-        if not callable(listing):
-            if required:
-                raise RuntimeError("owner_receipt_unknown: Schedule recovery lookup is unavailable")
-            return None
-        pending = listing()
-        if not inspect.isawaitable(pending):
-            raise TypeError("Schedule recovery lookup must be asynchronous")
-        result = await pending
-        if not isinstance(result, dict) or result.get("ok") is not True:
-            raise RuntimeError("owner_receipt_unknown: Schedule recovery lookup failed")
-        token = f"[OC:{marker}]"
-        for row in result.get("jobs") or []:
-            if isinstance(row, dict) and token in str(row.get("name") or "") and row.get("id"):
-                return row
-        return None
 
     def _committed_checkpoints(
         self, owner: str, candidates: dict[str, list[str]], run_ref: str, stamp: str,

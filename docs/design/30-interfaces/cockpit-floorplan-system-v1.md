@@ -4,7 +4,7 @@ title: "Cockpit Floorplan System v1"
 status: current
 summary: "Cockpit Next 用 F0–F10 页面家族把稳定路由、对象层级、响应式布局和恢复语义编译为桌面与移动 Web 工作面。"
 canon_ref: interfaces
-last_reconciled: "2026-09-06"
+last_reconciled: "2026-11-10"
 owns: []
 ---
 
@@ -12,10 +12,10 @@ owns: []
 
 术语索引：[Task DAG](../glossary.md#task-dag)、[Application](../glossary.md#application)、
 [Capability](../glossary.md#capability)、[Domain](../glossary.md#domain)、[Hand](../glossary.md#hand)、
-[Host](../glossary.md#host)、[Role](../glossary.md#role)、[authority](../glossary.md#authority)。
+[Role](../glossary.md#role)、[authority](../glossary.md#authority)、[Task Lease](../glossary.md#task-lease)。
 
-本章记录已经投入生产候选的页面系统。它固定 Cockpit 的信息结构、URL、Contract、Authority 与
-Omnigent 边界，定义“同一种任务必须如何表达”。
+本章记录已经投入生产候选的页面系统。它固定 Cockpit 的信息结构、URL、Contract 与 Authority 边界，
+定义“同一种任务必须如何表达”。
 
 ## 1. 设计命题
 
@@ -84,7 +84,7 @@ separator        1px；层级主要靠对齐、空间与分隔
 返回价值时以紧凑面包屑或页面内索引表达，不常驻占用第三条纵向轨道。
 
 第二个风险是直接套 Fiori Object Page 或 PatternFly Card。修订后框架只提供受控构件；Cockpit 的视觉主体始终是
-消息队列、树、图、表、阅读器或执行现场，不是等权卡片墙。
+消息队列、树、图、表、阅读器或租约面板，不是等权卡片墙。
 
 ## 4. L4 编译模型
 
@@ -119,7 +119,7 @@ defineSurface({
 | 层 | 例子 | 位置与语义 | URL 行为 |
 |---|---|---|---|
 | 0 系统层 | 产品标识、连接状态、账号、退出 | 48px 深色顶栏；不放业务入口 | 不改变业务 route |
-| 1 业务域 | 今日、助理、工作台、空间、知识、系统 | 左侧业务导航树根 | push；清除前一域私有参数 |
+| 1 业务域 | 今日、助理、Agent、空间、知识、系统 | 左侧业务导航树根 | push；清除前一域私有参数 |
 | 2 业务页 | 对话/自动化；目标/项目/团队/基础设施 | 在当前 1 级项下像文件夹一样展开 | push；展开状态独立持久化 |
 | 3 页面材料 | 团队的能力全景/构建/审核/运行；项目材料 | 主内容顶层的横向稳定导航；没有必要则不显示 | push；保留所属对象身份 |
 
@@ -260,13 +260,13 @@ Exception band 位于 filter/table 之前但默认压缩；table toolbar 拥有 
 
 “任务看板”和“执行 DAG”是任务 surface 下两个稳定的三级页：前者每张卡只展示一个 Root，表达一件完整
 任务；后者从这个 Root 展开全部执行 Task。它们是同一 Kanboard authority 的两层投影，不共享同一种详情：
-看板详情解释目标与整体状态，DAG 节点详情解释依赖、Context、Session 和 Attempt。看板按状态列独立分页；
+看板详情解释目标与整体状态，DAG 节点详情解释依赖、Context 与租约（谁在执行、第几次领取、进展）。看板按状态列独立分页；
 DAG 不预载全 Board，也不维护第二份图。完整业务语义只以
 [`20-modules/work.md`](../20-modules/work.md) 为准。
 
 Root 详情是进入执行层的语义桥；执行 DAG 提供显式返回动作并保存入口 route。从全局看板进入时返回原全局
-Project filter，从 Project 任务页进入时返回该 Project 的 Root 看板。Attempt/Session 只出现在执行节点详情，
-进入 Omnigent 才离开当前 object route。
+Project filter，从 Project 任务页进入时返回该 Project 的 Root 看板。租约面板只出现在执行节点详情，
+不离开当前 object route。
 
 Phone 默认 task list（按状态分组）而非横向 board；DAG 提供 dependency list 等价入口。
 
@@ -286,23 +286,23 @@ tool detail 是 disclosure；approval 是高优先 inline action；network loss 
 
 Phone session list 与 conversation 单面切换。Desktop 可 master-detail，但 message column 有稳定阅读宽度。
 
-### F9 Embedded Workbench
+### F9 Task Lease Panel
 
-用途：Omnigent。
+用途：Task 详情里的 Agent 执行（`GET /v1/work/lease`）。
 
-Shell 保留统一 Workspace Envelope，再在其内提供 provider boundary、Session identity、loading/auth/unavailable/reconnect、
-独立打开和 focus exit。loaded 后 provider 获得主工作面的全部剩余高度；不得另造一套外层背景、边框或留白，也禁止
-在统一 Envelope 内重复嵌套普通 page card、制造双重滚动或由宿主快捷键抢占 Terminal。
+稳定区域依次是：持有者、第几次领取与租约到期时间；最近一次进展与时间线；Agent 的未决问题与回答框；
+控制按钮（继续、暂停、改方向、停止）。停止需要二次确认，并说明 Task 会被标记为阻塞、Agent 在下一次调用 OC
+时停下。指令区显示 Agent 是否已收到最新指令。未被领取时只说明“Task 就绪后，服务这个项目的 Agent 会来领取”，
+不提供启动 Agent 的按钮。终端、文件和完整对话不在 Cockpit 内，由 Agent 自己的界面提供。
 
-桌面与移动 Web 均可嵌入；若 Provider 的登录、cookie、keyboard 或 download 边界不可用，则明确显示
-不可用状态并提供独立打开，而不是伪装成空白成功页。
+读取失败显示“执行记录不可达”，不显示成“未被领取”。
 
 ### F10 Settings / Admission
 
 用途：Connections、credential、登录、局部配置。
 
 可使用 `tertiaryNavigation` 表达同一设置工作面下的独立子页。连接默认显示「已连接」历史台账；
-「开发机接入」使用 `connection_view=machines`，刷新、浏览器前后退和执行现场返回均保留子页。
+「开发机接入」使用 `connection_view=machines`，刷新与浏览器前后退均保留子页。
 台账读取失败不能隐藏子页导航或阻止进入开发机接入。
 
 设置按业务责任分 section，不按组件类型分组。危险动作独立；issued credential 只显示一次；form error 聚焦首错；
@@ -317,12 +317,11 @@ permission/unreachable 不是 empty。
 | 今日 | 动作/证据/来源/记忆 | F1 + F3 detail | side detail 或 route | full detail | Back 关 detail |
 | 助理 | 会话列表→会话 | F8 | master-detail | session list→chat | `assistant_session`; 恢复 draft/scroll |
 | 助理 | Tool/批准/澄清 | F8 inline disclosure | stream 内稳定块 | 全宽块 | focus return composer |
-| 自动化 | Job list→detail→edit | F3/F10 | primary-detail/drawer | push detail/form | `job`; unsaved guard |
+| 自动化 | Agent 上报的 Automation→Run 记录（只读） | F3 | primary-detail | push detail | `job` |
 | 能力与连接 | Capability/Skill/MCP/Plugin | F3/F4 | index-detail | drill-in | dependency selection |
-| 工作台 | Project workspace config | F5 | dense list/object route | focused list/action | selection/filter |
-| 工作台 | Runner/Machine/Hand/Agent/Host | F5 | table + pane/object | grouped list→detail | `runtime_resource` |
-| 工作台 | Session→Project/Task | F5 | cross-links | link list | route stack |
-| 执行现场 | Omnigent/Terminal/Files | F9 | full-height embedded | external/controlled Web | `session`; focus boundary |
+| Agent | 任务派发：暂停范围、被持有/等待中的 Task、Agent 可达性 | F5 | dense list + Task links | grouped list | selection/filter |
+| Agent | Agent 与连接：Agent 卡片、唤醒方式、实测响应、叫一声 | F5 | table + pane/object | grouped list→detail | `agent_view` |
+| Agent | Project workspace config | F5 | dense list/object route | focused list/action | selection/filter |
 | 空间 | 目标/项目/团队/基础设施 | F0 | L2 在空间下展开 | full-height business tree sheet | expanded independently persisted |
 | 目标 | Area→Goal | F2/F3 | collection→object | list→object | `area`/`obj` |
 | Goal | criteria/relations/messages/evidence | F2 | object workspace | stacked object | object scroll per material |
@@ -332,7 +331,7 @@ permission/unreachable 不是 empty。
 | Project | Memory index→reader | F2 + F3 | index-reader | index→reader | `ptab/doc`; reader scroll |
 | Project | Task Board→Task→所属 DAG | F2 + F6 | paged columns + detail / DAG canvas | grouped list→Task→dependency list | `ptab/task`; filters/cursors/selection |
 | 任务 | 全局 Task Board→Task→所属 DAG | F6 | paged columns + detail / DAG canvas | grouped list→Task→dependency list | `task_view/project/q/task/task_scope`; query cache restores cursors |
-| Task | execution→Attempt→Session | F6 + F9 link | execution section | focused execution | Task stays truth context |
+| Task | execution→租约→时间线/问答/控制 | F6 + F9 | execution section | focused execution | Task stays truth context |
 | Team | capability graph/tree | F7 | graph + index + detail | index→detail; graph optional | `team_layer/team_node` |
 | Team | Build | F5/F10 | evidence + action workflow | step form | form draft |
 | Team | Review | F5/F3 | queue + object detail | queue→detail | selected candidate |

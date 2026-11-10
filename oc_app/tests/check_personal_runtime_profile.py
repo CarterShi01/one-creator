@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import asyncio
 import os
 import sys
 import tempfile
@@ -22,7 +21,6 @@ def main() -> int:
     }
     with patch.dict(os.environ, environment, clear=False):
         from oc_app.bootstrap import service as service_module
-        from oc_app.bootstrap.optional_providers import OptionalProviderUnavailable
         from oc_app.bootstrap.runtime_profile import selected_runtime_profile
         from oc_app.bootstrap.services import ApplicationServices
 
@@ -64,9 +62,8 @@ def main() -> int:
             assert not hasattr(services, "assistant_api")
             assert not hasattr(services, "notebook_assistant_api")
             assert not hasattr(services, "notebook_api")
-            result = asyncio.run(services.schedule_api.list_schedules())
-            assert result["ok"] is False
-            assert result["error"]["code"] == OptionalProviderUnavailable.code
+            # OC schedules nothing: there is no Schedule service at all.
+            assert not hasattr(services, "schedule_api")
 
         # Composition—not only container selection—must keep these SDKs out of
         # Personal startup. This remains meaningful even when a developer has

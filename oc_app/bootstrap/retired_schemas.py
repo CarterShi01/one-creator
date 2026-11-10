@@ -31,6 +31,24 @@ CREATE TABLE IF NOT EXISTS hand_host_link (
 """
 
 
+# OC-owned Schedule (jobs on an external scheduler) was retired on 2026-11-10:
+# OC records Agent-side automations and never schedules work itself.
+_SCHEDULE_OWNERSHIP_SQL = """
+CREATE TABLE oc_schedule_authority (
+ id INTEGER PRIMARY KEY CHECK(id=1), state TEXT NOT NULL CHECK(state IN ('verified','active')),
+ source_digest TEXT NOT NULL, format_version INTEGER NOT NULL, activated_at TEXT
+);
+CREATE TABLE oc_schedule_ownership (
+ resource_id TEXT PRIMARY KEY, owner TEXT NOT NULL CHECK(length(owner)>0)
+);
+"""
+
+
+def schedule_schema_contributions():
+    """Keep migration position and existing ownership rows; nothing reads them."""
+    return (Migration("schedule.v1", "schedule", 1, _SCHEDULE_OWNERSHIP_SQL, ("account.v1",)),)
+
+
 def hands_host_link_schema_contributions():
     """Keep migration position and existing data; no runtime API consumes it."""
     return (Migration("hands.host-link.v1", "hands.host-link", 1,
