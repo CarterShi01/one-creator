@@ -121,23 +121,18 @@ http {
   assert.equal((await fetch(stagingOrigin + "/server/catalog.json")).status, 404);
   assert.equal((await fetch(stagingOrigin + "/install.sh")).status, 404);
   assert.equal((await fetch(stagingOrigin + "/server/missing.json")).status, 404);
-  const autopilotScript = await fetch(origins[0] + "/autopilot/install.sh", {
-    headers: { "x-oc-preview-test": "deny" },
-  });
-  assert.equal(autopilotScript.status, 200);
-  assert.match(await autopilotScript.text(), /#!\/bin\/sh/);
-  const gatedAutopilot = await fetch(origins[0] + "/autopilot/release.json", {
-    headers: { "x-oc-preview-test": "deny" },
-  });
-  assert.equal(gatedAutopilot.status, 200);
-  assert.match(await gatedAutopilot.text(), /OC \/ private preview/);
-  const autopilotArchive = await fetch(origins[0] + "/autopilot/oc-autopilot-0.1.0.tar.gz", {
-    headers: { Range: "bytes=0-31" },
-  });
-  assert.equal(autopilotArchive.status, 206);
-  assert.equal(autopilotArchive.headers.get("content-range"), "bytes 0-31/128");
-  assert.equal((await autopilotArchive.arrayBuffer()).byteLength, 32);
-  assert.equal((await fetch(origins[0] + "/autopilot/unknown.tar.gz")).status, 404);
+  for (const path of [
+    "/autopilot",
+    "/autopilot/install.sh",
+    "/autopilot/release.json",
+    "/autopilot/release.json.sig",
+    "/autopilot/oc-autopilot-0.1.0-linux-x86_64.tar.xz",
+  ]) {
+    assert.equal((await fetch(origins[0] + path)).status, 404);
+    assert.equal((await fetch(origins[0] + path, {
+      headers: { "x-oc-preview-test": "deny" },
+    })).status, 404);
+  }
   for (const origin of origins) {
     const response = await fetch(origin + "/downloads/catalog.json");
     assert.equal(response.status, 200);
