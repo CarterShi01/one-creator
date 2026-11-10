@@ -4,13 +4,13 @@
         --output frontend/client/host/build/runtime \\
         --platform windows-x86_64 \\
         --release-id 3.1.0-<12 hex of the source revision> \\
-        [--web-dist frontend/web/dist] [--omnigent-web-dist <Workbench build>]
+        [--web-dist frontend/web/dist]
 
 The result is everything a person's computer needs to run OC with no other
-software installed: a relocatable CPython (python-build-standalone), the two
-hash-locked dependency environments, the product (the ``oc-app`` and
+software installed: a relocatable CPython (python-build-standalone), the
+hash-locked dependency environment, the product (the ``oc-app`` and
 ``native`` payloads of ``product-source-manifest.json`` and the desktop
-host-control facade) and the two web builds.  Dependencies are resolved for
+host-control facade) and the web build.  Dependencies are resolved for
 the *target* platform (``uv pip install --python-platform``) with binary
 wheels only, and the product is cross-compiled, so a Windows bundle can be
 assembled on a Linux build machine.  The layout is described by
@@ -42,8 +42,6 @@ from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[2]
 LOCKS = Path(__file__).resolve().parent / "locks"
-OMNIGENT_RELEASE = REPO / "distribution" / ".gen" / "releases" / "omnigent-runtime.tar.gz"
-OMNIGENT_MANIFEST = REPO / "distribution" / ".gen" / "releases" / "omnigent-runtime.manifest.json"
 PLATFORMS = {
     "windows-x86_64": "x86_64-pc-windows-msvc",
     "linux-x86_64": "x86_64-unknown-linux-gnu",
@@ -180,24 +178,6 @@ def install_environment(target: Path, lock: Path, platform: str, *, uv: str) -> 
           "--require-hashes", "--no-deps", "--no-compile", "-r", str(lock)])
 
 
-def install_omnigent(target: Path, platform: str, *, uv: str) -> str:
-    manifest = json.loads(OMNIGENT_MANIFEST.read_text(encoding="utf-8"))
-    digest = "sha256:" + _sha256(OMNIGENT_RELEASE)
-    if manifest.get("tar_digest") != digest:
-        raise BuildError("the reviewed Omnigent runtime release does not match its manifest")
-    install_environment(target, LOCKS / "omnigent.lock", platform, uv=uv)
-    with tempfile.TemporaryDirectory() as scratch:
-        with tarfile.open(OMNIGENT_RELEASE) as bundle:
-            _safe_extract(bundle, Path(scratch))
-        wheels = sorted((Path(scratch) / "payload").glob("omnigent-*.whl"))
-        if len(wheels) != 1:
-            raise BuildError("the Omnigent runtime release must contain exactly one wheel")
-        _run([uv, "pip", "install", "--target", str(target),
-              "--python-version", PYTHON_VERSION, "--python-platform", PLATFORMS[platform],
-              "--no-deps", "--no-compile", str(wheels[0])])
-    return digest
-
-
 def stage_product(output: Path, contexture: Path) -> dict[str, str]:
     sys.path.insert(0, str(REPO))
     from deployment.product_sources import stage
@@ -273,11 +253,10 @@ def write_notices(output: Path) -> None:
              "CPython: python/ (see its LICENSE file).", ""]
     if (output / "edge" / "LICENSE").is_file():
         lines += ["Caddy (HTTPS edge): edge/caddy, Apache-2.0 (edge/LICENSE).", ""]
-    for environment in ("core", "omnigent"):
-        lines.append(f"Python packages in envs/{environment} (license files inside each *.dist-info):")
-        for info in sorted((output / "envs" / environment).glob("*.dist-info")):
-            lines.append(f"  {info.name[:-len('.dist-info')]}")
-        lines.append("")
+    lines.append("Python packages in envs/core (license files inside each *.dist-info):")
+    for info in sorted((output / "envs" / "core").glob("*.dist-info")):
+        lines.append(f"  {info.name[:-len('.dist-info')]}")
+    lines.append("")
     (output / "THIRD-PARTY-NOTICES.txt").write_text("\n".join(lines), encoding="utf-8")
 
 
@@ -326,7 +305,7 @@ def precompile(output: Path, *, product: bool) -> None:
         print("! host Python is not 3.12; skipping bytecode precompilation", flush=True)
         return
     # A protected product has no Python source left to compile.
-    for tree in (("product", "facade") if product else ()) + ("envs/core", "envs/omnigent"):
+    for tree in (("product", "facade") if product else ()) + ("envs/core",):
         # One worker: a process pool was killed for memory on small build machines.
         compileall.compile_dir(str(output / tree), quiet=1, workers=1,
                                invalidation_mode=compileall.py_compile.PycInvalidationMode.UNCHECKED_HASH)
@@ -361,10 +340,8 @@ def build(arguments: argparse.Namespace) -> dict:
     install_python(partial, archive, digest)
     edge = install_edge(partial, arguments.platform, cache, arguments.edge_archive)
     install_environment(partial / "envs" / "core", LOCKS / "core.lock", arguments.platform, uv=uv)
-    omnigent_digest = install_omnigent(partial / "envs" / "omnigent", arguments.platform, uv=uv)
     receipts = stage_product(partial, contexture)
     has_web = copy_web(arguments.web_dist, partial / "web", "Web Workspace")
-    has_workbench = copy_web(arguments.omnigent_web_dist, partial / "omnigent-web", "Workbench")
     removed_source_maps = remove_source_maps(partial)
     if removed_source_maps:
         print(f"+ removed {removed_source_maps} distributable source maps", flush=True)
@@ -385,12 +362,9 @@ def build(arguments: argparse.Namespace) -> dict:
         "python_version": PYTHON_VERSION,
         "python_archive_sha256": arguments.python_sha256.lower(),
         "core_lock_sha256": _sha256(LOCKS / "core.lock"),
-        "omnigent_lock_sha256": _sha256(LOCKS / "omnigent.lock"),
-        "omnigent_release": omnigent_digest,
         "product_manifests": receipts,
         "protection": protection,
         "web": has_web,
-        "workbench": has_workbench,
         "edge": edge,
         "built_at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
     }
@@ -415,7 +389,6 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--release-id", required=True)
     parser.add_argument("--official-home", default="https://oc.enjoyapier.cloud")
     parser.add_argument("--web-dist", type=Path)
-    parser.add_argument("--omnigent-web-dist", type=Path)
     parser.add_argument("--contexture-source", type=Path)
     parser.add_argument("--uv")
     parser.add_argument("--no-compile", action="store_true")

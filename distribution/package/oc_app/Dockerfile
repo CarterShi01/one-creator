@@ -8,9 +8,6 @@ RUN apt-get update \
   && rm -rf /var/lib/apt/lists/* \
   && uv pip install --system --no-cache \
        mcp==2.0.0 \
-       prefect==3.8.3 \
-       fastapi==0.139.0 \
-       sqlalchemy==2.0.52 \
        pydantic==2.13.4 \
        PyYAML==6.0.3 \
        'cryptography>=43,<51' \
@@ -20,8 +17,3 @@ RUN apt-get update \
        'git+https://github.com/microsoft/SkillOpt.git@db46cd9ae7ce12f1dbd73c945185816aa738751d'
 
 WORKDIR /one-creator
-
-# Task Session control uses Omnigent's official auth_tokens.json
-# lock/refresh implementation.  Application source remains bind-mounted, but
-# this pinned provider dependency must be present before the Host starts.
-COPY vendor/omnigent/omnigent /one-creator/vendor/omnigent/omnigent

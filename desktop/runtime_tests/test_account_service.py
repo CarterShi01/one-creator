@@ -10,8 +10,7 @@ from desktop import runtime
 def _bundle(origin):
     from deployment.native.bundle import RuntimeBundle
     return RuntimeBundle(release_id="1.2.3-abcdefabcdef", official_home=origin,
-                         python=Path("/python"), core_paths=(), omnigent_python=Path("/python"),
-                         omnigent_paths=(), web_root=None, omnigent_web_root=None, packaged=True)
+                         python=Path("/python"), core_paths=(), web_root=None, packaged=True)
 
 
 class AccountServiceTests(unittest.TestCase):

@@ -47,11 +47,10 @@ mimetypes.add_type("font/woff2", ".woff2")
 mimetypes.add_type("application/wasm", ".wasm")
 
 
-def _security_headers(workbench_origin: str) -> list[tuple[bytes, bytes]]:
-    frame_src = f" frame-src {workbench_origin};" if workbench_origin else ""
+def _security_headers() -> list[tuple[bytes, bytes]]:
     csp = (
         "default-src 'self'; base-uri 'self'; object-src 'none'; frame-ancestors 'self';"
-        f"{frame_src} connect-src 'self'; img-src 'self' data:; font-src 'self'; "
+        " connect-src 'self'; img-src 'self' data:; font-src 'self'; "
         "style-src 'self' 'unsafe-inline'; script-src 'self'; worker-src 'self'; "
         "manifest-src 'self'; media-src 'self' blob:; form-action 'self'"
     )
@@ -68,7 +67,6 @@ def _security_headers(workbench_origin: str) -> list[tuple[bytes, bytes]]:
 class WebEdge:
     root: Path
     official_origin: str = ""
-    workbench_origin: str = ""
 
     @classmethod
     def from_environment(cls, environ: dict[str, str] | None = None) -> "WebEdge | None":
@@ -82,7 +80,6 @@ class WebEdge:
         return cls(
             root=root,
             official_origin=str(env.get("OC_OFFICIAL_HOME_ORIGIN", "") or "").rstrip("/"),
-            workbench_origin=str(env.get("OC_WEB_WORKBENCH_ORIGIN", "") or "").rstrip("/"),
         )
 
     # -------------------------------------------------------------- routing
@@ -196,7 +193,7 @@ class WebEdge:
         headers = [(b"content-type", content_type), (b"content-length", str(length).encode())]
         if cache is not None:
             headers.append((b"cache-control", cache))
-        security = _security_headers(self.workbench_origin)
+        security = _security_headers()
         if replace_csp:
             security = [row for row in security if row[0] != b"content-security-policy"]
         return headers + list(extra or []) + security

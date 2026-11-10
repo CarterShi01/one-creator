@@ -84,14 +84,14 @@ class InstanceAddress:
         if info is None:
             return {"schema": SCHEMA, "managed": False, "placement": None,
                     "public_host": None, "address_kind": None, "origin": None,
-                    "workbench_origin": None, "pending_host": None,
+                    "pending_host": None,
                     "certificate": None, "last_change": None, "can_change": False}
         return {
             "schema": SCHEMA,
             "managed": True,
             **{name: info.get(name) for name in (
                 "placement", "public_host", "address_kind", "origin",
-                "workbench_origin", "pending_host", "certificate", "last_change")},
+                "pending_host", "certificate", "last_change")},
             "can_change": info.get("placement") == "private-cloud" and self._may_manage(actor),
             **extra,
         }

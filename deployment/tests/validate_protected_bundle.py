@@ -13,7 +13,7 @@ Python 3.12, ``uv`` and network access, and performs, in order:
 ``source``       the source twin of the same revision (``--source-product``)
 ``equivalence``  every OC App check on both bundles; verdicts must agree
 ``live``         create a local Instance from the protected bundle, start its
-                 services, wait for an automation flow to complete, stop
+                 services, keep them answering the live probe, stop
 
 Every step is recorded in the report; the exit status is non-zero when any
 step fails.  ``--skip`` leaves named steps out.
@@ -105,19 +105,23 @@ def _live(bundle: Path, work: Path) -> tuple[bool, str]:
         services = {name: value.get("state") for name, value in status.get("services", {}).items()}
         if not status.get("ready") or set(services.values()) != {"healthy"}:
             return False, f"not ready: {services}"
-        log = instance / "state" / "logs" / "work-automation.log"
-        deadline = time.monotonic() + 240
-        completed = 0
-        while time.monotonic() < deadline and not completed:
-            time.sleep(5)
-            if log.is_file():
-                completed = log.read_text(encoding="utf-8", errors="replace").count(
-                    "Finished in state Completed")
+        # Stay up long enough for in-process background work (the Work
+        # dispatch sweeper) to run, while answering the live probe.
+        import urllib.request
+        probes = 0
+        deadline = time.monotonic() + 90
+        while time.monotonic() < deadline:
+            time.sleep(10)
+            try:
+                with urllib.request.urlopen(status["origin"] + "/health/live", timeout=10) as reply:
+                    probes += reply.status == 200
+            except OSError:
+                pass
         tracebacks = sum(path.read_text(encoding="utf-8", errors="replace").count("Traceback")
                          for path in (instance / "state" / "logs").glob("*.log"))
-        if not completed or tracebacks:
-            return False, f"flows completed: {completed}; tracebacks in logs: {tracebacks}"
-        return True, f"services {sorted(services)} healthy; {completed} flow runs completed; no tracebacks"
+        if probes < 3 or tracebacks:
+            return False, f"live probes answered: {probes}; tracebacks in logs: {tracebacks}"
+        return True, f"services {sorted(services)} healthy; {probes} live probes; no tracebacks"
     finally:
         _run([*control, "stop", "--root", str(instance)], cwd=home, env=environment, timeout=300)
 

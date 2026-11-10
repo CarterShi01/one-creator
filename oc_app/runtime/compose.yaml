@@ -45,7 +45,6 @@ services:
     - OC_APP_PUBLIC_URL=${OC_APP_PUBLIC_URL:?public OC App/Gateway URL required for
       bootstrap stamping}
     - OC_DEVICE_VERIFICATION_URL=${OC_DEVICE_VERIFICATION_URL:-https://oc.enjoyapier.cloud/link}
-    - OC_RUNTIME_PUBLIC_URL=${OC_RUNTIME_PUBLIC_URL:-https://studio.enjoyapier.cloud}
     - OC_RESIDENT_REPORTED_PROVIDERS_JSON=${OC_RESIDENT_REPORTED_PROVIDERS_JSON:-[]}
     - OC_WEB_PUSH_SUBJECT=${OC_WEB_PUSH_SUBJECT:-}
     - OC_WEB_PUSH_VAPID_PUBLIC_KEY=${OC_WEB_PUSH_VAPID_PUBLIC_KEY:-}
@@ -74,11 +73,6 @@ services:
       retries: 12
       start_period: 20s
     restart: unless-stopped
-    depends_on:
-      omnigent-server:
-        condition: service_healthy
-      oc-prefect:
-        condition: service_healthy
     networks:
     - oc-runtime-net
 

@@ -1,5 +1,5 @@
-# The "core" environment of the OC runtime: OC App, the Prefect server and the
-# product automation worker share one interpreter and this closure.
+# The "core" environment of the OC runtime: the OC App interpreter and its
+# closure.
 #
 # Every direct requirement is exact.  ``core.lock`` is generated with
 #   uv pip compile --universal --generate-hashes --python-version 3.12 \
@@ -20,8 +20,4 @@ PyYAML==6.0.3
 rfc8785==0.1.4
 rpds-py==2026.9.1
 uvicorn==0.52.4
-prefect==3.8.3
-fastapi==0.139.0
-sqlalchemy==2.0.52
-httpx==0.28.1
 pywebpush==2.5.0

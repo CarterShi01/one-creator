@@ -140,7 +140,7 @@ def read_manifest(runtime: Path) -> dict[str, Any]:
             or not RELEASE_ID.fullmatch(document["release_id"]):
         raise ServerError("runtime_invalid", "运行组件不完整，请重新下载安装。")
     for part in ("python/bin/python3", "product/product-files-native.json", "envs/core",
-                 "envs/omnigent", "edge/caddy"):
+                 "edge/caddy"):
         if not (runtime / part).exists():
             raise ServerError("runtime_invalid", f"运行组件缺少 {part}，请重新下载安装。")
     for part in ("python/bin/python3", "edge/caddy"):
@@ -311,7 +311,7 @@ Restart=on-failure
 RestartSec=5
 TimeoutStopSec=150
 KillMode=control-group
-# The bundled edge binds 443/8443 without running anything as root.
+# The bundled edge binds 443 without running anything as root.
 AmbientCapabilities=CAP_NET_BIND_SERVICE
 CapabilityBoundingSet=CAP_NET_BIND_SERVICE
 NoNewPrivileges=true
@@ -387,7 +387,6 @@ def install(
     system: System,
     runtime: Path,
     host: str | None,
-    workbench_host: str | None = None,
 ) -> dict[str, Any]:
     _require_root(system)
     runtime = runtime.resolve()
@@ -401,15 +400,12 @@ def install(
         bind_address = system.interface_address()
         if bind_address and _is_concrete_ipv4(bind_address):
             create.extend(["--edge-bind-address", bind_address])
-        if workbench_host:
-            create.extend(["--public-workbench-host", workbench_host])
         instance_command(system, create)
     system.run(["systemctl", "enable", "--now", f"{SERVICE}.service"])
     system.out("正在启动 OC（首次启动需要几分钟，并会自动申请 HTTPS 证书）…")
     current = _wait_ready(system)
     system.out(f"\nOC 已就绪：{current['origin']}")
-    ports = "80 和 443" if workbench_host else "80、443 和 8443"
-    system.out(f"请确认云服务器的安全组/防火墙已放行 TCP {ports} 端口。")
+    system.out("请确认云服务器的安全组/防火墙已放行 TCP 80 和 443 端口。")
     return {"release_id": release_id, **finish_setup(system, wait=True)}
 
 
@@ -523,7 +519,6 @@ def main(argv: list[str] | None = None, *, system: System | None = None) -> int:
     installer = commands.add_parser("install", help="安装并启动（由安装脚本调用）")
     installer.add_argument("--runtime", type=Path, required=True)
     installer.add_argument("--host", help="公网 IP 或域名；省略则自动检测并询问")
-    installer.add_argument("--workbench-host", help="8443 已占用时使用的独立 Workbench 域名")
     commands.add_parser("status", help="查看状态")
     commands.add_parser("start")
     commands.add_parser("stop")
@@ -548,7 +543,7 @@ def main(argv: list[str] | None = None, *, system: System | None = None) -> int:
     system = system or System()
     try:
         if args.command == "install":
-            result = install(system, args.runtime, args.host, args.workbench_host)
+            result = install(system, args.runtime, args.host)
         elif args.command == "status":
             result = instance_command(system, ["status"], timeout=60)
         elif args.command in {"start", "stop", "restart"}:
@@ -563,8 +558,7 @@ def main(argv: list[str] | None = None, *, system: System | None = None) -> int:
             result = (instance_command(system, ["status"], timeout=60) if args.host is None
                       else set_address(system, args.host))
             if args.host is None:
-                result = {key: result.get(key) for key in ("origin", "workbench_origin",
-                                                           "public_host", "placement")}
+                result = {key: result.get(key) for key in ("origin", "public_host", "placement")}
         elif args.command == "backup":
             extra = ["--archive", str(args.archive)] if args.archive else []
             result = instance_command(system, ["backup", *extra])

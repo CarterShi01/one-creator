@@ -36,16 +36,15 @@ Agent ── 自有模型、MCP、Connector ─→ 实际执行与工具证据
 ```text
 Project
   └─ Work Task / DAG           工作内容、依赖、状态、完成权威（OC Object DB）
-       └─ Prefect flow run     调度、重试、超时、暂停与恢复
-            └─ Omnigent Session
-                               Agent、Host、Harness、现场与模型用量
+       └─ Work lease           哪个 Agent 正在做、进度、期限、提问与提交证据
 ```
 
-OC App 不再维护 WorkItem、WorkPlan、Execution 或自研 Runner。它只负责：
+OC 不启动、不托管任何 Agent，也不运行自动化。Agent 经 MCP 的 `work/claim` 自己领取 Task，
+在租约期内汇报进度、向人提问，最后带证据提交。OC App 只负责：
 
 - Project、身份、权限、Goal、Team、Memory 等 OC 业务能力；
 - Project Task、生命周期与依赖 DAG（OC Work）；
-- Task ↔ Prefect attempt ↔ Omnigent Session 的引用关联；
+- Task 的工作租约、等待中工作的提醒，以及 Agent 自己的自动化记录（只记录，不触发）；
 - Cockpit 和 Agent 所需的薄 API / MCP 能力：面向人的唯一 HTTP API 是 OC App `/v1`（浏览器 `oc_session` cookie 或客户端设备凭证），没有独立的 BFF。
 
 ## 安装与部署
@@ -63,8 +62,7 @@ OC App 不再维护 WorkItem、WorkPlan、Execution 或自研 Runner。它只负
 | 目录 | 职责 |
 | --- | --- |
 | `oc_app/` | OC 业务模块、HTTP/MCP 适配器和 Object DB 引用关系 |
-| `automation/` | Prefect Task 自动化 flow 与生产组合 |
-| `hands/` | Omnigent Provider、Host/Harness/Session 清单和 Task-Session 关联 |
+| `hands/` | Agent 种类目录与接入分档（`hands/adapters`），不含任何运行时 |
 | `frontend/` | 网页版、客户端界面与共享 Workspace 内核（数据只来自 OC App `/v1`） |
 | `desktop/` | OC Windows/macOS 客户端的 Electron 主进程与本机服务端管理门面；界面来自 `frontend/client` 并打进安装包，当前为开发预览 |
 | `official/` | 团队运营的官方后台：`official/identity` 官方身份服务（WorkOS 登录、账户、认领激活、身份交接签发） |
@@ -81,14 +79,10 @@ OC App 不再维护 WorkItem、WorkPlan、Execution 或自研 Runner。它只负
 
 ## 自动任务
 
-Work Task 选择 `execution.mode=automatic` 和 `lane_ref`。Project Automation Policy 决定 Project
-是否进入中心 dispatcher；Automation Lane 固定 registered Omnigent Agent 与逻辑 placement selector。
-部署配置再把 selector 解析为 Omnigent Host 与绝对 workspace，这些机器路径不会写回 Task。
-
-Prefect 与自动化 worker 由运行时的 supervisor 随 OC 一起启动，不需要单独部署。在 Cockpit「运行中心」创建并 probe Lane，确认 Agent/Host ready 后启用 Lane 和对应 Project
-Policy。Resident worker 只读持久化 Policy，不读取环境变量 Project allow-list。
-
-完成判定以 Omnigent 为准：Session 回到 `idle` 且已有模型用量，才把 Task 移到 `done`；`failed` 会阻塞 Task，elicitation 会暂停 Prefect 等待人工处理。OC 不复制 transcript 或 Session 生命周期。
+Agent 种类为自动的 Task 由 Agent 自己领取：`register-agent` 声明它服务的 Project 和唤醒方式，
+`next-task` 取下一件可做的事，`claim-task` 拿到租约，`report-progress` 续约，`submit-task` 带
+`findings.md` 与 `acceptance.md` 证据完成。租约过期会重新开放，多次过期则阻塞并提醒人。
+人可以在 Cockpit 暂停派发、停止或改派某个租约。Agent 自己的定时任务属于 Agent，OC 只记录。
 
 ## 验证
 
@@ -105,11 +99,10 @@ bash storage/storage-ops/run-selftests.sh
 `CONTEXTURE_SRC` 必须指向经过仓库补丁物化的 content-addressed 构建源；直接使用
 `vendor/contexture` 或 `.venv` 中未打补丁的基础包会缺少 OC 使用的扩展合同。
 
-Cockpit 与其他模块各自还有就近的 build/selftest。生产发布前应同时跑离线门禁和 Task → Prefect → Omnigent 的真实模型回归。
+Cockpit 与其他模块各自还有就近的 build/selftest。生产发布前应同时跑离线门禁和一次真实 Agent 经 MCP 领取并提交 Task 的回归。
 
 ## 设计入口
 
 - [系统拓扑](docs/design/00-system/topology.md)
 - [工作模块](docs/design/20-modules/work.md)
 - [数据权威](docs/design/60-data/authorities.md)
-- [Omnigent 运行权威 runbook](docs/runbooks/omnigent-runtime-authority.md)

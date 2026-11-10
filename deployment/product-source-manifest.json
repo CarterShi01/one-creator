@@ -25,16 +25,12 @@
   },
   "services": [
     "oc-app",
-    "prefect-server",
-    "omnigent-server",
-    "work-automation",
     "edge"
   ],
   "required_roots": {
     "oc-app": [
       "oc_app/bootstrap",
       "oc_app/modules",
-      "automation",
       "hands",
       "storage/core",
       "substrate",
@@ -89,7 +85,6 @@
   "source_boundary": {
     "product_python_roots": [
       "oc_app",
-      "automation",
       "hands",
       "storage",
       "substrate",
@@ -103,7 +98,6 @@
       "storage",
       "distribution",
       "hands",
-      "automation",
       "substrate",
       "deployment",
       "cockpit"
@@ -152,7 +146,6 @@
         "oc_app/platform/**/*.py",
         "oc_app/runtime/**/*.py",
         "oc_app/runtime/graph-seed.runtime.json",
-        "automation/**/*.py",
         "hands/**/*.py",
         "hands/adapters/agents.json",
         "hands/adapters/entrypoints.json",
@@ -202,7 +195,6 @@
   ],
   "protection": {
     "interpreted_import_roots": [
-      "prefect",
       "pydantic"
     ],
     "interpreted": [
@@ -227,7 +219,6 @@
     "smoke_imports": [
       "oc_app.bootstrap.application",
       "oc_app.hosts.service.main",
-      "automation.prefect_flows",
       "deployment.native.__main__",
       "deployment.native.server",
       "desktop.runtime"

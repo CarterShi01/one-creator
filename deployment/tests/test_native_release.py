@@ -26,7 +26,7 @@ BASE = "https://oc.enjoyapier.cloud/releases"
 
 def _bundle(root: Path, platform: str, release_id: str = RELEASE_ID) -> Path:
     bundle = root / f"bundle-{platform}"
-    for directory in ("python/bin", "product/deployment", "envs/core", "envs/omnigent", "edge", "web"):
+    for directory in ("python/bin", "product/deployment", "envs/core", "edge", "web"):
         (bundle / directory).mkdir(parents=True)
     (bundle / "python/bin/python3.12").write_text("#!/bin/sh\n")
     os.chmod(bundle / "python/bin/python3.12", 0o755)
@@ -71,14 +71,14 @@ class ReleaseTest(unittest.TestCase):
         bundle = _bundle(self.root, "linux-x86_64")
         native = bundle / "envs/core/native-extension.so"
         native.write_bytes(b"native-extension")
-        os.link(native, bundle / "envs/omnigent/native-extension.so")
+        os.link(native, bundle / "product/deployment/native-extension.so")
         first = release.package_runtime(bundle, "linux-x86_64", VERSION, self.root / "a").read_bytes()
         os.utime(bundle / "runtime.json", (1, 1))
         second = release.package_runtime(bundle, "linux-x86_64", VERSION, self.root / "b").read_bytes()
         self.assertEqual(first, second)
         with tarfile.open(fileobj=io.BytesIO(first)) as archive:
             self.assertTrue(archive.getmember("python/bin/python3").issym())
-            hardlink = archive.getmember("envs/omnigent/native-extension.so")
+            hardlink = archive.getmember("product/deployment/native-extension.so")
             self.assertTrue(hardlink.islnk())
             self.assertEqual(hardlink.linkname, "envs/core/native-extension.so")
             self.assertEqual(archive.getmember("edge/caddy").mode, 0o755)

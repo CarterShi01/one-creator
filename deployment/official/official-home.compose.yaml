@@ -56,8 +56,6 @@ services:
       WORKOS_REDIRECT_URI: ${WORKOS_REDIRECT_URI:?WorkOS callback required}
       WORKOS_LOGOUT_RETURN_URI: ${WORKOS_LOGOUT_RETURN_URI:?WorkOS logout return URI required}
       OC_PANEL_PUBLIC_URL: ${OC_HOME_PUBLIC_ORIGIN:?official public origin required}
-      OC_OMNIGENT_WORKBENCH_URL: ""
-      OC_OIDC_PROVIDER_ENABLED: "0"
     volumes:
       - type: bind
         source: ${OC_OFFICIAL_HOME_STATE_ROOT:?Official Home state root required}

@@ -85,7 +85,7 @@ def package_runtime(bundle: Path, platform: str, version: str, output: Path) -> 
         raise ReleaseError("the bundle has no runtime manifest") from error
     if manifest.get("platform") != platform or not str(manifest.get("release_id", "")).startswith(version + "-"):
         raise ReleaseError("the bundle was built for another platform or version")
-    for part in ("edge/caddy", "web/index.html", "python/bin/python3", "product", "envs/core", "envs/omnigent"):
+    for part in ("edge/caddy", "web/index.html", "python/bin/python3", "product", "envs/core"):
         if not (bundle / part).exists():
             raise ReleaseError(f"a server release needs {part} in the bundle")
     _require_protected(bundle, manifest)

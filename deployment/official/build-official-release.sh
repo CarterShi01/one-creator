@@ -31,8 +31,6 @@ cd "$repo_root"
 python="$repo_root/.venv/bin/python"
 signing_key="${CONTEXTOCTOPUS_RELEASE_SIGNING_KEY:-/home/claude-user/.local/share/contextoctopus-release/signing/release-v1.pem}"
 output_root="${CONTEXTOCTOPUS_RELEASE_OUTPUT_ROOT:-$repo_root/dist/official/$version}"
-# Optional: a built Omnigent Workbench web UI (the wheel ships none).
-workbench_dist="${OC_OMNIGENT_WEB_DIST:-}"
 
 [[ "$output_root" == /* && "$output_root" != / && ! -e "$output_root" && ! -L "$output_root" ]] || \
   die 'release output root must be one absent absolute non-root path'
@@ -49,7 +47,6 @@ revision="$(git -C "$repo_root" rev-parse HEAD)"
 release_id="$version-${revision:0:12}"
 
 "$python" ops/source_manager.py prepare --id contexture >&2
-"$python" distribution/package/build_omnigent_runtime.py >&2
 
 # The Web Workspace every Instance serves from its own address.
 for package in frontend/workspace frontend/web; do
@@ -59,21 +56,13 @@ npm --prefix frontend/web run build >&2
 [[ -f frontend/web/dist/index.html ]] || die 'the Web Workspace build produced no index.html'
 
 mkdir -p "$output_root/bundles" "$output_root/candidate"
-workbench_args=()
-if [[ -n "$workbench_dist" ]]; then
-  [[ -f "$workbench_dist/index.html" ]] || die 'OC_OMNIGENT_WEB_DIST has no index.html'
-  workbench_args=(--omnigent-web-dist "$workbench_dist")
-else
-  printf 'OC official release: WARNING: no Workbench web build (OC_OMNIGENT_WEB_DIST); the Workbench page will be API-only.\n' >&2
-fi
 
 for platform in linux-x86_64 linux-arm64; do
   "$python" deployment/native/build_bundle.py \
     --output "$output_root/bundles/$platform" \
     --platform "$platform" \
     --release-id "$release_id" \
-    --web-dist "$repo_root/frontend/web/dist" \
-    "${workbench_args[@]}" >&2
+    --web-dist "$repo_root/frontend/web/dist" >&2
   "$python" tools/verification/product_artifact_gate.py \
     --directory "$output_root/bundles/$platform/product" >&2
   "$python" tools/verification/product_artifact_gate.py \

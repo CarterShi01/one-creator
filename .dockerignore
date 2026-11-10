@@ -9,14 +9,8 @@ node_modules
 **/.env
 **/.env.local
 vendor
-# The automation image imports only these pinned Omnigent Python sources to
-# reuse the official auth_tokens.json lock/refresh implementation.
 !vendor/
 vendor/*
-!vendor/omnigent/
-vendor/omnigent/*
-!vendor/omnigent/omnigent/
-!vendor/omnigent/omnigent/**
 !vendor/contexture/
 vendor/contexture/*
 !vendor/contexture/contexture/

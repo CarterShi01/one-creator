@@ -100,10 +100,6 @@ After a future candidate passes every ADR 0152 gate and receives explicit owner
 approval, reopening the Nginx route and the anonymous verifier is part of that
 separate reviewed change.
 
-`build-official-release.sh` takes an optional `OC_OMNIGENT_WEB_DIST` (a built
-Omnigent Workbench web UI). Without it the release works but the Workbench
-page is API-only.
-
 `.github/workflows/release.yml` is source verification only and has no release
 authority.
 

@@ -11,7 +11,7 @@ reviewed sources that :mod:`deployment.product_sources` staged with:
 
 ``<module>.pyc``
     The few modules that must stay interpreted ship as bytecode without
-    source: those that define pydantic models or Prefect flows, and those
+    source: those that define pydantic models, and those
     listed in the protection rules because a library they call insists on real
     Python function objects.  The share of such code is reported and bounded.
 

@@ -9,7 +9,7 @@ One product, one runtime, two placements (ADR 0150,
 | Reachable by | apps and Agents on that computer only (`127.0.0.1`) | any device or Agent the person authorizes (HTTPS) |
 | Started by | the desktop application | systemd |
 | Address | fixed loopback | the server's public IP, or the person's own domain — their choice |
-| Needs | nothing else installed | a Linux server with systemd; ports 80/443, plus 8443 unless Workbench uses a second DNS name on 443 |
+| Needs | nothing else installed | a Linux server with systemd; ports 80/443 |
 
 Both run the same bundle and the same data format; a backup made in one
 restores in the other. There is no Docker, WSL, Nginx, PostgreSQL or Kanboard
@@ -20,11 +20,8 @@ traffic.
 ## The runtime (`native/`)
 
 ```text
-supervisor ─┬─ oc-app            domain authority, /v1 human API, MCP, Web Workspace
-            ├─ omnigent-server   Workbench and execution sessions      (SQLite)
-            ├─ prefect-server    automation orchestration              (SQLite)
-            ├─ work-automation   product automation worker
-            └─ edge              HTTPS on 443 + Workbench on 8443 or a second DNS name on 443 — private cloud only (bundled Caddy)
+supervisor ─┬─ oc-app            domain authority, /v1 human API, MCP, Web Workspace (SQLite)
+            └─ edge              HTTPS on 443 — private cloud only (bundled Caddy)
 ```
 
 Every service listens on loopback. In a private-cloud placement the edge is the
@@ -84,7 +81,7 @@ Development, from a checkout:
 
 ```bash
 python ops/source_manager.py prepare --id contexture && uv sync
-export PYTHONPATH=vendor/contexture:. OC_NATIVE_OMNIGENT_PYTHON=<python with the Omnigent wheel>
+export PYTHONPATH=vendor/contexture:.
 python -m deployment.native create --root /tmp/oc/instance
 python -m deployment.native start  --root /tmp/oc/instance
 ```

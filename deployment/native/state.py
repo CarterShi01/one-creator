@@ -14,8 +14,6 @@ pairing and first-boot contracts apply unchanged.  Native-specific material:
 from __future__ import annotations
 
 import base64
-import hashlib
-import hmac
 import ipaddress
 import json
 import os
@@ -29,7 +27,6 @@ from pathlib import Path
 from typing import Any
 
 from cryptography.hazmat.primitives import serialization
-from cryptography.hazmat.primitives.asymmetric import rsa
 
 from deployment import portable
 from deployment.instance import (
@@ -39,37 +36,29 @@ from deployment.instance import (
 CONFIG_FILE = "native.json"
 CONFIG_SCHEMA_V1 = "contextoctopus.native-config/1"
 CONFIG_SCHEMA_V2 = "contextoctopus.native-config/2"
-CONFIG_SCHEMA = "contextoctopus.native-config/3"
+CONFIG_SCHEMA_V3 = "contextoctopus.native-config/3"
+CONFIG_SCHEMA = "contextoctopus.native-config/4"
 SECRETS_FILE = "native-secrets.json"
 SECRETS_SCHEMA = "contextoctopus.native-secrets/1"
 DEFAULT_OC_PORT = 8787
-DEFAULT_WORKBENCH_PORT = 6767
-#: Public HTTPS ports of a private-cloud placement (served by the bundled edge).
+#: Public HTTPS port of a private-cloud placement (served by the bundled edge).
 PUBLIC_PORT = 443
-PUBLIC_WORKBENCH_PORT = 8443
 SECRET_NAMES = (
     "OC_ACCOUNT_SESSION_SECRET",
     "OC_IDENTITY_ASSERTION_SECRET",
+)
+#: Secrets an earlier runtime created for services it no longer runs. They stay
+#: in the secrets file untouched and are never handed to a service.
+RETIRED_SECRET_NAMES = frozenset({
     "OC_OMNIGENT_MACHINE_CLIENT_SECRET",
     "OC_OMNIGENT_OIDC_CLIENT_SECRET",
     "OC_OMNIGENT_OIDC_COOKIE_SECRET",
     "OC_OIDC_SIGNING_PRIVATE_KEY_B64",
-    # Workload secret shared by OC App and the automation worker only: the
-    # worker reads the managed Team through OC App with it and nothing else.
     "OC_AUTOMATION_TEAM_TOKEN",
-)
+})
 DATA_DIRECTORIES = (
     "data/oc",
     "data/oc/content",
-    "data/omnigent",
-    "data/omnigent/data",
-    "data/omnigent/home",
-    "data/prefect",
-    "data/prefect/server",
-    "data/prefect/server/.prefect",
-    "data/prefect/worker",
-    "data/prefect/worker/.prefect",
-    "data/prefect/worker/results",
     "data/edge",
     "state/logs",
     "state/native",
@@ -152,29 +141,20 @@ class Placement:
 
     The services always listen on loopback.  A *local* placement is reached
     there and nowhere else.  A *private-cloud* placement additionally names
-    ``public_host``; the bundled edge terminates HTTPS for it on 443 (OC) and,
-    by default, 8443 (Workbench). A host that already owns 8443 may provide a
-    distinct ``public_workbench_host``; Caddy then serves both DNS names on
-    443. This is one edge process and one OC, not a second authority.
+    ``public_host``; the bundled edge terminates HTTPS for it on 443.
     """
 
     instance_id: str
     oc_port: int
-    workbench_port: int
     official_home: str
     handoff_public_key_b64: str
     created_at: str
     public_host: str | None = None
-    public_workbench_host: str | None = None
     edge_bind_address: str | None = None
 
     @property
     def local_origin(self) -> str:
         return f"http://127.0.0.1:{self.oc_port}"
-
-    @property
-    def local_workbench_origin(self) -> str:
-        return f"http://127.0.0.1:{self.workbench_port}"
 
     @property
     def public(self) -> bool:
@@ -188,25 +168,15 @@ class Placement:
     def origin(self) -> str:
         return f"https://{self.public_host}" if self.public else self.local_origin
 
-    @property
-    def workbench_origin(self) -> str:
-        if self.public:
-            if self.public_workbench_host:
-                return f"https://{self.public_workbench_host}"
-            return f"https://{self.public_host}:{PUBLIC_WORKBENCH_PORT}"
-        return self.local_workbench_origin
-
     def document(self) -> dict[str, Any]:
         return {
             "schema": CONFIG_SCHEMA,
             "instance_id": self.instance_id,
             "oc_port": self.oc_port,
-            "workbench_port": self.workbench_port,
             "official_home": self.official_home,
             "handoff_public_key_b64": self.handoff_public_key_b64,
             "created_at": self.created_at,
             "public_host": self.public_host,
-            "public_workbench_host": self.public_workbench_host,
             "edge_bind_address": self.edge_bind_address,
         }
 
@@ -327,16 +297,6 @@ def _choose_port(preferred: int, taken: set[int]) -> int:
 
 
 def _new_secret(name: str) -> str:
-    if name == "OC_OMNIGENT_OIDC_COOKIE_SECRET":
-        return secrets.token_hex(32)
-    if name == "OC_OIDC_SIGNING_PRIVATE_KEY_B64":
-        key = rsa.generate_private_key(public_exponent=65537, key_size=3072)
-        body = key.private_bytes(
-            serialization.Encoding.PEM,
-            serialization.PrivateFormat.PKCS8,
-            serialization.NoEncryption(),
-        )
-        return base64.b64encode(body).decode("ascii")
     return secrets.token_urlsafe(48)
 
 
@@ -353,12 +313,13 @@ def _ensure_secrets(root: Path) -> bool:
 
 
 def load_secrets(root: Path) -> dict[str, str]:
-    """Return the service secrets plus values derived from them."""
+    """Return the service secrets; retired ones stay on disk but are not served."""
     path = root / "config" / SECRETS_FILE
     document = read_private_json(path)
     environment = document.get("environment")
     if (document.get("schema") == SECRETS_SCHEMA and isinstance(environment, dict)
-            and environment and set(environment) < set(SECRET_NAMES)):
+            and environment and set(environment) <= set(SECRET_NAMES) | RETIRED_SECRET_NAMES
+            and not set(SECRET_NAMES) <= set(environment)):
         # An Instance created by an earlier runtime: a newer runtime may need
         # a secret that did not exist then.  Existing secrets never change.
         environment = {**environment, **{name: _new_secret(name) for name in SECRET_NAMES
@@ -366,17 +327,11 @@ def load_secrets(root: Path) -> dict[str, str]:
         document = {**document, "environment": environment}
         write_private_json(path, document)
     if (document.get("schema") != SECRETS_SCHEMA or not isinstance(environment, dict)
-            or set(environment) != set(SECRET_NAMES)
-            or any(not isinstance(value, str) or len(value) < 48 or not value.isascii()
-                   for value in environment.values())):
+            or set(environment) - RETIRED_SECRET_NAMES != set(SECRET_NAMES)
+            or any(not isinstance(environment[name], str) or len(environment[name]) < 48
+                   or not environment[name].isascii() for name in SECRET_NAMES)):
         raise NativeStateError("native secrets are invalid")
-    result = dict(environment)
-    result["OC_OMNIGENT_MACHINE_CLIENT_SECRET_HASH"] = hmac.new(
-        bytes.fromhex(environment["OC_OMNIGENT_OIDC_COOKIE_SECRET"]),
-        environment["OC_OMNIGENT_MACHINE_CLIENT_SECRET"].encode("utf-8"),
-        hashlib.sha256,
-    ).hexdigest()
-    return result
+    return {name: environment[name] for name in SECRET_NAMES}
 
 
 # --------------------------------------------------------------------------
@@ -395,42 +350,43 @@ def _validate_public_key(value: str) -> None:
 
 
 def load_placement(root: Path) -> Placement:
+    """Read the placement; files from earlier runtimes load without rewriting.
+
+    Schemas 1-3 also carried the retired Workbench port and host. They are
+    validated as before and then dropped; the file is rewritten in the current
+    schema only when the placement itself changes.
+    """
     document = read_private_json(root / "config" / CONFIG_FILE)
-    v1_fields = {"schema", "instance_id", "oc_port", "workbench_port", "official_home",
-                 "handoff_public_key_b64", "created_at", "public_host"}
-    v2_fields = {*v1_fields, "public_workbench_host"}
-    fields = {*v2_fields, "edge_bind_address"}
+    fields = {"schema", "instance_id", "oc_port", "official_home",
+              "handoff_public_key_b64", "created_at", "public_host", "edge_bind_address"}
+    v1_fields = fields - {"edge_bind_address"} | {"workbench_port"}
+    v2_fields = v1_fields | {"public_workbench_host"}
+    v3_fields = v2_fields | {"edge_bind_address"}
     schema = document.get("schema")
     if schema == CONFIG_SCHEMA_V1 and set(document) == v1_fields:
-        document = {**document, "schema": CONFIG_SCHEMA, "public_workbench_host": None,
-                    "edge_bind_address": None}
-    elif schema == CONFIG_SCHEMA_V2 and set(document) == v2_fields:
-        document = {**document, "schema": CONFIG_SCHEMA, "edge_bind_address": None}
+        document = {**document, "edge_bind_address": None}
+    elif schema in {CONFIG_SCHEMA_V2, CONFIG_SCHEMA_V3} and set(document) == (
+            v2_fields if schema == CONFIG_SCHEMA_V2 else v3_fields):
+        document = {"edge_bind_address": None, **document}
     elif schema != CONFIG_SCHEMA or set(document) != fields:
         raise NativeStateError("native placement is invalid")
+    if "workbench_port" in document:
+        value = document["workbench_port"]
+        if type(value) is not int or not 1024 <= value <= 65535:
+            raise NativeStateError("native placement port is invalid")
+    document = {key: value for key, value in document.items() if key in fields}
     if document["public_host"] is not None and (
             not isinstance(document["public_host"], str)
             or normalize_public_host(document["public_host"]) != document["public_host"]):
         raise NativeStateError("native public address is invalid")
-    if document["public_workbench_host"] is not None and (
-            document["public_host"] is None
-            or not isinstance(document["public_workbench_host"], str)
-            or normalize_public_host(document["public_workbench_host"])
-            != document["public_workbench_host"]
-            or document["public_workbench_host"] == document["public_host"]):
-        raise NativeStateError("native Workbench public address is invalid")
     if document["edge_bind_address"] is not None and (
             document["public_host"] is None
             or not isinstance(document["edge_bind_address"], str)
             or normalize_edge_bind_address(document["edge_bind_address"])
             != document["edge_bind_address"]):
         raise NativeStateError("native HTTPS bind address is invalid")
-    for name in ("oc_port", "workbench_port"):
-        value = document[name]
-        if type(value) is not int or not 1024 <= value <= 65535:
-            raise NativeStateError("native placement port is invalid")
-    if document["oc_port"] == document["workbench_port"]:
-        raise NativeStateError("native placement ports collide")
+    if type(document["oc_port"]) is not int or not 1024 <= document["oc_port"] <= 65535:
+        raise NativeStateError("native placement port is invalid")
     if not str(document["official_home"]).startswith("https://"):
         raise NativeStateError("native official Home must be HTTPS")
     _validate_public_key(str(document["handoff_public_key_b64"]))
@@ -448,10 +404,8 @@ def initialize(
     official_home: str,
     handoff_public_key_b64: str,
     oc_port: int = DEFAULT_OC_PORT,
-    workbench_port: int = DEFAULT_WORKBENCH_PORT,
     instance_id: str | None = None,
     public_host: str | None = None,
-    public_workbench_host: str | None = None,
     edge_bind_address: str | None = None,
     now: datetime | None = None,
 ) -> dict[str, Any]:
@@ -464,10 +418,6 @@ def initialize(
     created_at = (now or datetime.now(timezone.utc)).strftime("%Y-%m-%dT%H:%M:%SZ")
     if public_host is not None:
         public_host = normalize_public_host(public_host)
-    if public_workbench_host is not None:
-        public_workbench_host = normalize_public_host(public_workbench_host)
-        if public_host is None or public_workbench_host == public_host:
-            raise NativeStateError("Workbench 公网域名必须和 OC 域名不同。")
     if edge_bind_address is not None:
         edge_bind_address = normalize_edge_bind_address(edge_bind_address)
         if public_host is None:
@@ -504,16 +454,13 @@ def initialize(
     created_secrets = _ensure_secrets(root)
     if existing is None:
         chosen_oc = _choose_port(oc_port, set())
-        chosen_workbench = _choose_port(workbench_port, {chosen_oc})
         existing = Placement(
             instance_id=instance_id,
             oc_port=chosen_oc,
-            workbench_port=chosen_workbench,
             official_home=official_home.rstrip("/"),
             handoff_public_key_b64=handoff_public_key_b64,
             created_at=created_at,
             public_host=public_host,
-            public_workbench_host=public_workbench_host,
             edge_bind_address=edge_bind_address,
         )
         write_private_json(root / "config" / CONFIG_FILE, existing.document())
@@ -526,7 +473,6 @@ def initialize(
     return {
         "instance_id": existing.instance_id,
         "origin": existing.origin,
-        "workbench_origin": existing.workbench_origin,
         "secrets_created": created_secrets,
     }
 
@@ -535,14 +481,13 @@ def set_public_host(
     root: Path,
     public_host: str | None,
     *,
-    public_workbench_host: str | None = None,
     edge_bind_address: str | None = None,
 ) -> Placement:
     """Change how the Instance is reached; takes effect at the next start.
 
     ``None`` makes it local-only again.  Every address the product hands out
-    (sign-in, Workbench single sign-on, MCP authorization) follows this value,
-    so Agents connected through the previous address must be connected again.
+    (sign-in, MCP authorization) follows this value, so Agents connected
+    through the previous address must be connected again.
     """
     from dataclasses import replace
     from deployment.instance import set_native_target
@@ -550,22 +495,12 @@ def set_public_host(
     current = load_placement(root)
     normalized = None if public_host is None else normalize_public_host(public_host)
     if normalized is None:
-        workbench = None
         bind_address = None
-    elif public_workbench_host is not None:
-        workbench = normalize_public_host(public_workbench_host)
-        if workbench == normalized:
-            raise NativeStateError("Workbench 公网域名必须和 OC 域名不同。")
     else:
-        # Preserve an explicitly configured Workbench host only while the main
-        # address itself is unchanged. Moving the OC cannot silently carry an
-        # unrelated DNS name into the new placement.
-        workbench = current.public_workbench_host if normalized == current.public_host else None
-    if normalized is not None:
         bind_address = (normalize_edge_bind_address(edge_bind_address)
                         if edge_bind_address is not None else current.edge_bind_address)
-    updated = replace(current, public_host=normalized, public_workbench_host=workbench,
-                      edge_bind_address=bind_address)
+    updated = replace(current, public_host=normalized, edge_bind_address=bind_address)
+    # An earlier-schema file is rewritten once its placement actually changes.
     if updated != current:
         write_private_json(root / "config" / CONFIG_FILE, updated.document())
     set_native_target(root, updated.target)
@@ -573,9 +508,9 @@ def set_public_host(
 
 
 __all__ = [
-    "CONFIG_FILE", "CONFIG_SCHEMA", "CONFIG_SCHEMA_V1", "CONFIG_SCHEMA_V2",
-    "DEFAULT_OC_PORT", "DEFAULT_WORKBENCH_PORT", "NativeStateError",
-    "PUBLIC_PORT", "PUBLIC_WORKBENCH_PORT", "Placement", "SECRET_NAMES", "default_root",
+    "CONFIG_FILE", "CONFIG_SCHEMA", "CONFIG_SCHEMA_V1", "CONFIG_SCHEMA_V2", "CONFIG_SCHEMA_V3",
+    "DEFAULT_OC_PORT", "NativeStateError",
+    "PUBLIC_PORT", "Placement", "RETIRED_SECRET_NAMES", "SECRET_NAMES", "default_root",
     "ensure_private_directory", "free_port", "host_is_ip", "initialize", "is_initialized",
     "normalize_edge_bind_address",
     "load_placement", "load_secrets", "normalize_public_host", "port_available",

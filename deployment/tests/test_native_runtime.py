@@ -34,8 +34,7 @@ def _bundle(root: Path) -> RuntimeBundle:
     return RuntimeBundle(
         release_id="1.2.3-abcdefabcdef", official_home="https://home.example.com",
         python=Path(sys.executable), core_paths=(root / "product", root / "core"),
-        omnigent_python=Path(sys.executable), omnigent_paths=(root / "omnigent",),
-        web_root=None, omnigent_web_root=None, packaged=True,
+        web_root=None, packaged=True,
     )
 
 
@@ -83,13 +82,12 @@ class StateTest(_Directory):
         first = self.initialize()
         placement = state.load_placement(self.root)
         self.assertEqual(first["origin"], placement.origin)
-        self.assertNotEqual(placement.oc_port, placement.workbench_port)
         secrets_before = state.load_secrets(self.root)
         second = self.initialize()
         self.assertEqual(second["instance_id"], first["instance_id"])
         self.assertFalse(second["secrets_created"])
         self.assertEqual(state.load_secrets(self.root), secrets_before)
-        self.assertIn("OC_OMNIGENT_MACHINE_CLIENT_SECRET_HASH", secrets_before)
+        self.assertEqual(set(secrets_before), set(state.SECRET_NAMES))
         if os.name != "nt":
             private_directories = (
                 self.root,
@@ -118,7 +116,7 @@ class StateTest(_Directory):
 
     def test_upgrade_recreates_new_runtime_directories_privately(self) -> None:
         self.initialize()
-        added = self.root / "data" / "prefect" / "server" / ".prefect"
+        added = self.root / "data" / "edge"
         added.rmdir()
         state.ensure_runtime_directories(self.root)
         self.assertTrue(added.is_dir())
@@ -128,7 +126,7 @@ class StateTest(_Directory):
     @unittest.skipIf(os.name == "nt", "POSIX modes are not the Windows trust boundary")
     def test_upgrade_restricts_but_never_follows_runtime_directory(self) -> None:
         self.initialize()
-        results = self.root / "data" / "prefect" / "worker" / "results"
+        results = self.root / "data" / "edge"
         os.chmod(results, 0o755)
         state.ensure_runtime_directories(self.root)
         self.assertEqual(results.stat().st_mode & 0o777, 0o700)
@@ -138,30 +136,49 @@ class StateTest(_Directory):
         with self.assertRaises(state.NativeStateError):
             state.ensure_runtime_directories(self.root)
 
-    def test_v1_placement_remains_readable(self) -> None:
-        self.initialize(public_host="oc.example.com")
+    def _earlier_placement(self, schema: str, **fields) -> Path:
+        """Rewrite the placement as an earlier runtime stored it."""
         path = self.root / "config" / state.CONFIG_FILE
-        document = json.loads(path.read_text())
-        document["schema"] = state.CONFIG_SCHEMA_V1
-        document.pop("public_workbench_host")
-        document.pop("edge_bind_address")
+        document = {key: value for key, value in json.loads(path.read_text()).items()
+                    if key not in {"edge_bind_address", "public_workbench_host"}}
+        document.update(schema=schema, workbench_port=6767, **fields)
+        if schema == state.CONFIG_SCHEMA_V3:
+            document.setdefault("edge_bind_address", None)
         state.write_private_json(path, document)
-        placement = state.load_placement(self.root)
-        self.assertEqual(placement.public_host, "oc.example.com")
-        self.assertIsNone(placement.public_workbench_host)
-        self.assertEqual(placement.workbench_origin, "https://oc.example.com:8443")
+        return path
 
-    def test_v2_placement_remains_readable(self) -> None:
-        self.initialize(public_host="oc.example.com",
-                        public_workbench_host="studio.example.com")
-        path = self.root / "config" / state.CONFIG_FILE
+    def test_earlier_placements_load_without_their_workbench_fields(self) -> None:
+        self.initialize(public_host="oc.example.com")
+        for schema, extra in ((state.CONFIG_SCHEMA_V1, {}),
+                              (state.CONFIG_SCHEMA_V2, {"public_workbench_host": "studio.example.com"}),
+                              (state.CONFIG_SCHEMA_V3, {"public_workbench_host": None})):
+            path = self._earlier_placement(schema, **extra)
+            placement = state.load_placement(self.root)
+            self.assertEqual(placement.public_host, "oc.example.com", schema)
+            self.assertIsNone(placement.edge_bind_address, schema)
+            self.assertFalse(hasattr(placement, "workbench_port"))
+            # Loading never rewrites the file.
+            self.assertEqual(json.loads(path.read_text())["schema"], schema)
+
+    def test_earlier_placement_is_rewritten_only_when_the_address_changes(self) -> None:
+        self.initialize(public_host="oc.example.com")
+        path = self._earlier_placement(state.CONFIG_SCHEMA_V3, public_workbench_host=None)
+        state.set_public_host(self.root, "oc.example.com")
+        self.assertEqual(json.loads(path.read_text())["schema"], state.CONFIG_SCHEMA_V3)
+        state.set_public_host(self.root, "new.example.com")
         document = json.loads(path.read_text())
-        document["schema"] = state.CONFIG_SCHEMA_V2
-        document.pop("edge_bind_address")
+        self.assertEqual(document["schema"], state.CONFIG_SCHEMA)
+        self.assertNotIn("workbench_port", document)
+        self.assertNotIn("public_workbench_host", document)
+
+    def test_earlier_placement_with_an_invalid_retired_port_is_rejected(self) -> None:
+        self.initialize()
+        path = self._earlier_placement(state.CONFIG_SCHEMA_V3, public_workbench_host=None)
+        document = json.loads(path.read_text())
+        document["workbench_port"] = 80
         state.write_private_json(path, document)
-        placement = state.load_placement(self.root)
-        self.assertEqual(placement.workbench_origin, "https://studio.example.com")
-        self.assertIsNone(placement.edge_bind_address)
+        with self.assertRaises(state.NativeStateError):
+            state.load_placement(self.root)
 
     def test_invalid_key_is_rejected(self) -> None:
         with self.assertRaises(state.NativeStateError):
@@ -176,9 +193,9 @@ class ServicesTest(_Directory):
         placement = state.load_placement(self.root)
         with mock.patch.dict(os.environ, {"AWS_SECRET_ACCESS_KEY": "leak", "PYTHONPATH": "/x"}):
             specs = services.build_services(self.root, _bundle(self.base), placement,
-                                            state.load_secrets(self.root), prefect_port=4555)
+                                            state.load_secrets(self.root))
         names = [spec.name for spec in specs]
-        self.assertEqual(names, ["oc-app", "prefect-server", "omnigent-server", "work-automation"])
+        self.assertEqual(names, ["oc-app"])
         by_name = {spec.name: spec for spec in specs}
         for spec in specs:
             self.assertNotIn("AWS_SECRET_ACCESS_KEY", spec.environment)
@@ -187,56 +204,61 @@ class ServicesTest(_Directory):
             for dependency in spec.depends_on:
                 self.assertLess(names.index(dependency), names.index(spec.name))
         oc_app = by_name["oc-app"].environment
-        omnigent = by_name["omnigent-server"].environment
         self.assertEqual(oc_app["OC_APP_HOST"], "127.0.0.1")
-        self.assertEqual(oc_app["OC_OIDC_ISSUER"], omnigent["OMNIGENT_OIDC_ISSUER"])
-        self.assertEqual(oc_app["OC_OMNIGENT_OIDC_CLIENT_SECRET"],
-                         omnigent["OMNIGENT_OIDC_CLIENT_SECRET"])
-        self.assertEqual(oc_app["OC_OMNIGENT_OIDC_REDIRECT_URI"],
-                         omnigent["OMNIGENT_OIDC_REDIRECT_URI"])
         self.assertNotIn("KANBOARD_URL", oc_app)
         self.assertNotIn("OC_WORK_STORE", oc_app)  # native default is the Object DB
-        # Automation reads the served Team through OC App with its own workload token.
-        worker = by_name["work-automation"].environment
-        self.assertEqual(worker["OC_AUTOMATION_CONCURRENCY"], "1")
-        self.assertEqual(worker["OC_AUTOMATION_TEAM_URL"], f"http://127.0.0.1:{placement.oc_port}")
-        self.assertEqual(worker["OC_AUTOMATION_TEAM_TOKEN"], oc_app["OC_AUTOMATION_TEAM_TOKEN"])
-        self.assertGreaterEqual(len(worker["OC_AUTOMATION_TEAM_TOKEN"]), 48)
-        self.assertEqual(oc_app["OC_APP_TOKEN_VERIFIER"],
-                         "oc_app.bootstrap.authentication:AutomationTeamTokenVerifier")
-        self.assertNotIn("OC_AUTOMATION_TEAM_TOKEN", omnigent)
-        self.assertNotIn("OC_AUTOMATION_TEAM_TOKEN", by_name["prefect-server"].environment)
-        self.assertIn("--database-uri", by_name["omnigent-server"].argv)
-        uri = by_name["omnigent-server"].argv[by_name["omnigent-server"].argv.index("--database-uri") + 1]
-        self.assertTrue(uri.startswith("sqlite:///"))
-        self.assertTrue(by_name["prefect-server"].environment[
-            "PREFECT_API_DATABASE_CONNECTION_URL"].startswith("sqlite+aiosqlite:///"))
-        self.assertEqual(by_name["prefect-server"].argv[1:4],
-                         ("-m", "deployment.native.prefect_server", "server"))
-        self.assertEqual(by_name["prefect-server"].environment[
-            "PREFECT_SERVER_SERVICES_LATE_RUNS_ENABLED"], "false")
-        self.assertEqual(by_name["work-automation"].environment["PREFECT_API_URL"],
-                         "http://127.0.0.1:4555/api")
+        # No Agent runtime or automation engine is configured or reachable.
+        for name in oc_app:
+            self.assertFalse(name.startswith(("OC_OMNIGENT", "PREFECT_", "OC_AUTOMATION",
+                                              "OC_OIDC", "OC_HANDS_PROVIDER")), name)
+        self.assertNotIn("OC_APP_TOKEN_VERIFIER", oc_app)
 
     def test_a_secret_added_by_a_newer_runtime_is_backfilled_once(self) -> None:
         self.initialize()
         path = self.root / "config" / state.SECRETS_FILE
         before = state.load_secrets(self.root)
         document = json.loads(path.read_text())
-        del document["environment"]["OC_AUTOMATION_TEAM_TOKEN"]
+        del document["environment"]["OC_IDENTITY_ASSERTION_SECRET"]
         path.write_text(json.dumps(document))
         os.chmod(path, 0o600)
         after = state.load_secrets(self.root)
-        self.assertGreaterEqual(len(after["OC_AUTOMATION_TEAM_TOKEN"]), 48)
-        self.assertNotEqual(after["OC_AUTOMATION_TEAM_TOKEN"], before["OC_AUTOMATION_TEAM_TOKEN"])
-        for name in state.SECRET_NAMES[:-1]:
-            self.assertEqual(after[name], before[name], name)
+        self.assertGreaterEqual(len(after["OC_IDENTITY_ASSERTION_SECRET"]), 48)
+        self.assertNotEqual(after["OC_IDENTITY_ASSERTION_SECRET"],
+                            before["OC_IDENTITY_ASSERTION_SECRET"])
+        self.assertEqual(after["OC_ACCOUNT_SESSION_SECRET"], before["OC_ACCOUNT_SESSION_SECRET"])
         self.assertEqual(state.load_secrets(self.root), after)  # stable afterwards
         document["environment"]["UNKNOWN"] = "x" * 60
         path.write_text(json.dumps(document))
         os.chmod(path, 0o600)
         with self.assertRaises(state.NativeStateError):
             state.load_secrets(self.root)
+
+    def test_retired_secrets_stay_on_disk_and_are_never_served(self) -> None:
+        self.initialize()
+        path = self.root / "config" / state.SECRETS_FILE
+        document = json.loads(path.read_text())
+        retired = {name: "r" * 64 for name in state.RETIRED_SECRET_NAMES}
+        document["environment"].update(retired)
+        path.write_text(json.dumps(document))
+        os.chmod(path, 0o600)
+        served = state.load_secrets(self.root)
+        self.assertEqual(set(served), set(state.SECRET_NAMES))
+        stored = json.loads(path.read_text())["environment"]
+        self.assertEqual({name: stored[name] for name in retired}, retired)
+
+    def test_only_retired_secrets_get_current_ones_backfilled(self) -> None:
+        self.initialize()
+        path = self.root / "config" / state.SECRETS_FILE
+        retired = {name: "r" * 64 for name in state.RETIRED_SECRET_NAMES}
+        path.write_text(json.dumps({"schema": state.SECRETS_SCHEMA,
+                                    "environment": {**retired,
+                                                    "OC_ACCOUNT_SESSION_SECRET": "a" * 64}}))
+        os.chmod(path, 0o600)
+        served = state.load_secrets(self.root)
+        self.assertEqual(served["OC_ACCOUNT_SESSION_SECRET"], "a" * 64)
+        self.assertGreaterEqual(len(served["OC_IDENTITY_ASSERTION_SECRET"]), 48)
+        stored = json.loads(path.read_text())["environment"]
+        self.assertTrue(set(retired) <= set(stored))
 
 
 _SERVER = """
@@ -343,8 +365,7 @@ class WebEdgeTest(unittest.TestCase):
         (root / "assets" / "a.js").write_text("1")
         (root / ".secret").write_text("no")
         from oc_app.hosts.service.web import WebEdge
-        self.edge = WebEdge(root=root.resolve(), official_origin="https://home.example.com",
-                            workbench_origin="http://127.0.0.1:6767")
+        self.edge = WebEdge(root=root.resolve(), official_origin="https://home.example.com")
 
     def tearDown(self) -> None:
         self._tmp.cleanup()
@@ -368,7 +389,7 @@ class WebEdgeTest(unittest.TestCase):
         (status, headers, body), _ = self.call("/assets/a.js")
         self.assertEqual((status, body), (200, b"1"))
         self.assertIn(b"immutable", headers[b"cache-control"])
-        self.assertIn(b"frame-src http://127.0.0.1:6767", headers[b"content-security-policy"])
+        self.assertNotIn(b"frame-src", headers[b"content-security-policy"])
         for path in ("/", "/cockpit", "/projects/x", "/../../etc/passwd", "/.secret"):
             (status, _, body), _ = self.call(path)
             self.assertEqual((status, body), (200, b"<html>spa</html>"), path)
@@ -468,76 +489,44 @@ class PrivateCloudPlacementTest(_Directory):
     def test_services_follow_the_public_address(self) -> None:
         self.initialize(public_host=PUBLIC_IP, edge_bind_address="10.0.0.4")
         placement = state.load_placement(self.root)
-        self.assertEqual((placement.origin, placement.workbench_origin, placement.target),
-                         (f"https://{PUBLIC_IP}", f"https://{PUBLIC_IP}:8443", "private-cloud"))
+        self.assertEqual((placement.origin, placement.target),
+                         (f"https://{PUBLIC_IP}", "private-cloud"))
         self.assertEqual(placement.edge_bind_address, "10.0.0.4")
         from deployment.instance import inspect_instance
         self.assertEqual(inspect_instance(self.root)["target"], "private-cloud")
         specs = services.build_services(self.root, self.cloud_bundle(), placement,
-                                        state.load_secrets(self.root), prefect_port=4555)
+                                        state.load_secrets(self.root))
         by_name = {spec.name: spec for spec in specs}
-        self.assertEqual(list(by_name), ["oc-app", "prefect-server", "omnigent-server",
-                                         "work-automation", "edge"])
+        self.assertEqual(list(by_name), ["oc-app", "edge"])
+        self.assertEqual(by_name["edge"].depends_on, ("oc-app",))
         oc_app = by_name["oc-app"].environment
-        omnigent = by_name["omnigent-server"].environment
         self.assertEqual(oc_app["OC_APP_HOST"], "127.0.0.1")  # only the edge is public
         self.assertEqual(oc_app["OC_PRIVATE_PUBLIC_ORIGIN"], f"https://{PUBLIC_IP}")
         self.assertEqual(oc_app["OC_COOKIE_SECURE"], "1")
         self.assertEqual(oc_app["OC_WEB_TRUSTED_PROXY"], "1")
         self.assertIn(PUBLIC_IP, oc_app["OC_APP_ALLOWED_HOSTS"].split(","))
         self.assertEqual(oc_app["OC_APP_AUTH_RESOURCE"], f"https://{PUBLIC_IP}/mcp")
-        self.assertEqual(oc_app["OC_OMNIGENT_INTERNAL_URL"], placement.local_workbench_origin)
-        self.assertEqual(omnigent["OMNIGENT_OIDC_ISSUER"], f"https://{PUBLIC_IP}/v1/oidc")
-        self.assertEqual(omnigent["OMNIGENT_OIDC_INTERNAL_BASE_URL"], placement.local_origin)
-        self.assertEqual(omnigent["OMNIGENT_OIDC_REDIRECT_URI"],
-                         f"https://{PUBLIC_IP}:8443/auth/callback")
-        self.assertIn("--host", by_name["omnigent-server"].argv)
-        self.assertEqual(by_name["omnigent-server"].argv[
-            by_name["omnigent-server"].argv.index("--host") + 1], "127.0.0.1")
         with self.assertRaises(RuntimeError):  # a desktop bundle has no edge
             services.build_services(self.root, _bundle(self.base), placement,
-                                    state.load_secrets(self.root), prefect_port=4555)
+                                    state.load_secrets(self.root))
 
     def test_edge_config_for_ip_and_domain(self) -> None:
         self.initialize(public_host=PUBLIC_IP, edge_bind_address="10.0.0.4")
         text = services.render_edge_config(self.root, state.load_placement(self.root))
         self.assertIn(f"https://{PUBLIC_IP} {{", text)
-        self.assertIn(f"https://{PUBLIC_IP}:8443 {{", text)
-        self.assertEqual(text.count("profile shortlived"), 2)
+        self.assertNotIn(":8443", text)
+        self.assertEqual(text.count("profile shortlived"), 1)
         self.assertIn("admin off", text)
-        self.assertEqual(text.count("\tbind 10.0.0.4"), 2)
+        self.assertEqual(text.count("\tbind 10.0.0.4"), 1)
         placement = state.load_placement(self.root)
+        self.assertEqual(text.count("reverse_proxy"), 1)
         self.assertIn(f"reverse_proxy 127.0.0.1:{placement.oc_port}", text)
-        self.assertIn(f"reverse_proxy 127.0.0.1:{placement.workbench_port}", text)
         updated = state.set_public_host(self.root, "oc.example.com")
         text = services.render_edge_config(self.root, updated)
         self.assertIn("https://oc.example.com {", text)
         self.assertNotIn("shortlived", text)  # a DNS name uses default automatic HTTPS
 
-    def test_distinct_workbench_domain_shares_standard_https_port(self) -> None:
-        self.initialize(public_host="oc.example.com",
-                        public_workbench_host="studio.example.com",
-                        edge_bind_address="10.0.0.4")
-        placement = state.load_placement(self.root)
-        self.assertEqual(placement.origin, "https://oc.example.com")
-        self.assertEqual(placement.workbench_origin, "https://studio.example.com")
-        text = services.render_edge_config(self.root, placement)
-        self.assertIn("https://oc.example.com {", text)
-        self.assertIn("https://studio.example.com {", text)
-        self.assertNotIn(":8443", text)
-        self.assertEqual(text.count("\tbind 10.0.0.4"), 2)
-        specs = services.build_services(self.root, self.cloud_bundle(), placement,
-                                        state.load_secrets(self.root), prefect_port=4555)
-        omnigent = next(spec for spec in specs if spec.name == "omnigent-server")
-        self.assertEqual(omnigent.environment["OMNIGENT_OIDC_REDIRECT_URI"],
-                         "https://studio.example.com/auth/callback")
-        with self.assertRaises(state.NativeStateError):
-            state.initialize(self.base / "bad" / "instance",
-                             release_id="1.2.3-abcdefabcdef",
-                             official_home="https://home.example.com",
-                             handoff_public_key_b64=_public_key(),
-                             public_host="oc.example.com",
-                             public_workbench_host="oc.example.com")
+    def test_bind_address_needs_a_public_host(self) -> None:
         with self.assertRaises(state.NativeStateError):
             state.initialize(self.base / "bad-bind" / "instance",
                              release_id="1.2.3-abcdefabcdef",
@@ -814,7 +803,7 @@ class _FakeSystem:
 
 def _fake_runtime(base: Path, release_id: str) -> Path:
     runtime = base / "opt-src" / release_id
-    for part in ("python/bin", "product", "envs/core", "envs/omnigent", "edge"):
+    for part in ("python/bin", "product", "envs/core", "edge"):
         (runtime / part).mkdir(parents=True)
     for file in ("python/bin/python3", "product/product-files-native.json", "edge/caddy"):
         (runtime / file).write_text("")
@@ -869,13 +858,6 @@ class ServerInstallTest(_Directory):
         self.server.install(self.system, self.runtime, "oc.example.com")
         create = next(call for call in self.system.calls if "create" in call)
         self.assertEqual(create[create.index("--public-host") + 1], "oc.example.com")
-
-    def test_distinct_workbench_host_is_forwarded_to_native_create(self) -> None:
-        self.server.install(self.system, self.runtime, "oc.example.com", "studio.example.com")
-        create = next(call for call in self.system.calls if "create" in call)
-        self.assertEqual(create[create.index("--public-workbench-host") + 1],
-                         "studio.example.com")
-        self.assertIn("80 和 443", "\n".join(self.system.printed))
 
     def test_address_change_keeps_the_concrete_server_interface(self) -> None:
         self.server.install(self.system, self.runtime, "old.example.com")

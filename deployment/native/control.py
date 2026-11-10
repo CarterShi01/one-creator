@@ -127,7 +127,6 @@ def create(
     discover: Callable[[str], str] | None = None,
     instance_id: str | None = None,
     public_host: str | None = None,
-    public_workbench_host: str | None = None,
     edge_bind_address: str | None = None,
 ) -> dict[str, Any]:
     """Establish the OC on this machine (idempotent).
@@ -163,8 +162,7 @@ def create(
         result = native_state.initialize(
             root, release_id=bundle.release_id, official_home=official,
             handoff_public_key_b64=handoff_public_key_b64, instance_id=instance_id,
-            public_host=public_host, public_workbench_host=public_workbench_host,
-            edge_bind_address=edge_bind_address,
+            public_host=public_host, edge_bind_address=edge_bind_address,
         )
     except native_state.NativeStateError as error:
         raise NativeError("instance_invalid", f"无法在这台电脑上建立 OC：{error}") from error
@@ -180,9 +178,7 @@ def _specs(root: Path, bundle: RuntimeBundle):
     placement = native_state.load_placement(root)
     secrets = native_state.load_secrets(root)
     try:
-        specs = service_module.build_services(
-            root, bundle, placement, secrets, prefect_port=native_state.free_port(),
-        )
+        specs = service_module.build_services(root, bundle, placement, secrets)
     except RuntimeError as error:
         raise NativeError("edge_unavailable",
                           "这个安装包不包含 HTTPS 入口组件，无法使用公网地址。") from error
@@ -198,14 +194,13 @@ def run(root: Path | None = None, *, bundle: RuntimeBundle | None = None) -> int
     if not native_state.is_initialized(root):
         raise NativeError("not_installed", "这台电脑上还没有建立 OC。")
     # Existing Instances gain private directories added by newer runtimes
-    # before any child receives one as HOME, PREFECT_HOME, cwd, or storage.
+    # before any child receives one as HOME, cwd, or storage.
     native_state.ensure_runtime_directories(root)
     placement, specs = _specs(root, bundle)
-    for name in ("oc_port", "workbench_port"):
-        port = getattr(placement, name)
-        if not native_state.port_available(port):
-            raise NativeError("port_in_use",
-                              f"端口 {port} 已被其他程序占用，请关闭占用它的程序后重试。")
+    port = placement.oc_port
+    if not native_state.port_available(port):
+        raise NativeError("port_in_use",
+                          f"端口 {port} 已被其他程序占用，请关闭占用它的程序后重试。")
     from deployment.instance import record_native_runtime
     record_native_runtime(root, bundle.release_id)
     request = _state_dir(root) / ADDRESS_REQUEST_FILE
@@ -255,8 +250,7 @@ def start(
         environment = service_module.maintenance_environment(root, bundle)
         if bundle.packaged is False:
             # A development checkout passes its bundle description through.
-            for name in ("OC_NATIVE_OMNIGENT_PYTHON", "OC_NATIVE_CONTEXTURE_SOURCE",
-                         "OC_NATIVE_WEB_ROOT", "OC_NATIVE_OMNIGENT_WEB_ROOT",
+            for name in ("OC_NATIVE_CONTEXTURE_SOURCE", "OC_NATIVE_WEB_ROOT",
                          "OC_NATIVE_OFFICIAL_HOME", "OC_NATIVE_RELEASE_ID",
                          "OC_NATIVE_EDGE_BINARY", "OC_NATIVE_MIN_FREE_BYTES"):
                 if os.environ.get(name):
@@ -340,7 +334,7 @@ def set_address(root: Path | None = None, public_host: str | None = None, *,
             root, public_host, edge_bind_address=edge_bind_address)
     except native_state.NativeStateError as error:
         raise NativeError("address_invalid", str(error)) from error
-    return {"origin": updated.origin, "workbench_origin": updated.workbench_origin,
+    return {"origin": updated.origin,
             "public_host": updated.public_host, "previous_origin": previous.origin,
             "changed": updated.origin != previous.origin,
             "placement": "private-cloud" if updated.public else "local"}
@@ -446,7 +440,6 @@ def address_info(root: Path | None = None) -> dict[str, Any]:
         "address_kind": (None if host is None
                          else "ip" if native_state.host_is_ip(host) else "domain"),
         "origin": placement.origin,
-        "workbench_origin": placement.workbench_origin,
         "pending_host": pending if isinstance(pending, str) else None,
         "certificate": certificate_status(root, host) if host else None,
         "last_change": last,
@@ -533,7 +526,6 @@ def status(root: Path | None = None) -> dict[str, Any]:
         "release_id": instance["current_release_id"],
         "target": instance["target"],
         "origin": placement.origin,
-        "workbench_origin": placement.workbench_origin,
         "placement": "private-cloud" if placement.public else "local",
         "public_host": placement.public_host,
         "services": {name: {"state": row.get("state"), "restarts": row.get("restarts", 0)}
@@ -587,10 +579,10 @@ def doctor(root: Path | None = None, *, bundle: RuntimeBundle | None = None) -> 
     if native_state.is_initialized(root):
         try:
             placement = native_state.load_placement(root)
-            for label, port in (("oc", placement.oc_port), ("workbench", placement.workbench_port)):
-                ok = running or native_state.port_available(port)
-                check(f"port-{label}", ok, f"端口 {port} 可用。" if ok
-                      else f"端口 {port} 已被其他程序占用。")
+            port = placement.oc_port
+            ok = running or native_state.port_available(port)
+            check("port-oc", ok, f"端口 {port} 可用。" if ok
+                  else f"端口 {port} 已被其他程序占用。")
         except native_state.NativeStateError as error:
             check("instance-config", False, f"OC 配置损坏：{error}")
     return {"host_ready": all(row["status"] != "fail" for row in checks), "checks": checks,

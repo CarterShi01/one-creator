@@ -34,7 +34,7 @@ def _call(app, method, body=None):
 
 
 CLOUD = {"placement": "private-cloud", "public_host": "93.184.216.34", "address_kind": "ip",
-         "origin": "https://93.184.216.34", "workbench_origin": "https://93.184.216.34:8443",
+         "origin": "https://93.184.216.34",
          "pending_host": None, "certificate": None, "last_change": None}
 
 
