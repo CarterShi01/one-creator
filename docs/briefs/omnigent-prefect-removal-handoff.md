@@ -1,7 +1,7 @@
 # Omnigent 与 Prefect 删除：交接
 
-> 状态：分支 `feat/remove-omnigent-prefect` 完成删除，未推送。删除前的代码在 tag
-> `pre-omnigent-prefect-removal-2026-11-10`（= master `f6764020`）。决策见
+> 状态：删除已进入 master；部署测试机已完成锁文件核对、核心门禁、双 Agent 租约实验和真实浏览器租约控制旅程。
+> 删除前的代码在 tag `pre-omnigent-prefect-removal-2026-11-10`（= master `f6764020`）。决策见
 > [ADR 0154](../adr/0154-agents-pull-work-under-a-lease-and-omnigent-exits.md)，需求映射见
 > [删除设计](omnigent-prefect-removal-design.md)。
 
@@ -37,15 +37,19 @@
 | `632c0ef3` | 删除 `automation/` 与 hands 执行面；ops、storage、tools、e2e 跟进 |
 | 后续提交 | 自动化只记录（Schedule 删除、Resident 只读加上报）、前端、文档 |
 
-## 未完成
+## 部署测试机接棒回执
 
-1. **测试部署机验证实验**：两个不同 Agent 完成三步任务，并覆盖抢同一任务、中途叫停、执行中关会话、
-   等人回答后恢复、中途换会话接手五种情况。
-2. **e2e 没有覆盖租约路径。** J04/J11/J12 已删，需要在 `frontend/web/e2e-system` 新写一条领任务旅程。
-3. **锁文件未重新解析。** 本机没有 uv，`core.lock` 与 `uv.lock` 是按记录的依赖边裁掉 Prefect 闭包；
-   下次有 uv 时运行 `uv pip compile`/`uv lock` 核对。
-4. **官方计费目录仍有 `work.scheduling`**（`official/identity/src/home/catalog.ts`）。OC 已不做定时，
-   这个付费能力需要产品决定改名或下架。
-5. **核心机 `studio.enjoyapier.cloud`** 的 Workbench 站点、反向隧道与证书需要运维下线。
-6. 环境原因未在本机跑通的检查：需要 Contexture 规格文件的图谱测试、需要 Codex CLI 的原生安装、
-   需要 PowerShell 的 Windows facade 测试、需要预构建 Web 包的编译边界检查、需要 git 化 Contexture 的 staging 检查。
+1. `uv lock --check` 已通过；重新生成的 `core.lock` 与提交版本依赖图及哈希一致，仅注释和绝对路径不同。
+2. 两个独立 Agent 已完成三步依赖链的交替领取，并覆盖同一 Task 抢占失败、停止、关会话释放、等人回答恢复、
+   另一会话接手；验证脚本是 `oc_app/tests/check_work_leases.py`。
+3. 新增 J16 真实浏览器旅程：Founder 看见持有者和问题，回答后依次改方向、暂停、继续、停止，并从 Work authority
+   验证 Task 进入 blocked。该旅程不使用浏览器 API 拦截。
+4. `work.scheduling` 已从官方目录下架，目录 schema 已升版；官网的定时工作承诺也已删除。
+5. 本地部署门禁、产品 staging、受保护包运行入口与核心测试已通过；运行时预期进程收敛为本地一个 `oc-app`，
+   私有云增加一个 `edge`。
+
+## 仍需部署验收
+
+1. 用最新受保护包升级核心机，确认旧 Prefect、Omnigent 和 Workbench 进程消失，只剩 `oc-app` 与 `edge`，并保留旧版本回滚。
+2. 下线核心机残留的 `studio.enjoyapier.cloud` / `carter-studio.enjoyapier.cloud` Workbench 入口、反向隧道与证书配置。
+3. Windows 真机完成安装、首次启动、退出与 facade 验收；macOS arm64 真机仍需补签名、公证和启动验收。
