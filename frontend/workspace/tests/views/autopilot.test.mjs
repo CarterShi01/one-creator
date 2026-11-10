@@ -19,7 +19,7 @@ function machine(overrides = {}) {
 
 test("Autopilot Tasks are normalized with their machine and Agent", () => {
   const task = normalizeTask({
-    id: "4", ref: "kanban://demo/_work/4", project: "demo", status: "ready",
+    id: "4", ref: "work://task/4", project: "demo", status: "ready",
     execution: { mode: "automatic", hand: null, materials_committed: true, unattended: true, machine: MACHINE, agent: "codex" },
   });
   assert.equal(task?.execution.unattended, true);

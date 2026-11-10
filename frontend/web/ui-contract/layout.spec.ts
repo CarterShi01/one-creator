@@ -52,10 +52,10 @@ test("Team cross-role work unfolds in recursive A0 and the selected Role owns on
   await page.setViewportSize({ width: 1440, height: 1000 });
   await page.goto("/cockpit?v=projects");
   const navigation = page.getByRole("navigation", { name: "业务导航" });
-  await expect(navigation.getByRole("link", { name: /项目/ })).toHaveAttribute("aria-current", "page");
-  await expect(navigation.locator('.oc-application-navigation__sections[data-depth="1"] > li > .oc-application-navigation__section-row > a')).toHaveText(["项目", "团队", "架构"]);
+  await expect(navigation.getByRole("link", { name: "项目", exact: true })).toHaveAttribute("aria-current", "page");
   await expect(navigation.locator(".oc-application-navigation__sections small")).toHaveCount(0);
-  await navigation.getByRole("link", { name: /团队/ }).click();
+  await navigation.getByRole("link", { name: "团队", exact: true }).click();
+  await expect(navigation.locator('.oc-application-navigation__sections[data-depth="1"] > li > .oc-application-navigation__section-row > a')).toHaveText(["角色与能力", "能力建设", "治理", "能力优化"]);
 
   await expect(navigation.getByRole("link", { name: "角色与能力" })).toHaveAttribute("aria-current", "page");
   await expect(navigation.getByRole("link", { name: "能力建设" })).toBeVisible();
@@ -188,27 +188,6 @@ test("Project navigation keeps the directory and page chrome while only the cont
   }
   await expect(page.getByRole("navigation", { name: "内容视图" }).getByRole("link", { name: "项目资料" })).toHaveAttribute("aria-current", "page");
 
-  let releaseBoard!: () => void;
-  const boardReady = new Promise<void>((resolve) => { releaseBoard = resolve; });
-  let boardRequests = 0;
-  await page.route("**/v1/work/board?*", async (route) => {
-    boardRequests += 1;
-    await boardReady;
-    await route.fallback();
-  });
-  try {
-    await page.getByRole("navigation", { name: "项目页面" }).getByRole("link", { name: "工作" }).click();
-    await expect.poll(() => boardRequests).toBeGreaterThan(0);
-    await expect(page.locator(".oc-project-rail")).toBeVisible();
-    await expect(page.getByRole("navigation", { name: "项目页面" }).getByRole("link", { name: "工作" })).toHaveAttribute("aria-current", "page");
-    await expect(page.getByRole("navigation", { name: "工作视图" })).toBeVisible();
-    await expect(page.getByText("正在读取工作面")).toBeVisible();
-    await capture(page, "project-work-transition");
-  } finally {
-    releaseBoard();
-  }
-  await expect(page.locator(".oc-m5-board")).toBeVisible();
-
   await page.getByRole("navigation", { name: "项目页面" }).getByRole("link", { name: "概况" }).click();
   await expect(page.getByText("建立可复盘的算法训练闭环。").first()).toBeVisible();
 
@@ -289,7 +268,7 @@ test("Provider observations stay in the workspace without a native session index
   await page.goto("/cockpit?v=agent&agent_view=providers");
   const observations = page.getByRole("region", { name: "外部 Agent 能力", exact: true });
   await expect(observations).toBeVisible();
-  await expect(page.locator(".oc-page-tabs")).toHaveCount(0);
+  await expect(page.getByRole("navigation", { name: "Agent 工作视角" }).getByRole("link", { name: "外部 Agent" })).toHaveAttribute("aria-current", "page");
   await expect(page.locator(".oc-m7-session-index")).toHaveCount(0);
   await expect(observations.getByRole("textbox")).toHaveCount(0);
   const workspace = page.locator(".oc-context-shell__workspace");
@@ -308,7 +287,7 @@ test("compact shell opens the same business tree as a modal sheet", async ({ pag
   const sheet = page.getByRole("dialog", { name: "业务导航" });
   await expect(sheet).toBeVisible();
   await expect(sheet.getByRole("link", { name: "角色与能力" })).toHaveAttribute("aria-current", "page");
-  await expect(sheet.getByRole("link", { name: /架构/ })).toBeVisible();
+  await expect(sheet.getByRole("link", { name: "治理", exact: true })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
   await capture(page, "team-mobile-navigation");
 });
@@ -365,7 +344,7 @@ test("Work dispatch and Infra expose stable focused work modes", async ({ page }
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
   await capture(page, "agent-dispatch-mobile");
   await page.setViewportSize({ width: 1440, height: 1000 });
-  await runtime.getByRole("link", { name: "自动化" }).click();
+  await page.goto("/cockpit?v=agent&agent_view=automation");
   await expect(page.getByRole("navigation", { name: "自动化类型" })).toHaveCount(0);
   await expect(page.getByText("OC 只记录运行在各个 Agent 上的自动化，不在 OC 里执行或触发它们。")).toBeVisible();
 

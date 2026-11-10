@@ -43,7 +43,8 @@ export function setDispatchPause(reader: OcReader, request: DispatchPauseRequest
   if (typeof request.paused !== "boolean") throw rejected(400, "invalid_dispatch_pause", "paused must be a boolean");
   return reader.post("/v1/work/dispatch/pause", {
     paused: request.paused,
-    ...(request.project ? { project: requireProject(request.project) } : {}),
+    // A real Project slug or nothing (global); "none" is not a pause scope.
+    ...(request.project ? { project: request.project === "none" ? requireProject("") : requireProject(request.project) } : {}),
     ...(request.note?.trim() ? { note: request.note.trim() } : {}),
   }) as Promise<DispatchPauseReceipt>;
 }

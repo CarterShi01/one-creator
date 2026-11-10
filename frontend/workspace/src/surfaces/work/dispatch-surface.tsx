@@ -38,10 +38,12 @@ export function HeldLease({ lease, onNavigate }: { readonly lease: Lease; readon
 function ProjectRow({ row, busy, onPause, onNavigate }: { readonly row: DispatchProject; readonly busy: boolean; readonly onPause: (row: DispatchProject) => void; readonly onNavigate: (href: string) => void }) {
   const oldest = taskFromRef(row.oldest_waiting_task);
   return <article className="oc-dispatch-project" data-paused={row.paused || undefined}>
-    <div><strong>{row.project}</strong><small>{row.paused ? "本项目已暂停派发" : row.accepting ? "正在接受领取" : "暂不派发（全局已暂停）"}</small></div>
+    <div><strong>{taskProjectLabel(row.project)}</strong><small>{row.project === null ? (row.accepting ? "正在接受领取（只受全部暂停控制）" : "暂不派发（全局已暂停）") : row.paused ? "本项目已暂停派发" : row.accepting ? "正在接受领取" : "暂不派发（全局已暂停）"}</small></div>
     <span><b>{row.waiting}</b> 个 Task 等待领取</span>
     <span>{oldest ? <TaskLink taskId={oldest.taskId} onNavigate={onNavigate}>最早等待：Task #{oldest.taskId}</TaskLink> : "没有等待中的 Task"}</span>
-    <button type="button" disabled={busy} onClick={() => onPause(row)}>{row.paused ? "恢复本项目派发" : "暂停本项目派发"}</button>
+    {row.project !== null
+      ? <button type="button" disabled={busy} onClick={() => onPause(row)}>{row.paused ? "恢复本项目派发" : "暂停本项目派发"}</button>
+      : <span>没有项目的 Task 只能用“暂停全部派发”控制</span>}
   </article>;
 }
 
@@ -84,7 +86,7 @@ export function DispatchSurface({ project, identity, navigation, onNavigate }: {
       {page.machines?.length ? <p className="oc-dispatch-autopilot">自动驾驶：{page.machines.filter((row) => row.online).length} 台机器在线 · <a href="/cockpit?v=agent&agent_view=autopilot" onClick={(event) => { event.preventDefault(); onNavigate("/cockpit?v=agent&agent_view=autopilot"); }}>管理机器 →</a></p> : null}
       <section className="oc-dispatch-group" aria-labelledby="dispatch-projects-title">
         <header><span>PROJECTS</span><h2 id="dispatch-projects-title">各项目</h2><small>{page.projects.length} 个项目</small></header>
-        {page.projects.length ? <div className="oc-dispatch-projects">{page.projects.map((row) => <ProjectRow key={row.project} row={row} busy={pause.isPending} onNavigate={onNavigate} onPause={(item) => pause.mutate({ paused: !item.paused, project: item.project })} />)}</div>
+        {page.projects.length ? <div className="oc-dispatch-projects">{page.projects.map((row) => <ProjectRow key={row.project ?? "none"} row={row} busy={pause.isPending} onNavigate={onNavigate} onPause={(item) => { if (item.project) pause.mutate({ paused: !item.paused, project: item.project }); }} />)}</div>
           : <p>还没有可以派发的项目。</p>}
       </section>
     </main>}

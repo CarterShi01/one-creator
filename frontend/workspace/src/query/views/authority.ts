@@ -38,18 +38,11 @@ export function projectResourceReadRequest(
 ): { ref: string } | { error: string } {
   if (!SLUG.test(project)) return { error: "not_found" };
   const ref = (url.searchParams.get("ref") ?? "").trim();
+  // Task context left the Project tree (`work://task/{id}/context`, ADR 0156); only
+  // `project://<slug>/context/` refs are Project Resources.
   const contextPrefix = `project://${project}/context/`;
-  const taskPrefix = `project://${project}/work/tasks/`;
-  let tail = "";
-  if (ref.startsWith(contextPrefix)) {
-    tail = ref.slice(contextPrefix.length);
-  } else if (ref.startsWith(taskPrefix)) {
-    const task = /^(\d+)\/context\/(.+)$/.exec(ref.slice(taskPrefix.length));
-    if (!task || /^0+$/.test(task[1]!)) return { error: "not_found" };
-    tail = task[2]!;
-  } else {
-    return { error: "not_found" };
-  }
+  if (!ref.startsWith(contextPrefix)) return { error: "not_found" };
+  const tail = ref.slice(contextPrefix.length);
   if (!tail || ref.length > 4096 || /%(?:2f|5c)/i.test(tail)) {
     return { error: "not_found" };
   }

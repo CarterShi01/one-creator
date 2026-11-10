@@ -109,3 +109,11 @@ test("helpers keep local paths and sizes readable", () => {
   assert.equal(sizeLabel(2048), "2.0 KB");
   assert.equal(bytesToBase64(new Uint8Array([0x50, 0x4b, 0x03, 0x04])), "UEsDBA==");
 });
+
+test("a space file carries its bare etag and truncation flag", async () => {
+  const { normalizeSpaceFile } = await import("../../src/query/views/space-files.ts");
+  const file = normalizeSpaceFile({ path: "projects/demo/notes/a.md", area: "projects", editable: true, media_type: "text/markdown", etag: "a".repeat(64), size: 3, truncated: true, text: "abc" }, "projects/demo/notes/a.md");
+  assert.equal(file.etag, "a".repeat(64));
+  assert.equal(file.truncated, true);
+  assert.equal(normalizeSpaceFile({ path: "x" }, "x").truncated, false);
+});

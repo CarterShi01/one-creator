@@ -7,7 +7,7 @@ import { projectResourceReadRequest } from "../../src/query/views/authority.ts";
 
 test("automatic Task normalization fails legacy material state closed", () => {
   const task = normalizeTask({
-    id: "7", ref: "kanban://demo/_work/7", project: "demo", board: "demo/_work",
+    id: "7", ref: "work://task/7", project: "demo",
     title: "Build", status: "ready", execution: { mode: "automatic", hand: null },
   });
   assert.equal(task?.execution.materials_committed, false);
@@ -15,7 +15,7 @@ test("automatic Task normalization fails legacy material state closed", () => {
 
 test("Task record projection retains archived Root Tasks", () => {
   const page = taskRecordPage("demo", { total: 1, tasks: [{
-    id: "9", ref: "kanban://demo/_work/9", project: "demo", board: "demo/_work",
+    id: "9", ref: "work://task/9", project: "demo",
     title: "Released affair", status: "archived", execution: { mode: "manual" },
     dag: { role: "root", root_id: "9", root_ids: ["9"], size: 3 },
   }] });
@@ -24,12 +24,12 @@ test("Task record projection retains archived Root Tasks", () => {
   assert.equal(page.tasks[0]?.project, "demo");
 });
 
-test("Project Resource boundary accepts Task documents but rejects traversal", () => {
-  const accepted = projectResourceReadRequest(new URL(
+test("Project Resource boundary no longer accepts the retired Task context tree and rejects traversal", () => {
+  const retired = projectResourceReadRequest(new URL(
     "https://oc.test/api/projects/demo/resources/read?ref=" + encodeURIComponent(
       "project://demo/work/tasks/9/context/findings.md"),
   ), "demo");
-  assert.equal("ref" in accepted, true);
+  assert.deepEqual(retired, { error: "not_found" });
   const rejected = projectResourceReadRequest(new URL(
     "https://oc.test/api/projects/demo/resources/read?ref=" + encodeURIComponent(
       "project://demo/work/tasks/9/context/../secret.md"),

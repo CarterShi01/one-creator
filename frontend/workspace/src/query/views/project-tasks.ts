@@ -28,7 +28,7 @@ export function normalizeTask(value: unknown): ProjectTask | null {
     id, ref: typeof row.ref === "string" && row.ref ? row.ref : `work://task/${id}`,
     context_ref: typeof row.context_ref === "string" && row.context_ref ? row.context_ref : `work://task/${id}/context`,
     project,
-    board: String(row.board ?? ""), title: String(row.title ?? ""),
+    title: String(row.title ?? ""),
     description: String(row.description ?? ""), status: status as ProjectTask["status"],
     assignee: typeof row.assignee === "string" && row.assignee ? row.assignee : null,
     dependencies: Array.isArray(row.dependencies)
@@ -59,14 +59,15 @@ export function normalizeTask(value: unknown): ProjectTask | null {
   };
 }
 
-export function projectTaskPage(project: string, tasksValue: unknown): ProjectTaskPage {
+/** `GET /v1/work/tasks?project=`: the filter is echoed as a slug, "none" or null (every visible Task). */
+export function projectTaskPage(tasksValue: unknown): ProjectTaskPage {
   const tasksSource = record(tasksValue);
   const tasks = Array.isArray(tasksSource.tasks)
     ? tasksSource.tasks.flatMap((value) => { const task = normalizeTask(value); return task ? [task] : []; })
     : [];
   return {
-    observed_at: new Date().toISOString(), project,
-    board: String(tasksSource.board ?? `${project}/_work`), tasks,
+    project: typeof tasksSource.project === "string" && tasksSource.project ? tasksSource.project : null,
+    count: tasks.length, truncated: tasksSource.truncated === true, tasks,
   };
 }
 
@@ -91,7 +92,7 @@ export function taskBoardColumn(value: unknown): TaskBoardColumnPage {
   };
 }
 
-export function taskRecordPage(project: string, value: unknown): TaskRecordPage {
+export function taskRecordPage(project: string | null, value: unknown): TaskRecordPage {
   const source = record(value);
   const tasks = Array.isArray(source.tasks)
     ? source.tasks.flatMap((item) => { const task = normalizeTask(item); return task ? [task] : []; })
@@ -121,7 +122,6 @@ export function taskDag(value: unknown): TaskDagPage {
   return {
     schema_version: "oc.task-dag/2",
     project: typeof source.project === "string" && source.project ? source.project : null,
-    board: String(source.board ?? ""),
     root_id: String(source.root_id ?? ""), selected_id: String(source.selected_id ?? ""),
     cards, links, truncated: false,
   };

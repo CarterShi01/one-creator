@@ -164,7 +164,7 @@ export async function mockM5Api(page: Page) {
     const status = url.searchParams.get("status") ?? "todo";
     const project = url.searchParams.get("project");
     const query = (url.searchParams.get("query") ?? url.searchParams.get("q") ?? "").toLowerCase();
-    const task = { id: "305", ref: "work://task/305", project: "algorithm_practice", board: "algorithm", title: "DP 状态定义复盘",
+    const task = { id: "305", ref: "work://task/305", project: "algorithm_practice", title: "DP 状态定义复盘",
       description: "对最近三道题记录四段耗时。", status: "blocked", assignee: "researcher", dependencies: ["304"], context_ref: "work://task/305/context", dag: { root_id: "305", root_ids: ["305"], role: "root", size: 3 },
       execution: { mode: "manual", hand: "claude-code" }, revision: "rev-305" };
     const tasks = status === task.status && (!project || project === task.project)
@@ -175,14 +175,14 @@ export async function mockM5Api(page: Page) {
     }) });
   });
   await page.route("**/v1/work/dag?*", (route) => route.fulfill({ contentType: "application/json", body: JSON.stringify({
-    schema_version: "oc.task-dag/2", project: "algorithm_practice", board: "algorithm", root_id: "305", selected_id: "305",
-    cards: [{ id: "303", ref: "work://task/303", project: "algorithm_practice", board: "algorithm", title: "整理三道题的耗时记录",
+    schema_version: "oc.task-dag/2", project: "algorithm_practice", root_id: "305", selected_id: "305",
+    cards: [{ id: "303", ref: "work://task/303", project: "algorithm_practice", title: "整理三道题的耗时记录",
       description: "汇总状态定义、转移、实现和调试耗时。", status: "done", assignee: "researcher", dependencies: [], dag: { root_id: "305", root_ids: ["305"], role: "task", size: 3 },
       execution: { mode: "automatic", hand: "claude-code", materials_committed: true }, revision: "rev-303" },
-      { id: "304", ref: "work://task/304", project: "algorithm_practice", board: "algorithm", title: "比较状态定义瓶颈",
+      { id: "304", ref: "work://task/304", project: "algorithm_practice", title: "比较状态定义瓶颈",
       description: "比较记录并形成可复用判断。", status: "running", assignee: "researcher", dependencies: ["303"], dag: { root_id: "305", root_ids: ["305"], role: "task", size: 3 },
       execution: { mode: "automatic", hand: "claude-code", materials_committed: true }, revision: "rev-304" },
-      { id: "305", ref: "work://task/305", project: "algorithm_practice", board: "algorithm", title: "DP 状态定义复盘",
+      { id: "305", ref: "work://task/305", project: "algorithm_practice", title: "DP 状态定义复盘",
       description: "对最近三道题记录四段耗时。", status: "blocked", assignee: "researcher", dependencies: ["304"], context_ref: "work://task/305/context", dag: { root_id: "305", root_ids: ["305"], role: "root", size: 3 },
       execution: { mode: "manual", hand: "claude-code" }, revision: "rev-305" }], links: [{ parent: "303", child: "304" }, { parent: "304", child: "305" }], truncated: false,
   }) }));
@@ -217,13 +217,13 @@ export async function mockM5Api(page: Page) {
     ref: "project-intent://algorithm_practice/A-00000000A002", body: "记录状态选择、转移推导、实现和调试四段耗时。",
   }) }));
   await page.route("**/v1/work/tasks?*", (route) => route.fulfill({ contentType: "application/json", body: JSON.stringify({
-    observed_at: "2026-09-01T20:11:00+08:00", project: "algorithm_practice", board: "algorithm",
-    tasks: [{ id: "305", ref: "work://task/305", project: "algorithm_practice", board: "algorithm", title: "DP 状态定义复盘",
+    observed_at: "2026-09-01T20:11:00+08:00", project: "algorithm_practice",
+    tasks: [{ id: "305", ref: "work://task/305", project: "algorithm_practice", title: "DP 状态定义复盘",
       description: "对最近三道题记录四段耗时。", status: "blocked", assignee: "researcher", dependencies: ["304"], context_ref: "work://task/305/context", dag: { root_id: "305", root_ids: ["305"], role: "root", size: 3 },
       execution: { mode: "manual", hand: "claude-code" }, revision: "rev-305" }],
   }) }));
   await page.route("**/v1/work/task?*", (route) => route.fulfill({ contentType: "application/json", body: JSON.stringify({
-    id: "305", ref: "work://task/305", project: "algorithm_practice", board: "algorithm", title: "DP 状态定义复盘",
+    id: "305", ref: "work://task/305", project: "algorithm_practice", title: "DP 状态定义复盘",
     description: "对最近三道题记录四段耗时。", status: "blocked", assignee: "researcher", dependencies: ["304"],
     context_ref: "work://task/305/context", dag: { root_id: "305", root_ids: ["305"], role: "root", size: 3 },
     execution: { mode: "manual", hand: "claude-code" }, revision: "rev-305",

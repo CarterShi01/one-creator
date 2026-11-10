@@ -778,7 +778,7 @@ test("M9 Task detail shows the lease, answers the open question and keeps its ti
   await question.getByRole("button", { name: "发送回答" }).click();
   await expect(lease.locator("header strong")).toHaveText("进行中");
   await expect(lease.getByRole("form", { name: "回答 Agent 的问题" })).toHaveCount(0);
-  expect(answers).toEqual([{ project: "algorithm_practice", task_id: "305", answer: "编辑距离", question_id: "q-305" }]);
+  expect(answers).toEqual([{ task_id: "305", answer: "编辑距离", question_id: "q-305" }]);
   await expect(lease.getByText(/进展时间线/)).toBeVisible();
   await expect(lease.locator(".oc-m5-lease-timeline li")).toHaveCount(4);
   await lease.getByText(/之前的领取/).click();
@@ -808,10 +808,10 @@ test("M9 Task detail steers, pauses and stops the holder with confirmation", asy
   await confirm.getByRole("button", { name: "确认停止" }).click();
   await expect(lease).toContainText("尚未被任何 Agent 领取");
   expect(controls).toEqual([
-    { project: "algorithm_practice", task_id: "305", action: "steer", note: "先做编辑距离", expected_control_revision: 1 },
-    { project: "algorithm_practice", task_id: "305", action: "pause", expected_control_revision: 2 },
-    { project: "algorithm_practice", task_id: "305", action: "resume", expected_control_revision: 3 },
-    { project: "algorithm_practice", task_id: "305", action: "stop", expected_control_revision: 4 },
+    { task_id: "305", action: "steer", note: "先做编辑距离", expected_control_revision: 1 },
+    { task_id: "305", action: "pause", expected_control_revision: 2 },
+    { task_id: "305", action: "resume", expected_control_revision: 3 },
+    { task_id: "305", action: "stop", expected_control_revision: 4 },
   ]);
 });
 
@@ -865,7 +865,7 @@ test("M9 Agent connection selection survives refresh and Back", async ({ page })
   await expect(page.getByRole("heading", { level: 2, name: "Claude Code · Singapore 2" })).toBeVisible();
 });
 
-test("M5 completes the Project materials and execution reading journey", async ({ page }) => {
+test("M5 completes the Project materials reading journey and continues into its Work", async ({ page }) => {
   test.slow();
   await page.goto("/cockpit?v=projects");
   const learning = page.getByRole("treeitem", { name: /学习.*learning/ });
@@ -889,7 +889,9 @@ test("M5 completes the Project materials and execution reading journey", async (
   await page.getByRole("button", { name: /^文件 memory\.md/ }).click();
   await expect(page.getByText("三次卡顿都发生在状态定义阶段。")).toBeVisible();
 
-  await page.getByRole("navigation", { name: "项目页面" }).getByRole("link", { name: "工作" }).click();
+  await page.getByRole("navigation", { name: "项目页面" }).getByRole("link", { name: "概况" }).click();
+  await page.getByRole("link", { name: "在工作中查看 →" }).click();
+  await expect(page).toHaveURL(/\/cockpit\?v=work&project=algorithm_practice$/);
   await page.getByRole("button", { name: /DP 状态定义复盘/ }).click();
   await expect(page.locator(".oc-m5-lease")).toHaveCount(0);
   await page.getByRole("button", { name: "进入依赖图 · 3 个 Task →" }).click();
@@ -999,7 +1001,7 @@ test("M4 admission gate distinguishes logged-out from connection failure", async
   await page.goto("/cockpit?v=projects");
   await expect(page.getByRole("alert")).toHaveText("你已取消登录；没有任何内容发生变化。");
   await expect(page.getByRole("link", { name: "继续登录" })).toHaveAttribute(
-    "href", "/v1/auth/start?return_to=%2Fcockpit%3Fv%3Dmap%26kind%3Dprojects",
+    "href", "/v1/auth/start?return_to=%2Fcockpit%3Fv%3Dprojects",
   );
   await expect(page.getByLabel("账号 ID")).toHaveCount(0);
   await expect(page.getByLabel("密码")).toHaveCount(0);

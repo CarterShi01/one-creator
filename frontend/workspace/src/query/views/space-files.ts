@@ -35,8 +35,11 @@ export interface SpaceFile {
   readonly area: SpaceArea;
   readonly editable: boolean;
   readonly media_type: string;
+  /** Bare SHA-256 hex, the same form `/v1/project-resources/write` expects as `expected_etag`. */
   readonly etag: string;
   readonly size: number;
+  /** The body was cut to the read budget; a truncated text is never offered for editing. */
+  readonly truncated: boolean;
   readonly text?: string;
   readonly content_base64?: string;
 }
@@ -217,6 +220,7 @@ export function normalizeSpaceFile(value: unknown, requested: string): SpaceFile
     media_type: text(row.media_type, "application/octet-stream"),
     etag: text(row.etag),
     size: nullableNumber(row.size) ?? 0,
+    truncated: row.truncated === true,
     ...(typeof row.text === "string" ? { text: row.text } : {}),
     ...(typeof row.content_base64 === "string" ? { content_base64: row.content_base64 } : {}),
   };

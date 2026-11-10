@@ -215,10 +215,6 @@ function migrateAliases(params: Partial<Record<RouteParam, string>>): void {
     } else if (params.project && params.doc) {
       params.obj = `project:${params.project}`;
       params.ptab = "content";
-      params.doc = params.doc.replace(
-        `memory://project/${params.project}/tasks/`,
-        `project://${params.project}/work/tasks/`,
-      );
       delete params.task;
       delete params.root;
       delete params.project;

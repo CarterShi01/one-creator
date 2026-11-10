@@ -212,11 +212,13 @@ test("object tabs, Task DAG, history and refresh retain desktop presentation and
   await page.getByRole("button", { name: /^文件 memory\.md/ }).click();
   await expect(page.getByText("三次卡顿都发生在状态定义阶段。")).toBeVisible();
   await expect(page).toHaveURL(/\/cockpit/);
-  await tabs.getByRole("link", { name: "工作", exact: true }).click();
+  await tabs.getByRole("link", { name: "概况", exact: true }).click();
+  await page.getByRole("link", { name: "在工作中查看 →" }).click();
+  await expect(page).toHaveURL(/v=work&project=algorithm_practice/);
   await page.getByRole("button", { name: /任务 #305.*DP 状态定义复盘/ }).click();
-  await page.getByRole("button", { name: "进入执行 DAG · 3 个 Task →" }).click();
+  await page.getByRole("button", { name: "进入依赖图 · 3 个 Task →" }).click();
   await expect(page.locator('.oc-m5-dag-frame[data-state="ready"]')).toBeVisible();
-  await expect(page).toHaveURL(/work_view=dag&task=305(?:&sel=305)?/);
+  await expect(page).toHaveURL(/work_view=dag&project=algorithm_practice&task=305(?:&sel=305)?/);
   await screenshot(page, "1440-project-dag");
   await page.reload();
   await expect(page.locator('.oc-m5-dag-frame[data-state="ready"]')).toBeVisible();
@@ -225,7 +227,7 @@ test("object tabs, Task DAG, history and refresh retain desktop presentation and
   await navigation.getByRole("link", { name: "Agent", exact: true }).click();
   await expect(page.getByRole("heading", { name: "运行", exact: true, level: 1 })).toBeVisible();
   await page.goBack();
-  await expect(page).toHaveURL(/work_view=dag&task=305(?:&sel=305)?/);
+  await expect(page).toHaveURL(/work_view=dag&project=algorithm_practice&task=305(?:&sel=305)?/);
   await page.goForward();
   await expect(page).toHaveURL(/v=agent/);
   await page.reload();
@@ -244,7 +246,9 @@ test("900px selected DAG and long CJK object/account labels stay within the desk
   } }));
   await page.goto(desktop("/cockpit?v=work&work_view=dag&project=algorithm_practice&task=305"));
   await expect(page.locator('.oc-m5-dag-frame[data-state="ready"]')).toBeVisible();
-  await expect(page.getByRole("heading", { level: 1, name: project.title })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "依赖图" })).toBeVisible();
+  await expect(page.getByLabel("项目")).toHaveValue("algorithm_practice");
+  await expect(page.getByLabel("项目").locator("option:checked")).toHaveText(project.title);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
   await screenshot(page, "900-project-dag-long-labels");
   const trigger = page.getByRole("button", { name: "long-context-owner@example.com account menu" });
@@ -382,7 +386,7 @@ test("offline and an empty dispatch remain explicit and never masquerade as avai
   await mockDispatchApi(page, { ...structuredClone(m9DispatchFixture), held: [], agents: [] });
   await page.goto(desktop("/cockpit?v=agent&agent_view=connections"));
   await expect(page.getByRole("heading", { name: "尚未接入 Agent" })).toBeVisible();
-  await page.goto(desktop("/cockpit?v=agent"));
+  await page.goto(desktop("/cockpit?v=work&work_view=dispatch"));
   await expect(page.getByText("现在没有 Agent 持有 Task。", { exact: false })).toBeVisible();
   await context.setOffline(true);
   await expect(page.locator(".oc-desktop-workspace__offline")).toContainText("当前离线");

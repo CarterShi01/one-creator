@@ -5,7 +5,7 @@ import { F4HierarchyBrowser } from "@/floorplans";
 import { getPlatformBridge } from "@/platform/runtime";
 import {
   bytesToBase64, instantLabel, localSpacePath, projectResourceTarget, queryKeys, sizeLabel, spaceApi, spaceArea,
-  spaceFileEditable, spaceFilesApi, spaceFilesQueries, spaceParent, spaceQueries,
+  spaceFileEditable, spaceFilesApi, spaceFilesQueries, spaceParent,
   type SpaceEntry, type SpaceFile, type SpaceHistoryEntry, type SpaceImportPreview, type SpaceImportReceipt,
 } from "@/query";
 import { AccessibleTree, EvidenceFooter, HistoryTimeline, IdentityBand, LineDiffView, MarkdownView, isMarkdownPath, type AccessibleTreeRow } from "@/ui";
@@ -97,14 +97,13 @@ function FolderListing({ entries, onNavigate }: { readonly entries: readonly Spa
 
 function FileContent({ file, onSaved }: { readonly file: SpaceFile; readonly onSaved: () => Promise<void> }) {
   const target = projectResourceTarget(file.path);
-  const editable = spaceFileEditable(file.path, file.editable) && typeof file.text === "string";
+  const editable = spaceFileEditable(file.path, file.editable) && typeof file.text === "string" && !file.truncated;
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(file.text ?? "");
   useEffect(() => { setEditing(false); setDraft(file.text ?? ""); }, [file.path, file.etag, file.text]);
-  // The project-resources chain owns the etag used for its optimistic write check.
-  const current = useQuery({ ...spaceQueries.resourceBody(target?.project ?? "", target?.ref ?? ""), enabled: editing && Boolean(target) });
+  // The space file etag is the same bare SHA-256 the project-resources write checks.
   const save = useMutation({
-    mutationFn: () => spaceApi.writeResource(target!.project, target!.ref, draft, current.data?.etag),
+    mutationFn: () => spaceApi.writeResource(target!.project, target!.ref, draft, file.etag || undefined),
     onSuccess: async () => { setEditing(false); await onSaved(); },
   });
   const markdown = isMarkdownPath(file.path, file.media_type);
@@ -115,12 +114,12 @@ function FileContent({ file, onSaved }: { readonly file: SpaceFile; readonly onS
       {hint ? <p className="oc-files-lock" data-locked="true"><span aria-hidden>⊘</span>只读 · {hint}</p> : null}
       {editable && !editing ? <button type="button" onClick={() => setEditing(true)}>编辑</button> : null}
     </header>
-    {!editable && !hint && spaceArea(file.path) === "projects" ? <p className="oc-files-hint">这个文件不在项目资料（notes/、resources/）中，在这里只读。</p> : null}
+    {file.truncated ? <p className="oc-files-hint">内容已按读取预算截断，不能在这里编辑。</p> : null}
+    {!editable && !hint && !file.truncated && spaceArea(file.path) === "projects" ? <p className="oc-files-hint">这个文件不在项目资料（notes/、resources/）中，在这里只读。</p> : null}
     {editing ? <form className="oc-files-editor" onSubmit={(event) => { event.preventDefault(); save.mutate(); }}>
       <label><span>编辑 {file.path}</span><textarea rows={22} value={draft} onChange={(event) => setDraft(event.target.value)} /></label>
-      {current.isError ? <p role="alert">{textError(current.error)}</p> : null}
       {save.isError ? <p role="alert">{textError(save.error)}</p> : null}
-      <div><button type="submit" disabled={save.isPending || current.isPending || draft === file.text}>{save.isPending ? "正在保存…" : "保存"}</button>
+      <div><button type="submit" disabled={save.isPending || draft === file.text}>{save.isPending ? "正在保存…" : "保存"}</button>
         <button type="button" onClick={() => { setEditing(false); setDraft(file.text ?? ""); }}>取消</button></div>
     </form>
       : typeof file.text !== "string" ? <p className="oc-files-empty">二进制文件（{sizeLabel(file.size)}），不在这里预览。</p>
@@ -314,7 +313,7 @@ export function FilesSurface({ route, onNavigate }: { readonly route: RouteSnaps
 
   return <>
     <F4HierarchyBrowser label="系统 · 文件" state={listing.isError || file.isError ? "partial" : "normal"}
-      route={{ canonicalHref: filesHref(path), restorationKey: "files-title" }} onNavigate={onNavigate}
+      route={{ canonicalHref: filesHref(path), restorationKey: "files-title", secondarySelectionActive: Boolean(path) }} onNavigate={onNavigate}
       identity={<IdentityBand eyebrow="System · Space" title="文件" meta={<span>空间就是一个普通文件夹：projects/ 可编辑，team/ 与 work/ 只读。</span>} />}
       toolbar={<div className="oc-files-toolbar">
         <Breadcrumb path={path} localPath={localPath} onNavigate={onNavigate} />
@@ -330,6 +329,7 @@ export function FilesSurface({ route, onNavigate }: { readonly route: RouteSnaps
         {openFolder.isError ? <p role="alert">{textError(openFolder.error)}</p> : null}
         {notice ? <p role="status">{notice}</p> : null}
       </div>}
+      // On a phone the tree is the index; choosing a path swaps to its listing or content (breadcrumb returns).
       secondary={<section className="oc-files-tree" aria-label="空间目录">
         <AccessibleTree label="空间目录树" rows={rows}
           onSelect={(id) => { if (!id.startsWith("loading:") && !id.startsWith("error:")) onNavigate(filesHref(id)); }}
