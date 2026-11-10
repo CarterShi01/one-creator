@@ -44,7 +44,6 @@ async def check() -> None:
             "OC_RUNTIME_PROFILE": "personal",
             "OC_ACCOUNT_SESSION_SECRET": "lease-composition-session-secret-32b",
             "OC_MESSAGE_RECIPIENT_REF": "principal://alice",
-            "OC_WORK_PULL_DISPATCH": "1",
         }
         with patch.dict(os.environ, environment, clear=False), bind(store):
             from oc_app.bootstrap.services import ApplicationServices
@@ -53,7 +52,6 @@ async def check() -> None:
                 goal_db_path=path, storage_root=directory, principal="alice", founder=True,
             )
             leases, work = services.work_lease_api, services.work_api
-            assert leases.settings.pull_dispatch is True
 
             compiled = compile_parts(name="lease-composition", roots=(WorkRole,), channels=services)
             api = SystemAPI(compiled.disclosure)

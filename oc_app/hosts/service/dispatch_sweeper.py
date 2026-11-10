@@ -23,12 +23,10 @@ def sweep_interval_seconds(settings: Any) -> int:
 
 
 def start_dispatch_sweeper(lease_api: Any, *, interval: float | None = None,
-                           stop: threading.Event | None = None) -> threading.Thread | None:
-    """Start the sweeper when Agents are being handed work; otherwise do nothing."""
+                           stop: threading.Event | None = None) -> threading.Thread:
+    """Start the background sweeper for one serving process."""
 
     settings = lease_api.settings
-    if not settings.pull_dispatch:
-        return None
     period = float(interval) if interval is not None else float(sweep_interval_seconds(settings))
     stopped = stop or threading.Event()
 

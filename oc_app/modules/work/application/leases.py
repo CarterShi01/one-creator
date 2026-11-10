@@ -114,8 +114,6 @@ class WorkLeaseApplication:
     attention: LeaseAttention | None = None
     #: Other ids the same Agent kind answers to, from the adapter catalog.
     agent_aliases: Callable[[str], frozenset[str]] | None = None
-    #: Whether a project currently accepts automatic dispatch; ``None`` = always.
-    project_open: Callable[[str], bool] | None = None
     project_slugs: Callable[[], tuple[str, ...]] | None = None
     audit: Callable[[dict], object] | None = None
 
@@ -128,9 +126,7 @@ class WorkLeaseApplication:
     def _accepting(self, project: str) -> bool:
         """Whether automatic Tasks of *project* are handed out to Agents now."""
 
-        return self.settings.pull_dispatch and (
-            self.project_open is None or bool(self.project_open(project))
-        )
+        return self._paused(project) is None
 
     def _holder(self, agent: object) -> dict:
         selected = agent_id(agent)
@@ -233,8 +229,7 @@ class WorkLeaseApplication:
         """
 
         try:
-            rows = (self._claimable(project)
-                    if self._accepting(project) and not self._paused(project) else [])
+            rows = self._claimable(project) if self._accepting(project) else []
             offers, dropped = self.repository.sync_offers(
                 project, [str(task["id"]) for task in rows], at=now,
             )
@@ -431,7 +426,8 @@ class WorkLeaseApplication:
         return closed
 
     def _touch_presence(self, holder: dict, *, now: str, level: object = None,
-                        heartbeat_minutes: object = None, detail: object = None) -> dict:
+                        heartbeat_minutes: object = None, detail: object = None,
+                        projects: tuple[str, ...] | None = None) -> dict:
         current = self.repository.presence(holder["key"]) or {
             "agent_key": holder["key"], "principal": holder["principal"],
             "client_id": holder["client_id"], "agent": holder["agent"],
@@ -445,6 +441,8 @@ class WorkLeaseApplication:
             updated["heartbeat_minutes"] = max(0, min(int(heartbeat_minutes), 7 * 24 * 60))
         if detail is not None:
             updated["wake_detail"] = clean_text(detail, 200)
+        if projects is not None:
+            updated["projects"] = list(projects)
         sent = updated.get("probe_sent_at")
         if sent and not updated.get("probe_answered_at"):
             updated["probe_answered_at"] = now
@@ -453,14 +451,25 @@ class WorkLeaseApplication:
 
     # ------------------------------------------------------- Agent-facing
     def register_agent(self, agent: str, wake: str = "human", *,
-                       heartbeat_minutes: int | None = None, detail: str = "") -> dict:
-        """Declare how this Agent learns of waiting work and start a reachability probe."""
+                       heartbeat_minutes: int | None = None, detail: str = "",
+                       projects: list[str] | None = None) -> dict:
+        """Declare how this Agent learns of waiting work and start a reachability probe.
+
+        ``projects`` names the Projects this Agent works on, usually those whose
+        directories are bound on its machine; ``next-task`` then offers only their
+        Tasks. Without it the Agent is offered every Project it may write to.
+        """
 
         holder = self._holder(agent)
         now = self._now()
+        served = None
+        if projects is not None:
+            if not isinstance(projects, list) or len(projects) > 64:
+                raise ValueError("projects must be a list of at most 64 Project slugs")
+            served = tuple(sorted({self._require_project_write(str(item)) for item in projects}))
         presence = self._touch_presence(
             holder, now=now, level=wake, heartbeat_minutes=heartbeat_minutes or 0,
-            detail=detail,
+            detail=detail, projects=served,
         )
         presence = self.repository.save_presence({
             **presence, "probe_sent_at": now, "probe_answered_at": None,
@@ -481,10 +490,9 @@ class WorkLeaseApplication:
         holder = self._holder(agent)
         now = self._now()
         self._expire_due(now=now)
-        self._touch_presence(holder, now=now, level=wake, heartbeat_minutes=heartbeat_minutes)
+        presence = self._touch_presence(holder, now=now, level=wake,
+                                        heartbeat_minutes=heartbeat_minutes)
         retry = self.settings.report_every_seconds
-        if not self.settings.pull_dispatch:
-            return {"ok": True, "work": None, "reason": "disabled", "retry_after_seconds": retry}
         if self.repository.control(TENANT_SCOPE)["paused"]:
             return {"ok": True, "work": None, "reason": "paused", "retry_after_seconds": retry}
         held = self.repository.open_for_holder(holder["key"])
@@ -496,9 +504,13 @@ class WorkLeaseApplication:
         aliases = (self.agent_aliases(holder["agent"]) if self.agent_aliases is not None
                    else frozenset())
         skipped: list[dict] = []
-        candidates = self._candidate_projects(project)
+        served = presence.get("projects")
+        if not project and served:
+            candidates = tuple(slug for slug in served if self._can_write(slug))
+        else:
+            candidates = self._candidate_projects(project)
         for slug in candidates:
-            if self._paused(slug) or not self._accepting(slug):
+            if not self._accepting(slug):
                 continue
             for task in self._claimable(slug):
                 if not hand_matches((task.get("execution") or {}).get("hand"),
@@ -910,6 +922,7 @@ class WorkLeaseApplication:
         return {
             "agent_key": presence["agent_key"], "agent": presence["agent"],
             "label": presence.get("label"), "wake_detail": presence.get("wake_detail") or "",
+            "projects": list(presence.get("projects") or ()),
             **reachability(presence, now=now),
         }
 
@@ -939,7 +952,6 @@ class WorkLeaseApplication:
             "agents": [self._agent_view(row, now=now)
                        for row in self.repository.presences(str(actor.principal_id))],
             "settings": {
-                "pull_dispatch": self.settings.pull_dispatch,
                 "lease_seconds": self.settings.ttl_seconds,
                 "report_every_seconds": self.settings.report_every_seconds,
                 "unclaimed_after_seconds": self.settings.unclaimed_seconds,

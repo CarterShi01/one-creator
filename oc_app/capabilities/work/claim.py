@@ -15,9 +15,11 @@ class RegisterAgent(Tool):
         )
 
     async def invoke(self, agent: str, wake: str = "human",
-                     heartbeat_minutes: int | None = None, detail: str = "") -> dict:
+                     heartbeat_minutes: int | None = None, detail: str = "",
+                     projects: list[str] | None = None) -> dict:
         return services(self).work_lease_api.register_agent(
             agent, wake, heartbeat_minutes=heartbeat_minutes, detail=detail,
+            projects=projects,
         )
 
 

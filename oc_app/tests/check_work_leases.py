@@ -155,15 +155,12 @@ def check() -> None:
             )})(),
         )
         repository = ObjectDbLeaseRepository(factory=runtime.relational)
-        open_projects = {"demo": True}
         leases = WorkLeaseApplication(
             work, repository, actor=identity.actor, clock=clock,
             credential=identity.credential,
-            settings=LeaseSettings(ttl_seconds=600, max_expiries=3, unclaimed_seconds=1800,
-                                   pull_dispatch=True),
+            settings=LeaseSettings(ttl_seconds=600, max_expiries=3, unclaimed_seconds=1800),
             attention=attention,
             agent_aliases=lambda agent: frozenset({"pi"}) if agent == "pi-coding" else frozenset(),
-            project_open=lambda slug: open_projects.get(slug, True),
             project_slugs=lambda: ("demo",),
         )
 
@@ -344,9 +341,6 @@ def check() -> None:
             raise AssertionError("a non-owner resumed dispatch everywhere")
         identity.use("alice", "oc-hand-laptop")
         leases.set_dispatch_pause(False)
-        open_projects["demo"] = False
-        assert leases.next_task("pi")["work"] is None
-        open_projects["demo"] = True
 
         # A Task nobody claims raises attention once it has waited long enough.
         assert leases.sweep()["unclaimed"] == 0
@@ -372,18 +366,18 @@ def check() -> None:
         pinged = leases.ping_agent(agents["workbuddy"]["agent_key"])
         assert pinged["agent"]["probe_pending"] is True
 
-        # Until a deployment opts in, automatic Tasks are not handed out and no
-        # attention is raised; claiming a named Task still works.
-        dormant = WorkLeaseApplication(
-            work, repository, actor=identity.actor, clock=clock,
-            credential=identity.credential, settings=LeaseSettings(), attention=attention,
-            project_slugs=lambda: ("demo",),
-        )
-        before = len(attention.calls)
-        assert dormant.next_task("pi")["reason"] == "disabled"
-        assert dormant.sweep()["unclaimed"] == 0
-        assert dormant.dispatch_status()["projects"][0]["accepting"] is False
-        assert all(call[0].startswith("resolve_") for call in attention.calls[before:])
+        # An Agent that declares the Projects it serves is offered only their Tasks.
+        identity.use("alice", "oc-hand-studio")
+        declared = leases.register_agent("codex", "heartbeat", heartbeat_minutes=60,
+                                         projects=["demo"])
+        assert declared["agent"]["projects"] == ["demo"]
+        try:
+            leases.register_agent("codex", projects="demo")
+        except ValueError:
+            pass
+        else:
+            raise AssertionError("a project list was accepted as a string")
+        identity.use("alice", "oc-hand-laptop")
 
         # A manual Task can be claimed by name and completes under the same gate.
         identity.use("alice", "oc-hand-laptop")
@@ -470,8 +464,7 @@ def check_recovery_and_boundaries() -> None:
                   authorize_lease_project=guarded_project),
             Proxy(repository, save=flaky_save),
             actor=identity.actor, clock=clock, credential=identity.credential,
-            settings=LeaseSettings(ttl_seconds=600, max_expiries=2, unclaimed_seconds=1800,
-                                   pull_dispatch=True),
+            settings=LeaseSettings(ttl_seconds=600, max_expiries=2, unclaimed_seconds=1800),
             attention=attention, project_slugs=lambda: ("demo",),
         )
         task = _automatic(work, "Recover")
@@ -600,10 +593,8 @@ def check_sweeper() -> None:
         swept.set()
         return {"ok": True}
 
-    dormant = SimpleNamespace(settings=LeaseSettings(), sweep_unattended=sweep)
-    assert start_dispatch_sweeper(dormant) is None
     stop = threading.Event()
-    active = SimpleNamespace(settings=LeaseSettings(pull_dispatch=True), sweep_unattended=sweep)
+    active = SimpleNamespace(settings=LeaseSettings(), sweep_unattended=sweep)
     thread = start_dispatch_sweeper(active, interval=0.01, stop=stop)
     try:
         assert swept.wait(5), "the sweeper never ran a second round"

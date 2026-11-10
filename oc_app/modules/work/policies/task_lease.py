@@ -64,10 +64,6 @@ class LeaseSettings:
     max_expiries: int = 3
     unclaimed_seconds: int = 1800
     per_agent: int = 1
-    #: Whether automatic Tasks are handed to Agents that ask. While the earlier
-    #: dispatcher still runs this stays off, so nothing changes until a
-    #: deployment opts in; a named ``claim-task`` works either way.
-    pull_dispatch: bool = False
 
     @property
     def report_every_seconds(self) -> int:
@@ -90,8 +86,6 @@ class LeaseSettings:
             max_expiries=bounded("OC_WORK_LEASE_MAX_EXPIRIES", 3, 1, 20),
             unclaimed_seconds=bounded("OC_WORK_UNCLAIMED_ESCALATION_SECONDS", 1800, 60, 7 * 24 * 3600),
             per_agent=bounded("OC_WORK_LEASE_PER_AGENT", 1, 1, 16),
-            pull_dispatch=str(source.get("OC_WORK_PULL_DISPATCH") or "").strip().lower()
-            in {"1", "true", "yes", "on"},
         )
 
 

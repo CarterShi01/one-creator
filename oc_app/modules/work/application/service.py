@@ -1094,10 +1094,9 @@ class WorkApplication:
         if target not in {"todo", "running", "blocked", "done"}:
             raise ValueError("status must be todo, running, blocked, or done")
         if (target == "done"
-                and (selected.get("execution") or {}).get("mode") == "automatic"
-                and self.actor().principal_id != "automation://prefect"):
+                and (selected.get("execution") or {}).get("mode") == "automatic"):
             raise PermissionError(
-                "automatic Task completion requires the automation evidence check"
+                "an automatic Task is completed by its lease holder through submit-task"
             )
         if target == "done" and self.access_authorize is not None:
             # Completion is an explicit Project approval action.  Tenant-wide
