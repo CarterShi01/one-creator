@@ -974,6 +974,41 @@ class UpgradeBackupTest(_Directory):
         self.assertEqual(calls, ["check", "upgrade"])
         self.assertEqual(len(list((self.root / "backups").glob("pre-update-*.zip"))), 1)
 
+    def test_removed_core_is_migrated_after_one_owned_backup(self) -> None:
+        from deployment.native import control
+        self.initialize()
+        bundle = _bundle(self.base)
+        calls = []
+
+        def command(root, active, arguments, **kwargs):
+            calls.append(arguments)
+            if arguments[-1] == "compatibility":
+                return {"ok": True, "compatible": False, "migratable": True,
+                        "error": "binding_not_found"}
+            return {"ok": True, "upgraded": True}
+
+        with mock.patch.object(control, "_core_command", side_effect=command):
+            control._activate_runtime_graph(self.root, bundle)
+            # A safe retry reuses the release's complete backup; it never
+            # overwrites the rollback point with partially migrated data.
+            control._activate_runtime_graph(self.root, bundle)
+        self.assertEqual([call[-1] for call in calls],
+                         ["compatibility", bundle.release_id,
+                          "compatibility", bundle.release_id])
+        self.assertEqual(len(list((self.root / "backups").glob("pre-update-*.zip"))), 1)
+
+    def test_unknown_graph_damage_is_not_relabelled_as_a_core_migration(self) -> None:
+        from deployment.native import control
+        self.initialize()
+        with mock.patch.object(control, "_core_command", return_value={
+                "ok": True, "compatible": False, "migratable": False,
+                "error": "schema_invalid",
+        }), mock.patch("deployment.native.lifecycle.backup") as backup:
+            with self.assertRaises(control.NativeError) as raised:
+                control._activate_runtime_graph(self.root, _bundle(self.base))
+        self.assertEqual(raised.exception.code, "runtime_graph_incompatible")
+        backup.assert_not_called()
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -87,9 +87,7 @@ def _activate_sql(root: Path, bundle: RuntimeBundle) -> None:
         if checked.get("status") != "ready":
             # An application update brought schema changes: keep a restorable
             # copy of the pre-update data before migrating it.
-            from deployment.native.lifecycle import backup
-            backup(root, archive=root / "backups" / f"pre-update-{bundle.release_id}.zip")
-            _prune_backups(root)
+            _ensure_pre_update_backup(root, bundle)
         _core_command(root, bundle, ["-m", "oc_app.hosts.cli.storage_sql", "upgrade"])
         return
     storage = root / "data" / "oc"
@@ -104,6 +102,47 @@ def _activate_sql(root: Path, bundle: RuntimeBundle) -> None:
         "schema": "contextoctopus.native-sql-activation/1",
         "release_id": bundle.release_id,
     })
+
+
+def _ensure_pre_update_backup(root: Path, bundle: RuntimeBundle) -> Path:
+    """Create at most one whole-Instance rollback point for this release."""
+    archive = root / "backups" / f"pre-update-{bundle.release_id}.zip"
+    if not archive.is_file():
+        from deployment.native.lifecycle import backup
+        backup(root, archive=archive)
+        _prune_backups(root)
+    return archive
+
+
+def _activate_runtime_graph(root: Path, bundle: RuntimeBundle) -> None:
+    """Migrate a durable Runtime graph when this build removed locked core."""
+    checked = _core_command(
+        root, bundle, ["-m", "oc_app.bootstrap.graph_admin", "compatibility"],
+        check=False,
+    )
+    if not checked.get("ok"):
+        raise NativeError("runtime_graph_check_failed",
+                          "OC 无法验证现有的 Team 数据，已保留原数据。")
+    if checked.get("compatible"):
+        return
+    if not checked.get("migratable"):
+        raise NativeError("runtime_graph_incompatible",
+                          "现有的 Team 数据与此版本不兼容，已保留原数据。")
+    _ensure_pre_update_backup(root, bundle)
+    upgraded = _core_command(
+        root, bundle,
+        ["-m", "oc_app.bootstrap.graph_admin", "upgrade-core",
+         "--release-id", bundle.release_id],
+        timeout=900.0, check=False,
+    )
+    if not upgraded.get("ok"):
+        raise NativeError("runtime_graph_migration_failed",
+                          "OC 无法安全迁移现有的 Team 数据，已恢复原数据。")
+
+
+def _prepare_runtime(root: Path, bundle: RuntimeBundle) -> None:
+    _activate_sql(root, bundle)
+    _activate_runtime_graph(root, bundle)
 
 
 def _prune_backups(root: Path, keep: int = 3) -> None:
@@ -211,7 +250,7 @@ def run(root: Path | None = None, *, bundle: RuntimeBundle | None = None) -> int
         placement, specs = _specs(root, bundle)
     while True:
         supervisor = Supervisor(_state_dir(root), _log_dir(root), specs,
-                                prepare=lambda: _activate_sql(root, bundle),
+                                prepare=lambda: _prepare_runtime(root, bundle),
                                 interrupt=request.exists)
         code = supervisor.run()
         if not supervisor.interrupted or supervisor.stop_requested or code != 0:
