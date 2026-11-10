@@ -23,9 +23,14 @@ let output = "";
 try {
   await mkdir(resolve(scratch, "app"), { recursive: true });
   await mkdir(resolve(scratch, "desktop", "assets"), { recursive: true });
+  await mkdir(resolve(scratch, "autopilot"), { recursive: true });
   await writeFile(resolve(scratch, "app", "index.html"), '<meta name="oc-build-revision" content="route-fixture"><h1>Application route fixture</h1>');
   await writeFile(resolve(scratch, "desktop", "index.html"), '<meta name="oc-frontend-surface" content="desktop"><h1>Independent client route fixture</h1>');
   await writeFile(resolve(scratch, "desktop", "assets", "client.js"), 'export const client = "independent";');
+  await writeFile(resolve(scratch, "autopilot", "install.sh"), "#!/bin/sh\nexit 0\n");
+  await writeFile(resolve(scratch, "autopilot", "release.json"), '{"fixture":true}\n');
+  await writeFile(resolve(scratch, "autopilot", "release.json.sig"), Buffer.alloc(64, 1));
+  await writeFile(resolve(scratch, "autopilot", "oc-autopilot-0.1.0.tar.gz"), Buffer.alloc(128, 2));
   await writeFile(resolve(scratch, "oc-device-setup.conf"), "# Not exercised by this public-edge route check.\n");
   const unifiedSource = await readFile(resolve(root, "operations", "contextoctopus.unified.nginx.conf"), "utf8");
   await writeFile(resolve(scratch, "contextoctopus-unified.conf"), unifiedSource.replace(
@@ -76,6 +81,7 @@ http {
     ...mount(scratch, "/workspace", false),
     ...mount(resolve(scratch, "app"), "/var/www/oc-cockpit-next/current"),
     ...mount(resolve(scratch, "desktop"), "/var/www/oc-cockpit-desktop/current"),
+    ...mount(resolve(scratch, "autopilot"), "/var/www/contextoctopus-autopilot/current"),
     ...mount(resolve(root, "dist"), "/var/www/contextoctopus/current"),
     ...mount(resolve(root, "dist"), "/var/www/contextoctopus-staging/current"),
     ...mount(resolve(root, "operations", "oc-cockpit-next-app.conf"), "/etc/nginx/snippets/oc-cockpit-next-app.conf"),
@@ -115,6 +121,23 @@ http {
   assert.equal((await fetch(stagingOrigin + "/server/catalog.json")).status, 404);
   assert.equal((await fetch(stagingOrigin + "/install.sh")).status, 404);
   assert.equal((await fetch(stagingOrigin + "/server/missing.json")).status, 404);
+  const autopilotScript = await fetch(origins[0] + "/autopilot/install.sh", {
+    headers: { "x-oc-preview-test": "deny" },
+  });
+  assert.equal(autopilotScript.status, 200);
+  assert.match(await autopilotScript.text(), /#!\/bin\/sh/);
+  const gatedAutopilot = await fetch(origins[0] + "/autopilot/release.json", {
+    headers: { "x-oc-preview-test": "deny" },
+  });
+  assert.equal(gatedAutopilot.status, 200);
+  assert.match(await gatedAutopilot.text(), /OC \/ private preview/);
+  const autopilotArchive = await fetch(origins[0] + "/autopilot/oc-autopilot-0.1.0.tar.gz", {
+    headers: { Range: "bytes=0-31" },
+  });
+  assert.equal(autopilotArchive.status, 206);
+  assert.equal(autopilotArchive.headers.get("content-range"), "bytes 0-31/128");
+  assert.equal((await autopilotArchive.arrayBuffer()).byteLength, 32);
+  assert.equal((await fetch(origins[0] + "/autopilot/unknown.tar.gz")).status, 404);
   for (const origin of origins) {
     const response = await fetch(origin + "/downloads/catalog.json");
     assert.equal(response.status, 200);

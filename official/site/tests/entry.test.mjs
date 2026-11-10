@@ -105,6 +105,16 @@ test("public and recovery edge configs serve only the exact immutable native fil
     const nginx = await readFile(new URL(`../operations/${filename}`, import.meta.url), "utf8");
     assert.match(nginx, /location = \/downloads\/catalog\.json/);
     assert.match(nginx, /location \^~ \/downloads\/ \{\s*return 404;/);
+    assert.match(nginx, /location = \/autopilot\/install\.sh \{[\s\S]*?auth_request off;[\s\S]*?contextoctopus-autopilot\/current\/install\.sh;/);
+    assert.match(nginx, /location = \/autopilot\/release\.json \{[\s\S]*?contextoctopus-autopilot\/current\/release\.json;/);
+    assert.match(nginx, /location ~ \^\/autopilot\/\(oc-autopilot-/);
+    assert.match(nginx, /location \/autopilot\/ \{ return 404; \}/);
+    if (filename.endsWith("fallback.nginx.conf")) {
+      assert.match(nginx, /location = \/_oc_preview_download_check \{\s*internal;[\s\S]*?\/api\/preview\/session;/);
+      assert.match(nginx, /location = \/server\/catalog\.json \{\s*auth_request \/_oc_preview_download_check;/);
+      assert.match(nginx, /location = \/autopilot\/release\.json \{\s*auth_request \/_oc_preview_download_check;/);
+      assert.match(nginx, /location ~ \^\/autopilot\/[\s\S]*?\{\s*auth_request \/_oc_preview_download_check;/);
+    }
     for (const artifact of release.artifacts) {
       const url = `/downloads/oc/${release.version}/${artifact.filename}`;
       if (!artifact.available) {
@@ -159,6 +169,10 @@ test("the temporary preview gate protects browser routes without blocking native
   assert.match(nginx, /location ~ \^\/api\/instances\/\[A-Za-z0-9\._~-\]\+\/activation\$ \{\s*auth_request off;/);
   assert.match(nginx, /location = \/install\.sh \{[\s\S]*?auth_request off;[\s\S]*?alias \/var\/www\/contextoctopus\/current\/install\.sh;/);
   assert.match(nginx, /location = \/server\/catalog\.json \{[\s\S]*?alias \/var\/www\/contextoctopus\/current\/server\/catalog\.json;/);
+  assert.match(nginx, /location = \/autopilot\/install\.sh \{[\s\S]*?auth_request off;[\s\S]*?contextoctopus-autopilot\/current\/install\.sh;/);
+  assert.match(nginx, /location = \/autopilot\/release\.json \{[\s\S]*?contextoctopus-autopilot\/current\/release\.json;/);
+  assert.match(nginx, /location ~ \^\/autopilot\/\(oc-autopilot-/);
+  assert.match(nginx, /location \/autopilot\/ \{ return 404; \}/);
   assert.match(nginx, /X-Robots-Tag "noindex, nofollow, noarchive"/);
 
   assert.match(compose, /OC_PREVIEW_ACCESS_CODE_SHA256: \$\{OC_PREVIEW_ACCESS_CODE_SHA256:-\}/);

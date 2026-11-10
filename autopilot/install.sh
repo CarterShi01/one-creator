@@ -6,6 +6,9 @@
 #
 # With --oc and --token (the command OC shows under "Add machine"), the
 # machine registers itself with that one-time code and starts its service.
+# During private preview, the official-site code is read silently from the
+# terminal and exchanged for a temporary download cookie. It is separate from
+# the selected OC's single-use machine registration token.
 #
 # Puts everything under ~/.local/share/oc-autopilot and the command at
 # ~/.local/bin/oc-autopilot.  The engine is the slim Omnigent build that comes in
@@ -55,14 +58,71 @@ trap 'rm -rf "$WORK"' EXIT
 
 if [ -z "$FROM" ]; then
   command -v curl >/dev/null 2>&1 || fail "需要 curl"
-  VERSION="$(curl -fsSL "$BASE/LATEST" | tr -d '[:space:]')"
-  [ -n "$VERSION" ] || fail "无法读取最新版本"
-  ARCHIVE="$WORK/oc-autopilot-$VERSION.tar.gz"
+  command -v openssl >/dev/null 2>&1 || fail "需要 OpenSSL 来验证官方发布签名"
+  COOKIE_JAR="$WORK/preview.cookies"
+  if [ -n "${OC_PREVIEW_ACCESS_CODE_FILE:-}" ]; then
+    [ "${OC_PREVIEW_ACCESS_CODE_FILE#/}" != "$OC_PREVIEW_ACCESS_CODE_FILE" ] && \
+      [ -f "$OC_PREVIEW_ACCESS_CODE_FILE" ] && [ ! -L "$OC_PREVIEW_ACCESS_CODE_FILE" ] || \
+      fail "OC_PREVIEW_ACCESS_CODE_FILE 必须是绝对路径的普通文件"
+    IFS= read -r PREVIEW_CODE < "$OC_PREVIEW_ACCESS_CODE_FILE" || true
+  elif [ -r /dev/tty ] && [ -w /dev/tty ]; then
+    printf 'OC 自动驾驶：请输入官网内测码（输入不会显示）：' > /dev/tty
+    stty -echo < /dev/tty 2>/dev/null || true
+    READ_STATUS=0
+    IFS= read -r PREVIEW_CODE < /dev/tty || READ_STATUS=$?
+    stty echo < /dev/tty 2>/dev/null || true
+    printf '\n' > /dev/tty
+    [ "$READ_STATUS" -eq 0 ] || fail "未能读取内测码"
+  else
+    fail "当前内测版需要内测码；请在交互式终端运行，或设置 OC_PREVIEW_ACCESS_CODE_FILE"
+  fi
+  case "$PREVIEW_CODE" in *[!A-Za-z0-9-]*|'') fail "内测码格式不正确" ;; esac
+  [ "${#PREVIEW_CODE}" -ge 20 ] && [ "${#PREVIEW_CODE}" -le 128 ] || fail "内测码格式不正确"
+  printf '{"code":"%s"}' "$PREVIEW_CODE" | curl -fsS --proto '=https' --tlsv1.2 \
+    --max-time 30 --cookie-jar "$COOKIE_JAR" --header 'Content-Type: application/json' \
+    --data-binary @- "${BASE%/autopilot}/api/preview/access" >/dev/null || fail "官网内测码未通过验证"
+  unset PREVIEW_CODE
+  grep -Fq 'oc_preview_access' "$COOKIE_JAR" || fail "官网没有签发下载凭证"
+
+  curl -fsS --proto '=https' --tlsv1.2 --cookie "$COOKIE_JAR" \
+    -o "$WORK/release.json" "$BASE/release.json"
+  curl -fsS --proto '=https' --tlsv1.2 --cookie "$COOKIE_JAR" \
+    -o "$WORK/release.json.sig" "$BASE/release.json.sig"
+  cat > "$WORK/release-public.pem" <<'PUBLIC_KEY'
+-----BEGIN PUBLIC KEY-----
+MCowBQYDK2VwAyEArpO/4qFr05C2WiIrf0uznnhW2jDxe2r2rEqXHGzrZVo=
+-----END PUBLIC KEY-----
+PUBLIC_KEY
+  openssl pkeyutl -verify -pubin -inkey "$WORK/release-public.pem" -rawin \
+    -in "$WORK/release.json" -sigfile "$WORK/release.json.sig" >/dev/null 2>&1 || \
+    fail "官方发布签名校验失败"
+  METADATA="$($PYTHON - "$WORK/release.json" <<'PY'
+import json, re, sys
+value = json.load(open(sys.argv[1], encoding="utf-8"))
+if (not isinstance(value, dict) or set(value) != {"schema", "version", "source_revision", "created_at", "archive", "installer", "engine"}
+        or value.get("schema") != "oc.autopilot-publication/1"
+        or not re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+(?:-[0-9A-Za-z]+(?:\.[0-9A-Za-z]+)*)?", str(value.get("version") or ""))
+        or not re.fullmatch(r"[0-9a-f]{40}", str(value.get("source_revision") or ""))):
+    raise SystemExit("invalid publication")
+row = value.get("archive")
+if (not isinstance(row, dict) or set(row) != {"file", "size", "sha256"}
+        or row.get("file") != f"oc-autopilot-{value['version']}.tar.gz"
+        or not isinstance(row.get("size"), int) or not 0 < row["size"] <= 536870912
+        or not re.fullmatch(r"[0-9a-f]{64}", str(row.get("sha256") or ""))):
+    raise SystemExit("invalid archive")
+print(value["version"]); print(row["file"]); print(row["size"]); print(row["sha256"])
+PY
+)" || fail "官方发布清单格式不正确"
+  VERSION="$(printf '%s\n' "$METADATA" | sed -n '1p')"
+  FILE="$(printf '%s\n' "$METADATA" | sed -n '2p')"
+  SIZE="$(printf '%s\n' "$METADATA" | sed -n '3p')"
+  EXPECTED="$(printf '%s\n' "$METADATA" | sed -n '4p')"
+  ARCHIVE="$WORK/$FILE"
   say "下载 OC 自动驾驶 $VERSION …"
-  curl -fsSL -o "$ARCHIVE" "$BASE/oc-autopilot-$VERSION.tar.gz"
-  curl -fsSL -o "$WORK/SHA256SUMS" "$BASE/SHA256SUMS"
-  EXPECTED="$(grep " oc-autopilot-$VERSION.tar.gz\$" "$WORK/SHA256SUMS" | cut -d' ' -f1)"
-  [ -n "$EXPECTED" ] || fail "SHA256SUMS 里没有这个版本"
+  curl -fS --progress-bar --proto '=https' --tlsv1.2 --max-filesize "$SIZE" \
+    --retry 5 --retry-delay 2 --retry-connrefused --cookie "$COOKIE_JAR" \
+    -o "$ARCHIVE" "$BASE/$FILE" || fail "下载失败；请检查网络或内测资格后重试"
+  [ "$(wc -c < "$ARCHIVE" | tr -d '[:space:]')" = "$SIZE" ] || fail "下载文件大小不正确"
   [ "$(sha256 "$ARCHIVE")" = "$EXPECTED" ] || fail "下载的文件校验不通过"
 else
   ARCHIVE="$FROM"

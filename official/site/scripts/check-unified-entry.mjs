@@ -116,6 +116,12 @@ assert(nginx.includes("location = /install.sh {") && nginx.includes("auth_reques
   && nginx.includes("location = /server/catalog.json {")
   && nginx.includes("alias /var/www/contextoctopus/current/server/catalog.json;"),
 "private-preview Linux acquisition is not wired to the verified site publication");
+assert(nginx.includes("location = /autopilot/install.sh {")
+  && nginx.includes("alias /var/www/contextoctopus-autopilot/current/install.sh;")
+  && nginx.includes("location = /autopilot/release.json {")
+  && nginx.includes("location ^~ /autopilot/.incoming { return 404; }")
+  && nginx.includes("location /autopilot/ { return 404; }"),
+"OC Autopilot official acquisition is not preview-gated and fail-closed");
 assert(nginx.includes("location = /v2 { return 404; }")
   && nginx.includes("location ^~ /v2/ { return 404; }"), "held product package namespace falls through to the website");
 for (const artifact of catalog.artifacts) {
