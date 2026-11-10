@@ -75,7 +75,6 @@ def main():
                 compile((destination / name).read_bytes(), name, "exec")
         for name in ["storage/adapters/filesystem.py", "storage/files.py",
                      "oc_app/bootstrap/owner_import.py", "oc_app/modules/account/adapters/migration.py",
-                     "oc_app/modules/schedule/adapters/migration.py",
                      "oc_app/modules/team/adapters/migration.py", "oc_app/modules/team/adapters/usage_migration.py",
                      "oc_app/modules/project/context_genres.yaml", "hands/adapters/agents.json",
                      "oc_app/runtime/graph-seed.runtime.json",
