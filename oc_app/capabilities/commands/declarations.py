@@ -19,7 +19,7 @@ from .bodies import command as _body
 
 #: name -> (human description, argument hint).  Order is the menu order.
 COMMANDS: "OrderedDict[str, tuple[str, str]]" = OrderedDict([
-    ("do", ("判断一句意图应在当前会话直接完成，还是进入 Project Task 看板并形成依赖图",
+    ("do", ("判断一句意图应在当前会话直接完成，还是形成 Task（可选关联 Project）与依赖图",
             "<一句话>")),
     ("next", ("列出当前真正需要人处理的 blocked/manual Task、HITL 和 team draft",
               "(通常直接回车即可)")),
@@ -33,7 +33,7 @@ COMMANDS: "OrderedDict[str, tuple[str, str]]" = OrderedDict([
                "[可选:回填范围或对象取舍]")),
     ("oc", ("在 Agent 内检查、升级、修复或离开本机 OC Client",
             "[status | upgrade | repair | leave]")),
-    ("work", ("管理 Project 看板上的 Task、依赖 DAG、执行方式和运行引用",
+    ("work", ("管理 Task（可选关联 Project）、依赖 DAG、执行方式和运行引用",
               "[list | new <目标> | graph [task-id] | ready | <task-id>]")),
     ("project", ("管理 Project 树、Type、Tag、Resource 与可选 Workspace 绑定",
                  "[list | <project> | new <描述> | upsert | check | bind | sync]")),

@@ -1,4 +1,4 @@
-"""Small agent-facing surface over Work-authoritative Project work."""
+"""Small agent-facing surface over Work-authoritative Tasks; a Project is optional."""
 
 from contexture import Role, Tool
 
@@ -11,11 +11,16 @@ from .planning_role import PlanningRole
 
 class ListTasks(Tool):
     def __init__(self) -> None:
-        super().__init__(name="list-tasks", description="List Tasks on one Project board.", read_only=True)
+        super().__init__(
+            name="list-tasks",
+            description="List visible Tasks, optionally of one Project or (project=none) of no Project.",
+            read_only=True,
+        )
 
-    async def invoke(self, project: str, include_archived: bool = False, limit: int = 500) -> dict:
+    async def invoke(self, project: str | None = None, include_archived: bool = False,
+                     limit: int = 500) -> dict:
         return services(self).work_api.list_tasks(
-            project, include_archived=include_archived, limit=limit
+            project=project, include_archived=include_archived, limit=limit
         )
 
 
@@ -23,32 +28,33 @@ class GetTask(Tool):
     def __init__(self) -> None:
         super().__init__(name="get-task", description="Read one Work-authoritative Task.", read_only=True)
 
-    async def invoke(self, project: str, task_id: str) -> dict:
-        return services(self).work_api.get_task(project, task_id)
+    async def invoke(self, task_id: str, project: str | None = None) -> dict:
+        return services(self).work_api.get_task(task_id, project=project)
 
 
 class ReadyTasks(Tool):
     def __init__(self) -> None:
         super().__init__(name="ready-tasks", description="List Tasks whose dependencies are complete.", read_only=True)
 
-    async def invoke(self, project: str, limit: int = 200) -> dict:
-        return services(self).work_api.ready_tasks(project, limit=limit)
+    async def invoke(self, project: str | None = None, limit: int = 200) -> dict:
+        return services(self).work_api.ready_tasks(project=project, limit=limit)
 
 
 class TaskGraph(Tool):
     def __init__(self) -> None:
-        super().__init__(name="task-graph", description="Read the Project DAG or one Root Task's complete dependency closure.", read_only=True)
+        super().__init__(name="task-graph", description="Read the Task DAG, optionally of one Project, or one Root Task's complete dependency closure.", read_only=True)
 
-    async def invoke(self, project: str, task_id: str | None = None, limit: int = 1000) -> dict:
-        return services(self).work_api.task_graph(project, task_id=task_id, limit=limit)
+    async def invoke(self, project: str | None = None, task_id: str | None = None,
+                     limit: int = 1000) -> dict:
+        return services(self).work_api.task_graph(project=project, task_id=task_id, limit=limit)
 
 
 class CreateTask(Tool):
     def __init__(self) -> None:
-        super().__init__(name="create-task", description="Create a Task on the Project board.")
+        super().__init__(name="create-task", description="Create a Task; it may optionally belong to a Project.")
 
     async def invoke(
-        self, project: str, title: str, description: str = "",
+        self, title: str, project: str | None = None, description: str = "",
         dependencies: list[str] | None = None, assignee: str | None = None,
         allocation: dict | None = None,
         execution_mode: str = "manual",
@@ -62,7 +68,7 @@ class CreateTask(Tool):
         agent: str | None = None,
     ) -> dict:
         return services(self).work_api.create_task(
-            project, title, description=description, dependencies=dependencies,
+            title, project=project, description=description, dependencies=dependencies,
             assignee=assignee, allocation=allocation,
             execution_mode=execution_mode, acceptance=acceptance,
             required_capabilities=required_capabilities, brief=brief, spec=spec,
@@ -74,14 +80,14 @@ class UpdateTask(Tool):
     def __init__(self) -> None:
         super().__init__(name="update-task", description="Update Task content, Profile assignment, or execution mode.")
 
-    async def invoke(self, project: str, task_id: str, title: str | None = None,
+    async def invoke(self, task_id: str, project: str | None = None, title: str | None = None,
                      description: str | None = None, assignee: str | None = None,
                      allocation: dict | None = None,
                      execution_mode: str | None = None,
                      expected_revision: str | None = None, unattended: bool | None = None,
                      machine: str | None = None, agent: str | None = None) -> dict:
         return services(self).work_api.update_task(
-            project, task_id, title=title, description=description,
+            task_id, project=project, title=title, description=description,
             assignee=assignee, allocation=allocation, execution_mode=execution_mode,
             expected_revision=expected_revision, unattended=unattended, machine=machine, agent=agent,
         )
@@ -91,10 +97,10 @@ class MoveTask(Tool):
     def __init__(self) -> None:
         super().__init__(name="move-task", description="Move a Task to a lifecycle column.")
 
-    async def invoke(self, project: str, task_id: str, status: str,
+    async def invoke(self, task_id: str, status: str, project: str | None = None,
                      expected_revision: str | None = None) -> dict:
         return services(self).work_api.move_task(
-            project, task_id, status, expected_revision=expected_revision
+            task_id, status, project=project, expected_revision=expected_revision
         )
 
 
@@ -102,32 +108,32 @@ class AddDependency(Tool):
     def __init__(self) -> None:
         super().__init__(name="add-dependency", description="Make one Task wait for another Task; cycles are rejected.")
 
-    async def invoke(self, project: str, task_id: str, depends_on: str) -> dict:
-        return services(self).work_api.add_dependency(project, task_id, depends_on)
+    async def invoke(self, task_id: str, depends_on: str, project: str | None = None) -> dict:
+        return services(self).work_api.add_dependency(task_id, depends_on, project=project)
 
 
 class RemoveDependency(Tool):
     def __init__(self) -> None:
         super().__init__(name="remove-dependency", description="Remove one Task dependency edge.")
 
-    async def invoke(self, project: str, task_id: str, depends_on: str) -> dict:
-        return services(self).work_api.remove_dependency(project, task_id, depends_on)
+    async def invoke(self, task_id: str, depends_on: str, project: str | None = None) -> dict:
+        return services(self).work_api.remove_dependency(task_id, depends_on, project=project)
 
 
 class ArchiveTask(Tool):
     def __init__(self) -> None:
         super().__init__(name="archive-task", description="Archive an unreferenced Task.")
 
-    async def invoke(self, project: str, task_id: str) -> dict:
-        return services(self).work_api.archive_task(project, task_id)
+    async def invoke(self, task_id: str, project: str | None = None) -> dict:
+        return services(self).work_api.archive_task(task_id, project=project)
 
 
 class AddComment(Tool):
     def __init__(self) -> None:
         super().__init__(name="add-comment", description="Append a comment to a Task.")
 
-    async def invoke(self, project: str, task_id: str, body: str) -> dict:
-        return services(self).work_api.add_comment(project, task_id, body)
+    async def invoke(self, task_id: str, body: str, project: str | None = None) -> dict:
+        return services(self).work_api.add_comment(task_id, body, project=project)
 
 
 class ListComments(Tool):
@@ -138,8 +144,8 @@ class ListComments(Tool):
             read_only=True,
         )
 
-    async def invoke(self, project: str, task_id: str) -> dict:
-        return services(self).work_api.list_comments(project, task_id)
+    async def invoke(self, task_id: str, project: str | None = None) -> dict:
+        return services(self).work_api.list_comments(task_id, project=project)
 
 
 class TaskLease(Tool):
@@ -150,8 +156,8 @@ class TaskLease(Tool):
             read_only=True,
         )
 
-    async def invoke(self, project: str, task_id: str, limit: int = 100) -> dict:
-        return services(self).work_lease_api.task_lease(project, task_id, limit=limit)
+    async def invoke(self, task_id: str, project: str | None = None, limit: int = 100) -> dict:
+        return services(self).work_lease_api.task_lease(task_id, project=project, limit=limit)
 
 
 class ControlTask(Tool):
@@ -161,10 +167,10 @@ class ControlTask(Tool):
             description="Stop, pause, resume or steer the Agent that holds a Task.",
         )
 
-    async def invoke(self, project: str, task_id: str, action: str, note: str = "",
-                     expected_control_revision: int | None = None) -> dict:
+    async def invoke(self, task_id: str, action: str, project: str | None = None,
+                     note: str = "", expected_control_revision: int | None = None) -> dict:
         return services(self).work_lease_api.control_task(
-            project, task_id, action, note=note,
+            task_id, action, project=project, note=note,
             expected_control_revision=expected_control_revision,
         )
 
@@ -176,10 +182,10 @@ class AnswerTaskQuestion(Tool):
             description="Answer the open question of the Agent that holds a Task.",
         )
 
-    async def invoke(self, project: str, task_id: str, answer: str,
+    async def invoke(self, task_id: str, answer: str, project: str | None = None,
                      question_id: str | None = None) -> dict:
         return services(self).work_lease_api.answer_question(
-            project, task_id, answer, question_id=question_id,
+            task_id, answer, project=project, question_id=question_id,
         )
 
 
@@ -225,7 +231,9 @@ class WorkRole(Role):
             name="work",
             description="Manage Tasks, status, dependencies, plans and leases; not Project direction or identity.",
             instructions=(
-                "OC Work is the Task, lifecycle and dependency authority. Ready is derived from "
+                "OC Work is the Task, lifecycle and dependency authority. A Task may optionally "
+                "belong to a Project; its id alone addresses it, and project=none selects Tasks "
+                "without a Project. Ready is derived from "
                 "completed dependencies; do not create parallel lifecycle or dependency state. "
                 "A complete affair is one Root Task plus its transitive dependency closure; derive "
                 "that Root as the unique final sink and never persist separate membership. "

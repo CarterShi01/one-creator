@@ -42,7 +42,7 @@ class ProjectPortfolioApplication:
             slug = str(row.get("slug") or "")
             if not slug:
                 continue
-            tasks = self.work.list_tasks(slug, limit=500)
+            tasks = self.work.list_tasks(project=slug, limit=500)
             counts = Counter(str(task.get("status") or "unknown")
                              for task in (tasks.get("tasks") or []))
             totals.update(counts)

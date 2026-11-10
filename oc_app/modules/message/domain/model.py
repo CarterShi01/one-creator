@@ -15,9 +15,9 @@ _CONTROL = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]")
 _MESSAGE_ID = re.compile(r"^msg_[0-9a-f]{24}$")
 _PRINCIPAL = re.compile(r"^principal://[A-Za-z0-9][A-Za-z0-9_.:@-]{0,127}$")
 _SAFE_SCHEMES = frozenset({
-    "automation", "cockpit", "information", "kanban", "oc-app",
+    "automation", "cockpit", "information", "oc-app",
     "operations", "principal", "project", "project-knowledge", "repo", "session",
-    "task", "workbench",
+    "task", "work", "workbench",
 })
 
 

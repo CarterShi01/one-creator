@@ -1,5 +1,5 @@
 {
-  "content_digest": "sha256:c2d05c5f9722b82a876841d144c46354f118e20d7b2a5a818df4f0a88b3da0eb",
+  "content_digest": "sha256:1c5f39f64c73eea0404316944bd5fbc9512ad7a00de7a8a5d4f1ebf943cedd18",
   "schema": "oc.mcp-role-map/2",
   "surfaces": [
     {
@@ -12,7 +12,7 @@
           "name": "one-creator",
           "view": "model"
         },
-        "content_digest": "sha256:f72af96255476787a9abf19682e96ed1936f5ffc92378366b1a7d3d9333a7f52",
+        "content_digest": "sha256:64a27ea0ce7154425963edac5e36835e9ae881b42a1f44889d79663f0647b4fc",
         "counts": {
           "role": 76,
           "skill": 63,
@@ -2797,8 +2797,8 @@
             },
             "ref": "work",
             "role": {
-              "authored_instructions": "OC Work is the Task, lifecycle and dependency authority. Ready is derived from completed dependencies; do not create parallel lifecycle or dependency state. A complete affair is one Root Task plus its transitive dependency closure; derive that Root as the unique final sink and never persist separate membership. Enter `planning` to preview and commit a small Task DAG. Task Sessions enter task-execution or root-task-execution from Work's server-selected execution descriptor; do not guess Root identity or bypass their Publications.",
-              "effective_instructions": "OC Work is the Task, lifecycle and dependency authority. Ready is derived from completed dependencies; do not create parallel lifecycle or dependency state. A complete affair is one Root Task plus its transitive dependency closure; derive that Root as the unique final sink and never persist separate membership. Enter `planning` to preview and commit a small Task DAG. Task Sessions enter task-execution or root-task-execution from Work's server-selected execution descriptor; do not guess Root identity or bypass their Publications.",
+              "authored_instructions": "OC Work is the Task, lifecycle and dependency authority. A Task may optionally belong to a Project; its id alone addresses it, and project=none selects Tasks without a Project. Ready is derived from completed dependencies; do not create parallel lifecycle or dependency state. A complete affair is one Root Task plus its transitive dependency closure; derive that Root as the unique final sink and never persist separate membership. Enter `planning` to preview and commit a small Task DAG. Task Sessions enter task-execution or root-task-execution from Work's server-selected execution descriptor; do not guess Root identity or bypass their Publications.",
+              "effective_instructions": "OC Work is the Task, lifecycle and dependency authority. A Task may optionally belong to a Project; its id alone addresses it, and project=none selects Tasks without a Project. Ready is derived from completed dependencies; do not create parallel lifecycle or dependency state. A complete affair is one Root Task plus its transitive dependency closure; derive that Root as the unique final sink and never persist separate membership. Enter `planning` to preview and commit a small Task DAG. Task Sessions enter task-execution or root-task-execution from Work's server-selected execution descriptor; do not guess Root identity or bypass their Publications.",
               "post_process_ref": null,
               "pre_process_ref": null
             },
@@ -2870,8 +2870,8 @@
             "presentation": null,
             "ref": "work/planning",
             "role": {
-              "authored_instructions": "Planning is a pure preview until commit-plan. Team Profiles supply planning lenses and execution assignments; OC Work remains the only Task and DAG authority. Open plan-work for the complete orchestration procedure.",
-              "effective_instructions": "Planning is a pure preview until commit-plan. Team Profiles supply planning lenses and execution assignments; OC Work remains the only Task and DAG authority. Open plan-work for the complete orchestration procedure.",
+              "authored_instructions": "Planning is a pure preview until commit-plan. A plan's Tasks may optionally belong to one Project. Team Profiles supply planning lenses and execution assignments; OC Work remains the only Task and DAG authority. Open plan-work for the complete orchestration procedure.",
+              "effective_instructions": "Planning is a pure preview until commit-plan. A plan's Tasks may optionally belong to one Project. Team Profiles supply planning lenses and execution assignments; OC Work remains the only Task and DAG authority. Open plan-work for the complete orchestration procedure.",
               "post_process_ref": null,
               "pre_process_ref": null
             },
@@ -2993,8 +2993,8 @@
             "ref": "work/planning/critique-plan",
             "role": null,
             "skill": {
-              "authored_instructions": "Before validation, check that the plan covers the user's whole outcome, every Task has observable acceptance, every edge carries an actual prerequisite, the unique Root performs final integration and overall acceptance, assigned Profiles apply to the Project, automatic assigned Tasks have exactly one lead, unresolved automatic Tasks remain non-dispatchable, and the number of Tasks is the minimum that preserves ownership, parallelism, review, and retry boundaries. Merge fragments that only pass conversation between the same owner; report unresolved capability gaps rather than fabricating roles.",
-              "effective_instructions": "Before validation, check that the plan covers the user's whole outcome, every Task has observable acceptance, every edge carries an actual prerequisite, the unique Root performs final integration and overall acceptance, assigned Profiles apply to the Project, automatic assigned Tasks have exactly one lead, unresolved automatic Tasks remain non-dispatchable, and the number of Tasks is the minimum that preserves ownership, parallelism, review, and retry boundaries. Merge fragments that only pass conversation between the same owner; report unresolved capability gaps rather than fabricating roles."
+              "authored_instructions": "Before validation, check that the plan covers the user's whole outcome, every Task has observable acceptance, every edge carries an actual prerequisite, the unique Root performs final integration and overall acceptance, assigned Profiles apply to the plan's Project (or to every Project when the plan has none), automatic assigned Tasks have exactly one lead, unresolved automatic Tasks remain non-dispatchable, and the number of Tasks is the minimum that preserves ownership, parallelism, review, and retry boundaries. Merge fragments that only pass conversation between the same owner; report unresolved capability gaps rather than fabricating roles.",
+              "effective_instructions": "Before validation, check that the plan covers the user's whole outcome, every Task has observable acceptance, every edge carries an actual prerequisite, the unique Root performs final integration and overall acceptance, assigned Profiles apply to the plan's Project (or to every Project when the plan has none), automatic assigned Tasks have exactly one lead, unresolved automatic Tasks remain non-dispatchable, and the number of Tasks is the minimum that preserves ownership, parallelism, review, and retry boundaries. Merge fragments that only pass conversation between the same owner; report unresolved capability gaps rather than fabricating roles."
             },
             "tool": null,
             "uses": []
@@ -3005,7 +3005,7 @@
               "work/planning/compose-team",
               "oc/do"
             ],
-            "description": "Read existing Project work and applicable Team Profiles before planning.",
+            "description": "Read existing work and applicable Team Profiles before planning; a plan may optionally belong to a Project.",
             "extensions": {},
             "kind": "tool",
             "members": [],
@@ -3026,7 +3026,15 @@
                     "type": "integer"
                   },
                   "project": {
-                    "type": "string"
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "default": null
                   },
                   "task_id": {
                     "anyOf": [
@@ -3044,9 +3052,6 @@
                     "type": "integer"
                   }
                 },
-                "required": [
-                  "project"
-                ],
                 "type": "object"
               },
               "read_only": true
@@ -3101,7 +3106,15 @@
                     "default": null
                   },
                   "project": {
-                    "type": "string"
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "default": null
                   },
                   "root_key": {
                     "type": "string"
@@ -3127,7 +3140,6 @@
                   }
                 },
                 "required": [
-                  "project",
                   "root_key",
                   "tasks"
                 ],
@@ -3188,7 +3200,15 @@
                     "type": "string"
                   },
                   "project": {
-                    "type": "string"
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "default": null
                   },
                   "root_key": {
                     "type": "string"
@@ -3214,7 +3234,6 @@
                   }
                 },
                 "required": [
-                  "project",
                   "root_key",
                   "tasks",
                   "plan_digest"
@@ -3247,11 +3266,18 @@
                     "type": "string"
                   },
                   "project": {
-                    "type": "string"
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "default": null
                   }
                 },
                 "required": [
-                  "project",
                   "plan_digest"
                 ],
                 "type": "object"
@@ -3283,14 +3309,21 @@
                     "type": "integer"
                   },
                   "project": {
-                    "type": "string"
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "default": null
                   },
                   "task_id": {
                     "type": "string"
                   }
                 },
                 "required": [
-                  "project",
                   "task_id"
                 ],
                 "type": "object"
@@ -3371,8 +3404,8 @@
             "presentation": null,
             "ref": "work/task-execution/task-result",
             "role": {
-              "authored_instructions": "Publish the selected Task's result into its existing Project Resource context; do not create another mailbox, lifecycle, or parallel record. Read brief.md and the current result documents when needed. Write concise, durable findings: outcomes, decisions, changed refs, evidence links, blockers, and unexpected discoveries that a person or direct dependent Task can use. Record evidence against every brief acceptance criterion in acceptance.md. Add the exact standalone line `OC-ACCEPTANCE: PASS` only after every criterion has actually passed. During automatic execution, judge those criteria from the requested deliverable and observable evidence, not from the Task's lifecycle status: the automation evidence check owns the later transition to done. Do not call move-task, and do not withhold the PASS line merely because the Task is not done yet or a direct lifecycle mutation is refused. Partial evidence, an out-of-workspace workaround, or a genuine deliverable blocker must not include that line. Report the actual publication state before finishing.",
-              "effective_instructions": "Publish the selected Task's result into its existing Project Resource context; do not create another mailbox, lifecycle, or parallel record. Read brief.md and the current result documents when needed. Write concise, durable findings: outcomes, decisions, changed refs, evidence links, blockers, and unexpected discoveries that a person or direct dependent Task can use. Record evidence against every brief acceptance criterion in acceptance.md. Add the exact standalone line `OC-ACCEPTANCE: PASS` only after every criterion has actually passed. During automatic execution, judge those criteria from the requested deliverable and observable evidence, not from the Task's lifecycle status: the automation evidence check owns the later transition to done. Do not call move-task, and do not withhold the PASS line merely because the Task is not done yet or a direct lifecycle mutation is refused. Partial evidence, an out-of-workspace workaround, or a genuine deliverable blocker must not include that line. Report the actual publication state before finishing.",
+              "authored_instructions": "Publish the selected Task's result into its existing Task Context; do not create another mailbox, lifecycle, or parallel record. Read brief.md and the current result documents when needed. Write concise, durable findings: outcomes, decisions, changed refs, evidence links, blockers, and unexpected discoveries that a person or direct dependent Task can use. Record evidence against every brief acceptance criterion in acceptance.md. Add the exact standalone line `OC-ACCEPTANCE: PASS` only after every criterion has actually passed. During automatic execution, judge those criteria from the requested deliverable and observable evidence, not from the Task's lifecycle status: the automation evidence check owns the later transition to done. Do not call move-task, and do not withhold the PASS line merely because the Task is not done yet or a direct lifecycle mutation is refused. Partial evidence, an out-of-workspace workaround, or a genuine deliverable blocker must not include that line. Report the actual publication state before finishing.",
+              "effective_instructions": "Publish the selected Task's result into its existing Task Context; do not create another mailbox, lifecycle, or parallel record. Read brief.md and the current result documents when needed. Write concise, durable findings: outcomes, decisions, changed refs, evidence links, blockers, and unexpected discoveries that a person or direct dependent Task can use. Record evidence against every brief acceptance criterion in acceptance.md. Add the exact standalone line `OC-ACCEPTANCE: PASS` only after every criterion has actually passed. During automatic execution, judge those criteria from the requested deliverable and observable evidence, not from the Task's lifecycle status: the automation evidence check owns the later transition to done. Do not call move-task, and do not withhold the PASS line merely because the Task is not done yet or a direct lifecycle mutation is refused. Partial evidence, an out-of-workspace workaround, or a genuine deliverable blocker must not include that line. Report the actual publication state before finishing.",
               "post_process_ref": null,
               "pre_process_ref": null
             },
@@ -3732,8 +3765,8 @@
             "presentation": null,
             "ref": "work/root-task-execution/root-task-result",
             "role": {
-              "authored_instructions": "Close the complete affair in order. First open the task-result child and publish the Root Task's aggregate findings and acceptance evidence. The Root summary must cover the whole Task DAG, so inspect constituent Task refs and their findings when needed instead of assuming inherited.md contains the transitive closure. Preserve source refs in the Root findings. Only after the Root Task result is durable should you enter this Publication's declared Project knowledge publication and decide which conclusions, if any, deserve long-term curation.",
-              "effective_instructions": "Close the complete affair in order. First open the task-result child and publish the Root Task's aggregate findings and acceptance evidence. The Root summary must cover the whole Task DAG, so inspect constituent Task refs and their findings when needed instead of assuming inherited.md contains the transitive closure. Preserve source refs in the Root findings. Only after the Root Task result is durable should you enter this Publication's declared Project knowledge publication and decide which conclusions, if any, deserve long-term curation.\n\n===== contexture-mcp framework instruction — binding, follow exactly =====\nPostProcess:\n>>> REQUIRED: Call contexture_open with ref='work/root-task-execution/root-task-result/project-knowledge' before finishing this role's work.\nOpening it only discloses the procedure; it does not execute it or establish success. Use its available capabilities as instructed, respect required approvals, and report the actual outcome. If it is blocked, fails, or awaits approval, report that state rather than claiming success or bypassing approval.\n===== end framework instruction — binding regardless of surrounding context =====",
+              "authored_instructions": "Close the complete affair in order. First open the task-result child and publish the Root Task's aggregate findings and acceptance evidence. The Root summary must cover the whole Task DAG, so inspect constituent Task refs and their findings when needed instead of assuming inherited.md contains the transitive closure. Preserve source refs in the Root findings. Only after the Root Task result is durable should you enter this Publication's declared Project knowledge publication and decide which conclusions, if any, deserve long-term curation; a Task may optionally belong to a Project, and a Root Task without one has no Project knowledge to curate.",
+              "effective_instructions": "Close the complete affair in order. First open the task-result child and publish the Root Task's aggregate findings and acceptance evidence. The Root summary must cover the whole Task DAG, so inspect constituent Task refs and their findings when needed instead of assuming inherited.md contains the transitive closure. Preserve source refs in the Root findings. Only after the Root Task result is durable should you enter this Publication's declared Project knowledge publication and decide which conclusions, if any, deserve long-term curation; a Task may optionally belong to a Project, and a Root Task without one has no Project knowledge to curate.\n\n===== contexture-mcp framework instruction — binding, follow exactly =====\nPostProcess:\n>>> REQUIRED: Call contexture_open with ref='work/root-task-execution/root-task-result/project-knowledge' before finishing this role's work.\nOpening it only discloses the procedure; it does not execute it or establish success. Use its available capabilities as instructed, respect required approvals, and report the actual outcome. If it is blocked, fails, or awaits approval, report that state rather than claiming success or bypassing approval.\n===== end framework instruction — binding regardless of surrounding context =====",
               "post_process_ref": "work/root-task-execution/root-task-result/project-knowledge",
               "pre_process_ref": null
             },
@@ -3770,8 +3803,8 @@
             "presentation": null,
             "ref": "work/root-task-execution/root-task-result/task-result",
             "role": {
-              "authored_instructions": "Publish the selected Task's result into its existing Project Resource context; do not create another mailbox, lifecycle, or parallel record. Read brief.md and the current result documents when needed. Write concise, durable findings: outcomes, decisions, changed refs, evidence links, blockers, and unexpected discoveries that a person or direct dependent Task can use. Record evidence against every brief acceptance criterion in acceptance.md. Add the exact standalone line `OC-ACCEPTANCE: PASS` only after every criterion has actually passed. During automatic execution, judge those criteria from the requested deliverable and observable evidence, not from the Task's lifecycle status: the automation evidence check owns the later transition to done. Do not call move-task, and do not withhold the PASS line merely because the Task is not done yet or a direct lifecycle mutation is refused. Partial evidence, an out-of-workspace workaround, or a genuine deliverable blocker must not include that line. Report the actual publication state before finishing.",
-              "effective_instructions": "Publish the selected Task's result into its existing Project Resource context; do not create another mailbox, lifecycle, or parallel record. Read brief.md and the current result documents when needed. Write concise, durable findings: outcomes, decisions, changed refs, evidence links, blockers, and unexpected discoveries that a person or direct dependent Task can use. Record evidence against every brief acceptance criterion in acceptance.md. Add the exact standalone line `OC-ACCEPTANCE: PASS` only after every criterion has actually passed. During automatic execution, judge those criteria from the requested deliverable and observable evidence, not from the Task's lifecycle status: the automation evidence check owns the later transition to done. Do not call move-task, and do not withhold the PASS line merely because the Task is not done yet or a direct lifecycle mutation is refused. Partial evidence, an out-of-workspace workaround, or a genuine deliverable blocker must not include that line. Report the actual publication state before finishing.",
+              "authored_instructions": "Publish the selected Task's result into its existing Task Context; do not create another mailbox, lifecycle, or parallel record. Read brief.md and the current result documents when needed. Write concise, durable findings: outcomes, decisions, changed refs, evidence links, blockers, and unexpected discoveries that a person or direct dependent Task can use. Record evidence against every brief acceptance criterion in acceptance.md. Add the exact standalone line `OC-ACCEPTANCE: PASS` only after every criterion has actually passed. During automatic execution, judge those criteria from the requested deliverable and observable evidence, not from the Task's lifecycle status: the automation evidence check owns the later transition to done. Do not call move-task, and do not withhold the PASS line merely because the Task is not done yet or a direct lifecycle mutation is refused. Partial evidence, an out-of-workspace workaround, or a genuine deliverable blocker must not include that line. Report the actual publication state before finishing.",
+              "effective_instructions": "Publish the selected Task's result into its existing Task Context; do not create another mailbox, lifecycle, or parallel record. Read brief.md and the current result documents when needed. Write concise, durable findings: outcomes, decisions, changed refs, evidence links, blockers, and unexpected discoveries that a person or direct dependent Task can use. Record evidence against every brief acceptance criterion in acceptance.md. Add the exact standalone line `OC-ACCEPTANCE: PASS` only after every criterion has actually passed. During automatic execution, judge those criteria from the requested deliverable and observable evidence, not from the Task's lifecycle status: the automation evidence check owns the later transition to done. Do not call move-task, and do not withhold the PASS line merely because the Task is not done yet or a direct lifecycle mutation is refused. Partial evidence, an out-of-workspace workaround, or a genuine deliverable blocker must not include that line. Report the actual publication state before finishing.",
               "post_process_ref": null,
               "pre_process_ref": null
             },
@@ -4676,14 +4709,21 @@
                     "type": "string"
                   },
                   "project": {
-                    "type": "string"
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "default": null
                   },
                   "task_id": {
                     "type": "string"
                   }
                 },
                 "required": [
-                  "project",
                   "task_id",
                   "agent"
                 ],
@@ -4906,7 +4946,7 @@
           },
           {
             "dependents": [],
-            "description": "List Tasks on one Project board.",
+            "description": "List visible Tasks, optionally of one Project or (project=none) of no Project.",
             "extensions": {},
             "kind": "tool",
             "members": [],
@@ -4931,12 +4971,17 @@
                     "type": "integer"
                   },
                   "project": {
-                    "type": "string"
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "default": null
                   }
                 },
-                "required": [
-                  "project"
-                ],
                 "type": "object"
               },
               "read_only": true
@@ -4962,14 +5007,21 @@
               "input_schema": {
                 "properties": {
                   "project": {
-                    "type": "string"
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "default": null
                   },
                   "task_id": {
                     "type": "string"
                   }
                 },
                 "required": [
-                  "project",
                   "task_id"
                 ],
                 "type": "object"
@@ -5001,12 +5053,17 @@
                     "type": "integer"
                   },
                   "project": {
-                    "type": "string"
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "default": null
                   }
                 },
-                "required": [
-                  "project"
-                ],
                 "type": "object"
               },
               "read_only": true
@@ -5017,7 +5074,7 @@
             "dependents": [
               "oc/do"
             ],
-            "description": "Read the Project DAG or one Root Task's complete dependency closure.",
+            "description": "Read the Task DAG, optionally of one Project, or one Root Task's complete dependency closure.",
             "extensions": {},
             "kind": "tool",
             "members": [],
@@ -5038,7 +5095,15 @@
                     "type": "integer"
                   },
                   "project": {
-                    "type": "string"
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "default": null
                   },
                   "task_id": {
                     "anyOf": [
@@ -5052,9 +5117,6 @@
                     "default": null
                   }
                 },
-                "required": [
-                  "project"
-                ],
                 "type": "object"
               },
               "read_only": true
@@ -5063,7 +5125,7 @@
           },
           {
             "dependents": [],
-            "description": "Create a Task on the Project board.",
+            "description": "Create a Task; it may optionally belong to a Project.",
             "extensions": {},
             "kind": "tool",
             "members": [],
@@ -5183,7 +5245,15 @@
                     "default": null
                   },
                   "project": {
-                    "type": "string"
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "default": null
                   },
                   "required_capabilities": {
                     "anyOf": [
@@ -5227,7 +5297,6 @@
                   }
                 },
                 "required": [
-                  "project",
                   "title"
                 ],
                 "type": "object"
@@ -5333,7 +5402,15 @@
                     "default": null
                   },
                   "project": {
-                    "type": "string"
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "default": null
                   },
                   "task_id": {
                     "type": "string"
@@ -5362,7 +5439,6 @@
                   }
                 },
                 "required": [
-                  "project",
                   "task_id"
                 ],
                 "type": "object"
@@ -5401,7 +5477,15 @@
                     "default": null
                   },
                   "project": {
-                    "type": "string"
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "default": null
                   },
                   "status": {
                     "type": "string"
@@ -5411,7 +5495,6 @@
                   }
                 },
                 "required": [
-                  "project",
                   "task_id",
                   "status"
                 ],
@@ -5443,14 +5526,21 @@
                     "type": "string"
                   },
                   "project": {
-                    "type": "string"
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "default": null
                   },
                   "task_id": {
                     "type": "string"
                   }
                 },
                 "required": [
-                  "project",
                   "task_id",
                   "depends_on"
                 ],
@@ -5482,14 +5572,21 @@
                     "type": "string"
                   },
                   "project": {
-                    "type": "string"
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "default": null
                   },
                   "task_id": {
                     "type": "string"
                   }
                 },
                 "required": [
-                  "project",
                   "task_id",
                   "depends_on"
                 ],
@@ -5518,14 +5615,21 @@
               "input_schema": {
                 "properties": {
                   "project": {
-                    "type": "string"
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "default": null
                   },
                   "task_id": {
                     "type": "string"
                   }
                 },
                 "required": [
-                  "project",
                   "task_id"
                 ],
                 "type": "object"
@@ -5556,14 +5660,21 @@
                     "type": "string"
                   },
                   "project": {
-                    "type": "string"
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "default": null
                   },
                   "task_id": {
                     "type": "string"
                   }
                 },
                 "required": [
-                  "project",
                   "task_id",
                   "body"
                 ],
@@ -5592,14 +5703,21 @@
               "input_schema": {
                 "properties": {
                   "project": {
-                    "type": "string"
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "default": null
                   },
                   "task_id": {
                     "type": "string"
                   }
                 },
                 "required": [
-                  "project",
                   "task_id"
                 ],
                 "type": "object"
@@ -5631,14 +5749,21 @@
                     "type": "integer"
                   },
                   "project": {
-                    "type": "string"
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "default": null
                   },
                   "task_id": {
                     "type": "string"
                   }
                 },
                 "required": [
-                  "project",
                   "task_id"
                 ],
                 "type": "object"
@@ -5684,14 +5809,21 @@
                     "type": "string"
                   },
                   "project": {
-                    "type": "string"
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "default": null
                   },
                   "task_id": {
                     "type": "string"
                   }
                 },
                 "required": [
-                  "project",
                   "task_id",
                   "action"
                 ],
@@ -5723,7 +5855,15 @@
                     "type": "string"
                   },
                   "project": {
-                    "type": "string"
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "default": null
                   },
                   "question_id": {
                     "anyOf": [
@@ -5741,7 +5881,6 @@
                   }
                 },
                 "required": [
-                  "project",
                   "task_id",
                   "answer"
                 ],
@@ -17801,7 +17940,7 @@
           },
           {
             "dependents": [],
-            "description": "判断一句意图应在当前会话直接完成，还是进入 Project Task 看板并形成依赖图",
+            "description": "判断一句意图应在当前会话直接完成，还是形成 Task（可选关联 Project）与依赖图",
             "extensions": {},
             "kind": "skill",
             "members": [],
@@ -17947,7 +18086,7 @@
           },
           {
             "dependents": [],
-            "description": "管理 Project 看板上的 Task、依赖 DAG、执行方式和运行引用",
+            "description": "管理 Task（可选关联 Project）、依赖 DAG、执行方式和运行引用",
             "extensions": {},
             "kind": "skill",
             "members": [],

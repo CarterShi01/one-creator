@@ -46,7 +46,7 @@ def main() -> None:
             message_type="automation.attempt.completed",
             summary="Task #1 已完成",
             instruction="查看结果并确认。",
-            subject_refs=("kanban://demo/_work/1",),
+            subject_refs=("work://task/1",),
             evidence_refs=("automation://attempt/pat_1",),
             occurred_at="2026-09-21T09:00:00Z",
         )
@@ -55,7 +55,7 @@ def main() -> None:
         duplicate = sink.publish(
             source_event_key="completed:pat_1", message_type="automation.attempt.completed",
             summary="Task #1 已完成", instruction="查看结果并确认。",
-            subject_refs=("kanban://demo/_work/1",), evidence_refs=("automation://attempt/pat_1",),
+            subject_refs=("work://task/1",), evidence_refs=("automation://attempt/pat_1",),
             occurred_at="2026-09-21T09:00:00Z",
         )
         assert duplicate["created"] is False and len(notifications) == 1

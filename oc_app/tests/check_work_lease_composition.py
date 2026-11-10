@@ -62,7 +62,7 @@ async def check() -> None:
                 "work/claim/release-task", "work/claim/check-lease",
             }
 
-            task = work.create_task("apollo", "Write the release note",
+            task = work.create_task("Write the release note", project="apollo",
                                     acceptance=["The note is published"])["task"]
             claimed = await api.invoke("work/claim/claim-task", {
                 "project": "apollo", "task_id": task["id"], "agent": "claude",
@@ -71,7 +71,7 @@ async def check() -> None:
             # A Task with no dependents is the Root of its own affair.
             assert claimed["work"]["execution"]["execution_ref"] == "work/root-task-execution"
             assert claimed["work"]["inherited"]["dependencies"] == 0
-            assert work.get_task("apollo", task["id"])["status"] == "running"
+            assert work.get_task(task["id"])["status"] == "running"
 
             reported = await api.invoke("work/claim/report-progress", {
                 "lease": token, "summary": "Drafting",
@@ -106,7 +106,7 @@ async def check() -> None:
             ]
             assert "token" not in str(lease_view)
 
-            subject = f"kanban://apollo/_work/{task['id']}"
+            subject = f"work://task/{task['id']}"
             work.write_context(subject, ref="findings.md", body="Published the note.")
             work.write_context(subject, ref="acceptance.md",
                                body="Checked the page.\n\nOC-ACCEPTANCE: PASS\n")
@@ -121,6 +121,32 @@ async def check() -> None:
             lease_receipts = [row for row in receipts
                               if str(row.get("receipt_id", "")).startswith("work-lease:")]
             assert lease_receipts and token not in str(receipts)
+            assert f"work://task/{task['id']}" in str(lease_receipts)
+
+            # ADR 0156: over MCP a Task needs no Project and is addressed by its id.
+            loose = (await api.invoke("work/create-task", {
+                "title": "Collect launch feedback", "acceptance": ["Feedback is summarized"],
+            }))["task"]
+            assert loose["project"] is None and loose["ref"] == f"work://task/{loose['id']}"
+            unscoped = await api.invoke_read_only("work/list-tasks", {"project": "none"})
+            assert [row["id"] for row in unscoped["tasks"]] == [loose["id"]]
+            everything = await api.invoke_read_only("work/list-tasks", {})
+            assert loose["id"] in {row["id"] for row in everything["tasks"]}
+            apollo = await api.invoke_read_only("work/list-tasks", {"project": "apollo"})
+            assert [row["id"] for row in apollo["tasks"]] == [task["id"]]
+            renamed = await api.invoke("work/update-task", {
+                "task_id": loose["id"], "title": "Collect and summarize launch feedback",
+            })
+            assert renamed["task"]["title"] == "Collect and summarize launch feedback"
+            loose_claim = await api.invoke("work/claim/claim-task", {
+                "task_id": loose["id"], "agent": "claude",
+            })
+            assert loose_claim["work"]["task"]["project"] is None
+            loose_view = await api.invoke_read_only("work/task-lease", {"task_id": loose["id"]})
+            assert loose_view["lease"]["state"] == "active"
+            await api.invoke("work/claim/release-task", {
+                "lease": loose_claim["work"]["lease"]["token"], "reason": "Later",
+            })
 
             paused = await api.invoke("work/set-dispatch-pause", {"paused": True})
             assert paused["control"]["paused"] is True

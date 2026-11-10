@@ -54,16 +54,16 @@ def main() -> int:
             project_lookup=projects.get_project, context_storage=task_storage,
         )
         ordinary_task = work.create_task(
-            "demo", "Investigate API options", acceptance=["Options are compared"],
+            "Investigate API options", project="demo", acceptance=["Options are compared"],
         )["task"]
         created_task = work.create_task(
-            "demo", "Discover stable API", acceptance=["API is verified"],
+            "Discover stable API", project="demo", acceptance=["API is verified"],
         )["task"]
-        work.add_dependency("demo", created_task["id"], ordinary_task["id"])
-        task = work.get_task("demo", created_task["id"])
+        work.add_dependency(created_task["id"], ordinary_task["id"])
+        task = work.get_task(created_task["id"])
         assert task["dag"]["role"] == "root"
-        assert work.get_task("demo", ordinary_task["id"])["dag"]["role"] == "task"
-        task_ref = f"kanban://demo/_work/{task['id']}"
+        assert work.get_task(ordinary_task["id"])["dag"]["role"] == "task"
+        task_ref = f"work://task/{task['id']}"
         findings = work.write_context(
             task_ref, ref="findings.md",
             body="The stable API uses one reviewed entry point.\n",
@@ -85,7 +85,19 @@ def main() -> int:
             project_context, work, actor=lambda: actor[0],
             clock=lambda: "2026-09-07T02:00:00Z", messages=messages,
         )
-        ordinary_ref = f"kanban://demo/_work/{ordinary_task['id']}"
+        loose = work.create_task("Unfiled finding", acceptance=["It is written"])["task"]
+        try:
+            knowledge.propose(
+                project="demo", task_id=loose["id"], genre="research",
+                path="loose.md", title="Loose", body="# Loose",
+                source_refs=[task_context_ref(loose["id"], "findings.md")],
+                idempotency_key="loose-v1",
+            )
+        except ValueError as error:
+            assert "belongs to a Project" in str(error)
+        else:
+            raise AssertionError("a Task without a Project proposed Project knowledge")
+        ordinary_ref = f"work://task/{ordinary_task['id']}"
         ordinary_findings = work.write_context(
             ordinary_ref, ref="findings.md", body="Compared available APIs.\n",
         )
@@ -109,7 +121,7 @@ def main() -> int:
         promotion = proposed["promotion"]
         assert promotion["state"] == "pending"
         assert promotion["draft_ref"].startswith(
-            task_context_ref("demo", task["id"]) + "/promotions/"
+            task_context_ref(task["id"]) + "/promotions/"
         )
         assert proposed["message_delivery"]["ok"] is True
         repeated = knowledge.propose(

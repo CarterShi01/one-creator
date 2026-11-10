@@ -13,7 +13,7 @@ class TaskPublication(PostProcess):
             name="task-result",
             description="Publish reviewable Task findings and acceptance evidence.",
             instructions=(
-                "Publish the selected Task's result into its existing Project Resource context; "
+                "Publish the selected Task's result into its existing Task Context; "
                 "do not create another mailbox, lifecycle, or parallel record. Read brief.md and "
                 "the current result documents when needed. Write concise, durable findings: "
                 "outcomes, decisions, changed refs, evidence links, blockers, and unexpected "
@@ -45,7 +45,8 @@ class RootTaskPublication(PostProcess):
                 "transitive closure. Preserve source refs in the Root findings. Only after the "
                 "Root Task result is durable should you enter this Publication's declared "
                 "Project knowledge publication and decide which conclusions, if any, deserve "
-                "long-term curation."
+                "long-term curation; a Task may optionally belong to a Project, and a Root "
+                "Task without one has no Project knowledge to curate."
             ),
             children=[TaskPublication()],
             post_process=ProjectKnowledgePublication(),

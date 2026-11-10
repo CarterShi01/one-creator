@@ -29,28 +29,15 @@ class ProjectResourceSearch:
         )[:limit]
 
     @staticmethod
-    def _ref(project: str, path: str) -> tuple[str, str] | None:
+    def _ref(project: str, path: str) -> str | None:
         parts = path.split("/")
-        if len(parts) >= 5 and parts[0] == "work" and parts[1] == "tasks" and parts[3] == "context":
-            if not parts[2].isdigit() or not int(parts[2]):
-                return None
-            relative = "/".join(parts[4:])
-            try:
-                ContextTree._document(relative)
-            except ValueError:
-                return None
-            return (
-                f"project://{project}/work/tasks/{parts[2]}/context/"
-                f"{quote(relative, safe='/')}",
-                "task",
-            )
         if len(parts) >= 3 and parts[0] == "documents":
             path = "/".join(parts[1:])
         try:
             ContextTree._document(path)
         except ValueError:
             return None
-        return f"project://{project}/context/{quote(path, safe='/')}", "project-resource"
+        return f"project://{project}/context/{quote(path, safe='/')}"
 
     def _branch(self, query: str, project: str, prefix: str, limit: int) -> list[dict]:
         branch = self.store.config.root_uri + "/" + prefix + "/"
@@ -67,9 +54,9 @@ class ProjectResourceSearch:
             if canonical is None:
                 continue
             result.append({
-                "ref": canonical[0], "name": path.rsplit("/", 1)[-1],
+                "ref": canonical, "name": path.rsplit("/", 1)[-1],
                 "snippet": row["abstract"], "score": row["score"],
-                "scope": canonical[1], "project": project,
+                "scope": "project-resource", "project": project,
             })
         return result
 

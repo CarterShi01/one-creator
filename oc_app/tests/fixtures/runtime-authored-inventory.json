@@ -1254,14 +1254,14 @@
   },
   {
    "ref": "work",
-   "instructions": "OC Work is the Task, lifecycle and dependency authority. Ready is derived from completed dependencies; do not create parallel lifecycle or dependency state. A complete affair is one Root Task plus its transitive dependency closure; derive that Root as the unique final sink and never persist separate membership. Enter `planning` to preview and commit a small Task DAG. Task Sessions enter task-execution or root-task-execution from Work's server-selected execution descriptor; do not guess Root identity or bypass their Publications.",
-   "source_sha256": "34d270e57d9a678480b8d70a4a9596b29ac99261acba197063751e95e0b64f87",
+   "instructions": "OC Work is the Task, lifecycle and dependency authority. A Task may optionally belong to a Project; its id alone addresses it, and project=none selects Tasks without a Project. Ready is derived from completed dependencies; do not create parallel lifecycle or dependency state. A complete affair is one Root Task plus its transitive dependency closure; derive that Root as the unique final sink and never persist separate membership. Enter `planning` to preview and commit a small Task DAG. Task Sessions enter task-execution or root-task-execution from Work's server-selected execution descriptor; do not guess Root identity or bypass their Publications.",
+   "source_sha256": "3b78021b5bb5babeaf6a36ca3c5dfddf221321fdab18ff805d8faaf8303ecfa3",
    "uses": []
   },
   {
    "ref": "work/planning",
-   "instructions": "Planning is a pure preview until commit-plan. Team Profiles supply planning lenses and execution assignments; OC Work remains the only Task and DAG authority. Open plan-work for the complete orchestration procedure.",
-   "source_sha256": "90d6ab3a513250c7870be296fe6843c9cb930be9213a1120b8ef59b9791a51db",
+   "instructions": "Planning is a pure preview until commit-plan. A plan's Tasks may optionally belong to one Project. Team Profiles supply planning lenses and execution assignments; OC Work remains the only Task and DAG authority. Open plan-work for the complete orchestration procedure.",
+   "source_sha256": "288897ec58390d15275522050bb8fbdb800473804aa08af08218325f44f4a88c",
    "uses": []
   },
   {
@@ -1300,8 +1300,8 @@
   },
   {
    "ref": "work/planning/critique-plan",
-   "instructions": "Before validation, check that the plan covers the user's whole outcome, every Task has observable acceptance, every edge carries an actual prerequisite, the unique Root performs final integration and overall acceptance, assigned Profiles apply to the Project, automatic assigned Tasks have exactly one lead, unresolved automatic Tasks remain non-dispatchable, and the number of Tasks is the minimum that preserves ownership, parallelism, review, and retry boundaries. Merge fragments that only pass conversation between the same owner; report unresolved capability gaps rather than fabricating roles.",
-   "source_sha256": "37baf6a80e4c5a488046d00acc3cc61af83069c94bcc1109162dc23b4406fed4",
+   "instructions": "Before validation, check that the plan covers the user's whole outcome, every Task has observable acceptance, every edge carries an actual prerequisite, the unique Root performs final integration and overall acceptance, assigned Profiles apply to the plan's Project (or to every Project when the plan has none), automatic assigned Tasks have exactly one lead, unresolved automatic Tasks remain non-dispatchable, and the number of Tasks is the minimum that preserves ownership, parallelism, review, and retry boundaries. Merge fragments that only pass conversation between the same owner; report unresolved capability gaps rather than fabricating roles.",
+   "source_sha256": "e44655b2ff65cd71dd8f897b7eacff072bff61e81c48d21472a821ed664babd9",
    "uses": []
   },
   {
@@ -1312,8 +1312,8 @@
   },
   {
    "ref": "work/task-execution/task-result",
-   "instructions": "Publish the selected Task's result into its existing Project Resource context; do not create another mailbox, lifecycle, or parallel record. Read brief.md and the current result documents when needed. Write concise, durable findings: outcomes, decisions, changed refs, evidence links, blockers, and unexpected discoveries that a person or direct dependent Task can use. Record evidence against every brief acceptance criterion in acceptance.md. Add the exact standalone line `OC-ACCEPTANCE: PASS` only after every criterion has actually passed. During automatic execution, judge those criteria from the requested deliverable and observable evidence, not from the Task's lifecycle status: the automation evidence check owns the later transition to done. Do not call move-task, and do not withhold the PASS line merely because the Task is not done yet or a direct lifecycle mutation is refused. Partial evidence, an out-of-workspace workaround, or a genuine deliverable blocker must not include that line. Report the actual publication state before finishing.",
-   "source_sha256": "8d55d140d462358cf81403784c8ef8235b34831b3129993e58ffcc31d12fcea9",
+   "instructions": "Publish the selected Task's result into its existing Task Context; do not create another mailbox, lifecycle, or parallel record. Read brief.md and the current result documents when needed. Write concise, durable findings: outcomes, decisions, changed refs, evidence links, blockers, and unexpected discoveries that a person or direct dependent Task can use. Record evidence against every brief acceptance criterion in acceptance.md. Add the exact standalone line `OC-ACCEPTANCE: PASS` only after every criterion has actually passed. During automatic execution, judge those criteria from the requested deliverable and observable evidence, not from the Task's lifecycle status: the automation evidence check owns the later transition to done. Do not call move-task, and do not withhold the PASS line merely because the Task is not done yet or a direct lifecycle mutation is refused. Partial evidence, an out-of-workspace workaround, or a genuine deliverable blocker must not include that line. Report the actual publication state before finishing.",
+   "source_sha256": "5e2ae1e1c1476dca842d834bf0860ece9f3d4771cec9f4dabe216d7fe55e06d2",
    "uses": []
   },
   {
@@ -1324,14 +1324,14 @@
   },
   {
    "ref": "work/root-task-execution/root-task-result",
-   "instructions": "Close the complete affair in order. First open the task-result child and publish the Root Task's aggregate findings and acceptance evidence. The Root summary must cover the whole Task DAG, so inspect constituent Task refs and their findings when needed instead of assuming inherited.md contains the transitive closure. Preserve source refs in the Root findings. Only after the Root Task result is durable should you enter this Publication's declared Project knowledge publication and decide which conclusions, if any, deserve long-term curation.",
-   "source_sha256": "05700f47c983ffad98ca1c4eb4e61f178c76210c79f7399b7a73291a5c1acaf0",
+   "instructions": "Close the complete affair in order. First open the task-result child and publish the Root Task's aggregate findings and acceptance evidence. The Root summary must cover the whole Task DAG, so inspect constituent Task refs and their findings when needed instead of assuming inherited.md contains the transitive closure. Preserve source refs in the Root findings. Only after the Root Task result is durable should you enter this Publication's declared Project knowledge publication and decide which conclusions, if any, deserve long-term curation; a Task may optionally belong to a Project, and a Root Task without one has no Project knowledge to curate.",
+   "source_sha256": "5aaedcafc84bbaf08cd0172bf68ad2ec43ee9cc367554ee60f8cf31f60522cc9",
    "uses": []
   },
   {
    "ref": "work/root-task-execution/root-task-result/task-result",
-   "instructions": "Publish the selected Task's result into its existing Project Resource context; do not create another mailbox, lifecycle, or parallel record. Read brief.md and the current result documents when needed. Write concise, durable findings: outcomes, decisions, changed refs, evidence links, blockers, and unexpected discoveries that a person or direct dependent Task can use. Record evidence against every brief acceptance criterion in acceptance.md. Add the exact standalone line `OC-ACCEPTANCE: PASS` only after every criterion has actually passed. During automatic execution, judge those criteria from the requested deliverable and observable evidence, not from the Task's lifecycle status: the automation evidence check owns the later transition to done. Do not call move-task, and do not withhold the PASS line merely because the Task is not done yet or a direct lifecycle mutation is refused. Partial evidence, an out-of-workspace workaround, or a genuine deliverable blocker must not include that line. Report the actual publication state before finishing.",
-   "source_sha256": "8d55d140d462358cf81403784c8ef8235b34831b3129993e58ffcc31d12fcea9",
+   "instructions": "Publish the selected Task's result into its existing Task Context; do not create another mailbox, lifecycle, or parallel record. Read brief.md and the current result documents when needed. Write concise, durable findings: outcomes, decisions, changed refs, evidence links, blockers, and unexpected discoveries that a person or direct dependent Task can use. Record evidence against every brief acceptance criterion in acceptance.md. Add the exact standalone line `OC-ACCEPTANCE: PASS` only after every criterion has actually passed. During automatic execution, judge those criteria from the requested deliverable and observable evidence, not from the Task's lifecycle status: the automation evidence check owns the later transition to done. Do not call move-task, and do not withhold the PASS line merely because the Task is not done yet or a direct lifecycle mutation is refused. Partial evidence, an out-of-workspace workaround, or a genuine deliverable blocker must not include that line. Report the actual publication state before finishing.",
+   "source_sha256": "5e2ae1e1c1476dca842d834bf0860ece9f3d4771cec9f4dabe216d7fe55e06d2",
    "uses": []
   },
   {

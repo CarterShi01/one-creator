@@ -12,6 +12,7 @@ import json
 import os
 from pathlib import Path
 
+from ..kernel.references import task_ref
 from ..modules.project.adapters import (
     ObjectDbKnowledgePromotionRepository, ObjectDbProjectBindingRepository, ObjectDbProjectRepository,
     ObjectDbProjectWorkspaceRepository,
@@ -41,7 +42,8 @@ from ..modules.authorization.adapters import AccountPrincipalDirectory, SqlAutho
 from ..modules.authorization.application import AuthorizationService
 from ..modules.authorization.domain.model import AccessRequest, ResourceScope
 from ..modules.work.adapters import (
-    ObjectDbLeaseRepository, ObjectDbPlanReceiptRepository, ObjectDbWorkStore,
+    ContentTaskContextStorage, ObjectDbLeaseRepository, ObjectDbPlanReceiptRepository,
+    ObjectDbWorkStore,
 )
 from ..modules.work.application import (
     LeaseMessages, WorkActor, WorkApplication, WorkLeaseApplication,
@@ -101,9 +103,6 @@ from ..modules.operations.adapters import (
     PersistedOperationsProjection,
 )
 from ..modules.operations.application import InstanceAddress, OperationsApplication
-from ..modules.project.adapters.task_context_storage import (
-    ContentTaskContextStorage,
-)
 from .message_integrations import (
     ProjectKnowledgeMessageProjection,
     configured_message_recipient_ref,
@@ -209,7 +208,6 @@ class ApplicationServices:
             self.project_repository,
             context_storage=self.project_context_storage,
             resource_search=self.project_resource_search,
-            task_context=task_context,
             context_authorize=self._authorize_project_context,
             binding=self.project_binding_api,
             access_authorize=self._authorize_project_access,
@@ -330,7 +328,7 @@ class ApplicationServices:
             planning_context_reader=self._planning_context_closure,
             plan_receipts=ObjectDbPlanReceiptRepository(factory=self.relational),
             clock=self.clock,
-            access_authorize=self._authorize_project_access,
+            access_authorize=self._authorize_work_access,
         )
         self.account_store = AccountStore(factory=self.relational, project_api=self.project_api)
         self.account_oauth = self.account_store.adapter(account_oauth)
@@ -671,10 +669,7 @@ class ApplicationServices:
     def _audit_work_lease(self, event: dict) -> object:
         canonical = json.dumps(event, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
         receipt_id = "work-lease:" + hashlib.sha256(canonical.encode()).hexdigest()[:32]
-        target = (
-            f"kanban://{event['project']}/_work/{event['task_id']}"
-            if event.get("task_id") else "cockpit://work/dispatch"
-        )
+        target = task_ref(event["task_id"]) if event.get("task_id") else "cockpit://work/dispatch"
         return self.audit_api.append({
             "receipt_id": receipt_id,
             "type": "change",
@@ -736,6 +731,14 @@ class ApplicationServices:
         )
         if not decision.allowed:
             raise PermissionError("tenant_resource_forbidden")
+
+    def _authorize_work_access(self, slug: str | None, action: str) -> None:
+        """Work Tasks with a Project use its scope; Tasks without one, the tenant's."""
+
+        if slug is None:
+            self._authorize_tenant_resource(action, "work.task")
+        else:
+            self._authorize_project_access(slug, action)
 
     def _authorize_project_context(self, slug: str, write: bool) -> None:
         self._authorize_project_access(slug, "update" if write else "read")

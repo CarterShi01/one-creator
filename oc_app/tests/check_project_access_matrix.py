@@ -82,6 +82,12 @@ def check() -> None:
             role="viewer", expected_revision=1, now=NOW,
         )
 
+        with bound(Principal(subject="alice", claims={"account_epoch": 1})):
+            apollo_task = services.work_api.create_task("Plan launch", project="apollo")["task"]
+            # ADR 0156: a Task without a Project is authorized at tenant scope.
+            loose_task = services.work_api.create_task("Sort the inbox")["task"]
+            assert loose_task["project"] is None
+
         with bound(Principal(subject="bob", claims={"account_epoch": 1})):
             listing = services.project_api.list_projects()
             assert [row["slug"] for row in listing["projects"]] == ["apollo"]
@@ -93,12 +99,18 @@ def check() -> None:
                 lambda: services.project_api.revise_project(
                     slug="apollo", expected_revision=1, title="Denied",
                 ),
-                lambda: services.work_api.add_comment("apollo", "1", "must deny before provider I/O"),
+                lambda: services.work_api.add_comment(
+                    "1", "must deny before provider I/O", project="secret",
+                ),
+                lambda: services.work_api.add_comment(apollo_task["id"], "viewer cannot comment"),
+                lambda: services.work_api.update_task(loose_task["id"], title="member cannot edit"),
+                lambda: services.work_api.create_task("member cannot create"),
                 lambda: services.work_lease_api.set_dispatch_pause(True, project="apollo"),
                 lambda: services.project_workspace_api.set_workspace(
                     project="apollo", machine_ref="machine://missing", workspace="/tmp",
                 ),
-                lambda: services.work_lease_api.claim_task("apollo", "1", "codex"),
+                lambda: services.work_lease_api.claim_task("1", "codex", project="apollo"),
+                lambda: services.work_lease_api.claim_task(loose_task["id"], "codex"),
             ):
                 try:
                     operation()
@@ -106,6 +118,12 @@ def check() -> None:
                     pass
                 else:
                     raise AssertionError("Project access matrix allowed an unauthorized operation")
+            # A tenant member reads Tasks without a Project and those of its Projects.
+            assert services.work_api.get_task(loose_task["id"])["id"] == loose_task["id"]
+            visible = {row["id"] for row in services.work_api.list_tasks()["tasks"]}
+            assert visible == {apollo_task["id"], loose_task["id"]}
+            assert [row["id"] for row in services.work_api.list_tasks(project="none")["tasks"]] == [
+                loose_task["id"]]
 
         with bind(store):
             assert users.invite_identity("carol", "carol@example.test")["ok"]

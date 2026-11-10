@@ -122,22 +122,30 @@ class TeamApplication:
                                  "division": profile.division, "project": profile.project})]
         return {"count": len(rows), "roles": rows}
 
-    def resolve_assignment(self, project: str, assignee: str,
+    def resolve_assignment(self, project: str | None, assignee: str,
                            selector: str = "*") -> dict:
         """Resolve one Task assignee to its declared Profile and Hand.
+
+        ``project`` is ``None`` for a Task without a Project; only Profiles
+        that apply to every Project (``"*"``) serve such a Task.
 
         ``selector`` remains a catalog-query compatibility seam. New Task and
         Automation paths call this method without a selector; physical routing
         never depends on Team query expressions.
         """
-        slug = self._project_scope(project)
+        slug = None if project is None else self._project_scope(project)
         name = str(assignee or "").strip()
         if not name:
             raise ValueError("automatic Task requires a Team Profile assignee")
         profile = next((row for row in self.catalog.profiles() if row.name == name), None)
         if profile is None:
             raise ValueError(f"Task assignee {name!r} is not a declared Team Profile")
-        if profile.project not in {"*", slug}:
+        if slug is None and profile.project != "*":
+            raise ValueError(
+                f"Team Profile {name!r} applies only to Project {profile.project!r}; "
+                "a Task without a Project needs a Profile that applies to every Project"
+            )
+        if slug is not None and profile.project not in {"*", slug}:
             raise ValueError(
                 f"Team Profile {name!r} does not apply to Project {slug!r}"
             )

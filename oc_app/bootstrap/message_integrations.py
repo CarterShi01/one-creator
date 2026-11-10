@@ -11,6 +11,7 @@ from dataclasses import dataclass
 import os
 
 from ..modules.message.api import MessageSink
+from ..kernel.references import task_ref
 from ..modules.message.domain.model import principal_ref
 
 
@@ -48,7 +49,7 @@ class ProjectKnowledgeMessageProjection:
             instruction="核对来源与长期价值后，批准写入项目文档或拒绝。",
             evidence_refs=(f"project-knowledge://{promotion_id}",),
             subject_refs=(
-                f"project://{project}", f"kanban://{project}/_work/{task_id}",
+                f"project://{project}", task_ref(task_id),
                 f"project-knowledge://{promotion_id}",
             ),
             occurred_at=str(promotion["created_at"]),

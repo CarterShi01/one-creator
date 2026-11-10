@@ -5,35 +5,38 @@ from __future__ import annotations
 from copy import deepcopy
 import json
 
+from oc_app.kernel.references import task_context_ref, task_ref
 from oc_app.modules.work.application import WorkActor, WorkApplication
 
 
 class MemoryStore:
+    """A WorkStore with global Task ids and an optional Project per Task."""
+
     def __init__(self) -> None:
-        self.rows: dict[str, dict[str, dict]] = {}
+        self.rows: dict[str, dict] = {}
         self.next_id = 1
 
-    def ensure_project(self, project):
-        self.rows.setdefault(project, {})
-        return {"ok": True, "project": project}
-
-    def list_tasks(self, project, *, include_archived=False):
-        rows = list(self.rows.get(project, {}).values())
+    def list_tasks(self, *, include_archived=False):
+        rows = list(self.rows.values())
         if not include_archived:
             rows = [row for row in rows if row["status"] != "archived"]
-        return deepcopy(rows)
+        return deepcopy([self._public(row) for row in rows])
 
-    def get_task(self, project, task_id):
-        value = self.rows.get(project, {}).get(str(task_id))
-        return deepcopy(value) if value else None
+    def get_task(self, task_id):
+        value = self.rows.get(str(task_id))
+        return deepcopy(self._public(value)) if value else None
 
-    def create_task(self, project, *, title, description, dependencies, metadata):
-        self.ensure_project(project)
+    @staticmethod
+    def _public(row):
+        return {key: value for key, value in row.items() if not key.startswith("_")}
+
+    def create_task(self, *, project, title, description, dependencies, metadata):
         task_id = str(self.next_id)
         self.next_id += 1
         allocation = json.loads(metadata["oc_allocation_json"])
         row = {
-            "id": task_id, "title": title, "description": description,
+            "id": task_id, "ref": task_ref(task_id), "context_ref": task_context_ref(task_id),
+            "project": project, "title": title, "description": description,
             "status": "todo", "dependencies": list(dependencies),
             "assignee": metadata.get("oc_assignee") or None,
             "allocation": allocation,
@@ -58,12 +61,11 @@ class MemoryStore:
             },
             "revision": "1",
         }
-        self.rows[project][task_id] = row
-        return {"ok": True, "deduped": False, "task": deepcopy(row)}
+        self.rows[task_id] = row
+        return {"ok": True, "deduped": False, "task": deepcopy(self._public(row))}
 
-    def update_task(self, project, task_id, *, title, description, metadata,
-                    expected_revision):
-        row = self.rows[project][task_id]
+    def update_task(self, task_id, *, title, description, metadata, expected_revision):
+        row = self.rows[task_id]
         if expected_revision is not None and expected_revision != row["revision"]:
             raise RuntimeError("conflict")
         if title is not None:
@@ -94,30 +96,37 @@ class MemoryStore:
                 "agent": metadata.get("oc_agent") or None,
             }
         row["revision"] = str(int(row["revision"]) + 1)
-        return {"ok": True, "task": deepcopy(row)}
+        return {"ok": True, "task": deepcopy(self._public(row))}
 
-    def move_task(self, project, task_id, *, status, expected_revision):
-        row = self.rows[project][task_id]
+    def move_task(self, task_id, *, status, expected_revision):
+        row = self.rows[task_id]
         row["status"] = status
         row["revision"] = str(int(row["revision"]) + 1)
-        return {"ok": True, "task": deepcopy(row)}
+        return {"ok": True, "task": deepcopy(self._public(row))}
 
-    def replace_dependencies(self, project, task_id, dependencies):
-        self.rows[project][task_id]["dependencies"] = list(dependencies)
-        return {"ok": True, "task": deepcopy(self.rows[project][task_id])}
+    def replace_dependencies(self, task_id, dependencies):
+        self.rows[task_id]["dependencies"] = list(dependencies)
+        return {"ok": True, "task": deepcopy(self._public(self.rows[task_id]))}
 
-    def archive_task(self, project, task_id):
-        self.rows[project][task_id]["status"] = "archived"
+    def archive_task(self, task_id):
+        self.rows[task_id]["status"] = "archived"
         return {"ok": True, "task_id": task_id, "status": "archived"}
 
-    def add_comment(self, project, task_id, body, author):
-        comments = self.rows[project][task_id].setdefault("_comments", [])
+    def add_comment(self, task_id, body, author):
+        comments = self.rows[task_id].setdefault("_comments", [])
         comments.append({"comment_id": str(len(comments) + 1), "author": author,
                          "body": body, "created_at": None})
         return {"ok": True, "comment_id": comments[-1]["comment_id"]}
 
-    def list_comments(self, project, task_id):
-        return deepcopy(self.rows[project][task_id].get("_comments", []))
+    def list_comments(self, task_id):
+        return deepcopy(self.rows[task_id].get("_comments", []))
+
+
+def _resolve_assignment(project, assignee):
+    # Like Team: a Task without a Project accepts only Profiles for every Project.
+    if project is None and assignee == "demo-only":
+        raise ValueError(f"{assignee} applies only to one Project, not to every Project")
+    return {"profile": {"name": assignee, "hand": "pi", "compatible_harnesses": ["pi"]}}
 
 
 def check(store=None) -> None:
@@ -126,31 +135,33 @@ def check(store=None) -> None:
     app = WorkApplication(
         store, actor=lambda: WorkActor("alice", founder=True, allowed_projects=("demo",)),
         project_lookup=lambda slug: {"slug": slug},
-        team=type("Team", (), {"resolve_assignment": staticmethod(
-            lambda project, assignee: {"profile": {
-                "name": assignee, "hand": "pi", "compatible_harnesses": ["pi"],
-            }}
-        )})(),
+        team=type("Team", (), {"resolve_assignment": staticmethod(_resolve_assignment)})(),
     )
 
-    first = app.create_task("demo", "Prepare", description="prepare inputs")
+    first = app.create_task("Prepare", project="demo", description="prepare inputs")
     first_id = first["task"]["id"]
+    assert first["task"]["ref"] == f"work://task/{first_id}"
+    assert first["task"]["context_ref"] == f"work://task/{first_id}/context"
     # A collaborator must be able to read back what the other side wrote.
-    app.add_comment("demo", first_id, "  review requested  ")
-    app.add_comment("demo", first_id, "approved")
-    thread = app.list_comments("project://demo", first_id)
+    app.add_comment(first_id, "  review requested  ", project="demo")
+    app.add_comment(first_id, "approved")
+    thread = app.list_comments(first_id, project="project://demo")
     assert thread["count"] == 2 and thread["task_id"] == first_id
+    assert thread["project"] == "demo"
     assert [(c["author"], c["body"]) for c in thread["comments"]] == [
         ("alice", "review requested"), ("alice", "approved"),
     ]
-    try:
-        app.list_comments("demo", "999")
-    except KeyError:
-        pass
-    else:
-        raise AssertionError("comments of a missing Task were listed")
+    for missing in (lambda: app.list_comments("999"),
+                    lambda: app.list_comments(first_id, project="other"),
+                    lambda: app.list_comments(first_id, project="none")):
+        try:
+            missing()
+        except KeyError:
+            pass
+        else:
+            raise AssertionError("comments of a missing or mismatched Task were listed")
     second = app.create_task(
-        "project://demo", "Execute", dependencies=[first_id],
+        "Execute", project="project://demo", dependencies=[first_id],
         assignee="automation-operator", execution_mode="automatic",
     )
     second_id = second["task"]["id"]
@@ -161,10 +172,10 @@ def check(store=None) -> None:
     }
     assert second["task"]["execution"]["unattended"] is False
     assert second["task"]["execution"]["materials_committed"] is False
-    assert app.list_tasks("demo")["board"] == "demo/_work"
-    assert app.get_task("demo", first_id)["status"] == "ready"
-    assert app.get_task("demo", second_id)["status"] == "todo"
-    assert [row["id"] for row in app.ready_tasks("demo")["tasks"]] == [first_id]
+    assert app.list_tasks(project="demo")["project"] == "demo"
+    assert app.get_task(first_id)["status"] == "ready"
+    assert app.get_task(second_id, project="demo")["status"] == "todo"
+    assert [row["id"] for row in app.ready_tasks(project="demo")["tasks"]] == [first_id]
     root_board = app.task_board(project="demo", status="todo", limit=20)
     assert root_board["level"] == "root"
     assert [row["id"] for row in root_board["tasks"]] == [second_id]
@@ -173,27 +184,28 @@ def check(store=None) -> None:
     assert first_page["tasks"][0]["project"] == "demo"
 
     try:
-        app.create_task("demo", "Legacy routed", assignee="automation-operator",
+        app.create_task("Legacy routed", project="demo", assignee="automation-operator",
                         execution_mode="automatic", lane_ref="beijing-pi")
     except ValueError as error:
         assert "no longer accept" in str(error)
     else:
         raise AssertionError("an automatic Task accepted legacy physical routing")
 
-    unassigned = app.create_task("demo", "Unassigned", execution_mode="automatic")
+    unassigned = app.create_task("Unassigned", project="demo", execution_mode="automatic")
     assert unassigned["task"]["assignee"] is None
     assert unassigned["task"]["execution"] == {
         "mode": "automatic", "hand": None, "materials_committed": False,
         "dispatchable": False, "requires_default_execution": False,
         "unattended": False, "machine": None, "agent": None,
     }
-    app.archive_task("demo", unassigned["task"]["id"])
+    app.archive_task(unassigned["task"]["id"])
 
-    dag = app.task_dag("demo", second_id)
+    dag = app.task_dag(second_id)
     assert dag["root_id"] == second_id and dag["selected_id"] == second_id
+    assert dag["project"] == "demo"
     assert {row["id"] for row in dag["cards"]} == {first_id, second_id}
     assert dag["truncated"] is False
-    projected = {row["id"]: row["dag"] for row in app.list_tasks("demo")["tasks"]}
+    projected = {row["id"]: row["dag"] for row in app.list_tasks(project="demo")["tasks"]}
     assert projected[first_id] == {
         "root_id": second_id, "root_ids": [second_id], "role": "task", "size": 2,
     }
@@ -202,90 +214,130 @@ def check(store=None) -> None:
     }
 
     try:
-        app.move_task("demo", second_id, "running")
+        app.move_task(second_id, "running")
     except ValueError as error:
         assert "dependencies" in str(error)
     else:
         raise AssertionError("a blocked dependency started")
 
-    app.move_task("demo", first_id, "done")
-    assert app.get_task("demo", second_id)["status"] == "ready"
+    app.move_task(first_id, "done", project="demo")
+    assert app.get_task(second_id)["status"] == "ready"
     assert [row["id"] for row in app.task_board(
         project="demo", status="ready",
     )["tasks"]] == [second_id], "a mutation must invalidate the Root-board read window"
-    app.move_task("demo", second_id, "running")
+    app.move_task(second_id, "running")
     try:
-        app.move_task("demo", second_id, "done")
+        app.move_task(second_id, "done")
     except PermissionError as error:
         assert "submit-task" in str(error)
     else:
         raise AssertionError("a user bypassed automatic completion evidence")
-    store.move_task("demo", second_id, status="done", expected_revision=None)
+    store.move_task(second_id, status="done", expected_revision=None)
 
-    graph = app.task_graph("demo")
+    graph = app.task_graph(project="demo")
     assert graph["links"] == [{"parent": first_id, "child": second_id}]
     assert {row["id"]: row["depth"] for row in graph["cards"]} == {
         first_id: 0, second_id: 1,
     }
 
-    third_id = app.create_task("demo", "Publish")["task"]["id"]
-    app.add_dependency("demo", third_id, second_id)
-    assert app.task_dag("demo", first_id)["root_id"] == third_id
+    third_id = app.create_task("Publish", project="demo")["task"]["id"]
+    app.add_dependency(third_id, second_id)
+    assert app.task_dag(first_id)["root_id"] == third_id
     try:
-        app.add_dependency("demo", first_id, third_id)
+        app.add_dependency(first_id, third_id)
     except ValueError as error:
         assert "cycle" in str(error)
     else:
         raise AssertionError("a cyclic dependency was accepted")
 
     try:
-        app.archive_task("demo", second_id)
+        app.archive_task(second_id)
     except ValueError as error:
         assert third_id in str(error)
     else:
         raise AssertionError("a referenced Task was archived")
 
-    app.remove_dependency("demo", third_id, second_id)
-    assert app.archive_task("demo", second_id)["status"] == "archived"
+    app.remove_dependency(third_id, second_id, project="demo")
+    assert app.archive_task(second_id)["status"] == "archived"
 
-    common = app.create_task("fanout", "Shared prerequisite")["task"]["id"]
-    left = app.create_task("fanout", "Left outcome", dependencies=[common])["task"]["id"]
-    right = app.create_task("fanout", "Right outcome", dependencies=[common])["task"]["id"]
-    membership = {row["id"]: row["dag"] for row in app.list_tasks("fanout")["tasks"]}
+    # ADR 0156: a Task may have no Project; it joins the same DAG and listings.
+    loose = app.create_task("Write the launch note", description="no Project yet")["task"]
+    loose_id = loose["id"]
+    assert loose["project"] is None and loose["ref"] == f"work://task/{loose_id}"
+    assert app.create_task("Explicitly none", project="none")["task"]["project"] is None
+    unscoped = app.list_tasks(project="none")
+    assert unscoped["project"] == "none"
+    assert {row["project"] for row in unscoped["tasks"]} == {None}
+    assert loose_id in {row["id"] for row in unscoped["tasks"]}
+    assert loose_id not in {row["id"] for row in app.list_tasks(project="demo")["tasks"]}
+    everything = app.list_tasks()
+    assert everything["project"] is None
+    assert {loose_id, first_id, third_id} <= {row["id"] for row in everything["tasks"]}
+    assert app.get_task(loose_id, project="none")["id"] == loose_id
+    try:
+        app.get_task(loose_id, project="demo")
+    except KeyError:
+        pass
+    else:
+        raise AssertionError("a Task without a Project matched a Project filter")
+    # Dependencies may join a Project Task and a Task without a Project.
+    app.add_dependency(loose_id, third_id)
+    assert app.get_task(loose_id)["dependencies"] == [third_id]
+    assert app.task_dag(third_id)["root_id"] == loose_id
+    updated = app.update_task(loose_id, title="Write and send the launch note")["task"]
+    assert updated["title"] == "Write and send the launch note" and updated["project"] is None
+    unscoped_board = app.task_board(project="none", status="todo")
+    assert [row["id"] for row in unscoped_board["tasks"]] == [loose_id]
+    assert unscoped_board["project"] == "none"
+    try:
+        app.create_task("Project-only Profile", execution_mode="automatic",
+                        assignee="demo-only")
+    except ValueError as error:
+        assert "every Project" in str(error)
+    else:
+        raise AssertionError("a Task without a Project accepted a Project-only Profile")
+
+    common = app.create_task("Shared prerequisite", project="fanout")["task"]["id"]
+    left = app.create_task("Left outcome", project="fanout", dependencies=[common])["task"]["id"]
+    right = app.create_task("Right outcome", project="fanout", dependencies=[common])["task"]["id"]
+    membership = {row["id"]: row["dag"] for row in app.list_tasks(project="fanout")["tasks"]}
     assert membership[common]["role"] == "shared"
     assert membership[common]["root_ids"] == [left, right]
     try:
-        app.task_dag("fanout", common)
+        app.task_dag(common)
     except RuntimeError as error:
         assert "multiple Root Tasks" in str(error)
     else:
         raise AssertionError("an ambiguous fan-out Task silently selected one Root")
-    assert app.task_dag("fanout", left)["root_id"] == left
+    assert app.task_dag(left)["root_id"] == left
+    assert common not in {row["id"] for row in app.list_tasks()["tasks"]}, (
+        "an unfiltered listing covers only the caller's visible Projects"
+    )
 
-    live = app.create_task("archive-dag", "Still active")["task"]["id"]
+    live = app.create_task("Still active", project="archive-dag")["task"]["id"]
     archived_downstream = app.create_task(
-        "archive-dag", "Archived outcome", dependencies=[live],
+        "Archived outcome", project="archive-dag", dependencies=[live],
     )["task"]["id"]
-    app.archive_task("archive-dag", archived_downstream)
-    assert app.get_task("archive-dag", live)["dag"] == {
+    app.archive_task(archived_downstream)
+    assert app.get_task(live)["dag"] == {
         "root_id": live, "root_ids": [live], "role": "root", "size": 1,
     }, "an archived downstream Task must not change a live Task's DAG identity"
-    assert app.get_task("archive-dag", archived_downstream)["dag"]["root_id"] == archived_downstream
-    archived_dag = app.task_dag("archive-dag", archived_downstream)
+    assert app.get_task(archived_downstream)["dag"]["root_id"] == archived_downstream
+    archived_dag = app.task_dag(archived_downstream)
     assert archived_dag["root_id"] == archived_downstream
     assert archived_dag["selected_id"] == archived_downstream
     assert {row["id"] for row in archived_dag["cards"]} == {
         live, archived_downstream,
     }, "a direct archived Root link must reopen its complete historical DAG"
 
-    assert app.list_tasks("secret")["tasks"] == [], (
+    assert app.list_tasks(project="secret")["tasks"] == [], (
         "tenant-access-v2 must deny a Project outside the caller's explicit scope"
     )
 
 
 def main() -> int:
     check()
-    print("Work: project board, Task DAG, derived ready and scoped Project access pass")
+    print("Work: Tasks with and without a Project, Task DAG, derived ready and scoped access pass")
     return 0
 
 

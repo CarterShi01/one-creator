@@ -116,7 +116,7 @@ class AutopilotEndToEndTest(unittest.TestCase):
             folder = root / "apollo-checkout"
             folder.mkdir()
             unattended = work.create_task(
-                "apollo", "Refactor the parser", execution_mode="automatic",
+                "Refactor the parser", project="apollo", execution_mode="automatic",
                 allocation=ANY_AGENT, acceptance=["Parser tests pass"], unattended=True,
             )["task"]
 
@@ -153,12 +153,12 @@ class AutopilotEndToEndTest(unittest.TestCase):
             ref, spec = engine.opened[0]
             self.assertEqual(spec.mcp_url, base + "/mcp")
             token = _token(spec.first_message)
-            view = leases.task_lease("apollo", str(unattended["id"]))
+            view = leases.task_lease(str(unattended["id"]))
             self.assertEqual(view["lease"]["holder"]["machine"], MACHINE)
             self.assertIn("开工", view["lease"]["last_progress"]["summary"])
 
             # The schedule created its own unattended Task for this machine.
-            created = [row for row in work.list_tasks("apollo")["tasks"]
+            created = [row for row in work.list_tasks(project="apollo")["tasks"]
                        if row["title"] == "Nightly dependency audit"]
             self.assertEqual(len(created), 1)
             self.assertIs(created[0]["execution"]["unattended"], True)
@@ -180,7 +180,7 @@ class AutopilotEndToEndTest(unittest.TestCase):
             self.assertIn("第 2/4 轮", engine.sessions[ref]["messages"][-1])
 
             # A direction from the person reaches the session within one check.
-            leases.control_task("apollo", str(unattended["id"]), "steer", note="Keep the API stable")
+            leases.control_task(str(unattended["id"]), "steer", note="Keep the API stable")
             tick()
             self.assertIn("Keep the API stable", engine.sessions[ref]["messages"][-1])
 
@@ -190,7 +190,7 @@ class AutopilotEndToEndTest(unittest.TestCase):
             for _ in range(3):
                 tick(60)
             self.assertEqual(hold.round, 2)
-            leases.answer_question("apollo", str(unattended["id"]), "Yes, rename it")
+            leases.answer_question(str(unattended["id"]), "Yes, rename it")
             tick(20)
             self.assertIn("已经有人回答", engine.sessions[ref]["messages"][-1])
             answer = agent.invoke("work/claim/report-progress",
@@ -206,21 +206,21 @@ class AutopilotEndToEndTest(unittest.TestCase):
             self.assertTrue(submitted["ok"], submitted)
             tick()
             self.assertIn(ref, engine.stopped)
-            self.assertEqual(work.get_task("apollo", str(unattended["id"]))["status"], "done")
+            self.assertEqual(work.get_task(str(unattended["id"]))["status"], "done")
 
             # The scheduled Task is claimed next; a stop takes effect on the next check.
             tick(10)
             second = driver.state.holds[0]
             self.assertEqual(second.title, "Nightly dependency audit")
-            leases.control_task("apollo", second.task_id, "stop", note="Not tonight")
+            leases.control_task(second.task_id, "stop", note="Not tonight")
             tick()
             self.assertEqual(driver.state.holds, [])
             self.assertIn(second.session or engine.opened[-1][0], engine.stopped)
-            self.assertEqual(work.get_task("apollo", second.task_id)["status"], "blocked")
+            self.assertEqual(work.get_task(second.task_id)["status"], "blocked")
 
             # The schedule does not fire twice in its period.
             tick(30)
-            again = [row for row in work.list_tasks("apollo")["tasks"]
+            again = [row for row in work.list_tasks(project="apollo")["tasks"]
                      if row["title"] == "Nightly dependency audit"]
             self.assertEqual(len(again), 1)
 

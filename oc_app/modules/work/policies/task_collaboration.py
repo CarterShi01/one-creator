@@ -87,6 +87,9 @@ def task_execution_descriptor(task: dict) -> dict:
         "root_task_id": str((dag or {}).get("root_id") or ""),
         **selected,
     }
+    if not task.get("project"):
+        # Only a Project's Root Task contributes to Project knowledge.
+        descriptor.pop("project_publication_ref", None)
     versions = []
     allocation = task.get("allocation") or {}
     for row in allocation.get("assignments", []):

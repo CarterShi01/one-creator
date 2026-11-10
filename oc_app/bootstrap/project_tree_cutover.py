@@ -335,10 +335,10 @@ class ProjectTreeCutover:
                 ):
                     parts = relative.split("/")
                     if len(parts) >= 4 and parts[0] == "tasks" and parts[2] == "context":
+                        # Task Context belongs to Work, not the Project (ADR 0156).
                         resources.append((
                             slug,
-                            f"content/projects/{slug}/work/tasks/{parts[1]}/context/"
-                            + "/".join(parts[3:]),
+                            f"content/work/{parts[1]}/context/" + "/".join(parts[3:]),
                             body,
                         ))
                         legacy_task_resources += 1
