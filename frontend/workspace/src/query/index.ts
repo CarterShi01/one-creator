@@ -33,3 +33,7 @@ export type { GraphDiff, GraphHistory, GraphRevision, GraphStatus, TeamEvolution
 export { autopilotInstallCommand, durationLabel, instantLabel, leaseStateLabel, machineLoadLabel, reachabilityLabel, taskDetailHref, taskFromRef, taskProjectLabel, unattendedMachines, wakeLevelLabel } from "./views/dispatch";
 export { mobileNextQueries } from "./mobile-next.queries";
 export type { MutationReceipt, RemoteState } from "@frontend/frontend-core";
+export { spaceFilesApi } from "./space-files.api";
+export { spaceFilesQueries } from "./space-files.queries";
+export { bytesToBase64, localSpacePath, projectResourceTarget, sizeLabel, spaceArea, spaceFileEditable, spaceParent } from "./views/space-files";
+export type { SpaceArea, SpaceEntry, SpaceFile, SpaceHistoryEntry, SpaceImportPreview, SpaceImportReceipt, SpaceTree, SpaceVersion } from "./views/space-files";

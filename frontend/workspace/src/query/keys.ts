@@ -78,6 +78,13 @@ export const queryKeys = {
     graphHistory: () => ["operations", "graph-history"] as const,
     graphDiff: (from: string, to: string) => ["operations", "graph-diff", from, to] as const,
   },
+  spaceFiles: {
+    all: ["space-files"] as const,
+    tree: (path: string) => ["space-files", "tree", path] as const,
+    file: (path: string) => ["space-files", "file", path] as const,
+    history: (path: string) => ["space-files", "history", path] as const,
+    version: (id: string) => ["space-files", "version", id] as const,
+  },
   mobileNext: {
     all: ["mobile-next"] as const,
     work: () => ["mobile-next", "work"] as const,

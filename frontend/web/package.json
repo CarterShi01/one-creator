@@ -21,7 +21,7 @@
     "test": "node --test scripts/*.test.mjs && npm run check:migration && playwright test --config playwright.ui-contract.config.ts ui-contract/core.spec.ts",
     "storybook": "storybook dev -p 6106 --no-open",
     "build:storybook": "storybook build",
-    "test:ui-contract": "playwright test --config playwright.ui-contract.config.ts ui-contract/smoke.spec.ts ui-contract/layout.spec.ts ui-contract/human-wait-message.spec.ts ui-contract/managed-team.spec.ts",
+    "test:ui-contract": "playwright test --config playwright.ui-contract.config.ts ui-contract/smoke.spec.ts ui-contract/layout.spec.ts ui-contract/human-wait-message.spec.ts ui-contract/managed-team.spec.ts ui-contract/files.spec.ts",
     "test:system": "node scripts/check-system-e2e.mjs && playwright test --config playwright.system.config.ts",
     "audit:a11y": "playwright test --config playwright.ui-contract.config.ts ui-contract/a11y.spec.ts",
     "test:public-release": "playwright test --config playwright.public.config.ts",
