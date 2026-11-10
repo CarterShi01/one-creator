@@ -52,6 +52,8 @@ class MemoryStore:
                     (metadata.get("oc_execution_mode") or "manual") == "automatic"
                     and allocation.get("state") == "no_team_required"
                 ),
+                "runner": "sprite" if metadata.get("oc_runner") == "sprite" else "agent",
+                "machine": metadata.get("oc_machine") or None,
             },
             "revision": "1",
         }
@@ -86,6 +88,8 @@ class MemoryStore:
                     (metadata.get("oc_execution_mode") or "manual") == "automatic"
                     and allocation.get("state") == "no_team_required"
                 ),
+                "runner": "sprite" if metadata.get("oc_runner") == "sprite" else "agent",
+                "machine": metadata.get("oc_machine") or None,
             }
         row["revision"] = str(int(row["revision"]) + 1)
         return {"ok": True, "task": deepcopy(row)}
@@ -151,8 +155,9 @@ def check(store=None) -> None:
     assert second["task"]["execution"]["hand"] == "pi"
     assert set(second["task"]["execution"]) == {
         "mode", "hand", "materials_committed", "dispatchable",
-        "requires_default_execution",
+        "requires_default_execution", "runner", "machine",
     }
+    assert second["task"]["execution"]["runner"] == "agent"
     assert second["task"]["execution"]["materials_committed"] is False
     assert app.list_tasks("demo")["board"] == "demo/_work"
     assert app.get_task("demo", first_id)["status"] == "ready"
@@ -178,6 +183,7 @@ def check(store=None) -> None:
     assert unassigned["task"]["execution"] == {
         "mode": "automatic", "hand": None, "materials_committed": False,
         "dispatchable": False, "requires_default_execution": False,
+        "runner": "agent", "machine": None,
     }
     app.archive_task("demo", unassigned["task"]["id"])
 

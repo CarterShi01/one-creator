@@ -120,7 +120,7 @@ export const admissionApi = {
 export interface DeviceAuthorization {
   readonly ok: true;
   readonly user_code: string;
-  readonly agent: "pi" | "codex" | "claude";
+  readonly agent: "pi" | "codex" | "claude" | "mcp" | "sprite";
   readonly machine_ref: string;
   readonly machine_label: string;
   readonly expires_at: string;

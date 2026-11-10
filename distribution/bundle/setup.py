@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import io
 import json
+import os
 import re
 import shlex
 import tarfile
@@ -30,6 +31,36 @@ def setup_origin(value: str) -> str:
 #: Agent kinds the enroll command accepts, with their display labels.
 _AGENTS = (("claude", "Claude Code"), ("codex", "Codex"), ("pi", "Pi"),
            ("copilot", "GitHub Copilot"), ("mcp", "Generic MCP"))
+
+
+def sprite_section(origin: str, official_origin: str | None = None) -> dict:
+    """How a developer installs OC Sprite on a machine where Claude Code or Codex runs.
+
+    OC Sprite is a separate product (ADR 0155): it is downloaded from the
+    official site, never from this OC, and connects to this OC by its address.
+    """
+    official = (official_origin if official_origin is not None
+                else os.environ.get("OC_OFFICIAL_HOME_ORIGIN", "")).strip().rstrip("/")
+    try:
+        official = setup_origin(official) if official else ""
+    except ValueError:
+        official = ""
+    install_url = f"{official}/sprite/install.sh" if official else None
+    return {
+        "schema": "oc.sprite-setup/1",
+        "product": "OC Sprite",
+        "label": "OC 小精灵",
+        "meaning": ("Runs on the machine where Claude Code or Codex is signed in, takes unattended "
+                    "Tasks from this OC and keeps the Agent working until the Task is accepted."),
+        "install_url": install_url,
+        "install_command": f"curl -fsSL {shlex.quote(install_url)} | sh" if install_url else None,
+        "connect_command": f"oc-sprite connect {shlex.quote(origin)}",
+        "project_command": "oc-sprite project add <project> <folder>",
+        "requirements": ["Linux or macOS", "Python 3.10+",
+                         "Claude Code or Codex installed and signed in on that machine"],
+        "agent": "sprite",
+        "wake": "resident",
+    }
 
 
 def setup_contract(origin: str, catalog: ReleaseCatalog | None) -> dict:
@@ -84,6 +115,7 @@ def setup_contract(origin: str, catalog: ReleaseCatalog | None) -> dict:
         "capability_tiers": capability_tiers(),
         "entry_targets": public_entry_catalog(),
         "dispatch": dispatch_contract(),
+        "sprite": sprite_section(origin),
         "agents": [
             {"name": name, "label": label, "mcp": "supported",
              "enroll_command": f"oc enroll --agent {name}", "wake": agent_wake(name)}

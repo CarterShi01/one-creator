@@ -14,6 +14,10 @@
  ],
  "wake_levels": [
   {
+   "id": "resident",
+   "meaning": "OC Sprite runs on the Agent's machine, asks OC every few seconds and starts the Agent itself."
+  },
+  {
    "id": "events",
    "meaning": "The Agent's client subscribes to OC events over MCP and is started by them."
   },

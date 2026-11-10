@@ -36,11 +36,19 @@ from ..policies.task_lease import (
     format_time,
     hand_matches,
     later,
+    machine_value,
     parse_time,
     reachability,
+    runner_refusal,
     seconds_between,
+    slot_value,
     wake_level,
 )
+
+#: A Sprite asks every few seconds; quieter than this means it is not running.
+SPRITE_ONLINE_SECONDS = 90
+#: How often a Sprite's frequent calls may rewrite its presence row.
+_PRESENCE_TOUCH_SECONDS = 30
 from .service import WorkActor
 
 TENANT_SCOPE = "tenant"
@@ -128,18 +136,37 @@ class WorkLeaseApplication:
 
         return self._paused(project) is None
 
-    def _holder(self, agent: object) -> dict:
+    def _holder(self, agent: object, *, machine: object = None, slot: object = None,
+                machine_label: object = None) -> dict:
         selected = agent_id(agent)
+        where = machine_value(machine)
         principal = str(self.actor().principal_id)
         facts = dict(self.credential() or {}) if self.credential is not None else {}
         client = clean_text(facts.get("client_id"), 200)
-        key = hashlib.sha256(
-            "\0".join((principal, client, selected)).encode("utf-8")
-        ).hexdigest()[:32]
+        parts = [principal, client, selected]
+        holder: dict = {}
+        if where:
+            # OC Sprite: each concurrency slot on a machine holds its own lease.
+            number = slot_value(slot)
+            parts += [where, str(number)]
+            holder = {"machine": where, "slot": number,
+                      "machine_label": (clean_text(machine_label, 120)
+                                        or where.removeprefix("machine://"))}
+        key = hashlib.sha256("\0".join(parts).encode("utf-8")).hexdigest()[:32]
         return {
             "principal": principal, "client_id": client, "agent": selected,
-            "label": clean_text(facts.get("label"), 120) or selected, "key": key,
+            "label": clean_text(facts.get("label"), 120) or selected, "key": key, **holder,
         }
+
+    @staticmethod
+    def _presence_key(holder: dict) -> str:
+        """Presence is per Agent kind and machine, never per concurrency slot."""
+
+        if not holder.get("machine"):
+            return holder["key"]
+        return hashlib.sha256("\0".join((
+            holder["principal"], holder["client_id"], holder["agent"], holder["machine"],
+        )).encode("utf-8")).hexdigest()[:32]
 
     def _attend(self, operation: str, *args: object, **kwargs: object) -> object | None:
         """Attention is an observer: a Message failure never undoes a lease change."""
@@ -185,7 +212,10 @@ class WorkLeaseApplication:
             "task_id": lease["task_id"], "attempt_no": lease["attempt_no"],
             "state": lease["state"], "expires_at": lease["expires_at"],
             "holder": {"agent": holder.get("agent"), "label": holder.get("label"),
-                       "key": holder.get("key")},
+                       "key": holder.get("key"),
+                       **({"machine": holder.get("machine"),
+                           "machine_label": holder.get("machine_label"),
+                           "slot": holder.get("slot")} if holder.get("machine") else {})},
             "control": control_view(lease),
             "control_delivered": (
                 int(lease.get("acked_control_revision") or 0)
@@ -427,14 +457,26 @@ class WorkLeaseApplication:
 
     def _touch_presence(self, holder: dict, *, now: str, level: object = None,
                         heartbeat_minutes: object = None, detail: object = None,
-                        projects: tuple[str, ...] | None = None) -> dict:
-        current = self.repository.presence(holder["key"]) or {
-            "agent_key": holder["key"], "principal": holder["principal"],
+                        projects: tuple[str, ...] | None = None,
+                        machine_facts: dict | None = None, frequent: bool = False) -> dict:
+        key = self._presence_key(holder)
+        current = self.repository.presence(key) or {
+            "agent_key": key, "principal": holder["principal"],
             "client_id": holder["client_id"], "agent": holder["agent"],
             "label": holder["label"], "wake_level": "human", "heartbeat_minutes": 0,
             "wake_detail": "", "created_at": now,
         }
+        if (frequent and level is None and current.get("last_seen_at")
+                and seconds_between(current["last_seen_at"], now) < _PRESENCE_TOUCH_SECONDS
+                and not (current.get("probe_sent_at") and not current.get("probe_answered_at"))):
+            # A Sprite calls every few seconds; its row only needs a fresh time now and then.
+            return current
         updated = {**current, "label": holder["label"], "last_seen_at": now}
+        if holder.get("machine"):
+            updated.update(machine=holder["machine"],
+                           machine_label=holder.get("machine_label") or holder["machine"])
+        if machine_facts:
+            updated.update(machine_facts)
         if level is not None:
             updated["wake_level"] = wake_level(level)
         if heartbeat_minutes is not None:
@@ -452,16 +494,35 @@ class WorkLeaseApplication:
     # ------------------------------------------------------- Agent-facing
     def register_agent(self, agent: str, wake: str = "human", *,
                        heartbeat_minutes: int | None = None, detail: str = "",
-                       projects: list[str] | None = None) -> dict:
+                       projects: list[str] | None = None,
+                       machine: str | None = None, machine_label: str | None = None,
+                       capacity: int | None = None, version: str | None = None,
+                       schedules: list[dict] | None = None) -> dict:
         """Declare how this Agent learns of waiting work and start a reachability probe.
 
         ``projects`` names the Projects this Agent works on, usually those whose
         directories are bound on its machine; ``next-task`` then offers only their
         Tasks. Without it the Agent is offered every Project it may write to.
+
+        OC Sprite (wake level ``resident``) also names its machine, how many
+        Tasks it runs at once, its version and the schedules it keeps locally;
+        OC only shows them (ADR 0155).
         """
 
-        holder = self._holder(agent)
+        holder = self._holder(agent, machine=machine, machine_label=machine_label)
         now = self._now()
+        facts = None
+        if holder.get("machine"):
+            if wake_level(wake) != "resident":
+                raise ValueError("a machine is declared only with the resident wake level")
+            facts = {
+                "runner": "sprite",
+                "capacity": max(1, min(int(capacity or 1), 8)),
+                "version": clean_text(version, 40),
+                "schedules": _schedules(schedules),
+            }
+        elif wake_level(wake) == "resident":
+            raise ValueError("the resident wake level is OC Sprite's and needs a machine")
         served = None
         if projects is not None:
             if not isinstance(projects, list) or len(projects) > 64:
@@ -469,7 +530,7 @@ class WorkLeaseApplication:
             served = tuple(sorted({self._require_project_write(str(item)) for item in projects}))
         presence = self._touch_presence(
             holder, now=now, level=wake, heartbeat_minutes=heartbeat_minutes or 0,
-            detail=detail, projects=served,
+            detail=detail, projects=served, machine_facts=facts,
         )
         presence = self.repository.save_presence({
             **presence, "probe_sent_at": now, "probe_answered_at": None,
@@ -484,14 +545,20 @@ class WorkLeaseApplication:
         }
 
     def next_task(self, agent: str, project: str | None = None, *,
-                  wake: str | None = None, heartbeat_minutes: int | None = None) -> dict:
-        """Claim the next automatic Task this Agent may run, or say why there is none."""
+                  wake: str | None = None, heartbeat_minutes: int | None = None,
+                  machine: str | None = None, slot: int | None = None) -> dict:
+        """Claim the next automatic Task this Agent may run, or say why there is none.
 
-        holder = self._holder(agent)
+        OC Sprite names its *machine* and concurrency *slot*; it is offered only
+        unattended Tasks for that machine, and other callers never see those.
+        """
+
+        holder = self._holder(agent, machine=machine, slot=slot)
+        sprite = bool(holder.get("machine"))
         now = self._now()
         self._expire_due(now=now)
         presence = self._touch_presence(holder, now=now, level=wake,
-                                        heartbeat_minutes=heartbeat_minutes)
+                                        heartbeat_minutes=heartbeat_minutes, frequent=sprite)
         retry = self.settings.report_every_seconds
         if self.repository.control(TENANT_SCOPE)["paused"]:
             return {"ok": True, "work": None, "reason": "paused", "retry_after_seconds": retry}
@@ -513,6 +580,11 @@ class WorkLeaseApplication:
             if not self._accepting(slug):
                 continue
             for task in self._claimable(slug):
+                refusal = runner_refusal(task, holder.get("machine") or "")
+                if refusal is not None:
+                    if not sprite:
+                        skipped.append({"task_ref": task.get("ref"), "reason": refusal})
+                    continue
                 if not hand_matches((task.get("execution") or {}).get("hand"),
                                     holder["agent"], aliases):
                     skipped.append({"task_ref": task.get("ref"), "reason": "another Agent kind"})
@@ -523,8 +595,9 @@ class WorkLeaseApplication:
                     continue
                 except (RuntimeError, ValueError) as error:
                     skipped.append({"task_ref": task.get("ref"), "reason": str(error)[:200]})
-        for slug in candidates:
+        for slug in candidates if not sprite else ():
             # Work this Agent kind cannot take still needs someone's attention.
+            # A Sprite asks every few seconds; the serving sweep covers it.
             self._escalate_unclaimed(slug, now=now)
         return {"ok": True, "work": None, "reason": "none", "retry_after_seconds": retry,
                 "skipped": skipped[:20]}
@@ -548,6 +621,9 @@ class WorkLeaseApplication:
                    else frozenset())
         if not hand_matches((task.get("execution") or {}).get("hand"), holder["agent"], aliases):
             raise ValueError("this Task is assigned to another Agent kind")
+        refusal = runner_refusal(task, "")
+        if refusal is not None:
+            raise ValueError("this Task " + refusal)
         if len(self.repository.open_for_holder(holder["key"])) >= self.settings.per_agent:
             raise RuntimeError("this Agent already holds its maximum number of Tasks")
         return self._claim(slug, task, holder, now=now)
@@ -604,8 +680,11 @@ class WorkLeaseApplication:
             prepared = self.work.prepare_context(project, str(task["id"]))
         except (RuntimeError, FileNotFoundError):
             prepared = None
-        self._event(lease, "claimed", f"Claimed by {holder['label']}",
-                    detail={"attempt_no": lease["attempt_no"], "agent": holder["agent"]}, at=now)
+        where = f" on {holder['machine_label']}" if holder.get("machine") else ""
+        self._event(lease, "claimed", f"Claimed by {holder['label']}{where}",
+                    detail={"attempt_no": lease["attempt_no"], "agent": holder["agent"],
+                            **({"machine": holder["machine"], "slot": holder.get("slot")}
+                               if holder.get("machine") else {})}, at=now)
         self._attend("resolve_blocked", project, task["id"], at=now)
         self._attend("resolve_unclaimed", project, task["id"], at=now)
         self._refresh_attention(project, now=now)
@@ -693,6 +772,50 @@ class WorkLeaseApplication:
             "expires_at": saved["expires_at"],
             "report_every_seconds": self.settings.report_every_seconds,
             "control": control, "answer": saved.get("answer"),
+        }
+
+    def check_lease(self, lease: str) -> dict:
+        """Read what the person wants now and keep a live hold alive; no timeline entry.
+
+        OC Sprite calls this every few seconds while its Agent works, so a stop
+        takes effect at once.  Renewal is written at most once per report interval.
+        """
+
+        now = self._now()
+        held, ended = self._held(lease, now=now)
+        if held is None:
+            return ended
+        saved = held
+        if (held["state"] == "active"
+                and seconds_between(now, held["expires_at"])
+                < self.settings.ttl_seconds - self.settings.report_every_seconds):
+            try:
+                saved = self.repository.save(
+                    {**held, "expires_at": later(now, self.settings.ttl_seconds),
+                     "updated_at": now},
+                    expected_revision=int(held["revision"]),
+                )
+            except LeaseConflict:
+                saved = self.repository.get(held["lease_id"]) or held
+        holder = saved.get("holder") or {}
+        if holder.get("agent"):
+            try:
+                self._touch_presence(holder, now=now, frequent=True)
+            except Exception:
+                pass
+        paused = self._paused(saved["project"])
+        control = control_view(saved)
+        if paused is not None and control["desired"] == "continue":
+            control = {**control, "desired": "pause",
+                       "pause_reason": paused.get("note") or "Dispatch is paused"}
+        answer = saved.get("answer") or {}
+        task = self.work.lease_task(saved["project"], str(saved["task_id"])) or {}
+        return {
+            "ok": True, "state": saved["state"], "lease_id": saved["lease_id"],
+            "expires_at": saved["expires_at"], "control": control,
+            "answer_pending": bool(answer) and not answer.get("delivered"),
+            "question": saved.get("question") if saved["state"] == "waiting_human" else None,
+            "task_status": task.get("status"),
         }
 
     def ask_human(self, lease: str, question: str, *, options: list[str] | None = None) -> dict:
@@ -919,12 +1042,57 @@ class WorkLeaseApplication:
 
     # ----------------------------------------------------------- dispatch
     def _agent_view(self, presence: dict, *, now: str) -> dict:
-        return {
+        view = {
             "agent_key": presence["agent_key"], "agent": presence["agent"],
             "label": presence.get("label"), "wake_detail": presence.get("wake_detail") or "",
             "projects": list(presence.get("projects") or ()),
             **reachability(presence, now=now),
         }
+        if presence.get("machine"):
+            view["machine"] = presence["machine"]
+            view["machine_label"] = presence.get("machine_label") or presence["machine"]
+            if not _online(presence, now):
+                view["state"] = "needs_reminder"
+        return view
+
+    @staticmethod
+    def _machines(presences: list[dict], held: list[dict], *, now: str) -> list[dict]:
+        """OC Sprite machines, derived from their Agents' presence; not an authority."""
+
+        machines: dict[str, dict] = {}
+        for row in presences:
+            where = row.get("machine")
+            if not where or row.get("wake_level") != "resident":
+                continue
+            entry = machines.setdefault(where, {
+                "machine": where, "label": row.get("machine_label") or where,
+                "online": False, "last_seen_at": None, "version": "",
+                "agents": [], "projects": [], "capacity": 0, "schedules": [], "held": [],
+            })
+            seen = row.get("last_seen_at")
+            if seen and (entry["last_seen_at"] is None or seen > entry["last_seen_at"]):
+                entry["last_seen_at"] = seen
+                entry["label"] = row.get("machine_label") or entry["label"]
+                entry["version"] = row.get("version") or entry["version"]
+            entry["online"] = entry["online"] or _online(row, now)
+            entry["agents"].append(row["agent"])
+            entry["projects"] = sorted(set(entry["projects"]) | set(row.get("projects") or ()))
+            entry["capacity"] = max(entry["capacity"], int(row.get("capacity") or 1))
+            known = {item["id"] for item in entry["schedules"]}
+            entry["schedules"] += [item for item in row.get("schedules") or ()
+                                   if item.get("id") not in known]
+        for lease in held:
+            where = (lease.get("holder") or {}).get("machine")
+            if where in machines:
+                machines[where]["held"].append({
+                    "lease_id": lease["lease_id"], "project": lease["project"],
+                    "task_id": lease["task_id"], "state": lease["state"],
+                    "agent": lease["holder"].get("agent"), "slot": lease["holder"].get("slot"),
+                    "last_progress": lease.get("last_progress"),
+                })
+        for entry in machines.values():
+            entry["agents"] = sorted(set(entry["agents"]))
+        return sorted(machines.values(), key=lambda item: (not item["online"], item["label"]))
 
     def dispatch_status(self, project: str | None = None) -> dict:
         """What is paused, what is held, what waits, and which Agents can be reached."""
@@ -933,6 +1101,8 @@ class WorkLeaseApplication:
         self._expire_due(now=now)
         actor = self.actor()
         slugs = self._candidate_projects(project)
+        presences = self.repository.presences(str(actor.principal_id))
+        held = [self._public(row) for row in self.repository.open_all(slugs)]
         projects = []
         for slug in slugs:
             self._escalate_unclaimed(slug, now=now)
@@ -948,9 +1118,9 @@ class WorkLeaseApplication:
             "paused": bool(self.repository.control(TENANT_SCOPE)["paused"]),
             "control": self.repository.control(TENANT_SCOPE),
             "projects": projects,
-            "held": [self._public(row) for row in self.repository.open_all(slugs)],
-            "agents": [self._agent_view(row, now=now)
-                       for row in self.repository.presences(str(actor.principal_id))],
+            "held": held,
+            "agents": [self._agent_view(row, now=now) for row in presences],
+            "machines": self._machines(presences, held, now=now),
             "settings": {
                 "lease_seconds": self.settings.ttl_seconds,
                 "report_every_seconds": self.settings.report_every_seconds,
@@ -1002,4 +1172,33 @@ class WorkLeaseApplication:
         return {"ok": True, "agent": self._agent_view(saved, now=now)}
 
 
-__all__ = ["LeaseAttention", "LeaseStore", "TENANT_SCOPE", "WorkLeaseApplication"]
+def _online(presence: dict, now: str) -> bool:
+    seen = presence.get("last_seen_at")
+    return bool(seen) and seconds_between(seen, now) <= SPRITE_ONLINE_SECONDS
+
+
+def _schedules(value: object) -> list[dict]:
+    """The schedules a Sprite keeps locally, bounded and for display only."""
+
+    if value is not None and not isinstance(value, list):
+        raise ValueError("schedules must be a list")
+    rows = []
+    for raw in list(value or ())[:20]:
+        if not isinstance(raw, dict):
+            continue
+        identifier = clean_text(raw.get("id"), 64)
+        if not identifier:
+            continue
+        rows.append({
+            "id": identifier, "project": clean_text(raw.get("project"), 100),
+            "title": clean_text(raw.get("title"), 200),
+            "agent": clean_text(raw.get("agent"), 64),
+            "every": clean_text(raw.get("every"), 64),
+            "last_run_at": clean_text(raw.get("last_run_at"), 40) or None,
+            "next_run_at": clean_text(raw.get("next_run_at"), 40) or None,
+        })
+    return rows
+
+
+__all__ = ["LeaseAttention", "LeaseStore", "SPRITE_ONLINE_SECONDS", "TENANT_SCOPE",
+           "WorkLeaseApplication"]

@@ -19,7 +19,7 @@ _NOTIFICATION_STATES = {"supported", "conditional", "unsupported"}
 _NOTIFICATION_MODES = {"provider-message", "webhook-trigger", "next-activity-hook", "none"}
 #: How an Agent learns that OC work is waiting, strongest first. The Work lease
 #: policy uses the same ids; a test keeps the two lists equal.
-WAKE_LEVELS = ("events", "provider", "channel", "session", "heartbeat", "human")
+WAKE_LEVELS = ("resident", "events", "provider", "channel", "session", "heartbeat", "human")
 _WAKE_SOURCES = {"vendor-docs", "third-party", "unverified"}
 #: MCP refs of the Role and Tools an Agent uses to take work from OC.
 DISPATCH_ROLE = "work/claim"

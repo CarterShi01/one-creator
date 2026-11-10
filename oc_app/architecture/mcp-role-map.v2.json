@@ -1,5 +1,5 @@
 {
-  "content_digest": "sha256:83fded187fb50aa9af1b9ef4432c544d026adc61407e24ea023143aeda729d18",
+  "content_digest": "sha256:f1655c72eabeca0339e19999256750ac7d4bb0bfffe734d3876116bd7ad8f1bf",
   "schema": "oc.mcp-role-map/2",
   "surfaces": [
     {
@@ -12,11 +12,11 @@
           "name": "one-creator",
           "view": "model"
         },
-        "content_digest": "sha256:fab0d04c3b2138904cb8436481a70e68ca5e6e3dfe93b9579915499034c8a35c",
+        "content_digest": "sha256:611a8de84d8e17ad64c4b2f9aaaf45ac3893891bf4911c26c3190c907185cfca",
         "counts": {
           "role": 76,
           "skill": 63,
-          "tool": 288
+          "tool": 289
         },
         "nodes": [
           {
@@ -4410,6 +4410,11 @@
               },
               {
                 "kind": "tool",
+                "ref": "work/claim/check-lease",
+                "slot": "tool"
+              },
+              {
+                "kind": "tool",
                 "ref": "work/claim/ask-human",
                 "slot": "tool"
               },
@@ -4461,6 +4466,17 @@
                   "agent": {
                     "type": "string"
                   },
+                  "capacity": {
+                    "anyOf": [
+                      {
+                        "type": "integer"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "default": null
+                  },
                   "detail": {
                     "default": "",
                     "type": "string"
@@ -4476,6 +4492,28 @@
                     ],
                     "default": null
                   },
+                  "machine": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "default": null
+                  },
+                  "machine_label": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "default": null
+                  },
                   "projects": {
                     "anyOf": [
                       {
@@ -4483,6 +4521,32 @@
                           "type": "string"
                         },
                         "type": "array"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "default": null
+                  },
+                  "schedules": {
+                    "anyOf": [
+                      {
+                        "items": {
+                          "additionalProperties": true,
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "default": null
+                  },
+                  "version": {
+                    "anyOf": [
+                      {
+                        "type": "string"
                       },
                       {
                         "type": "null"
@@ -4536,10 +4600,32 @@
                     ],
                     "default": null
                   },
+                  "machine": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "default": null
+                  },
                   "project": {
                     "anyOf": [
                       {
                         "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "default": null
+                  },
+                  "slot": {
+                    "anyOf": [
+                      {
+                        "type": "integer"
                       },
                       {
                         "type": "null"
@@ -4666,12 +4752,43 @@
           },
           {
             "dependents": [],
+            "description": "Read the held Task's current instruction and keep the lease alive, without a timeline entry.",
+            "extensions": {},
+            "kind": "tool",
+            "members": [],
+            "name": "check-lease",
+            "ordinal": 4,
+            "parent_ref": "work/claim",
+            "plane": "model",
+            "presentation": null,
+            "ref": "work/claim/check-lease",
+            "role": null,
+            "skill": null,
+            "tool": {
+              "execution_available": true,
+              "input_schema": {
+                "properties": {
+                  "lease": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "lease"
+                ],
+                "type": "object"
+              },
+              "read_only": false
+            },
+            "uses": []
+          },
+          {
+            "dependents": [],
             "description": "Ask the person a question or for approval and wait for the answer.",
             "extensions": {},
             "kind": "tool",
             "members": [],
             "name": "ask-human",
-            "ordinal": 4,
+            "ordinal": 5,
             "parent_ref": "work/claim",
             "plane": "model",
             "presentation": null,
@@ -4720,7 +4837,7 @@
             "kind": "tool",
             "members": [],
             "name": "submit-task",
-            "ordinal": 5,
+            "ordinal": 6,
             "parent_ref": "work/claim",
             "plane": "model",
             "presentation": null,
@@ -4755,7 +4872,7 @@
             "kind": "tool",
             "members": [],
             "name": "release-task",
-            "ordinal": 6,
+            "ordinal": 7,
             "parent_ref": "work/claim",
             "plane": "model",
             "presentation": null,
@@ -5043,6 +5160,17 @@
                     ],
                     "default": null
                   },
+                  "machine": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "default": null
+                  },
                   "project": {
                     "type": "string"
                   },
@@ -5053,6 +5181,17 @@
                           "type": "string"
                         },
                         "type": "array"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "default": null
+                  },
+                  "runner": {
+                    "anyOf": [
+                      {
+                        "type": "string"
                       },
                       {
                         "type": "null"
@@ -5160,8 +5299,30 @@
                     ],
                     "default": null
                   },
+                  "machine": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "default": null
+                  },
                   "project": {
                     "type": "string"
+                  },
+                  "runner": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "default": null
                   },
                   "task_id": {
                     "type": "string"

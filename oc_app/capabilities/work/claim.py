@@ -16,10 +16,14 @@ class RegisterAgent(Tool):
 
     async def invoke(self, agent: str, wake: str = "human",
                      heartbeat_minutes: int | None = None, detail: str = "",
-                     projects: list[str] | None = None) -> dict:
+                     projects: list[str] | None = None,
+                     machine: str | None = None, machine_label: str | None = None,
+                     capacity: int | None = None, version: str | None = None,
+                     schedules: list[dict] | None = None) -> dict:
         return services(self).work_lease_api.register_agent(
             agent, wake, heartbeat_minutes=heartbeat_minutes, detail=detail,
-            projects=projects,
+            projects=projects, machine=machine, machine_label=machine_label,
+            capacity=capacity, version=version, schedules=schedules,
         )
 
 
@@ -31,9 +35,11 @@ class NextTask(Tool):
         )
 
     async def invoke(self, agent: str, project: str | None = None,
-                     wake: str | None = None, heartbeat_minutes: int | None = None) -> dict:
+                     wake: str | None = None, heartbeat_minutes: int | None = None,
+                     machine: str | None = None, slot: int | None = None) -> dict:
         return services(self).work_lease_api.next_task(
             agent, project, wake=wake, heartbeat_minutes=heartbeat_minutes,
+            machine=machine, slot=slot,
         )
 
 
@@ -60,6 +66,17 @@ class ReportProgress(Tool):
         return services(self).work_lease_api.report_progress(
             lease, summary, percent=percent, control_revision=control_revision,
         )
+
+
+class CheckLease(Tool):
+    def __init__(self) -> None:
+        super().__init__(
+            name="check-lease",
+            description="Read the held Task's current instruction and keep the lease alive, without a timeline entry.",
+        )
+
+    async def invoke(self, lease: str) -> dict:
+        return services(self).work_lease_api.check_lease(lease)
 
 
 class AskHuman(Tool):
@@ -115,8 +132,8 @@ class ClaimRole(Role):
                 "column yourself and do not work on a Task you do not hold."
             ),
             tools=[
-                RegisterAgent(), NextTask(), ClaimTask(), ReportProgress(), AskHuman(),
-                SubmitTask(), ReleaseTask(),
+                RegisterAgent(), NextTask(), ClaimTask(), ReportProgress(), CheckLease(),
+                AskHuman(), SubmitTask(), ReleaseTask(),
             ],
         )
 

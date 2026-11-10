@@ -59,7 +59,7 @@ async def check() -> None:
             assert {tool["ref"] for tool in role["tools"]} == {
                 "work/claim/register-agent", "work/claim/next-task", "work/claim/claim-task",
                 "work/claim/report-progress", "work/claim/ask-human", "work/claim/submit-task",
-                "work/claim/release-task",
+                "work/claim/release-task", "work/claim/check-lease",
             }
 
             task = work.create_task("apollo", "Write the release note",

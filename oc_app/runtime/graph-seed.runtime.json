@@ -373,6 +373,10 @@
    "oc.rt.node.1b6b19618178e86da691"
   ],
   [
+   "work/claim/check-lease",
+   "oc.rt.node.668c413eddde651ce2ab"
+  ],
+  [
    "work/claim/ask-human",
    "oc.rt.node.3aa07da5de5c462d0ea4"
   ],

@@ -648,7 +648,7 @@
       "server": "mcp-server://oc-app"
     }
   ],
-  "content_digest": "sha256:cde4e264cbf5aca8f1dd004d65430798c04e3f53ceb1ff898fad7d7fd057c8f5",
+  "content_digest": "sha256:457664af46b899a03ccebc5c21b911220f052e7d9180c4933473c2c0d28c7bab",
   "operations": [
     {
       "contexture_ref": "account/account-session-epoch",
@@ -2611,6 +2611,14 @@
       "wire_name": "contexture_invoke"
     },
     {
+      "contexture_ref": "work/claim/check-lease",
+      "primitive": "tool",
+      "read_only": false,
+      "ref": "oc-app://tool/work/claim/check-lease",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke"
+    },
+    {
       "contexture_ref": "work/claim/claim-task",
       "primitive": "tool",
       "read_only": false,
@@ -2992,5 +3000,5 @@
       ]
     }
   ],
-  "source_revision": "sha256:3b751960e5cd5d7d238e17355f46866bd2731b3ff3666c034e2a7847586fa308"
+  "source_revision": "sha256:4bf51ed89c2df6145cc984bbaec20a5451b352d557334ce2504581feed2925ff"
 }

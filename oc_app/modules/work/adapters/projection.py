@@ -19,6 +19,9 @@ META_KEYS = (
     "oc_host_selector", "oc_lane_ref", "oc_idempotency_key",
     "oc_materials_committed", "oc_allocation_json", "oc_allocation_digest",
     "oc_plan_receipt_ref", "oc_dispatchable",
+    # Who runs an automatic Task (ADR 0155): "" = any Agent, "sprite" = OC Sprite,
+    # optionally on one machine.
+    "oc_runner", "oc_machine",
 )
 
 
@@ -101,6 +104,14 @@ def task_document(
             ),
             "requires_default_execution": (
                 mode == "automatic" and allocation.get("state") == "no_team_required"
+            ),
+            "runner": (
+                "sprite" if mode == "automatic" and metadata.get("oc_runner") == "sprite"
+                else "agent"
+            ),
+            "machine": (
+                (metadata.get("oc_machine") or None)
+                if mode == "automatic" and metadata.get("oc_runner") == "sprite" else None
             ),
         },
         "revision": revision,

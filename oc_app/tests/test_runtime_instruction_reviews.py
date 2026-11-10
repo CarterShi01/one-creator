@@ -72,6 +72,7 @@ NEW_TOOL_FIXTURE_IDS = {
     "work/claim/next-task": "review-fixture-claim-next",
     "work/claim/claim-task": "review-fixture-claim-named",
     "work/claim/report-progress": "review-fixture-claim-report",
+    "work/claim/check-lease": "review-fixture-claim-check",
     "work/claim/ask-human": "review-fixture-claim-ask",
     "work/claim/submit-task": "review-fixture-claim-submit",
     "work/claim/release-task": "review-fixture-claim-release",
@@ -216,8 +217,8 @@ class RuntimeInstructionReviewTests(unittest.TestCase):
         self.assertEqual(result.pending_instruction_reviews, ())
         self.assertEqual(len(result.lowered.literal_inventory), 139)
         self.assertTrue(all(row.status == "unreviewed" for row in result.lowered.literal_inventory))
-        self.assertEqual(len(result.plan.definition.nodes), 427)
-        self.assertEqual(len(bridge.execution), 288)
+        self.assertEqual(len(result.plan.definition.nodes), 428)
+        self.assertEqual(len(bridge.execution), 289)
         self.assertEqual(result.plan.definition.as_json()["presentations"]["default_locale"], "zh-CN")
         self.assertEqual(bridge.contracts.locale, "zh-CN")
         for ref, node in compiled.index.walk():
@@ -254,7 +255,7 @@ class RuntimeInstructionReviewTests(unittest.TestCase):
             self.assertEqual(hashlib.sha256(node.instructions.encode()).hexdigest(), _PINS[ref])
         inventory = review_inventory(compiled, manifest)
         result, bridge = cold_shadow(compiled, manifest, catalog, inventory.reviews)
-        self.assertEqual(len(bridge.execution), 288)
+        self.assertEqual(len(bridge.execution), 289)
         self.assertEqual(result.pending_instruction_reviews, ())
         scan = nodes["team/security/secret-scan"]
         assert isinstance(scan, Skill)

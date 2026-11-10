@@ -49,7 +49,7 @@ async def check() -> None:
         "work/ping-agent",
         "work/claim/register-agent", "work/claim/next-task", "work/claim/claim-task",
         "work/claim/report-progress", "work/claim/ask-human", "work/claim/submit-task",
-        "work/claim/release-task",
+        "work/claim/release-task", "work/claim/check-lease",
         "work/planning/context", "work/planning/validate-plan", "work/planning/commit-plan",
         "work/planning/plan-receipt", "work/planning/task-change-evidence",
         "work/task-execution/list-context", "work/task-execution/read-context",

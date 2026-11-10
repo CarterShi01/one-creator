@@ -23,6 +23,7 @@ from ..domain import (
     ready_ids,
     task_family,
 )
+from ..policies.task_lease import machine_value, runner_value
 from ..policies import (
     task_execution_descriptor,
 )
@@ -873,6 +874,8 @@ class WorkApplication:
         host_selector: str | None = None,
         idempotency_key: str | None = None,
         plan_receipt_ref: str | None = None,
+        runner: str | None = None,
+        machine: str | None = None,
         _publish_materials: bool = True,
     ) -> dict:
         slug = self._project(project, action="create")
@@ -900,6 +903,9 @@ class WorkApplication:
             plan_receipt_ref=plan_receipt_ref,
             materials_committed=(str(execution_mode).strip().lower() != "automatic"),
         )
+        metadata.update(self._runner_metadata(
+            str(execution_mode).strip().lower(), runner, machine,
+        ))
         context_body = None
         spec_body = None
         if acceptance is not None or required_capabilities is not None or brief is not None:
@@ -1022,6 +1028,8 @@ class WorkApplication:
         hand_ref: str | None = None,
         host_selector: str | None = None,
         expected_revision: str | None = None,
+        runner: str | None = None,
+        machine: str | None = None,
     ) -> dict:
         slug = self._project(project, action="update")
         selected = self._require_task(slug, task_id)
@@ -1067,6 +1075,18 @@ class WorkApplication:
                 plan_receipt_ref=selected.get("plan_receipt_ref"),
                 idempotency_key=selected.get("idempotency_key"),
             )
+        if any(value is not None for value in (execution_mode, runner, machine)):
+            current = selected.get("execution") or {}
+            target_mode = str(execution_mode or current.get("mode") or "manual").strip().lower()
+            if target_mode != "automatic" and runner is None and machine is None:
+                # Switching to manual drops the runner instead of refusing.
+                chosen_runner, chosen_machine = None, None
+            else:
+                chosen_runner = runner if runner is not None else current.get("runner")
+                chosen_machine = machine if machine is not None else (
+                    current.get("machine") if runner_value(chosen_runner) == "sprite" else None
+                )
+            metadata.update(self._runner_metadata(target_mode, chosen_runner, chosen_machine))
         result = self.store.update_task(
             slug, self._task_id(task_id),
             title=str(title).strip() if title is not None else None,
@@ -1556,6 +1576,21 @@ class WorkApplication:
                    if value not in by_id or by_id[value].get("status") == "archived"]
         if missing:
             raise ValueError("unknown active dependency: " + ", ".join(missing))
+
+    @staticmethod
+    def _runner_metadata(mode: str, runner: object, machine: object) -> dict:
+        """Who runs an automatic Task; manual Tasks never keep a runner (ADR 0155)."""
+
+        selected = runner_value(runner)
+        where = machine_value(machine)
+        if mode != "automatic":
+            if selected == "sprite" or where:
+                raise ValueError("unattended execution requires an automatic Task")
+            return {"oc_runner": "", "oc_machine": ""}
+        if selected != "sprite" and where:
+            raise ValueError("a machine can only be chosen for unattended execution")
+        return {"oc_runner": "sprite" if selected == "sprite" else "",
+                "oc_machine": where if selected == "sprite" else ""}
 
     def _execution_metadata(self, project: str, **values: object) -> dict:
         mode = str(values.get("execution_mode") or "manual").strip().lower()

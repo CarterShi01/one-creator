@@ -208,6 +208,7 @@
     "work/answer-task-question",
     "work/archive-task",
     "work/claim/ask-human",
+    "work/claim/check-lease",
     "work/claim/claim-task",
     "work/claim/next-task",
     "work/claim/register-agent",
