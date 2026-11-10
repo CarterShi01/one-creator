@@ -1,7 +1,7 @@
 # Agent 领任务与唤醒：交接清单（给部署测试机）
 
 Date: 2026-11-09
-Branch: `feat/agent-pull-wake`（基于 `origin/master@f1ce4203`，未推送）
+Branch: 已合并进本地 `master`（分支 `feat/agent-pull-wake`，合并时并入了受保护发行；尚未推送）
 Worktree: `.claude/worktrees/agent-pull-wake`
 Design: [详细设计](agent-pull-wake-detailed-design.md) · [实施计划](agent-pull-wake-implementation-plan.md) ·
 [ADR 0154](../adr/0154-agents-pull-work-under-a-lease-and-omnigent-exits.md)（proposed）·
@@ -236,5 +236,5 @@ uv run python tools/verification/agent_interface_gate.py offline
   其中只有标 ✓ 的四条经过复核，动手前应再核对。
 - Cockpit 可直接基于 `/v1/work/lease` 与 `/v1/work/dispatch` 做三块界面：Task 的进展时间线与问答、
   Agent 卡片与「叫一声」、暂停开关。
-- 主仓库工作目录（`feat/protected-release`）里留有两份未跟踪的调研文档副本和一处
-  `docs/research/README.md` 的改动，内容已在本分支提交，合并前应在那边丢弃，避免冲突。
+- 合并时与 master 上已单独提交的两篇调研文档及两个索引发生冲突，均以本分支的较新版本为准；
+  受保护发行（ADR 0153）合并后，新增的 Python 模块是否被编进原生库未在开发机验证，见 §5。
