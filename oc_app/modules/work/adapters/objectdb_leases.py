@@ -1,6 +1,9 @@
 """Object DB store for Task leases, their timeline, dispatch pause and Agent presence.
 
-A lease row is one Agent's exclusive hold on one Task.  ``is_open`` is ``1``
+Every record is keyed by the global Task id; ``project`` is the Task's
+optional Project, kept so dispatch can be read and paused per Project.  The
+schema below is the frozen ``work.leases.v1``; ``work.tasks.v2`` rebuilds it
+(see ``objectdb_store``).  A lease row is one Agent's exclusive hold on one Task.  ``is_open`` is ``1``
 while the hold is live and ``NULL`` afterwards, so the ``UNIQUE(task_id,
 is_open)`` constraint admits any number of finished holds but only one live
 hold per Task.  ``unsettled`` is ``1`` while a closed lease still owes its Task
@@ -113,7 +116,7 @@ class ObjectDbLeaseRepository(SQLiteRepository):
             with self._write() as connection:
                 row = connection.execute(
                     "SELECT COALESCE(MAX(attempt_no), 0) + 1 AS value FROM work_task_lease "
-                    "WHERE project=? AND task_id=?", (lease["project"], task_id),
+                    "WHERE task_id=?", (task_id,),
                 ).fetchone()
                 created = {**lease, "attempt_no": int(row["value"]), "revision": 1}
                 connection.execute(
@@ -143,22 +146,22 @@ class ObjectDbLeaseRepository(SQLiteRepository):
             ).fetchone()
         return self._lease(row) if row else None
 
-    def open_for_task(self, project: str, task_id: str) -> dict | None:
+    def open_for_task(self, task_id: str) -> dict | None:
         with self._read() as connection:
             row = connection.execute(
-                "SELECT doc, revision FROM work_task_lease "
-                "WHERE project=? AND task_id=? AND is_open=1", (project, _task_id(task_id)),
+                "SELECT doc, revision FROM work_task_lease WHERE task_id=? AND is_open=1",
+                (_task_id(task_id),),
             ).fetchone()
         return self._lease(row) if row else None
 
-    def history(self, project: str, task_id: str, *, limit: int = 20) -> list[dict]:
+    def history(self, task_id: str, *, limit: int = 20) -> list[dict]:
         """Every hold on one Task, newest first."""
 
         with self._read() as connection:
             rows = connection.execute(
-                "SELECT doc, revision FROM work_task_lease WHERE project=? AND task_id=? "
+                "SELECT doc, revision FROM work_task_lease WHERE task_id=? "
                 "ORDER BY attempt_no DESC LIMIT ?",
-                (project, _task_id(task_id), max(1, min(int(limit), 200))),
+                (_task_id(task_id), max(1, min(int(limit), 200))),
             ).fetchall()
         return [self._lease(row) for row in rows]
 
@@ -211,12 +214,15 @@ class ObjectDbLeaseRepository(SQLiteRepository):
             ).fetchall()
         return [self._lease(row) for row in rows]
 
-    def open_all(self, projects: tuple[str, ...] | None = None, *, limit: int = 500) -> list[dict]:
+    def open_all(self, projects: tuple[str | None, ...] | None = None, *,
+                 limit: int = 500) -> list[dict]:
+        """Live holds, optionally only on Tasks of *projects* (``None`` = no Project)."""
+
         if projects is not None and not projects:
             return []
         clause, values = "", []
         if projects is not None:
-            clause = " AND project IN (" + ",".join("?" for _ in projects) + ")"
+            clause = " AND (" + " OR ".join("project IS ?" for _ in projects) + ")"
             values.extend(projects)
         values.append(max(1, min(int(limit), 1000)))
         with self._read() as connection:
@@ -238,15 +244,15 @@ class ObjectDbLeaseRepository(SQLiteRepository):
             )
             return {"event_id": int(cursor.lastrowid), "kind": kind, "created_at": at}
 
-    def events(self, project: str, task_id: str, *, limit: int = 200) -> list[dict]:
+    def events(self, task_id: str, *, limit: int = 200) -> list[dict]:
         """The Task's timeline, oldest first, bounded to the most recent rows."""
 
         with self._read() as connection:
             rows = connection.execute(
                 "SELECT * FROM (SELECT event_id, lease_id, kind, actor, summary, doc, created_at "
-                "FROM work_task_lease_event WHERE project=? AND task_id=? "
+                "FROM work_task_lease_event WHERE task_id=? "
                 "ORDER BY event_id DESC LIMIT ?) ORDER BY event_id",
-                (project, _task_id(task_id), max(1, min(int(limit), 500))),
+                (_task_id(task_id), max(1, min(int(limit), 500))),
             ).fetchall()
         return [{
             "event_id": int(row["event_id"]), "lease_id": row["lease_id"],
@@ -255,30 +261,30 @@ class ObjectDbLeaseRepository(SQLiteRepository):
         } for row in rows]
 
     # ------------------------------------------------------------- offers
-    def sync_offers(self, project: str, task_ids: list[str], *,
+    def sync_offers(self, project: str | None, task_ids: list[str], *,
                     at: str) -> tuple[dict[str, str], list[str]]:
-        """Make the offer set equal *task_ids*; keep the first-offered instant.
+        """Make the offer set of one scope equal *task_ids*; keep the first-offered instant.
 
+        The scope is one Project, or ``None`` for Tasks without a Project.
         Returns the current offers and the Task ids that just left the set.
         """
 
         wanted = {_task_id(value) for value in task_ids}
         with self._write() as connection:
             rows = connection.execute(
-                "SELECT task_id, offered_at FROM work_task_offer WHERE project=?",
-                (str(project),),
+                "SELECT task_id, offered_at FROM work_task_offer WHERE project IS ?",
+                (project,),
             ).fetchall()
             current = {int(row["task_id"]): row["offered_at"] for row in rows}
             dropped = sorted(set(current) - wanted)
             for stale in dropped:
-                connection.execute(
-                    "DELETE FROM work_task_offer WHERE project=? AND task_id=?",
-                    (str(project), stale),
-                )
+                connection.execute("DELETE FROM work_task_offer WHERE task_id=?", (stale,))
             for fresh in wanted - set(current):
                 connection.execute(
-                    "INSERT INTO work_task_offer(project, task_id, offered_at) VALUES(?, ?, ?)",
-                    (str(project), fresh, str(at)),
+                    "INSERT INTO work_task_offer(task_id, project, offered_at) VALUES(?, ?, ?) "
+                    "ON CONFLICT(task_id) DO UPDATE SET project=excluded.project, "
+                    "offered_at=excluded.offered_at",
+                    (fresh, project, str(at)),
                 )
                 current[fresh] = str(at)
         return ({str(task_id): current[task_id] for task_id in sorted(wanted)},

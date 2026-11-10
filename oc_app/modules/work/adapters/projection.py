@@ -9,7 +9,7 @@ from __future__ import annotations
 import json
 from typing import Any
 
-from oc_app.kernel.references import task_context_ref
+from oc_app.kernel.references import task_context_ref, task_ref
 
 STATUSES = ("todo", "running", "blocked", "done")
 #: Task metadata keys OC owns; anything else is never written.
@@ -23,16 +23,6 @@ META_KEYS = (
     # one machine and with one Agent kind.
     "oc_unattended", "oc_machine", "oc_agent",
 )
-
-
-def board_for(project: str) -> str:
-    return f"{project}/_work"
-
-
-def task_ref(project: str, task_id: str) -> str:
-    # The reference format is a persisted identity (leases, Messages,
-    # receipts); it is independent of the storage engine.
-    return f"kanban://{board_for(project)}/{task_id}"
 
 
 def owned_metadata(metadata: dict) -> dict[str, str]:
@@ -64,7 +54,7 @@ def _allocation(task_id: str, metadata: dict) -> dict:
 
 def task_document(
     *,
-    project: str,
+    project: str | None,
     task_id: str,
     title: str,
     description: str,
@@ -73,15 +63,17 @@ def task_document(
     dependencies: list[str],
     revision: str,
 ) -> dict[str, Any]:
-    """Project one stored Task; *status* is a member of STATUSES or ``archived``."""
+    """Project one stored Task; *status* is a member of STATUSES or ``archived``.
+
+    A Task may optionally belong to a Project; its identity never depends on it.
+    """
     allocation = _allocation(task_id, metadata)
     mode = metadata.get("oc_execution_mode") or "manual"
     return {
         "id": task_id,
-        "ref": task_ref(project, task_id),
-        "context_ref": task_context_ref(project, task_id),
+        "ref": task_ref(task_id),
+        "context_ref": task_context_ref(task_id),
         "project": project,
-        "board": board_for(project),
         "title": title,
         "description": description,
         "status": status,
@@ -119,4 +111,4 @@ def task_document(
     }
 
 
-__all__ = ["META_KEYS", "STATUSES", "board_for", "owned_metadata", "task_document", "task_ref"]
+__all__ = ["META_KEYS", "STATUSES", "owned_metadata", "task_document"]

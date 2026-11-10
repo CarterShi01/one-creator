@@ -6,7 +6,7 @@ from pathlib import Path
 
 from storage.providers.local import LocalContentConfig, LocalContentStore
 from oc_app.modules.project.adapters.content_storage import ContentProjectContextStorage
-from oc_app.modules.project.adapters.task_context_storage import ContentTaskContextStorage
+from oc_app.modules.work.adapters.task_context_storage import ContentTaskContextStorage
 
 
 @dataclass(frozen=True)
