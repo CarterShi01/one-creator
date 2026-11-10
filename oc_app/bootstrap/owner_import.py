@@ -5,16 +5,63 @@ No file is deleted/renamed or made writable. Receipts contain no row identities,
 credential digests or payloads. The source digest is an opaque whole-input hash.
 """
 from __future__ import annotations
+from contextlib import contextmanager
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 import hashlib
 import hmac
 import json
+import os
 from pathlib import Path
+import stat
 
 from storage.relational import SqlStorageError
 
 VERSION = 1
+
+
+@contextmanager
+def _opened_regular(selected: Path, *, require_owner: bool = False):
+    """Open one reviewed file without following a platform path indirection."""
+    if os.name == "nt":
+        from storage.providers.local.windows_files import inspect_windows_file
+
+        before = inspect_windows_file(selected)
+        descriptor = os.open(selected, os.O_RDONLY | getattr(os, "O_BINARY", 0))
+        try:
+            opened = os.fstat(descriptor)
+            identity = (before.st_dev, before.st_ino)
+            if (
+                not stat.S_ISREG(opened.st_mode)
+                or opened.st_nlink != 1
+                or (opened.st_dev, opened.st_ino) != identity
+            ):
+                raise ValueError("source is not a stable regular file")
+            yield descriptor, opened
+            current = inspect_windows_file(selected)
+            if (current.st_dev, current.st_ino) != identity:
+                raise ValueError("source path changed while open")
+        finally:
+            os.close(descriptor)
+        return
+
+    from storage.adapters.filesystem import DirectoryBoundary
+
+    with DirectoryBoundary(selected.parent).open_dir() as parent:
+        descriptor = os.open(
+            selected.name,
+            os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK,
+            dir_fd=parent,
+        )
+        try:
+            opened = os.fstat(descriptor)
+            if not stat.S_ISREG(opened.st_mode):
+                raise ValueError("source is not a regular file")
+            if require_owner and opened.st_uid != os.geteuid():
+                raise ValueError("Account import requires owned regular database files")
+            yield descriptor, opened
+        finally:
+            os.close(descriptor)
 
 
 def canonical(value):
@@ -92,25 +139,17 @@ def source_data(dataset, sources, *, empty=False):
         if not selected.is_absolute() or selected.is_symlink():
             raise ValueError('source must be explicit absolute regular file, not a symlink')
         # No lock-file creation: frozen sources must remain usable on ro media.
-        from storage.adapters.filesystem import DirectoryBoundary
-        import os
-        import stat
-        with DirectoryBoundary(selected.parent).open_dir() as parent:
-            fd=os.open(selected.name,os.O_RDONLY|os.O_NOFOLLOW|os.O_NONBLOCK,dir_fd=parent)
-            try:
-                before=os.fstat(fd)
-                if not stat.S_ISREG(before.st_mode):raise ValueError('source is not a regular file')
-                if dataset == 'usage' and name.startswith('events:'):
-                    identity = (before.st_dev, before.st_ino)
-                    if identity in usage_files:
-                        raise ValueError('same frozen event file declared more than once')
-                    usage_files.add(identity)
-                if before.st_size>64*1024*1024:raise ValueError('source exceeds reviewed import size budget')
-                with os.fdopen(fd,'rb',closefd=False) as stream:data=stream.read(64*1024*1024+1)
-                after=os.fstat(fd)
-                if (before.st_ino,before.st_size,before.st_mtime_ns)!=(after.st_ino,after.st_size,after.st_mtime_ns):
-                    raise ValueError('source changed while reading')
-            finally:os.close(fd)
+        with _opened_regular(selected) as (fd, before):
+            if dataset == 'usage' and name.startswith('events:'):
+                identity = (before.st_dev, before.st_ino)
+                if identity in usage_files:
+                    raise ValueError('same frozen event file declared more than once')
+                usage_files.add(identity)
+            if before.st_size>64*1024*1024:raise ValueError('source exceeds reviewed import size budget')
+            with os.fdopen(fd,'rb',closefd=False) as stream:data=stream.read(64*1024*1024+1)
+            after=os.fstat(fd)
+            if (before.st_ino,before.st_size,before.st_mtime_ns)!=(after.st_ino,after.st_size,after.st_mtime_ns):
+                raise ValueError('source changed while reading')
         hashes[name]=hashlib.sha256(data).hexdigest()
         if dataset == 'usage':
             from oc_app.modules.team.adapters.usage_migration import decode
@@ -173,20 +212,14 @@ def apply(plan, *, factory, approved_plan_digest):
     if plan.dataset == 'account':
         # Explicit owner import is the permission cutover, never a verifier write.
         # SQLite creates future sidecars with the database's permissions.
-        import os
-        import stat
         for selected in (factory.path,Path(str(factory.path)+'-wal'),Path(str(factory.path)+'-shm')):
             try:
-                descriptor=os.open(selected,os.O_RDONLY|os.O_NOFOLLOW)
+                with _opened_regular(selected, require_owner=True) as (descriptor, _facts):
+                    if os.name != "nt":
+                        os.fchmod(descriptor,0o600)
             except FileNotFoundError:
                 if selected==factory.path:raise
                 continue
-            try:
-                facts=os.fstat(descriptor)
-                if not stat.S_ISREG(facts.st_mode) or facts.st_uid!=os.geteuid():
-                    raise ValueError('Account import requires owned regular database files')
-                os.fchmod(descriptor,0o600)
-            finally:os.close(descriptor)
     _,tables,authority=owner_contract(plan.dataset)
     with factory.uow() as unit:
         c=unit.connection

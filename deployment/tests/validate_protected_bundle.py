@@ -161,8 +161,14 @@ def main() -> int:
         report["protection"] = manifest.get("protection")
         step("gate", lambda: _run([sys.executable, str(ROOT / "tools/verification/product_artifact_gate.py"),
                                    "--directory", str(protected / "product")]))
-        step("unit", lambda: _run([sys.executable, "-m", "unittest", "deployment.tests.test_protect"],
-                                  env={**os.environ, "PYTHONPATH": str(ROOT)}))
+        def protected_unit() -> tuple[bool, str]:
+            environment = _bundle_environment(protected)
+            environment["PYTHONPATH"] = os.pathsep.join(
+                (str(ROOT), environment["PYTHONPATH"]))
+            return _run([str(_interpreter(protected)), "-s", "-m", "unittest",
+                         "deployment.tests.test_protect"], env=environment)
+
+        step("unit", protected_unit)
         if step("source", lambda: _build(source, target, release_id, source=True)):
             step("equivalence", lambda: _run(
                 [sys.executable, str(ROOT / "deployment/tests/check_protected_equivalence.py"),

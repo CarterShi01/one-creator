@@ -2,9 +2,16 @@
 
 from __future__ import annotations
 
+import os
+
 from .relational import SQLiteFactory, SQLitePolicy
 from .migrations import MigrationRegistry, migrate
-from .files import FileStore
+from .files import FileStore as PosixFileStore
+
+if os.name == "nt":
+    from .providers.local.windows_files import WindowsFileStore as FileStore
+else:
+    FileStore = PosixFileStore
 
 
 class StorageRuntime:
