@@ -23,9 +23,9 @@ from __future__ import annotations
 
 import argparse
 import base64
-import gzip
 import hashlib
 import json
+import lzma
 import os
 import platform as host_platform
 import re
@@ -76,7 +76,7 @@ def current_platform() -> str:
 
 
 def package_runtime(bundle: Path, platform: str, version: str, output: Path) -> Path:
-    """Write the deterministic ``oc-runtime-<version>-<platform>.tar.gz``."""
+    """Write the deterministic ``oc-runtime-<version>-<platform>.tar.xz``."""
     if platform not in PLATFORMS:
         raise ReleaseError("only Linux bundles are published as server releases")
     try:
@@ -94,7 +94,7 @@ def package_runtime(bundle: Path, platform: str, version: str, output: Path) -> 
     partial = target.with_name(target.name + ".partial")
     root = bundle.resolve()
     regular_members: set[str] = set()
-    with open(partial, "wb") as raw, gzip.GzipFile(fileobj=raw, mode="wb", mtime=0, filename="") as zipped, \
+    with open(partial, "wb") as raw, lzma.LZMAFile(raw, mode="wb", format=lzma.FORMAT_XZ, preset=6) as zipped, \
             tarfile.open(fileobj=zipped, mode="w", format=tarfile.PAX_FORMAT) as archive:
         for path in sorted(root.rglob("*")):
             name = path.relative_to(root).as_posix()
@@ -248,7 +248,7 @@ case "$(uname -m)" in
   aarch64|arm64) file='@@FILE_ARM64@@'; sha='@@SHA_ARM64@@'; size='@@SIZE_ARM64@@' ;;
   *) die "仅支持 x86_64 和 arm64 处理器。" ;;
 esac
-for command in curl sha256sum tar systemctl runuser useradd; do
+for command in curl sha256sum tar xz systemctl runuser useradd; do
   command -v "$command" >/dev/null 2>&1 || die "缺少系统命令 $command。"
 done
 root=/opt/contextoctopus
@@ -263,7 +263,7 @@ if [[ ! -f "$runtime/runtime.json" ]]; then
   printf '%s  %s\n' "$sha" "$archive.partial" | sha256sum --check --status - || die "下载的文件校验失败，请重试。"
   rm -rf -- "$runtime.partial"
   mkdir -- "$runtime.partial"
-  tar -xzf "$archive.partial" -C "$runtime.partial" --no-same-owner
+  tar -xJf "$archive.partial" -C "$runtime.partial" --no-same-owner
   mv -- "$runtime.partial" "$runtime"
   rm -f -- "$archive.partial"
 fi

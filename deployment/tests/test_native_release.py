@@ -131,8 +131,8 @@ class ReleaseTest(unittest.TestCase):
         self.assertEqual(receipt["status"], "published")
         published = self.root / "host" / "native" / VERSION
         self.assertEqual(sorted(path.name for path in published.iterdir()), sorted([
-            "release.json", "release.json.sig", f"oc-runtime-{VERSION}-linux-x86_64.tar.gz",
-            f"oc-runtime-{VERSION}-linux-arm64.tar.gz"]))
+            "release.json", "release.json.sig", f"oc-runtime-{VERSION}-linux-x86_64.tar.xz",
+            f"oc-runtime-{VERSION}-linux-arm64.tar.xz"]))
         with open(package, "rb") as stream:
             again = release_host.receive_publication(stream, self.root / "host", public_base_url=BASE)
         self.assertEqual(again["status"], "unchanged")
@@ -161,7 +161,7 @@ class ReleaseTest(unittest.TestCase):
         host.mkdir()
         with open(evil, "rb") as stream, self.assertRaises(release_host.ReleaseHostError):
             release_host.receive_publication(stream, host, public_base_url=BASE)
-        artifact = self.release / f"oc-runtime-{VERSION}-linux-arm64.tar.gz"
+        artifact = self.release / f"oc-runtime-{VERSION}-linux-arm64.tar.xz"
         artifact.write_bytes(artifact.read_bytes() + b"x")
         with self.assertRaises(release_host.ReleaseHostError):
             release_host.build_publication_package(self.release, self.root / "tampered.tar")
@@ -179,6 +179,8 @@ class ReleaseTest(unittest.TestCase):
         self.assertIn(f"/opt/contextoctopus", script)
         self.assertIn(RELEASE_ID, script)
         self.assertNotIn("docker", script.lower())
+        self.assertIn("tar -xJf", script)
+        self.assertIn("curl sha256sum tar xz systemctl", script)
         self.assertNotIn("@@", script)
         self.assertEqual(subprocess.run(["bash", "-n", str(self.root / "site" / "install.sh")]).returncode, 0)
         verification.write_text(json.dumps({"ok": False}))
@@ -212,7 +214,7 @@ class ReleaseTest(unittest.TestCase):
                                      current_release_id=RELEASE_ID)
         self.assertTrue(same["current"])
         # A swapped archive is refused and leaves nothing behind.
-        url = f"{BASE}/native/{VERSION}/oc-runtime-{VERSION}-linux-x86_64.tar.gz"
+        url = f"{BASE}/native/{VERSION}/oc-runtime-{VERSION}-linux-x86_64.tar.xz"
         original = files[url].read_bytes()
         tamper[url] = original[:40] + bytes([original[40] ^ 0xFF]) + original[41:]
         with self.assertRaises(release.ReleaseError):

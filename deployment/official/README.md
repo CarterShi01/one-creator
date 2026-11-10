@@ -35,8 +35,8 @@ security hold is active):
 https://oc.enjoyapier.cloud/releases/native/<semver>/
   release.json                               manifest: version, release id, source revision, artifacts
   release.json.sig                           Ed25519 signature by the OC release key
-  oc-runtime-<semver>-linux-x86_64.tar.gz    the runtime a Linux server installs
-  oc-runtime-<semver>-linux-arm64.tar.gz
+  oc-runtime-<semver>-linux-x86_64.tar.xz    the runtime a Linux server installs
+  oc-runtime-<semver>-linux-arm64.tar.xz
 ```
 
 There is no mutable `latest`, no customer container image and no customer
