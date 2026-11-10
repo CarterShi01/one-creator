@@ -18,22 +18,24 @@ owns: [work, hands, workspace]
 当前主链路是：
 
 ```text
-Project
-  └─ OC Work <project>/_work（Object DB）
-       └─ Task + dependency DAG + lifecycle
-            ├─ context ──> Project-owned Task Resource documents
-            └─ work_task_lease ──> 持有该 Task 的 Agent（令牌、到期时间、人的指令、进展时间线）
+OC Work（Object DB）
+  └─ Task work://task/<id>（可选关联一个 Project）+ dependency DAG + lifecycle
+       ├─ context ──> work://task/<id>/context（content/work/<id>/context）
+       └─ work_task_lease ──> 持有该 Task 的 Agent（令牌、到期时间、人的指令、进展时间线）
 ```
 
 本页是当前 Task / Work 设计的唯一规范说明。Task 权威自 ADR 0150 起是 OC Object DB 的
-`sql.work-tasks` 数据集（`ObjectDbWorkStore`），不再有外部看板服务；引用格式 `kanban://…` 保持不变。接口、运行时和 Cockpit 章节只投影这里的合同；ADR
+`sql.work-tasks` 数据集（`ObjectDbWorkStore`），不再有外部看板服务。自 ADR 0156 起 Work 是一级概念：
+Task 的 Project 可空，Task 引用统一为 `work://task/<id>`（id 全局唯一）。有 Project 的 Task 按该 Project
+授权，无 Project 的 Task 按租户授权；`project` 参数在列表中是筛选（`none` 只选无 Project 的 Task），
+在 Task 操作中可省略，给出时必须与 Task 一致。接口、运行时和 Cockpit 章节只投影这里的合同；ADR
 只说明决策依据，不能作为另一套现行模型。领任务与唤醒的决策依据见
 [ADR 0154](../../adr/0154-agents-pull-work-under-a-lease-and-omnigent-exits.md)。
 
 ## Work
 
 `oc_app/modules/work` 是 OC Work 的薄用例层。Task 状态只有 todo、派生 ready、running、
-blocked、done、archived。它校验 Project 权限、依赖存在性、DAG 无环和 CAS revision；不创建
+blocked、done、archived。它校验 Task 所在范围（Project 或租户）的权限、依赖存在性、DAG 无环和 CAS revision；不创建
 平行 Task 表或平行状态机。执行权由同一模块里的 Task 租约表达，见下文「领任务与租约」。
 
 ### 完整事项与 Root Task
@@ -127,9 +129,9 @@ Agent 经 `submit-task` 写入，并且要先通过 Context 证据检查；普�
 会被拒绝。
 
 Work 根据 OC Work DAG 身份返回唯一 execution descriptor：普通 Task 进入 `work/task-execution`，唯一汇点
-进入 `work/root-task-execution`，`shared/unknown` 失败关闭。正文位于 Project Resource，并由 Task ref 推导
-`project://<project>/work/tasks/<task>/context`。Execution Role 只开放 list/read 与 `notes.md` 续做；其
-Publication 才开放 `findings.md`、`acceptance.md` 结果发布。Root Publication 先聚合整件事结果，再可进入
+进入 `work/root-task-execution`，`shared/unknown` 失败关闭。正文位于空间根下的 `content/work/<task>/context`，
+由 Task ref 推导 `work://task/<task>/context`。Execution Role 只开放 list/read 与 `notes.md` 续做；其
+Publication 才开放 `findings.md`、`acceptance.md` 结果发布。Root Publication 先聚合整件事结果，属于某个 Project 的 Root 再可进入
 `project-knowledge` 提交长期候选；它不代替 Founder 审核。open 只披露合同，list 只返回元数据，read 才读取
 选定正文。该结构不复制 Task 字段，也不产生第二生命周期。
 Root 独有的 `spec.md` 固定整件事目标；`brief.md` 固定节点契约；`inherited.md` 在 Agent 领取成功后由直接依赖的

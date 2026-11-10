@@ -22,7 +22,8 @@ export interface CardGraphNode extends BoardCardBrief {
 
 /** Edge parent → child means child depends on parent. */
 export interface CardGraph {
-  board: string;
+  /** The listing filter (slug, "none" or null) or, for one DAG, its Project. */
+  project: string | null;
   root_id: string;
   cards: CardGraphNode[];
   links: Array<{ parent: string; child: string }>;

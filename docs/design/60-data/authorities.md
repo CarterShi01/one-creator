@@ -25,7 +25,7 @@ owns: [object-db, external-authorities]
 | Team Draft/Ops/Acquisition/Learning/taskset/suggestions | OC SQL `oc_team_record(kind, id, …)` | 一条领域记录一个 row；内嵌 proposal/body/evidence 保真，不是整份旧 ledger 大 blob |
 | OC Usage event/cursor/sweep | OC SQL；event/cursor 同事务 | OC 自有计量，不复制 provider session/transcript authority |
 | Task、状态、评论、DAG | OC Work（Object DB `sql.work-tasks`，ADR 0150） | 否 |
-| Task 执行 Context 文档 | Project Resource `project://*/work/tasks/*/context` | 原始 Markdown；不复制 Task 字段或 DAG |
+| Task 执行 Context 文档 | Work `work://task/*/context`（`content/work/*/context`） | 原始 Markdown；不复制 Task 字段或 DAG |
 | Project 长期记忆、notes、通用资源 | Project Resource `project://*/context/*` | 原始正文、附件与来源；无独立 Memory owner |
 | Project 六文种（project-resource） | 中央 Project Resource | 原始 Markdown；每文种单写 |
 | Project 六文种（project-git） | 已确认 workspace 的原生 Git repo | OC 只保存 policy 并解析目标，不复制正文 |

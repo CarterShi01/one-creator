@@ -58,7 +58,8 @@ export interface LeaseClose {
 
 export interface Lease {
   readonly lease_id: string;
-  readonly project: string;
+  /** The Task's Project; null for a Task without one (ADR 0156). */
+  readonly project: string | null;
   readonly task_id: string;
   readonly attempt_no: number;
   readonly state: LeaseState;
@@ -88,9 +89,9 @@ export interface LeaseEvent {
   readonly created_at: string;
 }
 
-/** `GET /v1/work/lease?project=&task_id=&limit=` */
+/** `GET /v1/work/lease?task_id=&project=&limit=`; `project` is optional and must match the Task. */
 export interface TaskLeaseView {
-  readonly project: string;
+  readonly project: string | null;
   readonly task_id: string;
   readonly task_status: string;
   /** The open lease, or null when no Agent holds the Task now. */
@@ -140,7 +141,7 @@ export interface AutopilotSchedule {
 
 export interface DispatchMachineLease {
   readonly lease_id: string;
-  readonly project: string;
+  readonly project: string | null;
   readonly task_id: string;
   readonly state: LeaseState;
   readonly agent: string;
@@ -171,8 +172,9 @@ export interface DispatchControl {
   readonly updated_at: string | null;
 }
 
+/** One dispatch scope; `project: null` is the Tasks without a Project, governed only by the global pause. */
 export interface DispatchProject {
-  readonly project: string;
+  readonly project: string | null;
   readonly paused: boolean;
   readonly accepting: boolean;
   readonly waiting: number;

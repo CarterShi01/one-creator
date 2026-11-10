@@ -55,10 +55,10 @@ facts:
     cas/idempotency: run and binding revision CAS, principal-scoped request key, plan digest and deterministic operation id
     projection: authorized source Coverage, exact review plan, persistent SyncBinding and metadata-only owner receipts
     recovery: resume the same run from operation receipts; raw Provider transcript and upload body are never recovery state
-  - fact: project-task-and-dependency-dag
+  - fact: task-and-dependency-dag
     owner_module: work
     authority_kind: oc-authority
-    authority_location: storage://oc.object-db#work_task (board <project>/_work)
+    authority_location: storage://oc.object-db#work_task (work://task/<task>; Project optional, ADR 0156)
     writer: work application through the Object DB WorkStore
     readers: [cockpit-read-models]
     transaction: one native Task mutation or dependency replacement
@@ -76,14 +76,14 @@ facts:
     projection: Task lease view, progress timeline, dispatch status and Agent reachability
     recovery: Instance backup (Object DB); an unrenewed lease expires and the Task is offered again
   - fact: task-context-execution-documents
-    owner_module: project
+    owner_module: work
     authority_kind: oc-authority
-    authority_location: provider://openviking/content/projects/<project>/work/tasks/<task>/context
+    authority_location: provider://openviking/content/work/<task>/context
     writer: work context application plus Task-scoped Agent tools
     readers: [work, project, cockpit-read-models]
     transaction: one atomic Markdown document write; inherited document deterministically recompiled before Session activation
     cas/idempotency: document etag plus stable Task Context ref; managed spec/brief/inherited deny Agent overwrite
-    projection: Project Resource and Task execution detail
+    projection: Task execution detail
     recovery: durable Git history plus recompilation from direct Task dependencies
   - fact: project-knowledge-promotion
     owner_module: project

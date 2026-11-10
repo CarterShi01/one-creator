@@ -63,9 +63,8 @@ Root 不是容器、父卡或持久归属字段；它和成员关系都从 `bloc
 ### Task Context
 
 Work 控制生命周期的 Task 范围 Markdown 执行记录，以
-`project://<project>/work/tasks/<task>/context` 寻址，正文落在 Project Resource 存储边界。Work 按 Task
-DAG 管理 `spec/brief/inherited`；Task Context 自身不拥有状态、DAG 或租约。旧 `memory://...` 只作为迁移
-兼容输入，不再写出。其 trust 为 working/archived，不自动等于可供未来任务默认相信的长期知识。
+`work://task/<task>/context` 寻址，正文落在空间根下的 `content/work/<task>/context`，不属于任何 Project
+（ADR 0156）。Work 按 Task DAG 管理 `spec/brief/inherited`；Task Context 自身不拥有状态、DAG 或租约。其 trust 为 working/archived，不自动等于可供未来任务默认相信的长期知识。
 
 ### Project Document Policy
 

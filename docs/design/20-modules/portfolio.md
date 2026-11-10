@@ -32,8 +32,8 @@ Project Application 对新 parent 做存在性与环路检查，并使用 revisi
 
 Project 下的长期内容统一使用 `project://<slug>/context/...`。`notes`、`resources` 和六文种都是普通
 Resource collection；原长期 Memory 是其中带来源、标签或约定路径的 Resource，不再拥有平行索引。
-Task Context 位于 `project://<slug>/work/tasks/<task>/context`，仍由 Work 控制生命周期，但正文属于
-Project Resource 存储边界。
+Task Context 不属于 Project：它位于 `work://task/<task>/context`（空间根下 `content/work/<task>/context`），
+由 Work 控制生命周期；Task 可选关联一个 Project（ADR 0156）。
 
 前端把 Project 与 Resource 投影成同一棵可浏览目录；后端保持两种写语义，不创建带大量可空字段的万能
 Node 表。Project 管容器与生命周期，Resource 管正文、目录、ETag、回收和恢复。
