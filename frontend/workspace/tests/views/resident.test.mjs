@@ -2,8 +2,6 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import {
-  acceptResidentAutomationAction,
-  residentActionCall,
   residentAutomation,
   residentAutomationPage,
   residentConnectionsPage,
@@ -64,18 +62,10 @@ test("Resident browser projections preserve provider-neutral refs and bounded fa
   assert.equal(connections.connections[0].name, "Mail");
 });
 
-test("Resident actions are closed and translate to the Human HTTP contract", () => {
+test("Resident refs are canonical and the browser has no automation write path", async () => {
   assert.equal(validResidentRef("resident-automation://hermes/a%2Fb", "resident-automation"), true);
   assert.equal(validResidentRef("resident-automation://hermes/a/b", "resident-automation"), false);
-  assert.equal(acceptResidentAutomationAction({ action: "delete", automation_ref: summary.ref,
-    expected_revision: "rev-1", surprise: true }).ok, false);
-  const accepted = acceptResidentAutomationAction({
-    action: "create", provider_ref: provider.ref, name: "Daily", instruction: "Summarize",
-    schedule: "@daily", output_mode: "local", model: "",
-  });
-  assert.equal(accepted.ok, true);
-  const call = residentActionCall(accepted.value, "idem-1");
-  assert.equal(call.path, "/v1/resident/automations");
-  assert.equal(call.body.provider_ref, provider.ref);
-  assert.deepEqual(call.body.runtime_overrides, { model: "" });
+  const views = await import("../../src/query/views/resident.ts");
+  assert.equal("acceptResidentAutomationAction" in views, false);
+  assert.equal("residentActionCall" in views, false);
 });

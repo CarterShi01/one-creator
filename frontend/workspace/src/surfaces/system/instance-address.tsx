@@ -81,7 +81,6 @@ export function InstanceAddressSurface({ navigation, canonicalHref }: { readonly
     <header><h2>你的 OC 在这个地址</h2><p>浏览器、手机和 Agent 都通过它访问。可以直接用服务器的公网 IP，也可以换成你自己的域名。</p></header>
     <dl>
       <dt>当前地址</dt><dd><code>{address.origin}</code>（{address.address_kind === "ip" ? "服务器公网 IP" : "自己的域名"}）</dd>
-      <dt>Workbench</dt><dd><code>{address.workbench_origin}</code></dd>
       <dt>HTTPS 证书</dt><CertificateLine address={address} />
     </dl>
     {address.pending_host ? <p role="status">已收到换到 <code>{address.pending_host}</code> 的请求，正在切换。</p> : null}

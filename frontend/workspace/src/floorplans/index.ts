@@ -9,7 +9,6 @@ export {
   F6BoardTaskObject,
   F7GraphObjectDetail,
   F8Conversation,
-  F9EmbeddedWorkbench,
   F10SettingsAdmission,
   FloorplanFrame,
   floorplanDefinitions,

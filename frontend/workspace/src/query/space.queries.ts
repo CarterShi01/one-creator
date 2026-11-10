@@ -39,8 +39,9 @@ export const spaceQueries = {
     getNextPageParam: (last: import("@oc/contract/task").TaskRecordPage) => last.next_cursor ?? undefined,
     staleTime: 15_000, enabled: Boolean(project),
   }),
-  execution: (project: string, taskId: string) => queryOptions({
-    queryKey: queryKeys.space.execution(project, taskId), queryFn: ({ signal }) => spaceApi.execution(project, taskId, signal), staleTime: 5_000, refetchInterval: 10_000, refetchIntervalInBackground: false,
+  /** Polled by the caller only while an Agent holds the Task. */
+  lease: (project: string, taskId: string) => queryOptions({
+    queryKey: queryKeys.space.lease(project, taskId), queryFn: ({ signal }) => spaceApi.lease(project, taskId, signal), staleTime: 5_000,
   }),
   context: (project: string, taskId: string) => queryOptions({
     queryKey: queryKeys.space.context(project, taskId), queryFn: ({ signal }) => spaceApi.context(project, taskId, signal), staleTime: 5_000, refetchInterval: 15_000, refetchIntervalInBackground: false,
@@ -80,9 +81,6 @@ export const spaceQueries = {
     queryKey: queryKeys.space.knowledgePromotion(project, promotionId),
     queryFn: ({ signal }) => spaceApi.knowledgePromotion(project, promotionId, signal),
     staleTime: 5_000,
-  }),
-  candidates: (project: string, taskId: string) => queryOptions({
-    queryKey: queryKeys.space.candidates(project, taskId), queryFn: ({ signal }) => spaceApi.candidates(project, taskId, signal), staleTime: 5_000,
   }),
   intent: (ref: string) => queryOptions({ queryKey: queryKeys.space.intent(ref), queryFn: ({ signal }) => spaceApi.intent(ref, signal), staleTime: 60_000 }),
 };

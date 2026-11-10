@@ -40,7 +40,6 @@ export interface ConnectionState {
   readonly phase?: string;
   readonly viewerOnly?: boolean;
   readonly authorization?: { readonly verificationUrl?: string | null } | null;
-  readonly execution?: { readonly owned?: boolean; readonly enabled?: boolean } | null;
   readonly local?: { readonly installed?: boolean } | null;
   readonly [key: string]: unknown;
 }

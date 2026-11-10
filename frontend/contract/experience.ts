@@ -1,4 +1,3 @@
-import type { CronJobProjection } from "./board.js";
 import type {
   FocusFrame,
   InfraGroup,
@@ -49,13 +48,6 @@ export interface SpaceIndexPage {
 }
 
 export interface ResourcePage extends SpacePage {}
-
-export interface AutomationPage {
-  observed_at: string;
-  jobs: CronJobProjection[] | null;
-  scheduler: import("./authority-read.js").SchedulerProjection | null;
-  source: SourceObservation;
-}
 
 export interface SystemPage {
   observed_at: string;

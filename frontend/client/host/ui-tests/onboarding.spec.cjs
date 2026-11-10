@@ -108,7 +108,7 @@ test("a joined client signs this device in through the server and enters the bun
     await expect(page.locator("#enter-workspace")).toBeDisabled();
     const state = await page.evaluate(() => window.oc.server.invoke("status"));
     expect(state.viewerOnly).toBe(true);
-    for (const action of ["join", "connect-agent", "enable-execution", "disable-execution"]) {
+    for (const action of ["join", "connect-agent"]) {
       expect(await page.evaluate(async (action) => {
         try { await window.oc.server.invoke(action, { confirmed: true, agent: "codex" }); return false; } catch { return true; }
       }, action)).toBe(true);
@@ -161,7 +161,7 @@ test("one click starts OC on this computer; a failed start is explained and chan
   } finally { await app.close(); }
 });
 
-test("only a local OC continues first-owner setup; there is no execution toggle", async ({}, info) => {
+test("only a local OC continues first-owner setup; there is no Agent connection control", async ({}, info) => {
   const { app, page } = await launch(info.outputPath("owner"), { OC_DESKTOP_FIXTURE_OWNER_REQUIRED: "1" });
   try {
     await page.locator("#create-submit").click();
@@ -169,7 +169,7 @@ test("only a local OC continues first-owner setup; there is no execution toggle"
     await expect(page.locator("#role-label")).toHaveText("在这台电脑上运行");
     await expect(page.locator("#authorization-step")).toBeVisible();
     await expect(page.locator("#sign-in")).toBeDisabled();
-    await expect(page.locator("#connect-agent, #enable-execution")).toHaveCount(0);
+    await expect(page.locator("#connect-agent")).toHaveCount(0);
     await page.locator("#owner-continue").click();
     await expect(page.locator("#phase")).toHaveText("运行中");
   } finally { await app.close(); }

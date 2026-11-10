@@ -20,12 +20,12 @@ receives server credentials. UI-shaped compositions run in the browser
 
 Messages, external Provider observations, Automation, Information Capabilities, Goals, Projects, the four Project
 materials, Team's five capability and operations Surfaces, Infra, Memory, Connections, Files, Health,
-Architecture and both Workbench Surfaces are native journeys. No catalogued product Surface depends on a Legacy UI
+Architecture and the Agent dispatch Surfaces are native journeys. No catalogued product Surface depends on a Legacy UI
 fallback.
 
 The same build is an installable mobile Web application. Its service worker (`public/sw.js`) caches only static shell
 assets and never `/v1/`, `/mcp`, `/health/` or `/api/setup` responses; offline state is explicit. The mobile Shell
-exposes Messages, Agent observations, Workbench, Space and a focused More sheet for Knowledge/System.
+exposes Messages, Agent observations, work in progress, Space and a focused More sheet for Knowledge/System.
 
 Shared route/focus, principal-scoped component availability, lifecycle and the actual domain surfaces live in
 `../workspace/src/app/workspace/useWorkspaceController.ts`, `workspace-route.tsx` and `SurfaceWorkspace.tsx`.

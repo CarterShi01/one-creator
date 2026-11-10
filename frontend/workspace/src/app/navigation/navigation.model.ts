@@ -23,7 +23,7 @@ export const navigationBranches: readonly NavigationBranch[] = [
   { id: "today", label: "消息", href: WORKSPACE_HOME_PATH, icon: "today", component: "work", children: [] },
   { id: "chat", label: "外部 Agent", href: "/cockpit?v=chat", icon: "chat", component: "work", children: [] },
   { id: "agent", label: "Agent", href: "/cockpit?v=agent", icon: "agent", component: "work", children: [
-    { id: "agent-runtime", label: "运行中心", href: "/cockpit?v=agent" },
+    { id: "agent-runtime", label: "任务派发", href: "/cockpit?v=agent" },
     { id: "agent-connections", label: "Agent 与连接", href: "/cockpit?v=agent&agent_view=connections" },
     { id: "agent-knowledge", label: "知识同步", href: "/cockpit?v=agent&agent_view=knowledge" },
     { id: "agent-automation", label: "自动化", href: "/cockpit?v=agent&agent_view=automation" },

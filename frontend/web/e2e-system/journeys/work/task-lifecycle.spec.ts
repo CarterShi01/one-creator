@@ -196,6 +196,11 @@ test("J03 人工任务从创建、推进、跨会话恢复到归档形成真实�
       await expect(contextPanel.getByText("事项说明", { exact: true })).toBeVisible();
       await checkpoint(page, testInfo, timeline, { case_id: "C023", step: "task-context-summary-readable", visible: "执行 Task 详情列出事项说明、任务约定、上游交接、续做笔记、执行发现和验收证据的当前状态", authority: createdAuthority, founder_review: "Task Context 的材料分工、是否已产生以及与当前执行 Task 的关系是否容易理解" });
       await expect(contextPanel.getByText("随执行自动流转", { exact: true })).toBeVisible();
+      // A manual Task nobody has claimed shows how to hand it to an Agent; OC starts no session.
+      const leasePanel = page.getByRole("region", { name: "Agent 执行" });
+      await expect(leasePanel).toBeVisible();
+      await expect(leasePanel).toContainText("尚未被任何 Agent 领取");
+      await expect(leasePanel.getByRole("button", { name: "停止" })).toHaveCount(0);
       const archived = page.waitForResponse((response) => response.request().method() === "POST"
         && new URL(response.url()).pathname === "/v1/work/tasks/archive", { timeout: MUTATION_RESPONSE_TIMEOUT });
       await page.getByRole("button", { name: "归档", exact: true }).click();
@@ -227,6 +232,7 @@ test("J03 人工任务从创建、推进、跨会话恢复到归档形成真实�
       expect.objectContaining({ method: "GET", path: "/v1/work/board", status: 200 }),
       expect.objectContaining({ method: "GET", path: "/v1/work/dag", status: 200 }),
       expect.objectContaining({ method: "GET", path: "/v1/work/context", status: 200 }),
+      expect.objectContaining({ method: "GET", path: "/v1/work/lease", status: 200 }),
     ];
     if (mode === "contract") {
       expectedTransport.push(expect.objectContaining({ method: "POST", path: "/v1/work/tasks", status: 201 }));

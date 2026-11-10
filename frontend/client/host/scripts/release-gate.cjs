@@ -63,7 +63,7 @@ function verifyReleaseMetadata(directory) {
   if (!APPROVED_OFFICIAL_HOMES.has(manifest.official_home)) {
     throw new Error("Production runtime requires the approved HTTPS account-service origin.");
   }
-  for (const part of ["python", "product", "facade", path.join("envs", "core"), path.join("envs", "omnigent")]) {
+  for (const part of ["python", "product", "facade", path.join("envs", "core")]) {
     if (!fs.existsSync(path.join(directory, part))) throw new Error(`The bundled runtime is incomplete: ${part}`);
   }
   if (manifest.web !== true) throw new Error("Production runtime requires the Web Workspace build.");

@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import { spaceIndexPage, spaceResourcePage } from "../../src/query/views/space.ts";
-import { actionCatalog, cronAction, handInstallCommand, issueHand, retryRecord, scheduleTool } from "../../src/query/views/routes.ts";
+import { actionCatalog, handInstallCommand, issueHand, retryRecord } from "../../src/query/views/routes.ts";
 import { readProjectIntentNode, taskBoardColumnPage } from "../../src/query/views/work.ts";
 
 function fakeReader(routes, posts = []) {
@@ -86,18 +86,6 @@ test("audit retry re-posts the same record to /v1/receipts with the caller crede
   assert.equal(failed.state, "pending");
   assert.deepEqual(failed.record, record);
   assert.equal("retry_token" in failed, false);
-});
-
-test("schedule actions keep the local schedule.manage check and audit applied changes", async () => {
-  const partner = { id: "p", kind: "partner", permissions: [] };
-  assert.deepEqual(await scheduleTool(fakeReader({}), partner, "list", {}),
-    { ok: false, error: { code: "permission-required", message: "schedule.manage" } });
-  await assert.rejects(cronAction(fakeReader({}), partner, { action: "cron.run", job_id: "abc123" }), (error) => error.status === 403);
-  const posts = [];
-  const reader = fakeReader({ "POST /v1/schedule/run": { ok: true, status: "running" }, "POST /v1/receipts": { ok: true } }, posts);
-  const result = await cronAction(reader, founder, { action: "cron.run", job_id: "abc123" });
-  assert.equal(result.status, "running");
-  assert.deepEqual(posts.map(([path]) => path), ["/v1/schedule/run", "/v1/receipts"]);
 });
 
 test("hand install commands are built from the OC origin the user is on", async () => {

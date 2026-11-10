@@ -1,13 +1,13 @@
 const CACHE = "oc-mobile-shell-v2";
 const SHELL = ["/offline.html", "/manifest.webmanifest", "/favicon.svg", "/app-icon-192.png", "/app-icon-512.png"];
 const APP_ROOT_QUERY_KEYS = new Set([
-  "v", "assistant", "assistant_target", "provider_target", "job", "capability", "workbench", "session",
+  "v", "assistant", "assistant_target", "provider_target", "job", "capability", "session",
   "project", "task", "task_project", "task_scope", "origin", "lane", "entry", "kind", "tag", "obj", "dim",
   "group", "q", "ptab", "content_view", "work_view", "extension", "task_view", "intent", "doc", "promotion",
   "root", "path", "today_view", "act", "f", "mode", "msg", "lens", "team_area", "division", "team_node",
   "team_view", "team_item", "team_task", "axis", "bucket", "knowledge",
   "system", "source", "desk_path", "health_view", "connection_view", "role_surface", "role_ref", "runtime_view",
-  "runtime_resource", "seed", "sel", "omnigent_auth", "oidc_resume", "setup",
+  "runtime_resource", "seed", "sel", "setup",
 ]);
 
 self.addEventListener("install", (event) => {

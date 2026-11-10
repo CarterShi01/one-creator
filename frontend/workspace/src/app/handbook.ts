@@ -14,7 +14,7 @@ const chapters = {
   today: { file: "06-daily-loop.html", title: "每天从“今天”开始" },
   planning: { file: "07-plan-and-track-work.html", title: "从一句意图到可验收工作" },
   interactive: { file: "08-interactive-work.html", title: "使用交互式 Agent" },
-  automatic: { file: "09-automatic-work.html", title: "让 OC 自动执行" },
+  automatic: { file: "09-automatic-work.html", title: "让 Agent 自动执行" },
   assistant: { file: "10-agent-and-automation.html", title: "使用外部 Agent 与自动化" },
   knowledge: { file: "11-information-and-knowledge.html", title: "信息与 Project Resource" },
   team: { file: "12-team.html", title: "团队能力与治理" },
@@ -22,17 +22,14 @@ const chapters = {
   owner: { file: "14-owner-administration.html", title: "Owner：成员、权限与凭据" },
 } as const;
 
-function chapterFor(surfaceId: string, route: RouteSnapshot): HandbookChapter {
-  const p = route.params;
+function chapterFor(surfaceId: string, _route: RouteSnapshot): HandbookChapter {
   if (surfaceId === "today.attention") return chapters.today;
   if (surfaceId === "chat.conversation") return chapters.assistant;
-  if (surfaceId === "agent.runtime") return chapters.interactive;
+  // Dispatch shows the Tasks Agents claim and complete on their own.
+  if (surfaceId === "agent.runtime") return chapters.automatic;
   if (surfaceId === "agent.connections") return chapters.machine;
   if (surfaceId === "agent.knowledge") return chapters.knowledge;
   if (surfaceId.startsWith("agent.automation.")) return chapters.automatic;
-  if (surfaceId === "agent.execution") {
-    return p.lane === "automation" ? chapters.automatic : chapters.interactive;
-  }
   if (surfaceId === "space.projects.index") return chapters.project;
   if (surfaceId === "space.project.overview") return chapters.project;
   if (surfaceId === "space.project.intent-extension") return chapters.project;

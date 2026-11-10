@@ -85,7 +85,7 @@ the system browser. The official origin comes from the local installation's
 public official-origin setting or the app's declared public `ocOfficialHome`
 metadata (`https://oc.enjoyapier.cloud`, the active official entry while the
 canonical brand domain awaits ICP filing), never an Agent credential or an
-arbitrary remote page. The Workbench also opens in the system browser. An
+arbitrary remote page. An
 account-service outage never blocks an already usable private OC.
 
 `contextoctopus://open`, `contextoctopus://account` and
@@ -144,12 +144,11 @@ renderer is `frontend/client`. See
 and [frontend restructure design](../docs/briefs/contextoctopus-frontend-restructure-design.md).
 `npm run test:ui` (`ui-tests/`) runs the Electron journeys against fixtures.
 
-The renderer has no `connect-agent`, `enable-execution`, `disable-execution`,
-legacy `disconnect` or enrollment `join` action. `connect-view` records the
+The renderer has no `connect-agent`, legacy `disconnect` or enrollment `join`
+action, and the desktop has no execution toggle: OC never runs Agents, which
+connect over MCP and claim Tasks themselves. `connect-view` records the
 selected connection only; the server authenticates and authorizes business access. Offline
-disconnect and viewer uninstall never revoke independently installed Client or
-Host services. Legacy desktop-owned execution metadata is preserved for explicit
-compatibility cleanup, not silently adopted by the new viewer role.
+disconnect and viewer uninstall never revoke independently installed Client services.
 
 Current design and implementation:
 [final entry contract](../docs/briefs/oc-agent-led-entry-design.md) and
@@ -160,7 +159,7 @@ Current design and implementation:
 The installer carries the whole OC center: `scripts/build-runtime.cjs` runs
 `deployment/native/build_bundle.py`, which assembles `build/runtime/` from the
 pinned CPython (`deployment/native/locks/python.json`), the hash-locked
-`core` and `omnigent` environments, the product, the facade and the Web
+`core` environment, the product, the facade and the Web
 Workspace build. It needs Python 3.12 with `uv`, and network access to
 the package index and the CPython release (or `OC_PYTHON_ARCHIVE` +
 `OC_PYTHON_SHA256` for a local archive).
@@ -186,7 +185,7 @@ npm --prefix frontend/client/host run dist:check
 `dist:check` runs a fresh-install status probe with the bundled interpreter,
 both from `build/runtime` and from the packaged application, and reads the
 packaged icon through Electron. Optional inputs: `OC_RUNTIME_PLATFORM`,
-`OC_RELEASE_ID`, `OC_WEB_DIST`, `OC_OMNIGENT_WEB_DIST` (Workbench build).
+`OC_RELEASE_ID`, `OC_WEB_DIST`.
 
 ### Resource-only Mac developer archives
 

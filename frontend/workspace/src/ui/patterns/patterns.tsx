@@ -131,29 +131,6 @@ export function AccessibleIndex({
   );
 }
 
-export function EmbeddedWorkbenchBoundary({
-  title, state, children, externalHref, onReconnect,
-}: {
-  readonly title: string;
-  readonly state: "loading" | "ready" | "authentication" | "unavailable";
-  readonly children?: ReactNode;
-  readonly externalHref?: string;
-  readonly onReconnect?: () => void;
-}) {
-  return (
-    <section className="oc-workbench-boundary" aria-label={`${title} 执行工作面`} data-state={state}>
-      <header><strong>{title}</strong><span>Provider boundary</span>{externalHref ? <a href={externalHref}>独立打开</a> : null}</header>
-      {state === "ready" ? <div className="oc-workbench-boundary__provider">{children}</div> : (
-        <div className="oc-workbench-boundary__status" role="status">
-          <strong>{state === "loading" ? "正在连接执行环境" : state === "authentication" ? "需要重新登录 Provider" : "执行环境暂时不可用"}</strong>
-          <p>{state === "unavailable" ? "保留当前 Session；恢复连接后可从原位置继续。" : "宿主不会接管 Provider 内的终端、文件或快捷键。"}</p>
-          {onReconnect ? <button type="button" onClick={onReconnect}>重新连接</button> : null}
-        </div>
-      )}
-    </section>
-  );
-}
-
 export function UnsupportedSurfaceHandoff({ title, reason }: { readonly title: string; readonly reason: string }) {
   return (
     <section className="oc-unsupported-handoff" aria-labelledby="unsupported-title">

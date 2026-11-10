@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 import axe from "axe-core";
-import { mockM5Api, mockM6KnowledgeSystemApi, mockM6TodayApi, mockReportedAutomationApi, mockM8OperationsApi, mockM9WorkbenchApi, mockProbeApi } from "./fixtures";
+import { mockM5Api, mockM6KnowledgeSystemApi, mockM6TodayApi, mockReportedAutomationApi, mockM8OperationsApi, mockM9AgentApi, mockProbeApi } from "./fixtures";
 
 test.beforeEach(async ({ page }) => {
   await mockProbeApi(page);
@@ -9,7 +9,7 @@ test.beforeEach(async ({ page }) => {
   await mockM6KnowledgeSystemApi(page);
   await mockReportedAutomationApi(page);
   await mockM8OperationsApi(page);
-  await mockM9WorkbenchApi(page);
+  await mockM9AgentApi(page);
   await page.route("**/v1/account/device-authorizations/ABCD-EFGH", (route) => route.fulfill({ json: {
     ok: true, user_code: "ABCD-EFGH", agent: "pi", machine_ref: "machine://singapore-2",
     machine_label: "Singapore 2", expires_at: "2026-09-05T12:10:00Z", state: "pending",
@@ -30,9 +30,8 @@ for (const viewport of [
     { name: "Agent connections", path: "/cockpit?v=agent&agent_view=connections", readyText: "Agent 与连接" },
     { name: "M6 program access", path: "/cockpit?v=onboarding&connection_view=programs", readyText: "外部程序凭据" },
     { name: "M6 health", path: "/cockpit?v=onboarding&system=health", readyText: "数据源健康" },
-    { name: "M6 connection diagnosis", path: "/cockpit?v=onboarding&system=health&health_view=connections", readyText: "连接诊断" },
     { name: "generic Provider observations", path: "/cockpit?v=chat", readyText: "此处只展示 Provider 上报事实，不接管原生会话。" },
-    { name: "Agent scheduled automation", path: "/cockpit?v=agent&agent_view=automation&automation_view=schedules", readyText: "每日复盘" },
+    { name: "Agent scheduled automation", path: "/cockpit?v=agent&agent_view=automation", readyText: "每日复盘" },
     { name: "M6 Information integrations", path: "/cockpit?v=onboarding&system=integrations", readyText: "这里展示常驻 Agent 能提供的系统能力和外部连接；业务信息仍由 Information 管理。" },
     { name: "M8 Team directory", path: "/cockpit?v=map&kind=team", readyText: "2 / 2 Roles" },
     { name: "M8 Team Build", path: "/cockpit?v=map&kind=team&lens=build", readyText: "告诉团队，你希望它接下来会什么" },
@@ -41,9 +40,8 @@ for (const viewport of [
     { name: "M8 Team Object", path: "/cockpit?v=map&kind=team&obj=role%3Aarchitect", readyText: "约束系统边界并审阅演进证据。" },
     { name: "M8 Infra", path: "/cockpit?v=onboarding&system=infra", readyText: "基础设施承重图" },
     { name: "M8 Architecture", path: "/cockpit?v=map&kind=architecture", readyText: "Role 架构与运行边界" },
-    { name: "Agent Runtime Center", path: "/cockpit?v=agent", readyText: "DP 状态定义现场" },
-    { name: "Agent project automation", path: "/cockpit?v=agent&agent_view=automation&project=algorithm_practice", readyText: "项目自动执行" },
-    { name: "Agent Execution", path: "/cockpit?v=agent&agent_view=execution&session=session-m9&project=algorithm_practice&task=305", readyText: "algorithm_practice · Task #305" },
+    { name: "Agent dispatch", path: "/cockpit?v=agent", readyText: "algorithm_practice · Task #305" },
+    { name: "Task lease", path: "/cockpit?v=map&kind=projects&obj=project%3Aalgorithm_practice&ptab=work&work_view=dag&task=305&sel=305", readyText: "先复盘哪一道题？" },
   ]) {
     test(`${viewport.name} ${scenario.name} has no critical or serious axe violations`, async ({ page }) => {
       await page.setViewportSize({ width: viewport.width, height: viewport.height });
@@ -73,11 +71,11 @@ test("mobile Mobile Next messages has no critical or serious axe violations", as
   expect(violations).toEqual([]);
 });
 
-test("Agent Runtime Center start dialog has no critical or serious axe violations", async ({ page }) => {
+test("Task lease stop confirmation has no critical or serious axe violations", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 960 });
-  await page.goto("/cockpit?v=agent");
-  await page.getByRole("button", { name: "开始新工作" }).click();
-  await expect(page.getByRole("dialog", { name: "开始新工作" })).toBeVisible();
+  await page.goto("/cockpit?v=map&kind=projects&obj=project%3Aalgorithm_practice&ptab=work&work_view=dag&task=305&sel=305");
+  await page.locator(".oc-m5-lease").getByRole("button", { name: "停止" }).click();
+  await expect(page.getByRole("alertdialog", { name: "确认停止" })).toBeVisible();
   await page.addScriptTag({ content: axe.source });
   const violations = await page.evaluate(async () => {
     const runner = (window as unknown as { axe: { run: () => Promise<{ violations: Array<{ id: string; impact: string | null }> }> } }).axe;

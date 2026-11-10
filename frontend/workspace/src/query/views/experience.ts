@@ -1,5 +1,4 @@
 import type {
-  AutomationPage,
   CockpitOverview,
   CreateOptions,
   ResourcePage,
@@ -8,7 +7,6 @@ import type {
   SystemPage,
 } from "@oc/contract/experience";
 import type { AuthorityReadSet } from "@oc/contract/authority-read";
-import { buildCronJobs } from "./cron";
 import {
   buildFocus,
   buildInfra,
@@ -53,20 +51,6 @@ export function spacePageOf(value: AuthorityReadSet): SpacePage {
 
 export function resourcePageOf(value: AuthorityReadSet, _kind: string, _id: string): ResourcePage {
   return spacePageOf(value);
-}
-
-export function automationPageOf(value: AuthorityReadSet): AutomationPage {
-  const jobs = buildCronJobs(value);
-  return redactPage({
-    observed_at: value.observed_at,
-    jobs,
-    scheduler: value.scheduler ?? null,
-    source: observations(value).cron ?? {
-      ok: jobs !== null,
-      state: jobs === null ? "unavailable" : jobs.length ? "ok" : "empty",
-      fetched_at: value.observed_at,
-    },
-  });
 }
 
 export function systemPageOf(value: AuthorityReadSet): SystemPage {

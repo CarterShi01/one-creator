@@ -28,7 +28,6 @@ export { operationsApi } from "./operations.api";
 export { acquisitionApi, acquisitionKeys } from "./acquisition.api";
 export { operationsQueries } from "./operations.queries";
 export type { GraphDiff, GraphHistory, GraphRevision, GraphStatus, TeamEvolutionRequest, TeamRoutineRequest, TeamTasksetRequest } from "./operations.api";
-export { runtimeApi } from "./runtime.api";
-export { runtimeQueries } from "./runtime.queries";
+export { durationLabel, instantLabel, leaseStateLabel, reachabilityLabel, taskDetailHref, taskFromRef, wakeLevelLabel } from "./views/dispatch";
 export { mobileNextQueries } from "./mobile-next.queries";
 export type { MutationReceipt, RemoteState } from "@frontend/frontend-core";

@@ -102,13 +102,6 @@
 .oc-accessible-index em { grid-column: 2; grid-row: 1 / 3; align-self: center; color: var(--oc-color-steel); font: normal var(--oc-font-size-utility)/1 var(--oc-font-data); }
 .oc-pattern-empty { max-width: 36rem; margin: auto; padding: var(--oc-space-12); color: var(--oc-color-steel); text-align: center; }
 
-.oc-workbench-boundary { display: grid; min-height: 480px; grid-template-rows: auto 1fr; border: 1px solid var(--oc-color-line-strong); background: var(--oc-color-instrument); }
-.oc-workbench-boundary > header { display: flex; min-height: 44px; align-items: center; gap: var(--oc-space-3); padding: 0 var(--oc-space-4); border-bottom: 1px solid var(--oc-color-line); font-family: var(--oc-font-data); }
-.oc-workbench-boundary > header span { color: var(--oc-color-steel); font-size: var(--oc-font-size-utility); }
-.oc-workbench-boundary > header a { margin-left: auto; }
-.oc-workbench-boundary__provider { min-height: 0; }
-.oc-workbench-boundary__status { display: grid; max-width: 36rem; place-self: center; gap: var(--oc-space-3); padding: var(--oc-space-8); text-align: center; }
-.oc-workbench-boundary__status p { margin: 0; color: var(--oc-color-steel); }
 
 .oc-unsupported-handoff { display: grid; max-width: 48rem; gap: var(--oc-space-3); margin: auto; padding: var(--oc-space-12) var(--oc-page-gutter); border-left: 3px solid var(--oc-color-attention); }
 .oc-unsupported-handoff p { margin: 0; color: var(--oc-color-attention); font: 650 var(--oc-font-size-utility)/1 var(--oc-font-data); text-transform: uppercase; }

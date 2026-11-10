@@ -1,9 +1,5 @@
 import { expect, test, type Locator } from "@playwright/test";
-import { m5SpacePageFixture, m8RoleMapFixture, managedM8TeamTree, m9AgentCenterFixture, m9RuntimeCenterFixture, mockM5Api, mockM6KnowledgeSystemApi, mockM6TodayApi, mockReportedAutomationApi, mockM8OperationsApi, mockM9WorkbenchApi, mockProbeApi, mockAgentCenter, mockSpaceAuthorities, spaceAuthorityFixture } from "./fixtures";
-
-function agentCenterWithRuntime(runtime: typeof m9RuntimeCenterFixture) {
-  return { ...structuredClone(m9AgentCenterFixture), observed_at: runtime.observed_at, runtime };
-}
+import { m5SpacePageFixture, m8RoleMapFixture, managedM8TeamTree, mockM5Api, mockM6KnowledgeSystemApi, mockM6TodayApi, mockReportedAutomationApi, mockM8OperationsApi, mockM9AgentApi, mockProbeApi, mockSpaceAuthorities, spaceAuthorityFixture } from "./fixtures";
 
 async function expectTouchTarget(locator: Locator) {
   await expect(locator).toBeVisible();
@@ -20,7 +16,7 @@ test.beforeEach(async ({ page }) => {
   await mockM6KnowledgeSystemApi(page);
   await mockReportedAutomationApi(page);
   await mockM8OperationsApi(page);
-  await mockM9WorkbenchApi(page);
+  await mockM9AgentApi(page);
 });
 
 test("Workspace keeps browser use and links Account settings to the official website", async ({ page }) => {
@@ -61,7 +57,7 @@ test("installed local OC explains that its address is loopback-only", async ({ p
   await page.route("**/v1/system/address", (route) => route.fulfill({ json: {
     schema: "oc.instance-address/1", managed: true, placement: "local",
     public_host: "127.0.0.1", address_kind: "ip", origin: "http://127.0.0.1:8000",
-    workbench_origin: "http://127.0.0.1:8080", pending_host: null,
+    pending_host: null,
     certificate: null, last_change: null, can_change: false,
   } }));
 
@@ -77,7 +73,7 @@ test("private-cloud OC exposes its public address and confirms an administrator 
   const current = {
     schema: "oc.instance-address/1", managed: true, placement: "private-cloud",
     public_host: "203.0.113.10", address_kind: "ip", origin: "https://203.0.113.10",
-    workbench_origin: "https://203.0.113.10:8443", pending_host: null,
+    pending_host: null,
     certificate: { valid: true, not_after: "2027-02-01T00:00:00Z", issuer: "Let's Encrypt" },
     last_change: null, can_change: true,
   } as const;
@@ -86,7 +82,7 @@ test("private-cloud OC exposes its public address and confirms an administrator 
   await page.route("**/v1/system/address", async (route) => {
     if (route.request().method() === "POST") {
       requested = route.request().postDataJSON() as Record<string, unknown>;
-      return route.fulfill({ json: { ...current, public_host: "oc.example.com", address_kind: "domain", origin: "https://oc.example.com", workbench_origin: "https://oc.example.com:8443", pending_host: "oc.example.com", changed: true } });
+      return route.fulfill({ json: { ...current, public_host: "oc.example.com", address_kind: "domain", origin: "https://oc.example.com", pending_host: "oc.example.com", changed: true } });
     }
     return route.fulfill({ json: current });
   });
@@ -94,7 +90,7 @@ test("private-cloud OC exposes its public address and confirms an administrator 
   await page.goto("/cockpit?v=onboarding&connection_view=address");
   await expect(page.getByRole("heading", { name: "你的 OC 在这个地址" })).toBeVisible();
   await expect(page.getByText("https://203.0.113.10", { exact: true })).toBeVisible();
-  await expect(page.getByText("https://203.0.113.10:8443", { exact: true })).toBeVisible();
+  await expect(page.getByText("Workbench", { exact: true })).toHaveCount(0);
   await expect(page.getByText(/有效，到期时间.*Let's Encrypt/)).toBeVisible();
 
   await page.getByRole("textbox", { name: "换成新的地址" }).fill("oc.example.com");
@@ -162,84 +158,52 @@ test("M6 mobile notification enrollment is user-triggered and revocable per devi
   expect(await page.evaluate(() => Boolean((window as typeof window & { __pushUnsubscribed?: boolean }).__pushUnsubscribed))).toBe(true);
 });
 
-test("Agent Runtime Center starts a Project Session without creating a Task", async ({ page }) => {
-  let request: Record<string, unknown> | null = null;
-  await page.unroute("**/v1/runtime-session/start");
-  await page.route("**/v1/runtime-session/start", async (route) => {
-    request = route.request().postDataJSON() as Record<string, unknown>;
-    await route.fulfill({ status: 201, contentType: "application/json", body: JSON.stringify({
-      schema_version: "oc.project-session-start/1", deduped: false,
-      session: { ref: "project-session-new", title: null, status: "idle" },
-      context: { kind: "project", project: "algorithm_practice", task_id: null,
-        workspace_ref: "workspace://fixture", machine_ref: "machine://core", agent_ref: "agent://founder" },
-    }) });
+test("Agent dispatch shows held Tasks, waiting Projects and a global pause", async ({ page }) => {
+  const pauses: unknown[] = [];
+  page.on("request", (request) => {
+    if (new URL(request.url()).pathname === "/v1/work/dispatch/pause") pauses.push(request.postDataJSON());
   });
   await page.goto("/cockpit?v=agent");
-  await page.getByRole("button", { name: "开始新工作" }).click();
-  const dialog = page.getByRole("dialog", { name: "开始新工作" });
-  await dialog.getByLabel("Project").selectOption("algorithm_practice");
-  await expect(dialog.getByLabel("Workspace").locator("option")).toHaveCount(3);
-  await dialog.getByLabel("Workspace").selectOption("workspace://fixture-alt");
-  await expect(dialog.getByLabel("Agent")).toHaveValue("agent://founder");
-  await expect(dialog.getByText("本次使用所选 Workspace · 不创建 Task")).toBeVisible();
-  await dialog.getByRole("button", { name: "进入工作现场" }).click();
-  await expect(page).toHaveURL(/v=agent.*agent_view=execution.*session=project-session-new/);
-  expect(request).toMatchObject({
-    project: "algorithm_practice", workspace_ref: "workspace://fixture-alt",
-    provider_agent_ref: "agent://founder",
-  });
-  expect(request).not.toHaveProperty("task_id");
+  await expect(page.getByRole("heading", { level: 1, name: "任务派发" })).toBeVisible();
+  const held = page.locator(".oc-dispatch-lease").filter({ hasText: "algorithm_practice · Task #305" });
+  await expect(held.getByRole("link", { name: "algorithm_practice · Task #305" })).toHaveAttribute("href", /ptab=work&work_view=dag&task=305&sel=305/);
+  await expect(held).toContainText("Claude Code · Singapore 2");
+  await expect(held).toContainText("等你回答");
+  await expect(held).toContainText("有问题等你回答");
+  await expect(held).toContainText("已整理三道题的四段耗时");
+  const project = page.locator(".oc-dispatch-project").filter({ hasText: "algorithm_practice" });
+  await expect(project).toContainText("2 个 Task 等待领取");
+  await expect(project.getByRole("link", { name: "最早等待：Task #306" })).toHaveAttribute("href", /task=306/);
+  await expect(page.locator(".oc-dispatch-project").filter({ hasText: "focus" })).toContainText("本项目已暂停派发");
+  await page.getByRole("button", { name: "暂停全部派发" }).click();
+  await expect(page.getByText("派发已全部暂停", { exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "恢复全部派发" })).toBeVisible();
+  expect(pauses).toEqual([{ paused: true }]);
+  await held.getByRole("link", { name: "algorithm_practice · Task #305" }).click();
+  await expect(page.locator(".oc-m5-lease")).toContainText("先复盘哪一道题？");
 });
 
-test("Agent Runtime Center keeps every Project visible and explains unavailable Workspace bindings", async ({ page }) => {
-  const pending = structuredClone(m9RuntimeCenterFixture);
-  (pending.projects as unknown as Array<Record<string, unknown>>).push({
-    project: "one-creator", session_ready: false, enabled: false,
-    max_concurrency: 1, default_runner_ref: null, revision: 0, workspace: null,
-  });
-  await mockAgentCenter(page, agentCenterWithRuntime(pending));
-  await page.unroute("**/v1/workspaces?*");
-  await page.route("**/v1/workspaces?*", (route) => {
-    const selected = new URL(route.request().url()).searchParams.get("project");
-    return route.fulfill({ contentType: "application/json", body: JSON.stringify({
-      count: 1, next_cursor: null, workspaces: selected === "one-creator" ? [{
-        workspace_ref: "workspace://one-creator", machine_ref: "machine://core",
-        workspace: "/srv/projects/one-creator", project: "one-creator",
-        verification: "observed", lifecycle_state: "active", availability: "available",
-        eligible: false, observed_by: "oc-agent", revision: 1,
-        first_seen_at: "2026-09-04T13:00:00+08:00", last_seen_at: "2026-09-04T14:00:00+08:00",
-      }] : [],
-    }) });
-  });
+test("Agent dispatch shows the server refusal when a non-owner pauses everywhere", async ({ page }) => {
+  await page.unroute("**/v1/work/dispatch/pause");
+  await page.route("**/v1/work/dispatch/pause", (route) => route.fulfill({ status: 403, json: { detail: "only an owner may pause dispatch everywhere" } }));
   await page.goto("/cockpit?v=agent");
-  await page.getByRole("button", { name: "开始新工作" }).click();
-  const dialog = page.getByRole("dialog", { name: "开始新工作" });
-  await expect(dialog.getByLabel("Project").locator('option[value="one-creator"]')).toHaveCount(1);
-  await dialog.getByLabel("Project").selectOption("one-creator");
-  await expect(dialog.getByText("这个 Project 暂无可用 Workspace", { exact: true })).toBeVisible();
-  await expect(dialog.getByText("已登记，尚未完成绑定", { exact: true })).toBeVisible();
-  await expect(dialog.getByLabel("Workspace")).toBeDisabled();
-  await expect(dialog.getByRole("button", { name: "进入工作现场" })).toBeDisabled();
+  await page.getByRole("button", { name: "暂停全部派发" }).click();
+  await expect(page.getByRole("alert")).toContainText("only an owner may pause dispatch everywhere");
+  await expect(page.getByText("派发已全部暂停", { exact: true })).toHaveCount(0);
 });
 
-test("Agent Runtime Center explains an unavailable Agent source instead of looking empty or inert", async ({ page }) => {
-  const unavailable = structuredClone(m9RuntimeCenterFixture);
-  unavailable.partial = true;
-  unavailable.sources.omnigent = {
-    availability: "unavailable", observed_at: unavailable.observed_at,
-    error: { code: "provider_unavailable", message: "Omnigent auth file has no usable credential" },
-  };
-  unavailable.resources.agents = [];
-  unavailable.resources.hosts = [];
-  unavailable.sessions = [];
-  await mockAgentCenter(page, agentCenterWithRuntime(unavailable));
+test("Agent dispatch pauses one Project without touching the others", async ({ page }) => {
+  const pauses: unknown[] = [];
+  page.on("request", (request) => {
+    if (new URL(request.url()).pathname === "/v1/work/dispatch/pause") pauses.push(request.postDataJSON());
+  });
   await page.goto("/cockpit?v=agent");
-  await expect(page.getByText("运行凭证不可用，Agent 与历史现场暂时无法读取。", { exact: false })).toBeVisible();
-  await page.getByRole("button", { name: "开始新工作" }).click();
-  const dialog = page.getByRole("dialog", { name: "开始新工作" });
-  await expect(dialog.getByLabel("Agent")).toBeDisabled();
-  await expect(dialog.getByText("Agent 运行服务暂不可用", { exact: true }).last()).toBeVisible();
-  await expect(dialog.getByRole("button", { name: "进入工作现场" })).toBeDisabled();
+  const project = page.locator(".oc-dispatch-project").filter({ hasText: "algorithm_practice" });
+  await project.getByRole("button", { name: "暂停本项目派发" }).click();
+  await expect(project).toContainText("本项目已暂停派发");
+  await expect(project.getByRole("button", { name: "恢复本项目派发" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "暂停全部派发" })).toBeVisible();
+  expect(pauses).toEqual([{ paused: true, project: "algorithm_practice" }]);
 });
 
 test("Project Work shows one Root per affair and keeps DAG execution in the same Project", async ({ page }) => {
@@ -248,7 +212,7 @@ test("Project Work shows one Root per affair and keeps DAG execution in the same
   await page.getByRole("button", { name: /任务 #305.*DP 状态定义复盘/ }).click();
   await expect(page).toHaveURL(/kind=projects&obj=project%3Aalgorithm_practice&ptab=work&task=305/);
   await expect(page.getByRole("heading", { name: "DP 状态定义复盘" })).toBeVisible();
-  await expect(page.getByText("ATTEMPT / SESSION")).toHaveCount(0);
+  await expect(page.locator(".oc-m5-lease")).toHaveCount(0);
   await page.getByRole("button", { name: "进入执行 DAG · 3 个 Task →" }).click();
   await expect(page).toHaveURL(/kind=projects&obj=project%3Aalgorithm_practice&ptab=work&work_view=dag&task=305/);
   await expect(page.locator('.oc-m5-dag-frame[data-state="ready"]')).toBeVisible();
@@ -292,37 +256,37 @@ test("Project workspace keeps one three-page model and a keyboard-safe mobile di
   await expect(tree).toBeHidden();
 });
 
-test("Project Task creation reads focused automation readiness instead of Runtime Center", async ({ page }) => {
-  let runtimeCenterReads = 0;
-  let readinessReads = 0;
+test("Project Task creation explains Agent claiming without reading runner readiness", async ({ page }) => {
+  const retired: string[] = [];
   page.on("request", (request) => {
-    if (new URL(request.url()).pathname === "/v1/runtime-center") runtimeCenterReads += 1;
+    const path = new URL(request.url()).pathname;
+    if (/^\/v1\/(runtime-center|automation\/|hands\/)/.test(path)) retired.push(path);
   });
-  await page.unroute("**/v1/automation/project/readiness?*");
-  await page.route("**/v1/automation/project/readiness?project=algorithm_practice", (route) => {
-    readinessReads += 1;
-    return route.fulfill({ json: {
-      schema_version: "oc.project-automation-readiness/1", observed_at: m9RuntimeCenterFixture.observed_at,
-      project: "algorithm_practice", policy: m9RuntimeCenterFixture.projects[0],
-      runner: m9RuntimeCenterFixture.runners[0], ready: true,
-    } });
-  });
-
   await page.goto("/cockpit?v=map&kind=projects&obj=project%3Aalgorithm_practice&ptab=work");
   await page.getByRole("button", { name: "＋ 新建任务" }).click();
+  await expect(page.getByLabel("推进方式").locator("option")).toHaveText(["我来推进", "让 Agent 自动执行"]);
   await page.getByLabel("推进方式").selectOption("automatic");
-  await expect(page.getByText("创建后由这个项目的默认机器与 Agent 自动执行。", { exact: true })).toBeVisible();
-  expect(readinessReads).toBe(1);
-  expect(runtimeCenterReads).toBe(0);
+  await expect(page.getByText("Task 就绪后，服务这个项目的 Agent 会在下一次查看时领取并执行", { exact: false })).toBeVisible();
+  await expect(page.getByRole("button", { name: "创建 Task" })).toBeVisible();
+  expect(retired).toEqual([]);
 });
 
-test("Project automation hands configuration to the Agent domain with project context", async ({ page }) => {
+test("Project automation keeps its definition and pauses only this Project's dispatch", async ({ page }) => {
+  const pauses: unknown[] = [];
+  page.on("request", (request) => {
+    if (new URL(request.url()).pathname === "/v1/work/dispatch/pause") pauses.push(request.postDataJSON());
+  });
   await page.goto("/cockpit?v=map&kind=projects&obj=project%3Aalgorithm_practice&ptab=work&work_view=automation");
   await expect(page.getByRole("heading", { level: 2, name: "这个项目如何持续运行" })).toBeVisible();
-  await page.getByRole("button", { name: "在 Agent 中打开自动化 →" }).click();
-  await expect(page).toHaveURL(/v=agent&agent_view=automation&project=algorithm_practice/);
-  await expect(page.getByRole("heading", { level: 1, name: "项目自动化" })).toBeVisible();
-  await expect(page.locator("section.oc-m9-resource-actions").filter({ hasText: "项目自动执行" })).toBeVisible();
+  const dispatch = page.locator(".oc-project-automation__policy");
+  await expect(dispatch).toContainText("正在接受领取");
+  await expect(dispatch).toContainText("2 个 Task");
+  await dispatch.getByRole("button", { name: "暂停本项目派发" }).click();
+  await expect(dispatch).toContainText("本项目已暂停派发");
+  expect(pauses).toEqual([{ paused: true, project: "algorithm_practice" }]);
+  await dispatch.getByRole("button", { name: "在 Agent 中查看任务派发 →" }).click();
+  await expect(page).toHaveURL(/\?v=agent$/);
+  await expect(page.getByRole("heading", { level: 1, name: "任务派发" })).toBeVisible();
 });
 
 test("M6 Messages separates external information and records Message disposition", async ({ page }) => {
@@ -366,9 +330,9 @@ test("M6 System issues one-time admission and distinguishes health states", asyn
   test.setTimeout(120_000);
   await page.goto("/cockpit?v=agent&agent_view=connections");
   await expect(page.getByRole("heading", { level: 1, name: "Agent 与连接" })).toBeVisible();
-  const agents = page.getByRole("region", { name: "Agent 状态轨道" });
-  await expect(agents.getByRole("button", { name: /Founder Agent/ })).toBeVisible();
-  await expect(agents.getByRole("button", { name: /Pi/ })).toBeVisible();
+  const agents = page.getByRole("region", { name: "已接入的 Agent" });
+  await expect(agents.getByRole("button", { name: "Claude Code · Singapore 2" })).toBeVisible();
+  await expect(agents.getByRole("button", { name: "Codex" })).toBeVisible();
   await page.getByRole("button", { name: "＋ 接入 Agent" }).click();
   await expect(page.getByRole("heading", { name: "让 Agent 接入 OC" })).toBeVisible();
   // With no announced public origin, the setup contract is the OC origin this browser is talking to.
@@ -392,9 +356,7 @@ test("M6 System issues one-time admission and distinguishes health states", asyn
   await expect(page.getByRole("heading", { level: 1, name: "存储健康" })).toBeVisible();
   await page.getByRole("button", { name: /beijing/ }).click();
   await expect(page.getByRole("article").getByText("mount_ok=true · usage_percent=94")).toBeVisible();
-  await page.getByRole("navigation", { name: "健康工作视角" }).getByRole("link", { name: "连接诊断" }).click();
-  await expect(page.getByRole("heading", { level: 1, name: "连接诊断" })).toBeVisible();
-  await expect(page.getByRole("heading", { name: "Singapore 2" })).toBeVisible();
+  await expect(page.getByRole("navigation", { name: "健康工作视角" }).getByRole("link")).toHaveText(["数据源", "存储"]);
 });
 
 test("Project Resources preserve 390px list-to-reader navigation", async ({ page }) => {
@@ -408,21 +370,21 @@ test("Project Resources preserve 390px list-to-reader navigation", async ({ page
 test("reported Automation reads intent without offering native start control", async ({ page }) => {
   const writes: string[] = [];
   page.on("request", (request) => { if (request.method() === "POST" && request.url().includes("/v1/resident/")) writes.push(request.url()); });
-  await page.goto("/cockpit?v=agent&agent_view=automation&automation_view=schedules");
+  await page.goto("/cockpit?v=agent&agent_view=automation");
   await page.locator(".oc-m7-job-index > button").filter({ hasText: "每日复盘" }).click();
   await expect(page).toHaveURL(/job=resident-automation/);
   await page.getByText("任务意图", { exact: true }).click();
   await expect(page.getByText("复盘今日事实、判断和下一步。")).toBeVisible();
   for (const name of ["立即运行", "暂停", "恢复", "暂停排期", "恢复排期", "设置", "编辑", "删除"]) await expect(page.getByRole("button", { name, exact: true })).toHaveCount(0);
-  await expect(page.getByRole("button", { name: "＋ 安排任务" })).toBeDisabled();
+  await expect(page.getByRole("button", { name: "＋ 安排任务" })).toHaveCount(0);
   expect(writes).toEqual([]);
 });
 
 test("Automation with no Provider cannot create or imply an execution host", async ({ page }) => {
   await page.route("**/v1/resident/{providers,automations?*}", (route) => route.fulfill({ json: { schema: "oc.resident-automation-page/1", observed_at: "2026-09-04T12:00:00Z", providers: [], automations: [], partial: false, sources: [] } }));
-  await page.goto("/cockpit?v=agent&agent_view=automation&automation_view=schedules");
+  await page.goto("/cockpit?v=agent&agent_view=automation");
   await expect(page.getByText("当前没有自动化。", { exact: true })).toBeVisible();
-  await expect(page.getByRole("button", { name: "＋ 安排任务" })).toBeDisabled();
+  await expect(page.getByRole("button", { name: "＋ 安排任务" })).toHaveCount(0);
   await expect(page.getByRole("button", { name: "立即运行", exact: true })).toHaveCount(0);
 });
 
@@ -714,25 +676,31 @@ test("M8 Architecture searches a 1100-Role tree while preserving its root ancest
   expect(Date.now() - started).toBeLessThan(12000);
 });
 
-test("M9 Agent Center exposes four focused views without Workbench or top-level Automation", async ({ page }) => {
+test("M9 Agent domain exposes four focused views without Workbench or top-level Automation", async ({ page }) => {
   await page.goto("/cockpit?v=agent");
-  await expect(page.getByRole("heading", { level: 1, name: "运行中心" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "任务派发" })).toBeVisible();
   const views = page.getByRole("navigation", { name: "Agent 工作视角" });
-  await expect(views.getByRole("link")).toHaveText(["运行中心", "Agent 与连接", "知识同步", "自动化"]);
+  await expect(views.getByRole("link")).toHaveText(["任务派发", "Agent 与连接", "知识同步", "自动化"]);
   const global = page.getByRole("navigation", { name: "业务导航" });
   await expect(global.getByRole("link", { name: "Agent", exact: true })).toBeVisible();
   const primaryLinks = global.locator(".oc-application-navigation__domain-row > a");
   await expect(primaryLinks.filter({ hasText: /工作台|自动化/ })).toHaveCount(0);
 });
 
-test("M9 Agent Knowledge uses one Coverage protocol and exact-plan approval", async ({ page }) => {
+test("M9 Agent Knowledge accepts uploaded conversations and exact-plan approval", async ({ page }) => {
+  let selector: unknown = null;
+  page.on("request", (request) => {
+    if (new URL(request.url()).pathname === "/v1/reconciliation/request") selector = (request.postDataJSON() as { selector: unknown }).selector;
+  });
   await page.goto("/cockpit?v=agent&agent_view=knowledge");
   await expect(page.getByRole("heading", { level: 1, name: "知识同步" })).toBeVisible();
-  await expect(page.getByLabel("统一同步语义")).toContainText("来源范围");
-  await page.getByLabel("来源范围").selectOption("session|session-m9");
+  await expect(page.getByLabel("来源范围")).toHaveCount(0);
+  await expect(page.getByText("保存为长期 SyncBinding")).toHaveCount(0);
+  await page.getByLabel("会话内容").fill("我们决定先复盘状态定义。");
   await page.getByLabel("Project 落点").selectOption("project://algorithm_practice");
   await page.getByRole("button", { name: "生成更新计划" }).click();
   await expect(page).toHaveURL(/agent_view=knowledge&run=rrun_/);
+  expect(selector).toEqual({ kind: "upload" });
   await expect(page.getByRole("heading", { level: 2, name: "精确更新计划" })).toBeVisible();
   await expect(page.getByText("写入 Project 上下文")).toBeVisible();
   await expect(page.getByText("a".repeat(64))).toBeVisible();
@@ -741,150 +709,140 @@ test("M9 Agent Knowledge uses one Coverage protocol and exact-plan approval", as
   await expect(page.getByText("1 条 Owner 回执")).toBeVisible();
 });
 
-test("M9 Agent Knowledge deep links preserve the selected Session or Agent scope", async ({ page }) => {
+test("M9 Agent Knowledge drops retired Session deep links", async ({ page }) => {
   await page.goto("/cockpit?v=agent&agent_view=knowledge&session=session-m9");
-  await expect(page.getByLabel("来源范围")).toHaveValue("session|session-m9");
-  await page.goto("/cockpit?v=agent&agent_view=knowledge&agent=agent%3A%2F%2Ffounder");
-  await expect(page.getByLabel("来源范围")).toHaveValue("agent|agent://founder");
+  await expect(page).toHaveURL(/\?v=agent&agent_view=knowledge$/);
+  await expect(page.getByText("只接受上传的会话；OC 不再读取 Agent 的会话。")).toBeVisible();
 });
 
-test("M9 Agent connections are Agent-first and reveal machines only as runtime locations", async ({ page }) => {
+test("M9 Agent connections show one reachability chip per Agent and a ping", async ({ page }) => {
+  const pings: unknown[] = [];
+  page.on("request", (request) => {
+    if (new URL(request.url()).pathname === "/v1/work/agents/ping") pings.push(request.postDataJSON());
+  });
   await page.goto("/cockpit?v=agent&agent_view=connections");
   await expect(page.getByRole("heading", { level: 1, name: "Agent 与连接" })).toBeVisible();
-  const rail = page.getByRole("region", { name: "Agent 状态轨道" });
-  await expect(rail.getByRole("button", { name: /Founder Agent.*1 个位置.*1 个工作现场/ })).toBeVisible();
-  await expect(rail.getByRole("button", { name: /Codex.*1 个位置/ })).toBeVisible();
-  await expect(page.getByText("machine://singapore-2")).toHaveCount(0);
-  await rail.getByRole("button", { name: /Founder Agent/ }).click();
-  await expect(page.getByRole("heading", { level: 2, name: "Founder Agent" })).toBeVisible();
-  await expect(page.getByText("machine://singapore-2")).toBeVisible();
-  await page.getByText("1 个运行位置尚未承载 Agent", { exact: true }).click();
-  // An admitted Machine with no Provider Host is named by its Machine ref.
-  await expect(page.getByText("new-studio", { exact: true })).toBeVisible();
-  await expect(page.getByText("新建自动执行位", { exact: false })).toHaveCount(0);
+  const cards = page.getByRole("region", { name: "已接入的 Agent" });
+  const claude = cards.locator(".oc-agent-card").filter({ hasText: "Claude Code · Singapore 2" });
+  await expect(claude.locator(".oc-agent-chip")).toHaveText("每 180 分钟查看一次");
+  await expect(claude).toContainText("1.5 小时");
+  await expect(claude).toContainText("algorithm_practice");
+  const codex = cards.locator(".oc-agent-card").filter({ hasText: "Codex" });
+  await expect(codex.locator(".oc-agent-chip")).toHaveText("需要你提醒");
+  await expect(codex).toContainText("还没有调用过 OC");
+  await codex.getByRole("button", { name: "叫一声" }).click();
+  await expect(codex.getByText("等待它下一次调用")).toBeVisible();
+  await expect(codex.getByRole("button", { name: "叫一声" })).toBeDisabled();
+  expect(pings).toEqual([{ agent_key: "agent-codex-laptop" }]);
+  await expect(page.getByText(/Host|oc agent|--managed/)).toHaveCount(0);
 });
 
-test("M9 Agent automation keeps its fixed workspace read-only and confirms one Authority write", async ({ page }) => {
-  let writes = 0;
-  await page.unroute("**/v1/automation/project");
-  await page.route("**/v1/automation/project", async (route) => {
-    writes += 1;
-    await route.fulfill({ contentType: "application/json", body: JSON.stringify({ ok: true, audit: { receipt_id: "m9-automation-write" } }) });
-  });
-  await page.goto("/cockpit?v=agent&agent_view=automation");
-  await expect(page.getByRole("navigation", { name: "自动化类型" }).getByRole("link")).toHaveText(["项目自动执行", "定时任务"]);
-  await page.getByRole("button", { name: /algorithm_practice.*project:algorithm_practice/i }).click();
-  const actions = page.locator("section.oc-m9-resource-actions").filter({ hasText: "项目自动执行" });
-  await expect(actions).toContainText("固定目录：");
-  await expect(actions.getByLabel("工作目录")).toHaveCount(0);
-  await page.getByRole("button", { name: "停用自动化" }).click();
-  await expect(page.getByText("停用 algorithm_practice 自动化")).toBeVisible();
-  await page.getByRole("button", { name: "确认执行" }).click();
-  await expect(page.getByText("操作完成 · m9-automation-write")).toBeVisible();
-  await expect(page.getByText("新建自动执行位", { exact: false })).toHaveCount(0);
-  expect(writes).toBe(1);
-});
-
-test("M9 legacy Workbench and machine routes replace into Agent canonical URLs", async ({ page }) => {
-  await page.goto("/cockpit?v=workbench&runtime_view=resources&runtime_resource=agent%3A%2F%2Ffounder");
-  await expect(page).toHaveURL(/v=agent&agent_view=connections&agent=agent%3A%2F%2Ffounder/);
-  await expect(page.getByRole("heading", { level: 2, name: "Founder Agent" })).toBeVisible();
+test("M9 legacy Workbench, execution and machine routes replace into Agent canonical URLs", async ({ page }) => {
+  await page.goto("/cockpit?v=workbench&runtime_view=resources&runtime_resource=agent-claude-studio");
+  await expect(page).toHaveURL(/v=agent&agent_view=connections&agent=agent-claude-studio/);
+  await expect(page.getByRole("heading", { level: 2, name: "Claude Code · Singapore 2" })).toBeVisible();
   await page.reload();
-  await expect(page.getByRole("heading", { level: 2, name: "Founder Agent" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 2, name: "Claude Code · Singapore 2" })).toBeVisible();
   await page.goto("/cockpit?v=onboarding&connection_view=add");
   await expect(page).toHaveURL(/v=agent&agent_view=connections/);
   await expect(page.getByRole("heading", { level: 1, name: "Agent 与连接" })).toBeVisible();
-});
-
-test("M9 Execution exposes only the Cockpit/provider boundary and preserves Task return", async ({ page }) => {
-  await page.goto("/cockpit?v=agent&agent_view=execution&session=session-m9&project=algorithm_practice&task=305&origin=manual_created&entry=project.task");
-  const frame = page.getByTitle("OC Agent 执行现场");
-  await expect(frame).toHaveAttribute("src", "https://runtime.example.test/__oc/workbench/c/session-m9");
-  await expect(frame).toHaveAttribute("allow", /clipboard-read; clipboard-write/);
-  await expect(frame).toHaveAttribute("sandbox", /allow-downloads/);
-  await expect(page.getByRole("link", { name: "在新窗口打开 ↗" })).toHaveAttribute("target", "_blank");
-  await expect(page.frameLocator('iframe[title="OC Agent 执行现场"]').getByRole("heading", { name: "Omnigent Provider Fixture" })).toBeVisible();
-  await expect(page.getByRole("navigation", { name: "执行现场操作" }).getByText(/Terminal|Files|Transcript|Diff/)).toHaveCount(0);
-  await expect(page.getByRole("button", { name: "进入 Agent 工作区" })).toHaveCount(0);
-  await expect(page.getByRole("button", { name: "返回 OC 工具栏" })).toHaveCount(0);
-  await page.getByRole("link", { name: "返回 Task #305" }).click();
-  await expect(page).toHaveURL(/v=map.*obj=project%3Aalgorithm_practice.*task=305/);
-});
-
-test("M9 HITL execution returns to Today while retaining its related Task", async ({ page }) => {
-  await page.goto("/cockpit?v=agent&agent_view=execution&session=session-m9&project=algorithm_practice&task=305&origin=automation&entry=today");
-  await expect(page).toHaveURL(/entry=today/);
-  await expect(page.getByRole("link", { name: "返回待我处理" })).toHaveAttribute("href", "/cockpit");
-  await expect(page.getByRole("link", { name: "查看关联 Task #305 →" })).toBeVisible();
-  await page.getByRole("link", { name: "返回待我处理" }).click();
-  await expect(page).toHaveURL(/\/cockpit$/);
-  await expect(page.getByRole("heading", { level: 1, name: "待我处理" })).toBeVisible();
-});
-
-test("M9 completes Project Task to Provider and Back without losing context", async ({ page }) => {
-  await page.goto("/cockpit?v=map&kind=projects&obj=project%3Aalgorithm_practice&ptab=work&task=305");
-  await page.getByRole("button", { name: "进入执行 DAG · 3 个 Task →" }).click();
-  await page.getByRole("button", { name: "打开 Session 现场" }).click();
-  await expect(page).toHaveURL(/v=agent.*agent_view=execution.*session=session-m9.*project=algorithm_practice.*task=305/);
-  await expect(page).toHaveURL(/entry=project.task/);
-  await expect(page.frameLocator('iframe[title="OC Agent 执行现场"]').getByRole("heading", { name: "Omnigent Provider Fixture" })).toBeVisible();
-  await page.getByRole("link", { name: "返回 Task #305" }).click();
-  await expect(page.getByRole("heading", { name: "DP 状态定义复盘" })).toBeVisible();
-  await expect(page.getByText("ATTEMPT / SESSION")).toHaveCount(0);
-  await page.getByRole("button", { name: "进入执行 DAG · 3 个 Task →" }).click();
-  await expect(page.getByText("1700 tokens")).toBeVisible();
-});
-
-test("M9 Runtime Center keeps Session return provenance separate from its related Task", async ({ page }) => {
-  const pageData = structuredClone(m9RuntimeCenterFixture);
-  pageData.sessions.push({ ...pageData.sessions[0]!, ref: "session-idle", title: "可继续现场", status: "idle", category: "resumable", binding: { ...pageData.sessions[0]!.binding!, task_id: "306" } });
-  await mockAgentCenter(page, agentCenterWithRuntime(pageData));
-  await page.goto("/cockpit?v=agent");
-  await expect(page.getByRole("heading", { name: "正在协作" })).toBeVisible();
-  await expect(page.getByRole("heading", { name: "可以继续" })).toBeVisible();
-  await expect(page.getByRole("link", { name: "查看 Task #305 →" })).toHaveAttribute("href", /task=305/);
-  if (process.env.OC_CAPTURE_LAYOUT === "1") {
-    await page.screenshot({ path: "test-results/layout-runtime-session-relations.png", fullPage: true });
-    await page.setViewportSize({ width: 390, height: 844 });
-    await page.screenshot({ path: "test-results/layout-runtime-session-relations-mobile.png", fullPage: true });
-    await page.setViewportSize({ width: 1280, height: 720 });
+  for (const legacy of [
+    "/cockpit?v=agent&agent_view=execution&session=session-m9&project=algorithm_practice&task=305&entry=project.task",
+    "/cockpit?v=workbench&workbench=execution&session=session-m9",
+    "/cockpit?v=runtime&session=session-m9",
+  ]) {
+    await page.goto(legacy);
+    await expect(page).toHaveURL(/\/cockpit\?v=agent$/);
+    await expect(page.getByRole("heading", { level: 1, name: "任务派发" })).toBeVisible();
   }
-  const enter = page.locator(".oc-m9-live article").filter({ hasText: "DP 状态定义现场" }).getByRole("button", { name: "进入现场" });
-  await enter.click();
-  await expect(page).toHaveURL(/entry=agent.runtime/);
-  await expect(page.getByRole("link", { name: "返回全部现场" })).toHaveAttribute("href", "/cockpit?v=agent");
-  await expect(page.getByRole("link", { name: "查看关联 Task #305 →" })).toBeVisible();
-  const providerFrameBox = await page.locator('iframe[title="OC Agent 执行现场"]').boundingBox();
-  expect(providerFrameBox?.height).toBeGreaterThan(590);
-  expect(providerFrameBox?.y).toBeGreaterThanOrEqual(96);
-  await expect(page.frameLocator('iframe[title="OC Agent 执行现场"]').getByRole("heading", { name: "Omnigent Provider Fixture" })).toBeVisible();
-  if (process.env.OC_CAPTURE_LAYOUT === "1") await page.screenshot({ path: "test-results/layout-runtime-session-return.png", fullPage: true });
-  await page.getByRole("link", { name: "返回全部现场" }).click();
-  await expect(page).toHaveURL(/\?v=agent$/);
-  await expect(enter).toBeFocused();
-  await page.getByRole("link", { name: "查看 Task #305 →" }).click();
-  await expect(page).toHaveURL(/v=map.*obj=project%3Aalgorithm_practice.*task=305/);
-  await expect(page.getByRole("heading", { name: "DP 状态定义复盘" })).toBeVisible();
 });
 
-test("M9 legacy top-level Automation replaces into Agent scheduled work", async ({ page }) => {
+test("M9 Task detail shows the lease, answers the open question and keeps its timeline", async ({ page }) => {
+  const answers: unknown[] = [];
+  page.on("request", (request) => {
+    if (new URL(request.url()).pathname === "/v1/work/lease/answer") answers.push(request.postDataJSON());
+  });
+  await page.goto("/cockpit?v=map&kind=projects&obj=project%3Aalgorithm_practice&ptab=work&work_view=dag&task=305&sel=305");
+  const lease = page.locator(".oc-m5-lease");
+  await expect(lease).toContainText("等你回答");
+  await expect(lease).toContainText("Claude Code · Singapore 2");
+  await expect(lease).toContainText("已整理三道题的四段耗时（40%）");
+  const question = lease.getByRole("form", { name: "回答 Agent 的问题" });
+  await expect(question).toContainText("先复盘哪一道题？");
+  await question.getByRole("button", { name: "编辑距离" }).click();
+  await expect(question.getByLabel("你的回答")).toHaveValue("编辑距离");
+  await question.getByRole("button", { name: "发送回答" }).click();
+  await expect(lease.locator("header strong")).toHaveText("进行中");
+  await expect(lease.getByRole("form", { name: "回答 Agent 的问题" })).toHaveCount(0);
+  expect(answers).toEqual([{ project: "algorithm_practice", task_id: "305", answer: "编辑距离", question_id: "q-305" }]);
+  await expect(lease.getByText(/进展时间线/)).toBeVisible();
+  await expect(lease.locator(".oc-m5-lease-timeline li")).toHaveCount(4);
+  await lease.getByText(/之前的领取/).click();
+  await expect(lease).toContainText("第 1 次 · Claude Code · Singapore 2");
+  await expect(lease).toContainText("租约到期未续");
+  await expect(page.getByText(/Session|tokens|人工接管/)).toHaveCount(0);
+});
+
+test("M9 Task detail steers, pauses and stops the holder with confirmation", async ({ page }) => {
+  const controls: unknown[] = [];
+  page.on("request", (request) => {
+    if (new URL(request.url()).pathname === "/v1/work/lease/control") controls.push(request.postDataJSON());
+  });
+  await page.goto("/cockpit?v=map&kind=projects&obj=project%3Aalgorithm_practice&ptab=work&work_view=dag&task=305&sel=305");
+  const lease = page.locator(".oc-m5-lease");
+  await lease.getByRole("button", { name: "改方向" }).click();
+  await lease.getByLabel(/新的方向/).fill("先做编辑距离");
+  await lease.getByRole("button", { name: "发送方向" }).click();
+  await expect(lease).toContainText("当前方向：先做编辑距离");
+  await expect(lease).toContainText("最新指令会在 Agent 下一次调用 OC 时送达。");
+  await lease.getByRole("button", { name: "暂停" }).click();
+  await expect(lease).toContainText("已要求暂停");
+  await lease.getByRole("button", { name: "继续" }).click();
+  await lease.getByRole("button", { name: "停止" }).click();
+  const confirm = lease.getByRole("alertdialog", { name: "确认停止" });
+  await expect(confirm).toContainText("Task 会被标记为阻塞");
+  await confirm.getByRole("button", { name: "确认停止" }).click();
+  await expect(lease).toContainText("尚未被任何 Agent 领取");
+  expect(controls).toEqual([
+    { project: "algorithm_practice", task_id: "305", action: "steer", note: "先做编辑距离", expected_control_revision: 1 },
+    { project: "algorithm_practice", task_id: "305", action: "pause", expected_control_revision: 2 },
+    { project: "algorithm_practice", task_id: "305", action: "resume", expected_control_revision: 3 },
+    { project: "algorithm_practice", task_id: "305", action: "stop", expected_control_revision: 4 },
+  ]);
+});
+
+test("M9 an unheld Task explains how an Agent claims it", async ({ page }) => {
+  await page.unroute((url) => url.pathname === "/v1/work/lease");
+  await page.route((url) => url.pathname === "/v1/work/lease", (route) => route.fulfill({ json: {
+    project: "algorithm_practice", task_id: "305", task_status: "blocked", lease: null, attempts: [], timeline: [],
+    observed_at: "2026-09-04T14:00:00+08:00",
+  } }));
+  await page.goto("/cockpit?v=map&kind=projects&obj=project%3Aalgorithm_practice&ptab=work&work_view=dag&task=305&sel=305");
+  const lease = page.locator(".oc-m5-lease");
+  await expect(lease).toContainText("尚未被任何 Agent 领取");
+  await expect(lease.getByRole("button", { name: "停止" })).toHaveCount(0);
+});
+
+test("M9 legacy top-level and project Automation replace into the Agent automation records", async ({ page }) => {
   await page.goto("/cockpit?v=automation");
-  await expect(page).toHaveURL(/v=agent&agent_view=automation&automation_view=schedules/);
+  await expect(page).toHaveURL(/v=agent&agent_view=automation$/);
   await expect(page.getByRole("heading", { level: 1, name: "定时任务" })).toBeVisible();
-  await expect(page.getByRole("navigation", { name: "Agent 工作视角" }).getByRole("link")).toHaveText(["运行中心", "Agent 与连接", "知识同步", "自动化"]);
-  await expect(page.getByRole("navigation", { name: "自动化类型" }).getByRole("link")).toHaveText(["项目自动执行", "定时任务"]);
+  await expect(page.getByText("OC 只记录运行在各个 Agent 上的自动化，不在 OC 里执行或触发它们。")).toBeVisible();
+  await expect(page.getByRole("navigation", { name: "Agent 工作视角" }).getByRole("link")).toHaveText(["任务派发", "Agent 与连接", "知识同步", "自动化"]);
+  await expect(page.getByRole("navigation", { name: "自动化类型" })).toHaveCount(0);
   await expect(page.getByText("每日复盘", { exact: true }).first()).toBeVisible();
-  await page.getByRole("navigation", { name: "自动化类型" }).getByRole("link", { name: "项目自动执行" }).click();
-  await expect(page).toHaveURL(/v=agent&agent_view=automation/);
-  await expect(page.getByRole("heading", { level: 1, name: "项目自动化" })).toBeVisible();
+  await page.goto("/cockpit?v=agent&agent_view=automation&automation_view=projects&project=algorithm_practice");
+  await expect(page).toHaveURL(/v=agent&agent_view=automation$/);
+  await expect(page.getByRole("heading", { level: 1, name: "定时任务" })).toBeVisible();
 });
 
-test("M9 service inventory failure does not block the personal Provider boundary", async ({ page }) => {
-  const unavailable = structuredClone(m9RuntimeCenterFixture); unavailable.sources.omnigent = { availability: "unavailable", observed_at: unavailable.observed_at, error: { code: "provider_down", message: "Omnigent health probe failed" } };
-  await page.route("**/v1/runtime-center?*", (route) => route.fulfill({ contentType: "application/json", body: JSON.stringify(unavailable) }));
-  await page.goto("/cockpit?v=agent&agent_view=execution&session=session-m9");
-  await expect(page.getByTitle("OC Agent 执行现场")).toHaveAttribute("src", "https://runtime.example.test/__oc/workbench/c/session-m9");
-  await expect(page.frameLocator('iframe[title="OC Agent 执行现场"]').getByRole("heading", { name: "Omnigent Provider Fixture" })).toBeVisible();
+test("M9 an unreachable dispatch read is an explicit failure, not an empty overview", async ({ page }) => {
+  await page.unroute((url) => url.pathname === "/v1/work/dispatch");
+  await page.route((url) => url.pathname === "/v1/work/dispatch", (route) => route.fulfill({ status: 503, json: { detail: "dispatch store unavailable" } }));
+  await page.goto("/cockpit?v=agent");
+  await expect(page.getByRole("heading", { level: 1, name: "任务派发暂不可达" })).toBeVisible();
+  await expect(page.getByText("dispatch store unavailable")).toBeVisible();
+  await expect(page.getByRole("button", { name: "重新读取" })).toBeVisible();
 });
 
 test("M9 Agent connection selection survives refresh and Back", async ({ page }) => {
@@ -893,22 +851,14 @@ test("M9 Agent connection selection survives refresh and Back", async ({ page })
   // multi-navigation journey enough wall-clock budget on a loaded test host.
   test.setTimeout(120_000);
   await page.goto("/");
-  await page.goto("/cockpit?v=agent&agent_view=connections&agent=claude");
-  await expect(page.getByRole("heading", { level: 2, name: "Founder Agent" })).toBeVisible();
-  await page.reload(); await expect(page.getByRole("heading", { level: 2, name: "Founder Agent" })).toBeVisible();
-  await page.getByRole("region", { name: "Agent 状态轨道" }).getByRole("button", { name: /Codex/ }).click();
-  await expect(page).toHaveURL(/agent=codex/);
+  await page.goto("/cockpit?v=agent&agent_view=connections&agent=agent-claude-studio");
+  await expect(page.getByRole("heading", { level: 2, name: "Claude Code · Singapore 2" })).toBeVisible();
+  await page.reload(); await expect(page.getByRole("heading", { level: 2, name: "Claude Code · Singapore 2" })).toBeVisible();
+  await page.getByRole("region", { name: "已接入的 Agent" }).getByRole("button", { name: "Codex" }).click();
+  await expect(page).toHaveURL(/agent=agent-codex-laptop/);
   await page.goBack();
-  await expect(page).toHaveURL(/agent=claude/);
-  await expect(page.getByRole("heading", { level: 2, name: "Founder Agent" })).toBeVisible();
-});
-
-test("M9 closes the final pending product Surface without a Legacy UI handoff", async ({ page }) => {
-  await page.goto("/cockpit?v=agent&agent_view=execution&session=s-1&project=algorithm_practice&task=305#detail");
-  await expect(page.getByRole("region", { name: "OC Agent 执行现场" })).toBeVisible();
-  await expect(page.getByRole("link", { name: "返回运行中心" })).toHaveAttribute("href", "/cockpit?v=agent");
-  await expect(page.getByRole("link", { name: "查看关联 Task #305 →" })).toBeVisible();
-  await expect(page.getByRole("link", { name: "在现有 Cockpit 中继续" })).toHaveCount(0);
+  await expect(page).toHaveURL(/agent=agent-claude-studio/);
+  await expect(page.getByRole("heading", { level: 2, name: "Claude Code · Singapore 2" })).toBeVisible();
 });
 
 test("M5 completes the Project materials and execution reading journey", async ({ page }) => {
@@ -937,12 +887,11 @@ test("M5 completes the Project materials and execution reading journey", async (
 
   await page.getByRole("navigation", { name: "项目页面" }).getByRole("link", { name: "工作" }).click();
   await page.getByRole("button", { name: /DP 状态定义复盘/ }).click();
-  await expect(page.getByText("ATTEMPT / SESSION")).toHaveCount(0);
+  await expect(page.locator(".oc-m5-lease")).toHaveCount(0);
   await page.getByRole("button", { name: "进入执行 DAG · 3 个 Task →" }).click();
-  const executionStats = page.locator(".oc-m5-execution-stats");
-  await expect(executionStats).toContainText("1Attempts");
-  await expect(executionStats).toContainText("1Sessions");
-  await expect(page.getByRole("button", { name: "人工接管" })).toBeVisible();
+  const lease = page.locator(".oc-m5-lease");
+  await expect(lease).toContainText("Claude Code · Singapore 2");
+  await expect(lease.getByRole("button", { name: "停止" })).toBeVisible();
 });
 
 test("M5 intent index keeps a 1000-node authority graph responsive", async ({ page }) => {

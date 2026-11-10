@@ -1,5 +1,4 @@
 .oc-next-surface { display: grid; min-height: calc(100dvh - var(--oc-shell-topbar-height)); grid-template-rows: auto minmax(0, 1fr); }
-.oc-next-surface--workbench { height: 100%; min-height: 0; grid-template-rows: minmax(0, 1fr); }
 .oc-next-mobile-bar { display: none; }
 .oc-next-surface .oc-unsupported-handoff { align-self: center; margin-block: var(--oc-space-12); }
 .oc-next-surface .oc-unsupported-handoff a { justify-self: start; min-height: 44px; padding: var(--oc-space-3) var(--oc-space-4); color: #fff; background: var(--oc-color-trace); font-weight: 650; text-decoration: none; }
@@ -46,7 +45,6 @@
   .oc-next-mobile-bar strong { overflow: hidden; max-width: 100%; text-overflow: ellipsis; white-space: nowrap; }
   .oc-next-mobile-bar > span { color: var(--oc-color-trace); font: 650 0.65rem/1 var(--oc-font-data); letter-spacing: 0.08em; }
   .oc-next-surface { min-height: calc(100dvh - var(--oc-shell-topbar-height) - var(--oc-safe-top)); padding-bottom: calc(58px + var(--oc-safe-bottom)); }
-  .oc-next-surface--workbench { height: auto; min-height: calc(100dvh - var(--oc-shell-topbar-height) - var(--oc-safe-top)); grid-template-rows: auto minmax(0, 1fr); }
   .oc-next-surface .oc-unsupported-handoff { margin-block: var(--oc-space-6); }
   .oc-next-mobile-nav { position: fixed; z-index: 8; right: 0; bottom: 0; left: 0; display: grid; min-height: calc(58px + var(--oc-safe-bottom)); grid-template-columns: repeat(5, 1fr); padding-bottom: var(--oc-safe-bottom); border-top: 1px solid var(--oc-color-line-strong); background: var(--oc-color-instrument); }
   .oc-next-mobile-nav a,

@@ -9,7 +9,7 @@ import { EvidenceFooter, IdentityBand, PageTabs } from "@/ui";
 import { informationApi, informationQueries, invalidateAfterReceipt, messageApi, messageQueries, queryKeys, todayQueries } from "@/query";
 import "./today-surface.css";
 import { NotificationSetup } from "./notification-setup";
-import { messageExecutionHref } from "./message-execution";
+import { messageTaskLink } from "./message-task";
 import { providerObservationHref } from "../agent/provider-observation-surface";
 
 const kindLabel: Record<MessageKind, string> = { action_required: "需要行动", update: "状态更新" };
@@ -87,12 +87,12 @@ function InformationMessages({ tabs, route, onNavigate }: { readonly tabs: React
 function MessageDetail({ view, mutate, busy, onChat, onNavigate }: { readonly view: MessageView | undefined; readonly mutate: (operation: "read" | "snooze" | "acknowledge") => void; readonly busy: boolean; readonly onChat: () => void; readonly onNavigate: (href: string) => void }) {
   if (!view) return <aside className="oc-m6-message-detail"><span>ATTENTION OBJECT</span><h2>选择一条需要判断的事项</h2><p>这里显示原因、来源引用与完成标准。</p></aside>;
   const message = view.message;
-  const executionHref = messageExecutionHref(message);
+  const taskLink = messageTaskLink(message);
   return <aside className="oc-m6-message-detail" data-severity={message.priority}><span>{priorityLabel[message.priority]} · {kindLabel[message.kind]}</span><h2>{message.summary}</h2>
     {message.instruction ? <section><strong>到了做什么</strong><p>{message.instruction}</p></section> : null}
     <dl><div><dt>来源</dt><dd>{message.producer_id}</dd></div><div><dt>证据</dt><dd>{message.evidence_refs[0] ? <code>{message.evidence_refs[0]}</code> : "未附证据引用"}</dd></div></dl>
     {message.completion_policy === "source" ? <p>这项工作必须在原事实中解决；已读或聊天不会把它标成完成。</p> : null}
-    <div className="oc-m6-message-actions">{executionHref ? <a href={executionHref} onClick={(event) => { event.preventDefault(); onNavigate(executionHref); }}>进入执行现场</a> : null}<button type="button" onClick={onChat}>去聊天</button>
+    <div className="oc-m6-message-actions">{taskLink ? <a href={taskLink.href} onClick={(event) => { event.preventDefault(); onNavigate(taskLink.href); }}>{taskLink.label}</a> : null}<button type="button" onClick={onChat}>去聊天</button>
       {view.effective_disposition === "unread" ? <button type="button" disabled={busy} onClick={() => mutate("read")}>标记已读</button> : null}
       {message.completion_policy === "acknowledge" ? <button type="button" disabled={busy} onClick={() => mutate("acknowledge")}>确认完成</button> : null}
       <button type="button" disabled={busy} onClick={() => mutate("snooze")}>两小时后提醒</button></div>

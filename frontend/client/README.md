@@ -41,8 +41,8 @@ run app:build` (`frontend/client/host/scripts/build-app.cjs`) builds this packag
   start/stop the local server, Agent instructions and uninstall preparation.
   Sign-in and sign-out navigate here.
 - Everything else is `WorkspaceApplication` wrapped in `DesktopWorkspaceShell`
-  (`src/App.tsx`). Account management opens the official website `/account` and
-  the Workbench opens in the system browser, both via `window.oc`.
+  (`src/App.tsx`). Account management opens the official website `/account` in the
+  system browser via `window.oc`.
 - The layout is fixed to Desktop at startup (`initializeWorkspacePresentation("desktop")`);
   the client never registers a PWA service worker.
 

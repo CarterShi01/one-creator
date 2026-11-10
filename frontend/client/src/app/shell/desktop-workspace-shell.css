@@ -68,7 +68,6 @@
 .oc-desktop-workspace__offline :is(a, button) { color: inherit; border: 0; background: transparent; font: inherit; text-decoration: underline; cursor: pointer; padding: 0; }
 .oc-desktop-workspace__canvas { min-width: 0; min-height: 0; flex: 1; overflow: auto; overscroll-behavior: contain; container: oc-desktop-canvas / inline-size; }
 .oc-desktop-workspace .oc-next-surface { min-height: 100%; grid-template-rows: minmax(0, 1fr); }
-.oc-desktop-workspace .oc-next-surface--workbench { height: auto; }
 .oc-desktop-workspace .oc-next-recovery { min-height: 100%; }
 .oc-desktop-workspace .oc-floorplan__trace { display: none; }
 .oc-desktop-workspace .oc-identity-band__identity { flex-wrap: wrap; row-gap: var(--oc-space-2); }

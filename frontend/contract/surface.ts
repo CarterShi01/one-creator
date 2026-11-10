@@ -2,9 +2,7 @@ export const NAV_KEYS = [
   "home",
   "assistant",
   "act",
-  "workbench",
-  "runtime-center",
-  "runtime",
+  "agent",
   "cron",
   "map",
   "projects",
@@ -41,14 +39,14 @@ export type LoreKey = "storage";
 export type EdgeKey = "home" | "assistant";
 
 /** @deprecated Legacy direct routes folded into parent surfaces. */
-export type FlowKey = "cron" | "runtime-center";
+export type FlowKey = "cron";
 
-/** Work domain containing runtime control/observation and live execution. */
-export type RuntimeKey = "workbench";
+/** Agent domain: dispatch overview, connected Agents and automation records. */
+export type AgentKey = "agent";
 
 /** The left column's clickable navigation items, excluding map drill-down
  and detail sub-routes. */
-export type RailKey = EdgeKey | FlowKey | RuntimeKey | LoreKey;
+export type RailKey = EdgeKey | FlowKey | AgentKey | LoreKey;
 
 /** The active surface, listed separately since the mobile bottom bar and
  command palette need to reference it on its own. */

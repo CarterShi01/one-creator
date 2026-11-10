@@ -3,7 +3,7 @@ import { fileURLToPath } from "node:url";
 
 const webPort = Number.parseInt(process.env.OC_SYSTEM_E2E_WEB_PORT ?? "5394", 10);
 // The contract webServer builds the Web client, seeds a fresh authority set,
-// and boots Prefect plus the OC processes before exposing the health URL.
+// and boots the OC processes before exposing the health URL.
 // Keep this infrastructure budget separate from all Journey assertion limits.
 const startupTimeout = Number.parseInt(process.env.OC_SYSTEM_E2E_STARTUP_TIMEOUT_MS ?? "600000", 10);
 const mode = process.env.OC_E2E_MODE ?? "contract";
@@ -74,9 +74,7 @@ export default defineConfig({
       OC_SYSTEM_E2E_PROVIDER_PORT: process.env.OC_SYSTEM_E2E_PROVIDER_PORT ?? "5391",
       OC_SYSTEM_E2E_APP_PORT: process.env.OC_SYSTEM_E2E_APP_PORT ?? "5392",
       OC_SYSTEM_E2E_WEB_PORT: String(webPort),
-      OC_SYSTEM_E2E_PREFECT_PORT: process.env.OC_SYSTEM_E2E_PREFECT_PORT ?? "5395",
       OC_SYSTEM_E2E_STARTUP_TIMEOUT_MS: String(startupTimeout),
-      OC_SYSTEM_E2E_AUTOMATION_CONCURRENCY: process.env.OC_SYSTEM_E2E_AUTOMATION_CONCURRENCY ?? "4",
     },
   } : undefined,
 });

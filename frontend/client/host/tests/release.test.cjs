@@ -61,7 +61,7 @@ test("native signing and macOS notarization are required in production configura
 });
 
 function writeRuntime(directory, manifest) {
-  for (const part of ["python", "product", "facade", path.join("envs", "core"), path.join("envs", "omnigent")]) {
+  for (const part of ["python", "product", "facade", path.join("envs", "core")]) {
     fs.mkdirSync(path.join(directory, part), { recursive: true });
   }
   const library = Buffer.from("native product library");
@@ -114,7 +114,7 @@ test("an unapproved account origin or incomplete runtime is rejected", () => {
     writeRuntime(directory, { official_home: "https://evil.example" });
     assert.throws(() => releaseGate.verifyReleaseMetadata(directory), /approved HTTPS account-service origin/);
     writeRuntime(directory, {});
-    fs.rmSync(path.join(directory, "envs", "omnigent"), { recursive: true });
+    fs.rmSync(path.join(directory, "envs", "core"), { recursive: true });
     assert.throws(() => releaseGate.verifyReleaseMetadata(directory), /incomplete/);
   } finally { fs.rmSync(root, { recursive: true }); }
 });

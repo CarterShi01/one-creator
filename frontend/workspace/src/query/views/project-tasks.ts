@@ -192,7 +192,7 @@ export function taskMutationTarget(project: string, request: TaskMutationRequest
       ...(request_id ? { idempotency_key: request_id } : {}),
       ...(use_project_default_agent ? { allocation: {
         state: "no_team_required", assignments: [], alternatives: [],
-        rationale: "Founder explicitly selected the Project default Agent in Cockpit Next.", capability_gaps: [],
+        rationale: "Founder chose to let any Agent serving this Project claim the Task.", capability_gaps: [],
       } } : {}),
     } };
   }

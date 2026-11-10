@@ -1,0 +1,142 @@
+/**
+ * Work dispatch views over `GET /v1/work/dispatch`, `GET /v1/work/lease` and
+ * their commands. OC only records who holds which Task; it never starts an
+ * Agent. Local checks fail fast on malformed arguments; OC App remains the
+ * authorization authority and its refusals (for example 403 on a global
+ * pause by a non-owner) pass through with their server text.
+ */
+import type {
+  AgentPingReceipt, DispatchOverview, DispatchPauseReceipt, DispatchPauseRequest,
+  Lease, LeaseControlAction, LeaseReceipt, TaskLeaseView,
+} from "@oc/contract/work-dispatch";
+import { setupOrigin } from "@oc/contract/agent-setup";
+import { rejected, type OcReader } from "./reader";
+
+const PROJECT = /^[A-Za-z0-9._~-]{1,128}$/;
+const TASK = /^[0-9]+$/;
+const AGENT_KEY = /^\S{1,256}$/;
+const CONTROL_ACTIONS = new Set<LeaseControlAction>(["stop", "pause", "resume", "steer"]);
+
+function requireProject(project: string): string {
+  if (!PROJECT.test(project)) throw rejected(404, "not_found");
+  return project;
+}
+
+function requireTask(taskId: string): string {
+  if (!TASK.test(taskId)) throw rejected(404, "not_found");
+  return taskId;
+}
+
+async function found<T>(value: Promise<unknown>): Promise<T> {
+  const result = await value;
+  if (result == null) throw rejected(404, "not_found");
+  return result as T;
+}
+
+export function dispatchOverview(reader: OcReader, project = "", signal?: AbortSignal): Promise<DispatchOverview> {
+  const query = project ? `?project=${encodeURIComponent(requireProject(project))}` : "";
+  return found<DispatchOverview>(reader.get(`/v1/work/dispatch${query}`, signal));
+}
+
+export function setDispatchPause(reader: OcReader, request: DispatchPauseRequest): Promise<DispatchPauseReceipt> {
+  if (typeof request.paused !== "boolean") throw rejected(400, "invalid_dispatch_pause", "paused must be a boolean");
+  return reader.post("/v1/work/dispatch/pause", {
+    paused: request.paused,
+    ...(request.project ? { project: requireProject(request.project) } : {}),
+    ...(request.note?.trim() ? { note: request.note.trim() } : {}),
+  }) as Promise<DispatchPauseReceipt>;
+}
+
+export function pingAgent(reader: OcReader, agentKey: string): Promise<AgentPingReceipt> {
+  if (!AGENT_KEY.test(agentKey)) throw rejected(400, "invalid_agent_key");
+  return reader.post("/v1/work/agents/ping", { agent_key: agentKey }) as Promise<AgentPingReceipt>;
+}
+
+export function taskLease(reader: OcReader, project: string, taskId: string, signal?: AbortSignal): Promise<TaskLeaseView> {
+  const params = new URLSearchParams({ project: requireProject(project), task_id: requireTask(taskId), limit: "100" });
+  return found<TaskLeaseView>(reader.get(`/v1/work/lease?${params.toString()}`, signal));
+}
+
+export function controlLease(reader: OcReader, project: string, taskId: string, action: LeaseControlAction, options: {
+  readonly note?: string; readonly expectedControlRevision?: number;
+} = {}): Promise<LeaseReceipt> {
+  if (!CONTROL_ACTIONS.has(action)) throw rejected(400, "invalid_lease_control");
+  const note = options.note?.trim() ?? "";
+  if (action === "steer" && !note) throw rejected(400, "invalid_lease_control", "steer requires a note");
+  return reader.post("/v1/work/lease/control", {
+    project: requireProject(project), task_id: requireTask(taskId), action,
+    ...(note ? { note } : {}),
+    ...(typeof options.expectedControlRevision === "number" ? { expected_control_revision: options.expectedControlRevision } : {}),
+  }) as Promise<LeaseReceipt>;
+}
+
+export function answerLease(reader: OcReader, project: string, taskId: string, answer: string, questionId?: string): Promise<LeaseReceipt> {
+  const text = answer.trim();
+  if (!text) throw rejected(400, "invalid_lease_answer", "answer is required");
+  return reader.post("/v1/work/lease/answer", {
+    project: requireProject(project), task_id: requireTask(taskId), answer: text,
+    ...(questionId ? { question_id: questionId } : {}),
+  }) as Promise<LeaseReceipt>;
+}
+
+// ---- Presentation helpers (pure, shared by desktop and mobile) -------------
+
+/** `kanban://<project>/_work/<id>` (the persisted Task identity) → its parts. */
+export function taskFromRef(ref: string | null | undefined): { readonly project: string; readonly taskId: string } | null {
+  const match = /^kanban:\/\/([A-Za-z0-9._~-]{1,128})\/_work\/([0-9]+)$/.exec(ref ?? "");
+  return match ? { project: match[1]!, taskId: match[2]! } : null;
+}
+
+/** The Task detail (execution DAG with this Task selected) in its Project space. */
+export function taskDetailHref(project: string, taskId: string): string {
+  return `/cockpit?${new URLSearchParams({
+    v: "map", kind: "projects", obj: `project:${project}`, ptab: "work", work_view: "dag", task: taskId, sel: taskId,
+  }).toString()}`;
+}
+
+export const leaseStateLabel: Readonly<Record<Lease["state"], string>> = {
+  active: "进行中", waiting_human: "等你回答", succeeded: "已完成",
+  released: "已交还", expired: "已过期", revoked: "已停止",
+};
+
+/** One status chip per Agent: how soon it answers when OC has work for it. */
+export function reachabilityLabel(state: DispatchOverview["agents"][number]["state"], heartbeatMinutes: number | null): string {
+  if (state === "on_call") return "随叫随到";
+  if (state === "periodic") return heartbeatMinutes ? `每 ${heartbeatMinutes} 分钟查看一次` : "定时查看";
+  return "需要你提醒";
+}
+
+/** The copyable sentence a person gives an Agent so it reads the selected OC's own setup page. */
+export function agentSetupInstruction(publicOrigin: string): { readonly setupUrl: string; readonly instruction: string } | null {
+  const origin = setupOrigin(publicOrigin.replace(/\/+$/, "/"));
+  if (!origin) return null;
+  return {
+    setupUrl: `${origin}/setup`,
+    instruction: `请读取 ${origin}/setup 和 ${origin}/api/setup 的机器可读接入合同，核对 OC 地址 ${origin}，`
+      + "识别你自己的产品与环境后，按合同完成 OC 的 MCP 接入与授权（只把浏览器给出的一次性验证码交回当前对话，不要索取或传递我的密码和登录凭据）；"
+      + "然后按合同 dispatch 段落选择你能做到的最强唤醒方式，创建定时任务或安装钩子前先问我；"
+      + "用 register-agent 登记你自己、唤醒方式和你服务的项目，再在一个新会话里调用一次 next-task。"
+      + "做不到的步骤如实告诉我，不要编造成功。",
+  };
+}
+
+export const wakeLevelLabel: Readonly<Record<DispatchOverview["agents"][number]["wake_level"], string>> = {
+  events: "订阅 OC 事件", provider: "厂商消息接口", channel: "频道里提及",
+  session: "会话内唤醒", heartbeat: "定时查看", human: "由你提醒",
+};
+
+/** A short Chinese duration such as "3 分钟" or "2 小时". */
+export function durationLabel(seconds: number | null | undefined): string {
+  if (seconds == null || !Number.isFinite(seconds) || seconds < 0) return "—";
+  if (seconds < 60) return `${Math.round(seconds)} 秒`;
+  const minutes = Math.round(seconds / 60);
+  if (minutes < 60) return `${minutes} 分钟`;
+  const hours = Math.round(minutes / 6) / 10;
+  return hours < 48 ? `${hours} 小时` : `${Math.round(hours / 24)} 天`;
+}
+
+export function instantLabel(value: string | null | undefined): string {
+  if (!value) return "—";
+  const instant = Date.parse(value);
+  return Number.isNaN(instant) ? value : new Date(instant).toLocaleString("zh-CN", { hour12: false });
+}

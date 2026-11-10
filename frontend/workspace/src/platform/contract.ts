@@ -13,7 +13,6 @@ export interface PlatformCapabilities {
   readonly fileSave: boolean;
   readonly notifications: boolean;
   readonly share: boolean;
-  readonly embeddedWorkbench: boolean;
   /** The host can show its own server-connection settings (native client only). */
   readonly connectionSettings: boolean;
 }

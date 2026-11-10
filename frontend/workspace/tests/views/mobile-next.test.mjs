@@ -3,38 +3,47 @@ import test from "node:test";
 
 import { mobileNextWorkPage } from "../../src/query/views/mobile-next.ts";
 
-const runtime = {
-  partial: false,
-  sessions: [{
-    ref: "session-1", category: "running", pending_elicitations: 0, updated_at: 1_700_000_000_000,
-    machine_name: "Mac mini", machine_ref: "host-1", agent_name: "Codex", agent_ref: "agent-1",
-    context: { kind: "task", project: "one-creator", task_id: "12" },
-  }],
-  attempts: [{
-    attempt_id: "attempt-1", project: "one-creator", task_id: "12", outcome: "waiting_human",
-    resolved_machine_ref: "host-1", resolved_agent_ref: "agent-1", resolved_agent_harness: null,
-    updated_at: "2026-09-15T10:00:00.000Z",
-  }],
-};
+function lease(taskId, state, at, progress = null) {
+  return {
+    lease_id: `lease-${taskId}`, project: "one-creator", task_id: taskId, attempt_no: 1, state,
+    expires_at: "2026-09-15T11:00:00.000Z", holder: { agent: "codex", label: "Codex · Mac mini", key: "k-1" },
+    control: { desired: "continue", note: null, pause_reason: null, revision: 0 }, control_delivered: true,
+    question: state === "waiting_human" ? { id: "q-1", text: "Ship?", options: [], asked_at: at } : null,
+    answer: null, last_progress: progress ? { summary: progress, at } : null, close: null,
+    created_at: "2026-09-15T09:00:00.000Z", updated_at: at,
+  };
+}
 
-test("mobile work projection groups active child work under its root Task", async () => {
-  const page = await mobileNextWorkPage(runtime, async (project, taskId) => ({
-    project, root_id: "7", selected_id: taskId, cards: [
-      { id: "7", title: "发布 Mobile Next", project, status: "running" },
-      { id: taskId, title: "实现工作台", project, status: "running" },
-    ],
-  }));
-  assert.equal(page.schema_version, "oc.mobile-next-work/1");
+const dag = async (project, taskId) => ({
+  project, root_id: "7", selected_id: taskId, cards: [
+    { id: "7", title: "发布 Mobile Next", project, status: "running" },
+    { id: "12", title: "实现工作台", project, status: "running" },
+    { id: "13", title: "写测试", project, status: "running" },
+  ],
+});
+
+test("held leases group under their root affair, a waiting question first", async () => {
+  const page = await mobileNextWorkPage([
+    lease("12", "active", "2026-09-15T10:00:00.000Z", "UI done"),
+    lease("13", "waiting_human", "2026-09-15T09:30:00.000Z"),
+  ], dag, "2026-09-15T10:05:00.000Z");
+  assert.equal(page.schema_version, "oc.mobile-next-work/2");
   assert.equal(page.partial, false);
   assert.equal(page.items.length, 1);
   assert.deepEqual(page.items[0], {
     project: "one-creator", root_task_id: "7", title: "发布 Mobile Next", status: "waiting_human",
-    machine: "host-1", agent: "agent-1", updated_at: "2026-09-15T10:00:00.000Z", active_task_ids: ["12"],
+    agent: "Codex · Mac mini", progress: null, updated_at: "2026-09-15T09:30:00.000Z", active_task_ids: ["13", "12"],
   });
 });
 
-test("mobile work projection exposes unresolved Task graph as partial, never as no work", async () => {
-  const page = await mobileNextWorkPage(runtime, async () => { throw new Error("not found"); });
+test("closed leases are not in progress", async () => {
+  const page = await mobileNextWorkPage([lease("12", "succeeded", "2026-09-15T10:00:00.000Z")], dag);
+  assert.deepEqual(page.items, []);
+  assert.equal(page.partial, false);
+});
+
+test("an unresolved Task graph is partial, never as no work", async () => {
+  const page = await mobileNextWorkPage([lease("12", "active", "2026-09-15T10:00:00.000Z")], async () => { throw new Error("not found"); });
   assert.equal(page.partial, true);
   assert.equal(page.sources.task_graph.availability, "unavailable");
   assert.deepEqual(page.items, []);

@@ -6,10 +6,10 @@ import { messagePage, messageView } from "../../src/query/views/messages.ts";
 const message = {
   schema: "oc.message/1", message_id: "msg_0123456789abcdef01234567",
   ref: "message://msg_0123456789abcdef01234567", recipient_ref: "principal://carter",
-  producer_id: "automation.prefect", source_event_key: "blocked:1",
-  message_type: "automation.attempt.blocked", kind: "action_required", priority: "high",
+  producer_id: "work.dispatch", source_event_key: "blocked:1",
+  message_type: "work.lease.blocked", kind: "action_required", priority: "high",
   summary: "Task blocked", instruction: "Inspect owner facts", subject_refs: ["task://demo/1"],
-  evidence_refs: ["automation://attempt/1"], completion_policy: "source", state: "open",
+  evidence_refs: ["task://lease/lease-1"], completion_policy: "source", state: "open",
   occurred_at: "2026-09-21T10:00:00Z", received_at: "2026-09-21T10:00:00Z",
   resolved_at: null, withdrawn_at: null, withdraw_reason: null, revision: 1,
   payload_digest: "a".repeat(64),

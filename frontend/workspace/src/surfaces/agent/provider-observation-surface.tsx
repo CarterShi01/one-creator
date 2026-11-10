@@ -8,7 +8,7 @@ export function providerObservationHref(target?: string): string {
 }
 
 export function automationHref(detail?: { key: string; value: string }): string {
-  const params = new URLSearchParams({ v: "agent", agent_view: "automation", automation_view: "schedules" });
+  const params = new URLSearchParams({ v: "agent", agent_view: "automation" });
   if (detail?.value) params.set(detail.key, detail.value);
   return `/cockpit?${params.toString()}`;
 }

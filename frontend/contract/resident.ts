@@ -1,5 +1,3 @@
-import type { AuditStatus } from "./receipt.js";
-
 export type ResidentControlMode = "api-managed" | "agent-reported";
 export type ResidentProviderState = "declared" | "probing" | "ready" | "degraded" | "unavailable" | "stale";
 export type ResidentAutomationState = "enabled" | "paused" | "degraded" | "unavailable";
@@ -138,20 +136,4 @@ export interface ResidentConnectionsPage {
   readonly connections: readonly ResidentConnection[];
   readonly partial: boolean;
   readonly sources: readonly Readonly<Record<string, unknown>>[];
-}
-
-export type ResidentAutomationActionRequest =
-  | { readonly action: "create"; readonly provider_ref: string; readonly name: string; readonly instruction: string; readonly schedule: string; readonly output_mode: string; readonly model?: string }
-  | { readonly action: "update"; readonly automation_ref: string; readonly expected_revision: string; readonly name: string; readonly instruction: string; readonly schedule: string; readonly output_mode: string; readonly model?: string }
-  | { readonly action: "pause"; readonly automation_ref: string; readonly expected_revision: string; readonly reason?: string }
-  | { readonly action: "resume"; readonly automation_ref: string; readonly expected_revision: string }
-  | { readonly action: "delete"; readonly automation_ref: string; readonly expected_revision: string }
-  | { readonly action: "start"; readonly automation_ref: string; readonly reason?: string };
-
-export interface ResidentAutomationActionResult {
-  readonly ok: true;
-  readonly state: string | null;
-  readonly automation_ref: string;
-  readonly automation?: ResidentAutomation;
-  readonly audit?: AuditStatus;
 }

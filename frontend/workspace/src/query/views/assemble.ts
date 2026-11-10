@@ -52,7 +52,7 @@ async function probe<T>(sources: Record<string, SourceStatus>, name: string, cal
 }
 
 export type ExperienceResource = "projects" | "focus"
-  | "team" | "team_resources" | "team_drafts" | "team_ops" | "cron"
+  | "team" | "team_resources" | "team_drafts" | "team_ops"
   | "records" | "storage" | "infra";
 
 export type SpaceResourceKind = "project" | "role" | "team-resource" | "infra";
@@ -75,7 +75,7 @@ export async function assembleAuthorityReadSet(
   const sources: Record<string, SourceStatus> = {};
   const take = (name: ExperienceResource) => requested == null || requested.has(name);
   const [projectDoc, focusDoc, rosterDoc, resourceDoc, draftDoc, teamOpsDoc,
-    scheduleDoc, recordDoc, storageDoc, infraDoc] = await Promise.all([
+    recordDoc, storageDoc, infraDoc] = await Promise.all([
     take("projects") ? probe(sources, "projects", () => reader.get("/v1/projects")) : Promise.resolve(null),
     take("focus") ? probe(sources, "focus", () => reader.get(
       `/v1/project-resources/read?subject_ref=${encodeURIComponent("project://focus")}&ref=${encodeURIComponent("project://focus/context/resources/focus.json")}&byte_budget=65536`,
@@ -87,9 +87,6 @@ export async function assembleAuthorityReadSet(
       : Promise.resolve(null),
     permissions.has("team.optimize") && take("team_ops")
       ? probe(sources, "team_ops", () => reader.get("/v1/team/ops/overview"))
-      : Promise.resolve(null),
-    permissions.has("schedule.manage") && take("cron")
-      ? probe(sources, "cron", () => reader.get("/v1/schedule/list"))
       : Promise.resolve(null),
     take("records") ? probe(sources, "records", () => reader.get("/v1/receipts?limit=200")) : Promise.resolve(null),
     take("storage") ? probe(sources, "storage", () => reader.get("/v1/storage/health")) : Promise.resolve(null),
@@ -121,11 +118,6 @@ export async function assembleAuthorityReadSet(
   }
   const focus = jsonBody(focusDoc);
   if (sources.focus?.ok) sources.focus.state = focus.main_thread || (Array.isArray(focus.week_top) && focus.week_top.length) ? "ok" : "empty";
-  const schedule = object(scheduleDoc);
-  const cronRows = Array.isArray(schedule.jobs) ? schedule.jobs.map(object) : [];
-  const rawScheduler = object(schedule.scheduler);
-  if (sources.cron?.ok) sources.cron.state = cronRows.length ? "ok" : "empty";
-  const cronStates = new Set(["idle", "running", "disabled", "error", "unknown"]);
   const validRecordTypes = new Set(["answer", "change", "run", "task"]);
   const validOutcomes = new Set(["answered", "degraded", "applied", "staged", "completed", "accepted", "failed", "canceled", "rejected"]);
   const records = rows(recordDoc, "records").flatMap((entry): SourceRecord[] => {
@@ -178,43 +170,6 @@ export async function assembleAuthorityReadSet(
         : {}),
     },
     records: recordDoc == null ? undefined : records,
-    cron: scheduleDoc == null ? undefined : cronRows.map((job) => {
-      const candidate = job.enabled === false ? "disabled" : String(job.state ?? "unknown");
-      return {
-        id: String(job.id ?? ""), name: String(job.name ?? ""), schedule: String(job.schedule ?? ""),
-        schedule_display: typeof job.schedule_display === "string" ? job.schedule_display : null,
-        enabled: job.enabled !== false,
-        state: (cronStates.has(candidate) ? candidate : "unknown") as "idle" | "running" | "disabled" | "error" | "unknown",
-        next_run_at: typeof job.next_run_at === "string" ? job.next_run_at : null,
-        last_run_at: typeof job.last_run_at === "string" ? job.last_run_at : null,
-        last_status: typeof job.last_status === "string" ? job.last_status : null,
-        last_error: typeof job.last_error === "string" ? job.last_error : null,
-        profile: typeof job.profile === "string" ? job.profile : null,
-        model: typeof job.model === "string" ? job.model : null,
-        provider: typeof job.provider === "string" ? job.provider : null,
-        skills: Array.isArray(job.skills) ? job.skills.map(String).slice(0, 32) : [],
-        deliver: typeof job.deliver === "string" ? job.deliver : null,
-        repeat: typeof job.repeat === "boolean" ? job.repeat : null,
-        no_agent: job.no_agent === true,
-        has_prompt: typeof job.prompt === "string" && job.prompt.length > 0,
-        has_script: typeof job.script === "string" && job.script.length > 0,
-        ...(typeof job.project_ref === "string" ? { project_ref: job.project_ref } : {}),
-        ...(typeof job.profile_ref === "string" ? { profile_ref: job.profile_ref } : {}),
-        ...(typeof job.last_session_ref === "string" ? { last_session_ref: job.last_session_ref } : {}),
-      };
-    }),
-    scheduler: scheduleDoc == null ? undefined : {
-      provider: String(rawScheduler.provider ?? "unknown"),
-      instance_id: String(rawScheduler.instance_id ?? "cron"),
-      lifecycle: String(rawScheduler.lifecycle ?? "persistent"),
-      state: (["ready", "degraded", "unavailable"].includes(String(rawScheduler.state))
-        ? String(rawScheduler.state) : "degraded") as "ready" | "degraded" | "unavailable",
-      timezone: String(rawScheduler.timezone ?? ""),
-      ticker_alive: object(rawScheduler.ticker).alive === true,
-      last_tick_at: typeof object(rawScheduler.ticker).last_tick_at === "number"
-        ? Number(object(rawScheduler.ticker).last_tick_at) : null,
-      running_count: Object.keys(object(rawScheduler.running_here)).length,
-    },
     infra: {
       buckets: infraBuckets,
       findings: Array.isArray(infra.findings) ? infra.findings.map(String) : [],

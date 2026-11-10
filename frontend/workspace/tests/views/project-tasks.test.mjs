@@ -48,7 +48,7 @@ test("Task create request id maps only to the existing authority idempotency key
   assert.equal("request_id" in target.body, false);
 });
 
-test("automatic Task explicitly using the Project default Agent maps to a bounded no-Team allocation", () => {
+test("automatic Task open to any Agent serving the Project maps to a bounded no-Team allocation", () => {
   const checked = acceptTaskMutation({
     action: "create", title: "Build", acceptance: ["checks pass"],
     execution_mode: "automatic", use_project_default_agent: true,
@@ -58,7 +58,7 @@ test("automatic Task explicitly using the Project default Agent maps to a bounde
   const target = taskMutationTarget("demo", checked.value);
   assert.deepEqual(target.body.allocation, {
     state: "no_team_required", assignments: [], alternatives: [],
-    rationale: "Founder explicitly selected the Project default Agent in Cockpit Next.", capability_gaps: [],
+    rationale: "Founder chose to let any Agent serving this Project claim the Task.", capability_gaps: [],
   });
   assert.equal("use_project_default_agent" in target.body, false);
   assert.equal(acceptTaskMutation({

@@ -125,7 +125,8 @@ for (const artifact of catalog.artifacts) {
   }
 }
 assert(nginx.includes("try_files /index.html =404;"), "public root has no fail-closed website document");
-assert(nginx.includes("omnigent_auth"), "provider completion compatibility is missing");
+assert(nginx.includes("|seed|sel|setup)="), "Cockpit query-route compatibility is missing");
+assert(!/omnigent_auth|oidc_resume|\|workbench\|/.test(nginx), "retired Workbench sign-in parameters still route to Cockpit");
 assert(nginx.includes("location ^~ /contextoctopus/assets/"), "website asset namespace is missing");
 assert(nginx.includes("location = /contextoctopus/site.webmanifest"), "website manifest has no exact route");
 assert(nginx.includes("default_type application/manifest+json"), "website manifest has no standard media type");

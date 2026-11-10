@@ -9,7 +9,6 @@ export interface ServerInfo {
   readonly api_contract: number;
   readonly official_origin: string | null;
   readonly public_origin: string | null;
-  readonly workbench: { readonly url: string | null; readonly sso_enabled: boolean };
 }
 
 export const serverInfoApi = {

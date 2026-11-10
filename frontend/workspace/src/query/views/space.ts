@@ -3,11 +3,11 @@
  * Ported from the Panel routes `/api/space*`, `/api/overview`,
  * `/api/automation`, `/api/system/status`, `/api/create/options`.
  */
-import type { AutomationPage, CockpitOverview, CreateOptions, ResourcePage,
+import type { CockpitOverview, CreateOptions, ResourcePage,
   SpaceIndexPage, SpacePage, SystemPage } from "@oc/contract/experience";
 import type { AuthorityReadSet } from "@oc/contract/authority-read";
 import { assembleAuthorityReadSet, spaceObjectResources, type ExperienceResource, type SpaceResourceKind } from "./assemble";
-import { automationPageOf, createOptionsOf, overviewOf, resourcePageOf, spacePageOf, systemPageOf } from "./experience";
+import { createOptionsOf, overviewOf, resourcePageOf, spacePageOf, systemPageOf } from "./experience";
 import { rejected, statusOf, type OcReader } from "./reader";
 
 export interface ViewPrincipal {
@@ -36,10 +36,6 @@ export async function overviewPage(reader: OcReader, principal: ViewPrincipal): 
 export async function spacePage(reader: OcReader, principal: ViewPrincipal): Promise<SpacePage> {
   return spacePageOf(await readAuthorityResources(reader, principal,
     ["projects", "team", "team_resources", "team_drafts", "team_ops", "infra"]));
-}
-
-export async function automationPage(reader: OcReader, principal: ViewPrincipal): Promise<AutomationPage> {
-  return automationPageOf(await readAuthorityResources(reader, principal, ["cron"]));
 }
 
 export async function systemStatusPage(reader: OcReader, principal: ViewPrincipal): Promise<SystemPage> {

@@ -13,13 +13,13 @@
  * omitted header slots shift the canvas into an auto-height row and leave the
  * flexible workspace row empty; tall index content then renders underneath
  * the partial-state banner and evidence footer. */
-.oc-floorplan:not([data-floorplan="F9-embedded-workbench"]) > .oc-floorplan__trace { grid-row: 1; }
-.oc-floorplan:not([data-floorplan="F9-embedded-workbench"]) > .oc-floorplan__identity { grid-row: 2; }
-.oc-floorplan:not([data-floorplan="F9-embedded-workbench"]) > .oc-floorplan__tertiary-navigation { grid-row: 3; }
-.oc-floorplan:not([data-floorplan="F9-embedded-workbench"]) > .oc-floorplan__exception { grid-row: 4; }
-.oc-floorplan:not([data-floorplan="F9-embedded-workbench"]) > .oc-floorplan__toolbar { grid-row: 5; }
-.oc-floorplan:not([data-floorplan="F9-embedded-workbench"]) > .oc-floorplan__canvas { grid-row: 6; }
-.oc-floorplan:not([data-floorplan="F9-embedded-workbench"]) > .oc-floorplan__evidence { grid-row: 7; }
+.oc-floorplan[data-floorplan] > .oc-floorplan__trace { grid-row: 1; }
+.oc-floorplan[data-floorplan] > .oc-floorplan__identity { grid-row: 2; }
+.oc-floorplan[data-floorplan] > .oc-floorplan__tertiary-navigation { grid-row: 3; }
+.oc-floorplan[data-floorplan] > .oc-floorplan__exception { grid-row: 4; }
+.oc-floorplan[data-floorplan] > .oc-floorplan__toolbar { grid-row: 5; }
+.oc-floorplan[data-floorplan] > .oc-floorplan__canvas { grid-row: 6; }
+.oc-floorplan[data-floorplan] > .oc-floorplan__evidence { grid-row: 7; }
 
 .oc-floorplan__trace { border-bottom: 1px solid var(--oc-color-line); }
 .oc-floorplan__tertiary-navigation { min-width: 0; }
@@ -127,14 +127,6 @@
 .oc-floorplan[data-floorplan="F3-index-reader"] .oc-floorplan__canvas { min-height: 0; align-items: stretch; }
 .oc-floorplan[data-floorplan="F3-index-reader"] .oc-floorplan__main { height: 100%; min-height: 0; }
 .oc-floorplan[data-floorplan="F3-index-reader"] .oc-floorplan__primary { min-height: 0; overflow: auto; }
-.oc-floorplan[data-floorplan="F9-embedded-workbench"] { position: relative; height: 100%; min-height: 0; grid-template-rows: minmax(0, 1fr) auto; }
-.oc-floorplan[data-floorplan="F9-embedded-workbench"] .oc-floorplan__identity { position: absolute; z-index: 3; top: var(--oc-space-3); left: var(--oc-page-gutter); display: block; width: 36px; height: 36px; border: 0; background: transparent; }
-.oc-floorplan[data-floorplan="F9-embedded-workbench"] .oc-floorplan__identity .oc-identity-band { display: none; }
-.oc-floorplan[data-floorplan="F9-embedded-workbench"] .oc-floorplan__back { justify-self: start; margin: 0; border: 1px solid color-mix(in srgb, var(--oc-color-line-strong) 85%, transparent); background: color-mix(in srgb, var(--oc-color-instrument) 94%, transparent); box-shadow: var(--oc-elevation-surface); backdrop-filter: blur(10px); }
-.oc-floorplan[data-floorplan="F9-embedded-workbench"] .oc-floorplan__canvas { height: 100%; min-height: 0; padding: 0; }
-.oc-floorplan[data-floorplan="F9-embedded-workbench"] .oc-floorplan__main,
-.oc-floorplan[data-floorplan="F9-embedded-workbench"] .oc-floorplan__primary { height: 100%; min-height: 0; }
-.oc-floorplan[data-floorplan="F9-embedded-workbench"] .oc-floorplan__main { border: 0; border-radius: 0; box-shadow: none; }
 
 .oc-floorplan-state { display: grid; max-width: 38rem; place-self: center; grid-template-columns: 48px 1fr; gap: var(--oc-space-2) var(--oc-space-4); padding: var(--oc-space-12) var(--oc-page-gutter); }
 .oc-floorplan-state > span { display: grid; width: 44px; height: 44px; grid-row: 1 / 4; place-items: center; border: 1px solid currentcolor; color: var(--oc-color-steel); font: 700 1.2rem/1 var(--oc-font-data); }

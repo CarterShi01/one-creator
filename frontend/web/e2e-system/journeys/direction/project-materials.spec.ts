@@ -138,9 +138,9 @@ test("J02 Founder 在统一 Project 树中复核目标、资源与策略", journ
     ]));
     // A Goal is a Project, never a separate top-level object read.
     expect(transport.some((item) => item.method === "GET" && item.path.startsWith("/v1/goal"))).toBe(false);
-    // No native turn or Session start is sent on the Founder's behalf.
-    expect(transport.filter((item) => item.method === "POST" && (item.path === "/v1/runtime-session/start"
-      || item.path.startsWith("/v1/hands/task-sessions/") || item.path === "/v1/sessions"))).toEqual([]);
+    // OC starts no Agent and steers no held Task on the Founder's behalf.
+    expect(transport.filter((item) => item.method === "POST" && (item.path.startsWith("/v1/work/lease/")
+      || item.path === "/v1/work/agents/ping" || item.path === "/v1/sessions"))).toEqual([]);
   } finally {
     await attachJourneyEvidence(testInfo, "J02", mode, timeline, transport);
   }

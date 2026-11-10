@@ -11,7 +11,6 @@ import "@/app/workspace/workspace-application.css";
 import "../../mobile-next/mobile-next.css";
 import { App } from "../App";
 import { queryClient } from "@/query";
-import { completeProviderSsoReturn, resumeProviderOidcAuthorization } from "@/platform/provider-boundary";
 import { initializePlatformBridge } from "@/platform/runtime";
 
 const root = document.getElementById("root");
@@ -25,7 +24,7 @@ if (import.meta.env.PROD && "serviceWorker" in navigator) window.addEventListene
   if (typeof badge.clearAppBadge === "function") void badge.clearAppBadge();
 });
 
-if (!resumeProviderOidcAuthorization() && !completeProviderSsoReturn()) createRoot(root).render(
+createRoot(root).render(
   <StrictMode>
     <QueryClientProvider client={queryClient}>
       <App />

@@ -7,7 +7,7 @@ import {
   mockM6TodayApi,
   mockReportedAutomationApi,
   mockM8OperationsApi,
-  mockM9WorkbenchApi,
+  mockM9AgentApi,
   mockProbeApi,
 } from "./fixtures";
 
@@ -23,7 +23,7 @@ test.beforeEach(async ({ page }) => {
   await mockM6KnowledgeSystemApi(page);
   await mockReportedAutomationApi(page);
   await mockM8OperationsApi(page);
-  await mockM9WorkbenchApi(page);
+  await mockM9AgentApi(page);
 });
 
 test("all stable routes support direct open, canonical migration and refresh", async ({ page }) => {

@@ -78,7 +78,6 @@ export const floorplanDefinitions: Readonly<Record<FloorplanId, { readonly name:
   "F6-board-task-object": { name: "Board / task object", slots: ["identity", "tertiaryNavigation", "toolbar", "primary", "secondary", "detail", "evidence"] },
   "F7-graph-object-detail": { name: "Graph / object detail", slots: ["identity", "tertiaryNavigation", "toolbar", "primary", "secondary", "detail", "evidence"] },
   "F8-conversation": { name: "Conversation", slots: ["identity", "tertiaryNavigation", "toolbar", "primary", "secondary", "detail", "evidence"] },
-  "F9-embedded-workbench": { name: "Embedded workbench", slots: ["identity", "primary", "evidence"] },
   "F10-settings-admission": { name: "Settings / admission", slots: ["identity", "tertiaryNavigation", "primary", "detail", "evidence"] },
 };
 
@@ -215,7 +214,6 @@ export const F5DenseOperations = bindFloorplan<"identity" | "tertiaryNavigation"
 export const F6BoardTaskObject = bindFloorplan<"identity" | "tertiaryNavigation" | "toolbar" | "primary" | "secondary" | "detail" | "evidence">("F6-board-task-object");
 export const F7GraphObjectDetail = bindFloorplan<"identity" | "tertiaryNavigation" | "toolbar" | "primary" | "secondary" | "detail" | "evidence">("F7-graph-object-detail");
 export const F8Conversation = bindFloorplan<"identity" | "tertiaryNavigation" | "toolbar" | "primary" | "secondary" | "detail" | "evidence">("F8-conversation");
-export const F9EmbeddedWorkbench = bindFloorplan<"identity" | "primary" | "evidence">("F9-embedded-workbench");
 export const F10SettingsAdmission = bindFloorplan<"identity" | "tertiaryNavigation" | "primary" | "detail" | "evidence">("F10-settings-admission");
 
 export function F0ContextShell({

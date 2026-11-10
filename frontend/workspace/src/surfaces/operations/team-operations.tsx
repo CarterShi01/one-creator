@@ -2,7 +2,7 @@ import { useMemo, useState, type ChangeEvent, type FormEvent } from "react";
 import type { TeamOpsRun, TeamResourceDraft } from "@oc/contract/cockpit";
 import type { SpacePage } from "@oc/contract/experience";
 import { operationsApi } from "@/query";
-import { AcquisitionWorkbench } from "./team-acquisition";
+import { AcquisitionDesk } from "./team-acquisition";
 import { currentPatch, errorText, OperationShell, useTeamAction } from "./team-shared";
 import { TeamVersions } from "./team-versions";
 
@@ -99,7 +99,7 @@ export function BuildLens({ page, onNavigate, taskId = "" }: LensProps & { reado
 
   return (
     <OperationShell page={page} lens="build" onNavigate={onNavigate}>
-      <AcquisitionWorkbench page={page} taskId={taskId} onNavigate={onNavigate} />
+      <AcquisitionDesk page={page} taskId={taskId} onNavigate={onNavigate} />
       <details>
         <summary>已有能力优化 · SkillOpt</summary>
         <header>

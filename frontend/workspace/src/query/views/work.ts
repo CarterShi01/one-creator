@@ -1,7 +1,7 @@
 /**
  * Project Work and Project Content views, ported from the Panel routes
  * `/api/tasks/*`, `/api/projects/:p/{tasks,resources,documents,knowledge}*`,
- * `/api/task-session-bindings/*`, `/api/attempts/*`, `/api/project-intent/read`.
+ * `/api/project-intent/read`.
  *
  * Local checks are the same syntax/bounds checks Panel performed (fail fast
  * with the same error code); OC App remains the authorization authority and
@@ -104,69 +104,9 @@ export async function projectTask(reader: OcReader, project: string, taskId: str
   return task;
 }
 
-export function taskExecution<T>(reader: OcReader, project: string, taskId: string, signal?: AbortSignal): Promise<T> {
-  return found<T>(reader.get(
-    `/v1/work/task-execution?project=${requireProject(project)}&task_id=${requireTask(taskId)}&limit=100`, signal));
-}
-
 export function taskContext<T>(reader: OcReader, project: string, taskId: string, signal?: AbortSignal): Promise<T> {
   return found<T>(reader.get(
     `/v1/work/context?project=${requireProject(project)}&task_id=${requireTask(taskId)}&limit=262144`, signal));
-}
-
-export function taskSessionCandidates<T>(reader: OcReader, project: string, taskId: string, signal?: AbortSignal): Promise<T> {
-  return found<T>(reader.get(
-    `/v1/hands/task-session-candidates?project=${requireProject(project)}&task_id=${requireTask(taskId)}&limit=100`, signal));
-}
-
-const REQUEST_ID = /^[A-Za-z0-9][A-Za-z0-9._~-]{7,127}$/;
-
-export function startTaskSession(reader: OcReader, project: string, taskId: string, row: Record<string, unknown>): Promise<unknown> {
-  requireProject(project); requireTask(taskId);
-  const requestId = String(row.request_id ?? "");
-  if (!REQUEST_ID.test(requestId)) throw rejected(400, "invalid_session_request", "request_id is required");
-  const allowed = new Set(["request_id", "provider_agent_ref", "dispatch_initial", "initial_message", "model_override", "reasoning_effort"]);
-  if (Object.keys(row).some((key) => !allowed.has(key))) throw rejected(400, "invalid_session_request", "unknown field");
-  return reader.post("/v1/hands/task-sessions/start", {
-    project, task_id: taskId, idempotency_key: requestId,
-    provider_agent_ref: String(row.provider_agent_ref ?? ""),
-    dispatch_initial: row.dispatch_initial === true,
-    ...(typeof row.initial_message === "string" ? { initial_message: row.initial_message } : {}),
-    ...(typeof row.model_override === "string" ? { model_override: row.model_override } : {}),
-    ...(typeof row.reasoning_effort === "string" ? { reasoning_effort: row.reasoning_effort } : {}),
-  });
-}
-
-export function attachTaskSession(reader: OcReader, project: string, taskId: string, row: Record<string, unknown>): Promise<unknown> {
-  requireProject(project); requireTask(taskId);
-  const requestId = String(row.request_id ?? "");
-  if (!REQUEST_ID.test(requestId)) throw rejected(400, "invalid_session_request", "request_id is required");
-  if (Object.keys(row).some((key) => key !== "request_id" && key !== "provider_session_ref")) {
-    throw rejected(400, "invalid_session_request", "unknown field");
-  }
-  return reader.post("/v1/hands/task-sessions/attach", {
-    project, task_id: taskId, idempotency_key: requestId,
-    provider_session_ref: String(row.provider_session_ref ?? ""),
-  });
-}
-
-const BINDING = /^tsb_[a-f0-9]{32}$/;
-
-export function changeTaskSessionBinding(reader: OcReader, bindingId: string, action: "release" | "activate", expectedRevision?: number): Promise<unknown> {
-  if (!BINDING.test(bindingId)) throw rejected(404, "not_found");
-  return reader.post(action === "activate" ? "/v1/hands/task-sessions/activate" : "/v1/hands/task-sessions/release", {
-    binding_id: bindingId,
-    ...(typeof expectedRevision === "number" ? { expected_revision: expectedRevision } : {}),
-  });
-}
-
-const ATTEMPT = /^pat_[a-f0-9]{32}$/;
-
-export function controlAttempt(reader: OcReader, attemptId: string, action: "takeover" | "return", expectedRevision: number): Promise<unknown> {
-  if (!ATTEMPT.test(attemptId)) throw rejected(404, "not_found");
-  if (!Number.isInteger(expectedRevision)) throw rejected(400, "invalid_attempt_control", "expected_revision is required");
-  return reader.post(action === "takeover" ? "/v1/work/attempts/takeover" : "/v1/work/attempts/return",
-    { attempt_id: attemptId, expected_revision: expectedRevision });
 }
 
 // ---- Project resources -----------------------------------------------------

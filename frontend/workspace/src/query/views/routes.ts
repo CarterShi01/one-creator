@@ -1,25 +1,22 @@
 /**
  * The remaining Panel product routes, ported as browser-side compositions:
- * resident automations, information, messages, schedule (cron),
+ * resident automations (read-only records), information, messages,
  * actions catalog, intents, audit-record retry, Team tree, hands and members.
  */
-import type { CronJobDetail, CronRunDetail, CronRunPage } from "@oc/contract/cron";
 import type { ActionFlowDescriptor } from "@oc/contract/action-flow";
 import type { Intent } from "@oc/contract/intent";
 import type { MessagePage, MessageView } from "@oc/contract/message";
 import type { AuditStatus, RecordAppendRequest } from "@oc/contract/receipt";
-import type { ResidentAutomation, ResidentAutomationActionResult, ResidentAutomationPage,
+import type { ResidentAutomation, ResidentAutomationPage,
   ResidentConnectionsPage, ResidentRunOutput, ResidentRunPage } from "@oc/contract/resident";
 import { NAV_KEYS, type NavKey } from "@oc/contract/surface";
 import type { ManagedTeamTreeSnapshot } from "@oc/contract/team-tree";
 import { actionFlowsFor } from "./actions";
-import { acceptCronAction, buildCronJobDetail, buildCronRunDetail, buildCronRuns, cronActionRef,
-  cronActionToolCall, isCronJobId, isCronRunFilename } from "./cron";
 import { accept } from "./intents";
 import { messagePage, messageView } from "./messages";
-import { rejected, record, type OcReader } from "./reader";
+import { rejected, type OcReader } from "./reader";
 import { acceptRecordSource, appendRecord, intentRecord } from "./records";
-import { acceptResidentAutomationAction, residentActionCall, residentAutomation, residentAutomationPage,
+import { residentAutomation, residentAutomationPage,
   residentConnectionsPage, residentRunOutput, residentRunPage, validResidentRef } from "./resident";
 import { hasPermission, type ViewPrincipal } from "./space";
 import { readTeamTreeSnapshot } from "./team-tree";
@@ -70,46 +67,6 @@ export async function residentConnections(reader: OcReader, signal?: AbortSignal
   return residentConnectionsPage(providers, connections);
 }
 
-function idempotencyKey(prefix: string): string {
-  const bytes = globalThis.crypto.getRandomValues(new Uint8Array(8));
-  return `${prefix}-${Date.now()}-${Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join("")}`;
-}
-
-export async function residentAutomationAction(reader: OcReader, body: unknown): Promise<ResidentAutomationActionResult> {
-  const checked = acceptResidentAutomationAction(body);
-  if (!checked.ok) throw rejected(400, "invalid_resident_automation_action", checked.reason);
-  const call = residentActionCall(checked.value, idempotencyKey("cockpit-resident"));
-  const raw = record(await reader.post(call.path, call.body));
-  if (raw.ok === false) {
-    const detail = raw.error != null && typeof raw.error === "object" && !Array.isArray(raw.error)
-      ? String((raw.error as Record<string, unknown>).message ?? (raw.error as Record<string, unknown>).code ?? "Resident Provider rejected the action")
-      : "Resident Provider rejected the action";
-    throw rejected(422, "rejected_by_resident_provider", detail);
-  }
-  const projected = residentAutomation(raw);
-  const automationRef = projected?.ref
-    ?? (typeof raw.automation_ref === "string" ? raw.automation_ref : call.targetRef);
-  if (!validResidentRef(automationRef, "resident-automation")) {
-    throw rejected(502, "resident_action_missing_automation_ref");
-  }
-  const status = await audit(reader, {
-    receipt_id: `resident:${checked.value.action}:${Date.now()}`,
-    type: "change",
-    timestamp: new Date().toISOString(),
-    actor: "cockpit",
-    target_refs: [automationRef],
-    outcome: "applied",
-    evidence_refs: ["oc-app://resident"],
-  });
-  return {
-    ok: true,
-    state: typeof raw.state === "string" ? raw.state : null,
-    automation_ref: automationRef,
-    ...(projected ? { automation: projected } : {}),
-    audit: status,
-  } as ResidentAutomationActionResult;
-}
-
 export function processInformationEvent(reader: OcReader, principal: ViewPrincipal, eventId: string): Promise<unknown> {
   if (!hasPermission(principal, "information.manage")) {
     throw rejected(403, "permission_required", "information.manage");
@@ -146,91 +103,6 @@ export async function messageCommand(
     throw rejected(400, "invalid_message_command");
   }
   return messageView(await reader.post(`/v1/messages/${id}/${operation}`, body));
-}
-
-// ---- Schedule (cron) ---------------------------------------------------------
-
-/** Panel `scheduleTool`: Schedule failures become `{ok:false,error}` rather than throws. */
-export async function scheduleTool(reader: OcReader, principal: ViewPrincipal, operation: string, args: Record<string, unknown>): Promise<Record<string, unknown>> {
-  if (!hasPermission(principal, "schedule.manage")) return { ok: false, error: { code: "permission-required", message: "schedule.manage" } };
-  try {
-    const reads = new Set(["list", "get", "runs", "output"]);
-    if (reads.has(operation)) {
-      const query = new URLSearchParams(Object.entries(args).filter(([, value]) => value != null)
-        .map(([key, value]): [string, string] => [key, String(value)]));
-      return await reader.get(`/v1/schedule/${operation}${query.size ? `?${query}` : ""}`) as Record<string, unknown>;
-    }
-    return await reader.post(`/v1/schedule/${operation}`, args) as Record<string, unknown>;
-  } catch (error) {
-    const status = (error as Error & { status?: number }).status;
-    if (status === 0) throw error;
-    return { ok: false, error: { code: status === 404 ? "not-found" : "schedule-rejected", message: String((error as Error).message) } };
-  }
-}
-
-function requireSchedule(principal: ViewPrincipal): void {
-  if (!hasPermission(principal, "schedule.manage")) throw rejected(403, "permission_required", "schedule.manage");
-}
-
-export async function cronJob(reader: OcReader, principal: ViewPrincipal, jobId: string): Promise<CronJobDetail> {
-  if (!isCronJobId(jobId)) throw rejected(400, "invalid_job_id");
-  requireSchedule(principal);
-  const detail = buildCronJobDetail(await scheduleTool(reader, principal, "get", { job_id: jobId }));
-  if (!detail || detail.id !== jobId) throw rejected(404, "not_found");
-  return detail;
-}
-
-export async function cronRuns(reader: OcReader, principal: ViewPrincipal, jobId: string, offset = 0, limit = 50): Promise<CronRunPage> {
-  if (!isCronJobId(jobId)) throw rejected(400, "invalid_job_id");
-  if (!Number.isFinite(offset) || !Number.isFinite(limit)) throw rejected(400, "invalid_paging");
-  requireSchedule(principal);
-  const page = buildCronRuns(await scheduleTool(reader, principal, "runs", {
-    job_id: jobId,
-    offset: Math.max(0, Math.trunc(offset)),
-    limit: Math.min(500, Math.max(1, Math.trunc(limit))),
-  }));
-  if (!page) throw rejected(404, "not_found");
-  return page;
-}
-
-export async function cronRun(reader: OcReader, principal: ViewPrincipal, jobId: string, filename: string): Promise<CronRunDetail> {
-  if (!isCronJobId(jobId)) throw rejected(400, "invalid_job_id");
-  if (!isCronRunFilename(filename)) throw rejected(400, "invalid_filename");
-  requireSchedule(principal);
-  const detail = buildCronRunDetail(await scheduleTool(reader, principal, "output", { job_id: jobId, filename }));
-  if (!detail) throw rejected(404, "not_found");
-  return detail;
-}
-
-const SCHEDULE_OPERATION: Record<string, string> = {
-  cron_create: "create", cron_update: "update", cron_delete: "delete",
-  cron_pause: "pause", cron_resume: "resume", cron_run_now: "run",
-};
-
-export async function cronAction(reader: OcReader, principal: ViewPrincipal, body: unknown): Promise<{
-  readonly ok: true; readonly status: string | null; readonly job: unknown; readonly audit: AuditStatus;
-}> {
-  const checked = acceptCronAction(body);
-  if (!checked.ok) throw rejected(400, "invalid_cron_action", checked.reason);
-  requireSchedule(principal);
-  const call = cronActionToolCall(checked.value);
-  const response = await scheduleTool(reader, principal, SCHEDULE_OPERATION[call.tool] ?? "", call.args);
-  if (response.ok !== true) {
-    const detail = (response.error as Record<string, unknown> | undefined)?.message;
-    throw rejected(422, "rejected_by_authority", typeof detail === "string" ? detail : "定时任务权威拒绝了这次动作");
-  }
-  const ref = cronActionRef(checked.value);
-  const status = await audit(reader, {
-    receipt_id: `cron:${checked.value.action}:${ref.slice("cron://".length)}:${Date.now()}`,
-    type: "change",
-    timestamp: new Date().toISOString(),
-    actor: "cockpit",
-    target_refs: [ref],
-    outcome: "applied",
-    evidence_refs: [ref],
-  });
-  // run_now answers status:"running", which the caller polls; others return the job.
-  return { ok: true, status: typeof response.status === "string" ? response.status : null, job: response.job ?? null, audit: status };
 }
 
 // ---- Action catalog -----------------------------------------------------------

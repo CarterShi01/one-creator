@@ -5,16 +5,16 @@ import type { ProjectCard } from "@oc/contract/cockpit";
 import type { ProjectIntentGraph, ProjectIntentNode } from "@oc/contract/authority-read";
 import type { ResourcePage, SpaceIndexPage, SpacePage } from "@oc/contract/experience";
 import type { ProjectTask, TaskContextDocument, TaskMutationRequest, TaskStatus } from "@oc/contract/task";
-import type { TaskExecutionView } from "@oc/contract/task-execution";
 import { PROJECT_DOCUMENT_GENRES, type ProjectDocumentEntry, type ProjectDocumentGenre,
   type ProjectDocumentPolicy } from "@oc/contract/project-documents";
 import type { KnowledgePromotion } from "@oc/contract/project-knowledge";
 import { F2ObjectWorkspace, F3IndexReader, F4HierarchyBrowser, F6BoardTaskObject, F7GraphObjectDetail } from "@/floorplans";
 import { EvidenceFooter, IdentityBand, SectionNavigation, ViewNavigation } from "@/ui";
-import { invalidateAfterReceipt, queryKeys, runtimeApi, runtimeQueries, spaceApi, spaceQueries } from "@/query";
+import { agentApi, agentQueries, invalidateAfterReceipt, queryKeys, spaceApi, spaceQueries } from "@/query";
 import { useTaskBoard } from "./task-board";
 import { TaskDagCanvas } from "./task-dag";
 import { ProjectWorkspace } from "./project-directory";
+import { LeasePanel } from "./lease-panel";
 import "./space-surface.css";
 
 export interface M5SpaceSurfaceProps {
@@ -62,10 +62,6 @@ function projectHref(slug: string, tab?: "content" | "work", detail?: Record<str
 
 function projectIntentHref(slug: string, detail?: Record<string, string>, context?: RouteSnapshot): string {
   return projectHref(slug, undefined, { extension: "intent", ...detail }, context);
-}
-
-function agentExecutionHref(session: string, project: string, task: string, origin: string): string {
-  return `/cockpit?${new URLSearchParams({ v: "agent", agent_view: "execution", session, project, task, origin, entry: "project.task" }).toString()}`;
 }
 
 function projectIndexHref(context?: RouteSnapshot): string {
@@ -419,20 +415,16 @@ export function CreateTask({ project, kind = "affair", busy, onCancel, onCreate 
   const [title, setTitle] = useState(""); const [description, setDescription] = useState(""); const [acceptance, setAcceptance] = useState("");
   const [requestId] = useState(() => crypto.randomUUID());
   const [dependencies, setDependencies] = useState(""); const [brief, setBrief] = useState(""); const [mode, setMode] = useState<"manual" | "automatic">("manual");
-  const runtime = useQuery({ ...runtimeQueries.projectReadiness(project), enabled: mode === "automatic" });
-  const policy = runtime.data?.policy;
-  const runner = runtime.data?.runner;
   const criteria = acceptance.split("\n").map((item) => item.trim()).filter(Boolean);
   const dependencyIds = dependencies.split(/[\s,，]+/).map((item) => item.trim().replace(/^#/, "")).filter(Boolean);
-  const readiness = !policy?.enabled ? "项目尚未开启自动执行" : policy.workspace?.lifecycle_state === "retired" ? "项目工作区绑定已撤销" : policy.workspace?.verification !== "confirmed" ? "项目工作区尚未确认" : !runner ? "项目尚未选择默认执行身份" : runner.availability !== "ready" ? "默认执行身份当前不可用" : null;
   return <form className="oc-m5-create-task" onSubmit={(event: FormEvent) => { event.preventDefault(); onCreate({ action: "create", request_id: requestId, title: title.trim(), description, acceptance: criteria, dependencies: kind === "task" ? dependencyIds : [], execution_mode: mode, ...(mode === "automatic" ? { use_project_default_agent: true as const } : {}), ...(brief.trim() ? { brief: brief.trim() } : {}), ...(kind === "affair" ? { spec: { objective: description.trim() || title.trim(), desired_outcomes: [description.trim() || title.trim()], success_criteria: criteria, in_scope: [], out_of_scope: [], constraints: [], assumptions: [], source_refs: [] } } : {}) }); }}>
     <span>{kind === "affair" ? "新建完整任务" : "新建执行 Task"} · {project}</span><label>标题<input required maxLength={200} value={title} onChange={(event) => setTitle(event.target.value)} autoFocus /></label>
-    <label>任务目标<textarea rows={3} value={description} onChange={(event) => setDescription(event.target.value)} placeholder="要完成什么，最终交付什么结果" /></label><label>推进方式<select value={mode} onChange={(event) => setMode(event.target.value as "manual" | "automatic")}><option value="manual">我来推进</option><option value="automatic">让 OC 自动执行</option></select></label>
+    <label>任务目标<textarea rows={3} value={description} onChange={(event) => setDescription(event.target.value)} placeholder="要完成什么，最终交付什么结果" /></label><label>推进方式<select value={mode} onChange={(event) => setMode(event.target.value as "manual" | "automatic")}><option value="manual">我来推进</option><option value="automatic">让 Agent 自动执行</option></select></label>
     <label className="oc-m5-create-acceptance">完成标准 <small>每行一条，Agent 会据此提交验收证据</small><textarea required rows={4} value={acceptance} onChange={(event) => setAcceptance(event.target.value)} placeholder={"例如：测试全部通过\n例如：变更已部署到测试环境"} /></label>
     {kind === "task" ? <label>上游 Task <small>可选，用编号连接协作上下文</small><input value={dependencies} onChange={(event) => setDependencies(event.target.value)} pattern="[0-9# ,，]*" placeholder="#12, #15" /></label> : null}
     <label>执行补充 <small>可选，写入本 Task 的执行约定</small><textarea rows={4} value={brief} onChange={(event) => setBrief(event.target.value)} placeholder="边界、注意事项或验证方式" /></label>
-    {mode === "automatic" ? <section className="oc-m5-create-readiness" data-ready={!readiness || undefined}><span>AUTOMATION ROUTE</span>{runtime.isPending ? <p>正在核实项目的机器与 Agent…</p> : runtime.isError ? <p>暂时无法核实运行配置；Task 仍可创建，配置就绪后会被消费。</p> : readiness ? <><strong>{readiness}</strong><p>Task 会先进入就绪队列，配置补齐后由 OC 自动接管。</p></> : <><strong>{policy?.workspace?.machine_ref} → {runner?.resolved_agent_harness ?? runner?.name}</strong><p>创建后由这个项目的默认机器与 Agent 自动执行。</p></>}</section> : null}
-    <div><button disabled={busy || !title.trim() || criteria.length === 0}>{busy ? "正在创建…" : mode === "automatic" && readiness ? "创建，等待运行配置" : "创建 Task"}</button><button type="button" onClick={onCancel}>取消</button></div></form>;
+    {mode === "automatic" ? <section className="oc-m5-create-readiness" data-ready="true"><span>AGENT 领取</span><p>Task 就绪后，服务这个项目的 Agent 会在下一次查看时领取并执行；可在“Agent / 任务派发”里看到它的进展。</p></section> : null}
+    <div><button disabled={busy || !title.trim() || criteria.length === 0}>{busy ? "正在创建…" : "创建 Task"}</button><button type="button" onClick={onCancel}>取消</button></div></form>;
 }
 
 export function AffairDetail({ task, projectTitle, busy, onMutate, onOpenDag }: {
@@ -445,22 +437,21 @@ export function AffairDetail({ task, projectTitle, busy, onMutate, onOpenDag }: 
   return <aside className="oc-m5-task-detail oc-m5-affair-detail"><span>完整任务 · #{task.id}</span><h2>{task.title}</h2><p>{task.description || "这件任务还没有补充目标说明。"}</p>
     <button type="button" className="oc-m5-open-dag" onClick={onOpenDag}>进入执行 DAG · {task.dag.size ?? 1} 个 Task →</button>
     <dl><div><dt>所属项目</dt><dd>{projectTitle}</dd></div><div><dt>整件事状态</dt><dd>{statusLabel[task.status]}</dd></div><div><dt>执行拆解</dt><dd>{task.dag.size ?? 1} 个 Task</dd></div></dl>
-    <section className="oc-m5-affair-actions"><header><span>整件事</span><strong>推进状态</strong></header><div>{(["todo", "running", "blocked", "done"] as const).map((status) => <button type="button" key={status} disabled={busy || task.status === status || status === "done" && task.execution.mode === "automatic"} title={status === "todo" && task.execution.mode === "automatic" && task.status === "blocked" ? "保留旧 Attempt 与 Session，按当前 Task 内容创建一次新执行" : status === "done" && task.execution.mode === "automatic" ? "自动任务由执行发现与全部验收通过后完成" : undefined} onClick={() => onMutate({ action: "move", task_id: task.id, status, expected_revision: task.revision })}>{taskActionLabel(task, status)}</button>)}</div></section>
+    <section className="oc-m5-affair-actions"><header><span>整件事</span><strong>推进状态</strong></header><div>{(["todo", "running", "blocked", "done"] as const).map((status) => <button type="button" key={status} disabled={busy || task.status === status || status === "done" && task.execution.mode === "automatic"} title={status === "todo" && task.execution.mode === "automatic" && task.status === "blocked" ? "保留之前的领取记录，让 Agent 按当前 Task 内容重新领取" : status === "done" && task.execution.mode === "automatic" ? "自动任务由领取它的 Agent 提交执行发现并通过全部验收后完成" : undefined} onClick={() => onMutate({ action: "move", task_id: task.id, status, expected_revision: task.revision })}>{taskActionLabel(task, status)}</button>)}</div></section>
   </aside>;
 }
 
-export function TaskDetail({ task, project, busy, onMutate, onNavigate, relation }: { readonly task: ProjectTask; readonly project: string; readonly busy: boolean; readonly onMutate: (request: TaskMutationRequest) => void; readonly onNavigate: (href: string) => void; readonly relation?: { readonly upstream: string[]; readonly downstream: string[]; readonly root: boolean } }) {
-  const execution = useQuery({ ...spaceQueries.execution(project, task.id), enabled: Boolean(task.id) });
+export function TaskDetail({ task, project, busy, onMutate, relation }: { readonly task: ProjectTask; readonly project: string; readonly busy: boolean; readonly onMutate: (request: TaskMutationRequest) => void; readonly onNavigate: (href: string) => void; readonly relation?: { readonly upstream: string[]; readonly downstream: string[]; readonly root: boolean } }) {
   const context = useQuery({ ...spaceQueries.context(project, task.id), enabled: Boolean(task.id) });
   const [dependency, setDependency] = useState("");
   return <aside className="oc-m5-task-detail"><span>执行 TASK #{task.id}{relation?.root ? " · 最终集成" : ""}</span><h2>{task.title}</h2><p>{task.description || "没有执行说明。"}</p>
-    <dl><div><dt>状态</dt><dd>{statusLabel[task.status]}</dd></div><div><dt>推进方式</dt><dd>{task.execution.mode === "automatic" ? "OC 自动执行" : "人工推进"}</dd></div>{task.execution.mode === "automatic" ? <div><dt>执行材料</dt><dd>{task.execution.materials_committed ? "已发布，可派发" : "待补齐，不会派发"}</dd></div> : null}{task.assignee ? <div><dt>兼容执行身份</dt><dd>{task.assignee}</dd></div> : null}<div><dt>协作上下文</dt><dd>{task.context_ref ? "已建立" : "未建立"}</dd></div></dl>
+    <dl><div><dt>状态</dt><dd>{statusLabel[task.status]}</dd></div><div><dt>推进方式</dt><dd>{task.execution.mode === "automatic" ? "Agent 自动执行" : "人工推进"}</dd></div>{task.execution.mode === "automatic" ? <div><dt>执行材料</dt><dd>{task.execution.materials_committed ? "已发布，可派发" : "待补齐，不会派发"}</dd></div> : null}{task.assignee ? <div><dt>兼容执行身份</dt><dd>{task.assignee}</dd></div> : null}<div><dt>协作上下文</dt><dd>{task.context_ref ? "已建立" : "未建立"}</dd></div></dl>
     {relation ? <dl className="oc-m5-task-relation"><div><dt>直接上游</dt><dd>{relation.upstream.length ? relation.upstream.map((id) => `#${id}`).join("、") : "无"}</dd></div><div><dt>直接下游</dt><dd>{relation.downstream.length ? relation.downstream.map((id) => `#${id}`).join("、") : relation.root ? "最终汇点" : "无"}</dd></div></dl> : null}
-    <div className="oc-m5-task-actions">{(["todo", "running", "blocked", "done"] as const).map((status) => <button type="button" key={status} disabled={busy || task.status === status || status === "done" && task.execution.mode === "automatic"} title={status === "todo" && task.execution.mode === "automatic" && task.status === "blocked" ? "保留旧 Attempt 与 Session，按当前 Task 内容创建一次新执行" : status === "done" && task.execution.mode === "automatic" ? "自动 Task 由执行发现与全部验收通过后完成" : undefined} onClick={() => onMutate({ action: "move", task_id: task.id, status, expected_revision: task.revision })}>{taskActionLabel(task, status)}</button>)}<button type="button" disabled={busy} onClick={() => onMutate({ action: "archive", task_id: task.id })}>归档</button></div>
+    <div className="oc-m5-task-actions">{(["todo", "running", "blocked", "done"] as const).map((status) => <button type="button" key={status} disabled={busy || task.status === status || status === "done" && task.execution.mode === "automatic"} title={status === "todo" && task.execution.mode === "automatic" && task.status === "blocked" ? "保留之前的领取记录，让 Agent 按当前 Task 内容重新领取" : status === "done" && task.execution.mode === "automatic" ? "自动 Task 由领取它的 Agent 提交执行发现并通过全部验收后完成" : undefined} onClick={() => onMutate({ action: "move", task_id: task.id, status, expected_revision: task.revision })}>{taskActionLabel(task, status)}</button>)}<button type="button" disabled={busy} onClick={() => onMutate({ action: "archive", task_id: task.id })}>归档</button></div>
     {task.execution.mode === "automatic" && task.status !== "done" ? <p className="oc-m5-task-completion-note">自动 Task 会在产出执行发现并明确全部验收通过后完成。</p> : null}
     <section className="oc-m5-task-dependencies"><header><span>上游协作</span><strong>{task.dependencies.length ? `${task.dependencies.length} 个 Task` : "没有依赖"}</strong></header>{task.dependencies.length ? <div>{task.dependencies.map((id) => <span key={id}>Task #{id}<button type="button" aria-label={`移除 Task ${id} 依赖`} disabled={busy} onClick={() => onMutate({ action: "remove_dependency", task_id: task.id, depends_on: id })}>×</button></span>)}</div> : <p>连接上游 Task 后，执行前会自动汇入它的“执行发现”。</p>}<form onSubmit={(event) => { event.preventDefault(); const id = dependency.trim().replace(/^#/, ""); if (!/^\d+$/.test(id)) return; onMutate({ action: "add_dependency", task_id: task.id, depends_on: id }); setDependency(""); }}><input aria-label="上游 Task 编号" inputMode="numeric" pattern="#?[0-9]+" value={dependency} onChange={(event) => setDependency(event.target.value)} placeholder="Task 编号" /><button disabled={busy || !/^#?\d+$/.test(dependency.trim())}>添加上游</button></form></section>
     <TaskContextPanel query={context} />
-    <ExecutionPanel query={execution} project={project} task={task} onNavigate={onNavigate} />
+    <LeasePanel project={project} task={task} />
   </aside>;
 }
 
@@ -475,38 +466,6 @@ const contextLabels: Record<TaskContextDocument["name"], { readonly title: strin
 
 function TaskContextPanel({ query }: { readonly query: { isPending: boolean; isError: boolean; error: unknown; data: { documents: TaskContextDocument[] } | undefined } }) {
   return <section className="oc-m5-task-context"><header><span>协作材料</span><strong>随执行自动流转</strong></header>{query.isPending ? <p>正在读取 Task 协作材料…</p> : query.isError ? <p role="alert">{query.error instanceof Error ? query.error.message : "协作材料不可达"}</p> : <div>{query.data?.documents.map((document) => { const labels = contextLabels[document.name]; return <details key={document.name} open={document.name === "acceptance.md" && document.present}><summary><span><strong>{labels.title}</strong><small>{labels.description}</small></span><em>{document.present ? "已有内容" : "等待产生"}</em></summary>{document.present ? <pre>{document.content}</pre> : <p>这份材料会在相关执行阶段自动产生。</p>}{document.truncated ? <small>内容已按读取预算截断。</small> : null}</details>; })}</div>}</section>;
-}
-
-function ExecutionPanel({ query, project, task, onNavigate }: { readonly query: { isPending: boolean; isError: boolean; error: unknown; data: TaskExecutionView | undefined }; readonly project: string; readonly task: ProjectTask; readonly onNavigate: (href: string) => void }) {
-  const [receipt, setReceipt] = useState("");
-  const client = useQueryClient();
-  const terminal = task.status === "done" || task.status === "archived";
-  const executionKey = queryKeys.space.execution(project, task.id);
-  const refreshKeys = [executionKey, queryKeys.space.candidates(project, task.id), queryKeys.space.task(project, task.id), queryKeys.space.taskBoard(), queryKeys.space.context(project, task.id), queryKeys.runtime.center(), queryKeys.today.overview()];
-  const action = useMutation({ mutationFn: async (run: () => Promise<unknown>) => run(), onSuccess: (result) => {
-    const returnedAttempt = typeof result === "object" && result && "attempt" in result
-      ? (result as { attempt?: Partial<TaskExecutionView["attempts"][number]> }).attempt : undefined;
-    if (returnedAttempt?.attempt_id) client.setQueryData<TaskExecutionView>(executionKey, (current) => current ? {
-      ...current,
-      attempts: current.attempts.map((attempt) => attempt.attempt_id === returnedAttempt.attempt_id ? { ...attempt, ...returnedAttempt } : attempt),
-    } : current);
-    setReceipt("权威已确认，执行材料已刷新。");
-    void invalidateAfterReceipt(refreshKeys);
-  } });
-  // Candidate discovery only serves the unbound state. Once a Task already
-  // owns a Session, the candidate list cannot produce an action and its
-  // authority read only competes with execution control and context refreshes.
-  const candidates = useQuery({ ...spaceQueries.candidates(project, task.id),
-    enabled: !terminal && query.data?.bindings.length === 0 && query.data.resources.availability === "available" });
-  const data = query.data;
-  return <section className="oc-m5-execution"><header><span>ATTEMPT / SESSION</span><strong>{data?.partial ? "部分可见" : "执行链路"}</strong></header>
-    {query.isPending ? <p>正在读取执行事实…</p> : query.isError ? <p role="alert">{query.error instanceof Error ? query.error.message : "执行事实不可达"}</p> : <>
-      <div className="oc-m5-execution-stats"><span>{data?.attempts.length ?? 0}<small>Attempts</small></span><span>{data?.bindings.length ?? 0}<small>Sessions</small></span><span>{data?.resources.agents.length ?? 0}<small>Agents</small></span></div>
-      {data?.bindings.map((join) => { const active = join.binding.collaboration_state === "active" || join.binding.origin === "automation"; return <article key={join.binding.binding_id} data-collaboration={active ? "active" : "pending"}><strong>{join.session?.title ?? join.binding.provider_session_ref}</strong><small>{join.session?.status ?? join.availability ?? "unknown"} · {join.usage?.total_tokens ?? "—"} tokens</small><button type="button" onClick={() => onNavigate(agentExecutionHref(join.binding.provider_session_ref, project, task.id, join.binding.origin))}>打开 Session 现场</button>{join.binding.released_at ? <span>已释放</span> : join.binding.origin === "automation" ? <span>由自动化管理 · Task 协作已生效</span> : <div className="oc-m6-session-actions">{active ? <span>Task 协作已生效</span> : <button type="button" disabled={action.isPending} onClick={() => action.mutate(() => spaceApi.activateSession(join.binding.binding_id, join.binding.revision))}>进入 Task 协作</button>}<button type="button" disabled={action.isPending} onClick={() => action.mutate(() => spaceApi.releaseSession(join.binding.binding_id, join.binding.revision))}>释放绑定</button></div>}</article>; })}
-      {data?.attempts.map((attempt) => { const human = attempt.control_mode === "human_control"; const transient = attempt.control_mode === "takeover_requested" || attempt.control_mode === "return_requested"; const active = attempt.outcome === "active"; return <article key={attempt.attempt_id}><strong>自动执行 · {attempt.outcome === "succeeded" ? "已完成" : attempt.outcome === "blocked" ? "已阻塞" : human ? "人工处理中" : "运行中"}</strong><small>{attempt.outcome_reason || `控制版本 ${attempt.control_revision}`}</small>{!terminal && active ? <button type="button" disabled={action.isPending || transient} onClick={() => action.mutate(() => spaceApi.controlAttempt(attempt.attempt_id, human ? "return" : "takeover", attempt.control_revision))}>{transient ? "正在切换控制权…" : human ? "归还自动控制" : "人工接管"}</button> : null}</article>; })}
-      {!terminal && !data?.bindings.length && data?.resources.agents.map((agent) => <button type="button" className="oc-m5-start-session" key={agent.ref} disabled={action.isPending} onClick={() => action.mutate(() => spaceApi.createSession(project, task.id, { request_id: crypto.randomUUID(), provider_agent_ref: agent.ref, dispatch_initial: false }))}>以 {agent.name ?? agent.ref} 创建 Session</button>)}
-      {!terminal && candidates.data?.sessions.filter((session) => session.selectable).slice(0, 4).map((session) => <button type="button" className="oc-m5-start-session" key={session.ref} disabled={action.isPending} onClick={() => action.mutate(() => spaceApi.attachSession(project, task.id, session.ref))}>绑定已有 Session · {session.title ?? session.ref}</button>)}
-    </>}{action.isError ? <p role="alert">{action.error instanceof Error ? action.error.message : "执行操作失败"}</p> : null}{receipt ? <p role="status">{receipt}</p> : null}</section>;
 }
 
 function ProjectDagMaterial({ page, project, route, onNavigate }: { readonly page: ResourcePage; readonly project: ProjectCard; readonly route: RouteSnapshot; readonly onNavigate: (href: string) => void }) {
@@ -525,13 +484,13 @@ function ProjectDagMaterial({ page, project, route, onNavigate }: { readonly pag
     tertiaryNavigation={<div className="oc-project-navigation-stack"><MaterialNav project={project.slug} route={route} current="work" onNavigate={onNavigate} /><WorkViewTabs project={project.slug} route={route} current="dag" task={rootTask} onNavigate={onNavigate} /></div>}
     toolbar={<form className="oc-m5-task-toolbar oc-m5-dag-toolbar" onSubmit={(event) => { event.preventDefault(); if (/^\d+$/.test(draft)) onNavigate(projectHref(project.slug, "work", { work_view: "dag", task: draft, sel: draft }, route)); }}><label><span>任务编号</span><input inputMode="numeric" pattern="[0-9]+" value={draft} onChange={(event) => setDraft(event.target.value)} placeholder="例如 305" /></label><button disabled={!/^\d+$/.test(draft)}>打开执行 DAG</button></form>}
     primary={<section className="oc-m5-dag-workspace" id="task-dag-title" tabIndex={-1}>{!task ? <div className="oc-m5-dag-empty"><strong>从看板选择一件工作</strong><p>DAG 展示这个 Project 中一件完整工作的上下游执行关系。</p></div> : dag.isPending ? <div className="oc-m5-dag-empty"><strong>正在读取完整 DAG…</strong></div> : dag.isError ? <div className="oc-m5-dag-empty" role="alert"><strong>这件工作的 DAG 未能完整读取</strong><p>{dag.error instanceof Error ? dag.error.message : "请核实 Task 编号。"}</p></div> : <TaskDagCanvas graph={dag.data} selectedId={selectedId} onSelect={(id) => onNavigate(projectHref(project.slug, "work", { work_view: "dag", task, sel: id }, route))} />}</section>}
-    detail={selected && dag.data ? <TaskDetail task={selected} project={project.slug} busy={mutation.isPending} onMutate={(request) => mutation.mutate(request)} onNavigate={onNavigate} relation={{ upstream, downstream, root: selected.id === dag.data.root_id }} /> : <aside className="oc-m5-task-empty"><span>执行 TASK</span><h2>选择一个执行节点</h2><p>这里查看依赖、协作材料、Session 和自动执行现场。</p></aside>}
+    detail={selected && dag.data ? <TaskDetail task={selected} project={project.slug} busy={mutation.isPending} onMutate={(request) => mutation.mutate(request)} onNavigate={onNavigate} relation={{ upstream, downstream, root: selected.id === dag.data.root_id }} /> : <aside className="oc-m5-task-empty"><span>执行 TASK</span><h2>选择一个执行节点</h2><p>这里查看依赖、协作材料，以及 Agent 的领取、进展和问答。</p></aside>}
     evidence={<EvidenceFooter items={[{ label: "Project", value: project.slug }, { label: "Contract", value: "one Root Task dependency closure" }, { label: "Limit", value: "100, explicit overflow" }]} />} />;
 }
 
 function ProjectAutomationMaterial({ page, project, route, onNavigate }: { readonly page: ResourcePage; readonly project: ProjectCard; readonly route: RouteSnapshot; readonly onNavigate: (href: string) => void }) {
   const client = useQueryClient();
-  const readiness = useQuery(runtimeQueries.projectReadiness(project.slug));
+  const dispatch = useQuery(agentQueries.projectDispatch(project.slug));
   const definitionRef = `project://${project.slug}/context/resources/automation.md`;
   const definition = useQuery(spaceQueries.resourceBody(project.slug, definitionRef));
   const [editing, setEditing] = useState(false);
@@ -541,35 +500,24 @@ function ProjectAutomationMaterial({ page, project, route, onNavigate }: { reado
     mutationFn: () => spaceApi.writeResource(project.slug, definitionRef, draft, definition.data?.etag),
     onSuccess: async () => { setEditing(false); await client.invalidateQueries({ queryKey: queryKeys.space.resourceBody(project.slug, definitionRef) }); },
   });
-  const policy = readiness.data?.policy;
-  const savePolicy = useMutation({
-    mutationFn: (enabled: boolean) => runtimeApi.automation(project.slug, {
-      enabled, max_concurrency: policy?.max_concurrency ?? 1,
-      ...(policy?.default_runner_ref ? { default_runner_ref: policy.default_runner_ref } : {}),
-      ...(policy ? { expected_revision: policy.revision } : {}),
-    }),
-    onSuccess: async () => invalidateAfterReceipt([queryKeys.runtime.projectReadiness(project.slug), queryKeys.runtime.center()]),
+  const row = dispatch.data?.projects.find((item) => item.project === project.slug);
+  const held = dispatch.data?.held.filter((lease) => lease.project === project.slug) ?? [];
+  const pause = useMutation({
+    mutationFn: (paused: boolean) => agentApi.pause({ paused, project: project.slug }),
+    onSuccess: async () => invalidateAfterReceipt([queryKeys.agent.all]),
   });
-  const workspaceReady = policy?.workspace?.verification === "confirmed" && policy.workspace.lifecycle_state !== "retired";
-  const runnerReady = readiness.data?.runner?.availability === "ready";
-  return <F2ObjectWorkspace label="项目工作 · 自动化" state={readiness.isError ? "partial" : sourceState(page)} route={{ canonicalHref: projectHref(project.slug, "work", { work_view: "automation" }, route), restorationKey: "project-automation-title", parent: projectParent(route, project.slug) }} onNavigate={onNavigate}
+  return <F2ObjectWorkspace label="项目工作 · 自动化" state={dispatch.isError ? "partial" : sourceState(page)} route={{ canonicalHref: projectHref(project.slug, "work", { work_view: "automation" }, route), restorationKey: "project-automation-title", parent: projectParent(route, project.slug) }} onNavigate={onNavigate}
     identity={<ProjectIdentity projects={allProjects(page)} project={project} />}
     tertiaryNavigation={<div className="oc-project-navigation-stack"><MaterialNav project={project.slug} route={route} current="work" onNavigate={onNavigate} /><WorkViewTabs project={project.slug} route={route} current="automation" onNavigate={onNavigate} /></div>}
     primary={<section className="oc-project-automation" id="project-automation-title" tabIndex={-1}>
-      <header><span>PROJECT AUTOMATION</span><h2>这个项目如何持续运行</h2><p>定义留在项目资料中；工作区、Runner 与执行状态继续由现有运行 authority 管理。</p></header>
-      <ol className="oc-project-automation__route" aria-label="自动化执行链路">
-        <li data-ready={Boolean(definition.data) || undefined}><span>01</span><strong>定义</strong><small>{definition.data ? "已保存" : "待补充"}</small></li>
-        <li data-ready={workspaceReady || undefined}><span>02</span><strong>工作区</strong><small>{workspaceReady ? "已确认" : "未就绪"}</small></li>
-        <li data-ready={runnerReady || undefined}><span>03</span><strong>Runner</strong><small>{runnerReady ? "可用" : "未就绪"}</small></li>
-        <li data-ready={readiness.data?.ready || undefined}><span>04</span><strong>执行</strong><small>{readiness.data?.ready ? "可派发" : "暂停"}</small></li>
-      </ol>
+      <header><span>PROJECT AUTOMATION</span><h2>这个项目如何持续运行</h2><p>定义留在项目资料中。就绪的自动 Task 由服务这个项目的 Agent 自己领取；OC 只记录，不调度也不启动 Agent。</p></header>
       <article className="oc-project-automation__definition"><header><div><span>项目内定义</span><strong>resources/automation.md</strong></div>{!editing ? <button type="button" onClick={() => setEditing(true)}>{definition.data ? "编辑说明" : "创建说明"}</button> : null}</header>
         {editing ? <><textarea aria-label="自动化说明" rows={16} value={draft} onChange={(event) => setDraft(event.target.value)} /><div><button type="button" disabled={saveDefinition.isPending || !draft.trim()} onClick={() => saveDefinition.mutate()}>保存项目定义</button><button type="button" onClick={() => { setEditing(false); setDraft(definition.data?.content ?? draft); }}>取消</button></div></> : definition.isPending ? <p>正在读取项目定义…</p> : definition.data ? <pre>{definition.data.content}</pre> : <p>尚未定义。这里先用普通项目文本描述触发条件、动作、验收与人工介入，不引入新的自动化模型。</p>}
         {saveDefinition.isError ? <p role="alert">{saveDefinition.error instanceof Error ? saveDefinition.error.message : "自动化说明保存失败"}</p> : null}
       </article>
     </section>}
-    detail={<aside className="oc-project-automation__policy"><span>运行策略</span>{readiness.isPending ? <p>正在读取自动化就绪度…</p> : readiness.isError || !policy ? <p role="alert">自动化运行配置暂不可达。</p> : <><strong>{readiness.data.ready ? "可以自动派发" : "尚未就绪"}</strong><dl><div><dt>项目开关</dt><dd>{policy.enabled ? "已开启" : "已关闭"}</dd></div><div><dt>最大并发</dt><dd>{policy.max_concurrency}</dd></div><div><dt>默认 Runner</dt><dd>{readiness.data.runner?.name ?? policy.default_runner_ref ?? "未选择"}</dd></div><div><dt>工作区</dt><dd>{policy.workspace?.workspace ?? "未绑定"}</dd></div></dl><button type="button" disabled={savePolicy.isPending} onClick={() => savePolicy.mutate(!policy.enabled)}>{policy.enabled ? "暂停项目自动执行" : "开启项目自动执行"}</button></>}{savePolicy.isError ? <p role="alert">{savePolicy.error instanceof Error ? savePolicy.error.message : "自动化策略保存失败"}</p> : null}<button type="button" onClick={() => onNavigate(`/cockpit?v=agent&agent_view=automation&automation_view=projects&project=${encodeURIComponent(project.slug)}`)}>在 Agent 中打开自动化 →</button></aside>}
-    evidence={<EvidenceFooter observedAt={readiness.data?.observed_at ?? page.observed_at} items={[{ label: "Definition", value: definitionRef }, { label: "Runtime", value: "existing project automation policy" }, { label: "Ready", value: readiness.data?.ready ? "yes" : "no" }]} />} />;
+    detail={<aside className="oc-project-automation__policy"><span>任务派发</span>{dispatch.isPending ? <p>正在读取派发状态…</p> : dispatch.isError || !row ? <p role="alert">{dispatch.error instanceof Error ? dispatch.error.message : "派发状态暂不可达。"}</p> : <><strong>{row.paused ? "本项目已暂停派发" : row.accepting ? "正在接受领取" : "全局派发已暂停"}</strong><dl><div><dt>等待领取</dt><dd>{row.waiting} 个 Task</dd></div><div><dt>正在进行</dt><dd>{held.length} 个 Task</dd></div></dl><button type="button" disabled={pause.isPending} onClick={() => pause.mutate(!row.paused)}>{row.paused ? "恢复本项目派发" : "暂停本项目派发"}</button><p>暂停只影响新的领取；已经被领取的 Task 继续进行。</p></>}{pause.isError ? <p role="alert">{pause.error instanceof Error ? pause.error.message : "派发状态未能更新"}</p> : null}<button type="button" onClick={() => onNavigate("/cockpit?v=agent")}>在 Agent 中查看任务派发 →</button></aside>}
+    evidence={<EvidenceFooter observedAt={dispatch.data?.observed_at ?? page.observed_at} items={[{ label: "Definition", value: definitionRef }, { label: "Dispatch", value: row ? (row.paused ? "paused" : "accepting") : "unknown" }]} />} />;
 }
 
 function ProjectWorkMaterial(props: { readonly page: ResourcePage; readonly project: ProjectCard; readonly route: RouteSnapshot; readonly onNavigate: (href: string) => void }) {

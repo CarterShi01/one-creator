@@ -16,9 +16,7 @@ export function createDesktopPlatformBridge(target: Window = window, host: Nativ
   return {
     ...browser,
     kind: "desktop",
-    // The native client authenticates with a device credential, not a browser
-    // cookie, so the Workbench (a separate origin) opens in the system browser.
-    capabilities: { ...browser.capabilities, connectionSettings: host !== null, embeddedWorkbench: host === null },
+    capabilities: { ...browser.capabilities, connectionSettings: host !== null },
     openExternal: async (url) => {
       if (host) await host.openExternal(url);
       else await browser.openExternal(url);

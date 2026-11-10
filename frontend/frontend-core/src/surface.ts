@@ -3,7 +3,7 @@ import { canonicalizeRoute, type RouteParam, type RouteSnapshot } from "./route"
 export type FloorplanId =
   | "F1-attention-worklist" | "F2-object-workspace" | "F3-list-object" | "F3-index-reader"
   | "F4-hierarchy-browser" | "F5-dense-operations" | "F6-board-task-object" | "F7-graph-object-detail"
-  | "F8-conversation" | "F9-embedded-workbench" | "F10-settings-admission";
+  | "F8-conversation" | "F10-settings-admission";
 export type SupportState = "pending" | "skeleton" | "read" | "write-preview" | "complete" | "default-next" | "retired-legacy";
 export type MigrationDisposition = "migrate" | "provider" | "redirect" | "retire" | "unknown";
 
@@ -26,9 +26,7 @@ const surfaces = [
   ["agent.runtime", "F5-dense-operations", ["v", "agent_view"]],
   ["agent.connections", "F5-dense-operations", ["v", "agent_view", "agent"]],
   ["agent.knowledge", "F5-dense-operations", ["v", "agent_view", "agent", "run", "binding"]],
-  ["agent.automation.projects", "F5-dense-operations", ["v", "agent_view", "automation_view", "project"]],
-  ["agent.automation.schedules", "F3-index-reader", ["v", "agent_view", "automation_view", "job"]],
-  ["agent.execution", "F9-embedded-workbench", ["v", "agent_view", "session", "project", "task", "origin", "lane", "entry"]],
+  ["agent.automation.schedules", "F3-index-reader", ["v", "agent_view", "job"]],
   ["space.projects.index", "F3-list-object", ["v", "kind", "tag", "dim", "group", "q", "obj"]],
   ["space.project.overview", "F2-object-workspace", ["v", "kind", "obj", "ptab"]],
   ["space.project.intent-extension", "F4-hierarchy-browser", ["v", "kind", "obj", "extension", "intent"]],
@@ -52,7 +50,7 @@ const surfaces = [
  * these lists later without touching routing.
  */
 const MOBILE_SURFACES: ReadonlySet<string> = new Set([
-  "today.attention", "chat.conversation", "agent.runtime", "agent.execution",
+  "today.attention", "chat.conversation", "agent.runtime",
 ]);
 
 const supportBySurface: Readonly<Record<string, SupportState>> = Object.fromEntries(
@@ -64,7 +62,7 @@ export const SURFACE_MANIFEST: readonly SurfaceDefinition[] = surfaces.map(([id,
   floorplan,
   routeParams,
   platforms: MOBILE_SURFACES.has(id) ? ["desktop", "web", "mobile"] : ["desktop", "web"],
-  migration: id === "agent.execution" ? "provider" : "migrate",
+  migration: "migrate",
   support: supportBySurface[id] ?? "pending",
 }));
 
@@ -76,7 +74,6 @@ export function surfaceSupportsPlatform(id: string, platform: SurfacePlatform): 
 export interface ContextSegment { readonly key: string; readonly value: string; }
 export interface DetailIntent { readonly kind: RouteParam; readonly value: string; }
 export interface RestorationPolicy { readonly direct: true; readonly refresh: true; readonly history: true; }
-export interface PlatformCapabilities { readonly embeddedWorkbench?: boolean; }
 export interface SurfaceResolution {
   readonly surfaceId: string;
   readonly floorplan: FloorplanId;
@@ -84,7 +81,7 @@ export interface SurfaceResolution {
   readonly slots: readonly string[];
   readonly detail?: DetailIntent;
   readonly restoration: RestorationPolicy;
-  readonly support: SupportState | "unavailable";
+  readonly support: SupportState;
   readonly route: RouteSnapshot;
 }
 
@@ -95,8 +92,7 @@ function surfaceId(route: RouteSnapshot): string {
   if (p.v === "agent") {
     if (p.agent_view === "connections") return "agent.connections";
     if (p.agent_view === "knowledge") return "agent.knowledge";
-    if (p.agent_view === "automation") return p.automation_view === "schedules" ? "agent.automation.schedules" : "agent.automation.projects";
-    if (p.agent_view === "execution") return "agent.execution";
+    if (p.agent_view === "automation") return "agent.automation.schedules";
     return "agent.runtime";
   }
   if (p.v === "onboarding") {
@@ -135,21 +131,20 @@ const slotsByFloorplan: Record<FloorplanId, readonly string[]> = {
   "F6-board-task-object": ["board", "task", "execution"],
   "F7-graph-object-detail": ["graph", "object", "detail"],
   "F8-conversation": ["sessions", "conversation", "composer", "context"],
-  "F9-embedded-workbench": ["context", "provider", "fallback"],
   "F10-settings-admission": ["settings", "admission", "receipt"],
 };
 
-export function resolveSurface(input: string | URL, capabilities: PlatformCapabilities = {}): SurfaceResolution {
+export function resolveSurface(input: string | URL): SurfaceResolution {
   const route = canonicalizeRoute(input).snapshot;
   const id = surfaceId(route);
   const definition = SURFACE_MANIFEST.find((surface) => surface.id === id);
   if (!definition) throw new Error(`Surface manifest is missing ${id}`);
-  const context = (["v", "agent_view", "automation_view", "kind", "obj", "ptab", "team_area", "team_node", "team_view", "system", "knowledge"] as const)
+  const context = (["v", "agent_view", "kind", "obj", "ptab", "team_area", "team_node", "team_view", "system", "knowledge"] as const)
     .flatMap((key) => route.params[key] ? [{ key, value: route.params[key] }] : []);
   const detailKey = (["session", "agent", "run", "binding", "project", "job", "task", "intent", "doc", "promotion", "desk_path", "role_ref", "runtime_resource", "capability", "team_item", "obj"] as const)
     .find((key) => route.params[key]);
   const detail = detailKey ? { kind: detailKey, value: route.params[detailKey]! } : undefined;
-  const support = id === "agent.execution" && capabilities.embeddedWorkbench === false ? "unavailable" : definition.support;
+  const support = definition.support;
   return {
     surfaceId: id,
     floorplan: definition.floorplan,

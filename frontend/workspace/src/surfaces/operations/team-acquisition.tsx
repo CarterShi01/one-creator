@@ -144,7 +144,7 @@ function ConstructionList({ rows, pending, onOpen }: { readonly rows: readonly A
   return <section className="oc-acq-queues" aria-label="能力建设列表">{[["waiting", "需要你处理"], ["active", "进行中"], ["done", "已结束"]].map(([key, label]) => <div key={key}><header><h3>{label}</h3><b>{grouped[key as keyof typeof grouped].length}</b></header>{grouped[key as keyof typeof grouped].map((task) => <button type="button" key={task.task_id} onClick={() => onOpen(task.task_id)}><strong>{task.title}</strong><span>{currentStageLabel(task.stage)} · {task.pending_action}</span></button>)}{!pending && !grouped[key as keyof typeof grouped].length ? <p>当前没有记录</p> : null}</div>)}</section>;
 }
 
-export function AcquisitionWorkbench({ page, taskId, onNavigate }: { readonly page: SpacePage; readonly taskId: string; readonly onNavigate: (href: string) => void }) {
+export function AcquisitionDesk({ page, taskId, onNavigate }: { readonly page: SpacePage; readonly taskId: string; readonly onNavigate: (href: string) => void }) {
   const client = useQueryClient();
   const sourceQuery = useQuery({ queryKey: acquisitionKeys.sources, queryFn: ({ signal }) => acquisitionApi.sources(signal) });
   const tasks = useQuery({ queryKey: acquisitionKeys.list, queryFn: ({ signal }) => acquisitionApi.list(signal) });

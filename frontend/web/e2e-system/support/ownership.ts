@@ -1,7 +1,7 @@
 import { appendFileSync } from "node:fs";
 
 export type OwnedResource = {
-  readonly kind: "task" | "runtime-session";
+  readonly kind: "task";
   readonly ref: string;
   readonly project?: string;
   readonly task_id?: string;

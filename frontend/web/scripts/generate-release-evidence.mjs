@@ -83,7 +83,7 @@ const performance = {
   totals,
   largest_chunk: bundleRows[0],
   over_budget_chunks: bundleRows.filter((row) => row.bytes > 500_000),
-  route_isolation: { cytoscape: "loaded only by Team panorama", omnigent: "independent iframe origin; no provider SDK in bundle" },
+  route_isolation: { cytoscape: "loaded only by Team panorama" },
   files: bundleRows,
 };
 if (performance.over_budget_chunks.length || totals.gzip_bytes > performance.budgets.total_js_css_gzip_bytes) {

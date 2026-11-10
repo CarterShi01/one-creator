@@ -23,7 +23,6 @@ export interface InstanceAddress {
   readonly public_host: string | null;
   readonly address_kind: "ip" | "domain" | null;
   readonly origin: string | null;
-  readonly workbench_origin: string | null;
   /** An address change that was accepted and is about to be applied. */
   readonly pending_host: string | null;
   readonly certificate: InstanceCertificate | null;

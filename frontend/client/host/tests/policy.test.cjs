@@ -35,7 +35,7 @@ test("closed action set and explicit mutation consent", () => {
   assert.throws(() => request({ action: "status", input: { command: "anything" } }));
   assert.throws(() => request({ action: "status", stateRoot: "other-user" }));
   assert.throws(() => request({ action: "status", input: { payload: "x".repeat(40000) } }));
-  for (const action of ["join", "disconnect", "connect-agent", "enable-execution", "disable-execution"]) {
+  for (const action of ["join", "disconnect", "connect-agent"]) {
     assert.throws(() => request({ action, input: { confirmed: true } }));
   }
   assert.equal(request({ action: "connect-view", input: { endpoint: "https://oc.example", confirmed: true } }).action, "connect-view");

@@ -7,7 +7,6 @@ export async function mockProbeApi(page: Page) {
     body: JSON.stringify({
       schema: "oc.server-info/1", product_version: "ui-contract", api_contract: 1,
       official_origin: "https://contextoctopus.example", public_origin: null,
-      workbench: { url: "https://runtime.example.test/", sso_enabled: false },
     }),
   }));
   await page.route("**/health/live", (route) => route.fulfill({
@@ -24,7 +23,7 @@ export async function mockProbeApi(page: Page) {
         kind: "founder",
         id: "e2e",
         identity: { email: "builder@example.com", display_name: "Private Builder" },
-        permissions: ["automation.manage", "schedule.manage", "team.govern", "team.optimize", "information.manage", "architecture.use", "runtime.infrastructure", "runtime.workbench"],
+        permissions: ["automation.manage", "team.govern", "team.optimize", "information.manage", "architecture.use", "runtime.infrastructure"],
       },
     }),
   }));
@@ -76,7 +75,7 @@ export const m5SpacePageFixture = {
       drafts: [{ draft_id: "draft-m8", kind: "team_resource", status: "candidate", source: "evolution-run", created_at: "2026-09-04T13:00:00+08:00", created_by: "founder", title: "收紧 source-grounding 边界", reason: "跨来源读取缺少拒绝态证据。", effect: "加入 fail-closed 评测。", targets: [{ object_ref: "team-resource:source-grounding" }] }],
       health: [{ kind: "orphan", name: "unused-tool", detail: "声明存在但没有 Role 消费。", severity: "high" }, { kind: "thin_role", name: "operator", detail: "只有两项能力绑定。", severity: "info" }],
       ops: {
-        providers: [{ name: "external-evolution", kind: "resident", status: "ready", capabilities: ["skill.optimize"], authority_ceiling: "proposal-only", scheduler: "prefect", scheduler_available: true, adopt_exposed: false }],
+        providers: [{ name: "external-evolution", kind: "resident", status: "ready", capabilities: ["skill.optimize"], authority_ceiling: "proposal-only", scheduler: "provider-cron", scheduler_available: true, adopt_exposed: false }],
         runs: [{ run_id: "run-m8", provider: "external-evolution", operation: "evolve", skill: "source-grounding", taskset_id: "taskset-m8", routine_id: null, status: "candidate", accepted: false, gate_action: "review", baseline: 0.72, candidate: 0.88, n_tasks: 8, n_sessions: 4, started_at: "2026-09-04T12:00:00+08:00", ended_at: "2026-09-04T12:30:00+08:00", requested_by: "founder", has_proposal: true, draft_id: "draft-m8" }],
         routines: [{ routine_id: "routine-m8", name: "每日能力检查", operation: "evolve", provider: "external-evolution", skill: "source-grounding", taskset_id: "taskset-m8", backend: "codex", max_tasks: 8, edit_budget: 2, schedule: { kind: "daily", hour: 9, minute: 30 }, authority_ceiling: "proposal-only", status: "active", created_by: "founder", created_at: "2026-09-01T10:00:00+08:00" }],
         tasksets: [{ taskset_id: "taskset-m8", skill: "source-grounding", reviewed: true, reviewed_by: "founder", reviewed_at: "2026-09-03T10:00:00+08:00", note: "8 条 fail-closed 评测", n_sessions: 4, task_count: 8 }],
@@ -229,17 +228,7 @@ export async function mockM5Api(page: Page) {
     context_ref: "project://algorithm_practice/work/tasks/305/context", dag: { root_id: "305", root_ids: ["305"], role: "root", size: 3 },
     execution: { mode: "manual", hand: "claude-code" }, revision: "rev-305",
   }) }));
-  await page.route("**/v1/work/task-execution?*", (route) => route.fulfill({ contentType: "application/json", body: JSON.stringify({
-    schema_version: "oc.task-execution/2", observed_at: "2026-09-01T20:11:00+08:00", partial: false,
-    task: { id: "305", ref: "task://algorithm/305", project: "algorithm_practice", board: "algorithm", title: "DP 状态定义复盘",
-      description: "对最近三道题记录四段耗时。", status: "blocked", assignee: "researcher", dependencies: ["304"], context_ref: "project://algorithm_practice/work/tasks/305/context", dag: { root_id: "305", root_ids: ["305"], role: "root", size: 3 },
-      execution: { mode: "manual", hand: "claude-code" }, revision: "rev-305" },
-    bindings: [{ binding: { schema_version: "oc.task-session-binding/1", binding_id: "tsb_bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb", project: "algorithm_practice", task_id: "305", provider_session_ref: "session-m9", provider_agent_ref: "agent://founder", origin: "manual_created", runner_ref: "runner-main", runner_revision: 4, revision: 2, created_at: "2026-09-04T14:00:00+08:00", released_at: null }, session: { ref: "session-m9", title: "DP 状态定义现场", status: "running", agent_ref: "agent://founder", host_ref: "host://core", runner_online: true, host_online: true, pending_elicitations: 0 }, usage: { input_tokens: 1200, output_tokens: 500, total_tokens: 1700, total_cost_usd: null } }], attempts: [{ attempt_id: "pat_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", prefect_flow_run_ref: "prefect:1", task_revision: "rev-305",
-      task_session_binding_id: "tsb_bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb", runner_ref: "runner-main", runner_revision: 4, resolved_hand: "claude-code", resolved_machine_ref: "machine://core",
-      resolved_agent_ref: "agent://founder", resolved_host_ref: "host://core", control_mode: "automation_control", control_revision: 1,
-      outcome: "active", outcome_reason: null, completed_at: null }],
-    resources: { availability: "available", agents: [{ ref: "agent://founder", name: "Founder Agent", harness: "claude-code" }], hosts: [] },
-  }) }));
+  await mockLeaseApi(page);
   await page.route("**/v1/work/context?*", (route) => route.fulfill({ contentType: "application/json", body: JSON.stringify({
     schema_version: "oc.task-context-view/2", task_ref: "kanban://algorithm_practice/_work/305",
     root_task_id: "305", scope: "task", trust: "working", context_ref: "project://algorithm_practice/work/tasks/305/context",
@@ -258,7 +247,6 @@ export async function mockM5Api(page: Page) {
         ref: "project://algorithm_practice/work/tasks/305/context/acceptance.md", content: "", bytes: 0, etag: null, truncated: false },
     ],
   }) }));
-  await page.route("**/v1/hands/task-session-candidates?*", (route) => route.fulfill({ contentType: "application/json", body: JSON.stringify({ sessions: [] }) }));
 }
 
 const m8RoleMapFixtureSource = {
@@ -381,85 +369,133 @@ export async function mockM8OperationsApi(page: Page) {
   });
 }
 
-export const m9RuntimeCenterFixture = {
-  schema_version: "oc.runtime-center/3",
-  observed_at: "2026-09-04T14:00:00+08:00",
-  partial: false,
-  summary: { automation_worker: "online", prefect: "connected", automation_projects: 1, confirmed_workspaces: 1, available_runners: 1, total_runners: 1, online_hosts: 1, running_sessions: 1, waiting_human: 1, failed: 0 },
-  worker: { availability: "available", observed_at: "2026-09-04T14:00:00+08:00", deployments: [{ name: "automation-scan", availability: "ready", paused: false }], last_scan: { state: "completed", started_at: "2026-09-04T13:59:00+08:00" } },
-  sources: { omnigent: { availability: "available", observed_at: "2026-09-04T14:00:00+08:00" }, prefect: { availability: "available", observed_at: "2026-09-04T14:00:00+08:00" }, team: { availability: "available", observed_at: "2026-09-04T14:00:00+08:00" } },
-  projects: [{ project: "algorithm_practice", session_ready: true, enabled: true, max_concurrency: 1, default_runner_ref: "runner-main", revision: 4, workspace: { project: "algorithm_practice", machine_ref: "machine://core", workspace_ref: "workspace://fixture", workspace: "/srv/projects/algorithm_practice", root_fingerprint: "a".repeat(64), verification: "confirmed", lifecycle_state: "active", revision: 3 } }],
-  runners: [{ runner_ref: "runner-main", name: "Primary Runner", machine_ref: "machine://core", hand: "claude-code", profile: null, agent_ref: "agent://founder", status: "enabled", availability: "ready", availability_reasons: [], max_concurrency: 2, active_count: 1, resolved_host_ref: "host://core", resolved_agent_harness: "claude-code", revision: 4 }],
-  team: { profiles: [{ name: "operator", hand: "claude-code", project: "one-creator", description: "维护运行链路" }], hands: [{ name: "claude-code", display: "Claude Code", harnesses: ["claude-code"] }] },
-  resources: { agents: [{ ref: "agent://founder", name: "Founder Agent", harness: "claude-code", registered: true, routable: true, active: true }], hosts: [{ ref: "host://core", name: "Core Host", status: "online", online: true, active_sessions: 1, waiting_human: 1 }], harnesses: [{ ref: "harness://claude-code", label: "Claude Code", auth: "account" }] },
-  sessions: [{ ref: "session-m9", title: "DP 状态定义现场", status: "running", category: "running", agent_ref: "agent://founder", agent_name: "Claude Code", harness: "claude-code", host_ref: "host://core", machine_ref: "machine://singapore-2", machine_name: "Singapore 2", workspace_ref: "workspace://algorithm-practice", workspace_name: "algorithm_practice", runner_online: true, host_online: true, pending_elicitations: 0, updated_at: 1_788_500_000, context: { kind: "task", project: "algorithm_practice", task_id: "305", origin: "manual_created" }, binding: { binding_id: "tsb_bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb", project: "algorithm_practice", task_id: "305", origin: "manual_created", runner_ref: "runner-main" }, attempt: { attempt_id: "pat_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", prefect_flow_run_ref: "prefect:1", runner_ref: "runner-main", resolved_hand: "claude-code", resolved_machine_ref: "machine://core" } }, { ref: "session-waiting", title: "等待范围确认", status: "waiting", category: "waiting_human", agent_ref: "agent://pi", agent_name: "pi-native-ui", harness: "pi", host_ref: "host://beijing", machine_ref: "machine://beijing-public-host", machine_name: "Beijing", workspace_ref: null, workspace_name: null, runner_online: true, host_online: true, pending_elicitations: 1, updated_at: 1_788_499_000, context: { kind: "temporary", project: null, task_id: null, origin: "manual" }, binding: null, attempt: null }],
+export const m9LeaseFixture = {
+  lease_id: "lease-305", project: "algorithm_practice", task_id: "305", attempt_no: 2, state: "waiting_human",
+  expires_at: "2026-09-04T14:15:00+08:00",
+  holder: { agent: "claude", label: "Claude Code · Singapore 2", key: "agent-claude-studio" },
+  control: { desired: "wait", note: "", pause_reason: "", revision: 1 }, control_delivered: true,
+  question: { id: "q-305", text: "先复盘哪一道题？", options: ["最长递增子序列", "编辑距离"], asked_at: "2026-09-04T13:58:00+08:00" },
+  answer: null,
+  last_progress: { summary: "已整理三道题的四段耗时", at: "2026-09-04T13:55:00+08:00", percent: 40 },
+  close: null, created_at: "2026-09-04T13:30:00+08:00", updated_at: "2026-09-04T13:58:00+08:00",
 };
 
-export const m9RuntimeOnboardingFixture = {
-  schema_version: "oc.runtime-onboarding/1",
-  inventory_scope: "oc_configured_provider",
-  availability: "available",
-  observed_at: "2026-09-05T07:45:00Z",
-  owner_ref: "principal://e2e",
-  hosts: [
-    { ref: "host://core", name: "Singapore 2", online: true, status: "online", observed_at: "2026-09-05T07:45:00Z", machine_ref: "machine://singapore-2", checks: [{ harness: "claude-code", state: "ready", usable: true }, { harness: "codex", state: "needs-auth", usable: false }] },
-    { ref: "host://beijing", name: "Beijing", online: true, status: "online", observed_at: "2026-09-05T07:45:00Z", machine_ref: "machine://beijing-public-host", checks: [{ harness: "pi", state: "ready", usable: true }] },
-  ],
-  machines: [
-    { machine_ref: "machine://singapore-2", label: "Singapore 2", last_seen: "2026-09-05T07:45:00Z", resident_state: "enabled", host_ref: "host://core", online: true, enable_prompt: null, enable_command: null },
-    { machine_ref: "machine://beijing-public-host", label: "Beijing", last_seen: "2026-09-05T07:45:00Z", resident_state: "enabled", host_ref: "host://beijing", online: true, enable_prompt: null, enable_command: null },
-    { machine_ref: "machine://new-studio", label: "New Studio", last_seen: null, resident_state: "not-enabled", host_ref: null, online: null, enable_prompt: "请为 New Studio 启用 OC 常驻执行", enable_command: "oc runtime connect --machine machine://new-studio" },
-  ],
-  setup: { bootstrap_command: "curl -fsSL https://oc.example.test/oc | bash", windows_claude_command: null, connect_command: "oc connect --server https://runtime.example.test", provider_url: "https://runtime.example.test", managed_agent_launchers: [] },
-} as const;
+const m9EarlierLease = {
+  ...m9LeaseFixture, lease_id: "lease-305-1", attempt_no: 1, state: "expired", question: null,
+  control: { desired: "stop", note: "", pause_reason: "", revision: 0 }, last_progress: null,
+  close: { reason: "expired", detail: "租约到期未续", at: "2026-09-04T12:00:00+08:00" },
+  created_at: "2026-09-04T11:00:00+08:00", updated_at: "2026-09-04T12:00:00+08:00",
+};
 
-export const m9AgentCenterFixture = {
-  schema_version: "oc.agent-center/1",
-  observed_at: m9RuntimeCenterFixture.observed_at,
-  runtime: m9RuntimeCenterFixture,
-  connections: m9RuntimeOnboardingFixture,
-} as const;
+/** `GET /v1/work/lease` for Task 305 (a held Task waiting on a question); every other Task is unheld. */
+export async function mockLeaseApi(page: Page, initial: Record<string, unknown> | null = m9LeaseFixture) {
+  let lease: Record<string, unknown> | null = initial ? structuredClone(initial) : null;
+  const timeline = [
+    { event_id: "ev-1", lease_id: "lease-305", kind: "claimed", actor: "agent-claude-studio", summary: "领取 Task #305", detail: {}, created_at: "2026-09-04T13:30:00+08:00" },
+    { event_id: "ev-2", lease_id: "lease-305", kind: "progress", actor: "agent-claude-studio", summary: "已整理三道题的四段耗时", detail: {}, created_at: "2026-09-04T13:55:00+08:00" },
+    { event_id: "ev-3", lease_id: "lease-305", kind: "asked", actor: "agent-claude-studio", summary: "先复盘哪一道题？", detail: {}, created_at: "2026-09-04T13:58:00+08:00" },
+  ];
+  await page.route((url) => url.pathname === "/v1/work/lease", (route) => {
+    const params = new URL(route.request().url()).searchParams;
+    const taskId = params.get("task_id") ?? "";
+    const held = taskId === "305" ? lease : null;
+    const open = held && ["active", "waiting_human"].includes(String(held.state));
+    return route.fulfill({ json: {
+      project: params.get("project"), task_id: taskId, task_status: open ? "running" : "blocked",
+      lease: open ? held : null,
+      attempts: taskId === "305" ? [...(held ? [held] : []), m9EarlierLease] : [],
+      timeline: taskId === "305" ? timeline : [], observed_at: "2026-09-04T14:00:00+08:00",
+    } });
+  });
+  await page.route("**/v1/work/lease/control", (route) => {
+    const body = route.request().postDataJSON() as { action: string; note?: string };
+    if (!lease) return route.fulfill({ status: 404, json: { detail: "this Task has no live lease" } });
+    const control = lease.control as Record<string, unknown>;
+    const revision = Number(control.revision) + 1;
+    if (body.action === "stop") lease = { ...lease, state: "revoked", close: { reason: "revoked", detail: body.note ?? "Stopped by a person", at: "2026-09-04T14:01:00+08:00" } };
+    else if (body.action === "pause") lease = { ...lease, control: { ...control, desired: "pause", pause_reason: body.note ?? "", revision }, control_delivered: false };
+    else if (body.action === "resume") lease = { ...lease, control: { ...control, desired: "continue", pause_reason: "", revision }, control_delivered: false };
+    else lease = { ...lease, control: { ...control, note: body.note ?? "", revision }, control_delivered: false };
+    timeline.push({ event_id: `ev-${timeline.length + 1}`, lease_id: "lease-305", kind: body.action === "stop" ? "revoked" : "control", actor: "e2e", summary: body.note || body.action, detail: {}, created_at: "2026-09-04T14:01:00+08:00" });
+    return route.fulfill({ json: { ok: true, lease } });
+  });
+  await page.route("**/v1/work/lease/answer", (route) => {
+    const body = route.request().postDataJSON() as { answer: string; question_id?: string };
+    if (!lease || lease.state !== "waiting_human") return route.fulfill({ status: 404, json: { detail: "this Task has no open question" } });
+    lease = { ...lease, state: "active", question: null, control: { ...(lease.control as Record<string, unknown>), desired: "continue" },
+      answer: { question_id: body.question_id ?? "q-305", text: body.answer, answered_by: "e2e", answered_at: "2026-09-04T14:01:00+08:00", delivered: false } };
+    timeline.push({ event_id: `ev-${timeline.length + 1}`, lease_id: "lease-305", kind: "answered", actor: "e2e", summary: body.answer, detail: {}, created_at: "2026-09-04T14:01:00+08:00" });
+    return route.fulfill({ json: { ok: true, lease } });
+  });
+}
+
+export const m9DispatchFixture = {
+  paused: false,
+  control: { scope: "tenant", paused: false, revision: 1, note: null, updated_by: null, updated_at: null },
+  projects: [
+    { project: "algorithm_practice", paused: false, accepting: true, waiting: 2, oldest_waiting_task: "kanban://algorithm_practice/_work/306" },
+    { project: "focus", paused: true, accepting: false, waiting: 1, oldest_waiting_task: "kanban://focus/_work/12" },
+  ],
+  held: [m9LeaseFixture],
+  agents: [
+    { agent_key: "agent-claude-studio", agent: "claude", label: "Claude Code · Singapore 2", wake_detail: "这台机器上的定时任务每 3 小时查看一次 OC。",
+      projects: ["algorithm_practice"], state: "periodic", wake_level: "heartbeat", heartbeat_minutes: 180,
+      last_seen_at: "2026-09-04T13:40:00+08:00", idle_seconds: 1200, last_wake_latency_seconds: 5400, probe_pending: false },
+    { agent_key: "agent-codex-laptop", agent: "codex", label: "Codex", wake_detail: "",
+      projects: [], state: "needs_reminder", wake_level: "human", heartbeat_minutes: null,
+      last_seen_at: null, idle_seconds: null, last_wake_latency_seconds: null, probe_pending: false },
+  ],
+  settings: { lease_seconds: 900, report_every_seconds: 300, unclaimed_after_seconds: 3600 },
+  observed_at: "2026-09-04T14:00:00+08:00",
+};
+
+/** `GET /v1/work/dispatch` with its pause and ping commands; a global pause is allowed unless `ownerOnly`. */
+export async function mockDispatchApi(page: Page, dispatch: typeof m9DispatchFixture = m9DispatchFixture, options: { readonly ownerOnly?: boolean } = {}) {
+  let state = structuredClone(dispatch) as typeof m9DispatchFixture;
+  await page.route((url) => url.pathname === "/v1/work/dispatch", (route) => route.fulfill({ json: state }));
+  await page.route("**/v1/work/dispatch/pause", (route) => {
+    const body = route.request().postDataJSON() as { paused: boolean; project?: string };
+    if (!body.project && options.ownerOnly) return route.fulfill({ status: 403, json: { detail: "only an owner may pause dispatch everywhere" } });
+    if (body.project) state = { ...state, projects: state.projects.map((row) => row.project === body.project ? { ...row, paused: body.paused, accepting: !body.paused && !state.paused } : row) };
+    else state = { ...state, paused: body.paused, control: { ...state.control, paused: body.paused, revision: state.control.revision + 1 } };
+    return route.fulfill({ json: { ok: true, control: { ...state.control, scope: body.project ? `project:${body.project}` : "tenant", paused: body.paused } } });
+  });
+  await page.route("**/v1/work/agents/ping", (route) => {
+    const body = route.request().postDataJSON() as { agent_key: string };
+    const agent = state.agents.find((row) => row.agent_key === body.agent_key);
+    if (!agent) return route.fulfill({ status: 404, json: { detail: "unknown agent" } });
+    const pinged = { ...agent, probe_pending: true, state: "needs_reminder" as const, last_wake_latency_seconds: null };
+    state = { ...state, agents: state.agents.map((row) => row.agent_key === body.agent_key ? pinged : row) };
+    return route.fulfill({ json: { ok: true, agent: pinged } });
+  });
+}
 
 const m9KnowledgeRun = {
   schema_version: "oc.reconciliation-view/1", run_ref: `rrun_${"1".repeat(32)}`,
   owner_ref: "principal://e2e", binding_ref: null, idempotency_key: "fixture-request",
-  selector: { kind: "session", session_ref: "session-m9" },
+  selector: { kind: "upload" },
   scope: { coverage: "uncovered", max_sessions: 20, max_items_per_session: 100, kinds: ["human", "assistant"] },
   target_policy: { project_ref: "project://algorithm_practice", team_candidate: null, schedule_candidate: null },
   state: "awaiting_review", revision: 2,
-  source_summary: [{ source_ref: "session://omnigent/session-m9", title: "DP 状态定义现场", candidate_items: 2 }],
-  candidate_coverage: { "session://omnigent/session-m9": ["evidence-1", "evidence-2"] },
+  source_summary: [{ source_ref: "upload://fixture-conversation", title: "DP 复盘会话", candidate_items: 2 }],
+  candidate_coverage: { "upload://fixture-conversation": ["evidence-1", "evidence-2"] },
   plan_digest: "a".repeat(64), allowed_decisions: ["approve_exact", "dismiss", "request_changes", "abort"], receipts: [],
   created_at: "2026-11-05T08:00:00Z", updated_at: "2026-11-05T08:00:01Z",
   plan: { schema_version: "oc.reconcile-plan/1", plan_ref: `rplan_${"2".repeat(32)}`,
     run_ref: `rrun_${"1".repeat(32)}`, plan_digest: "a".repeat(64), created_at: "2026-11-05T08:00:01Z",
-    candidate_coverage: { "session://omnigent/session-m9": ["evidence-1", "evidence-2"] },
+    candidate_coverage: { "upload://fixture-conversation": ["evidence-1", "evidence-2"] },
     operations: [{ operation_id: `rop_${"3".repeat(32)}`, owner: "project", action: "write_project_context",
       target_ref: `project://algorithm_practice/context/resources/agent-context/rrun_${"1".repeat(32)}.md`,
       payload: {}, evidence_refs: ["evidence-1", "evidence-2"], reason: "沉淀明确选择的 Agent 上下文" }] },
 } as const;
 
 export const m9AgentKnowledgeFixture = {
-  schema_version: "oc.agent-knowledge/1", observed_at: "2026-11-05T08:00:00Z", availability: "available",
-  agents: [{ provider: "omnigent", ref: "agent://founder", name: "Founder Agent" }],
-  sources: [{ source_ref: "session://omnigent/session-m9", session_ref: "session-m9",
-    agent_ref: "agent://founder", agent_name: "Founder Agent", title: "DP 状态定义现场", status: "idle",
-    updated_at: 1788500000, observed_at: "2026-11-05T08:00:00Z", coverage: null }],
+  schema_version: "oc.agent-knowledge/1", observed_at: "2026-11-05T08:00:00Z", availability: "upload-only",
+  agents: [], sources: [],
   projects: [{ slug: "algorithm_practice", title: "algorithm_practice" }], bindings: [], runs: [],
 } as const;
 
-/** Agent Center is composed in the browser from `/v1/runtime-center` and `/v1/hands/onboarding`. */
-export async function mockAgentCenter(page: Page, center: { runtime: unknown; connections: unknown } = m9AgentCenterFixture) {
-  const { setup, machines: _machines, ...observation } = center.connections as Row & { setup?: Row; machines?: unknown };
-  await page.route("**/v1/runtime-center?*", (route) => route.fulfill({ contentType: "application/json", body: JSON.stringify(center.runtime) }));
-  await page.route("**/v1/hands/onboarding", (route) => route.fulfill({ contentType: "application/json", body: JSON.stringify(observation) }));
-  const launchers = setup?.managed_agent_launchers;
-  if (Array.isArray(launchers) && launchers.length) {
-    await page.route("**/v1/hands/agent-adapters", (route) => route.fulfill({ contentType: "application/json", body: JSON.stringify({ adapters: launchers }) }));
-  }
-}
-
-export async function mockM9WorkbenchApi(page: Page) {
+export async function mockM9AgentApi(page: Page) {
   let knowledgeRun: Record<string, unknown> | null = null;
   await page.route("**/v1/reconciliation/overview?*", (route) => route.fulfill({ contentType: "application/json", body: JSON.stringify({
     ...m9AgentKnowledgeFixture, runs: knowledgeRun ? [knowledgeRun] : [],
@@ -476,36 +512,7 @@ export async function mockM9WorkbenchApi(page: Page) {
     }
     return route.fulfill({ contentType: "application/json", body: JSON.stringify(knowledgeRun) });
   });
-  await mockAgentCenter(page);
-  await page.route("**/v1/automation/project/readiness?*", (route) => {
-    const project = new URL(route.request().url()).searchParams.get("project") ?? "";
-    const policy = m9RuntimeCenterFixture.projects.find((row) => row.project === project)
-      ?? { project, session_ready: false, enabled: false, max_concurrency: 1, default_runner_ref: null, revision: 0, workspace: null };
-    const runner = m9RuntimeCenterFixture.runners.find((row) => row.runner_ref === policy.default_runner_ref) ?? null;
-    return route.fulfill({ contentType: "application/json", body: JSON.stringify({
-      schema_version: "oc.project-automation-readiness/1", observed_at: m9RuntimeCenterFixture.observed_at,
-      project, policy, runner, ready: Boolean(policy.enabled && runner?.availability === "ready"),
-    }) });
-  });
-  await page.route("**/v1/workspaces?*", (route) => route.fulfill({ contentType: "application/json", body: JSON.stringify({
-    count: 2, next_cursor: null, workspaces: [{ workspace_ref: "workspace://fixture", machine_ref: "machine://core",
-      workspace: "/srv/projects/algorithm_practice", project: "algorithm_practice", verification: "bound", lifecycle_state: "active", availability: "available", eligible: true,
-      observed_by: "oc-agent", revision: 1, first_seen_at: "2026-09-04T13:00:00+08:00", last_seen_at: "2026-09-04T14:00:00+08:00" },
-    { workspace_ref: "workspace://fixture-alt", machine_ref: "machine://beijing",
-      workspace: "/home/deploy/algorithm_practice", project: "algorithm_practice", verification: "bound", lifecycle_state: "active", availability: "available", eligible: true,
-      observed_by: "oc-agent", revision: 1, first_seen_at: "2026-09-04T13:00:00+08:00", last_seen_at: "2026-09-04T14:00:00+08:00" }],
-  }) }));
-  await page.route("**/v1/runtime-session/start", (route) => route.fulfill({ status: 201, contentType: "application/json", body: JSON.stringify({
-    schema_version: "oc.project-session-start/1", deduped: false,
-    session: { ref: "project-session-new", title: null, status: "idle" },
-    context: { kind: "project", project: "algorithm_practice", task_id: null,
-      workspace_ref: "workspace://fixture", machine_ref: "machine://core", agent_ref: "agent://founder" },
-  }) }));
-  await page.route("**/v1/runtime-session/archive", (route) => route.fulfill({ contentType: "application/json", body: JSON.stringify({ ok: true, audit: { receipt_id: "m9-session-archive" } }) }));
-  await page.route("**/v1/automation/{runners/update,runner/probe?*}", (route) => route.fulfill({ contentType: "application/json", body: JSON.stringify({ ok: true, audit: { receipt_id: "m9-runner-write" } }) }));
-  await page.route("**/v1/automation/runners", (route) => route.fulfill({ status: 201, contentType: "application/json", body: JSON.stringify({ ok: true, audit: { receipt_id: "m9-runner-create" } }) }));
-  await page.route("**/v1/automation/project", (route) => route.fulfill({ contentType: "application/json", body: JSON.stringify({ ok: true, audit: { receipt_id: "m9-automation-write" } }) }));
-  await page.route("https://runtime.example.test/**", (route) => route.fulfill({ contentType: "text/html", body: "<!doctype html><html><head><meta charset=\"utf-8\"></head><body><main><h1>Omnigent Provider Fixture</h1><nav>Terminal · Files · Transcript · Diff</nav><button>Download artifact</button></main></body></html>" }));
+  await mockDispatchApi(page);
 }
 
 export async function mockM6TodayApi(page: Page) {
@@ -584,15 +591,10 @@ export async function mockM6KnowledgeSystemApi(page: Page) {
   ];
   await page.route("**/v1/account/access", (route) => route.fulfill({ json: {
     ok: true, tenant_id: "oc", principal_id: "e2e", tenant_role: "owner",
-    capabilities: ["account.manage", "automation.manage", "runtime.workbench"],
+    capabilities: ["account.manage", "automation.manage"],
     access_revision: 1, permission_revision: 1,
     memberships: [{ scope_kind: "tenant", scope_ref: "tenant://oc", role: "owner", revision: 1 }],
   } }));
-  await page.route("**/v1/hands/agent-adapters", (route) => route.fulfill({ json: { adapters: [
-    { agent: "pi", label: "Pi", command: "oc agent pi", resume_command: "oc agent pi --resume" },
-    { agent: "codex", label: "Codex", command: "oc agent codex", resume_command: "oc agent codex --resume" },
-    { agent: "claude", label: "Claude", command: "oc agent claude", resume_command: "oc agent claude --resume" },
-  ] } }));
   await page.route("**/v1/account/hands", async (route) => {
     if (route.request().method() === "POST") {
       const body = route.request().postDataJSON() as { label: string; engine: string };
@@ -610,7 +612,7 @@ export async function mockM6KnowledgeSystemApi(page: Page) {
   // The contract fixture is not run by the installed runtime, so it has no access address to manage.
   await page.route("**/v1/system/address", (route) => route.fulfill({ contentType: "application/json", body: JSON.stringify({
     schema: "oc.instance-address/1", managed: false, placement: null, public_host: null, address_kind: null, origin: null,
-    workbench_origin: null, pending_host: null, certificate: null, last_change: null, can_change: false,
+    pending_host: null, certificate: null, last_change: null, can_change: false,
   }) }));
   await page.route("**/v1/system/external-tools", (route) => route.fulfill({ contentType: "application/json", body: JSON.stringify({
     schema: "oc.external-tools/1", observed_at: "2026-09-01T21:05:00+08:00", source: { ok: true, state: "ok" }, count: 2,
@@ -627,5 +629,4 @@ export async function mockReportedAutomationApi(page: Page) {
   await page.route("**/v1/resident/{providers,automations?*}", (route) => route.fulfill({ json: { schema: "oc.resident-automation-page/1", observed_at: provider.observed_at, providers: [provider], automations: [job], partial: true, sources: [] } }));
   await page.route("**/v1/resident/automation?*", (route) => route.fulfill({ json: { ...job, instruction: "复盘今日事实、判断和下一步。", instruction_kind: "agent", context_refs: ["project://one-creator"], output_policy: { mode: "local" }, runtime_overrides: {}, last_error: null } }));
   await page.route("**/v1/resident/automation-runs?*", (route) => route.fulfill({ json: { schema: "oc.resident-runs/1", automation_ref: job.ref, runs: [], total: 0, next_cursor: null } }));
-  await page.route("**/v1/resident/{automations,automation/*,automation-run/start}", (route) => route.fulfill({ status: 405, json: { error: "reported_read_only" } }));
 }

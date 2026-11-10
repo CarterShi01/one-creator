@@ -44,10 +44,10 @@ injectable `fetch` the client uses to route requests through the Electron main
 process. A 401 dispatches `cockpit-authentication-required`; the platform decides how
 to sign in (`/v1/auth/start` in the browser, the `/connect` screen in the client).
 The UI-shaped compositions formerly served by the Node Panel run here as plain
-TypeScript in `src/query/views/` (`routes.ts`, `space.ts`, `work.ts`, `runtime.ts`, …):
+TypeScript in `src/query/views/` (`routes.ts`, `space.ts`, `work.ts`, `dispatch.ts`, …):
 they only read/write `/v1` and reshape results, never make authorization decisions.
 `src/query/server-info.api.ts` reads `GET /v1/server-info` (product version, official
-origin, Workbench URL).
+origin, public origin).
 
 ## Source move inventory (historical)
 

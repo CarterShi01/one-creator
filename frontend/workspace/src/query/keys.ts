@@ -16,7 +16,7 @@ export const queryKeys = {
     taskColumn: (status: string, project: string, query: string) => ["space", "tasks", "board", status, project, query] as const,
     taskDag: (project: string, taskId: string) => ["space", "tasks", "dag", project, taskId] as const,
     taskRecords: (project: string, query: string) => ["space", "project", project, "task-records", query] as const,
-    execution: (project: string, taskId: string) => ["space", "project", project, "task", taskId, "execution"] as const,
+    lease: (project: string, taskId: string) => ["space", "project", project, "task", taskId, "lease"] as const,
     context: (project: string, taskId: string) => ["space", "project", project, "task", taskId, "context"] as const,
     documentPolicy: (project: string) => ["space", "project", project, "documents", "policy"] as const,
     documents: (project: string, path: string) => ["space", "project", project, "documents", "list", path] as const,
@@ -26,7 +26,6 @@ export const queryKeys = {
     resourceSearch: (project: string, query: string) => ["space", "project", project, "resources", "search", query] as const,
     knowledgePromotions: (project: string, state: string) => ["space", "project", project, "knowledge", state] as const,
     knowledgePromotion: (project: string, promotionId: string) => ["space", "project", project, "knowledge", promotionId] as const,
-    candidates: (project: string, taskId: string) => ["space", "project", project, "task", taskId, "candidates"] as const,
     intent: (ref: string) => ["space", "intent", ref] as const,
   },
   today: {
@@ -51,8 +50,6 @@ export const queryKeys = {
     hands: () => ["system", "hands"] as const,
     myAccess: () => ["system", "my-access"] as const,
     members: () => ["system", "members"] as const,
-    onboarding: () => ["system", "onboarding"] as const,
-    connectionSetup: () => ["system", "connection-setup"] as const,
   },
   automation: {
     all: ["automation"] as const,
@@ -63,8 +60,9 @@ export const queryKeys = {
   },
   agent: {
     all: ["agent"] as const,
-    center: () => ["agent", "center"] as const,
-    centerPages: () => ["agent", "center", "pages"] as const,
+    dispatch: () => ["agent", "dispatch"] as const,
+    projectDispatch: (project: string) => ["agent", "dispatch", "project", project] as const,
+    setupInstruction: () => ["agent", "setup-instruction"] as const,
     knowledge: (agentRef = "") => ["agent", "knowledge", agentRef] as const,
     reconciliation: (runRef: string) => ["agent", "knowledge", "run", runRef] as const,
   },
@@ -75,13 +73,6 @@ export const queryKeys = {
     graphStatus: () => ["operations", "graph-status"] as const,
     graphHistory: () => ["operations", "graph-history"] as const,
     graphDiff: (from: string, to: string) => ["operations", "graph-diff", from, to] as const,
-  },
-  runtime: {
-    all: ["runtime"] as const,
-    center: () => ["runtime", "center"] as const,
-    centerPages: () => ["runtime", "center", "pages"] as const,
-    projectReadiness: (project: string) => ["runtime", "project-readiness", project] as const,
-    workspaces: (project: string) => ["runtime", "workspaces", project] as const,
   },
   mobileNext: {
     all: ["mobile-next"] as const,

@@ -7,12 +7,12 @@ test("public candidate preserves deep link, admission and PWA delivery policy", 
   test.setTimeout(90_000);
   const consoleErrors: string[] = [];
   page.on("console", (message) => { if (message.type() === "error") consoleErrors.push(message.text()); });
-  const deepLink = "/?v=workbench&workbench=center&runtime_resource=runner-main";
+  const deepLink = "/?v=agent&agent_view=connections&agent=agent-claude-studio";
   const response = await page.goto(deepLink, { waitUntil: "networkidle" });
   expect(response?.status()).toBe(200);
   await expect(page).toHaveTitle("ContextOctopus");
   await expect(page.locator('meta[name="oc-build-revision"]')).toHaveAttribute("content", revision);
-  await expect(page).toHaveURL(new RegExp("workbench=center&runtime_resource=runner-main$"));
+  await expect(page).toHaveURL(new RegExp("agent_view=connections&agent=agent-claude-studio$"));
   await expect(page.getByText("ContextOctopus", { exact: true })).toBeVisible();
   await expect(page.getByLabel("账号 ID")).toBeVisible();
   expect(consoleErrors).toEqual([]);

@@ -9,7 +9,7 @@
  * A three-layer model:
  *
  * ```text
- * L2  Omnigent Session  a provider-owned long-lived interaction container
+ * L2  Agent session     owned by the person's own Agent, outside OC
  * L1  ActionFlow        a guided handoff: prompt + skill + landing point
  * L0  Tool         an atomic capability; permission lives only here
  * ```
@@ -57,7 +57,7 @@ export type ActionAudience = "founder" | "partner";
  *
  * `deterministic` completes through a closed form or direct submission without
  * a model. `agent` needs multiple turns, memory, or skills and hands the user to
- * Omnigent Workbench. Cockpit never relays runtime traffic.
+ * their own Agent. Cockpit never relays Agent traffic.
  */
 export const ACTION_RUNTIMES = ["deterministic", "agent"] as const;
 export type ActionRuntime = (typeof ACTION_RUNTIMES)[number];

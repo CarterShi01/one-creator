@@ -115,7 +115,7 @@ export type TaskMutationRequest =
   | { action: "create"; request_id?: string; title: string; description?: string; dependencies?: string[];
       assignee?: string; execution_mode?: TaskExecutionMode; acceptance?: string[];
       required_capabilities?: string[]; brief?: string; spec?: AffairSpec;
-      /** Explicitly use the Project automation policy instead of a Team Profile. */
+      /** Open the automatic Task to any Agent serving the Project instead of a Team Profile. */
       use_project_default_agent?: true }
   | { action: "move"; task_id: string; status: "todo" | "running" | "blocked" | "done";
       expected_revision?: string }

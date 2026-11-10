@@ -5,16 +5,17 @@ import test from "node:test";
 const source = async (path) => readFile(new URL(path.startsWith("src/surfaces/")
   ? `../../workspace/${path}` : `../${path}`, import.meta.url), "utf8");
 
-test("mobile execution messages keep chat and expose only the validated human-wait site", async () => {
+test("mobile dispatch messages keep chat and link only to the validated Task detail", async () => {
   const messages = await source("src/mobile-next/MobileMessagesSurface.tsx");
   assert.match(messages, /ref: message\.ref/);
   assert.match(messages, /messageQueries\.list\("open"\)/);
   assert.match(messages, /messageApi\.(read|snooze|acknowledge)/);
   assert.match(messages, /去聊天/);
   assert.doesNotMatch(messages, /查看完整页面/);
-  assert.match(messages, /import \{ messageExecutionHref \}/);
-  assert.match(messages, /const executionHref = messageExecutionHref\(message\)/);
-  assert.match(messages, /executionHref \? <a href=\{executionHref\}>进入执行现场<\/a> : null/);
+  assert.match(messages, /import \{ messageTaskLink \}/);
+  assert.match(messages, /const taskLink = messageTaskLink\(message\)/);
+  assert.match(messages, /taskLink \? <a href=\{taskLink\.href\}>\{taskLink\.label\}<\/a> : null/);
+  assert.doesNotMatch(messages, /进入执行现场|session:\/\//);
   assert.doesNotMatch(messages, /href=\{message\./);
 });
 
@@ -35,15 +36,11 @@ test("mobile product displays external providers without sending private message
   assert.doesNotMatch(provider, /context_ref|assistantApi|\/assistant\/turns/);
 });
 
-test("mobile and desktop create the same Omnigent project Session", async () => {
-  const mobile = await source("src/mobile-next/MobileSessionLauncher.tsx");
-  const desktop = await source("src/surfaces/workbench/center-surface.tsx");
-  assert.match(mobile, /runtimeApi\.startProjectSession/);
-  assert.match(desktop, /runtimeApi\.startProjectSession/);
-  assert.match(mobile, /ref: receipt\.site_ref/);
-  assert.match(mobile, /session:\/\/omnigent\/\$\{session\.ref\}/);
-  assert.match(mobile, /kind: "session"/);
-  assert.doesNotMatch(mobile, /automationApi|runtimeApi\.runner/);
+test("mobile work shows held Tasks and starts no Agent session", async () => {
+  const work = await source("src/mobile-next/MobileWorkSurface.tsx");
+  assert.match(work, /mobileNextQueries\.work\(\)/);
+  assert.match(work, /taskDetailHref/);
+  assert.doesNotMatch(work, /SessionLauncher|startProjectSession|runtimeApi|session:\/\//);
 });
 
 test("mobile Messages shares Web Push authority and requests a mobile return path", async () => {

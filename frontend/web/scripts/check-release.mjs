@@ -17,7 +17,7 @@ const routes = JSON.parse(await read("migration/route-fixtures.json"));
 for (const surface of surfaces.surfaces) {
   if (surface.status !== "complete") failures.push(`${surface.id}: release status is ${surface.status}, expected complete`);
   if (!new Set(["migrate", "provider"]).has(surface.migration)) failures.push(`${surface.id}: unresolved disposition ${surface.migration}`);
-  if (surface.migration === "provider" && surface.id !== "workbench.execution") failures.push(`${surface.id}: undeclared provider boundary`);
+  if (surface.migration === "provider") failures.push(`${surface.id}: undeclared provider boundary`);
 }
 for (const action of actions.actions) {
   if (!new Set(["migrate", "provider"]).has(action.migration)) failures.push(`${action.id}: unresolved disposition ${action.migration}`);
@@ -31,7 +31,7 @@ if (new Set(routeIds).size !== routeIds.length) failures.push("route fixture ids
 if (new Set(canonicalPairs).size !== canonicalPairs.length) failures.push("route fixture pairs are not unique");
 
 const nginx = await readFile(resolve(repository, "official/site/operations/oc-cockpit-next-app.conf"), "utf8");
-for (const directive of ["default-src 'self'", "object-src 'none'", "frame-ancestors 'self'", "frame-src https://studio.enjoyapier.cloud", "worker-src 'self'", "manifest-src 'self'", "media-src 'self' blob:", "X-Content-Type-Options nosniff", "Referrer-Policy strict-origin-when-cross-origin", "microphone=(self)"]) {
+for (const directive of ["default-src 'self'", "object-src 'none'", "frame-ancestors 'self'", "worker-src 'self'", "manifest-src 'self'", "media-src 'self' blob:", "X-Content-Type-Options nosniff", "Referrer-Policy strict-origin-when-cross-origin", "microphone=(self)"]) {
   if (!nginx.includes(directive)) failures.push(`nginx security policy is missing: ${directive}`);
 }
 if ((nginx.match(/add_header Strict-Transport-Security "max-age=31536000" always;/g) ?? []).length !== 7) {

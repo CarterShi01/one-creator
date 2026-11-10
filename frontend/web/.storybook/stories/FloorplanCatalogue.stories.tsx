@@ -99,7 +99,6 @@ const businessFixtures = {
   "F6-board-task-object": ["Project Tasks", "Task #305 · DP 状态定义复盘"],
   "F7-graph-object-detail": ["团队能力全景", "Founder → CTO → Frontend · 可访问索引同步"],
   "F8-conversation": ["Resident Assistant", "当前会话 · 12 条消息 · streaming ready"],
-  "F9-embedded-workbench": ["Execution", "Task #305 → Attempt #18 → Session pending"],
   "F10-settings-admission": ["系统连接", "OC 执行现场已连接 · Lark 需要重新认证"],
 } as const;
 

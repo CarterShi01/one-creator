@@ -116,8 +116,6 @@ async function firstWindow(executable, work, { prepare = false } = {}) {
       }
     });
     assert.equal(refused, true, "Renderer input unexpectedly accepted a stateRoot override.");
-    const stopped = await page.evaluate(() => window.oc.invoke("disable-execution", {}));
-    assert.equal(stopped.execution.enabled, false);
     if (prepare) {
       const prepared = await page.evaluate(() => window.oc.invoke("prepare-uninstall", { confirmed: true }));
       assert.equal(prepared.safeToUninstall, true);
@@ -130,7 +128,7 @@ async function firstWindow(executable, work, { prepare = false } = {}) {
     return identity.version;
   } finally {
     // Graceful product quit, not a forced process kill or name-based cleanup.
-    // The test never joins/creates/enables execution; it remains unconfigured.
+    // The test never joins or creates an OC; it remains unconfigured.
     await app.close();
   }
 }

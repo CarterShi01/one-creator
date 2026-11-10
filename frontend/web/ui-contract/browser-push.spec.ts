@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 import {
-  mockM5Api, mockM6KnowledgeSystemApi, mockM6TodayApi, mockM8OperationsApi, mockM9WorkbenchApi,
+  mockM5Api, mockM6KnowledgeSystemApi, mockM6TodayApi, mockM8OperationsApi, mockM9AgentApi,
   mockProbeApi, mockReportedAutomationApi,
 } from "./fixtures";
 
@@ -13,7 +13,7 @@ test.beforeEach(async ({ page }) => {
   await mockM6KnowledgeSystemApi(page);
   await mockReportedAutomationApi(page);
   await mockM8OperationsApi(page);
-  await mockM9WorkbenchApi(page);
+  await mockM9AgentApi(page);
 });
 
 for (const presentation of [

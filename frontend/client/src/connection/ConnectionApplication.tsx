@@ -316,9 +316,7 @@ export function ConnectionApplication({ host }: { host: NativeHost }) {
               onClick={() => { if (window.confirm(local ? "断开后这台电脑不再显示这个 OC，数据会完整保留，可以随时重新开始使用。" : "断开与这个 OC 的连接？那边的数据不受影响。")) void operation("正在断开", () => host.server.invoke("disconnect-view", { confirmed: true })).then(refreshAccess); }}>断开</button>
           </div>
           <details><summary>卸载应用前</summary>
-            <p>{state?.execution?.owned || state?.execution?.enabled
-              ? "旧版应用曾在这台电脑上启用执行组件。准备卸载会先停止它们；你的项目数据保持不变。"
-              : "准备卸载只会清理这个应用的连接设置，你的项目数据始终保留。"}</p>
+            <p>准备卸载只会清理这个应用的连接设置，你的项目数据始终保留。</p>
             <UninstallControl busy={busy} onPrepare={async (confirmed) => {
               const result = await operation("正在准备卸载", () => host.server.invoke("prepare-uninstall", { confirmed }));
               if (result?.safeToUninstall) setFeedback({ message: "已准备好卸载，数据已保留。现在可以关闭 OC 并在系统设置中移除这个应用。", error: false });

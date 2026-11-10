@@ -11,7 +11,6 @@ import "@/app/workspace/workspace-application.css";
 import { queryClient } from "@frontend/workspace";
 import { apiClient } from "@/query/api-client";
 import { setAuthNavigator } from "@/platform/auth";
-import { completeProviderSsoReturn, resumeProviderOidcAuthorization } from "@/platform/provider-boundary";
 import { initializePlatformBridge } from "@/platform/runtime";
 import { initializeWorkspacePresentation } from "@/platform/presentation";
 import { CONNECTION_PATH, createDesktopPlatformBridge } from "./platform-bridge";
@@ -44,7 +43,7 @@ await initializePlatformBridge(window, createDesktopPlatformBridge(window, host)
 
 if (onConnectionScreen && host) {
   createRoot(root).render(<StrictMode><ConnectionApplication host={host} /></StrictMode>);
-} else if (!resumeProviderOidcAuthorization() && !completeProviderSsoReturn()) {
+} else {
   createRoot(root).render(
     <StrictMode>
       <QueryClientProvider client={queryClient}>

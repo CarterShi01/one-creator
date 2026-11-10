@@ -49,7 +49,6 @@ export function createBrowserPlatformBridge(target: Window = window): PlatformBr
       fileSave: true,
       notifications: typeof NotificationApi === "function",
       share: canShare,
-      embeddedWorkbench: true,
       connectionSettings: false,
     },
     safeArea: { top: 0, right: 0, bottom: 0, left: 0 },

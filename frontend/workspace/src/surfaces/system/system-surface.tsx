@@ -9,7 +9,6 @@ import { getPlatformBridge } from "@/platform/runtime";
 import { EvidenceFooter, IdentityBand, PageTabs } from "@/ui";
 import { probeQueries, queryKeys, systemApi, systemQueries, type AccountMember, type MembersPage, type ProjectRole, type TenantRole } from "@/query";
 import "./system-surface.css";
-import { ConnectionDiagnostics } from "./machine-onboarding";
 import { InformationConnections } from "./information-connections";
 import { InstanceAddressSurface } from "./instance-address";
 
@@ -21,7 +20,7 @@ function systemHref(kind: "connections" | "health", parameter?: { key: string; v
 }
 
 
-function healthHref(view: "sources" | "storage" | "connections", source?: string): string {
+function healthHref(view: "sources" | "storage", source?: string): string {
   const params = new URLSearchParams({ v: "onboarding", system: "health" });
   if (view !== "sources") params.set("health_view", view);
   if (source) params.set("source", source);
@@ -247,9 +246,8 @@ function ExternalToolsSurface({ navigation }: { readonly navigation: ReactNode }
 
 function HealthSurface({ route, onNavigate }: { readonly route: RouteSnapshot; readonly onNavigate: (href: string) => void }) {
   const status = useQuery(systemQueries.status());
-  const view: "sources" | "storage" | "connections" = route.params.health_view === "storage" ? "storage" : route.params.health_view === "connections" ? "connections" : "sources";
-  const navigation = <PageTabs label="健康工作视角" current={view} onNavigate={onNavigate} items={[{ id: "sources", label: "数据源", href: healthHref("sources") }, { id: "storage", label: "存储", href: healthHref("storage") }, { id: "connections", label: "连接诊断", href: healthHref("connections") }]} />;
-  if (view === "connections") return <ConnectionDiagnostics navigation={navigation} {...(route.params.source ? { selectedRef: route.params.source } : {})} onNavigate={onNavigate} />;
+  const view: "sources" | "storage" = route.params.health_view === "storage" ? "storage" : "sources";
+  const navigation = <PageTabs label="健康工作视角" current={view} onNavigate={onNavigate} items={[{ id: "sources", label: "数据源", href: healthHref("sources") }, { id: "storage", label: "存储", href: healthHref("storage") }]} />;
   if (status.isPending) return <SurfaceState pending retry={() => void status.refetch()} />;
   if (status.isError) return <SurfaceState pending={false} error={status.error} retry={() => void status.refetch()} />;
   const page: SystemPage = status.data;

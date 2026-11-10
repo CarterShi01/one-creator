@@ -8,7 +8,6 @@ import { queryClient } from "../client";
 import { queryKeys } from "../keys";
 import { safeOrigin, serverInfoQueries } from "../server-info.api";
 import { rejected, type OcReader } from "./reader";
-import type { DeploymentAddresses } from "./runtime";
 import type { ViewPrincipal } from "./space";
 
 function json(method: "POST" | "DELETE", body?: Record<string, unknown>): RequestInit {
@@ -45,6 +44,11 @@ export async function currentPrincipal(signal?: AbortSignal): Promise<ViewPrinci
   return { id: principal.id, kind: principal.kind, permissions: principal.permissions ?? [] };
 }
 
+export interface DeploymentAddresses {
+  /** The public OC origin used in copyable setup instructions. */
+  readonly publicOrigin: string;
+}
+
 /** The deployment addresses formerly injected into Panel through its environment. */
 export async function deploymentAddresses(): Promise<DeploymentAddresses> {
   const info = await queryClient.fetchQuery(serverInfoQueries.get()).catch(() => null);
@@ -52,7 +56,5 @@ export async function deploymentAddresses(): Promise<DeploymentAddresses> {
     ? window.location.origin : "";
   return {
     publicOrigin: safeOrigin(info?.public_origin) ?? browserOrigin,
-    workbenchUrl: typeof info?.workbench?.url === "string" ? info.workbench.url : "",
-    workbenchSsoEnabled: info?.workbench?.sso_enabled === true,
   };
 }

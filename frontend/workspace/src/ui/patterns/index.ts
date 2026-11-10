@@ -6,7 +6,6 @@ export {
   ViewSwitcher,
   AccessibleIndex,
   ContextTrace,
-  EmbeddedWorkbenchBoundary,
   EvidenceFooter,
   IdentityBand,
   MobileAppFrame,

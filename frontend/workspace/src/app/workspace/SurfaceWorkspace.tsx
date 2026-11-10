@@ -52,7 +52,7 @@ export function SurfaceWorkspace({ route, active, enabledComponents }: {
   const isAgent = surface.surfaceId.startsWith("agent.");
   const fallback = <section className="oc-next-recovery" aria-busy="true"><h1>正在载入工作面</h1><p>当前位置与服务端权限保持不变。</p></section>;
   const props = { surfaceId: surface.surfaceId, route, onNavigate: navigateWorkspace };
-  return <div className={`oc-next-surface${isAgent ? " oc-next-surface--workbench" : ""}`} data-workspace-surface={surface.surfaceId}>
+  return <div className="oc-next-surface" data-workspace-surface={surface.surfaceId}>
     {!desktop ? <header className="oc-next-mobile-bar"><strong>{title}</strong><span>{isAgent ? "AGENT" : isM8Operations ? "M8" : isProviderObservation ? "PROVIDER" : isToday || isM6System ? "M6" : isM5Space ? "M5" : "NEXT"}</span></header> : null}
     {isAgent ? <Suspense fallback={fallback}><AgentSurface {...props} /></Suspense>
       : isM8Operations ? <Suspense fallback={fallback}><M8OperationsSurface {...props} /></Suspense>

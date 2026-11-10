@@ -1,6 +1,5 @@
 import type {
   ResidentAutomation,
-  ResidentAutomationActionRequest,
   ResidentAutomationPage,
   ResidentAutomationSummary,
   ResidentConnection,
@@ -14,7 +13,6 @@ import type {
   ResidentUsage,
 } from "@oc/contract/resident";
 
-type Accepted<T> = { readonly ok: true; readonly value: T } | { readonly ok: false; readonly reason: string };
 
 function object(raw: unknown): Record<string, unknown> | null {
   return raw != null && typeof raw === "object" && !Array.isArray(raw)
@@ -277,90 +275,4 @@ export function validResidentRef(raw: string, scheme: "resident-provider" | "res
     && parts.slice(1).every((part) => part.length > 0 && canonicalComponent(part));
 }
 
-function requiredText(raw: unknown, field: string, limit: number): Accepted<string> {
-  if (typeof raw !== "string" || !raw.trim() || raw.length > limit) {
-    return { ok: false, reason: `${field} must contain 1-${limit} characters` };
-  }
-  return { ok: true, value: raw.trim() };
-}
 
-function optionalText(raw: unknown, field: string, limit: number, allowEmpty = false): Accepted<string | undefined> {
-  if (raw == null || (raw === "" && !allowEmpty)) return { ok: true, value: undefined };
-  if (typeof raw !== "string" || raw.length > limit) return { ok: false, reason: `${field} is invalid` };
-  return { ok: true, value: raw };
-}
-
-const ACTION_KEYS: Record<string, ReadonlySet<string>> = {
-  create: new Set(["action", "provider_ref", "name", "instruction", "schedule", "output_mode", "model"]),
-  update: new Set(["action", "automation_ref", "expected_revision", "name", "instruction", "schedule", "output_mode", "model"]),
-  pause: new Set(["action", "automation_ref", "expected_revision", "reason"]),
-  resume: new Set(["action", "automation_ref", "expected_revision"]),
-  delete: new Set(["action", "automation_ref", "expected_revision"]),
-  start: new Set(["action", "automation_ref", "reason"]),
-};
-
-export function acceptResidentAutomationAction(raw: unknown): Accepted<ResidentAutomationActionRequest> {
-  const source = object(raw);
-  const rawAction = String(source?.action ?? "");
-  const action = rawAction as ResidentAutomationActionRequest["action"];
-  const keys = ACTION_KEYS[action];
-  if (!source || !keys) return { ok: false, reason: "action is not supported" };
-  const unknown = Object.keys(source).filter((key) => !keys.has(key));
-  if (unknown.length) return { ok: false, reason: `unknown fields: ${unknown.join(",")}` };
-  if (action === "create" || action === "update") {
-    const name = requiredText(source.name, "name", 160);
-    const instruction = requiredText(source.instruction, "instruction", 32_000);
-    const schedule = requiredText(source.schedule, "schedule", 120);
-    const outputMode = requiredText(source.output_mode, "output_mode", 64);
-    const model = optionalText(source.model, "model", 64, true);
-    if (!name.ok) return name;
-    if (!instruction.ok) return instruction;
-    if (!schedule.ok) return schedule;
-    if (!outputMode.ok) return outputMode;
-    if (!model.ok) return model;
-    if (action === "create") {
-      const providerRef = String(source.provider_ref ?? "");
-      if (!validResidentRef(providerRef, "resident-provider")) return { ok: false, reason: "provider_ref is invalid" };
-      return { ok: true, value: { action, provider_ref: providerRef, name: name.value, instruction: instruction.value, schedule: schedule.value, output_mode: outputMode.value, ...(model.value !== undefined ? { model: model.value } : {}) } };
-    }
-    const automationRef = String(source.automation_ref ?? "");
-    const revision = requiredText(source.expected_revision, "expected_revision", 256);
-    if (!validResidentRef(automationRef, "resident-automation")) return { ok: false, reason: "automation_ref is invalid" };
-    if (!revision.ok) return revision;
-    return { ok: true, value: { action, automation_ref: automationRef, expected_revision: revision.value, name: name.value, instruction: instruction.value, schedule: schedule.value, output_mode: outputMode.value, ...(model.value !== undefined ? { model: model.value } : {}) } };
-  }
-  const automationRef = String(source.automation_ref ?? "");
-  if (!validResidentRef(automationRef, "resident-automation")) return { ok: false, reason: "automation_ref is invalid" };
-  const reason = optionalText(source.reason, "reason", 2_000);
-  if (!reason.ok) return reason;
-  if (action === "start") return { ok: true, value: { action, automation_ref: automationRef, ...(reason.value ? { reason: reason.value } : {}) } };
-  const revision = requiredText(source.expected_revision, "expected_revision", 256);
-  if (!revision.ok) return revision;
-  if (action === "pause") return { ok: true, value: { action, automation_ref: automationRef, expected_revision: revision.value, ...(reason.value ? { reason: reason.value } : {}) } };
-  return { ok: true, value: { action, automation_ref: automationRef, expected_revision: revision.value } };
-}
-
-export function residentActionCall(request: ResidentAutomationActionRequest, idempotencyKey: string): { readonly path: string; readonly body: Record<string, unknown>; readonly targetRef: string } {
-  if (request.action === "create") return {
-    path: "/v1/resident/automations", targetRef: "resident-automation://new",
-    body: { name: request.name, instruction: request.instruction,
-      trigger: { type: "schedule", expression: request.schedule }, context_refs: [],
-      output_policy: { mode: request.output_mode }, provider_ref: request.provider_ref,
-      idempotency_key: idempotencyKey,
-      ...(request.model !== undefined ? { runtime_overrides: { model: request.model } } : {}) },
-  };
-  if (request.action === "update") return {
-    path: "/v1/resident/automation/update", targetRef: request.automation_ref,
-    body: { automation_ref: request.automation_ref, expected_revision: request.expected_revision,
-      idempotency_key: idempotencyKey, patch: { name: request.name,
-        instruction: request.instruction, trigger: { type: "schedule", expression: request.schedule },
-        output_policy: { mode: request.output_mode },
-        ...(request.model !== undefined ? { runtime_overrides: { model: request.model } } : {}) } },
-  };
-  const path = request.action === "start" ? "/v1/resident/automation-run/start"
-    : `/v1/resident/automation/${request.action}`;
-  return { path, targetRef: request.automation_ref,
-    body: { automation_ref: request.automation_ref, idempotency_key: idempotencyKey,
-      ...(request.action !== "start" ? { expected_revision: request.expected_revision } : {}),
-      ...("reason" in request && request.reason ? { reason: request.reason } : {}) } };
-}

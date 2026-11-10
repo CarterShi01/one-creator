@@ -1,3 +1,5 @@
+// Legacy-only parameters (workbench, runtime_view, runtime_resource, automation_view,
+// session, origin, lane, entry) stay parseable so that old links can be rewritten.
 export const ROUTE_PARAM_ORDER = [
   "v", "assistant", "assistant_target", "provider_target", "agent_view", "automation_view", "agent", "run", "binding", "job", "capability", "workbench", "session", "project", "task", "task_project", "task_scope", "origin", "lane", "entry",
   "kind", "tag", "obj", "dim", "group", "q", "ptab", "content_view", "work_view", "extension", "task_view", "intent", "doc", "promotion", "root", "path", "today_view", "act", "f", "mode", "msg",
@@ -52,16 +54,10 @@ function surfaceParamKeys(params: Partial<Record<RouteParam, string>>): readonly
   if (v === "home") return ["v", "today_view", "act", "f", "mode", "msg"];
   if (v === "chat") return ["v", "provider_target"];
   if (v === "agent") {
-    if (params.agent_view === "execution") return ["v", "agent_view", "session", "project", "task", "origin", "lane", "entry"];
     if (params.agent_view === "connections") return ["v", "agent_view", "agent"];
-    if (params.agent_view === "knowledge") return ["v", "agent_view", "agent", "session", "run", "binding"];
-    if (params.agent_view === "automation") return ["v", "agent_view", "automation_view", "project", "job"];
+    if (params.agent_view === "knowledge") return ["v", "agent_view", "agent", "run", "binding"];
+    if (params.agent_view === "automation") return ["v", "agent_view", "job"];
     return ["v", "agent_view"];
-  }
-  if (v === "workbench") {
-    return params.workbench === "execution"
-      ? ["v", "workbench", "session", "project", "task", "origin", "lane", "entry"]
-      : ["v", "workbench", "runtime_view", "runtime_resource"];
   }
   if (v === "map") {
     if (params.kind === "tasks") return ["v", "kind", "task_view", "q", "project", "task", "task_project", "task_scope", "sel"];
@@ -118,8 +114,10 @@ function migrateAliases(params: Partial<Record<RouteParam, string>>): void {
       }
       break;
     case "runtime":
+      // The embedded execution workbench left the product; its links land on
+      // the dispatch overview, which shows every Task an Agent holds.
       params.v = "agent";
-      params.agent_view = "execution";
+      delete params.agent_view;
       break;
     case "goals":
     case "projects":
@@ -149,8 +147,11 @@ function migrateAliases(params: Partial<Record<RouteParam, string>>): void {
   }
   if (params.v === "workbench") {
     params.v = "agent";
-    if (params.workbench === "execution") params.agent_view = "execution";
-    else if (params.runtime_view === "schedules") params.agent_view = "automation";
+    if (params.workbench === "execution") delete params.agent_view;
+    else if (params.runtime_view === "schedules") {
+      params.agent_view = "automation";
+      params.automation_view = "schedules";
+    }
     else if (params.runtime_view === "resources" || params.runtime_resource) {
       params.agent_view = "connections";
       if (params.runtime_resource) params.agent = params.runtime_resource;
@@ -267,22 +268,14 @@ function applyDefaults(params: Partial<Record<RouteParam, string>>): void {
     if ((params.today_view ?? "attention") === "attention") delete params.today_view;
   }
   if (params.v === "agent") {
-    if (!new Set(["runtime", "connections", "knowledge", "automation", "execution"]).has(params.agent_view ?? "runtime")) params.agent_view = "runtime";
+    // The execution workbench and project automation left the product: old
+    // execution links land on dispatch, old project-automation links on the
+    // one remaining automation surface (records of automations on Agents).
+    if (params.agent_view === "execution") delete params.agent_view;
+    if (!new Set(["runtime", "connections", "knowledge", "automation"]).has(params.agent_view ?? "runtime")) params.agent_view = "runtime";
     if ((params.agent_view ?? "runtime") === "runtime") delete params.agent_view;
-    if (params.agent_view === "automation") {
-      if (!new Set(["projects", "schedules"]).has(params.automation_view ?? "projects")) params.automation_view = "projects";
-      if ((params.automation_view ?? "projects") === "projects") delete params.automation_view;
-    } else delete params.automation_view;
-    if (params.agent_view === "execution") {
-      const entryAliases: Readonly<Record<string, string>> = {
-        "runtime.live": "agent.runtime",
-        "runtime.automation": "agent.automation",
-        "system.connections": "agent.connections",
-      };
-      const migratedEntry = params.entry ? entryAliases[params.entry] : undefined;
-      if (migratedEntry) params.entry = migratedEntry;
-      if (!new Set(["agent.runtime", "agent.automation", "project.task", "agent.connections", "today"]).has(params.entry ?? "")) delete params.entry;
-    }
+    // Only one automation surface remains; the old sub-view selector is dropped.
+    delete params.automation_view;
   }
   if (params.v === "map") {
     if (!new Set(["projects", "team", "architecture"]).has(params.kind ?? "projects")) params.kind = "projects";
@@ -351,7 +344,7 @@ function applyDefaults(params: Partial<Record<RouteParam, string>>): void {
     if (!new Set(["connections", "integrations", "health", "infra"]).has(params.system ?? "connections")) delete params.system;
     if (!params.system && !new Set(["programs", "external-tools", "members", "address"]).has(params.connection_view ?? "")) params.connection_view = "programs";
     if (params.system === "health") {
-      if (!new Set(["sources", "storage", "connections"]).has(params.health_view ?? "sources")) params.health_view = "sources";
+      if (!new Set(["sources", "storage"]).has(params.health_view ?? "sources")) params.health_view = "sources";
       if ((params.health_view ?? "sources") === "sources") delete params.health_view;
     }
     if (params.system === "infra" && (params.axis ?? "bucket") === "bucket") delete params.axis;

@@ -13,9 +13,7 @@ import {
   validateSurfaceManifest,
 } from "../../frontend-core/src/index";
 import { createPreferencesStore, createWorkspaceUiStore, persistenceKey, type KeyValueStorage } from "../../workspace/src/state/index";
-import { normalizeProviderOrigin, providerOidcResumeUrl, providerSessionId, providerSessionUrl } from "../../workspace/src/platform/provider-boundary";
 import { m5SpacePageFixture, mockM5Api, mockProbeApi } from "./fixtures";
-import { EXECUTION_FALLBACK, HANDOFF_TTL_MS, READY_TTL_MS, handoffMatches, readProviderHandoff, safeExecutionReturn } from "../../workspace/src/platform/provider-handoff";
 import { handbookLink } from "../../workspace/src/app/handbook";
 import { ACCOUNT_HOME_PATH, PRODUCT_NAME, WORKSPACE_HOME_PATH, WORKSPACE_NAME } from "../../workspace/src/platform/product-entry";
 import { managedTeamTreeFixture } from "../../contract/fixtures/managed-team-tree.mjs";
@@ -138,29 +136,6 @@ test("Project tree keeps visible children, detects broken hierarchy and derives 
   expect(filtered.map((node) => [node.project.slug, node.children.map((child) => child.project.slug)])).toEqual([["root", ["child"]]]);
 });
 
-test("Provider handoff hints are scoped, expire and never authorize an external return", () => {
-  const now = 1_000_000;
-  const row = { principalId: "alice", providerOrigin: "https://studio.example/", at: now, href: "/cockpit?v=agent&agent_view=execution&entry=agent.connections" };
-  const raw = JSON.stringify(row);
-  expect(handoffMatches(raw, "alice", row.providerOrigin, now)).toBe(true);
-  expect(handoffMatches(raw, "bob", row.providerOrigin, now)).toBe(false);
-  expect(handoffMatches(raw, "alice", "https://other.example/", now)).toBe(false);
-  expect(handoffMatches(raw, "alice", row.providerOrigin, now + READY_TTL_MS)).toBe(false);
-  expect(readProviderHandoff(raw, now + HANDOFF_TTL_MS, HANDOFF_TTL_MS)).toBeNull();
-  expect(readProviderHandoff(raw, now - 1, HANDOFF_TTL_MS)).toBeNull();
-  for (const malformed of [null, "broken", "123", "{}", JSON.stringify({ ...row, at: "now" })]) expect(readProviderHandoff(malformed, now, HANDOFF_TTL_MS)).toBeNull();
-  expect(safeExecutionReturn(row.href, "https://oc.example")).toBe(row.href);
-  for (const unsafe of ["https://evil.example/?v=agent&agent_view=execution", "//evil.example", "/api/oidc", "/?v=map"]) expect(safeExecutionReturn(unsafe, "https://oc.example")).toBe(EXECUTION_FALLBACK);
-  expect(canonicalizeRoute(row.href).href).toBe(row.href);
-});
-
-test("Provider OIDC resume is recognized only from the explicit callback marker", () => {
-  expect(providerOidcResumeUrl("https://oc-next.example/?oidc_resume=1")).toBe("/v1/oidc/resume");
-  expect(providerOidcResumeUrl("https://oc-next.example/?oidc_resume=1", "https://oc.example/")).toBe("https://oc.example/v1/oidc/resume");
-  expect(providerOidcResumeUrl("https://oc-next.example/?oidc_resume=0")).toBeNull();
-  expect(providerOidcResumeUrl("https://oc-next.example/?v=workbench")).toBeNull();
-});
-
 interface RouteFixture { readonly id: string; readonly input: string; readonly canonical: string; readonly surface: string; }
 
 test("every frozen route fixture canonicalizes and resolves without UI", async () => {
@@ -173,9 +148,9 @@ test("every frozen route fixture canonicalizes and resolves without UI", async (
 });
 
 test("Surface manifest is complete, unique, portable and matches the control plane", async () => {
-  expect(SURFACE_MANIFEST).toHaveLength(23);
+  expect(SURFACE_MANIFEST).toHaveLength(21);
   expect(validateSurfaceManifest(SURFACE_MANIFEST)).toEqual([]);
-  expect(resolveSurface("/?v=agent&agent_view=execution", { embeddedWorkbench: false }).support).toBe("unavailable");
+  expect(resolveSurface("/?v=agent&agent_view=execution").surfaceId).toBe("agent.runtime");
   const manifestPath = fileURLToPath(new URL("../surfaces.yaml", import.meta.url));
   const source = parseYaml(await readFile(manifestPath, "utf8")) as {
     surfaces: Array<{ id: string; floorplan: string; route_params: string[]; platforms: string[]; migration: string; status: string }>;
@@ -191,12 +166,10 @@ test("every product surface resolves to one same-origin handbook journey", () =>
   const expected = new Map<string, string>([
     ["today.attention", "06-daily-loop.html"],
     ["chat.conversation", "10-agent-and-automation.html"],
-    ["agent.runtime", "08-interactive-work.html"],
+    ["agent.runtime", "09-automatic-work.html"],
     ["agent.connections", "02-connect-machine.html"],
     ["agent.knowledge", "11-information-and-knowledge.html"],
-    ["agent.automation.projects", "09-automatic-work.html"],
     ["agent.automation.schedules", "09-automatic-work.html"],
-    ["agent.execution", "08-interactive-work.html"],
     ["space.projects.index", "04-project.html"],
     ["space.project.overview", "04-project.html"],
     ["space.project.intent-extension", "04-project.html"],
@@ -220,7 +193,7 @@ test("every product surface resolves to one same-origin handbook journey", () =>
     expect(link.href, surface.id).toBe(`/handbook/${expected.get(surface.id)}`);
     expect(link.href, surface.id).not.toMatch(/github\.com|\.md$/);
   }
-  expect(handbookLink("agent.automation.projects", canonicalizeRoute("/?v=agent&agent_view=automation").snapshot).href).toBe("/handbook/09-automatic-work.html");
+  expect(handbookLink("agent.automation.schedules", canonicalizeRoute("/?v=agent&agent_view=automation").snapshot).href).toBe("/handbook/09-automatic-work.html");
   expect(handbookLink("system.connections", canonicalizeRoute("/?v=onboarding&connection_view=members").snapshot).href).toBe("/handbook/14-owner-administration.html");
 });
 
@@ -234,7 +207,7 @@ test("route patches apply the registered history policy", () => {
   expect(canonicalizeRoute("/?v=onboarding&connection_view=invalid").href).toBe("/?v=onboarding&connection_view=programs");
   expect(canonicalizeRoute("/?v=onboarding&connection_view=connected").href).toBe("/?v=onboarding&connection_view=programs");
   expect(canonicalizeRoute("/?v=onboarding&system=health&connection_view=machines").href).toBe("/?v=onboarding&system=health");
-  expect(canonicalizeRoute("/?v=onboarding&system=health&health_view=connections").href).toBe("/?v=onboarding&system=health&health_view=connections");
+  expect(canonicalizeRoute("/?v=onboarding&system=health&health_view=connections").href).toBe("/?v=onboarding&system=health");
   expect(patchRoute("/?v=agent", { agent_view: "connections" })).toEqual({ href: "/?v=agent&agent_view=connections", history: "replace" });
   expect(patchRoute("/?v=onboarding&connection_view=programs", { connection_view: "members" })).toEqual({ href: "/?v=onboarding&connection_view=members", history: "push" });
   expect(patchRoute("/?v=map&kind=projects", { q: "agent" })).toEqual({
@@ -248,17 +221,17 @@ test("route patches apply the registered history policy", () => {
   expect(canonicalizeRoute("/?v=map&kind=goals&area=learning&q=algorithm&f=active&obj=goal%3Afluency").href).toBe(
     "/?v=map&kind=projects&tag=goal&obj=project%3Afluency&q=algorithm",
   );
-  expect(canonicalizeRoute("/?v=workbench&workbench=execution&session=s-1&entry=runtime.live").href).toBe(
-    "/?v=agent&agent_view=execution&session=s-1&entry=agent.runtime",
+  // The execution workbench left the product; every old execution link lands on dispatch.
+  for (const legacy of [
+    "/?v=workbench&workbench=execution&session=s-1&entry=runtime.live",
+    "/?v=agent&agent_view=execution&session=s-1&project=p-1&task=1&entry=today",
+    "/?v=runtime&session=s-1",
+  ]) expect(canonicalizeRoute(legacy).href).toBe("/?v=agent");
+  expect(canonicalizeRoute("/?v=agent&agent_view=automation&automation_view=projects&project=one").href).toBe(
+    "/?v=agent&agent_view=automation",
   );
-  expect(canonicalizeRoute("/?v=workbench&workbench=execution&session=s-1&entry=runtime.automation").href).toBe(
-    "/?v=agent&agent_view=execution&session=s-1&entry=agent.automation",
-  );
-  expect(canonicalizeRoute("/?v=workbench&workbench=execution&session=s-1&entry=today").href).toBe(
-    "/?v=agent&agent_view=execution&session=s-1&entry=today",
-  );
-  expect(canonicalizeRoute("/?v=workbench&workbench=execution&session=s-1&entry=https://unsafe.example").href).toBe(
-    "/?v=agent&agent_view=execution&session=s-1",
+  expect(canonicalizeRoute("/?v=onboarding&system=health&health_view=connections&source=host%3A%2F%2Fcore").href).toBe(
+    "/?v=onboarding&system=health&source=host%3A%2F%2Fcore",
   );
 });
 
@@ -279,15 +252,6 @@ test("browser controller preserves direct, refresh, Back and Forward restoration
   await expect(page).toHaveURL(/\?v=map&kind=projects$/);
   await page.evaluate(() => window.history.forward());
   await expect(page).toHaveURL(/obj=project%3Aone$/);
-});
-
-test("provider boundary accepts only a credential-free independent origin and opaque Session id", () => {
-  expect(normalizeProviderOrigin("https://studio.example/", true, "https://oc.example")).toBe("https://studio.example/");
-  expect(normalizeProviderOrigin("https://token@studio.example/", true, "https://oc.example")).toBeNull();
-  expect(normalizeProviderOrigin("https://oc.example/", true, "https://oc.example")).toBeNull();
-  expect(providerSessionId("omnigent-session://session-1")).toBe("session-1");
-  expect(providerSessionUrl("https://studio.example/", "session-1")).toBe("https://studio.example/__oc/workbench/c/session-1");
-  expect(providerSessionUrl("https://studio.example/", "../escape")).toBe("https://studio.example/");
 });
 
 test("machine link uses one focused OC login and reveals a paste-back code", async ({ page }) => {
@@ -322,17 +286,12 @@ test("machine link uses one focused OC login and reveals a paste-back code", asy
   await expect(page.getByText("JKLM-NPQR-STUV", { exact: true })).toBeVisible();
 });
 
-test("server Edge CSP and Provider frame-ancestors permit only the declared cross-origin boundary", async () => {
+test("server Edge CSP keeps API traffic on the same origin", async () => {
   // The Edge contract is served in-process by OC App.
   const edge = await readFile(fileURLToPath(new URL("../../../oc_app/hosts/service/web.py", import.meta.url)), "utf8");
-  const providerNginx = await readFile(fileURLToPath(new URL("../../../hands/providers/omnigent/operations/omnigent-studio.nginx.conf", import.meta.url)), "utf8");
-  expect(edge).toContain("frame-src {workbench_origin};");
   expect(edge).toContain("connect-src 'self'");
   expect(edge).not.toContain("_oc_desktop");
   expect(edge).not.toContain("panel:8787");
-  expect(providerNginx).toContain("/__oc/workbench/c/");
-  expect(providerNginx).toContain('localStorage.setItem("omnigent:background-session-titles","off")');
-  expect(providerNginx).toContain('location.replace("/c/"+encodeURIComponent(id))');
 });
 
 test("mobile Web app is installable and never caches Authority API responses", async () => {
