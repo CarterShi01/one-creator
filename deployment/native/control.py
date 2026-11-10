@@ -616,13 +616,23 @@ def native_owner_identity(
     database = instance_root / "data" / "oc" / "state" / "oc.db"
     environment = service_module.maintenance_environment(instance_root, bundle)
     cwd = bundle.core_paths[0] if bundle.packaged else Path(__file__).resolve().parents[2]
+    # Product modules live in one protected native library in distributable
+    # bundles.  ``python -m`` asks runpy to execute a second module instance;
+    # native loaders cannot provide that source-style ``__main__`` execution
+    # reliably (it can return success without calling the CLI).  Import the
+    # protected module once and invoke its closed CLI entry point explicitly.
+    bootstrap = (
+        "from oc_app.modules.account.adapters.users import _main; "
+        "raise SystemExit(_main())"
+    )
     completed = subprocess.run(  # noqa: S603 - product-owned argv
-        [str(bundle.python), "-m", "oc_app.modules.account.adapters.users",
+        [str(bundle.python), "-s", "-c", bootstrap,
          "--database", str(database), "bootstrap-identity", plan["owner_id"],
          "--email", plan["owner_email"], "--name", plan["owner_display_name"],
          "--ttl-days", str(IDENTITY_CLAIM_TTL_DAYS)],
         cwd=str(cwd), env=environment, capture_output=True, text=True,
-        timeout=60, check=False, stdin=subprocess.DEVNULL,
+        encoding="utf-8", errors="replace", timeout=60, check=False,
+        stdin=subprocess.DEVNULL,
     )
     if completed.returncode != 0 or not completed.stdout.lstrip().startswith("✓"):
         raise NativeError("owner_bootstrap_failed", "首个账户授权没有完成，请重试。")

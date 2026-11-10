@@ -3,9 +3,10 @@
 Date: 2026-11-08; final native re-acceptance 2026-11-10
 
 Status: native Linux center, lifecycle, direct HTTPS ingress, external access,
-and retired-runtime cleanup accepted. Public product acquisition is deliberately
-closed by ADR 0152; first Owner confirmation and signed Windows/macOS packages
-remain open.
+retired-runtime cleanup, and a protected Windows x64 runtime journey are
+accepted. Public product acquisition is deliberately closed by ADR 0152; first
+Owner confirmation, Windows signing/security scanning, and signed/notarized
+macOS packages remain open.
 
 Superseded ingress conclusion (2026-11-09): the rc.7 checks below proved that
 the center was reachable, but the Beijing-hosted reverse tunnel was only a
@@ -21,26 +22,27 @@ the native systemd installation:
 
 | Property | Final observation |
 | --- | --- |
-| Source revision in the runtime | `69edf1d5d860b1be95cb2f46a2cdaafc04b601ef` |
-| Installed release | `0.4.1-private.11-69edf1d5d860` |
-| Rollback release | `0.4.1-private.10-64b4cbf50708` |
+| Source revision in the runtime | `a5a076c1e13fa635d837610cba0291e882e27be6` |
+| Installed release | `0.4.1-private.18-a5a076c1e13f` |
+| Rollback release | `0.4.1-private.17-b168917bcd7e` |
 | Instance ID | `10b3cd0fee6d2c8ef45c7e80a72d1bd1` |
 | Product origin | `https://carter-oc.enjoyapier.cloud` |
 | Workbench origin | `https://carter-studio.enjoyapier.cloud` |
 | Lifecycle | `contextoctopus.service` active and enabled; phase `ready` |
 | Runtime services | OC App, Prefect, Omnigent, work automation, bundled Caddy; 5/5 healthy |
 | Persistence | product-owned SQLite/files; no PostgreSQL, Kanboard, OpenViking, Docker, or system Nginx |
-| Owner | `ownerReady=false`; real Account sign-in/claim remains a human credential boundary |
+| Owner | formal center `ownerReady=false`; a fresh Windows mock claim proved the complete one-Account write path, while real Account sign-in remains a human credential boundary |
 
 The real install, repeated update/rollback, backup, restore, restart,
 direct-domain TLS and Windows-VPS access paths passed. The final data backup is
-`/var/lib/contextoctopus/instance/backups/acceptance-private11.zip` (4,424,591
-bytes, 558 files, mode 0600, SHA-256
-`312f351985cc577ab883026ac52c427e5ae7536209db32489deba018c6731a52`).
-After the private11 cutover, five observation samples across more than three
-minutes and many 15-second maintenance cycles recorded zero service restarts,
-zero Prefect errors and zero SQLite lock failures. The former Docker center was
-retained only until restore acceptance completed, then removed.
+`/var/lib/contextoctopus/instance/backups/acceptance-private18.zip` (24,204,617
+bytes, 3,064 ZIP entries, mode 0600, SHA-256
+`b0a2003db90abed5d48c8450d550419c4179c483db4053616cbc8f75e8d5c1f4`).
+The archive passed `unzip -t` and contains no candidate runtime or private
+transfer path. After the private18 cutover, repeated observation recorded zero
+service restarts and zero errors/tracebacks after the new-start boundary; 53
+automation flows completed during the recorded sample. The former Docker
+center was retained only until restore acceptance completed, then removed.
 
 The final deployment exercise also corrected three defects that only appeared
 on the real systemd host:
@@ -54,10 +56,16 @@ on the real systemd host:
   so scheduler and runner writes queue instead of failing during a deferred
   read-to-write upgrade.
 
-Only private11 and one rollback runtime remain under `/opt`. All private8-11
-build directories and copied web input used for local acceptance were deleted;
-there is no unpacked candidate package left in the developer account. Disk use
-returned to 81% with about 19 GiB available.
+The final Windows handoff additionally corrected portable local storage and
+maintenance locks (`5323f7502`, `4c09d8cee`), activation and runtime filesystem
+gaps (`08e2063fa`, `2f93fd29c`), strict Windows NTFS durability in Contexture
+(`2cccfc483`, pinned by `b168917bc`), and invocation of the protected Owner CLI
+(`a5a076c1e`).
+
+Only private18 and one rollback runtime, private17, remain under `/opt`. All
+older installed runtimes and unpacked Linux/Windows candidate and transfer
+directories were deleted. Disk use returned to 84% with about 16 GiB
+available.
 
 Production acquisition is fail-closed. Commit `76b91823c` makes unavailable
 desktop descriptors generate no Nginx byte route and prevents `/v2/**` from
@@ -401,9 +409,29 @@ OpenViking nor a vector/model/embedding credential is required for first boot.
 
 ## Native desktop acceptance boundary
 
-A 2026-11-09 recheck confirmed that the missing Windows/macOS acceptance is an
-execution-authority and native-lab boundary, not a failing product test being
-hidden as success:
+On 2026-11-10 a protected `windows-x86_64` private18 runtime was transferred to
+the Windows VPS through the private Tailscale bridge and accepted on the native
+machine. The 332,210,065-byte archive matched SHA-256
+`23bfcf84ae3548f3d6e1465dc75dafa297fd55f02af9943089f9e163b72a718f`;
+the extracted product contained zero `.py` files and zero source maps, and its
+native library matched SHA-256
+`1564b8d44cb25fbcf266ba3c17128ebc3a7593f27bfa2ab2d0e286e3cc4cfe6c`.
+A fresh local Instance reached 4/4 healthy services, completed an automation
+flow, recorded zero tracebacks, and stopped cleanly. The same fresh Instance
+then passed the mock onboarding sequence `waiting_for_owner -> claimed -> free
+activation -> ready_for_login`; the real protected Owner writer persisted
+`ownerReady=true`, kept WorkOS as the authentication authority, and created no
+local password. This proves the product path without pretending that a mock
+identity is the founder's real Account confirmation.
+
+The Windows VPS has Defender antivirus and real-time protection disabled, no
+Authenticode identity is installed, and no eligible macOS x64/arm64 lab was
+available. Therefore the Windows result is a protected-runtime engineering
+acceptance, not approval to publish an unsigned package. The public catalog
+correctly remains unavailable.
+
+The earlier 2026-11-09 recheck established why GitHub-hosted release jobs could
+not substitute for the operator-owned native path:
 
 - the latest Windows, macOS, Linux, and Web GitHub-hosted jobs were rejected
   before a runner was allocated (`runner_id=0`, no executed steps); the GitHub
@@ -413,9 +441,9 @@ hidden as success:
   bridge credentials. The required Windows signing certificate/password, macOS
   signing certificate/password, Apple ID app-specific password, and Apple Team
   ID are not configured; and
-- the available Windows real-machine control endpoint was unreachable at the
-  transport layer during the recheck, while no eligible macOS x64/arm64 lab was
-  available as a substitute.
+- the Windows real-machine control endpoint was unreachable during that earlier
+  recheck; it was restored and used for the private18 evidence above, while no
+  eligible macOS x64/arm64 lab became available.
 
 Therefore no unsigned package, source build, browser-only check, or Linux-side
 simulation is being promoted as native acceptance. The already-passed local
@@ -487,8 +515,8 @@ Unrelated `oc-derper`, four restricted bridge containers, `shadowbox`, and
 `lisa-cn-upstream-relay` were preserved and remained running. Tailscale Serve
 was not changed. Obsolete native build duplicates and unprotected local
 candidate bundles were also deleted; the installed current release and exactly
-one rollback release remain. Root filesystem use fell from 94% to 81%, leaving
-approximately 19 GiB free.
+one rollback release remain. After the private18 cleanup, root filesystem use
+is 84%, leaving approximately 16 GiB free.
 
 ## Acceptance ledger
 
@@ -506,6 +534,8 @@ approximately 19 GiB free.
 | Unauthenticated center/Workbench -> one-Account sign-in | passed in Firefox; no raw OIDC 401 |
 | Official website public acquisition security hold | passed; UI unavailable and package namespaces 404 |
 | First Owner browser confirmation | owner action required; never replaced with a mock identity on the formal instance |
+| Windows protected runtime create/start/flow/stop | passed on native Windows x64; 4/4 healthy, one completed flow, zero tracebacks |
+| Windows mock one-Account onboarding | passed; `ownerReady=true`, WorkOS authority, no local password |
 | One-login Owner -> Workspace -> Workbench journey | waiting on the human confirmation boundary |
 | Legacy Docker, Hermes and Notebook retirement | passed |
 | Windows x64 signed package acquisition/connect journey | not accepted; intentionally unpublished pending protection/signing |
@@ -515,8 +545,10 @@ approximately 19 GiB free.
 
 1. Start a fresh time-bounded claim; the Owner opens its URL, signs in with the
    one OC Account, and confirms this Instance.
-2. Run `claim-status` and the normal first-Owner completion path, then verify
-   Workspace and Omnigent admission without a second credential form.
+2. Run `claim-status` and the normal first-Owner completion path with the real
+   founder Account, then verify Workspace and Omnigent admission without a
+   second credential form. The equivalent mock path has already passed on
+   native Windows and must not be mistaken for this human credential step.
 3. Keep all acquisition routes closed. Local files and mock origins are the
    accepted test mechanism until the security gate below is complete.
 4. Before any candidate is exposed, complete security scanning, hardening,

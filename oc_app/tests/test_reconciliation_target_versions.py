@@ -108,12 +108,10 @@ class ReconciliationTargetVersionTests(unittest.IsolatedAsyncioTestCase):
                          self.versions.version.model_dump(mode="json"))
 
     async def test_no_action_and_other_owner_payloads_preserve_their_public_contracts(self):
-        preview = self.request(team_candidate={"body": "Reviewed candidate", "project": "one-creator"},
-                               schedule_candidate={"prompt": "Review", "schedule": "0 12 * * *"})
+        preview = self.request(team_candidate={"body": "Reviewed candidate", "project": "one-creator"})
         await self.service.decide(run_ref=preview["run_ref"], plan_digest=preview["plan_digest"],
                                   decision="approve_exact")
         self.assertNotIn(VERSION_FIELD, self.service.team_api.drafts[0])
-        self.assertNotIn(VERSION_FIELD, self.service.schedule_api.jobs[0])
         again = self.request("no-new-evidence")
         self.assertEqual(again["state"], "finalized")
         self.assertNotIn(VERSION_FIELD, again["plan"]["operations"][0]["payload"])

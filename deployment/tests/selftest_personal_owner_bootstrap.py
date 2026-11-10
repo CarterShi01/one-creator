@@ -18,6 +18,7 @@ from deployment.personal_owner_bootstrap import (
     activate_personal_sql_owners,
 )
 from oc_app.bootstrap.storage import activate_sql_storage, configure_storage
+from oc_app.modules.account.adapters.sql_store import AccountStore
 
 
 def main() -> None:
@@ -46,6 +47,8 @@ def main() -> None:
                     f"SELECT state FROM oc_{dataset}_authority WHERE id=1",
                 ).fetchone()
                 assert state is not None and state[0] == "active"
+        with AccountStore(factory=runtime.relational).authentication_read():
+            pass
     print("ContextOctopus Personal SQL owner bootstrap selftest: PASS")
 
 

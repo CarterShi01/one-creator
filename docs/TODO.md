@@ -4,20 +4,38 @@
 > 规矩:一项一行块,写清 **状态 · 归属 · 堵点 · 下一步 · 引用**;做完就删(不留已完成噪音,历史在 git)。
 > 详情各归其位(ADR / runbook / design),这里只放指针 + 当前卡在哪。**不写真 IP/凭证**(见 [[dont-commit-ips-acl-to-git]])。
 
-最近更新:2026-11-09
+最近更新:2026-11-10
+
+---
+
+## 安装包体积与下载、安装、更新时长
+
+- **状态**:🟡 方案已定稿，未实施 · **归属**:deployment（部署测试机）/ founder
+- **当前事实**:Linux 包 361MiB、解包 994MiB，Windows 安装器 317MiB。Omnigent 与 Prefect 删除后，
+  再做 CPython 裁剪、xz 归档、标准库预编译、下载续传，Linux 包预计约 50MB、安装后约 215MB（开发机实测推算）。
+  Caddy 按 owner 决定保留，安装包只有一种。
+- **堵点**:等 Omnigent、Prefect 删除合入 master；全部验证需要真机，开发机不做。
+- **下一步**:测试机按交接清单先建度量脚本量基线，再做第一批 M1–M4 并回填回执表；
+  分层更新、桌面端更新方式、是否加 CDN 三项拿到数据后由 owner 决定。
+- **验收**:交接清单 §2 的六项预算达标。
+- **引用**:[`方案与交接清单`](briefs/install-size-and-time-reduction-handoff.md)
 
 ---
 
 ## 受保护发行：Windows / macOS 真机验证与激活私钥安置
 
-- **状态**:🟡 已实现；linux-arm64 真机、linux-x86_64（模拟器整机）与 Windows（Wine 下加载并导入全部入口）已验证 ·
+- **状态**:🟡 已实现；Linux 与 Windows x64 受保护运行时已在真机运行，macOS、平台签名与安全扫描仍待完成 ·
   **归属**:deployment / founder
 - **当前事实**:安装包不再携带 Python 源码（ADR 0153）：产品编译为每平台一个原生库，授权只信任产品内置公钥，
   受保护构建里校验不可关闭。正式激活公钥 `activation-v1` 已内置；私钥在开发机的仓库外目录。
-- **堵点**:开发机没有 Windows、macOS 真机与签名身份；本月没有 GitHub Actions 额度。
+- **当前事实（2026-11-10）**:`0.4.1-private.18-a5a076c1e13f` 在 Windows VPS 以全新实例通过 4/4 服务、
+  自动化流、零 Traceback、停止和 mock Owner/免费激活链路；产品目录 `.py=0`、source map=0。该 VPS 的
+  Defender/实时保护关闭，且没有 Authenticode 身份；macOS x64/arm64 真机与签名身份仍缺。
+- **堵点**:缺 macOS 真机、Windows/macOS 签名身份、启用的 Windows 安全扫描环境和真实付费激活验收；
+  本月没有 GitHub Actions 额度。
 - **owner 决定（2026-11-09）**:改动已合并并推送到 master；真机验收交给部署测试机；激活私钥先留开发机。
-- **下一步**:在 Windows 与 macOS 真机上各运行一次 `deployment/tests/validate_protected_bundle.py`（交接清单 T2、T3，
-  **对外发布的前提**）；启用付费前把激活私钥装到官方 Home 并删除开发机副本（T4）；owner 确认方案满足
+- **下一步**:在启用 Defender 的受控 Windows 和 macOS x64/arm64 真机上完成签名包安装/升级/卸载及安全扫描
+  （**对外发布的前提**）；启用付费前把激活私钥装到官方 Home 并删除开发机副本（T4）；owner 确认方案满足
   ADR 0152 的源码保护门（T5）。
 - **验收**:Windows 与 macOS 的受保护安装包真实启动；付费账号在受保护的包上 `/v1/plan` 返回 `active`。
 - **引用**:[`受保护发行设计`](briefs/protected-release-design.md) · [`交接清单`](briefs/protected-release-handoff.md)
@@ -57,18 +75,17 @@
 
 ## 原生运行时接替容器发布（本地版与私有云版）
 
-- **状态**:🟡 代码已合入 `master`，等待真实环境验收 · **归属**:founder / deployment / desktop
+- **状态**:🟡 Linux 私有云与 Windows 本地运行时已验收；真实 Owner、签名发布与 macOS 仍待完成 · **归属**:founder / deployment / desktop
 - **当前事实**:2026-11-09 Founder 决定产品只有一个交付物——内置 CPython 的原生运行时，装在自己电脑上是本地版，
   装在自己的云服务器上是私有云版（公网 IP 或自有域名），两者都不需要 Docker、WSL、Nginx、PostgreSQL、Kanboard。
   容器发布链（Compose、镜像、`update`/`rollback`/`backup` 等）已从仓库删除（ADR 0150）。这取代了 2026-11-08
   "Linux 服务端保持容器化"的决定。
-- **与线上的差异**:生产官方 Home 目前仍在提供容器版 rc14 的安装入口；Founder 自己的个人中心运行的也是容器版 rc14
-  （见 [`rc14 验收`](evidence/contextoctopus-rc14-personal-center-e2e-2026-11-09.md)）。`master` 已不含管理它的代码，
-  需要对它执行更新、回滚、备份时使用 `e5d0b6a6` 的检出。容器实例的数据没有迁移到原生运行时的工具。
-- **堵点**:真实安装包（CPython、Caddy）没有在开发机构建过；裸 IP 的 HTTPS 证书签发未验证；原生发布还没有发布到官方主机。
-- **下一步**:按交接清单 T1 → T2/T3 → T14 → T11 执行。**原生发布发布并验证之前，不要用 `master` 重新构建和部署官网**
-  （官网的 Linux 安装入口会因找不到原生发布而显示不可用）。发布之后把官方 Home 的安装入口切到原生发布（交接清单 K3），
-  再决定容器版个人中心是重装为原生版还是保留到自然退役。
+- **线上事实（2026-11-10）**:Founder 的个人中心已是原生 systemd private18，5/5 healthy，通过
+  `carter-oc` / `carter-studio` 两个真实 HTTPS 域名访问；只保留 private17 rollback。官网、Account 与中心
+  相互独立，所有公开安装/包路径保持关闭，catalog 只返回 `available=false,url=null` 元数据。
+- **堵点**:正式中心的真实 Founder Owner 认领、受保护包安全扫描/平台签名、macOS 真机和公开发布批准。
+- **下一步**:Founder 完成一次真实 WorkOS 认领；在安全扫描、加固、签名和来源核验全部通过并获得明确批准前，
+  继续保持 `/install.sh`、`/server/catalog.json`、`/releases/**`、`/v2/**` 404，不发布任何候选字节。
 - **引用**:[`交接清单`](briefs/local-native-runtime-handoff.md) · [`终态设计`](briefs/oc-commercial-end-state-design.md) ·
   [`部署总览`](../deployment/README.md)
 
@@ -76,13 +93,15 @@
 
 ## 官网重新设计（面向普通用户）
 
-- **状态**:🟡 代码已合入 `master`，等待部署测试机验收与发布 · **归属**:founder / deployment
+- **状态**:🟡 已部署并完成 Linux/Windows HTTP 与真实浏览器验收；真实登录和安全发布门仍待完成 · **归属**:founder / deployment
 - **当前事实**:2026-11-09 Founder 决定官网按大众化产品重新设计：只剩首页、「我的 OC」（`/account`）和隐私页三个页面，
   中英双语，跟随系统明暗；已登录用户打开首页直接进入「我的 OC」。首页的地址表单、Agent 指令、「Recommended cloud」、
   `start.html` 和账户区的部署位置向导已删除。同日 Founder 要求用章鱼做品牌标志并在所有地方统一：标志只有一份定义
   （`tools/brand/mark.mjs`），官网、网页版、桌面客户端、手册、图标和分享卡片都已换成它，由视觉契约检查保证一致。
-- **堵点**:开发机没有安装包、服务器发布和真实的官方身份服务，「下载可用」「服务器命令可用」和真实登录只用模拟数据验证过。
-- **下一步**:部署测试机按交接说明 D1 → D12 执行。发布时机仍受上一项约束：原生发布发布并验证之前不要重新部署官网。
+- **当前事实（2026-11-10）**:首页、`/account` 与 WorkOS 跳转已在真实 Firefox 验收；三种桌面包显示
+  `Not available yet`，服务器版显示 `not published yet`，安装命令不展示。公开包路径均 404。
+- **堵点**:真实 Founder 登录需要本人凭证；下载可用性继续受安全扫描、签名和发布批准约束。
+- **下一步**:只做真实 Founder 登录/中心 SSO 人工验收；安全门关闭期间保持当前 fail-closed UI 与路由。
 - **验收**:D1–D12 全部通过（D9–D12 是统一的章鱼标志）。交接说明 §5 的四项内容（价格、首页文案、联系方式、第三方产品名）Founder 已于 2026-11-09 确认按现状发布。
 - **引用**:[`交接说明`](briefs/official-site-redesign-handoff.md) · [`官网 README`](../official/site/README.md)
 

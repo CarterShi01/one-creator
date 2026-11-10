@@ -21,7 +21,6 @@ from oc_app.bootstrap.storage import storage_runtime, registered_schemas
 from oc_app.bootstrap import owner_import as imp
 from oc_app.modules.account.adapters import users, credentials, device_authorizations as devices, session_tokens
 from oc_app.modules.account.adapters.sql_store import AccountStore, bind, decode
-from oc_app.modules.schedule.adapters.ownership import SqlScheduleOwnership
 from oc_app.tests.account_sql_fixture import account_store, EmptyProjects
 from storage.relational import SqlStorageError
 from storage.runtime import StorageRuntime
@@ -119,7 +118,6 @@ class P3aTests(unittest.TestCase):
     def test_authority_missing_and_cold_multi_instance(self):
         factory=self.target(); other=AccountStore(factory=factory,project_api=EmptyProjects())
         with self.assertRaises(SqlStorageError):other.adapter(users).ensure_owner('other')
-        with self.assertRaises(SqlStorageError):SqlScheduleOwnership(factory=factory).owner_of('job')
         with patch.dict(os.environ,{'OC_PLATFORM_ROOT':str(self.root),'OC_ACCOUNT_CREDENTIAL_LEDGER':'/not/a/source'}):
             with self.assertRaises(SqlStorageError):users.list_users()
             self.assertIsNotNone(self.users.get('owner-a'))
@@ -227,22 +225,10 @@ class P3aTests(unittest.TestCase):
         self.users.revoke_sessions('owner-a')
         self.assertIsNone(asyncio.run(sv.verify(session)))
 
-    def test_schedule_import_permissions_adoption_and_isolation(self):
-        path=self.root/'ownership.json'; path.write_text(json.dumps({'schema_version':1,'own':{'cron:job-a':'owner-a'}}))
-        factory=self.store.factory
-        p=imp.plan(dataset='schedule',sources={'ownership':str(path)},factory=factory)
-        imp.apply(p,factory=factory,approved_plan_digest=p.digest)
-        imp.verify(p,factory=factory)
-        imp.activate(p,factory=factory,approved_plan_digest=p.digest,writers_frozen=True)
-        ownership=SqlScheduleOwnership(factory=factory)
-        self.assertTrue(ownership.owned_by('job-a','owner-a'))
-        with self.assertRaises(PermissionError):ownership.claim('job-a','other')
-        path.write_text('broken legacy source ignored by runtime')
-        ownership.claim('job-b','owner-b')
-        self.assertEqual(ownership.owner_of('job-a'),'owner-a')
-        ownership.claim('system-job','system:cron')
-        self.assertEqual(ownership.owner_of('system-job'),'system:cron')
-        self.assertEqual(path.read_text(),'broken legacy source ignored by runtime')
+    def test_schedule_owner_dataset_is_retired(self):
+        # OC no longer owns schedules; its import path is gone and refuses clearly.
+        with self.assertRaises(ValueError):imp.owner_contract('schedule')
+        with self.assertRaises(ValueError):imp.initialize_empty(dataset='schedule',factory=self.target())
 
     def test_cli_dry_apply_verify_activate_and_permissions(self):
         from oc_app.hosts.cli.owner_storage import main
@@ -263,22 +249,6 @@ class P3aTests(unittest.TestCase):
                 self.assertEqual(main([operation,*common,*flags]),0)
         self.assertEqual(factory.path.stat().st_mode & 0o777,0o600)
         self.assertIsNotNone(AccountStore(factory=factory).adapter(users).get('owner-a'))
-
-    def test_readonly_plan_source_and_schedule_rejections(self):
-        source=self.root/'own.json';source.write_text('{"schema_version":1,"own":{"cron:a":"alice"}}')
-        source.chmod(0o444);factory=self.target()
-        p=imp.plan(dataset='schedule',sources={'ownership':str(source)},factory=factory)
-        source.chmod(0o600);source.write_text('{"schema_version":1,"own":{"cron:a":"bob"}}')
-        with self.assertRaises(ValueError):imp.apply(p,factory=factory,approved_plan_digest=p.digest)
-        for content in ('{','{"schema_version":1,"own":{"cron:a":null}}','{"schema_version":1,"own":{"job":"alice"}}'):
-            source.write_text(content)
-            with self.assertRaises(ValueError):imp.plan(dataset='schedule',sources={'ownership':str(source)},factory=factory)
-        source.write_text('{"schema_version":1,"own":{"cron:a":"alice"}}')
-        p=imp.plan(dataset='schedule',sources={'ownership':str(source)},factory=factory)
-        imp.apply(p,factory=factory,approved_plan_digest=p.digest)
-        imp.apply(p,factory=factory,approved_plan_digest=p.digest)
-        other=self.root/'alias';other.symlink_to(self.root,target_is_directory=True)
-        with self.assertRaises(Exception):imp.plan(dataset='schedule',sources={'ownership':str(other/'own.json')},factory=factory)
 
     def test_session_config_isolation_and_revoked_fallback(self):
         from oc_app.bootstrap.services import ApplicationServices
@@ -314,27 +284,6 @@ class P3aTests(unittest.TestCase):
             async def verify(self,token):raise AssertionError('storage error fell through to anonymous/legacy')
         chain=session_tokens.CompositeTokenVerifier((credentials.AccountCredentialTokenVerifier(store=target),Legacy()))
         with self.assertRaises(SqlStorageError):asyncio.run(chain.verify('any-token'))
-
-    def test_schedule_readonly_permission_and_cross_instance(self):
-        factory=self.target();imp.initialize_empty(dataset='schedule',factory=factory)
-        repo=SqlScheduleOwnership(factory=factory);repo.claim('a','alice')
-        other=SqlScheduleOwnership(factory=self.store.factory)
-        with self.assertRaises(SqlStorageError):other.owner_of('a')
-        writer=factory.connect();self.addCleanup(writer.close)
-        directory=factory.path.parent
-        # Database readonly under a real non-root UID; reads use live sidecars.
-        if os.geteuid()==0:self.fail('permission test requires unprivileged UID')
-        for suffix in ('','-wal','-shm'):
-            file=Path(str(factory.path)+suffix)
-            if file.exists():file.chmod(0o444)
-        try:
-            self.assertEqual(repo.owner_of('a'),'alice')
-            with self.assertRaises((SqlStorageError,sqlite3.DatabaseError)):repo.claim('b','bob')
-            self.assertIsNone(repo.owner_of('b'))
-        finally:
-            for suffix in ('','-wal','-shm'):
-                file=Path(str(factory.path)+suffix)
-                if file.exists():file.chmod(0o600)
 
 
 if __name__=='__main__':

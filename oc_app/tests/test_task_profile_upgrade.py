@@ -1,8 +1,53 @@
 """C6: the user explicitly upgrades a pinned Task to current Profile versions."""
 
 import unittest
+from copy import deepcopy
 
-from oc_app.tests.test_work_graph_versions import application, published_task, version
+from oc_app.modules.team.api.types import ProfileGraphVersion
+from oc_app.modules.work.application import WorkActor, WorkApplication
+from oc_app.tests.check_work_planning import IdempotentMemoryStore, Team
+
+
+def version(revision="1"):
+    return ProfileGraphVersion(
+        graph_id="oc.runtime.fixture", node_id="profile-id", revision=revision,
+        definition_digest="sha256:" + revision * 64,
+        manifest_digest="sha256:" + revision * 64,
+        generation_uuid="00000000-0000-4000-8000-00000000000" + revision,
+        skill_node_ids=("skill-id",),
+        reference="team/renamed-builder",
+    ).to_dict()
+
+
+def allocation():
+    return {
+        "state": "assigned",
+        "assignments": [{
+            "profile_ref": "team/builder", "responsibility": "Implement",
+            "participation": "lead",
+        }],
+        "alternatives": ["team/architect"], "rationale": "Reviewed owner",
+        "capability_gaps": [],
+    }
+
+
+def application():
+    team = Team()
+    team.profiles = deepcopy(Team.profiles)
+    team.profiles["builder"]["graph_version"] = version()
+    store = IdempotentMemoryStore()
+    app = WorkApplication(
+        store, actor=lambda: WorkActor("actor", allowed_projects=("demo",)),
+        project_lookup=lambda slug: {"slug": slug}, team=team,
+    )
+    return app, store, team
+
+
+def published_task(app):
+    task = app.create_task(
+        "demo", "Implement", allocation=allocation(), execution_mode="automatic",
+    )["task"]
+    return app._publish_materials("demo", task)
 
 
 def digest_pin(generation, content):
