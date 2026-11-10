@@ -23,16 +23,15 @@ from oc_app.tests.check_work import MemoryStore
 class IdempotentMemoryStore(MemoryStore):
     def __init__(self) -> None:
         super().__init__()
-        self.idempotency: dict[tuple[str, str], str] = {}
+        self.idempotency: dict[tuple[str | None, str], str] = {}
 
-    def create_task(self, project, *, title, description, dependencies, metadata):
+    def create_task(self, *, project, title, description, dependencies, metadata):
         key = str(metadata.get("oc_idempotency_key") or "")
         if key and (project, key) in self.idempotency:
             task_id = self.idempotency[(project, key)]
-            return {"ok": True, "deduped": True,
-                    "task": deepcopy(self.rows[project][task_id])}
+            return {"ok": True, "deduped": True, "task": self.get_task(task_id)}
         result = super().create_task(
-            project, title=title, description=description,
+            project=project, title=title, description=description,
             dependencies=dependencies, metadata=metadata,
         )
         if key:
@@ -67,7 +66,7 @@ class Team:
     def list_roster(self) -> dict:
         return {"roles": [deepcopy(row) for row in self.profiles.values()]}
 
-    def resolve_assignment(self, project: str, assignee: str) -> dict:
+    def resolve_assignment(self, project: str | None, assignee: str) -> dict:
         profile = self.profiles.get(assignee)
         if profile is None:
             raise ValueError(f"Task assignee {assignee!r} is not a declared Team Profile")
@@ -124,7 +123,7 @@ async def check() -> None:
         ]
         assert context["existing_work"]["count"] == 0
 
-        invalid = application.validate_plan("demo", [
+        invalid = application.validate_plan(project="demo", tasks=[
             {
                 "key": "a", "title": "", "outcome": "A",
                 "acceptance": [], "depends_on": ["b"],
@@ -153,7 +152,7 @@ async def check() -> None:
         assert "not a declared Team Profile" in messages
         assert "does not apply" in messages
 
-        split = application.validate_plan("demo", [
+        split = application.validate_plan(project="demo", tasks=[
             {"key": "source", "title": "Source", "outcome": "Source exists",
              "acceptance": ["Source accepted"], "depends_on": []},
             {"key": "left", "title": "Left", "outcome": "Left exists",
@@ -218,8 +217,7 @@ async def check() -> None:
                 "execution_mode": "automatic",
             },
         ]
-        preview = application.validate_plan(
-            "project://demo", tasks, root_key="verify", advisors=["architect"],
+        preview = application.validate_plan(project="project://demo", tasks=tasks, root_key="verify", advisors=["architect"],
             inspection={
                 "candidate_refs": ["team/architect", "team/builder", "team/qa"],
                 "inspected_refs": [
@@ -240,8 +238,7 @@ async def check() -> None:
         }]
         assert preview["schema"] == "oc.task-plan/3"
 
-        invalid_inspection = application.validate_plan(
-            "demo", tasks, root_key="verify",
+        invalid_inspection = application.validate_plan(project="demo", tasks=tasks, root_key="verify",
             inspection={
                 "candidate_refs": ["team/other-project"],
                 "inspected_refs": ["team/builder/coding"],
@@ -254,7 +251,7 @@ async def check() -> None:
         assert "does not apply" in inspection_messages
         assert "candidate Role or one of its descendants" in inspection_messages
 
-        invalid_automatic = application.validate_plan("demo", [{
+        invalid_automatic = application.validate_plan(project="demo", tasks=[{
             "key": "only", "title": "Ambiguous owners", "outcome": "Done",
             "acceptance": ["Done"], "depends_on": [],
             "execution_mode": "automatic",
@@ -273,7 +270,7 @@ async def check() -> None:
         assert not invalid_automatic["valid"]
         assert "exactly one lead" in str(invalid_automatic["problems"])
 
-        no_team = application.validate_plan("demo", [{
+        no_team = application.validate_plan(project="demo", tasks=[{
             "key": "only", "title": "System action", "outcome": "Done",
             "acceptance": ["Done"], "depends_on": [],
             "execution_mode": "automatic",
@@ -287,7 +284,7 @@ async def check() -> None:
         assert no_team["tasks"][0]["dispatchable"] is False
         assert no_team["tasks"][0]["requires_default_execution"] is True
 
-        manual_multi = application.validate_plan("demo", [{
+        manual_multi = application.validate_plan(project="demo", tasks=[{
             "key": "only", "title": "Joint review", "outcome": "Reviewed",
             "acceptance": ["Reviewed"], "depends_on": [],
             "execution_mode": "manual",
@@ -308,8 +305,7 @@ async def check() -> None:
         assert manual_multi["tasks"][0]["hand"] is None
 
         try:
-            application.commit_plan(
-                "demo", tasks, advisors=["architect"], plan_digest="stale",
+            application.commit_plan(project="demo", tasks=tasks, advisors=["architect"], plan_digest="stale",
                 root_key="verify", inspection=preview["inspection"],
             )
         except ValueError as error:
@@ -318,8 +314,7 @@ async def check() -> None:
             raise AssertionError("commit accepted a plan different from the preview")
         assert store.next_id == 1
 
-        committed = application.commit_plan(
-            "demo", tasks, advisors=["architect"],
+        committed = application.commit_plan(project="demo", tasks=tasks, advisors=["architect"],
             root_key="verify",
             plan_digest=preview["plan_digest"],
             inspection=preview["inspection"],
@@ -328,10 +323,10 @@ async def check() -> None:
             "research", "build", "verify",
         ]
         ids = committed["task_ids"]
-        assert store.rows["demo"][ids["build"]]["dependencies"] == [ids["research"]]
-        assert store.rows["demo"][ids["verify"]]["dependencies"] == [ids["build"]]
-        assert store.rows["demo"][ids["build"]]["execution"]["hand"] == "codex"
-        assert store.rows["demo"][ids["verify"]]["execution"]["hand"] == "claude-code"
+        assert store.rows[ids["build"]]["dependencies"] == [ids["research"]]
+        assert store.rows[ids["verify"]]["dependencies"] == [ids["build"]]
+        assert store.rows[ids["build"]]["execution"]["hand"] == "codex"
+        assert store.rows[ids["verify"]]["execution"]["hand"] == "claude-code"
         assert committed["root_id"] == ids["verify"]
         assert committed["graph"]["root_id"] == ids["verify"]
         assert committed["schema"] == "oc.task-plan-commit/3"
@@ -342,23 +337,23 @@ async def check() -> None:
             ).fetchone()[0]
         assert stored == 1
         assert all(
-            store.rows["demo"][ids[key]]["execution"]["materials_committed"]
+            store.rows[ids[key]]["execution"]["materials_committed"]
             for key in ("build", "verify")
         )
         brief = application.read_context(
-            f"kanban://demo/_work/{ids['research']}", ref="brief.md",
+            f"work://task/{ids['research']}", ref="brief.md",
         )["content"]
         assert "## Acceptance" in brief
         assert "Record evidence" in brief
         spec = application.read_context(
-            f"kanban://demo/_work/{ids['verify']}", ref="spec.md",
+            f"work://task/{ids['verify']}", ref="spec.md",
         )["content"]
         assert "# Affair specification" in spec
         assert "## Success criteria" in spec
 
         try:
             application.write_context(
-                f"kanban://demo/_work/{ids['research']}", ref="brief.md",
+                f"work://task/{ids['research']}", ref="brief.md",
                 body="Execution has refined this brief.\n",
             )
         except PermissionError as error:
@@ -366,8 +361,7 @@ async def check() -> None:
         else:
             raise AssertionError("execution replaced the fixed Task brief")
 
-        repeated = application.commit_plan(
-            "demo", tasks, advisors=["architect"],
+        repeated = application.commit_plan(project="demo", tasks=tasks, advisors=["architect"],
             root_key="verify",
             plan_digest=preview["plan_digest"],
             inspection=preview["inspection"],
@@ -377,10 +371,10 @@ async def check() -> None:
         assert all(row["deduped"] for row in repeated["tasks"])
         assert store.next_id == 4
         assert application.read_context(
-            f"kanban://demo/_work/{ids['research']}", ref="brief.md",
+            f"work://task/{ids['research']}", ref="brief.md",
         )["content"] == brief
 
-        receipt = application.plan_receipt("demo", preview["plan_digest"])
+        receipt = application.plan_receipt(preview["plan_digest"], project="demo")
         assert receipt["inspection"] == preview["inspection"]
         assert receipt["root_task_ref"].endswith("/" + ids["verify"])
         assert receipt["tasks"][0]["allocation"]["state"] in {
@@ -388,7 +382,7 @@ async def check() -> None:
         }
 
         unresolved = application.create_task(
-            "demo", "Await a specialist", execution_mode="automatic",
+            "Await a specialist", project="demo", execution_mode="automatic",
             allocation={
                 "state": "unresolved", "assignments": [], "alternatives": [],
                 "rationale": "No current Profile has the capability.",
@@ -397,12 +391,12 @@ async def check() -> None:
         )["task"]
         assert unresolved["execution"]["dispatchable"] is False
         assert unresolved["id"] not in {
-            row["id"] for row in application.ready_tasks("demo")["tasks"]
+            row["id"] for row in application.ready_tasks(project="demo")["tasks"]
         }
 
-        before = application.get_task("demo", ids["research"])
+        before = application.get_task(ids["research"])
         updated = application.update_task(
-            "demo", ids["research"], expected_revision=before["revision"],
+            ids["research"], project="demo", expected_revision=before["revision"],
             allocation={
                 "state": "assigned",
                 "assignments": [{"profile_ref": "team/architect",
@@ -413,8 +407,57 @@ async def check() -> None:
             },
         )
         assert updated["task"]["allocation"]["state"] == "assigned"
-        changes = application.task_change_evidence("demo", ids["research"])
+        changes = application.task_change_evidence(ids["research"])
         assert changes["events"][0]["kind"] == "allocation_changed"
+        assert changes["project"] == "demo"
+
+        # ADR 0156: a plan may have no Project; only Profiles for every Project apply.
+        unscoped_context = application.planning_context()
+        assert unscoped_context["project"] is None
+        assert {row["name"] for row in unscoped_context["team"]["profiles"]} == {"architect"}
+        assert unscoped_context["existing_work"]["project"] == "none"
+        assert "context_closure" not in unscoped_context
+        loose_tasks = [{
+            "key": "note", "title": "Draft the launch note", "outcome": "A note exists",
+            "acceptance": ["The note is reviewed"], "depends_on": [],
+            "execution_mode": "manual",
+            "allocation": {
+                "state": "assigned",
+                "assignments": [{"profile_ref": "team/architect",
+                                 "responsibility": "Write it", "participation": "lead"}],
+                "alternatives": [], "rationale": "The architect writes it.",
+                "capability_gaps": [],
+            },
+        }]
+        rejected = application.validate_plan(tasks=[{
+            **loose_tasks[0], "allocation": {
+                **loose_tasks[0]["allocation"],
+                "assignments": [{"profile_ref": "team/builder",
+                                 "responsibility": "Write it", "participation": "lead"}],
+            },
+        }], root_key="note")
+        assert not rejected["valid"]
+        assert "does not apply" in "\n".join(row["message"] for row in rejected["problems"])
+        loose_preview = application.validate_plan(tasks=loose_tasks, root_key="note")
+        assert loose_preview["valid"], loose_preview["problems"]
+        assert loose_preview["project"] is None
+        loose_commit = application.commit_plan(
+            tasks=loose_tasks, root_key="note", plan_digest=loose_preview["plan_digest"],
+        )
+        loose_id = loose_commit["root_id"]
+        assert application.get_task(loose_id, project="none")["project"] is None
+        loose_receipt = application.plan_receipt(loose_preview["plan_digest"], project="none")
+        assert loose_receipt["root_task_ref"] == f"work://task/{loose_id}"
+        assert loose_receipt["receipt_id"] == f"plan:{loose_preview['plan_digest']}"
+        try:
+            application.plan_receipt(loose_preview["plan_digest"], project="demo")
+        except KeyError:
+            pass
+        else:
+            raise AssertionError("a plan receipt matched another Project")
+        assert "Project: none" in application.read_context(
+            f"work://task/{loose_id}", ref="spec.md",
+        )["content"]
 
 
 def main() -> int:

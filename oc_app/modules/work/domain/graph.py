@@ -148,7 +148,7 @@ def task_family(tasks: list[dict], selected: str) -> tuple[str, list[dict]]:
     return root_id, [task for task in tasks if str(task.get("id")) in visible]
 
 
-def graph_projection(tasks: list[dict], *, project: str, board: str,
+def graph_projection(tasks: list[dict], *, project: str | None,
                      root_id: str = "", limit: int = 1000) -> dict:
     by_id = {str(task.get("id")): dict(task) for task in tasks}
     bounded = max(1, min(int(limit), 1000))
@@ -180,7 +180,6 @@ def graph_projection(tasks: list[dict], *, project: str, board: str,
     ]
     return {
         "project": project,
-        "board": board,
         "root_id": root_id,
         "cards": nodes,
         "links": links,

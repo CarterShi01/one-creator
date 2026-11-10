@@ -7,6 +7,47 @@ import json
 from storage.relational import SQLiteFactory, SQLiteRepository
 from oc_app.bootstrap.storage import repository_factory
 
+# ADR 0156: Plans and change evidence may concern Tasks without a Project, and
+# both are looked up by their global keys.  The ``work.planning.v1`` tables are
+# rebuilt with every row copied.  A plan digest already covers its Project.
+WORK_PLANNING_V2_SQL = """
+CREATE TABLE work_plan_commit_receipt_next (
+  receipt_id   TEXT PRIMARY KEY,
+  project      TEXT,
+  plan_digest  TEXT NOT NULL UNIQUE,
+  committed_at TEXT NOT NULL,
+  doc          TEXT NOT NULL
+);
+INSERT INTO work_plan_commit_receipt_next SELECT receipt_id, project, plan_digest,
+  committed_at, doc FROM work_plan_commit_receipt;
+
+CREATE TABLE work_plan_change_evidence_next (
+  seq         INTEGER PRIMARY KEY AUTOINCREMENT,
+  event_id    TEXT NOT NULL UNIQUE,
+  project     TEXT,
+  task_id     TEXT NOT NULL,
+  kind        TEXT NOT NULL,
+  occurred_at TEXT NOT NULL,
+  doc         TEXT NOT NULL
+);
+INSERT INTO work_plan_change_evidence_next SELECT seq, event_id, project, task_id, kind,
+  occurred_at, doc FROM work_plan_change_evidence;
+
+DELETE FROM sqlite_sequence WHERE name = 'work_plan_change_evidence_next';
+INSERT INTO sqlite_sequence(name, seq)
+  SELECT name || '_next', seq FROM sqlite_sequence WHERE name = 'work_plan_change_evidence';
+
+DROP TABLE work_plan_commit_receipt;
+DROP TABLE work_plan_change_evidence;
+ALTER TABLE work_plan_commit_receipt_next RENAME TO work_plan_commit_receipt;
+ALTER TABLE work_plan_change_evidence_next RENAME TO work_plan_change_evidence;
+
+CREATE INDEX ix_work_plan_receipt_project
+  ON work_plan_commit_receipt(project, committed_at DESC);
+CREATE INDEX ix_work_plan_change_task
+  ON work_plan_change_evidence(task_id, seq DESC);
+"""
+
 
 class ObjectDbPlanReceiptRepository(SQLiteRepository):
     def __init__(self, path=None, *, factory: SQLiteFactory | None = None, connection=None) -> None:
@@ -21,8 +62,8 @@ class ObjectDbPlanReceiptRepository(SQLiteRepository):
         encoded = self._encoded(receipt)
         with self._write() as connection:
             existing = connection.execute(
-                "SELECT doc FROM work_plan_commit_receipt WHERE project=? AND plan_digest=?",
-                (receipt["project"], receipt["plan_digest"]),
+                "SELECT doc FROM work_plan_commit_receipt WHERE plan_digest=?",
+                (receipt["plan_digest"],),
             ).fetchone()
             if existing is not None:
                 existing_doc = json.loads(existing["doc"])
@@ -56,23 +97,22 @@ class ObjectDbPlanReceiptRepository(SQLiteRepository):
         return {"ref": f"work-change://{event['event_id']}",
                 "event": event, "deduped": False}
 
-    def get_commit(self, project: str, plan_digest: str) -> dict | None:
+    def get_commit(self, plan_digest: str) -> dict | None:
         with self._read() as connection:
             row = connection.execute(
-                "SELECT doc FROM work_plan_commit_receipt WHERE project=? AND plan_digest=?",
-                (project, plan_digest),
+                "SELECT doc FROM work_plan_commit_receipt WHERE plan_digest=?",
+                (plan_digest,),
             ).fetchone()
         return json.loads(row["doc"]) if row is not None else None
 
-    def list_changes(self, project: str, task_id: str,
-                     limit: int = 200) -> list[dict]:
+    def list_changes(self, task_id: str, limit: int = 200) -> list[dict]:
         bounded = max(1, min(int(limit), 500))
         with self._read() as connection:
             rows = connection.execute(
-                "SELECT doc FROM work_plan_change_evidence WHERE project=? AND task_id=? ORDER BY seq DESC LIMIT ?",
-                (project, task_id, bounded),
+                "SELECT doc FROM work_plan_change_evidence WHERE task_id=? ORDER BY seq DESC LIMIT ?",
+                (task_id, bounded),
             ).fetchall()
         return [json.loads(row["doc"]) for row in rows]
 
 
-__all__ = ["ObjectDbPlanReceiptRepository"]
+__all__ = ["ObjectDbPlanReceiptRepository", "WORK_PLANNING_V2_SQL"]

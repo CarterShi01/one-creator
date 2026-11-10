@@ -88,11 +88,11 @@ def _team_role_counts(*, storage_catalog=None, sql_runtime=None):
                                    storage_catalog=storage_catalog, sql_runtime=sql_runtime,
                                    goal_db_path=sql_runtime.relational.path if sql_runtime is not None else None)
     counts: dict[str, int] = {}
-    for project in services.project_api.list_projects().get("projects") or ():
-        slug = str(project.get("slug") or "")
-        if not slug:
-            continue
-        for task in services.work_api.list_tasks(slug).get("tasks") or ():
+    # Every Project's Tasks and the Tasks without a Project, one scope at a time.
+    scopes = [str(project.get("slug") or "")
+              for project in services.project_api.list_projects().get("projects") or ()]
+    for scope in [*filter(None, scopes), "none"]:
+        for task in services.work_api.list_tasks(project=scope).get("tasks") or ():
             assignee = str(task.get("assignee") or "").strip()
             if assignee:
                 counts[assignee] = counts.get(assignee, 0) + 1

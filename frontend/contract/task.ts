@@ -1,4 +1,7 @@
-/** Work-authoritative Project Task surface. */
+/** Work-authoritative Task surface; a Task may optionally belong to a Project (ADR 0156). */
+
+/** The `project` filter value that selects Tasks without a Project. */
+export const NO_PROJECT = "none";
 
 export const TASK_STATUS = [
   "todo", "ready", "running", "blocked", "done", "archived",
@@ -29,10 +32,12 @@ export interface TaskDagMembership {
 
 export interface ProjectTask {
   id: string;
+  /** `work://task/{id}` */
   ref: string;
+  /** `work://task/{id}/context` */
   context_ref: string;
-  project: string;
-  board: string;
+  /** null for a Task without a Project. */
+  project: string | null;
   title: string;
   description: string;
   status: TaskStatus;
@@ -54,10 +59,12 @@ export interface ProjectTask {
   depth?: number;
 }
 
+/** `GET /v1/work/tasks?project=`: no project lists every visible Task; `none` only those without one. */
 export interface ProjectTaskPage {
-  observed_at: string;
-  project: string;
-  board: string;
+  /** The filter as given: a slug, "none", or null for every visible Task. */
+  project: string | null;
+  count: number;
+  truncated: boolean;
   tasks: ProjectTask[];
 }
 
@@ -66,6 +73,7 @@ export interface TaskBoardColumnPage {
   /** root = one card per complete affair; all is reserved for internal attention reads. */
   level: "root" | "all";
   status: Exclude<TaskStatus, "archived">;
+  /** The filter as given: a slug, "none", or null for every visible Task. */
   project: string | null;
   query: string;
   count: number;
@@ -76,7 +84,7 @@ export interface TaskBoardColumnPage {
 
 export interface TaskRecordPage {
   schema_version: "oc.task-record-page/1";
-  project: string;
+  project: string | null;
   query: string;
   count: number;
   total: number;
@@ -86,8 +94,8 @@ export interface TaskRecordPage {
 
 export interface TaskDagPage {
   schema_version: "oc.task-dag/2";
-  project: string;
-  board: string;
+  /** The selected Task's Project, or null. */
+  project: string | null;
   root_id: string;
   selected_id: string;
   cards: ProjectTask[];
@@ -119,7 +127,10 @@ export interface TaskContextView {
 }
 
 export type TaskMutationRequest =
-  | { action: "create"; request_id?: string; title: string; description?: string; dependencies?: string[];
+  | { action: "create"; request_id?: string; title: string;
+      /** Omit (or "none") for a Task without a Project. */
+      project?: string;
+      description?: string; dependencies?: string[];
       assignee?: string; execution_mode?: TaskExecutionMode; acceptance?: string[];
       required_capabilities?: string[]; brief?: string; spec?: AffairSpec;
       /** Open the automatic Task to any Agent serving the Project instead of a Team Profile. */

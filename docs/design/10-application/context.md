@@ -38,12 +38,12 @@ Root findings + 其他证据 ──> KnowledgePromotion ──> Founder 审核
 project://<project>/context/notes/<path>                   项目笔记
 project://<project>/context/resources/<path>               通用资源与原长期记忆
 project://<project>/context/<genre>/<path>                 Project 六文种
-project://<project>/work/tasks/<task>/context              一次 Task 的执行目录
-project://<project>/work/tasks/<task>/context/<document>   一份 Task 执行文档
+work://task/<task>/context                                 一次 Task 的执行目录（ADR 0156）
+work://task/<task>/context/<document>                      一份 Task 执行文档
 ```
 
-新写入和新合同只生成 `project://`。`memory://project/.../tasks/.../context/...` 与早期 `kanban://.../context`
-仅由 Task Context decoder 作为迁移期读入别名接受，不再代表一个 Memory owner。Work 保存 Task、状态、
+Task Context 不属于 Project：它位于空间根下的 `content/work/<task>/context`，只接受 `work://task/` 引用，
+不再读取 `memory://`、`kanban://` 或 `project://.../work/tasks/...` 旧别名。Work 保存 Task、状态、
 依赖、评论和必要 ref，不保存 Markdown 长正文。
 
 ## 2. 执行与发布 Role 图
@@ -82,7 +82,7 @@ Contexture 再渐进披露 publication ref；open 不执行 Tool，也不把自�
 每个 Task 的目录固定为：
 
 ```text
-project://<project>/work/tasks/<task>/context/
+work://task/<task>/context/
 ├── spec.md        # 仅 Root：整件事的边界与成功标准
 ├── brief.md       # 每个 Task：节点执行契约，流程管理
 ├── inherited.md   # 直接前置 Task findings 的确定性编译，流程管理

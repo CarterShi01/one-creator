@@ -45,9 +45,9 @@ def application():
 
 def published_task(app):
     task = app.create_task(
-        "demo", "Implement", allocation=allocation(), execution_mode="automatic",
+        "Implement", project="demo", allocation=allocation(), execution_mode="automatic",
     )["task"]
-    return app._publish_materials("demo", task)
+    return app._publish_materials(task)
 
 
 def digest_pin(generation, content):
@@ -62,9 +62,9 @@ class TaskProfileUpgradeTests(unittest.TestCase):
         team.profiles["builder"]["graph_version"] = digest_pin("1", "a")
         task = published_task(app)
         team.profiles["builder"]["graph_version"] = digest_pin("2", "a")  # other Profile changed
-        descriptor = app.task_execution("demo", task["id"])
+        descriptor = app.task_execution(task["id"])
         self.assertEqual(descriptor["profile_versions"][0]["graph_version"], digest_pin("1", "a"))
-        result = app.upgrade_task_profiles("demo", task["id"], expected_revision=task["revision"])
+        result = app.upgrade_task_profiles(task["id"], expected_revision=task["revision"])
         self.assertEqual(result["profiles"][0]["status"], "unchanged")
 
     def test_changed_profile_blocks_until_the_user_upgrades(self):
@@ -73,12 +73,12 @@ class TaskProfileUpgradeTests(unittest.TestCase):
         task = published_task(app)
         team.profiles["builder"]["graph_version"] = digest_pin("2", "b")
         with self.assertRaisesRegex(RuntimeError, "upgrade_required"):
-            app.task_execution("demo", task["id"])
+            app.task_execution(task["id"])
         with self.assertRaises(ValueError):
-            app.upgrade_task_profiles("demo", task["id"], expected_revision="stale")
-        result = app.upgrade_task_profiles("demo", task["id"], expected_revision=task["revision"])
+            app.upgrade_task_profiles(task["id"], expected_revision="stale")
+        result = app.upgrade_task_profiles(task["id"], expected_revision=task["revision"])
         self.assertEqual(result["profiles"][0]["status"], "upgraded")
-        descriptor = app.task_execution("demo", task["id"])
+        descriptor = app.task_execution(task["id"])
         self.assertEqual(descriptor["profile_versions"][0]["graph_version"], digest_pin("2", "b"))
 
 

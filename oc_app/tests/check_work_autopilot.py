@@ -22,7 +22,7 @@ ANY_AGENT = {
 
 def _unattended(work, title, **values):
     return work.create_task(
-        "demo", title, execution_mode="automatic", allocation=ANY_AGENT,
+        title, project="demo", execution_mode="automatic", allocation=ANY_AGENT,
         acceptance=[f"{title} is verified"], unattended=True, **values,
     )["task"]
 
@@ -58,25 +58,25 @@ def check() -> None:
         assert anywhere["execution"]["unattended"] is True
         assert anywhere["execution"]["machine"] is None and anywhere["execution"]["agent"] is None
         assert anywhere["execution"]["materials_committed"]
-        assert work.get_task("demo", anywhere["id"])["status"] == "ready"
+        assert work.get_task(anywhere["id"])["status"] == "ready"
         pinned = _unattended(work, "Run nightly checks", machine=MACHINE.upper())
         assert pinned["execution"]["machine"] == MACHINE
-        plain = work.create_task("demo", "Write notes")["task"]
+        plain = work.create_task("Write notes", project="demo")["task"]
         assert plain["execution"]["unattended"] is False and plain["execution"]["machine"] is None
-        _refused(lambda: work.create_task("demo", "x", unattended=True), "requires an automatic")
-        _refused(lambda: work.create_task("demo", "x", execution_mode="automatic",
+        _refused(lambda: work.create_task("x", project="demo", unattended=True), "requires an automatic")
+        _refused(lambda: work.create_task("x", project="demo", execution_mode="automatic",
                                           allocation=ANY_AGENT, machine=MACHINE),
                  "only be chosen for an Autopilot Task")
         _refused(lambda: _unattended(work, "x", machine="build-01"), "machine://")
-        _refused(lambda: work.create_task("demo", "x", execution_mode="automatic",
+        _refused(lambda: work.create_task("x", project="demo", execution_mode="automatic",
                                           allocation=ANY_AGENT, unattended="yes"),
                  "true or false")
         _refused(lambda: _unattended(work, "x", agent="Not An Agent"), "short lowercase id")
         codex_only = _unattended(work, "Review with Codex", machine=MACHINE, agent="codex")
         assert codex_only["execution"]["agent"] == "codex"
-        moved = work.update_task("demo", pinned["id"], machine=OTHER)["task"]
+        moved = work.update_task(pinned["id"], machine=OTHER)["task"]
         assert moved["execution"]["machine"] == OTHER
-        moved = work.update_task("demo", pinned["id"], machine=MACHINE)["task"]
+        moved = work.update_task(pinned["id"], machine=MACHINE)["task"]
         assert moved["execution"]["machine"] == MACHINE
 
         # --- Registration ------------------------------------------------------
@@ -98,7 +98,7 @@ def check() -> None:
         ordinary = leases.next_task("claude")
         assert ordinary["work"] is None
         assert {row["reason"] for row in ordinary["skipped"]} == {"runs on OC Autopilot"}
-        _refused(lambda: leases.claim_task("demo", anywhere["id"], "claude"),
+        _refused(lambda: leases.claim_task(anywhere["id"], "claude"),
                  "runs on OC Autopilot")
 
         # Autopilot on another machine gets only the Task without a machine.
@@ -120,7 +120,7 @@ def check() -> None:
 
         # --- check-lease ---------------------------------------------------------
         token = mine["lease"]["token"]
-        before = leases.task_lease("demo", pinned["id"])
+        before = leases.task_lease(pinned["id"])
         events = len(before["timeline"])
         holder = before["lease"]["holder"]
         assert holder["machine"] == MACHINE and holder["slot"] == 0
@@ -132,24 +132,24 @@ def check() -> None:
         clock.advance(400)  # past the report interval: renewed without a timeline entry
         renewed = leases.check_lease(token)
         assert renewed["expires_at"] > expires
-        assert len(leases.task_lease("demo", pinned["id"])["timeline"]) == events
+        assert len(leases.task_lease(pinned["id"])["timeline"]) == events
 
         # A steer and an answer are visible to Autopilot at once.
-        leases.control_task("demo", pinned["id"], "steer", note="Skip the flaky suite")
+        leases.control_task(pinned["id"], "steer", note="Skip the flaky suite")
         steered = leases.check_lease(token)
         assert steered["control"]["note"] == "Skip the flaky suite"
         assert steered["control"]["revision"] == 1
         leases.ask_human(token, "Which branch?", options=["main", "next"])
         waiting = leases.check_lease(token)
         assert waiting["state"] == "waiting_human" and waiting["question"]["text"] == "Which branch?"
-        leases.answer_question("demo", pinned["id"], "main")
+        leases.answer_question(pinned["id"], "main")
         answered = leases.check_lease(token)
         assert answered["state"] == "active" and answered["answer_pending"]
         assert leases.report_progress(token, "Read the answer")["answer"]["text"] == "main"
         assert not leases.check_lease(token)["answer_pending"]
 
         # A stop ends the hold; the next check says so.
-        leases.control_task("demo", pinned["id"], "stop", note="Not needed")
+        leases.control_task(pinned["id"], "stop", note="Not needed")
         stopped = leases.check_lease(token)
         assert stopped["ok"] is False and stopped["ended"] and stopped["state"] == "revoked"
 
@@ -173,12 +173,12 @@ def check() -> None:
         identity.use("alice", "oc-hand-build-02-autopilot")
         expired = leases.check_lease(other["lease"]["token"])
         assert expired["ok"] is False and expired["state"] == "expired"
-        assert work.get_task("demo", anywhere["id"])["status"] == "ready"
+        assert work.get_task(anywhere["id"])["status"] == "ready"
         assert reachability({"wake_level": "resident", "last_wake_latency_seconds": 3,
                              "last_seen_at": clock()}, now=clock())["state"] == "on_call"
 
         # Switching an unattended Task to manual clears its runner.
-        manual = work.update_task("demo", anywhere["id"], execution_mode="manual")["task"]
+        manual = work.update_task(anywhere["id"], execution_mode="manual")["task"]
         assert manual["execution"]["unattended"] is False and manual["execution"]["machine"] is None
 
         # Removing a machine forgets its presence and names the credentials to revoke.

@@ -11,16 +11,16 @@ class PlanningContext(Tool):
     def __init__(self) -> None:
         super().__init__(
             name="context",
-            description="Read existing Project work and applicable Team Profiles before planning.",
+            description="Read existing work and applicable Team Profiles before planning; a plan may optionally belong to a Project.",
             read_only=True,
         )
 
     async def invoke(
-        self, project: str, task_id: str | None = None, task_limit: int = 200,
+        self, project: str | None = None, task_id: str | None = None, task_limit: int = 200,
         context_byte_budget: int = 262_144,
     ) -> dict:
         return services(self).work_api.planning_context(
-            project, task_id=task_id, task_limit=task_limit,
+            project=project, task_id=task_id, task_limit=task_limit,
             context_byte_budget=context_byte_budget,
         )
 
@@ -34,13 +34,13 @@ class ValidatePlan(Tool):
         )
 
     async def invoke(
-        self, project: str, root_key: str, tasks: list[dict],
+        self, root_key: str, tasks: list[dict], project: str | None = None,
         advisors: list[str] | None = None,
         spec: dict | None = None,
         inspection: dict | None = None,
     ) -> dict:
         return services(self).work_api.validate_plan(
-            project, tasks, root_key=root_key, advisors=advisors, spec=spec,
+            tasks, root_key=root_key, project=project, advisors=advisors, spec=spec,
             inspection=inspection,
         )
 
@@ -53,13 +53,14 @@ class CommitPlan(Tool):
         )
 
     async def invoke(
-        self, project: str, root_key: str, tasks: list[dict], plan_digest: str,
+        self, root_key: str, tasks: list[dict], plan_digest: str,
+        project: str | None = None,
         advisors: list[str] | None = None,
         spec: dict | None = None,
         inspection: dict | None = None,
     ) -> dict:
         return services(self).work_api.commit_plan(
-            project, tasks, root_key=root_key, plan_digest=plan_digest,
+            tasks, root_key=root_key, plan_digest=plan_digest, project=project,
             advisors=advisors, spec=spec, inspection=inspection,
         )
 
@@ -72,8 +73,8 @@ class GetPlanReceipt(Tool):
             read_only=True,
         )
 
-    async def invoke(self, project: str, plan_digest: str) -> dict:
-        return services(self).work_api.plan_receipt(project, plan_digest)
+    async def invoke(self, plan_digest: str, project: str | None = None) -> dict:
+        return services(self).work_api.plan_receipt(plan_digest, project=project)
 
 
 class TaskChangeEvidence(Tool):
@@ -84,8 +85,10 @@ class TaskChangeEvidence(Tool):
             read_only=True,
         )
 
-    async def invoke(self, project: str, task_id: str, limit: int = 200) -> dict:
-        return services(self).work_api.task_change_evidence(project, task_id, limit=limit)
+    async def invoke(self, task_id: str, project: str | None = None, limit: int = 200) -> dict:
+        return services(self).work_api.task_change_evidence(
+            task_id, project=project, limit=limit,
+        )
 
 
 class FrameOutcome(Skill):
@@ -152,7 +155,7 @@ class CritiquePlan(Skill):
                 "Before validation, check that the plan covers the user's whole outcome, every Task "
                 "has observable acceptance, every edge carries an actual prerequisite, the unique "
                 "Root performs final integration and overall acceptance, assigned Profiles apply to "
-                "the Project, automatic assigned Tasks have exactly one lead, unresolved automatic "
+                "the plan's Project (or to every Project when the plan has none), automatic assigned Tasks have exactly one lead, unresolved automatic "
                 "Tasks remain non-dispatchable, and the number of Tasks is the minimum that preserves "
                 "ownership, parallelism, review, and retry boundaries. Merge fragments that only pass "
                 "conversation between the same owner; report unresolved capability gaps rather than "
@@ -199,7 +202,8 @@ class PlanningRole(Role):
             name="planning",
             description="Inspect Team candidates, preview, and idempotently commit an allocated Task DAG.",
             instructions=(
-                "Planning is a pure preview until commit-plan. Team Profiles supply planning lenses "
+                "Planning is a pure preview until commit-plan. A plan's Tasks may optionally "
+                "belong to one Project. Team Profiles supply planning lenses "
                 "and execution assignments; OC Work remains the only Task and DAG authority. Open "
                 "plan-work for the complete orchestration procedure."
             ),

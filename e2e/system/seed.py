@@ -22,7 +22,7 @@ from oc_app.modules.project.adapters import ObjectDbKnowledgePromotionRepository
 from oc_app.modules.project.adapters import ObjectDbProjectWorkspaceRepository
 from oc_app.modules.project.adapters.objectdb_repository import ObjectDbProjectRepository
 from oc_app.modules.project.adapters.content_storage import ContentProjectContextStorage
-from oc_app.modules.project.adapters.task_context_storage import ContentTaskContextStorage
+from oc_app.modules.work.adapters.task_context_storage import ContentTaskContextStorage
 from oc_app.modules.project.context_storage import ProjectContextStorage
 from oc_app.modules.project.domain import KnowledgePromotion
 from oc_app.modules.project.domain.entities import Project
@@ -202,8 +202,11 @@ def seed(root: Path) -> None:
     # keeps the identifier its seeded evidence and promotion refer to, so Tasks
     # created by the journeys are numbered after it.
     work = ObjectDbWorkStore(factory=runtime.relational)
-    work.ensure_project(FIXTURE_PROJECT)
     with runtime.relational.transaction() as connection:
+        connection.execute(
+            "INSERT OR IGNORE INTO work_board(project, created_at) VALUES(?, ?)",
+            (FIXTURE_PROJECT, timestamp),
+        )
         connection.execute(
             "INSERT INTO work_task(task_id, project, title, description, status, active, "
             "revision, idempotency_key, metadata, created_at, updated_at) "
@@ -212,7 +215,7 @@ def seed(root: Path) -> None:
              "Root Task 已形成 findings，等待 Founder 审核是否沉淀为项目知识。",
              timestamp, timestamp),
         )
-    seeded = work.get_task(FIXTURE_PROJECT, "9001")
+    seeded = work.get_task("9001")
     if seeded is None or seeded["status"] != "done":
         raise RuntimeError("could not seed the completed Root Task")
 
@@ -221,7 +224,6 @@ def seed(root: Path) -> None:
     # resulting durable Project document from its owner surface.
     task_storage = ContentTaskContextStorage(store)
     findings = task_storage.write(
-        FIXTURE_PROJECT,
         "9001",
         "findings.md",
         "研究结论：所有外部事实都要保留一手来源，无法核验时失败关闭。\n",
@@ -229,7 +231,6 @@ def seed(root: Path) -> None:
     )
     promotion_id = "kpr_00000000000000000000000000000053"
     draft = task_storage.write(
-        FIXTURE_PROJECT,
         "9001",
         f"promotions/{promotion_id}.md",
         "# 来源核验规则\n\n项目研究结论必须引用一手来源；无法核验时明确标记未知。\n",
@@ -246,7 +247,6 @@ def seed(root: Path) -> None:
     )
     target = project_context.resolve(FIXTURE_PROJECT, "product", "source-policy.md")
     policy = promotion_decision(
-        project=FIXTURE_PROJECT,
         task_id="9001",
         genre="product",
         path="source-policy.md",
@@ -258,7 +258,7 @@ def seed(root: Path) -> None:
             promotion_id=promotion_id,
             project=FIXTURE_PROJECT,
             task_id="9001",
-            task_ref=f"kanban://{FIXTURE_PROJECT}/_work/9001",
+            task_ref="work://task/9001",
             idempotency_key="system-e2e-source-policy-v1",
             genre="product",
             path="source-policy.md",

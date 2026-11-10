@@ -183,7 +183,7 @@ def main() -> int:
             "content/projects/app/resources/memory/memory.md", byte_budget=4096,
         )["data"]
         assert content.store.read(
-            "content/projects/app/work/tasks/42/context/evidence.bin", byte_budget=4096,
+            "content/work/42/context/evidence.bin", byte_budget=4096,
         )["data"] == b"\x00\xfftask-evidence"
         focus = json.loads(content.store.read(
             "content/projects/focus/resources/focus.json", byte_budget=4096,

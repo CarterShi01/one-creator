@@ -43,7 +43,7 @@ Project 使用三组固定页面和二级视图：
 - **内容 / 项目资料、长期文档、沉淀审核**：日常 notes/resources、六类长期文档，以及把 Task 产出晋级为长期文档的治理队列；
 - **工作 / 看板、执行 DAG、自动化**：完整工作、执行上下文，以及本项目的自动化文本定义与运行就绪度。
 
-项目资料与长期文档共用现有 Resource/Document 能力，不是两套内容模型。Task Context 使用 `project://<slug>/work/tasks/<id>/context/...`，但产品入口留在“工作 / 执行 DAG”，并继续遵守 Task 生命周期和权限，不能由普通 Resource 写入绕过。项目自动化说明保存为普通 `resources/automation.md`；Workspace、Runner 与执行开关继续使用现有运行 authority。
+项目资料与长期文档共用现有 Resource/Document 能力，不是两套内容模型。Task 可以不属于项目；Task Context 使用 `work://task/<id>/context/...`，不在项目资料里，入口在“工作”，遵守 Task 生命周期和权限。项目自动化说明保存为普通 `resources/automation.md`；Workspace、Runner 与执行开关继续使用现有运行 authority。
 
 ## 文档保存规则
 

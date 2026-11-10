@@ -25,7 +25,6 @@ class ProjectApplication:
     clock: Callable[[], str] = utc_now
     context_storage: Any | None = None
     resource_search: Any | None = None
-    task_context: Any | None = None
     context_authorize: Callable[[str, bool], None] | None = None
     binding: ProjectBindingApplication | None = None
     knowledge: Any | None = None
@@ -271,21 +270,10 @@ class ProjectApplication:
         if tail_bytes > byte_budget:
             raise ValueError("tail_bytes must not exceed byte_budget")
         slug = self._context_subject(subject_ref, write=False)
-        task = self._task_resource(slug, ref)
-        if task is None:
-            value = self._context_store().read(
-                slug, self._context_path(slug, ref),
-                byte_budget=1_048_576 if tail_bytes else byte_budget,
-            )
-        else:
-            if self.task_context is None:
-                raise RuntimeError("Task Context Resource storage is unavailable")
-            task_id, path = task
-            value = self.task_context.read(
-                slug, task_id, path,
-                byte_budget=1_048_576 if tail_bytes else byte_budget,
-            )
-            value = {**value, "ref": ref, "kind": "document"}
+        value = self._context_store().read(
+            slug, self._context_path(slug, ref),
+            byte_budget=1_048_576 if tail_bytes else byte_budget,
+        )
         return self._tail_resource_view(value, tail_bytes) if tail_bytes else value
 
     @staticmethod
@@ -475,22 +463,6 @@ class ProjectApplication:
         if not slug:
             raise RuntimeError("knowledge promotion does not identify its Project")
         self._require_type_roles(self.repository.project(slug).types)
-
-    @staticmethod
-    def _task_resource(slug: str, ref: str) -> tuple[str, str] | None:
-        prefix = f"project://{slug}/work/tasks/"
-        value = str(ref)
-        if not value.startswith(prefix):
-            if value.startswith("project://") and "/work/tasks/" in value:
-                raise PermissionError("resource ref belongs to another Project")
-            return None
-        tail = value[len(prefix):]
-        if "/context/" not in tail:
-            raise ValueError("Task Resource ref requires a context document")
-        task_id, path = tail.split("/context/", 1)
-        if not task_id or not path:
-            raise ValueError("Task Resource ref is incomplete")
-        return task_id, unquote(path)
 
     @staticmethod
     def _adr_frontmatter(markdown: str) -> dict[str, str]:

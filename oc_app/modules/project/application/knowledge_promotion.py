@@ -54,7 +54,11 @@ class ProjectKnowledgeApplication:
         expected_target_etag: str | None = None,
     ) -> dict:
         slug = self._project(project, write=True)
-        task = self.work.get_task(slug, str(task_id))
+        task = self.work.get_task(str(task_id))
+        if task.get("project") is None:
+            raise ValueError("knowledge promotion requires a Task that belongs to a Project")
+        if task["project"] != slug:
+            raise KeyError(task_id)
         if task.get("status") == "archived":
             raise PermissionError("an archived Task cannot create a knowledge proposal")
         key = str(idempotency_key or "").strip()
@@ -72,10 +76,10 @@ class ProjectKnowledgeApplication:
             raise ValueError("knowledge promotion title is required")
         target = self.project_context.resolve(slug, str(genre), str(path))
         decision = promotion_decision(
-            project=slug, task_id=str(task["id"]), genre=str(genre), path=str(path),
+            task_id=str(task["id"]), genre=str(genre), path=str(path),
             source_refs=source_refs, target=target,
         )
-        task_ref = str(task.get("ref") or f"kanban://{slug}/_work/{task['id']}")
+        task_ref = str(task["ref"])
         for source_ref in decision["source_refs"]:
             source = self.work.read_context(task_ref, ref=source_ref)
             if not str(source.get("content") or "").strip():

@@ -23,7 +23,7 @@ Project 内容统一使用以下稳定地址：
 project://<project>/context/notes/...                       项目笔记
 project://<project>/context/resources/...                   通用页面、附件与原长期记忆
 project://<project>/context/<genre>/...                     六文种长期文档
-project://<project>/work/tasks/<task>/context/<document>    一次 Task 的执行材料
+work://task/<task>/context/<document>                       一次 Task 的执行材料（不属于 Project）
 ```
 
 原 Memory 功能没有删除，只是不再拥有独立 owner 和目录。搜索、正文读取、来源、可信度、Task 记录和知识提升

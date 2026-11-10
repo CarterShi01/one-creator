@@ -14,8 +14,8 @@ _OUTCOMES = {
     "change": frozenset(("applied", "failed")),
     "distribution": frozenset(("prepared", "applied", "verified", "rolled_back", "failed")),
 }
-_TARGET_SCHEMES = frozenset(("cockpit", "project", "workspace", "team", "infra", "message", "kanban", "project-intent", "distribution", "automation", "session", "desk", "resident-automation", "resident-run", "resident-connection"))
-_EVIDENCE_SCHEMES = frozenset(("snapshot", "profile", "intent", "kanban", "repo", "work", "oc-app", "project", "runlog", "records", "artifact", "semantic", "https"))
+_TARGET_SCHEMES = frozenset(("cockpit", "project", "workspace", "team", "infra", "message", "work", "project-intent", "distribution", "automation", "session", "desk", "resident-automation", "resident-run", "resident-connection"))
+_EVIDENCE_SCHEMES = frozenset(("snapshot", "profile", "intent", "repo", "work", "oc-app", "project", "runlog", "records", "artifact", "semantic", "https"))
 
 
 def _timestamp(value: object) -> str:

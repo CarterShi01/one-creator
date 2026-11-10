@@ -12,6 +12,8 @@ from contexture import Principal, current_principal
 from oc_app.http_api.application import build_module_route_api
 from oc_app.http_api.routes import HUMAN_ROUTES
 from oc_app.http_api.work import WorkHttpQuery
+from oc_app.modules.work.application import WorkActor, WorkApplication
+from oc_app.tests.check_work import MemoryStore
 
 
 class Auth:
@@ -98,7 +100,7 @@ class API:
         self.calls.append(("revoke_workspace", arguments))
         return {"changed": True}
 
-    def task_lease(self, project: str, task_id: str, limit: int = 100):
+    def task_lease(self, task_id: str, project: str | None = None, limit: int = 100):
         if self.parallel_barrier is not None:
             self.parallel_barrier.wait(timeout=2)
         self.calls.append(("task_lease", {"project": project, "task_id": task_id, "limit": limit}))
@@ -110,8 +112,8 @@ class API:
         self.calls.append(("dispatch_status", {"project": project}))
         return {"paused": False, "projects": [], "held": [], "agents": []}
 
-    def control_task(self, project: str, task_id: str, action: str, note: str = "",
-                     expected_control_revision: int | None = None):
+    def control_task(self, task_id: str, action: str, project: str | None = None,
+                     note: str = "", expected_control_revision: int | None = None):
         self.calls.append(("control_task", {"project": project, "task_id": task_id,
                                             "action": action, "note": note}))
         return {"ok": True, "lease": {"state": "revoked" if action == "stop" else "active"}}
@@ -135,20 +137,82 @@ class API:
 
 
 class WorkQueryAPI:
-    def list_tasks(self, project, *, include_archived=False, limit=500):
-        return {"project": project, "board": f"{project}/_work", "count": 1,
+    def list_tasks(self, *, project=None, include_archived=False, limit=500):
+        return {"project": project, "count": 1,
                 "tasks": [{"id": "41", "title": "Direct", "status": "ready"}],
                 "truncated": False}
 
-    def get_task(self, project, task_id):
+    def get_task(self, task_id, *, project=None):
         return {"project": project, "id": task_id, "title": "Direct", "status": "ready"}
 
-    def ready_tasks(self, project, *, limit=200):
-        return self.list_tasks(project, limit=limit)
+    def ready_tasks(self, *, project=None, limit=200):
+        return self.list_tasks(project=project, limit=limit)
 
-    def task_graph(self, project, *, task_id=None, limit=1000):
-        return {"project": project, "board": f"{project}/_work", "root_id": task_id or "",
+    def task_graph(self, *, project=None, task_id=None, limit=1000):
+        return {"project": project, "root_id": task_id or "",
                 "cards": [], "links": [], "truncated": False}
+
+
+async def query(controller, target):
+    path, _, query_string = target.partition("?")
+    sent = []
+    handled = await controller.try_handle(
+        {"type": "http", "method": "GET", "path": path,
+         "query_string": query_string.encode(),
+         "headers": [(b"authorization", b"Bearer human")]},
+        lambda message: asyncio.sleep(0, result=sent.append(message)),
+    )
+    assert handled, target
+    return sent[0]["status"], json.loads(sent[1]["body"])
+
+
+async def check_project_optional_work() -> None:
+    """ADR 0156 over HTTP: a Task needs no Project and its id alone addresses it."""
+
+    work = WorkApplication(
+        MemoryStore(), actor=lambda: WorkActor("alice", founder=True, allowed_projects=("demo",)),
+        project_lookup=lambda slug: {"slug": slug},
+    )
+    app = build_module_route_api(SimpleNamespace(work_api=work), Auth())
+    reads = WorkHttpQuery(Auth(), work)
+    scoped = await request(app, "POST", "/v1/work/tasks", body={
+        "project": "demo", "title": "Plan the launch",
+    })
+    loose = await request(app, "POST", "/v1/work/tasks", body={"title": "Book the venue"})
+    assert scoped[0] == 201 and loose[0] == 201
+    loose_id = loose[1]["task"]["id"]
+    assert loose[1]["task"]["project"] is None
+    assert loose[1]["task"]["ref"] == f"work://task/{loose_id}"
+    assert "board" not in loose[1]["task"]
+
+    status, everything = await query(reads, "/v1/work/tasks")
+    assert status == 200 and everything["project"] is None
+    assert [row["project"] for row in everything["tasks"]] == ["demo", None]
+    status, unscoped = await query(reads, "/v1/work/tasks?project=none")
+    assert status == 200 and [row["id"] for row in unscoped["tasks"]] == [loose_id]
+    status, demo = await query(reads, "/v1/work/tasks?project=demo")
+    assert [row["id"] for row in demo["tasks"]] == [scoped[1]["task"]["id"]]
+
+    updated = await request(app, "POST", "/v1/work/tasks/update", body={
+        "task_id": loose_id, "title": "Book the venue for June",
+    })
+    assert updated[0] == 200 and updated[1]["task"]["title"] == "Book the venue for June"
+    commented = await request(app, "POST", "/v1/work/comments", body={
+        "task_id": loose_id, "body": "Two options left",
+    })
+    assert commented[0] == 201
+    comments = await request(app, "GET", f"/v1/work/comments?task_id={loose_id}")
+    assert comments[1]["project"] is None and comments[1]["count"] == 1
+    status, task = await query(reads, f"/v1/work/task?task_id={loose_id}")
+    assert status == 200 and task["title"] == "Book the venue for June"
+    status, _ = await query(reads, f"/v1/work/task?task_id={loose_id}&project=demo")
+    assert status == 404, "a project given with a Task id must be the Task's own"
+    mismatched = await request(app, "POST", "/v1/work/tasks/move", body={
+        "project": "demo", "task_id": loose_id, "status": "running",
+    })
+    assert mismatched[0] == 404
+    status, board = await query(reads, "/v1/work/board?status=ready&project=none")
+    assert status == 200 and [row["id"] for row in board["tasks"]] == [loose_id]
 
 
 class ReconciliationHTTPAPI:
@@ -322,15 +386,14 @@ async def check() -> None:
     )
 
     controller = WorkHttpQuery(Auth(), WorkQueryAPI())
-    sent = []
-    scope = {"type": "http", "method": "GET", "path": "/v1/work/tasks",
-             "query_string": b"project=demo&limit=25",
-             "headers": [(b"authorization", b"Bearer human")]}
-    assert await controller.try_handle(
-        scope, lambda message: asyncio.sleep(0, result=sent.append(message))
-    )
-    page = json.loads(sent[1]["body"])
-    assert sent[0]["status"] == 200 and page["board"] == "demo/_work"
+    status, page = await query(controller, "/v1/work/tasks?project=demo&limit=25")
+    assert status == 200 and page["project"] == "demo"
+    status, page = await query(controller, "/v1/work/tasks")
+    assert status == 200 and page["project"] is None, "project is optional for listings"
+    status, error = await query(controller, "/v1/work/task")
+    assert (status, error) == (400, {"error": "task_id_required"})
+
+    await check_project_optional_work()
 
 
 def main() -> int:

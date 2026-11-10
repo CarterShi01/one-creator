@@ -9,7 +9,7 @@ OC 现在只有一套长期项目目录：Project Resource。原 Knowledge、Mem
 | 外部消息、链接、事件 | Information Inbox，分诊后再决定 |
 | 属于某个 Project 的资料、短结论、约定或附件 | `project://<slug>/context/resources/...` |
 | 产品、设计、ADR、调研、runbook、reference | Project Resource 或 Project Git（按文种策略二选一） |
-| Task 输入、续做、发现和验收 | `project://<slug>/work/tasks/<id>/context/...` |
+| Task 输入、续做、发现和验收 | `work://task/<id>/context/...` |
 | 从 Task 提炼的长期结论 | Project 提升候选，审核后进入长期文档 |
 | 跨 Project 的方法或能力改进 | Team Resource draft |
 

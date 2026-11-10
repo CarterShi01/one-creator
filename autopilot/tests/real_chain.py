@@ -90,7 +90,7 @@ def main() -> int:
                         max_rounds=3, stall_minutes=3, max_restarts=1, poll_seconds=3)
         token = tokens["build-01-autopilot"]
         timeline = lambda project, task_id: services.work_lease_api.task_lease(  # noqa: E731
-            project, task_id)
+            task_id, project=project)
         result = run(config, token, "apollo", args.agent, args.minutes,
                      Path.home() / ".omnigent", timeline)
         print("task status:", result.get("task_status"))

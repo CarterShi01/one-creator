@@ -32,7 +32,7 @@ class FakeLeases:
 
     def add_task(self, project: str = "demo", title: str = "Fix the bug") -> dict:
         number = next(self._ids)
-        task = {"id": str(number), "ref": f"kanban://{project}/_work/{number}",
+        task = {"id": str(number), "ref": f"work://task/{number}",
                 "project": project, "title": title, "description": "Make the tests pass."}
         self.queue.append(task)
         return task

@@ -58,7 +58,6 @@ def main() -> int:
             projects, clock=lambda: NOW, context_storage=context,
             context_authorize=lambda slug, write: None,
             resource_search=ResourceSearch(),
-            task_context=content.tasks,
         )
 
         events: list[dict] = []
@@ -193,15 +192,17 @@ def main() -> int:
         assert binary_body["encoding"] == "base64"
         assert base64.b64decode(binary_body["content"]) == binary
 
-        content.tasks.write("demo", "42", "findings.md", "Task evidence.", expected_etag=None)
-        task_ref = "project://demo/work/tasks/42/context/findings.md"
-        task = app.read_resource("project://demo", ref=task_ref)
-        assert task["ref"] == task_ref and task["content"] == "Task evidence."
-        task_tail = app.read_resource(
-            "project://demo", ref=task_ref, byte_budget=9, tail_bytes=9,
-        )
-        assert task_tail["content"] == "evidence."
-        assert task_tail["view"]["end_byte"] == len(b"Task evidence.")
+        # ADR 0156: Task Context belongs to Work, never to a Project's Resources.
+        written_task = content.tasks.write("42", "findings.md", "Task evidence.",
+                                           expected_etag=None)
+        task_ref = written_task["ref"]
+        assert task_ref == "work://task/42/context/findings.md"
+        try:
+            app.read_resource("project://demo", ref=task_ref)
+        except PermissionError:
+            pass
+        else:
+            raise AssertionError("a Project Resource read reached Task Context")
 
         hits = app.search_resources("Durable", project="demo")
         assert any(hit["ref"] == written["ref"] for hit in hits["hits"])
@@ -233,7 +234,7 @@ date: 2026-10-20
         else:
             raise AssertionError("generic Resource write bypassed Task Context lifecycle")
 
-    print("Project Resources: tree mutations, search, append, ADR and Task reads pass")
+    print("Project Resources: tree mutations, search, append, ADR and Task Context isolation pass")
     return 0
 
 

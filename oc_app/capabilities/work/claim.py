@@ -50,8 +50,8 @@ class ClaimTask(Tool):
             description="Claim one named ready Task, automatic or manual.",
         )
 
-    async def invoke(self, project: str, task_id: str, agent: str) -> dict:
-        return services(self).work_lease_api.claim_task(project, task_id, agent)
+    async def invoke(self, task_id: str, agent: str, project: str | None = None) -> dict:
+        return services(self).work_lease_api.claim_task(task_id, agent, project=project)
 
 
 class ReportProgress(Tool):

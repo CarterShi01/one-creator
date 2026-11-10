@@ -46,7 +46,8 @@ def registered_schemas():
         *identity_schema_contributions(), *passwordless_schema_contributions(),
         *reconciliation_schemas(), *oauth_schema_contributions(),
         work_tasks_schema_contribution(), retired_notebook_contribution(),
-        work_leases_schema_contribution(),
+        work_leases_schema_contribution(), work_planning_v2_schema_contribution(),
+        work_tasks_v2_schema_contribution(),
     )
 
 
@@ -63,6 +64,22 @@ def work_leases_schema_contribution():
     from oc_app.modules.work.adapters.objectdb_leases import WORK_LEASES_SCHEMA_SQL
     return Migration("work.leases.v1", "work.leases", 1, WORK_LEASES_SCHEMA_SQL,
                      ("work.tasks.v1",), baseline=False)
+
+
+def work_planning_v2_schema_contribution():
+    """Plans and change evidence for Tasks that may have no Project (ADR 0156)."""
+    from storage.api import Migration
+    from oc_app.modules.work.adapters.objectdb_receipts import WORK_PLANNING_V2_SQL
+    return Migration("work.planning.v2", "work.planning", 2, WORK_PLANNING_V2_SQL,
+                     ("work.planning.v1",), baseline=False)
+
+
+def work_tasks_v2_schema_contribution():
+    """Project-optional Tasks; leases, offers and timelines keyed by Task (ADR 0156)."""
+    from storage.api import Migration
+    from oc_app.modules.work.adapters.objectdb_store import WORK_TASKS_V2_SQL
+    return Migration("work.tasks.v2", "work.tasks", 2, WORK_TASKS_V2_SQL,
+                     ("work.leases.v1",), baseline=False)
 
 
 def storage_runtime(path: str | Path | None = None, *, policy: SQLitePolicy | None = None,

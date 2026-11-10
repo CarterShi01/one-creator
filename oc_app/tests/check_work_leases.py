@@ -11,6 +11,7 @@ from oc_app.modules.work.adapters import ObjectDbLeaseRepository, ObjectDbWorkSt
 from oc_app.modules.work.application import (
     LeaseMessages, WorkActor, WorkApplication, WorkLeaseApplication,
 )
+from oc_app.modules.work.application.lease_messages import UNASSIGNED_SCOPE_REF
 from oc_app.modules.work.domain import LeaseConflict
 from oc_app.modules.work.policies.task_lease import LeaseSettings
 from oc_app.tests.content_fixture import content_fixture
@@ -55,10 +56,10 @@ class Attention:
         return self._resolve("available", project)
 
     def unclaimed(self, project, task, *, at):
-        return self._raise("unclaimed", (project, str(task["id"])), None)
+        return self._raise("unclaimed", str(task["id"]), project)
 
-    def resolve_unclaimed(self, project, task_id, *, at):
-        return self._resolve("unclaimed", (project, str(task_id)))
+    def resolve_unclaimed(self, task_id, *, at):
+        return self._resolve("unclaimed", str(task_id))
 
     def waiting(self, lease, *, at):
         return self._raise("waiting", lease["lease_id"], None)
@@ -67,10 +68,10 @@ class Attention:
         return self._resolve("waiting", lease["lease_id"])
 
     def blocked(self, lease, *, reason, at):
-        return self._raise("blocked", (lease["project"], str(lease["task_id"])), reason)
+        return self._raise("blocked", str(lease["task_id"]), reason)
 
-    def resolve_blocked(self, project, task_id, *, at):
-        return self._resolve("blocked", (project, str(task_id)))
+    def resolve_blocked(self, task_id, *, at):
+        return self._resolve("blocked", str(task_id))
 
     def completed(self, lease, *, at):
         self.calls.append(("completed", lease["lease_id"], None))
@@ -126,15 +127,15 @@ class Identity:
         return {"client_id": self.client, "label": self.client}
 
 
-def _automatic(work, title, **values):
+def _automatic(work, title, *, project="demo", **values):
     return work.create_task(
-        "demo", title, assignee="automation-operator", execution_mode="automatic",
+        title, project=project, assignee="automation-operator", execution_mode="automatic",
         acceptance=[f"{title} is verified"], **values,
     )["task"]
 
 
 def _publish_evidence(work, task_id) -> None:
-    subject = f"kanban://demo/_work/{task_id}"
+    subject = f"work://task/{task_id}"
     work.write_context(subject, ref="findings.md", body="Done; see the diff.")
     work.write_context(subject, ref="acceptance.md", body="Verified.\n\nOC-ACCEPTANCE: PASS\n")
 
@@ -166,7 +167,7 @@ def check() -> None:
 
         first = _automatic(work, "Prepare")
         second = _automatic(work, "Execute", dependencies=[first["id"]])
-        assert work.get_task("demo", first["id"])["status"] == "ready"
+        assert work.get_task(first["id"])["status"] == "ready"
 
         # An Agent of another kind is offered nothing and is told why.
         nothing = leases.next_task("codex")
@@ -179,9 +180,9 @@ def check() -> None:
         token = claimed["lease"]["token"]
         assert claimed["task"]["id"] == first["id"] and claimed["lease"]["attempt_no"] == 1
         assert claimed["execution"]["execution_ref"] == "work/task-execution"
-        assert claimed["execution"]["subject_ref"] == f"kanban://demo/_work/{first['id']}"
+        assert claimed["execution"]["subject_ref"] == f"work://task/{first['id']}"
         assert claimed["control"]["desired"] == "continue"
-        assert work.get_task("demo", first["id"])["status"] == "running"
+        assert work.get_task(first["id"])["status"] == "running"
         assert "resolve_available" in attention.kinds()
 
         # Exclusivity: the same Agent is busy, another Agent finds nothing, and a
@@ -190,7 +191,7 @@ def check() -> None:
         identity.use("alice", "oc-hand-desktop")
         assert leases.next_task("pi")["work"] is None
         try:
-            leases.claim_task("demo", first["id"], "pi")
+            leases.claim_task(first["id"], "pi")
         except ValueError as error:
             assert "not ready" in str(error)
         else:
@@ -221,7 +222,7 @@ def check() -> None:
         report = leases.report_progress(token, "Half way", percent=50)
         assert report["ok"] and report["control"]["desired"] == "continue"
         assert report["expires_at"] > claimed["lease"]["expires_at"]
-        view = leases.task_lease("demo", first["id"])
+        view = leases.task_lease(first["id"])
         assert [event["kind"] for event in view["timeline"]] == ["claimed", "progress"]
         assert view["lease"]["last_progress"]["percent"] == 50
         assert "token" not in str(view)
@@ -229,28 +230,28 @@ def check() -> None:
         # Submitting without evidence changes nothing.
         refused = leases.submit_task(token)
         assert refused["ok"] is False and refused["missing"]
-        assert work.get_task("demo", first["id"])["status"] == "running"
+        assert work.get_task(first["id"])["status"] == "running"
 
         # A person redirects, pauses and resumes; the Agent confirms receipt.
-        steered = leases.control_task("demo", first["id"], "steer", note="Use the new API")
+        steered = leases.control_task(first["id"], "steer", note="Use the new API")
         assert steered["lease"]["control_delivered"] is False
         report = leases.report_progress(token, "Noted")
         assert report["control"] == {"desired": "continue", "note": "Use the new API",
                                      "pause_reason": "", "revision": 1}
         leases.report_progress(token, "Applied", control_revision=1)
-        assert leases.task_lease("demo", first["id"])["lease"]["control_delivered"] is True
-        leases.control_task("demo", first["id"], "pause", note="Hold on")
+        assert leases.task_lease(first["id"])["lease"]["control_delivered"] is True
+        leases.control_task(first["id"], "pause", note="Hold on")
         paused = leases.report_progress(token, "Paused")["control"]
         # The pause carries its own reason and keeps the standing direction.
         assert (paused["desired"], paused["pause_reason"], paused["note"]) == (
             "pause", "Hold on", "Use the new API")
         assert leases.submit_task(token)["reason"] == "the lease is paused"
-        leases.control_task("demo", first["id"], "resume")
+        leases.control_task(first["id"], "resume")
         resumed = leases.report_progress(token, "Back")["control"]
         assert (resumed["desired"], resumed["pause_reason"], resumed["note"]) == (
             "continue", "", "Use the new API")
         try:
-            leases.control_task("demo", first["id"], "steer", note="late",
+            leases.control_task(first["id"], "steer", note="late",
                                 expected_control_revision=1)
         except LeaseConflict:
             pass
@@ -264,7 +265,7 @@ def check() -> None:
         assert leases.submit_task(token)["ok"] is False
         clock.advance(3600)  # Longer than the working lease; waiting does not expire it.
         assert leases.report_progress(token, "Still waiting")["control"]["desired"] == "wait"
-        answered = leases.answer_question("demo", first["id"], "yes",
+        answered = leases.answer_question(first["id"], "yes",
                                           question_id=asked["question_id"])
         assert answered["lease"]["state"] == "active"
         assert "resolve_waiting" in attention.kinds()
@@ -275,14 +276,14 @@ def check() -> None:
         assert report["answer"]["text"] == "yes" and report["control"]["desired"] == "continue"
         again = leases.ask_human(token, "And announce it?")
         assert again["asked"] is True and again["state"] == "waiting_human"
-        leases.answer_question("demo", first["id"], "no")
+        leases.answer_question(first["id"], "no")
         assert leases.report_progress(token, "Understood")["answer"]["text"] == "no"
 
         # With evidence the Task completes and its dependent becomes claimable.
         _publish_evidence(work, first["id"])
         done = leases.submit_task(token, "Prepared")
         assert done["ok"] and done["task"]["status"] == "done"
-        assert done["unblocked"] == [f"kanban://demo/_work/{second['id']}"]
+        assert done["unblocked"] == [f"work://task/{second['id']}"]
         assert "completed" in attention.kinds()
         ended = leases.report_progress(token, "after the end")
         assert ended["ended"] and ended["control"]["desired"] == "stop"
@@ -304,26 +305,26 @@ def check() -> None:
         assert third["lease"]["attempt_no"] == 3
         clock.advance(601)
         assert leases.next_task("pi")["work"] is None
-        assert work.get_task("demo", second["id"])["status"] == "blocked"
-        assert ("blocked", ("demo", second["id"]), "expired") in attention.calls
-        assert leases.task_lease("demo", second["id"])["timeline"][-1]["detail"]["exhausted"]
+        assert work.get_task(second["id"])["status"] == "blocked"
+        assert ("blocked", second["id"], "expired") in attention.calls
+        assert leases.task_lease(second["id"])["timeline"][-1]["detail"]["exhausted"]
 
         # A person stops a running lease; the Agent learns on its next call.
-        work.move_task("demo", second["id"], "todo")
+        work.move_task(second["id"], "todo")
         running = leases.next_task("pi")["work"]
         assert running["lease"]["attempt_no"] == 4
         assert "resolve_blocked" in attention.kinds()
-        leases.control_task("demo", second["id"], "stop", note="Wrong approach")
+        leases.control_task(second["id"], "stop", note="Wrong approach")
         stopped = leases.report_progress(running["lease"]["token"], "working")
         assert stopped["ended"] and stopped["state"] == "revoked"
-        assert work.get_task("demo", second["id"])["status"] == "blocked"
+        assert work.get_task(second["id"])["status"] == "blocked"
 
         # Releasing gives the Task back to the queue.
-        work.move_task("demo", second["id"], "todo")
+        work.move_task(second["id"], "todo")
         given = leases.next_task("pi")["work"]
         released = leases.release_task(given["lease"]["token"], "Missing credentials")
         assert released["task_status"] in {"todo", "ready"}
-        assert work.get_task("demo", second["id"])["status"] == "ready"
+        assert work.get_task(second["id"])["status"] == "ready"
 
         # Pausing dispatch stops handing out work, per project and everywhere.
         leases.set_dispatch_pause(True, project="demo", note="Release freeze")
@@ -348,7 +349,7 @@ def check() -> None:
         assert leases.sweep()["unclaimed"] == 1
         assert leases.sweep()["unclaimed"] == 0
         final = leases.next_task("pi")["work"]
-        assert ("resolve_unclaimed", ("demo", second["id"]), None) in attention.calls
+        assert ("resolve_unclaimed", second["id"], None) in attention.calls
 
         # Reachability is measured: a probe is answered by the Agent's next call.
         identity.use("alice", "oc-hand-phone")
@@ -382,8 +383,8 @@ def check() -> None:
         # A manual Task can be claimed by name and completes under the same gate.
         identity.use("alice", "oc-hand-laptop")
         leases.release_task(final["lease"]["token"], "Switching to the manual Task")
-        manual = work.create_task("demo", "Review by hand")["task"]
-        named = leases.claim_task("demo", manual["id"], "codex")["work"]
+        manual = work.create_task("Review by hand", project="demo")["task"]
+        named = leases.claim_task(manual["id"], "codex")["work"]
         assert named["task"]["execution_mode"] == "manual"
         _publish_evidence(work, manual["id"])
         assert leases.submit_task(named["lease"]["token"])["task"]["status"] == "done"
@@ -408,7 +409,7 @@ def check() -> None:
             identity.use("alice", credential)
             claimed_step = leases.next_task(agent)["work"]
             assert claimed_step["task"]["id"] == chain[index]["id"]
-            holders.append(repository.open_for_task("demo", chain[index]["id"])["holder"]["key"])
+            holders.append(repository.open_for_task(chain[index]["id"])["holder"]["key"])
             # A simultaneous caller never sees or claims the held step.
             identity.use("alice", "oc-hand-racing-session")
             assert leases.next_task("pi")["work"] is None
@@ -417,19 +418,56 @@ def check() -> None:
             finished = leases.submit_task(claimed_step["lease"]["token"], f"Step {index + 1}")
             assert finished["task"]["status"] == "done"
         assert holders[0] == holders[2] and holders[0] != holders[1]
-        assert [work.get_task("demo", task["id"])["status"] for task in chain] == [
+        assert [work.get_task(task["id"])["status"] for task in chain] == [
             "done", "done", "done"]
         identity.use("alice", "oc-hand-laptop")
 
         # A Task a person finishes by hand ends the lease of whoever held it.
-        handmade = work.create_task("demo", "Finish by hand")["task"]
-        holding = leases.claim_task("demo", handmade["id"], "codex")["work"]
+        handmade = work.create_task("Finish by hand", project="demo")["task"]
+        holding = leases.claim_task(handmade["id"], "codex")["work"]
         _publish_evidence(work, handmade["id"])
-        work.move_task("demo", handmade["id"], "done")
+        work.move_task(handmade["id"], "done")
         closed = leases.report_progress(holding["lease"]["token"], "still here")
         assert closed["ended"] and closed["close"]["reason"] == "task-closed"
 
-        # The Message projection keeps one open "available" item per project.
+        # ADR 0156: a Task without a Project is offered too, under the global pause only.
+        loose = _automatic(work, "Loose errand", project=None)
+        leases.set_dispatch_pause(True, project="demo", note="Project freeze")
+        status = {row["project"]: row for row in leases.dispatch_status()["projects"]}
+        assert status["demo"]["paused"] is True
+        assert (status[None]["paused"], status[None]["waiting"]) == (False, 1)
+        assert status[None]["oldest_waiting_task"] == f"work://task/{loose['id']}"
+        offered = leases.next_task("pi")["work"]
+        assert offered["task"]["id"] == loose["id"] and offered["task"]["project"] is None
+        assert offered["execution"]["subject_ref"] == f"work://task/{loose['id']}"
+        assert "project_publication_ref" not in offered["execution"]
+        view = leases.task_lease(loose["id"], project="none")
+        assert view["project"] is None and view["lease"]["project"] is None
+        try:
+            leases.task_lease(loose["id"], project="demo")
+        except KeyError:
+            pass
+        else:
+            raise AssertionError("a Task without a Project matched a Project")
+        _publish_evidence(work, loose["id"])
+        assert leases.submit_task(offered["lease"]["token"])["task"]["status"] == "done"
+        leases.set_dispatch_pause(False, project="demo")
+        named_loose = _automatic(work, "Named loose errand", project=None)
+        leases.set_dispatch_pause(True)
+        try:
+            leases.claim_task(named_loose["id"], "pi")
+        except RuntimeError as error:
+            assert "paused" in str(error)
+        else:
+            raise AssertionError("the global pause did not govern a Task without a Project")
+        assert leases.next_task("pi", "none")["reason"] == "paused"
+        leases.set_dispatch_pause(False)
+        claimed_loose = leases.next_task("pi", "none")["work"]
+        assert claimed_loose["task"]["id"] == named_loose["id"]
+        leases.release_task(claimed_loose["lease"]["token"], "Not today")
+        work.archive_task(named_loose["id"])
+
+        # The Message projection keeps one open "available" item per scope.
         sink = Sink()
         messages = LeaseMessages(sink)
         assert messages.available("demo", count=2, at=clock()) is not None
@@ -440,7 +478,19 @@ def check() -> None:
                  "question": {"id": "q_1", "text": "secret detail"}}
         messages.waiting(lease, at=clock())
         assert "secret detail" not in str(sink.rows)
+        assert sink.rows[-1]["subject_refs"] == (
+            "project://demo", "work://task/7", "task://lease/" + "wl_" + "a" * 32,
+        )
         assert messages.resolve_waiting(lease, at=clock()) == 1
+        assert messages.available(None, count=1, at=clock()) is not None
+        assert sink.rows[-1]["subject_refs"] == (UNASSIGNED_SCOPE_REF,)
+        assert messages.resolve_available(None, at=clock()) == 1
+        loose_lease = {**lease, "lease_id": "wl_" + "b" * 32, "project": None}
+        messages.blocked(loose_lease, reason="released", at=clock())
+        assert sink.rows[-1]["subject_refs"] == (
+            "work://task/7", "task://lease/" + "wl_" + "b" * 32,
+        )
+        assert messages.resolve_blocked("7", at=clock()) == 1
 
 
 class Proxy:
@@ -475,16 +525,16 @@ def check_recovery_and_boundaries() -> None:
         repository = ObjectDbLeaseRepository(factory=runtime.relational)
         faults = {"give_back": 0, "close": 0, "revoked_access": False}
 
-        def flaky_transition(project, task_id, status, **values):
+        def flaky_transition(task_id, status, **values):
             if status != "running" and faults["give_back"] > 0:
                 faults["give_back"] -= 1
                 raise RuntimeError("database is busy")
-            return work.lease_transition(project, task_id, status, **values)
+            return work.lease_transition(task_id, status, **values)
 
-        def guarded_project(project, *, write=True):
+        def guarded_scope(project, *, write=True):
             if faults["revoked_access"]:
                 raise PermissionError("project_not_found")
-            return work.authorize_lease_project(project, write=write)
+            return work.authorize_lease_scope(project, write=write)
 
         def flaky_save(lease, *, expected_revision):
             if lease["state"] == "succeeded" and faults["close"] > 0:
@@ -494,7 +544,7 @@ def check_recovery_and_boundaries() -> None:
 
         leases = WorkLeaseApplication(
             Proxy(work, lease_transition=flaky_transition,
-                  authorize_lease_project=guarded_project),
+                  authorize_lease_scope=guarded_scope),
             Proxy(repository, save=flaky_save),
             actor=identity.actor, clock=clock, credential=identity.credential,
             settings=LeaseSettings(ttl_seconds=600, max_expiries=2, unclaimed_seconds=1800),
@@ -507,37 +557,37 @@ def check_recovery_and_boundaries() -> None:
         faults["give_back"] = 2   # the expiry itself and its immediate retry both fail
         clock.advance(601)
         assert leases.sweep()["expired"] == 1
-        assert work.get_task("demo", task["id"])["status"] == "running"
+        assert work.get_task(task["id"])["status"] == "running"
         assert len(repository.unsettled()) == 1
         leases.sweep()
-        assert work.get_task("demo", task["id"])["status"] == "ready"
+        assert work.get_task(task["id"])["status"] == "ready"
         assert repository.unsettled() == []
         assert leases.report_progress(held["lease"]["token"], "late")["state"] == "expired"
 
         # A person's block on a held Task survives the lease ending.
         held = leases.next_task("pi")["work"]
-        work.move_task("demo", task["id"], "blocked")
+        work.move_task(task["id"], "blocked")
         clock.advance(601)
         leases.sweep()
-        assert work.get_task("demo", task["id"])["status"] == "blocked"
+        assert work.get_task(task["id"])["status"] == "blocked"
 
         # That expiry was the second in a row, so it used up the budget of two.
         # After a person unblocks the Task, the budget starts again.
-        assert leases.task_lease("demo", task["id"])["attempts"][0]["close"]["exhausted"] is True
-        work.move_task("demo", task["id"], "todo")
+        assert leases.task_lease(task["id"])["attempts"][0]["close"]["exhausted"] is True
+        work.move_task(task["id"], "todo")
         assert leases.next_task("pi")["work"] is not None
         clock.advance(601)
         leases.sweep()
-        assert work.get_task("demo", task["id"])["status"] == "ready"     # first of a new run
+        assert work.get_task(task["id"])["status"] == "ready"     # first of a new run
         assert leases.next_task("pi")["work"] is not None
         clock.advance(601)
         leases.sweep()
-        assert work.get_task("demo", task["id"])["status"] == "blocked"   # second in a row
-        work.move_task("demo", task["id"], "todo")
+        assert work.get_task(task["id"])["status"] == "blocked"   # second in a row
+        work.move_task(task["id"], "todo")
 
         # A held Task a person moved back to to-do is not advertised to others.
         held = leases.next_task("pi")["work"]
-        work.move_task("demo", task["id"], "todo")
+        work.move_task(task["id"], "todo")
         assert leases.dispatch_status()["projects"][0]["waiting"] == 0
         assert ("available", "demo") not in attention.open
         identity.use("alice", "oc-hand-desktop")
@@ -549,16 +599,16 @@ def check_recovery_and_boundaries() -> None:
         faults["close"] = 1
         done = leases.submit_task(held["lease"]["token"], "Recovered")
         assert done["ok"] and done["task"]["status"] == "done"
-        assert leases.task_lease("demo", task["id"])["attempts"][0]["state"] == "succeeded"
+        assert leases.task_lease(task["id"])["attempts"][0]["state"] == "succeeded"
 
         # An unclaimed reminder is withdrawn when its Task leaves the queue.
         waiting = _automatic(work, "Never claimed")
         leases.sweep()
         clock.advance(1801)
         assert leases.sweep()["unclaimed"] == 1
-        work.archive_task("demo", waiting["id"])
+        work.archive_task(waiting["id"])
         leases.sweep()
-        assert ("resolve_unclaimed", ("demo", waiting["id"]), None) in attention.calls
+        assert ("resolve_unclaimed", waiting["id"], None) in attention.calls
 
         # Untyped input and unprivileged callers are refused.
         for bad in ("false", 1, None):
@@ -580,8 +630,8 @@ def check_recovery_and_boundaries() -> None:
 
         # A holder who loses project access can no longer act on the lease.
         identity.use("alice", "oc-hand-laptop")
-        another = work.create_task("demo", "Access withdrawn")["task"]
-        token = leases.claim_task("demo", another["id"], "codex")["work"]["lease"]["token"]
+        another = work.create_task("Access withdrawn", project="demo")["task"]
+        token = leases.claim_task(another["id"], "codex")["work"]["lease"]["token"]
         faults["revoked_access"] = True
         for call in (lambda: leases.report_progress(token, "still here"),
                      lambda: leases.release_task(token, "leaving")):

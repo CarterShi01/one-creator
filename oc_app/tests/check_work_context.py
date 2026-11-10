@@ -27,22 +27,22 @@ async def check() -> None:
             project_lookup=lambda slug: {"slug": slug},
             context_storage=task_context,
         )
-        created = application.create_task("demo", "Prepare release", acceptance=["Release is verified"], spec={
+        created = application.create_task("Prepare release", project="demo", acceptance=["Release is verified"], spec={
             "objective": "Ship a verified release",
             "desired_outcomes": ["Users receive the build"],
             "success_criteria": ["Release is verified"],
             "source_refs": ["project://demo"],
         })
         task_id = created["task"]["id"]
-        task_ref = f"kanban://demo/_work/{task_id}"
-        original_revision = application.get_task("demo", task_id)["revision"]
-        view = application.context_view("demo", task_id)
+        task_ref = f"work://task/{task_id}"
+        original_revision = application.get_task(task_id)["revision"]
+        view = application.context_view(task_id, project="demo")
         assert view["schema_version"] == "oc.task-context-view/2"
         assert view["scope"] == "task" and view["trust"] == "working"
         assert view["documents"][0]["name"] == "spec.md"
         assert "Ship a verified release" in view["documents"][0]["content"]
 
-        stored_spec = task_context.read("demo", task_id, "spec.md", byte_budget=4096)
+        stored_spec = task_context.read(task_id, "spec.md", byte_budget=4096)
         assert "Ship a verified release" in stored_spec["content"]
 
         compiled = compile_parts(
@@ -88,7 +88,7 @@ async def check() -> None:
             "subject_ref": task_ref,
             "body": "Task context body.\n",
         })
-        assert written["ref"] == f"{task_context_ref('demo', task_id)}/notes.md"
+        assert written["ref"] == f"{task_context_ref(task_id)}/notes.md"
         listing = await api.invoke_read_only("work/task-execution/list-context", {
             "subject_ref": task_ref,
         })
@@ -99,7 +99,7 @@ async def check() -> None:
             "ref": written["ref"],
         })
         assert "Task context body." in selected["content"]
-        assert application.get_task("demo", task_id)["revision"] == original_revision
+        assert application.get_task(task_id)["revision"] == original_revision
 
         appended = await api.invoke("work/task-execution/task-result/append-result", {
             "subject_ref": task_ref,
@@ -107,8 +107,8 @@ async def check() -> None:
             "title": "Verified output",
             "body": "Continue from the verified build.",
         })
-        assert appended["ref"] == f"{task_context_ref('demo', task_id)}/findings.md"
-        incomplete = application.completion_decision("demo", task_id)
+        assert appended["ref"] == f"{task_context_ref(task_id)}/findings.md"
+        incomplete = application.completion_decision(task_id)
         assert incomplete["allowed"] is False
         assert incomplete["missing"] == ["验收通过结论"]
         await api.invoke("work/task-execution/task-result/append-result", {
@@ -116,10 +116,10 @@ async def check() -> None:
             "document": "acceptance.md",
             "body": "Release is verified.\n\nOC-ACCEPTANCE: PASS",
         })
-        passed = application.completion_decision("demo", task_id)
+        passed = application.completion_decision(task_id)
         assert passed["allowed"] is True
         assert passed["policy_id"] == "oc.work.task-collaboration"
-        assert application.move_task("demo", task_id, "done")["task"]["status"] == "done"
+        assert application.move_task(task_id, "done")["task"]["status"] == "done"
 
         for managed in ("spec.md", "brief.md", "inherited.md"):
             try:
@@ -129,15 +129,16 @@ async def check() -> None:
             else:
                 raise AssertionError(f"Task Context allowed an Agent to replace {managed}")
 
-        other_id = application.create_task("demo", "Other task")["task"]["id"]
-        other_ref = f"kanban://demo/_work/{other_id}"
-        application.add_dependency("demo", other_id, task_id)
-        prepared = application.prepare_context("demo", other_id)
+        # A Task without a Project inherits from a Project Task it depends on.
+        other_id = application.create_task("Other task")["task"]["id"]
+        other_ref = f"work://task/{other_id}"
+        application.add_dependency(other_id, task_id)
+        prepared = application.prepare_context(other_id)
         assert prepared["dependencies"] == 1 and len(prepared["sources"]) == 1
         inherited = await api.invoke_read_only("work/task-execution/read-context", {
             "subject_ref": other_ref, "ref": "inherited.md",
         })
-        assert f"{task_context_ref('demo', task_id)}/findings.md" in inherited["content"]
+        assert f"{task_context_ref(task_id)}/findings.md" in inherited["content"]
         assert "Continue from the verified build." in inherited["content"]
         try:
             await api.invoke_read_only("work/task-execution/read-context", {
@@ -161,12 +162,12 @@ async def check() -> None:
         else:
             raise AssertionError("Task Context accepted path traversal")
 
-        application.remove_dependency("demo", other_id, task_id)
-        application.archive_task("demo", task_id)
-        historical = application.task_records("demo")
+        application.remove_dependency(other_id, task_id)
+        application.archive_task(task_id)
+        historical = application.task_records(project="demo")
         archived_row = next(task for task in historical["tasks"] if task["id"] == task_id)
         assert archived_row["status"] == "archived"
-        assert application.context_view("demo", task_id)["trust"] == "archived"
+        assert application.context_view(task_id)["trust"] == "archived"
         assert "Task context body." in (await api.invoke_read_only(
             "work/task-execution/read-context", {
                 "subject_ref": task_ref, "ref": "notes.md",
@@ -179,8 +180,19 @@ async def check() -> None:
         else:
             raise AssertionError("archived Task Context accepted a write")
 
-        expected = f"content/projects/demo/work/tasks/{task_id}/context/notes.md"
+        expected = f"content/work/{task_id}/context/notes.md"
         assert b"Task context body." in content.store.read(expected, byte_budget=10000)["data"]
+        inherited_path = f"content/work/{other_id}/context/inherited.md"
+        assert b"Continue from the verified build." in content.store.read(
+            inherited_path, byte_budget=10000,
+        )["data"]
+        assert prepared["context_ref"] == f"work://task/{other_id}/context"
+        try:
+            application.list_context(f"kanban://demo/_work/{task_id}")
+        except ValueError as error:
+            assert "work://task/" in str(error)
+        else:
+            raise AssertionError("a retired Task ref still addressed Task Context")
 
 
 def main() -> int:
