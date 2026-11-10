@@ -206,6 +206,7 @@ class ServicesTest(_Directory):
                 self.assertLess(names.index(dependency), names.index(spec.name))
         oc_app = by_name["oc-app"].environment
         self.assertEqual(oc_app["OC_APP_HOST"], "127.0.0.1")
+        self.assertEqual(oc_app["OC_IDENTITY_ISSUER"], "https://api.workos.com")
         self.assertNotIn("KANBOARD_URL", oc_app)
         self.assertNotIn("OC_WORK_STORE", oc_app)  # native default is the Object DB
         # No Agent runtime or automation engine is configured or reachable.

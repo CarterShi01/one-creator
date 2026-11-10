@@ -52,7 +52,7 @@ def auth_with(verifier: Verifier) -> BearerAuthenticator:
 
 class Accounts:
     def __init__(self) -> None:
-        self.linked = {("https://api.workos.com/", "user_1"): {"id": "alice", "session_epoch": 3}}
+        self.linked = {("https://api.workos.com", "user_1"): {"id": "alice", "session_epoch": 3}}
         self.sessions: list[str] = []
         self.credentials: list[dict] = []
         self.revoked: list[tuple[str, str, str]] = []
@@ -96,7 +96,10 @@ class Signer:
             "issuer": OFFICIAL,
             "key_id": key_id(self.key.public_key()),
             "account_id": "home_acc_1",
-            "identity_issuer": "https://api.workos.com/",
+            # Official Home normalizes the AuthKit issuer to an origin without
+            # a trailing slash. The native configuration below deliberately
+            # retains the older slash spelling to pin compatibility.
+            "identity_issuer": "https://api.workos.com",
             "identity_subject": "user_1",
             "email": "alice@example.com",
             "display_name": "Alice",
