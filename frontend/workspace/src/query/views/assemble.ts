@@ -31,16 +31,28 @@ function probeError(error: unknown): string {
   return `${prefix}${message}`.slice(0, 240);
 }
 
-async function probe<T>(sources: Record<string, SourceStatus>, name: string, call: () => Promise<T>): Promise<T | null> {
+async function probe<T>(
+  sources: Record<string, SourceStatus>,
+  name: string,
+  call: () => Promise<T>,
+  options: { readonly missingIsEmpty?: boolean } = {},
+): Promise<T | null> {
   try {
     const value = await call();
     if (value == null) {
-      sources[name] = { ok: false, state: "unavailable", fetched_at: now(), error: "not_found" };
+      sources[name] = options.missingIsEmpty
+        ? { ok: true, state: "empty", fetched_at: now(), error: null }
+        : { ok: false, state: "unavailable", fetched_at: now(), error: "not_found" };
       return null;
     }
     sources[name] = { ok: true, state: "ok", fetched_at: now(), error: null };
     return value;
   } catch (error) {
+    const status = error instanceof Error ? (error as Error & { status?: unknown }).status : undefined;
+    if (options.missingIsEmpty && status === 404) {
+      sources[name] = { ok: true, state: "empty", fetched_at: now(), error: null };
+      return null;
+    }
     sources[name] = {
       ok: false,
       state: "unavailable",
@@ -79,7 +91,7 @@ export async function assembleAuthorityReadSet(
     take("projects") ? probe(sources, "projects", () => reader.get("/v1/projects")) : Promise.resolve(null),
     take("focus") ? probe(sources, "focus", () => reader.get(
       `/v1/project-resources/read?subject_ref=${encodeURIComponent("project://focus")}&ref=${encodeURIComponent("project://focus/context/resources/focus.json")}&byte_budget=65536`,
-    )) : Promise.resolve(null),
+    ), { missingIsEmpty: true }) : Promise.resolve(null),
     take("team") ? probe(sources, "team", () => reader.get("/v1/team/roster")) : Promise.resolve(null),
     take("team_resources") ? probe(sources, "team_resources", () => reader.get("/v1/team/resources")) : Promise.resolve(null),
     permissions.has("team.govern") && take("team_drafts")
