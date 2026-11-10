@@ -199,8 +199,8 @@ Surface fallback 或回滚目标；发布回滚只在 Next 的不可变 revision
 `frontend/workspace/src/query/api-client.ts:1`、`frontend/workspace/src/query/message.api.ts:1`、
 `frontend/workspace/src/surfaces/agent/automation-surface.tsx:1`、
 `frontend/workspace/src/surfaces/system/information-connections.tsx:1`、
-`frontend/workspace/src/surfaces/agent/dispatch-surface.tsx:1`、
-`frontend/workspace/src/surfaces/space/lease-panel.tsx:1`、
+`frontend/workspace/src/surfaces/work/dispatch-surface.tsx:1`、
+`frontend/workspace/src/surfaces/work/lease-panel.tsx:1`、
 `frontend/workspace/src/surfaces/operations/architecture-surface.tsx:1`、
 `frontend/workspace/src/surfaces/operations/team-panorama.tsx:1`、
 `frontend/workspace/src/surfaces/operations/team-surface.tsx:1`、`oc_app/http_api/server_info.py:1`、

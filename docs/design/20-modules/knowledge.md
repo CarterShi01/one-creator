@@ -72,7 +72,7 @@ Notebook 与 Project Resource 不自动双写。需要沉淀时使用显式“�
 
 代码锚点：`oc_app/modules/project/context_storage.py:1`、
 `oc_app/modules/project/adapters/content_storage.py:1`、
-`oc_app/modules/project/adapters/task_context_storage.py:1`、
+`oc_app/modules/work/adapters/task_context_storage.py:1`、
 `oc_app/modules/project/adapters/resource_search.py:1`、
 `oc_app/modules/project/application/knowledge_promotion.py:1`、
 `oc_app/modules/work/application/task_context.py:1`、`storage/providers/openviking/operations.py:1`、

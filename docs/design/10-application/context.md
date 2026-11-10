@@ -155,7 +155,7 @@ pending ──Founder reject──> rejected
 
 代码锚点：`oc_app/modules/work/application/task_context.py:1`、
 `oc_app/modules/work/application/service.py:1`、`oc_app/modules/work/policies/task_collaboration.py:1`、
-`oc_app/modules/project/adapters/task_context_storage.py:1`、
+`oc_app/modules/work/adapters/task_context_storage.py:1`、
 `oc_app/modules/project/context_storage.py:1`、
 `oc_app/modules/project/application/knowledge_promotion.py:1`、
 `oc_app/modules/project/policies/knowledge_promotion.py:1`、

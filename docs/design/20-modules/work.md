@@ -255,4 +255,4 @@ Task Context 是 Task 的内部子能力，不拥有业务状态或调度权。O
 
 代码锚点：`oc_app/modules/work/application/service.py`、`oc_app/modules/work/application/leases.py`、
 `oc_app/modules/work/application/lease_messages.py`、`oc_app/modules/work/policies/task_lease.py`、
-`oc_app/modules/project/adapters/task_context_storage.py`、`oc_app/hosts/service/dispatch_sweeper.py`。
+`oc_app/modules/work/adapters/task_context_storage.py`、`oc_app/hosts/service/dispatch_sweeper.py`。

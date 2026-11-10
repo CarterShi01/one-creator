@@ -76,5 +76,5 @@ OC 时读到。OC 不保存执行现场：没有终端、文件、diff 或完整
 第二份执行事实。
 
 代码锚点：`oc_app/platform/persistence/object_db.py:1`、`oc_app/modules/work/adapters/objectdb_leases.py:1`、
-`oc_app/bootstrap/retired_schemas.py:1`、`oc_app/modules/project/adapters/task_context_storage.py:1`、
+`oc_app/bootstrap/retired_schemas.py:1`、`oc_app/modules/work/adapters/task_context_storage.py:1`、
 `storage/core/layout.yaml:1`。
