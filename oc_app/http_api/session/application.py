@@ -313,7 +313,13 @@ class SessionHttpApplication:
 
     def _sign_in(self, identity) -> str:
         handoff = self.config.handoff
-        if handoff is not None and handoff.identity_issuer and identity.issuer != handoff.identity_issuer:
+        # WorkOS and the official Home both define the issuer as an HTTPS
+        # origin. AuthKit normalizes that origin without a trailing slash,
+        # while older native service configuration included one. Treat those
+        # two spellings as the same origin; all other issuer differences still
+        # fail closed before the local Account binding is consulted.
+        if handoff is not None and handoff.identity_issuer \
+                and identity.issuer.rstrip("/") != handoff.identity_issuer.rstrip("/"):
             raise PermissionError("identity_issuer_mismatch")
         result = self.account_api.authenticate_identity(
             issuer=identity.issuer, subject=identity.subject,

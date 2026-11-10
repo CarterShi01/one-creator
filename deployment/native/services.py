@@ -100,7 +100,7 @@ def build_services(
             "OC_TENANT_ID": placement.instance_id,
             "OC_ACCOUNT_SESSION_SECRET": secrets["OC_ACCOUNT_SESSION_SECRET"],
             "OC_IDENTITY_ASSERTION_SECRET": secrets["OC_IDENTITY_ASSERTION_SECRET"],
-            "OC_IDENTITY_ISSUER": "https://api.workos.com/",
+            "OC_IDENTITY_ISSUER": "https://api.workos.com",
             "OC_ACCOUNT_SESSION_TTL_SECONDS": "43200",
             # The browser only sends Secure cookies over HTTPS; a local
             # placement is plain loopback HTTP.

@@ -388,6 +388,39 @@ def check() -> None:
         _publish_evidence(work, manual["id"])
         assert leases.submit_task(named["lease"]["token"])["task"]["status"] == "done"
 
+        # Deployment-machine experiment: two independently identified Agents
+        # alternate over a real three-step dependency chain.  This is kept in
+        # the product equivalence suite so the protected build exercises the
+        # same race, evidence and unblocking contract as source.
+        identity.use("alice", "oc-hand-laptop")
+        queued = leases.next_task("pi")["work"]
+        assert queued["task"]["id"] == second["id"]
+        _publish_evidence(work, second["id"])
+        assert leases.submit_task(queued["lease"]["token"])["task"]["status"] == "done"
+        chain = [_automatic(work, "Agent handoff 1")]
+        chain.append(_automatic(work, "Agent handoff 2", dependencies=[chain[-1]["id"]]))
+        chain.append(_automatic(work, "Agent handoff 3", dependencies=[chain[-1]["id"]]))
+        holders = []
+        for index, (agent, credential) in enumerate((
+                ("pi", "oc-hand-agent-a"),
+                ("pi-coding", "oc-hand-agent-b"),
+                ("pi", "oc-hand-agent-a"))):
+            identity.use("alice", credential)
+            claimed_step = leases.next_task(agent)["work"]
+            assert claimed_step["task"]["id"] == chain[index]["id"]
+            holders.append(repository.open_for_task("demo", chain[index]["id"])["holder"]["key"])
+            # A simultaneous caller never sees or claims the held step.
+            identity.use("alice", "oc-hand-racing-session")
+            assert leases.next_task("pi")["work"] is None
+            identity.use("alice", credential)
+            _publish_evidence(work, chain[index]["id"])
+            finished = leases.submit_task(claimed_step["lease"]["token"], f"Step {index + 1}")
+            assert finished["task"]["status"] == "done"
+        assert holders[0] == holders[2] and holders[0] != holders[1]
+        assert [work.get_task("demo", task["id"])["status"] for task in chain] == [
+            "done", "done", "done"]
+        identity.use("alice", "oc-hand-laptop")
+
         # A Task a person finishes by hand ends the lease of whoever held it.
         handmade = work.create_task("demo", "Finish by hand")["task"]
         holding = leases.claim_task("demo", handmade["id"], "codex")["work"]
@@ -608,7 +641,7 @@ def main() -> int:
     check()
     check_recovery_and_boundaries()
     check_sweeper()
-    print("Work leases: claim, renew, ask, control, submit, expire and reachability pass")
+    print("Work leases: two Agents, three-step handoff, race, stop, resume and takeover pass")
     return 0
 
 

@@ -22,6 +22,12 @@
     { "id": "J09", "state": "covered", "spec": "frontend/web/e2e-system/journeys/account/program-access.spec.ts", "absorbs": ["next:program-access"] },
     { "id": "J10", "state": "covered", "spec": "frontend/web/e2e-system/journeys/system/health-and-architecture.spec.ts", "absorbs": ["legacy:system-navigation"] },
     {
+      "id": "J16",
+      "state": "covered",
+      "spec": "frontend/web/e2e-system/journeys/work/agent-lease-control.spec.ts",
+      "invariants": ["held Agent lease is visible", "Founder answer resumes it", "steer, pause, resume and stop reconcile with Work authority"]
+    },
+    {
       "id": "J01",
       "state": "covered",
       "spec": "frontend/web/e2e-system/journeys/account/admission-lifecycle.spec.ts",

@@ -12,6 +12,7 @@ import tarfile
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
@@ -131,8 +132,8 @@ class ReleaseTest(unittest.TestCase):
         self.assertEqual(receipt["status"], "published")
         published = self.root / "host" / "native" / VERSION
         self.assertEqual(sorted(path.name for path in published.iterdir()), sorted([
-            "release.json", "release.json.sig", f"oc-runtime-{VERSION}-linux-x86_64.tar.gz",
-            f"oc-runtime-{VERSION}-linux-arm64.tar.gz"]))
+            "release.json", "release.json.sig", f"oc-runtime-{VERSION}-linux-x86_64.tar.xz",
+            f"oc-runtime-{VERSION}-linux-arm64.tar.xz"]))
         with open(package, "rb") as stream:
             again = release_host.receive_publication(stream, self.root / "host", public_base_url=BASE)
         self.assertEqual(again["status"], "unchanged")
@@ -161,7 +162,7 @@ class ReleaseTest(unittest.TestCase):
         host.mkdir()
         with open(evil, "rb") as stream, self.assertRaises(release_host.ReleaseHostError):
             release_host.receive_publication(stream, host, public_base_url=BASE)
-        artifact = self.release / f"oc-runtime-{VERSION}-linux-arm64.tar.gz"
+        artifact = self.release / f"oc-runtime-{VERSION}-linux-arm64.tar.xz"
         artifact.write_bytes(artifact.read_bytes() + b"x")
         with self.assertRaises(release_host.ReleaseHostError):
             release_host.build_publication_package(self.release, self.root / "tampered.tar")
@@ -179,6 +180,11 @@ class ReleaseTest(unittest.TestCase):
         self.assertIn(f"/opt/contextoctopus", script)
         self.assertIn(RELEASE_ID, script)
         self.assertNotIn("docker", script.lower())
+        self.assertIn("tar -xJf", script)
+        self.assertIn("curl sha256sum tar xz systemctl", script)
+        self.assertIn("--progress-bar", script)
+        self.assertIn("--retry 5 --retry-delay 2 --retry-connrefused --continue-at -", script)
+        self.assertIn("已保留进度", script)
         self.assertNotIn("@@", script)
         self.assertEqual(subprocess.run(["bash", "-n", str(self.root / "site" / "install.sh")]).returncode, 0)
         verification.write_text(json.dumps({"ok": False}))
@@ -212,7 +218,7 @@ class ReleaseTest(unittest.TestCase):
                                      current_release_id=RELEASE_ID)
         self.assertTrue(same["current"])
         # A swapped archive is refused and leaves nothing behind.
-        url = f"{BASE}/native/{VERSION}/oc-runtime-{VERSION}-linux-x86_64.tar.gz"
+        url = f"{BASE}/native/{VERSION}/oc-runtime-{VERSION}-linux-x86_64.tar.xz"
         original = files[url].read_bytes()
         tamper[url] = original[:40] + bytes([original[40] ^ 0xFF]) + original[41:]
         with self.assertRaises(release.ReleaseError):
@@ -223,6 +229,115 @@ class ReleaseTest(unittest.TestCase):
         with self.assertRaises(release.ReleaseError):
             release.fetch_runtime("https://oc.enjoyapier.cloud", self.root / "r3", download=download,
                                   platform="linux-x86_64")
+
+    def test_archive_download_resumes_and_reports_progress(self) -> None:
+        partial = self.root / "runtime.partial"
+        partial.write_bytes(b"abc")
+        seen_ranges = []
+        progress = []
+
+        class Response(io.BytesIO):
+            status = 206
+            headers = {"Content-Range": "bytes 3-5/6"}
+
+            def getcode(self):
+                return self.status
+
+        def open_url(request, timeout):
+            seen_ranges.append(request.get_header("Range"))
+            return Response(b"def")
+
+        size = release._download("https://oc.enjoyapier.cloud/runtime", 6, partial,
+                                 lambda current, total: progress.append((current, total)),
+                                 open_url=open_url, sleep=lambda _: None)
+        self.assertEqual(size, 6)
+        self.assertEqual(partial.read_bytes(), b"abcdef")
+        self.assertEqual(seen_ranges, ["bytes=3-"])
+        self.assertEqual(progress, [(3, 6), (6, 6)])
+
+    def test_archive_download_restarts_if_origin_ignores_range(self) -> None:
+        partial = self.root / "runtime.partial"
+        partial.write_bytes(b"old")
+
+        class Response(io.BytesIO):
+            status = 200
+            headers = {}
+
+            def getcode(self):
+                return self.status
+
+        release._download("https://oc.enjoyapier.cloud/runtime", 5, partial,
+                          open_url=lambda request, timeout: Response(b"fresh"), sleep=lambda _: None)
+        self.assertEqual(partial.read_bytes(), b"fresh")
+
+    def test_archive_download_retries_from_bytes_written_before_disconnect(self) -> None:
+        partial = self.root / "runtime.partial"
+        ranges = []
+
+        class Interrupted:
+            status = 200
+            headers = {}
+
+            def __init__(self):
+                self.reads = 0
+
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *arguments):
+                return False
+
+            def getcode(self):
+                return self.status
+
+            def read(self, size):
+                self.reads += 1
+                if self.reads == 1:
+                    return b"abc"
+                raise OSError("connection lost")
+
+        class Remainder(io.BytesIO):
+            status = 206
+            headers = {"Content-Range": "bytes 3-5/6"}
+
+            def getcode(self):
+                return self.status
+
+        def open_url(request, timeout):
+            ranges.append(request.get_header("Range"))
+            return Interrupted() if len(ranges) == 1 else Remainder(b"def")
+
+        release._download("https://oc.enjoyapier.cloud/runtime", 6, partial,
+                          open_url=open_url, sleep=lambda _: None)
+        self.assertEqual(ranges, [None, "bytes=3-"])
+        self.assertEqual(partial.read_bytes(), b"abcdef")
+
+    def test_interrupted_update_keeps_a_partial_archive_for_next_attempt(self) -> None:
+        _, receipt_path, receipt = self.publish()
+        verification = self.root / "public.json"
+        verification.write_text(json.dumps({"ok": True, "release_id": RELEASE_ID, "artifact_count": 4}))
+        release.prepare_website(receipt_path, verification, self.root / "site")
+        published = self.root / "host" / "native" / VERSION
+        files = {"https://oc.enjoyapier.cloud/server/catalog.json": self.root / "site" / "catalog.json",
+                 **{f"{BASE}/native/{VERSION}/{path.name}": path for path in published.iterdir()}}
+
+        def metadata(url, limit, sink):
+            data = files[url].read_bytes()
+            sink(data)
+            return len(data)
+
+        def interrupted(url, size, path, progress):
+            path.write_bytes(b"partial progress")
+            raise release.ReleaseError("network interrupted")
+
+        runtimes = self.root / "resume"
+        with mock.patch.object(release, "_download_bytes", side_effect=metadata), \
+                mock.patch.object(release, "_download", side_effect=interrupted), \
+                self.assertRaisesRegex(release.ReleaseError, "network interrupted"):
+            release.fetch_runtime("https://oc.enjoyapier.cloud", runtimes,
+                                  public_key_b64=self.public, platform="linux-x86_64")
+        expected = runtimes / f".oc-runtime-{VERSION}-linux-x86_64.tar.xz.partial"
+        self.assertEqual(expected.read_bytes(), b"partial progress")
 
 
 if __name__ == "__main__":

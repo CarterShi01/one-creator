@@ -8,8 +8,8 @@ one directory of public, immutable bytes::
     native/<version>/
       release.json                              signed manifest
       release.json.sig                          OC release-key signature
-      oc-runtime-<version>-linux-x86_64.tar.gz  the runtime a server installs
-      oc-runtime-<version>-linux-arm64.tar.gz
+      oc-runtime-<version>-linux-x86_64.tar.xz  the runtime a server installs
+      oc-runtime-<version>-linux-arm64.tar.xz
 
 The receiver accepts one bounded tar stream over a dedicated restricted SSH
 key, rejects links, traversal and unknown members, checks every artifact
@@ -62,7 +62,7 @@ class _NoRedirect(urllib.request.HTTPRedirectHandler):
 
 
 def artifact_name(version: str, platform: str) -> str:
-    return f"oc-runtime-{version}-{platform}.tar.gz"
+    return f"oc-runtime-{version}-{platform}.tar.xz"
 
 
 def sha256_file(path: Path) -> str:
@@ -167,7 +167,7 @@ def _extract(stream: BinaryIO, staging: Path) -> None:
             if (not member.isfile() or "/" in name or "\\" in name or name.startswith(".")
                     or name in seen or len(seen) >= 4
                     or not (name in {MANIFEST_NAME, SIGNATURE_NAME}
-                            or re.fullmatch(r"oc-runtime-[0-9A-Za-z.-]+-linux-(x86_64|arm64)\.tar\.gz", name))):
+                            or re.fullmatch(r"oc-runtime-[0-9A-Za-z.-]+-linux-(x86_64|arm64)\.tar\.xz", name))):
                 raise ReleaseHostError("publication contains an unexpected member")
             limit = _MAX_METADATA_BYTES if name in {MANIFEST_NAME, SIGNATURE_NAME} else _MAX_ARTIFACT_BYTES
             if member.size > limit:

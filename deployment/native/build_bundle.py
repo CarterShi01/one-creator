@@ -154,7 +154,115 @@ def install_edge(output: Path, platform: str, cache: Path, archive: Path | None)
     return f"{pins['name']} {pins['version']}"
 
 
-def install_python(output: Path, archive: Path, expected_sha256: str) -> Path:
+def _remove(path: Path) -> None:
+    if path.is_symlink() or path.is_file():
+        path.unlink()
+    elif path.is_dir():
+        shutil.rmtree(path)
+
+
+def _remove_matches(root: Path, *patterns: str) -> None:
+    for pattern in patterns:
+        for path in root.glob(pattern):
+            _remove(path)
+
+
+def _macho_dylib_names(executable: Path) -> list[str] | None:
+    """Read dylib load commands from a thin Mach-O, or return ``None`` safely.
+
+    Release bundles are cross-assembled on Linux, where ``otool`` is not
+    available.  Parsing this small closed part of the Mach-O header lets the
+    builder prove that the standalone interpreter does not load the bundled
+    ``libpython`` before removing it.  Unknown and fat layouts are retained.
+    """
+    try:
+        raw = executable.read_bytes()
+    except OSError:
+        return None
+    magics = {
+        b"\xcf\xfa\xed\xfe": ("little", 32),
+        b"\xfe\xed\xfa\xcf": ("big", 32),
+        b"\xce\xfa\xed\xfe": ("little", 28),
+        b"\xfe\xed\xfa\xce": ("big", 28),
+    }
+    layout = magics.get(raw[:4])
+    if layout is None or len(raw) < layout[1]:
+        return None
+    byteorder, header_size = layout
+    ncmds = int.from_bytes(raw[16:20], byteorder)
+    command_offset = header_size
+    names: list[str] = []
+    # LC_LOAD_DYLIB and the other commands that carry dylib_command.
+    dylib_commands = {0x0C, 0x18, 0x1F, 0x20, 0x23}
+    for _ in range(ncmds):
+        if command_offset + 8 > len(raw):
+            return None
+        command = int.from_bytes(raw[command_offset:command_offset + 4], byteorder)
+        command_size = int.from_bytes(raw[command_offset + 4:command_offset + 8], byteorder)
+        if command_size < 8 or command_offset + command_size > len(raw):
+            return None
+        if (command & 0x7FFFFFFF) in dylib_commands:
+            if command_size < 24:
+                return None
+            name_offset = int.from_bytes(raw[command_offset + 8:command_offset + 12], byteorder)
+            if not 24 <= name_offset < command_size:
+                return None
+            start = command_offset + name_offset
+            end = raw.find(b"\0", start, command_offset + command_size)
+            if end < 0:
+                return None
+            names.append(raw[start:end].decode("utf-8", errors="replace"))
+        command_offset += command_size
+    return names
+
+
+def _macos_uses_shared_python(python: Path) -> bool | None:
+    executable = python / "bin" / "python3.12"
+    otool = shutil.which("otool")
+    if otool:
+        completed = subprocess.run([otool, "-L", str(executable)], capture_output=True, text=True,
+                                   check=False, encoding="utf-8", errors="replace")
+        if completed.returncode == 0:
+            return "libpython3.12.dylib" in completed.stdout
+    names = _macho_dylib_names(executable)
+    return None if names is None else any(name.endswith("/libpython3.12.dylib")
+                                          or name == "libpython3.12.dylib" for name in names)
+
+
+def trim_python(python: Path, platform: str) -> None:
+    """Remove build tools and GUI libraries that the closed runtime never uses."""
+    for unused in ("include", "share"):
+        _remove(python / unused)
+
+    if platform.startswith("linux-"):
+        _remove_matches(python / "lib", "libpython3.12.so*", "libpython3.so", "libtcl*",
+                        "libtk*", "tcl9*", "tk9*", "itcl*", "thread*", "pkgconfig")
+        binary = python / "bin"
+        if binary.is_dir():
+            for path in binary.iterdir():
+                if not path.name.startswith("python"):
+                    _remove(path)
+    elif platform.startswith("macos-"):
+        shared = _macos_uses_shared_python(python)
+        if shared is False:
+            _remove(python / "lib" / "libpython3.12.dylib")
+        elif shared is None:
+            print("! could not prove the macOS interpreter is independent of libpython; keeping it",
+                  flush=True)
+        _remove_matches(python / "lib", "libtcl*", "libtk*", "tcl9*", "tk9*", "itcl*",
+                        "thread*", "pkgconfig")
+    elif platform == "windows-x86_64":
+        _remove_matches(python, "tcl", "Scripts", "libs")
+        _remove_matches(python / "DLLs", "tcl*.dll", "tk*.dll", "_tkinter.pyd")
+
+    standard_library = python / ("Lib" if platform == "windows-x86_64" else "lib/python3.12")
+    _remove_matches(standard_library / "site-packages", "pip", "pip-*", "pip_*")
+    _remove_matches(standard_library, "ensurepip", "idlelib", "tkinter", "turtledemo", "turtle.py",
+                    "lib2to3", "pydoc_data", "config-3.12-*", "venv", "__phello__")
+    _remove_matches(standard_library / "lib-dynload", "_tkinter*")
+
+
+def install_python(output: Path, archive: Path, expected_sha256: str, platform: str) -> Path:
     if _sha256(archive) != expected_sha256.lower():
         raise BuildError("the CPython archive digest does not match --python-sha256")
     with tempfile.TemporaryDirectory(dir=output.parent) as scratch:
@@ -165,8 +273,7 @@ def install_python(output: Path, archive: Path, expected_sha256: str) -> Path:
             raise BuildError("the CPython archive must be an install_only build (top-level python/)")
         os.replace(extracted, output / "python")
     python = output / "python"
-    for unused in ("include", "share"):
-        shutil.rmtree(python / unused, ignore_errors=True)
+    trim_python(python, platform)
     return python
 
 
@@ -302,13 +409,21 @@ def protect_product(output: Path, arguments: argparse.Namespace, archive: Path, 
 def precompile(output: Path, *, product: bool) -> None:
     """Ship bytecode so a first start does not compile the whole closure."""
     if sys.version_info[:2] != (3, 12):
-        print("! host Python is not 3.12; skipping bytecode precompilation", flush=True)
-        return
+        raise BuildError("Python 3.12 is required to precompile a release bundle")
+    standard_library = (output / "python" / "Lib" if (output / "python" / "Lib").is_dir()
+                        else output / "python" / "lib" / "python3.12")
+    if not standard_library.is_dir():
+        raise BuildError("the bundled Python 3.12 standard library is missing")
     # A protected product has no Python source left to compile.
-    for tree in (("product", "facade") if product else ()) + ("envs/core",):
+    trees = ([output / name for name in ("product", "facade")] if product else [])
+    trees.extend((output / "envs" / "core", standard_library))
+    for tree in trees:
         # One worker: a process pool was killed for memory on small build machines.
-        compileall.compile_dir(str(output / tree), quiet=1, workers=1,
-                               invalidation_mode=compileall.py_compile.PycInvalidationMode.UNCHECKED_HASH)
+        ok = compileall.compile_dir(
+            str(tree), quiet=1, workers=1,
+            invalidation_mode=compileall.py_compile.PycInvalidationMode.UNCHECKED_HASH)
+        if not ok:
+            raise BuildError(f"could not precompile every Python file under {tree.relative_to(output)}")
 
 
 def build(arguments: argparse.Namespace) -> dict:
@@ -337,7 +452,7 @@ def build(arguments: argparse.Namespace) -> dict:
             raise BuildError("--python-sha256 is required with --python-archive")
         archive, digest = arguments.python_archive.resolve(), arguments.python_sha256
     arguments.python_sha256 = digest
-    install_python(partial, archive, digest)
+    install_python(partial, archive, digest, arguments.platform)
     edge = install_edge(partial, arguments.platform, cache, arguments.edge_archive)
     install_environment(partial / "envs" / "core", LOCKS / "core.lock", arguments.platform, uv=uv)
     receipts = stage_product(partial, contexture)

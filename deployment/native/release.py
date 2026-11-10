@@ -23,15 +23,16 @@ from __future__ import annotations
 
 import argparse
 import base64
-import gzip
 import hashlib
 import json
+import lzma
 import os
 import platform as host_platform
 import re
 import shutil
 import sys
 import tarfile
+import time
 import urllib.error
 import urllib.request
 from datetime import datetime, timezone
@@ -76,7 +77,7 @@ def current_platform() -> str:
 
 
 def package_runtime(bundle: Path, platform: str, version: str, output: Path) -> Path:
-    """Write the deterministic ``oc-runtime-<version>-<platform>.tar.gz``."""
+    """Write the deterministic ``oc-runtime-<version>-<platform>.tar.xz``."""
     if platform not in PLATFORMS:
         raise ReleaseError("only Linux bundles are published as server releases")
     try:
@@ -94,7 +95,7 @@ def package_runtime(bundle: Path, platform: str, version: str, output: Path) -> 
     partial = target.with_name(target.name + ".partial")
     root = bundle.resolve()
     regular_members: set[str] = set()
-    with open(partial, "wb") as raw, gzip.GzipFile(fileobj=raw, mode="wb", mtime=0, filename="") as zipped, \
+    with open(partial, "wb") as raw, lzma.LZMAFile(raw, mode="wb", format=lzma.FORMAT_XZ, preset=6) as zipped, \
             tarfile.open(fileobj=zipped, mode="w", format=tarfile.PAX_FORMAT) as archive:
         for path in sorted(root.rglob("*")):
             name = path.relative_to(root).as_posix()
@@ -248,7 +249,7 @@ case "$(uname -m)" in
   aarch64|arm64) file='@@FILE_ARM64@@'; sha='@@SHA_ARM64@@'; size='@@SIZE_ARM64@@' ;;
   *) die "仅支持 x86_64 和 arm64 处理器。" ;;
 esac
-for command in curl sha256sum tar systemctl runuser useradd; do
+for command in curl sha256sum tar xz systemctl runuser useradd; do
   command -v "$command" >/dev/null 2>&1 || die "缺少系统命令 $command。"
 done
 root=/opt/contextoctopus
@@ -256,14 +257,25 @@ runtime="$root/runtime/@@RELEASE_ID@@"
 if [[ ! -f "$runtime/runtime.json" ]]; then
   install -d -m 0755 "$root" "$root/runtime" "$root/downloads"
   archive="$root/downloads/$file"
-  printf 'OC 安装：正在下载运行组件（@@VERSION@@）…\n' >&2
-  curl --fail --show-error --silent --proto '=https' --tlsv1.2 --max-filesize "$size" \
-    --output "$archive.partial" "@@BASE@@/$file" || die "下载失败，请检查网络后重试。"
-  [[ "$(stat -c %s "$archive.partial")" == "$size" ]] || die "下载的文件大小不对，请重试。"
-  printf '%s  %s\n' "$sha" "$archive.partial" | sha256sum --check --status - || die "下载的文件校验失败，请重试。"
+  size_mb=$(( (size + 1048575) / 1048576 ))
+  if [[ -f "$archive.partial" ]] && (( $(stat -c %s "$archive.partial") > size )); then
+    rm -f -- "$archive.partial"
+  fi
+  printf 'OC 安装：正在下载运行组件（@@VERSION@@，约 %sMB）…\n' "$size_mb" >&2
+  curl --fail --show-error --progress-bar --proto '=https' --tlsv1.2 --max-filesize "$size" \
+    --retry 5 --retry-delay 2 --retry-connrefused --continue-at - \
+    --output "$archive.partial" "@@BASE@@/$file" || die "下载失败；已保留进度，请检查网络后重试。"
+  if [[ "$(stat -c %s "$archive.partial")" != "$size" ]]; then
+    rm -f -- "$archive.partial"
+    die "下载的文件大小不对，请重试。"
+  fi
+  if ! printf '%s  %s\n' "$sha" "$archive.partial" | sha256sum --check --status -; then
+    rm -f -- "$archive.partial"
+    die "下载的文件校验失败，请重试。"
+  fi
   rm -rf -- "$runtime.partial"
   mkdir -- "$runtime.partial"
-  tar -xzf "$archive.partial" -C "$runtime.partial" --no-same-owner
+  tar -xJf "$archive.partial" -C "$runtime.partial" --no-same-owner
   mv -- "$runtime.partial" "$runtime"
   rm -f -- "$archive.partial"
 fi
@@ -335,31 +347,114 @@ def prepare_website(receipt_path: Path, verification_path: Path, destination: Pa
 # Server side: update
 
 
-def _download(url: str, limit: int, sink: Any) -> int:
+def _download_bytes(url: str, limit: int, sink: Any) -> int:
     if not url.startswith("https://"):
         raise ReleaseError("release files are only retrieved over HTTPS")
-    try:
-        with urllib.request.urlopen(url, timeout=120) as response:  # noqa: S310 - https only
-            size = 0
-            for chunk in iter(lambda: response.read(1024 * 1024), b""):
-                size += len(chunk)
-                if size > limit:
-                    raise ReleaseError("a release file is larger than declared")
-                sink(chunk)
-            return size
-    except (OSError, urllib.error.URLError) as error:
-        raise ReleaseError("暂时无法从官方下载更新，请稍后重试。") from error
+    for attempt in range(3):
+        try:
+            with urllib.request.urlopen(url, timeout=120) as response:  # noqa: S310 - https only
+                size = 0
+                chunks: list[bytes] = []
+                for chunk in iter(lambda: response.read(1024 * 1024), b""):
+                    size += len(chunk)
+                    if size > limit:
+                        raise ReleaseError("a release file is larger than declared")
+                    chunks.append(chunk)
+                sink(b"".join(chunks))
+                return size
+        except (OSError, urllib.error.URLError) as error:
+            if attempt == 2:
+                raise ReleaseError("暂时无法从官方下载更新，请稍后重试。") from error
+            time.sleep(2)
+    raise AssertionError("download retry loop did not return")
+
+
+def _download(url: str, expected_size: int, partial: Path, progress: Any = None, *,
+              open_url: Any = urllib.request.urlopen, retries: int = 5,
+              sleep: Any = time.sleep) -> int:
+    """Download immutable bytes into *partial*, resuming verified-size progress.
+
+    A server that ignores ``Range`` is handled safely by restarting the local
+    file.  Transient failures keep the bytes already written and the next
+    attempt requests only the remainder.  Integrity is still decided by the
+    signed size and SHA-256 in :func:`fetch_runtime`, never by transport state.
+    """
+    if not url.startswith("https://"):
+        raise ReleaseError("release files are only retrieved over HTTPS")
+    partial.parent.mkdir(parents=True, exist_ok=True)
+    current = partial.stat().st_size if partial.is_file() and not partial.is_symlink() else 0
+    if current > expected_size or partial.is_symlink():
+        partial.unlink(missing_ok=True)
+        current = 0
+    if progress is not None:
+        progress(current, expected_size)
+    if current == expected_size:
+        return current
+
+    failures = 0
+    while current < expected_size:
+        headers = {"Range": f"bytes={current}-"} if current else {}
+        request = urllib.request.Request(url, headers=headers, method="GET")
+        try:
+            with open_url(request, timeout=120) as response:  # noqa: S310 - https only
+                status = getattr(response, "status", None) or response.getcode()
+                if current and status == 200:
+                    # The origin does not support ranges.  A complete restart
+                    # is slower but safe and avoids appending duplicate bytes.
+                    partial.unlink(missing_ok=True)
+                    current = 0
+                elif status == 206:
+                    value = str(response.headers.get("Content-Range") or "")
+                    match = re.fullmatch(r"bytes ([0-9]+)-([0-9]+)/([0-9]+)", value)
+                    if (match is None or int(match.group(1)) != current
+                            or int(match.group(2)) >= expected_size
+                            or int(match.group(3)) != expected_size):
+                        raise ReleaseError("the release server returned an invalid byte range")
+                elif status != 200:
+                    raise ReleaseError(f"the release server returned HTTP {status}")
+                mode = "ab" if current else "wb"
+                with open(partial, mode) as stream:
+                    for chunk in iter(lambda: response.read(1024 * 1024), b""):
+                        current += len(chunk)
+                        if current > expected_size:
+                            stream.close()
+                            partial.unlink(missing_ok=True)
+                            raise ReleaseError("a release file is larger than declared")
+                        stream.write(chunk)
+                        if progress is not None:
+                            progress(current, expected_size)
+            if current == expected_size:
+                return current
+            raise OSError("the release response ended before its declared size")
+        except ReleaseError:
+            raise
+        except urllib.error.HTTPError as error:
+            if error.code not in {408, 425, 429, 500, 502, 503, 504}:
+                raise ReleaseError(f"the release server returned HTTP {error.code}") from error
+            failures += 1
+            if failures > retries:
+                raise ReleaseError("暂时无法从官方下载更新；已保留下载进度，请稍后重试。") from error
+            sleep(2)
+            current = partial.stat().st_size if partial.is_file() else 0
+        except (OSError, urllib.error.URLError) as error:
+            failures += 1
+            if failures > retries:
+                raise ReleaseError("暂时无法从官方下载更新；已保留下载进度，请稍后重试。") from error
+            sleep(2)
+            current = partial.stat().st_size if partial.is_file() else 0
+    return current
 
 
 def fetch_runtime(origin: str, runtimes: Path, *, current_release_id: str | None = None,
                   public_key_b64: str = PINNED_RELEASE_PUBLIC_KEY_B64,
-                  download: Any = None, platform: str | None = None) -> dict[str, Any]:
+                  download: Any = None, platform: str | None = None,
+                  progress: Any = None) -> dict[str, Any]:
     """Download and verify the current release; return where it was unpacked."""
-    download = download or _download
+    metadata_download = download or _download_bytes
 
     def _bytes(url: str) -> bytes:
         chunks: list[bytes] = []
-        download(url, _MAX_METADATA_BYTES, chunks.append)
+        metadata_download(url, _MAX_METADATA_BYTES, chunks.append)
         return b"".join(chunks)
 
     try:
@@ -380,20 +475,30 @@ def fetch_runtime(origin: str, runtimes: Path, *, current_release_id: str | None
     base = catalog["manifest"]["url"].rsplit("/", 1)[0]
     runtimes.mkdir(parents=True, exist_ok=True)
     archive = runtimes / f".{row['file']}.partial"
-    digest = hashlib.sha256()
-    try:
+    if download is None:
+        size = _download(f"{base}/{row['file']}", row["size"], archive, progress)
+    else:
         with open(archive, "wb") as stream:
             size = download(f"{base}/{row['file']}", row["size"],
-                            lambda chunk: (digest.update(chunk), stream.write(chunk)))
-        if size != row["size"] or digest.hexdigest() != row["sha256"]:
-            raise ReleaseError("下载的更新与官方签名的内容不一致，已放弃。")
-        partial = runtimes / f".{release_id}.partial"
+                            lambda chunk: stream.write(chunk))
+    digest = hashlib.sha256()
+    with open(archive, "rb") as stream:
+        for chunk in iter(lambda: stream.read(1024 * 1024), b""):
+            digest.update(chunk)
+    if size != row["size"] or digest.hexdigest() != row["sha256"]:
+        archive.unlink(missing_ok=True)
+        raise ReleaseError("下载的更新与官方签名的内容不一致，已放弃。")
+    partial = runtimes / f".{release_id}.partial"
+    try:
         shutil.rmtree(partial, ignore_errors=True)
         partial.mkdir()
         with tarfile.open(archive) as bundle:
             bundle.extractall(partial, filter="tar")
         os.rename(partial, target)
-    finally:
+    except (OSError, tarfile.TarError) as error:
+        shutil.rmtree(partial, ignore_errors=True)
+        raise ReleaseError("下载的更新无法安全解包，已放弃。") from error
+    else:
         archive.unlink(missing_ok=True)
     return {"release_id": release_id, "runtime": str(target), "current": False}
 

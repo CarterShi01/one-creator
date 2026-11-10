@@ -64,7 +64,6 @@ def seed(root: Path) -> None:
     initialize_empty(dataset='account',factory=runtime.relational)
     initialize_empty(dataset='team',factory=runtime.relational)
     initialize_empty(dataset='usage',factory=runtime.relational)
-    initialize_empty(dataset='schedule',factory=runtime.relational)
 
     account_store = AccountStore(factory=runtime.relational)
     result = account_store.adapter(users).ensure_owner(
@@ -377,6 +376,40 @@ def seed(root: Path) -> None:
     )
     if applied.get("status") != "active":
         raise RuntimeError("could not activate isolated authorization authority")
+
+    # A held lease is the prerequisite for the browser's dispatch-control
+    # Journey.  The Agent-side claim/question path is exercised by the real
+    # Work application here; the browser owns every consequential answer and
+    # control mutation that follows.
+    from oc_app.bootstrap.services import ApplicationServices
+    services = ApplicationServices(
+        storage_root=resolved,
+        principal=FIXTURE_USER,
+        founder=True,
+        storage_catalog=catalog,
+        sql_runtime=runtime,
+        content_store=store,
+        account_session_secret="system-e2e-seed-session-secret-32-bytes",
+        authorization_enforced=True,
+    )
+    lease_task = services.work_api.create_task(
+        FIXTURE_PROJECT,
+        "系统 E2E：Agent 租约控制",
+        description="验证 Founder 回答问题、改方向、暂停、继续和停止的真实租约链路。",
+        acceptance=["Founder controls reach the Work lease authority"],
+    )["task"]
+    if str(lease_task["id"]) != "9002":
+        raise RuntimeError("lease-control fixture did not receive its stable Task identity")
+    claimed = services.work_lease_api.claim_task(
+        FIXTURE_PROJECT, str(lease_task["id"]), "codex",
+    )["work"]
+    asked = services.work_lease_api.ask_human(
+        claimed["lease"]["token"],
+        "接下来优先处理哪一部分？",
+        options=["先修复安装链路", "先验证 Agent 租约"],
+    )
+    if asked.get("state") != "waiting_human":
+        raise RuntimeError("lease-control fixture did not reach waiting_human")
 
 
 def main() -> int:

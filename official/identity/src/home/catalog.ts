@@ -5,7 +5,7 @@ import {
   type HomePlanId,
 } from "../../contract/home.js";
 
-export const CATALOG_VERSION = 1;
+export const CATALOG_VERSION = 2;
 
 const plans: HomeCatalogView["plans"] = [
   {
@@ -31,7 +31,6 @@ const plans: HomeCatalogView["plans"] = [
       "projects.advanced_history",
       "work.manual",
       "work.automation",
-      "work.scheduling",
       "work.evaluation",
       "expert_teams.core",
       "expert_teams.automated_generation",

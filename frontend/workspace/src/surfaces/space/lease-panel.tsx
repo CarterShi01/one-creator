@@ -103,7 +103,9 @@ export function LeasePanel({ project, task }: { readonly project: string; readon
         {lease.control.revision > 0 ? <small>{lease.control_delivered ? "Agent 已收到最新指令。" : lease.holder.machine
           ? "自动驾驶几秒内会把最新指令交给会话。" : "最新指令会在 Agent 下一次调用 OC 时送达。"}</small> : null}
         {lease.holder.machine ? <small>自动驾驶：叫停几秒内生效；一轮结束未提交会自动续下一轮，卡住会自动重开会话，这些都会出现在下面的时间线里。</small> : null}
-        <QuestionBox key={lease.question?.id ?? "none"} lease={lease} busy={busy} onAnswer={(text, questionId) => answer.mutate({ text, questionId })} />
+        {lease.state === "waiting_human"
+          ? <QuestionBox key={lease.question?.id ?? "none"} lease={lease} busy={busy} onAnswer={(text, questionId) => answer.mutate({ text, questionId })} />
+          : null}
         <LeaseControls lease={lease} busy={busy} onControl={(action, note) => control.mutate({ action, ...(note ? { note } : {}) })} />
       </> : <p className="oc-m5-lease-empty">尚未被任何 Agent 领取。{task.execution.mode === "automatic"
         ? (task.status === "done" || task.status === "archived" ? ""

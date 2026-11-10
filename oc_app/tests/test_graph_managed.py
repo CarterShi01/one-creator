@@ -229,8 +229,63 @@ class ManagedCompositionTests(unittest.IsolatedAsyncioTestCase):
             self.assertEqual((again["seeded"], again["revision"]), (False, "1"))
             status = await graph_admin.run("status", self.settings, compiled=self.compiled)
             self.assertEqual((status["ok"], status["nodes"]), (True, 428))
+            compatible = await graph_admin.run(
+                "compatibility", self.settings, compiled=self.compiled)
+            self.assertTrue(compatible["compatible"], compatible)
+            with patch.object(self.graph.provider, "compile",
+                              side_effect=GraphError("binding_not_found", "removed Tool")):
+                incompatible = await graph_admin.run(
+                    "compatibility", self.settings, compiled=self.compiled)
+            self.assertEqual(
+                (incompatible["ok"], incompatible["compatible"],
+                 incompatible["migratable"], incompatible["error"]),
+                (True, False, True, "binding_not_found"),
+            )
             checked = await graph_admin.run("doctor", self.settings)
             self.assertEqual((checked["ok"], checked["storage_verified"]), (True, True), checked)
+
+    async def test_core_upgrade_swaps_journals_and_restores_on_conflict(self):
+        from oc_app.bootstrap import graph_admin
+
+        async with self.graph.administration():
+            self.graph.seed()
+            original_digest = self.graph.head().definition_digest
+        incompatible = {"ok": True, "compatible": False, "initialized": True,
+                        "migratable": True, "graph_id": self.graph.graph_id,
+                        "revision": "1", "error": "binding_not_found"}
+        verified = {"ok": True, "compatible": True, "initialized": True,
+                    "graph_id": self.graph.graph_id, "revision": "1",
+                    "definition_digest": original_digest}
+        with patch.object(graph_admin, "compatibility",
+                          side_effect=[incompatible, verified]):
+            upgraded = await graph_admin.upgrade_core(
+                self.settings, self.compiled, release_id="2.0.0-abcdefabcdef")
+        self.assertTrue(upgraded["upgraded"], upgraded)
+        previous = self.settings.store.with_name(upgraded["previous_store"])
+        self.assertTrue(previous.is_dir())
+        current = ManagedOCGraph(self.compiled, self.settings, self.policy,
+                                 build="sha256:" + "4" * 64)
+        async with current.administration():
+            self.assertEqual(current.head().definition_digest, original_digest)
+
+        # A merge conflict never leaves the fresh journal active.  The exact
+        # pre-attempt store is put back and the rejected journal is retained
+        # separately for diagnosis.
+        with patch.object(graph_admin, "compatibility", return_value=incompatible), \
+                patch.object(ManagedOCGraph, "migrate_from", return_value={
+                    "ok": False, "migrated": False,
+                    "conflicts": [{"path": "/nodes/example"}],
+                }):
+            refused = await graph_admin.upgrade_core(
+                self.settings, self.compiled, release_id="2.0.1-bbbbbbbbbbbb")
+        self.assertEqual((refused["ok"], refused["error"]),
+                         (False, "migration_conflict"), refused)
+        restored = ManagedOCGraph(self.compiled, self.settings, self.policy,
+                                  build="sha256:" + "5" * 64)
+        async with restored.administration():
+            self.assertEqual(restored.head().definition_digest, original_digest)
+        self.assertTrue(list(self.settings.store.parent.glob(
+            "graph.failed-2.0.1-bbbbbbbbbbbb*")))
 
     async def test_team_draft_one_approval_publishes_automatically(self):
         import asyncio
