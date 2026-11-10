@@ -25,6 +25,8 @@ npm run check:unified
 test -f dist/index.html
 test -f dist/account.html
 test -f dist/privacy.html
+test -f dist/preview-access.html
+test -f dist/preview-access.js
 
 REMOTE_STAGE="$(ssh "$DEPLOY_HOST" 'mktemp -d /home/deploy/contextoctopus-upload.XXXXXX')"
 case "$REMOTE_STAGE" in
@@ -38,7 +40,7 @@ cleanup() {
 trap cleanup EXIT
 
 tar -C dist -czf - . | ssh "$DEPLOY_HOST" "tar -xzf - -C '$REMOTE_STAGE'"
-ssh "$DEPLOY_HOST" "test -f '$REMOTE_STAGE/index.html' && test -f '$REMOTE_STAGE/account.html' && test -f '$REMOTE_STAGE/privacy.html'"
+ssh "$DEPLOY_HOST" "test -f '$REMOTE_STAGE/index.html' && test -f '$REMOTE_STAGE/account.html' && test -f '$REMOTE_STAGE/privacy.html' && test -f '$REMOTE_STAGE/preview-access.html' && test -f '$REMOTE_STAGE/preview-access.js'"
 
 ssh "$DEPLOY_HOST" \
   "docker run --rm -e RELEASE_ID='$RELEASE_ID' -v '$REMOTE_STAGE:/source:ro' -v /var/www/contextoctopus:/target '$ALPINE_IMAGE' sh -ec '

@@ -37,6 +37,18 @@ const login: OfficialLoginConfig = {
   cookieSecure: process.env.OC_COOKIE_SECURE !== "0",
 };
 
+const previewCodeSha256 = envStr("OC_PREVIEW_ACCESS_CODE_SHA256", "").toLowerCase();
+const previewSessionSecretBase64 = envStr("OC_PREVIEW_SESSION_SECRET_B64", "");
+if (Boolean(previewCodeSha256) !== Boolean(previewSessionSecretBase64)) {
+  throw new Error("OC_PREVIEW_ACCESS_CODE_SHA256 and OC_PREVIEW_SESSION_SECRET_B64 must be set together");
+}
+const previewAccess = previewCodeSha256 ? {
+  codeSha256: previewCodeSha256,
+  sessionSecretBase64: previewSessionSecretBase64,
+  ttlSec: envNum("OC_PREVIEW_SESSION_TTL_SEC", 7 * 24 * 3600),
+  cookieSecure: login.cookieSecure,
+} : null;
+
 const identityProvider = envStr("OC_IDENTITY_PROVIDER", "");
 if (!new Set(["", "workos"]).has(identityProvider)) {
   throw new Error("OC_IDENTITY_PROVIDER must be workos (or unset) for the official identity service");
@@ -106,6 +118,7 @@ export const config = {
   // 18787: never the product-standard private OC Edge port 127.0.0.1:8787.
   port: envNum("OC_IDENTITY_PORT", envNum("OC_PANEL_PORT", 18787)),
   login,
+  previewAccess,
   identity,
   home,
 };

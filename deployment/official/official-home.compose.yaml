@@ -27,6 +27,11 @@ services:
       OC_PANEL_PORT: "18787"
       OC_SESSION_TTL_SEC: ${OC_SESSION_TTL_SEC:-604800}
       OC_COOKIE_SECURE: "1"
+      # Temporary private-preview gate. Both values are optional as one atomic
+      # pair; Nginx enables the gate only after the service is configured.
+      OC_PREVIEW_ACCESS_CODE_SHA256: ${OC_PREVIEW_ACCESS_CODE_SHA256:-}
+      OC_PREVIEW_SESSION_SECRET_B64: ${OC_PREVIEW_SESSION_SECRET_B64:-}
+      OC_PREVIEW_SESSION_TTL_SEC: ${OC_PREVIEW_SESSION_TTL_SEC:-604800}
       OC_IDENTITY_PROVIDER: ${OC_IDENTITY_PROVIDER:-workos}
       OC_IDENTITY_ISSUER: ${OC_IDENTITY_ISSUER:-https://api.workos.com/}
       OC_IDENTITY_ASSERTION_SECRET: ${OC_IDENTITY_ASSERTION_SECRET:?identity assertion secret required}

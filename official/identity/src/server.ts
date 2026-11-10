@@ -26,6 +26,7 @@ import {
   homeSessionCookie,
 } from "./home/session.js";
 import { cockpitStartUrl } from "./launch.js";
+import { PREVIEW_ACCESS_COOKIE, PreviewAccessGate } from "./preview-access.js";
 
 /**
  * ContextOctopus official identity service (official plane).
@@ -66,6 +67,7 @@ const HOME_IDENTITY_HANDOFF = HOME_REPOSITORY && config.home ? new OfficialIdent
     config.home.handoff.issuer,
   ),
 ) : null;
+const PREVIEW_ACCESS = config.previewAccess ? new PreviewAccessGate(config.previewAccess) : null;
 
 function identityLoginUrl(returnTo?: string): string | null {
   if (!IDENTITY) return null;
@@ -93,6 +95,19 @@ function send(
 function redirect(res: ServerResponse, status: 302 | 303, location: string,
   extraHeaders?: Record<string, string | readonly string[]>): void {
   res.writeHead(status, { location, "cache-control": "no-store", ...extraHeaders });
+  res.end();
+}
+
+function empty(
+  res: ServerResponse,
+  status: number,
+  extraHeaders?: Record<string, string | readonly string[]>,
+): void {
+  res.writeHead(status, {
+    "cache-control": "no-store",
+    "x-content-type-options": "nosniff",
+    ...extraHeaders,
+  });
   res.end();
 }
 
@@ -148,6 +163,38 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
       identity: IDENTITY ? "workos" : "disabled",
       home: HOME ? "ready" : "disabled",
     });
+  }
+
+  if (req.method === "GET" && path === "/api/preview/session") {
+    if (!PREVIEW_ACCESS) return empty(res, 503);
+    const allowed = PREVIEW_ACCESS.accepts(cookieFrom(req.headers.cookie, PREVIEW_ACCESS_COOKIE));
+    return empty(res, allowed ? 204 : 401);
+  }
+
+  if (req.method === "POST" && path === "/api/preview/access") {
+    if (!PREVIEW_ACCESS) return send(res, 503, { error: "preview_access_not_configured" });
+    if (!acceptMachineJson(req, res)) return;
+    try {
+      const body = await readBody(req, 2 * 1024);
+      if (body == null || typeof body !== "object" || Array.isArray(body)
+          || Object.keys(body as Record<string, unknown>).some((key) => key !== "code")
+          || typeof (body as Record<string, unknown>).code !== "string") {
+        return send(res, 400, { error: "invalid_preview_access_request" });
+      }
+      const forwarded = String(req.headers["x-real-ip"] ?? req.socket.remoteAddress ?? "unknown");
+      const result = PREVIEW_ACCESS.authorize((body as { code: string }).code, forwarded);
+      if (!result.allowed) {
+        return send(res, result.retryAfterSec ? 429 : 401, {
+          error: result.retryAfterSec ? "preview_access_rate_limited" : "invalid_preview_access_code",
+        }, result.retryAfterSec ? { "retry-after": String(result.retryAfterSec) } : undefined);
+      }
+      return empty(res, 204, { "set-cookie": PREVIEW_ACCESS.sessionCookie() });
+    } catch (error) {
+      if (error instanceof SyntaxError) {
+        return send(res, 400, { error: "invalid_preview_access_request" });
+      }
+      throw error;
+    }
   }
 
   if (req.method === "GET" && path === "/api/home/catalog") {
