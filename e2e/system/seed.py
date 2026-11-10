@@ -64,7 +64,6 @@ def seed(root: Path) -> None:
     initialize_empty(dataset='account',factory=runtime.relational)
     initialize_empty(dataset='team',factory=runtime.relational)
     initialize_empty(dataset='usage',factory=runtime.relational)
-    initialize_empty(dataset='schedule',factory=runtime.relational)
 
     account_store = AccountStore(factory=runtime.relational)
     result = account_store.adapter(users).ensure_owner(
