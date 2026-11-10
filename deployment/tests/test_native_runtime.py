@@ -20,6 +20,7 @@ from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 
 from deployment.native import lifecycle, services, state
+from deployment.native.build_bundle import remove_type_declarations
 from deployment.native.bundle import RuntimeBundle
 from deployment.native.services import ServiceSpec
 from deployment.native.supervisor import STOP_FILE, Supervisor, is_running, read_state
@@ -56,6 +57,21 @@ class _Directory(unittest.TestCase):
 
 
 class BundleEnvironmentTest(_Directory):
+    def test_static_type_declarations_are_not_customer_runtime_bytes(self) -> None:
+        product = self.base / "product"
+        package = product / "contexture/server"
+        package.mkdir(parents=True)
+        (package / "__init__.py").write_text("VALUE = 1\n")
+        (package / "__init__.pyi").write_text("VALUE: int\n")
+        (package / "py.typed").write_text("")
+        (package / "typed.data").write_text("runtime\n")
+
+        self.assertEqual(remove_type_declarations(product), 2)
+        self.assertTrue((package / "__init__.py").is_file())
+        self.assertTrue((package / "typed.data").is_file())
+        self.assertFalse((package / "__init__.pyi").exists())
+        self.assertFalse((package / "py.typed").exists())
+
     def test_path_files_of_a_bundled_environment_are_honoured(self) -> None:
         # pywin32 is importable only through the directories its .pth names,
         # and PYTHONPATH entries are not site directories.
