@@ -1,7 +1,7 @@
 # 空间文件夹、Work 一级化与导航重组：设计与实施计划
 
 Date: 2026-11-10
-Status: implementing
+Status: merged to master 2026-11-10; handoff in [交接](space-folder-work-and-navigation-handoff.md)
 Related: [ADR 0156](../adr/0156-work-is-a-first-class-concept.md) ·
 [ADR 0157](../adr/0157-the-space-is-a-plain-folder.md) ·
 [ADR 0145](../adr/0145-space-is-three-trees-and-two-lenses.md)（部分被取代）

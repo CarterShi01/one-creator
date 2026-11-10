@@ -15,6 +15,9 @@ related_to: ["0118", "0124", "0135", "0138", "0141", "0144"]
 
 # 0145. 空间由三棵真实树与两个工作视图组成
 
+> **部分被取代**：「Work 不拥有目录、只是 Project 树的视图」与「空间」作为导航入口，已由
+> [ADR 0156](0156-work-is-a-first-class-concept.md) 取代；其余条目继续有效。
+
 > **一句话（Y-statement）**：在 Project 内容已经收敛但产品仍维护多套入口和投影的情况下，我们决定让空间只呈现
 > Project/Resource、Team/Role、Notebook 三棵真实树，并让 Work 与 Architecture 成为复用这些事实的视图，以获得稳定、
 > 朴素、可编辑的目录体验；接受一次前端工作面重构和 Team API 收口，拒绝建立万能 Node、第二棵 Work 树或全局
