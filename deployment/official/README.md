@@ -74,6 +74,7 @@ mode `0600`, with an offline encrypted backup). None of them is a CI secret.
 ## One-time host preparation
 
 ```bash
+CONTEXTOCTOPUS_PREVIEW_COOKIE_JAR=/absolute/mode-0600/preview.cookies \
 CONTEXTOCTOPUS_INSTALL_RELEASE_HOST=YES \
   deployment/official/install-fallback-edge.sh /absolute/path/to/contextoctopus-release-publisher.pub
 ```
@@ -81,7 +82,9 @@ CONTEXTOCTOPUS_INSTALL_RELEASE_HOST=YES \
 Installs the receiver and adds the preview-gated `/releases/native/` route to the existing
 `oc.enjoyapier.cloud` TLS server (`oc.enjoyapier.cloud.nginx.conf`), keeping an
 exact Nginx backup and rolling back if validation or the public smoke check
-fails. `releases.contextoctopus.com.nginx.conf` is a closed template for a
+fails. The smoke requires an existing preview session: it proves anonymous
+requests receive no runtime bytes while that session can reach the exact
+immutable namespace. `releases.contextoctopus.com.nginx.conf` is a closed template for a
 future dedicated release origin; issuing DNS or a certificate does not expose
 the retained bytes.
 
