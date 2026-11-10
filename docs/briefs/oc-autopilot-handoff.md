@@ -1,7 +1,7 @@
 # OC 自动驾驶：交接清单（给测试部署机）
 
 Date: 2026-11-10
-Branch: `feat/oc-sprite`（「小精灵」是早期名字；产品已改名 OC 自动驾驶。基于 `origin/master@69f4fc48`，未推送）
+Branch: 已合并进 `master` 并推送（开发分支 `feat/oc-sprite`，「小精灵」是早期名字；产品已改名 OC 自动驾驶）
 Design: [详细设计](oc-autopilot-detailed-design.md) · [实施计划](oc-autopilot-implementation-plan.md) ·
 [ADR 0155](../adr/0155-oc-autopilot-on-agent-machines.md)
 
@@ -17,6 +17,17 @@ Design: [详细设计](oc-autopilot-detailed-design.md) · [实施计划](oc-aut
 - **开发机做不到的**：已登录的 Agent 把任务真正做完；除 Claude Code 外的各家 Agent（开发机没装）；浏览器里点界面；
   官方站发布；macOS / 多台机器；真实部署的 OC。
 
+## 0.1 测试机从哪开始
+
+1. `git pull` master；按主仓库惯例跑一遍 OC 的检查（§2 列表），确认合并后在测试机上也是绿的。
+2. 在真实部署的 OC 上设 `OC_OFFICIAL_HOME_ORIGIN`，重启后看 `/api/setup` 有 `autopilot` 段（T1 之前，页面会提示联系管理员）。
+3. 构建并发布执行器（T1）→ 用 OC 页面「添加机器」在一台已登录 Claude Code 的 Linux 上安装（T2–T4）。
+4. 跑真实任务（T5–T7），这是开发机唯一做不到、也最关键的一步；再做其余各项。
+5. 把结果写回本文件 §3 的「通过标准」旁（或新开一节「测试机结果」），需要创始人定的写进 §5。
+
+关于安装码：它只在**第一次注册机器**时用一次（1 小时内有效）。注册后机器拿到长期凭据，重启、断网恢复、升级都自动连回，
+不需要再认证；只有在 OC 里移除机器、吊销凭据或删掉 `~/.config/oc-autopilot` 后才需要重新「添加机器」。创始人已确认这个设计。
+
 ## 1. 提交（`git log origin/master..feat/oc-sprite`）
 
 | 提交 | 内容 |
@@ -28,7 +39,7 @@ Design: [详细设计](oc-autopilot-detailed-design.md) · [实施计划](oc-aut
 | `484dd7ab` | **改名 OC 自动驾驶**；字段改为 `unattended`/`machine`/`agent`；一次性安装码；机器移除 |
 | `17c4fb76` | 执行器：全部 Agent、一机一凭据、安装码连接、`install.sh --oc --token` |
 | `771ceb96` | 界面：Agent → 自动驾驶页、新建任务三种方式 |
-| 之后 | 重建发布包；文档改为最终形态 |
+| 之后 | 重建发布包；文档改为最终形态；合并 `origin/master`（冲突两处：`lease-panel.tsx` 两边都保留，`test_graph_managed.py` 用上游新断言、节点数 428） |
 
 ## 2. 开发机已验证
 
@@ -90,7 +101,7 @@ Claude Code、Codex 与至少一个其他 Agent（OpenCode / Qwen Code / Cursor 
 | K4 | Host 启动时探测所有适配，未装的 Agent 在 Host 日志里报警告；无害 |
 | K5 | 安装包带 Python 源码（创始人：先不考虑付费与保护） |
 | K6 | 未设置 `OC_OFFICIAL_HOME_ORIGIN` 时，添加机器页提示联系管理员 |
-| K7 | 分支名仍叫 `feat/oc-sprite`；合并时可改名。未推送；推送前先问创始人（Actions 额度） |
+| K7 | 开发分支名仍叫 `feat/oc-sprite`，已合并进 master，不再使用 |
 
 ## 5. 需要创始人决定
 
