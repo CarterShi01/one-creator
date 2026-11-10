@@ -636,6 +636,8 @@ class WorkLeaseApplication:
     def _candidate_scopes(self, project: str | None) -> tuple[str | None, ...]:
         """The writable scopes to serve: one named, or every Project plus no Project."""
 
+        if project == "none":
+            return (None,)
         if project:
             try:
                 return (self._require_scope_write(project),)

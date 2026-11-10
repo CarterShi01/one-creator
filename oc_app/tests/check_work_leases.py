@@ -437,6 +437,8 @@ def check() -> None:
         assert status["demo"]["paused"] is True
         assert (status[None]["paused"], status[None]["waiting"]) == (False, 1)
         assert status[None]["oldest_waiting_task"] == f"work://task/{loose['id']}"
+        only_loose = leases.dispatch_status("none")["projects"]
+        assert [row["project"] for row in only_loose] == [None]
         offered = leases.next_task("pi")["work"]
         assert offered["task"]["id"] == loose["id"] and offered["task"]["project"] is None
         assert offered["execution"]["subject_ref"] == f"work://task/{loose['id']}"

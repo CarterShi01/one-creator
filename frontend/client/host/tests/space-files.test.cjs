@@ -38,3 +38,11 @@ test("opening the space folder is allowed only for a local server and an absolut
   assert.throws(() => openPathRequest("/home/a\u0000b", "http://127.0.0.1:1", "linux"));
   assert.throws(() => openPathRequest(42, "http://127.0.0.1:1", "linux"));
 });
+
+test("whole-space import bodies may exceed the ordinary request bound", () => {
+  const { apiRequest } = require("../lib/api-proxy.cjs");
+  const big = "x".repeat(9 * 1024 * 1024);
+  assert.throws(() => apiRequest({ path: "/v1/project-resources/write", method: "POST", body: big }));
+  assert.equal(apiRequest({ path: "/v1/space/import/preview", method: "POST", body: big }).body.length, big.length);
+  assert.throws(() => apiRequest({ path: "/v1/space/import/preview", method: "POST", body: "x".repeat(97 * 1024 * 1024) }));
+});

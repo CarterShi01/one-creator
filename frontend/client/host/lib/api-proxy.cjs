@@ -10,6 +10,12 @@ const REQUEST_HEADERS = new Set(["accept", "content-type", "if-none-match", "if-
 const RESPONSE_HEADERS = ["content-type", "etag", "cache-control", "retry-after", "last-modified"];
 const MAX_BODY = 8 * 1024 * 1024;
 const MAX_RESPONSE = 32 * 1024 * 1024;
+// Whole-space import and export move one archive: larger bounds, longer time.
+const SPACE_PREFIX = "/v1/space/";
+const SPACE_MAX_BODY = 96 * 1024 * 1024;
+const SPACE_MAX_RESPONSE = 512 * 1024 * 1024;
+const SPACE_TIMEOUT_MS = 10 * 60 * 1000;
+const isSpace = (path) => String(path).startsWith(SPACE_PREFIX);
 const DEFAULT_TIMEOUT_MS = 60_000;
 
 function apiRequest(value) {
@@ -37,7 +43,7 @@ function apiRequest(value) {
   }
   if (body !== undefined && body !== null) {
     if (typeof body !== "string") throw new Error("请求体必须是文本。");
-    if (Buffer.byteLength(body) > MAX_BODY) throw new Error("请求体过大。");
+    if (Buffer.byteLength(body) > (isSpace(path) ? SPACE_MAX_BODY : MAX_BODY)) throw new Error("请求体过大。");
     if (verb === "GET" || verb === "HEAD") throw new Error("GET 请求不能携带请求体。");
   }
   return { path, method: verb, headers: safeHeaders, body: body ?? undefined };
@@ -83,7 +89,7 @@ function createApiProxy({ fetch, getConnection, onUnauthorized = () => {}, timeo
     if (connection.token) headers.authorization = `Bearer ${connection.token}`;
     const controller = new AbortController();
     // The timeout covers the whole exchange, including reading the body.
-    const timer = setTimeout(() => controller.abort(), timeoutMs);
+    const timer = setTimeout(() => controller.abort(), isSpace(validated.path) ? Math.max(timeoutMs, SPACE_TIMEOUT_MS) : timeoutMs);
     let response;
     let bytes;
     try {
@@ -94,7 +100,7 @@ function createApiProxy({ fetch, getConnection, onUnauthorized = () => {}, timeo
       if (response.status >= 300 && response.status < 400) {
         return { status: 502, headers: { "content-type": "application/json" }, body: JSON.stringify({ error: "unexpected_redirect" }) };
       }
-      bytes = await readCapped(response, MAX_RESPONSE);
+      bytes = await readCapped(response, isSpace(validated.path) ? SPACE_MAX_RESPONSE : MAX_RESPONSE);
       if (bytes === null) {
         controller.abort();
         return { status: 502, headers: { "content-type": "application/json" }, body: JSON.stringify({ error: "response_too_large" }) };
