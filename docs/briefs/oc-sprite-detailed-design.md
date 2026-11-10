@@ -11,9 +11,13 @@
 
 ## 0. 结论
 
-- **小精灵 = 领租约的特殊 Agent + 本机的 Omnigent。** 对 OC，它只说租约那几句话；对本机，它经 Omnigent
-  开、续、停、查 Claude Code / Codex 的会话。
-- **OC 中心不装 Omnigent，OC 客户端也不装。** Omnigent server 与 Host 都在小精灵里，只监听 127.0.0.1。
+- **小精灵 = 领租约的特殊 Agent + 本机的精简版 Omnigent。** 对 OC，它只说租约那几句话；对本机，它经 Omnigent
+  的 server 与 Host 开、续、停、查 Claude Code / Codex 的会话。不自己重写执行器。
+- **精简是改 Omnigent 的源码与依赖，不是换掉它。** 锁定上游提交 + 精简补丁 + 最小依赖锁：保留 server 与 Host，
+  去掉 Web 前端、第二份 Claude Code、SDK 类适配等用不上的部分。安装后 125 MB（原版不含前端 494 MB）。
+  OC 中心与 OC 客户端都不装 Omnigent。
+- **每台机器各自管理，机器之间只通过 OC 协调。** 不设中心 Omnigent server，也不做跨机器统一查看会话的界面
+  （创始人 2026-11-10 确认不需要）。
 - **租约是唯一权威。** 会话、轮次、重试都是小精灵的内部细节；OC 只看到租约状态与时间线。
 - **普通用户不知道它。** 只有在 Work 里选了「无人值守」、又没有可用机器时，才出现安装指引。
 - **正向接入不改。** 小精灵自己的会话由它注入 OC 连接，与用户在这台机器上是否接入过 OC 无关。
@@ -95,14 +99,16 @@ oc-sprite connect https://my-oc.example.com     # 连中心 OC
 │   ├─ 每个并发槽一个驱动循环            │
 │   └─ 引擎接口：开 / 续 / 停 / 查        │
 │        │ HTTP 127.0.0.1               │
-│   Omnigent server（单用户，SQLite）     │
+│   精简版 Omnigent server（单用户，SQLite）│
 │        │                              │
-│   Omnigent Host ─→ claude / codex 会话 │──MCP（同一张 hand 凭据，按会话注入）──→ work/claim、执行角色
+│   Omnigent Host ─→ claude / codex 会话 │──MCP（同一张 hand 凭据，只挂在这个会话上）──→ work/claim、执行角色
 └─────────────────────────────────────┘
 ```
 
 - 机器之间互不知道，都只认 OC。
-- 会话数据（对话、终端）留在本机 Omnigent 里，不上传。
+- 会话数据（对话、终端）留在本机的 Omnigent 里（`~/.local/state/oc-sprite/omnigent/`），不上传。
+- 每台机器各有一个只供本机用的 Omnigent。它们互不知道，不是会话权威，只是各自的执行引擎；
+  这是有意的：OC 是共享上下文空间，执行与循环都留在 Agent 那一侧。
 - OC 中心的进程集合不变（`oc-app`，私有云加 `edge`）。
 
 ## 4. OC 侧改动
@@ -165,7 +171,7 @@ oc-sprite connect https://my-oc.example.com     # 连中心 OC
 ~/.config/oc-sprite/config.json          配置（0600）
 ~/.config/oc-sprite/credentials/         client 与各 Agent 的 hand 凭据（0600）
 ~/.local/state/oc-sprite/                运行状态：在途租约、定时上次触发时间、日志
-~/.local/share/oc-sprite/                程序与 Omnigent 环境
+~/.local/share/oc-sprite/                程序本体（纯标准库 Python）
 ```
 
 配置字段：
@@ -222,33 +228,53 @@ class Engine(Protocol):
 
 `SessionSpec`：Agent 种类、工作目录、标题、标签、首条消息、OC MCP 地址与凭据、可选 worktree 分支名。
 
-### 5.5 Omnigent 引擎
+### 5.5 引擎：精简版 Omnigent
 
-| 动作 | Omnigent 接口 |
+| 动作 | Omnigent 接口（锁定版本 0.14.0 上实测） |
 |---|---|
-| 就绪 | 读本机 server 地址（`omnigent` 的 pidfile / 配置），`GET /health`；不可用时执行 `omnigent start --non-interactive`（本机 server + 注册本机 Host，绑回环，单用户免登录） |
-| 选 Agent | `GET /v1/agents` 按名字取 `claude-native-ui` / `codex-native-ui` |
-| 选 Host | `GET /v1/hosts` 取本机在线的那台 |
-| 开 | `POST /v1/sessions {agent_id, host_id, workspace, title, labels, git?}` → `POST /v1/sessions/{id}/agent/mcp-servers {name:"oc", transport:"http", url, headers}` → `POST /v1/sessions/{id}/events {type:"message", …}` |
-| 续 | `POST /v1/sessions/{id}/events {type:"message"}` |
-| 停 | `POST /v1/sessions/{id}/events {type:"stop_session"}` |
-| 查 | `GET /v1/sessions/{id}`：`status`（launching / running / waiting / idle / failed）、`updated_at`、`pending_elicitations` |
+| 就绪 | 读 `<数据目录>/local_server.pid` 取端口，`GET /health`；不可用时执行 `omnigent start --non-interactive`，带 `OMNIGENT_DATA_DIR=~/.local/state/oc-sprite/omnigent`、`OMNIGENT_SEED_NATIVE_AGENTS=claude,codex`。上游绑回环时自动单用户免登录 |
+| 选 Host | `GET /v1/hosts` 取在线的本机 Host |
+| 开 | `POST /v1/sessions`（`multipart/form-data`）：`metadata` = `{host_id, host_type: external, workspace, title, labels, git?}`；`bundle` = 只含 `config.yaml` 的 tar.gz，`executor.config` 为 `{harness: claude-native, permission_mode: auto}` 或 `{harness: codex-native, yolo: false}`，`tools.oc` 为指向 OC `/mcp` 的 MCP 并带 hand 凭据。返回 `session_id`。再 `POST /v1/sessions/{id}/events {type: message}` 发第一条消息 |
+| 续 | `POST /v1/sessions/{id}/events {type: message}` |
+| 停 | `POST /v1/sessions/{id}/events {type: stop_session}` |
+| 查 | `GET /v1/sessions/{id}`：`status`（running / idle / failed …）、`updated_at`、待确认数；失败时读最后几条 items，把 Agent 的最后一句话写进交回理由 |
 
-标签固定带 `oc.sprite=1`、`oc.lease=<lease_id>`，重启后可按标签找回会话。
+为什么用会话专属 Agent 包：上游的内置 Agent 只读，不能给它挂 MCP（实测返回「Built-in agents are read-only」）；
+会话专属包让 OC 的连接只属于这一个会话。
 
-### 5.6 安全
+`full_access`（默认 false）：false 时 Claude Code 用 `auto` 权限模式、Codex 遇到风险命令会等确认（无人可答时按卡住处理）；
+true 时 Claude Code 用 `bypassPermissions`、Codex `yolo`，只建议在专用虚拟机或容器里用。
+
+标签固定带 `oc.sprite=1`、`oc.lease=<lease_id>`，可按标签找回会话。
+
+### 5.6 精简构建（`sprite/omnigent/`）
+
+| 内容 | 文件 |
+|---|---|
+| 上游与锁定提交 `fc89a3ba`（0.14.0，Apache-2.0）、构建与运行环境变量 | `upstream.json` |
+| 补丁：Pillow、tiktoken、keyring 改为可选导入（品牌图片校验关闭、token 粗估、只用 0600 文件存密钥）；内置原生 Agent 按 `OMNIGENT_SEED_NATIVE_AGENTS` 只注册 Claude Code 与 Codex | `patches/0001-oc-sprite-slim.patch` |
+| 最小依赖（67 个包，带哈希，跨平台）：去掉 claude-agent-sdk（自带一份 327 MB 的 Claude Code）、openai、openai-agents、tiktoken、pillow、keyring 与 uvicorn 的可选加速包 | `requirements.in` / `requirements.lock` |
+| Web 前端 | 构建时 `OMNIGENT_SKIP_WEB_UI=true`，不打包 |
+
+开发机实测：精简版能 `omnigent start` 起本机 server 与 Host；建会话、挂 OC 的 MCP、发消息、查状态、停止、按标签找回都按预期；
+真实 Claude Code 在会话里收到消息（未登录所以回复 Not logged in），小精灵据此重开一次后交回并写明原因。
+
+### 5.7 安全
 
 - 本地名单（项目 → 文件夹）只在本机配置里；OC 无法让小精灵去别的目录。
 - 凭据文件 0600；凭据只发往配置里的 OC 地址与本机回环的 Omnigent；不走代理、不跟随重定向。
+- 会话专属 Agent 包里带 hand 凭据，存在本机 Omnigent 的数据目录里（只本机可读）；Omnigent 列出时会打码。
 - Omnigent 只绑 127.0.0.1；绑到其他地址时上游会强制登录，小精灵不这样做。
 - 会话的权限确认在无人值守下无人可答：`waiting_input` 计入卡住时限，超时按卡住处理并写进时间线。
 
 ## 6. 打包与发布
 
-- 小精灵本体是纯标准库 Python（3.10+），不依赖 OC 的任何模块。
-- 安装脚本 `sprite/install.sh`：建 `~/.local/share/oc-sprite`，用 `uv tool install`（没有 uv 时用 pip 建 venv）
-  安装锁定版本的 Omnigent（`sprite/omnigent.lock.json` 记录上游提交与补丁），再放置 `oc-sprite` 命令。
-- 构建脚本 `sprite/packaging/build.py` 产出 `oc-sprite-<版本>.tar.gz`（本体 + 安装脚本 + 锁文件）。
+- 小精灵本体是纯标准库 Python，不依赖 OC 的任何模块；与精简版 Omnigent 同装一个 Python 3.12+ 环境。
+- 构建脚本 `sprite/packaging/build.py`：取锁定提交、打补丁、构建 Omnigent 三个包与 oc-sprite 的 wheel，打成
+  `oc-sprite-<版本>.tar.gz`（开发机实测 5.8 MB），并写 `SHA256SUMS`、`LATEST`、`install.sh`。
+- 安装脚本 `sprite/install.sh`：读 `LATEST`、下载、校验 sha256，在 `~/.local/share/oc-sprite/venv-<版本>` 建环境，按
+  哈希锁装依赖，`current` 链接指向新版本，自检通过后才删旧版本；命令放 `~/.local/bin/oc-sprite`。开发机实测安装后 125 MB。
+- 后台服务通过 `current` 链接启动，升级不需要重装服务。
 - 发布由官方站的下载通道承担（`/sprite/install.sh` 与压缩包），属于测试部署机与官方站运维的事。
 
 ## 7. 测试
@@ -256,13 +282,15 @@ class Engine(Protocol):
 | 层 | 内容 | 位置 |
 |---|---|---|
 | OC 单元 | 字段写入与投影、过滤、槽位、`check-lease`、机器聚合、接入码种类 | `oc_app/tests/check_work_sprite.py` 等 |
-| 小精灵单元 | 配置、驱动状态机（假 OC + 假引擎）、定时、Omnigent 引擎（假 HTTP） | `sprite/tests/` |
+| 小精灵单元 | 配置、驱动状态机（假 OC + 假引擎）、定时、接入、Omnigent 引擎（假 HTTP，校验 multipart 与 Agent 包） | `sprite/tests/` |
 | 端到端（开发机可跑） | 真 OC App 的 MCP over HTTP + 小精灵驱动器 + 假引擎：领、多轮、问人、叫停、卡住重开、提交 | `sprite/tests/test_e2e_real_oc.py` |
-| 真机（测试部署机） | 真 Omnigent + 真 Claude Code / Codex，见交接 | `docs/briefs/oc-sprite-handoff.md` |
+| 真实链路（开发机已跑） | 进程内 OC + 真精简版 Omnigent + 真 Claude Code（未登录，验证到交回） | `sprite/tests/real_chain.py --fixture` |
+| 真机（测试部署机） | 已登录的 Claude Code / Codex 跑到完成、五种故障、安装与发布，见交接 | `docs/briefs/oc-sprite-handoff.md` |
 
 ## 8. 不做与以后
 
-- 跨机器的现场工作台、手机看终端。
+- 跨机器的现场工作台、手机看终端（创始人不需要；以后若要，可让各机器的 Omnigent Host 连到用户自己选的
+  一个 Omnigent server，仍不进 OC）。
 - 把用户手头已开的会话交给小精灵（Omnigent 有 `import`，第二版再接）。
 - Windows。
 - 收费、源码保护。

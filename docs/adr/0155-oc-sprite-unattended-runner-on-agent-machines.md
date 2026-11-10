@@ -1,16 +1,16 @@
 ---
 id: "0155"
-title: "OC 小精灵：装在 Agent 机器上的无人值守执行器，以 Omnigent 为本机引擎，经租约连中心 OC"
+title: "OC 小精灵：装在 Agent 机器上的无人值守执行器，以精简版 Omnigent 为本机引擎，经租约连中心 OC"
 status: accepted
 date: 2026-11-10
-decision: "无人值守执行做成独立产品「OC 小精灵」（OC Sprite，命令 oc-sprite）。它装在跑 Claude Code / Codex 的机器上，不依赖 OC 客户端；对 OC 而言是一种特殊的 Agent：用接入码换一张 hand 凭据，经已有 MCP 角色 work/claim 领租约、汇报、提交。小精灵内部带 Omnigent server 与 Host 作为本机引擎，只监听 127.0.0.1、单用户免登录；OC 中心与 OC 客户端都不装 Omnigent，也不读它的数据。租约仍是唯一权威，Prefect 不回来。OC 只做三处追加：任务可选「无人值守」（自动执行 + 执行者为小精灵 + 可选指定机器）、租约增加小精灵用的机器与并发槽、Work 里出现机器列表与安装指引。"
+decision: "无人值守执行做成独立产品「OC 小精灵」（OC Sprite，命令 oc-sprite）。它装在跑 Claude Code / Codex 的机器上，不依赖 OC 客户端；对 OC 而言是一种特殊的 Agent：用接入码换一张 hand 凭据，经已有 MCP 角色 work/claim 领租约、汇报、提交。引擎是小精灵自带的精简版 Omnigent：保留 server 与 Host，绑 127.0.0.1、单用户免登录；以锁定的上游提交加精简补丁构建，去掉 Web 前端、第二份 Claude Code（claude-agent-sdk）、SDK 类适配依赖等用不上的部分（安装后 125 MB，原版 494 MB）。不自己重写执行器。每台机器各自管理，跨机器协调只走 OC 的租约，不设中心 Omnigent server；OC 中心与 OC 客户端都不装 Omnigent。租约仍是唯一权威，Prefect 不回来。OC 只做三处追加：任务可选「无人值守」（自动执行 + 执行者为小精灵 + 可选指定机器）、租约增加小精灵用的机器与并发槽、Work 里出现机器列表与安装指引。"
 why: "删除 Omnigent 后，领任务合同解决了「谁在做、做完算不算数」，但无人值守的循环缺一个驱动器：没有会话时拉起 Agent、一轮结束后发动下一轮、卡死时发现并重来、几秒内叫停。这些只能由 Agent 机器上的常驻进程完成。Omnigent 已有多种 Code Agent 的适配、会话续接、发消息、停止与按会话挂 MCP，并在单机形态下验证过；当初的问题是把它放成人人必经、和 OC 各记一本账，而不是它本身。把它收进一个只给有需要的开发者安装的独立产品，并让租约继续做唯一权威，就同时拿到适配能力又不回到老路。"
 deciders: [founder, architect]
 tags: [sprite, omnigent, lease, work, agent, unattended, distribution]
 project: "one-creator"
 depends_on: ["0154"]
 related_to: ["0150", "0153"]
-design_refs: ["../briefs/oc-sprite-detailed-design.md"]
+design_refs: []
 supersedes: null
 superseded_by: null
 ---
@@ -36,9 +36,13 @@ ADR 0154 让 Agent 经 MCP 领任务、持租约执行，Omnigent 与 Prefect �
 2. **对 OC 是一种特殊 Agent**：接入码种类 `sprite`；换得的 hand 凭据只用于 MCP；唤醒级别新增最强一级
    `resident`（常驻）；它用 `work/claim` 领租约。新增一个只读续租工具 `check-lease`，让驱动器几秒问一次指令
    而不在时间线上留痕。
-3. **引擎是 Omnigent，装在小精灵里**：`omnigent start` 在本机起 server 并把本机注册为 Host，绑 127.0.0.1，
-   上游默认单用户免登录。OC 中心与 OC 客户端都不装、不连、不读 Omnigent。小精灵经 Omnigent 的会话接口开、续、停、
-   查会话，并只给自己开的会话挂上 OC 的 MCP 连接，不改用户的全局配置。
+3. **引擎是精简版 Omnigent，装在小精灵里**：`omnigent start` 在本机起 server 并把本机注册为 Host，绑 127.0.0.1，
+   上游默认单用户免登录。小精灵用会话专属 Agent 包（原生 `claude-native` / `codex-native` 适配 + 一个指向 OC 的
+   MCP 工具）建会话，OC 的连接只挂在这个会话上，不改用户的全局配置。精简方式是改上游源码而不是另写执行器：
+   锁定提交 `fc89a3ba`（0.14.0）+ 补丁 `sprite/omnigent/patches/0001`（Pillow、tiktoken、keyring 改为可选；内置原生
+   Agent 只注册 Claude Code 与 Codex）+ 带哈希的最小依赖锁（不含 claude-agent-sdk、openai、openai-agents、Web 前端、
+   uvicorn 的可选加速包）。创始人明确不需要跨机器统一查看会话的界面，所以不设中心 Omnigent server，多台机器各有
+   一个只供本机用的 Omnigent。
 4. **租约是唯一权威**：会话状态是小精灵的内部细节，OC 不对账；Prefect 不回来，重试、并发、等人都由租约与
    小精灵本地队列完成。
 5. **本地说了算的安全边界**：小精灵只为本机配置里映射过文件夹的项目领任务；这份名单只在本机，OC 改不了。
@@ -49,9 +53,9 @@ ADR 0154 让 Agent 经 MCP 领任务、持租约执行，Omnigent 与 Prefect �
 
 ## 取舍
 
-- Omnigent 上游仍是 Alpha，补丁要跟着小精灵维护；第一版只承诺 Linux / macOS 上的 Claude Code 与 Codex，
-  Windows 不承诺。
-- 不做跨机器的现场工作台；需要看现场时在那台机器本地打开 Omnigent 的界面。
+- Omnigent 上游仍是 Alpha，精简补丁要随锁定版本维护；升级上游时重新跑构建与真机链路。
+- 第一版只承诺 Linux / macOS 上的 Claude Code 与 Codex，Windows 不承诺。两家命令行参数会随版本变，真机核对在交接里。
+- 不做跨机器的现场工作台；每轮的输出留在本机日志里。
 - 小精灵安装包第一版带 Python 源码；收费与源码保护等付费功能定型后再定（创始人：先不考虑付费）。
 - `machine` 参数由小精灵自报。凭据属于同一个人，冒报只能把自己的任务派到自己的另一台机器，不越权。
 

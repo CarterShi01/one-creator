@@ -136,3 +136,4 @@
 | [0152](0152-public-acquisition-stays-closed-until-protected-release.md) | 公开安装获取默认关闭，直到受保护发行通过安全门 | ✅ accepted | 2026-11-09 | founder, architect |  |
 | [0153](0153-product-ships-as-one-native-library-with-pinned-plan-trust.md) | 发行物不携带 Python 源码：产品编译为每平台一个原生库，授权只信任内置公钥 | ✅ accepted | 2026-11-09 | founder, architect |  |
 | [0154](0154-agents-pull-work-under-a-lease-and-omnigent-exits.md) | Agent 经 MCP 领任务并持租约执行，唤醒复用 Message；Omnigent 退出 | ✅ accepted | 2026-11-10 | founder, architect | 取代 ['0119', '0126', '0129', '0147'] |
+| [0155](0155-oc-sprite-unattended-runner-on-agent-machines.md) | OC 小精灵：装在 Agent 机器上的无人值守执行器，以精简版 Omnigent 为本机引擎，经租约连中心 OC | ✅ accepted | 2026-11-10 | founder, architect |  |
