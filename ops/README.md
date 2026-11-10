@@ -49,7 +49,7 @@ ops/
 ```
 
 每个 Provider 或共享底座在自己的 owner 目录保存 Dockerfile、compose fragment、runtime descriptor 与
-恢复合同。OC App、Work Automation、Hands 和 Substrate 各自拥有运行镜像；Operations 只选择、合并和投影。
+恢复合同。OC App、Hands 和 Substrate 各自拥有运行镜像；Operations 只选择、合并和投影。
 
 外部 Agent 的 Conversation、Team、Notebook、Information 与 scheduler 运行态由对应软件包管理，
 不参与 Core 项目、image build、选装 feature 或 post-apply。历史身份、Home 和容器保留，不自动清理。
@@ -149,8 +149,7 @@ python3 ops/deploy/oc.py readiness
 
 [recovery/cli.py](recovery/cli.py) 按环境既有 unit 引用白名单 owner recipe，提供只读 plan、
 显式审批 run、status、远端 payload verify、空目标 restore。配置和状态须在仓库外私密目录；
-不读默认 `.env`、业务 Home 或真实远端。OC 灾备可用；
-Omnigent 仅列公开 wrapper/manual/partial，其余 owner 如实 not-configured。
+不读默认 `.env`、业务 Home 或真实远端。OC 灾备可用；其余 owner 如实 not-configured。
 
 当前发布支持临时/受控本地 bare Git 的真实 GPG 加密 payload，不是只推 manifest；
 独立 clone 取回后验 digest，恢复另行审批并解密。网络 transport 和 LFS 显式不支持，生产门 blocked。

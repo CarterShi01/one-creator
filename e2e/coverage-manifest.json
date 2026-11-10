@@ -12,7 +12,7 @@
       "original_spec": "frontend/web/e2e-system/journeys/assistant/resident-control-loop.spec.ts",
       "archive": "hermes/ui/legacy/tests/resident-control-loop.spec.ts.txt",
       "reason": "Dedicated native UI moved to independent Hermes; archived assertions are not runnable coverage or a passing test.",
-      "related_public_journeys": ["J02", "J04", "J14"],
+      "related_public_journeys": ["J02", "J14"],
       "cases": [
         { "id": "C040", "title": "create and recover one native Resident Session", "state": "retired-native" },
         { "id": "C041", "title": "stream ordered reasoning, tool and reply events", "state": "retired-native" },
@@ -28,8 +28,8 @@
       "title": "Conversation-first execution control",
       "original_spec": "frontend/web/e2e-system/journeys/assistant/conversation-context-control.spec.ts",
       "archive": "hermes/ui/legacy/tests/conversation-context-control.spec.ts.txt",
-      "reason": "Native conversation execution target handoff moved independently; generic remote Task/Session journeys do not prove this behavior.",
-      "related_public_journeys": ["J04", "J11", "J12", "J14"],
+      "reason": "Native conversation execution target handoff moved independently; no runnable Journey proves this behavior.",
+      "related_public_journeys": ["J14"],
       "cases": [
         { "id": "C120", "title": "execution context enters the shared Resident conversation", "state": "retired-native" },
         { "id": "C121", "title": "the shared Resident turn carries the execution target", "state": "retired-native" }
@@ -66,13 +66,6 @@
       "review_journeys": ["J03"]
     },
     {
-      "id": "automation-control",
-      "title": "自动任务与执行控制",
-      "paths": ["automation/**", "hands/task_sessions/**", "hands/control/**", "frontend/workspace/src/query/views/runtime-onboarding.ts", "frontend/web/src/surfaces/workbench/**"],
-      "journeys": ["J04", "J11", "J12"],
-      "review_journeys": ["J11", "J12"]
-    },
-    {
       "id": "scheduled-work",
       "title": "公共 Provider 自动化观察与无接入边界",
       "paths": ["oc_app/modules/schedule/**", "oc_app/capabilities/schedule/**", "hermes/api/schedule_client.py", "frontend/workspace/src/query/views/cron.ts", "frontend/web/src/surfaces/agent/automation-surface.tsx"],
@@ -91,12 +84,11 @@
     {
       "id": "conversation-control",
       "title": "公共 Provider 接入与通用执行现场控制",
-      "paths": ["oc_app/modules/resident/**", "hands/control/**", "hands/task_sessions/**", "frontend/workspace/src/query/views/agent-center.ts", "frontend/web/src/surfaces/agent/provider-*.tsx", "frontend/web/src/surfaces/today/**"],
-      "journeys": ["J04", "J11", "J12", "J14"],
-      "review_journeys": ["J11", "J12"],
+      "paths": ["oc_app/modules/resident/**", "frontend/workspace/src/query/views/agent-center.ts", "frontend/web/src/surfaces/agent/provider-*.tsx", "frontend/web/src/surfaces/today/**"],
+      "journeys": ["J14"],
+      "review_journeys": [],
       "retired_journeys": ["J05", "J13"],
-      "coverage_note": "Generic Task/HITL, remote Session placement and mobile provider observations remain runnable; native conversation-first execution control moved independently and is not equivalent coverage.",
-      "depends_on": ["automation-control"]
+      "coverage_note": "Mobile provider observations remain runnable; native conversation-first execution control moved independently and is not equivalent coverage."
     },
     {
       "id": "information-lifecycle",
@@ -182,22 +174,6 @@
       "paths": ["oc_app/modules/work/**", "oc_app/modules/project/adapters/task_context_storage.py", "frontend/workspace/src/query/views/project-tasks.ts", "frontend/web/src/surfaces/space/task*.tsx"]
     },
     {
-      "id": "J04",
-      "area": "automation",
-      "title": "Automatic Task, Session binding and HITL",
-      "risk": "critical",
-      "modes": ["contract"],
-      "evidence": "contract",
-      "spec": "frontend/web/e2e-system/journeys/automation/automatic-task-lifecycle.spec.ts",
-      "cases": [
-        { "id": "C030", "title": "discover an available machine and project, then configure runner, workspace and automation policy", "state": "covered" },
-        { "id": "C031", "title": "ready DAG dispatches exactly one attempt and Session", "state": "covered" },
-        { "id": "C032", "title": "take over and return a paused attempt with CAS", "state": "covered" },
-        { "id": "C033", "title": "deliver evidence and complete the root Task", "state": "covered" }
-      ],
-      "paths": ["automation/**", "hands/task_sessions/**", "frontend/workspace/src/query/views/runtime-onboarding.ts", "frontend/web/src/surfaces/workbench/**"]
-    },
-    {
       "id": "J06",
       "area": "information",
       "title": "Information triage and knowledge lifecycle",
@@ -278,41 +254,6 @@
         { "id": "C092", "title": "architecture and runtime role maps remain separated", "state": "covered" }
       ],
       "paths": ["oc_app/modules/operations/**", "oc_app/architecture/**", "frontend/web/src/surfaces/operations/**", "frontend/web/src/surfaces/system/**"]
-    },
-    {
-      "id": "J11",
-      "area": "automation",
-      "title": "Founder enters real Codex and Pi Sessions on three machines",
-      "risk": "critical",
-      "modes": ["full"],
-      "evidence": "real-agent",
-      "spec": "frontend/web/e2e-system/journeys/runtime/real-agent-topology.spec.ts",
-      "cases": [
-        { "id": "C100", "title": "three linked Hosts and target Harnesses fail closed unless ready", "state": "covered", "requires_real_agent": true },
-        { "id": "C101", "title": "Founder starts a metered Codex Session on core-host through Cockpit", "state": "covered", "requires_real_agent": true },
-        { "id": "C102", "title": "Founder starts a metered Pi Session on Beijing through Cockpit", "state": "covered", "requires_real_agent": true },
-        { "id": "C103", "title": "Founder starts a metered Pi Session on Singapore 2 through Cockpit", "state": "covered", "requires_real_agent": true },
-        { "id": "C104", "title": "Runtime Center reconciles exact Session Machine Agent and Workspace placement", "state": "covered", "requires_real_agent": true },
-        { "id": "C105", "title": "semantic marker model identity and nonzero token usage rule out static replies", "state": "covered", "requires_real_agent": true }
-      ],
-      "paths": ["hands/**", "frontend/web/src/surfaces/workbench/**", "frontend/web/src/platform/provider-*.ts", "frontend/web/src/app/bootstrap/**", "vendor/omnigent/**", "distribution/client/omnigent_host.py"]
-    },
-    {
-      "id": "J12",
-      "area": "automation",
-      "title": "Real cross-machine automatic Task and Pi Hand completion",
-      "risk": "critical",
-      "modes": ["full"],
-      "evidence": "real-agent",
-      "spec": "frontend/web/e2e-system/journeys/automation/real-automatic-task.spec.ts",
-      "cases": [
-        { "id": "C109", "title": "Full E2E preflight archives only its own interrupted Tasks and Sessions", "state": "covered", "requires_real_agent": true },
-        { "id": "C110", "title": "two projects fail closed unless their exact Workspace Runner and Machine routes are ready", "state": "covered", "requires_real_agent": true },
-        { "id": "C111", "title": "Beijing Pi Hand publishes semantic findings and acceptance through OC MCP", "state": "covered", "requires_real_agent": true },
-        { "id": "C112", "title": "Singapore Pi Hand publishes semantic findings and acceptance through OC MCP", "state": "covered", "requires_real_agent": true },
-        { "id": "C113", "title": "each Task has one succeeded Attempt and one Session without cross-machine fallback", "state": "covered", "requires_real_agent": true }
-      ],
-      "paths": ["automation/**", "hands/task_sessions/**", "hands/providers/omnigent/**", "frontend/web/src/surfaces/space/**", "frontend/web/src/surfaces/workbench/**"]
     },
     {
       "id": "J14",

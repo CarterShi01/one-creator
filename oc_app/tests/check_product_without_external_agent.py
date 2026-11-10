@@ -20,8 +20,7 @@ def main():
         with tempfile.TemporaryDirectory(prefix="oc-source-absent-", dir="/tmp") as directory:
             isolated = Path(directory)
             ignored = shutil.ignore_patterns("__pycache__", "*.pyc", ".git", "node_modules")
-            for name in ("oc_app", "storage", "automation", "hands", "substrate",
-                         "distribution"):
+            for name in ("oc_app", "storage", "hands", "substrate", "distribution"):
                 shutil.copytree(root / name, isolated / name, ignore=ignored)
             sources = Path("docs/reference/team-sources")
             shutil.copytree(root / sources, isolated / sources, ignore=ignored)

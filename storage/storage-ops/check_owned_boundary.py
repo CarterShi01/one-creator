@@ -17,7 +17,7 @@ import sys
 
 REPO = Path(__file__).resolve().parents[2]
 POLICY = Path(__file__).with_name("owned-boundary-exceptions.json")
-ROOTS = ("storage", "oc_app", "automation", "hands/control", "hands/task_sessions", "ops/recovery")
+ROOTS = ("storage", "oc_app", "ops/recovery")
 # Ownership exclusions, not violation allowlists. Never enter upstream/provider
 # trees, generated artifacts or test directories. Inline fixtures are reviewed
 # with the same expression-level exceptions as ordinary code.
@@ -25,7 +25,6 @@ EXCLUDED_PARTS = {"providers", "vendor", "upstream", "tests", "__pycache__", ".g
 LEGACY = {
     "oc_app.platform.persistence.atomic_file": {"file_lock", "write_text"},
     "oc_app.platform.persistence.object_db": {"connect", "transaction", "ensure_schema"},
-    "hands.control.adapters.persistence": {"connect", "transaction", "ensure_schema"},
     "storage.paths": {"platform_path", "team_path", "ledger_path", "project_path"},
     "oc_app.platform.persistence": {"file_lock", "write_text"},
 }
@@ -110,7 +109,7 @@ def scan_text(path, text):
             names = ([a.name for a in node.names] if isinstance(node, ast.Import)
                      else [imported(node) + "." + a.name for a in node.names])
             if path.startswith("storage/") and "/storage-ops/" not in path:
-                if any(n.split(".")[0] in {"oc_app", "automation", "hands", "ops", "hermes", "team"} for n in names):
+                if any(n.split(".")[0] in {"oc_app", "hands", "ops", "hermes", "team"} for n in names):
                     report("storage-reverse-import", node)
             for base, members in LEGACY.items():
                 if any(n == base + "." + member for n in names for member in members | {"*"}):
@@ -125,7 +124,7 @@ def scan_text(path, text):
                 report("runtime-sql-mechanics", node)
         if name in {"__import__", "importlib.import_module"} and node.args:
             target = strings(node.args[0])
-            if path.startswith("storage/") and "/storage-ops/" not in path and target.split(".")[0] in {"oc_app", "hands", "automation", "ops"}:
+            if path.startswith("storage/") and "/storage-ops/" not in path and target.split(".")[0] in {"oc_app", "hands", "ops"}:
                 report("storage-reverse-import", node)
         if any(name == base + "." + member for base, members in LEGACY.items() for member in members):
             report("legacy-mechanics", node)

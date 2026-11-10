@@ -17,10 +17,6 @@ for (const resource of resources) {
   if (resource.kind === "task" && resource.project && resource.task_id) {
     endpoint = "/v1/work/tasks/archive";
     data = { project: resource.project, task_id: resource.task_id };
-  } else if (resource.kind === "runtime-session") {
-    const id = resource.ref.replace(/^omnigent-session:\/\//, "");
-    endpoint = "/v1/runtime-session/archive";
-    data = { session_ref: id, archived: true };
   } else {
     throw new Error(`unsupported exact cleanup resource ${resource.kind}:${resource.ref}`);
   }

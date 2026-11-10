@@ -1,7 +1,7 @@
 # Infra Core
 
 Infra 的持久声明只保留 Machine。部署单元与断言属于
-`oc_app/modules/operations/adapters/declaration_data/core`；运行时 Host/Harness/Session 的现场真相属于 Omnigent。
+`oc_app/modules/operations/adapters/declaration_data/core`；Agent 的运行现场由 Agent 自己拥有，OC 不托管。
 
 | 对象 | URI | 含义 |
 |---|---|---|
@@ -14,8 +14,7 @@ Infra 的持久声明只保留 Machine。部署单元与断言属于
 
 - Agent (`agent://`) 是 Team/A2A 的逻辑身份，不是 Runtime Placement。
 - Hand (`claude-code`、`codex` 等) 是实际使用的 Agent runtime kind。
-- Provider 的 Host/Harness/Session 是运行时放置与会话的现场权威。
-- Task 不复制 MachineRef；逻辑 host selector 由部署侧解析为 Omnigent Host。
+- Task 不复制 MachineRef；Agent 通过 MCP 租约领取 Task，OC 不选择运行主机。
 - 凭证、真实密钥、登录态与私有网络地址不得进入声明。
 
 消费者不得直接解析这些 YAML。Machine 经 `MachineDeclarationRepository` 读取；跨域部署目录由

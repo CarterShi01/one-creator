@@ -9,5 +9,5 @@ deploy: storage/providers/openviking/compose.yaml#openviking
 health: GET /ready
 state: storage://provider.openviking.home + storage://provider.openviking.coordination
 secrets: [OC_OPENVIKING_CONFIG_FILE, OC_OPENVIKING_API_KEY]
-consumers: [oc-app-desk, oc-app-memory, oc-work-automation]
+consumers: [oc-app-desk, oc-app-memory]
 owner: storage/providers/openviking

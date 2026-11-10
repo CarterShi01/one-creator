@@ -37,7 +37,7 @@ class BoundaryTests(unittest.TestCase):
             self.assertIn("raw-file-write", self.rules(text))
 
     def test_reverse_import_relative_dynamic_and_direct(self):
-        for text in ("from oc_app.bootstrap import storage", "import automation.repository",
+        for text in ("from oc_app.bootstrap import storage", "import hands.adapters.catalog",
                      "import importlib\nimportlib.import_module('oc_app.bootstrap.storage')"):
             self.assertIn("storage-reverse-import", self.rules(text, "storage/new_backend.py"))
 

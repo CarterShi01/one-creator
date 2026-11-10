@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Score recorded Omnigent routing runs without becoming a production router."""
+"""Score recorded Agent routing runs without becoming a production router."""
 
 from __future__ import annotations
 

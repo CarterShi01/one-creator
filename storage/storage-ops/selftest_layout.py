@@ -104,20 +104,6 @@ def main():
               [row["id"] for row in catalog.inventory()] ==
               sorted(row["id"] for row in catalog.inventory()))
         rejects("Product Catalog rejects external mock Home", lambda: catalog.provider_home("hermes"))
-        omnigent_data = catalog.location("provider.omnigent.data", purpose="provider")
-        omnigent_postgres = catalog.location("provider.omnigent.postgres", purpose="provider")
-        omnigent_agents = catalog.location("provider.omnigent.agents", purpose="provider")
-        check("Omnigent DB、artifact 与 AgentSpec 分别落独立 provider custody",
-              omnigent_data.relative_path == "providers/omnigent/data"
-              and omnigent_postgres.relative_path == "providers/omnigent/postgres"
-              and omnigent_agents.relative_path == "providers/omnigent/agents"
-              and not omnigent_data.custody.normal_read
-              and not omnigent_postgres.custody.normal_read
-              and not omnigent_agents.custody.normal_read)
-        rejects("普通逻辑不能直接解析 Omnigent provider data",
-                lambda: catalog.location("provider.omnigent.data"))
-        rejects("普通逻辑不能直接解析 Omnigent AgentSpec",
-                lambda: catalog.location("provider.omnigent.agents"))
 
         rejects("非法 project 不能逃根",
                 lambda: catalog.location("project.memory", project="../../etc", purpose="recovery"))

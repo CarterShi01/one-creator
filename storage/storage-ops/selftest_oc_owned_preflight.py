@@ -44,7 +44,7 @@ class PreflightTests(unittest.TestCase):
 
     def test_registry_covers_current_catalog_and_sql_declarations(self):
         tables = set()
-        for ref in ("oc_app/platform/persistence/object_db.py", "hands/control/adapters/persistence.py",
+        for ref in ("oc_app/platform/persistence/object_db.py", "oc_app/bootstrap/retired_schemas.py",
                     "oc_app/platform/messaging/sqlite_store.py",
                     "oc_app/modules/account/adapters/sql_store.py",
                     "oc_app/modules/schedule/adapters/ownership.py",
@@ -73,11 +73,11 @@ class PreflightTests(unittest.TestCase):
         tables.update(team_created - team_dropped)
         tables.update(re.findall(r"CREATE TABLE (\w+)\s*\(", usage_sql))
         self.assertEqual(declared, tables)
-        # Source inventory: ObjectDB 23 + Hands 1 + Messaging 2 + Account 9
+        # Source inventory: ObjectDB 23 + retired 2 + Messaging 2 + Account 9
         # + Schedule 2 + Message 3 + Team 2 + Usage 4 + the Project Tree
         # cutover marker + native Work 4; the Storage migration ledger remains excluded.
-        self.assertEqual(len(tables), 51)
-        self.assertEqual(len(declared), 51)
+        self.assertEqual(len(tables), 52)
+        self.assertEqual(len(declared), 52)
 
     def test_account_registry_exposes_only_passwordless_identity_storage(self):
         account = next(row for row in self.document["datasets"] if row["dataset_id"] == "sql.account")

@@ -11,10 +11,10 @@ const run = (...args) => execFileSync(process.execPath, args, { cwd: root, encod
 
 test("accounting retains two retired Journeys and six native Cases, not passes", () => {
   const result = validateInventory();
-  assert.equal(result.total_journeys, 15);
-  assert.equal(result.runnable_journeys, 13);
+  assert.equal(result.total_journeys, 12);
+  assert.equal(result.runnable_journeys, 10);
   assert.equal(result.retired_native_cases, 6);
-  assert.equal(result.total_cases, 67);
+  assert.equal(result.total_cases, 52);
   assert.equal(result.total_cases, result.runnable_cases + 6);
   assert.equal(result.passed_cases, null);
 });
@@ -41,13 +41,13 @@ test("legacy selection rejects retired native Journey and Case IDs explicitly", 
   }
 });
 
-test("dry plans retain generic work, approvals and remote-control selection", () => {
+test("dry plans retain generic work and approvals selection", () => {
   const plan = JSON.parse(run("e2e/plan.mjs", "release", "--all", "--plan"));
   const ids = plan.phases.flatMap((phase) => phase.journeys);
-  for (const id of ["J03", "J04", "J06", "J07", "J11", "J12", "J14"]) assert(ids.includes(id));
+  for (const id of ["J03", "J06", "J07", "J14"]) assert(ids.includes(id));
   assert(!ids.includes("J05") && !ids.includes("J13"));
   assert.deepEqual(plan.retired_native_obligations.sort(), ["J05", "J13"]);
-  const feature = JSON.parse(run("e2e/plan.mjs", "review", "--feature", "conversation-control", "--plan"));
-  assert.deepEqual(feature.phases.find((phase) => phase.target === "full").journeys, ["J11", "J12"]);
-  assert.match(run("e2e/select.mjs", "journey", "J04", "contract"), /journey:j04/);
+  const feature = JSON.parse(run("e2e/plan.mjs", "review", "--feature", "manual-work", "--plan"));
+  assert.deepEqual(feature.phases.find((phase) => phase.target === "full").journeys, ["J03"]);
+  assert.match(run("e2e/select.mjs", "journey", "J03", "contract"), /journey:j03/);
 });

@@ -53,7 +53,7 @@ OC 侧发放自动任务由 `OC_WORK_PULL_DISPATCH` 控制，默认关闭。
   Grok Bot、百度搭子可选这一档；通知只提示 Agent 回到 OC MCP 读取 durable
   Message，不携带业务详情，也不等于任务完成。
 - `managed`：只有声明的 Session Provider Adapter 才可进入。当前桌面办公产品均不
-  属于这一档；Omnigent 的可执行 Agent Adapter 是另一份独立目录。
+  属于这一档。
 
 千问办公的 Hook 只能在 `SessionStart` 或 `UserPromptSubmit` 时返回
 `additionalContext`，所以目录把通知标成 `conditional`，默认安装仍是

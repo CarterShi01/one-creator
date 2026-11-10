@@ -3,8 +3,6 @@ items:
   - {id: openviking-runtime, path: storage/providers/openviking/compose.yaml, kind: compose-project, host_role: core, disposition: managed-required, managed_by: core/openviking}
   - {id: core-entry, path: docker-compose.yml, kind: compose-project, host_role: core, disposition: managed-entry, managed_by: core/default}
   - {id: core-generated-stack, path: ops/compose/stack.yml, kind: compose-projection, host_role: core, disposition: generated-projection, managed_by: core/default}
-  - {id: automation-runtime, path: automation/runtime/compose.yaml, kind: compose-fragment, host_role: core, disposition: managed-fragment, managed_by: core/default}
-  - {id: omnigent-runtime, path: hands/providers/omnigent/compose.yaml, kind: compose-fragment, host_role: core, disposition: managed-fragment, managed_by: core/default}
   - {id: oc-app-runtime, path: oc_app/runtime/compose.yaml, kind: compose-fragment, host_role: core, disposition: managed-fragment, managed_by: core/default}
   - {id: router-runtime, path: substrate/inference/router/compose.yaml, kind: compose-fragment, host_role: core, disposition: managed-fragment, managed_by: core/default}
   - {id: telemetry-runtime, path: substrate/observability/telemetry_ingest/compose.yaml, kind: compose-fragment, host_role: core, disposition: managed-fragment, managed_by: core/default}
@@ -18,9 +16,4 @@ items:
 
   # Separately deployed machine roles. They are inventoried here, but core apply never starts them.
   - {id: contextoctopus-official-home, path: deployment/official/official-home.compose.yaml, kind: compose-project, host_role: public-edge, disposition: external-role, managed_by: deployment/official}
-  - {id: omnigent-edge, path: hands/providers/omnigent/operations/omnigent-edge.compose.yml, kind: compose-project, host_role: public-edge, disposition: external-role, managed_by: owner-runbook}
   - {id: dmz-proxy, path: oc_app/hosts/dmz_proxy/docker-compose.yml, kind: compose-project, host_role: l3, disposition: external-role, managed_by: owner-runbook}
-  - {id: omnigent-tunnel-owner-beijing, path: hands/providers/omnigent/operations/omnigent-beijing-reverse-tunnel.service, kind: systemd-template, host_role: core, disposition: external-role, managed_by: owner-runbook}
-  - {id: omnigent-tunnel-owner-singapore, path: hands/providers/omnigent/operations/omnigent-singapore-reverse-tunnel.service, kind: systemd-template, host_role: public-edge, disposition: external-role, managed_by: owner-runbook}
-  - {id: omnigent-tunnel-compat-beijing, path: ops/deploy/omnigent-beijing-reverse-tunnel.service, kind: systemd-template, host_role: core, disposition: deprecated-copy, managed_by: owner-copy}
-  - {id: omnigent-tunnel-compat-singapore, path: ops/deploy/omnigent-singapore-reverse-tunnel.service, kind: systemd-template, host_role: public-edge, disposition: deprecated-copy, managed_by: owner-copy}

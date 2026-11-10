@@ -17,9 +17,6 @@ function boundedInteger(name, fallback, minimum, maximum) {
 const here = dirname(fileURLToPath(import.meta.url));
 const repo = resolve(here, "../..");
 const webNext = join(repo, "frontend/web");
-const automationInterval = boundedInteger("OC_SYSTEM_E2E_AUTOMATION_INTERVAL_SECONDS", 600, 60, 600);
-const automationConcurrency = boundedInteger("OC_SYSTEM_E2E_AUTOMATION_CONCURRENCY", 4, 1, 4);
-const automationTurnDelayMs = boundedInteger("OC_SYSTEM_E2E_AUTOMATION_TURN_DELAY_MS", 60_000, 1_000, 120_000);
 const reuseVerifiedBuild = process.env.OC_SYSTEM_E2E_REUSE_VERIFIED_BUILD === "1";
 const retainFixture = process.env.OC_E2E_RETAIN_FIXTURE === "1";
 const contractSessionSecret = process.env.OC_SYSTEM_E2E_ACCOUNT_SESSION_SECRET ?? "";
@@ -63,7 +60,6 @@ const ports = {
   provider: Number.parseInt(process.env.OC_SYSTEM_E2E_PROVIDER_PORT ?? "5391", 10),
   app: Number.parseInt(process.env.OC_SYSTEM_E2E_APP_PORT ?? "5392", 10),
   web: Number.parseInt(process.env.OC_SYSTEM_E2E_WEB_PORT ?? "5394", 10),
-  prefect: Number.parseInt(process.env.OC_SYSTEM_E2E_PREFECT_PORT ?? "5395", 10),
 };
 const stackStartupTimeoutMs = Number.parseInt(
   process.env.OC_SYSTEM_E2E_STARTUP_TIMEOUT_MS ?? "600000",
@@ -74,19 +70,12 @@ if (!Number.isSafeInteger(stackStartupTimeoutMs)
     || stackStartupTimeoutMs > 600_000) {
   throw new Error("OC_SYSTEM_E2E_STARTUP_TIMEOUT_MS must be an integer between 120000 and 600000");
 }
-// Building the Web client happens before Prefect starts. Reserve at most
-// half of the bounded stack budget for a fresh Prefect SQLite migration. This
-// keeps infrastructure cold starts independent from Journey assertion SLAs.
-const prefectStartupTimeoutMs = boundedInteger("OC_SYSTEM_E2E_PREFECT_STARTUP_TIMEOUT_MS",
-  Math.min(300_000, Math.max(90_000, Math.floor(stackStartupTimeoutMs / 2))), 45_000, 300_000);
 const serviceStartupTimeoutMs = boundedInteger("OC_SYSTEM_E2E_SERVICE_STARTUP_TIMEOUT_MS",
   Math.min(120_000, Math.max(45_000, Math.floor(stackStartupTimeoutMs / 5))), 45_000, 300_000);
 const children = [];
 const processTails = new Map();
 const expectedExits = new WeakSet();
-const detachedProcesses = new WeakSet();
 let stopping = false;
-let automationProcess;
 
 function writeDiagnostics(exitCode) {
   const output = join(repo, "output/playwright/system");
@@ -153,22 +142,19 @@ function terminateProcess(child, signal = "SIGTERM") {
   if (!child || child.exitCode != null || child.pid == null) return;
   expectedExits.add(child);
   try {
-    if (detachedProcesses.has(child)) process.kill(-child.pid, signal);
-    else child.kill(signal);
+    child.kill(signal);
   } catch {
     // The process may have exited between the state check and the signal.
   }
 }
 
-function start(name, command, args, { cwd, env, detached = false }) {
+function start(name, command, args, { cwd, env }) {
   const child = spawn(command, args, {
     cwd,
     env,
-    detached,
     stdio: ["ignore", "pipe", "pipe"],
   });
   const tail = [];
-  if (detached) detachedProcesses.add(child);
   processTails.set(name, tail);
   const remember = (chunk) => {
     for (const line of String(chunk).split(/\r?\n/).filter(Boolean)) {
@@ -186,67 +172,6 @@ function start(name, command, args, { cwd, env, detached = false }) {
   });
   children.push({ name, child });
   return child;
-}
-
-function runAutomationTurn(session, appBase) {
-  if (session.turn_started) return;
-  const project = String(session.labels?.["oc.project"] ?? "");
-  const task = String(session.labels?.["oc.task"] ?? "");
-  if (session.labels?.["oc.origin"] !== "automation" || !project || !/^\d+$/.test(task)) return;
-  session.turn_started = true;
-  const name = `Synthetic Agent ${session.id}`;
-  const child = spawn(join(repo, ".venv/bin/python"), [
-    join(here, "agent_turn.py"), "--app", appBase, "--project", project, "--task", task,
-  ], {
-    cwd: repo,
-    env: safeEnvironment({
-      PYTHONPATH: `${repo}:${contextureSource}`,
-      OC_TOKEN: handToken,
-    }),
-    detached: false,
-    stdio: ["ignore", "pipe", "pipe"],
-  });
-  const tail = [];
-  processTails.set(name, tail);
-  const markPublished = () => {
-    if (session.evidence_published) return;
-    session.evidence_published = true;
-    const stamp = Math.floor(Date.now() / 1000);
-    session.status = "idle";
-    session.updated_at = stamp;
-    session.usage_by_model = { "contract-agent": { input_tokens: 64, output_tokens: 96, total_tokens: 160, total_cost_usd: 0 } };
-    session.total_cost_usd = 0;
-    session.items.push({
-      id: `item_${session.items.length + 1}`,
-      type: "message",
-      data: { role: "assistant", content: [{ type: "output_text", text: "Task evidence published through OC MCP." }] },
-    });
-  };
-  const remember = (chunk) => {
-    if (String(chunk).includes("OC_E2E_EVIDENCE_PUBLISHED")) markPublished();
-    for (const line of String(chunk).split(/\r?\n/).filter(Boolean)) {
-      tail.push(line.replace(/(authorization|cookie|token|password)[=: ]+\S+/gi, "$1=[redacted]"));
-      if (tail.length > 80) tail.shift();
-    }
-  };
-  child.stdout.on("data", remember);
-  child.stderr.on("data", remember);
-  child.once("exit", (code, signal) => {
-    if (stopping) return;
-    const stamp = Math.floor(Date.now() / 1000);
-    if (code === 0) {
-      markPublished();
-      // No later contract Journey needs the recurring automation deployments.
-      // Stop their whole process group after the real Attempt has succeeded so
-      // maintenance flow subprocesses cannot starve the remaining UI checks.
-      terminateProcess(automationProcess);
-      return;
-    }
-    session.status = "failed";
-    session.updated_at = stamp;
-    tail.push(`synthetic Agent exited (${code ?? signal})`);
-  });
-  children.push({ name, child });
 }
 
 function runResidentGoal(appBase, runId) {
@@ -353,13 +278,11 @@ function localContentEnvironment() {
 function providerWire() {
   const informationTurns = new Set();
   const informationSessions = new Map();
-  const automationSessions = new Map();
   const residentRuns = new Map();
   const scheduleJobs = new Map();
   const scheduleRuns = new Map();
   let nextResidentRun = 1;
   let nextExecutionContextRun = 1;
-  let nextAutomationSession = 1;
   let nextScheduleJob = 1;
 
   const nextScheduleAt = () => new Date(Date.now() + 60 * 60 * 1000).toISOString();
@@ -498,7 +421,7 @@ function providerWire() {
         scheduleRuns.get(jobId).unshift(run);
         Object.assign(job, {
           state: "idle", last_run_at: now.toISOString(), last_status: "completed",
-          next_run_at: nextScheduleAt(), last_session_ref: `omnigent-session://cron-${jobId}-01`,
+          next_run_at: nextScheduleAt(),
         });
         scheduleEnvelope(response, 200, { status: "running", job_id: jobId });
         return;
@@ -547,94 +470,6 @@ function providerWire() {
     if (requestUrl.pathname === "/health" && request.method === "GET") {
       response.writeHead(200, { "content-type": "application/json" });
       response.end(JSON.stringify({ status: "ok" }));
-      return;
-    }
-    if (requestUrl.pathname === "/v1/agents" && request.method === "GET") {
-      response.writeHead(200, { "content-type": "application/json" });
-      response.end(JSON.stringify({ data: [
-        { id: "system-e2e-pi", name: "System E2E Pi", harness: "pi" },
-      ] }));
-      return;
-    }
-    if (requestUrl.pathname === "/v1/hosts" && request.method === "GET") {
-      response.writeHead(200, { "content-type": "application/json" });
-      response.end(JSON.stringify({ hosts: [
-        { host_id: "system-e2e-host", name: "System E2E Host", status: "online", online: true, configured_harnesses: { pi: true } },
-      ] }));
-      return;
-    }
-    if (requestUrl.pathname === "/v1/hosts/system-e2e-host" && request.method === "GET") {
-      response.writeHead(200, { "content-type": "application/json" });
-      response.end(JSON.stringify(
-        { host_id: "system-e2e-host", name: "System E2E Host", status: "online", online: true, configured_harnesses: { pi: true } },
-      ));
-      return;
-    }
-    if (requestUrl.pathname === "/v1/harnesses" && request.method === "GET") {
-      response.writeHead(200, { "content-type": "application/json" });
-      response.end(JSON.stringify({ data: [
-        { id: "pi", label: "Pi", capabilities: { integration_mode: "native", elicitation: "supported", resume: "supported", auth: "provider", interrupt: true, subagents: true } },
-      ] }));
-      return;
-    }
-    if (requestUrl.pathname === "/v1/sessions" && request.method === "GET") {
-      response.writeHead(200, { "content-type": "application/json" });
-      response.end(JSON.stringify({ data: [...automationSessions.values()].map(({ items: _items, ...session }) => session), has_more: false }));
-      return;
-    }
-    if (requestUrl.pathname === "/v1/sessions" && request.method === "POST") {
-      const body = await jsonBody();
-      const stamp = Math.floor(Date.now() / 1000);
-      const id = `session_automation_${String(nextAutomationSession++).padStart(2, "0")}`;
-      const session = {
-        id, title: String(body.title ?? "Automatic Task"), status: "running",
-        agent_id: String(body.agent_id ?? ""), agent_name: "System E2E Pi",
-        harness: "pi", host_id: String(body.host_id ?? "system-e2e-host"),
-        runner_id: "system-e2e-pi", runner_online: true, host_online: true,
-        archived: false, workspace: String(body.workspace ?? ""), labels: body.labels ?? {},
-        pending_elicitations: [], created_at: stamp, updated_at: stamp,
-        usage_by_model: {}, total_cost_usd: 0, items: [],
-      };
-      automationSessions.set(id, session);
-      response.writeHead(201, { "content-type": "application/json" });
-      response.end(JSON.stringify((({ items: _items, ...visible }) => visible)(session)));
-      return;
-    }
-    const automationItems = /^\/v1\/sessions\/([^/]+)\/items$/.exec(requestUrl.pathname);
-    if (automationItems && request.method === "GET") {
-      const session = automationSessions.get(decodeURIComponent(automationItems[1]));
-      response.writeHead(session ? 200 : 404, { "content-type": "application/json" });
-      response.end(JSON.stringify(session ? { data: [...session.items].reverse(), has_more: false } : { error: "not_found" }));
-      return;
-    }
-    const automationEvents = /^\/v1\/sessions\/([^/]+)\/events$/.exec(requestUrl.pathname);
-    if (automationEvents && request.method === "POST") {
-      const session = automationSessions.get(decodeURIComponent(automationEvents[1]));
-      if (!session) {
-        response.writeHead(404, { "content-type": "application/json" });
-        response.end(JSON.stringify({ error: "not_found" }));
-        return;
-      }
-      const body = await jsonBody();
-      session.items.push({ id: `item_${session.items.length + 1}`, type: String(body.type ?? "message"), data: body.data ?? {} });
-      session.updated_at = Math.floor(Date.now() / 1000);
-      response.writeHead(202, { "content-type": "application/json" });
-      response.end(JSON.stringify({ ok: true, session_id: session.id }));
-      // Keep the synthetic Agent turn asynchronous long enough for J04 to
-      // exercise the Founder takeover/return CAS path against the same live
-      // Attempt. Production Agents are asynchronous too; immediate completion
-      // made this contract race its own control assertion.
-      if (body?.data?.role === "user") setTimeout(
-        () => runAutomationTurn(session, `http://127.0.0.1:${ports.app}`),
-        automationTurnDelayMs,
-      );
-      return;
-    }
-    const automationSession = /^\/v1\/sessions\/([^/]+)$/.exec(requestUrl.pathname);
-    if (automationSession && request.method === "GET") {
-      const session = automationSessions.get(decodeURIComponent(automationSession[1]));
-      response.writeHead(session ? 200 : 404, { "content-type": "application/json" });
-      response.end(JSON.stringify(session ? (({ items: _items, ...visible }) => visible)(session) : { error: "not_found" }));
       return;
     }
     if (requestUrl.pathname === "/information/identity" && request.method === "GET") {
@@ -866,8 +701,6 @@ try {
     VITE_APP_CHANNEL: "next-system-e2e",
     VITE_BUILD_REVISION: "system-e2e",
     VITE_APP_VERSION: "system-e2e",
-    VITE_OMNIGENT_WORKBENCH_URL: "https://workbench.invalid/",
-    VITE_OMNIGENT_SSO_ENABLED: "0",
   });
   if (reuseVerifiedBuild) {
     if (!existsSync(join(webNext, "dist/index.html"))) {
@@ -888,22 +721,6 @@ try {
 
   await listen(provider, ports.provider);
 
-  const prefectApi = `http://127.0.0.1:${ports.prefect}/api`;
-  const prefectProcess = start("Prefect", join(repo, ".venv/bin/prefect"), ["server", "start", "--host", "127.0.0.1", "--port", String(ports.prefect)], {
-    cwd: repo,
-    env: safeEnvironment({
-      PREFECT_HOME: join(fixtureRoot, "prefect-server"),
-      PREFECT_SERVER_ANALYTICS_ENABLED: "false",
-      // The contract stack deliberately runs the Prefect server, scheduler,
-      // runner and control requests against one disposable SQLite database.
-      // Give SQLite enough time to serialize a scheduler commit instead of
-      // leaking a transient `database is locked` 503 into a CAS control step.
-      PREFECT_SERVER_DATABASE_TIMEOUT: "30.0",
-      PREFECT_API_URL: prefectApi,
-    }),
-  });
-  await waitFor(`${prefectApi}/health`, "Prefect", prefectProcess, prefectStartupTimeoutMs);
-
   const common = {
     ...contentEnvironment,
     OC_PLATFORM_ROOT: fixtureRoot,
@@ -912,7 +729,6 @@ try {
     OC_ACCOUNT_SESSION_SECRET: contractSessionSecret,
     OC_ACCOUNT_SESSION_TTL_SECONDS: "7200",
     OC_MESSAGE_RECIPIENT_REF: "principal://e2e-owner",
-    PREFECT_API_URL: prefectApi,
   };
   const appBase = `http://127.0.0.1:${ports.app}`;
   const appProcess = start("OC App", join(repo, ".venv/bin/python"), ["-m", "oc_app.hosts.service.main"], {
@@ -957,9 +773,6 @@ try {
       OC_HERMES_ASSISTANT_KEY: "synthetic-resident-wire-key",
       OC_HERMES_SCHEDULE_URL: `http://127.0.0.1:${ports.provider}`,
       OC_HERMES_SCHEDULE_KEY: "synthetic-schedule-wire-key",
-      OC_HANDS_PROVIDER: "omnigent",
-      OC_OMNIGENT_INTERNAL_URL: `http://127.0.0.1:${ports.provider}`,
-      OC_OMNIGENT_API_TOKEN: "synthetic-omnigent-wire-token",
     }),
   });
   await waitFor(`${appBase}/health/live`, "OC App", appProcess, serviceStartupTimeoutMs);
@@ -974,68 +787,6 @@ try {
       OC_FEISHU_API_BASE_URL: `http://127.0.0.1:${ports.provider}/open-apis`,
       OC_INFORMATION_DELIVERY_POLL_SECONDS: "0.1",
     }),
-  });
-
-  const startAutomationWorker = () => {
-    if (automationProcess || stopping) return;
-    const automationEnvironment = safeEnvironment({
-      ...common,
-      PYTHONPATH: `${repo}:${contextureSource}`,
-      PREFECT_HOME: join(fixtureRoot, "prefect-client"),
-      PREFECT_RESULTS_LOCAL_STORAGE_PATH: join(fixtureRoot, "prefect-results"),
-      OC_AUTOMATION_RUNTIME_OWNER: "e2e-owner",
-      OC_AUTOMATION_CONCURRENCY: String(automationConcurrency),
-      OC_HANDS_PROVIDER: "omnigent",
-      OC_OMNIGENT_INTERNAL_URL: `http://127.0.0.1:${ports.provider}`,
-      OC_OMNIGENT_API_TOKEN: "synthetic-omnigent-wire-token",
-    });
-    automationProcess = start("Automation Worker", join(repo, ".venv/bin/python"), ["-m", "automation.prefect_flows", "serve", "--interval", String(automationInterval)], {
-      cwd: repo,
-      env: automationEnvironment,
-      detached: true,
-    });
-    const dispatchOnce = (attempt = 1) => {
-      if (stopping) return;
-      const child = start(`Automation Initial Dispatch ${attempt}`, join(repo, ".venv/bin/python"), ["-m", "automation.prefect_flows", "dispatch"], {
-        cwd: repo,
-        env: automationEnvironment,
-      });
-      // A successful one-shot dispatch is expected to exit. Retry only the
-      // narrow startup race where Prefect has not registered deployments yet.
-      expectedExits.add(child);
-      child.once("exit", (code) => {
-        if (stopping || code === 0) return;
-        if (attempt < 3) setTimeout(() => dispatchOnce(attempt + 1), 5_000);
-        else void stop(1);
-      });
-    };
-    setTimeout(() => dispatchOnce(), 20_000);
-  };
-  // The disposable Prefect server uses SQLite. Starting recurring deployments
-  // during runner/policy setup creates a maintenance backlog; starting them in
-  // the same instant as the first Task commit can starve its Cockpit read.
-  // Use the first automatic Task committed to the Work authority as the
-  // admission edge, then let the Task/DAG read settle before launching the real
-  // Prefect worker. A single real dispatch scan admits the Task; long recurring
-  // intervals keep the disposable Prefect SQLite server from starving unrelated
-  // browser reads.
-  let automationStartScheduled = false;
-  const automationAdmissionTrigger = () => {
-    if (automationStartScheduled || automationProcess || stopping) return;
-    automationStartScheduled = true;
-    setTimeout(startAutomationWorker, 20_000);
-  };
-  // The watcher reads the OC Object DB read-only and exits after reporting.
-  const admissionWatch = start("Work Admission Watch", join(repo, ".venv/bin/python"), [join(here, "work_watch.py"), "--root", fixtureRoot], {
-    cwd: repo,
-    env: safeEnvironment({ ...common, PYTHONPATH: `${repo}:${contextureSource}` }),
-  });
-  expectedExits.add(admissionWatch);
-  admissionWatch.stdout.on("data", (chunk) => {
-    if (String(chunk).includes("automation-admission")) automationAdmissionTrigger();
-  });
-  admissionWatch.once("exit", (code) => {
-    if (!stopping && code !== 0) void stop(1);
   });
 
   const webProcess = start("Cockpit Next", join(webNext, "node_modules/.bin/vite"), ["preview", "--host", "127.0.0.1", "--port", String(ports.web), "--strictPort"], {

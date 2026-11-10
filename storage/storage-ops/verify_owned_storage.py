@@ -24,7 +24,7 @@ from verify_oc_sql_batch import BUSINESS_CHECKS
 from verify_oc_files_batch import CHECKS as FILE_CHECKS, CONTENT_CHECKS
 
 REPO = Path(__file__).resolve().parents[2]
-SOURCE_ROOTS = ("storage", "oc_app", "automation", "hands/control", "hands/task_sessions",
+SOURCE_ROOTS = ("storage", "oc_app",
                 "ops", "distribution", "tools/verification", "goal", "project", "workitem",
                 "substrate", "brain-mcp", "capability", "context", "runner")
 SOURCE_SUFFIXES = {".py", ".json", ".yaml", ".yml", ".toml", ".sh", ".ps1", ".md"}
@@ -108,8 +108,6 @@ def cases(tier="full"):
         add("TeamUsage", "-m", "oc_app.modules.team.adapters." + name, "--selftest")
     for name in ACCOUNT_CHECKS:
         add("Account/HTTP", "-m", "oc_app.tests." + name)
-    for name in ("check_runtime_center", "check_task_automation"):
-        add("upstream-integration", "-m", "oc_app.tests." + name)
     for name in ("selftest_recovery", "selftest_final_recovery_review", "selftest_openviking_recovery_dispatch", "selftest_host_cron",
                  "selftest_deploy_plan", "selftest_startup_catalog"):
         add("Ops", "ops/tests/" + name + ".py")
@@ -139,7 +137,7 @@ def isolated_environment(directory, guard):
                OC_STORAGE_ROOT=str(directory / "storage"), OC_PLATFORM_ROOT=str(directory / "platform"),
                PYTHONPATH=str(guard) + os.pathsep + str(REPO),
                PYTHONDONTWRITEBYTECODE="1", PYTHONUNBUFFERED="1", PYTHONUTF8="1",
-               PREFECT_SERVER_ANALYTICS_ENABLED="false", OC_TEST_STARTUP_TIMEOUT="90",
+               OC_TEST_STARTUP_TIMEOUT="90",
                GIT_CONFIG_NOSYSTEM="1", GIT_CONFIG_GLOBAL="/dev/null", GIT_TERMINAL_PROMPT="0",
                GIT_ALLOW_PROTOCOL="file", GIT_PAGER="cat")
     return env

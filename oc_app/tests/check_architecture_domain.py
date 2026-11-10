@@ -27,7 +27,9 @@ def check() -> None:
     assert "one-creator-business" in architecture_refs
     assert "one-creator-business/project" in architecture_refs
     assert "one-creator-business/work" in architecture_refs
-    assert "one-creator-business/automation" in architecture_refs
+    # OC runs no automation; Agent-side automations are recorded under schedule.
+    assert "one-creator-business/automation" not in architecture_refs
+    assert "one-creator-business/schedule" in architecture_refs
     assert "one-creator-business/legacy-work-compatibility" not in architecture_refs
     assert "one-creator-business/project" not in refs
     assert not architecture.index.is_bound

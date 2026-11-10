@@ -137,7 +137,6 @@ def main() -> int:
     for relative in tracked:
         path = REPO / relative
         if (not path.is_file() or not relative.startswith("hands/")
-                or relative.startswith("hands/task_sessions/")
                 or path.suffix != ".py" or "tests" in path.parts):
             continue
         for number, line in enumerate(path.read_text(encoding="utf-8").splitlines(), start=1):

@@ -18,7 +18,6 @@
 代码白名单中的 [OC recipe](../../storage/storage-ops/recovery.json) 与
 [OpenViking recipe](../../storage/providers/openviking/recovery.json)。没有扫描目录执行任意脚本、
 动态 plugin、第二份 service catalog 或 provider 私有 DB 接口。
-Omnigent 只公开引用其 owner wrapper，manual/partial（PG dump/artifacts 不等于完整恢复）；
 无完整合同的 provider 为 not-configured，不以全覆盖名义补内部耦合。
 
 ### 2026-10-31 增量：Kanboard Work owner
@@ -273,7 +272,7 @@ pinned hostkey 内容 SHA256（只 hash 公共 pin，不记录原文）；不记
 [host cron reconciler](../deploy/reconcile_host_cron.py) 新增 `--recovery-config`、
 `--recovery-run-id`、`--recovery-job`；仅对配置齐全且已有 published 回执的指定 run
 生成每日 **verify-only** 行，未配置不新增 recovery cron。指定 config/run 均由操作员受控更新；
-没有自动“最新备份”发现或无人值守停服。旧 recovery CLI cron 去重；同时存在旧 OC/Omnigent
+没有自动“最新备份”发现或无人值守停服。旧 recovery CLI cron 去重；同时存在旧 OC
 backup 行时拒绝并要求人工处理，不静默改 unrelated cron。原 Notebook 双向 sync cron 保持语义，
 它不是 backup，人工停写窗口必须同时冻结该同步任务。
 本次测试只调用文本 reconciler，未调用生产 crontab。status JSON 即最小 observe 接口，未改 doctor/deploy/generator。

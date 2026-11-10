@@ -20,10 +20,10 @@ def main():
                  for name in ('usage','gateway_usage','otel_usage','usage_sweep'))
     failed=[]
     with tempfile.TemporaryDirectory(prefix='oc-team-usage-batch-',dir='/tmp') as tmp:
-        env={k:v for k,v in os.environ.items() if not k.startswith(('OC_','HERMES_','PREFECT_'))}
+        env={k:v for k,v in os.environ.items() if not k.startswith(('OC_','HERMES_'))}
         env.update(HOME=tmp,OC_STORAGE_ROOT=tmp,OC_PLATFORM_ROOT=tmp+'/platform',
                    PYTHONPATH=str(REPO),PYTHONDONTWRITEBYTECODE='1',TMPDIR='/tmp',
-                   PREFECT_SERVER_ANALYTICS_ENABLED='false',OC_TEST_STARTUP_TIMEOUT='90')
+                   OC_TEST_STARTUP_TIMEOUT='90')
         for name,args in cases:
             result=subprocess.run([sys.executable,'-B',*args],cwd=REPO,env=env,
                 text=True,stdout=subprocess.PIPE,stderr=subprocess.STDOUT)

@@ -33,8 +33,6 @@ class VerificationTests(unittest.TestCase):
         for test in ("selftest_recovery", "selftest_final_recovery_review", "selftest_openviking_recovery_dispatch"):
             self.assertIn((f"ops/tests/{test}.py",), cases)
         self.assertEqual(cases[('ops/tests/ssh_loopback.py',)], ['Ops/SSH loopback'])
-        for name in ("check_runtime_center", "check_task_automation"):
-            self.assertIn("upstream-integration", cases[("-m", "oc_app.tests." + name)])
         self.assertFalse(any("_batch.py" in arg for case in cases for arg in case))
 
     def test_source_drift_added_removed_changed_and_reverted(self):

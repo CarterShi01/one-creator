@@ -499,17 +499,6 @@ def preflight(
     ]
     if stale:
         raise DeployError("stale generated runtime artifacts: " + ", ".join(stale))
-    if "omnigent" in plan.source_ids:
-        agent_bundles = subprocess.run(
-            [sys.executable, str(
-                Path(__file__).resolve().parents[2]
-                / "hands/providers/omnigent/materialize_agents.py"
-            ), "--check"],
-            cwd=ROOT, capture_output=True, text=True,
-        )
-        if agent_bundles.returncode != 0:
-            detail = (agent_bundles.stdout + agent_bundles.stderr).strip()
-            raise DeployError("stale Omnigent Agent bundles: " + detail)
     floating = _floating_images(plan)
     if floating:
         raise DeployError("floating production images: " + ", ".join(floating))

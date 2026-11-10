@@ -4,40 +4,18 @@ components:
     class: product-provider
     lifecycle_owner: storage/providers/openviking
     authority: Managed Project Resources and Task Context bodies
-    consumers: [oc-app-project, oc-app-work, oc-work-automation]
+    consumers: [oc-app-project, oc-app-work]
     state_custody: [storage://provider.openviking.home, storage://provider.openviking.coordination]
     current_paths: [storage/providers/openviking]
     target_paths: [storage/providers/openviking]
     migration_wave: W12
     status: migrated
 
-  - id: omnigent
-    class: product-provider
-    lifecycle_owner: hands/providers/omnigent
-    authority: Hands Host, Harness and Session live state
-    consumers: [hands-control, cockpit-workbench, task-sessions, work-automation]
-    state_custody: [storage://provider.omnigent.data, storage://provider.omnigent.postgres]
-    current_paths: [hands/providers/omnigent]
-    target_paths: [hands/providers/omnigent]
-    migration_wave: W2
-    status: migrated
-
-  - id: prefect
-    class: product-provider
-    lifecycle_owner: automation
-    authority: One-Task Flow Run, retry, pause and checkpoint state
-    consumers: [work-automation]
-    state_custody: [storage://prefect]
-    current_paths: [automation]
-    target_paths: [automation]
-    migration_wave: W5
-    status: migrated
-
   - id: agentgateway
     class: shared-substrate
     lifecycle_owner: substrate/tool-access/gateway
     authority: Cross-product tool route and egress policy
-    consumers: [interactive-hands, work-automation]
+    consumers: [interactive-hands, oc-app]
     state_custody: [config-as-code]
     current_paths: [substrate/tool_access/gateway]
     target_paths: [substrate/tool_access/gateway]
@@ -59,7 +37,7 @@ components:
     class: shared-substrate
     lifecycle_owner: substrate/tool-access/providers/playwright
     authority: Shared browser tool runtime
-    consumers: [interactive-hands, work-automation]
+    consumers: [interactive-hands, agentgateway]
     state_custody: [stateless-browser-runtime]
     current_paths: [substrate/tool_access/providers/playwright]
     target_paths: [substrate/tool_access/providers/playwright]
@@ -81,7 +59,7 @@ components:
     class: product-provider
     lifecycle_owner: substrate/inference/router
     authority: Cross-product inference routing and provider credential proxy
-    consumers: [interactive-hands, work-automation]
+    consumers: [interactive-hands]
     state_custody: [substrate/inference/router]
     current_paths: [substrate/inference/router]
     target_paths: [substrate/inference/router]
@@ -114,29 +92,18 @@ components:
     class: product-runtime
     lifecycle_owner: oc-app/runtime
     authority: OC business semantics, authorization and stable product facades
-    consumers: [human, interactive-hands, work-automation]
+    consumers: [human, interactive-hands]
     state_custody: [storage://oc.object-db]
     current_paths: [oc_app, distribution/package/oc_app]
     target_paths: [oc_app, distribution/package/oc_app]
     migration_wave: W9
     status: migrated
 
-  - id: work-automation
-    class: product-runtime
-    lifecycle_owner: automation
-    authority: Automatic Ready Task dispatch and Task/Flow/Session reference coordination
-    consumers: [oc-app-work, omnigent, prefect]
-    state_custody: [storage://prefect, storage://oc.object-db#automation_attempt_binding]
-    current_paths: [automation]
-    target_paths: [automation]
-    migration_wave: W5
-    status: migrated
-
   - id: machine-catalog
     class: shared-substrate
     lifecycle_owner: substrate/machines
     authority: Stable Machine identity, platform, trust zone and recovery declaration
-    consumers: [oc-app-infrastructure, hands-control, ops]
+    consumers: [oc-app-infrastructure, ops]
     state_custody: [git-as-code]
     current_paths: [substrate/machines]
     target_paths: [substrate/machines]
@@ -147,7 +114,7 @@ components:
     class: shared-substrate
     lifecycle_owner: substrate/observability/telemetry-ingest
     authority: Cross-product telemetry ingestion
-    consumers: [oc-app, interactive-hands, work-automation]
+    consumers: [oc-app, interactive-hands]
     state_custody: [ephemeral-telemetry-buffer]
     current_paths: [substrate/observability/telemetry_ingest]
     target_paths: [substrate/observability/telemetry_ingest]
@@ -169,7 +136,7 @@ components:
     class: product-provider
     lifecycle_owner: hands/remote-access/bridges
     authority: Hands-specific remote service bridges
-    consumers: [interactive-hands, work-automation]
+    consumers: [interactive-hands]
     state_custody: [stateless-environment-wiring]
     current_paths: [hands/remote_access/bridges]
     target_paths: [hands/remote_access/bridges]

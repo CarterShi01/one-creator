@@ -6,13 +6,18 @@ import ast
 import re
 import subprocess
 from pathlib import Path
-import sys
 
 import yaml
 
 
 REPO = Path(__file__).resolve().parents[2]
-RETIRED_SERVICES = {"oc-private-edge", "oc-account-api", "oc-cockpit-backend", "oc-runner-relay"}
+RETIRED_SERVICES = {
+    "oc-private-edge", "oc-account-api", "oc-cockpit-backend", "oc-runner-relay",
+    "omnigent-postgres", "omnigent-server", "oc-prefect", "oc-prefect-postgres", "oc-work-automation",
+}
+RETIRED_ENV_PREFIXES = ("OC_HANDS_PROVIDER=", "OC_OMNIGENT_", "OC_RUNTIME_PUBLIC_URL=",
+                        "OC_WEB_WORKBENCH_ORIGIN=", "PREFECT_", "OC_AUTOMATION_")
+RETIRED_PACKAGES = ("automation/", "hands/control/", "hands/task_sessions/", "hands/providers/")
 RETIRED_VARS = re.compile(r"\b(?:OC_APP_MCP_URL|OC_DISTRIBUTION_URL|OC_COCKPIT_BACKEND_URL)\b")
 RETIRED_PORTS = re.compile(r"(?<!\d)(?:8940|8941|8948|8949|8950|8970)(?!\d)")
 TEXT_SUFFIXES = {".py", ".ts", ".js", ".mjs", ".sh", ".yaml", ".yml", ".json"}
@@ -66,32 +71,24 @@ def main() -> int:
         if len(ports) != 1 or "8932:8932" not in ports[0]:
             failures.append(f"oc-app must publish the sole facade on 8932: {ports}")
         volumes = {str(value) for value in services["oc-app"].get("volumes") or []}
-        source_packages = {"automation", "distribution", "hands", "storage", "substrate"}
+        source_packages = {"distribution", "hands", "storage", "substrate"}
         missing_mounts = sorted(
             f"./{name}:/one-creator/{name}:ro" for name in source_packages
             if f"./{name}:/one-creator/{name}:ro" not in volumes
         )
         if missing_mounts:
             failures.append(f"oc-app imported source packages are not mounted read-only: {missing_mounts}")
-        environment = {str(value) for value in services["oc-app"].get("environment") or []}
-        for required in {
-            "OC_HANDS_PROVIDER=omnigent",
-            "OC_OMNIGENT_INTERNAL_URL=http://omnigent-server:8000",
-        }:
-            if required not in environment:
-                failures.append(f"oc-app Omnigent provider configuration is missing: {required}")
-        if "omnigent-server" not in (services["oc-app"].get("depends_on") or {}):
-            failures.append("oc-app does not wait for the Omnigent provider")
-    for name in ("oc-prefect",):
-        if services.get(name, {}).get("ports"):
-            failures.append(f"{name} publishes a host port")
+        environment = [str(value) for value in services["oc-app"].get("environment") or []]
+        retired_environment = sorted(
+            value.split("=", 1)[0] for value in environment if value.startswith(RETIRED_ENV_PREFIXES)
+        )
+        if retired_environment:
+            failures.append(f"oc-app declares retired runtime configuration: {retired_environment}")
+        retired_dependencies = sorted(RETIRED_SERVICES.intersection(services["oc-app"].get("depends_on") or {}))
+        if retired_dependencies:
+            failures.append(f"oc-app waits for retired services: {retired_dependencies}")
     if "oc-runner-hermes" in services:
         failures.append("retired OC Runner service remains declared")
-    for name in ("omnigent-postgres", "omnigent-server"):
-        if name not in services:
-            failures.append(f"required Omnigent core service is missing: {name}")
-        elif services[name].get("profiles"):
-            failures.append(f"required Omnigent core service cannot be profile-optional: {name}")
 
     operational = [
         REPO / name for name in ("README.md", ".env.example", "docker-compose.yml", "cockpit",
@@ -115,83 +112,20 @@ def main() -> int:
 
     if (REPO / "hands" / "runner").exists():
         failures.append("retired in-house Runner package remains")
-    for required in (REPO / "automation" / "prefect_flows.py",
-                     REPO / "hands" / "task_sessions" / "application.py"):
-        if not required.is_file():
-            failures.append(f"Task automation seam missing: {required.relative_to(REPO)}")
+    retired_sources = sorted({prefix for prefix in RETIRED_PACKAGES
+                              for path in files
+                              if path.startswith(prefix) and (REPO / path).exists()})
+    if retired_sources:
+        failures.append(f"retired Agent runtime packages remain tracked: {retired_sources}")
     if not (REPO / "oc_app" / "http_api" / "distribution.py").is_file():
         failures.append("OC App Distribution bootstrap facade missing")
-    image_recipe = (REPO / "distribution/package/oc_app/Dockerfile").read_text(
-        encoding="utf-8"
-    )
-    if "COPY vendor/omnigent/omnigent /one-creator/vendor/omnigent/omnigent" not in image_recipe:
-        failures.append("oc-app image lacks the official Omnigent auth refresh package")
-    oc_app_runtime = (REPO / "oc_app/runtime/compose.yaml").read_text(encoding="utf-8")
-    if "PYTHONPATH=/one-creator:/one-creator/vendor/omnigent:/opt/contexture" not in oc_app_runtime:
-        failures.append("oc-app runtime cannot import the packaged Omnigent auth implementation")
-    materializer = subprocess.run(
-        [sys.executable, str(
-            REPO / "hands/providers/omnigent/materialize_agents.py"
-        ), "--check"],
-        cwd=REPO, capture_output=True, text=True,
-    )
-    if materializer.returncode != 0:
-        failures.append("Omnigent Agent materialization is stale: " + (
-            materializer.stdout + materializer.stderr
-        ).strip())
-    generated_agents = sorted(
-        (REPO / ".gen/omnigent/agents").glob("*/config.yaml")
-    )
-    for config_path in generated_agents:
-        agent_config = yaml.safe_load(config_path.read_text(encoding="utf-8"))
-        bundle = config_path.parent.name
-        instructions = config_path.parent / str(agent_config.get("instructions") or "")
-        if not instructions.is_file():
-            failures.append(f"materialized Omnigent Agent {bundle} lacks instructions")
-        oc_agent_mcp = ((agent_config.get("tools") or {}).get("oc-app") or {})
-        if (oc_agent_mcp.get("type") != "mcp"
-                or oc_agent_mcp.get("url") != "${OC_AGENT_MCP_URL}"):
-            failures.append(f"materialized Omnigent Agent {bundle} lacks the OC MCP connection")
-        authorization = (oc_agent_mcp.get("headers") or {}).get("Authorization")
-        if authorization != "Bearer ${OC_AGENT_MCP_TOKEN}":
-            failures.append(
-                f"materialized Omnigent Agent {bundle} lacks its injected Hand credential"
-            )
-        sandbox = ((agent_config.get("os_env") or {}).get("sandbox") or {})
-        read_paths = {str(path) for path in sandbox.get("read_paths") or ()}
-        write_paths = {str(path) for path in sandbox.get("write_paths") or ()}
-        if read_paths & write_paths:
-            failures.append(
-                f"materialized Omnigent Agent {bundle} overlays writable paths as read-only"
-            )
-    omnigent_runtime = (
-        REPO / "hands/providers/omnigent/compose.yaml"
-    ).read_text(encoding="utf-8")
-    for variable in ("OC_AGENT_MCP_URL=", "OC_AGENT_MCP_TOKEN="):
-        if variable not in omnigent_runtime:
-            failures.append(f"Omnigent runtime does not inject {variable.rstrip('=')}")
-    automation_runtime = yaml.safe_load((
-        REPO / "automation/runtime/compose.yaml"
-    ).read_text(encoding="utf-8"))
-    automation_services = automation_runtime.get("services") or {}
-    prefect_server = automation_services.get("oc-prefect") or {}
-    prefect_environment = "\n".join(prefect_server.get("environment") or ())
-    if "PREFECT_API_DATABASE_CONNECTION_URL=postgresql+asyncpg://" not in prefect_environment:
-        failures.append("Prefect Server still uses the SQLite development database")
-    if "oc-prefect-postgres" not in automation_services:
-        failures.append("Task automation lacks its Prefect PostgreSQL service")
-    operations_runbook = (
-        REPO / "docs/runbooks/omnigent-pi-hy3-operations.md"
-    ).read_text(encoding="utf-8")
-    if "OMNIGENT_RUNNER_ENV_PASSTHROUGH=OC_AGENT_MCP_URL,OC_AGENT_MCP_TOKEN" not in operations_runbook:
-        failures.append("registered Agent runbook omits the Host-to-Runner MCP credential seam")
 
     if failures:
         print("Final architecture readiness failed:")
         for failure in failures:
             print(f"- {failure}")
         return 1
-    print("Final architecture readiness: single facade and Task/Prefect/Omnigent chain pass")
+    print("Final architecture readiness: single facade passes")
     return 0
 
 

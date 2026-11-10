@@ -34,7 +34,9 @@ def main() -> None:
     migrations = registered_schemas()
     boundary = next(i for i, migration in enumerate(migrations)
                     if migration.migration_id == "message.v2")
-    assert boundary == len(migrations) - 1, "message.v2 must stay appended last"
+    # Later migrations may follow; none of them may touch the Message tables.
+    assert all(not migration.migration_id.startswith("message.")
+               for migration in migrations[boundary + 1:]), "message.v2 must be the last Message migration"
     with TemporaryDirectory(prefix="oc-message-notebook-") as directory:
         path = Path(directory) / "object.db"
         old = StorageRuntime(path=path, migrations=migrations[:boundary])
@@ -50,7 +52,7 @@ def main() -> None:
                     "INSERT INTO message VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)", rows,
                 )
         new = StorageRuntime(path=path, migrations=migrations)
-        assert new.upgrade()["registered"] == 1
+        assert new.upgrade()["registered"] == len(migrations) - boundary
         repository = ObjectDbMessageRepository(factory=new.relational)
         withdrawn = repository.get("msg_" + "1" * 24)
         assert withdrawn["state"] == "withdrawn", withdrawn

@@ -153,10 +153,6 @@ class ReviewTests(unittest.TestCase):
             ('oc_app.hosts.cli.team_suggestions', 'main', ([],)),
             ('oc_app.hosts.workers.team_usage', 'main', ([],)),
             ('oc_app.hosts.workers.team_otel', 'main', ([],)),
-            ('automation.prefect_flows', 'main', (['dispatch'],)),
-            ('automation.prefect_flows', 'execute_task', ('test', '1', '1', 'test')),
-            ('automation.prefect_flows', 'dispatch_ready', ()),
-            ('automation.prefect_flows', 'reconcile_human_waits', ()),
         )
         for module_name, name, args in entries:
             module = importlib.import_module(module_name)

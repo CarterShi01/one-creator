@@ -65,8 +65,8 @@ export function validateInventory(coverage = load("coverage"), migration = load(
       assert(item.coverage_change.note, `${item.id}: semantic coverage change must be explicit`);
     }
   }
-  // Generic approval, work and remote-control journeys are not native UI debt.
-  for (const id of ["J03", "J04", "J06", "J07", "J11", "J12", "J14"]) assert(active.has(id), `${id}: generic Journey removed`);
+  // Generic approval and work journeys are not native UI debt.
+  for (const id of ["J03", "J06", "J07", "J14"]) assert(active.has(id), `${id}: generic Journey removed`);
   const runnableCases = coverage.journeys.flatMap((item) => item.cases).length;
   const retiredCases = [...retired.values()].flatMap((item) => item.cases).length;
   return {

@@ -43,10 +43,6 @@ REPOSITORIES = (
     ("oc_app.modules.work.adapters", "ObjectDbPlanReceiptRepository", "get_commit", ("test", "digest")),
     ("oc_app.modules.information.adapters", "ObjectDbInformationRepository", "counts", ()),
     ("oc_app.modules.message.adapters", "ObjectDbMessageRepository", "get", ("missing",)),
-    ("hands.control.adapters", "ObjectDbHandsRepository", "host_links", ("owner",)),
-    ("hands.task_sessions.repository", "TaskSessionRepository", "get", ("missing",)),
-    ("automation.repository", "AutomationAttemptRepository", "get", ("missing",)),
-    ("automation.control.repository", "AutomationControlRepository", "runners", ()),
 )
 
 
@@ -350,7 +346,7 @@ class TransactionTests(unittest.TestCase):
             self.assertEqual(catalog.location("oc.object-db").path, runtime.relational.path)
 
     def test_all_owner_repositories_borrow_without_open_commit_or_close(self):
-        self.assertEqual(len(REPOSITORIES), 14)
+        self.assertEqual(len(REPOSITORIES), 10)
         with self.factory.uow() as unit:
             connection = unit.connection
             with patch.object(self.factory, "connect", side_effect=AssertionError("participant opened connection")), \
@@ -370,7 +366,7 @@ class TransactionTests(unittest.TestCase):
                         self.assertTrue(connection.in_transaction)
             unit.commit()
         with self.factory.read() as conn:
-            self.assertEqual(conn.execute("SELECT count(*) FROM oc_inbox").fetchone()[0], 14)
+            self.assertEqual(conn.execute("SELECT count(*) FROM oc_inbox").fetchone()[0], len(REPOSITORIES))
         for module, name, _, _ in REPOSITORIES:
             cls = getattr(importlib.import_module(module), name)
             with self.assertRaises(ValueError):
@@ -384,29 +380,20 @@ class TransactionTests(unittest.TestCase):
     def test_cold_assembly_and_root_isolation(self):
         from oc_app.bootstrap.services import ApplicationServices
         from oc_app.bootstrap.background_workers import build_information_delivery_worker
-        from automation.runtime import build_automation_application
         other_root = Path(self.temp.name) / "other"
-        # The automation worker reads Team from the served managed graph; the
-        # source is configured but never contacted during cold assembly.
-        with patch.dict(os.environ, {"OC_STORAGE_ROOT": str(other_root),
-                                     "OC_AUTOMATION_TEAM_URL": "http://127.0.0.1:1",
-                                     "OC_AUTOMATION_TEAM_TOKEN": "cold-assembly"}), \
+        with patch.dict(os.environ, {"OC_STORAGE_ROOT": str(other_root)}), \
                 patch("sqlite3.connect", side_effect=AssertionError("cold DB")), \
                 patch("socket.socket", side_effect=AssertionError("cold network")):
             services = ApplicationServices(storage_catalog=self.catalog, sql_runtime=self.runtime)
             worker = build_information_delivery_worker(worker_id="test", batch_size=1,
                                                        storage_catalog=self.catalog, sql_runtime=self.runtime)
-            from storage.providers.openviking import OpenVikingStore
-            automation = build_automation_application(storage_catalog=self.catalog, sql_runtime=self.runtime,
-                                                      content_store=OpenVikingStore())
             self.assertIs(worker.store._factory, self.factory)
-            self.assertIs(automation.repository.factory, self.factory)
             repositories = [value for value in vars(services).values() if hasattr(value, "factory")]
             repositories += [services.work_api.plan_receipts, services.audit_api.repository,
                              services.information_api.repository]
             # Existing repositories plus Account, Notifications, Authorization,
-            # and the Resident report ledger.
-            self.assertEqual(len(repositories), 18)
+            # Work leases and the Resident report ledger.
+            self.assertEqual(len(repositories), 15)
             self.assertTrue(all(repo.factory is self.factory for repo in repositories))
             self.assertIs(services._storage_catalog, self.catalog)
             with self.assertRaises(ValueError):
@@ -440,9 +427,9 @@ class TransactionTests(unittest.TestCase):
             current.check()
         # Includes Team consolidation, Account recovery/identity/passwordless,
         # Notifications, Message, Assistant bindings, Authorization, Project
-        # Tree, Resident reports, Reconciliation state, Work Tasks, and the
-        # Notebook Message retirement.
-        self.assertEqual(current.upgrade()["registered"], 19)
+        # Tree, Resident reports, Reconciliation state, Work Tasks, the
+        # Notebook Message retirement and Work leases.
+        self.assertEqual(current.upgrade()["registered"], 20)
         with current.relational.read() as conn:
             upgraded = dict(conn.execute('SELECT migration_id,checksum FROM oc_storage_migration'))
             self.assertEqual({key:upgraded[key] for key in checksums}, checksums)

@@ -704,8 +704,7 @@ class ManagedTeamAuthorityTests(unittest.IsolatedAsyncioTestCase):
             self.assertEqual((status, view["state"], view["committed_revision"]), (200, "active", "1"))
             status, roster = await get("/v1/team/roster")
             self.assertEqual(status, 200, roster)
-            from oc_app.modules.team.adapters.remote_catalog import profile_from_row
-            self.assertTrue(all(profile_from_row(role).graph_version for role in roster["roles"]))
+            self.assertTrue(all(role["graph_version"]["generation_uuid"] for role in roster["roles"]))
             names = {role["name"] for role in roster["roles"]}
             self.assertIn("dev", names)
             self.assertNotIn("reviewer-bot", names)

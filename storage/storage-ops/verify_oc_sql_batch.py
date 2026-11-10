@@ -14,8 +14,7 @@ import tempfile
 
 REPO = Path(__file__).resolve().parents[2]
 BUSINESS_CHECKS = (
-    "check_information", "check_platform_boundaries", "check_task_join_persistence",
-    "check_automation_control", "check_binding_migration", "check_workspace_runner_migration",
+    "check_information", "check_platform_boundaries",
     "check_project_domain", "check_project_repository", "check_project_resources",
     "check_project_use_case", "check_project_workspace", "check_project_intent_domain",
     "check_project_intent_repository", "check_project_intent_use_cases",
@@ -26,9 +25,8 @@ BUSINESS_CHECKS = (
     "check_message_notebook_retirement",
     "check_work_planning", "check_audit_domain", "check_account_domain", "check_account_recovery",
     "check_information_delivery", "check_runtime", "check_architecture_auth",
-    "check_request_principal", "check_task_automation", "check_automation_messages",
+    "check_request_principal",
     "check_message_producers",
-    "check_dispatch_policy",
 )
 
 

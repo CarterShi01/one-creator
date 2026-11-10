@@ -384,11 +384,11 @@ async def check_desktop_login() -> None:
 
 async def check_server_info_and_role_map() -> None:
     facts = server_info({"OC_OFFICIAL_HOME_ORIGIN": OFFICIAL + "/", "OC_PRIVATE_PUBLIC_ORIGIN": PUBLIC,
-                         "CONTEXTOCTOPUS_RELEASE_VERSION": "0.5.0", "OC_OMNIGENT_WORKBENCH_URL": "https://wb.example",
-                         "OC_OIDC_PROVIDER_ENABLED": "1"})
+                         "CONTEXTOCTOPUS_RELEASE_VERSION": "0.5.0",
+                         # An older deployment may still set the retired Workbench address.
+                         "OC_OMNIGENT_WORKBENCH_URL": "https://wb.example"})
     assert facts == {"schema": "oc.server-info/1", "product_version": "0.5.0", "api_contract": 1,
-                     "official_origin": OFFICIAL, "public_origin": PUBLIC,
-                     "workbench": {"url": "https://wb.example", "sso_enabled": True}}
+                     "official_origin": OFFICIAL, "public_origin": PUBLIC}
     verifier = Verifier()
     verifier.tokens["oc1.cookie"] = Principal(subject="alice", claims={"credential_kind": "account_session"})
     app = ServerInfoHttpApplication(auth_with(verifier))

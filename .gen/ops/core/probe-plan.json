@@ -3,38 +3,6 @@
   "environment": "core",
   "probes": [
     {
-      "unit_ref": "deployed-unit://core/omnigent-postgres",
-      "kind": "compose-health",
-      "service": "omnigent-postgres",
-      "profiles": []
-    },
-    {
-      "unit_ref": "deployed-unit://core/omnigent-server",
-      "kind": "compose-health",
-      "service": "omnigent-server",
-      "profiles": []
-    },
-    {
-      "unit_ref": "deployed-unit://core/oc-prefect",
-      "kind": "compose-health",
-      "service": "oc-prefect",
-      "profiles": []
-    },
-    {
-      "unit_ref": "deployed-unit://core/oc-prefect-postgres",
-      "kind": "compose-health",
-      "service": "oc-prefect-postgres",
-      "profiles": []
-    },
-    {
-      "unit_ref": "deployed-unit://core/oc-work-automation",
-      "kind": "compose-health",
-      "service": "oc-work-automation",
-      "profiles": [
-        "work-v1"
-      ]
-    },
-    {
       "unit_ref": "deployed-unit://core/cli-proxy-api",
       "kind": "container-running",
       "service": "cli-proxy-api",

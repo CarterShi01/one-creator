@@ -15,7 +15,7 @@ class DeploySeparationTests(unittest.TestCase):
         plan = build_plan("core", [])
         self.assertEqual([p.id for p in plan.projects],
                          ["one-creator", "agentgateway", "windows-bridges", "openviking"])
-        self.assertEqual(set(plan.source_ids), {"omnigent", "contexture"})
+        self.assertEqual(set(plan.source_ids), {"contexture"})
         self.assertEqual(plan.post_apply, ("host-cron",))
         self.assertFalse(any("HERMES" in key or "CRON_MODEL" in key for key in plan.required_env))
         self.assertFalse(plan.managed_build_bases)
@@ -44,7 +44,7 @@ class DeploySeparationTests(unittest.TestCase):
         self.assertNotIn("hermes-agent", services)
         self.assertNotIn("cron-hermes", services)
         self.assertIn("cli-proxy-api", services)
-        self.assertIn("omnigent-server", services)
+        self.assertFalse({"omnigent-server", "prefect-server", "work-automation"} & set(services))
         self.assertFalse(any("hermes" in name or name == "n8n" for name in services))
         import json
         plan = next(json.loads(content) for path, content in artifacts.items() if path.endswith("deployment-plan.json"))

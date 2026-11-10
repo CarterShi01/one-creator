@@ -43,8 +43,6 @@ ROOT_TITLES_ZH = (
     "审计", "OC 命令",
 )
 FIXTURE = Path(__file__).with_name("fixtures") / "routing_cases.v1.json"
-REPO = Path(__file__).resolve().parents[2]
-HAND_INSTRUCTIONS = REPO / "hands/providers/omnigent/instructions/OC-HAND-BASE.md"
 
 
 def _fixture() -> list[dict]:
@@ -57,16 +55,6 @@ def _fixture() -> list[dict]:
 
 
 async def check() -> None:
-    hand_instructions = HAND_INSTRUCTIONS.read_text(encoding="utf-8")
-    for phrase in (
-        "Enter OC only when the current user explicitly asks",
-        "Do not infer activation from generic words such as",
-        "`contexture_inspect` before opening one",
-        "If a write target remains ambiguous after inspection",
-        "before invoking it.",
-    ):
-        assert phrase in hand_instructions
-
     with tempfile.TemporaryDirectory(prefix="oc-routing-surface-") as directory:
         previous = os.environ.get("OC_STORAGE_ROOT")
         os.environ["OC_STORAGE_ROOT"] = directory

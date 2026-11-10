@@ -1,38 +1,8 @@
 {
   "schema": "oc.operations-projection/2",
   "environment": "core",
-  "source_digest": "sha256:65ececca55a10c489521e7a35fe41f64fbd1a64cc3c4ee47d3fa8ce6a3bc4d64",
+  "source_digest": "sha256:ff5d0591843ccae6c85bfeea5cf058b69d6ae52d96b3d02ad6fff2048eb804b7",
   "units": [
-    {
-      "ref": "deployed-unit://core/omnigent-postgres",
-      "unit_id": "hands/providers/omnigent/server",
-      "service": "omnigent-postgres",
-      "machine_ref": "machine://core-host"
-    },
-    {
-      "ref": "deployed-unit://core/omnigent-server",
-      "unit_id": "hands/providers/omnigent/server",
-      "service": "omnigent-server",
-      "machine_ref": "machine://core-host"
-    },
-    {
-      "ref": "deployed-unit://core/oc-prefect",
-      "unit_id": "automation/work",
-      "service": "oc-prefect",
-      "machine_ref": "machine://core-host"
-    },
-    {
-      "ref": "deployed-unit://core/oc-prefect-postgres",
-      "unit_id": "automation/work",
-      "service": "oc-prefect-postgres",
-      "machine_ref": "machine://core-host"
-    },
-    {
-      "ref": "deployed-unit://core/oc-work-automation",
-      "unit_id": "automation/work",
-      "service": "oc-work-automation",
-      "machine_ref": "machine://core-host"
-    },
     {
       "ref": "deployed-unit://core/cli-proxy-api",
       "unit_id": "substrate/inference/router",

@@ -844,26 +844,20 @@ class DeclarationTests(unittest.TestCase):
         self.assertIn("127.0.0.1", service["ports"][0])
         self.assertTrue(all(v["bind"]["create_host_path"] is False for v in service["volumes"]))
 
-    def test_app_and_automation_share_explicit_remote_configuration(self):
+    def test_app_requires_explicit_remote_configuration(self):
         repo = Path(__file__).resolve().parents[3]
-        configurations = []
-        for path, service in (("oc_app/runtime/compose.yaml", "oc-app"),
-                              ("automation/runtime/compose.yaml", "oc-work-automation")):
-            compose = yaml.safe_load((repo / path).read_text())
-            env = dict(item.split("=", 1) for item in compose["services"][service]["environment"])
-            self.assertEqual(env["OC_CONTENT_PROVIDER"], "openviking")
-            for key in ("OC_OPENVIKING_URL", "OC_OPENVIKING_API_KEY", "OC_OPENVIKING_ROOT_URI"):
-                self.assertTrue(env[key].startswith("${" + key + ":?"))
-            configurations.append({key: value for key, value in env.items()
-                                   if key.startswith("OC_OPENVIKING_")})
-        self.assertEqual(*configurations)
+        compose = yaml.safe_load((repo / "oc_app/runtime/compose.yaml").read_text())
+        env = dict(item.split("=", 1) for item in compose["services"]["oc-app"]["environment"])
+        self.assertEqual(env["OC_CONTENT_PROVIDER"], "openviking")
+        for key in ("OC_OPENVIKING_URL", "OC_OPENVIKING_API_KEY", "OC_OPENVIKING_ROOT_URI"):
+            self.assertTrue(env[key].startswith("${" + key + ":?"))
 
     def test_legacy_stores_are_recovery_only_remote_bodies_not_git_backup(self):
         from storage.api import StorageCatalog
         from .operations import SOURCE_IDS
         repo = Path(__file__).resolve().parents[3]
         layout = yaml.safe_load((repo / "storage/core/layout.yaml").read_text())
-        self.assertEqual(len(layout["stores"]), 34)
+        self.assertEqual(len(layout["stores"]), 28)
         catalog = StorageCatalog(storage_root=Path("/nonexistent-oc-declaration-test"))
         expected = {"desk.files": "durable/git/desk", "memory.global": "durable/git/global/memory",
                     "project.memory": "durable/git/projects/{project}/memory",

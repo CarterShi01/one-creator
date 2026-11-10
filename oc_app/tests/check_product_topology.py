@@ -22,9 +22,8 @@ def check() -> None:
     owner = yaml.safe_load((ROOT / "oc_app/runtime/compose.yaml").read_text())["services"]
     assert services["oc-app"] == owner["oc-app"]
     assert "hermes" not in json.dumps(owner).lower()
-    assert set(services["oc-app"]["depends_on"]) == {
-        "omnigent-server", "oc-prefect",
-    }
+    # OC App starts on its own: no Agent runtime or automation engine precedes it.
+    assert "depends_on" not in services["oc-app"]
     assert "OC_GATEWAY_URL=http://oc-agentgateway:3000" in owner["oc-app"]["environment"]
     assert "OC_RESIDENT_REPORTED_PROVIDERS_JSON=${OC_RESIDENT_REPORTED_PROVIDERS_JSON:-[]}" in owner["oc-app"]["environment"]
     gateway = yaml.safe_load((ROOT / "substrate/tool_access/gateway/docker-compose.agentgateway.yml").read_text())
@@ -35,7 +34,7 @@ def check() -> None:
 
     selection = yaml.safe_load((ROOT / "ops/environments/core.yaml").read_text())
     deployment = selection["deployment"]
-    assert set(deployment["core_project"]["source_ids"]) == {"omnigent", "contexture"}
+    assert set(deployment["core_project"]["source_ids"]) == {"contexture"}
     assert "hermes" not in json.dumps(deployment["required_projects"]).lower()
     assert deployment["post_apply"] == ["host-cron"]
 

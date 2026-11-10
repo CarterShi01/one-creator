@@ -105,7 +105,7 @@ if (command === "start") {
         continue;
       }
       // Only adapters explicitly implemented below may ever be invoked by cleanup.
-      if (!new Set(["task", "runtime-session"]).has(item.kind)) {
+      if (item.kind !== "task") {
         throw new Error(`run ${id} registered unsupported resource kind ${item.kind}`);
       }
       receipt.created_resources.push(item);

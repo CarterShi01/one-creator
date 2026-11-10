@@ -64,7 +64,7 @@ def source_reference(value):
     """Validate source links only, never import business modules or read data."""
     require(isinstance(value, str) and ":" not in value)
     relative = normalize_relative_path(value)
-    require(relative.split("/")[0] in {"storage", "oc_app", "automation", "hands", "ops"})
+    require(relative.split("/")[0] in {"storage", "oc_app", "hands", "ops"})
     require("providers" not in relative.split("/") or relative in PROVIDER_SOURCE_REFS)
     require(Path(relative).suffix in {".py", ".sh", ".yaml"} or relative in {
         "storage/storage-ops/recovery.json",

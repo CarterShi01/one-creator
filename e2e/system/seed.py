@@ -32,9 +32,6 @@ from oc_app.modules.project_intent.adapters import ObjectDbProjectIntentReposito
 from oc_app.modules.project_intent.domain import IntentNode, make_ref
 from oc_app.modules.team.adapters.filesystem import JsonDraftRepository
 from oc_app.modules.work.adapters import ObjectDbWorkStore
-from automation.control import AutomationControlRepository, AutomationRunner
-from hands.control.adapters import ObjectDbHandsRepository
-from hands.control.domain import RuntimeHostLink
 
 
 FIXTURE_USER = "e2e-owner"
@@ -77,9 +74,7 @@ def seed(root: Path) -> None:
     if result.get("ok") is not True:
         raise RuntimeError("could not seed isolated owner")
 
-    # A Machine is visible in the owner-scoped onboarding surface only when
-    # Account has live enrollment evidence for it. The Host link below remains
-    # Provider truth; this client credential is the separate admission truth.
+    # Account holds live enrollment evidence for the fixture Machine.
     machine_ref = "machine://core-host"
     account_store.adapter(credentials).issue(
         client_credential_label(machine_ref), owner=FIXTURE_USER,
@@ -170,11 +165,7 @@ def seed(root: Path) -> None:
         title="系统 E2E 项目记忆",
     )
 
-    # Runtime configuration begins with facts that are normally produced by
-    # `oc agent` plus the required Project Binding. Runner is an internal
-    # resolution fact: Agent Center intentionally has no naked Runner creation
-    # UI. The browser discovers the Agent/location, then only chooses it for the
-    # Project and enables the automation policy.
+    # The Project Binding an enrolled client normally reports for its workspace.
     workspace = "/workspaces/system-e2e"
     root_fingerprint = hashlib.sha256(workspace.encode("utf-8")).hexdigest()
     workspace_repository = ObjectDbProjectWorkspaceRepository(factory=runtime.relational)
@@ -202,32 +193,6 @@ def seed(root: Path) -> None:
             revision=1, created_by=f"principal://{FIXTURE_USER}",
             updated_by=f"principal://{FIXTURE_USER}",
             created_at=timestamp, updated_at=timestamp,
-        ),
-        expected_revision=None,
-    )
-    ObjectDbHandsRepository(factory=runtime.relational).put_host_link(
-        RuntimeHostLink(
-            owner_ref=f"principal://{FIXTURE_USER}",
-            provider_host_ref="system-e2e-host",
-            machine_ref=machine_ref,
-            paired_by="system-e2e-fixture",
-            created_at=timestamp,
-        )
-    )
-    AutomationControlRepository(factory=runtime.relational).put_runner(
-        AutomationRunner(
-            runner_ref="system-e2e-pi",
-            name="System E2E Pi",
-            machine_ref=machine_ref,
-            hand="pi",
-            agent_ref="agent://system-e2e-pi",
-            status="enabled",
-            max_concurrency=1,
-            revision=1,
-            created_by="provider://omnigent",
-            updated_by="provider://omnigent",
-            created_at=timestamp,
-            updated_at=timestamp,
         ),
         expected_revision=None,
     )

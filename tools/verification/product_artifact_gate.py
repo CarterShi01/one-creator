@@ -206,7 +206,7 @@ def check_contract(root: Path) -> dict:
             raise ProductBoundaryError("the bundle builder bypasses source selection")
     if "shutil.copytree(REPO" in builder or "copytree(REPO" in builder:
         raise ProductBoundaryError("the bundle builder copies unselected sources")
-    for lock in ("core.lock", "omnigent.lock", "python.json", "edge.json"):
+    for lock in ("core.lock", "python.json", "edge.json"):
         if not (root / "deployment/native/locks" / lock).is_file():
             raise ProductBoundaryError(f"missing dependency pin: {lock}")
     if "--require-hashes" not in builder:

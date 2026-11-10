@@ -8,7 +8,7 @@
 
 用户明确要求删除迁移后的旧代码，覆盖 9/17 保留本地正文模式的结论。
 [OpenViking 正文 provider](providers/openviking/README.md) 是唯一正文运行实现和 core required project；
-真实服务/automation 拒绝 `local`，缺完整配置报错，未激活或不可达失败关闭，无 fallback 或双写。
+真实服务拒绝 `local`，缺完整配置报错，未激活或不可达失败关闭，无 fallback 或双写。
 `ApplicationServices` 未注入 content 仅构造 `OpenVikingStore(config=None)` 冷句柄，
 compile/inspect 不初始化 I/O，首次正文操作 not-ready。HTTP/MCP 仍共用同一应用图。
 不改写 9/11、9/17 历史验收；旧实际数据未删除，生产未迁移、未部署。
@@ -82,7 +82,7 @@ B0/B1/B2/C1/C2 local-tested；generator/check、registry32与SQL旧基线兼容�
   生产由 [bootstrap](../oc_app/bootstrap/storage.py) 显式解析一次并注册 owner schema；15 个原 SQL Repo 共用机制。
 - SQL 要求 **Python >=3.12 + SQLite setconfig/getconfig/NO_CKPT_ON_CLOSE**；不支持时打开 DB 前拒绝。
   主包声明同步为 >=3.12，添加实际使用的 jsonschema；不改变 vendored Contexture 的 >=3.11 支持范围。
-  OC 与 Automation 的 3.12 镜像声明不是实测镜像证据，生产必须核验其 SQLite 编译能力。
+  OC 的 3.12 镜像声明不是实测镜像证据，生产必须核验其 SQLite 编译能力。
 - 当前 22 migrations / 52 owner 表 + 独立 migration ledger；原 migration SQL/checksum 未重写，Account recovery 与 Notifications 的追加定义保留。
   旧无 ledger 数据库仅识别初始连续 baseline 前缀，后加 baseline-capable owner 执行实际 DDL；恢复清单已完整登记52表。
   Account/Schedule/Team/Usage 逐 owner 表单主，schema init/upgrade 不隐式导入或激活。
@@ -152,9 +152,8 @@ v2 的既有 store id 和物理 path 保持不变；新增 Provider 以独立 st
 - `Location` 是一次调用内的类型化地址，领域 ref 不保存绝对路径；
 - recovery export 的 `normal_read=forbidden`，普通运行目的无法解析；
 - Core 只解析 layout 明确声明的 Provider store；外部 Agent Home 由对应软件包拥有，不通过 Core Catalog 寻址；
-- Omnigent 的 PostgreSQL、artifact 与 immutable AgentSpec revision 分属
-  `provider.omnigent.postgres`、`provider.omnigent.data`、`provider.omnigent.agents` 三个 custody；
-  AgentSpec 目录不得由普通业务逻辑直接拼接或读取；
+- 已退役功能的 SQL 表（`task_session_binding`、`automation_*`、`hand_host_link` 等）以 `retired`
+  数据集留在 `oc-owned-resources.json`：表与行原样保留、无运行读写者，删除须另行审批；
 - Layout 的每条规则都有红例，`validate_layout.py --selftest` 是结构闸。
 - Cockpit 只读 `derived/indexes/storage-health.json` safe receipt；请求路径不得运行 Doctor、Git/SQLite probe
   或递归 Desk hash。收据由 `refresh_health.py` 显式刷新，无可靠信号时标 `available: false`。
@@ -187,8 +186,8 @@ python3 storage/storage-ops/refresh_health.py --help
 
 严格 custody gate 使用 `doctor.py --require-activation --require-backups`。它只证明地址、迁移证据、
 数据库、Provider contract 与三条备份健康，不替业务域证明“新地址上的业务主路可用”。
-Project/Goal/Memory 等业务对象只保存逻辑引用；Work Task、Prefect flow 和
-Omnigent Session 的正文与运行状态分别留在各自 authority，不在 Storage 复制第二份。
+Project/Goal/Memory 等业务对象只保存逻辑引用；Work Task 与外部 Agent 会话的正文和运行状态
+分别留在各自 authority，不在 Storage 复制第二份。
 Snapshot 目标必须独立于 `OC_STORAGE_ROOT`，通过 `OC_STORAGE_SNAPSHOT_ROOT` 或
 `--snapshot-root` 明确配置。
 

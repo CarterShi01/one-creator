@@ -39,7 +39,6 @@ host:
     minimum_memory_gib: 7
     minimum_cpu_count: 2
 source_locks:
-  - hands/providers/omnigent/source.lock.yaml
   - hands/remote_access/happy/source.lock.yaml
   - oc_app/runtime/contexture.source.lock.yaml
 deployment:
@@ -51,7 +50,7 @@ deployment:
     id: one-creator
     compose_files: [docker-compose.yml]
     profiles: [work-v1]
-    source_ids: [omnigent, contexture]
+    source_ids: [contexture]
     required_env:
       - OC_TS_IP
       - OC_STORAGE_ROOT
@@ -63,9 +62,6 @@ deployment:
       - OC_GATEWAY_TOKEN
       - OC_IDENTITY_ASSERTION_SECRET
       - HANDS_WORKSPACE
-      - OC_OMNIGENT_POSTGRES_PASSWORD
-      - OC_OMNIGENT_ACCOUNTS_COOKIE_SECRET
-      - OC_OMNIGENT_INIT_ADMIN_PASSWORD
       - OC_ARCHITECTURE_ALLOWED_HOSTS
       - OC_WINDOWS_HAND_IP
     required_paths:
@@ -96,7 +92,6 @@ deployment:
   functional_probes:
     - {id: oc-app-live, project: one-creator, kind: http, url: "http://${OC_TS_IP:?OC_TS_IP required}:8932/health/live", statuses: [200]}
     - {id: architecture-ready, project: one-creator, kind: http, url: "http://${OC_TS_IP:?OC_TS_IP required}:8933/health/ready", statuses: [200]}
-    - {id: omnigent-health, project: one-creator, kind: http, url: "http://127.0.0.1:${OC_OMNIGENT_PORT:-6767}/health", statuses: [200]}
     - {id: router-models, project: one-creator, kind: http, url: "http://127.0.0.1:8317/v1/models", statuses: [200], headers: {Authorization: "Bearer ${OC_ROUTER_HEALTH_KEY:-local-router-key}"}}
     - {id: playwright-mcp, project: one-creator, kind: mcp, url: "http://127.0.0.1:8931/mcp", statuses: [200]}
     - {id: lark-mcp, project: one-creator, kind: mcp, url: "http://127.0.0.1:3001/mcp", statuses: [200]}
@@ -134,18 +129,7 @@ deployment:
       OC_ACCOUNT_SESSION_SECRET: 32
       OC_IDENTITY_ASSERTION_SECRET: 32
       OC_GATEWAY_TOKEN: 20
-      OC_OMNIGENT_POSTGRES_PASSWORD: 24
-      OC_OMNIGENT_INIT_ADMIN_PASSWORD: 24
-    hex_min_bytes:
-      OC_OMNIGENT_ACCOUNTS_COOKIE_SECRET: 32
 units:
-  - id: hands/providers/omnigent/server
-    fragment: hands/providers/omnigent/compose.yaml
-    recovery:
-      manual: hands/providers/omnigent/operations/omnigent-backup.sh
-      required: false
-      coverage: partial-pgdump-artifacts-only-no-automated-restore
-  - {id: automation/work, fragment: automation/runtime/compose.yaml}
   - {id: substrate/inference/router, fragment: substrate/inference/router/compose.yaml}
   - {id: substrate/tool-access/playwright, fragment: substrate/tool_access/providers/playwright/compose.yaml}
   - {id: substrate/tool-access/github, fragment: substrate/tool_access/providers/github/compose.yaml}

@@ -15,8 +15,8 @@ END = "# END ONE-CREATOR MANAGED"
 LEGACY_PATTERNS = (
     "learning_heartbeat.sh", "team/governance/usage/sweep.py",
     "team/team-ops/usage/sweep.py", "ops/observe/doctor.py",
-    # Notebook left the product; the line is still removed from older hosts.
-    "notebook-backup.sh", "oc_app.hosts.workers.message_conditions",
+    # Notebook and Omnigent left the product; their lines are still removed from older hosts.
+    "notebook-backup.sh", "omnigent-backup.sh", "oc_app.hosts.workers.message_conditions",
     "ops/recovery/cli.py",
 )
 
@@ -73,7 +73,7 @@ def managed_block(env_file: Path = ROOT / ".env", *, recovery=None) -> str:
 
 
 def reconcile_text(current: str, env_file: Path = ROOT / ".env", *, recovery=None) -> str:
-    if recovery and any(p in current for p in ('backup_oc_owned.py', 'omnigent-backup.sh')):
+    if recovery and 'backup_oc_owned.py' in current:
         raise ValueError('overlapping legacy backup cron needs manual review/removal')
     kept = []
     inside = False

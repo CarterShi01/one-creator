@@ -39,7 +39,7 @@ def commands(mode: str, report: Path) -> list[tuple[str, list[str], int]]:
     py = sys.executable
     offline = [
         # The real-browser journey suite is deliberately serial and includes
-        # long-running Resident, Prefect, and Project Resource workflows. A
+        # long-running Resident and Project Resource workflows. A
         # clean full run now exceeds 30 minutes, so the stage budget must cover
         # the suite instead of terminating the final journey mid-cleanup.
         ("golden-contracts", ["bash", "e2e/run.sh", "check", "--all"], 5400),
@@ -63,21 +63,12 @@ def commands(mode: str, report: Path) -> list[tuple[str, list[str], int]]:
         ("oc-routing-surface", [py, "-m", "oc_app.tests.check_routing_surface"], 180),
         ("oc-routing-evaluator", [py, "tools/verification/evaluate_oc_routing.py", "--selftest"], 60),
         ("oc-app-runtime-http", [py, "-m", "oc_app.tests.check_runtime_http"], 180),
-        ("oc-app-runtime-provider", [py, "-m", "oc_app.tests.check_runtime_provider"], 180),
-        ("oc-app-hands-control-cards", [py, "-m", "oc_app.tests.check_hands_control_cards"], 180),
-        ("oc-app-runtime-center", [py, "-m", "oc_app.tests.check_runtime_center"], 180),
-        ("oc-app-task-execution", [py, "-m", "oc_app.tests.check_task_execution"], 180),
-        ("oc-app-prefect-control", [py, "-m", "oc_app.tests.check_prefect_control"], 180),
-        ("oc-app-runtime-host-http", [py, "-m", "oc_app.tests.check_runtime_host_http"], 180),
         ("oc-app-work", [py, "-m", "oc_app.tests.check_work"], 180),
         ("oc-app-work-planning", [py, "-m", "oc_app.tests.check_work_planning"], 180),
         ("oc-app-work-context", [py, "-m", "oc_app.tests.check_work_context"], 180),
         ("oc-app-work-leases", [py, "-m", "oc_app.tests.check_work_leases"], 180),
         ("oc-app-work-lease-composition",
          [py, "-m", "oc_app.tests.check_work_lease_composition"], 180),
-        ("oc-app-task-sessions", [py, "-m", "oc_app.tests.check_task_sessions"], 180),
-        ("oc-app-task-automation", [py, "-m", "oc_app.tests.check_task_automation"], 180),
-        ("oc-app-human-wait-cycles", [py, "-m", "oc_app.tests.check_human_wait_cycles"], 180),
         ("oc-app-work-architecture", [py, "-m", "oc_app.tests.check_work_architecture"], 180),
         ("oc-app-team", [py, "-m", "oc_app.tests.check_team_domain"], 180),
         ("oc-app-schedule", [py, "-m", "oc_app.tests.check_schedule_domain"], 180),
@@ -101,7 +92,6 @@ def commands(mode: str, report: Path) -> list[tuple[str, list[str], int]]:
         ("client-mcp-bridge", [py, "distribution/tests/selftest_client_mcp_bridge.py"], 180),
         ("client-mcp-registration", [py, "distribution/tests/selftest_mcp_registration.py"], 180),
         ("client-agent-adapters", [py, "distribution/tests/selftest_agent_adapters.py"], 180),
-        ("agent-adapter-admission", [py, "-m", "oc_app.tests.check_agent_adapter_admission"], 180),
         ("client-credential-lifecycle", [py, "distribution/tests/selftest_credential_lifecycle.py"], 180),
         ("codex-mcp-lifecycle", [py, "distribution/tests/selftest_codex_mcp_lifecycle.py"], 180),
         ("windows-claude-wsl-bootstrap", [py, "distribution/tests/check_windows_claude_wsl_bootstrap.py"], 60),
@@ -117,8 +107,6 @@ def commands(mode: str, report: Path) -> list[tuple[str, list[str], int]]:
         ("module-dependencies", [py, "tools/verification/check_agent_interface_dependencies.py"], 180),
         ("vertical-ownership", [py, "tools/architecture/check_vertical_ownership.py"], 180),
         ("source-locks", [py, "ops/source_manager.py", "validate-locks"], 180),
-        ("omnigent-agent-materialization", [py, "hands/providers/omnigent/tests/selftest_agent_materialization.py"], 180),
-        ("omnigent-agent-bundles", [py, "hands/providers/omnigent/materialize_agents.py", "--check"], 60),
         ("source-manager-selftest", [py, "ops/tests/selftest_source_manager.py"], 180),
         ("deployment-plan-selftest", [py, "ops/tests/selftest_deploy_plan.py"], 180),
         ("external-tool-provisioning", [py, "ops/tests/selftest_provision_external_tools.py"], 60),

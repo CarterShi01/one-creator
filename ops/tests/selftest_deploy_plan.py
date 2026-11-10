@@ -51,14 +51,12 @@ def main() -> int:
     assert set(base.required_env) >= {
         "OC_TS_IP", "OC_STORAGE_ROOT", "HANDS_WORKSPACE",
         "OC_IDENTITY_ASSERTION_SECRET",
-        "OC_OMNIGENT_POSTGRES_PASSWORD", "OC_OMNIGENT_ACCOUNTS_COOKIE_SECRET",
-        "OC_OMNIGENT_INIT_ADMIN_PASSWORD",
         "OC_WINDOWS_HAND_IP",
         "OC_USAGE_OTEL_SOURCE",
         "OC_OPENVIKING_URL", "OC_OPENVIKING_API_KEY", "OC_OPENVIKING_ROOT_URI",
         "OC_OPENVIKING_CONFIG_FILE", "OC_OPENVIKING_UID", "OC_OPENVIKING_GID",
     }
-    assert base.env_rules["hex_min_bytes"]["OC_OMNIGENT_ACCOUNTS_COOKIE_SECRET"] == 32
+    assert not any(key.startswith(("OC_OMNIGENT_", "PREFECT_", "OC_AUTOMATION_")) for key in base.required_env)
     assert base.post_apply == ("host-cron",)
     assert base.managed_build_bases == ()
     assert not any("HERMES" in key or key.startswith("OC_CRON_") for key in base.required_env)
@@ -105,7 +103,7 @@ def main() -> int:
         "OC_HAPPY_PUBLIC_URL", "OC_HAPPY_TAILSCALE_IP", "L3_HOST_IP",
     }
     assert "${OC_TAILSCALE_RUN_DIR:-/var/run/tailscale}" in complete.required_paths
-    assert set(complete.source_ids) == {"omnigent", "contexture", "happy"}
+    assert set(complete.source_ids) == {"contexture", "happy"}
     assert {probe["feature"] for probe in complete.functional_probes if probe.get("feature")} == {
         "happy-relay", "l3-bridges"
     }
@@ -166,7 +164,6 @@ def main() -> int:
             "OC_CRON_TOKEN": "cron-token-long-enough-for-policy",
             "OC_NOTEBOOK_TOKEN": "notebook-token-long-enough-for-policy",
             "OC_INFORMATION_TOKEN": "information-token-long-enough-for-policy",
-            "OC_OMNIGENT_ACCOUNTS_COOKIE_SECRET": "ab" * 32,
             "OC_MESSAGE_PRODUCER_TOKEN": "producer-token-long-enough-for-policy",
             "OC_MESSAGE_RECIPIENT_REF": "principal://selftest-owner",
             "OC_OPENVIKING_CONFIG_FILE": str(fixture / "openviking.json"),
@@ -585,25 +582,14 @@ def main() -> int:
     assert any(value.startswith("OC_IDENTITY_ASSERTION_SECRET=") for value in oc_app_environment)
     assert "OC_IDENTITY_ISSUER=${OC_IDENTITY_ISSUER:-https://api.workos.com/}" in oc_app_environment
     assert "./hands:/one-creator/hands:ro" in stack["services"]["oc-architecture"]["volumes"]
-    automation_dockerfile = (ROOT / "automation/runtime/Dockerfile").read_text(encoding="utf-8")
-    assert "pywebpush" in automation_dockerfile
-    assert "fastapi==0.139.0" in automation_dockerfile
-    assert "httpx2==2.12.0" in automation_dockerfile
-    assert "mcp==2.1.1" in automation_dockerfile
-    assert "mcp-types==2.1.1" in automation_dockerfile
-    dockerignore_rules = {
-        line.strip()
-        for line in (ROOT / ".dockerignore").read_text(encoding="utf-8").splitlines()
-        if line.strip() and not line.lstrip().startswith("#")
-    }
-    assert not {
-        "automation/prefect_control.py",
-        "automation/prefect_flows.py",
-    } & dockerignore_rules
+    assert not {"omnigent-server", "prefect-server", "work-automation"} & set(stack["services"])
     application_dockerfile = (
         ROOT / "distribution/package/oc_app/Dockerfile"
     ).read_text(encoding="utf-8")
-    assert "fastapi==0.139.0" in application_dockerfile
+    for pin in ("mcp==2.0.0", "pydantic==2.13.4", "PyYAML==6.0.3", "uvicorn==0.52.4"):
+        assert pin in application_dockerfile
+    for retired in ("prefect", "fastapi", "sqlalchemy"):
+        assert retired not in application_dockerfile.lower()
     secret_refs = next(content for path, content in outputs.items() if path.endswith("secret-refs.json"))
     assert '"OC_ACCOUNT_SESSION_SECRET"' in secret_refs
     assert '"OC_IDENTITY_ASSERTION_SECRET"' in secret_refs
