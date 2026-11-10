@@ -137,3 +137,5 @@
 | [0153](0153-product-ships-as-one-native-library-with-pinned-plan-trust.md) | 发行物不携带 Python 源码：产品编译为每平台一个原生库，授权只信任内置公钥 | ✅ accepted | 2026-11-09 | founder, architect |  |
 | [0154](0154-agents-pull-work-under-a-lease-and-omnigent-exits.md) | Agent 经 MCP 领任务并持租约执行，唤醒复用 Message；Omnigent 退出 | ✅ accepted | 2026-11-10 | founder, architect | 取代 ['0119', '0126', '0129', '0147'] |
 | [0155](0155-oc-autopilot-on-agent-machines.md) | OC 自动驾驶：只为自动化 Agent 而装的本机执行器，以精简版 Omnigent 为引擎，经租约连中心 OC | ✅ accepted | 2026-11-10 | founder, architect |  |
+| [0156](0156-work-is-a-first-class-concept.md) | Work 是一级概念：任务可以不属于项目，导航拆掉「空间」 | ✅ accepted | 2026-11-10 | founder, architect |  |
+| [0157](0157-the-space-is-a-plain-folder.md) | 空间是一个普通文件夹：可浏览、可导出导入、有变更记录；框架只提供通用目录编码 | ✅ accepted | 2026-11-10 | founder, architect |  |
