@@ -170,7 +170,7 @@
 | Cursor | `cursor-native` | `yolo` |
 | Kimi | `kimi-native` | `yolo`（上游默认关） |
 | Antigravity | `antigravity-native` | `permission_mode: bypassPermissions` |
-| OpenCode、Qwen Code、Kiro、Goose、Pi、Hermes | `<名>-native` | 无开关，按该 Agent 自己的配置 |
+| OpenCode、Qwen Code、Kiro、Goose、Pi | `<名>-native` | 无开关，按该 Agent 自己的配置 |
 | GitHub Copilot | `copilot`（SDK） | 无开关；`oc-autopilot agents --enable copilot` 时安装 `github-copilot-sdk` |
 
 可用性读 `GET /v1/hosts` 的 `configured_harnesses`（就绪 / binary-missing / needs-auth / version-too-low），

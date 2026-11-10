@@ -350,10 +350,6 @@
     "label": "Pi"
    },
    {
-    "id": "hermes",
-    "label": "Hermes"
-   },
-   {
     "id": "copilot",
     "label": "GitHub Copilot"
    }

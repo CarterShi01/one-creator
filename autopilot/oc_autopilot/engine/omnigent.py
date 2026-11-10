@@ -60,7 +60,6 @@ AGENTS: dict[str, dict] = {
     "antigravity": {"harness": "antigravity-native", "label": "Antigravity",
                     "autonomy": "permission_mode"},
     "pi": {"harness": "pi-native", "label": "Pi", "autonomy": None},
-    "hermes": {"harness": "hermes-native", "label": "Hermes", "autonomy": None},
     "copilot": {"harness": "copilot", "label": "GitHub Copilot", "autonomy": None},
 }
 HARNESSES = {agent: row["harness"] for agent, row in AGENTS.items()}

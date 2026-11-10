@@ -13,7 +13,7 @@ Design: [详细设计](oc-autopilot-detailed-design.md) · [实施计划](oc-aut
   新增 `check-lease`、`resident` 唤醒级别、机器视图与移除；账户新增一次性安装码与注册；`/api/setup` 的 `autopilot`
   段；Agent → 自动驾驶管理页；新建任务第三种推进方式。已有调用者行为不变。
 - **执行器**：`autopilot/` 下独立程序（标准库 Python）+ 精简版 Omnigent（锁定提交 + 补丁 + 哈希依赖锁，保留 server
-  与 Host，只绑 127.0.0.1）。支持 Omnigent 能驱动的全部 Agent（11 个原生 + 按需的 Copilot）。
+  与 Host，只绑 127.0.0.1）。支持审核过的 Agent（10 个原生 + 按需的 Copilot）；已退役的 Hermes 不重新启用。
 - **开发机做不到的**：已登录的 Agent 把任务真正做完；除 Claude Code 外的各家 Agent（开发机没装）；浏览器里点界面；
   官方站发布；macOS / 多台机器；真实部署的 OC。
 

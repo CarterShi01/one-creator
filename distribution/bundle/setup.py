@@ -38,7 +38,7 @@ _AGENTS = (("claude", "Claude Code"), ("codex", "Codex"), ("pi", "Pi"),
 AUTOPILOT_AGENTS = (
     ("claude", "Claude Code"), ("codex", "Codex"), ("cursor", "Cursor"), ("opencode", "OpenCode"),
     ("qwen", "Qwen Code"), ("kimi", "Kimi"), ("kiro", "Kiro"), ("goose", "Goose"),
-    ("antigravity", "Antigravity"), ("pi", "Pi"), ("hermes", "Hermes"), ("copilot", "GitHub Copilot"),
+    ("antigravity", "Antigravity"), ("pi", "Pi"), ("copilot", "GitHub Copilot"),
 )
 
 

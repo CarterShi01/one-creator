@@ -17,7 +17,7 @@ from pathlib import Path
 SCHEMA = "oc.autopilot-config/1"
 #: Every Agent kind OC Autopilot can drive through its local Omnigent.
 AGENT_KINDS = ("claude", "codex", "cursor", "opencode", "qwen", "kimi", "kiro", "goose",
-               "antigravity", "pi", "hermes", "copilot")
+               "antigravity", "pi", "copilot")
 _PROJECT = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,79}$")
 _SLUG = re.compile(r"[^a-z0-9._-]+")
 
