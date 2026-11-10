@@ -15,9 +15,9 @@ export const agentQueries = {
     queryFn: ({ signal }) => agentApi.dispatch(signal, project),
     staleTime: 5_000,
   }),
-  spriteSetup: () => queryOptions({
-    queryKey: queryKeys.agent.spriteSetup(),
-    queryFn: ({ signal }) => agentApi.spriteSetup(signal),
+  autopilotSetup: () => queryOptions({
+    queryKey: queryKeys.agent.autopilotSetup(),
+    queryFn: ({ signal }) => agentApi.autopilotSetup(signal),
     staleTime: 5 * 60_000,
   }),
   setupInstruction: () => queryOptions({

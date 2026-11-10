@@ -23,6 +23,7 @@
     { "id": "system-integration-detail", "input": "/?v=onboarding&system=integrations&capability=connection%3Aoc-app", "canonical": "/?v=onboarding&system=integrations&capability=connection%3Aoc-app", "surface": "system.integrations" },
     { "id": "agent-runtime", "input": "/?v=agent", "canonical": "/?v=agent", "surface": "agent.runtime" },
     { "id": "agent-connections", "input": "/?v=agent&agent_view=connections&agent=codex", "canonical": "/?v=agent&agent_view=connections&agent=codex", "surface": "agent.connections" },
+    { "id": "agent-autopilot", "input": "/?v=agent&agent_view=autopilot", "canonical": "/?v=agent&agent_view=autopilot", "surface": "agent.autopilot" },
     { "id": "agent-knowledge-run", "input": "/?v=agent&agent_view=knowledge&agent=codex&run=rrun_0123456789abcdef0123456789abcdef", "canonical": "/?v=agent&agent_view=knowledge&agent=codex&run=rrun_0123456789abcdef0123456789abcdef", "surface": "agent.knowledge" },
     { "id": "agent-project-automation", "input": "/?v=agent&agent_view=automation&automation_view=projects&project=one", "canonical": "/?v=agent&agent_view=automation", "surface": "agent.automation.schedules", "migration": "replace" },
     { "id": "workbench-center", "input": "/?v=workbench&workbench=center", "canonical": "/?v=agent", "surface": "agent.runtime", "migration": "replace" },

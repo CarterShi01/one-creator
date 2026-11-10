@@ -25,6 +25,7 @@ export const navigationBranches: readonly NavigationBranch[] = [
   { id: "agent", label: "Agent", href: "/cockpit?v=agent", icon: "agent", component: "work", children: [
     { id: "agent-runtime", label: "任务派发", href: "/cockpit?v=agent" },
     { id: "agent-connections", label: "Agent 与连接", href: "/cockpit?v=agent&agent_view=connections" },
+    { id: "agent-autopilot", label: "自动驾驶", href: "/cockpit?v=agent&agent_view=autopilot" },
     { id: "agent-knowledge", label: "知识同步", href: "/cockpit?v=agent&agent_view=knowledge" },
     { id: "agent-automation", label: "自动化", href: "/cockpit?v=agent&agent_view=automation" },
   ] },

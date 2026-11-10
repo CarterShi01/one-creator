@@ -168,6 +168,7 @@ test("every product surface resolves to one same-origin handbook journey", () =>
     ["chat.conversation", "10-agent-and-automation.html"],
     ["agent.runtime", "09-automatic-work.html"],
     ["agent.connections", "02-connect-machine.html"],
+    ["agent.autopilot", "09-automatic-work.html"],
     ["agent.knowledge", "11-information-and-knowledge.html"],
     ["agent.automation.schedules", "09-automatic-work.html"],
     ["space.projects.index", "04-project.html"],

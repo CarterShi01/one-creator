@@ -28,6 +28,7 @@ function chapterFor(surfaceId: string, _route: RouteSnapshot): HandbookChapter {
   // Dispatch shows the Tasks Agents claim and complete on their own.
   if (surfaceId === "agent.runtime") return chapters.automatic;
   if (surfaceId === "agent.connections") return chapters.machine;
+  if (surfaceId === "agent.autopilot") return chapters.automatic;
   if (surfaceId === "agent.knowledge") return chapters.knowledge;
   if (surfaceId.startsWith("agent.automation.")) return chapters.automatic;
   if (surfaceId === "space.projects.index") return chapters.project;

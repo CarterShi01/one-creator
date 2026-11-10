@@ -62,6 +62,19 @@ surfaces:
     migration: migrate
     status: complete
 
+  - id: agent.autopilot
+    title: Agent / 自动驾驶
+    canonical_route: "/?v=agent&agent_view=autopilot"
+    legacy_match: "new"
+    route_params: [v, agent_view]
+    platforms: [desktop, web]
+    floorplan: F5-dense-operations
+    reads: [work.dispatch, autopilot.setup]
+    actions: [autopilot.registration, autopilot.machine-remove]
+    priority: 41
+    migration: migrate
+    status: complete
+
   - id: agent.knowledge
     title: Agent / 知识同步
     canonical_route: "/?v=agent&agent_view=knowledge"

@@ -90,7 +90,7 @@ export function LeasePanel({ project, task }: { readonly project: string; readon
       {lease ? <>
         <dl className="oc-m5-lease-facts">
           <div><dt>持有者</dt><dd>{lease.holder.machine
-            ? `${lease.holder.agent} · OC 小精灵 · ${lease.holder.machine_label ?? lease.holder.machine}`
+            ? `${lease.holder.agent} · 自动驾驶 · ${lease.holder.machine_label ?? lease.holder.machine}`
             : lease.holder.label || lease.holder.agent}</dd></div>
           <div><dt>第几次领取</dt><dd>{lease.attempt_no}</dd></div>
           <div><dt>租约到期</dt><dd>{instantLabel(lease.expires_at)}</dd></div>
@@ -101,13 +101,13 @@ export function LeasePanel({ project, task }: { readonly project: string; readon
         {lease.control.desired === "pause" ? <p className="oc-m5-lease-note">已要求暂停{lease.control.pause_reason ? `：${lease.control.pause_reason}` : ""}</p> : null}
         {lease.control.note ? <p className="oc-m5-lease-note">当前方向：{lease.control.note}</p> : null}
         {lease.control.revision > 0 ? <small>{lease.control_delivered ? "Agent 已收到最新指令。" : lease.holder.machine
-          ? "小精灵几秒内会把最新指令交给会话。" : "最新指令会在 Agent 下一次调用 OC 时送达。"}</small> : null}
-        {lease.holder.machine ? <small>无人值守：叫停几秒内生效；一轮结束未提交会自动续下一轮，卡住会自动重开会话，这些都会出现在下面的时间线里。</small> : null}
+          ? "自动驾驶几秒内会把最新指令交给会话。" : "最新指令会在 Agent 下一次调用 OC 时送达。"}</small> : null}
+        {lease.holder.machine ? <small>自动驾驶：叫停几秒内生效；一轮结束未提交会自动续下一轮，卡住会自动重开会话，这些都会出现在下面的时间线里。</small> : null}
         <QuestionBox key={lease.question?.id ?? "none"} lease={lease} busy={busy} onAnswer={(text, questionId) => answer.mutate({ text, questionId })} />
         <LeaseControls lease={lease} busy={busy} onControl={(action, note) => control.mutate({ action, ...(note ? { note } : {}) })} />
       </> : <p className="oc-m5-lease-empty">尚未被任何 Agent 领取。{task.execution.mode === "automatic"
         ? (task.status === "done" || task.status === "archived" ? ""
-          : task.execution.runner === "sprite" ? "Task 就绪后，在线的 OC 小精灵会在几秒内领走并开工。"
+          : task.execution.unattended ? "Task 就绪后，在线的自动驾驶机器会在几秒内领走并开工。"
           : "Task 就绪后，服务这个项目的 Agent 会来领取。")
         : `在你的 Agent 里说“去做 ${project} 的 Task #${task.id}”，它就会领取这个 Task。`}</p>}
       {failure ? <p role="alert">{failure instanceof Error ? failure.message : "操作未完成"}</p> : null}

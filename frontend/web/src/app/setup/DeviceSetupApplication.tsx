@@ -7,10 +7,10 @@ import { useOfficialOrigin } from "@/app/chrome/official-links";
 import { validateAgentSetup, type AgentDispatchContract, type WakeLevel } from "@oc/contract/agent-setup";
 import "./device-setup.css";
 
-const agentNames = { pi: "Pi", codex: "Codex", claude: "Claude", mcp: "通用 MCP", sprite: "OC 小精灵" } as const;
+const agentNames = { pi: "Pi", codex: "Codex", claude: "Claude", mcp: "通用 MCP", autopilot: "OC 自动驾驶" } as const;
 
 const wakeLabel: Readonly<Record<WakeLevel, string>> = {
-  resident: "OC 小精灵常驻", events: "订阅 OC 事件", provider: "厂商消息接口", channel: "频道里提及", session: "会话内唤醒",
+  resident: "OC 自动驾驶", events: "订阅 OC 事件", provider: "厂商消息接口", channel: "频道里提及", session: "会话内唤醒",
   heartbeat: "定时查看", human: "由你提醒",
 };
 
@@ -158,8 +158,8 @@ function Approval({ requestCode }: { readonly requestCode: string }) {
           <div><dt>机器</dt><dd>{detail.machine_label}</dd></div>
           <div><dt>Agent</dt><dd>{agentNames[detail.agent]}</dd></div>
         </dl>
-        <p className="oc-device-setup__note">{detail.agent === "sprite"
-          ? "允许后，这台机器上的小精灵会在你选定的文件夹里无人值守地执行任务；它能做什么只由那台机器上的设置决定。"
+        <p className="oc-device-setup__note">{detail.agent === "autopilot"
+          ? "允许后，这台机器上的 OC 自动驾驶会在你选定的文件夹里自动执行任务；它能做什么只由那台机器上的设置决定。"
           : "只授权这台机器和当前 Agent。其他 Agent、项目和已有对话不会被接管。"}</p>
         <button type="button" onClick={() => void approve()} disabled={busy}>{busy ? "正在允许…" : detail.state === "approved" ? "重新生成验证码" : "允许连接"}</button>
       </>}

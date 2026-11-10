@@ -147,3 +147,10 @@
   .oc-reconcile-submit p { margin-left: 0; }
   .oc-reconcile-ledger-grid > div + div { border-left: 0; border-top: 1px solid #d5dfe3; padding: .8rem 0 0; margin: .8rem 0 0; }
 }
+
+/* OC Autopilot: add-machine steps and the copyable install command. */
+.oc-autopilot-steps { display: grid; gap: var(--oc-space-2, 8px); padding-left: 1.2em; }
+.oc-autopilot-command { display: flex; gap: var(--oc-space-2, 8px); align-items: flex-start; flex-wrap: wrap; }
+.oc-autopilot-command code { flex: 1 1 320px; overflow-wrap: anywhere; white-space: pre-wrap; }
+.oc-autopilot-ready { font-weight: 600; }
+.oc-dispatch-autopilot { margin: 0; }

@@ -34,19 +34,22 @@ export interface AgentDispatchContract {
 }
 
 /**
- * OC Sprite (ADR 0155): a separate product for unattended Tasks, installed on
- * the machine where Claude Code or Codex runs. Downloaded from the official
- * site, never from this OC; it connects to this OC by its address.
+ * OC Autopilot (ADR 0155): a separate product, only for automating Agents,
+ * installed on the machine where Code Agents run. Downloaded from the official
+ * site, never from this OC. `install_command` contains the literal `{token}`:
+ * a one-time code a signed-in person gets from `registration_path`.
  */
-export interface SpriteSetup {
-  product: "OC Sprite";
+export interface AutopilotSetup {
+  product: "OC Autopilot";
   label: string;
   meaning: string;
   install_url: string | null;
   install_command: string | null;
+  registration_path: string;
   connect_command: string;
   project_command: string;
   requirements: string[];
+  agents: Array<{ id: string; label: string }>;
 }
 
 /** Anonymous software instructions; never an admission or workload credential. */
@@ -80,7 +83,7 @@ export interface AgentSetupContract {
     wake?: AgentWake;
   }>;
   dispatch?: AgentDispatchContract;
-  sprite?: SpriteSetup;
+  autopilot?: AutopilotSetup;
   platforms: Array<{
     platform: "linux" | "macos" | "windows";
     entrance_url: string;
@@ -173,16 +176,26 @@ function wake(value: unknown): AgentWake | undefined {
   return { levels, default: selected, source: text(row.source, 64), verified: row.verified };
 }
 
-function sprite(value: unknown): SpriteSetup | undefined {
+function autopilot(value: unknown): AutopilotSetup | undefined {
   if (value === undefined) return undefined;
   const row = object(value);
-  if (row.product !== "OC Sprite") invalid();
+  if (row.product !== "OC Autopilot") invalid();
   const optional = (item: unknown) => (item === null || item === undefined ? null : text(item, 600));
+  const installCommand = optional(row.install_command);
+  if (installCommand && !installCommand.includes("{token}")) invalid();
+  if (!Array.isArray(row.agents) || row.agents.length > 32) invalid();
   return {
-    product: "OC Sprite", label: text(row.label, 80), meaning: text(row.meaning, 600),
-    install_url: optional(row.install_url), install_command: optional(row.install_command),
+    product: "OC Autopilot", label: text(row.label, 80), meaning: text(row.meaning, 600),
+    install_url: optional(row.install_url), install_command: installCommand,
+    registration_path: text(row.registration_path, 200),
     connect_command: text(row.connect_command, 600), project_command: text(row.project_command, 200),
     requirements: texts(row.requirements, 8).map((item) => text(item, 200)),
+    agents: row.agents.map((item) => {
+      const agent = object(item);
+      const id = text(agent.id, 64);
+      if (!/^[a-z][a-z0-9-]*$/.test(id)) invalid();
+      return { id, label: text(agent.label, 80) };
+    }),
   };
 }
 
@@ -335,7 +348,7 @@ export function validateAgentSetup(value: unknown, origin: string): AgentSetupCo
     });
   })();
   const dispatchContract = dispatch(row.dispatch);
-  const spriteSetup = sprite(row.sprite);
+  const autopilotSetup = autopilot(row.autopilot);
   const consent = object(row.consent);
   const mcp = object(consent.mcp);
   const authorization = object(row.authorization);
@@ -354,7 +367,7 @@ export function validateAgentSetup(value: unknown, origin: string): AgentSetupCo
       verification: "signed_or_pinned_release", version, reason },
     platforms, agents, capability_tiers: capabilityTiers, entry_targets: entryTargets,
     ...(dispatchContract ? { dispatch: dispatchContract } : {}),
-    ...(spriteSetup ? { sprite: spriteSetup } : {}),
+    ...(autopilotSetup ? { autopilot: autopilotSetup } : {}),
     consent: { mcp: { required: true, scope: text(mcp.scope) } },
     authorization: { authority: "selected_oc", request_path: "/v1/account/device-authorizations",
       exchange_path: "/v1/account/device-authorizations/exchange", browser_path: "/link",

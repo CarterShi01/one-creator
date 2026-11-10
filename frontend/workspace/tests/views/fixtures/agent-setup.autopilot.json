@@ -234,7 +234,7 @@
   "wake_levels": [
    {
     "id": "resident",
-    "meaning": "OC Sprite runs on the Agent's machine, asks OC every few seconds and starts the Agent itself."
+    "meaning": "OC Autopilot runs on the Agent's machine, asks OC every few seconds and starts the Agent itself."
    },
    {
     "id": "events",
@@ -293,21 +293,72 @@
    "instruction": "Open OC through its connector, enter work/claim and call next-task; then do what the returned Task asks."
   }
  },
- "sprite": {
-  "schema": "oc.sprite-setup/1",
-  "product": "OC Sprite",
-  "label": "OC 小精灵",
-  "meaning": "Runs on the machine where Claude Code or Codex is signed in, takes unattended Tasks from this OC and keeps the Agent working until the Task is accepted.",
-  "install_url": "https://official.example/sprite/install.sh",
-  "install_command": "curl -fsSL https://official.example/sprite/install.sh | sh",
-  "connect_command": "oc-sprite connect https://oc.example.test",
-  "project_command": "oc-sprite project add <project> <folder>",
+ "autopilot": {
+  "schema": "oc.autopilot-setup/1",
+  "product": "OC Autopilot",
+  "label": "OC 自动驾驶",
+  "meaning": "Only for automating Agents: runs on the machine where your Code Agents are signed in, takes Autopilot Tasks from this OC and keeps the Agent working until the Task is accepted.",
+  "install_url": "https://official.example/autopilot/install.sh",
+  "install_command": "curl -fsSL https://official.example/autopilot/install.sh | sh -s -- --oc https://oc.example.test --token {token}",
+  "registration_path": "/v1/account/autopilot/registrations",
+  "connect_command": "oc-autopilot connect https://oc.example.test",
+  "project_command": "oc-autopilot project add <project> <folder>",
   "requirements": [
    "Linux or macOS",
-   "Python 3.10+",
-   "Claude Code or Codex installed and signed in on that machine"
+   "Python 3.12+",
+   "At least one supported Code Agent installed and signed in on that machine"
   ],
-  "agent": "sprite",
+  "agents": [
+   {
+    "id": "claude",
+    "label": "Claude Code"
+   },
+   {
+    "id": "codex",
+    "label": "Codex"
+   },
+   {
+    "id": "cursor",
+    "label": "Cursor"
+   },
+   {
+    "id": "opencode",
+    "label": "OpenCode"
+   },
+   {
+    "id": "qwen",
+    "label": "Qwen Code"
+   },
+   {
+    "id": "kimi",
+    "label": "Kimi"
+   },
+   {
+    "id": "kiro",
+    "label": "Kiro"
+   },
+   {
+    "id": "goose",
+    "label": "Goose"
+   },
+   {
+    "id": "antigravity",
+    "label": "Antigravity"
+   },
+   {
+    "id": "pi",
+    "label": "Pi"
+   },
+   {
+    "id": "hermes",
+    "label": "Hermes"
+   },
+   {
+    "id": "copilot",
+    "label": "GitHub Copilot"
+   }
+  ],
+  "agent": "autopilot",
   "wake": "resident"
  },
  "agents": [

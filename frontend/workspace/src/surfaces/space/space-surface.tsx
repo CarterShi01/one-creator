@@ -411,50 +411,52 @@ function ProjectBoardMaterial({ page, project, route, onNavigate }: { readonly p
     evidence={<EvidenceFooter items={[{ label: "Board", value: board }, { label: "Card", value: "one Root Task per affair" }, { label: "State", value: firstError ? "partial" : "authority confirmed" }]} />} />;
 }
 
-type CreateMode = "manual" | "automatic" | "unattended";
+type CreateMode = "manual" | "automatic" | "autopilot";
 
-/** Unattended (ADR 0155): which OC Sprite machine runs it, or how to install one when none is online. */
-function UnattendedChoice({ project, machine, onMachine }: { readonly project: string; readonly machine: string; readonly onMachine: (value: string) => void }) {
+/** OC Autopilot (ADR 0155): which machine and Agent run it; a pointer to add a machine when none is online. */
+function AutopilotChoice({ project, machine, agent, onMachine, onAgent }: {
+  readonly project: string; readonly machine: string; readonly agent: string;
+  readonly onMachine: (value: string) => void; readonly onAgent: (value: string) => void;
+}) {
   const dispatch = useQuery(agentQueries.dispatch());
-  const setup = useQuery(agentQueries.spriteSetup());
+  const setup = useQuery(agentQueries.autopilotSetup());
   const machines = unattendedMachines(dispatch.data, project);
-  const [copied, setCopied] = useState("");
-  const copy = (text: string) => { void navigator.clipboard?.writeText(text).then(() => setCopied(text)).catch(() => undefined); };
-  if (dispatch.isPending) return <section className="oc-m5-create-readiness"><span>无人值守</span><p>正在查看你的机器…</p></section>;
-  if (machines.length) {
-    return <section className="oc-m5-create-readiness" data-ready="true"><span>无人值守</span>
-      <label>在哪台机器上执行<select value={machine} onChange={(event) => onMachine(event.target.value)}>
-        <option value="">任意在线的机器</option>
-        {machines.map((row) => <option key={row.machine} value={row.machine}>{row.label} · {row.agents.join("、")} · {machineLoadLabel(row)}</option>)}
-      </select></label>
-      <p>OC 小精灵会在那台机器上开会话执行，一轮结束自动续下一轮，直到提交通过验收；卡住会自动重开，叫停几秒内生效。</p></section>;
+  const labels = new Map((setup.data?.agents ?? []).map((row) => [row.id, row.label] as const));
+  const chosen = machines.find((row) => row.machine === machine);
+  const agents = [...new Set((chosen ? [chosen] : machines).flatMap((row) => row.agents))].sort();
+  if (dispatch.isPending) return <section className="oc-m5-create-readiness"><span>自动驾驶</span><p>正在查看你的机器…</p></section>;
+  if (!machines.length) {
+    return <section className="oc-m5-create-readiness"><span>自动驾驶 · 还没有在线的机器</span>
+      <p>自动驾驶需要在跑 Agent 的机器上装一次 OC 自动驾驶。<a href="/cockpit?v=agent&agent_view=autopilot">去添加机器 →</a></p>
+      <small>也可以先创建，任务会等机器上线后被领走。</small></section>;
   }
-  const sprite = setup.data;
-  const steps = [sprite?.install_command, sprite?.connect_command, sprite?.project_command.replace("<project>", project)]
-    .filter((item): item is string => Boolean(item));
-  return <section className="oc-m5-create-readiness oc-m5-sprite-install"><span>无人值守 · 还没有可用的机器</span>
-    <p>无人值守需要在跑 Claude Code 或 Codex 的机器上装一个 OC 小精灵。它不需要 OC 客户端，装好后连到这个 OC，就会为这个项目领任务。</p>
-    {steps.length ? <ol>{steps.map((step) => <li key={step}><code>{step}</code><button type="button" onClick={() => copy(step)}>{copied === step ? "已复制" : "复制"}</button></li>)}</ol>
-      : <p>这个 OC 还没有配置小精灵的下载地址，请联系管理员。</p>}
-    {sprite?.requirements.length ? <small>需要：{sprite.requirements.join("；")}</small> : null}
-    <small>现在也可以先创建，任务会等小精灵连上后被领走。</small></section>;
+  return <section className="oc-m5-create-readiness" data-ready="true"><span>自动驾驶</span>
+    <label>在哪台机器上<select value={machine} onChange={(event) => { onMachine(event.target.value); onAgent(""); }}>
+      <option value="">任意在线的机器</option>
+      {machines.map((row) => <option key={row.machine} value={row.machine}>{row.label} · {machineLoadLabel(row)}</option>)}
+    </select></label>
+    <label>用哪个 Agent<select value={agent} onChange={(event) => onAgent(event.target.value)}>
+      <option value="">任意就绪的 Agent</option>
+      {agents.map((id) => <option key={id} value={id}>{labels.get(id) ?? id}</option>)}
+    </select></label>
+    <p>机器上的 Agent 会一轮轮推进到提交通过验收；卡住会自动重开，叫停几秒内生效。</p></section>;
 }
 
 export function CreateTask({ project, kind = "affair", busy, onCancel, onCreate }: { readonly project: string; readonly kind?: "affair" | "task"; readonly busy: boolean; readonly onCancel: () => void; readonly onCreate: (request: Extract<TaskMutationRequest, { action: "create" }>) => void }) {
   const [title, setTitle] = useState(""); const [description, setDescription] = useState(""); const [acceptance, setAcceptance] = useState("");
   const [requestId] = useState(() => crypto.randomUUID());
   const [dependencies, setDependencies] = useState(""); const [brief, setBrief] = useState(""); const [mode, setMode] = useState<CreateMode>("manual");
-  const [machine, setMachine] = useState("");
+  const [machine, setMachine] = useState(""); const [agent, setAgent] = useState("");
   const automatic = mode !== "manual";
   const criteria = acceptance.split("\n").map((item) => item.trim()).filter(Boolean);
   const dependencyIds = dependencies.split(/[\s,，]+/).map((item) => item.trim().replace(/^#/, "")).filter(Boolean);
-  return <form className="oc-m5-create-task" onSubmit={(event: FormEvent) => { event.preventDefault(); onCreate({ action: "create", request_id: requestId, title: title.trim(), description, acceptance: criteria, dependencies: kind === "task" ? dependencyIds : [], execution_mode: automatic ? "automatic" : "manual", ...(automatic ? { use_project_default_agent: true as const } : {}), ...(mode === "unattended" ? { runner: "sprite" as const, ...(machine ? { machine } : {}) } : {}), ...(brief.trim() ? { brief: brief.trim() } : {}), ...(kind === "affair" ? { spec: { objective: description.trim() || title.trim(), desired_outcomes: [description.trim() || title.trim()], success_criteria: criteria, in_scope: [], out_of_scope: [], constraints: [], assumptions: [], source_refs: [] } } : {}) }); }}>
+  return <form className="oc-m5-create-task" onSubmit={(event: FormEvent) => { event.preventDefault(); onCreate({ action: "create", request_id: requestId, title: title.trim(), description, acceptance: criteria, dependencies: kind === "task" ? dependencyIds : [], execution_mode: automatic ? "automatic" : "manual", ...(automatic ? { use_project_default_agent: true as const } : {}), ...(mode === "autopilot" ? { unattended: true as const, ...(machine ? { machine } : {}), ...(agent ? { agent } : {}) } : {}), ...(brief.trim() ? { brief: brief.trim() } : {}), ...(kind === "affair" ? { spec: { objective: description.trim() || title.trim(), desired_outcomes: [description.trim() || title.trim()], success_criteria: criteria, in_scope: [], out_of_scope: [], constraints: [], assumptions: [], source_refs: [] } } : {}) }); }}>
     <span>{kind === "affair" ? "新建完整任务" : "新建执行 Task"} · {project}</span><label>标题<input required maxLength={200} value={title} onChange={(event) => setTitle(event.target.value)} autoFocus /></label>
-    <label>任务目标<textarea rows={3} value={description} onChange={(event) => setDescription(event.target.value)} placeholder="要完成什么，最终交付什么结果" /></label><label>推进方式<select value={mode} onChange={(event) => setMode(event.target.value as CreateMode)}><option value="manual">我来推进</option><option value="automatic">让 Agent 自动执行</option><option value="unattended">无人值守（在你的机器上长期自动执行）</option></select></label>
+    <label>任务目标<textarea rows={3} value={description} onChange={(event) => setDescription(event.target.value)} placeholder="要完成什么，最终交付什么结果" /></label><label>推进方式<select value={mode} onChange={(event) => setMode(event.target.value as CreateMode)}><option value="manual">我来推进</option><option value="automatic">交给 Agent（它来领取）</option><option value="autopilot">自动驾驶（在你的机器上持续执行到通过）</option></select></label>
     <label className="oc-m5-create-acceptance">完成标准 <small>每行一条，Agent 会据此提交验收证据</small><textarea required rows={4} value={acceptance} onChange={(event) => setAcceptance(event.target.value)} placeholder={"例如：测试全部通过\n例如：变更已部署到测试环境"} /></label>
     {kind === "task" ? <label>上游 Task <small>可选，用编号连接协作上下文</small><input value={dependencies} onChange={(event) => setDependencies(event.target.value)} pattern="[0-9# ,，]*" placeholder="#12, #15" /></label> : null}
     <label>执行补充 <small>可选，写入本 Task 的执行约定</small><textarea rows={4} value={brief} onChange={(event) => setBrief(event.target.value)} placeholder="边界、注意事项或验证方式" /></label>
-    {mode === "unattended" ? <UnattendedChoice project={project} machine={machine} onMachine={setMachine} /> : null}
+    {mode === "autopilot" ? <AutopilotChoice project={project} machine={machine} agent={agent} onMachine={setMachine} onAgent={setAgent} /> : null}
     {mode === "automatic" ? <section className="oc-m5-create-readiness" data-ready="true"><span>AGENT 领取</span><p>Task 就绪后，服务这个项目的 Agent 会在下一次查看时领取并执行；可在“Agent / 任务派发”里看到它的进展。</p></section> : null}
     <div><button disabled={busy || !title.trim() || criteria.length === 0}>{busy ? "正在创建…" : "创建 Task"}</button><button type="button" onClick={onCancel}>取消</button></div></form>;
 }
@@ -489,8 +491,9 @@ export function TaskDetail({ task, project, busy, onMutate, relation }: { readon
 
 function executionLabel(task: ProjectTask): string {
   if (task.execution.mode !== "automatic") return "人工推进";
-  if (task.execution.runner !== "sprite") return "Agent 自动执行";
-  return task.execution.machine ? `无人值守 · ${task.execution.machine.replace(/^machine:\/\//, "")}` : "无人值守 · 任意机器";
+  if (!task.execution.unattended) return "交给 Agent";
+  const where = task.execution.machine ? task.execution.machine.replace(/^machine:\/\//, "") : "任意机器";
+  return `自动驾驶 · ${where}${task.execution.agent ? ` · ${task.execution.agent}` : ""}`;
 }
 
 const contextLabels: Record<TaskContextDocument["name"], { readonly title: string; readonly description: string }> = {
@@ -540,7 +543,7 @@ function ProjectAutomationMaterial({ page, project, route, onNavigate }: { reado
   });
   const row = dispatch.data?.projects.find((item) => item.project === project.slug);
   const held = dispatch.data?.held.filter((lease) => lease.project === project.slug) ?? [];
-  // Schedules live on OC Sprite machines; OC only shows what they report (ADR 0155).
+  // Schedules live on OC Autopilot machines; OC only shows what they report (ADR 0155).
   const schedules = (dispatch.data?.machines ?? []).flatMap((machine) => machine.schedules
     .filter((schedule) => schedule.project === project.slug)
     .map((schedule) => ({ ...schedule, machine: machine.label, online: machine.online })));
@@ -557,9 +560,9 @@ function ProjectAutomationMaterial({ page, project, route, onNavigate }: { reado
         {editing ? <><textarea aria-label="自动化说明" rows={16} value={draft} onChange={(event) => setDraft(event.target.value)} /><div><button type="button" disabled={saveDefinition.isPending || !draft.trim()} onClick={() => saveDefinition.mutate()}>保存项目定义</button><button type="button" onClick={() => { setEditing(false); setDraft(definition.data?.content ?? draft); }}>取消</button></div></> : definition.isPending ? <p>正在读取项目定义…</p> : definition.data ? <pre>{definition.data.content}</pre> : <p>尚未定义。这里先用普通项目文本描述触发条件、动作、验收与人工介入，不引入新的自动化模型。</p>}
         {saveDefinition.isError ? <p role="alert">{saveDefinition.error instanceof Error ? saveDefinition.error.message : "自动化说明保存失败"}</p> : null}
       </article>
-      {schedules.length ? <article className="oc-project-automation__definition"><header><div><span>机器上的定时</span><strong>由 OC 小精灵在各自机器上运行，这里只显示</strong></div></header>
+      {schedules.length ? <article className="oc-project-automation__definition"><header><div><span>机器上的定时</span><strong>由 OC 自动驾驶在各自机器上运行，这里只显示</strong></div></header>
         <ul>{schedules.map((schedule) => <li key={`${schedule.machine}:${schedule.id}`}><strong>{schedule.title}</strong> · {schedule.every} · {schedule.machine}{schedule.online ? "" : "（离线）"}<small>上次 {instantLabel(schedule.last_run_at)} · 下次 {instantLabel(schedule.next_run_at)}</small></li>)}</ul>
-        <p>改定时请在那台机器上用 <code>oc-sprite schedule</code>。到点时小精灵会在本项目建一张无人值守任务并自己领走。</p></article> : null}
+        <p>改定时请在那台机器上用 <code>oc-autopilot schedule</code>。到点时自动驾驶会在本项目建一张自动驾驶任务并自己领走。</p></article> : null}
     </section>}
     detail={<aside className="oc-project-automation__policy"><span>任务派发</span>{dispatch.isPending ? <p>正在读取派发状态…</p> : dispatch.isError || !row ? <p role="alert">{dispatch.error instanceof Error ? dispatch.error.message : "派发状态暂不可达。"}</p> : <><strong>{row.paused ? "本项目已暂停派发" : row.accepting ? "正在接受领取" : "全局派发已暂停"}</strong><dl><div><dt>等待领取</dt><dd>{row.waiting} 个 Task</dd></div><div><dt>正在进行</dt><dd>{held.length} 个 Task</dd></div></dl><button type="button" disabled={pause.isPending} onClick={() => pause.mutate(!row.paused)}>{row.paused ? "恢复本项目派发" : "暂停本项目派发"}</button><p>暂停只影响新的领取；已经被领取的 Task 继续进行。</p></>}{pause.isError ? <p role="alert">{pause.error instanceof Error ? pause.error.message : "派发状态未能更新"}</p> : null}<button type="button" onClick={() => onNavigate("/cockpit?v=agent")}>在 Agent 中查看任务派发 →</button></aside>}
     evidence={<EvidenceFooter observedAt={dispatch.data?.observed_at ?? page.observed_at} items={[{ label: "Definition", value: definitionRef }, { label: "Dispatch", value: row ? (row.paused ? "paused" : "accepting") : "unknown" }]} />} />;

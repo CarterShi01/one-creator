@@ -1,11 +1,10 @@
 import type { ReactNode } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import type { DispatchMachine, DispatchOverview, DispatchProject, Lease } from "@oc/contract/work-dispatch";
+import type { DispatchOverview, DispatchProject, Lease } from "@oc/contract/work-dispatch";
 import { F5DenseOperations } from "@/floorplans";
 import { EvidenceFooter, IdentityBand } from "@/ui";
 import {
-  agentApi, agentQueries, durationLabel, instantLabel, leaseStateLabel, machineLoadLabel, queryKeys, taskDetailHref,
-  taskFromRef,
+  agentApi, agentQueries, durationLabel, instantLabel, leaseStateLabel, queryKeys, taskDetailHref, taskFromRef,
 } from "@/query";
 
 function TaskLink({ project, taskId, children, onNavigate }: { readonly project: string; readonly taskId: string; readonly children: ReactNode; readonly onNavigate: (href: string) => void }) {
@@ -24,7 +23,7 @@ function HeldLease({ lease, onNavigate }: { readonly lease: Lease; readonly onNa
     </header>
     <dl>
       <div><dt>Agent</dt><dd>{lease.holder.machine
-        ? `${lease.holder.agent} · 无人值守 · ${lease.holder.machine_label ?? lease.holder.machine}`
+        ? `${lease.holder.agent} · 自动驾驶 · ${lease.holder.machine_label ?? lease.holder.machine}`
         : lease.holder.label || lease.holder.agent}</dd></div>
       <div><dt>第几次领取</dt><dd>{lease.attempt_no}</dd></div>
       <div><dt>租约到期</dt><dd>{instantLabel(lease.expires_at)}</dd></div>
@@ -32,16 +31,6 @@ function HeldLease({ lease, onNavigate }: { readonly lease: Lease; readonly onNa
     <p className="oc-dispatch-progress">{lease.last_progress
       ? <>{lease.last_progress.summary}{typeof lease.last_progress.percent === "number" ? `（${lease.last_progress.percent}%）` : ""}<small>{instantLabel(lease.last_progress.at)}</small></>
       : <>还没有进展汇报<small>领取于 {instantLabel(lease.created_at)}</small></>}</p>
-  </article>;
-}
-
-/** One OC Sprite machine: online, what it drives, how busy, what it is doing. */
-function MachineRow({ machine, onNavigate }: { readonly machine: DispatchMachine; readonly onNavigate: (href: string) => void }) {
-  return <article className="oc-dispatch-project" data-paused={!machine.online || undefined}>
-    <div><strong>{machine.label}</strong><small>{machine.online ? "随叫随到 · 无人值守" : `离线 · 最后在线 ${instantLabel(machine.last_seen_at)}`}</small></div>
-    <span>{machine.agents.join("、") || "—"} · {machineLoadLabel(machine)}</span>
-    <span>{machine.projects.length ? `服务：${machine.projects.join("、")}` : "还没有配置项目文件夹"}</span>
-    <span>{machine.held.length ? machine.held.map((lease) => <TaskLink key={lease.lease_id} project={lease.project} taskId={lease.task_id} onNavigate={onNavigate}>{lease.project} #{lease.task_id}{lease.last_progress ? `：${lease.last_progress.summary}` : ""}</TaskLink>) : "空闲"}</span>
   </article>;
 }
 
@@ -85,10 +74,7 @@ export function DispatchSurface({ navigation, onNavigate }: {
         {held.length ? <div className="oc-dispatch-leases">{held.map((lease) => <HeldLease key={lease.lease_id} lease={lease} onNavigate={onNavigate} />)}</div>
           : <p>现在没有 Agent 持有 Task。{waiting ? "等待中的 Task 会在 Agent 下一次查看时被领取。" : ""}</p>}
       </section>
-      {page.machines?.length ? <section className="oc-dispatch-group" aria-labelledby="dispatch-machines-title">
-        <header><span>MACHINES</span><h2 id="dispatch-machines-title">无人值守的机器</h2><small>{page.machines.filter((row) => row.online).length} 台在线</small></header>
-        <div className="oc-dispatch-projects">{page.machines.map((row) => <MachineRow key={row.machine} machine={row} onNavigate={onNavigate} />)}</div>
-      </section> : null}
+      {page.machines?.length ? <p className="oc-dispatch-autopilot">自动驾驶：{page.machines.filter((row) => row.online).length} 台机器在线 · <a href="/cockpit?v=agent&agent_view=autopilot" onClick={(event) => { event.preventDefault(); onNavigate("/cockpit?v=agent&agent_view=autopilot"); }}>管理机器 →</a></p> : null}
       <section className="oc-dispatch-group" aria-labelledby="dispatch-projects-title">
         <header><span>PROJECTS</span><h2 id="dispatch-projects-title">各项目</h2><small>{page.projects.length} 个项目</small></header>
         {page.projects.length ? <div className="oc-dispatch-projects">{page.projects.map((row) => <ProjectRow key={row.project} row={row} busy={pause.isPending} onNavigate={onNavigate} onPause={(item) => pause.mutate({ paused: !item.paused, project: item.project })} />)}</div>

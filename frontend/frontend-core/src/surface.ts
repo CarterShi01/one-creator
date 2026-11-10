@@ -26,6 +26,7 @@ const surfaces = [
   ["agent.runtime", "F5-dense-operations", ["v", "agent_view"]],
   ["agent.connections", "F5-dense-operations", ["v", "agent_view", "agent"]],
   ["agent.knowledge", "F5-dense-operations", ["v", "agent_view", "agent", "run", "binding"]],
+  ["agent.autopilot", "F5-dense-operations", ["v", "agent_view"]],
   ["agent.automation.schedules", "F3-index-reader", ["v", "agent_view", "job"]],
   ["space.projects.index", "F3-list-object", ["v", "kind", "tag", "dim", "group", "q", "obj"]],
   ["space.project.overview", "F2-object-workspace", ["v", "kind", "obj", "ptab"]],
@@ -92,6 +93,7 @@ function surfaceId(route: RouteSnapshot): string {
   if (p.v === "agent") {
     if (p.agent_view === "connections") return "agent.connections";
     if (p.agent_view === "knowledge") return "agent.knowledge";
+    if (p.agent_view === "autopilot") return "agent.autopilot";
     if (p.agent_view === "automation") return "agent.automation.schedules";
     return "agent.runtime";
   }

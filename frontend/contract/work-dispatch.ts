@@ -15,7 +15,7 @@ export interface LeaseHolder {
   readonly agent: string;
   readonly label: string;
   readonly key: string;
-  /** Present when OC Sprite holds the Task on one of the person's machines (ADR 0155). */
+  /** Present when OC Autopilot holds the Task on one of the person's machines (ADR 0155). */
   readonly machine?: string;
   readonly machine_label?: string;
   readonly slot?: number;
@@ -108,7 +108,7 @@ export interface LeaseReceipt {
 }
 
 export type AgentReachability = "on_call" | "periodic" | "needs_reminder";
-/** `resident` is OC Sprite: a process on the Agent's machine that starts the Agent itself. */
+/** `resident` is OC Autopilot: a process on the Agent's machine that starts the Agent itself. */
 export type AgentWakeLevel = "resident" | "events" | "provider" | "channel" | "session" | "heartbeat" | "human";
 
 export interface DispatchAgent {
@@ -128,8 +128,8 @@ export interface DispatchAgent {
   readonly machine_label?: string;
 }
 
-/** A schedule an OC Sprite keeps on its machine; OC only shows it. */
-export interface SpriteSchedule {
+/** A schedule an OC Autopilot keeps on its machine; OC only shows it. */
+export interface AutopilotSchedule {
   readonly id: string;
   readonly project: string;
   readonly title: string;
@@ -148,7 +148,7 @@ export interface DispatchMachineLease {
   readonly last_progress: LeaseProgress | null;
 }
 
-/** A machine where OC Sprite runs, derived from its Agents' presence; not an authority. */
+/** A machine where OC Autopilot runs, derived from its Agents' presence; not an authority. */
 export interface DispatchMachine {
   readonly machine: string;
   readonly label: string;
@@ -158,7 +158,7 @@ export interface DispatchMachine {
   readonly agents: readonly string[];
   readonly projects: readonly string[];
   readonly capacity: number;
-  readonly schedules: readonly SpriteSchedule[];
+  readonly schedules: readonly AutopilotSchedule[];
   readonly held: readonly DispatchMachineLease[];
 }
 
