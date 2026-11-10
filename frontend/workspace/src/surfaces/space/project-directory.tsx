@@ -59,7 +59,7 @@ export function ProjectDirectory({ projects, selected = "", query = "", label = 
   const treeRows: AccessibleTreeRow[] = [];
   const actions = new Map<string, () => void>();
   if (includeAll) {
-    treeRows.push({ id: "all", depth: 0, label: "全部项目", secondary: "聚合工作", selected: !selected, current: !selected ? "page" : undefined, icon: "⌂", className: "oc-project-tree__all", dataAttributes: { "data-explorer-row": "all", "data-project-row": "" } });
+    treeRows.push({ id: "all", depth: 0, label: "全部项目", secondary: "项目索引", selected: !selected, current: !selected ? "page" : undefined, icon: "⌂", className: "oc-project-tree__all", dataAttributes: { "data-explorer-row": "all", "data-project-row": "" } });
     actions.set("all", () => onSelect(""));
   }
   for (const { node, expanded } of rows) {
@@ -99,12 +99,12 @@ export function ProjectDirectory({ projects, selected = "", query = "", label = 
 }
 
 function selectedHref(slug: string, route: RouteSnapshot): string {
-  const params = new URLSearchParams({ v: "map", kind: "projects", obj: `project:${slug}` });
+  const params = new URLSearchParams({ v: "projects", obj: `project:${slug}` });
   for (const key of ["tag", "dim", "group", "q"] as const) {
     const value = route.params[key];
     if (value) params.set(key, value);
   }
-  if (route.params.ptab === "content" || route.params.ptab === "work") params.set("ptab", route.params.ptab);
+  if (route.params.ptab === "content") params.set("ptab", route.params.ptab);
   return `/cockpit?${params.toString()}`;
 }
 
@@ -192,7 +192,7 @@ export function ProjectWorkspace({ projects, selected, route, onNavigate, childr
     document.addEventListener("keydown", keyboard); return () => document.removeEventListener("keydown", keyboard);
   }, [open, desktop, overlay, dismiss]);
   const onSelect = (slug: string) => {
-    onNavigate(slug ? selectedHref(slug, route) : "/cockpit?v=map&kind=projects");
+    onNavigate(slug ? selectedHref(slug, route) : "/cockpit?v=projects");
     setOpen(false);
     if (desktop) window.requestAnimationFrame(() => primary.current?.focus({ preventScroll: true }));
   };

@@ -147,7 +147,7 @@ assert(canonicalNginx.includes("include /etc/nginx/snippets/contextoctopus-unifi
 assert(!canonicalNginx.includes("location /assets/"), "canonical host reintroduces the official/site/Cockpit asset collision");
 assert(edgeBootstrap.includes('"$HERE/contextoctopus.unified.nginx.conf"'), "canonical bootstrap does not publish the unified route contract");
 assert(edgeBootstrap.includes("https://contextoctopus.com/account") && edgeBootstrap.includes("308 https://contextoctopus.com/account"), "canonical bootstrap does not smoke Account and the retired native sign-in redirect");
-assert(edgeBootstrap.includes("?v=map&kind=projects"), "canonical bootstrap does not smoke a historical deep link");
+assert(edgeBootstrap.includes("?v=projects"), "canonical bootstrap does not smoke an application deep link");
 assert(edgeQueryKeys.length > 50, "unified edge query allowlist was not parsed");
 assert(serviceWorkerQueryKeys.length > 50, "service worker application query allowlist was not parsed");
 assert(serviceWorkerQueryKeys.every((key) => edgeQueryKeys.includes(key)), `unified edge omits active application-root query keys: ${serviceWorkerQueryKeys.filter((key) => !edgeQueryKeys.includes(key)).join(", ")}`);

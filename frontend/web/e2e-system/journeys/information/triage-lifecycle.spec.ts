@@ -76,7 +76,7 @@ test("J06 Founder 复核 Information owner、未接入处理器与知识读取�
 
     await test.step("C053 Founder 从 Task 证据审阅知识候选并批准沉淀", async () => {
       const promotionId = "kpr_00000000000000000000000000000053";
-      await page.goto(`/?v=map&kind=projects&obj=project%3Asystem-e2e&ptab=content&content_view=review&promotion=${promotionId}`);
+      await page.goto(`/?v=projects&obj=project%3Asystem-e2e&ptab=content&content_view=review&promotion=${promotionId}`);
       await expect(page.getByRole("heading", { level: 1, name: "系统端到端验证" })).toBeVisible();
       await expect(page.getByRole("heading", { name: "系统 E2E：来源核验规则" })).toBeVisible();
       await expect(page.getByText("项目研究结论必须引用一手来源", { exact: false })).toBeVisible();

@@ -42,9 +42,9 @@ test("all stable routes support direct open, canonical migration and refresh", a
   }
   // Refresh semantics are route-independent after canonicalization; exercise a
   // detail URL here while the pure codec test resolves all 37 Surface targets.
-  await page.goto("/?v=map&kind=projects&obj=project%3Aalgorithm_practice&ptab=work&task=305");
+  await page.goto("/?v=work&project=algorithm_practice&task=305");
   await page.reload({ waitUntil: "domcontentloaded" });
-  await expect(page).toHaveURL(/ptab=work&task=305$/);
+  await expect(page).toHaveURL(/v=work&project=algorithm_practice&task=305$/);
 });
 
 test("release shell remains usable at 200% effective scale and reduced motion", async ({ page }) => {
@@ -71,7 +71,7 @@ test("ordinary cold and warm routes stay bounded and do not fetch the graph engi
   expect(cold.load).toBeLessThan(10_000);
   expect(cold.resources.some((resource) => resource.includes("cytoscape"))).toBe(false);
 
-  await page.goto("/?v=map&kind=projects&obj=project%3Aalgorithm_practice&ptab=resources", { waitUntil: "networkidle" });
+  await page.goto("/?v=projects&obj=project%3Aalgorithm_practice&ptab=resources", { waitUntil: "networkidle" });
   const warm = await page.evaluate(() => {
     const navigation = performance.getEntriesByType("navigation")[0] as PerformanceNavigationTiming;
     const memory = (performance as Performance & { memory?: { usedJSHeapSize: number } }).memory;

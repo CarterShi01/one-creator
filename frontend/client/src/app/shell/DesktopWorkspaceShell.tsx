@@ -25,7 +25,7 @@ export function DesktopWorkspaceShell({ principal, onLogout, controller }: Works
   const path = branch ? [branch, ...localPath] : [];
   const activeNavigationVisible = !collapsed && expandedDomain === active
     && localPath.slice(0, -1).every((node) => expandedNodes.has(`navigation:${active}:${node.id}`));
-  const hasProjectDirectory = surface.surfaceId.startsWith("space.project") && enabledComponents.has("projects");
+  const hasProjectDirectory = surface.surfaceId.startsWith("projects.") && enabledComponents.has("projects");
   const directoryOpen = expandedNodes.has(DESKTOP_PROJECT_DIRECTORY_NODE);
   const handbook = handbookLink(surface.surfaceId, surface.route);
   // Only the native client has its own connection screen; elsewhere these controls would be inert.

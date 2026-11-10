@@ -91,7 +91,7 @@ curl --fail --silent --show-error --max-time 20 https://contextoctopus.com/start
 curl --fail --silent --show-error --max-time 20 https://contextoctopus.com/privacy.html >/dev/null
 app="$(curl --fail --silent --show-error --max-time 20 https://contextoctopus.com/account)"
 retired_native_auth="$(curl --silent --show-error --max-time 20 --output /dev/null --write-out '%{http_code} %{redirect_url}' https://contextoctopus.com/desktop-auth)"
-deep_link="$(curl --fail --silent --show-error --max-time 20 'https://contextoctopus.com/?v=map&kind=projects')"
+deep_link="$(curl --fail --silent --show-error --max-time 20 'https://contextoctopus.com/?v=projects')"
 grep -Fq '<title>My OC · ContextOctopus</title>' <<<"$app"
 [[ "$retired_native_auth" == "308 https://contextoctopus.com/account" ]]
 grep -Fq 'name="oc-build-revision"' <<<"$deep_link"

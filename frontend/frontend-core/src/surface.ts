@@ -22,36 +22,40 @@ export interface SurfaceDefinition {
 
 const surfaces = [
   ["today.attention", "F1-attention-worklist", ["v", "today_view", "act", "f", "mode", "msg"]],
-  ["chat.conversation", "F5-dense-operations", ["v", "provider_target"]],
   ["agent.runtime", "F5-dense-operations", ["v", "agent_view"]],
   ["agent.connections", "F5-dense-operations", ["v", "agent_view", "agent"]],
+  ["agent.providers", "F5-dense-operations", ["v", "agent_view", "provider_target"]],
   ["agent.knowledge", "F5-dense-operations", ["v", "agent_view", "agent", "run", "binding"]],
   ["agent.autopilot", "F5-dense-operations", ["v", "agent_view"]],
   ["agent.automation.schedules", "F3-index-reader", ["v", "agent_view", "job"]],
-  ["space.projects.index", "F3-list-object", ["v", "kind", "tag", "dim", "group", "q", "obj"]],
-  ["space.project.overview", "F2-object-workspace", ["v", "kind", "obj", "ptab"]],
-  ["space.project.intent-extension", "F4-hierarchy-browser", ["v", "kind", "obj", "extension", "intent"]],
-  ["space.project.content", "F3-index-reader", ["v", "kind", "obj", "ptab", "content_view", "path", "doc", "promotion", "q"]],
-  ["space.project.work", "F6-board-task-object", ["v", "kind", "obj", "ptab", "work_view", "task", "sel", "q"]],
-  ["space.team.roles", "F4-hierarchy-browser", ["v", "kind", "q", "team_node", "team_view", "team_item"]],
-  ["space.team.build", "F5-dense-operations", ["v", "kind", "team_area", "team_task"]],
-  ["space.team.governance", "F5-dense-operations", ["v", "kind", "team_area", "obj"]],
-  ["space.team.learning", "F5-dense-operations", ["v", "kind", "team_area"]],
-  ["space.team.object", "F2-object-workspace", ["v", "kind", "obj"]],
-  ["space.architecture", "F4-hierarchy-browser", ["v", "kind", "role_surface", "role_ref"]],
+  ["projects.index", "F3-list-object", ["v", "tag", "dim", "group", "q", "obj"]],
+  ["projects.overview", "F2-object-workspace", ["v", "obj", "ptab"]],
+  ["projects.intent-extension", "F4-hierarchy-browser", ["v", "obj", "extension", "intent"]],
+  ["projects.content", "F3-index-reader", ["v", "obj", "ptab", "content_view", "path", "doc", "promotion", "q"]],
+  ["team.roles", "F4-hierarchy-browser", ["v", "q", "team_node", "team_view", "team_item"]],
+  ["team.build", "F5-dense-operations", ["v", "team_area", "team_task"]],
+  ["team.governance", "F5-dense-operations", ["v", "team_area", "obj"]],
+  ["team.learning", "F5-dense-operations", ["v", "team_area"]],
+  ["team.object", "F2-object-workspace", ["v", "obj"]],
+  ["work.board", "F6-board-task-object", ["v", "work_view", "project", "q", "task"]],
+  ["work.dag", "F7-graph-object-detail", ["v", "work_view", "project", "q", "task", "sel"]],
+  ["work.dispatch", "F5-dense-operations", ["v", "work_view", "project"]],
+  ["work.automation", "F2-object-workspace", ["v", "work_view", "project"]],
   ["system.connections", "F10-settings-admission", ["v", "system", "connection_view"]],
   ["system.integrations", "F4-hierarchy-browser", ["v", "system", "capability"]],
   ["system.health", "F5-dense-operations", ["v", "system", "health_view", "source"]],
   ["system.infrastructure", "F5-dense-operations", ["v", "system", "axis", "q", "bucket", "obj"]],
+  ["system.files", "F4-hierarchy-browser", ["v", "system", "path"]],
+  ["system.architecture", "F4-hierarchy-browser", ["v", "system", "role_surface", "role_ref"]],
 ] as const;
 
 /**
- * Surfaces offered by the `/m` mobile app (messages, external Agent chat and
- * work). Every surface is offered on desktop and web; the product narrows
- * these lists later without touching routing.
+ * Surfaces offered by the installed phone app (messages, Agent, Work and a
+ * read-only Files view). Every surface is offered on desktop and web; the
+ * product narrows these lists later without touching routing.
  */
 const MOBILE_SURFACES: ReadonlySet<string> = new Set([
-  "today.attention", "chat.conversation", "agent.runtime",
+  "today.attention", "agent.runtime", "agent.providers", "work.board", "work.dag", "work.dispatch", "system.files",
 ]);
 
 const supportBySurface: Readonly<Record<string, SupportState>> = Object.fromEntries(
@@ -89,9 +93,9 @@ export interface SurfaceResolution {
 function surfaceId(route: RouteSnapshot): string {
   const p = route.params;
   if (!p.v) return "today.attention";
-  if (p.v === "chat") return "chat.conversation";
   if (p.v === "agent") {
     if (p.agent_view === "connections") return "agent.connections";
+    if (p.agent_view === "providers") return "agent.providers";
     if (p.agent_view === "knowledge") return "agent.knowledge";
     if (p.agent_view === "autopilot") return "agent.autopilot";
     if (p.agent_view === "automation") return "agent.automation.schedules";
@@ -101,24 +105,28 @@ function surfaceId(route: RouteSnapshot): string {
     if (p.system === "health") return "system.health";
     if (p.system === "infra") return "system.infrastructure";
     if (p.system === "integrations") return "system.integrations";
+    if (p.system === "files") return "system.files";
+    if (p.system === "architecture") return "system.architecture";
     return "system.connections";
   }
-  if (p.v === "map") {
-    if (p.kind === "projects") {
-      if (!p.obj?.startsWith("project:")) return "space.projects.index";
-      if (p.extension === "intent") return "space.project.intent-extension";
-      if (p.ptab === "content") return "space.project.content";
-      if (p.ptab === "work") return "space.project.work";
-      return "space.project.overview";
-    }
-    if (p.kind === "team") {
-      if (p.obj) return "space.team.object";
-      if (p.team_area === "build") return "space.team.build";
-      if (p.team_area === "governance") return "space.team.governance";
-      if (p.team_area === "learning") return "space.team.learning";
-      return "space.team.roles";
-    }
-    if (p.kind === "architecture") return "space.architecture";
+  if (p.v === "projects") {
+    if (!p.obj?.startsWith("project:")) return "projects.index";
+    if (p.extension === "intent") return "projects.intent-extension";
+    if (p.ptab === "content") return "projects.content";
+    return "projects.overview";
+  }
+  if (p.v === "team") {
+    if (p.obj) return "team.object";
+    if (p.team_area === "build") return "team.build";
+    if (p.team_area === "governance") return "team.governance";
+    if (p.team_area === "learning") return "team.learning";
+    return "team.roles";
+  }
+  if (p.v === "work") {
+    if (p.work_view === "dag") return "work.dag";
+    if (p.work_view === "dispatch") return "work.dispatch";
+    if (p.work_view === "automation") return "work.automation";
+    return "work.board";
   }
   return "today.attention";
 }
@@ -141,7 +149,7 @@ export function resolveSurface(input: string | URL): SurfaceResolution {
   const id = surfaceId(route);
   const definition = SURFACE_MANIFEST.find((surface) => surface.id === id);
   if (!definition) throw new Error(`Surface manifest is missing ${id}`);
-  const context = (["v", "agent_view", "kind", "obj", "ptab", "team_area", "team_node", "team_view", "system", "knowledge"] as const)
+  const context = (["v", "agent_view", "obj", "ptab", "team_area", "team_node", "team_view", "work_view", "system", "knowledge"] as const)
     .flatMap((key) => route.params[key] ? [{ key, value: route.params[key] }] : []);
   const detailKey = (["session", "agent", "run", "binding", "project", "job", "task", "intent", "doc", "promotion", "desk_path", "role_ref", "runtime_resource", "capability", "team_item", "obj"] as const)
     .find((key) => route.params[key]);

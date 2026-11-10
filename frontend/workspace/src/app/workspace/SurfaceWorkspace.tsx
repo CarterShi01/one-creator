@@ -1,7 +1,7 @@
 import { lazy, Suspense, useEffect } from "react";
 import { formatRoute, resolveSurface, surfaceSupportsPlatform, type RouteSnapshot } from "@frontend/frontend-core";
 import type { HomeComponentId } from "@oc/contract/home";
-import { M5SpaceSurface, M6SystemSurface, M6TodaySurface, ProviderObservationSurface } from "@/surfaces";
+import { M5SpaceSurface, M6SystemSurface, M6TodaySurface } from "@/surfaces";
 import { UnsupportedSurfaceHandoff } from "@/ui";
 import { activeNavigationLeaf, componentForSurface, navigationBranches, type DomainId } from "@/app/navigation/navigation.model";
 import { PRODUCT_NAME } from "@/platform/product-entry";
@@ -11,6 +11,7 @@ import { navigateWorkspace } from "./workspace-route";
 
 const M8OperationsSurface = lazy(() => import("@/surfaces/operations").then((module) => ({ default: module.M8OperationsSurface })));
 const AgentSurface = lazy(() => import("@/surfaces/agent").then((module) => ({ default: module.AgentSurface })));
+const WorkSurface = lazy(() => import("@/surfaces/work").then((module) => ({ default: module.WorkSurface })));
 
 export function SurfaceWorkspace({ route, active, enabledComponents }: {
   readonly route: RouteSnapshot;
@@ -44,19 +45,19 @@ export function SurfaceWorkspace({ route, active, enabledComponents }: {
       <p>请在客户端中使用此功能</p>
     </main>;
   }
-  const isM5Space = surface.surfaceId === "space.projects.index" || surface.surfaceId.startsWith("space.project.");
+  const isM5Space = surface.surfaceId.startsWith("projects.");
   const isToday = surface.surfaceId === "today.attention";
-  const isM6System = surface.surfaceId === "system.connections" || surface.surfaceId === "system.integrations" || surface.surfaceId === "system.health";
-  const isProviderObservation = surface.surfaceId === "chat.conversation";
-  const isM8Operations = surface.surfaceId.startsWith("space.team.") || surface.surfaceId === "space.architecture" || surface.surfaceId === "system.infrastructure";
+  const isM6System = ["system.connections", "system.integrations", "system.health", "system.files"].includes(surface.surfaceId);
+  const isM8Operations = surface.surfaceId.startsWith("team.") || surface.surfaceId === "system.architecture" || surface.surfaceId === "system.infrastructure";
   const isAgent = surface.surfaceId.startsWith("agent.");
+  const isWork = surface.surfaceId.startsWith("work.");
   const fallback = <section className="oc-next-recovery" aria-busy="true"><h1>正在载入工作面</h1><p>当前位置与服务端权限保持不变。</p></section>;
   const props = { surfaceId: surface.surfaceId, route, onNavigate: navigateWorkspace };
   return <div className="oc-next-surface" data-workspace-surface={surface.surfaceId}>
-    {!desktop ? <header className="oc-next-mobile-bar"><strong>{title}</strong><span>{isAgent ? "AGENT" : isM8Operations ? "M8" : isProviderObservation ? "PROVIDER" : isToday || isM6System ? "M6" : isM5Space ? "M5" : "NEXT"}</span></header> : null}
+    {!desktop ? <header className="oc-next-mobile-bar"><strong>{title}</strong><span>{isAgent ? "AGENT" : isWork ? "WORK" : isM8Operations ? "M8" : isToday || isM6System ? "M6" : isM5Space ? "M5" : "NEXT"}</span></header> : null}
     {isAgent ? <Suspense fallback={fallback}><AgentSurface {...props} /></Suspense>
+      : isWork ? <Suspense fallback={fallback}><WorkSurface {...props} /></Suspense>
       : isM8Operations ? <Suspense fallback={fallback}><M8OperationsSurface {...props} /></Suspense>
-      : isProviderObservation ? <ProviderObservationSurface {...props} />
       : isToday ? <M6TodaySurface route={route} onNavigate={navigateWorkspace} showBrowserPushSetup={!desktop} />
       : isM6System ? <M6SystemSurface {...props} />
       : isM5Space ? <M5SpaceSurface {...props} />

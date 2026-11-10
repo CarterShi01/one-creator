@@ -176,7 +176,7 @@ export function TeamPanorama({ page, route, onNavigate }: { readonly page: Space
     { id: "mcp", label: `MCP ${value.mcp}`, href: currentPatch({ team_view: "mcp", team_item: null }) },
     { id: "tools", label: `Tools ${value.tools}`, href: currentPatch({ team_view: "tools", team_item: null }) },
   ];
-  return <F4HierarchyBrowser label="Team 角色与能力" state={sourceState(page)} route={{ canonicalHref: "/cockpit?v=map&kind=team", secondarySelectionActive: selected.kind === "role", restorationKey: "team-directory-title" }} onNavigate={onNavigate}
+  return <F4HierarchyBrowser label="Team 角色与能力" state={sourceState(page)} route={{ canonicalHref: "/cockpit?v=team", secondarySelectionActive: selected.kind === "role", restorationKey: "team-directory-title" }} onNavigate={onNavigate}
     identity={<TeamIdentity page={page} lens="角色与能力" {...(roleMap.data!.schema === "oc.team-tree/2" ? { snapshot: roleMap.data! } : {})} />}
     tertiaryNavigation={selected.kind === "role" ? <SectionNavigation label={`${selected.label} Role 分区`} current={view} items={sectionItems} onNavigate={onNavigate} /> : undefined}
     toolbar={<div className="oc-m8-graph-tools"><label>搜索 Role 或成员能力<input type="search" value={query} onChange={(event) => replacePatch({ q: event.target.value || null })} placeholder="Role、Skill、MCP、Tool…" /></label><span>{projection.nodes.filter((node) => node.kind === "role").length} / {model.counts.roles} Roles</span></div>}

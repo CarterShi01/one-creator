@@ -148,7 +148,7 @@ test("every frozen route fixture canonicalizes and resolves without UI", async (
 });
 
 test("Surface manifest is complete, unique, portable and matches the control plane", async () => {
-  expect(SURFACE_MANIFEST).toHaveLength(21);
+  expect(SURFACE_MANIFEST).toHaveLength(26);
   expect(validateSurfaceManifest(SURFACE_MANIFEST)).toEqual([]);
   expect(resolveSurface("/?v=agent&agent_view=execution").surfaceId).toBe("agent.runtime");
   const manifestPath = fileURLToPath(new URL("../surfaces.yaml", import.meta.url));
@@ -165,27 +165,31 @@ test("Surface manifest is complete, unique, portable and matches the control pla
 test("every product surface resolves to one same-origin handbook journey", () => {
   const expected = new Map<string, string>([
     ["today.attention", "06-daily-loop.html"],
-    ["chat.conversation", "10-agent-and-automation.html"],
     ["agent.runtime", "09-automatic-work.html"],
     ["agent.connections", "02-connect-machine.html"],
-    ["agent.autopilot", "09-automatic-work.html"],
+    ["agent.providers", "10-agent-and-automation.html"],
     ["agent.knowledge", "11-information-and-knowledge.html"],
+    ["agent.autopilot", "09-automatic-work.html"],
     ["agent.automation.schedules", "09-automatic-work.html"],
-    ["space.projects.index", "04-project.html"],
-    ["space.project.overview", "04-project.html"],
-    ["space.project.intent-extension", "04-project.html"],
-    ["space.project.content", "11-information-and-knowledge.html"],
-    ["space.project.work", "07-plan-and-track-work.html"],
-    ["space.team.roles", "12-team.html"],
-    ["space.team.build", "12-team.html"],
-    ["space.team.governance", "12-team.html"],
-    ["space.team.learning", "12-team.html"],
-    ["space.team.object", "12-team.html"],
-    ["space.architecture", "12-team.html"],
+    ["projects.index", "04-project.html"],
+    ["projects.overview", "04-project.html"],
+    ["projects.intent-extension", "04-project.html"],
+    ["projects.content", "11-information-and-knowledge.html"],
+    ["team.roles", "12-team.html"],
+    ["team.build", "12-team.html"],
+    ["team.governance", "12-team.html"],
+    ["team.learning", "12-team.html"],
+    ["team.object", "12-team.html"],
+    ["work.board", "07-plan-and-track-work.html"],
+    ["work.dag", "07-plan-and-track-work.html"],
+    ["work.dispatch", "09-automatic-work.html"],
+    ["work.automation", "09-automatic-work.html"],
     ["system.connections", "14-owner-administration.html"],
     ["system.integrations", "11-information-and-knowledge.html"],
     ["system.health", "13-recovery.html"],
     ["system.infrastructure", "13-recovery.html"],
+    ["system.files", "03-direction.html"],
+    ["system.architecture", "12-team.html"],
   ]);
   const route = canonicalizeRoute("/").snapshot;
   expect(expected.size).toBe(SURFACE_MANIFEST.length);
@@ -211,18 +215,23 @@ test("route patches apply the registered history policy", () => {
   expect(canonicalizeRoute("/?v=onboarding&system=health&health_view=connections").href).toBe("/?v=onboarding&system=health");
   expect(patchRoute("/?v=agent", { agent_view: "connections" })).toEqual({ href: "/?v=agent&agent_view=connections", history: "replace" });
   expect(patchRoute("/?v=onboarding&connection_view=programs", { connection_view: "members" })).toEqual({ href: "/?v=onboarding&connection_view=members", history: "push" });
-  expect(patchRoute("/?v=map&kind=projects", { q: "agent" })).toEqual({
-    href: "/?v=map&kind=projects&q=agent",
+  expect(patchRoute("/?v=projects", { q: "agent" })).toEqual({
+    href: "/?v=projects&q=agent",
     history: "replace",
   });
-  expect(patchRoute("/?v=map&kind=projects", { obj: "project:one" })).toEqual({
-    href: "/?v=map&kind=projects&obj=project%3Aone",
+  expect(patchRoute("/?v=projects", { obj: "project:one" })).toEqual({
+    href: "/?v=projects&obj=project%3Aone",
     history: "push",
   });
+  // Team, architecture and infrastructure patch the live URL; the old map form still lands on the new view.
+  expect(patchRoute("/?v=map&kind=team", { team_area: "build" }).href).toBe("/?v=team&team_area=build");
+  expect(patchRoute("/?v=onboarding&system=architecture", { role_ref: "role:pm" }).href).toBe("/?v=onboarding&system=architecture&role_ref=role%3Apm");
+  expect(patchRoute("/?v=work&project=one", { task: "7" })).toEqual({ href: "/?v=work&project=one&task=7", history: "push" });
+  expect(patchRoute("/?v=work&work_view=dag&task=7", { sel: "8" })).toEqual({ href: "/?v=work&work_view=dag&task=7&sel=8", history: "replace" });
   expect(canonicalizeRoute("/?v=map&kind=goals&area=learning&q=algorithm&f=active&obj=goal%3Afluency").href).toBe(
-    "/?v=map&kind=projects&tag=goal&obj=project%3Afluency&q=algorithm",
+    "/?v=projects&tag=goal&obj=project%3Afluency&q=algorithm",
   );
-  // The execution workbench left the product; every old execution link lands on dispatch.
+  // The execution workbench left the product; every old execution link lands on the Agent runtime overview.
   for (const legacy of [
     "/?v=workbench&workbench=execution&session=s-1&entry=runtime.live",
     "/?v=agent&agent_view=execution&session=s-1&project=p-1&task=1&entry=today",
@@ -240,7 +249,7 @@ test("browser controller preserves direct, refresh, Back and Forward restoration
   test.setTimeout(90_000);
   await mockProbeApi(page);
   await mockM5Api(page);
-  await page.goto("/?v=map&kind=projects");
+  await page.goto("/?v=projects");
   const moduleUrl = `/@fs/${fileURLToPath(new URL("../../workspace/src/routing/index.ts", import.meta.url)).replaceAll("\\", "/")}`;
   await page.evaluate(async (url) => {
     const { createBrowserRouteController } = await import(url);
@@ -250,7 +259,7 @@ test("browser controller preserves direct, refresh, Back and Forward restoration
   await page.reload();
   await expect(page).toHaveURL(/obj=project%3Aone$/);
   await page.evaluate(() => window.history.back());
-  await expect(page).toHaveURL(/\?v=map&kind=projects$/);
+  await expect(page).toHaveURL(/\?v=projects$/);
   await page.evaluate(() => window.history.forward());
   await expect(page).toHaveURL(/obj=project%3Aone$/);
 });

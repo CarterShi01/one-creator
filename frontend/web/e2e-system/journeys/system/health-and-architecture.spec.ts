@@ -52,13 +52,13 @@ test("J10 Persona 区分数据源、存储、连接与双 Role Map 的运行事�
     });
 
     await test.step("C092 声明架构与运行命令面可独立切换和恢复", async () => {
-      await enter(page, "/?v=map&kind=architecture", /系统架构|能力架构|架构/);
-      const tabs = page.getByRole("navigation", { name: "空间架构工作视角" });
+      await enter(page, "/?v=onboarding&system=architecture", /系统架构|能力架构|架构/);
+      const tabs = page.getByRole("navigation", { name: "架构工作视角" });
       await expect(tabs.getByRole("link", { name: "声明架构" })).toHaveAttribute("aria-current", "page");
       await tabs.getByRole("link", { name: "运行命令面" }).click();
       await expect(page).toHaveURL(/role_surface=runtime/);
       await page.reload({ waitUntil: "domcontentloaded", timeout: 30_000 });
-      await expect(page.getByRole("navigation", { name: "空间架构工作视角" }).getByRole("link", { name: "运行命令面" })).toHaveAttribute("aria-current", "page");
+      await expect(page.getByRole("navigation", { name: "架构工作视角" }).getByRole("link", { name: "运行命令面" })).toHaveAttribute("aria-current", "page");
       await checkpoint(page, testInfo, timeline, {
         case_id: "C092", step: "role-maps-separated", visible: "Architecture disclosure 与 Runtime command surface 使用独立可恢复页签",
         authority: { route_surface: "runtime" }, founder_review: "结构披露与可执行能力的边界是否容易理解",

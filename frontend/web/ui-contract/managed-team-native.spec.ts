@@ -26,7 +26,7 @@ test("actual native accepted HTTP and BFF wires project and render the released 
       principal: { kind: "account", id: after!.view.actor_id, permissions: ["*"], permission_revision: 1, access_revision: 1 } },
   }));
   await page.route("**/v1/team/tree", (route) => route.fulfill({ json: after }));
-  await page.goto("/cockpit?v=map&kind=team");
+  await page.goto("/cockpit?v=team");
   await expect(page.getByRole("treeitem", { name: /renamed/ })).toBeVisible();
   await page.getByRole("treeitem", { name: /renamed/ }).click();
   await expect(page.getByText("Node · profile-id · Revision · 2")).toBeVisible();

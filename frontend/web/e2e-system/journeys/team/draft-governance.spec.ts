@@ -14,7 +14,7 @@ test("J07 Founder 从 Team 能力发现走到治理、演化与学习闭环", jo
 
   try {
     await test.step("C064 从 Team Role 目录发现并打开真实 Tool 合同", async () => {
-      await enter(page, "/?v=map&kind=team", "团队能力系统");
+      await enter(page, "/?v=team", "团队能力系统");
       await expect(page.getByRole("tree", { name: "Team Role 目录" })).toBeVisible();
       await page.getByRole("searchbox", { name: "搜索 Role 或成员能力" }).fill("look-up-library-docs");
       const architect = page.getByRole("treeitem", { name: /architect/i });
@@ -48,7 +48,7 @@ test("J07 Founder 从 Team 能力发现走到治理、演化与学习闭环", jo
     });
 
     await test.step("C060 先审阅影响范围，再显式确认批准", async () => {
-      await page.goto("/?v=map&kind=team&team_area=governance");
+      await page.goto("/?v=team&team_area=governance");
       await expect(page.getByRole("heading", { name: "从候选判断到声明治理" })).toBeVisible();
       const card = page.locator("article.oc-m8-review-card").filter({ hasText: title });
       await expect(card).toContainText("role_candidate");

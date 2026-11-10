@@ -24,20 +24,21 @@ const chapters = {
 
 function chapterFor(surfaceId: string, _route: RouteSnapshot): HandbookChapter {
   if (surfaceId === "today.attention") return chapters.today;
-  if (surfaceId === "chat.conversation") return chapters.assistant;
-  // Dispatch shows the Tasks Agents claim and complete on their own.
+  if (surfaceId === "agent.providers") return chapters.assistant;
+  // The runtime overview shows which Agents are reachable and what they hold.
   if (surfaceId === "agent.runtime") return chapters.automatic;
   if (surfaceId === "agent.connections") return chapters.machine;
   if (surfaceId === "agent.autopilot") return chapters.automatic;
   if (surfaceId === "agent.knowledge") return chapters.knowledge;
   if (surfaceId.startsWith("agent.automation.")) return chapters.automatic;
-  if (surfaceId === "space.projects.index") return chapters.project;
-  if (surfaceId === "space.project.overview") return chapters.project;
-  if (surfaceId === "space.project.intent-extension") return chapters.project;
-  if (surfaceId === "space.project.work") return chapters.planning;
-  if (surfaceId === "space.project.content") return chapters.knowledge;
+  if (surfaceId === "projects.content") return chapters.knowledge;
+  if (surfaceId.startsWith("projects.")) return chapters.project;
+  // Dispatch shows the Tasks Agents claim and complete on their own.
+  if (surfaceId === "work.dispatch" || surfaceId === "work.automation") return chapters.automatic;
+  if (surfaceId.startsWith("work.")) return chapters.planning;
   if (surfaceId === "system.integrations") return chapters.knowledge;
-  if (surfaceId.startsWith("space.team.") || surfaceId === "space.architecture") return chapters.team;
+  if (surfaceId === "system.files") return chapters.direction;
+  if (surfaceId.startsWith("team.") || surfaceId === "system.architecture") return chapters.team;
   if (surfaceId === "system.connections") return chapters.owner;
   if (surfaceId === "system.health" || surfaceId === "system.infrastructure") return chapters.recovery;
   return chapters.start;
