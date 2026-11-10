@@ -1,7 +1,7 @@
 # OC Autopilot 官网获取、认证与 Onboarding 设计
 
 Date: 2026-11-10
-Status: implementing on the deployment-test machine
+Status: native-code protection required; publication held closed
 Related: [ADR 0155](../adr/0155-oc-autopilot-on-agent-machines.md) ·
 [Autopilot handoff](oc-autopilot-handoff.md) ·
 [private-preview acquisition](../adr/0152-public-acquisition-stays-closed-until-protected-release.md)
@@ -22,9 +22,11 @@ Omnigent is loopback-only on the developer machine; it is not a central service.
 Prefect and retired Hermes do not return.
 
 The customer install path has no GHCR, GitHub Release, container registry,
-Docker or Nginx dependency. A pinned upstream source may be fetched on the
-controlled build machine, but every customer byte comes from
-`https://oc.enjoyapier.cloud`.
+Docker, system Python or PyPI dependency. A pinned upstream source may be
+fetched only on the controlled build machine. Every customer byte comes from
+`https://oc.enjoyapier.cloud`, and no product-owned Python source may be present
+in the downloaded artifact. The private-preview gate limits admission; it is
+not code protection and never makes source-bearing distribution acceptable.
 
 ## 2. Two separate credentials
 
@@ -50,19 +52,30 @@ hidden terminal prompt without changing the server protocol.
 ## 3. Publication layout
 
 ```text
-https://oc.enjoyapier.cloud/autopilot/install.sh        public bootstrap only
-https://oc.enjoyapier.cloud/autopilot/release.json      preview session required
-https://oc.enjoyapier.cloud/autopilot/release.json.sig  preview session required
-https://oc.enjoyapier.cloud/autopilot/oc-autopilot-<version>.tar.gz
-                                                        preview session required
+https://oc.enjoyapier.cloud/autopilot/*                 404 while protection is held
+
+After an explicit protected-release cutover:
+
+https://oc.enjoyapier.cloud/autopilot/install.sh
+https://oc.enjoyapier.cloud/autopilot/release.json
+https://oc.enjoyapier.cloud/autopilot/release.json.sig
+https://oc.enjoyapier.cloud/autopilot/oc-autopilot-<version>-<platform>.tar.xz
 ```
 
 `release.json` binds the semantic version, full one-creator source revision,
-pinned Omnigent revision, archive filename, size and SHA-256. The controlled
-release key signs it. The bootstrap pins the public key, verifies the detached
-Ed25519 signature before using manifest fields, then verifies the complete
-archive size and digest before extraction. Unknown files, directory listing,
-incoming staging paths and mutable version aliases fail closed.
+pinned Omnigent revision, every supported platform, archive filename, size,
+SHA-256 and native-protection receipt. The controlled release key signs it. The
+bootstrap pins the public key, selects only an exact supported platform,
+verifies the detached Ed25519 signature before using manifest fields, then
+verifies the complete archive size and digest before extraction. Unknown files,
+directory listing, incoming staging paths and mutable version aliases fail
+closed.
+
+Each archive is self-contained: a stripped pinned CPython runtime, open-source
+runtime dependencies, a minimal launcher and native-compiled product modules.
+The release gate rejects product `.py`, `.pyx`, `.pxd`, generated C/C++ headers
+or sources, objects, wheels, source maps and embedded source archives. It also
+verifies the protection receipt, native import smoke and source-revision bind.
 
 Production storage uses an immutable release directory and one atomic `current`
 symlink. Nginx serves the exact bootstrap separately and lets the existing
@@ -95,10 +108,11 @@ to use OC does not install Autopilot.
 
 1. Rebase on final `master`; run OC Autopilot, account-registration, work lease,
    frontend and official-site gates.
-2. Make the Autopilot bootstrap use the official preview session; seal the
-   archive with source-bound signed metadata; add tamper, replay and route tests.
-3. Add an atomic official-host publisher and preview-gated Nginx routes. Publish
-   no source bytes before these checks pass.
+2. Build and verify native, self-contained per-platform artifacts; make the
+   publisher reject source-bearing bytes before any network mutation.
+3. Add the signed platform manifest, installer, atomic official-host publisher
+   and preview-gated Nginx routes. Publish no bytes and keep every route 404
+   before all native/source-leak, tamper and route tests pass.
 4. Publish the newest protected center release; deploy it to the test center and
    confirm `/api/setup.autopilot` names only supported non-retired Agents.
 5. From a clean user home, acquire Autopilot from the official URL, spend a real
@@ -113,6 +127,7 @@ to use OC does not install Autopilot.
    sizes, elapsed times, hashes and rollback points in one evidence document.
 
 The private-preview channel is acceptable only when anonymous requests cannot
-obtain product bytes, the shared preview code never appears in committed files
-or access URLs, the selected-OC token is single-use, and every installed byte is
+obtain product bytes, authenticated requests can obtain only native-protected
+product bytes, the shared preview code never appears in committed files or
+access URLs, the selected-OC token is single-use, and every installed byte is
 bound to the final master revision.
