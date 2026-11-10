@@ -1,0 +1,36 @@
+# OC Sprite slim Omnigent runtime (ADR 0155). Upstream core dependencies minus what
+# OC Sprite never uses: claude-agent-sdk (bundles a second Claude Code, 327 MB),
+# openai / openai-agents (SDK harnesses), tiktoken, pillow, keyring, and the
+# uvicorn[standard] extras. Patch 0001 makes the three top-level imports optional.
+# Regenerate the lock with packaging/build.py --lock.
+pyyaml>=6.0,<7
+json5>=0.10,<1
+rich>=14,<15
+prompt_toolkit>=3.0,<4
+mcp>=1.0,<2
+starlette>=1.0.1,<2
+websockets>=10.4,<15
+httpx>=0.27,<1
+ftfy>=6.0
+psutil>=5.9,<8
+cel-python>=0.5
+tomlkit>=0.12,<1
+alembic>=1.0,<2
+anyio>=4.0,<5
+cachetools>=5.0,<7
+filelock>=3.0
+click>=8.0,<10
+fastapi>=0.100,<1
+pexpect>=4.9,<5
+pyte>=0.8,<1
+pydantic>=2.0,<3
+sqlalchemy>=2.0,<3
+zstandard>=0.22,<1
+opentelemetry-api>=1.20,<2
+PyJWT[crypto]>=2.8,<3
+argon2-cffi>=23.1,<24
+packaging>=23,<26
+certifi>=2023.7
+protobuf>=6,<8
+python-dateutil>=2.8,<3
+uvicorn>=0.30,<1

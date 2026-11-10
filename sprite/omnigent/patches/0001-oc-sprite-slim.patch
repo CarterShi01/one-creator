@@ -1,0 +1,118 @@
+diff --git a/omnigent/onboarding/secrets.py b/omnigent/onboarding/secrets.py
+index 3d02fa6..0d8d513 100644
+--- a/omnigent/onboarding/secrets.py
++++ b/omnigent/onboarding/secrets.py
+@@ -36,13 +36,18 @@ from __future__ import annotations
+ import json
+ import os
+ 
+-import keyring
+-import keyring.errors
++try:
++    import keyring
++    import keyring.errors
++except ImportError:  # OC Sprite slim build: the 0600 file backend only.
++    keyring = None  # type: ignore[assignment]
+ 
+ # The subset of keyring exceptions that mean "this backend can't serve the
+ # request" (locked / headless / no backend) — we fall back to the file
+ # backend rather than crash.
+-_KEYRING_ERRORS: tuple[type[Exception], ...] = (keyring.errors.KeyringError,)
++_KEYRING_ERRORS: tuple[type[Exception], ...] = (
++    (keyring.errors.KeyringError,) if keyring is not None else (RuntimeError,)
++)
+ 
+ # Service name under which secrets are stored in the OS keychain. A single
+ # service groups all omnigent secrets; the per-secret ``name`` is the
+@@ -83,7 +88,7 @@ def _use_keyring() -> bool:
+ 
+     :returns: ``True`` unless ``OMNIGENT_DISABLE_KEYRING`` is truthy.
+     """
+-    return not _keyring_disabled()
++    return keyring is not None and not _keyring_disabled()
+ 
+ 
+ def active_backend() -> str:
+diff --git a/omnigent/runtime/compaction.py b/omnigent/runtime/compaction.py
+index 9799239..840b9ee 100644
+--- a/omnigent/runtime/compaction.py
++++ b/omnigent/runtime/compaction.py
+@@ -19,7 +19,10 @@ import logging
+ from dataclasses import dataclass
+ from typing import Any
+ 
+-import tiktoken
++try:
++    import tiktoken
++except ImportError:  # OC Sprite slim build: estimate without tiktoken.
++    tiktoken = None  # type: ignore[assignment]
+ 
+ from omnigent.entities import (
+     CompactionData,
+@@ -149,6 +152,9 @@ def count_tokens(messages: list[dict[str, Any]], model: str) -> int:
+     # Strip provider prefix (e.g. "openai/gpt-4o" -> "gpt-4o")
+     # so tiktoken can look up the model encoding.
+     bare_model = model.split("/", 1)[-1] if "/" in model else model
++    if tiktoken is None:
++        # About four characters per token; the threshold headroom absorbs the error.
++        return len(json.dumps(messages, ensure_ascii=False)) // 4 + 1
+     try:
+         enc = tiktoken.encoding_for_model(bare_model)
+     except KeyError:
+diff --git a/omnigent/server/app.py b/omnigent/server/app.py
+index 38078f7..bbb1ef7 100644
+--- a/omnigent/server/app.py
++++ b/omnigent/server/app.py
+@@ -828,7 +828,15 @@ def _ensure_default_native_agents(
+     """
+     from omnigent.native.native_coding_agents import NATIVE_CODING_AGENTS
+ 
++    # OC Sprite slim build: seed only the native agents named in
++    # OMNIGENT_SEED_NATIVE_AGENTS (comma-separated keys); unset seeds all.
++    _seed_only = {
++        key.strip() for key in os.environ.get("OMNIGENT_SEED_NATIVE_AGENTS", "").split(",")
++        if key.strip()
++    }
+     for agent in NATIVE_CODING_AGENTS:
++        if _seed_only and agent.key not in _seed_only:
++            continue
+         provider = native_provider_for_key(agent.key)
+         if provider is None:
+             raise OmnigentError(
+diff --git a/omnigent/server/server_config.py b/omnigent/server/server_config.py
+index fc57adf..e58c954 100644
+--- a/omnigent/server/server_config.py
++++ b/omnigent/server/server_config.py
+@@ -41,7 +41,13 @@ from types import MappingProxyType
+ from typing import Any
+ 
+ import yaml
+-from PIL import Image, ImageSequence, UnidentifiedImageError
++try:
++    from PIL import Image, ImageSequence, UnidentifiedImageError
++except ImportError:  # OC Sprite slim build: no Pillow, so no custom raster branding.
++    Image = ImageSequence = None  # type: ignore[assignment]
++
++    class UnidentifiedImageError(Exception):  # type: ignore[no-redef]
++        """Stand-in so ``except`` clauses stay valid without Pillow."""
+ 
+ from omnigent.server.admin_list import resolve_data_dir
+ 
+@@ -455,6 +461,8 @@ def _valid_ico(content: bytes) -> bool:
+     if cursor != len(content):
+         return False
+ 
++    if Image is None:
++        return False
+     decoded_pixels = 0
+     for entry in entries:
+         payload = content[entry.payload_start : entry.payload_end]
+@@ -483,6 +491,8 @@ def _raster_media_type(path: Path, content: bytes) -> str | None:
+     if expected is None:
+         return None
+     expected_format, media_type = expected
++    if Image is None:
++        return None
+     try:
+         with warnings.catch_warnings():
+             warnings.simplefilter("error", Image.DecompressionBombWarning)

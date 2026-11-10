@@ -1,0 +1,19 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "oc-sprite"
+version = "0.1.0"
+description = "OC Sprite: runs unattended OC Tasks with the Code Agents on this machine"
+requires-python = ">=3.12"
+license = { text = "Proprietary" }
+# OC Sprite itself is standard-library only. Its engine, the slim Omnigent
+# build (sprite/omnigent), is installed next to it by install.sh.
+dependencies = []
+
+[project.scripts]
+oc-sprite = "oc_sprite.cli:main"
+
+[tool.setuptools.packages.find]
+include = ["oc_sprite*"]

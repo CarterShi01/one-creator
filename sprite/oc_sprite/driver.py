@@ -1,0 +1,376 @@
+"""The driver: keep each held Task's Agent session going until the Task is accepted.
+
+One tick does, in order:
+
+1. For every held lease: ask OC what the person wants (``check-lease``, which
+   also keeps the lease alive), look at the session, and act —
+   stop it when the lease ended, pass on a new direction, wake it when a
+   question was answered, start the next round when a turn ended without a
+   submission, or restart it when it stalled or failed.
+2. Create Tasks for schedules that are due.
+3. On free concurrency slots, ask OC for unattended work for this machine.
+
+The lease stays the only authority (ADR 0155): the Sprite never submits on the
+Agent's behalf, and everything it decides about rounds and restarts is written
+to the Task's timeline with ``report-progress``.
+"""
+
+from __future__ import annotations
+
+import logging
+import re
+import threading
+import time
+from collections.abc import Callable
+from pathlib import Path
+
+from . import __version__, prompts
+from .config import Config
+from .engine.base import FAILED, GONE, IDLE, WAITING_INPUT, Engine, EngineError, SessionSpec
+from .oc import LeaseClient, OCError
+from .schedules import ScheduleRunner
+from .state import Hold, State
+
+log = logging.getLogger("oc_sprite.driver")
+REGISTER_EVERY = 600.0
+ENGINE_RETRY = 60.0
+CLAIM_BACKOFF = 300.0
+
+
+class Driver:
+    def __init__(self, config: Config, engine: Engine, clients: dict[str, LeaseClient], *,
+                 state: State | None = None, save: Callable[[State], None] | None = None,
+                 clock: Callable[[], float] = time.monotonic, schedules: ScheduleRunner | None = None,
+                 mcp_tokens: dict[str, str] | None = None) -> None:
+        self.config = config
+        self.engine = engine
+        self.clients = {agent: clients[agent] for agent in config.agents if agent in clients}
+        self.state = state or State()
+        self._save = save or (lambda _state: None)
+        self.clock = clock
+        self.schedules = schedules
+        self.mcp_tokens = mcp_tokens or {}
+        self._next_claim = 0.0
+        self._next_register = 0.0
+        self._claim_paused_until = 0.0
+        self._engine_ready = False
+        self._next_engine_try = 0.0
+        self._recovered = False
+
+    # ------------------------------------------------------------ helpers
+    @property
+    def grace(self) -> float:
+        """How long a just-sent message may take before the session looks busy."""
+
+        return max(3.0 * self.config.poll_seconds, 15.0)
+
+    @property
+    def stall_seconds(self) -> float:
+        return self.config.stall_minutes * 60.0
+
+    def _report(self, hold: Hold, text: str) -> None:
+        try:
+            self.clients[hold.agent].report(hold.token, text)
+        except OCError as error:
+            log.warning("向 OC 汇报失败（%s）：%s", hold.task_ref, error)
+
+    def _stop_session(self, hold: Hold) -> None:
+        if hold.session:
+            try:
+                self.engine.stop(hold.session)
+            except EngineError as error:
+                log.warning("停止会话 %s 失败：%s", hold.session, error)
+        hold.session = ""
+
+    def _drop(self, hold: Hold) -> None:
+        if hold in self.state.holds:
+            self.state.holds.remove(hold)
+
+    def busy_slots(self) -> set[int]:
+        return {hold.slot for hold in self.state.holds}
+
+    # ------------------------------------------------------------ presence
+    def register(self) -> list[str]:
+        """Tell OC this machine is on call, with what it serves and keeps."""
+
+        problems = []
+        summary = self.schedules.summary() if self.schedules else []
+        for agent, client in self.clients.items():
+            try:
+                client.register(label=self.config.machine_label, capacity=self.config.concurrency,
+                                version=__version__, projects=sorted(self.config.projects),
+                                schedules=summary)
+            except OCError as error:
+                problems.append(f"{agent}: {error}")
+                log.warning("向 OC 登记 %s 失败：%s", agent, error)
+        return problems
+
+    # ------------------------------------------------------------- engine
+    def _ensure_engine(self, now: float) -> bool:
+        if self._engine_ready:
+            return True
+        if now < self._next_engine_try:
+            return False
+        try:
+            self.engine.ensure_ready()
+        except EngineError as error:
+            log.error("本机引擎不可用：%s（%d 秒后重试）", error, int(ENGINE_RETRY))
+            self._next_engine_try = now + ENGINE_RETRY
+            return False
+        self._engine_ready = True
+        return True
+
+    # --------------------------------------------------------------- tick
+    def tick(self) -> None:
+        now = self.clock()
+        if not self._ensure_engine(now):
+            return
+        if not self._recovered:
+            self.recover()
+        for hold in list(self.state.holds):
+            try:
+                self._supervise(hold, now)
+            except EngineError as error:
+                log.warning("看护 %s 时本机引擎出错：%s", hold.task_ref, error)
+        if self.schedules is not None:
+            self.schedules.tick()
+        if now >= self._next_register:
+            self.register()
+            self._next_register = now + REGISTER_EVERY
+        if now >= self._next_claim and now >= self._claim_paused_until:
+            self._claim_free(now)
+            self._next_claim = now + self.config.claim_seconds
+        self._save(self.state)
+
+    def run(self, stop: threading.Event) -> None:
+        log.info("OC 小精灵 %s 在 %s 上运行，连接 %s", __version__, self.config.machine_label,
+                 self.config.oc_url)
+        while not stop.is_set():
+            try:
+                self.tick()
+            except Exception:  # one bad tick must not end the service
+                log.exception("这一轮出错，下一轮继续")
+            stop.wait(self.config.poll_seconds)
+        self.shutdown()
+
+    def shutdown(self) -> None:
+        """Hand every held Task back so another machine (or this one later) can take it."""
+
+        for hold in list(self.state.holds):
+            self._stop_session(hold)
+            try:
+                self.clients[hold.agent].release(
+                    hold.token, f"OC 小精灵在 {self.config.machine_label} 上停止运行，任务交回", blocked=False)
+            except (OCError, KeyError) as error:
+                log.warning("交回 %s 失败：%s", hold.task_ref, error)
+            self._drop(hold)
+        self._save(self.state)
+
+    # ------------------------------------------------------------ recover
+    def recover(self) -> None:
+        """After a restart, keep supervising what is still held and drop the rest."""
+
+        self._recovered = True
+        now = self.clock()
+        for hold in list(self.state.holds):
+            client = self.clients.get(hold.agent)
+            if client is None:
+                self._drop(hold)
+                continue
+            try:
+                status = client.check(hold.token)
+            except OCError as error:
+                if not error.reachable:
+                    continue
+                status = {"ok": False}
+            if not status.get("ok"):
+                self._stop_session(hold)
+                self._drop(hold)
+                continue
+            hold.activity_at, hold.sent_at = now, 0.0
+            if not hold.session or self.engine.state(hold.session).status == GONE:
+                hold.session = ""
+                self._restart(hold, "小精灵重启后原会话已不在", now=now, count=False)
+
+    # -------------------------------------------------------------- claim
+    def _claim_free(self, now: float) -> None:
+        free = [slot for slot in range(self.config.concurrency) if slot not in self.busy_slots()]
+        for slot in free:
+            attempts = 0
+            for agent, client in self.clients.items():
+                while attempts < 3:
+                    attempts += 1
+                    try:
+                        answer = client.next_task(slot)
+                    except OCError as error:
+                        log.warning("向 OC 领任务失败：%s", error)
+                        return
+                    work = answer.get("work") if isinstance(answer, dict) else None
+                    if not work:
+                        break
+                    if self._start(agent, slot, work, now):
+                        break
+                    if now < self._claim_paused_until:
+                        return
+                if slot in self.busy_slots():
+                    break
+
+    def _branch(self, project: str, task_id: str, attempt: object, folder: str) -> str:
+        mode = self.config.worktrees
+        if mode == "off" or (mode == "auto" and self.config.concurrency <= 1):
+            return ""
+        if not (Path(folder) / ".git").exists():
+            return ""
+        name = re.sub(r"[^A-Za-z0-9._-]+", "-", f"oc/{project}-{task_id}-a{attempt}")
+        return name.strip("-")[:100]
+
+    def _start(self, agent: str, slot: int, work: dict, now: float) -> bool:
+        lease, task = work.get("lease") or {}, work.get("task") or {}
+        project = str(task.get("project") or "")
+        client = self.clients[agent]
+        folder = self.config.projects.get(project)
+        if not folder:
+            client.release(str(lease.get("token")), "这台机器没有为该项目配置文件夹", blocked=False)
+            return False
+        hold = Hold(
+            agent=agent, slot=slot, lease_id=str(lease.get("lease_id")), token=str(lease.get("token")),
+            project=project, task_id=str(task.get("id")), task_ref=str(task.get("ref") or task.get("id")),
+            title=str(task.get("title") or ""), workspace=folder, work=work,
+            control_revision=int((work.get("control") or {}).get("revision") or 0),
+            note=str((work.get("control") or {}).get("note") or ""),
+            activity_at=now, sent_at=now,
+        )
+        try:
+            hold.session = self._open(hold, restart_note="")
+        except EngineError as error:
+            log.error("为 %s 开会话失败：%s", hold.task_ref, error)
+            client.release(hold.token, f"小精灵在 {self.config.machine_label} 上无法开会话：{error}"[:480],
+                           blocked=False)
+            self._claim_paused_until = now + CLAIM_BACKOFF
+            self._engine_ready = False
+            return False
+        hold.activity = self._activity(hold)
+        self.state.holds.append(hold)
+        self._report(hold, f"OC 小精灵在 {self.config.machine_label} 上开工（{agent}，第 1 轮）")
+        log.info("开始 %s：%s", hold.task_ref, hold.title)
+        return True
+
+    def _activity(self, hold: Hold) -> str:
+        try:
+            return self.engine.state(hold.session).activity if hold.session else ""
+        except EngineError:
+            return ""
+
+    def _open(self, hold: Hold, *, restart_note: str) -> str:
+        attempt = (hold.work.get("lease") or {}).get("attempt_no") or 1
+        return self.engine.open(SessionSpec(
+            agent=hold.agent, workspace=hold.workspace,
+            title=f"OC {hold.task_ref} {hold.title}"[:200],
+            first_message=prompts.first_message(hold.work, machine_label=self.config.machine_label,
+                                                 restart_note=restart_note),
+            mcp_url=self.config.oc_url.rstrip("/") + "/mcp",
+            mcp_token=self.mcp_tokens.get(hold.agent, ""),
+            labels={"oc.lease": hold.lease_id, "oc.task": hold.task_ref},
+            branch=self._branch(hold.project, hold.task_id, attempt, hold.workspace)
+            if not hold.restarts else "",
+        ))
+
+    # ---------------------------------------------------------- supervise
+    def _supervise(self, hold: Hold, now: float) -> None:
+        client = self.clients.get(hold.agent)
+        if client is None:
+            self._drop(hold)
+            return
+        try:
+            status = client.check(hold.token)
+        except OCError as error:
+            if not error.reachable:
+                log.warning("暂时连不上 OC，会话继续：%s", error)
+                return
+            self._end(hold, f"OC 不再认这份租约：{error}")
+            return
+        if not status.get("ok"):
+            self._end(hold, f"租约已结束（{status.get('state')}）")
+            return
+        control = status.get("control") or {}
+        revision = int(control.get("revision") or 0)
+        if revision > hold.control_revision:
+            note = str(control.get("note") or "")
+            if note and note != hold.note and hold.session:
+                self.engine.send(hold.session, prompts.steer_message(note))
+                hold.sent_at = hold.activity_at = now
+            hold.note, hold.control_revision = note, revision
+        session = self.engine.state(hold.session) if hold.session else None
+        if session is not None and session.activity != hold.activity:
+            hold.activity, hold.activity_at = session.activity, now
+        if status.get("state") == "waiting_human":
+            hold.waiting, hold.answer_nudged, hold.activity_at = True, False, now
+            return
+        idle = session is not None and session.status == IDLE
+        answered = hold.waiting or (status.get("answer_pending") and not hold.answer_nudged)
+        if answered and idle and now - hold.sent_at >= self.grace:
+            # The question was answered while the session sat idle: wake it once.
+            hold.waiting, hold.answer_nudged = False, True
+            self.engine.send(hold.session, prompts.answered_message())
+            hold.sent_at = hold.activity_at = now
+            return
+        hold.waiting = False
+        if control.get("desired") == "pause":
+            hold.activity_at = now
+            return
+        if session is None or session.status in {FAILED, GONE}:
+            why = "会话意外结束"
+            if session is not None and session.detail and session.detail not in {"failed", "gone"}:
+                why += f"（{session.detail}）"
+            self._restart(hold, why, now=now)
+            return
+        if idle:
+            if now - hold.sent_at < self.grace:
+                return
+            if hold.round >= self.config.max_rounds:
+                self._give_up(hold, f"已经发动 {hold.round} 轮仍未提交，交给人处理", blocked=True)
+                return
+            hold.round += 1
+            self.engine.send(hold.session, prompts.continue_message(hold.round, self.config.max_rounds))
+            hold.sent_at = hold.activity_at = now
+            self._report(hold, f"上一轮结束但未提交，开始第 {hold.round} 轮")
+            return
+        if now - hold.activity_at > self.stall_seconds:
+            why = ("会话在等权限确认，无人值守下没人能答" if session.status == WAITING_INPUT
+                   else f"会话超过 {self.config.stall_minutes} 分钟没有动静")
+            self._restart(hold, why, now=now)
+
+    def _restart(self, hold: Hold, why: str, *, now: float, count: bool = True) -> None:
+        self._stop_session(hold)
+        if count and hold.restarts >= self.config.max_restarts:
+            self._give_up(hold, f"{why}；已重开 {hold.restarts} 次仍不行，交给人处理", blocked=True)
+            return
+        if count:
+            hold.restarts += 1
+        note = (f"{why}，小精灵已停掉上一个会话并开了这个新会话。请先调用 report-progress 看当前指令，"
+                "并检查工作目录里已有的改动，接着完成任务。")
+        try:
+            hold.session = self._open(hold, restart_note=note)
+        except EngineError as error:
+            self._give_up(hold, f"{why}；重开会话失败：{error}"[:480], blocked=False)
+            self._engine_ready = False
+            return
+        hold.activity, hold.activity_at, hold.sent_at = self._activity(hold), now, now
+        self._report(hold, f"{why}，已重开会话（第 {hold.restarts} 次）" if count else f"{why}，已重开会话")
+
+    def _give_up(self, hold: Hold, reason: str, *, blocked: bool) -> None:
+        self._stop_session(hold)
+        try:
+            self.clients[hold.agent].release(hold.token, reason, blocked=blocked)
+        except OCError as error:
+            log.warning("交回 %s 失败：%s", hold.task_ref, error)
+        log.warning("放弃 %s：%s", hold.task_ref, reason)
+        self._drop(hold)
+
+    def _end(self, hold: Hold, reason: str) -> None:
+        self._stop_session(hold)
+        log.info("结束 %s：%s", hold.task_ref, reason)
+        self._drop(hold)
+
+
+__all__ = ["Driver"]

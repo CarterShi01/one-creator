@@ -1,0 +1,221 @@
+"""Omnigent engine, pairing, schedules and configuration."""
+
+from __future__ import annotations
+
+import io
+import json
+import os
+import tarfile
+import stat
+import tempfile
+import threading
+import unittest
+from datetime import datetime
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from unittest.mock import patch
+
+from oc_sprite import pairing
+from oc_sprite.config import Config, Credentials, Paths, Schedule
+from oc_sprite.engine.base import GONE, IDLE, SessionSpec
+from oc_sprite.engine.omnigent import OmnigentEngine
+from oc_sprite.schedules import ScheduleRunner, due_slot, next_run
+from oc_sprite.state import State
+
+from fakes import FakeLeases
+
+
+class FakeHttp:
+    """A loopback HTTP server whose routes the test sets."""
+
+    def __init__(self) -> None:
+        self.routes: dict[tuple[str, str], object] = {}
+        self.requests: list[dict] = []
+        outer = self
+
+        class Handler(BaseHTTPRequestHandler):
+            def log_message(self, *args):
+                pass
+
+            def _serve(self):
+                length = int(self.headers.get("Content-Length") or 0)
+                body = self.rfile.read(length) if length else b""
+                path = self.path.split("?")[0]
+                is_json = "json" in (self.headers.get("Content-Type") or "")
+                outer.requests.append({"method": self.command, "path": self.path,
+                                       "headers": dict(self.headers), "raw": body,
+                                       "body": json.loads(body) if body and is_json else None})
+                route = outer.routes.get((self.command, path))
+                if callable(route):
+                    route = route(outer.requests[-1])
+                if route is None:
+                    self.send_response(404)
+                    self.end_headers()
+                    return
+                status, value, headers = (route + ({},))[:3] if isinstance(route, tuple) else (200, route, {})
+                raw = value if isinstance(value, bytes) else json.dumps(value).encode()
+                self.send_response(status)
+                for key, item in {"Content-Type": "application/json", **headers}.items():
+                    self.send_header(key, item)
+                self.send_header("Content-Length", str(len(raw)))
+                self.end_headers()
+                self.wfile.write(raw)
+
+            do_GET = do_POST = _serve
+
+        self.server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+        self.url = f"http://127.0.0.1:{self.server.server_address[1]}"
+        threading.Thread(target=self.server.serve_forever, daemon=True).start()
+
+    def close(self) -> None:
+        self.server.shutdown()
+
+
+class Temp(unittest.TestCase):
+    def setUp(self) -> None:
+        self.tmp = tempfile.TemporaryDirectory()
+        self.root = Path(self.tmp.name)
+        self.paths = Paths(self.root / "config", self.root / "state")
+
+    def tearDown(self) -> None:
+        self.tmp.cleanup()
+
+
+class ConfigTest(Temp):
+    def test_round_trip_private_files_and_validation(self):
+        folder = self.root / "repo"
+        folder.mkdir()
+        config = Config(oc_url="https://oc.example.test", machine_label="Build Box 01",
+                        agents=["claude"])
+        self.assertEqual(config.machine_ref, "machine://build-box-01")
+        config.add_project("demo", str(folder))
+        config.schedules.append(Schedule(id="nightly", project="demo", title="Nightly",
+                                         daily_at="02:00"))
+        config.save(self.paths)
+        mode = stat.S_IMODE(os.stat(self.paths.config_file).st_mode)
+        self.assertEqual(mode, 0o600)
+        loaded = Config.load(self.paths)
+        self.assertEqual(loaded.projects, {"demo": str(folder.resolve())})
+        self.assertEqual(loaded.schedules[0].every, "daily 02:00")
+        with self.assertRaises(ValueError):
+            config.add_project("demo", str(self.root / "missing"))
+        with self.assertRaises(ValueError):
+            config.add_project("bad name", str(folder))
+        config.concurrency = 9
+        with self.assertRaises(ValueError):
+            config.validate()
+        with self.assertRaises(ValueError):
+            Schedule(id="x", project="demo", title="t", every_minutes=10, daily_at="01:00").validate()
+        credentials = Credentials(self.paths)
+        credentials.put("hand-claude", "secret")
+        self.assertEqual(credentials.hand("claude"), "secret")
+        self.assertEqual(stat.S_IMODE(os.stat(self.paths.credentials_dir / "hand-claude").st_mode), 0o600)
+
+
+class ScheduleTest(Temp):
+    def test_due_slots_and_task_creation_once_per_slot(self):
+        every = Schedule(id="hourly", project="demo", title="Hourly", every_minutes=60)
+        daily = Schedule(id="nightly", project="demo", title="Nightly", daily_at="02:00")
+        now = datetime(2026, 11, 10, 1, 30)
+        self.assertIsNotNone(due_slot(every, None, now))
+        self.assertIsNone(due_slot(every, datetime(2026, 11, 10, 1, 0), now))
+        self.assertIsNone(due_slot(daily, None, now))
+        self.assertEqual(next_run(daily, None, now), datetime(2026, 11, 10, 2, 0))
+        later = datetime(2026, 11, 10, 2, 5)
+        self.assertEqual(due_slot(daily, None, later), "d20261110")
+        self.assertIsNone(due_slot(daily, later, datetime(2026, 11, 10, 23, 0)))
+        self.assertEqual(next_run(daily, later, later), datetime(2026, 11, 11, 2, 0))
+
+        oc = FakeLeases()
+        config = Config(oc_url="https://oc", machine_label="box", projects={"demo": "/srv/demo"},
+                        schedules=[every, daily])
+        state = State()
+        clock = {"now": later}
+        runner = ScheduleRunner(config, state, oc.client("claude"), now=lambda: clock["now"])
+        created = runner.tick()
+        self.assertEqual({row["schedule"] for row in created}, {"hourly", "nightly"})
+        arguments = oc.created[0]
+        self.assertEqual((arguments["runner"], arguments["machine"]), ("sprite", "machine://box"))
+        self.assertEqual(arguments["execution_mode"], "automatic")
+        self.assertTrue(arguments["idempotency_key"].startswith("sprite-box-"))
+        self.assertEqual(runner.tick(), [])
+        summary = {row["id"]: row for row in runner.summary()}
+        self.assertEqual(summary["nightly"]["next_run_at"], "2026-11-11T02:00")
+
+
+class PairingTest(Temp):
+    def test_device_flow_issues_one_credential_per_agent(self):
+        server = FakeHttp()
+        try:
+            server.routes[("POST", "/v1/account/device-authorizations")] = lambda request: (201, {
+                "ok": True, "user_code": "ABCD-EFGH", "expires_in": 600,
+                "machine_ref": request["body"]["machine_ref"],
+                "machine_label": request["body"]["machine_label"],
+                "verification_uri_complete": server.url + "/link?request=ABCD-EFGH"})
+            server.routes[("POST", "/v1/account/device-authorizations/exchange")] = {
+                "ok": True, "client_credential": "oc_client_x", "principal_ref": "principal://alice"}
+            server.routes[("POST", "/v1/account/hands")] = lambda request: (201, {
+                "token": "oc_hand_" + request["body"]["label"], "label": request["body"]["label"]})
+            config = Config(oc_url=server.url, machine_label="box")
+            link = pairing.start(config, self.paths)
+            self.assertEqual(server.requests[0]["body"]["agent"], "sprite")
+            self.assertEqual(len(server.requests[0]["body"]["code_challenge"]), 43)
+            self.assertEqual(pairing.PendingLink.load(self.paths).user_code, "ABCD-EFGH")
+            pairing.finish(link, "wxyz-2345-6789", config, self.paths, ["claude", "codex"])
+            exchange = server.requests[1]["body"]
+            self.assertEqual(exchange["authorization_code"], "WXYZ-2345-6789")
+            self.assertEqual(exchange["code_verifier"], link.verifier)
+            self.assertEqual(server.requests[2]["headers"]["Authorization"], "Bearer oc_client_x")
+            self.assertEqual(server.requests[2]["body"], {"label": "box-sprite-claude", "engine": "mcp"})
+            credentials = Credentials(self.paths)
+            self.assertEqual(credentials.hand("codex"), "oc_hand_box-sprite-codex")
+            self.assertEqual(Config.load(self.paths).agents, ["claude", "codex"])
+            self.assertIsNone(pairing.PendingLink.load(self.paths))
+        finally:
+            server.close()
+
+
+class OmnigentEngineTest(unittest.TestCase):
+    def test_open_send_stop_and_state_use_the_session_api(self):
+        server = FakeHttp()
+        try:
+            server.routes[("GET", "/health")] = {"status": "ok"}
+            server.routes[("GET", "/v1/agents")] = {"data": [{"id": "agent-claude", "name": "claude-native-ui"}]}
+            server.routes[("GET", "/v1/hosts")] = {"hosts": [{"host_id": "h1", "online": True}]}
+            server.routes[("POST", "/v1/sessions")] = {"session_id": "conv_1"}
+            server.routes[("POST", "/v1/sessions/conv_1/events")] = {"ok": True}
+            server.routes[("GET", "/v1/sessions/conv_1")] = {"id": "conv_1", "status": "idle",
+                                                             "updated_at": 5}
+            engine = OmnigentEngine(url=server.url, start=False)
+            engine.ensure_ready()
+            ref = engine.open(SessionSpec(agent="claude", workspace="/srv/demo", title="t",
+                                          first_message="hello", mcp_url="https://oc/mcp",
+                                          mcp_token="tok", labels={"oc.lease": "wl_1"}))
+            self.assertEqual(ref, "conv_1")
+            raw = next(r for r in server.requests if r["path"] == "/v1/sessions")["raw"]
+            metadata = json.loads(raw.split(b"application/json\r\n\r\n", 1)[1].split(b"\r\n--", 1)[0])
+            self.assertEqual((metadata["host_id"], metadata["workspace"]), ("h1", "/srv/demo"))
+            self.assertEqual(metadata["labels"]["oc.lease"], "wl_1")
+            gz = raw.split(b"application/gzip\r\n\r\n", 1)[1].rsplit(b"\r\n--", 1)[0]
+            with tarfile.open(fileobj=io.BytesIO(gz)) as archive:
+                config = json.loads(archive.extractfile("config.yaml").read())
+            self.assertEqual(config["executor"]["config"], {"harness": "claude-native",
+                                                            "permission_mode": "auto"})
+            self.assertEqual(config["tools"]["oc"]["headers"], {"Authorization": "Bearer tok"})
+            self.assertEqual(config["tools"]["oc"]["url"], "https://oc/mcp")
+            events = [r["body"] for r in server.requests if r["path"].endswith("/events")]
+            self.assertEqual(events[0]["data"]["content"][0]["text"], "hello")
+            self.assertEqual(engine.state(ref).status, IDLE)
+            engine.stop(ref)
+            self.assertEqual(server.requests[-1]["body"], {"type": "stop_session"})
+            self.assertEqual(engine.state("missing").status, GONE)
+        finally:
+            server.close()
+
+    def test_refuses_a_non_loopback_omnigent(self):
+        with self.assertRaises(Exception):
+            OmnigentEngine(url="https://omnigent.example.com")
+
+
+if __name__ == "__main__":
+    unittest.main()
