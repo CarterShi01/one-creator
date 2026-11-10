@@ -23,6 +23,7 @@ The signature is verified by every installer and updater
 from __future__ import annotations
 
 import argparse
+import http.cookiejar
 import hashlib
 import json
 import os
@@ -242,8 +243,11 @@ def verify_receipt(receipt_path: Path, package: Path, *,
     raise ReleaseHostError("publication receipt does not match the package")
 
 
-def _fetch(url: str, sink: Any) -> dict[str, Any]:
-    opener = urllib.request.build_opener(urllib.request.ProxyHandler({}), _NoRedirect())
+def _fetch(url: str, sink: Any, cookie_jar: http.cookiejar.FileCookieJar | None = None) -> dict[str, Any]:
+    handlers: list[Any] = [urllib.request.ProxyHandler({}), _NoRedirect()]
+    if cookie_jar is not None:
+        handlers.append(urllib.request.HTTPCookieProcessor(cookie_jar))
+    opener = urllib.request.build_opener(*handlers)
     try:
         with opener.open(urllib.request.Request(url, method="GET"), timeout=120) as response:
             if response.status != 200:
@@ -264,9 +268,19 @@ def _fetch(url: str, sink: Any) -> dict[str, Any]:
 
 
 def verify_publication(receipt_path: Path, package: Path, *,
-                       public_base_url: str = DEFAULT_PUBLIC_BASE_URL) -> dict[str, Any]:
-    """Download every public file anonymously and compare it with the package."""
+                       public_base_url: str = DEFAULT_PUBLIC_BASE_URL,
+                       cookie_jar_path: Path | None = None) -> dict[str, Any]:
+    """Download every gated public file and compare it with the retained package."""
     receipt = verify_receipt(receipt_path, package, public_base_url=public_base_url)
+    cookie_jar = None
+    if cookie_jar_path is not None:
+        if not cookie_jar_path.is_absolute() or not cookie_jar_path.is_file() or cookie_jar_path.is_symlink():
+            raise ReleaseHostError("preview cookie jar must be one absolute regular file")
+        cookie_jar = http.cookiejar.MozillaCookieJar(str(cookie_jar_path))
+        try:
+            cookie_jar.load(ignore_discard=True, ignore_expires=False)
+        except (OSError, http.cookiejar.LoadError) as error:
+            raise ReleaseHostError("preview cookie jar is not a valid Netscape cookie file") from error
     with tarfile.open(package, "r") as bundle:
         signature_sha256 = hashlib.sha256(
             bundle.extractfile(bundle.getmember(SIGNATURE_NAME)).read()).hexdigest()
@@ -276,7 +290,7 @@ def verify_publication(receipt_path: Path, package: Path, *,
     artifacts = []
     for url, digest in expected.items():
         hasher = hashlib.sha256()
-        row = _fetch(url, hasher.update)
+        row = _fetch(url, hasher.update, cookie_jar)
         if hasher.hexdigest() != digest:
             raise ReleaseHostError(f"public file differs from the published release: {url}")
         if not row["immutable_cache"]:
@@ -306,6 +320,8 @@ def main(argv: list[str] | None = None) -> int:
         verify.add_argument("--receipt", type=Path, required=True)
         verify.add_argument("--package", type=Path, required=True)
         verify.add_argument("--public-base-url", default=DEFAULT_PUBLIC_BASE_URL)
+        if name == "verify-publication":
+            verify.add_argument("--cookie-jar", type=Path)
     args = parser.parse_args(argv)
     try:
         if args.command == "build":
@@ -321,7 +337,8 @@ def main(argv: list[str] | None = None) -> int:
                                     public_base_url=args.public_base_url)
         else:
             result = verify_publication(args.receipt.resolve(), args.package.resolve(),
-                                        public_base_url=args.public_base_url)
+                                        public_base_url=args.public_base_url,
+                                        cookie_jar_path=args.cookie_jar.resolve() if args.cookie_jar else None)
     except (ReleaseHostError, OSError, KeyError, tarfile.TarError) as error:
         print(json.dumps({"ok": False, "reason": str(error)}), file=sys.stderr)
         return 1

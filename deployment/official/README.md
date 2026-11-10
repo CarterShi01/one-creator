@@ -4,27 +4,29 @@ The OC provider's own infrastructure: where signed runtime releases are
 published, and the official Home (account, membership, Instance claim). It
 holds no customer Workspace data and is never in a customer's network path.
 
-## Current security hold
+## Private-preview acquisition
 
-Public acquisition is intentionally closed by ADR 0152. Candidate files may be
-received and retained on the release host for controlled testing, but
-`/releases`, `/install.sh` and `/server/catalog.json` return 404, Official Home
-advertises no release, and the website renders every installer as unavailable.
-The public site also ships no JavaScript source maps.
+Anonymous product acquisition remains closed by ADR 0152. The owner has approved
+one narrower channel: an invited tester may install an immutable, signed and
+protected Linux release through the website preview gate. `install.sh` is public
+because it contains no product bytes. It reads the preview code silently from
+`/dev/tty`, exchanges it over HTTPS for a signed cookie, and uses that cookie for
+`/releases/native/**`; the temporary cookie jar is deleted on exit. The catalog
+and runtime never become anonymous. Windows/macOS stay unavailable until their
+platform gates pass. The public site ships no JavaScript source maps.
 
 The production website is additionally behind a temporary invited-tester gate.
 Its cleartext code is operator-held only: Official Home receives
 `OC_PREVIEW_ACCESS_CODE_SHA256` and an independent
 `OC_PREVIEW_SESSION_SECRET_B64`, while Nginx validates the signed HttpOnly
-session through a loopback `auth_request`. This gate limits who can inspect the
-changing website; it does not approve or publish any installer. The acquisition
-security hold below remains authoritative after a tester enters the site.
+session through a loopback `auth_request`. The same session protects Linux
+catalog and runtime bytes. It is an invitation boundary, not DRM and not approval
+for a stable anonymous release.
 
 Do not enable a download merely because a candidate passes functional tests.
-One immutable candidate needs security scanning, hardening, source
-protection/package encryption, native signing and owner approval before a
-separate reviewed change may expose it. Until then, installation and onboarding
-tests use local retained bytes or a mock acquisition origin.
+An invited Linux candidate still needs protected-artifact checks, an Ed25519
+manifest, immutable publication verification and explicit owner approval. Stable
+anonymous releases additionally keep the full ADR 0152 platform/security gates.
 
 ## What a retained release candidate is
 
@@ -76,14 +78,14 @@ CONTEXTOCTOPUS_INSTALL_RELEASE_HOST=YES \
   deployment/official/install-fallback-edge.sh /absolute/path/to/contextoctopus-release-publisher.pub
 ```
 
-Installs the receiver and adds the closed `/releases/` route to the existing
+Installs the receiver and adds the preview-gated `/releases/native/` route to the existing
 `oc.enjoyapier.cloud` TLS server (`oc.enjoyapier.cloud.nginx.conf`), keeping an
 exact Nginx backup and rolling back if validation or the public smoke check
 fails. `releases.contextoctopus.com.nginx.conf` is a closed template for a
 future dedicated release origin; issuing DNS or a certificate does not expose
 the retained bytes.
 
-## Building and retaining a candidate during the security hold
+## Building and publishing an invited Linux candidate
 
 On the controlled release machine, from a clean `master`:
 
@@ -92,21 +94,24 @@ On the controlled release machine, from a clean `master`:
 CONTEXTOCTOPUS_BUILD_OFFICIAL_RELEASE=YES \
   deployment/official/build-official-release.sh <semver>
 
-# 2. Optionally retain it on the release host (needs RELEASE_PUBLISH_*).
-#    The public edge remains 404; this is not publication.
+# 2. Retain immutable bytes on the restricted release host (needs RELEASE_PUBLISH_*).
 CONTEXTOCTOPUS_PUBLISH_OFFICIAL_RELEASE=YES \
 RELEASE_PUBLICATION_PACKAGE_PATH=$PWD/dist/official/<semver>/publication.tar \
 RELEASE_PUBLICATION_RECEIPT_PATH=$PWD/dist/official/<semver>/receipt.json \
   deployment/official/publish-package.sh
 ```
 
-Do not run `publish-personal-offer.sh`, build the public site with
-`OC_SERVER_DOWNLOAD_DIR`, or populate the four `OC_HOME_*` release values while
-the hold is active. The public-byte verifier is intentionally expected to fail
-with 404. Functional installation uses the retained local candidate directly.
-After a future candidate passes every ADR 0152 gate and receives explicit owner
-approval, reopening the Nginx route and the anonymous verifier is part of that
-separate reviewed change.
+Exchange the operator-held preview code into a mode-0600 temporary Netscape
+cookie jar, then pass its absolute path as
+`CONTEXTOCTOPUS_PREVIEW_COOKIE_JAR` to `publish-personal-offer.sh`. The verifier
+downloads every gated byte without redirects and compares it with the retained
+publication package before generating `install.sh` and `catalog.json`. Build the
+site with `OC_SERVER_DOWNLOAD_DIR`, deploy it, and populate the four `OC_HOME_*`
+release values only from that verified output. Never put the preview code or
+cookie into Git, a URL, a shell argument, or a CI secret.
+
+Removing the preview gate and enabling anonymous acquisition remains a separate
+future ADR 0152 approval.
 
 `.github/workflows/release.yml` is source verification only and has no release
 authority.

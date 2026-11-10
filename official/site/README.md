@@ -1,10 +1,9 @@
 # ContextOctopus website
 
-> Production acquisition is currently closed by ADR 0152. The public build
-> must render Windows, macOS and Linux installation as unavailable, serve no
-> product package routes, and contain no JavaScript source maps. Positive
-> acquisition paths remain mock/local tests until a protected, scanned and
-> owner-approved immutable release is explicitly enabled.
+> Anonymous product acquisition remains closed by ADR 0152. During private
+> preview, an owner-approved protected Linux release may be acquired only with
+> the signed preview session; Windows and macOS stay unavailable. The public
+> `install.sh` contains no product bytes, and the build contains no source maps.
 
 The public website for OC, written for people who are not technical: what OC is,
 how to get it, and a signed-in home that shows the OCs a person owns.
@@ -15,8 +14,9 @@ namespaces. An invited tester sees `public/preview-access.html`, submits one
 preview code to the loopback official identity service, and receives a signed
 HttpOnly seven-day session. The code and signing secret are never part of this
 static build. `/api/health` remains available to uptime monitoring. Removing
-the preview gate is an explicit operator change; it does not alter the separate
-security hold on installers.
+the preview gate is an explicit operator change. The Linux installer reuses this
+gate: it reads the code silently from the terminal, exchanges it for a temporary
+cookie, and deletes that cookie after the protected runtime download.
 
 | Page | Route | What it is for |
 | --- | --- | --- |
@@ -59,7 +59,7 @@ computer (desktop download) or on the person's own Linux server (one command).
   (`dev-preview`, `release-candidate`, `stable`) to a badge, one sentence under
   the downloads and, for an unsigned preview, a "why does my computer warn me"
   question. Checksums and signing details sit behind "File details".
-- **Server command.** The copy button works only after the live
+- **Server command.** After entering the website preview, the copy button works only after the live
   `/server/catalog.json` confirms the exact command the page was built with;
   otherwise the command is removed, not guessed. Without a published server
   release the card says so and `install.sh` exits nonzero without installing.
@@ -100,10 +100,11 @@ unified/recovery static-file ranges/headers and account routing.
 It never pulls an image, deploys, or connects to a real identity service. Its local
 loopback-only container and project-local fixture files are removed afterward.
 
-The opt-in public acquisition check is a future post-approval gate. It must fail
-while ADR 0152's security hold is active. Once a protected candidate is
-explicitly approved, it starts at the deployed first page, without a
-session, and accepts only an explicitly approved HTTPS origin. It requires the
+The desktop public-acquisition check remains a future post-approval gate and must
+fail while those artifacts are unavailable. The invited Linux acquisition is
+verified separately from a preview Cookie jar. Once a desktop candidate is
+explicitly approved, its check starts at the deployed first page and accepts only
+an explicitly approved HTTPS origin. It requires the
 visible same-origin download link, exact repository descriptor, JSON catalog,
 native MIME/attachment headers, and byte ranges. Candidate acceptance also makes
 the browser download the complete installer and verifies its size and SHA-256:

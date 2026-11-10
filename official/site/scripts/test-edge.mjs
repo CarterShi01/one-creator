@@ -105,13 +105,16 @@ http {
   assert.match(await gated.text(), /OC \/ private preview/);
   assert.equal((await fetch(origins[0] + "/preview-access.js")).status, 200);
   const stagingOrigin = `http://${docker(["port", name, "8082/tcp"])}`;
-  for (const origin of [...origins, stagingOrigin]) {
+  for (const origin of origins) {
     const serverResponse = await fetch(origin + "/server/catalog.json");
-    assert.equal(serverResponse.status, 404);
+    assert.equal(serverResponse.status, 200);
     const scriptResponse = await fetch(origin + "/install.sh");
-    assert.equal(scriptResponse.status, 404);
+    assert.equal(scriptResponse.status, 200);
     assert.equal((await fetch(origin + "/server/missing.json")).status, 404);
   }
+  assert.equal((await fetch(stagingOrigin + "/server/catalog.json")).status, 404);
+  assert.equal((await fetch(stagingOrigin + "/install.sh")).status, 404);
+  assert.equal((await fetch(stagingOrigin + "/server/missing.json")).status, 404);
   for (const origin of origins) {
     const response = await fetch(origin + "/downloads/catalog.json");
     assert.equal(response.status, 200);

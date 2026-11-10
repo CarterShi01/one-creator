@@ -166,7 +166,7 @@ smoke_once() {
   grep -Fq '<title>My OC · ContextOctopus</title>' <<<"$app" || return 1
   [[ "$retired_native_auth" == "308 https://oc.enjoyapier.cloud/account" ]] || return 1
   grep -Fq 'name="oc-build-revision"' <<<"$deep_link" || return 1
-  [[ "$privacy_status" == "200" && "$installer_status" == "404" && "$server_catalog_status" == "404"
+  [[ "$privacy_status" == "200" && "$installer_status" == "200" && "$server_catalog_status" == "200"
     && "$releases_status" == "404" && "$registry_status" == "404" && "$native_bytes_status" == "404" ]]
 }
 

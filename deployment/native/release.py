@@ -255,6 +255,31 @@ done
 root=/opt/contextoctopus
 runtime="$root/runtime/@@RELEASE_ID@@"
 if [[ ! -f "$runtime/runtime.json" ]]; then
+  preview_dir="$(mktemp -d)" || die "无法创建临时凭证目录。"
+  cookie_jar="$preview_dir/preview.cookies"
+  cleanup_preview() {
+    find "$preview_dir" -mindepth 1 -delete 2>/dev/null || true
+    rmdir "$preview_dir" 2>/dev/null || true
+  }
+  trap cleanup_preview EXIT
+  if [[ -n "${OC_PREVIEW_ACCESS_CODE_FILE:-}" ]]; then
+    [[ "$OC_PREVIEW_ACCESS_CODE_FILE" == /* && -f "$OC_PREVIEW_ACCESS_CODE_FILE" && ! -L "$OC_PREVIEW_ACCESS_CODE_FILE" ]] || \
+      die "OC_PREVIEW_ACCESS_CODE_FILE 必须是一个绝对路径的普通文件。"
+    IFS= read -r preview_code < "$OC_PREVIEW_ACCESS_CODE_FILE" || true
+  elif [[ -r /dev/tty ]]; then
+    printf 'OC 安装：请输入官网内测码（输入不会显示）：' >/dev/tty
+    IFS= read -r -s preview_code </dev/tty || die "未能读取内测码。"
+    printf '\n' >/dev/tty
+  else
+    die "当前内测版需要内测码；请在交互式终端运行，或用 OC_PREVIEW_ACCESS_CODE_FILE 指定仅自己可读的内测码文件。"
+  fi
+  [[ "$preview_code" =~ ^[A-Za-z0-9-]{20,128}$ ]] || die "内测码格式不正确。"
+  printf '{"code":"%s"}' "$preview_code" | curl --fail --silent --show-error \
+    --proto '=https' --tlsv1.2 --max-time 30 --cookie-jar "$cookie_jar" \
+    --header 'Content-Type: application/json' --data-binary @- \
+    '@@ORIGIN@@/api/preview/access' >/dev/null || die "内测码未通过验证。"
+  unset preview_code
+  grep -Fq 'oc_preview_access' "$cookie_jar" || die "官网没有签发下载凭证。"
   install -d -m 0755 "$root" "$root/runtime" "$root/downloads"
   archive="$root/downloads/$file"
   size_mb=$(( (size + 1048575) / 1048576 ))
@@ -264,7 +289,8 @@ if [[ ! -f "$runtime/runtime.json" ]]; then
   printf 'OC 安装：正在下载运行组件（@@VERSION@@，约 %sMB）…\n' "$size_mb" >&2
   curl --fail --show-error --progress-bar --proto '=https' --tlsv1.2 --max-filesize "$size" \
     --retry 5 --retry-delay 2 --retry-connrefused --continue-at - \
-    --output "$archive.partial" "@@BASE@@/$file" || die "下载失败；已保留进度，请检查网络后重试。"
+    --cookie "$cookie_jar" --output "$archive.partial" "@@BASE@@/$file" || \
+    die "下载失败；已保留进度，请检查网络或内测资格后重试。"
   if [[ "$(stat -c %s "$archive.partial")" != "$size" ]]; then
     rm -f -- "$archive.partial"
     die "下载的文件大小不对，请重试。"

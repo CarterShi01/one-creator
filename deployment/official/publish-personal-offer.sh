@@ -3,7 +3,7 @@
 #
 #   deployment/official/publish-personal-offer.sh RECEIPT PUBLICATION_PACKAGE [OUTPUT_DIR]
 #
-# 1. downloads every published file anonymously, without redirects, and
+# 1. downloads every published file through the private-preview gate, without redirects, and
 #    compares it with the exact package that was sent to the release host;
 # 2. writes OUTPUT_DIR/{install.sh,catalog.json,verification.json}, the input
 #    of the official site build (OC_SERVER_DOWNLOAD_DIR);
@@ -37,11 +37,17 @@ python="${CONTEXTOCTOPUS_PYTHON:-$repository_root/.venv/bin/python}"
 verification="$(mktemp)"
 trap 'rm -f -- "$verification"' EXIT
 
+cookie_jar="${CONTEXTOCTOPUS_PREVIEW_COOKIE_JAR:-}"
+[[ -n "$cookie_jar" ]] || die 'CONTEXTOCTOPUS_PREVIEW_COOKIE_JAR is required during private preview'
+cookie_jar="$(realpath -- "$cookie_jar")"
+[[ -f "$cookie_jar" && ! -L "$cookie_jar" ]] || die 'preview cookie jar must be a regular file'
+
 # The verifier needs only the standard library and proves the public bytes.
 "$python" "$repository_root/deployment/release_host.py" verify-publication \
   --receipt "$receipt" \
   --package "$package" \
-  --public-base-url "$official_origin/releases" > "$verification" || \
+  --public-base-url "$official_origin/releases" \
+  --cookie-jar "$cookie_jar" > "$verification" || \
   die 'public release verification failed; nothing was written'
 
 "$python" "$repository_root/deployment/native/release.py" website \

@@ -8,20 +8,6 @@
 
 ---
 
-## 安装包体积与下载、安装、更新时长
-
-- **状态**:🟡 方案已定稿，未实施 · **归属**:deployment（部署测试机）/ founder
-- **当前事实**:Linux 包 361MiB、解包 994MiB，Windows 安装器 317MiB。Omnigent 与 Prefect 删除后，
-  再做 CPython 裁剪、xz 归档、标准库预编译、下载续传，Linux 包预计约 50MB、安装后约 215MB（开发机实测推算）。
-  Caddy 按 owner 决定保留，安装包只有一种。
-- **堵点**:等 Omnigent、Prefect 删除合入 master；全部验证需要真机，开发机不做。
-- **下一步**:测试机按交接清单先建度量脚本量基线，再做第一批 M1–M4 并回填回执表；
-  分层更新、桌面端更新方式、是否加 CDN 三项拿到数据后由 owner 决定。
-- **验收**:交接清单 §2 的六项预算达标。
-- **引用**:[`方案与交接清单`](briefs/install-size-and-time-reduction-handoff.md)
-
----
-
 ## 受保护发行：Windows / macOS 真机验证与激活私钥安置
 
 - **状态**:🟡 已实现；Linux 与 Windows x64 受保护运行时已在真机运行，macOS、平台签名与安全扫描仍待完成 ·
@@ -80,12 +66,13 @@
   装在自己的云服务器上是私有云版（公网 IP 或自有域名），两者都不需要 Docker、WSL、Nginx、PostgreSQL、Kanboard。
   容器发布链（Compose、镜像、`update`/`rollback`/`backup` 等）已从仓库删除（ADR 0150）。这取代了 2026-11-08
   "Linux 服务端保持容器化"的决定。
-- **线上事实（2026-11-10）**:Founder 的个人中心已是原生 systemd private18，5/5 healthy，通过
+- **线上事实（2026-11-10）**:Founder 的个人中心已是原生 systemd，服务健康，通过
   `carter-oc` / `carter-studio` 两个真实 HTTPS 域名访问；只保留 private17 rollback。官网、Account 与中心
-  相互独立，所有公开安装/包路径保持关闭，catalog 只返回 `available=false,url=null` 元数据。
-- **堵点**:正式中心的真实 Founder Owner 认领、受保护包安全扫描/平台签名、macOS 真机和公开发布批准。
-- **下一步**:Founder 完成一次真实 WorkOS 认领；在安全扫描、加固、签名和来源核验全部通过并获得明确批准前，
-  继续保持 `/install.sh`、`/server/catalog.json`、`/releases/**`、`/v2/**` 404，不发布任何候选字节。
+  相互独立。Founder 已完成真实 WorkOS 认领；Linux x86_64 受保护包约 54MiB，内测获取经官网内测会话开放，
+  `/v2/**` 继续关闭，匿名请求仍拿不到产品字节。
+- **堵点**:Windows/macOS 平台签名与安全扫描、macOS 真机和匿名正式发布批准。
+- **下一步**:完成本次 Linux 内测发行的正式官网安装验收；随后补 Windows/macOS 原生签名与真机门，
+  在 ADR 0152 全部门禁完成前不移除内测码，也不开放匿名产品包。
 - **引用**:[`交接清单`](briefs/local-native-runtime-handoff.md) · [`终态设计`](briefs/oc-commercial-end-state-design.md) ·
   [`部署总览`](../deployment/README.md)
 
@@ -93,15 +80,16 @@
 
 ## 官网重新设计（面向普通用户）
 
-- **状态**:🟡 已部署并完成 Linux/Windows HTTP 与真实浏览器验收；真实登录和安全发布门仍待完成 · **归属**:founder / deployment
+- **状态**:🟡 已部署并完成 Linux/Windows HTTP、真实浏览器和真实登录验收；Linux 受邀内测发布正在收口 · **归属**:founder / deployment
 - **当前事实**:2026-11-09 Founder 决定官网按大众化产品重新设计：只剩首页、「我的 OC」（`/account`）和隐私页三个页面，
   中英双语，跟随系统明暗；已登录用户打开首页直接进入「我的 OC」。首页的地址表单、Agent 指令、「Recommended cloud」、
   `start.html` 和账户区的部署位置向导已删除。同日 Founder 要求用章鱼做品牌标志并在所有地方统一：标志只有一份定义
   （`tools/brand/mark.mjs`），官网、网页版、桌面客户端、手册、图标和分享卡片都已换成它，由视觉契约检查保证一致。
-- **当前事实（2026-11-10）**:首页、`/account` 与 WorkOS 跳转已在真实 Firefox 验收；三种桌面包显示
-  `Not available yet`，服务器版显示 `not published yet`，安装命令不展示。公开包路径均 404。
-- **堵点**:真实 Founder 登录需要本人凭证；下载可用性继续受安全扫描、签名和发布批准约束。
-- **下一步**:只做真实 Founder 登录/中心 SSO 人工验收；安全门关闭期间保持当前 fail-closed UI 与路由。
+- **当前事实（2026-11-10）**:首页、`/account`、WorkOS 登录与中心 SSO 已在真实浏览器验收；三种桌面包继续
+  `Not available yet`。服务器版只对通过内测码的访问者展示已签名发行，安装脚本再次隐藏验证内测码后下载；
+  匿名访问拿不到 catalog 或 runtime。
+- **堵点**:Windows/macOS 的平台签名、扫描与真机发布门仍未完成。
+- **下一步**:完成 Linux 官网安装、认领、登录和 Workspace 的全新机器复验；桌面包继续 fail closed。
 - **验收**:D1–D12 全部通过（D9–D12 是统一的章鱼标志）。交接说明 §5 的四项内容（价格、首页文案、联系方式、第三方产品名）Founder 已于 2026-11-09 确认按现状发布。
 - **引用**:[`交接说明`](briefs/official-site-redesign-handoff.md) · [`官网 README`](../official/site/README.md)
 

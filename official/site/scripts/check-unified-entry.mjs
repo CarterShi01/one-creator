@@ -111,8 +111,11 @@ assert(appNginx.includes("location /api/ {") && appNginx.includes("proxy_pass ht
 assert(!appNginx.includes("proxy_pass http://127.0.0.1:8787;"), "Official Home still collides with the private OC Edge port");
 assert(!nginx.includes("location /api/native-auth/"), "website overrides the official identity API authority");
 assert(nginx.includes("location = /downloads/catalog.json {") && nginx.includes("location ^~ /downloads/ {"), "public download namespace has no catalog or fail-closed fallback");
-assert(nginx.includes("location = /install.sh {\n    return 404;")
-  && nginx.includes("location = /server/catalog.json {\n    return 404;"), "unreviewed Linux acquisition is exposed");
+assert(nginx.includes("location = /install.sh {") && nginx.includes("auth_request off;")
+  && nginx.includes("alias /var/www/contextoctopus/current/install.sh;")
+  && nginx.includes("location = /server/catalog.json {")
+  && nginx.includes("alias /var/www/contextoctopus/current/server/catalog.json;"),
+"private-preview Linux acquisition is not wired to the verified site publication");
 assert(nginx.includes("location = /v2 { return 404; }")
   && nginx.includes("location ^~ /v2/ { return 404; }"), "held product package namespace falls through to the website");
 for (const artifact of catalog.artifacts) {

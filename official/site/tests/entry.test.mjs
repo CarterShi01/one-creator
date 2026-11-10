@@ -157,6 +157,8 @@ test("the temporary preview gate protects browser routes without blocking native
   assert.match(nginx, /location = \/api\/instances\/claims \{\s*auth_request off;\s*limit_except POST/);
   assert.match(nginx, /location ~ \^\/api\/instances\/claims\/\[A-Za-z0-9_-\]\+\/exchange\$ \{\s*auth_request off;/);
   assert.match(nginx, /location ~ \^\/api\/instances\/\[A-Za-z0-9\._~-\]\+\/activation\$ \{\s*auth_request off;/);
+  assert.match(nginx, /location = \/install\.sh \{[\s\S]*?auth_request off;[\s\S]*?alias \/var\/www\/contextoctopus\/current\/install\.sh;/);
+  assert.match(nginx, /location = \/server\/catalog\.json \{[\s\S]*?alias \/var\/www\/contextoctopus\/current\/server\/catalog\.json;/);
   assert.match(nginx, /X-Robots-Tag "noindex, nofollow, noarchive"/);
 
   assert.match(compose, /OC_PREVIEW_ACCESS_CODE_SHA256: \$\{OC_PREVIEW_ACCESS_CODE_SHA256:-\}/);

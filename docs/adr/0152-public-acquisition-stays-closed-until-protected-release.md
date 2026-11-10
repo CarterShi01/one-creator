@@ -17,6 +17,12 @@ superseded_by: null
 
 # 0152. 公开安装获取默认关闭，直到受保护发行通过安全门
 
+> 2026-11-10 补充：owner 明确批准先恢复**受内测码保护的 Linux 内测获取**，不批准匿名产品包。
+> `/install.sh` 可以匿名读取，因为它只含固定摘要和引导逻辑；运行时、清单、签名及
+> `/server/catalog.json` 仍须持有官网签发的 HttpOnly 内测会话。脚本从 `/dev/tty` 隐藏读取内测码，
+> 用 HTTPS 换取临时 Cookie，下载结束即删除。这是受邀内测通道，不等于本 ADR 所说的正式匿名发行，
+> Windows/macOS 与完全公开下载的其余门禁不变。
+
 ## 决策
 
 开发完成、运行通过和允许匿名下载是三个不同状态。当前只允许前两者：
@@ -24,16 +30,17 @@ superseded_by: null
 | 表面 | 默认生产状态 |
 | --- | --- |
 | 官网 Windows / macOS 下载 | 显示 unavailable；不存在真实下载链接 |
-| 官网 Linux server 安装 | 显示 unavailable；不显示或复制 shell 命令 |
-| `/install.sh`、`/server/catalog.json` | 404 |
-| `/releases`、`/releases/**` | 404；候选字节可保留在发布机私有磁盘 |
-| Official Home install options | 四个发行字段为空，三个 placement 都返回 unavailable |
+| 官网 Linux server 安装 | 仅在通过官网内测码后显示受控的一行命令 |
+| `/install.sh` | 可匿名读取无产品字节的引导脚本；执行时必须验证内测码 |
+| `/server/catalog.json`、`/releases/native/**` | 仅签名内测会话可取；匿名请求不得获得产品元数据或字节 |
+| `/releases` 其他路径 | 404；接收暂存区永不公开 |
+| Official Home install options | 仅指向已签名、已保护、不可变且通过来源复核的 Linux 内测发行 |
 | OCI registry | 只允许发布机 loopback 使用，不作为用户获取通道 |
 | 官网 JavaScript source map | 不生成、不部署 |
 | 用户运行包 source map | OC 与上游依赖均剔除；整包发布门禁拒绝外部及内嵌 map |
 
-本地及受控 VPS 可以用固定本地文件、fixture 或 mock origin 演练安装、认领、连接、
-备份恢复和升级。测试结果不得写成“公网发行已完成”。
+本地及受控 VPS 可以用固定本地文件、fixture、mock origin 或受邀内测通道演练安装、认领、连接、
+备份恢复和升级。内测结果不得写成“匿名公网正式发行已完成”。
 
 ## 重新开放的门
 
@@ -51,7 +58,7 @@ superseded_by: null
 
 ## 后果
 
-- 发布接收器和签名候选可以继续演练，但公开匿名重下载不再是当前验收手段。
-- 官网重设计可以上线；用户只看到真实可用性，不会看到不可执行的安装承诺。
+- 发布接收器和签名候选可以继续演练；受邀 Linux 内测必须走真实官网字节，公开匿名重下载仍不是当前验收手段。
+- 官网重设计可以上线；通过内测码的用户只看到真实可用性，不会看到不可执行的安装承诺。
 - 中心 OC 的当前端到端验证使用本机受控包完成，Windows 客户端连接测试使用 mock
   acquisition 或已安装测试构件完成。
