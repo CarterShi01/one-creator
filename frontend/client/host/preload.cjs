@@ -31,5 +31,6 @@ contextBridge.exposeInMainWorld("oc", Object.freeze({
   }),
   openAccount: () => ipcRenderer.invoke("oc:account"),
   openExternal: (url) => ipcRenderer.invoke("oc:external", url),
+  openPath: (target) => ipcRenderer.invoke("oc:open-path", target),
   openMenu: () => ipcRenderer.invoke("oc:menu"),
 }));

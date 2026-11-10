@@ -41,13 +41,13 @@ export class ApiClient {
     if (options.onAuthenticationFailure) this.onAuthenticationFailure = options.onAuthenticationFailure;
   }
 
-  async request<T>(path: string, init: RequestInit = {}): Promise<T> {
+  private async send(path: string, init: RequestInit, accept: string): Promise<Response> {
     let response: Response;
     try {
       response = await this.fetcher(`${this.baseUrl}${path}`, {
         credentials: "same-origin",
         ...init,
-        headers: { accept: "application/json", ...init.headers },
+        headers: { accept, ...init.headers },
       });
     } catch (error) {
       throw new CockpitApiError(0, "network", error instanceof Error ? error.message : "网络请求失败", true);
@@ -64,8 +64,19 @@ export class ApiClient {
         response.status === 408 || response.status === 429 || response.status >= 500,
       );
     }
+    return response;
+  }
+
+  async request<T>(path: string, init: RequestInit = {}): Promise<T> {
+    const response = await this.send(path, init, "application/json");
     if (response.status === 204) return undefined as T;
     return response.json() as Promise<T>;
+  }
+
+  /** A binary download (for example the space export zip), with the same error handling as `request`. */
+  async bytes(path: string, signal?: AbortSignal): Promise<Uint8Array> {
+    const response = await this.send(path, signal ? { signal } : {}, "application/zip, application/octet-stream, */*");
+    return new Uint8Array(await response.arrayBuffer());
   }
 
   get<T>(path: string, signal?: AbortSignal): Promise<T> {

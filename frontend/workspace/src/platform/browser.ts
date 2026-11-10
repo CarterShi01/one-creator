@@ -50,6 +50,7 @@ export function createBrowserPlatformBridge(target: Window = window): PlatformBr
       notifications: typeof NotificationApi === "function",
       share: canShare,
       connectionSettings: false,
+      openPath: false,
     },
     safeArea: { top: 0, right: 0, bottom: 0, left: 0 },
     openExternal: async (url) => { target.open(url, "_blank", "noopener,noreferrer"); },
@@ -60,6 +61,7 @@ export function createBrowserPlatformBridge(target: Window = window): PlatformBr
     },
     openConnection: async () => undefined,
     copyText: async (text) => target.navigator.clipboard.writeText(text),
+    openPath: async () => false,
     pickFile: (accept) => browserPickFile(target, accept),
     saveFile: async (input) => { clickDownload(target.document, input); return true; },
     notify: async (input) => {

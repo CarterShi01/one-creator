@@ -16,7 +16,7 @@ export function createDesktopPlatformBridge(target: Window = window, host: Nativ
   return {
     ...browser,
     kind: "desktop",
-    capabilities: { ...browser.capabilities, connectionSettings: host !== null },
+    capabilities: { ...browser.capabilities, connectionSettings: host !== null, openPath: typeof host?.openPath === "function" },
     openExternal: async (url) => {
       if (host) await host.openExternal(url);
       else await browser.openExternal(url);
@@ -24,6 +24,10 @@ export function createDesktopPlatformBridge(target: Window = window, host: Nativ
     openAccount: async () => {
       if (host) await host.openAccount();
       else await browser.openAccount();
+    },
+    openPath: async (path) => {
+      if (!host?.openPath) return false;
+      try { return (await host.openPath(path)).opened; } catch { return false; }
     },
     openConnection: async () => {
       if (host) target.location.assign(CONNECTION_PATH);
