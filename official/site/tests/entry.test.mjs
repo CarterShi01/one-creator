@@ -131,7 +131,7 @@ test("public and recovery edge configs serve only the exact immutable native fil
   assert.match(unified, /return 308 "\/#downloads";/);
 });
 
-test("the temporary preview gate validates only on the server and covers every public route", async () => {
+test("the temporary preview gate protects browser routes without blocking native onboarding", async () => {
   const [page, script, nginx, compose] = await Promise.all([
     readFile(new URL("../public/preview-access.html", import.meta.url), "utf8"),
     readFile(new URL("../public/preview-access.js", import.meta.url), "utf8"),
@@ -152,6 +152,11 @@ test("the temporary preview gate validates only on the server and covers every p
   assert.match(nginx, /proxy_pass http:\/\/127\.0\.0\.1:18787\/api\/preview\/session;/);
   assert.match(nginx, /location = \/api\/preview\/access \{\s*auth_request off;/);
   assert.match(nginx, /location = \/api\/health \{\s*auth_request off;/);
+  assert.match(nginx, /location = \/api\/home\/identity-handoff\/keys \{\s*auth_request off;\s*limit_except GET/);
+  assert.match(nginx, /location = \/api\/instances\/registration-challenges \{\s*auth_request off;\s*limit_except POST/);
+  assert.match(nginx, /location = \/api\/instances\/claims \{\s*auth_request off;\s*limit_except POST/);
+  assert.match(nginx, /location ~ \^\/api\/instances\/claims\/\[A-Za-z0-9_-\]\+\/exchange\$ \{\s*auth_request off;/);
+  assert.match(nginx, /location ~ \^\/api\/instances\/\[A-Za-z0-9\._~-\]\+\/activation\$ \{\s*auth_request off;/);
   assert.match(nginx, /X-Robots-Tag "noindex, nofollow, noarchive"/);
 
   assert.match(compose, /OC_PREVIEW_ACCESS_CODE_SHA256: \$\{OC_PREVIEW_ACCESS_CODE_SHA256:-\}/);
