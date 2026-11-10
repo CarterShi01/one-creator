@@ -67,7 +67,8 @@ OC 是中心化、可私有部署的共享上下文空间，自身没有模型�
 - `encode_directory(definition, *, node_ids=None, base=None) -> DirectoryExport`：把选中的节点编码成
   `{相对路径: bytes}`。`node_ids` 为空时取整图。
 - `select_nodes(definition, *, mutable_only=False, changed_since=None) -> list[str]`：两个通用选择器，
-  由应用组合。`changed_since` 传一个旧的 `GraphDefinition`，结果是新增或内容变化的节点。
+  由应用组合。`changed_since` 传一个旧的 `GraphDefinition`，结果是新增或自身内容变化的节点；
+  只是增减了成员的父节点不算变化，所以父节点的默认内容不会因为用户在它下面加了 Skill 而被导出。
 - `overlay_directory(definition, files, *, id_factory=None) -> DirectoryOverlay`：把目录覆盖到当前图上，
   得到完整的候选 `GraphDefinition` 和变更摘要。之后由宿主走现有的 merge / reconcile 事务，
   即 preview → admit → commit，治理规则不变。
@@ -92,8 +93,9 @@ OC 是中心化、可私有部署的共享上下文空间，自身没有模型�
   消失的节点视为删除。改目录名就是改名。
 - **名字**：目录名是节点名经百分号转义后的结果（处理 Windows 非法字符、保留名、末尾点或空格）；
   大小写冲突时目录名加后缀，并在头部写出真实 `name`。
-- **模板指令**：正文中用 `{{node:<id>|<label>}}` 表示 NodeRef；正文本身含有这个标记时，
-  改为在头部写 JSON 形式的 `instruction_template`，正文留空，保证无损。
+- **模板指令**：头部写 `template: true`，正文中用 `{{node:<id>|<label>}}` 表示 NodeRef；
+  正文无法无损表示时（回车符、相邻文本段等），改为在头部写 JSON 形式的 `instruction_template`，正文留空。
+  头部已有 JSON 指令而正文又不为空时，导入直接报错，绝不静默忽略用户的修改。
 - **祖先占位**：被选节点的祖先如果不在导出范围（例如锁定的系统 Role），只建空目录，ID 记在
   `directory.json` 的 `placeholders` 里，不写它的任何内容。
 
@@ -104,7 +106,7 @@ OC 是中心化、可私有部署的共享上下文空间，自身没有模型�
 | 方法 | 路由 | 说明 | 权限 |
 |---|---|---|---|
 | GET | `/v1/space/tree?path=` | 列出一层：`{path, entries:[{name, path, kind:"dir"\|"file", size, modified_at, editable, area}]}` | 按项目读权限过滤；team/work 需空间读权限 |
-| GET | `/v1/space/file?path=` | `{path, area, editable, media_type, etag, text \| content_base64, size}` | 同上 |
+| GET | `/v1/space/file?path=` | `{path, area, editable, media_type, etag, text \| content_base64, size, truncated}`；`etag` 与 project-resources 一致（SHA-256 十六进制，无前缀） | 同上 |
 | GET | `/v1/space/history?path=&limit=&cursor=` | 合并时间线：`{entries:[{id, source:"files"\|"team", at, actor, op, path, size, before, after, revision?}], next_cursor}` | 空间读权限 |
 | GET | `/v1/space/history/version?id=` | 某条记录之后的文件内容 | 同上 |
 | POST | `/v1/space/restore` `{id}` | 把旧内容作为一次新写入恢复（仅 projects） | 项目写权限 |

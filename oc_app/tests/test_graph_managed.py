@@ -8,6 +8,7 @@ No business Tool is invoked.
 
 import os
 import tempfile
+import json
 import unittest
 from types import SimpleNamespace
 from pathlib import Path
@@ -425,6 +426,51 @@ class ManagedCompositionTests(unittest.IsolatedAsyncioTestCase):
                 draft_commands({"draft_id": "x"}, parse_graph_draft(yaml.safe_dump({
                     "schema": "oc.team-graph-draft/1", "op": "bind_tool", "profile": "qa", "tool": "x",
                     "binding_of": "team/qa", "description": "not a Tool"})), self.graph.head().definition)
+
+    async def test_space_team_folder_exports_only_author_changes_and_imports_governed(self):
+        from contexture.core.graph.directory import parse_front_matter, render_front_matter
+
+        from oc_app.bootstrap.space import ManagedTeamSpace
+        team = ManagedTeamSpace(self.graph)
+        async with self.graph.administration():
+            self.graph.seed()
+            self.assertEqual([p for p in team.files()], [".contexture/directory.json"])
+            with bound(FOUNDER):
+                receipt = self.preview(self.new_skill("oc.rt.skill.review", "team/dev"), "space-1")
+                self.graph.owner.commit(receipt, approval_ref=self.policy.approve(
+                    receipt.prepared.approval_subject_digest))
+            files = team.files()
+            skill = next(p for p in files if p.endswith("/skills/review/SKILL.md"))
+            manifest = json.loads(files[".contexture/directory.json"])
+            self.assertEqual(manifest["nodes"], ["oc.rt.skill.review"])
+            # Only the author's Skill is written; its system ancestors are bare folders.
+            self.assertEqual(sorted(files), sorted([".contexture/directory.json", skill]))
+            self.assertIn(self.ids["team/dev"], manifest["placeholders"].values())
+            fields, _ = parse_front_matter(files[skill], skill)
+            edited = {**files, skill: render_front_matter(fields, "Review the diff carefully.")}
+            with bound(FOUNDER):
+                preview = team.preview(edited)
+                self.assertEqual((preview["changes"], preview["updated"]), (1, ["oc.rt.skill.review"]),
+                                 preview)
+                with bound(AGENT):
+                    with self.assertRaises(PermissionError):
+                        team.commit(edited)
+                committed = team.commit(edited)
+            self.assertEqual(committed["revision"], 3)
+            node = self.graph.head().definition.nodes["oc.rt.skill.review"]
+            self.assertEqual(node.instruction_template.as_json(),
+                             {"parts": [{"kind": "Text", "text": "Review the diff carefully."}]})
+            history = team.history(limit=5)
+            self.assertEqual([row["revision"] for row in history], [3, 2, 1])
+            self.assertEqual(history[0]["actor"], "founder")
+            self.assertTrue(history[0]["at"])
+            # A locked system node cannot be changed through the folder.
+            locked = {**edited, "team/ROLE.md": render_front_matter(
+                {"id": self.ids["work"], "description": "hijack"}, "hijack")}
+            with bound(FOUNDER):
+                refused = team.preview(locked)
+            self.assertEqual(refused["changes"], 0)
+            self.assertTrue(refused["refused"])
 
     async def test_promote_team_changes_between_own_instances(self):
         import json

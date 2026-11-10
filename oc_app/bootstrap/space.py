@@ -1,0 +1,148 @@
+"""Composition adapters giving the Space owner narrow views of other owners."""
+
+from __future__ import annotations
+
+import base64
+from collections.abc import Mapping
+from typing import Any
+
+from contexture.core.graph.errors import GraphError
+
+
+class ProjectSpacePort:
+    """Project rows and Resource writes through the Project owner's API."""
+
+    def __init__(self, project_api: Any) -> None:
+        self.api = project_api
+
+    def visible(self) -> list[dict[str, Any]]:
+        return list(self.api.list_projects().get("projects") or ())
+
+    def project(self, slug: str) -> dict[str, Any] | None:
+        try:
+            return self.api.get_project(slug)
+        except (KeyError, LookupError):
+            return None
+        except PermissionError:
+            return None
+
+    def create(self, slug: str, changes: Mapping[str, Any]) -> dict[str, Any]:
+        return self.api.upsert_project(slug=slug, **dict(changes))
+
+    def upload(self, slug: str, context_path: str, data: bytes,
+               expected_etag: str | None) -> dict[str, Any]:
+        """Write through the owner's own path: binary files only under resources/."""
+        subject = f"project://{slug}"
+        if context_path.startswith("resources/"):
+            return self.api.upload_resource(
+                subject, ref=context_path, content=base64.b64encode(data).decode("ascii"),
+                encoding="base64", expected_etag=expected_etag,
+            )
+        try:
+            body = data.decode("utf-8")
+        except UnicodeDecodeError:
+            raise ValueError("only text can be restored outside resources/") from None
+        return self.api.write_resource(subject, ref=context_path, body=body,
+                                       expected_etag=expected_etag)
+
+
+class ManagedTeamSpace:
+    """The served Team graph in the framework directory form.
+
+    Only what the author owns is exported: effectively mutable nodes that are
+    new or changed since the reviewed seed (revision 1). System Roles and the
+    product's own defaults never leave the graph. Imports are one ordinary
+    reconcile transaction: the Founder's decision approves and commits it,
+    locks and barriers still refuse what they protect.
+    """
+
+    SEED_REVISION = "1"
+
+    def __init__(self, graph: Any) -> None:
+        self.graph = graph
+        self._cache: tuple[str, dict[str, bytes]] | None = None
+
+    def _owner(self):
+        if self.graph.owner is None:
+            raise ValueError("the Team graph is not serving")
+        return self.graph.owner
+
+    def files(self) -> dict[str, bytes]:
+        from contexture.core.graph.directory import encode_directory, select_nodes
+        owner = self._owner()
+        with self.graph.policy.deployment("export the author's Team directory"):
+            head = owner.read(self.graph.graph_id)
+            if self._cache is not None and self._cache[0] == head.definition_digest:
+                return self._cache[1]
+            seed = owner.read(self.graph.graph_id, self.SEED_REVISION).definition
+        selected = select_nodes(head.definition, mutable_only=True, changed_since=seed)
+        files = encode_directory(head.definition, node_ids=selected, revision=head.revision)
+        self._cache = (head.definition_digest, files)
+        return files
+
+    def history(self, *, limit: int) -> list[dict[str, Any]]:
+        owner = self._owner()
+        with self.graph.policy.deployment("read Team history for the space"):
+            history = owner.history(self.graph.graph_id)
+            provenance = owner.provenance(self.graph.graph_id)
+        rows = []
+        for record in reversed(history.records[-limit:]):
+            revision = record.state.revision
+            facts = provenance.get(revision, {})
+            event = dict(record.event or {})
+            actor = str(facts.get("actor_ref") or "")
+            rows.append({"id": f"team:{revision}", "source": "team",
+                         "at": facts.get("written_at"), "actor": actor.split(":", 1)[-1] or None,
+                         "op": "seed" if revision == self.SEED_REVISION else "commit", "path": "team",
+                         "size": None, "before": None, "after": record.state.definition_digest,
+                         "revision": int(revision), "reason": event.get("reason")})
+        return rows
+
+    def _proposal(self, files: Mapping[str, bytes]):
+        from contexture.core.graph.directory import overlay_directory
+
+        from .graph_policy import later, utc_now
+        owner = self._owner()
+        context = self.graph.policy.principal_context()
+        head = owner.read(self.graph.graph_id)
+        try:
+            overlay = overlay_directory(head.definition, dict(files))
+        except GraphError as error:
+            raise ValueError(str(error)) from None
+        if not overlay.changed:
+            return overlay, None, context
+        key = "oc.space-import." + overlay.candidate.digest()[7:39]
+        result, envelope = owner.merge_envelope(
+            self.graph.graph_id, overlay.candidate, base_revision=head.revision,
+            idempotency_key=key, reason="import Team files into the space", correlation_id=key)
+        if envelope is None:
+            raise ValueError("; ".join(c.message for c in result.conflicts)[:300] or "merge conflict")
+        try:
+            preview = owner.preview(envelope, expires_at=later(utc_now(), 300))
+        except GraphError as error:
+            raise ValueError(str(error)) from None
+        return overlay, preview, context
+
+    def preview(self, files: Mapping[str, bytes]) -> dict[str, Any]:
+        try:
+            overlay, _, _ = self._proposal(files)
+        except ValueError as error:
+            return {"changes": 0, "refused": [{"path": "team/", "reason": str(error)[:300]}]}
+        changes = len(overlay.created) + len(overlay.updated) + len(overlay.deleted)
+        return {"changes": changes, "created": list(overlay.created), "updated": list(overlay.updated),
+                "deleted": list(overlay.deleted), "ignored": list(overlay.ignored), "refused": []}
+
+    def commit(self, files: Mapping[str, bytes]) -> dict[str, Any]:
+        overlay, preview, context = self._proposal(files)
+        if preview is None:
+            return {"revision": None}
+        if "graph.approve" not in context.host_permissions:
+            raise PermissionError("only the Founder commits Team changes")
+        approval = self.graph.policy.approve(preview.prepared.approval_subject_digest, context=context)
+        committed = self._owner().commit(preview, approval_ref=approval)
+        return {"revision": int(committed["revision"]) if committed.get("revision") else None,
+                "created": list(overlay.created), "updated": list(overlay.updated),
+                "deleted": list(overlay.deleted)}
+
+
+__all__ = ["ManagedTeamSpace", "ProjectSpacePort"]

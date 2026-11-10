@@ -37,11 +37,11 @@ class _ProjectTree(ContextTree):
 class ContentProjectContextStorage:
     """Cold, root-Store injection; authorization belongs to ProjectContextStorage."""
 
-    def __init__(self, store: Any) -> None:
+    def __init__(self, store: Any, *, history: Any = None) -> None:
         if store.prefix:
             raise ValueError("Project context requires the shared root Store")
         self.store = store
-        self._files = ProjectFilesFactory(store)
+        self._files = ProjectFilesFactory(store, history=history)
 
     def project_context(self, principal: str, project: str, collection: str) -> ContextTree:
         validate_scope_value("principal", principal)

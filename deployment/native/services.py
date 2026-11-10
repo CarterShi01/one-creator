@@ -105,6 +105,8 @@ def build_services(
             # The browser only sends Secure cookies over HTTPS; a local
             # placement is plain loopback HTTP.
             "OC_COOKIE_SECURE": "1" if placement.public else "0",
+            # Only a local placement may show people where the space folder is.
+            "OC_SPACE_FOLDER_LOCAL": "0" if placement.public else "1",
             "OC_IDENTITY_PROVIDER": "home_handoff",
             "OC_OFFICIAL_HOME_ORIGIN": placement.official_home,
             "OC_PRIVATE_PUBLIC_ORIGIN": origin,

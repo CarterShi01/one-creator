@@ -42,13 +42,13 @@ class ProjectResourceAuditError(ProjectResourceError):
 
 class ProjectFilesFactory:
     def __init__(self, store: Any, audit=None,
-                 quota_bytes: int = 10 * 1024**3):
+                 quota_bytes: int = 10 * 1024**3, history=None):
         if store.prefix:
             raise ValueError("Project Resources require the shared root Store")
         self.store = store
         if type(quota_bytes) is not int or quota_bytes <= 0:
             raise ValueError("quota_bytes must be a positive integer")
-        self.audit, self.quota_bytes = audit, quota_bytes
+        self.audit, self.quota_bytes, self.history = audit, quota_bytes, history
 
     def for_project(self, principal: str, project: str) -> "ProjectFiles":
         return ProjectFiles(self, principal, project)
@@ -65,6 +65,7 @@ class ProjectFiles:
         self.quota_bytes = factory.quota_bytes
         self.max_file_bytes = self.store.max_file_bytes
         self._audit = factory.audit
+        self._history = factory.history
 
     @property
     def root_ref(self):
@@ -86,6 +87,24 @@ class ProjectFiles:
                 "Project Resource mutation committed but audit sink failed"
             )
             error.envelope = envelope
+            raise error from exc
+
+    def _keep(self, path) -> str | None:
+        """Preserve the current bytes of a file for the space change history."""
+        return None if self._history is None else self._history.keep_file(self.files, path)
+
+    def _record(self, op, path, **fields):
+        if self._history is None:
+            return
+        space = f"projects/{self.project}"
+        try:
+            self._history.record(actor=self.principal, op=op, path=f"{space}/{path}",
+                                 **{k: (f"{space}/{v}" if k == "target" else v)
+                                    for k, v in fields.items() if v is not None})
+        except Exception as exc:
+            error = ProjectResourceAuditError(
+                "Project Resource mutation committed but its change history failed"
+            )
             raise error from exc
 
     @contextmanager
@@ -227,9 +246,12 @@ class ProjectFiles:
                 raise ProjectResourceConflict("etag mismatch or create target exists")
             if self._usage() - (old["size"] if old else 0) + len(data) > self.quota_bytes:
                 raise ProjectResourceLimit("Project Resource quota exceeded")
+            before = self._keep(path) if old is not None else None
             result = self._info(self.files.write(path, data, expected_etag=expected_etag,
                                                  create_only=expected_etag is None))
+            after = None if self._history is None else self._history.keep(data)
         self._emit("write", path, byte_count=len(data), etag=result["etag"])
+        self._record("write", path, size=len(data), before=before, after=after)
         return result
 
     def mkdir(self, path: str) -> dict:
@@ -238,6 +260,7 @@ class ProjectFiles:
             self.files.mkdir(path)
             result = self._stat(path)
         self._emit("mkdir", path)
+        self._record("mkdir", path)
         return result
 
     def move(self, source: str, target: str, *, expected_etag: str) -> dict:
@@ -249,6 +272,8 @@ class ProjectFiles:
             self.files.move(source, target)
             result = self._stat(target)
         self._emit("move", source, target_ref=self._ref(target))
+        self._record("move", source, target=target,
+                     after=result["etag"] if result["kind"] == "file" else None)
         return result
 
     def trash(self, path: str, *, expected_etag: str) -> dict:
@@ -268,6 +293,7 @@ class ProjectFiles:
                 raise ProjectResourceLimit("Project Resource quota cannot retain trash receipt")
             # Receipt goes first. Any failure leaves enough durable evidence to
             # inspect source/payload after provider pending is reconciled.
+            before = self._keep(path) if actual["kind"] == "file" else None
             try:
                 self.files.write(base + "/meta.json", encoded, create_only=True, max_bytes=32768)
                 self.files.move(path, base + "/payload")
@@ -275,6 +301,7 @@ class ProjectFiles:
                 exc.trash_id = trash_id
                 raise
         self._emit("trash", path, trash_id=trash_id)
+        self._record("trash", path, before=before)
         return dict(trash_id=trash_id, ref=self._ref(path),
                     etag=actual["etag"], deleted_at=meta["deleted_at"])
 
@@ -336,6 +363,8 @@ class ProjectFiles:
                     exc.committed = True
                 raise
         self._emit("restore", path, trash_id=trash_id)
+        self._record("restore", path, size=result.get("size") if result["kind"] == "file" else None,
+                     after=result["etag"] if result["kind"] == "file" else None)
         return result
 
 

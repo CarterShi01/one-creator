@@ -74,6 +74,11 @@ def build_service_host(
         contexts=managed_graph.http_contexts(),
     )
     http_surface = GraphStatusHttp(http_surface, managed_graph, authenticate)
+    from .space import ManagedTeamSpace
+    compiled.index.channels.services.space_api.team = ManagedTeamSpace(managed_graph)
+    if getattr(human_api, "space", None) is not None:
+        human_api.space.after_team_commit = lambda: managed_graph.publish_head(
+            reason="import Team files into the space")
     if getattr(human_api, "server_info", None) is not None:
         # The served Runtime role map is answered by the outermost (managed
         # graph) surface, so role-map composition must route through it.

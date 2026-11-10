@@ -64,6 +64,10 @@ from ..modules.team.providers.capability_registry import (
     CapabilityExecutionAdapter, CapabilityExecutionRegistry,
 )
 from ..modules.plan import PlanAccess
+from ..modules.space.adapters import ContentSpaceFolder
+from ..modules.space.application import SpaceApplication
+from ..platform.file_history import FileHistory
+from .space import ProjectSpacePort
 from ..modules.resident.adapters.reports import SqlResidentReportRepository
 from ..modules.resident.adapters.configuration import (
     reported_provider_configurations, reported_provider_declarations,
@@ -178,7 +182,10 @@ class ApplicationServices:
             content_store = content_store_from_env(storage_root=catalog.instance_root)
         self.content_store = content_store
         task_context = ContentTaskContextStorage(self.content_store)
-        self.project_content_repository = ContentProjectContextStorage(self.content_store)
+        self.file_history = FileHistory(self.content_store, clock=self.clock)
+        self.project_content_repository = ContentProjectContextStorage(
+            self.content_store, history=self.file_history,
+        )
         self.project_resource_search = ProjectResourceSearch(self.content_store)
 
         def context_factory(principal, slug, collection):
@@ -217,6 +224,15 @@ class ApplicationServices:
             visible_projects=self._visible_project_ids,
             actor_ref=lambda: self.caller().ref,
             on_project_created=self._on_project_created,
+        )
+        self.space_api = SpaceApplication(
+            folder=ContentSpaceFolder(self.content_store, self.file_history),
+            history=self.file_history,
+            projects=ProjectSpacePort(self.project_api),
+            authorize_admin=self._authorize_space_admin,
+            actor=lambda: self.caller().ref,
+            clock=self.clock,
+            oc_version=os.environ.get("CONTEXTOCTOPUS_RELEASE_VERSION", ""),
         )
         expertcompose_url = os.environ.get("OC_EXPERTCOMPOSE_URL", "").strip()
         expertcompose_release = os.environ.get("OC_EXPERTCOMPOSE_RELEASE_ID", "").strip()
@@ -772,6 +788,11 @@ class ApplicationServices:
             self.information_api.get_event(value.removeprefix("information://event/"))
             return
         raise ValueError("Resident Run result_ref is not recognized by an OC owner")
+
+    def _authorize_space_admin(self) -> None:
+        """Whole-space export, import, work records and history: the Founder only."""
+        if not self.caller().founder:
+            raise PermissionError("space_admin_required")
 
     def _authorize_project_create(self) -> None:
         if not self._authorization_enforced:
