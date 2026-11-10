@@ -7,6 +7,8 @@ import io
 import json
 import os
 from pathlib import Path
+import subprocess
+import sys
 import tarfile
 import tempfile
 import unittest
@@ -146,6 +148,15 @@ class AutopilotReleaseTest(unittest.TestCase):
         wheel = self._archive("linux-x86_64", wheel=True)
         with self.assertRaisesRegex(AutopilotBundleError, "wheel embedded"):
             inspect_archive(wheel)
+
+    def test_release_cli_imports_from_outside_the_repository(self):
+        script = Path(__file__).resolve().parents[1] / "official/autopilot_release.py"
+        result = subprocess.run(
+            [sys.executable, str(script), "--help"], cwd=self.root,
+            capture_output=True, text=True, timeout=30,
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("native OC Autopilot", result.stdout)
 
 
 class AutopilotBundleStageTest(unittest.TestCase):
