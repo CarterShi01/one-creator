@@ -166,6 +166,10 @@ server_catalog_status=''
 releases_status=''
 registry_status=''
 native_bytes_status=''
+autopilot_installer=''
+autopilot_manifest=''
+autopilot_anonymous=''
+autopilot_archive_status=''
 
 smoke_once() {
   homepage="$(curl "${CURL_AUTH[@]}" --fail --silent --show-error --max-time 20 https://oc.enjoyapier.cloud/)" || return 1
@@ -178,13 +182,24 @@ smoke_once() {
   releases_status="$(curl "${CURL_AUTH[@]}" --silent --show-error --max-time 20 --output /dev/null --write-out '%{http_code}' https://oc.enjoyapier.cloud/releases/security-hold-probe)" || return 1
   registry_status="$(curl "${CURL_AUTH[@]}" --silent --show-error --max-time 20 --output /dev/null --write-out '%{http_code}' https://oc.enjoyapier.cloud/v2/security-hold-probe/manifests/latest)" || return 1
   native_bytes_status="$(curl "${CURL_AUTH[@]}" --silent --show-error --max-time 20 --output /dev/null --write-out '%{http_code}' https://oc.enjoyapier.cloud/downloads/oc/security-hold/probe.zip)" || return 1
+  autopilot_installer="$(curl --fail --silent --show-error --max-time 20 https://oc.enjoyapier.cloud/autopilot/install.sh)" || return 1
+  autopilot_manifest="$(curl "${CURL_AUTH[@]}" --fail --silent --show-error --max-time 20 https://oc.enjoyapier.cloud/autopilot/release.json)" || return 1
+  autopilot_anonymous="$(curl --fail --silent --show-error --max-time 20 https://oc.enjoyapier.cloud/autopilot/release.json)" || return 1
+  autopilot_archive="$(node -e 'const fs=require("node:fs"),v=JSON.parse(fs.readFileSync(0,"utf8")); if(v.schema!=="oc.autopilot-publication/1" || !v.archive?.file) process.exit(1); process.stdout.write(v.archive.file)' <<<"$autopilot_manifest")" || return 1
+  [[ "$autopilot_archive" =~ ^oc-autopilot-[0-9A-Za-z.-]+\.tar\.gz$ ]] || return 1
+  autopilot_archive_status="$(curl "${CURL_AUTH[@]}" --silent --show-error --max-time 20 --range 0-0 --output /dev/null --write-out '%{http_code}' "https://oc.enjoyapier.cloud/autopilot/$autopilot_archive")" || return 1
 
   grep -Fq 'Keep the work.' <<<"$homepage" || return 1
   grep -Fq '<title>My OC · ContextOctopus</title>' <<<"$app" || return 1
   [[ "$retired_native_auth" == "308 https://oc.enjoyapier.cloud/account" ]] || return 1
   grep -Fq 'name="oc-build-revision"' <<<"$deep_link" || return 1
+  grep -Fq '#!/bin/sh' <<<"$autopilot_installer" || return 1
+  grep -Fq 'oc-autopilot' <<<"$autopilot_installer" || return 1
+  grep -Fq '"schema": "oc.autopilot-publication/1"' <<<"$autopilot_manifest" || return 1
+  grep -Fq 'OC / private preview' <<<"$autopilot_anonymous" || return 1
   [[ "$privacy_status" == "200" && "$installer_status" == "200" && "$server_catalog_status" == "200"
-    && "$releases_status" == "404" && "$registry_status" == "404" && "$native_bytes_status" == "404" ]]
+    && "$releases_status" == "404" && "$registry_status" == "404" && "$native_bytes_status" == "404"
+    && "$autopilot_archive_status" == "206" ]]
 }
 
 # `nginx -s reload` returns after signalling the master process. Existing
@@ -202,14 +217,18 @@ for attempt in $(seq 1 30); do
 done
 
 if [[ "$smoke_passed" -ne 1 ]]; then
-  printf 'unified entry smoke diagnostics: homepage=%s account=%s desktop_auth=%q deep_link=%s privacy=%q installer=%q server_catalog=%q releases=%q registry=%q native_bytes=%q\n' \
+  printf 'unified entry smoke diagnostics: homepage=%s account=%s desktop_auth=%q deep_link=%s privacy=%q installer=%q server_catalog=%q releases=%q registry=%q native_bytes=%q autopilot_installer=%s autopilot_manifest=%s autopilot_anonymous=%s autopilot_archive=%q\n' \
     "$(grep -Foc 'Keep the work.' <<<"$homepage")" \
     "$(grep -Foc '<title>My OC · ContextOctopus</title>' <<<"$app")" \
     "$retired_native_auth" \
     "$(grep -Foc 'name="oc-build-revision"' <<<"$deep_link")" \
-    "$privacy_status" "$installer_status" "$server_catalog_status" "$releases_status" "$registry_status" "$native_bytes_status" >&2
+    "$privacy_status" "$installer_status" "$server_catalog_status" "$releases_status" "$registry_status" "$native_bytes_status" \
+    "$(grep -Foc '#!/bin/sh' <<<"$autopilot_installer")" \
+    "$(grep -Foc 'oc.autopilot-publication/1' <<<"$autopilot_manifest")" \
+    "$(grep -Foc 'OC / private preview' <<<"$autopilot_anonymous")" \
+    "$autopilot_archive_status" >&2
   false
 fi
 ROLLBACK_REQUIRED=0
 trap - ERR
-printf 'unified entry smoke passed: unavailable acquisition + /account + retired /desktop-auth\n'
+printf 'unified entry smoke passed: gated center + Autopilot acquisition + /account + retired /desktop-auth\n'
