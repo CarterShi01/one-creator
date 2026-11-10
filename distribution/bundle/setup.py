@@ -33,11 +33,23 @@ _AGENTS = (("claude", "Claude Code"), ("codex", "Codex"), ("pi", "Pi"),
            ("copilot", "GitHub Copilot"), ("mcp", "Generic MCP"))
 
 
-def sprite_section(origin: str, official_origin: str | None = None) -> dict:
-    """How a developer installs OC Sprite on a machine where Claude Code or Codex runs.
+#: Agents OC Autopilot can drive through its local Omnigent (native CLIs), and
+#: GitHub Copilot through its SDK once the person enables it on that machine.
+AUTOPILOT_AGENTS = (
+    ("claude", "Claude Code"), ("codex", "Codex"), ("cursor", "Cursor"), ("opencode", "OpenCode"),
+    ("qwen", "Qwen Code"), ("kimi", "Kimi"), ("kiro", "Kiro"), ("goose", "Goose"),
+    ("antigravity", "Antigravity"), ("pi", "Pi"), ("hermes", "Hermes"), ("copilot", "GitHub Copilot"),
+)
 
-    OC Sprite is a separate product (ADR 0155): it is downloaded from the
-    official site, never from this OC, and connects to this OC by its address.
+
+def autopilot_section(origin: str, official_origin: str | None = None) -> dict:
+    """How a developer installs OC Autopilot on a machine where their Code Agents run.
+
+    OC Autopilot is a separate product (ADR 0155), needed only to automate
+    Agents; connecting an Agent over MCP never needs it.  It is downloaded
+    from the official site, never from this OC.  ``install_command`` carries
+    the literal ``{token}``: a one-time code a signed-in person gets from
+    ``registration_path``.
     """
     official = (official_origin if official_origin is not None
                 else os.environ.get("OC_OFFICIAL_HOME_ORIGIN", "")).strip().rstrip("/")
@@ -45,20 +57,24 @@ def sprite_section(origin: str, official_origin: str | None = None) -> dict:
         official = setup_origin(official) if official else ""
     except ValueError:
         official = ""
-    install_url = f"{official}/sprite/install.sh" if official else None
+    install_url = f"{official}/autopilot/install.sh" if official else None
     return {
-        "schema": "oc.sprite-setup/1",
-        "product": "OC Sprite",
-        "label": "OC 小精灵",
-        "meaning": ("Runs on the machine where Claude Code or Codex is signed in, takes unattended "
-                    "Tasks from this OC and keeps the Agent working until the Task is accepted."),
+        "schema": "oc.autopilot-setup/1",
+        "product": "OC Autopilot",
+        "label": "OC 自动驾驶",
+        "meaning": ("Only for automating Agents: runs on the machine where your Code Agents are "
+                    "signed in, takes Autopilot Tasks from this OC and keeps the Agent working "
+                    "until the Task is accepted."),
         "install_url": install_url,
-        "install_command": f"curl -fsSL {shlex.quote(install_url)} | sh" if install_url else None,
-        "connect_command": f"oc-sprite connect {shlex.quote(origin)}",
-        "project_command": "oc-sprite project add <project> <folder>",
-        "requirements": ["Linux or macOS", "Python 3.10+",
-                         "Claude Code or Codex installed and signed in on that machine"],
-        "agent": "sprite",
+        "install_command": (f"curl -fsSL {shlex.quote(install_url)} | sh -s -- --oc "
+                            f"{shlex.quote(origin)} --token {{token}}") if install_url else None,
+        "registration_path": "/v1/account/autopilot/registrations",
+        "connect_command": f"oc-autopilot connect {shlex.quote(origin)}",
+        "project_command": "oc-autopilot project add <project> <folder>",
+        "requirements": ["Linux or macOS", "Python 3.12+",
+                         "At least one supported Code Agent installed and signed in on that machine"],
+        "agents": [{"id": agent, "label": label} for agent, label in AUTOPILOT_AGENTS],
+        "agent": "autopilot",
         "wake": "resident",
     }
 
@@ -115,7 +131,7 @@ def setup_contract(origin: str, catalog: ReleaseCatalog | None) -> dict:
         "capability_tiers": capability_tiers(),
         "entry_targets": public_entry_catalog(),
         "dispatch": dispatch_contract(),
-        "sprite": sprite_section(origin),
+        "autopilot": autopilot_section(origin),
         "agents": [
             {"name": name, "label": label, "mcp": "supported",
              "enroll_command": f"oc enroll --agent {name}", "wake": agent_wake(name)}

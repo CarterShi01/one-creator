@@ -19,9 +19,9 @@ META_KEYS = (
     "oc_host_selector", "oc_lane_ref", "oc_idempotency_key",
     "oc_materials_committed", "oc_allocation_json", "oc_allocation_digest",
     "oc_plan_receipt_ref", "oc_dispatchable",
-    # Who runs an automatic Task (ADR 0155): "" = any Agent, "sprite" = OC Sprite,
-    # optionally on one machine.
-    "oc_runner", "oc_machine",
+    # OC Autopilot (ADR 0155): an automatic Task run unattended, optionally on
+    # one machine and with one Agent kind.
+    "oc_unattended", "oc_machine", "oc_agent",
 )
 
 
@@ -105,13 +105,14 @@ def task_document(
             "requires_default_execution": (
                 mode == "automatic" and allocation.get("state") == "no_team_required"
             ),
-            "runner": (
-                "sprite" if mode == "automatic" and metadata.get("oc_runner") == "sprite"
-                else "agent"
-            ),
+            "unattended": mode == "automatic" and metadata.get("oc_unattended") == "1",
             "machine": (
                 (metadata.get("oc_machine") or None)
-                if mode == "automatic" and metadata.get("oc_runner") == "sprite" else None
+                if mode == "automatic" and metadata.get("oc_unattended") == "1" else None
+            ),
+            "agent": (
+                (metadata.get("oc_agent") or None)
+                if mode == "automatic" and metadata.get("oc_unattended") == "1" else None
             ),
         },
         "revision": revision,

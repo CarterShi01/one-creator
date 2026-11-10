@@ -1,5 +1,5 @@
 {
-  "content_digest": "sha256:f1655c72eabeca0339e19999256750ac7d4bb0bfffe734d3876116bd7ad8f1bf",
+  "content_digest": "sha256:c2d05c5f9722b82a876841d144c46354f118e20d7b2a5a818df4f0a88b3da0eb",
   "schema": "oc.mcp-role-map/2",
   "surfaces": [
     {
@@ -12,7 +12,7 @@
           "name": "one-creator",
           "view": "model"
         },
-        "content_digest": "sha256:611a8de84d8e17ad64c4b2f9aaaf45ac3893891bf4911c26c3190c907185cfca",
+        "content_digest": "sha256:f72af96255476787a9abf19682e96ed1936f5ffc92378366b1a7d3d9333a7f52",
         "counts": {
           "role": 76,
           "skill": 63,
@@ -5093,6 +5093,17 @@
                     ],
                     "default": null
                   },
+                  "agent": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "default": null
+                  },
                   "allocation": {
                     "anyOf": [
                       {
@@ -5188,17 +5199,6 @@
                     ],
                     "default": null
                   },
-                  "runner": {
-                    "anyOf": [
-                      {
-                        "type": "string"
-                      },
-                      {
-                        "type": "null"
-                      }
-                    ],
-                    "default": null
-                  },
                   "spec": {
                     "anyOf": [
                       {
@@ -5213,6 +5213,17 @@
                   },
                   "title": {
                     "type": "string"
+                  },
+                  "unattended": {
+                    "anyOf": [
+                      {
+                        "type": "boolean"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "default": null
                   }
                 },
                 "required": [
@@ -5243,6 +5254,17 @@
               "execution_available": true,
               "input_schema": {
                 "properties": {
+                  "agent": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "default": null
+                  },
                   "allocation": {
                     "anyOf": [
                       {
@@ -5313,7 +5335,10 @@
                   "project": {
                     "type": "string"
                   },
-                  "runner": {
+                  "task_id": {
+                    "type": "string"
+                  },
+                  "title": {
                     "anyOf": [
                       {
                         "type": "string"
@@ -5324,13 +5349,10 @@
                     ],
                     "default": null
                   },
-                  "task_id": {
-                    "type": "string"
-                  },
-                  "title": {
+                  "unattended": {
                     "anyOf": [
                       {
-                        "type": "string"
+                        "type": "boolean"
                       },
                       {
                         "type": "null"

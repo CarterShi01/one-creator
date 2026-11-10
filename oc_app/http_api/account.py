@@ -18,6 +18,10 @@ from oc_app.modules.account.api import AccountAPI
 
 from oc_app.platform.http import HUMAN_SESSION_KINDS, BearerAuthenticator
 from .account_session_config import secret_from_environment, ttl_from_environment
+
+#: OC Autopilot registration codes live one hour and are spent on first use.
+AUTOPILOT_REGISTRATION_TTL = 3600
+AUTOPILOT_MACHINE = re.compile(r"^machine://[a-z0-9][a-z0-9._-]{0,127}$")
 from .identity_assertion import IdentityAssertionVerifier
 
 
@@ -308,6 +312,49 @@ class AccountHttpApplication:
                     device_detail, owner=principal.subject
                 )
             await _json(send, 200 if result.get("ok") else 404, result)
+            return
+        if method == "POST" and path == "/v1/account/autopilot/registrations":
+            # A signed-in person asks for a one-time code to put in the
+            # OC Autopilot install command (ADR 0155), like a CI runner token.
+            if not account_session:
+                await _json(send, 403, {"error": "account_session_required"})
+                return
+            label = "autopilot-reg-" + os.urandom(6).hex()
+            result = self.account_api.issue_credential(
+                label, owner=principal.subject, engine="client", kind="bootstrap",
+                ttl_seconds=AUTOPILOT_REGISTRATION_TTL,
+            )
+            await _json(send, 201, {"ok": True, "token": result["token"], "label": label,
+                                    "expires_in": AUTOPILOT_REGISTRATION_TTL})
+            return
+        if method == "POST" and path == "/v1/account/autopilot/register":
+            # The install command spends the one-time code: it is revoked first,
+            # then this machine receives its own MCP credential.
+            label = str(principal.claims.get("hand") or "")
+            if credential_kind != "bootstrap" or not label.startswith("autopilot-reg-"):
+                await _json(send, 403, {"error": "autopilot_registration_required"})
+                return
+            try:
+                body = await _body(receive)
+                machine = str(body.get("machine_ref") or "").strip().lower()
+                if not AUTOPILOT_MACHINE.fullmatch(machine):
+                    raise ValueError("invalid_machine_ref")
+                if not self.account_api.revoke_credential(label, owner=principal.subject,
+                                                          kind="bootstrap"):
+                    raise PermissionError("registration_already_used")
+                slug = re.sub(r"[^a-z0-9._-]+", "-", machine.removeprefix("machine://"))[:37].strip("-.")
+                issued = self.account_api.issue_credential(
+                    f"{slug or 'machine'}-autopilot", owner=principal.subject, engine="mcp", kind="hand",
+                )
+            except PermissionError as error:
+                await _json(send, 403, {"error": str(error)})
+                return
+            except ValueError as error:
+                await _json(send, 422, {"error": str(error)})
+                return
+            await _json(send, 201, {"ok": True, "token": issued["token"], "label": issued["label"],
+                                    "principal_ref": f"principal://{principal.subject}",
+                                    "machine_ref": machine})
             return
         if method == "POST" and path == "/v1/bootstrap/sessions":
             if not account_session:

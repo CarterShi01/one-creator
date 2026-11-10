@@ -170,6 +170,41 @@ def _http_contract(directory: str) -> None:
         )
         assert status == 400 and replayed["error"] == "identity_assertion_replayed"
 
+        # OC Autopilot (ADR 0155): a signed-in person gets a one-time install code;
+        # the install command spends it once for this machine's MCP credential.
+        status, registration = _request(
+            base + "/v1/account/autopilot/registrations", method="POST", token=token, body={},
+        )
+        assert status == 201 and registration["token"].startswith("oc_bootstrap_"), registration
+        assert registration["expires_in"] == 3600
+        status, _ = _request(
+            base + "/v1/account/autopilot/registrations", method="POST",
+            token=registration["token"], body={},
+        )
+        assert status == 403
+        status, wrong = _request(
+            base + "/v1/account/autopilot/register", method="POST", token=token,
+            body={"machine_ref": "machine://build-01"},
+        )
+        assert status == 403 and wrong["error"] == "autopilot_registration_required"
+        status, bad_machine = _request(
+            base + "/v1/account/autopilot/register", method="POST",
+            token=registration["token"], body={"machine_ref": "build-01"},
+        )
+        assert status == 422 and bad_machine["error"] == "invalid_machine_ref"
+        status, registered = _request(
+            base + "/v1/account/autopilot/register", method="POST",
+            token=registration["token"], body={"machine_ref": "machine://build-01"},
+        )
+        assert status == 201 and registered["token"].startswith("oc_hand_"), registered
+        assert registered["label"] == "build-01-autopilot"
+        assert registered["principal_ref"] == "principal://owner-b"
+        status, _ = _request(
+            base + "/v1/account/autopilot/register", method="POST",
+            token=registration["token"], body={"machine_ref": "machine://build-01"},
+        )
+        assert status == 401, "a spent install code must not register a second machine"
+
         status, device = _request(
             base + "/v1/account/device-authorizations", method="POST",
             body={

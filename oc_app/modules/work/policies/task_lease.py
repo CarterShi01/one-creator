@@ -26,15 +26,13 @@ CONTROL_DESIRED = frozenset({"continue", "pause", "stop"})
 CONTROL_ACTIONS = frozenset({"stop", "pause", "resume", "steer"})
 
 #: How an Agent says it learns that work is waiting, strongest first.
-#: ``resident`` is OC Sprite: a process on the Agent's machine that asks every
+#: ``resident`` is OC Autopilot: a process on the Agent's machine that asks every
 #: few seconds and starts the Agent itself (ADR 0155).
 WAKE_LEVELS = ("resident", "events", "provider", "channel", "session", "heartbeat", "human")
 _PUSH_LEVELS = frozenset({"resident", "events", "provider", "channel", "session"})
 
-#: Who runs an automatic Task: any Agent that claims it, or OC Sprite.
-RUNNERS = ("agent", "sprite")
 MACHINE_REF = re.compile(r"^machine://[a-z0-9][a-z0-9._-]{0,127}$")
-#: Concurrency slots one Sprite machine may hold for one Agent kind.
+#: Concurrency slots one Autopilot machine may hold for one Agent kind.
 MAX_SLOTS = 8
 
 EVENT_KINDS = frozenset({
@@ -162,13 +160,11 @@ def claim_refusal(task: dict, *, automatic_only: bool) -> str | None:
     return None
 
 
-def runner_value(value: object) -> str:
-    """``agent`` (the default) or ``sprite``."""
+def agent_value(value: object) -> str:
+    """An optional Agent kind an unattended Task must run with, or the empty string."""
 
-    selected = str(value or "agent").strip().lower()
-    if selected not in RUNNERS:
-        raise ValueError("runner must be agent or sprite")
-    return selected
+    selected = str(value or "").strip().lower()
+    return agent_id(selected) if selected else ""
 
 
 def machine_value(value: object) -> str:
@@ -190,18 +186,21 @@ def slot_value(value: object) -> int:
     return selected
 
 
-def runner_refusal(task: dict, machine: str) -> str | None:
-    """Why a caller on *machine* (empty: not a Sprite) may not take *task*."""
+def unattended_refusal(task: dict, machine: str, agent: str) -> str | None:
+    """Why *agent* on *machine* (empty: not OC Autopilot) may not take *task*."""
 
     execution = task.get("execution") if isinstance(task.get("execution"), dict) else {}
-    runner = str(execution.get("runner") or "agent")
-    wanted = str(execution.get("machine") or "")
+    unattended = execution.get("unattended") is True
     if not machine:
-        return "runs unattended on a machine" if runner == "sprite" else None
-    if runner != "sprite":
-        return "not an unattended Task"
+        return "runs on OC Autopilot" if unattended else None
+    if not unattended:
+        return "not an Autopilot Task"
+    wanted = str(execution.get("machine") or "")
     if wanted and wanted != machine:
         return "assigned to another machine"
+    kind = str(execution.get("agent") or "")
+    if kind and kind != agent:
+        return "assigned to another Agent kind"
     return None
 
 
@@ -262,8 +261,8 @@ def reachability(presence: dict, *, now: str) -> dict:
 __all__ = [
     "CLOSED_STATES", "CONTROL_ACTIONS", "CONTROL_DESIRED", "EVENT_KINDS",
     "HOLDER_INSTRUCTIONS", "LEASE_STATES", "LeaseSettings", "MACHINE_REF", "MAX_SLOTS",
-    "OPEN_STATES", "RUNNERS", "TASK_LEASE_POLICY", "WAKE_INSTRUCTION", "WAKE_LEVELS",
-    "agent_id", "claim_refusal", "clean_text", "control_view", "format_time",
+    "OPEN_STATES", "TASK_LEASE_POLICY", "WAKE_INSTRUCTION", "WAKE_LEVELS",
+    "agent_id", "agent_value", "claim_refusal", "clean_text", "control_view", "format_time",
     "hand_matches", "later", "machine_value", "parse_time", "reachability",
-    "runner_refusal", "runner_value", "seconds_between", "slot_value", "wake_level",
+    "seconds_between", "slot_value", "unattended_refusal", "wake_level",
 ]

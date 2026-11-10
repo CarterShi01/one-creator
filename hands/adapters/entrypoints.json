@@ -15,7 +15,7 @@
  "wake_levels": [
   {
    "id": "resident",
-   "meaning": "OC Sprite runs on the Agent's machine, asks OC every few seconds and starts the Agent itself."
+   "meaning": "OC Autopilot runs on the Agent's machine, asks OC every few seconds and starts the Agent itself."
   },
   {
    "id": "events",

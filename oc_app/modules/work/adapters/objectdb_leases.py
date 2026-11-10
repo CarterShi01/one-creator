@@ -342,5 +342,10 @@ class ObjectDbLeaseRepository(SQLiteRepository):
             ).fetchall()
         return [json.loads(row["doc"]) for row in rows]
 
+    def delete_presence(self, agent_key: str) -> None:
+        with self._write() as connection:
+            connection.execute("DELETE FROM work_agent_presence WHERE agent_key=?",
+                               (str(agent_key),))
+
 
 __all__ = ["LeaseConflict", "ObjectDbLeaseRepository", "WORK_LEASES_SCHEMA_SQL"]

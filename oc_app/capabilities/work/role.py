@@ -57,15 +57,16 @@ class CreateTask(Tool):
         brief: str | None = None,
         spec: dict | None = None,
         idempotency_key: str | None = None,
-        runner: str | None = None,
+        unattended: bool | None = None,
         machine: str | None = None,
+        agent: str | None = None,
     ) -> dict:
         return services(self).work_api.create_task(
             project, title, description=description, dependencies=dependencies,
             assignee=assignee, allocation=allocation,
             execution_mode=execution_mode, acceptance=acceptance,
             required_capabilities=required_capabilities, brief=brief, spec=spec,
-            idempotency_key=idempotency_key, runner=runner, machine=machine,
+            idempotency_key=idempotency_key, unattended=unattended, machine=machine, agent=agent,
         )
 
 
@@ -77,12 +78,12 @@ class UpdateTask(Tool):
                      description: str | None = None, assignee: str | None = None,
                      allocation: dict | None = None,
                      execution_mode: str | None = None,
-                     expected_revision: str | None = None,
-                     runner: str | None = None, machine: str | None = None) -> dict:
+                     expected_revision: str | None = None, unattended: bool | None = None,
+                     machine: str | None = None, agent: str | None = None) -> dict:
         return services(self).work_api.update_task(
             project, task_id, title=title, description=description,
             assignee=assignee, allocation=allocation, execution_mode=execution_mode,
-            expected_revision=expected_revision, runner=runner, machine=machine,
+            expected_revision=expected_revision, unattended=unattended, machine=machine, agent=agent,
         )
 
 

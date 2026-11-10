@@ -1,4 +1,4 @@
-"""Contract checks for unattended Tasks run by OC Sprite (ADR 0155)."""
+"""Contract checks for Autopilot Tasks run by OC Autopilot (ADR 0155)."""
 
 from __future__ import annotations
 
@@ -23,7 +23,7 @@ ANY_AGENT = {
 def _unattended(work, title, **values):
     return work.create_task(
         "demo", title, execution_mode="automatic", allocation=ANY_AGENT,
-        acceptance=[f"{title} is verified"], runner="sprite", **values,
+        acceptance=[f"{title} is verified"], unattended=True, **values,
     )["task"]
 
 
@@ -37,7 +37,7 @@ def _refused(call, fragment: str) -> None:
 
 
 def check() -> None:
-    with (tempfile.TemporaryDirectory(prefix="oc-work-sprite-") as directory,
+    with (tempfile.TemporaryDirectory(prefix="oc-work-autopilot-") as directory,
           content_fixture(directory) as content):
         runtime = storage_runtime(Path(directory) / "oc.db")
         runtime.initialize()
@@ -55,29 +55,32 @@ def check() -> None:
 
         # --- Task fields -------------------------------------------------------
         anywhere = _unattended(work, "Refactor parser")
-        assert anywhere["execution"]["runner"] == "sprite"
-        assert anywhere["execution"]["machine"] is None
+        assert anywhere["execution"]["unattended"] is True
+        assert anywhere["execution"]["machine"] is None and anywhere["execution"]["agent"] is None
         assert anywhere["execution"]["materials_committed"]
         assert work.get_task("demo", anywhere["id"])["status"] == "ready"
         pinned = _unattended(work, "Run nightly checks", machine=MACHINE.upper())
         assert pinned["execution"]["machine"] == MACHINE
         plain = work.create_task("demo", "Write notes")["task"]
-        assert plain["execution"]["runner"] == "agent" and plain["execution"]["machine"] is None
-        _refused(lambda: work.create_task("demo", "x", runner="sprite"), "requires an automatic")
+        assert plain["execution"]["unattended"] is False and plain["execution"]["machine"] is None
+        _refused(lambda: work.create_task("demo", "x", unattended=True), "requires an automatic")
         _refused(lambda: work.create_task("demo", "x", execution_mode="automatic",
                                           allocation=ANY_AGENT, machine=MACHINE),
-                 "only be chosen for unattended")
+                 "only be chosen for an Autopilot Task")
         _refused(lambda: _unattended(work, "x", machine="build-01"), "machine://")
         _refused(lambda: work.create_task("demo", "x", execution_mode="automatic",
-                                          allocation=ANY_AGENT, runner="robot"),
-                 "agent or sprite")
+                                          allocation=ANY_AGENT, unattended="yes"),
+                 "true or false")
+        _refused(lambda: _unattended(work, "x", agent="Not An Agent"), "short lowercase id")
+        codex_only = _unattended(work, "Review with Codex", machine=MACHINE, agent="codex")
+        assert codex_only["execution"]["agent"] == "codex"
         moved = work.update_task("demo", pinned["id"], machine=OTHER)["task"]
         assert moved["execution"]["machine"] == OTHER
         moved = work.update_task("demo", pinned["id"], machine=MACHINE)["task"]
         assert moved["execution"]["machine"] == MACHINE
 
         # --- Registration ------------------------------------------------------
-        identity.use("alice", "oc-hand-build-01-sprite-claude")
+        identity.use("alice", "oc-hand-build-01-autopilot")
         _refused(lambda: leases.register_agent("claude", "resident"), "needs a machine")
         _refused(lambda: leases.register_agent("claude", "session", machine=MACHINE),
                  "only with the resident")
@@ -94,22 +97,25 @@ def check() -> None:
         identity.use("alice", "oc-hand-laptop")
         ordinary = leases.next_task("claude")
         assert ordinary["work"] is None
-        assert {row["reason"] for row in ordinary["skipped"]} == {"runs unattended on a machine"}
+        assert {row["reason"] for row in ordinary["skipped"]} == {"runs on OC Autopilot"}
         _refused(lambda: leases.claim_task("demo", anywhere["id"], "claude"),
-                 "runs unattended on a machine")
+                 "runs on OC Autopilot")
 
-        # A Sprite on another machine gets only the Task without a machine.
-        identity.use("alice", "oc-hand-build-02-sprite-claude")
+        # Autopilot on another machine gets only the Task without a machine.
+        identity.use("alice", "oc-hand-build-02-autopilot")
         other = leases.next_task("claude", machine=OTHER, slot=0)["work"]
         assert other["task"]["id"] == anywhere["id"]
         assert leases.next_task("claude", machine=OTHER, slot=1)["work"] is None
 
-        # The Sprite on the named machine gets the pinned Task; slots hold separately.
-        identity.use("alice", "oc-hand-build-01-sprite-claude")
+        # Autopilot on the named machine gets the pinned Task; slots hold separately.
+        identity.use("alice", "oc-hand-build-01-autopilot")
         mine = leases.next_task("claude", machine=MACHINE, slot=0)["work"]
         assert mine["task"]["id"] == pinned["id"]
         assert leases.next_task("claude", machine=MACHINE, slot=0)["reason"] == "busy"
         assert leases.next_task("claude", machine=MACHINE, slot=1)["reason"] == "none"
+        # The Codex-only Task waits for Codex on this machine.
+        codex = leases.next_task("codex", machine=MACHINE, slot=1)["work"]
+        assert codex["task"]["id"] == codex_only["id"]
         _refused(lambda: leases.next_task("claude", machine=MACHINE, slot=8), "slot")
 
         # --- check-lease ---------------------------------------------------------
@@ -128,7 +134,7 @@ def check() -> None:
         assert renewed["expires_at"] > expires
         assert len(leases.task_lease("demo", pinned["id"])["timeline"]) == events
 
-        # A steer and an answer are visible to the Sprite at once.
+        # A steer and an answer are visible to Autopilot at once.
         leases.control_task("demo", pinned["id"], "steer", note="Skip the flaky suite")
         steered = leases.check_lease(token)
         assert steered["control"]["note"] == "Skip the flaky suite"
@@ -155,16 +161,16 @@ def check() -> None:
         assert build["online"] and build["capacity"] == 2 and build["agents"] == ["claude"]
         assert build["projects"] == ["demo"] and build["version"] == "0.1.0"
         assert build["schedules"][0]["id"] == "nightly"
-        assert build["held"] == []
-        sprite_agent = next(row for row in status["agents"] if row.get("machine") == MACHINE)
-        assert sprite_agent["state"] == "on_call"
+        assert [row["agent"] for row in build["held"]] == ["codex"]
+        autopilot_agent = next(row for row in status["agents"] if row.get("machine") == MACHINE)
+        assert autopilot_agent["state"] == "on_call"
         clock.advance(600)
         quiet = {row["machine"]: row for row in leases.dispatch_status()["machines"]}
         assert quiet[MACHINE]["online"] is False
 
-        # The other machine's Sprite went quiet for longer than the lease: it expired
+        # The other machine's Autopilot went quiet for longer than the lease: it expired
         # and its Task is offered again.
-        identity.use("alice", "oc-hand-build-02-sprite-claude")
+        identity.use("alice", "oc-hand-build-02-autopilot")
         expired = leases.check_lease(other["lease"]["token"])
         assert expired["ok"] is False and expired["state"] == "expired"
         assert work.get_task("demo", anywhere["id"])["status"] == "ready"
@@ -173,9 +179,22 @@ def check() -> None:
 
         # Switching an unattended Task to manual clears its runner.
         manual = work.update_task("demo", anywhere["id"], execution_mode="manual")["task"]
-        assert manual["execution"]["runner"] == "agent" and manual["execution"]["machine"] is None
+        assert manual["execution"]["unattended"] is False and manual["execution"]["machine"] is None
 
-    print("Work sprite: unattended fields, machine and slot claims, check-lease and machines pass")
+        # Removing a machine forgets its presence and names the credentials to revoke.
+        identity.use("alice", "oc-hand-build-01-autopilot")
+        removed = leases.forget_machine(MACHINE)
+        # Claude and Codex share the one machine credential: two rows, one label.
+        assert removed["removed"] == 2 and removed["credential_labels"] == ["build-01-autopilot"]
+        assert leases.dispatch_status()["machines"] == []
+        try:
+            leases.forget_machine(MACHINE)
+        except KeyError:
+            pass
+        else:
+            raise AssertionError("a machine was removed twice")
+
+    print("Work autopilot: Task fields, machine, Agent and slot claims, check-lease, machines and removal pass")
 
 
 if __name__ == "__main__":
