@@ -1,6 +1,6 @@
 # OC 自动驾驶（OC Autopilot）
 
-装在跑 Claude Code / Codex 的机器上，从中心 OC 领「无人值守」任务，并让本机 Agent 一直干到验收通过。
+只在想让 Agent 自己干活时才需要：装在跑 Agent 的机器上，从中心 OC 领「自动驾驶」任务，让本机 Agent 一直干到验收通过。支持 Omnigent 能驱动的全部 Agent。
 决策见 [ADR 0155](../docs/adr/0155-oc-autopilot-unattended-runner-on-agent-machines.md)，设计见
 [详细设计](../docs/briefs/oc-autopilot-detailed-design.md)，测试机清单见 [交接](../docs/briefs/oc-autopilot-handoff.md)。
 
