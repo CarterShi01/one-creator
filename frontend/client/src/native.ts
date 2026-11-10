@@ -16,6 +16,8 @@ export interface NativeApiResponse {
   readonly status: number;
   readonly headers: Record<string, string>;
   readonly body: string;
+  /** Present for non-text bodies (for example a space export zip). */
+  readonly bodyEncoding?: "base64";
 }
 
 export type AuthPhase = "signed_out" | "waiting" | "signed_in" | "unavailable";
@@ -73,12 +75,21 @@ export interface NativeHost {
   };
   openAccount(): Promise<void>;
   openExternal(url: string): Promise<{ opened: boolean }>;
+  /** Show a local folder in the system file manager (local server only; older hosts lack it). */
+  openPath?(path: string): Promise<{ opened: boolean }>;
   openMenu(): Promise<void>;
 }
 
 export function nativeHost(target: Window = window): NativeHost | null {
   const host = (target as Window & { oc?: NativeHost }).oc;
   return host && typeof host === "object" && host.api && host.server ? host : null;
+}
+
+function base64Bytes(value: string): Uint8Array<ArrayBuffer> {
+  const binary = atob(value);
+  const bytes = new Uint8Array(binary.length);
+  for (let index = 0; index < binary.length; index += 1) bytes[index] = binary.charCodeAt(index);
+  return bytes;
 }
 
 /** A `fetch` that sends `/v1` data requests through the main process. */
@@ -98,6 +109,7 @@ export function nativeFetch(host: NativeHost): typeof globalThis.fetch {
     });
     if (response.status === 0) throw new TypeError("OC 服务端暂不可达");
     const empty = response.status === 204 || response.status === 304 || (init.method ?? "GET").toUpperCase() === "HEAD";
-    return new Response(empty ? null : response.body, { status: response.status, headers: response.headers });
+    const body = empty ? null : response.bodyEncoding === "base64" ? base64Bytes(response.body) : response.body;
+    return new Response(body, { status: response.status, headers: response.headers });
   };
 }

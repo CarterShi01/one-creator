@@ -253,7 +253,7 @@ function DraftCard({ draft, busy, onNavigate, onDecide }: { readonly draft: Team
           </button>
         ) : null}
         {draft.project ? (
-          <button type="button" onClick={() => onNavigate(`/cockpit?v=map&kind=projects&obj=project:${encodeURIComponent(draft.project!)}`)}>
+          <button type="button" onClick={() => onNavigate(`/cockpit?v=projects&obj=project:${encodeURIComponent(draft.project!)}`)}>
             {draft.project} →
           </button>
         ) : null}

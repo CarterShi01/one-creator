@@ -1,5 +1,5 @@
 /**
- * Project Work and Project Content views, ported from the Panel routes
+ * Work and Project Content views, ported from the Panel routes
  * `/api/tasks/*`, `/api/projects/:p/{tasks,resources,documents,knowledge}*`,
  * `/api/project-intent/read`.
  *
@@ -7,9 +7,9 @@
  * with the same error code); OC App remains the authorization authority and
  * its rejections pass through unchanged.
  */
-import type { ProjectTask, ProjectTaskPage, TaskBoardColumnPage, TaskDagPage, TaskRecordPage } from "@oc/contract/task";
+import type { ProjectTask, TaskBoardColumnPage, TaskDagPage } from "@oc/contract/task";
 import { boundedText, MAX_ON_DEMAND_BODY_BYTES, MAX_RESOURCE_WRITE_BYTES, projectResourceReadRequest, resourcePath } from "./authority";
-import { acceptTaskMutation, normalizeTask, projectTaskPage, taskBoardColumn, taskDag, taskMutationTarget, taskRecordPage } from "./project-tasks";
+import { acceptTaskMutation, normalizeTask, taskBoardColumn, taskDag, taskMutationTarget } from "./project-tasks";
 import { rejected, type OcReader } from "./reader";
 
 const PROJECT = /^[A-Za-z0-9._~-]{1,128}$/;
@@ -37,7 +37,18 @@ function hasTraversal(path: string): boolean {
   return path.length > 2048 || path.split("/").some((part) => part === "..");
 }
 
-// ---- Task board / records / DAG -------------------------------------------
+// ---- Work: Tasks with an optional Project (ADR 0156) ---------------------
+//
+// `project` filters a list; omitted means every Task the caller can see and
+// `none` means only Tasks without a Project. Task-addressed reads and writes
+// name the Task by its global id alone.
+
+/** A Work list filter: "" (all), "none" (no Project) or a Project slug. */
+export function workProjectFilter(project: string | null | undefined): string {
+  const value = project ?? "";
+  if (value && value !== "none" && !PROJECT.test(value)) throw rejected(400, "invalid_work_project_filter");
+  return value;
+}
 
 export async function taskBoardColumnPage(reader: OcReader, input: {
   readonly status: string; readonly project?: string; readonly q?: string; readonly cursor?: string; readonly limit?: number;
@@ -47,7 +58,7 @@ export async function taskBoardColumnPage(reader: OcReader, input: {
   const cursor = input.cursor ?? "";
   const limit = input.limit ?? 20;
   if (!new Set(["todo", "ready", "running", "blocked", "done"]).has(input.status)
-      || project && !PROJECT.test(project)
+      || project && project !== "none" && !PROJECT.test(project)
       || query.length > 200 || cursor.length > 512
       || !Number.isInteger(limit) || limit < 1 || limit > 50) {
     throw rejected(400, "invalid_task_board_query");
@@ -59,54 +70,30 @@ export async function taskBoardColumnPage(reader: OcReader, input: {
   return taskBoardColumn(await reader.get(`/v1/work/board?${params.toString()}`, signal));
 }
 
-export async function taskRecords(reader: OcReader, input: {
-  readonly project: string; readonly q?: string; readonly cursor?: string; readonly limit?: number;
-}, signal?: AbortSignal): Promise<TaskRecordPage> {
-  const query = input.q ?? "";
-  const cursor = input.cursor ?? "";
-  const limit = input.limit ?? 30;
-  if (!PROJECT.test(input.project) || query.length > 200
-      || cursor.length > 512 || !Number.isInteger(limit) || limit < 1 || limit > 50) {
-    throw rejected(400, "invalid_task_records_query");
-  }
-  const params = new URLSearchParams({ project: input.project, limit: String(limit) });
-  if (query) params.set("query", query);
-  if (cursor) params.set("cursor", cursor);
-  return taskRecordPage(input.project, await reader.get(`/v1/work/records?${params.toString()}`, signal));
+export function readTaskDag(reader: OcReader, taskId: string, signal?: AbortSignal): Promise<TaskDagPage> {
+  if (!TASK.test(taskId)) throw rejected(400, "invalid_task_dag_query");
+  return reader.get(`/v1/work/dag?task_id=${taskId}&limit=100`, signal)
+    .then((value) => taskDag(value));
 }
 
-export function readTaskDag(reader: OcReader, project: string, taskId: string, signal?: AbortSignal): Promise<TaskDagPage> {
-  if (!PROJECT.test(project) || !TASK.test(taskId)) throw rejected(400, "invalid_task_dag_query");
-  return reader.get(`/v1/work/dag?project=${encodeURIComponent(project)}&task_id=${taskId}&limit=100`, signal)
-    .then((value) => taskDag(project, value));
-}
-
-// ---- Project tasks ---------------------------------------------------------
-
-export async function projectTasks(reader: OcReader, project: string, signal?: AbortSignal): Promise<ProjectTaskPage> {
-  const encoded = requireProject(project);
-  return projectTaskPage(project, await reader.get(`/v1/work/tasks?project=${encoded}&limit=100`, signal));
-}
-
-export async function mutateProjectTask(reader: OcReader, project: string, body: unknown): Promise<unknown> {
-  requireProject(project);
+/** Create takes an optional Project; every other mutation names the Task alone. */
+export async function mutateWorkTask(reader: OcReader, body: unknown, project?: string | null): Promise<unknown> {
+  if (project && !PROJECT.test(project)) throw rejected(400, "invalid_task_mutation", "invalid project");
   const checked = acceptTaskMutation(body);
   if (!checked.ok) throw rejected(400, "invalid_task_mutation", checked.reason);
-  const target = taskMutationTarget(project, checked.value);
+  const target = taskMutationTarget(project ?? null, checked.value);
   return reader.post(target.path, target.body);
 }
 
-export async function projectTask(reader: OcReader, project: string, taskId: string, signal?: AbortSignal): Promise<ProjectTask> {
-  const value = await found(reader.get(
-    `/v1/work/task?project=${requireProject(project)}&task_id=${requireTask(taskId)}`, signal));
+export async function workTask(reader: OcReader, taskId: string, signal?: AbortSignal): Promise<ProjectTask> {
+  const value = await found(reader.get(`/v1/work/task?task_id=${requireTask(taskId)}`, signal));
   const task = normalizeTask(value);
   if (!task) throw rejected(502, "invalid_task_authority_response");
   return task;
 }
 
-export function taskContext<T>(reader: OcReader, project: string, taskId: string, signal?: AbortSignal): Promise<T> {
-  return found<T>(reader.get(
-    `/v1/work/context?project=${requireProject(project)}&task_id=${requireTask(taskId)}&limit=262144`, signal));
+export function taskContext<T>(reader: OcReader, taskId: string, signal?: AbortSignal): Promise<T> {
+  return found<T>(reader.get(`/v1/work/context?task_id=${requireTask(taskId)}&limit=262144`, signal));
 }
 
 // ---- Project resources -----------------------------------------------------

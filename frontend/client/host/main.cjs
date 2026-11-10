@@ -15,6 +15,7 @@ const { HEADER } = require("./lib/layout.cjs");
 const { navigateView } = require("./lib/view-navigation.cjs");
 const { APP_ORIGIN, APP_SCHEME, CONTENT_SECURITY_POLICY, resolveAppFile } = require("./lib/app-protocol.cjs");
 const { createApiProxy } = require("./lib/api-proxy.cjs");
+const { openPathRequest } = require("./lib/open-path.cjs");
 const { createCredentialStore } = require("./lib/credential-store.cjs");
 const { createDeviceAuth, deviceLabel } = require("./lib/device-auth.cjs");
 
@@ -384,6 +385,12 @@ else {
       return { opened: true };
     });
     ipcMain.handle("oc:external", async (event, value) => { authorize(event); return confirmExternal(value); });
+    ipcMain.handle("oc:open-path", async (event, value) => {
+      authorize(event);
+      const target = openPathRequest(value, currentOrigin);
+      const result = await shell.openPath(target);
+      return { opened: result === "" };
+    });
 
     await load("/connect?auto=1");
     statusTimer = setInterval(() => {

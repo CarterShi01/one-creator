@@ -1,78 +1,783 @@
 {
   "schema_version": 1,
   "route_params": [
-    "v", "assistant", "assistant_target", "provider_target", "agent_view", "automation_view", "agent", "run", "binding", "job", "capability", "workbench", "session", "project", "task", "task_project", "task_scope", "origin", "lane", "entry",
-    "kind", "tag", "obj", "dim", "group", "q", "ptab", "content_view", "work_view", "extension", "task_view", "intent", "doc", "promotion", "root", "path", "today_view", "act", "f", "mode", "msg",
-    "lens", "team_area", "division", "team_node", "team_view", "team_item", "team_task", "axis", "bucket", "knowledge", "system", "source",
-    "desk_path", "health_view", "connection_view", "role_surface", "role_ref", "runtime_view", "runtime_resource", "seed", "sel"
+    "v",
+    "assistant",
+    "assistant_target",
+    "provider_target",
+    "agent_view",
+    "automation_view",
+    "agent",
+    "run",
+    "binding",
+    "job",
+    "capability",
+    "workbench",
+    "session",
+    "project",
+    "task",
+    "task_project",
+    "task_scope",
+    "origin",
+    "lane",
+    "entry",
+    "kind",
+    "tag",
+    "obj",
+    "dim",
+    "group",
+    "q",
+    "ptab",
+    "content_view",
+    "work_view",
+    "extension",
+    "task_view",
+    "intent",
+    "doc",
+    "promotion",
+    "root",
+    "path",
+    "today_view",
+    "act",
+    "f",
+    "mode",
+    "msg",
+    "lens",
+    "team_area",
+    "division",
+    "team_node",
+    "team_view",
+    "team_item",
+    "team_task",
+    "axis",
+    "bucket",
+    "knowledge",
+    "system",
+    "source",
+    "desk_path",
+    "health_view",
+    "connection_view",
+    "role_surface",
+    "role_ref",
+    "runtime_view",
+    "runtime_resource",
+    "seed",
+    "sel"
   ],
   "history_policy": {
-    "push": ["v", "agent", "run", "binding", "job", "capability", "session", "project", "task", "obj", "intent", "doc", "promotion", "root", "path", "msg", "team_item", "team_task", "desk_path", "source", "connection_view", "role_ref", "runtime_resource"],
-    "replace": ["assistant", "assistant_target", "provider_target", "agent_view", "automation_view", "workbench", "task_project", "task_scope", "origin", "lane", "entry", "kind", "tag", "dim", "group", "q", "ptab", "content_view", "work_view", "extension", "task_view", "today_view", "act", "f", "mode", "lens", "team_area", "division", "team_node", "team_view", "axis", "bucket", "knowledge", "system", "health_view", "role_surface", "runtime_view", "seed", "sel"],
-    "client_persist_only": ["context_nav_collapsed", "tree_expanded", "detail_pane_size", "theme", "density"]
+    "push": [
+      "v",
+      "agent",
+      "run",
+      "binding",
+      "job",
+      "capability",
+      "session",
+      "project",
+      "task",
+      "obj",
+      "intent",
+      "doc",
+      "promotion",
+      "root",
+      "path",
+      "msg",
+      "team_item",
+      "team_task",
+      "desk_path",
+      "source",
+      "connection_view",
+      "role_ref",
+      "runtime_resource"
+    ],
+    "replace": [
+      "assistant",
+      "assistant_target",
+      "provider_target",
+      "agent_view",
+      "automation_view",
+      "workbench",
+      "task_project",
+      "task_scope",
+      "origin",
+      "lane",
+      "entry",
+      "kind",
+      "tag",
+      "dim",
+      "group",
+      "q",
+      "ptab",
+      "content_view",
+      "work_view",
+      "extension",
+      "task_view",
+      "today_view",
+      "act",
+      "f",
+      "mode",
+      "lens",
+      "team_area",
+      "division",
+      "team_node",
+      "team_view",
+      "axis",
+      "bucket",
+      "knowledge",
+      "system",
+      "health_view",
+      "role_surface",
+      "runtime_view",
+      "seed",
+      "sel"
+    ],
+    "client_persist_only": [
+      "context_nav_collapsed",
+      "tree_expanded",
+      "detail_pane_size",
+      "theme",
+      "density"
+    ]
   },
   "fixtures": [
-    { "id": "today", "input": "/", "canonical": "/", "surface": "today.attention" },
-    { "id": "today-explicit-home", "input": "/?v=home", "canonical": "/", "surface": "today.attention", "migration": "replace" },
-    { "id": "legacy-assistant-chat", "input": "/?v=assistant&assistant=chat", "canonical": "/?v=chat", "surface": "chat.conversation", "migration": "replace" },
-    { "id": "legacy-assistant-target", "input": "/?v=chat&assistant_target=project%3A%2F%2Flegacy", "canonical": "/?v=chat&provider_target=project%3A%2F%2Flegacy", "surface": "chat.conversation", "migration": "replace" },
-    { "id": "legacy-assistant-automation", "input": "/?v=assistant&assistant=automation", "canonical": "/?v=agent&agent_view=automation", "surface": "agent.automation.schedules", "migration": "replace" },
-    { "id": "legacy-cron", "input": "/?v=cron&job=j-42", "canonical": "/?v=agent&agent_view=automation&job=j-42", "surface": "agent.automation.schedules", "migration": "replace" },
-    { "id": "legacy-information-connections", "input": "/?today_view=connections", "canonical": "/?v=onboarding&system=integrations", "surface": "system.integrations", "migration": "replace" },
-    { "id": "legacy-assistant-capabilities", "input": "/?v=assistant&assistant=capabilities", "canonical": "/?v=onboarding&system=integrations", "surface": "system.integrations", "migration": "replace" },
-    { "id": "system-integration-detail", "input": "/?v=onboarding&system=integrations&capability=connection%3Aoc-app", "canonical": "/?v=onboarding&system=integrations&capability=connection%3Aoc-app", "surface": "system.integrations" },
-    { "id": "agent-runtime", "input": "/?v=agent", "canonical": "/?v=agent", "surface": "agent.runtime" },
-    { "id": "agent-connections", "input": "/?v=agent&agent_view=connections&agent=codex", "canonical": "/?v=agent&agent_view=connections&agent=codex", "surface": "agent.connections" },
-    { "id": "agent-autopilot", "input": "/?v=agent&agent_view=autopilot", "canonical": "/?v=agent&agent_view=autopilot", "surface": "agent.autopilot" },
-    { "id": "agent-knowledge-run", "input": "/?v=agent&agent_view=knowledge&agent=codex&run=rrun_0123456789abcdef0123456789abcdef", "canonical": "/?v=agent&agent_view=knowledge&agent=codex&run=rrun_0123456789abcdef0123456789abcdef", "surface": "agent.knowledge" },
-    { "id": "agent-project-automation", "input": "/?v=agent&agent_view=automation&automation_view=projects&project=one", "canonical": "/?v=agent&agent_view=automation", "surface": "agent.automation.schedules", "migration": "replace" },
-    { "id": "workbench-center", "input": "/?v=workbench&workbench=center", "canonical": "/?v=agent", "surface": "agent.runtime", "migration": "replace" },
-    { "id": "legacy-runtime-center", "input": "/?v=runtime-center&runtime_resource=hand%3Aclaude", "canonical": "/?v=agent&agent_view=connections&agent=hand%3Aclaude", "surface": "agent.connections", "migration": "replace" },
-    { "id": "runtime-schedules", "input": "/?v=workbench&runtime_view=schedules", "canonical": "/?v=agent&agent_view=automation", "surface": "agent.automation.schedules", "migration": "replace" },
-    { "id": "workbench-execution", "input": "/?v=workbench&workbench=execution&session=s-1&project=p-1&task=t-1", "canonical": "/?v=agent", "surface": "agent.runtime", "migration": "replace" },
-    { "id": "legacy-agent-execution", "input": "/?v=agent&agent_view=execution&session=s-1&project=p-1&task=t-1&entry=today", "canonical": "/?v=agent", "surface": "agent.runtime", "migration": "replace" },
-    { "id": "legacy-runtime", "input": "/?v=runtime&session=s-1", "canonical": "/?v=agent", "surface": "agent.runtime", "migration": "replace" },
-    { "id": "goals", "input": "/?v=map&kind=goals", "canonical": "/?v=map&kind=projects&tag=goal", "surface": "space.projects.index", "migration": "replace" },
-    { "id": "goal-object", "input": "/?v=map&kind=goals&obj=goal%3Agrowth", "canonical": "/?v=map&kind=projects&tag=goal&obj=project%3Agrowth", "surface": "space.project.overview", "migration": "replace" },
-    { "id": "projects", "input": "/?v=map&kind=projects&dim=category&q=agent", "canonical": "/?v=map&kind=projects&q=agent", "surface": "space.projects.index" },
-    { "id": "project-overview", "input": "/?v=map&kind=projects&obj=project%3Aalgorithm_practice&ptab=overview", "canonical": "/?v=map&kind=projects&obj=project%3Aalgorithm_practice", "surface": "space.project.overview" },
-    { "id": "project-intent", "input": "/?v=map&kind=projects&obj=project%3Aalgorithm_practice&ptab=intent&intent=node-1", "canonical": "/?v=map&kind=projects&obj=project%3Aalgorithm_practice&extension=intent&intent=node-1", "surface": "space.project.intent-extension", "migration": "replace" },
-    { "id": "project-intent-exclusive", "input": "/?v=map&kind=projects&obj=project%3Aalgorithm_practice&ptab=intent&intent=node-1&doc=stale&task=305&sel=305", "canonical": "/?v=map&kind=projects&obj=project%3Aalgorithm_practice&extension=intent&intent=node-1", "surface": "space.project.intent-extension", "migration": "replace" },
-    { "id": "project-memory", "input": "/?v=map&kind=projects&obj=project%3Aalgorithm_practice&ptab=memory&doc=repo%3A%2F%2Fmemory", "canonical": "/?v=map&kind=projects&obj=project%3Aalgorithm_practice&ptab=content&doc=repo%3A%2F%2Fmemory", "surface": "space.project.content", "migration": "replace" },
-    { "id": "project-documents", "input": "/?v=map&kind=projects&obj=project%3Aalgorithm_practice&ptab=documents", "canonical": "/?v=map&kind=projects&obj=project%3Aalgorithm_practice&ptab=content", "surface": "space.project.content", "migration": "replace" },
-    { "id": "project-knowledge-promotion", "input": "/?v=map&kind=projects&obj=project%3Aalgorithm_practice&ptab=knowledge&promotion=kpr_0123456789abcdef0123456789abcdef", "canonical": "/?v=map&kind=projects&obj=project%3Aalgorithm_practice&ptab=content&content_view=review&promotion=kpr_0123456789abcdef0123456789abcdef", "surface": "space.project.content", "migration": "replace" },
-    { "id": "project-task", "input": "/?v=map&kind=projects&obj=project%3Aalgorithm_practice&ptab=work&task=305", "canonical": "/?v=map&kind=projects&obj=project%3Aalgorithm_practice&ptab=work&task=305", "surface": "space.project.work" },
-    { "id": "space-tasks", "input": "/?v=map&kind=tasks&q=blocked&project=algorithm_practice&task=305", "canonical": "/?v=map&kind=projects&obj=project%3Aalgorithm_practice&q=blocked&ptab=work&task=305", "surface": "space.project.work", "migration": "replace" },
-    { "id": "space-tasks-no-project", "input": "/?v=map&kind=tasks&q=blocked&task=305&sel=305", "canonical": "/?v=map&kind=projects&ptab=work", "surface": "space.projects.index", "migration": "replace" },
-    { "id": "space-task-dag-return", "input": "/?v=map&kind=tasks&task_view=dag&q=dp&project=algorithm_practice&task=305&task_scope=all&sel=305", "canonical": "/?v=map&kind=projects&obj=project%3Aalgorithm_practice&q=dp&ptab=work&work_view=dag&task=305&sel=305", "surface": "space.project.work", "migration": "replace" },
-    { "id": "team-panorama", "input": "/?v=map&kind=team&lens=panorama", "canonical": "/?v=map&kind=team", "surface": "space.team.roles", "migration": "replace" },
-    { "id": "team-build", "input": "/?v=map&kind=team&lens=build", "canonical": "/?v=map&kind=team&team_area=build", "surface": "space.team.build", "migration": "replace" },
-    { "id": "team-review", "input": "/?v=map&kind=team&lens=review", "canonical": "/?v=map&kind=team&team_area=governance", "surface": "space.team.governance", "migration": "replace" },
-    { "id": "legacy-team-health", "input": "/?v=map&kind=team&lens=health", "canonical": "/?v=map&kind=team&team_area=governance", "surface": "space.team.governance", "migration": "replace" },
-    { "id": "team-run", "input": "/?v=map&kind=team&lens=run", "canonical": "/?v=map&kind=team&team_area=learning", "surface": "space.team.learning", "migration": "replace" },
-    { "id": "team-tool-object", "input": "/?v=map&kind=team&obj=tool%3Arecords.read", "canonical": "/?v=map&kind=team&team_view=tools&team_item=tool%3Arecords.read", "surface": "space.team.roles", "migration": "replace" },
-    { "id": "team-object", "input": "/?v=map&kind=team&obj=role%3Aproduct-manager", "canonical": "/?v=map&kind=team&obj=role%3Aproduct-manager", "surface": "space.team.object" },
-    { "id": "infra-bucket", "input": "/?v=onboarding&system=infra&axis=bucket", "canonical": "/?v=onboarding&system=infra", "surface": "system.infrastructure" },
-    { "id": "infra-layer", "input": "/?v=onboarding&system=infra&axis=layer&q=host", "canonical": "/?v=onboarding&system=infra&axis=layer&q=host", "surface": "system.infrastructure" },
-    { "id": "infra-gap", "input": "/?v=onboarding&system=infra&axis=gap", "canonical": "/?v=onboarding&system=infra&axis=gap", "surface": "system.infrastructure" },
-    { "id": "infra-backing", "input": "/?v=onboarding&system=infra&axis=backing", "canonical": "/?v=onboarding&system=infra&axis=backing", "surface": "system.infrastructure" },
-    { "id": "legacy-space-infra", "input": "/?v=map&kind=infra&axis=gap", "canonical": "/?v=onboarding&system=infra&axis=gap", "surface": "system.infrastructure", "migration": "replace" },
-    { "id": "legacy-space-memory", "input": "/?v=map&kind=memory&doc=repo%3A%2F%2Fmemory", "canonical": "/?v=map&kind=projects&tag=memory", "surface": "space.projects.index", "migration": "replace" },
-    { "id": "legacy-space-task-record", "input": "/?v=map&kind=memory&project=algorithm_practice&root=305&task=305&doc=memory%3A%2F%2Fproject%2Falgorithm_practice%2Ftasks%2F305%2Fcontext%2Fspec.md", "canonical": "/?v=map&kind=projects&obj=project%3Aalgorithm_practice&ptab=content&doc=project%3A%2F%2Falgorithm_practice%2Fwork%2Ftasks%2F305%2Fcontext%2Fspec.md", "surface": "space.project.content", "migration": "replace" },
-    { "id": "legacy-knowledge-memory", "input": "/?v=memory&knowledge=memory&doc=repo%3A%2F%2Fmemory", "canonical": "/?v=map&kind=projects&tag=memory", "surface": "space.projects.index", "migration": "replace" },
-    { "id": "legacy-knowledge-files", "input": "/?v=memory&knowledge=files&desk_path=projects%2Fone", "canonical": "/?v=map&kind=projects&tag=memory", "surface": "space.projects.index", "migration": "replace" },
-    { "id": "knowledge-memory-library", "input": "/?v=memory", "canonical": "/?v=map&kind=projects&tag=memory", "surface": "space.projects.index", "migration": "replace" },
-    { "id": "retired-notebook-knowledge", "input": "/?v=memory&knowledge=notebook", "canonical": "/", "surface": "today.attention", "migration": "replace" },
-    { "id": "retired-notebook", "input": "/?v=notebook", "canonical": "/", "surface": "today.attention", "migration": "replace" },
-    { "id": "system-connections", "input": "/?v=onboarding&system=connections", "canonical": "/?v=onboarding&connection_view=programs", "surface": "system.connections", "migration": "replace" },
-    { "id": "legacy-machine-connections", "input": "/?v=onboarding&connection_view=machines", "canonical": "/?v=agent&agent_view=connections", "surface": "agent.connections", "migration": "replace" },
-    { "id": "legacy-system-files", "input": "/?v=onboarding&system=files&desk_path=projects%2Fone", "canonical": "/?v=map&kind=projects&tag=memory", "surface": "space.projects.index", "migration": "replace" },
-    { "id": "legacy-desk", "input": "/?v=desk&desk_path=projects%2Fone", "canonical": "/?v=map&kind=projects&tag=memory", "surface": "space.projects.index", "migration": "replace" },
-    { "id": "system-health", "input": "/?v=onboarding&system=health&source=object-db", "canonical": "/?v=onboarding&system=health&source=object-db", "surface": "system.health" },
-    { "id": "system-storage", "input": "/?v=onboarding&system=health&health_view=storage", "canonical": "/?v=onboarding&system=health&health_view=storage", "surface": "system.health" },
-    { "id": "legacy-storage", "input": "/?v=storage", "canonical": "/?v=onboarding&system=health", "surface": "system.health", "migration": "replace" },
-    { "id": "space-architecture", "input": "/?v=map&kind=architecture&role_surface=runtime&role_ref=role%3Apm", "canonical": "/?v=map&kind=architecture&role_surface=runtime&role_ref=role%3Apm", "surface": "space.architecture" },
-    { "id": "legacy-system-architecture", "input": "/?v=onboarding&system=map&role_surface=runtime&role_ref=role%3Apm", "canonical": "/?v=map&kind=architecture&role_surface=runtime&role_ref=role%3Apm", "surface": "space.architecture", "migration": "replace" },
-    { "id": "unknown-view", "input": "/?v=does-not-exist", "canonical": "/", "surface": "today.attention", "migration": "replace" }
+    {
+      "id": "today",
+      "input": "/",
+      "canonical": "/",
+      "surface": "today.attention"
+    },
+    {
+      "id": "today-explicit-home",
+      "input": "/?v=home",
+      "canonical": "/",
+      "surface": "today.attention",
+      "migration": "replace"
+    },
+    {
+      "id": "legacy-assistant-chat",
+      "input": "/?v=assistant&assistant=chat",
+      "canonical": "/?v=agent&agent_view=providers",
+      "surface": "agent.providers",
+      "migration": "replace"
+    },
+    {
+      "id": "legacy-assistant-target",
+      "input": "/?v=chat&assistant_target=project%3A%2F%2Flegacy",
+      "canonical": "/?v=agent&agent_view=providers&provider_target=project%3A%2F%2Flegacy",
+      "surface": "agent.providers",
+      "migration": "replace"
+    },
+    {
+      "id": "legacy-assistant-automation",
+      "input": "/?v=assistant&assistant=automation",
+      "canonical": "/?v=agent&agent_view=automation",
+      "surface": "agent.automation.schedules",
+      "migration": "replace"
+    },
+    {
+      "id": "legacy-cron",
+      "input": "/?v=cron&job=j-42",
+      "canonical": "/?v=agent&agent_view=automation&job=j-42",
+      "surface": "agent.automation.schedules",
+      "migration": "replace"
+    },
+    {
+      "id": "legacy-information-connections",
+      "input": "/?today_view=connections",
+      "canonical": "/?v=onboarding&system=integrations",
+      "surface": "system.integrations",
+      "migration": "replace"
+    },
+    {
+      "id": "legacy-assistant-capabilities",
+      "input": "/?v=assistant&assistant=capabilities",
+      "canonical": "/?v=onboarding&system=integrations",
+      "surface": "system.integrations",
+      "migration": "replace"
+    },
+    {
+      "id": "system-integration-detail",
+      "input": "/?v=onboarding&system=integrations&capability=connection%3Aoc-app",
+      "canonical": "/?v=onboarding&system=integrations&capability=connection%3Aoc-app",
+      "surface": "system.integrations"
+    },
+    {
+      "id": "agent-runtime",
+      "input": "/?v=agent",
+      "canonical": "/?v=agent",
+      "surface": "agent.runtime"
+    },
+    {
+      "id": "agent-connections",
+      "input": "/?v=agent&agent_view=connections&agent=codex",
+      "canonical": "/?v=agent&agent_view=connections&agent=codex",
+      "surface": "agent.connections"
+    },
+    {
+      "id": "agent-autopilot",
+      "input": "/?v=agent&agent_view=autopilot",
+      "canonical": "/?v=agent&agent_view=autopilot",
+      "surface": "agent.autopilot"
+    },
+    {
+      "id": "agent-knowledge-run",
+      "input": "/?v=agent&agent_view=knowledge&agent=codex&run=rrun_0123456789abcdef0123456789abcdef",
+      "canonical": "/?v=agent&agent_view=knowledge&agent=codex&run=rrun_0123456789abcdef0123456789abcdef",
+      "surface": "agent.knowledge"
+    },
+    {
+      "id": "agent-project-automation",
+      "input": "/?v=agent&agent_view=automation&automation_view=projects&project=one",
+      "canonical": "/?v=agent&agent_view=automation",
+      "surface": "agent.automation.schedules",
+      "migration": "replace"
+    },
+    {
+      "id": "workbench-center",
+      "input": "/?v=workbench&workbench=center",
+      "canonical": "/?v=agent",
+      "surface": "agent.runtime",
+      "migration": "replace"
+    },
+    {
+      "id": "legacy-runtime-center",
+      "input": "/?v=runtime-center&runtime_resource=hand%3Aclaude",
+      "canonical": "/?v=agent&agent_view=connections&agent=hand%3Aclaude",
+      "surface": "agent.connections",
+      "migration": "replace"
+    },
+    {
+      "id": "runtime-schedules",
+      "input": "/?v=workbench&runtime_view=schedules",
+      "canonical": "/?v=agent&agent_view=automation",
+      "surface": "agent.automation.schedules",
+      "migration": "replace"
+    },
+    {
+      "id": "workbench-execution",
+      "input": "/?v=workbench&workbench=execution&session=s-1&project=p-1&task=t-1",
+      "canonical": "/?v=agent",
+      "surface": "agent.runtime",
+      "migration": "replace"
+    },
+    {
+      "id": "legacy-agent-execution",
+      "input": "/?v=agent&agent_view=execution&session=s-1&project=p-1&task=t-1&entry=today",
+      "canonical": "/?v=agent",
+      "surface": "agent.runtime",
+      "migration": "replace"
+    },
+    {
+      "id": "legacy-runtime",
+      "input": "/?v=runtime&session=s-1",
+      "canonical": "/?v=agent",
+      "surface": "agent.runtime",
+      "migration": "replace"
+    },
+    {
+      "id": "goals",
+      "input": "/?v=map&kind=goals",
+      "canonical": "/?v=projects&tag=goal",
+      "surface": "projects.index",
+      "migration": "replace"
+    },
+    {
+      "id": "goal-object",
+      "input": "/?v=map&kind=goals&obj=goal%3Agrowth",
+      "canonical": "/?v=projects&tag=goal&obj=project%3Agrowth",
+      "surface": "projects.overview",
+      "migration": "replace"
+    },
+    {
+      "id": "projects",
+      "input": "/?v=map&kind=projects&dim=category&q=agent",
+      "canonical": "/?v=projects&q=agent",
+      "surface": "projects.index",
+      "migration": "replace"
+    },
+    {
+      "id": "project-overview",
+      "input": "/?v=map&kind=projects&obj=project%3Aalgorithm_practice&ptab=overview",
+      "canonical": "/?v=projects&obj=project%3Aalgorithm_practice",
+      "surface": "projects.overview",
+      "migration": "replace"
+    },
+    {
+      "id": "project-intent",
+      "input": "/?v=map&kind=projects&obj=project%3Aalgorithm_practice&ptab=intent&intent=node-1",
+      "canonical": "/?v=projects&obj=project%3Aalgorithm_practice&extension=intent&intent=node-1",
+      "surface": "projects.intent-extension",
+      "migration": "replace"
+    },
+    {
+      "id": "project-intent-exclusive",
+      "input": "/?v=map&kind=projects&obj=project%3Aalgorithm_practice&ptab=intent&intent=node-1&doc=stale&task=305&sel=305",
+      "canonical": "/?v=projects&obj=project%3Aalgorithm_practice&extension=intent&intent=node-1",
+      "surface": "projects.intent-extension",
+      "migration": "replace"
+    },
+    {
+      "id": "project-memory",
+      "input": "/?v=map&kind=projects&obj=project%3Aalgorithm_practice&ptab=memory&doc=repo%3A%2F%2Fmemory",
+      "canonical": "/?v=projects&obj=project%3Aalgorithm_practice&ptab=content&doc=repo%3A%2F%2Fmemory",
+      "surface": "projects.content",
+      "migration": "replace"
+    },
+    {
+      "id": "project-documents",
+      "input": "/?v=map&kind=projects&obj=project%3Aalgorithm_practice&ptab=documents",
+      "canonical": "/?v=projects&obj=project%3Aalgorithm_practice&ptab=content",
+      "surface": "projects.content",
+      "migration": "replace"
+    },
+    {
+      "id": "project-knowledge-promotion",
+      "input": "/?v=map&kind=projects&obj=project%3Aalgorithm_practice&ptab=knowledge&promotion=kpr_0123456789abcdef0123456789abcdef",
+      "canonical": "/?v=projects&obj=project%3Aalgorithm_practice&ptab=content&content_view=review&promotion=kpr_0123456789abcdef0123456789abcdef",
+      "surface": "projects.content",
+      "migration": "replace"
+    },
+    {
+      "id": "project-task",
+      "input": "/?v=map&kind=projects&obj=project%3Aalgorithm_practice&ptab=work&task=305",
+      "canonical": "/?v=work&project=algorithm_practice&task=305",
+      "surface": "work.board",
+      "migration": "replace"
+    },
+    {
+      "id": "space-tasks",
+      "input": "/?v=map&kind=tasks&q=blocked&project=algorithm_practice&task=305",
+      "canonical": "/?v=work&project=algorithm_practice&q=blocked&task=305",
+      "surface": "work.board",
+      "migration": "replace"
+    },
+    {
+      "id": "space-tasks-no-project",
+      "input": "/?v=map&kind=tasks&q=blocked&task=305&sel=305",
+      "canonical": "/?v=work&q=blocked&task=305",
+      "surface": "work.board",
+      "migration": "replace"
+    },
+    {
+      "id": "space-task-dag-return",
+      "input": "/?v=map&kind=tasks&task_view=dag&q=dp&project=algorithm_practice&task=305&task_scope=all&sel=305",
+      "canonical": "/?v=work&work_view=dag&project=algorithm_practice&q=dp&task=305&sel=305",
+      "surface": "work.dag",
+      "migration": "replace"
+    },
+    {
+      "id": "team-panorama",
+      "input": "/?v=map&kind=team&lens=panorama",
+      "canonical": "/?v=team",
+      "surface": "team.roles",
+      "migration": "replace"
+    },
+    {
+      "id": "team-build",
+      "input": "/?v=map&kind=team&lens=build",
+      "canonical": "/?v=team&team_area=build",
+      "surface": "team.build",
+      "migration": "replace"
+    },
+    {
+      "id": "team-review",
+      "input": "/?v=map&kind=team&lens=review",
+      "canonical": "/?v=team&team_area=governance",
+      "surface": "team.governance",
+      "migration": "replace"
+    },
+    {
+      "id": "legacy-team-health",
+      "input": "/?v=map&kind=team&lens=health",
+      "canonical": "/?v=team&team_area=governance",
+      "surface": "team.governance",
+      "migration": "replace"
+    },
+    {
+      "id": "team-run",
+      "input": "/?v=map&kind=team&lens=run",
+      "canonical": "/?v=team&team_area=learning",
+      "surface": "team.learning",
+      "migration": "replace"
+    },
+    {
+      "id": "team-tool-object",
+      "input": "/?v=map&kind=team&obj=tool%3Arecords.read",
+      "canonical": "/?v=team&team_view=tools&team_item=tool%3Arecords.read",
+      "surface": "team.roles",
+      "migration": "replace"
+    },
+    {
+      "id": "team-object",
+      "input": "/?v=map&kind=team&obj=role%3Aproduct-manager",
+      "canonical": "/?v=team&obj=role%3Aproduct-manager",
+      "surface": "team.object",
+      "migration": "replace"
+    },
+    {
+      "id": "infra-bucket",
+      "input": "/?v=onboarding&system=infra&axis=bucket",
+      "canonical": "/?v=onboarding&system=infra",
+      "surface": "system.infrastructure",
+      "migration": "replace"
+    },
+    {
+      "id": "infra-layer",
+      "input": "/?v=onboarding&system=infra&axis=layer&q=host",
+      "canonical": "/?v=onboarding&system=infra&axis=layer&q=host",
+      "surface": "system.infrastructure"
+    },
+    {
+      "id": "infra-gap",
+      "input": "/?v=onboarding&system=infra&axis=gap",
+      "canonical": "/?v=onboarding&system=infra&axis=gap",
+      "surface": "system.infrastructure"
+    },
+    {
+      "id": "infra-backing",
+      "input": "/?v=onboarding&system=infra&axis=backing",
+      "canonical": "/?v=onboarding&system=infra&axis=backing",
+      "surface": "system.infrastructure"
+    },
+    {
+      "id": "legacy-space-infra",
+      "input": "/?v=map&kind=infra&axis=gap",
+      "canonical": "/?v=onboarding&system=infra&axis=gap",
+      "surface": "system.infrastructure",
+      "migration": "replace"
+    },
+    {
+      "id": "legacy-space-memory",
+      "input": "/?v=map&kind=memory&doc=repo%3A%2F%2Fmemory",
+      "canonical": "/?v=projects&tag=memory",
+      "surface": "projects.index",
+      "migration": "replace"
+    },
+    {
+      "id": "legacy-space-task-record",
+      "input": "/?v=map&kind=memory&project=algorithm_practice&root=305&task=305&doc=memory%3A%2F%2Fproject%2Falgorithm_practice%2Ftasks%2F305%2Fcontext%2Fspec.md",
+      "canonical": "/?v=work&work_view=dag&project=algorithm_practice&task=305",
+      "surface": "work.dag",
+      "migration": "replace"
+    },
+    {
+      "id": "legacy-knowledge-memory",
+      "input": "/?v=memory&knowledge=memory&doc=repo%3A%2F%2Fmemory",
+      "canonical": "/?v=projects&tag=memory",
+      "surface": "projects.index",
+      "migration": "replace"
+    },
+    {
+      "id": "legacy-knowledge-files",
+      "input": "/?v=memory&knowledge=files&desk_path=projects%2Fone",
+      "canonical": "/?v=projects&tag=memory",
+      "surface": "projects.index",
+      "migration": "replace"
+    },
+    {
+      "id": "knowledge-memory-library",
+      "input": "/?v=memory",
+      "canonical": "/?v=projects&tag=memory",
+      "surface": "projects.index",
+      "migration": "replace"
+    },
+    {
+      "id": "retired-notebook-knowledge",
+      "input": "/?v=memory&knowledge=notebook",
+      "canonical": "/",
+      "surface": "today.attention",
+      "migration": "replace"
+    },
+    {
+      "id": "retired-notebook",
+      "input": "/?v=notebook",
+      "canonical": "/",
+      "surface": "today.attention",
+      "migration": "replace"
+    },
+    {
+      "id": "system-connections",
+      "input": "/?v=onboarding&system=connections",
+      "canonical": "/?v=onboarding&connection_view=programs",
+      "surface": "system.connections",
+      "migration": "replace"
+    },
+    {
+      "id": "legacy-machine-connections",
+      "input": "/?v=onboarding&connection_view=machines",
+      "canonical": "/?v=agent&agent_view=connections",
+      "surface": "agent.connections",
+      "migration": "replace"
+    },
+    {
+      "id": "legacy-system-files",
+      "input": "/?v=onboarding&system=files&desk_path=projects%2Fone",
+      "canonical": "/?v=onboarding&system=files",
+      "surface": "system.files",
+      "migration": "replace"
+    },
+    {
+      "id": "legacy-desk",
+      "input": "/?v=desk&desk_path=projects%2Fone",
+      "canonical": "/?v=projects&tag=memory",
+      "surface": "projects.index",
+      "migration": "replace"
+    },
+    {
+      "id": "system-health",
+      "input": "/?v=onboarding&system=health&source=object-db",
+      "canonical": "/?v=onboarding&system=health&source=object-db",
+      "surface": "system.health"
+    },
+    {
+      "id": "system-storage",
+      "input": "/?v=onboarding&system=health&health_view=storage",
+      "canonical": "/?v=onboarding&system=health&health_view=storage",
+      "surface": "system.health"
+    },
+    {
+      "id": "legacy-storage",
+      "input": "/?v=storage",
+      "canonical": "/?v=onboarding&system=health",
+      "surface": "system.health",
+      "migration": "replace"
+    },
+    {
+      "id": "space-architecture",
+      "input": "/?v=map&kind=architecture&role_surface=runtime&role_ref=role%3Apm",
+      "canonical": "/?v=onboarding&system=architecture&role_surface=runtime&role_ref=role%3Apm",
+      "surface": "system.architecture",
+      "migration": "replace"
+    },
+    {
+      "id": "legacy-system-architecture",
+      "input": "/?v=onboarding&system=map&role_surface=runtime&role_ref=role%3Apm",
+      "canonical": "/?v=onboarding&system=architecture&role_surface=runtime&role_ref=role%3Apm",
+      "surface": "system.architecture",
+      "migration": "replace"
+    },
+    {
+      "id": "unknown-view",
+      "input": "/?v=does-not-exist",
+      "canonical": "/",
+      "surface": "today.attention",
+      "migration": "replace"
+    },
+    {
+      "id": "projects-index",
+      "input": "/?v=projects",
+      "canonical": "/?v=projects",
+      "surface": "projects.index"
+    },
+    {
+      "id": "project-content-path",
+      "input": "/?v=projects&obj=project%3Aalgorithm_practice&ptab=content&path=resources",
+      "canonical": "/?v=projects&obj=project%3Aalgorithm_practice&ptab=content&path=resources",
+      "surface": "projects.content"
+    },
+    {
+      "id": "legacy-projects-view-work-tab",
+      "input": "/?v=projects&obj=project%3Aalgorithm_practice&ptab=work",
+      "canonical": "/?v=work&project=algorithm_practice",
+      "surface": "work.board",
+      "migration": "replace"
+    },
+    {
+      "id": "legacy-project-work-dag",
+      "input": "/?v=map&kind=projects&obj=project%3Aalgorithm_practice&ptab=work&work_view=dag&task=305&sel=305",
+      "canonical": "/?v=work&work_view=dag&project=algorithm_practice&task=305&sel=305",
+      "surface": "work.dag",
+      "migration": "replace"
+    },
+    {
+      "id": "legacy-project-work-automation",
+      "input": "/?v=map&kind=projects&obj=project%3Aalgorithm_practice&ptab=work&work_view=automation",
+      "canonical": "/?v=work&work_view=automation&project=algorithm_practice",
+      "surface": "work.automation",
+      "migration": "replace"
+    },
+    {
+      "id": "legacy-project-work-no-project",
+      "input": "/?v=map&kind=projects&ptab=work",
+      "canonical": "/?v=work",
+      "surface": "work.board",
+      "migration": "replace"
+    },
+    {
+      "id": "legacy-map-default",
+      "input": "/?v=map",
+      "canonical": "/?v=projects",
+      "surface": "projects.index",
+      "migration": "replace"
+    },
+    {
+      "id": "legacy-map-unknown-kind",
+      "input": "/?v=map&kind=unknown&q=x",
+      "canonical": "/?v=projects&q=x",
+      "surface": "projects.index",
+      "migration": "replace"
+    },
+    {
+      "id": "team-roles",
+      "input": "/?v=team",
+      "canonical": "/?v=team",
+      "surface": "team.roles"
+    },
+    {
+      "id": "team-governance",
+      "input": "/?v=team&team_area=governance",
+      "canonical": "/?v=team&team_area=governance",
+      "surface": "team.governance"
+    },
+    {
+      "id": "legacy-team-view-lens",
+      "input": "/?v=team&lens=build",
+      "canonical": "/?v=team&team_area=build",
+      "surface": "team.build",
+      "migration": "replace"
+    },
+    {
+      "id": "legacy-map-team-area",
+      "input": "/?v=map&kind=team&team_area=learning",
+      "canonical": "/?v=team&team_area=learning",
+      "surface": "team.learning",
+      "migration": "replace"
+    },
+    {
+      "id": "work-board",
+      "input": "/?v=work",
+      "canonical": "/?v=work",
+      "surface": "work.board"
+    },
+    {
+      "id": "work-board-filter",
+      "input": "/?v=work&project=algorithm_practice&q=dp&task=305",
+      "canonical": "/?v=work&project=algorithm_practice&q=dp&task=305",
+      "surface": "work.board"
+    },
+    {
+      "id": "work-board-no-project",
+      "input": "/?v=work&project=none",
+      "canonical": "/?v=work&project=none",
+      "surface": "work.board"
+    },
+    {
+      "id": "work-board-invalid-filter",
+      "input": "/?v=work&project=a%2Fb&task=x",
+      "canonical": "/?v=work",
+      "surface": "work.board",
+      "migration": "replace"
+    },
+    {
+      "id": "work-dag",
+      "input": "/?v=work&work_view=dag&task=305",
+      "canonical": "/?v=work&work_view=dag&task=305",
+      "surface": "work.dag"
+    },
+    {
+      "id": "work-dag-selected",
+      "input": "/?v=work&work_view=dag&project=algorithm_practice&task=305&sel=306",
+      "canonical": "/?v=work&work_view=dag&project=algorithm_practice&task=305&sel=306",
+      "surface": "work.dag"
+    },
+    {
+      "id": "work-dispatch",
+      "input": "/?v=work&work_view=dispatch&task=305",
+      "canonical": "/?v=work&work_view=dispatch",
+      "surface": "work.dispatch",
+      "migration": "replace"
+    },
+    {
+      "id": "work-dispatch-no-project",
+      "input": "/?v=work&work_view=dispatch&project=none",
+      "canonical": "/?v=work&work_view=dispatch&project=none",
+      "surface": "work.dispatch"
+    },
+    {
+      "id": "work-automation",
+      "input": "/?v=work&work_view=automation&project=algorithm_practice",
+      "canonical": "/?v=work&work_view=automation&project=algorithm_practice",
+      "surface": "work.automation"
+    },
+    {
+      "id": "work-automation-needs-project",
+      "input": "/?v=work&work_view=automation&project=none",
+      "canonical": "/?v=work&project=none",
+      "surface": "work.board",
+      "migration": "replace"
+    },
+    {
+      "id": "work-unknown-view",
+      "input": "/?v=work&work_view=gantt",
+      "canonical": "/?v=work",
+      "surface": "work.board",
+      "migration": "replace"
+    },
+    {
+      "id": "legacy-agent-dispatch",
+      "input": "/?v=agent&agent_view=dispatch",
+      "canonical": "/?v=work&work_view=dispatch",
+      "surface": "work.dispatch",
+      "migration": "replace"
+    },
+    {
+      "id": "agent-providers",
+      "input": "/?v=agent&agent_view=providers&provider_target=project%3A%2F%2Fone",
+      "canonical": "/?v=agent&agent_view=providers&provider_target=project%3A%2F%2Fone",
+      "surface": "agent.providers"
+    },
+    {
+      "id": "legacy-chat",
+      "input": "/?v=chat",
+      "canonical": "/?v=agent&agent_view=providers",
+      "surface": "agent.providers",
+      "migration": "replace"
+    },
+    {
+      "id": "legacy-act",
+      "input": "/?v=act&provider_target=project%3A%2F%2Fone",
+      "canonical": "/?v=agent&agent_view=providers&provider_target=project%3A%2F%2Fone",
+      "surface": "agent.providers",
+      "migration": "replace"
+    },
+    {
+      "id": "system-files",
+      "input": "/?v=onboarding&system=files",
+      "canonical": "/?v=onboarding&system=files",
+      "surface": "system.files"
+    },
+    {
+      "id": "system-files-path",
+      "input": "/?v=onboarding&system=files&path=projects%2Fdemo%2Fnotes%2Fa.md",
+      "canonical": "/?v=onboarding&system=files&path=projects%2Fdemo%2Fnotes%2Fa.md",
+      "surface": "system.files"
+    },
+    {
+      "id": "system-files-traversal",
+      "input": "/?v=onboarding&system=files&path=projects%2F..%2F..%2Fetc",
+      "canonical": "/?v=onboarding&system=files",
+      "surface": "system.files",
+      "migration": "replace"
+    },
+    {
+      "id": "system-files-trailing-slash",
+      "input": "/?v=onboarding&system=files&path=%2Fteam%2F",
+      "canonical": "/?v=onboarding&system=files&path=team",
+      "surface": "system.files",
+      "migration": "replace"
+    },
+    {
+      "id": "system-architecture",
+      "input": "/?v=onboarding&system=architecture",
+      "canonical": "/?v=onboarding&system=architecture",
+      "surface": "system.architecture"
+    },
+    {
+      "id": "legacy-system-map",
+      "input": "/?v=onboarding&system=map",
+      "canonical": "/?v=onboarding&system=architecture",
+      "surface": "system.architecture",
+      "migration": "replace"
+    }
   ]
 }

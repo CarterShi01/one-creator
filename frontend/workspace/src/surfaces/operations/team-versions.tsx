@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { operationsApi, operationsQueries, type GraphRevision, type GraphStatus } from "@/query";
+import { HistoryTimeline } from "@/ui";
 import { errorText } from "./team-shared";
 
 const STATE_LABEL: Record<string, string> = {
@@ -83,15 +84,13 @@ export function TeamVersions() {
         </section>
       ) : null}
       {history.isError ? <p role="alert">{errorText(history.error)}</p> : null}
-      {revisions.map((revision) => (
-        <article key={revision.revision} className="oc-m8-review-card">
-          <header>
-            <span>
-              r{revision.revision} · {revision.type}
-            </span>
-            <code>{revision.definition_digest.slice(0, 19)}</code>
-          </header>
-          <p>{revision.reason ?? "初始种子"}</p>
+      <HistoryTimeline label="Team 图版本" empty={history.isPending ? "正在读取版本记录…" : "还没有版本记录。"} items={revisions.map((revision) => ({
+        id: revision.revision,
+        label: `r${revision.revision} · ${revision.type}`,
+        code: revision.definition_digest.slice(0, 19),
+        title: revision.reason ?? "初始种子",
+        current: revision.revision === history.data?.head,
+        actions: <>
           {previous(revision) ? (
             <button type="button" onClick={() => setCompare(compare === revision ? null : revision)}>
               {compare === revision ? "收起差异" : "与上一版比较"}
@@ -102,9 +101,9 @@ export function TeamVersions() {
               回滚到此版本
             </button>
           ) : null}
-          {compare === revision && previous(revision) ? <DiffView from={previous(revision)!.revision} to={revision.revision} /> : null}
-        </article>
-      ))}
+        </>,
+        children: compare === revision && previous(revision) ? <DiffView from={previous(revision)!.revision} to={revision.revision} /> : null,
+      }))} />
       {revert.isError ? <p role="alert">{errorText(revert.error)}</p> : null}
     </>
   );

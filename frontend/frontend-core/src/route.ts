@@ -52,28 +52,32 @@ export function parseRoute(input: string | URL): RouteSnapshot {
 function surfaceParamKeys(params: Partial<Record<RouteParam, string>>): readonly RouteParam[] {
   const v = params.v ?? "home";
   if (v === "home") return ["v", "today_view", "act", "f", "mode", "msg"];
-  if (v === "chat") return ["v", "provider_target"];
   if (v === "agent") {
     if (params.agent_view === "connections") return ["v", "agent_view", "agent"];
+    if (params.agent_view === "providers") return ["v", "agent_view", "provider_target"];
     if (params.agent_view === "knowledge") return ["v", "agent_view", "agent", "run", "binding"];
     if (params.agent_view === "automation") return ["v", "agent_view", "job"];
     return ["v", "agent_view"];
   }
-  if (v === "map") {
-    if (params.kind === "tasks") return ["v", "kind", "task_view", "q", "project", "task", "task_project", "task_scope", "sel"];
-    if (params.kind === "projects") return ["v", "kind", "tag", "obj", "dim", "group", "q", "ptab", "content_view", "work_view", "extension", "intent", "doc", "promotion", "path", "task", "sel"];
-    if (params.kind === "team") return ["v", "kind", "team_area", "q", "division", "team_node", "team_view", "team_item", "team_task", "obj"];
-    if (params.kind === "architecture") return ["v", "kind", "role_surface", "role_ref"];
-    return ["v", "kind", "tag", "obj"];
-  }
+  if (v === "projects") return ["v", "tag", "obj", "dim", "group", "q", "ptab", "content_view", "extension", "intent", "doc", "promotion", "path"];
+  if (v === "team") return ["v", "team_area", "q", "division", "team_node", "team_view", "team_item", "team_task", "obj"];
+  if (v === "work") return ["v", "work_view", "project", "q", "task", "sel"];
   if (v === "onboarding") return params.system === "infra"
     ? ["v", "system", "axis", "q", "bucket", "obj"]
     : params.system === "health" ? ["v", "system", "source", "health_view"]
     : params.system === "integrations" ? ["v", "system", "capability"]
+    : params.system === "files" ? ["v", "system", "path"]
+    : params.system === "architecture" ? ["v", "system", "role_surface", "role_ref"]
     : ["v", "system", "connection_view"];
   return ["v"];
 }
 
+/**
+ * Old link forms keep working. Historical aliases are first normalized to the
+ * retired `v=map&kind=*` / `v=chat` forms (the order these rules were written
+ * in), then `retiredViews` moves them to the current top-level views
+ * (ADR 0156: 消息 · Agent · 项目 · 团队 · 工作 · 系统).
+ */
 function migrateAliases(params: Partial<Record<RouteParam, string>>): void {
   if (params.assistant_target) {
     if (!params.provider_target) params.provider_target = params.assistant_target;
@@ -115,7 +119,7 @@ function migrateAliases(params: Partial<Record<RouteParam, string>>): void {
       break;
     case "runtime":
       // The embedded execution workbench left the product; its links land on
-      // the dispatch overview, which shows every Task an Agent holds.
+      // the Agent runtime overview.
       params.v = "agent";
       delete params.agent_view;
       break;
@@ -123,6 +127,8 @@ function migrateAliases(params: Partial<Record<RouteParam, string>>): void {
     case "projects":
     case "team":
     case "infra":
+      // `projects` and `team` are current views again; passing them through
+      // the retired map form applies the same legacy rewrites to both.
       params.kind = params.v;
       params.v = "map";
       break;
@@ -160,6 +166,12 @@ function migrateAliases(params: Partial<Record<RouteParam, string>>): void {
     delete params.runtime_view;
     delete params.runtime_resource;
   }
+  if (params.v === "agent" && params.agent_view === "dispatch") {
+    // Task dispatch moved from Agent to Work.
+    params.v = "work";
+    params.work_view = "dispatch";
+    delete params.agent_view;
+  }
   if (params.v === "onboarding" && params.system === "connections") {
     delete params.system;
     params.connection_view ??= "programs";
@@ -189,32 +201,35 @@ function migrateAliases(params: Partial<Record<RouteParam, string>>): void {
   }
   if (params.v === "map" && params.kind === "memory") {
     params.kind = "projects";
-    if (params.project && params.doc) {
+    const recordPrefix = `memory://project/${params.project ?? ""}/tasks/`;
+    const taskRecord = params.project && params.doc?.startsWith(recordPrefix)
+      ? /^([0-9]+)\//.exec(params.doc.slice(recordPrefix.length)) : null;
+    if (taskRecord) {
+      // Task context moved to Work (`work://task/{id}/context`); open the Task there.
+      params.v = "work";
+      params.work_view = "dag";
+      params.task = taskRecord[1]!;
+      delete params.kind;
+      delete params.doc;
+      delete params.root;
+    } else if (params.project && params.doc) {
       params.obj = `project:${params.project}`;
       params.ptab = "content";
-      params.doc = params.doc.replace(
-        `memory://project/${params.project}/tasks/`,
-        `project://${params.project}/work/tasks/`,
-      );
       delete params.task;
       delete params.root;
+      delete params.project;
     } else {
       params.tag = "memory";
       delete params.doc;
     }
   }
   if (params.v === "map" && params.kind === "tasks") {
+    // The cross-project Task list is the Work page; its project filter is optional.
     const project = params.project ?? params.task_project;
-    params.kind = "projects";
-    params.ptab = "work";
-    if (project) params.obj = `project:${project}`;
-    else {
-      delete params.q;
-      delete params.task;
-      delete params.sel;
-    }
+    params.v = "work";
+    delete params.kind;
+    if (project) params.project = project;
     if (params.task_view === "dag") params.work_view = "dag";
-    delete params.project;
     delete params.task_project;
     delete params.task_scope;
     delete params.task_view;
@@ -241,26 +256,49 @@ function migrateAliases(params: Partial<Record<RouteParam, string>>): void {
     }
     delete params.knowledge;
   }
-  if (params.v === "onboarding" && params.system === "files") {
-    params.v = "map";
-    params.kind = "projects";
-    params.tag = "memory";
-    delete params.system;
-  }
   if (params.v === "map" && params.kind === "infra") {
     params.v = "onboarding";
     params.system = "infra";
     delete params.kind;
   }
-  if (params.v === "onboarding" && params.system === "map") {
-    params.v = "map";
-    params.kind = "architecture";
-    delete params.system;
+  if (params.v === "onboarding" && params.system === "map") params.system = "architecture";
+  retiredViews(params);
+}
+
+/** `v=map&kind=*` and `v=chat` left the product; move them to the current views. */
+function retiredViews(params: Partial<Record<RouteParam, string>>): void {
+  if (params.v === "chat") {
+    params.v = "agent";
+    params.agent_view = "providers";
+    return;
   }
+  if (params.v !== "map") return;
+  const kind = params.kind ?? "projects";
+  delete params.kind;
+  if (kind === "team") {
+    params.v = "team";
+    return;
+  }
+  if (kind === "architecture") {
+    params.v = "onboarding";
+    params.system = "architecture";
+    return;
+  }
+  if (params.ptab === "work") {
+    // The project page's work tab became the Work page filtered by that project.
+    params.v = "work";
+    const project = params.obj?.startsWith("project:") ? params.obj.slice("project:".length) : "";
+    if (project) params.project = project;
+    else delete params.project;
+    for (const key of ["obj", "ptab", "tag", "dim", "group", "extension", "intent", "doc", "promotion", "path", "content_view"] as const) delete params[key];
+    return;
+  }
+  params.v = "projects";
+  delete params.project;
 }
 
 function applyDefaults(params: Partial<Record<RouteParam, string>>): void {
-  const acceptedViews = new Set(["home", "chat", "agent", "map", "onboarding"]);
+  const acceptedViews = new Set(["home", "agent", "projects", "team", "work", "onboarding"]);
   if (!acceptedViews.has(params.v ?? "home")) params.v = "home";
   if (params.v === "home") delete params.v;
   if (!params.v) {
@@ -269,89 +307,92 @@ function applyDefaults(params: Partial<Record<RouteParam, string>>): void {
   }
   if (params.v === "agent") {
     // The execution workbench and project automation left the product: old
-    // execution links land on dispatch, old project-automation links on the
-    // one remaining automation surface (records of automations on Agents).
+    // execution links land on the runtime overview, old project-automation
+    // links on the one remaining automation surface (records of automations on Agents).
     if (params.agent_view === "execution") delete params.agent_view;
-    if (!new Set(["runtime", "connections", "knowledge", "automation"]).has(params.agent_view ?? "runtime")) params.agent_view = "runtime";
+    if (!new Set(["runtime", "connections", "providers", "autopilot", "knowledge", "automation"]).has(params.agent_view ?? "runtime")) params.agent_view = "runtime";
     if ((params.agent_view ?? "runtime") === "runtime") delete params.agent_view;
     // Only one automation surface remains; the old sub-view selector is dropped.
     delete params.automation_view;
   }
-  if (params.v === "map") {
-    if (!new Set(["projects", "team", "architecture"]).has(params.kind ?? "projects")) params.kind = "projects";
-    params.kind ??= "projects";
-    if (params.kind === "projects" && params.dim === "category") delete params.dim;
-    if (params.kind === "team") {
-      if (!new Set(["roles", "build", "governance", "learning"]).has(params.team_area ?? "roles")) delete params.team_area;
-      if ((params.team_area ?? "roles") === "roles") delete params.team_area;
-      if ((params.team_area ?? "roles") !== "roles") {
-        delete params.team_node;
-        delete params.team_view;
-        delete params.team_item;
-        delete params.q;
-      } else {
-        if (!new Set(["overview", "skills", "mcp", "tools"]).has(params.team_view ?? "overview")) delete params.team_view;
-        if ((params.team_view ?? "overview") === "overview") delete params.team_view;
-        if ((params.team_view ?? "overview") === "overview") delete params.team_item;
-      }
-      if ((params.team_area ?? "roles") !== "build") delete params.team_task;
-      delete params.lens;
+  if (params.v === "team") {
+    if (!new Set(["roles", "build", "governance", "learning"]).has(params.team_area ?? "roles")) delete params.team_area;
+    if ((params.team_area ?? "roles") === "roles") delete params.team_area;
+    if ((params.team_area ?? "roles") !== "roles") {
+      delete params.team_node;
+      delete params.team_view;
+      delete params.team_item;
+      delete params.q;
+    } else {
+      if (!new Set(["overview", "skills", "mcp", "tools"]).has(params.team_view ?? "overview")) delete params.team_view;
+      if ((params.team_view ?? "overview") === "overview") delete params.team_view;
+      if ((params.team_view ?? "overview") === "overview") delete params.team_item;
     }
-    if (params.kind === "projects") {
-      if (!new Set(["overview", "content", "work"]).has(params.ptab ?? "overview")) delete params.ptab;
-      if ((params.ptab ?? "overview") === "overview") delete params.ptab;
-      if (params.ptab !== "content") delete params.content_view;
-      else if (!new Set(["library", "documents", "review"]).has(params.content_view ?? "library")) delete params.content_view;
-      if ((params.content_view ?? "library") === "library") delete params.content_view;
-      if (params.ptab !== "work") delete params.work_view;
-      else if (!new Set(["board", "dag", "automation"]).has(params.work_view ?? "board")) delete params.work_view;
-      if ((params.work_view ?? "board") === "board") delete params.work_view;
-      if (!new Set(["intent"]).has(params.extension ?? "")) delete params.extension;
-      if (params.extension !== "intent") delete params.intent;
-      else {
-        delete params.ptab;
-        delete params.content_view;
-        delete params.work_view;
-        delete params.doc;
-        delete params.promotion;
-        delete params.path;
-        delete params.task;
-        delete params.sel;
-      }
-      if (params.ptab !== "content") {
-        delete params.doc;
-        delete params.promotion;
-        delete params.path;
-      }
-      if (params.ptab !== "work") {
-        delete params.task;
-        delete params.sel;
-      }
-      if (!params.obj) {
-        delete params.content_view;
-        delete params.work_view;
-        delete params.extension;
-        delete params.intent;
-        delete params.doc;
-        delete params.promotion;
-        delete params.path;
-        delete params.task;
-        delete params.sel;
-      }
+    if ((params.team_area ?? "roles") !== "build") delete params.team_task;
+    delete params.lens;
+  }
+  if (params.v === "projects") {
+    if (params.dim === "category") delete params.dim;
+    if (!new Set(["overview", "content"]).has(params.ptab ?? "overview")) delete params.ptab;
+    if ((params.ptab ?? "overview") === "overview") delete params.ptab;
+    if (params.ptab !== "content") delete params.content_view;
+    else if (!new Set(["library", "documents", "review"]).has(params.content_view ?? "library")) delete params.content_view;
+    if ((params.content_view ?? "library") === "library") delete params.content_view;
+    if (!new Set(["intent"]).has(params.extension ?? "")) delete params.extension;
+    if (params.extension !== "intent") delete params.intent;
+    else {
+      delete params.ptab;
+      delete params.content_view;
+      delete params.doc;
+      delete params.promotion;
+      delete params.path;
+    }
+    if (params.ptab !== "content") {
+      delete params.doc;
+      delete params.promotion;
+      delete params.path;
+    }
+    if (!params.obj) {
+      delete params.ptab;
+      delete params.content_view;
+      delete params.extension;
+      delete params.intent;
+      delete params.doc;
+      delete params.promotion;
+      delete params.path;
+    }
+  }
+  if (params.v === "work") {
+    if (params.project !== undefined && !/^(none|[A-Za-z0-9._~-]{1,128})$/.test(params.project)) delete params.project;
+    if (!new Set(["board", "dag", "dispatch", "automation"]).has(params.work_view ?? "board")) delete params.work_view;
+    // The automation note lives in one Project's resources; it needs a real Project filter.
+    if (params.work_view === "automation" && (!params.project || params.project === "none")) delete params.work_view;
+    if ((params.work_view ?? "board") === "board") delete params.work_view;
+    if (params.task !== undefined && !/^[0-9]+$/.test(params.task)) delete params.task;
+    if (params.sel !== undefined && !/^[0-9]+$/.test(params.sel)) delete params.sel;
+    if (params.work_view !== "dag") delete params.sel;
+    if (params.work_view === "dispatch" || params.work_view === "automation") {
+      delete params.task;
+      delete params.q;
     }
   }
   if (params.v === "onboarding") {
-    if (!new Set(["connections", "integrations", "health", "infra"]).has(params.system ?? "connections")) delete params.system;
+    if (!new Set(["connections", "integrations", "health", "infra", "files", "architecture"]).has(params.system ?? "connections")) delete params.system;
     if (!params.system && !new Set(["programs", "external-tools", "members", "address"]).has(params.connection_view ?? "")) params.connection_view = "programs";
     if (params.system === "health") {
       if (!new Set(["sources", "storage"]).has(params.health_view ?? "sources")) params.health_view = "sources";
       if ((params.health_view ?? "sources") === "sources") delete params.health_view;
     }
     if (params.system === "infra" && (params.axis ?? "bucket") === "bucket") delete params.axis;
-  }
-  if (params.v === "map" && params.kind === "architecture") {
-    if (!new Set(["architecture", "runtime"]).has(params.role_surface ?? "architecture")) params.role_surface = "architecture";
-    if ((params.role_surface ?? "architecture") === "architecture") delete params.role_surface;
+    if (params.system === "files" && params.path !== undefined) {
+      const path = params.path.replace(/^\/+|\/+$/g, "");
+      if (!path || path.split("/").some((part) => part === "" || part === "." || part === "..")) delete params.path;
+      else params.path = path;
+    }
+    if (params.system === "architecture") {
+      if (!new Set(["architecture", "runtime"]).has(params.role_surface ?? "architecture")) params.role_surface = "architecture";
+      if ((params.role_surface ?? "architecture") === "architecture") delete params.role_surface;
+    }
   }
 }
 

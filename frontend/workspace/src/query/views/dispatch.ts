@@ -33,6 +33,7 @@ async function found<T>(value: Promise<unknown>): Promise<T> {
   return result as T;
 }
 
+/** `project`: "" for everything the caller can see, "none" for Tasks without a Project, or a slug. */
 export function dispatchOverview(reader: OcReader, project = "", signal?: AbortSignal): Promise<DispatchOverview> {
   const query = project ? `?project=${encodeURIComponent(requireProject(project))}` : "";
   return found<DispatchOverview>(reader.get(`/v1/work/dispatch${query}`, signal));
@@ -42,7 +43,8 @@ export function setDispatchPause(reader: OcReader, request: DispatchPauseRequest
   if (typeof request.paused !== "boolean") throw rejected(400, "invalid_dispatch_pause", "paused must be a boolean");
   return reader.post("/v1/work/dispatch/pause", {
     paused: request.paused,
-    ...(request.project ? { project: requireProject(request.project) } : {}),
+    // A real Project slug or nothing (global); "none" is not a pause scope.
+    ...(request.project ? { project: request.project === "none" ? requireProject("") : requireProject(request.project) } : {}),
     ...(request.note?.trim() ? { note: request.note.trim() } : {}),
   }) as Promise<DispatchPauseReceipt>;
 }
@@ -52,46 +54,54 @@ export function pingAgent(reader: OcReader, agentKey: string): Promise<AgentPing
   return reader.post("/v1/work/agents/ping", { agent_key: agentKey }) as Promise<AgentPingReceipt>;
 }
 
-export function taskLease(reader: OcReader, project: string, taskId: string, signal?: AbortSignal): Promise<TaskLeaseView> {
-  const params = new URLSearchParams({ project: requireProject(project), task_id: requireTask(taskId), limit: "100" });
+export function taskLease(reader: OcReader, taskId: string, signal?: AbortSignal): Promise<TaskLeaseView> {
+  const params = new URLSearchParams({ task_id: requireTask(taskId), limit: "100" });
   return found<TaskLeaseView>(reader.get(`/v1/work/lease?${params.toString()}`, signal));
 }
 
-export function controlLease(reader: OcReader, project: string, taskId: string, action: LeaseControlAction, options: {
+export function controlLease(reader: OcReader, taskId: string, action: LeaseControlAction, options: {
   readonly note?: string; readonly expectedControlRevision?: number;
 } = {}): Promise<LeaseReceipt> {
   if (!CONTROL_ACTIONS.has(action)) throw rejected(400, "invalid_lease_control");
   const note = options.note?.trim() ?? "";
   if (action === "steer" && !note) throw rejected(400, "invalid_lease_control", "steer requires a note");
   return reader.post("/v1/work/lease/control", {
-    project: requireProject(project), task_id: requireTask(taskId), action,
+    task_id: requireTask(taskId), action,
     ...(note ? { note } : {}),
     ...(typeof options.expectedControlRevision === "number" ? { expected_control_revision: options.expectedControlRevision } : {}),
   }) as Promise<LeaseReceipt>;
 }
 
-export function answerLease(reader: OcReader, project: string, taskId: string, answer: string, questionId?: string): Promise<LeaseReceipt> {
+export function answerLease(reader: OcReader, taskId: string, answer: string, questionId?: string): Promise<LeaseReceipt> {
   const text = answer.trim();
   if (!text) throw rejected(400, "invalid_lease_answer", "answer is required");
   return reader.post("/v1/work/lease/answer", {
-    project: requireProject(project), task_id: requireTask(taskId), answer: text,
+    task_id: requireTask(taskId), answer: text,
     ...(questionId ? { question_id: questionId } : {}),
   }) as Promise<LeaseReceipt>;
 }
 
 // ---- Presentation helpers (pure, shared by desktop and mobile) -------------
 
-/** `kanban://<project>/_work/<id>` (the persisted Task identity) → its parts. */
-export function taskFromRef(ref: string | null | undefined): { readonly project: string; readonly taskId: string } | null {
-  const match = /^kanban:\/\/([A-Za-z0-9._~-]{1,128})\/_work\/([0-9]+)$/.exec(ref ?? "");
-  return match ? { project: match[1]!, taskId: match[2]! } : null;
+/** `work://task/<id>` (the persisted Task identity, ADR 0156) → its id. */
+export function taskFromRef(ref: string | null | undefined): { readonly taskId: string } | null {
+  const match = /^work:\/\/task\/([0-9]{1,20})$/.exec(ref ?? "");
+  return match ? { taskId: match[1]! } : null;
 }
 
-/** The Task detail (execution DAG with this Task selected) in its Project space. */
-export function taskDetailHref(project: string, taskId: string): string {
+/**
+ * The Task detail: the Work dependency graph with this Task opened. A Project
+ * filter is kept only when the caller is already filtering by one.
+ */
+export function taskDetailHref(taskId: string, project?: string | null): string {
   return `/cockpit?${new URLSearchParams({
-    v: "map", kind: "projects", obj: `project:${project}`, ptab: "work", work_view: "dag", task: taskId, sel: taskId,
+    v: "work", work_view: "dag", ...(project ? { project } : {}), task: taskId,
   }).toString()}`;
+}
+
+/** "algorithm_practice" or "无项目" — how a Task's optional Project reads. */
+export function taskProjectLabel(project: string | null | undefined): string {
+  return project || "无项目";
 }
 
 export const leaseStateLabel: Readonly<Record<Lease["state"], string>> = {
@@ -127,7 +137,7 @@ export const wakeLevelLabel: Readonly<Record<DispatchOverview["agents"][number][
 };
 
 /** Machines where OC Autopilot can run Tasks now, optionally for one Project. */
-export function unattendedMachines(overview: DispatchOverview | undefined, project?: string): DispatchOverview["machines"] {
+export function unattendedMachines(overview: DispatchOverview | undefined, project?: string | null): DispatchOverview["machines"] {
   return (overview?.machines ?? []).filter((machine) => machine.online
     && (!project || machine.projects.length === 0 || machine.projects.includes(project)));
 }

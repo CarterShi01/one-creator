@@ -22,7 +22,7 @@ export function errorText(value: unknown): string { return value instanceof Erro
 
 export function TeamIdentity({ page, lens, snapshot }: { readonly page: SpacePage; readonly lens: string; readonly snapshot?: import("@oc/contract/team-tree").ManagedTeamTreeSnapshot }) {
   const portal = page.team.portal;
-  return <IdentityBand eyebrow={`Space · Team / ${lens}`} title="团队能力系统" meta={snapshot
+  return <IdentityBand eyebrow={`Team / ${lens}`} title="团队能力系统" meta={snapshot
     ? <span>{snapshot.catalog.counts.role - 1} Role · {snapshot.catalog.counts.skill + snapshot.catalog.counts.tool} 成员实例 · {new Set(snapshot.roster.map((profile) => profile.division).filter(Boolean)).size} 职能 · accepted metadata</span>
     : <span>{portal?.stats.roles ?? page.team.roles} Role · {portal?.stats.resources ?? "—"} 资源 · {page.team.divisions.length} 职能</span>} />;
 }
@@ -34,7 +34,7 @@ export function TeamUnavailable({ onRetry }: { readonly onRetry: () => void }) {
 export function OperationShell({ page, lens, children }: { readonly page: SpacePage; readonly lens: string; readonly children: ReactNode; readonly onNavigate: (href: string) => void }) {
   const routeArea = lens === "review" ? "governance" : lens === "run" ? "learning" : lens;
   const label = lens === "build" ? "能力建设" : lens === "review" ? "治理" : "学习任务";
-  return <F5DenseOperations label={`团队${label}`} state={sourceState(page)} route={{ canonicalHref: `/cockpit?v=map&kind=team&team_area=${routeArea}`, restorationKey: `team-${lens}-title` }} identity={<TeamIdentity page={page} lens={label} />} primary={<div className="oc-m8-ops" id={`team-${lens}-title`} tabIndex={-1}>{children}</div>} evidence={<EvidenceFooter observedAt={page.observed_at} items={[{ label: "Authority", value: "Team declarations + operations" }, { label: "Writes", value: "receipt-bound" }]} />} />;
+  return <F5DenseOperations label={`团队${label}`} state={sourceState(page)} route={{ canonicalHref: `/cockpit?v=team&team_area=${routeArea}`, restorationKey: `team-${lens}-title` }} identity={<TeamIdentity page={page} lens={label} />} primary={<div className="oc-m8-ops" id={`team-${lens}-title`} tabIndex={-1}>{children}</div>} evidence={<EvidenceFooter observedAt={page.observed_at} items={[{ label: "Authority", value: "Team declarations + operations" }, { label: "Writes", value: "receipt-bound" }]} />} />;
 }
 
 function receiptText(action: string, value: Record<string, unknown>): string {

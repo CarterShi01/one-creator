@@ -8,7 +8,7 @@ const project = persona.project;
 const MUTATION_RESPONSE_TIMEOUT = 60_000;
 
 async function openBoard(page: Page): Promise<void> {
-  await enter(page, `/?v=map&kind=projects&obj=${encodeURIComponent(`project:${project}`)}&ptab=work`, "系统端到端验证");
+  await enter(page, `/?v=work&project=${encodeURIComponent(project)}`, "系统端到端验证");
   await expect(page.getByRole("navigation", { name: "工作视图" })).toBeVisible();
 }
 
@@ -112,7 +112,7 @@ test("J03 人工任务从创建、推进、跨会话恢复到归档形成真实�
       await expect(readyColumn.getByText(title, { exact: true })).toBeVisible();
       const authority = await authorityTask(page, title);
       taskId = authority.id;
-      dagHref = `/?v=map&kind=projects&obj=${encodeURIComponent(`project:${project}`)}&ptab=work&work_view=dag&task=${taskId}&sel=${taskId}`;
+      dagHref = `/?v=work&work_view=dag&project=${encodeURIComponent(project)}&task=${taskId}&sel=${taskId}`;
       expect(authority).toMatchObject({ active: true, column: "Backlog" });
       await checkpoint(page, testInfo, timeline, { case_id: "C020", step: "complete-manual-task-created", visible: "填写目标、完成标准和执行补充后，无上游依赖的人工任务出现在派生的就绪列", authority: { ...authority, derived_status: "ready" }, founder_review: "完整任务、就绪状态与简单卡片的信息层级是否容易理解" });
     });
@@ -163,8 +163,8 @@ test("J03 人工任务从创建、推进、跨会话恢复到归档形成真实�
       // exact visible Task title so the similarly prefixed upstream card is
       // never selected by accident.
       await page.locator(".oc-m5-board").getByText(title, { exact: true }).click();
-      await page.getByRole("button", { name: /进入执行 DAG/ }).click();
-      await expect(page.getByRole("region", { name: "项目工作 · 执行 DAG" })).toBeVisible();
+      await page.getByRole("button", { name: /进入依赖图/ }).click();
+      await expect(page.getByRole("region", { name: "工作 · 依赖图" })).toBeVisible();
       await page.getByLabel("上游 Task 编号").fill(upstreamId);
       const linked = page.waitForResponse((response) => response.request().method() === "POST"
         && new URL(response.url()).pathname === "/v1/work/dependencies/add", { timeout: MUTATION_RESPONSE_TIMEOUT });
@@ -187,7 +187,7 @@ test("J03 人工任务从创建、推进、跨会话恢复到归档形成真实�
 
     await test.step("进入 DAG 查看协作上下文并归档", async () => {
       await page.reload();
-      await expect(page.getByRole("region", { name: "项目工作 · 执行 DAG" })).toBeVisible();
+      await expect(page.getByRole("region", { name: "工作 · 依赖图" })).toBeVisible();
       await expect(page.getByText("协作上下文")).toBeVisible();
       const createdAuthority = await authorityTask(page, title);
       const contextPanel = page.locator(".oc-m5-task-context");

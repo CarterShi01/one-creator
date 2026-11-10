@@ -43,11 +43,11 @@ function apiRequest(value) {
   return { path, method: verb, headers: safeHeaders, body: body ?? undefined };
 }
 
-/** Read a response body as text, or null once it exceeds `limit` bytes. */
+/** Read a response body as bytes, or null once it exceeds `limit` bytes. */
 async function readCapped(response, limit) {
   if (!response.body || typeof response.body.getReader !== "function") {
-    const text = await response.text();
-    return Buffer.byteLength(text) > limit ? null : text;
+    const bytes = Buffer.from(await response.arrayBuffer());
+    return bytes.length > limit ? null : bytes;
   }
   const reader = response.body.getReader();
   const chunks = [];
@@ -62,7 +62,14 @@ async function readCapped(response, limit) {
     }
     chunks.push(Buffer.from(value));
   }
-  return Buffer.concat(chunks).toString("utf8");
+  return Buffer.concat(chunks);
+}
+
+/** Text bodies cross IPC as UTF-8; anything else (a zip export) as base64. */
+function isTextType(contentType) {
+  const type = String(contentType ?? "").split(";", 1)[0].trim().toLowerCase();
+  return !type || type.startsWith("text/") || type === "application/json" || type.endsWith("+json")
+    || type === "application/xml" || type.endsWith("+xml") || type === "application/javascript";
 }
 
 function createApiProxy({ fetch, getConnection, onUnauthorized = () => {}, timeoutMs = DEFAULT_TIMEOUT_MS }) {
@@ -78,7 +85,7 @@ function createApiProxy({ fetch, getConnection, onUnauthorized = () => {}, timeo
     // The timeout covers the whole exchange, including reading the body.
     const timer = setTimeout(() => controller.abort(), timeoutMs);
     let response;
-    let text;
+    let bytes;
     try {
       response = await fetch(`${connection.origin}${validated.path}`, {
         method: validated.method, headers, body: validated.body, redirect: "manual", signal: controller.signal,
@@ -87,8 +94,8 @@ function createApiProxy({ fetch, getConnection, onUnauthorized = () => {}, timeo
       if (response.status >= 300 && response.status < 400) {
         return { status: 502, headers: { "content-type": "application/json" }, body: JSON.stringify({ error: "unexpected_redirect" }) };
       }
-      text = await readCapped(response, MAX_RESPONSE);
-      if (text === null) {
+      bytes = await readCapped(response, MAX_RESPONSE);
+      if (bytes === null) {
         controller.abort();
         return { status: 502, headers: { "content-type": "application/json" }, body: JSON.stringify({ error: "response_too_large" }) };
       }
@@ -104,8 +111,11 @@ function createApiProxy({ fetch, getConnection, onUnauthorized = () => {}, timeo
       const header = response.headers.get(name);
       if (header) out[name] = header;
     }
-    return { status: response.status, headers: out, body: text };
+    if (!isTextType(out["content-type"])) {
+      return { status: response.status, headers: out, body: bytes.toString("base64"), bodyEncoding: "base64" };
+    }
+    return { status: response.status, headers: out, body: bytes.toString("utf8") };
   };
 }
 
-module.exports = { apiRequest, createApiProxy };
+module.exports = { apiRequest, createApiProxy, isTextType };

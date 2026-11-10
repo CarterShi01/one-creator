@@ -11,13 +11,6 @@ export const queryKeys = {
     index: (tag: string, query: string) => ["space", "index", "projects", tag, query] as const,
     resource: (kind: "project" | "role" | "team-resource" | "infra", id: string, scope?: "identity") =>
       ["space", "resource", kind, id, ...(scope ? [scope] : [])] as const,
-    task: (project: string, taskId: string) => ["space", "project", project, "task", taskId] as const,
-    taskBoard: () => ["space", "tasks", "board"] as const,
-    taskColumn: (status: string, project: string, query: string) => ["space", "tasks", "board", status, project, query] as const,
-    taskDag: (project: string, taskId: string) => ["space", "tasks", "dag", project, taskId] as const,
-    taskRecords: (project: string, query: string) => ["space", "project", project, "task-records", query] as const,
-    lease: (project: string, taskId: string) => ["space", "project", project, "task", taskId, "lease"] as const,
-    context: (project: string, taskId: string) => ["space", "project", project, "task", taskId, "context"] as const,
     documentPolicy: (project: string) => ["space", "project", project, "documents", "policy"] as const,
     documents: (project: string, path: string) => ["space", "project", project, "documents", "list", path] as const,
     document: (project: string, ref: string) => ["space", "project", project, "documents", "read", ref] as const,
@@ -27,6 +20,16 @@ export const queryKeys = {
     knowledgePromotions: (project: string, state: string) => ["space", "project", project, "knowledge", state] as const,
     knowledgePromotion: (project: string, promotionId: string) => ["space", "project", project, "knowledge", promotionId] as const,
     intent: (ref: string) => ["space", "intent", ref] as const,
+  },
+  /** Work Tasks are addressed by their global id; the Project is only a list filter. */
+  work: {
+    all: ["work"] as const,
+    task: (taskId: string) => ["work", "task", taskId] as const,
+    board: () => ["work", "board"] as const,
+    column: (status: string, project: string, query: string) => ["work", "board", status, project, query] as const,
+    dag: (taskId: string) => ["work", "dag", taskId] as const,
+    lease: (taskId: string) => ["work", "task", taskId, "lease"] as const,
+    context: (taskId: string) => ["work", "task", taskId, "context"] as const,
   },
   today: {
     all: ["today"] as const,
@@ -74,6 +77,13 @@ export const queryKeys = {
     graphStatus: () => ["operations", "graph-status"] as const,
     graphHistory: () => ["operations", "graph-history"] as const,
     graphDiff: (from: string, to: string) => ["operations", "graph-diff", from, to] as const,
+  },
+  spaceFiles: {
+    all: ["space-files"] as const,
+    tree: (path: string) => ["space-files", "tree", path] as const,
+    file: (path: string) => ["space-files", "file", path] as const,
+    history: (path: string) => ["space-files", "history", path] as const,
+    version: (id: string) => ["space-files", "version", id] as const,
   },
   mobileNext: {
     all: ["mobile-next"] as const,

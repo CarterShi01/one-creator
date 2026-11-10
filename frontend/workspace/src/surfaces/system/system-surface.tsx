@@ -11,6 +11,7 @@ import { probeQueries, queryKeys, systemApi, systemQueries, type AccountMember, 
 import "./system-surface.css";
 import { InformationConnections } from "./information-connections";
 import { InstanceAddressSurface } from "./instance-address";
+import { FilesSurface } from "./files-surface";
 
 function systemHref(kind: "connections" | "health", parameter?: { key: string; value: string }): string {
   const params = new URLSearchParams({ v: "onboarding" });
@@ -268,6 +269,7 @@ function HealthSurface({ route, onNavigate }: { readonly route: RouteSnapshot; r
 }
 
 export function M6SystemSurface({ surfaceId, route, onNavigate }: { readonly surfaceId: string; readonly route: RouteSnapshot; readonly onNavigate: (href: string) => void }) {
+  if (surfaceId === "system.files") return <FilesSurface route={route} onNavigate={onNavigate} />;
   if (surfaceId === "system.integrations") return <InformationConnections route={route} onNavigate={onNavigate} />;
   if (surfaceId === "system.health") return <HealthSurface route={route} onNavigate={onNavigate} />;
   return <ConnectionsSurface route={route} onNavigate={onNavigate} />;

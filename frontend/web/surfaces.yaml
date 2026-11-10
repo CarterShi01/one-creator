@@ -23,28 +23,15 @@ surfaces:
     migration: migrate
     status: complete
 
-  - id: chat.conversation
-    title: 外部 Agent
-    canonical_route: "/?v=chat"
-    legacy_match: "v=assistant&assistant=chat|v=assistant|v=act"
-    route_params: [v, provider_target]
-    platforms: [desktop, web, mobile]
-    floorplan: F5-dense-operations
-    reads: [resident.providers, resident.connections]
-    actions: []
-    priority: 40
-    migration: migrate
-    status: complete
-
   - id: agent.runtime
-    title: Agent / 任务派发
+    title: Agent / 运行
     canonical_route: "/?v=agent"
     legacy_match: "v=workbench|v=runtime-center|v=runtime|v=agent&agent_view=execution"
     route_params: [v, agent_view]
     platforms: [desktop, web, mobile]
     floorplan: F5-dense-operations
     reads: [work.dispatch]
-    actions: [dispatch.pause]
+    actions: []
     priority: 40
     migration: migrate
     status: complete
@@ -62,16 +49,16 @@ surfaces:
     migration: migrate
     status: complete
 
-  - id: agent.autopilot
-    title: Agent / 自动驾驶
-    canonical_route: "/?v=agent&agent_view=autopilot"
-    legacy_match: "new"
-    route_params: [v, agent_view]
-    platforms: [desktop, web]
+  - id: agent.providers
+    title: Agent / 外部 Agent
+    canonical_route: "/?v=agent&agent_view=providers"
+    legacy_match: "v=chat|v=assistant&assistant=chat|v=assistant|v=act"
+    route_params: [v, agent_view, provider_target]
+    platforms: [desktop, web, mobile]
     floorplan: F5-dense-operations
-    reads: [work.dispatch, autopilot.setup]
-    actions: [autopilot.registration, autopilot.machine-remove]
-    priority: 41
+    reads: [resident.providers, resident.connections]
+    actions: []
+    priority: 40
     migration: migrate
     status: complete
 
@@ -88,6 +75,19 @@ surfaces:
     migration: migrate
     status: complete
 
+  - id: agent.autopilot
+    title: Agent / 自动驾驶
+    canonical_route: "/?v=agent&agent_view=autopilot"
+    legacy_match: "new"
+    route_params: [v, agent_view]
+    platforms: [desktop, web]
+    floorplan: F5-dense-operations
+    reads: [work.dispatch, autopilot.setup]
+    actions: [autopilot.registration, autopilot.machine-remove]
+    priority: 41
+    migration: migrate
+    status: complete
+
   - id: agent.automation.schedules
     title: Agent / 自动化
     canonical_route: "/?v=agent&agent_view=automation"
@@ -101,11 +101,11 @@ surfaces:
     migration: migrate
     status: complete
 
-  - id: space.projects.index
-    title: 空间 / 项目
-    canonical_route: "/?v=map&kind=projects"
-    legacy_match: "v=map&kind=projects|v=projects"
-    route_params: [v, kind, tag, dim, group, q, obj]
+  - id: projects.index
+    title: 项目
+    canonical_route: "/?v=projects"
+    legacy_match: "v=map&kind=projects|v=map|v=projects"
+    route_params: [v, tag, dim, group, q, obj]
     platforms: [desktop, web]
     floorplan: F3-list-object
     reads: [space, create.options]
@@ -114,11 +114,11 @@ surfaces:
     migration: migrate
     status: complete
 
-  - id: space.project.overview
+  - id: projects.overview
     title: Project / 概览
-    canonical_route: "/?v=map&kind=projects&obj=project%3A%7Bid%7D"
+    canonical_route: "/?v=projects&obj=project%3A%7Bid%7D"
     legacy_match: "v=map&kind=projects&obj=project:*&ptab absent|overview"
-    route_params: [v, kind, obj, ptab]
+    route_params: [v, obj, ptab]
     platforms: [desktop, web]
     floorplan: F2-object-workspace
     reads: [resource]
@@ -127,11 +127,11 @@ surfaces:
     migration: migrate
     status: complete
 
-  - id: space.project.intent-extension
+  - id: projects.intent-extension
     title: Project / 结构化意图扩展
-    canonical_route: "/?v=map&kind=projects&obj=project%3A%7Bid%7D&extension=intent"
+    canonical_route: "/?v=projects&obj=project%3A%7Bid%7D&extension=intent"
     legacy_match: "v=map&kind=projects&obj=project:*&ptab=intent"
-    route_params: [v, kind, obj, extension, intent]
+    route_params: [v, obj, extension, intent]
     platforms: [desktop, web]
     floorplan: F4-hierarchy-browser
     reads: [resource, project-intent.node]
@@ -140,11 +140,11 @@ surfaces:
     migration: migrate
     status: complete
 
-  - id: space.project.content
+  - id: projects.content
     title: Project / 内容
-    canonical_route: "/?v=map&kind=projects&obj=project%3A%7Bid%7D&ptab=content"
+    canonical_route: "/?v=projects&obj=project%3A%7Bid%7D&ptab=content"
     legacy_match: "v=map&kind=projects&obj=project:*&ptab=memory|documents|resources|knowledge"
-    route_params: [v, kind, obj, ptab, content_view, path, doc, promotion, q]
+    route_params: [v, obj, ptab, content_view, path, doc, promotion, q]
     platforms: [desktop, web]
     floorplan: F3-index-reader
     reads: [resource, project.resources.list, project.resources.read, project.resources.search, project.documents.policy, project.knowledge.promotions, task.context]
@@ -153,24 +153,11 @@ surfaces:
     migration: migrate
     status: complete
 
-  - id: space.project.work
-    title: Project / 工作
-    canonical_route: "/?v=map&kind=projects&obj=project%3A%7Bid%7D&ptab=work"
-    legacy_match: "v=map&kind=projects&obj=project:*&ptab=work|v=map&kind=tasks"
-    route_params: [v, kind, obj, ptab, work_view, task, sel, q]
-    platforms: [desktop, web]
-    floorplan: F6-board-task-object
-    reads: [resource, project.tasks, task.board, task.dag, task.context, work.lease]
-    actions: [task.mutate, lease.control, lease.answer]
-    priority: 6
-    migration: migrate
-    status: complete
-
-  - id: space.team.roles
-    title: 空间 / 团队 / 角色与能力
-    canonical_route: "/?v=map&kind=team"
+  - id: team.roles
+    title: 团队 / 角色与能力
+    canonical_route: "/?v=team"
     legacy_match: "v=map&kind=team&lens absent|panorama"
-    route_params: [v, kind, q, team_node, team_view, team_item]
+    route_params: [v, q, team_node, team_view, team_item]
     platforms: [desktop, web]
     floorplan: F4-hierarchy-browser
     reads: [space, system.role-map]
@@ -179,11 +166,11 @@ surfaces:
     migration: migrate
     status: complete
 
-  - id: space.team.build
-    title: 空间 / 团队 / 能力建设
-    canonical_route: "/?v=map&kind=team&team_area=build"
+  - id: team.build
+    title: 团队 / 能力建设
+    canonical_route: "/?v=team&team_area=build"
     legacy_match: "v=map&kind=team&team_area=build|lens=build"
-    route_params: [v, kind, team_area, team_task]
+    route_params: [v, team_area, team_task]
     platforms: [desktop, web]
     floorplan: F5-dense-operations
     reads: [space]
@@ -192,11 +179,11 @@ surfaces:
     migration: migrate
     status: complete
 
-  - id: space.team.governance
-    title: 空间 / 团队 / 治理
-    canonical_route: "/?v=map&kind=team&team_area=governance"
+  - id: team.governance
+    title: 团队 / 治理
+    canonical_route: "/?v=team&team_area=governance"
     legacy_match: "v=map&kind=team&team_area=governance|lens=review|governance|drafts|health"
-    route_params: [v, kind, team_area, obj]
+    route_params: [v, team_area, obj]
     platforms: [desktop, web]
     floorplan: F5-dense-operations
     reads: [space]
@@ -205,11 +192,11 @@ surfaces:
     migration: migrate
     status: complete
 
-  - id: space.team.learning
-    title: 空间 / 团队 / 能力优化
-    canonical_route: "/?v=map&kind=team&team_area=learning"
+  - id: team.learning
+    title: 团队 / 能力优化
+    canonical_route: "/?v=team&team_area=learning"
     legacy_match: "v=map&kind=team&team_area=learning|lens=run|capability-optimization"
-    route_params: [v, kind, team_area]
+    route_params: [v, team_area]
     platforms: [desktop, web]
     floorplan: F5-dense-operations
     reads: [space]
@@ -218,11 +205,11 @@ surfaces:
     migration: migrate
     status: complete
 
-  - id: space.team.object
+  - id: team.object
     title: Role / Resource 对象
-    canonical_route: "/?v=map&kind=team&obj=%7Brole-or-resource%7D%3A%7Bid%7D"
+    canonical_route: "/?v=team&obj=%7Brole-or-resource%7D%3A%7Bid%7D"
     legacy_match: "v=map&kind=team&obj=role:*|team-resource:*"
-    route_params: [v, kind, obj]
+    route_params: [v, obj]
     platforms: [desktop, web]
     floorplan: F2-object-workspace
     reads: [resource]
@@ -231,16 +218,55 @@ surfaces:
     migration: migrate
     status: complete
 
-  - id: space.architecture
-    title: 空间 / 架构
-    canonical_route: "/?v=map&kind=architecture"
-    legacy_match: "v=onboarding&system=map"
-    route_params: [v, kind, role_surface, role_ref]
+  - id: work.board
+    title: 工作 / 看板
+    canonical_route: "/?v=work"
+    legacy_match: "v=map&kind=projects&obj=project:*&ptab=work|v=map&kind=tasks"
+    route_params: [v, work_view, project, q, task]
+    platforms: [desktop, web, mobile]
+    floorplan: F6-board-task-object
+    reads: [space.index, task.board, task.get]
+    actions: [task.mutate]
+    priority: 5
+    migration: migrate
+    status: complete
+
+  - id: work.dag
+    title: 工作 / 依赖图
+    canonical_route: "/?v=work&work_view=dag&task=%7Bid%7D"
+    legacy_match: "v=map&kind=projects&obj=project:*&ptab=work&work_view=dag|v=map&kind=tasks&task_view=dag|v=map&kind=memory&doc=memory://project/*/tasks/*"
+    route_params: [v, work_view, project, q, task, sel]
+    platforms: [desktop, web, mobile]
+    floorplan: F7-graph-object-detail
+    reads: [task.dag, task.context, work.lease]
+    actions: [task.mutate, lease.control, lease.answer]
+    priority: 6
+    migration: migrate
+    status: complete
+
+  - id: work.dispatch
+    title: 工作 / 任务派发
+    canonical_route: "/?v=work&work_view=dispatch"
+    legacy_match: "v=agent&agent_view=dispatch"
+    route_params: [v, work_view, project]
+    platforms: [desktop, web, mobile]
+    floorplan: F5-dense-operations
+    reads: [work.dispatch]
+    actions: [dispatch.pause]
+    priority: 7
+    migration: migrate
+    status: complete
+
+  - id: work.automation
+    title: 工作 / 项目自动化
+    canonical_route: "/?v=work&work_view=automation&project=%7Bid%7D"
+    legacy_match: "v=map&kind=projects&obj=project:*&ptab=work&work_view=automation"
+    route_params: [v, work_view, project]
     platforms: [desktop, web]
-    floorplan: F4-hierarchy-browser
-    reads: [system.role-map]
-    actions: []
-    priority: 35
+    floorplan: F2-object-workspace
+    reads: [work.dispatch, project.resources.read]
+    actions: [project.resources.write, dispatch.pause]
+    priority: 8
     migration: migrate
     status: complete
 
@@ -293,5 +319,31 @@ surfaces:
     reads: [space, resource]
     actions: [ui.select-object]
     priority: 26
+    migration: migrate
+    status: complete
+
+  - id: system.files
+    title: 系统 / 文件
+    canonical_route: "/?v=onboarding&system=files"
+    legacy_match: "new"
+    route_params: [v, system, path]
+    platforms: [desktop, web, mobile]
+    floorplan: F4-hierarchy-browser
+    reads: [space.tree, space.file, space.history, space.history.version, project.resources.read]
+    actions: [project.resources.write, space.restore, space.export, space.import.preview, space.import.commit]
+    priority: 27
+    migration: migrate
+    status: complete
+
+  - id: system.architecture
+    title: 系统 / 架构
+    canonical_route: "/?v=onboarding&system=architecture"
+    legacy_match: "v=map&kind=architecture|v=onboarding&system=map"
+    route_params: [v, system, role_surface, role_ref]
+    platforms: [desktop, web]
+    floorplan: F4-hierarchy-browser
+    reads: [system.role-map]
+    actions: []
+    priority: 35
     migration: migrate
     status: complete

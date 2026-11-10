@@ -1,8 +1,9 @@
 import type { RouteSnapshot } from "@frontend/frontend-core";
 import { ProviderSurface } from "./provider-surface";
 
+/** Agent › 外部 Agent, optionally with an OC context to reference (`provider_target`). */
 export function providerObservationHref(target?: string): string {
-  const params = new URLSearchParams({ v: "chat" });
+  const params = new URLSearchParams({ v: "agent", agent_view: "providers" });
   if (target) params.set("provider_target", target);
   return `/cockpit?${params.toString()}`;
 }

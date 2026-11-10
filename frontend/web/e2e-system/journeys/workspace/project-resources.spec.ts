@@ -3,7 +3,7 @@ import { attachJourneyEvidence, checkpoint, observeTransport, type JourneyCheckp
 import { journey } from "../../support/metadata";
 import { enter, mode, persona } from "../../support/persona";
 
-const resourceRoot = `/?v=map&kind=projects&obj=project%3A${persona.project}&ptab=content&path=resources`;
+const resourceRoot = `/?v=projects&obj=project%3A${persona.project}&ptab=content&path=resources`;
 
 async function openResourceDirectory(page: Page, name: string): Promise<void> {
   await contentEntries(page, name).first().click();

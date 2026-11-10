@@ -175,7 +175,7 @@ smoke_once() {
   homepage="$(curl "${CURL_AUTH[@]}" --fail --silent --show-error --max-time 20 https://oc.enjoyapier.cloud/)" || return 1
   app="$(curl "${CURL_AUTH[@]}" --fail --silent --show-error --max-time 20 https://oc.enjoyapier.cloud/account)" || return 1
   retired_native_auth="$(curl "${CURL_AUTH[@]}" --silent --show-error --max-time 20 --output /dev/null --write-out '%{http_code} %{redirect_url}' https://oc.enjoyapier.cloud/desktop-auth)" || return 1
-  deep_link="$(curl "${CURL_AUTH[@]}" --fail --silent --show-error --max-time 20 'https://oc.enjoyapier.cloud/?v=map&kind=projects')" || return 1
+  deep_link="$(curl "${CURL_AUTH[@]}" --fail --silent --show-error --max-time 20 'https://oc.enjoyapier.cloud/?v=projects')" || return 1
   privacy_status="$(curl "${CURL_AUTH[@]}" --silent --show-error --max-time 20 --output /dev/null --write-out '%{http_code}' https://oc.enjoyapier.cloud/privacy.html)" || return 1
   installer_status="$(curl "${CURL_AUTH[@]}" --silent --show-error --max-time 20 --output /dev/null --write-out '%{http_code}' https://oc.enjoyapier.cloud/install.sh)" || return 1
   server_catalog_status="$(curl "${CURL_AUTH[@]}" --silent --show-error --max-time 20 --output /dev/null --write-out '%{http_code}' https://oc.enjoyapier.cloud/server/catalog.json)" || return 1

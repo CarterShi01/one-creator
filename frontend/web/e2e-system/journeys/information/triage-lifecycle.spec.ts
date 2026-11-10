@@ -76,11 +76,11 @@ test("J06 Founder 复核 Information owner、未接入处理器与知识读取�
 
     await test.step("C053 Founder 从 Task 证据审阅知识候选并批准沉淀", async () => {
       const promotionId = "kpr_00000000000000000000000000000053";
-      await page.goto(`/?v=map&kind=projects&obj=project%3Asystem-e2e&ptab=content&content_view=review&promotion=${promotionId}`);
+      await page.goto(`/?v=projects&obj=project%3Asystem-e2e&ptab=content&content_view=review&promotion=${promotionId}`);
       await expect(page.getByRole("heading", { level: 1, name: "系统端到端验证" })).toBeVisible();
       await expect(page.getByRole("heading", { name: "系统 E2E：来源核验规则" })).toBeVisible();
       await expect(page.getByText("项目研究结论必须引用一手来源", { exact: false })).toBeVisible();
-      await expect(page.getByText("project://system-e2e/work/tasks/9001/context/findings.md", { exact: true })).toBeVisible();
+      await expect(page.getByText("work://task/9001/context/findings.md", { exact: true })).toBeVisible();
       await checkpoint(page, testInfo, timeline, {
         case_id: "C053", step: "promotion-evidence-reviewed", visible: "知识候选同时展示正文、Root Task、目标位置、Founder 策略和 findings 来源",
         authority: { promotion_id: promotionId, state: "pending", task_id: "9001", target_location: "project-resource" }, founder_review: "批准前的正文、来源与保存位置是否足以判断这条知识值得长期保留",

@@ -23,12 +23,12 @@ export function normalizeTask(value: unknown): ProjectTask | null {
   const mode = String(execution.mode ?? "manual");
   if (!ID.test(id) || !(TASK_STATUS as readonly string[]).includes(status)
       || !MODES.has(mode)) return null;
-  const project = String(row.project ?? "");
+  const project = typeof row.project === "string" && row.project ? row.project : null;
   return {
-    id, ref: String(row.ref ?? ""),
-    context_ref: String(row.context_ref ?? `project://${project}/work/tasks/${id}/context`),
+    id, ref: typeof row.ref === "string" && row.ref ? row.ref : `work://task/${id}`,
+    context_ref: typeof row.context_ref === "string" && row.context_ref ? row.context_ref : `work://task/${id}/context`,
     project,
-    board: String(row.board ?? ""), title: String(row.title ?? ""),
+    title: String(row.title ?? ""),
     description: String(row.description ?? ""), status: status as ProjectTask["status"],
     assignee: typeof row.assignee === "string" && row.assignee ? row.assignee : null,
     dependencies: Array.isArray(row.dependencies)
@@ -59,14 +59,15 @@ export function normalizeTask(value: unknown): ProjectTask | null {
   };
 }
 
-export function projectTaskPage(project: string, tasksValue: unknown): ProjectTaskPage {
+/** `GET /v1/work/tasks?project=`: the filter is echoed as a slug, "none" or null (every visible Task). */
+export function projectTaskPage(tasksValue: unknown): ProjectTaskPage {
   const tasksSource = record(tasksValue);
   const tasks = Array.isArray(tasksSource.tasks)
     ? tasksSource.tasks.flatMap((value) => { const task = normalizeTask(value); return task ? [task] : []; })
     : [];
   return {
-    observed_at: new Date().toISOString(), project,
-    board: String(tasksSource.board ?? `${project}/_work`), tasks,
+    project: typeof tasksSource.project === "string" && tasksSource.project ? tasksSource.project : null,
+    count: tasks.length, truncated: tasksSource.truncated === true, tasks,
   };
 }
 
@@ -91,7 +92,7 @@ export function taskBoardColumn(value: unknown): TaskBoardColumnPage {
   };
 }
 
-export function taskRecordPage(project: string, value: unknown): TaskRecordPage {
+export function taskRecordPage(project: string | null, value: unknown): TaskRecordPage {
   const source = record(value);
   const tasks = Array.isArray(source.tasks)
     ? source.tasks.flatMap((item) => { const task = normalizeTask(item); return task ? [task] : []; })
@@ -105,7 +106,7 @@ export function taskRecordPage(project: string, value: unknown): TaskRecordPage 
   };
 }
 
-export function taskDag(project: string, value: unknown): TaskDagPage {
+export function taskDag(value: unknown): TaskDagPage {
   const source = record(value);
   const cards = Array.isArray(source.cards)
     ? source.cards.flatMap((item) => { const task = normalizeTask(item); return task ? [task] : []; })
@@ -119,8 +120,8 @@ export function taskDag(project: string, value: unknown): TaskDagPage {
     return ids.has(parent) && ids.has(child) ? [{ parent, child }] : [];
   }) : [];
   return {
-    schema_version: "oc.task-dag/2", project,
-    board: String(source.board ?? `${project}/_work`),
+    schema_version: "oc.task-dag/2",
+    project: typeof source.project === "string" && source.project ? source.project : null,
     root_id: String(source.root_id ?? ""), selected_id: String(source.selected_id ?? ""),
     cards, links, truncated: false,
   };
@@ -206,16 +207,17 @@ export function acceptTaskMutation(value: unknown):
   return { ok: false, reason: "invalid action" };
 }
 
-export function taskMutationTarget(project: string, request: TaskMutationRequest):
+export function taskMutationTarget(project: string | null, request: TaskMutationRequest):
   { path: string; body: Record<string, unknown> } {
   if (request.action === "create") {
     const { action: _action, request_id, use_project_default_agent, ...createValues } = request;
     return { path: "/v1/work/tasks", body: {
-      project, ...createValues,
+      ...(project ? { project } : {}), ...createValues,
       ...(request_id ? { idempotency_key: request_id } : {}),
       ...(use_project_default_agent ? { allocation: {
         state: "no_team_required", assignments: [], alternatives: [],
-        rationale: "Founder chose to let any Agent serving this Project claim the Task.", capability_gaps: [],
+        rationale: project ? "Founder chose to let any Agent serving this Project claim the Task."
+          : "Founder chose to let any connected Agent claim the Task.", capability_gaps: [],
       } } : {}),
     } };
   }
@@ -225,5 +227,5 @@ export function taskMutationTarget(project: string, request: TaskMutationRequest
     : action === "remove_dependency" ? "/v1/work/dependencies/remove"
     : action === "archive" ? "/v1/work/tasks/archive"
     : "/v1/work/comments";
-  return { path, body: { project, ...values } };
+  return { path, body: { ...values } };
 }

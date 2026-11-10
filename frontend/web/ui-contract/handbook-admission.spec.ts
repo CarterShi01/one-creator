@@ -27,15 +27,15 @@ test("admission delegates authentication and recovery to WorkOS", async ({ page 
   await page.route("**/v1/me", (route) => route.fulfill({ json: anonymous() }));
   await page.route("**/v1/auth/start?*", async (route) => {
     const target = new URL(route.request().url());
-    expect(target.searchParams.get("return_to")).toBe("/?v=map&kind=projects");
+    expect(target.searchParams.get("return_to")).toBe("/?v=projects");
     await route.fulfill({ status: 302, headers: {
-      location: "/?v=map&kind=projects&auth_error=identity_not_linked",
+      location: "/?v=projects&auth_error=identity_not_linked",
     } });
   });
-  await page.goto("/?v=map&kind=projects");
+  await page.goto("/?v=projects");
   await expect(page.getByRole("alert")).toContainText("此邮箱尚未获准");
   await expect(page.getByRole("link", { name: "继续登录" })).toHaveAttribute(
-    "href", "/v1/auth/start?return_to=%2F%3Fv%3Dmap%26kind%3Dprojects",
+    "href", "/v1/auth/start?return_to=%2F%3Fv%3Dprojects",
   );
   await expect(page.getByLabel("密码")).toHaveCount(0);
   await expect(page.getByText("无法登录")).toHaveCount(0);

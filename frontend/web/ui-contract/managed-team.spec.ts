@@ -18,7 +18,7 @@ test("accepted Team shows renamed Role, stable Profile, new Skill and exact retu
   let staticReads = 0;
   await page.route("**/v1/system/role-map", (route) => { staticReads += 1; return route.abort(); });
   await page.route("**/v1/team/tree", (route) => route.fulfill({ json: tree }));
-  await page.goto("/cockpit?v=map&kind=team");
+  await page.goto("/cockpit?v=team");
   await expect(page.getByRole("tree", { name: "Team Role 目录" })).toBeVisible();
   await expect(page.getByText("Accepted Graph · 当前授权 metadata · 只读候选接线")).toBeVisible();
   await page.getByRole("treeitem", { name: /renamed/ }).click();
@@ -46,7 +46,7 @@ test("managed partial payload is unavailable, and fresh reads replace old genera
     const value = managedTeamTreeFixture(second);
     return route.fulfill({ json: rejected ? { ...value, roster: [] } : value });
   });
-  await page.goto("/cockpit?v=map&kind=team");
+  await page.goto("/cockpit?v=team");
   await expect(page.getByRole("treeitem", { name: /worker/ })).toBeVisible();
   second = true;
   await page.reload();
@@ -73,7 +73,7 @@ test("in-document actor and permission transition clears old managed Team query"
     reads += 1;
     return route.fulfill(changed ? { status: 403, json: { error: "forbidden" } } : { json: managedTeamTreeFixture() });
   });
-  await page.goto("/cockpit?v=map&kind=team");
+  await page.goto("/cockpit?v=team");
   await expect(page.getByRole("treeitem", { name: /worker/ })).toBeVisible();
   changed = true;
   await page.evaluate(() => window.dispatchEvent(new Event("cockpit-platform-resume")));
@@ -92,12 +92,12 @@ test("wrong actor and old generation refs are refused instead of name-retargeted
     const tree = managedTeamTreeFixture(true);
     return route.fulfill({ json: valid ? tree : { ...tree, view: { ...tree.view, actor_id: "other" } } });
   });
-  await page.goto("/cockpit?v=map&kind=team");
+  await page.goto("/cockpit?v=team");
   await expect(page.getByRole("heading", { name: "Team Role 目录不可达" })).toBeVisible();
   await expect(page.getByRole("treeitem", { name: /renamed/ })).toHaveCount(0);
   valid = true;
   const oldRef = managedTeamTreeFixture().catalog.nodes[2]!.ref;
-  await page.goto(`/cockpit?v=map&kind=team&team_view=skills&team_item=${encodeURIComponent(oldRef)}`);
+  await page.goto(`/cockpit?v=team&team_view=skills&team_item=${encodeURIComponent(oldRef)}`);
   await expect(page.getByRole("heading", { name: "所选引用不属于当前授权 generation" })).toBeVisible();
   await page.getByRole("button", { name: "读取当前授权目录" }).click();
   await expect(page.getByRole("treeitem", { name: /renamed/ })).toBeVisible();

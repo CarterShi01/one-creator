@@ -10,9 +10,9 @@ import {
 } from "@/floorplans/floorplans";
 import { AccessibleIndex, ContextTrace, EvidenceFooter, IdentityBand } from "@/ui/patterns";
 
-const route = { canonicalHref: "/cockpit?v=map&kind=projects&obj=project%3Aalgorithm_practice", restorationKey: "project-title" };
+const route = { canonicalHref: "/cockpit?v=projects&obj=project%3Aalgorithm_practice", restorationKey: "project-title" };
 const trace = <ContextTrace segments={[
-  { id: "space", label: "Context", value: "空间", href: "/cockpit?v=map&kind=projects" },
+  { id: "space", label: "Context", value: "空间", href: "/cockpit?v=projects" },
   { id: "project", label: "Object", value: "algorithm_practice", current: true },
   { id: "material", label: "Material", value: "概览" },
 ]} />;
@@ -71,7 +71,7 @@ const manyItems = Array.from({ length: 1000 }, (_, index) => ({
 export const ThousandItemIndex: Story = {
   render: () => <div style={{ height: "100vh", overflow: "hidden" }}><F3IndexReader
     label="千条知识索引"
-    route={{ canonicalHref: "/cockpit?v=map&kind=projects&obj=project%3Aalgorithm_practice&ptab=content", restorationKey: "note-0" }}
+    route={{ canonicalHref: "/cockpit?v=projects&obj=project%3Aalgorithm_practice&ptab=content", restorationKey: "note-0" }}
     toolbar={<><label htmlFor="note-search">搜索</label><input id="note-search" /></>}
     secondary={<div style={{ height: "100%", overflow: "auto" }}><AccessibleIndex items={manyItems} selectedId="note-0" /></div>}
     primary={<article style={{ maxWidth: "var(--oc-reader-measure)", padding: "var(--oc-page-gutter)" }}><h1>资料 0001</h1><p>读者宽度保持稳定，长文本不会把索引和详情挤出工作面。</p></article>}

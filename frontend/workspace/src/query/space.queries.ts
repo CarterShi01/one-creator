@@ -13,39 +13,6 @@ export const spaceQueries = {
   resource: (kind: "project" | "role" | "team-resource" | "infra", id: string, scope?: "identity") => queryOptions({
     queryKey: queryKeys.space.resource(kind, id, scope), queryFn: ({ signal }) => spaceApi.resource(kind, id, scope, signal), staleTime: 10_000,
   }),
-  task: (project: string, taskId: string) => queryOptions({
-    queryKey: queryKeys.space.task(project, taskId),
-    queryFn: ({ signal }) => spaceApi.task(project, taskId, signal),
-    staleTime: 5_000,
-  }),
-  taskDag: (project: string, taskId: string) => queryOptions({
-    queryKey: queryKeys.space.taskDag(project, taskId),
-    queryFn: ({ signal }) => spaceApi.taskDag(project, taskId, signal),
-    staleTime: 5_000,
-    // The DAG owns the Task status shown in the detail pane. Keep an active
-    // affair fresh without reloading the whole application, then stop polling
-    // once the root reaches a terminal state.
-    refetchInterval: (query) => {
-      const graph = query.state.data;
-      const root = graph?.cards.find((card) => card.id === graph.root_id);
-      return root?.status === "done" || root?.status === "archived" ? false : 10_000;
-    },
-    refetchIntervalInBackground: false,
-  }),
-  taskRecords: (project: string, query = "") => ({
-    queryKey: queryKeys.space.taskRecords(project, query), initialPageParam: "",
-    queryFn: ({ pageParam, signal }: { pageParam: string; signal: AbortSignal }) =>
-      spaceApi.taskRecords(project, query, pageParam, signal),
-    getNextPageParam: (last: import("@oc/contract/task").TaskRecordPage) => last.next_cursor ?? undefined,
-    staleTime: 15_000, enabled: Boolean(project),
-  }),
-  /** Polled by the caller only while an Agent holds the Task. */
-  lease: (project: string, taskId: string) => queryOptions({
-    queryKey: queryKeys.space.lease(project, taskId), queryFn: ({ signal }) => spaceApi.lease(project, taskId, signal), staleTime: 5_000,
-  }),
-  context: (project: string, taskId: string) => queryOptions({
-    queryKey: queryKeys.space.context(project, taskId), queryFn: ({ signal }) => spaceApi.context(project, taskId, signal), staleTime: 5_000, refetchInterval: 15_000, refetchIntervalInBackground: false,
-  }),
   documentPolicy: (project: string) => queryOptions({
     queryKey: queryKeys.space.documentPolicy(project), queryFn: ({ signal }) => spaceApi.documentPolicy(project, signal), staleTime: 15_000,
   }),

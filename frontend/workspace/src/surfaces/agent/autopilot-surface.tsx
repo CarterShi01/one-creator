@@ -3,7 +3,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { DispatchMachine } from "@oc/contract/work-dispatch";
 import { F5DenseOperations } from "@/floorplans";
 import { EvidenceFooter, IdentityBand } from "@/ui";
-import { agentApi, agentQueries, autopilotInstallCommand, instantLabel, machineLoadLabel, queryKeys, taskDetailHref } from "@/query";
+import { agentApi, agentQueries, autopilotInstallCommand, instantLabel, machineLoadLabel, queryKeys, taskDetailHref, taskProjectLabel } from "@/query";
 
 /**
  * OC 自动驾驶 (OC Autopilot, ADR 0155): only for people who want their Agents
@@ -24,8 +24,8 @@ function MachineCard({ machine, labels, busy, onRemove, onNavigate }: {
     <span>{machine.agents.length ? machine.agents.map((agent) => labels.get(agent) ?? agent).join("、") : "没有就绪的 Agent"} · {machineLoadLabel(machine)}</span>
     <span>{machine.projects.length ? `服务：${machine.projects.join("、")}` : "还没有设置项目文件夹（在那台机器上运行 oc-autopilot project add）"}</span>
     <span>{machine.held.length ? machine.held.map((lease) => {
-      const href = taskDetailHref(lease.project, lease.task_id);
-      return <a key={lease.lease_id} href={href} onClick={(event) => { event.preventDefault(); onNavigate(href); }}>{lease.project} #{lease.task_id}{lease.last_progress ? `：${lease.last_progress.summary}` : ""}</a>;
+      const href = taskDetailHref(lease.task_id);
+      return <a key={lease.lease_id} href={href} onClick={(event) => { event.preventDefault(); onNavigate(href); }}>{taskProjectLabel(lease.project)} #{lease.task_id}{lease.last_progress ? `：${lease.last_progress.summary}` : ""}</a>;
     }) : "空闲"}</span>
     {confirming
       ? <span><button type="button" disabled={busy} onClick={() => onRemove(machine)}>确认移除并吊销凭据</button><button type="button" onClick={() => setConfirming(false)}>取消</button></span>

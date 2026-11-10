@@ -13,7 +13,7 @@ test("J16 Founder 从等待回答到停止形成真实 Agent 租约控制闭环"
   const timeline: JourneyCheckpoint[] = [];
   const transport: TransportEntry[] = [];
   observeTransport(page, transport);
-  const href = `/?v=map&kind=projects&obj=${encodeURIComponent(`project:${persona.project}`)}&ptab=work&work_view=dag&task=${taskId}&sel=${taskId}`;
+  const href = `/?v=work&work_view=dag&project=${encodeURIComponent(persona.project)}&task=${taskId}&sel=${taskId}`;
 
   try {
     await enter(page, href, "系统端到端验证");

@@ -8,12 +8,12 @@ import type { OcReader } from "./reader";
 /** Held leases (`GET /v1/work/dispatch` → `held`) grouped under their root affairs. */
 export async function mobileNextWorkPage(
   held: readonly Lease[],
-  readDag: (project: string, taskId: string) => Promise<TaskDagPage>,
+  readDag: (taskId: string) => Promise<TaskDagPage>,
   observedAt: string = new Date().toISOString(),
 ): Promise<MobileNextWorkPage> {
   const open = held.filter((lease) => lease.state === "active" || lease.state === "waiting_human");
   const dags = await Promise.all(open.map(async (lease) => {
-    try { return { lease, dag: await readDag(lease.project, lease.task_id) }; }
+    try { return { lease, dag: await readDag(lease.task_id) }; }
     catch { return { lease, dag: null }; }
   }));
   const grouped = new Map<string, { item: MobileNextWorkItem; rank: number }>();
@@ -21,7 +21,7 @@ export async function mobileNextWorkPage(
     if (!dag) continue;
     const root = dag.cards.find((card) => card.id === dag.root_id);
     if (!root) continue;
-    const key = `${lease.project}:${root.id}`;
+    const key = root.id;
     const status: MobileNextWorkItem["status"] = lease.state === "waiting_human" ? "waiting_human" : "active";
     const rank = status === "waiting_human" ? 2 : 1;
     const updatedAt = lease.last_progress?.at ?? lease.updated_at;
@@ -34,7 +34,7 @@ export async function mobileNextWorkPage(
     grouped.set(key, {
       rank: Math.max(rank, previous?.rank ?? 0),
       item: useLease ? {
-        project: lease.project, root_task_id: root.id, title: root.title || `Task ${root.id}`,
+        project: root.project ?? lease.project ?? null, root_task_id: root.id, title: root.title || `Task ${root.id}`,
         status, agent: lease.holder.label || lease.holder.agent || null,
         progress: lease.last_progress?.summary ?? null, updated_at: updatedAt, active_task_ids: taskIds,
       } : { ...previous.item, active_task_ids: taskIds },
@@ -58,7 +58,7 @@ export async function mobileNextWorkPage(
 
 export async function mobileNextWork(reader: OcReader, signal?: AbortSignal): Promise<MobileNextWorkPage> {
   const dispatch = await dispatchOverview(reader, "", signal);
-  return mobileNextWorkPage(dispatch.held, async (project, taskId) => taskDag(project, await reader.get(
-    `/v1/work/dag?project=${encodeURIComponent(project)}&task_id=${encodeURIComponent(taskId)}&limit=100`, signal,
+  return mobileNextWorkPage(dispatch.held, async (taskId) => taskDag(await reader.get(
+    `/v1/work/dag?task_id=${encodeURIComponent(taskId)}&limit=100`, signal,
   )), dispatch.observed_at);
 }

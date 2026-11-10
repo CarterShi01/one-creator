@@ -12,10 +12,10 @@ test("J02 Founder 在统一 Project 树中复核目标、资源与策略", journ
   observeTransport(page, transport);
   try {
     await test.step("C015 通用 Provider 观察面保留 Project 上下文但不代写 Authority", async () => {
-      await enter(page, "/?v=map&kind=projects", "项目");
+      await enter(page, "/?v=projects", "项目");
       await expect(page.getByRole("link", { name: /Founder 批准的 Goal/ })).toHaveCount(0);
 
-      await enter(page, "/?v=chat&provider_target=project%3A%2F%2Ffounder-approved-goal", "Agent 能力");
+      await enter(page, "/?v=agent&agent_view=providers&provider_target=project%3A%2F%2Ffounder-approved-goal", "Agent 能力");
       const providers = page.getByRole("region", { name: "外部 Agent 能力", exact: true });
       await expect(providers).toContainText("project://founder-approved-goal");
       await expect(providers).toContainText("此处只展示 Provider 上报事实");
@@ -24,14 +24,14 @@ test("J02 Founder 在统一 Project 树中复核目标、资源与策略", journ
         case_id: "C015", step: "project-context-at-generic-provider-boundary", visible: "项目上下文进入通用 Provider 观察面，不在产品中代发原生聊天或批准写入",
         authority: { target: "project://founder-approved-goal", write_performed: false, execution_owner: "external-provider" }, founder_review: "是否区分通用接入与外部 Agent 的实际执行",
       });
-      await enter(page, "/?v=map&kind=projects", "项目");
+      await enter(page, "/?v=projects", "项目");
       await page.getByRole("searchbox", { name: "查找项目" }).fill("Founder 批准的 Goal");
       const goal = page.getByRole("treeitem", { name: /Founder 批准的 Goal/ });
       await expect(goal).toHaveCount(0);
     });
 
     await test.step("C011 Cockpit 只呈现 Agent 创建入口说明和已有 Project", async () => {
-      await enter(page, "/?v=map&kind=projects", "项目");
+      await enter(page, "/?v=projects", "项目");
       const origin = page.locator(".oc-project-index-welcome aside");
       await expect(origin).toContainText("创建项目");
       await expect(origin).toContainText("项目仍由 Agent 创建");
@@ -46,7 +46,7 @@ test("J02 Founder 在统一 Project 树中复核目标、资源与策略", journ
     });
 
     await test.step("C010 Project 树、标签视角和材料导航保持同一对象", async () => {
-      await enter(page, "/?v=map&kind=projects", "项目");
+      await enter(page, "/?v=projects", "项目");
       await page.getByRole("searchbox", { name: "查找项目" }).fill("端到端验证闭环");
       const goalLink = page.getByRole("treeitem", { name: /端到端验证闭环/ });
       await expect(goalLink).toBeVisible();
@@ -55,9 +55,9 @@ test("J02 Founder 在统一 Project 树中复核目标、资源与策略", journ
       await expect(page.getByRole("heading", { level: 1, name: "端到端验证闭环" })).toBeVisible();
       await expect(page.getByRole("button", { name: "类型 · goal" })).toBeVisible();
 
-      await enter(page, `/?v=map&kind=projects&obj=project%3A${persona.project}`, "系统端到端验证");
+      await enter(page, `/?v=projects&obj=project%3A${persona.project}`, "系统端到端验证");
       const materials = page.getByRole("navigation", { name: "项目页面" });
-      await expect(materials.getByRole("link")).toHaveText(["概况", "内容", "工作"]);
+      await expect(materials.getByRole("link")).toHaveText(["概况", "内容"]);
       await expect(page.locator("aside.oc-m5-object-facts")).toContainText("质量与可靠性");
       await expect(page.getByText("#goal:system-e2e-readiness", { exact: true })).toBeVisible();
       await page.reload();

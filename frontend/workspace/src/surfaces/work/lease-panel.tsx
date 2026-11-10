@@ -2,7 +2,7 @@ import { useState, type FormEvent } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import type { ProjectTask } from "@oc/contract/task";
 import type { Lease, LeaseControlAction, LeaseEvent, TaskLeaseView } from "@oc/contract/work-dispatch";
-import { instantLabel, invalidateAfterReceipt, leaseStateLabel, queryKeys, spaceApi, spaceQueries } from "@/query";
+import { instantLabel, invalidateAfterReceipt, leaseStateLabel, queryKeys, workApi, workQueries } from "@/query";
 
 const eventLabel: Readonly<Record<LeaseEvent["kind"], string>> = {
   claimed: "领取", progress: "进展", asked: "提问", answered: "回答", control: "指令",
@@ -60,23 +60,23 @@ function LeaseControls({ lease, busy, onControl }: { readonly lease: Lease; read
   </div>;
 }
 
-export function LeasePanel({ project, task }: { readonly project: string; readonly task: ProjectTask }) {
+export function LeasePanel({ task }: { readonly task: ProjectTask }) {
   const query = useQuery({
-    ...spaceQueries.lease(project, task.id),
+    ...workQueries.lease(task.id),
     enabled: Boolean(task.id),
     refetchInterval: (current) => leaseIsOpen(current.state.data) ? 10_000 : false,
     refetchIntervalInBackground: false,
   });
-  const refresh = () => invalidateAfterReceipt([queryKeys.space.lease(project, task.id), queryKeys.space.task(project, task.id),
-    queryKeys.space.taskBoard(), queryKeys.agent.all, queryKeys.today.overview()]);
+  const refresh = () => invalidateAfterReceipt([queryKeys.work.lease(task.id), queryKeys.work.task(task.id),
+    queryKeys.work.board(), queryKeys.agent.all, queryKeys.today.overview()]);
   const control = useMutation({
     mutationFn: ({ action, note }: { readonly action: LeaseControlAction; readonly note?: string }) =>
-      spaceApi.controlLease(project, task.id, action, note ?? "", query.data?.lease?.control.revision),
+      workApi.controlLease(task.id, action, note ?? "", query.data?.lease?.control.revision),
     onSuccess: refresh,
   });
   const answer = useMutation({
     mutationFn: ({ text, questionId }: { readonly text: string; readonly questionId: string }) =>
-      spaceApi.answerLease(project, task.id, text, questionId),
+      workApi.answerLease(task.id, text, questionId),
     onSuccess: refresh,
   });
   const busy = control.isPending || answer.isPending;
@@ -110,8 +110,8 @@ export function LeasePanel({ project, task }: { readonly project: string; readon
       </> : <p className="oc-m5-lease-empty">尚未被任何 Agent 领取。{task.execution.mode === "automatic"
         ? (task.status === "done" || task.status === "archived" ? ""
           : task.execution.unattended ? "Task 就绪后，在线的自动驾驶机器会在几秒内领走并开工。"
-          : "Task 就绪后，服务这个项目的 Agent 会来领取。")
-        : `在你的 Agent 里说“去做 ${project} 的 Task #${task.id}”，它就会领取这个 Task。`}</p>}
+          : task.project ? "Task 就绪后，服务这个项目的 Agent 会来领取。" : "Task 就绪后，已接入的 Agent 会来领取。")
+        : `在你的 Agent 里说“去做 OC 的 Task #${task.id}”，它就会领取这个 Task。`}</p>}
       {failure ? <p role="alert">{failure instanceof Error ? failure.message : "操作未完成"}</p> : null}
       {view?.timeline.length ? <details className="oc-m5-lease-timeline" open={Boolean(lease)}><summary>进展时间线 · {view.timeline.length} 条</summary>
         <ol>{view.timeline.map((event) => <li key={event.event_id} data-kind={event.kind}><span>{eventLabel[event.kind] ?? event.kind}</span><p>{event.summary}</p><small>{instantLabel(event.created_at)}{event.actor ? ` · ${event.actor}` : ""}</small></li>)}</ol>
