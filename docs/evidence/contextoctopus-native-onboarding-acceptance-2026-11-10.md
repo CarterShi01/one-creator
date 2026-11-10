@@ -1,8 +1,10 @@
 # Native Linux center onboarding acceptance — 2026-11-10
 
-Status: **accepted for the private Linux-center path**  
-Product revision: `69a3bc5662a65377aec483f054798167332b9f06`  
-Installed release: `0.4.1-private.21-69a3bc5662a6`
+Status: **accepted for the private Linux-center path**
+
+Product revision: `f3afb2414bed5d8f88703c3c67f4bbbb886d73b9`
+
+Installed release: `0.4.1-private.22-f3afb2414bed`
 
 ## Scope
 
@@ -32,6 +34,9 @@ The completed path was:
   `https://api.workos.com`, while the native service expected the older
   trailing-slash spelling. Issuer comparison now treats only the trailing slash
   as insignificant and continues to reject every other issuer difference.
+- A new Owner with no Focus document was shown a false source-outage warning.
+  Missing Focus state is now a healthy empty state; a genuine upstream error
+  remains unavailable and fail-visible.
 
 ## Evidence
 
@@ -60,12 +65,13 @@ Verification completed:
 - protected validation: build, artifact gate, unit, source baseline,
   source/protected equivalence and live runtime all passed;
 - real Windows browser: Google authentication, claim acceptance, private OC
-  handoff and authenticated Workspace navigation passed.
+  handoff and authenticated Workspace navigation passed; the new-Owner Today
+  page was rechecked after the empty-state fix and showed no source outage.
 
 ## Final runtime budget
 
-- xz archive: 56,171,772 bytes;
-- unpacked logical bytes: 229,068,454;
+- xz archive: 56,188,540 bytes;
+- unpacked logical bytes: 229,070,064;
 - allocated bytes on this ext4 target: 239,177,728;
 - regular files: 3,465.
 
