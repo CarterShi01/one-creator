@@ -41,7 +41,6 @@ class ProjectWorkspaceApplication:
     clock: Callable[[], str]
     binding_evidence: Callable[..., object] | None = None
     revoke_binding_evidence: Callable[..., int] | None = None
-    runtime_machine_for_host: Callable[[str, str], str | None] | None = None
     runtime_machine_owned: Callable[[str, str], bool] | None = None
     access_authorize: Callable[[str, str], None] | None = None
     audit: Callable[[dict], object] | None = None
@@ -83,23 +82,17 @@ class ProjectWorkspaceApplication:
                           root_fingerprint: str, project: str | None = None,
                           observed_by: str = "oc-agent",
                           provider_host_ref: str | None = None) -> dict:
-        """Record the current explicit ``oc agent`` root.
+        """Record a development root this Client Machine reported.
 
         A client-device may observe its own path.  Project association becomes
         trusted only when the existing Project Binding receipt proves the same
         Machine and root.  The first active bound root becomes the Project's
         fixed execution route; later observations never switch that route.
+        ``provider_host_ref`` is accepted from older Clients and ignored: the
+        Workspace always belongs to the reporting Client Machine.
         """
         actor = self._infrastructure_manager()
         machine = str(machine_ref).strip()
-        host_ref = str(provider_host_ref or "").strip()
-        if host_ref:
-            if self.runtime_machine_for_host is None:
-                raise KeyError(host_ref)
-            resolved = self.runtime_machine_for_host(actor.principal_id, host_ref)
-            if resolved is None:
-                raise KeyError(host_ref)
-            machine = resolved
         if not self.machine_exists(machine):
             raise KeyError(machine)
         # The local anchor is a hint until an applied Project Binding receipt

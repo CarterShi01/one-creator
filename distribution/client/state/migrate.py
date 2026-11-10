@@ -136,9 +136,7 @@ def migrate_distribution_v3(layout: ClientLayout | None = None) -> dict:
             atomic_private_write(targets_path, (json.dumps(targets) + "\n").encode())
     desired_path = target.root / "desired.json"
     if not desired_path.exists():
-        desired = {"schema": "oc.client-desired-state/1", "components": {
-            "omnigent-host": "absent",
-        }}
+        desired = {"schema": "oc.client-desired-state/1", "components": {}}
         atomic_private_write(desired_path, (json.dumps(desired, indent=2,
                                                        sort_keys=True) + "\n").encode())
         migrated.append({"to": "desired.json", "digest": hashlib.sha256(

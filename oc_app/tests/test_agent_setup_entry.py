@@ -34,13 +34,13 @@ class SetupEntryTests(unittest.TestCase):
             raise AssertionError("Public setup must not authenticate a user")
         api = DistributionApplication(None, ShellLauncherRenderer(), None)
         application = DistributionHttpApplication(authenticate, api)
-        with mock.patch.dict(os.environ, {"OC_APP_PUBLIC_URL": "https://my-oc.example", "OC_RUNTIME_PUBLIC_URL": ""}):
+        with mock.patch.dict(os.environ, {"OC_APP_PUBLIC_URL": "https://my-oc.example"}):
             status, body = asyncio.run(request(application, "/api/setup"))
         self.assertEqual(status, 200)
-        self.assertEqual(body["schema_version"], "oc.agent-setup/1")
+        self.assertEqual(body["schema_version"], "oc.agent-setup/2")
         self.assertEqual(body["oc_origin"], "https://my-oc.example")
         self.assertEqual(body["software"]["state"], "unavailable")
-        self.assertEqual(body["provider"]["state"], "unavailable")
+        self.assertNotIn("provider", body)
         self.assertEqual(path_owner("/api/setup"), "distribution")
         entries = {entry.path: entry.auth for entry in public_surface()}
         self.assertEqual(entries["/api/setup"], "anonymous")
@@ -62,15 +62,14 @@ class SetupEntryTests(unittest.TestCase):
                 }))
             publish("distribution/client/old.py")
             catalog = ReleaseCatalog(root)
-            self.assertEqual(setup_contract("https://my-oc.example", "", catalog)["software"]["state"], "unavailable")
+            self.assertEqual(setup_contract("https://my-oc.example", catalog)["software"]["state"], "unavailable")
             publish("lib/distribution/client/enrollment.py")
-            value = setup_contract("https://my-oc.example", "https://execution.example/runtime", catalog)
+            value = setup_contract("https://my-oc.example", catalog)
             self.assertEqual(value["software"]["state"], "available")
-            self.assertEqual(value["provider"]["server_url"], "https://execution.example/runtime")
-            self.assertIn("--mcp-only", value["platforms"][0]["enrollment_command"])
+            self.assertTrue(value["platforms"][0]["enrollment_command"].endswith("enroll --agent mcp"))
             self.assertNotIn("--managed", value["platforms"][0]["enrollment_command"])
             (root / "client.tar.gz").write_bytes(b"changed")
-            self.assertEqual(setup_contract("https://my-oc.example", "", catalog)["software"]["state"], "unavailable")
+            self.assertEqual(setup_contract("https://my-oc.example", catalog)["software"]["state"], "unavailable")
 
 
 if __name__ == "__main__":

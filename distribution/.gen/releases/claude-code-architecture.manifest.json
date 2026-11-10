@@ -1,15 +1,15 @@
 {
   "bootstrap_source": {
-    "capability_manifest_digest": "sha256:540766a908e39dfb55c8cda3c3ab5637791f5073748a80644bcefcc126339f35",
+    "capability_manifest_digest": "sha256:e8c40826b778aaaff122d416597b739e6779072cc38dce9b613065dd99350a0a",
     "profile": "architecture",
     "schema": "oc.distribution-bootstrap-source/1",
     "server_ref": "mcp-server://oc-architecture"
   },
   "files": 6,
-  "installation_plan_digest": "sha256:71730bf2a5c22751ee534af7972c370007a203e7872df5a16bce907eaf3f8e72",
+  "installation_plan_digest": "sha256:e5faac1e8d23774bea514864f9597c5f5860c47912053a94c2c672b6215870c8",
   "schema": "oc.bundle/2",
   "tar": "claude-code-architecture.tar.gz",
-  "tar_digest": "sha256:54e536e2e1d58ee3790e63d6185388237f02de5d5c179967da09e946dae6c60f",
+  "tar_digest": "sha256:955ad11ce3efd33895531e6670448a8d4ab2d56b143e7c5821bc6a489b474251",
   "target": "claude-code",
-  "version": "sha256:8c98e10ae665ec91c568aec0bbc2f415e41207dc325e4fbd96e84701a7ddba99"
+  "version": "sha256:511c3d26595486ef48c8aa21a5545944e9112de44d8a87e93285b9e444c65ecd"
 }

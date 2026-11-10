@@ -53,7 +53,7 @@ class NoDesktop(importlib.abc.MetaPathFinder):
             raise AssertionError("ordinary Client imported desktop")
 sys.meta_path.insert(0,NoDesktop())
 for name in ("connection","credential_lifecycle","mcp_registration","mcp_bridge",
-             "omnigent_host","host_registration","managed_units","state.layout"):
+             "host_registration","managed_units","state.layout"):
     importlib.import_module("distribution.client."+name)
 assert importlib.util.find_spec("distribution.client.product_rpc") is None
 assert not any(n=="desktop" or n.startswith("desktop.") for n in sys.modules)

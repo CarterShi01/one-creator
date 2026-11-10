@@ -16,7 +16,7 @@ import zipfile
 from desktop import runtime
 from distribution.client import product_rpc
 from distribution.package.build_product_bridge import build
-from desktop.runtime_tests.test_machine_grid import CenterTransport, ProviderRunner
+from desktop.runtime_tests.test_machine_grid import CenterTransport, MachineRunner
 from desktop.runtime_tests.test_runtime import EffectsDouble, ROOT
 
 
@@ -26,8 +26,8 @@ class ProductBridgeTests(unittest.TestCase):
         self.addCleanup(self.directory.cleanup)
         self.root = Path(self.directory.name)
         self.home = self.root / "wsl-home"
-        self.provider = ProviderRunner(self.home)
-        self.provider.launcher.unlink()
+        self.machine = MachineRunner(self.home)
+        self.machine.launcher.unlink()
         self.network = CenterTransport()
         self.bundle = self.root / "bundle"
         resource = self.bundle / "distribution" / "cli"
@@ -40,7 +40,7 @@ class ProductBridgeTests(unittest.TestCase):
         (self.bridge_root / "bridge_main.py").write_text("owned MCP entry; subprocess simulated")
         self.client = product_rpc.ProductEffects(
             bridge_root=self.bridge_root, client_root=self.home / ".oc" / "client",
-            run=self.provider, http=self.network.request,
+            run=self.machine, http=self.network.request,
         )
         self.stack = contextlib.ExitStack()
         self.addCleanup(self.stack.close)
@@ -69,7 +69,7 @@ class ProductBridgeTests(unittest.TestCase):
         with mock.patch.object(runtime.sys, "platform", "win32"), mock.patch.object(runtime.sys, "_MEIPASS", str(self.bundle), create=True), mock.patch.object(Path, "home", return_value=self.home), mock.patch("shutil.which", side_effect=lambda name: str(self.root / name)):
             return runtime.dispatch({"action": action, "input": inputs, "stateRoot": str(self.state)}, self.effects)
 
-    def test_fresh_windows_join_resume_register_execute_stop_and_revoke(self):
+    def test_fresh_windows_join_resume_register_and_revoke(self):
         pending = self.call("join", confirmed=True, endpoint="https://brain.example")
         self.assertTrue(pending["ok"], pending)
         self.assertEqual(pending["result"]["phase"], "authorization-required")
@@ -83,22 +83,15 @@ class ProductBridgeTests(unittest.TestCase):
         self.assertTrue(registered["ok"], registered)
         self.assertEqual(registered["result"]["registration"]["transport"]["command"], "wsl.exe")
         self.assertEqual(registered["result"]["phase"], "ready")
-        self.assertFalse(self.provider.launcher.exists())
+        self.assertFalse(self.machine.launcher.exists())
+        self.assertTrue(registered["result"]["machineRef"].startswith("machine://"))
+        self.assertNotIn("providerUrl", registered["result"])
         targets = {registered["result"]["target"]}
         for target in ("codex", "mcp"):
             added = self.call("connect-agent", agent=target)
             self.assertTrue(added["ok"], added)
             targets.add(added["result"]["target"])
         self.assertEqual(targets, {"claude-code", "codex", "mcp"})
-        runtime._write_json(self.client.client_root / "components" / "omnigent-host" / "config.json",
-                            {"schema": "oc.omnigent-host-config/1", "server_url": "https://execution.example"})
-        for _ in range(2):
-            enabled = self.call("enable-execution", confirmed=True)
-            self.assertTrue(enabled["ok"], enabled)
-            self.assertTrue(enabled["result"]["execution"]["owned"])
-        self.assertEqual(self.provider.connect_count, 1)
-        self.assertTrue(self.call("disable-execution")["ok"])
-        self.assertEqual(self.provider.stop_count, 1)
         self.assertTrue(self.call("disconnect", confirmed=True)["ok"])
         self.assertEqual(self.call("status")["result"]["phase"], "unconfigured")
         self.assertEqual(self.network.exchange_count, 1)
@@ -112,7 +105,7 @@ class ProductBridgeTests(unittest.TestCase):
     def test_fresh_posix_register_installs_owned_packaged_mcp_launcher(self):
         native_home = self.root / "native-home"
         effects = runtime.Effects(client_root=native_home / ".oc" / "client",
-                                  http=self.network.request, run=self.provider)
+                                  http=self.network.request, run=self.machine)
         state = self.root / "posix-product"
         with contextlib.ExitStack() as stack:
             stack.enter_context(mock.patch.object(runtime.sys, "platform", "linux"))
@@ -154,33 +147,15 @@ class ProductBridgeTests(unittest.TestCase):
     def test_structured_bridge_rejects_unknown_fields_and_hides_failures(self):
         for request in (
             {"action": "check", "input": {"endpoint": "https://brain.example", "command": "secret"}},
+            {"action": "metadata", "input": {"endpoint": "https://brain.example", "providerUrl": "secret"}},
             {"action": "set-execution", "input": {"endpoint": "https://brain.example", "enabled": "yes"}},
+            {"action": "execution-status", "input": {"providerUrl": "https://secret.example"}},
         ):
             output = io.StringIO()
             code = product_rpc.main([], effects=self.client, stdin=io.BytesIO(json.dumps(request).encode()), stdout=output)
             self.assertEqual(code, 1)
             self.assertFalse(json.loads(output.getvalue())["ok"])
             self.assertNotIn("secret", output.getvalue())
-
-    def test_failed_host_link_retains_attested_activation_for_scoped_stop(self):
-        self.assertTrue(self.call("join", confirmed=True, endpoint="https://brain.example")["ok"])
-        self.assertTrue(self.call("connect-agent", agent="mcp", code="ABCD-EFGH-JKLM")["ok"])
-        runtime._write_json(self.client.client_root / "components" / "omnigent-host" / "config.json",
-                            {"schema": "oc.omnigent-host-config/1", "server_url": "https://execution.example"})
-        original = self.client.http
-        def denied_link(endpoint, path, **kwargs):
-            if path == "/v1/hands/host-links":
-                return 403, {}
-            return original(endpoint, path, **kwargs)
-        self.client.http = denied_link
-        result = self.call("enable-execution", confirmed=True)
-        self.assertFalse(result["ok"])
-        self.assertEqual(result["error"]["code"], "provider_authorization_required")
-        saved = json.loads((self.state / "state.json").read_bytes())
-        self.assertEqual(saved["executionReceipt"]["hostId"], self.provider.host_id)
-        self.assertTrue(self.provider.online)
-        self.assertTrue(self.call("disable-execution")["ok"])
-        self.assertEqual(self.provider.stop_count, 1)
 
     def test_native_target_entries_preserve_unowned_config_and_other_settings(self):
         from distribution.client.host_registration import register, remove_all

@@ -2,15 +2,8 @@
 # OC 命令行
 #
 # 首次接入这台开发机：
-#   oc enroll --agent claude --managed --confirmed
-#                            Agent 执行：设备授权、MCP、明确同意的 Host
-#
-# 在项目目录启动 Agent：
-#   oc agent pi              新建一个受 OC 管理的 Pi Session
-#   oc agent codex           新建一个受 OC 管理的 Codex Session
-#   oc agent claude          新建一个受 OC 管理的 Claude Session
-#   oc agent pi --resume     继续已有的 Pi Session
-#   oc agent codex resume    继续已有的 Codex Session（兼容 codex resume 习惯）
+#   oc enroll --agent claude
+#                            Agent 执行：设备授权、MCP 接入
 #
 # 日常维护：
 #   oc sync                  更新本机 OC 组件
@@ -107,9 +100,8 @@ _local_apply() {
 }
 
 _codex_home() {
-  # Omnigent gives a running Codex session an isolated CODEX_HOME. Sync and
-  # leave manage the user's durable Codex installation, never that transient
-  # session clone. OC_CODEX_HOME is the explicit test/custom-install override.
+  # Sync and leave manage the user's durable Codex installation.
+  # OC_CODEX_HOME is the explicit test/custom-install override.
   printf '%s\n' "${OC_CODEX_HOME:-$HOME/.codex}"
 }
 
@@ -571,63 +563,6 @@ _client_component_install() {
   chmod 600 "$HOME/.oc/client/app-base-url"
 }
 
-_omnigent_runtime_component_install() {
-  local base tmp root state
-  base="$(_oc_app_base)"; tmp="$(mktemp -d)"; trap 'rm -rf "${tmp:-}"' RETURN
-  root="${OC_OMNIGENT_RUNTIME_ROOT:-$HOME/.oc/client/components/omnigent-runtime}"
-  state="${OC_OMNIGENT_RUNTIME_STATE:-$HOME/.oc/client/installations/omnigent-runtime/user.json}"
-  curl -fsSL ${OC_TOKEN:+-H "Authorization: Bearer $OC_TOKEN"} \
-    "$base/bundle/omnigent-runtime/manifest" -o "$tmp/omnigent-runtime.manifest.json"
-  if python3 - "$tmp/omnigent-runtime.manifest.json" "$state" "$root" <<'PY'
-import hashlib
-import json
-import sys
-from pathlib import Path
-
-try:
-    manifest = json.loads(Path(sys.argv[1]).read_text(encoding="utf-8"))
-    state = json.loads(Path(sys.argv[2]).read_text(encoding="utf-8"))
-    root = Path(sys.argv[3]).resolve(strict=True)
-    if (
-        manifest.get("component") != "omnigent-runtime"
-        or state.get("schema") != "oc.installed-state/1"
-        or state.get("target") != "omnigent-runtime"
-        or state.get("release_digest") != manifest.get("version")
-    ):
-        raise ValueError("release changed")
-    rows = state.get("owned_files")
-    if not isinstance(rows, list) or not rows:
-        raise ValueError("owned files missing")
-    for row in rows:
-        relative = Path(row["path"])
-        if relative.is_absolute() or ".." in relative.parts:
-            raise ValueError("unsafe owned path")
-        candidate = root / relative
-        if candidate.is_symlink() or not candidate.is_file():
-            raise ValueError("owned file missing")
-        if "sha256:" + hashlib.sha256(candidate.read_bytes()).hexdigest() != row["digest"]:
-            raise ValueError("owned file changed")
-except (OSError, KeyError, TypeError, ValueError, json.JSONDecodeError):
-    raise SystemExit(1)
-PY
-  then
-    echo "✓ Omnigent runtime 已是当前锁定版本"
-    return 0
-  fi
-  echo "· 下载锁定 Omnigent runtime（约 5.4 MiB；首次安装一次）" >&2
-  if [ -t 2 ]; then
-    curl -fL --progress-bar ${OC_TOKEN:+-H "Authorization: Bearer $OC_TOKEN"} \
-      "$base/bundle/omnigent-runtime" -o "$tmp/omnigent-runtime.tar.gz"
-  else
-    curl -fsSL ${OC_TOKEN:+-H "Authorization: Bearer $OC_TOKEN"} \
-      "$base/bundle/omnigent-runtime" -o "$tmp/omnigent-runtime.tar.gz"
-  fi
-  _unpack_verified "$tmp/omnigent-runtime.tar.gz" \
-    "$tmp/omnigent-runtime.manifest.json" "$tmp/unpack"
-  python3 "$tmp/unpack/apply.py" --root "$root" --state "$state" \
-    --config "$root/release.json"
-}
-
 _cli_self_update() { # client-device token
   local token="$1" base target directory tmp bytes
   base="$(_oc_app_base)"
@@ -717,8 +652,8 @@ os.chmod(target,0o600);os.replace(target,pending)
 PY
 }
 
-_device_enroll() { # base agent machine_ref machine_label project_hint runtime_url response_path
-  local base="$1" agent="$2" machine_ref="$3" machine_label="$4" project_hint="$5" runtime_url="$6" output="$7"
+_device_enroll() { # base agent machine_ref machine_label project_hint response_path
+  local base="$1" agent="$2" machine_ref="$3" machine_label="$4" project_hint="$5" output="$6"
   local tmp user_code verification expires verifier challenge authorization_code pending device_agent="$agent"
   # Copilot uses the existing generic-MCP device grant, not a new server-side
   # credential kind. Its selected runtime adapter remains Copilot.
@@ -740,14 +675,14 @@ _device_enroll() { # base agent machine_ref machine_label project_hint runtime_u
   pending="$HOME/.oc/client/pending-link.json"
   OC_PENDING_AGENT="$agent" OC_PENDING_MACHINE_REF="$machine_ref" \
   OC_PENDING_MACHINE_LABEL="$machine_label" OC_PENDING_PROJECT_HINT="$project_hint" \
-  OC_PENDING_RUNTIME_URL="$runtime_url" OC_PENDING_USER_CODE="$user_code" \
+  OC_PENDING_USER_CODE="$user_code" \
   OC_PENDING_VERIFICATION="$verification" OC_PENDING_VERIFIER="$verifier" \
   OC_PENDING_EXPIRES="${expires:-600}" python3 - "$pending" <<'PY'
 import json,os,pathlib,sys,time
 p=pathlib.Path(sys.argv[1])
 value={"schema":"oc.pending-link/1","agent":os.environ["OC_PENDING_AGENT"],
 "machine_ref":os.environ["OC_PENDING_MACHINE_REF"],"machine_label":os.environ["OC_PENDING_MACHINE_LABEL"],
-"project_hint":os.environ["OC_PENDING_PROJECT_HINT"] or None,"runtime_url":os.environ["OC_PENDING_RUNTIME_URL"] or None,
+"project_hint":os.environ["OC_PENDING_PROJECT_HINT"] or None,
 "user_code":os.environ["OC_PENDING_USER_CODE"],"verification_uri":os.environ["OC_PENDING_VERIFICATION"],
 "code_verifier":os.environ["OC_PENDING_VERIFIER"],"expires_at":int(time.time())+int(os.environ["OC_PENDING_EXPIRES"])}
 t=p.with_name("."+p.name+".tmp");t.write_text(json.dumps(value,indent=2,sort_keys=True)+"\n");os.chmod(t,0o600);os.replace(t,p)
@@ -782,17 +717,16 @@ _bootstrap_hands() { # selected agent; blank means legacy detect-all behavior
 
 cmd_bootstrap() {
   local base account_token response tmp hand engine label hand_token targets="" machine_slug principal_id client_token client_label
-  local selected_agent="" runtime_url="" defer_hand_adapter=0 machine_ref machine_label project_hint device_flow=1
-  local connect_url saved_runtime runtime_config preserve_existing=0 reuse_enrollment=0
+  local selected_agent="" defer_hand_adapter=0 machine_ref machine_label project_hint device_flow=1
+  local reuse_enrollment=0
   local authorization_code="" code_verifier="" pending_link="$HOME/.oc/client/pending-link.json" status
   while [ $# -gt 0 ]; do case "$1" in
     --agent) selected_agent="${2:?--agent 需要 pi|codex|claude|mcp}"; shift 2 ;;
-    --runtime) runtime_url="${2:?--runtime 需要 URL}"; shift 2 ;;
     --defer-hand-adapter) defer_hand_adapter=1; shift ;;
     --reuse-enrollment) reuse_enrollment=1; shift ;;
     --code) authorization_code="${2:?--code 需要一次性验证码}"; shift 2 ;;
     -h|--help)
-      echo "用法：oc bootstrap [--agent pi|codex|claude|mcp] [--runtime URL]"
+      echo "用法：oc bootstrap [--agent pi|codex|claude|mcp]"
       echo "默认在浏览器使用一个 OC 账号授权；密码不会进入 Agent 对话。"
       return 0 ;;
     *) echo "✗ 未知 bootstrap 参数：$1" >&2; return 64 ;;
@@ -832,7 +766,6 @@ PY
     machine_label="$(_json_value machine_label < "$pending_link")"
     project_hint="$(_json_value project_hint < "$pending_link")"
     [ -n "$selected_agent" ] || selected_agent="$(_json_value agent < "$pending_link")"
-    [ -n "$runtime_url" ] || runtime_url="$(_json_value runtime_url < "$pending_link")"
   else
     machine_ref="$(_ensure_machine_ref)"
     machine_label="$(hostname 2>/dev/null || printf '%s' "${machine_ref#machine://}")"
@@ -878,7 +811,7 @@ PY
       client_token="$(_json_value client_credential < "$pending_link")"
       client_label="$(_json_value credential_label < "$pending_link")"
     elif _device_enroll "$base" "$selected_agent" "$machine_ref" "$machine_label" \
-      "$project_hint" "$runtime_url" "$tmp/device-enrollment.json"; then
+      "$project_hint" "$tmp/device-enrollment.json"; then
       :
     else
       status=$?
@@ -1014,10 +947,6 @@ PY
   done <<EOF
 $(_bootstrap_hands "$selected_agent")
 EOF
-  # Bootstrap must not disable a Host that the user has already connected.
-  if [ ! -f "$HOME/.oc/client/desired.json" ]; then
-    _desired_component omnigent-host absent
-  fi
   OC_BOOT_TARGETS="$targets" python3 - "$HOME/.oc/client/targets.json" <<'PY'
 import json,os,pathlib,sys
 p=pathlib.Path(sys.argv[1]); old=json.loads(p.read_text()) if p.exists() else []
@@ -1059,27 +988,6 @@ for line in pathlib.Path(sys.argv[1]).read_text().splitlines():
 path.write_text(json.dumps({"schema":"oc.client-credentials/1",
     "credentials":rows},indent=2,sort_keys=True)+"\n");os.chmod(path,0o600)
 PY
-  if [ -n "$runtime_url" ]; then
-    connect_url="$runtime_url"
-    runtime_config="${OC_OMNIGENT_HOST_CONFIG:-$HOME/.oc/client/components/omnigent-host/config.json}"
-    if [ -f "$runtime_config" ]; then
-      saved_runtime="$(_json_value server_url < "$runtime_config")"
-      if [ -n "$saved_runtime" ]; then
-        preserve_existing=1
-        connect_url="$saved_runtime"
-        echo "· 检测到本机已有 OC 运行连接；沿用现有地址，不切换或重启现场。"
-      fi
-    fi
-    echo "· 使用同一个 OC 身份完成运行连接；首次接入可能自动经过一次 SSO 页面。"
-    # Device identity is not an automation-placement declaration.  A
-    # RuntimeHostLink is created later only when the user explicitly selects a
-    # declared OC Machine with `oc connect --machine machine://...`.
-    if [ "$preserve_existing" = 1 ]; then
-      cmd_connect --server "$connect_url" --preserve-existing || return 1
-    else
-      cmd_connect --server "$connect_url" || return 1
-    fi
-  fi
   echo "✅ 当前机器已接入 OC。"
   if [ -n "$project_hint" ]; then
     echo "· 检测到项目建议：$project_hint（接入不依赖 Project，尚未自动绑定）。"
@@ -1093,9 +1001,9 @@ p=pathlib.Path(sys.argv[1]);value={"schema":"oc.client-agent/1","name":os.enviro
 t=p.with_name("."+p.name+".tmp");t.write_text(json.dumps(value,indent=2,sort_keys=True)+"\n")
 os.chmod(t,0o600);os.replace(t,p)
 PY
-    echo "· 当前裸 $selected_agent 对话不会被扫描或接管。请结束后在同一目录运行：oc agent $selected_agent"
+    echo "· 下一步：按 /api/setup 的 dispatch 段设置唤醒方式，并在 $selected_agent 里调用 work/claim/register-agent。"
   else
-    echo "· 当前裸对话不会被扫描或接管。请结束后在同一目录运行 oc agent <name>。"
+    echo "· 下一步：按 /api/setup 的 dispatch 段设置唤醒方式，并调用 work/claim/register-agent。"
   fi
   [ "$device_flow" != 1 ] || rm -f "$pending_link"
 }
@@ -1106,20 +1014,20 @@ cmd_join() {
 }
 
 cmd_enroll() {
-  local agent="" managed=0 confirmed=0 mcp_only=0 code="" defer=0 external_verified=0 root="" status=0
+  local agent="" code="" defer=0 external_verified=0 root="" status=0
   while [ $# -gt 0 ]; do case "$1" in
     --agent) agent="${2:?--agent needs a name}"; shift 2 ;;
-    --managed) managed=1; shift ;;
-    --mcp-only) mcp_only=1; shift ;;
-    --confirmed) confirmed=1; shift ;;
+    --mcp-only) shift ;;
+    --managed|--confirmed)
+      echo '{"schema":"oc.agent-enrollment/1","status":"error","stage":"input","error":{"code":"managed-enrollment-retired"}}'
+      return 64 ;;
     --code) code="${2:?--code needs the browser code}"; shift 2 ;;
     --defer-hand-adapter) defer=1; shift ;;
     --external-adapter-verified) external_verified=1; shift ;;
     -h|--help)
-      echo "oc enroll --agent claude|codex|pi|copilot|mcp --managed --confirmed"
-      echo "oc enroll --agent NAME --mcp-only"
+      echo "oc enroll --agent claude|codex|pi|copilot|mcp"
       echo "Browser continuation/retry: repeat the same command with --code CODE."
-      echo "Only oc agent NAME launches new managed sessions; original CLI/IDE capture is unsupported."
+      echo "After enrolling, follow the dispatch section of /api/setup so OC can hand this Agent work."
       return 0 ;;
     *) echo "Unknown enrollment argument: $1" >&2; return 64 ;;
   esac; done
@@ -1129,10 +1037,6 @@ cmd_enroll() {
     claude|codex|pi|copilot|mcp) ;;
     *) echo '{"schema":"oc.agent-enrollment/1","status":"error","stage":"input","error":{"code":"unsupported-agent"}}'; return 64 ;;
   esac
-  if [ "$((managed + mcp_only))" != 1 ] || { [ "$managed" = 1 ] && [ "$confirmed" != 1 ]; }; then
-    echo '{"schema":"oc.agent-enrollment/1","status":"error","stage":"consent","error":{"code":"explicit-enrollment-scope-and-consent-required"}}'
-    return 64
-  fi
   if ! python3 -c 'import sys; raise SystemExit(0 if sys.version_info >= (3, 12) else 1)'; then
     echo '{"schema":"oc.agent-enrollment/1","status":"error","stage":"prerequisites","error":{"code":"python-3.12-required"}}'
     return 64
@@ -1142,22 +1046,20 @@ cmd_enroll() {
     return 64
   }
   local -a arguments=(--agent "$agent") bootstrap=(--reuse-enrollment --agent "$agent")
-  [ "$managed" != 1 ] || arguments+=(--managed --confirmed)
-  [ "$mcp_only" != 1 ] || arguments+=(--mcp-only)
   [ "$defer" != 1 ] || { arguments+=(--defer-hand-adapter); bootstrap+=(--defer-hand-adapter); }
   [ "$external_verified" != 1 ] || arguments+=(--external-adapter-verified)
   [ -z "$code" ] || { arguments+=(--code "$code"); bootstrap+=(--code "$code"); }
-  root="$(_omnigent_client_root || true)"
+  root="$(_client_root || true)"
   if [ -z "$root" ] || [ ! -f "$root/distribution/client/enrollment.py" ]; then
     echo '{"schema":"oc.agent-enrollment/1","event":"stage","stage":"bootstrap"}'
-    # The initial browser grant installs the same Client substrate that hosts
-    # the orchestrator. No runtime URL/permission is smuggled into bootstrap.
+    # The initial browser grant installs the Client substrate used by
+    # enrollment. No permission beyond the Client grant is requested.
     (unset OC_ACCOUNT_TOKEN OC_TOKEN; cmd_bootstrap "${bootstrap[@]}") || status=$?
     if [ "$status" != 0 ]; then
-      OC_ENROLL_AGENT="$agent" OC_ENROLL_MANAGED="$managed" OC_ENROLL_STATUS="$status" python3 - <<'PY'
+      OC_ENROLL_AGENT="$agent" OC_ENROLL_STATUS="$status" python3 - <<'PY'
 import json,os,pathlib
 waiting=os.environ["OC_ENROLL_STATUS"]=="75"
-retry="oc enroll --agent "+os.environ["OC_ENROLL_AGENT"]+(" --managed --confirmed" if os.environ["OC_ENROLL_MANAGED"]=="1" else " --mcp-only")
+retry="oc enroll --agent "+os.environ["OC_ENROLL_AGENT"]
 v={"schema":"oc.agent-enrollment/1","status":"waiting-approval" if waiting else "error",
    "stage":"bootstrap","error":{"code":"browser-approval-required" if waiting else "bootstrap-failed"},
    "retry_command":retry,"retryable":True}
@@ -1170,7 +1072,7 @@ print(json.dumps(v))
 PY
       return "$status"
     fi
-    root="$(_omnigent_client_root)" || return 1
+    root="$(_client_root)" || return 1
   fi
   PYTHONPATH="$root${PYTHONPATH:+:$PYTHONPATH}" \
     python3 -m distribution.client.enrollment --cli "$0" "${arguments[@]}"
@@ -1231,79 +1133,6 @@ _hand_adapter_mode() {
   case "$value" in native|external) printf '%s\n' "$value" ;; *) printf 'native\n' ;; esac
 }
 
-_machine_ref() { # this Machine as device authorization recorded it
-  local recorded="$HOME/.oc/client/machine-ref"
-  if [ -s "$recorded" ]; then
-    head -n 1 "$recorded"
-  else
-    echo "<本机 Machine>"
-  fi
-}
-
-_resident_preflight() { # blocking prerequisites for enabling resident execution
-  local candidate version major best=0 best_version="" best_dir="" harness found="" deferred=""
-  # The Host persists the selected PATH into its service, so the highest
-  # installed Node is reported, not only the one this shell happens to use.
-  for candidate in "$(command -v node 2>/dev/null)" "$HOME"/.nvm/versions/node/*/bin/node; do
-    [ -x "$candidate" ] || continue
-    version="$("$candidate" --version 2>/dev/null)" || continue
-    major="${version#v}"; major="${major%%.*}"
-    case "$major" in ""|*[!0-9]*) continue ;; esac
-    [ "$major" -gt "$best" ] && { best="$major"; best_version="$version"; best_dir="$(dirname "$candidate")"; }
-  done
-  if [ "$best" -ge 22 ]; then
-    echo "    ✓ Node $best_version"
-  elif [ -n "$best_version" ]; then
-    echo "    ✗ Node 需要 22+,本机最高 $best_version"
-  else
-    echo "    ✗ Node 需要 22+,未检测到 node"
-  fi
-  # An Agent installed under the selected Node is reachable once that Node
-  # leads PATH, which is the PATH the Host records. Reporting only what this
-  # shell can see would call an installed Agent missing.
-  for harness in $(_agent_catalog binaries 2>/dev/null); do
-    if command -v "$harness" >/dev/null 2>&1; then
-      found="$found $harness"
-    elif [ -n "$best_dir" ] && [ -x "$best_dir/$harness" ]; then
-      found="$found $harness"; deferred="$deferred $harness"
-    fi
-  done
-  if [ -n "$found" ]; then
-    echo "    ✓ 本机 Agent:$found(需各自已完成厂商登录)"
-    [ -n "$deferred" ] && echo "      $deferred 只在 $best_dir 下,启用时随 Node 一起进入服务 PATH"
-  else
-    echo "    ✗ 本机没有 claude / codex / pi;启用后没有 Agent 可用"
-  fi
-  # The Host runs as a user service, so it stops with the last login session
-  # unless lingering is on. A machine meant to stay available must enable it.
-  if command -v loginctl >/dev/null 2>&1; then
-    case "$(loginctl show-user "$(id -un)" --property=Linger 2>/dev/null)" in
-      *=yes) echo "    ✓ 用户级服务常驻(linger 已开)" ;;
-      *=no) echo "    ✗ 用户级服务不会常驻,退出登录即停:loginctl enable-linger $(id -un)" ;;
-      *) echo "    ⚠ 无法读取 linger 状态;确认登出后用户级服务仍在运行" ;;
-    esac
-  fi
-}
-
-_desired_component() { # component [present|absent]; prints current when state omitted
-  local component="$1" desired="$HOME/.oc/client/desired.json" state="${2:-}"
-  python3 - "$desired" "$component" "$state" <<'PY'
-import json,os,pathlib,sys
-p=pathlib.Path(sys.argv[1]);component,state=sys.argv[2:];d={}
-try:d=json.loads(p.read_text())
-except (OSError,ValueError):pass
-d.setdefault("schema","oc.client-desired-state/1");components=d.setdefault("components",{})
-if state:
-    components[component]=state;p.parent.mkdir(parents=True,exist_ok=True)
-    t=p.with_name("."+p.name+".tmp");t.write_text(json.dumps(d,indent=2,sort_keys=True)+"\n");os.chmod(t,0o600);os.replace(t,p)
-else:
-    # During the canary, an existing Client must not download the alpha
-    # runtime plane merely because it runs sync.
-    default="absent" if component=="omnigent-host" else "present"
-    print(components.get(component,default))
-PY
-}
-
 cmd_sync() {
   local repo target hand token found=0 adapter_mode
   repo="$(_find_repo || true)"
@@ -1334,9 +1163,6 @@ $(_desired_targets)
 EOF
   [ "$found" = 1 ] || echo "· 当前 Agent 不需要本机 MCP adapter；Client 已更新。"
 
-  if [ "$(_desired_component omnigent-host)" = present ]; then
-    cmd_omnigent install
-  fi
 }
 
 cmd_doctor() {
@@ -1432,65 +1258,6 @@ cmd_doctor() {
   done <<EOF
 $(_desired_targets)
 EOF
-  local component=omnigent-host desired_state component_state component_activation runtime_status runtime_state
-  desired_state="$(_desired_component "$component")"
-  component_state="$HOME/.oc/client/installations/$component/user.json"
-  # An OC receipt is the only evidence that OC owns this install, so it decides
-  # the reading before the desired state does. A Host whose enablement failed
-  # part way through still has a receipt, and reporting it as an unmanaged
-  # install would hide the very state that needs finishing.
-  if [ ! -f "$component_state" ]; then
-    if [ "$desired_state" != absent ]; then
-      echo "  component $component:✗ desired present, ledger missing"
-    elif [ -x "$HOME/.local/bin/omnigent" ] || [ -x "$HOME/.local/bin/omni" ]; then
-      echo "  component $component:✓ 外部安装已保留(OC 不覆盖其文件)"
-    else
-      # Absent is a valid state, not a fault; name what it costs and how to
-      # change it, and surface the prerequisites before an install starts.
-      echo "  component $component:absent (explicit) — 本机尚未启用常驻执行"
-      _resident_preflight
-      echo "    启用:oc connect --server <运行地址> --machine $(_machine_ref)"
-    fi
-  else
-    component_activation="$(_json_value activation < "$component_state")"
-    if [ "$component_activation" = enabled ]; then
-      runtime_status="$(_omnigent_call status --json 2>/dev/null || true)"
-      # Three outcomes, not two. A daemon that is up and listening while the
-      # server's view of it cannot be read is neither healthy nor stopped, and
-      # telling someone to re-login or restart in that case is wrong advice.
-      runtime_state="$(printf '%s' "$runtime_status" | python3 -c '
-import json,sys
-try: rows=json.load(sys.stdin).get("daemons",[])
-except Exception: rows=[]
-up=[row for row in rows if row.get("process")=="online"]
-if any(row.get("host_status")=="online" and not row.get("error") for row in up): print("online")
-elif up: print("degraded:"+str(up[0].get("error") or up[0].get("host_status") or "unknown"))
-else: print("stopped")
-' 2>/dev/null)"
-      case "$runtime_state" in
-        online)
-          echo "  component $component:✓ present · activated · online" ;;
-        degraded:*)
-          echo "  component $component:⚠ present · activated · 守护进程在运行,但服务端状态读不到(${runtime_state#degraded:})"
-          echo "    多在服务端或网络侧;本机不需要重新登录或重启" ;;
-        *)
-          # A Host that was enabled and is now gone is usually an expired
-          # runtime login, which starting it again does not fix. Name both.
-          echo "  component $component:✗ present · activated · 守护进程未在运行"
-          echo "    运行登录可能已过期:oc omnigent login --server <运行地址>,再 oc omnigent start" ;;
-      esac
-    else
-      echo "  component $component:⚠ present · activation disabled（远程启动 Agent 前运行 oc omnigent start）"
-    fi
-    # Enablement can succeed locally and still leave the OC Machine link
-    # unfinished. Nothing else reports that, so the Host looks enabled while
-    # OC cannot place work on this machine.
-    case "$(_json_value link_state < "$component_state")" in
-      linked) echo "    OC Machine 关联:✓ $(_json_value machine_ref < "$component_state")" ;;
-      failed) echo "    OC Machine 关联:✗ 未完成($(_json_value link_error_type < "$component_state"));OC 仍无法把工作放到本机,重试:oc omnigent pair --machine $(_machine_ref)" ;;
-      *) echo "    OC Machine 关联:尚未记录;如需本机承载自动执行,运行 oc omnigent pair --machine $(_machine_ref)" ;;
-    esac
-  fi
   [ ! -e "$HOME/.oc/client/credentials/access-token" ] \
     || echo "  legacy credential:⚠ access-token awaits online repair migration"
   [ ! -e "$HOME/.oc/client/credentials/account-session" ] \
@@ -1538,7 +1305,7 @@ cmd_leave() {
     [ -z "${hand:-}" ] && [ -z "$proj" ] || {
       echo "✗ --all 不能与 --hand/--project 同用" >&2; return 64; }
     if [ "$yes" = 0 ]; then
-      echo "dry-run: remove all desired Hand adapters and OC runtime components"
+      echo "dry-run: remove all desired Hand adapters and OC Client components"
       echo "targets:"; _desired_targets | sed 's/^/  - /'
       echo "recovery state (adoption checkpoints/outbox/receipts) will be retained"
       return 0
@@ -1551,9 +1318,6 @@ cmd_leave() {
     done <<EOF
 $(_desired_targets)
 EOF
-    if [ -f "${OC_OMNIGENT_INSTALL_STATE:-$HOME/.oc/client/installations/omnigent-host/user.json}" ]; then
-      cmd_omnigent leave --force || failed=1
-    fi
     # Sweep the current index under one lock: a Hand may have been registered
     # after the targets snapshot above. Keep the Client if recovery is pending.
     if [ "$failed" = 0 ]; then
@@ -1651,202 +1415,16 @@ cmd_mcp() {
   PYTHONPATH="$root${PYTHONPATH:+:$PYTHONPATH}" exec python3 -m "distribution.client.$module" "$@"
 }
 
-_omnigent_client_root() {
+_client_root() {
   local repo root="${OC_CLIENT_LIB_ROOT:-$HOME/.oc/client/lib}"
   repo="$(_find_repo || true)"
-  if [ -n "$repo" ] && [ -f "$repo/distribution/client/omnigent_host.py" ]; then
+  if [ -n "$repo" ] && [ -f "$repo/distribution/client/enrollment.py" ]; then
     printf '%s\n' "$repo"
-  elif [ -f "$root/distribution/client/omnigent_host.py" ]; then
+  elif [ -f "$root/distribution/client/enrollment.py" ]; then
     printf '%s\n' "$root"
   else
     return 1
   fi
-}
-
-_omnigent_call() {
-  local command="${1:-}" root repo="" source="" wheel="" token="" runtime_root=""
-  local -a runtime_wheels=()
-  [ -n "$command" ] || { echo "✗ 缺 Omnigent Host 动词" >&2; return 64; }
-  shift
-  root="$(_omnigent_client_root)" || {
-    echo "✗ OC Agent 运行组件尚未就绪；先运行 oc sync" >&2; return 1; }
-  if [ "$command" = install ] || [ "$command" = repair ] || [ "$command" = connect ]; then
-    repo="$(_find_repo || true)"
-    if [ -n "$repo" ] && [ -f "$repo/ops/source_manager.py" ]; then
-      python3 "$repo/hands/providers/omnigent/verify_source.py" || return 1
-      source="$(python3 "$repo/ops/source_manager.py" path --environment core --id omnigent)" \
-        || return 1
-    else
-      token="$(_client_credential client-device)" || {
-        echo "✗ Client device credential 缺失；无法取得锁定 Omnigent runtime" >&2; return 1; }
-      OC_TOKEN="$token" _omnigent_runtime_component_install || return 1
-      runtime_root="${OC_OMNIGENT_RUNTIME_ROOT:-$HOME/.oc/client/components/omnigent-runtime}"
-      runtime_wheels=("$runtime_root"/omnigent-*.whl)
-      [ "${#runtime_wheels[@]}" -eq 1 ] && [ -f "${runtime_wheels[0]}" ] || {
-        echo "✗ Omnigent runtime release 必须精确包含一个 wheel" >&2; return 1; }
-      wheel="${runtime_wheels[0]}"
-    fi
-  fi
-  local -a adapter_args=(
-    --state "${OC_OMNIGENT_INSTALL_STATE:-$HOME/.oc/client/installations/omnigent-host/user.json}"
-    --config "${OC_OMNIGENT_HOST_CONFIG:-$HOME/.oc/client/components/omnigent-host/config.json}"
-    --client-root "${OC_CLIENT_HOME:-$HOME/.oc/client}"
-  )
-  [ -z "$source" ] || adapter_args+=(--source "$source")
-  [ -z "$wheel" ] || adapter_args+=(--wheel "$wheel")
-  adapter_args+=("$command" "$@")
-  PATH="$HOME/.local/bin${PATH:+:$PATH}" \
-  PYTHONPATH="$root${PYTHONPATH:+:$PYTHONPATH}" \
-    python3 -m distribution.client.omnigent_host "${adapter_args[@]}"
-}
-
-cmd_omnigent() {
-  case "${1:-}" in
-    connect)
-      shift
-      cmd_connect "$@"
-      ;;
-    install)
-      shift
-      _omnigent_call install "$@" || return
-      _desired_component omnigent-host present
-      echo "✅ Omnigent Host 已按锁定版本安装，默认未启动；下一步 oc omnigent login --server <url>。"
-      ;;
-    leave|uninstall)
-      shift
-      _omnigent_call leave "$@" || return
-      _desired_component omnigent-host absent
-      echo "✅ OC 管理的 Omnigent Host 已摘除；Omnigent 登录和 provider 数据按边界保留。"
-      ;;
-    login|pair|start|stop|restart|status|logs|repair|configure-agent-mcp|remove-agent-mcp)
-      local action="$1"; shift
-      _omnigent_call "$action" "$@"
-      ;;
-    ""|-h|--help)
-      echo "用法:oc omnigent connect|install|login|pair|start|stop|restart|status|logs|repair|configure-agent-mcp|leave ..."
-      echo "  connect --server URL     安装（若缺失）、登录、启动并检查；无需 Project / Task"
-      echo "    [--machine machine://REF] 可选：登记到已有 OC Machine，供后续自动化使用"
-      echo "  login --server URL       登录 Omnigent Server(认证归 Omnigent 管理)"
-      echo "  pair/start [--server URL] [--machine machine://REF] 启动 Host；显式登记 OC Machine"
-      echo "  status [--json] [--sessions] 读取脱敏 Host 状态；会话 id/状态需显式开启"
-      echo "  configure-agent-mcp      把 OC MCP 端点与可撤销 mcp Hand 凭据装进 Host 私有环境"
-      echo "                           (先跑 oc mcp register；凭据只从本机读，不接受环境变量)"
-      echo "  remove-agent-mcp [--no-restart] 只撤掉 OC 自己写的环境文件与 drop-in"
-      ;;
-    *) echo "未知 Omnigent Host 动词:$1" >&2; return 64 ;;
-  esac
-}
-
-cmd_connect() {
-  local status=0
-  _omnigent_call connect "$@" || status=$?
-  # Only installations with an OC receipt participate in OC package sync. The
-  # receipt is written by install, before pairing and linking, so it is read
-  # whatever the outcome: returning early on a late failure used to leave an
-  # installed, service-enabled Host recorded as absent, which then read as an
-  # unmanaged install and hid the step that still needed finishing.
-  if [ -f "${OC_OMNIGENT_INSTALL_STATE:-$HOME/.oc/client/installations/omnigent-host/user.json}" ]; then
-    _desired_component omnigent-host present
-  fi
-  return "$status"
-}
-
-_agent_catalog() {
-  local root
-  root="$(_omnigent_client_root)" || { echo "OC Client missing; run oc sync" >&2; return 1; }
-  PYTHONPATH="$root${PYTHONPATH:+:$PYTHONPATH}" python3 -m distribution.client.agent_catalog "$@"
-}
-
-cmd_agent() {
-  case "${1:-}" in
-    list)
-      _agent_catalog list
-      ;;
-    check|prepare)
-      local action="$1"; shift
-      _omnigent_call agent-runtime "$action" "$@"
-      ;;
-    session)
-      shift
-      _omnigent_call agent-runtime session "$@"
-      ;;
-    ""|-h|--help)
-      echo "用法:oc agent <name> [--background] [Agent 参数]"
-      echo "  oc agent list            列出已配置的 Agent 适配"
-      echo "  oc agent check <name>    检查依赖和 Provider readiness"
-      echo "  oc agent prepare <name>  安装锁定运行环境的可选适配依赖"
-      echo "  oc agent pi             在当前目录新建受管 Pi 现场"
-      echo "  oc agent codex          在当前目录新建受管 Codex 现场"
-      echo "  oc agent claude         在当前目录新建受管 Claude 现场"
-      echo "  oc agent pi --resume    选择并继续已有 Pi 现场"
-      echo "  oc agent codex resume   选择并继续已有 Codex 现场"
-      ;;
-    *)
-      local agent="$1"; shift
-      agent="$(_agent_catalog resolve "$agent")" || return
-      case "${1:-}" in
-        -h|--help)
-          echo "用法:oc agent $agent [Agent 参数]"
-          echo "  在当前目录启动受 OC 管理的 $agent Session，并显示在 Cockpit。"
-          if [ "$agent" = codex ]; then
-            echo "  默认新建 Session；--new 是兼容别名"
-            echo "  resume [SESSION] 与 --resume [SESSION] 也可显式恢复"
-          else
-            echo "  --resume [SESSION]      选择或继续已有 Session"
-          fi
-          echo "  运行地址由 oc connect 管理，无需手动传入。"
-          return 0
-          ;;
-      esac
-      # Codex creates a fresh managed session by default, like the other
-      # harnesses.  Only an explicit `resume` / `--resume` selects Omnigent's
-      # resume path.  `--new` remains a compatibility alias and is stripped
-      # before delegation because fresh launch is already the default.
-      if [ "$agent" = codex ] && [ "${1:-}" = resume ]; then
-        shift
-        set -- --resume "$@"
-      fi
-      local workspace="" resume=0 explicit_new=0 background=0 argument
-      local -a forwarded=()
-      for argument in "$@"; do
-        if [ "$argument" = --background ]; then
-          background=1
-        elif [ "$agent" = codex ] && [ "$argument" = --new ]; then
-          explicit_new=1
-        else
-          forwarded+=("$argument")
-        fi
-      done
-      set -- "${forwarded[@]}"
-      for argument in "$@"; do
-        case "$argument" in --resume|--resume=*|-r) resume=1 ;; esac
-      done
-      if [ "$background" -eq 1 ] && [ "$resume" -eq 1 ]; then
-        echo "Use oc agent session <status|send|stop> <session-ref> for an existing resident session" >&2
-        return 64
-      fi
-      if [ "$agent" = codex ] && [ "$explicit_new" -eq 1 ] && [ "$resume" -eq 1 ]; then
-        echo "✗ --new 与 resume/--resume 不能同时使用" >&2
-        return 64
-      fi
-      if [ "$resume" -eq 0 ]; then
-        local root
-        root="$(_omnigent_client_root)" || {
-          echo "✗ OC Agent 运行组件尚未就绪；先运行 oc sync" >&2; return 1; }
-        workspace="$(PATH="$HOME/.local/bin${PATH:+:$PATH}" \
-          PYTHONPATH="$root${PYTHONPATH:+:$PYTHONPATH}" \
-          python3 -m distribution.client.workspace_observation \
-          --cwd "$(pwd)" --client-root "${OC_CLIENT_HOME:-$HOME/.oc/client}")" || return
-        if [ "$background" -eq 1 ]; then
-          _omnigent_call agent-runtime background "$agent" --workspace "$workspace" "$@"
-        else
-          _omnigent_call launch --workspace "$workspace" "$agent" "$@"
-        fi
-      else
-        _omnigent_call launch "$agent" "$@"
-      fi
-      ;;
-  esac
 }
 
 cmd_workspace() {
@@ -1858,7 +1436,7 @@ cmd_workspace() {
         return 64
       }
       local root
-      root="$(_omnigent_client_root)" || {
+      root="$(_client_root)" || {
         echo "✗ OC Workspace 组件尚未就绪；先运行 oc sync" >&2
         return 1
       }
@@ -1888,28 +1466,13 @@ cmd_help() {
 OC 命令行
 
 首次接入这台开发机：
-  oc enroll --agent claude --managed --confirmed
-  oc enroll --agent codex --mcp-only
-  oc enroll --agent claude --managed --confirmed --code <浏览器验证码>
+  oc enroll --agent claude
+  oc enroll --agent claude --code <浏览器验证码>
                            显示一个 OC 连接链接
   oc join <一次性验证码>   粘贴浏览器验证码，完成安装和连接
 
-在项目目录启动 Agent：
-  oc agent pi              新建一个受 OC 管理的 Pi Session
-  oc agent codex           新建一个受 OC 管理的 Codex Session
-  oc agent claude          新建一个受 OC 管理的 Claude Session
-  oc agent pi --resume     继续已有的 Pi Session
-  oc agent codex resume    继续已有的 Codex Session（也支持 --resume）
-
 登记当前项目目录：
   oc workspace observe     登记 Workspace，不启动 Agent
-
-让这台机器常驻执行（接入之后随时可以执行，不必重新接入）：
-  oc connect --server <运行地址> --machine <本机 Machine>
-                           安装并启动常驻执行，OC 之后可在本机自动执行 Task
-                           前置：Node 22+、本机已登录的 Agent、用户级服务会话
-  oc omnigent status       回读常驻执行状态
-  oc omnigent stop         停止常驻执行，保留登录与安装
 
 日常维护：
   oc sync                  更新本机 OC 组件
@@ -1917,8 +1480,8 @@ OC 命令行
   oc leave                 预览离开 OC 将移除的内容
   oc leave --yes           确认断开并移除 OC 管理的本机组件
 
-启动后的 Session 会出现在 Cockpit；直接运行 pi / codex / claude
-仍然可以使用，但不会被 OC 展示或接管。
+OC 不启动、不托管任何 Agent。接入后，Agent 通过 MCP 的 work/claim 领取任务；
+唤醒方式见 /api/setup 的 dispatch 段。
 EOF
 }
 
@@ -1932,12 +1495,9 @@ case "${1:-}" in
   sync)   shift; cmd_sync "$@" ;;
   doctor) shift; cmd_doctor "$@" ;;
   chat)   shift; cmd_chat "$@" ;;
-  connect) shift; cmd_connect "$@" ;;
-  agent) shift; cmd_agent "$@" ;;
   workspace) shift; cmd_workspace "$@" ;;
-  omnigent) shift; cmd_omnigent "$@" ;;
   mcp) shift; cmd_mcp "$@" ;;
   ""|-h|--help)
     cmd_help ;;
-  *) echo "未知动词:$1(可用:enroll / bootstrap / join / connect / agent / project / evidence / leave / sync / doctor / mcp)" >&2; exit 2 ;;
+  *) echo "未知动词:$1(可用:enroll / bootstrap / join / workspace / project / evidence / leave / sync / doctor / mcp)" >&2; exit 2 ;;
 esac

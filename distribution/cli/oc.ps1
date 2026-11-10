@@ -320,13 +320,13 @@ function Start-OcEnrollment([string[]]$Arguments) {
         "github-copilot" { $agent = "copilot" }
     }
     if ($agent -notin @("claude", "codex", "pi", "copilot", "mcp")) {
-        throw "oc enroll --agent claude|codex|pi|copilot|mcp --managed --confirmed (or --mcp-only)"
+        throw "oc enroll --agent claude|codex|pi|copilot|mcp"
     }
-    $managed = $Arguments -contains "--managed"
-    $mcpOnly = $Arguments -contains "--mcp-only"
-    if ($managed -eq $mcpOnly -or ($managed -and $Arguments -notcontains "--confirmed")) {
-        throw "Enrollment requires an explicit scope; managed Host installation/activation requires --confirmed."
+    if ($Arguments -contains "--managed" -or $Arguments -contains "--confirmed") {
+        throw "Managed enrollment is retired: OC only connects the Agent over MCP."
     }
+    # --mcp-only was the only scope left; older instructions may still pass it.
+    $Arguments = @($Arguments | Where-Object { $_ -ne "--mcp-only" })
     # Validate before touching Windows configuration or installing the Client.
     foreach ($argument in $Arguments) {
         if ($argument -in @("--defer-hand-adapter", "--external-adapter-verified")) {

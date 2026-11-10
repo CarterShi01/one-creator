@@ -69,7 +69,6 @@ def main() -> int:
             "OC_CONTENT_PROVIDER": "local",
             "OC_AUTHORIZATION_ENFORCED": "0",
             "OC_DEVICE_VERIFICATION_URL": "https://oc.enjoyapier.cloud/link",
-            "OC_RUNTIME_PUBLIC_URL": "https://studio.enjoyapier.cloud",
         }
         process = subprocess.Popen(
             [sys.executable, "-m", "oc_app.hosts.service.main"], cwd=ROOT, env=environment,
@@ -112,10 +111,10 @@ def main() -> int:
             assert b"--agent codex" in setup and b"config.toml" in setup
             assert b"--agent mcp" in setup and b"mcp-registration.json" in setup
             assert b"oc.ps1" in setup and b"windows-vscode" not in setup
-            assert b"https://studio.enjoyapier.cloud" in setup
-            # An already admitted Machine must be able to gain resident
-            # execution, and that section must pin the Machine it pairs.
-            assert b'id="resident"' in setup and b"--machine" in setup
+            # After connecting, the guide tells the Agent how to take work;
+            # it never offers managed execution.
+            assert b'id="dispatch"' in setup and b"work/claim/register-agent" in setup
+            assert b"--managed" not in setup and b"oc agent" not in setup
             redirect = _request(base + "/setup-redirect.js").read()
             assert b'"https://oc.enjoyapier.cloud"' in redirect
             assert b'new URL("/setup"' in redirect

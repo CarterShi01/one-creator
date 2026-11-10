@@ -1,11 +1,11 @@
-"""Small repo-less CLI over the same validated execution adapter catalog."""
+"""Small repo-less CLI over the validated Agent kind catalog."""
 import argparse
 import json
 
 from hands.adapters import adapter, adapters, public_catalog
 
-# This product distributes these execution adapters. Other native engines may
-# still exist in historical metadata without becoming product install targets.
+# The Agent kinds this product enrolls. Other kinds may exist in the catalog
+# without becoming product install targets.
 PRODUCT_ADAPTER_IDS = frozenset({"pi", "codex", "claude-code", "copilot"})
 
 
@@ -24,7 +24,7 @@ def main() -> int:
             print("\n".join(dict.fromkeys(row.binary for row in adapters()
                 if row.binary and row.id in PRODUCT_ADAPTER_IDS)))
         else:
-            print(json.dumps({"schema": "oc.agent-adapters/1", "adapters": [row
+            print(json.dumps({"schema": "oc.agent-adapters/2", "adapters": [row
                 for row in public_catalog() if row["hand"] in PRODUCT_ADAPTER_IDS]}))
         return 0
     except ValueError as error:

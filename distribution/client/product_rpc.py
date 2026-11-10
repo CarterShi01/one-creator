@@ -1,4 +1,4 @@
-"""Structured WSL access to existing OC Client and Host lifecycle authorities."""
+"""Structured WSL access to the existing OC Client enrollment and MCP registration authorities."""
 
 from __future__ import annotations
 
@@ -7,13 +7,7 @@ import io
 import json
 import os
 from pathlib import Path
-import shutil
-import subprocess
 import sys
-import tarfile
-import time
-import urllib.request
-import urllib.error
 
 from desktop import runtime as facade
 
@@ -54,154 +48,7 @@ class ProductEffects(facade.Effects):
             )
         return {"agent": agent, "hand": "mcp", "registration": declaration,
                 "registrationState": "host-action-required", "sessionsOwned": False,
-                **self.execution_metadata(endpoint)}
-
-    def _runtime_wheel(self, endpoint):
-        """Use the existing authenticated component/digest/applier contract."""
-        registry = self._registry()
-        token = registry.token("client-device", allow_legacy=False, allow_environment=False)
-        status, manifest = self.http(endpoint, "/bundle/omnigent-runtime/manifest", token=token)
-        if (status != 200 or not isinstance(manifest, dict)
-                or manifest.get("schema") != "oc.component-release/1"
-                or manifest.get("component") != "omnigent-runtime"):
-            facade.fail("runtime_release_unavailable", "OC did not supply the locked execution runtime manifest.")
-        expected = manifest.get("tar_digest")
-        import hashlib
-        import re
-        if not isinstance(expected, str) or not re.fullmatch(r"sha256:[0-9a-f]{64}", expected):
-            facade.fail("runtime_release_invalid", "Execution runtime manifest digest is invalid.")
-        parent = self.client_root / "components" / "omnigent-runtime-acquisition"
-        parent.mkdir(mode=0o700, parents=True, exist_ok=True)
-        package = parent / (expected[7:] + ".tar.gz")
-        if not package.exists():
-            request = urllib.request.Request(endpoint + "/bundle/omnigent-runtime",
-                                             headers={"Authorization": "Bearer " + token})
-            opener = urllib.request.build_opener(urllib.request.ProxyHandler({}), facade._NoRedirect())
-            deadline, content = time.monotonic() + 60, bytearray()
-            try:
-                with opener.open(request, timeout=4) as response:
-                    while True:
-                        if time.monotonic() > deadline:
-                            facade.fail("runtime_release_unavailable", "Execution runtime acquisition timed out before Host activation.")
-                        block = response.read1(65536)
-                        if not block:
-                            break
-                        content.extend(block)
-                        if len(content) > 32 * 1024 * 1024:
-                            facade.fail("runtime_release_invalid", "Execution runtime archive exceeded its size limit.")
-            except (OSError, urllib.error.URLError):
-                facade.fail("runtime_release_unavailable", "The existing authenticated execution component could not be acquired; no Host was activated.")
-            if "sha256:" + hashlib.sha256(content).hexdigest() != expected:
-                facade.fail("runtime_release_invalid", "Execution runtime archive digest did not match its manifest.")
-            facade._private_write(package, bytes(content))
-        if "sha256:" + hashlib.sha256(facade._private_read(package, 32 * 1024 * 1024)).hexdigest() != expected:
-            facade.fail("runtime_release_invalid", "Cached execution runtime archive was modified.")
-        unpacked = parent / expected[7:]
-        if not unpacked.exists():
-            unpacked.mkdir(mode=0o700)
-            with tarfile.open(package) as archive:
-                members = archive.getmembers()
-                if len(members) > 128 or sum(m.size for m in members) > 32 * 1024 * 1024:
-                    facade.fail("runtime_release_invalid", "Execution runtime expansion exceeded its limit.")
-                for member in members:
-                    relative = Path(member.name)
-                    if (relative.is_absolute() or ".." in relative.parts or "\\" in member.name
-                            or not member.isfile()):
-                        facade.fail("runtime_release_invalid", "Execution runtime contains an unsupported archive member.")
-                    target = unpacked / relative
-                    target.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
-                    source = archive.extractfile(member)
-                    if source is None:
-                        facade.fail("runtime_release_invalid", "Execution runtime archive member is unreadable.")
-                    facade._private_write(target, source.read(32 * 1024 * 1024 + 1))
-        from distribution.package.managed_unit_release import APPLIER
-        if (unpacked / "apply.py").read_bytes() != APPLIER.encode():
-            facade.fail("runtime_release_invalid", "Execution runtime applier differs from the existing owned lifecycle.")
-        package_metadata = facade._json(facade._private_read(unpacked / "package.json"))
-        records = package_metadata.get("files") if isinstance(package_metadata, dict) else None
-        if (package_metadata.get("schema") != "oc.component-package/1"
-                or package_metadata.get("component") != "omnigent-runtime"
-                or package_metadata.get("release_digest") != manifest.get("version")
-                or package_metadata.get("config_template") is not None
-                or not isinstance(records, list) or len(records) != 2):
-            facade.fail("runtime_release_invalid", "Execution package metadata did not match the existing component contract.")
-        for row in records:
-            relative = row.get("path") if isinstance(row, dict) else None
-            if (not isinstance(relative, str) or Path(relative).name != relative
-                    or not (relative == "release.json" or re.fullmatch(r"omnigent-[A-Za-z0-9._+-]+\.whl", relative))
-                    or "sha256:" + hashlib.sha256((unpacked / "payload" / relative).read_bytes()).hexdigest() != row.get("digest")):
-                facade.fail("runtime_release_invalid", "Execution component payload failed its owned-file digest contract.")
-        root = self.client_root / "components" / "omnigent-runtime"
-        state = self.client_root / "installations" / "omnigent-runtime" / "user.json"
-        result = self.run([sys.executable, "-B", str(unpacked / "apply.py"),
-                           "--root", str(root), "--state", str(state), "--config", str(root / "release.json")],
-                          timeout=60)
-        if result.returncode:
-            facade.fail("runtime_install_failed", "The existing owned execution component applier failed.")
-        wheels = list(root.glob("omnigent-*.whl"))
-        if len(wheels) != 1:
-            facade.fail("runtime_release_invalid", "The locked execution component must contain exactly one wheel.")
-        return str(wheels[0])
-
-    def _host(self, activation_observer=None):
-        from distribution.client.omnigent_host import HostLifecycle, link_runtime_host
-        from distribution.client.agent_mcp_environment import resolve
-        def run(command, **kwargs):
-            cwd = kwargs.pop("cwd", None)
-            check = kwargs.pop("check", False)
-            result = self.run(command, cwd, timeout=180)
-            if check and result.returncode:
-                raise subprocess.CalledProcessError(result.returncode, command)
-            return result
-        def transport(request, timeout):
-            from urllib.parse import urlsplit
-            registry = self._registry()
-            endpoint = registry.endpoint(allow_environment=False)
-            parsed = urlsplit(request.full_url)
-            if facade.endpoint_origin(f"{parsed.scheme}://{parsed.netloc}") != endpoint or parsed.path != "/v1/hands/host-links":
-                facade.fail("brain_conflict", "Host linking cannot change the confirmed Client authority.")
-            status, value = self.http(endpoint, parsed.path, method="POST",
-                                      body=facade._json(request.data),
-                                      token=registry.token("client-device", allow_legacy=False, allow_environment=False))
-            return status, json.dumps(value).encode()
-        return HostLifecycle(
-            state_path=self.client_root / "installations" / "omnigent-host" / "user.json",
-            config_path=self.client_root / "components" / "omnigent-host" / "config.json",
-            run=run,
-            runtime_linker=lambda host, machine: link_runtime_host(host, machine, client_root=self.client_root, transport=transport),
-            agent_mcp=lambda: resolve(client_root=self.client_root),
-            activation_observer=activation_observer,
-        )
-
-    def _oc(self, arguments, *, timeout=60):
-        if arguments[:2] == ["omnigent", "connect"]:
-            endpoint = self._registry().endpoint(allow_environment=False)
-            provider = arguments[arguments.index("--server") + 1]
-            machine = arguments[arguments.index("--machine") + 1]
-            def activated(selected):
-                observed = self.execution_status(selected)
-                if observed.get("hostId"):
-                    facade._write_json(self.client_root / "installations" / "product-execution" / "receipt.json", {
-                        "schema": "oc.product-execution/1", "endpoint": endpoint,
-                        "providerUrl": selected, "machineRef": machine, "hostId": observed["hostId"],
-                    })
-            lifecycle = self._host(activation_observer=activated)
-            try:
-                lifecycle._require_node()
-            except (OSError, RuntimeError, ValueError, subprocess.SubprocessError):
-                facade.fail("prerequisite_missing", "The existing execution Host requires an available Node.js 22+ runtime.")
-            if lifecycle._binary(required=False) is None and not shutil.which("uv"):
-                facade.fail("prerequisite_missing", "The existing locked Host installer requires uv; no substitute provider was installed.")
-            wheel = None if lifecycle._binary(required=False) else self._runtime_wheel(endpoint)
-            try:
-                lifecycle.connect(provider, wheel=wheel, non_interactive=True, machine_ref=machine)
-            except (OSError, RuntimeError, ValueError, subprocess.SubprocessError):
-                facade.fail("provider_authorization_required", "The existing Host could not verify provider login/activation. Authorize the same account with the provider's supported login flow, then retry.")
-            return ""
-        if arguments[:2] == ["omnigent", "stop"]:
-            self._host().stop(arguments[arguments.index("--server") + 1])
-            return ""
-        facade.fail("unknown_action", "Unsupported structured Client operation.")
+                **self.machine_metadata(endpoint)}
 
 
 def execute(request, *, effects):
@@ -214,18 +61,10 @@ def execute(request, *, effects):
         "check": {"endpoint"}, "authorized": {"endpoint"},
         "enroll": {"endpoint", "code"}, "pending": {"endpoint"},
         "register": {"endpoint", "agent"}, "metadata": {"endpoint"},
-        "execution-status": {"providerUrl"},
-        "prepare-execution": {"endpoint", "providerUrl", "machineRef", "receipt"},
-        "set-execution": {"endpoint", "enabled", "providerUrl", "machineRef", "receipt"},
         "disconnect": {"endpoint"},
-        "execution-receipt": {"endpoint"},
     }
     if action not in fields or set(inputs) - fields[action]:
         facade.fail("invalid_input", "Unknown structured Client operation or fields.")
-    if inputs.get("providerUrl") is not None:
-        inputs["providerUrl"] = facade.endpoint_origin(inputs["providerUrl"])
-    if action == "set-execution" and type(inputs.get("enabled")) is not bool:
-        facade.fail("invalid_input", "Execution activation must be an explicit boolean.")
     if action == "register" and inputs.get("agent") not in {"claude-code", "codex", "mcp"}:
         facade.fail("invalid_agent", "Agent must be claude-code, codex or mcp.")
     if action == "enroll" and inputs.get("code") is not None:
@@ -245,20 +84,10 @@ def execute(request, *, effects):
     if action == "register":
         return effects.connect_agent(endpoint, inputs["agent"])
     if action == "metadata":
-        return effects.execution_metadata(endpoint)
-    if action == "execution-status":
-        return effects.execution_status(inputs.get("providerUrl"))
-    if action == "prepare-execution":
-        effects.prepare_execution(endpoint, inputs["providerUrl"], inputs["machineRef"], inputs.get("receipt"))
-        return {}
-    if action == "set-execution":
-        return {"receipt": effects.set_execution(endpoint, inputs["enabled"], provider_url=inputs["providerUrl"],
-                                                machine_ref=inputs.get("machineRef"), receipt=inputs.get("receipt"))}
+        return effects.machine_metadata(endpoint)
     if action == "disconnect":
         effects.disconnect(endpoint)
         return {}
-    if action == "execution-receipt":
-        return {"receipt": effects.owned_execution_receipt(endpoint)}
     facade.fail("unknown_action", "Unknown structured Client operation.")
 
 

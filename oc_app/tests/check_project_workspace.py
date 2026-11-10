@@ -64,9 +64,6 @@ def main() -> int:
             clock=lambda: current_time[0],
             binding_evidence=binding_evidence,
             revoke_binding_evidence=lambda **evidence: 1,
-            runtime_machine_for_host=lambda principal, host: {
-                "beijing-host": "machine://beijing",
-            }.get(host),
             runtime_machine_owned=lambda principal, machine: principal == "principal://founder",
         )
         first_binding = app.observe_workspace(
@@ -103,8 +100,9 @@ def main() -> int:
         assert created["workspace"]["verification"] == "unverified"
         first_path = "/srv/other"
         first = app.observe_workspace(
-            machine_ref="machine://device-installation", workspace=first_path,
+            machine_ref="machine://beijing", workspace=first_path,
             root_fingerprint=hashlib.sha256(first_path.encode()).hexdigest(),
+            # An older Client may still name its retired runtime Host; it is ignored.
             provider_host_ref="beijing-host",
         )["workspace"]
         assert first["machine_ref"] == "machine://beijing"

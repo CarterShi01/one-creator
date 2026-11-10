@@ -1,9 +1,77 @@
 {
-  "schema": "oc.agent-adapters/1",
+  "schema": "oc.agent-adapters/2",
   "agents": [
-    {"id":"pi","name":"pi","label":"Pi","aliases":[],"strategy":"native","entrypoint":"pi","harness":"pi","harnesses":["pi","pi-native"],"binary":"pi","modules":[],"extras":[],"supports":["mcp","rules"],"resume":"provider","description":"Omnigent-managed execution with a configurable model provider."},
-    {"id":"codex","name":"codex","label":"Codex","aliases":[],"strategy":"native","entrypoint":"codex","harness":"codex-native","harnesses":["codex","codex-native"],"binary":"codex","modules":[],"extras":[],"supports":["skill","mcp","rules"],"resume":"provider","description":"Targeted coding and independent reviews."},
-    {"id":"claude-code","name":"claude","label":"Claude Code","aliases":["cc"],"strategy":"native","entrypoint":"claude","harness":"claude-native","harnesses":["claude-code","claude","claude-sdk","claude-native"],"binary":"claude","modules":[],"extras":[],"supports":["skill","mcp","plugin","subagent","hook"],"resume":"provider","description":"Multi-file coding, architecture and repository operations."},
-    {"id":"copilot","name":"copilot","label":"GitHub Copilot","aliases":["github-copilot"],"strategy":"sdk","entrypoint":null,"harness":"copilot","harnesses":["copilot"],"binary":null,"modules":["copilot"],"extras":["copilot"],"supports":["mcp"],"resume":"provider","description":"Durable GitHub Copilot SDK sessions; IDE discovery requires a compatible shared provider store."}
+    {
+      "id": "pi",
+      "name": "pi",
+      "label": "Pi",
+      "aliases": [],
+      "binary": "pi",
+      "harnesses": [
+        "pi",
+        "pi-native"
+      ],
+      "supports": [
+        "mcp",
+        "rules"
+      ],
+      "description": "General coding Agent with a configurable model provider."
+    },
+    {
+      "id": "codex",
+      "name": "codex",
+      "label": "Codex",
+      "aliases": [],
+      "binary": "codex",
+      "harnesses": [
+        "codex",
+        "codex-native"
+      ],
+      "supports": [
+        "skill",
+        "mcp",
+        "rules"
+      ],
+      "description": "Targeted coding and independent reviews."
+    },
+    {
+      "id": "claude-code",
+      "name": "claude",
+      "label": "Claude Code",
+      "aliases": [
+        "cc"
+      ],
+      "binary": "claude",
+      "harnesses": [
+        "claude-code",
+        "claude",
+        "claude-sdk",
+        "claude-native"
+      ],
+      "supports": [
+        "skill",
+        "mcp",
+        "plugin",
+        "subagent",
+        "hook"
+      ],
+      "description": "Multi-file coding, architecture and repository operations."
+    },
+    {
+      "id": "copilot",
+      "name": "copilot",
+      "label": "GitHub Copilot",
+      "aliases": [
+        "github-copilot"
+      ],
+      "binary": null,
+      "harnesses": [
+        "copilot"
+      ],
+      "supports": [
+        "mcp"
+      ],
+      "description": "GitHub Copilot Agent sessions connected over MCP."
+    }
   ]
 }

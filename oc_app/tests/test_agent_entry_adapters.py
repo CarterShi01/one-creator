@@ -1,4 +1,4 @@
-"""Three-tier entry catalog and optional Agent notification adapter contracts."""
+"""Two-tier entry catalog and optional Agent notification adapter contracts."""
 from __future__ import annotations
 
 import base64
@@ -48,15 +48,16 @@ def event() -> AgentNotificationEvent:
 
 
 class AgentEntryCatalogTests(unittest.TestCase):
-    def test_catalog_has_monotonic_three_tiers_and_truthful_defaults(self):
-        self.assertEqual([row["id"] for row in capability_tiers()], ["connected", "notified", "managed"])
+    def test_catalog_has_monotonic_two_tiers_and_truthful_defaults(self):
+        self.assertEqual([row["id"] for row in capability_tiers()], ["connected", "notified"])
         targets = {row.id: row for row in entry_catalog()}
         self.assertEqual(targets["workbuddy"].default_install_tier, "notified")
         self.assertEqual(targets["grok-bot"].notification["mode"], "webhook-trigger")
         self.assertEqual(targets["grok"].available_tiers, ("connected",))
         self.assertEqual(targets["qwen-work"].default_install_tier, "connected")
         self.assertEqual(targets["qwen-work"].notification["state"], "conditional")
-        self.assertTrue(all(row.management["state"] == "unsupported" for row in targets.values()))
+        # OC controls no Agent: no target declares Session management.
+        self.assertTrue(all("management" not in row.public() for row in targets.values()))
 
     def test_wake_levels_match_the_lease_policy_and_every_target_ends_with_the_person(self):
         from oc_app.modules.work.policies.task_lease import WAKE_LEVELS as POLICY_LEVELS
@@ -88,7 +89,7 @@ class AgentEntryCatalogTests(unittest.TestCase):
     def test_setup_contract_tells_an_agent_how_to_become_dispatchable(self):
         from oc_app.capabilities.work.claim import ClaimRole
 
-        contract = setup_contract("https://oc.example.test", "", None)
+        contract = setup_contract("https://oc.example.test", None)
         dispatch = contract["dispatch"]
         self.assertEqual(dispatch, dispatch_contract())
         role = ClaimRole()
@@ -125,9 +126,11 @@ class AgentEntryCatalogTests(unittest.TestCase):
                 entry_catalog(path)
 
     def test_public_setup_exposes_machine_readable_decision_not_credentials(self):
-        contract = setup_contract("https://oc.example.test", "", None)
+        contract = setup_contract("https://oc.example.test", None)
         self.assertEqual([row["id"] for row in contract["capability_tiers"]],
-                         ["connected", "notified", "managed"])
+                         ["connected", "notified"])
+        self.assertNotIn("host", contract["consent"])
+        self.assertTrue(all("managed_entry" not in row for row in contract["agents"]))
         targets = {row["id"]: row for row in contract["entry_targets"]}
         self.assertEqual(targets["du-mate"]["default_install_tier"], "notified")
         self.assertNotRegex(json.dumps(contract), r"access_token|api_key|signing_secret")

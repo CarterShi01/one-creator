@@ -1,4 +1,4 @@
-"""Observe only the development root explicitly used by ``oc agent``."""
+"""Report the development root ``oc workspace observe`` was run in."""
 
 from __future__ import annotations
 
@@ -13,34 +13,17 @@ from pathlib import Path
 from typing import Callable
 
 from .connection import ConnectionRegistry
-from .omnigent_host import HostLifecycle, load_server
 from .project_root import ProjectRoot, resolve_project_root
 
 
 _MACHINE_REF = re.compile(r"^machine://[a-z0-9][a-z0-9._-]{0,127}$")
 _MAX_RESPONSE_BYTES = 256 * 1024
 Transport = Callable[[urllib.request.Request, float], tuple[int, bytes]]
-RuntimeHostResolver = Callable[[ConnectionRegistry], str | None]
 
 
 def _transport(request: urllib.request.Request, timeout: float) -> tuple[int, bytes]:
     with urllib.request.urlopen(request, timeout=timeout) as response:  # noqa: S310
         return int(response.status), response.read(_MAX_RESPONSE_BYTES + 1)
-
-
-def _runtime_host(registry: ConnectionRegistry) -> str | None:
-    root = registry.layout.root
-    lifecycle = HostLifecycle(
-        state_path=root / "installations" / "omnigent-host" / "user.json",
-        config_path=root / "components" / "omnigent-host" / "config.json",
-    )
-    try:
-        server = load_server(lifecycle.config_path)
-    except ValueError:
-        # A development machine without the Omnigent Host still owns its
-        # roots; OC App then attributes the Workspace to this Client Machine.
-        return None
-    return lifecycle.current_host_ref(server)
 
 
 def _git_root(cwd: Path) -> Path | None:
@@ -65,7 +48,6 @@ def resolve_workspace(cwd: str | Path | None = None) -> ProjectRoot:
 def observe_current_workspace(
     cwd: str | Path | None = None, *, client_root: str | Path | None = None,
     transport: Transport = _transport,
-    runtime_host_resolver: RuntimeHostResolver = _runtime_host,
 ) -> dict:
     root = resolve_workspace(cwd)
     registry = ConnectionRegistry.resolve(client_root)
@@ -75,14 +57,13 @@ def observe_current_workspace(
             raise PermissionError("OC Machine identity has unsafe permissions")
         machine_ref = machine_path.read_text(encoding="utf-8").strip()
     except FileNotFoundError as error:
-        raise RuntimeError("this development machine is not connected; run `oc connect`") from error
+        raise RuntimeError("this development machine is not connected; run `oc enroll`") from error
     if not _MACHINE_REF.fullmatch(machine_ref):
         raise RuntimeError("OC Machine identity is invalid; run `oc doctor`")
-    provider_host_ref = runtime_host_resolver(registry)
     body = json.dumps({
         "machine_ref": machine_ref, "workspace": str(root.root),
         "root_fingerprint": root.fingerprint, "project": root.slug,
-        "observed_by": "oc-agent", "provider_host_ref": provider_host_ref,
+        "observed_by": "oc-agent",
     }, ensure_ascii=False, separators=(",", ":")).encode()
     request = urllib.request.Request(
         registry.endpoint() + "/v1/workspaces/observe", method="POST", data=body,
@@ -115,13 +96,13 @@ def observe_current_workspace(
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description="Observe the current OC Agent workspace")
+    parser = argparse.ArgumentParser(description="Report the current development root to OC")
     parser.add_argument("--cwd", default=os.getcwd())
     parser.add_argument("--client-root")
     args = parser.parse_args(argv)
     try:
         result = observe_current_workspace(args.cwd, client_root=args.client_root)
-    except Exception as error:  # Agent launch remains usable during a control-plane outage.
+    except Exception as error:  # The local root stays usable during a control-plane outage.
         fallback = resolve_workspace(args.cwd)
         print(f"⚠ 工作目录暂未登记到 Cockpit：{error}", file=sys.stderr)
         print(str(fallback.root))

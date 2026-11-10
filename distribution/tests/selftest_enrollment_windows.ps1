@@ -22,24 +22,24 @@ try {
     function Invoke-WslBash([string]$Script, [string[]]$Arguments = @()) {
         $script:Forwarded = $Arguments
     }
-    $consentDenied = $false
-    try { Start-OcEnrollment @("--agent", "codex", "--managed") }
-    catch { $consentDenied = $true }
-    Assert-Test $consentDenied "Managed enrollment silently accepted missing confirmation."
-    Assert-Test ($script:FacadeInstalls -eq 0) "Consent failure installed Windows facade."
-    Assert-Test ($script:Forwarded.Count -eq 0) "Consent failure invoked WSL."
+    $retiredDenied = $false
+    try { Start-OcEnrollment @("--agent", "codex", "--managed", "--confirmed") }
+    catch { $retiredDenied = $true }
+    Assert-Test $retiredDenied "Retired managed enrollment was accepted."
+    Assert-Test ($script:FacadeInstalls -eq 0) "Retired flag installed Windows facade."
+    Assert-Test ($script:Forwarded.Count -eq 0) "Retired flag invoked WSL."
 
     $config = Join-Path $script:EnrollmentTestHome ".codex\config.toml"
     $original = "# original user comments`nmodel = `"original`"`n[mcp_servers.foreign]`ncommand = `"foreign`"`n"
     Write-Utf8File $config $original
-    Start-OcEnrollment @("--agent", "codex", "--managed", "--confirmed", "--code", "BROWSER-CODE")
+    Start-OcEnrollment @("--agent", "codex", "--code", "BROWSER-CODE")
     Assert-Test ([IO.File]::ReadAllText($config).StartsWith($original)) "Codex original configuration changed."
     Assert-Test ($script:Forwarded[0] -eq "enroll") "Windows facade forwarded another flow."
-    foreach ($argument in @("--managed", "--confirmed", "--code", "BROWSER-CODE",
+    foreach ($argument in @("--code", "BROWSER-CODE",
                             "--defer-hand-adapter", "--external-adapter-verified")) {
         Assert-Test ($script:Forwarded -contains $argument) ("Missing forwarded argument: " + $argument)
     }
-    Start-OcEnrollment @("--agent", "codex", "--managed", "--confirmed")
+    Start-OcEnrollment @("--agent", "codex")
     Assert-Test (([regex]::Matches([IO.File]::ReadAllText($config), "# BEGIN OC managed MCP")).Count -eq 1) "Retry duplicated MCP registration."
     $foreign = "[mcp_servers.`"oc-app`"]`ncommand = `"foreign-owner`"`n"
     Write-Utf8File $config $foreign
@@ -49,11 +49,10 @@ try {
     Assert-Test $collisionDenied "Foreign registration was silently adopted."
     Assert-Test ([IO.File]::ReadAllText($config) -eq $foreign) "Foreign configuration was overwritten."
     Start-OcEnrollment @("--agent", "mcp", "--mcp-only")
-    Assert-Test ($script:Forwarded -contains "--mcp-only") "MCP-only scope was lost."
-    Assert-Test ($script:Forwarded -notcontains "--managed") "MCP-only silently enabled Host."
+    Assert-Test ($script:Forwarded -notcontains "--mcp-only") "Retired scope flag was forwarded."
     Assert-Test ($script:Forwarded -notcontains "--external-adapter-verified") "Generic native registration was falsely verified."
     foreach ($agent in @("pi", "copilot")) {
-        Start-OcEnrollment @("--agent", $agent, "--mcp-only")
+        Start-OcEnrollment @("--agent", $agent)
         $document = Get-Content -Raw -Encoding UTF8 (Get-GenericRegistrationPath) | ConvertFrom-Json
         Assert-Test ($document.transport.args[-1].EndsWith("--hand $agent")) "Generic Agent did not retain its separate workload subject."
         Assert-Test ($script:Forwarded -notcontains "--external-adapter-verified") "Generic Agent native capture was falsely verified."

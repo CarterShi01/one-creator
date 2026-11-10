@@ -1,8 +1,8 @@
 """Validated capability tiers for Agent entry; no supplier code is imported.
 
-The executable Omnigent catalog and this access catalog intentionally remain
-different.  An application can support MCP or notifications without being an
-executable Session harness, and neither fact is evidence of live control.
+These are applications OC can reach beyond the Agent kinds in
+``agents.json``. An application can support MCP or notifications; OC never
+launches or controls any of them.
 """
 from __future__ import annotations
 
@@ -14,7 +14,7 @@ from pathlib import Path
 
 DEFAULT_ENTRYPOINT_MANIFEST = Path(__file__).with_name("entrypoints.json")
 _ID = re.compile(r"^[a-z][a-z0-9-]{0,63}$")
-_TIERS = ("connected", "notified", "managed")
+_TIERS = ("connected", "notified")
 _NOTIFICATION_STATES = {"supported", "conditional", "unsupported"}
 _NOTIFICATION_MODES = {"provider-message", "webhook-trigger", "next-activity-hook", "none"}
 #: How an Agent learns that OC work is waiting, strongest first. The Work lease
@@ -41,7 +41,6 @@ class AgentEntryTarget:
     available_tiers: tuple[str, ...]
     connection: dict
     notification: dict
-    management: dict
     wake: dict
 
     def public(self) -> dict:
@@ -52,7 +51,6 @@ class AgentEntryTarget:
             "available_tiers": list(self.available_tiers),
             "connection": dict(self.connection),
             "notification": dict(self.notification),
-            "management": dict(self.management),
             "wake": {**self.wake, "levels": list(self.wake["levels"])},
         }
 
@@ -88,12 +86,12 @@ def _wake(value: object, *, notification_state: str | None = None) -> dict:
 
 def entry_catalog(path: Path = DEFAULT_ENTRYPOINT_MANIFEST) -> tuple[AgentEntryTarget, ...]:
     value = json.loads(path.read_text(encoding="utf-8"))
-    if value.get("schema") != "oc.agent-entry-adapters/1":
+    if value.get("schema") != "oc.agent-entry-adapters/2":
         raise ValueError("unsupported Agent entry adapter manifest")
     tiers = value.get("tiers")
     if not isinstance(tiers, list) or tuple(row.get("id") for row in tiers) != _TIERS:
         raise ValueError("invalid Agent capability tier order")
-    if tuple(row.get("rank") for row in tiers) != (1, 2, 3):
+    if tuple(row.get("rank") for row in tiers) != (1, 2):
         raise ValueError("invalid Agent capability tier rank")
     for row in tiers:
         _text(row.get("meaning"))
@@ -120,8 +118,7 @@ def entry_catalog(path: Path = DEFAULT_ENTRYPOINT_MANIFEST) -> tuple[AgentEntryT
             raise ValueError("default Agent tier is unavailable")
         connection = raw.get("connection")
         notification = raw.get("notification")
-        management = raw.get("management")
-        if not all(isinstance(item, dict) for item in (connection, notification, management)):
+        if not all(isinstance(item, dict) for item in (connection, notification)):
             raise ValueError("incomplete Agent entry capability")
         if connection.get("state") != "supported" or connection.get("mode") != "mcp-oauth":
             raise ValueError("every external Agent entry requires MCP OAuth")
@@ -143,11 +140,6 @@ def entry_catalog(path: Path = DEFAULT_ENTRYPOINT_MANIFEST) -> tuple[AgentEntryT
             raise ValueError("incomplete Agent notification adapter")
         if ("notified" in available) != (state != "unsupported"):
             raise ValueError("Agent tier and notification capability disagree")
-        if management.get("state") not in {"supported", "unsupported"}:
-            raise ValueError("invalid Agent management capability")
-        if ("managed" in available) != (management.get("state") == "supported"):
-            raise ValueError("Agent tier and management capability disagree")
-        _text(management.get("reason")) if management.get("state") == "unsupported" else None
         results.append(AgentEntryTarget(
             id=target_id,
             label=_text(raw.get("label"), maximum=100),
@@ -160,7 +152,6 @@ def entry_catalog(path: Path = DEFAULT_ENTRYPOINT_MANIFEST) -> tuple[AgentEntryT
                 "delivery_semantics": _text(notification.get("delivery_semantics")),
                 "requires": list(requirements),
             },
-            management=dict(management),
             wake=_wake(raw.get("wake"), notification_state=state),
         ))
     return tuple(results)

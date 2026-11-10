@@ -18,13 +18,13 @@ class PrebuiltReleaseCatalog:
         release = self.catalog.resolve(target)
         return release.manifest_bytes if manifest else release.artifact_bytes()
 
-    def setup_contract(self, origin: str, provider_url: str) -> dict:
-        return setup_contract(origin, provider_url, self.catalog)
+    def setup_contract(self, origin: str) -> dict:
+        return setup_contract(origin, self.catalog)
 
 
 class ShellLauncherRenderer:
-    def setup_contract(self, origin: str, provider_url: str) -> dict:
-        return setup_contract(origin, provider_url, None)
+    def setup_contract(self, origin: str) -> dict:
+        return setup_contract(origin, None)
 
     def render(self, base_url: str) -> bytes:
         return render_launcher(base_url=base_url)

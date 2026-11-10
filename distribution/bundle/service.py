@@ -26,7 +26,6 @@ TARGETS: Mapping[str, tuple[str, str]] = {
     "claude-code-architecture": ("claude-code-architecture", "distribution"),
     "codex-architecture": ("codex-architecture", "distribution"),
     "client": ("client", "distribution"),
-    "omnigent-runtime": ("omnigent-runtime", "distribution"),
 }
 
 

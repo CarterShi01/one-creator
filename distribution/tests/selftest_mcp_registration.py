@@ -70,7 +70,7 @@ class RegistrationTests(unittest.TestCase):
                 "claude-code": {"kind": "hand", "label": "machine-claude"},
             }}),
             "targets.json": '["claude-code"]', "hand-adapter-mode": "native\n",
-            "desired.json": '{"components":{"omnigent-host":"present"}}',
+            "desired.json": '{"components":{"claude-code":"present"}}',
         }
         for rel, text in values.items():
             atomic_private_write(self.layout.root / rel, text.encode())

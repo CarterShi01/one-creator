@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Explicit OC Agent launches observe one canonical workspace root."""
+"""``oc workspace observe`` reports one canonical development root."""
 
 from __future__ import annotations
 
@@ -46,22 +46,16 @@ def main() -> int:
                 **body, "workspace_ref": expected_ref,
             }}).encode()
 
-        result = observe_current_workspace(
-            nested, client_root=client, transport=transport,
-            runtime_host_resolver=lambda registry: "host-singapore-2",
-        )
+        result = observe_current_workspace(nested, client_root=client, transport=transport)
         assert result["root"] == str(project.resolve()) and result["project"] is None
         assert seen["url"] == "https://oc.example.test/v1/workspaces/observe"
         assert seen["authorization"] == "Bearer device-token"
         assert seen["body"]["workspace"] == str(project.resolve())
-        assert seen["body"]["provider_host_ref"] == "host-singapore-2"
+        # The Workspace belongs to this Client Machine; no runtime Host is named.
+        assert "provider_host_ref" not in seen["body"]
         assert seen["body"]["root_fingerprint"] == hashlib.sha256(
             str(project.resolve()).encode(),
         ).hexdigest()
-        # A development Machine without the Omnigent Host still observes its root.
-        os.environ.pop("OC_OMNIGENT_SERVER_URL", None)
-        observe_current_workspace(nested, client_root=client, transport=transport)
-        assert seen["body"]["provider_host_ref"] is None
 
         (project / ".oc").mkdir()
         (project / ".oc" / "project").write_text("algorithm-practice\n")

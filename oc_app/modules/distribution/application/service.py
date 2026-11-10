@@ -29,13 +29,13 @@ class DistributionApplication:
     def windows_launcher(self, base_url: str, agent: str = "mcp") -> DistributionPayload:
         return DistributionPayload(self.launcher_renderer.render_windows(base_url, agent), "text/plain; charset=utf-8")
 
-    def setup_contract(self, base_url: str, runtime_url: str) -> dict:
+    def setup_contract(self, base_url: str) -> dict:
         if self.releases is None:
-            return self.launcher_renderer.setup_contract(base_url, runtime_url)
-        return self.releases.setup_contract(base_url, runtime_url)
+            return self.launcher_renderer.setup_contract(base_url)
+        return self.releases.setup_contract(base_url)
 
-    def setup_guide(self, launcher_base_url: str, runtime_url: str) -> DistributionPayload:
-        contract = self.setup_contract(launcher_base_url, runtime_url)
+    def setup_guide(self, launcher_base_url: str) -> DistributionPayload:
+        contract = self.setup_contract(launcher_base_url)
         origin = escape(contract["oc_origin"], quote=True)
         platform_sections = []
         available = contract["software"]["state"] == "available"
@@ -57,8 +57,7 @@ class DistributionApplication:
             )
             entry_rows.append(
                 f'<li><strong>{escape(target["label"])}</strong>：默认 '
-                f'{escape(target["default_install_tier"])}；通知 {escape(notification_label)}；'
-                f'Session 管控 {escape(target["management"]["state"])}</li>'
+                f'{escape(target["default_install_tier"])}；通知 {escape(notification_label)}</li>'
             )
         reason = contract["software"].get("reason")
         body = f"""<!doctype html>
@@ -72,31 +71,27 @@ OC 桌面不扫描、安装或修改 Agent；执行机器不必另装 OC 桌面�
 {"".join(platform_sections)}
 <h2>选择当前 Agent，再明确授权</h2>
 <p>替换 enroll 的 --agent 值：claude、codex、pi、copilot 或 mcp。
-仅接入工具时使用 --mcp-only；确认允许后台执行后，在同一次流程使用 --managed --confirmed。
-默认 MCP 入口不会偷偷启用 Host。</p>
-<pre><code>oc enroll --agent claude --managed --confirmed
-oc enroll --agent codex --managed --confirmed
-oc enroll --agent pi --managed --confirmed
-oc enroll --agent copilot --managed --confirmed
-oc enroll --agent mcp --mcp-only</code></pre>
+接入只连接 MCP；OC 不安装、不启动、不托管任何 Agent。</p>
+<pre><code>oc enroll --agent claude
+oc enroll --agent codex
+oc enroll --agent pi
+oc enroll --agent copilot
+oc enroll --agent mcp</code></pre>
 <p>首轮等待浏览器设备授权时，在用户核对机器和范围后，把一次性验证码交回发起的 Agent；
 使用同一 enroll 命令追加 --code 验证码继续。不需要逐 Session 重新接入。</p>
 <h2>外部桌面 Agent 按能力分档</h2>
-<p>connected 只连接 MCP；notified 可收到 OC 的 Message 提醒但不受控；managed 才能管理声明的
-Session。目标在 entry_targets 中时，先按其 MCP 模板连接；仅在通知为 supported 且用户另行同意
+<p>connected 只连接 MCP；notified 还可收到 OC 的 Message 提醒。两档都不受 OC 控制。
+目标在 entry_targets 中时，先按其 MCP 模板连接；仅在通知为 supported 且用户另行同意
 OC → Provider 权限后配置通知 Adapter。conditional 默认停在 connected。</p>
 <ul>{"".join(entry_rows)}</ul>
 <p>Windows 使用 $HOME\\.oc\\bin\\oc.cmd 入口；Claude 兼容 /oc.ps1?agent=claude，
 Codex 兼容 /oc-codex.ps1，通用宿主兼容 /oc-mcp.ps1。
 Codex 的 config.toml 与通用宿主的 mcp-registration.json 只按已认领配置更新，不把 token 放进原生配置。</p>
-<h2 id="resident">已接入机器追加受管执行</h2>
-<p>仍使用同一 enroll --agent NAME --managed --confirmed 命令。它读取已认证 Client 的
---machine 身份与 Provider 地址，不从网页或用户自由输入推断运行服务。
-重复执行复用已有 Host，不重启现场、不扩大目录权限、不启用 Project 自动化。</p>
-<p>Provider 地址：{escape(contract["provider"]["server_url"] or "尚未配置，受管执行不可用")}。
-此公开信息不授予 Provider 登录权限。</p>
-<p>受管新工作使用声明支持的 oc agent 入口或 OC 工作入口。原生裸 CLI/IDE 的新会话捕获未支持时必须报告，
-不能以 MCP 连通、历史导入或 Host 在线冒充所有 Session 已纳管。</p>
+<h2 id="dispatch">接入之后：让 OC 能把工作交给这个 Agent</h2>
+<p>读取机器可读合同的 dispatch 段。Agent 自己选择它支持的最强唤醒方式并自行设置；
+建立定时任务或安装 hook 之前先征得用户同意。然后调用 {escape(contract["dispatch"]["tools"]["register"])}，
+再让一个新会话调用一次 {escape(contract["dispatch"]["tools"]["next"])}。</p>
+<p>Agent 自己的定时任务属于 Agent。OC 只记录它们，不运行、不触发。</p>
 </main></body></html>"""
         return DistributionPayload(body.encode(), "text/html; charset=utf-8")
 

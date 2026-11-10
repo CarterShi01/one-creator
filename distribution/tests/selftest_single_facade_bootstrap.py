@@ -140,7 +140,7 @@ def main() -> int:
             targets = json.loads((client / "targets.json").read_text())
             assert targets == ["claude-code"], targets
             desired_components = json.loads((client / "desired.json").read_text())["components"]
-            assert desired_components == {"omnigent-host": "absent"}, desired_components
+            assert desired_components == {}, desired_components
             assert (client / "machine-ref").read_text().startswith("machine://")
             for path in (
                 client, client / "credentials", client / "credentials" / "client-device",
@@ -260,7 +260,7 @@ def main() -> int:
 
             # Primitive no-Task machine: no Claude/Codex MCP target (e.g. Pi only).
             # Install still completes private Client state and can be repeated
-            # without resetting an explicitly connected Host's desired state.
+            # without resetting the user's desired component state.
             native_home = temp / "native-home"
             native_home.mkdir()
             native_bin = temp / "native-bin"
@@ -287,14 +287,14 @@ def main() -> int:
             assert not (project / ".oc").exists()
             desired_path = native_client / "desired.json"
             desired = json.loads(desired_path.read_text())
-            desired["components"]["omnigent-host"] = "present"
+            desired["components"]["codex"] = "absent"
             desired_path.write_text(json.dumps(desired))
             repeated = subprocess.run(
                 [str(native_home / ".local" / "bin" / "oc"), "bootstrap"],
                 cwd=project, env=native_env, text=True, capture_output=True, timeout=60,
             )
             assert repeated.returncode == 0, repeated.stderr + repeated.stdout
-            assert json.loads(desired_path.read_text())["components"]["omnigent-host"] == "present"
+            assert json.loads(desired_path.read_text())["components"]["codex"] == "absent"
 
             # Windows VS Code Claude keeps the Client and credential in WSL,
             # while its PowerShell facade owns the Windows-side MCP registry.
@@ -333,12 +333,12 @@ def main() -> int:
             )
             assert windows_doctor.returncode == 0, windows_doctor.stderr + windows_doctor.stdout
             assert "装备 release:宿主平台 adapter 管理" in windows_doctor.stdout
+            # OC never launches Agents: the retired launcher verb is unknown.
             windows_agent = subprocess.run(
-                [str(windows_oc), "agent", "claude", "--help"], cwd=project,
+                [str(windows_oc), "agent", "claude"], cwd=project,
                 env=windows_env, text=True, capture_output=True,
             )
-            assert windows_agent.returncode == 0
-            assert "受 OC 管理的 claude Session" in windows_agent.stdout
+            assert windows_agent.returncode == 2, windows_agent.stdout + windows_agent.stderr
             windows_leave = subprocess.run(
                 [str(windows_oc), "leave", "--hand", "cc"], cwd=project,
                 env=windows_env, text=True, capture_output=True,
@@ -397,7 +397,7 @@ def main() -> int:
             for name in ("OC_ACCOUNT_TOKEN", "OC_TOKEN"):
                 device_env.pop(name, None)
             device_start = subprocess.run(
-                ["bash", "-c", f"curl -fsSL {base}/v1/bootstrap/oc | bash -s -- --agent pi --runtime https://runtime.example.test"],
+                ["bash", "-c", f"curl -fsSL {base}/v1/bootstrap/oc | bash -s -- --agent pi"],
                 cwd=project, env=device_env, text=True, capture_output=True, timeout=60,
             )
             assert device_start.returncode == 0, device_start.stderr + device_start.stdout
@@ -424,41 +424,28 @@ def main() -> int:
             )
             approved = json.loads(urllib.request.urlopen(approve_request, timeout=5).read())
             assert approved["state"] == "approved"
-            # A Runtime failure after the one-time exchange must be resumable:
-            # users must never need a second browser authorization merely
-            # because local setup was temporarily incomplete.
-            runtime = device_home / ".local" / "bin" / "omnigent"
-            runtime.write_text(
-                "#!/usr/bin/env bash\n"
-                "[ -f \"$HOME/runtime-ready\" ] || exit 42\n"
-                "case \"$*\" in\n"
-                "  *status*) printf '%s\\n' '{\"daemons\":[{\"server_url\":\"https://runtime.example.test\",\"host_id\":\"host_device_1\",\"process\":\"online\",\"host_status\":\"online\"}]}' ;;\n"
-                "  --version) echo 'omnigent test' ;;\n"
-                "esac\n",
-                encoding="utf-8",
-            )
-            runtime.chmod(0o755)
+            # A local setup failure after the one-time exchange must be
+            # resumable: users must never need a second browser authorization
+            # merely because local setup was temporarily incomplete.
+            blocked_lib = device_home / "blocked-client-lib"
+            blocked_lib.write_text("not a directory\n", encoding="utf-8")
             interrupted = subprocess.run(
                 [str(device_home / ".local" / "bin" / "oc"), "join", approved["authorization_code"]],
-                cwd=project, env=device_env, text=True, capture_output=True, timeout=60,
+                cwd=project, env={**device_env, "OC_CLIENT_LIB_ROOT": str(blocked_lib)},
+                text=True, capture_output=True, timeout=60,
             )
             assert interrupted.returncode != 0
             pending_link = device_home / ".oc/client/pending-link.json"
             pending_value = json.loads(pending_link.read_text())
             assert pending_value["exchange_complete"] is True
             assert private(pending_link)
-            # Resume the account/bootstrap half independently from the Runtime
-            # fixture; Runtime linking has its own end-to-end contract test.
-            pending_value["runtime_url"] = None
-            pending_link.write_text(json.dumps(pending_value))
-            pending_link.chmod(0o600)
             joined = subprocess.run(
                 [str(device_home / ".local" / "bin" / "oc"), "join", approved["authorization_code"]],
                 cwd=project, env=device_env, text=True, capture_output=True, timeout=60,
             )
             assert joined.returncode == 0, joined.stderr + joined.stdout
             assert "继续上次已授权" in joined.stdout
-            assert "当前裸 pi 对话不会被扫描或接管" in joined.stdout
+            assert "work/claim/register-agent" in joined.stdout
             assert (device_home / ".oc/client/credentials/client-device").is_file()
             assert json.loads((device_home / ".oc/client/agent.json").read_text()) == {
                 "schema": "oc.client-agent/1", "name": "pi",

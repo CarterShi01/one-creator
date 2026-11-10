@@ -102,16 +102,12 @@ class DistributionHttpApplication:
             base = configured or f"{proto}://{host}"
             try:
                 if path == "/api/setup":
-                    runtime = __import__("os").environ.get("OC_RUNTIME_PUBLIC_URL", "")
-                    contract = self.api.setup_contract(base, runtime)
+                    contract = self.api.setup_contract(base)
                     await _bytes(send, 200, json.dumps(contract, ensure_ascii=False).encode(),
                                  "application/json; charset=utf-8", head=head)
                     return
                 elif path == "/setup":
-                    runtime = __import__("os").environ.get(
-                        "OC_RUNTIME_PUBLIC_URL", ""
-                    ).rstrip("/")
-                    value = self.api.setup_guide(base, runtime)
+                    value = self.api.setup_guide(base)
                 elif path == "/setup-redirect.js":
                     verification = __import__("os").environ.get(
                         "OC_DEVICE_VERIFICATION_URL",

@@ -26,7 +26,6 @@ class EffectsDouble:
         self.installed = False
         self.live = False
         self.owner_ready = False
-        self.host = False
         self.calls = []
         self.failure = None
         self.pending = False
@@ -45,13 +44,8 @@ class EffectsDouble:
     def authorized(self, endpoint):
         return self.authorized_value
 
-    def execution_metadata(self, endpoint):
-        return {"machineRef": "machine://test", "providerUrl": "https://provider.example"}
-
-    def execution_status(self, endpoint):
-        return {"status": "online" if self.host else "disabled", "hostOnline": self.host,
-                "machineLinked": self.host, "hostId": "host-1" if self.host else None,
-                "machineRef": "machine://test"}
+    def machine_metadata(self, endpoint):
+        return {"machineRef": "machine://test"}
 
     def enroll(self, endpoint, code=None):
         self._effect("enroll")
@@ -105,16 +99,6 @@ class EffectsDouble:
         self._effect("connect_agent")
         return {"agent": agent, "hand": "mcp", "sessionsOwned": False}
 
-    def set_execution(self, endpoint, enabled, **kwargs):
-        self._effect("enable" if enabled else "disable")
-        if not enabled and not kwargs.get("receipt"):
-            runtime.fail("execution_not_owned", "No ownership receipt.")
-        self.host = enabled
-        return {"providerUrl": kwargs["provider_url"], "machineRef": "machine://test", "hostId": "host-1"}
-
-    def prepare_execution(self, endpoint, provider_url, machine_ref, receipt):
-        return None
-
     def disconnect(self, endpoint):
         self._effect("disconnect")
         self.authorized_value = False
@@ -152,8 +136,9 @@ class RuntimeTests(unittest.TestCase):
             self.assertEqual(result["result"]["phase"], "unconfigured")
             self.assertFalse(self.root.exists())
 
-    def test_disable_unconfigured_is_noop(self):
-        self.assertTrue(self.call("disable-execution")["ok"])
+    def test_removed_execution_actions_are_unknown(self):
+        for action in ("enable-execution", "disable-execution"):
+            self.assert_error(self.call(action), "unknown_action")
         self.assertEqual(self.effects.calls, [])
         self.assertFalse((self.root / "state.json").exists())
 
@@ -161,17 +146,6 @@ class RuntimeTests(unittest.TestCase):
         home = Path(self.directory.name) / "home"
         with mock.patch.object(Path, "home", return_value=home):
             self.assertEqual(runtime.default_state_root(), home / ".oc" / "product")
-
-    def test_joined_unenabled_quit_needs_no_remote_or_wsl_inspection(self):
-        self.ready_join()
-        before = (self.root / "state.json").read_bytes()
-        self.effects.execution_metadata = mock.Mock(side_effect=RuntimeError("must not inspect"))
-        self.effects.probe = mock.Mock(side_effect=RuntimeError("must not probe"))
-        result = self.call("disable-execution")
-        self.assertTrue(result["ok"], result)
-        self.assertTrue(result["result"]["unchanged"])
-        self.assertFalse(result["result"]["execution"]["owned"])
-        self.assertEqual(before, (self.root / "state.json").read_bytes())
 
     def test_closed_request_validation(self):
         invalid = [
@@ -205,7 +179,7 @@ class RuntimeTests(unittest.TestCase):
             self.assertEqual(runtime.endpoint_origin(value), normalized)
 
     def test_required_confirmation(self):
-        for action in ("create", "join", "enable-execution", "disconnect"):
+        for action in ("create", "join", "disconnect"):
             self.assert_error(self.call(action), "confirmation_required")
         self.assertEqual(self.effects.calls, [])
 
@@ -229,6 +203,8 @@ class RuntimeTests(unittest.TestCase):
         self.assertEqual(result["agent"], "claude-code")
         self.assertFalse(result["sessionsOwned"])
         self.assertEqual(result["machineRef"], "machine://test")
+        self.assertNotIn("providerUrl", result)
+        self.assertNotIn("execution", result)
 
     def test_offline_status_and_failure_never_create_or_change_metadata(self):
         self.ready_join()
@@ -239,7 +215,7 @@ class RuntimeTests(unittest.TestCase):
             self.assertEqual(self.call("status")["result"]["phase"], "offline")
         self.assertEqual((self.root / "state.json").read_bytes(), before)
         self.assertEqual(self.effects.calls, calls)
-        self.assert_error(self.call("enable-execution", confirmed=True), "endpoint_unreachable")
+        self.assert_error(self.call("connect-agent", agent="codex"), "endpoint_unreachable")
         self.assertNotIn("install", self.effects.calls)
         self.assertEqual(json.loads((self.root / "state.json").read_bytes())["mode"], "join")
 
@@ -287,31 +263,41 @@ class RuntimeTests(unittest.TestCase):
         self.assertEqual(json.loads((self.root / "state.json").read_bytes())["endpoint"],
                          "http://127.0.0.1:18787")
 
-    def test_owned_execution_and_revocation_failure_keep_connection(self):
+    def test_revocation_failure_keeps_connection(self):
         self.ready_join()
-        self.assertTrue(self.call("enable-execution", confirmed=True)["ok"])
-        saved = json.loads((self.root / "state.json").read_bytes())
-        self.assertTrue(saved["executionEnabled"])
-        self.assertEqual(saved["executionReceipt"]["hostId"], "host-1")
-        self.effects.failure = "disable"
-        self.assert_error(self.call("disconnect", confirmed=True), "operation_failed")
-        saved = json.loads((self.root / "state.json").read_bytes())
-        self.assertEqual(saved["mode"], "join")
-        self.assertTrue(saved["executionEnabled"])
         self.effects.failure = "disconnect"
         self.assert_error(self.call("disconnect", confirmed=True), "operation_failed")
         self.assertEqual(json.loads((self.root / "state.json").read_bytes())["mode"], "join")
         self.effects.failure = None
         self.assertTrue(self.call("disconnect", confirmed=True)["ok"])
         self.assertTrue(self.call("disconnect", confirmed=True)["ok"])
+        self.assertEqual(self.effects.calls.count("disconnect"), 2)
 
-    def test_unowned_host_is_not_stopped_on_quit_or_disconnect(self):
+    def test_state_from_before_host_removal_loads_and_drops_execution_keys(self):
         self.ready_join()
-        self.effects.host = True
-        self.assertTrue(self.call("disable-execution")["ok"])
-        self.assertNotIn("disable", self.effects.calls)
-        self.assert_error(self.call("disconnect", confirmed=True), "execution_not_owned")
-        self.assertNotIn("disable", self.effects.calls)
+        path = self.root / "state.json"
+        current = json.loads(path.read_bytes())
+        legacy = [
+            {"executionEnabled": False, "executionReceipt": None},
+            {"executionEnabled": True, "executionReceipt": {
+                "providerUrl": "https://provider.example", "machineRef": "machine://test", "hostId": "host-1"}},
+        ]
+        for extra in legacy:
+            with self.subTest(extra=extra):
+                runtime._write_json(path, {**current, **extra})
+                loaded = runtime._load_state(self.root)
+                self.assertNotIn("executionEnabled", loaded)
+                self.assertNotIn("executionReceipt", loaded)
+                self.assertEqual(loaded, current)
+                status = self.call("status")
+                self.assertTrue(status["ok"], status)
+                self.assertNotIn("execution", status["result"])
+        calls = list(self.effects.calls)
+        self.assertTrue(self.call("disconnect", confirmed=True)["ok"])
+        self.assertEqual(self.effects.calls, calls + ["disconnect"])
+        saved = json.loads(path.read_bytes())
+        self.assertNotIn("executionEnabled", saved)
+        self.assertNotIn("executionReceipt", saved)
 
     def test_existing_or_malformed_state_never_reset(self):
         self.root.mkdir()
@@ -425,13 +411,6 @@ assert product_rpc.ProductEffects.__mro__[1] is module.Effects
 
     def test_release_trust_does_not_require_an_external_verifier(self):
         self.assertFalse(hasattr(runtime.Effects, "_cosign"))
-
-    def test_missing_execution_provider_never_guesses_brain_url(self):
-        self.ready_join()
-        self.effects.execution_metadata = lambda endpoint: {"machineRef": "machine://test", "providerUrl": None}
-        self.assert_error(self.call("enable-execution", confirmed=True), "provider_metadata_missing")
-        self.assertNotIn("enable", self.effects.calls)
-        self.assertFalse(json.loads((self.root / "state.json").read_bytes())["executionEnabled"])
 
 
 if __name__ == "__main__":

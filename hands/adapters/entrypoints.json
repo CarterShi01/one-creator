@@ -1,136 +1,262 @@
 {
-  "schema": "oc.agent-entry-adapters/1",
-  "tiers": [
-    {
-      "id": "connected",
-      "rank": 1,
-      "meaning": "The Agent initiates authenticated calls to OC MCP; OC cannot wake or control it."
-    },
-    {
-      "id": "notified",
-      "rank": 2,
-      "meaning": "OC can deliver a bounded Message notification or trigger; the Agent reads source truth through MCP."
-    },
-    {
-      "id": "managed",
-      "rank": 3,
-      "meaning": "OC can create and control declared Agent Sessions through a replaceable Session provider."
-    }
-  ],
-  "wake_levels": [
-    {"id": "events", "meaning": "The Agent's client subscribes to OC events over MCP and is started by them."},
-    {"id": "provider", "meaning": "OC calls the vendor's message or trigger interface through a notification adapter."},
-    {"id": "channel", "meaning": "OC mentions the Agent in a chat or code channel it already listens to."},
-    {"id": "session", "meaning": "A hook in an open session asks OC for more work before the Agent stops."},
-    {"id": "heartbeat", "meaning": "The Agent's own scheduled task asks OC for work at a fixed interval."},
-    {"id": "human", "meaning": "OC reminds the person, who tells the Agent to ask OC for work."}
-  ],
-  "agent_wake": {
-    "claude": {"levels": ["session", "heartbeat", "human"], "default": "heartbeat", "source": "vendor-docs", "verified": false},
-    "codex": {"levels": ["session", "heartbeat", "human"], "default": "heartbeat", "source": "third-party", "verified": false},
-    "pi": {"levels": ["human"], "default": "human", "source": "unverified", "verified": false},
-    "copilot": {"levels": ["human"], "default": "human", "source": "third-party", "verified": false},
-    "mcp": {"levels": ["heartbeat", "human"], "default": "human", "source": "unverified", "verified": false}
+ "schema": "oc.agent-entry-adapters/2",
+ "tiers": [
+  {
+   "id": "connected",
+   "rank": 1,
+   "meaning": "The Agent initiates authenticated calls to OC MCP; OC cannot wake or control it."
   },
-  "targets": [
-    {
-      "id": "workbuddy",
-      "label": "WorkBuddy",
-      "aliases": [],
-      "default_install_tier": "notified",
-      "available_tiers": ["connected", "notified"],
-      "connection": {
-        "state": "supported",
-        "mode": "mcp-oauth",
-        "template": "integrations/desktop-agents/workbuddy.mcp.json.example"
-      },
-      "notification": {
-        "state": "supported",
-        "mode": "provider-message",
-        "adapter": "workbuddy-local-assistant",
-        "delivery_semantics": "provider-accepted",
-        "requires": ["third-party-app-approval", "user.localassistant.invokable"]
-      },
-      "management": {"state": "unsupported", "reason": "no-session-control-contract"},
-      "wake": {"levels": ["provider", "heartbeat", "human"], "default": "provider", "source": "vendor-docs", "verified": false}
-    },
-    {
-      "id": "qwen-work",
-      "label": "QwenWork",
-      "aliases": ["qwen-office"],
-      "default_install_tier": "connected",
-      "available_tiers": ["connected", "notified"],
-      "connection": {
-        "state": "supported",
-        "mode": "mcp-oauth",
-        "template": "integrations/desktop-agents/qwen-work.mcp.json.example"
-      },
-      "notification": {
-        "state": "conditional",
-        "mode": "next-activity-hook",
-        "adapter": "qwen-work-hook",
-        "delivery_semantics": "next-session-or-user-prompt",
-        "requires": ["enterprise-hooks", "separately-authorized-hook-bridge"]
-      },
-      "management": {"state": "unsupported", "reason": "hooks-do-not-control-live-sessions"},
-      "wake": {"levels": ["heartbeat", "human"], "default": "heartbeat", "source": "vendor-docs", "verified": false}
-    },
-    {
-      "id": "grok",
-      "label": "Grok",
-      "aliases": [],
-      "default_install_tier": "connected",
-      "available_tiers": ["connected"],
-      "connection": {
-        "state": "supported",
-        "mode": "mcp-oauth",
-        "template": "integrations/desktop-agents/grok.md"
-      },
-      "notification": {"state": "unsupported", "mode": "none", "adapter": null, "delivery_semantics": "none", "requires": []},
-      "management": {"state": "unsupported", "reason": "no-session-or-trigger-contract"},
-      "wake": {"levels": ["human"], "default": "human", "source": "vendor-docs", "verified": false}
-    },
-    {
-      "id": "grok-bot",
-      "label": "Grok Bot",
-      "aliases": [],
-      "default_install_tier": "notified",
-      "available_tiers": ["connected", "notified"],
-      "connection": {
-        "state": "supported",
-        "mode": "mcp-oauth",
-        "template": "integrations/desktop-agents/grok.md"
-      },
-      "notification": {
-        "state": "supported",
-        "mode": "webhook-trigger",
-        "adapter": "grok-standard-webhook",
-        "delivery_semantics": "provider-accepted",
-        "requires": ["enabled-routine", "standard-webhooks-secret"]
-      },
-      "management": {"state": "unsupported", "reason": "webhook-acceptance-is-not-session-control"},
-      "wake": {"levels": ["provider", "human"], "default": "provider", "source": "vendor-docs", "verified": false}
-    },
-    {
-      "id": "du-mate",
-      "label": "Baidu DuMate",
-      "aliases": ["dumate"],
-      "default_install_tier": "notified",
-      "available_tiers": ["connected", "notified"],
-      "connection": {
-        "state": "supported",
-        "mode": "mcp-oauth",
-        "template": "integrations/desktop-agents/du-mate.mcp.json.example"
-      },
-      "notification": {
-        "state": "supported",
-        "mode": "provider-message",
-        "adapter": "dumate-session-event",
-        "delivery_semantics": "provider-accepted",
-        "requires": ["openapi-admission", "dedicated-agent-session", "api-key-secret"]
-      },
-      "management": {"state": "unsupported", "reason": "notification-route-does-not-own-session-lifecycle"},
-      "wake": {"levels": ["provider", "heartbeat", "human"], "default": "provider", "source": "vendor-docs", "verified": false}
-    }
-  ]
+  {
+   "id": "notified",
+   "rank": 2,
+   "meaning": "OC can deliver a bounded Message notification or trigger; the Agent reads source truth through MCP."
+  }
+ ],
+ "wake_levels": [
+  {
+   "id": "events",
+   "meaning": "The Agent's client subscribes to OC events over MCP and is started by them."
+  },
+  {
+   "id": "provider",
+   "meaning": "OC calls the vendor's message or trigger interface through a notification adapter."
+  },
+  {
+   "id": "channel",
+   "meaning": "OC mentions the Agent in a chat or code channel it already listens to."
+  },
+  {
+   "id": "session",
+   "meaning": "A hook in an open session asks OC for more work before the Agent stops."
+  },
+  {
+   "id": "heartbeat",
+   "meaning": "The Agent's own scheduled task asks OC for work at a fixed interval."
+  },
+  {
+   "id": "human",
+   "meaning": "OC reminds the person, who tells the Agent to ask OC for work."
+  }
+ ],
+ "agent_wake": {
+  "claude": {
+   "levels": [
+    "session",
+    "heartbeat",
+    "human"
+   ],
+   "default": "heartbeat",
+   "source": "vendor-docs",
+   "verified": false
+  },
+  "codex": {
+   "levels": [
+    "session",
+    "heartbeat",
+    "human"
+   ],
+   "default": "heartbeat",
+   "source": "third-party",
+   "verified": false
+  },
+  "pi": {
+   "levels": [
+    "human"
+   ],
+   "default": "human",
+   "source": "unverified",
+   "verified": false
+  },
+  "copilot": {
+   "levels": [
+    "human"
+   ],
+   "default": "human",
+   "source": "third-party",
+   "verified": false
+  },
+  "mcp": {
+   "levels": [
+    "heartbeat",
+    "human"
+   ],
+   "default": "human",
+   "source": "unverified",
+   "verified": false
+  }
+ },
+ "targets": [
+  {
+   "id": "workbuddy",
+   "label": "WorkBuddy",
+   "aliases": [],
+   "default_install_tier": "notified",
+   "available_tiers": [
+    "connected",
+    "notified"
+   ],
+   "connection": {
+    "state": "supported",
+    "mode": "mcp-oauth",
+    "template": "integrations/desktop-agents/workbuddy.mcp.json.example"
+   },
+   "notification": {
+    "state": "supported",
+    "mode": "provider-message",
+    "adapter": "workbuddy-local-assistant",
+    "delivery_semantics": "provider-accepted",
+    "requires": [
+     "third-party-app-approval",
+     "user.localassistant.invokable"
+    ]
+   },
+   "wake": {
+    "levels": [
+     "provider",
+     "heartbeat",
+     "human"
+    ],
+    "default": "provider",
+    "source": "vendor-docs",
+    "verified": false
+   }
+  },
+  {
+   "id": "qwen-work",
+   "label": "QwenWork",
+   "aliases": [
+    "qwen-office"
+   ],
+   "default_install_tier": "connected",
+   "available_tiers": [
+    "connected",
+    "notified"
+   ],
+   "connection": {
+    "state": "supported",
+    "mode": "mcp-oauth",
+    "template": "integrations/desktop-agents/qwen-work.mcp.json.example"
+   },
+   "notification": {
+    "state": "conditional",
+    "mode": "next-activity-hook",
+    "adapter": "qwen-work-hook",
+    "delivery_semantics": "next-session-or-user-prompt",
+    "requires": [
+     "enterprise-hooks",
+     "separately-authorized-hook-bridge"
+    ]
+   },
+   "wake": {
+    "levels": [
+     "heartbeat",
+     "human"
+    ],
+    "default": "heartbeat",
+    "source": "vendor-docs",
+    "verified": false
+   }
+  },
+  {
+   "id": "grok",
+   "label": "Grok",
+   "aliases": [],
+   "default_install_tier": "connected",
+   "available_tiers": [
+    "connected"
+   ],
+   "connection": {
+    "state": "supported",
+    "mode": "mcp-oauth",
+    "template": "integrations/desktop-agents/grok.md"
+   },
+   "notification": {
+    "state": "unsupported",
+    "mode": "none",
+    "adapter": null,
+    "delivery_semantics": "none",
+    "requires": []
+   },
+   "wake": {
+    "levels": [
+     "human"
+    ],
+    "default": "human",
+    "source": "vendor-docs",
+    "verified": false
+   }
+  },
+  {
+   "id": "grok-bot",
+   "label": "Grok Bot",
+   "aliases": [],
+   "default_install_tier": "notified",
+   "available_tiers": [
+    "connected",
+    "notified"
+   ],
+   "connection": {
+    "state": "supported",
+    "mode": "mcp-oauth",
+    "template": "integrations/desktop-agents/grok.md"
+   },
+   "notification": {
+    "state": "supported",
+    "mode": "webhook-trigger",
+    "adapter": "grok-standard-webhook",
+    "delivery_semantics": "provider-accepted",
+    "requires": [
+     "enabled-routine",
+     "standard-webhooks-secret"
+    ]
+   },
+   "wake": {
+    "levels": [
+     "provider",
+     "human"
+    ],
+    "default": "provider",
+    "source": "vendor-docs",
+    "verified": false
+   }
+  },
+  {
+   "id": "du-mate",
+   "label": "Baidu DuMate",
+   "aliases": [
+    "dumate"
+   ],
+   "default_install_tier": "notified",
+   "available_tiers": [
+    "connected",
+    "notified"
+   ],
+   "connection": {
+    "state": "supported",
+    "mode": "mcp-oauth",
+    "template": "integrations/desktop-agents/du-mate.mcp.json.example"
+   },
+   "notification": {
+    "state": "supported",
+    "mode": "provider-message",
+    "adapter": "dumate-session-event",
+    "delivery_semantics": "provider-accepted",
+    "requires": [
+     "openapi-admission",
+     "dedicated-agent-session",
+     "api-key-secret"
+    ]
+   },
+   "wake": {
+    "levels": [
+     "provider",
+     "heartbeat",
+     "human"
+    ],
+    "default": "provider",
+    "source": "vendor-docs",
+    "verified": false
+   }
+  }
+ ]
 }

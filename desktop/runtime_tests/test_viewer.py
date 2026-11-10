@@ -38,7 +38,7 @@ class ViewerTests(unittest.TestCase):
         self.assertTrue(result["viewerOnly"])
         self.assertEqual(result["authorizationScope"], "browser-session")
         self.assertEqual(result["agents"], [])
-        self.assertFalse(result["execution"]["enabled"])
+        self.assertNotIn("execution", result)
         self.assertEqual(self.call("status")["phase"], "ready")
         self.assertFalse(self.call("doctor")["doctor"]["localBrainRequired"])
         self.assertTrue(all(kind == "probe" for kind, _ in self.effects.calls))
@@ -55,7 +55,7 @@ class ViewerTests(unittest.TestCase):
         self.assertTrue(result["safeToUninstall"])
         self.assertEqual(result["authority"], "browser-only")
 
-    def test_legacy_execution_metadata_is_not_silently_adopted_or_discarded(self):
+    def test_legacy_agent_enrollment_is_not_silently_adopted_or_discarded(self):
         self.call("status")
         saved = runtime._empty_state()
         saved.update(mode="join", endpoint="https://brain.example", phase="ready", agents=["codex"])
@@ -70,15 +70,14 @@ class ViewerTests(unittest.TestCase):
         self.assertFalse(result["ok"])
         self.assertEqual(result["error"]["code"], "legacy_connection")
 
-    def test_viewer_state_cannot_claim_agent_execution_or_accept_credential_fields(self):
+    def test_viewer_state_cannot_claim_agent_enrollment_or_accept_credential_fields(self):
         self.call("connect-view", endpoint="https://brain.example", confirmed=True)
-        for action in ["connect-agent", "enable-execution", "disable-execution"]:
-            result = runtime.dispatch({"action": action, "input": {"agent": "codex"} if action == "connect-agent" else {"confirmed": True} if action == "enable-execution" else {},
-                                       "stateRoot": str(self.root)}, self.effects)
-            self.assertFalse(result["ok"])
-            self.assertEqual(result["error"]["code"], "viewer_scope")
+        result = runtime.dispatch({"action": "connect-agent", "input": {"agent": "codex"},
+                                   "stateRoot": str(self.root)}, self.effects)
+        self.assertFalse(result["ok"])
+        self.assertEqual(result["error"]["code"], "viewer_scope")
         state = runtime._load_state(self.root)
-        state["executionEnabled"] = True
+        state["agents"] = ["codex"]
         runtime._write_json(self.root / "state.json", state)
         result = runtime.dispatch({"action": "status", "stateRoot": str(self.root)}, self.effects)
         self.assertFalse(result["ok"])
@@ -90,8 +89,7 @@ class ViewerTests(unittest.TestCase):
 
     def test_new_local_brain_status_and_disconnect_do_not_inspect_independent_agent_connection(self):
         effects = EffectsDouble()
-        effects.execution_metadata = lambda _endpoint: self.fail("Independent Client metadata must not be read")
-        effects.execution_status = lambda _endpoint: self.fail("Independent Host must not be scanned")
+        effects.machine_metadata = lambda _endpoint: self.fail("Independent Client metadata must not be read")
         effects.check_connection = lambda _endpoint: self.fail("Existing Agent connection must not gate Brain creation")
         created = runtime.dispatch({"action": "create", "input": {"confirmed": True}, "stateRoot": str(self.root)}, effects)
         self.assertTrue(created["ok"], created)

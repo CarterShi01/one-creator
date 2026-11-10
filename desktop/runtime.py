@@ -43,7 +43,7 @@ MAX_RESPONSE = 256 * 1024
 SCHEMA = "oc.desktop-state/1"
 ACTIONS = frozenset({
     "status", "doctor", "create", "join", "start", "stop", "disconnect",
-    "connect-agent", "enable-execution", "disable-execution", "prepare-uninstall", "account-service",
+    "connect-agent", "prepare-uninstall", "account-service",
     "connect-view", "disconnect-view", "owner-continue",
 })
 PHASES = frozenset({
@@ -52,9 +52,8 @@ PHASES = frozenset({
 FIELDS = {
     "status": set(), "doctor": set(), "start": set(), "stop": set(), "account-service": set(),
     "connect-view": {"confirmed", "endpoint"}, "disconnect-view": {"confirmed"}, "owner-continue": {"confirmed"},
-    "disable-execution": set(), "disconnect": {"confirm", "confirmed"},
+    "disconnect": {"confirm", "confirmed"},
     "prepare-uninstall": {"confirmed"},
-    "enable-execution": {"confirm", "confirmed", "providerUrl", "machineRef"},
     "join": {"confirm", "confirmed", "endpoint", "authorizationCode", "code"},
     "connect-agent": {"agent", "confirm", "confirmed", "code"},
     # The native center ships inside the application: creating it needs only consent.
@@ -600,7 +599,7 @@ class Effects:
         native = register_host(agent, declaration, client_root=self.client_root, home=Path.home())
         return {"agent": agent, "hand": "mcp", "registration": declaration,
                 "registrationState": "host-action-required", "sessionsOwned": False,
-                **self.execution_metadata(endpoint), **native}
+                **self.machine_metadata(endpoint), **native}
 
     def ensure_mcp_launcher(self):
         """Install only the missing MCP entry via the existing owned-file transaction."""
@@ -677,167 +676,16 @@ class Effects:
         finally:
             module.urllib = original
 
-    def execution_metadata(self, endpoint):
+    def machine_metadata(self, endpoint):
+        """Return only this machine's admitted identity; OC hosts no Agent runtime."""
         if sys.platform == "win32":
-            return self._wsl_rpc("metadata", endpoint=endpoint)
+            machine = self._wsl_rpc("metadata", endpoint=endpoint).get("machineRef")
         else:
             path = self.client_root / "machine-ref"
             machine = _private_read(path).decode().strip() if path.exists() else None
-            config = self.client_root / "components" / "omnigent-host" / "config.json"
-            provider = _json(_private_read(config)).get("server_url") if config.exists() else None
         if machine is not None and (not isinstance(machine, str) or not re.fullmatch(r"machine://[a-z0-9][a-z0-9._-]{0,127}", machine)):
             fail("unsafe_state", "The admitted machine identity is invalid.")
-        return {"machineRef": machine, "providerUrl": endpoint_origin(provider) if provider is not None else None}
-
-    def _oc(self, arguments, *, timeout=60):
-        if sys.platform != "win32" and arguments[:1] == ["omnigent"]:
-            from distribution.client.product_rpc import ProductEffects
-            return ProductEffects(bridge_root=Path(__file__).resolve().parents[1],
-                                  client_root=self.client_root, run=self.run, http=self.http)._oc(arguments, timeout=timeout)
-        if sys.platform == "win32":
-            candidates = [
-                Path.home() / ".oc" / "bin" / "oc.ps1",
-                Path(__file__).resolve().parents[1] / "distribution" / "cli" / "oc.ps1",
-                Path(getattr(sys, "_MEIPASS", Path(__file__).resolve().parents[1])) / "distribution" / "cli" / "oc.ps1",
-                self.client_root / "lib" / "distribution" / "cli" / "oc.ps1",
-            ]
-            launcher = next((p for p in candidates if p.is_file()), None)
-            shell = shutil.which("powershell.exe")
-            if launcher is None or not shell:
-                fail("prerequisite_missing", "The existing OC Windows/WSL facade is not installed.")
-            command = [shell, "-NoLogo", "-NoProfile", "-NonInteractive",
-                       "-File", str(launcher), *arguments]
-        else:
-            candidates = [
-                Path.home() / ".local" / "bin" / "oc",
-                Path(__file__).resolve().parents[1] / "distribution" / "cli" / "oc",
-                Path(getattr(sys, "_MEIPASS", Path(__file__).resolve().parents[1])) / "distribution" / "cli" / "oc",
-                self.client_root / "lib" / "distribution" / "cli" / "oc",
-            ]
-            launcher = next((p for p in candidates if p.is_file()), None)
-            if launcher is None:
-                fail("prerequisite_missing", "The existing OC Client launcher is not installed.")
-            command = ["/bin/bash", str(launcher), *arguments]
-        environment = {k: v for k, v in os.environ.items()
-                       if not k.startswith("OC_") and k not in {"PYTHONPATH", "PYTHONHOME"}}
-        result = self.run(command, timeout=timeout, env=environment)
-        if result.returncode:
-            fail("client_operation_failed", "The existing OC Client operation failed; credentials and command output were withheld.")
-        return result.stdout
-
-    def execution_status(self, endpoint):
-        if sys.platform == "win32":
-            return self._wsl_rpc("execution-status", providerUrl=endpoint)
-        state = self.client_root / "installations" / "omnigent-host" / "user.json"
-        binary = shutil.which("omnigent") or shutil.which("omni")
-        receipt = None
-        if state.exists():
-            receipt = _json(_private_read(state))
-            candidate = receipt.get("binary")
-            if not binary and isinstance(candidate, str) and Path(candidate).is_absolute() and Path(candidate).is_file():
-                binary = candidate
-        if not binary:
-            return {"status": "disabled", "hostOnline": False, "machineLinked": False}
-        try:
-            completed = self.run([binary, "host", "status", "--all", "--json"], timeout=25)
-            if completed.returncode:
-                return {"status": "unknown", "hostOnline": False, "machineLinked": False}
-            value = _json(completed.stdout.encode())
-        except FacadeError as error:
-            if error.code == "prerequisite_missing":
-                return {"status": "disabled", "hostOnline": False, "machineLinked": False}
-            return {"status": "unknown", "hostOnline": False, "machineLinked": False}
-        except (OSError, subprocess.SubprocessError):
-            return {"status": "unknown", "hostOnline": False, "machineLinked": False}
-        rows = value.get("daemons") if isinstance(value, dict) else None
-        if not isinstance(rows, list) or len(rows) > 200:
-            fail("invalid_response", "The existing Host returned an invalid status.")
-        if any(not isinstance(r, dict) or r.get("process") not in {"online", "offline"} for r in rows):
-            return {"status": "unknown", "hostOnline": False, "machineLinked": False}
-        live = [r for r in rows if isinstance(r, dict) and r.get("process") == "online"]
-        if endpoint is not None and any(r.get("server_url") != endpoint for r in live):
-            fail("brain_conflict", "A Host for another OC is active; it will not be switched or stopped.")
-        online = bool(live) and all(r.get("host_status") == "online" and not r.get("error") for r in live)
-        linked, machine_ref = False, None
-        if receipt is not None:
-            linked = receipt.get("link_state") == "linked"
-            machine_ref = receipt.get("machine_ref")
-        return {"status": "online" if online else "offline", "hostOnline": online,
-                "machineLinked": linked, "hostId": live[0].get("host_id") if len(live) == 1 else None,
-                "machineRef": machine_ref}
-
-    def prepare_execution(self, endpoint, provider_url, machine_ref, receipt):
-        if sys.platform == "win32":
-            self._wsl_rpc("prepare-execution", endpoint=endpoint, providerUrl=provider_url, machineRef=machine_ref, receipt=receipt)
-            return
-        admitted = self.execution_metadata(endpoint)["machineRef"]
-        if machine_ref != admitted:
-            fail("machine_conflict", "Execution must use this enrolled machine's identity.")
-        observed = self.execution_status(provider_url)
-        if observed["status"] == "unknown":
-            fail("execution_state_unknown", "Existing Host state cannot be verified; no Host was started or stopped.")
-        if observed["hostOnline"] and (receipt is None or observed.get("hostId") != receipt.get("hostId")):
-            fail("execution_not_owned", "An existing Host was preserved; desktop cannot claim or stop its sessions.")
-
-    def owned_execution_receipt(self, endpoint):
-        if sys.platform == "win32":
-            return self._wsl_rpc("execution-receipt", endpoint=endpoint).get("receipt")
-        path = self.client_root / "installations" / "product-execution" / "receipt.json"
-        if not path.exists():
-            return None
-        value = _json(_private_read(path))
-        if (not isinstance(value, dict) or set(value) != {"schema", "endpoint", "providerUrl", "machineRef", "hostId"}
-                or value.get("schema") != "oc.product-execution/1" or value.get("endpoint") != endpoint
-                or endpoint_origin(value.get("providerUrl")) != value["providerUrl"]
-                or not isinstance(value.get("machineRef"), str)
-                or not re.fullmatch(r"machine://[a-z0-9][a-z0-9._-]{0,127}", value["machineRef"])
-                or not isinstance(value.get("hostId"), str) or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._:-]{0,255}", value["hostId"])):
-            fail("unsafe_state", "Product execution activation receipt is invalid.")
-        observed = self.execution_status(value["providerUrl"])
-        if observed["status"] == "unknown" or (observed["hostOnline"] and observed.get("hostId") != value["hostId"]):
-            fail("execution_ownership_unknown", "Recorded Host identity could not be verified; no Host was stopped.")
-        return {key: value[key] for key in ("providerUrl", "machineRef", "hostId")}
-
-    def set_execution(self, endpoint, enabled, *, provider_url=None, machine_ref=None, receipt=None):
-        if sys.platform == "win32":
-            return self._wsl_rpc("set-execution", endpoint=endpoint, enabled=enabled,
-                                 providerUrl=provider_url, machineRef=machine_ref, receipt=receipt)["receipt"]
-        if provider_url is None:
-            fail("provider_metadata_missing", "No execution provider URL was supplied or advertised by the existing Host configuration.")
-        if enabled:
-            previous = self.execution_status(provider_url)
-            machine = _private_read(self.client_root / "machine-ref").decode().strip()
-            if not re.fullmatch(r"machine://[a-z0-9][a-z0-9._-]{0,127}", machine):
-                fail("unsafe_state", "Existing machine identity is invalid.")
-            if machine_ref is not None and machine_ref != machine:
-                fail("machine_conflict", "Execution must use this enrolled machine's identity.")
-            if previous["hostOnline"]:
-                if receipt is None or receipt.get("hostId") != previous.get("hostId"):
-                    fail("execution_not_owned", "An existing Host was preserved; desktop cannot claim or stop its sessions.")
-                return receipt
-            self._oc(["omnigent", "connect", "--server", provider_url, "--non-interactive", "--machine", machine], timeout=180)
-            observed = self.execution_status(provider_url)
-            if not observed["hostOnline"] or not observed["machineLinked"]:
-                fail("execution_not_ready", "Host activation was requested, but online state and OC Machine linking are not both verified.")
-            if not isinstance(observed.get("hostId"), str) or not observed["hostId"]:
-                fail("execution_ownership_unknown", "The new Host identity was not verified; desktop will not stop an unowned Host.")
-            return {"providerUrl": provider_url, "machineRef": machine, "hostId": observed["hostId"]}
-        else:
-            if not isinstance(receipt, dict) or not receipt.get("hostId"):
-                fail("execution_not_owned", "No verified desktop Host ownership receipt exists; no Host was stopped.")
-            observed = self.execution_status(provider_url)
-            if not observed["hostOnline"]:
-                if observed["status"] == "unknown":
-                    fail("execution_ownership_unknown", "Host state is unknown; ownership and connection were preserved.")
-                return receipt
-            proof = self.owned_execution_receipt(endpoint)
-            if (observed.get("hostId") != receipt["hostId"]
-                    or (observed.get("machineRef") != receipt["machineRef"] and proof != receipt)):
-                fail("execution_not_owned", "The live Host no longer matches the desktop ownership receipt; no Host was stopped.")
-            self._oc(["omnigent", "stop", "--server", provider_url], timeout=90)
-            if self.execution_status(provider_url)["hostOnline"]:
-                fail("execution_still_active", "The Host is still online; the connection was preserved.")
-            return receipt
+        return {"machineRef": machine}
 
     def disconnect(self, endpoint):
         if sys.platform == "win32":
@@ -932,7 +780,7 @@ class Effects:
 def _empty_state():
     return {"schema": SCHEMA, "mode": None, "endpoint": None, "phase": "unconfigured",
             "instanceRoot": None, "instanceId": None, "stopped": False,
-            "agents": [], "executionEnabled": False, "executionReceipt": None, "lastError": None,
+            "agents": [], "lastError": None,
             "installerImage": None, "installerVersion": None, "viewerOnly": False}
 
 
@@ -942,13 +790,18 @@ def _load_state(root):
         return _empty_state()
     saved = _json(_private_read(path))
     empty = _empty_state()
+    if isinstance(saved, dict) and ("executionEnabled" in saved or "executionReceipt" in saved):
+        # State written before the Omnigent Host was removed. OC never owns or
+        # stops an Agent runtime any more, so the old execution keys are
+        # dropped as-is; whatever they recorded is left untouched outside OC.
+        saved = {k: v for k, v in saved.items() if k not in {"executionEnabled", "executionReceipt"}}
     if isinstance(saved, dict) and "viewerOnly" not in saved:
         saved = {**saved, "viewerOnly": False}
     if isinstance(saved, dict) and set(saved) == set(empty) - {"installerImage", "installerVersion"}:
         saved = {**saved, "installerImage": None, "installerVersion": None}
     if (not isinstance(saved, dict) or set(saved) != set(empty) or saved.get("schema") != SCHEMA
             or saved.get("mode") not in {None, "create", "join"} or saved.get("phase") not in PHASES
-            or type(saved.get("stopped")) is not bool or type(saved.get("executionEnabled")) is not bool
+            or type(saved.get("stopped")) is not bool
             or type(saved.get("viewerOnly")) is not bool
             or (saved.get("lastError") is not None and (not isinstance(saved["lastError"], str)
                                                        or not re.fullmatch(r"[a-z_]{1,80}", saved["lastError"])))
@@ -959,9 +812,8 @@ def _load_state(root):
         if saved != empty:
             fail("unsafe_state", "Unconfigured desktop metadata contains a connection.")
     else:
-        if saved["viewerOnly"] and (saved["mode"] != "join" or saved["agents"]
-                                   or saved["executionEnabled"] or saved["executionReceipt"] is not None):
-            fail("unsafe_state", "Viewer metadata cannot own Agent or Host execution.")
+        if saved["viewerOnly"] and (saved["mode"] != "join" or saved["agents"]):
+            fail("unsafe_state", "Viewer metadata cannot own Agent enrollment.")
         if endpoint_origin(saved["endpoint"]) != saved["endpoint"]:
             fail("unsafe_state", "Saved endpoint origin is invalid.")
         if saved["mode"] == "create":
@@ -978,22 +830,12 @@ def _load_state(root):
                     or not isinstance(saved["installerVersion"], str)
                     or not re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+(?:-[0-9A-Za-z.-]+)?", saved["installerVersion"])):
                 fail("unsafe_state", "The saved signed-installer metadata is invalid.")
-        receipt = saved["executionReceipt"]
-        if receipt is not None:
-            if (not isinstance(receipt, dict) or set(receipt) != {"providerUrl", "machineRef", "hostId"}
-                    or not isinstance(receipt["machineRef"], str)
-                    or not re.fullmatch(r"machine://[a-z0-9][a-z0-9._-]{0,127}", receipt["machineRef"])
-                    or not isinstance(receipt["hostId"], str) or not receipt["hostId"]
-                    or endpoint_origin(receipt["providerUrl"]) != receipt["providerUrl"]):
-                fail("unsafe_state", "Desktop Host ownership metadata is invalid.")
     return saved
 
 
 def _snapshot(state, effects):
     result = {"mode": state["mode"], "endpoint": state["endpoint"], "phase": state["phase"],
               "agents": list(state["agents"]),
-              "execution": {"enabled": state["executionEnabled"], "status": "disabled",
-                            "hostOnline": False, "machineLinked": False, "owned": False},
               "local": {"installed": False, "live": False, "ready": False}}
     if state["lastError"] is not None:
         result["lastError"] = state["lastError"]
@@ -1005,13 +847,8 @@ def _snapshot(state, effects):
                       phase="ready" if effects.probe(endpoint) else "offline")
         result["nextStep"] = "Open Workspace; its browser session decides access. Agent enrollment is separate."
         return result
-    if state["mode"] == "join" or state["agents"] or state["executionEnabled"] or state["executionReceipt"]:
-        metadata = effects.execution_metadata(endpoint)
-        result.update(metadata)
-        provider = (state.get("executionReceipt") or {}).get("providerUrl", metadata["providerUrl"])
-        observed = effects.execution_status(provider)
-        result["execution"].update({k: observed[k] for k in ("status", "hostOnline", "machineLinked")})
-        result["execution"]["owned"] = state.get("executionReceipt") is not None
+    if state["mode"] == "join" or state["agents"]:
+        result.update(effects.machine_metadata(endpoint))
     if state["mode"] == "create":
         local = effects.local_status(Path(state["instanceRoot"]))
         result["local"] = {k: bool(local.get(k)) for k in ("installed", "live", "ready")}
@@ -1056,17 +893,7 @@ def _prepare_uninstall(state, root, effects):
                 "previousMode": previous_mode, "authority": "browser-only",
                 "state": _snapshot(state, effects)}
     if previous_mode is not None:
-        endpoint, receipt = state["endpoint"], state["executionReceipt"]
-        if state["executionEnabled"] or receipt is not None:
-            effects.set_execution(endpoint, False, provider_url=(receipt or {}).get("providerUrl"),
-                                  receipt=receipt)
-            observed = effects.execution_status((receipt or {}).get("providerUrl"))
-            if observed.get("status") not in {"disabled", "offline"} or observed.get("hostOnline") is not False:
-                fail("execution_ownership_unknown", "The owned Host has no verified stopped state; uninstall was blocked.")
-            # Commit each verified boundary before remote revocation or Core
-            # control: a later failure must retain an accurate recovery state.
-            state["executionEnabled"] = False
-            _write_json(root / "state.json", state)
+        endpoint = state["endpoint"]
         if previous_mode == "create":
             instance_root = Path(state["instanceRoot"])
             if effects.local_status(instance_root).get("installed") is not True:
@@ -1078,16 +905,6 @@ def _prepare_uninstall(state, root, effects):
             state.update(stopped=True, phase="stopped", lastError=None)
             _write_json(root / "state.json", state)
         else:
-            # Revocation must not remove a connection used by an unowned Host,
-            # nor treat an unavailable provider as proof that no Host exists.
-            provider = (receipt or {}).get("providerUrl")
-            if provider is None:
-                provider = effects.execution_metadata(endpoint)["providerUrl"]
-            execution = effects.execution_status(provider)
-            if execution.get("status") not in {"disabled", "offline", "online"}:
-                fail("execution_state_unknown", "Host state cannot be verified; uninstall was blocked and the connection was retained.")
-            if execution.get("hostOnline") is not False:
-                fail("execution_not_owned", "An active Host was preserved; uninstall cannot revoke its connection.")
             if not effects.probe(endpoint):
                 fail("endpoint_unreachable", "OC is offline; uninstall cannot confirm authority revocation. Reconnect and retry; recovery state was retained.")
             effects.disconnect(endpoint)
@@ -1098,8 +915,6 @@ def _prepare_uninstall(state, root, effects):
     snapshot = {
         "mode": state["mode"], "endpoint": state["endpoint"], "phase": state["phase"],
         "agents": list(state["agents"]),
-        "execution": {"enabled": False, "owned": state["executionReceipt"] is not None,
-                      "status": "disabled", "hostOnline": False, "machineLinked": False},
         "local": {"installed": previous_mode == "create", "live": False, "ready": False},
     }
     return {"prepared": True, "safeToUninstall": True, "dataPreserved": True,
@@ -1111,10 +926,10 @@ def _prepare_uninstall(state, root, effects):
 def _handle(action, inputs, root, effects):
     state = _load_state(root)
     if action == "disconnect-view":
-        if (state["mode"] == "join" and not state["viewerOnly"]) or state["agents"] or state["executionEnabled"] or state["executionReceipt"]:
+        if (state["mode"] == "join" and not state["viewerOnly"]) or state["agents"]:
             fail("legacy_connection", "Legacy desktop-owned Agent enrollment was preserved. Use its explicit cleanup instead of browser-view disconnection.")
         action = "disconnect"
-    if state["viewerOnly"] and action in {"connect-agent", "enable-execution", "disable-execution"}:
+    if state["viewerOnly"] and action == "connect-agent":
         fail("viewer_scope", "This desktop connection is browser-only. Run Agent enrollment on the Agent's own machine.")
     if action == "prepare-uninstall":
         if inputs.get("confirmed") is not True:
@@ -1150,17 +965,8 @@ def _handle(action, inputs, root, effects):
         if effects.begin_owner(Path(state["instanceRoot"])) is None:
             fail("owner_configuration_required", "The installed Brain has no official account configuration.")
         return _snapshot(state, effects)
-    if action == "disable-execution" and not state["executionEnabled"] and state["executionReceipt"] is None:
-        # Quit must not require a reachable brain/WSL, nor discover or stop an
-        # unrelated user Host when this facade never enabled execution.
-        return {
-            "mode": state["mode"], "endpoint": state["endpoint"], "phase": state["phase"],
-            "agents": list(state["agents"]), "unchanged": True,
-            "execution": {"enabled": False, "owned": False, "status": "disabled",
-                          "hostOnline": False, "machineLinked": False},
-        }
     state["lastError"] = None
-    if action in {"create", "join", "enable-execution", "disconnect"} and inputs.get("confirm", inputs.get("confirmed")) is not True:
+    if action in {"create", "join", "disconnect"} and inputs.get("confirm", inputs.get("confirmed")) is not True:
         fail("confirmation_required", "This action requires input.confirmed to be true.")
     if action == "create":
         if state["mode"] == "join":
@@ -1223,24 +1029,15 @@ def _handle(action, inputs, root, effects):
                 fail("installation_incomplete", "The incomplete local installation has no verified stopped state; use existing deployment recovery before disconnecting.")
             if local.get("live") or ((instance_root.exists() or local.get("exists")) and not state["stopped"]):
                 fail("local_brain_running", "Stop the local brain explicitly before disconnecting; data will be preserved.")
-            if not state["agents"] and not state["executionEnabled"] and state["executionReceipt"] is None:
+            if not state["agents"]:
                 state = _empty_state()
                 _write_json(root / "state.json", state)
                 return _snapshot(state, effects)
-        receipt = state["executionReceipt"]
-        provider = (receipt or {}).get("providerUrl") or effects.execution_metadata(state["endpoint"])["providerUrl"]
-        execution = effects.execution_status(provider)
-        if state["executionEnabled"] or receipt is not None:
-            effects.set_execution(state["endpoint"], False, provider_url=provider, receipt=receipt)
-        elif execution["hostOnline"]:
-            fail("execution_not_owned", "A pre-existing Host is active; it was not stopped and the connection was retained.")
         effects.disconnect(state["endpoint"])
         state = _empty_state()
         _write_json(root / "state.json", state)
         return _snapshot(state, effects)
     else:
-        if state["mode"] is None and action == "disable-execution":
-            return _snapshot(state, effects)
         if state["mode"] is None:
             fail("not_configured", "Choose create or join explicitly before this action.")
         endpoint = state["endpoint"]
@@ -1249,11 +1046,6 @@ def _handle(action, inputs, root, effects):
                 fail("remote_brain", "A joined machine cannot start or stop its remote brain.")
             effects.local_control(Path(state["instanceRoot"]), action == "start")
             state["stopped"] = action == "stop"
-        elif action == "disable-execution":
-            receipt = state["executionReceipt"]
-            if state["executionEnabled"] or receipt is not None:
-                effects.set_execution(endpoint, False, provider_url=(receipt or {}).get("providerUrl"), receipt=receipt)
-            state["executionEnabled"] = False
         else:
             if action == "connect-agent":
                 agent = inputs.get("agent")
@@ -1297,28 +1089,6 @@ def _handle(action, inputs, root, effects):
                     state["agents"].append(agent)
                 result = _snapshot(state, effects)
                 result.update(agent_result)
-            elif action == "enable-execution":
-                metadata = effects.execution_metadata(endpoint)
-                provider_value = inputs.get("providerUrl") or metadata["providerUrl"]
-                if provider_value is None:
-                    fail("provider_metadata_missing", "The existing Client has no advertised execution provider URL; configure it through the supported Host flow or supply providerUrl explicitly.")
-                provider = endpoint_origin(provider_value)
-                machine = inputs.get("machineRef") or metadata["machineRef"]
-                if machine is None:
-                    fail("machine_metadata_missing", "The existing Client has no admitted machine identity; complete device enrollment first.")
-                if machine is not None and (not isinstance(machine, str) or not re.fullmatch(r"machine://[a-z0-9][a-z0-9._-]{0,127}", machine)):
-                    fail("invalid_machine", "machineRef must identify this enrolled OC machine.")
-                if state["executionReceipt"] is not None and provider != state["executionReceipt"]["providerUrl"]:
-                    fail("brain_conflict", "An owned Host cannot silently switch provider.")
-                effects.prepare_execution(endpoint, provider, machine, state["executionReceipt"])
-                # Persist intent before activation; uncertain activation must not
-                # look disabled or authorize an unscoped stop on the next launch.
-                state["executionEnabled"] = True
-                _write_json(root / "state.json", state)
-                receipt = effects.set_execution(endpoint, True, provider_url=provider,
-                                                machine_ref=machine, receipt=state["executionReceipt"])
-                state["executionReceipt"] = receipt
-                _write_json(root / "state.json", state)
         if action != "connect-agent":
             result = _snapshot(state, effects)
     state["lastError"] = None
@@ -1347,7 +1117,7 @@ def dispatch(request: Any, effects: Effects | None = None) -> dict[str, Any]:
             inputs["configPath"] = inputs.pop("configFile")
         if "authorizationCode" in inputs and "code" in inputs and inputs["authorizationCode"] != inputs["code"]:
             fail("invalid_input", "Conflicting authorization code fields are not allowed.")
-        if action in {"create", "join", "connect-view", "disconnect-view", "owner-continue", "enable-execution", "disconnect"} and inputs.get("confirm", inputs.get("confirmed")) is not True:
+        if action in {"create", "join", "connect-view", "disconnect-view", "owner-continue", "disconnect"} and inputs.get("confirm", inputs.get("confirmed")) is not True:
             fail("confirmation_required", "This action requires input.confirmed to be true.")
         if action == "prepare-uninstall" and inputs.get("confirmed") is not True:
             fail("confirmation_required", "This action requires input.confirmed to be true.")
@@ -1370,18 +1140,6 @@ def dispatch(request: Any, effects: Effects | None = None) -> dict[str, Any]:
                                 and (not isinstance(error, FacadeError) or error.code not in nonmutating_failures)):
                             state = _load_state(root)
                             if state["mode"] is not None:
-                                if action == "enable-execution" and state["executionEnabled"] and state["executionReceipt"] is None:
-                                    discover = getattr(effects, "owned_execution_receipt", None)
-                                    if discover is not None:
-                                        try:
-                                            state["executionReceipt"] = discover(state["endpoint"])
-                                        except Exception:
-                                            pass
-                                    if state["executionReceipt"] is None and _public_error(error)["code"] in {
-                                        "prerequisite_missing", "runtime_release_unavailable",
-                                        "runtime_release_invalid", "runtime_install_failed",
-                                    }:
-                                        state["executionEnabled"] = False
                                 state["lastError"] = _public_error(error)["code"]
                                 state["phase"] = "error"
                                 _write_json(root / "state.json", state)

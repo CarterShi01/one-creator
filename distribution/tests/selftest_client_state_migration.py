@@ -48,9 +48,7 @@ def main() -> int:
         v3 = migrate_distribution_v3(target)
         canonical = credentials / "hands" / "claude-code"
         assert canonical.read_text() == "legacy-hand\n" and mode(canonical) == 0o600
-        assert json.loads((target.root / "desired.json").read_text())["components"] == {
-            "omnigent-host": "absent",
-        }
+        assert json.loads((target.root / "desired.json").read_text())["components"] == {}
         assert v3["retained"][0]["reason"] == "legacy-fallback-awaiting-online-repair"
         before_v3 = (target.migration_receipts / "distribution-v3.json").read_bytes()
         assert migrate_distribution_v3(target) == v3

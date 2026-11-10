@@ -26,24 +26,19 @@ def setup_origin(value: str) -> str:
     _ = url.port
     return value.rstrip("/")
 
-def provider_address(value: str) -> str:
-    if not isinstance(value, str) or re.search(r"[\s\\\x00-\x1f\x7f]", value):
-        raise ValueError("invalid_provider_address")
-    url = urlsplit(value)
-    setup_origin(f"{url.scheme}://{url.netloc}")
-    if url.query or url.fragment or ".." in url.path.split("/"):
-        raise ValueError("invalid_provider_address")
-    return value.rstrip("/")
+
+#: Agent kinds the enroll command accepts, with their display labels.
+_AGENTS = (("claude", "Claude Code"), ("codex", "Codex"), ("pi", "Pi"),
+           ("copilot", "GitHub Copilot"), ("mcp", "Generic MCP"))
 
 
-def setup_contract(origin: str, provider_url: str, catalog: ReleaseCatalog | None) -> dict:
+def setup_contract(origin: str, catalog: ReleaseCatalog | None) -> dict:
+    """What an Agent reads to connect itself to this OC and start taking work.
+
+    OC never installs, launches or hosts an Agent. Enrollment only connects the
+    Agent over MCP; the ``dispatch`` section says how it learns of work.
+    """
     origin = setup_origin(origin)
-    provider = None
-    if provider_url:
-        try:
-            provider = provider_address(provider_url)
-        except ValueError:
-            provider = None
     software = {"state": "unavailable", "source": "selected_oc",
                 "verification": "signed_or_pinned_release", "version": None,
                 "reason": "The Agent-led Client release has not been published for this OC."}
@@ -73,41 +68,33 @@ def setup_contract(origin: str, provider_url: str, catalog: ReleaseCatalog | Non
     platforms = []
     for platform in ("linux", "macos", "windows"):
         entrance = origin + ("/oc.ps1" if platform == "windows" else "/oc")
-        bootstrap = f"irm '{entrance}' | iex" if platform == "windows" else f"curl -fsSL {shlex.quote(entrance)} | bash -s -- enroll --agent mcp --mcp-only"
-        enrollment = '& "$HOME\\.oc\\bin\\oc.cmd" enroll --agent mcp --mcp-only' if platform == "windows" else '"$HOME/.local/bin/oc" enroll --agent mcp --mcp-only'
+        bootstrap = f"irm '{entrance}' | iex" if platform == "windows" else f"curl -fsSL {shlex.quote(entrance)} | bash -s -- enroll --agent mcp"
+        enrollment = '& "$HOME\\.oc\\bin\\oc.cmd" enroll --agent mcp' if platform == "windows" else '"$HOME/.local/bin/oc" enroll --agent mcp'
         platforms.append({
             "platform": platform, "entrance_url": entrance, "readme_url": origin + "/setup",
             "bootstrap_command": bootstrap if software["state"] == "available" else None,
             "enrollment_command": enrollment if software["state"] == "available" else None,
-            "requirements": (["Windows PowerShell and WSL with Python 3.12+", "Managed Agent execution uses its supported WSL or explicit native bridge"]
-                             if platform == "windows" else ["Python 3.12+ and Node.js 22+", "Managed execution needs uv and supported Agent authorization",
-                                                           "Persistent Host uses systemd user" if platform == "linux" else "Persistent Host uses launchd"]),
+            "requirements": (["Windows PowerShell and WSL with Python 3.12+"]
+                             if platform == "windows" else ["Python 3.12+"]),
         })
     return {
-        "schema_version": "oc.agent-setup/1", "product": "ContextOctopus", "oc_origin": origin,
+        "schema_version": "oc.agent-setup/2", "product": "ContextOctopus", "oc_origin": origin,
         "setup_url": origin + "/setup", "contract_url": origin + "/api/setup", "software": software,
-        "provider": {"state": "available" if provider else "unavailable", "server_url": provider},
         "platforms": platforms,
         "capability_tiers": capability_tiers(),
         "entry_targets": public_entry_catalog(),
         "dispatch": dispatch_contract(),
         "agents": [
-            {"name": name, "label": label, "mcp": "supported", "managed_entry": entry,
-             "native_daily_sessions": "unsupported", "capability_tier": "managed" if entry else "connected",
-             "wake": agent_wake(name)}
-            for name, label, entry in (("claude", "Claude Code", "oc agent claude"),
-                                       ("codex", "Codex", "oc agent codex"),
-                                       ("pi", "Pi", "oc agent pi"), ("copilot", "GitHub Copilot", "oc agent copilot"),
-                                       ("mcp", "Generic MCP", None))
+            {"name": name, "label": label, "mcp": "supported",
+             "enroll_command": f"oc enroll --agent {name}", "wake": agent_wake(name)}
+            for name, label in _AGENTS
         ],
-        "consent": {"mcp": {"required": True, "scope": "Configure this Agent's scoped OC MCP access"},
-                    "host": {"required": True, "optional": True,
-                             "scope": "Install/enable supported background execution only after explicit confirmation"}},
+        "consent": {"mcp": {"required": True, "scope": "Configure this Agent's scoped OC MCP access"}},
         "authorization": {"authority": "selected_oc", "request_path": "/v1/account/device-authorizations",
                           "exchange_path": "/v1/account/device-authorizations/exchange", "browser_path": "/link",
                           "continuation": "one_time_code_to_requesting_agent"},
-        "limitations": ["MCP access, browser identity and Host execution are separate permissions.",
-                        "Use enroll --managed --confirmed only after reviewing background execution scope.",
-                        "A registered Host does not adopt arbitrary existing or original IDE Sessions.",
+        "limitations": ["MCP access and browser identity are separate permissions.",
+                        "OC does not install, launch or control any Agent; the Agent asks OC for work.",
+                        "Automations an Agent runs on its own schedule belong to that Agent; OC only records them.",
                         "Software comes from this OC's verified release catalog; official mirrors may be configured by its operator."],
     }
