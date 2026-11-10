@@ -111,6 +111,34 @@ rollback_on_smoke_failure() {
 }
 trap rollback_on_smoke_failure ERR
 
+SMOKE_DIR="$(mktemp -d)"
+cleanup_smoke() {
+  find "$SMOKE_DIR" -mindepth 1 -delete
+  rmdir "$SMOKE_DIR"
+}
+trap cleanup_smoke EXIT
+
+PREVIEW_ACCESS_CODE="${CONTEXTOCTOPUS_PREVIEW_ACCESS_CODE:-}"
+CURL_AUTH=()
+if [[ -n "$PREVIEW_ACCESS_CODE" ]]; then
+  [[ "$PREVIEW_ACCESS_CODE" =~ ^[A-Za-z0-9-]{20,128}$ ]] || {
+    echo 'CONTEXTOCTOPUS_PREVIEW_ACCESS_CODE has an invalid format' >&2
+    false
+  }
+  cookie_jar="$SMOKE_DIR/preview.cookies"
+  access_status="$(curl --silent --show-error --max-time 20 \
+    --output /dev/null --write-out '%{http_code}' \
+    --cookie-jar "$cookie_jar" \
+    --header 'Content-Type: application/json' \
+    --data "{\"code\":\"$PREVIEW_ACCESS_CODE\"}" \
+    https://oc.enjoyapier.cloud/api/preview/access)"
+  [[ "$access_status" == 204 ]] || {
+    printf 'Preview access smoke setup failed: HTTP %s\n' "$access_status" >&2
+    false
+  }
+  CURL_AUTH=(--cookie "$cookie_jar")
+fi
+
 homepage=''
 app=''
 retired_native_auth=''
@@ -123,16 +151,16 @@ registry_status=''
 native_bytes_status=''
 
 smoke_once() {
-  homepage="$(curl --fail --silent --show-error --max-time 20 https://oc.enjoyapier.cloud/)" || return 1
-  app="$(curl --fail --silent --show-error --max-time 20 https://oc.enjoyapier.cloud/account)" || return 1
-  retired_native_auth="$(curl --silent --show-error --max-time 20 --output /dev/null --write-out '%{http_code} %{redirect_url}' https://oc.enjoyapier.cloud/desktop-auth)" || return 1
-  deep_link="$(curl --fail --silent --show-error --max-time 20 'https://oc.enjoyapier.cloud/?v=map&kind=projects')" || return 1
-  privacy_status="$(curl --silent --show-error --max-time 20 --output /dev/null --write-out '%{http_code}' https://oc.enjoyapier.cloud/privacy.html)" || return 1
-  installer_status="$(curl --silent --show-error --max-time 20 --output /dev/null --write-out '%{http_code}' https://oc.enjoyapier.cloud/install.sh)" || return 1
-  server_catalog_status="$(curl --silent --show-error --max-time 20 --output /dev/null --write-out '%{http_code}' https://oc.enjoyapier.cloud/server/catalog.json)" || return 1
-  releases_status="$(curl --silent --show-error --max-time 20 --output /dev/null --write-out '%{http_code}' https://oc.enjoyapier.cloud/releases/security-hold-probe)" || return 1
-  registry_status="$(curl --silent --show-error --max-time 20 --output /dev/null --write-out '%{http_code}' https://oc.enjoyapier.cloud/v2/security-hold-probe/manifests/latest)" || return 1
-  native_bytes_status="$(curl --silent --show-error --max-time 20 --output /dev/null --write-out '%{http_code}' https://oc.enjoyapier.cloud/downloads/oc/security-hold/probe.zip)" || return 1
+  homepage="$(curl "${CURL_AUTH[@]}" --fail --silent --show-error --max-time 20 https://oc.enjoyapier.cloud/)" || return 1
+  app="$(curl "${CURL_AUTH[@]}" --fail --silent --show-error --max-time 20 https://oc.enjoyapier.cloud/account)" || return 1
+  retired_native_auth="$(curl "${CURL_AUTH[@]}" --silent --show-error --max-time 20 --output /dev/null --write-out '%{http_code} %{redirect_url}' https://oc.enjoyapier.cloud/desktop-auth)" || return 1
+  deep_link="$(curl "${CURL_AUTH[@]}" --fail --silent --show-error --max-time 20 'https://oc.enjoyapier.cloud/?v=map&kind=projects')" || return 1
+  privacy_status="$(curl "${CURL_AUTH[@]}" --silent --show-error --max-time 20 --output /dev/null --write-out '%{http_code}' https://oc.enjoyapier.cloud/privacy.html)" || return 1
+  installer_status="$(curl "${CURL_AUTH[@]}" --silent --show-error --max-time 20 --output /dev/null --write-out '%{http_code}' https://oc.enjoyapier.cloud/install.sh)" || return 1
+  server_catalog_status="$(curl "${CURL_AUTH[@]}" --silent --show-error --max-time 20 --output /dev/null --write-out '%{http_code}' https://oc.enjoyapier.cloud/server/catalog.json)" || return 1
+  releases_status="$(curl "${CURL_AUTH[@]}" --silent --show-error --max-time 20 --output /dev/null --write-out '%{http_code}' https://oc.enjoyapier.cloud/releases/security-hold-probe)" || return 1
+  registry_status="$(curl "${CURL_AUTH[@]}" --silent --show-error --max-time 20 --output /dev/null --write-out '%{http_code}' https://oc.enjoyapier.cloud/v2/security-hold-probe/manifests/latest)" || return 1
+  native_bytes_status="$(curl "${CURL_AUTH[@]}" --silent --show-error --max-time 20 --output /dev/null --write-out '%{http_code}' https://oc.enjoyapier.cloud/downloads/oc/security-hold/probe.zip)" || return 1
 
   grep -Fq 'Keep the work.' <<<"$homepage" || return 1
   grep -Fq '<title>My OC · ContextOctopus</title>' <<<"$app" || return 1
