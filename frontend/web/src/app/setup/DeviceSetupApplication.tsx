@@ -10,7 +10,7 @@ import "./device-setup.css";
 const agentNames = { pi: "Pi", codex: "Codex", claude: "Claude", mcp: "通用 MCP", sprite: "OC 小精灵" } as const;
 
 const wakeLabel: Readonly<Record<WakeLevel, string>> = {
-  events: "订阅 OC 事件", provider: "厂商消息接口", channel: "频道里提及", session: "会话内唤醒",
+  resident: "OC 小精灵常驻", events: "订阅 OC 事件", provider: "厂商消息接口", channel: "频道里提及", session: "会话内唤醒",
   heartbeat: "定时查看", human: "由你提醒",
 };
 

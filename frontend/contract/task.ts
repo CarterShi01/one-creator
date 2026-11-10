@@ -6,6 +6,8 @@ export const TASK_STATUS = [
 export type TaskStatus = (typeof TASK_STATUS)[number];
 
 export type TaskExecutionMode = "manual" | "automatic";
+/** Who runs an automatic Task: any Agent that claims it, or OC Sprite (unattended). */
+export type TaskRunner = "agent" | "sprite";
 
 export interface AffairSpec {
   objective: string;
@@ -42,6 +44,9 @@ export interface ProjectTask {
     mode: TaskExecutionMode;
     hand: string | null;
     materials_committed?: boolean;
+    runner?: TaskRunner;
+    /** The machine an unattended Task must run on; null means any of the person's machines. */
+    machine?: string | null;
   };
   revision: string;
   depth?: number;
@@ -116,7 +121,9 @@ export type TaskMutationRequest =
       assignee?: string; execution_mode?: TaskExecutionMode; acceptance?: string[];
       required_capabilities?: string[]; brief?: string; spec?: AffairSpec;
       /** Open the automatic Task to any Agent serving the Project instead of a Team Profile. */
-      use_project_default_agent?: true }
+      use_project_default_agent?: true;
+      /** `sprite` runs the automatic Task unattended on an OC Sprite machine. */
+      runner?: TaskRunner; machine?: string }
   | { action: "move"; task_id: string; status: "todo" | "running" | "blocked" | "done";
       expected_revision?: string }
   | { action: "add_dependency" | "remove_dependency"; task_id: string; depends_on: string }

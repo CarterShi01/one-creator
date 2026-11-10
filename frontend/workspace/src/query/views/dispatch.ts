@@ -9,7 +9,7 @@ import type {
   AgentPingReceipt, DispatchOverview, DispatchPauseReceipt, DispatchPauseRequest,
   Lease, LeaseControlAction, LeaseReceipt, TaskLeaseView,
 } from "@oc/contract/work-dispatch";
-import { setupOrigin } from "@oc/contract/agent-setup";
+import { setupOrigin, validateAgentSetup, type SpriteSetup } from "@oc/contract/agent-setup";
 import { rejected, type OcReader } from "./reader";
 
 const PROJECT = /^[A-Za-z0-9._~-]{1,128}$/;
@@ -100,8 +100,9 @@ export const leaseStateLabel: Readonly<Record<Lease["state"], string>> = {
 };
 
 /** One status chip per Agent: how soon it answers when OC has work for it. */
-export function reachabilityLabel(state: DispatchOverview["agents"][number]["state"], heartbeatMinutes: number | null): string {
-  if (state === "on_call") return "随叫随到";
+export function reachabilityLabel(state: DispatchOverview["agents"][number]["state"], heartbeatMinutes: number | null,
+  wakeLevel?: DispatchOverview["agents"][number]["wake_level"]): string {
+  if (state === "on_call") return wakeLevel === "resident" ? "随叫随到 · 无人值守" : "随叫随到";
   if (state === "periodic") return heartbeatMinutes ? `每 ${heartbeatMinutes} 分钟查看一次` : "定时查看";
   return "需要你提醒";
 }
@@ -121,9 +122,21 @@ export function agentSetupInstruction(publicOrigin: string): { readonly setupUrl
 }
 
 export const wakeLevelLabel: Readonly<Record<DispatchOverview["agents"][number]["wake_level"], string>> = {
-  events: "订阅 OC 事件", provider: "厂商消息接口", channel: "频道里提及",
+  resident: "OC 小精灵常驻", events: "订阅 OC 事件", provider: "厂商消息接口", channel: "频道里提及",
   session: "会话内唤醒", heartbeat: "定时查看", human: "由你提醒",
 };
+
+/** Machines where OC Sprite can run unattended Tasks now, optionally for one Project. */
+export function unattendedMachines(overview: DispatchOverview | undefined, project?: string): DispatchOverview["machines"] {
+  return (overview?.machines ?? []).filter((machine) => machine.online
+    && (!project || machine.projects.length === 0 || machine.projects.includes(project)));
+}
+
+/** "build-01 · 1/2 在做" — what a machine is doing right now. */
+export function machineLoadLabel(machine: DispatchOverview["machines"][number]): string {
+  if (!machine.online) return "离线";
+  return `${machine.held.length}/${machine.capacity} 在做`;
+}
 
 /** A short Chinese duration such as "3 分钟" or "2 小时". */
 export function durationLabel(seconds: number | null | undefined): string {
@@ -139,4 +152,16 @@ export function instantLabel(value: string | null | undefined): string {
   if (!value) return "—";
   const instant = Date.parse(value);
   return Number.isNaN(instant) ? value : new Date(instant).toLocaleString("zh-CN", { hour12: false });
+}
+
+
+/** The OC Sprite install section of this OC's public setup contract, or null when it has none. */
+export async function spriteSetup(reader: OcReader, publicOrigin: string, signal?: AbortSignal): Promise<SpriteSetup | null> {
+  const origin = setupOrigin(publicOrigin.replace(/\/+$/, "/"));
+  if (!origin) return null;
+  try {
+    return validateAgentSetup(await reader.get("/api/setup", signal), origin).sprite ?? null;
+  } catch {
+    return null;
+  }
 }

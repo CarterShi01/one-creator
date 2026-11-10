@@ -1,0 +1,409 @@
+{
+ "schema_version": "oc.agent-setup/2",
+ "product": "ContextOctopus",
+ "oc_origin": "https://oc.example.test",
+ "setup_url": "https://oc.example.test/setup",
+ "contract_url": "https://oc.example.test/api/setup",
+ "software": {
+  "state": "unavailable",
+  "source": "selected_oc",
+  "verification": "signed_or_pinned_release",
+  "version": null,
+  "reason": "The Agent-led Client release has not been published for this OC."
+ },
+ "platforms": [
+  {
+   "platform": "linux",
+   "entrance_url": "https://oc.example.test/oc",
+   "readme_url": "https://oc.example.test/setup",
+   "bootstrap_command": null,
+   "enrollment_command": null,
+   "requirements": [
+    "Python 3.12+"
+   ]
+  },
+  {
+   "platform": "macos",
+   "entrance_url": "https://oc.example.test/oc",
+   "readme_url": "https://oc.example.test/setup",
+   "bootstrap_command": null,
+   "enrollment_command": null,
+   "requirements": [
+    "Python 3.12+"
+   ]
+  },
+  {
+   "platform": "windows",
+   "entrance_url": "https://oc.example.test/oc.ps1",
+   "readme_url": "https://oc.example.test/setup",
+   "bootstrap_command": null,
+   "enrollment_command": null,
+   "requirements": [
+    "Windows PowerShell and WSL with Python 3.12+"
+   ]
+  }
+ ],
+ "capability_tiers": [
+  {
+   "id": "connected",
+   "rank": 1,
+   "meaning": "The Agent initiates authenticated calls to OC MCP; OC cannot wake or control it."
+  },
+  {
+   "id": "notified",
+   "rank": 2,
+   "meaning": "OC can deliver a bounded Message notification or trigger; the Agent reads source truth through MCP."
+  }
+ ],
+ "entry_targets": [
+  {
+   "id": "workbuddy",
+   "label": "WorkBuddy",
+   "default_install_tier": "notified",
+   "available_tiers": [
+    "connected",
+    "notified"
+   ],
+   "connection": {
+    "state": "supported",
+    "mode": "mcp-oauth",
+    "template": "integrations/desktop-agents/workbuddy.mcp.json.example"
+   },
+   "notification": {
+    "state": "supported",
+    "mode": "provider-message",
+    "adapter": "workbuddy-local-assistant",
+    "delivery_semantics": "provider-accepted",
+    "requires": [
+     "third-party-app-approval",
+     "user.localassistant.invokable"
+    ]
+   },
+   "wake": {
+    "levels": [
+     "provider",
+     "heartbeat",
+     "human"
+    ],
+    "default": "provider",
+    "source": "vendor-docs",
+    "verified": false
+   }
+  },
+  {
+   "id": "qwen-work",
+   "label": "QwenWork",
+   "default_install_tier": "connected",
+   "available_tiers": [
+    "connected",
+    "notified"
+   ],
+   "connection": {
+    "state": "supported",
+    "mode": "mcp-oauth",
+    "template": "integrations/desktop-agents/qwen-work.mcp.json.example"
+   },
+   "notification": {
+    "state": "conditional",
+    "mode": "next-activity-hook",
+    "adapter": "qwen-work-hook",
+    "delivery_semantics": "next-session-or-user-prompt",
+    "requires": [
+     "enterprise-hooks",
+     "separately-authorized-hook-bridge"
+    ]
+   },
+   "wake": {
+    "levels": [
+     "heartbeat",
+     "human"
+    ],
+    "default": "heartbeat",
+    "source": "vendor-docs",
+    "verified": false
+   }
+  },
+  {
+   "id": "grok",
+   "label": "Grok",
+   "default_install_tier": "connected",
+   "available_tiers": [
+    "connected"
+   ],
+   "connection": {
+    "state": "supported",
+    "mode": "mcp-oauth",
+    "template": "integrations/desktop-agents/grok.md"
+   },
+   "notification": {
+    "state": "unsupported",
+    "mode": "none",
+    "adapter": null,
+    "delivery_semantics": "none",
+    "requires": []
+   },
+   "wake": {
+    "levels": [
+     "human"
+    ],
+    "default": "human",
+    "source": "vendor-docs",
+    "verified": false
+   }
+  },
+  {
+   "id": "grok-bot",
+   "label": "Grok Bot",
+   "default_install_tier": "notified",
+   "available_tiers": [
+    "connected",
+    "notified"
+   ],
+   "connection": {
+    "state": "supported",
+    "mode": "mcp-oauth",
+    "template": "integrations/desktop-agents/grok.md"
+   },
+   "notification": {
+    "state": "supported",
+    "mode": "webhook-trigger",
+    "adapter": "grok-standard-webhook",
+    "delivery_semantics": "provider-accepted",
+    "requires": [
+     "enabled-routine",
+     "standard-webhooks-secret"
+    ]
+   },
+   "wake": {
+    "levels": [
+     "provider",
+     "human"
+    ],
+    "default": "provider",
+    "source": "vendor-docs",
+    "verified": false
+   }
+  },
+  {
+   "id": "du-mate",
+   "label": "Baidu DuMate",
+   "default_install_tier": "notified",
+   "available_tiers": [
+    "connected",
+    "notified"
+   ],
+   "connection": {
+    "state": "supported",
+    "mode": "mcp-oauth",
+    "template": "integrations/desktop-agents/du-mate.mcp.json.example"
+   },
+   "notification": {
+    "state": "supported",
+    "mode": "provider-message",
+    "adapter": "dumate-session-event",
+    "delivery_semantics": "provider-accepted",
+    "requires": [
+     "openapi-admission",
+     "dedicated-agent-session",
+     "api-key-secret"
+    ]
+   },
+   "wake": {
+    "levels": [
+     "provider",
+     "heartbeat",
+     "human"
+    ],
+    "default": "provider",
+    "source": "vendor-docs",
+    "verified": false
+   }
+  }
+ ],
+ "dispatch": {
+  "schema": "oc.agent-dispatch/1",
+  "role": "work/claim",
+  "tools": {
+   "register": "work/claim/register-agent",
+   "next": "work/claim/next-task",
+   "report": "work/claim/report-progress",
+   "ask": "work/claim/ask-human",
+   "submit": "work/claim/submit-task",
+   "release": "work/claim/release-task"
+  },
+  "wake_levels": [
+   {
+    "id": "resident",
+    "meaning": "OC Sprite runs on the Agent's machine, asks OC every few seconds and starts the Agent itself."
+   },
+   {
+    "id": "events",
+    "meaning": "The Agent's client subscribes to OC events over MCP and is started by them."
+   },
+   {
+    "id": "provider",
+    "meaning": "OC calls the vendor's message or trigger interface through a notification adapter."
+   },
+   {
+    "id": "channel",
+    "meaning": "OC mentions the Agent in a chat or code channel it already listens to."
+   },
+   {
+    "id": "session",
+    "meaning": "A hook in an open session asks OC for more work before the Agent stops."
+   },
+   {
+    "id": "heartbeat",
+    "meaning": "The Agent's own scheduled task asks OC for work at a fixed interval."
+   },
+   {
+    "id": "human",
+    "meaning": "OC reminds the person, who tells the Agent to ask OC for work."
+   }
+  ],
+  "steps": [
+   "Connect this Agent to the OC MCP endpoint and complete authorization.",
+   "Pick the strongest wake level this Agent supports and set it up yourself; ask the person before creating a scheduled task or installing a hook.",
+   "Call register-agent with your agent id, the chosen wake level and, for a heartbeat, its interval in minutes.",
+   "Have a new session of this Agent call next-task once. OC measures how long that takes and shows it to the person as this Agent's reachability."
+  ],
+  "heartbeat": {
+   "suggested_minutes": 180,
+   "choices": [
+    {
+     "id": "frugal",
+     "minutes": 480,
+     "meaning": "A few checks a day; lowest cost."
+    },
+    {
+     "id": "balanced",
+     "minutes": 180,
+     "meaning": "Every few hours during working hours."
+    },
+    {
+     "id": "prompt",
+     "minutes": 30,
+     "meaning": "Twice an hour; uses the most quota."
+    }
+   ],
+   "instruction": "Use the OC connector: enter the work/claim Role and call next-task with agent \"{agent}\". If a Task is returned, follow the instructions that come with it until you submit or release it. If nothing is returned, end the run without writing anything.",
+   "cost_notice": "Every check uses this Agent's own quota even when no work is waiting."
+  },
+  "one_tap": {
+   "instruction": "Open OC through its connector, enter work/claim and call next-task; then do what the returned Task asks."
+  }
+ },
+ "sprite": {
+  "schema": "oc.sprite-setup/1",
+  "product": "OC Sprite",
+  "label": "OC 小精灵",
+  "meaning": "Runs on the machine where Claude Code or Codex is signed in, takes unattended Tasks from this OC and keeps the Agent working until the Task is accepted.",
+  "install_url": "https://official.example/sprite/install.sh",
+  "install_command": "curl -fsSL https://official.example/sprite/install.sh | sh",
+  "connect_command": "oc-sprite connect https://oc.example.test",
+  "project_command": "oc-sprite project add <project> <folder>",
+  "requirements": [
+   "Linux or macOS",
+   "Python 3.10+",
+   "Claude Code or Codex installed and signed in on that machine"
+  ],
+  "agent": "sprite",
+  "wake": "resident"
+ },
+ "agents": [
+  {
+   "name": "claude",
+   "label": "Claude Code",
+   "mcp": "supported",
+   "enroll_command": "oc enroll --agent claude",
+   "wake": {
+    "levels": [
+     "session",
+     "heartbeat",
+     "human"
+    ],
+    "default": "heartbeat",
+    "source": "vendor-docs",
+    "verified": false
+   }
+  },
+  {
+   "name": "codex",
+   "label": "Codex",
+   "mcp": "supported",
+   "enroll_command": "oc enroll --agent codex",
+   "wake": {
+    "levels": [
+     "session",
+     "heartbeat",
+     "human"
+    ],
+    "default": "heartbeat",
+    "source": "third-party",
+    "verified": false
+   }
+  },
+  {
+   "name": "pi",
+   "label": "Pi",
+   "mcp": "supported",
+   "enroll_command": "oc enroll --agent pi",
+   "wake": {
+    "levels": [
+     "human"
+    ],
+    "default": "human",
+    "source": "unverified",
+    "verified": false
+   }
+  },
+  {
+   "name": "copilot",
+   "label": "GitHub Copilot",
+   "mcp": "supported",
+   "enroll_command": "oc enroll --agent copilot",
+   "wake": {
+    "levels": [
+     "human"
+    ],
+    "default": "human",
+    "source": "third-party",
+    "verified": false
+   }
+  },
+  {
+   "name": "mcp",
+   "label": "Generic MCP",
+   "mcp": "supported",
+   "enroll_command": "oc enroll --agent mcp",
+   "wake": {
+    "levels": [
+     "heartbeat",
+     "human"
+    ],
+    "default": "human",
+    "source": "unverified",
+    "verified": false
+   }
+  }
+ ],
+ "consent": {
+  "mcp": {
+   "required": true,
+   "scope": "Configure this Agent's scoped OC MCP access"
+  }
+ },
+ "authorization": {
+  "authority": "selected_oc",
+  "request_path": "/v1/account/device-authorizations",
+  "exchange_path": "/v1/account/device-authorizations/exchange",
+  "browser_path": "/link",
+  "continuation": "one_time_code_to_requesting_agent"
+ },
+ "limitations": [
+  "MCP access and browser identity are separate permissions.",
+  "OC does not install, launch or control any Agent; the Agent asks OC for work.",
+  "Automations an Agent runs on its own schedule belong to that Agent; OC only records them.",
+  "Software comes from this OC's verified release catalog; official mirrors may be configured by its operator."
+ ]
+}

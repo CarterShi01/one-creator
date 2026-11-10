@@ -63,6 +63,7 @@ export const queryKeys = {
     dispatch: () => ["agent", "dispatch"] as const,
     projectDispatch: (project: string) => ["agent", "dispatch", "project", project] as const,
     setupInstruction: () => ["agent", "setup-instruction"] as const,
+    spriteSetup: () => ["agent", "sprite-setup"] as const,
     knowledge: (agentRef = "") => ["agent", "knowledge", agentRef] as const,
     reconciliation: (runRef: string) => ["agent", "knowledge", "run", runRef] as const,
   },

@@ -5,6 +5,8 @@ import { TASK_STATUS, type ProjectTask, type ProjectTaskPage,
 const ID = /^[0-9]+$/;
 const REQUEST_ID = /^[A-Za-z0-9][A-Za-z0-9._~-]{0,127}$/;
 const MODES = new Set(["manual", "automatic"]);
+/** OC Sprite machine refs (ADR 0155). */
+const MACHINE = /^machine:\/\/[a-z0-9][a-z0-9._-]{0,127}$/;
 
 function record(value: unknown): Record<string, unknown> {
   return value != null && typeof value === "object" && !Array.isArray(value)
@@ -43,6 +45,10 @@ export function normalizeTask(value: unknown): ProjectTask | null {
       mode: mode as ProjectTask["execution"]["mode"],
       hand: typeof execution.hand === "string" && execution.hand ? execution.hand : null,
       materials_committed: mode !== "automatic" || execution.materials_committed === true,
+      runner: mode === "automatic" && execution.runner === "sprite" ? "sprite" : "agent",
+      machine: mode === "automatic" && execution.runner === "sprite"
+        && typeof execution.machine === "string" && MACHINE.test(execution.machine)
+        ? execution.machine : null,
     },
     revision: String(row.revision ?? ""),
     ...(typeof row.depth === "number" ? { depth: row.depth } : {}),
@@ -137,11 +143,19 @@ export function acceptTaskMutation(value: unknown):
         || row.spec != null && (typeof row.spec !== "object" || Array.isArray(row.spec))
         || !MODES.has(executionMode) || requestId && !REQUEST_ID.test(requestId)) return { ok: false, reason: "invalid create Task" };
     const allowed = new Set(["action", "request_id", "title", "description", "dependencies", "assignee",
-      "execution_mode", "acceptance", "required_capabilities", "brief", "spec", "use_project_default_agent"]);
+      "execution_mode", "acceptance", "required_capabilities", "brief", "spec", "use_project_default_agent",
+      "runner", "machine"]);
     if (Object.keys(row).some((key) => !allowed.has(key))) return { ok: false, reason: "unknown field" };
     if (row.use_project_default_agent != null
         && (row.use_project_default_agent !== true || executionMode !== "automatic" || Boolean(row.assignee))) {
       return { ok: false, reason: "project default Agent requires an unassigned automatic Task" };
+    }
+    const runner = row.runner == null ? "agent" : String(row.runner);
+    const machine = row.machine == null || row.machine === "" ? "" : String(row.machine);
+    if (!["agent", "sprite"].includes(runner)
+        || runner === "sprite" && executionMode !== "automatic"
+        || machine && (runner !== "sprite" || !MACHINE.test(machine))) {
+      return { ok: false, reason: "unattended execution needs an automatic Task and a machine:// ref" };
     }
     return { ok: true, value: {
       action, title, description, dependencies,
@@ -151,6 +165,8 @@ export function acceptTaskMutation(value: unknown):
       ...(typeof row.assignee === "string" && row.assignee ? { assignee: row.assignee } : {}),
       ...(typeof row.brief === "string" && row.brief.trim() ? { brief: row.brief } : {}),
       ...(row.use_project_default_agent === true ? { use_project_default_agent: true as const } : {}),
+      ...(runner === "sprite" ? { runner: "sprite" as const } : {}),
+      ...(machine ? { machine } : {}),
       ...(row.spec != null && typeof row.spec === "object" && !Array.isArray(row.spec)
         ? { spec: row.spec as import("@oc/contract/task").AffairSpec } : {}),
     } };

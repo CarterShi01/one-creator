@@ -1,5 +1,5 @@
 import type { AgentPingReceipt, DispatchOverview, DispatchPauseReceipt, DispatchPauseRequest } from "@oc/contract/work-dispatch";
-import { agentSetupInstruction, dispatchOverview, pingAgent, setDispatchPause } from "./views/dispatch";
+import { agentSetupInstruction, dispatchOverview, pingAgent, setDispatchPause, spriteSetup } from "./views/dispatch";
 import { deploymentAddresses, ocReader } from "./views/client";
 
 export const agentApi = {
@@ -10,4 +10,6 @@ export const agentApi = {
   ping: (agentKey: string): Promise<AgentPingReceipt> => pingAgent(ocReader, agentKey),
   /** The copyable setup sentence, pointing at the selected OC's own `/setup`. */
   setupInstruction: async () => agentSetupInstruction((await deploymentAddresses()).publicOrigin),
+  /** How to install OC Sprite on a machine where Claude Code or Codex runs (ADR 0155). */
+  spriteSetup: async (signal?: AbortSignal) => spriteSetup(ocReader, (await deploymentAddresses()).publicOrigin, signal),
 };

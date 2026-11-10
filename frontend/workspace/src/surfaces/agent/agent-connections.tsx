@@ -30,7 +30,7 @@ function AgentCard({ agent, selected, busy, onSelect, onPing }: {
   return <article className="oc-agent-card" data-state={agent.state} aria-current={selected || undefined}>
     <header>
       <button type="button" className="oc-agent-card__title" onClick={onSelect}><i aria-hidden /><strong>{agent.label || agent.agent}</strong></button>
-      <span className="oc-agent-chip" data-state={agent.state}>{reachabilityLabel(agent.state, agent.heartbeat_minutes)}</span>
+      <span className="oc-agent-chip" data-state={agent.state}>{reachabilityLabel(agent.state, agent.heartbeat_minutes, agent.wake_level)}</span>
     </header>
     <dl>
       <div><dt>最近一次调用</dt><dd>{idleLabel(agent)}</dd></div>
@@ -62,7 +62,7 @@ function SetupDrawer({ onClose }: { readonly onClose: () => void }) {
 }
 
 function AgentDetail({ agent }: { readonly agent: DispatchAgent }) {
-  return <aside className="oc-agent-detail"><span>{reachabilityLabel(agent.state, agent.heartbeat_minutes)}</span><h2>{agent.label || agent.agent}</h2>
+  return <aside className="oc-agent-detail"><span>{reachabilityLabel(agent.state, agent.heartbeat_minutes, agent.wake_level)}</span><h2>{agent.label || agent.agent}</h2>
     <code>{agent.agent_key}</code>
     <dl>
       <div><dt>Agent 种类</dt><dd>{agent.agent}</dd></div>

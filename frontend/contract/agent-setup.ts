@@ -9,7 +9,7 @@
  */
 
 export type CapabilityTier = "connected" | "notified";
-export type WakeLevel = "events" | "provider" | "channel" | "session" | "heartbeat" | "human";
+export type WakeLevel = "resident" | "events" | "provider" | "channel" | "session" | "heartbeat" | "human";
 
 export interface AgentWake {
   levels: WakeLevel[];
@@ -31,6 +31,22 @@ export interface AgentDispatchContract {
     cost_notice: string;
   };
   one_tap: { instruction: string };
+}
+
+/**
+ * OC Sprite (ADR 0155): a separate product for unattended Tasks, installed on
+ * the machine where Claude Code or Codex runs. Downloaded from the official
+ * site, never from this OC; it connects to this OC by its address.
+ */
+export interface SpriteSetup {
+  product: "OC Sprite";
+  label: string;
+  meaning: string;
+  install_url: string | null;
+  install_command: string | null;
+  connect_command: string;
+  project_command: string;
+  requirements: string[];
 }
 
 /** Anonymous software instructions; never an admission or workload credential. */
@@ -64,6 +80,7 @@ export interface AgentSetupContract {
     wake?: AgentWake;
   }>;
   dispatch?: AgentDispatchContract;
+  sprite?: SpriteSetup;
   platforms: Array<{
     platform: "linux" | "macos" | "windows";
     entrance_url: string;
@@ -140,7 +157,7 @@ function liveTier(value: unknown): CapabilityTier {
   return tier;
 }
 
-const wakeLevels = ["events", "provider", "channel", "session", "heartbeat", "human"] as const;
+const wakeLevels = ["resident", "events", "provider", "channel", "session", "heartbeat", "human"] as const;
 function wakeLevel(value: unknown): WakeLevel {
   if (!wakeLevels.includes(value as WakeLevel)) invalid();
   return value as WakeLevel;
@@ -154,6 +171,19 @@ function wake(value: unknown): AgentWake | undefined {
   const selected = wakeLevel(row.default);
   if (!levels.includes(selected) || typeof row.verified !== "boolean") invalid();
   return { levels, default: selected, source: text(row.source, 64), verified: row.verified };
+}
+
+function sprite(value: unknown): SpriteSetup | undefined {
+  if (value === undefined) return undefined;
+  const row = object(value);
+  if (row.product !== "OC Sprite") invalid();
+  const optional = (item: unknown) => (item === null || item === undefined ? null : text(item, 600));
+  return {
+    product: "OC Sprite", label: text(row.label, 80), meaning: text(row.meaning, 600),
+    install_url: optional(row.install_url), install_command: optional(row.install_command),
+    connect_command: text(row.connect_command, 600), project_command: text(row.project_command, 200),
+    requirements: texts(row.requirements, 8).map((item) => text(item, 200)),
+  };
 }
 
 function dispatch(value: unknown): AgentDispatchContract | undefined {
@@ -198,7 +228,7 @@ function dispatch(value: unknown): AgentDispatchContract | undefined {
 /** Project only the bounded public contract; upstream cookies and unknown fields never escape. */
 export function validateAgentSetup(value: unknown, origin: string): AgentSetupContract {
   const row = object(value);
-  if (setupOrigin(origin) !== origin || row.schema_version !== "oc.agent-setup/1" || row.product !== "ContextOctopus"
+  if (setupOrigin(origin) !== origin || !["oc.agent-setup/1", "oc.agent-setup/2"].includes(String(row.schema_version)) || row.product !== "ContextOctopus"
       || row.oc_origin !== origin || row.setup_url !== `${origin}/setup`
       || row.contract_url !== `${origin}/api/setup`) invalid();
   const software = object(row.software);
@@ -231,14 +261,16 @@ export function validateAgentSetup(value: unknown, origin: string): AgentSetupCo
   const agents = row.agents.map((item) => {
     const agent = object(item);
     const name = text(agent.name, 64);
+    // Servers since the Omnigent removal no longer send native_daily_sessions.
+    const daily = agent.native_daily_sessions ?? "unverified";
     if (!/^[a-z][a-z0-9_-]*$/.test(name) || agent.mcp !== "supported"
-        || !["unsupported", "unverified"].includes(String(agent.native_daily_sessions))) {
+        || !["unsupported", "unverified"].includes(String(daily))) {
       invalid();
     }
     const agentWake = wake(agent.wake);
     return {
       name, label: text(agent.label, 128), mcp: "supported" as const,
-      native_daily_sessions: agent.native_daily_sessions as "unsupported" | "unverified",
+      native_daily_sessions: daily as "unsupported" | "unverified",
       ...(agentWake ? { wake: agentWake } : {}),
     };
   });
@@ -303,6 +335,7 @@ export function validateAgentSetup(value: unknown, origin: string): AgentSetupCo
     });
   })();
   const dispatchContract = dispatch(row.dispatch);
+  const spriteSetup = sprite(row.sprite);
   const consent = object(row.consent);
   const mcp = object(consent.mcp);
   const authorization = object(row.authorization);
@@ -321,6 +354,7 @@ export function validateAgentSetup(value: unknown, origin: string): AgentSetupCo
       verification: "signed_or_pinned_release", version, reason },
     platforms, agents, capability_tiers: capabilityTiers, entry_targets: entryTargets,
     ...(dispatchContract ? { dispatch: dispatchContract } : {}),
+    ...(spriteSetup ? { sprite: spriteSetup } : {}),
     consent: { mcp: { required: true, scope: text(mcp.scope) } },
     authorization: { authority: "selected_oc", request_path: "/v1/account/device-authorizations",
       exchange_path: "/v1/account/device-authorizations/exchange", browser_path: "/link",

@@ -15,6 +15,10 @@ export interface LeaseHolder {
   readonly agent: string;
   readonly label: string;
   readonly key: string;
+  /** Present when OC Sprite holds the Task on one of the person's machines (ADR 0155). */
+  readonly machine?: string;
+  readonly machine_label?: string;
+  readonly slot?: number;
 }
 
 export interface LeaseControl {
@@ -104,7 +108,8 @@ export interface LeaseReceipt {
 }
 
 export type AgentReachability = "on_call" | "periodic" | "needs_reminder";
-export type AgentWakeLevel = "events" | "provider" | "channel" | "session" | "heartbeat" | "human";
+/** `resident` is OC Sprite: a process on the Agent's machine that starts the Agent itself. */
+export type AgentWakeLevel = "resident" | "events" | "provider" | "channel" | "session" | "heartbeat" | "human";
 
 export interface DispatchAgent {
   readonly agent_key: string;
@@ -119,6 +124,42 @@ export interface DispatchAgent {
   readonly idle_seconds: number | null;
   readonly last_wake_latency_seconds: number | null;
   readonly probe_pending: boolean;
+  readonly machine?: string;
+  readonly machine_label?: string;
+}
+
+/** A schedule an OC Sprite keeps on its machine; OC only shows it. */
+export interface SpriteSchedule {
+  readonly id: string;
+  readonly project: string;
+  readonly title: string;
+  readonly every: string;
+  readonly last_run_at: string | null;
+  readonly next_run_at: string | null;
+}
+
+export interface DispatchMachineLease {
+  readonly lease_id: string;
+  readonly project: string;
+  readonly task_id: string;
+  readonly state: LeaseState;
+  readonly agent: string;
+  readonly slot: number | null;
+  readonly last_progress: LeaseProgress | null;
+}
+
+/** A machine where OC Sprite runs, derived from its Agents' presence; not an authority. */
+export interface DispatchMachine {
+  readonly machine: string;
+  readonly label: string;
+  readonly online: boolean;
+  readonly last_seen_at: string | null;
+  readonly version: string;
+  readonly agents: readonly string[];
+  readonly projects: readonly string[];
+  readonly capacity: number;
+  readonly schedules: readonly SpriteSchedule[];
+  readonly held: readonly DispatchMachineLease[];
 }
 
 export interface DispatchControl {
@@ -145,6 +186,7 @@ export interface DispatchOverview {
   readonly projects: readonly DispatchProject[];
   readonly held: readonly Lease[];
   readonly agents: readonly DispatchAgent[];
+  readonly machines: readonly DispatchMachine[];
   readonly settings: {
     readonly lease_seconds: number;
     readonly report_every_seconds: number;
