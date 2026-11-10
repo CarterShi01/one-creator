@@ -146,7 +146,16 @@ def _write_launcher(path: Path, body: str) -> None:
 def write_launchers(runtime: Path) -> None:
     common = r'''#!/bin/sh
 set -eu
-ROOT=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
+SELF=$0
+HOPS=0
+while [ -L "$SELF" ]; do
+  HOPS=$((HOPS + 1))
+  [ "$HOPS" -le 16 ] || { echo 'OC Autopilot launcher symlink loop' >&2; exit 1; }
+  BASE=$(CDPATH= cd -- "$(dirname -- "$SELF")" && pwd)
+  LINK=$(readlink "$SELF")
+  case "$LINK" in /*) SELF=$LINK ;; *) SELF=$BASE/$LINK ;; esac
+done
+ROOT=$(CDPATH= cd -- "$(dirname -- "$SELF")/.." && pwd)
 export PYTHONPATH="$ROOT/product:$ROOT/envs/core"
 export PYTHONNOUSERSITE=1 PYTHONDONTWRITEBYTECODE=1 PYTHONUTF8=1
 '''

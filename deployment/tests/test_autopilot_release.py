@@ -23,6 +23,7 @@ from deployment.official.autopilot_bundle import (
     artifact_name,
     inspect_archive,
     stage_product,
+    write_launchers,
 )
 from deployment.official.autopilot_release import AutopilotReleaseError, seal, verify
 
@@ -160,6 +161,26 @@ class AutopilotReleaseTest(unittest.TestCase):
 
 
 class AutopilotBundleStageTest(unittest.TestCase):
+    def test_stable_command_symlink_resolves_the_runtime(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            runtime = root / "runtime"
+            python = runtime / "python/bin/python3"
+            python.parent.mkdir(parents=True)
+            python.write_text("#!/bin/sh\nprintf '%s\\n' \"$PYTHONPATH|$*\"\n")
+            os.chmod(python, 0o755)
+            write_launchers(runtime)
+            stable = root / "bin/oc-autopilot"
+            stable.parent.mkdir()
+            stable.symlink_to(runtime / "bin/oc-autopilot")
+            result = subprocess.run([str(stable), "--version"], capture_output=True,
+                                    text=True, timeout=30)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertEqual(
+                result.stdout.strip(),
+                f"{runtime}/product:{runtime}/envs/core|-s -m oc_autopilot --version",
+            )
+
     def test_internal_wheels_are_inputs_not_customer_artifacts(self):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
