@@ -47,7 +47,15 @@ CORE_MIGRATION_ERRORS = frozenset({
 _RELEASE_ID = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]{0,127}\Z")
 
 
-def compile_service_application():
+def _accepted_team_catalog():
+    """Build the exact Team catalog the long-running service composes."""
+    from oc_app.capabilities.team.declarations import hand_descriptors
+
+    from .graph_team import AcceptedTeamCatalog
+    return AcceptedTeamCatalog(hand_descriptors())
+
+
+def compile_service_application(*, team_catalog=None):
     """Compile the same Runtime Index the service serves, without opening Channels."""
     from contexture.server.application import compile_application
 
@@ -57,19 +65,22 @@ def compile_service_application():
     from .storage import configure_storage
 
     catalog, runtime = configure_storage()
+    team_catalog = team_catalog or _accepted_team_catalog()
 
     class ConfiguredRuntime(OcApplicationRuntime):
         def __init__(self):
-            super().__init__(storage_catalog=catalog, sql_runtime=runtime)
+            super().__init__(storage_catalog=catalog, sql_runtime=runtime,
+                             team_catalog=team_catalog)
 
     return compile_application(replace(oc_application, channels=ConfiguredRuntime))
 
 
-def _graph(compiled, settings) -> ManagedOCGraph:
+def _graph(compiled, settings, *, team_catalog=None) -> ManagedOCGraph:
     def no_request_caller():
         raise PermissionError("offline administration has no request caller")
     return ManagedOCGraph(compiled, settings, OCHostPolicy(no_request_caller),
-                          locale=os.environ.get("OC_MCP_LOCALE", "zh-CN"))
+                          locale=os.environ.get("OC_MCP_LOCALE", "zh-CN"),
+                          team_catalog=team_catalog or _accepted_team_catalog())
 
 
 def doctor(settings: ManagedGraphSettings) -> dict:
@@ -129,8 +140,9 @@ async def upgrade_core(settings: ManagedGraphSettings, compiled=None, *,
     store = settings.store
     if store.is_symlink():
         raise ValueError("the managed graph store cannot be a symbolic link")
-    compiled = compiled or compile_service_application()
-    old = _graph(compiled, settings)
+    team_catalog = _accepted_team_catalog()
+    compiled = compiled or compile_service_application(team_catalog=team_catalog)
+    old = _graph(compiled, settings, team_catalog=team_catalog)
     async with old.administration():
         checked = compatibility(old)
         if checked["compatible"]:
@@ -145,7 +157,7 @@ async def upgrade_core(settings: ManagedGraphSettings, compiled=None, *,
     store.rename(previous)
     failure: dict | None = None
     try:
-        fresh = _graph(compiled, settings)
+        fresh = _graph(compiled, settings, team_catalog=team_catalog)
         async with fresh.administration():
             if fresh.initialized():
                 raise RuntimeError("fresh graph migration store is not empty")
@@ -185,7 +197,9 @@ async def run(command: str, settings: ManagedGraphSettings, compiled=None, *,
         if not release_id:
             raise ValueError("upgrade-core requires --release-id")
         return await upgrade_core(settings, compiled, release_id=release_id)
-    graph = _graph(compiled or compile_service_application(), settings)
+    team_catalog = _accepted_team_catalog()
+    graph = _graph(compiled or compile_service_application(team_catalog=team_catalog), settings,
+                   team_catalog=team_catalog)
     async with graph.administration():
         if command in {"export", "promote", "migration-export", "migrate", "import-expertcompose"}:
             if not graph.initialized():

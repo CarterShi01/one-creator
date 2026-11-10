@@ -245,6 +245,23 @@ class ManagedCompositionTests(unittest.IsolatedAsyncioTestCase):
             checked = await graph_admin.run("doctor", self.settings)
             self.assertEqual((checked["ok"], checked["storage_verified"]), (True, True), checked)
 
+    async def test_offline_admin_enforces_the_same_profile_identity_as_the_service(self):
+        from oc_app.bootstrap import graph_admin
+
+        # A journal seeded before the accepted Team catalog became part of the
+        # native bridge has no Business Profile identity extensions.  The
+        # offline compatibility gate must see exactly what service startup
+        # sees, so the normal core-upgrade path can migrate it before serving.
+        async with self.graph.administration():
+            self.graph.seed()
+        administered = graph_admin._graph(self.compiled, self.settings)
+        async with administered.administration():
+            checked = graph_admin.compatibility(administered)
+        self.assertEqual(
+            (checked["compatible"], checked["migratable"], checked["error"]),
+            (False, True, "profile_identity_migration_required"),
+        )
+
     async def test_core_upgrade_swaps_journals_and_restores_on_conflict(self):
         from oc_app.bootstrap import graph_admin
 
@@ -264,10 +281,11 @@ class ManagedCompositionTests(unittest.IsolatedAsyncioTestCase):
         self.assertTrue(upgraded["upgraded"], upgraded)
         previous = self.settings.store.with_name(upgraded["previous_store"])
         self.assertTrue(previous.is_dir())
-        current = ManagedOCGraph(self.compiled, self.settings, self.policy,
-                                 build="sha256:" + "4" * 64)
+        current = graph_admin._graph(self.compiled, self.settings)
         async with current.administration():
-            self.assertEqual(current.head().definition_digest, original_digest)
+            upgraded_digest = current.head().definition_digest
+            self.assertNotEqual(upgraded_digest, original_digest)
+            self.assertTrue(graph_admin.compatibility(current)["compatible"])
 
         # A merge conflict never leaves the fresh journal active.  The exact
         # pre-attempt store is put back and the rejected journal is retained
@@ -281,10 +299,9 @@ class ManagedCompositionTests(unittest.IsolatedAsyncioTestCase):
                 self.settings, self.compiled, release_id="2.0.1-bbbbbbbbbbbb")
         self.assertEqual((refused["ok"], refused["error"]),
                          (False, "migration_conflict"), refused)
-        restored = ManagedOCGraph(self.compiled, self.settings, self.policy,
-                                  build="sha256:" + "5" * 64)
+        restored = graph_admin._graph(self.compiled, self.settings)
         async with restored.administration():
-            self.assertEqual(restored.head().definition_digest, original_digest)
+            self.assertEqual(restored.head().definition_digest, upgraded_digest)
         self.assertTrue(list(self.settings.store.parent.glob(
             "graph.failed-2.0.1-bbbbbbbbbbbb*")))
 
