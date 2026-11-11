@@ -8,6 +8,7 @@ const path = require("node:path");
 const { spawnSync } = require("node:child_process");
 const { readInteractiveLabConfig } = require("../lib/interactive-acceptance.cjs");
 const { nativeTarget } = require("../lib/public-acquisition.cjs");
+const { assertUnlinkedPath } = require("../lib/path-integrity.cjs");
 
 function required(name) {
   const value = process.env[name];
@@ -28,7 +29,7 @@ function cleanDirectory(value) {
   const root = path.resolve(value);
   const details = fs.lstatSync(root);
   assert(details.isDirectory() && !details.isSymbolicLink(), "Interactive browser download directory is not owned.");
-  assert.equal(path.relative(root, fs.realpathSync.native(root)), "", "Interactive browser download directory traverses a link.");
+  assertUnlinkedPath(root, "Interactive browser download directory traverses a link.");
   assert.deepEqual(fs.readdirSync(root), [], "Interactive browser download directory is not empty.");
 }
 

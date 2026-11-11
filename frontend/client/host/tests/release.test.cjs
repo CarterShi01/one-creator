@@ -60,13 +60,16 @@ test("native signing and macOS notarization are required in production configura
   const previous = process.env.OC_DESKTOP_RELEASE;
   const configPath = require.resolve("../electron-builder.config.cjs");
   try {
-    process.env.OC_DESKTOP_RELEASE = "1";
-    delete require.cache[configPath];
-    const config = require(configPath);
-    assert.equal(config.forceCodeSigning, true);
-    assert.equal(config.mac.notarize, true);
-    assert.equal(config.afterPack, undefined);
-    assert.equal(config.mac.signIgnore, undefined);
+    preserveEnvironment(SIGNING_ENV, () => {
+      process.env.OC_DESKTOP_RELEASE = "1";
+      process.env.OC_WINDOWS_CERTIFICATE_SHA1 = "ab".repeat(20);
+      delete require.cache[configPath];
+      const config = require(configPath);
+      assert.equal(config.forceCodeSigning, true);
+      assert.equal(config.mac.notarize, true);
+      assert.equal(config.afterPack, undefined);
+      assert.equal(config.mac.signIgnore, undefined);
+    });
   } finally {
     delete require.cache[configPath];
     if (previous === undefined) delete process.env.OC_DESKTOP_RELEASE;
@@ -95,6 +98,18 @@ test("production Windows config supports an exact certificate-store identity wit
     if (previous === undefined) delete process.env.OC_DESKTOP_RELEASE;
     else process.env.OC_DESKTOP_RELEASE = previous;
   }
+});
+
+test("Windows Field Lab upgrades are digest-bound, health-checked and automatically reversible", () => {
+  const script = fs.readFileSync(path.join(__dirname, "..", "scripts", "windows-field-upgrade.ps1"), "utf8");
+  for (const contract of [
+    "Get-FileHash", "Get-AuthenticodeSignature", "Installed OC Authenticode status", "--prepare-uninstall", "Invoke-RestMethod",
+    "oc.server-info/1", "Assert-Preserved", "Install-Nsis $rollback", "rolled-back", "rollback-failed",
+  ]) assert(script.includes(contract), `Windows Field Lab steward lost ${contract}.`);
+  assert.match(script, /SignatureStatus\]::Valid/);
+  assert.match(script, /AllowUnsignedPrivateCandidate/);
+  assert.match(script, /InjectPostInstallHealthFailure/);
+  assert.doesNotMatch(script, /Invoke-Expression|DownloadFile|Invoke-WebRequest/);
 });
 
 function writeRuntime(directory, manifest) {

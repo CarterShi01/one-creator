@@ -6,6 +6,7 @@ const path = require("node:path");
 const { spawnSync } = require("node:child_process");
 const { pathToFileURL } = require("node:url");
 const { digest, releaseDescriptorFile } = require("./public-acquisition.cjs");
+const { assertUnlinkedPath } = require("./path-integrity.cjs");
 
 const repository = path.resolve(__dirname, "..", "..", "..", "..");
 const evidenceFiles = [
@@ -44,12 +45,12 @@ function canonicalRoot(root, { create = false } = {}) {
   if (create) {
     assert(!fs.existsSync(requested), "Interactive evidence root already exists; restore a clean lab snapshot or choose a new run.");
     const parent = path.dirname(requested);
-    assert.equal(path.relative(parent, fs.realpathSync.native(parent)), "", "Interactive evidence parent cannot traverse a linked directory.");
+    assertUnlinkedPath(parent, "Interactive evidence parent cannot traverse a linked directory.");
     fs.mkdirSync(requested, { mode: 0o700 });
   }
   const details = fs.lstatSync(requested);
   assert(details.isDirectory() && !details.isSymbolicLink(), "Interactive evidence root must be an owned directory.");
-  assert.equal(path.relative(requested, fs.realpathSync.native(requested)), "", "Interactive evidence root cannot be linked.");
+  assertUnlinkedPath(requested, "Interactive evidence root cannot be linked.");
   return requested;
 }
 
@@ -59,8 +60,7 @@ function canonicalDownloadRoot(root) {
     "Interactive browser download root must be absolute and normalized.");
   const details = fs.lstatSync(requested);
   assert(details.isDirectory() && !details.isSymbolicLink(), "Interactive browser download root must be an owned directory.");
-  assert.equal(path.relative(requested, fs.realpathSync.native(requested)), "",
-    "Interactive browser download root cannot traverse a linked directory.");
+  assertUnlinkedPath(requested, "Interactive browser download root cannot traverse a linked directory.");
   return requested;
 }
 
@@ -163,7 +163,7 @@ async function captureInteractiveDownload(options, runtime = {}) {
   const before = fs.lstatSync(file);
   assert(before.isFile() && !before.isSymbolicLink() && before.nlink === 1,
     "Interactive browser download is not an owned regular file.");
-  assert.equal(fs.realpathSync.native(file), file, "Interactive browser download escaped its clean directory.");
+  assertUnlinkedPath(file, "Interactive browser download escaped its clean directory.");
   assert.equal(before.size, context.artifact.size, "Interactive browser download size differs from the sealed candidate.");
   assert.equal(digest(file), context.artifact.sha256, "Interactive browser download SHA-256 differs from the sealed candidate.");
   const quarantine = nativeQuarantine(file, options.expectedTarget, runtime);
@@ -196,7 +196,7 @@ function evidenceEntry(root, kind, file) {
   const details = fs.lstatSync(target);
   assert(details.isFile() && !details.isSymbolicLink() && details.nlink === 1 && details.size > 0,
     `Interactive evidence ${file} is not an owned regular file.`);
-  assert.equal(path.relative(target, fs.realpathSync.native(target)), "", `Interactive evidence ${file} traverses a link.`);
+  assertUnlinkedPath(target, `Interactive evidence ${file} traverses a link.`);
   if (screenshotKinds.has(kind)) {
     assert(details.size >= 100, `Interactive screenshot ${file} is implausibly small.`);
     assert(fs.readFileSync(target).subarray(0, 8).equals(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10])),

@@ -199,3 +199,36 @@ Windows is not advertised as available until all of these are true:
   receives a redacted, reproducible report;
 - anonymous visitors cannot obtain held product bytes during private preview.
 
+## 10. Implemented private upgrade boundary (2026-11-11)
+
+The repository now contains
+`frontend/client/host/scripts/windows-field-upgrade.ps1` for the private Field
+Lab. It is not a public updater and does not discover releases from GitHub or
+from an unsealed "latest" URL. An Upgrade Steward supplies exact candidate and
+rollback installer paths, SHA-256 values, application versions and protected
+runtime release IDs.
+
+The steward fails closed on an unsigned artifact or installed executable. The
+only exception is the explicit `-AllowUnsignedPrivateCandidate` switch used by
+the held, non-public lab while the commercial Authenticode identity is not yet
+available. It safely stops the installed product, fingerprints the Instance,
+database, installation ID and encrypted device-session file, installs with
+NSIS, probes the bundled facade and `/v1/server-info`, and compares every
+fingerprint before resuming the visible Client. A failed install or health
+probe installs the separately digest-bound rollback artifact and repeats the
+same health and preservation gates.
+
+Exit status and receipt status are deliberately different from a false pass:
+
+- `0` / `accepted`: candidate is running and preservation passed;
+- `2` / `rolled-back`: candidate failed, the previous candidate is healthy;
+- `1` / `rollback-failed`: neither candidate acceptance nor recovery is proven.
+
+The first native drill upgraded the retained Windows lab Instance from
+`0.4.1-26ad1f60bbde` to a versioned `0.4.2` fixture. A second drill installed a
+`0.4.3` canary, injected a post-install health failure and automatically
+returned to `0.4.2`. Both drills preserved the same Instance ID, creation time,
+native placement, `oc.db`, installation ID and encrypted device-session bytes.
+This closes the private canary/rollback mechanism; it does not satisfy the
+signed public-download or clean company-workstation acceptance gates above.
+

@@ -5,6 +5,7 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
 const { digest, releaseDescriptorFile } = require("../lib/public-acquisition.cjs");
+const { assertUnlinkedPath } = require("../lib/path-integrity.cjs");
 
 const lanes = [
   ["windows:x64", "windows-x64", "windows-x64.json", "authenticode"],
@@ -20,7 +21,7 @@ function readReceipt(file) {
   const details = fs.lstatSync(file);
   assert(details.isFile() && !details.isSymbolicLink() && details.nlink === 1 && details.size > 0 && details.size <= 1024 * 1024,
     `Public-native receipt is not an owned bounded file: ${file}`);
-  assert.equal(path.relative(file, fs.realpathSync.native(file)), "", "Public-native receipt traverses a linked directory.");
+  assertUnlinkedPath(file, "Public-native receipt traverses a linked directory.");
   return JSON.parse(fs.readFileSync(file, "utf8"));
 }
 
@@ -28,8 +29,9 @@ function checkPublicNativeEvidence({ root, candidateRunId, sourceSha, version, o
   assert(/^[1-9][0-9]*$/.test(String(candidateRunId)), "Public-native candidate run ID must be a positive integer.");
   assert(/^[a-f0-9]{40}$/.test(sourceSha), "Public-native candidate source SHA is invalid.");
   assert(typeof version === "string" && version.length > 0, "Public-native candidate version is empty.");
-  const canonicalRoot = fs.realpathSync.native(path.resolve(root));
-  assert.equal(path.relative(path.resolve(root), canonicalRoot), "", "Public-native evidence root traverses a linked directory.");
+  const requestedRoot = path.resolve(root);
+  assertUnlinkedPath(requestedRoot, "Public-native evidence root traverses a linked directory.");
+  const canonicalRoot = fs.realpathSync.native(requestedRoot);
   const expectedDirectories = lanes.map(([, slug]) => `public-native-${candidateRunId}-${slug}`).sort();
   assert.deepEqual(fs.readdirSync(canonicalRoot).sort(), expectedDirectories,
     "Public-native workflow evidence does not contain exactly the active Windows-first lane.");

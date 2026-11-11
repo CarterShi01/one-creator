@@ -16,7 +16,7 @@ its final timeline records revision `57baffc27f7ba1c097ab822d30f8efee83bcbffb`,
 `codex` and `windows-field-lab`, unchanged pre-existing worktree state, and no
 credential disclosure.
 
-This proves the first half of the Field Lab loop:
+This initially proved the first half of the Field Lab loop:
 
 ```text
 central OC Task
@@ -28,8 +28,10 @@ central OC Task
   -> Task done
 ```
 
-It does not yet claim a protected Windows candidate, canary upgrade, rollback,
-or company-workstation daily-use acceptance.
+The same session later installed the protected Autopilot build, dispatched a
+fresh packaged-engine Task, and completed the private Windows canary and
+rollback work described below. It still does not claim signed public release,
+clean-machine onboarding or company-workstation daily-use acceptance.
 
 ## Defects found by the real run
 
@@ -60,6 +62,49 @@ or company-workstation daily-use acceptance.
    workspace while a session is live. The directory is now excluded from Git,
    contains no product source, and was reduced from about 146 MiB to an empty
    directory after the six lab sessions were explicitly stopped.
+7. Native Windows uses equivalent short and long path spellings such as
+   `CARTER~1` and `cartershi`. String equality with `realpath` incorrectly
+   rejected clean release and interactive-evidence directories. The gate now
+   walks every path component and rejects actual symbolic links or junctions,
+   retaining the escape defense without rejecting an 8.3 alias.
+8. The production Electron configuration correctly refuses a Windows release
+   without an Authenticode identity. Its cross-platform test had not supplied a
+   test identity when executed on Windows, so the test failed before it could
+   inspect the production flags. The fixture now supplies a non-secret dummy
+   thumbprint; the fail-closed signing behavior is unchanged.
+
+## Protected Windows candidate, upgrade and rollback
+
+The current protected x64 runtime was cross-built from revision
+`56cea698e998`, verified with the native/source gates, and transferred to the
+Windows lab without publishing product bytes. The production web and client
+builds passed; protected runtime verification passed 90/90; the host suite
+passed 56/56 on both Linux and native Windows after the Windows-only fixes.
+The private installer is about 159.7 MB and explicitly reports `NotSigned`.
+It remains a held lab artifact, not a public or production release.
+
+The retained Windows Instance was first safely stopped by its installed
+`--prepare-uninstall` entry point. A static baseline recorded only hashes and
+public identity metadata. The versioned upgrade then completed:
+
+```text
+app:     0.4.1 (runtime 0.4.1-26ad1f60bbde)
+  ->     0.4.2 (protected runtime 0.4.1-56cea698e998)
+health:  ready + oc.server-info/1 + API contract 1
+UI:      visible responsive native window
+```
+
+The Instance ID, creation time, native placement file, `oc.db`, installation
+ID and encrypted device-session file all remained byte-for-byte identical.
+The silent NSIS replacement took about 60 seconds on this Windows VPS.
+
+The new digest-bound Field Lab steward then installed a separate `0.4.3`
+canary and injected a failure after its real startup and server health probe.
+It safely stopped the rejected canary, reinstalled the independently hashed
+`0.4.2` rollback artifact, repeated runtime/server and preservation checks,
+and relaunched the visible Client. The receipt ended as `rolled-back`, the
+process exit was the expected non-success code 2, all six preservation checks
+were true, and the final machine state was `0.4.2`, ready and responsive.
 
 ## Verification
 
@@ -73,13 +118,30 @@ or company-workstation daily-use acceptance.
 - Live center Task 2: `blocked` with honest failing evidence.
 - Live center Task 3: `done` with persisted findings, acceptance and submitted
   timeline receipt.
+- Installed protected Autopilot doctor: all checks passed; its fresh packaged
+  Omnigent server and Host paths resolve inside the installed runtime.
+- Live center Task 5: `done`, no active lease, with packaged-engine dispatch
+  and acceptance evidence.
+- Protected Windows product gate: pass; native runtime/source gates: 90/90.
+- Host contract tests: 56/56 on Linux and 56/56 on Windows.
+- Private `0.4.1 -> 0.4.2` Windows upgrade: pass with all six preservation
+  checks and a responsive visible Client.
+- Injected `0.4.3 -> 0.4.2` automatic rollback: pass with receipt
+  `rolled-back`, expected exit 2 and all six preservation checks.
+- Central `work://task/6` now holds the company-workstation daily-use
+  acceptance checklist as a manual, unattended-false Task; Linux Autopilot
+  cannot mistake it for an approved automatic rollout.
 
 No token, installation code, account credential, or Task lease capability is
 stored in this evidence.
 
 ## Next boundary
 
-Build and install the protected Autopilot release containing these fixes, then
-use the same central Project to drive a private protected Windows candidate
-through deterministic health checks, an incremented upgrade, a deliberately
-broken upgrade, and automatic rollback before involving the company workstation.
+The private technical loop now reaches a recoverable Windows canary. The next
+authority remains deliberately human-gated: obtain the commercial
+Authenticode identity, build one signed candidate from an immutable source
+revision, acquire it through the preview-protected official website on a clean
+Windows workstation, complete local Instance creation/Owner claim/Agent
+connection, and let the real daily Test Agent produce the first redacted report
+back to the central Project. Only after that pass should the candidate reach
+the company workstation or the public download contract.

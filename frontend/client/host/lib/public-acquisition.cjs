@@ -4,6 +4,7 @@ const assert = require("node:assert/strict");
 const { createHash } = require("node:crypto");
 const fs = require("node:fs");
 const path = require("node:path");
+const { assertUnlinkedPath } = require("./path-integrity.cjs");
 
 function nativeTarget(platform = process.platform, arch = process.arch) {
   if (platform === "win32" && arch === "x64") return "windows:x64";
@@ -39,8 +40,8 @@ function releaseDescriptorFile(value, fallback) {
   const details = fs.lstatSync(file);
   assert(details.isFile() && !details.isSymbolicLink() && details.nlink === 1 && details.size > 0 && details.size <= 1024 * 1024,
     "Native release descriptor must be one bounded owned regular file.");
+  if (value) assertUnlinkedPath(file, "Native release descriptor path cannot traverse a linked directory.");
   const canonical = fs.realpathSync.native(file);
-  if (value) assert.equal(path.relative(file, canonical), "", "Native release descriptor path cannot traverse a linked directory.");
   return canonical;
 }
 
@@ -75,13 +76,15 @@ function verifyAcquiredArtifact({ release, receipt, artifactDirectory, platform 
     assert.equal(artifact.signing, expected, `Release acceptance requires ${expected} for ${target}.`);
   }
 
-  const root = fs.realpathSync.native(path.resolve(artifactDirectory));
+  const requestedRoot = path.resolve(artifactDirectory);
+  assertUnlinkedPath(requestedRoot, "Native acquisition directory cannot traverse a linked directory.");
+  const root = fs.realpathSync.native(requestedRoot);
   assert.deepEqual(fs.readdirSync(root).sort(), [artifact.filename], "Native acquisition directory must contain only the expected browser download.");
   const file = path.join(root, artifact.filename);
   const before = fs.lstatSync(file);
   assert(before.isFile() && !before.isSymbolicLink(), "Acquired artifact is not a regular file.");
   assert.equal(before.size, artifact.size, "Acquired artifact has the wrong size.");
-  assert.equal(fs.realpathSync.native(file), file, "Acquired artifact escaped its clean download directory.");
+  assertUnlinkedPath(file, "Acquired artifact escaped its clean download directory.");
   assert.equal(digest(file), artifact.sha256, "Acquired artifact failed native-side SHA-256 verification.");
   const after = fs.lstatSync(file);
   assert.equal(after.size, before.size, "Acquired artifact changed during native-side verification.");

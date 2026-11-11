@@ -10,6 +10,7 @@ const {
   assertVersionCoherent, candidateCoordinates, nativeTarget, releaseDescriptorFile, verifyAcquiredArtifact,
 } = require("../lib/public-acquisition.cjs");
 const { checkPublicNativeEvidence } = require("../scripts/check-public-native-evidence.cjs");
+const { assertUnlinkedPath } = require("../lib/path-integrity.cjs");
 
 function fixture() {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "oc-public-native-contract-"));
@@ -90,6 +91,26 @@ test("public native acceptance binds one explicit candidate descriptor and workf
   assert.throws(() => candidateCoordinates({ sourceSha: "bad", runId: "123", version: "1.2.3" }, "1.2.3"), /source SHA/);
   assert.throws(() => candidateCoordinates({ sourceSha: "a".repeat(40), runId: "0", version: "1.2.3" }, "1.2.3"), /run ID/);
   assert.throws(() => candidateCoordinates({ sourceSha: "a".repeat(40), runId: "123", version: "1.2.4" }, "1.2.3"), /version/);
+});
+
+test("path integrity rejects linked components without comparing path spellings", (t) => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "oc-path-integrity-"));
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  const owned = path.join(root, "owned");
+  const linked = path.join(root, "linked");
+  fs.mkdirSync(owned);
+  fs.writeFileSync(path.join(owned, "receipt.json"), "{}\n");
+  assert.equal(assertUnlinkedPath(path.join(owned, "receipt.json")), path.resolve(owned, "receipt.json"));
+  try {
+    fs.symlinkSync(owned, linked, process.platform === "win32" ? "junction" : "dir");
+  } catch (error) {
+    if (process.platform === "win32" && ["EPERM", "EACCES"].includes(error.code)) {
+      t.skip("This Windows account cannot create a junction for the linked-component regression test.");
+      return;
+    }
+    throw error;
+  }
+  assert.throws(() => assertUnlinkedPath(path.join(linked, "receipt.json"), "linked path"), /linked path/);
 });
 
 test("native workflow consumes the same sealed candidate instead of the checked-in preview descriptor", () => {
