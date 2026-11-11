@@ -40,6 +40,66 @@ function File-Digest([string] $Path) {
   return (Get-FileHash -LiteralPath $Path -Algorithm SHA256).Hash.ToLowerInvariant()
 }
 
+# Durable business/identity rows must not disappear during an upgrade.  The
+# SQLite file digest itself is deliberately not a preservation signal: normal
+# startup may rotate OAuth grants, checkpoint pages or rewrite equivalent
+# SQLite bytes without losing any user data.
+$script:DurableTables = @(
+  'area', 'focus', 'goal', 'message', 'notification_subscription',
+  'oc_account_identity', 'oc_account_user', 'oc_scope_membership', 'oc_team_authority',
+  'oc_team_record', 'oc_tenant', 'project', 'project_member', 'record',
+  'work_board', 'work_task', 'work_task_comment', 'work_task_dependency'
+)
+
+function Database-Fingerprint {
+  $database = Join-Path $script:StateDirectory 'instance\data\oc\state\oc.db'
+  $runtime = Join-Path $script:InstallRoot 'resources\runtime'
+  $python = Join-Path $runtime 'python\python.exe'
+  if (-not (Test-Path -LiteralPath $database -PathType Leaf) -or
+      -not (Test-Path -LiteralPath $python -PathType Leaf)) {
+    return [ordered]@{ bytes = 0; quick_check = 'missing'; durable_counts = [ordered]@{} }
+  }
+  $program = @'
+import json
+import sqlite3
+import sys
+from pathlib import Path
+
+uri = Path(sys.argv[1]).resolve().as_uri() + "?mode=ro"
+connection = sqlite3.connect(uri, uri=True)
+try:
+    known = {row[0] for row in connection.execute(
+        "SELECT name FROM sqlite_master WHERE type='table'"
+    )}
+    counts = {}
+    for name in sys.argv[2:]:
+        if name in known:
+            quoted = '"' + name.replace('"', '""') + '"'
+            counts[name] = connection.execute(f"SELECT COUNT(*) FROM {quoted}").fetchone()[0]
+    quick = connection.execute("PRAGMA quick_check").fetchone()[0]
+    print(json.dumps({"quick_check": quick, "durable_counts": counts}, sort_keys=True))
+finally:
+    connection.close()
+'@
+  # PowerShell 5.1/7 native argument quoting can strip quotes from a multiline
+  # `python -c` argument.  A uniquely named, short-lived probe file keeps the
+  # program exact; it is removed before this function returns or throws.
+  $probe = Join-Path ([IO.Path]::GetTempPath()) ("oc-field-db-{0}.py" -f [Guid]::NewGuid().ToString('N'))
+  try {
+    [IO.File]::WriteAllText($probe, $program, [Text.UTF8Encoding]::new($false))
+    $output = & $python -I $probe $database $script:DurableTables
+    if ($LASTEXITCODE -ne 0) { throw 'OC database preservation probe failed.' }
+  } finally {
+    Remove-Item -LiteralPath $probe -Force -ErrorAction SilentlyContinue
+  }
+  $result = $output | ConvertFrom-Json
+  return [ordered]@{
+    bytes = (Get-Item -LiteralPath $database).Length
+    quick_check = $result.quick_check
+    durable_counts = $result.durable_counts
+  }
+}
+
 function Assert-Artifact([string] $Path, [string] $Digest, [string] $Label) {
   $actual = File-Digest $Path
   if ($actual -ne $Digest.ToLowerInvariant()) { throw "$Label SHA-256 differs from its approved value." }
@@ -82,13 +142,12 @@ function State-Fingerprint {
   $instance = Join-Path $script:StateDirectory 'instance'
   $native = Join-Path $instance 'config\native.json'
   $placement = Get-Content -LiteralPath $native -Raw | ConvertFrom-Json
-  $database = Join-Path $instance 'data\oc\state\oc.db'
   $profile = Join-Path $env:APPDATA 'OC'
   return [ordered]@{
     instance_id = $placement.instance_id
     created_at = $placement.created_at
     native_config_sha256 = File-Digest $native
-    database_sha256 = File-Digest $database
+    database = Database-Fingerprint
     install_id_sha256 = File-Digest (Join-Path $profile 'oc-install-id')
     device_sessions_sha256 = File-Digest (Join-Path $profile 'oc-device-sessions.json')
   }
@@ -97,14 +156,29 @@ function State-Fingerprint {
 function Assert-Preserved($Expected) {
   $actual = State-Fingerprint
   $checks = [ordered]@{}
-  foreach ($name in @('instance_id', 'created_at', 'native_config_sha256', 'database_sha256',
+  foreach ($name in @('instance_id', 'created_at', 'native_config_sha256',
       'install_id_sha256', 'device_sessions_sha256')) {
     $checks[$name] = $actual[$name] -eq $Expected[$name]
   }
-  if ($checks.Values -contains $false) {
-    throw "OC identity, database or device-session preservation check failed."
+  $checks.database_exists = $actual.database.bytes -gt 0
+  $checks.database_integrity = $actual.database.quick_check -eq 'ok'
+  $regressions = @()
+  foreach ($property in $Expected.database.durable_counts.PSObject.Properties) {
+    $after = $actual.database.durable_counts.PSObject.Properties[$property.Name]
+    if ($null -eq $after -or [int64]$after.Value -lt [int64]$property.Value) {
+      $regressions += $property.Name
+    }
   }
-  return $checks
+  $checks.database_durable_rows = $regressions.Count -eq 0
+  return [ordered]@{
+    ok = $checks.Values -notcontains $false
+    checks = $checks
+    database = [ordered]@{
+      before_bytes = $Expected.database.bytes
+      after_bytes = $actual.database.bytes
+      durable_regressions = $regressions
+    }
+  }
 }
 
 function Install-Nsis([string] $Installer) {
@@ -214,6 +288,7 @@ try {
   Install-Nsis $candidate
   $receipt.health = Assert-Installed $ExpectedAppVersion $ExpectedRuntimeRelease $InjectPostInstallHealthFailure.IsPresent
   $receipt.preserved = Assert-Preserved $baseline
+  if (-not $receipt.preserved.ok) { throw "OC identity, database or device-session preservation check failed." }
   Resume-Installed
   $receipt.status = 'accepted'
   Write-Receipt $receipt
@@ -226,6 +301,7 @@ try {
     Install-Nsis $rollback
     $receipt.health = Assert-Installed $ExpectedRollbackAppVersion $ExpectedRollbackRuntimeRelease $false
     $receipt.preserved = Assert-Preserved $baseline
+    if (-not $receipt.preserved.ok) { throw "OC identity, database or device-session preservation check failed." }
     Resume-Installed
     $receipt.status = 'rolled-back'
     Write-Receipt $receipt
