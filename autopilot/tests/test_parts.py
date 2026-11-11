@@ -8,6 +8,7 @@ import os
 import tarfile
 import stat
 import tempfile
+import tomllib
 import threading
 import unittest
 from datetime import datetime
@@ -83,6 +84,16 @@ class Temp(unittest.TestCase):
 
 
 class ConfigTest(Temp):
+    def test_package_version_has_one_source_of_truth(self):
+        import oc_autopilot
+
+        project = Path(__file__).resolve().parents[1] / "pyproject.toml"
+        metadata = tomllib.loads(project.read_text(encoding="utf-8"))
+        self.assertEqual(metadata["project"]["dynamic"], ["version"])
+        self.assertEqual(metadata["tool"]["setuptools"]["dynamic"]["version"],
+                         {"attr": "oc_autopilot.__version__"})
+        self.assertEqual(oc_autopilot.__version__, "0.1.1")
+
     def test_round_trip_private_files_and_validation(self):
         folder = self.root / "repo"
         folder.mkdir()

@@ -100,6 +100,11 @@ def build_wheels(out: Path, source: Path | None, uv: str | None) -> tuple[dict, 
     wheels = sorted(out.glob("*.whl"))
     if len(wheels) != 4:
         raise SystemExit(f"expected four internal wheels, built {len(wheels)}")
+    own = [path for path in wheels if path.name.startswith("oc_autopilot-")]
+    expected = "oc_autopilot-" + autopilot_version().replace("-", "_") + "-py3-none-any.whl"
+    if len(own) != 1 or own[0].name != expected:
+        names = ", ".join(path.name for path in own) or "none"
+        raise SystemExit(f"Autopilot wheel version differs from __version__: {names}; expected {expected}")
     return pinned, wheels
 
 
