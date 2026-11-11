@@ -382,3 +382,26 @@ That healthy regression observation was validated by the installed protected
 an immediate replay returned `deduplicated=true`. It closes the private
 canary's upgrade-to-reobservation loop, but remains VPS evidence with founder
 verdict `未演练`, not the company workstation's lived-experience acceptance.
+
+## Deterministic Windows daily observation
+
+`windows-field-observe.ps1` now produces the bounded observation locally from
+the installed app/runtime, native Instance ID, OS posture, loopback health,
+the exact direct-MCP setup contract and a read-only SQLite `quick_check` plus
+Task/comment counts. It uses the bundled Python, deletes its temporary probe,
+writes the report atomically, reads no conversations or credentials, and has
+no upload implementation. Static release coverage requires those properties.
+
+The first real Windows PowerShell 5.1 run failed closed before writing a report:
+the old engine interpreted non-ASCII source through its local code page. The
+collector was changed to pure ASCII source and constructs the schema's Chinese
+founder verdict from Unicode code points; a regression requires every script
+byte to remain ASCII. The repeated 5.1 run succeeded against the installed
+canary with app `0.4.3`, runtime `0.4.1-d3747ad46604`, direct MCP true,
+`quick_check=ok`, three Tasks and one comment.
+
+Protected Linux Autopilot `0.1.2` validated that exact generated report and
+added fingerprint `2cc487062899e89101d223fdc7c96eb80272f29615fa6c5b4723ec1649ff0b38`
+once to central `work://task/7`; immediate replay deduplicated. This closes the
+deterministic Windows observation-to-center edge on the VPS. It does not claim
+the inaccessible company workstation or a founder verdict.

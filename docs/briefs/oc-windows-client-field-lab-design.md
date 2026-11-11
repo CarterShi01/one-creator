@@ -267,3 +267,12 @@ contract. The document must not describe `oc-autopilot` as an installed
 Windows command until a protected Windows OC Automation package has its own
 native build and clean-machine acceptance.
 
+For the private Field Lab, `windows-field-observe.ps1` removes the need for an
+Agent to hand-compose a healthy daily report. It reads only installed product
+identity, bounded OS posture, loopback health/setup contracts and read-only
+SQLite integrity/counts; it never reads conversations, credentials or arbitrary
+logs and performs no upload. It atomically emits the same strict observation
+schema for the protected Linux Observer to validate and submit. A failing
+health check produces a high-severity report and nonzero exit, but still needs
+the independent fingerprint-confirmed route before any repair Task can exist.
+

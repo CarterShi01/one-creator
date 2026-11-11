@@ -104,6 +104,8 @@ central Task without copying private transcripts or company source.
 - [x] Let the Upgrade Steward invoke only the deterministic digest-bound updater
   (private unsigned candidates require the explicit lab-only switch).
 - [x] Record private upgrade, health and rollback receipts centrally.
+- [x] Generate a bounded credential-free daily observation deterministically on
+  Windows and validate/submit it through the protected Linux Observer edge.
 - [ ] Record the founder acceptance receipt from the real company workstation.
 - [x] Add report deduplication plus local cooldown, retry, daily-task,
   whole-task-time and free-disk budgets.
