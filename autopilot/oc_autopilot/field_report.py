@@ -31,7 +31,8 @@ _SHA256 = re.compile(r"^[a-f0-9]{64}$")
 _REVISION = re.compile(r"^[a-f0-9]{7,40}$")
 _SAFE_FILE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,159}$")
 _SECRET_VALUE = re.compile(
-    r"(?:\bBearer\s+[A-Za-z0-9._~+/=-]+|\boc_(?:hand|client|lease)_[A-Za-z0-9._-]+|"
+    r"(?:\bAuthorization\s*:\s*Bearer\s+[A-Za-z0-9._~+/=-]+|"
+    r"\bBearer\s+[A-Za-z0-9._~+/=-]{16,}|\boc_(?:hand|client|lease)_[A-Za-z0-9._-]+|"
     r"-----BEGIN [A-Z ]*PRIVATE KEY-----)", re.IGNORECASE,
 )
 _SECRET_KEY = re.compile(

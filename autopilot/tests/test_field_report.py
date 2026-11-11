@@ -104,6 +104,12 @@ class FieldReportTest(unittest.TestCase):
                 load_report(linked)
 
     def test_report_rejects_unknown_fields_credentials_and_unredacted_evidence(self):
+        safe_wording = fixture()
+        safe_wording["observation"]["expected"] = (
+            "Complete OAuth without copying a bearer token into the report."
+        )
+        self.assertEqual(validate_report(safe_wording)["schema"],
+                         "oc.windows-field-observation/1")
         extra = fixture()
         extra["transcript"] = "private chat"
         with self.assertRaisesRegex(ValueError, "未允许字段"):
