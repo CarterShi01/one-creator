@@ -17,14 +17,14 @@ remote-browser testing a local Windows installation.
 
 ## Phase 1 — Current-master Windows candidate
 
-- [ ] Run the Python facade, Client Host, shared renderer and Web gates.
-- [ ] Build the protected `windows-x86_64` runtime from exact master on the
-  controlled Windows machine.
-- [ ] Verify native imports, source inventory, runtime manifest, bundled Web and
+- [x] Run the Python facade, Client Host, shared renderer and Web gates.
+- [x] Build the protected `windows-x86_64` runtime from exact master, then
+  package and execute it on the controlled Windows machine.
+- [x] Verify native imports, source inventory, runtime manifest, bundled Web and
   Windows process-tree behavior.
-- [ ] Package one NSIS installer and record filename, size, SHA-256, source
+- [x] Package one NSIS installer and record filename, size, SHA-256, source
   revision and signing identity.
-- [ ] Refuse publication if product `.py`, `.pyi`, `.pyx`, generated C/C++,
+- [x] Refuse publication if product `.py`, `.pyi`, `.pyx`, generated C/C++,
   objects, wheels, source maps or source archives are recoverable.
 
 Exit: one sealed installer exists outside the source checkout and can be
@@ -33,16 +33,26 @@ independently reverified.
 ## Phase 2 — Disposable Windows lifecycle
 
 - [ ] Download the candidate through a browser with Mark-of-the-Web.
-- [ ] Install into a fresh directory and launch it.
-- [ ] Create a local OC and complete native health checks.
-- [ ] Complete the real Owner claim and same-account sign-in.
-- [ ] Enter the complete Workspace and connect one Agent through the live setup
-  contract.
+- [x] Install the private candidate and launch it on a real Windows x64 machine;
+  retain a separate clean-state run for the signed website candidate.
+- [x] Create a local OC and complete native health checks.
+- [x] Complete the real Owner claim and same-account sign-in.
+- [x] Enter the complete Workspace, complete the live setup OAuth contract and
+  execute a standard MCP read/write round trip.
+- [ ] Run the same tool call from one authenticated model-backed Agent session.
 - [ ] Close to background, restart Windows, verify recovery and data continuity.
 - [ ] Install an incremented candidate, verify backup and atomic upgrade.
 - [ ] Exercise a deliberately broken candidate and verify automatic rollback.
-- [ ] Uninstall the app, confirm services stop and data remains; reinstall and
+- [x] Uninstall the app, confirm services stop and data remains; reinstall and
   recover the same Instance.
+
+Checkpoint evidence: [2026-11-11 Windows Client field lab](../evidence/2026-11-11-windows-client-field-lab.md).
+Workspace, Codex OAuth and standard MCP read/write passed. The Agent checkbox
+remains open until an authenticated model-backed Agent makes the tool call; all
+three Agent CLIs on the disposable VPS lacked a usable inference credential.
+Application stop/start recovery passed, while an OS reboot was denied because
+the remote session lacks Windows shutdown privilege. The final unsigned
+candidate also remains intentionally ineligible for browser/public acquisition.
 
 Exit: a clean Windows environment has completed the newcomer and lifecycle
 journeys without repository files, developer Python, Docker or WSL.
