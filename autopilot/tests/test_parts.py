@@ -210,16 +210,48 @@ class OmnigentEngineTest(unittest.TestCase):
 
         engine = OmnigentEngine(binary="/opt/oc/omnigent", runner=run, sleep=lambda _seconds: None)
         discoveries = iter(["", "http://127.0.0.1:6767"])
+        hosts = iter([False, True])
         engine._discover = lambda: next(discoveries)  # type: ignore[method-assign]
+        engine._host_online = lambda _url: next(hosts)  # type: ignore[method-assign]
         engine.ensure_ready()
         self.assertEqual(commands, [
             ["/opt/oc/omnigent", "server", "--host", "127.0.0.1", "--no-open", "--background"],
-            ["/opt/oc/omnigent", "start", "--non-interactive"],
+            ["/opt/oc/omnigent", "start", "--server", "http://127.0.0.1:6767",
+             "--non-interactive"],
         ])
         self.assertEqual(RUNTIME_ENVIRONMENT["HARNESS_CODEX_MINIMAL_CONFIG"], "1")
         self.assertTrue(all(environment["HARNESS_CODEX_MINIMAL_CONFIG"] == "1"
                             for environment in environments))
         self.assertEqual(engine.url, "http://127.0.0.1:6767")
+
+    def test_existing_server_restarts_only_its_offline_host_on_the_exact_url(self):
+        commands = []
+
+        class Result:
+            returncode = 0
+            stdout = "ok"
+            stderr = ""
+
+        engine = OmnigentEngine(binary="/opt/oc/omnigent",
+                                runner=lambda command, **_kwargs: commands.append(command) or Result(),
+                                sleep=lambda _seconds: None)
+        engine._discover = lambda: "http://127.0.0.1:45163"  # type: ignore[method-assign]
+        hosts = iter([False, True])
+        engine._host_online = lambda _url: next(hosts)  # type: ignore[method-assign]
+        engine.ensure_ready()
+        self.assertEqual(commands, [[
+            "/opt/oc/omnigent", "start", "--server", "http://127.0.0.1:45163",
+            "--non-interactive",
+        ]])
+
+    def test_unreachable_configured_server_fails_without_starting_a_local_one(self):
+        commands = []
+        engine = OmnigentEngine(url="http://127.0.0.1:6767", binary="/opt/oc/omnigent",
+                                runner=lambda command, **_kwargs: commands.append(command))
+        engine._healthy = lambda _url: False  # type: ignore[method-assign]
+        with self.assertRaisesRegex(Exception, "已配置.*不可达"):
+            engine.ensure_ready()
+        self.assertEqual(commands, [])
 
     def test_open_send_stop_and_state_use_the_session_api(self):
         server = FakeHttp()

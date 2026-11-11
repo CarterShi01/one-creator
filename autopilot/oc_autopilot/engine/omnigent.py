@@ -156,6 +156,16 @@ class OmnigentEngine:
             return ""
         return url if self._healthy(url) else ""
 
+    def _host_online(self, url: str) -> bool:
+        try:
+            payload = json_request("GET", url + "/v1/hosts", timeout=3)
+        except HttpError:
+            return False
+        rows = payload.get("hosts") if isinstance(payload, dict) else payload
+        return any(isinstance(row, dict) and (
+            row.get("online") is True or str(row.get("status", "")).lower() == "online"
+        ) for row in rows or ())
+
     def _omnigent(self) -> str:
         sibling = Path(sys.executable).parent / "omnigent"
         found = self.binary or (str(sibling) if sibling.exists() else "") or shutil.which("omnigent") or ""
@@ -166,11 +176,13 @@ class OmnigentEngine:
     # ------------------------------------------------------------- engine
     def ensure_ready(self) -> None:
         url = self._discover()
+        if self._configured and not url:
+            raise EngineError(f"已配置的 Omnigent 不可达：{self._configured}")
+        environment = {key: value for key, value in os.environ.items()
+                       if key not in {"OMNIGENT_AUTH_ENABLED", "OMNIGENT_AUTH_PROVIDER"}}
+        environment.update(RUNTIME_ENVIRONMENT, OMNIGENT_DATA_DIR=str(self.data_dir))
         if not url and self.start:
             binary = self._omnigent()
-            environment = {key: value for key, value in os.environ.items()
-                           if key not in {"OMNIGENT_AUTH_ENABLED", "OMNIGENT_AUTH_PROVIDER"}}
-            environment.update(RUNTIME_ENVIRONMENT, OMNIGENT_DATA_DIR=str(self.data_dir))
             # Start the loopback server first and wait for health before asking
             # the Host daemon to register. On a fresh machine the combined
             # ``omnigent start`` command can time out its Host while the first
@@ -188,13 +200,24 @@ class OmnigentEngine:
                 self._sleep(1)
             if not url:
                 raise EngineError("本机的 Omnigent server 没有在 60 秒内就绪")
-            result = self._run([binary, "start", "--non-interactive"], capture_output=True,
-                               text=True, timeout=180, env=environment)
+        if not url:
+            raise EngineError("本机的 Omnigent 没有运行")
+        if self.start and not self._host_online(url):
+            binary = self._omnigent()
+            # Never let the person's ~/.omnigent/config.yaml redirect this
+            # product-owned Host to an obsolete fixed port. Bind it to the
+            # exact healthy server discovered from this Autopilot state root.
+            result = self._run([binary, "start", "--server", url, "--non-interactive"],
+                               capture_output=True, text=True, timeout=180, env=environment)
             if result.returncode != 0:
                 tail = (result.stderr or result.stdout or "").strip().splitlines()[-3:]
                 raise EngineError("omnigent Host 启动失败：" + " / ".join(tail))
-        if not url:
-            raise EngineError("本机的 Omnigent 没有运行")
+            for _ in range(60):
+                if self._host_online(url):
+                    break
+                self._sleep(1)
+            else:
+                raise EngineError("本机的 Omnigent Host 没有在 60 秒内上线")
         self.url = _loopback(url)
         self._host = ""
 
