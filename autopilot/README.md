@@ -53,3 +53,16 @@ oc-autopilot field-report submit windows-observation.json --task-id 6
 的文件名和 SHA-256；未知字段、聊天记录、凭据形态、未脱敏 evidence、链接
 文件都会在网络调用前被拒绝。提交只创建 `manual + unattended=false` Task 或
 评论，不会把 Observer 提升为自动修复、合并或发布者。
+
+自动驾驶的消耗边界保存在本机，中心 OC 不能远程调高。默认每天最多启动
+8 个任务、单任务最多运行 180 分钟，并要求项目所在磁盘至少保留 5 GB：
+
+```bash
+oc-autopilot set max_tasks_per_day 8
+oc-autopilot set max_task_minutes 180
+oc-autopilot set min_free_disk_gb 5
+oc-autopilot status --json
+```
+
+每日计数随私有状态持久化，重启不会绕过；到达每日上限后不再领取任务，
+单任务超时会停止会话并把任务转交人工，磁盘不足则不消耗每日额度并退避重试。

@@ -290,3 +290,21 @@ fingerprint `022a60afd616362e44590ac067fa02189fe77b52e5f0a101cf476d83e30d0b76`
 once to central `work://task/7`; an immediate replay returned
 `deduplicated=true`. Founder verdict remains `未演练`, and Task 6 remains
 reserved for the real company-workstation round.
+
+## Persistent local automation budgets
+
+OC Autopilot `0.1.1` adds three local limits that the center cannot raise:
+`max_tasks_per_day` (default 8), `max_task_minutes` (default 180), and
+`min_free_disk_gb` (default 5). The daily counter and its local calendar day
+are stored with the private runner state, so a restart cannot reset the
+allowance. A whole-task timeout stops the Agent session and returns the Task as
+blocked for a person; insufficient workspace disk releases the lease without
+consuming the allowance and pauses claims for the existing backoff interval.
+The existing maximum rounds, restarts and claim backoff remain in force.
+
+The driver/config/state suite covers day rollover, persistence, wall-time
+handoff, low-disk refusal and no-budget-consumption on refusal. The combined
+Autopilot unit suite passes 36 tests and the real OC MCP driver test passes.
+Provider token/cost accounting is intentionally not claimed: it requires
+trusted usage data from each Agent adapter rather than an estimate from turn
+count.

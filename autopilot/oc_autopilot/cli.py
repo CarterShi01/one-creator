@@ -244,6 +244,13 @@ def cmd_status(args, paths: Paths) -> int:
             {"task": hold.task_ref, "title": hold.title, "agent": hold.agent, "slot": hold.slot,
              "round": hold.round, "restarts": hold.restarts} for hold in state.holds],
         "service": service.status(),
+        "budgets": {
+            "day": state.budget_day or None,
+            "tasks_started": state.tasks_started,
+            "max_tasks_per_day": config.max_tasks_per_day,
+            "max_task_minutes": config.max_task_minutes,
+            "min_free_disk_gb": config.min_free_disk_gb,
+        },
     }
     if config.connected:
         try:
@@ -258,6 +265,8 @@ def cmd_status(args, paths: Paths) -> int:
     _out(f"OC：{config.oc_url or '未连接'}" + ("" if not config.connected else
          ("（可达）" if report.get("oc_reachable") else "（连不上）")))
     _out(f"本机：{config.machine_label}（{config.machine_ref}）  并发：{config.concurrency}")
+    _out(f"预算：今天 {state.tasks_started}/{config.max_tasks_per_day} 个任务；"
+         f"单任务 {config.max_task_minutes} 分钟；至少 {config.min_free_disk_gb} GB 空闲")
     _out(f"Agent：{'、'.join(config.agents) or '无'}  服务：{report['service']}")
     _out("项目：" + ("、".join(f"{k} → {v}" for k, v in sorted(config.projects.items())) or "无"))
     for hold in report["holds"]:

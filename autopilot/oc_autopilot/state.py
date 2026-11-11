@@ -44,6 +44,11 @@ class Hold:
 class State:
     holds: list[Hold] = field(default_factory=list)
     schedule_runs: dict[str, str] = field(default_factory=dict)
+    budget_day: str = ""
+    tasks_started: int = 0
+    # Kept outside Hold so older releases can still parse and recover held
+    # leases if this runner is rolled back.
+    task_started_at: dict[str, float] = field(default_factory=dict)
 
     @classmethod
     def load(cls, paths: Paths) -> "State":
@@ -62,12 +67,24 @@ class State:
             except TypeError:
                 continue
         runs = raw.get("schedule_runs") if isinstance(raw.get("schedule_runs"), dict) else {}
-        return cls(holds=holds, schedule_runs={str(k): str(v) for k, v in runs.items()})
+        budget_day = str(raw.get("budget_day") or "")
+        tasks_started = raw.get("tasks_started")
+        if type(tasks_started) is not int or tasks_started < 0:
+            tasks_started = 0
+        started = raw.get("task_started_at") if isinstance(raw.get("task_started_at"), dict) else {}
+        task_started_at = {str(key): float(value) for key, value in started.items()
+                           if isinstance(value, (int, float)) and not isinstance(value, bool)
+                           and value >= 0}
+        return cls(holds=holds, schedule_runs={str(k): str(v) for k, v in runs.items()},
+                   budget_day=budget_day, tasks_started=tasks_started,
+                   task_started_at=task_started_at)
 
     def save(self, paths: Paths) -> None:
         write_private(paths.state_file, json.dumps({
             "schema": SCHEMA, "holds": [asdict(hold) for hold in self.holds],
             "schedule_runs": self.schedule_runs,
+            "budget_day": self.budget_day, "tasks_started": self.tasks_started,
+            "task_started_at": self.task_started_at,
         }, ensure_ascii=False, indent=1) + "\n")
 
 

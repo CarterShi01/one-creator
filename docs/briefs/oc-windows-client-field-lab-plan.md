@@ -104,7 +104,10 @@ central Task without copying private transcripts or company source.
   (private unsigned candidates require the explicit lab-only switch).
 - [x] Record private upgrade, health and rollback receipts centrally.
 - [ ] Record the founder acceptance receipt from the real company workstation.
-- [ ] Add deduplication, cooldown, retry and resource budgets.
+- [x] Add report deduplication plus local cooldown, retry, daily-task,
+  whole-task-time and free-disk budgets.
+- [ ] Bind a provider token/cost budget when the Agent adapter exposes trusted
+  usage metering; do not infer it from rounds.
 
 Linux Fixer checkpoint evidence:
 [2026-11-11 Autopilot live repair loop](../evidence/2026-11-11-windows-field-lab-autopilot-loop.md).

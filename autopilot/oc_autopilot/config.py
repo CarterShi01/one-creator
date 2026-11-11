@@ -27,6 +27,9 @@ LIMITS = {
     "max_rounds": (1, 50),
     "stall_minutes": (2, 240),
     "max_restarts": (0, 10),
+    "max_task_minutes": (10, 1440),
+    "max_tasks_per_day": (1, 100),
+    "min_free_disk_gb": (1, 500),
     "poll_seconds": (2, 60),
     "claim_seconds": (5, 300),
 }
@@ -130,6 +133,10 @@ class Config:
     max_rounds: int = 8
     stall_minutes: int = 20
     max_restarts: int = 2
+    #: Hard local budgets. OC cannot raise them remotely.
+    max_task_minutes: int = 180
+    max_tasks_per_day: int = 8
+    min_free_disk_gb: int = 5
     poll_seconds: int = 5
     claim_seconds: int = 10
     worktrees: str = "auto"

@@ -98,11 +98,17 @@ class ConfigTest(Temp):
         loaded = Config.load(self.paths)
         self.assertEqual(loaded.projects, {"demo": str(folder.resolve())})
         self.assertEqual(loaded.schedules[0].every, "daily 02:00")
+        self.assertEqual((loaded.max_task_minutes, loaded.max_tasks_per_day,
+                          loaded.min_free_disk_gb), (180, 8, 5))
         with self.assertRaises(ValueError):
             config.add_project("demo", str(self.root / "missing"))
         with self.assertRaises(ValueError):
             config.add_project("bad name", str(folder))
         config.concurrency = 9
+        with self.assertRaises(ValueError):
+            config.validate()
+        config.concurrency = 1
+        config.max_tasks_per_day = 0
         with self.assertRaises(ValueError):
             config.validate()
         with self.assertRaises(ValueError):
@@ -111,6 +117,13 @@ class ConfigTest(Temp):
         credentials.put("machine", "secret")
         self.assertEqual(credentials.machine, "secret")
         self.assertEqual(stat.S_IMODE(os.stat(self.paths.credentials_dir / "machine").st_mode), 0o600)
+        state = State(budget_day="2026-11-12", tasks_started=3,
+                      task_started_at={"wl_1": 1_794_416_400.0})
+        state.save(self.paths)
+        loaded_state = State.load(self.paths)
+        self.assertEqual((loaded_state.budget_day, loaded_state.tasks_started),
+                         ("2026-11-12", 3))
+        self.assertEqual(loaded_state.task_started_at, {"wl_1": 1_794_416_400.0})
 
 
 class ScheduleTest(Temp):

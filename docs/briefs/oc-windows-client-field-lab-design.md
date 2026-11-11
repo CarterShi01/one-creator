@@ -179,6 +179,13 @@ This conversation is not a persistent worker. Automatic wake-up requires the
 published Linux OC Autopilot registered to the central OC, scoped to this
 repository and Project, with time, retry and token budgets.
 
+The local runner additionally enforces budgets that OC cannot raise remotely:
+daily task starts, whole-task wall time, restart/round limits and minimum free
+disk. Daily usage survives process restarts. Exceeding a task limit stops its
+session and returns it for human handling; low disk consumes no daily task
+slot and triggers claim backoff. Provider token/cost limits remain a separate
+gate until the Agent adapter supplies authoritative metering.
+
 ## 9. Acceptance
 
 Windows is not advertised as available until all of these are true:

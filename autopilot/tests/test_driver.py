@@ -5,6 +5,8 @@ from __future__ import annotations
 import tempfile
 import unittest
 from pathlib import Path
+from types import SimpleNamespace
+from unittest.mock import patch
 
 from oc_autopilot.config import Config
 from oc_autopilot.driver import Driver
@@ -33,7 +35,7 @@ class DriverTest(unittest.TestCase):
         clients = {agent: self.oc.client(agent) for agent in ("claude", "codex")}
         return Driver(self.config, self.engine, clients, state=state, clock=self.clock,
                       save=lambda value: self.saved.append(len(value.holds)),
-                      mcp_token="machine-token")
+                      mcp_token="machine-token", wall_clock=self.clock)
 
     def tick(self, seconds: float = 5) -> None:
         self.clock.advance(seconds)
@@ -172,6 +174,43 @@ class DriverTest(unittest.TestCase):
         self.oc.add_task()
         self.tick(15)
         self.assertEqual(len(self.oc.queue), 1)  # no new claim during the back-off
+
+    def test_daily_task_budget_persists_until_the_local_day_changes(self):
+        self.config.max_tasks_per_day = 1
+        self.oc.add_task("demo", "One")
+        self.oc.add_task("demo", "Two")
+        self.tick()
+        first = self.driver.state.holds[0]
+        self.assertEqual(self.driver.state.tasks_started, 1)
+        self.oc.lease(first.token)["state"] = "succeeded"
+        self.tick()
+        self.assertEqual(len(self.oc.queue), 1)
+        self.assertEqual(self.driver.state.holds, [])
+        self.tick(24 * 60 * 60)
+        self.assertEqual(len(self.driver.state.holds), 1)
+        self.assertEqual(self.driver.state.tasks_started, 1)
+
+    def test_whole_task_wall_time_budget_hands_work_back(self):
+        self.config.max_task_minutes = 10
+        _, hold, lease = self.start_one()
+        self.tick(10 * 60 + 1)
+        self.assertTrue(lease["released"]["blocked"])
+        self.assertIn("10 分钟预算", lease["released"]["reason"])
+        self.assertIn(hold.session or "s1", self.engine.stopped)
+
+    def test_low_disk_releases_without_consuming_daily_budget_and_backs_off(self):
+        self.config.min_free_disk_gb = 5
+        self.oc.add_task()
+        with patch("oc_autopilot.driver.shutil.disk_usage",
+                   return_value=SimpleNamespace(free=4 * 1024**3)):
+            self.tick()
+        lease = self.oc.lease("tok-1")
+        self.assertFalse(lease["released"]["blocked"])
+        self.assertIn("磁盘可用空间不足", lease["released"]["reason"])
+        self.assertEqual(self.driver.state.tasks_started, 0)
+        self.oc.add_task()
+        self.tick(60)
+        self.assertEqual(len(self.oc.queue), 1)
 
     def test_unreachable_oc_keeps_the_session_running(self):
         _, hold, _ = self.start_one()

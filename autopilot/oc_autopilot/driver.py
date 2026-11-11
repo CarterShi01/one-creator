@@ -19,6 +19,7 @@ from __future__ import annotations
 
 import logging
 import re
+import shutil
 import threading
 import time
 from collections.abc import Callable
@@ -41,7 +42,7 @@ class Driver:
     def __init__(self, config: Config, engine: Engine, clients: dict[str, LeaseClient], *,
                  state: State | None = None, save: Callable[[State], None] | None = None,
                  clock: Callable[[], float] = time.monotonic, schedules: ScheduleRunner | None = None,
-                 mcp_token: str = "") -> None:
+                 mcp_token: str = "", wall_clock: Callable[[], float] = time.time) -> None:
         self.config = config
         self.engine = engine
         #: A lease client per Agent kind; which of them work now is ``active``.
@@ -50,6 +51,7 @@ class Driver:
         self.state = state or State()
         self._save = save or (lambda _state: None)
         self.clock = clock
+        self.wall_clock = wall_clock
         self.schedules = schedules
         self.mcp_token = mcp_token
         self._next_claim = 0.0
@@ -87,9 +89,19 @@ class Driver:
     def _drop(self, hold: Hold) -> None:
         if hold in self.state.holds:
             self.state.holds.remove(hold)
+        self.state.task_started_at.pop(hold.lease_id, None)
 
     def busy_slots(self) -> set[int]:
         return {hold.slot for hold in self.state.holds}
+
+    def _refresh_daily_budget(self) -> None:
+        day = time.strftime("%Y-%m-%d", time.localtime(self.wall_clock()))
+        if self.state.budget_day != day:
+            self.state.budget_day, self.state.tasks_started = day, 0
+
+    def _has_daily_budget(self) -> bool:
+        self._refresh_daily_budget()
+        return self.state.tasks_started < self.config.max_tasks_per_day
 
     # ------------------------------------------------------------ presence
     def refresh_agents(self) -> dict[str, str]:
@@ -146,6 +158,7 @@ class Driver:
             return
         if not self._recovered:
             self.recover()
+        self._refresh_daily_budget()
         for hold in list(self.state.holds):
             try:
                 self._supervise(hold, now)
@@ -207,14 +220,20 @@ class Driver:
                 self._drop(hold)
                 continue
             hold.activity_at, hold.sent_at = now, 0.0
+            if self.state.task_started_at.get(hold.lease_id, 0) <= 0:
+                self.state.task_started_at[hold.lease_id] = self.wall_clock()
             if not hold.session or self.engine.state(hold.session).status == GONE:
                 hold.session = ""
                 self._restart(hold, "自动驾驶重启后原会话已不在", now=now, count=False)
 
     # -------------------------------------------------------------- claim
     def _claim_free(self, now: float) -> None:
+        if not self._has_daily_budget():
+            return
         free = [slot for slot in range(self.config.concurrency) if slot not in self.busy_slots()]
         for slot in free:
+            if not self._has_daily_budget():
+                break
             attempts = 0
             for agent in self.active:
                 client = self.clients[agent]
@@ -252,6 +271,19 @@ class Driver:
         if not folder:
             client.release(str(lease.get("token")), "这台机器没有为该项目配置文件夹", blocked=False)
             return False
+        try:
+            free_bytes = shutil.disk_usage(folder).free
+        except OSError as error:
+            client.release(str(lease.get("token")), f"无法检查项目磁盘空间：{error}"[:480], blocked=False)
+            self._claim_paused_until = now + CLAIM_BACKOFF
+            return False
+        minimum = self.config.min_free_disk_gb * 1024**3
+        if free_bytes < minimum:
+            client.release(str(lease.get("token")),
+                           f"项目磁盘可用空间不足 {self.config.min_free_disk_gb} GB，任务暂不执行",
+                           blocked=False)
+            self._claim_paused_until = now + CLAIM_BACKOFF
+            return False
         hold = Hold(
             agent=agent, slot=slot, lease_id=str(lease.get("lease_id")), token=str(lease.get("token")),
             project=project, task_id=str(task.get("id")), task_ref=str(task.get("ref") or task.get("id")),
@@ -271,6 +303,12 @@ class Driver:
             return False
         hold.activity = self._activity(hold)
         self.state.holds.append(hold)
+        self.state.task_started_at[hold.lease_id] = self.wall_clock()
+        self._refresh_daily_budget()
+        self.state.tasks_started += 1
+        # Persist the lease and budget before any further Agent activity. A
+        # process crash must not make the same daily allowance available again.
+        self._save(self.state)
         self._report(hold, f"OC 自动驾驶在 {self.config.machine_label} 上开工（{agent}，第 1 轮）")
         log.info("开始 %s：%s", hold.task_ref, hold.title)
         return True
@@ -311,6 +349,13 @@ class Driver:
             return
         if not status.get("ok"):
             self._end(hold, f"租约已结束（{status.get('state')}）")
+            return
+        started_at = self.state.task_started_at.get(hold.lease_id, 0)
+        elapsed = max(0.0, self.wall_clock() - started_at) if started_at else 0.0
+        if elapsed > self.config.max_task_minutes * 60:
+            self._give_up(hold,
+                          f"任务已运行超过本机 {self.config.max_task_minutes} 分钟预算，交给人处理",
+                          blocked=True)
             return
         control = status.get("control") or {}
         revision = int(control.get("revision") or 0)
