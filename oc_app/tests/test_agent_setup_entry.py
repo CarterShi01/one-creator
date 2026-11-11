@@ -40,6 +40,11 @@ class SetupEntryTests(unittest.TestCase):
         self.assertEqual(body["schema_version"], "oc.agent-setup/2")
         self.assertEqual(body["oc_origin"], "https://my-oc.example")
         self.assertEqual(body["software"]["state"], "unavailable")
+        self.assertEqual(body["direct_mcp"]["endpoint"], "https://my-oc.example/mcp")
+        self.assertEqual(body["direct_mcp"]["clients"][0]["add_command"],
+                         "codex mcp add oc --url https://my-oc.example/mcp")
+        self.assertEqual(body["direct_mcp"]["clients"][0]["login_command"],
+                         "codex mcp login oc")
         self.assertNotIn("provider", body)
         self.assertEqual(path_owner("/api/setup"), "distribution")
         entries = {entry.path: entry.auth for entry in public_surface()}

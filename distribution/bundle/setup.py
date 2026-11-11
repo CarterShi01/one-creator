@@ -42,6 +42,32 @@ AUTOPILOT_AGENTS = (
 )
 
 
+def direct_mcp_section(origin: str) -> dict:
+    """Credential-free instructions for clients that speak MCP OAuth natively.
+
+    This is the primary Agent path. It is independent of the optional OC
+    Client release and therefore must remain usable when ``software`` is
+    unavailable. Commands contain no admission code or long-lived credential.
+    """
+
+    endpoint = origin + "/mcp"
+    return {
+        "schema": "oc.direct-mcp-setup/1",
+        "endpoint": endpoint,
+        "transport": "streamable-http",
+        "authorization": "oauth-authorization-code-pkce",
+        "browser_confirmation": True,
+        "clients": [{
+            "id": "codex", "label": "Codex", "connection_name": "oc",
+            "add_command": f"codex mcp add oc --url {endpoint}",
+            "login_command": "codex mcp login oc",
+            "completion": (
+                "codex mcp list reports OAuth and a new Codex session can read one OC object"
+            ),
+        }],
+    }
+
+
 def autopilot_section(origin: str, official_origin: str | None = None) -> dict:
     """How a developer installs OC Autopilot on a machine where their Code Agents run.
 
@@ -127,6 +153,7 @@ def setup_contract(origin: str, catalog: ReleaseCatalog | None) -> dict:
     return {
         "schema_version": "oc.agent-setup/2", "product": "ContextOctopus", "oc_origin": origin,
         "setup_url": origin + "/setup", "contract_url": origin + "/api/setup", "software": software,
+        "direct_mcp": direct_mcp_section(origin),
         "platforms": platforms,
         "capability_tiers": capability_tiers(),
         "entry_targets": public_entry_catalog(),

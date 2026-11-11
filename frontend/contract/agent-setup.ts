@@ -52,6 +52,22 @@ export interface AutopilotSetup {
   agents: Array<{ id: string; label: string }>;
 }
 
+export interface DirectMcpSetup {
+  schema: "oc.direct-mcp-setup/1";
+  endpoint: string;
+  transport: "streamable-http";
+  authorization: "oauth-authorization-code-pkce";
+  browser_confirmation: true;
+  clients: Array<{
+    id: "codex";
+    label: "Codex";
+    connection_name: "oc";
+    add_command: string;
+    login_command: "codex mcp login oc";
+    completion: string;
+  }>;
+}
+
 /** Anonymous software instructions; never an admission or workload credential. */
 export interface AgentSetupContract {
   schema_version: "oc.agent-setup/1";
@@ -66,6 +82,7 @@ export interface AgentSetupContract {
     verification: "signed_or_pinned_release";
     reason: string | null;
   };
+  direct_mcp?: DirectMcpSetup;
   capability_tiers?: Array<{ id: CapabilityTier; rank: 1 | 2; meaning: string }>;
   entry_targets?: Array<{
     id: string;
@@ -123,6 +140,28 @@ export function setupOrigin(value: string): string | null {
 }
 
 function invalid(): never { throw new Error("invalid_setup_contract"); }
+
+function directMcp(value: unknown, origin: string): DirectMcpSetup | undefined {
+  if (value === undefined) return undefined;
+  const row = object(value);
+  const endpoint = `${origin}/mcp`;
+  if (row.schema !== "oc.direct-mcp-setup/1" || row.endpoint !== endpoint
+      || row.transport !== "streamable-http"
+      || row.authorization !== "oauth-authorization-code-pkce"
+      || row.browser_confirmation !== true || !Array.isArray(row.clients)
+      || row.clients.length !== 1) invalid();
+  const client = object(row.clients[0]);
+  const add = `codex mcp add oc --url ${endpoint}`;
+  if (client.id !== "codex" || client.label !== "Codex" || client.connection_name !== "oc"
+      || client.add_command !== add || client.login_command !== "codex mcp login oc") invalid();
+  return {
+    schema: "oc.direct-mcp-setup/1", endpoint, transport: "streamable-http",
+    authorization: "oauth-authorization-code-pkce", browser_confirmation: true,
+    clients: [{ id: "codex", label: "Codex", connection_name: "oc",
+      add_command: add, login_command: "codex mcp login oc",
+      completion: text(client.completion, 300) }],
+  };
+}
 
 function object(value: unknown): Record<string, unknown> {
   if (!value || typeof value !== "object" || Array.isArray(value)) invalid();
@@ -349,6 +388,7 @@ export function validateAgentSetup(value: unknown, origin: string): AgentSetupCo
   })();
   const dispatchContract = dispatch(row.dispatch);
   const autopilotSetup = autopilot(row.autopilot);
+  const directMcpSetup = directMcp(row.direct_mcp, origin);
   const consent = object(row.consent);
   const mcp = object(consent.mcp);
   const authorization = object(row.authorization);
@@ -365,6 +405,7 @@ export function validateAgentSetup(value: unknown, origin: string): AgentSetupCo
     setup_url: `${origin}/setup`, contract_url: `${origin}/api/setup`,
     software: { state: available ? "available" : "unavailable", source: "selected_oc",
       verification: "signed_or_pinned_release", version, reason },
+    ...(directMcpSetup ? { direct_mcp: directMcpSetup } : {}),
     platforms, agents, capability_tiers: capabilityTiers, entry_targets: entryTargets,
     ...(dispatchContract ? { dispatch: dispatchContract } : {}),
     ...(autopilotSetup ? { autopilot: autopilotSetup } : {}),

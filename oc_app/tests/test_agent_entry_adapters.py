@@ -90,6 +90,11 @@ class AgentEntryCatalogTests(unittest.TestCase):
         from oc_app.capabilities.work.claim import ClaimRole
 
         contract = setup_contract("https://oc.example.test", None)
+        direct = contract["direct_mcp"]
+        self.assertEqual(direct["transport"], "streamable-http")
+        self.assertEqual(direct["authorization"], "oauth-authorization-code-pkce")
+        self.assertEqual(direct["endpoint"], "https://oc.example.test/mcp")
+        self.assertNotRegex(json.dumps(direct), r"token|secret|password")
         dispatch = contract["dispatch"]
         self.assertEqual(dispatch, dispatch_contract())
         role = ClaimRole()

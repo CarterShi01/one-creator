@@ -37,6 +37,11 @@ function setupContract(origin: string, available = true): AgentSetupContract {
     software: { state: available ? "available" : "unavailable", source: "selected_oc",
       version: available ? "1.2.3" : null, verification: "signed_or_pinned_release",
       reason: available ? null : "release_missing" },
+    direct_mcp: { schema: "oc.direct-mcp-setup/1", endpoint: `${origin}/mcp`,
+      transport: "streamable-http", authorization: "oauth-authorization-code-pkce",
+      browser_confirmation: true, clients: [{ id: "codex", label: "Codex", connection_name: "oc",
+        add_command: `codex mcp add oc --url ${origin}/mcp`, login_command: "codex mcp login oc",
+        completion: "codex mcp list reports OAuth and a new session can read one OC object" }] },
     capability_tiers: [
       { id: "connected", rank: 1, meaning: "MCP only" },
       { id: "notified", rank: 2, meaning: "MCP and notification" },
@@ -82,6 +87,8 @@ test("public setup is anonymous and sends existing Agents to their own environme
   await expect(page.getByRole("button", { name: "已复制指令" })).toBeVisible();
   const instruction = await page.evaluate(() => navigator.clipboard.readText());
   expect(instruction).toContain(`${new URL(page.url()).origin}/api/setup`);
+  expect(instruction).toContain(`codex mcp add oc --url ${new URL(page.url()).origin}/mcp`);
+  expect(instruction).toContain("codex mcp login oc");
   expect(instruction).toContain("--mcp-only");
   expect(instruction).toContain("register-agent");
   expect(instruction).not.toMatch(/--managed|--confirmed|Provider Host/);
@@ -106,14 +113,21 @@ test("public setup is anonymous and sends existing Agents to their own environme
   expect(privateRequests).toEqual([]);
 });
 
-test("missing release exposes unavailable software without commands or docs-success fallback", async ({ page }) => {
+test("missing optional Client still exposes direct MCP OAuth without WSL", async ({ page, context }) => {
+  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
   await page.route("**/api/setup", (route) => route.fulfill({
     json: setupContract(new URL(route.request().url()).origin, false),
   }));
   await page.goto("/setup");
-  await expect(page.getByRole("alert")).toContainText("安装软件不可用");
-  await expect(page.getByRole("button", { name: "复制给 Agent 的指令" })).toHaveCount(0);
-  await page.getByText("Agent 安装入口与平台要求").click();
+  await expect(page.getByText("支持 OAuth 的 Agent 仍可直接连接 MCP", { exact: false })).toBeVisible();
+  await expect(page.getByRole("button", { name: "复制给 Agent 的指令" })).toBeVisible();
+  await page.getByRole("button", { name: "复制给 Agent 的指令" }).click();
+  const instruction = await page.evaluate(() => navigator.clipboard.readText());
+  expect(instruction).toContain("codex mcp add oc --url");
+  expect(instruction).toContain("codex mcp login oc");
+  expect(instruction).toContain("不需要 WSL");
+  expect(instruction).not.toContain("--mcp-only");
+  await page.getByText("可选 OC Client 入口与平台要求").click();
   await expect(page.locator("pre code")).toHaveCount(0);
   await expect(page.getByRole("link", { name: "机器可读安装合同（JSON）" })).toBeVisible();
 });
@@ -184,7 +198,7 @@ for (const width of [390, 1440]) {
     }));
     await page.goto("/setup");
     await expect(page.getByRole("button", { name: "复制给 Agent 的指令" })).toBeVisible();
-    await page.getByText("Agent 安装入口与平台要求").click();
+    await page.getByText("可选 OC Client 入口与平台要求").click();
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
     await page.getByRole("button", { name: "复制给 Agent 的指令" }).focus();
     await expect(page.getByRole("button", { name: "复制给 Agent 的指令" })).toBeFocused();

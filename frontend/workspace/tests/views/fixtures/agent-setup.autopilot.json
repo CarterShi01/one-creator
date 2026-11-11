@@ -11,6 +11,23 @@
   "version": null,
   "reason": "The Agent-led Client release has not been published for this OC."
  },
+ "direct_mcp": {
+  "schema": "oc.direct-mcp-setup/1",
+  "endpoint": "https://oc.example.test/mcp",
+  "transport": "streamable-http",
+  "authorization": "oauth-authorization-code-pkce",
+  "browser_confirmation": true,
+  "clients": [
+   {
+    "id": "codex",
+    "label": "Codex",
+    "connection_name": "oc",
+    "add_command": "codex mcp add oc --url https://oc.example.test/mcp",
+    "login_command": "codex mcp login oc",
+    "completion": "codex mcp list reports OAuth and a new Codex session can read one OC object"
+   }
+  ]
+ },
  "platforms": [
   {
    "platform": "linux",

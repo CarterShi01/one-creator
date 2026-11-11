@@ -76,12 +76,14 @@ function SetupInstructions() {
     retry: false,
   });
   const contract = setup.data;
-  const instruction = contract ? `请先读取 ${contract.contract_url} 的机器可读接入合同，并核对 OC 地址 ${contract.oc_origin}。识别你自己的产品、操作系统和已有安装：若匹配 entry_targets，按模板完成 MCP OAuth，再严格按 default_install_tier 决定是否引导我另行授权通知 Adapter，connected 或 conditional 不得自行升级；若属于本机可执行的 Agent，执行已验证的 OC Client 安装器并使用 --mcp-only。接入后按合同 dispatch 段落选择你能做到的最强唤醒方式，创建定时任务或安装钩子前先问我；用 register-agent 登记你自己和你服务的项目，再在一个新会话里调用一次 next-task。不要让 OC 桌面发现或安装 Agent，不索取或传递我的密码、登录凭据、工作负载令牌或供应商 secret。软件不可用时明确报告，不编造成功。完成后分别说明 MCP、通知和唤醒方式三项的真实状态。` : "";
+  const codex = contract?.direct_mcp?.clients.find((client) => client.id === "codex");
+  const instruction = contract ? `请先读取 ${contract.contract_url} 的机器可读接入合同，并核对 OC 地址 ${contract.oc_origin}。${contract.direct_mcp ? `优先用 direct_mcp 的 ${contract.direct_mcp.endpoint} 直接完成 Streamable HTTP MCP OAuth；Codex 依次执行「${codex?.add_command}」和「${codex?.login_command}」，在浏览器核对当前 OC 与 oc:mcp 范围后由我确认，不需要 WSL、OC Client 或手工 Bearer token。` : ""}若匹配 entry_targets，再严格按 default_install_tier 决定是否引导我另行授权通知 Adapter，connected 或 conditional 不得自行升级。${contract.software.state === "available" ? `只有客户端不支持直接 MCP OAuth 时，才执行已验证的可选 OC Client 安装器并使用 --mcp-only。` : ""}接入后按合同 dispatch 段落选择你能做到的最强唤醒方式，创建定时任务或安装钩子前先问我；用 register-agent 登记你自己和你服务的项目，再在一个新会话里调用一次 next-task。不要让 OC 桌面发现或安装 Agent，不索取或传递我的密码、登录凭据、工作负载令牌或供应商 secret。完成后分别说明 MCP、通知和唤醒方式三项的真实状态。` : "";
   const copy = async () => {
     try { await navigator.clipboard.writeText(instruction); setCopied(true); setCopyFailure(""); }
     catch { setCopyFailure("浏览器未允许自动复制，请手动选择指令复制。"); }
   };
   const available = contract ? contract.software.state !== "unavailable" : false;
+  const directlyConnectable = Boolean(contract?.direct_mcp);
   return <main className="oc-device-setup oc-device-setup--instructions">
     <section className="oc-device-setup__sheet">
       <Brand />
@@ -91,14 +93,15 @@ function SetupInstructions() {
       {setup.isError ? <div className="oc-device-setup__alert" role="alert"><p>安装合同暂不可用。请重试，或检查所选 OC 地址；不要根据文档猜测安装命令。</p><button type="button" onClick={() => void setup.refetch()}>重试安装合同</button></div> : null}
       {contract ? <>
         <p className="oc-device-setup__origin"><span>接入到</span><strong>{contract.oc_origin}</strong></p>
-        {!available ? <div className="oc-device-setup__alert" role="alert"><p>安装软件不可用：{contract.software.reason}。当前不能执行安装，请稍后重试。</p></div> : <div className="oc-device-setup__instruction">
+        {!available ? <div className="oc-device-setup__alert" role="status"><p>可选 OC Client 不可用：{contract.software.reason}。{directlyConnectable ? "支持 OAuth 的 Agent 仍可直接连接 MCP，不需要 WSL 或 OC Client。" : "当前不能执行安装，请稍后重试。"}</p></div> : null}
+        {available || directlyConnectable ? <div className="oc-device-setup__instruction">
           <blockquote tabIndex={0} aria-label="给 Agent 的指令">{instruction}</blockquote>
           <div><button type="button" data-copied={copied || undefined} onClick={() => void copy()}>{copied ? "已复制指令" : "复制给 Agent 的指令"}</button>
             <span role="status">{copied ? "现在粘贴到 Agent 的对话里。" : ""}</span></div>
           {copyFailure ? <p className="oc-device-setup__error" role="alert">{copyFailure}</p> : null}
-        </div>}
+        </div> : null}
         <ol className="oc-device-setup__steps">
-          <li><h2>接入</h2><p>Agent 会给你一个链接。在浏览器里核对机器和 Agent 后点「允许连接」，再把一次性验证码交回给它。授权范围：{contract.consent.mcp.scope}。</p></li>
+          <li><h2>接入</h2><p>{contract.direct_mcp ? "Agent 客户端会打开当前 OC 的 OAuth 页面。核对 Agent 名称、OC 地址和 oc:mcp 范围后点「允许」；不复制 token。" : "Agent 会给你一个链接。在浏览器里核对机器和 Agent 后点「允许连接」，再把一次性验证码交回给它。"}授权范围：{contract.consent.mcp.scope}。</p></li>
           {contract.dispatch ? <>
             <li><h2>选择唤醒方式</h2><p>Agent 会选它能做到的最及时的方式；创建定时任务前会先问你。它多快能领到任务，取决于这一步。</p></li>
             <li><h2>领取第一个任务</h2><p>接入完成后，Agent 在一个新会话里领取一次任务。之后有就绪的任务，它会自己来领。</p></li>
@@ -107,7 +110,7 @@ function SetupInstructions() {
         <p className="oc-device-setup__note">OC 不会在你的机器上启动、托管或接管任何 Agent 会话，也不会接触你的登录凭据。登录、加入成员和授权 Agent 彼此独立。</p>
         <div className="oc-device-setup__more">
           {contract.dispatch ? <DispatchDetails dispatch={contract.dispatch} /> : null}
-          <details><summary>Agent 安装入口与平台要求</summary>
+          <details><summary>可选 OC Client 入口与平台要求</summary>
             {contract.platforms.map((platform) => <section key={platform.platform}><h3>{platformLabel[platform.platform] ?? platform.platform}</h3>
               <ul>{platform.requirements.map((item) => <li key={item}>{item}</li>)}</ul>
               {platform.bootstrap_command ? <pre><code>{platform.bootstrap_command}</code></pre> : null}
