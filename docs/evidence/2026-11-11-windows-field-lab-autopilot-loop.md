@@ -184,3 +184,15 @@ This closes the durable report path without pretending that a protected
 Windows OC Automation binary already exists. A Windows Agent already connected
 to central OC may speak the same Task/comment contract directly; a formal local
 `oc-autopilot` command on Windows remains a separate product-package gate.
+
+The report implementation was then built through the official protected
+Autopilot pipeline from revision `31b697e71956`. Both Linux release artifacts
+passed the signed publication verifier; the x86_64 artifact is about 55 MB and
+contains the proprietary Autopilot modules as native code. The artifact was
+installed offline on the center machine, the resident user service was
+restarted, and `oc-autopilot doctor` passed every connection, MCP, engine,
+Agent and service check. Running `field-report validate` and `submit` through
+that installed runtime returned the existing Task 7 with
+`deduplicated=true`. The center therefore uses the packaged implementation,
+not the repository interpreter, for the next report round. The artifacts were
+kept private and were not copied to the website publication tree.
