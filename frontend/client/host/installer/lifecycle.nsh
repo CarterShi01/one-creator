@@ -11,7 +11,7 @@
   ${If} ${isUpdated}
     DetailPrint "OC replacement: preserving local role, execution receipts and authority."
   ${Else}
-    IfFileExists "$INSTDIR\resources\runtime\oc-runtime\oc-runtime.exe" +5 0
+    IfFileExists "$INSTDIR\${APP_EXECUTABLE_FILENAME}" +5 0
       DetailPrint "OC cleanup component is missing. Repair the installation before uninstalling."
       MessageBox MB_OK|MB_ICONSTOP "OC cleanup component is missing. Repair OC before uninstalling. No product files were removed." /SD IDOK
       SetErrorLevel 1
@@ -25,9 +25,9 @@
       ReadEnvStr $R2 "OC_DESKTOP_LIFECYCLE_STATE_ROOT"
     ${EndIf}
     ${If} $R2 == ""
-      nsExec::ExecToStack /TIMEOUT=1800000 '"$INSTDIR\resources\runtime\oc-runtime\oc-runtime.exe" --prepare-uninstall'
+      nsExec::ExecToStack /TIMEOUT=1800000 '"$INSTDIR\${APP_EXECUTABLE_FILENAME}" --prepare-uninstall'
     ${Else}
-      nsExec::ExecToStack /TIMEOUT=1800000 '"$INSTDIR\resources\runtime\oc-runtime\oc-runtime.exe" --prepare-uninstall --state-root "$R2"'
+      nsExec::ExecToStack /TIMEOUT=1800000 '"$INSTDIR\${APP_EXECUTABLE_FILENAME}" --prepare-uninstall "--oc-state-root=$R2"'
     ${EndIf}
     Pop $R0
     Pop $R1

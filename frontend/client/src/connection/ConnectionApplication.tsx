@@ -125,7 +125,11 @@ export function ConnectionApplication({ host }: { host: NativeHost }) {
     void (async () => {
       const result = await operation("正在读取 OC 状态", () => host.server.invoke("status"), { quiet: true });
       const current = stateOf(result);
-      if (current?.mode === "create" && current.phase === "stopped" && current.local?.installed) {
+      // A deliberate Stop is reported as ``stopped``; an installer replacement
+      // can terminate the owned process tree before the replacement Client
+      // starts, which is reported as ``offline``. Both retain the same local
+      // Instance and should resume on application launch.
+      if (current?.mode === "create" && (current.phase === "stopped" || current.phase === "offline") && current.local?.installed) {
         await operation("正在启动你的 OC", () => host.server.invoke("start"));
       }
       await refreshAccess();

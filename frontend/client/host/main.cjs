@@ -13,7 +13,7 @@ const { invokeRuntime, runtimeCommand } = require("./lib/runtime.cjs");
 const { appLink } = require("./lib/app-link.cjs");
 const { HEADER } = require("./lib/layout.cjs");
 const { navigateView } = require("./lib/view-navigation.cjs");
-const { APP_ORIGIN, APP_SCHEME, CONTENT_SECURITY_POLICY, resolveAppFile } = require("./lib/app-protocol.cjs");
+const { APP_ORIGIN, APP_SCHEME, CONTENT_SECURITY_POLICY, isAppUrl, resolveAppFile } = require("./lib/app-protocol.cjs");
 const { createApiProxy } = require("./lib/api-proxy.cjs");
 const { openPathRequest } = require("./lib/open-path.cjs");
 const { createCredentialStore } = require("./lib/credential-store.cjs");
@@ -26,6 +26,7 @@ protocol.registerSchemesAsPrivileged([{
 
 const iconPath = path.join(__dirname, "assets", "oc.png");
 const testMode = !app.isPackaged && process.env.OC_DESKTOP_TEST === "1";
+const prepareUninstallMode = process.argv.filter((argument) => argument === "--prepare-uninstall").length === 1;
 const data = productState(process.argv, app.getPath("home"));
 if (data.custom) app.setPath("userData", path.join(data.root, "browser-profile"));
 if (testMode && process.env.OC_DESKTOP_TEST_STATE) app.setPath("userData", process.env.OC_DESKTOP_TEST_STATE);
@@ -92,8 +93,10 @@ async function invoke(action, input = {}) {
 
 const credentials = createCredentialStore({
   file: path.join(app.getPath("userData"), "oc-device-sessions.json"),
-  encrypt: (value) => safeStorage.encryptString(value),
-  decrypt: (buffer) => safeStorage.decryptString(buffer),
+  // Linux UI CI has no desktop keyring. Keep its disposable profile usable
+  // without weakening a packaged application, which always uses safeStorage.
+  encrypt: (value) => testMode ? Buffer.from(value, "utf8") : safeStorage.encryptString(value),
+  decrypt: (buffer) => testMode ? buffer.toString("utf8") : safeStorage.decryptString(buffer),
   available: () => testMode || safeStorage.isEncryptionAvailable(),
 });
 
@@ -195,7 +198,7 @@ async function openLink(raw) {
   if (typeof raw === "string" && raw.startsWith("contextoctopus:")) return handleAppLink(raw);
   let target;
   try { target = new URL(raw); } catch { throw new Error("无效的链接。"); }
-  if (target.origin === APP_ORIGIN && target.pathname.startsWith("/handbook") && currentOrigin) {
+  if (isAppUrl(target) && target.pathname.startsWith("/handbook") && currentOrigin) {
     await shell.openExternal(`${currentOrigin}${target.pathname}${target.search}${target.hash}`);
     return { opened: true };
   }
@@ -291,7 +294,21 @@ function serveApp(root) {
   });
 }
 
-if (!app.requestSingleInstanceLock()) app.quit();
+if (prepareUninstallMode) {
+  // The NSIS uninstaller invokes the already installed, signed application.
+  // It in turn drives the same bundled facade as the UI, with no shell and no
+  // dependency on system Python. This path intentionally runs before the GUI
+  // single-instance lock so cleanup can proceed if a stale Client remains.
+  app.whenReady().then(async () => {
+    if (!app.isPackaged) throw new Error("卸载准备只允许由已安装的 OC 执行。");
+    const command = runtimeCommand({ packaged: true, resourcesPath: process.resourcesPath });
+    const result = await invokeRuntime(command, {
+      action: "prepare-uninstall", input: { confirmed: true }, stateRoot: data.root,
+    }, { timeout: 1800000 });
+    if (result.safeToUninstall !== true) throw new Error("OC 未确认可以安全卸载。");
+    app.exit(0);
+  }).catch(() => app.exit(1));
+} else if (!app.requestSingleInstanceLock()) app.quit();
 else {
   app.on("second-instance", (_event, argv) => {
     const link = argv.find((argument) => argument.startsWith("contextoctopus:"));
@@ -338,7 +355,7 @@ else {
     contents.on("will-navigate", (event, raw) => {
       let target;
       try { target = new URL(raw); } catch { event.preventDefault(); return; }
-      if (target.origin === APP_ORIGIN && !target.pathname.startsWith("/handbook")) return;
+      if (isAppUrl(target) && !target.pathname.startsWith("/handbook")) return;
       event.preventDefault();
       void openLink(raw).catch((error) => dialog.showErrorBox("无法打开链接", error.message));
     });
