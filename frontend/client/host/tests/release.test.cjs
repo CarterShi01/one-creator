@@ -114,6 +114,20 @@ test("Windows Field Lab upgrades are digest-bound, health-checked and automatica
   assert.doesNotMatch(script, /Invoke-Expression|DownloadFile|Invoke-WebRequest/);
 });
 
+test("Windows Field Lab observations are local, bounded and credential-free", () => {
+  const script = fs.readFileSync(path.join(__dirname, "..", "scripts", "windows-field-observe.ps1"), "utf8");
+  for (const contract of [
+    "oc.windows-field-observation/1", "PRAGMA quick_check", "oc.agent-setup/2",
+    "streamable-http", "oauth-authorization-code-pkce", "ConvertTo-Json", "Move-Item",
+  ]) assert(script.includes(contract), `Windows observation collector lost ${contract}.`);
+  assert([...Buffer.from(script, "utf8")].every((byte) => byte < 128),
+    "Windows PowerShell 5.1 collector must remain ASCII without relying on a BOM.");
+  assert.match(script, /mode=ro/);
+  assert.match(script, /Remove-Item -LiteralPath \$probe/);
+  assert.doesNotMatch(script, /IsPathFullyQualified/);
+  assert.doesNotMatch(script, /Invoke-Expression|Invoke-WebRequest|Start-BitsTransfer|Bearer\s|transcript/i);
+});
+
 function writeRuntime(directory, manifest) {
   for (const part of ["python", "product", "facade", path.join("envs", "core")]) {
     fs.mkdirSync(path.join(directory, part), { recursive: true });
