@@ -196,3 +196,97 @@ that installed runtime returned the existing Task 7 with
 `deduplicated=true`. The center therefore uses the packaged implementation,
 not the repository interpreter, for the next report round. The artifacts were
 kept private and were not copied to the website publication tree.
+
+## Authenticated Windows model-Agent round
+
+The disposable Windows machine later had a usable signed-in Codex CLI. Codex
+added the local Instance's streamable HTTP MCP endpoint and completed the
+Instance's browser OAuth flow; no Bearer value was copied into its MCP config.
+One interactive model session discovered the live Contexture Work surface. A
+write was not silently auto-approved: Codex displayed its normal MCP mutation
+gate, and each of the two bounded writes used `Allow once`.
+
+The first write created local `work://task/3` as a manual, no-Project Task and
+read it back as `ready`. The second listed its comments, added exactly
+`MODEL-AGENT-MCP-E2E: PASS`, and read one comment back. A separate ephemeral,
+read-only model session then independently returned `pass=true`, Task 3,
+`ready`, and comment count 1. The old `brain-mcp` connection was explicitly
+disabled for every run and the Agent worked in a new empty trusted directory.
+This closes the previously missing model-backed Agent checkbox without
+pretending that a scripted HTTP client was a model Agent.
+
+The resulting healthy observation was generated on Windows with founder
+verdict `未演练`, validated by the installed protected Linux Autopilot, and
+attached to central `work://task/7`. The first submission added one new
+fingerprint-marked comment; two subsequent submissions returned
+`deduplicated=true`. Task 6 remains untouched for the real company workstation.
+
+That report initially exposed an over-broad secret detector: the plain safety
+phrase `bearer token` looked like a credential. No network write occurred. The
+rule now rejects `Authorization: Bearer ...` and sufficiently long
+credential-shaped Bearer values while allowing ordinary explanatory prose;
+the regression is in the 34/34 passing Autopilot suite.
+
+## Autopilot upgrade recovery
+
+Installing the first corrected protected runtime exposed a second real upgrade
+defect. Historical configuration pinned Omnigent to loopback port 6767, while
+its managed server now used a healthy dynamic loopback port. The server stayed
+up but its Host was offline, and the old bootstrap waited on the obsolete port.
+The center was recovered without changing its OC credential or Project map.
+
+The engine now fails clearly for an explicitly configured unreachable server,
+and in automatic mode binds an offline Host to the exact healthy server it
+discovers from its private state root. Revision `9352e8e09e0e` was built as
+signed protected x86_64/arm64 artifacts and installed privately. For the final
+acceptance, the Host daemon was deliberately stopped while the server remained
+healthy; only `oc-autopilot.service` was started. The new runtime restored the
+Host automatically, `doctor` passed every check, Codex was again driveable,
+and the central report still deduplicated. No website artifact was published.
+
+## Direct-MCP onboarding candidate and semantic canary
+
+Source `d3747ad46604` changed setup from an optional Client-first path to the
+product's direct OAuth MCP path. `/api/setup` now returns the Instance's own
+`/mcp` endpoint, streamable HTTP transport, authorization-code PKCE and the
+exact native `codex mcp add` / `codex mcp login` commands. This contract does
+not depend on the optional OC Client, WSL or a copied access value. The setup
+API, strict TypeScript contract, web UI, web build and Playwright setup flow
+passed their repository suites.
+
+A source-free Linux x86_64 candidate was built as
+`0.4.1-rc.11-d3747ad46604`; its isolated native service completed nine live
+probes with only `oc-app` running. It has not replaced the center's system
+service because that operation requires root authority unavailable to this
+session. Nothing was copied into the website publication tree.
+
+The same protected runtime became the private Windows app `0.4.3`, runtime
+`0.4.1-d3747ad46604`. Its 159,871,963-byte installer has SHA-256
+`ddae274c8ca559a873a173084f8d26d0d9886190d27aafb9a10e4f7bc0c4b688` and
+remains intentionally `NotSigned`; it is a private canary, not a public
+release. Independent package validation passed before installation.
+
+The first real upgrade transaction found an invalid acceptance rule: normal
+OAuth/SQLite activity changed the `oc.db` byte digest even though
+`PRAGMA quick_check` was `ok`, identity rows remained and all three existing
+Tasks plus their comment remained present. The previous runtime was restored,
+but the byte-digest false failure also prevented the old steward from resuming
+the application automatically. Revision `97d4948d5` replaced that rule with a
+read-only database integrity probe and nondecreasing counts across 18 durable
+identity and business tables. Instance ID, creation time, native placement,
+installation ID and encrypted device-session bytes still require exact
+equality.
+
+The repeated transaction was accepted: app `0.4.3.0` reached `ready`, server
+schema `oc.server-info/1` remained compatible, every preservation check was
+true and there were no durable-row regressions. After local OAuth
+reauthorization, a separate ephemeral read-only Codex model session queried
+the upgraded Instance and returned Task 3 as `ready` with exactly one comment.
+The 56-test Host suite and the focused 8-test release suite pass.
+
+The accepted and recovery receipts were referenced only by safe filename and
+SHA-256 in a schema-bound observation. Installed protected Autopilot added its
+fingerprint `022a60afd616362e44590ac067fa02189fe77b52e5f0a101cf476d83e30d0b76`
+once to central `work://task/7`; an immediate replay returned
+`deduplicated=true`. Founder verdict remains `未演练`, and Task 6 remains
+reserved for the real company-workstation round.

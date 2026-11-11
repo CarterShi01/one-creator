@@ -39,20 +39,22 @@ independently reverified.
 - [x] Complete the real Owner claim and same-account sign-in.
 - [x] Enter the complete Workspace, complete the live setup OAuth contract and
   execute a standard MCP read/write round trip.
-- [ ] Run the same tool call from one authenticated model-backed Agent session.
+- [x] Run the same tool call from one authenticated model-backed Agent session.
 - [ ] Close to background, restart Windows, verify recovery and data continuity.
-- [ ] Install an incremented candidate, verify backup and atomic upgrade.
-- [ ] Exercise a deliberately broken candidate and verify automatic rollback.
+- [x] Install an incremented candidate, verify identity/data preservation and atomic upgrade.
+- [x] Exercise a deliberately broken candidate and verify automatic rollback.
 - [x] Uninstall the app, confirm services stop and data remains; reinstall and
   recover the same Instance.
 
 Checkpoint evidence: [2026-11-11 Windows Client field lab](../evidence/2026-11-11-windows-client-field-lab.md).
-Workspace, Codex OAuth and standard MCP read/write passed. The Agent checkbox
-remains open until an authenticated model-backed Agent makes the tool call; all
-three Agent CLIs on the disposable VPS lacked a usable inference credential.
-Application stop/start recovery passed, while an OS reboot was denied because
-the remote session lacks Windows shutdown privilege. The final unsigned
-candidate also remains intentionally ineligible for browser/public acquisition.
+Workspace, Codex OAuth and standard MCP read/write passed. A later Windows
+Codex login supplied a usable model: the Agent completed OC OAuth, created and
+read a manual local Task through Contexture after one allow-once confirmation,
+added one PASS comment after a second confirmation, and an independent
+read-only model session verified the durable result. Application stop/start
+recovery passed, while an OS reboot was denied because the remote session lacks
+Windows shutdown privilege. The final unsigned candidate remains intentionally
+ineligible for browser/public acquisition.
 
 Exit: a clean Windows environment has completed the newcomer and lifecycle
 journeys without repository files, developer Python, Docker or WSL.
@@ -81,6 +83,8 @@ installer. No GitHub or registry is in the customer path.
 - [ ] Connect the daily Test Agent only to the local OC.
 - [ ] Connect the Observer to the central OC and give it a named local
   observation target.
+- [x] Make `/api/setup` advertise the verified direct Codex MCP add/login path
+  for native Windows and remove the legacy WSL requirement from that path.
 - [ ] Run the deterministic onboarding, recovery and upgrade pack.
 - [ ] Begin normal daily use and file structured reports to the central Project.
 
@@ -94,18 +98,31 @@ central Task without copying private transcripts or company source.
 - [x] Register Linux OC Autopilot and Codex as the bounded Fixer worker.
 - [ ] Route eligible defect Tasks to lab branches; never let a free-form report
   publish directly.
-- [ ] Build, seal and send candidates through clean Windows canary before the
+- [x] Build, seal and send private candidates through a Windows canary before the
   company workstation.
-- [ ] Let the Upgrade Steward invoke only the deterministic signed updater.
-- [ ] Record upgrade, health, rollback and founder acceptance receipts centrally.
+- [x] Let the Upgrade Steward invoke only the deterministic digest-bound updater
+  (private unsigned candidates require the explicit lab-only switch).
+- [x] Record private upgrade, health and rollback receipts centrally.
+- [ ] Record the founder acceptance receipt from the real company workstation.
 - [ ] Add deduplication, cooldown, retry and resource budgets.
 
 Linux Fixer checkpoint evidence:
 [2026-11-11 Autopilot live repair loop](../evidence/2026-11-11-windows-field-lab-autopilot-loop.md).
 The center dispatched a real Task, the worker reported a failing gate without
 forging acceptance, the fixture was repaired, and the next Task published
-findings/acceptance and reached `done`. Candidate build and Windows canary remain
-the next boundary.
+findings/acceptance and reached `done`. Private candidate upgrade, injected
+failure, automatic rollback, model-backed local MCP use, and idempotent
+Observer-to-center reporting now pass. Authenticode/public acquisition and the
+real company-workstation daily-use round remain separate gates.
+
+The direct-MCP candidate checkpoint used source `d3747ad46604`, app `0.4.3`
+and runtime `0.4.1-d3747ad46604`. The retained Windows Instance completed the
+controlled upgrade with semantic identity/data preservation, exposed the exact
+native Codex add/login path, and passed an independent read-only model-Agent
+query after OAuth reauthorization. The redacted, hash-bound receipt was added
+idempotently to central Task 7. The steward correction is revision
+`97d4948d5`; public acquisition and founder acceptance remain deliberately
+open.
 
 Exit: observation -> report -> repair -> candidate -> canary -> workstation
 upgrade -> re-observation is repeatable, bounded and auditable.
