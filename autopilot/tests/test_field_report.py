@@ -1,0 +1,150 @@
+"""Redacted Windows observation validation and central-Task handoff."""
+
+from __future__ import annotations
+
+import copy
+import json
+import tempfile
+import unittest
+from pathlib import Path
+
+from oc_autopilot.field_report import (
+    load_report,
+    render_report,
+    report_fingerprint,
+    submit_report,
+    validate_report,
+)
+
+
+def fixture() -> dict:
+    return {
+        "schema": "oc.windows-field-observation/1",
+        "observation_id": "win-vps-20261111-short-path",
+        "observed_at": "2026-11-11T21:30:00+08:00",
+        "source": "regression",
+        "project": "windows-field-lab",
+        "environment": {
+            "machine_id": "windows-vps-lab",
+            "instance_id": "c660282fa8bffb0bfe3d3d24adbd57c1",
+            "oc_app_version": "0.4.2",
+            "runtime_release": "0.4.1-56cea698e998",
+            "windows_build": "Windows Server 2022 10.0.20348",
+            "locale": "zh-CN",
+            "architecture": "x64",
+            "memory_bytes": 8_589_934_592,
+            "free_disk_bytes": 5_143_007_232,
+            "defender": "enabled",
+            "proxy": "none",
+            "agents": [{"product": "Codex", "version": "field-observer"}],
+        },
+        "observation": {
+            "title": "Windows 8.3 path alias must not be treated as a junction",
+            "severity": "medium",
+            "reproducibility": "always",
+            "expected": "A clean native temporary directory is accepted.",
+            "actual": "The old gate rejected equivalent short and long path spellings.",
+            "steps": ["Run the host suite from a Windows session whose TEMP uses CARTER~1.",
+                      "Observe release-descriptor and evidence-root validation."],
+            "founder_verdict": "未演练",
+            "rollback_impact": "none",
+        },
+        "evidence": [{"kind": "test-log", "name": "windows-host-tests.txt",
+                      "sha256": "a" * 64, "redacted": True}],
+        "candidate": {
+            "source_revision": "5a9f574c1",
+            "app_version": "0.4.2",
+            "runtime_release": "0.4.1-56cea698e998",
+            "result": "accepted",
+            "fixing_commit": "5a9f574c1",
+        },
+    }
+
+
+class FakeSession:
+    def __init__(self) -> None:
+        self.calls: list[tuple[str, dict]] = []
+        self.comments: list[dict] = []
+
+    def invoke(self, ref: str, arguments: dict) -> dict:
+        self.calls.append((ref, arguments))
+        if ref == "work/create-task":
+            return {"task": {"id": "7", "ref": "work://task/7", "project": arguments["project"]}}
+        if ref == "work/get-task":
+            return {"task": {"id": arguments["task_id"], "ref": f"work://task/{arguments['task_id']}",
+                             "project": arguments["project"]}}
+        if ref == "work/list-comments":
+            return {"comments": list(self.comments)}
+        if ref == "work/add-comment":
+            self.comments.append({"body": arguments["body"]})
+            return {"ok": True}
+        raise AssertionError(ref)
+
+
+class FieldReportTest(unittest.TestCase):
+    def test_bounded_report_has_stable_issue_fingerprint_and_safe_rendering(self):
+        report = validate_report(fixture())
+        fingerprint = report_fingerprint(report)
+        changed_run = copy.deepcopy(report)
+        changed_run["observed_at"] = "2026-11-12T09:00:00+08:00"
+        changed_run["environment"]["free_disk_bytes"] -= 1
+        self.assertEqual(report_fingerprint(changed_run), fingerprint)
+        body = render_report(report)
+        self.assertIn(f"OC-FIELD-OBSERVATION: {fingerprint}", body)
+        self.assertIn("founder", body.lower())
+        self.assertNotIn("credential", body.lower())
+
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "report.json"
+            path.write_text(json.dumps(report), encoding="utf-8")
+            self.assertEqual(load_report(path)["observation_id"], report["observation_id"])
+            linked = Path(directory) / "linked.json"
+            linked.symlink_to(path)
+            with self.assertRaisesRegex(ValueError, "非链接"):
+                load_report(linked)
+
+    def test_report_rejects_unknown_fields_credentials_and_unredacted_evidence(self):
+        extra = fixture()
+        extra["transcript"] = "private chat"
+        with self.assertRaisesRegex(ValueError, "未允许字段"):
+            validate_report(extra)
+        secret = fixture()
+        secret["observation"]["actual"] = "Authorization: Bearer abc.def.ghi"
+        with self.assertRaisesRegex(ValueError, "凭据"):
+            validate_report(secret)
+        unredacted = fixture()
+        unredacted["evidence"][0]["redacted"] = False
+        with self.assertRaisesRegex(ValueError, "脱敏"):
+            validate_report(unredacted)
+
+    def test_submit_creates_one_manual_digest_bound_task(self):
+        session = FakeSession()
+        result = submit_report(session, fixture())
+        self.assertEqual(result["task_ref"], "work://task/7")
+        ref, arguments = session.calls[0]
+        self.assertEqual(ref, "work/create-task")
+        self.assertEqual((arguments["execution_mode"], arguments["unattended"]), ("manual", False))
+        self.assertTrue(arguments["idempotency_key"].endswith(result["fingerprint"]))
+        self.assertIn('\"schema\": \"oc.windows-field-observation/1\"', arguments["brief"])
+        self.assertNotIn("spec", arguments)
+        self.assertNotIn("token", json.dumps(arguments).lower())
+
+        deduped = FakeSession()
+        original = deduped.invoke
+        deduped.invoke = lambda ref, arguments: ({
+            "deduped": True,
+            "task": {"id": "7", "ref": "work://task/7", "project": arguments["project"]},
+        } if ref == "work/create-task" else original(ref, arguments))
+        self.assertTrue(submit_report(deduped, fixture())["deduplicated"])
+
+    def test_submit_to_existing_task_deduplicates_the_same_comment(self):
+        session = FakeSession()
+        first = submit_report(session, fixture(), task_id="6")
+        second = submit_report(session, fixture(), task_id="6")
+        self.assertFalse(first["deduplicated"])
+        self.assertTrue(second["deduplicated"])
+        self.assertEqual(len(session.comments), 1)
+
+
+if __name__ == "__main__":
+    unittest.main()

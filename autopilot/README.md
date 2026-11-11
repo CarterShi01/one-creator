@@ -16,7 +16,7 @@
 
 ```bash
 # 单元
-cd autopilot && PYTHONPATH=.:tests python3 -m unittest tests.test_driver tests.test_parts
+cd autopilot && PYTHONPATH=.:tests python3 -m unittest tests.test_driver tests.test_parts tests.test_field_report
 # 端到端（主仓库虚拟环境）
 PYTHONPATH=.:autopilot:autopilot/tests .venv/bin/python -m unittest autopilot/tests/test_e2e_real_oc.py
 # 正式机器码构建（要求干净 master 和发布机私钥）
@@ -31,3 +31,25 @@ python3 autopilot/packaging/build.py --lock --uv "$(command -v uv)"
 正式用户包目前明确支持 Linux x86_64 与 arm64。它是自包含的，不要求
 Docker、系统 Python、venv、uv、PyPI、GitHub 或 GHCR。macOS/Windows 必须在各自
 机器码包完成构建与真机验收后才能加入签名平台清单，不能由安装器猜测兼容。
+
+Windows Observer 只通过严格的脱敏报告进入中心 OC。当前正式
+OC Automation 包仅支持 Linux，所以下列提交命令运行在已连接中心 OC
+的 Linux Autopilot 上；Windows Agent 只生成这份脱敏 JSON。这不代表
+Windows OC Automation 已经发布：
+
+```bash
+# 先离线校验，不访问 OC
+oc-autopilot field-report validate windows-observation.json
+
+# 以问题指纹幂等创建一个手工 Task
+oc-autopilot field-report submit windows-observation.json
+
+# 或幂等附加到已经约定的中心 Task
+oc-autopilot field-report submit windows-observation.json --task-id 6
+```
+
+报告 schema 为 `oc.windows-field-observation/1`。它只接受机器与版本摘要、
+最短复现、期望/实际行为、候选结果、founder verdict，以及已脱敏 evidence
+的文件名和 SHA-256；未知字段、聊天记录、凭据形态、未脱敏 evidence、链接
+文件都会在网络调用前被拒绝。提交只创建 `manual + unattended=false` Task 或
+评论，不会把 Observer 提升为自动修复、合并或发布者。

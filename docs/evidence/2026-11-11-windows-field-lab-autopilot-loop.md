@@ -145,3 +145,42 @@ Windows workstation, complete local Instance creation/Owner claim/Agent
 connection, and let the real daily Test Agent produce the first redacted report
 back to the central Project. Only after that pass should the candidate reach
 the company workstation or the public download contract.
+
+## Observer-to-center report handoff
+
+The remaining report edge is now executable rather than a prose convention.
+`oc-autopilot field-report validate|submit` accepts only the bounded
+`oc.windows-field-observation/1` object. It rejects unknown fields,
+credential-shaped content, transcripts, unsafe evidence names, unredacted
+evidence and linked input files before making a network call. A defect
+fingerprint deliberately ignores run time and free-disk drift; a successful
+daily run includes its observation ID so separate healthy runs remain visible.
+
+A report generated from the actual Windows VPS state was validated offline and
+submitted to the live center. It created `work://task/7` as `manual`,
+`unattended=false`, with no allocation or lease. Re-submitting the same report
+returned the same Task through its idempotency key. Submitting it twice in
+existing-Task mode added exactly one fingerprint-marked comment. The Task body
+contains the canonical redacted JSON and evidence hashes, but no evidence
+bytes, transcript, installation code, token or account credential. The full
+Autopilot suite now passes 32/32 tests, including validation, secret rejection,
+Task creation and comment deduplication.
+
+Task 7 is only a Windows VPS mechanism observation and its founder verdict is
+still `未演练`; it remains ready for human review. `work://task/6` remains
+untouched and reserved for the first real company-workstation daily-use round.
+The official OC Automation package matrix is still Linux x86_64/arm64, so the
+current honest topology is:
+
+```text
+Windows Observer Agent
+  -> writes one redacted schema-bound JSON report
+  -> connected Linux Autopilot validates and submits it
+  -> central OC manual Task/comment (idempotent)
+  -> Linux repair worker + private Windows canary/rollback
+```
+
+This closes the durable report path without pretending that a protected
+Windows OC Automation binary already exists. A Windows Agent already connected
+to central OC may speak the same Task/comment contract directly; a formal local
+`oc-autopilot` command on Windows remains a separate product-package gate.

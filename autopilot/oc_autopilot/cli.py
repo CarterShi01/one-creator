@@ -18,6 +18,7 @@ from . import __version__, pairing, service
 from .config import AGENT_KINDS, LIMITS, WORKTREE_MODES, Config, Credentials, Paths, Schedule
 from .driver import Driver
 from .engine.omnigent import AGENTS, OmnigentEngine
+from .field_report import load_report, report_fingerprint, submit_report
 from .http import HttpError, check_base_url, json_request
 from .oc import LeaseClient, McpSession, OCError
 from .schedules import ScheduleRunner
@@ -355,6 +356,25 @@ def cmd_disconnect(args, paths: Paths) -> int:
     return 0
 
 
+def cmd_field_report(args, paths: Paths) -> int:
+    report = load_report(args.file)
+    if args.action == "validate":
+        _out(json.dumps({
+            "ok": True, "schema": report["schema"],
+            "observation_id": report["observation_id"],
+            "project": report["project"], "fingerprint": report_fingerprint(report),
+        }, ensure_ascii=False))
+        return 0
+    config = Config.load(paths)
+    _require_connected(config)
+    token = Credentials(paths).machine
+    if not token:
+        raise RuntimeError("本机没有 OC 凭据，不能提交 Field Lab 报告")
+    result = submit_report(McpSession(config.oc_url, token), report, task_id=args.task_id)
+    _out(json.dumps(result, ensure_ascii=False))
+    return 0
+
+
 # ----------------------------------------------------------------- parser
 def parser() -> argparse.ArgumentParser:
     root = argparse.ArgumentParser(prog="oc-autopilot", description="OC 自动驾驶：在这台机器上无人值守地执行 OC 任务")
@@ -414,6 +434,12 @@ def parser() -> argparse.ArgumentParser:
 
     disconnect = commands.add_parser("disconnect", help="断开并删除本机凭据")
     disconnect.set_defaults(handler=cmd_disconnect)
+
+    field_report = commands.add_parser("field-report", help="校验或提交脱敏的 Windows Field Lab 报告")
+    field_report.add_argument("action", choices=("validate", "submit"))
+    field_report.add_argument("file", help="oc.windows-field-observation/1 JSON 文件")
+    field_report.add_argument("--task-id", help="不新建 Task，而是幂等附加到这个 Project Task")
+    field_report.set_defaults(handler=cmd_field_report)
     return root
 
 

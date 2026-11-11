@@ -232,3 +232,22 @@ native placement, `oc.db`, installation ID and encrypted device-session bytes.
 This closes the private canary/rollback mechanism; it does not satisfy the
 signed public-download or clean company-workstation acceptance gates above.
 
+The Observer handoff is `oc-autopilot field-report validate|submit`. It accepts
+only `oc.windows-field-observation/1`: a bounded JSON object with environment,
+short reproduction, expected/actual behavior, founder verdict, candidate
+identity and hashes of already-redacted evidence. Unknown fields, transcript
+content, credential-shaped values, unredacted evidence, unsafe filenames and
+linked input files fail before any network call. A submission either creates a
+manual, unattended-false, fingerprint-idempotent central Task or, with
+`--task-id`, adds one fingerprint-deduplicated comment to that Project Task.
+This is the durable Observer-to-center edge; it does not give the Observer
+automatic repair, merge or release authority.
+
+The currently released OC Automation matrix remains Linux x86_64/arm64. In
+this phase the Windows Agent writes the redacted JSON and a connected Linux
+Autopilot performs validation/submission; alternatively, a Windows Agent that
+already has the central OC MCP may implement the exact same Task/comment
+contract. The document must not describe `oc-autopilot` as an installed
+Windows command until a protected Windows OC Automation package has its own
+native build and clean-machine acceptance.
+
