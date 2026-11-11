@@ -9,6 +9,7 @@ import { artifactDefinitions } from "../scripts/assemble-release-candidate.mjs";
 
 const version = "1.2.3";
 const sourceSha = "a".repeat(40);
+const signerThumbprint = "A1".repeat(20);
 function sha256(value) {
   return createHash("sha256").update(value).digest("hex");
 }
@@ -30,8 +31,8 @@ async function bundle(root, definition) {
     schema: "oc.desktop-release-artifact/1", verified_at: "2026-11-09T00:00:00.000Z", version,
     target, ...artifact, release_trust: "bundled-native-runtime",
     security: definition.platform === "windows" ? {
-      installer_authenticode: { status: "Valid", subject: "CN=Fixture", thumbprint: "AA" },
-      installed_executable_authenticode: { status: "Valid", subject: "CN=Fixture", thumbprint: "AA" },
+      installer_authenticode: { status: "Valid", subject: "CN=Fixture", thumbprint: signerThumbprint },
+      installed_executable_authenticode: { status: "Valid", subject: "CN=Fixture", thumbprint: signerThumbprint },
       mark_of_the_web: false,
     } : {
       artifact_quarantine: false, installed_app_quarantine: false,
@@ -69,5 +70,17 @@ test("Linux publisher rejects native bytes changed after handoff export", async 
     await writeFile(join(paths.handoffs, "windows-x64", `OC-${version}-win-x64.exe`), "changed-after-export");
     await assert.rejects(importOwnedNativeHandoffs({ handoffRoot: paths.handoffs,
       destination: paths.artifacts, receipt: paths.receipt, sourceSha, version }), /size|digest/);
+  } finally { await rm(paths.temp, { recursive: true }); }
+});
+
+test("Linux publisher rejects a Windows installer and executable signed by different identities", async () => {
+  const paths = await fixture();
+  try {
+    const receiptPath = join(paths.handoffs, "windows-x64", "native-verification.json");
+    const receipt = JSON.parse(await readFile(receiptPath, "utf8"));
+    receipt.security.installed_executable_authenticode.thumbprint = "B2".repeat(20);
+    await writeFile(receiptPath, JSON.stringify(receipt));
+    await assert.rejects(importOwnedNativeHandoffs({ handoffRoot: paths.handoffs,
+      destination: paths.artifacts, receipt: paths.receipt, sourceSha, version }), /same Authenticode thumbprint/);
   } finally { await rm(paths.temp, { recursive: true }); }
 });

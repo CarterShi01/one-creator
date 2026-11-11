@@ -81,8 +81,14 @@ async function verifyBundle(directory, definition, sourceSha, version) {
       exactKeys(value, ["status", "subject", "thumbprint"], "Authenticode identity");
       assert.equal(value.status, "Valid");
       assert(typeof value.subject === "string" && value.subject.length > 0);
-      assert(typeof value.thumbprint === "string" && value.thumbprint.length > 0);
+      assert(typeof value.thumbprint === "string" && /^[A-F0-9]{40}$/i.test(value.thumbprint));
     }
+    assert.equal(native.security.installed_executable_authenticode.subject,
+      native.security.installer_authenticode.subject,
+    "Windows installer and installed executable must have the same Authenticode subject.");
+    assert.equal(native.security.installed_executable_authenticode.thumbprint.toUpperCase(),
+      native.security.installer_authenticode.thumbprint.toUpperCase(),
+    "Windows installer and installed executable must have the same Authenticode thumbprint.");
   } else {
     exactKeys(native.security, ["artifact_quarantine", "installed_app_quarantine", "authorities", "codesign",
       "gatekeeper", "notarization_ticket"], "macOS security receipt");

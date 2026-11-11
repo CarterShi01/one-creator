@@ -3,6 +3,7 @@
 const crypto = require("node:crypto");
 const fs = require("node:fs");
 const path = require("node:path");
+const { windowsSigningAuthority } = require("./windows-signing.cjs");
 
 const APPROVED_OFFICIAL_HOMES = new Set(["https://oc.enjoyapier.cloud"]);
 
@@ -71,15 +72,20 @@ function verifyReleaseMetadata(directory) {
   return manifest;
 }
 
-module.exports = async function releaseGate() {
+module.exports = async function releaseGate(context = {}) {
   if (process.env.OC_DESKTOP_RELEASE !== "1") return;
-  for (const name of ["CSC_LINK", "CSC_KEY_PASSWORD"]) {
-    if (!process.env[name]) throw new Error(`Production desktop release requires ${name}.`);
-  }
-  if (process.platform === "darwin") {
+  const platform = context.electronPlatformName || process.platform;
+  if (platform === "win32") {
+    windowsSigningAuthority(process.env);
+  } else if (platform === "darwin") {
+    for (const name of ["CSC_LINK", "CSC_KEY_PASSWORD"]) {
+      if (!process.env[name]) throw new Error(`Production macOS release requires ${name}.`);
+    }
     for (const name of ["APPLE_ID", "APPLE_APP_SPECIFIC_PASSWORD", "APPLE_TEAM_ID"]) {
       if (!process.env[name]) throw new Error(`Production macOS release requires ${name}.`);
     }
+  } else {
+    throw new Error(`Production desktop release is unsupported on ${platform}.`);
   }
   verifyReleaseMetadata(path.resolve(__dirname, "..", "build", "runtime"));
 };

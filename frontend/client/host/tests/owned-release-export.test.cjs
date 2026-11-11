@@ -26,8 +26,8 @@ test("operator-owned native export binds one signed artifact, source and verific
       schema: "oc.desktop-release-artifact/1", verified_at: "2026-11-09T00:00:00.000Z",
       version: "1.2.3", target: "windows:x64", filename, size: bytes.length, sha256: sha256(bytes),
       release_trust: "bundled-native-runtime", security: {
-        installer_authenticode: { status: "Valid", subject: "CN=Fixture", thumbprint: "AA" },
-        installed_executable_authenticode: { status: "Valid", subject: "CN=Fixture", thumbprint: "AA" },
+        installer_authenticode: { status: "Valid", subject: "CN=Fixture", thumbprint: "A1".repeat(20) },
+        installed_executable_authenticode: { status: "Valid", subject: "CN=Fixture", thumbprint: "A1".repeat(20) },
         mark_of_the_web: false,
       },
     };

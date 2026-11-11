@@ -61,6 +61,10 @@ function inspectSecurity(artifact, executable, requireSigned) {
       assert.equal(signature.status, "Valid", `${kind} Authenticode status is ${signature.status}, not Valid.`);
       assert(signature.subject && signature.thumbprint, `Valid ${kind} Authenticode signature has no signer identity.`);
     }
+    assert.equal(executableSignature.subject, installerSignature.subject,
+      "Installer and installed executable have different Authenticode subjects.");
+    assert.equal(executableSignature.thumbprint, installerSignature.thumbprint,
+      "Installer and installed executable have different Authenticode thumbprints.");
   }
   const zone = powershell("if (Get-Item -LiteralPath $args[0] -Stream Zone.Identifier -ErrorAction SilentlyContinue) { 'present' } else { 'absent' }", artifact);
   assert.equal(zone.status, 0, `Mark-of-the-Web inspection failed: ${zone.stderr}`);

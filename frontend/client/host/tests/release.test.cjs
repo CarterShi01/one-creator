@@ -8,6 +8,22 @@ const os = require("node:os");
 const path = require("node:path");
 const { verifierDirectory } = require("../scripts/seal-release-verifier.cjs");
 
+const SIGNING_ENV = ["OC_WINDOWS_CERTIFICATE_SHA1", "WIN_CSC_LINK", "WIN_CSC_KEY_PASSWORD", "CSC_LINK",
+  "CSC_KEY_PASSWORD", "OC_WINDOWS_RFC3161_TIMESTAMP_URL"];
+
+function preserveEnvironment(names, action) {
+  const previous = Object.fromEntries(names.map((name) => [name, process.env[name]]));
+  try {
+    for (const name of names) delete process.env[name];
+    return action();
+  } finally {
+    for (const [name, value] of Object.entries(previous)) {
+      if (value === undefined) delete process.env[name];
+      else process.env[name] = value;
+    }
+  }
+}
+
 test("the effective installer configuration registers the OC scheme on both platforms", () => {
   const config = require("../electron-builder.config.cjs");
   assert.deepEqual(config.protocols, [{ name: "Open OC", schemes: ["contextoctopus"] }]);
@@ -32,14 +48,8 @@ test("developer builds are not mislabeled as production releases", async () => {
     delete process.env.OC_DESKTOP_RELEASE;
     await releaseGate();
     process.env.OC_DESKTOP_RELEASE = "1";
-    const signing = process.env.CSC_LINK;
-    try {
-      delete process.env.CSC_LINK;
-      await assert.rejects(releaseGate(), /CSC_LINK/);
-    } finally {
-      if (signing === undefined) delete process.env.CSC_LINK;
-      else process.env.CSC_LINK = signing;
-    }
+    await preserveEnvironment(SIGNING_ENV, () => assert.rejects(
+      releaseGate({ electronPlatformName: "win32" }), /Authenticode identity/));
   } finally {
     if (previous === undefined) delete process.env.OC_DESKTOP_RELEASE;
     else process.env.OC_DESKTOP_RELEASE = previous;
@@ -57,6 +67,29 @@ test("native signing and macOS notarization are required in production configura
     assert.equal(config.mac.notarize, true);
     assert.equal(config.afterPack, undefined);
     assert.equal(config.mac.signIgnore, undefined);
+  } finally {
+    delete require.cache[configPath];
+    if (previous === undefined) delete process.env.OC_DESKTOP_RELEASE;
+    else process.env.OC_DESKTOP_RELEASE = previous;
+  }
+});
+
+test("production Windows config supports an exact certificate-store identity without a PKCS#12 secret", () => {
+  const previous = process.env.OC_DESKTOP_RELEASE;
+  const configPath = require.resolve("../electron-builder.config.cjs");
+  try {
+    preserveEnvironment(SIGNING_ENV, () => {
+      process.env.OC_DESKTOP_RELEASE = "1";
+      process.env.OC_WINDOWS_CERTIFICATE_SHA1 = "ab".repeat(20);
+      process.env.OC_WINDOWS_RFC3161_TIMESTAMP_URL = "https://timestamp.example.test/rfc3161";
+      delete require.cache[configPath];
+      const config = require(configPath);
+      assert.deepEqual(config.win.signtoolOptions, {
+        certificateSha1: "AB".repeat(20),
+        rfc3161TimeStampServer: "https://timestamp.example.test/rfc3161",
+        signingHashAlgorithms: ["sha256"],
+      });
+    });
   } finally {
     delete require.cache[configPath];
     if (previous === undefined) delete process.env.OC_DESKTOP_RELEASE;
