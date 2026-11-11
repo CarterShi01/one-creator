@@ -89,9 +89,9 @@ central Task without copying private transcripts or company source.
 
 ## Phase 5 — Automated repair loop
 
-- [ ] Create the central `Windows Field Lab` Project, templates and state
+- [x] Create the central `Windows Field Lab` Project, templates and state
   transitions.
-- [ ] Register Linux OC Autopilot and Codex as the bounded Fixer worker.
+- [x] Register Linux OC Autopilot and Codex as the bounded Fixer worker.
 - [ ] Route eligible defect Tasks to lab branches; never let a free-form report
   publish directly.
 - [ ] Build, seal and send candidates through clean Windows canary before the
@@ -99,6 +99,13 @@ central Task without copying private transcripts or company source.
 - [ ] Let the Upgrade Steward invoke only the deterministic signed updater.
 - [ ] Record upgrade, health, rollback and founder acceptance receipts centrally.
 - [ ] Add deduplication, cooldown, retry and resource budgets.
+
+Linux Fixer checkpoint evidence:
+[2026-11-11 Autopilot live repair loop](../evidence/2026-11-11-windows-field-lab-autopilot-loop.md).
+The center dispatched a real Task, the worker reported a failing gate without
+forging acceptance, the fixture was repaired, and the next Task published
+findings/acceptance and reached `done`. Candidate build and Windows canary remain
+the next boundary.
 
 Exit: observation -> report -> repair -> candidate -> canary -> workstation
 upgrade -> re-observation is repeatable, bounded and auditable.

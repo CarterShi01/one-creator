@@ -71,7 +71,7 @@ def autopilot_section(origin: str, official_origin: str | None = None) -> dict:
         "registration_path": "/v1/account/autopilot/registrations",
         "connect_command": f"oc-autopilot connect {shlex.quote(origin)}",
         "project_command": "oc-autopilot project add <project> <folder>",
-        "requirements": ["Linux or macOS", "Python 3.12+",
+        "requirements": ["Linux x86_64 or arm64",
                          "At least one supported Code Agent installed and signed in on that machine"],
         "agents": [{"id": agent, "label": label} for agent, label in AUTOPILOT_AGENTS],
         "agent": "autopilot",

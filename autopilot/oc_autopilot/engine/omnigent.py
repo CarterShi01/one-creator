@@ -6,7 +6,7 @@ upstream's loopback default) and registers this machine as its Host.  The
 Autopilot then uses the server's public session API:
 
 * open  — ``POST /v1/sessions`` as ``multipart/form-data`` with a session-scoped
-  Agent bundle: the Agent's harness (``claude-native``, ``codex-native``, …,
+  Agent bundle: the Agent's harness (``claude-native``, ``codex``, …,
   ``copilot``) plus one MCP tool ``oc`` pointing at OC.  Built-in Agents are read-only, so the
   bundle is how OC's MCP reaches this session and no other; then
   ``POST /v1/sessions/{id}/events`` sends the first message.
@@ -50,7 +50,12 @@ from .base import FAILED, GONE, IDLE, RUNNING, WAITING_INPUT, EngineError, Sessi
 #: settings on that machine.
 AGENTS: dict[str, dict] = {
     "claude": {"harness": "claude-native", "label": "Claude Code", "autonomy": "permission_mode"},
-    "codex": {"harness": "codex-native", "label": "Codex", "autonomy": "yolo"},
+    # Use the wrapped Codex harness for resident work. Omnigent 0.14's native
+    # terminal forwarder does not expose session-scoped bundle tools to Codex;
+    # it only sees MCPs from the person's global config. The wrapped harness
+    # uses the same signed-in local Codex, while correctly injecting this
+    # session's isolated OC MCP tool.
+    "codex": {"harness": "codex", "label": "Codex", "autonomy": "yolo"},
     "cursor": {"harness": "cursor-native", "label": "Cursor", "autonomy": "yolo"},
     "opencode": {"harness": "opencode-native", "label": "OpenCode", "autonomy": None},
     "qwen": {"harness": "qwen-native", "label": "Qwen Code", "autonomy": None},
@@ -63,6 +68,13 @@ AGENTS: dict[str, dict] = {
     "copilot": {"harness": "copilot", "label": "GitHub Copilot", "autonomy": None},
 }
 HARNESSES = {agent: row["harness"] for agent, row in AGENTS.items()}
+# Codex otherwise inherits the model last selected in the person's
+# interactive Codex config.  A resident product worker needs a release-tested
+# baseline: on this release gpt-6.1-sol currently rejects even a one-line smoke
+# prompt while the current Codex default gpt-5.6-sol is healthy.  Keep this in
+# one explicit compatibility table so a later Autopilot release can advance it
+# deliberately instead of silently changing with a developer workstation.
+TESTED_MODELS = {"codex": "gpt-5.6-sol"}
 _STATUS = {
     "launching": RUNNING, "running": RUNNING, "waiting": RUNNING, "active": RUNNING,
     "idle": IDLE, "completed": IDLE, "stopped": GONE, "archived": GONE,
@@ -71,7 +83,16 @@ _STATUS = {
 
 
 #: Runtime settings of the slim build (autopilot/omnigent/upstream.json).
-RUNTIME_ENVIRONMENT = {"OMNIGENT_NO_UPDATE_CHECK": "1"}
+RUNTIME_ENVIRONMENT = {
+    "OMNIGENT_NO_UPDATE_CHECK": "1",
+    # Autopilot sessions are product workers, not another interactive copy of
+    # the person's Codex workspace.  Keep the person's login and provider
+    # routing, but do not inherit their selected model, MCP servers, plugins,
+    # hooks or global instructions.  Apart from avoiding unrelated startup
+    # failures, this lets Codex choose its current supported default instead of
+    # pinning every resident worker to a stale/broken interactive selection.
+    "HARNESS_CODEX_MINIMAL_CONFIG": "1",
+}
 
 
 def _default_data_dir() -> Path:
@@ -146,20 +167,32 @@ class OmnigentEngine:
     def ensure_ready(self) -> None:
         url = self._discover()
         if not url and self.start:
-            command = [self._omnigent(), "start", "--non-interactive"]
+            binary = self._omnigent()
             environment = {key: value for key, value in os.environ.items()
                            if key not in {"OMNIGENT_AUTH_ENABLED", "OMNIGENT_AUTH_PROVIDER"}}
             environment.update(RUNTIME_ENVIRONMENT, OMNIGENT_DATA_DIR=str(self.data_dir))
-            result = self._run(command, capture_output=True, text=True, timeout=180,
+            # Start the loopback server first and wait for health before asking
+            # the Host daemon to register. On a fresh machine the combined
+            # ``omnigent start`` command can time out its Host while the first
+            # server boot is still preparing its database.
+            result = self._run([binary, "server", "--host", "127.0.0.1", "--no-open", "--background"],
+                               capture_output=True, text=True, timeout=180,
                                env=environment)
             if result.returncode != 0:
                 tail = (result.stderr or result.stdout or "").strip().splitlines()[-3:]
-                raise EngineError("omnigent start 失败：" + " / ".join(tail))
+                raise EngineError("omnigent server 启动失败：" + " / ".join(tail))
             for _ in range(60):
                 url = self._discover()
                 if url:
                     break
                 self._sleep(1)
+            if not url:
+                raise EngineError("本机的 Omnigent server 没有在 60 秒内就绪")
+            result = self._run([binary, "start", "--non-interactive"], capture_output=True,
+                               text=True, timeout=180, env=environment)
+            if result.returncode != 0:
+                tail = (result.stderr or result.stdout or "").strip().splitlines()[-3:]
+                raise EngineError("omnigent Host 启动失败：" + " / ".join(tail))
         if not url:
             raise EngineError("本机的 Omnigent 没有运行")
         self.url = _loopback(url)
@@ -200,6 +233,8 @@ class OmnigentEngine:
         if not harness:
             raise EngineError(f"不支持的 Agent：{spec.agent}")
         executor: dict = {"harness": harness}
+        if model := TESTED_MODELS.get(spec.agent):
+            executor["model"] = model
         autonomy = AGENTS[spec.agent]["autonomy"]
         if autonomy == "permission_mode":
             if self.full_access:
@@ -212,7 +247,17 @@ class OmnigentEngine:
             "spec_version": 1, "name": f"oc_autopilot_{spec.agent}",
             "description": "OC Autopilot: one unattended OC Task.",
             "executor": {"type": "omnigent", "config": executor},
-            "os_env": {"type": "caller_process", "cwd": ".", "sandbox": {"type": "none"}},
+            "os_env": {
+                "type": "caller_process",
+                "cwd": ".",
+                "sandbox": {
+                    "type": "none",
+                    # Omnigent deliberately filters the Host environment for
+                    # each runner. Declare this one non-secret behavior switch
+                    # so the Codex harness actually receives it.
+                    "env_passthrough": ["HARNESS_CODEX_MINIMAL_CONFIG"],
+                },
+            },
             "tools": {"oc": {
                 "type": "mcp", "url": spec.mcp_url, "timeout": 30,
                 "description": "ContextOctopus Work: the Task this session holds.",

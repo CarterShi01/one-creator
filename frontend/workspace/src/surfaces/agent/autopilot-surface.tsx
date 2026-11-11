@@ -43,7 +43,7 @@ function AddMachine({ known, onClose }: { readonly known: ReadonlySet<string>; r
   return <section className="oc-dispatch-group" aria-labelledby="autopilot-add-title">
     <header><h2 id="autopilot-add-title">添加一台机器</h2><button type="button" onClick={onClose}>关闭</button></header>
     <ol className="oc-autopilot-steps">
-      <li>在要自动干活的机器上准备好 Agent：安装并登录 Claude Code、Codex 或其他支持的 Agent。需要 Linux 或 macOS、Python 3.12+。</li>
+      <li>在要自动干活的机器上准备好 Agent：安装并登录 Claude Code、Codex 或其他支持的 Agent。当前安装包支持 Linux x86_64 与 arm64，不需要系统 Python。</li>
       <li>生成安装命令（含一次性安装码，1 小时内有效，只能用一次）：
         {setup.isPending ? <p>正在读取安装信息…</p> : !setup.data?.install_command
           ? <p role="alert">这个 OC 还没有配置自动驾驶的下载地址（OC_OFFICIAL_HOME_ORIGIN），请联系管理员。</p>

@@ -18,7 +18,8 @@ from unittest.mock import patch
 from oc_autopilot import pairing
 from oc_autopilot.config import AGENT_KINDS, Config, Credentials, Paths, Schedule
 from oc_autopilot.engine.base import GONE, IDLE, SessionSpec
-from oc_autopilot.engine.omnigent import OmnigentEngine
+from oc_autopilot.engine.omnigent import OmnigentEngine, RUNTIME_ENVIRONMENT
+from oc_autopilot.oc import McpSession, OCError
 from oc_autopilot.schedules import ScheduleRunner, due_slot, next_run
 from oc_autopilot.state import State
 
@@ -193,13 +194,40 @@ class PairingTest(Temp):
 
 
 class OmnigentEngineTest(unittest.TestCase):
+    def test_starts_the_loopback_server_before_registering_the_host(self):
+        commands = []
+        environments = []
+
+        class Result:
+            returncode = 0
+            stdout = "ok"
+            stderr = ""
+
+        def run(command, **kwargs):
+            commands.append(command)
+            environments.append(kwargs["env"])
+            return Result()
+
+        engine = OmnigentEngine(binary="/opt/oc/omnigent", runner=run, sleep=lambda _seconds: None)
+        discoveries = iter(["", "http://127.0.0.1:6767"])
+        engine._discover = lambda: next(discoveries)  # type: ignore[method-assign]
+        engine.ensure_ready()
+        self.assertEqual(commands, [
+            ["/opt/oc/omnigent", "server", "--host", "127.0.0.1", "--no-open", "--background"],
+            ["/opt/oc/omnigent", "start", "--non-interactive"],
+        ])
+        self.assertEqual(RUNTIME_ENVIRONMENT["HARNESS_CODEX_MINIMAL_CONFIG"], "1")
+        self.assertTrue(all(environment["HARNESS_CODEX_MINIMAL_CONFIG"] == "1"
+                            for environment in environments))
+        self.assertEqual(engine.url, "http://127.0.0.1:6767")
+
     def test_open_send_stop_and_state_use_the_session_api(self):
         server = FakeHttp()
         try:
             server.routes[("GET", "/health")] = {"status": "ok"}
             server.routes[("GET", "/v1/agents")] = {"data": [{"id": "agent-claude", "name": "claude-native-ui"}]}
             server.routes[("GET", "/v1/hosts")] = {"hosts": [{"host_id": "h1", "online": True,
-                "configured_harnesses": {"claude-native": True, "codex-native": "needs-auth",
+                "configured_harnesses": {"claude-native": True, "codex": "needs-auth",
                                          "kimi-native": True, "opencode-native": True,
                                          "pi-native": "binary-missing"}}]}
             server.routes[("POST", "/v1/sessions")] = {"session_id": "conv_1"}
@@ -223,6 +251,8 @@ class OmnigentEngineTest(unittest.TestCase):
                                                             "permission_mode": "auto"})
             self.assertEqual(config["tools"]["oc"]["headers"], {"Authorization": "Bearer tok"})
             self.assertEqual(config["tools"]["oc"]["url"], "https://oc/mcp")
+            self.assertEqual(config["os_env"]["sandbox"]["env_passthrough"],
+                             ["HARNESS_CODEX_MINIMAL_CONFIG"])
             events = [r["body"] for r in server.requests if r["path"].endswith("/events")]
             self.assertEqual(events[0]["data"]["content"][0]["text"], "hello")
             self.assertEqual(engine.state(ref).status, IDLE)
@@ -243,7 +273,9 @@ class OmnigentEngineTest(unittest.TestCase):
 
             self.assertEqual(executor("claude", True), {"harness": "claude-native",
                                                         "permission_mode": "bypassPermissions"})
-            self.assertEqual(executor("codex", False), {"harness": "codex-native", "yolo": False})
+            self.assertEqual(executor("codex", False), {
+                "harness": "codex", "model": "gpt-5.6-sol", "yolo": False,
+            })
             self.assertEqual(executor("kimi", True), {"harness": "kimi-native", "yolo": True})
             self.assertEqual(executor("antigravity", False), {"harness": "antigravity-native"})
             self.assertEqual(executor("opencode", True), {"harness": "opencode-native"})
@@ -254,6 +286,54 @@ class OmnigentEngineTest(unittest.TestCase):
     def test_refuses_a_non_loopback_omnigent(self):
         with self.assertRaises(Exception):
             OmnigentEngine(url="https://omnigent.example.com")
+
+
+class ContextureResolutionTest(unittest.TestCase):
+    def test_gateway_failure_is_transient_not_a_revoked_lease(self):
+        server = FakeHttp()
+        try:
+            server.routes[("POST", "/mcp")] = (502, {"error": "bad_gateway"})
+            with self.assertRaises(OCError) as caught:
+                McpSession(server.url, "token").invoke("work/dispatch-status", {})
+            self.assertFalse(caught.exception.reachable)
+
+            server.routes[("POST", "/mcp")] = (400, {"error": "bad_request"})
+            with self.assertRaises(OCError) as caught:
+                McpSession(server.url, "token").invoke("work/dispatch-status", {})
+            self.assertTrue(caught.exception.reachable)
+        finally:
+            server.close()
+
+    def test_resolves_runtime_refs_and_uses_the_read_only_door(self):
+        session = McpSession("https://oc.example.test", "token")
+        calls = []
+        role = {"name": "work", "ref": "ctx-role-work"}
+        claim = {"name": "claim", "ref": "ctx-role-claim"}
+        dispatch = {"name": "dispatch-status", "ref": "ctx-tool-dispatch", "read_only": True}
+        register = {"name": "register-agent", "ref": "ctx-tool-register", "read_only": False}
+
+        def call(name, arguments):
+            calls.append((name, arguments))
+            if name == "contexture_discover":
+                return {"structuredContent": {"roles": [role]}}
+            if name == "contexture_open" and arguments["ref"] == role["ref"]:
+                return {"structuredContent": {"roles": [claim], "tools": [dispatch]}}
+            if name == "contexture_open" and arguments["ref"] == claim["ref"]:
+                return {"structuredContent": {"roles": [], "tools": [register]}}
+            if name.startswith("contexture_invoke"):
+                return {"structuredContent": {"ok": True}}
+            raise AssertionError((name, arguments))
+
+        session.call_tool = call  # type: ignore[method-assign]
+        self.assertEqual(session.invoke("work/dispatch-status", {}), {"ok": True})
+        self.assertEqual(session.invoke("work/claim/register-agent", {"agent": "codex"}), {"ok": True})
+        self.assertIn(("contexture_invoke_read_only", {"ref": "ctx-tool-dispatch", "arguments": {}}), calls)
+        self.assertIn(("contexture_invoke", {
+            "ref": "ctx-tool-register", "arguments": {"agent": "codex"},
+        }), calls)
+        before = len([row for row in calls if row[0] == "contexture_discover"])
+        session.invoke("work/dispatch-status", {})
+        self.assertEqual(len([row for row in calls if row[0] == "contexture_discover"]), before)
 
 
 if __name__ == "__main__":

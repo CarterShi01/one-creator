@@ -166,7 +166,7 @@
 | Agent | Omnigent 适配 | 完全放权 |
 |---|---|---|
 | Claude Code | `claude-native` | `permission_mode: bypassPermissions`（否则 `auto`） |
-| Codex | `codex-native` | `yolo: true`（否则 `false`） |
+| Codex | `codex`（本机已登录的 Codex，headless wrapper） | `yolo: true`（否则 `false`） |
 | Cursor | `cursor-native` | `yolo` |
 | Kimi | `kimi-native` | `yolo`（上游默认关） |
 | Antigravity | `antigravity-native` | `permission_mode: bypassPermissions` |
@@ -186,6 +186,12 @@
 | 查 | `GET /v1/sessions/{id}`；失败时读最后几条 items，把 Agent 的最后一句话写进理由 |
 
 内置 Agent 只读，不能挂 MCP（实测「Built-in agents are read-only」），所以用会话专属包。
+
+Codex 的 resident 路径刻意不用 `codex-native`：Omnigent 0.14 的 native terminal forwarder
+不会把会话包中的 `tools.oc` 暴露给 Codex，只会继承用户全局 MCP；`codex` wrapper 使用同一份
+本机 Codex 登录，并能正确注入会话专属 OC MCP。该选择已经用真实中心 OC 的
+`contexture_discover` 调用验收。Autopilot 同时固定本版本实测可用的 Codex 模型基线，避免驻留任务
+被开发者交互式会话中临时选择的模型拖垮。
 
 ### 5.5 精简构建（`autopilot/omnigent/`）
 

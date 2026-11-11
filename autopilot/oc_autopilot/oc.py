@@ -39,6 +39,7 @@ class McpSession:
         self._protocol = "2025-03-26"
         self._ready = False
         self._lock = threading.RLock()
+        self._tool_refs: dict[str, tuple[str, bool]] = {}
 
     def _rpc(self, method: str, params: dict, *, notification: bool = False) -> dict:
         self._id += 1
@@ -61,7 +62,14 @@ class McpSession:
                 raise _Restart() from None
             if error.status in {401, 403}:
                 raise OCError("OC 拒绝了自动驾驶的凭据，请重新运行 oc-autopilot connect") from None
-            raise OCError(f"无法连接 OC：{error}", reachable=error.status is not None) from None
+            # A gateway/server outage and throttling are connectivity failures,
+            # not evidence that OC revoked this lease.  The driver must keep
+            # the local session and retry; dropping it here can strand a live
+            # lease until its TTL expires and lose completed work at exactly
+            # the moment the center is recovering.
+            semantic = (error.status is not None and error.status < 500
+                        and error.status not in {408, 425, 429})
+            raise OCError(f"无法连接 OC：{error}", reachable=semantic) from None
         if method == "initialize":
             self._session = response_headers.get("mcp-session-id")
         if notification:
@@ -105,10 +113,59 @@ class McpSession:
                     continue
             raise OCError("OC 的 MCP 会话反复失效")
 
+    @staticmethod
+    def _structured(result: dict, action: str) -> dict:
+        if result.get("isError"):
+            raise OCError(_text_of(result) or f"{action} 失败")
+        value = result.get("structuredContent")
+        if not isinstance(value, dict):
+            raise OCError(f"{action} 返回了无法识别的结果")
+        return value
+
+    def _resolve_tool(self, path: str) -> tuple[str, bool]:
+        """Resolve a human-stable role/tool path to this OC runtime's opaque ref.
+
+        Contexture refs are intentionally instance- and graph-bound. Persisting or
+        guessing them would make Autopilot fail after an OC upgrade, so every MCP
+        session discovers the current graph and caches only for that session.
+        """
+
+        cached = self._tool_refs.get(path)
+        if cached:
+            return cached
+        parts = [part for part in path.split("/") if part]
+        if len(parts) < 2:
+            raise OCError(f"无效的 OC 工具路径：{path}")
+        discovered = self._structured(self.call_tool("contexture_discover", {}), "读取 OC 能力")
+        roles = discovered.get("roles") or []
+        role = next((row for row in roles if isinstance(row, dict) and row.get("name") == parts[0]), None)
+        if not role or not role.get("ref"):
+            raise OCError(f"这个 OC 没有 {parts[0]} 能力；请先升级 OC")
+        current = role
+        opened: dict = {}
+        for part in parts[1:-1]:
+            opened = self._structured(
+                self.call_tool("contexture_open", {"ref": current["ref"]}), f"打开 OC 能力 {part}")
+            current = next((row for row in opened.get("roles") or []
+                            if isinstance(row, dict) and row.get("name") == part), None)
+            if not current or not current.get("ref"):
+                raise OCError(f"这个 OC 没有 {path}；请先升级 OC")
+        opened = self._structured(
+            self.call_tool("contexture_open", {"ref": current["ref"]}), f"打开 OC 工具 {path}")
+        tool = next((row for row in opened.get("tools") or []
+                     if isinstance(row, dict) and row.get("name") == parts[-1]), None)
+        if not tool or not tool.get("ref"):
+            raise OCError(f"这个 OC 没有 {path}；请先升级 OC")
+        target = str(tool["ref"]), tool.get("read_only") is True
+        self._tool_refs[path] = target
+        return target
+
     def invoke(self, ref: str, arguments: dict) -> dict:
         """Call one Contexture Tool by ref and return its structured result."""
 
-        result = self.call_tool("contexture_invoke", {"ref": ref, "arguments": arguments})
+        opaque, read_only = self._resolve_tool(ref)
+        door = "contexture_invoke_read_only" if read_only else "contexture_invoke"
+        result = self.call_tool(door, {"ref": opaque, "arguments": arguments})
         value = result.get("structuredContent")
         if value is None:
             text = next((row.get("text") for row in result.get("content") or ()
