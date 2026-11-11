@@ -368,3 +368,17 @@ exact fingerprint and Task 7 as a target; the command returned the required
 local refusal before any Task creation. The temporary report was deleted.
 `0.1.1-8407d317ea82` is now the immediate rollback runtime and artifact, and
 the older `9352e8e09e0e` pair was removed. Nothing was published publicly.
+
+The Windows canary was then re-observed after the upgrade, OAuth authorization
+and subsequent Agent use rather than only at install time. `OC.exe` remained
+running as app `0.4.3` with runtime `0.4.1-d3747ad46604`; the live setup
+contract still returned its loopback `/mcp` endpoint, streamable HTTP and
+authorization-code PKCE. A read-only database probe returned
+`PRAGMA quick_check=ok`, three retained Tasks and one retained comment.
+
+That healthy regression observation was validated by the installed protected
+`0.1.2` Autopilot and added once to central `work://task/7` with fingerprint
+`90d44db8fc457cd79dc17699e69c6aeb9436d0bd9ca0c6f72e0c752c29bee607`;
+an immediate replay returned `deduplicated=true`. It closes the private
+canary's upgrade-to-reobservation loop, but remains VPS evidence with founder
+verdict `未演练`, not the company workstation's lived-experience acceptance.
