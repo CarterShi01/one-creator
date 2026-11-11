@@ -250,6 +250,15 @@ manual, unattended-false, fingerprint-idempotent central Task or, with
 This is the durable Observer-to-center edge; it does not give the Observer
 automatic repair, merge or release authority.
 
+Routing to repair is a distinct operator action. The operator must select the
+manual source Task and confirm the exact validated report fingerprint. The
+Fixer refuses healthy observations, detached reports, fingerprint changes and
+automatic-Task chaining; it also requires a configured Git project with
+`worktrees=always`. A successful route creates one idempotent automatic Task
+pinned to the local machine and selected Agent. Its authority ends at a
+protected private candidate: merge, website publication and founder verdict
+remain outside that Task.
+
 The currently released OC Automation matrix remains Linux x86_64/arm64. In
 this phase the Windows Agent writes the redacted JSON and a connected Linux
 Autopilot performs validation/submission; alternatively, a Windows Agent that

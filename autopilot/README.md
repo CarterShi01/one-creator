@@ -54,6 +54,20 @@ oc-autopilot field-report submit windows-observation.json --task-id 6
 文件都会在网络调用前被拒绝。提交只创建 `manual + unattended=false` Task 或
 评论，不会把 Observer 提升为自动修复、合并或发布者。
 
+负责人核对一个真实缺陷后，可以把**同一份**报告显式路由给本机 Fixer。
+先把该 Project 映射到 Git 仓库并强制隔离 worktree，然后原样填写离线校验返回的
+64 位指纹：
+
+```bash
+oc-autopilot set worktrees always
+oc-autopilot field-report route windows-observation.json --task-id 7 \
+  --agent codex --confirm-fingerprint <validate-返回的指纹>
+```
+
+`route` 拒绝 severity 为 `none` 的健康观察、未附在来源 Task 上的报告、自动
+Task 继续生成自动 Task，以及指纹不一致。它只幂等创建固定到本机和 Agent 的
+lab 修复 Task；不会合并、发布、开放下载或填写 founder acceptance。
+
 自动驾驶的消耗边界保存在本机，中心 OC 不能远程调高。默认每天最多启动
 8 个任务、单任务最多运行 180 分钟，并要求项目所在磁盘至少保留 5 GB：
 

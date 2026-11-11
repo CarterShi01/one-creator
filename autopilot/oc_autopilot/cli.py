@@ -9,6 +9,7 @@ import logging.handlers
 import signal
 import sys
 import threading
+from pathlib import Path
 
 import os
 import shutil
@@ -18,7 +19,7 @@ from . import __version__, pairing, service
 from .config import AGENT_KINDS, LIMITS, WORKTREE_MODES, Config, Credentials, Paths, Schedule
 from .driver import Driver
 from .engine.omnigent import AGENTS, OmnigentEngine
-from .field_report import load_report, report_fingerprint, submit_report
+from .field_report import load_report, report_fingerprint, route_report, submit_report
 from .http import HttpError, check_base_url, json_request
 from .oc import LeaseClient, McpSession, OCError
 from .schedules import ScheduleRunner
@@ -379,7 +380,24 @@ def cmd_field_report(args, paths: Paths) -> int:
     token = Credentials(paths).machine
     if not token:
         raise RuntimeError("本机没有 OC 凭据，不能提交 Field Lab 报告")
-    result = submit_report(McpSession(config.oc_url, token), report, task_id=args.task_id)
+    session = McpSession(config.oc_url, token)
+    if args.action == "route":
+        if not args.task_id or not args.confirm_fingerprint:
+            raise ValueError("route 需要 --task-id 和 --confirm-fingerprint")
+        folder = config.projects.get(report["project"])
+        if not folder:
+            raise ValueError("本机没有配置报告所属 Project 的修复目录")
+        if not (Path(folder) / ".git").exists():
+            raise ValueError("修复目录不是 Git worktree，不能建立隔离 lab 分支")
+        if config.worktrees != "always":
+            raise ValueError("受控修复要求先设置：oc-autopilot set worktrees always")
+        if config.agents and args.agent not in config.agents:
+            raise ValueError(f"本机没有允许 {args.agent} Agent")
+        result = route_report(session, report, task_id=args.task_id,
+                              machine=config.machine_ref, agent=args.agent,
+                              confirmed_fingerprint=args.confirm_fingerprint)
+    else:
+        result = submit_report(session, report, task_id=args.task_id)
     _out(json.dumps(result, ensure_ascii=False))
     return 0
 
@@ -444,10 +462,14 @@ def parser() -> argparse.ArgumentParser:
     disconnect = commands.add_parser("disconnect", help="断开并删除本机凭据")
     disconnect.set_defaults(handler=cmd_disconnect)
 
-    field_report = commands.add_parser("field-report", help="校验或提交脱敏的 Windows Field Lab 报告")
-    field_report.add_argument("action", choices=("validate", "submit"))
+    field_report = commands.add_parser("field-report", help="校验、提交或受控路由 Windows Field Lab 报告")
+    field_report.add_argument("action", choices=("validate", "submit", "route"))
     field_report.add_argument("file", help="oc.windows-field-observation/1 JSON 文件")
     field_report.add_argument("--task-id", help="不新建 Task，而是幂等附加到这个 Project Task")
+    field_report.add_argument("--agent", choices=AGENT_KINDS, default="codex",
+                              help="route 时固定使用的本机 Agent（默认 codex）")
+    field_report.add_argument("--confirm-fingerprint",
+                              help="route 时人工复核并原样填写 validate 返回的指纹")
     field_report.set_defaults(handler=cmd_field_report)
     return root
 

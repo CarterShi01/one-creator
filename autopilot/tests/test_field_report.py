@@ -12,6 +12,7 @@ from oc_autopilot.field_report import (
     load_report,
     render_report,
     report_fingerprint,
+    route_report,
     submit_report,
     validate_report,
 )
@@ -65,14 +66,20 @@ class FakeSession:
     def __init__(self) -> None:
         self.calls: list[tuple[str, dict]] = []
         self.comments: list[dict] = []
+        self.source_description = ""
+        self.source_execution = {"unattended": False}
 
     def invoke(self, ref: str, arguments: dict) -> dict:
         self.calls.append((ref, arguments))
         if ref == "work/create-task":
-            return {"task": {"id": "7", "ref": "work://task/7", "project": arguments["project"]}}
+            task_id = "8" if arguments.get("execution_mode") == "automatic" else "7"
+            return {"task": {"id": task_id, "ref": f"work://task/{task_id}",
+                              "project": arguments["project"]}}
         if ref == "work/get-task":
             return {"task": {"id": arguments["task_id"], "ref": f"work://task/{arguments['task_id']}",
-                             "project": arguments["project"]}}
+                             "project": arguments["project"],
+                             "description": self.source_description,
+                             "execution": self.source_execution}}
         if ref == "work/list-comments":
             return {"comments": list(self.comments)}
         if ref == "work/add-comment":
@@ -150,6 +157,50 @@ class FieldReportTest(unittest.TestCase):
         self.assertFalse(first["deduplicated"])
         self.assertTrue(second["deduplicated"])
         self.assertEqual(len(session.comments), 1)
+
+    def test_explicit_route_creates_one_machine_pinned_lab_repair_task(self):
+        report = fixture()
+        fingerprint = report_fingerprint(report)
+        session = FakeSession()
+        session.source_description = render_report(report)
+        result = route_report(session, report, task_id="7", machine="machine://linux-fixer",
+                              agent="codex", confirmed_fingerprint=fingerprint)
+        self.assertEqual((result["source_task_id"], result["repair_task_ref"]),
+                         ("7", "work://task/8"))
+        ref, arguments = next(row for row in session.calls if row[0] == "work/create-task")
+        self.assertEqual(ref, "work/create-task")
+        self.assertEqual((arguments["execution_mode"], arguments["unattended"]),
+                         ("automatic", True))
+        self.assertEqual((arguments["machine"], arguments["agent"]),
+                         ("machine://linux-fixer", "codex"))
+        self.assertIn(f"OC-FIELD-OBSERVATION: {fingerprint}", arguments["description"])
+        self.assertIn("Do not merge", arguments["description"])
+        self.assertTrue(arguments["idempotency_key"].endswith(fingerprint))
+
+    def test_route_rejects_unconfirmed_healthy_detached_or_chained_reports(self):
+        report = fixture()
+        fingerprint = report_fingerprint(report)
+        with self.assertRaisesRegex(ValueError, "确认指纹"):
+            route_report(FakeSession(), report, task_id="7", machine="machine://fixer",
+                         agent="codex", confirmed_fingerprint="0" * 64)
+
+        healthy = fixture()
+        healthy["observation"]["severity"] = "none"
+        with self.assertRaisesRegex(ValueError, "健康观察"):
+            route_report(FakeSession(), healthy, task_id="7", machine="machine://fixer",
+                         agent="codex", confirmed_fingerprint=report_fingerprint(healthy))
+
+        detached = FakeSession()
+        with self.assertRaisesRegex(ValueError, "精确指纹"):
+            route_report(detached, report, task_id="7", machine="machine://fixer",
+                         agent="codex", confirmed_fingerprint=fingerprint)
+
+        chained = FakeSession()
+        chained.source_execution = {"unattended": True}
+        chained.source_description = render_report(report)
+        with self.assertRaisesRegex(ValueError, "链式放大"):
+            route_report(chained, report, task_id="7", machine="machine://fixer",
+                         agent="codex", confirmed_fingerprint=fingerprint)
 
 
 if __name__ == "__main__":

@@ -30,6 +30,8 @@ _HEX32 = re.compile(r"^[a-f0-9]{32}$")
 _SHA256 = re.compile(r"^[a-f0-9]{64}$")
 _REVISION = re.compile(r"^[a-f0-9]{7,40}$")
 _SAFE_FILE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,159}$")
+_MACHINE = re.compile(r"^machine://[a-z0-9][a-z0-9._-]{0,79}$")
+_AGENT = re.compile(r"^[a-z][a-z0-9-]{0,39}$")
 _SECRET_VALUE = re.compile(
     r"(?:\bAuthorization\s*:\s*Bearer\s+[A-Za-z0-9._~+/=-]+|"
     r"\bBearer\s+[A-Za-z0-9._~+/=-]{16,}|\boc_(?:hand|client|lease)_[A-Za-z0-9._-]+|"
@@ -280,5 +282,82 @@ def submit_report(session: Any, report: dict, *, task_id: str | None = None) -> 
             "deduplicated": created.get("deduped") is True}
 
 
-__all__ = ["SCHEMA", "load_report", "render_report", "report_fingerprint",
+def route_report(session: Any, report: dict, *, task_id: str, machine: str,
+                 agent: str, confirmed_fingerprint: str) -> dict:
+    """Create one bounded repair Task after an operator confirms its observation.
+
+    Submission deliberately creates manual Tasks. This separate operation is
+    the only bridge to unattended repair: it proves that the exact report is
+    already attached to the selected source Task, pins execution to the local
+    Fixer, and remains idempotent by report fingerprint. It never merges,
+    publishes or promotes a candidate.
+    """
+
+    report = validate_report(report)
+    fingerprint = report_fingerprint(report)
+    if confirmed_fingerprint != fingerprint:
+        raise ValueError("确认指纹与报告不一致；拒绝创建自动修复 Task")
+    observation = report["observation"]
+    if observation["severity"] == "none":
+        raise ValueError("健康观察不能路由为自动修复 Task")
+    if not _MACHINE.fullmatch(machine) or not _AGENT.fullmatch(agent):
+        raise ValueError("修复机器或 Agent 标识无效")
+    project = report["project"]
+    selected = session.invoke("work/get-task", {"project": project, "task_id": str(task_id)})
+    source = selected.get("task") or selected
+    if str(source.get("project") or "") != project:
+        raise ValueError("来源 Task 不属于报告中的 Project")
+    if (source.get("execution") or {}).get("unattended") is True:
+        raise ValueError("来源必须是人工观察 Task，不能从自动 Task 链式放大")
+    marker = f"OC-FIELD-OBSERVATION: {fingerprint}"
+    attached = marker in str(source.get("description") or "")
+    if not attached:
+        comments = session.invoke("work/list-comments", {"project": project,
+                                                          "task_id": str(task_id)})
+        attached = any(marker in str(row.get("body") or "")
+                       for row in comments.get("comments") or [] if isinstance(row, dict))
+    if not attached:
+        raise ValueError("来源 Task 没有附上这份报告的精确指纹")
+
+    steps = "\n".join(f"{index}. {step}" for index, step in enumerate(observation["steps"], 1))
+    source_ref = str(source.get("ref") or f"work://task/{task_id}")
+    body = (
+        f"Source observation: {source_ref}\n"
+        f"OC-FIELD-OBSERVATION: {fingerprint}\n\n"
+        f"Expected:\n{observation['expected']}\n\n"
+        f"Actual:\n{observation['actual']}\n\n"
+        f"Reproduction:\n{steps}\n\n"
+        "Boundary: reproduce and repair only in the dedicated lab branch. "
+        "Do not merge, publish, expose a download, or mark founder acceptance."
+    )
+    created = session.invoke("work/create-task", {
+        "project": project,
+        "title": f"[Field repair] {observation['title']}",
+        "description": body,
+        "execution_mode": "automatic",
+        "allocation": {
+            "state": "no_team_required", "assignments": [], "alternatives": [],
+            "rationale": "Explicitly routed to the bounded Windows Field Lab Fixer.",
+            "capability_gaps": [],
+        },
+        "acceptance": [
+            "The exact reported behavior is reproduced or disproved with evidence",
+            "Repository gates pass and the fixing revision is recorded",
+            "A protected private candidate is produced only after gates pass",
+            "No merge, website publication or founder acceptance is performed",
+        ],
+        "unattended": True,
+        "machine": machine,
+        "agent": agent,
+        "idempotency_key": f"windows-field-repair-{fingerprint}"[:120],
+    })
+    task = created.get("task") or created
+    return {
+        "source_task_id": str(task_id), "repair_task_id": str(task.get("id") or ""),
+        "repair_task_ref": task.get("ref"), "fingerprint": fingerprint,
+        "machine": machine, "agent": agent, "deduplicated": created.get("deduped") is True,
+    }
+
+
+__all__ = ["SCHEMA", "load_report", "render_report", "report_fingerprint", "route_report",
            "submit_report", "validate_report"]

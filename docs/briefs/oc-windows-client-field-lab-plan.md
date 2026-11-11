@@ -96,7 +96,8 @@ central Task without copying private transcripts or company source.
 - [x] Create the central `Windows Field Lab` Project, templates and state
   transitions.
 - [x] Register Linux OC Autopilot and Codex as the bounded Fixer worker.
-- [ ] Route eligible defect Tasks to lab branches; never let a free-form report
+- [x] Route explicitly fingerprint-confirmed defect Tasks to isolated lab
+  branches; never let a free-form or healthy report
   publish directly.
 - [x] Build, seal and send private candidates through a Windows canary before the
   company workstation.

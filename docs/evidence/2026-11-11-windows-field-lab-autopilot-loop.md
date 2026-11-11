@@ -333,3 +333,21 @@ service checks; persisted status reports day `2026-11-12`, `0/8` started tasks,
 runtime remains available for rollback, while the older `1ae8ebfd4a7d`
 runtime and artifact were removed. These private bytes were not published to
 the website.
+
+## Explicit observation-to-repair route
+
+OC Autopilot `0.1.2` adds the missing governed edge between the Observer's
+manual Task and the Linux Fixer. `field-report route` requires the exact
+validated report fingerprint, the selected source Task, a locally mapped Git
+Project and `worktrees=always`. It verifies that the fingerprint already
+exists in that Task's description or comments and that the source itself is
+not unattended. Severity `none`, a changed fingerprint, detached evidence and
+automatic-Task chaining all fail before task creation.
+
+An accepted route creates one idempotent automatic repair Task pinned to the
+Fixer machine and named Agent. Its prompt and acceptance explicitly prohibit
+merge, website publication, download exposure and founder acceptance. Unit
+coverage proves the positive machine-pinned route and every refusal above;
+the combined Autopilot suite passes 39 tests. No synthetic defect was inserted
+into the live center merely to make this gate look exercised; the first real
+company-workstation defect remains the correct live route input.
