@@ -329,10 +329,10 @@ The x86_64 archive was installed offline on the Linux Fixer and its user
 service restarted on the new immutable runtime. `oc-autopilot --version`
 returns `0.1.1`; `doctor` passes center MCP, protected local engine, Codex and
 service checks; persisted status reports day `2026-11-12`, `0/8` started tasks,
-180 minutes per task and 5 GB minimum free disk. The immediate `9352e8e09e0e`
-runtime remains available for rollback, while the older `1ae8ebfd4a7d`
-runtime and artifact were removed. These private bytes were not published to
-the website.
+180 minutes per task and 5 GB minimum free disk. At that checkpoint the
+immediate `9352e8e09e0e` runtime remained available for rollback, while the
+older `1ae8ebfd4a7d` runtime and artifact were removed. These private bytes
+were not published to the website.
 
 ## Explicit observation-to-repair route
 
@@ -351,3 +351,20 @@ coverage proves the positive machine-pinned route and every refusal above;
 the combined Autopilot suite passes 39 tests. No synthetic defect was inserted
 into the live center merely to make this gate look exercised; the first real
 company-workstation defect remains the correct live route input.
+
+Clean revision `ee4a4ed8a3cd2704fa9ee2e04ac34ac2f3d53666` was then built and
+signed as protected OC Autopilot `0.1.2`. Release and archive verification
+passed for both private packages:
+
+- `oc-autopilot-0.1.2-linux-x86_64.tar.xz`: 55,506,656 bytes, SHA-256
+  `94a8669275879950e800bfe5b0bbadce5753d584efaff899a9556be437a4b898`;
+- `oc-autopilot-0.1.2-linux-arm64.tar.xz`: 46,879,028 bytes, SHA-256
+  `903d2e482ad049dd64104519d11cd5119ad900639b89bfac287c3896fb7a6e8b`.
+
+The Linux Fixer upgraded offline with no held Task, set `worktrees=always`,
+restarted on the immutable `0.1.2` runtime and passed `doctor`. A validated
+severity-`none` report was submitted to the protected `route` command with its
+exact fingerprint and Task 7 as a target; the command returned the required
+local refusal before any Task creation. The temporary report was deleted.
+`0.1.1-8407d317ea82` is now the immediate rollback runtime and artifact, and
+the older `9352e8e09e0e` pair was removed. Nothing was published publicly.
