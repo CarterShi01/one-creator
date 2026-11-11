@@ -308,3 +308,28 @@ Autopilot unit suite passes 36 tests and the real OC MCP driver test passes.
 Provider token/cost accounting is intentionally not claimed: it requires
 trusted usage data from each Agent adapter rather than an estimate from turn
 count.
+
+The first protected build attempt was deliberately stopped when its manifest
+reported `0.1.1` but the internal wheel still carried `0.1.0`. No partial
+release survived. Revision `8407d317e` made project metadata derive from
+`oc_autopilot.__version__` and made the controlled wheel builder fail if the
+resulting wheel filename differs. A direct wheel build then produced exactly
+`oc_autopilot-0.1.1-py3-none-any.whl`.
+
+The clean revision `8407d317ea82dc8347cceb8c0da8d747d2599755` produced and
+signed both protected private packages. Independent release and archive
+verification passed:
+
+- `oc-autopilot-0.1.1-linux-x86_64.tar.xz`: 55,512,996 bytes, SHA-256
+  `b67ec76026b090d4ca470a15fc5358045557ebec0df57ac753f189be5b157566`;
+- `oc-autopilot-0.1.1-linux-arm64.tar.xz`: 46,884,088 bytes, SHA-256
+  `deeaa19c3f334fbddb092b73310619a317ac816b937c9188d7caab02158394d8`.
+
+The x86_64 archive was installed offline on the Linux Fixer and its user
+service restarted on the new immutable runtime. `oc-autopilot --version`
+returns `0.1.1`; `doctor` passes center MCP, protected local engine, Codex and
+service checks; persisted status reports day `2026-11-12`, `0/8` started tasks,
+180 minutes per task and 5 GB minimum free disk. The immediate `9352e8e09e0e`
+runtime remains available for rollback, while the older `1ae8ebfd4a7d`
+runtime and artifact were removed. These private bytes were not published to
+the website.
