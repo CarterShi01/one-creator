@@ -105,8 +105,8 @@ async function refreshDownloads() {
     const catalog = await response.json();
     validateReleaseDescriptor(catalog);
     if (catalog.schemaVersion !== release.schemaVersion || catalog.product !== release.product || catalog.version !== release.version ||
-        catalog.channel !== release.channel || catalog.label !== release.label ||
-        !Array.isArray(catalog.artifacts) || catalog.artifacts.length !== 3 ||
+        catalog.channel !== release.channel || catalog.label !== release.label || catalog.scope !== release.scope ||
+        !Array.isArray(catalog.artifacts) || catalog.artifacts.length !== release.artifacts.length ||
         catalog.artifacts.some((artifact, index) => Object.entries(release.artifacts[index]).some(([key, value]) => artifact[key] !== value) ||
           typeof artifact.available !== "boolean" ||
           (artifact.available ? artifact.url !== `/downloads/oc/${catalog.version}/${artifact.filename}` :

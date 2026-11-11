@@ -10,21 +10,25 @@ import { renderDownloadRoutes, replaceDownloadRoutes } from "../scripts/sync-dow
 const current = JSON.parse(await readFile(new URL("../downloads/release.json", import.meta.url), "utf8"));
 const pageTemplates = ["../index.html"];
 
-function releaseFixture(channel) {
+function releaseFixture(channel, scope = "windows-first") {
   const version = channel === "dev-preview" ? "1.0.0-dev.1"
     : channel === "release-candidate" ? "1.0.0-rc.1" : "1.0.0";
+  const targets = scope === "windows-first" ? [["windows", "x64"]]
+    : [["windows", "x64"], ["macos", "arm64"], ["macos", "x64"]];
   return {
     ...structuredClone(current),
     version,
+    scope,
     channel,
     label: channel === "dev-preview" ? "DEV PREVIEW"
       : channel === "stable" ? "CURRENT RELEASE" : "RELEASE CANDIDATE",
-    artifacts: current.artifacts.map((artifact) => ({
-      ...artifact,
-      filename: artifact.platform === "windows"
-        ? `OC-${version}-win-x64.exe` : `OC-${version}-mac-${artifact.arch}.zip`,
+    artifacts: targets.map(([platform, arch]) => ({
+      ...current.artifacts[0], platform, arch,
+      filename: platform === "windows"
+        ? `OC-${version}-win-x64.exe` : `OC-${version}-mac-${arch}.zip`,
+      contentType: platform === "windows" ? "application/vnd.microsoft.portable-executable" : "application/zip",
       signing: channel === "dev-preview" ? "unsigned"
-        : artifact.platform === "windows" ? "authenticode" : "developer-id-notarized",
+        : platform === "windows" ? "authenticode" : "developer-id-notarized",
     })),
   };
 }
@@ -60,7 +64,7 @@ test("an unsigned preview says so in plain words, in both languages", () => {
 
 for (const channel of ["release-candidate", "stable"]) {
   test(`${channel} requires and presents platform-specific signed artifacts`, async () => {
-    const release = signedRelease(channel);
+    const release = releaseFixture(channel, "all-desktop");
     assert.equal(validateReleaseDescriptor(release), release);
     const presentation = releasePresentation(release);
     assert.equal(presentation.signed, true);
@@ -82,7 +86,7 @@ for (const channel of ["release-candidate", "stable"]) {
 }
 
 test("release contract rejects channel, label, version and signer states that could mislead acquisition", () => {
-  const stable = signedRelease();
+  const stable = releaseFixture("stable", "all-desktop");
   const invalid = [
     { ...stable, label: "DEV PREVIEW" },
     { ...stable, version: "1.0.0-rc.1" },
@@ -90,10 +94,22 @@ test("release contract rejects channel, label, version and signer states that co
     { ...stable, artifacts: stable.artifacts.map((artifact, index) => index === 1 ? { ...artifact, signing: "authenticode" } : artifact) },
     { ...preview, artifacts: preview.artifacts.map((artifact, index) => index ? artifact : { ...artifact, signing: "authenticode" }) },
     { ...stable, artifacts: [stable.artifacts[1], stable.artifacts[0], stable.artifacts[2]] },
+    { ...stable, scope: "windows-first" },
     { ...stable, releaseNotes: [] },
   ];
   for (const release of invalid) assert.throws(() => validateReleaseDescriptor(release));
   assert.throws(() => signingPresentation({ platform: "macos", signing: "authenticode" }));
+});
+
+test("Windows-first releases make the frozen Mac targets explicit without requiring Mac bytes", () => {
+  const release = signedRelease();
+  assert.equal(validateReleaseDescriptor(release), release);
+  const catalog = { ...release, artifacts: release.artifacts.map((artifact) => ({
+    ...artifact, available: true, url: `/downloads/oc/${release.version}/${artifact.filename}`,
+  })) };
+  const html = renderDownloads(catalog);
+  assert.equal((html.match(/data-native-download/g) || []).length, 1);
+  assert.equal((html.match(/Frozen while Windows is completed/g) || []).length, 2);
 });
 
 test("exact edge routes are generated from the same signed release descriptor", () => {

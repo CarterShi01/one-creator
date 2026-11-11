@@ -115,13 +115,11 @@ npm --prefix frontend/client/host run export:owned-release
 
 ## 3. 私有交接与 Linux 导入
 
-通过受控私有传输把三个目录放到 Linux 发行机的一个新目录，规范命名：
+Windows-first 阶段只把 Windows 目录放到 Linux 发行机的一个新目录：
 
 ```text
 handoffs/
   windows-x64/
-  macos-x64/
-  macos-arm64/
 ```
 
 不要把交接包上传为公开构建工件。设置以下值，其中 artifact 目录和 receipt 文件都
@@ -133,6 +131,7 @@ OC_DESKTOP_OWNED_ARTIFACT_DIR=<absolute new artifact directory>
 OC_DESKTOP_OWNED_IMPORT_RECEIPT=<absolute new receipt.json>
 OC_DESKTOP_SOURCE_SHA=<the same approved SHA>
 OC_CANDIDATE_VERSION=<desktop version>
+OC_DESKTOP_CANDIDATE_SCOPE=windows-first
 ```
 
 执行：
@@ -141,10 +140,10 @@ OC_CANDIDATE_VERSION=<desktop version>
 npm --prefix official/site run import:owned-native
 ```
 
-导入器逐字节复核三个 artifact、三个原生验证回执、source/version/target 和 Personal
-release 身份，要求目标集合恰好是 Windows x64、Mac x64、Mac arm64。Linux 不能代替
-原生 OS 验签；导入回执证明 custody，后续 Windows/macOS acquisition gate 会再次使用
-Authenticode、codesign、Gatekeeper 和 notarization ticket 验证实际下载字节。
+导入器逐字节复核 Windows artifact、原生验证回执和 source/version/target 身份，要求
+目标集合恰好是 Windows x64。Linux 不能代替原生 OS 验签；导入回执证明 custody，
+后续 Windows acquisition gate 会再次使用 Authenticode 验证实际下载字节。恢复 Mac
+工作时必须显式改为 `all-desktop`，届时才重新要求两个 Mac 目录及其原生验证回执。
 
 ## 4. Linux 组装并发布到官网
 
@@ -170,8 +169,8 @@ OC_DESKTOP_CANDIDATE_PUBLIC_ORIGIN=https://oc.enjoyapier.cloud/
 
 ## 5. 完成标准
 
-同一 source SHA 和三个 artifact hash 必须贯穿：native handoff、Linux import、website
-descriptor、staging 下载、生产下载和三台真实客户端。每个平台从官网浏览器下载后完成
+同一 source SHA 和 Windows artifact hash 必须贯穿：native handoff、Linux import、website
+descriptor、staging 下载、生产下载和真实 Windows 客户端。客户端从官网浏览器下载后完成
 OS 签名/安全检查、安装、打开 OC、选择“连接已有 OC”、连接
 `https://mcp.enjoyapier.cloud`、用同一个 OC Account 登录、访问 Workspace、
 重启恢复和卸载数据边界。缺任何一条都不能把 Windows/macOS 标记为 available 或 GA。

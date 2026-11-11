@@ -80,7 +80,8 @@ assert(index.includes(releaseState.badge.en) && index.includes(releaseState.badg
   && index.includes(releaseState.note.zh), "homepage conceals the validated release state");
 assert(Boolean(releaseState.question) === index.includes("data-release-question"), "homepage release question does not match the release channel");
 assert(!/%OC_(?:DESKTOP|RELEASE)_[A-Z_]+%/.test(index) && index.includes(`v${catalog.version}`), "website release state does not come from the validated download descriptor");
-assert(catalog.artifacts.length === 3, "public catalog must name all three native platforms");
+assert(catalog.scope === "windows-first" && catalog.artifacts.length === 1,
+  "public catalog must name only the active Windows-first native platform");
 for (const artifact of catalog.artifacts) {
   const signature = signingPresentation(artifact);
   assert(index.includes(signature.detail) && index.includes(artifact.sha256), "download list conceals artifact signing status or checksum");

@@ -18,8 +18,8 @@ test("public acquisition accepts only an explicit approved HTTPS origin", () => 
 
 test("public acquisition pins a platform to the repository release descriptor", () => {
   assert.equal(targetArtifact(release, "windows:x64").filename, `OC-${release.version}-win-x64.exe`);
-  assert.equal(targetArtifact(release, "macos:arm64").filename, `OC-${release.version}-mac-arm64.zip`);
-  assert.equal(targetArtifact(release, "macos:x64").filename, `OC-${release.version}-mac-x64.zip`);
+  assert.throws(() => targetArtifact(release, "macos:arm64"));
+  assert.throws(() => targetArtifact(release, "macos:x64"));
   assert.throws(() => targetArtifact(release, "linux:x64"));
   assert.throws(() => targetArtifact(release, "windows:arm64"));
 });

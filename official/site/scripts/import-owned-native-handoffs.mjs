@@ -97,7 +97,8 @@ async function verifyBundle(directory, definition, sourceSha, version) {
   return { root, artifactPath, handoff, native };
 }
 
-export async function importOwnedNativeHandoffs({ handoffRoot, destination, receipt, sourceSha, version }) {
+export async function importOwnedNativeHandoffs({ handoffRoot, destination, receipt, sourceSha, version,
+  scope = "windows-first" }) {
   assert(/^[a-f0-9]{40}$/.test(sourceSha), "Owned native import requires an exact lowercase source SHA.");
   assert(typeof version === "string" && version.length > 0, "Owned native import requires a version.");
   for (const [label, value] of [["handoff root", handoffRoot], ["destination", destination], ["receipt", receipt]]) {
@@ -105,9 +106,9 @@ export async function importOwnedNativeHandoffs({ handoffRoot, destination, rece
   }
   const root = await realpath(handoffRoot);
   assert.equal(root, resolve(handoffRoot), "Owned native handoff root must be canonical.");
-  assert.deepEqual((await readdir(root)).sort(), ["macos-arm64", "macos-x64", "windows-x64"],
-    "Owned native handoff root must contain exactly the three platform bundles.");
-  const definitions = artifactDefinitions(version);
+  const definitions = artifactDefinitions(version, scope);
+  assert.deepEqual((await readdir(root)).sort(), definitions.map((value) => `${value.platform}-${value.arch}`).sort(),
+    `Owned native handoff root must contain exactly the ${scope} platform bundles.`);
   const bundles = [];
   for (const definition of definitions) {
     bundles.push(await verifyBundle(join(root, `${definition.platform}-${definition.arch}`), definition, sourceSha, version));
@@ -130,12 +131,13 @@ export async function importOwnedNativeHandoffs({ handoffRoot, destination, rece
       "Imported native artifact changed during copy.");
   }
   const document = {
-    schema: "oc.desktop-owned-native-import/1",
+    schema: "oc.desktop-owned-native-import/2",
     imported_at: new Date().toISOString(),
     source_sha: sourceSha,
     source_ref: "refs/heads/master",
     build_authority: "operator-owned",
     version,
+    scope,
     artifacts: bundles.map(({ handoff }) => ({ target: handoff.target, ...handoff.artifact })),
   };
   await writeFile(receiptPath, `${JSON.stringify(document, null, 2)}\n`, { flag: "wx", mode: 0o600 });
@@ -150,6 +152,7 @@ function environment() {
     receipt: process.env.OC_DESKTOP_OWNED_IMPORT_RECEIPT,
     sourceSha: process.env.OC_DESKTOP_SOURCE_SHA,
     version: process.env.OC_CANDIDATE_VERSION,
+    scope: process.env.OC_DESKTOP_CANDIDATE_SCOPE || "windows-first",
   };
 }
 

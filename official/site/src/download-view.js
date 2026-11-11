@@ -1,5 +1,5 @@
 import { bi, escapeHtml } from "./bilingual.js";
-import { releasePresentation, signingPresentation } from "./release-contract.js";
+import { desktopScopes, releasePresentation, signingPresentation } from "./release-contract.js";
 
 const names = {
   "windows:x64": { en: "Windows", zh: "Windows", detail: { en: "Windows 10 or 11", zh: "Windows 10 或 11" } },
@@ -47,8 +47,14 @@ const downloadIcon = '<svg viewBox="0 0 20 20" width="18" height="18" aria-hidde
 
 export function renderDownloads(catalog) {
   const presentation = releasePresentation(catalog);
-  const rows = catalog.artifacts.map((artifact) => {
-    const name = platformName(artifact);
+  const allTargets = desktopScopes["all-desktop"].map(([platform, arch]) => ({ platform, arch }));
+  const rows = allTargets.map((target) => {
+    const artifact = catalog.artifacts.find((candidate) => candidate.platform === target.platform && candidate.arch === target.arch);
+    const name = platformName(target);
+    if (!artifact) return `<li class="dl" data-download-platform="${escapeHtml(target.platform)}" data-download-arch="${escapeHtml(target.arch)}">
+      <div class="dl-name"><strong>${bi(name.en, name.zh)}</strong><small>${bi(name.detail.en, name.detail.zh)}</small></div>
+      <span class="dl-unavailable" role="status">${bi("Frozen while Windows is completed", "Windows 完成前暂缓")}</span>
+    </li>`;
     const available = isAvailable(catalog, artifact);
     return `<li class="dl" data-download-platform="${escapeHtml(artifact.platform)}" data-download-arch="${escapeHtml(artifact.arch)}">
       <div class="dl-name"><strong>${bi(name.en, name.zh)}</strong><small>${bi(name.detail.en, name.detail.zh)} · ${megabytes(artifact.size)}</small></div>

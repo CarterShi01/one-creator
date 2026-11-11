@@ -9,7 +9,7 @@ Design: [OC Windows Client 与 Field Lab 闭环设计](oc-windows-client-field-l
 - [x] Keep macOS unavailable; do not require Mac artifacts for Windows release.
 - [x] Reuse the shared protected native runtime and current Windows Client host.
 - [x] Keep Docker, Nginx, WSL and Agent runtimes out of local-center onboarding.
-- [ ] Add tests that prevent the website or release assembly from requiring Mac
+- [x] Add tests that prevent the website or release assembly from requiring Mac
   artifacts when the explicitly selected channel is Windows-only.
 
 Exit: the repository states one honest Windows-first contract and does not call

@@ -181,12 +181,13 @@ the **built** files and catalog, not `frontend/client/host/dist`, so preview exe
 actual static publication. Changed/missing files fail closed, never HTML or an
 authentication redirect. After replacing local artifacts, restart Vite.
 
-### Public catalog schema (v1)
+### Public catalog schema (v2)
 
 ```json
 {
-  "schemaVersion": 1,
+  "schemaVersion": 2,
   "product": "OC",
+  "scope": "windows-first | all-desktop",
   "version": "0.2.1",
   "channel": "dev-preview | release-candidate | stable",
   "label": "DEV PREVIEW | RELEASE CANDIDATE | CURRENT RELEASE",
@@ -205,8 +206,10 @@ authentication redirect. After replacing local artifacts, restart Vite.
 }
 ```
 
-There are always exactly three entries, ordered Windows x64, Mac arm64, Mac
-x64. An unavailable entry has `available: false`, `url: null`, and
+`windows-first` contains exactly Windows x64; the two Mac choices remain visible
+as frozen UI rows but are not artifact requirements. `all-desktop` contains
+Windows x64, Mac arm64 and Mac x64 in that order. An unavailable active entry
+has `available: false`, `url: null`, and
 `unavailableReason: "artifact-missing" | "artifact-invalid"`; expected metadata
 is retained and labeled as expected, not as a verified downloadable file.
 No local filesystem paths are disclosed. A `dev-preview` must contain only
@@ -248,18 +251,18 @@ npm run preview
 
 `OC_DOWNLOAD_ARTIFACT_DIR` defaults to `../../frontend/client/host/dist`, relative to `official/site/`.
 No new installer is invented and no existing binary's release identity changes.
-The output includes about 398 MB of native files. `dist/` is disposable/ignored.
+`dist/` is disposable/ignored and contains only the active release scope.
 
 ### Signed candidate assembly
 
-The manual `OC signed desktop release candidate` workflow builds and verifies the
-three production artifacts on their native architectures before the website sees
-them. `scripts/assemble-release-candidate.mjs` accepts only those exact regular,
+The Windows-first release job builds and verifies the Windows x64 production
+artifact before the website sees it. A later explicit `all-desktop` scope restores
+the two native Mac lanes. `scripts/assemble-release-candidate.mjs` accepts only the exact regular,
 nonsymlink files, requires their version to equal `frontend/client/host/package.json`, rejects
 missing or extra directory entries, and derives size and SHA-256 from unchanged
 bytes. It replaces the checked-in developer-preview descriptor only inside the
 ephemeral workflow checkout, emits `release-candidate` signing states, regenerates
-the exact Nginx routes, and requires all three downloads during the final build.
+the exact Nginx routes, and requires every artifact in the selected scope during the final build.
 
 The resulting artifact contains `dist/`, the derived descriptor, edge configs and
 test receipts. It is a candidate for staging review, not an automatic publication
@@ -294,7 +297,7 @@ the sealed descriptor. Host provisioning, secrets and the exact sequence are doc
 | `VITE_SOCIAL_IMAGE_URL` | Absolute share-card URL; set the reachable canonical or disaster-recovery host |
 | `VITE_BASE_PATH` | `/contextoctopus/` shared asset namespace, `/` isolated hosting, or `./` recovery |
 | `OC_DOWNLOAD_ARTIFACT_DIR` | Trusted local installer directory, server/build-only |
-| `OC_DOWNLOADS_REQUIRED` | `1`: fail publication unless all three files verify; otherwise explicit unavailable |
+| `OC_DOWNLOADS_REQUIRED` | `1`: fail publication unless every artifact in the selected scope verifies; otherwise explicit unavailable |
 
 `VITE_PRIMARY_URL`, `VITE_PRIMARY_LABEL`, and `VITE_CONSOLE_URL` are retired:
 configuration cannot redirect acquisition into an account funnel. There is no

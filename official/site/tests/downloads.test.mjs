@@ -71,7 +71,7 @@ test("source-only CI: missing and corrupt files fail closed and required publica
 
 test("real supplied artifacts: full HTTP bytes, digest, ranges and immutable headers", async (context) => {
   const publication = await loadPublication();
-  if (publication.files.size !== 3) {
+  if (publication.files.size !== release.artifacts.length) {
     context.skip("Native artifacts not present: unavailable/publication tests still ran");
     return;
   }
@@ -117,8 +117,9 @@ test("release descriptor and client expose the same pinned metadata", async () =
   assert.deepEqual(descriptor, release);
   const total = release.artifacts.reduce((sum, item) => sum + item.size, 0);
   assert(total > 0);
-  if (release.channel === "dev-preview" && release.version === "0.2.1") assert.equal(total, 390249121);
-  assert.deepEqual(release.artifacts.map(({ platform, arch }) => `${platform}:${arch}`), ["windows:x64", "macos:arm64", "macos:x64"]);
+  if (release.channel === "dev-preview" && release.version === "0.2.1") assert.equal(total, 123317233);
+  assert.equal(release.scope, "windows-first");
+  assert.deepEqual(release.artifacts.map(({ platform, arch }) => `${platform}:${arch}`), ["windows:x64"]);
 });
 
 test("release version is resolved in every HTML entry", async () => {
