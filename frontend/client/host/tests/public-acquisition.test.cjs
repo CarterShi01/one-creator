@@ -18,7 +18,7 @@ function fixture() {
   const artifact = { platform: "windows", arch: "x64", filename: "OC-1.0.0-win-x64.exe",
     size: bytes.length, sha256, contentType: "application/vnd.microsoft.portable-executable", signing: "authenticode" };
   fs.writeFileSync(path.join(root, artifact.filename), bytes);
-  const release = { schemaVersion: 1, product: "OC", version: "1.0.0", channel: "stable",
+  const release = { schemaVersion: 2, product: "OC", scope: "windows-first", version: "1.0.0", channel: "stable",
     label: "CURRENT RELEASE", releaseNotes: ["fixture"], artifacts: [artifact] };
   const receipt = { schema: "oc.public-acquisition/1", checked_at: "2026-11-07T12:00:00Z",
     origin: "https://contextoctopus.com", page_url: "https://contextoctopus.com/", target: "windows:x64",
@@ -35,11 +35,7 @@ function nativeEvidenceFixture() {
   const sourceSha = "a".repeat(40);
   const version = "1.2.3";
   const origin = "https://candidate.example.test/";
-  const lanes = [
-    ["windows:x64", "windows-x64", "windows-x64.json", "authenticode", "1"],
-    ["macos:x64", "macos-x64", "macos-x64.json", "developer-id-notarized", "2"],
-    ["macos:arm64", "macos-arm64", "macos-arm64.json", "developer-id-notarized", "3"],
-  ];
+  const lanes = [["windows:x64", "windows-x64", "windows-x64.json", "authenticode", "1"]];
   const artifacts = lanes.map(([target, slug, , signing, digestDigit]) => {
     const [platform, arch] = target.split(":");
     return { platform, arch, filename: `${slug}.bin`, size: 10, sha256: digestDigit.repeat(64),
@@ -47,7 +43,7 @@ function nativeEvidenceFixture() {
   });
   const descriptorPath = path.join(fixtureRoot, "release.json");
   fs.writeFileSync(descriptorPath, `${JSON.stringify({
-    schemaVersion: 1, product: "OC", version, channel: "release-candidate", label: "RELEASE CANDIDATE",
+    schemaVersion: 2, product: "OC", scope: "windows-first", version, channel: "release-candidate", label: "RELEASE CANDIDATE",
     releaseNotes: ["fixture"], artifacts,
   })}\n`);
   const descriptorSha256 = createHash("sha256").update(fs.readFileSync(descriptorPath)).digest("hex");
@@ -108,10 +104,10 @@ test("native workflow consumes the same sealed candidate instead of the checked-
   assert.match(workflow, /OC_PUBLIC_CANDIDATE_VERSION/);
 });
 
-test("interactive allocation accepts only three passed candidate-bound public-native lanes", (t) => {
+test("interactive allocation accepts the passed candidate-bound Windows-first lane", (t) => {
   const value = nativeEvidenceFixture();
   t.after(() => fs.rmSync(value.fixtureRoot, { recursive: true, force: true }));
-  assert.deepEqual(checkPublicNativeEvidence(value), { descriptor_sha256: value.descriptorSha256, lanes: 3 });
+  assert.deepEqual(checkPublicNativeEvidence(value), { descriptor_sha256: value.descriptorSha256, lanes: 1 });
 });
 
 test("interactive allocation rejects missing or candidate-split public-native evidence", (t) => {
@@ -123,10 +119,10 @@ test("interactive allocation rejects missing or candidate-split public-native ev
     fs.rmSync(split.fixtureRoot, { recursive: true, force: true });
     fs.rmSync(artifactSplit.fixtureRoot, { recursive: true, force: true });
   });
-  fs.rmSync(path.join(missing.root, `public-native-${missing.candidateRunId}-macos-arm64`), { recursive: true });
-  assert.throws(() => checkPublicNativeEvidence(missing), /exactly the three/);
-  const receipt = path.join(split.root, `public-native-${split.candidateRunId}-macos-x64`, "frontend", "client", "host", "test-results",
-    "public-native", "macos-x64.json");
+  fs.rmSync(path.join(missing.root, `public-native-${missing.candidateRunId}-windows-x64`), { recursive: true });
+  assert.throws(() => checkPublicNativeEvidence(missing), /active Windows-first lane/);
+  const receipt = path.join(split.root, `public-native-${split.candidateRunId}-windows-x64`, "frontend", "client", "host", "test-results",
+    "public-native", "windows-x64.json");
   const changed = JSON.parse(fs.readFileSync(receipt, "utf8"));
   changed.candidate.descriptor_sha256 = "e".repeat(64);
   fs.writeFileSync(receipt, JSON.stringify(changed));

@@ -39,18 +39,6 @@ jobs:
             artifact: frontend/client/host/dist/OC-*-win-x64.exe
             csc_link_secret: OC_WINDOWS_CSC_LINK
             csc_password_secret: OC_WINDOWS_CSC_KEY_PASSWORD
-          - runner: macos-15-intel
-            target: macos:x64
-            slug: macos-x64
-            artifact: frontend/client/host/dist/OC-*-mac-x64.zip
-            csc_link_secret: OC_MAC_CSC_LINK
-            csc_password_secret: OC_MAC_CSC_KEY_PASSWORD
-          - runner: macos-15
-            target: macos:arm64
-            slug: macos-arm64
-            artifact: frontend/client/host/dist/OC-*-mac-arm64.zip
-            csc_link_secret: OC_MAC_CSC_LINK
-            csc_password_secret: OC_MAC_CSC_KEY_PASSWORD
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 75
     steps:
@@ -160,6 +148,7 @@ jobs:
           OC_DESKTOP_CANDIDATE_ARTIFACT_DIR: ${{ github.workspace }}/candidate-artifacts
           OC_DESKTOP_CANDIDATE_RELEASE_NOTE: ${{ inputs.release_note }}
           OC_DESKTOP_CANDIDATE_PUBLIC_ORIGIN: ${{ inputs.public_origin }}
+          OC_DESKTOP_CANDIDATE_SCOPE: windows-first
         run: node official/site/scripts/assemble-release-candidate.mjs
       - name: Generate exact edge routes and validate source-only fallback
         run: |

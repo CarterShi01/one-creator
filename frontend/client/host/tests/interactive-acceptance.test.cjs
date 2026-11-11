@@ -26,7 +26,7 @@ function candidateFixture() {
   ].map(([platform, arch, filename, contentType, signing], index) => ({
     platform, arch, filename, size: artifactBytes[index].length, sha256: sha(artifactBytes[index]), contentType, signing,
   }));
-  const release = { schemaVersion: 1, product: "OC", version, channel: "release-candidate", label: "RELEASE CANDIDATE",
+  const release = { schemaVersion: 2, product: "OC", scope: "all-desktop", version, channel: "release-candidate", label: "RELEASE CANDIDATE",
     releaseNotes: ["Interactive fixture."], artifacts };
   const descriptorPath = path.join(root, "release.json");
   fs.writeFileSync(descriptorPath, `${JSON.stringify(release)}\n`);
@@ -160,13 +160,12 @@ test("interactive evidence rejects mutation, wrong candidate and incomplete huma
   await assert.rejects(() => finalizeInteractiveEvidence(incomplete.options), /keyboard_navigation_passed/);
 });
 
-test("interactive workflow targets three protected human-visible native labs", () => {
+test("interactive workflow targets the protected Windows-first human-visible lab", () => {
   const workflow = fs.readFileSync(path.join(__dirname, "..", "..", "..", "..", ".github", "workflows",
     "interactive-native-acceptance.yml"), "utf8");
   assert.match(workflow, /environment: oc-desktop-interactive/);
   assert.match(workflow, /\["self-hosted","oc-ui","windows-11","x64"\]/);
-  assert.match(workflow, /\["self-hosted","oc-ui","macos","x64"\]/);
-  assert.match(workflow, /\["self-hosted","oc-ui","macos","arm64"\]/);
+  assert.doesNotMatch(workflow, /\["self-hosted","oc-ui","macos"/);
   assert.match(workflow, /check-interactive-lab\.cjs/);
   assert.match(workflow, /interactive-acceptance-evidence\.cjs prepare/);
   assert.match(workflow, /interactive-acceptance-evidence\.cjs wait/);
