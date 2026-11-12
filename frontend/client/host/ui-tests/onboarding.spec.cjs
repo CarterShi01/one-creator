@@ -112,6 +112,10 @@ test("a joined client signs this device in through the server and enters the bun
     const loaded = await launch(info.outputPath("viewer"));
     app = loaded.app;
     const page = loaded.page;
+    // The official account page is an ordinary browser visit. Verify that
+    // first, before replacing the browser with the fake OC's device-login
+    // redirect follower below.
+    await passSignIn(app, page);
     // The system browser is replaced by a plain HTTP client. Follow the one
     // expected redirect explicitly: Electron's browser-process fetch does not
     // consistently follow a redirect from the fixture OC to the loopback
@@ -126,7 +130,6 @@ test("a joined client signs this device in through the server and enters the bun
         if (!finished.ok) throw new Error(`unexpected auth callback status: ${finished.status}`);
       };
     });
-    await passSignIn(app, page);
     // Step two shows exactly two choices and nothing to fill in.
     await expect(page.locator(".oc-connection__ripple")).toHaveCount(2);
     await expect(page.locator("#endpoint, #agent-prompt, #enter-workspace")).toHaveCount(0);
@@ -291,6 +294,10 @@ test("real Python viewer does not require WSL, Docker or Agent authorization", a
   delete env.ELECTRON_RUN_AS_NODE;
   const app = await electron.launch({ args: [path.resolve(__dirname, ".."), "--disable-gpu"], env });
   try {
+    await app.evaluate(({ shell }) => {
+      globalThis.openedExternal = [];
+      shell.openExternal = async (url) => { globalThis.openedExternal.push(url); };
+    });
     const page = await app.firstWindow();
     await expect(page.locator("#phase")).toHaveText("尚未开始");
     await passSignIn(app, page);
