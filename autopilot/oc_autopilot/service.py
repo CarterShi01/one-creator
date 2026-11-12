@@ -110,8 +110,12 @@ def install(paths: Paths) -> str:
     target = Path(os.environ.get("XDG_CONFIG_HOME") or _home() / ".config") / "systemd" / "user" / UNIT
     target.parent.mkdir(parents=True, exist_ok=True)
     target.write_text(systemd_unit(paths), encoding="utf-8")
+    # ``enable --now`` does not restart an already running unit. Always issue
+    # an explicit restart so an atomic ``current`` runtime upgrade takes effect
+    # immediately instead of leaving the old process alive until a reboot.
     for step in (["systemctl", "--user", "daemon-reload"],
-                 ["systemctl", "--user", "enable", "--now", UNIT]):
+                 ["systemctl", "--user", "enable", UNIT],
+                 ["systemctl", "--user", "restart", UNIT]):
         ok, detail = _run(step)
         if not ok:
             raise RuntimeError(f"{' '.join(step)} 失败：{detail}")

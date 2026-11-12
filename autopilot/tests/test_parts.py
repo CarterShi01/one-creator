@@ -16,7 +16,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from unittest.mock import patch
 
-from oc_autopilot import pairing
+from oc_autopilot import pairing, service
 from oc_autopilot.config import AGENT_KINDS, Config, Credentials, Paths, Schedule
 from oc_autopilot.engine.base import GONE, IDLE, SessionSpec
 from oc_autopilot.engine.omnigent import OmnigentEngine, RUNTIME_ENVIRONMENT
@@ -92,7 +92,7 @@ class ConfigTest(Temp):
         self.assertEqual(metadata["project"]["dynamic"], ["version"])
         self.assertEqual(metadata["tool"]["setuptools"]["dynamic"]["version"],
                          {"attr": "oc_autopilot.__version__"})
-        self.assertEqual(oc_autopilot.__version__, "0.1.5")
+        self.assertEqual(oc_autopilot.__version__, "0.1.6")
 
     def test_round_trip_private_files_and_validation(self):
         folder = self.root / "repo"
@@ -166,6 +166,28 @@ class ScheduleTest(Temp):
         self.assertEqual(runner.tick(), [])
         summary = {row["id"]: row for row in runner.summary()}
         self.assertEqual(summary["nightly"]["next_run_at"], "2026-11-11T02:00")
+
+
+class ServiceTest(Temp):
+    def test_systemd_install_restarts_an_already_running_runtime(self):
+        calls = []
+
+        def run(arguments):
+            calls.append(arguments)
+            return True, "Linger=yes"
+
+        environment = {"XDG_CONFIG_HOME": str(self.root / "xdg")}
+        with patch.dict(os.environ, environment, clear=False), \
+                patch("oc_autopilot.service.sys.platform", "linux"), \
+                patch("oc_autopilot.service.shutil.which", return_value="/bin/tool"), \
+                patch("oc_autopilot.service._run", side_effect=run):
+            result = service.install(self.paths)
+        self.assertIn("systemd", result)
+        self.assertEqual(calls[:3], [
+            ["systemctl", "--user", "daemon-reload"],
+            ["systemctl", "--user", "enable", service.UNIT],
+            ["systemctl", "--user", "restart", service.UNIT],
+        ])
 
 
 class PairingTest(Temp):

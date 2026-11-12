@@ -164,6 +164,10 @@ case "$(uname -m)" in
   aarch64|arm64) platform=linux-arm64; file='@@FILE_ARM64@@'; sha='@@SHA_ARM64@@'; size='@@SIZE_ARM64@@' ;;
   *) die "仅支持 Linux x86_64 和 arm64。" ;;
 esac
+service_was_running=0
+if command -v systemctl >/dev/null 2>&1 && systemctl --user is-active --quiet oc-autopilot.service; then
+  service_was_running=1
+fi
 base="${OC_AUTOPILOT_DOWNLOAD:-https://oc.enjoyapier.cloud/autopilot}"
 home="${OC_AUTOPILOT_INSTALL_DIR:-$HOME/.local/share/oc-autopilot}"
 bin="${OC_AUTOPILOT_BIN_DIR:-$HOME/.local/bin}"
@@ -265,6 +269,9 @@ printf 'OC 自动驾驶 @@VERSION@@ 已安装（%s）：%s\n' "$platform" "$bin/
 if [[ -n "$oc_url" || -n "$token" ]]; then
   [[ -n "$oc_url" && -n "$token" ]] || die "--oc 与 --token 必须一起提供"
   "$bin/oc-autopilot" connect "$oc_url" --token "$token" || die "机器注册失败；请获取新的单次安装码"
+elif [[ "$service_was_running" == 1 ]]; then
+  "$bin/oc-autopilot" service install >/dev/null || die "新版本已安装，但后台服务重启失败"
+  printf '原有 OC 自动驾驶后台服务已切换到 @@VERSION@@。\n'
 else
   printf '下一步：在中心 OC 的「自动驾驶」页面添加机器，再运行 oc-autopilot connect。\n'
 fi

@@ -117,6 +117,8 @@ class AutopilotReleaseTest(unittest.TestCase):
         installer = (self.publication / "install.sh").read_text()
         self.assertIn("python/bin/python3", installer)
         self.assertIn("pkeyutl -verify", installer)
+        self.assertIn("systemctl --user is-active --quiet oc-autopilot.service", installer)
+        self.assertIn('"$bin/oc-autopilot" service install', installer)
         self.assertNotIn("python3.12", installer)
         self.assertEqual(verify(self.publication, public_key_b64=self.public), value)
         with (self.publication / value["artifacts"]["linux-x86_64"]["file"]).open("ab") as stream:
