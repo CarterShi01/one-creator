@@ -59,6 +59,12 @@ OC 文档原本只分三类(代码 / `design/` 现状 / `adr/` 决策),但 `docs
 ### 评测体系
 - [`team-eval-system-research.md`](team-eval-system-research.md) — team 评估体系深度调研(自造件已被 ADR 0016 删;**§4–7 的成本/记忆版本化/10pp 阈值仍是未落地开放债**)。
 
+### 已退役的交付与测试路径
+
+- [`oc-desktop-acquisition-test-lab-2026-11-07.md`](oc-desktop-acquisition-test-lab-2026-11-07.md) — 2026-11-07 的原生客户端获取与真机测试实验室设计快照；不代表当前候选已发布或平台门禁已通过。
+- [`cockpit-one-command-release.md`](cockpit-one-command-release.md) — 已删除的 Cockpit/Gateway/Panel 一句话发布链历史 runbook；现行交付以 `docs/design/50-delivery/` 为准。
+- [`tunnel-gateway-deployment-runbook.md`](tunnel-gateway-deployment-runbook.md) — 已删除的北京 Gateway/Panel Tailnet 部署历史 runbook；不能作为当前私有 Instance 部署步骤。
+
 ### 对象模型 / 一级公民建模
 - [`palantir-ontology-and-oc-citizen-model.md`](palantir-ontology-and-oc-citizen-model.md) — Palantir Ontology/Foundry/AIP 两轮调研(架构 + 实现手法/类封装/命名)与 OC 一级公民的逐层对照;**结论:类比成立,缺 link type / interface / object set / 显式 dynamic 层**;附 8 条可借鉴(排序)、6 条明确不抄、3 处 OC 已领先。现行设计仍以 `design/citizen-object-model.md` 为准。
 - [`citizen-line-audit-2026-08.md`](citizen-line-audit-2026-08.md) — **实现审计(2026-08-19 快照)**:把 Citizen 这条线从源码走一遍（基类 → 字段系统 → 建类期契约 → 两个反射器 → 写入漏斗 → MCP 面），每条结论跑过复现。落 12 条发现：闭集 enum 在两份出厂产物里为空、一个 team 校验器在缺依赖时降级成「通过」却守着写路径、三个 approval policy 都不是闸、bus applier 绕过审计、`exposure="hidden"` 两处两义；以及 7 条代码与自述漂移（含 `design/2-citizens/citizens.md` 少算 `activity`/`architecture` 两个公民）。

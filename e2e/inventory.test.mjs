@@ -9,12 +9,12 @@ const root = fileURLToPath(new URL("../", import.meta.url));
 const load = (name) => JSON.parse(readFileSync(new URL(`${name}-manifest.json`, import.meta.url), "utf8"));
 const run = (...args) => execFileSync(process.execPath, args, { cwd: root, encoding: "utf8" });
 
-test("accounting retains two retired Journeys and six native Cases, not passes", () => {
+test("accounting retains eleven runnable and two retired Journeys without counting obligations as passes", () => {
   const result = validateInventory();
-  assert.equal(result.total_journeys, 12);
-  assert.equal(result.runnable_journeys, 10);
+  assert.equal(result.total_journeys, 13);
+  assert.equal(result.runnable_journeys, 11);
   assert.equal(result.retired_native_cases, 6);
-  assert.equal(result.total_cases, 52);
+  assert.equal(result.total_cases, 54);
   assert.equal(result.total_cases, result.runnable_cases + 6);
   assert.equal(result.passed_cases, null);
 });

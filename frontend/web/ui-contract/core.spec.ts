@@ -169,11 +169,11 @@ test("every product surface resolves to one same-origin handbook journey", () =>
     ["agent.connections", "02-connect-machine.html"],
     ["agent.providers", "10-agent-and-automation.html"],
     ["agent.knowledge", "11-information-and-knowledge.html"],
-    ["agent.autopilot", "09-automatic-work.html"],
-    ["agent.automation.schedules", "09-automatic-work.html"],
+    ["agent.autopilot", "02-connect-machine.html"],
+    ["agent.automation.schedules", "10-agent-and-automation.html"],
     ["projects.index", "04-project.html"],
     ["projects.overview", "04-project.html"],
-    ["projects.intent-extension", "04-project.html"],
+    ["projects.intent-extension", "03-direction.html"],
     ["projects.content", "11-information-and-knowledge.html"],
     ["team.roles", "12-team.html"],
     ["team.build", "12-team.html"],
@@ -185,10 +185,10 @@ test("every product surface resolves to one same-origin handbook journey", () =>
     ["work.dispatch", "09-automatic-work.html"],
     ["work.automation", "09-automatic-work.html"],
     ["system.connections", "14-owner-administration.html"],
-    ["system.integrations", "11-information-and-knowledge.html"],
+    ["system.integrations", "10-agent-and-automation.html"],
     ["system.health", "13-recovery.html"],
     ["system.infrastructure", "13-recovery.html"],
-    ["system.files", "03-direction.html"],
+    ["system.files", "11-information-and-knowledge.html"],
     ["system.architecture", "12-team.html"],
   ]);
   const route = canonicalizeRoute("/").snapshot;
@@ -198,7 +198,7 @@ test("every product surface resolves to one same-origin handbook journey", () =>
     expect(link.href, surface.id).toBe(`/handbook/${expected.get(surface.id)}`);
     expect(link.href, surface.id).not.toMatch(/github\.com|\.md$/);
   }
-  expect(handbookLink("agent.automation.schedules", canonicalizeRoute("/?v=agent&agent_view=automation").snapshot).href).toBe("/handbook/09-automatic-work.html");
+  expect(handbookLink("agent.automation.schedules", canonicalizeRoute("/?v=agent&agent_view=automation").snapshot).href).toBe("/handbook/10-agent-and-automation.html");
   expect(handbookLink("system.connections", canonicalizeRoute("/?v=onboarding&connection_view=members").snapshot).href).toBe("/handbook/14-owner-administration.html");
 });
 

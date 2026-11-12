@@ -55,35 +55,22 @@ Resident reported adapter 按自己的 TTL 给出 fresh/stale/unknown，
 core Doctor 默认写健康回执并发布/解决 Message 条件，即便 `--no-alert` 也不是严格只读。
 原生 doctor 不提供对整个供应商现场的深检；脚本 exit 0 也不是发行用户旅程验收。
 
-## 4. 客户端本机操作日志
+## 4. 客户端本机诊断
 
-桌面主进程默认将内容无关的 JSONL 记录写入客户端数据目录的 `logs/`，每次启动一个会话号；
-用户操作有独立操作号，HTTP 请求有 UUID 请求号。设备凭据仍只在主进程，请求日志不记录正文、
-请求头、用户输入、文件内容或错误消息/堆栈；路径只保留已知协议段，不保存查询参数或动态资源名。
-所有写入、读回和导出都经过同一字段白名单。浏览器和手机的同一平台接口默认不保存日志。
+当前桌面客户端没有持久化操作日志、请求号追踪或诊断包上传。连接界面只保留最近一次原生
+`status` / `doctor` 操作返回的结构化结果，并在错误提示或「诊断信息」折叠区允许用户主动复制。
+这些信息仍受原生 facade 的有界响应合同约束；它不读取业务正文，也不等于一份跨进程审计日志。
 
-日志按约 1 MB 分卷，追加前清理到总量不超过 20 MB；记录和导出只保留最近 7 天。
-设置里的关闭状态跨启动保留，清空不会重新开启。磁盘错误只报告本机存储不可用，不中断业务。
-帮助菜单始终提供「导出诊断日志」，仅在用户选择保存位置后生成一个 `.jsonl.gz` 文件，不自动上传。
-「设置 · 诊断」与 `Ctrl/⌘+Shift+L` 打开只读面板，可按操作号筛选最近 500 条；
-连接页和工作区都能打开，导出包含留存期内全部记录，不受面板条数限制。
+设备凭据留在 Electron 主进程。Renderer 只能通过 preload 暴露的窄 IPC 调用原生操作和受控 API
+代理，不能直接取得凭据。主进程对 action、输入和调用来源做校验；原生 facade 对状态、检查、启动、
+停止和连接分别返回明确结果。设置页的复制动作不会自动上传，也没有后台遥测可供服务端推断客户端健康。
 
-共享请求层生成 `X-Request-ID`，原生代理校验、透传并回传它；主进程记录完整代理调用的状态与耗时。
-Service Host 在认证与路由之前绑定请求号，向响应写回同一编号，并用 `oc.http.requests` 记录
-请求号、状态和耗时。缺少、重复或非法编号由服务端重新生成；上下文能跨协程/线程传递，
-`InvocationContext` 未显式指定编号时读取当前请求，退出请求后不残留。
-跨 `await` 的显式操作链使用 `ApiClient.forOperation()` 保留原操作号，不借用后来点击的上下文。
-
-代码锚点：`frontend/workspace/src/platform/diagnostics.ts:1`、
-`frontend/client/host/lib/diagnostics.cjs:1`、
-`frontend/client/host/lib/diagnostic-request.cjs:1`、
-`frontend/workspace/src/app/chrome/DiagnosticsPanel.tsx:1`、
-`oc_app/platform/http/diagnostics.py:1`。
-验证边界：`frontend/client/host/tests/diagnostics.test.cjs`、
-`frontend/client/host/ui-tests/diagnostics.spec.cjs`、
-`frontend/client/ui-contract/diagnostics.spec.ts`、
-`frontend/workspace/tests/app/diagnostics.test.mjs`、
-`oc_app/tests/test_http_diagnostics.py`；这些本地测试不代替签名发布和生产部署验收。
+代码锚点：`frontend/client/src/connection/ConnectionApplication.tsx:104`、
+`frontend/client/host/preload.cjs:28`、`frontend/client/host/main.cjs:79`、
+`desktop/runtime.py:938`。验证边界：`frontend/client/host/tests/runtime.test.cjs`、
+`frontend/client/host/ui-tests/onboarding.spec.cjs`、
+`frontend/client/ui-contract/first-run.spec.ts`、`desktop/runtime_tests/test_runtime.py`；
+这些本地测试不代替签名发布和生产部署验收。
 
 ## 5. 发布和验收观察
 

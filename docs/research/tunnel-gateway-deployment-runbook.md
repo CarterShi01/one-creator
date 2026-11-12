@@ -1,18 +1,17 @@
 ---
-doc: runbook
+doc: research
 title: "Cockpit Tailnet 网关部署"
-status: superseded
-summary: "北京 Gateway 与 Panel 使用各自的 Tailscale sidecar 身份，分别最小访问核心机 OC App MCP 与 Human HTTP 单一门面。"
-design_ref: runtime-topology
 last_reconciled: "2026-08-27"
 ---
 
 # Cockpit Tailnet 网关部署
 
+> ⚠️ 历史调研档：本文只保留已经退役的 Gateway/Panel Tailnet 部署流程，不是当前可执行 runbook。
+
 > **状态：已退役（2026-11-08）。** 北京 Gateway 与 Panel 及其部署文件（`cockpit/gateway`、`cockpit/panel`、
 > `cockpit/docker-compose.yml`、`cockpit/release-remote.sh`、`tools/release-cockpit.sh`）已删除，本文流程不再可执行，
 > 仅作历史记录保留。替代：面向人的访问由私有 Instance 的 OC App `/v1` 提供（经 Edge，见
-> `deployment/server/README.md` 与 [Personal 部署 Runbook](runbooks/contextoctopus-private-deployment.md)）；
+> `deployment/server/README.md` 与 [Personal 部署 Runbook](../runbooks/contextoctopus-private-deployment.md)）；
 > 官方身份服务为 `official/identity`（`127.0.0.1:18787`，由 `deployment/official/official-home.compose.yaml` 部署，
 > 官网 Nginx 片段在 `official/site/operations/`）。下列 tailnet ACL 若仍存在，应按第 1 节先导出后撤销
 > `tag:public-gw` 与 `tag:cockpit-panel`。
@@ -97,4 +96,4 @@ curl -sS -o /dev/null -w '%{http_code}\n' -X POST http://127.0.0.1:8790/mcp
 
 实现锚点：`cockpit/docker-compose.yml`、`cockpit/gateway/src/server.ts`、
 `cockpit/release-remote.sh`、`tools/release-cockpit.sh`。系统边界见
-[`docs/design/00-system/topology.md`](design/00-system/topology.md)。
+[`docs/design/00-system/topology.md`](../design/00-system/topology.md)。

@@ -194,7 +194,8 @@ try {
   await noOverflow(page);
   assert.equal(await page.evaluate(() => document.documentElement.lang), "en");
   assert.equal(await page.locator("h1").innerText(), "Everything you do with AI.\nClear to see. Yours to keep.");
-  assert.equal(await page.locator("[data-native-download]").count(), available ? 3 : 0);
+  assert.equal(await page.locator("[data-native-download]").count(),
+    catalog.artifacts.filter((artifact) => artifact.available).length);
   assert.equal(await page.locator("[data-download-grid] .dl").count(), 3);
   // The main action is on the first screen and leads to the visitor's own installer, or to the list.
   const hero = page.locator("[data-hero-download]");
@@ -311,7 +312,8 @@ try {
   await signedPage.goto(`${origin}#downloads`, { waitUntil: "networkidle" });
   assert.equal(new URL(signedPage.url()).hash, "#downloads");
   assert.equal(await signedPage.locator("[data-account-label]").innerText(), "My OC");
-  assert.equal(await signedPage.locator("[data-native-download]").count(), available ? 3 : 0);
+  assert.equal(await signedPage.locator("[data-native-download]").count(),
+    catalog.artifacts.filter((artifact) => artifact.available).length);
   await signedIn.close();
   report.push("signed in: the bare home goes to the account; a link into the page stays and keeps its downloads");
 
@@ -331,7 +333,8 @@ try {
   report.push("narrow 390px/320px: no horizontal overflow in either language; a phone is told to use a computer");
 
   const noJs = await openContext(origin, { javaScriptEnabled: false, viewport: { width: 1440, height: 1000 } });
-  assert.equal(await noJs.page.locator("[data-native-download]").count(), available ? 3 : 0);
+  assert.equal(await noJs.page.locator("[data-native-download]").count(),
+    catalog.artifacts.filter((artifact) => artifact.available).length);
   assert.equal(await noJs.page.evaluate(() => getComputedStyle(document.body).opacity), "1");
   assert.equal(await noJs.page.locator('h1 [lang="en"]').isVisible(), true);
   assert.equal(await noJs.page.locator('h1 [lang="zh"]').isVisible(), false);

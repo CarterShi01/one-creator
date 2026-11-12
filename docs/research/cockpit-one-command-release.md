@@ -1,12 +1,12 @@
 ---
-doc: runbook
+doc: research
 title: "oc-cockpit 一句话发布入口"
-status: superseded
-summary: "把核心机 + 北京机的日常发布压成一个受控命令:核心机 tools/release-cockpit.sh 同步 `one-creator/cockpit/` 到北京机并触发本地发布。"
 last_reconciled: "2026-09-12"
 ---
 
 # oc-cockpit 一句话发布入口
+
+> ⚠️ 历史调研档：本文只保留已经退役的 Cockpit/Gateway/Panel 发布流程，不是当前可执行 runbook。
 
 > **状态：已退役（2026-11-08）。** `tools/release-cockpit.sh`、`cockpit/release-remote.sh`、`cockpit/deploy-*.sh`
 > 以及被同步的 Panel/Gateway 源码已删除，北京机 `oc-cockpit` 工作区不再是发布目标，本文仅作历史记录保留。

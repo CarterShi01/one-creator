@@ -1,5 +1,7 @@
 # OC desktop acquisition and native test lab
 
+> ⚠️ 历史调研档：这是 2026-11-07 的测试实验室设计快照，不是当前发布状态或现行交付合同。
+
 Date: 2026-11-07
 
 Status: research and validation design; not a production native-release claim.
