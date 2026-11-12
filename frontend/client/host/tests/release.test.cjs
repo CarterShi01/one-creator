@@ -103,7 +103,8 @@ test("production Windows config supports an exact certificate-store identity wit
 test("Windows Field Lab upgrades are digest-bound, health-checked and automatically reversible", () => {
   const script = fs.readFileSync(path.join(__dirname, "..", "scripts", "windows-field-upgrade.ps1"), "utf8");
   for (const contract of [
-    "Get-FileHash", "Get-AuthenticodeSignature", "Installed OC Authenticode status", "--prepare-uninstall", "Invoke-RestMethod",
+    "SHA256]::Create", "Microsoft.PowerShell.Security.psd1", "Get-AuthenticodeSignature",
+    "Installed OC Authenticode status", "--prepare-uninstall", "Invoke-RestMethod",
     "oc.server-info/1", "Assert-Preserved", "PRAGMA quick_check", "database_durable_rows",
     "Install-Nsis $rollback", "rolled-back", "rollback-failed",
   ]) assert(script.includes(contract), `Windows Field Lab steward lost ${contract}.`);
@@ -111,6 +112,7 @@ test("Windows Field Lab upgrades are digest-bound, health-checked and automatica
   assert.match(script, /AllowUnsignedPrivateCandidate/);
   assert.match(script, /InjectPostInstallHealthFailure/);
   assert.doesNotMatch(script, /database_sha256/);
+  assert.doesNotMatch(script, /Get-FileHash/);
   assert.doesNotMatch(script, /Invoke-Expression|DownloadFile|Invoke-WebRequest/);
 });
 

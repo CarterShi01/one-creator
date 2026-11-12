@@ -18,6 +18,13 @@ param(
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 
+# Field agents can inherit a reduced or invalid PSModulePath. Load the system
+# Authenticode module explicitly and use .NET for hashing so the canary does
+# not depend on PowerShell command discovery before it reaches its fail-safe
+# mutation boundary.
+$securityModule = Join-Path $PSHOME 'Modules\Microsoft.PowerShell.Security\Microsoft.PowerShell.Security.psd1'
+Import-Module -Name $securityModule -ErrorAction Stop
+
 function Full-Path([string] $Value) {
   # Windows PowerShell 5.1 runs on .NET Framework and has no
   # Path.IsPathFullyQualified. Field Lab mutation is intentionally limited to
@@ -37,7 +44,12 @@ function Owned-File([string] $Value, [string] $Label) {
 
 function File-Digest([string] $Path) {
   if (-not (Test-Path -LiteralPath $Path -PathType Leaf)) { return $null }
-  return (Get-FileHash -LiteralPath $Path -Algorithm SHA256).Hash.ToLowerInvariant()
+  $stream = [IO.File]::OpenRead($Path)
+  try {
+    $sha = [Security.Cryptography.SHA256]::Create()
+    try { return ([BitConverter]::ToString($sha.ComputeHash($stream))).Replace('-', '').ToLowerInvariant() }
+    finally { $sha.Dispose() }
+  } finally { $stream.Dispose() }
 }
 
 # Durable business/identity rows must not disappear during an upgrade.  The
