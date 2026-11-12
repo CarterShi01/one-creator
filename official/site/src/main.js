@@ -99,7 +99,9 @@ async function refreshDownloads() {
   const grid = document.querySelector("[data-download-grid]");
   const status = document.querySelector("[data-download-status]");
   try {
-    const response = await fetch("/downloads/catalog.json", { credentials: "omit", cache: "no-store",
+    // During private preview this same-origin request needs the HttpOnly preview
+    // session. It is not an account credential and is never exposed to script.
+    const response = await fetch("/downloads/catalog.json", { credentials: "same-origin", cache: "no-store",
       headers: { accept: "application/json" } });
     if (!response.ok) throw new Error("Catalog unavailable");
     const catalog = await response.json();

@@ -1,9 +1,9 @@
 import assert from "node:assert/strict";
-import { mkdtemp, readFile, rm, symlink, writeFile } from "node:fs/promises";
+import { chmod, mkdtemp, readFile, rm, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import test from "node:test";
-import { artifactHandoffPath, expectedCatalog, publicOrigin, releaseDescriptorPath, targetArtifact, verifyCatalog } from "../scripts/test-public-acquisition.mjs";
+import { artifactHandoffPath, expectedCatalog, previewCookie, publicOrigin, releaseDescriptorPath, targetArtifact, verifyCatalog } from "../scripts/test-public-acquisition.mjs";
 
 const release = JSON.parse(await readFile(new URL("../downloads/release.json", import.meta.url), "utf8"));
 
@@ -41,6 +41,22 @@ test("native handoff is explicit, full-download-only and pinned to the artifact 
   assert.equal(artifactHandoffPath("", artifact, false), null);
   assert.throws(() => artifactHandoffPath(directory, artifact, false), /FULL=1/);
   assert.throws(() => artifactHandoffPath(directory, { ...artifact, filename: "../escape.exe" }, true));
+});
+
+test("private-preview acquisition imports only one secure unexpired operator cookie", async (t) => {
+  const root = await mkdtemp(join(tmpdir(), "oc-public-preview-cookie-"));
+  t.after(() => rm(root, { recursive: true, force: true }));
+  const jar = join(root, "preview.cookies");
+  const expires = Math.floor(Date.now() / 1000) + 3600;
+  await writeFile(jar, ["# Netscape HTTP Cookie File", "#HttpOnly_oc.enjoyapier.cloud\tFALSE\t/\tTRUE\t" +
+    `${expires}\toc_preview_access\tv1.fake-session-value`, ""].join("\n"));
+  await chmod(jar, 0o600);
+  const cookie = await previewCookie(jar, "https://oc.enjoyapier.cloud");
+  assert.deepEqual(cookie, { name: "oc_preview_access", value: "v1.fake-session-value",
+    url: "https://oc.enjoyapier.cloud/", expires, httpOnly: true, secure: true, sameSite: "Lax" });
+  await assert.rejects(() => previewCookie(jar, "https://attacker.test"), /does not belong/);
+  await writeFile(jar, "# Netscape HTTP Cookie File\n");
+  await assert.rejects(() => previewCookie(jar, "https://oc.enjoyapier.cloud"), /exactly one/);
 });
 
 test("staging acquisition can consume only an explicit bounded regular descriptor", async (t) => {

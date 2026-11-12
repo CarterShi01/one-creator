@@ -69,6 +69,41 @@ export function artifactHandoffPath(directory, artifact, fullDownload) {
   return destination;
 }
 
+export async function previewCookie(value, origin, now = Date.now()) {
+  if (!value) return null;
+  assert(isAbsolute(value) && resolve(value) === value,
+    "Preview cookie jar must be an absolute normalized path.");
+  const details = await lstat(value);
+  assert(details.isFile() && !details.isSymbolicLink() && details.nlink === 1 && details.size <= 16 * 1024,
+    "Preview cookie jar must be one bounded owned regular file.");
+  if (process.platform !== "win32") {
+    assert.equal(details.mode & 0o777, 0o600, "Preview cookie jar must have mode 0600.");
+  }
+  const rows = (await readFile(value, "utf8")).split(/\r?\n/).flatMap((line) => {
+    const httpOnly = line.startsWith("#HttpOnly_");
+    if (!line || (line.startsWith("#") && !httpOnly)) return [];
+    const fields = (httpOnly ? line.slice("#HttpOnly_".length) : line).split("\t");
+    return fields.length === 7 ? [{ fields, httpOnly }] : [];
+  });
+  const matches = rows.filter(({ fields }) => fields[5] === "oc_preview_access");
+  assert.equal(matches.length, 1, "Preview cookie jar must contain exactly one OC preview session.");
+  const { fields, httpOnly } = matches[0];
+  const [domain, , path, secure, expires, name, cookieValue] = fields;
+  const host = new URL(origin).hostname;
+  const cookieDomain = domain.replace(/^\./, "");
+  assert(host === cookieDomain || host.endsWith(`.${cookieDomain}`),
+    "Preview cookie does not belong to the acquisition origin.");
+  assert.equal(path, "/", "Preview cookie must be scoped to the website root.");
+  assert.equal(secure, "TRUE", "Preview cookie must be Secure.");
+  assert(httpOnly, "Preview cookie must be HttpOnly.");
+  assert(/^[1-9][0-9]{9,}$/.test(expires) && Number(expires) * 1000 > now,
+    "Preview cookie is expired or has an invalid expiry.");
+  assert(cookieValue && cookieValue.length <= 512 && !/\s/.test(cookieValue),
+    "Preview cookie value is invalid.");
+  return { name, value: cookieValue, url: origin + "/", expires: Number(expires),
+    httpOnly: true, secure: true, sameSite: "Lax" };
+}
+
 async function digest(path) {
   const hash = createHash("sha256");
   for await (const chunk of createReadStream(path)) hash.update(chunk);
@@ -90,6 +125,8 @@ async function run() {
   await mkdir(output, { recursive: true });
   const browser = await chromium.launch({ headless: process.env.OC_PUBLIC_ACQUISITION_HEADED !== "1" });
   const context = await browser.newContext({ acceptDownloads: true, viewport: { width: 1440, height: 1000 } });
+  const admission = await previewCookie(process.env.CONTEXTOCTOPUS_PREVIEW_COOKIE_JAR, origin);
+  if (admission) await context.addCookies([admission]);
   const page = await context.newPage();
   const expectedUrl = `/downloads/oc/${release.version}/${artifact.filename}`;
   let passed = false;

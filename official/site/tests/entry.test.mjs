@@ -100,6 +100,8 @@ test("downloads never depend on signing in; signing in only changes where a visi
   assert.match(account, /window\.location\.replace\("\/account"\)/);
   assert.match(account, /arrivedForThisPage/);
   assert.doesNotMatch(account, /data-native-download|data-hero-download|hidden\s*=/);
+  assert.match(main, /fetch\("\/downloads\/catalog\.json", \{ credentials: "same-origin"/);
+  assert.doesNotMatch(main, /fetch\("\/downloads\/catalog\.json", \{ credentials: "omit"/);
 });
 
 test("public and recovery edge configs serve only exact native OC and Autopilot files", async () => {
