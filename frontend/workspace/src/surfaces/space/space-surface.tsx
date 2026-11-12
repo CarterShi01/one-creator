@@ -11,6 +11,7 @@ import { F2ObjectWorkspace, F3IndexReader, F4HierarchyBrowser } from "@/floorpla
 import { EvidenceFooter, IdentityBand, SectionNavigation, ViewNavigation } from "@/ui";
 import { invalidateAfterReceipt, queryKeys, spaceApi, spaceQueries } from "@/query";
 import { ProjectWorkspace } from "./project-directory";
+import { ModuleActions } from "../actions";
 import "./space-surface.css";
 
 export interface M5SpaceSurfaceProps {
@@ -147,7 +148,8 @@ function ProjectIndex({ page, route, hasMore, loadingMore, onMore }: { readonly 
 function ProjectIdentity({ projects, project }: { readonly projects: readonly ProjectCard[]; readonly project: ProjectCard }) {
   const parent = project.parent ? projects.find((item) => item.slug === project.parent) : undefined;
   return <IdentityBand eyebrow={`Project · ${project.slug}`} title={project.title}
-    meta={<span>{parent ? `${parent.title} / ` : "根项目 · "}{project.types.length ? `类型 ${project.types.join(" + ")}` : "普通项目"}{project.tags.length ? ` · ${project.tags.map((tag) => `#${tag}`).join(" · ")}` : ""}</span>} />;
+    meta={<span>{parent ? `${parent.title} / ` : "根项目 · "}{project.types.length ? `类型 ${project.types.join(" + ")}` : "普通项目"}{project.tags.length ? ` · ${project.tags.map((tag) => `#${tag}`).join(" · ")}` : ""}</span>}
+    actions={<ModuleActions module="project" target={{ kind: "project", id: project.slug, title: project.title }} />} />;
 }
 
 function ProjectOverview({ page, project, route, onNavigate }: { readonly page: ResourcePage; readonly project: ProjectCard; readonly route: RouteSnapshot; readonly onNavigate: (href: string) => void }) {

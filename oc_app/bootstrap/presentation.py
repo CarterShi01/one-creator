@@ -12,7 +12,10 @@ RUNTIME_PRESENTATION = PresentationCatalog(
     locales={
         "zh-CN": Presentation(
             title="One Creator",
-            description="管理 One Creator 的项目、工作、团队与个人生产力数据。",
+            description=(
+                "管理 One Creator 的项目、工作、团队、消息与 Agent。用户说「用 OC 的 <模块>/<动作>」"
+                "（例如 project/organize）时，打开这个引用并按其中的流程办理。"
+            ),
             gateway=GatewayPresentation(
                 discover="浏览 One Creator 能力",
                 inspect="比较 One Creator 能力",
@@ -21,6 +24,10 @@ RUNTIME_PRESENTATION = PresentationCatalog(
                 invoke="执行 One Creator 变更",
             ),
             nodes={
+                "agent": NodePresentation(
+                    title="Agent",
+                    description="查看有哪些 Agent 连着 OC、各自会什么、在运行什么；不管理任务。",
+                ),
                 "project": NodePresentation(
                     title="项目",
                     description="管理项目树、生命周期、资源和工作区绑定；不管理任务。",
@@ -65,15 +72,15 @@ RUNTIME_PRESENTATION = PresentationCatalog(
                     title="审计",
                     description="维护不含业务内容的变更回执元数据。",
                 ),
-                "oc": NodePresentation(
-                    title="OC 命令",
-                    description="进入新建或绑定项目、规划任务、接入本机等完整流程。",
-                ),
             },
         ),
         "en": Presentation(
             title="One Creator",
-            description="Manage One Creator projects, work, teams, and personal productivity data.",
+            description=(
+                "Manage One Creator projects, work, teams, messages, and Agents. When the person "
+                "names an OC action as <module>/<action> (for example project/organize), open that "
+                "ref and follow its procedure."
+            ),
             gateway=GatewayPresentation(
                 discover="Browse One Creator capabilities",
                 inspect="Compare One Creator capabilities",
@@ -82,6 +89,10 @@ RUNTIME_PRESENTATION = PresentationCatalog(
                 invoke="Make a One Creator change",
             ),
             nodes={
+                "agent": NodePresentation(
+                    title="Agents",
+                    description="See which Agents are connected to OC, what each can do and what each runs; not Tasks.",
+                ),
                 "project": NodePresentation(
                     title="Projects",
                     description="Manage the Project tree, lifecycle, resources, and workspace bindings; not Tasks.",
@@ -125,10 +136,6 @@ RUNTIME_PRESENTATION = PresentationCatalog(
                 "audit": NodePresentation(
                     title="Audit",
                     description="Maintain metadata-only change receipts.",
-                ),
-                "oc": NodePresentation(
-                    title="OC commands",
-                    description="Enter complete project creation, task planning, and machine onboarding workflows.",
                 ),
             },
         ),

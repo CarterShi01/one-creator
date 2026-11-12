@@ -100,6 +100,12 @@ async function firstWindow(executable, work, { prepare = false } = {}) {
       const detail = await page.locator("#feedback").textContent();
       throw new Error(`Packaged ${identity.version} first-window failure: ${detail || error.message}`);
     }
+    // Builds with the three-step first run start with sign-in; older fixtures do not.
+    if (await page.locator("#official-sign-in").count()) {
+      await app.evaluate(({ shell }) => { shell.openExternal = async () => {}; });
+      await page.locator("#official-sign-in").click();
+      await page.locator("#sign-in-continue").click();
+    }
     await expect(page.locator("#create-submit")).toBeVisible();
     await expect(page.locator("#choose-join")).toBeVisible();
     const state = await page.evaluate(() => window.oc.invoke("status", {}));

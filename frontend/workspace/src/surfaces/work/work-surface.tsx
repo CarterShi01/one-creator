@@ -10,6 +10,7 @@ import {
   taskProjectLabel, unattendedMachines, workApi, workQueries,
 } from "@/query";
 import { useTaskBoard } from "./task-board";
+import { ModuleActions } from "../actions";
 import { TaskDagCanvas } from "./task-dag";
 import { LeasePanel } from "./lease-panel";
 import { DispatchSurface } from "./dispatch-surface";
@@ -93,7 +94,7 @@ function WorkIdentity({ route, view, projects, onNavigate, actions }: {
   const project = route.params.project ?? "";
   const title = { board: "工作", dag: "依赖图", dispatch: "任务派发", automation: "项目自动化" }[view];
   return <IdentityBand eyebrow="Work" title={title} meta={<span>{projectFilterLabel(project, projects)} · 任务可以属于一个项目，也可以不属于任何项目</span>}
-    actions={<div className="oc-work-identity-actions"><ProjectFilter route={route} view={view} projects={projects} onNavigate={onNavigate} />{actions}</div>} />;
+    actions={<div className="oc-work-identity-actions"><ProjectFilter route={route} view={view} projects={projects} onNavigate={onNavigate} />{actions}{view === "board" ? <ModuleActions module="work" /> : null}</div>} />;
 }
 
 function taskActionLabel(task: ProjectTask, status: "todo" | "running" | "blocked" | "done"): string {
@@ -171,6 +172,7 @@ function AffairDetail({ task, busy, onMutate, onOpenDag, onOpenProject }: {
   readonly onOpenProject: (project: string) => void;
 }) {
   return <aside className="oc-m5-task-detail oc-m5-affair-detail"><span>完整任务 · #{task.id}</span><h2>{task.title}</h2><p>{task.description || "这件任务还没有补充目标说明。"}</p>
+    <ModuleActions inline module="work" target={{ kind: "task", id: task.id, title: task.title }} />
     <button type="button" className="oc-m5-open-dag" onClick={onOpenDag}>进入依赖图 · {task.dag.size ?? 1} 个 Task →</button>
     <dl><div><dt>所属项目</dt><dd>{task.project ? <button type="button" className="oc-work-project-link" onClick={() => onOpenProject(task.project!)}>{task.project}</button> : "无项目"}</dd></div><div><dt>整件事状态</dt><dd>{statusLabel[task.status]}</dd></div><div><dt>执行拆解</dt><dd>{task.dag.size ?? 1} 个 Task</dd></div></dl>
     <section className="oc-m5-affair-actions"><header><span>整件事</span><strong>推进状态</strong></header><div>{(["todo", "running", "blocked", "done"] as const).map((status) => <button type="button" key={status} disabled={busy || task.status === status || status === "done" && task.execution.mode === "automatic"} title={status === "todo" && task.execution.mode === "automatic" && task.status === "blocked" ? "保留之前的领取记录，让 Agent 按当前 Task 内容重新领取" : status === "done" && task.execution.mode === "automatic" ? "自动任务由领取它的 Agent 提交执行发现并通过全部验收后完成" : undefined} onClick={() => onMutate({ action: "move", task_id: task.id, status, expected_revision: task.revision })}>{taskActionLabel(task, status)}</button>)}</div></section>
@@ -237,6 +239,7 @@ function TaskContextPanel({ taskId }: { readonly taskId: string }) {
 export function TaskDetail({ task, busy, onMutate, relation }: { readonly task: ProjectTask; readonly busy: boolean; readonly onMutate: (request: TaskMutationRequest) => void; readonly relation?: { readonly upstream: string[]; readonly downstream: string[]; readonly root: boolean } }) {
   const [dependency, setDependency] = useState("");
   return <aside className="oc-m5-task-detail"><span>执行 TASK #{task.id}{relation?.root ? " · 最终集成" : ""}</span><h2>{task.title}</h2><p>{task.description || "没有执行说明。"}</p>
+    <ModuleActions inline module="work" target={{ kind: "task", id: task.id, title: task.title }} />
     <dl><div><dt>所属项目</dt><dd>{taskProjectLabel(task.project)}</dd></div><div><dt>状态</dt><dd>{statusLabel[task.status]}</dd></div><div><dt>推进方式</dt><dd>{executionLabel(task)}</dd></div>{task.execution.mode === "automatic" ? <div><dt>执行材料</dt><dd>{task.execution.materials_committed ? "已发布，可派发" : "待补齐，不会派发"}</dd></div> : null}{task.assignee ? <div><dt>兼容执行身份</dt><dd>{task.assignee}</dd></div> : null}<div><dt>协作上下文</dt><dd>{task.context_ref ? "已建立" : "未建立"}</dd></div></dl>
     {relation ? <dl className="oc-m5-task-relation"><div><dt>直接上游</dt><dd>{relation.upstream.length ? relation.upstream.map((id) => `#${id}`).join("、") : "无"}</dd></div><div><dt>直接下游</dt><dd>{relation.downstream.length ? relation.downstream.map((id) => `#${id}`).join("、") : relation.root ? "最终汇点" : "无"}</dd></div></dl> : null}
     <div className="oc-m5-task-actions">{(["todo", "running", "blocked", "done"] as const).map((status) => <button type="button" key={status} disabled={busy || task.status === status || status === "done" && task.execution.mode === "automatic"} title={status === "todo" && task.execution.mode === "automatic" && task.status === "blocked" ? "保留之前的领取记录，让 Agent 按当前 Task 内容重新领取" : status === "done" && task.execution.mode === "automatic" ? "自动 Task 由领取它的 Agent 提交执行发现并通过全部验收后完成" : undefined} onClick={() => onMutate({ action: "move", task_id: task.id, status, expected_revision: task.revision })}>{taskActionLabel(task, status)}</button>)}<button type="button" disabled={busy} onClick={() => onMutate({ action: "archive", task_id: task.id })}>归档</button></div>

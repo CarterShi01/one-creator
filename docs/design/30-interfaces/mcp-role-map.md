@@ -22,12 +22,13 @@ owns: [mcp-role-map]
 
 | MCP | Endpoint | 执行边界 | Gateway tools | Prompts | Role / Skill / Tool |
 |---|---|---|---|---|---|
-| Runtime MCP | `:8932 /mcp` | `runtime` | `contexture_discover`, `contexture_inspect`, `contexture_open`, `contexture_invoke_read_only`, `contexture_invoke` | `do`, `next`, `ask`, `result`, `learn`, `adopt`, `oc`, `work`, `project`, `team`, `goto` | 76 / 63 / 289 |
+| Runtime MCP | `:8932 /mcp` | `runtime` | `contexture_discover`, `contexture_inspect`, `contexture_open`, `contexture_invoke_read_only`, `contexture_invoke` | `goto` | 76 / 67 / 288 |
 | Architecture MCP | `:8933 /architecture/mcp` | `disclosure-only` | `contexture_discover`, `contexture_inspect`, `contexture_open` | `brain`, `goto` | 18 / 1 / 5 |
 
 ## 2. Runtime MCP
 
 ```text
+├── `agent` — See which Agents are connected to OC, what each can do and what each runs; not Tasks.
 ├── `project` — Manage the Project tree, lifecycle, resources and workspace bindings; not Tasks.
 │   ├── `project/types` — Resolve mandatory Project Types to Team Roles before typed work.
 │   └── `project/resource` — Read and govern a Project's Resource tree and promotion queue.
@@ -102,18 +103,18 @@ owns: [mcp-role-map]
 │   │   ├── `resident/automations/definitions` — Read and report the automations Agents run on their own platforms.
 │   │   └── `resident/automations/runs` — Read and report the runs of automations Agents run themselves.
 │   └── `resident/connections` — Inspect external channels, data sources, and applications reachable through Resident providers.
-├── `audit` — Maintain metadata-only change receipts.
-└── `oc` — OC 的命令入口：新建/绑定项目、规划任务、接入本机等完整流程。
+└── `audit` — Maintain metadata-only change receipts.
 ```
 
 | Role ref | 功能 | 子 Role | Skills | Tools |
 |---|---|---:|---:|---:|
-| `project` | Manage the Project tree, lifecycle, resources and workspace bindings; not Tasks. | 2 | 0 | 11 |
+| `agent` | See which Agents are connected to OC, what each can do and what each runs; not Tasks. | 0 | 2 | 0 |
+| `project` | Manage the Project tree, lifecycle, resources and workspace bindings; not Tasks. | 2 | 5 | 10 |
 | `project/types` | Resolve mandatory Project Types to Team Roles before typed work. | 0 | 0 | 1 |
 | `project/resource` | Read and govern a Project's Resource tree and promotion queue. | 0 | 0 | 13 |
 | `project-intent` | Manage a Project's normative decisions, constraints, links and review states. | 0 | 0 | 13 |
 | `reconciliation` | 把 Agent 或人上传的会话内容经审阅更新到 OC。 | 0 | 0 | 8 |
-| `work` | Manage Tasks, status, dependencies, plans and leases; not Project direction or identity. | 4 | 0 | 18 |
+| `work` | Manage Tasks, status, dependencies, plans and leases; not Project direction or identity. | 4 | 4 | 18 |
 | `work/planning` | Inspect Team candidates, preview, and idempotently commit an allocated Task DAG. | 0 | 5 | 5 |
 | `work/task-execution` | Execute one ordinary Task from its managed inputs. | 1 | 0 | 3 |
 | `work/task-execution/task-result` | Publish reviewable Task findings and acceptance evidence. | 0 | 0 | 3 |
@@ -124,7 +125,7 @@ owns: [mcp-role-map]
 | `work/claim` | Claim, report on and submit one Task under an exclusive lease. | 0 | 0 | 8 |
 | `infrastructure` | Read Machine identity, platform, trust and recovery declarations. | 1 | 0 | 0 |
 | `infrastructure/machines` | Own stable Machine identity, platform, trust boundary, and recovery declarations. | 0 | 0 | 3 |
-| `team` | 谁来做：业务身份、它们会什么、够得到什么。 | 40 | 0 | 0 |
+| `team` | 谁来做：业务身份、它们会什么、够得到什么。 | 40 | 2 | 0 |
 | `team/area` | Area Project 的强制 Type Role：定义长期责任域的边界、标准、Resource 和审查方法。 | 0 | 1 | 0 |
 | `team/automation-operator` | 自动执行员:领取已通过 Project Policy 准入的 Task，在指定工作区内执行，需要判断或授权时经 ask-human 交还人工。 | 0 | 0 | 0 |
 | `team/architect` | 系统架构师：选型、接口契约、技术路线、架构评审。不写实现，不 merge。 | 0 | 7 | 2 |
@@ -174,7 +175,7 @@ owns: [mcp-role-map]
 | `team/ops/govern` | Promote, review, and decide Team changes. | 0 | 1 | 9 |
 | `team/ops/operate` | Operate providers, runs, and background routines. | 0 | 1 | 8 |
 | `information` | Ingest, enrich, triage and deliver connector events; not document storage. | 0 | 0 | 6 |
-| `message` | Read and disposition this principal's durable Inbox. | 0 | 0 | 5 |
+| `message` | Read and disposition this principal's durable Inbox. | 0 | 1 | 5 |
 | `account` | Manage accounts, admission, permissions and session revocation. | 0 | 0 | 10 |
 | `resident` | Manage unattended work and external service connections supplied by persistent Agent providers; not Code Agent Sessions, Machines, or Team tools. | 3 | 0 | 1 |
 | `resident/providers` | Inspect persistent Agent provider bindings, capability offers, and observed readiness. | 0 | 1 | 3 |
@@ -183,7 +184,6 @@ owns: [mcp-role-map]
 | `resident/automations/runs` | Read and report the runs of automations Agents run themselves. | 0 | 0 | 4 |
 | `resident/connections` | Inspect external channels, data sources, and applications reachable through Resident providers. | 0 | 1 | 3 |
 | `audit` | Maintain metadata-only change receipts. | 0 | 0 | 1 |
-| `oc` | OC 的命令入口：新建/绑定项目、规划任务、接入本机等完整流程。 | 0 | 10 | 0 |
 
 ## 3. Architecture MCP
 

@@ -9,6 +9,7 @@ import { EvidenceFooter, IdentityBand, PageTabs } from "@/ui";
 import { informationApi, informationQueries, invalidateAfterReceipt, messageApi, messageQueries, queryKeys, todayQueries } from "@/query";
 import "./today-surface.css";
 import { NotificationSetup } from "./notification-setup";
+import { ModuleActions } from "../actions";
 import { messageTaskLink } from "./message-task";
 import { providerObservationHref } from "../agent/provider-observation-surface";
 
@@ -145,7 +146,8 @@ function MessageViews({ route, onNavigate, showBrowserPushSetup }: { readonly ro
     evidence={<EvidenceFooter observedAt={overview.data.assembled_at} items={[{ label: "Truth", value: "Focus authority" }, { label: "Boundary", value: `${overview.data.focus.notdoing.length} explicit` }]} />} />;
   return <F1AttentionWorklist label="今日注意力" state={unhealthySources ? "partial" : "normal"} route={{ canonicalHref: todayHref(route, {}), detailParam: "msg", selectionActive: Boolean(route.params.msg), restorationKey: "today-title" }}
     identity={<IdentityBand eyebrow={view === "updates" ? "Today · Updates" : "Today · Attention"} title={view === "updates" ? "状态更新" : "待我处理"}
-      meta={<span>{view === "updates" ? "只读变化与事实摘要" : `本周 ${overview.data.focus.weekly.length} 个落点 · 明确不做 ${overview.data.focus.notdoing.length} 项`}</span>} />}
+      meta={<span>{view === "updates" ? "只读变化与事实摘要" : `本周 ${overview.data.focus.weekly.length} 个落点 · 明确不做 ${overview.data.focus.notdoing.length} 项`}</span>}
+      actions={<ModuleActions module="message" />} />}
     tertiaryNavigation={tabs}
     toolbar={<div className="oc-m6-today-toolbar"><label>类型<select value={kind} onChange={(event) => onNavigate(todayHref(route, { f: event.target.value }))}><option value="all">全部</option>{Object.entries(kindLabel).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
       {view === "attention" ? <label><input type="checkbox" checked={actionableOnly} onChange={(event) => onNavigate(todayHref(route, { act: event.target.checked ? "actionable" : "" }))} />仅可行动</label> : null}

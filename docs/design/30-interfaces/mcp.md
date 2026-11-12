@@ -37,10 +37,13 @@ Hand 常驻的工具面是五个网关操作：
 Resource 通过稳定 URI 读取，Prompt 由 Contexture MCP server 提供。能力正文 live 来自 OC App，不复制
 到每个 Hand 的安装目录。
 
-`/do`、`/next`、`/project`、`/adopt`、`/oc` 等用户命令是 Contexture Prompt 打开的
-同源 Skill，不是 shell command 文档。Prompt 可以在 Agent 内调用 OC Client 的本机协议；其中 `/adopt`
-负责“当前目录历史证据 → frozen object diff → 用户 review → 可恢复 apply/checkpoint”，`/project bind|sync`
-与它共用 Project Binding。Project Type 的行为由 `team/<type>` Role 承载，不为每种 Type 新增命令。没有 MCP Prompt 原生面的 Hand 只能从同一声明生成薄壳，不能维护第二份程序正文。
+Runtime 不提供集中的用户命令。流程属于拥有资源的模块（[ADR 0158](../../adr/0158-actions-belong-to-the-module-that-owns-the-resource.md)）：
+五个一级资源 `agent`、`project`、`team`、`work`、`message` 各自在 `oc_app/capabilities/<module>/actions.py`
+声明动作，正文在同目录的 `actions/<name>.md`。动作是该模块 Role 下的 Skill，`uses` 只绑定本模块的节点；
+客户端经 `GET /v1/actions` 取得按钮和要复制的那一句话，正文只在 Agent 打开动作时经 MCP 下发。
+原 `oc` 命令根（十条斜杠命令与同名 Prompt）和 Project 目录绑定已于 2026-11-12 删除。Project Type 的行为仍由
+`team/<type>` Role 承载。已有 Instance 升级时由 `graph_admin` 的 `core_nodes_retired` 检查触发一次核心迁移，
+把退役节点从托管图中移除。
 
 Architecture 固定只有 `contexture_discover`、`contexture_inspect`、`contexture_open` 三个 MCP 查询工具，以及 `brain`/`goto`
 Prompt。它没有 invoke 和 Resource；其中结构性的 Tool card 只表达 Provider/authority 事实，不带 schema 或

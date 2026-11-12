@@ -21,7 +21,8 @@ class VerificationTests(unittest.TestCase):
         # Hermes-owned Team runtime/profile checks left the Core acceptance
         # manifest; the remaining 15 cases cover OC Team facts and usage only.
         self.assertEqual(len([v for v in cases.values() if "TeamUsage" in v]), 15)
-        self.assertGreaterEqual(len([v for v in cases.values() if "SQL/storage" in v]), 50)
+        # Project directory binding and Adoption left with their three checks (ADR 0158).
+        self.assertGreaterEqual(len([v for v in cases.values() if "SQL/storage" in v]), 47)
         for name in runner.CONTENT_CHECKS:
             self.assertIn("OpenViking/content", cases[("-m", name)])
         for test in ("selftest_final_sql_review", "selftest_final_files_review", "selftest_files",

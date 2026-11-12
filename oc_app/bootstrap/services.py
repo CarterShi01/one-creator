@@ -21,7 +21,6 @@ from ..modules.project.application import (
     ProjectApplication, ProjectKnowledgeActor, ProjectKnowledgeApplication,
     ProjectWorkspaceActor, ProjectWorkspaceApplication,
 )
-from ..modules.project.application.binding import ProjectBindingApplication
 from ..modules.project.context_storage import ProjectContextStorage
 from ..modules.project.adapters.content_storage import ContentProjectContextStorage
 from ..modules.project.adapters.resource_search import ProjectResourceSearch
@@ -153,6 +152,8 @@ class ApplicationServices:
             from ..capabilities.team.external_mcp.catalog import declared_bindings
             external_tool_status_registry = ExternalToolStatusRegistry(declared_bindings())
         self.external_tools_api = ExternalToolsProjection(external_tool_status_registry)
+        from ..capabilities.action_catalog import ActionCatalog
+        self.actions_api = ActionCatalog()
         self.account_session_secret = (account_session_tokens.secret_from_environment()
                                        if account_session_secret is None else account_session_secret)
         self.account_session_ttl = (account_session_tokens.ttl_from_environment()
@@ -194,13 +195,6 @@ class ApplicationServices:
         self.project_intent_clock = project_intent_clock or self.clock
         self.project_repository = ObjectDbProjectRepository(factory=self.relational)
         self.project_binding_repository = ObjectDbProjectBindingRepository(factory=self.relational)
-        self.project_binding_api = ProjectBindingApplication(
-            self.project_repository, self.project_binding_repository,
-            actor_ref=lambda: self.caller().ref,
-            clock=self.clock,
-            authorize_project=self._authorize_project_access,
-            on_project_created=self._on_project_created,
-        )
         self.project_context_storage = ProjectContextStorage(
             authorize=self._project_context_actor,
             context_factory=context_factory,
@@ -216,7 +210,6 @@ class ApplicationServices:
             context_storage=self.project_context_storage,
             resource_search=self.project_resource_search,
             context_authorize=self._authorize_project_context,
-            binding=self.project_binding_api,
             access_authorize=self._authorize_project_access,
             authorize_create=self._authorize_project_create,
             visible_projects=self._visible_project_ids,

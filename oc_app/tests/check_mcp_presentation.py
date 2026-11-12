@@ -10,6 +10,7 @@ from contexture.server import compile_application
 from oc_app.bootstrap.presentation import RUNTIME_PRESENTATION
 
 ROOT_REFS = (
+    "agent",
     "project",
     "project-intent",
     "reconciliation",
@@ -21,9 +22,9 @@ ROOT_REFS = (
     "account",
     "resident",
     "audit",
-    "oc",
 )
 ROOT_TITLES_ZH = (
+    "Agent",
     "项目",
     "项目意图",
     "知识同步",
@@ -35,9 +36,9 @@ ROOT_TITLES_ZH = (
     "账户",
     "常驻能力",
     "审计",
-    "OC 命令",
 )
 ROOT_TITLES_EN = (
+    "Agents",
     "Projects",
     "Project intent",
     "Knowledge sync",
@@ -49,7 +50,6 @@ ROOT_TITLES_EN = (
     "Accounts",
     "Resident capabilities",
     "Audit",
-    "OC commands",
 )
 
 

@@ -15,8 +15,6 @@ from oc_app.tests.content_fixture import content_fixture
 from oc_app.capabilities.project import ProjectRole
 from oc_app.modules.project.adapters import ObjectDbProjectRepository
 from oc_app.modules.project.domain import Project
-from distribution.client.project_binding import ProjectBindingApplier, inspect_local_state
-from distribution.client.state import ClientLayout
 
 
 def seed_parent_project(path: Path) -> None:
@@ -51,9 +49,6 @@ async def check() -> None:
                                  channels=channels,
                                  resources=(ProjectIndexResource,))
         api = SystemAPI(compiled.disclosure)
-        root = Path(directory) / "work"
-        (root / ".git" / "info").mkdir(parents=True)
-        inspected = inspect_local_state(root)
         assert (await api.invoke_read_only("project/list-projects"))["count"] == 1
         created = await api.invoke("project/create-project", {
             "slug": "one-creator", "title": "One Creator", "parent": "product",
@@ -64,29 +59,6 @@ async def check() -> None:
         assert created["created"] and created["revision"] == 1
         assert created["type_roles"][0]["role_ref"] == "team/goal"
         assert (await api.invoke_read_only("project/list-projects"))["count"] == 2
-        try:
-            await api.invoke("project/issue-project-binding", {
-                "project_slug": "one-creator", "root_fingerprint": "not-inspected",
-                "machine_ref": "machine://workstation", "target_id": "codex",
-                "expected_state_digest": inspected["state_digest"],
-                "request_digest": "c" * 64,
-            })
-        except Exception as error:
-            assert "root_fingerprint" in error_chain(error)
-        else:
-            raise AssertionError("Project binding accepted an invalid directory identity")
-        binding = await api.invoke("project/issue-project-binding", {
-            "project_slug": "one-creator", "root_fingerprint": inspected["root_fingerprint"],
-            "machine_ref": "machine://workstation", "target_id": "codex",
-            "expected_state_digest": inspected["state_digest"], "request_digest": "c" * 64,
-        })
-        ticket = binding["ticket"]
-        manifest = channels.project_api.get_binding_manifest(ticket=ticket)["manifest"]
-        receipt = ProjectBindingApplier(
-            ClientLayout.resolve(Path(directory) / "client"),
-            machine_ref="machine://workstation", target_ids={"codex"},
-        ).apply(manifest, root=root)
-        channels.project_api.record_binding_receipt(ticket=ticket, receipt=receipt)
         assert (await api.read_for_a_host("project/list-projects"))["count"] == 2
         project = await api.invoke_read_only("project/get-project", {"slug": "one-creator"})
         assert project["parent"] == "product" and project["types"] == ["goal"]

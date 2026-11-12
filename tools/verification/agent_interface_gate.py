@@ -96,13 +96,6 @@ def commands(mode: str, report: Path) -> list[tuple[str, list[str], int]]:
         ("codex-mcp-lifecycle", [py, "distribution/tests/selftest_codex_mcp_lifecycle.py"], 180),
         ("windows-claude-wsl-bootstrap", [py, "distribution/tests/check_windows_claude_wsl_bootstrap.py"], 60),
         ("client-state-migration", [py, "distribution/tests/selftest_client_state_migration.py"], 180),
-        ("project-binding", [py, "distribution/tests/selftest_project_binding.py"], 180),
-        ("project-binding-writers", [py, "distribution/tests/check_project_binding_writers.py"], 60),
-        ("project-adoption-probe", [py, "distribution/tests/selftest_project_adoption_probe.py"], 180),
-        # The public Adoption surface is retired, but its zero-data recovery
-        # assets remain until the compatibility tables are physically removed.
-        ("project-adoption-contract", [py, "oc_app/tests/check_project_adoption_contract.py"], 180),
-        ("project-adoption-saga", [py, "oc_app/tests/check_project_adoption_saga.py"], 180),
         ("single-facade-bootstrap", [py, "distribution/tests/selftest_single_facade_bootstrap.py"], 300),
         ("module-dependencies", [py, "tools/verification/check_agent_interface_dependencies.py"], 180),
         ("vertical-ownership", [py, "tools/architecture/check_vertical_ownership.py"], 180),

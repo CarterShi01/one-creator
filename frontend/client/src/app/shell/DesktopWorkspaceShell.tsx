@@ -12,6 +12,7 @@ import { getPlatformBridge } from "@/platform/runtime";
 import { PRODUCT_NAME } from "@/platform/product-entry";
 import { BrandMark } from "@/ui/primitives";
 import { NavigationIcon } from "@/ui/enterprise";
+import { nativeHost } from "../../native";
 import "./desktop-workspace-shell.css";
 
 export function DesktopWorkspaceShell({ principal, onLogout, controller }: WorkspaceShellProps) {
@@ -44,19 +45,17 @@ export function DesktopWorkspaceShell({ principal, onLogout, controller }: Works
   }, []);
   const email = principal.principal?.identity?.email ?? "";
   const accountName = principal.principal?.identity?.display_name || email || (principal.bypass ? "本地预览" : "本机账户");
-  return <div className="oc-desktop-workspace" data-workspace-shell="desktop" data-sidebar-collapsed={collapsed} data-active-navigation-visible={activeNavigationVisible}>
+  return <div className="oc-desktop-workspace" data-workspace-shell="desktop" data-platform={nativeHost(window)?.platform} data-sidebar-collapsed={collapsed} data-active-navigation-visible={activeNavigationVisible}>
     <a className="oc-skip-link" href="#oc-next-workspace">跳到主要工作面</a>
     <aside className="oc-desktop-workspace__sidebar" data-desktop-sidebar aria-label="Workspace 导航与账户">
       <header className="oc-desktop-workspace__identity" title={PRODUCT_NAME}><BrandMark /><strong>{PRODUCT_NAME}</strong></header>
       <ApplicationNavigation active={active} currentSurfaceId={surface.surfaceId} branches={branches} collapsed={collapsed}
         version="" buildRevision="" presentation="desktop" onNavigate={navigateWorkspace} expandedDomain={expandedDomain} onExpandDomain={setExpandedDomain} />
-      <footer className="oc-desktop-workspace__footer" data-desktop-account>
+      <footer className="oc-desktop-workspace__footer">
         <div className="oc-desktop-workspace__utilities">
           {connectionSettings ? <button type="button" title="连接设置" onClick={() => { void getPlatformBridge().openConnection(); }}><NavigationIcon name="connection" /><span>连接设置</span></button> : null}
           <a href={handbook.href} title="帮助与文档" aria-label="帮助与文档"><NavigationIcon name="help" />{connectionSettings ? null : <span>帮助与文档</span>}</a>
         </div>
-        <AccountMenu email={email} displayName={accountName} placement="above" onManage={() => { void getPlatformBridge().openAccount(); }}
-          managementLabel="账户与设置" handbookHref={handbook.href} onLogout={onLogout} />
       </footer>
     </aside>
     <div className="oc-desktop-workspace__work">
@@ -73,6 +72,11 @@ export function DesktopWorkspaceShell({ principal, onLogout, controller }: Works
         <button type="button" className="oc-desktop-workspace__jump" data-desktop-command-trigger aria-haspopup="dialog" aria-expanded={paletteOpen} onClick={() => setPaletteOpen(true)}>
           前往<kbd>{/Mac|iPhone|iPad/.test(navigator.platform) ? "⌘ K" : "Ctrl K"}</kbd>
         </button>
+        {/* Once the person is in, their account lives at the top right. */}
+        <div className="oc-desktop-workspace__account" data-desktop-account>
+          <AccountMenu email={email} displayName={accountName} onManage={() => { void getPlatformBridge().openAccount(); }}
+            managementLabel="账户与设置" handbookHref={handbook.href} onLogout={onLogout} />
+        </div>
       </header>
       {!online ? <div className="oc-desktop-workspace__offline" role="status">当前离线；读取与写入不会被显示为成功。{connectionSettings ? <button type="button" onClick={() => { void getPlatformBridge().openConnection(); }}>检查连接</button> : null}</div> : null}
       <div id="oc-next-workspace" className="oc-desktop-workspace__canvas" data-desktop-canvas tabIndex={-1}>

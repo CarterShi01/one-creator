@@ -4,6 +4,7 @@ from contexture import Role, Tool
 
 from oc_app.capabilities.access import services
 
+from .actions import action_skills
 from .claim import ClaimRole
 from .execution import RootTaskExecutionRole, TaskExecutionRole
 from .planning_role import PlanningRole
@@ -242,6 +243,7 @@ class WorkRole(Role):
                 "descriptor; do not guess Root identity or bypass their Publications."
             ),
             children=[PlanningRole(), TaskExecutionRole(), RootTaskExecutionRole(), ClaimRole()],
+            skills=action_skills(),
             tools=[
                 ListTasks(), GetTask(), ReadyTasks(), TaskGraph(), CreateTask(), UpdateTask(),
                 MoveTask(), AddDependency(), RemoveDependency(), ArchiveTask(), AddComment(),

@@ -38,7 +38,6 @@ REPOSITORIES = (
     ("oc_app.modules.project.adapters", "ObjectDbKnowledgePromotionRepository", "get", ("missing",)),
     ("oc_app.modules.project.adapters", "ObjectDbProjectWorkspaceRepository", "workspaces", ()),
     ("oc_app.modules.project_intent.adapters", "ObjectDbProjectIntentRepository", "nodes", ("test",)),
-    ("oc_app.modules.project_adoption.adapters", "ObjectDbAdoptionRepository", "active", ("source", "owner")),
     ("oc_app.modules.audit.adapters", "ObjectDbReceiptRepository", "list", ("owner",)),
     ("oc_app.modules.work.adapters", "ObjectDbPlanReceiptRepository", "get_commit", ("test", "digest")),
     ("oc_app.modules.information.adapters", "ObjectDbInformationRepository", "counts", ()),
@@ -346,7 +345,7 @@ class TransactionTests(unittest.TestCase):
             self.assertEqual(catalog.location("oc.object-db").path, runtime.relational.path)
 
     def test_all_owner_repositories_borrow_without_open_commit_or_close(self):
-        self.assertEqual(len(REPOSITORIES), 10)
+        self.assertEqual(len(REPOSITORIES), 9)
         with self.factory.uow() as unit:
             connection = unit.connection
             with patch.object(self.factory, "connect", side_effect=AssertionError("participant opened connection")), \

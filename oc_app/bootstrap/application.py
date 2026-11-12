@@ -3,9 +3,8 @@
 from contexture import Contexture, Resource
 
 from ..capabilities.account import AccountRole
+from ..capabilities.agent import AgentRole
 from ..capabilities.audit import AuditRole
-from ..capabilities.commands import PROMPTS as COMMAND_PROMPTS
-from ..capabilities.commands import CommandsRole
 from ..capabilities.information import InformationRole
 from ..capabilities.infrastructure import InfrastructureRole
 from ..capabilities.message import MessageRole
@@ -36,12 +35,10 @@ class ResidentManifestResource(Resource):
                          description="Current sanitized Resident capability manifest.")
 
 
-# Commands are an ordinary root: a person still has the named Prompt door, and
-# an Agent may open the same procedure after telling the person (see
-# `CommandsRole`).
 app = Contexture(
     name="one-creator",
     roots=(
+        AgentRole,
         ProjectRole,
         ProjectIntentRole,
         ReconciliationRole,
@@ -53,10 +50,8 @@ app = Contexture(
         AccountRole,
         ResidentRole,
         AuditRole,
-        CommandsRole,
     ),
     channels=OcApplicationRuntime,
-    prompts=COMMAND_PROMPTS,
     resources=(ProjectIndexResource, ResidentManifestResource),
     presentation=RUNTIME_PRESENTATION,
 )

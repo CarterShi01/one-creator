@@ -18,8 +18,7 @@ BUSINESS_CHECKS = (
     "check_project_domain", "check_project_repository", "check_project_resources",
     "check_project_use_case", "check_project_workspace", "check_project_intent_domain",
     "check_project_intent_repository", "check_project_intent_use_cases",
-    "check_project_knowledge_promotion", "check_project_adoption_contract",
-    "check_project_adoption_saga", "check_message", "check_message_http",
+    "check_project_knowledge_promotion", "check_message", "check_message_http",
     "check_message_command_http", "check_message_mcp",
     "check_message_migration",
     "check_message_notebook_retirement",
@@ -36,8 +35,6 @@ def main():
     cases = [(str(p.relative_to(REPO)), [str(p)])
              for p in sorted((REPO / "storage/storage-ops").glob("selftest_*.py"))]
     cases.extend((name, ["-m", "oc_app.tests." + name]) for name in BUSINESS_CHECKS)
-    cases.append(("distribution.tests.selftest_project_binding",
-                  ["-m", "distribution.tests.selftest_project_binding"]))
     failed = []
     with tempfile.TemporaryDirectory(prefix="oc-p2a-batch-", dir="/tmp") as temporary:
         # No ambient OC paths, ledger overrides, auth secrets or runtime tokens.

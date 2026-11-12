@@ -5,6 +5,7 @@ from contexture import Role, Tool
 from oc_app.capabilities.access import services
 from oc_app.modules.project.api import ProjectAPI, ProjectWorkspaceAPI
 
+from .actions import action_skills
 from .knowledge_role import ProjectResourceRole
 from .type_role import ProjectTypesRole
 
@@ -82,26 +83,6 @@ class TransitionProject(Tool):
         )
 
 
-class IssueProjectBinding(Tool):
-    def __init__(self) -> None:
-        super().__init__(name="issue-project-binding", description=(
-            "Bind an existing Project to a directory; follow `oc/project bind`. Identity fields "
-            "come verbatim from `oc project inspect`; request_digest is the sha256 of the "
-            "canonical JSON of the BIND preview the user confirmed. Returns a 10-minute "
-            "ticket for `oc project apply`; never print the ticket."
-        ))
-
-    async def invoke(self, project_slug: str, root_fingerprint: str, machine_ref: str,
-                     target_id: str, expected_state_digest: str, request_digest: str,
-                     workflow_ref: str | None = None) -> dict:
-        return _api(self).issue_binding(
-            project_slug=project_slug, root_fingerprint=root_fingerprint,
-            machine_ref=machine_ref, target_id=target_id,
-            expected_state_digest=expected_state_digest, request_digest=request_digest,
-            workflow_ref=workflow_ref,
-        )
-
-
 class ListProjectWorkspaces(Tool):
     def __init__(self) -> None:
         super().__init__(
@@ -163,16 +144,14 @@ class ProjectRole(Role):
                                        "is unresolved. Read first; updates require the revision read. Enter the "
                                        "`resource` child Role to read or write durable "
                                        "pages, inspect storage routing, or process promotion review and "
-                                       "receipts. To create a Project or bind a directory to one, open the "
-                                       "`oc/project` command and follow it: it runs `oc project inspect`, "
-                                       "takes one confirmation, issues the ticket, and finishes with "
-                                       "`oc project apply`. Never guess directory identity fields. "
+                                       "receipts. Create a Project only after the person confirms its slug, "
+                                       "title and parent. "
                                        "New candidates originate in a Root Task Publication."),
                          children=[ProjectTypesRole(), ProjectResourceRole()],
+                         skills=action_skills(),
                          tools=[ListProjects(), GetProject(), CreateProject(), UpdateProject(),
                                 TransitionProject("pause-project", "paused", "Pause an active Project."),
                                 TransitionProject("resume-project", "active", "Resume a paused Project."),
                                 TransitionProject("archive-project", "archived", "Archive an active or paused Project."),
-                                IssueProjectBinding(),
                                 ListProjectWorkspaces(), SelectProjectWorkspace(),
                                 RevokeProjectWorkspace()])

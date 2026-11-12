@@ -119,10 +119,8 @@ Agent 种类统一声明于 `hands/adapters/agents.json`（`oc.agent-adapters/2`
 未发布前的本机验证可将标准 bundle 安装到独立 lib 根及独立安装账本，在 MCP 启动进程
 设置 `OC_CLIENT_LIB_ROOT` 指向该根；不要修改共享安装文件，也不要对该验证根运行远端 sync。
 
-新建 Project 只能在 Agent 中完成，并且必须同时确认一个目录；默认是 Agent 当前目录，也可改选同机路径。
-Agent 取得 binding ticket 后调用 `oc project apply`，Client 会连续完成锚写入、receipt 回传和 Workspace
-登记，首次有效绑定自动成为该 Project 的默认 Workspace。Project 可以继续绑定多个 Workspace，供手动 Session 选择；`/project bind <slug>` 保留给既有 Project 的迁移、恢复与新增运行位置；
-`oc workspace observe` 只用于显式刷新新鲜度，不是新建主流程中的人工步骤。无匹配 receipt 的目录仍只会登记为 `observed`。
+Project 的目录绑定（binding ticket、`oc project apply`、`/project bind`）已于 2026-11-12 删除；`oc workspace observe`
+仍可登记一个目录为 `observed` Workspace。
 仅有 Pi、或暂时没有 Claude Code/Codex 的机器也能完成 Client bootstrap；不会伪造 Pi 的 MCP adapter。
 直接运行 `pi` / `codex` / `claude` 是正常用法：Agent 经 MCP 领取并提交 Task，OC 不扫描、不接管它的会话。
 

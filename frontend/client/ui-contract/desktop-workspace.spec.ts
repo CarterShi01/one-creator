@@ -335,7 +335,7 @@ test("palette keyboard, focus containment and persisted collapse do not change b
   await expect(page.getByRole("navigation", { name: "业务导航" }).getByRole("link", { name: "知识同步" })).toBeVisible();
 });
 
-test("bottom account opens upward with official native management, safe connection and scoped logout", async ({ page }) => {
+test("top-right account opens downward with official native management, safe connection and scoped logout", async ({ page }) => {
   let logout = 0;
   await page.route("**/v1/auth/logout", (route) => { logout += 1; return route.fulfill({ json: { ok: true } }); });
   await page.setViewportSize({ width: 900, height: 664 });
@@ -347,8 +347,13 @@ test("bottom account opens upward with official native management, safe connecti
   await expect(popover.getByRole("button", { name: "账户与设置" })).toBeVisible();
   // Without a native host there is no connection screen, so no inert control is offered.
   await expect(page.getByRole("button", { name: "连接设置", exact: true })).toHaveCount(0);
+  // The account sits in the header's top-right corner, outside the sidebar, and opens downward.
+  await expect(page.locator("[data-desktop-header] [data-desktop-account]")).toHaveCount(1);
+  await expect(page.locator("[data-desktop-sidebar] .oc-account-menu")).toHaveCount(0);
   const boxes = await Promise.all([trigger.boundingBox(), popover.boundingBox()]);
-  expect(boxes[1]!.y + boxes[1]!.height).toBeLessThan(boxes[0]!.y);
+  expect(boxes[0]!.y).toBeLessThan(40);
+  expect(boxes[0]!.x + boxes[0]!.width).toBeGreaterThan(900 - 24);
+  expect(boxes[1]!.y).toBeGreaterThanOrEqual(boxes[0]!.y + boxes[0]!.height);
   await expect(popover).toBeInViewport();
   await screenshot(page, "900-account-menu");
   await page.keyboard.press("Escape");

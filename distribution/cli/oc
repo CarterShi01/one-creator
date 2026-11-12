@@ -1078,22 +1078,6 @@ PY
     python3 -m distribution.client.enrollment --cli "$0" "${arguments[@]}"
 }
 
-cmd_project() {
-  local root="${OC_CLIENT_LIB_ROOT:-$HOME/.oc/client/lib}"
-  [ -d "$root/distribution/client" ] || { echo "✗ OC Client substrate 缺失；在 Agent 内运行 /oc repair" >&2; return 1; }
-  export OC_APP_BASE_URL="$(_oc_app_base)"
-  PYTHONPATH="$root${PYTHONPATH:+:$PYTHONPATH}" \
-    python3 -m distribution.client.project_binding "$@"
-}
-
-cmd_evidence() {
-  local root="${OC_CLIENT_LIB_ROOT:-$HOME/.oc/client/lib}"
-  [ "${1:-}" = adoption ] || { echo "用法:oc evidence adoption [scan|commit] ..." >&2; return 64; }
-  shift
-  PYTHONPATH="$root${PYTHONPATH:+:$PYTHONPATH}" \
-    python3 -m distribution.client.project_adoption_probe.probe "$@"
-}
-
 _client_credential() { # workload name; environment remains an explicit override
   if [ -n "${OC_TOKEN:-}" ]; then printf '%s\n' "$OC_TOKEN"; return 0; fi
   local credentials="$HOME/.oc/client/credentials" selected=""
@@ -1489,8 +1473,6 @@ case "${1:-}" in
   bootstrap) shift; cmd_bootstrap "$@" ;;
   enroll) shift; cmd_enroll "$@" ;;
   join) shift; cmd_join "$@" ;;
-  project) shift; cmd_project "$@" ;;
-  evidence) shift; cmd_evidence "$@" ;;
   leave|uninstall) shift; cmd_leave "$@" ;;
   sync)   shift; cmd_sync "$@" ;;
   doctor) shift; cmd_doctor "$@" ;;

@@ -17,12 +17,11 @@ async def check() -> None:
     expected = {
         "audit", "infrastructure",
         "project", "project-intent", "reconciliation", "team", "work",
-        "account", "resident", "information", "message", "oc",
+        "account", "resident", "information", "message", "agent",
     }
     expected_tools = {
         "project/list-projects", "project/get-project", "project/create-project", "project/update-project", "project/types/resolve", "project/pause-project",
         "project/resume-project", "project/archive-project",
-        "project/issue-project-binding",
         "project/list-project-workspaces", "project/select-project-workspace",
         "project/revoke-project-workspace",
         "project/resource/document-policy", "project/resource/resolve-document",
@@ -93,9 +92,8 @@ async def check() -> None:
     }
     assert {factory().name for factory in app.roots} == expected
     assert len(app.roots) == len(expected)
-    # Commands are Agent-reachable; the person keeps the named Prompt door.
     assert not app.prompt_roots
-    assert all(factory().model_may_open for factory in app.prompts)
+    assert not app.prompts
     with tempfile.TemporaryDirectory(prefix="oc-app-root-") as directory:
         previous = os.environ.get("OC_STORAGE_ROOT")
         previous_authorization = os.environ.get("OC_AUTHORIZATION_ENFORCED")
@@ -113,10 +111,14 @@ async def check() -> None:
             api = SystemAPI(compiled.disclosure)
             assert (await api.invoke_read_only("project/list-projects"))["count"] == 0
             discovered = await api.discover()
-            assert "oc" in {card["ref"] for card in discovered["roles"]}
-            project_command = json.dumps(await api.open("oc/project"), ensure_ascii=False)
-            assert "我将按 OC 的 `/project` 命令流程办理这件事" in project_command
-            assert "oc project inspect" in project_command
+            assert "oc" not in {card["ref"] for card in discovered["roles"]}
+            opened = await api.open("project")
+            assert "oc project" not in json.dumps(opened, ensure_ascii=False)
+            organize = await api.open_for_person("project/organize")
+            assert "project/organize" in organize["instructions"]
+            assert {item["ref"] for item in organize["uses"]} >= {
+                "project/resource/list", "project/resource/write",
+            }
             candidates = await api.inspect(["team/architect", "team/cto"])
             assert [item["node"]["ref"] for item in candidates["items"]] == [
                 "team/architect", "team/cto",
@@ -126,12 +128,6 @@ async def check() -> None:
             assert '"instructions":' not in rendered_candidates
             assert "input_schema" not in rendered_candidates
             assert "read_only" not in rendered_candidates
-            do_skill = await api.open_for_person("oc/do")
-            assert {item["ref"] for item in do_skill["uses"]} == {
-                "work/planning/plan-work", "work/planning/context",
-                "work/planning/validate-plan", "work/planning/commit-plan",
-                "work/task-graph",
-            }
         finally:
             if previous is None:
                 os.environ.pop("OC_STORAGE_ROOT", None)
@@ -142,7 +138,7 @@ async def check() -> None:
             else:
                 os.environ["OC_AUTHORIZATION_ENFORCED"] = previous_authorization
     roles = {node.name for node in compiled.index.roots if getattr(node, "kind", None) == "role"}
-    assert roles == expected | {"oc"}, roles
+    assert roles == expected, roles
     actual_tools = {ref for ref, node in compiled.index.walk() if getattr(node, "kind", None) == "tool"}
     non_team_tools = {ref for ref in actual_tools if not ref.startswith("team/")}
     assert non_team_tools == expected_tools, {

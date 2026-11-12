@@ -193,7 +193,7 @@ try {
   const { context, page, errors } = await openContext(origin, { viewport: { width: 1440, height: 1000 }, locale: "en-US", userAgent: windowsChrome });
   await noOverflow(page);
   assert.equal(await page.evaluate(() => document.documentElement.lang), "en");
-  assert.equal(await page.locator("h1").innerText(), "One shared context\nfor all your agents.");
+  assert.equal(await page.locator("h1").innerText(), "Everything you do with AI.\nClear to see. Yours to keep.");
   assert.equal(await page.locator("[data-native-download]").count(), available ? 3 : 0);
   assert.equal(await page.locator("[data-download-grid] .dl").count(), 3);
   // The main action is on the first screen and leads to the visitor's own installer, or to the list.
@@ -225,9 +225,9 @@ try {
   assert.equal(await page.locator('h1 [lang="zh"]').isVisible(), false);
   await page.locator("[data-lang-toggle]").click();
   assert.equal(await page.evaluate(() => document.documentElement.lang), "zh-CN");
-  assert.equal(await page.locator("h1").innerText(), "所有 Agent，\n共用一份上下文。");
+  assert.equal(await page.locator("h1").innerText(), "你和 AI 一起做的事，\n看得清，留得住。");
   assert.equal(await page.locator('h1 [lang="en"]').isVisible(), false);
-  assert.match(await page.title(), /共用一份上下文/);
+  assert.match(await page.title(), /看得清，留得住/);
   await page.reload({ waitUntil: "networkidle" });
   assert.equal(await page.evaluate(() => document.documentElement.lang), "zh-CN");
   await noOverflow(page);

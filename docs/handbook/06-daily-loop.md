@@ -49,7 +49,7 @@ iPhone/iPad 需要 iOS/iPadOS 16.4 或更高版本。先在 Safari 打开 Cockpi
 
 高级用户可以在已绑定 Project 的目录询问“现在需要我处理什么”。Agent 应等价于“今天”的人类待办视图：先显示 blocked，再显示 manual + ready，然后只上浮真正需要人的 automatic Session 和 Team draft。
 
-命令式入口 `/next` 是可选快捷方式，不是使用 OC 的必修词汇。
+工作页的「等我处理的」按钮会复制这句话给你，直接用自己的话问也一样。
 
 ## 一屏信息预算
 

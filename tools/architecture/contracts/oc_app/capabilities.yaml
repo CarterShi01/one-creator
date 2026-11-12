@@ -3,7 +3,7 @@ as_of: 2026-11-06
 compiled_baseline:
   git_sha: 627ea899+hermes-core-exit
   command: uv run contexture inspect --all --json
-  expected_tool_count: 289
+  expected_tool_count: 288
 derivation:
   id: "tool://<current_ref>"
   current_ref/route: "each tools[].ref; host routes are enumerated separately"
@@ -100,7 +100,6 @@ tools:
   - {ref: project/archive-project, read_only: false}
   - {ref: project/create-project, read_only: false}
   - {ref: project/get-project, read_only: true}
-  - {ref: project/issue-project-binding, read_only: false}
   - {ref: project/list-project-workspaces, read_only: true}
   - {ref: project/list-projects, read_only: true}
   - {ref: project/pause-project, read_only: false}

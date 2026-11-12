@@ -39,10 +39,21 @@ run app:build` (`frontend/client/host/scripts/build-app.cjs`) builds this packag
   become primary / connect an existing OC, first Owner setup, device sign-in
   (`frontend/client/host/lib/device-auth.cjs`, loopback + PKCE against `/v1/auth/client/*`),
   start/stop the local server, Agent instructions and uninstall preparation.
-  Sign-in and sign-out navigate here.
+  Sign-in and sign-out navigate here. On first run it is a three-step guide:
+  (1) 登录 opens the official `/account` in the system browser, so the later
+  confirmations reuse that browser session; (2) two circles, 本地启动 or 远程连接,
+  after which first Owner confirmation and device sign-in open one after the
+  other without further clicks; (3) one sentence for any Agent, with 稍后再连 as
+  the way out. When the first Agent appears in `/v1/account/hands` the client
+  opens the Workspace on Agent › 连接. The page cannot observe the official
+  sign-in of step 1 (the host never talks to the official site), so that step
+  is acknowledged by the person; `localStorage` only remembers that the guide
+  was finished. `ui-contract/first-run.spec.ts` pins the flow against a
+  scripted `window.oc`.
 - Everything else is `WorkspaceApplication` wrapped in `DesktopWorkspaceShell`
-  (`src/App.tsx`). Account management opens the official website `/account` in the
-  system browser via `window.oc`.
+  (`src/App.tsx`). The account menu sits at the top right of the header.
+  Account management opens the official website `/account` in the system
+  browser via `window.oc`.
 - The layout is fixed to Desktop at startup (`initializeWorkspacePresentation("desktop")`);
   the client never registers a PWA service worker.
 

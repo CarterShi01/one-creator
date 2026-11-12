@@ -1,5 +1,6 @@
 from contexture import Role
 
+from .actions import action_skills
 from .tools import (
     AcknowledgeMessage, GetMessage, ListMessages, MarkMessageRead, SnoozeMessage,
 )
@@ -21,6 +22,7 @@ class MessageRole(Role):
                 ListMessages(), GetMessage(), MarkMessageRead(), SnoozeMessage(),
                 AcknowledgeMessage(),
             ],
+            skills=action_skills(),
         )
 
 

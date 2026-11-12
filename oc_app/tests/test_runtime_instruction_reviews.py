@@ -56,10 +56,26 @@ NEW_FIXTURE_IDS = {
     "team/architect/threat-modeling": "review-fixture-added-threat-model",
     "team/security/secret-scan": "review-fixture-added-secret-scan",
     "resident/automations/definitions/record-automation": "review-fixture-added-record-automation",
+    # Actions of the five first-level resources (capabilities/<module>/actions).
+    "agent/inventory": "review-fixture-action-agent-inventory",
+    "agent/overview": "review-fixture-action-agent-overview",
+    "project/save": "review-fixture-action-project-save",
+    "project/organize": "review-fixture-action-project-organize",
+    "project/merge": "review-fixture-action-project-merge",
+    "project/distill": "review-fixture-action-project-distill",
+    "project/create": "review-fixture-action-project-create",
+    "team/consult": "review-fixture-action-team-consult",
+    "team/capture": "review-fixture-action-team-capture",
+    "work/plan": "review-fixture-action-work-plan",
+    "work/next": "review-fixture-action-work-next",
+    "work/explain": "review-fixture-action-work-explain",
+    "work/tidy": "review-fixture-action-work-tidy",
+    "message/review": "review-fixture-action-message-review",
 }
 # Roles added after the committed baseline (their bodies are pinned in _PINS).
 NEW_ROLE_FIXTURE_IDS = {
     "work/claim": "review-fixture-added-work-claim",
+    "agent": "review-fixture-added-agent",
 }
 NEW_TOOL_FIXTURE_IDS = {
     "work/task-lease": "review-fixture-lease-read",
@@ -174,14 +190,14 @@ def cold_shadow(compiled, manifest, catalog, reviews, *, observed_effects=None):
 
 
 class RuntimeInstructionReviewTests(unittest.TestCase):
-    def test_all_139_programs_pinned_and_original_140_bodies_and_ids_unchanged(self):
+    def test_all_143_programs_pinned_and_original_140_bodies_and_ids_unchanged(self):
         compiled, manifest, _ = cold_runtime()
         inventory = review_inventory(compiled, manifest)
         nodes = {ref: node for ref, node in compiled.index.walk() if isinstance(node, (Role, Skill))}
         snapshot = json.loads(INVENTORY.read_text())
-        self.assertEqual(len(nodes), 139)
-        self.assertEqual(len(inventory.source_digests), 139)
-        self.assertEqual(len(inventory.reviews), 139)
+        self.assertEqual(len(nodes), 143)
+        self.assertEqual(len(inventory.source_digests), 143)
+        self.assertEqual(len(inventory.reviews), 143)
         self.assertEqual(set(nodes), set(_PINS))
         self.assertEqual(set(nodes) - {row["ref"] for row in snapshot["programs"]},
                          set(NEW_FIXTURE_IDS) | set(NEW_ROLE_FIXTURE_IDS))
@@ -215,10 +231,10 @@ class RuntimeInstructionReviewTests(unittest.TestCase):
         self.assertTrue(all(count == 0 for count in effects.values()))
         identities = dict(manifest.node_ids)
         self.assertEqual(result.pending_instruction_reviews, ())
-        self.assertEqual(len(result.lowered.literal_inventory), 139)
+        self.assertEqual(len(result.lowered.literal_inventory), 143)
         self.assertTrue(all(row.status == "unreviewed" for row in result.lowered.literal_inventory))
-        self.assertEqual(len(result.plan.definition.nodes), 428)
-        self.assertEqual(len(bridge.execution), 289)
+        self.assertEqual(len(result.plan.definition.nodes), 431)
+        self.assertEqual(len(bridge.execution), 288)
         self.assertEqual(result.plan.definition.as_json()["presentations"]["default_locale"], "zh-CN")
         self.assertEqual(bridge.contracts.locale, "zh-CN")
         for ref, node in compiled.index.walk():
@@ -255,7 +271,7 @@ class RuntimeInstructionReviewTests(unittest.TestCase):
             self.assertEqual(hashlib.sha256(node.instructions.encode()).hexdigest(), _PINS[ref])
         inventory = review_inventory(compiled, manifest)
         result, bridge = cold_shadow(compiled, manifest, catalog, inventory.reviews)
-        self.assertEqual(len(bridge.execution), 289)
+        self.assertEqual(len(bridge.execution), 288)
         self.assertEqual(result.pending_instruction_reviews, ())
         scan = nodes["team/security/secret-scan"]
         assert isinstance(scan, Skill)
@@ -299,7 +315,7 @@ class RuntimeInstructionReviewTests(unittest.TestCase):
             self.assertEqual(rebuilt, node.instructions)
             self.assertTrue(set(targets) <= set(identities.values()))
             converted += len(targets)
-        self.assertEqual(converted, 174)
+        self.assertEqual(converted, 144)
 
     def test_prompt_business_resource_cli_paths_and_external_hand_names_stay_text(self):
         compiled, manifest, _ = cold_runtime()
@@ -314,25 +330,17 @@ class RuntimeInstructionReviewTests(unittest.TestCase):
                 if part["kind"] == "Text"
             )
 
-        for literal in (
-            "/project", "/work", "project://index", "~/.local/bin/oc project inspect",
-            "~/.local/bin/oc project apply", ".oc/project.json", "AGENTS.md",
-            "required_roles[].role_ref", "contexture_open",
-        ):
-            self.assertIn(literal, text("oc/project"))
-        for literal in ("/do", "contexture_inspect", "root_key", "brief.md"):
-            self.assertIn(literal, text("oc/do"))
+        for literal in ("project/organize", "project/resource/write", "OC 自己不做任何事"):
+            self.assertIn(literal, text("project/organize"))
+        for literal in ("contexture_inspect", "root_key", "plan_digest"):
+            self.assertIn(literal, text("work/planning/plan-work"))
         for literal in ("choose-engine", "writing-plans", "CC", "Codex"):
             self.assertIn(literal, text("team/dev"))
         for literal in ("$slides", "$doc", "$pdf", "$spreadsheet", "AppleScript/iwork-mcp"):
             self.assertIn(literal, text("team/office-docs-codex"))
         self.assertIn("ticnote-api", text("team/personal-assistant"))
         self.assertIn("team://surface/{project}", text("team/cto"))
-        self.assertEqual(
-            [(prompt.name, prompt.opens) for prompt in compiled.prompts],
-            [(name, "oc/" + name) for name in
-             ("do", "next", "ask", "result", "learn", "adopt", "oc", "work", "project", "team")],
-        )
+        self.assertEqual(list(compiled.prompts), [])
         self.assertEqual(
             [(resource.uri, resource.opens) for resource in compiled.resources],
             [("project://index", "project/list-projects"), ("resident://manifest", "resident/manifest")],
@@ -378,11 +386,11 @@ class RuntimeInstructionReviewTests(unittest.TestCase):
         self.assertEqual(complete.instruction_reviews, inventory.reviews)
         self.assertEqual(reviewed_instructions(compiled, manifest), inventory.reviews)
         with (
-            patch.dict(_UNRESOLVED, {"oc/do": (("planning/context", "Explicit unresolved test evidence"),)}),
+            patch.dict(_UNRESOLVED, {"work/planning/plan-work": (("validate-plan", "Explicit unresolved test evidence"),)}),
             self.assertRaises(IncompleteRuntimeInstructionReview) as failure,
         ):
             reviewed_instructions(compiled, manifest)
-        self.assertEqual(failure.exception.gaps[0].program_ref, "oc/do")
+        self.assertEqual(failure.exception.gaps[0].program_ref, "work/planning/plan-work")
         with self.assertRaisesRegex(ValueError, "one explicit"):
             reviewed_contracts(
                 compiled, manifest, replace(bridge.contracts, instruction_reviews=inventory.reviews),
@@ -392,23 +400,23 @@ class RuntimeInstructionReviewTests(unittest.TestCase):
     def test_source_drift_partial_review_new_program_and_unknown_target_refuse(self):
         compiled, manifest, _ = cold_runtime()
         nodes = dict(compiled.index.walk())
-        node = nodes["oc/do"]
+        node = nodes["work/planning/plan-work"]
         assert isinstance(node, Skill)
         node.instructions += "\nnew unreviewed/target"
         with self.assertRaisesRegex(ValueError, "source changed"):
             review_inventory(compiled, manifest)
         compiled, manifest, _ = cold_runtime()
-        with patch.dict(_PINS, {"oc/do": "0" * 64}), self.assertRaisesRegex(ValueError, "source changed"):
+        with patch.dict(_PINS, {"work/planning/plan-work": "0" * 64}), self.assertRaisesRegex(ValueError, "source changed"):
             review_inventory(compiled, manifest)
         with (
             patch.dict("oc_app.bootstrap.runtime_instruction_reviews._PINS",
-                       {key: value for key, value in _PINS.items() if key != "oc/do"}, clear=True),
+                       {key: value for key, value in _PINS.items() if key != "work/planning/plan-work"}, clear=True),
             self.assertRaisesRegex(ValueError, "inventory changed"),
         ):
             review_inventory(compiled, manifest)
         with (
-            patch.dict(_NAVIGATION, {"oc/do": (("`work/planning/plan-work`",
-                                               "work/planning/plan-work", "unknown/exact-ref"),)}),
+            patch.dict(_NAVIGATION, {"work/planning/plan-work": (("call validate-plan.",
+                                               "validate-plan", "unknown/exact-ref"),)}),
             self.assertRaisesRegex(ValueError, "exact seed target"),
         ):
             review_inventory(compiled, manifest)
@@ -421,13 +429,13 @@ class RuntimeInstructionReviewTests(unittest.TestCase):
         compiled, manifest, catalog = cold_runtime()
         inventory = review_inventory(compiled, manifest)
         ids = dict(manifest.node_ids)
-        review = inventory.reviews[ids["oc/do"]]
+        review = inventory.reviews[ids["work/planning/plan-work"]]
         dangling = InstructionReview(review.source_digest, InstructionTemplate.from_json({
             "parts": [{"kind": "NodeRef", "target_id": "missing-id"}],
         }))
         with self.assertRaises(GraphError):
-            cold_shadow(compiled, manifest, catalog, {**inventory.reviews, ids["oc/do"]: dangling})
-        node = dict(compiled.index.walk())["oc/do"]
+            cold_shadow(compiled, manifest, catalog, {**inventory.reviews, ids["work/planning/plan-work"]: dangling})
+        node = dict(compiled.index.walk())["work/planning/plan-work"]
         assert isinstance(node, Skill)
         node.instructions += "\nChanged after review"
         with self.assertRaisesRegex(ValueError, "source changed"):

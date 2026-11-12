@@ -45,23 +45,18 @@ Runner 默认安装但停用。短期 Account 登录 session 不会长期保存�
 
 ## 3. 日常入口
 
-bootstrap 后，人在 Agent 内使用：
+bootstrap 后，人在 Agent 内用自然语言工作；OC 页面上「交给 Agent」一栏的按钮会复制可以直接发给 Agent 的一句话
+（见[使用手册的参考](handbook/15-reference.md)）。斜杠命令 `/oc`、`/project`、`/adopt` 和 Project 目录绑定
+已于 2026-11-12 删除（[ADR 0158](adr/0158-actions-belong-to-the-module-that-owns-the-resource.md)）。
 
-- `/oc`：检查、同步、修复或离开；
-- `/project`：绑定一个已存在的明确 Project；
-- `/adopt`：把尚无 `.oc/project` 锚的存量目录纳入 OC；
-- `/runner`：授权、启停或诊断已预置的 Runner。
-
-`oc sync/doctor/leave/project/runner` 是 Agent 和 hook 调用的本机 protocol primitive，不是另一套日常 CLI
-产品。Project Binding 必须走 ticket → immutable manifest → journaled apply → receipt，不手写 `.oc/project`
-或把别人的项目锚复制过来。
+`oc sync`、`oc doctor`、`oc leave` 是本机维护用的命令行，不是日常入口。
 
 ## 4. 回收与故障
 
-- 撤销 Partner：先在 Account 管理面停用账号，再在其机器的 Agent 内运行 `/oc leave --all`；Client 会先
+- 撤销 Partner：先在 Account 管理面停用账号，再在其机器上运行 `oc leave --yes`；Client 会先
   安全摘除 owned files，再吊销本机 workload credentials。
 - credential 疑似泄漏：立即撤销 Hand/session；不要只删除本地文件后继续使用同一 token。
-- 安装损坏：运行 `/oc doctor`，再由 `/oc repair` 重放安装事务；未知或用户修改的文件会 fail closed。
+- 安装损坏：运行 `oc doctor`，再用 `oc sync` 重放安装事务；未知或用户修改的文件会 fail closed。
 - MCP 不可达：核对 OC App 地址和网络，不能切回已退役的 `:8930`、Brain MCP 或共享 token。
 
 设计依据：[Hand 安装、升级与卸载](design/50-delivery/hand-installation.md)、

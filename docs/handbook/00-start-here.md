@@ -36,15 +36,13 @@ WorkBuddy、千问办公、Grok/Grok Bot 和百度搭子不会安装 Provider Ho
 
 完成标准：刷新后仍能从项目列表打开同一个 Project，且能看到目标和归属。
 
-### 4. 按需核实固定工作目录
+### 4. 让 Agent 把内容存进来
 
-若使用受管代码 Agent，可在仓库目录中创建 Project，并在同一步确认和登记目录。接管已有 Project 时，在已接入的机器上进入仓库目录，告诉 Agent：“把当前目录关联到 OC 的 `<project>`。”Agent 必须先展示将关联的 Project、目录和变更预览，得到确认后再写入绑定。
+Project 不需要绑定本机目录。在你平时用的 Agent 里干活时，打开 Project 页，点「交给 Agent」一栏里的「存入」，
+把复制出的那句话发给 Agent。它会回顾当前对话，把值得留下的决定和结论列给你确认，再存进这个 Project。
 
-只处于 `connected` 或 `notified` 的办公 Agent 可以处理 Project、Task、Message 和资料，但不能把自己的桌面会话或本机目录伪装成受管 Workspace。需要真实代码现场时，另选支持 `managed` 的代码 Agent。
+完成标准：刷新 Project 页，能在项目资料里看到刚存入的内容。
 
-回到 Project 页核实首个绑定。Cockpit 开始新工作时选择 Project、本次使用的已绑定 Workspace 和 Agent；浏览器不会创建新的目录绑定。
-
-只使用办公 Agent、暂时不需要本地仓库时可以跳过目录绑定。需要真实代码现场时，完成标准是页面同时显示 Project、机器和工作目录为“已确认”；目录中的 `.oc` 锚只负责 Project 身份，不保存账号秘密。
 
 ### 5. 完成第一件工作
 

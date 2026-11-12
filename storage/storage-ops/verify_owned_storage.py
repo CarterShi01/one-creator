@@ -95,7 +95,6 @@ def cases(tier="full"):
         add("SQL/storage", path.relative_to(REPO).as_posix())
     for name in BUSINESS_CHECKS:
         add("SQL/storage", "-m", "oc_app.tests." + name)
-    add("SQL/storage", "-m", "distribution.tests.selftest_project_binding")
     for name in FILE_CHECKS:
         add("file-business", "-m", "oc_app.tests." + name)
     for name in CONTENT_CHECKS:

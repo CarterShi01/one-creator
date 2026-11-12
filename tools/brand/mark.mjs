@@ -59,8 +59,8 @@ export function socialCardSvg() {
     + `  <rect width="1200" height="630" fill="${COLORS.canvas}"/>\n`
     + `  <g transform="translate(84 66) scale(1.25)">${markShapes(COLORS.trace)}</g>\n`
     + `  <text x="182" y="121" fill="${COLORS.abyss}" font-family="${display}" font-size="44" font-weight="600" letter-spacing="-1">ContextOctopus</text>\n`
-    + `  <text x="84" y="330" fill="${COLORS.abyss}" font-family="${display}" font-size="96" font-weight="600" letter-spacing="-4">One shared context</text>\n`
-    + `  <text x="84" y="444" fill="${COLORS.trace}" font-family="${display}" font-size="96" font-weight="600" letter-spacing="-4">for all your agents.</text>\n`
-    + `  <text x="88" y="536" fill="${COLORS.steel}" font-family="${display}" font-size="32">Private. Runs on your own computer or server.</text>\n`
+    + `  <text x="84" y="330" fill="${COLORS.abyss}" font-family="${display}" font-size="96" font-weight="600" letter-spacing="-4">Clear to see.</text>\n`
+    + `  <text x="84" y="444" fill="${COLORS.trace}" font-family="${display}" font-size="96" font-weight="600" letter-spacing="-4">Yours to keep.</text>\n`
+    + `  <text x="88" y="536" fill="${COLORS.steel}" font-family="${display}" font-size="32">Everything you do with AI, on your own computer or server.</text>\n`
     + `</svg>\n`;
 }

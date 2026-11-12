@@ -188,8 +188,9 @@ def main() -> int:
             assert agent.returncode == 0, agent.stderr
             replies = [json.loads(line) for line in agent.stdout.splitlines()]
             assert [reply["id"] for reply in replies] == [1, 2]
-            prompts = json.dumps(replies[1], ensure_ascii=False)
-            assert all(f'"name": "{name}"' in prompts for name in ("oc", "project", "adopt"))
+            # The bridge reaches the live server. OC no longer publishes command
+            # Prompts (ADR 0158): actions are Skills opened by ref.
+            assert replies[1]["result"]["prompts"] == [], replies[1]
 
             # sync is an Agent-internal protocol primitive. Stored Client state
             # is sufficient; this test deliberately injects no OC environment.

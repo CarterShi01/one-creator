@@ -11,9 +11,27 @@ async function launch(state, extra = {}) {
     OC_DESKTOP_TEST_RUNTIME: path.join(__dirname, "runtime-fixture.cjs"), ...extra };
   delete env.ELECTRON_RUN_AS_NODE;
   const app = await electron.launch({ args: [path.resolve(__dirname, ".."), "--disable-gpu"], env });
+  // No test opens the real system browser; what would have been opened is recorded instead.
+  await app.evaluate(({ shell }) => {
+    globalThis.openedExternal = [];
+    shell.openExternal = async (url) => { globalThis.openedExternal.push(url); };
+  });
   const page = await app.firstWindow();
   await expect(page.locator("#phase")).toHaveText("尚未开始");
   return { app, page };
+}
+
+/** Step one of first run: the official account opens in the system browser, then the person continues. */
+async function passSignIn(app, page) {
+  await expect(page.locator("#create-submit, #choose-join")).toHaveCount(0);
+  await expect(page.locator("#sign-in-continue")).toHaveCount(0);
+  await page.locator("#official-sign-in").click();
+  await expect(page.locator("#official-sign-in-note")).toContainText("已在浏览器中打开登录页");
+  const opened = await app.evaluate(() => globalThis.openedExternal);
+  expect(opened).toHaveLength(1);
+  expect(new URL(opened[0]).pathname).toBe("/account");
+  await page.locator("#sign-in-continue").click();
+  await expect(page.locator("#create-submit")).toBeVisible();
 }
 
 async function openManagement(page) {
@@ -97,15 +115,27 @@ test("a joined client signs this device in through the server and enters the bun
     await app.evaluate(({ shell }) => {
       shell.openExternal = async (url) => { await fetch(url, { redirect: "follow" }); };
     });
+    await passSignIn(app, page);
+    // Step two shows exactly two choices and nothing to fill in.
+    await expect(page.locator(".oc-connection__ripple")).toHaveCount(2);
+    await expect(page.locator("#endpoint, #agent-prompt, #enter-workspace")).toHaveCount(0);
     await page.locator("#choose-join").click();
     await page.locator("#endpoint").fill(origin);
     await page.getByRole("button", { name: "连接", exact: true }).click();
+    // Having chosen, the person is not asked to click again: this device's sign-in opens by itself.
     await expect(page.locator("#phase")).toHaveText("运行中");
     await expect(page.locator("#role-label")).toHaveText("已连接其他电脑上的 OC");
-    await expect(page.locator("#agent-prompt")).toContainText(`claude mcp add --transport http oc ${origin}/mcp`);
-    await page.locator("#agent-other").click();
+    await expect(page.locator("#skip-agent")).toBeVisible();
+    expect(server.lastStart.searchParams.get("code_challenge_method")).toBe("S256");
+    // Step three: one sentence for every Agent; terminal commands stay behind a disclosure.
+    await expect(page.locator("#agent-prompt")).toContainText(`${origin}/mcp`);
     await expect(page.locator("#agent-prompt")).toContainText(`${origin}/setup`);
-    await expect(page.locator("#enter-workspace")).toBeDisabled();
+    await expect(page.locator("#agent-command")).toBeHidden();
+    await page.locator("#agent-terminal > summary").click();
+    await expect(page.locator("#agent-command")).toContainText(`claude mcp add --transport http oc ${origin}/mcp`);
+    await page.locator("#agent-codex").click();
+    await expect(page.locator("#agent-command")).toContainText(`codex mcp add oc --url ${origin}/mcp`);
+    await expect(page.locator("#enter-workspace")).toHaveCount(0);
     const state = await page.evaluate(() => window.oc.server.invoke("status"));
     expect(state.viewerOnly).toBe(true);
     for (const action of ["join", "connect-agent"]) {
@@ -114,9 +144,6 @@ test("a joined client signs this device in through the server and enters the bun
       }, action)).toBe(true);
     }
 
-    await page.locator("#sign-in").click();
-    await expect(page.locator("#enter-workspace")).toBeEnabled();
-    expect(server.lastStart.searchParams.get("code_challenge_method")).toBe("S256");
     expect(new URL(server.lastStart.searchParams.get("redirect_uri")).hostname).toBe("127.0.0.1");
     expect(server.exchange.code).toBe("fixture-code");
     expect(await page.evaluate(() => window.oc.auth.status())).toMatchObject({ phase: "signed_in", origin });
@@ -127,12 +154,17 @@ test("a joined client signs this device in through the server and enters the bun
     expect(JSON.stringify(probe)).not.toContain(token);
     expect(server.cookies ?? 0).toBe(0);
 
-    await page.locator("#enter-workspace").click();
+    // A person without an Agent at hand is not stuck on step three.
+    await page.locator("#skip-agent").click();
     await expect(page).toHaveURL(`${APP_ORIGIN}/cockpit`);
     await expect(page.locator('[data-workspace-shell="desktop"]')).toBeVisible();
+    await expect(page.locator("[data-desktop-header] [data-desktop-account]")).toBeVisible();
     await page.screenshot({ path: info.outputPath("bundled-workspace.png") });
 
+    // Afterwards the same screen is plain connection settings.
     await page.goto(`${APP_ORIGIN}/connect`);
+    await expect(page.locator("#enter-workspace")).toBeEnabled();
+    await expect(page.locator("#skip-agent")).toHaveCount(0);
     await openManagement(page);
     page.once("dialog", (dialog) => dialog.accept());
     await page.getByRole("button", { name: "退出登录", exact: true }).click();
@@ -151,9 +183,11 @@ test("a joined client signs this device in through the server and enters the bun
 test("one click starts OC on this computer; a failed start is explained and changes nothing", async ({}, info) => {
   const { app, page } = await launch(info.outputPath("create-failure"));
   try {
-    // There is no choice, form, release, model or key to fill in.
+    await passSignIn(app, page);
+    // There is no form, release, model or key to fill in.
     await expect(page.locator("#choose-create, #create-consent, #indexing-config, #index-key")).toHaveCount(0);
-    await expect(page.locator("#create-submit")).toHaveText("开始使用");
+    await expect(page.locator("#create-submit")).toContainText("本地启动");
+    await expect(page.locator("#choose-join")).toContainText("远程连接");
     await page.locator("#create-submit").click();
     await expect(page.locator("#feedback")).toContainText("未建立本地主脑");
     await expect(page.locator("#feedback")).toHaveAttribute("data-error", "true");
@@ -164,20 +198,23 @@ test("one click starts OC on this computer; a failed start is explained and chan
 test("only a local OC continues first-owner setup; there is no Agent connection control", async ({}, info) => {
   const { app, page } = await launch(info.outputPath("owner"), { OC_DESKTOP_FIXTURE_OWNER_REQUIRED: "1" });
   try {
+    await passSignIn(app, page);
     await page.locator("#create-submit").click();
-    await expect(page.locator("#phase")).toHaveText("待确认身份");
-    await expect(page.locator("#role-label")).toHaveText("在这台电脑上运行");
-    await expect(page.locator("#authorization-step")).toBeVisible();
-    await expect(page.locator("#sign-in")).toBeDisabled();
-    await expect(page.locator("#connect-agent")).toHaveCount(0);
-    await page.locator("#owner-continue").click();
+    // The confirmation that this OC is theirs follows the choice without another click.
     await expect(page.locator("#phase")).toHaveText("运行中");
+    await expect(page.locator("#role-label")).toHaveText("在这台电脑上运行");
+    await expect(page.locator("#authorization-step")).toHaveCount(0);
+    await expect(page.locator("#connect-agent")).toHaveCount(0);
+    const history = JSON.parse(require("node:fs").readFileSync(
+      path.join(await app.evaluate(({ app: electronApp }) => electronApp.getPath("userData")), "connection", "fixture.json"), "utf8")).history;
+    expect(history).toContain("owner-continue");
   } finally { await app.close(); }
 });
 
 test("a failed computer check is explained in plain words before anything is created", async ({}, info) => {
   const { app, page } = await launch(info.outputPath("doctor"), { OC_DESKTOP_FIXTURE_DOCTOR_FAIL: "1" });
   try {
+    await passSignIn(app, page);
     await page.locator("#create-submit").click();
     await expect(page.locator("#feedback")).toContainText("磁盘剩余空间不足");
     await expect(page.locator("#phase")).toHaveText("尚未开始");
@@ -220,6 +257,7 @@ test("real Python viewer does not require WSL, Docker or Agent authorization", a
   try {
     const page = await app.firstWindow();
     await expect(page.locator("#phase")).toHaveText("尚未开始");
+    await passSignIn(app, page);
     await page.locator("#choose-join").click();
     await page.locator("#endpoint").fill(`http://127.0.0.1:${server.address().port}`);
     await page.getByRole("button", { name: "连接", exact: true }).click();

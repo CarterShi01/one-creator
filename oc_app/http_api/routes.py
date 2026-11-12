@@ -28,6 +28,7 @@ class ApiRoute:
 
 
 HUMAN_ROUTES = (
+    ApiRoute("GET", "/v1/actions", "actions_api", "list_actions"),
     ApiRoute("GET", "/v1/plan", "plan_api", "status"),
     ApiRoute("GET", "/v1/system/external-tools", "external_tools_api", "overview"),
     ApiRoute("GET", "/v1/system/address", "instance_address_api", "status"),
@@ -87,10 +88,6 @@ HUMAN_ROUTES = (
     ApiRoute("POST", "/v1/project-knowledge/promotions", "project_api", "propose_knowledge", 201),
     ApiRoute("POST", "/v1/project-knowledge/decision", "project_api", "decide_knowledge_promotion"),
     ApiRoute("POST", "/v1/project-knowledge/receipt", "project_api", "record_knowledge_promotion_receipt"),
-    # The installed OC Client fetches the manifest and returns the receipt.
-    ApiRoute("GET", "/v1/project-binding", "project_api", "get_binding_manifest", public=True),
-    ApiRoute("POST", "/v1/project-binding/receipt", "project_api", "record_binding_receipt",
-             public=True),
     ApiRoute("POST", "/v1/receipts", "audit_api", "append", 201, "payload"),
     ApiRoute("GET", "/v1/receipts", "audit_api", "list_receipts"),
     ApiRoute("GET", "/v1/information/events", "information_api", "overview"),

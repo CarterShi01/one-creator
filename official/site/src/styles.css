@@ -191,6 +191,22 @@ html:not([data-ready]) body { opacity: 0; animation: oc-reveal 0s linear .8s for
 .steps h3 { margin: 18px 0 8px; font-size: 1.1875rem; }
 .steps p { color: var(--text-soft); }
 
+/* The loop in one row: a button in OC, one sentence to the agent, the result back in OC. */
+.loop { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: clamp(28px, 4vw, 48px); }
+.loop li { position: relative; }
+.loop li:not(:last-child)::after { content: ""; position: absolute; top: 66px; right: calc(clamp(28px, 4vw, 48px) / -2 - 5px); width: 9px; height: 9px; border-top: 1.5px solid var(--line-strong); border-right: 1.5px solid var(--line-strong); transform: rotate(45deg); }
+.loop-shot { display: grid; align-content: center; justify-items: start; gap: 8px; min-height: 140px; padding: 20px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); box-shadow: var(--shadow); }
+.loop-button { display: inline-flex; align-items: center; gap: 8px; min-height: 40px; padding: 0 16px; border-radius: var(--radius-control); background: var(--cta); color: var(--cta-text); font: 600 .9375rem/1 var(--font-display); }
+.loop-button svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.loop-hint { color: var(--text-soft); font-size: .8125rem; line-height: 1.4; }
+.loop-bubble { padding: 10px 14px; border-radius: 14px 14px 14px 4px; background: var(--accent-soft); color: var(--text); font-size: .9375rem; line-height: 1.45; text-align: left; }
+.loop-result { display: grid; grid-template-columns: 28px 1fr; align-items: center; gap: 12px; width: 100%; text-align: left; }
+.loop-result > svg { width: 28px; height: 28px; padding: 5px; border-radius: 50%; background: var(--accent-soft); fill: none; stroke: var(--accent); stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+.loop-result strong { display: block; font: 600 .9375rem/1.35 var(--font-display); }
+.loop-result small { display: block; color: var(--text-soft); font-size: .8125rem; line-height: 1.4; }
+.loop h3 { margin: 18px 0 8px; font-size: 1.1875rem; }
+.loop p { color: var(--text-soft); }
+
 /* Get OC */
 .get { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 20px; align-items: start; }
 .card { padding: clamp(22px, 3vw, 32px); border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); }
@@ -263,7 +279,10 @@ main:not(:has(> .section-alt:last-child)) + .site-footer { border-top: 1px solid
 @media (max-width: 860px) {
   .site-nav { display: none; }
   .header-actions { margin-left: auto; }
-  .benefits, .steps, .get, .plans { grid-template-columns: minmax(0, 1fr); }
+  .benefits, .steps, .loop, .get, .plans { grid-template-columns: minmax(0, 1fr); }
+  .loop { gap: 36px; }
+  .loop li:not(:last-child)::after { top: auto; bottom: -22px; right: 50%; margin-right: -5px; transform: rotate(135deg); }
+  .loop-shot { min-height: 0; }
   .benefits { gap: 32px; }
   .steps { gap: 0; }
   .steps li { padding: 0 0 28px 56px; }

@@ -28,19 +28,19 @@
 .oc-desktop-workspace__utilities :is(a, button) > .oc-icon { width: 18px; height: 18px; flex: none; }
 .oc-desktop-workspace__utilities :is(a, button) { font-size: .8125rem; font-weight: 500; }
 .oc-desktop-workspace__utilities :is(a, button):hover { color: var(--oc-color-graphite); background: var(--oc-color-instrument); }
-.oc-desktop-workspace .oc-account-menu { width: 100%; justify-self: stretch; }
-.oc-desktop-workspace .oc-account-menu__trigger { width: 100%; grid-template-columns: 28px minmax(0, 1fr) 14px; min-height: 44px; }
-.oc-desktop-workspace .oc-account-menu__trigger strong { font-size: .8125rem; }
-.oc-desktop-workspace .oc-account-menu__trigger small { font-size: .6875rem; }
-.oc-desktop-workspace .oc-account-menu[data-placement="above"] .oc-account-menu__popover { top: auto; right: auto; bottom: calc(100% + 8px); left: 0; }
+.oc-desktop-workspace__account { display: flex; min-width: 0; flex-shrink: 0; align-items: center; }
+.oc-desktop-workspace__account .oc-account-menu__trigger { min-height: 30px; height: 30px; grid-template-columns: 24px minmax(0, auto) 12px; gap: var(--oc-space-2); padding: 0 var(--oc-space-2) 0 3px; }
+.oc-desktop-workspace__account .oc-account-menu__trigger > b { width: 24px; height: 24px; font-size: .75rem; }
+.oc-desktop-workspace__account .oc-account-menu__trigger strong { max-width: 160px; font-size: .8125rem; }
+/* The address stays in the control's accessible name; the header shows the name only. */
+.oc-desktop-workspace__account .oc-account-menu__trigger small { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+/* Windows draws its window controls over the top-right corner of the client. */
+.oc-desktop-workspace[data-platform="win32"] .oc-desktop-workspace__header { padding-right: 148px; }
 .oc-desktop-workspace[data-sidebar-collapsed="true"] .oc-desktop-workspace__identity { justify-content: center; padding: 0; }
 .oc-desktop-workspace[data-sidebar-collapsed="true"] .oc-desktop-workspace__identity strong,
-.oc-desktop-workspace[data-sidebar-collapsed="true"] .oc-desktop-workspace__utilities :is(a, button) > span,
-.oc-desktop-workspace[data-sidebar-collapsed="true"] .oc-account-menu__trigger > i { display: none; }
-.oc-desktop-workspace[data-sidebar-collapsed="true"] .oc-account-menu__trigger > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.oc-desktop-workspace[data-sidebar-collapsed="true"] .oc-desktop-workspace__utilities :is(a, button) > span { display: none; }
 .oc-desktop-workspace[data-sidebar-collapsed="true"] .oc-desktop-workspace__utilities { flex-direction: column; }
 .oc-desktop-workspace[data-sidebar-collapsed="true"] .oc-desktop-workspace__utilities :is(a, button) { justify-content: center; }
-.oc-desktop-workspace[data-sidebar-collapsed="true"] .oc-account-menu__trigger { grid-template-columns: 1fr; justify-items: center; padding: 0; }
 .oc-desktop-workspace__work { display: flex; min-width: 0; min-height: 0; flex-direction: column; }
 .oc-desktop-workspace__header { display: flex; min-height: 40px; flex-shrink: 0; align-items: center; gap: var(--oc-space-2); padding-inline: var(--oc-space-3); border-bottom: 1px solid var(--oc-color-line); background: var(--oc-color-instrument); }
 .oc-desktop-workspace__directory { display: flex; min-height: 28px; height: 28px; flex-shrink: 0; align-items: center; gap: var(--oc-space-2); padding-inline: var(--oc-space-2); border: 1px solid var(--oc-color-line); border-radius: var(--oc-radius-small); background: var(--oc-color-workspace); color: var(--oc-color-steel); font: inherit; font-size: .75rem; cursor: pointer; }

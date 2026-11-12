@@ -106,7 +106,7 @@ export function UpgradeSheet({ instance, catalogVersion, plan, onClose }: {
     </div> : <>
       <span className="tag">{t("Preview: no charge", "预览期：不收费")}</span>
       <h2 id="upgrade-title">Personal Pro</h2>
-      <p>{t("Agent-driven task execution, more agents, and more than one OC.", "Agent 自动领取并完成任务，更多 Agent，以及多个 OC。")}</p>
+      <p>{t("OC on your own server, and Autopilot so agents can finish tasks while you are away.", "把 OC 装在你自己的服务器上，以及自动驾驶：你不在时，Agent 也能把任务做完。")}</p>
       <dl className="sheet-facts">
         <div><dt>{t("For", "开通对象")}</dt><dd>{instance.name}</dd></div>
         <div><dt>{t("Today", "现在")}</dt><dd>{t("Free during the preview", "预览期间免费")}</dd></div>

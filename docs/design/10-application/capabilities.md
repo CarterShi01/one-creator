@@ -71,7 +71,6 @@ Distribution 消费 manifest 生成安装计划，但不会把 Role/Skill/Tool �
 
 - `oc_app/bootstrap/application.py:5`：Contexture facade 与根应用。
 - `oc_app/capabilities/work/role.py:1`：业务 Role 示例。
-- `oc_app/capabilities/commands/role.py:1`：交互程序入口。
 - `oc_app/capabilities/team/external_mcp/binding.py`：外部 MCP binding 类型与静态合同验证。
 - `oc_app/capabilities/team/external_mcp/curated.py`：跨 Profile 复用的窄适配 binding 声明。
 - `oc_app/capabilities/team/external_mcp/catalog.py`：共享及 Role-owned binding 的组合目录。

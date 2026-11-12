@@ -377,6 +377,18 @@ class ManagedOCGraph:
 
     # -- core migration (locked core changed in a new build) --------------
 
+    def retired_core_ids(self) -> list[str]:
+        """Seeded nodes this build no longer ships that the accepted head still holds.
+
+        Removing a Role or Skill breaks no Tool binding, so compiling the head
+        cannot notice it; without this the retired nodes would be served forever.
+        """
+        with self.policy.deployment("check retired core"):
+            seed = self.owner.read(self.graph_id, "1").definition
+            head = self.owner.read(self.graph_id).definition
+        current = {identity for _, identity in self.manifest.node_ids}
+        return sorted((set(seed.nodes) & set(head.nodes)) - current)
+
     def migration_bundle(self) -> dict:
         """Old store side: its reviewed seed and accepted head (definitions only)."""
         with self.policy.deployment("export core migration"):

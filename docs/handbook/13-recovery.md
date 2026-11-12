@@ -65,7 +65,7 @@ CAS/revision 冲突表示对象已被其他会话修改。回读最新状态，�
 | 情况 | 动作 | 不会删除什么 |
 | --- | --- | --- |
 | 退出当前浏览器 | 顶栏退出 | Project、Task、Session 历史 |
-| 离开一台机器 | Agent 中预览 `/oc leave` 后确认 | 远端仓库和 OC 业务对象 |
+| 离开一台机器 | 在那台机器上运行 `oc leave` 预览，再用 `oc leave --yes` 确认 | 远端仓库和 OC 业务对象 |
 | 撤销 Agent MCP | 对应 OAuth/程序访问台账撤销 | 账号、Project 和业务成果 |
 | 撤销 Agent 通知 | 撤销供应商授权或通知 route | Agent 的 MCP 连接和 OC Message |
 | 停用成员 | Owner 停用并撤销会话 | 业务审计和已有成果 |

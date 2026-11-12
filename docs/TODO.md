@@ -216,7 +216,6 @@
   “整理 Project/Team 产生可审 diff”五类 journey；无价值内容返回 no-action；刷新、中断和并发不重复应用；
   普通用户不需要选择 Session 清单、落点、文种、Provider 或 Team change kind。
 - **引用**:[`Session 沉淀、Project 文档与 Team 演进的统一产品抽象`](research/session-curation-project-team-simplification-2026-11-04.md) ·
-  `oc_app/capabilities/commands/bodies/learn.md` ·
   `oc_app/modules/project/application/knowledge_promotion.py` ·
   `oc_app/modules/team/application/learning.py` ·
   `oc_app/modules/team/application/acquisition.py`

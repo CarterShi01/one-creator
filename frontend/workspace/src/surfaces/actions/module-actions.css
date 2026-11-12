@@ -1,0 +1,26 @@
+.oc-module-actions { position: relative; display: grid; gap: var(--oc-space-2); min-width: 0; }
+.oc-module-actions__buttons { display: flex; flex-wrap: wrap; align-items: center; gap: var(--oc-space-2); }
+.oc-module-actions[data-layout="floating"] .oc-module-actions__buttons { justify-content: flex-end; }
+.oc-module-actions__label { color: var(--oc-color-steel); font-size: var(--oc-font-size-utility); white-space: nowrap; }
+.oc-module-actions__button {
+  padding: 4px 12px; border: 1px solid var(--oc-color-line-strong); border-radius: var(--oc-radius-medium);
+  color: var(--oc-color-graphite); background: var(--oc-color-instrument); font: inherit; font-size: .8125rem; cursor: pointer; white-space: nowrap;
+}
+.oc-module-actions__button:hover, .oc-module-actions__button[aria-pressed="true"] {
+  border-color: var(--oc-color-trace); color: var(--oc-color-trace-strong); background: var(--oc-color-trace-soft);
+}
+.oc-module-actions__button:focus-visible { outline: 2px solid var(--oc-color-focus); outline-offset: 2px; }
+.oc-module-actions__copied {
+  display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--oc-space-2); align-items: start;
+  padding: var(--oc-space-3); border: 1px solid var(--oc-color-line-strong); border-radius: var(--oc-radius-medium);
+  color: var(--oc-color-steel); background: var(--oc-color-instrument); font-size: .8125rem; text-align: left;
+}
+/* In a page header the sentence floats under the buttons, so the title keeps its room. */
+.oc-module-actions[data-layout="floating"] .oc-module-actions__copied {
+  position: absolute; z-index: 5; top: calc(100% + var(--oc-space-2)); right: 0;
+  width: min(32rem, calc(100vw - 2 * var(--oc-space-4)));
+  box-shadow: 0 8px 24px color-mix(in srgb, var(--oc-color-graphite) 14%, transparent);
+}
+.oc-module-actions__copied > p { grid-column: 1 / -1; margin: 0; }
+.oc-module-actions__copied[data-failed="true"] > p { color: var(--oc-color-attention); }
+.oc-module-actions__copied code { color: var(--oc-color-graphite); font: inherit; overflow-wrap: anywhere; user-select: all; }

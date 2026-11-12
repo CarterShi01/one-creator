@@ -85,7 +85,7 @@ macOS Codex 桌面应用使用共享的用户级 Codex MCP 配置；Windows Clau
 | `notified` | 测试 Message 能到达目标产品；Agent 随后通过 MCP 读取同一 Message 引用 |
 | `managed` | “机器与 Agent”显示目标机器在线、Agent 可用，并能创建和恢复声明的 Session |
 
-连接成功不代表已经有 Project。办公 Agent 可以直接参与已有 Project；需要代码 Workspace 时，在受管机器的真实仓库根目录启动代码 Agent，再预览并确认 Project 绑定。
+连接成功不代表已经有 Project。任何已连接的 Agent 都可以参与已有 Project，或按项目列表的「新建项目」创建一个。
 
 ## 无法由 Agent 自动完成时
 

@@ -15,9 +15,9 @@ from contexture.server.instructions import INSTRUCTIONS_LIMIT, ROSTER_BUDGET, bu
 from oc_app.app import app
 
 ROOT_REFS = (
-    "project", "project-intent", "reconciliation", "work",
+    "agent", "project", "project-intent", "reconciliation", "work",
     "infrastructure", "team", "information", "message",
-    "account", "resident", "audit", "oc",
+    "account", "resident", "audit",
 )
 
 ROUTING_DESCRIPTIONS = {
@@ -30,7 +30,7 @@ ROUTING_DESCRIPTIONS = {
     "resident": "记录 Agent 自己运行的自动化和外部服务连接；OC 不运行、不触发。",
 }
 
-EXPECTED_COUNTS = {"role": 76, "skill": 63, "tool": 289}
+EXPECTED_COUNTS = {"role": 76, "skill": 67, "tool": 288}
 RETIRED_PASSWORD_TOOLS = frozenset({
     "account/authenticate-account",
     "account/invite-account",
@@ -38,9 +38,9 @@ RETIRED_PASSWORD_TOOLS = frozenset({
     "account/pending-password-resets",
 })
 ROOT_TITLES_ZH = (
-    "项目", "项目意图", "知识同步", "工作", "基础设施",
+    "Agent", "项目", "项目意图", "知识同步", "工作", "基础设施",
     "团队", "信息", "消息", "账户", "常驻能力",
-    "审计", "OC 命令",
+    "审计",
 )
 FIXTURE = Path(__file__).with_name("fixtures") / "routing_cases.v1.json"
 
@@ -125,7 +125,7 @@ async def check() -> None:
             english = compiled.server(locale="en-US")
             english_cards = (await english.surface.api.discover())["roles"]
             assert english.locale == "en"
-            assert english_cards[0] == {
+            assert english_cards[1] == {
                 "kind": "role",
                 "name": "project",
                 "title": "Projects",

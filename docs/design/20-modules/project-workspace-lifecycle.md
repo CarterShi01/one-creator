@@ -4,13 +4,19 @@ title: "Project Workspace 生命周期"
 status: current
 summary: "Project Binding、WorkspaceInstance 与 ProjectWorkspace 分别表达目录授权、目录可用性和 Project 当前选中的目录。"
 canon_ref: modules
-last_reconciled: "2026-11-10"
+last_reconciled: "2026-11-12"
 ---
 
 # Project Workspace 生命周期
 
 术语索引：[Application](../glossary.md#application)、
 [principal](../glossary.md#principal)、[canon](../glossary.md#canon)。
+
+> **2026-11-12 更新（[ADR 0158](../../adr/0158-actions-belong-to-the-module-that-owns-the-resource.md)）**：Project 目录绑定已删除。
+> 不再签发 binding ticket，没有 `oc project apply`、`/project bind` 和 `project/issue-project-binding`；
+> 创建 Project 不再要求目录。下文关于「签发绑定、必填绑定、重新绑定」的段落是历史记录。
+> 现状：此前已应用的 receipt 仍被 Workspace 读取和撤销；`oc workspace observe` 仍可登记 `observed` 目录，
+> 但没有新的 receipt，目录不能再升为 `bound` 或被确认。
 
 Project、机器上的目录与 Project 当前选中的目录是三个不同对象。它们共享稳定引用，不能共享一套隐含状态机。
 
@@ -75,11 +81,10 @@ Cockpit 和 Agent MCP 不能各自实现业务规则。
 
 | 能力 | Cockpit 入口 | Agent MCP 入口 | 共享应用用例 |
 | --- | --- | --- | --- |
-| 创建 Project + 必填绑定 | 不提供 | `project/create-project` | `ProjectApplication.create_project_with_binding` |
+| 创建 Project | 不提供 | `project/create-project`（动作 `project/create`） | `ProjectApplication.upsert_project` |
 | 查看目录 | Project 详情列出已有可用 Workspace | `project/list-project-workspaces` | `ProjectWorkspaceApplication.list_workspace_instances` |
 | 维护/撤销目录 | 不提供日常操作面 | `project/select-project-workspace` / `project/revoke-project-workspace` | `ProjectWorkspaceApplication` |
-| 签发绑定 | Agent 内 `/project bind` | `project/issue-project-binding` | `ProjectBindingApplication.issue` |
-| 本机登记 | 不提供 | `oc project apply` 自动触发 | `ProjectWorkspaceApplication.observe_workspace` |
+| 本机登记 | 不提供 | `oc workspace observe` | `ProjectWorkspaceApplication.observe_workspace` |
 
 本机登记不做成远端 MCP tool：canonical cwd 与 Client Machine 身份必须由目标机器的 client-device credential 提供。Agent 可以触发本机命令，但不能向服务端自由填写绝对路径冒充观察。
 
@@ -101,6 +106,6 @@ Cockpit 和 Agent MCP 不能各自实现业务规则。
 
 绑定 ticket 是短时一次性授权；receipt、WorkspaceInstance 和 ProjectWorkspace 是耐久审计事实。Cockpit 与 MCP 写入口都经过同一权限检查、CAS、审计和 fail-closed 规则。
 
-代码锚点：`oc_app/modules/project/application/binding.py`、
+代码锚点：`oc_app/modules/project/adapters/objectdb_binding_repository.py`（只读取与撤销旧回执）、
 `oc_app/modules/project/application/workspace.py`、
 `oc_app/modules/project/adapters/objectdb_workspace_repository.py`。

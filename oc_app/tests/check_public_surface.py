@@ -53,7 +53,7 @@ def _client_calls() -> dict[str, set[str]]:
 def _client_calls_are_declared() -> None:
     surface = public_surface()
     calls = _client_calls()
-    assert "/v1/project-binding" in calls, "the scan no longer sees Client call sites"
+    assert "/v1/workspaces/observe" in calls, "the scan no longer sees Client call sites"
     missing = {
         path: sorted(sources) for path, sources in calls.items()
         if not _covered(path, surface) and path not in DIRECT_ONLY_CLIENT_PATHS

@@ -5,6 +5,18 @@
  "application_name": "one-creator",
  "node_ids": [
   [
+   "agent",
+   "oc.rt.node.d4f0bc5a29de06b510f9"
+  ],
+  [
+   "agent/inventory",
+   "oc.rt.node.149d73f311e211167d48"
+  ],
+  [
+   "agent/overview",
+   "oc.rt.node.a3e710ce3168d49157c6"
+  ],
+  [
    "project",
    "oc.rt.node.244210e48437b6556980"
   ],
@@ -73,6 +85,26 @@
    "oc.rt.node.a2ba51b9fc457e05e1ee"
   ],
   [
+   "project/save",
+   "oc.rt.node.8b0c0f456bc528410d98"
+  ],
+  [
+   "project/organize",
+   "oc.rt.node.0123c2ccdb8b7a126626"
+  ],
+  [
+   "project/merge",
+   "oc.rt.node.9f233f012944cf0da307"
+  ],
+  [
+   "project/distill",
+   "oc.rt.node.e5389311266d18260656"
+  ],
+  [
+   "project/create",
+   "oc.rt.node.e09f545c82672725844e"
+  ],
+  [
    "project/list-projects",
    "oc.rt.node.30df09fe77ca6330222b"
   ],
@@ -99,10 +131,6 @@
   [
    "project/archive-project",
    "oc.rt.node.683f350867276bc89693"
-  ],
-  [
-   "project/issue-project-binding",
-   "oc.rt.node.1908742774a4cc5c7ff0"
   ],
   [
    "project/list-project-workspaces",
@@ -387,6 +415,22 @@
   [
    "work/claim/release-task",
    "oc.rt.node.0b7bc1f92678f7c072ab"
+  ],
+  [
+   "work/plan",
+   "oc.rt.node.a3eee28e73cc5d75a2fa"
+  ],
+  [
+   "work/next",
+   "oc.rt.node.ef34c7208d2882fcaa01"
+  ],
+  [
+   "work/explain",
+   "oc.rt.node.ef44bbef3119366db5c3"
+  ],
+  [
+   "work/tidy",
+   "oc.rt.node.2b7fa6d5411b1ec8aa68"
   ],
   [
    "work/list-tasks",
@@ -1477,6 +1521,14 @@
    "oc.rt.node.1689d08f71ae50b5afae"
   ],
   [
+   "team/consult",
+   "oc.rt.node.c230a895594400e38711"
+  ],
+  [
+   "team/capture",
+   "oc.rt.node.a531e8fa849278a37729"
+  ],
+  [
    "information",
    "oc.rt.node.dea7111a8406e27cfc8b"
   ],
@@ -1507,6 +1559,10 @@
   [
    "message",
    "oc.rt.node.ab530a13e45914982b79"
+  ],
+  [
+   "message/review",
+   "oc.rt.node.cb4cb69d7fc0bffbd9f0"
   ],
   [
    "message/list-messages",
@@ -1671,93 +1727,9 @@
   [
    "audit/append",
    "oc.rt.node.4dbde91b00aa7eef0a68"
-  ],
-  [
-   "oc",
-   "oc.rt.node.5f751e08c9cb40a3e239"
-  ],
-  [
-   "oc/do",
-   "oc.rt.node.9cdcc192a8afbc688308"
-  ],
-  [
-   "oc/next",
-   "oc.rt.node.0dc52fd205a04bfb7bd0"
-  ],
-  [
-   "oc/ask",
-   "oc.rt.node.5477d7ee0dc62fa729f4"
-  ],
-  [
-   "oc/result",
-   "oc.rt.node.673d0d2510645fa4e30c"
-  ],
-  [
-   "oc/learn",
-   "oc.rt.node.ae1b5062df8e3801c750"
-  ],
-  [
-   "oc/adopt",
-   "oc.rt.node.93be22f696b0074cc827"
-  ],
-  [
-   "oc/oc",
-   "oc.rt.node.e3f71cf5a8d1a9128222"
-  ],
-  [
-   "oc/work",
-   "oc.rt.node.ffdc86864e6355308e1b"
-  ],
-  [
-   "oc/project",
-   "oc.rt.node.e076e26c5183d1c449e2"
-  ],
-  [
-   "oc/team",
-   "oc.rt.node.6ca1eb1bfe096f7e5e22"
   ]
  ],
  "publication_ids": [
-  [
-   "prompt:do",
-   "oc.rt.pub.aa02dea0d4932fdaec86"
-  ],
-  [
-   "prompt:next",
-   "oc.rt.pub.c3726498c4130550c8c7"
-  ],
-  [
-   "prompt:ask",
-   "oc.rt.pub.28b412458d8f8ae6fec6"
-  ],
-  [
-   "prompt:result",
-   "oc.rt.pub.5f6db34033265a7e09be"
-  ],
-  [
-   "prompt:learn",
-   "oc.rt.pub.f8e41ee89cf35b209f40"
-  ],
-  [
-   "prompt:adopt",
-   "oc.rt.pub.55546f6df30ee76d2b26"
-  ],
-  [
-   "prompt:oc",
-   "oc.rt.pub.c3e96b694a6230311b7a"
-  ],
-  [
-   "prompt:work",
-   "oc.rt.pub.de56ec3dbdd6083724f1"
-  ],
-  [
-   "prompt:project",
-   "oc.rt.pub.5e6893c2b0c191e04bf9"
-  ],
-  [
-   "prompt:team",
-   "oc.rt.pub.44b6a93e1783da836e8b"
-  ],
   [
    "resource:project://index",
    "oc.rt.pub.ec0ff1ad7ee022757cea"

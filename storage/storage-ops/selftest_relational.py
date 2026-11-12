@@ -81,7 +81,6 @@ class RelationalTests(unittest.TestCase):
             ("oc_app.modules.project.adapters", "ObjectDbKnowledgePromotionRepository"),
             ("oc_app.modules.project.adapters", "ObjectDbProjectWorkspaceRepository"),
             ("oc_app.modules.project_intent.adapters", "ObjectDbProjectIntentRepository"),
-            ("oc_app.modules.project_adoption.adapters", "ObjectDbAdoptionRepository"),
             ("oc_app.modules.audit.adapters", "ObjectDbReceiptRepository"),
             ("oc_app.modules.work.adapters", "ObjectDbPlanReceiptRepository"),
             ("oc_app.modules.information.adapters", "ObjectDbInformationRepository"),

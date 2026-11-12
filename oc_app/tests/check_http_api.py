@@ -10,6 +10,7 @@ from types import SimpleNamespace
 from contexture import Principal, current_principal
 
 from oc_app.http_api.application import build_module_route_api
+from oc_app.capabilities.action_catalog import ActionCatalog
 from oc_app.http_api.routes import HUMAN_ROUTES
 from oc_app.http_api.work import WorkHttpQuery
 from oc_app.modules.work.application import WorkActor, WorkApplication
@@ -282,6 +283,7 @@ async def check() -> None:
         project_workspace_api=api, work_lease_api=api,
         project_api=api,
         external_tools_api=api,
+        actions_api=ActionCatalog(),
         resident_api=api,
         reconciliation_api=reconciliation,
     )
@@ -322,6 +324,14 @@ async def check() -> None:
     assert await request(app, "GET", "/v1/system/external-tools") == (
         200, {"schema": "oc.external-tools/1", "count": 0, "external_tools": []},
     )
+    # Clients get the buttons and the one sentence, never the procedure.
+    status, work_actions = await request(app, "GET", "/v1/actions?module=work")
+    assert status == 200 and work_actions["count"] == 4
+    assert {row["ref"] for row in work_actions["actions"]} == {
+        "work/plan", "work/next", "work/explain", "work/tidy"}
+    assert all(set(row) == {"ref", "module", "name", "title", "sentence", "target"}
+               for row in work_actions["actions"])
+    assert (await request(app, "GET", "/v1/actions"))[1]["count"] == 14
     workspace = await request(app, "POST", "/v1/project-workspace", body={
         "project": "demo", "machine_ref": "machine://beijing", "workspace": "/srv/demo",
     })

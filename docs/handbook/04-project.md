@@ -19,21 +19,17 @@ Project 是 OC 唯一的长期内容与工作对象。它可以代表工程、�
 5. 只用于分类或关系提示的 Tag；
 6. 初始 Resource（如果已有详细目标、约束或资料）。
 
-Project 可以没有代码目录。方向、知识、目标和资料型 Project 不应被迫伪造 Workspace。需要在本地执行时，再在目标机器绑定真实目录。
+Project 不需要代码目录，也不再绑定本机目录。
 
 Cockpit 主要用于浏览、判断和进入工作；创建由 Agent 预演后写入，避免浏览器同时承担目录身份和本机安全检查。
 
-## 绑定或接管 Workspace
+## 新建与维护
 
-一个 Project 可以绑定多个 Workspace。绑定流程是：
+在项目列表点「新建项目」，或在某个 Project 页点「存入、整理、合并、提炼」，把复制出的那句话发给你的 Agent。
+Agent 会先给你看将要写入的内容，得到确认后才写。你也可以直接在「系统 › 文件」里编辑项目资料。
 
-1. 在目标机器进入真实目录；
-2. 告诉已接入 Agent“将当前目录绑定到 `<project>`”；
-3. Agent 只读检查 canonical root、已有锚、目标 Project 与冲突；
-4. 用户确认后事务性写入锚并登记 Workspace；
-5. 回读 Project 与 Workspace receipt。
-
-不要手写 `.oc/project`，不要用目录名猜 Project slug，也不要把一个目录绑定成多个 Project 身份。
+Project 目录绑定（在本机目录写入 `.oc/project` 锚）已于 2026-11-12 删除；此前绑定过的目录仍显示在 Project 的
+工作目录列表中，可以撤销，不能新增。
 
 ## Project 页面
 

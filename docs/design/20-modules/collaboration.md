@@ -71,10 +71,11 @@ DevCodex、CodeReviewerCodex 与 OfficeDocsCodex 不再直接声明 a-*。
 
 ### 3.2 学习与声明治理
 
-`/learn` 是高质量人工策展入口，不是后台自动学习任务。它回顾当前 Session 后把项目知识写入 Memory，
+人工策展不是后台自动学习任务（原 `/learn` 命令已随 `oc` 命令根删除，见 [MCP](../30-interfaces/mcp.md)）。
+策展回顾当前 Session 后把项目知识写入 Memory，
 或把 Role/Skill/Tool/绑定/下线建议写成 `team/ops/govern/create-draft`；只有明确的人类决定才调用
 `team/ops/govern/decide-draft`。approve 只产生允许后续 PR/apply 的 receipt，不直接改 Contexture 声明。
-`/learn` 与自动优化共用同一声明治理终点，但入口不同：前者由人主动策展，后者只消费显式审核过的
+人工策展与自动优化共用同一声明治理终点，但入口不同：前者由人主动策展，后者只消费显式审核过的
 Taskset。Team 不运行独立的学习周报或维护第二份学习汇总与 freshness 状态。
 
 ### 3.3 Team 内部运营
@@ -221,6 +222,6 @@ Audit 追加不可变 receipt，记录 actor、动作、对象和结果。它用
 `oc_app/capabilities/team/role.py:9`、`oc_app/capabilities/team/profile.py:34`、
 `oc_app/capabilities/team/tools/__init__.py:1`、`oc_app/modules/team/application/service.py:24`、
 `oc_app/modules/team/application/ops_service.py:1`、`oc_app/modules/team/providers/skillopt_sleep/server.py:1`、
-`oc_app/capabilities/commands/bodies/learn.md:1`、`hands/adapters/catalog.py:1`、
+`hands/adapters/catalog.py:1`、
 `oc_app/modules/work/application/leases.py:1`、
 `oc_app/modules/audit/application/service.py:10`。

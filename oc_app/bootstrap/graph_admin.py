@@ -42,6 +42,7 @@ CORE_MIGRATION_ERRORS = frozenset({
     "binding_contract_invalid",
     "binding_contract_required",
     "binding_not_found",
+    "core_nodes_retired",
     "profile_identity_migration_required",
 })
 _RELEASE_ID = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]{0,127}\Z")
@@ -111,6 +112,10 @@ def compatibility(graph: ManagedOCGraph) -> dict:
                 "migratable": error.code in CORE_MIGRATION_ERRORS,
                 "graph_id": graph.graph_id, "revision": head.revision,
                 "error": error.code}
+    if graph.retired_core_ids():
+        return {"ok": True, "compatible": False, "initialized": True,
+                "migratable": True, "graph_id": graph.graph_id,
+                "revision": head.revision, "error": "core_nodes_retired"}
     return {"ok": True, "compatible": True, "initialized": True,
             "graph_id": graph.graph_id, "revision": head.revision,
             "definition_digest": head.definition_digest}

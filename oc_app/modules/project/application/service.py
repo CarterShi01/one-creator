@@ -10,7 +10,6 @@ from typing import Any
 from urllib.parse import unquote
 
 from . import commands
-from .binding import ProjectBindingApplication
 from .navigation import ManagedProjectNavigation
 from .ports import ProjectRepository
 
@@ -26,7 +25,6 @@ class ProjectApplication:
     context_storage: Any | None = None
     resource_search: Any | None = None
     context_authorize: Callable[[str, bool], None] | None = None
-    binding: ProjectBindingApplication | None = None
     knowledge: Any | None = None
     access_authorize: Callable[[str, str], None] | None = None
     authorize_create: Callable[[], None] | None = None
@@ -99,50 +97,6 @@ class ProjectApplication:
             self.on_project_created(self.repository.project(slug))
         return result
 
-    def create_project_with_binding(
-        self, *, slug: str, root_fingerprint: str, machine_ref: str,
-        target_id: str, expected_state_digest: str, request_digest: str,
-        workflow_ref: str | None = None, **changes: Any,
-    ) -> dict:
-        """Create a Project and its required local binding intent together.
-
-        The absolute path deliberately stays on the Agent machine.  Its
-        inspected identity is required here, so a supported create operation
-        can never produce a Project without a directory-binding workflow.
-        """
-        try:
-            self.repository.project(slug)
-        except KeyError:
-            pass
-        else:
-            raise ValueError(f"Project {slug!r} already exists; revise it under CAS")
-        if self.authorize_create is not None:
-            self.authorize_create()
-        binding = self._binding()
-        binding.validate_intent(
-            root_fingerprint=root_fingerprint, machine_ref=machine_ref,
-            target_id=target_id, expected_state_digest=expected_state_digest,
-            request_digest=request_digest, workflow_ref=workflow_ref,
-        )
-        candidate = commands.prepare_project(
-            self.repository, slug=slug, now=self.clock(),
-            expected_revision=None, **changes,
-        )
-        if self.actor_ref is not None:
-            candidate = candidate.model_copy(update={"owner_ref": self.actor_ref()})
-        self._require_type_roles(candidate.types)
-        ticket = binding.issue_create(
-            project=candidate, root_fingerprint=root_fingerprint,
-            machine_ref=machine_ref, target_id=target_id,
-            expected_state_digest=expected_state_digest,
-            request_digest=request_digest, workflow_ref=workflow_ref,
-        )
-        return {
-            "ok": True, "slug": slug, "created": False,
-            "state": "awaiting_local_binding", "revision": candidate.revision,
-            "binding": ticket,
-        }
-
     def revise_project(
         self, *, slug: str, expected_revision: int, **changes: Any
     ) -> dict:
@@ -190,24 +144,6 @@ class ProjectApplication:
 
     def resolve_document_target(self, *, slug: str, genre: str, path: str = "") -> dict:
         return self._context_store().resolve(slug, genre, path)
-
-    def issue_binding(self, *, project_slug: str, root_fingerprint: str, machine_ref: str,
-                      target_id: str, expected_state_digest: str, request_digest: str,
-                      workflow_ref: str | None = None) -> dict:
-        self._authorize(project_slug, "update")
-        self._require_type_roles(self.repository.project(project_slug).types)
-        return self._binding().issue(
-            project_slug=project_slug, root_fingerprint=root_fingerprint,
-            machine_ref=machine_ref, target_id=target_id,
-            expected_state_digest=expected_state_digest, request_digest=request_digest,
-            workflow_ref=workflow_ref,
-        )
-
-    def get_binding_manifest(self, *, ticket: str) -> dict:
-        return self._binding().manifest(ticket=ticket)
-
-    def record_binding_receipt(self, *, ticket: str, receipt: dict) -> dict:
-        return self._binding().receipt(ticket=ticket, receipt=receipt)
 
     def propose_knowledge(self, **command: Any) -> dict:
         slug = str(command.get("project") or "").removeprefix("project://").strip()
@@ -426,11 +362,6 @@ class ProjectApplication:
         if self.context_storage is None:
             raise RuntimeError("ProjectContext storage is not configured")
         return self.context_storage
-
-    def _binding(self) -> ProjectBindingApplication:
-        if self.binding is None:
-            raise RuntimeError("Project Binding is not configured")
-        return self.binding
 
     def _knowledge(self):
         if self.knowledge is None:

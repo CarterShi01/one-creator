@@ -5,6 +5,7 @@ import type { SpacePage } from "@oc/contract/experience";
 import { F5DenseOperations } from "@/floorplans";
 import { EvidenceFooter, IdentityBand } from "@/ui";
 import { queryKeys } from "@/query";
+import { ModuleActions } from "../actions";
 
 export function currentPatch(patch: RoutePatch): string { return patchRoute(window.location.href, patch).href; }
 export function replacePatch(patch: RoutePatch): void {
@@ -24,7 +25,8 @@ export function TeamIdentity({ page, lens, snapshot }: { readonly page: SpacePag
   const portal = page.team.portal;
   return <IdentityBand eyebrow={`Team / ${lens}`} title="团队能力系统" meta={snapshot
     ? <span>{snapshot.catalog.counts.role - 1} Role · {snapshot.catalog.counts.skill + snapshot.catalog.counts.tool} 成员实例 · {new Set(snapshot.roster.map((profile) => profile.division).filter(Boolean)).size} 职能 · accepted metadata</span>
-    : <span>{portal?.stats.roles ?? page.team.roles} Role · {portal?.stats.resources ?? "—"} 资源 · {page.team.divisions.length} 职能</span>} />;
+    : <span>{portal?.stats.roles ?? page.team.roles} Role · {portal?.stats.resources ?? "—"} 资源 · {page.team.divisions.length} 职能</span>}
+    actions={<ModuleActions module="team" />} />;
 }
 
 export function TeamUnavailable({ onRetry }: { readonly onRetry: () => void }) {

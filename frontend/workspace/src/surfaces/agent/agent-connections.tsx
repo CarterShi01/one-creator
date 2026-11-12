@@ -6,6 +6,7 @@ import { F5DenseOperations } from "@/floorplans";
 import { agentApi, agentQueries, durationLabel, instantLabel, queryKeys, reachabilityLabel, wakeLevelLabel } from "@/query";
 import { getPlatformBridge } from "@/platform/runtime";
 import { EvidenceFooter, IdentityBand } from "@/ui";
+import { ModuleActions } from "../actions";
 
 function CopyText({ value, label }: { readonly value: string | null; readonly label: string }) {
   const [status, setStatus] = useState("");
@@ -104,7 +105,7 @@ export function AgentConnectionsSurface({ route, navigation, onNavigate }: {
   const counts = { on_call: 0, periodic: 0, needs_reminder: 0 };
   for (const agent of agents) counts[agent.state] += 1;
   return <F5DenseOperations label="Agent Connections" state="normal" route={{ canonicalHref: "/cockpit?v=agent&agent_view=connections", detailParam: "agent", detailPresentation: "drawer", selectionActive: Boolean(selected || showSetup), restorationKey: "agent-connections-title" }}
-    identity={<IdentityBand eyebrow="Agent" title="Agent 与连接" meta={<span>{agents.length} 个 Agent · {counts.on_call} 个随叫随到 · {counts.periodic} 个定时查看 · {counts.needs_reminder} 个需要你提醒</span>} actions={<button type="button" onClick={() => { setShowSetup(true); select(null); }}>＋ 接入 Agent</button>} />}
+    identity={<IdentityBand eyebrow="Agent" title="Agent 与连接" meta={<span>{agents.length} 个 Agent · {counts.on_call} 个随叫随到 · {counts.periodic} 个定时查看 · {counts.needs_reminder} 个需要你提醒</span>} actions={<><ModuleActions module="agent" /><button type="button" onClick={() => { setShowSetup(true); select(null); }}>＋ 接入 Agent</button></>} />}
     tertiaryNavigation={navigation}
     toolbar={<div className="oc-agent-tools"><p>每个 Agent 只看一件事：有任务时它多快会来领取。</p><button type="button" disabled={dispatch.isFetching} onClick={() => void dispatch.refetch()}>{dispatch.isFetching ? "正在检查…" : "重新检查"}</button></div>}
     primary={<main className="oc-agent-directory" id="agent-connections-title" tabIndex={-1}>
