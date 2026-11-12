@@ -2,23 +2,23 @@
   "schemaVersion": 2,
   "product": "OC",
   "scope": "windows-first",
-  "version": "0.4.4",
+  "version": "0.4.6",
   "channel": "dev-preview",
   "label": "DEV PREVIEW",
   "releaseNotes": [
     "Windows x64 is available to invited testers through the official website preview gate.",
-    "The Client now checks this official website for signed release metadata and offers an explicit download, verify, upgrade and restart flow.",
-    "Mac builds are frozen and are not required by the Windows-first release scope.",
-    "This protected native candidate is unsigned; Windows may show an unknown-publisher warning during the private preview.",
-    "One OC account owns device sign-in, private Workspace access, and local or central Instances."
+    "The protected runtime compiles 688 product modules into the native library and does not ship the OC product as Python source.",
+    "The Client checks this official website, verifies the signed release metadata, exact size and SHA-256, then offers an explicit upgrade and restart flow.",
+    "A real 0.4.5 to 0.4.6 canary upgrade and an injected-failure rollback both preserved the OC identity, device sessions and durable database rows.",
+    "This private-preview candidate is unsigned; Windows may show an unknown-publisher warning."
   ],
   "artifacts": [
     {
       "platform": "windows",
       "arch": "x64",
-      "filename": "OC-0.4.4-win-x64.exe",
-      "size": 159881475,
-      "sha256": "e82746129c9f0e7b7ed58936e75181b005b93a8deb7019683e10108dc1f56f8c",
+      "filename": "OC-0.4.6-win-x64.exe",
+      "size": 159807970,
+      "sha256": "b9a9313651cc86800e822c71506b451a5a94f5aa276554ae2182fd76ced4a477",
       "contentType": "application/vnd.microsoft.portable-executable",
       "signing": "unsigned",
       "available": true
