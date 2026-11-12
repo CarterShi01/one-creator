@@ -105,6 +105,7 @@ test("official server exchanges the code without exposing it to Nginx", async ()
     assert.equal(accepted.status, 204);
     const setCookie = accepted.headers.get("set-cookie");
     assert.match(setCookie, /^oc_preview_access=v1\./);
+    assert.match(setCookie, /; Max-Age=2592000;/);
     assert.match(setCookie, /; HttpOnly; SameSite=Lax$/);
     assert.doesNotMatch(setCookie, /; Secure$/);
     const browserCookie = setCookie.split(";", 1)[0];

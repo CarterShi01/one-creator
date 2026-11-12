@@ -45,7 +45,7 @@ if (Boolean(previewCodeSha256) !== Boolean(previewSessionSecretBase64)) {
 const previewAccess = previewCodeSha256 ? {
   codeSha256: previewCodeSha256,
   sessionSecretBase64: previewSessionSecretBase64,
-  ttlSec: envNum("OC_PREVIEW_SESSION_TTL_SEC", 7 * 24 * 3600),
+  ttlSec: envNum("OC_PREVIEW_SESSION_TTL_SEC", 30 * 24 * 3600),
   cookieSecure: login.cookieSecure,
 } : null;
 
