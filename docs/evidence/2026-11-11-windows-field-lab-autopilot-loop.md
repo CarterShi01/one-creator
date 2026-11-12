@@ -405,3 +405,27 @@ added fingerprint `2cc487062899e89101d223fdc7c96eb80272f29615fa6c5b4723ec1649ff0
 once to central `work://task/7`; immediate replay deduplicated. This closes the
 deterministic Windows observation-to-center edge on the VPS. It does not claim
 the inaccessible company workstation or a founder verdict.
+
+## Central direct-MCP runtime deployment
+
+On 2026-11-12 the retained private-cloud Instance was backed up and upgraded
+in place from `0.4.1-rc.10-e140ffbe079a` to
+`0.4.1-rc.11-d3747ad46604`. The pre-upgrade archive is
+`pre-direct-mcp-d3747ad46604-20261112.zip` (43,064,019 bytes, 5,428 files).
+The Instance ID remained `10b3cd0fee6d2c8ef45c7e80a72d1bd1`, Owner claim
+remained ready, native doctor passed all six checks, both supervised services
+were healthy, and systemd reported zero restarts after the cutover.
+
+The public setup contract now advertises
+`https://carter-oc.enjoyapier.cloud/mcp` as Streamable HTTP with OAuth
+authorization-code PKCE and browser confirmation. An unauthenticated external
+initialize request returned `401`, a Bearer challenge, and protected-resource
+metadata scoped to `oc:mcp`. The download contract deliberately remained
+`software.state=unavailable`; this deployment did not expose the unsigned
+private installer.
+
+The real company workstation requires no Tailscale address or inbound operator
+connection. Its Observer initiates outbound HTTPS to the central MCP endpoint,
+while its Test Agent and named observation target use the workstation-local
+loopback MCP endpoint. Both browser confirmations use the same OC account; no
+new user-visible credential model was introduced.

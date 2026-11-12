@@ -91,6 +91,44 @@ installer. No GitHub or registry is in the customer path.
 Exit: one real daily-use report travels from local observation to a durable
 central Task without copying private transcripts or company source.
 
+### Company-workstation connection boundary
+
+The company workstation is not a remotely managed deployment target. It does
+not need a Tailscale address, inbound SSH, Remote Desktop, or a direct control
+channel from the Linux operator. Both workstation Agents initiate ordinary
+outbound HTTPS connections:
+
+```text
+daily Test Agent -> http://127.0.0.1:8787/mcp       -> workstation-local OC
+Observer Agent   -> http://127.0.0.1:8787/mcp       -> named observation target
+Observer Agent   -> https://carter-oc.enjoyapier.cloud/mcp -> central OC report/control plane
+```
+
+The local and central OAuth confirmations use the same OC account. They are
+separate audience-bound browser sessions, not separate product accounts or
+user-visible service credentials. The Observer must use distinct connection
+names so a report cannot be written back to the target by mistake:
+
+```powershell
+codex mcp add oc-under-test --url http://127.0.0.1:8787/mcp
+codex mcp login oc-under-test
+codex mcp add oc-central --url https://carter-oc.enjoyapier.cloud/mcp
+codex mcp login oc-central
+```
+
+The daily Test Agent connects only to the local Instance:
+
+```powershell
+codex mcp add oc-local --url http://127.0.0.1:8787/mcp
+codex mcp login oc-local
+```
+
+Human work on the workstation is limited to launching the private installer,
+approving the two browser OAuth confirmations, supplying the lived-experience
+verdict, and allowing a planned reboot. No Windows password, OC password,
+access code, OAuth token, company transcript, or source file belongs in the
+central Task.
+
 ## Phase 5 — Automated repair loop
 
 - [x] Create the central `Windows Field Lab` Project, templates and state
