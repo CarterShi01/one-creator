@@ -13,6 +13,7 @@ import tempfile
 import time
 import unittest
 import zipfile
+from contextlib import closing
 from pathlib import Path
 from unittest import mock
 
@@ -424,11 +425,15 @@ class LifecycleTest(_Directory):
         database = self.root / "data" / "oc" / "state"
         database.mkdir(parents=True, exist_ok=True)
         import sqlite3
-        with sqlite3.connect(database / "oc.db") as connection:
+        with closing(sqlite3.connect(database / "oc.db")) as connection:
             connection.execute("PRAGMA journal_mode=WAL")
             connection.execute("CREATE TABLE t(v TEXT)")
             connection.execute("INSERT INTO t VALUES('before')")
+            connection.commit()
         (self.root / "state" / "logs" / "oc-app.log").write_text("not carried")
+        graph_runtime = database / "graph" / "runtime"
+        graph_runtime.mkdir(parents=True)
+        (graph_runtime / "writer.lock").write_text("live single-writer lock")
         result = lifecycle.backup(self.root)
         archive = Path(result["archive"])
         with zipfile.ZipFile(archive) as bundle:
@@ -436,11 +441,13 @@ class LifecycleTest(_Directory):
         self.assertIn("data/oc/state/oc.db", names)
         self.assertIn("config/native-secrets.json", names)
         self.assertNotIn("state/logs/oc-app.log", names)
-        with sqlite3.connect(database / "oc.db") as connection:
+        self.assertNotIn("data/oc/state/graph/runtime/writer.lock", names)
+        with closing(sqlite3.connect(database / "oc.db")) as connection:
             connection.execute("UPDATE t SET v='after'")
+            connection.commit()
         restored = lifecycle.restore(self.root, archive=archive)
         self.assertTrue(restored["restored"])
-        with sqlite3.connect(database / "oc.db") as connection:
+        with closing(sqlite3.connect(database / "oc.db")) as connection:
             self.assertEqual(connection.execute("SELECT v FROM t").fetchone()[0], "before")
         self.assertEqual(state.load_placement(self.root).instance_id, result["instance_id"])
         self.assertTrue(Path(restored["previous_state"]).is_dir())

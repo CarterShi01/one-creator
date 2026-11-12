@@ -23,6 +23,7 @@ import shutil
 import sqlite3
 import tempfile
 import zipfile
+from contextlib import closing
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
@@ -37,8 +38,14 @@ MANIFEST = "manifest.json"
 #: Top-level Instance entries a backup carries.
 _INCLUDED = ("config", "data", "state")
 #: Relative paths (prefixes) never carried: logs, live supervisor state, locks.
-_EXCLUDED_PREFIXES = ("state/logs/", "state/native/supervisor.", "state/native/stop-request",
-                      "state/maintenance.lock")
+_EXCLUDED_PREFIXES = (
+    "state/logs/", "state/native/supervisor.", "state/native/stop-request",
+    "state/maintenance.lock",
+    # Contexture owns this live single-writer lock.  It can be unreadable on
+    # Windows while the graph is open and must always be recreated, never
+    # restored, on the destination instance.
+    "data/oc/state/graph/runtime/writer.lock",
+)
 _SQLITE_HEADER = b"SQLite format 3\x00"
 
 
@@ -85,11 +92,14 @@ def _members(root: Path):
 def _sqlite_copy(source: Path, target: Path) -> None:
     """Consistent copy of a live database through SQLite's backup API."""
     uri = f"file:{source.as_posix()}?mode=ro"
-    with sqlite3.connect(uri, uri=True, timeout=30) as reader, \
-            sqlite3.connect(str(target)) as writer:
+    # sqlite3.Connection.__exit__ commits or rolls back but does not close the
+    # connection.  Explicit closing is required before Windows can read and
+    # later remove the staged snapshot.
+    with closing(sqlite3.connect(uri, uri=True, timeout=30)) as reader, \
+            closing(sqlite3.connect(str(target))) as writer:
         reader.backup(writer)
     # A standalone copy must not depend on a WAL file it does not carry.
-    with sqlite3.connect(str(target)) as writer:
+    with closing(sqlite3.connect(str(target))) as writer:
         writer.execute("PRAGMA journal_mode=DELETE")
 
 
