@@ -67,7 +67,7 @@ function notify(channel, value) {
 const updater = new DesktopUpdater({
   fetcher: (url, init) => net.fetch(url, init),
   currentVersion: app.getVersion(), userData: app.getPath("userData"),
-  packaged: app.isPackaged,
+  packaged: app.isPackaged, resourcesPath: process.resourcesPath, executablePath: process.execPath,
   onChange: (state) => notify("oc:update-state", state),
 });
 
@@ -421,8 +421,9 @@ else {
         detail: "OC 将关闭并重新启动。你的项目、账户登录和中心 OC 连接会保留。",
       });
       if (response !== 1) return updater.status();
-      const plan = updater.installPlan({
+      const plan = await updater.installPlan({
         resourcesPath: process.resourcesPath, installDirectory: path.dirname(process.execPath),
+        stateRoot: data.root, executablePath: process.execPath,
         parentPid: process.pid, receiptPath: path.join(app.getPath("userData"), "updates", "last-update.json"),
       });
       if (lastState.mode === "create") await invoke("stop", { confirmed: true });

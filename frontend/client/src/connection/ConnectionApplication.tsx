@@ -552,6 +552,21 @@ function UpdateControl({ host, defaultOpen }: { host: NativeHost; defaultOpen: b
     <summary>应用更新{phase === "available" || phase === "downloaded" ? ` · ${update?.availableVersion} 可用` : ""}</summary>
     <div className="oc-update__body" role="status" aria-live="polite">
       <p>当前版本：{update?.currentVersion ?? "正在读取"}。更新只从 OC 官网获取，并验证发布签名、文件大小和 SHA-256。</p>
+      {update?.lastUpdate?.status === "accepted" ? <p className="oc-connection__success">
+        上次升级到 {update.lastUpdate.candidateVersion} 已通过健康检查，数据和登录状态均已保留。
+      </p> : null}
+      {update?.lastUpdate?.status === "rolled-back" ? <p className="oc-connection__error">
+        上次候选版本未通过健康检查，OC 已自动恢复到 {update.lastUpdate.rollbackVersion}。
+      </p> : null}
+      {update?.lastUpdate?.status === "rollback-failed" ? <p className="oc-connection__error">
+        上次升级及自动回滚均未完成，请停止继续升级并导出诊断信息。
+      </p> : null}
+      {update?.lastUpdate?.status === "failed" ? <p className="oc-connection__error">
+        上次升级在修改当前安装前已安全停止：{update.lastUpdate.failure ?? "前置检查未通过"}
+      </p> : null}
+      {update?.lastUpdate?.status === "started" ? <p className="oc-connection__error">
+        上次升级没有生成完成回执，请先检查当前版本和诊断信息。
+      </p> : null}
       {phase === "access-required" ? <form className="oc-update__access" onSubmit={(event) => { void submitCode(event); }}>
         <label>官网内测码<input name="preview-code" type="password" required minLength={20} maxLength={128} autoComplete="off" spellCheck={false} /></label>
         <p>内测码仅发送到官网换取当前设备的安全会话，不会保存到 OC 配置或日志。</p>
@@ -564,6 +579,10 @@ function UpdateControl({ host, defaultOpen }: { host: NativeHost; defaultOpen: b
       </> : null}
       {phase === "checking" ? <p>正在检查官网版本…</p> : null}
       {phase === "up-to-date" ? <p className="oc-connection__success">已是最新版本。</p> : null}
+      {phase !== "access-required" && update?.rollbackReady
+        ? <p className="oc-connection__success">当前版本已建立安全回滚基线。</p> : null}
+      {phase !== "access-required" && update?.rollbackIssue
+        ? <p className="oc-connection__error">暂不能一键升级：{update.rollbackIssue}</p> : null}
       {phase === "downloading" ? <p>正在下载并校验：{Math.round((update?.progress ?? 0) * 100)}%</p> : null}
       {phase === "installing" ? <p>正在关闭 OC 并安装更新…</p> : null}
       <div className="actions">
@@ -572,7 +591,7 @@ function UpdateControl({ host, defaultOpen }: { host: NativeHost; defaultOpen: b
         {phase === "available"
           ? <button type="button" disabled={working} onClick={() => { void act(() => host.updates!.download()); }}>下载更新</button> : null}
         {phase === "downloaded"
-          ? <button type="button" disabled={working} onClick={() => { void act(() => host.updates!.install()); }}>升级并重启</button> : null}
+          ? <button type="button" disabled={working || !update?.rollbackReady} onClick={() => { void act(() => host.updates!.install()); }}>升级并重启</button> : null}
       </div>
     </div>
   </details>;

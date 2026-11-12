@@ -33,6 +33,8 @@ test("the effective installer configuration registers the OC scheme on both plat
   const nsis = fs.readFileSync(path.join(__dirname, "..", "installer", "lifecycle.nsh"), "utf8");
   assert.match(nsis, /!macro customInstall/);
   assert.match(nsis, /WriteRegStr SHCTX.*URL Protocol/);
+  assert(nsis.includes('$APPDATA\\OC\\updates\\installed'));
+  assert(nsis.includes('OC-${VERSION}-win-x64.exe'));
   assert(nsis.includes('" -- "%1"'));
   assert.match(nsis, /ReadRegStr \$R5 SHCTX/);
   assert.match(nsis, /\$\{If\} \$R5 ==/);
@@ -140,8 +142,11 @@ test("the user-facing Windows updater verifies exact native bytes before applyin
   const script = fs.readFileSync(path.join(__dirname, "..", "scripts", "windows-apply-update.ps1"), "utf8");
   for (const contract of [
     "SHA256]::Create", "Microsoft.PowerShell.Security.psd1", "Get-AuthenticodeSignature", "SignatureStatus]::Valid",
-    "AllowUnsignedPrivateCandidate", "NSIS installer exited", "oc.windows-client-update/1",
+    "AllowUnsignedPrivateCandidate", "AllowUnsignedPrivateRollback", "NSIS installer exited",
+    "oc.windows-client-update/2", "Assert-Preserved", "PRAGMA quick_check", "database_durable_rows",
+    "Install-Nsis $rollback", "rolled-back", "rollback-failed", "InjectPostInstallHealthFailure",
   ]) assert(script.includes(contract), `Windows client updater lost ${contract}.`);
+  assert.doesNotMatch(script, /database_sha256/);
   assert.doesNotMatch(script, /Invoke-Expression|Invoke-WebRequest|DownloadFile|Start-BitsTransfer/);
   const config = require("../package.json");
   assert(config.build.extraResources.some((resource) => resource.to === "updates/windows-apply-update.ps1"));

@@ -69,6 +69,15 @@ export interface UpdateState {
   readonly releaseNotes: readonly string[];
   readonly progress: number;
   readonly needsPreviewCode: boolean;
+  readonly rollbackReady: boolean;
+  readonly rollbackIssue: string | null;
+  readonly lastUpdate: {
+    readonly status: "started" | "accepted" | "rolled-back" | "rollback-failed" | "failed";
+    readonly observedAt: string;
+    readonly candidateVersion: string;
+    readonly rollbackVersion: string;
+    readonly failure: string | null;
+  } | null;
   readonly error: string | null;
   readonly signature?: "Valid" | "NotSigned";
 }

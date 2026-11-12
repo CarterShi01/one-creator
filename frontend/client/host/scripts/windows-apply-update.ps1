@@ -2,10 +2,18 @@
 param(
   [Parameter(Mandatory = $true)] [string] $Installer,
   [Parameter(Mandatory = $true)] [ValidatePattern('^[a-fA-F0-9]{64}$')] [string] $Sha256,
+  [Parameter(Mandatory = $true)] [ValidatePattern('^\d+\.\d+\.\d+$')] [string] $ExpectedAppVersion,
+  [Parameter(Mandatory = $true)] [string] $RollbackInstaller,
+  [Parameter(Mandatory = $true)] [ValidatePattern('^[a-fA-F0-9]{64}$')] [string] $RollbackSha256,
+  [Parameter(Mandatory = $true)] [ValidatePattern('^\d+\.\d+\.\d+$')] [string] $ExpectedRollbackAppVersion,
+  [Parameter(Mandatory = $true)] [string] $ExpectedRollbackRuntimeRelease,
   [Parameter(Mandatory = $true)] [string] $InstallDirectory,
-  [Parameter(Mandatory = $true)] [int] $ParentPid,
+  [Parameter(Mandatory = $true)] [string] $StateRoot,
+  [Parameter(Mandatory = $true)] [ValidateRange(1, 2147483647)] [int] $ParentPid,
   [Parameter(Mandatory = $true)] [string] $ReceiptPath,
-  [switch] $AllowUnsignedPrivateCandidate
+  [switch] $AllowUnsignedPrivateCandidate,
+  [switch] $AllowUnsignedPrivateRollback,
+  [switch] $InjectPostInstallHealthFailure
 )
 
 Set-StrictMode -Version Latest
@@ -21,20 +29,17 @@ function Full-LocalPath([string] $Value, [string] $Label) {
   return $resolved
 }
 
-function Write-Receipt([string] $Status, [string] $Failure = '') {
-  $receipt = [ordered]@{
-    schema = 'oc.windows-client-update/1'
-    observed_at = (Get-Date).ToUniversalTime().ToString('o')
-    status = $Status
-    installer_sha256 = $Sha256.ToLowerInvariant()
-    failure = $Failure
+function Owned-File([string] $Value, [string] $Label) {
+  $resolved = Full-LocalPath $Value $Label
+  $item = Get-Item -LiteralPath $resolved -Force
+  if ($item.PSIsContainer -or ($item.Attributes -band [IO.FileAttributes]::ReparsePoint)) {
+    throw "$Label must be one regular, unlinked file."
   }
-  $parent = Split-Path -Parent $script:Receipt
-  if (-not (Test-Path -LiteralPath $parent)) { New-Item -ItemType Directory -Path $parent | Out-Null }
-  [IO.File]::WriteAllText($script:Receipt, (($receipt | ConvertTo-Json -Compress) + [Environment]::NewLine))
+  return $item.FullName
 }
 
 function File-Digest([string] $Path) {
+  if (-not (Test-Path -LiteralPath $Path -PathType Leaf)) { return $null }
   $stream = [IO.File]::OpenRead($Path)
   try {
     $sha = [Security.Cryptography.SHA256]::Create()
@@ -43,22 +48,276 @@ function File-Digest([string] $Path) {
   } finally { $stream.Dispose() }
 }
 
-$candidate = Full-LocalPath $Installer 'Installer'
-$target = Full-LocalPath $InstallDirectory 'Install directory'
-$script:Receipt = Full-LocalPath $ReceiptPath 'Receipt path'
-$item = Get-Item -LiteralPath $candidate
-if ($item.PSIsContainer -or ($item.Attributes -band [IO.FileAttributes]::ReparsePoint)) {
-  throw 'Installer must be one regular, unlinked file.'
-}
-$actual = File-Digest $candidate
-if ($actual -ne $Sha256.ToLowerInvariant()) { throw 'Installer SHA-256 differs from the approved release.' }
-$signature = Get-AuthenticodeSignature -LiteralPath $candidate
-if ($signature.Status -ne [System.Management.Automation.SignatureStatus]::Valid -and
-    (-not $AllowUnsignedPrivateCandidate -or
-     $signature.Status -ne [System.Management.Automation.SignatureStatus]::NotSigned)) {
-  throw "Installer Authenticode status is $($signature.Status)."
+function Failure-Text([string] $Value) {
+  if ($Value.Length -le 2000) { return $Value }
+  return $Value.Substring(0, 2000)
 }
 
+function Write-Receipt($Receipt) {
+  $parent = Split-Path -Parent $script:ReceiptFile
+  if (-not (Test-Path -LiteralPath $parent)) { New-Item -ItemType Directory -Path $parent | Out-Null }
+  $temporary = "$($script:ReceiptFile).partial-$([Guid]::NewGuid().ToString('N'))"
+  try {
+    [IO.File]::WriteAllText($temporary, (($Receipt | ConvertTo-Json -Depth 8) + [Environment]::NewLine))
+    Move-Item -LiteralPath $temporary -Destination $script:ReceiptFile -Force
+  } finally { Remove-Item -LiteralPath $temporary -Force -ErrorAction SilentlyContinue }
+}
+
+$script:DurableTables = @(
+  'area', 'focus', 'goal', 'message', 'notification_subscription',
+  'oc_account_identity', 'oc_account_user', 'oc_scope_membership', 'oc_team_authority',
+  'oc_team_record', 'oc_tenant', 'project', 'project_member', 'record',
+  'work_board', 'work_task', 'work_task_comment', 'work_task_dependency'
+)
+
+function Database-Fingerprint {
+  $database = Join-Path $script:StateDirectory 'instance\data\oc\state\oc.db'
+  $runtime = Join-Path $script:InstallRoot 'resources\runtime'
+  $python = Join-Path $runtime 'python\python.exe'
+  if (-not (Test-Path -LiteralPath $database -PathType Leaf) -or
+      -not (Test-Path -LiteralPath $python -PathType Leaf)) {
+    return [ordered]@{ bytes = 0; quick_check = 'missing'; durable_counts = [ordered]@{} }
+  }
+  $program = @'
+import json
+import sqlite3
+import sys
+from pathlib import Path
+
+uri = Path(sys.argv[1]).resolve().as_uri() + "?mode=ro"
+connection = sqlite3.connect(uri, uri=True)
+try:
+    known = {row[0] for row in connection.execute(
+        "SELECT name FROM sqlite_master WHERE type='table'"
+    )}
+    counts = {}
+    for name in sys.argv[2:]:
+        if name in known:
+            quoted = '"' + name.replace('"', '""') + '"'
+            counts[name] = connection.execute(f"SELECT COUNT(*) FROM {quoted}").fetchone()[0]
+    print(json.dumps({
+        "quick_check": connection.execute("PRAGMA quick_check").fetchone()[0],
+        "durable_counts": counts,
+    }, sort_keys=True))
+finally:
+    connection.close()
+'@
+  $probe = Join-Path ([IO.Path]::GetTempPath()) ("oc-client-update-db-{0}.py" -f [Guid]::NewGuid().ToString('N'))
+  try {
+    [IO.File]::WriteAllText($probe, $program, [Text.UTF8Encoding]::new($false))
+    $output = & $python -I $probe $database $script:DurableTables
+    if ($LASTEXITCODE -ne 0) { throw 'OC database preservation probe failed.' }
+  } finally { Remove-Item -LiteralPath $probe -Force -ErrorAction SilentlyContinue }
+  $result = $output | ConvertFrom-Json
+  return [ordered]@{
+    bytes = (Get-Item -LiteralPath $database).Length
+    quick_check = $result.quick_check
+    durable_counts = $result.durable_counts
+  }
+}
+
+function Assert-Artifact([string] $Path, [string] $Digest, [string] $Label, [bool] $AllowUnsigned) {
+  if ((File-Digest $Path) -ne $Digest.ToLowerInvariant()) {
+    throw "$Label SHA-256 differs from its approved value."
+  }
+  $signature = Get-AuthenticodeSignature -LiteralPath $Path
+  if ($signature.Status -ne [System.Management.Automation.SignatureStatus]::Valid -and
+      (-not $AllowUnsigned -or $signature.Status -ne [System.Management.Automation.SignatureStatus]::NotSigned)) {
+    throw "$Label Authenticode status is $($signature.Status)."
+  }
+  return $signature.Status.ToString()
+}
+
+function Stop-Installed([bool] $RequireSafePreparation) {
+  $executable = Join-Path $script:InstallRoot 'OC.exe'
+  if (Test-Path -LiteralPath $executable -PathType Leaf) {
+    try {
+      $prepared = Start-Process -FilePath $executable -ArgumentList '--prepare-uninstall' -Wait -PassThru
+      if ($prepared.ExitCode -ne 0) { throw "installed OC refused safe preparation ($($prepared.ExitCode))." }
+    } catch { if ($RequireSafePreparation) { throw } }
+  }
+  $prefix = $script:InstallRoot.TrimEnd('\') + '\'
+  Get-CimInstance Win32_Process | Where-Object {
+    $_.ExecutablePath -and $_.ExecutablePath.StartsWith($prefix, [StringComparison]::OrdinalIgnoreCase)
+  } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
+  $deadline = (Get-Date).AddSeconds(30)
+  do {
+    $remaining = @(Get-CimInstance Win32_Process | Where-Object {
+      $_.ExecutablePath -and $_.ExecutablePath.StartsWith($prefix, [StringComparison]::OrdinalIgnoreCase)
+    })
+    if (-not $remaining) { return }
+    Start-Sleep -Milliseconds 500
+  } while ((Get-Date) -lt $deadline)
+  throw 'OC process tree did not stop within 30 seconds.'
+}
+
+function State-Fingerprint {
+  $instance = Join-Path $script:StateDirectory 'instance'
+  $native = Join-Path $instance 'config\native.json'
+  $placement = Get-Content -LiteralPath $native -Raw | ConvertFrom-Json
+  $profile = Join-Path $env:APPDATA 'OC'
+  return [ordered]@{
+    instance_id = $placement.instance_id
+    created_at = $placement.created_at
+    native_config_sha256 = File-Digest $native
+    database = Database-Fingerprint
+    install_id_sha256 = File-Digest (Join-Path $profile 'oc-install-id')
+    device_sessions_sha256 = File-Digest (Join-Path $profile 'oc-device-sessions.json')
+  }
+}
+
+function Assert-Preserved($Expected) {
+  $actual = State-Fingerprint
+  $checks = [ordered]@{}
+  foreach ($name in @('instance_id', 'created_at', 'native_config_sha256',
+      'install_id_sha256', 'device_sessions_sha256')) {
+    $checks[$name] = $actual[$name] -eq $Expected[$name]
+  }
+  $checks.database_exists = $actual.database.bytes -gt 0
+  $checks.database_integrity = $actual.database.quick_check -eq 'ok'
+  $regressions = @()
+  foreach ($property in $Expected.database.durable_counts.PSObject.Properties) {
+    $after = $actual.database.durable_counts.PSObject.Properties[$property.Name]
+    if ($null -eq $after -or [int64]$after.Value -lt [int64]$property.Value) {
+      $regressions += $property.Name
+    }
+  }
+  $checks.database_durable_rows = $regressions.Count -eq 0
+  return [ordered]@{
+    ok = $checks.Values -notcontains $false
+    checks = $checks
+    database = [ordered]@{
+      before_bytes = $Expected.database.bytes
+      after_bytes = $actual.database.bytes
+      durable_regressions = $regressions
+    }
+  }
+}
+
+function Install-Nsis([string] $Path) {
+  $process = Start-Process -FilePath $Path -ArgumentList @('/S', '/currentuser', "/D=$script:InstallRoot") -Wait -PassThru
+  if ($process.ExitCode -ne 0) { throw "NSIS installer exited $($process.ExitCode)." }
+  if (-not (Test-Path -LiteralPath (Join-Path $script:InstallRoot 'OC.exe') -PathType Leaf)) {
+    throw 'NSIS completed without installing OC.exe.'
+  }
+}
+
+function Configure-Runtime([string] $Runtime) {
+  foreach ($name in @('PYTHONHOME', 'PYTHONPATH', 'PYTHONSTARTUP', 'PYTHONUSERBASE', 'PYTHONSAFEPATH',
+      'PYTHONEXECUTABLE', 'PYTHONINSPECT', 'VIRTUAL_ENV', 'CONDA_PREFIX')) {
+    Remove-Item "Env:$name" -ErrorAction SilentlyContinue
+  }
+  $env:PYTHONPATH = [string]::Join(';', @(
+    (Join-Path $Runtime 'facade'), (Join-Path $Runtime 'product'), (Join-Path $Runtime 'envs\core')
+  ))
+  $env:PYTHONNOUSERSITE = '1'
+  $env:PYTHONDONTWRITEBYTECODE = '1'
+  $env:PYTHONUTF8 = '1'
+  $env:OC_NATIVE_RUNTIME = $Runtime
+}
+
+function Invoke-Runtime([string] $Runtime, [string] $Action) {
+  Configure-Runtime $Runtime
+  $request = @{ action = $Action; input = @{}; stateRoot = $script:StateDirectory } | ConvertTo-Json -Compress
+  $output = $request | & (Join-Path $Runtime 'python\python.exe') -s -m desktop.runtime
+  if ($LASTEXITCODE -ne 0) { throw "OC runtime action $Action exited $LASTEXITCODE." }
+  $response = $output | ConvertFrom-Json
+  if ($response.ok -ne $true) { throw "OC runtime action $Action did not confirm success." }
+  return $response.result
+}
+
+function Assert-Installed([string] $Version, [string] $ExpectedRelease, [bool] $AllowUnsigned) {
+  $application = Join-Path $script:InstallRoot 'OC.exe'
+  $actualVersion = (Get-Item -LiteralPath $application).VersionInfo.ProductVersion
+  if (-not $actualVersion.StartsWith("$Version.", [StringComparison]::Ordinal) -and $actualVersion -ne $Version) {
+    throw "Installed OC version $actualVersion differs from $Version."
+  }
+  $installedSignature = Get-AuthenticodeSignature -LiteralPath $application
+  if ($installedSignature.Status -ne [System.Management.Automation.SignatureStatus]::Valid -and
+      (-not $AllowUnsigned -or $installedSignature.Status -ne [System.Management.Automation.SignatureStatus]::NotSigned)) {
+    throw "Installed OC Authenticode status is $($installedSignature.Status)."
+  }
+  $runtime = Join-Path $script:InstallRoot 'resources\runtime'
+  $manifest = Get-Content -LiteralPath (Join-Path $runtime 'runtime.json') -Raw | ConvertFrom-Json
+  if ($manifest.schema -ne 'contextoctopus.native-bundle/1' -or
+      [string]$manifest.release_id -notmatch '^[0-9A-Za-z][0-9A-Za-z.-]{2,119}$') {
+    throw 'Installed runtime identity is invalid.'
+  }
+  if ($ExpectedRelease -and $manifest.release_id -ne $ExpectedRelease) {
+    throw 'Installed runtime release differs from the rollback baseline.'
+  }
+  $null = Invoke-Runtime $runtime 'start'
+  $status = Invoke-Runtime $runtime 'status'
+  if ($status.phase -ne 'ready') { throw 'Installed OC did not reach ready.' }
+  $server = Invoke-RestMethod -Uri 'http://127.0.0.1:8787/v1/server-info' -TimeoutSec 15
+  if ($server.schema -ne 'oc.server-info/1' -or $server.api_contract -ne 1) {
+    throw 'Installed OC server contract is unhealthy.'
+  }
+  $null = Invoke-Runtime $runtime 'stop'
+  return [ordered]@{
+    app_version = $actualVersion
+    runtime_release = $manifest.release_id
+    authenticode = $installedSignature.Status.ToString()
+    phase = $status.phase
+    server_schema = $server.schema
+    api_contract = $server.api_contract
+  }
+}
+
+function Resume-Installed([string] $Argument) {
+  $runtime = Join-Path $script:InstallRoot 'resources\runtime'
+  $null = Invoke-Runtime $runtime 'start'
+  Start-Process -FilePath (Join-Path $script:InstallRoot 'OC.exe') -ArgumentList $Argument
+}
+
+$script:InstallRoot = Full-LocalPath $InstallDirectory 'Install directory'
+$script:StateDirectory = Full-LocalPath $StateRoot 'State root'
+$script:ReceiptFile = Full-LocalPath $ReceiptPath 'Receipt path'
+$homeRoot = (Full-LocalPath $env:USERPROFILE 'User profile').TrimEnd('\')
+if ($script:InstallRoot.TrimEnd('\') -eq $homeRoot -or $script:StateDirectory.TrimEnd('\') -eq $homeRoot) {
+  throw 'OC update cannot own the whole user profile.'
+}
+if (-not (Test-Path -LiteralPath $script:InstallRoot -PathType Container) -or
+    -not (Test-Path -LiteralPath $script:StateDirectory -PathType Container)) {
+  throw 'OC install and state directories must already exist.'
+}
+if (Test-Path -LiteralPath $script:ReceiptFile) {
+  $existingReceipt = Get-Item -LiteralPath $script:ReceiptFile -Force
+  if ($existingReceipt.Attributes -band [IO.FileAttributes]::ReparsePoint) {
+    throw 'Receipt path must not be a link.'
+  }
+}
+
+$candidate = Owned-File $Installer 'Installer'
+$rollback = Owned-File $RollbackInstaller 'Rollback installer'
+$candidateSignature = Assert-Artifact $candidate $Sha256 'Candidate installer' $AllowUnsignedPrivateCandidate.IsPresent
+$rollbackSignature = Assert-Artifact $rollback $RollbackSha256 'Rollback installer' $AllowUnsignedPrivateRollback.IsPresent
+$receipt = [ordered]@{
+  schema = 'oc.windows-client-update/2'
+  observed_at = (Get-Date).ToUniversalTime().ToString('o')
+  status = 'started'
+  candidate = [ordered]@{
+    filename = [IO.Path]::GetFileName($candidate)
+    sha256 = $Sha256.ToLowerInvariant()
+    app_version = $ExpectedAppVersion
+    runtime_release = $null
+    authenticode = $candidateSignature
+  }
+  rollback = [ordered]@{
+    filename = [IO.Path]::GetFileName($rollback)
+    sha256 = $RollbackSha256.ToLowerInvariant()
+    app_version = $ExpectedRollbackAppVersion
+    runtime_release = $ExpectedRollbackRuntimeRelease
+    authenticode = $rollbackSignature
+  }
+  preserved = $null
+  health = $null
+  failure = $null
+}
+Write-Receipt $receipt
+
+$baseline = $null
+$mutationStarted = $false
 try {
   $deadline = (Get-Date).AddSeconds(60)
   do {
@@ -70,22 +329,51 @@ try {
     throw 'OC did not exit before the update deadline.'
   }
 
-  $process = Start-Process -FilePath $candidate -ArgumentList @('/S', '/currentuser', "/D=$target") -Wait -PassThru
-  if ($process.ExitCode -ne 0) { throw "NSIS installer exited $($process.ExitCode)." }
-  $application = Join-Path $target 'OC.exe'
-  if (-not (Test-Path -LiteralPath $application -PathType Leaf)) { throw 'Updated OC.exe is missing.' }
-  $installed = Get-AuthenticodeSignature -LiteralPath $application
-  if ($installed.Status -ne [System.Management.Automation.SignatureStatus]::Valid -and
-      (-not $AllowUnsignedPrivateCandidate -or
-       $installed.Status -ne [System.Management.Automation.SignatureStatus]::NotSigned)) {
-    throw "Installed OC Authenticode status is $($installed.Status)."
-  }
-  Write-Receipt 'installed'
-  Start-Process -FilePath $application -ArgumentList '--updated'
+  Stop-Installed $true
+  $baseline = State-Fingerprint
+  $mutationStarted = $true
+  Install-Nsis $candidate
+  $receipt.health = Assert-Installed $ExpectedAppVersion '' $AllowUnsignedPrivateCandidate.IsPresent
+  $receipt.candidate.runtime_release = $receipt.health.runtime_release
+  if ($InjectPostInstallHealthFailure) { throw 'Injected client update post-install health failure.' }
+  $receipt.preserved = Assert-Preserved $baseline
+  if (-not $receipt.preserved.ok) { throw 'OC identity, database or device-session preservation check failed.' }
+  Resume-Installed '--updated'
+  $receipt.status = 'accepted'
+  Write-Receipt $receipt
+  $receipt | ConvertTo-Json -Depth 8 -Compress
   exit 0
 } catch {
-  Write-Receipt 'failed' $_.Exception.Message
-  $existing = Join-Path $target 'OC.exe'
-  if (Test-Path -LiteralPath $existing -PathType Leaf) { Start-Process -FilePath $existing -ArgumentList '--update-failed' }
-  exit 1
+  $receipt.failure = Failure-Text $_.Exception.Message
+  if (-not $mutationStarted) {
+    $receipt.status = 'failed'
+    try { Resume-Installed '--update-failed' } catch {
+      $receipt.failure = Failure-Text "$($receipt.failure) Resume: $($_.Exception.Message)"
+    }
+    Write-Receipt $receipt
+    $receipt | ConvertTo-Json -Depth 8 -Compress
+    exit 1
+  }
+  try {
+    Stop-Installed $false
+    Install-Nsis $rollback
+    $receipt.health = Assert-Installed $ExpectedRollbackAppVersion $ExpectedRollbackRuntimeRelease $AllowUnsignedPrivateRollback.IsPresent
+    $receipt.preserved = Assert-Preserved $baseline
+    if (-not $receipt.preserved.ok) { throw 'OC identity, database or device-session preservation check failed.' }
+    Resume-Installed '--update-rolled-back'
+    $receipt.status = 'rolled-back'
+    Write-Receipt $receipt
+    $receipt | ConvertTo-Json -Depth 8 -Compress
+    exit 2
+  } catch {
+    $receipt.status = 'rollback-failed'
+    $receipt.failure = Failure-Text "$($receipt.failure) Rollback: $($_.Exception.Message)"
+    Write-Receipt $receipt
+    $existing = Join-Path $script:InstallRoot 'OC.exe'
+    if (Test-Path -LiteralPath $existing -PathType Leaf) {
+      Start-Process -FilePath $existing -ArgumentList '--update-failed' -ErrorAction SilentlyContinue
+    }
+    $receipt | ConvertTo-Json -Depth 8 -Compress
+    exit 1
+  }
 }

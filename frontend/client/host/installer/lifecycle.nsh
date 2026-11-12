@@ -5,6 +5,12 @@
   WriteRegStr SHCTX "${OC_SCHEME_KEY}" "URL Protocol" ""
   WriteRegStr SHCTX "${OC_SCHEME_KEY}\DefaultIcon" "" '"$INSTDIR\${APP_EXECUTABLE_FILENAME}",0'
   WriteRegStr SHCTX "${OC_SCHEME_KEY}\shell\open\command" "" '"$INSTDIR\${APP_EXECUTABLE_FILENAME}" -- "%1"'
+  CreateDirectory "$APPDATA\OC\updates\installed"
+  ClearErrors
+  CopyFiles /SILENT "$EXEPATH" "$APPDATA\OC\updates\installed\OC-${VERSION}-win-x64.exe"
+  ${If} ${Errors}
+    DetailPrint "OC could not retain its verified installer. In-app upgrade will stay disabled until this version is repaired."
+  ${EndIf}
 !macroend
 
 !macro customUnInstall

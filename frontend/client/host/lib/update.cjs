@@ -140,8 +140,8 @@ async function fetchRelease(fetcher, { currentVersion, platform, arch } = {}) {
   }
   const raw = await responseBytes(manifestResponse, "官网更新清单");
   const signature = await responseBytes(signatureResponse, "官网更新签名", 64 * 1024);
-  verifyReleaseSignature(raw, signature);
-  return parseRelease(raw, { currentVersion, platform, arch });
+  const manifestSha256 = verifyReleaseSignature(raw, signature);
+  return { ...parseRelease(raw, { currentVersion, platform, arch }), manifestSha256 };
 }
 
 async function authorizePreview(fetcher, code) {

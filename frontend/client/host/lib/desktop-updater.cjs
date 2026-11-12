@@ -25,22 +25,76 @@ async function windowsSignature(filename) {
   return stdout.trim();
 }
 
+async function windowsProductVersion(filename) {
+  const escaped = filename.replaceAll("'", "''");
+  const command = `(Get-Item -LiteralPath '${escaped}').VersionInfo.ProductVersion`;
+  const { stdout } = await execFileAsync("powershell.exe", ["-NoProfile", "-NonInteractive", "-Command", command], {
+    windowsHide: true, timeout: 30_000, maxBuffer: 16_384,
+  });
+  return stdout.trim();
+}
+
+function exactKeys(value, expected) {
+  return value && typeof value === "object" && !Array.isArray(value)
+    && JSON.stringify(Object.keys(value).sort()) === JSON.stringify([...expected].sort());
+}
+
+function sameVersion(productVersion, expected) {
+  return productVersion === expected || productVersion.startsWith(`${expected}.`);
+}
+
+function ownedRegularFile(filename) {
+  try {
+    const details = fs.lstatSync(filename);
+    return details.isFile() && !details.isSymbolicLink();
+  } catch { return false; }
+}
+
+function lastUpdateResult(userData) {
+  const filename = path.join(userData, "updates", "last-update.json");
+  try {
+    if (!ownedRegularFile(filename)) return null;
+    const value = JSON.parse(fs.readFileSync(filename, "utf8"));
+    if (!exactKeys(value, ["schema", "observed_at", "status", "candidate", "rollback",
+      "preserved", "health", "failure"])
+        || value.schema !== "oc.windows-client-update/2"
+        || !["started", "accepted", "rolled-back", "rollback-failed", "failed"].includes(value.status)
+        || typeof value.observed_at !== "string" || !Number.isFinite(Date.parse(value.observed_at))
+        || !value.candidate || !value.rollback
+        || !/^\d+\.\d+\.\d+$/.test(value.candidate.app_version)
+        || !/^\d+\.\d+\.\d+$/.test(value.rollback.app_version)
+        || !(value.failure === null || typeof value.failure === "string" && value.failure.length <= 2000)) return null;
+    if (["accepted", "rolled-back"].includes(value.status)
+        && (value.preserved?.ok !== true || value.health?.phase !== "ready")) return null;
+    return Object.freeze({
+      status: value.status, observedAt: value.observed_at,
+      candidateVersion: value.candidate.app_version, rollbackVersion: value.rollback.app_version,
+      failure: value.failure,
+    });
+  } catch { return null; }
+}
+
 class DesktopUpdater {
   constructor({ fetcher, currentVersion, userData, platform = process.platform, arch = process.arch,
-    packaged = false, verifySignature = windowsSignature, onChange = () => {} }) {
+    packaged = false, resourcesPath = null, executablePath = null,
+    verifySignature = windowsSignature, inspectVersion = windowsProductVersion, onChange = () => {} }) {
     this.fetcher = fetcher;
     this.currentVersion = currentVersion;
     this.userData = userData;
     this.platform = platform;
     this.arch = arch;
     this.packaged = packaged;
+    this.resourcesPath = resourcesPath;
+    this.executablePath = executablePath;
     this.verifySignature = verifySignature;
+    this.inspectVersion = inspectVersion;
     this.onChange = onChange;
     this.busy = false;
     this.state = {
       phase: platform === "win32" && arch === "x64" ? "idle" : "unsupported",
       currentVersion, availableVersion: null, channel: null, releaseNotes: [], progress: 0,
-      needsPreviewCode: false, error: null,
+      needsPreviewCode: false, rollbackReady: false, rollbackIssue: null, error: null,
+      lastUpdate: lastUpdateResult(userData),
     };
   }
 
@@ -83,11 +137,14 @@ class DesktopUpdater {
       const found = await fetchRelease(this.fetcher, {
         currentVersion: this.currentVersion, platform: this.platform, arch: this.arch,
       });
+      let rollback = this.readBaseline();
+      if (!found.updateAvailable) rollback = await this.pinCurrentInstaller(found);
       return this.set({
         phase: found.updateAvailable ? "available" : "up-to-date",
         availableVersion: found.release.version, channel: found.release.channel,
         releaseNotes: found.release.releaseNotes, artifact: found.artifact,
         downloadedPath: null, needsPreviewCode: false,
+        rollbackReady: rollback.ready, rollbackIssue: rollback.issue,
       });
     } catch (error) {
       if (error instanceof UpdateError && error.code === "preview_access_required") {
@@ -95,6 +152,76 @@ class DesktopUpdater {
       }
       this.set({ phase: "error", error: error instanceof Error ? error.message : "检查更新失败。" });
       throw error;
+    }
+  }
+
+  baselinePaths() {
+    const directory = path.join(this.userData, "updates", "installed");
+    const filename = `OC-${this.currentVersion}-win-x64.exe`;
+    return { directory, filename, installer: path.join(directory, filename),
+      descriptor: path.join(directory, `${filename}.json`) };
+  }
+
+  installedRuntime() {
+    if (!this.resourcesPath) throw new UpdateError("rollback_unavailable", "当前安装缺少运行时位置，不能建立回滚基线。");
+    let manifest;
+    try { manifest = JSON.parse(fs.readFileSync(path.join(this.resourcesPath, "runtime", "runtime.json"), "utf8")); }
+    catch { throw new UpdateError("rollback_unavailable", "当前安装的运行时清单不可读，不能安全升级。"); }
+    if (!manifest || manifest.schema !== "contextoctopus.native-bundle/1"
+        || typeof manifest.release_id !== "string" || !/^[0-9A-Za-z][0-9A-Za-z.-]{2,119}$/.test(manifest.release_id)) {
+      throw new UpdateError("rollback_unavailable", "当前安装的运行时身份无效，不能安全升级。");
+    }
+    return manifest.release_id;
+  }
+
+  readBaseline() {
+    const files = this.baselinePaths();
+    try {
+      if (!ownedRegularFile(files.installer) || !ownedRegularFile(files.descriptor)) {
+        return { ready: false, issue: "当前版本尚未建立回滚基线；请先验证当前官网版本。" };
+      }
+      const value = JSON.parse(fs.readFileSync(files.descriptor, "utf8"));
+      if (!exactKeys(value, ["schema", "app_version", "runtime_release", "installer", "sha256",
+        "authenticode", "release_manifest_sha256"])
+          || value.schema !== "oc.windows-update-baseline/1" || value.app_version !== this.currentVersion
+          || value.installer !== files.filename || !/^[a-f0-9]{64}$/.test(value.sha256)
+          || !["Valid", "NotSigned"].includes(value.authenticode)
+          || !/^[a-f0-9]{64}$/.test(value.release_manifest_sha256)) {
+        return { ready: false, issue: "当前版本的回滚基线无效；请重新安装或验证当前版本。" };
+      }
+      return { ready: true, issue: null, value, files };
+    } catch {
+      return { ready: false, issue: "当前版本的回滚基线不可读；请重新安装或验证当前版本。" };
+    }
+  }
+
+  async pinCurrentInstaller(found) {
+    if (!this.packaged || !this.resourcesPath || !this.executablePath) return this.readBaseline();
+    const files = this.baselinePaths();
+    try {
+      if (!ownedRegularFile(files.installer)) throw new Error("安装器缓存缺失");
+      if (fileSha256(files.installer) !== found.artifact.sha256) throw new Error("安装器与官网清单不一致");
+      const expectedSignature = found.release.channel === "dev-preview" ? "NotSigned" : "Valid";
+      const [signature, executableSignature, productVersion] = await Promise.all([
+        this.verifySignature(files.installer), this.verifySignature(this.executablePath),
+        this.inspectVersion(files.installer),
+      ]);
+      if (signature !== expectedSignature || executableSignature !== signature
+          || !sameVersion(productVersion, this.currentVersion)) throw new Error("安装器身份不匹配");
+      const value = {
+        schema: "oc.windows-update-baseline/1", app_version: this.currentVersion,
+        runtime_release: this.installedRuntime(), installer: files.filename,
+        sha256: found.artifact.sha256, authenticode: signature,
+        release_manifest_sha256: found.manifestSha256,
+      };
+      fs.mkdirSync(files.directory, { recursive: true, mode: 0o700 });
+      const temporary = `${files.descriptor}.partial-${process.pid}`;
+      fs.writeFileSync(temporary, `${JSON.stringify(value, null, 2)}\n`, { mode: 0o600 });
+      fs.rmSync(files.descriptor, { force: true });
+      fs.renameSync(temporary, files.descriptor);
+      return { ready: true, issue: null, value, files };
+    } catch (error) {
+      return { ready: false, issue: `当前版本不能作为安全回滚基线：${error.message}` };
     }
   }
 
@@ -122,7 +249,7 @@ class DesktopUpdater {
     });
   }
 
-  installPlan({ resourcesPath, installDirectory, parentPid, receiptPath }) {
+  async installPlan({ resourcesPath, installDirectory, stateRoot, executablePath, parentPid, receiptPath }) {
     if (!this.packaged || this.platform !== "win32") {
       throw new UpdateError("install_not_supported", "只有已安装的 Windows 客户端可以执行升级。");
     }
@@ -132,14 +259,53 @@ class DesktopUpdater {
     if (fileSha256(this.state.downloadedPath) !== this.state.artifact.sha256) {
       throw new UpdateError("download_changed", "下载后的安装包已发生变化，请重新下载。");
     }
-    const script = path.join(resourcesPath, "updates", "windows-apply-update.ps1");
-    if (!fs.statSync(script).isFile()) throw new UpdateError("updater_missing", "客户端更新组件缺失，请重新安装 OC。");
-    const args = ["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File", script,
-      "-Installer", this.state.downloadedPath, "-Sha256", this.state.artifact.sha256,
-      "-InstallDirectory", installDirectory, "-ParentPid", String(parentPid), "-ReceiptPath", receiptPath];
-    if (this.state.channel === "dev-preview") args.push("-AllowUnsignedPrivateCandidate");
-    return { file: "powershell.exe", args, version: this.state.availableVersion };
+    try {
+      const baseline = this.readBaseline();
+      if (!baseline.ready) throw new UpdateError("rollback_unavailable", baseline.issue);
+      if (baseline.value.runtime_release !== this.installedRuntime()
+          || fileSha256(baseline.files.installer) !== baseline.value.sha256) {
+        throw new UpdateError("rollback_changed", "当前版本的回滚安装包已发生变化，请重新安装当前版本。");
+      }
+      const [rollbackSignature, executableSignature, rollbackVersion] = await Promise.all([
+        this.verifySignature(baseline.files.installer), this.verifySignature(executablePath),
+        this.inspectVersion(baseline.files.installer),
+      ]);
+      if (rollbackSignature !== baseline.value.authenticode || executableSignature !== rollbackSignature
+          || !sameVersion(rollbackVersion, this.currentVersion)
+          || (rollbackSignature === "NotSigned" && this.state.channel !== "dev-preview")) {
+        throw new UpdateError("rollback_identity", "当前版本的回滚安装包身份无效，请重新安装当前版本。");
+      }
+      const transaction = path.join(this.userData, "updates", "transactions",
+        `${this.currentVersion}-to-${this.state.availableVersion}`);
+      fs.mkdirSync(transaction, { recursive: true, mode: 0o700 });
+      const rollback = path.join(transaction, `rollback-${this.currentVersion}.exe`);
+      const temporary = `${rollback}.partial-${process.pid}`;
+      fs.copyFileSync(baseline.files.installer, temporary);
+      fs.chmodSync(temporary, 0o600);
+      if (fileSha256(temporary) !== baseline.value.sha256) {
+        fs.rmSync(temporary, { force: true });
+        throw new UpdateError("rollback_copy", "复制回滚安装包时校验失败，升级尚未开始。");
+      }
+      fs.rmSync(rollback, { force: true });
+      fs.renameSync(temporary, rollback);
+      const script = path.join(resourcesPath, "updates", "windows-apply-update.ps1");
+      if (!ownedRegularFile(script)) throw new UpdateError("updater_missing", "客户端更新组件缺失，请重新安装 OC。");
+      const args = ["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File", script,
+        "-Installer", this.state.downloadedPath, "-Sha256", this.state.artifact.sha256,
+        "-ExpectedAppVersion", this.state.availableVersion,
+        "-RollbackInstaller", rollback, "-RollbackSha256", baseline.value.sha256,
+        "-ExpectedRollbackAppVersion", this.currentVersion,
+        "-ExpectedRollbackRuntimeRelease", baseline.value.runtime_release,
+        "-InstallDirectory", installDirectory, "-StateRoot", stateRoot,
+        "-ParentPid", String(parentPid), "-ReceiptPath", receiptPath];
+      if (this.state.channel === "dev-preview") args.push("-AllowUnsignedPrivateCandidate");
+      if (rollbackSignature === "NotSigned") args.push("-AllowUnsignedPrivateRollback");
+      return { file: "powershell.exe", args, version: this.state.availableVersion };
+    } catch (error) {
+      this.set({ phase: "error", error: error instanceof Error ? error.message : "无法建立安全回滚事务。" });
+      throw error;
+    }
   }
 }
 
-module.exports = { DesktopUpdater, publicState, windowsSignature };
+module.exports = { DesktopUpdater, lastUpdateResult, publicState, windowsProductVersion, windowsSignature };

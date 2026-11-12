@@ -11,7 +11,7 @@ const {
   SIGNATURE_SCHEMA, authorizePreview, compareVersions, downloadArtifact, parseRelease,
   signatureMessage, verifyReleaseSignature,
 } = require("../lib/update.cjs");
-const { DesktopUpdater } = require("../lib/desktop-updater.cjs");
+const { DesktopUpdater, lastUpdateResult } = require("../lib/desktop-updater.cjs");
 
 function release(version = "0.4.4") {
   const filename = `OC-${version}-win-x64.exe`;
@@ -107,4 +107,89 @@ test("the updater downloads exact bytes and refuses a changed artifact", async (
   assert.equal(fs.readFileSync(downloaded).toString(), bytes.toString());
   assert.equal(progress.at(-1), 1);
   await assert.rejects(downloadArtifact(fetch, { ...artifact, sha256: "0".repeat(64) }, root), /SHA-256/);
+});
+
+test("a verified installed version becomes an immutable rollback transaction", async (context) => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "oc-client-rollback-"));
+  context.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  const userData = path.join(root, "profile");
+  const resources = path.join(root, "resources");
+  const installed = path.join(root, "installed");
+  const stateRoot = path.join(root, "state");
+  const executable = path.join(installed, "OC.exe");
+  const currentInstaller = path.join(userData, "updates", "installed", "OC-0.4.6-win-x64.exe");
+  const updateScript = path.join(resources, "updates", "windows-apply-update.ps1");
+  for (const directory of [path.dirname(currentInstaller), path.join(resources, "runtime"),
+    path.dirname(updateScript), installed, stateRoot]) fs.mkdirSync(directory, { recursive: true });
+  fs.writeFileSync(currentInstaller, "MZ-current-installer");
+  fs.writeFileSync(executable, "MZ-current-executable");
+  fs.writeFileSync(updateScript, "# fixture");
+  fs.writeFileSync(path.join(resources, "runtime", "runtime.json"), JSON.stringify({
+    schema: "contextoctopus.native-bundle/1", release_id: "0.4.6-44075f66935c",
+  }));
+  const updater = new DesktopUpdater({
+    fetcher: async () => { throw new Error("not used"); }, currentVersion: "0.4.6", userData,
+    platform: "win32", arch: "x64", packaged: true, resourcesPath: resources,
+    executablePath: executable, verifySignature: async () => "NotSigned",
+    inspectVersion: async () => "0.4.6.0",
+  });
+  const currentSha = createHash("sha256").update("MZ-current-installer").digest("hex");
+  const pinned = await updater.pinCurrentInstaller({
+    artifact: { sha256: currentSha }, release: { channel: "dev-preview" },
+    manifestSha256: "a".repeat(64),
+  });
+  assert.equal(pinned.ready, true);
+  assert.deepEqual(JSON.parse(fs.readFileSync(pinned.files.descriptor, "utf8")), {
+    schema: "oc.windows-update-baseline/1", app_version: "0.4.6",
+    runtime_release: "0.4.6-44075f66935c", installer: "OC-0.4.6-win-x64.exe",
+    sha256: currentSha, authenticode: "NotSigned", release_manifest_sha256: "a".repeat(64),
+  });
+
+  const candidate = path.join(root, "OC-0.4.7-win-x64.exe");
+  fs.writeFileSync(candidate, "MZ-candidate-installer");
+  const candidateSha = createHash("sha256").update("MZ-candidate-installer").digest("hex");
+  updater.state = { ...updater.state, phase: "downloaded", availableVersion: "0.4.7",
+    channel: "dev-preview", downloadedPath: candidate, artifact: { sha256: candidateSha } };
+  const plan = await updater.installPlan({
+    resourcesPath: resources, installDirectory: installed, stateRoot, executablePath: executable,
+    parentPid: 123, receiptPath: path.join(userData, "updates", "last-update.json"),
+  });
+  assert.equal(plan.file, "powershell.exe");
+  assert(plan.args.includes("-AllowUnsignedPrivateCandidate"));
+  assert(plan.args.includes("-AllowUnsignedPrivateRollback"));
+  for (const expected of ["-ExpectedAppVersion", "0.4.7", "-ExpectedRollbackAppVersion", "0.4.6",
+    "-ExpectedRollbackRuntimeRelease", "0.4.6-44075f66935c", "-StateRoot", stateRoot]) {
+    assert(plan.args.includes(expected), `transaction plan lost ${expected}`);
+  }
+  const rollback = plan.args[plan.args.indexOf("-RollbackInstaller") + 1];
+  assert.equal(fs.readFileSync(rollback, "utf8"), "MZ-current-installer");
+
+  fs.appendFileSync(currentInstaller, "changed");
+  await assert.rejects(updater.installPlan({
+    resourcesPath: resources, installDirectory: installed, stateRoot, executablePath: executable,
+    parentPid: 123, receiptPath: path.join(userData, "updates", "last-update.json"),
+  }), /发生变化/);
+  assert.equal(updater.status().phase, "error");
+});
+
+test("only a closed client update receipt becomes user-visible", (context) => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "oc-update-receipt-"));
+  context.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  const directory = path.join(root, "updates");
+  const filename = path.join(directory, "last-update.json");
+  fs.mkdirSync(directory, { recursive: true });
+  const receipt = {
+    schema: "oc.windows-client-update/2", observed_at: "2026-11-12T14:37:28Z", status: "accepted",
+    candidate: { app_version: "0.4.7" }, rollback: { app_version: "0.4.6" },
+    preserved: { ok: true }, health: { phase: "ready" }, failure: null,
+  };
+  fs.writeFileSync(filename, JSON.stringify(receipt));
+  assert.deepEqual(lastUpdateResult(root), {
+    status: "accepted", observedAt: receipt.observed_at,
+    candidateVersion: "0.4.7", rollbackVersion: "0.4.6", failure: null,
+  });
+  fs.writeFileSync(filename, JSON.stringify({ ...receipt, status: "accepted", preserved: { ok: false } }));
+  assert.equal(lastUpdateResult(root), null);
+  fs.writeFileSync(filename, JSON.stringify({ ...receipt, unexpected: true }));
+  assert.equal(lastUpdateResult(root), null);
 });
