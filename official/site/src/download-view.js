@@ -68,9 +68,16 @@ export function renderDownloads(catalog) {
     return `<div><dt>${escapeHtml(artifact.filename)}</dt><dd>${artifact.size.toLocaleString("en-US")} bytes · ${escapeHtml(signature.detail)}<br><code>SHA-256${isAvailable(catalog, artifact) ? "" : " (expected)"} ${escapeHtml(artifact.sha256)}</code></dd></div>`;
   }).join("");
   const zipped = catalog.artifacts.some((artifact) => artifact.platform === "macos" && artifact.filename.endsWith(".zip"));
+  const edgeResume = catalog.artifacts.some((artifact) => artifact.available &&
+    artifact.platform === "windows" && artifact.signing === "unsigned")
+    ? `<p class="fine download-resume-note" role="note">${bi(
+      "Private preview on Edge: after you choose Save in the unsigned-installer warning, open Downloads (Ctrl+J). If the item still says Paused, choose Resume once—do not start a second download.",
+      "Edge 内测下载：在未签名安装程序警告中选择“保存”后，请打开“下载”（Ctrl+J）。如果该条目仍显示“已暂停”，请选择一次“恢复”，不要重复开始新的下载。")}</p>`
+    : "";
   return `<ul class="dl-list">${rows}</ul>
     <p class="fine">${bi(`Version ${escapeHtml(catalog.version)} · ${presentation.badge.en}. ${presentation.note.en}`,
       `版本 ${escapeHtml(catalog.version)} · ${presentation.badge.zh}。${presentation.note.zh}`)}</p>
+    ${edgeResume}
     <details class="download-integrity"><summary>${bi("Using a Mac?", "使用 Mac？")}</summary>
       <p>${bi("To see which Mac you have, open the Apple menu, choose About This Mac, and look for “Chip” or “Processor”.",
         "想知道是哪种 Mac：点左上角的苹果菜单，选「关于本机」，查看「芯片」或「处理器」。")}</p>

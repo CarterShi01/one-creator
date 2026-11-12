@@ -102,6 +102,16 @@ test("release contract rejects channel, label, version and signer states that co
   assert.throws(() => signingPresentation({ platform: "macos", signing: "authenticode" }));
 });
 
+test("release contract fails closed on installer size, digest and content type changes", () => {
+  for (const artifact of [
+    { ...preview.artifacts[0], size: 0 },
+    { ...preview.artifacts[0], sha256: "0".repeat(63) },
+    { ...preview.artifacts[0], contentType: "application/octet-stream" },
+  ]) {
+    assert.throws(() => validateReleaseDescriptor({ ...preview, artifacts: [artifact] }));
+  }
+});
+
 test("Windows-first releases make the frozen Mac targets explicit without requiring Mac bytes", () => {
   const release = signedRelease();
   assert.equal(validateReleaseDescriptor(release), release);

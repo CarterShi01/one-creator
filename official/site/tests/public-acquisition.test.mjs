@@ -30,7 +30,9 @@ test("public acquisition rejects unavailable, redirected, or changed catalog ent
   for (const changed of [
     { ...catalog, artifacts: catalog.artifacts.map((value, index) => index ? value : { ...value, available: false, url: null }) },
     { ...catalog, artifacts: catalog.artifacts.map((value, index) => index ? value : { ...value, url: "https://actions.example.test/private" }) },
+    { ...catalog, artifacts: catalog.artifacts.map((value, index) => index ? value : { ...value, size: value.size + 1 }) },
     { ...catalog, artifacts: catalog.artifacts.map((value, index) => index ? value : { ...value, sha256: "0".repeat(64) }) },
+    { ...catalog, artifacts: catalog.artifacts.map((value, index) => index ? value : { ...value, contentType: "application/octet-stream" }) },
   ]) assert.throws(() => verifyCatalog(release, changed));
 });
 

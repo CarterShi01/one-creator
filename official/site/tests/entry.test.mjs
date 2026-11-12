@@ -72,6 +72,8 @@ test("published downloads are plain links with their checksums", () => {
     assert(html.includes(artifact.sha256));
   }
   assert.equal((html.match(/data-native-download/g) || []).length, release.artifacts.length);
+  assert.match(html, /after you choose Save[\s\S]*Ctrl\+J[\s\S]*choose Resume once/);
+  assert.match(html, /选择“保存”[\s\S]*Ctrl\+J[\s\S]*请选择一次“恢复”/);
 });
 
 test("the home page offers exactly two ways to run OC and invents no third", async () => {
@@ -102,6 +104,7 @@ test("downloads never depend on signing in; signing in only changes where a visi
   assert.doesNotMatch(account, /data-native-download|data-hero-download|hidden\s*=/);
   assert.match(main, /fetch\("\/downloads\/catalog\.json", \{ credentials: "same-origin"/);
   assert.doesNotMatch(main, /fetch\("\/downloads\/catalog\.json", \{ credentials: "omit"/);
+  assert.doesNotMatch(main, /showSaveFilePicker|createWritable|parallel download/i);
 });
 
 test("public and recovery edge configs serve only exact native OC and Autopilot files", async () => {
