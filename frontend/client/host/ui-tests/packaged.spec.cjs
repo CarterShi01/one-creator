@@ -28,11 +28,26 @@ test("installed native application opens without a backend and uses explicitly i
     await expect(page.locator("#create-submit")).toBeVisible();
     await expect(page.locator("#choose-join")).toBeVisible();
     if (process.platform === "win32") {
+      await app.evaluate(({ Menu }) => {
+        const updates = Menu.getApplicationMenu()?.items
+          .flatMap((item) => item.submenu?.items ?? [])
+          .find((item) => item.label === "检查更新…");
+        if (!updates) throw new Error("native update menu item is missing");
+        updates.click();
+      });
+      await expect(page).toHaveURL("oc-app://workspace/connect?updates=1");
       const updates = page.locator("details.oc-update");
-      await updates.locator("summary").click();
+      await expect(updates).toHaveJSProperty("open", true);
       await expect(page.getByText(`当前版本：${await app.evaluate(({ app }) => app.getVersion())}`)).toBeVisible();
       await expect(page.getByText("更新只从 OC 官网获取")).toBeVisible();
     }
+    // Opening the native update route remounts the connection screen and
+    // starts its own status read. Wait for that read instead of racing the
+    // host's single-operation lock with the assertion below.
+    await expect.poll(() => page.evaluate(async () => {
+      try { return (await window.oc.server.invoke("status")).mode; }
+      catch { return "busy"; }
+    }), { timeout: 15000 }).toBe(null);
     const state = await page.evaluate(() => window.oc.server.invoke("status"));
     expect(state.mode).toBeNull();
     expect(state.phase).toBe("unconfigured");
