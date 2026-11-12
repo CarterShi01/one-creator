@@ -8,8 +8,6 @@ const { digest, releaseDescriptorFile } = require("../lib/public-acquisition.cjs
 
 const lanes = [
   ["windows:x64", "windows-x64", "windows-x64.json", "authenticode"],
-  ["macos:x64", "macos-x64", "macos-x64.json", "developer-id-notarized"],
-  ["macos:arm64", "macos-arm64", "macos-arm64.json", "developer-id-notarized"],
 ];
 
 function required(name) {
@@ -34,7 +32,7 @@ function checkPublicNativeEvidence({ root, candidateRunId, sourceSha, version, o
   assert.equal(path.relative(path.resolve(root), canonicalRoot), "", "Public-native evidence root traverses a linked directory.");
   const expectedDirectories = lanes.map(([, slug]) => `public-native-${candidateRunId}-${slug}`).sort();
   assert.deepEqual(fs.readdirSync(canonicalRoot).sort(), expectedDirectories,
-    "Public-native workflow evidence does not contain exactly the three native lanes.");
+    "Public-native workflow evidence does not contain exactly the active Windows-first lane.");
   const originUrl = new URL(origin);
   assert.equal(originUrl.protocol, "https:", "Public-native evidence origin must use HTTPS.");
   assert.equal(originUrl.username, "");
@@ -47,9 +45,10 @@ function checkPublicNativeEvidence({ root, candidateRunId, sourceSha, version, o
   const descriptor = JSON.parse(fs.readFileSync(descriptorFile, "utf8"));
   assert.equal(descriptor.version, version, "Public-native descriptor version differs from the candidate input.");
   assert.equal(descriptor.channel, "release-candidate", "Public-native descriptor is not a release candidate.");
+  assert.equal(descriptor.scope, "windows-first", "Public-native descriptor is not Windows-first.");
   assert(Array.isArray(descriptor.artifacts), "Public-native descriptor has no artifacts.");
   assert.deepEqual(descriptor.artifacts.map((artifact) => `${artifact.platform}:${artifact.arch}`).sort(),
-    lanes.map(([target]) => target).sort(), "Public-native descriptor does not contain exactly the three native targets.");
+    lanes.map(([target]) => target).sort(), "Public-native descriptor does not contain exactly the active Windows target.");
   const descriptorSha256 = digest(descriptorFile);
   const descriptorDigests = new Set();
   const artifactDigests = new Set();
@@ -87,7 +86,7 @@ function checkPublicNativeEvidence({ root, candidateRunId, sourceSha, version, o
     assert.equal(receipt.lifecycle?.version, version, `${target} installed version changed.`);
   }
   assert.equal(descriptorDigests.size, 1, "Public-native lanes used different candidate descriptors.");
-  assert.equal(artifactDigests.size, 3, "Public-native lanes did not execute three distinct artifacts.");
+  assert.equal(artifactDigests.size, lanes.length, "Public-native lanes did not execute every active artifact.");
   return { descriptor_sha256: [...descriptorDigests][0], lanes: lanes.length };
 }
 

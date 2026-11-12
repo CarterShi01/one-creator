@@ -7,7 +7,7 @@ const os = require("node:os");
 const path = require("node:path");
 const http = require("node:http");
 
-const { resolveAppFile, APP_ORIGIN } = require("../lib/app-protocol.cjs");
+const { resolveAppFile, APP_ORIGIN, isAppUrl } = require("../lib/app-protocol.cjs");
 const { apiRequest, createApiProxy } = require("../lib/api-proxy.cjs");
 const { createCredentialStore } = require("../lib/credential-store.cjs");
 const { createDeviceAuth, deviceLabel } = require("../lib/device-auth.cjs");
@@ -30,6 +30,16 @@ test("bundled interface is served from the app protocol with client-route fallba
   }
   assert.equal(resolveAppFile(root, "oc-app://other/index.html", exists).status, 404);
   assert.equal(resolveAppFile(root, "https://workspace/index.html", exists).status, 404);
+});
+
+test("bundled client routes are recognized without relying on custom URL.origin", () => {
+  assert.equal(new URL(`${APP_ORIGIN}/cockpit`).origin, "null");
+  for (const route of ["/", "/connect", "/cockpit?v=agent", "/handbook/01.html"]) {
+    assert.equal(isAppUrl(`${APP_ORIGIN}${route}`), true, route);
+  }
+  for (const bad of ["https://workspace/cockpit", "oc-app://other/cockpit", "file:///cockpit", "not a URL"]) {
+    assert.equal(isAppUrl(bad), false, bad);
+  }
 });
 
 test("only the bundled app main frame receives product IPC", () => {

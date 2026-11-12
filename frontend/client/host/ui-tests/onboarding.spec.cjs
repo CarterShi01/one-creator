@@ -3,6 +3,7 @@ const { test, expect } = require("@playwright/test");
 const { _electron: electron } = require("playwright");
 const path = require("node:path");
 const http = require("node:http");
+const fs = require("node:fs");
 
 const APP_ORIGIN = "oc-app://workspace";
 
@@ -111,9 +112,19 @@ test("a joined client signs this device in through the server and enters the bun
     const loaded = await launch(info.outputPath("viewer"));
     app = loaded.app;
     const page = loaded.page;
-    // The system browser is replaced by a plain HTTP client that follows the redirects.
+    // The system browser is replaced by a plain HTTP client. Follow the one
+    // expected redirect explicitly: Electron's browser-process fetch does not
+    // consistently follow a redirect from the fixture OC to the loopback
+    // callback on every CI platform.
     await app.evaluate(({ shell }) => {
-      shell.openExternal = async (url) => { await fetch(url, { redirect: "follow" }); };
+      shell.openExternal = async (url) => {
+        const started = await fetch(url, { redirect: "manual" });
+        if (started.status !== 303) throw new Error(`unexpected auth start status: ${started.status}`);
+        const callback = started.headers.get("location");
+        if (!callback) throw new Error("auth start did not return a callback");
+        const finished = await fetch(callback, { redirect: "manual" });
+        if (!finished.ok) throw new Error(`unexpected auth callback status: ${finished.status}`);
+      };
     });
     await passSignIn(app, page);
     // Step two shows exactly two choices and nothing to fill in.
@@ -211,6 +222,26 @@ test("only a local OC continues first-owner setup; there is no Agent connection 
   } finally { await app.close(); }
 });
 
+test("a retained local OC resumes automatically after an installer replacement stopped its process tree", async ({}, info) => {
+  const state = info.outputPath("resume-after-upgrade");
+  const connection = path.join(state, "connection");
+  fs.mkdirSync(connection, { recursive: true });
+  fs.writeFileSync(path.join(connection, "fixture.json"), JSON.stringify({
+    mode: "create", endpoint: "http://127.0.0.1:8787", phase: "offline",
+    local: { installed: true, ready: false }, history: [],
+  }));
+  const env = { ...process.env, OC_DESKTOP_TEST: "1", OC_DESKTOP_TEST_STATE: state,
+    OC_DESKTOP_TEST_RUNTIME: path.join(__dirname, "runtime-fixture.cjs") };
+  delete env.ELECTRON_RUN_AS_NODE;
+  const app = await electron.launch({ args: [path.resolve(__dirname, ".."), "--disable-gpu"], env });
+  try {
+    const page = await app.firstWindow();
+    await expect(page.locator("#phase")).toHaveText("运行中");
+    const saved = JSON.parse(fs.readFileSync(path.join(connection, "fixture.json"), "utf8"));
+    expect(saved.history.slice(0, 2)).toEqual(["status", "start"]);
+  } finally { await app.close(); }
+});
+
 test("a failed computer check is explained in plain words before anything is created", async ({}, info) => {
   const { app, page } = await launch(info.outputPath("doctor"), { OC_DESKTOP_FIXTURE_DOCTOR_FAIL: "1" });
   try {
@@ -240,7 +271,12 @@ test("connect links only pre-fill the connection form", async ({}, info) => {
     await app.evaluate(({ app: electronApp }) => electronApp.emit("open-url", { preventDefault() {} },
       "contextoctopus://connect?origin=https%3A%2F%2Foc.example.com"));
     await expect(page.locator("#endpoint")).toHaveValue("https://oc.example.com");
-    expect(await page.evaluate(() => window.oc.server.invoke("status"))).toMatchObject({ mode: null });
+    // The deep link may arrive while the initial status read is still in
+    // flight. Wait for that read instead of racing the host's operation lock.
+    await expect.poll(() => page.evaluate(async () => {
+      try { return (await window.oc.server.invoke("status")).mode; }
+      catch { return "busy"; }
+    })).toBe(null);
   } finally { await app.close(); }
 });
 

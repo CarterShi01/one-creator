@@ -155,6 +155,10 @@ def main() -> int:
             assert status == 200 and b"OAuth HTTP Test" in consent
             assert "frame-ancestors 'none'" in headers["content-security-policy"]
             assert "form-action 'self' http://127.0.0.1:49152;" in headers["content-security-policy"]
+            # A real Chromium form POST otherwise carries ``Origin: null`` and
+            # is rejected by the transport before OAuth sees the request.
+            # Only the issuer origin, never this one-time query, may be sent.
+            assert headers["referrer-policy"] == "origin"
 
             approval = urlencode({**authorize, "decision": "approve"}).encode()
             status, headers, _ = _request(

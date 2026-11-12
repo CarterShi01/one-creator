@@ -148,7 +148,7 @@ jobs:
           github-token: ${{ github.token }}
           repository: ${{ github.repository }}
           run-id: ${{ inputs.public_native_run_id }}
-      - name: Bind all three deterministic native receipts to this candidate
+      - name: Bind the Windows deterministic native receipt to this candidate
         env:
           OC_PUBLIC_NATIVE_EVIDENCE_ROOT: ${{ github.workspace }}/public-native-evidence
           OC_PUBLIC_CANDIDATE_SOURCE_SHA: ${{ inputs.source_sha }}
@@ -176,12 +176,6 @@ jobs:
           - target: windows:x64
             slug: windows-x64
             labels: '["self-hosted","oc-ui","windows-11","x64"]'
-          - target: macos:x64
-            slug: macos-x64
-            labels: '["self-hosted","oc-ui","macos","x64"]'
-          - target: macos:arm64
-            slug: macos-arm64
-            labels: '["self-hosted","oc-ui","macos","arm64"]'
     runs-on: ${{ fromJSON(matrix.labels) }}
     timeout-minutes: 120
     env:

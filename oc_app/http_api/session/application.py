@@ -131,7 +131,8 @@ class SessionHttpApplication:
 
     async def _respond(self, send: Any, status: int, body: object | None = None, *,
                        headers: list[tuple[bytes, bytes]] | None = None,
-                       content_type: bytes = b"application/json; charset=utf-8") -> None:
+                       content_type: bytes = b"application/json; charset=utf-8",
+                       referrer_policy: bytes = b"no-referrer") -> None:
         if body is None:
             payload = b""
         elif isinstance(body, (bytes, bytearray)):
@@ -141,7 +142,7 @@ class SessionHttpApplication:
         response_headers = [
             (b"cache-control", b"no-store"),
             (b"x-content-type-options", b"nosniff"),
-            (b"referrer-policy", b"no-referrer"),
+            (b"referrer-policy", referrer_policy),
             (b"content-length", str(len(payload)).encode()),
         ]
         if payload:
@@ -437,6 +438,12 @@ button{{font:inherit;padding:.6rem 1.4rem;border-radius:.5rem;border:0;backgroun
             send, 200, self._approval_page(flow_id, flow["label"], principal.subject),
             content_type=b"text/html; charset=utf-8",
             headers=[(b"content-security-policy", policy.encode("ascii"))],
+            # Chromium serializes the Origin of a form POST as ``null`` when
+            # the source document says ``Referrer-Policy: no-referrer``.  The
+            # transport's DNS-rebinding guard must keep rejecting that opaque
+            # origin.  Send only this OC's origin (never the one-time flow path)
+            # so the browser can prove the approval is same-origin.
+            referrer_policy=b"origin",
         )
 
     async def _client_approve(self, request: WebRequest, receive: Any, send: Any) -> None:

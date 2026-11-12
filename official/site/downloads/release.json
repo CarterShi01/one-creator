@@ -1,14 +1,15 @@
 {
-  "schemaVersion": 1,
+  "schemaVersion": 2,
   "product": "OC",
+  "scope": "windows-first",
   "version": "0.2.1",
   "channel": "dev-preview",
   "label": "DEV PREVIEW",
   "releaseNotes": [
-    "Desktop-first account and machine entry, including account sign-in before creating a Brain.",
-    "Mac ZIPs use current application resources and byte-identical native runtimes from the hardware-validated baseline.",
-    "Unsigned developer preview. Not a stable release; operating-system security warnings are expected.",
-    "Account sign-in, private Workspace access, and permission to execute are separate steps."
+    "Windows x64 is the only active desktop target while its complete install and onboarding journey is accepted.",
+    "Mac builds are frozen and are not required by the Windows-first release scope.",
+    "Unsigned developer preview metadata only; no installer is published until signing and native acceptance pass.",
+    "One OC account owns device sign-in, private Workspace access, and local or central Instances."
   ],
   "artifacts": [
     {
@@ -18,24 +19,6 @@
       "size": 123317233,
       "sha256": "a71ce94408b6287de4e2901a47ed8b699e577c43a7bed975541409ffd15a3808",
       "contentType": "application/vnd.microsoft.portable-executable",
-      "signing": "unsigned"
-    },
-    {
-      "platform": "macos",
-      "arch": "arm64",
-      "filename": "OC-0.2.1-mac-arm64.zip",
-      "size": 131166035,
-      "sha256": "2849a875d295f95083387a3e8d9ef8e64dd00825f84280f38e281dcf2613b343",
-      "contentType": "application/zip",
-      "signing": "unsigned"
-    },
-    {
-      "platform": "macos",
-      "arch": "x64",
-      "filename": "OC-0.2.1-mac-x64.zip",
-      "size": 135765853,
-      "sha256": "1ec5a4313db3a01b55c95b05d2455279675d851b945ce4ca5d0dac8995e7aa03",
-      "contentType": "application/zip",
       "signing": "unsigned"
     }
   ]

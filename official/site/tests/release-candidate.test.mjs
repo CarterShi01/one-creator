@@ -13,7 +13,7 @@ async function fixture(version = "1.2.3") {
   return root;
 }
 
-test("candidate assembly derives exact signed metadata from three native files", async (t) => {
+test("candidate assembly defaults to one signed Windows-first native file", async (t) => {
   const root = await fixture();
   t.after(() => rm(root, { recursive: true, force: true }));
   const descriptor = await assembleReleaseCandidate({
@@ -22,8 +22,8 @@ test("candidate assembly derives exact signed metadata from three native files",
   });
   assert.equal(descriptor.channel, "release-candidate");
   assert.equal(descriptor.releaseNotes[0], "Signed native candidate.");
-  assert.deepEqual(descriptor.artifacts.map((value) => value.signing),
-    ["authenticode", "developer-id-notarized", "developer-id-notarized"]);
+  assert.equal(descriptor.scope, "windows-first");
+  assert.deepEqual(descriptor.artifacts.map((value) => value.signing), ["authenticode"]);
   assert(descriptor.artifacts.every((value) => value.size > 0 && /^[a-f0-9]{64}$/.test(value.sha256)));
 
   const destination = join(root, "descriptor.json");
@@ -41,11 +41,11 @@ test("candidate assembly rejects version splits, missing, extra and linked artif
   await writeFile(join(root, "unexpected.txt"), "extra");
   await assert.rejects(() => assembleReleaseCandidate({
     version: "1.2.3", sourceVersion: "1.2.3", artifactDirectory: root, releaseNotes: ["note"],
-  }), /exactly the three/);
+  }), /exactly the approved windows-first/);
   await rm(join(root, "unexpected.txt"));
   const name = artifactDefinitions("1.2.3")[0].filename;
   await rm(join(root, name));
-  await symlink(join(root, artifactDefinitions("1.2.3")[1].filename), join(root, name));
+  await symlink("missing-installer.exe", join(root, name));
   await assert.rejects(() => assembleReleaseCandidate({
     version: "1.2.3", sourceVersion: "1.2.3", artifactDirectory: root, releaseNotes: ["note"],
   }), /regular file/);
@@ -53,10 +53,11 @@ test("candidate assembly rejects version splits, missing, extra and linked artif
 
 test("candidate assembly CLI is explicit and closed", () => {
   const args = ["--version", "1.2.3", "--artifact-directory", "/candidate", "--destination", "/release.json",
-    "--release-note", "one", "--release-note", "two", "--replace-preview"];
+    "--release-note", "one", "--release-note", "two", "--scope", "windows-first", "--replace-preview"];
   const values = parseArgs(args);
   assert.deepEqual(values.notes, ["one", "two"]);
   assert.equal(values.replacePreview, true);
+  assert.equal(values.scope, "windows-first");
   assert.throws(() => parseArgs([...args, "--unknown", "x"]), /Unknown/);
   assert.throws(() => parseArgs(args.slice(0, 6)), /release-note/);
   assert.equal(publicOrigin("https://oc.enjoyapier.cloud/"), "https://oc.enjoyapier.cloud/");

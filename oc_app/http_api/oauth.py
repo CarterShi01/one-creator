@@ -357,7 +357,13 @@ class OAuthHttpApplication:
         policy = f"default-src 'none'; form-action {allowed}; base-uri 'none'; frame-ancestors 'none'"
         await _send(send, 200, body, b"text/html; charset=utf-8", (
             (b"content-security-policy", policy.encode("ascii")),
-            (b"referrer-policy", b"no-referrer"), (b"x-frame-options", b"DENY"),
+            # Chromium serializes the Origin of a form POST as ``null`` when
+            # the source document uses ``no-referrer``.  The outer HTTP
+            # transport must reject that opaque origin to keep its
+            # DNS-rebinding guard fail-closed.  Preserve only this OC's origin
+            # so the same-origin consent POST can prove where it came from;
+            # the one-time authorization query is never disclosed.
+            (b"referrer-policy", b"origin"), (b"x-frame-options", b"DENY"),
         ))
 
     async def _token(self, scope: dict, receive: Any, send: Any) -> None:

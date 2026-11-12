@@ -39,7 +39,7 @@ test("the language follows the visitor's browser and defaults to English", () =>
   assert.equal(preferredLanguage([undefined]), "en");
 });
 
-test("the main download button offers the visitor's own computer and never guesses a Mac chip", () => {
+test("the main download button offers active Windows and never offers a frozen Mac build", () => {
   // Safari reports every Mac as Intel, so the chip stays unknown unless the browser states it.
   assert.deepEqual(detectPlatform("MacIntel", safariOnAnyMac), { os: "macos", arch: null });
   assert.deepEqual(detectPlatform("macOS", "", "arm"), { os: "macos", arch: "arm64" });
@@ -49,8 +49,8 @@ test("the main download button offers the visitor's own computer and never guess
   assert.equal(detectPlatform("MacIntel", "iPad").os, "mobile");
   assert.equal(detectPlatform("", "Android").os, "mobile");
   const pick = (visitor) => recommendedArtifact(everythingAvailable, visitor)?.filename;
-  assert.equal(pick({ os: "macos", arch: null }), `OC-${release.version}-mac-arm64.zip`);
-  assert.equal(pick({ os: "macos", arch: "x64" }), `OC-${release.version}-mac-x64.zip`);
+  assert.equal(pick({ os: "macos", arch: null }), undefined);
+  assert.equal(pick({ os: "macos", arch: "x64" }), undefined);
   assert.equal(pick({ os: "windows", arch: "x64" }), `OC-${release.version}-win-x64.exe`);
   for (const os of ["linux", "mobile", "unknown"]) assert.equal(pick({ os, arch: null }), undefined);
 });
@@ -58,7 +58,8 @@ test("the main download button offers the visitor's own computer and never guess
 test("a download that is not published renders no link and no main-button target", async () => {
   const { catalog } = await loadPublication({ artifactDirectory: fileURLToPath(new URL("./nonexistent-artifacts", import.meta.url)) });
   const html = renderDownloads(catalog);
-  assert.equal((html.match(/Not available yet/g) || []).length, 3);
+  assert.equal((html.match(/Not available yet/g) || []).length, 1);
+  assert.equal((html.match(/Frozen while Windows is completed/g) || []).length, 2);
   assert.doesNotMatch(html, /href=|data-native-download/);
   assert.match(html, /SHA-256 \(expected\)/);
   assert.equal(recommendedArtifact(catalog, { os: "windows", arch: "x64" }), null);
@@ -70,7 +71,7 @@ test("published downloads are plain links with their checksums", () => {
     assert(html.includes(`href="/downloads/oc/${release.version}/${artifact.filename}" download="${artifact.filename}" data-native-download`));
     assert(html.includes(artifact.sha256));
   }
-  assert.equal((html.match(/data-native-download/g) || []).length, 3);
+  assert.equal((html.match(/data-native-download/g) || []).length, release.artifacts.length);
 });
 
 test("the home page offers exactly two ways to run OC and invents no third", async () => {
@@ -83,7 +84,8 @@ test("the home page offers exactly two ways to run OC and invents no third", asy
   assert.match(index, /<code>contextoctopus<\/code>/);
   assert.doesNotMatch(index, /Recommended cloud|Coming later|Docker Engine|Compose|Marketplace/);
   assert.doesNotMatch(index, /href="[^"]*(?:\.AppImage|\.deb|\.rpm|linux[^"]*\.tar)/i);
-  assert.equal(release.artifacts.length, 3);
+  assert.equal(release.scope, "windows-first");
+  assert.equal(release.artifacts.length, 1);
 });
 
 test("downloads never depend on signing in; signing in only changes where a visitor lands", async () => {

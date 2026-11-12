@@ -20,6 +20,10 @@ test("the effective installer configuration registers the OC scheme on both plat
   assert(nsis.includes('" -- "%1"'));
   assert.match(nsis, /ReadRegStr \$R5 SHCTX/);
   assert.match(nsis, /\$\{If\} \$R5 ==/);
+  assert(nsis.includes('$INSTDIR\\${APP_EXECUTABLE_FILENAME}" --prepare-uninstall'),
+    "uninstall must enter through the installed, signed application");
+  assert.doesNotMatch(nsis, /oc-runtime\.exe/,
+    "uninstall must not reference a legacy executable absent from native bundles");
 });
 
 test("developer builds are not mislabeled as production releases", async () => {

@@ -49,14 +49,14 @@ async function fixture() {
   return { temp, handoffs, artifacts: join(temp, "artifacts"), receipt: join(temp, "receipt.json") };
 }
 
-test("Linux publisher imports exactly three source-bound operator-owned native handoffs", async () => {
+test("Linux publisher imports exactly the Windows-first operator-owned native handoff", async () => {
   const paths = await fixture();
   try {
     const receipt = await importOwnedNativeHandoffs({ handoffRoot: paths.handoffs,
       destination: paths.artifacts, receipt: paths.receipt, sourceSha, version });
-    assert.equal(receipt.artifacts.length, 3);
-    assert.deepEqual(receipt.artifacts.map((item) => item.target).sort(),
-      ["macos:arm64", "macos:x64", "windows:x64"]);
+    assert.equal(receipt.scope, "windows-first");
+    assert.equal(receipt.artifacts.length, 1);
+    assert.deepEqual(receipt.artifacts.map((item) => item.target), ["windows:x64"]);
     assert.equal(JSON.parse(await readFile(paths.receipt, "utf8")).source_sha, sourceSha);
     await assert.rejects(importOwnedNativeHandoffs({ handoffRoot: paths.handoffs,
       destination: paths.artifacts, receipt: paths.receipt, sourceSha, version }), /must not exist/);

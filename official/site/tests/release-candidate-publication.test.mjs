@@ -37,7 +37,7 @@ function descriptor() {
   ].map(([platform, arch, filename, contentType, signing], index) => ({
     platform, arch, filename, size: index + 2, sha256: "0".repeat(64), contentType, signing,
   }));
-  return { schemaVersion: 1, product: "OC", version, channel: "release-candidate",
+  return { schemaVersion: 2, product: "OC", scope: "all-desktop", version, channel: "release-candidate",
     label: "RELEASE CANDIDATE", releaseNotes: ["Candidate fixture."], artifacts };
 }
 

@@ -191,10 +191,6 @@ jobs:
         include:
           - target: windows:x64
             slug: windows-x64
-          - target: macos:x64
-            slug: macos-x64
-          - target: macos:arm64
-            slug: macos-arm64
     steps:
       - uses: actions/checkout@v4
         with:

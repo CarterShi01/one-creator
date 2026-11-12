@@ -338,6 +338,10 @@ async def check_desktop_login() -> None:
                       headers={"cookie": "oc_session=oc1.cookie"})
     assert page["status"] == 200 and b"alice-laptop" in page["body"]
     assert "frame-ancestors 'none'" in page["header"]["content-security-policy"][0]
+    # Chromium otherwise submits this form with ``Origin: null``.  Keep the
+    # one-time flow path out of Referer while preserving the concrete origin
+    # required by the outer DNS-rebinding and CSRF guards.
+    assert page["header"]["referrer-policy"] == ["origin"]
     # The approval POST redirects to the loopback callback, so the form may target exactly that origin.
     assert "form-action 'self' http://127.0.0.1:53111;" in page["header"]["content-security-policy"][0]
     denied = await call(app, "POST", "/v1/auth/client/approve", body=f"flow={flow}".encode())

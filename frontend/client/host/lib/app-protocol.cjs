@@ -33,6 +33,18 @@ const CONTENT_SECURITY_POLICY = [
   "script-src 'self'", "worker-src 'self'", "form-action 'none'", "frame-src https:",
 ].join("; ");
 
+/** Node serializes a non-special custom scheme's ``URL.origin`` as ``null``.
+ * Compare the privileged scheme and host explicitly instead of treating a
+ * bundled client route as an external link.
+ */
+function isAppUrl(value) {
+  try {
+    const url = value instanceof URL ? value : new URL(value);
+    return `${url.protocol}//${url.host}` === APP_ORIGIN
+      && !url.username && !url.password;
+  } catch { return false; }
+}
+
 /**
  * Map an ``oc-app://workspace/...`` URL to a file inside the bundled interface.
  * Unknown extension-less paths are client routes and resolve to index.html.
@@ -63,5 +75,5 @@ function resolveAppFile(root, rawUrl, exists) {
 }
 
 module.exports = {
-  APP_HOST, APP_ORIGIN, APP_SCHEME, CONTENT_SECURITY_POLICY, resolveAppFile,
+  APP_HOST, APP_ORIGIN, APP_SCHEME, CONTENT_SECURITY_POLICY, isAppUrl, resolveAppFile,
 };

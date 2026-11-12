@@ -78,6 +78,7 @@ function releaseShape(release) {
   return {
     schemaVersion: release.schemaVersion,
     product: release.product,
+    scope: release.scope,
     version: release.version,
     channel: release.channel,
     label: release.label,

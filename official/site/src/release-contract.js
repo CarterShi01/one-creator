@@ -1,5 +1,9 @@
 const VERSION = /^\d+\.\d+\.\d+(?:-[0-9A-Za-z]+(?:[.-][0-9A-Za-z]+)*)?$/;
 const SHA256 = /^[a-f0-9]{64}$/;
+export const desktopScopes = {
+  "windows-first": [["windows", "x64"]],
+  "all-desktop": [["windows", "x64"], ["macos", "arm64"], ["macos", "x64"]],
+};
 
 // What each release channel means to a person who is about to install OC.
 // Plain words, in both languages; the page shows exactly one of these states.
@@ -9,8 +13,8 @@ const channels = {
     signed: false,
     badge: { en: "Early preview", zh: "早期预览版" },
     note: {
-      en: "This early preview is not signed yet, so Windows or macOS may show a security warning the first time you open it.",
-      zh: "早期预览版尚未签名，第一次打开时 Windows 或 macOS 可能会弹出安全提示。",
+      en: "This early preview is not signed yet, so your computer may show a security warning the first time you open it.",
+      zh: "早期预览版尚未签名，第一次打开时电脑可能会弹出安全提示。",
     },
     question: {
       q: { en: "Why does my computer warn me when I install OC?", zh: "为什么安装 OC 时电脑会弹出安全提示？" },
@@ -35,8 +39,8 @@ const channels = {
     signed: true,
     badge: { en: "Latest version", zh: "最新版本" },
     note: {
-      en: "Signed for Windows and macOS. Your computer shows our name when you install.",
-      zh: "已为 Windows 和 macOS 签名，安装时电脑会显示我们的名称。",
+      en: "Each available installer is signed. Your computer shows our name when you install.",
+      zh: "当前提供的安装包均已签名，安装时电脑会显示我们的名称。",
     },
     question: null,
   },
@@ -67,15 +71,16 @@ function invariant(condition, message) {
 export function validateReleaseDescriptor(release) {
   invariant(release && typeof release === "object" && !Array.isArray(release), "Invalid OC desktop release descriptor");
   const channel = channels[release.channel];
-  invariant(release.schemaVersion === 1 && release.product === "OC" && channel, "Invalid OC desktop release identity");
+  const targets = desktopScopes[release.scope];
+  invariant(release.schemaVersion === 2 && release.product === "OC" && channel && targets,
+    "Invalid OC desktop release identity");
   invariant(release.label === channel.label, `Release label must be ${channel.label} for ${release.channel}`);
   invariant(typeof release.version === "string" && VERSION.test(release.version), "Invalid OC desktop release version");
   invariant(release.channel !== "stable" || !release.version.includes("-"), "Stable releases cannot use a prerelease version");
   invariant(Array.isArray(release.releaseNotes) && release.releaseNotes.length > 0 &&
     release.releaseNotes.every((note) => typeof note === "string" && note.trim()), "Invalid OC desktop release notes");
-  invariant(Array.isArray(release.artifacts) && release.artifacts.length === 3, "OC release must contain exactly three native artifacts");
-
-  const targets = [["windows", "x64"], ["macos", "arm64"], ["macos", "x64"]];
+  invariant(Array.isArray(release.artifacts) && release.artifacts.length === targets.length,
+    `OC ${release.scope} release has the wrong native artifact set`);
   release.artifacts.forEach((artifact, index) => {
     const [platform, arch] = targets[index];
     invariant(artifact && artifact.platform === platform && artifact.arch === arch, "OC release artifact order or target is invalid");
