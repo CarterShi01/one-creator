@@ -264,7 +264,9 @@ The same protected runtime became the private Windows app `0.4.3`, runtime
 `0.4.1-d3747ad46604`. Its 159,871,963-byte installer has SHA-256
 `ddae274c8ca559a873a173084f8d26d0d9886190d27aafb9a10e4f7bc0c4b688` and
 remains intentionally `NotSigned`; it is a private canary, not a public
-release. Independent package validation passed before installation.
+release. Independent package validation passed before installation. The exact
+installer remains retained on the controlled Windows lab host under
+`C:\Users\cartershi\codex-workspace\oc-windows-candidate-56cea698e998\frontend\client\host\dist`.
 
 The first real upgrade transaction found an invalid acceptance rule: normal
 OAuth/SQLite activity changed the `oc.db` byte digest even though
