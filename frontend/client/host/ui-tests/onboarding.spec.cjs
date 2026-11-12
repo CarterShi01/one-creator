@@ -299,7 +299,9 @@ test("real Python viewer does not require WSL, Docker or Agent authorization", a
       shell.openExternal = async (url) => { globalThis.openedExternal.push(url); };
     });
     const page = await app.firstWindow();
-    await expect(page.locator("#phase")).toHaveText("尚未开始");
+    // A cold protected Python runtime may need longer than the fixture-backed
+    // tests to finish its initial status read on a small Windows VM.
+    await expect(page.locator("#phase")).toHaveText("尚未开始", { timeout: 30_000 });
     await passSignIn(app, page);
     await page.locator("#choose-join").click();
     await page.locator("#endpoint").fill(`http://127.0.0.1:${server.address().port}`);
