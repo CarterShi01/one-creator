@@ -109,7 +109,8 @@ async function refreshDownloads() {
     if (catalog.schemaVersion !== release.schemaVersion || catalog.product !== release.product || catalog.version !== release.version ||
         catalog.channel !== release.channel || catalog.label !== release.label || catalog.scope !== release.scope ||
         !Array.isArray(catalog.artifacts) || catalog.artifacts.length !== release.artifacts.length ||
-        catalog.artifacts.some((artifact, index) => Object.entries(release.artifacts[index]).some(([key, value]) => artifact[key] !== value) ||
+        catalog.artifacts.some((artifact, index) => Object.entries(release.artifacts[index]).some(([key, value]) =>
+          key !== "available" && artifact[key] !== value) ||
           typeof artifact.available !== "boolean" ||
           (artifact.available ? artifact.url !== `/downloads/oc/${catalog.version}/${artifact.filename}` :
             artifact.url !== null || !["artifact-missing", "artifact-invalid"].includes(artifact.unavailableReason)))) {
