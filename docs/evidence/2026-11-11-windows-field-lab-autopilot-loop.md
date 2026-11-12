@@ -424,6 +424,11 @@ metadata scoped to `oc:mcp`. The download contract deliberately remained
 `software.state=unavailable`; this deployment did not expose the unsigned
 private installer.
 
+An independent Windows host then repeated the public-origin probe without a
+Tailscale path. It resolved the same direct endpoint, Streamable HTTP and OAuth
+PKCE contract, observed the expected unauthenticated `401`, and confirmed that
+the software state was still unavailable.
+
 The real company workstation requires no Tailscale address or inbound operator
 connection. Its Observer initiates outbound HTTPS to the central MCP endpoint,
 while its Test Agent and named observation target use the workstation-local
