@@ -140,3 +140,4 @@
 | [0156](0156-work-is-a-first-class-concept.md) | Work 是一级概念：任务可以不属于项目，导航拆掉「空间」 | ✅ accepted | 2026-11-10 | founder, architect |  |
 | [0157](0157-the-space-is-a-plain-folder.md) | 空间是一个普通文件夹：可浏览、可导出导入、有变更记录；框架只提供通用目录编码 | ✅ accepted | 2026-11-10 | founder, architect |  |
 | [0158](0158-actions-belong-to-the-module-that-owns-the-resource.md) | 动作属于拥有资源的模块：按钮复制一句话，Agent 经 MCP 打开流程；删除集中命令根与目录绑定 | ✅ accepted | 2026-11-12 | founder, architect |  |
+| [0159](0159-windows-client-updates-come-from-the-official-site.md) | Windows 客户端只从官网进行可验证的一键更新 | ✅ accepted | 2026-11-12 | founder, architect |  |

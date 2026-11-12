@@ -67,6 +67,10 @@
 .oc-connection summary:hover { color: var(--oc-color-graphite); }
 .oc-connection details[open] > :not(summary) { margin-top: var(--oc-space-3); }
 .oc-connection details details { margin-top: var(--oc-space-3); padding-top: var(--oc-space-3); border-top: 1px solid var(--oc-color-line); }
+.oc-connection .oc-update[open] { display: grid; gap: var(--oc-space-3); padding: var(--oc-space-5); border: 1px solid var(--oc-color-line); border-radius: var(--oc-radius-large); background: var(--oc-color-instrument); box-shadow: var(--oc-elevation-surface); }
+.oc-connection .oc-update__body { display: grid; gap: var(--oc-space-3); }
+.oc-connection .oc-update__body ul { margin: 0; padding-left: var(--oc-space-5); color: var(--oc-color-steel); }
+.oc-connection .oc-update__access { box-shadow: none; }
 .oc-connection .file-field { display: flex; align-items: center; gap: var(--oc-space-2); }
 .oc-connection .file-field input { min-width: 0; }
 .oc-connection footer { color: var(--oc-color-steel); font-size: .75rem; }

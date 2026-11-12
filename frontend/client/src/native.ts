@@ -58,6 +58,21 @@ export interface RuntimeResult {
   readonly [key: string]: unknown;
 }
 
+export type UpdatePhase = "unsupported" | "idle" | "checking" | "access-required" | "up-to-date"
+  | "available" | "downloading" | "downloaded" | "installing" | "error";
+
+export interface UpdateState {
+  readonly phase: UpdatePhase;
+  readonly currentVersion: string;
+  readonly availableVersion: string | null;
+  readonly channel: string | null;
+  readonly releaseNotes: readonly string[];
+  readonly progress: number;
+  readonly needsPreviewCode: boolean;
+  readonly error: string | null;
+  readonly signature?: "Valid" | "NotSigned";
+}
+
 export interface NativeHost {
   readonly platform: string;
   readonly api: { request(request: NativeApiRequest): Promise<NativeApiResponse> };
@@ -72,6 +87,14 @@ export interface NativeHost {
     invoke(action: string, input?: Record<string, unknown>): Promise<RuntimeResult>;
     compatibility(): Promise<ServerCompatibility>;
     onState(listener: (state: ConnectionState) => void): () => void;
+  };
+  readonly updates?: {
+    status(): Promise<UpdateState>;
+    check(): Promise<UpdateState>;
+    authorize(code: string): Promise<UpdateState>;
+    download(): Promise<UpdateState>;
+    install(): Promise<UpdateState>;
+    onChange(listener: (state: UpdateState) => void): () => void;
   };
   openAccount(): Promise<void>;
   openExternal(url: string): Promise<{ opened: boolean }>;

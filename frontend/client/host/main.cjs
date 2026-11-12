@@ -5,6 +5,7 @@
 // which this process sends with the device's application session attached.
 
 const { app, BrowserWindow, Menu, Tray, nativeImage, ipcMain, dialog, shell, protocol, net, safeStorage } = require("electron");
+const { spawn } = require("node:child_process");
 const fs = require("node:fs");
 const path = require("node:path");
 const { pathToFileURL } = require("node:url");
@@ -18,6 +19,7 @@ const { createApiProxy } = require("./lib/api-proxy.cjs");
 const { openPathRequest } = require("./lib/open-path.cjs");
 const { createCredentialStore } = require("./lib/credential-store.cjs");
 const { createDeviceAuth, deviceLabel } = require("./lib/device-auth.cjs");
+const { DesktopUpdater } = require("./lib/desktop-updater.cjs");
 
 protocol.registerSchemesAsPrivileged([{
   scheme: APP_SCHEME,
@@ -61,6 +63,13 @@ function authorize(event) {
 function notify(channel, value) {
   if (window && !window.isDestroyed()) window.webContents.send(channel, value);
 }
+
+const updater = new DesktopUpdater({
+  fetcher: (url, init) => net.fetch(url, init),
+  currentVersion: app.getVersion(), userData: app.getPath("userData"),
+  packaged: app.isPackaged,
+  onChange: (state) => notify("oc:update-state", state),
+});
 
 function rememberState(state) {
   lastState = state;
@@ -216,6 +225,11 @@ function showConnection() {
   void load("/connect");
 }
 
+function showUpdates() {
+  resumeWindow();
+  void load("/connect?updates=1");
+}
+
 function background() {
   if (!tray) {
     const icon = nativeImage.createFromPath(iconPath);
@@ -225,6 +239,7 @@ function background() {
     tray.setContextMenu(Menu.buildFromTemplate([
       { label: "打开 OC", click: resumeWindow },
       { label: "连接与运行状态", click: showConnection },
+      { label: "检查更新", click: showUpdates },
       { label: "退出 OC…", click: () => { resumeWindow(); window.close(); } },
     ]));
     tray.on("click", resumeWindow);
@@ -341,6 +356,7 @@ else {
     Menu.setApplicationMenu(Menu.buildFromTemplate([
       { label: "OC", submenu: [
         { label: "连接与运行状态", click: showConnection },
+        { label: "检查更新…", click: showUpdates },
         { label: "账户与套餐", click: () => { void openAccount().catch((error) => dialog.showErrorBox("账户暂不可用", error.message)); } },
         { label: "退出…", accelerator: "CmdOrCtrl+Q", click: () => window.close() },
       ] },
@@ -383,6 +399,45 @@ else {
     });
     ipcMain.handle("oc:api", async (event, value) => { authorize(event); return apiProxy(value); });
     ipcMain.handle("oc:compatibility", async (event) => { authorize(event); return compatibility(); });
+    ipcMain.handle("oc:update", async (event, value) => {
+      authorize(event);
+      if (!value || typeof value !== "object" || Array.isArray(value)
+          || !["status", "check", "authorize", "download", "install"].includes(value.action)
+          || Object.keys(value).some((key) => !["action", "code"].includes(key))) {
+        throw new Error("不支持的更新操作。");
+      }
+      if (value.action !== "authorize" && Object.keys(value).length !== 1) throw new Error("更新操作包含多余字段。");
+      if (value.action === "status") return updater.status();
+      if (value.action === "check") return updater.check();
+      if (value.action === "authorize") {
+        if (Object.keys(value).length !== 2 || typeof value.code !== "string") throw new Error("内测码无效。");
+        return updater.authorize(value.code);
+      }
+      if (value.action === "download") return updater.download();
+
+      const { response } = await dialog.showMessageBox(window, {
+        type: "question", buttons: ["取消", "升级并重启"], defaultId: 1, cancelId: 0,
+        message: "安装已验证的 OC 更新？",
+        detail: "OC 将关闭并重新启动。你的项目、账户登录和中心 OC 连接会保留。",
+      });
+      if (response !== 1) return updater.status();
+      const plan = updater.installPlan({
+        resourcesPath: process.resourcesPath, installDirectory: path.dirname(process.execPath),
+        parentPid: process.pid, receiptPath: path.join(app.getPath("userData"), "updates", "last-update.json"),
+      });
+      if (lastState.mode === "create") await invoke("stop", { confirmed: true });
+      const child = spawn(plan.file, plan.args, { detached: true, windowsHide: true, stdio: "ignore" });
+      await new Promise((resolve, reject) => {
+        child.once("spawn", resolve);
+        child.once("error", reject);
+      });
+      child.unref();
+      updater.set({ phase: "installing", error: null });
+      quitting = true;
+      tray?.destroy();
+      app.quit();
+      return updater.status();
+    });
     ipcMain.handle("oc:auth", async (event, action) => {
       authorize(event);
       if (!["status", "signin", "cancel", "signout"].includes(action)) throw new Error("不支持的登录操作。");
@@ -410,6 +465,9 @@ else {
     });
 
     await load("/connect?auto=1");
+    if (process.platform === "win32" && process.arch === "x64") {
+      void updater.check().catch(() => { /* The update panel reports a bounded error or asks for preview access. */ });
+    }
     statusTimer = setInterval(() => {
       if (!window.isVisible() || busy || !lastState.viewerOnly) return;
       void invoke("status").catch(() => {

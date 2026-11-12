@@ -7,13 +7,24 @@ holds no customer Workspace data and is never in a customer's network path.
 ## Private-preview acquisition
 
 Anonymous product acquisition remains closed by ADR 0152. The owner has approved
-one narrower channel: an invited tester may install an immutable, signed and
-protected Linux release through the website preview gate. `install.sh` is public
+two narrower channels: an invited tester may install an immutable, signed and
+protected Linux release, or the owner-approved protected Windows x64 private
+preview, through the website preview gate. `install.sh` is public
 because it contains no product bytes. It reads the preview code silently from
 `/dev/tty`, exchanges it over HTTPS for a signed cookie, and uses that cookie for
 `/releases/native/**`; the temporary cookie jar is deleted on exit. The catalog
-and runtime never become anonymous. Windows/macOS stay unavailable until their
-platform gates pass. The public site ships no JavaScript source maps.
+and runtime never become anonymous. The Windows preview remains explicitly
+unsigned and ineligible for anonymous or stable release; macOS stays
+unavailable until its platform gates pass. The public site ships no JavaScript
+source maps.
+
+The Windows client also uses this official site as its only update source. It
+fetches `/downloads/release.json` and `/downloads/release.json.sig`, verifies
+the product-pinned Ed25519 key, and then downloads only the immutable filename,
+size and SHA-256 named by that manifest. During the private preview the Client
+exchanges the same preview code for an HttpOnly website session; the cleartext
+code is not retained. GitHub, GHCR, Microsoft Store and a customer OC Instance
+are not software distribution paths (ADR 0159).
 
 The production website is additionally behind a temporary invited-tester gate.
 Its cleartext code is operator-held only: Official Home receives

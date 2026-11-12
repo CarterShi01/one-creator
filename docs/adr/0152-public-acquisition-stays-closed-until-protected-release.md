@@ -23,13 +23,20 @@ superseded_by: null
 > 用 HTTPS 换取临时 Cookie，下载结束即删除。这是受邀内测通道，不等于本 ADR 所说的正式匿名发行，
 > Windows/macOS 与完全公开下载的其余门禁不变。
 
+> 2026-11-12 补充：owner 明确批准 Windows x64 的**受邀私有内测获取**。允许官网在
+> 服务端内测码门禁之后提供一个经过产品源码清单、机器码保护、固定 SHA-256、真实 Windows
+> 安装与升级金丝雀验证的不可变候选。候选必须明确显示 `Unsigned private preview`，不得要求
+> 用户关闭 Defender，不得宣传为签名候选版或稳定版。Windows Authenticode 仍是取消内测门禁、
+> 进入匿名正式发行的必要条件；macOS 继续不可用。
+
 ## 决策
 
 开发完成、运行通过和允许匿名下载是三个不同状态。当前只允许前两者：
 
 | 表面 | 默认生产状态 |
 | --- | --- |
-| 官网 Windows / macOS 下载 | 显示 unavailable；不存在真实下载链接 |
+| 官网 Windows 下载 | 仅允许内测码会话获取一个 owner 明确批准、机器码保护且固定摘要的 x64 内测候选 |
+| 官网 macOS 下载 | 显示 unavailable；不存在真实下载链接 |
 | 官网 Linux server 安装 | 仅在通过官网内测码后显示受控的一行命令 |
 | `/install.sh` | 可匿名读取无产品字节的引导脚本；执行时必须验证内测码 |
 | `/server/catalog.json`、`/releases/native/**` | 仅签名内测会话可取；匿名请求不得获得产品元数据或字节 |

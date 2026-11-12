@@ -187,6 +187,10 @@ export function desktopDownloads({ artifactDirectory, required = false } = {}) {
     async generateBundle() {
       this.emitFile({ type: "asset", fileName: "downloads/catalog.json",
         source: JSON.stringify((await getPublication()).catalog, null, 2) + "\n" });
+      this.emitFile({ type: "asset", fileName: "downloads/release.json",
+        source: await readFile(new URL("../downloads/release.json", import.meta.url)) });
+      this.emitFile({ type: "asset", fileName: "downloads/release.json.sig",
+        source: await readFile(new URL("../downloads/release.json.sig", import.meta.url)) });
     },
     async closeBundle() {
       if (!publication) return;

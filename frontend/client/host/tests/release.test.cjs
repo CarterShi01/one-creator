@@ -128,6 +128,17 @@ test("Windows Field Lab observations are local, bounded and credential-free", ()
   assert.doesNotMatch(script, /Invoke-Expression|Invoke-WebRequest|Start-BitsTransfer|Bearer\s|transcript/i);
 });
 
+test("the user-facing Windows updater verifies exact native bytes before applying them", () => {
+  const script = fs.readFileSync(path.join(__dirname, "..", "scripts", "windows-apply-update.ps1"), "utf8");
+  for (const contract of [
+    "SHA256]::Create", "Microsoft.PowerShell.Security.psd1", "Get-AuthenticodeSignature", "SignatureStatus]::Valid",
+    "AllowUnsignedPrivateCandidate", "NSIS installer exited", "oc.windows-client-update/1",
+  ]) assert(script.includes(contract), `Windows client updater lost ${contract}.`);
+  assert.doesNotMatch(script, /Invoke-Expression|Invoke-WebRequest|DownloadFile|Start-BitsTransfer/);
+  const config = require("../package.json");
+  assert(config.build.extraResources.some((resource) => resource.to === "updates/windows-apply-update.ps1"));
+});
+
 function writeRuntime(directory, manifest) {
   for (const part of ["python", "product", "facade", path.join("envs", "core")]) {
     fs.mkdirSync(path.join(directory, part), { recursive: true });

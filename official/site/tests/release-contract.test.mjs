@@ -29,6 +29,7 @@ function releaseFixture(channel, scope = "windows-first") {
       contentType: platform === "windows" ? "application/vnd.microsoft.portable-executable" : "application/zip",
       signing: channel === "dev-preview" ? "unsigned"
         : platform === "windows" ? "authenticode" : "developer-id-notarized",
+      available: false,
     })),
   };
 }

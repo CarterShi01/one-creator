@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
-import type { AuthState, ConnectionState, NativeHost, RuntimeResult, ServerCompatibility } from "../native";
+import type { AuthState, ConnectionState, NativeHost, RuntimeResult, ServerCompatibility, UpdateState } from "../native";
 import { BrandMark } from "@/ui/primitives";
 import "./connection.css";
 
@@ -104,6 +104,7 @@ function StepIndicator({ current, compact = false }: { current: number; compact?
 export function ConnectionApplication({ host }: { host: NativeHost }) {
   const query = new URLSearchParams(window.location.search);
   const prefilledEndpoint = query.get("endpoint") ?? "";
+  const showUpdatesByDefault = query.get("updates") === "1";
   const autoEnter = useRef(query.get("auto") === "1");
   const [state, setState] = useState<ConnectionState | null>(null);
   const [diagnostics, setDiagnostics] = useState("尚未读取");
@@ -508,6 +509,7 @@ export function ConnectionApplication({ host }: { host: NativeHost }) {
       </section> : null}
 
       {management}
+      {stage === "settings" || showUpdatesByDefault ? <UpdateControl host={host} defaultOpen={showUpdatesByDefault} /> : null}
       {/* The two circles stand alone; a failure there still offers the diagnostics in its message. */}
       {stage === "choose" && !showJoin ? null : <details><summary>诊断信息</summary>
         <pre id="diagnostics">{diagnostics}</pre>
@@ -515,6 +517,65 @@ export function ConnectionApplication({ host }: { host: NativeHost }) {
       </details>}
     </main>
   </div>;
+}
+
+function UpdateControl({ host, defaultOpen }: { host: NativeHost; defaultOpen: boolean }) {
+  const [update, setUpdate] = useState<UpdateState | null>(null);
+  const [working, setWorking] = useState(false);
+
+  useEffect(() => {
+    if (!host.updates) return;
+    const off = host.updates.onChange(setUpdate);
+    void host.updates.status().then(setUpdate, () => undefined);
+    return off;
+  }, [host]);
+
+  if (!host.updates || host.platform !== "win32") return null;
+
+  async function act(task: () => Promise<UpdateState>) {
+    if (!host.updates || working) return;
+    setWorking(true);
+    try { setUpdate(await task()); } catch { /* The native state contains the safe user-facing error. */ }
+    finally { setWorking(false); }
+  }
+
+  async function submitCode(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const form = event.currentTarget;
+    const code = String(new FormData(form).get("preview-code") ?? "");
+    await act(() => host.updates!.authorize(code));
+    form.reset();
+  }
+
+  const phase = update?.phase ?? "idle";
+  return <details className="step oc-update" open={defaultOpen || undefined}>
+    <summary>应用更新{phase === "available" || phase === "downloaded" ? ` · ${update?.availableVersion} 可用` : ""}</summary>
+    <div className="oc-update__body" role="status" aria-live="polite">
+      <p>当前版本：{update?.currentVersion ?? "正在读取"}。更新只从 OC 官网获取，并验证发布签名、文件大小和 SHA-256。</p>
+      {phase === "access-required" ? <form className="oc-update__access" onSubmit={(event) => { void submitCode(event); }}>
+        <label>官网内测码<input name="preview-code" type="password" required minLength={20} maxLength={128} autoComplete="off" spellCheck={false} /></label>
+        <p>内测码仅发送到官网换取当前设备的安全会话，不会保存到 OC 配置或日志。</p>
+        <button type="submit" disabled={working}>验证并检查</button>
+      </form> : null}
+      {update?.error ? <p className="oc-connection__error">{update.error}</p> : null}
+      {phase === "available" || phase === "downloading" || phase === "downloaded" ? <>
+        <h2>OC {update?.availableVersion}</h2>
+        <ul>{update?.releaseNotes.map((note) => <li key={note}>{note}</li>)}</ul>
+      </> : null}
+      {phase === "checking" ? <p>正在检查官网版本…</p> : null}
+      {phase === "up-to-date" ? <p className="oc-connection__success">已是最新版本。</p> : null}
+      {phase === "downloading" ? <p>正在下载并校验：{Math.round((update?.progress ?? 0) * 100)}%</p> : null}
+      {phase === "installing" ? <p>正在关闭 OC 并安装更新…</p> : null}
+      <div className="actions">
+        {["idle", "up-to-date", "error"].includes(phase)
+          ? <button className="secondary" type="button" disabled={working} onClick={() => { void act(() => host.updates!.check()); }}>检查更新</button> : null}
+        {phase === "available"
+          ? <button type="button" disabled={working} onClick={() => { void act(() => host.updates!.download()); }}>下载更新</button> : null}
+        {phase === "downloaded"
+          ? <button type="button" disabled={working} onClick={() => { void act(() => host.updates!.install()); }}>升级并重启</button> : null}
+      </div>
+    </div>
+  </details>;
 }
 
 function UninstallControl({ busy, onPrepare }: { busy: boolean; onPrepare: (confirmed: boolean) => Promise<void> }) {

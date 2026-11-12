@@ -61,7 +61,9 @@ test("source-only CI: missing and corrupt files fail closed and required publica
     const plugin = desktopDownloads({ artifactDirectory: directory });
     plugin.configResolved({ root: directory, build: { outDir: "dist" } });
     let catalog;
-    await plugin.generateBundle.call({ emitFile(output) { catalog = JSON.parse(output.source); } });
+    await plugin.generateBundle.call({ emitFile(output) {
+      if (output.fileName === "downloads/catalog.json") catalog = JSON.parse(output.source);
+    } });
     assert.equal(catalog.artifacts[0].available, false);
     const html = await plugin.transformIndexHtml("<!-- OC_DOWNLOADS -->");
     assert.doesNotMatch(html, /href=/);

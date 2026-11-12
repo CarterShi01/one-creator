@@ -106,6 +106,8 @@ test("public and recovery edge configs serve only exact native OC and Autopilot 
   for (const filename of ["contextoctopus.unified.nginx.conf", "contextoctopus.fallback.nginx.conf"]) {
     const nginx = await readFile(new URL(`../operations/${filename}`, import.meta.url), "utf8");
     assert.match(nginx, /location = \/downloads\/catalog\.json/);
+    assert.match(nginx, /location = \/downloads\/release\.json/);
+    assert.match(nginx, /location = \/downloads\/release\.json\.sig/);
     assert.match(nginx, /location \^~ \/downloads\/ \{\s*return 404;/);
     assert.match(nginx, /location = \/autopilot\/install\.sh \{[\s\S]*?auth_request off;[\s\S]*?contextoctopus-autopilot\/current\/install\.sh;/);
     assert.match(nginx, /location = \/autopilot\/release\.json \{[\s\S]*?contextoctopus-autopilot\/current\/release\.json;/);
@@ -180,4 +182,12 @@ test("the temporary preview gate protects browser routes without blocking native
 
   assert.match(compose, /OC_PREVIEW_ACCESS_CODE_SHA256: \$\{OC_PREVIEW_ACCESS_CODE_SHA256:-\}/);
   assert.match(compose, /OC_PREVIEW_SESSION_SECRET_B64: \$\{OC_PREVIEW_SESSION_SECRET_B64:-\}/);
+});
+
+test("the operator creates a preview cookie without exposing the code in argv or environment", async () => {
+  const helper = await readFile(new URL("../operations/create-preview-cookie.sh", import.meta.url), "utf8");
+  assert.match(helper, /read -r -s[\s\S]*<\/dev\/tty/);
+  assert.match(helper, /--data-binary @-/);
+  assert.match(helper, /oc_preview_access/);
+  assert.doesNotMatch(helper, /export CODE|--data(?:-raw)?\s+["']?\$CODE/);
 });

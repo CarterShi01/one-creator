@@ -2,7 +2,7 @@
   "name": "@one-creator/desktop",
   "productName": "OC",
   "ocOfficialHome": "https://oc.enjoyapier.cloud",
-  "version": "0.4.1",
+  "version": "0.4.4",
   "private": true,
   "description": "One OC product: establish here or join an existing OC.",
   "author": "One Creator",
@@ -65,6 +65,10 @@
       {
         "from": "build/runtime",
         "to": "runtime"
+      },
+      {
+        "from": "scripts/windows-apply-update.ps1",
+        "to": "updates/windows-apply-update.ps1"
       }
     ],
     "beforePack": "./scripts/release-gate.cjs",

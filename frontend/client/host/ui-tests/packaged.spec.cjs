@@ -27,6 +27,12 @@ test("installed native application opens without a backend and uses explicitly i
     await page.locator("#sign-in-continue").click();
     await expect(page.locator("#create-submit")).toBeVisible();
     await expect(page.locator("#choose-join")).toBeVisible();
+    if (process.platform === "win32") {
+      const updates = page.locator("details.oc-update");
+      await updates.locator("summary").click();
+      await expect(page.getByText(`当前版本：${await app.evaluate(({ app }) => app.getVersion())}`)).toBeVisible();
+      await expect(page.getByText("更新只从 OC 官网获取")).toBeVisible();
+    }
     const state = await page.evaluate(() => window.oc.server.invoke("status"));
     expect(state.mode).toBeNull();
     expect(state.phase).toBe("unconfigured");
