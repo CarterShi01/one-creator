@@ -92,7 +92,7 @@ class ConfigTest(Temp):
         self.assertEqual(metadata["project"]["dynamic"], ["version"])
         self.assertEqual(metadata["tool"]["setuptools"]["dynamic"]["version"],
                          {"attr": "oc_autopilot.__version__"})
-        self.assertEqual(oc_autopilot.__version__, "0.1.4")
+        self.assertEqual(oc_autopilot.__version__, "0.1.5")
 
     def test_round_trip_private_files_and_validation(self):
         folder = self.root / "repo"
@@ -294,12 +294,14 @@ class OmnigentEngineTest(unittest.TestCase):
             engine.ensure_ready()
             ref = engine.open(SessionSpec(agent="claude", workspace="/srv/demo", title="t",
                                           first_message="hello", mcp_url="https://oc/mcp",
-                                          mcp_token="tok", labels={"oc.lease": "wl_1"}))
+                                          mcp_token="tok", labels={"oc.lease": "wl_1"},
+                                          branch="legacy-branch-must-be-ignored"))
             self.assertEqual(ref, "conv_1")
             raw = next(r for r in server.requests if r["path"] == "/v1/sessions")["raw"]
             metadata = json.loads(raw.split(b"application/json\r\n\r\n", 1)[1].split(b"\r\n--", 1)[0])
             self.assertEqual((metadata["host_id"], metadata["workspace"]), ("h1", "/srv/demo"))
             self.assertEqual(metadata["labels"]["oc.lease"], "wl_1")
+            self.assertNotIn("git", metadata)
             gz = raw.split(b"application/gzip\r\n\r\n", 1)[1].rsplit(b"\r\n--", 1)[0]
             with tarfile.open(fileobj=io.BytesIO(gz)) as archive:
                 config = json.loads(archive.extractfile("config.yaml").read())

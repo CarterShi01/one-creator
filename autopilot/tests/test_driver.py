@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import subprocess
 import tempfile
 import unittest
 from pathlib import Path
@@ -21,6 +22,7 @@ class DriverTest(unittest.TestCase):
         self.tmp = tempfile.TemporaryDirectory()
         self.folder = Path(self.tmp.name) / "demo"
         self.folder.mkdir()
+        self.worktree_root = Path(self.tmp.name) / "state" / "worktrees"
         self.config = Config(oc_url="https://oc.example.test", machine_label="box",
                              agents=[], projects={"demo": str(self.folder)},
                              max_rounds=3, stall_minutes=10, max_restarts=1)
@@ -35,7 +37,15 @@ class DriverTest(unittest.TestCase):
         clients = {agent: self.oc.client(agent) for agent in ("claude", "codex")}
         return Driver(self.config, self.engine, clients, state=state, clock=self.clock,
                       save=lambda value: self.saved.append(len(value.holds)),
-                      mcp_token="machine-token", wall_clock=self.clock)
+                      mcp_token="machine-token", wall_clock=self.clock,
+                      worktree_root=self.worktree_root)
+
+    def _init_git(self) -> None:
+        subprocess.run(["git", "init", "-q", str(self.folder)], check=True)
+        (self.folder / "README.md").write_text("demo\n", encoding="utf-8")
+        subprocess.run(["git", "-C", str(self.folder), "add", "README.md"], check=True)
+        subprocess.run(["git", "-C", str(self.folder), "-c", "user.name=OC Test",
+                        "-c", "user.email=oc@example.test", "commit", "-qm", "initial"], check=True)
 
     def tick(self, seconds: float = 5) -> None:
         self.clock.advance(seconds)
@@ -62,6 +72,35 @@ class DriverTest(unittest.TestCase):
         self.assertEqual(spec.mcp_url, "https://oc.example.test/mcp")
         self.assertEqual(spec.labels["oc.lease"], hold.lease_id)
         self.assertIn("开工", lease["reports"][0])
+
+    def test_always_mode_prepares_and_reuses_a_driver_managed_worktree(self):
+        self._init_git()
+        self.config.worktrees = "always"
+        _, hold, _ = self.start_one()
+        _, first = self.engine.opened[0]
+        workspace = Path(first.workspace)
+        self.assertNotEqual(workspace, self.folder)
+        self.assertTrue(workspace.is_relative_to(self.worktree_root))
+        branch = subprocess.run(["git", "-C", str(workspace), "branch", "--show-current"],
+                                check=True, capture_output=True, text=True).stdout.strip()
+        self.assertEqual(branch, "oc-demo-1-a1")
+        self.assertEqual(hold.workspace, str(workspace))
+        self.engine.sessions[hold.session]["status"] = FAILED
+        self.tick()
+        self.assertEqual(self.engine.opened[-1][1].workspace, str(workspace))
+
+    def test_refuses_to_take_over_a_task_branch_checked_out_elsewhere(self):
+        self._init_git()
+        self.config.worktrees = "always"
+        outside = Path(self.tmp.name) / "outside"
+        subprocess.run(["git", "-C", str(self.folder), "worktree", "add", "-qb",
+                        "oc-demo-1-a1", str(outside), "HEAD"], check=True)
+        self.oc.add_task()
+        self.tick()
+        release = self.oc.lease("tok-1")["released"]
+        self.assertFalse(release["blocked"])
+        self.assertIn("非托管位置", release["reason"])
+        self.assertEqual(self.engine.opened, [])
 
     def test_a_finished_turn_starts_the_next_round_until_the_limit(self):
         _, hold, lease = self.start_one()

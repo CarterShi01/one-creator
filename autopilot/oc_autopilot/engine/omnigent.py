@@ -321,8 +321,6 @@ class OmnigentEngine:
             "host_id": self._host_id(), "host_type": "external", "workspace": spec.workspace,
             "title": spec.title[:200], "labels": {"oc.autopilot": "1", **spec.labels},
         }
-        if spec.branch:
-            metadata["git"] = {"branch_name": spec.branch}
         created = self._multipart("/v1/sessions", metadata, self.bundle(spec))
         ref = (str(created.get("session_id") or created.get("id") or "")
                if isinstance(created, dict) else "")

@@ -17,9 +17,12 @@ to the Task's timeline with ``report-progress``.
 
 from __future__ import annotations
 
+import hashlib
 import logging
+import os
 import re
 import shutil
+import subprocess
 import threading
 import time
 from collections.abc import Callable
@@ -42,7 +45,8 @@ class Driver:
     def __init__(self, config: Config, engine: Engine, clients: dict[str, LeaseClient], *,
                  state: State | None = None, save: Callable[[State], None] | None = None,
                  clock: Callable[[], float] = time.monotonic, schedules: ScheduleRunner | None = None,
-                 mcp_token: str = "", wall_clock: Callable[[], float] = time.time) -> None:
+                 mcp_token: str = "", wall_clock: Callable[[], float] = time.time,
+                 worktree_root: Path | None = None) -> None:
         self.config = config
         self.engine = engine
         #: A lease client per Agent kind; which of them work now is ``active``.
@@ -54,6 +58,7 @@ class Driver:
         self.wall_clock = wall_clock
         self.schedules = schedules
         self.mcp_token = mcp_token
+        self.worktree_root = worktree_root
         self._next_claim = 0.0
         self._next_register = 0.0
         self._claim_paused_until = 0.0
@@ -263,6 +268,105 @@ class Driver:
         name = re.sub(r"[^A-Za-z0-9._-]+", "-", f"oc/{project}-{task_id}-a{attempt}")
         return name.strip("-")[:100]
 
+    @staticmethod
+    def _git(folder: Path, *arguments: str, allowed: tuple[int, ...] = (0,)) -> subprocess.CompletedProcess:
+        """Run one non-interactive local Git command and turn failures into an engine error."""
+
+        try:
+            result = subprocess.run(
+                ["git", "-C", str(folder), *arguments], capture_output=True, timeout=120,
+                env={**os.environ, "GIT_TERMINAL_PROMPT": "0"},
+            )
+        except (OSError, subprocess.TimeoutExpired) as error:
+            raise EngineError(f"无法准备隔离工作区：{error}") from None
+        if result.returncode not in allowed:
+            detail = (result.stderr or result.stdout).decode("utf-8", errors="replace").strip()
+            raise EngineError(f"Git {' '.join(arguments[:2])} 失败：{detail[-320:] or result.returncode}")
+        return result
+
+    @classmethod
+    def _worktrees(cls, source: Path) -> list[tuple[Path, str]]:
+        """Return registered worktree paths and their full branch refs."""
+
+        raw = cls._git(source, "worktree", "list", "--porcelain", "-z").stdout
+        rows: list[tuple[Path, str]] = []
+        path: Path | None = None
+        branch = ""
+        for field in raw.split(b"\0"):
+            if not field:
+                if path is not None:
+                    rows.append((path, branch))
+                path, branch = None, ""
+            elif field.startswith(b"worktree "):
+                path = Path(field[len(b"worktree "):].decode("utf-8", errors="surrogateescape"))
+            elif field.startswith(b"branch "):
+                branch = field[len(b"branch "):].decode("utf-8", errors="replace")
+        if path is not None:
+            rows.append((path, branch))
+        return rows
+
+    @staticmethod
+    def _private_dir(path: Path) -> None:
+        if path.is_symlink():
+            raise EngineError(f"隔离工作区目录不能是符号链接：{path}")
+        try:
+            path.mkdir(parents=True, mode=0o700, exist_ok=True)
+            if not path.is_dir():
+                raise OSError("不是目录")
+            path.chmod(0o700)
+        except OSError as error:
+            raise EngineError(f"无法创建隔离工作区目录 {path}：{error}") from None
+
+    def _prepare_worktree(self, source_folder: str, branch: str) -> str:
+        """Create or safely reuse the deterministic local worktree for one Task attempt."""
+
+        if not branch:
+            return source_folder
+        if self.worktree_root is None:
+            raise EngineError("启用了 Git 隔离工作区，但没有配置本机工作区根目录")
+        try:
+            source = Path(source_folder).resolve(strict=True)
+        except OSError as error:
+            raise EngineError(f"项目目录不可用：{error}") from None
+        if not source.is_dir() or not (source / ".git").exists():
+            raise EngineError(f"项目不是可创建隔离工作区的 Git 仓库：{source}")
+
+        root = Path(self.worktree_root).expanduser()
+        self._private_dir(root)
+        root = root.resolve(strict=True)
+        repository = root / hashlib.sha256(str(source).encode("utf-8")).hexdigest()[:16]
+        self._private_dir(repository)
+        target = repository / branch
+        target_resolved = target.resolve(strict=False)
+        try:
+            target_resolved.relative_to(root)
+        except ValueError:
+            raise EngineError(f"隔离工作区越过了本机托管目录：{target}") from None
+
+        full_ref = "refs/heads/" + branch
+        registered = self._worktrees(source)
+        branch_paths = [path.resolve(strict=False) for path, ref in registered if ref == full_ref]
+        if branch_paths:
+            if len(branch_paths) != 1 or branch_paths[0] != target_resolved:
+                raise EngineError(f"任务分支 {branch} 已在非托管位置签出，拒绝接管")
+            if target.is_symlink() or not target.is_dir():
+                raise EngineError(f"已登记的隔离工作区不可用：{target}")
+            return str(target_resolved)
+
+        if target.exists() or target.is_symlink():
+            raise EngineError(f"隔离工作区路径已存在但未由 Git 登记，拒绝覆盖：{target}")
+        exists = self._git(source, "show-ref", "--verify", "--quiet", full_ref,
+                           allowed=(0, 1)).returncode == 0
+        arguments = (["worktree", "add", str(target), branch] if exists else
+                     ["worktree", "add", "-b", branch, str(target), "HEAD"])
+        self._git(source, *arguments)
+
+        matches = [(path.resolve(strict=False), ref) for path, ref in self._worktrees(source)
+                   if path.resolve(strict=False) == target_resolved]
+        if matches != [(target_resolved, full_ref)] or not target.is_dir():
+            raise EngineError(f"Git 没有按预期登记隔离工作区：{target}")
+        return str(target_resolved)
+
     def _start(self, agent: str, slot: int, work: dict, now: float) -> bool:
         lease, task = work.get("lease") or {}, work.get("task") or {}
         project = str(task.get("project") or "")
@@ -284,10 +388,21 @@ class Driver:
                            blocked=False)
             self._claim_paused_until = now + CLAIM_BACKOFF
             return False
+        attempt = lease.get("attempt_no") or 1
+        branch = self._branch(project, str(task.get("id")), attempt, folder)
+        try:
+            workspace = self._prepare_worktree(folder, branch)
+        except EngineError as error:
+            log.error("为 %s 准备隔离工作区失败：%s", task.get("ref") or task.get("id"), error)
+            client.release(str(lease.get("token")),
+                           f"自动驾驶在 {self.config.machine_label} 上无法准备隔离工作区：{error}"[:480],
+                           blocked=False)
+            self._claim_paused_until = now + CLAIM_BACKOFF
+            return False
         hold = Hold(
             agent=agent, slot=slot, lease_id=str(lease.get("lease_id")), token=str(lease.get("token")),
             project=project, task_id=str(task.get("id")), task_ref=str(task.get("ref") or task.get("id")),
-            title=str(task.get("title") or ""), workspace=folder, work=work,
+            title=str(task.get("title") or ""), workspace=workspace, work=work,
             control_revision=int((work.get("control") or {}).get("revision") or 0),
             note=str((work.get("control") or {}).get("note") or ""),
             activity_at=now, sent_at=now,
@@ -320,7 +435,6 @@ class Driver:
             return ""
 
     def _open(self, hold: Hold, *, restart_note: str) -> str:
-        attempt = (hold.work.get("lease") or {}).get("attempt_no") or 1
         return self.engine.open(SessionSpec(
             agent=hold.agent, workspace=hold.workspace,
             title=f"OC {hold.task_ref} {hold.title}"[:200],
@@ -329,8 +443,6 @@ class Driver:
             mcp_url=self.config.oc_url.rstrip("/") + "/mcp",
             mcp_token=self.mcp_token,
             labels={"oc.lease": hold.lease_id, "oc.task": hold.task_ref},
-            branch=self._branch(hold.project, hold.task_id, attempt, hold.workspace)
-            if not hold.restarts else "",
         ))
 
     # ---------------------------------------------------------- supervise

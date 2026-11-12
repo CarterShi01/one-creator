@@ -27,7 +27,10 @@ class SessionSpec:
     mcp_url: str                     # OC's /mcp
     mcp_token: str                   # the Agent kind's hand credential
     labels: dict[str, str] = field(default_factory=dict)
-    branch: str = ""                 # a new git worktree branch, or "" for the folder itself
+    # Kept for source compatibility with older callers. Engines deliberately
+    # ignore it: the driver owns local worktree creation and passes the exact
+    # workspace path, because bundle-session APIs do not accept Git metadata.
+    branch: str = ""
 
 
 @dataclass(frozen=True)

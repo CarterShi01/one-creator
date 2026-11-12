@@ -140,6 +140,7 @@
 ~/.config/oc-autopilot/config.json        配置（0600）
 ~/.config/oc-autopilot/credentials/machine 本机 MCP 凭据（0600）
 ~/.local/state/oc-autopilot/              在途租约、定时记录、日志、Omnigent 数据
+~/.local/state/oc-autopilot/worktrees/    自动驾驶托管的逐任务 Git worktree（0700）
 ~/.local/share/oc-autopilot/              venv-<版本>/ 与 current 链接
 ```
 
@@ -160,6 +161,10 @@
 失败或超过卡住时限就重开（到 `max_restarts` 交回并阻塞）。然后处理到点的定时；每 10 分钟刷新一次可用 Agent 并登记；
 空闲槽每 `claim_seconds` 按可用 Agent 依次领任务。里程碑用 `report-progress` 写进时间线；提交由会话里的 Agent 完成。
 服务停止时交回在途租约（不阻塞）；重启后按本地状态接着看护仍有效的租约。
+
+Git 隔离由 Autopilot 本机驱动器负责：按仓库和任务尝试生成确定的分支与托管路径，先通过 `git worktree`
+创建或核验，再把**准确工作区路径**交给执行引擎。执行引擎的 bundle 会话不接收 Git 元数据。已有分支若在托管目录外签出，
+或目标路径存在但未被 Git 登记，自动驾驶拒绝接管且不覆盖；重开会话复用同一个 worktree，以保留可审查的未提交修改。
 
 ### 5.3 Agent 与可用性
 

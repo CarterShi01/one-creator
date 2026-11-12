@@ -293,7 +293,8 @@ def build_driver(config: Config, paths: Paths, *, engine=None) -> Driver:
     state = State.load(paths)
     return Driver(config, engine or _engine(config, paths), clients, state=state,
                   save=lambda value: value.save(paths),
-                  schedules=ScheduleRunner(config, state, clients["claude"]), mcp_token=token)
+                  schedules=ScheduleRunner(config, state, clients["claude"]), mcp_token=token,
+                  worktree_root=paths.state_dir / "worktrees")
 
 
 def cmd_run(args, paths: Paths) -> int:
