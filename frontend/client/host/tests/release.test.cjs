@@ -121,6 +121,7 @@ test("Windows Field Lab observations are local, bounded and credential-free", ()
   for (const contract of [
     "oc.windows-field-observation/1", "PRAGMA quick_check", "oc.agent-setup/2",
     "streamable-http", "oauth-authorization-code-pkce", "ConvertTo-Json", "Move-Item",
+    "oc.windows-field-upgrade/1", "UpgradeReceipt", "upgrade-receipt", "receipt_sha256",
   ]) assert(script.includes(contract), `Windows observation collector lost ${contract}.`);
   assert([...Buffer.from(script, "utf8")].every((byte) => byte < 128),
     "Windows PowerShell 5.1 collector must remain ASCII without relying on a BOM.");
@@ -128,6 +129,11 @@ test("Windows Field Lab observations are local, bounded and credential-free", ()
   assert.match(script, /Remove-Item -LiteralPath \$probe/);
   assert.doesNotMatch(script, /IsPathFullyQualified/);
   assert.doesNotMatch(script, /Invoke-Expression|Invoke-WebRequest|Start-BitsTransfer|Bearer\s|transcript/i);
+  assert.match(script, /File-Digest \$receiptPath/);
+  assert.match(script, /'rolled-back' \{ 'rolled-back' \}/);
+  assert.match(script, /'rollback-failed'/);
+  assert.match(script, /\$observationOk = \$healthy -and .*status -eq 'accepted'/);
+  assert.match(script, /if \(-not \$observationOk\) \{ exit 2 \}/);
 });
 
 test("the user-facing Windows updater verifies exact native bytes before applying them", () => {

@@ -5,6 +5,7 @@ param(
   [Parameter(Mandatory = $true)][string] $Output,
   [string] $LocalOrigin = 'http://127.0.0.1:8787',
   [string] $MachineId = '',
+  [string] $UpgradeReceipt = '',
   [ValidateSet('pass', 'friction', 'error', 'unexercised')][string] $FounderVerdict = 'unexercised'
 )
 
@@ -25,12 +26,71 @@ function Full-Path([string] $Value) {
   return [IO.Path]::GetFullPath($Value)
 }
 
+function File-Digest([string] $Path) {
+  $stream = [IO.File]::OpenRead($Path)
+  try {
+    $sha = [Security.Cryptography.SHA256]::Create()
+    try { return ([BitConverter]::ToString($sha.ComputeHash($stream))).Replace('-', '').ToLowerInvariant() }
+    finally { $sha.Dispose() }
+  } finally { $stream.Dispose() }
+}
+
 function Require-AbsoluteDirectory([string] $Path, [string] $Label) {
   $resolved = Full-Path $Path
   if (-not (Test-Path -LiteralPath $resolved -PathType Container)) {
     throw "$Label must be an existing absolute directory."
   }
   return (Get-Item -LiteralPath $resolved).FullName
+}
+
+function Require-AbsoluteFile([string] $Path, [string] $Label) {
+  $resolved = Full-Path $Path
+  if (-not (Test-Path -LiteralPath $resolved -PathType Leaf)) {
+    throw "$Label must be an existing absolute file."
+  }
+  $item = Get-Item -LiteralPath $resolved -Force
+  if ($item.Attributes -band [IO.FileAttributes]::ReparsePoint) {
+    throw "$Label must not be a link."
+  }
+  return $item.FullName
+}
+
+function Require-Properties($Value, [string[]] $Names, [string] $Label) {
+  if ($null -eq $Value) { throw "$Label must be an object." }
+  $actual = @($Value.PSObject.Properties.Name)
+  if ($actual.Count -ne $Names.Count) { throw "$Label fields are invalid." }
+  foreach ($name in $Names) {
+    if ($actual -notcontains $name) { throw "$Label fields are invalid." }
+  }
+}
+
+function Read-UpgradeReceipt([string] $Path) {
+  $receiptPath = Require-AbsoluteFile $Path 'UpgradeReceipt'
+  $receipt = Get-Content -LiteralPath $receiptPath -Raw | ConvertFrom-Json
+  Require-Properties $receipt @('schema', 'observed_at', 'status', 'candidate', 'rollback',
+    'install_directory', 'preserved', 'health', 'failure') 'UpgradeReceipt'
+  if ($receipt.schema -ne 'oc.windows-field-upgrade/1' -or
+      @('accepted', 'rolled-back', 'rollback-failed') -notcontains $receipt.status) {
+    throw 'UpgradeReceipt schema or status is invalid.'
+  }
+  foreach ($entry in @(@('candidate', $receipt.candidate), @('rollback', $receipt.rollback))) {
+    Require-Properties $entry[1] @('filename', 'sha256', 'app_version', 'runtime_release', 'authenticode') $entry[0]
+    if ([string]$entry[1].sha256 -notmatch '^[a-fA-F0-9]{64}$' -or
+        [string]$entry[1].app_version -notmatch '^\d+\.\d+\.\d+$' -or
+        [string]$entry[1].runtime_release -notmatch '[0-9a-f]{7,40}$') {
+      throw "UpgradeReceipt $($entry[0]) identity is invalid."
+    }
+  }
+  if (@('accepted', 'rolled-back') -contains $receipt.status) {
+    if ($null -eq $receipt.preserved -or $receipt.preserved.ok -ne $true -or $null -eq $receipt.health) {
+      throw 'A completed UpgradeReceipt must prove health and preservation.'
+    }
+  }
+  $name = [IO.Path]::GetFileName($receiptPath)
+  if ($name -notmatch '^[A-Za-z0-9][A-Za-z0-9._-]{0,159}$') {
+    throw 'UpgradeReceipt filename is not safe for a field observation.'
+  }
+  return [ordered]@{ document = $receipt; path = $receiptPath; name = $name; sha256 = File-Digest $receiptPath }
 }
 
 function Safe-MachineId([string] $Value) {
@@ -102,6 +162,7 @@ foreach ($required in @($manifestPath, $nativePath, $executable)) {
 $manifest = Get-Content -LiteralPath $manifestPath -Raw | ConvertFrom-Json
 $native = Get-Content -LiteralPath $nativePath -Raw | ConvertFrom-Json
 $database = Database-Observation $runtimeRoot $databasePath
+$upgrade = if ($UpgradeReceipt) { Read-UpgradeReceipt $UpgradeReceipt } else { $null }
 
 $origin = $LocalOrigin.TrimEnd('/')
 $healthOk = $false
@@ -146,18 +207,81 @@ $release = [string]$manifest.release_id
 $sourceRevision = $null
 if ($release -match '([0-9a-f]{7,40})$') { $sourceRevision = $Matches[1] }
 $fileVersion = [string](Get-Item -LiteralPath $executable).VersionInfo.FileVersion
+$reportSource = 'daily'
+$title = if ($healthy) { 'Windows OC deterministic daily health passed' } else { 'Windows OC deterministic daily health failed' }
+$severity = if ($healthy) { 'none' } else { 'high' }
+$rollbackImpact = if ($healthy) { 'none' } else { 'unknown' }
+$expected = 'The installed Windows OC is running, its local API and direct OAuth MCP setup contract are healthy, and its retained database passes a read-only integrity check.'
+$candidate = if ($sourceRevision) { [ordered]@{
+  source_revision = $sourceRevision
+  app_version = $fileVersion
+  runtime_release = $release
+  result = if ($healthy) { 'accepted' } else { 'rejected' }
+  fixing_commit = $null
+}} else { $null }
+$evidence = @()
+if ($null -ne $upgrade) {
+  $reportSource = 'upgrade'
+  $receipt = $upgrade.document
+  $attempted = $receipt.candidate
+  $attemptedRevision = $null
+  if ([string]$attempted.runtime_release -match '([0-9a-f]{7,40})$') { $attemptedRevision = $Matches[1] }
+  if (-not $attemptedRevision) { throw 'UpgradeReceipt candidate has no source revision.' }
+  $result = switch ($receipt.status) {
+    'accepted' { 'accepted' }
+    'rolled-back' { 'rolled-back' }
+    default { 'rejected' }
+  }
+  $candidate = [ordered]@{
+    source_revision = $attemptedRevision
+    app_version = [string]$attempted.app_version
+    runtime_release = [string]$attempted.runtime_release
+    result = $result
+    fixing_commit = $null
+  }
+  $evidence = @([ordered]@{ kind = 'upgrade-receipt'; name = $upgrade.name;
+    sha256 = $upgrade.sha256; redacted = $true })
+  $expected = 'The approved Windows candidate reaches ready with identity and durable data preserved, or the steward restores the separately verified rollback version.'
+  switch ($receipt.status) {
+    'accepted' {
+      $title = if ($healthy) { 'Windows OC upgrade accepted and post-upgrade health passed' } else { 'Windows OC accepted upgrade is no longer healthy' }
+      $severity = if ($healthy) { 'none' } else { 'high' }
+      $rollbackImpact = if ($healthy) { 'none' } else { 'unknown' }
+      $final = $receipt.candidate
+    }
+    'rolled-back' {
+      $title = 'Windows OC candidate failed and automatic rollback recovered the Instance'
+      $severity = 'high'
+      $rollbackImpact = 'rolled-back'
+      $final = $receipt.rollback
+    }
+    default {
+      $title = 'Windows OC candidate and automatic rollback failed'
+      $severity = 'critical'
+      $rollbackImpact = 'data-risk'
+      $final = $null
+    }
+  }
+  if ($null -ne $final -and
+      ($release -ne [string]$final.runtime_release -or
+       -not $fileVersion.StartsWith([string]$final.app_version, [StringComparison]::Ordinal))) {
+    throw 'Installed OC does not match the final version recorded by UpgradeReceipt.'
+  }
+}
+$observationOk = $healthy -and ($null -eq $upgrade -or $upgrade.document.status -eq 'accepted')
 $observed = (Get-Date).ToUniversalTime()
 $idMachine = Safe-MachineId $(if ($MachineId) { $MachineId } else { $env:COMPUTERNAME })
 $observationId = "{0}-{1}-health" -f $idMachine, $observed.ToString('yyyyMMddTHHmmssZ').ToLowerInvariant()
 $actual = ("app_running={0}; health={1}; direct_mcp={2}; database={3}; tasks={4}; comments={5}; " +
   "app={6}; runtime={7}") -f $running, $healthOk, $directOk, $database.quick_check,
   $database.tasks, $database.comments, $fileVersion, $release
+if ($null -ne $upgrade) { $actual += "; upgrade_status=$($upgrade.document.status); receipt_sha256=$($upgrade.sha256)" }
 
 $report = [ordered]@{
   schema = 'oc.windows-field-observation/1'
   observation_id = $observationId
   observed_at = $observed.ToString('o')
-  source = 'daily'
+  source = $reportSource
   project = 'windows-field-lab'
   environment = [ordered]@{
     machine_id = $idMachine
@@ -174,10 +298,10 @@ $report = [ordered]@{
     agents = @([ordered]@{ product = 'Codex'; version = $agentVersion })
   }
   observation = [ordered]@{
-    title = if ($healthy) { 'Windows OC deterministic daily health passed' } else { 'Windows OC deterministic daily health failed' }
-    severity = if ($healthy) { 'none' } else { 'high' }
+    title = $title
+    severity = $severity
     reproducibility = 'always'
-    expected = 'The installed Windows OC is running, its local API and direct OAuth MCP setup contract are healthy, and its retained database passes a read-only integrity check.'
+    expected = $expected
     actual = $actual
     steps = @(
       'Read the installed protected runtime and native Instance identity.',
@@ -186,16 +310,10 @@ $report = [ordered]@{
       'Record only bounded environment and count observations; do not read conversations or credentials.'
     )
     founder_verdict = $founderValue
-    rollback_impact = if ($healthy) { 'none' } else { 'unknown' }
+    rollback_impact = $rollbackImpact
   }
-  evidence = @()
-  candidate = if ($sourceRevision) { [ordered]@{
-    source_revision = $sourceRevision
-    app_version = $fileVersion
-    runtime_release = $release
-    result = if ($healthy) { 'accepted' } else { 'rejected' }
-    fixing_commit = $null
-  }} else { $null }
+  evidence = $evidence
+  candidate = $candidate
 }
 
 $temporary = "$outputPath.partial-$([Guid]::NewGuid().ToString('N'))"
@@ -207,7 +325,7 @@ try {
   Remove-Item -LiteralPath $temporary -Force -ErrorAction SilentlyContinue
 }
 $summary = [ordered]@{
-  ok = $healthy
+  ok = $observationOk
   report = $outputPath
   observation_id = $observationId
   instance_id = [string]$native.instance_id
@@ -219,4 +337,4 @@ $summary = [ordered]@{
   comments = $database.comments
 }
 $summary | ConvertTo-Json -Depth 4
-if (-not $healthy) { exit 2 }
+if (-not $observationOk) { exit 2 }

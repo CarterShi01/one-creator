@@ -276,3 +276,13 @@ schema for the protected Linux Observer to validate and submit. A failing
 health check produces a high-severity report and nonzero exit, but still needs
 the independent fingerprint-confirmed route before any repair Task can exist.
 
+When passed an exact `-UpgradeReceipt`, the same collector validates the closed
+`oc.windows-field-upgrade/1` shape and converts `accepted`, `rolled-back` or
+`rollback-failed` into an upgrade observation. It records only the attempted
+candidate identity, final result and receipt filename/SHA-256; it never copies
+the receipt body, local path or failure log into the report. A recovered
+rollback is high severity and therefore reviewable/routable, while a healthy
+accepted upgrade remains a non-routable `severity=none` observation. The
+collector also refuses a completed receipt whose declared final version does
+not match the installed runtime.
+

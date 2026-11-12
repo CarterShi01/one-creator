@@ -64,14 +64,15 @@ test("version ordering treats a stable build as newer than its prerelease", () =
 test("the desktop updater accepts the website's pinned signed feed", async () => {
   const raw = fs.readFileSync(path.join(__dirname, "..", "..", "..", "..", "official", "site", "downloads", "release.json"));
   const proof = fs.readFileSync(path.join(__dirname, "..", "..", "..", "..", "official", "site", "downloads", "release.json.sig"));
+  const descriptor = JSON.parse(raw);
   const fetcher = async (url) => new Response(url.endsWith(".sig") ? proof : raw, {
     status: 200, headers: { "content-type": "application/json" },
   });
-  const updater = new DesktopUpdater({ fetcher, currentVersion: "0.4.3", userData: os.tmpdir(),
+  const updater = new DesktopUpdater({ fetcher, currentVersion: "0.0.0", userData: os.tmpdir(),
     platform: "win32", arch: "x64" });
   const state = await updater.check();
   assert.equal(state.phase, "available");
-  assert.equal(state.availableVersion, "0.4.4");
+  assert.equal(state.availableVersion, descriptor.version);
   assert.equal(state.needsPreviewCode, false);
   assert.equal(Object.hasOwn(state, "artifact"), false);
 });
