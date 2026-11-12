@@ -32,6 +32,7 @@ _REVISION = re.compile(r"^[a-f0-9]{7,40}$")
 _SAFE_FILE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,159}$")
 _MACHINE = re.compile(r"^machine://[a-z0-9][a-z0-9._-]{0,79}$")
 _AGENT = re.compile(r"^[a-z][a-z0-9-]{0,39}$")
+_TASK_ID = re.compile(r"^(?:work://task/)?([1-9][0-9]*)$")
 _SECRET_VALUE = re.compile(
     r"(?:\bAuthorization\s*:\s*Bearer\s+[A-Za-z0-9._~+/=-]+|"
     r"\bBearer\s+[A-Za-z0-9._~+/=-]{16,}|\boc_(?:hand|client|lease)_[A-Za-z0-9._-]+|"
@@ -209,6 +210,15 @@ def report_fingerprint(report: dict) -> str:
     return hashlib.sha256(raw).hexdigest()
 
 
+def _normalize_task_id(value: str) -> str:
+    """Accept the Task ID users see in either compact or canonical form."""
+
+    match = _TASK_ID.fullmatch(str(value).strip())
+    if not match:
+        raise ValueError("Task 必须是数字 ID 或 work://task/<ID>")
+    return match.group(1)
+
+
 def render_report(report: dict, fingerprint: str | None = None) -> str:
     fingerprint = fingerprint or report_fingerprint(report)
     environment, observation = report["environment"], report["observation"]
@@ -246,7 +256,8 @@ def submit_report(session: Any, report: dict, *, task_id: str | None = None) -> 
     body = render_report(report, fingerprint)
     project = report["project"]
     if task_id:
-        selected = session.invoke("work/get-task", {"project": project, "task_id": str(task_id)})
+        task_id = _normalize_task_id(task_id)
+        selected = session.invoke("work/get-task", {"project": project, "task_id": task_id})
         task = selected.get("task") or selected
         if str(task.get("project") or "") != project:
             raise ValueError("目标 Task 不属于报告中的 Project")
@@ -302,6 +313,7 @@ def route_report(session: Any, report: dict, *, task_id: str, machine: str,
         raise ValueError("健康观察不能路由为自动修复 Task")
     if not _MACHINE.fullmatch(machine) or not _AGENT.fullmatch(agent):
         raise ValueError("修复机器或 Agent 标识无效")
+    task_id = _normalize_task_id(task_id)
     project = report["project"]
     selected = session.invoke("work/get-task", {"project": project, "task_id": str(task_id)})
     source = selected.get("task") or selected

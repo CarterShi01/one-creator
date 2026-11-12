@@ -152,18 +152,21 @@ class FieldReportTest(unittest.TestCase):
 
     def test_submit_to_existing_task_deduplicates_the_same_comment(self):
         session = FakeSession()
-        first = submit_report(session, fixture(), task_id="6")
+        first = submit_report(session, fixture(), task_id="work://task/6")
         second = submit_report(session, fixture(), task_id="6")
         self.assertFalse(first["deduplicated"])
         self.assertTrue(second["deduplicated"])
         self.assertEqual(len(session.comments), 1)
+        self.assertEqual(session.calls[0][1]["task_id"], "6")
+        with self.assertRaisesRegex(ValueError, "数字 ID"):
+            submit_report(FakeSession(), fixture(), task_id="task-seven")
 
     def test_explicit_route_creates_one_machine_pinned_lab_repair_task(self):
         report = fixture()
         fingerprint = report_fingerprint(report)
         session = FakeSession()
         session.source_description = render_report(report)
-        result = route_report(session, report, task_id="7", machine="machine://linux-fixer",
+        result = route_report(session, report, task_id="work://task/7", machine="machine://linux-fixer",
                               agent="codex", confirmed_fingerprint=fingerprint)
         self.assertEqual((result["source_task_id"], result["repair_task_ref"]),
                          ("7", "work://task/8"))
