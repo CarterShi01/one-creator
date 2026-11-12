@@ -1,131 +1,67 @@
 ---
 doc: design
-title: "Two-stage Team-aware planning"
+title: "工作规划：两阶段披露与分配证据"
 status: current
-summary: "Planning shortlists Team Profiles by description, inspects candidate structure without activation, then commits an allocated Task DAG and immutable evidence."
+summary: "规划先筛选 Team Profile 描述再检查候选结构，以 digest 校验的预览提交原生 Task DAG，并记录精确分配与版本证据。"
 canon_ref: modules
-last_reconciled: "2026-11-10"
+last_reconciled: "2026-11-12"
 ---
 
-# Two-stage Team-aware planning
+# 工作规划：两阶段披露与分配证据
 
-术语索引：[Application](../glossary.md#application)、[Contexture](../glossary.md#contexture)、
-[Hand](../glossary.md#hand)、[Object DB](../glossary.md#object-db)、
-[Role](../glossary.md#role)、[Task DAG](../glossary.md#task-dag)、[authority](../glossary.md#authority)、
-[canon](../glossary.md#canon)、[projection](../glossary.md#projection)。
+本页细化 Work 的规划合同，不创建第二套计划数据库。
+[Task DAG](../glossary.md#task-dag) 的
+[Root Task](../glossary.md#root-task) 是唯一最终验收汇点，
+Team Profile 是能力分配对象，不是运行中的 Agent。
 
-## Decision
+## 1. 先选择，再按需检查
 
-Planning is a Contexture Role workflow performed by the current Agent. There is
-no Planning Provider, second Agent SDK, planner service, or planner-owned runtime.
-The Agent receives one target Task or intent, its context closure and Project
-Goals, then produces a candidate Task DAG whose nodes carry explicit Team
-allocation decisions.
+`work/planning` 提供 `context`、`validate-plan`、`commit-plan`、
+`plan-receipt`、`task-change-evidence`。
+规划过程的 [Skill](../glossary.md#skill) 要求先定义结果、约束、未知项与验收，
+按 L0/L1/L2/L3 选择必要的拆解深度。
 
-The workflow has two capability-discovery phases:
+第一阶段只读适用 Profile 的 description 确定候选；
+第二阶段用结构检查了解所需候选而不把所有正文激活进执行上下文。
+`inspection.candidate_refs/inspected_refs` 进入预览与收据，但这些字段是提交的证据声明，
+不能误称服务端能证明 Agent 实际阅读或思考了每份材料。
 
-1. **Shortlist:** read only applicable Team Profile routing cards (`name`,
-   `description`, `role_ref`) and select candidate Role refs.
-2. **Inspect:** call Contexture 0.15 `contexture_inspect(refs)` for those
-   candidates. INSPECT returns only the candidates' existing routing cards and
-   one level of direct member/uses routing cards. It does not disclose
-   instructions, activate a Role, expose Tool execution facets, or invoke a
-   Tool. Breadth is a batch of refs; depth is an explicit later INSPECT of refs
-   returned by the previous call.
+## 2. Allocation 是 0/1/N
 
-Only the Planning Role is ACTIVE while planning. Candidate Team Profile Roles
-must not be opened or invoked. After inspection, the Agent creates the DAG,
-asks Work to validate it, and commits only the exact approved digest.
+allocation 保存 state、assignments、alternatives、rationale、capability_gaps。
+state 为 `assigned/unresolved/no_team_required`；
+assignment 保存 `team/<profile>`、责任和 `lead/contributor/reviewer`。
+unresolved 要有能力缺口；no_team_required 不带分配或缺口；
+automatic 且 assigned 要恰好一个 lead。
 
-## Allocation
+有 managed Graph 版本时，分配保存精确 `graph_version`，
+不匹配的版本要求重新审阅；Profile 没有 managed 版本时不能虚构版本证据。
+分配不包含物理机器放置，`assignee` 是 API 同时接纳的单 lead 表达，不是第二套人员模型。
 
-Every proposed Task has one explicit allocation state:
+## 3. 预览与提交
 
-- `assigned`: one or more Profile assignments;
-- `unresolved`: no suitable Profile was selected and explicit capability gaps
-  explain why;
-- `no_team_required`: the Task intentionally needs no Team Profile.
+`validate-plan` 不写业务状态，规范化不超过 100 个 Task 的结果、验收、依赖、分配与 Root spec，
+验证循环、唯一 Root 和图闭包，返回 problems 与 plan_digest。
+`commit-plan` 重新验证相同输入并比较 digest，先确认 Context 存储可用，
+再按依赖顺序以 digest/key 幂等键创建 Task。
 
-An assignment names a `profile_ref`, a responsibility, and one participation
-role: `lead`, `contributor`, or `reviewer`. Alternatives are non-binding Profile
-refs retained as planning evidence. The allocation rationale is mandatory.
+创建是逐 Task 事务，不是整个计划的单一原子事务。
+完整 DAG 和 brief 建好后，自动 Task 的材料从 Root 反向发布；
+receipt 记录初始任务、边、spec、分配、inspection 和版本。
+重试依靠幂等键，不能把中途失败描述成完全没有状态写入。
 
-Manual Tasks may have zero or many assignments. An automatic assigned Task must
-have exactly one lead; that lead alone projects to the compatibility `assignee` and
-frozen execution Hand, which limits which Agent kind may claim the Task.
-Contributors and reviewers do not claim the Task. An automatic unresolved Task
-is valid planning output but remains non-dispatchable. An automatic
-no-team-required Task names no Agent kind, so any Agent serving the Project may
-claim it. Machine, workspace, Agent instance and claim/lease facts never enter
-the Plan.
+## 4. 接受的计划与当前状态
 
-## Authority and evidence
+不可变 `work-plan://...` 收据是被接受的计划证据。
+分配、依赖和归档的后续变更通过 append-only change evidence 读取，
+不能以当前 Task 反推当时接受的内容。
+版本升级走 `upgrade_task_profiles` 的审阅合同，不静默跟随最新 Profile。
 
-The Plan proposal is not a business authority. `validate-plan` normalizes the
-proposal and computes its digest without writes. `commit-plan` writes the
-approved Tasks and native dependency links to Kanboard, which remains the only
-current Task/DAG/lifecycle authority.
+## 代码证据
 
-After a successful commit, Work appends an immutable `PlanCommitReceipt` to the
-OC Object DB. It records the canonical approved plan, actor/time, Task key-to-ref
-mapping, committed edges, inspection candidate refs supplied in planning
-provenance, and the stable plan digest. Tasks carry only their current allocation
-projection, dispatchability, allocation digest and receipt ref; they do not
-carry a duplicate graph.
-
-Later dependency, allocation and archive mutations append compact change
-evidence. These records explain changes but are never replayed to decide Task
-readiness or reconstruct current state. Current state always comes from Kanboard.
-Historical comparison uses the immutable accepted receipt plus change evidence.
-
-## Workflow
-
-```text
-target Task / intent
-  -> context closure and Project Goals
-  -> applicable Profile descriptions
-  -> candidate Role refs
-  -> contexture_inspect(candidate refs)
-  -> optional deeper inspect of returned child refs
-  -> Task DAG + explicit allocations
-  -> deterministic validate-plan
-  -> preview and approval
-  -> idempotent commit-plan
-  -> Kanboard native DAG + immutable PlanCommitReceipt
-```
-
-## Compatibility
-
-Task `oc_assignee` remains a dispatch compatibility projection. An older
-plan input with `assignee` is normalized to one assigned lead. Canonical
-plans use schema `oc.task-plan/3` and allocation objects. Existing Tasks without
-allocation metadata are read as a synthetic compatibility allocation without
-being rewritten until an explicit mutation occurs.
-
-Code anchors: `oc_app/modules/work/application/service.py`,
-`oc_app/modules/work/application/receipts.py`, and
-`oc_app/modules/work/api/facade.py`.
-
-## Candidate accepted Graph version evidence (2026-11-07)
-
-When Team is explicitly bound to an accepted managed request, Work derives each
-assignment's optional `graph_version` from that actual Team DTO. It includes the
-coordinates in the normalized plan/digest and durable `oc_allocation_json`;
-author-supplied coordinates are comparison evidence only and cannot override the
-trusted version. A supplied old or unsupported version makes validation fail.
-The compatibility `profile_ref` remains `team/<business-id>`; the returned
-managed ref stays in typed version evidence, not in Hand permissions.
-Alternatives and inspection remain non-binding evidence.
-
-Commit recomputes the exact preview; a different version requires a different
-reviewed digest. Publishing materials revalidates the saved pin rather than
-replacing it. Changing a saved managed allocation requires an explicit new
-allocation carrying the reviewed exact coordinates and the current Task CAS
-revision; unrelated edits cannot silently upgrade it. Legacy/static normalization
-and execution descriptor bytes remain unchanged when version evidence is absent.
-
-This bounded candidate **does not support worker adoption**: OC does not know
-which Team generation the claiming Agent has loaded, so it does not claim that
-an Agent adopted a graph version. Native Journal/SQL qualification is parent-run pending,
-not covered by the earlier HTTP receipt. The exact runner is
-`docs/verification/devbox-oc-work-version-20261107-run1/runner.py`.
+- `oc_app/capabilities/work/planning_role.py:1`：披露过程和工具。
+- `oc_app/modules/work/application/service.py:354`：预览与验证。
+- `oc_app/modules/work/application/service.py:579`：allocation 约束。
+- `oc_app/modules/work/application/service.py:746`：逐 Task 提交及材料发布。
+- `oc_app/modules/work/application/receipts.py:1`：计划和变更证据。
+- `oc_app/tests/check_work_planning.py:1`：规划合同测试。

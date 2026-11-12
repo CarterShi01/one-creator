@@ -29,8 +29,7 @@ const JOURNEY_FILES = [
 ];
 
 const INDEX_FILE = "README.md";
-const REVIEW_FILE = "90-product-review.md";
-const EXPECTED_FILES = [INDEX_FILE, ...JOURNEY_FILES, REVIEW_FILE];
+const EXPECTED_FILES = [INDEX_FILE, ...JOURNEY_FILES];
 
 const stylesheet = `
 :root {
@@ -81,9 +80,9 @@ a:focus-visible, summary:focus-visible { outline: 3px solid var(--focus); outlin
 .handbook-layout { display: grid; width: min(1440px, 100%); min-height: calc(100vh - 52px); grid-template-columns: 280px minmax(0, 1fr); margin: 0 auto; background: var(--workspace); border-inline: 1px solid var(--line); }
 .journey-rail { position: sticky; top: 52px; height: calc(100vh - 52px); overflow-y: auto; padding: 1.65rem 1.15rem 2rem; border-right: 1px solid var(--line-strong); background: var(--instrument); }
 .rail-heading { margin: 0 0 1rem .7rem; color: var(--steel); font: 650 .64rem/1 var(--data); letter-spacing: .14em; text-transform: uppercase; }
-.index-link, .review-link { display: flex; min-height: 42px; align-items: center; gap: .7rem; padding: .6rem .7rem; color: var(--steel); font-size: .8rem; text-decoration: none; }
-.index-link[aria-current="page"], .review-link[aria-current="page"] { color: var(--trace); background: var(--trace-soft); }
-.index-link span, .review-link span { font: 650 .62rem/1 var(--data); letter-spacing: .08em; }
+.index-link { display: flex; min-height: 42px; align-items: center; gap: .7rem; padding: .6rem .7rem; color: var(--steel); font-size: .8rem; text-decoration: none; }
+.index-link[aria-current="page"] { color: var(--trace); background: var(--trace-soft); }
+.index-link span { font: 650 .62rem/1 var(--data); letter-spacing: .08em; }
 .journey-list { position: relative; display: grid; gap: 0; margin: .35rem 0 1.2rem; padding: 0; list-style: none; }
 .journey-list::before { position: absolute; top: 21px; bottom: 21px; left: 24px; width: 1px; content: ""; background: var(--line-strong); }
 .journey-list li { position: relative; }
@@ -284,9 +283,8 @@ export function renderMarkdown(source) {
 
 function chapterLabel(file) {
   if (file === INDEX_FILE) return "手册总览";
-  if (file === REVIEW_FILE) return "产品设计 · Review";
   const position = JOURNEY_FILES.indexOf(file);
-  return `使用旅程 · 第 ${position + 1} 步 / 共 ${JOURNEY_FILES.length} 步`;
+  return `使用手册 · 第 ${position + 1} 章 / 共 ${JOURNEY_FILES.length} 章`;
 }
 
 function journeyNavigation(documents, currentFile) {
@@ -295,11 +293,8 @@ function journeyNavigation(documents, currentFile) {
     return `<li${active ? ' data-active="true"' : ""}><a href="${outputName(file)}"${active ? ' aria-current="page"' : ""}><span class="step">${String(index).padStart(2, "0")}</span><span>${escapeHtml(documents.get(file).title)}</span></a></li>`;
   }).join("\n");
   const indexActive = currentFile === INDEX_FILE;
-  const reviewActive = currentFile === REVIEW_FILE;
   return `<a class="index-link" href="index.html"${indexActive ? ' aria-current="page"' : ""}><span>↳</span>从这里了解整套旅程</a>
-<ol class="journey-list">${items}</ol>
-<div class="rail-divider"></div>
-<a class="review-link" href="${outputName(REVIEW_FILE)}"${reviewActive ? ' aria-current="page"' : ""}><span>90</span>${escapeHtml(documents.get(REVIEW_FILE).title)}</a>`;
+<ol class="journey-list">${items}</ol>`;
 }
 
 function pageOutline(outline) {
@@ -340,7 +335,6 @@ function pageHtml({ file, title, outline, html }, documents, revision) {
   <meta name="description" content="OC 唯一用户使用手册：${safeTitle}">
   <meta name="oc-handbook-source" content="docs/handbook/${safeFile}">
   <meta name="oc-build-revision" content="${safeRevision}">
-  ${file === REVIEW_FILE ? '<meta name="robots" content="noindex, nofollow">' : ""}
   <title>${browserTitle}</title>
   <link rel="stylesheet" href="handbook.css">
 </head>
@@ -356,7 +350,7 @@ function pageHtml({ file, title, outline, html }, documents, revision) {
     <nav aria-label="手册目录">${navigation}</nav>
   </details>
   <div class="handbook-layout">
-    <aside class="journey-rail"><p class="rail-heading">唯一使用旅程</p><nav aria-label="手册目录">${navigation}</nav></aside>
+    <aside class="journey-rail"><p class="rail-heading">当前操作与恢复</p><nav aria-label="手册目录">${navigation}</nav></aside>
     <main class="document-shell" id="handbook-content">
       <header class="document-header">
         <p class="document-position">${escapeHtml(chapterLabel(file))}</p>
@@ -382,7 +376,8 @@ function validateGeneratedPages(pages) {
     for (const match of contents.matchAll(/<a\s[^>]*href="([^"]+)"/g)) {
       const href = match[1].replaceAll("&amp;", "&");
       if (/^(?:[a-z][a-z\d+.-]*:|\/\/|\/)/i.test(href)) continue;
-      const [path, fragment] = href.split("#", 2);
+      const [destination, fragment] = href.split("#", 2);
+      const path = destination.split("?", 1)[0];
       if (path.endsWith(".md")) throw new Error(`${file} still links to Markdown source: ${href}`);
       const targetFile = path || file;
       const target = pages.get(targetFile);

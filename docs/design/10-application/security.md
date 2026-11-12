@@ -1,77 +1,61 @@
 ---
 doc: design
-title: "身份、授权与安全边界"
+title: "身份、授权与写入边界"
 status: current
-summary: "Host 认证凭据并绑定请求 principal，owner Module 执行资源授权；高影响写操作再叠加审批、幂等、CAS 与审计。"
+summary: "Host 验证凭据并绑定请求身份，Authorization 提供实时资源裁决；披露选择、动作指令与服务端授权相互独立。"
 canon_ref: application
-last_reconciled: "2026-10-15"
+last_reconciled: "2026-11-12"
 owns: [security-boundary]
 ---
 
-# 身份、授权与安全边界
+# 身份、授权与写入边界
 
-术语索引：[Contexture](../glossary.md#contexture)、[ExecutionAPI](../glossary.md#executionapi)、[Module API](../glossary.md#module-api)、[Application](../glossary.md#application)、[Adapter](../glossary.md#adapter)、[Host](../glossary.md#host)、[Hand](../glossary.md#hand)、[Role](../glossary.md#role)、[Capability](../glossary.md#capability)。
+[Host](../glossary.md#host) 处理入站准入，
+[principal](../glossary.md#principal) 是请求身份，
+[owner Module](../glossary.md#owner-module) 在用例中执行资源规则。
+本页描述已实现的边界，不把声明或测试名称当成安全审计认证。
 
-认证回答“调用者是谁”，授权回答“这个身份能对这个业务对象做什么”。前者在 Host 收口，后者必须由
-[owner Module](../glossary.md#owner-module) 执行。一次已认证调用的身份称为
-[principal](../glossary.md#principal)。
+## 1. 凭据不能互换
 
-## 1. 认证
+Runtime `/mcp` 检查 `credential_kind` 为 `hand` 或 `oauth_mcp` 且含 `oc:mcp`。
+独立 Architecture 需要 `architecture` 凭据及 `oc:architecture`；
+无认证配置时是否准许匿名由显式选项决定。
+Human Session、Client Device、[Hand](../glossary.md#hand) 与 Autopilot 注册分别走 Account 的专用入口，
+不是共享一个可任意使用的“内部 token”。
 
-`BearerAuthenticator` 调用配置的 token verifier，得到 subject 与 credential kind。Account 签发的 Browser、
-Hand、Client 与 Architecture credential 只证明身份、kind、epoch、撤销和过期；Tenant role、Capability、
-Project membership 不写进 token，必须逐请求从 Authorization 解析。
-Service Host 先执行 DNS rebinding / host 安全检查，再让协议适配器认证。MCP bootstrap credential 只
-能完成安装引导，不能进入业务 MCP。
+Host 还有传输 Host/Origin 检查、浏览器跨站写入限制和可选的登录速率限制。
+公开机器入口由 allowlist 声明；公开路径可到达，不表示匿名拥有其业务权限。
 
-Runtime 与 Architecture 使用独立准入合同。`/mcp` 只接受 hand + `oc:mcp`；独立进程的
-`/architecture/mcp` 只接受 architecture + `oc:architecture`。kind 与 scope 双重匹配，客户端的 surface
-参数不构成安全边界。Architecture 进程没有 ExecutionAPI、Binding 或 Resource；即使通过认证也只能使用
-discover/open。宿主自身的 shell/filesystem 权限仍由 Agent sandbox/profile 管理。
+## 2. 请求身份与实时授权
 
-## 2. 身份绑定
+`caller_from_current_principal` 把协议身份转成业务 actor，不以环境变量补出 founder。
+HTTP 的 `execute_operation` 和 MCP 的请求绑定把身份限定在一次操作内。
+Authorization 负责 Tenant、Membership、Scope、授权 Role 和 capability 裁决；
+此处的授权角色与能力树 [Role](../glossary.md#role) 是不同概念。
+Account 负责账号、身份链接、凭据和 Session 生命周期。
 
-Contexture MCP 在请求范围绑定 principal；HTTP adapter 在调用 Module API 时显式使用
-`contexture.bound(principal)`。长生命周期 `ApplicationServices` 只保存 resolver，不保存某次请求的
-身份值，避免跨请求串租户。
+资源 owner 必须再次检查可见性与写权限：项目范围、无项目 Task、个人 Inbox
+分别按自己的合同裁决。Tenant 管理权不自动等于所有项目正文或他人 Inbox 的读取权。
+客户端隐藏按钮不是授权，传入资源 ref 也不是授权。
 
-候选 managed Human HTTP 使用同一个 `BearerAuthenticator`/`CredentialKindAuthenticator`；
-`TrustedHttpContexts` 只接受明确注入的同步 trusted Host resolver，不从 header、作者参数或 token
-permission claims 制造 `VerifiedContext`、selection 或 approval。resolver 必须验证当前 Account/
-Authorization 并提供服务端 routing evidence；该 port 没有默认生产 graph policy。请求内保存的是
-可信 transport 身份的 ContextVar scope，controller 再认证与最终发送前再认证均不得改绑其他 Principal。
-身份、authority context 或已披露 subtree 撤权时拒绝响应。真实 owner Module 的 SQL 业务授权照常执行；
-graph pin 本身不是 Project membership、Tenant role 或 Capability grant。
+## 3. 各道写入防线
 
-2026-11-07 parent2 native qualification 已验证真实 Account credential/epoch 与 SQL live access、
-controller 再认证 identity mismatch、可信 selection 撤权、Core response-exit fence，以及实际
-worker/thread cancellation join 后才能释放 request generation；普通响应不会在 fresh fence 前发送成功。
-`devbox-oc-http-20261107-parent2` 的 12 gates 全绿、16 HTTP/executor + 40 related Graph tests，
-35 个 measured input 与关键 raw log SHA 均经 parent 当前核对。这只签收本地 TestHost 的明确 Graph
-policy 与 trusted provider seam，不把 TestHost 的审批/路由决策当作生产 Graph policy，也不降低
-业务 owner authorization。Notification/Message streaming 与 public/bootstrap 面保持原安全合同。
+- schema、路径规范化、正文预算和 secret 字段拒绝约束输入。
+- revision / ETag / digest 检查防止用过时预览覆盖现场。
+- 幂等键约束可重试操作；不同模块各自定义其键和冲突语义。
+- Team draft、Knowledge Promotion、Project Binding 具有各自审核或应用门。
+- 审计收据保留操作证据，但不替目标 owner 执行操作。
 
-## 3. 实时授权与资源隔离
+动作入口要求 Agent 写前列出内容并取得同意，这只是过程要求，不能冒充已持久化审批。
+[Contexture](../glossary.md#contexture) 的 `Contexture-Select` 及凭据 ceiling
+只收窄可见能力，不能扩大资源权限。
+部署必须实际验证认证配置、凭据范围和可选连接，才能判断现场可用性。
 
-唯一 `Authorization` owner Module 拥有 Tenant、ResourceScope、Membership、Role、CapabilityAssignment 与
-access revision。组合根把 Account 的 active/epoch 事实与 Authorization 的实时 `AccessContext` 合成
-`Caller`；客户端 claims 中的 founder、projects、permissions 即使存在也不参与生产裁决。Authority 不可用、
-主体未加入 Tenant、Membership 非 active 或角色不支持动作时全部 fail closed。
+## 代码证据
 
-Owner Module 仍拥有业务状态机，并以 principal/project/tenant Scope 调用 `AccessDecision`。个人数据必须
-精确匹配当前 principal；Project 数据必须具备同一 Project Membership；组织数据取 Tenant Role 与
-Capability 的交集。Tenant owner/admin 不隐式读取他人的 Desk、Assistant、Schedule、Message 或 Notification
-正文。List/search/count 必须在 owner/provider 边界过滤，不能先返回全量再由 Cockpit 隐藏。
-
-## 4. 写操作防线
-
-- revision/CAS 防止无感覆盖并发修改；
-- idempotency key 防止 HTTP、MCP 或 Provider 重试产生重复副作用；
-- machine identity 绑定 credential label，调用者不能冒充其他 node；
-- 高影响操作要求可信 approval receipt，客户端布尔字段不是审批；
-- Audit Module 记录可追踪收据，日志不替代业务 ledger。
-
-代码锚点：`oc_app/platform/http/authentication.py:1`、`oc_app/platform/invocation/principal.py:1`、
-`oc_app/bootstrap/live_access.py:1`、`oc_app/modules/authorization/application/service.py:1`、
-`oc_app/hosts/service/application.py:37`、`oc_app/http_api/routes.py:1`、
-`oc_app/modules/account/application/service.py:16`。
+- `oc_app/hosts/service/application.py:1`：Runtime 凭据与跨站防线。
+- `oc_app/hosts/architecture/service.py:1`：Architecture 独立准入。
+- `oc_app/platform/invocation/principal.py:1`：无环境回退的身份解析。
+- `oc_app/modules/authorization/application/service.py:1`：授权用例。
+- `oc_app/http_api/public_surface.py:1`：公开路径闭集。
+- `oc_app/modules/resident/application/service.py:1`：上报闭集与敏感字段拒绝。

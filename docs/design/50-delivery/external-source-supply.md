@@ -2,83 +2,63 @@
 doc: design
 title: "外部源码与参考材料供给"
 status: current
-summary: "外部来源按包依赖、固定源码、运行时工具和研究引用四种模式供给；上游正文不以普通 Git 文件混入 OC 自有源码。"
+summary: "依赖、固定上游源码、宿主工具与参考材料有独立来源合同；受保护产品包按显式清单与摘要组装，不把开发仓库整体交付。"
 canon_ref: delivery
-last_reconciled: "2026-09-12"
+last_reconciled: "2026-11-12"
 owns: [external-source-supply]
 ---
 
-<!-- markdownlint-configure-file {"MD025": {"front_matter_title": ""}} -->
-
 # 外部源码与参考材料供给
 
-外部项目必须按**消费方式**进入 OC，而不是按“当时方便复制到哪里”进入仓库。来源 URL、不可变版本、
-许可证、用途和 owner 都要可追溯；上游源码、OC 适配代码和生成产物必须分开。
+术语：[Adapter](../glossary.md#adapter)、[Hand](../glossary.md#hand)、
+[authority](../glossary.md#authority)、[Host](../glossary.md#host)、
+[Contexture](../glossary.md#contexture)。
 
-## 1. 四种供给模式
+## 1. 四类输入
 
-| 模式 | 适用对象 | 仓库保存 | 获取与验证 | 示例 |
-| --- | --- | --- | --- | --- |
-| 包依赖 | 有稳定语言包和公共 API 的库 | 直接依赖声明与 lockfile | 包管理器按锁解析；CI 构建与测试 | `contexture-mcp`、Python/npm 依赖 |
-| 固定源码 | 构建必须读取完整上游 tree，或 OC 维护窄 patch | `source.lock.yaml`、OC patch、构建 glue | `ops/source_manager.py` 按完整 commit 拉到 gitignored `vendor/`，验证 origin/HEAD/clean 后物化 | Happy；外部 Agent 在自有软件包中管理 |
-| 运行时工具 | 通过 CLI、HTTP、MCP 或容器调用的独立工具 | Port/[Adapter](../glossary.md#adapter)、协议、版本与部署声明 | 健康检查真实调用边界；业务代码不 import 私有实现 | ASR command、Provider API、独立服务 |
-| 研究引用 | 只用于比较、策展、provenance 或拒绝记录 | URL、commit/ref、license、采纳/拒绝摘要 | 人工 Review；不进入 build、runtime、install 或 capability manifest | Team source registry、ADR reference |
+| 输入 | 当前合同 | 使用边界 |
+|---|---|---|
+| Python/Node 依赖 | 根 `pyproject.toml/uv.lock`、各 package manifest/lock、native dependency locks | 安装解析和构建输入，不是线上安装成功回执 |
+| 固定上游源码 | source lock 的仓库、完整 commit、checkout 与 patch 列表 | materialization 校验版本、dirty 状态和 patch 摘要 |
+| 宿主运行工具 | 用户已有 Agent CLI、登录态和系统工具 | 包内声明能力不代表替用户安装并授权 |
+| 参考材料 | 引用目录、Team source 声明和宿主 marketplace 描述 | 不是 OC 自有业务事实，也不代表运行时自动导入全部材料 |
 
-同一来源只能在一个当前模式中承担一种明确责任。研究引用升级为真实依赖时，必须显式迁入前三种模式；
-真实依赖退出后应降回 provenance 摘要，而不是留下完整源码快照。
+## 2. 固定源码与补丁
 
-## 2. Git 边界
+`ops/source_manager.py` 从所选 environment 的 `source_locks` 读取声明。
+Contexture 使用 `oc_app/runtime/contexture.source.lock.yaml`；
+Happy 使用自己的 source lock，并作为 core 可选能力选择。
+干净 checkout 位于被忽略的 `vendor`，带补丁的构建输入位于按内容寻址的 `.gen/build-sources`，
+部署不原地修改上游 checkout。
 
-普通 Git 文件只保存 OC 自有代码、OC 维护的 patch、依赖声明和必要的审计摘要。以下内容不得作为普通
-tracked tree 长期保留：
+Autopilot 有独立 Omnigent upstream manifest：固定版本 `0.14.0`、完整 commit、
+包子集、两份受跟踪 patch 和禁更新检查的运行环境。
+它不是把用户机器上任意 Omnigent 版本当成已验证输入；
+release 构建将其与 OC 驱动一起纳入 native protection 与覆盖收据。
 
-- 未被调用的完整第三方仓库；
-- 上游自己的 CI、Issue template、示例应用和安装器；
-- 已完成策展且没有 runtime/build caller 的历史快照；
-- 仅靠“目录存在”通过健康检查的 provider；
-- 与真实 checkout 路径不一致的 `.gitmodules` 声明。
+## 3. 产品包边界
 
-Submodule 只适用于必须在源码仓中保留独立对象身份、且确有重复研究或构建消费者的固定 tree。纯研究来源
-默认只留 registry pointer；构建依赖默认使用固定源码模式。删除 HEAD 中的上游副本不重写历史，原始证据仍可
-按引入提交恢复。
+`deployment/product-source-manifest.json` 声明 native/oc-app payload、排除项、
+动态 import 审查、保护覆盖与 smoke imports。原生构建另以 pinned
+python-build-standalone archive 和 SHA-256 选择平台 Python。
+开发模式的 source product 与正式受保护包不是同一交付级别；
+release gate 拒绝以含产品 Python 源码的开发包冒充正式产物。
 
-本章是 delivery 分区 [canon](../glossary.md#canon) 的附属责任，不重新定义 Distribution 或运行时 owner。
+保护工具证明指定清单被编译、覆盖和摘要一致，不证明业务无缺陷，
+也不能省略开源许可、第三方材料访问条件或供应商账号授权。
+源 manifest 出现某模块不代表该模块作为独立进程被启动；
+原生启动列表仍由 `deployment/native/services.py` 决定。
 
-## 3. 版本、许可证与完整性
+## 4. 验证纪律
 
-每个外部来源至少记录：
+source-manager 的 validate/check 与下载/prepare 是不同效果；
+本次只读取仓内锁、清单和测试，不 fetch 上游、不安装新供应商工具、不部署。
+上游目录缺失不应通过仓内同名未跟踪旧目录自动补齐。
+构建输入、构建输出、签名发布和真实用户验收分别按
+[交付证据](delivery.md)判定。
 
-1. canonical repository URL；
-2. 完整 40 字符 commit 或包管理器锁定版本；
-3. license/SPDX 与使用限制；
-4. owner、用途、消费者和供给模式；
-5. OC patch 的路径和摘要；
-6. 可执行的健康或契约验证。
-
-固定源码由 `SourceLock` 限制 checkout 必须位于 gitignored `vendor/`，并检查 origin、HEAD 和 clean tree。
-有 patch 时，构建输入写入 content-addressed `.gen/build-sources`，部署不修改上游 checkout。
-
-## 4. 所有权与代码量
-
-上游源码不计入 OC 自有源码。以下内容仍属于 OC：
-
-- Port/Adapter、Provider wrapper 和业务策略；
-- source lock、构建与部署 glue；
-- OC 自己维护的 patch；
-- 对外部边界的 contract、健康检查和回归测试；
-- 采纳/拒绝摘要及 provenance registry。
-
-代码量报告至少分为 `oc-owned-source`、`external-tracked-source`、`external-local-checkout`、
-`generated-artifact` 和 `reference-only`，不能用目录位置推断所有权。
-
-## 5. 验证和退出
-
-新增或升级外部来源时，验证必须证明真实消费行为，而不是只证明文件存在。退出时按模式处理：
-
-- 包依赖：删除 import/声明并重锁；
-- 固定源码：删除 source lock、patch、环境选择和构建调用，本地 checkout 可重建地清理；
-- 运行时工具：先删除 caller 和部署入口，再撤销服务与凭据；
-- 研究引用：保留必要 provenance，删除 snapshot/gitlink 和同步入口。
-
-代码锚点：`pyproject.toml:1`、`ops/source_manager.py:1`、`ops/environments/core.yaml:1`、
-`docs/reference/team-sources/sources.yaml:1`、`oc_app/modules/information/adapters/material_extractor.py:1`。
+代码锚点：`ops/source_manager.py:1`、`ops/environments/core.yaml:1`、
+`oc_app/runtime/contexture.source.lock.yaml:1`、
+`autopilot/omnigent/upstream.json:1`、`autopilot/packaging/build.py:1`、
+`deployment/product-source-manifest.json:1`、
+`deployment/native/locks/python.json:1`、`deployment/native/build_bundle.py:1`。

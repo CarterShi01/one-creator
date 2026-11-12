@@ -1,72 +1,34 @@
-# 方向：Project 层级、Type、Tag 与 Resource
+# 查看方向与项目意图
 
-OC 不再用 Area、Goal、Focus 三套对象表达方向。它们都落在同一棵 Project 树中：父子层级表达包含关系，Type 规定必须遵守的 Team Role 方法，Tag 只做筛选，Resource 保存具体要求。
+目标：知道当前工作依据什么方向，能查到项目内意图和证据，而不把空值补成承诺。
 
-## 四个最小机制
+## 查看今日方向
 
-| 机制 | 表达什么 | 不做什么 |
-| --- | --- | --- |
-| `parent` | 一个 Project 的直接上级 Project | 不复制上级内容，不形成另一套 Scope |
-| `types` | `goal`、`area` 等强制行为类型 | 不因声明 Type 自动执行 Skill、建 Task 或启动定时任务 |
-| `tags` | `focus`、`knowledge`、`goal:<slug>` 等平面分类或关系提示 | 不绑定 Role，不产生行为 |
-| Resource | Why、期限、成功条件、预算、约束、数据要求和证据 | 不把内容字段重新扩成 Project 顶层模型 |
+进入「消息 → 今日方向」，阅读主线、本周落点和明确不做。
+页面显示的是当前来源返回的内容及来源完整度；“尚未声明”不是系统替你生成了目标。
+该页提供查看，不提供编辑方向的表单。
 
-一个 `types` 包含 `goal` 的 Project 仍使用同一套 Project 身份、权限、Resource 和 Work 能力，但创建、修改、审查和生命周期判断必须先打开 `team/goal` Role。`area` 同理。
+## 在项目中查依据
 
-## Type 为什么不是 Tag
+1. 进入「项目」，按标题搜索或标签筛选，展开项目目录。
+2. 选择 Project；上级和子项目都是完整项目，不是只能放任务的文件夹。
+3. 在「概况 → 意图」查看意图、约束、假设、决定、证据，以及状态和关系数量。
+4. 选中一个节点再读正文；材料可能按读取预算截断。
+5. 回到概况核对项目状态，再去「工作」按项目筛选任务。
 
-Tag 像贴纸：忽略它不影响对象是否合法。Type 是契约：只要 Project 声明了该 Type，对应 Team Role 就是 required，Agent 不能跳过，也不能用相近 Role 代替。
+意图界面是读取工作面，不是绘图编辑器。要创建项目、调整层级/标签、写入意图或修订方向，
+把明确要求交给已获相应权限的 Agent；它执行的业务写入仍需通过 OC 的公开能力。
 
-Project 还可能绑定其他 Role，Agent 也可以按任务临时选择 Role；这些只是可选协作者。Type Role 与它们的区别是“必须用”。多个 Type 必须全部解析、全部参与；缺一个时只允许读取最小身份用于修复，类型相关写入会被阻断。
+**完成标准：**能指出当前项目、采用的具体意图/约束与证据引用；来源缺失或假设未验证时明确记为未知。
+看到一个节点不等于其假设已被证据支持。
 
-## 在 Cockpit 中查看方向
+## 失败恢复
 
-进入“空间 → 项目”：
-
-1. Project 索引按父子层级显示；
-2. Project Type 单独显示，并可进入对应 Team Role 查看方法、Skills 和 Tools；
-3. Tag 仍可用于筛选，但不会被显示成类型；
-4. 在“资源”中读取 `resources/goal.md`、`resources/area.md` 或其他长期材料。
-
-前端没有单独的“目标”或“领域”页面，也不会为自定义 Type 增加专页。
-
-## 创建带方向语义的 Project
-
-直接告诉 Agent 创建 Project，或使用通用 `/project` 入口。`/ocgoal`、`/ocarea` 之类按类型增长的专用命令已经退役。
-
-创建前确认：
-
-- 名称与稳定 slug；
-- 一句话职责或预期结果；
-- 可选上级 Project；
-- 必须遵守的 Type，例如 `goal` 或 `area`；
-- 只用于筛选的普通 Tag；
-- Type Role 要求的详细 Resource。
-
-Agent 先解析全部 Type，打开每个 Type Role 及相关 Skill，再展示 Project 和 Resource 完整预演。确认后仍由 Project owner Tool 写入。添加 Type 本身不会自动执行任何动作。
-
-## Goal 与 Area
-
-- `goal` Type：有限、可判定的结果。Why、horizon、success、evidence 和 constraints 写入 `resources/goal.md`。
-- `area` Type：长期责任域。Purpose、scope、standards、constraints 和 review cadence 写入 `resources/area.md`。
-- 当前焦点可用普通 `focus` Tag 表达；它不需要独立 Focus 对象。
-- Area 与 Goal 的包含关系使用 Project `parent`，不恢复专用关系表。
-
-## 自定义 Project Type
-
-先在 Team 中创建并发布一个 Role，例如 `research-program`，让它定义 instructions、Skills、可用 Tools、Resource 模板和约束。发布后，Project 即可声明 `types: [research-program]`。不需要修改 Project schema、增加命令或新建页面。
-
-## 完成标准
-
-- 同一对象只有一个 Project 身份和稳定 `project://` ref；
-- `types[]` 全部解析到 Team Role，缺失时 fail closed；
-- Type Role 定义方法，但 Project owner 仍是唯一写权威；
-- `tags[]` 只分类，不产生不可见副作用；
-- 具体要求在 Resource 中可读、可追溯、可更新；
-- 不存在 Goal/Area 专用对象、命令和页面。
+- 目录空：清除搜索/标签，确认账号的项目访问；成功的空列表和来源不可达分开处理。
+- 图自检报错或正文失败：重新读取，保留项目和节点引用；不要以页面布局替代关系事实。
+- 今日方向缺失：请有权的人员或 Agent 补充来源；不要在聊天中声称已保存。
 
 ## 下一步
 
-- **推荐**：打开[Project](04-project.md)，确认它的资源和真实执行目录。
-- 要开始一件工作：进入[选择正确的使用方式](05-choose-a-work-mode.md)。
-- 要沉淀材料：进入[信息与 Project Resource](11-information-and-knowledge.md)。
+- [打开 Project](04-project.md)。
+- [创建与跟踪工作](07-plan-and-track-work.md)。

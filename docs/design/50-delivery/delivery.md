@@ -2,78 +2,106 @@
 doc: design
 title: "交付与分发架构"
 status: current
-summary: "桌面只启动或连接主 OC；Agent 按指引主动运行 Distribution 接入 MCP，再经 MCP 领取 Task；OC 不在任何机器上安装或运行 Agent。"
+summary: "原生实例、桌面客户端、Agent MCP 接入和独立 Autopilot 分开交付；Windows-first 发布有签名与原生验收门，源码不等于已发布产品。"
 canon: delivery
-last_reconciled: "2026-11-10"
+last_reconciled: "2026-11-12"
 owns: [distribution]
 acceptance_questions:
-  - "Deployment 与 Distribution 如何分工；Distribution 会安装和排除哪些材料？"
-  - "不同外部 Agent 怎样得到同一 OC App MCP 入口？"
-  - "安装事务如何认领文件并支持 reconcile、rollback 与 uninstall？"
-  - "Project Binding ticket、manifest 与 receipt 分别承担什么？"
-  - "为什么 Hand bootstrap 不安装任何执行器或 Agent 运行时？"
+  - "实例、桌面、Hand 接入与 Autopilot 分别交付什么？"
+  - "Windows、Linux 与 macOS 当前分别具备什么交付证据？"
+  - "安装事务怎样保护用户文件、凭据和宿主状态？"
+  - "构建描述、签名候选、公开发布与真人验收怎样区分？"
+  - "官方 Home、私有实例和执行 Workspace 为什么不能合并？"
 ---
 
 # 交付与分发架构
 
-术语索引：[Hand](../glossary.md#hand)、[Role](../glossary.md#role)、
-[Contexture](../glossary.md#contexture)。
+术语：[Hand](../glossary.md#hand)、[Role](../glossary.md#role)、
+[authority](../glossary.md#authority)、[Managed Unit](../glossary.md#managed-unit)、
+[Adapter](../glossary.md#adapter)。
 
-服务端实例安装由 [ContextOctopus 实例部署](instance-deployment.md) 认领。Deployment 负责把一套
-ContextOctopus 服务及其数据根安装到本机或用户自己的服务器；Distribution 只在实例 ready 之后把 Hand
-接入该实例。两者可以出现在同一个引导流程中，但不共享 owned-state 或成功收据。
+## 1. 四条交付边界
 
-官网的一条命令、Linux 中心与 Windows/Mac 远程访问的完整旅程见
-[Linux 中心获取与远程客户端旅程](linux-center-acquisition.md)。云 Marketplace 独立验收，不阻塞已有服务器安装。
+| 交付物 | 所属实现 | 包含 / 排除 |
+|---|---|---|
+| 原生 OC runtime | `deployment/native` | 自带 Python、依赖、业务原生库、Web 和实例生命周期；Linux 公网加 edge |
+| OC 桌面 | `frontend/client/host` + `desktop/runtime.py` | Electron、本地完整界面、原生 runtime、设备登录；不是远端网页壳 |
+| Hand bootstrap | `distribution` | MCP 注册、连接/凭据、宿主必要材料和有界文件事务；不安装供应商 Agent/模型账号 |
+| OC Autopilot | `autopilot` + `deployment/official/autopilot_bundle.py` | 独立 Linux 本机驱动，携带 Omnigent；实际 Agent CLI/登录由用户提供 |
 
-Distribution 把 Claude Code、Codex 等通用 Agent Client 连接到 OC App 的 live MCP endpoint。它只管理
-宿主无法在线获得的 MCP 注册、宿主确实需要的 bootstrap manifest 和必要 lifecycle hook，不打包业务
-Role、Profile、Task 状态或服务端执行器。Codex 直接写官方原生 MCP registry；OC 的五个 Contexture
-工具不依赖本地 plugin 或 marketplace。
+服务端不任意控制 Agent；独立 Autopilot 能启动并看护其本机会话。
+不能把 Hand bootstrap 的“不启动执行器”扩成整个仓库没有执行驱动。
+实例生命周期详见[实例部署](instance-deployment.md)，Agent 接入详见
+[Hand 安装](hand-installation.md)，自托管详见[Linux 获取](linux-center-acquisition.md)。
 
-```text
-capability manifest → resolve → plan → render → package
-                    → install / reconcile / rollback / uninstall
-```
+## 2. Distribution 构建和安装
 
-Hand package 和外部 release manifest 保存同一个 `bootstrap_source`：输入 capability manifest 的
-content digest、Runtime/Architecture profile 和唯一 MCP server ref；这份来源参与 immutable package
-version。ReleaseCatalog 在返回新格式 artifact 前同时验证 tar digest、内外 package version、安装计划
-digest 和来源闭包，不能用新 manifest 给旧 tar 换标签。构建 `--check` 仍按当前输入逐字节检查生成物。
-旧 component/Hand artifact 保持兼容；新发布物须重新构建后再切换。这个来源锁只证明静态连接入口的
-构建来源，不是 live accepted Graph/Profile、worker 安装证明或执行权限；Team 变化仍由在线 MCP 获取，
-离线包不新增业务正文、Tree authority 或第二个 catalog。
+capability manifest 经 resolve、plan、render 生成确定性 Hand package。
+包内 `bootstrap_source` 绑定来源 manifest digest、profile 和唯一 MCP ref；
+package version 同时覆盖计划、渲染树、applier 与 uninstall 摘要。
+ReleaseCatalog 验证外部 manifest 与 tar 内版本、来源及摘要，不能给任意旧包换标签。
+这只证明静态入口闭包，不证明 live 服务、业务披露或宿主登录。
 
-安装事务只覆盖 installed-state ledger 明确认领且摘要匹配的文件；用户配置、Provider 登录态、Session
-正文和仓库文件不在清单中。Client 可变状态位于 `~/.oc/client/`，包括 connection、credential、
-installed-state、Project Binding journal 和 migration receipt。
+安装事务以 installed-state ledger 认领文件，拒绝覆盖未认领的已有路径；
+摘要用于 payload/提交健康检查与幂等判断，不能把它说成对已认领文件任意人工修改的保护。
+用户的供应商凭据、会话、普通仓库内容不因加入 OC 自动归安装器所有。
+Project Binding 使用一次性 ticket、不可变 manifest 和应用回执；逻辑目标/相对路径
+不能转化为服务端指定任意宿主绝对路径。回执与本地目录授权不相互代替。
 
-Distribution 不向任何机器安装执行器或 Agent 运行时。Agent 接入 MCP 后，按 `/api/setup` 的 `dispatch` 段
-自行设置唤醒方式，经 `work/claim` 领取自动 Task（见 [Agent 种类目录与接入](../40-runtime/agent-adapters.md)）。
-接入 MCP 不授予任意目录或历史会话的读取权。
+## 3. 当前平台与发布证据
 
-Project Binding 仍使用一次性 ticket、immutable manifest、唯一 applier 和 receipt；manifest 只含逻辑
-target 与相对路径闭集，不允许服务端指定宿主绝对路径。
+| 平台/层级 | 仓内可以确认 | 不能据此宣称 |
+|---|---|---|
+| Windows x64 | 活跃桌面 CI 与 signed-candidate matrix 只有 Windows；源码版本 `0.4.1`，NSIS 目标 | 已公开提供该版本安装器或已真人验收 |
+| macOS arm64/x64 | 有构建 target、路径分支、DMG/ZIP 与签名/notarization 校验代码 | 当前有活跃 macOS CI、签名产物或正式下载；下载描述将 Mac 标为 frozen |
+| Linux x86_64/arm64 | 原生 selfhost 与 Autopilot 的构建、签名、校验、安装/更新工具 | Linux 桌面包、已上线 catalog 或所有机器实测成功 |
+| 仓内下载描述 | `official/site/downloads/release.json` 为 `0.2.1`、windows-first、dev-preview、unsigned，只有 win-x64 元数据 | 与当前源码同版本、文件已存在、签名完成或公网可获取 |
 
-`frontend/client` 是完整客户端前端主入口，`frontend/web` 是浏览器/mobile/Account/setup 适配。
-两者共用 `frontend/workspace` 内核，分别构建与发布：客户端界面全部打进安装包、从 `oc-app://workspace`
-加载，服务端只回答数据请求；`/cockpit` 由服务端 Edge 提供 Web/PWA 发布物。
-[`desktop/`](../../../desktop/README.md) 提供 Windows/macOS 同一个 OC 应用，内部复用
-Deployment 的本机生命周期，承接启动主 OC / 连接已有 OC 和账户入口。桌面不安装、启动或控制 Agent，
-也没有执行开关；只提供交给 Agent 执行的接入指引。官网提供原生下载，Linux 无界面主脑与 Agent 接入继续走公开 CLI；
-`/account` 承接身份、方案、组件和认领，`/console`、`/app` 仅兼容跳转，`/cockpit` 及业务深链接保留。
-客户端连接态保存地址、角色和本设备的 `app_session` 凭证（经 `/v1/auth/client/*` 回环 + PKCE 登录获得，
-封存在系统钥匙串，只由主进程附加到 `/v1` 请求，可在成员凭证中单独吊销）；它代表人类 Account，不是机器准入凭据，
-不触碰 Client 凭据或 WSL。右上角显示原生连接/运行状态；共享桌面业务壳提供完整导航与左下角账户，连接工具页在需要时
-单独显示，不占据业务工作面的第二条侧栏。页面只经 preload 的 `window.oc` 窄桥请求主进程，不获得 Node。
-客户端不成为第二个业务 [authority](../glossary.md#authority)。开发预览的真实安装与平台验收已有
-[交付验收记录](../../../desktop/README.md#status-and-honest-boundaries)；正式发行仍需发布者签名与 Apple notarization。
-客户端随安装包发布，Web 使用 immutable release 和原子 `current` 指针；客户端发布不构建或替换 Web。
-客户端没有 Web Service Worker，Web Worker 也不接管客户端请求；Web Service Worker 不缓存 `/v1/*`。
-客户端连接时以 `/v1/server-info` 的 `api_contract` 做兼容检查，不兼容时提示升级，不用旧 Web 冒充完整客户端。
-Capacitor/iOS、商店通道不属于当前桌面开发预览。原生签名与 notarization 是正式发行门槛。`oc-next` 是候选通道；正式 `oc`
-切换仍要求 Founder 显式批准并预先验证 `oc-legacy` 回退入口。
+GitHub Releases 的本次只读查询返回空列表；它只说明该仓未查询到 release，不能排除独立发布主机的
+其他交付。仓内 metadata 与 CI 定义不是公网发布回执，也不是一般用户完成安装/登录/运行的证据。
 
-代码锚点：`distribution/plan/planner.py:1`、`distribution/render/renderer.py:1`、
-`distribution/apply/transaction.py:1`、`distribution/client/mcp_bridge.py:1`、
-`distribution/package/build_release.py:1`。
+### 无凭据公开获取的实际边界
+
+官方 acquisition origin 为 `https://oc.enjoyapier.cloud`。公开 HTTP 观察与上表源码描述分开：
+
+| 已核实的入口 | 无凭据响应 | 能确认什么 |
+|---|---|---|
+| `/#downloads` | GET/HEAD 200，标题为 Private preview 的 HTML | 内测准入页可访问，不是公开下载目录 |
+| `/downloads/catalog.json`、`/server/catalog.json` | GET 200，但为同一内测 HTML，非 JSON | 无法从匿名响应取得当前有效 descriptor |
+| `/install.sh` | GET/HEAD 200，4232 bytes shell script | 安装脚本可读取；内嵌 Linux `0.4.1-rc.10` 两架构 URL、大小和摘要，并要求内测授权 |
+| `/releases/native/0.4.1-rc.10/release.json` 及其 `.sig` | GET 200，但为内测 HTML | 无法读取/验证该坐标的发布 manifest 或签名 |
+| 脚本列出的两份 Linux runtime archive | HEAD 200，但为 7097 bytes `text/html`，不是脚本声明的 archive 大小 | 不能证实匿名可下载二进制；没有下载或验签 |
+| 源码 descriptor 对应的 `/downloads/oc/0.2.1/OC-0.2.1-win-x64.exe` | HEAD 404 | 该精确路径不可获取；不推断其他 Windows 版本 |
+
+上述请求均无重定向；catalog、manifest 的 HTML 与官网准入页具有同一正文摘要，
+不能把其 200 状态视为 JSON/产物可得。安装脚本内的 `0.4.1-rc.10` 是在线脚本声明，
+不是已验证的正式发行版本；内测授权后的可用性、其他版本和真人安装均未证实。
+检查只读小型 metadata，产物仅 HEAD；未提交准入码、携带会话或执行安装脚本。
+
+## 4. 正式候选的门
+
+`desktop-release-candidate.yml` 要求 master、精确源码版本和签名密钥，
+构建受保护 runtime、完整前端、安装器，再验证签名及封闭字节、组装和封存站点候选。
+`desktop-release-stage.yml` 消费指定成功 run 的精确 artifact，不把开发机目录当发布输入。
+公开获取/native 验证与 `interactive-native-acceptance.yml` 另行绑定候选 SHA、版本、
+origin 和明确人工证据窗口。自动浏览器或安装脚本成功不等于真人完成验收。
+
+正式发布的 Windows Authenticode、macOS Developer ID/notarization 校验与开发预览是不同门；
+存在相关代码不证明密钥、权限或现场验收已满足。只读公开 HTTP 不代替签名、安装或验收，
+也不执行上传、外部部署和带凭据账户操作。
+
+## 5. 客户端与身份边界
+
+桌面界面来自安装包 `oc-app://workspace`，经 preload/主进程请求远端 `/v1`；
+设备 `app_session` 由系统 safeStorage 封存，不交给 renderer，也不是 MCP Hand 凭据。
+连接时校验 `/v1/server-info` 的 API contract。浏览器 Web 和桌面界面分别构建，
+不能用服务器页面冒充兼容的完整原生客户端。
+
+官方 Home 保存官方账户、实例认领和方案记录；实例保存自身账户、成员权和业务数据。
+执行 Workspace 是机器目录与路由，不是上述任一账户；安装包也不自动备份执行目录。
+
+代码锚点：`distribution/package/build_release.py:1`、`distribution/apply/transaction.py:1`、
+`distribution/bundle/service.py:1`、`frontend/client/host/package.json:1`、
+`frontend/client/host/main.cjs:1`、`frontend/client/host/scripts/release-gate.cjs:1`、
+`official/site/downloads/release.json:1`、`official/site/src/main.js:1`、
+`deployment/release_host.py:1`、`deployment/native/services.py:1`。

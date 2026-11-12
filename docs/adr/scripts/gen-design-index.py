@@ -26,7 +26,8 @@ BLOCK_RE = re.compile(re.escape(START) + r".*?" + re.escape(END), re.DOTALL)
 
 
 def _fm(path):
-    m = FM_RE.match(open(path, encoding="utf-8").read())
+    with open(path, encoding="utf-8") as source:
+        m = FM_RE.match(source.read())
     if not m:
         return {}
     try:
@@ -36,7 +37,7 @@ def _fm(path):
 
 
 def _load_branches():
-    """The seven branches, declared once in docs/adr/design-branches.yaml."""
+    """The reader-oriented branches declared in docs/adr/design-branches.yaml."""
     here = os.path.dirname(os.path.abspath(__file__))
     for cand in (os.path.join(here, "..", "design-branches.yaml"),
                  os.path.join(here, "..", "..", "project", "documents", "design-branches.yaml")):
@@ -104,6 +105,8 @@ def gen_ops(docs_dir):
         if b.lower() == "readme.md" or "template" in b.lower():
             continue
         fm = _fm(p)
+        if fm.get("status") != "current":
+            continue
         kind = fm.get("doc")
         if kind == "runbook":
             runbooks.append((b, fm))

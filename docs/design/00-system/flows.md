@@ -1,59 +1,67 @@
 ---
 doc: design
-title: "交互、自动执行与外部 Agent"
+title: "用户旅程到业务终态"
 status: current
-summary: "三条入口共享 OC 业务边界；自动 Task 由 Agent 经 MCP 领取并持租约执行，OC 用 Message 唤醒 Agent。"
+summary: "项目材料、交互式 Agent 和租约工作都经相同 owner API；Agent 自主执行，OC 负责授权、依赖、问答、控制意图和证据终态。"
 canon_ref: system
-last_reconciled: "2026-11-10"
+last_reconciled: "2026-11-12"
 owns: [end-to-end-flows]
 ---
 
-# 三条主线路
+# 用户旅程到业务终态
 
 术语索引：[Root Task](../glossary.md#root-task)、[Task DAG](../glossary.md#task-dag)、
 [Task Context](../glossary.md#task-context)、[Task Lease](../glossary.md#task-lease)、
 [Hand](../glossary.md#hand)、[Role](../glossary.md#role)、
-[authority](../glossary.md#authority)、[principal](../glossary.md#principal)。
+[authority](../glossary.md#authority)、[principal](../glossary.md#principal)、
+[Contexture](../glossary.md#contexture)、[Host](../glossary.md#host)、
+[Module API](../glossary.md#module-api)、[owner Module](../glossary.md#owner-module)、
+[Skill](../glossary.md#skill)、[Resource](../glossary.md#resource)。
 
-## 交互式 Hand
+## 1. 建立 Project 与可用上下文
 
-人在自己的 Agent（Claude Code、Codex 等）里工作，Agent 经 OC MCP 调用业务能力。Project/Resource、
-Team/Role 等业务操作调用 OC App；Goal、Area 与长期 Memory 只是 Project 的 tag/content，不拥有另一条调用链。
-会话、终端、文件和对话记录都留在 Agent 自己那里，OC 不保存。人要让 Agent 做某个 Task 时，在 Agent 里说
-「去做 Task #N」，Agent 用 `work/claim` 的 `claim-task` 按名领取；之后与自动 Task 走同一条执行路径：
-打开 Work 按 DAG 身份选择的 ordinary/root execution Role，先 list、再按需 read 专属上下文，并在完成前
-遵循该 Role 声明的 Publication。
+新建 Project 交给 Agent，经 Project 自有动作和公开 API 完成；共享界面用于组织项目与维护已有材料，
+不提供独立新建文本表单。HTTP/MCP 先绑定身份，再交给 Project 公开 API 校验权限、revision 与路径政策；
+刷新后从该 owner 重新读到结果才算持久完成。需要真实工作目录时，
+先取得 Binding 及可用目录现场，不能把一个目录字符串当作授权。
 
-## automatic Task
+目标与长期材料进入 Project 上下文；工作中的 Task Context 由 Work 控制。工作产出可以经显式受治理操作
+进入长期材料，但不会因 Task 完成就自动取得长期信任。用户步骤见
+[Project](../../handbook/04-project.md)和[信息与知识](../../handbook/11-information-and-knowledge.md)。
 
-1. 人或 Agent 先预览 `root_key + tasks`，再把一件完整工作提交为 Work 中的 Task DAG；Root 是最终
-   集成与整体验收的唯一汇点，OC 不另存事项或成员关系。
-2. OC 完整创建全部 Task、依赖和 brief 后才整批发布。依赖完成、状态为 ready、材料已发布的 automatic Task
-   进入可领队列；Work 提交一条 `work.dispatch.available` Message，经通知适配器送到能接收唤醒的 Agent。
-3. Agent 在 `work/claim` 里调用 `next-task`，Work 选出一条它可执行的 Task 并发放租约：一次性令牌、
-   执行描述、Holder 指令，以及刚按直接依赖重算的 `inherited.md`。每个 Task 同时至多一份未结束的租约。
-4. Agent 按执行描述读取 Task Context、维护 `notes.md`，至少每个 `report_every_seconds` 调一次
-   `report-progress` 续租，并从返回值得到人的当前指令（continue / pause / wait / stop）。需要人决定时调
-   `ask-human`，租约进入等待，人回答前不会因超时被回收。
-5. Agent 经 Publication 写 `findings.md` 与 `acceptance.md` 后调用 `submit-task`；只有持有效租约且证据
-   通过（非空 findings、`OC-ACCEPTANCE: PASS`）才能把自动 Task 标 done。做不下去时 `release-task`。
-6. 租约到期未续，Task 回到可领队列；连续 3 次过期后 Task 阻塞并通知人。上游 `findings.md` 沿直接依赖
-   编译到下游 `inherited.md`。
+## 2. 在外部 Agent 中交互
 
-OC 进程内只有一个后台循环（`dispatch_sweeper`）：回收过期租约，并在 Task 长时间无人领取时提醒人。
-它不启动任何 Agent。完整合同见 [`../20-modules/work.md`](../20-modules/work.md)。
+用户在自己的 Agent 中接入 Runtime MCP。Host 验证凭据并建立 principal；Contexture 按披露树给出 Role、
+Skill、Tool 和 Resource。Agent 按当前意图逐层打开所需部分，再调用 owner Module API。
 
-## 外部 Agent
+Agent 的聊天、终端、文件操作、模型选择与工具执行留在外部。OC 保存被授权的业务变更，而不是整个会话。
+需要做已有 Task 时，Agent 按身份领取租约；从该时刻起，与自动领取走同一工作合同。参见
+[交互式工作](../../handbook/08-interactive-work.md)与[MCP](../30-interfaces/mcp.md)。
 
-常驻或按需 Agent 都从自身运行环境主动连接 OC。模型、会话、对话记录、Workspace、MCP、Connector
-与凭据归 Agent；OC 只认证 principal，披露被授权的 Role，保存业务事实、租约、进展时间线与结果证据。
-Agent 用 `register-agent` 声明自己服务哪些项目和唤醒方式（events、provider、channel、session、
-heartbeat、human）；heartbeat 是 Agent 自己的定时任务定期调用 `next-task`。Agent 上的定时任务与触发器
-由 Agent 运行，OC 只登记它们上报的定义与运行记录，不运行、不触发。
+## 3. 计划、领取、问答与完成
 
-共同不变量：跨系统只保存 opaque ref，失败关闭，cache/snapshot/日志不冒充 authority。
+1. 人或 Agent 预览 Task DAG，再创建全部节点、依赖和材料；Root 是最后的集成与验收汇点。
+2. 只有满足依赖、状态、发布与资格条件的 automatic Task 可领取；OC 保存可领工作的 Message 唤醒意图。
+3. Agent 声明其服务范围与唤醒方式，并主动选择/领取 Task，获得只返回一次的租约令牌及工作上下文。
+4. 持有者按规定汇报、续约并读取人的 continue、pause、wait、stop 指令；需要决定时提出问题并等待人的回答。
+5. Agent 经规定的 publication 提交 findings 与 acceptance 等证据，再请求 Work 验证并完成；没有有效租约
+   或不满足证据合同不能靠直接写 done 绕过。
+6. 到期未续的工作按规则回收并重新开放，连续过期会阻塞；人的恢复操作与租约时间线均属于 Work。
+
+OC App 运行的是这些确定性业务规则，不是 Agent 的任务执行。Message 是否送达、Agent 是否开始、工作是否真正
+完成是三个不同事实。停止请求也不是操作系统级强杀。详细门槛和默认期限只在
+[Work](../20-modules/work.md)维护，用户操作见[自动工作](../../handbook/09-automatic-work.md)。
+
+## 4. 自动化与观测
+
+外部 Agent 可以上报自己拥有的自动化定义和运行记录。OC App 展示这些记录，但不创建 Agent cron，不因记录
+存在就代替 Agent 调用工具。缺少外部 Agent 注册、资格、有效凭据或必要传输配置时，页面必须呈现不可用/
+待接入，而不是成功状态。当前可完成的观察与恢复见
+[Agent 与自动化](../../handbook/10-agent-and-automation.md)和[故障恢复](../../handbook/13-recovery.md)。
+
+独立可选 Autopilot 在本机驱动 Agent 会话与 schedules；它不是上述服务端记录接口的自动执行模式，也不由
+默认原生实例启动。它的配置、运行和恢复边界见[运行时](../40-runtime/runtime.md)。
 
 代码锚点：`oc_app/modules/work/application/service.py:1`、
 `oc_app/modules/work/application/leases.py:1`、`oc_app/modules/work/policies/task_lease.py:1`、
-`oc_app/modules/work/adapters/task_context_storage.py:1`、
 `oc_app/hosts/service/dispatch_sweeper.py:1`、`oc_app/modules/resident/application/service.py:1`。

@@ -2,79 +2,72 @@
 doc: design
 title: "Object DB 与外部 Authority"
 status: current
-summary: "OC 保存自身业务数据、Task 与执行租约；Agent 的会话与外部系统的原始状态不进入 OC。"
+summary: "单实例 Object DB 由模块分别解释，业务正文在 local 树；官方 Home、机器执行目录和 Agent 会话保留各自权威，投影或收据不复制控制权。"
 canon_ref: data
-last_reconciled: "2026-11-10"
+last_reconciled: "2026-11-12"
 owns: [object-db, external-authorities]
 ---
 
-# 数据权威
+# Object DB 与外部 Authority
 
-生产切换必须以当前部署收据区分隔离验证与真实 authority 激活；源码中的装配能力本身不是切换证据。
+术语：[authority](../glossary.md#authority)、[Object DB](../glossary.md#object-db)、
+[owner Module](../glossary.md#owner-module)、[Module API](../glossary.md#module-api)、
+[projection](../glossary.md#projection)、[Task Context](../glossary.md#task-context)、
+[principal](../glossary.md#principal)。
 
-术语索引：[Object DB](../glossary.md#object-db)、[authority](../glossary.md#authority)、
-[Storage Catalog](../glossary.md#storage-catalog)。
-[principal](../glossary.md#principal)、[Capability](../glossary.md#capability)、
-[Task Context](../glossary.md#task-context)、[Module API](../glossary.md#module-api)。
+## 1. 同一个数据库，不是同一个 owner
 
-| 数据 | Authority | OC 是否复制 |
+`oc.object-db` 定位单实例 SQLite。bootstrap 注册各 owner schema，显式初始化/升级，
+启动检查版本及激活；冷构造不隐式建库。schema 中存在某表只证明持久格式，
+不自动成为运行时公开业务能力。
+
+| 事实 | 当前解释者 | 主要存放 |
 |---|---|---|
-| Account 身份、session、credential | Account owner 表 | AuthN；旧 role/permission 仅作迁移证据 |
-| Tenant、ResourceScope、Membership、Capability | Authorization owner 表 | 唯一运行 AuthZ authority；active marker 与 access revision |
-| Project Tree、tag | 各 OC Object DB owner 表 | Goal/Area 是 Project tag；Project 成员 DTO 由 Authorization 投影 |
-| Team Draft/Ops/Acquisition/Learning/taskset/suggestions | OC SQL `oc_team_record(kind, id, …)` | 一条领域记录一个 row；内嵌 proposal/body/evidence 保真，不是整份旧 ledger 大 blob |
-| OC Usage event/cursor/sweep | OC SQL；event/cursor 同事务 | OC 自有计量，不复制 provider session/transcript authority |
-| Task、状态、评论、DAG | OC Work（Object DB `sql.work-tasks`，ADR 0150） | 否 |
-| Task 执行 Context 文档 | Work `work://task/*/context`（`content/work/*/context`） | 原始 Markdown；不复制 Task 字段或 DAG |
-| Project 长期记忆、notes、通用资源 | Project Resource `project://*/context/*` | 原始正文、附件与来源；无独立 Memory owner |
-| Project 六文种（project-resource） | 中央 Project Resource | 原始 Markdown；每文种单写 |
-| Project 六文种（project-git） | 已确认 workspace 的原生 Git repo | OC 只保存 policy 并解析目标，不复制正文 |
-| Task 执行租约、进展时间线 | OC Work `work_task_lease` / `work_task_lease_event` | 令牌只存哈希；不保存 Agent 的对话、终端或文件 |
-| 可领提供记录、派发暂停、Agent 可达性 | OC Work `work_task_offer` / `work_dispatch_control` / `work_agent_presence` | 唤醒方式与实测响应时间由 Agent 的调用得出 |
-| Agent 的会话、对话、终端、文件与用量 | Agent 自己 | 否 |
-| principal Message 与收件 disposition | OC `message` / `message_disposition` | 原始业务事实不复制，只保存有界摘要与 ref |
-| Resident Provider 能力与自动化记录 | OC `resident_report` | 仅保存宿主上报的有界 Provider/Automation/Run/Connection 快照与 freshness；宿主仍是实时状态 authority，OC 不运行、不触发这些自动化 |
+| Project 元数据、绑定和执行路由 | Project | Object DB |
+| Task、依赖、分配、评论、计划、租约/时间线/presence | Work | Object DB |
+| 私有用户、凭据、设备会话与身份关联 | Account | Object DB |
+| Tenant、资源 scope、成员、能力授予与访问修订 | Authorization | Object DB |
+| Message 与投递/outbox、Information 记录 | 各自业务模块和消息基础能力 | Object DB |
+| Team 设置/用量、Resident 上报、Reconciliation 状态 | 各所属模块 | Object DB 或各自声明持久面 |
+| Project/Task 正文与文件版本 | Project、Work、Space 的内容适配面 | 选定 local store，不在租约 JSON 正文中 |
 
-`state/oc.db` 的共享 SQLite schema 不允许模块绕过 Repository join 私有表。租约表通过 `work_board` 与
-`work_task` 外键约束作用域；`(task_id, is_open)` 唯一约束保证每个 Task 至多一份未结束的租约。
-Agent 的用量归 Agent 厂商；OC Usage 只保存自己的事件/聚合与采集进度，不能宣称全源 exactly-once。
+Repository 通过注入的 SQL factory/UoW 执行 owner 事务；
+业务协调经公开面组装，不因同文件可 join 就直接改其他 owner 的私表。
+Task id 是实例全局正整数，Project 为可选关联；任务上下文按 Task id 唯一定位。
 
-以下旧表仍由 `oc_app/platform/persistence/object_db.py` 与 `oc_app/bootstrap/retired_schemas.py` 建立，
-但没有代码读写：`task_session_binding`、`automation_attempt_binding`、`automation_runner`、`automation_lane`、
-`project_automation_policy`、`hand_host_link`。迁移台账只追加，删除这些表需要新的删除迁移，并须创始人确认；
-旧数据不迁移。
+## 2. Workspace 是观察和路由，不是另一份项目
 
-Account/Authorization/Team/Usage/Work 共用 `oc.object-db` 物理资源，但 owner 边界、Repository 与
-verified/active marker 独立。Authorization import 先输出稳定 digest、计数、未知成员和 blocker，只有同一
-批准 digest 才能 apply；不完整 authority 永不回退旧字段。
-旧 JSON/JSONL 只作显式 import/quarantine，查询不 fallback；Team taskset 文件仅由 SQL 单向导出，损坏可重建，
-SQL 不读回。SQL 中内嵌审批正文不是独立 Markdown authority；不要求为“外置”改写业务 payload。
-新记录类型须声明 owner/粒度/敏感性/恢复，禁止把整个机器 ledger 封进一个新 JSON blob 规避门禁。
-Usage 无 producer ID 推送可能丢/重，pull 保留 generation/来源身份且 event+cursor 原子；来源重叠需人工对账。
+WorkspaceInstance 表达机器与目录指纹，有 observed/bound、active/revoked 和时间。
+ProjectWorkspace 是 Project 选定的执行机器/根指针，另有确认和路由生命周期。
+Client 的 `.oc/project` 只提供本地提示；可信关联需要 Project Binding 回执证明同机器/根。
+首次合格观察可建立路由，后续观察不静默切换已有路由。
 
-旧 `platform.*` JSON、`project.suggestions`、`ledger.usage`、`project.docs` Catalog 地址保留恢复用途；
-`team.operations` 的正常文件能力仅服务单向导出，不授权删除同根旧 JSON。所有 SQL owner 使用现有 `oc.object-db`，
-没有为各表另建物理库/Catalog。新的 scope 激活、schema ledger、owner import 与 backup receipt 互不替代。
+当前路径 schema 接受 `/` 绝对路径，不接受 Windows 盘符路径。
+“Windows 桌面可运行”不能推导“任意 Windows 执行目录都可绑定”。
+执行根的源码、Git 对象和未跟踪文件仍归用户现场，不归实例 SQL 或安装器所有。
 
-Project Resource、Notebook、Project Git、Provider Home 等按各自 owner/adapter 与 Storage Catalog 的 custody
-规则管理。OC Work 只保存 Task meta 与 `context_ref`；Task Context 的 working/archived 与长期 Resource 的
-curated 语义由具体 Project/Work 用例表达。`memory://` 只作为迁移期读取别名，不参与新写入。
+## 3. 官方与外部系统
 
-Message 是通信 authority，不是被报告事实的 authority。`producer_id + source_event_key` 唯一且
-不可覆写；Task、租约、健康与外部内容仍必须回各 owner 查询。Message 只按 principal 寻址，
-不保存 agent/session handler 或对话正文。
+官方 Home 用自己的 `contextoctopus.home-state/6` 保存账户、实例认领、激活、
+preview checkout/event 和会话。私有实例 Account 通过有界身份 handoff 建立自己的会话与授权；
+官方 account id、公钥身份与实例用户 id 不应按显示名字或 email 随意拼成一张表。
+preview billing 是模拟合同，不是实际付费完成证明。
 
-Resident 的 Agent Reported 账本同样不是宿主执行状态 authority。Provider 与 reporter principal 通过部署配置
-绑定，宿主只经四个 report MCP Tool 追加有界观察；每个目标以单调 sequence 和 idempotency key 去重。查询投影
-必须携带 freshness，过期后显示 stale 而不是猜测实时状态。能力变化低频，允许由宿主按日对账并在变化时提前上报；
-凭据、执行输出和会话正文不得进入该账本。具有公开管理 API 的 Provider 也只能经 provider-neutral
-[Adapter](../glossary.md#adapter)
-投影，不回写这份观察账本形成双主。
+供应商 Agent/Omnigent 持有会话、模型登录、命令现场；Autopilot 持有本机配置、
+schedule、held-session 状态与重试策略。OC Work 只认租约及业务写回。
+上报 Provider/Automation/Connection 是带 TTL 的证据账，不是实时镜像或通用远程控制面。
 
-人对执行中 Task 的控制（停止、暂停、恢复、改方向）和问答都写在租约文档与时间线里，Agent 在下一次调用
-OC 时读到。OC 不保存执行现场：没有终端、文件、diff 或完整对话的副本。Message 摘要与 ref 不能升级为
-第二份执行事实。
+## 4. 恢复与副本
 
-代码锚点：`oc_app/platform/persistence/object_db.py:1`、`oc_app/modules/work/adapters/objectdb_leases.py:1`、
-`oc_app/bootstrap/retired_schemas.py:1`、`oc_app/modules/work/adapters/task_context_storage.py:1`、
-`storage/core/layout.yaml:1`。
+历史内容对象、健康收据、安装收据和加密备份都回答特定证据问题，不替换正常业务 authority。
+Object DB 备份工具校验结构、完整性和 access-scope 元数据；仅复制 DB 文件无法恢复
+相应正文、运行图、机器密钥、官方 Home 或供应商会话。
+文件写、审计和 SQL 之间没有通用分布式事务，错误必须保留已提交/待对账语义。
+
+代码锚点：`oc_app/bootstrap/storage.py:1`、
+`oc_app/modules/work/adapters/objectdb_store.py:1`、
+`oc_app/modules/work/adapters/objectdb_leases.py:1`、
+`oc_app/modules/account/adapters/sql_store.py:1`、
+`oc_app/modules/project/domain/workspace.py:1`、
+`oc_app/modules/project/application/workspace.py:1`、
+`official/identity/src/home/repository.ts:1`、`storage/sqlite_backup.py:1`。

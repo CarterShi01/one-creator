@@ -1,4 +1,4 @@
-# 记录校验(本仓实例;模板真相源 = project/documents/install/ci/adr-validate.yml)。
+# 记录校验(本仓实例;通用安装模板 = docs/adr/install/ci/adr-validate.yml)。
 # 改动任一记录类(docs/adr 决策 diff · docs/design 现状 integral · docs/research 去锚定归档 ·
 # docs/product PRD · 顶层 docs runbook/reference · docs/work 工作面)时跑。frontmatter 不合 schema /
 # 编号或状态链不对 / ADR↔设计章节 provenance 半链(warn) / research 缺 banner / 生命周期矩阵越界
@@ -10,9 +10,9 @@
 name: adr-validate
 on:
   pull_request:
-    paths: ["docs/adr/**", "docs/design/**", "docs/research/**", "docs/product/**", "docs/work/**", "docs/*.md"]
+    paths: ["README.md", "docs/adr/**", "docs/design/**", "docs/handbook/**", "docs/research/**", "docs/product/**", "docs/work/**", "docs/*.md"]
   push:
-    paths: ["docs/adr/**", "docs/design/**", "docs/research/**", "docs/product/**", "docs/work/**", "docs/*.md"]
+    paths: ["README.md", "docs/adr/**", "docs/design/**", "docs/handbook/**", "docs/research/**", "docs/product/**", "docs/work/**", "docs/*.md"]
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: ${{ github.ref != 'refs/heads/master' }}
@@ -33,6 +33,10 @@ jobs:
         run: python3 docs/adr/scripts/validate-adr.py docs/adr
       - name: 生命周期规则 selftest(status 矩阵 / canon 唯一 / TODO warn / 工作面 红绿例)
         run: python3 docs/adr/scripts/selftest_doc_lifecycle.py
+      - name: 四层当前文档导航、能力映射与本地链接
+        run: |
+          python3 docs/adr/scripts/selftest_current_system_docs.py
+          python3 docs/adr/scripts/check_current_system_docs.py
       - name: 新人抽查(非闸;只校验九个分区 prompt 可组装,判分主观故永不阻塞)
         env:
           # 配成一条把 prompt 从 stdin 读入、答案打到 stdout 的命令即开启,例如 'claude -p'。

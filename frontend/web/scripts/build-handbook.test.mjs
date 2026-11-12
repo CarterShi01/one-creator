@@ -28,10 +28,11 @@ test("builds the complete authoritative handbook as linked static HTML", async (
   context.after(async () => rm(temporary, { recursive: true, force: true }));
   const outputDir = resolve(temporary, "output");
   const result = await buildHandbook({ outputDir, revision: "handbook-test-r1" });
-  assert.equal(result.documents.length, 18);
+  assert.equal(result.documents.length, 17);
 
   const files = await readdir(outputDir);
-  assert.equal(files.filter((file) => file.endsWith(".html")).length, 18);
+  assert.equal(files.filter((file) => file.endsWith(".html")).length, 17);
+  assert.equal(files.includes("90-product-review.html"), false);
   assert.equal(files.some((file) => file.endsWith(".md")), false);
   assert.ok(files.includes("index.html"));
   assert.ok(files.includes("handbook.css"));
@@ -39,21 +40,63 @@ test("builds the complete authoritative handbook as linked static HTML", async (
 
   const index = await readFile(resolve(outputDir, "index.html"), "utf8");
   const daily = await readFile(resolve(outputDir, "06-daily-loop.html"), "utf8");
-  const review = await readFile(resolve(outputDir, "90-product-review.html"), "utf8");
   assert.match(index, /<html lang="zh-CN" data-oc-handbook="1">/);
   assert.match(index, /<h1>OC Handbook<\/h1>/);
   assert.doesNotMatch(index, /status: normative/);
   assert.doesNotMatch(index, /href="[^"]+\.md/);
-  assert.match(daily, /<h1>每天从“今天”开始<\/h1>/);
+  assert.match(daily, /<h1>每天从消息开始<\/h1>/);
   assert.match(daily, /<h2 id="下一步" class="continuation-heading">下一步<\/h2>/);
-  assert.match(daily, /href="05-choose-a-work-mode\.html"/);
+  assert.match(daily, /href="07-plan-and-track-work\.html"/);
   assert.match(daily, /name="oc-build-revision" content="handbook-test-r1"/);
-  assert.match(review, /name="robots" content="noindex, nofollow"/);
+  assert.doesNotMatch(index, /90-product-review|产品设计 · Review/);
 
   const manifest = JSON.parse(await readFile(resolve(outputDir, "manifest.json"), "utf8"));
   assert.equal(manifest.revision, "handbook-test-r1");
-  assert.equal(manifest.documents.length, 18);
+  assert.equal(manifest.documents.length, 17);
   assert.ok(manifest.documents.every((document) => /^[a-f0-9]{64}$/.test(document.sha256)));
+  assert.deepEqual(manifest.documents.map((document) => document.output), result.documents.map((document) => document.output));
+
+  const helpSource = await readFile(resolve(DEFAULT_SOURCE_DIR, "../../frontend/workspace/src/app/handbook.ts"), "utf8");
+  const chapters = [...helpSource.matchAll(/file: "([^"]+)", title: "([^"]+)"/g)];
+  assert.ok(chapters.length > 0);
+  for (const [, file, title] of chapters) {
+    const document = manifest.documents.find((entry) => entry.output === `/handbook/${file}`);
+    assert.ok(document, `help target must be published: ${file}`);
+    assert.equal(document.title, title, `help title must match the handbook: ${file}`);
+  }
+});
+
+test("keeps an exact current-journey source set without a product-review escape hatch", async (context) => {
+  const temporary = resolve("output", "handbook-tests", `source-set-${process.pid}`);
+  await mkdir(temporary, { recursive: true });
+  context.after(async () => rm(temporary, { recursive: true, force: true }));
+  const sourceDir = resolve(temporary, "source");
+  await cp(DEFAULT_SOURCE_DIR, sourceDir, { recursive: true });
+  const chapter = resolve(sourceDir, "15-reference.md");
+  const contents = await readFile(chapter, "utf8");
+  await rm(chapter);
+  await assert.rejects(buildHandbook({ sourceDir, outputDir: resolve(temporary, "output") }),
+    /source set mismatch; missing=\[15-reference\.md\]/);
+  await writeFile(chapter, contents, "utf8");
+  await writeFile(resolve(sourceDir, "90-product-review.md"), "# Not a user journey\n", "utf8");
+  await assert.rejects(buildHandbook({ sourceDir, outputDir: resolve(temporary, "output") }),
+    /unexpected=\[90-product-review\.md\]/);
+});
+
+test("validates linked sections even when the document link carries a query", async (context) => {
+  const temporary = resolve("output", "handbook-tests", `sections-${process.pid}`);
+  await mkdir(temporary, { recursive: true });
+  context.after(async () => rm(temporary, { recursive: true, force: true }));
+  const sourceDir = resolve(temporary, "source");
+  await cp(DEFAULT_SOURCE_DIR, sourceDir, { recursive: true });
+  const chapter = resolve(sourceDir, "00-start-here.md");
+  const contents = await readFile(chapter, "utf8");
+  await writeFile(chapter, `${contents}\n[继续](04-project.md?from=start#下一步)\n`, "utf8");
+  const { outputDir } = await buildHandbook({ sourceDir, outputDir: resolve(temporary, "output") });
+  assert.ok((await readFile(resolve(outputDir, "00-start-here.html"), "utf8"))
+    .includes(`href="04-project.html?from=start#${encodeURIComponent("下一步")}"`));
+  await writeFile(chapter, `${contents}\n[断裂章节](04-project.md?from=start#missing-section)\n`, "utf8");
+  await assert.rejects(buildHandbook({ sourceDir, outputDir }), /missing handbook section/);
 });
 
 test("fails the build when an authoritative chapter links to a missing page", async (context) => {

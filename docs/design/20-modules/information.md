@@ -1,47 +1,57 @@
 ---
 doc: design
-title: "Information：外部信息事件与送达"
+title: "Information：外部事件与可靠送达"
 status: current
-summary: "Information 统一拥有外部事件、Officer 处理轨迹和可靠送达意图；外部 Agent/连接器只提交 transport envelope。"
+summary: "Information 拥有外部事件、富化分流轨迹和投递意图；外部处理器与连接目录的存在不等于现场连接成功。"
 canon_ref: modules
-last_reconciled: "2026-10-27"
+last_reconciled: "2026-11-12"
 owns: [information]
 ---
 
-# Information
+# Information：外部事件与可靠送达
 
-术语索引：[owner Module](../glossary.md#owner-module)、[Contexture](../glossary.md#contexture)、
-[Provider](../glossary.md#provider)、[Adapter](../glossary.md#adapter)、[Hand](../glossary.md#hand)、
-[Domain](../glossary.md#domain)、[principal](../glossary.md#principal)。
+[owner Module](../glossary.md#owner-module) Information 保存外部事件及其处理状态；
+外部 [Adapter](../glossary.md#adapter) 和 Agent 提供输入或处理能力，
+不因接触传输消息就取得业务权威。
 
-Information Module 拥有 `Information Event`、处理阶段、InfoInteractionOfficer 判断、跨域行动引用和
-delivery receipt。它的固定生命周期是：
+## 1. 接纳与状态
 
-```text
-received → enriched → triaged → actioned → delivered → archived
-```
+`canonical_event` 接受 `source`、`source_event_id` 和对象 payload，
+以来源身份导出 `info_<24hex>`，保存正文摘要、优先级、线程引用和有界 payload。
+优先级为 `p0/p1/p2/p3`。状态闭集是
+`received/enriched/triaged/actioned/delivered/archived/failed`。
 
-ContentIngress 与 ContentOutgress 是 Information 内部的富化和送达阶段，不是一级 Module。材料抽取由
-Information Adapter 直接协调 VLM、可选文章提取器和显式 ASR command；未执行的第三方 Skill 源码不作为
-provider 能力展示。事务 Outbox 位于同一 Module 的 adapter 边界。
+这些状态不是每次都必经的直线：received 可以直接 triage 或 archive，
+失败状态可按规则重试。所有推进由 domain 的转换表裁决并追加 history。
+`information.manage` 和实时授权约束管理操作。
 
-外部 IM、RSS 和 webhook connector 由外部 Agent 或集成软件包拥有。它们只提交带传输幂等键的 envelope，
-不持有 Core 内部 token，也不创建业务事件。获授权 Agent 首先经 Contexture 的
-`information/ingest-event` 创建事件，再推进后续节点。
+## 2. 处理阶段与送达
 
-外部回复只能由 Officer 调用 `information/queue-delivery` 建立意图。Information delivery worker claim Outbox，
-使用 delivery id 作为平台幂等键发送，并把平台 receipt 写回事件。普通 Agent 不持有这条
-外部回复链路。
+公开面有 `ingest/process/enrich/record_triage/queue_delivery/record_delivery`，
+以及 overview、connections 和 get_event。
+ContentIngress、ContentOutgress 是模块内部协作阶段，不是独立顶层业务 owner。
+材料抽取和外部处理器是可选适配器；未连接时 overview 明确返回 unavailable，
+连接目录中的 configured 与实际 connected 也分别呈现。
 
-`oc_app/modules/information/declaration_data/topology.yaml` 只声明 OC 拥有的处理阶段；Agent 通过公开报告
-合同提交 Provider Offer 与 Connection。Cockpit 的“系统 → 信息集成”
-只读取统一 Resident 投影，并按入站、应用/工具、出站分组；Information Event、Officer、Outbox 与 delivery
-receipt 仍完全属于本 Module，没有迁入 Resident。
+投递先建立受控 delivery 意图与 Outbox，再由 delivery worker 发送并记录结果。
+可靠送达意味着可追踪的意图、重试和回执，不等于收到 HTTP 成功就认定最终外部交付。
+外部服务、Officer 处理器和具体通道各自仍有凭据及现场门禁。
 
-Cockpit 的一级“消息”读取 Message Domain 中由确定性 Producer 上报的 principal Inbox。
-外部事件位于“消息 → 外部消息”，Resident Chat 位于一级“聊天”，常驻 Provider 的能力与连接目录位于
-“系统 → 信息集成”。
-三者共享秘书心智，但仍保持各自的事件、Session 和运行权威。
+## 3. 与 Message、Resident 的区别
 
-代码锚点：`oc_app/modules/information/application/service.py:1`、
-`oc_app/modules/resident/application/service.py:1`、`oc_app/hosts/workers/information_delivery.py:1`。
+- Information Event 是外部材料和处理轨迹。
+- Message 是某个 [principal](../glossary.md#principal) 的持久收件事实。
+- Resident 汇总外部常驻能力、自动化与连接的报告。
+
+三者可通过 typed ref 协作，不能用一个视图替换别的模块的事件或收据。
+当前合同不能据此推导出 OC 原生聊天、任意 IM 会话控制或任意 cron 执行能力。
+Runtime MCP 和 Human HTTP 都通过 Information 公开面修改事件。
+
+## 代码证据
+
+- `oc_app/modules/information/domain/model.py:1`：事件和完整转换表。
+- `oc_app/modules/information/application/service.py:1`：授权、处理器状态和用例。
+- `oc_app/modules/information/api/facade.py:1`：公开操作闭集。
+- `oc_app/modules/information/adapters/outbox.py:1`：事务送达适配。
+- `oc_app/hosts/workers/information_delivery.py:1`：实际投递 worker。
+- `oc_app/modules/resident/application/service.py:1`：不同的上报 owner。

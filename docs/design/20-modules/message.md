@@ -1,42 +1,59 @@
 ---
 doc: design
-title: "Message：principal 收件事实与平级处理"
+title: "Message：个人持久消息与处置"
 status: current
-summary: "Message 拥有面向 principal 的可靠投递、生命周期和收件处置；Human HTTP 与 Runtime MCP 共用同一 Application。"
+summary: "Message 维护 principal 的持久收件事实；Producer、业务对象和通知通道分别保有自己的权威。"
 canon_ref: modules
-last_reconciled: "2026-11-10"
+last_reconciled: "2026-11-12"
 owns: [message]
 ---
 
-# Message
+# Message：个人持久消息与处置
 
-确定性 Producer 的目标 principal 由部署 composition 通过 `OC_MESSAGE_RECIPIENT_REF` 显式绑定。Account owner
-角色不是收件路由策略；多 owner 部署不得自动选取收件人。
+Message 是独立 [owner Module](../glossary.md#owner-module)，
+保存某个 [principal](../glossary.md#principal) 应知道或处理的持久事实。
+它不是聊天会话，不拥有被引用的 Task、Project 或外部事件。
 
-术语索引：[owner Module](../glossary.md#owner-module)、[principal](../glossary.md#principal)、
-[Application](../glossary.md#application)、[Hand](../glossary.md#hand)、[Role](../glossary.md#role)。
+## 1. 模型
 
-Message 是独立 owner Module，保存“某个 principal 应知道或处理的一项持久事实”。它拥有
-`message://msg_<24hex>` 引用、受信 Producer 目录、`producer_id + source_event_key` 幂等接纳、
-`open/resolved/withdrawn` 生命周期和收件人的 read/snooze/acknowledge disposition。
+稳定引用是 `message://msg_<24hex>`。
+受信 Producer 以 `producer_id + source_event_key` 幂等接纳；
+相同身份但冲突内容不能静默覆盖。
+正文仅保存有界 summary/instruction 和 typed subject/evidence refs。
 
-Message 只保存有界 `summary/instruction` 和 typed `subject_refs/evidence_refs`。Task、Project、Task 租约、
-Information Event 与健康状态必须回源 owner 解释。`completion_policy=source` 只能由
-原 Producer 解决；`acknowledge` 才允许收件人确认后结束 Message。
+生命周期为 `open/resolved/withdrawn`；
+收件人的 `read/snooze/acknowledge` 是处置事实。
+`completion_policy=source` 需要原 Producer 解决；
+只有相应确认策略允许 acknowledge 结束消息，已读不代表源业务完成。
 
-Cockpit PC/Phone 经 `/v1/messages` 调用 Message Application；任意外部 Agent 经 Runtime MCP
-`message` Role 调用同一 Application。actor 一律来自认证上下文，请求体不能指定 recipient 或 producer。
-同一 principal 的所有 Agent Session 看到同一 Inbox，没有主 Agent 或专属 handler。
-Tenant role 或管理员身份不授予读取其他 principal Inbox 的权限；list/get/disposition 全部以请求 principal 精确
-匹配 recipient。`subject_refs` 只是回源引用，打开目标时仍由对应 owner Module 重新授权。
+## 2. 身份与投递
 
-Message 不依赖 Cockpit 或任何 Agent 运行时。MCP 不会创建 Agent 会话或向闲置会话注入 Message；只有
-Agent 主动调用 Tool，Message 才进入它的上下文。OC 不提供第二套业务权限或 Message 接口。
+人经 `/v1/messages`，Agent 经 Runtime `message` [Role](../glossary.md#role)
+访问同一 [Application](../glossary.md#application)。
+actor 来自请求身份，个人读取和处置按 recipient 精确隔离。
+同一人的 Agent 可以读取同一 Inbox，不存在独占“主 Agent”。
+引用目标再次由目标 owner 授权，Inbox 可见不意味着目标正文可见。
 
-Message 也是唤醒 Agent 的载体。Work 以 producer `work.dispatch` 提交「有任务可领」「无人领取」
-「等你回答」「已阻塞」「已完成」五类 Message，由现有通知适配器把它们送到 Agent 的厂商接口、所在渠道或人本人；
-正文不含任务内容。哪种 Agent 怎样被唤醒见 [工作系统](work.md#派发提醒与唤醒)。
+确定性 Producer 的收件人由组合配置 `OC_MESSAGE_RECIPIENT_REF` 绑定，
+不能自动从 Account owner 角色猜测。受控机器命令有专门 Producer 准入，
+不是开放的“任意 Agent 发任何人的消息”接口。
 
-代码锚点：`oc_app/modules/message/application/service.py:1`、
-`oc_app/modules/message/adapters/objectdb_repository.py:1`、`oc_app/http_api/message.py:1`、
-`oc_app/capabilities/message/role.py:1`。
+## 3. 唤醒不等于执行
+
+Work 的 `work.dispatch` Producer 提供有任务、无人领取、等待回答、阻塞和完成提示。
+Notifications 及其外部适配器负责发送，Message 负责持久事实。
+提示只要求 Agent 经 `work/claim` 回源领取，不携带任务正文或租约 Token。
+通知送达不是 Task 已领取或已完成。
+
+MCP 只有被 Agent 调用时才把内容带入上下文，不会自动向任意闲置会话注入消息。
+独立 Autopilot 可以主动轮询和驱动会话，这不使 Message 成为模型运行时。
+模块动作 `message/review` 是 Agent 处理 Inbox 的过程说明，不是服务端自动处理器。
+
+## 代码证据
+
+- `oc_app/modules/message/domain/model.py:1`：引用、正文和状态约束。
+- `oc_app/modules/message/application/service.py:1`：持久收件与处置。
+- `oc_app/modules/message/adapters/objectdb_repository.py:1`：存储适配。
+- `oc_app/http_api/message.py:1`：个人 HTTP 合同。
+- `oc_app/http_api/message_commands.py:1`：受控 Producer 命令。
+- `oc_app/modules/work/application/lease_messages.py:1`：派发提示来源。

@@ -2,9 +2,9 @@
 doc: design
 title: "双 MCP Role 图谱"
 status: current
-summary: "从两个 MCP 的命令面到完整子 Role 树，统一展示职责、Skill 与 Tool 数量。"
+summary: "以生成的两个独立 MCP 节点目录展示完整 Role 树；节点声明和数量不证明现场连接、执行或发布状态。"
 canon_ref: interfaces
-last_reconciled: "2026-11-04"
+last_reconciled: "2026-11-12"
 owns: [mcp-role-map]
 ---
 
@@ -13,10 +13,11 @@ owns: [mcp-role-map]
 术语索引：[Task DAG](../glossary.md#task-dag)、[Root Task](../glossary.md#root-task)、[Contexture](../glossary.md#contexture)、[Role](../glossary.md#role)、
 [Hand](../glossary.md#hand)、[Task Lease](../glossary.md#task-lease)、
 [Wake Level](../glossary.md#wake-level)、[Substrate](../glossary.md#substrate)、
-[authority](../glossary.md#authority)、[principal](../glossary.md#principal)。
+[authority](../glossary.md#authority)、[principal](../glossary.md#principal)、[Host](../glossary.md#host)、
+[Skill](../glossary.md#skill)、[Resource](../glossary.md#resource)。
 
 > 本页由 `tools/architecture/generate_mcp_role_map.py` 从当前 Contexture 声明确定性生成。
-> Role 树与 Cockpit“系统与设置 → 图谱”使用同一份结构化产物；请勿手工维护第二棵树。
+> Role 树与客户端图谱共享结构化产物；请勿手工维护第二棵树。
 
 ## 1. 两个命令面
 
@@ -231,10 +232,10 @@ owns: [mcp-role-map]
 
 ## 使用方式
 
-文档保留完整静态基线；Cockpit 使用可搜索、可展开的树和节点详情面板。Architecture 中出现的
+文档保留生成物的完整结构基线；声明存在不证明现场连接、执行成功或发布可用。Architecture 中出现的
 Runtime ref 只证明业务域投影仍与发布面相交，不赋予 Architecture MCP 调用能力。
 Role、Skill 与 Tool 的标准字段来自 `contexture.node-catalog/v1`；外层 `oc.mcp-role-map/2` 只聚合两个 [Application](../glossary.md#application) 的 endpoint、Host 命令面与 OC source extension。
 框架的 loopback Debug inspector 是开发工具，不是 Architecture MCP，也不会增加 Agent 可见内容。
 
 代码锚点：`oc_app/bootstrap/application.py:1`、`oc_app/architecture/application.py:1`、
-`tools/architecture/generate_mcp_role_map.py:1`、`oc_app/http_api/role_map.py:1`。
+`tools/architecture/generate_mcp_role_map.py:1`、`oc_app/hosts/service/mcp.py:1`。

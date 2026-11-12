@@ -33,16 +33,26 @@ Agent 需要识别、进入和选择的稳定责任边界；它可以拥有 chil
 External、Storage、Cockpit、Operations 等技术来源、交付或部署目录不会仅因存在而成为 Role；
 进程、任务、连接和数据库行等运行实例也只是 Tool 返回的数据或部署事实。
 
+### Skill
+
+Contexture Role 内的一组连贯工作能力，承载该工作的说明、Tool、Resource 与渐进披露边界。
+Skill 不是 Agent 软件包，也不拥有独立数据库或执行进程。
+
+### Resource
+
+Contexture 可披露和读取的材料声明。它描述取得上下文的合同，不自动成为数据 authority。
+Project Resource 与 Work Task Context 仍分别由各自 owner 决定路径、权限与生命周期。
+
 ### Telemetry
 
-Contexture Runtime 对 Role/Skill 进入和 Tool 调用自动记录的旁路使用证据，首版只有 call count、error count
+Contexture Runtime 对 Role/Skill 进入和 Tool 调用自动记录的旁路使用证据，包括 call count、error count
 和 last-used time。它不进入 Disclosure，不代表对象健康，也不能反向影响 Agent 路由；当前没有公开的
 通用 Telemetry Tool。
 
 ### Deployed Unit
 
-Operations 内部聚合的物理部署记录，地址暂沿用 `deployed-unit://core/...`。`owner_ref` 是待架构稳定后重新校准的
-归属提示，不保证解析为 Contexture Role。它不是 Contexture 节点，也不进入 Disclosure。
+Operations 内部聚合的物理部署记录，地址为 `deployed-unit://core/...`。`owner_ref` 是归属提示，不保证
+解析为 Contexture Role。它不是 Contexture 节点，也不进入 Disclosure。
 
 ### Runtime Placement
 
@@ -63,8 +73,10 @@ Root 不是容器、父卡或持久归属字段；它和成员关系都从 `bloc
 ### Task Context
 
 Work 控制生命周期的 Task 范围 Markdown 执行记录，以
-`work://task/<task>/context` 寻址，正文落在空间根下的 `content/work/<task>/context`，不属于任何 Project
-（ADR 0156）。Work 按 Task DAG 管理 `spec/brief/inherited`；Task Context 自身不拥有状态、DAG 或租约。其 trust 为 working/archived，不自动等于可供未来任务默认相信的长期知识。
+`work://task/<task>/context/<doc>` 寻址。正文落在 `OC_LOCAL_CONTENT_ROOT/content/work/<task>/context`；
+该根默认是 `OC_STORAGE_ROOT/content`，因此默认物理路径确有两层 `content`。Task Context 不属于 Project。
+Work 按 Task DAG 管理 `spec/brief/inherited`；Task Context 自身不拥有状态、DAG 或租约。
+其 trust 为 working/archived，不自动等于可供其它任务默认相信的长期知识。
 
 ### Project Document Policy
 
@@ -75,9 +87,10 @@ Project 对 product、design、adr、research、runbook、reference 六文种的
 
 Work 授予一个 Agent 对一个 Task 的排他执行权。Agent 经 MCP `work/claim` 的 `next-task` 或 `claim-task`
 领取，得到只返回一次的令牌；之后的 `report-progress`、`ask-human`、`submit-task`、`release-task` 都凭令牌
-进行。每个 Task 至多一份未结束的租约（数据库唯一约束），默认 15 分钟，每次汇报顺延并返回人的当前指令
-（continue / pause / wait / stop）。到期未续则 Task 回到可领队列，连续 3 次过期后阻塞并通知人。
-自动 Task 只能经有效租约提交完成。
+进行。每个 Task 至多一份未结束租约，每次汇报按政策续约并返回人的当前指令
+（continue / pause / wait / stop）。等待人的回答有独立期限，不是无限等待；到期、连续失败与人的停止分别
+走 Work 的回收、阻塞或撤销规则。自动 Task 只能经有效租约提交完成。默认期限、资格与证据合同只在
+[Work](20-modules/work.md)维护。
 
 ### Wake Level
 
@@ -94,8 +107,8 @@ owner-local `runtime.yaml` 不编译为 Contexture Role。
 ### Managed Unit
 
 Distribution 安装到机器并用 owned-file ledger 管理生命周期的 OC Client 交付单元。
-它不是业务 Capability，也不是 Deployed Unit。历史安装账本中的 `component` 字段和 `components/` 路径只
-作为磁盘兼容格式保留。
+它不是业务 Capability，也不是 Deployed Unit。安装账本使用的 `component` 字段和 `components/` 路径是磁盘
+格式，不表示业务模块或执行权威。
 
 ### owner Module
 

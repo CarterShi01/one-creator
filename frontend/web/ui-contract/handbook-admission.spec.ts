@@ -21,6 +21,17 @@ test("the global handbook entry follows the current product surface", async ({ p
   await page.goto("/?v=onboarding&connection_view=members");
   await page.getByRole("button", { name: /账户菜单/ }).click();
   await expect(page.getByRole("link", { name: "帮助与文档" })).toHaveAttribute("href", "/handbook/14-owner-administration.html");
+
+  for (const [route, chapter] of [
+    ["/?v=onboarding&system=files", "11-information-and-knowledge"],
+    ["/?v=agent&agent_view=automation", "10-agent-and-automation"],
+    ["/?v=agent&agent_view=autopilot", "02-connect-machine"],
+    ["/?today_view=direction", "03-direction"],
+  ]) {
+    await page.goto(route);
+    await page.getByRole("button", { name: /账户菜单/ }).click();
+    await expect(page.getByRole("link", { name: "帮助与文档" })).toHaveAttribute("href", `/handbook/${chapter}.html`);
+  }
 });
 
 test("admission delegates authentication and recovery to WorkOS", async ({ page }) => {

@@ -36,13 +36,22 @@ test("public candidate preserves deep link, admission and PWA delivery policy", 
   expect(handbookIndexHtml).toContain('data-oc-handbook="1"');
   expect(handbookIndexHtml).toContain("<h1>OC Handbook</h1>");
   expect(handbookIndexHtml).toContain(`name="oc-build-revision" content="${revision}"`);
+  expect(handbookIndexHtml).not.toContain("90-product-review.html");
 
   const handbookChapter = await request.get("/handbook/06-daily-loop.html");
   expect(handbookChapter.status()).toBe(200);
   const handbookChapterHtml = await handbookChapter.text();
-  expect(handbookChapterHtml).toContain("<h1>每天从“今天”开始</h1>");
+  expect(handbookChapterHtml).toContain("<h1>每天从消息开始</h1>");
   expect(handbookChapterHtml).toContain('class="continuation-heading"');
-  expect(handbookChapterHtml).toContain('href="05-choose-a-work-mode.html"');
+  expect(handbookChapterHtml).toContain('href="07-plan-and-track-work.html"');
+
+  const handbookManifest = await request.get("/handbook/manifest.json");
+  expect(handbookManifest.status()).toBe(200);
+  const handbookPublication = await handbookManifest.json();
+  expect(handbookPublication.revision).toBe(revision);
+  expect(handbookPublication.documents).toHaveLength(17);
+  expect(handbookPublication.documents.every((document: { source: string }) =>
+    !document.source.includes("90-product-review"))).toBe(true);
 
   const missingHandbookPage = await request.get("/handbook/__missing-public-release-page__.html");
   expect(missingHandbookPage.status()).toBe(404);

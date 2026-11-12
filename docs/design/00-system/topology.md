@@ -1,48 +1,66 @@
 ---
 doc: design
-title: "系统拓扑与部署单元"
+title: "运行拓扑与部署单元"
 status: current
-summary: "OC App 是唯一服务进程，Work 管 Task 与执行租约；Agent 在自己的环境里运行并主动连接 OC。"
+summary: "Web 和桌面界面连接同一个 OC App；业务运行时与外部 Agent 分离，私有云增加 HTTPS edge，Architecture 披露服务独立。"
 canon_ref: system
-last_reconciled: "2026-11-10"
+last_reconciled: "2026-11-12"
 owns: [runtime-topology]
 ---
 
-# 系统拓扑与部署单元
+# 运行拓扑与部署单元
 
-术语索引：[Hand](../glossary.md#hand)、[Task Lease](../glossary.md#task-lease)。
+术语索引：[Host](../glossary.md#host)、[Hand](../glossary.md#hand)、
+[Object DB](../glossary.md#object-db)、[Task Lease](../glossary.md#task-lease)、
+[authority](../glossary.md#authority)。
 
-| 单元 | 唯一责任 |
-|---|---|
-| OC App | Project、身份权限、Goal/Team/Memory、跨系统引用，以及租约回收与唤醒 Message |
-| OC Work（Object DB） | Project Task、状态、依赖 DAG、执行租约与进展时间线 |
-| HTTPS edge | 私有云部署时在 443 终止 TLS 并转发到 OC App；本地部署没有 |
-| Cockpit | OC 业务视图、Task 进展与问答、派发暂停与 Agent 卡片 |
-| External Agent | 自有模型、会话、Workspace、MCP、Connector、凭据与定时任务；主动调用公开 OC 合同 |
-| Storage | OC 自有字节的位置、介质和恢复边界 |
+## 同一应用的本机与服务器入口
 
 ```text
-Human / Agent
-     │
-     ├── OC App ── Project 与业务能力
-     ├── Cockpit ── Task 看板 / DAG / 进展与问答 / 派发总览
-     └── External Agent ── OC MCP work/claim ──► next-task / report-progress / submit-task
+桌面客户端 ─ 本机服务管理 ─ 本机 OC App
+                         或连接已有 OC App
 
-OC App ── Message（work.dispatch.*）── 通知适配器 ──► Agent 或人
+浏览器 / 外部 Agent ─ HTTPS edge ─ 私有云 OC App
+                                    │
+                                    └─ 模块数据 / 文件 / 受授权的外部来源
+
+外部 Agent 自有运行环境 ─ Runtime MCP ─ OC App
+独立结构客户端 ─ Architecture MCP ─ 结构披露进程
 ```
 
-OC 不在用户机器上安装运行时，也不启动或接管 Agent 会话。Agent 经 MCP 领取 Task 并持租约执行；
-人在 Cockpit 经 `/v1/work/lease` 看进展、回答问题、暂停或停止，经 `/v1/work/dispatch` 看派发总览、
-暂停全部或单个项目的派发。停止在持有者下一次调用 OC 时生效。
+| 单元 | 拥有什么 | 不拥有什么 |
+|---|---|---|
+| OC App | 模块服务对象图、HTTP/MCP、业务 Worker 生命周期 | 外部 Agent 进程与推理 loop |
+| Web / Client 共享 Workspace | 用户导航、查询投影、交互和错误呈现 | 私有业务 authority 或独立 BFF |
+| Desktop 主进程 | 客户端壳、本机实例安装/启动/诊断等本地管理入口 | 跨资源通用业务命令解释器 |
+| HTTPS edge | 私有云 TLS 和转发 | 身份与业务授权 |
+| Architecture 服务 | 源码支持的结构披露 | 当前业务对象、健康监控、业务写 |
+| External Agent | 模型、会话、实际工作目录、MCP/Connector 和凭据 | OC Project、Task、租约的完成权威 |
+| 可选 Autopilot | Agent 机器上的会话驱动与本机 schedules | 服务端 Task 完成裁决、默认原生服务身份 |
+| Storage | OC 数据物理路径、存储政策及备份恢复 | 外部 Agent 私有状态的完整托管 |
+| 官方服务 | 官方身份、账户与发行入口 | 用户私有实例业务数据的托管承诺 |
 
-原生运行时只运行 `oc-app`；私有云部署再加 `edge`（Caddy，占 443）。旧实例的 placement 文件与密钥照常
-读入，不再使用的部分被忽略；`data/omnigent`、`data/prefect` 不再创建，也不删除。
+原生运行时的业务服务单元是 `oc-app`；私有云增加 `edge`。Architecture MCP 有独立 Host，不能因为
+OC App `/mcp` 可达就认为结构服务也已经部署或获授权；原生包没有交付完整可运行的 Architecture 服务。
+原生默认监听为 `127.0.0.1:8787`，私有云经 edge 的 443 访问；开发 Compose 的 8932/8933 是另一套显式配置，
+不是原生实例的内外端口映射。精确产物与平台条件见
+[实例部署](../50-delivery/instance-deployment.md)，结构入口见[MCP 合同](../30-interfaces/mcp.md)。
 
-`ops/environments/core.yaml` 选择 owner-local runtime fragments，`ops/generate_runtime.py` 生成开发机上的
-Compose。Task 只保存 Team Profile 与派生的 Agent 种类；哪个 Agent 执行由 Agent 在 `register-agent` 时
-声明的项目决定。机器绝对路径不进入 Task，目录身份仍由 Project Binding 证明。
+## 本地目录与机器身份
 
-Core 不启动、发现或调用任何特定外部 Agent；Agent 软件包拥有自己的构建、配置、运行和恢复入口。
+本机安装 OC Runtime 与在机器上托管 Agent 是两件事。Agent 是否安装、怎样启动、使用什么模型由用户及
+Agent 自身决定。Project Binding 证明目录授权；WorkspaceInstance 描述目录现场；ProjectWorkspace 描述
+项目当前选择，不能把连接一台机器写成自动获得执行能力。
 
-关键锚点：`oc_app/runtime/compose.yaml`、`deployment/native/build_bundle.py`、
-`oc_app/hosts/service/dispatch_sweeper.py`、`oc_app/modules/work/application/leases.py`。
+OC 数据写入 Storage 解析的根，Object DB 保存 owner 模块的结构化事实；共享 SQLite 文件不允许模块越过
+公开 API 读取别人的私有表。Task 不通过保存一条机器绝对路径来获得执行资格。
+
+## 运行条件与失败
+
+本地 runtime、服务器网络、身份、Project 授权与外部 Agent 在线情况分别诊断。前端可以展示人的租约控制，
+实际执行者需要在后续 OC 调用中读取它；断线不能靠修改数据库伪造外部进程已经结束。
+开发用 Compose 声明不等于桌面或私有云的原生产物，二者的构建输入见交付分区。
+
+代码锚点：`oc_app/runtime/compose.yaml:1`、`deployment/native/build_bundle.py:1`、
+`oc_app/hosts/service/dispatch_sweeper.py:1`、`oc_app/bootstrap/runtime.py:1`、
+`ops/environments/core.yaml:1`。

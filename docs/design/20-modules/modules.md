@@ -1,82 +1,71 @@
 ---
 doc: design
-title: "Owner Module 地图"
+title: "业务模块与事实权威"
 status: current
-summary: "Owner Module 按事实权威切分；Message 拥有 principal 收件事实，Work 同时拥有 Task 与执行租约，Resident 只记录 Agent 上报的自动化。"
+summary: "模块按事实权威分界；能力树、HTTP、文件视图和 Agent 动作都是公开面的投影，不产生重复业务模型。"
 canon: modules
-last_reconciled: "2026-11-10"
+last_reconciled: "2026-11-12"
 acceptance_questions:
-  - "什么条件使一类能力值得成为独立 owner Module？"
-  - "当前模块分别拥有哪些事实？"
-  - "模块内部四层与跨模块依赖方向是什么？"
-  - "Task 状态、执行租约与 Agent 自己的会话分别归谁？"
-  - "Task Context 归谁管理，又为什么不构成新的业务实体？"
+  - "Project、Task、Agent 和 Workspace 分别由谁解释？"
+  - "Account 与 Authorization 的职责为何不同？"
+  - "Information 与 Message 保存的是哪两类事实？"
+  - "动作与公开协议如何进入 owner 的用例？"
+  - "数据存在、能力披露和现场可用如何分别验证？"
 ---
 
-# Owner Module 地图
+# 业务模块与事实权威
 
-术语索引：[Role](../glossary.md#role)、[Application](../glossary.md#application)、
-[Domain](../glossary.md#domain)、[Adapter](../glossary.md#adapter)、[principal](../glossary.md#principal)、
-[authority](../glossary.md#authority)、[Hand](../glossary.md#hand)、
-[Object DB](../glossary.md#object-db)、
-[Capability](../glossary.md#capability)、
-[Deployed Unit](../glossary.md#deployed-unit)。
-
-一个 [owner Module](../glossary.md#owner-module) 对一类业务事实拥有命名、不变量、授权与持久化端口，
-通过 [Module API](../glossary.md#module-api) 公开 Command、Query、DTO 和错误。模块不按页面或协议复制。
+[owner Module](../glossary.md#owner-module) 是事实的业务解释者，
+不是某个 UI 页、MCP 根或存储目录的同义词。
+[authority](../glossary.md#authority) 决定谁能解释和改变事实；Storage 负责保管，不替业务裁决。
 
 ## 1. 模块地图
 
-| 组 | Module / authority | 拥有的事实 |
+| 事实 | 业务 owner / 公开面 | 边界 |
 |---|---|---|
-| 方向 | Goal | Area、Goal、Focus 与注意力预算 |
-| 方向 | Project | 持续工作线、业务状态、组件与项目上下文；成员 DTO 投影自 Authorization |
-| 方向 | Project Adoption | 受控采纳 saga、阶段回执与最终 checkpoint |
-| 方向 | Project Intent | 项目内部规范节点与有类型的边 |
-| 工作 | Work | Project Task、生命周期、唯一依赖 DAG，以及 Task 执行租约、进展时间线、派发开关与 Agent 可达性 |
-| 工作 | Desk | principal Desk 文件生命周期 |
-| 协作 | Account | 账户、会话和 credential 生命周期 |
-| 协作 | Authorization | Tenant、ResourceScope、Membership/Role、CapabilityAssignment 与 AccessDecision |
-| 协作 | Team | Profile/Skill/Tool/Hand 投影与 DraftDecision |
-| 协作 | Hands（`hands/adapters`） | Agent 种类的身份目录与各种类支持的接入、唤醒方式；不是业务模块，不保存运行状态 |
-| 协作 | Audit | 不可变操作收据 |
-| 协作 | Information | 外部信息事件、内部 Ingress/Outgress 阶段、InfoInteractionOfficer 判断与业务/送达引用 |
-| 协作 | Message | 面向 principal 的持久收件事实、幂等投递、生命周期与 disposition；源事实只留 ref |
-| 知识 | Memory | 项目/全局长期记忆与追加政策 |
-| 知识 | Notebook | 外部 Notebook 的 metadata/search/read/capture 合同 |
-| 运营 | Operations | 内部 Deployed Unit 投影与诊断读取 |
-| 运营 | Resident | 常驻 Provider、连接，以及 Agent 上报的自动化定义与运行记录；只记录，不运行、不触发 |
-| 知识 | Reconciliation | Agent 主动上传的来源绑定与跨来源覆盖 |
-| 运营 | Distribution | release、launcher、artifact、bundle 与安装审计 |
+| 项目树、类型、标签、状态、内容政策 | Project | 项目不是机器目录 |
+| 项目内意图与规范图 | Project Intent | 不拥有 Task 的依赖 |
+| 来源覆盖、审阅计划与应用回执 | Reconciliation | 不建立第二份会话数据库 |
+| Task、依赖、分配、Context、租约与 presence | Work | Task 可以没有 Project |
+| Profile、资源、团队草稿与能力建设 | Team | Profile 不是运行中的 Agent |
+| 账号、身份链接、凭据与 Session | Account | 不以账号状态替代资源授权 |
+| Tenant、Membership、Scope、Role、capability | Authorization | 是业务实时授权边界 |
+| 外部事件、处理轨迹、投递意图 | Information | 不等于个人 Inbox |
+| 个人持久消息与收件处置 | Message | 不拥有被引用的业务对象 |
+| 外部常驻能力、自动化与连接的上报 | Resident | 不运行 Provider 的日程 |
+| 业务与安全收据 | Audit | 不替 owner 改业务状态 |
+| 运营声明和健康投影 | Operations | 不凭投影取代现场 |
+| 安装合同、manifest 与 bundle 读取 | Distribution | 不等于正式发布证明 |
+| 文件树、版本、导入导出 | Space | 项目、团队写入回 owner |
+| 机器声明与查询 | substrate Machines | 与 Agent、项目执行目录分开 |
 
-Infrastructure capability 读取 `substrate/machines`，不复制运行时状态。OC 没有自己的日程功能；
-Agent 的定时任务由 Agent 自己运行，OC 只经 Resident 记录它们。
+`agent` 根 [Role](../glossary.md#role) 是跨 Work、Resident、Account 的组合入口，没有独立 Agent 仓储。
+Plan 管能力使用门，Notifications 管发送通道；它们不改变上述事实归属。
 
-Project 与物理目录之间的身份与观察边界见
-[Project Workspace 生命周期](project-workspace-lifecycle.md)。
+## 2. 模块内部
 
-## 2. 模块内部形状
+模块通常分 `api/application/domain/adapters`：
+[Module API](../glossary.md#module-api) 声明合同，
+[Application](../glossary.md#application) 协调用例，
+[Domain](../glossary.md#domain) 维护规则，
+[Adapter](../glossary.md#adapter) 实现端口。
+模块之间由公开 API、回调或端口协作，不因共享 SQLite 就互写表。
 
-OC App 模块遵循 `api / application / domain / adapters`：API 是跨模块入口，Application 组织用例，
-Domain 保存纯规则，Adapter 实现 outbound Port。顶层 `hands/` 只保留 Agent 种类目录（`hands/adapters`）
-与远程访问辅助，不含业务状态。
+## 3. 投影不增加权威
 
-## 3. 跨模块协作
+能力声明、Human HTTP 和 Space 文件视图都进入相同 owner 用例。
+资源动作是所属模块的 [Skill](../glossary.md#skill)，目录只提供短句，不保存“动作运行”。
+Work 的 [Task DAG](../glossary.md#task-dag) 只有一套，
+看板、Root 执行、HTTP 查询和独立 Autopilot 都使用它。
 
-组合根注入公开 API：Work 用 Project API 授权；Work 的租约用例经 `MessageSink` 发出派发与租约 Message，
-并用 Agent 种类目录判断 Task 的 `execution.hand` 是否匹配。每条边都通过稳定 ref、CAS 与
-idempotency key 协作，不共享 Repository 或复制对方状态机。
+已声明能力不代表已配置外部服务；生成 manifest 不代表正式发布或现场通过。
+测试应分别覆盖模型、仓储、入站协议和真实连接，不能把其中一层的成功替代全部证据。
 
-各 owner 的确定性 Reporter 通过 composition-bound `MessageSink` 向 Message 投递；
-Message 不反向读 owner 私表，也不判断任意文本是否重要。跨进程只允许类型固定的 machine command，
-Human HTTP 和 Runtime MCP 只暴露收件读取与 disposition，不暴露通用 publish。
+## 代码证据
 
-## 4. Task、租约与 Agent 会话
-
-Work Task 回答“业务工作处于什么状态”；Task 租约回答“哪个 Agent 正在做、做到哪里、人要它怎样”，
-同样归 Work，见 [工作系统](work.md#领任务与租约)。Agent 自己的会话、终端与对话不进入 OC。
-旧的 `task_session_binding`、`automation_attempt_binding` 等表仍留在库里，没有代码读写，见
-[数据权威](../60-data/authorities.md)。
-
-代码锚点：`oc_app/modules/work/application/service.py:1`、`oc_app/modules/work/application/leases.py:1`、
-`hands/adapters/catalog.py:1`、`oc_app/bootstrap/services.py:1`。
+- `oc_app/bootstrap/services.py:1`：真实模块对象图。
+- `oc_app/bootstrap/storage.py:1`：业务 SQL schema 注册。
+- `oc_app/capabilities/agent/role.py:1`：无独立数据的 Agent 入口。
+- `oc_app/modules/work/api/facade.py:1`：任务和租约合同。
+- `oc_app/modules/space/application/service.py:1`：回 owner 的文件视图。
+- `oc_app/capabilities/actions.py:1`：模块内动作。

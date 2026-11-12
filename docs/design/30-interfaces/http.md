@@ -1,90 +1,74 @@
 ---
 doc: design
-title: "Human HTTP 合同"
+title: "Human HTTP：显式业务公开面"
 status: current
-summary: "Human HTTP 用显式路由把 Cockpit 查询和动作映射到 Module API；没有通用 Tool RPC。"
+summary: "HTTP 由闭集路由与专用控制器组成，直接调用模块 API；动作目录只返回 owner-local Skill 的按钮元数据。"
 canon_ref: interfaces
-last_reconciled: "2026-11-10"
+last_reconciled: "2026-11-12"
 owns: [human-http]
 ---
 
-# Human HTTP 合同
+# Human HTTP：显式业务公开面
 
-术语索引：[Application](../glossary.md#application)、[Hand](../glossary.md#hand)、
-[principal](../glossary.md#principal)、[Capability](../glossary.md#capability)。
+HTTP 和 MCP 是同一 [Application](../glossary.md#application) 的平级入口。
+每个写操作进入 [Module API](../glossary.md#module-api)，
+由 [owner Module](../glossary.md#owner-module) 授权并解释结果，没有任意 Tool 名称的 RPC。
 
-`HUMAN_ROUTES` 为每个 route 声明 method、path、目标 channel、operation、成功状态和参数 adapter。
+## 1. 两种路由机制
 
-| 组 | 主要能力 |
-|---|---|
-| Work | Project Task create/update/move/archive/comment、dependency；租约查看、控制、回答问题（`/v1/work/lease*`）；派发总览、暂停、清扫与 Agent 可达性测量（`/v1/work/dispatch*`、`/v1/work/agents/ping`） |
-| Goal / Project / Intent | 方向、项目、绑定与规范图 |
-| Memory / Notebook / Desk | 按 owner scope 的知识和文件操作 |
-| Team / Resident | 人类治理；Provider、Connection、Automation 与 Run 的只读记录 |
-| Operations / Storage / Audit | 声明诊断、健康与收据 |
-| Message | principal-scoped list/detail/read/snooze/acknowledge；不提供通用 publish |
-| Account / Authorization | `/self`、`/access`、成员邀请/状态、Tenant role、Capability 与 Project Membership 管理 |
+`HUMAN_ROUTES` 将 method/path 映射为 channel/operation/status。
+`ModuleRouteHttpApplication` 匹配精确路径，认证后解析 GET query 或 POST JSON，
+通过 `execute_operation` 绑定请求 [principal](../glossary.md#principal)，再调用模块。
 
-GET 必须只读；POST 的成功状态由路由声明。客户端不能指定 Python channel 或任意 operation。认证失败、
-授权失败、输入错误和业务冲突分别映射为稳定 HTTP 状态；最终资源授权仍在 Module Application。
+Account、OAuth、Session、Distribution、Message、Notifications、Space 和部分查询
+由专用控制器处理，因此 `routes.py` 不是全部 HTTP 路径清单。
+`path_owner` 明确 Account、OAuth、Distribution 的路径前缀归属；
+公开 gateway 另以 `public_surface.py` 定义准许透传的机器入口。
 
-## 候选 managed Team HTTP 接线
+## 2. 代表性合同
 
-`bootstrap/graph_http.py` 是明确 opt-in 的真实 request wrapper，不是默认 HTTP 的替代 authority。
-`platform/http/operations.py` 统一 QueryController、显式 ModuleRoute 和 authenticated Distribution
-material 读取的执行入口。下表是实际同版消费面，不靠 URL 前缀给所有 HTTP 强制 graph 准入：
+| 路径 | 方法与用途 | 直接目标 |
+|---|---|---|
+| `/v1/actions` | GET 动作按钮；可按 module 筛选 | `actions_api.list_actions`，只读 |
+| `/v1/projects` | GET 列项目；POST 创建/更新 | `project_api` |
+| `/v1/project-resources/*` | 列、读、搜、写、上传、移动、回收、恢复 | `project_api` |
+| `/v1/work/tasks` | GET 列任务；POST 创建 | `work_api` |
+| `/v1/work/task`、`board`、`dag`、`records`、`context` | GET 组合视图 | `work_api` |
+| `/v1/work/lease`、`/v1/work/dispatch` | GET 当前租约与派发视图 | `work_lease_api` |
+| `/v1/work/lease/control`、`answer` | POST 控制意图与回答 | `work_lease_api` |
+| `/v1/team/drafts`、`/v1/team/draft-graph/*` | 草稿与受控图接线 | `team_api` |
+| `/v1/messages` | 个人消息及专用处置子路径 | Message 控制器 |
+| `/v1/resident/*` | GET 常驻能力与上报观测 | `resident_api` |
+| `/v1/workspaces/observe` | POST 专用 Client Device 观察 | `project_workspace_api` |
 
-| 消费面 | 同版来源 |
-|---|---|
-| Team roster/resources 与 Team/TeamOps 显式路由 | accepted Profile metadata、Skill、construction material |
-| Project API 非 public 路由 | Type resolver → Team；public binding/receipt 合同保持原样 |
-| Work 查询/显式路由 | planning roster、Task assignee → Team |
-| Work 租约与派发显式路由（`work_lease_api`） | Work 与 Team 的传递 owner port |
-| Reconciliation 显式路由 | Team Profile/治理的直接或传递 owner port |
-| authenticated Distribution bundle/target manifest/artifact | 明确注入的 generator 可在同一 owned worker 中读取 accepted material |
+表中通配写法仅概括一组显式路径，不表示服务器接受任意后缀或操作。
+完整 method/path 以代码为准。Human [Task Context](../glossary.md#task-context)
+的 `limit` 在当前查询中作为字节预算，
+不同查询控制器不保证相同的分页/错误约定。
 
-普通 managed 响应最多 16 MiB（可明确收窄）、1024 个 ASGI message；超过预算返回 413，不先发送成功。
-撤权/identity mismatch 返回现有 forbidden 状态，其他 Graph 失败返回 source_unavailable；
-scope 退出执行真实 Core 授权 fence 后才把原 DTO/bytes 发出，不新增业务字段（除已有 optional
-`graph_version`）。无限 Notification/Message stream、public launcher/setup、Account/bootstrap、非
-catalog 路由保持原分派，不套 indefinitely buffering。
+## 3. 动作不是执行 HTTP
 
-生产 `PrebuiltReleaseCatalog` 仍按 immutable release digest 读 artifact，不在请求中重建包；HTTP pin
-不能证明这些预构建包已经被迁移成某代 Graph material。测试使用明确 injected generator、真实
-Team/Project/Distribution owner、SQL live access、Account session verifier 和 native Journal/release/runtime，
-assignment/material 另有 test-only 显式 API route，不向产品增添通用 RPC。
-本轮 raw proof 位于 `docs/verification/devbox-oc-http-20261107-*`：native Journal/SQL/loopback journey
-需 parent-run runner 验证，静态 executor/type/lint green 不能替它签收；没有默认 production graph
-policy/credential provider、managed accepted revision、部署、worker Attempt 或前端迁移的声明。
+`GET /v1/actions` 返回 `ref/module/name/title/sentence/target`，
+不返回过程正文，不创建运行。客户端把如 `project/organize` 的短句交给 Agent，
+由 Agent 经 MCP 打开所属 [Skill](../glossary.md#skill)。
+项目资源写、Task 变更、Team 草稿和消息处置仍分别走各自 owner 的明确操作。
 
-**2026-11-07 parent2 本地 native 验证增量**：上述 HTTP 待跑项已在真实 native/tmp 完成，
-`docs/verification/devbox-oc-http-20261107-parent2/receipt.json` 的 12 个 gate 全部 exit 0/success=true，
-其中 HTTP/executor suite 16 tests、相关 Graph suite 40 tests，raw logs 无 skip，source_stable=true。
-Parent 另外逐一核对全部 35 个当前 measured input 与 native/graph raw log SHA256。真实
-FileJournal、approved graph、LocalServingCoordinator/ManagedRuntime、Account session verifier、
-SQL live Authorization 与 Project owner 共同参与；实际 loopback uvicorn HTTP、同步 thread/异步返回、
-Project Type/assignment/material、两代发布/旧 request pin、撤权抑制成功、取消/join/drain 已通过。
-16 个 suite tests 包含 2 个 executor tests，不把单独 executor gate 重复计为新 journey。
-这取代此前仅 static-only 的待跑资格，不扩大为 full WP12、accepted managed revision 或生产签收。
-API/configuration 与逐项限制见
-`docs/verification/devbox-oc-http-20261107-run1/parent2-qualification.json`；parent1 失败、static5/static8
-与 parent2 原始 logs/receipt 保持不变。流/public 路由只绕过 graph pin/buffer，不绕过原有 auth/domain
-或 Host 安全检查；没有为无限流宣称新增的逐帧 Graph authority fence。
+## 4. 错误与门禁
 
-Account endpoint 先验证 credential 与 live account epoch，再由 Authorization 解析服务端选定 Tenant。`/self`
-返回实时 role/capability/project/access revision，不回显 token 静态权限。成员管理要求 `account.manage`；
-Tenant role 变更要求 owner；Project members 写入要求该 Project 的 `administer` 动作。不可见 Project 与不存在
-资源采用同一拒绝语义，Capability/Membership CAS 冲突不被前端覆盖。
+通用模块路由返回：未认证 401、无权 403、缺资源 404、
+revision conflict 409、过大请求 413、参数错误 422、
+后端不支持 501、来源不可用 503。
+专用查询、Account 和 OAuth 有自己的协议错误；不能把这张表套到全部 HTTP。
 
-Cockpit 只使用显式 `/v1/resident/*` Human HTTP 读取 Provider、Connection、Automation 与 Run：列表与详情按稳定
-ref 读取，没有创建、修改、暂停、恢复、删除或立即运行。自动化由 Agent 自己运行，OC 只保存记录；记录只来自
-Agent 经 Runtime MCP typed Tool 上报的四类 Report（provider observation、connection observation、
-automation definition、automation run），不增加通用 HTTP report 或任意树更新接口。OC 没有 Schedule 能力，
-不提供 `/v1/schedule/*`。
+浏览器跨站策略、凭据 kind、资源授权和可选 Provider readiness 都是独立门。
+managed Team 路径存在不保证当前 Graph 后端接受发布；
+失败结果不能显示成已生效或空数据。
 
-隔离的 Idea Factory 定时进程使用独立 `credential_kind=producer` 凭据调用唯一的
-`POST /internal/v1/message-commands/idea-top3`。服务端固定 producer、message type、priority、summary 与 refs；
-请求只能提交 date/count/source version/occurred_at。该路径不属于 `HUMAN_ROUTES`，也不是通用 Message POST。
+## 代码证据
 
-代码锚点：`oc_app/http_api/routes.py:1`、`oc_app/http_api/application.py:1`、
-`oc_app/http_api/message.py:1`、`oc_app/http_api/message_commands.py:1`。
+- `oc_app/http_api/routes.py:1`：闭集方法、路径与 owner operation。
+- `oc_app/http_api/routing.py:1`：通用分派和错误映射。
+- `oc_app/http_api/application.py:1`：专用控制器组合。
+- `oc_app/http_api/work.py:1`：组合查询和参数语义。
+- `oc_app/http_api/public_surface.py:1`：公开路径闭集。
+- `oc_app/capabilities/action_catalog.py:1`：动作只读数据。

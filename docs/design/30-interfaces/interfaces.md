@@ -1,43 +1,69 @@
 ---
 doc: design
-title: "入站接口总览"
+title: "入站协议与交互边界"
 status: current
-summary: "Runtime MCP、Architecture MCP、Human HTTP 与 Cockpit 分别服务 Agent、架构决策和人类界面；它们共享概念但不共享执行面。"
+summary: "Runtime MCP 与 Human HTTP 进入同一业务公开面，独立 Architecture MCP 只披露结构，客户端与动作目录不拥有业务执行权威。"
 canon: interfaces
-last_reconciled: "2026-11-10"
+last_reconciled: "2026-11-12"
 acceptance_questions:
-  - "Runtime MCP 与 Architecture MCP 分别向谁披露什么？"
-  - "Human HTTP 为什么使用显式路由而不暴露通用 Tool RPC？"
-  - "Cockpit 业务页经哪条路径读写 OC App，浏览器能直连哪些服务？"
-  - "Agent 怎样经 Runtime MCP 领取、汇报和提交 Task，人又经哪些接口查看和控制？"
-  - "认证、渐进披露与最终资源授权分别在哪一层执行？"
+  - "人和 Agent 各通过哪个协议进入业务用例？"
+  - "Runtime 与 Architecture 的工具面为何不同？"
+  - "动作按钮是否会让服务端运行 Agent？"
+  - "领取合同和普通任务编辑有何不同？"
+  - "哪些入口需要独立的凭据与公开路径门禁？"
 ---
 
-# 入站接口总览
+# 入站协议与交互边界
 
-官网、官方 Console 与私有 Cockpit 的产品级视觉合同见
-[ContextOctopus Visual System](contextoctopus-visual-system.md)。
+[Contexture](../glossary.md#contexture) 负责能力协议；
+协议是 [Application](../glossary.md#application) 的入站适配器，
+不是新的 [authority](../glossary.md#authority)。
+所有业务写入进入相应 [owner Module](../glossary.md#owner-module)，
+不能因为接入方式不同建立第二套 Task、Project 或消息。
 
-术语索引：[Application](../glossary.md#application)、[Capability](../glossary.md#capability)、
-[Contexture](../glossary.md#contexture)、[Hand](../glossary.md#hand)、
-[Module API](../glossary.md#module-api)、[Role](../glossary.md#role)、
-[principal](../glossary.md#principal)、[canon](../glossary.md#canon)。
-
-| 接口 | 调用者 | 合同 | 边界 |
+| 入口 | 接收者 | 当前合同 | 执行边界 |
 |---|---|---|---|
-| Runtime MCP | 任意已授权外部 Agent | Contexture gateway tools、Prompts、Resources | 可按 principal 调用 Runtime Capability |
-| Architecture MCP | 架构决策 Agent | discover/open + Brain prompt | 只披露、无 Binding、不可执行 |
-| Human HTTP | 网页版（`oc_session` cookie）、客户端（设备 `app_session` 凭证） | 显式 `/v1/*` JSON routes，含 `/v1/me`、`/v1/auth/*`、`/v1/server-info` | 直接映射 Module API，不提供任意 Tool RPC；是唯一面向人的 API |
-| Cockpit | 客户端与浏览器中的人 | 页面、闭集动作、Role 图谱 | 业务直接调用 `/v1`，页面组合在前端视图层 |
+| Runtime `/mcp` | Agent、执行 worker | 五个 Contexture gateway tools | 调用模块能力 |
+| Human `/v1` | Cockpit / Client | 显式路由及专用控制器 | 调用同一模块公开面 |
+| 独立 `/architecture/mcp` | 架构阅读 Agent | 三个披露 tools 与 Brain Prompt | 不执行 Runtime 业务 |
+| `GET /v1/actions` | 动作按钮和短句客户端 | owner-local Action 元数据 | 只列目录 |
+| Account / OAuth / setup | 人、安装器和 MCP 客户端 | 专用身份与安装合同 | 准入，不是任意业务代理 |
 
-Runtime MCP 与 Human HTTP 共用 `ApplicationServices` 和 principal 语义。Message 更进一步共用同一
-`MessageApplication` 及 canonical DTO，HTTP 和 MCP 只做协议翻译。Architecture MCP 使用另一套 Contexture
-Application 和准入凭据，不接触 Runtime Index。
+## 1. 相同业务，不同分辨率
 
-Agent 经 Runtime MCP 的 `work/claim` 领取 Task 并持租约执行，再通过 Work execution descriptor 选择的
-ordinary/root Role 渐进读取 Task 专属上下文，并遵循其 Publication 合同；人经 `/v1/work/lease` 与
-`/v1/work/dispatch` 查看和控制。合同见 [Task 领取与派发接口](task-automation-api.md)。
+HTTP 为人的页面提供组合查询与明确写操作；
+MCP 的 [Role](../glossary.md#role)、[Skill](../glossary.md#skill) 和 Tool
+让 Agent 逐步发现并执行所需能力。
+二者都调用 [Module API](../glossary.md#module-api)，HTTP 不转成通用 Tool RPC。
 
-代码锚点：`oc_app/hosts/service/application.py:1`、`oc_app/http_api/routes.py:1`、
-`oc_app/architecture/application.py:1`、`oc_app/http_api/session/application.py:1`、
-`frontend/workspace/src/query/views/routes.ts:1`。
+资源动作如 `project/organize` 是所属模块内的 Skill；
+短句交给用户自己的 Agent 打开，并非后端自动调用模型的命令。
+Action 的同意要求、请求凭据、资源授权和租约持有是不同检查。
+
+## 2. 执行与披露分开
+
+Runtime 返回可执行业务树；Architecture 返回独立结构树。
+Architecture 内出现 Runtime ref 只表示来源映射，
+不会授予 invoke，也不让 Brain Prompt 成为常驻任务调度器。
+完整生成树见 [双 MCP 图谱](mcp-role-map.md)，网关合同见 [MCP](mcp.md)。
+
+Work 的 `work/claim` 返回租约、执行引用和控制指令；
+编辑任务状态的 HTTP/MCP 操作不是租约 Token 的替代品。
+独立 Autopilot worker 使用同一 Work 业务权威，但在自身执行环境驱动会话。
+
+## 3. 可达不等于获权
+
+[Host](../glossary.md#host) 处理传输准入，Account 处理凭据，
+owner 用例执行当前 [principal](../glossary.md#principal) 的资源权限。
+机器公开入口有路径闭集；匿名安装发现、[Hand](../glossary.md#hand) MCP、人类 Session、
+Client Device 和 Architecture 凭据不能互换。
+源码入口、已生成合同、通过测试、现场连接和发布资产分别提供不同层次证据。
+
+## 代码证据
+
+- `oc_app/hosts/service/application.py:1`：Runtime 与 HTTP 的挂载。
+- `oc_app/http_api/application.py:1`：专用控制器与显式路由。
+- `oc_app/http_api/routes.py:1`：动作目录和模块操作。
+- `oc_app/hosts/architecture/service.py:1`：独立披露 Host。
+- `oc_app/capabilities/actions.py:1`：按钮与过程的真实合同。
+- `oc_app/capabilities/work/claim.py:1`：领取工具。

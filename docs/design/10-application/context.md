@@ -1,164 +1,72 @@
 ---
 doc: design
-title: "Task 执行发布与 Project Resource"
+title: "Task 上下文、结果发布与知识提升"
 status: current
-summary: "Work 以 Execution Role 和 Publication 收口 Task 结果；Task Context 与长期知识都使用 Project Resource 地址，Root 再提交受治理的知识提升。"
+summary: "Task Context 归 Work 并独立于 Project；执行 Role 按 DAG 成员关系选择，长期文档通过 Project 知识提升进入受治理目标。"
 canon_ref: application
-last_reconciled: "2026-11-10"
+last_reconciled: "2026-11-12"
 owns: [context-role, context-storage]
 ---
 
-# Task 执行发布与 Project Resource
+# Task 上下文、结果发布与知识提升
 
-术语索引：[Task Context](../glossary.md#task-context)、[Task DAG](../glossary.md#task-dag)、
-[Application](../glossary.md#application)、[authority](../glossary.md#authority)、
-[principal](../glossary.md#principal)、[Contexture](../glossary.md#contexture)、
-[Hand](../glossary.md#hand)、[Role](../glossary.md#role)、[Root Task](../glossary.md#root-task)、
-[Object DB](../glossary.md#object-db)、[Storage Catalog](../glossary.md#storage-catalog)。
+[Task Context](../glossary.md#task-context) 是一次执行的材料，不是项目的影子知识库。
+[Task DAG](../glossary.md#task-dag) 决定输入交接和
+[Root Task](../glossary.md#root-task) 的汇总责任；
+长期内容由 Project 的 [authority](../glossary.md#authority) 解释。
 
-Context 不是独立业务实体，也不是每次调用前拼装的全库 prompt。它是围绕 Project 和 Task 组织、可按需读取
-的 Resource。Execution Role 说明 Agent 怎样使用材料，Publication 说明结束前怎样留下可复核结果；它们不
-取代正文 owner、业务校验或审批状态机。
+## 1. 两种地址与存储范围
 
 ```text
-Task 执行链（working / archived）
-Work Task/DAG ─────Root 判定──> Work Execution Role
-                                   ├── Project Task Context
-                                   └── Publication ──> findings + acceptance
-
-Project 知识链（curated）
-Root findings + 其他证据 ──> KnowledgePromotion ──> Founder 审核
-                                                 ├── Project Resource
-                                                 └── Project Git + commit receipt
+work://task/<id>/context/<document>
+project://<slug>/context/notes/<path>
+project://<slug>/context/resources/<path>
+project://<slug>/context/<genre>/<path>
 ```
 
-## 1. 稳定地址与兼容边界
+Work Context 在共享 Content Store 内的相对路径为 `content/work/<id>/context`。
+若 `S=OC_STORAGE_ROOT`、`C=OC_LOCAL_CONTENT_ROOT`，正文位于 `C/content/work/<id>/context`；
+当前 C 默认是 `S/content`，因此默认完整路径确实为 `S/content/content/work/<id>/context`，
+不能省略其中一层 `content`。没有 Project 的 Task 同样可以持有上下文。
+Project 内容通过自己的文件工厂和文档路由读取。相似的目录操作不意味着两者共享授权范围。
 
-```text
-project://<project>/context/notes/<path>                   项目笔记
-project://<project>/context/resources/<path>               通用资源与原长期记忆
-project://<project>/context/<genre>/<path>                 Project 六文种
-work://task/<task>/context                                 一次 Task 的执行目录（ADR 0156）
-work://task/<task>/context/<document>                      一份 Task 执行文档
-```
+## 2. 有界输入与直接交接
 
-Task Context 不属于 Project：它位于空间根下的 `content/work/<task>/context`，只接受 `work://task/` 引用，
-不再读取 `memory://`、`kanban://` 或 `project://.../work/tasks/...` 旧别名。Work 保存 Task、状态、
-依赖、评论和必要 ref，不保存 Markdown 长正文。
+`TaskContextApplication.view` 按字节预算返回文档、存在性、ETag 和截断标志：
+`brief.md` 是任务合同，`inherited.md` 是直接依赖的 findings 汇编，
+`notes.md` 是可恢复状态，`findings.md` 是结果，`acceptance.md` 是验收证据。
+只有 Root 的文档集包含 `spec.md`。
 
-## 2. 执行与发布 Role 图
+`prepare` 只继承可读的直接依赖；无权读取的依赖不会贡献正文。
+`brief.md`、`inherited.md` 及其他受工作流管理的文档不能通过普通写接口覆盖；
+归档任务由 Work 的授权与状态规则控制写入。
 
-```text
-OC Application
-├── WorkRole
-│   ├── PlanningRole
-│   ├── TaskExecutionRole
-│   │   └── TaskPublication
-│   └── RootTaskExecutionRole
-│       └── RootTaskPublication
-│           ├── TaskPublication
-│           └── ProjectKnowledgePublication
-├── Team → professional Role tree
-└── ProjectRole → ProjectKnowledgeRole
-```
+## 3. 执行与发布
 
-Role 图是静态能力声明，不复制运行时 Task DAG，也不保存 Project、Task、租约或审批状态。
-Team 的 Role、Skill、Tool 仍由 Team 声明；Agent 只是承担 Role 的运行主体。
+Work 的 [Application](../glossary.md#application) 返回执行投影，
+选择 [Role](../glossary.md#role) `work/task-execution` 或 `work/root-task-execution`。
+普通执行 Role 只暴露所需的列目录、读取和追加笔记工具；
+其 Publication 声明 findings 与 acceptance 的发布过程。
+Root Publication 负责按 spec 汇总，必要时沿稳定引用读取成员结果。
+发布指令指导 Agent，完成门由 Work 检查实际 Context，不因 Agent 说“完成”而跳过证据。
 
-普通 Task 进入 `work/task-execution`；DAG 唯一汇点进入 `work/root-task-execution`。Work 只依据 Task
-下游依赖派生的 `dag.role` 选择入口，多汇点或未知图失败关闭。Agent 领取 Task 收到 execution ref 后先 open Role，
-Contexture 再渐进披露 publication ref；open 不执行 Tool，也不把自然语言指令冒充完成保证。
+租约提交与 Context 发布是不同步骤：先形成结果与验收材料，再 `submit-task`。
+租约 Token、业务状态和 Agent 自己的会话记录不能混在 Context 文本中充当权威。
 
-## 3. Task Context
+## 4. 长期沉淀
 
-### 3.1 责任边界
+Project 的六文种为 `product/design/adr/research/runbook/reference`。
+每种由 revisioned 文档政策选择 `project-resource` 或 `project-git`。
+知识提升保存来源、目标、政策快照、审核与应用收据；中央资源和 Git 不自动双写。
+Git 目标需要已确认的工作目录和匹配 application manifest 的回执。
+详见 [知识系统](../20-modules/knowledge.md)。
 
-- **Work**：Task、状态、DAG 依赖、执行租约和归档事实的唯一 authority；控制 Context 生命周期、
-  编译直接依赖交接、执行完成门。
-- **Project Resource adapter**：保存 Task Context Markdown，提供稳定 ref、授权和按需 list/read/write。
-- **Agent**：自己的会话、对话记录、终端和文件；Context 不复制完整聊天或 workspace。
-- **Cockpit**：查询和导航，不维护 Task/Context 镜像，也不把正文批量塞进 Board。
+## 代码证据
 
-每个 Task 的目录固定为：
-
-```text
-work://task/<task>/context/
-├── spec.md        # 仅 Root：整件事的边界与成功标准
-├── brief.md       # 每个 Task：节点执行契约，流程管理
-├── inherited.md   # 直接前置 Task findings 的确定性编译，流程管理
-├── notes.md       # 执行续做现场
-├── findings.md    # 给人和直接下游的结论与引用
-└── acceptance.md  # 逐项验收证据
-```
-
-Root 是 Task DAG 的唯一汇点，不是额外 WorkItem。`spec.md`、`brief.md`、`inherited.md` 由流程维护，
-Agent 不能覆写；其余文档由执行过程维护。单节点事项中，同一 Task 同时是 Root 和执行节点。
-
-### 3.2 产生、交接、完成与归档
-
-1. Planning 产生结构化 spec，并拆成只有唯一汇点的原生 Task DAG。
-2. `commit-plan` 创建 Task 与依赖，给 Root 写 spec，给每个节点写 brief；全部成功后才发布 automatic Task。
-3. Agent 领取 Task、租约确立后，Work 只读取直接依赖的 `findings.md`，确定性重算当前 Task 的
-   `inherited.md` 并随领取结果返回；不建立 mailbox、关系表或第二张图。
-4. Agent 按需读取 brief/inherited，执行中维护 notes，并经 `report-progress` 续租。
-5. Publication 写 findings 与 acceptance，Agent 再调用 `submit-task`。自动 Task 只能经有效租约完成，
-   且要求非空 findings 和独立的 `OC-ACCEPTANCE: PASS`，因此漏读指令不能绕过完成门。
-6. Task 归档后 Context 不删除并变为只读，`trust=archived` 只说明这次工作发生过，不自动成为长期知识。
-
-自动 Task 与手动 Task 用同一条领取路径：Agent 调 `next-task` 领下一条自动 Task，或调 `claim-task` 按名
-领取一条 ready Task（自动或手动）。领取结果带 Task revision、execution ref、Holder 指令和重算后的
-`inherited.md`；`release-task` 只结束租约，不改动 Task Context。
-
-## 4. Project 长期知识
-
-长期文档必须经过筛选、改写并保留来源，不是 Task 输出的自动拷贝。只有 Root 的
-`ProjectKnowledgePublication` 能从本次 affair 提出六文种候选；普通节点先把结果交给直接下游。
-
-固定文种为 `product / design / adr / research / runbook / reference`。Project 的 revisioned
-`document_policy` 为每个文种选择 `project-resource` 或 `project-git`，任一时刻只有一个写 authority。
-
-候选正文保存在 Root Context 的 `promotions/<promotion-id>.md`；Object DB 只保存状态、目标、来源、策略版本、
-CAS revision 和回执：
-
-```text
-pending ──Founder reject──> rejected
-   └─────Founder approve──> Project Resource: applied
-                        └─> Project Git: approved ──commit receipt──> applied
-```
-
-- Project Resource 目标在批准时原子写入；已存在文件必须带预期 ETag。
-- Project Git 目标只产生不可变 manifest，目标 Machine Agent 提交后回传匹配回执。
-- rejected、approved、applied 都保留来源链；审批不改变原 Task Context。
-- Root done 不等待异步审核；pending/approved 不得伪装成 applied。
-
-## 5. 渐进披露与产品视图
-
-- Work 看板只加载 Root 卡片和有界计数；选择任务后才读取 DAG，再选择节点读取 Context。
-- Project 与 Work 复用同一 Project Tree；Task 不形成另一棵目录。
-- Project Resource 页面在同一树中显示 Project、目录和页面；搜索命中仍需通过正文读取授权。
-- 原“记忆中心”能力由 Project Resource 搜索、Task Context 视图和 Knowledge Promotion 入口承接，不保留
-  Memory Tab 或第二份索引。
-- Agent 只收到 Task ref 和 Context 根 ref，先 list 元数据再 read 目标正文。
-
-## 6. 不变量
-
-1. Work 不存 Context 长正文；Project Resource 不拥有 Task 生命周期或 DAG。
-2. Task Context 不因出现在项目目录中而成为 curated 知识。
-3. Project 文档按文种单写；Project Resource 与 Project Git 不隐式双写或镜像。
-4. 稳定业务 ref 不暴露物理根；所有持久路径由 adapter/Storage Catalog 解析。
-5. Task 交接只沿直接依赖；长期沉淀必须保留来源 Task/Resource ref。
-6. archived Task Context 只读；所有写入继续执行授权、路径、大小与 CAS 检查。
-7. Agent 对 curated 文档没有绕过治理的直接写工具。
-8. Role containment 不复制 Task DAG、Team Role 或运行状态。
-9. ordinary/root 只由 Work 从 Task DAG 派生；UI 与 Agent 不重新判断。
-10. Publication 是收尾责任的渐进披露，不是自动回调或存储 owner。
-
-代码锚点：`oc_app/modules/work/application/task_context.py:1`、
-`oc_app/modules/work/application/service.py:1`、`oc_app/modules/work/policies/task_collaboration.py:1`、
-`oc_app/modules/work/adapters/task_context_storage.py:1`、
-`oc_app/modules/project/context_storage.py:1`、
-`oc_app/modules/project/application/knowledge_promotion.py:1`、
-`oc_app/modules/project/policies/knowledge_promotion.py:1`、
-`oc_app/capabilities/work/execution.py:1`、`oc_app/capabilities/work/publication.py:1`、
-`oc_app/capabilities/project/knowledge_role.py:1`、`oc_app/capabilities/project/publication.py:1`、
-`oc_app/modules/work/application/leases.py:1`。
+- `oc_app/modules/work/application/task_context.py:1`：有界视图、受管文档和直接交接。
+- `oc_app/modules/work/adapters/task_context_storage.py:1`：Work 独立内容路径。
+- `storage/api.py:1`：本地内容根和 provider 选择。
+- `oc_app/capabilities/work/execution.py:1`：执行 Role 选择。
+- `oc_app/capabilities/work/publication.py:1`：结果发布声明。
+- `oc_app/modules/project/application/knowledge_promotion.py:1`：长期提升工作流。
+- `oc_app/modules/project/domain/document_policy.py:1`：六文种和目标政策。

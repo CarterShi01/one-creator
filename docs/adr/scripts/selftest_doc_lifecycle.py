@@ -221,6 +221,35 @@ def main():
     chk("红:术语未链词表 → rc!=0", rc != 0 and "没链到词表" in out, out)
     shutil.rmtree(d)
 
+    d = _scaffold()
+    _write(os.path.join(d, "design", "glossary.md"),
+           "# 术语表\n\n### Hand\n\n执行者。\n\n### canon\n\n分区总述。\n")
+    _write(os.path.join(d, "design", "20-modules", "words.md"),
+           _chapter(d, "words", canon_ref="modules",
+                    body="Handbook navigation and canonical documents.\n"))
+    rc, out = _run(d)
+    chk("绿:Handbook/canonical 不误报 Hand/canon → rc=0", rc == 0, out)
+    _write(os.path.join(d, "design", "20-modules", "words.md"),
+           _chapter(d, "words", canon_ref="modules", body="A Hand executes work.\n"))
+    rc, out = _run(d)
+    chk("红:完整英文术语未链仍失败 → rc!=0", rc != 0 and "Hand" in out, out)
+    shutil.rmtree(d)
+
+    d = _scaffold()
+    b = os.path.basename(os.path.normpath(d))
+    _write(os.path.join(d, "anchors", "install.ps1"), "# install\n")
+    _write(os.path.join(d, "design", "20-modules", "script.md"),
+           _chapter(d, "script", canon_ref="modules",
+                    body=f"`{b}/anchors/install.ps1:1`\n"))
+    rc, out = _run(d)
+    chk("绿:数字扩展名 .ps1 活路径不截断 → rc=0", rc == 0, out)
+    _write(os.path.join(d, "design", "20-modules", "script.md"),
+           _chapter(d, "script", canon_ref="modules",
+                    body=f"`{b}/anchors/missing.ps1:1`\n"))
+    rc, out = _run(d)
+    chk("红:缺失 .ps1 路径仍失败 → rc!=0", rc != 0 and "missing.ps1" in out, out)
+    shutil.rmtree(d)
+
     # warn, error under strict: a top-level doc with no ops frontmatter
     d = _scaffold()
     _write(os.path.join(d, "legacy.md"), "# 没有 frontmatter 的老顶层文档\n正文\n")

@@ -91,3 +91,23 @@ test("every surface has a same-origin handbook chapter", () => {
   const route = canonicalizeRoute("/").snapshot;
   for (const surface of SURFACE_MANIFEST) assert.match(handbookLink(surface.id, route).href, /^\/handbook\/\d\d-[a-z-]+\.html$/, surface.id);
 });
+
+test("handbook help distinguishes observation, execution, files and direction journeys", () => {
+  const cases = [
+    ["/cockpit?today_view=direction", "03-direction.html"],
+    ["/cockpit?v=projects&obj=project%3Ademo&extension=intent", "03-direction.html"],
+    ["/cockpit?v=projects&obj=project%3Ademo&ptab=content", "11-information-and-knowledge.html"],
+    ["/cockpit?v=agent&agent_view=autopilot", "02-connect-machine.html"],
+    ["/cockpit?v=agent&agent_view=automation", "10-agent-and-automation.html"],
+    ["/cockpit?v=agent&agent_view=providers", "10-agent-and-automation.html"],
+    ["/cockpit?v=onboarding&system=integrations", "10-agent-and-automation.html"],
+    ["/cockpit?v=onboarding&system=files", "11-information-and-knowledge.html"],
+    ["/cockpit?v=work&work_view=dispatch", "09-automatic-work.html"],
+    ["/cockpit?v=work&work_view=automation&project=demo", "09-automatic-work.html"],
+    ["/cockpit?v=onboarding&connection_view=members", "14-owner-administration.html"],
+  ];
+  for (const [href, file] of cases) {
+    const surface = resolveSurface(href);
+    assert.equal(handbookLink(surface.surfaceId, surface.route).href, `/handbook/${file}`, href);
+  }
+});

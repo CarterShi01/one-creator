@@ -1,95 +1,64 @@
 ---
 doc: design
-title: "Project Tree、Intent 与 Source Reconciliation"
+title: "Project、项目意图与来源核对"
 status: current
-summary: "Project 以 parent、Type 和 Tag 表达结构、强制行为与筛选；Intent 保存项目内部规范图；Source Reconciliation 把授权的 Agent 证据转成精确可审阅的 Owner 计划。"
+summary: "Project 组织长期上下文，Project Intent 维护项目内规范图，Reconciliation 将有授权的来源证据转换为可审阅 owner 操作。"
 canon_ref: modules
-last_reconciled: "2026-11-07"
+last_reconciled: "2026-11-12"
 owns: [project, project-intent, reconciliation]
 ---
 
-# Project Tree、Intent 与 Source Reconciliation
+# Project、项目意图与来源核对
 
-术语索引：[owner Module](../glossary.md#owner-module)、[Application](../glossary.md#application)、
-[Domain](../glossary.md#domain)、[Object DB](../glossary.md#object-db)、
-[Task Context](../glossary.md#task-context)。
+Project 是业务组织容器，不是执行目录；
+[authority](../glossary.md#authority) 由模块而不是文件或外部 Agent 决定。
+[principal](../glossary.md#principal) 的当前授权决定可见项目及可写目标。
 
-## 1. Project 是唯一组合容器
+## 1. Project 的实际模型
 
-Project 是可嵌套的持续工作与内容边界。稳定 `slug` 是身份，`parent` 形成 Project Tree；移动只改变
-`parent`，不改变 Project ref。`types` 是有界、排序且无重复的 Team [Role](../glossary.md#role) name，必须完整解析；`tags` 是无行为的描述元数据，`memory`
-等词只形成视角，不创建新的 owner、目录或状态机。
+`Project` 含 slug、title、description、parent、types、tags、exposure、status、
+document_policy、owner_ref、revision 和时间字段。
+status 是 `active/paused/archived`，exposure 是 `private/public`；
+parent 不能指向自己，types 和 tags 要唯一且排序稳定。
+这些声明不绕过模块对父树、类型责任与权限的进一步校验。
 
-Project 保存 title、description、parent、types、tags、status、exposure、文档政策、owner 和 revision。所有 Project
-都具有相同的 Resource、Work 与 Intent 基础能力；Type Role 强制定义类型方法，视角筛选由内容和 Tag 决定，不保存能力开关。成员与
-授权来自 Authorization 的 Project scope 投影，不在 Project 文档中复制。Work board 由 `<slug>/_work` 在
-adapter 内派生，不是 Project 字段。
+`parent` 表达结构，Type 关联项目的行为责任，Tag 用于筛选。
+创建或移除 Type 都要解析相应 Team Type [Role](../glossary.md#role)，
+不能靠删标签式修改绕开项目操作规则。
+导航 snapshot/review/commit 是显式公开合同；managed 导航未绑定时返回不可用。
 
-Project Application 对新 parent 做存在性与环路检查，并使用 revision/CAS 防止并发覆盖。不可见父节点不会
-导致有权读取的子 Project 消失：读取投影把它显示为受限根，但不泄漏父标题或权限。
+Project 内容、文档政策和知识提升通过同一公开面访问；
+Workspace 绑定是独立的执行位置合同，不是 Project 身份。
 
-## 2. Project Resource
+## 2. Project Intent
 
-Project 下的长期内容统一使用 `project://<slug>/context/...`。`notes`、`resources` 和六文种都是普通
-Resource collection；原长期 Memory 是其中带来源、标签或约定路径的 Resource，不再拥有平行索引。
-Task Context 不属于 Project：它位于 `work://task/<task>/context`（空间根下 `content/work/<task>/context`），
-由 Work 控制生命周期；Task 可选关联一个 Project。
+`project-intent://<slug>/<node-id>` 标识项目内节点。
+节点 kind 为 `intent/constraint/assumption/decision/evidence`；
+state 为 `proposed/accepted/rejected/superseded/archived`。
+assumption 必须带 truth，intent 必须带 refinement_mode；
+链接有唯一性、自环和引用格式校验。
 
-前端把 Project 与 Resource 投影成同一棵可浏览目录；后端保持两种写语义，不创建带大量可空字段的万能
-Node 表。Project 管容器与生命周期，Resource 管正文、目录、ETag、回收和恢复。
+公开面有节点读取、图读取/验证/查询、上下文询问、dream、节点与链接变更及状态转换。
+Intent 的关系不是 [Task DAG](../glossary.md#task-dag) 依赖：
+它解释“意图与证据”，Work 解释“谁先完成、谁领取执行”。
 
-Managed navigation producer 只从当前授权的 Project/Resource 公开 API 读取有界 metadata，隐藏父节点
-投影成受限根，缺页或超过预算明确拒绝；不读取或保存正文。每个 Project 是稳定 ref 对应的导航容器，
-Resource 目录/ref/ETag 留在 `one-creator:project-navigation` extension，文档不自动变成 Role 或指令。
-独立 disclosure-only dataset 经同一个 accepted GraphOwner 的普通 `reconcile` 事务执行 exact
-preview/approval/commit；Project `parent`/revision 和 Resource 正文/ETag 仍只由原 Owner 改写。
-Host 必须显式提供 source/identity 协调 fence 和 factory；默认不 seed、不开第二个数据库、不启用导航写。
-已确认 receipt 先查再恢复，未确认操作先重读来源与 accepted base，漂移则要求重新审阅。
+## 3. Reconciliation
 
-## 3. Project Intent
+SourceSelector 明确 session、agent、all 或 upload；范围有会话数和条目预算。
+运行保存有界摘要、coverage checkpoint、plan_digest、审阅决定和 owner 操作回执，
+不建立第二份完整外部会话库。
 
-Project Intent 是 Project 内部的规范图。节点表达意图、约束、假设、决定与证据，有类型边表达支撑、冲突
-和从属。`dream` 与 `ask-context` 只生成建议，不直接写权威；写命令要求 revision 并重新执行图校验。
+计划中的每项 operation 指向目标 owner；decide/resume 按精确计划应用，
+而不是让来源文本直接修改项目或团队。
+SyncBinding 保存授权、来源和触发引用；binding 存在不等于外部触发器或 Provider 在线。
+上传、外部来源读取、受审计划和目标应用有各自门禁。
 
-目标约束不要求 Goal Module：它可以是带 `goal` Type 的 Project、Project Intent 中的 constraint，或一份
-Project Resource。选择取决于是否需要容器、结构化推理或长正文，而不是为语义名词新增领域对象。
+## 代码证据
 
-## 4. Source Reconciliation 与组合关系
-
-Reconciliation 是跨来源消费 owner，不是新的内容容器。它只从 Agent 主动上传的来源（request-scoped upload）
-读取限界证据，以 `selector + scope + Coverage` 统一冷启动、增量、全量重审和持续同步；冻结精确计划后，
-只有当前用户批准同一 digest 才调用 Project 或 Team 的公开 Application API。Owner operation
-receipt 支持同一 run 恢复，Coverage 只在批准或明确 dismiss 的终态事务中前移。
-
-已批准但停在 `applying` 的 run 可以用原 plan digest 恢复；恢复仍先用原 revision/CAS claim，
-不创建平行 saga。已保存的成功 Owner receipt 也必须匹配同一 plan digest。Owner 写后确认丢失且无法查明时，
-明确报 `owner_receipt_unknown`，不能把未知当作不存在而重复创建。Project Resource 恢复仍经原公开 Owner API 和 provenance 去重；
-这些本地 registered-SQL 场景不代替生产 Provider、进程故障或部署签收。
-
-Managed Reconciliation 可显式注入可信 target-version capture/async fence。目标 Graph ID/revision/
-definition（可选 manifest）与 source/identity digest 冻结在原 operation payload，参与 operation ID 和
-plan digest，不新增数据库或 saga；Owner 业务参数不携带这份内部 metadata。批准与恢复在实际 Owner
-调用到 Coverage 终态提交之间持续持有 fence；缺失 source 或版本漂移在写入前拒绝，必须重新审阅，
-不会自动升级旧计划。默认 static 路径与 no-action 不采纳新版本；明确 dismiss 仍是不执行 Owner 的
-Coverage 决策。生产 capture 与异步协调 fence 由部署 composition 提供，存下来的 JSON 不是权限。
-启用 accepted Team catalog、Project navigation factory 或版本 source 的 Host 必须使用 managed target
-边界；source 缺失则明确拒绝 Owner 计划与旧静态计划的执行，不偷偷退回未版本化写入。
-
-Reconciliation 使用冻结 plan、receipt 和 checkpoint 保证审阅与恢复；兼容读取器只解释迁移资产，
-不构成 Runtime 公开 Role，也不接受新流量。`/adopt` 与 `/learn` 是统一 Reconciliation 的预设，
-不编排平行 saga。
-
-```text
-Project(parent) ──contains──► child Project
-       ├────────────────────► Resource
-       ├────────────────────► Project Intent graph
-       └────────────────────► Work lens / Kanboard Task
-```
-
-上述关系只使用各功能所需的明确字段和 ref；系统不维护一个通用 Relation 领域。Architecture 可以组合这些
-事实，但没有自己的可写模型或数据库。
-
-代码锚点：`oc_app/modules/project/domain/entities.py:1`、
-`oc_app/modules/project/application/service.py:1`、`oc_app/modules/project/context_storage.py:1`、
-`oc_app/modules/project_intent/domain/graph.py:1`、`oc_app/modules/project_intent/application/service.py:1`、
-`oc_app/modules/reconciliation/domain/model.py:1`、`oc_app/modules/reconciliation/application/service.py:1`。
+- `oc_app/modules/project/domain/entities.py:1`：项目模型。
+- `oc_app/modules/project/application/service.py:1`：授权、Type 和导航用例。
+- `oc_app/modules/project/api/facade.py:1`：项目公开面。
+- `oc_app/modules/project_intent/domain/entities.py:1`：意图节点不变量。
+- `oc_app/modules/project_intent/api/facade.py:1`：图公开合同。
+- `oc_app/modules/reconciliation/domain/model.py:1`：来源、计划、覆盖和绑定。
+- `oc_app/modules/reconciliation/application/service.py:1`：审阅与应用。

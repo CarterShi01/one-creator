@@ -1,79 +1,70 @@
 ---
 doc: design
-title: "知识系统：Project Resource 与 Notebook"
+title: "项目内容、知识提升与文件视图"
 status: current
-summary: "项目记忆、长期文档与 Task Context 收敛到 Project Resource；Notebook 保留外部 Markdown/Git Authority。"
+summary: "Project 管笔记、资源及六文种路由，Work 管独立 Task Context，Space 提供回 owner 的文件视图而非另一份知识权威。"
 canon_ref: modules
-last_reconciled: "2026-10-21"
+last_reconciled: "2026-11-12"
 owns: [project-content, notebook]
 ---
 
-# 知识系统
+# 项目内容、知识提升与文件视图
 
-术语索引：[Application](../glossary.md#application)、[Adapter](../glossary.md#adapter)、
-[principal](../glossary.md#principal)、[authority](../glossary.md#authority)、
-[Task Context](../glossary.md#task-context)、[Object DB](../glossary.md#object-db)、
-[Root Task](../glossary.md#root-task)。
+内容先按业务归属分类，再由 Storage 保管。
+[Task Context](../glossary.md#task-context) 属 Work，项目内容属 Project；
+[authority](../glossary.md#authority) 不由页面名称或文件浏览器决定。
 
-## 1. Project Resource 是项目内容的唯一目录
+## 1. Project 内容
 
-Project 内容统一使用以下稳定地址：
+Project 公开 `notes`、`resources` 和 `product/design/adr/research/runbook/reference` 六文种：
 
 ```text
-project://<project>/context/notes/...                       项目笔记
-project://<project>/context/resources/...                   通用页面、附件与原长期记忆
-project://<project>/context/<genre>/...                     六文种长期文档
-work://task/<task>/context/<document>                       一次 Task 的执行材料（不属于 Project）
+project://<slug>/context/notes/<path>
+project://<slug>/context/resources/<path>
+project://<slug>/context/<genre>/<path>
 ```
 
-原 Memory 功能没有删除，只是不再拥有独立 owner 和目录。搜索、正文读取、来源、可信度、Task 记录和知识提升
-继续存在于 Project Resource/Work 用例中；迁移期 `memory://` 只作为读入兼容 ref，所有新返回和写入使用
-`project://`。
+`ProjectContextStorage` 统一做授权、readiness gate、collection 路由与文档政策检查。
+内容适配器使用共享 Content Store，隐藏内部 metadata 路径；
+resources 支持文本、二进制上传、目录、移动、回收、恢复和搜索，
+不只是一组 prompt 字符串。
 
-`ProjectContextStorage` 负责项目授权、collection 路由和文档政策；OpenViking adapter 负责正文、目录、ETag、
-回收与恢复。Work 的 `TaskContextApplication` 控制 Task Context 的生成、交接、完成门和归档只读规则。两者
-共享 Project 边界，但 Resource 不拥有 Task 生命周期或 DAG。
+当前 `content_store_from_env` 选择 local provider。
+仓中存在其他 provider 的源码不代表此组合可通过环境配置启用它，更不是当前实例的必需依赖。
+搜索返回命中不转移正文权限，按命中读取时仍进入 Project owner。
 
-## 2. 六文种与 Knowledge Promotion
+## 2. 六文种与知识提升
 
-Project 固定支持 product、design、adr、research、runbook、reference。revisioned `document_policy` 为每个
-文种选择唯一目标：
+revisioned `document_policy` 为每个文种选择 `project-resource` 或 `project-git`。
+中央目标由 Project API 读写；Git 目标返回已确认 ProjectWorkspace 中的相对地址，
+由目标执行环境编辑原生 Git，不在中心镜像正文或自动双写。
 
-- `project-resource`：中央 Project Resource，正文通过 Project Context API 读写。
-- `project-git`：已确认 ProjectWorkspace 的 `docs/<genre>`，由目标机器上的 Agent 使用原生 Git 编辑。
+Knowledge Promotion 保存任务来源、草稿、目标、政策快照、审核与应用证据。
+批准中央目标后应用资源写入；Git 目标通过不可变 manifest 和匹配 receipt 完成。
+有 proposal、approved 决策或文件变更中的任一项，均不能单独替代最终 applied 状态。
 
-业务 ref 始终保持 `project://<slug>/context/<genre>/<path>`。任一文种禁止两个目标双写；路由到 Git 时，
-中心只返回 workspace、Machine 和相对路径，不代理或镜像正文。
+## 3. Task Context 独立于项目
 
-Task 结果进入长期文档必须走 Project-owned Knowledge Promotion。Root Task 从自己的 Context 提交带来源的
-候选；具备 Project administer 动作的成员审核。`project-resource` 目标在批准时原子写入；`project-git`
-目标返回不可变 application manifest，Machine Agent 提交并回传匹配的 commit receipt 后才成为 applied。
-Object DB 只保存状态、来源、策略版本与回执，不复制长正文。
+`work://task/<id>/context/<document>` 在 Content Store 内落在 `content/work/<id>/context`。
+当前默认内容根为 `OC_STORAGE_ROOT/content`，所以默认完整正文路径为
+`OC_STORAGE_ROOT/content/content/work/<id>/context`；可用 `OC_LOCAL_CONTENT_ROOT` 指定内容根。
+无 Project 的 Task 仍有自己的执行材料；只有显式知识提升才把结果沉淀进项目文档。
+受管 brief/spec/inherited、结果 findings 和 acceptance 的规则见
+[上下文合同](../10-application/context.md)。
 
-## 3. Notebook 保持独立 Authority
+## 4. Notebook 责任在当前文件公开面中的落点
 
-Notebook 对外提供 metadata、search、read、capture、trash 和 Git sync，适配人的外部 Markdown/Git Vault。
-它在 Cockpit 中属于 Space 且只有一个入口；外部 Agent 可经公开 Notebook
-[Role](../glossary.md#role) 操作，不形成第二棵树。
+当前应用没有独立 Notebook 模块、Notebook MCP 根或外部 Vault/Git 同步 API。
+人的文件浏览、版本、恢复和导入导出由 Space 提供，
+根视图是 `projects`、`team`、`work`。
+项目卡片是 SQL 项目的可读投影，Team 文件是图节点表达；写入必须回对应 owner。
+Space 的版本记录不能等同于外部 Notebook Vault 的 Git 同步承诺。
 
-Notebook 与 Project Resource 不自动双写。需要沉淀时使用显式“复制/沉淀到 Project”动作并留下来源 ref。
-未来可以更换 adapter，让 Notebook 使用统一目录 renderer，但在完成 Vault/Git 恢复等价验证前不搬动权威。
+## 代码证据
 
-## 4. 授权、渐进披露与恢复
-
-- Project 与 Task 内容只接受当前 principal 对相应 Project 的 live 授权；Tenant 管理员没有正文旁路。
-- Agent 和 Cockpit 先列目录/索引，再按需读取正文；不得把全部 Project、Task Context 或 Notebook 预装进 prompt。
-- Project 搜索只查询已授权子树，命中后的正文读取再次通过 owner API。
-- 单文件写入、byte budget、路径穿越、隐藏目录、CAS 和 archived 只读规则在服务端执行，前端不推导权限。
-- OpenViking 备份覆盖 Project Resource 源字节、空目录、metadata 与 trash；Notebook、Project Git、SQL 和
-  Provider Home 使用各自恢复合同。恢复必须在隔离目标完成公开 readback 后才能激活。
-
-完整执行与提升合同见 [`10-application/context.md`](../10-application/context.md)。
-
-代码锚点：`oc_app/modules/project/context_storage.py:1`、
-`oc_app/modules/project/adapters/content_storage.py:1`、
-`oc_app/modules/work/adapters/task_context_storage.py:1`、
-`oc_app/modules/project/adapters/resource_search.py:1`、
-`oc_app/modules/project/application/knowledge_promotion.py:1`、
-`oc_app/modules/work/application/task_context.py:1`、`storage/providers/openviking/operations.py:1`、
-`oc_app/modules/notebook/application/service.py:1`。
+- `oc_app/modules/project/context_storage.py:1`：collection、权限与政策路由。
+- `oc_app/modules/project/adapters/content_storage.py:1`：共享 Store 适配。
+- `oc_app/modules/project/application/knowledge_promotion.py:1`：提升状态与应用。
+- `oc_app/modules/work/adapters/task_context_storage.py:1`：独立任务内容目录。
+- `oc_app/modules/space/application/service.py:1`：实际文件公开面。
+- `storage/api.py:1`：当前内容 provider 选择。

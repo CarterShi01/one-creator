@@ -1,86 +1,73 @@
 ---
 doc: design
-title: "Task 领取与派发接口"
+title: "Work 领取、租约与自动执行接口"
 status: current
-summary: "Agent 经 Runtime MCP 的 work/claim 领取并提交 Task，人经 Work 工具与 /v1/work/lease、/v1/work/dispatch 查看和控制租约。"
+summary: "Agent 经 work/claim 持租约执行，人经 Work 与 HTTP 查看并控制；独立 Autopilot 使用同一任务权威驱动自己的会话。"
 canon_ref: interfaces
-last_reconciled: "2026-11-10"
+last_reconciled: "2026-11-12"
 owns: [automation-interface]
 ---
 
-# Task 领取与派发接口
+# Work 领取、租约与自动执行接口
 
-OC 不启动 Agent。automatic Task 就绪后进入可领队列，Agent 经已连接的 Runtime MCP 主动领取；
-Work 为每个 Task 至多保留一份未结束的租约，Task 状态、租约和进展时间线都归 Work。
-决策见 [领任务与唤醒决策](../../adr/0154-agents-pull-work-under-a-lease-and-omnigent-exits.md)，Work 合同见
-[`20-modules/work.md`](../20-modules/work.md)。
-
-术语索引：[Task Lease](../glossary.md#task-lease)、[Wake Level](../glossary.md#wake-level)、
-[Role](../glossary.md#role)、[principal](../glossary.md#principal)。
+自动执行使用 Work 的原生 Task 和
+[Task Lease](../glossary.md#task-lease)，
+不通过另一套命令、任务状态或会话数据库改变业务权威。
 
 ## Agent 侧：`work/claim`
 
-| Tool | 作用 |
+| 完整 Tool ref | 含义 |
 |---|---|
-| `register-agent` | 登记 Agent 种类（`agent`）、唤醒方式（`wake`）、心跳间隔（`heartbeat_minutes`）和服务的项目（`projects`），并开始一次可达性测量 |
-| `next-task` | 领取下一个本 Agent 可执行的 automatic Task；没有时返回原因 |
-| `claim-task` | 按 `project + task_id` 领取一个就绪 Task，automatic 或 manual 均可 |
-| `report-progress` | 用一句话汇报进展，顺延租约，返回人的当前指令 |
-| `ask-human` | 向人提问或请求批准；租约进入 `waiting_human`，等待期间不按普通到期回收 |
-| `submit-task` | 结束 Task；须持有效租约，且 `findings.md` 与含 `OC-ACCEPTANCE: PASS` 的 `acceptance.md` 已发布 |
-| `release-task` | 交还 Task 并说明原因；`blocked=true` 时 Task 不再回到可领队列 |
+| `work/claim/register-agent` | 声明种类、唤醒方式、可选项目与机器能力，开始可达性探测 |
+| `work/claim/next-task` | 领取匹配的 automatic Task，或返回 none/busy/paused 等原因 |
+| `work/claim/claim-task` | 显式领取一个就绪的 manual 或 automatic Task |
+| `work/claim/report-progress` | 汇报、续期并取得控制意图 |
+| `work/claim/check-lease` | 不加时间线条目地保活并读取控制 |
+| `work/claim/ask-human` | 保存问题并进入等待人 |
+| `work/claim/submit-task` | 检查结果和验收材料后提交 |
+| `work/claim/release-task` | 主动释放，说明原因 |
 
-领取成功时只返回一次租约令牌，库里只存哈希；之后的汇报、提问、提交、交还都凭令牌进行，调用者必须是
-租约所属的 principal。领取结果携带 execution descriptor，按 DAG 身份指向 `work/task-execution` 或
-`work/root-task-execution`，并在持有后重算 `inherited.md`。Agent 再按该 Role 的 Publication 发布结果。
-
-返回给持有者的 `control.desired` 取 `continue`、`pause`、`stop`；租约处于 `waiting_human` 时返回
-`wait`。Agent 回传 `control_revision` 作为指令送达回执。提交缺证据时返回缺少的项，租约仍有效，补齐后可再交。
+Tool 通过 Runtime MCP 的 gateway invoke 调用，不是八个额外的平铺 wire tools。
+返回的租约 Token 是持有证明，不展示、共享或放进普通上下文。
+执行引用由 Work 返回，打开 `work/task-execution` 或 `work/root-task-execution`，
+发布 findings/acceptance 后再提交。
 
 ## 租约规则
 
-| 规则 | 默认 | 配置 |
-|---|---|---|
-| 每个 Task 至多一份未结束租约 | 数据库唯一约束 | — |
-| 租约时长 | 15 分钟；建议每 5 分钟汇报一次 | `OC_WORK_LEASE_TTL_SECONDS` |
-| 等人回答的最长时间 | 7 天 | `OC_WORK_LEASE_WAIT_SECONDS` |
-| 连续过期上限 | 3 次后 Task 阻塞并通知人 | `OC_WORK_LEASE_MAX_EXPIRIES` |
-| 无人领取提醒 | 30 分钟 | `OC_WORK_UNCLAIMED_ESCALATION_SECONDS` |
-| 每个 Agent 同时持有 | 1 | `OC_WORK_LEASE_PER_AGENT` |
+服务端校验当前身份、Task 权限、依赖、执行种类、材料和独占持有。
+每次进度/检查返回控制，Agent 必须遵守 continue/pause/stop 与 note；
+人设置成功只证明控制意图已保存，不证明外部会话已经响应。
+等待人要按合同保活；超时和多次到期由 sweeper 回收/升级。
+默认值与允许配置见 Work 租约政策，不由客户端自行计算。
 
-租约状态：未结束为 `active`、`waiting_human`；结束为 `succeeded`、`released`、`expired`、`revoked`。
-到期的租约在任何租约调用进入时回收，Task 回到可领队列；OC App 进程内还有一个定时清扫
-（`oc_app/hosts/service/dispatch_sweeper.py`），负责回收和无人领取提醒。它只维护 Work 与 Message 数据，不启动 Agent。
+Task 可以无 Project。注册中的非空 projects 能收窄默认领取；
+省略或空 projects 均不能当成“绝不领取任何项目”的安全白名单。
+一切实际候选仍经过当前写权限检查。
 
-## 人侧：Work 工具与 Human HTTP
+## 人侧与独立 worker
 
-| MCP Tool（`work`） | HTTP | 作用 |
-|---|---|---|
-| `task-lease` | `GET /v1/work/lease` | 读取 Task 的持有者、历次领取与进展时间线 |
-| `control-task` | `POST /v1/work/lease/control` | 对持有者 `stop`、`pause`、`resume` 或 `steer`（附说明） |
-| `answer-task-question` | `POST /v1/work/lease/answer` | 回答持有者的未决问题，租约回到 `active` |
-| `dispatch-status` | `GET /v1/work/dispatch` | 暂停范围、被持有与等待中的 Task、各 Agent 的可达性 |
-| `set-dispatch-pause` | `POST /v1/work/dispatch/pause` | 暂停或恢复派发；单项目需项目写权限，全局需 owner |
-| `ping-agent` | `POST /v1/work/agents/ping` | 发起一次可达性测量，Agent 下一次调用时作答 |
-| — | `POST /v1/work/dispatch/sweep` | owner 立即执行一次清扫 |
+人通过 `/v1/work/lease`、`/v1/work/dispatch` 查看，
+经 `/v1/work/lease/control`、`answer` 和 dispatch pause/sweep 操作对应公开面。
+这些入口不接纳 Agent 的租约 Token 代替人类认证。
 
-停止在持有者下一次调用 OC 时生效。改派 = 停止当前租约后，由另一个 Agent 用 `claim-task` 领取。
+Autopilot 是独立进程：`wake=resident` 注册 machine/capacity/version/schedules，
+以 machine/slot 轮询并运行适配的 unattended Task，会启动/停止自身环境的 Agent 会话。
+它的安装与一次性注册由 Account/Distribution 的专门合同准入；
+普通 MCP [Hand](../glossary.md#hand) 接入不等于安装 Autopilot。
+Resident 记录 Agent 上报的自动化，不能据记录推导出服务器有 cron 控制 API。
 
-## 唤醒
+## 唤醒与规划入口
 
-唤醒 Agent 使用持久 Message，producer 为 `work.dispatch`，类型包括 `work.dispatch.available`、
-`work.dispatch.unclaimed`、`work.lease.waiting`、`work.lease.blocked`、`work.lease.completed`。
-每个项目同一时间至多一条「有任务可领」的 Message，正文只有固定指令，不含 Task 内容；送达走现有通知适配器。
-唤醒级别由强到弱为 `events`、`provider`、`channel`、`session`、`heartbeat`、`human`，
-接入说明见 `/api/setup` 的 `dispatch` 段（`hands/adapters/entrypoints.py` 的 `dispatch_contract`）。
+Work 的 Message 只提醒 Agent 回 `work/claim` 领取；
+[Wake Level](../glossary.md#wake-level) 描述接入能力，不保证送达即执行。
+规划使用 `work/planning/context`、`validate-plan`、`commit-plan`，
+详见 [规划合同](../20-modules/work-planning-two-stage-disclosure.md)。
 
-## 规划入口
+## 代码证据
 
-Task 规划经 Runtime MCP 的 `work/planning` 进入：预览和提交都显式携带 `root_key + tasks`，只接受唯一
-汇点等于 `root_key` 的无环计划。提交完成全部 Task、依赖和 brief 后才整批发布 automatic Task；Root、
-成员和执行顺序始终从 Kanboard 原生依赖推导。
-
-代码锚点：`oc_app/capabilities/work/claim.py:1`、`oc_app/capabilities/work/role.py:1`、
-`oc_app/modules/work/application/leases.py:1`、`oc_app/modules/work/policies/task_lease.py:1`、
-`oc_app/http_api/routes.py:44`、`oc_app/hosts/service/dispatch_sweeper.py:1`、
-`oc_app/capabilities/work/execution.py:1`。
+- `oc_app/capabilities/work/claim.py:1`：八个领取工具。
+- `oc_app/modules/work/application/leases.py:1`：持有、控制和回收。
+- `oc_app/modules/work/policies/task_lease.py:1`：默认租约与唤醒政策。
+- `oc_app/http_api/routes.py:1`：人侧租约与派发路由。
+- `oc_app/capabilities/work/planning_role.py:1`：规划工具。
+- `autopilot/oc_autopilot/driver.py:1`：独立执行驱动。

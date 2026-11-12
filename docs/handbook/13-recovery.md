@@ -1,89 +1,64 @@
 # 诊断、恢复与安全退出
 
-先判断哪一层不成立，再在原对象上恢复。不要用重装、重建 Project、重复建 Task 或新开 Session 掩盖可恢复故障。
+目标：按错误所在边界恢复，不丢上下文、不重复副作用，也不把缺数据说成一切正常。
 
-## 四步诊断法
+## 先保留这些信息
 
-1. **身份**：右上角账号是否正确，是否仍有目标 Project 权限；
-2. **业务对象**：Project、Task、revision、控制模式是否仍是预期；
-3. **运行路线**：机器在线、Agent 可用、Workspace confirmed、默认 Agent/worker ready；
-4. **运行组件**：Work、Prefect、Omnigent、当前 Agent 或 Storage 是否可达。
+记录所选实例、当前地址、账号、对象 ID、错误文本与发生时间。任务再记录租约/尝试，
+知识计划再记录 run ref/摘要，团队操作再记录版本与回执。不要把一次性命令、验证码、会话凭据或未脱敏正文发到公开渠道。
 
-从最外层第一个不成立的事实开始处理。页面应区分 empty、unknown、unavailable 和 failure；“没有数据”不是它们的通用翻译。
+## 按问题处理
 
-## 常见恢复路径
+| 现象 | 恢复方式 |
+|---|---|
+| 页面无法确认当前会话 | 检查网络与 OC，重新连接；不要先删账号 |
+| 401、登录过期 | 重新认证，保留原工作地址；不要自动重放未知是否完成的写入 |
+| 403、没有权限 | 核对账号和资源范围，找 Owner 授权；重新登录不自动增加权限 |
+| 404、找不到对象 | 核对实例、ID、筛选与访问；不假设一定已删除 |
+| 409、修订/摘要冲突 | 保留草稿，重读当前版本后重新决策 |
+| 429、服务端故障或超时 | 降低重试频率，先读回对象/回执，确认是否已经写入 |
+| 下载 2xx，但 JSON/签名/runtime 收到 HTML | 当前 Private preview 准入页可返回 200；核对授权、内容类型与真实正文，不能把 HTML 当清单、签名或归档 |
+| `/install.sh` 可读，安装仍要求授权 | 脚本公开不等于匿名可安装；取得内测准入及可验证产物后再继续，不绕过门禁 |
+| partial / unavailable / unknown / stale | 查具体来源与观测时间；缺信号不解释为健康或空 |
+| 客户端合同不兼容 | 核对客户端与服务端版本，按受信任交付来源更新，不能绕过检查 |
+| “请在客户端中使用此功能” | 换受支持端，保留对象地址；不是账号权限自动修复 |
 
-### 无法登录或会话失效
+「系统 → 健康」区分来源状态与存储健康；「基础设施」读取受授权资源。
+能打开健康页不代表 Agent 可领取任务；能读架构图也不代表外部工具在线。
+任务执行问题按[自动执行恢复](09-automatic-work.md)，文件冲突按[资料恢复](11-information-and-knowledge.md)。
 
-保留当前 URL，重新登录。深链应恢复原页面。若账号被停用或全部会话被撤销，联系 Owner；不要清除浏览器数据来绕过服务端裁决。
+## 停止、退出、断开、卸载
 
-### 机器离线或 Agent 不可用
+- **停止任务：**在任务租约控制确认停止，再核对租约与执行侧。仅关闭客户端不会停止 Agent。
+- **退出登录：**清理当前登录访问，不删除项目或任务，也不等于停止本机 OC。
+- **断开：**取消当前客户端连接；远程 OC 和执行机器仍可能运行。
+- **停止本机 OC：**仅在连接设置对本机服务执行；先考虑正在进行的工作。
+- **准备卸载：**阅读连接设置中的保留/删除说明，完成必要导出和确认。不要把“卸载应用”当作已验证删除所有远程数据。
 
-打开“系统 → 接入与权限 → 机器与 Agent”，选择目标机器的“诊断”。根据 binary missing、needs auth、version too low 或连接失败分别处理。Agent 厂商登录只在目标机器完成。
+空间 ZIP 的可读导出不是全实例备份：工作记录不支持从 ZIP 导入，外部 Agent 会话和 Provider 原始状态也不由它恢复。
+涉及全实例恢复，使用管理员的实际备份合同，不用本手册推测命令。
 
-### MCP 已连接但没有收到提醒
+## 原生实例备份与恢复
 
-先核对目标是否支持 `notified`。Grok 等 `connected` 目标不会被 OC 主动联系；千问办公即使配置企业 Hook，也要等下一次 Session 或用户提示。目标支持通知时，再检查是否完成单独的供应商授权、通知 route 是否属于当前 principal，以及测试 Message 是否达到最低优先级。不要重新授权 MCP 来掩盖通知侧故障，原 Message 仍可通过 MCP 或“今天”读取。
+原生实例 ZIP 与「系统 → 文件」的空间导出不是同一种包。原生包收集选中的 `config / data / state`，
+包含实例身份和机器 secret；**未加密，默认备份位置仍在同一磁盘**。限制文件访问并另存受保护的异盘副本，
+不要把包当成可公开发送的诊断附件。
 
-### 收到提醒但无法恢复 Session
+SQLite 使用在线 backup，但数据库与普通文件不是全局同一时刻快照；备份成功不能证明跨存储原子一致。
+恢复时：
 
-`notified` 不包含 Session 控制。WorkBuddy、Grok Bot 和百度搭子收到提醒后应回到 OC MCP 读取 Message，而不是出现在“机器与 Agent”的受管 Session 列表。只有明确启用 `managed` 的 Claude Code、Codex、Pi 或 Copilot 才检查 Host、受控启动入口和 Session ref。
+1. 先停止实例，保留必要的任务/执行回执，确认要恢复的包属于正确实例。
+2. 另行备份所需 runtime；原生数据 ZIP 不等于可直接重装运行时的完整镜像。
+3. 使用原生恢复流程校验包及摘要，不能跳过校验或直接覆盖数据目录。
+4. 保留恢复前的 `pre-restore` 副本，恢复后重新启动并核对身份、项目、Task 和关键正文，再决定是否保留新状态。
 
-### Project 找不到 Workspace
+原生包不覆盖任意 Workspace/Git、外部 Agent Home/会话、Autopilot 状态、客户端 safeStorage
+或官方身份服务。需要恢复它们时，必须另有对应所有者的备份与恢复办法。
+Task Context 独立归 Work，查看任务依赖图和协作材料核对结果，不按项目目录猜测或手改其正文位置。
 
-在真实仓库根目录重新启动 OC Agent，让 Client 报告当前 Project 和绑定 receipt，并刷新 Workspace 观察。绑定已撤销时由 Agent 重新走显式绑定；固定路由不会在 Cockpit 中靠手填绝对路径恢复。
-
-### Session 暂不可达
-
-在运行中心用原 Session ref 重试。Provider 不可达不代表 Session 已删除；不要立即创建替代 Session。若确认已经 terminal，有 Task 时从原 Task 创建新现场；直接 Project 现场则回到原 Project 重新开始。
-
-### Resident 转工作预览丢失
-
-回到原 Resident Conversation，选择“转为 Project 工作”，重新选择目标 Project。Conversation 是讨论来源；短期浏览器 handoff 只帮助恢复字段，不是唯一 authority。重新进入预览不得创建第二个 Conversation、占位 Task 或重复业务写入。
-
-### 自动 Task 卡住
-
-打开 Attempt，先读 outcome reason：
-
-- waiting human：回答或人工接管；
-- Provider/网络失败：恢复依赖后选择重新执行；
-- acceptance failed：修正 Task/材料或显式接管，不直接标 done；
-- policy changed：重新确认 Workspace/Agent 后创建新 Attempt。
-
-旧 Attempt 和 Session 保留证据，不覆写。
-
-### 写入冲突
-
-CAS/revision 冲突表示对象已被其他会话修改。回读最新状态，重新展示差异并让用户决定；不要自动覆盖或无限重试。
-
-### 页面来源不可达
-
-一个路由失败不应阻塞应用壳和其他路由。使用页面“重试/重新读取”；健康页刷新只读已有 receipt，不会悄悄运行 doctor。需要主动诊断时进入连接诊断或由运维运行明确的检查。
-
-## 安全退出与撤销
-
-| 情况 | 动作 | 不会删除什么 |
-| --- | --- | --- |
-| 退出当前浏览器 | 顶栏退出 | Project、Task、Session 历史 |
-| 离开一台机器 | 在那台机器上运行 `oc leave` 预览，再用 `oc leave --yes` 确认 | 远端仓库和 OC 业务对象 |
-| 撤销 Agent MCP | 对应 OAuth/程序访问台账撤销 | 账号、Project 和业务成果 |
-| 撤销 Agent 通知 | 撤销供应商授权或通知 route | Agent 的 MCP 连接和 OC Message |
-| 停用成员 | Owner 停用并撤销会话 | 业务审计和已有成果 |
-| 结束 Session | 运行中心结束现场 | Task Context 和 Provider 历史引用 |
-
-## 报告问题时带什么
-
-提供：发生时间、账号 ID（不含凭据）、Project、Task/Session/Attempt ref、页面 URL、可见错误和你期望的结果。不要发送 Cookie、Authorization、密码、邀请码、token、完整 transcript 或未经脱敏的 Provider 原文。
-
-## 完成标准
-
-- 恢复沿用原 Project/Task/Session identity，不制造重复对象。
-- 失败原因与下一步属于同一个页面上下文。
-- 敏感凭据不进入日志、截图、Git 或聊天。
-- 恢复后通过刷新再次验证最终事实。
+**完成标准：**错误来源已恢复，原对象可重读；副作用是否发生、执行是否停止、数据是否保留分别确认。
 
 ## 下一步
 
-- **推荐**：恢复成功后返回触发故障的原 Project、Task、Session 或 Attempt，并从原位置继续；不要从首页另建替代对象。
-- 身份仍不成立：回到[账号与登录恢复](01-account.md)。机器/Agent 仍不成立：回到[机器接入](02-connect-machine.md)。
-- 恢复后已经没有待处理事项：回到[“今天”](06-daily-loop.md)。
+- [可用性与入口速查](15-reference.md)。
+- [Owner 管理](14-owner-administration.md)。

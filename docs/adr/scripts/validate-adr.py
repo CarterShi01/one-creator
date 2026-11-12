@@ -357,7 +357,7 @@ def main():
             _ANCHOR_RE = re.compile(
                 r"(?:^|[\s(（`|,、:=])"
                 r"((?:" + "|".join(re.escape(d) for d in _TOPDIRS) + r")"
-                r"/[A-Za-z0-9_./-]+\.[a-z]{2,5})")
+                r"/[A-Za-z0-9_./-]+\.[a-z][a-z0-9]{1,9})(?![A-Za-z0-9])")
             _SKIP_LINE = re.compile(r"曾名|不存在|原 `|原名|→|~~|NNNN")
             _dead = []
             for ln in dtext.splitlines():
@@ -508,7 +508,9 @@ def main():
             txt2 = open(f2, encoding="utf-8").read()
             body2 = txt2[txt2.index("---", 3) + 3:] if txt2.startswith("---") else txt2
             missing = [t for t, anchor in _terms.items()
-                       if t in body2 and f"glossary.md#{anchor}" not in body2]
+                       if re.search(r"(?<![A-Za-z0-9_])" + re.escape(t) +
+                                    r"(?![A-Za-z0-9_])", body2)
+                       and f"glossary.md#{anchor}" not in body2]
             if missing:
                 _gate.append(f"{f2}: 用了 {len(missing)} 个术语但没链到词表:"
                                 f"{' · '.join(sorted(missing)[:6])}"
