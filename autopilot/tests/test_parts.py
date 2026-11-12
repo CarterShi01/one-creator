@@ -92,7 +92,7 @@ class ConfigTest(Temp):
         self.assertEqual(metadata["project"]["dynamic"], ["version"])
         self.assertEqual(metadata["tool"]["setuptools"]["dynamic"]["version"],
                          {"attr": "oc_autopilot.__version__"})
-        self.assertEqual(oc_autopilot.__version__, "0.1.3")
+        self.assertEqual(oc_autopilot.__version__, "0.1.4")
 
     def test_round_trip_private_files_and_validation(self):
         folder = self.root / "repo"
