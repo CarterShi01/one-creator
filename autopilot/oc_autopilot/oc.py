@@ -59,6 +59,11 @@ class McpSession:
             if error.status == 404 and self._session:
                 # The server forgot this MCP session; start a new one.
                 self._ready, self._session = False, None
+                # Contexture references belong to both the graph and the MCP
+                # session that discovered them.  A server restart commonly
+                # accompanies an OC upgrade, so retaining these references
+                # here would make every later poll invoke the retired graph.
+                self._tool_refs.clear()
                 raise _Restart() from None
             if error.status in {401, 403}:
                 raise OCError("OC 拒绝了自动驾驶的凭据，请重新运行 oc-autopilot connect") from None
@@ -163,30 +168,39 @@ class McpSession:
     def invoke(self, ref: str, arguments: dict) -> dict:
         """Call one Contexture Tool by ref and return its structured result."""
 
-        opaque, read_only = self._resolve_tool(ref)
-        door = "contexture_invoke_read_only" if read_only else "contexture_invoke"
-        result = self.call_tool(door, {"ref": opaque, "arguments": arguments})
-        value = result.get("structuredContent")
-        if value is None:
-            text = next((row.get("text") for row in result.get("content") or ()
-                         if isinstance(row, dict) and row.get("type") == "text"), None)
-            try:
-                value = json.loads(text) if text else None
-            except json.JSONDecodeError:
-                value = {"error": text}
-        if result.get("isError"):
-            detail = ""
-            if isinstance(value, dict):
-                detail = str(value.get("error") or value.get("message") or value.get("detail") or "")
-            elif text_value := _text_of(result):
-                detail = text_value
-            raise OCError(detail[:300] or f"{ref} 失败")
-        if isinstance(value, dict) and "result" in value and len(value) == 1 \
-                and isinstance(value["result"], dict):
-            value = value["result"]
-        if not isinstance(value, dict):
-            raise OCError(f"{ref} 返回了无法识别的结果")
-        return value
+        for attempt in range(2):
+            opaque, read_only = self._resolve_tool(ref)
+            door = "contexture_invoke_read_only" if read_only else "contexture_invoke"
+            result = self.call_tool(door, {"ref": opaque, "arguments": arguments})
+            value = result.get("structuredContent")
+            if value is None:
+                text = next((row.get("text") for row in result.get("content") or ()
+                             if isinstance(row, dict) and row.get("type") == "text"), None)
+                try:
+                    value = json.loads(text) if text else None
+                except json.JSONDecodeError:
+                    value = {"error": text}
+            if result.get("isError"):
+                detail = ""
+                if isinstance(value, dict):
+                    detail = str(value.get("error") or value.get("message")
+                                 or value.get("detail") or "")
+                elif text_value := _text_of(result):
+                    detail = text_value
+                # A managed graph can migrate while this long-running process
+                # is alive.  Re-discover exactly once instead of turning one
+                # retired opaque reference into a permanent polling failure.
+                if attempt == 0 and "stale_reference" in detail:
+                    self._tool_refs.pop(ref, None)
+                    continue
+                raise OCError(detail[:300] or f"{ref} 失败")
+            if isinstance(value, dict) and "result" in value and len(value) == 1 \
+                    and isinstance(value["result"], dict):
+                value = value["result"]
+            if not isinstance(value, dict):
+                raise OCError(f"{ref} 返回了无法识别的结果")
+            return value
+        raise OCError(f"{ref} 能力引用已过期，请重试")
 
 
 class _Restart(Exception):

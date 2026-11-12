@@ -6,5 +6,5 @@ Agent sessions through the Omnigent server and Host it carries, bound to
 127.0.0.1. It imports nothing from OC.
 """
 
-__version__ = "0.1.2"
+__version__ = "0.1.3"
 PRODUCT = "OC Autopilot"

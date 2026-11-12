@@ -92,7 +92,7 @@ class ConfigTest(Temp):
         self.assertEqual(metadata["project"]["dynamic"], ["version"])
         self.assertEqual(metadata["tool"]["setuptools"]["dynamic"]["version"],
                          {"attr": "oc_autopilot.__version__"})
-        self.assertEqual(oc_autopilot.__version__, "0.1.2")
+        self.assertEqual(oc_autopilot.__version__, "0.1.3")
 
     def test_round_trip_private_files_and_validation(self):
         folder = self.root / "repo"
@@ -390,6 +390,38 @@ class ContextureResolutionTest(unittest.TestCase):
         before = len([row for row in calls if row[0] == "contexture_discover"])
         session.invoke("work/dispatch-status", {})
         self.assertEqual(len([row for row in calls if row[0] == "contexture_discover"]), before)
+
+    def test_rediscovers_once_when_an_oc_upgrade_retires_the_cached_ref(self):
+        session = McpSession("https://oc.example.test", "token")
+        calls = []
+        generations = iter(("old", "new"))
+        active = {"generation": "old"}
+
+        def call(name, arguments):
+            calls.append((name, arguments))
+            if name == "contexture_discover":
+                active["generation"] = next(generations)
+                return {"structuredContent": {"roles": [
+                    {"name": "work", "ref": f"ctx-role-{active['generation']}"},
+                ]}}
+            if name == "contexture_open":
+                return {"structuredContent": {"tools": [{
+                    "name": "dispatch-status",
+                    "ref": f"ctx-tool-{active['generation']}",
+                    "read_only": True,
+                }]}}
+            if name == "contexture_invoke_read_only" and arguments["ref"] == "ctx-tool-old":
+                return {"isError": True, "structuredContent": {
+                    "error": "stale_reference: Managed request refused",
+                }}
+            if name == "contexture_invoke_read_only" and arguments["ref"] == "ctx-tool-new":
+                return {"structuredContent": {"ok": True}}
+            raise AssertionError((name, arguments))
+
+        session.call_tool = call  # type: ignore[method-assign]
+        self.assertEqual(session.invoke("work/dispatch-status", {}), {"ok": True})
+        self.assertEqual(len([row for row in calls if row[0] == "contexture_discover"]), 2)
+        self.assertEqual(session._tool_refs["work/dispatch-status"][0], "ctx-tool-new")
 
 
 if __name__ == "__main__":
