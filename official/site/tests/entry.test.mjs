@@ -157,6 +157,9 @@ test("the temporary preview gate protects browser routes without blocking native
   ]);
   assert.match(page, /Private preview · OC/);
   assert.match(page, /内测码/);
+  assert.match(page, /Access stays on this browser for 30 days\./);
+  assert.match(page, /本浏览器将在 30 天内保持访问权限。/);
+  assert.doesNotMatch(page, /seven days|七天/);
   assert.match(page, /name="robots" content="noindex,nofollow,noarchive"/);
   assert.doesNotMatch(page + script, /OC-PREVIEW-[A-Z0-9-]{12,}|ACCESS_CODE_SHA256|SESSION_SECRET/);
   assert.match(script, /fetch\("\/api\/preview\/access"/);
