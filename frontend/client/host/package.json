@@ -1,6 +1,7 @@
 {
   "name": "@one-creator/desktop",
   "productName": "OC",
+  "ocAppId": "org.onecreator.oc",
   "ocOfficialHome": "https://oc.enjoyapier.cloud",
   "ocUpdateOrigin": "https://oc.enjoyapier.cloud",
   "ocReleaseChannel": "dev-preview",

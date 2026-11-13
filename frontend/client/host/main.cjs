@@ -686,7 +686,7 @@ else {
     updaterService.schedule();
     globalKey = createGlobalShortcut({ globalShortcut, resume: resumeWindow, log });
     globalKey.register(desktopSettings.state.shortcut);
-    if (process.platform === "win32") app.setAppUserModelId(packageMetadata.build.appId);
+    if (process.platform === "win32") app.setAppUserModelId(packageMetadata.ocAppId);
     messageNotifications = createDesktopNotifications({
       Notification, getScope: notificationScope,
       enabled: () => desktopSettings.state.notifications,

@@ -25,11 +25,17 @@ function preserveEnvironment(names, action) {
 }
 
 test("the effective installer configuration registers the OC scheme on both platforms", () => {
+  const packageMetadata = require("../package.json");
   const config = require("../electron-builder.config.cjs");
   assert.deepEqual(config.protocols, [{ name: "Open OC", schemes: ["contextoctopus"] }]);
-  assert.equal(Object.hasOwn(require("../package.json"), "protocols"), false);
+  assert.equal(Object.hasOwn(packageMetadata, "protocols"), false);
+  assert.equal(packageMetadata.ocAppId, config.appId,
+    "the packaged runtime must retain the same Windows app identity as the installer");
   const main = fs.readFileSync(path.join(__dirname, "..", "main.cjs"), "utf8");
   assert.doesNotMatch(main, /setAsDefaultProtocolClient/);
+  assert.match(main, /setAppUserModelId\(packageMetadata\.ocAppId\)/);
+  assert.doesNotMatch(main, /packageMetadata\.build/,
+    "electron-builder removes build metadata from the packaged package.json");
   const nsis = fs.readFileSync(path.join(__dirname, "..", "installer", "lifecycle.nsh"), "utf8");
   assert.match(nsis, /!macro customInstall/);
   assert.match(nsis, /WriteRegStr SHCTX.*URL Protocol/);
