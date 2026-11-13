@@ -7,6 +7,8 @@ from dataclasses import dataclass
 from datetime import datetime
 import math
 import re
+from oc_app.platform.change_emission import emit_change
+from oc_app.platform.resource_changes import ChangePublisher
 
 from ..domain import (
     CONNECTION_STATES, PROVIDER_STATES, RUN_STATES, parse_ref,
@@ -116,11 +118,13 @@ class ResidentApplication:
     reports: object | None
     reporter: Callable[[], str]
     result_ref_authorize: Callable[[str], None] | None
+    changes: ChangePublisher | None
 
     def __init__(self, registrations: Iterable[ResidentProviderRegistration],
                  *, clock: Callable[[], str], reports=None,
                  reporter: Callable[[], str] | None = None,
-                 result_ref_authorize: Callable[[str], None] | None = None) -> None:
+                 result_ref_authorize: Callable[[str], None] | None = None,
+                 changes: ChangePublisher | None = None) -> None:
         values = tuple(registrations)
         refs = [item.descriptor.provider_ref for item in values]
         if len(refs) != len(set(refs)):
@@ -130,6 +134,7 @@ class ResidentApplication:
         self.reports = reports
         self.reporter = reporter or (lambda: "")
         self.result_ref_authorize = result_ref_authorize
+        self.changes = changes
 
     def _report_repository(self):
         if self.reports is None:
@@ -158,6 +163,12 @@ class ResidentApplication:
             created_at=self.clock(),
         )
         report = result["report"]
+        if result["created"]:
+            resource = "automation" if kind == "definition" else kind
+            emit_change(self.changes, "resident", target_ref, scope={
+                "read_path": f"/v1/resident/{'automation-run' if resource == 'run' else resource}",
+                "query": {f"{resource}_ref": target_ref},
+            })
         return {
             "ok": True, "created": result["created"],
             "receipt": {

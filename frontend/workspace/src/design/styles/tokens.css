@@ -27,11 +27,11 @@
   --oc-color-focus: #006edb;
   --oc-color-on-trace: #ffffff;
   --oc-color-trace-strong: #066672;
-  --oc-font-display: "Red Hat Display", "PingFang SC", "Microsoft YaHei UI", "Noto Sans CJK SC", system-ui, sans-serif;
-  --oc-font-body: "Red Hat Text", "PingFang SC", "Microsoft YaHei UI", "Noto Sans CJK SC", system-ui, sans-serif;
+  --oc-font-display: "Red Hat Display Variable", "PingFang SC", "Microsoft YaHei UI", "Noto Sans CJK SC", system-ui, sans-serif;
+  --oc-font-body: "Red Hat Text Variable", "PingFang SC", "Microsoft YaHei UI", "Noto Sans CJK SC", system-ui, sans-serif;
   /* Labels, counts and metadata read in the body face; only code is monospaced. */
   --oc-font-data: var(--oc-font-body);
-  --oc-font-code: "Red Hat Mono", "IBM Plex Mono", "SFMono-Regular", "Cascadia Code", Consolas, monospace;
+  --oc-font-code: "Red Hat Mono Variable", "IBM Plex Mono", "SFMono-Regular", "Cascadia Code", Consolas, monospace;
   --oc-font-size-utility: 0.6875rem;
   --oc-font-size-body: 0.875rem;
   --oc-font-size-title: 1.25rem;

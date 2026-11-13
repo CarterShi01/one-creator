@@ -1,8 +1,11 @@
-import { useMutation, useQuery } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
+import { useOperationMutation as useMutation } from "@/query/operation-mutation";
+import { messageDispositionMutation } from "@/query/message.mutations";
 import type { MessagePriority, MessageView } from "@oc/contract/message";
-import { invalidateAfterReceipt, messageApi, messageQueries, queryKeys } from "@/query";
-import { NotificationSetup } from "@/surfaces/today/notification-setup";
-import { messageTaskLink } from "@/surfaces/today/message-task";
+import { messageQueries } from "@/query";
+import { messageTaskLink } from "@/query/message-navigation";
+import { MobileNotifications } from "./MobileNotifications";
+import { mobileTaskHref, navigateMobileHref } from "./mobile-router";
 import { relativeTime } from "./mobile-time";
 
 function actionable(view: MessageView): boolean { return view.message.kind === "action_required"; }
@@ -14,17 +17,9 @@ type Operation = "read" | "snooze" | "acknowledge";
 
 export function MobileMessagesSurface() {
   const inbox = useQuery(messageQueries.list("open"));
-  const mutation = useMutation({
-    mutationFn: ({ view, operation }: { readonly view: MessageView; readonly operation: Operation }) => {
-      const revision = view.disposition?.revision ?? 0;
-      if (operation === "read") return messageApi.read(view.message.message_id, revision);
-      if (operation === "acknowledge") return messageApi.acknowledge(view.message.message_id, revision);
-      return messageApi.snooze(view.message.message_id, revision, new Date(Date.now() + 2 * 60 * 60 * 1000).toISOString());
-    },
-    onSuccess: () => invalidateAfterReceipt([queryKeys.message.all]),
-  });
+  const mutation = useMutation(messageDispositionMutation());
   if (inbox.isPending) return <section className="oc-mobile-next__state" aria-busy="true"><h1>正在读取消息…</h1></section>;
-  if (inbox.isError) return <section className="oc-mobile-next__state" role="alert"><h1>消息暂时读取不到</h1><p>检查网络后重试。</p><button type="button" onClick={() => void inbox.refetch()}>重新读取</button></section>;
+  if ((inbox.isError && inbox.data === undefined)) return <section className="oc-mobile-next__state" role="alert"><h1>消息暂时读取不到</h1><p>检查网络后重试。</p><button type="button" onClick={() => void inbox.refetch()}>重新读取</button></section>;
   const messages = inbox.data.messages.filter(actionable)
     .sort((left, right) => priorityRank[left.message.priority] - priorityRank[right.message.priority]);
   return <section className="oc-mobile-next__surface" aria-label="消息">
@@ -34,7 +29,7 @@ export function MobileMessagesSurface() {
       <strong>现在没有需要你处理的事</strong><p>有阻塞、重要事项或需要你判断的问题时，会出现在这里。</p>
     </div> : <div className="oc-mobile-next__list">{messages.map((view) => {
       const { message } = view;
-      const taskLink = messageTaskLink(message);
+      const taskLink = messageTaskLink(message, mobileTaskHref);
       const canAcknowledge = message.completion_policy === "acknowledge";
       const unread = view.effective_disposition === "unread";
       const act = (operation: Operation) => mutation.mutate({ view, operation });
@@ -43,7 +38,10 @@ export function MobileMessagesSurface() {
         <h2>{message.summary}</h2>
         {message.instruction ? <p>{message.instruction}</p> : null}
         <footer>
-          {taskLink ? <a className="oc-mobile-next__primary" href={taskLink.href}>{taskLink.label === "查看 Task" ? "查看任务" : taskLink.label}</a>
+          {taskLink ? <a className="oc-mobile-next__primary" href={taskLink.href} onClick={(event) => {
+            if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+            event.preventDefault(); navigateMobileHref(taskLink.href);
+          }}>{taskLink.label === "查看 Task" ? "查看任务" : taskLink.label}</a>
             : canAcknowledge ? <button type="button" className="oc-mobile-next__primary" disabled={mutation.isPending} onClick={() => act("acknowledge")}>确认完成</button>
             : unread ? <button type="button" className="oc-mobile-next__primary" disabled={mutation.isPending} onClick={() => act("read")}>标记已读</button> : null}
           {taskLink && canAcknowledge ? <button type="button" disabled={mutation.isPending} onClick={() => act("acknowledge")}>确认完成</button> : null}
@@ -53,6 +51,6 @@ export function MobileMessagesSurface() {
       </article>;
     })}</div>}
     {mutation.isError ? <p className="oc-mobile-next__warning" role="alert">消息状态没有更新，请重试。</p> : null}
-    <NotificationSetup targetPath="/m" />
+    <MobileNotifications />
   </section>;
 }

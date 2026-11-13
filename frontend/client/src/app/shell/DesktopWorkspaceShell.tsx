@@ -4,7 +4,11 @@ import { DESKTOP_PROJECT_DIRECTORY_NODE, selectContextNavCollapsed, usePreferenc
 import { ApplicationNavigation } from "@/app/navigation/ApplicationNavigation";
 import { activeNavigationPath, type DomainId } from "@/app/navigation/navigation.model";
 import { AccountMenu } from "@/app/chrome/AccountMenu";
-import { WorkspaceCommandPalette } from "../chrome/WorkspaceCommandPalette";
+import { QueryCacheStatus } from "@/app/chrome/QueryCacheStatus";
+import { openDesktopSettings } from "@/app/chrome/DesktopSettings";
+import { openDiagnostics } from "@/app/chrome/DiagnosticsPanel";
+import { executeCommand } from "@/app/commands";
+import { useCommandPaletteOpen } from "@/app/workspace/commands";
 import { handbookLink } from "@/app/handbook";
 import { SurfaceWorkspace } from "@/app/workspace/SurfaceWorkspace";
 import { WorkspaceLink, navigateWorkspace } from "@/app/workspace/workspace-route";
@@ -19,7 +23,8 @@ export function DesktopWorkspaceShell({ principal, onLogout, controller }: Works
   const { surface, active, branches, enabledComponents, online } = controller;
   const collapsed = usePreferences(selectContextNavCollapsed);
   const setCollapsed = usePreferences((state) => state.setContextNavCollapsed);
-  const [paletteOpen, setPaletteOpen] = useState(false);
+  const paletteOpen = useCommandPaletteOpen();
+  const diagnostics = getPlatformBridge().diagnostics;
   const [expandedDomain, setExpandedDomain] = useState<DomainId | undefined>(active);
   const expandedNodes = useWorkspaceUi((state) => state.expandedNodeIds);
   const setNodeExpanded = useWorkspaceUi((state) => state.setNodeExpanded);
@@ -34,15 +39,6 @@ export function DesktopWorkspaceShell({ principal, onLogout, controller }: Works
   // Only the native client has its own connection screen; elsewhere these controls would be inert.
   const connectionSettings = getPlatformBridge().capabilities.connectionSettings;
   useEffect(() => { setExpandedDomain(active); }, [active, surface.surfaceId]);
-  useEffect(() => {
-    const keydown = (event: KeyboardEvent) => {
-      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k" && !event.altKey && !event.isComposing) {
-        event.preventDefault(); setPaletteOpen((open) => !open);
-      }
-    };
-    window.addEventListener("keydown", keydown);
-    return () => window.removeEventListener("keydown", keydown);
-  }, []);
   const email = principal.principal?.identity?.email ?? "";
   const accountName = principal.principal?.identity?.display_name || email || (principal.bypass ? "本地预览" : "本机账户");
   return <div className="oc-desktop-workspace" data-workspace-shell="desktop" data-platform={nativeHost(window)?.platform} data-sidebar-collapsed={collapsed} data-active-navigation-visible={activeNavigationVisible}>
@@ -69,20 +65,23 @@ export function DesktopWorkspaceShell({ principal, onLogout, controller }: Works
         <nav aria-label="工作面路径" className="oc-desktop-workspace__breadcrumb">
           {path.map((node, index) => <span key={node.id}>{index ? <i aria-hidden="true">/</i> : null}{index === path.length - 1 ? <strong aria-current="page">{node.label}</strong> : <WorkspaceLink href={node.href}>{node.label}</WorkspaceLink>}</span>)}
         </nav>
-        <button type="button" className="oc-desktop-workspace__jump" data-desktop-command-trigger aria-haspopup="dialog" aria-expanded={paletteOpen} onClick={() => setPaletteOpen(true)}>
+        <button type="button" className="oc-desktop-workspace__jump" data-desktop-command-trigger aria-haspopup="dialog" aria-expanded={paletteOpen} onClick={() => { void executeCommand("app.palette", "button"); }}>
           前往<kbd>{/Mac|iPhone|iPad/.test(navigator.platform) ? "⌘ K" : "Ctrl K"}</kbd>
         </button>
+        {getPlatformBridge().capabilities.windows ? <button type="button" onClick={() => { void executeCommand("app.new-window", "button"); }} aria-label="在新窗口打开">新窗口</button> : null}
         {/* Once the person is in, their account lives at the top right. */}
         <div className="oc-desktop-workspace__account" data-desktop-account>
           <AccountMenu email={email} displayName={accountName} onManage={() => { void getPlatformBridge().openAccount(); }}
+            onDiagnostics={diagnostics ? openDiagnostics : undefined}
+            onDesktopSettings={getPlatformBridge().desktop ? openDesktopSettings : undefined}
             managementLabel="账户与设置" handbookHref={handbook.href} onLogout={onLogout} />
         </div>
       </header>
-      {!online ? <div className="oc-desktop-workspace__offline" role="status">当前离线；读取与写入不会被显示为成功。{connectionSettings ? <button type="button" onClick={() => { void getPlatformBridge().openConnection(); }}>检查连接</button> : null}</div> : null}
+      <QueryCacheStatus />
+      {!online ? <div className="oc-desktop-workspace__offline" role="status">当前离线，可继续查看上次读取的内容，写入不会提交。{connectionSettings ? <button type="button" onClick={() => { void getPlatformBridge().openConnection(); }}>检查连接</button> : null}</div> : null}
       <div id="oc-next-workspace" className="oc-desktop-workspace__canvas" data-desktop-canvas tabIndex={-1}>
         <SurfaceWorkspace route={surface.route} active={active} enabledComponents={enabledComponents} />
       </div>
     </div>
-    {paletteOpen ? <WorkspaceCommandPalette branches={branches} onClose={() => setPaletteOpen(false)} /> : null}
   </div>;
 }

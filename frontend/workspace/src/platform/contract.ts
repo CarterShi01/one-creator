@@ -1,3 +1,9 @@
+import type { DiagnosticsBridge } from "./diagnostics";
+import type { QueryPersistenceBridge } from "./query-persistence";
+import type { ResourceChangeBridge } from "./resource-changes";
+import type { CommandMenuBridge } from "./commands";
+import type { DesktopBridge } from "./desktop";
+
 export type PlatformKind = "desktop" | "browser" | "mobile-web";
 
 export interface SafeAreaInsets { readonly top: number; readonly right: number; readonly bottom: number; readonly left: number; }
@@ -9,9 +15,17 @@ export interface NetworkState { readonly connected: boolean; readonly type: "wif
 export type AppLifecycleState = "foreground" | "background";
 
 export interface PlatformCapabilities {
+  readonly commands: boolean;
+  readonly windows: boolean;
+  readonly resourceChanges: boolean;
+  readonly queryPersistence: boolean;
+  readonly diagnostics: boolean;
   readonly filePicker: boolean;
   readonly fileSave: boolean;
   readonly notifications: boolean;
+  readonly updates: boolean;
+  readonly globalShortcut: boolean;
+  readonly fileDrop: boolean;
   readonly share: boolean;
   /** The host can show its own server-connection settings (native client only). */
   readonly connectionSettings: boolean;
@@ -20,6 +34,11 @@ export interface PlatformCapabilities {
 }
 
 export interface PlatformBridge {
+  readonly desktop: DesktopBridge | null;
+  readonly commands: CommandMenuBridge | null;
+  readonly resourceChanges: ResourceChangeBridge | null;
+  readonly queryPersistence: QueryPersistenceBridge | null;
+  readonly diagnostics: DiagnosticsBridge | null;
   readonly kind: PlatformKind;
   readonly capabilities: PlatformCapabilities;
   readonly safeArea: SafeAreaInsets;
@@ -28,6 +47,7 @@ export interface PlatformBridge {
   openAccount(): Promise<void>;
   /** Open the host's server-connection settings; a no-op where unsupported. */
   openConnection(): Promise<void>;
+  openWindow(href: string): Promise<boolean>;
   copyText(text: string): Promise<void>;
   /** Show a local folder in the system file manager; false where unsupported or refused. */
   openPath(path: string): Promise<boolean>;
@@ -38,5 +58,6 @@ export interface PlatformBridge {
   getNetworkState(): Promise<NetworkState>;
   observeNetwork(listener: (state: NetworkState) => void): () => void;
   observeLifecycle(listener: (state: AppLifecycleState) => void): () => void;
+  observeFileDrop(listener: (files: readonly File[]) => void): () => void;
   handleDeepLink(listener: (url: URL) => void): () => void;
 }

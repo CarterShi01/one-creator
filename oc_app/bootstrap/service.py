@@ -83,6 +83,8 @@ def build_service_host(
         # The served Runtime role map is answered by the outermost (managed
         # graph) surface, so role-map composition must route through it.
         human_api.server_info.handle = http_surface.try_handle
+    if human_api.changes is not None:
+        human_api.changes.handle = http_surface.try_handle
     return ServiceHost(
         compiled=compiled,
         server=mcp_surface.server,

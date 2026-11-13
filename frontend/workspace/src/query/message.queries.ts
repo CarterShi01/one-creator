@@ -1,4 +1,5 @@
 import { queryOptions } from "@tanstack/react-query";
+import { fallbackPoll } from "./resource-changes";
 import { queryKeys } from "./keys";
 import { messageApi } from "./message.api";
 
@@ -7,7 +8,7 @@ export const messageQueries = {
     queryKey: queryKeys.message.list(state),
     queryFn: ({ signal }) => messageApi.list(state, signal),
     staleTime: 3_000,
-    refetchInterval: 15_000,
+    refetchInterval: () => fallbackPoll(15_000),
     refetchIntervalInBackground: false,
   }),
   get: (id: string) => queryOptions({

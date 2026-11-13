@@ -1,5 +1,7 @@
 import { useState, type FormEvent, type ReactNode } from "react";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useOperationMutation as useMutation } from "@/query/operation-mutation";
+import { optimisticQueries } from "@/query/optimistic";
 import type { RouteSnapshot } from "@frontend/frontend-core";
 import type { SourceObservation, SystemPage } from "@oc/contract/experience";
 import type { StorageHealthItem } from "@oc/contract/authority-read";
@@ -12,6 +14,7 @@ import "./system-surface.css";
 import { InformationConnections } from "./information-connections";
 import { InstanceAddressSurface } from "./instance-address";
 import { FilesSurface } from "./files-surface";
+import { Dialog } from "@/ui/primitives";
 
 function systemHref(kind: "connections" | "health", parameter?: { key: string; value: string }): string {
   const params = new URLSearchParams({ v: "onboarding" });
@@ -78,6 +81,7 @@ const tenantRoleLabels: Record<TenantRole, string> = {
 const projectRoleLabels: Record<ProjectRole, string> = {
   owner: "项目所有者", editor: "编辑者", contributor: "贡献者", viewer: "只读",
 };
+type MemberPermissionChange = { member: AccountMember; permission: string; enabled: boolean };
 
 function MembersSurface({ navigation }: { readonly navigation: ReactNode }) {
   const client = useQueryClient();
@@ -94,17 +98,23 @@ function MembersSurface({ navigation }: { readonly navigation: ReactNode }) {
     onSuccess: async (result) => { setInvited({ user: result.user.id, email: result.email }); setInvite({ userId: "", email: "", displayName: "" }); await refresh(); },
   });
   const permissionMutation = useMutation({
-    mutationFn: ({ member, permission, enabled }: { member: AccountMember; permission: string; enabled: boolean }) => {
+    mutationFn: ({ member, permission, enabled }: MemberPermissionChange) => {
       const definition = members.data?.catalog.capabilities.find((item) => item.id === permission);
       const defaultEnabled = definition?.default_profiles.includes(member.permission_profile ?? "") === true;
       const next = { ...member.permission_overrides };
       if (enabled === defaultEnabled) delete next[permission]; else next[permission] = enabled;
       return systemApi.updateMemberPermissions(member, next);
     },
-    onMutate: ({ member, permission, enabled }) => {
-      void client.cancelQueries({ queryKey: queryKeys.system.members() });
-      const previous = client.getQueryData<MembersPage>(queryKeys.system.members());
-      client.setQueryData<MembersPage>(queryKeys.system.members(), (current) => current ? {
+    optimistic: {
+      scope: "system.members.permissions",
+      confirm: (result, _variables, cache, keys) => {
+        for (const key of keys) cache.setQueryData<MembersPage>(key, (current) => current ? {
+          ...current, users: current.users.map((member) => member.id === result.user.id ? result.user : member),
+        } : current);
+      },
+      updates: [optimisticQueries<MembersPage, MemberPermissionChange>(
+        { queryKey: queryKeys.system.members() },
+        (current, { member, permission, enabled }) => ({
         ...current,
         users: current.users.map((candidate) => candidate.id !== member.id ? candidate : {
           ...candidate,
@@ -112,13 +122,9 @@ function MembersSurface({ navigation }: { readonly navigation: ReactNode }) {
             ? [...new Set([...candidate.effective_permissions, permission])]
             : candidate.effective_permissions.filter((item) => item !== permission),
         }),
-      } : current);
-      return { previous };
+        }),
+      )],
     },
-    onError: (_error, _variables, context) => {
-      if (context?.previous) client.setQueryData(queryKeys.system.members(), context.previous);
-    },
-    onSettled: refresh,
   });
   const roleMutation = useMutation({
     mutationFn: ({ member, role }: { member: AccountMember; role: TenantRole }) => systemApi.updateMemberRole(member, role),
@@ -142,7 +148,7 @@ function MembersSurface({ navigation }: { readonly navigation: ReactNode }) {
     onSuccess: refresh,
   });
   if (members.isPending) return <>{navigation}<SurfaceState pending retry={() => void members.refetch()} /></>;
-  if (members.isError) return <>{navigation}<SurfaceState pending={false} error={members.error} retry={() => void members.refetch()} /></>;
+  if ((members.isError && members.data === undefined)) return <>{navigation}<SurfaceState pending={false} error={members.error} retry={() => void members.refetch()} /></>;
   const ownerProjects = (myAccess.data?.memberships ?? [])
     .filter((membership) => membership.scope_kind === "project" && membership.role === "owner")
     .map((membership) => membership.scope_ref.replace(/^project:\/\//, ""));
@@ -158,7 +164,12 @@ function MembersSurface({ navigation }: { readonly navigation: ReactNode }) {
         {invited ? <div className="oc-m6-member-invite-code" role="status"><strong>{invited.user} 已等待登录</strong><p>{invited.email} 可在 7 天内从官网登录；首次成功登录会完成账号激活。</p><button type="button" onClick={() => setInvited(null)}>知道了</button></div> : null}
         {inviteMutation.isError ? <p role="alert">{textError(inviteMutation.error)}</p> : null}
       </section>
-      {sessionTarget ? <section className="oc-m6-member-reset-preview" role="alertdialog" aria-modal="true" aria-label="确认撤销成员会话"><div><strong>让 {sessionTarget.display_name || sessionTarget.id} 的所有会话立即失效？</strong><p>对方需要重新使用 Google 或邮箱验证码登录；成员身份和权限不会改变。</p></div><span><button type="button" disabled={sessionMutation.isPending} onClick={() => setSessionTarget(null)}>取消</button><button type="button" disabled={sessionMutation.isPending} onClick={() => sessionMutation.mutate(sessionTarget)}>{sessionMutation.isPending ? "正在撤销…" : "确认撤销"}</button></span></section> : null}
+      {sessionTarget ? <Dialog open className="oc-m6-member-reset-preview" role="alertdialog" title="确认撤销成员会话"
+        onOpenChange={(open) => { if (!open && !sessionMutation.isPending) setSessionTarget(null); }}>
+        <div><strong>让 {sessionTarget.display_name || sessionTarget.id} 的所有会话立即失效？</strong><p>对方需要重新使用 Google 或邮箱验证码登录；成员身份和权限不会改变。</p></div>
+        <span><button type="button" disabled={sessionMutation.isPending} onClick={() => setSessionTarget(null)}>取消</button><button type="button" disabled={sessionMutation.isPending} onClick={() => sessionMutation.mutate(sessionTarget)}>{sessionMutation.isPending ? "正在撤销…" : "确认撤销"}</button></span>
+        {sessionMutation.isError ? <p role="alert">{textError(sessionMutation.error)}</p> : null}
+      </Dialog> : null}
       {sessionRevoked ? <p role="status">{sessionRevoked} 的现有会话已撤销，需要重新登录。</p> : null}
       <section className="oc-m6-member-matrix" aria-label="成员能力矩阵"><header><div><h2>租户角色与产品能力</h2><p>账号管理由所有者和管理员角色派生；其余能力可独立收窄，变更按修订号即时生效。</p></div><button type="button" onClick={() => void members.refetch()}>刷新</button></header><div role="table" aria-label="成员与权限">
         <div role="row" className="oc-m6-member-head"><span role="columnheader">成员</span><span role="columnheader">状态</span><span role="columnheader">租户角色</span>{members.data.catalog.capabilities.map((permission) => <span role="columnheader" key={permission.id} title={permission.description}>{permission.label}</span>)}<span role="columnheader">账号操作</span></div>
@@ -181,16 +192,17 @@ function ProgramAccessSurface({ navigation }: { navigation: ReactNode }) {
   const [creating, setCreating] = useState(false);
   const [minted, setMinted] = useState<{ label: string; command: string } | null>(null);
   const [copied, setCopied] = useState(false);
+  const [revokeTarget, setRevokeTarget] = useState<string | null>(null);
   const issue = useMutation({
     mutationFn: () => systemApi.issueHand(label.trim(), engine),
     onSuccess: async (result) => { setMinted({ label: result.label, command: result.install_command }); setCopied(false); setLabel(""); await client.invalidateQueries({ queryKey: queryKeys.system.hands() }); },
   });
   const revoke = useMutation({
     mutationFn: (name: string) => systemApi.revokeHand(name),
-    onSuccess: async () => client.invalidateQueries({ queryKey: queryKeys.system.hands() }),
+    onSuccess: async () => { setRevokeTarget(null); await client.invalidateQueries({ queryKey: queryKeys.system.hands() }); },
   });
   if (hands.isPending) return <>{navigation}<SurfaceState pending retry={() => void hands.refetch()} /></>;
-  if (hands.isError) return <>{navigation}<SurfaceState pending={false} error={hands.error} retry={() => void hands.refetch()} /></>;
+  if ((hands.isError && hands.data === undefined)) return <>{navigation}<SurfaceState pending={false} error={hands.error} retry={() => void hands.refetch()} /></>;
   const live = hands.data.hands.filter((hand) => !hand.revoked);
   const submit = (event: FormEvent) => { event.preventDefault(); if (label.trim()) issue.mutate(); };
   return <F10SettingsAdmission label="程序访问" route={{ canonicalHref: systemHref("connections", { key: "connection_view", value: "programs" }), restorationKey: "program-access-title" }}
@@ -207,10 +219,16 @@ function ProgramAccessSurface({ navigation }: { navigation: ReactNode }) {
       <section className="oc-m6-hand-ledger">
         {!hands.data.hands.length ? <div className="oc-m6-empty"><h2>没有程序凭据</h2><p>这不会影响已经接入的机器或 Agent。</p></div> : <div className="oc-m6-ledger-table" role="table" aria-label="程序访问凭据">
           <div role="row" className="oc-m6-ledger-head"><span role="columnheader">名称</span><span role="columnheader">客户端</span><span role="columnheader">权限来源</span><span role="columnheader">最近使用</span><span role="columnheader">状态</span><span role="columnheader">操作</span></div>
-          {hands.data.hands.map((hand) => <div role="row" key={`${hand.label}:${hand.issued_at ?? ""}`}><span role="cell" data-label="名称"><strong>{hand.label}</strong><small>创建于 {time(hand.issued_at)}</small></span><span role="cell" data-label="客户端">{clientLabel(hand.engine)}</span><span role="cell" data-label="权限来源">继承 OC 账号</span><span role="cell" data-label="最近使用" data-never={!hand.last_seen || undefined}>{hand.last_seen ? time(hand.last_seen) : "从未使用"}</span><span role="cell" data-label="状态" data-revoked={hand.revoked || undefined}>{hand.revoked ? "已撤销" : "有效"}</span><span role="cell" data-label="操作">{hand.revoked ? "—" : <button type="button" disabled={revoke.isPending} onClick={() => { if (window.confirm(`撤销「${hand.label}」的程序访问？`)) revoke.mutate(hand.label); }}>撤销</button>}</span></div>)}
+          {hands.data.hands.map((hand) => <div role="row" key={`${hand.label}:${hand.issued_at ?? ""}`}><span role="cell" data-label="名称"><strong>{hand.label}</strong><small>创建于 {time(hand.issued_at)}</small></span><span role="cell" data-label="客户端">{clientLabel(hand.engine)}</span><span role="cell" data-label="权限来源">继承 OC 账号</span><span role="cell" data-label="最近使用" data-never={!hand.last_seen || undefined}>{hand.last_seen ? time(hand.last_seen) : "从未使用"}</span><span role="cell" data-label="状态" data-revoked={hand.revoked || undefined}>{hand.revoked ? "已撤销" : "有效"}</span><span role="cell" data-label="操作">{hand.revoked ? "—" : <button type="button" disabled={revoke.isPending} onClick={() => setRevokeTarget(hand.label)}>撤销</button>}</span></div>)}
         </div>}
         {revoke.isError ? <p className="oc-m6-inline-error" role="alert">{textError(revoke.error)}</p> : null}<p className="oc-m6-ledger-note">撤销后最多 60 秒完全失效。账号权限不在这里重复配置。</p>
       </section>
+      {revokeTarget ? <Dialog open title="确认撤销程序访问" role="alertdialog" onOpenChange={(open) => { if (!open && !revoke.isPending) setRevokeTarget(null); }}>
+        <p>撤销「{revokeTarget}」的程序访问？</p>
+        {revoke.isError ? <p role="alert">{textError(revoke.error)}</p> : null}
+        <button type="button" disabled={revoke.isPending} onClick={() => setRevokeTarget(null)}>取消</button>
+        <button type="button" disabled={revoke.isPending} onClick={() => revoke.mutate(revokeTarget)}>确认撤销</button>
+      </Dialog> : null}
     </div>}
     evidence={<EvidenceFooter items={[{ label: "归属", value: "当前 OC 账号" }, { label: "权限", value: "继承账号" }, { label: "撤销", value: "≤ 60 秒" }]} />} />;
 }
@@ -223,7 +241,7 @@ const externalStateLabel: Record<ExternalToolState, string> = {
 function ExternalToolsSurface({ navigation }: { readonly navigation: ReactNode }) {
   const query = useQuery(systemQueries.externalTools());
   if (query.isPending) return <>{navigation}<SurfaceState pending retry={() => void query.refetch()} /></>;
-  if (query.isError) return <>{navigation}<SurfaceState pending={false} error={query.error} retry={() => void query.refetch()} /></>;
+  if ((query.isError && query.data === undefined)) return <>{navigation}<SurfaceState pending={false} error={query.error} retry={() => void query.refetch()} /></>;
   const page = query.data;
   const ready = page.external_tools.filter((item) => item.state === "ready").length;
   return <F10SettingsAdmission label="外部工具" route={{ canonicalHref: systemHref("connections", { key: "connection_view", value: "external-tools" }), restorationKey: "external-tools-title" }}
@@ -250,7 +268,7 @@ function HealthSurface({ route, onNavigate }: { readonly route: RouteSnapshot; r
   const view: "sources" | "storage" = route.params.health_view === "storage" ? "storage" : "sources";
   const navigation = <PageTabs label="健康工作视角" current={view} onNavigate={onNavigate} items={[{ id: "sources", label: "数据源", href: healthHref("sources") }, { id: "storage", label: "存储", href: healthHref("storage") }]} />;
   if (status.isPending) return <SurfaceState pending retry={() => void status.refetch()} />;
-  if (status.isError) return <SurfaceState pending={false} error={status.error} retry={() => void status.refetch()} />;
+  if ((status.isError && status.data === undefined)) return <SurfaceState pending={false} error={status.error} retry={() => void status.refetch()} />;
   const page: SystemPage = status.data;
   const sourceRows = Object.entries(page.sources).map(([name, source]) => ({ name, state: stateOf(source), detail: source.detail ?? "Authority source", at: source.fetched_at }));
   const storageRows = Object.entries(page.storage?.items ?? {}).map(([name, item]) => ({ name, state: healthState(item), detail: Object.entries(item.metrics).map(([key, value]) => `${key}=${String(value)}`).join(" · ") || "没有指标", target: item.target_ref }));

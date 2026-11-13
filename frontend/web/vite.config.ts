@@ -1,6 +1,8 @@
 import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
 import { fileURLToPath, URL } from "node:url";
+import { VitePWA } from "vite-plugin-pwa";
+import { mobilePrecache } from "./scripts/mobile-precache.mjs";
 
 // The OC App serves the human API (/v1), MCP, health and the public setup contract.
 const apiTarget = { target: process.env.OC_API_ORIGIN ?? "http://127.0.0.1:8932", changeOrigin: false };
@@ -26,6 +28,14 @@ export default defineConfig({
       },
     },
     react(),
+    VitePWA({
+      strategies: "injectManifest", srcDir: "src/pwa", filename: "sw.js", injectRegister: false, manifest: false,
+      injectManifest: {
+        globPatterns: ["index.html", "offline.html", "manifest.webmanifest", "*.png", "*.svg", "assets/**/*.{js,css,woff,woff2}"],
+        maximumFileSizeToCacheInBytes: 4 * 1024 * 1024,
+        manifestTransforms: [(entries) => mobilePrecache(entries, fileURLToPath(new URL("./dist", import.meta.url)))],
+      },
+    }),
   ],
   resolve: {
     alias: [
@@ -36,7 +46,7 @@ export default defineConfig({
       { find: /^@frontend\/frontend-core$/, replacement: fileURLToPath(new URL("../frontend-core/src/index.ts", import.meta.url)) },
       { find: /^@frontend\/frontend-core\/(.*)$/, replacement: `${fileURLToPath(new URL("../frontend-core/src", import.meta.url))}/$1` },
     ],
-    dedupe: ["react", "react-dom", "@tanstack/react-query", "@patternfly/react-core", "@patternfly/react-icons", "zustand"],
+    dedupe: ["react", "react-dom", "@tanstack/react-query", "zustand"],
   },
   server: {
     fs: { allow: [".."] },

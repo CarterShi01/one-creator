@@ -18,6 +18,8 @@ from pathlib import Path
 from typing import Any, Protocol
 
 from ....kernel.permissions import require_permission
+from oc_app.platform.change_emission import emit_change
+from oc_app.platform.resource_changes import ChangePublisher
 
 SCHEMA = "oc.instance-address/1"
 ADDRESS_MANAGE = "account.manage"
@@ -64,16 +66,19 @@ class InstanceAddress:
         actor: Callable[[], AddressActor],
         read: Callable[[Path], dict[str, Any]] = _deployment_read,
         change: Callable[[Path, str, bool], dict[str, Any]] = _deployment_change,
+        changes: ChangePublisher | None = None,
     ) -> None:
         self.instance_root = instance_root
         self._actor = actor
         self._read = read
         self._change = change
+        self.changes = changes
 
     @classmethod
-    def from_environment(cls, *, actor: Callable[[], AddressActor]) -> "InstanceAddress":
+    def from_environment(cls, *, actor: Callable[[], AddressActor],
+                         changes: ChangePublisher | None = None) -> "InstanceAddress":
         raw_root = os.environ.get("CONTEXTOCTOPUS_INSTANCE_ROOT", "").strip()
-        return cls(Path(raw_root) if raw_root else None, actor=actor)
+        return cls(Path(raw_root) if raw_root else None, actor=actor, changes=changes)
 
     @staticmethod
     def _may_manage(actor: AddressActor) -> bool:
@@ -113,6 +118,10 @@ class InstanceAddress:
         if not isinstance(public_host, str) or not isinstance(acknowledge_mismatch, bool):
             raise TypeError("public_host must be a string")
         info = self._change(self.instance_root, public_host, acknowledge_mismatch)
+        if info.get("changed"):
+            emit_change(self.changes, "system", "system://address", scope={
+                "read_path": "/v1/system/address", "aggregate": True,
+            })
         return self._view(info, actor, changed=bool(info.get("changed")))
 
 

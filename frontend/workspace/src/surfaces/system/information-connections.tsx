@@ -74,7 +74,7 @@ export function InformationConnections({ route, onNavigate }: { readonly route: 
   const selected = rows.find((row) => row.id === selectedId);
   const sections = groups.map(([id, label]) => ({ id, label, rows: visible.filter((row) => row.group === id) })).filter((section) => section.rows.length);
   if (query.isPending) return <section className="oc-m6-today-state" aria-busy="true"><h1>正在读取常驻能力</h1></section>;
-  if (query.isError) return <section className="oc-m6-today-state" role="alert"><h1>Resident 能力目录不可达</h1><button type="button" onClick={() => void query.refetch()}>重新读取</button></section>;
+  if ((query.isError && query.data === undefined)) return <section className="oc-m6-today-state" role="alert"><h1>Resident 能力目录不可达</h1><button type="button" onClick={() => void query.refetch()}>重新读取</button></section>;
   const ready = query.data.providers.filter((provider) => provider.state === "ready").length;
   return <F4HierarchyBrowser label="信息集成" state={query.data.partial || ready < query.data.providers.length ? "partial" : "normal"}
     route={{ canonicalHref: capabilityHref(), detailParam: "capability", selectionActive: Boolean(selected), restorationKey: "information-connections-title" }}

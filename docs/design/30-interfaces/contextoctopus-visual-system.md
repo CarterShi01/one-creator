@@ -78,6 +78,15 @@ Handbook 有自己的 CSS 变量，不能声称它所有 token 都自动继承�
 原生客户端有自己的窗口控制、连接入口、路径条和账户菜单；共享实体面在同一个工作区中呈现。
 项目目录可展开为辅助索引，也可在窄屏作为临时选择器，不强迫正文永远让出第二条全局侧栏。
 
+交互基础层使用唯一的 Radix 行为库，封装在 Workspace `ui/primitives`；工作面和平台入口
+不得直接导入它或其子包。浮层、菜单和确认窗统一处理焦点、Escape、朗读和碰撞边界，
+业务检查面保持非模态。列表/树虚拟化与可调整分栏分别复用 TanStack Virtual 和
+react-resizable-panels，不自建滚动引擎或拖拽布局。触控使用更大的目标和堆叠布局，
+精细指针才提供分栏调整；不能只以屏宽判断输入方式。
+
+PatternFly 已退出三端依赖和 CSS。共享重置规则独立维护，字体改由锁定版本的
+Fontsource Red Hat Text / Display / Mono Variable 本地打包，不从远程站点加载字体。
+
 业务正文优先是队列、目录、图、表、阅读器与租约控制面，状态色同时配文本和可读证据。
 normal、partial、empty、error 与 unavailable 都有明确呈现；缺少 Provider 上报不能用绿色状态代替。
 Markdown 通过受控解析显示；不把原始 HTML 当作可执行页面。

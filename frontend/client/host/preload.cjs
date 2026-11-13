@@ -5,6 +5,16 @@
 // crosses this boundary.
 
 const { contextBridge, ipcRenderer } = require("electron");
+let connectionEpoch = null;
+ipcRenderer.on("oc:query-cache", (_event, value) => {
+  if (Number.isSafeInteger(value?.epoch) && value.epoch >= 0) connectionEpoch = value.epoch;
+});
+
+async function invokeNative(channel, value, operationId = null, epoch = connectionEpoch) {
+  const result = await ipcRenderer.invoke(channel, value, operationId, epoch);
+  if (Number.isSafeInteger(result?.connectionEpoch) && result.connectionEpoch >= 0) connectionEpoch = result.connectionEpoch;
+  return result;
+}
 
 function listen(channel, callback) {
   const listener = (_event, value) => callback(value);
@@ -14,23 +24,61 @@ function listen(channel, callback) {
 
 contextBridge.exposeInMainWorld("oc", Object.freeze({
   platform: process.platform,
+  onNavigate: (callback) => listen("oc:navigate", callback),
+  desktop: Object.freeze({
+    state: (operationId = null, epoch = connectionEpoch) => invokeNative("oc:desktop", { action: "state" }, operationId, epoch),
+    configure: (input, operationId = null, epoch = connectionEpoch) => invokeNative("oc:desktop", { action: "configure", input }, operationId, epoch),
+    notify: (operationId = null, epoch = connectionEpoch) => invokeNative("oc:desktop", { action: "notify" }, operationId, epoch),
+    checkUpdate: (operationId = null, epoch = connectionEpoch) => invokeNative("oc:desktop", { action: "check-update" }, operationId, epoch),
+    downloadUpdate: (operationId = null, epoch = connectionEpoch) => invokeNative("oc:desktop", { action: "download-update" }, operationId, epoch),
+    installUpdate: (operationId = null, epoch = connectionEpoch) => invokeNative("oc:desktop", { action: "install-update" }, operationId, epoch),
+    observe: (callback) => listen("oc:desktop-state", callback),
+  }),
+  commands: Object.freeze({
+    publish: (commands) => invokeNative("oc:commands", { action: "publish", commands }),
+    observe: (callback) => listen("oc:command", callback),
+    invokeHost: (id, operationId = null) => invokeNative("oc:commands", { action: "invoke", id }, operationId),
+  }),
+  windows: Object.freeze({
+    open: (href, operationId = null, epoch = connectionEpoch) => invokeNative("oc:window", href, operationId, epoch),
+  }),
+  resourceChanges: Object.freeze({
+    owner: "main",
+    state: () => invokeNative("oc:resource-stream"),
+    observe: (callback) => listen("oc:resource-stream", callback),
+  }),
+  queryPersistence: Object.freeze({
+    restore: () => invokeNative("oc:query-cache", { action: "restore" }, null, null),
+    persist: async (client, epoch) => (await invokeNative("oc:query-cache", { action: "persist", client, epoch }, null, null)).accepted,
+    clear: () => invokeNative("oc:query-cache", { action: "clear" }, null, null),
+    observe: (callback) => listen("oc:query-cache", callback),
+  }),
+  diagnostics: Object.freeze({
+    capturesRequests: true,
+    append: (entry) => ipcRenderer.invoke("oc:diagnostics", { action: "append", entry }),
+    read: (operationId = null) => ipcRenderer.invoke("oc:diagnostics", { action: "read", operationId }),
+    setEnabled: (enabled) => ipcRenderer.invoke("oc:diagnostics", { action: "enabled", enabled }),
+    clear: () => ipcRenderer.invoke("oc:diagnostics", { action: "clear" }),
+    export: () => ipcRenderer.invoke("oc:diagnostics", { action: "export" }),
+    onOpen: (callback) => listen("oc:diagnostics-open", callback),
+  }),
   api: Object.freeze({
-    request: (request) => ipcRenderer.invoke("oc:api", request),
+    request: (request) => invokeNative("oc:api", request, request?.operationId ?? null, request?.connectionEpoch ?? connectionEpoch),
   }),
   auth: Object.freeze({
-    status: () => ipcRenderer.invoke("oc:auth", "status"),
-    signIn: () => ipcRenderer.invoke("oc:auth", "signin"),
-    cancel: () => ipcRenderer.invoke("oc:auth", "cancel"),
-    signOut: () => ipcRenderer.invoke("oc:auth", "signout"),
+    status: (operationId = null, epoch = connectionEpoch) => invokeNative("oc:auth", "status", operationId, epoch),
+    signIn: (operationId = null, epoch = connectionEpoch) => invokeNative("oc:auth", "signin", operationId, epoch),
+    cancel: (operationId = null, epoch = connectionEpoch) => invokeNative("oc:auth", "cancel", operationId, epoch),
+    signOut: (operationId = null, epoch = connectionEpoch) => invokeNative("oc:auth", "signout", operationId, epoch),
     onChange: (callback) => listen("oc:auth-state", callback),
   }),
   server: Object.freeze({
-    invoke: (action, input = {}) => ipcRenderer.invoke("oc:invoke", { action, input }),
-    compatibility: () => ipcRenderer.invoke("oc:compatibility"),
+    invoke: (action, input = {}, operationId = null, epoch = connectionEpoch) => invokeNative("oc:invoke", { action, input }, operationId, epoch),
+    compatibility: (operationId = null, epoch = connectionEpoch) => invokeNative("oc:compatibility", undefined, operationId, epoch),
     onState: (callback) => listen("oc:connection-state", callback),
   }),
-  openAccount: () => ipcRenderer.invoke("oc:account"),
-  openExternal: (url) => ipcRenderer.invoke("oc:external", url),
-  openPath: (target) => ipcRenderer.invoke("oc:open-path", target),
-  openMenu: () => ipcRenderer.invoke("oc:menu"),
+  openAccount: (operationId = null, epoch = connectionEpoch) => invokeNative("oc:account", undefined, operationId, epoch),
+  openExternal: (url, operationId = null, epoch = connectionEpoch) => invokeNative("oc:external", url, operationId, epoch),
+  openPath: (target, operationId = null, epoch = connectionEpoch) => invokeNative("oc:open-path", target, operationId, epoch),
+  openMenu: (operationId = null, epoch = connectionEpoch) => invokeNative("oc:menu", undefined, operationId, epoch),
 }));

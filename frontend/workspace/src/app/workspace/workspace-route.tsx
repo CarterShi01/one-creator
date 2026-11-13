@@ -10,6 +10,7 @@ export function requestFocusRestoration(): void {
 }
 
 export function navigateWorkspace(href: string, restoreFocus = false): void {
+  window.dispatchEvent(new Event("cockpit-before-navigate"));
   window.history.pushState(null, "", canonicalizeRoute(href).href);
   window.dispatchEvent(new Event("cockpit-route-change"));
   if (restoreFocus) window.setTimeout(requestFocusRestoration);
@@ -19,6 +20,7 @@ export function useWorkspaceRoute() {
   const [href, setHref] = useState(currentWorkspaceHref);
   useEffect(() => {
     const update = () => {
+      if (!["/", "/cockpit", "/cockpit/"].includes(window.location.pathname)) return;
       const current = currentWorkspaceHref();
       const canonical = canonicalizeRoute(current);
       if (canonical.href !== current) window.history.replaceState(null, "", canonical.href);

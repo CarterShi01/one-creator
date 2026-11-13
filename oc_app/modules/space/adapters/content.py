@@ -32,6 +32,10 @@ class ContentSpaceFolder:
         root = getattr(getattr(self.store, "config", None), "root", None)
         return str(root / "content") if self._local and root is not None else None
 
+    def watch_path(self) -> str | None:
+        root = getattr(getattr(self.store, "config", None), "root", None)
+        return str(root / "content") if root is not None else None
+
     def list(self, path: str) -> list[dict[str, Any]]:
         try:
             rows = self.files.list(path, hash_content=False, limit=10000)

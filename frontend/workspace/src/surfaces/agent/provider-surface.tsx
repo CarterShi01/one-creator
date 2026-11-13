@@ -16,7 +16,7 @@ export function ProviderSurface({ route, onNavigate }: {
     {context ? <p>当前上下文：<code>{context}</code>。在已授权 Agent 的普通 MCP 会话中引用此上下文。</p> : null}
     <p>Agent 独立运行，通过共同 MCP 身份访问 OC。此处只展示 Provider 上报事实，不接管原生会话。</p>
     {providers.isPending ? <p role="status">正在读取 Provider 上报…</p>
-      : providers.isError ? <p role="alert">Provider 上报暂不可达；这不是“没有接入”。<button type="button" onClick={() => void providers.refetch()}>重新读取</button></p>
+      : (providers.isError && providers.data === undefined) ? <p role="alert">Provider 上报暂不可达；这不是“没有接入”。<button type="button" onClick={() => void providers.refetch()}>重新读取</button></p>
       : !providers.data?.providers.length ? <section role="status"><h2>尚未连接外部 Agent</h2><p>产品可以独立使用。将你选择的 Agent 配置到 OC 的共同 MCP 入口后，在 Agent 中继续工作；不会自动安装执行引擎。</p></section>
       : <>{providers.data.partial ? <p role="status">部分上报尚未读取，缺失状态不代表离线。</p> : null}
         {providers.data.providers.map((provider) => <article key={provider.ref}>

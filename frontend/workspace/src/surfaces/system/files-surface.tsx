@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
-import { useInfiniteQuery, useMutation, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useInfiniteQuery, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useOperationMutation as useMutation } from "@/query/operation-mutation";
 import type { RouteSnapshot } from "@frontend/frontend-core";
 import { F4HierarchyBrowser } from "@/floorplans";
 import { getPlatformBridge } from "@/platform/runtime";
@@ -10,6 +11,8 @@ import {
 } from "@/query";
 import { AccessibleTree, EvidenceFooter, HistoryTimeline, IdentityBand, LineDiffView, MarkdownView, isMarkdownPath, type AccessibleTreeRow } from "@/ui";
 import "./files-surface.css";
+import { Dialog } from "@/ui/primitives";
+import { FileDropReview } from "@/ui/patterns/FileDropReview";
 
 const TEAM_GOVERNANCE_HREF = "/cockpit?v=team&team_area=governance";
 const MAX_IMPORT_BYTES = 64 * 1024 * 1024;
@@ -131,7 +134,7 @@ function FileContent({ file, onSaved }: { readonly file: SpaceFile; readonly onS
 function VersionBody({ id, current, mode }: { readonly id: string; readonly current: SpaceFile | undefined; readonly mode: "view" | "diff" }) {
   const version = useQuery(spaceFilesQueries.version(id));
   if (version.isPending) return <p aria-busy="true">正在读取这个版本…</p>;
-  if (version.isError) return <p role="alert">{textError(version.error)}</p>;
+  if ((version.isError && version.data === undefined)) return <p role="alert">{textError(version.error)}</p>;
   if (typeof version.data.text !== "string") return <p className="oc-files-empty">二进制版本（{sizeLabel(version.data.size)}），不在这里预览。</p>;
   if (mode === "diff") {
     if (typeof current?.text !== "string") return <p className="oc-files-empty">当前文件不可比较（不存在或是二进制）。</p>;
@@ -156,15 +159,15 @@ function HistoryPanel({ path, isFile, current, onNavigate, onRestored }: {
   const toggle = (id: string, mode: "view" | "diff") => setOpen(open?.id === id && open.mode === mode ? null : { id, mode });
   return <section className="oc-files-history" aria-labelledby="files-history-title">
     <header><h2 id="files-history-title">变更记录</h2><small>{path || "整个空间"}</small></header>
-    {confirm ? <section className="oc-files-dialog" role="alertdialog" aria-modal="true" aria-label="确认恢复">
+    {confirm ? <Dialog open className="oc-files-dialog" role="alertdialog" title="确认恢复" onOpenChange={(open) => { if (!open && !restore.isPending) setConfirm(null); }}>
       <strong>把 {confirm.path} 恢复到 {instantLabel(confirm.at)} 的版本？</strong>
       <p>恢复会作为一次新的写入记录下来，当前内容仍保留在变更记录里。</p>
       {restore.isError ? <p role="alert">{textError(restore.error)}</p> : null}
       <div><button type="button" disabled={restore.isPending} onClick={() => restore.mutate(confirm.id)}>{restore.isPending ? "正在恢复…" : "确认恢复"}</button>
         <button type="button" onClick={() => setConfirm(null)}>取消</button></div>
-    </section> : null}
+    </Dialog> : null}
     {history.isPending ? <p aria-busy="true">正在读取变更记录…</p>
-      : history.isError ? <p role="alert">{textError(history.error)}<button type="button" onClick={() => void history.refetch()}>重新读取</button></p>
+      : (history.isError && history.data === undefined) ? <p role="alert">{textError(history.error)}<button type="button" onClick={() => void history.refetch()}>重新读取</button></p>
       : <HistoryTimeline label="变更记录" empty="这里还没有变更记录。" items={entries.map((entry) => {
         const viewable = entry.source === "files" && entry.after !== null && entry.op !== "delete" && entry.op !== "trash";
         const sameFile = isFile && entry.path === path;
@@ -192,7 +195,8 @@ function ImportDialog({ preview, receipt, busy, error, onConfirm, onClose }: {
   readonly error: unknown; readonly onConfirm: () => void; readonly onClose: () => void;
 }) {
   const refused = [...preview.projects.refused.map((row) => ({ ...row, area: "项目" })), ...preview.team.refused.map((row) => ({ ...row, area: "团队" }))];
-  return <div className="oc-files-dialog-backdrop"><section className="oc-files-dialog" role="dialog" aria-modal="true" aria-labelledby="files-import-title">
+  return <Dialog open className="oc-files-dialog" title={receipt ? "导入完成" : "导入预览"} aria-labelledby="files-import-title"
+    onOpenChange={(open) => { if (!open && !busy) onClose(); }}>
     <header><h2 id="files-import-title">{receipt ? "导入完成" : "导入预览"}</h2></header>
     {receipt ? <dl className="oc-files-counts">
       <div><dt>新建项目</dt><dd>{receipt.projects.created}</dd></div>
@@ -215,7 +219,7 @@ function ImportDialog({ preview, receipt, busy, error, onConfirm, onClose }: {
     <div>{receipt ? <button type="button" onClick={onClose}>完成</button> : <>
       <button type="button" disabled={busy} onClick={onConfirm}>{busy ? "正在导入…" : "确认导入"}</button>
       <button type="button" disabled={busy} onClick={onClose}>取消</button></>}</div>
-  </section></div>;
+  </Dialog>;
 }
 
 /** 系统 › 文件: the space as a plain folder (ADR 0157). */
@@ -250,11 +254,13 @@ export function FilesSurface({ route, onNavigate }: { readonly route: RouteSnaps
   const [preview, setPreview] = useState<SpaceImportPreview | null>(null);
   const [receipt, setReceipt] = useState<SpaceImportReceipt | null>(null);
   const previewImport = useMutation({
-    mutationFn: async () => {
-      const picked = await getPlatformBridge().pickFile([".zip", "application/zip"]);
+    mutationFn: async (dropped: File | undefined, operation) => {
+      if (dropped && dropped.size > MAX_IMPORT_BYTES) throw new Error("导入包超过 64 MB，请拆分后再导入。");
+      const picked = dropped ? { name: dropped.name, type: dropped.type, bytes: new Uint8Array(await dropped.arrayBuffer()) }
+        : await getPlatformBridge().pickFile([".zip", "application/zip"]);
       if (!picked) return null;
       if (picked.bytes.length > MAX_IMPORT_BYTES) throw new Error("导入包超过 64 MB，请拆分后再导入。");
-      return spaceFilesApi.previewImport(bytesToBase64(picked.bytes));
+      return operation.run(() => spaceFilesApi.previewImport(bytesToBase64(picked.bytes)));
     },
     onSuccess: (value) => { setReceipt(null); setPreview(value); },
   });
@@ -298,21 +304,24 @@ export function FilesSurface({ route, onNavigate }: { readonly route: RouteSnaps
   }, [branches, expanded, expandedDirs, localPath, path]);
 
   if (root.isPending) return <section className="oc-m6-system-state" role="status"><h1>正在读取空间</h1><p>不会用上次的结果填补当前未知。</p></section>;
-  if (root.isError) return <section className="oc-m6-system-state" role="alert"><h1>空间文件没有到达</h1><p>{textError(root.error)}</p><button type="button" onClick={() => void root.refetch()}>重新读取</button></section>;
+  if ((root.isError && root.data === undefined)) return <section className="oc-m6-system-state" role="alert"><h1>空间文件没有到达</h1><p>{textError(root.error)}</p><button type="button" onClick={() => void root.refetch()}>重新读取</button></section>;
 
   const hint = readOnlyHint(path);
-  const missing = Boolean(path) && parentListing.isSuccess && !selectedEntry && listing.isError;
+  const missing = Boolean(path) && parentListing.isSuccess && !selectedEntry && (listing.isError && listing.data === undefined);
   const primary = kind === "unknown" ? <p aria-busy="true" className="oc-files-empty">正在定位 {path}…</p>
     : missing ? <p role="alert" className="oc-files-empty">{path} 不存在或当前身份不可见。</p>
     : kind === "dir" ? listing.isPending ? <p aria-busy="true" className="oc-files-empty">正在读取文件夹…</p>
-      : listing.isError ? <p role="alert" className="oc-files-empty">{textError(listing.error)}<button type="button" onClick={() => void listing.refetch()}>重新读取</button></p>
+      : (listing.isError && listing.data === undefined) ? <p role="alert" className="oc-files-empty">{textError(listing.error)}<button type="button" onClick={() => void listing.refetch()}>重新读取</button></p>
       : <>{hint ? <p className="oc-files-lock" data-locked="true"><span aria-hidden>⊘</span>只读 · {hint}</p> : null}<FolderListing entries={listing.data.entries} onNavigate={onNavigate} /></>
     : file.isPending ? <p aria-busy="true" className="oc-files-empty">正在读取文件…</p>
-    : file.isError ? <p role="alert" className="oc-files-empty">{textError(file.error)}<button type="button" onClick={() => void file.refetch()}>重新读取</button></p>
+    : (file.isError && file.data === undefined) ? <p role="alert" className="oc-files-empty">{textError(file.error)}<button type="button" onClick={() => void file.refetch()}>重新读取</button></p>
     : <FileContent file={file.data} onSaved={refresh} />;
 
   return <>
-    <F4HierarchyBrowser label="系统 · 文件" state={listing.isError || file.isError ? "partial" : "normal"}
+    <FileDropReview target="空间压缩包预览" validate={(file) => !file.name.toLowerCase().endsWith(".zip") ? "请拖入空间 ZIP 压缩包。"
+      : file.size > MAX_IMPORT_BYTES ? "导入包超过 64 MB，请拆分后再导入。" : null}
+      onConfirm={(file) => previewImport.mutateAsync(file)} />
+    <F4HierarchyBrowser label="系统 · 文件" state={(listing.isError && listing.data === undefined) || (file.isError && file.data === undefined) ? "partial" : "normal"}
       route={{ canonicalHref: filesHref(path), restorationKey: "files-title", secondarySelectionActive: Boolean(path) }} onNavigate={onNavigate}
       identity={<IdentityBand eyebrow="System · Space" title="文件" meta={<span>空间就是一个普通文件夹：projects/ 可编辑，team/ 与 work/ 只读。</span>} />}
       toolbar={<div className="oc-files-toolbar">
@@ -320,7 +329,7 @@ export function FilesSurface({ route, onNavigate }: { readonly route: RouteSnaps
         <div className="oc-files-actions">
           <label className="oc-files-check"><input type="checkbox" checked={withHistory} onChange={(event) => setWithHistory(event.target.checked)} />包含历史</label>
           <button type="button" disabled={exportArchive.isPending} onClick={() => exportArchive.mutate()}>{exportArchive.isPending ? "正在导出…" : "导出"}</button>
-          <button type="button" disabled={previewImport.isPending} onClick={() => previewImport.mutate()}>{previewImport.isPending ? "正在预览…" : "导入"}</button>
+          <button type="button" disabled={previewImport.isPending} onClick={() => previewImport.mutate(undefined)}>{previewImport.isPending ? "正在预览…" : "导入"}</button>
           {bridge.capabilities.openPath && localPath ? <button type="button" disabled={openFolder.isPending} onClick={() => openFolder.mutate()}>在文件管理器中打开</button> : null}
           <button type="button" onClick={() => void refresh()}>刷新</button>
         </div>

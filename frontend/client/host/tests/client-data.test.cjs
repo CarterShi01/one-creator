@@ -61,6 +61,10 @@ test("data requests are limited to /v1 of the connected server", () => {
     { path: "/v1/../admin" }, { path: "/v1/%2e%2e/admin" }, { path: "/v1/me", method: "TRACE" },
     { path: "/v1/me", body: "x" }, { path: "/v1/x", method: "POST", body: 1 },
     { path: "/v1/x", headers: { accept: "a\r\nb" } },
+    { path: "/v1/auth/client/exchange", method: "POST", body: "{}" },
+    { path: "/v1/auth/client/start" }, { path: "/v1/auth/logout" },
+    { path: "/v1/changes" }, { path: "/v1/changes?extra=1" },
+    { path: "/v1/%63hanges" }, { path: "/v1/%61uth/client/exchange", method: "POST", body: "{}" },
   ]) assert.throws(() => apiRequest(bad), JSON.stringify(bad));
 });
 
@@ -83,6 +87,7 @@ test("the proxy attaches the device credential, never follows redirects and repo
   assert.equal(calls[0][0], "https://oc.example/v1/me");
   assert.equal(calls[0][1].headers.authorization, "Bearer oc_app_session_abc");
   assert.equal(calls[0][1].redirect, "manual");
+  assert.equal(calls[0][1].credentials, "omit");
   assert.equal((await proxy({ path: "/v1/me" })).status, 502);
   assert.equal((await proxy({ path: "/v1/me" })).status, 401);
   assert.deepEqual(unauthorized, ["https://oc.example"]);

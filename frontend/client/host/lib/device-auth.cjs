@@ -45,8 +45,8 @@ function createDeviceAuth({
       : { phase: "signed_out", origin: origin ?? null };
   }
 
-  function finish(result) {
-    if (!pending) return;
+  function finish(result, flowId = pending?.flowId) {
+    if (!pending || pending.flowId !== flowId) return;
     const current = pending;
     pending = null;
     clearTimeout(current.timer);
@@ -55,7 +55,7 @@ function createDeviceAuth({
     if (result instanceof Error) current.reject(result); else current.resolve(result);
   }
 
-  async function exchange(origin, code, verifier) {
+  async function exchange(origin, code, verifier, flowId) {
     const response = await fetch(`${origin}/v1/auth/client/exchange`, {
       method: "POST", headers: { "content-type": "application/json", accept: "application/json" },
       body: JSON.stringify({ code, code_verifier: verifier }), redirect: "manual",
@@ -63,6 +63,15 @@ function createDeviceAuth({
     const body = await response.json().catch(() => ({}));
     if (!response.ok || body.ok !== true || typeof body.token !== "string") {
       throw new Error(body.error === "account_not_active" ? "账户未启用，无法登录。" : "登录未完成，请重试。");
+    }
+    if (pending?.flowId !== flowId) {
+      try {
+        const revoked = await fetch(`${origin}/v1/auth/client/revoke`, {
+          method: "POST", headers: { authorization: `Bearer ${body.token}`, accept: "application/json" }, redirect: "manual",
+        });
+        if (!revoked.ok) console.warn("OC cancelled sign-in: server revocation unconfirmed");
+      } catch { console.warn("OC cancelled sign-in: server revocation unavailable"); }
+      throw new Error("登录已取消或连接已改变。");
     }
     store.set(origin, { token: body.token, label: body.label, account: body.account_id ?? null });
     return { phase: "signed_in", origin, account: body.account_id ?? null, label: body.label };
@@ -78,6 +87,7 @@ function createDeviceAuth({
       const verifier = base64url(random(48));
       const challenge = base64url(crypto.createHash("sha256").update(verifier).digest());
       const expectedState = base64url(random(24));
+      const flowId = {};
       let resolve, reject;
       const promise = new Promise((ok, fail) => { resolve = ok; reject = fail; });
       const server = http.createServer(async (request, response) => {
@@ -98,18 +108,19 @@ function createDeviceAuth({
           return;
         }
         try {
-          const result = await exchange(origin, url.searchParams.get("code"), verifier);
+          const result = await exchange(origin, url.searchParams.get("code"), verifier, flowId);
           reply(200, "已登录 OC", "可以关闭此页面，回到 OC 客户端继续。");
-          finish(result);
+          finish(result, flowId);
         } catch (error) {
           reply(400, "登录未完成", error.message);
-          finish(error);
+          finish(error, flowId);
         }
       });
-      pending = { origin, server, promise, resolve, reject, timer: null };
-      pending.timer = setTimeout(() => finish(new Error("登录已超时，请重试。")), timeoutMs);
+      pending = { origin, server, promise, resolve, reject, timer: null, flowId };
+      pending.timer = setTimeout(() => finish(new Error("登录已超时，请重试。"), flowId), timeoutMs);
       pending.timer.unref?.();
       server.listen(0, "127.0.0.1", () => {
+        if (pending?.flowId !== flowId) { if (server.listening) server.close(); return; }
         const { port } = server.address();
         const redirect = `http://127.0.0.1:${port}${CALLBACK_PATH}`;
         const start = new URL("/v1/auth/client/start", origin);
@@ -119,30 +130,32 @@ function createDeviceAuth({
         start.searchParams.set("code_challenge_method", "S256");
         start.searchParams.set("device_label", label);
         onChange(state(origin));
-        Promise.resolve(openBrowser(start.toString())).catch((error) => finish(error));
+        Promise.resolve(openBrowser(start.toString())).catch((error) => finish(error, flowId));
       });
       return promise;
     },
-    cancel() {
-      if (pending) finish(new Error("登录已取消。"));
-      return { phase: "signed_out" };
+    cancel(origin = pending?.origin ?? null) {
+      if (pending && pending.origin === origin) finish(new Error("登录已取消。"));
+      return state(origin);
     },
     async signOut(origin) {
+      if (pending?.origin === origin) finish(new Error("登录已取消。"));
       const saved = store.get(origin);
+      store.delete(origin);
+      onChange(state(origin));
       if (saved) {
         try {
           await fetch(`${origin}/v1/auth/client/revoke`, {
             method: "POST", headers: { authorization: `Bearer ${saved.token}`, accept: "application/json" },
-            redirect: "manual",
+            redirect: "manual", signal: AbortSignal.timeout(10_000),
           });
         } catch { /* The local session is removed even if the server is unreachable. */ }
-        store.delete(origin);
       }
       const next = state(origin);
-      onChange(next);
       return next;
     },
-    forget(origin) {
+    forget(origin, expectedToken) {
+      if (expectedToken !== undefined && store.get(origin)?.token !== expectedToken) return state(origin);
       store.delete(origin);
       const next = state(origin);
       onChange(next);

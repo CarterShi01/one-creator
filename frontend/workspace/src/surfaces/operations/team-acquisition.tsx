@@ -1,11 +1,14 @@
 import { useMemo, useState, type FormEvent } from "react";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useOperationMutation as useMutation } from "@/query/operation-mutation";
+import { fallbackPoll } from "@/query/resource-changes";
 import type { SpacePage } from "@oc/contract/experience";
 import type { AcquisitionResult, AcquisitionSummary, AcquisitionTask, CapabilityCandidate, ConstructionDraft } from "@oc/contract/team-acquisition";
 import { acquisitionApi, acquisitionKeys, operationsApi, queryKeys } from "@/query";
 import { ProviderSurface } from "../agent/provider-surface";
 import { currentPatch, errorText } from "./team-shared";
 import "./team-acquisition.css";
+import { Dialog } from "@/ui/primitives";
 
 const statusLabel: Record<string, string> = {
   discovered: "待读取", catalogued: "组件已识别", staged: "内容已固定", failed: "执行失败", queued: "等待执行",
@@ -109,11 +112,12 @@ function InlineGovernance({ task, draft }: { readonly task: AcquisitionTask; rea
     <header><div><span>同一份审核</span><h4>{draft.title}</h4></div><b>{status}</b></header>
     <p>{draft.reason}</p>{draft.effect ? <small>{draft.effect}</small> : null}
     {draft.status === "pending" ? <>
-      {!decision ? <div className="oc-acq-actions"><button type="button" onClick={() => setDecision("approve")}>批准进入实施</button><button className="oc-acq-quiet" type="button" onClick={() => setDecision("revise")}>退回修订</button></div> : <div className="oc-acq-review-confirm" role="alertdialog" aria-label="确认建设审核">
+      {!decision ? <div className="oc-acq-actions"><button type="button" onClick={() => setDecision("approve")}>批准进入实施</button><button className="oc-acq-quiet" type="button" onClick={() => setDecision("revise")}>退回修订</button></div> : <Dialog open className="oc-acq-review-confirm" role="alertdialog" title="确认建设审核" onOpenChange={(open) => { if (!open && !mutation.isPending) setDecision(null); }}>
         <b>{decision === "approve" ? "确认批准这份明确改动？" : "说明需要怎样修订"}</b>
         <textarea rows={3} value={note} onChange={(event) => setNote(event.target.value)} maxLength={2000} placeholder={decision === "approve" ? "可选：留下实施说明" : "必填：说明需要修改的目标、约束或证据"} />
         <div className="oc-acq-actions"><button className="oc-acq-quiet" type="button" onClick={() => { setDecision(null); setNote(""); }}>取消</button><button disabled={mutation.isPending || (decision === "revise" && !note.trim())} type="button" onClick={() => mutation.mutate()}>确认{decision === "approve" ? "批准" : "退回"}</button></div>
-      </div>}
+        {mutation.isError ? <p role="alert">{errorText(mutation.error)}</p> : null}
+      </Dialog>}
     </> : draft.decision?.note ? <p className="oc-acq-decision-note">审核意见：{draft.decision.note}</p> : null}
     {mutation.isError ? <p role="alert">{errorText(mutation.error)}</p> : null}
   </section>;
@@ -148,11 +152,21 @@ export function AcquisitionDesk({ page, taskId, onNavigate }: { readonly page: S
   const client = useQueryClient();
   const sourceQuery = useQuery({ queryKey: acquisitionKeys.sources, queryFn: ({ signal }) => acquisitionApi.sources(signal) });
   const tasks = useQuery({ queryKey: acquisitionKeys.list, queryFn: ({ signal }) => acquisitionApi.list(signal) });
-  const selected = useQuery({ queryKey: acquisitionKeys.task(taskId), queryFn: ({ signal }) => acquisitionApi.get(taskId, signal), enabled: Boolean(taskId), refetchInterval: (query) => ["queued", "running"].includes(query.state.data?.task.assistant?.status ?? "") ? 2000 : false });
+  const selected = useQuery({ queryKey: acquisitionKeys.task(taskId), queryFn: ({ signal }) => acquisitionApi.get(taskId, signal), enabled: Boolean(taskId), refetchInterval: (query) => ["queued", "running"].includes(query.state.data?.task.assistant?.status ?? "") ? fallbackPoll(2000) : false });
   const [brief, setBrief] = useState("");
   const [targetRole, setTargetRole] = useState("");
   const [receipt, setReceipt] = useState("");
-  const mutation = useMutation({ mutationFn: async (input: { label: string; action: () => Promise<AcquisitionResult> }) => ({ label: input.label, result: await input.action() }), onSuccess: async ({ label, result }) => { setReceipt(label); client.setQueryData(acquisitionKeys.task(result.task.task_id), result); await client.invalidateQueries({ queryKey: acquisitionKeys.list }); if (result.draft_id) await client.invalidateQueries({ queryKey: queryKeys.space.page() }); if (!taskId) onNavigate(currentPatch({ team_task: result.task.task_id })); }, onError: async () => { if (taskId) await client.invalidateQueries({ queryKey: acquisitionKeys.task(taskId) }); } });
+  const mutation = useMutation({
+    mutationFn: async (input: { label: string; action: () => Promise<AcquisitionResult> }) => ({ label: input.label, result: await input.action() }),
+    onSuccess: async ({ label, result }, _variables, _context, operation) => {
+      setReceipt(label);
+      client.setQueryData(acquisitionKeys.task(result.task.task_id), result);
+      await client.invalidateQueries({ queryKey: acquisitionKeys.list });
+      if (result.draft_id) await operation.run(() => client.invalidateQueries({ queryKey: queryKeys.space.page() }));
+      if (!taskId) operation.run(() => onNavigate(currentPatch({ team_task: result.task.task_id })));
+    },
+    onError: async () => { if (taskId) await client.invalidateQueries({ queryKey: acquisitionKeys.task(taskId) }); },
+  });
   const act: Act = (label, action) => mutation.mutate({ label, action });
   const failure = tasks.error ?? sourceQuery.error ?? (taskId ? selected.error : null);
   const rows = tasks.data?.tasks ?? [];

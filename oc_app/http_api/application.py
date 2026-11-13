@@ -20,6 +20,7 @@ from .message_commands import MessageCommandHttpApplication
 from .server_info import ServerInfoHttpApplication
 from .session import SessionHttpApplication
 from .space import SpaceHttpApplication
+from .changes import ChangeStreamHttpApplication
 
 
 @dataclass(slots=True)
@@ -71,6 +72,7 @@ class HttpApiApplication:
     session: SessionHttpApplication | None = None
     server_info: ServerInfoHttpApplication | None = None
     space: SpaceHttpApplication | None = None
+    changes: ChangeStreamHttpApplication | None = None
 
     def __post_init__(self) -> None:
         # The session surface composes existing human routes (the Account
@@ -79,6 +81,8 @@ class HttpApiApplication:
             self.session.handle = self.try_handle
         if self.server_info is not None:
             self.server_info.handle = self.try_handle
+        if self.changes is not None:
+            self.changes.handle = self.try_handle
 
     @property
     def browser_origins(self) -> tuple[str, ...]:
@@ -86,6 +90,8 @@ class HttpApiApplication:
 
     async def try_handle(self, scope: dict, receive: Any, send: Any) -> bool:
         path = str(scope.get("path") or "/")
+        if self.changes is not None and await self.changes.try_handle(scope, receive, send):
+            return True
         if self.server_info is not None and await self.server_info.try_handle(scope, receive, send):
             return True
         if self.session is not None and await self.session.try_handle(scope, receive, send):
@@ -191,6 +197,10 @@ def build_http_api(channels: Any, authenticate: BearerAuthenticator) -> HttpApiA
             session_ttl=channels.account_session_ttl,
         ),
         server_info=ServerInfoHttpApplication(human),
+        changes=(
+            ChangeStreamHttpApplication(human, channels.resource_changes)
+            if getattr(channels, "resource_changes", None) is not None else None
+        ),
         space=(SpaceHttpApplication(human, channels.space_api)
                if getattr(channels, "space_api", None) is not None else None),
     )

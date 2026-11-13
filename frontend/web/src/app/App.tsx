@@ -1,13 +1,16 @@
-import { useEffect } from "react";
-import { CockpitNextApplication } from "./shell/CockpitNextApplication";
-import { DeviceSetupApplication } from "./setup/DeviceSetupApplication";
-import { MobileNextApplication } from "../mobile-next";
+import { lazy, Suspense, useEffect } from "react";
 import { safeOrigin, serverInfoApi } from "@/query/server-info.api";
 
 /** Official Account paths belong to the official website, never to this OC server. */
 const OFFICIAL_ACCOUNT_PATHS = new Set(["/account", "/console", "/app"]);
+const CockpitNextApplication = lazy(() => import("./shell/CockpitNextApplication").then((module) => ({ default: module.CockpitNextApplication })));
+const DeviceSetupApplication = lazy(() => import("./setup/DeviceSetupApplication").then((module) => ({ default: module.DeviceSetupApplication })));
+const MobileNextApplication = lazy(() => import("../mobile-next").then((module) => ({ default: module.MobileNextApplication })));
 
 export function App() {
+  return <Suspense fallback={<main role="status">正在打开 OC…</main>}><Entry /></Suspense>;
+}
+function Entry() {
   const path = window.location.pathname.replace(/\/$/, "") || "/";
   if (path === "/setup" || path === "/link"
       || new URLSearchParams(window.location.search).get("setup") === "1") return <DeviceSetupApplication />;

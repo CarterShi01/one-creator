@@ -5,6 +5,8 @@ from __future__ import annotations
 from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Any
+from oc_app.platform.change_emission import emit_change
+from oc_app.platform.resource_changes import ChangePublisher
 
 from oc_app.kernel.references import (
     StableReferenceError, task_context_ref, task_id_from_ref, task_ref,
@@ -29,6 +31,7 @@ class TaskContextApplication:
     get_task: Callable[[str], dict]
     require_task: Callable[..., dict]
     normalize_task_id: Callable[[object], str]
+    changes: ChangePublisher | None = None
 
     def ensure_storage(self) -> None:
         """Fail fast when durable Task Context storage is unavailable."""
@@ -55,7 +58,9 @@ class TaskContextApplication:
         path = self._path(task_id, ref)
         if path in MANAGED_CONTEXT_DOCUMENTS:
             raise PermissionError(f"{path} is managed by the Task workflow")
-        return self._store().write(task_id, path, body, expected_etag=expected_etag)
+        result = self._store().write(task_id, path, body, expected_etag=expected_etag)
+        emit_change(self.changes, "work", task_id, outcome=result)
+        return result
 
     def append(
         self, subject_ref: str, *, destination: str, body: str,
@@ -65,9 +70,11 @@ class TaskContextApplication:
         path = self._path(task_id, destination)
         if path in MANAGED_CONTEXT_DOCUMENTS:
             raise PermissionError(f"{path} is managed by the Task workflow")
-        return self._store().append(
+        result = self._store().append(
             task_id, path, body, title=title, expected_etag=expected_etag,
         )
+        emit_change(self.changes, "work", task_id, outcome=result)
+        return result
 
     def prepare(self, task_id: str) -> dict:
         """Rebuild direct predecessor findings before a Task Session starts.
@@ -169,7 +176,9 @@ class TaskContextApplication:
         }
 
     def write_managed(self, task_id: str, path: str, body: str) -> dict:
-        return self._store().write(task_id, path, body, expected_etag=None)
+        result = self._store().write(task_id, path, body, expected_etag=None)
+        emit_change(self.changes, "work", task_id, outcome=result)
+        return result
 
     def read_managed(self, task_id: str, path: str, *, byte_budget: int) -> dict:
         return self._store().read(task_id, path, byte_budget=byte_budget)

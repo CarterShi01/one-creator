@@ -3,7 +3,6 @@ import { createRoot } from "react-dom/client";
 import { QueryClientProvider } from "@tanstack/react-query";
 import "@/design/styles/framework.css";
 import "@/design/styles/tokens.css";
-import "@/design/styles/patternfly-theme.css";
 import "@/design/styles/global.css";
 import "@/design/styles/controls.css";
 import "@/floorplans/floorplans.css";
@@ -15,9 +14,15 @@ import { setAuthNavigator } from "@/platform/auth";
 import { initializePlatformBridge } from "@/platform/runtime";
 import { initializeWorkspacePresentation } from "@/platform/presentation";
 import { CONNECTION_PATH, createDesktopPlatformBridge } from "./platform-bridge";
-import { nativeFetch, nativeHost } from "./native";
-import { DesktopApplication } from "./App";
-import { ConnectionApplication } from "./connection/ConnectionApplication";
+import { nativeFetch, nativeHost, operationHost } from "./native";
+import { ClientApplication } from "./App";
+import { DiagnosticsSettings } from "@/app/chrome/DiagnosticsPanel";
+import { flushQueryPersistence, initializeQueryPersistence } from "@/query/persistence";
+import { updateConnectionState } from "@/query/connection-state";
+import { initializeResourceChanges } from "@/query/resource-changes";
+import { navigateClient } from "./router";
+import { initializeCommands } from "@/app/workspace/commands";
+import { initializeClientConnection } from "@/query/client-connection";
 
 const root = document.getElementById("root");
 if (!root) throw new Error("OC client root element is missing");
@@ -30,8 +35,14 @@ if (host) {
   // sent by the main process with this device's credential attached.
   apiClient.configure({ baseUrl: "", fetch: nativeFetch(host) });
   setAuthNavigator({
-    signIn: () => { window.location.assign(CONNECTION_PATH); },
-    signOut: () => { void host.auth.signOut().finally(() => window.location.assign(CONNECTION_PATH)); },
+    signIn: () => { navigateClient(CONNECTION_PATH); },
+    signOut: () => {
+      const connection = operationHost(host);
+      void connection.auth.signOut().then((state) => {
+        if (state.phase === "signed_out") navigateClient(CONNECTION_PATH);
+        else updateConnectionState({ actionError: "退出期间账号已改变，当前登录未被更改。" });
+      }, () => updateConnectionState({ actionError: "退出没有完成，请检查当前账号后重试。" }));
+    },
   });
 }
 
@@ -40,16 +51,41 @@ const onConnectionScreen = host !== null && (path === CONNECTION_PATH || path.st
 if (!onConnectionScreen && ["/", "/cockpit/"].includes(path)) {
   window.history.replaceState(null, "", `/cockpit${window.location.search}${window.location.hash}`);
 }
-await initializePlatformBridge(window, createDesktopPlatformBridge(window, host));
-
-if (onConnectionScreen && host) {
-  createRoot(root).render(<StrictMode><ConnectionApplication host={host} /></StrictMode>);
-} else {
-  createRoot(root).render(
-    <StrictMode>
-      <QueryClientProvider client={queryClient}>
-        <DesktopApplication />
-      </QueryClientProvider>
-    </StrictMode>,
-  );
+const bridge = await initializePlatformBridge(window, createDesktopPlatformBridge(window, host));
+initializeClientConnection(bridge);
+await initializeQueryPersistence(queryClient, bridge.queryPersistence, host ? null : window.location.origin);
+initializeResourceChanges(queryClient, bridge.resourceChanges);
+initializeCommands(queryClient, bridge);
+if (host) {
+  host.onNavigate?.((href) => navigateClient(href));
+  let check = 0;
+  const checkCompatibility = async () => {
+    const current = ++check;
+    updateConnectionState({ compatible: false, compatibilityError: null });
+    try {
+      const state = await host.server.compatibility();
+      if (current !== check) return;
+      const unsupported = ["unknown_server", "unsupported_api_contract"].includes(state.reason ?? "");
+      updateConnectionState({
+        compatible: state.compatible,
+        compatibilityError: unsupported ? "这个服务端版本暂不兼容，请更新客户端或检查连接。" : null,
+      });
+      if (state.compatible) await flushQueryPersistence();
+    } catch { if (current === check) updateConnectionState({ compatible: false }); }
+  };
+  host.server.onState((state) => { if (state.endpoint) void checkCompatibility(); });
+  host.auth.onChange(() => window.dispatchEvent(new Event("cockpit-authentication-required")));
+  window.addEventListener("online", () => { void checkCompatibility(); });
+  window.addEventListener("cockpit-platform-resume", () => { void checkCompatibility(); });
+  if (!onConnectionScreen) void checkCompatibility();
 }
+
+createRoot(root).render(
+  <StrictMode>
+    <DiagnosticsSettings>
+      <QueryClientProvider client={queryClient}>
+        <ClientApplication host={host} />
+      </QueryClientProvider>
+    </DiagnosticsSettings>
+  </StrictMode>,
+);

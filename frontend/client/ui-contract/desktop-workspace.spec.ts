@@ -246,8 +246,7 @@ test("900px selected DAG and long CJK object/account labels stay within the desk
   await page.goto(desktop("/cockpit?v=work&work_view=dag&project=algorithm_practice&task=305"));
   await expect(page.locator('.oc-m5-dag-frame[data-state="ready"]')).toBeVisible();
   await expect(page.getByRole("heading", { level: 1, name: "依赖图" })).toBeVisible();
-  await expect(page.getByLabel("项目")).toHaveValue("algorithm_practice");
-  await expect(page.getByLabel("项目").locator("option:checked")).toHaveText(project.title);
+  await expect(page.getByRole("combobox", { name: "项目", exact: true })).toContainText(project.title);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
   await screenshot(page, "900-project-dag-long-labels");
   const trigger = page.getByRole("button", { name: /long-context-owner@example.com.*账户菜单/ });
@@ -335,6 +334,21 @@ test("palette keyboard, focus containment and persisted collapse do not change b
   await expect(page.getByRole("navigation", { name: "业务导航" }).getByRole("link", { name: "知识同步" })).toBeVisible();
 });
 
+test("detail split width survives reload after a keyboard resize", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/cockpit?v=work&task=305");
+  const separator = page.getByRole("separator", { name: "调整详情分栏" });
+  await expect(separator).toBeVisible();
+  const detail = page.locator(".oc-floorplan__detail");
+  const before = (await detail.boundingBox())!.width;
+  await separator.focus(); await page.keyboard.press("ArrowLeft");
+  await expect.poll(async () => (await detail.boundingBox())!.width).toBeGreaterThan(before + 1);
+  const resized = (await detail.boundingBox())!.width;
+  await page.reload();
+  await expect(separator).toBeVisible();
+  await expect.poll(async () => Math.abs((await detail.boundingBox())!.width - resized)).toBeLessThan(2);
+});
+
 test("top-right account opens downward with official native management, safe connection and scoped logout", async ({ page }) => {
   let logout = 0;
   await page.route("**/v1/auth/logout", (route) => { logout += 1; return route.fulfill({ json: { ok: true } }); });
@@ -344,13 +358,13 @@ test("top-right account opens downward with official native management, safe con
   const trigger = page.getByRole("button", { name: /builder@example.com.*账户菜单/ });
   await trigger.click();
   const popover = page.locator(".oc-account-menu__popover");
-  await expect(popover.getByRole("button", { name: "账户与设置" })).toBeVisible();
+  await expect(popover.getByRole("menuitem", { name: "账户与设置" })).toBeVisible();
   // Without a native host there is no connection screen, so no inert control is offered.
   await expect(page.getByRole("button", { name: "连接设置", exact: true })).toHaveCount(0);
   // The account sits in the header's top-right corner, outside the sidebar, and opens downward.
   await expect(page.locator("[data-desktop-header] [data-desktop-account]")).toHaveCount(1);
   await expect(page.locator("[data-desktop-sidebar] .oc-account-menu")).toHaveCount(0);
-  const boxes = await Promise.all([trigger.boundingBox(), popover.boundingBox()]);
+  const boxes = await Promise.all([page.locator(".oc-account-menu__trigger").boundingBox(), popover.boundingBox()]);
   expect(boxes[0]!.y).toBeLessThan(40);
   expect(boxes[0]!.x + boxes[0]!.width).toBeGreaterThan(900 - 24);
   expect(boxes[1]!.y).toBeGreaterThanOrEqual(boxes[0]!.y + boxes[0]!.height);
@@ -361,11 +375,11 @@ test("top-right account opens downward with official native management, safe con
   // Without a native host, Account management opens the official site's Account page in a new window.
   await page.context().route("https://contextoctopus.example/**", (route) => route.fulfill({ contentType: "text/html", body: "<!doctype html><title>Official Account</title>" }));
   await trigger.click();
-  const [account] = await Promise.all([page.waitForEvent("popup"), popover.getByRole("button", { name: "账户与设置" }).click()]);
+  const [account] = await Promise.all([page.waitForEvent("popup"), popover.getByRole("menuitem", { name: "账户与设置" }).click()]);
   await account.waitForURL("https://contextoctopus.example/account");
   await account.close();
   await trigger.click();
-  await popover.getByRole("button", { name: "退出登录" }).click();
+  await popover.getByRole("menuitem", { name: "退出登录" }).click();
   await expect.poll(() => logout).toBe(1);
 });
 

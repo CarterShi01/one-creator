@@ -23,6 +23,8 @@ import secrets
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from typing import Any, Protocol
+from oc_app.platform.change_emission import emit_change
+from oc_app.platform.resource_changes import ChangePublisher
 
 from ..domain import LeaseConflict
 from ..policies.task_lease import (
@@ -128,8 +130,19 @@ class WorkLeaseApplication:
     agent_aliases: Callable[[str], frozenset[str]] | None = None
     project_slugs: Callable[[], tuple[str, ...]] | None = None
     audit: Callable[[dict], object] | None = None
+    changes: ChangePublisher | None = None
 
     # ------------------------------------------------------------ helpers
+    def _save_lease(self, lease: dict, *, expected_revision: int) -> dict:
+        saved = self.repository.save(lease, expected_revision=expected_revision)
+        emit_change(self.changes, "work", str(saved["task_id"]))
+        return saved
+
+    def _save_presence(self, presence: dict) -> dict:
+        saved = self.repository.save_presence(presence)
+        emit_change(self.changes, "work", f"principal://{saved['principal']}")
+        return saved
+
     def _now(self) -> str:
         """The current instant in the one format every stored time uses."""
 
@@ -203,6 +216,7 @@ class WorkLeaseApplication:
                 lease, kind, actor=actor or str(self.actor().principal_id),
                 summary=clean_text(summary, 500), detail=detail, at=at or self._now(),
             )
+            emit_change(self.changes, "work", str(lease["task_id"]))
         except Exception:
             pass
 
@@ -288,7 +302,7 @@ class WorkLeaseApplication:
             **lease, "state": state, "updated_at": now,
             "close": {"reason": reason, "detail": clean_text(detail, 500), "at": now},
         }
-        return self.repository.save(closed, expected_revision=int(lease["revision"]))
+        return self._save_lease(closed, expected_revision=int(lease["revision"]))
 
     def _finish(self, lease: dict, state: str, *, reason: str, blocked: bool, now: str,
                 detail: str = "", exhausted: bool = False) -> dict:
@@ -297,7 +311,7 @@ class WorkLeaseApplication:
         close = {"reason": reason, "detail": clean_text(detail, 500), "at": now}
         if exhausted:
             close["exhausted"] = True
-        closed = self.repository.save({
+        closed = self._save_lease({
             **lease, "state": state, "updated_at": now, "close": close,
             "give_back": {"state": "pending", "blocked": bool(blocked)},
         }, expected_revision=int(lease["revision"]))
@@ -314,7 +328,7 @@ class WorkLeaseApplication:
         if pending.get("state") != "pending":
             return lease
         self._return_task(lease, blocked=bool(pending.get("blocked")))
-        return self.repository.save(
+        return self._save_lease(
             {**lease, "give_back": {**pending, "state": "done"}},
             expected_revision=int(lease["revision"]),
         )
@@ -494,7 +508,7 @@ class WorkLeaseApplication:
         if sent and not updated.get("probe_answered_at"):
             updated["probe_answered_at"] = now
             updated["last_wake_latency_seconds"] = max(0, seconds_between(sent, now))
-        return self.repository.save_presence(updated)
+        return self._save_presence(updated)
 
     # ------------------------------------------------------- Agent-facing
     def register_agent(self, agent: str, wake: str = "human", *,
@@ -537,7 +551,7 @@ class WorkLeaseApplication:
             holder, now=now, level=wake, heartbeat_minutes=heartbeat_minutes or 0,
             detail=detail, projects=served, machine_facts=facts,
         )
-        presence = self.repository.save_presence({
+        presence = self._save_presence({
             **presence, "probe_sent_at": now, "probe_answered_at": None,
             "last_wake_latency_seconds": None,
         })
@@ -683,6 +697,7 @@ class WorkLeaseApplication:
             "question": None, "answer": None, "last_progress": None, "close": None,
             "created_at": now, "updated_at": now,
         }, _token_hash(token))
+        emit_change(self.changes, "work", str(task["id"]))
         try:
             moved = self.work.lease_transition(
                 str(task["id"]), "running", expected_revision=str(task.get("revision")),
@@ -766,7 +781,7 @@ class WorkLeaseApplication:
                     updated["acked_control_revision"] = confirmed
                     acked = True
             try:
-                saved = self.repository.save(updated, expected_revision=int(held["revision"]))
+                saved = self._save_lease(updated, expected_revision=int(held["revision"]))
                 break
             except LeaseConflict:
                 continue
@@ -806,7 +821,7 @@ class WorkLeaseApplication:
                 and seconds_between(now, held["expires_at"])
                 < self.settings.ttl_seconds - self.settings.report_every_seconds):
             try:
-                saved = self.repository.save(
+                saved = self._save_lease(
                     {**held, "expires_at": later(now, self.settings.ttl_seconds),
                      "updated_at": now},
                     expected_revision=int(held["revision"]),
@@ -848,7 +863,7 @@ class WorkLeaseApplication:
         text = clean_text(question, 2000, required=True, label="question")
         answer = held.get("answer")
         if answer and not answer.get("delivered"):
-            saved = self.repository.save(
+            saved = self._save_lease(
                 {**held, "answer": {**answer, "delivered": True}, "updated_at": now},
                 expected_revision=int(held["revision"]),
             )
@@ -864,7 +879,7 @@ class WorkLeaseApplication:
             "id": "q_" + secrets.token_hex(8), "text": text, "options": choices,
             "asked_at": now,
         }
-        saved = self.repository.save({
+        saved = self._save_lease({
             **held, "state": "waiting_human", "question": asked, "answer": None,
             "expires_at": later(now, self.settings.wait_seconds), "updated_at": now,
         }, expected_revision=int(held["revision"]))
@@ -1025,7 +1040,7 @@ class WorkLeaseApplication:
             control.update(desired="pause", pause_reason=text)
         else:
             control.update(desired="continue", pause_reason="")
-        saved = self.repository.save({
+        saved = self._save_lease({
             **lease, "control": control,
             "control_revision": int(lease.get("control_revision") or 0) + 1,
             "updated_at": now,
@@ -1049,7 +1064,7 @@ class WorkLeaseApplication:
             raise LeaseConflict("that question is no longer the open one")
         now = self._now()
         text = clean_text(answer, 4000, required=True, label="answer")
-        saved = self.repository.save({
+        saved = self._save_lease({
             **lease, "state": "active",
             "answer": {"question_id": asked["id"], "text": text,
                        "answered_by": str(self.actor().principal_id), "answered_at": now,
@@ -1175,6 +1190,12 @@ class WorkLeaseApplication:
             scope, paused=pause, note=clean_text(note, 300),
             actor=str(actor.principal_id), at=now,
         )
+        if slug:
+            emit_change(self.changes, "work", f"project://{slug}")
+        else:
+            emit_change(self.changes, "work", "work://dispatch", scope={
+                "read_path": "/v1/work/dispatch", "aggregate": True,
+            })
         for selected in ((slug,) if slug else self._candidate_scopes(None)):
             self._refresh_attention(selected, now=now)
         if self.audit is not None:
@@ -1205,6 +1226,7 @@ class WorkLeaseApplication:
                          for row in rows if str(row.get("client_id") or "").startswith("oc-hand-")})
         for row in rows:
             self.repository.delete_presence(row["agent_key"])
+        emit_change(self.changes, "work", f"principal://{principal}")
         if self.audit is not None:
             try:
                 self.audit({"action": "autopilot-machine-removed", "machine": where,
@@ -1220,7 +1242,7 @@ class WorkLeaseApplication:
         if presence is None or presence.get("principal") != str(self.actor().principal_id):
             raise KeyError(agent_key)
         now = self._now()
-        saved = self.repository.save_presence({
+        saved = self._save_presence({
             **presence, "probe_sent_at": now, "probe_answered_at": None,
             "last_wake_latency_seconds": None,
         })

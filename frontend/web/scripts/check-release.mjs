@@ -41,8 +41,9 @@ for (const policy of ["location = /sw.js", "Service-Worker-Allowed", "location =
   if (!nginx.includes(policy)) failures.push(`PWA delivery policy is missing: ${policy}`);
 }
 
-const worker = await read("public/sw.js");
-if (!worker.includes('url.pathname.startsWith("/v1/")') || /cache\.put\([^\n]*(?:api|v1)/i.test(worker)) {
+const worker = await read("src/pwa/sw.js");
+const workerPolicy = await read("src/pwa/policy.js");
+if (!workerPolicy.includes('path.startsWith("/v1/")') || !worker.includes("appShellNavigation(url)") || /cache\.put\([^\n]*(?:api|v1)/i.test(worker)) {
   failures.push("service worker does not fail closed around Authority API traffic");
 }
 

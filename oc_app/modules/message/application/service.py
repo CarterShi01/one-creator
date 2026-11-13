@@ -4,6 +4,8 @@ from __future__ import annotations
 
 from collections.abc import Callable
 from dataclasses import dataclass
+from oc_app.platform.change_emission import emit_change
+from oc_app.platform.resource_changes import ChangePublisher
 
 from ..api import MessageActor
 from ..domain import (
@@ -21,6 +23,7 @@ class MessageApplication:
     principal_exists: PrincipalDirectory
     notification_observer: Callable[[dict], object] | None = None
     audit: Callable[[dict], object] | None = None
+    changes: ChangePublisher | None = None
 
     def _actor_ref(self) -> str:
         return canonical_principal_ref(self.actor().ref)
@@ -49,6 +52,8 @@ class MessageApplication:
             raise ValueError("recipient_ref is not an active Account principal")
         message = canonical_message(dict(command), producer_id=producer_id, now=self.clock())
         result = self.repository.put(message)
+        if result["created"]:
+            emit_change(self.changes, "message", result["message"]["ref"])
         if result["created"] and self.notification_observer is not None:
             try:
                 self.notification_observer(result["message"])
@@ -80,6 +85,7 @@ class MessageApplication:
         result = self.repository.transition(
             message["message_id"], producer, state, timestamp(at, f"{state}_at"), reason_code,
         )
+        emit_change(self.changes, "message", result["message"]["ref"], outcome=result)
         return {"ok": True, **result}
 
     def open_for(self, producer_id: str, message_type: str,
@@ -152,6 +158,7 @@ class MessageApplication:
             identity, actor_ref, operation, int(expected_revision),
             str(idempotency_key or "").strip(), self.clock(), until,
         )
+        emit_change(self.changes, "message", result["message"]["ref"], outcome=result)
         view = self._view(result["message"], result["disposition"])
         if self.audit is not None and not result.get("replayed"):
             try:

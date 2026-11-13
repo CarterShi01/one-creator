@@ -52,10 +52,14 @@ for (const entry of ["/", "/m"]) test(`waiting lease message from ${entry} opens
   await expect(page.getByRole("link", { name: "进入执行现场" })).toHaveCount(0);
   await page.getByRole("link", { name: "去回答问题", exact: true }).click();
   const url = new URL(page.url());
-  expect(url.searchParams.get("v")).toBe("work");
-  expect(url.searchParams.get("work_view")).toBe("dag");
+  if (entry === "/m") expect(url.pathname).toBe("/m/work");
+  else {
+    expect(url.searchParams.get("v")).toBe("work");
+    expect(url.searchParams.get("work_view")).toBe("dag");
+  }
   expect(url.searchParams.get("task")).toBe("305");
-  const question = page.locator(".oc-m5-lease").getByRole("form", { name: "回答 Agent 的问题" });
+  const question = entry === "/m" ? page.getByRole("form", { name: "回答 Agent 的问题" })
+    : page.locator(".oc-m5-lease").getByRole("form", { name: "回答 Agent 的问题" });
   await expect(question).toContainText("先复盘哪一道题？");
   expect(writes).toEqual([]);
 });

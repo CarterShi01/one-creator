@@ -1,5 +1,6 @@
 import { useState } from "react";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useOperationMutation as useMutation } from "@/query/operation-mutation";
 import type { RouteSnapshot } from "@frontend/frontend-core";
 import type { DispatchAgent, DispatchOverview } from "@oc/contract/work-dispatch";
 import { F5DenseOperations } from "@/floorplans";
@@ -101,7 +102,7 @@ export function AgentConnectionsSurface({ route, navigation, onNavigate }: {
     onNavigate(`/cockpit?${params.toString()}`);
   };
   if (dispatch.isPending) return <section className="oc-agent-state" aria-busy="true"><h1>正在读取已接入的 Agent</h1></section>;
-  if (dispatch.isError) return <section className="oc-agent-state" role="alert"><h1>Agent 连接暂不可达</h1><p>已有接入不会因此被删除，也不会被显示成“没有”。</p><button type="button" onClick={() => void dispatch.refetch()}>重新读取</button></section>;
+  if ((dispatch.isError && dispatch.data === undefined)) return <section className="oc-agent-state" role="alert"><h1>Agent 连接暂不可达</h1><p>已有接入不会因此被删除，也不会被显示成“没有”。</p><button type="button" onClick={() => void dispatch.refetch()}>重新读取</button></section>;
   const counts = { on_call: 0, periodic: 0, needs_reminder: 0 };
   for (const agent of agents) counts[agent.state] += 1;
   return <F5DenseOperations label="Agent Connections" state="normal" route={{ canonicalHref: "/cockpit?v=agent&agent_view=connections", detailParam: "agent", detailPresentation: "drawer", selectionActive: Boolean(selected || showSetup), restorationKey: "agent-connections-title" }}

@@ -5,6 +5,7 @@ import { operationsApi } from "@/query";
 import { AcquisitionDesk } from "./team-acquisition";
 import { currentPatch, errorText, OperationShell, useTeamAction } from "./team-shared";
 import { TeamVersions } from "./team-versions";
+import { Dialog } from "@/ui/primitives";
 
 interface LensProps {
   readonly page: SpacePage;
@@ -312,7 +313,7 @@ export function ReviewLens({ page, onNavigate }: LensProps) {
         </a>
       </header>
       {pending ? (
-        <section className="oc-m8-confirm" role="alertdialog" aria-modal="true" aria-label="确认团队治理动作">
+        <Dialog open className="oc-m8-confirm" role="alertdialog" title="确认团队治理动作" onOpenChange={(open) => { if (!open && !mutation.isPending) setPending(null); }}>
           <strong>确认 {pending.label}？</strong>
           <p>{pending.explanation}</p>
           <button type="button" onClick={() => setPending(null)}>
@@ -321,7 +322,8 @@ export function ReviewLens({ page, onNavigate }: LensProps) {
           <button type="button" disabled={mutation.isPending} onClick={() => mutation.mutate(pending, { onSuccess: () => setPending(null) })}>
             确认写入
           </button>
-        </section>
+          {mutation.isError ? <p role="alert">{errorText(mutation.error)}</p> : null}
+        </Dialog>
       ) : null}
       <div className="oc-m8-governance-flow">
         <section aria-labelledby="team-candidates-title">
@@ -502,7 +504,7 @@ export function RunLens({ page, onNavigate }: LensProps) {
         </a>
       </header>
       {pending ? (
-        <section className="oc-m8-confirm" role="alertdialog" aria-modal="true" aria-label="确认团队任务动作">
+        <Dialog open className="oc-m8-confirm" role="alertdialog" title="确认团队任务动作" onOpenChange={(open) => { if (!open && !mutation.isPending) setPending(null); }}>
           <strong>{pending.label}</strong>
           <p>{pending.explanation}</p>
           <button type="button" onClick={() => setPending(null)}>
@@ -511,7 +513,8 @@ export function RunLens({ page, onNavigate }: LensProps) {
           <button type="button" disabled={mutation.isPending} onClick={() => mutation.mutate(pending, { onSuccess: () => setPending(null) })}>
             确认执行
           </button>
-        </section>
+          {mutation.isError ? <p role="alert">{errorText(mutation.error)}</p> : null}
+        </Dialog>
       ) : null}
       <details open>
         <summary>固定已审证据优化 · SkillOpt</summary>

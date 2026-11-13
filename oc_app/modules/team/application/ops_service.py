@@ -11,6 +11,8 @@ from pathlib import Path
 import yaml
 
 from oc_app.platform.invocation.permissions import require_permission
+from oc_app.platform.change_emission import emit_change
+from oc_app.platform.resource_changes import ChangePublisher
 
 from ..domain import daily_time, resource_name, reviewed_taskset
 from .ops_ports import TeamEvolutionProvider, TeamOpsRepository
@@ -39,6 +41,12 @@ class TeamOpsApplication:
     taskset_id: Callable[[], str] = lambda: "tset_" + secrets.token_hex(10)
     run_id: Callable[[], str] = lambda: "trun_" + secrets.token_hex(10)
     routine_id: Callable[[], str] = lambda: "trt_" + secrets.token_hex(10)
+    changes: ChangePublisher | None = None
+
+    def _changed(self) -> None:
+        emit_change(self.changes, "team", "team://operations", scope={
+            "read_path": "/v1/team/ops/tasksets", "aggregate": True,
+        })
 
     def _acquisition(self) -> TeamAcquisition:
         if self.acquisition is None:
@@ -153,6 +161,7 @@ class TeamOpsApplication:
             "tasks": normalized,
         }
         self.repository.put_taskset(taskset_id, payload)
+        self._changed()
         return {"ok": True, "taskset": self._public_taskset(payload)}
 
     def list_tasksets(self, skill: str = "") -> dict:
@@ -306,6 +315,7 @@ class TeamOpsApplication:
         }
         state.setdefault("routines", []).append(row)
         self.repository.save_state(state)
+        self._changed()
         return {"ok": True, "routine": self._public_routine(row)}
 
     async def disable_routine(self, routine_id: str) -> dict:
@@ -319,6 +329,7 @@ class TeamOpsApplication:
         updated = {**row, "status": "disabled", "updated_at": self.clock()}
         state["routines"][index] = updated
         self.repository.save_state(state)
+        self._changed()
         return {"ok": True, "routine": self._public_routine(updated)}
 
     async def restore_routine(self, routine_id: str) -> dict:
@@ -340,6 +351,7 @@ class TeamOpsApplication:
         updated = {**row, "status": "active", "updated_at": self.clock()}
         state["routines"][index] = updated
         self.repository.save_state(state)
+        self._changed()
         return {"ok": True, "routine": self._public_routine(updated)}
 
     async def run_routine_now(self, routine_id: str, *, dry_run: bool = False) -> dict:
@@ -400,6 +412,7 @@ class TeamOpsApplication:
         state.setdefault("runs", []).append(row)
         state["runs"] = state["runs"][-200:]
         self.repository.save_state(state)
+        self._changed()
 
     async def _find_run(self, run_id: str) -> dict:
         state = self.repository.state()
@@ -434,6 +447,7 @@ class TeamOpsApplication:
                 state["runs"][index] = {**row, "draft_id": draft_id}
                 break
         self.repository.save_state(state)
+        self._changed()
 
     def _routine(self, routine_id: str) -> tuple[dict, int, dict]:
         state = self.repository.state()

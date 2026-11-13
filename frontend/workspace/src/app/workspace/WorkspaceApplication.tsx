@@ -5,7 +5,13 @@ import { admissionApi, probeQueries, queryClient, type PrincipalProbe } from "@/
 import { PreferencesProvider, WorkspaceUiProvider } from "@/state";
 import { PRODUCT_NAME } from "@/platform/product-entry";
 import { getPlatformBridge } from "@/platform/runtime";
+import { useConnectionState } from "@/query/connection-state";
 import { useWorkspaceController } from "./useWorkspaceController";
+import { useCommandPaletteOpen, useNavigationCommands } from "./commands";
+import { WorkspaceCommandPalette } from "../chrome/WorkspaceCommandPalette";
+import { currentCacheIdentity } from "../../query/persistence";
+import { useWorkspaceHistory } from "./history";
+import { peekRequestEpoch } from "../../platform/request-context";
 
 export interface WorkspaceShellProps {
   readonly principal: PrincipalProbe;
@@ -13,13 +19,17 @@ export interface WorkspaceShellProps {
   readonly controller: ReturnType<typeof useWorkspaceController>;
 }
 
-function ApplicationShell({ shell: Shell, principal, onLogout }: {
+function ApplicationShell({ shell: Shell, principal, onLogout, scope }: {
   readonly shell: ComponentType<WorkspaceShellProps>;
   readonly principal: PrincipalProbe;
   readonly onLogout: () => void;
+  readonly scope: string;
 }) {
   const controller = useWorkspaceController();
-  return <Shell principal={principal} onLogout={onLogout} controller={controller} />;
+  useNavigationCommands(controller.branches);
+  useWorkspaceHistory(scope);
+  const palette = useCommandPaletteOpen();
+  return <><Shell principal={principal} onLogout={onLogout} controller={controller} />{palette ? <WorkspaceCommandPalette /> : null}</>;
 }
 
 export function AdmissionGate() {
@@ -52,6 +62,7 @@ export function AdmissionGate() {
 }
 
 export function WorkspaceApplication({ shell }: { readonly shell: ComponentType<WorkspaceShellProps> }) {
+  const connection = useConnectionState();
   const principal = useQuery(probeQueries.principal());
   const refetchPrincipal = principal.refetch;
   const priorAccess = useRef<string | null>(null);
@@ -72,18 +83,19 @@ export function WorkspaceApplication({ shell }: { readonly shell: ComponentType<
       void refetchPrincipal({ cancelRefetch: false });
     };
     const refreshAll = () => {
-      void queryClient.resetQueries({ predicate: (query) => query.queryKey[0] !== "deployment-probe" });
+      void queryClient.invalidateQueries({ predicate: (query) => query.queryKey[0] !== "deployment-probe" });
       refreshPrincipal();
     };
-    const resume = () => { if (document.visibilityState === "visible") refreshAll(); };
     window.addEventListener("cockpit-authentication-required", refreshPrincipal);
     window.addEventListener("cockpit-platform-resume", refreshAll);
-    document.addEventListener("visibilitychange", resume);
-    return () => { window.removeEventListener("cockpit-authentication-required", refreshPrincipal); window.removeEventListener("cockpit-platform-resume", refreshAll); document.removeEventListener("visibilitychange", resume); };
+    return () => { window.removeEventListener("cockpit-authentication-required", refreshPrincipal); window.removeEventListener("cockpit-platform-resume", refreshAll); };
   }, [refetchPrincipal]);
+  if (connection.compatibilityError) return <main className="oc-next-recovery" role="alert"><h1>服务端版本暂不兼容</h1><p>{connection.compatibilityError}</p><button type="button" onClick={() => { void getPlatformBridge().openConnection(); }}>连接设置</button></main>;
+  if (connection.transitioning) return <main className="oc-next-recovery" aria-busy={!principal.isError}><h1>正在确认当前账号</h1><p>连接或账号已改变，旧内容已隐藏。</p><button type="button" onClick={() => void principal.refetch()}>重新连接</button>{getPlatformBridge().capabilities.connectionSettings ? <button type="button" onClick={() => { void getPlatformBridge().openConnection(); }}>连接设置</button> : null}</main>;
   if (principal.isPending) return <main className="oc-next-recovery" aria-busy="true"><h1>正在恢复工作面</h1><p>验证服务端会话后继续，不会先显示错误身份。</p></main>;
-  if (principal.isError) return <main className="oc-next-recovery"><h1>无法确认当前会话</h1><p>这是连接故障，不是“未登录”。当前位置仍然保留。</p><button type="button" onClick={() => void principal.refetch()}>重新连接</button>{getPlatformBridge().capabilities.connectionSettings ? <button type="button" onClick={() => { void getPlatformBridge().openConnection(); }}>连接设置</button> : null}</main>;
+  if (principal.isError && !principal.data) return <main className="oc-next-recovery"><h1>无法确认当前会话</h1><p>这是连接故障，不是“未登录”。当前位置仍然保留。</p><button type="button" onClick={() => void principal.refetch()}>重新连接</button>{getPlatformBridge().capabilities.connectionSettings ? <button type="button" onClick={() => { void getPlatformBridge().openConnection(); }}>连接设置</button> : null}</main>;
   if (principal.data.login_required && !principal.data.authed) return <AdmissionGate />;
-  const principalScope = `${principal.data.principal?.kind ?? "account"}:${principal.data.principal?.id ?? principal.data.user ?? "anonymous"}`;
-  return <PreferencesProvider channel="next" principalScope={principalScope}><WorkspaceUiProvider><ApplicationShell shell={shell} principal={principal.data} onLogout={() => admissionApi.logout()} /></WorkspaceUiProvider></PreferencesProvider>;
+  const principalScope = `${currentCacheIdentity()?.server ?? window.location.origin}:${principal.data.principal?.kind ?? "account"}:${principal.data.principal?.id ?? principal.data.user ?? "anonymous"}`;
+  const uiScope = `${principalScope}:${accessKey}`;
+  return <PreferencesProvider key={principalScope} channel="next" principalScope={principalScope}><WorkspaceUiProvider key={`${uiScope}:${peekRequestEpoch()}`} namespace={uiScope}><ApplicationShell scope={uiScope} shell={shell} principal={principal.data} onLogout={() => admissionApi.logout()} /></WorkspaceUiProvider></PreferencesProvider>;
 }

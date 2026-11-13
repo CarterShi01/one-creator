@@ -1,5 +1,6 @@
 import { useState } from "react";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useOperationMutation as useMutation } from "@/query/operation-mutation";
 import type { RouteSnapshot } from "@frontend/frontend-core";
 import type {
   ReconciliationRequest,
@@ -118,17 +119,17 @@ export function AgentKnowledgeSurface({ route, navigation, onNavigate }: {
   const openRun = (runRef: string) => onNavigate(`/cockpit?v=agent&agent_view=knowledge&run=${encodeURIComponent(runRef)}`);
   const request = useMutation({
     mutationFn: agentKnowledgeApi.request,
-    onSuccess: async (run) => { setNotice("计划已生成；确认前不会写入任何 Owner。"); await refresh(); openRun(run.run_ref); },
+    onSuccess: async (run, _variables, _result, operation) => { setNotice("计划已生成；确认前不会写入任何 Owner。"); await refresh(); operation.run(() => openRun(run.run_ref)); },
     onError: (error) => setNotice(error instanceof Error ? error.message : "计划生成失败"),
   });
   const decide = useMutation({
     mutationFn: ({ run, decision }: { run: ReconciliationRun; decision: "approve_exact" | "dismiss" | "abort" }) => agentKnowledgeApi.decide(run.run_ref, { plan_digest: run.plan_digest ?? "", decision }),
-    onSuccess: async (run) => { setNotice(`更新已进入“${runState(run.state)}”。`); await refresh(); await detail.refetch(); },
+    onSuccess: async (run, _variables, _result, operation) => { setNotice(`更新已进入“${runState(run.state)}”。`); await refresh(); await operation.run(() => detail.refetch()); },
     onError: (error) => setNotice(error instanceof Error ? error.message : "决策失败"),
   });
   const resume = useMutation({
     mutationFn: (run: ReconciliationRun) => agentKnowledgeApi.resume(run.run_ref, run.plan_digest ?? ""),
-    onSuccess: async () => { await refresh(); await detail.refetch(); },
+    onSuccess: async (_data, _variables, _result, operation) => { await refresh(); await operation.run(() => detail.refetch()); },
     onError: (error) => setNotice(error instanceof Error ? error.message : "恢复失败"),
   });
   const bindingState = useMutation({
@@ -165,7 +166,7 @@ export function AgentKnowledgeSurface({ route, navigation, onNavigate }: {
   };
   const busy = request.isPending || decide.isPending || resume.isPending || bindingState.isPending;
   if (page.isPending) return <section className="oc-agent-state" aria-busy="true"><h1>正在读取 Agent 知识覆盖</h1></section>;
-  if (page.isError || !page.data) return <section className="oc-agent-state" role="alert"><h1>知识同步暂不可达</h1><p>Coverage 不会因此前移。</p><button type="button" onClick={() => void page.refetch()}>重新读取</button></section>;
+  if ((page.isError && page.data === undefined) || !page.data) return <section className="oc-agent-state" role="alert"><h1>知识同步暂不可达</h1><p>Coverage 不会因此前移。</p><button type="button" onClick={() => void page.refetch()}>重新读取</button></section>;
   const activeRun = detail.data ?? page.data.runs.find((row) => row.run_ref === selectedRunRef);
   return <F5DenseOperations label="Agent Knowledge" state={page.data.availability === "available" ? "normal" : "partial"}
     route={{ canonicalHref: "/cockpit?v=agent&agent_view=knowledge", detailParam: "run", detailPresentation: "split", selectionActive: Boolean(activeRun), restorationKey: "agent-knowledge-title" }}

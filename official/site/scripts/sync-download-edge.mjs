@@ -3,6 +3,7 @@ import { readFile, writeFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { validateReleaseDescriptor } from "../src/release-contract.js";
+import { updateMetadataPath } from "./update-metadata.mjs";
 
 const root = fileURLToPath(new URL("../", import.meta.url));
 const begin = "# BEGIN OC GENERATED DOWNLOAD ROUTES";
@@ -32,10 +33,27 @@ export function renderDownloadRoutes(release) {
     limit_except GET { deny all; }
 }`;
   });
+  if (release.channel === "stable") {
+    for (const artifact of release.artifacts.filter((artifact) => artifact.available && artifact.signing !== "unsigned"
+      && (artifact.platform !== "macos" || artifact.filename.endsWith(".zip")))) {
+      const url = updateMetadataPath(artifact);
+      locations.push(`location = ${url} {
+    alias /var/www/contextoctopus/current${url};
+    types { }
+    default_type application/yaml;
+    add_header Cache-Control "no-store";
+    add_header Strict-Transport-Security "max-age=31536000" always;
+    add_header X-Content-Type-Options "nosniff" always;
+    limit_except GET { deny all; }
+}`);
+    }
+  }
   return `${begin}\n${locations.join("\n\n")}\n${end}`;
 }
 
 export function replaceDownloadRoutes(source, rendered) {
+  const newline = source.includes("\r\n") ? "\r\n" : "\n";
+  rendered = rendered.replace(/\r?\n/g, newline);
   const start = source.indexOf(begin);
   const finish = source.indexOf(end);
   assert(start >= 0 && finish > start, "Nginx config is missing the generated download-route markers.");

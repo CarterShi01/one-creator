@@ -5,6 +5,7 @@ import type { ProjectDocumentEntry } from "@oc/contract/project-documents";
 import { DESKTOP_PROJECT_DIRECTORY_NODE, useWorkspaceUi } from "@/state";
 import { getWorkspacePresentation } from "@/platform/presentation";
 import { AccessibleTree, type AccessibleTreeRow } from "@/ui";
+import { Dialog } from "@/ui/primitives";
 import "./project-directory.css";
 
 interface ProjectDirectoryProps {
@@ -129,7 +130,7 @@ export function ProjectWorkspace({ projects, selected, route, onNavigate, childr
   const trigger = useRef<HTMLButtonElement>(null);
   const workspace = useRef<HTMLDivElement>(null);
   const primary = useRef<HTMLElement>(null);
-  const dialog = useRef<HTMLDialogElement>(null);
+  const search = useRef<HTMLInputElement>(null);
   const dismiss = useCallback(() => {
     setOpen(false);
     window.requestAnimationFrame(() => {
@@ -139,13 +140,14 @@ export function ProjectWorkspace({ projects, selected, route, onNavigate, childr
   }, [desktop, setOpen]);
   useLayoutEffect(() => {
     const root = workspace.current;
-    if (!desktop || !root) return;
-    let compact = root.getBoundingClientRect().width <= 960;
+    if (!root) return;
+    const threshold = desktop ? 960 : 767;
+    let compact = root.getBoundingClientRect().width <= threshold;
     setOverlay(compact);
     setOpen(!selected && !compact);
     const observer = new ResizeObserver(([entry]) => {
       if (!entry) return;
-      const next = entry.contentRect.width <= 960;
+      const next = entry.contentRect.width <= threshold;
       if (next === compact) return;
       compact = next;
       setOverlay(next);
@@ -169,28 +171,6 @@ export function ProjectWorkspace({ projects, selected, route, onNavigate, childr
     restore(); window.addEventListener("cockpit-focus-restoration", restore);
     return () => window.removeEventListener("cockpit-focus-restoration", restore);
   }, [projects]);
-  useEffect(() => {
-    if (!open) return;
-    if (desktop) {
-      if (!overlay) return;
-      const panel = dialog.current;
-      panel?.showModal();
-      panel?.querySelector<HTMLInputElement>("input")?.focus();
-      return () => panel?.close();
-    }
-    const panel = document.getElementById("project-directory-panel");
-    panel?.querySelector<HTMLElement>("input, button")?.focus();
-    const keyboard = (event: globalThis.KeyboardEvent) => {
-      if (event.key === "Escape") { event.preventDefault(); dismiss(); return; }
-      if (event.key !== "Tab" || !panel) return;
-      const focusable = [...panel.querySelectorAll<HTMLElement>("button:not([disabled]), input:not([disabled])")];
-      const first = focusable[0]; const last = focusable.at(-1);
-      if (!first || !last) return;
-      if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last.focus(); }
-      else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus(); }
-    };
-    document.addEventListener("keydown", keyboard); return () => document.removeEventListener("keydown", keyboard);
-  }, [open, desktop, overlay, dismiss]);
   const onSelect = (slug: string) => {
     onNavigate(slug ? selectedHref(slug, route) : "/cockpit?v=projects");
     setOpen(false);
@@ -198,15 +178,15 @@ export function ProjectWorkspace({ projects, selected, route, onNavigate, childr
   };
   const contents = <div className="oc-project-directory-content">
       <header><button type="button" onClick={() => onSelect("")}><strong>全部项目</strong></button><button type="button" aria-label="关闭项目目录" onClick={dismiss}>×</button></header>
-      <label className="oc-project-tree-search"><span>查找项目</span><input type="search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="名称、路径、类型或标签" /></label>
+      <label className="oc-project-tree-search"><span>查找项目</span><input ref={search} type="search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="名称、路径、类型或标签" /></label>
       <ProjectDirectory projects={projects} selected={selected} query={query} showContext={false} onSelect={onSelect} />
     </div>;
   return <div ref={workspace} className="oc-project-workspace" data-desktop-directory={desktop || undefined} data-directory-open={desktop ? open : undefined} data-directory-overlay={desktop ? overlay : undefined}>
     {!desktop ? <button ref={trigger} type="button" className="oc-project-directory-trigger" aria-expanded={open} aria-controls="project-directory-panel" onClick={() => setOpen(!open)}>项目目录</button> : null}
-    {!desktop && open ? <button type="button" className="oc-project-directory-scrim" aria-label="关闭项目目录" onClick={dismiss} /> : null}
-    {desktop && overlay ? <dialog ref={dialog} id="project-directory-panel" className="oc-project-rail" aria-label="项目目录" onCancel={(event) => { event.preventDefault(); dismiss(); }} onClick={(event) => { if (event.target === event.currentTarget) dismiss(); }}>
+    {overlay ? <Dialog open={open} onOpenChange={(value) => { if (!value) dismiss(); }} title="项目目录" container={workspace.current}
+      initialFocus={search} id="project-directory-panel" className="oc-project-rail">
       {contents}
-    </dialog> : <aside id="project-directory-panel" className="oc-project-rail" data-open={open || undefined} hidden={desktop && !open} role={!desktop && open ? "dialog" : undefined} aria-modal={!desktop && open || undefined} aria-label="项目目录">
+    </Dialog> : <aside id="project-directory-panel" className="oc-project-rail" data-open={open || undefined} hidden={desktop && !open} aria-label="项目目录">
       {contents}
     </aside>}
     <main ref={primary} className="oc-project-main" tabIndex={-1} aria-label="项目工作面">{children}</main>

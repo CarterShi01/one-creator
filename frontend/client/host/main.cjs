@@ -4,7 +4,7 @@
 // from the oc-app:// protocol; the connected OC server only answers data requests,
 // which this process sends with the device's application session attached.
 
-const { app, BrowserWindow, Menu, Tray, nativeImage, ipcMain, dialog, shell, protocol, net, safeStorage } = require("electron");
+const { app, BrowserWindow, Menu, Tray, nativeImage, ipcMain, dialog, shell, protocol, net, safeStorage, screen, Notification, globalShortcut, autoUpdater: updaterLifecycle } = require("electron");
 const fs = require("node:fs");
 const path = require("node:path");
 const { pathToFileURL } = require("node:url");
@@ -12,12 +12,22 @@ const { endpoint, externalUrl, request, trustedAppSender, productState, serverCo
 const { invokeRuntime, runtimeCommand } = require("./lib/runtime.cjs");
 const { appLink } = require("./lib/app-link.cjs");
 const { HEADER } = require("./lib/layout.cjs");
-const { navigateView } = require("./lib/view-navigation.cjs");
 const { APP_ORIGIN, APP_SCHEME, CONTENT_SECURITY_POLICY, isAppUrl, resolveAppFile } = require("./lib/app-protocol.cjs");
-const { createApiProxy } = require("./lib/api-proxy.cjs");
+const { apiRequest, createApiProxy } = require("./lib/api-proxy.cjs");
 const { openPathRequest } = require("./lib/open-path.cjs");
 const { createCredentialStore } = require("./lib/credential-store.cjs");
 const { createDeviceAuth, deviceLabel } = require("./lib/device-auth.cjs");
+const { createDiagnostics, diagnosticOperationId } = require("./lib/diagnostics.cjs");
+const { createDiagnosticRequest, createDiagnosticFetch } = require("./lib/diagnostic-request.cjs");
+const { createQueryPersistence } = require("./lib/query-persistence.cjs");
+const { createResourceStream } = require("./lib/resource-stream.cjs");
+const { createWindowState, visibleBounds, workspaceRoute } = require("./lib/window-state.cjs");
+const { commandMetadata, commandMenuTemplate, HOST_COMMANDS } = require("./lib/command-menu.cjs");
+const { AsyncLocalStorage } = require("node:async_hooks");
+const { createDesktopSettings } = require("./lib/desktop-settings.cjs");
+const { createGlobalShortcut } = require("./lib/global-shortcut.cjs");
+const { createDesktopNotifications } = require("./lib/desktop-notifications.cjs");
+const { createUpdater, prepareUpdateRuntime, restoreUpdateRuntime } = require("./lib/updater.cjs");
 
 protocol.registerSchemesAsPrivileged([{
   scheme: APP_SCHEME,
@@ -30,8 +40,22 @@ const prepareUninstallMode = process.argv.filter((argument) => argument === "--p
 const data = productState(process.argv, app.getPath("home"));
 if (data.custom) app.setPath("userData", path.join(data.root, "browser-profile"));
 if (testMode && process.env.OC_DESKTOP_TEST_STATE) app.setPath("userData", process.env.OC_DESKTOP_TEST_STATE);
+const diagnostics = createDiagnostics({ directory: path.join(app.getPath("userData"), "logs") });
+const operationContext = new AsyncLocalStorage();
+const windowContext = new AsyncLocalStorage();
+const log = (type, content, operationId = operationContext.getStore() ?? null) => diagnostics.append({ type, content, operationId });
+const dataFetch = createDiagnosticFetch({ fetch: (url, init) => net.fetch(url, init), log });
+log("lifecycle", { event: "start", version: app.getVersion(), system: process.platform });
+process.on("uncaughtExceptionMonitor", (error) => log("error", { event: "main-error", error: error.name }));
+app.on("will-quit", () => log("lifecycle", { event: "quit" }));
 
-let window;
+const windows = new Map();
+const windowIds = new WeakMap();
+const windowCommands = new Map();
+let focusedWindow = null;
+let windowState;
+let windowIdentity = null;
+let windowSaveTimer;
 let tray;
 let busy = false;
 let quitting = false;
@@ -39,6 +63,93 @@ let pendingAppLink = process.argv.find((argument) => argument.startsWith("contex
 let lastState = { mode: null, endpoint: null, phase: "unconfigured" };
 let currentOrigin = null;
 let statusTimer;
+let queryPersistence;
+let resourceStream;
+let compatibilityProbe = null;
+let desktopSettings;
+let globalKey;
+let messageNotifications;
+let updaterService;
+let notificationError = null;
+let updateResumeError = null;
+
+function desktopStatus() {
+  return {
+    notifications: { enabled: desktopSettings?.state.notifications ?? false, supported: Notification.isSupported(), error: notificationError },
+    shortcut: globalKey?.state() ?? { accelerator: "CommandOrControl+Shift+Space", registered: false, error: null },
+    updates: { ...(updaterService?.state ?? { supported: false, phase: "unsupported", version: null, percent: null, error: null }),
+      ...(updateResumeError ? { error: updateResumeError } : {}) },
+    storageError: desktopSettings?.error ?? null,
+  };
+}
+function desktopChanged() { notify("oc:desktop-state", desktopStatus()); }
+function notificationScope() {
+  const cache = queryPersistence?.state;
+  return cache?.identity && cache.identity.server === currentOrigin ? { ...cache.identity, epoch: cache.epoch } : null;
+}
+function sameNotificationScope(scope) {
+  const current = notificationScope();
+  return current && scope && current.epoch === scope.epoch && current.server === scope.server
+    && current.account === scope.account && current.revision === scope.revision;
+}
+async function openNotification(href, scope) {
+  if (!sameNotificationScope(scope)) return;
+  const route = workspaceRoute(href);
+  const window = activeWindow();
+  if (!window) { await createProductWindow(route); return; }
+  resumeWindow();
+  window.webContents.send("oc:navigate", route);
+}
+
+function activeWindow() {
+  const scoped = windowContext.getStore();
+  if (scoped && !scoped.isDestroyed() && windows.has(scoped.id)) return scoped;
+  const focused = BrowserWindow.getFocusedWindow();
+  if (focused && windows.has(focused.id)) return focused;
+  if (focusedWindow && !focusedWindow.isDestroyed()) return focusedWindow;
+  return [...windows.values()].find((window) => !window.isDestroyed()) ?? null;
+}
+
+function saveWindows() {
+  clearTimeout(windowSaveTimer);
+  if (!windowState) return;
+  const records = [...windows.values()].filter((window) => !window.isDestroyed()).map((window) => ({
+    id: windowIds.get(window),
+    route: workspaceRoute(isAppUrl(window.webContents.getURL()) ? window.webContents.getURL() : "/cockpit", { connection: true }),
+    bounds: window.getNormalBounds(), maximized: window.isMaximized(),
+  }));
+  windowState.save(records, queryPersistence?.state.identity ?? null);
+}
+
+function scheduleWindowSave() {
+  clearTimeout(windowSaveTimer);
+  windowSaveTimer = setTimeout(saveWindows, 150);
+  windowSaveTimer.unref();
+}
+
+async function invokeHostCommand(id, window = activeWindow()) {
+  if (!window || !HOST_COMMANDS.has(id)) throw new TypeError("不支持的本机命令。");
+  if (id === "app.quit") return windowContext.run(window, quitApplication);
+  if (id === "app.export-logs") return windowContext.run(window, exportDiagnostics);
+  const methods = { "edit.undo": "undo", "edit.redo": "redo", "edit.cut": "cut",
+    "edit.copy": "copy", "edit.paste": "paste", "edit.select-all": "selectAll" };
+  window.webContents[methods[id]]();
+}
+
+function showCommandMenu(window) {
+  const commands = windowCommands.get(window.id);
+  if (!commands) return;
+  const invoke = (id) => {
+    const target = activeWindow();
+    const command = target && windowCommands.get(target.id)?.find((command) => command.id === id);
+    if (!command?.enabled) { dialog.showErrorBox("命令不可用", "请在当前窗口选择可用命令。"); return; }
+    if (HOST_COMMANDS.has(id)) {
+      void windowContext.run(target, command(command.label, () => invokeHostCommand(id, target)))
+        .catch((error) => dialog.showErrorBox("命令未能完成", error.message));
+    } else target.webContents.send("oc:command", id);
+  };
+  Menu.setApplicationMenu(Menu.buildFromTemplate(commandMenuTemplate(commands, invoke)));
+}
 
 /** The bundled interface: packaged next to main.cjs, or the client app build in development. */
 function appRoot() {
@@ -53,23 +164,72 @@ function appRoot() {
 }
 
 function authorize(event) {
-  if (!window || !trustedAppSender(event, window.webContents, APP_ORIGIN)) {
+  const window = BrowserWindow.fromWebContents(event.sender);
+  if (!window || !windows.has(window.id) || !trustedAppSender(event, window.webContents, APP_ORIGIN)) {
     throw new Error("只有 OC 本机界面可以执行此操作。");
+  }
+  return window;
+}
+
+function changedConnectionResponse() {
+  return {
+    status: 409, headers: { "content-type": "application/json", "x-oc-local-error": "connection_changed" },
+    body: JSON.stringify({ error: "connection_changed" }),
+  };
+}
+
+function handle(channel, callback) {
+  ipcMain.handle(channel, (event, value, operationId = null, connectionEpoch = null) => {
+    const window = authorize(event);
+    if (connectionEpoch !== null && (!Number.isSafeInteger(connectionEpoch) || connectionEpoch !== queryPersistence.state.epoch)) {
+      log("error", { event: "scope-changed" }, diagnosticOperationId(operationId));
+      if (channel === "oc:api") {
+        return { ...changedConnectionResponse(), connectionEpoch: queryPersistence.state.epoch };
+      }
+      throw new Error("连接或账号已改变，请重新读取后再操作。");
+    }
+    return windowContext.run(window, () => operationContext.run(diagnosticOperationId(operationId), async () => {
+      const result = await callback(event, value);
+      if (result && typeof result === "object" && !Array.isArray(result)) {
+        return { ...result, connectionEpoch: queryPersistence.state.epoch };
+      }
+      return result;
+    }));
+  });
+}
+
+function command(name, callback) {
+  return () => {
+    const operationId = require("node:crypto").randomUUID();
+    log("action", { event: "command", control: "menu", name }, operationId);
+    return operationContext.run(operationId, callback);
+  };
+}
+
+function notify(channel, value, except = null) {
+  for (const window of windows.values()) {
+    if (!window.isDestroyed() && window.webContents.id !== except) window.webContents.send(channel, value);
   }
 }
 
-function notify(channel, value) {
-  if (window && !window.isDestroyed()) window.webContents.send(channel, value);
-}
-
 function rememberState(state) {
+  const previous = currentOrigin;
   lastState = state;
   try { currentOrigin = state?.endpoint ? endpoint(state.endpoint) : null; } catch { currentOrigin = null; }
+  queryPersistence?.setConnection(currentOrigin);
+  void resourceStream?.sync();
+  if (previous !== currentOrigin) { compatibilityProbe = null; deviceAuth.cancel(previous); }
+  if (previous && previous !== currentOrigin) {
+    for (const window of windows.values()) window.webContents.send("oc:navigate", "/connect");
+  }
+  if (previous !== currentOrigin) log("host", { event: "connection", state: currentOrigin ? "connected" : "disconnected", server: currentOrigin });
 }
 
-async function invoke(action, input = {}) {
+async function invoke(action, input = {}, operationId = operationContext.getStore() ?? null) {
   if (busy) throw new Error("另一项 OC 操作仍在进行，请等待它结束后再检查状态。");
   busy = true;
+  const started = Date.now();
+  log("host", { event: "runtime-start", command: action }, operationId);
   try {
     const command = testMode && process.env.OC_DESKTOP_TEST_RUNTIME
       ? { file: process.execPath, args: [process.env.OC_DESKTOP_TEST_RUNTIME] }
@@ -87,7 +247,11 @@ async function invoke(action, input = {}) {
     if (result.state) rememberState(result.state);
     else if ("phase" in result) rememberState(result);
     notify("oc:connection-state", lastState);
+    log("host", { event: "runtime-end", command: action, durationMs: Date.now() - started }, operationId);
     return result;
+  } catch (error) {
+    log("error", { event: "runtime-failed", command: action, error: error.name, durationMs: Date.now() - started }, operationId);
+    throw error;
   } finally { busy = false; }
 }
 
@@ -116,9 +280,17 @@ function installId() {
 const deviceAuth = createDeviceAuth({
   store: credentials,
   label: deviceLabel(undefined, undefined, installId()),
-  fetch: (url, init) => net.fetch(url, init),
+  fetch: dataFetch,
   openBrowser: (url) => shell.openExternal(url),
-  onChange: (state) => notify("oc:auth-state", state),
+  onChange: (state) => {
+    log("host", { event: "auth", phase: state.phase });
+    if (state.origin && state.origin !== currentOrigin) return;
+    if ((state.phase === "signed_out" && queryPersistence?.state.identity)
+        || (state.phase === "signed_in" && queryPersistence?.state.identity
+          && queryPersistence.state.identity.account !== state.account)) queryPersistence?.clear();
+    notify("oc:auth-state", state);
+    void resourceStream?.sync();
+  },
 });
 
 const apiProxy = createApiProxy({
@@ -134,24 +306,39 @@ const apiProxy = createApiProxy({
     const saved = credentials.get(origin);
     if (!saved) return;
     try {
-      const response = await net.fetch(`${origin}/v1/me`, {
+      const response = await dataFetch(`${origin}/v1/me`, {
         headers: { accept: "application/json", authorization: `Bearer ${saved.token}` }, redirect: "manual",
       });
       const probe = response.ok ? await response.json() : null;
-      if (probe && probe.authed === false) deviceAuth.forget(origin);
+      if (probe && probe.authed === false) deviceAuth.forget(origin, saved.token);
     } catch { /* unreachable: keep the sign-in */ }
   },
 });
 
-async function compatibility() {
-  if (!currentOrigin) return { compatible: false, reason: "not_connected" };
-  try {
-    const response = await net.fetch(`${currentOrigin}/v1/server-info`, {
-      headers: { accept: "application/json" }, redirect: "manual",
-    });
-    if (!response.ok) return { compatible: false, reason: "server_info_unavailable" };
-    return serverCompatibility(await response.json());
-  } catch { return { compatible: false, reason: "unreachable" }; }
+const diagnosticApiRequest = createDiagnosticRequest({ request: apiProxy, log });
+
+function compatibility(force = false) {
+  const origin = currentOrigin;
+  if (!origin) return Promise.resolve({ compatible: false, reason: "not_connected" });
+  if (!force && compatibilityProbe?.origin === origin && Date.now() - compatibilityProbe.at < 15_000) return compatibilityProbe.promise;
+  const probe = { origin, at: Date.now(), promise: null };
+  probe.promise = (async () => {
+    try {
+      const response = await dataFetch(`${origin}/v1/server-info`, {
+        headers: { accept: "application/json" }, redirect: "manual", signal: AbortSignal.timeout(15_000),
+      });
+      if (origin !== currentOrigin) return { compatible: false, reason: "connection_changed" };
+      if (!response.ok) return { compatible: false, reason: "server_info_unavailable" };
+      const result = serverCompatibility(await response.json());
+      if (!result.compatible && queryPersistence?.state.identity) queryPersistence.clear();
+      return result;
+    } catch { return { compatible: false, reason: "unreachable" }; }
+  })().then((result) => {
+    if (!result.compatible && compatibilityProbe === probe) compatibilityProbe = null;
+    return result;
+  });
+  compatibilityProbe = probe;
+  return probe.promise;
 }
 
 async function officialOrigin() {
@@ -169,21 +356,41 @@ async function openAccount() {
   return { opened: true };
 }
 
-function load(route) {
+function load(route, window = activeWindow()) {
+  if (!window) throw new Error("没有可用的 OC 窗口。");
+  log("navigation", { event: "navigate", from: window.webContents.getURL().replace(APP_ORIGIN, ""), to: route });
   return window.loadURL(`${APP_ORIGIN}${route}`);
 }
 
+function navigate(route) {
+  const window = activeWindow();
+  if (window) window.webContents.send("oc:navigate", workspaceRoute(route, { connection: true }));
+}
+
+async function exportDiagnostics() {
+  const window = activeWindow();
+  const result = await dialog.showSaveDialog(window, {
+    title: "导出诊断日志", defaultPath: `OC-diagnostics-${new Date().toISOString().slice(0, 10)}.jsonl.gz`,
+    filters: [{ name: "诊断日志", extensions: ["gz"] }],
+  });
+  if (result.canceled || !result.filePath) return false;
+  await fs.promises.writeFile(result.filePath, diagnostics.export(), { mode: 0o600 });
+  return true;
+}
+
 async function handleAppLink(raw) {
+  const window = activeWindow();
   const link = appLink(raw);
   if (!window || window.isDestroyed()) { pendingAppLink = raw; return { opened: false }; }
   resumeWindow();
   if (link.action === "account") return openAccount();
-  if (link.action === "connection") { await load("/connect"); return { opened: true }; }
-  if (link.action === "connect") { await load(`/connect?endpoint=${encodeURIComponent(link.origin)}`); return { opened: true }; }
+  if (link.action === "connection") { navigate("/connect"); return { opened: true }; }
+  if (link.action === "connect") { navigate(`/connect?endpoint=${encodeURIComponent(link.origin)}`); return { opened: true }; }
   return { opened: true };
 }
 
 async function confirmExternal(raw) {
+  const window = activeWindow();
   const url = externalUrl(raw);
   const { response } = await dialog.showMessageBox(window, {
     type: "question", buttons: ["取消", "打开浏览器"], defaultId: 0, cancelId: 0,
@@ -206,6 +413,11 @@ async function openLink(raw) {
 }
 
 function resumeWindow() {
+  const window = activeWindow();
+  if (!window) {
+    void createProductWindow("/cockpit").catch((error) => dialog.showErrorBox("无法打开窗口", error.message));
+    return;
+  }
   if (window.isMinimized()) window.restore();
   window.show();
   window.focus();
@@ -213,7 +425,7 @@ function resumeWindow() {
 
 function showConnection() {
   resumeWindow();
-  void load("/connect");
+  navigate("/connect");
 }
 
 function background() {
@@ -221,23 +433,107 @@ function background() {
     const icon = nativeImage.createFromPath(iconPath);
     if (icon.isEmpty()) throw new Error("OC 应用图标缺失，请修复安装。");
     tray = new Tray(icon.resize({ width: 16, height: 16 }));
-    tray.setToolTip("OC 主机正在后台运行");
+    tray.setToolTip("OC 正在后台运行");
     tray.setContextMenu(Menu.buildFromTemplate([
       { label: "打开 OC", click: resumeWindow },
       { label: "连接与运行状态", click: showConnection },
-      { label: "退出 OC…", click: () => { resumeWindow(); window.close(); } },
+      { label: "退出 OC…", click: () => { void quitApplication(); } },
     ]));
     tray.on("click", resumeWindow);
   }
-  window.hide();
+  activeWindow()?.hide();
 }
 
-async function closeWindow(event) {
+function displayAreas() {
+  const primary = screen.getPrimaryDisplay();
+  return [primary.workArea, ...screen.getAllDisplays().filter((display) => display.id !== primary.id).map((display) => display.workArea)];
+}
+
+async function createProductWindow(route, restored = null) {
+  const bounds = visibleBounds(restored?.bounds, displayAreas());
+  const window = new BrowserWindow({
+    ...bounds, minWidth: Math.min(900, bounds.width), minHeight: Math.min(640, bounds.height),
+    title: "OC", icon: iconPath, backgroundColor: "#f3f6f8",
+    ...(process.platform === "win32" ? {
+      titleBarStyle: "hidden",
+      titleBarOverlay: { color: "#f7f9fa", symbolColor: "#18242d", height: HEADER },
+      autoHideMenuBar: true,
+    } : process.platform === "darwin" ? { titleBarStyle: "hiddenInset" } : {}),
+    webPreferences: {
+      preload: path.join(__dirname, "preload.cjs"), nodeIntegration: false,
+      contextIsolation: true, sandbox: true, webSecurity: true,
+    },
+  });
+  const id = window.id;
+  windows.set(id, window);
+  windowIds.set(window, restored?.id ?? require("node:crypto").randomUUID());
+  focusedWindow = window;
+  const contents = window.webContents;
+  log("lifecycle", { event: "window-open" });
+  contents.on("render-process-gone", () => log("error", { event: "renderer-gone" }));
+  contents.on("will-navigate", (event, raw) => {
+    let target;
+    try { target = new URL(raw); } catch { event.preventDefault(); return; }
+    if (isAppUrl(target) && ["/cockpit", "/connect"].includes(target.pathname)) return;
+    event.preventDefault();
+    void windowContext.run(window, () => openLink(raw)).catch((error) => dialog.showErrorBox("无法打开链接", error.message));
+  });
+  contents.on("will-redirect", (event, raw) => {
+    if (!isAppUrl(raw)) event.preventDefault();
+  });
+  contents.on("will-attach-webview", (event) => event.preventDefault());
+  contents.setWindowOpenHandler(({ url }) => {
+    if (isAppUrl(url) && new URL(url).pathname === "/cockpit") {
+      void createProductWindow(workspaceRoute(url)).catch((error) => dialog.showErrorBox("无法打开窗口", error.message));
+    } else {
+      void windowContext.run(window, () => openLink(url)).catch((error) => dialog.showErrorBox("无法打开链接", error.message));
+    }
+    return { action: "deny" };
+  });
+  contents.session.setPermissionRequestHandler((_contents, permission, callback) => callback(permission === "clipboard-sanitized-write"));
+  contents.session.setPermissionCheckHandler((_contents, permission) => permission === "clipboard-sanitized-write");
+  contents.on("did-navigate-in-page", scheduleWindowSave);
+  for (const event of ["resize", "move", "maximize", "unmaximize"]) window.on(event, scheduleWindowSave);
+  window.on("focus", () => { focusedWindow = window; showCommandMenu(window); });
+  window.on("close", (event) => {
+    void windowContext.run(window, () => closeWindow(event));
+  });
+  window.on("closed", () => {
+    windows.delete(id);
+    windowCommands.delete(id);
+    if (focusedWindow === window) focusedWindow = null;
+    log("lifecycle", { event: "window-close" });
+    if (!quitting) saveWindows();
+  });
+  await load(workspaceRoute(route, { connection: true }), window);
+  if (restored?.maximized) window.maximize();
+  saveWindows();
+  return window;
+}
+
+async function quitApplication() {
+  const window = activeWindow();
+  if (!window) { quitting = true; saveWindows(); app.quit(); return; }
+  await windowContext.run(window, () => closeWindow({ preventDefault() {} }, true));
+}
+
+async function closeWindow(event, all = false) {
+  const window = activeWindow();
   if (quitting || (testMode && process.env.OC_DESKTOP_TEST_CLOSE !== "1")) return;
+  if (!all && windows.size > 1) return;
   event.preventDefault();
   if (busy) { await dialog.showMessageBox(window, { message: "OC 操作仍在进行，请完成后再退出。" }); return; }
   if (!lastState.mode || lastState.viewerOnly) {
+    if (!all && lastState.mode && desktopSettings?.state.notifications) {
+      const { response } = await dialog.showMessageBox(window, {
+        type: "question", buttons: ["取消", "继续接收通知", "退出 OC"], defaultId: 0, cancelId: 0,
+        message: "关闭 OC", detail: "留在后台可以继续接收需要你处理的消息，点击系统通知或使用全局快捷键可重新打开。",
+      });
+      if (response === 1) { try { background(); } catch (error) { dialog.showErrorBox("无法转入后台", error.message); } return; }
+      if (response !== 2) return;
+    }
     quitting = true;
+    saveWindows();
     tray?.destroy();
     app.quit();
     return;
@@ -248,7 +544,7 @@ async function closeWindow(event) {
       type: "warning", buttons: ["取消", "仅退出界面"], defaultId: 0, cancelId: 0,
       message: "无法确认本机运行状态", detail: `${error.message}\n仅退出界面不会停止本机服务。`,
     });
-    if (response === 1) { quitting = true; app.quit(); }
+    if (response === 1) { quitting = true; saveWindows(); app.quit(); }
     return;
   }
   if (lastState.mode !== "create") {
@@ -257,7 +553,7 @@ async function closeWindow(event) {
       message: "保留旧版 Agent 接入",
       detail: "旧版桌面认领的 Agent 授权和运行组件将保留。退出界面不会停止它们；清理请使用原有明确退出流程。",
     });
-    if (response === 1) { quitting = true; tray?.destroy(); app.quit(); }
+    if (response === 1) { quitting = true; saveWindows(); tray?.destroy(); app.quit(); }
     return;
   }
   const { response } = await dialog.showMessageBox(window, {
@@ -270,6 +566,7 @@ async function closeWindow(event) {
   try {
     await invoke("stop", { confirmed: true });
     quitting = true;
+    saveWindows();
     tray?.destroy();
     app.quit();
   } catch (error) { dialog.showErrorBox("尚未安全停止", error.message); }
@@ -313,66 +610,119 @@ else {
   app.on("second-instance", (_event, argv) => {
     const link = argv.find((argument) => argument.startsWith("contextoctopus:"));
     if (link) void handleAppLink(link).catch((error) => dialog.showErrorBox("无效的应用链接", error.message));
-    else if (window) resumeWindow();
+    else resumeWindow();
   });
   app.on("open-url", (event, url) => {
     event.preventDefault();
     void handleAppLink(url).catch((error) => dialog.showErrorBox("无效的应用链接", error.message));
   });
-  app.on("activate", () => { if (window) resumeWindow(); });
+  app.on("activate", resumeWindow);
   app.on("before-quit", (event) => {
-    if (!quitting && !testMode && window && !window.isDestroyed()) { event.preventDefault(); window.close(); }
+    if (quitting || testMode) { quitting = true; saveWindows(); return; }
+    event.preventDefault();
+    void quitApplication();
   });
   app.whenReady().then(async () => {
-    serveApp(appRoot());
-    window = new BrowserWindow({
-      width: 1360, height: 940, minWidth: 900, minHeight: 640,
-      title: "OC", icon: iconPath, backgroundColor: "#f3f6f8",
-      ...(process.platform === "win32" ? {
-        titleBarStyle: "hidden",
-        titleBarOverlay: { color: "#f7f9fa", symbolColor: "#18242d", height: HEADER },
-        autoHideMenuBar: true,
-      } : process.platform === "darwin" ? { titleBarStyle: "hiddenInset" } : {}),
-      webPreferences: {
-        preload: path.join(__dirname, "preload.cjs"), nodeIntegration: false,
-        contextIsolation: true, sandbox: true, webSecurity: true,
+    queryPersistence = await createQueryPersistence({
+      directory: path.join(app.getPath("userData"), "query-cache"),
+      getSession: (origin) => credentials.get(origin),
+      onChange: (event, source) => {
+        void resourceStream?.sync();
+        if (event.kind === "clear" || event.kind === "scope") messageNotifications?.reset();
+        if (event.kind === "clear") windowState?.clearRoutes();
+        if (event.identity) {
+          if (windowIdentity && (windowIdentity.server !== event.identity.server || windowIdentity.account !== event.identity.account)) {
+            windowState?.clearRoutes();
+            for (const window of windows.values()) window.webContents.send("oc:navigate", "/cockpit");
+          }
+          windowIdentity = event.identity;
+        }
+        notify("oc:query-cache", event, event.kind === "update" ? source : null);
+      },
+      log,
+    });
+    const restored = queryPersistence.restore();
+    windowIdentity = restored.identity;
+    if (restored.client && restored.identity) currentOrigin = endpoint(restored.identity.server);
+    desktopSettings = await createDesktopSettings({ file: path.join(app.getPath("userData"), "desktop-settings.json"), log });
+    const updateRuntime = { invoke, getState: () => lastState, getOrigin: () => currentOrigin, settings: desktopSettings };
+    if (desktopSettings.state.resumeOrigin) {
+      try {
+        await restoreUpdateRuntime(updateRuntime);
+      } catch {
+        updateResumeError = "更新后的本机 OC 自动恢复未完成，请到连接设置确认运行状态。";
+        log("error", { event: "native-update", error: "Error" });
+      }
+    }
+    updaterService = createUpdater({
+      updater: app.isPackaged ? require("electron-updater").autoUpdater : null,
+      packaged: app.isPackaged, origin: require("./package.json").ocUpdateOrigin,
+      changed: desktopChanged, log,
+      beforeInstall: async () => {
+        await prepareUpdateRuntime(updateRuntime);
+        saveWindows();
       },
     });
-    Menu.setApplicationMenu(Menu.buildFromTemplate([
-      { label: "OC", submenu: [
-        { label: "连接与运行状态", click: showConnection },
-        { label: "账户与套餐", click: () => { void openAccount().catch((error) => dialog.showErrorBox("账户暂不可用", error.message)); } },
-        { label: "退出…", accelerator: "CmdOrCtrl+Q", click: () => window.close() },
-      ] },
-      { label: "编辑", submenu: [{ role: "undo" }, { role: "redo" }, { type: "separator" }, { role: "cut" }, { role: "copy" }, { role: "paste" }, { role: "selectAll" }] },
-      { label: "工作面", submenu: [
-        { label: "后退", accelerator: "Alt+Left", click: () => { try { navigateView(window.webContents, "back"); } catch { /* nothing to go back to */ } } },
-        { label: "前进", accelerator: "Alt+Right", click: () => { try { navigateView(window.webContents, "forward"); } catch { /* nothing to go forward to */ } } },
-        { label: "刷新", accelerator: "CmdOrCtrl+R", click: () => { try { navigateView(window.webContents, "reload"); } catch { /* not loaded yet */ } } },
-      ] },
-    ]));
-    const contents = window.webContents;
-    contents.on("will-navigate", (event, raw) => {
-      let target;
-      try { target = new URL(raw); } catch { event.preventDefault(); return; }
-      if (isAppUrl(target) && !target.pathname.startsWith("/handbook")) return;
-      event.preventDefault();
-      void openLink(raw).catch((error) => dialog.showErrorBox("无法打开链接", error.message));
+    updaterLifecycle?.on("before-quit-for-update", () => { quitting = true; saveWindows(); });
+    updaterService.schedule();
+    globalKey = createGlobalShortcut({ globalShortcut, resume: resumeWindow, log });
+    globalKey.register(desktopSettings.state.shortcut);
+    if (process.platform === "win32") app.setAppUserModelId(require("./package.json").build.appId);
+    messageNotifications = createDesktopNotifications({
+      Notification, getScope: notificationScope,
+      enabled: () => desktopSettings.state.notifications,
+      isForeground: () => [...windows.values()].some((window) => !window.isDestroyed() && window.isFocused() && window.isVisible() && !window.isMinimized()),
+      readMessage: async (id, scope) => {
+        if (!sameNotificationScope(scope)) throw new Error("Notification scope changed");
+        const response = await operationContext.run(null, () => diagnosticApiRequest(apiRequest({
+          path: `/v1/messages/${id}`, method: "GET", headers: { "x-request-id": require("node:crypto").randomUUID() },
+        })));
+        if (!sameNotificationScope(scope) || response.status !== 200 || response.bodyEncoding || response.body.length > 512 * 1024) {
+          throw new Error("Message notification could not be read");
+        }
+        return JSON.parse(response.body);
+      },
+      open: openNotification,
+      onError: (message) => { notificationError = message; desktopChanged(); },
+      log: (type, content) => log(type, content, null),
     });
-    contents.on("will-redirect", (event, raw) => {
-      if (!raw.startsWith(`${APP_ORIGIN}/`)) event.preventDefault();
+    resourceStream = await createResourceStream({
+      fetch: dataFetch,
+      log,
+      getConnection: async () => {
+        const origin = currentOrigin;
+        const cache = queryPersistence.state;
+        if (!origin || !cache.identity || cache.identity.server !== origin) return null;
+        const saved = credentials.get(origin);
+        if (!saved?.token || saved.account !== cache.identity.account) return null;
+        if (!(await compatibility()).compatible || origin !== currentOrigin
+          || cache.epoch !== queryPersistence.state.epoch) return null;
+        return { origin, token: saved.token, epoch: cache.epoch };
+      },
+      onNotice: (event) => {
+        if (event.epoch !== queryPersistence.state.epoch) return;
+        if (event.type === "identity" || (event.type === "change" && event.change.resource === "account")) {
+          queryPersistence.clear();
+          return;
+        }
+        notify("oc:resource-stream", event);
+        messageNotifications.change(event);
+      },
+      onUnauthorized: async (origin, token) => {
+        if (origin !== currentOrigin || credentials.get(origin)?.token !== token) return;
+        const response = await dataFetch(`${origin}/v1/me`, {
+          headers: { accept: "application/json", authorization: `Bearer ${token}` },
+          credentials: "omit", redirect: "manual", signal: AbortSignal.timeout(10_000),
+        });
+        if (response.ok && (await response.json()).authed === false) deviceAuth.forget(origin, token);
+      },
     });
-    contents.on("will-attach-webview", (event) => event.preventDefault());
-    contents.setWindowOpenHandler(({ url }) => {
-      void openLink(url).catch((error) => dialog.showErrorBox("无法打开链接", error.message));
-      return { action: "deny" };
-    });
-    contents.session.setPermissionRequestHandler((_contents, permission, callback) => callback(permission === "clipboard-sanitized-write"));
-    contents.session.setPermissionCheckHandler((_contents, permission) => permission === "clipboard-sanitized-write");
-    window.on("close", (event) => { void closeWindow(event); });
-    window.on("closed", () => { clearInterval(statusTimer); });
-
-    ipcMain.handle("oc:invoke", async (event, value) => {
+    void resourceStream.sync();
+    app.on("will-quit", () => { clearInterval(statusTimer); resourceStream.close(); globalKey.close(); messageNotifications.close(); updaterService?.close(); });
+    windowState = await createWindowState({ file: path.join(app.getPath("userData"), "workspace-windows.json"), log });
+    serveApp(appRoot());
+    Menu.setApplicationMenu(Menu.buildFromTemplate([{ label: "OC", submenu: [{ role: "quit" }] }]));
+    handle("oc:invoke", async (event, value) => {
       authorize(event);
       const validated = request(value);
       const result = await invoke(validated.action, validated.input);
@@ -381,37 +731,153 @@ else {
       }
       return result;
     });
-    ipcMain.handle("oc:api", async (event, value) => { authorize(event); return apiProxy(value); });
-    ipcMain.handle("oc:compatibility", async (event) => { authorize(event); return compatibility(); });
-    ipcMain.handle("oc:auth", async (event, action) => {
+    handle("oc:diagnostics", async (event, value) => {
+      authorize(event);
+      if (!value || typeof value !== "object" || Array.isArray(value)) throw new TypeError("无效的诊断操作。");
+      if (value.action === "append") {
+        diagnostics.append(value.entry);
+        return;
+      }
+      if (value.action === "read") return diagnostics.read(value.operationId ?? null);
+      if (value.action === "enabled") return diagnostics.setEnabled(value.enabled);
+      if (value.action === "clear") return diagnostics.clear();
+      if (value.action === "export") return exportDiagnostics();
+      throw new TypeError("不支持的诊断操作。");
+    });
+    handle("oc:api", async (event, value) => {
+      authorize(event);
+      const validated = apiRequest(value);
+      const epoch = queryPersistence.state.epoch;
+      const origin = currentOrigin;
+      if (!["GET", "HEAD"].includes(validated.method)) {
+        const info = await compatibility();
+        if (!info.compatible) {
+          log("error", { event: "request-blocked", method: validated.method, path: validated.path, status: 426,
+            requestId: validated.headers["x-request-id"], stage: "compatibility" }, validated.operationId ?? null);
+          return { status: 426, headers: { "content-type": "application/json", "x-oc-local-error": "server_incompatible" }, body: JSON.stringify({ error: "server_incompatible" }) };
+        }
+        if (epoch !== queryPersistence.state.epoch || origin !== currentOrigin) {
+          return changedConnectionResponse();
+        }
+      }
+      const response = await operationContext.run(validated.operationId ?? null, () => diagnosticApiRequest(validated));
+      if (epoch !== queryPersistence.state.epoch || origin !== currentOrigin) {
+        log("error", { event: "scope-changed" }, validated.operationId ?? null);
+        return changedConnectionResponse();
+      }
+      if (validated.path.split("?", 1)[0] === "/v1/me" && response.status === 200) {
+        const probe = JSON.parse(response.body);
+        const actor = probe.principal;
+        if (origin && actor && typeof actor.id === "string") {
+          const saved = credentials.get(origin);
+          if (saved && saved.account !== actor.id) credentials.set(origin, { ...saved, account: actor.id });
+          queryPersistence.confirm({
+            server: origin, account: actor.id,
+            revision: `${actor.kind ?? "account"}:${actor.permission_revision ?? 0}:${actor.access_revision ?? 0}`,
+          });
+        } else if (origin && probe.login_required === false) {
+          queryPersistence.confirm({ server: origin, account: "public", revision: "0" });
+        } else if (queryPersistence.state.identity) queryPersistence.clear();
+      }
+      return response;
+    });
+    handle("oc:query-cache", async (event, value) => {
+      authorize(event);
+      if (!value || typeof value !== "object" || Array.isArray(value)) throw new TypeError("缓存请求无效。");
+      if (value.action === "restore") return queryPersistence.restore();
+      if (value.action === "persist") return queryPersistence.persist(value.client, value.epoch, event.sender.id);
+      if (value.action === "clear") { queryPersistence.clear(); return; }
+      throw new TypeError("不支持的缓存操作。");
+    });
+    handle("oc:compatibility", async (event) => { authorize(event); return compatibility(); });
+    handle("oc:desktop", async (_event, value) => {
+      if (!value || typeof value !== "object" || Array.isArray(value) || typeof value.action !== "string"
+        || Object.keys(value).some((key) => !["action", "input"].includes(key))
+        || Object.keys(value).length !== (value.action === "configure" ? 2 : 1)) throw new TypeError("桌面操作无效。");
+      if (value.action === "state") return desktopStatus();
+      if (value.action === "configure") {
+        const input = value.input;
+        if (!input || typeof input !== "object" || Array.isArray(input) || Object.keys(input).length === 0
+          || Object.keys(input).some((key) => !["notifications", "shortcut"].includes(key))
+          || (Object.hasOwn(input, "notifications") && typeof input.notifications !== "boolean")) throw new TypeError("桌面设置无效。");
+        if (Object.hasOwn(input, "shortcut")) {
+          const result = globalKey.register(input.shortcut, () => desktopSettings.save(input));
+          if (result.error) { desktopChanged(); throw new Error(result.error); }
+        } else desktopSettings.save(input);
+        if (!desktopSettings.state.notifications) messageNotifications.reset();
+        notificationError = null; desktopChanged(); return desktopStatus();
+      }
+      if (value.action === "notify") {
+        if (!Notification.isSupported() || !desktopSettings.state.notifications) return { shown: false };
+        const notification = new Notification({ title: "OC · 系统通知已开启", body: "需要你处理的消息会在这里提示，不显示正文。" });
+        notification.on("click", resumeWindow);
+        notification.on("failed", () => { notificationError = "系统通知未能显示，请检查系统的通知设置。"; desktopChanged(); });
+        notification.show();
+        log("host", { event: "native-notification", state: "connected" });
+        return { shown: true };
+      }
+      if (!updaterService) throw new Error("当前客户端尚未提供更新能力。");
+      if (value.action === "check-update") { await updaterService.check(); return desktopStatus(); }
+      if (value.action === "download-update") { await updaterService.download(); return desktopStatus(); }
+      if (value.action === "install-update") { await updaterService.install(); return desktopStatus(); }
+      throw new TypeError("桌面操作无效。");
+    });
+    handle("oc:auth", async (event, action) => {
       authorize(event);
       if (!["status", "signin", "cancel", "signout"].includes(action)) throw new Error("不支持的登录操作。");
-      if (action === "cancel") return deviceAuth.cancel();
+      if (action === "cancel") return deviceAuth.cancel(currentOrigin);
       if (!currentOrigin) return { phase: "signed_out", origin: null };
       if (action === "status") return deviceAuth.state(currentOrigin);
-      if (action === "signout") return deviceAuth.signOut(currentOrigin);
+      if (action === "signout") { await deviceAuth.signOut(currentOrigin); return deviceAuth.state(currentOrigin); }
       try { return await deviceAuth.begin(currentOrigin); }
       catch (error) { return { ...deviceAuth.state(currentOrigin), error: error.message }; }
     });
-    ipcMain.handle("oc:account", async (event) => { authorize(event); return openAccount(); });
-    ipcMain.handle("oc:menu", async (event) => {
-      authorize(event);
+    handle("oc:account", async (event) => { authorize(event); return openAccount(); });
+    handle("oc:resource-stream", async () => resourceStream.state);
+    handle("oc:commands", async (event, value) => {
+      const window = authorize(event);
+      if (!value || typeof value !== "object" || Array.isArray(value)) throw new TypeError("命令请求无效。");
+      if (value.action === "publish") {
+        windowCommands.set(window.id, commandMetadata(value.commands));
+        if (window === activeWindow()) showCommandMenu(window);
+      } else if (value.action === "invoke") await invokeHostCommand(value.id, window);
+      else throw new TypeError("命令请求无效。");
+    });
+    handle("oc:window", async (_event, value) => {
+      if (!currentOrigin) throw new Error("请先选择要连接的 OC。");
+      const window = await createProductWindow(workspaceRoute(value));
+      return { opened: true, id: windowIds.get(window) };
+    });
+    handle("oc:menu", async (event) => {
+      const window = authorize(event);
       const menu = Menu.getApplicationMenu();
       if (!menu) throw new Error("应用菜单尚未就绪。");
       menu.popup({ window });
       return { opened: true };
     });
-    ipcMain.handle("oc:external", async (event, value) => { authorize(event); return confirmExternal(value); });
-    ipcMain.handle("oc:open-path", async (event, value) => {
+    handle("oc:external", async (event, value) => { authorize(event); return confirmExternal(value); });
+    handle("oc:open-path", async (event, value) => {
       authorize(event);
       const target = openPathRequest(value, currentOrigin);
       const result = await shell.openPath(target);
       return { opened: result === "" };
     });
 
-    await load("/connect?auto=1");
+    const savedWindows = windowState.restore(restored.identity, displayAreas());
+    const defaultRoute = restored.client ? "/cockpit" : "/connect?auto=1";
+    if (savedWindows.length) {
+      for (const record of savedWindows) {
+        const sameAccount = windowIdentity?.server === restored.identity?.server && windowIdentity?.account === restored.identity?.account;
+        await createProductWindow(sameAccount ? record.route ?? defaultRoute : "/cockpit", record);
+      }
+    } else await createProductWindow(defaultRoute);
+    if (restored.client) {
+      void invoke("status").catch(() => {
+        log("host", { event: "connection", state: "error", server: currentOrigin });
+      });
+    }
     statusTimer = setInterval(() => {
-      if (!window.isVisible() || busy || !lastState.viewerOnly) return;
+      if (![...windows.values()].some((window) => window.isVisible()) || busy || !lastState.viewerOnly) return;
       void invoke("status").catch(() => {
         notify("oc:connection-state", { ...lastState, phase: "error" });
       });

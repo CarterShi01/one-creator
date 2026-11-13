@@ -555,6 +555,12 @@ class ManagedOCGraph:
             if result.status != "observed":
                 raise GraphError(self.releases.status().last_error or "not_ready",
                                  "Managed release did not become active: " + str(result.status))
+        services = getattr(getattr(self.compiled.index, "channels", None), "services", None)
+        if services is not None:
+            from oc_app.platform.change_emission import emit_change
+            emit_change(getattr(services, "resource_changes", None), "team", "team://accepted", scope={
+                "read_path": "/v1/team/tree", "aggregate": True,
+            })
         return result
 
     def status(self):

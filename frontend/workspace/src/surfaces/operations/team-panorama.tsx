@@ -163,7 +163,7 @@ export function TeamPanorama({ page, route, onNavigate }: { readonly page: Space
   }, [invalidManagedSelection, route.params.team_item, route.params.team_view, selected?.kind]);
 
   if (roleMap.isPending) return <section className="oc-m8-state" aria-busy="true"><h1>正在读取 Team Role 目录</h1></section>;
-  if (roleMap.isError) return <section className="oc-m8-state" role="alert"><h1>Team Role 目录不可达</h1><p>{errorText(roleMap.error)}</p><button type="button" onClick={() => void roleMap.refetch()}>重试</button></section>;
+  if ((roleMap.isError && roleMap.data === undefined)) return <section className="oc-m8-state" role="alert"><h1>Team Role 目录不可达</h1><p>{errorText(roleMap.error)}</p><button type="button" onClick={() => void roleMap.refetch()}>重试</button></section>;
   if (invalidManagedSelection) {
     return <section className="oc-m8-state" role="alert"><h1>所选引用不属于当前授权 generation</h1><p>旧 pin 不会被名称或静态 ref 替换；请明确选择当前版本。</p><button type="button" onClick={() => onNavigate(currentPatch({ team_node: null, team_item: null, team_view: null }))}>读取当前授权目录</button></section>;
   }

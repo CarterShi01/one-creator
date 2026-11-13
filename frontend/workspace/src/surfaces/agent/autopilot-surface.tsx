@@ -1,5 +1,7 @@
 import { useState, type ReactNode } from "react";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { fallbackPoll } from "@/query/resource-changes";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useOperationMutation as useMutation } from "@/query/operation-mutation";
 import type { DispatchMachine } from "@oc/contract/work-dispatch";
 import { F5DenseOperations } from "@/floorplans";
 import { EvidenceFooter, IdentityBand } from "@/ui";
@@ -36,7 +38,7 @@ function MachineCard({ machine, labels, busy, onRemove, onNavigate }: {
 function AddMachine({ known, onClose }: { readonly known: ReadonlySet<string>; readonly onClose: () => void }) {
   const setup = useQuery(agentQueries.autopilotSetup());
   const registration = useMutation({ mutationFn: agentApi.createAutopilotRegistration });
-  const dispatch = useQuery({ ...agentQueries.dispatch(), refetchInterval: registration.data ? 3_000 : 15_000 });
+  const dispatch = useQuery({ ...agentQueries.dispatch(), refetchInterval: () => fallbackPoll(registration.data ? 3_000 : 15_000) });
   const [copied, setCopied] = useState(false);
   const command = registration.data ? autopilotInstallCommand(setup.data, registration.data.token) : null;
   const joined = (dispatch.data?.machines ?? []).filter((machine) => machine.online && !known.has(machine.machine));
@@ -76,7 +78,7 @@ export function AutopilotSurface({ navigation, onNavigate }: {
   const machines = dispatch.data?.machines ?? [];
   const labels = new Map((setup.data?.agents ?? []).map((agent) => [agent.id, agent.label] as const));
   const online = machines.filter((machine) => machine.online);
-  return <F5DenseOperations label="OC Autopilot" state={dispatch.isError ? "partial" : "normal"} route={{ canonicalHref: "/cockpit?v=agent&agent_view=autopilot", restorationKey: "agent-autopilot-title" }}
+  return <F5DenseOperations label="OC Autopilot" state={(dispatch.isError && dispatch.data === undefined) ? "partial" : "normal"} route={{ canonicalHref: "/cockpit?v=agent&agent_view=autopilot", restorationKey: "agent-autopilot-title" }}
     identity={<IdentityBand eyebrow="Agent" title="自动驾驶" meta={<span>{online.length} 台机器在线 · {machines.reduce((total, machine) => total + machine.held.length, 0)} 个任务在做</span>}
       actions={<button type="button" onClick={() => setAdding(true)}>＋ 添加机器</button>} />}
     tertiaryNavigation={navigation}

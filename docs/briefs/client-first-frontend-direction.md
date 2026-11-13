@@ -1,6 +1,11 @@
 # 客户端优先的前端：方向与改造范围
 
-> 状态：方向文档，尚未实现。写给负责实现的 Agent。
+> 状态：实施中。日志、数据层、单页/多窗口外壳、统一控件、原生能力和独立手机工作面主要代码已落地。
+> 控件性能、手机内问答/审核及生产 PWA 真离线冷启动已有本地证据；新版真实 Electron 回归、
+> 系统通知/全局键仍因执行权限拒绝待批准。独立本地双版本验证壳及 Node 隔离检查已补齐，
+> 但尚未实际安装运行，不能视为全量验收通过。
+> 2026-11-13 按 owner 要求提交源码至 master，提交使用 `[skip ci]`；不发布、不执行部署，
+> 也未伪造 CI 绕过安装器保护。写给负责实现与测试验收的 Agent。
 > 范围：桌面客户端、网页版、手机版三端（`frontend/`）。官网不在范围内。
 > 日期：2026-11-12。基于 master `a26e4ea2` 的代码调研。
 
@@ -93,6 +98,13 @@ OC 的事实在服务端，主要由 Agent 经 MCP 写入；人以看和审阅�
   - 这需要后端配合，是本块最大的跨端工作。事件来源见第七节第 1 项。
 - **写入先在本地生效**。把这件事做成数据层的统一约定（成功、回滚、失败提示），不要每个工作面各写一遍。
 - **减少首屏请求**。先量一下各主要页面冷启动发了多少请求，再决定是并行、合并还是在服务端加聚合读取。不要预先大改 `query/views`。
+  - 2026-11-12 本地生产包 + 固定 API 夹具基线：消息 4 次、项目概况 9 次、工作看板 8 次，
+    包含身份探测与操作目录。项目/工作分别有 4/5 次看板列读取，不能把它们直接当重复请求合并。
+  - 复验：在 `frontend/client` 运行 `npm run test:cold-start`，见
+    [生产包采样配置](../../frontend/client/playwright.cold-start.config.ts) 与
+    [采样测试](../../frontend/client/ui-contract/cold-start.spec.ts)。
+    这是浏览器加载客户端生产包时的冷缓存请求数量，不是带真实服务端延迟的性能或原生 IPC 耗时结论；
+    开发模式的 StrictMode 取消/重发不计入这个基线。
 
 **完成标准**：客户端第二次启动，在任何网络请求返回之前就显示出上次的内容；Agent 写入一条消息，界面 2 秒内出现，且期间没有定时轮询；断网时已看过的内容仍可浏览，并明确标出"离线"。
 
@@ -258,3 +270,104 @@ owner 于 2026-11-12 决定：手机端先保持网页应用，是否套原生�
 - 手机通知沿用现有渠道（浏览器推送、飞书投递），不新增中转服务。
 - 留给以后的背景：网页应用的推送在 iOS 上要求先添加到主屏幕，在国内安卓上基本不可用；套原生壳能解决，
   但厂商推送需要中转服务，与"官方只管账号和会员、不做中转"的部署原则冲突。
+
+## 八、Linux 测试机交接（2026-11-13）
+
+owner 说明测试部署机为 Linux 后，先推进不依赖 Windows 的验收与交接。
+Windows 专项单独保留为未验收，不再阻塞 Linux 检查，也不把它们从原始完成标准中删除。
+此处不是部署授权：没有连接部署机或升级真实实例，不触发 CI。
+本轮实现随当前源码提交交付；测试机须拉取包含此节及 `test:client-first-live` 的提交，
+核对版本后再按下列步骤执行。提交不包含原有无关未跟踪文件、依赖目录或测试截图。
+
+### 环境与隔离
+
+- 在 Linux 的独立测试 checkout、独立虚拟环境和本机文件系统上执行，不复用真实实例的数据目录。
+- Python 3.12 及当前锁定依赖；Contexture 使用 source manager 按锁返回的源码，
+  不把旧 `vendor/contexture` 或开发机的 `.gen` 绝对路径当成部署输入。
+- Node 至少 22.12（当前本地验证使用 26.13）；先在 `frontend/workspace` 安装锁定依赖，
+  再安装 `frontend/client` / `frontend/web` 各自的锁定依赖，不能共用一份 lock。
+  下列 Web / PWA 验收不需要 Electron 分发、Windows 安装器或宿主依赖安装。
+- Playwright 使用该 checkout 对应的 Chromium；缺少浏览器或系统库时再按 Playwright 提示补齐。
+  以下命令从仓库根执行，假设 `.venv` 已按当前项目依赖准备好；不会自动修改或启动部署中的 OC。
+
+### 后端与实时链路
+
+```bash
+set -eu
+ROOT="$PWD"
+PYTHON="$ROOT/.venv/bin/python"
+CONTEXTURE_SOURCE="$("$PYTHON" ops/source_manager.py path --environment core --id contexture)"
+export PYTHONPATH="$CONTEXTURE_SOURCE:$ROOT"
+
+"$PYTHON" -m unittest \
+  oc_app.tests.test_http_diagnostics \
+  oc_app.tests.test_resource_changes \
+  oc_app.tests.test_resource_stream \
+  oc_app.tests.test_resource_change_owners
+
+export OC_STREAM_FIXTURE_EXEC="$("$PYTHON" -c 'import json, sys; print(json.dumps([sys.executable]))')"
+(cd frontend/web && npm run test:client-first-live)
+```
+
+若 source manager 尚未准备锁定源码，先按项目现有流程运行
+`python ops/source_manager.py prepare --environment core --id contexture`；
+不要静默改用其他版本。临时数据库和文件 watcher 必须在 Linux 本机支持权限语义的临时目录，
+不要通过放松权限检查让测试通过。
+
+新增的 `test:client-first-live` 串行运行 Web 与手机两条浏览器链路，复用真实
+Contexture MCP、Message owner、权限过滤与 SSE，不启动 Electron：
+
+1. 浏览器请求经测试传输转到回环临时后端，实际 EventSource 接收真实帧。
+   无关页面读取使用既有界面夹具；不会据此声称整个生产服务已经验收。
+2. SSE 健康时连续 16 秒没有业务读取轮询；MCP 提交的新消息在 2 秒内可见。
+3. 手机发布的是 owner 定义的待处理消息，不通过改写前端数据把状态更新伪装成待办。
+4. 浏览器断网后已读内容仍在；同时由临时后端关闭真实流，确认无活跃连接后再写入，
+   重连后通过补读显示。不能仅靠 Chromium 离线开关假设已有长连接已断开。
+5. 推送及恢复不发任何浏览器业务写入。通过后生成 JSON 测试附件，记录实际延迟与恢复结果。
+
+本地已通过相关后端单元合同 44 项，包括待处理夹具兼容性；新增两条完整浏览器实时链路
+已在开发机使用 Windows Python 3.12、真实临时后端和 Chromium 实际通过，
+**尚未在 Linux 测试机实际执行**，不能混作 Linux 部署证据。
+旧客户端浏览器实时测试也明确移除了通用界面夹具的 SSE 503 拦截，避免它遮住真实流。
+该轮真实测试另修正了两项关联问题：IndexedDB 的属性访问抛错不能阻断平台桥启动；
+缓存错误必须与离线提示并列显示，不能遮住当前离线事实。存储被拒绝、联网读取、
+断网后保留内存内容及错误共存已有浏览器回归，未放宽身份提示或缓存恢复条件。
+
+### Web、手机和生产 PWA
+
+```bash
+(cd frontend/workspace && npm test && npm run typecheck)
+(cd frontend/web && \
+  node scripts/lint-source.mjs && \
+  npm run check:architecture && \
+  npm run check:css-tokens && \
+  npm run test:ui-contract && \
+  npm exec playwright -- test --config playwright.ui-contract.config.ts mobile-independent.spec.ts --workers=1 && \
+  npm run test:pwa)
+```
+
+这些命令顺序运行，避免同一 Playwright 配置的端口互抢；已有进程占用默认端口时，
+先确认进程归属，或使用配置提供的端口环境变量，不按名称批量杀进程。
+当前开发机证据：Web 完整 86 项与手机功能 8 项合跑 94/94、共享单测 97 项、
+host Node 完整 100 项、桌面渲染层缓存专项 3 项及生产 PWA 真离线冷启动通过；
+Web/手机真实 MCP-SSE 两条旅程另行通过。Web 与独立桌面 UI 最新生产构建、
+类型检查和 bundle 边界通过。这是开发机证据，不是 Linux 测试机的执行结果。
+完整 Web `npm test` 的既有 handbook mapping 一项失败、品牌校验两份官网 SVG 的 CRLF
+字节差异仍单独记录，不把它们隐藏为本轮通过，也不修改无关映射或官网资产。
+
+### 部署后检查与保留项
+
+隔离测试通过后，再按[当前原生部署说明](../../deployment/README.md)在测试实例验证实际
+HTTPS edge 上的 `/v1/changes` 没有缓冲：使用测试账号和真实 Agent 写入，确认两秒更新、
+健康无轮询、断线补读，以及注销/换号/权限撤销不会恢复旧账号缓存。
+不要拿回环夹具证明公网 TLS、真实身份或 systemd 部署已经通过。
+手机主屏幕安装、系统浏览器推送等设备相关行为也要按实际设备表达证据边界。
+
+以下保留为后续 Windows 专项，不要求 Linux 测试机伪装运行：
+
+- 最新 Electron 的本地打包、IPC、双窗口和原生菜单/焦点回归。
+- 后台/关闭全窗的系统通知及点击，全局快捷键冲突与恢复，真实文件拖入。
+- 独立双版本验证壳的实际安装、下载、替换、重启和状态保留；其 Node 检查不能代替安装。
+  未签名测试包与仅验证壳内的静态传输替身也不能证明生产签名或官方 HTTPS。
+
+Linux 交接可独立完成；原始全平台完成状态须继续明确这些尚未通过的门。

@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useOperationMutation as useMutation } from "@/query/operation-mutation";
 import type { DispatchOverview, DispatchProject, Lease } from "@oc/contract/work-dispatch";
 import { F5DenseOperations } from "@/floorplans";
 import { EvidenceFooter } from "@/ui";

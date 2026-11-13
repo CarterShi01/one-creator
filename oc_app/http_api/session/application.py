@@ -182,6 +182,18 @@ class SessionHttpApplication:
             attributes.append("Secure")
         return "; ".join(attributes)
 
+    def _cache_cookie(self, account: str = "", credential: str = "") -> str:
+        # A non-credential hint selects the browser's local read cache before
+        # HTTP returns. Login/logout replace it together with the HttpOnly session.
+        name = "__Host-oc_cache_scope" if self.config.cookie_secure else "oc_cache_scope"
+        tag = hmac.new(self.session_secret.encode(), f"oc-cache-scope\0{account}\0{credential}".encode(),
+                       hashlib.sha256).hexdigest() if account and credential and self.session_secret else ""
+        attributes = [f"{name}={tag}", "Path=/", "SameSite=Lax",
+                      f"Max-Age={int(self.session_ttl) if tag else 0}"]
+        if self.config.cookie_secure:
+            attributes.append("Secure")
+        return "; ".join(attributes)
+
     @staticmethod
     async def _body(receive: Any) -> bytes:
         raw = bytearray()
@@ -282,6 +294,7 @@ class SessionHttpApplication:
             document = await self._self_projection(credential)
             principal = self.public_principal(document) if document else None
         bypass = self.config.bypass_token is not None
+        cookie = None if request.headers.get("authorization") else self._cache_cookie(principal["id"] if principal else "", credential or "")
         await self._respond(send, 200, {
             "login_required": not bypass,
             "authed": bypass or principal is not None,
@@ -289,7 +302,7 @@ class SessionHttpApplication:
             "principal": principal,
             "bypass": bypass,
             "login_url": "/v1/auth/start" if self.config.login_enabled else None,
-        })
+        }, headers=[(b"set-cookie", cookie.encode())] if cookie else None)
 
     async def _start(self, query: dict[str, str], send: Any) -> None:
         handoff = self.config.handoff
@@ -312,7 +325,7 @@ class SessionHttpApplication:
         await self._redirect(send, target, status=302,
                              cookies=[self._binder_cookie(binder, FLOW_TTL_SECONDS)])
 
-    def _sign_in(self, identity) -> str:
+    def _sign_in(self, identity) -> tuple[str, str]:
         handoff = self.config.handoff
         # WorkOS and the official Home both define the issuer as an HTTPS
         # origin. AuthKit normalizes that origin without a trailing slash,
@@ -331,9 +344,10 @@ class SessionHttpApplication:
             raise PermissionError(error)
         if not self.session_secret:
             raise RuntimeError("account_session_not_configured")
-        return self.account_api.issue_session(
+        token = self.account_api.issue_session(
             result["account"], secret=self.session_secret, ttl_seconds=self.session_ttl,
         )
+        return token, str(result["account"]["id"])
 
     async def _callback(self, request: WebRequest, query: dict[str, str], send: Any) -> None:
         handoff = self.config.handoff
@@ -360,18 +374,18 @@ class SessionHttpApplication:
                 ),
                 now_ms=int(self.clock() * 1000),
             )
-            token = self._sign_in(identity)
+            token, account = self._sign_in(identity)
         except (HandoffError, PermissionError, RuntimeError, ValueError) as error:
             reason = "identity_not_linked" if str(error) == "identity_not_linked" else "sign_in_failed"
             separator = "&" if "?" in return_to else "?"
             await self._redirect(send, f"{return_to}{separator}auth_error={reason}", cookies=[clear_binder])
             return
-        await self._redirect(send, return_to, cookies=[self._cookie(token), clear_binder])
+        await self._redirect(send, return_to, cookies=[self._cookie(token), clear_binder, self._cache_cookie(account, token)])
 
     async def _logout(self, send: Any) -> None:
         target = (f"{self.config.handoff.official_origin}/api/auth/logout"
                   if self.config.handoff is not None else "/")
-        await self._redirect(send, target, cookies=[self._cleared_cookie()])
+        await self._redirect(send, target, cookies=[self._cleared_cookie(), self._cache_cookie()])
 
     # ------------------------------------------------------------------ desktop application
 
