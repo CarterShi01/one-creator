@@ -218,6 +218,7 @@
     ],
     "smoke_imports": [
       "oc_app.bootstrap.application",
+      "oc_app.bootstrap.graph_admin",
       "oc_app.hosts.service.main",
       "deployment.native.__main__",
       "deployment.native.server",

@@ -21,3 +21,4 @@ rfc8785==0.1.4
 rpds-py==2026.9.1
 uvicorn==0.52.4
 pywebpush==2.5.0
+watchfiles==1.3.0

@@ -2,7 +2,10 @@
 
 from __future__ import annotations
 
+import json
+import re
 import tempfile
+import tomllib
 import unittest
 from pathlib import Path
 from unittest import mock
@@ -24,6 +27,29 @@ def _common(python: Path, library: Path) -> None:
     _file(library / "asyncio/__init__.py")
     _file(python / "include/Python.h")
     _file(python / "share/man/python.1")
+
+
+class RuntimeDependencyLockTest(unittest.TestCase):
+    def test_product_runtime_dependencies_are_present_in_core_lock(self) -> None:
+        project = tomllib.loads((build_bundle.REPO / "pyproject.toml").read_text(encoding="utf-8"))
+        policy = json.loads(
+            (build_bundle.REPO / "deployment/product-source-manifest.json").read_text(encoding="utf-8")
+        )
+        excluded = {
+            "contexture-mcp",
+            *(name.lower().replace("_", "-") for name in policy["forbidden_dependencies"]),
+        }
+        required = {
+            re.match(r"[A-Za-z0-9_.-]+", requirement).group(0).lower().replace("_", "-")
+            for requirement in project["project"]["dependencies"]
+        } - excluded
+        locked = {
+            match.group(1).lower().replace("_", "-")
+            for match in re.finditer(
+                r"(?m)^([A-Za-z0-9_.-]+)==", (build_bundle.LOCKS / "core.lock").read_text(encoding="utf-8")
+            )
+        }
+        self.assertEqual(required - locked, set())
 
 
 class TrimPythonTest(unittest.TestCase):
