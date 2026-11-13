@@ -49,6 +49,13 @@ class OcApplicationRuntime(Channels):
             )
         else:
             self.services = services
+        from ..modules.space.application.watcher import SpaceChangeWatcher
+        folder = getattr(self.services, "space_api", None)
+        watch_path = getattr(getattr(folder, "folder", None), "watch_path", None)
+        self.space_watcher = SpaceChangeWatcher(
+            watch_path() if callable(watch_path) else None,
+            self.services.resource_changes,
+        ) if callable(watch_path) else None
 
     async def open(self) -> None:
         lifecycle = getattr(self.agent_gateway, "lifespan", None)
@@ -57,6 +64,8 @@ class OcApplicationRuntime(Channels):
         refresh_lifecycle = getattr(self.plan_lease_refresher, "lifespan", None)
         if callable(refresh_lifecycle):
             self.plan_lease_refresher = await self.enter(refresh_lifecycle())
+        if self.space_watcher is not None:
+            self.space_watcher = await self.enter(self.space_watcher.lifespan())
 
     async def close(self) -> None:
         # ``enter`` owns transport unwinding.  Clearing no application service

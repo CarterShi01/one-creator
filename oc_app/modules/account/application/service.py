@@ -9,6 +9,8 @@ from typing import Any
 
 from oc_app.modules.project.api import ProjectAPI
 from oc_app.platform.invocation import require_permission
+from oc_app.platform.change_emission import emit_change
+from oc_app.platform.resource_changes import ChangePublisher
 
 from ..domain import ACCOUNT_MANAGE, AccountActor, catalog_projection
 from .ports import AccountStore, CredentialStore, DeviceAuthorizationStore, SessionTokenIssuer
@@ -25,6 +27,7 @@ class AccountApplication:
     audit: Callable[[dict], object] | None = None
     authorization_reconcile: Callable[[dict], dict] | None = None
     access_administration: Any | None = None
+    changes: ChangePublisher | None = None
 
     def _audit_lifecycle(
         self, actor: AccountActor, action: str, target: str, revision: int,
@@ -44,6 +47,7 @@ class AccountApplication:
     ) -> dict:
         if result.get("ok") is not True:
             return result
+        emit_change(self.changes, "account", f"principal://{target}", outcome=result)
         user = result.get("user") if isinstance(result.get("user"), dict) else {}
         revision_field = "permission_revision" if action == "permissions-updated" else "session_epoch"
         revision = int(user.get(revision_field) or 1)

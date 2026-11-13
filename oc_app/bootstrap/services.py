@@ -170,6 +170,9 @@ class ApplicationServices:
         self.clock = clock or (
             lambda: datetime.now(timezone.utc).isoformat().replace("+00:00", "Z")
         )
+        from oc_app.platform.resource_changes import ChangePublisher
+        self.resource_changes = ChangePublisher()
+        external_tool_status_registry.bind_changes(self.resource_changes)
         self.runtime_profile = selected_runtime_profile()
         personal = self.runtime_profile == "personal"
         catalog, self.storage_runtime = configure_storage(
@@ -207,6 +210,7 @@ class ApplicationServices:
         )
         self.project_api = ProjectApplication(
             self.project_repository,
+            changes=self.resource_changes,
             context_storage=self.project_context_storage,
             resource_search=self.project_resource_search,
             context_authorize=self._authorize_project_context,
@@ -217,6 +221,7 @@ class ApplicationServices:
             on_project_created=self._on_project_created,
         )
         self.space_api = SpaceApplication(
+            changes=self.resource_changes,
             folder=ContentSpaceFolder(self.content_store, self.file_history),
             history=self.file_history,
             projects=ProjectSpacePort(self.project_api),
@@ -284,6 +289,7 @@ class ApplicationServices:
         self.team_api = TeamApplication(
             team_catalog,
             JsonDraftRepository(factory=self.relational, session=team_session),
+            changes=self.resource_changes,
             actor=lambda: TeamActor(
                 principal_id=self.caller().principal_id,
                 founder=self.caller().founder,
@@ -301,6 +307,7 @@ class ApplicationServices:
         self.project_api.type_role_resolver = self.team_api.resolve_project_types
         team_executions = CapabilityExecutionRegistry()
         self.team_ops_api = TeamOpsApplication(
+            changes=self.resource_changes,
             catalog=team_catalog,
             team=self.team_api,
             repository=JsonTeamOpsRepository(factory=self.relational,
@@ -317,6 +324,7 @@ class ApplicationServices:
             executions=team_executions,
         )
         self.team_ops_api.acquisition = TeamAcquisition(
+            changes=self.resource_changes,
             repository=AcquisitionRepository(factory=self.relational, session=team_session),
             sources=DiscoverySources(),
             checkers=CapabilityCheckers(), team=self.team_api,
@@ -325,6 +333,7 @@ class ApplicationServices:
         project_declarations.configure_team_view(self.team_api)
         self.work_api = WorkApplication(
             ObjectDbWorkStore(factory=self.relational),
+            changes=self.resource_changes,
             actor=lambda: WorkActor(
                 principal_id=self.caller().principal_id,
                 founder=self.caller().founder,
@@ -361,9 +370,11 @@ class ApplicationServices:
             session_tokens=account_session_tokens,
             device_authorizations=self.account_store.adapter(account_device_authorizations),
             audit=self._audit_account_lifecycle,
+            changes=self.resource_changes,
         )
         self.authorization_repository = SqlAuthorizationRepository(factory=self.relational)
         self.authorization_api = AuthorizationService(
+            changes=self.resource_changes,
             repository=self.authorization_repository,
             principals=AccountPrincipalDirectory(self.account_api),
         )
@@ -394,6 +405,7 @@ class ApplicationServices:
         information_repository = ObjectDbInformationRepository(factory=self.relational)
         information_store = LazySqliteOutboxStore(factory=self.relational)
         self.information_api = InformationApplication(
+            changes=self.resource_changes,
             repository=information_repository,
             ingress=ContentIngressApplication(MaterialExtractorAdapter()),
             outgress=ContentOutgressApplication(information_store, clock=self.clock),
@@ -430,6 +442,7 @@ class ApplicationServices:
             principal_exists=self.account_api.principal_exists,
             notification_observer=self.notification_fanout.publish,
             audit=self._audit_message,
+            changes=self.resource_changes,
         )
         self.idea_top3_message_sink = BoundMessageSink(
             self.message_api, "idea_factory.daily",
@@ -437,6 +450,7 @@ class ApplicationServices:
         )
         self.project_knowledge_repository = ObjectDbKnowledgePromotionRepository(factory=self.relational)
         self.project_knowledge_api = ProjectKnowledgeApplication(
+            changes=self.resource_changes,
             repository=self.project_knowledge_repository,
             projects=self.project_repository,
             project_context=self.project_context_storage,
@@ -464,6 +478,7 @@ class ApplicationServices:
         self.project_intent_api = ProjectIntentApplication(
             self.project_intent_repository,
             self.project_api,
+            changes=self.resource_changes,
             actor_ref=lambda: self.caller().ref,
             clock=self.project_intent_clock,
             authorize_project=self._authorize_project_access,
@@ -495,6 +510,7 @@ class ApplicationServices:
         self.project_workspace_repository = ObjectDbProjectWorkspaceRepository(factory=self.relational)
         self.project_workspace_api = ProjectWorkspaceApplication(
             self.project_workspace_repository,
+            changes=self.resource_changes,
             actor=lambda: ProjectWorkspaceActor(
                 principal_id=self.caller().principal_id,
                 founder=self.caller().founder,
@@ -520,6 +536,7 @@ class ApplicationServices:
         self.work_lease_repository = ObjectDbLeaseRepository(factory=self.relational)
         self.work_lease_api = WorkLeaseApplication(
             self.work_api, self.work_lease_repository,
+            changes=self.resource_changes,
             actor=lambda: WorkActor(
                 principal_id=self.caller().principal_id,
                 founder=self.caller().founder,
@@ -537,10 +554,13 @@ class ApplicationServices:
             audit=self._audit_work_lease,
         )
         self.plan_api = PlanAccess.from_environment()
-        self.instance_address_api = InstanceAddress.from_environment(actor=self._human_caller)
+        self.instance_address_api = InstanceAddress.from_environment(
+            actor=self._human_caller, changes=self.resource_changes,
+        )
         self.reconciliation_repository = ObjectDbReconciliationRepository(factory=self.relational)
         self.reconciliation_api = ReconciliationApplication(
             self.reconciliation_repository,
+            changes=self.resource_changes,
             actor_ref=lambda: self.caller().ref,
             project_api=self.project_api,
             team_api=self.team_api,
@@ -564,6 +584,7 @@ class ApplicationServices:
         resident_registrations = [item.registration for item in reported]
         self.resident_api = ResidentApplication(
             resident_registrations, clock=self.clock, reports=self.resident_report_repository,
+            changes=self.resource_changes,
             reporter=lambda: self.caller().principal_id,
             result_ref_authorize=self._authorize_resident_result_ref)
         self.distribution_api = DistributionApplication(

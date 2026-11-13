@@ -3,7 +3,7 @@
  * context (principal from `/v1/me`, deployment addresses from `/v1/server-info`).
  */
 import { CockpitApiError } from "@frontend/frontend-core";
-import { apiClient, probeApi, type PrincipalProbe } from "../api-client";
+import { apiClient, probeApi, type ApiClient, type PrincipalProbe } from "../api-client";
 import { queryClient } from "../client";
 import { queryKeys } from "../keys";
 import { safeOrigin, serverInfoQueries } from "../server-info.api";
@@ -16,24 +16,29 @@ function json(method: "POST" | "DELETE", body?: Record<string, unknown>): Reques
     : { method, headers: { "content-type": "application/json" }, body: JSON.stringify(body) };
 }
 
-export const ocReader: OcReader = {
+export function createOcReader(client: ApiClient): OcReader {
+  return {
   async get(path, signal) {
     try {
-      return await apiClient.get<unknown>(path, signal);
+      return await client.get<unknown>(path, signal);
     } catch (error) {
       if (error instanceof CockpitApiError && error.status === 404) return null;
       throw error;
     }
   },
-  post: (path, body) => apiClient.request<unknown>(path, json("POST", body)),
+  post: (path, body) => client.request<unknown>(path, json("POST", body)),
   async account(path, method, body) {
     const value = method === "GET"
-      ? await apiClient.get<unknown>(path)
-      : await apiClient.request<unknown>(path, json(method, body));
+      ? await client.get<unknown>(path)
+      : await client.request<unknown>(path, json(method, body));
     return value != null && typeof value === "object" && !Array.isArray(value)
       ? value as Record<string, unknown> : {};
   },
-};
+  };
+}
+
+export function operationReader(): OcReader { return createOcReader(apiClient.forOperation()); }
+export const ocReader = createOcReader(apiClient);
 
 /** The signed-in principal, from the cached `/v1/me` probe (fetched when absent). */
 export async function currentPrincipal(signal?: AbortSignal): Promise<ViewPrincipal> {

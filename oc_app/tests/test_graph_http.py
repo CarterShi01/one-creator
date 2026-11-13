@@ -447,11 +447,11 @@ class ManagedHttpJourneyTests(unittest.IsolatedAsyncioTestCase):
     async def test_declared_http_consumers_share_scope_and_async_return(self):
         async with journey() as j:
             consumers = (
-                ("GET", "/v1/runtime-center"),
-                ("POST", "/v1/automation/project"),
-                ("POST", "/v1/hands/task-sessions/start"),
-                ("GET", "/v1/work/task-execution"),
-                ("GET", "/v1/team/ops/overview"),
+                ("GET", "/v1/work/tasks"),
+                ("POST", "/v1/work/tasks"),
+                ("POST", "/v1/work/lease/control"),
+                ("GET", "/v1/work/lease"),
+                ("GET", "/v1/team/ops/providers"),
                 ("GET", "/v1/work/context"),
                 ("GET", "/v1/distribution/targets/worker/manifest"),
                 ("HEAD", "/v1/distribution/artifacts/fixture"),

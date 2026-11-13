@@ -9,10 +9,13 @@ import hashlib
 import json
 from pathlib import PurePosixPath
 import secrets
+from contextlib import contextmanager
 
 import yaml
 
 from oc_app.platform.invocation.permissions import require_permission
+from oc_app.platform.change_emission import emit_change
+from oc_app.platform.resource_changes import ChangePublisher
 
 
 _GOALS = frozenset({"introduce", "improve", "equip", "merge", "retire", "diagnose"})
@@ -43,11 +46,12 @@ class TeamAcquisition:
     """Compatibility-named application for the broader capability-build flow."""
 
     def __init__(self, *, repository, sources, checkers, team, actor, clock,
-                 target_receipts=None, delivery_receipts=None):
+                 target_receipts=None, delivery_receipts=None, changes: ChangePublisher | None = None):
         self.repository, self.sources, self.checkers = repository, sources, checkers
         self.team, self.actor, self.clock = team, actor, clock
         self.target_receipts = target_receipts
         self.delivery_receipts = delivery_receipts
+        self.changes = changes
 
     def _authorize(self):
         require_permission(self.actor().permissions, "team.optimize")
@@ -98,6 +102,8 @@ class TeamAcquisition:
             "draft_ids": [], "assistant": {"active_run_id": None, "status": "idle"},
         }
         saved, created_new = self.repository.create_idempotent(row, request_key.strip())
+        if created_new:
+            self._changed(str(saved["task_id"]))
         return {"task": self._public(saved), "created": created_new}
 
     def add_requirement(self, *, task_id: str, requirement: str,
@@ -105,7 +111,7 @@ class TeamAcquisition:
         """Persist a new user constraint before another collaborator turn."""
         self._authorize()
         requirement = _text(requirement, "补充要求")
-        with self.repository.edit(task_id) as row:
+        with self._edit(task_id) as row:
             self._upgrade(row)
             if int(expected_revision) != int(row["revision"]):
                 raise ValueError("建设记录已更新，请读取最新版本后重试")
@@ -140,7 +146,7 @@ class TeamAcquisition:
                 raise ValueError("目标 Role 不存在") from error
         if not isinstance(title, str) or len(title) > 120:
             raise ValueError("建设标题须不超过 120 字符")
-        with self.repository.edit(task_id) as row:
+        with self._edit(task_id) as row:
             self._upgrade(row)
             if (int(expected_revision) != int(row["revision"])
                     or int(controller_generation) != int(row["controller_generation"])):
@@ -172,7 +178,7 @@ class TeamAcquisition:
         self._authorize()
         if action not in {"pause", "resume"}:
             raise ValueError("建设控制动作须为 pause 或 resume")
-        with self.repository.edit(task_id) as row:
+        with self._edit(task_id) as row:
             self._upgrade(row)
             if (int(expected_revision) != int(row["revision"])
                     or int(controller_generation) != int(row["controller_generation"])):
@@ -203,7 +209,7 @@ class TeamAcquisition:
                 or any(not isinstance(ref, str) or not ref.strip() or len(ref) > 1000
                        for ref in evidence_refs)):
             raise ValueError("无变更结束须包含 1..20 个证据引用")
-        with self.repository.edit(task_id) as row:
+        with self._edit(task_id) as row:
             self._upgrade(row)
             if int(expected_revision) != int(row["revision"]):
                 raise ValueError("建设记录已更新，请读取最新版本后重试")
@@ -241,7 +247,7 @@ class TeamAcquisition:
                  "error": str(error)[:500], "controller_generation": generation}
         if current["assistant"] == value:
             return {"task": self._public(current)}
-        with self.repository.edit(task_id) as row:
+        with self._edit(task_id) as row:
             self._upgrade(row)
             if generation != int(row["controller_generation"]):
                 return {"task": self._public(row), "ignored": True,
@@ -270,7 +276,7 @@ class TeamAcquisition:
             return_exceptions=True,
         )
         outcome = []
-        with self.repository.edit(task_id) as row:
+        with self._edit(task_id) as row:
             self._upgrade(row)
             for source, result in zip(selected, results):
                 if isinstance(result, BaseException):
@@ -291,7 +297,7 @@ class TeamAcquisition:
         url = public_url(_text(url, "链接", 2048))
         if kind not in _KINDS - {"any"}:
             raise ValueError("未知能力类型")
-        with self.repository.edit(task_id) as row:
+        with self._edit(task_id) as row:
             self._upgrade(row)
             self._add(row, {"source": "url", "locator": url, "url": url,
                 "name": url.split("/")[-1] or url, "description": "指定公开来源，尚未固定内容",
@@ -315,7 +321,7 @@ class TeamAcquisition:
             content, total = self._bundle(result.get("files"))
             digest = hashlib.sha256(json.dumps(content, sort_keys=True,
                 separators=(",", ":")).encode()).hexdigest()
-            with self.repository.edit(task_id) as row:
+            with self._edit(task_id) as row:
                 self._upgrade(row)
                 current = _find(row["candidates"], "candidate_id", candidate_id)
                 if not current.get("digest") or component_id:
@@ -335,7 +341,7 @@ class TeamAcquisition:
                 self._event(row, "candidate-staged", candidate_id=candidate_id,
                             component_id=component_id or None)
         except Exception as error:
-            with self.repository.edit(task_id) as row:
+            with self._edit(task_id) as row:
                 self._upgrade(row)
                 current = _find(row["candidates"], "candidate_id", candidate_id)
                 if component_id and current.get("components"):
@@ -353,7 +359,7 @@ class TeamAcquisition:
         candidate = _find(self.repository.get(task_id).get("candidates") or [],
                           "candidate_id", candidate_id)
         results = await asyncio.to_thread(self.checkers.run, candidate)
-        with self.repository.edit(task_id) as row:
+        with self._edit(task_id) as row:
             self._upgrade(row)
             current = _find(row["candidates"], "candidate_id", candidate_id)
             current["checks"] = results
@@ -389,7 +395,7 @@ class TeamAcquisition:
         request_key = str(request_key or "").strip()
         if len(request_key) > 128:
             raise ValueError("request_key 须不超过 128 字符")
-        with self.repository.edit(task_id) as row:
+        with self._edit(task_id) as row:
             self._upgrade(row)
             if int(expected_revision) != int(row["revision"]):
                 raise ValueError("建设记录已更新，请读取最新版本后重试")
@@ -489,7 +495,7 @@ class TeamAcquisition:
         receipt = self.target_receipts(provider_run_ref)
         if not isinstance(receipt, dict) or not receipt.get("ref"):
             raise ValueError("目标 Hand 运行回执不存在")
-        with self.repository.edit(task_id) as row:
+        with self._edit(task_id) as row:
             self._upgrade(row)
             if int(expected_revision) != int(row["revision"]):
                 raise ValueError("建设记录已更新，请读取最新版本后重试")
@@ -537,7 +543,7 @@ class TeamAcquisition:
         request_key = str(request_key or "").strip()
         if len(request_key) > 128:
             raise ValueError("request_key 须不超过 128 字符")
-        with self.repository.edit(task_id) as row:
+        with self._edit(task_id) as row:
             self._upgrade(row)
             if int(expected_revision) != int(row["revision"]):
                 raise ValueError("建设记录已更新，请读取最新版本后重试")
@@ -594,7 +600,7 @@ class TeamAcquisition:
         proposal = yaml.safe_load(body)
         if not isinstance(proposal, dict):
             raise ValueError("接入提案须为 YAML mapping")
-        with self.repository.edit(task_id) as row:
+        with self._edit(task_id) as row:
             self._upgrade(row)
             candidate = _find(row["candidates"], "candidate_id", candidate_id)
             if not candidate.get("digest"):
@@ -655,6 +661,20 @@ class TeamAcquisition:
             raise ValueError("每项能力建设最多保存 100 个候选")
         task["candidates"].append({**item, "candidate_id": ident,
                                    "status": "discovered", "files": []})
+
+    def _changed(self, task_id: str) -> None:
+        emit_change(self.changes, "team", task_id, scope={
+            "read_path": "/v1/team/ops/acquisition", "query": {"task_id": task_id},
+        })
+
+    @contextmanager
+    def _edit(self, task_id: str):
+        with self.repository.edit(task_id) as row:
+            previous = copy.deepcopy(row)
+            yield row
+            changed = previous != row
+        if changed:
+            self._changed(task_id)
 
     def _event(self, row: dict, kind: str, **detail: object) -> None:
         now = self.clock()

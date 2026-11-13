@@ -46,7 +46,7 @@ body {
   min-width: 320px;
   min-height: 100vh;
   margin: 0;
-  color: var(--oc-ink);
+  color: var(--oc-color-graphite, var(--oc-ink));
   background: var(--oc-color-canvas, var(--oc-canvas));
 }
 
@@ -451,12 +451,6 @@ li[data-state="checking"] .oc-trace-node {
 
   .oc-probe-trace li::after {
     left: 44px;
-  }
-
-  .oc-probe-trace .pf-v6-c-label {
-    grid-column: 3;
-    justify-self: start;
-    margin-bottom: 0.5rem;
   }
 
   .oc-trace-copy small {

@@ -1,6 +1,8 @@
 import { serverInfoApi, safeOrigin } from "../query/server-info.api";
 import { ACCOUNT_HOME_PATH } from "./product-entry";
 import type { NetworkState, PickedFile, PlatformBridge, SafeAreaInsets, SaveFileInput, ShareInput } from "./contract";
+import { createBrowserQueryPersistence } from "./browser-query-persistence";
+import { createBrowserResourceChanges } from "./browser-resource-changes";
 
 function clickDownload(document: Document, input: SaveFileInput): void {
   const blob = new Blob([input.bytes as BlobPart], { type: input.type });
@@ -40,19 +42,35 @@ function browserNetwork(target: Window): NetworkState { return { connected: targ
 
 export function createBrowserPlatformBridge(target: Window = window): PlatformBridge {
   const canShare = typeof target.navigator.share === "function";
+  // Storage access can throw; defer it to the adapter's reported failure path.
+  const queryPersistence = createBrowserQueryPersistence(target);
+  const resourceChanges = createBrowserResourceChanges(target);
   const NotificationApi = (target as Window & { Notification?: typeof Notification }).Notification;
   const standalone = target.matchMedia("(display-mode: standalone)").matches || Boolean((target.navigator as Navigator & { standalone?: boolean }).standalone);
   return {
     kind: standalone ? "mobile-web" : "browser",
     capabilities: {
+      commands: false,
+      windows: false,
+      queryPersistence: true,
+      resourceChanges: resourceChanges !== null,
+      diagnostics: false,
       filePicker: true,
       fileSave: true,
       notifications: typeof NotificationApi === "function",
+      updates: false,
+      globalShortcut: false,
+      fileDrop: false,
       share: canShare,
       connectionSettings: false,
       openPath: false,
     },
     safeArea: { top: 0, right: 0, bottom: 0, left: 0 },
+    diagnostics: null,
+    desktop: null,
+    commands: null,
+    queryPersistence,
+    resourceChanges,
     openExternal: async (url) => { target.open(url, "_blank", "noopener,noreferrer"); },
     openAccount: async () => {
       const info = await serverInfoApi.get().catch(() => null);
@@ -60,6 +78,7 @@ export function createBrowserPlatformBridge(target: Window = window): PlatformBr
       target.open(origin ? `${origin}${ACCOUNT_HOME_PATH}` : ACCOUNT_HOME_PATH, "_blank", "noopener,noreferrer");
     },
     openConnection: async () => undefined,
+    openWindow: async () => false,
     copyText: async (text) => target.navigator.clipboard.writeText(text),
     openPath: async () => false,
     pickFile: (accept) => browserPickFile(target, accept),
@@ -92,5 +111,6 @@ export function createBrowserPlatformBridge(target: Window = window): PlatformBr
     // Browser Back/Forward belongs to the route controller. Native app/Universal
     // links enter through the Capacitor implementation instead.
     handleDeepLink: () => () => undefined,
+    observeFileDrop: () => () => undefined,
   };
 }

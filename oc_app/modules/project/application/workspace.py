@@ -9,6 +9,8 @@ from datetime import datetime, timezone
 from typing import Any, Protocol
 
 from oc_app.platform.invocation.permissions import require_permission
+from oc_app.platform.change_emission import emit_change
+from oc_app.platform.resource_changes import ChangePublisher
 
 from ..domain.workspace import ProjectWorkspace, WorkspaceInstance, workspace_ref
 
@@ -45,6 +47,13 @@ class ProjectWorkspaceApplication:
     access_authorize: Callable[[str, str], None] | None = None
     audit: Callable[[dict], object] | None = None
     workspace_stale_after_seconds: int = 30 * 24 * 60 * 60
+    changes: ChangePublisher | None = None
+
+    def _changed(self, project: str | None, principal: str) -> None:
+        if project:
+            emit_change(self.changes, "project", f"project://{project}")
+        else:
+            emit_change(self.changes, "work", f"principal://{principal}")
 
     def list_workspaces(self) -> dict:
         actor = self.actor()
@@ -147,6 +156,7 @@ class ProjectWorkspaceApplication:
         created = self.repository.put_instance(
             row, expected_revision=current.revision if current else None,
         )
+        self._changed(slug, actor.principal_id)
         self._audit_instance("workspace-observed", row, actor.principal_id)
         route = None
         current_route = self.repository.workspace(slug) if slug else None
@@ -260,6 +270,7 @@ class ProjectWorkspaceApplication:
             updated_at=stamp,
         )
         created = self.repository.put(row, expected_revision=current.revision if current else None)
+        self._changed(slug, actor.principal_id)
         self._audit("project-workspace-created" if created else "project-workspace-moved", row)
         return {"created": created, "workspace": self._public(row, actor)}
 
@@ -294,6 +305,7 @@ class ProjectWorkspaceApplication:
         created = self.repository.put(
             row, expected_revision=current.revision if current else None,
         )
+        self._changed(slug, actor.principal_id)
         self._audit("project-workspace-selected", row)
         return {"created": created, "workspace": self._public(row, actor)}
 
@@ -342,6 +354,7 @@ class ProjectWorkspaceApplication:
             "retired_at": None, "retired_by": None, "retirement_reason": None,
         })
         self.repository.put(row, expected_revision=current.revision)
+        self._changed(slug, actor.principal_id)
         instance = self.repository.instance(row.workspace_ref or "")
         if instance is None:
             updated_instance = WorkspaceInstance(
@@ -415,6 +428,7 @@ class ProjectWorkspaceApplication:
             "revoked_by": actor.principal_id, "revocation_reason": explanation,
         })
         self.repository.put_instance(revoked, expected_revision=current.revision)
+        self._changed(slug, actor.principal_id)
 
         retired_route = False
         route = self.repository.workspace(slug)
@@ -427,6 +441,7 @@ class ProjectWorkspaceApplication:
                 "retirement_reason": explanation,
             })
             self.repository.put(retired, expected_revision=route.revision)
+            self._changed(slug, actor.principal_id)
             self._audit("project-workspace-retired", retired)
             retired_route = True
         revoked_receipts = 0

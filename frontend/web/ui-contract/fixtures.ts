@@ -2,6 +2,7 @@ import { sealTeamTree } from "../../contract/fixtures/managed-team-tree.mjs";
 import type { Page, Route } from "@playwright/test";
 
 export async function mockProbeApi(page: Page) {
+  await page.route("**/v1/changes", (route) => route.fulfill({ status: 503, json: { detail: "UI fixture uses degraded realtime" } }));
   await page.route("**/v1/server-info", (route) => route.fulfill({
     contentType: "application/json",
     body: JSON.stringify({
@@ -15,6 +16,7 @@ export async function mockProbeApi(page: Page) {
   }));
   await page.route("**/v1/me", (route) => route.fulfill({
     contentType: "application/json",
+    headers: { "set-cookie": `oc_cache_scope=${"e".repeat(64)}; Path=/; SameSite=Lax` },
     body: JSON.stringify({
       login_required: true,
       authed: true,

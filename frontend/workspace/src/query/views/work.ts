@@ -113,13 +113,13 @@ export function readProjectResource<T>(reader: OcReader, project: string, ref: s
     `/v1/project-resources/read?subject_ref=${encodeURIComponent(`project://${project}`)}&ref=${encodeURIComponent(checked.ref)}&byte_budget=262144`, signal));
 }
 
-export function searchProjectResources<T>(reader: OcReader, project: string, rawQuery: string, signal?: AbortSignal): Promise<T> {
-  requireProject(project);
+export function searchProjectResources<T>(reader: OcReader, project: string | null, rawQuery: string, signal?: AbortSignal): Promise<T> {
+  if (project !== null) requireProject(project);
   const query = rawQuery.trim();
   // eslint-disable-next-line no-control-regex
   if (!query || query.length > 2000 || /[\u0000-\u001f]/.test(query)) throw rejected(400, "invalid_project_resource_search");
   return found<T>(reader.get(
-    `/v1/project-resources/search?query=${encodeURIComponent(query)}&project=${encodeURIComponent(project)}&limit=50`, signal));
+    `/v1/project-resources/search?query=${encodeURIComponent(query)}${project === null ? "" : `&project=${encodeURIComponent(project)}`}&limit=${project === null ? 20 : 50}`, signal));
 }
 
 const BASE64 = /^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/;

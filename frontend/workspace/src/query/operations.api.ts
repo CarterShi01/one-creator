@@ -1,8 +1,9 @@
 import type { McpRoleMap } from "@oc/contract/role-map";
 import { parseManagedTeamTree, type TeamTreeSnapshot } from "@oc/contract/team-tree";
 import { apiClient } from "./api-client";
-import { currentPrincipal, ocReader } from "./views/client";
+import { currentPrincipal, operationReader } from "./views/client";
 import { teamTree } from "./views/routes";
+import type { TeamResourceDraft } from "@oc/contract/cockpit";
 
 export interface TeamTasksetRequest {
   readonly skill: string;
@@ -77,6 +78,7 @@ export interface GraphDiff {
 }
 
 export const operationsApi = {
+  drafts: (signal?: AbortSignal) => apiClient.get<{ readonly drafts: readonly TeamResourceDraft[] }>("/v1/team/drafts", signal),
   graphStatus: (signal?: AbortSignal) => apiClient.get<GraphStatus | null>("/v1/graph/status", signal),
   graphHistory: (limit = 50, signal?: AbortSignal) =>
     apiClient.get<GraphHistory>(`/v1/graph/history?limit=${encodeURIComponent(String(limit))}`, signal),
@@ -86,8 +88,9 @@ export const operationsApi = {
     post<Record<string, unknown>>("/v1/graph/revert", { target_revision: targetRevision, reason }),
   roleMap: (signal?: AbortSignal) => apiClient.get<McpRoleMap>("/v1/system/role-map", signal),
   teamTree: async (signal?: AbortSignal): Promise<TeamTreeSnapshot> => {
+    const reader = operationReader();
     const principal = await currentPrincipal(signal);
-    const tree = await teamTree(ocReader, principal.id, signal) as TeamTreeSnapshot;
+    const tree = await teamTree(reader, principal.id, signal) as TeamTreeSnapshot;
     // The managed graph is the only Team authority; static Team trees are not accepted.
     if (tree.schema !== "oc.team-tree/2") throw new Error("Unsupported Team source");
     return parseManagedTeamTree(tree);

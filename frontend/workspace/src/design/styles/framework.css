@@ -1,1 +1,16 @@
-@import "@patternfly/react-core/dist/styles/base.css";
+@import "@fontsource-variable/red-hat-display";
+@import "@fontsource-variable/red-hat-text";
+@import "@fontsource-variable/red-hat-mono";
+
+html { font-size: 16px; line-height: 1.5; -webkit-text-size-adjust: 100%; }
+*, *::before, *::after { box-sizing: border-box; }
+body { margin: 0; }
+button, input, select, textarea, optgroup { margin: 0; font: inherit; }
+button, input { overflow: visible; }
+button, select { text-transform: none; }
+button, [type="button"], [type="reset"], [type="submit"] { -webkit-appearance: button; }
+button::-moz-focus-inner { padding: 0; border: 0; }
+img { max-width: 100%; }
+img, svg { vertical-align: middle; }
+table { border-collapse: collapse; }
+[hidden] { display: none !important; }

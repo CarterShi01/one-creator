@@ -3,17 +3,17 @@
  * so a surface only writes what makes its control different. Selectors stay at
  * element specificity: any surface rule that names a class still wins.
  */
-button:where(:not([class*="pf-v6-"])),
-input:where(:not([class*="pf-v6-"])),
-select:where(:not([class*="pf-v6-"])),
-textarea:where(:not([class*="pf-v6-"])) {
+button,
+input,
+select,
+textarea {
   font-family: inherit;
   font-size: .8125rem;
   line-height: 1.4;
   letter-spacing: 0;
 }
 
-button:where(:not([class*="pf-v6-"])) {
+button {
   min-height: var(--oc-control-size);
   padding: 0 var(--oc-space-3);
   border: 1px solid var(--oc-color-line-strong);
@@ -25,10 +25,12 @@ button:where(:not([class*="pf-v6-"])) {
   cursor: pointer;
   transition: background-color var(--oc-motion-trace), border-color var(--oc-motion-trace), color var(--oc-motion-trace), box-shadow var(--oc-motion-trace);
 }
-button:where(:not([class*="pf-v6-"])):hover { border-color: var(--oc-color-steel); background: var(--oc-color-workspace); }
-button:where(:not([class*="pf-v6-"])):active { background: var(--oc-color-canvas); }
-button:where(:not([class*="pf-v6-"])):disabled,
-button:where(:not([class*="pf-v6-"]))[aria-disabled="true"] { opacity: .5; cursor: not-allowed; }
+@media (hover: hover) and (pointer: fine) {
+  button:hover { border-color: var(--oc-color-steel); background: var(--oc-color-workspace); }
+}
+button:active { background: var(--oc-color-canvas); }
+button:disabled,
+button[aria-disabled="true"] { opacity: .5; cursor: not-allowed; }
 
 /* The one action a screen is for. */
 button:where(.is-primary, .primary, [data-variant="primary"]) {
@@ -45,9 +47,9 @@ button:where(.quiet, [data-variant="quiet"]):hover { border-color: transparent; 
 button:where(.danger, [data-variant="danger"]) { border-color: color-mix(in srgb, var(--oc-color-critical) 45%, var(--oc-color-line)); color: var(--oc-color-critical); }
 button:where(.danger, [data-variant="danger"]):hover { border-color: var(--oc-color-critical); background: color-mix(in srgb, var(--oc-color-critical) 7%, var(--oc-color-instrument)); }
 
-input:where(:not([type="checkbox"], [type="radio"], [type="range"], [type="file"], [type="color"], [class*="pf-v6-"])),
-select:where(:not([class*="pf-v6-"])),
-textarea:where(:not([class*="pf-v6-"])) {
+input:where(:not([type="checkbox"], [type="radio"], [type="range"], [type="file"], [type="color"])),
+select,
+textarea {
   min-height: var(--oc-control-size);
   padding: 0 var(--oc-space-3);
   border: 1px solid var(--oc-color-line-strong);
@@ -56,24 +58,25 @@ textarea:where(:not([class*="pf-v6-"])) {
   background-color: var(--oc-color-instrument);
   transition: border-color var(--oc-motion-trace), box-shadow var(--oc-motion-trace);
 }
-textarea:where(:not([class*="pf-v6-"])) { padding-block: var(--oc-space-2); line-height: 1.55; }
-input:where(:not([class*="pf-v6-"]))::placeholder,
-textarea:where(:not([class*="pf-v6-"]))::placeholder { color: color-mix(in srgb, var(--oc-color-steel) 78%, transparent); }
-input:where(:not([type="checkbox"], [type="radio"], [type="range"], [type="file"], [class*="pf-v6-"])):hover,
-select:where(:not([class*="pf-v6-"])):hover,
-textarea:where(:not([class*="pf-v6-"])):hover { border-color: var(--oc-color-steel); }
-input:where(:not([type="checkbox"], [type="radio"], [type="range"], [type="file"], [class*="pf-v6-"])):focus,
-select:where(:not([class*="pf-v6-"])):focus,
-textarea:where(:not([class*="pf-v6-"])):focus {
+textarea { padding-block: var(--oc-space-2); line-height: 1.55; }
+input::placeholder,
+textarea::placeholder { color: color-mix(in srgb, var(--oc-color-steel) 78%, transparent); }
+@media (hover: hover) and (pointer: fine) {
+  input:where(:not([type="checkbox"], [type="radio"], [type="range"], [type="file"])):hover,
+  select:hover, textarea:hover { border-color: var(--oc-color-steel); }
+}
+input:where(:not([type="checkbox"], [type="radio"], [type="range"], [type="file"])):focus,
+select:focus,
+textarea:focus {
   border-color: var(--oc-color-trace);
   outline: none;
   box-shadow: 0 0 0 3px color-mix(in srgb, var(--oc-color-trace) 20%, transparent);
 }
-input:where(:not([class*="pf-v6-"])):disabled,
-select:where(:not([class*="pf-v6-"])):disabled,
-textarea:where(:not([class*="pf-v6-"])):disabled { opacity: .55; cursor: not-allowed; }
+input:disabled,
+select:disabled,
+textarea:disabled { opacity: .55; cursor: not-allowed; }
 
-select:where(:not([class*="pf-v6-"], [multiple])) {
+select:where(:not([multiple])) {
   padding-inline-end: 30px;
   appearance: none;
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%235f6f7a' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m4 6 4 4 4-4'/%3E%3C/svg%3E");
@@ -83,7 +86,7 @@ select:where(:not([class*="pf-v6-"], [multiple])) {
   cursor: pointer;
 }
 @media (prefers-color-scheme: dark) {
-  :root:not([data-oc-theme="light"]) select:where(:not([class*="pf-v6-"], [multiple])) {
+  :root:not([data-oc-theme="light"]) select:where(:not([multiple])) {
     background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%2393a3b0' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m4 6 4 4 4-4'/%3E%3C/svg%3E");
   }
 }
@@ -102,6 +105,10 @@ a:where(:not([class])) { color: var(--oc-color-trace); text-decoration-thickness
 a:where(:not([class])):hover { color: var(--oc-color-trace-strong); }
 
 ::selection { color: var(--oc-color-graphite); background: color-mix(in srgb, var(--oc-color-trace) 24%, transparent); }
+@media (hover: none), (pointer: coarse) {
+  :root { --oc-control-size: var(--oc-touch-target); }
+  button, select, input:not([type="checkbox"], [type="radio"]) { min-height: var(--oc-touch-target); }
+}
 
 /* A status word next to an object: a dot and a word, never a coloured slab. */
 .oc-status { display: inline-flex; align-items: center; gap: 6px; color: var(--oc-color-steel); font-size: .75rem; font-weight: 550; white-space: nowrap; }

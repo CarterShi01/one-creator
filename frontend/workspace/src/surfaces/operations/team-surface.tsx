@@ -23,7 +23,7 @@ export function M8TeamSurface({ surfaceId, route, onNavigate }: TeamSurfaceProps
   const roleMap = useQuery({ ...operationsQueries.teamTree(), enabled: isObject && isCapability });
   const query = isObject && !isCapability ? objectPage : page;
   const capabilityPending = isObject && isCapability && roleMap.isPending;
-  const capabilityError = isObject && isCapability && roleMap.isError;
+  const capabilityError = isObject && isCapability && (roleMap.isError && roleMap.data === undefined);
   if (query.isPending || capabilityPending) return <section className="oc-m8-state" aria-busy="true"><h1>正在组合团队工作面</h1></section>;
   if (query.isError || capabilityError) return <section className="oc-m8-state" role="alert"><h1>团队工作面没有载入</h1><p>{errorText(query.error ?? roleMap.error)}</p><button type="button" onClick={() => { void query.refetch(); if (isCapability) void roleMap.refetch(); }}>重新读取</button></section>;
   if (!query.data!.team.portal) return <TeamUnavailable onRetry={() => void query.refetch()} />;

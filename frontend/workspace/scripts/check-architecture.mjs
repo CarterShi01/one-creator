@@ -7,8 +7,10 @@ const src = resolve(root, "src");
 const desktop = resolve(root, "../client/src");
 const web = resolve(root, "../web/src");
 const frontendCore = resolve(root, "../frontend-core/src");
+const contract = resolve(root, "../contract");
 
 const forbiddenPackages = [
+  "@patternfly",
   "react-aria-components",
   "tailwindcss",
   "lucide-react",
@@ -33,6 +35,67 @@ function normalized(path) {
 
 function importSources(content) {
   return [...content.matchAll(/(?:from\s+|import\s*\(?\s*)["']([^"']+)["']/g)].map((match) => match[1]);
+}
+
+export function interactionViolations(path, content) {
+  const violations = [];
+  const primitive = path.startsWith("src/ui/primitives/");
+  if (!primitive && importSources(content).some((source) =>
+    /(?:^|\/)(?:radix-ui(?:\/|$)|@radix-ui\/|@tanstack\/react-virtual(?:\/|$)|react-resizable-panels(?:\/|$))/.test(source))) {
+    violations.push(`${path}: interaction and layout libraries must stay inside ui/primitives`);
+  }
+  if (/\.tsx$/.test(path) && !primitive
+    && (/<dialog\b/.test(content) || /<(?:div|section|aside)\b[^>]*\brole=["'](?:dialog|alertdialog|menu)["']/.test(content)
+      || /\b(?:window\.confirm|showModal)\s*\(/.test(content))) {
+    violations.push(`${path}: use the shared overlay primitives instead of a handwritten menu or modal`);
+  }
+  return violations;
+}
+
+function dependencyTarget(file, source, graph) {
+  let base;
+  if (source.startsWith(".")) base = resolve(file, "..", source);
+  else if (source.startsWith("@/")) base = resolve(src, source.slice(2));
+  else if (source === "@frontend/workspace") base = resolve(src, "index");
+  else if (source.startsWith("@frontend/workspace/")) base = resolve(src, source.slice("@frontend/workspace/".length));
+  else if (source === "@frontend/frontend-core") base = resolve(frontendCore, "index");
+  else if (source.startsWith("@frontend/frontend-core/")) base = resolve(frontendCore, source.slice("@frontend/frontend-core/".length));
+  else if (source.startsWith("@oc/contract/")) base = resolve(contract, source.slice("@oc/contract/".length));
+  if (!base) return null;
+  return [base, `${base}.ts`, `${base}.tsx`, `${base}.css`, `${base}.js`, `${base}.mjs`, `${base}.cjs`,
+    base.replace(/\.js$/, ".ts"), base.replace(/\.js$/, ".tsx"),
+    resolve(base, "index.ts"), resolve(base, "index.tsx"), resolve(base, "index.js"), resolve(base, "index.mjs")].find((candidate) => graph.has(candidate)) ?? null;
+}
+
+export function mobileDependencyViolations(graph) {
+  const violations = [];
+  const forbidden = (file) => {
+    const path = normalized(file);
+    if (path === "src/ui/primitives/BrandMark.tsx") return false;
+    return /^(?:src\/(?:surfaces|floorplans|app|ui)\/|\.\.\/client\/src\/|\.\.\/web\/src\/app\/)/.test(path);
+  };
+  for (const entry of graph.keys()) {
+    if (!normalized(entry).startsWith("../web/src/mobile-next/")) continue;
+    const seen = new Set(), queue = [{ file: entry, chain: [] }];
+    while (queue.length) {
+      const { file, chain } = queue.shift();
+      if (seen.has(file)) continue;
+      seen.add(file);
+      if (forbidden(file)) {
+        violations.push(`${normalized(entry)}: Mobile reaches desktop presentation via ${[...chain, normalized(file)].join(" -> ")}`);
+        break;
+      }
+      if (/\bimport\s*\(\s*(?!["'\s])|import\.meta\.glob/.test(graph.get(file))) {
+        violations.push(`${normalized(entry)}: Mobile dependency discovery cannot use a computed module import in ${normalized(file)}`);
+        break;
+      }
+      for (const source of importSources(graph.get(file))) {
+        const target = dependencyTarget(file, source, graph);
+        if (target) queue.push({ file: target, chain: [...chain, normalized(file)] });
+      }
+    }
+  }
+  return violations;
 }
 
 async function existsSource(path) {
@@ -62,6 +125,7 @@ export async function architectureViolations({ includeWeb = true } = {}) {
     if (!await stat(resolve(root, `../${name}/package.json`)).then((info) => info.isFile(), () => false)) continue;
     const manifest = JSON.parse(await readFile(resolve(root, `../${name}/package.json`), "utf8"));
     for (const [dependency, location] of Object.entries(manifest.dependencies ?? {})) {
+      if (dependency.startsWith("@patternfly/")) violations.push(`${name}/package.json: retired PatternFly dependency ${dependency}`);
       if ((name !== "web" && /(?:@frontend\/web\b|file:\.\.\/web\b)/.test(`${dependency} ${location}`))
           || (name === "workspace" && /(?:@frontend\/client|file:.*client)/.test(`${dependency} ${location}`))) {
         violations.push(`${name}/package.json: forbidden platform dependency ${dependency}`);
@@ -69,15 +133,18 @@ export async function architectureViolations({ includeWeb = true } = {}) {
     }
   }
 
-  const files = (await Promise.all([...presentDirectories, frontendCore].map(filesBelow))).flat()
-    .filter((path) => /\.(?:ts|tsx|css)$/.test(path));
+  const files = (await Promise.all([...presentDirectories, frontendCore, contract].map(filesBelow))).flat()
+    .filter((path) => /\.(?:ts|tsx|css|js|mjs|cjs)$/.test(path));
+  const sourceGraph = new Map();
   for (const file of files) {
     const path = normalized(file);
     const logicalPath = path.replace(/^\.\.\/(?:client|web)\//, "");
     const shared = path.startsWith("src/");
     const desktopSource = path.startsWith("../client/");
     const content = await readFile(file, "utf8");
+    sourceGraph.set(file, content);
     const sources = importSources(content);
+    violations.push(...interactionViolations(path, content));
 
     for (const source of sources) {
       if (shared && /^@frontend\/(?:client|web)(?:\/|$)/.test(source)) {
@@ -115,15 +182,6 @@ export async function architectureViolations({ includeWeb = true } = {}) {
       violations.push(`${path}: imports Legacy web code`);
     }
 
-    if (!path.endsWith(".css") && sources.some((source) => source.startsWith("@patternfly/react-"))
-        && !logicalPath.startsWith("src/ui/enterprise/") && !logicalPath.startsWith("src/floorplans/")) {
-      violations.push(`${path}: PatternFly React imports are only allowed in src/ui/enterprise or src/floorplans`);
-    }
-
-    if (logicalPath.startsWith("src/surfaces/") && sources.some((source) => source.startsWith("@patternfly/"))) {
-      violations.push(`${path}: Surface bypasses the Cockpit UI boundary`);
-    }
-
     if (logicalPath.startsWith("src/surfaces/") && path.endsWith(".css") && /\.oc-floorplan(?:\b|__|\[|:)/.test(content)) {
       violations.push(`${path}: Surface CSS may not override the shared Floorplan envelope`);
     }
@@ -141,6 +199,7 @@ export async function architectureViolations({ includeWeb = true } = {}) {
     }
   }
 
+  if (includeWeb) violations.push(...mobileDependencyViolations(sourceGraph));
   return violations;
 }
 

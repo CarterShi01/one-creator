@@ -1,5 +1,7 @@
-import { useEffect, useRef, type ComponentType, type MouseEvent, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ComponentType, type MouseEvent, type ReactNode } from "react";
 import type { FloorplanId } from "@frontend/frontend-core";
+import { Dialog, SplitPane } from "../ui/primitives";
+import { useWorkspaceUiApi } from "../state/workspace-ui/WorkspaceUiProvider";
 
 export type FloorplanState = "normal" | "loading" | "empty" | "error" | "partial" | "unavailable";
 export interface FloorplanNavigationTarget {
@@ -33,21 +35,43 @@ function WorkspaceEnvelope({
   readonly onDismissDetail?: () => void;
   readonly onRetry?: () => void;
 }) {
+  const [root, setRoot] = useState<HTMLDivElement | null>(null);
+  const ui = useWorkspaceUiApi();
+  const [resizable, setResizable] = useState(false);
+  useEffect(() => {
+    const element = root;
+    if (!element) return;
+    const pointer = window.matchMedia("(hover: hover) and (pointer: fine)");
+    const update = () => setResizable(pointer.matches && element.clientWidth >= 900);
+    const observer = new ResizeObserver(update);
+    observer.observe(element); pointer.addEventListener("change", update); update();
+    return () => { observer.disconnect(); pointer.removeEventListener("change", update); };
+  }, [root]);
   const statePanel = interrupted
     ? <StatePanel state={state as Exclude<FloorplanState, "normal" | "partial">} {...(onRetry ? { onRetry } : {})} />
     : null;
-  return (
-    <div className="oc-floorplan__canvas">
-      <div className="oc-floorplan__main">
+  const main = <div className="oc-floorplan__main">
         {!interrupted && secondary ? <aside className="oc-floorplan__secondary" aria-label="索引或辅助工作面">{secondary}</aside> : null}
         <div className="oc-floorplan__primary" aria-label="主要工作面">{statePanel ?? primary}</div>
-      </div>
-      {!interrupted && detail && detailOpen ? <aside className="oc-floorplan__detail" aria-label="详情" data-presentation={detailPresentation}>
+      </div>;
+  const contents = <>
         {onDismissDetail ? <div className="oc-floorplan__detail-controls"><button type="button" onClick={onDismissDetail} aria-label="关闭详情" title="关闭详情">
           <svg aria-hidden="true" viewBox="0 0 20 20" width="18" height="18"><path d="m5 5 10 10M15 5 5 15" /></svg>
         </button></div> : null}
         {detail}
-      </aside> : null}
+      </>;
+  const details = <aside className="oc-floorplan__detail" aria-label="详情" data-presentation={detailPresentation}>{contents}</aside>;
+  const visible = !interrupted && Boolean(detail) && detailOpen;
+  return (
+    <div ref={setRoot} className="oc-floorplan__canvas">
+      {visible && detailPresentation === "split" && resizable
+        ? <SplitPane label="详情分栏" size={ui?.getState().detailPaneSize ?? 420} onSize={(size) => ui?.getState().setDetailPaneSize(size)}
+          primary={main} secondary={details} />
+        : <>{main}{visible ? detailPresentation === "drawer" && onDismissDetail
+          ? root && <Dialog open modal={false} role="complementary" container={root} title="详情" className="oc-floorplan-detail-dialog"
+            onOpenAutoFocus={(event) => event.preventDefault()} onInteractOutside={(event) => event.preventDefault()}
+            onOpenChange={(open) => { if (!open) onDismissDetail(); }}>{contents}</Dialog>
+          : details : null}</>}
     </div>
   );
 }
@@ -92,6 +116,9 @@ export function useFocusRestoration(restorationKey: string) {
       const requested = event instanceof CustomEvent && typeof event.detail?.key === "string"
         ? event.detail.key
         : pending ?? restorationKey;
+      const active = document.activeElement;
+      if (!event && !pending && active instanceof HTMLElement && active !== document.body
+        && !rootRef.current?.contains(active)) return;
       const escaped = CSS.escape(requested);
       const target = rootRef.current?.querySelector<HTMLElement>(`[data-restoration-key="${escaped}"], #${escaped}`);
       target?.focus({ preventScroll: true });

@@ -1,8 +1,11 @@
 import { useState, type FormEvent } from "react";
-import { useMutation, useQuery } from "@tanstack/react-query";
+import { fallbackPoll } from "@/query/resource-changes";
+import { useQuery } from "@tanstack/react-query";
+import { useOperationMutation as useMutation } from "@/query/operation-mutation";
 import type { ProjectTask } from "@oc/contract/task";
 import type { Lease, LeaseControlAction, LeaseEvent, TaskLeaseView } from "@oc/contract/work-dispatch";
 import { instantLabel, invalidateAfterReceipt, leaseStateLabel, queryKeys, workApi, workQueries } from "@/query";
+import { Dialog } from "@/ui/primitives";
 
 const eventLabel: Readonly<Record<LeaseEvent["kind"], string>> = {
   claimed: "领取", progress: "进展", asked: "提问", answered: "回答", control: "指令",
@@ -52,11 +55,11 @@ function LeaseControls({ lease, busy, onControl }: { readonly lease: Lease; read
       <label>新的方向 <small>Agent 下一次调用 OC 时收到，并一直有效到下一次改方向</small><textarea rows={3} maxLength={1000} required value={note} onChange={(event) => setNote(event.target.value)} /></label>
       <div><button type="submit" disabled={busy || !note.trim()}>发送方向</button><button type="button" onClick={() => setSteering(false)}>取消</button></div>
     </form> : null}
-    {confirmStop ? <section role="alertdialog" aria-label="确认停止">
+    {confirmStop ? <Dialog open title="确认停止" role="alertdialog" onOpenChange={(open) => { if (!open && !busy) setConfirmStop(false); }}>
       <strong>停止这次执行？</strong>
       <p>租约立即结束，Task 会被标记为阻塞；Agent 在下一次调用 OC 时停下。之后可以把 Task 移回待办，让 Agent 重新领取。</p>
       <div><button type="button" data-tone="danger" disabled={busy} onClick={() => { onControl("stop"); setConfirmStop(false); }}>确认停止</button><button type="button" onClick={() => setConfirmStop(false)}>取消</button></div>
-    </section> : null}
+    </Dialog> : null}
   </div>;
 }
 
@@ -64,7 +67,7 @@ export function LeasePanel({ task }: { readonly task: ProjectTask }) {
   const query = useQuery({
     ...workQueries.lease(task.id),
     enabled: Boolean(task.id),
-    refetchInterval: (current) => leaseIsOpen(current.state.data) ? 10_000 : false,
+    refetchInterval: (current) => leaseIsOpen(current.state.data) ? fallbackPoll(10_000) : false,
     refetchIntervalInBackground: false,
   });
   const refresh = () => invalidateAfterReceipt([queryKeys.work.lease(task.id), queryKeys.work.task(task.id),
@@ -86,7 +89,7 @@ export function LeasePanel({ task }: { readonly task: ProjectTask }) {
   const failure = control.error ?? answer.error;
   return <section className="oc-m5-lease" aria-label="Agent 执行">
     <header><span>AGENT 执行</span><strong>{lease ? leaseStateLabel[lease.state] : "未被领取"}</strong></header>
-    {query.isPending ? <p>正在读取执行记录…</p> : query.isError ? <p role="alert">{query.error instanceof Error ? query.error.message : "执行记录不可达"}</p> : <>
+    {query.isPending ? <p>正在读取执行记录…</p> : (query.isError && query.data === undefined) ? <p role="alert">{query.error instanceof Error ? query.error.message : "执行记录不可达"}</p> : <>
       {lease ? <>
         <dl className="oc-m5-lease-facts">
           <div><dt>持有者</dt><dd>{lease.holder.machine

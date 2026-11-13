@@ -1,9 +1,11 @@
 import { useState, type FormEvent, type ReactNode } from "react";
-import { useMutation, useQuery } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
+import { useOperationMutation as useMutation } from "@/query/operation-mutation";
 import type { InstanceAddress } from "@oc/contract/instance-address";
 import { F10SettingsAdmission } from "@/floorplans";
 import { EvidenceFooter, IdentityBand } from "@/ui";
 import { systemApi, systemQueries } from "@/query";
+import { Dialog } from "@/ui/primitives";
 
 const SERVER_INSTALL_GUIDE = "https://oc.enjoyapier.cloud/#linux-headless";
 
@@ -43,7 +45,7 @@ export function InstanceAddressSurface({ navigation, canonicalHref }: { readonly
     tertiaryNavigation={navigation} primary={primary} evidence={evidence} />;
 
   if (query.isPending) return frame(<section className="oc-m6-address" role="status"><p>正在读取访问地址…</p></section>, <span>读取中</span>);
-  if (query.isError) return frame(<section className="oc-m6-address" role="alert"><p>没有读到访问地址：{rejection(query.error).message}</p><button type="button" onClick={() => void query.refetch()}>重新读取</button></section>, <span>读取失败</span>);
+  if ((query.isError && query.data === undefined)) return frame(<section className="oc-m6-address" role="alert"><p>没有读到访问地址：{rejection(query.error).message}</p><button type="button" onClick={() => void query.refetch()}>重新读取</button></section>, <span>读取失败</span>);
   const address = query.data;
 
   if (moved) {
@@ -92,7 +94,8 @@ export function InstanceAddressSurface({ navigation, canonicalHref }: { readonly
         <button type="submit" disabled={change.isPending || Boolean(address.pending_host)}>更换地址</button>
       </form>
       <p className="oc-m6-address-note">用域名之前，请先在域名服务商那里把它解析到这台服务器。不需要写 https:// 和端口。</p>
-      {confirming ? <div className="oc-m6-member-reset-preview" role="alertdialog" aria-modal="true" aria-label="确认更换访问地址">
+      {confirming ? <Dialog open className="oc-m6-member-reset-preview" role="alertdialog" title="确认更换访问地址"
+        onOpenChange={(open) => { if (!open && !change.isPending) { setConfirming(null); change.reset(); } }}>
         <div><strong>把访问地址换成 {confirming}？</strong><p>OC 会重新启动约一到两分钟。之后所有人都要在新地址重新登录，已接入的 Agent 和设备需要用新地址重新连接。</p>
           {failure ? <p role="alert">{failure.message}</p> : null}</div>
         <span>
@@ -101,7 +104,7 @@ export function InstanceAddressSurface({ navigation, canonicalHref }: { readonly
             ? <button type="button" disabled={change.isPending} onClick={() => change.mutate({ target: confirming, acknowledge: true })}>{change.isPending ? "正在提交…" : "仍然更换"}</button>
             : <button type="button" disabled={change.isPending} onClick={() => change.mutate({ target: confirming, acknowledge: false })}>{change.isPending ? "正在提交…" : failure ? "重试" : "确认更换"}</button>}
         </span>
-      </div> : null}
+      </Dialog> : null}
     </> : <p className="oc-m6-address-note">只有 OC 的管理员可以更换访问地址。</p>}
   </section>,
   <span>私有云版 · {address.address_kind === "ip" ? "公网 IP" : "自有域名"}</span>,

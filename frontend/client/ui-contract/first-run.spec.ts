@@ -174,8 +174,8 @@ test("a person without an Agent can go on, and the screen is then plain connecti
   await shot(page, "4-settings");
 
   // Disconnecting returns to the two circles; the next OC gets its own first Agent step.
-  page.once("dialog", (dialog) => { void dialog.accept(); });
   await page.locator("#disconnect").click();
+  await page.getByRole("alertdialog", { name: "确认断开连接" }).getByRole("button", { name: "确认", exact: true }).click();
   await expect(page.locator("#phase")).toHaveText("尚未开始");
   await expect(page.locator(".oc-connection__ripple")).toHaveCount(2);
 });

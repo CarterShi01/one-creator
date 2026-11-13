@@ -12,7 +12,9 @@ dependencies = [
   "pywebpush>=2.5,<3",
   "jsonschema>=4.18,<5",
   "skillopt @ git+https://github.com/microsoft/SkillOpt.git@db46cd9ae7ce12f1dbd73c945185816aa738751d",
+  "sse-starlette>=3.4,<4",
   "uvicorn>=0.52",
+  "watchfiles>=1.1,<2",
 ]
 
 [tool.uv]

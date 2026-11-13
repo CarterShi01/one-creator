@@ -1,4 +1,5 @@
 import { queryOptions } from "@tanstack/react-query";
+import { fallbackPoll } from "./resource-changes";
 import { CockpitApiError } from "@frontend/frontend-core";
 import { TeamTreeActorMismatch } from "@oc/contract/team-tree";
 import { operationsApi } from "./operations.api";
@@ -53,7 +54,7 @@ export const operationsQueries = {
       }
     },
     staleTime: 0,
-    refetchInterval: 5_000,
+    refetchInterval: () => fallbackPoll(5_000),
   }),
   graphHistory: (enabled: boolean) => queryOptions({
     queryKey: queryKeys.operations.graphHistory(),

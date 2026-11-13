@@ -4,6 +4,8 @@ from __future__ import annotations
 
 from dataclasses import replace
 import hashlib
+from oc_app.platform.change_emission import emit_change
+from oc_app.platform.resource_changes import ChangePublisher
 
 from .ports import AuthorizationRepository, PrincipalDirectory
 from ..domain.capabilities import FULL_COLLABORATOR
@@ -28,9 +30,14 @@ def membership_id(tenant_id: str, scope_ref: str, principal_id: str) -> str:
 
 
 class AuthorizationService:
-    def __init__(self, *, repository: AuthorizationRepository, principals: PrincipalDirectory):
+    def __init__(self, *, repository: AuthorizationRepository, principals: PrincipalDirectory,
+                 changes: ChangePublisher | None = None):
         self.repository = repository
         self.principals = principals
+        self.changes = changes
+
+    def _changed_principal(self, principal_id: str) -> None:
+        emit_change(self.changes, "account", f"principal://{principal_id}")
 
     def create_tenant(self, tenant_id: str, owner_id: str, *, now: str) -> dict:
         if self.principals.principal_status(owner_id) != "active":
@@ -280,7 +287,9 @@ class AuthorizationService:
             created_at=now if existing is None else existing.created_at,
             updated_at=now,
         )
-        return self.repository.save_membership(membership, expected_revision=expected_revision)
+        saved = self.repository.save_membership(membership, expected_revision=expected_revision)
+        self._changed_principal(principal_id)
+        return saved
 
     def set_membership_status(
         self,
@@ -302,7 +311,9 @@ class AuthorizationService:
             revision=current.revision + 1,
             updated_at=now,
         )
-        return self.repository.save_membership(updated, expected_revision=expected_revision)
+        saved = self.repository.save_membership(updated, expected_revision=expected_revision)
+        self._changed_principal(principal_id)
+        return saved
 
     def _protect_last_owner(
         self, current: ScopeMembership, *, role: str, status: str,
@@ -342,7 +353,9 @@ class AuthorizationService:
             current.created_at,
             now,
         )
-        return self.repository.save_assignment(updated, expected_revision=expected_revision)
+        saved = self.repository.save_assignment(updated, expected_revision=expected_revision)
+        self._changed_principal(principal_id)
+        return saved
 
     def register_scope(self, scope: ResourceScope) -> ResourceScope:
         return self.repository.save_scope(scope)
@@ -358,7 +371,9 @@ class AuthorizationService:
             tenant_id, "project", scope.scope_ref, owner_id, "owner",
             "active", 1, now, now,
         )
-        return self.repository.provision_project(scope, owner)
+        result = self.repository.provision_project(scope, owner)
+        self._changed_principal(owner_id)
+        return result
 
     def visible_project_ids(self, principal_id: str, tenant_id: str) -> tuple[str, ...]:
         self.access_context(principal_id, tenant_id)

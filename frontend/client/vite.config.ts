@@ -32,7 +32,7 @@ export default defineConfig(() => ({
       { find: /^@frontend\/frontend-core$/, replacement: fileURLToPath(new URL("../frontend-core/src/index.ts", import.meta.url)) },
       { find: /^@frontend\/frontend-core\/(.*)$/, replacement: `${fileURLToPath(new URL("../frontend-core/src", import.meta.url))}/$1` },
     ],
-    dedupe: ["react", "react-dom", "@tanstack/react-query", "@patternfly/react-core", "@patternfly/react-icons", "zustand"],
+    dedupe: ["react", "react-dom", "@tanstack/react-query", "zustand"],
   },
   // Fonts and styles resolve from the shared Workspace package next door.
   server: { fs: { allow: [".."] } },

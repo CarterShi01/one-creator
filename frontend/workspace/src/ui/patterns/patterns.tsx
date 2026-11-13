@@ -1,4 +1,5 @@
 import type { MouseEvent, ReactNode } from "react";
+import { VirtualList } from "../primitives/VirtualList";
 
 export interface PageTabItem {
   readonly id: string;
@@ -130,24 +131,14 @@ export function AccessibleIndex({
   readonly label?: string;
 }) {
   if (!items.length) return <p className="oc-pattern-empty">当前范围没有条目。调整筛选或切换范围。</p>;
+  const row = (item: AccessibleIndexItem) => <button type="button" aria-current={item.id === selectedId ? "true" : undefined}
+    id={item.id} onClick={() => onSelect?.(item.id)}>
+    <span>{item.label}</span>{item.description ? <small>{item.description}</small> : null}{item.group ? <em>{item.group}</em> : null}
+  </button>;
   return (
     <nav className="oc-accessible-index" aria-label={label}>
-      <ul>
-        {items.map((item) => (
-          <li key={item.id}>
-            <button
-              type="button"
-              aria-current={item.id === selectedId ? "true" : undefined}
-              id={item.id}
-              onClick={() => onSelect?.(item.id)}
-            >
-              <span>{item.label}</span>
-              {item.description ? <small>{item.description}</small> : null}
-              {item.group ? <em>{item.group}</em> : null}
-            </button>
-          </li>
-        ))}
-      </ul>
+      {items.length > 100 ? <VirtualList items={items} itemKey={(item) => item.id} label={label} estimateSize={72}
+        restorationKey={`index:${label}`}>{row}</VirtualList> : <ul>{items.map((item) => <li key={item.id}>{row(item)}</li>)}</ul>}
     </nav>
   );
 }

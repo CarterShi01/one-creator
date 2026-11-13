@@ -4,6 +4,7 @@ export { browserLoginUrl, getAuthNavigator, setAuthNavigator } from "./auth";
 export type { AuthNavigator } from "./auth";
 export { currentSurfacePlatform, getWorkspacePresentation, initializeWorkspacePresentation } from "./presentation";
 export type { WorkspacePresentation } from "./presentation";
+export type { ResourceChange, ResourceNotice, ResourceChangeBridge, ResourceStreamState } from "./resource-changes";
 export type {
   AppLifecycleState,
   NetworkState,

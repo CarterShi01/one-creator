@@ -7,6 +7,7 @@ import { pipeline } from "node:stream/promises";
 import { bi } from "../src/bilingual.js";
 import { renderDownloads } from "../src/download-view.js";
 import { releasePresentation, validateReleaseDescriptor } from "../src/release-contract.js";
+import { buildUpdateMetadata } from "./update-metadata.mjs";
 
 const websiteRoot = fileURLToPath(new URL("../", import.meta.url));
 export const release = JSON.parse(await readFile(new URL("../downloads/release.json", import.meta.url), "utf8"));
@@ -38,13 +39,14 @@ async function verifyFile(directory, artifact) {
   const actual = await realpath(path);
   if (dirname(actual) !== await realpath(directory)) throw new Error("Native file escaped publication directory");
   const hash = createHash("sha256");
-  for await (const chunk of createReadStream(actual)) hash.update(chunk);
+  const updaterHash = createHash("sha512");
+  for await (const chunk of createReadStream(actual)) { hash.update(chunk); updaterHash.update(chunk); }
   if (hash.digest("hex") !== artifact.sha256) throw new Error("Native checksum mismatch");
   const after = await lstat(actual);
   if (after.size !== stat.size || after.mtimeMs !== stat.mtimeMs || after.ino !== stat.ino) {
     throw new Error("Native file changed during verification");
   }
-  return { path: actual, stat: after, artifact };
+  return { path: actual, stat: after, artifact, sha512: updaterHash.digest("base64") };
 }
 
 export async function loadPublication({ artifactDirectory = resolve(websiteRoot, "..", "..", "frontend", "client", "host", "dist"), required = false } = {}) {
@@ -62,7 +64,8 @@ export async function loadPublication({ artifactDirectory = resolve(websiteRoot,
   if (required && artifacts.some((artifact) => !artifact.available)) {
     throw new Error(`Required OC download publication failed: ${artifacts.filter((artifact) => !artifact.available).map((artifact) => `${artifact.filename} (${artifact.unavailableReason})`).join(", ")}`);
   }
-  return { catalog: { ...release, artifacts }, files };
+  const catalog = { ...release, artifacts };
+  return { catalog, files, updates: buildUpdateMetadata(catalog, files) };
 }
 
 function jsonResponse(response, status, value) {
@@ -88,6 +91,12 @@ export function downloadMiddleware(publication) {
         "Content-Length": Buffer.byteLength(catalogBody), "Cache-Control": "no-store",
         "X-Content-Type-Options": "nosniff" });
       return response.end(request.method === "HEAD" ? undefined : catalogBody);
+    }
+    const update = publication.updates?.get(pathname);
+    if (update !== undefined) {
+      response.writeHead(200, { "Content-Type": "application/yaml; charset=utf-8", "Content-Length": Buffer.byteLength(update),
+        "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff" });
+      return response.end(request.method === "HEAD" ? undefined : update);
     }
     const file = publication.files.get(pathname);
     if (!file) return jsonResponse(response, 404, { error: "download-unavailable" });
@@ -177,7 +186,10 @@ export function desktopDownloads({ artifactDirectory, required = false } = {}) {
           ...(!published.available ? { unavailableReason: published.unavailableReason } : {}) };
       }) };
       if (JSON.stringify(stored) !== JSON.stringify(expected)) throw new Error("Built download metadata does not match release descriptor");
-      server.middlewares.use(downloadMiddleware({ catalog: stored, files: built.files }));
+      for (const [url, source] of built.updates) {
+        if (await readFile(join(outputDirectory, ...url.slice(1).split("/")), "utf8") !== source) throw new Error("Built updater metadata changed");
+      }
+      server.middlewares.use(downloadMiddleware({ catalog: stored, files: built.files, updates: built.updates }));
     },
     async transformIndexHtml(html) {
       const versioned = transformReleaseHtml(html);
@@ -185,8 +197,10 @@ export function desktopDownloads({ artifactDirectory, required = false } = {}) {
       return versioned.replace("<!-- OC_DOWNLOADS -->", renderDownloads((await getPublication()).catalog));
     },
     async generateBundle() {
+      const current = await getPublication();
       this.emitFile({ type: "asset", fileName: "downloads/catalog.json",
-        source: JSON.stringify((await getPublication()).catalog, null, 2) + "\n" });
+        source: JSON.stringify(current.catalog, null, 2) + "\n" });
+      for (const [url, source] of current.updates) this.emitFile({ type: "asset", fileName: url.slice(1), source });
       this.emitFile({ type: "asset", fileName: "downloads/release.json",
         source: await readFile(new URL("../downloads/release.json", import.meta.url)) });
       this.emitFile({ type: "asset", fileName: "downloads/release.json.sig",

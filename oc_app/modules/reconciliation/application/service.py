@@ -1,6 +1,8 @@
 """One reviewed Source Reconciliation workflow for Agent, Web and triggers."""
 
 from __future__ import annotations
+from oc_app.platform.change_emission import emit_change
+from oc_app.platform.resource_changes import ChangePublisher
 
 import hashlib
 import json
@@ -84,6 +86,14 @@ class ReconciliationApplication:
     clock: Callable[[], str] = _now
     target_versions: ReconciliationVersionSource | None = None
     managed_targets: bool = False
+    changes: ChangePublisher | None = None
+
+    def _changed(self, owner_ref: str) -> None:
+        emit_change(self.changes, "work", owner_ref)
+
+    def _save_run(self, run: ReconcileRun, *, expected_revision: int | None) -> None:
+        self.repository.put_run(run, expected_revision=expected_revision)
+        self._changed(run.owner_ref)
 
     def overview(self, agent_ref: str = "", limit: int = 100) -> dict:
         """Projects, runs and bindings; OC reads no Agent Sessions.
@@ -129,7 +139,7 @@ class ReconciliationApplication:
                     "state": "collecting", "revision": replay.revision + 1,
                     "allowed_decisions": [], "updated_at": self.clock(),
                 })
-                self.repository.put_run(collecting, expected_revision=replay.revision)
+                self._save_run(collecting, expected_revision=replay.revision)
                 return self._prepare_run(collecting, upload=upload)
             return self._run_view(replay, include_plan=True)
 
@@ -163,7 +173,7 @@ class ReconciliationApplication:
             target_policy=target_model, state="collecting", revision=1,
             created_at=stamp, updated_at=stamp,
         )
-        self.repository.put_run(run, expected_revision=None)
+        self._save_run(run, expected_revision=None)
         return self._prepare_run(run, upload=upload)
 
     def _prepare_run(self, run: ReconcileRun, *, upload: dict | None) -> dict:
@@ -198,7 +208,7 @@ class ReconciliationApplication:
                 "allowed_decisions": ["approve_exact", "dismiss", "request_changes", "abort"],
                 "updated_at": self.clock(),
             })
-            self.repository.put_run(ready, expected_revision=run.revision)
+            self._save_run(ready, expected_revision=run.revision)
             return self._run_view(ready, include_plan=True)
         except Exception:
             current = self.repository.run(run.run_ref, run.owner_ref)
@@ -206,7 +216,7 @@ class ReconciliationApplication:
                 "state": "failed_retriable", "revision": current.revision + 1,
                 "allowed_decisions": ["abort"], "updated_at": self.clock(),
             })
-            self.repository.put_run(failed, expected_revision=current.revision)
+            self._save_run(failed, expected_revision=current.revision)
             raise
 
     async def decide(
@@ -233,7 +243,7 @@ class ReconciliationApplication:
                 "state": "aborted", "revision": current.revision + 1,
                 "allowed_decisions": [], "updated_at": self.clock(),
             })
-            self.repository.put_run(aborted, expected_revision=current.revision)
+            self._save_run(aborted, expected_revision=current.revision)
             return self.request(
                 selector=current.selector.model_dump(mode="json"),
                 scope=current.scope.model_dump(mode="json"),
@@ -248,7 +258,7 @@ class ReconciliationApplication:
                 "state": "aborted", "revision": current.revision + 1,
                 "allowed_decisions": [], "updated_at": self.clock(),
             })
-            self.repository.put_run(aborted, expected_revision=current.revision)
+            self._save_run(aborted, expected_revision=current.revision)
             return self._run_view(aborted, include_plan=True)
 
         plan = self.repository.plan(current.run_ref, str(plan_digest))
@@ -275,7 +285,7 @@ class ReconciliationApplication:
                 "state": "applying", "revision": current.revision + 1,
                 "allowed_decisions": [], "updated_at": self.clock(),
             })
-            self.repository.put_run(applying, expected_revision=current.revision)
+            self._save_run(applying, expected_revision=current.revision)
             try:
                 for operation in plan.operations:
                     prior = self.repository.receipt(current.run_ref, operation.operation_id)
@@ -301,6 +311,7 @@ class ReconciliationApplication:
                     self.repository.complete_operation(
                         current.run_ref, operation.operation_id, receipt, at=self.clock(),
                     )
+                    self._changed(current.owner_ref)
                     receipts = [row for row in receipts
                                 if row.get("operation_id") != operation.operation_id]
                     receipts.append(receipt)
@@ -310,7 +321,7 @@ class ReconciliationApplication:
                     "receipts": receipts, "allowed_decisions": ["approve_exact"],
                     "updated_at": self.clock(),
                 })
-                self.repository.put_run(failed, expected_revision=applying.revision)
+                self._save_run(failed, expected_revision=applying.revision)
                 raise
 
         terminal_state = "finalized" if decision == "approve_exact" else "dismissed"
@@ -324,6 +335,7 @@ class ReconciliationApplication:
             owner, plan.candidate_coverage, terminal.run_ref, stamp,
         )
         self.repository.finalize(terminal, checkpoints, expected_revision=base.revision)
+        self._changed(terminal.owner_ref)
         return self._run_view(terminal, include_plan=True)
 
     async def resume(self, run_ref: str, plan_digest: str) -> dict:
@@ -387,6 +399,7 @@ class ReconciliationApplication:
             created_at=current.created_at if current else stamp, updated_at=stamp,
         )
         self.repository.put_binding(binding, expected_revision=current.revision if current else None)
+        self._changed(binding.owner_ref)
         return {"binding": binding.model_dump(mode="json")}
 
     async def set_binding_state(
@@ -408,6 +421,7 @@ class ReconciliationApplication:
             **({"trigger_ref": None} if state == "revoked" else {}),
         })
         self.repository.put_binding(updated, expected_revision=current.revision)
+        self._changed(updated.owner_ref)
         return {"binding": updated.model_dump(mode="json")}
 
     def trigger_binding(self, binding_ref: str, occurrence_id: str) -> dict:

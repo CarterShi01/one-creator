@@ -1,0 +1,10 @@
+.oc-cache-status {
+  padding: var(--oc-space-2) var(--oc-space-4);
+  border-bottom: 1px solid var(--oc-color-line);
+  color: var(--oc-color-steel);
+  background: var(--oc-color-instrument);
+  font-size: var(--oc-font-size-body);
+}
+.oc-cache-status p { margin: 0; }
+.oc-cache-status p + p { margin-top: var(--oc-space-1); }
+.oc-cache-status [role="alert"] { color: var(--oc-color-critical); }

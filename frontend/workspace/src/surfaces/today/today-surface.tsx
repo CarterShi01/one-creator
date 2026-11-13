@@ -1,12 +1,15 @@
 import { useState } from "react";
 import type { ReactNode } from "react";
-import { useMutation, useQuery } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
+import { useOperationMutation as useMutation } from "@/query/operation-mutation";
+import { messageDispositionMutation } from "@/query/message.mutations";
 import type { RouteSnapshot } from "@frontend/frontend-core";
 import type { MessageKind, MessagePriority, MessageView } from "@oc/contract/message";
 import type { InformationEvent, InformationStage } from "@oc/contract/information";
 import { F1AttentionWorklist } from "@/floorplans";
 import { EvidenceFooter, IdentityBand, PageTabs } from "@/ui";
-import { informationApi, informationQueries, invalidateAfterReceipt, messageApi, messageQueries, queryKeys, todayQueries } from "@/query";
+import { ComboBox, VirtualList } from "@/ui/primitives";
+import { informationApi, informationQueries, invalidateAfterReceipt, messageQueries, queryKeys, todayQueries } from "@/query";
 import "./today-surface.css";
 import { NotificationSetup } from "./notification-setup";
 import { ModuleActions } from "../actions";
@@ -66,7 +69,7 @@ function InformationMessages({ tabs, route, onNavigate }: { readonly tabs: React
     onSuccess: () => invalidateAfterReceipt([queryKeys.information.overview()]),
   });
   if (information.isPending) return <Loading />;
-  if (information.isError) return <Failure error={information.error} retry={() => { void information.refetch(); }} />;
+  if ((information.isError && information.data === undefined)) return <Failure error={information.error} retry={() => { void information.refetch(); }} />;
   const events = information.data.events;
   const selected = route.params.msg ? events.find((event) => event.event_id === route.params.msg) : undefined;
   const acceptedRun = selected && process.data?.event_id === selected.event_id
@@ -114,14 +117,9 @@ function MessageViews({ route, onNavigate, showBrowserPushSetup }: { readonly ro
   const [showClosed, setShowClosed] = useState(false);
   const overview = useQuery(todayQueries.overview());
   const inbox = useQuery(messageQueries.list(showClosed ? "all" : "open"));
-  const mutation = useMutation({ mutationFn: ({ view, operation }: { view: MessageView; operation: "read" | "snooze" | "acknowledge" }) => {
-    const revision = view.disposition?.revision ?? 0;
-    if (operation === "read") return messageApi.read(view.message.message_id, revision);
-    if (operation === "acknowledge") return messageApi.acknowledge(view.message.message_id, revision);
-    return messageApi.snooze(view.message.message_id, revision, new Date(Date.now() + 2 * 60 * 60 * 1000).toISOString());
-  }, onSuccess: () => invalidateAfterReceipt([queryKeys.message.all]) });
+  const mutation = useMutation(messageDispositionMutation());
   if (overview.isPending || inbox.isPending) return <Loading />;
-  if (overview.isError || inbox.isError) return <Failure error={overview.error ?? inbox.error} retry={() => { void overview.refetch(); void inbox.refetch(); }} />;
+  if ((overview.isError && overview.data === undefined) || (inbox.isError && inbox.data === undefined)) return <Failure error={overview.error ?? inbox.error} retry={() => { void overview.refetch(); void inbox.refetch(); }} />;
   const view = route.params.today_view ?? "attention";
   const kind = route.params.f ?? "all"; const actionableOnly = route.params.act === "actionable";
   const viewMessages = inbox.data.messages.filter(({ message }) => view === "updates"
@@ -137,6 +135,13 @@ function MessageViews({ route, onNavigate, showBrowserPushSetup }: { readonly ro
     .map(([name]) => name);
   const detail = <MessageDetail view={selected} busy={mutation.isPending} mutate={(operation) => selected && mutation.mutate({ view: selected, operation })} onChat={() => selected && onNavigate(providerObservationHref(selected.message.ref))} onNavigate={onNavigate} />;
   const tabs = messageTabs(route, onNavigate, view);
+  const messageRow = (item: MessageView) => <button key={item.message.message_id} type="button" className="oc-message-row"
+    data-severity={item.message.priority} aria-current={selected?.message.message_id === item.message.message_id || undefined}
+    onClick={() => onNavigate(todayHref(route, { msg: item.message.message_id }))}>
+    <i aria-hidden="true" data-unread={item.effective_disposition === "unread" || undefined} />
+    <div><small>{priorityLabel[item.message.priority]} · {kindLabel[item.message.kind]}</small><strong>{item.message.summary}</strong>
+      <p>{item.message.instruction || item.message.producer_id}</p></div><em>{dispositionLabel[item.effective_disposition]}</em>
+  </button>;
   if (view === "external") return <InformationMessages tabs={tabs} route={route} onNavigate={onNavigate} />;
   if (view === "direction") return <F1AttentionWorklist label="今日方向" state={unhealthySources ? "partial" : "normal"} route={{ canonicalHref: todayHref(route, {}), restorationKey: "today-title" }}
     identity={<IdentityBand eyebrow="Today · Direction" title="今日方向" meta={<span>从长期领域落到本周，再收敛到今天</span>} />}
@@ -149,11 +154,13 @@ function MessageViews({ route, onNavigate, showBrowserPushSetup }: { readonly ro
       meta={<span>{view === "updates" ? "只读变化与事实摘要" : `本周 ${overview.data.focus.weekly.length} 个落点 · 明确不做 ${overview.data.focus.notdoing.length} 项`}</span>}
       actions={<ModuleActions module="message" />} />}
     tertiaryNavigation={tabs}
-    toolbar={<div className="oc-m6-today-toolbar"><label>类型<select value={kind} onChange={(event) => onNavigate(todayHref(route, { f: event.target.value }))}><option value="all">全部</option>{Object.entries(kindLabel).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
+    toolbar={<div className="oc-m6-today-toolbar"><label>类型<ComboBox label="类型" value={kind} onChange={(value) => onNavigate(todayHref(route, { f: value }))}
+      options={[{ value: "all", label: "全部" }, ...Object.entries(kindLabel).map(([value, label]) => ({ value, label }))]} /></label>
       {view === "attention" ? <label><input type="checkbox" checked={actionableOnly} onChange={(event) => onNavigate(todayHref(route, { act: event.target.checked ? "actionable" : "" }))} />仅可行动</label> : null}
       <label><input type="checkbox" checked={showClosed} onChange={(event) => setShowClosed(event.target.checked)} />显示已处理</label><button type="button" onClick={() => { void overview.refetch(); void inbox.refetch(); }}>刷新</button></div>}
-    primary={<div className="oc-m6-attention-list" id="today-title" tabIndex={-1}>{view === "attention" && showBrowserPushSetup ? <NotificationSetup /> : null}{unavailableLabels.length ? <p className="oc-m6-source-warning" role="status">{unavailableLabels.join("、")}来源当前不可达。</p> : null}{!rows.length ? <div className="oc-empty"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 13.5 6.5 5.5h11l2.5 8v4a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 17.5Z" /><path d="M4 13.5h4.5l1 2.5h5l1-2.5H20" /></svg><strong>现在没有需要你处理的事</strong><p className="oc-m6-today-empty">当前筛选下没有待处理事项。Agent 需要你决定或回答时，会出现在这里。</p></div> : rows.map((item) => <button key={item.message.message_id} type="button" data-severity={item.message.priority} aria-current={selected?.message.message_id === item.message.message_id || undefined} onClick={() => onNavigate(todayHref(route, { msg: item.message.message_id }))}>
-      <i aria-hidden="true" data-unread={item.effective_disposition === "unread" || undefined} /><div><small>{priorityLabel[item.message.priority]} · {kindLabel[item.message.kind]}</small><strong>{item.message.summary}</strong><p>{item.message.instruction || item.message.producer_id}</p></div><em>{dispositionLabel[item.effective_disposition]}</em></button>)}</div>}
+    primary={<div className="oc-m6-attention-list" id="today-title" tabIndex={-1}>{view === "attention" && showBrowserPushSetup ? <NotificationSetup /> : null}{unavailableLabels.length ? <p className="oc-m6-source-warning" role="status">{unavailableLabels.join("、")}来源当前不可达。</p> : null}{!rows.length ? <div className="oc-empty"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 13.5 6.5 5.5h11l2.5 8v4a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 17.5Z" /><path d="M4 13.5h4.5l1 2.5h5l1-2.5H20" /></svg><strong>现在没有需要你处理的事</strong><p className="oc-m6-today-empty">当前筛选下没有待处理事项。Agent 需要你决定或回答时，会出现在这里。</p></div>
+      : rows.length > 100 ? <VirtualList items={rows} itemKey={(item) => item.message.message_id} label="消息" estimateSize={112} restorationKey="message:inbox">{messageRow}</VirtualList>
+        : rows.map(messageRow)}</div>}
     detail={detail}
     evidence={<EvidenceFooter observedAt={inbox.data.messages[0]?.observed_at ?? overview.data.assembled_at} items={[{ label: "Authority", value: "Message" }, { label: "Count", value: inbox.data.messages.length }]} />} />;
 }

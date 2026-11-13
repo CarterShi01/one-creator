@@ -1,5 +1,6 @@
 import { useState, type ReactNode } from "react";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useQueryClient } from "@tanstack/react-query";
+import { useOperationMutation as useMutation } from "@/query/operation-mutation";
 import { patchRoute, type RoutePatch } from "@frontend/frontend-core";
 import type { SpacePage } from "@oc/contract/experience";
 import { F5DenseOperations } from "@/floorplans";

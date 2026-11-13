@@ -312,19 +312,19 @@ test("server Edge CSP keeps API traffic on the same origin", async () => {
 test("mobile Web app is installable and never caches Authority API responses", async () => {
   const root = new URL("../", import.meta.url);
   const manifest = JSON.parse(await readFile(new URL("public/manifest.webmanifest", root), "utf8")) as { name: string; display: string; start_url: string; icons: Array<{ sizes: string }> };
-  const worker = await readFile(new URL("public/sw.js", root), "utf8");
+  const worker = await readFile(new URL("src/pwa/sw.js", root), "utf8");
+  const policy = await readFile(new URL("src/pwa/policy.js", root), "utf8");
   const html = await readFile(new URL("index.html", root), "utf8");
   expect(manifest.display).toBe("standalone");
   expect(manifest.name).toBe("ContextOctopus Workspace");
   expect(manifest.start_url).toBe("/m");
   expect(manifest.icons.map((icon) => icon.sizes)).toEqual(["192x192", "512x512"]);
-  expect(worker).toContain('url.pathname.startsWith("/v1/")');
-  expect(worker).toContain('url.pathname === "/privacy.html"');
-  expect(worker).toContain('url.pathname.startsWith("/contextoctopus/")');
-  expect(worker).toContain('"kind"');
-  expect(worker).toContain('"project"');
-  expect(worker).toContain('"runtime_resource"');
-  expect(worker).toContain("APP_ROOT_QUERY_KEYS.has(key)");
+  expect(policy).toContain('path.startsWith("/v1/")');
+  expect(policy).toContain('"kind"');
+  expect(policy).toContain('"project"');
+  expect(policy).toContain('"runtime_resource"');
+  expect(worker).toContain("appShellNavigation(url)");
+  expect(worker).toContain("precacheAndRoute(self.__WB_MANIFEST)");
   expect(worker).toContain('addEventListener("push"');
   expect(worker).toContain('addEventListener("notificationclick"');
   expect(worker).toContain('addEventListener("notificationclose"');

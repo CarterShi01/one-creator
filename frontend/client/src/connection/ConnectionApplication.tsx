@@ -1,6 +1,9 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
-import type { AuthState, ConnectionState, NativeHost, RuntimeResult, ServerCompatibility, UpdateState } from "../native";
-import { BrandMark } from "@/ui/primitives";
+import { operationHost, type AuthState, type ConnectionState, type NativeHost, type RuntimeResult, type ServerCompatibility, type UpdateState } from "../native";
+import { currentOperationId } from "@/platform/diagnostics";
+import { BrandMark, Dialog } from "@/ui/primitives";
+import { navigateClient } from "../router";
+import { useConnectionState } from "@/query/connection-state";
 import "./connection.css";
 
 /**
@@ -102,6 +105,7 @@ function StepIndicator({ current, compact = false }: { current: number; compact?
 }
 
 export function ConnectionApplication({ host }: { host: NativeHost }) {
+  const { live } = useConnectionState();
   const query = new URLSearchParams(window.location.search);
   const prefilledEndpoint = query.get("endpoint") ?? "";
   const showUpdatesByDefault = query.get("updates") === "1";
@@ -121,6 +125,7 @@ export function ConnectionApplication({ host }: { host: NativeHost }) {
   const [onboarded, setOnboarded] = useState(() => remembered(ONBOARDED_KEY));
   const [accountOpened, setAccountOpened] = useState(false);
   const [accountNote, setAccountNote] = useState("");
+  const [confirmAction, setConfirmAction] = useState<"stop" | "signout" | "disconnect" | null>(null);
   const [choice, setChoice] = useState<"local" | "remote" | null>(null);
   const [leaving, setLeaving] = useState(false);
   const busyRef = useRef(false);
@@ -128,6 +133,7 @@ export function ConnectionApplication({ host }: { host: NativeHost }) {
   const [chained, setChained] = useState(false);
   const ownerOpened = useRef(false);
   const signInStarted = useRef(false);
+  const flowOperation = useRef<string | null>(null);
   /** True once this visit has seen the OC without any Agent, so a later Agent is the first one. */
   const sawNoAgent = useRef(false);
 
@@ -141,6 +147,7 @@ export function ConnectionApplication({ host }: { host: NativeHost }) {
   const operation = useCallback(async (label: string, task: () => Promise<RuntimeResult | null | void>,
     { quiet = false, background = false }: { quiet?: boolean; background?: boolean } = {}) => {
     if (busyRef.current) return null;
+    const connection = operationHost(host);
     busyRef.current = true;
     // A background re-check neither disables the controls nor reports a passing failure.
     if (!background) setBusy(true);
@@ -155,7 +162,7 @@ export function ConnectionApplication({ host }: { host: NativeHost }) {
     } catch (error) {
       if (background) return null;
       let message = error instanceof Error ? error.message : "操作没有完成，请重试。";
-      try { render(await host.server.invoke("status")); }
+      try { render(await connection.server.invoke("status")); }
       catch { message += "\n暂时无法读取 OC 的状态。"; }
       setFeedback({ message, error: true });
       return null;
@@ -165,10 +172,10 @@ export function ConnectionApplication({ host }: { host: NativeHost }) {
     }
   }, [host, render]);
 
-  const refreshAccess = useCallback(async () => {
+  const refreshAccess = useCallback(async (connection = host) => {
     const [authState, compatible] = await Promise.all([
-      host.auth.status().catch(() => null),
-      host.server.compatibility().catch(() => null),
+      connection.auth.status().catch(() => null),
+      connection.server.compatibility().catch(() => null),
     ]);
     setAuth(authState);
     setCompatibility(compatible);
@@ -211,7 +218,7 @@ export function ConnectionApplication({ host }: { host: NativeHost }) {
           : connectedAgents === null ? "checking" : "agent";
 
   const finishOnboarding = useCallback(() => { remember(ONBOARDED_KEY); setOnboarded(true); }, []);
-  const enterWorkspace = () => { finishOnboarding(); window.location.assign("/cockpit"); };
+  const enterWorkspace = () => { finishOnboarding(); navigateClient("/cockpit"); };
 
   useEffect(() => {
     // An Agent that completed MCP authorization (or a classic enrollment)
@@ -228,14 +235,17 @@ export function ConnectionApplication({ host }: { host: NativeHost }) {
       } catch { if (!stopped) setConnectedAgents((value) => value ?? 0); }
     };
     void check();
-    const timer = window.setInterval(() => { void check(); }, 5000);
-    return () => { stopped = true; window.clearInterval(timer); };
-  }, [host, signedIn, reachable]);
+    const off = host.resourceChanges?.observe((notice) => {
+      if (notice.type === "reset" || (notice.type === "change" && ["account", "work", "system"].includes(notice.change.resource))) void check();
+    });
+    const timer = live === "live" ? null : window.setInterval(() => { void check(); }, 5000);
+    return () => { stopped = true; off?.(); if (timer !== null) window.clearInterval(timer); };
+  }, [host, signedIn, reachable, live]);
 
   useEffect(() => {
     // At application start, go straight to the Workspace when this computer is
     // already connected, signed in and compatible with the server.
-    if (autoEnter.current && workspaceReady) { autoEnter.current = false; remember(ONBOARDED_KEY); window.location.assign("/cockpit"); }
+    if (autoEnter.current && workspaceReady) { autoEnter.current = false; remember(ONBOARDED_KEY); navigateClient("/cockpit"); }
     else if (autoEnter.current && state && auth && compatibility) autoEnter.current = false;
   }, [workspaceReady, state, auth, compatibility]);
 
@@ -246,7 +256,7 @@ export function ConnectionApplication({ host }: { host: NativeHost }) {
     if (!sawNoAgent.current) { finishOnboarding(); return; }
     remember(ONBOARDED_KEY);
     setLeaving(true);
-    const timer = window.setTimeout(() => { window.location.assign(AGENT_CONNECTIONS_PATH); }, LEAVE_MS);
+    const timer = window.setTimeout(() => { navigateClient(AGENT_CONNECTIONS_PATH); }, LEAVE_MS);
     return () => window.clearTimeout(timer);
   }, [workspaceReady, onboarded, connectedAgents, finishOnboarding]);
 
@@ -264,50 +274,54 @@ export function ConnectionApplication({ host }: { host: NativeHost }) {
   function continueAfterSignIn() { remember(SIGNED_IN_KEY); setAcknowledged(true); }
 
   async function start() {
+    flowOperation.current = currentOperationId();
+    const connection = operationHost(host, flowOperation.current);
     // Choosing 本地启动 is the person's consent to run OC on this computer.
     setChoice("local");
     ownerOpened.current = false; signInStarted.current = false;
-    const checked = await operation("正在检查这台电脑", () => host.server.invoke("doctor"));
+    const checked = await operation("正在检查这台电脑", () => connection.server.invoke("doctor"));
     if (!checked || checked.doctor?.host_ready !== true) { setChoice(null); return; }
     setChained(true);
-    const created = await operation("正在准备你的 OC，首次大约需要一两分钟", () => host.server.invoke("create", { confirmed: true }));
+    const created = await operation("正在准备你的 OC，首次大约需要一两分钟", () => connection.server.invoke("create", { confirmed: true }));
     if (!stateOf(created)?.mode) { setChained(false); setChoice(null); }
-    await refreshAccess();
+    await refreshAccess(connection);
   }
 
   const confirmOwner = useCallback(async ({ quiet = false }: { quiet?: boolean } = {}) => {
-    const result = await operation("正在打开身份确认页面", () => host.server.invoke("owner-continue", { confirmed: true }), { quiet, background: quiet });
+    const connection = operationHost(host, currentOperationId() ?? flowOperation.current);
+    const result = await operation("正在打开身份确认页面", () => connection.server.invoke("owner-continue", { confirmed: true }), { quiet, background: quiet });
     const next = stateOf(result);
     const url = next?.phase === "authorization-required" ? next.authorization?.verificationUrl : null;
     if (url && !(quiet && ownerOpened.current)) {
       ownerOpened.current = true;
-      await host.openExternal(url);
+      await connection.openExternal(url);
       setFeedback({ message: "已在浏览器中打开确认页面。确认后这里会自动继续。", error: false });
     }
-    if (next && next.phase !== "authorization-required") await refreshAccess();
+    if (next && next.phase !== "authorization-required") await refreshAccess(connection);
   }, [host, operation, refreshAccess]);
 
   const signIn = useCallback(async () => {
+    const connection = operationHost(host, currentOperationId() ?? flowOperation.current);
     setFeedback({ message: "已在浏览器中打开登录页；完成后会自动回到这里。", error: false });
     try {
-      const next = await host.auth.signIn();
+      const next = await connection.auth.signIn();
       setAuth(next);
-      await refreshAccess();
+      await refreshAccess(connection);
       setFeedback(null);
     } catch (error) {
       setFeedback({ message: error instanceof Error ? error.message : "登录没有完成，请重试。", error: true });
-      await refreshAccess();
+      await refreshAccess(connection);
     }
   }, [host, refreshAccess]);
 
   useEffect(() => {
     // After the person's own choice, the confirmation that this OC is theirs
     // opens by itself and is re-checked until it has been accepted.
-    if (!chained || !ownerPending) return;
+    if (!chained || !ownerPending || busy) return;
     if (!ownerOpened.current) void confirmOwner();
     const timer = window.setInterval(() => { void confirmOwner({ quiet: true }); }, OWNER_POLL_MS);
     return () => window.clearInterval(timer);
-  }, [chained, ownerPending, confirmOwner]);
+  }, [chained, ownerPending, confirmOwner, busy]);
 
   useEffect(() => {
     // ...followed by this computer's sign-in, which reuses the same browser session.
@@ -320,16 +334,18 @@ export function ConnectionApplication({ host }: { host: NativeHost }) {
 
   async function submitJoin(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    flowOperation.current = currentOperationId();
+    const connection = operationHost(host, flowOperation.current);
     const target = String(new FormData(event.currentTarget).get("endpoint") ?? "").trim();
     setChoice("remote");
     ownerOpened.current = false; signInStarted.current = false;
     setChained(true);
-    const joined = await operation("正在连接", () => host.server.invoke("connect-view", { endpoint: target, confirmed: true }));
+    const joined = await operation("正在连接", () => connection.server.invoke("connect-view", { endpoint: target, confirmed: true }));
     if (!stateOf(joined)?.mode) { setChained(false); setChoice(null); }
-    await refreshAccess();
+    await refreshAccess(connection);
   }
 
-  function skipAgent() { finishOnboarding(); window.location.assign("/cockpit"); }
+  function skipAgent() { finishOnboarding(); navigateClient("/cockpit"); }
 
   function copy(text: string, done: string) {
     void navigator.clipboard.writeText(text).then(() => setCopyNote(done), () => setCopyNote("复制被阻止了，请手动选择上面的文字复制。"));
@@ -395,12 +411,12 @@ export function ConnectionApplication({ host }: { host: NativeHost }) {
     <div className="actions">
       {local ? <button className="secondary" type="button" disabled={busy} onClick={() => { void operation("正在启动 OC", () => host.server.invoke("start")); }}>启动 OC</button> : null}
       {local ? <button className="quiet" type="button" disabled={busy}
-        onClick={() => { if (window.confirm("停止后，你的 Agent 和其他设备会暂时无法使用 OC。数据不会删除。")) void operation("正在停止 OC", () => host.server.invoke("stop")); }}>停止 OC</button> : null}
+        onClick={() => setConfirmAction("stop")}>停止 OC</button> : null}
       <button className="quiet" type="button" onClick={() => { void host.openAccount(); }}>账户与套餐</button>
       {signedIn ? <button className="quiet" type="button" disabled={busy}
-        onClick={() => { if (window.confirm("退出这台电脑的登录？你的数据和其他设备不受影响。")) { setChained(false); void host.auth.signOut().then(setAuth); } }}>退出登录</button> : null}
+        onClick={() => setConfirmAction("signout")}>退出登录</button> : null}
       <button id="disconnect" className="quiet" type="button" disabled={busy}
-        onClick={() => { if (window.confirm(local ? "断开后这台电脑不再显示这个 OC，数据会完整保留，可以随时重新开始使用。" : "断开与这个 OC 的连接？那边的数据不受影响。")) { setChained(false); setChoice(null); forget(ONBOARDED_KEY); setOnboarded(false); setConnectedAgents(null); void operation("正在断开", () => host.server.invoke("disconnect-view", { confirmed: true })).then(refreshAccess); } }}>断开</button>
+        onClick={() => setConfirmAction("disconnect")}>断开</button>
     </div>
     <details><summary>卸载应用前</summary>
       <p>准备卸载只会清理这个应用的连接设置，你的项目数据始终保留。</p>
@@ -433,7 +449,7 @@ export function ConnectionApplication({ host }: { host: NativeHost }) {
       {feedback ? <div id="feedback" className="oc-connection__feedback" role="status" aria-live="polite" data-error={feedback.error}>
         {feedback.message}
         {feedback.error ? <div className="actions">
-          <button className="quiet" type="button" disabled={busy} onClick={() => { void operation("正在重新检查", () => host.server.invoke(configured ? "status" : "doctor")).then(refreshAccess); }}>重试</button>
+          <button className="quiet" type="button" disabled={busy} onClick={() => { const connection = operationHost(host); void operation("正在重新检查", () => connection.server.invoke(configured ? "status" : "doctor")).then(() => refreshAccess(connection)); }}>重试</button>
           <button className="quiet" type="button" onClick={() => copy(diagnostics, "诊断信息已复制，可以发给我们的支持人员。")}>复制诊断信息</button>
         </div> : null}
       </div> : null}
@@ -444,7 +460,7 @@ export function ConnectionApplication({ host }: { host: NativeHost }) {
         <p>登录在浏览器里完成，用的就是官网的账户。账户只用来确认身份和会员；你的项目、资料和 Agent 留下的内容，都保存在你自己的电脑或服务器上，不会上传给我们。</p>
         <div className="actions">
           {!accountOpened
-            ? <button id="official-sign-in" className="oc-connection__primary" type="button" onClick={() => { void openOfficialSignIn(); }}>登录</button>
+            ? <button id="official-sign-in" data-diagnostic-action="登录" className="oc-connection__primary" type="button" onClick={() => { void openOfficialSignIn(); }}>登录</button>
             : <>
               <button id="sign-in-continue" className="oc-connection__primary" type="button" onClick={continueAfterSignIn}>我已登录，继续</button>
               <button className="quiet" type="button" onClick={() => { void openOfficialSignIn(); }}>重新打开登录页</button>
@@ -473,7 +489,7 @@ export function ConnectionApplication({ host }: { host: NativeHost }) {
           <label>OC 地址<input id="endpoint" name="endpoint" type="url" required placeholder="https://oc.example.com" autoComplete="url" spellCheck={false} defaultValue={prefilledEndpoint} /></label>
           <p>粘贴那台电脑或服务器上 OC 的地址即可，不需要密码。连接后会在浏览器里让你同意这台电脑登录。</p>
           <div className="actions">
-            <button type="submit" disabled={busy}>连接</button>
+            <button type="submit" data-diagnostic-action="连接" disabled={busy}>连接</button>
             <button className="quiet" type="button" disabled={busy} onClick={() => setShowJoin(false)}>返回</button>
           </div>
         </form>
@@ -516,6 +532,27 @@ export function ConnectionApplication({ host }: { host: NativeHost }) {
         <button className="quiet" type="button" onClick={() => copy(diagnostics, "诊断信息已复制。")}>复制诊断信息</button>
       </details>}
     </main>
+    {confirmAction ? <Dialog open title={{ stop: "确认停止 OC", signout: "确认退出登录", disconnect: "确认断开连接" }[confirmAction]} role="alertdialog"
+      onOpenChange={(open) => { if (!open && !busy) setConfirmAction(null); }}>
+      <p>{confirmAction === "stop" ? "停止后，你的 Agent 和其他设备会暂时无法使用 OC。数据不会删除。"
+        : confirmAction === "signout" ? "退出这台电脑的登录？你的数据和其他设备不受影响。"
+          : local ? "断开后这台电脑不再显示这个 OC，数据会完整保留，可以随时重新开始使用。"
+            : "断开与这个 OC 的连接？那边的数据不受影响。"}</p>
+      <button type="button" disabled={busy} onClick={() => setConfirmAction(null)}>取消</button>
+      <button type="button" disabled={busy} onClick={() => {
+        const action = confirmAction;
+        setConfirmAction(null);
+        if (action === "stop") void operation("正在停止 OC", () => host.server.invoke("stop"));
+        else if (action === "signout") {
+          setChained(false);
+          void operationHost(host).auth.signOut().then(setAuth, () => setFeedback({ message: "退出没有完成，请重试。", error: true }));
+        } else {
+          const connection = operationHost(host);
+          setChained(false); setChoice(null); forget(ONBOARDED_KEY); setOnboarded(false); setConnectedAgents(null);
+          void operation("正在断开", () => connection.server.invoke("disconnect-view", { confirmed: true })).then(() => refreshAccess(connection));
+        }
+      }}>确认</button>
+    </Dialog> : null}
   </div>;
 }
 

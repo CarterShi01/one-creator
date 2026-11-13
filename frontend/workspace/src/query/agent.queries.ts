@@ -1,4 +1,5 @@
 import { queryOptions } from "@tanstack/react-query";
+import { fallbackPoll } from "./resource-changes";
 import { agentApi } from "./agent.api";
 import { queryKeys } from "./keys";
 
@@ -7,7 +8,7 @@ export const agentQueries = {
     queryKey: queryKeys.agent.dispatch(),
     queryFn: ({ signal }) => agentApi.dispatch(signal),
     staleTime: 5_000,
-    refetchInterval: 15_000,
+    refetchInterval: () => fallbackPoll(15_000),
     refetchIntervalInBackground: false,
   }),
   projectDispatch: (project: string) => queryOptions({

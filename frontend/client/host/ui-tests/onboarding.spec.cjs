@@ -7,16 +7,23 @@ const fs = require("node:fs");
 
 const APP_ORIGIN = "oc-app://workspace";
 
-async function launch(state, extra = {}) {
-  const env = { ...process.env, OC_DESKTOP_TEST: "1", OC_DESKTOP_TEST_STATE: state,
-    OC_DESKTOP_TEST_RUNTIME: path.join(__dirname, "runtime-fixture.cjs"), ...extra };
-  delete env.ELECTRON_RUN_AS_NODE;
-  const app = await electron.launch({ args: [path.resolve(__dirname, ".."), "--disable-gpu"], env });
-  // No test opens the real system browser; what would have been opened is recorded instead.
+async function launchElectron(env) {
+  const app = await electron.launch({
+    ...(process.env.OC_DESKTOP_ELECTRON_PATH ? { executablePath: process.env.OC_DESKTOP_ELECTRON_PATH } : {}),
+    args: [path.resolve(__dirname, ".."), "--disable-gpu"], env,
+  });
   await app.evaluate(({ shell }) => {
     globalThis.openedExternal = [];
     shell.openExternal = async (url) => { globalThis.openedExternal.push(url); };
   });
+  return app;
+}
+
+async function launch(state, extra = {}) {
+  const env = { ...process.env, OC_DESKTOP_TEST: "1", OC_DESKTOP_TEST_STATE: state,
+    OC_DESKTOP_TEST_RUNTIME: path.join(__dirname, "runtime-fixture.cjs"), ...extra };
+  delete env.ELECTRON_RUN_AS_NODE;
+  const app = await launchElectron(env);
   const page = await app.firstWindow();
   await expect(page.locator("#phase")).toHaveText("尚未开始");
   return { app, page };
@@ -86,7 +93,7 @@ test("the interface is bundled: the window loads the app protocol with native ch
         platform: process.platform, id: window.id, windows: BrowserWindow.getAllWindows().length,
         views: window.contentView.children.length };
     });
-    expect(chrome.labels).toEqual(["OC", "编辑", "工作面"]);
+    expect(chrome.labels).toEqual(["OC", "编辑", "工作面", "帮助"]);
     expect(chrome.windows).toBe(1);
     expect(chrome.views).toBe(0);
     if (chrome.platform === "win32") expect(chrome.autoHide).toBe(true);
@@ -122,6 +129,7 @@ test("a joined client signs this device in through the server and enters the bun
     // callback on every CI platform.
     await app.evaluate(({ shell }) => {
       shell.openExternal = async (url) => {
+        if (new URL(url).pathname === "/account") { globalThis.openedExternal.push(url); return; }
         const started = await fetch(url, { redirect: "manual" });
         if (started.status !== 303) throw new Error(`unexpected auth start status: ${started.status}`);
         const callback = started.headers.get("location");
@@ -180,13 +188,13 @@ test("a joined client signs this device in through the server and enters the bun
     await expect(page.locator("#enter-workspace")).toBeEnabled();
     await expect(page.locator("#skip-agent")).toHaveCount(0);
     await openManagement(page);
-    page.once("dialog", (dialog) => dialog.accept());
     await page.getByRole("button", { name: "退出登录", exact: true }).click();
+    await page.getByRole("alertdialog", { name: "确认退出登录" }).getByRole("button", { name: "确认", exact: true }).click();
     await expect(page.locator("#sign-in")).toBeVisible();
     expect(server.revoked).toBe(`Bearer ${token}`);
     await openManagement(page);
-    page.once("dialog", (dialog) => dialog.accept());
     await page.locator("#disconnect").click();
+    await page.getByRole("alertdialog", { name: "确认断开连接" }).getByRole("button", { name: "确认", exact: true }).click();
     await expect(page.locator("#phase")).toHaveText("尚未开始");
   } finally {
     if (app) await app.close();
@@ -236,7 +244,7 @@ test("a retained local OC resumes automatically after an installer replacement s
   const env = { ...process.env, OC_DESKTOP_TEST: "1", OC_DESKTOP_TEST_STATE: state,
     OC_DESKTOP_TEST_RUNTIME: path.join(__dirname, "runtime-fixture.cjs") };
   delete env.ELECTRON_RUN_AS_NODE;
-  const app = await electron.launch({ args: [path.resolve(__dirname, ".."), "--disable-gpu"], env });
+  const app = await launchElectron(env);
   try {
     const page = await app.firstWindow();
     await expect(page.locator("#phase")).toHaveText("运行中");
@@ -260,7 +268,7 @@ test("an unknown backend is visible and does not create another primary", async 
   const env = { ...process.env, OC_DESKTOP_TEST: "1", OC_DESKTOP_TEST_STATE: info.outputPath("broken"),
     OC_DESKTOP_TEST_RUNTIME: path.join(__dirname, "runtime-fixture.cjs"), OC_DESKTOP_FIXTURE_STATUS_FAIL: "1" };
   delete env.ELECTRON_RUN_AS_NODE;
-  const app = await electron.launch({ args: [path.resolve(__dirname, ".."), "--disable-gpu"], env });
+  const app = await launchElectron(env);
   try {
     const page = await app.firstWindow();
     await expect(page.locator("#feedback")).toHaveAttribute("data-error", "true");
@@ -292,7 +300,7 @@ test("real Python viewer does not require WSL, Docker or Agent authorization", a
   const env = { ...process.env, OC_DESKTOP_TEST: "1", OC_DESKTOP_TEST_STATE: info.outputPath("python-viewer") };
   delete env.OC_DESKTOP_TEST_RUNTIME;
   delete env.ELECTRON_RUN_AS_NODE;
-  const app = await electron.launch({ args: [path.resolve(__dirname, ".."), "--disable-gpu"], env });
+  const app = await launchElectron(env);
   try {
     await app.evaluate(({ shell }) => {
       globalThis.openedExternal = [];

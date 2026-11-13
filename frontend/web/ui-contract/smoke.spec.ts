@@ -23,7 +23,7 @@ test("Workspace keeps browser use and links Account settings to the official web
   await page.goto("/cockpit");
   await expect(page.getByRole("link", { name: "ContextOctopus 首页" })).toHaveAttribute("href", "/cockpit");
   await page.getByRole("button", { name: /builder@example.com.*账户菜单/ }).click();
-  await expect(page.getByRole("link", { name: "账户与设置", exact: true })).toHaveAttribute("href", "https://contextoctopus.example/account");
+  await expect(page.getByRole("menuitem", { name: "账户与设置", exact: true })).toHaveAttribute("href", "https://contextoctopus.example/account");
 });
 
 test("legacy Account entry paths hand off to the official website and preserve intent", async ({ page }) => {
@@ -125,7 +125,10 @@ test("M6 mobile notification enrollment is user-triggered and revocable per devi
       static permission = "default";
       static async requestPermission() { this.permission = "granted"; (window as typeof window & { __pushPermissionRequested?: boolean }).__pushPermissionRequested = true; return "granted" as NotificationPermission; }
     } });
-    Object.defineProperty(navigator, "serviceWorker", { configurable: true, value: { ready: Promise.resolve({ pushManager: manager }) } });
+    const registration = { active: { state: "activated" }, pushManager: manager };
+    Object.defineProperty(navigator, "serviceWorker", { configurable: true, value: {
+      ready: Promise.resolve(registration), getRegistration: async () => registration,
+    } });
   });
   const id = `nsub_${"b".repeat(32)}`;
   const summary = { subscription_id: id, enabled: true, minimum_severity: "high", quiet_start: "22:00", quiet_end: "08:00", timezone: "Asia/Shanghai", target_path: "/" as const, created_at: "2026-09-15T00:00:00Z", updated_at: "2026-09-15T00:00:00Z", last_success_at: null, last_failure_at: null };
@@ -189,7 +192,7 @@ test("Work dispatch shows the server refusal when a non-owner pauses everywhere"
   await page.route("**/v1/work/dispatch/pause", (route) => route.fulfill({ status: 403, json: { detail: "only an owner may pause dispatch everywhere" } }));
   await page.goto("/cockpit?v=work&work_view=dispatch");
   await page.getByRole("button", { name: "暂停全部派发" }).click();
-  await expect(page.getByRole("alert")).toContainText("only an owner may pause dispatch everywhere");
+  await expect(page.getByRole("alert").filter({ hasText: "only an owner may pause dispatch everywhere" })).toBeVisible();
   await expect(page.getByText("派发已全部暂停", { exact: true })).toHaveCount(0);
 });
 
@@ -226,7 +229,7 @@ test("Work filtered by a Project shows one Root per affair and keeps the filter 
   await page.getByRole("navigation", { name: "工作视图" }).getByRole("link", { name: "看板" }).click();
   await expect(page).toHaveURL(/v=work&project=algorithm_practice&task=305/);
   await expect(page.getByRole("navigation", { name: "工作视图" }).getByRole("link", { name: "看板" })).toHaveAttribute("aria-current", "page");
-  await expect(page.getByLabel("项目")).toHaveValue("algorithm_practice");
+  await expect(page.getByRole("combobox", { name: "项目", exact: true })).toContainText("algorithm_practice");
 });
 
 test("Project workspace keeps one two-page model and a keyboard-safe mobile directory", async ({ page }) => {
@@ -660,7 +663,13 @@ test("M8 Team directory keeps a 500-Role fixture operable while capabilities rem
   const started = Date.now();
   await expect(page.getByRole("toolbar", { name: "Hierarchy browser 工具栏" }))
     .toContainText("520 / 520 Roles", { timeout: 10_000 });
-  await expect(page.getByRole("tree", { name: "Team Role 目录" }).getByRole("treeitem")).toHaveCount(521);
+  const directory = page.getByRole("tree", { name: "Team Role 目录" });
+  expect(await directory.getByRole("treeitem").count()).toBeLessThan(80);
+  await directory.getByRole("treeitem").first().focus();
+  await page.keyboard.press("End");
+  await expect(directory.getByRole("treeitem", { name: /Role 519/ })).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("heading", { name: /Role 519/ })).toBeVisible();
   expect(Date.now() - started).toBeLessThan(12000);
 });
 
@@ -803,7 +812,7 @@ test("M9 Task detail steers, pauses and stops the holder with confirmation", asy
   await expect(lease).toContainText("已要求暂停");
   await lease.getByRole("button", { name: "继续" }).click();
   await lease.getByRole("button", { name: "停止" }).click();
-  const confirm = lease.getByRole("alertdialog", { name: "确认停止" });
+  const confirm = page.getByRole("alertdialog", { name: "确认停止" });
   await expect(confirm).toContainText("Task 会被标记为阻塞");
   await confirm.getByRole("button", { name: "确认停止" }).click();
   await expect(lease).toContainText("尚未被任何 Agent 领取");
@@ -971,16 +980,41 @@ test("M10 mobile More reaches System with modal focus return", async ({ page }) 
 });
 
 test("M10 mobile network loss is explicit and offline shell is fail-closed", async ({ page, context }) => {
+  let writes = 0;
+  page.on("request", (request) => { if (request.method() === "POST" && new URL(request.url()).pathname.startsWith("/v1/messages/")) writes += 1; });
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/");
   await expect(page.getByText("决定是否调整动态规划训练配比").first()).toBeVisible();
   await context.setOffline(true);
-  await expect(page.getByText("当前离线；读取与写入不会被显示为成功。")).toBeVisible();
+  const status = page.locator(".oc-cache-status [role='status']");
+  await expect(status).toContainText("当前离线");
+  await expect(page.getByText("决定是否调整动态规划训练配比").first()).toBeVisible();
+  await page.getByRole("button", { name: /决定是否调整动态规划训练配比/ }).click();
+  await page.getByRole("button", { name: "标记已读", exact: true }).click();
+  await expect(page.locator(".oc-cache-status [role='alert']")).toContainText("离线");
+  expect(writes).toBe(0);
   await context.setOffline(false);
-  await expect(page.getByText("当前离线；读取与写入不会被显示为成功。")).toBeHidden();
+  await expect(status).not.toContainText("当前离线");
   await page.goto("/offline.html");
   await expect(page.getByRole("heading", { name: "暂时无法连接 Workspace" })).toBeVisible();
-  await expect(page.getByText("没有缓存业务数据")).toBeVisible();
+  await expect(page.getByText(/已打开的工作面可以继续查看上次读取的内容/)).toBeVisible();
+});
+
+test("offline status remains explicit when browser persistence is unavailable", async ({ page, context }) => {
+  await page.addInitScript(() => {
+    Object.defineProperty(window, "indexedDB", {
+      configurable: true,
+      get() { throw new DOMException("Storage is unavailable", "SecurityError"); },
+    });
+  });
+  await page.goto("/m");
+  await expect(page.getByText("决定是否调整动态规划训练配比", { exact: true })).toBeVisible();
+  const cache = page.locator(".oc-cache-status");
+  await expect(cache.getByRole("alert")).toContainText("离线缓存暂不可用");
+  await context.setOffline(true);
+  await expect(cache.getByRole("status")).toContainText("当前离线");
+  await expect(cache.getByRole("alert")).toContainText("离线缓存暂不可用");
+  await expect(page.getByText("决定是否调整动态规划训练配比", { exact: true })).toBeVisible();
 });
 
 test("M4 admission gate distinguishes logged-out from connection failure", async ({ page }) => {
@@ -1015,7 +1049,7 @@ test("M4 admission gate distinguishes logged-out from connection failure", async
 test("SPA fallback and query survive a direct non-root URL", async ({ page }) => {
   await page.goto("/non-existent-spa-route?x=1");
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("待我处理");
-  await expect(page).toHaveURL(/\/non-existent-spa-route$/);
+  await expect(page).toHaveURL(/\/non-existent-spa-route\?x=1$/);
 });
 
 test("390px layout remains usable and keyboard focus is visible", async ({ page }) => {

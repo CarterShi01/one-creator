@@ -1,4 +1,5 @@
-import { useEffect, useId, useRef, useState } from "react";
+import { useState } from "react";
+import { Menu } from "../../ui/primitives";
 import "./account-menu.css";
 
 export function AccountMenu({
@@ -9,6 +10,8 @@ export function AccountMenu({
   productSiteHref,
   handbookHref = "/handbook/",
   onLogout,
+  onDiagnostics,
+  onDesktopSettings,
   placement = "below",
   displayName,
 }: {
@@ -21,46 +24,29 @@ export function AccountMenu({
   readonly productSiteHref?: string | null;
   readonly handbookHref?: string;
   readonly onLogout: () => void;
+  readonly onDiagnostics?: (() => void) | undefined;
+  readonly onDesktopSettings?: (() => void) | undefined;
   readonly placement?: "below" | "above";
   readonly displayName?: string;
 }) {
   const label = displayName?.trim() || email.trim() || "账户";
   const initial = label.trim().slice(0, 1).toUpperCase() || "A";
   const [open, setOpen] = useState(false);
-  const root = useRef<HTMLDivElement>(null);
-  const popoverId = useId();
-  useEffect(() => {
-    if (!open) return;
-    if (placement === "above") root.current?.querySelector<HTMLElement>(".oc-account-menu__popover a")?.focus();
-    const dismiss = (event: PointerEvent) => {
-      if (!root.current?.contains(event.target as Node)) setOpen(false);
-    };
-    const close = (event: KeyboardEvent) => {
-      if (event.key === "Escape") {
-        setOpen(false);
-        root.current?.querySelector<HTMLButtonElement>(".oc-account-menu__trigger")?.focus();
-      }
-    };
-    document.addEventListener("pointerdown", dismiss);
-    document.addEventListener("keydown", close);
-    return () => {
-      document.removeEventListener("pointerdown", dismiss);
-      document.removeEventListener("keydown", close);
-    };
-  }, [open, placement]);
-  return <div ref={root} className="oc-account-menu" data-open={open || undefined} data-placement={placement}>
-    <button className="oc-account-menu__trigger" type="button" aria-expanded={open} aria-controls={popoverId} onClick={() => setOpen((value) => !value)}>
+  return <div className="oc-account-menu" data-open={open || undefined} data-placement={placement}>
+    <Menu open={open} onOpenChange={setOpen} label="账户菜单" side={placement === "above" ? "top" : "bottom"}
+      className="oc-account-menu__popover" header={<header><span>当前账户</span><strong>{email || label}</strong></header>}
+      items={[
+        ...(onManage && managementLabel ? [{ id: "manage", label: managementLabel, onSelect: onManage }]
+          : managementHref && managementLabel ? [{ id: "manage", label: managementLabel, href: managementHref }] : []),
+        ...(productSiteHref ? [{ id: "site", label: "官网", href: productSiteHref }] : []),
+        { id: "help", label: "帮助与文档", href: handbookHref },
+        ...(onDiagnostics ? [{ id: "diagnostics", label: "设置 · 诊断", onSelect: onDiagnostics }] : []),
+        ...(onDesktopSettings ? [{ id: "desktop-settings", label: "桌面设置", onSelect: onDesktopSettings }] : []),
+        { id: "logout", label: "退出登录", onSelect: onLogout },
+      ]} trigger={<button className="oc-account-menu__trigger" type="button">
       <b aria-hidden="true">{initial}</b>
       <span><strong>{label}</strong>{email && email !== label ? <small>{email}</small> : null}<em className="oc-visually-hidden"> 账户菜单</em></span>
       <i aria-hidden="true">⌄</i>
-    </button>
-    {open ? <div className="oc-account-menu__popover" id={popoverId}>
-      <header><span>当前账户</span><strong>{email || label}</strong></header>
-      {onManage && managementLabel ? <button type="button" onClick={() => { setOpen(false); onManage(); }}>{managementLabel}</button>
-        : managementHref && managementLabel ? <a href={managementHref}>{managementLabel}</a> : null}
-      {productSiteHref ? <a href={productSiteHref}>官网</a> : null}
-      <a href={handbookHref}>帮助与文档</a>
-      <button type="button" onClick={onLogout}>退出登录</button>
-    </div> : null}
+    </button>} />
   </div>;
 }

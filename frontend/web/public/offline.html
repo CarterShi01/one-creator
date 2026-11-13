@@ -9,5 +9,5 @@
       :root{font-family:system-ui,sans-serif;color:#f7f9fa;background:#0b1117}body{min-height:100dvh;margin:0;display:grid;place-items:center;padding:max(24px,env(safe-area-inset-top)) max(24px,env(safe-area-inset-right)) max(24px,env(safe-area-inset-bottom)) max(24px,env(safe-area-inset-left));box-sizing:border-box}main{width:min(32rem,100%);border-top:4px solid #73cbd1;padding:32px;background:#101c25}span{color:#73cbd1;font:700 12px/1 monospace;letter-spacing:.12em}h1{font-size:2rem;margin:16px 0}p{color:#b8c4cd;line-height:1.6}button{min-height:44px;margin-top:16px;padding:0 20px;border:1px solid #73cbd1;color:#0b1117;background:#73cbd1;font-weight:700}
     </style>
   </head>
-  <body><main><span>NETWORK / OFFLINE</span><h1>暂时无法连接 Workspace</h1><p>没有缓存业务数据，也不会把旧内容显示成最新状态。恢复网络后重试，原来的深链接仍由浏览器保留。</p><button onclick="location.reload()">重新连接</button></main></body>
+  <body><main><span>当前离线</span><h1>暂时无法连接 Workspace</h1><p>这个离线页不读取业务数据；已打开的工作面可以继续查看上次读取的内容，并明确显示离线状态。离线时不会提交或排队写入。恢复网络后重试，原来的深链接仍由浏览器保留。</p><button onclick="location.reload()">重新连接</button></main></body>
 </html>

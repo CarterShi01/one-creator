@@ -132,15 +132,15 @@
 .oc-m5-board > section { min-height: 520px; border-right: 1px solid var(--oc-color-line-strong); background: var(--oc-color-workspace); }
 .oc-m5-board > section > header { display: flex; min-height: 48px; align-items: center; justify-content: space-between; padding: 0 var(--oc-space-3); border-bottom: 1px solid var(--oc-color-line-strong); }
 .oc-m5-board > section > header span { color: var(--oc-color-steel); font-family: var(--oc-font-data); }
-.oc-m5-board > section > button { display: grid; width: 100%; gap: var(--oc-space-2); padding: var(--oc-space-4) var(--oc-space-3); border: 0; border-bottom: 1px solid var(--oc-color-line); background: transparent; text-align: left; }
-.oc-m5-board > section > button:hover,
-.oc-m5-board > section > button[aria-current="true"] { background: var(--oc-color-trace-soft); box-shadow: inset 3px 0 var(--oc-color-trace); }
-.oc-m5-board > section > button[data-dag-role="root"] { box-shadow: inset 3px 0 var(--oc-color-positive); }
-.oc-m5-board > section > button[data-dag-role="root"][aria-current="true"] { box-shadow: inset 3px 0 var(--oc-color-trace), inset 6px 0 var(--oc-color-positive); }
-.oc-m5-board > section > button[data-dag-role="shared"] { box-shadow: inset 3px 0 var(--oc-color-attention); }
+.oc-m5-board :is(.oc-work-card, .oc-m5-load-more) { display: grid; width: 100%; gap: var(--oc-space-2); padding: var(--oc-space-4) var(--oc-space-3); border: 0; border-bottom: 1px solid var(--oc-color-line); background: transparent; text-align: left; white-space: normal; }
+.oc-m5-board .oc-work-card:hover,
+.oc-m5-board .oc-work-card[aria-current="true"] { background: var(--oc-color-trace-soft); box-shadow: inset 3px 0 var(--oc-color-trace); }
+.oc-m5-board .oc-work-card[data-dag-role="root"] { box-shadow: inset 3px 0 var(--oc-color-positive); }
+.oc-m5-board .oc-work-card[data-dag-role="root"][aria-current="true"] { box-shadow: inset 3px 0 var(--oc-color-trace), inset 6px 0 var(--oc-color-positive); }
+.oc-m5-board .oc-work-card[data-dag-role="shared"] { box-shadow: inset 3px 0 var(--oc-color-attention); }
 .oc-m5-board > section > .oc-m5-load-more { justify-items: center; border-top: 1px dashed var(--oc-color-line-strong); color: var(--oc-color-trace); font-weight: 700; text-align: center; }
-.oc-m5-board > section > button small,
-.oc-m5-board > section > button span { color: var(--oc-color-steel); }
+.oc-m5-board .oc-work-card small,
+.oc-m5-board .oc-work-card span { color: var(--oc-color-steel); }
 .oc-m5-create-task { grid-column: 1 / -1; display: grid; grid-template-columns: 1fr 1.5fr 180px; gap: var(--oc-space-3); padding: var(--oc-space-4) var(--oc-page-gutter); border-bottom: 2px solid var(--oc-color-trace); background: var(--oc-color-instrument); }
 .oc-m5-create-task > span,
 .oc-m5-create-task > div { grid-column: 1 / -1; }

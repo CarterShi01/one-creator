@@ -8,6 +8,8 @@ from dataclasses import dataclass
 from datetime import datetime, timezone
 from typing import Any
 from urllib.parse import unquote
+from oc_app.platform.change_emission import emit_change
+from oc_app.platform.resource_changes import ChangePublisher
 
 from . import commands
 from .navigation import ManagedProjectNavigation
@@ -33,6 +35,7 @@ class ProjectApplication:
     on_project_created: Callable[[Any], None] | None = None
     type_role_resolver: Callable[[list[str]], dict] | None = None
     navigation_producer: ManagedProjectNavigation | None = None
+    changes: ChangePublisher | None = None
 
     def navigation_snapshot(self) -> dict:
         from .navigation import navigation_snapshot
@@ -95,6 +98,7 @@ class ProjectApplication:
         result["type_roles"] = type_roles["required_roles"]
         if expected_revision is None and self.on_project_created is not None:
             self.on_project_created(self.repository.project(slug))
+        emit_change(self.changes, "project", f"project://{slug}", outcome=result)
         return result
 
     def revise_project(
@@ -112,13 +116,15 @@ class ProjectApplication:
     ) -> dict:
         self._authorize(slug, "update")
         self._require_type_roles(self.repository.project(slug).types)
-        return commands.transition_project(
+        result = commands.transition_project(
             self.repository,
             slug=slug,
             expected_revision=expected_revision,
             to=to,
             now=self.clock(),
         )
+        emit_change(self.changes, "project", f"project://{slug}", outcome=result)
+        return result
 
     def get_document_policy(self, *, slug: str) -> dict:
         self._authorize(slug, "read")
@@ -137,10 +143,12 @@ class ProjectApplication:
         self._require_type_roles(self.repository.project(slug).types)
         if self.context_authorize is not None:
             self.context_authorize(slug, True)
-        return commands.replace_document_policy(
+        result = commands.replace_document_policy(
             self.repository, slug=slug, document_policy=document_policy,
             expected_revision=expected_revision, now=self.clock(),
         )
+        emit_change(self.changes, "project", f"project://{slug}", outcome=result)
+        return result
 
     def resolve_document_target(self, *, slug: str, genre: str, path: str = "") -> dict:
         return self._context_store().resolve(slug, genre, path)
@@ -180,16 +188,20 @@ class ProjectApplication:
                       expected_etag: str | None = None) -> dict:
         slug = self._context_subject(subject_ref, write=True)
         self._require_type_roles(self.repository.project(slug).types)
-        return self._context_store().write(
+        result = self._context_store().write(
             slug, self._context_path(slug, ref), body, expected_etag=expected_etag)
+        emit_change(self.changes, "project", f"project://{slug}", outcome=result)
+        return result
 
     def append_context(self, subject_ref: str, *, destination: str, body: str,
                        title: str | None = None, expected_etag: str | None = None) -> dict:
         slug = self._context_subject(subject_ref, write=True)
         self._require_type_roles(self.repository.project(slug).types)
-        return self._context_store().append(
+        result = self._context_store().append(
             slug, self._context_path(slug, destination), body, title=title,
             expected_etag=expected_etag)
+        emit_change(self.changes, "project", f"project://{slug}", outcome=result)
+        return result
 
     # Resource is the public product term. Context remains the storage
     # protocol and a short-lived compatibility operation name.
@@ -243,10 +255,12 @@ class ProjectApplication:
                         expected_etag: str | None = None) -> dict:
         slug = self._context_subject(subject_ref, write=True)
         self._require_type_roles(self.repository.project(slug).types)
-        return self._context_store().upload(
+        result = self._context_store().upload(
             slug, self._context_path(slug, ref), content, encoding=encoding,
             expected_etag=expected_etag,
         )
+        emit_change(self.changes, "project", f"project://{slug}", outcome=result)
+        return result
 
     def append_resource(self, subject_ref: str, *, destination: str, body: str,
                         title: str | None = None,
@@ -259,24 +273,30 @@ class ProjectApplication:
     def mkdir_resource(self, subject_ref: str, *, path: str) -> dict:
         slug = self._context_subject(subject_ref, write=True)
         self._require_type_roles(self.repository.project(slug).types)
-        return self._context_store().mkdir(slug, self._context_path(slug, path))
+        result = self._context_store().mkdir(slug, self._context_path(slug, path))
+        emit_change(self.changes, "project", f"project://{slug}", outcome=result)
+        return result
 
     def move_resource(self, subject_ref: str, *, source: str, target: str,
                       expected_etag: str) -> dict:
         slug = self._context_subject(subject_ref, write=True)
         self._require_type_roles(self.repository.project(slug).types)
-        return self._context_store().move(
+        result = self._context_store().move(
             slug, self._context_path(slug, source), self._context_path(slug, target),
             expected_etag=expected_etag,
         )
+        emit_change(self.changes, "project", f"project://{slug}", outcome=result)
+        return result
 
     def trash_resource(self, subject_ref: str, *, path: str,
                        expected_etag: str) -> dict:
         slug = self._context_subject(subject_ref, write=True)
         self._require_type_roles(self.repository.project(slug).types)
-        return self._context_store().trash(
+        result = self._context_store().trash(
             slug, self._context_path(slug, path), expected_etag=expected_etag,
         )
+        emit_change(self.changes, "project", f"project://{slug}", outcome=result)
+        return result
 
     def restore_resource(self, subject_ref: str, *, collection: str,
                          trash_id: str) -> dict:
@@ -285,7 +305,9 @@ class ProjectApplication:
         if collection not in {"notes", "resources", "product", "design", "adr",
                               "research", "runbook", "reference"}:
             raise ValueError("unsupported Project Resource collection")
-        return self._context_store().restore(slug, collection, trash_id)
+        result = self._context_store().restore(slug, collection, trash_id)
+        emit_change(self.changes, "project", f"project://{slug}", outcome=result)
+        return result
 
     def search_resources(self, query: str, *, project: str | None = None,
                          tag: str | None = None, limit: int = 20) -> dict:

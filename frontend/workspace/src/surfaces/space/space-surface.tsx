@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import { keepPreviousData, useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { keepPreviousData, useInfiniteQuery, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useOperationMutation as useMutation } from "@/query/operation-mutation";
 import { formatRoute, patchRoute, type RouteSnapshot } from "@frontend/frontend-core";
 import type { ProjectCard } from "@oc/contract/cockpit";
 import type { ProjectIntentGraph, ProjectIntentNode } from "@oc/contract/authority-read";
@@ -13,6 +14,8 @@ import { invalidateAfterReceipt, queryKeys, spaceApi, spaceQueries } from "@/que
 import { ProjectWorkspace } from "./project-directory";
 import { ModuleActions } from "../actions";
 import "./space-surface.css";
+import { FileDropReview } from "@/ui/patterns/FileDropReview";
+import { MAX_RESOURCE_WRITE_BYTES } from "@/query/views/authority";
 
 export interface M5SpaceSurfaceProps {
   readonly surfaceId: string;
@@ -244,7 +247,7 @@ function ResourcePolicy({ project }: { readonly project: string }) {
   const dirty = Boolean(draft && policy.data
     && JSON.stringify(draft) !== JSON.stringify(policy.data.document_policy));
   return <details className="oc-m5-resource-policy"><summary>长期文档保存规则</summary>
-    {policy.isPending ? <p>正在读取保存规则…</p> : policy.isError || !draft
+    {policy.isPending ? <p>正在读取保存规则…</p> : (policy.isError && policy.data === undefined) || !draft
       ? <p role="alert">保存规则暂不可达。</p>
       : <><header><label><input type="checkbox" checked={draft.enabled} onChange={(event) => setDraft({ ...draft, enabled: event.target.checked })} />启用长期文档分类</label><button type="button" disabled={!dirty || save.isPending} onClick={() => save.mutate()}>{save.isPending ? "正在保存…" : dirty ? "保存规则" : "规则已保存"}</button></header>
         <div>{PROJECT_DOCUMENT_GENRES.map((id: ProjectDocumentGenre) => { const item = draft[id]; const label = documentGenreLabels[id]; return <label key={id}><span><strong>{label.title}</strong><small>{label.purpose}</small></span><input type="checkbox" checked={item.enabled} onChange={(event) => setDraft({ ...draft, [id]: { ...item, enabled: event.target.checked } })} /><select aria-label={`${label.title}保存位置`} value={item.location} onChange={(event) => setDraft({ ...draft, [id]: { ...item, location: event.target.value as "project-resource" | "project-git" } })}><option value="project-resource">项目内置内容</option><option value="project-git">项目 Git</option></select></label>; })}</div>
@@ -286,34 +289,46 @@ function ProjectResourcesMaterial({ page, project, route, onNavigate }: { readon
   type Mutation =
     | { action: "mkdir"; path: string }
     | { action: "write"; ref: string; body: string; expectedEtag?: string }
-    | { action: "upload"; ref: string; content: string }
+    | { action: "upload"; ref: string; file: File }
     | { action: "move"; source: string; target: string; expectedEtag: string }
     | { action: "trash"; path: string; expectedEtag: string; name: string; parent: string }
     | { action: "restore"; trashId: string; parent: string; collection: "notes" | "resources" };
   const mutate = useMutation({
-    mutationFn: (request: Mutation) => {
+    mutationFn: async (request: Mutation, operation) => {
       if (request.action === "mkdir") return spaceApi.mkdirResource(project.slug, request.path);
       if (request.action === "write") return spaceApi.writeResource(project.slug, request.ref, request.body, request.expectedEtag);
-      if (request.action === "upload") return spaceApi.uploadResource(project.slug, request.ref, request.content);
+      if (request.action === "upload") {
+        if (request.file.size > MAX_RESOURCE_WRITE_BYTES) throw new Error("文件超过当前接口的上传限制，请拆分后再上传。");
+        const content = await new Promise<string>((resolve, reject) => {
+          const reader = new FileReader();
+          reader.onerror = () => reject(reader.error);
+          reader.onload = () => {
+            if (typeof reader.result !== "string" || !reader.result.includes(",")) { reject(new Error("未能读取文件，请重新选择。")); return; }
+            resolve(reader.result.slice(reader.result.indexOf(",") + 1));
+          };
+          reader.readAsDataURL(request.file);
+        });
+        return operation.run(() => spaceApi.uploadResource(project.slug, request.ref, content));
+      }
       if (request.action === "move") return spaceApi.moveResource(project.slug, request.source, request.target, request.expectedEtag);
       if (request.action === "trash") return spaceApi.trashResource(project.slug, request.path, request.expectedEtag);
       return spaceApi.restoreResource(project.slug, request.collection, request.trashId);
     },
-    onSuccess: async (result, request) => {
+    onSuccess: async (result, request, _context, operation) => {
       if (request.action === "mkdir") {
         setDirectoryName(""); setCreatingDirectory(false); await refresh(directory);
       } else if (request.action === "write" || request.action === "upload") {
         setEditing(false); await refresh(directory);
-        await client.invalidateQueries({ queryKey: queryKeys.space.resourceBody(project.slug, request.ref) });
-        onNavigate(contentHref({ path: directory, doc: result.ref }));
+        await operation.run(() => client.invalidateQueries({ queryKey: queryKeys.space.resourceBody(project.slug, request.ref) }));
+        operation.run(() => onNavigate(contentHref({ path: directory, doc: result.ref })));
       } else if (request.action === "move") {
         const parent = resourceParent(request.target); await refresh(directory, parent);
-        onNavigate(contentHref({ path: parent, doc: result.ref }));
+        operation.run(() => onNavigate(contentHref({ path: parent, doc: result.ref })));
       } else if (request.action === "trash") {
         const collection = request.path.split("/")[0] === "notes" ? "notes" : "resources";
         setReceipt({ trashId: result.trash_id!, name: request.name, parent: request.parent, collection });
         await refresh(request.parent);
-        onNavigate(contentHref(request.parent ? { path: request.parent } : undefined));
+        operation.run(() => onNavigate(contentHref(request.parent ? { path: request.parent } : undefined)));
       } else {
         setReceipt(null); await refresh(request.parent);
       }
@@ -323,18 +338,29 @@ function ProjectResourcesMaterial({ page, project, route, onNavigate }: { readon
     if (entry.kind === "file") onNavigate(contentHref({ ...(directory ? { path: directory } : {}), doc: entry.ref }));
     else onNavigate(contentHref({ path: resourceRelative(project.slug, entry.ref) }));
   };
-  return <F3IndexReader label={view === "documents" ? "项目内容 · 长期文档" : "项目内容 · 项目资料"} state={listing.isError ? "partial" : sourceState(page)} route={{ canonicalHref: contentHref(), detailParam: "doc", selectionActive: Boolean(selected), restorationKey: "project-resources-title", parent: projectParent(route, project.slug) }} onNavigate={onNavigate}
+  return <F3IndexReader label={view === "documents" ? "项目内容 · 长期文档" : "项目内容 · 项目资料"} state={(listing.isError && listing.data === undefined) ? "partial" : sourceState(page)} route={{ canonicalHref: contentHref(), detailParam: "doc", selectionActive: Boolean(selected), restorationKey: "project-resources-title", parent: projectParent(route, project.slug) }} onNavigate={onNavigate}
     identity={<ProjectIdentity projects={allProjects(page)} project={project} />}
     tertiaryNavigation={<div className="oc-project-navigation-stack"><MaterialNav project={project.slug} route={route} current="content" onNavigate={onNavigate} /><ContentViewTabs project={project.slug} route={route} current={view} onNavigate={onNavigate} /></div>}
-    toolbar={<div className="oc-m5-resource-toolbar"><label className="oc-m5-query"><span>搜索项目云端内容</span><input type="search" value={query} onChange={(event) => replaceSurfaceHref(patchRoute(formatRoute(route), { q: event.target.value || null, doc: null }).href)} placeholder="跨项目资料、长期文档与任务材料搜索" /></label>{writable ? <><button type="button" onClick={() => setCreatingDirectory((value) => !value)}>新建目录</button>{directory === "resources" || directory.startsWith("resources/") ? <label className="oc-m5-resource-upload">上传内容<input type="file" onChange={async (event) => { const file = event.currentTarget.files?.[0]; if (!file) return; const encoded = await new Promise<string>((resolve, reject) => { const reader = new FileReader(); reader.onerror = () => reject(reader.error); reader.onload = () => { const value = String(reader.result ?? ""); resolve(value.slice(value.indexOf(",") + 1)); }; reader.readAsDataURL(file); }); const target = `${directory}/${file.name}`; mutate.mutate({ action: "upload", ref: `project://${project.slug}/context/${target}`, content: encoded }); event.currentTarget.value = ""; }} /></label> : null}{currentDirectoryEntry?.etag ? <button type="button" disabled={mutate.isPending} onClick={() => mutate.mutate({ action: "trash", path: directory, expectedEtag: currentDirectoryEntry.etag!, name: currentDirectoryEntry.name, parent: parentDirectory })}>回收当前目录</button> : null}</> : <span>{view === "documents" ? "长期文档按项目保存规则路由" : "进入“项目资料”目录后可管理内容"}</span>}</div>}
+    toolbar={<div className="oc-m5-resource-toolbar">
+      <FileDropReview enabled={writable && !query.trim() && (directory === "resources" || directory.startsWith("resources/"))}
+        target={`${project.slug} / ${directory}`} validate={(file) => !file.name || /[/\\]/.test(file.name) || file.name.includes("\0") ? "文件名无效，请使用普通文件名。"
+          : file.size > MAX_RESOURCE_WRITE_BYTES ? "文件超过当前接口的上传限制，请拆分后再上传。" : null}
+        onConfirm={(file) => mutate.mutateAsync({ action: "upload", ref: `project://${project.slug}/context/${directory}/${file.name}`, file })} />
+      <label className="oc-m5-query"><span>搜索项目云端内容</span><input type="search" value={query} onChange={(event) => replaceSurfaceHref(patchRoute(formatRoute(route), { q: event.target.value || null, doc: null }).href)} placeholder="跨项目资料、长期文档与任务材料搜索" /></label>{writable ? <><button type="button" onClick={() => setCreatingDirectory((value) => !value)}>新建目录</button>{directory === "resources" || directory.startsWith("resources/") ? <label className="oc-m5-resource-upload">上传内容<input type="file" disabled={mutate.isPending} onChange={(event) => {
+      const file = event.currentTarget.files?.[0];
+      if (!file) return;
+      const target = `${directory}/${file.name}`;
+      mutate.mutate({ action: "upload", ref: `project://${project.slug}/context/${target}`, file });
+      event.currentTarget.value = "";
+    }} /></label> : null}{currentDirectoryEntry?.etag ? <button type="button" disabled={mutate.isPending} onClick={() => mutate.mutate({ action: "trash", path: directory, expectedEtag: currentDirectoryEntry.etag!, name: currentDirectoryEntry.name, parent: parentDirectory })}>回收当前目录</button> : null}</> : <span>{view === "documents" ? "长期文档按项目保存规则路由" : "进入“项目资料”目录后可管理内容"}</span>}</div>}
     secondary={<section className="oc-m5-resource-tree" aria-label="项目内容目录"><header><button type="button" onClick={() => onNavigate(contentHref())}>{project.title}</button>{parts.map((part, index) => <button type="button" key={`${part}:${index}`} onClick={() => onNavigate(contentHref({ path: parts.slice(0, index + 1).join("/") }))}>/ {part}</button>)}</header>
       {view === "documents" ? <ResourcePolicy project={project.slug} /> : null}
       {creatingDirectory && writable ? <form className="oc-m5-resource-create" onSubmit={(event: FormEvent) => { event.preventDefault(); const name = directoryName.trim(); if (name) mutate.mutate({ action: "mkdir", path: `${directory}/${name}` }); }}><label>新目录名<input required value={directoryName} onChange={(event) => setDirectoryName(event.target.value)} /></label><button type="submit" disabled={mutate.isPending}>创建</button></form> : null}
       {receipt ? <aside className="oc-m5-resource-undo" role="status"><span>本次会话可撤销</span><strong>{receipt.name}</strong><button type="button" disabled={mutate.isPending} onClick={() => mutate.mutate({ action: "restore", trashId: receipt.trashId, parent: receipt.parent, collection: receipt.collection })}>恢复</button></aside> : null}
       {mutate.isError ? <p role="alert">{mutate.error instanceof Error ? mutate.error.message : "内容操作失败"}</p> : null}
-      {listing.isPending ? <p>正在读取项目目录…</p> : listing.isError ? <p role="alert">{listing.error instanceof Error ? listing.error.message : "项目目录读取失败"}</p> : entries.length ? <div>{entries.map((entry) => <article key={entry.ref}><button type="button" disabled={entry.enabled === false} aria-current={entry.ref === selected || undefined} onClick={() => open(entry)}><span>{resourceKind(entry)}</span><strong>{entry.name}</strong><small>{entry.enabled === false ? "未启用" : entry.location === "project-git" ? "项目 Git" : entry.bytes == null ? "" : `${entry.bytes} B`}</small></button>{writable && entry.etag ? <button type="button" aria-label={`回收 ${entry.name}`} disabled={mutate.isPending} onClick={() => mutate.mutate({ action: "trash", path: resourceRelative(project.slug, entry.ref), expectedEtag: entry.etag!, name: entry.name, parent: directory })}>回收</button> : null}</article>)}</div> : <p>这个目录还没有资源。</p>}
+      {listing.isPending ? <p>正在读取项目目录…</p> : (listing.isError && listing.data === undefined) ? <p role="alert">{listing.error instanceof Error ? listing.error.message : "项目目录读取失败"}</p> : entries.length ? <div>{entries.map((entry) => <article key={entry.ref}><button type="button" disabled={entry.enabled === false} aria-current={entry.ref === selected || undefined} onClick={() => open(entry)}><span>{resourceKind(entry)}</span><strong>{entry.name}</strong><small>{entry.enabled === false ? "未启用" : entry.location === "project-git" ? "项目 Git" : entry.bytes == null ? "" : `${entry.bytes} B`}</small></button>{writable && entry.etag ? <button type="button" aria-label={`回收 ${entry.name}`} disabled={mutate.isPending} onClick={() => mutate.mutate({ action: "trash", path: resourceRelative(project.slug, entry.ref), expectedEtag: entry.etag!, name: entry.name, parent: directory })}>回收</button> : null}</article>)}</div> : <p>这个目录还没有资源。</p>}
     </section>}
-    primary={<section className="oc-m5-resource-reader" id="project-resources-title" tabIndex={-1}>{query.trim() ? <section className="oc-m5-resource-results"><header><span>项目云端语义搜索</span><strong>{search.data?.count ?? 0} 条结果</strong></header>{search.isPending ? <p>正在检索项目内容…</p> : search.isError ? <p role="alert">{search.error instanceof Error ? search.error.message : "项目内容搜索失败"}</p> : !search.data?.hits.length ? <p>没有匹配的项目内容。</p> : search.data.hits.map((hit) => { const relative = resourceRelative(project.slug, hit.ref); const collection = relative.split("/")[0] ?? ""; const targetView = (PROJECT_DOCUMENT_GENRES as readonly string[]).includes(collection) ? "documents" : "library"; return <button type="button" key={hit.ref} onClick={() => onNavigate(projectHref(project.slug, "content", { ...(targetView === "documents" ? { content_view: "documents" } : {}), ...(relative ? { path: resourceParent(relative) } : {}), doc: hit.ref }, route))}><strong>{hit.name}</strong><p>{hit.snippet}</p><code>{hit.ref}</code></button>; })}</section> : listing.data?.kind === "external-listing" && listing.data.target ? <div className="oc-m5-git-target"><span>项目 Git</span><h2>{parts.at(-1) ?? "长期文档"}</h2><p>这类长期文档由 Agent 在项目工作区中直接维护。</p><code>{listing.data.target.relative_path}</code><dl><div><dt>工作区</dt><dd>{listing.data.target.workspace_ref ?? "尚未确认"}</dd></div><div><dt>机器</dt><dd>{listing.data.target.machine_ref ?? "尚未确认"}</dd></div></dl></div> : selected ? <article className="oc-m5-resource-document"><header><span>{view === "documents" ? "LONG-LIVED DOCUMENT" : "PROJECT MATERIAL"}</span><h2>{selected.split("/").at(-1) || "项目内容"}</h2><code>{selected}</code></header>{body.isPending ? <p>正在读取项目内容。</p> : body.isError ? <p role="alert">{body.error instanceof Error ? body.error.message : "正文读取失败"}</p> : editing ? <textarea aria-label="内容正文" rows={20} value={draftBody} onChange={(event) => setDraftBody(event.target.value)} /> : <pre>{body.data?.encoding === "base64" ? `[binary base64]\n${body.data.content}` : body.data?.content ?? ""}</pre>}{body.data?.truncated ? <small>正文已按读取预算截断，不能直接编辑。</small> : null}{view === "library" && ["notes", "resources"].some((collection) => selectedPath.startsWith(`${collection}/`)) && body.data && !body.data.truncated ? <div className="oc-m5-resource-actions">{body.data.encoding !== "base64" ? editing ? <><button type="button" disabled={mutate.isPending} onClick={() => mutate.mutate({ action: "write", ref: selected, body: draftBody, expectedEtag: body.data!.etag })}>保存</button><button type="button" onClick={() => { setEditing(false); setDraftBody(body.data!.content); }}>取消</button></> : <button type="button" onClick={() => setEditing(true)}>编辑</button> : <span>二进制文件保持原始字节，不在浏览器内编辑。</span>}<form onSubmit={(event: FormEvent) => { event.preventDefault(); const value = moveTarget.trim(); if (!value || !selectedEtag) return; const target = value.includes("/") ? value : `${resourceParent(selectedPath)}/${value}`; mutate.mutate({ action: "move", source: selectedPath, target, expectedEtag: selectedEtag }); }}><label>移动 / 归档到<input value={moveTarget} onChange={(event) => setMoveTarget(event.target.value)} placeholder={selectedPath} /></label><button type="submit" disabled={!moveTarget.trim() || !selectedEtag || mutate.isPending}>移动</button></form></div> : null}</article> : <div className="oc-m5-document-empty"><strong>{view === "documents" ? "选择一个长期文档分类" : "选择项目资料目录或文件"}</strong><p>{view === "documents" ? "产品、设计、决策、调研、运行手册与参考资料共享同一内容模型，并按项目策略保存。" : "项目资料只承载 notes 与 resources；任务上下文在“工作”的依赖图里。"}</p></div>}</section>}
+    primary={<section className="oc-m5-resource-reader" id="project-resources-title" tabIndex={-1}>{query.trim() ? <section className="oc-m5-resource-results"><header><span>项目云端语义搜索</span><strong>{search.data?.count ?? 0} 条结果</strong></header>{search.isPending ? <p>正在检索项目内容…</p> : (search.isError && search.data === undefined) ? <p role="alert">{search.error instanceof Error ? search.error.message : "项目内容搜索失败"}</p> : !search.data?.hits.length ? <p>没有匹配的项目内容。</p> : search.data.hits.map((hit) => { const relative = resourceRelative(project.slug, hit.ref); const collection = relative.split("/")[0] ?? ""; const targetView = (PROJECT_DOCUMENT_GENRES as readonly string[]).includes(collection) ? "documents" : "library"; return <button type="button" key={hit.ref} onClick={() => onNavigate(projectHref(project.slug, "content", { ...(targetView === "documents" ? { content_view: "documents" } : {}), ...(relative ? { path: resourceParent(relative) } : {}), doc: hit.ref }, route))}><strong>{hit.name}</strong><p>{hit.snippet}</p><code>{hit.ref}</code></button>; })}</section> : listing.data?.kind === "external-listing" && listing.data.target ? <div className="oc-m5-git-target"><span>项目 Git</span><h2>{parts.at(-1) ?? "长期文档"}</h2><p>这类长期文档由 Agent 在项目工作区中直接维护。</p><code>{listing.data.target.relative_path}</code><dl><div><dt>工作区</dt><dd>{listing.data.target.workspace_ref ?? "尚未确认"}</dd></div><div><dt>机器</dt><dd>{listing.data.target.machine_ref ?? "尚未确认"}</dd></div></dl></div> : selected ? <article className="oc-m5-resource-document"><header><span>{view === "documents" ? "LONG-LIVED DOCUMENT" : "PROJECT MATERIAL"}</span><h2>{selected.split("/").at(-1) || "项目内容"}</h2><code>{selected}</code></header>{body.isPending ? <p>正在读取项目内容。</p> : (body.isError && body.data === undefined) ? <p role="alert">{body.error instanceof Error ? body.error.message : "正文读取失败"}</p> : editing ? <textarea aria-label="内容正文" rows={20} value={draftBody} onChange={(event) => setDraftBody(event.target.value)} /> : <pre>{body.data?.encoding === "base64" ? `[binary base64]\n${body.data.content}` : body.data?.content ?? ""}</pre>}{body.data?.truncated ? <small>正文已按读取预算截断，不能直接编辑。</small> : null}{view === "library" && ["notes", "resources"].some((collection) => selectedPath.startsWith(`${collection}/`)) && body.data && !body.data.truncated ? <div className="oc-m5-resource-actions">{body.data.encoding !== "base64" ? editing ? <><button type="button" disabled={mutate.isPending} onClick={() => mutate.mutate({ action: "write", ref: selected, body: draftBody, expectedEtag: body.data!.etag })}>保存</button><button type="button" onClick={() => { setEditing(false); setDraftBody(body.data!.content); }}>取消</button></> : <button type="button" onClick={() => setEditing(true)}>编辑</button> : <span>二进制文件保持原始字节，不在浏览器内编辑。</span>}<form onSubmit={(event: FormEvent) => { event.preventDefault(); const value = moveTarget.trim(); if (!value || !selectedEtag) return; const target = value.includes("/") ? value : `${resourceParent(selectedPath)}/${value}`; mutate.mutate({ action: "move", source: selectedPath, target, expectedEtag: selectedEtag }); }}><label>移动 / 归档到<input value={moveTarget} onChange={(event) => setMoveTarget(event.target.value)} placeholder={selectedPath} /></label><button type="submit" disabled={!moveTarget.trim() || !selectedEtag || mutate.isPending}>移动</button></form></div> : null}</article> : <div className="oc-m5-document-empty"><strong>{view === "documents" ? "选择一个长期文档分类" : "选择项目资料目录或文件"}</strong><p>{view === "documents" ? "产品、设计、决策、调研、运行手册与参考资料共享同一内容模型，并按项目策略保存。" : "项目资料只承载 notes 与 resources；任务上下文在“工作”的依赖图里。"}</p></div>}</section>}
     evidence={<EvidenceFooter observedAt={page.observed_at} items={[{ label: "Tree", value: `project://${project.slug}/context` }, { label: "Selected", value: selected || directory || "root" }, { label: "Search", value: query.trim() ? "semantic" : "not requested" }]} />} />;
 }
 
@@ -358,12 +384,12 @@ function ProjectKnowledgeMaterial({ page, project, route, onNavigate }: { readon
     ]),
   });
   const pending = rows.filter((value) => value.state === "pending").length;
-  return <F3IndexReader label="项目内容 · 待沉淀" state={queue.isError ? "partial" : "normal"} route={{ canonicalHref: projectHref(project.slug, "content", { content_view: "review" }, route), detailParam: "promotion", selectionActive: Boolean(selectedId), restorationKey: "project-knowledge-title", parent: projectParent(route, project.slug) }} onNavigate={onNavigate}
+  return <F3IndexReader label="项目内容 · 待沉淀" state={(queue.isError && queue.data === undefined) ? "partial" : "normal"} route={{ canonicalHref: projectHref(project.slug, "content", { content_view: "review" }, route), detailParam: "promotion", selectionActive: Boolean(selectedId), restorationKey: "project-knowledge-title", parent: projectParent(route, project.slug) }} onNavigate={onNavigate}
     identity={<ProjectIdentity projects={allProjects(page)} project={project} />}
     tertiaryNavigation={<div className="oc-project-navigation-stack"><MaterialNav project={project.slug} route={route} current="content" onNavigate={onNavigate} /><ContentViewTabs project={project.slug} route={route} current="review" onNavigate={onNavigate} /></div>}
     toolbar={<div className="oc-m5-inline-stats"><span>{pending} 条等待确认</span><span>{rows.length} 条已载入</span><span>来源始终可追溯</span></div>}
     secondary={<section className="oc-m6-promotion-index" aria-label="待沉淀内容"><header><span>Task 产出</span><strong>待沉淀</strong></header>{queue.isPending ? <p>正在读取候选…</p> : !rows.length ? <p>Agent 暂未从 Task 提出长期项目内容。</p> : rows.map((value) => <button type="button" key={value.promotion_id} aria-current={value.promotion_id === selectedId || undefined} data-restoration-key={`promotion:${value.promotion_id}`} onClick={() => onNavigate(projectHref(project.slug, "content", { content_view: "review", promotion: value.promotion_id }, route))}><span>{promotionStateLabel[value.state]}</span><strong>{value.title}</strong><small>Task #{value.task_id} · {documentGenreLabels[value.genre].title}</small></button>)}{queue.hasNextPage ? <button type="button" disabled={queue.isFetchingNextPage} onClick={() => void queue.fetchNextPage()}>{queue.isFetchingNextPage ? "正在加载…" : "加载更多"}</button> : null}</section>}
-    primary={<section className="oc-m6-promotion-detail" id="project-knowledge-title" tabIndex={-1}>{!selectedId ? <div className="oc-m5-document-empty"><strong>从左侧选择一条候选</strong><p>Agent 只提交经过筛选的 Task 发现；批准后才会成为项目长期文档。</p></div> : detail.isPending ? <p>正在读取候选正文与来源…</p> : detail.isError || !selected ? <p role="alert">这条知识候选暂不可达。</p> : <><header><div><span>{promotionStateLabel[selected.state]} · {documentGenreLabels[selected.genre].title}</span><h2>{selected.title}</h2></div><code>{selected.target_ref}</code></header><dl><div><dt>来自</dt><dd>Task #{selected.task_id}</dd></div><div><dt>保存到</dt><dd>{selected.target_location === "project-resource" ? "项目内置内容" : "项目 Git"}</dd></div><div><dt>策略</dt><dd>Founder 确认 · v{selected.policy.version}</dd></div></dl><section><h3>候选正文</h3><pre>{detail.data?.draft?.content || "正文尚未返回。"}</pre></section><section><h3>来源</h3>{selected.source_refs.map((ref) => <code key={ref}>{ref}</code>)}</section>{selected.state === "pending" ? <div className="oc-m6-promotion-actions"><button type="button" disabled={decide.isPending} onClick={() => decide.mutate("approve")}>批准并沉淀</button><button type="button" disabled={decide.isPending} onClick={() => decide.mutate("reject")}>拒绝候选</button></div> : null}{selected.state === "approved" && selected.application_manifest ? <section className="oc-m6-promotion-manifest"><h3>等待 Agent 写入 Git</h3><code>{selected.application_manifest.relative_path}</code><p>Agent 按批准清单写入并提交后，通过 MCP 回传 commit 回执。</p></section> : null}{selected.state === "applied" ? <p role="status">已写入长期文档，来源引用随正文保留。</p> : null}{decide.isError ? <p role="alert">{decide.error instanceof Error ? decide.error.message : "审核操作失败"}</p> : null}</>}</section>}
+    primary={<section className="oc-m6-promotion-detail" id="project-knowledge-title" tabIndex={-1}>{!selectedId ? <div className="oc-m5-document-empty"><strong>从左侧选择一条候选</strong><p>Agent 只提交经过筛选的 Task 发现；批准后才会成为项目长期文档。</p></div> : detail.isPending ? <p>正在读取候选正文与来源…</p> : (detail.isError && detail.data === undefined) || !selected ? <p role="alert">这条知识候选暂不可达。</p> : <><header><div><span>{promotionStateLabel[selected.state]} · {documentGenreLabels[selected.genre].title}</span><h2>{selected.title}</h2></div><code>{selected.target_ref}</code></header><dl><div><dt>来自</dt><dd>Task #{selected.task_id}</dd></div><div><dt>保存到</dt><dd>{selected.target_location === "project-resource" ? "项目内置内容" : "项目 Git"}</dd></div><div><dt>策略</dt><dd>Founder 确认 · v{selected.policy.version}</dd></div></dl><section><h3>候选正文</h3><pre>{detail.data?.draft?.content || "正文尚未返回。"}</pre></section><section><h3>来源</h3>{selected.source_refs.map((ref) => <code key={ref}>{ref}</code>)}</section>{selected.state === "pending" ? <div className="oc-m6-promotion-actions"><button type="button" disabled={decide.isPending} onClick={() => decide.mutate("approve")}>批准并沉淀</button><button type="button" disabled={decide.isPending} onClick={() => decide.mutate("reject")}>拒绝候选</button></div> : null}{selected.state === "approved" && selected.application_manifest ? <section className="oc-m6-promotion-manifest"><h3>等待 Agent 写入 Git</h3><code>{selected.application_manifest.relative_path}</code><p>Agent 按批准清单写入并提交后，通过 MCP 回传 commit 回执。</p></section> : null}{selected.state === "applied" ? <p role="status">已写入长期文档，来源引用随正文保留。</p> : null}{decide.isError ? <p role="alert">{decide.error instanceof Error ? decide.error.message : "审核操作失败"}</p> : null}</>}</section>}
     evidence={<EvidenceFooter observedAt={page.observed_at} items={[{ label: "Candidate", value: selectedId || "not selected" }, { label: "Draft authority", value: selected?.draft_ref ?? "Task Context" }, { label: "Target authority", value: selected?.target_location ?? "Project policy" }]} />} />;
 }
 
@@ -413,7 +439,7 @@ export function M5SpaceSurface({ surfaceId, route, onNavigate }: M5SpaceSurfaceP
   }, [isObject, indexHasNextPage, indexIsFetchingNextPage, fetchIndexNextPage]);
   if (!isObject) {
     if (index.isPending) return <ColdPageLoading />;
-    if (index.isError) return <PageFailure error={index.error} onRetry={() => void index.refetch()} />;
+    if ((index.isError && index.data === undefined)) return <PageFailure error={index.error} onRetry={() => void index.refetch()} />;
     const first = index.data.pages[0]!;
     const page: SpaceIndexPage = { ...first,
       projects: index.data.pages.flatMap((value) => value.projects),
@@ -429,7 +455,7 @@ export function M5SpaceSurface({ surfaceId, route, onNavigate }: M5SpaceSurfaceP
       <ProjectRouteStateSurface projects={indexProjects} project={selectedProject} route={route} surfaceId={surfaceId} state="loading" onNavigate={onNavigate} />
     </ProjectWorkspace>;
   }
-  if (resource.isError) {
+  if ((resource.isError && resource.data === undefined)) {
     const continuityPage = resource.data ?? lastResourcePage.current;
     const continuityProjects = continuityPage ? allProjects(continuityPage) : indexProjects;
     const selectedProject = continuityProjects.find((candidate) => candidate.slug === project);

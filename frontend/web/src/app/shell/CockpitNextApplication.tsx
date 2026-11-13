@@ -7,6 +7,10 @@ import { handbookLink } from "@/app/handbook";
 import { ApplicationNavigation } from "@/app/navigation/ApplicationNavigation";
 import { type DomainId, type NavigationBranch } from "@/app/navigation/navigation.model";
 import { NavigationIcon } from "@/ui/enterprise";
+import { Dialog } from "@/ui/primitives";
+import "@/floorplans/floorplans.css";
+import "@/ui/patterns/patterns.css";
+import "@/app/workspace/workspace-application.css";
 import { PRODUCT_NAME } from "@/platform/product-entry";
 import { readCompatibilityReturn } from "../../mobile-next/mobile-compat";
 import { SurfaceWorkspace } from "@/app/workspace/SurfaceWorkspace";
@@ -17,22 +21,7 @@ const buildRevision = import.meta.env.VITE_BUILD_REVISION ?? "local";
 export { AdmissionGate } from "@frontend/workspace";
 
 function MobileSheet({ label, onClose, children }: { readonly label: string; readonly onClose: () => void; readonly children: ReactNode }) {
-  const panel = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    const previous = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-    const root = panel.current; root?.querySelector<HTMLElement>("button, a, input")?.focus();
-    const keydown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") { event.preventDefault(); onClose(); return; }
-      if (event.key !== "Tab" || !root) return;
-      const focusable = [...root.querySelectorAll<HTMLElement>("button:not([disabled]),a[href],input:not([disabled]),select:not([disabled])")];
-      const first = focusable[0]; const last = focusable.at(-1); if (!first || !last) return;
-      if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last.focus(); }
-      else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus(); }
-    };
-    const overflow = document.body.style.overflow; document.body.style.overflow = "hidden"; document.addEventListener("keydown", keydown);
-    return () => { document.removeEventListener("keydown", keydown); document.body.style.overflow = overflow; previous?.focus(); };
-  }, [onClose]);
-  return <div className="oc-next-sheet-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) onClose(); }}><div ref={panel} className="oc-next-mobile-sheet" role="dialog" aria-modal="true" aria-label={label}>{children}</div></div>;
+  return <Dialog open title={label} onOpenChange={(open) => { if (!open) onClose(); }} className="oc-next-mobile-sheet">{children}</Dialog>;
 }
 
 const PRIMARY_MOBILE_DOMAINS: readonly DomainId[] = ["today", "agent", "work"];
@@ -93,7 +82,7 @@ function BrowserWorkspaceShell({ principal, onLogout, controller }: WorkspaceShe
         <button type="button" onClick={() => setNavigationOpen(false)} aria-label="关闭业务导航">×</button><ApplicationNavigation active={active} currentSurfaceId={currentSurfaceId} collapsed={false} version={appVersion} buildRevision={buildRevision} branches={branches} onNavigate={(href, restoreFocus) => navigateFromTree(href, restoreFocus, true)} />
       </div></MobileSheet> : moreOpen ? <MobileSheet label="更多产品入口" onClose={() => setMoreOpen(false)}><div className="oc-next-more-sheet"><header><strong>项目、团队与系统</strong><button type="button" onClick={() => setMoreOpen(false)} aria-label="关闭更多产品入口">×</button></header><ApplicationNavigation active={active} currentSurfaceId={currentSurfaceId} collapsed={false} version={appVersion} buildRevision={buildRevision} branches={branches.filter((item) => !PRIMARY_MOBILE_DOMAINS.includes(item.id))} onNavigate={(href, restoreFocus) => { navigate(href, restoreFocus); setMoreOpen(false); }} /></div></MobileSheet> : undefined}
     />
-    <p className="oc-next-mobile-network" hidden={online} role="status">当前离线；读取与写入不会被显示为成功。</p>
+    <p className="oc-next-mobile-network" hidden={online} role="status">当前离线，可继续查看已读内容，写入不会提交。</p>
     <MobileNavigation active={active} branches={branches} moreOpen={moreOpen} moreButtonRef={moreButtonRef} onOpenMore={() => setMoreOpen(true)} />
   </>;
 }

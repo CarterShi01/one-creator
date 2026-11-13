@@ -16,6 +16,8 @@ from ..api.types import HandDescriptor, ProfileDescriptor, ResourceDescriptor
 from ..domain import decide_draft, matches, parse_selector, project_slug, validate_draft
 from .graph_authoring import ManagedTeamAuthoring, require_managed
 from .ports import DraftRepository, ExpertComposeWriter, ProfileCatalog
+from oc_app.platform.change_emission import emit_change
+from oc_app.platform.resource_changes import ChangePublisher
 
 
 @dataclass(frozen=True, slots=True)
@@ -36,6 +38,13 @@ class TeamApplication:
     expertcompose: ExpertComposeWriter | None = None
     draft_id: Callable[[], str] = lambda: "trd_" + secrets.token_hex(10)
     managed_authoring: ManagedTeamAuthoring | None = None
+    changes: ChangePublisher | None = None
+
+    def _save_drafts(self, rows: list[dict], draft_id: str) -> None:
+        self.drafts.save(rows)
+        emit_change(self.changes, "team", draft_id, scope={
+            "read_path": "/v1/team/draft", "query": {"draft_id": draft_id},
+        })
 
     def __post_init__(self) -> None:
         if self.managed_authoring is not None and self.expertcompose is not None:
@@ -204,7 +213,7 @@ class TeamApplication:
                "body": str(body), "source": str(source or "cockpit"), "created_by": actor.principal_id,
                "project": str(project), "created_at": self.clock(), "decision": None}
         self._submit_to_expertcompose(row, actor.principal_id)
-        rows = self.drafts.rows(); rows.append(row); self.drafts.save(rows)
+        rows = self.drafts.rows(); rows.append(row); self._save_drafts(rows, row["draft_id"])
         return {"ok": True, "draft": self._public_draft(row)}
 
     def submit_draft(self, *, kind: str, title: str, reason: str, name: str,
@@ -236,7 +245,7 @@ class TeamApplication:
                "idempotency_key": key,
                "project": str(project), "created_at": self.clock(), "decision": None}
         self._submit_to_expertcompose(row, actor.principal_id)
-        rows.append(row); self.drafts.save(rows)
+        rows.append(row); self._save_drafts(rows, row["draft_id"])
         return {"ok": True, "draft": self._public_draft(row)}
 
     def list_drafts(self, status: str = "pending") -> dict:
@@ -313,7 +322,7 @@ class TeamApplication:
                     ),
                 }
                 updated["decision"] = decision_value
-        rows[index] = updated; self.drafts.save(rows)
+        rows[index] = updated; self._save_drafts(rows, draft_id)
         result = (updated.get("decision") or {}).get("result")
         return {"ok": True, "draft_id": draft_id, "result": result,
                 "draft": self._public_draft(updated)}
@@ -340,7 +349,7 @@ class TeamApplication:
             proposal_id = propose(row)
         review = port.review(row, proposal_id)
         row["graph"] = {"review": review, "outbox": "unapproved"}
-        self.drafts.save(rows)
+        self._save_drafts(rows, draft_id)
         return {"ok": True, "draft_id": draft_id, "review": review}
 
     def _decide_managed(self, rows: list[dict], index: int, *, decision: str,
@@ -373,7 +382,7 @@ class TeamApplication:
             updated["graph"] = {**updated["graph"], "outbox": "cancelled"}
         rows[index] = updated
         # One existing Team SQL CAS persists the decision and pending outbox.
-        self.drafts.save(rows)
+        self._save_drafts(rows, row["draft_id"])
         result = {"ok": True, "draft_id": row["draft_id"],
             "result": updated["decision"]["result"], "draft": self._public_draft(updated)}
         if decision == "approve" and getattr(self.managed_authoring, "auto_dispatch", False):
@@ -402,7 +411,7 @@ class TeamApplication:
         if graph["outbox"] == "pending":
             receipt = port.commit(row, review, approval_ref=graph["approval_ref"])
             graph.update(commit_receipt=receipt, outbox="committed")
-            self.drafts.save(rows)
+            self._save_drafts(rows, draft_id)
             # Reload the SQL baseline; never reuse the pre-commit list snapshot.
             rows = self.drafts.rows()
             row = next(row for row in rows if row["draft_id"] == draft_id)
@@ -411,7 +420,7 @@ class TeamApplication:
             receipt = port.request_release(row, review,
                 approval_ref=graph["release_approval_ref"])
             graph.update(release_receipt=receipt, outbox="requested")
-            self.drafts.save(rows)
+            self._save_drafts(rows, draft_id)
         return self.draft_graph_status(draft_id=draft_id)
 
     def draft_graph_status(self, *, draft_id: str) -> dict:

@@ -7,6 +7,8 @@ import secrets
 from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Any, Protocol
+from oc_app.platform.change_emission import emit_change
+from oc_app.platform.resource_changes import ChangePublisher
 
 from ..domain.knowledge_promotion import KnowledgePromotion
 from ..policies.knowledge_promotion import (
@@ -47,6 +49,7 @@ class ProjectKnowledgeApplication:
     authorize: Callable[[str, bool], None] | None = None
     decision_authorize: Callable[[str], None] | None = None
     messages: KnowledgePromotionMessages | None = None
+    changes: ChangePublisher | None = None
 
     def propose(
         self, *, project: str, task_id: str, genre: str, path: str, title: str,
@@ -106,6 +109,7 @@ class ProjectKnowledgeApplication:
             if adopted is None:
                 raise
             return self._result(adopted, deduped=True, ensure_message=True)
+        emit_change(self.changes, "project", f"project://{slug}")
         return self._result(value, deduped=False, ensure_message=True)
 
     def list(self, *, project: str, state: str = "", task_id: str = "",
@@ -182,6 +186,7 @@ class ProjectKnowledgeApplication:
                 )
         updated = KnowledgePromotion.model_validate(value.model_copy(update=changes).model_dump())
         self.repository.update(updated, expected_revision=value.revision)
+        emit_change(self.changes, "project", f"project://{value.project}")
         self._resolve_message(updated)
         return self._result(updated, deduped=False, ensure_message=False)
 
@@ -213,6 +218,7 @@ class ProjectKnowledgeApplication:
             "revision": value.revision + 1, "updated_at": stamp,
         }).model_dump())
         self.repository.update(updated, expected_revision=value.revision)
+        emit_change(self.changes, "project", f"project://{value.project}")
         return self._result(updated, deduped=False, ensure_message=False)
 
     def _write_project_resource(self, value: KnowledgePromotion, content: str) -> None:

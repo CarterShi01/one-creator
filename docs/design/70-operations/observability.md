@@ -65,12 +65,28 @@ core Doctor 默认写健康回执并发布/解决 Message 条件，即便 `--no-
 代理，不能直接取得凭据。主进程对 action、输入和调用来源做校验；原生 facade 对状态、检查、启动、
 停止和连接分别返回明确结果。设置页的复制动作不会自动上传，也没有后台遥测可供服务端推断客户端健康。
 
-代码锚点：`frontend/client/src/connection/ConnectionApplication.tsx:104`、
-`frontend/client/host/preload.cjs:28`、`frontend/client/host/main.cjs:79`、
-`desktop/runtime.py:938`。验证边界：`frontend/client/host/tests/runtime.test.cjs`、
-`frontend/client/host/ui-tests/onboarding.spec.cjs`、
-`frontend/client/ui-contract/first-run.spec.ts`、`desktop/runtime_tests/test_runtime.py`；
-这些本地测试不代替签名发布和生产部署验收。
+共享请求层生成 `X-Request-ID`，原生代理校验、透传并回传它；主进程记录完整代理调用的状态与耗时。
+Service Host 在认证与路由之前绑定请求号，向响应写回同一编号，并用 `oc.http.requests` 记录
+请求号、状态和耗时。缺少、重复或非法编号由服务端重新生成；上下文能跨协程/线程传递，
+`InvocationContext` 未显式指定编号时读取当前请求，退出请求后不残留。
+跨 `await` 的显式操作链使用 `ApiClient.forOperation()` 保留原操作号，不借用后来点击的上下文。
+业务写入统一经 `useOperationMutation`：在用户调用时捕获操作号，而不是等 mutation 的异步函数开始后再猜；
+回执后的查询失效继承同一作用域。跨多次读取的视图在入口取得独立 `operationReader`，
+异步回调后再发起其他操作时使用其 `run`。查询首次加载继承对应导航，后台重取不复用已经消费的导航号。
+原生所有请求、登录和运行时 IPC 显式携带并校验操作号，主进程不再维护“最后一次点击”的窗口映射。
+
+代码锚点：`frontend/workspace/src/platform/diagnostics.ts:1`、
+`frontend/client/host/lib/diagnostics.cjs:1`、
+`frontend/client/host/lib/diagnostic-request.cjs:1`、
+`frontend/workspace/src/app/chrome/DiagnosticsPanel.tsx:1`、
+`oc_app/platform/http/diagnostics.py:1`。
+验证边界：`frontend/client/host/tests/diagnostics.test.cjs`、
+`frontend/client/host/ui-tests/diagnostics.spec.cjs`、
+`frontend/client/ui-contract/diagnostics.spec.ts`、
+`frontend/workspace/tests/app/diagnostics.test.mjs`、
+`frontend/workspace/tests/app/operation-context.test.mjs`、
+`frontend/client/ui-contract/operation-logging.spec.ts`、
+`oc_app/tests/test_http_diagnostics.py`；这些本地测试不代替签名发布和生产部署验收。
 
 ## 5. 发布和验收观察
 

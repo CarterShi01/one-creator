@@ -14,6 +14,7 @@ from starlette.requests import Request
 from oc_app.http_api import HttpApiApplication
 from oc_app.platform.http import BearerAuthenticator, send_json, web_request
 from oc_app.platform.http.browser import cross_site_rejection
+from oc_app.platform.http.diagnostics import trace_request
 
 from .health import handle_liveness
 from .ratelimit import SignInRateLimit
@@ -54,6 +55,9 @@ class ServiceHost:
         if scope_type != "http":
             raise RuntimeError("ServiceHost supports ASGI http and lifespan scopes")
 
+        await trace_request(scope, receive, send, self._http)
+
+    async def _http(self, scope: dict, receive: Any, send: Any) -> None:
         method = str(scope.get("method") or "GET").upper()
         path = str(scope.get("path") or "/")
         request = Request(scope, receive=receive)

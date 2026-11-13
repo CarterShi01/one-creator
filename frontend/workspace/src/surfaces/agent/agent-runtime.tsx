@@ -23,7 +23,7 @@ export function AgentRuntimeSurface({ navigation, onNavigate }: {
 }) {
   const dispatch = useQuery(agentQueries.dispatch());
   if (dispatch.isPending) return <section className="oc-agent-state" aria-busy="true"><h1>正在读取 Agent 运行情况</h1></section>;
-  if (dispatch.isError) return <section className="oc-agent-state" role="alert"><h1>Agent 运行情况暂不可达</h1><p>{dispatch.error instanceof Error ? dispatch.error.message : "读取失败"}</p><button type="button" onClick={() => void dispatch.refetch()}>重新读取</button></section>;
+  if ((dispatch.isError && dispatch.data === undefined)) return <section className="oc-agent-state" role="alert"><h1>Agent 运行情况暂不可达</h1><p>{dispatch.error instanceof Error ? dispatch.error.message : "读取失败"}</p><button type="button" onClick={() => void dispatch.refetch()}>重新读取</button></section>;
   const page = dispatch.data;
   const held = [...page.held].sort(byUrgency);
   const byAgent = new Map<string, Lease[]>();

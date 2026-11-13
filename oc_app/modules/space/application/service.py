@@ -19,6 +19,8 @@ import mimetypes
 from threading import Lock
 from typing import IO, Any
 from uuid import uuid4
+from oc_app.platform.change_emission import emit_change
+from oc_app.platform.resource_changes import ChangePublisher
 
 from ..domain import (
     ProjectCard, SpacePath, context_path, parse_project_card, parse_space_path,
@@ -77,10 +79,12 @@ class SpaceApplication:
     def __init__(self, *, folder: SpaceFolder, history: Any, projects: SpaceProjects,
                  authorize_admin: Callable[[], None], actor: Callable[[], str],
                  clock: Callable[[], str], team: SpaceTeam | None = None,
-                 work: SpaceWork | None = None, oc_version: str = "") -> None:
+                 work: SpaceWork | None = None, oc_version: str = "",
+                 changes: ChangePublisher | None = None) -> None:
         self.folder, self.history, self.projects = folder, history, projects
         self.authorize_admin, self.actor, self.clock = authorize_admin, actor, clock
         self.team, self.work, self.oc_version = team, work, oc_version
+        self.changes = changes
         self._staged: dict[str, tuple[datetime, str, dict[str, Any]]] = {}
         self._lock = Lock()
 
@@ -245,6 +249,7 @@ class SpaceApplication:
         except FileNotFoundError:
             etag = None
         self.projects.upload(where.slug, context_path(where.rest), data, etag)
+        emit_change(self.changes, "space", where.path)
         return {"path": where.path, "restored_from": entry_id, "changed": True}
 
     # -- export --------------------------------------------------------------
@@ -404,6 +409,7 @@ class SpaceApplication:
             try:
                 if self.folder.write(path, data, actor=actor, op="import")["changed"]:
                     written += 1
+                    emit_change(self.changes, "space", path)
             except ValueError as error:
                 failed.append({"path": path, "reason": str(error)[:300]})
         revision = None

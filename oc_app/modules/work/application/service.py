@@ -26,6 +26,8 @@ from time import monotonic
 from typing import Any
 
 from oc_app.kernel.references import task_ref
+from oc_app.platform.change_emission import emit_change
+from oc_app.platform.resource_changes import ChangePublisher
 from oc_app.modules.team.api.types import ProfileGraphVersion, same_profile_version
 
 from ..domain import (
@@ -67,6 +69,7 @@ class WorkApplication:
     clock: Callable[[], str] | None = None
     #: ``(project, action)``; ``project`` is ``None`` for tenant-scoped Tasks.
     access_authorize: Callable[[str | None, str], None] | None = None
+    changes: ChangePublisher | None = None
     _board_cache: tuple[float, list[dict]] | None = field(
         default=None, init=False, repr=False,
     )
@@ -79,6 +82,7 @@ class WorkApplication:
             get_task=lambda task_id: self.get_task(task_id),
             require_task=self._require_task,
             normalize_task_id=self._task_id,
+            changes=self.changes,
         )
 
     def list_tasks(self, *, project: str | None = None, include_archived: bool = False,
@@ -982,7 +986,7 @@ class WorkApplication:
             # A Root's whole-affair spec is part of its dispatchable material.
             # Publish only after every requested managed document exists.
             created["task"] = self._publish_materials(created["task"])
-        self._invalidate_board_cache()
+        self._committed_task(created["task"], created)
         return created
 
     def upgrade_task_profiles(self, task_id: str, *, expected_revision: str,
@@ -1088,7 +1092,7 @@ class WorkApplication:
             description=str(description) if description is not None else None,
             metadata=metadata, expected_revision=expected_revision,
         )
-        self._invalidate_board_cache()
+        self._committed_task(result["task"], result)
         if (metadata and self.plan_receipts is not None
             and metadata.get("oc_allocation_digest")
             != selected.get("allocation_digest")):
@@ -1129,7 +1133,7 @@ class WorkApplication:
         result = self.store.move_task(
             str(selected["id"]), status=target, expected_revision=expected_revision,
         )
-        self._invalidate_board_cache()
+        self._committed_task(result["task"], result)
         return result
 
     # ------------------------------------------------ lease state machine
@@ -1171,7 +1175,7 @@ class WorkApplication:
         result = self.store.move_task(
             self._task_id(task_id), status=target, expected_revision=expected_revision,
         )
-        self._invalidate_board_cache()
+        self._committed_task(result["task"], result)
         return result
 
     def complete_leased_task(self, task_id: str, *,
@@ -1197,7 +1201,7 @@ class WorkApplication:
         moved = self.store.move_task(
             str(selected["id"]), status="done", expected_revision=expected_revision,
         )
-        self._invalidate_board_cache()
+        self._committed_task(moved["task"], moved)
         return {**moved, "completion": decision}
 
     def add_dependency(self, task_id: str, depends_on: str, *,
@@ -1219,7 +1223,7 @@ class WorkApplication:
         if problem := cycle_problem(changed):
             raise ValueError(problem)
         result = self.store.replace_dependencies(str(child["id"]), dependencies)
-        self._invalidate_board_cache()
+        self._committed_task(result["task"], result)
         if str(parent["id"]) not in (child.get("dependencies") or []):
             self._record_change("dependency_added", child, {
                 "parent_task_id": str(parent["id"]),
@@ -1237,7 +1241,7 @@ class WorkApplication:
             if str(value) != dependency
         ]
         result = self.store.replace_dependencies(str(child["id"]), dependencies)
-        self._invalidate_board_cache()
+        self._committed_task(result["task"], result)
         if dependency in (child.get("dependencies") or []):
             self._record_change("dependency_removed", child, {
                 "parent_task_id": dependency,
@@ -1255,7 +1259,7 @@ class WorkApplication:
         if dependants:
             raise ValueError("task is still required by: " + ", ".join(dependants))
         result = self.store.archive_task(str(selected["id"]))
-        self._invalidate_board_cache()
+        self._committed_task(selected, result)
         self._record_change("task_archived", selected, {
             "plan_receipt_ref": selected.get("plan_receipt_ref"),
             "revision": selected.get("revision"),
@@ -1267,9 +1271,11 @@ class WorkApplication:
         text = str(body or "").strip()
         if not text:
             raise ValueError("comment body is required")
-        return self.store.add_comment(
+        result = self.store.add_comment(
             str(selected["id"]), text, self.actor().principal_id
         )
+        self._committed_task(selected, result)
+        return result
 
     def list_comments(self, task_id: str, *, project: str | None = None) -> dict:
         selected = self._require_task(task_id, project=project)
@@ -1776,8 +1782,12 @@ class WorkApplication:
             metadata=metadata,
             expected_revision=str(task.get("revision") or ""),
         )
-        self._invalidate_board_cache()
+        self._committed_task(published["task"], published)
         return published["task"]
+
+    def _committed_task(self, task: dict, outcome: dict) -> None:
+        self._invalidate_board_cache()
+        emit_change(self.changes, "work", str(task["id"]), outcome=outcome)
 
     @staticmethod
     def _allocation_dispatchable(allocation: dict, execution_mode: str) -> bool:

@@ -1,10 +1,11 @@
-import { useEffect, useState } from "react";
+import { useSyncExternalStore } from "react";
 
-export type MobileRoute = "messages" | "chat" | "work";
+export type MobileRoute = "messages" | "chat" | "work" | "review";
 
 function routeOf(pathname: string): MobileRoute {
   if (pathname === "/m/chat") return "chat";
   if (pathname === "/m/work") return "work";
+  if (pathname === "/m/review") return "review";
   return "messages";
 }
 
@@ -13,17 +14,27 @@ export function mobileHref(route: MobileRoute): string {
 }
 
 export function navigateMobile(route: MobileRoute, replace = false): void {
-  window.history[replace ? "replaceState" : "pushState"](null, "", mobileHref(route));
+  navigateMobileHref(mobileHref(route), replace);
+}
+
+export function mobileTaskHref(id: string): string {
+  if (!/^\d+$/.test(id)) throw new TypeError("任务编号无效。");
+  return `/m/work?task=${encodeURIComponent(id)}`;
+}
+
+export function navigateMobileHref(href: string, replace = false): void {
+  const target = new URL(href, window.location.href);
+  if (target.origin !== window.location.origin || !["/m", "/m/chat", "/m/work", "/m/review"].includes(target.pathname)
+    || target.username || target.password) throw new TypeError("手机页面地址无效。");
+  window.history[replace ? "replaceState" : "pushState"](null, "", `${target.pathname}${target.search}${target.hash}`);
   window.dispatchEvent(new Event("oc-mobile-next-route"));
 }
 
-export function useMobileRoute(): MobileRoute {
-  const [route, setRoute] = useState(() => routeOf(window.location.pathname));
-  useEffect(() => {
-    const update = () => setRoute(routeOf(window.location.pathname));
+export function useMobileLocation(): string {
+  return useSyncExternalStore((update) => {
     window.addEventListener("popstate", update);
     window.addEventListener("oc-mobile-next-route", update);
     return () => { window.removeEventListener("popstate", update); window.removeEventListener("oc-mobile-next-route", update); };
-  }, []);
-  return route;
+  }, () => `${window.location.pathname}${window.location.search}`);
 }
+export function useMobileRoute(): MobileRoute { return routeOf(useMobileLocation().split("?", 1)[0]!); }

@@ -1,4 +1,5 @@
 import { queryOptions } from "@tanstack/react-query";
+import { fallbackPoll } from "./resource-changes";
 import { queryKeys } from "./keys";
 import { workApi } from "./work.api";
 
@@ -12,13 +13,10 @@ export const workQueries = {
     queryKey: queryKeys.work.dag(taskId),
     queryFn: ({ signal }) => workApi.dag(taskId, signal),
     staleTime: 5_000,
-    // The DAG owns the Task status shown in the detail pane. Keep an active
-    // affair fresh without reloading the whole application, then stop polling
-    // once the root reaches a terminal state.
     refetchInterval: (query) => {
       const graph = query.state.data;
       const root = graph?.cards.find((card) => card.id === graph.root_id);
-      return root?.status === "done" || root?.status === "archived" ? false : 10_000;
+      return root?.status === "done" || root?.status === "archived" ? false : fallbackPoll(10_000);
     },
     refetchIntervalInBackground: false,
   }),
@@ -28,6 +26,6 @@ export const workQueries = {
   }),
   context: (taskId: string) => queryOptions({
     queryKey: queryKeys.work.context(taskId), queryFn: ({ signal }) => workApi.context(taskId, signal),
-    staleTime: 5_000, refetchInterval: 15_000, refetchIntervalInBackground: false,
+    staleTime: 5_000, refetchInterval: () => fallbackPoll(15_000), refetchIntervalInBackground: false,
   }),
 };

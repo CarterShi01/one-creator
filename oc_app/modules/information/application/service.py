@@ -6,6 +6,8 @@ from collections.abc import Callable
 from dataclasses import dataclass
 
 from oc_app.kernel.permissions import require_permission
+from oc_app.platform.change_emission import emit_change
+from oc_app.platform.resource_changes import ChangePublisher
 
 from ..api import InformationActor
 from ..domain import STAGES, canonical_event, transition
@@ -23,6 +25,18 @@ class InformationApplication:
     catalog: object | None = None
     uow: Callable[[], InformationUnitOfWork] | None = None
     authorize: Callable[[str], None] | None = None
+    changes: ChangePublisher | None = None
+
+    def _changed(self, event: dict) -> None:
+        identity = str(event["event_id"])
+        emit_change(self.changes, "information", identity, scope={
+            "read_path": "/v1/information/event", "query": {"event_id": identity},
+        })
+
+    def _save(self, event: dict, *, expected_updated_at: str) -> dict:
+        saved = self.repository.save(event, expected_updated_at=expected_updated_at)
+        self._changed(saved)
+        return saved
 
     def _authorize(self, action: str) -> None:
         if self.authorize is not None:
@@ -101,6 +115,8 @@ class InformationApplication:
         self._manage()
         event = canonical_event(dict(command), now=self.clock())
         result = self.repository.put(event)
+        if result["created"]:
+            self._changed(result["event"])
         return {
             "ok": True,
             "created": result["created"],
@@ -125,7 +141,7 @@ class InformationApplication:
         updated = transition(
             event, "enriched", now=self.clock(), facts={"enrichment": enriched},
         )
-        return {"ok": True, "event": self.repository.save(
+        return {"ok": True, "event": self._save(
             updated, expected_updated_at=event["updated_at"],
         )}
 
@@ -149,7 +165,7 @@ class InformationApplication:
             },
         }
         updated = transition(event, target, now=self.clock(), facts=facts)
-        return {"ok": True, "event": self.repository.save(
+        return {"ok": True, "event": self._save(
             updated, expected_updated_at=event["updated_at"],
         )}
 
@@ -175,6 +191,7 @@ class InformationApplication:
             updated = transition(event, "actioned", now=self.clock(), facts={"delivery": delivery})
             saved = unit.repository.save(updated, expected_updated_at=event["updated_at"])
             unit.commit()
+        self._changed(saved)
         return {"ok": True, "delivery": delivery, "event": saved}
 
     def record_delivery(self, **command: object) -> dict:
@@ -193,7 +210,7 @@ class InformationApplication:
             "error": str(command.get("error") or "").strip()[:2000],
         }
         updated = transition(event, outcome, now=self.clock(), facts={"delivery": delivery})
-        return {"ok": True, "event": self.repository.save(
+        return {"ok": True, "event": self._save(
             updated, expected_updated_at=event["updated_at"],
         )}
 

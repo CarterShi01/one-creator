@@ -3,8 +3,11 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+from contextvars import ContextVar
 from enum import Enum
 from typing import Mapping
+
+current_request_id: ContextVar[str | None] = ContextVar("oc_request_id", default=None)
 
 
 class InvocationSource(str, Enum):
@@ -20,7 +23,7 @@ class InvocationContext:
     principal_id: str
     actor_ref: str
     source: InvocationSource
-    request_id: str
+    request_id: str = field(default_factory=lambda: current_request_id.get() or "")
     scopes: frozenset[str] = frozenset()
     allowed_projects: tuple[str, ...] = ()
     founder: bool = False
@@ -40,4 +43,4 @@ class InvocationContext:
         return self.founder or project in self.allowed_projects
 
 
-__all__ = ["InvocationContext", "InvocationSource"]
+__all__ = ["InvocationContext", "InvocationSource", "current_request_id"]

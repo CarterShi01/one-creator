@@ -6,6 +6,8 @@
  * process sends to the connected server with the credential attached.
  */
 export interface NativeApiRequest {
+  readonly connectionEpoch?: number | null;
+  readonly operationId?: string | null;
   readonly path: string;
   readonly method?: string;
   readonly headers?: Record<string, string>;
@@ -13,6 +15,7 @@ export interface NativeApiRequest {
 }
 
 export interface NativeApiResponse {
+  readonly connectionEpoch?: number;
   readonly status: number;
   readonly headers: Record<string, string>;
   readonly body: string;
@@ -23,6 +26,7 @@ export interface NativeApiResponse {
 export type AuthPhase = "signed_out" | "waiting" | "signed_in" | "unavailable";
 
 export interface AuthState {
+  readonly connectionEpoch?: number;
   readonly phase: AuthPhase;
   readonly origin: string | null;
   readonly account?: string | null;
@@ -31,6 +35,7 @@ export interface AuthState {
 }
 
 export interface ServerCompatibility {
+  readonly connectionEpoch?: number;
   readonly compatible: boolean;
   readonly reason?: string;
   readonly productVersion?: string | null;
@@ -47,6 +52,7 @@ export interface ConnectionState {
 }
 
 export interface RuntimeResult {
+  readonly connectionEpoch?: number;
   readonly state?: ConnectionState;
   readonly doctor?: {
     readonly host_ready?: boolean;
@@ -83,38 +89,109 @@ export interface UpdateState {
 }
 
 export interface NativeHost {
+  readonly desktop?: import("@/platform/desktop").DesktopBridge;
+  readonly commands?: import("@/platform/commands").CommandMenuBridge;
+  readonly windows?: {
+    open(href: string, operationId?: string | null, connectionEpoch?: number | null): Promise<{ opened: boolean; id: string; connectionEpoch?: number }>;
+  };
+  onNavigate?(listener: (href: string) => void): () => void;
+  readonly resourceChanges?: import("@/platform/resource-changes").ResourceChangeBridge;
+  readonly queryPersistence?: QueryPersistenceBridge;
+  readonly diagnostics?: DiagnosticsBridge;
   readonly platform: string;
   readonly api: { request(request: NativeApiRequest): Promise<NativeApiResponse> };
   readonly auth: {
-    status(): Promise<AuthState>;
-    signIn(): Promise<AuthState>;
-    cancel(): Promise<AuthState>;
-    signOut(): Promise<AuthState>;
+    status(operationId?: string | null, connectionEpoch?: number | null): Promise<AuthState>;
+    signIn(operationId?: string | null, connectionEpoch?: number | null): Promise<AuthState>;
+    cancel(operationId?: string | null, connectionEpoch?: number | null): Promise<AuthState>;
+    signOut(operationId?: string | null, connectionEpoch?: number | null): Promise<AuthState>;
     onChange(listener: (state: AuthState) => void): () => void;
   };
   readonly server: {
-    invoke(action: string, input?: Record<string, unknown>): Promise<RuntimeResult>;
-    compatibility(): Promise<ServerCompatibility>;
+    invoke(action: string, input?: Record<string, unknown>, operationId?: string | null, connectionEpoch?: number | null): Promise<RuntimeResult>;
+    compatibility(operationId?: string | null, connectionEpoch?: number | null): Promise<ServerCompatibility>;
     onState(listener: (state: ConnectionState) => void): () => void;
   };
   readonly updates?: {
-    status(): Promise<UpdateState>;
-    check(): Promise<UpdateState>;
-    authorize(code: string): Promise<UpdateState>;
-    download(): Promise<UpdateState>;
-    install(): Promise<UpdateState>;
+    status(operationId?: string | null, connectionEpoch?: number | null): Promise<UpdateState>;
+    check(operationId?: string | null, connectionEpoch?: number | null): Promise<UpdateState>;
+    authorize(code: string, operationId?: string | null, connectionEpoch?: number | null): Promise<UpdateState>;
+    download(operationId?: string | null, connectionEpoch?: number | null): Promise<UpdateState>;
+    install(operationId?: string | null, connectionEpoch?: number | null): Promise<UpdateState>;
     onChange(listener: (state: UpdateState) => void): () => void;
   };
-  openAccount(): Promise<void>;
-  openExternal(url: string): Promise<{ opened: boolean }>;
+  openAccount(operationId?: string | null, connectionEpoch?: number | null): Promise<void>;
+  openExternal(url: string, operationId?: string | null, connectionEpoch?: number | null): Promise<{ opened: boolean }>;
   /** Show a local folder in the system file manager (local server only; older hosts lack it). */
-  openPath?(path: string): Promise<{ opened: boolean }>;
-  openMenu(): Promise<void>;
+  openPath?(path: string, operationId?: string | null, connectionEpoch?: number | null): Promise<{ opened: boolean }>;
+  openMenu(operationId?: string | null, connectionEpoch?: number | null): Promise<void>;
+}
+
+const boundHosts = new WeakMap<NativeHost, NativeHost>();
+
+function bindHost(host: NativeHost, operation: () => string | null, peer = requestConnectionEpoch, advance: (epoch: number) => void = () => {}) : NativeHost {
+  const track = async <T extends { readonly connectionEpoch?: number }>(result: Promise<T>, changesScope = false): Promise<T> => {
+    const value = await result;
+    if (changesScope && typeof value.connectionEpoch === "number") advance(value.connectionEpoch);
+    return value;
+  };
+  return {
+    ...host,
+    ...(host.desktop ? { desktop: {
+      ...host.desktop,
+      state: (id = operation(), epoch = peer()) => track(host.desktop!.state(id, epoch)),
+      configure: (input: import("@/platform/desktop").DesktopConfiguration, id = operation(), epoch = peer()) => track(host.desktop!.configure(input, id, epoch)),
+      notify: (id = operation(), epoch = peer()) => track(host.desktop!.notify(id, epoch)),
+      checkUpdate: (id = operation(), epoch = peer()) => track(host.desktop!.checkUpdate(id, epoch)),
+      downloadUpdate: (id = operation(), epoch = peer()) => track(host.desktop!.downloadUpdate(id, epoch)),
+      installUpdate: (id = operation(), epoch = peer()) => track(host.desktop!.installUpdate(id, epoch)),
+    } } : {}),
+    ...(host.windows ? { windows: {
+      open: (href: string, id = operation(), epoch = peer()) => track(host.windows!.open(href, id, epoch)),
+    } } : {}),
+    api: { request: (request) => host.api.request({
+      ...request, operationId: request.operationId === undefined ? operation() : request.operationId,
+      connectionEpoch: request.connectionEpoch === undefined ? peer() : request.connectionEpoch,
+    }) },
+    auth: {
+      ...host.auth,
+      status: (id = operation(), epoch = peer()) => track(host.auth.status(id, epoch)),
+      signIn: (id = operation(), epoch = peer()) => track(host.auth.signIn(id, epoch), true),
+      cancel: (id = operation(), epoch = peer()) => track(host.auth.cancel(id, epoch), true),
+      signOut: (id = operation(), epoch = peer()) => track(host.auth.signOut(id, epoch), true),
+    },
+    server: {
+      ...host.server,
+      invoke: (action, input, id = operation(), epoch = peer()) => track(host.server.invoke(action, input, id, epoch),
+        ["create", "connect-view", "disconnect-view", "owner-continue", "start", "stop", "prepare-uninstall"].includes(action)),
+      compatibility: (id = operation(), epoch = peer()) => track(host.server.compatibility(id, epoch)),
+    },
+    ...(host.updates ? { updates: {
+      ...host.updates,
+      status: (id = operation(), epoch = peer()) => host.updates!.status(id, epoch),
+      check: (id = operation(), epoch = peer()) => host.updates!.check(id, epoch),
+      authorize: (code: string, id = operation(), epoch = peer()) => host.updates!.authorize(code, id, epoch),
+      download: (id = operation(), epoch = peer()) => host.updates!.download(id, epoch),
+      install: (id = operation(), epoch = peer()) => host.updates!.install(id, epoch),
+    } } : {}),
+    openAccount: (id = operation(), epoch = peer()) => host.openAccount(id, epoch),
+    openExternal: (url, id = operation(), epoch = peer()) => host.openExternal(url, id, epoch),
+    ...(host.openPath ? { openPath: (path: string, id = operation(), epoch = peer()) => host.openPath!(path, id, epoch) } : {}),
+    openMenu: (id = operation(), epoch = peer()) => host.openMenu(id, epoch),
+  };
+}
+
+export function operationHost(host: NativeHost, operationId = currentOperationId()): NativeHost {
+  let epoch = requestConnectionEpoch();
+  return bindHost(host, () => operationId, () => epoch, (value) => { epoch = value; });
 }
 
 export function nativeHost(target: Window = window): NativeHost | null {
   const host = (target as Window & { oc?: NativeHost }).oc;
-  return host && typeof host === "object" && host.api && host.server ? host : null;
+  if (!host || typeof host !== "object" || !host.api || !host.server) return null;
+  let bound = boundHosts.get(host);
+  if (!bound) { bound = bindHost(host, currentOperationId); boundHosts.set(host, bound); }
+  return bound;
 }
 
 function base64Bytes(value: string): Uint8Array<ArrayBuffer> {
@@ -133,15 +210,40 @@ export function nativeFetch(host: NativeHost): typeof globalThis.fetch {
     if (init.body !== undefined && init.body !== null && typeof init.body !== "string") {
       throw new TypeError("OC 客户端只支持文本请求体。");
     }
-    const response = await host.api.request({
+    const diagnosticInit: DiagnosticRequestInit = init;
+    const operationId = diagnosticInit.diagnosticOperationId === undefined ? currentOperationId() : diagnosticInit.diagnosticOperationId;
+    const started = performance.now();
+    let response: NativeApiResponse;
+    try { response = await host.api.request({
+      connectionEpoch: diagnosticInit.diagnosticConnectionEpoch === undefined ? requestConnectionEpoch() : diagnosticInit.diagnosticConnectionEpoch,
+      operationId,
       path: `${url.pathname}${url.search}`,
       method: init.method ?? "GET",
       headers,
       ...(typeof init.body === "string" ? { body: init.body } : {}),
-    });
+    }); } catch (error) {
+      recordDiagnostic("error", { event: "request-failed", stage: "ipc", durationMs: Math.round(performance.now() - started),
+        method: init.method ?? "GET", path: url.pathname, error: error instanceof Error ? error.name : "Error" }, operationId);
+      throw error;
+    }
+    recordDiagnostic("host", { event: "request", stage: "ipc", durationMs: Math.round(performance.now() - started),
+      method: init.method ?? "GET", path: url.pathname, status: response.status,
+      requestId: response.headers["x-request-id"] ?? headers["x-request-id"] }, operationId);
+    if (typeof response.connectionEpoch === "number" && response.connectionEpoch !== requestConnectionEpoch()) {
+      if (requestConnectionEpoch() !== null && requestAccount() !== null) {
+        changeRequestContext(null);
+        updateConnectionState({ identityVerified: false, transitioning: true });
+        if (typeof globalThis.dispatchEvent === "function") globalThis.dispatchEvent(new Event("cockpit-authentication-required"));
+      }
+      setRequestConnectionEpoch(response.connectionEpoch);
+    }
     if (response.status === 0) throw new TypeError("OC 服务端暂不可达");
     const empty = response.status === 204 || response.status === 304 || (init.method ?? "GET").toUpperCase() === "HEAD";
     const body = empty ? null : response.bodyEncoding === "base64" ? base64Bytes(response.body) : response.body;
     return new Response(body, { status: response.status, headers: response.headers });
   };
 }
+import { currentOperationId, recordDiagnostic, type DiagnosticsBridge, type DiagnosticRequestInit } from "@/platform/diagnostics";
+import type { QueryPersistenceBridge } from "@/platform/query-persistence";
+import { changeRequestContext, requestAccount, requestConnectionEpoch, setRequestConnectionEpoch } from "@/platform/request-context";
+import { updateConnectionState } from "@/query/connection-state";

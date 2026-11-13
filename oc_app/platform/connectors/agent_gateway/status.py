@@ -8,6 +8,8 @@ from threading import RLock
 from typing import Any, Iterable
 
 from .contracts import GatewayBinding, tool_contract_digest
+from oc_app.platform.change_emission import emit_change
+from oc_app.platform.resource_changes import ChangePublisher
 
 
 def now() -> str:
@@ -41,6 +43,7 @@ class ExternalToolStatusRegistry:
     def __init__(self, bindings: Iterable[GatewayBinding]) -> None:
         self._lock = RLock()
         self._rows: dict[str, BindingStatus] = {}
+        self._changes: ChangePublisher | None = None
         for binding in bindings:
             contract = binding.load_contract()
             self._rows[binding.binding_id] = BindingStatus(
@@ -57,12 +60,21 @@ class ExternalToolStatusRegistry:
                 contract_digest=tool_contract_digest(contract),
             )
 
+    def bind_changes(self, publisher: ChangePublisher) -> None:
+        if self._changes is not None and self._changes is not publisher:
+            raise ValueError("A gateway status registry belongs to one application")
+        self._changes = publisher
+
     def update(self, binding_id: str, **changes: Any) -> BindingStatus:
         with self._lock:
             current = self._rows[binding_id]
             updated = replace(current, **changes)
             self._rows[binding_id] = updated
-            return updated
+        if updated != current:
+            emit_change(self._changes, "system", "system://external-tools", scope={
+                "read_path": "/v1/system/external-tools", "aggregate": True,
+            })
+        return updated
 
     def get(self, binding_id: str) -> BindingStatus:
         with self._lock:

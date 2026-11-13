@@ -4,6 +4,7 @@ import type { ActionModule, OcAction } from "@oc/contract/actions";
 import { actionSentence, actionsFor, actionsQueries } from "@/query";
 import type { ActionTarget } from "@/query";
 import { getPlatformBridge } from "@/platform/runtime";
+import { Popover } from "@/ui/primitives";
 import "./module-actions.css";
 
 /**
@@ -30,17 +31,19 @@ export function ModuleActions({ module, target, inline = false }: {
       () => setCopied({ ref: action.ref, sentence, failed: true }),
     );
   };
-  return <div className="oc-module-actions" data-module={module} data-layout={inline ? "inline" : "floating"}>
-    <div className="oc-module-actions__buttons" role="group" aria-label="交给 Agent 做">
+  const buttons = <div className="oc-module-actions__buttons" role="group" aria-label="交给 Agent 做">
       <span className="oc-module-actions__label">交给 Agent</span>
       {actions.map((action) => <button key={action.ref} type="button" className="oc-module-actions__button"
         data-action={action.ref} aria-pressed={copied?.ref === action.ref}
         title={actionSentence(action, target)} onClick={() => copy(action)}>{action.title}</button>)}
-    </div>
-    {copied ? <div className="oc-module-actions__copied" data-failed={copied.failed}>
+    </div>;
+  const confirmation = copied ? <>
       <p role="status">{copied.failed ? "没能自动复制，请手动复制这句话，发给你的 Agent：" : "已复制。把这句话发给你的 Agent："}</p>
       <code>{copied.sentence}</code>
       <button type="button" className="quiet" onClick={() => setCopied(null)}>收起</button>
-    </div> : null}
+    </> : null;
+  return <div className="oc-module-actions" data-module={module} data-layout={inline ? "inline" : "floating"}>
+    {inline ? <>{buttons}{copied ? <div className="oc-module-actions__copied" data-failed={copied.failed}>{confirmation}</div> : null}</>
+      : <Popover anchor={buttons} open={Boolean(copied)} onOpenChange={(open) => { if (!open) setCopied(null); }} label="交给 Agent" className="oc-module-actions__copied">{confirmation}</Popover>}
   </div>;
 }
