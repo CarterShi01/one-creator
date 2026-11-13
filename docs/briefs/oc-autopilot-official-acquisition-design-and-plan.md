@@ -1,7 +1,8 @@
 # OC Autopilot 官网获取、认证与 Onboarding 设计
 
 Date: 2026-11-10
-Status: native-code protection required; publication held closed
+Updated: 2026-11-13
+Status: protected native publication active; commercial acquisition boundary implemented
 Related: [ADR 0155](../adr/0155-oc-autopilot-on-agent-machines.md) ·
 [Autopilot handoff](oc-autopilot-handoff.md) ·
 [private-preview acquisition](../adr/0152-public-acquisition-stays-closed-until-protected-release.md)
@@ -25,18 +26,17 @@ The customer install path has no GHCR, GitHub Release, container registry,
 Docker, system Python or PyPI dependency. A pinned upstream source may be
 fetched only on the controlled build machine. Every customer byte comes from
 `https://oc.enjoyapier.cloud`, and no product-owned Python source may be present
-in the downloaded artifact. The private-preview gate limits admission; it is
-not code protection and never makes source-bearing distribution acceptable.
+in the downloaded artifact. The private-preview gate hides human website pages;
+it is not code protection, licensing or a machine-download credential.
 
-## 2. Two separate credentials
+## 2. Website admission is not a product credential
 
-The two gates must not be confused or merged:
+The two boundaries must not be confused or merged:
 
-1. **Official-site preview admission.** The public bootstrap contains no product
-   archive. It reads the shared preview code silently from `/dev/tty`, posts it
-   to `/api/preview/access` over HTTPS, stores the signed HttpOnly-equivalent
-   download cookie only in a mode-0700 temporary directory and deletes it on
-   exit. Manifest and archive requests require that cookie.
+1. **Official-site preview admission.** A human enters the shared code only to
+   view the temporary private-preview website. The bootstrap, manifest and exact
+   immutable archives are credential-free machine endpoints. They never read,
+   store or transmit the preview code or browser Cookie.
 2. **Selected-OC machine registration.** A signed-in OC Owner creates a
    single-use, one-hour Autopilot install code. The installer spends it once at
    that OC's `/v1/account/autopilot/register`; the machine then stores a
@@ -52,10 +52,6 @@ hidden terminal prompt without changing the server protocol.
 ## 3. Publication layout
 
 ```text
-https://oc.enjoyapier.cloud/autopilot/*                 404 while protection is held
-
-After an explicit protected-release cutover:
-
 https://oc.enjoyapier.cloud/autopilot/install.sh
 https://oc.enjoyapier.cloud/autopilot/release.json
 https://oc.enjoyapier.cloud/autopilot/release.json.sig
@@ -78,10 +74,9 @@ or sources, objects, wheels, source maps and embedded source archives. It also
 verifies the protection receipt, native import smoke and source-revision bind.
 
 Production storage uses an immutable release directory and one atomic `current`
-symlink. Nginx serves the exact bootstrap separately and lets the existing
-server-level preview `auth_request` protect metadata and archive bytes. Removing
-the preview code later is an explicit release decision; no package rebuild or
-Autopilot registration redesign is needed.
+symlink. Nginx serves only the exact bootstrap, metadata and archive files with
+`auth_request off`; unknown paths fail closed. Removing the human website gate
+later needs no package rebuild or Autopilot registration redesign.
 
 ## 4. End-to-end onboarding
 
@@ -93,7 +88,7 @@ official preview code
   -> Agent / Autopilot / Add machine
   -> OC issues one-time registration code
   -> developer machine runs official Autopilot bootstrap
-  -> official preview cookie authorizes signed archive download
+  -> bootstrap verifies and downloads the signed native archive without a website credential
   -> selected OC consumes registration code and issues machine credential
   -> Autopilot starts as the user's service and reports machine + ready Agents
   -> Owner creates an unattended Task
@@ -111,7 +106,7 @@ to use OC does not install Autopilot.
 2. Build and verify native, self-contained per-platform artifacts; make the
    publisher reject source-bearing bytes before any network mutation.
 3. Add the signed platform manifest, installer, atomic official-host publisher
-   and preview-gated Nginx routes. Publish no bytes and keep every route 404
+   and exact credential-free machine routes. Publish no bytes and keep every route 404
    before all native/source-leak, tamper and route tests pass.
 4. Publish the newest protected center release; deploy it to the test center and
    confirm `/api/setup.autopilot` names only supported non-retired Agents.
@@ -126,8 +121,8 @@ to use OC does not install Autopilot.
    workspace sign-in, Autopilot add-machine and first Task. Record versions,
    sizes, elapsed times, hashes and rollback points in one evidence document.
 
-The private-preview channel is acceptable only when anonymous requests cannot
-obtain product bytes, authenticated requests can obtain only native-protected
-product bytes, the shared preview code never appears in committed files or
-access URLs, the selected-OC token is single-use, and every installed byte is
-bound to the final master revision.
+The private-preview channel is acceptable only when machine endpoints expose
+native-protected bytes bound to signed metadata, unknown paths fail closed, the
+shared website code never enters installers, clients, committed files or access
+URLs, the selected-OC token is single-use, and every installed byte is bound to
+the final master revision.

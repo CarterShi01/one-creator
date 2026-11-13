@@ -134,25 +134,24 @@ authority.
 
 OC Autopilot is an optional user-level program for developer Agent machines;
 it is not part of the center runtime. Its only customer acquisition origin is
-`https://oc.enjoyapier.cloud/autopilot/`. Publication is currently held closed:
-all `/autopilot` routes return 404, including after preview admission. The first
-prototype archive contained product-owned Python source and therefore is not a
-releasable commercial artifact. Preview access is not source protection.
-
-Before these routes can reopen, the controlled build must produce one
-self-contained artifact per supported OS/architecture, compile all
-product-owned Autopilot and modified Omnigent Python into native code, include
+`https://oc.enjoyapier.cloud/autopilot/`. The first source-bearing prototype was
+never releasable. The live publication is now built by the controlled protected
+pipeline: it produces one self-contained artifact per supported
+OS/architecture, compiles all
+product-owned Autopilot and modified Omnigent Python into native code, includes
 no recoverable `.py`, `.pyx`, generated C, object, wheel or source archive, and
 pass the same source-bound receipt and tamper gates as the OC runtime. The
 customer package must include its pinned Python runtime and open-source runtime
 dependencies so that installation never fetches Python, PyPI, GitHub, GHCR or
 a container image.
 
-The website preview credential and the selected center OC's single-use machine
-registration code remain separate. The website only distributes verified
-machine-code bytes; it never sees the center credential. The publisher must
-refuse source-bearing candidates before any upload, and Nginx may be reopened
-only in the same reviewed commit that makes the native artifact gate mandatory.
+The exact installer, signed manifest and immutable archives are machine
+acquisition endpoints and therefore use `auth_request off`. They never request
+or receive the website preview credential. The selected center OC's single-use
+machine registration code is the only Autopilot onboarding credential; the
+official website never sees it. The publisher refuses source-bearing candidates
+before upload, and Nginx exposes only the exact files named by the protected
+publication.
 
 ## Official Home service
 

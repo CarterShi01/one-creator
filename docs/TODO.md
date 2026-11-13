@@ -4,7 +4,7 @@
 > 规矩:一项一行块,写清 **状态 · 归属 · 堵点 · 下一步 · 引用**;做完就删(不留已完成噪音,历史在 git)。
 > 详情各归其位(ADR / runbook / design),这里只放指针 + 当前卡在哪。**不写真 IP/凭证**(见 [[dont-commit-ips-acl-to-git]])。
 
-最近更新:2026-11-10
+最近更新:2026-11-13
 
 ---
 
@@ -61,18 +61,17 @@
 
 ## 原生运行时接替容器发布（本地版与私有云版）
 
-- **状态**:🟡 Linux 私有云与 Windows 本地运行时已验收；真实 Owner、签名发布与 macOS 仍待完成 · **归属**:founder / deployment / desktop
+- **状态**:🟡 Linux 私有云与 Windows 开发预览已验收；平台签名、公司工作站和 macOS 仍待完成 · **归属**:founder / deployment / desktop
 - **当前事实**:2026-11-09 Founder 决定产品只有一个交付物——内置 CPython 的原生运行时，装在自己电脑上是本地版，
   装在自己的云服务器上是私有云版（公网 IP 或自有域名），两者都不需要 Docker、WSL、Nginx、PostgreSQL、Kanboard。
   容器发布链（Compose、镜像、`update`/`rollback`/`backup` 等）已从仓库删除（ADR 0150）。这取代了 2026-11-08
   "Linux 服务端保持容器化"的决定。
-- **线上事实（2026-11-10）**:Founder 的个人中心已是原生 systemd，服务健康，通过
-  `carter-oc` / `carter-studio` 两个真实 HTTPS 域名访问；只保留 private17 rollback。官网、Account 与中心
-  相互独立。Founder 已完成真实 WorkOS 认领；Linux x86_64 受保护包约 54MiB，内测获取经官网内测会话开放，
-  `/v2/**` 继续关闭，匿名请求仍拿不到产品字节。
-- **堵点**:Windows/macOS 平台签名与安全扫描、macOS 真机和匿名正式发布批准。
-- **下一步**:完成本次 Linux 内测发行的正式官网安装验收；随后补 Windows/macOS 原生签名与真机门，
-  在 ADR 0152 全部门禁完成前不移除内测码，也不开放匿名产品包。
+- **线上事实（2026-11-13）**:Founder 的个人中心已是原生 systemd `0.4.9`，通过真实 HTTPS 域名访问，
+  doctor 全通过且产品只运行 edge + oc-app。官网、Account 与中心相互独立。Linux 双架构签名包和 Windows x64
+  `0.4.9` unsigned 开发预览已经由官网精确机器接口无凭证提供；内测码只保护人类网页。安装包不含产品 Python 源码。
+- **堵点**:Windows/macOS 平台签名与安全扫描、公司工作站日常体验、macOS 真机。
+- **下一步**:在公司 Windows 工作站完成首次安装/升级日常闭环；随后补 Authenticode 与 macOS 签名真机门。
+  内测网页门可继续保留，但不得重新进入安装、更新或客户端协议。
 - **引用**:[`交接清单`](briefs/local-native-runtime-handoff.md) · [`终态设计`](briefs/oc-commercial-end-state-design.md) ·
   [`部署总览`](../deployment/README.md)
 
@@ -80,16 +79,16 @@
 
 ## 官网重新设计（面向普通用户）
 
-- **状态**:🟡 已部署并完成 Linux/Windows HTTP、真实浏览器和真实登录验收；Linux 受邀内测发布正在收口 · **归属**:founder / deployment
+- **状态**:🟡 已部署并完成 Linux/Windows HTTP、真实浏览器和登录验收；正式平台签名仍待完成 · **归属**:founder / deployment
 - **当前事实**:2026-11-09 Founder 决定官网按大众化产品重新设计：只剩首页、「我的 OC」（`/account`）和隐私页三个页面，
   中英双语，跟随系统明暗；已登录用户打开首页直接进入「我的 OC」。首页的地址表单、Agent 指令、「Recommended cloud」、
   `start.html` 和账户区的部署位置向导已删除。同日 Founder 要求用章鱼做品牌标志并在所有地方统一：标志只有一份定义
   （`tools/brand/mark.mjs`），官网、网页版、桌面客户端、手册、图标和分享卡片都已换成它，由视觉契约检查保证一致。
-- **当前事实（2026-11-10）**:首页、`/account`、WorkOS 登录与中心 SSO 已在真实浏览器验收；三种桌面包继续
-  `Not available yet`。服务器版只对通过内测码的访问者展示已签名发行，安装脚本再次隐藏验证内测码后下载；
-  匿名访问拿不到 catalog 或 runtime。
+- **当前事实（2026-11-13）**:首页、`/account`、WorkOS 登录与中心 SSO 已在真实浏览器验收；Windows x64
+  `0.4.9` 开发预览与 Linux `0.4.9` 已上线，Mac 继续冻结。网页文档需要内测会话；catalog、签名、安装脚本和
+  精确机器码归档无凭证可得，并由签名、大小、摘要与精确 Nginx 路由约束。
 - **堵点**:Windows/macOS 的平台签名、扫描与真机发布门仍未完成。
-- **下一步**:完成 Linux 官网安装、认领、登录和 Workspace 的全新机器复验；桌面包继续 fail closed。
+- **下一步**:用公司 Windows 工作站完成真实日常安装、升级与回报闭环；取得 Authenticode 后再提升发布通道。
 - **验收**:D1–D12 全部通过（D9–D12 是统一的章鱼标志）。交接说明 §5 的四项内容（价格、首页文案、联系方式、第三方产品名）Founder 已于 2026-11-09 确认按现状发布。
 - **引用**:[`交接说明`](briefs/official-site-redesign-handoff.md) · [`官网 README`](../official/site/README.md)
 

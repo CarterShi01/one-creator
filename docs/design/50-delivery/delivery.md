@@ -4,7 +4,7 @@ title: "交付与分发架构"
 status: current
 summary: "原生实例、桌面客户端、Agent MCP 接入和独立 Autopilot 分开交付；Windows-first 发布有签名与原生验收门，源码不等于已发布产品。"
 canon: delivery
-last_reconciled: "2026-11-12"
+last_reconciled: "2026-11-13"
 owns: [distribution]
 acceptance_questions:
   - "实例、桌面、Hand 接入与 Autopilot 分别交付什么？"
@@ -52,10 +52,10 @@ Project Binding 使用一次性 ticket、不可变 manifest 和应用回执；�
 
 | 平台/层级 | 仓内可以确认 | 不能据此宣称 |
 |---|---|---|
-| Windows x64 | 活跃桌面 CI 与 signed-candidate matrix 只有 Windows；源码版本 `0.4.1`，NSIS 目标 | 已公开提供该版本安装器或已真人验收 |
+| Windows x64 | `0.4.9` 受保护 NSIS 开发预览已构建、通过 packaged cold-start，并从官网无凭证机器接口提供 | 已有 Authenticode、Defender 安全扫描或公司工作站真人日常验收 |
 | macOS arm64/x64 | 有构建 target、路径分支、DMG/ZIP 与签名/notarization 校验代码 | 当前有活跃 macOS CI、签名产物或正式下载；下载描述将 Mac 标为 frozen |
-| Linux x86_64/arm64 | 原生 selfhost 与 Autopilot 的构建、签名、校验、安装/更新工具 | Linux 桌面包、已上线 catalog 或所有机器实测成功 |
-| 仓内下载描述 | `official/site/downloads/release.json` 为 `0.2.1`、windows-first、dev-preview、unsigned，只有 win-x64 元数据 | 与当前源码同版本、文件已存在、签名完成或公网可获取 |
+| Linux x86_64/arm64 | OC `0.4.9` 双架构签名运行时已发布；x86_64 中心完成事务升级并健康运行；Autopilot `0.1.6` 受保护双架构发布已上线 | macOS/Windows 能据此复用 Linux 平台证据，或所有未知 Linux 环境都已实测 |
+| 仓内下载描述 | `official/site/downloads/release.json` 为 `0.4.9`、windows-first、dev-preview、unsigned，精确绑定 win-x64 大小与 SHA-256 | 已具备平台代码签名或可提升为 stable |
 
 GitHub Releases 的本次只读查询返回空列表；它只说明该仓未查询到 release，不能排除独立发布主机的
 其他交付。仓内 metadata 与 CI 定义不是公网发布回执，也不是一般用户完成安装/登录/运行的证据。
@@ -67,16 +67,15 @@ GitHub Releases 的本次只读查询返回空列表；它只说明该仓未查�
 | 已核实的入口 | 无凭据响应 | 能确认什么 |
 |---|---|---|
 | `/#downloads` | GET/HEAD 200，标题为 Private preview 的 HTML | 内测准入页可访问，不是公开下载目录 |
-| `/downloads/catalog.json`、`/server/catalog.json` | GET 200，但为同一内测 HTML，非 JSON | 无法从匿名响应取得当前有效 descriptor |
-| `/install.sh` | GET/HEAD 200，4232 bytes shell script | 安装脚本可读取；内嵌 Linux `0.4.1-rc.10` 两架构 URL、大小和摘要，并要求内测授权 |
-| `/releases/native/0.4.1-rc.10/release.json` 及其 `.sig` | GET 200，但为内测 HTML | 无法读取/验证该坐标的发布 manifest 或签名 |
-| 脚本列出的两份 Linux runtime archive | HEAD 200，但为 7097 bytes `text/html`，不是脚本声明的 archive 大小 | 不能证实匿名可下载二进制；没有下载或验签 |
-| 源码 descriptor 对应的 `/downloads/oc/0.2.1/OC-0.2.1-win-x64.exe` | HEAD 404 | 该精确路径不可获取；不推断其他 Windows 版本 |
+| `/downloads/catalog.json`、`/server/catalog.json` | GET 200 JSON；分别声明 Windows `0.4.9` 与 Linux `0.4.9` | 机器目录不继承网页门禁，且版本与批准描述一致 |
+| `/install.sh` | GET/HEAD 200，2640 bytes shell script，SHA-256 已与发布入口核对 | Linux bootstrap 可匿名读取，并固定签名清单与摘要验证流程 |
+| `/releases/native/0.4.9/release.json` 及其 `.sig` | GET 200，精确 JSON/签名类型与不可变安全头 | Linux 机器可不带网页 Cookie 验签获取 |
+| 两份 Linux runtime archive | 精确大小、摘要、immutable、HSTS、nosniff 已由 publication verifier 回读 | 只证明批准的 x86_64/arm64 发布字节，不代替目标机器安装健康检查 |
+| `/downloads/oc/0.4.9/OC-0.4.9-win-x64.exe` | GET/HEAD/Range 可用；160482655 bytes，完整公网回读 SHA-256 与构建原件一致 | unsigned 开发预览不是 Authenticode 正式发布 |
 
-上述请求均无重定向；catalog、manifest 的 HTML 与官网准入页具有同一正文摘要，
-不能把其 200 状态视为 JSON/产物可得。安装脚本内的 `0.4.1-rc.10` 是在线脚本声明，
-不是已验证的正式发行版本；内测授权后的可用性、其他版本和真人安装均未证实。
-检查只读小型 metadata，产物仅 HEAD；未提交准入码、携带会话或执行安装脚本。
+人类网页门禁和机器获取协议故意分离：内测码只让受邀者看见网页，安装器与客户端不读取、保存或
+传递它。机器端仍对清单签名、固定来源、精确大小、摘要、MIME 与重定向严格 fail closed；公开字节
+可读取不等于账号认领、目标机健康、平台签名或真人体验已经通过。
 
 ## 4. 正式候选的门
 

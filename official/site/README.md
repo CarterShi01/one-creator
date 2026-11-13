@@ -148,15 +148,11 @@ pins the supplied Windows x64, Mac Apple Silicon (arm64), and Mac Intel (x64)
 files, exact sizes, SHA-256, native MIME types, signing status, channel, and
 release notes. Do not edit `frontend/client/host/package.json` to publish a catalog.
 
-The checked-in public descriptor remains the 0.2.1 preview while desktop source
-has advanced independently. Windows is a newly built NSIS preview installer.
-Mac preview downloads are current-resource ZIP apps using the exact native payload
-from successful two-architecture hardware acceptance run `42246580152`.
-Every Mach-O binary, runtime file, mode and link is checked unchanged, while
-the current ASAR, version, account origin and actual bundle URL registration
-are verified anew. This is not represented as a fresh Mac hardware run.
-The prior v0.2.0 files remain separate; their bytes are never overwritten.
-For Mac ZIPs, unzip and move `OC.app` to Applications.
+The checked-in descriptor is the currently approved Windows-first developer
+preview and must match `frontend/client/host/package.json`. Windows is a native
+NSIS preview installer. macOS remains frozen and unavailable until fresh x64 and
+arm64 hardware, signing and notarization gates pass; old Mac artifacts are never
+presented as current files.
 
 `scripts/desktop-downloads.mjs` verifies each regular, nonsymlink file using
 streaming SHA-256 and exact byte size **before advertising it**. Files resolve
@@ -188,14 +184,14 @@ authentication redirect. After replacing local artifacts, restart Vite.
   "schemaVersion": 2,
   "product": "OC",
   "scope": "windows-first | all-desktop",
-  "version": "0.2.1",
+  "version": "0.4.9",
   "channel": "dev-preview | release-candidate | stable",
   "label": "DEV PREVIEW | RELEASE CANDIDATE | CURRENT RELEASE",
   "releaseNotes": ["human-readable release notes"],
   "artifacts": [{
     "platform": "windows | macos",
     "arch": "x64 | arm64",
-    "filename": "OC-0.2.1-win-x64.exe",
+    "filename": "OC-0.4.9-win-x64.exe",
     "size": 123317233,
     "sha256": "64 lowercase hex characters",
     "contentType": "native file MIME type",
@@ -217,7 +213,7 @@ No local filesystem paths are disclosed. A `dev-preview` must contain only
 `authenticode` plus macOS `developer-id-notarized`; a stable version cannot be a
 prerelease SemVer. The home page's badge, download list and note are
 rendered from that same state, so a signed release cannot still be labeled as an
-unsigned preview. The checked-in 0.2.1 files remain an **unsigned DEV PREVIEW,
+unsigned preview. The checked-in Windows file remains an **unsigned DEV PREVIEW,
 not stable**. The website explains OS warnings without recommending disabling
 system-wide protections. Safari's `Intel` user agent is **never** used to conclude
 that a Mac has an Intel chip.
@@ -237,8 +233,7 @@ and catalog entries. Node tests always cover missing/corrupt files and required
 publication rejection. Positive byte tests run only when all supplied artifacts
 exist; skips are reported, not called successful native validation.
 
-A future owner-approved publication build must require the files. Do not run
-this against production while ADR 0152's security hold is active:
+An owner-approved publication build must require the exact files:
 
 ```powershell
 $env:OC_DOWNLOADS_REQUIRED = "1"
