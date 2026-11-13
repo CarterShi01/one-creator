@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Exchange the operator-held preview code for a local, short-lived cookie jar.
+# Exchange the operator-held preview code for an outer-website smoke session.
+# Product installers and update clients must never consume this file.
 # The cleartext code is read from /dev/tty and never enters argv, environment,
 # shell history, repository files or command output.
 set -euo pipefail

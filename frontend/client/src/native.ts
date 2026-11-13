@@ -64,7 +64,7 @@ export interface RuntimeResult {
   readonly [key: string]: unknown;
 }
 
-export type UpdatePhase = "unsupported" | "idle" | "checking" | "access-required" | "up-to-date"
+export type UpdatePhase = "unsupported" | "idle" | "checking" | "up-to-date"
   | "available" | "downloading" | "downloaded" | "installing" | "error";
 
 export interface UpdateState {
@@ -74,7 +74,6 @@ export interface UpdateState {
   readonly channel: string | null;
   readonly releaseNotes: readonly string[];
   readonly progress: number;
-  readonly needsPreviewCode: boolean;
   readonly rollbackReady: boolean;
   readonly rollbackIssue: string | null;
   readonly lastUpdate: {
@@ -115,7 +114,6 @@ export interface NativeHost {
   readonly updates?: {
     status(operationId?: string | null, connectionEpoch?: number | null): Promise<UpdateState>;
     check(operationId?: string | null, connectionEpoch?: number | null): Promise<UpdateState>;
-    authorize(code: string, operationId?: string | null, connectionEpoch?: number | null): Promise<UpdateState>;
     download(operationId?: string | null, connectionEpoch?: number | null): Promise<UpdateState>;
     install(operationId?: string | null, connectionEpoch?: number | null): Promise<UpdateState>;
     onChange(listener: (state: UpdateState) => void): () => void;
@@ -170,7 +168,6 @@ function bindHost(host: NativeHost, operation: () => string | null, peer = reque
       ...host.updates,
       status: (id = operation(), epoch = peer()) => host.updates!.status(id, epoch),
       check: (id = operation(), epoch = peer()) => host.updates!.check(id, epoch),
-      authorize: (code: string, id = operation(), epoch = peer()) => host.updates!.authorize(code, id, epoch),
       download: (id = operation(), epoch = peer()) => host.updates!.download(id, epoch),
       install: (id = operation(), epoch = peer()) => host.updates!.install(id, epoch),
     } } : {}),

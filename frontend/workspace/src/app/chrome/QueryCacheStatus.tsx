@@ -3,11 +3,31 @@ import { queryClient } from "@/query/client";
 import { useSyncExternalStore } from "react";
 import "./query-cache-status.css";
 
+function subscribeToCache(listener: () => void): () => void {
+  let active = true, queued = false;
+  const unsubscribe = queryClient.getQueryCache().subscribe(() => {
+    if (queued) return;
+    queued = true;
+    queueMicrotask(() => {
+      queued = false;
+      if (active) listener();
+    });
+  });
+  return () => { active = false; unsubscribe(); };
+}
+
+function hasRetainedContent(): boolean {
+  return queryClient.getQueryCache().getAll().some((query) => query.queryKey[0] !== "deployment-probe"
+    && query.queryKey[0] !== "server-info" && query.isActive() && query.state.data !== undefined);
+}
+
 export function QueryCacheStatus() {
   const state = useConnectionState();
-  const retained = useSyncExternalStore((listener) => queryClient.getQueryCache().subscribe(listener),
-    () => queryClient.getQueryCache().getAll().some((query) => query.queryKey[0] !== "deployment-probe"
-      && query.queryKey[0] !== "server-info" && query.isActive() && query.state.data !== undefined));
+  // TanStack registers a new Query while the component that called useQuery is
+  // rendering. Its cache notification is synchronous, so forwarding it directly
+  // would make React update this sibling during that render. Coalesce one
+  // microtask instead; facts still reach the banner in the same browser turn.
+  const retained = useSyncExternalStore(subscribeToCache, hasRetainedContent);
   const issues = [...new Set([state.cacheError, state.compatibilityError].filter((issue): issue is string => issue !== null))];
   const message = state.network === "offline"
     ? retained ? "当前离线，正在显示上次读取的内容。操作不会排队提交。" : "当前离线，内容暂时无法读取。操作不会排队提交。"

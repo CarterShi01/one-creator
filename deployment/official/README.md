@@ -4,35 +4,31 @@ The OC provider's own infrastructure: where signed runtime releases are
 published, and the official Home (account, membership, Instance claim). It
 holds no customer Workspace data and is never in a customer's network path.
 
-## Private-preview acquisition
+## Commercial acquisition contract during preview
 
-Anonymous product acquisition remains closed by ADR 0152. The owner has approved
-two narrower channels: an invited tester may install an immutable, signed and
-protected Linux release, or the owner-approved protected Windows x64 private
-preview, through the website preview gate. `install.sh` is public
-because it contains no product bytes. It reads the preview code silently from
-`/dev/tty`, exchanges it over HTTPS for a signed cookie, and uses that cookie for
-`/releases/native/**`; the temporary cookie jar is deleted on exit. The catalog
-and runtime never become anonymous. The Windows preview remains explicitly
-unsigned and ineligible for anonymous or stable release; macOS stays
-unavailable until its platform gates pass. The public site ships no JavaScript
-source maps.
+The temporary preview code protects only the human-facing website. Exact
+machine acquisition endpoints are intentionally credential-free now so the
+product already uses its commercial end-state protocol. `install.sh` downloads
+the immutable Linux runtime directly over HTTPS and verifies its signed release,
+exact size and SHA-256; it never asks for the preview code. Autopilot uses the
+same model. The Windows preview is still explicitly unsigned and must remain on
+the `dev-preview` channel; release candidates and stable builds require
+Authenticode. macOS stays unavailable until its platform gates pass. The public
+site ships no JavaScript source maps.
 
 The Windows client also uses this official site as its only update source. It
 fetches `/downloads/release.json` and `/downloads/release.json.sig`, verifies
 the product-pinned Ed25519 key, and then downloads only the immutable filename,
-size and SHA-256 named by that manifest. During the private preview the Client
-exchanges the same preview code for an HttpOnly website session; the cleartext
-code is not retained. GitHub, GHCR, Microsoft Store and a customer OC Instance
-are not software distribution paths (ADR 0159).
+size and SHA-256 named by that manifest. The Client sends no preview code,
+download token or website Cookie. GitHub, GHCR, Microsoft Store and a customer
+OC Instance are not software distribution paths (ADR 0159).
 
 The production website is additionally behind a temporary invited-tester gate.
 Its cleartext code is operator-held only: Official Home receives
 `OC_PREVIEW_ACCESS_CODE_SHA256` and an independent
 `OC_PREVIEW_SESSION_SECRET_B64`, while Nginx validates the signed HttpOnly
-session through a loopback `auth_request`. The same session protects Linux
-catalog and runtime bytes. It is an invitation boundary, not DRM and not approval
-for a stable anonymous release.
+session through a loopback `auth_request`. That session is an invitation boundary
+for website documents only, not DRM, licensing or a product credential.
 
 Do not enable a download merely because a candidate passes functional tests.
 An invited Linux candidate still needs protected-artifact checks, an Ed25519
@@ -85,17 +81,16 @@ mode `0600`, with an offline encrypted backup). None of them is a CI secret.
 ## One-time host preparation
 
 ```bash
-CONTEXTOCTOPUS_PREVIEW_COOKIE_JAR=/absolute/mode-0600/preview.cookies \
 CONTEXTOCTOPUS_INSTALL_RELEASE_HOST=YES \
   deployment/official/install-fallback-edge.sh /absolute/path/to/contextoctopus-release-publisher.pub
 ```
 
-Installs the receiver and adds the preview-gated `/releases/native/` route to the existing
+Installs the receiver and adds the credential-free `/releases/native/` route to the existing
 `oc.enjoyapier.cloud` TLS server (`oc.enjoyapier.cloud.nginx.conf`), keeping an
 exact Nginx backup and rolling back if validation or the public smoke check
-fails. The smoke requires an existing preview session: it proves anonymous
-requests receive no runtime bytes while that session can reach the exact
-immutable namespace. `releases.contextoctopus.com.nginx.conf` is a closed template for a
+fails. The smoke proves unpublished paths stay closed while the exact immutable
+namespace is reachable without a browser credential.
+`releases.contextoctopus.com.nginx.conf` is a closed template for a
 future dedicated release origin; issuing DNS or a certificate does not expose
 the retained bytes.
 
@@ -121,23 +116,16 @@ host set `CONTEXTOCTOPUS_BUILD_PYTHON` to an absolute Python 3.12 executable
 with `cryptography`; the script refuses every other minor version before it
 creates release bytes.
 
-Exchange the operator-held preview code into a mode-0600 temporary Netscape
-cookie jar, then pass its absolute path as
-`CONTEXTOCTOPUS_PREVIEW_COOKIE_JAR` to `publish-personal-offer.sh`. The verifier
-downloads every gated byte without redirects and compares it with the retained
+Run `publish-personal-offer.sh` without a download credential. The verifier
+downloads every public machine-acquisition byte without redirects and compares it with the retained
 publication package before generating `install.sh` and `catalog.json`. Build the
 site with `OC_SERVER_DOWNLOAD_DIR`, deploy it, and populate the four `OC_HOME_*`
-release values only from that verified output. Never put the preview code or
-cookie into Git, a URL, a shell argument, or a CI secret.
+release values only from that verified output.
 
-The unified Nginx installer accepts that same mode-0600
-`CONTEXTOCTOPUS_PREVIEW_COOKIE_JAR` for its post-reload production smoke. An
-operator may instead supply `CONTEXTOCTOPUS_PREVIEW_ACCESS_CODE`; setting both
-is rejected. Production installation now fails before mutation if neither
-credential is available, rather than relying on a misleading anonymous smoke.
-
-Removing the preview gate and enabling anonymous acquisition remains a separate
-future ADR 0152 approval.
+The unified Nginx installer may use `CONTEXTOCTOPUS_PREVIEW_ACCESS_CODE` or a
+browser-session Cookie jar only to smoke the outer website gate after reload.
+Its machine acquisition checks are explicitly anonymous. Removing the website
+gate later does not require a product or installer change.
 
 `.github/workflows/release.yml` is source verification only and has no release
 authority.

@@ -1,22 +1,22 @@
 # ContextOctopus website
 
-> Anonymous product acquisition remains closed by ADR 0152. During private
-> preview, an owner-approved protected Linux release may be acquired only with
-> the signed preview session; Windows and macOS stay unavailable. The public
-> `install.sh` contains no product bytes, and the build contains no source maps.
+> The temporary preview code protects the human-facing website only. Product
+> acquisition already follows the commercial end-state contract: exact HTTPS
+> machine endpoints are credential-free and every package is pinned by signed
+> metadata, size and SHA-256. The build contains no source maps.
 
 The public website for OC, written for people who are not technical: what OC is,
 how to get it, and a signed-in home that shows the OCs a person owns.
 
-During the temporary private preview, the production edge protects every route
-with `auth_request` before serving this website, Account APIs, or held download
-namespaces. An invited tester sees `public/preview-access.html`, submits one
-preview code to the loopback official identity service, and receives a signed
-HttpOnly seven-day session. The code and signing secret are never part of this
-static build. `/api/health` remains available to uptime monitoring. Removing
-the preview gate is an explicit operator change. The Linux installer reuses this
-gate: it reads the code silently from the terminal, exchanges it for a temporary
-cookie, and deletes that cookie after the protected runtime download.
+During the temporary private preview, the production edge protects browser
+documents with `auth_request`. An invited tester sees
+`public/preview-access.html`, submits one preview code to the loopback official
+identity service, and receives a signed HttpOnly 30-day browser session. The
+code and signing secret are never part of this static build. Health, native
+onboarding and the exact Linux, Autopilot and desktop acquisition endpoints use
+`auth_request off`; installers and clients never request, retain or transmit the
+preview credential. Removing the browser gate is one explicit operator change
+that does not alter the product protocol.
 
 | Page | Route | What it is for |
 | --- | --- | --- |
@@ -100,11 +100,11 @@ unified/recovery static-file ranges/headers and account routing.
 It never pulls an image, deploys, or connects to a real identity service. Its local
 loopback-only container and project-local fixture files are removed afterward.
 
-The desktop public-acquisition check remains a future post-approval gate and must
-fail while those artifacts are unavailable. The invited Linux acquisition is
-verified separately from a preview Cookie jar. Once a desktop candidate is
-explicitly approved, its check starts at the deployed first page and accepts only
-an explicitly approved HTTPS origin. It requires the
+The desktop public-acquisition check starts at the deployed first page and
+accepts only an explicitly approved HTTPS origin. While the website preview is
+enabled, an operator may give the browser test a preview Cookie jar solely to
+open that first page; catalog, metadata, range and package checks run in a
+separate cookie-free browser context. It requires the
 visible same-origin download link, exact repository descriptor, JSON catalog,
 native MIME/attachment headers, and byte ranges. Candidate acceptance also makes
 the browser download the complete installer and verifies its size and SHA-256:

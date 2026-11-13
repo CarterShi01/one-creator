@@ -5,7 +5,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 const { promisify } = require("node:util");
 const {
-  UpdateError, authorizePreview, downloadArtifact, fetchRelease, fileSha256,
+  UpdateError, downloadArtifact, fetchRelease, fileSha256,
 } = require("./update.cjs");
 
 const execFileAsync = promisify(execFile);
@@ -93,7 +93,7 @@ class DesktopUpdater {
     this.state = {
       phase: platform === "win32" && arch === "x64" ? "idle" : "unsupported",
       currentVersion, availableVersion: null, channel: null, releaseNotes: [], progress: 0,
-      needsPreviewCode: false, rollbackReady: false, rollbackIssue: null, error: null,
+      rollbackReady: false, rollbackIssue: null, error: null,
       lastUpdate: lastUpdateResult(userData),
     };
   }
@@ -110,20 +110,6 @@ class DesktopUpdater {
     if (this.busy) throw new UpdateError("update_busy", "另一项更新操作仍在进行。");
     this.busy = true;
     try { return await action(); } finally { this.busy = false; }
-  }
-
-  async authorize(code) {
-    return this.exclusive(async () => {
-      try {
-        await authorizePreview(this.fetcher, code);
-        this.set({ needsPreviewCode: false, error: null });
-        return this.checkInternal();
-      } catch (error) {
-        this.set({ phase: "access-required", needsPreviewCode: true,
-          error: error instanceof Error ? error.message : "内测码没有通过验证。" });
-        throw error;
-      }
-    });
   }
 
   async check() {
@@ -143,13 +129,10 @@ class DesktopUpdater {
         phase: found.updateAvailable ? "available" : "up-to-date",
         availableVersion: found.release.version, channel: found.release.channel,
         releaseNotes: found.release.releaseNotes, artifact: found.artifact,
-        downloadedPath: null, needsPreviewCode: false,
+        downloadedPath: null,
         rollbackReady: rollback.ready, rollbackIssue: rollback.issue,
       });
     } catch (error) {
-      if (error instanceof UpdateError && error.code === "preview_access_required") {
-        return this.set({ phase: "access-required", needsPreviewCode: true, error: null });
-      }
       this.set({ phase: "error", error: error instanceof Error ? error.message : "检查更新失败。" });
       throw error;
     }

@@ -69,15 +69,15 @@ export function artifactHandoffPath(directory, artifact, fullDownload) {
   return destination;
 }
 
-export async function previewCookie(value, origin, now = Date.now()) {
+export async function websiteAdmissionCookie(value, origin, now = Date.now()) {
   if (!value) return null;
   assert(isAbsolute(value) && resolve(value) === value,
-    "Preview cookie jar must be an absolute normalized path.");
+    "Website admission cookie jar must be an absolute normalized path.");
   const details = await lstat(value);
   assert(details.isFile() && !details.isSymbolicLink() && details.nlink === 1 && details.size <= 16 * 1024,
-    "Preview cookie jar must be one bounded owned regular file.");
+    "Website admission cookie jar must be one bounded owned regular file.");
   if (process.platform !== "win32") {
-    assert.equal(details.mode & 0o777, 0o600, "Preview cookie jar must have mode 0600.");
+    assert.equal(details.mode & 0o777, 0o600, "Website admission cookie jar must have mode 0600.");
   }
   const rows = (await readFile(value, "utf8")).split(/\r?\n/).flatMap((line) => {
     const httpOnly = line.startsWith("#HttpOnly_");
@@ -86,7 +86,7 @@ export async function previewCookie(value, origin, now = Date.now()) {
     return fields.length === 7 ? [{ fields, httpOnly }] : [];
   });
   const matches = rows.filter(({ fields }) => fields[5] === "oc_preview_access");
-  assert.equal(matches.length, 1, "Preview cookie jar must contain exactly one OC preview session.");
+  assert.equal(matches.length, 1, "Website admission jar must contain exactly one OC preview session.");
   const { fields, httpOnly } = matches[0];
   const [domain, , path, secure, expires, name, cookieValue] = fields;
   const host = new URL(origin).hostname;
@@ -125,7 +125,8 @@ async function run() {
   await mkdir(output, { recursive: true });
   const browser = await chromium.launch({ headless: process.env.OC_PUBLIC_ACQUISITION_HEADED !== "1" });
   const context = await browser.newContext({ acceptDownloads: true, viewport: { width: 1440, height: 1000 } });
-  const admission = await previewCookie(process.env.CONTEXTOCTOPUS_PREVIEW_COOKIE_JAR, origin);
+  const machineContext = await browser.newContext();
+  const admission = await websiteAdmissionCookie(process.env.CONTEXTOCTOPUS_PREVIEW_COOKIE_JAR, origin);
   if (admission) await context.addCookies([admission]);
   const page = await context.newPage();
   const expectedUrl = `/downloads/oc/${release.version}/${artifact.filename}`;
@@ -136,13 +137,15 @@ async function run() {
     assert.equal(navigation.status(), 200, "Public website did not return HTTP 200.");
     assert.equal(new URL(page.url()).origin, origin, "Public website redirected to another origin or login service.");
 
-    const catalogResponse = await context.request.get(`${origin}/downloads/catalog.json`, { maxRedirects: 0 });
+    // Machine acquisition deliberately uses a separate cookie-free context.
+    // The browser-only preview gate must never become a product credential.
+    const catalogResponse = await machineContext.request.get(`${origin}/downloads/catalog.json`, { maxRedirects: 0 });
     assert.equal(catalogResponse.status(), 200, "Public download catalog is unavailable.");
     assert.match(catalogResponse.headers()["content-type"] || "", /^application\/json(?:;|$)/,
       "Public download catalog returned HTML or another non-JSON response.");
     verifyCatalog(release, await catalogResponse.json());
 
-    const range = await context.request.get(origin + expectedUrl, {
+    const range = await machineContext.request.get(origin + expectedUrl, {
       headers: { Range: "bytes=0-63" }, maxRedirects: 0,
     });
     assert.equal(range.status(), 206, "Native download did not honor an exact byte range.");
@@ -187,6 +190,7 @@ async function run() {
       sha256: artifact.sha256,
       browser_downloaded: fullDownload,
       artifact_handoff: handoff ? artifact.filename : null,
+      machine_acquisition_authenticated: false,
     };
     await page.screenshot({ path: resolve(output, `${artifact.platform}-${artifact.arch}.png`), fullPage: true });
     await writeFile(resolve(output, `${artifact.platform}-${artifact.arch}.json`), JSON.stringify(receipt, null, 2) + "\n");
@@ -198,6 +202,7 @@ async function run() {
         .catch(() => {});
     }
     await context.close();
+    await machineContext.close();
     await browser.close();
     await rm(temporary, { recursive: true, force: true });
   }

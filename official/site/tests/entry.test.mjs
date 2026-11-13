@@ -102,8 +102,8 @@ test("downloads never depend on signing in; signing in only changes where a visi
   assert.match(account, /window\.location\.replace\("\/account"\)/);
   assert.match(account, /arrivedForThisPage/);
   assert.doesNotMatch(account, /data-native-download|data-hero-download|hidden\s*=/);
-  assert.match(main, /fetch\("\/downloads\/catalog\.json", \{ credentials: "same-origin"/);
-  assert.doesNotMatch(main, /fetch\("\/downloads\/catalog\.json", \{ credentials: "omit"/);
+  assert.match(main, /fetch\("\/downloads\/catalog\.json", \{ credentials: "omit"/);
+  assert.doesNotMatch(main, /fetch\("\/downloads\/catalog\.json", \{ credentials: "same-origin"/);
   assert.doesNotMatch(main, /showSaveFilePicker|createWritable|parallel download/i);
 });
 
@@ -119,12 +119,7 @@ test("public and recovery edge configs serve only exact native OC and Autopilot 
     assert.match(nginx, /location ~ \^\/autopilot\/\(oc-autopilot-[\s\S]*?-linux-\(\?:x86_64\|arm64\)[\s\S]*?\.tar\\\.xz/);
     assert.match(nginx, /location \/autopilot\/ \{ return 404; \}/);
     assert.doesNotMatch(nginx, /oc-autopilot-[^\n]*\.tar\\\.gz/);
-    if (filename.endsWith("fallback.nginx.conf")) {
-      assert.match(nginx, /location = \/_oc_preview_download_check \{\s*internal;[\s\S]*?\/api\/preview\/session;/);
-      assert.match(nginx, /location = \/server\/catalog\.json \{\s*auth_request \/_oc_preview_download_check;/);
-      assert.match(nginx, /location = \/autopilot\/release\.json \{\s*auth_request \/_oc_preview_download_check;/);
-      assert.match(nginx, /location ~ \^\/autopilot\/[\s\S]*?\{\s*auth_request \/_oc_preview_download_check;/);
-    }
+    assert.doesNotMatch(nginx, /_oc_preview_download_check/);
     for (const artifact of release.artifacts) {
       const url = `/downloads/oc/${release.version}/${artifact.filename}`;
       if (!artifact.available) {
@@ -139,6 +134,7 @@ test("public and recovery edge configs serve only exact native OC and Autopilot 
       assert(block.includes(`alias /var/www/contextoctopus/current${url};`));
       assert(block.includes(`Content-Disposition 'attachment; filename="${artifact.filename}"'`));
       assert(block.includes('Cache-Control "public, max-age=31536000, immutable";'));
+      if (filename.endsWith("unified.nginx.conf")) assert.match(block, /auth_request off;/);
       assert.doesNotMatch(block, /proxy_pass|try_files|rewrite/);
     }
     assert.match(nginx, /location = \/v2 \{ return 404; \}/);
@@ -151,7 +147,7 @@ test("public and recovery edge configs serve only exact native OC and Autopilot 
   assert.match(unified, /return 308 "\/#downloads";/);
 });
 
-test("the temporary preview gate protects browser routes without blocking native onboarding", async () => {
+test("the temporary preview gate protects browser routes without entering machine acquisition", async () => {
   const [page, script, nginx, compose] = await Promise.all([
     readFile(new URL("../public/preview-access.html", import.meta.url), "utf8"),
     readFile(new URL("../public/preview-access.js", import.meta.url), "utf8"),
@@ -181,9 +177,12 @@ test("the temporary preview gate protects browser routes without blocking native
   assert.match(nginx, /location ~ \^\/api\/instances\/claims\/\[A-Za-z0-9_-\]\+\/exchange\$ \{\s*auth_request off;/);
   assert.match(nginx, /location ~ \^\/api\/instances\/\[A-Za-z0-9\._~-\]\+\/activation\$ \{\s*auth_request off;/);
   assert.match(nginx, /location = \/install\.sh \{[\s\S]*?auth_request off;[\s\S]*?alias \/var\/www\/contextoctopus\/current\/install\.sh;/);
-  assert.match(nginx, /location = \/server\/catalog\.json \{[\s\S]*?alias \/var\/www\/contextoctopus\/current\/server\/catalog\.json;/);
+  assert.match(nginx, /location = \/server\/catalog\.json \{\s*auth_request off;[\s\S]*?alias \/var\/www\/contextoctopus\/current\/server\/catalog\.json;/);
   assert.match(nginx, /location = \/autopilot\/install\.sh \{[\s\S]*?auth_request off;[\s\S]*?contextoctopus-autopilot\/current\/install\.sh;/);
-  assert.match(nginx, /location = \/autopilot\/release\.json \{[\s\S]*?contextoctopus-autopilot\/current\/release\.json;/);
+  assert.match(nginx, /location = \/autopilot\/release\.json \{\s*auth_request off;[\s\S]*?contextoctopus-autopilot\/current\/release\.json;/);
+  assert.match(nginx, /location = \/downloads\/catalog\.json \{\s*auth_request off;/);
+  assert.match(nginx, /location = \/downloads\/release\.json \{\s*auth_request off;/);
+  assert.match(nginx, /location = \/downloads\/release\.json\.sig \{\s*auth_request off;/);
   assert.match(nginx, /location ~ \^\/autopilot\/\(oc-autopilot-[\s\S]*?-linux-\(\?:x86_64\|arm64\)[\s\S]*?\.tar\\\.xz/);
   assert.match(nginx, /location \/autopilot\/ \{ return 404; \}/);
   assert.match(nginx, /X-Robots-Tag "noindex, nofollow, noarchive"/);
@@ -192,7 +191,7 @@ test("the temporary preview gate protects browser routes without blocking native
   assert.match(compose, /OC_PREVIEW_SESSION_SECRET_B64: \$\{OC_PREVIEW_SESSION_SECRET_B64:-\}/);
 });
 
-test("the operator creates a preview cookie without exposing the code in argv or environment", async () => {
+test("the operator can smoke the outer browser gate without exposing the code in argv or environment", async () => {
   const helper = await readFile(new URL("../operations/create-preview-cookie.sh", import.meta.url), "utf8");
   assert.match(helper, /read -r -s[\s\S]*<\/dev\/tty/);
   assert.match(helper, /--data-binary @-/);

@@ -80,7 +80,6 @@ contextBridge.exposeInMainWorld("oc", Object.freeze({
   updates: Object.freeze({
     status: (operationId = null, epoch = connectionEpoch) => invokeNative("oc:update", { action: "status" }, operationId, epoch),
     check: (operationId = null, epoch = connectionEpoch) => invokeNative("oc:update", { action: "check" }, operationId, epoch),
-    authorize: (code, operationId = null, epoch = connectionEpoch) => invokeNative("oc:update", { action: "authorize", code }, operationId, epoch),
     download: (operationId = null, epoch = connectionEpoch) => invokeNative("oc:update", { action: "download" }, operationId, epoch),
     install: (operationId = null, epoch = connectionEpoch) => invokeNative("oc:update", { action: "install" }, operationId, epoch),
     onChange: (callback) => listen("oc:update-state", callback),

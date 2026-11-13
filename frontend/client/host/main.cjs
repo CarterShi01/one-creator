@@ -30,6 +30,7 @@ const { createDesktopSettings } = require("./lib/desktop-settings.cjs");
 const { createGlobalShortcut } = require("./lib/global-shortcut.cjs");
 const { createDesktopNotifications } = require("./lib/desktop-notifications.cjs");
 const { createUpdater, prepareUpdateRuntime, restoreUpdateRuntime } = require("./lib/updater.cjs");
+const packageMetadata = require("./package.json");
 
 protocol.registerSchemesAsPrivileged([{
   scheme: APP_SCHEME,
@@ -214,7 +215,7 @@ function notify(channel, value, except = null) {
   }
 }
 
-const previewUpdater = new DesktopUpdater({
+const desktopUpdater = new DesktopUpdater({
   fetcher: (url, init) => net.fetch(url, init),
   currentVersion: app.getVersion(), userData: app.getPath("userData"),
   packaged: app.isPackaged, resourcesPath: process.resourcesPath, executablePath: process.execPath,
@@ -450,7 +451,7 @@ function background() {
     tray.setContextMenu(Menu.buildFromTemplate([
       { label: "打开 OC", click: resumeWindow },
       { label: "连接与运行状态", click: showConnection },
-      { label: "检查内测更新", click: showUpdates },
+      { label: "检查更新", click: showUpdates },
       { label: "退出 OC…", click: () => { void quitApplication(); } },
     ]));
     tray.on("click", resumeWindow);
@@ -670,7 +671,11 @@ else {
     }
     updaterService = createUpdater({
       updater: app.isPackaged ? require("electron-updater").autoUpdater : null,
-      packaged: app.isPackaged, origin: require("./package.json").ocUpdateOrigin,
+      // Private previews use the release-signed transactional updater below.
+      // electron-updater is enabled only once a
+      // signed stable release also publishes its standard latest.yml feed.
+      packaged: app.isPackaged && packageMetadata.ocReleaseChannel === "stable",
+      origin: packageMetadata.ocUpdateOrigin,
       changed: desktopChanged, log,
       beforeInstall: async () => {
         await prepareUpdateRuntime(updateRuntime);
@@ -681,7 +686,7 @@ else {
     updaterService.schedule();
     globalKey = createGlobalShortcut({ globalShortcut, resume: resumeWindow, log });
     globalKey.register(desktopSettings.state.shortcut);
-    if (process.platform === "win32") app.setAppUserModelId(require("./package.json").build.appId);
+    if (process.platform === "win32") app.setAppUserModelId(packageMetadata.build.appId);
     messageNotifications = createDesktopNotifications({
       Notification, getScope: notificationScope,
       enabled: () => desktopSettings.state.notifications,
@@ -839,26 +844,22 @@ else {
     handle("oc:update", async (event, value) => {
       const window = authorize(event);
       if (!value || typeof value !== "object" || Array.isArray(value)
-          || !["status", "check", "authorize", "download", "install"].includes(value.action)
-          || Object.keys(value).some((key) => !["action", "code"].includes(key))) {
-        throw new Error("不支持的内测更新操作。");
+          || !["status", "check", "download", "install"].includes(value.action)
+          || Object.keys(value).some((key) => key !== "action")) {
+        throw new Error("不支持的更新操作。");
       }
-      if (value.action !== "authorize" && Object.keys(value).length !== 1) throw new Error("内测更新操作包含多余字段。");
-      if (value.action === "status") return previewUpdater.status();
-      if (value.action === "check") return previewUpdater.check();
-      if (value.action === "authorize") {
-        if (Object.keys(value).length !== 2 || typeof value.code !== "string") throw new Error("内测码无效。");
-        return previewUpdater.authorize(value.code);
-      }
-      if (value.action === "download") return previewUpdater.download();
+      if (Object.keys(value).length !== 1) throw new Error("更新操作包含多余字段。");
+      if (value.action === "status") return desktopUpdater.status();
+      if (value.action === "check") return desktopUpdater.check();
+      if (value.action === "download") return desktopUpdater.download();
 
       const { response } = await dialog.showMessageBox(window, {
         type: "question", buttons: ["取消", "升级并重启"], defaultId: 1, cancelId: 0,
-        message: "安装已验证的 OC 内测更新？",
+        message: "安装已验证的 OC 更新？",
         detail: "OC 将关闭并重新启动。你的项目、账户登录和中心 OC 连接会保留；健康检查失败时会自动回滚。",
       });
-      if (response !== 1) return previewUpdater.status();
-      const plan = await previewUpdater.installPlan({
+      if (response !== 1) return desktopUpdater.status();
+      const plan = await desktopUpdater.installPlan({
         resourcesPath: process.resourcesPath, installDirectory: path.dirname(process.execPath),
         stateRoot: data.root, executablePath: process.execPath,
         parentPid: process.pid, receiptPath: path.join(app.getPath("userData"), "updates", "last-update.json"),
@@ -870,12 +871,12 @@ else {
         child.once("error", reject);
       });
       child.unref();
-      previewUpdater.set({ phase: "installing", error: null });
+      desktopUpdater.set({ phase: "installing", error: null });
       quitting = true;
       saveWindows();
       tray?.destroy();
       app.quit();
-      return previewUpdater.status();
+      return desktopUpdater.status();
     });
     handle("oc:auth", async (event, action) => {
       authorize(event);
@@ -932,7 +933,7 @@ else {
       });
     }
     if (process.platform === "win32" && process.arch === "x64") {
-      void previewUpdater.check().catch(() => { /* The private-preview panel reports a bounded error or asks for access. */ });
+      void desktopUpdater.check().catch(() => { /* The update panel reports a bounded error. */ });
     }
     statusTimer = setInterval(() => {
       if (![...windows.values()].some((window) => window.isVisible()) || busy || !lastState.viewerOnly) return;

@@ -576,14 +576,6 @@ function UpdateControl({ host, defaultOpen }: { host: NativeHost; defaultOpen: b
     finally { setWorking(false); }
   }
 
-  async function submitCode(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const form = event.currentTarget;
-    const code = String(new FormData(form).get("preview-code") ?? "");
-    await act(() => host.updates!.authorize(code));
-    form.reset();
-  }
-
   const phase = update?.phase ?? "idle";
   return <details className="step oc-update" open={defaultOpen || undefined}>
     <summary>应用更新{phase === "available" || phase === "downloaded" ? ` · ${update?.availableVersion} 可用` : ""}</summary>
@@ -604,11 +596,6 @@ function UpdateControl({ host, defaultOpen }: { host: NativeHost; defaultOpen: b
       {update?.lastUpdate?.status === "started" ? <p className="oc-connection__error">
         上次升级没有生成完成回执，请先检查当前版本和诊断信息。
       </p> : null}
-      {phase === "access-required" ? <form className="oc-update__access" onSubmit={(event) => { void submitCode(event); }}>
-        <label>官网内测码<input name="preview-code" type="password" required minLength={20} maxLength={128} autoComplete="off" spellCheck={false} /></label>
-        <p>内测码仅发送到官网换取当前设备的安全会话，不会保存到 OC 配置或日志。</p>
-        <button type="submit" disabled={working}>验证并检查</button>
-      </form> : null}
       {update?.error ? <p className="oc-connection__error">{update.error}</p> : null}
       {phase === "available" || phase === "downloading" || phase === "downloaded" ? <>
         <h2>OC {update?.availableVersion}</h2>
@@ -616,9 +603,9 @@ function UpdateControl({ host, defaultOpen }: { host: NativeHost; defaultOpen: b
       </> : null}
       {phase === "checking" ? <p>正在检查官网版本…</p> : null}
       {phase === "up-to-date" ? <p className="oc-connection__success">已是最新版本。</p> : null}
-      {phase !== "access-required" && update?.rollbackReady
+      {update?.rollbackReady
         ? <p className="oc-connection__success">当前版本已建立安全回滚基线。</p> : null}
-      {phase !== "access-required" && update?.rollbackIssue
+      {update?.rollbackIssue
         ? <p className="oc-connection__error">暂不能一键升级：{update.rollbackIssue}</p> : null}
       {phase === "downloading" ? <p>正在下载并校验：{Math.round((update?.progress ?? 0) * 100)}%</p> : null}
       {phase === "installing" ? <p>正在关闭 OC 并安装更新…</p> : null}

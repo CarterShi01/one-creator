@@ -190,28 +190,9 @@ if [[ -n "$from" ]]; then
   archive=$from
 else
   for command in curl openssl; do command -v "$command" >/dev/null || die "缺少系统命令 $command"; done
-  cookie="$work/preview.cookies"
-  if [[ -n "${OC_PREVIEW_ACCESS_CODE_FILE:-}" ]]; then
-    [[ "$OC_PREVIEW_ACCESS_CODE_FILE" == /* && -f "$OC_PREVIEW_ACCESS_CODE_FILE" && ! -L "$OC_PREVIEW_ACCESS_CODE_FILE" ]] || \
-      die "OC_PREVIEW_ACCESS_CODE_FILE 必须是绝对路径的普通文件"
-    IFS= read -r preview_code < "$OC_PREVIEW_ACCESS_CODE_FILE" || true
-  elif [[ -r /dev/tty ]]; then
-    printf 'OC 自动驾驶：请输入官网内测码（输入不会显示）：' >/dev/tty
-    IFS= read -r -s preview_code </dev/tty || die "未能读取内测码"
-    printf '\n' >/dev/tty
-  else
-    die "当前内测需要内测码；请在交互式终端运行或设置 OC_PREVIEW_ACCESS_CODE_FILE"
-  fi
-  [[ "$preview_code" =~ ^[A-Za-z0-9-]{20,128}$ ]] || die "内测码格式不正确"
-  printf '{"code":"%s"}' "$preview_code" | curl --fail --silent --show-error \
-    --proto '=https' --tlsv1.2 --max-time 30 --cookie-jar "$cookie" \
-    --header 'Content-Type: application/json' --data-binary @- \
-    "${base%/autopilot}/api/preview/access" >/dev/null || die "官网内测码未通过验证"
-  unset preview_code
-  grep -Fq oc_preview_access "$cookie" || die "官网没有签发下载凭证"
-  curl --fail --silent --show-error --proto '=https' --tlsv1.2 --cookie "$cookie" \
+  curl --fail --silent --show-error --proto '=https' --tlsv1.2 \
     -o "$work/release.json" "$base/release.json"
-  curl --fail --silent --show-error --proto '=https' --tlsv1.2 --cookie "$cookie" \
+  curl --fail --silent --show-error --proto '=https' --tlsv1.2 \
     -o "$work/release.json.sig" "$base/release.json.sig"
   [[ "$(sha256sum "$work/release.json" | cut -d' ' -f1)" == '@@MANIFEST_SHA@@' ]] || \
     die "官方发布清单不是安装脚本绑定的版本"
@@ -227,7 +208,7 @@ PUBLIC_KEY
   printf 'OC 自动驾驶：下载机器码运行包（@@VERSION@@，约 %sMB）…\n' "$(( (size + 1048575) / 1048576 ))" >&2
   curl --fail --show-error --progress-bar --proto '=https' --tlsv1.2 \
     --max-filesize "$size" --retry 5 --retry-delay 2 --retry-connrefused \
-    --cookie "$cookie" -o "$archive" "$base/$file" || die "下载失败"
+    -o "$archive" "$base/$file" || die "下载失败"
 fi
 [[ "$(stat -c %s "$archive")" == "$size" ]] || die "安装包大小不正确"
 [[ "$(sha256sum "$archive" | cut -d' ' -f1)" == "$sha" ]] || die "安装包校验失败"

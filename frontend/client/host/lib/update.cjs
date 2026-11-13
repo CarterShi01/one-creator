@@ -97,7 +97,7 @@ function parseRelease(raw, { currentVersion, platform = process.platform, arch =
     throw new UpdateError("invalid_release", "官网更新清单身份无效。");
   }
   if (platform !== "win32" || arch !== "x64") {
-    throw new UpdateError("unsupported_platform", "当前内测更新仅支持 Windows x64。");
+    throw new UpdateError("unsupported_platform", "当前更新仅支持 Windows x64。");
   }
   if (!Array.isArray(release.artifacts) || release.artifacts.length !== 1) {
     throw new UpdateError("invalid_release", "官网更新清单没有唯一的 Windows 安装包。");
@@ -127,7 +127,7 @@ async function responseBytes(response, label, maxBytes = 1024 * 1024) {
 }
 
 async function fetchRelease(fetcher, { currentVersion, platform, arch } = {}) {
-  const request = { headers: { accept: "application/json" }, credentials: "include", redirect: "error", cache: "no-store",
+  const request = { headers: { accept: "application/json" }, credentials: "omit", redirect: "error", cache: "no-store",
     signal: AbortSignal.timeout(METADATA_TIMEOUT_MS) };
   const [manifestResponse, signatureResponse] = await Promise.all([
     fetcher(`${OFFICIAL_ORIGIN}${RELEASE_PATH}`, request),
@@ -136,7 +136,7 @@ async function fetchRelease(fetcher, { currentVersion, platform, arch } = {}) {
   const manifestType = manifestResponse.headers.get("content-type") || "";
   const signatureType = signatureResponse.headers.get("content-type") || "";
   if (!manifestType.includes("application/json") || !signatureType.includes("application/json")) {
-    throw new UpdateError("preview_access_required", "请输入官网内测码后检查更新。");
+    throw new UpdateError("invalid_release", "官网更新源返回了无效内容。");
   }
   const raw = await responseBytes(manifestResponse, "官网更新清单");
   const signature = await responseBytes(signatureResponse, "官网更新签名", 64 * 1024);
@@ -144,26 +144,12 @@ async function fetchRelease(fetcher, { currentVersion, platform, arch } = {}) {
   return { ...parseRelease(raw, { currentVersion, platform, arch }), manifestSha256 };
 }
 
-async function authorizePreview(fetcher, code) {
-  if (typeof code !== "string" || !/^[A-Za-z0-9-]{20,128}$/.test(code)) {
-    throw new UpdateError("invalid_preview_code", "内测码格式不正确。");
-  }
-  const response = await fetcher(`${OFFICIAL_ORIGIN}/api/preview/access`, {
-    method: "POST", headers: { accept: "application/json", "content-type": "application/json" },
-    body: JSON.stringify({ code }), credentials: "include", redirect: "error", cache: "no-store",
-    signal: AbortSignal.timeout(METADATA_TIMEOUT_MS),
-  });
-  if (response.status === 429) throw new UpdateError("preview_rate_limited", "尝试次数过多，请稍后再试。");
-  if (response.status !== 204) throw new UpdateError("invalid_preview_code", "内测码没有通过验证。");
-  return true;
-}
-
 async function downloadArtifact(fetcher, artifact, directory, onProgress = () => {}) {
   await mkdir(directory, { recursive: true, mode: 0o700 });
   const destination = path.join(directory, artifact.filename);
   const partial = `${destination}.partial`;
   await rm(partial, { force: true });
-  const response = await fetcher(artifact.url, { credentials: "include", redirect: "error", cache: "no-store",
+  const response = await fetcher(artifact.url, { credentials: "omit", redirect: "error", cache: "no-store",
     signal: AbortSignal.timeout(DOWNLOAD_TIMEOUT_MS) });
   if (!response.ok || response.redirected || response.url !== artifact.url || !response.body) {
     throw new UpdateError("download_failed", "安装包下载失败或被重定向。");
@@ -228,6 +214,6 @@ function fileSha256(filename) {
 
 module.exports = {
   DOWNLOAD_TIMEOUT_MS, MAX_INSTALLER_BYTES, METADATA_TIMEOUT_MS, OFFICIAL_ORIGIN, PUBLIC_KEY_B64, RELEASE_PATH, SIGNATURE_PATH,
-  SIGNATURE_SCHEMA, UpdateError, authorizePreview, compareVersions, downloadArtifact,
+  SIGNATURE_SCHEMA, UpdateError, compareVersions, downloadArtifact,
   fetchRelease, fileSha256, parseRelease, signatureMessage, verifyReleaseSignature,
 };

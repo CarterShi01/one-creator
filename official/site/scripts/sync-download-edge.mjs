@@ -21,6 +21,7 @@ export function renderDownloadRoutes(release) {
   const locations = release.artifacts.filter((artifact) => artifact.available).map((artifact) => {
     const url = `/downloads/oc/${release.version}/${artifact.filename}`;
     return `location = ${url} {
+    auth_request off;
     alias /var/www/contextoctopus/current${url};
     types { }
     default_type ${artifact.contentType};
@@ -38,6 +39,7 @@ export function renderDownloadRoutes(release) {
       && (artifact.platform !== "macos" || artifact.filename.endsWith(".zip")))) {
       const url = updateMetadataPath(artifact);
       locations.push(`location = ${url} {
+    auth_request off;
     alias /var/www/contextoctopus/current${url};
     types { }
     default_type application/yaml;

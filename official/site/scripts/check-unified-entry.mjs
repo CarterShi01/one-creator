@@ -7,7 +7,7 @@ function assert(condition, message) {
   if (!condition) throw new Error(message);
 }
 
-const [index, account, privacy, sitemap, manifestSource, nginx, canonicalNginx, edgeBootstrap, serviceWorker, installer, rollback, deployer, appNginx, assetNames] = await Promise.all([
+const [index, account, privacy, sitemap, manifestSource, nginx, canonicalNginx, edgeBootstrap, serviceWorkerPolicy, installer, rollback, deployer, appNginx, assetNames] = await Promise.all([
   readFile(new URL("dist/index.html", root), "utf8"),
   readFile(new URL("dist/account.html", root), "utf8"),
   readFile(new URL("dist/privacy.html", root), "utf8"),
@@ -16,7 +16,7 @@ const [index, account, privacy, sitemap, manifestSource, nginx, canonicalNginx, 
   readFile(new URL("operations/contextoctopus.unified.nginx.conf", root), "utf8"),
   readFile(new URL("operations/contextoctopus.nginx.conf", root), "utf8"),
   readFile(new URL("operations/bootstrap-edge.sh", root), "utf8"),
-  readFile(new URL("../../frontend/web/public/sw.js", root), "utf8"),
+  readFile(new URL("../../frontend/web/src/pwa/policy.js", root), "utf8"),
   readFile(new URL("operations/install-unified-entry.sh", root), "utf8"),
   readFile(new URL("operations/rollback-unified-entry.sh", root), "utf8"),
   readFile(new URL("operations/deploy-static.sh", root), "utf8"),
@@ -29,8 +29,8 @@ assert(homeAsset, "website build has no hashed home entry");
 const homeScript = await readFile(new URL(`dist/assets/${homeAsset}`, root), "utf8");
 const manifest = JSON.parse(manifestSource);
 const edgeQueryKeys = nginx.match(/\(\^\|&\)\(([^)]+)\)=/)?.[1].split("|") ?? [];
-const serviceWorkerQueryKeys = [...(serviceWorker.match(
-  /const APP_ROOT_QUERY_KEYS = new Set\(\[([\s\S]*?)\]\);/,
+const serviceWorkerQueryKeys = [...(serviceWorkerPolicy.match(
+  /const ROOT_VIEWS = new Set\(\[([\s\S]*?)\]\);/,
 )?.[1].matchAll(/"([^"]+)"/g) ?? [])].map((match) => match[1]);
 const [stagingNginx, stagingPublisher, stagingInstaller, stagingWorkflow] = await Promise.all([
   readFile(new URL("operations/contextoctopus.staging.nginx.conf", root), "utf8"),
@@ -75,6 +75,8 @@ assert(account.includes('name="robots" content="noindex"'), "the signed-in home 
 assert(account.includes("<title>My OC · ContextOctopus</title>"), "account document lost its title");
 const catalog = JSON.parse(await readFile(new URL("dist/downloads/catalog.json", root), "utf8"));
 validateReleaseDescriptor(catalog);
+const edgeRelease = JSON.parse(await readFile(new URL("downloads/release.json", root), "utf8"));
+validateReleaseDescriptor(edgeRelease);
 const releaseState = releasePresentation(catalog);
 assert(index.includes(releaseState.badge.en) && index.includes(releaseState.badge.zh) && index.includes(releaseState.note.en)
   && index.includes(releaseState.note.zh), "homepage conceals the validated release state");
@@ -116,7 +118,7 @@ assert(nginx.includes("location = /install.sh {") && nginx.includes("auth_reques
   && nginx.includes("alias /var/www/contextoctopus/current/install.sh;")
   && nginx.includes("location = /server/catalog.json {")
   && nginx.includes("alias /var/www/contextoctopus/current/server/catalog.json;"),
-"private-preview Linux acquisition is not wired to the verified site publication");
+"credential-free Linux acquisition is not wired to the verified site publication");
 assert(nginx.includes("location = /autopilot/install.sh {")
   && nginx.includes("alias /var/www/contextoctopus-autopilot/current/install.sh;")
   && nginx.includes("location = /autopilot/release.json {")
@@ -124,11 +126,11 @@ assert(nginx.includes("location = /autopilot/install.sh {")
   && nginx.includes("location ^~ /autopilot/.incoming { return 404; }")
   && nginx.includes("location /autopilot/ { return 404; }")
   && !nginx.includes(".tar\\.gz"),
-"native OC Autopilot acquisition is not exact, preview-gated and fail-closed");
+"native OC Autopilot acquisition is not exact, credential-free and fail-closed");
 assert(nginx.includes("location = /v2 { return 404; }")
   && nginx.includes("location ^~ /v2/ { return 404; }"), "held product package namespace falls through to the website");
-for (const artifact of catalog.artifacts) {
-  const url = `/downloads/oc/${catalog.version}/${artifact.filename}`;
+for (const artifact of edgeRelease.artifacts) {
+  const url = `/downloads/oc/${edgeRelease.version}/${artifact.filename}`;
   if (artifact.available) {
     assert(nginx.includes(`location = ${url} {`) && nginx.includes(`alias /var/www/contextoctopus/current${url};`), "available native installer has no exact static public route");
     assert(nginx.includes(`filename="${artifact.filename}"`), "native download is not an attachment");

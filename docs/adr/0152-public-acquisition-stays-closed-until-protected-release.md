@@ -1,7 +1,7 @@
 ---
 id: "0152"
 title: "公开安装获取默认关闭，直到受保护发行通过安全门"
-status: accepted
+status: superseded
 date: 2026-11-09
 decision: "OC 的 Windows、macOS 与 Linux 安装获取默认不可用。候选包可以在受控机器上构建、签名、私下传输和 mock 全链路，但官网、Official Home、/install.sh、/server/catalog.json、/releases/ 与 OCI registry 不得向匿名公网提供产品包。只有在安全扫描、加固、源码保护/包加密、平台签名与发布来源核验全部完成，并由 owner 明确批准某一不可变候选后，才可单独开启该候选的公网获取。公开官网构建不携带 source map。"
 why: "当前候选安装包尚未完成安全扫描、加固和源码保护；把能运行的候选等同于可公开发行会泄露产品字节乃至源码。端到端工程验证不需要把候选变成匿名公网下载，二者必须拆开。"
@@ -12,8 +12,12 @@ project: "one-creator"
 depends_on: ["0150"]
 related_to: []
 supersedes: null
-superseded_by: null
+superseded_by: "0160"
 ---
+
+<!-- ADR-STATUS-BANNER:START (auto, gen-adr-index.py) -->
+> ⚠️ **历史决策,已被取代([0160](0160-preview-code-protects-only-the-website.md))——不代表现行设计。** **现状真相在 `docs/design/`,别把本文当 live 约束**(ADR-0023:ADR 是按需查的档案,不是推理上下文;当时对、今天未必)。
+<!-- ADR-STATUS-BANNER:END -->
 
 # 0152. 公开安装获取默认关闭，直到受保护发行通过安全门
 

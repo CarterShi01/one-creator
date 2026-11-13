@@ -133,7 +133,7 @@
 | [0149](0149-hermes-family-and-direct-dependencies-exit-oc-core.md) | Hermes 族及直接依赖闭包退出 OC Core | ✅ accepted | 2026-11-06 | founder, architect |  |
 | [0150](0150-one-native-runtime-two-placements-and-oc-owned-work.md) | 一个原生运行时、两种部署形态；Work Task 权威进入 OC Object DB | ✅ accepted | 2026-11-09 | founder, architect |  |
 | [0151](0151-notebook-exits-oc-core.md) | Notebook 整体退出 OC Core | ✅ accepted | 2026-11-09 | founder, architect | 取代 ['0135'] |
-| [0152](0152-public-acquisition-stays-closed-until-protected-release.md) | 公开安装获取默认关闭，直到受保护发行通过安全门 | ✅ accepted | 2026-11-09 | founder, architect |  |
+| [0152](0152-public-acquisition-stays-closed-until-protected-release.md) | 公开安装获取默认关闭，直到受保护发行通过安全门 | ↩️ superseded | 2026-11-09 | founder, architect | → 0160 |
 | [0153](0153-product-ships-as-one-native-library-with-pinned-plan-trust.md) | 发行物不携带 Python 源码：产品编译为每平台一个原生库，授权只信任内置公钥 | ✅ accepted | 2026-11-09 | founder, architect |  |
 | [0154](0154-agents-pull-work-under-a-lease-and-omnigent-exits.md) | Agent 经 MCP 领任务并持租约执行，唤醒复用 Message；Omnigent 退出 | ✅ accepted | 2026-11-10 | founder, architect | 取代 ['0119', '0126', '0129', '0147'] |
 | [0155](0155-oc-autopilot-on-agent-machines.md) | OC 自动驾驶：只为自动化 Agent 而装的本机执行器，以精简版 Omnigent 为引擎，经租约连中心 OC | ✅ accepted | 2026-11-10 | founder, architect |  |
@@ -141,3 +141,4 @@
 | [0157](0157-the-space-is-a-plain-folder.md) | 空间是一个普通文件夹：可浏览、可导出导入、有变更记录；框架只提供通用目录编码 | ✅ accepted | 2026-11-10 | founder, architect |  |
 | [0158](0158-actions-belong-to-the-module-that-owns-the-resource.md) | 动作属于拥有资源的模块：按钮复制一句话，Agent 经 MCP 打开流程；删除集中命令根与目录绑定 | ✅ accepted | 2026-11-12 | founder, architect |  |
 | [0159](0159-windows-client-updates-come-from-the-official-site.md) | Windows 客户端只从官网进行可验证的一键更新 | ✅ accepted | 2026-11-12 | founder, architect |  |
+| [0160](0160-preview-code-protects-only-the-website.md) | 内测码只保护官网页面，产品获取使用终态公开机器协议 | ✅ accepted | 2026-11-13 | founder, architect | 取代 ['0152'] |

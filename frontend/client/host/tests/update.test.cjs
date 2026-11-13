@@ -8,7 +8,7 @@ const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
 const {
-  SIGNATURE_SCHEMA, authorizePreview, compareVersions, downloadArtifact, parseRelease,
+  SIGNATURE_SCHEMA, compareVersions, downloadArtifact, parseRelease,
   signatureMessage, verifyReleaseSignature,
 } = require("../lib/update.cjs");
 const { DesktopUpdater, lastUpdateResult } = require("../lib/desktop-updater.cjs");
@@ -65,26 +65,21 @@ test("the desktop updater accepts the website's pinned signed feed", async () =>
   const raw = fs.readFileSync(path.join(__dirname, "..", "..", "..", "..", "official", "site", "downloads", "release.json"));
   const proof = fs.readFileSync(path.join(__dirname, "..", "..", "..", "..", "official", "site", "downloads", "release.json.sig"));
   const descriptor = JSON.parse(raw);
-  const fetcher = async (url) => new Response(url.endsWith(".sig") ? proof : raw, {
-    status: 200, headers: { "content-type": "application/json" },
-  });
+  const requests = [];
+  const fetcher = async (url, init) => {
+    requests.push({ url, init });
+    return new Response(url.endsWith(".sig") ? proof : raw, {
+      status: 200, headers: { "content-type": "application/json" },
+    });
+  };
   const updater = new DesktopUpdater({ fetcher, currentVersion: "0.0.0", userData: os.tmpdir(),
     platform: "win32", arch: "x64" });
   const state = await updater.check();
   assert.equal(state.phase, "available");
   assert.equal(state.availableVersion, descriptor.version);
-  assert.equal(state.needsPreviewCode, false);
   assert.equal(Object.hasOwn(state, "artifact"), false);
-});
-
-test("preview authorization sends the code only in one no-store HTTPS body", async () => {
-  let request;
-  const fetcher = async (url, init) => { request = { url, init }; return { status: 204 }; };
-  assert.equal(await authorizePreview(fetcher, "OC-PREVIEW-1234567890"), true);
-  assert.equal(request.url, "https://oc.enjoyapier.cloud/api/preview/access");
-  assert.equal(request.init.credentials, "include");
-  assert.deepEqual(JSON.parse(request.init.body), { code: "OC-PREVIEW-1234567890" });
-  await assert.rejects(authorizePreview(fetcher, "short"), /格式/);
+  assert.equal(requests.length, 2);
+  assert(requests.every(({ init }) => init.credentials === "omit"));
 });
 
 test("the updater downloads exact bytes and refuses a changed artifact", async (context) => {
@@ -103,10 +98,16 @@ test("the updater downloads exact bytes and refuses a changed artifact", async (
     sha256: createHash("sha256").update(bytes).digest("hex"),
     contentType: "application/vnd.microsoft.portable-executable", url };
   const progress = [];
-  const downloaded = await downloadArtifact(fetch, artifact, root, (value) => progress.push(value));
+  const fetches = [];
+  const anonymousFetch = (requestUrl, init) => {
+    fetches.push(init);
+    return fetch(requestUrl, init);
+  };
+  const downloaded = await downloadArtifact(anonymousFetch, artifact, root, (value) => progress.push(value));
   assert.equal(fs.readFileSync(downloaded).toString(), bytes.toString());
   assert.equal(progress.at(-1), 1);
-  await assert.rejects(downloadArtifact(fetch, { ...artifact, sha256: "0".repeat(64) }, root), /SHA-256/);
+  assert(fetches.every((init) => init.credentials === "omit"));
+  await assert.rejects(downloadArtifact(anonymousFetch, { ...artifact, sha256: "0".repeat(64) }, root), /SHA-256/);
 });
 
 test("a verified installed version becomes an immutable rollback transaction", async (context) => {
