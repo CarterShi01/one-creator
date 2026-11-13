@@ -53,8 +53,8 @@ export function createDesktopPlatformBridge(target: Window = window, host: Nativ
       if (!host?.openPath) return false;
       try { return (await host.openPath(path)).opened; } catch { return false; }
     },
-    openConnection: async () => {
-      if (host) navigateClient(CONNECTION_PATH, target);
+    openConnection: async (options) => {
+      if (host) navigateClient(options?.updates ? `${CONNECTION_PATH}?updates=1` : CONNECTION_PATH, target);
     },
     openWindow: async (href) => host?.windows ? (await host.windows.open(href)).opened : false,
     notify: async (input) => {

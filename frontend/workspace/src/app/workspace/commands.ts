@@ -55,8 +55,8 @@ export function initializeCommands(client: QueryClient, bridge: PlatformBridge):
     { id: "app.new-window", label: "在新窗口打开", group: "window", shortcut: "Mod+Shift+N", available: () => bridge.capabilities.windows && window.location.pathname === "/cockpit", run: () => bridge.openWindow(currentWorkspaceHref()) },
     { id: "app.diagnostics", label: "设置 · 诊断", group: "help", shortcut: "Mod+Shift+L", available: () => bridge.diagnostics !== null, run: openDiagnostics },
     { id: "app.desktop-settings", label: "桌面设置", group: "application", available: () => bridge.desktop !== null, run: openDesktopSettings },
-    { id: "app.check-updates", label: "检查更新", group: "help", available: () => bridge.capabilities.updates && bridge.desktop !== null,
-      run: () => { openDesktopSettings(); return bridge.desktop!.checkUpdate(); } },
+    { id: "app.check-updates", label: "检查更新…", group: "help", available: () => bridge.capabilities.updates,
+      run: () => bridge.openConnection({ updates: true }) },
     { id: "app.export-logs", label: "导出诊断日志", group: "help", available: () => bridge.diagnostics !== null, run: () => host("app.export-logs") },
     ...(["undo", "redo", "cut", "copy", "paste", "select-all"] as const).map((id, index) => ({
       id: `edit.${id}`, label: ["撤销", "重做", "剪切", "复制", "粘贴", "全选"][index]!, group: "edit" as const,

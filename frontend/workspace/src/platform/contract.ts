@@ -46,7 +46,7 @@ export interface PlatformBridge {
   /** Open official Account management (browser: the official origin's /account). */
   openAccount(): Promise<void>;
   /** Open the host's server-connection settings; a no-op where unsupported. */
-  openConnection(): Promise<void>;
+  openConnection(options?: { readonly updates?: boolean }): Promise<void>;
   openWindow(href: string): Promise<boolean>;
   copyText(text: string): Promise<void>;
   /** Show a local folder in the system file manager; false where unsupported or refused. */
