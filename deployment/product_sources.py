@@ -16,12 +16,38 @@ from pathlib import Path, PurePosixPath
 import re
 import shutil
 import tempfile
+import time
 
 MANIFEST = Path(__file__).with_name("product-source-manifest.json")
+_WINDOWS = os.name == "nt"
+_WINDOWS_TRANSIENT_RENAME_ERRORS = {5, 32}
 
 
 class ProductBoundaryError(ValueError):
     pass
+
+
+def _publish_directory(scratch: Path, destination: Path) -> None:
+    """Publish a complete payload despite brief Windows scanner locks.
+
+    Defender and other endpoint scanners can open a freshly written file in a
+    directory between the final write and MoveFileEx.  Windows reports that
+    sharing race as access denied (5) or sharing violation (32).  Retry only
+    those transient errors, only while the destination remains absent, and
+    retain the same fail-closed directory boundary for every other failure.
+    """
+    for attempt in range(12):
+        try:
+            os.rename(scratch, destination)
+            return
+        except PermissionError as error:
+            retryable = (_WINDOWS
+                         and getattr(error, "winerror", None) in _WINDOWS_TRANSIENT_RENAME_ERRORS
+                         and not destination.exists()
+                         and attempt < 11)
+            if not retryable:
+                raise
+            time.sleep(min(0.05 * (2 ** attempt), 1.0))
 
 
 def digest(data: bytes) -> str:
@@ -251,7 +277,7 @@ def stage(root: Path, payload: str, destination: Path, contexture_source: Path |
             target.parent.mkdir(parents=True, exist_ok=True)
             target.write_bytes(data)
         (scratch / f"product-files-{payload}.json").write_text(json.dumps(receipt, sort_keys=True) + "\n")
-        os.rename(scratch, destination)
+        _publish_directory(scratch, destination)
     finally:
         if scratch.exists():
             shutil.rmtree(scratch)
