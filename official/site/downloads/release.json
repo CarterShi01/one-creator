@@ -2,23 +2,23 @@
   "schemaVersion": 2,
   "product": "OC",
   "scope": "windows-first",
-  "version": "0.4.6",
+  "version": "0.4.8",
   "channel": "dev-preview",
   "label": "DEV PREVIEW",
   "releaseNotes": [
-    "Windows x64 is available to invited testers through the official website preview gate.",
-    "The protected runtime compiles 688 product modules into the native library and does not ship the OC product as Python source.",
-    "The Client checks this official website, verifies the signed release metadata, exact size and SHA-256, then offers an explicit upgrade and restart flow.",
-    "A real 0.4.5 to 0.4.6 canary upgrade and an injected-failure rollback both preserved the OC identity, device sessions and durable database rows.",
+    "Windows x64 is available to invited testers through the official website preview gate; the Client and updater use credential-free commercial acquisition endpoints.",
+    "The protected runtime compiles 693 product modules into the native library and does not ship the OC product as Python source.",
+    "The Client verifies signed release metadata, exact size and SHA-256, then offers an explicit upgrade, restart, health check and automatic rollback flow.",
+    "This build fixes packaged Windows startup identity and reconnects the Check for Updates menu to the signed transactional updater.",
     "This private-preview candidate is unsigned; Windows may show an unknown-publisher warning."
   ],
   "artifacts": [
     {
       "platform": "windows",
       "arch": "x64",
-      "filename": "OC-0.4.6-win-x64.exe",
-      "size": 159807970,
-      "sha256": "b9a9313651cc86800e822c71506b451a5a94f5aa276554ae2182fd76ced4a477",
+      "filename": "OC-0.4.8-win-x64.exe",
+      "size": 160220518,
+      "sha256": "cff718341518a67bb17951560715ff8efae96470cc5fb8fbf11404008b357ef0",
       "contentType": "application/vnd.microsoft.portable-executable",
       "signing": "unsigned",
       "available": true

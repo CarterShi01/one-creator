@@ -153,9 +153,10 @@ http {
   const denyHeaders = { "x-oc-preview-test": "deny", "x-preview-test": "deny" };
   const deniedUnified = await fetch(origins[0] + "/autopilot/release.json", { headers: denyHeaders });
   assert.equal(deniedUnified.status, 200);
-  assert.match(await deniedUnified.text(), /OC \/ private preview/);
+  assert.equal((await deniedUnified.json()).schema, "oc.autopilot-native-publication/2");
   const deniedFallback = await fetch(origins[1] + "/autopilot/release.json", { headers: denyHeaders });
-  assert.equal(deniedFallback.status, 401);
+  assert.equal(deniedFallback.status, 200);
+  assert.equal((await deniedFallback.json()).schema, "oc.autopilot-native-publication/2");
   for (const origin of origins) {
     assert.equal((await fetch(origin + "/autopilot")).status, 404);
     assert.equal((await fetch(origin + "/autopilot/oc-autopilot-0.1.0.tar.gz")).status, 404);
