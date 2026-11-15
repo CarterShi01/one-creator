@@ -17,8 +17,8 @@ test.beforeEach(async ({ page }) => {
 });
 
 for (const presentation of [
-  { name: "browser", path: "/cockpit", width: 1440 },
-  { name: "mobile browser", path: "/cockpit", width: 390 },
+  { name: "browser", path: "/cockpit?v=automation&automation_view=messages", width: 1440 },
+  { name: "mobile browser", path: "/cockpit?v=automation&automation_view=messages", width: 390 },
   { name: "Mobile Next", path: "/m", width: 390 },
 ]) {
   test(`${presentation.name} Messages retains browser Push enrollment`, async ({ page }) => {

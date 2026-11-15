@@ -19,12 +19,12 @@ test("mobile dispatch messages act on the Message itself and link only to the va
   assert.doesNotMatch(messages, /href=\{message\./);
 });
 
-test("desktop passes an opaque Message ref to the current chat without resolving a site", async () => {
-  const today = await source("src/surfaces/today/today-surface.tsx");
-  assert.match(today, /providerObservationHref\(selected\.message\.ref\)/);
-  assert.doesNotMatch(today, /startsWith\("session:\/\/"\)/);
-  assert.doesNotMatch(today, /去现场|去任务\/检查配置/);
-  assert.match(today, /去聊天/);
+test("desktop messages link only to where the matter is settled and never resolve a session", async () => {
+  const messages = await source("src/surfaces/automation/messages-surface.tsx");
+  assert.match(messages, /const target = messageTarget\(message\)/);
+  assert.doesNotMatch(messages, /startsWith\("session:\/\/"\)|session:\/\//);
+  assert.doesNotMatch(messages, /去现场|去任务\/检查配置|去聊天/);
+  assert.doesNotMatch(messages, /href=\{message\./);
 });
 
 test("mobile product displays external providers without sending private messages", async () => {
@@ -45,7 +45,7 @@ test("mobile work shows held Tasks and starts no Agent session", async () => {
 
 test("mobile Messages shares Web Push authority and requests a mobile return path", async () => {
   const messages = await source("src/mobile-next/MobileMessagesSurface.tsx");
-  const setup = await source("src/surfaces/today/notification-setup.tsx");
+  const setup = await source("src/surfaces/automation/notification-setup.tsx");
   assert.match(messages, /NotificationSetup targetPath="\/m"/);
   assert.match(setup, /notificationsApi\.subscribe/);
   assert.match(setup, /target_path: targetPath/);

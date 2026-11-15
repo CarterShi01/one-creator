@@ -26,6 +26,6 @@ export function ProviderSurface({ route, onNavigate }: {
           <small>观察时间：{provider.observed_at ?? "未知"}</small>
           {providers.data.connections.filter((connection) => connection.provider_ref === provider.ref).map((connection) => <p key={connection.ref}>{connection.name} · {connection.state} · {connection.freshness.state}</p>)}
         </article>)}</>}
-    {onNavigate ? <button type="button" onClick={() => onNavigate("/cockpit?v=agent&agent_view=connections")}>查看 Agent 接入</button> : <a href="/cockpit?v=agent&agent_view=connections">查看 Agent 接入</a>}
+    {onNavigate ? <button type="button" onClick={() => onNavigate("/cockpit?v=agent")}>查看 Agent 接入</button> : <a href="/cockpit?v=agent">查看 Agent 接入</a>}
   </section>;
 }

@@ -44,7 +44,7 @@ test("builds the complete authoritative handbook as linked static HTML", async (
   assert.match(index, /<h1>OC Handbook<\/h1>/);
   assert.doesNotMatch(index, /status: normative/);
   assert.doesNotMatch(index, /href="[^"]+\.md/);
-  assert.match(daily, /<h1>每天从消息开始<\/h1>/);
+  assert.match(daily, /<h1>自动化：中控、消息与执行<\/h1>/);
   assert.match(daily, /<h2 id="下一步" class="continuation-heading">下一步<\/h2>/);
   assert.match(daily, /href="07-plan-and-track-work\.html"/);
   assert.match(daily, /name="oc-build-revision" content="handbook-test-r1"/);

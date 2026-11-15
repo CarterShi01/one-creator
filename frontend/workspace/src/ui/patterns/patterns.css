@@ -224,3 +224,8 @@
 .oc-history__item { border-radius: var(--oc-radius-medium); border-left-width: 1px; }
 .oc-history__item[aria-current="true"] { border-color: var(--oc-color-trace); }
 .oc-history__actions button, .oc-history__actions a { min-height: 28px; font-size: .75rem; }
+
+/* One mark for "something here needs you": a count, or a plain dot for an unseen change. */
+.oc-attention-mark { display: inline-flex; flex: none; align-items: center; justify-content: center; margin-left: 6px; border-radius: 999px; font: 650 .6875rem/1 var(--oc-font-data); }
+.oc-attention-mark[data-kind="count"] { min-width: 18px; height: 18px; padding: 0 5px; color: #fff; background: var(--oc-color-critical); }
+.oc-attention-mark[data-kind="dot"] { width: 7px; height: 7px; background: var(--oc-color-trace); }

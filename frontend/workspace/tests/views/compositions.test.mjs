@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { overviewPage, spaceIndexPage, spaceResourcePage } from "../../src/query/views/space.ts";
+import { spaceIndexPage, spaceResourcePage } from "../../src/query/views/space.ts";
 import { actionCatalog, handInstallCommand, issueHand, retryRecord } from "../../src/query/views/routes.ts";
 import { readProjectIntentNode, taskBoardColumnPage } from "../../src/query/views/work.ts";
 
@@ -40,17 +40,6 @@ test("space index filters by tag, orders by slug and pages by slug cursor", asyn
   assert.deepEqual(second.projects.map((row) => row.slug), ["gamma"]);
   assert.equal(second.next_cursor, null);
   await assert.rejects(spaceIndexPage(reader, founder, { kind: "roles" }), (error) => error.status === 400);
-});
-
-test("a new owner without a Focus document sees an empty direction, not a source outage", async () => {
-  const missing = Object.assign(new Error("not found"), { status: 404 });
-  const page = await overviewPage(fakeReader({ "/v1/project-resources/read": missing }), founder);
-  assert.equal(page.focus.mainline, "");
-  assert.deepEqual(page.focus.weekly, []);
-  assert.deepEqual(page.focus.notdoing, []);
-  assert.equal(page.sources.focus.ok, true);
-  assert.equal(page.sources.focus.state, "empty");
-  assert.equal("detail" in page.sources.focus, false);
 });
 
 test("project resource page tolerates a missing intent graph and counts board totals", async () => {

@@ -6,7 +6,7 @@ generated_from:
   - ../../workspace/src/query/views/cron.ts
   - ../../workspace/src/query/views/runtime.ts
   - ../../workspace/src/query/views/space.ts
-updated_at: "2026-11-10"
+updated_at: "2026-11-15"
 default_authority: "Browser or client -> OC App /v1 human API -> owner Module (the Panel BFF is retired)"
 
 actions:
@@ -19,21 +19,21 @@ actions:
   - { id: account.set-role, surface: system.connections, kind: write, method: POST, endpoint: "/v1/account/accounts/role", authority: tenant-authorization, risk: critical, migration: migrate }
 
 
-  - { id: message.read, surface: today.attention, kind: write, method: POST, endpoint: "/v1/messages/{messageId}/read", authority: message, risk: low, migration: migrate }
-  - { id: message.snooze, surface: today.attention, kind: write, method: POST, endpoint: "/v1/messages/{messageId}/snooze", authority: message, risk: low, migration: migrate }
-  - { id: message.acknowledge, surface: today.attention, kind: write, method: POST, endpoint: "/v1/messages/{messageId}/acknowledge", authority: message, risk: medium, migration: migrate }
+  - { id: message.read, surface: automation.messages, kind: write, method: POST, endpoint: "/v1/messages/{messageId}/read", authority: message, risk: low, migration: migrate }
+  - { id: message.snooze, surface: automation.messages, kind: write, method: POST, endpoint: "/v1/messages/{messageId}/snooze", authority: message, risk: low, migration: migrate }
+  - { id: message.acknowledge, surface: automation.messages, kind: write, method: POST, endpoint: "/v1/messages/{messageId}/acknowledge", authority: message, risk: medium, migration: migrate }
+  - { id: automation.work-confirm, surface: automation.messages, kind: write, method: POST, endpoint: "/v1/automation/work/confirm", authority: automation, risk: high, migration: migrate, note: "Lets work that began with outside content go ahead, or archives it. Only a signed-in person." }
+  - { id: automation.seat, surface: automation.router, kind: write, method: POST, endpoint: "/v1/automation/seat", authority: automation, risk: high, migration: migrate, note: "Names one Agent connection the router; that connection is then limited to the automation Role." }
+  - { id: automation.seat-state, surface: automation.router, kind: write, method: POST, endpoint: "/v1/automation/seat/state", authority: automation, risk: medium, migration: migrate }
+  - { id: automation.seat-remove, surface: automation.router, kind: write, method: POST, endpoint: "/v1/automation/seat/remove", authority: automation, risk: medium, migration: migrate }
+  - { id: automation.definition-save, surface: automation.router, kind: write, method: POST, endpoint: "/v1/automation/definition", authority: automation, risk: medium, migration: migrate, note: "Saves a new immutable version at the caller's base version." }
+  - { id: automation.definition-restore, surface: automation.router, kind: write, method: POST, endpoint: "/v1/automation/definition/restore", authority: automation, risk: medium, migration: migrate }
 
   - { id: reconciliation.request, surface: agent.knowledge, kind: write, method: POST, endpoint: "/v1/reconciliation/request", authority: reconciliation-module, risk: medium, migration: migrate, note: "Creates an exact review plan; does not advance Coverage." }
   - { id: reconciliation.decision, surface: agent.knowledge, kind: write, method: POST, endpoint: "/v1/reconciliation/decision", authority: reconciliation-module, risk: high, migration: migrate, note: "Exact plan digest required; Coverage commits only after terminal decision." }
   - { id: reconciliation.resume, surface: agent.knowledge, kind: write, method: POST, endpoint: "/v1/reconciliation/resume", authority: reconciliation-module, risk: high, migration: migrate }
   - { id: sync-binding.state, surface: agent.knowledge, kind: write, method: POST, endpoint: "/v1/reconciliation/binding/state", authority: reconciliation-module, risk: high, migration: migrate }
 
-  - { id: cron.create, surface: agent.automation.schedules, kind: write, method: POST, endpoint: "/v1/schedule/create", authority: automation-owner, risk: medium, migration: migrate }
-  - { id: cron.update, surface: agent.automation.schedules, kind: write, method: POST, endpoint: "/v1/schedule/update", authority: automation-owner, risk: medium, migration: migrate }
-  - { id: cron.run, surface: agent.automation.schedules, kind: write, method: POST, endpoint: "/v1/schedule/run", authority: automation-owner, risk: high, migration: migrate }
-  - { id: cron.enable, surface: agent.automation.schedules, kind: write, method: POST, endpoint: "/v1/schedule/resume", authority: automation-owner, risk: medium, migration: migrate }
-  - { id: cron.disable, surface: agent.automation.schedules, kind: write, method: POST, endpoint: "/v1/schedule/pause", authority: automation-owner, risk: medium, migration: migrate }
-  - { id: cron.delete, surface: agent.automation.schedules, kind: write, method: POST, endpoint: "/v1/schedule/delete", authority: automation-owner, risk: high, migration: migrate }
 
   - { id: project.documents.policy-update, surface: projects.content, kind: write, method: POST, endpoint: "/v1/project-documents/policy", authority: project-module, risk: high, migration: migrate }
   - { id: project.resources.write, surface: projects.content, kind: write, method: POST, endpoint: "/v1/project-resources/write", authority: project-module, risk: high, migration: migrate }
@@ -41,9 +41,9 @@ actions:
   - { id: project.knowledge-decision, surface: projects.content, kind: write, method: POST, endpoint: "/v1/project-knowledge/decision", authority: project-module, risk: high, migration: migrate }
   - { id: task.mutate, surface: work.board, kind: write, method: POST, endpoint: "/v1/work/tasks | /v1/work/tasks/move | /v1/work/tasks/archive | /v1/work/comments | /v1/work/dependencies/{add,remove}", authority: project-task-module, risk: high, migration: migrate }
 
-  - { id: dispatch.pause, surface: work.dispatch, kind: write, method: POST, endpoint: "/v1/work/dispatch/pause", authority: work-dispatch, risk: high, migration: migrate, note: "Without a project it is owner-only; OC answers 403 otherwise." }
-  - { id: autopilot.registration, surface: agent.autopilot, kind: write, method: POST, endpoint: "/v1/account/autopilot/registrations", authority: account, risk: medium, migration: migrate, note: "A one-time OC Autopilot install code for Add machine (ADR 0155); spent once by the install command." }
-  - { id: autopilot.machine-remove, surface: agent.autopilot, kind: write, method: POST, endpoint: "/v1/work/machines/remove", authority: work-dispatch, risk: medium, migration: migrate, note: "Forgets the machine in Work; the page then revokes the credential it used." }
+  - { id: dispatch.pause, surface: automation.running, kind: write, method: POST, endpoint: "/v1/work/dispatch/pause", authority: work-dispatch, risk: high, migration: migrate, note: "Without a project it is owner-only; OC answers 403 otherwise." }
+  - { id: autopilot.registration, surface: automation.running, kind: write, method: POST, endpoint: "/v1/account/autopilot/registrations", authority: account, risk: medium, migration: migrate, note: "A one-time OC Autopilot install code for Add machine (ADR 0155); spent once by the install command." }
+  - { id: autopilot.machine-remove, surface: automation.running, kind: write, method: POST, endpoint: "/v1/work/machines/remove", authority: work-dispatch, risk: medium, migration: migrate, note: "Forgets the machine in Work; the page then revokes the credential it used." }
   - { id: agent.ping, surface: agent.connections, kind: write, method: POST, endpoint: "/v1/work/agents/ping", authority: work-dispatch, risk: low, migration: migrate, note: "Starts a reachability probe; the Agent answers on its next call." }
   - { id: lease.control, surface: work.dag, kind: write, method: POST, endpoint: "/v1/work/lease/control", authority: work-dispatch, risk: high, migration: migrate, note: "stop ends the lease and blocks the Task; carries expected_control_revision." }
   - { id: lease.answer, surface: work.dag, kind: write, method: POST, endpoint: "/v1/work/lease/answer", authority: work-dispatch, risk: medium, migration: migrate }

@@ -41,9 +41,8 @@ test("a real Message action retains its operation through a later click, refetch
       },
     });
   });
-  await page.goto("/cockpit?msg=msg_0123456789abcdef01234567");
+  await page.goto("/cockpit?v=automation&automation_view=messages&msg=msg_0123456789abcdef01234567");
   await page.getByRole("button", { name: "标记已读", exact: true }).click();
-  await page.getByLabel("显示已处理").check();
   await expect(page.getByRole("button", { name: "标记已读", exact: true })).toHaveCount(0);
   const trace = () => page.evaluate(() => (window as Window & {
     operationTrace: { operationId: string | null; type: string; content: Record<string, string | number> }[];
@@ -53,7 +52,7 @@ test("a real Message action retains its operation through a later click, refetch
     const action = records.findLast((entry) => entry.type === "action" && entry.content.name === "标记已读");
     const requests = records.filter((entry) => entry.type === "request" && entry.operationId === action?.operationId);
     return requests.some((entry) => entry.content.method === "POST" && entry.content.status === 200)
-      && requests.some((entry) => entry.content.method === "GET" && String(entry.content.path).startsWith("/v1/messages"));
+      && requests.some((entry) => entry.content.method === "GET" && String(entry.content.path).startsWith("/v1/automation/message"));
   }).toBe(true);
   await page.route("**/v1/messages/*/snooze", (route) => route.fulfill({
     status: 409, json: { error: "revision_conflict", detail: "private-server-detail" },

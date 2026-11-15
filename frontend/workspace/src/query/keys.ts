@@ -32,10 +32,6 @@ export const queryKeys = {
     lease: (taskId: string) => ["work", "task", taskId, "lease"] as const,
     context: (taskId: string) => ["work", "task", taskId, "context"] as const,
   },
-  today: {
-    all: ["today"] as const,
-    overview: () => ["today", "overview"] as const,
-  },
   message: {
     all: ["message"] as const,
     list: (state: string) => ["message", "list", state] as const,
@@ -43,7 +39,6 @@ export const queryKeys = {
   },
   information: {
     all: ["information"] as const,
-    overview: () => ["information", "overview"] as const,
     connections: () => ["information", "connections"] as const,
   },
   system: {
@@ -54,6 +49,15 @@ export const queryKeys = {
     hands: () => ["system", "hands"] as const,
     myAccess: () => ["system", "my-access"] as const,
     members: () => ["system", "members"] as const,
+  },
+  hub: {
+    all: ["hub"] as const,
+    attention: () => ["hub", "attention"] as const,
+    overview: () => ["hub", "overview"] as const,
+    messages: (filter: string, type: string) => ["hub", "messages", filter, type] as const,
+    message: (ref: string) => ["hub", "message", ref] as const,
+    definitions: () => ["hub", "definitions"] as const,
+    taskOrigin: (taskRef: string) => ["hub", "task-origin", taskRef] as const,
   },
   automation: {
     all: ["automation"] as const,

@@ -30,7 +30,7 @@ export function MobileTaskDetail({ id }: { readonly id: string }) {
     onSuccess: async (_value, action) => {
       setReceipt(action.kind === "answer" ? "回答已保存，等待 Agent 继续。" : action.kind === "complete" ? "已收到任务状态回执。" : "控制指令已保存，执行情况以最新进展为准。");
       setAnswer(""); setNote(""); setSteering(false); setConfirmStop(false);
-      await invalidateAfterReceipt([["work"], ["mobile-next"], ["message"], ["today"]]);
+      await invalidateAfterReceipt([["work"], ["mobile-next"], ["message"], ["hub"]]);
     },
   });
   const control = (action: LeaseControlAction) => {

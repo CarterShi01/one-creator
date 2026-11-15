@@ -1,10 +1,11 @@
 import type { ReactNode } from "react";
 
-export type NavigationIconName = "today" | "agent" | "projects" | "team" | "work" | "system" | "files" | "menu" | "account" | "logout" | "online" | "help" | "connection" | "more";
+export type NavigationIconName = "automation" | "bell" | "agent" | "projects" | "team" | "work" | "system" | "files" | "menu" | "account" | "logout" | "online" | "help" | "connection" | "more";
 
 /** One line weight for every glyph in the shell: 20px grid, 1.5 stroke, round joins. */
 const glyphs: Readonly<Record<NavigationIconName, ReactNode>> = {
-  today: <><path d="M3.2 11.4 5.3 4.8h9.4l2.1 6.6v3.3a1.5 1.5 0 0 1-1.5 1.5H4.7a1.5 1.5 0 0 1-1.5-1.5Z" /><path d="M3.2 11.4h3.9l.9 2h4l.9-2h3.9" /></>,
+  automation: <><path d="M4.4 8.2a5.9 5.9 0 0 1 10.3-2.1l1.5 1.7M15.6 11.8a5.9 5.9 0 0 1-10.3 2.1l-1.5-1.7" /><path d="M16.3 4.4v3.5h-3.5M3.7 15.6v-3.5h3.5" /><circle cx="10" cy="10" r="1.3" /></>,
+  bell: <><path d="M5.2 13.6V9.3a4.8 4.8 0 0 1 9.6 0v4.3l1.4 1.5H3.8Z" /><path d="M8.4 17a1.8 1.8 0 0 0 3.2 0" /></>,
   agent: <><rect x="4" y="7.4" width="12" height="8.6" rx="2.2" /><path d="M10 7.4V4.6M7.9 11.2v1.4M12.1 11.2v1.4M2.2 11v2.2M17.8 11v2.2" /><circle cx="10" cy="3.7" r=".9" /></>,
   projects: <path d="M3 6.4A1.4 1.4 0 0 1 4.4 5h3.2l1.7 1.9h6.3A1.4 1.4 0 0 1 17 8.3v6.3a1.4 1.4 0 0 1-1.4 1.4H4.4A1.4 1.4 0 0 1 3 14.6Z" />,
   team: <><circle cx="7.6" cy="7.4" r="2.5" /><path d="M3.2 16.2c.4-2.7 2.1-4.2 4.4-4.2s4 1.5 4.4 4.2" /><path d="M13 5.3a2.3 2.3 0 0 1 0 4.4M14.4 12.2c1.4.5 2.2 1.8 2.5 3.7" /></>,

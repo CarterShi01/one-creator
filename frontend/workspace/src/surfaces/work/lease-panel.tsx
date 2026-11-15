@@ -71,7 +71,7 @@ export function LeasePanel({ task }: { readonly task: ProjectTask }) {
     refetchIntervalInBackground: false,
   });
   const refresh = () => invalidateAfterReceipt([queryKeys.work.lease(task.id), queryKeys.work.task(task.id),
-    queryKeys.work.board(), queryKeys.agent.all, queryKeys.today.overview()]);
+    queryKeys.work.board(), queryKeys.agent.all, queryKeys.hub.all]);
   const control = useMutation({
     mutationFn: ({ action, note }: { readonly action: LeaseControlAction; readonly note?: string }) =>
       workApi.controlLease(task.id, action, note ?? "", query.data?.lease?.control.revision),

@@ -5,6 +5,19 @@ export interface PageTabItem {
   readonly id: string;
   readonly label: string;
   readonly href: string;
+  /** A number of things waiting for the person here, or "dot" for an unseen change. */
+  readonly badge?: number | "dot" | undefined;
+}
+
+/**
+ * One mark for "something here needs you": a count when things wait for the
+ * person, a plain dot when an Agent changed something they have not looked at.
+ * A healthy state renders nothing.
+ */
+export function AttentionMark({ waiting = 0, unseen = 0 }: { readonly waiting?: number | undefined; readonly unseen?: number | undefined }) {
+  if (waiting > 0) return <span className="oc-attention-mark" data-kind="count" aria-label={`${waiting} 件事等你处理`}>{waiting > 99 ? "99+" : waiting}</span>;
+  if (unseen > 0) return <span className="oc-attention-mark" data-kind="dot" role="img" aria-label="有你还没看过的改动" />;
+  return null;
 }
 
 export function PageTabs({ items, current, label, onNavigate, level = "section" }: {
@@ -20,7 +33,7 @@ export function PageTabs({ items, current, label, onNavigate, level = "section" 
     onNavigate(href);
   };
   return <nav className="oc-page-tabs" data-navigation-level={level} aria-label={label}><ul>{items.map((item) => <li key={item.id}>
-    <a href={item.href} aria-current={item.id === current ? "page" : undefined} onClick={(event) => follow(event, item.href)}>{item.label}</a>
+    <a href={item.href} aria-current={item.id === current ? "page" : undefined} onClick={(event) => follow(event, item.href)}>{item.label}{item.badge === "dot" ? <AttentionMark unseen={1} /> : <AttentionMark waiting={item.badge} />}</a>
   </li>)}</ul></nav>;
 }
 

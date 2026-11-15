@@ -21,13 +21,9 @@ export interface SurfaceDefinition {
 }
 
 const surfaces = [
-  ["today.attention", "F1-attention-worklist", ["v", "today_view", "act", "f", "mode", "msg"]],
-  ["agent.runtime", "F5-dense-operations", ["v", "agent_view"]],
   ["agent.connections", "F5-dense-operations", ["v", "agent_view", "agent"]],
   ["agent.providers", "F5-dense-operations", ["v", "agent_view", "provider_target"]],
   ["agent.knowledge", "F5-dense-operations", ["v", "agent_view", "agent", "run", "binding"]],
-  ["agent.autopilot", "F5-dense-operations", ["v", "agent_view"]],
-  ["agent.automation.schedules", "F3-index-reader", ["v", "agent_view", "job"]],
   ["projects.index", "F3-list-object", ["v", "tag", "dim", "group", "q", "obj"]],
   ["projects.overview", "F2-object-workspace", ["v", "obj", "ptab"]],
   ["projects.intent-extension", "F4-hierarchy-browser", ["v", "obj", "extension", "intent"]],
@@ -39,8 +35,11 @@ const surfaces = [
   ["team.object", "F2-object-workspace", ["v", "obj"]],
   ["work.board", "F6-board-task-object", ["v", "work_view", "project", "q", "task"]],
   ["work.dag", "F7-graph-object-detail", ["v", "work_view", "project", "q", "task", "sel"]],
-  ["work.dispatch", "F5-dense-operations", ["v", "work_view", "project"]],
   ["work.automation", "F2-object-workspace", ["v", "work_view", "project"]],
+  ["automation.router", "F10-settings-admission", ["v", "automation_view"]],
+  ["automation.messages", "F1-attention-worklist", ["v", "automation_view", "f", "tag", "msg"]],
+  ["automation.running", "F5-dense-operations", ["v", "automation_view", "project"]],
+  ["automation.schedules", "F3-index-reader", ["v", "automation_view", "job"]],
   ["system.connections", "F10-settings-admission", ["v", "system", "connection_view"]],
   ["system.integrations", "F4-hierarchy-browser", ["v", "system", "capability"]],
   ["system.health", "F5-dense-operations", ["v", "system", "health_view", "source"]],
@@ -50,12 +49,12 @@ const surfaces = [
 ] as const;
 
 /**
- * Surfaces offered by the installed phone app (messages, Agent, Work and a
- * read-only Files view). Every surface is offered on desktop and web; the
- * product narrows these lists later without touching routing.
+ * Surfaces offered by the installed phone app (messages, running work, Agent,
+ * Work and a read-only Files view). Every surface is offered on desktop and
+ * web; the product narrows these lists later without touching routing.
  */
 const MOBILE_SURFACES: ReadonlySet<string> = new Set([
-  "today.attention", "agent.runtime", "agent.providers", "work.board", "work.dag", "work.dispatch", "system.files",
+  "automation.messages", "automation.running", "agent.providers", "work.board", "work.dag", "system.files",
 ]);
 
 const supportBySurface: Readonly<Record<string, SupportState>> = Object.fromEntries(
@@ -92,14 +91,16 @@ export interface SurfaceResolution {
 
 function surfaceId(route: RouteSnapshot): string {
   const p = route.params;
-  if (!p.v) return "today.attention";
+  if (p.v === "automation") {
+    if (p.automation_view === "messages") return "automation.messages";
+    if (p.automation_view === "running") return "automation.running";
+    if (p.automation_view === "schedules") return "automation.schedules";
+    return "automation.router";
+  }
   if (p.v === "agent") {
-    if (p.agent_view === "connections") return "agent.connections";
     if (p.agent_view === "providers") return "agent.providers";
     if (p.agent_view === "knowledge") return "agent.knowledge";
-    if (p.agent_view === "autopilot") return "agent.autopilot";
-    if (p.agent_view === "automation") return "agent.automation.schedules";
-    return "agent.runtime";
+    return "agent.connections";
   }
   if (p.v === "onboarding") {
     if (p.system === "health") return "system.health";
@@ -109,7 +110,7 @@ function surfaceId(route: RouteSnapshot): string {
     if (p.system === "architecture") return "system.architecture";
     return "system.connections";
   }
-  if (p.v === "projects") {
+  if (!p.v || p.v === "projects") {
     if (!p.obj?.startsWith("project:")) return "projects.index";
     if (p.extension === "intent") return "projects.intent-extension";
     if (p.ptab === "content") return "projects.content";
@@ -124,11 +125,10 @@ function surfaceId(route: RouteSnapshot): string {
   }
   if (p.v === "work") {
     if (p.work_view === "dag") return "work.dag";
-    if (p.work_view === "dispatch") return "work.dispatch";
     if (p.work_view === "automation") return "work.automation";
     return "work.board";
   }
-  return "today.attention";
+  return "projects.index";
 }
 
 const slotsByFloorplan: Record<FloorplanId, readonly string[]> = {
@@ -149,9 +149,9 @@ export function resolveSurface(input: string | URL): SurfaceResolution {
   const id = surfaceId(route);
   const definition = SURFACE_MANIFEST.find((surface) => surface.id === id);
   if (!definition) throw new Error(`Surface manifest is missing ${id}`);
-  const context = (["v", "agent_view", "obj", "ptab", "team_area", "team_node", "team_view", "work_view", "system", "knowledge"] as const)
+  const context = (["v", "agent_view", "automation_view", "obj", "ptab", "team_area", "team_node", "team_view", "work_view", "system", "knowledge"] as const)
     .flatMap((key) => route.params[key] ? [{ key, value: route.params[key] }] : []);
-  const detailKey = (["session", "agent", "run", "binding", "project", "job", "task", "intent", "doc", "promotion", "desk_path", "role_ref", "runtime_resource", "capability", "team_item", "obj"] as const)
+  const detailKey = (["session", "agent", "run", "binding", "project", "job", "msg", "task", "intent", "doc", "promotion", "desk_path", "role_ref", "runtime_resource", "capability", "team_item", "obj"] as const)
     .find((key) => route.params[key]);
   const detail = detailKey ? { kind: detailKey, value: route.params[detailKey]! } : undefined;
   const support = definition.support;

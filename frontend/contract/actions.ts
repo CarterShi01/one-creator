@@ -7,7 +7,7 @@
  * procedure out. The procedure text never reaches a client.
  */
 
-export type ActionModule = "agent" | "project" | "team" | "work" | "message";
+export type ActionModule = "agent" | "project" | "team" | "work" | "automation";
 
 export interface OcAction {
   /** MCP node the Agent opens, e.g. `project/organize`. */

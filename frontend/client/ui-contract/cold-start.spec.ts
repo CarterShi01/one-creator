@@ -4,7 +4,7 @@ import {
 } from "../../web/ui-contract/fixtures";
 
 for (const scenario of [
-  { name: "消息", href: "/cockpit", surface: "today.attention", content: "决定是否调整动态规划训练配比" },
+  { name: "消息", href: "/cockpit?v=automation&automation_view=messages", surface: "automation.messages", content: "决定是否调整动态规划训练配比" },
   { name: "项目", href: "/cockpit?v=projects&obj=project%3Aalgorithm_practice", surface: "projects.overview", content: "建立可复盘的算法训练闭环。" },
   { name: "工作", href: "/cockpit?v=work&project=algorithm_practice", surface: "work.board", content: "DP 状态定义复盘" },
 ]) {

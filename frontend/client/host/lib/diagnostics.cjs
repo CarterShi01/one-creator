@@ -80,7 +80,7 @@ function safeContent(type, value) {
   if (["signed_out", "waiting", "signed_in", "unavailable"].includes(value.phase)) out.phase = value.phase;
   if (["connected", "disconnected", "unconfigured", "error", "idle", "connecting", "live", "degraded"].includes(value.state)) out.state = value.state;
   if (value.event === "native-update" && ["unsupported", "checking", "available", "current", "downloading", "downloaded"].includes(value.state)) out.state = value.state;
-  if (["message", "work", "project", "space", "team", "account", "information", "resident", "system"].includes(value.resource)) out.resource = value.resource;
+  if (["message", "work", "project", "space", "team", "account", "information", "resident", "automation", "system"].includes(value.resource)) out.resource = value.resource;
   if (["Error", "TypeError", "RangeError", "SyntaxError", "ReferenceError", "URIError", "AggregateError",
     "AbortError", "NetworkError", "SecurityError", "CockpitApiError"].includes(value.error)) out.error = value.error;
   if (type === "lifecycle") {

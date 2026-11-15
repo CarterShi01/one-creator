@@ -148,9 +148,11 @@ test("every frozen route fixture canonicalizes and resolves without UI", async (
 });
 
 test("Surface manifest is complete, unique, portable and matches the control plane", async () => {
-  expect(SURFACE_MANIFEST).toHaveLength(26);
+  expect(SURFACE_MANIFEST).toHaveLength(25);
   expect(validateSurfaceManifest(SURFACE_MANIFEST)).toEqual([]);
-  expect(resolveSurface("/?v=agent&agent_view=execution").surfaceId).toBe("agent.runtime");
+  expect(resolveSurface("/?v=agent&agent_view=execution").surfaceId).toBe("automation.running");
+  expect(resolveSurface("/").surfaceId).toBe("projects.index");
+  expect(canonicalizeRoute("/").href).toBe("/");
   const manifestPath = fileURLToPath(new URL("../surfaces.yaml", import.meta.url));
   const source = parseYaml(await readFile(manifestPath, "utf8")) as {
     surfaces: Array<{ id: string; floorplan: string; route_params: string[]; platforms: string[]; migration: string; status: string }>;
@@ -164,13 +166,13 @@ test("Surface manifest is complete, unique, portable and matches the control pla
 
 test("every product surface resolves to one same-origin handbook journey", () => {
   const expected = new Map<string, string>([
-    ["today.attention", "06-daily-loop.html"],
-    ["agent.runtime", "09-automatic-work.html"],
+    ["automation.router", "06-daily-loop.html"],
+    ["automation.messages", "06-daily-loop.html"],
+    ["automation.running", "09-automatic-work.html"],
+    ["automation.schedules", "10-agent-and-automation.html"],
     ["agent.connections", "02-connect-machine.html"],
     ["agent.providers", "10-agent-and-automation.html"],
     ["agent.knowledge", "11-information-and-knowledge.html"],
-    ["agent.autopilot", "02-connect-machine.html"],
-    ["agent.automation.schedules", "10-agent-and-automation.html"],
     ["projects.index", "04-project.html"],
     ["projects.overview", "04-project.html"],
     ["projects.intent-extension", "03-direction.html"],
@@ -182,7 +184,6 @@ test("every product surface resolves to one same-origin handbook journey", () =>
     ["team.object", "12-team.html"],
     ["work.board", "07-plan-and-track-work.html"],
     ["work.dag", "07-plan-and-track-work.html"],
-    ["work.dispatch", "09-automatic-work.html"],
     ["work.automation", "09-automatic-work.html"],
     ["system.connections", "14-owner-administration.html"],
     ["system.integrations", "10-agent-and-automation.html"],
@@ -198,22 +199,23 @@ test("every product surface resolves to one same-origin handbook journey", () =>
     expect(link.href, surface.id).toBe(`/handbook/${expected.get(surface.id)}`);
     expect(link.href, surface.id).not.toMatch(/github\.com|\.md$/);
   }
-  expect(handbookLink("agent.automation.schedules", canonicalizeRoute("/?v=agent&agent_view=automation").snapshot).href).toBe("/handbook/10-agent-and-automation.html");
+  expect(handbookLink("automation.schedules", canonicalizeRoute("/?v=agent&agent_view=automation").snapshot).href).toBe("/handbook/10-agent-and-automation.html");
   expect(handbookLink("system.connections", canonicalizeRoute("/?v=onboarding&connection_view=members").snapshot).href).toBe("/handbook/14-owner-administration.html");
 });
 
 test("route patches apply the registered history policy", () => {
   expect(canonicalizeRoute("/?today_view=connections").href).toBe("/?v=onboarding&system=integrations");
   expect(resolveSurface("/?v=assistant&assistant=capabilities").surfaceId).toBe("system.integrations");
-  expect(canonicalizeRoute("/?v=onboarding&connection_view=machines").href).toBe("/?v=agent&agent_view=connections");
-  expect(canonicalizeRoute("/?v=onboarding&connection_view=add").href).toBe("/?v=agent&agent_view=connections");
+  expect(canonicalizeRoute("/?v=onboarding&connection_view=machines").href).toBe("/?v=agent");
+  expect(canonicalizeRoute("/?v=onboarding&connection_view=add").href).toBe("/?v=agent");
   expect(canonicalizeRoute("/?v=onboarding&connection_view=programs").href).toBe("/?v=onboarding&connection_view=programs");
   expect(canonicalizeRoute("/?v=onboarding&connection_view=members").href).toBe("/?v=onboarding&connection_view=members");
   expect(canonicalizeRoute("/?v=onboarding&connection_view=invalid").href).toBe("/?v=onboarding&connection_view=programs");
   expect(canonicalizeRoute("/?v=onboarding&connection_view=connected").href).toBe("/?v=onboarding&connection_view=programs");
   expect(canonicalizeRoute("/?v=onboarding&system=health&connection_view=machines").href).toBe("/?v=onboarding&system=health");
   expect(canonicalizeRoute("/?v=onboarding&system=health&health_view=connections").href).toBe("/?v=onboarding&system=health");
-  expect(patchRoute("/?v=agent", { agent_view: "connections" })).toEqual({ href: "/?v=agent&agent_view=connections", history: "replace" });
+  expect(patchRoute("/?v=agent", { agent_view: "providers" })).toEqual({ href: "/?v=agent&agent_view=providers", history: "replace" });
+  expect(patchRoute("/?v=automation", { automation_view: "messages" })).toEqual({ href: "/?v=automation&automation_view=messages", history: "replace" });
   expect(patchRoute("/?v=onboarding&connection_view=programs", { connection_view: "members" })).toEqual({ href: "/?v=onboarding&connection_view=members", history: "push" });
   expect(patchRoute("/?v=projects", { q: "agent" })).toEqual({
     href: "/?v=projects&q=agent",
@@ -231,14 +233,14 @@ test("route patches apply the registered history policy", () => {
   expect(canonicalizeRoute("/?v=map&kind=goals&area=learning&q=algorithm&f=active&obj=goal%3Afluency").href).toBe(
     "/?v=projects&tag=goal&obj=project%3Afluency&q=algorithm",
   );
-  // The execution workbench left the product; every old execution link lands on the Agent runtime overview.
+  // The execution workbench left the product; every old execution link lands on 自动化 › 执行.
   for (const legacy of [
     "/?v=workbench&workbench=execution&session=s-1&entry=runtime.live",
     "/?v=agent&agent_view=execution&session=s-1&project=p-1&task=1&entry=today",
     "/?v=runtime&session=s-1",
-  ]) expect(canonicalizeRoute(legacy).href).toBe("/?v=agent");
+  ]) expect(canonicalizeRoute(legacy).href).toMatch(/^\/\?v=automation&automation_view=running/);
   expect(canonicalizeRoute("/?v=agent&agent_view=automation&automation_view=projects&project=one").href).toBe(
-    "/?v=agent&agent_view=automation",
+    "/?v=automation&automation_view=schedules",
   );
   expect(canonicalizeRoute("/?v=onboarding&system=health&health_view=connections&source=host%3A%2F%2Fcore").href).toBe(
     "/?v=onboarding&system=health&source=host%3A%2F%2Fcore",

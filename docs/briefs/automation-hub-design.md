@@ -1,6 +1,7 @@
 # 自动化：中控、消息与执行的统一设计
 
-> 状态：设计稿，待 owner 审阅。尚未实现，也尚未写 ADR（通过后写 ADR 0161）。
+> 状态：已按本稿落地并推送 master（2026-11-15）。决策见 [ADR 0161](../adr/0161-automation-router-seat-and-message-as-its-inbox.md)；
+> 落地时收窄的四处、验证结果和剩余工作见 [交接](automation-hub-handoff.md)。本稿保留为终态设计，未随实现逐条回改。
 > 基于 master `3a574557` 的代码调研。日期：2026-11-13。
 > 参考：DeepSeek Harness 团队《Super-agent 设计探索：迈向更自主的 Agent 系统》（2026-10-31）
 > 与开源原型 `deepseek-ai/dsh-superagent-prototype` 的 `docs/000`–`008`。

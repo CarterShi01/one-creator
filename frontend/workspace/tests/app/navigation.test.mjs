@@ -31,22 +31,42 @@ test("retired link forms land on 项目 / 团队 / 工作 / Agent / 系统", () 
     ["/?v=map&kind=architecture", "/?v=onboarding&system=architecture"],
     ["/?v=onboarding&system=map", "/?v=onboarding&system=architecture"],
     ["/?v=chat&provider_target=project%3A%2F%2Fdemo", "/?v=agent&agent_view=providers&provider_target=project%3A%2F%2Fdemo"],
-    ["/?v=agent&agent_view=dispatch", "/?v=work&work_view=dispatch"],
-    ["/?v=agent&agent_view=autopilot", "/?v=agent&agent_view=autopilot"],
     ["/cockpit?v=map&kind=projects", "/cockpit?v=projects"],
+    // 项目 is the home: an address without a view opens it.
+    ["/cockpit", "/cockpit"],
+    ["/cockpit?v=home", "/cockpit"],
+    ["/cockpit?v=does-not-exist&obj=project%3Ademo", "/cockpit"],
+    // The 消息 home, running work, machines and schedules moved under 自动化.
+    ["/cockpit?msg=msg_0123456789abcdef01234567", "/cockpit?v=automation&automation_view=messages&msg=msg_0123456789abcdef01234567"],
+    ["/cockpit?today_view=updates", "/cockpit?v=automation&automation_view=messages"],
+    ["/cockpit?today_view=external", "/cockpit?v=automation&automation_view=messages"],
+    ["/cockpit?today_view=direction", "/cockpit?v=automation"],
+    ["/?v=agent&agent_view=dispatch", "/?v=automation&automation_view=running"],
+    ["/?v=agent&agent_view=autopilot", "/?v=automation&automation_view=running"],
+    ["/?v=agent&agent_view=runtime", "/?v=automation&automation_view=running"],
+    ["/?v=agent&agent_view=automation&job=resident-automation%3A%2F%2Fa%2Fb", "/?v=automation&automation_view=schedules&job=resident-automation%3A%2F%2Fa%2Fb"],
+    ["/?v=work&work_view=dispatch&project=demo", "/?v=automation&automation_view=running&project=demo"],
+    ["/?v=cron", "/?v=automation&automation_view=schedules"],
+    ["/?v=agent&agent_view=connections", "/?v=agent"],
+    ["/?v=automation&automation_view=router", "/?v=automation"],
+    ["/?v=automation&automation_view=messages&f=you&tag=waiting", "/?v=automation&automation_view=messages&tag=waiting"],
   ];
   for (const [input, expected] of cases) assert.equal(canonicalizeRoute(input).href, expected, input);
   // `system=files` is the Files page now, not an alias for project memory.
   assert.equal(resolveSurface("/?v=onboarding&system=files&path=team").surfaceId, "system.files");
 });
 
-test("navigation reads 消息 · Agent · 项目 · 团队 · 工作 · 系统 with the agreed sub-items", () => {
-  assert.deepEqual(navigationBranches.map((branch) => branch.label), ["消息", "Agent", "项目", "团队", "工作", "系统"]);
+test("navigation reads Agent · 项目 · 团队 · 工作 · 自动化 · 系统 with the agreed sub-items", () => {
+  assert.deepEqual(navigationBranches.map((branch) => branch.label), ["Agent", "项目", "团队", "工作", "自动化", "系统"]);
   const children = Object.fromEntries(navigationBranches.map((branch) => [branch.id, branch.children.map((node) => node.label)]));
-  assert.deepEqual(children.agent, ["运行", "Agent 与连接", "外部 Agent", "自动驾驶", "知识同步", "自动化"]);
+  assert.deepEqual(children.agent, ["Agent 与连接", "外部 Agent", "知识同步"]);
   assert.deepEqual(children.projects, []);
   assert.deepEqual(children.team, ["角色与能力", "能力建设", "治理", "能力优化"]);
-  assert.deepEqual(children.work, ["看板", "依赖图", "任务派发"]);
+  assert.deepEqual(children.work, ["看板", "依赖图"]);
+  assert.deepEqual(children.automation, ["中控", "消息", "执行", "定时"]);
+  // The modules whose waiting items and unseen changes show beside their entry.
+  assert.deepEqual(navigationBranches.filter((branch) => branch.attention).map((branch) => [branch.id, branch.attention]),
+    [["projects", "project"], ["team", "team"], ["work", "work"], ["automation", "automation"], ["system", "system"]]);
   assert.deepEqual(children.system, ["接入与权限", "信息集成", "健康", "基础设施", "文件", "架构"]);
   for (const branch of navigationBranches) {
     for (const node of [branch, ...branch.children]) {
@@ -58,11 +78,14 @@ test("navigation reads 消息 · Agent · 项目 · 团队 · 工作 · 系统 w
 
 test("active domain, current leaf and component follow the new surfaces", () => {
   const domain = (href) => activeDomain(canonicalizeRoute(href).snapshot);
-  assert.equal(domain("/cockpit"), "today");
+  assert.equal(domain("/cockpit"), "projects");
+  assert.equal(domain("/cockpit?v=automation&automation_view=messages"), "automation");
+  assert.equal(domain("/cockpit?msg=msg_0123456789abcdef01234567"), "automation");
   assert.equal(domain("/cockpit?v=agent&agent_view=providers"), "agent");
   assert.equal(domain("/cockpit?v=projects&obj=project%3Ademo"), "projects");
   assert.equal(domain("/cockpit?v=team&obj=role%3Apm"), "team");
-  assert.equal(domain("/cockpit?v=work&work_view=dispatch"), "work");
+  assert.equal(domain("/cockpit?v=work&work_view=dispatch"), "automation");
+  assert.equal(domain("/cockpit?v=work&work_view=dag"), "work");
   assert.equal(domain("/cockpit?v=onboarding&system=files"), "system");
   assert.equal(domain("/cockpit?v=map&kind=architecture"), "system");
   const work = navigationBranches.find((branch) => branch.id === "work");
@@ -71,6 +94,10 @@ test("active domain, current leaf and component follow the new surfaces", () => 
   const team = navigationBranches.find((branch) => branch.id === "team");
   assert.equal(navigationNodeIsCurrent(team.children[0], "team.object"), true);
   assert.equal(componentForSurface("work.board"), "work");
+  assert.equal(componentForSurface("automation.messages"), "work");
+  const automation = navigationBranches.find((branch) => branch.id === "automation");
+  assert.deepEqual(activeNavigationPath(automation, "automation.running").map((node) => node.id), ["automation-running"]);
+  assert.deepEqual(activeNavigationPath(automation, "automation.router").map((node) => node.id), ["automation-router"]);
   assert.equal(componentForSurface("projects.content"), "projects");
   assert.equal(componentForSurface("team.governance"), "expert_teams");
   assert.equal(componentForSurface("system.architecture"), "projects");
@@ -80,9 +107,11 @@ test("active domain, current leaf and component follow the new surfaces", () => 
 test("components and platforms narrow the branches without losing a landing page", () => {
   const all = new Set(["core", "projects", "work", "expert_teams"]);
   assert.deepEqual(navigationBranchesFor(new Set(["core"])).map((branch) => branch.id), ["system"]);
-  assert.deepEqual(navigationBranchesFor(all).map((branch) => branch.id), ["today", "agent", "projects", "team", "work", "system"]);
+  assert.deepEqual(navigationBranchesFor(all).map((branch) => branch.id), ["agent", "projects", "team", "work", "automation", "system"]);
   const mobile = navigationBranchesFor(all, "mobile");
-  assert.deepEqual(mobile.map((branch) => branch.id), ["today", "agent", "work", "system"]);
+  assert.deepEqual(mobile.map((branch) => branch.id), ["agent", "work", "automation", "system"]);
+  assert.deepEqual(mobile.find((branch) => branch.id === "automation").children.map((node) => node.id), ["automation-messages", "automation-running"]);
+  assert.equal(mobile.find((branch) => branch.id === "automation").href, "/cockpit?v=automation&automation_view=messages");
   assert.deepEqual(mobile.find((branch) => branch.id === "system").children.map((node) => node.id), ["files"]);
   assert.equal(mobile.find((branch) => branch.id === "system").href, "/cockpit?v=onboarding&system=files");
 });
@@ -94,15 +123,16 @@ test("every surface has a same-origin handbook chapter", () => {
 
 test("handbook help distinguishes observation, execution, files and direction journeys", () => {
   const cases = [
-    ["/cockpit?today_view=direction", "03-direction.html"],
+    ["/cockpit?v=automation", "06-daily-loop.html"],
+    ["/cockpit?v=automation&automation_view=messages", "06-daily-loop.html"],
+    ["/cockpit?v=automation&automation_view=running", "09-automatic-work.html"],
+    ["/cockpit?v=automation&automation_view=schedules", "10-agent-and-automation.html"],
+    ["/cockpit?v=agent", "02-connect-machine.html"],
     ["/cockpit?v=projects&obj=project%3Ademo&extension=intent", "03-direction.html"],
     ["/cockpit?v=projects&obj=project%3Ademo&ptab=content", "11-information-and-knowledge.html"],
-    ["/cockpit?v=agent&agent_view=autopilot", "02-connect-machine.html"],
-    ["/cockpit?v=agent&agent_view=automation", "10-agent-and-automation.html"],
     ["/cockpit?v=agent&agent_view=providers", "10-agent-and-automation.html"],
     ["/cockpit?v=onboarding&system=integrations", "10-agent-and-automation.html"],
     ["/cockpit?v=onboarding&system=files", "11-information-and-knowledge.html"],
-    ["/cockpit?v=work&work_view=dispatch", "09-automatic-work.html"],
     ["/cockpit?v=work&work_view=automation&project=demo", "09-automatic-work.html"],
     ["/cockpit?v=onboarding&connection_view=members", "14-owner-administration.html"],
   ];

@@ -84,3 +84,13 @@
   .oc-application-navigation__section-row > button { width: 44px; height: 44px; }
 }
 @media (prefers-reduced-motion: reduce) { .oc-application-navigation__domain-row > button span, .oc-application-navigation__section-row > button span { transition: none; } }
+
+/* The attention mark sits between the link and the expand button. */
+.oc-application-navigation__domain-row, .oc-application-navigation__section-row { position: relative; }
+.oc-application-navigation__domain-row:has(> .oc-attention-mark) { grid-template-columns: minmax(0, 1fr) auto auto; }
+.oc-application-navigation__section-row:has(> .oc-attention-mark) { grid-template-columns: minmax(0, 1fr) auto auto; }
+.oc-application-navigation__domain-row > .oc-attention-mark,
+.oc-application-navigation__section-row > .oc-attention-mark { margin: 0 6px 0 0; }
+/* Collapsed navigation shows icons only: the mark sits on the icon's corner. */
+.oc-application-navigation[data-collapsed] .oc-application-navigation__domain-row > .oc-attention-mark { position: absolute; top: 3px; left: 22px; margin: 0; pointer-events: none; }
+.oc-application-navigation[data-collapsed] .oc-attention-mark[data-kind="count"] { min-width: 14px; height: 14px; padding: 0 3px; font-size: .5625rem; }

@@ -15,7 +15,7 @@ for (const phone of [false, true]) {
       await mockM6TodayApi(page);
       await mockM6KnowledgeSystemApi(page);
       await page.unroute("**/v1/changes");
-      await page.route(/\/v1\/(?:me|server-info|actions|messages)(?:\/|\?|$)/, async (route) => {
+      await page.route(/\/v1\/(?:me|server-info|actions|messages|attention|automation)(?:\/|\?|$)/, async (route) => {
         const url = new URL(route.request().url());
         const response = await route.fetch({ url: `${fixture.origin}${url.pathname}${url.search}` });
         await route.fulfill({ response });
@@ -38,10 +38,10 @@ for (const phone of [false, true]) {
         if (request.method() === "GET") reads.push(request.url());
         else writes.push(request.url());
       });
-      await page.goto(phone ? "/m" : "/?today_view=updates");
+      await page.goto(phone ? "/m" : "/?v=automation&automation_view=messages&f=all");
       const readyCount = () => page.evaluate(() => (window as Window & { fixtureStreamReady: number }).fixtureStreamReady);
       await expect.poll(readyCount).toBeGreaterThan(0);
-      await expect(page.getByRole("heading", { name: phone ? "消息" : "状态更新", exact: true })).toBeVisible();
+      await expect(page.getByRole("heading", { name: phone ? "等你" : "消息", exact: true })).toBeVisible();
       await page.waitForLoadState("networkidle");
       const before = await fixture.reads();
       expect(before._streams.active).toBe(1);
@@ -55,7 +55,7 @@ for (const phone of [false, true]) {
       await expect(page.getByText(`MCP 实时消息 ${key}`, { exact: true }).first()).toBeVisible({ timeout: 2000 });
       const liveWithinMs = Date.now() - started;
       expect(liveWithinMs).toBeLessThan(2000);
-      expect(reads.some((url) => new URL(url).pathname === "/v1/messages")).toBe(true);
+      expect(reads.some((url) => ["/v1/automation/messages", "/v1/attention"].includes(new URL(url).pathname))).toBe(true);
       await context.setOffline(true);
       await expect(page.locator(".oc-cache-status")).toContainText("当前离线");
       await expect(page.getByText(`MCP 实时消息 ${key}`, { exact: true }).first()).toBeVisible();

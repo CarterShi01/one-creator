@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import type { RouteSnapshot } from "@frontend/frontend-core";
-import { operationsQueries, spaceQueries } from "@/query";
+import { operationsQueries, spaceQueries, useSeen } from "@/query";
 import { BuildLens, ReviewLens, RunLens } from "./team-operations";
 import { TeamObject } from "./team-object";
 import { TeamPanorama } from "./team-panorama";
@@ -17,6 +17,8 @@ export function M8TeamSurface({ surfaceId, route, onNavigate }: TeamSurfaceProps
   const objectKind = objectRaw.startsWith("role:") ? "role" : "team-resource";
   const objectId = objectRaw.split(":").slice(1).join(":");
   const isObject = surfaceId === "team.object";
+  // Everything in the Team area shares one "an Agent changed something" dot.
+  useSeen("team", "oc-app://team");
   const isCapability = objectRaw.startsWith("skill:") || objectRaw.startsWith("tool:");
   const page = useQuery({ ...spaceQueries.page(), enabled: !isObject || isCapability });
   const objectPage = useQuery({ ...spaceQueries.resource(objectKind, objectId), enabled: isObject && !isCapability && Boolean(objectId) });

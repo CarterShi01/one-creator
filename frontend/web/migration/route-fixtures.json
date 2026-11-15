@@ -144,13 +144,13 @@
       "id": "today",
       "input": "/",
       "canonical": "/",
-      "surface": "today.attention"
+      "surface": "projects.index"
     },
     {
       "id": "today-explicit-home",
       "input": "/?v=home",
       "canonical": "/",
-      "surface": "today.attention",
+      "surface": "projects.index",
       "migration": "replace"
     },
     {
@@ -170,15 +170,15 @@
     {
       "id": "legacy-assistant-automation",
       "input": "/?v=assistant&assistant=automation",
-      "canonical": "/?v=agent&agent_view=automation",
-      "surface": "agent.automation.schedules",
+      "canonical": "/?v=automation&automation_view=schedules",
+      "surface": "automation.schedules",
       "migration": "replace"
     },
     {
       "id": "legacy-cron",
       "input": "/?v=cron&job=j-42",
-      "canonical": "/?v=agent&agent_view=automation&job=j-42",
-      "surface": "agent.automation.schedules",
+      "canonical": "/?v=automation&automation_view=schedules&job=j-42",
+      "surface": "automation.schedules",
       "migration": "replace"
     },
     {
@@ -205,19 +205,19 @@
       "id": "agent-runtime",
       "input": "/?v=agent",
       "canonical": "/?v=agent",
-      "surface": "agent.runtime"
+      "surface": "agent.connections"
     },
     {
       "id": "agent-connections",
       "input": "/?v=agent&agent_view=connections&agent=codex",
-      "canonical": "/?v=agent&agent_view=connections&agent=codex",
+      "canonical": "/?v=agent&agent=codex",
       "surface": "agent.connections"
     },
     {
       "id": "agent-autopilot",
       "input": "/?v=agent&agent_view=autopilot",
-      "canonical": "/?v=agent&agent_view=autopilot",
-      "surface": "agent.autopilot"
+      "canonical": "/?v=automation&automation_view=running",
+      "surface": "automation.running"
     },
     {
       "id": "agent-knowledge-run",
@@ -228,50 +228,50 @@
     {
       "id": "agent-project-automation",
       "input": "/?v=agent&agent_view=automation&automation_view=projects&project=one",
-      "canonical": "/?v=agent&agent_view=automation",
-      "surface": "agent.automation.schedules",
+      "canonical": "/?v=automation&automation_view=schedules",
+      "surface": "automation.schedules",
       "migration": "replace"
     },
     {
       "id": "workbench-center",
       "input": "/?v=workbench&workbench=center",
       "canonical": "/?v=agent",
-      "surface": "agent.runtime",
+      "surface": "agent.connections",
       "migration": "replace"
     },
     {
       "id": "legacy-runtime-center",
       "input": "/?v=runtime-center&runtime_resource=hand%3Aclaude",
-      "canonical": "/?v=agent&agent_view=connections&agent=hand%3Aclaude",
+      "canonical": "/?v=agent&agent=hand%3Aclaude",
       "surface": "agent.connections",
       "migration": "replace"
     },
     {
       "id": "runtime-schedules",
       "input": "/?v=workbench&runtime_view=schedules",
-      "canonical": "/?v=agent&agent_view=automation",
-      "surface": "agent.automation.schedules",
+      "canonical": "/?v=automation&automation_view=schedules",
+      "surface": "automation.schedules",
       "migration": "replace"
     },
     {
       "id": "workbench-execution",
       "input": "/?v=workbench&workbench=execution&session=s-1&project=p-1&task=t-1",
-      "canonical": "/?v=agent",
-      "surface": "agent.runtime",
+      "canonical": "/?v=automation&automation_view=running&project=p-1",
+      "surface": "automation.running",
       "migration": "replace"
     },
     {
       "id": "legacy-agent-execution",
       "input": "/?v=agent&agent_view=execution&session=s-1&project=p-1&task=t-1&entry=today",
-      "canonical": "/?v=agent",
-      "surface": "agent.runtime",
+      "canonical": "/?v=automation&automation_view=running&project=p-1",
+      "surface": "automation.running",
       "migration": "replace"
     },
     {
       "id": "legacy-runtime",
       "input": "/?v=runtime&session=s-1",
-      "canonical": "/?v=agent",
-      "surface": "agent.runtime",
+      "canonical": "/?v=automation&automation_view=running",
+      "surface": "automation.running",
       "migration": "replace"
     },
     {
@@ -485,14 +485,14 @@
       "id": "retired-notebook-knowledge",
       "input": "/?v=memory&knowledge=notebook",
       "canonical": "/",
-      "surface": "today.attention",
+      "surface": "projects.index",
       "migration": "replace"
     },
     {
       "id": "retired-notebook",
       "input": "/?v=notebook",
       "canonical": "/",
-      "surface": "today.attention",
+      "surface": "projects.index",
       "migration": "replace"
     },
     {
@@ -505,7 +505,7 @@
     {
       "id": "legacy-machine-connections",
       "input": "/?v=onboarding&connection_view=machines",
-      "canonical": "/?v=agent&agent_view=connections",
+      "canonical": "/?v=agent",
       "surface": "agent.connections",
       "migration": "replace"
     },
@@ -560,7 +560,7 @@
       "id": "unknown-view",
       "input": "/?v=does-not-exist",
       "canonical": "/",
-      "surface": "today.attention",
+      "surface": "projects.index",
       "migration": "replace"
     },
     {
@@ -683,15 +683,15 @@
     {
       "id": "work-dispatch",
       "input": "/?v=work&work_view=dispatch&task=305",
-      "canonical": "/?v=work&work_view=dispatch",
-      "surface": "work.dispatch",
+      "canonical": "/?v=automation&automation_view=running",
+      "surface": "automation.running",
       "migration": "replace"
     },
     {
       "id": "work-dispatch-no-project",
       "input": "/?v=work&work_view=dispatch&project=none",
-      "canonical": "/?v=work&work_view=dispatch&project=none",
-      "surface": "work.dispatch"
+      "canonical": "/?v=automation&automation_view=running&project=none",
+      "surface": "automation.running"
     },
     {
       "id": "work-automation",
@@ -716,8 +716,8 @@
     {
       "id": "legacy-agent-dispatch",
       "input": "/?v=agent&agent_view=dispatch",
-      "canonical": "/?v=work&work_view=dispatch",
-      "surface": "work.dispatch",
+      "canonical": "/?v=automation&automation_view=running",
+      "surface": "automation.running",
       "migration": "replace"
     },
     {
@@ -778,6 +778,48 @@
       "canonical": "/?v=onboarding&system=architecture",
       "surface": "system.architecture",
       "migration": "replace"
+    },
+    {
+      "id": "automation-router",
+      "input": "/?v=automation",
+      "canonical": "/?v=automation",
+      "surface": "automation.router"
+    },
+    {
+      "id": "automation-messages",
+      "input": "/?v=automation&automation_view=messages&f=all&tag=waiting&msg=msg_0123456789abcdef01234567",
+      "canonical": "/?v=automation&automation_view=messages&f=all&tag=waiting&msg=msg_0123456789abcdef01234567",
+      "surface": "automation.messages"
+    },
+    {
+      "id": "automation-running",
+      "input": "/?v=automation&automation_view=running&project=demo",
+      "canonical": "/?v=automation&automation_view=running&project=demo",
+      "surface": "automation.running"
+    },
+    {
+      "id": "automation-schedules",
+      "input": "/?v=automation&automation_view=schedules&job=j-42",
+      "canonical": "/?v=automation&automation_view=schedules&job=j-42",
+      "surface": "automation.schedules"
+    },
+    {
+      "id": "legacy-home-message",
+      "input": "/?msg=msg_0123456789abcdef01234567",
+      "canonical": "/?v=automation&automation_view=messages&msg=msg_0123456789abcdef01234567",
+      "surface": "automation.messages"
+    },
+    {
+      "id": "legacy-home-direction",
+      "input": "/?today_view=direction",
+      "canonical": "/?v=automation",
+      "surface": "automation.router"
+    },
+    {
+      "id": "legacy-home-updates",
+      "input": "/?today_view=updates&f=update",
+      "canonical": "/?v=automation&automation_view=messages",
+      "surface": "automation.messages"
     }
   ]
 }

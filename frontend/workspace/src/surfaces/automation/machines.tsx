@@ -1,16 +1,14 @@
-import { useState, type ReactNode } from "react";
+import { useState } from "react";
 import { fallbackPoll } from "@/query/resource-changes";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useOperationMutation as useMutation } from "@/query/operation-mutation";
 import type { DispatchMachine } from "@oc/contract/work-dispatch";
-import { F5DenseOperations } from "@/floorplans";
-import { EvidenceFooter, IdentityBand } from "@/ui";
 import { agentApi, agentQueries, autopilotInstallCommand, instantLabel, machineLoadLabel, queryKeys, taskDetailHref, taskProjectLabel } from "@/query";
 
 /**
- * OC 自动驾驶 (OC Autopilot, ADR 0155): only for people who want their Agents
- * to work on their own. Like a CI provider's self-hosted runners page: what it
- * is, the machines, and "Add machine" with a one-time install code.
+ * 自动化 › 执行 › 机器 (OC Autopilot, ADR 0155): only for people who want their
+ * Agents to work on their own. Like a CI provider's self-hosted runners: the
+ * machines, and "Add machine" with a one-time install code.
  */
 
 function MachineCard({ machine, labels, busy, onRemove, onNavigate }: {
@@ -48,7 +46,7 @@ function AddMachine({ known, onClose }: { readonly known: ReadonlySet<string>; r
       <li>在要自动干活的机器上准备好 Agent：安装并登录 Claude Code、Codex 或其他支持的 Agent。当前安装包支持 Linux x86_64 与 arm64，不需要系统 Python。</li>
       <li>生成安装命令（含一次性安装码，1 小时内有效，只能用一次）：
         {setup.isPending ? <p>正在读取安装信息…</p> : !setup.data?.install_command
-          ? <p role="alert">这个 OC 还没有配置自动驾驶的下载地址（OC_OFFICIAL_HOME_ORIGIN），请联系管理员。</p>
+          ? <p role="alert">这个 OC 还没有配置自动驾驶的下载地址，请联系管理员。</p>
           : command
             ? <div className="oc-autopilot-command"><code>{command}</code><button type="button" onClick={() => void navigator.clipboard?.writeText(command).then(() => setCopied(true)).catch(() => undefined)}>{copied ? "已复制" : "复制"}</button></div>
             : <button type="button" disabled={registration.isPending} onClick={() => registration.mutate()}>{registration.isPending ? "正在生成…" : "生成安装命令"}</button>}
@@ -63,10 +61,8 @@ function AddMachine({ known, onClose }: { readonly known: ReadonlySet<string>; r
   </section>;
 }
 
-export function AutopilotSurface({ navigation, onNavigate }: {
-  readonly navigation: ReactNode;
-  readonly onNavigate: (href: string) => void;
-}) {
+/** The machines that run Agents unattended. One quiet line when there are none. */
+export function MachinesSection({ onNavigate }: { readonly onNavigate: (href: string) => void }) {
   const client = useQueryClient();
   const dispatch = useQuery(agentQueries.dispatch());
   const setup = useQuery(agentQueries.autopilotSetup());
@@ -77,25 +73,15 @@ export function AutopilotSurface({ navigation, onNavigate }: {
   });
   const machines = dispatch.data?.machines ?? [];
   const labels = new Map((setup.data?.agents ?? []).map((agent) => [agent.id, agent.label] as const));
-  const online = machines.filter((machine) => machine.online);
-  return <F5DenseOperations label="OC Autopilot" state={(dispatch.isError && dispatch.data === undefined) ? "partial" : "normal"} route={{ canonicalHref: "/cockpit?v=agent&agent_view=autopilot", restorationKey: "agent-autopilot-title" }}
-    identity={<IdentityBand eyebrow="Agent" title="自动驾驶" meta={<span>{online.length} 台机器在线 · {machines.reduce((total, machine) => total + machine.held.length, 0)} 个任务在做</span>}
-      actions={<button type="button" onClick={() => setAdding(true)}>＋ 添加机器</button>} />}
-    tertiaryNavigation={navigation}
-    toolbar={<div className="oc-agent-tools"><p>只在你想让 Agent 自己干活时才需要：把 OC 自动驾驶装在跑 Agent 的机器上，它会领取「自动驾驶」任务，一轮轮推进到验收通过，卡住自动重来，叫停几秒内生效。只用 MCP 接入 Agent 不需要它。</p><button type="button" disabled={dispatch.isFetching} onClick={() => void dispatch.refetch()}>{dispatch.isFetching ? "正在刷新…" : "刷新"}</button></div>}
-    primary={<main className="oc-dispatch" id="agent-autopilot-title" tabIndex={-1}>
-      {adding ? <AddMachine known={new Set(machines.map((machine) => machine.machine))} onClose={() => setAdding(false)} /> : null}
-      {remove.isError ? <p className="oc-dispatch-error" role="alert">{remove.error instanceof Error ? remove.error.message : "移除失败"}</p> : null}
-      <section className="oc-dispatch-group" aria-labelledby="autopilot-machines-title">
-        <header><h2 id="autopilot-machines-title">机器</h2><small>{machines.length} 台</small></header>
-        {dispatch.isPending ? <p>正在读取机器…</p>
-          : machines.length ? <div className="oc-dispatch-projects">{machines.map((machine) => <MachineCard key={machine.machine} machine={machine} labels={labels} busy={remove.isPending} onRemove={(item) => remove.mutate(item)} onNavigate={onNavigate} />)}</div>
-          : <p>还没有机器。点「添加机器」，在跑 Agent 的机器上运行一条命令即可。</p>}
-      </section>
-    </main>}
-    detail={null}
-    evidence={<EvidenceFooter {...(dispatch.data ? { observedAt: dispatch.data.observed_at } : {})} items={[
-      { label: "在线", value: String(online.length) },
-      { label: "并发合计", value: String(online.reduce((total, machine) => total + machine.capacity, 0)) },
-    ]} />} />;
+  const online = machines.filter((machine) => machine.online).length;
+  return <section className="oc-dispatch-group" aria-labelledby="autopilot-machines-title">
+    <header><h2 id="autopilot-machines-title">机器</h2>
+      <small>{machines.length ? `${online} 台在线，共 ${machines.length} 台` : "自动驾驶"}</small>
+      <button type="button" onClick={() => setAdding(true)}>＋ 添加机器</button></header>
+    {adding ? <AddMachine known={new Set(machines.map((machine) => machine.machine))} onClose={() => setAdding(false)} /> : null}
+    {remove.isError ? <p className="oc-dispatch-error" role="alert">{remove.error instanceof Error ? remove.error.message : "移除失败"}</p> : null}
+    {dispatch.isPending ? <p>正在读取机器…</p>
+      : machines.length ? <div className="oc-dispatch-projects">{machines.map((machine) => <MachineCard key={machine.machine} machine={machine} labels={labels} busy={remove.isPending} onRemove={(item) => remove.mutate(item)} onNavigate={onNavigate} />)}</div>
+        : <p>只在你想让 Agent 无人值守地干活时才需要：在跑 Agent 的机器上装一个小程序，它会自己领取「自动驾驶」任务，一轮轮推进到验收通过。只用 MCP 接入 Agent 不需要它。</p>}
+  </section>;
 }

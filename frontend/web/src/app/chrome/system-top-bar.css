@@ -1,7 +1,7 @@
 .oc-system-top-bar {
   display: grid;
   height: var(--oc-shell-topbar-height);
-  grid-template-columns: var(--oc-shell-navigation-width) 44px minmax(0, 1fr) auto auto;
+  grid-template-columns: var(--oc-shell-navigation-width) 44px minmax(0, 1fr) repeat(4, auto);
   align-items: center;
   color: var(--oc-color-graphite);
   background: var(--oc-color-instrument);
@@ -21,7 +21,7 @@
 .oc-system-top-bar > .oc-account-menu { margin-right: var(--oc-space-3); }
 
 @media (max-width: 1023px) {
-  .oc-system-top-bar { grid-template-columns: auto 44px minmax(0, 1fr) auto auto; }
+  .oc-system-top-bar { grid-template-columns: auto 44px minmax(0, 1fr) repeat(4, auto); }
 }
 @media (max-width: 767px) {
   .oc-system-top-bar { height: calc(var(--oc-shell-topbar-height) + var(--oc-safe-top)); padding-top: var(--oc-safe-top); }

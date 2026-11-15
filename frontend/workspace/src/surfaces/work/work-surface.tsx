@@ -10,17 +10,15 @@ import { EvidenceFooter, IdentityBand, ViewNavigation } from "@/ui";
 import { ComboBox, ContextMenu, VirtualList } from "@/ui/primitives";
 import {
   agentApi, agentQueries, instantLabel, invalidateAfterReceipt, machineLoadLabel, queryKeys, spaceApi, spaceQueries,
-  taskProjectLabel, unattendedMachines, workApi, workQueries,
-} from "@/query";
+  taskProjectLabel, unattendedMachines, workApi, workQueries, useSeen } from "@/query";
 import { useTaskBoard } from "./task-board";
 import { ModuleActions } from "../actions";
 import { TaskDagCanvas } from "./task-dag";
 import { LeasePanel } from "./lease-panel";
-import { DispatchSurface } from "./dispatch-surface";
 import "../space/space-surface.css";
 import "./work-surface.css";
 
-export type WorkView = "board" | "dag" | "dispatch" | "automation";
+export type WorkView = "board" | "dag" | "automation";
 
 export const statusLabel: Record<TaskStatus, string> = {
   todo: "待办", ready: "就绪", running: "进行中", blocked: "阻塞", done: "完成", archived: "归档",
@@ -67,7 +65,6 @@ function WorkNavigation({ route, current, task, onNavigate }: {
   return <ViewNavigation label="工作视图" current={current} onNavigate={onNavigate} items={[
     { id: "board", label: "看板", href: workHref({ project, q, task }) },
     { id: "dag", label: "依赖图", href: workHref({ view: "dag", project, q, task }) },
-    { id: "dispatch", label: "任务派发", href: workHref({ view: "dispatch", project }) },
     ...(project && project !== "none" ? [{ id: "automation", label: "自动化", href: workHref({ view: "automation", project }) }] : []),
   ]} />;
 }
@@ -91,7 +88,7 @@ function WorkIdentity({ route, view, projects, onNavigate, actions }: {
   readonly onNavigate: (href: string) => void; readonly actions?: ReactNode;
 }) {
   const project = route.params.project ?? "";
-  const title = { board: "工作", dag: "依赖图", dispatch: "任务派发", automation: "项目自动化" }[view];
+  const title = { board: "工作", dag: "依赖图", automation: "项目自动化" }[view];
   return <IdentityBand eyebrow="Work" title={title} meta={<span>{projectFilterLabel(project, projects)} · 任务可以属于一个项目，也可以不属于任何项目</span>}
     actions={<div className="oc-work-identity-actions"><ProjectFilter route={route} view={view} projects={projects} onNavigate={onNavigate} />{actions}{view === "board" ? <ModuleActions module="work" /> : null}</div>} />;
 }
@@ -119,7 +116,7 @@ function AutopilotChoice({ project, machine, agent, onMachine, onAgent }: {
   if (dispatch.isPending) return <section className="oc-m5-create-readiness"><span>自动驾驶</span><p>正在查看你的机器…</p></section>;
   if (!machines.length) {
     return <section className="oc-m5-create-readiness"><span>自动驾驶 · 还没有在线的机器</span>
-      <p>自动驾驶需要在跑 Agent 的机器上装一次 OC 自动驾驶。<a href="/cockpit?v=agent&agent_view=autopilot">去添加机器 →</a></p>
+      <p>自动驾驶需要在跑 Agent 的机器上装一次 OC 自动驾驶。<a href="/cockpit?v=automation&automation_view=running">去添加机器 →</a></p>
       <small>也可以先创建，任务会等机器上线后被领走。</small></section>;
   }
   return <section className="oc-m5-create-readiness" data-ready="true"><span>自动驾驶</span>
@@ -266,6 +263,7 @@ function TaskContextPanel({ taskId }: { readonly taskId: string }) {
 
 export function TaskDetail({ task, busy, onMutate, relation }: { readonly task: ProjectTask; readonly busy: boolean; readonly onMutate: (request: TaskMutationRequest) => void; readonly relation?: { readonly upstream: string[]; readonly downstream: string[]; readonly root: boolean } }) {
   const [dependency, setDependency] = useState("");
+  useSeen("work", `work://task/${task.id}`);
   return <aside className="oc-m5-task-detail"><span>执行 TASK #{task.id}{relation?.root ? " · 最终集成" : ""}</span><h2>{task.title}</h2><p>{task.description || "没有执行说明。"}</p>
     <ModuleActions inline module="work" target={{ kind: "task", id: task.id, title: task.title }} />
     <dl><div><dt>所属项目</dt><dd>{taskProjectLabel(task.project)}</dd></div><div><dt>状态</dt><dd>{statusLabel[task.status]}</dd></div><div><dt>推进方式</dt><dd>{executionLabel(task)}</dd></div>{task.execution.mode === "automatic" ? <div><dt>执行材料</dt><dd>{task.execution.materials_committed ? "已发布，可派发" : "待补齐，不会派发"}</dd></div> : null}{task.assignee ? <div><dt>兼容执行身份</dt><dd>{task.assignee}</dd></div> : null}<div><dt>协作上下文</dt><dd>{task.context_ref ? "已建立" : "未建立"}</dd></div></dl>
@@ -340,7 +338,7 @@ function WorkAutomation({ route, projects, onNavigate }: { readonly route: Route
         <ul>{schedules.map((schedule) => <li key={`${schedule.machine}:${schedule.id}`}><strong>{schedule.title}</strong> · {schedule.every} · {schedule.machine}{schedule.online ? "" : "（离线）"}<small>上次 {instantLabel(schedule.last_run_at)} · 下次 {instantLabel(schedule.next_run_at)}</small></li>)}</ul>
         <p>改定时请在那台机器上用 <code>oc-autopilot schedule</code>。到点时自动驾驶会在本项目建一张自动驾驶任务并自己领走。</p></article> : null}
     </section>}
-    detail={<aside className="oc-project-automation__policy"><span>任务派发</span>{dispatch.isPending ? <p>正在读取派发状态…</p> : (dispatch.isError && dispatch.data === undefined) || !row ? <p role="alert">{dispatch.error instanceof Error ? dispatch.error.message : "派发状态暂不可达。"}</p> : <><strong>{row.paused ? "本项目已暂停派发" : row.accepting ? "正在接受领取" : "全局派发已暂停"}</strong><dl><div><dt>等待领取</dt><dd>{row.waiting} 个 Task</dd></div><div><dt>正在进行</dt><dd>{held.length} 个 Task</dd></div></dl><button type="button" disabled={pause.isPending} onClick={() => pause.mutate(!row.paused)}>{row.paused ? "恢复本项目派发" : "暂停本项目派发"}</button><p>暂停只影响新的领取；已经被领取的 Task 继续进行。</p></>}{pause.isError ? <p role="alert">{pause.error instanceof Error ? pause.error.message : "派发状态未能更新"}</p> : null}<button type="button" onClick={() => onNavigate(workHref({ view: "dispatch", project: slug }))}>查看本项目的任务派发 →</button></aside>}
+    detail={<aside className="oc-project-automation__policy"><span>任务派发</span>{dispatch.isPending ? <p>正在读取派发状态…</p> : (dispatch.isError && dispatch.data === undefined) || !row ? <p role="alert">{dispatch.error instanceof Error ? dispatch.error.message : "派发状态暂不可达。"}</p> : <><strong>{row.paused ? "本项目已暂停派发" : row.accepting ? "正在接受领取" : "全局派发已暂停"}</strong><dl><div><dt>等待领取</dt><dd>{row.waiting} 个 Task</dd></div><div><dt>正在进行</dt><dd>{held.length} 个 Task</dd></div></dl><button type="button" disabled={pause.isPending} onClick={() => pause.mutate(!row.paused)}>{row.paused ? "恢复本项目派发" : "暂停本项目派发"}</button><p>暂停只影响新的领取；已经被领取的 Task 继续进行。</p></>}{pause.isError ? <p role="alert">{pause.error instanceof Error ? pause.error.message : "派发状态未能更新"}</p> : null}<button type="button" onClick={() => onNavigate(`/cockpit?v=automation&automation_view=running&project=${encodeURIComponent(slug)}`)}>查看本项目的执行情况</button></aside>}
     evidence={<EvidenceFooter {...(dispatch.data ? { observedAt: dispatch.data.observed_at } : {})} items={[{ label: "Definition", value: definitionRef }, { label: "Dispatch", value: row ? (row.paused ? "paused" : "accepting") : "unknown" }]} />} />;
 }
 
@@ -350,8 +348,5 @@ export function WorkSurface({ surfaceId, route, onNavigate }: { readonly surface
   const { projects } = useProjectOptions();
   if (surfaceId === "work.dag") return <WorkDag route={route} projects={projects} onNavigate={onNavigate} />;
   if (surfaceId === "work.automation") return <WorkAutomation route={route} projects={projects} onNavigate={onNavigate} />;
-  if (surfaceId === "work.dispatch") return <DispatchSurface project={route.params.project ?? ""}
-    identity={<WorkIdentity route={route} view="dispatch" projects={projects} onNavigate={onNavigate} />}
-    navigation={<WorkNavigation route={route} current="dispatch" onNavigate={onNavigate} />} onNavigate={onNavigate} />;
   return <WorkBoard route={route} projects={projects} onNavigate={onNavigate} />;
 }

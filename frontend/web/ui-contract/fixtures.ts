@@ -1,8 +1,17 @@
 import { sealTeamTree } from "../../contract/fixtures/managed-team-tree.mjs";
 import type { Page, Route } from "@playwright/test";
 
+const quietModules = Object.fromEntries(["project", "work", "team", "system", "automation"].map((name) => [name, { waiting: 0, unseen: 0 }]));
+
+/** Nothing waits for the person and no Agent changed anything: no dots, a quiet bell. */
+export const quietAttentionFixture = {
+  ok: true, schema: "oc.attention/1", items: [], waiting: 0, modules: quietModules, observed_at: "2026-09-01T21:00:00+08:00",
+};
+
 export async function mockProbeApi(page: Page) {
   await page.route("**/v1/changes", (route) => route.fulfill({ status: 503, json: { detail: "UI fixture uses degraded realtime" } }));
+  await page.route("**/v1/attention", (route) => route.fulfill({ json: quietAttentionFixture }));
+  await page.route("**/v1/automation/seen", (route) => route.fulfill({ json: { ok: true, changed: false, marked: 0 } }));
   await page.route("**/v1/server-info", (route) => route.fulfill({
     contentType: "application/json",
     body: JSON.stringify({
@@ -543,20 +552,6 @@ export async function mockM6TodayApi(page: Page) {
       { ref: "resident-connection://external-fixture/lark-outgress", provider_ref: "resident-provider://external-fixture", name: "飞书回复与通知", kind: "connector", direction: "outbound", state: "declared", description: "消费 Information Outbox。", implementation: "Feishu OpenAPI", evidence: "外部上报；运行健康由系统页观测", detail_code: "", observed_at: "2026-09-06T09:30:00+08:00", control_mode: "agent-reported", supported_actions: ["read"], freshness: { state: "fresh" } },
     ],
   } }));
-  await page.route("**/v1/information/events?*", (route) => route.fulfill({ contentType: "application/json", body: JSON.stringify({
-    ok: true, schema: "oc.information-overview/1", observed_at: "2026-09-06T09:30:00+08:00",
-    owner: "information", provider: "external-information", officer: "info-interaction-officer",
-    stages: ["received", "enriched", "triaged", "actioned", "delivered", "archived", "failed"],
-    counts: { received: 0, enriched: 0, triaged: 1, actioned: 0, delivered: 0, archived: 0, failed: 0 },
-    events: [{ schema: "oc.information-event/1", event_id: "info_fixture", source: "lark", source_event_id: "om_fixture", kind: "message", stage: "triaged", priority: "p1", occurred_at: "2026-09-06T09:25:00+08:00", received_at: "2026-09-06T09:25:02+08:00", updated_at: "2026-09-06T09:26:00+08:00", payload: { text: "请核对今天的外部信息摘要" }, triage: { decision: "digest", summary: "外部信息摘要等待确认", action_ref: "", decided_by: "info-interaction-officer" }, history: [{ stage: "received", at: "2026-09-06T09:25:02+08:00" }, { stage: "triaged", at: "2026-09-06T09:26:00+08:00" }] }],
-    processor: { status: "configured", detail: "由获准外部 Agent 处理，Information 保留权威事件", instance_id: "information", role: "info-interaction-officer" },
-    source: { ok: true, state: "ready" },
-  }) }));
-  await page.route("**/v1/information/process", (route) => route.fulfill({ status: 201, contentType: "application/json", body: JSON.stringify({ ok: true, event_id: "info_fixture", run: { run_id: "run_information_fixture", status: "queued" } }) }));
-  await page.route("**/v1/project-resources/read?*", (route) => new URL(route.request().url()).searchParams.get("subject_ref") !== "project://focus" ? route.fallback() : route.fulfill({ contentType: "application/json", body: JSON.stringify({
-    ref: "project://focus/context/resources/focus.json", kind: "file", encoding: "utf-8", truncated: false,
-    content: JSON.stringify({ main_thread: "先解除算法训练的真实瓶颈", week_top: ["记录四段耗时", "完成三次复盘"], not_doing: ["盲目增加题量"] }),
-  }) }));
   await page.route("**/v1/messages/*/*", async (route) => {
     const request = route.request();
     const operation = /\/(read|snooze|acknowledge)$/.exec(new URL(request.url()).pathname)?.[1];
@@ -572,14 +567,74 @@ export async function mockM6TodayApi(page: Page) {
     }
     return route.fallback();
   });
+  const view = () => ({ schema: "oc.message-view/1", message, disposition,
+    effective_disposition: disposition ? (disposition.snoozed_until ? "snoozed" : "read") : "unread",
+    observed_at: "2026-09-01T21:00:00+08:00" });
   await page.route("**/v1/messages?*", async (route) => {
-    const view = { schema: "oc.message-view/1", message, disposition,
-      effective_disposition: disposition ? "read" : "unread", observed_at: "2026-09-01T21:00:00+08:00" };
     await route.fulfill({ contentType: "application/json", body: JSON.stringify({ ok: true,
-      schema: "oc.message-page/1", messages: [view], next_cursor: null,
+      schema: "oc.message-page/1", messages: [view()], next_cursor: null,
       source: { ok: true, state: "ready", owner: "message" } }) });
   });
+  // 自动化: the same message as the person sees it, with its type and who it waits for.
+  const hubMessage = () => ({ ...view(), type: { id: "alert", name: "系统告警", handling: "tell" },
+    module: "system", waiting_on: "you", unseen: false, decision: null });
+  let seat: Record<string, unknown> | null = null;
+  let definition = { ...hubDefinitionFixture };
+  const modules = () => ({ ...quietModules, system: { waiting: 1, unseen: 0 }, project: { waiting: 0, unseen: 1 } });
+  await page.route("**/v1/attention", (route) => route.fulfill({ json: {
+    ...quietAttentionFixture, items: [hubMessage()], waiting: 1, modules: modules() } }));
+  await page.route("**/v1/automation/overview", (route) => route.fulfill({ json: {
+    ok: true, schema: "oc.automation-overview/1", seat,
+    health: seat ? (seat.state === "paused" ? "paused" : "waiting") : "none", definition,
+    counts: { you: 1, router: 0, work: 0, unseen: 1 }, modules: modules(),
+    candidates: [
+      { client_id: "oc-hand-muse", label: "Muse", agent: "muse", last_seen_at: "2026-09-01T20:50:00+08:00", is_router: seat?.client_id === "oc-hand-muse" },
+      { client_id: "oc-hand-studio-mac", label: "studio-mac", agent: "codex", last_seen_at: null, is_router: false },
+    ],
+    sentence: "请用 OC 的 automation/router 开始替我值守。", observed_at: "2026-09-01T21:00:00+08:00" } }));
+  await page.route("**/v1/automation/messages?*", (route) => {
+    const filter = new URL(route.request().url()).searchParams.get("filter") ?? "you";
+    const messages = filter === "you" || filter === "all" || filter === "open" ? [hubMessage()] : [];
+    return route.fulfill({ json: { ok: true, schema: "oc.automation-messages/1", messages, count: messages.length,
+      truncated: false, observed_at: "2026-09-01T21:00:00+08:00" } });
+  });
+  await page.route("**/v1/automation/message?*", (route) => route.fulfill({ json: { ok: true, ...hubMessage(), decisions: [] } }));
+  await page.route("**/v1/automation/seat", (route) => {
+    const body = route.request().postDataJSON() as { client_id: string; label: string; agent: string };
+    seat = { schema: "oc.automation-seat/1", principal_ref: "principal://e2e", ...body, state: "on",
+      created_at: "2026-09-01T21:00:00+08:00", updated_at: "2026-09-01T21:00:00+08:00",
+      last_check_in_at: null, last_wake_at: null, revision: 1 };
+    return route.fulfill({ json: { ok: true, changed: true, seat } });
+  });
+  await page.route("**/v1/automation/seat/state", (route) => {
+    seat = { ...seat, state: (route.request().postDataJSON() as { state: string }).state };
+    return route.fulfill({ json: { ok: true, changed: true, seat } });
+  });
+  await page.route("**/v1/automation/seat/remove", (route) => { seat = null; return route.fulfill({ json: { ok: true, changed: true, seat: null } }); });
+  await page.route("**/v1/automation/definition", (route) => {
+    if (route.request().method() !== "POST") return route.fulfill({ json: { ok: true, definition } });
+    const { base_version: _base, ...draft } = route.request().postDataJSON() as Record<string, unknown>;
+    definition = { ...definition, ...draft, version: definition.version + 1, previous: definition.version || null,
+      saved_at: "2026-09-01T21:05:00+08:00", saved_by: "principal://e2e" } as typeof definition;
+    return route.fulfill({ status: 201, json: { ok: true, changed: true, definition } });
+  });
+  await page.route("**/v1/automation/definitions", (route) => route.fulfill({ json: { ok: true, definitions: definition.version ? [
+    { version: definition.version, previous: definition.previous, saved_at: definition.saved_at, saved_by: definition.saved_by, autonomy: definition.autonomy, digest: definition.digest },
+  ] : [] } }));
 }
+
+/** What a person has before they save anything: the built-in types, relay only. */
+export const hubDefinitionFixture = {
+  schema: "oc.automation-definition/1", principal_ref: "principal://e2e", version: 0,
+  previous: null as number | null, saved_at: null as string | null, saved_by: null as string | null,
+  direction: "", talk: "一句话说清，不超过 100 字。", notes: "", autonomy: "relay", digest: "d".repeat(64),
+  types: [
+    { id: "waiting", name: "等我回答", when: "有 Agent 在等我回答问题，或有内容等我确认。", sources: ["work.lease.waiting"], handling: "tell", project: "" },
+    { id: "blocked", name: "执行受阻", when: "任务卡住了，或者很久没有 Agent 来领。", sources: ["work.lease.blocked"], handling: "tell", project: "" },
+    { id: "alert", name: "系统告警", when: "OC 自己的某个部分出了问题。", sources: ["operations.component.red"], handling: "tell", project: "" },
+    { id: "unclassified", name: "未分类", when: "不属于上面任何一类。", sources: [], handling: "tell", project: "" },
+  ],
+};
 
 export async function mockM6KnowledgeSystemApi(page: Page) {
   // Account credentials: one program credential plus the admitted client Machines

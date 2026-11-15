@@ -140,7 +140,7 @@ test("first run is three steps: sign in, two circles, one sentence for the first
   // The first Agent arrives: the client settles into the Workspace on Agent › 连接.
   await page.evaluate(() => (window as unknown as { ocTest: { connectAgent(): void } }).ocTest.connectAgent());
   await expect(page.getByRole("heading", { level: 1, name: "Agent 已连接。" })).toBeVisible({ timeout: 10_000 });
-  await page.waitForURL(/\/cockpit\?v=agent&agent_view=connections$/, { timeout: 10_000 });
+  await page.waitForURL(/\/cockpit\?v=agent$/, { timeout: 10_000 });
 });
 
 test("a person without an Agent can go on, and the screen is then plain connection settings", async ({ page }) => {

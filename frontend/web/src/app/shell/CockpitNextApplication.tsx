@@ -24,7 +24,7 @@ function MobileSheet({ label, onClose, children }: { readonly label: string; rea
   return <Dialog open title={label} onOpenChange={(open) => { if (!open) onClose(); }} className="oc-next-mobile-sheet">{children}</Dialog>;
 }
 
-const PRIMARY_MOBILE_DOMAINS: readonly DomainId[] = ["today", "agent", "work"];
+const PRIMARY_MOBILE_DOMAINS: readonly DomainId[] = ["automation", "agent", "work"];
 
 function MobileNavigation({ active, branches, moreOpen, onOpenMore, moreButtonRef }: { readonly active: DomainId; readonly branches: readonly NavigationBranch[]; readonly moreOpen: boolean; readonly onOpenMore: () => void; readonly moreButtonRef: RefObject<HTMLButtonElement | null> }) {
   // 消息 · Agent · 工作 on the bar; 项目, 团队 and 系统 live under 更多.

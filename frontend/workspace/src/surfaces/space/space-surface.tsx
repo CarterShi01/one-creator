@@ -10,7 +10,7 @@ import { PROJECT_DOCUMENT_GENRES, type ProjectDocumentEntry, type ProjectDocumen
 import type { KnowledgePromotion } from "@oc/contract/project-knowledge";
 import { F2ObjectWorkspace, F3IndexReader, F4HierarchyBrowser } from "@/floorplans";
 import { EvidenceFooter, IdentityBand, SectionNavigation, ViewNavigation } from "@/ui";
-import { invalidateAfterReceipt, queryKeys, spaceApi, spaceQueries } from "@/query";
+import { invalidateAfterReceipt, queryKeys, spaceApi, spaceQueries, useSeen } from "@/query";
 import { ProjectWorkspace } from "./project-directory";
 import { ModuleActions } from "../actions";
 import "./space-surface.css";
@@ -380,7 +380,7 @@ function ProjectKnowledgeMaterial({ page, project, route, onNavigate }: { readon
     onSuccess: async () => invalidateAfterReceipt([
       queryKeys.space.knowledgePromotions(project.slug, ""),
       queryKeys.space.knowledgePromotion(project.slug, selectedId),
-      queryKeys.space.documents(project.slug, ""), queryKeys.today.overview(),
+      queryKeys.space.documents(project.slug, ""), queryKeys.hub.all,
     ]),
   });
   const pending = rows.filter((value) => value.state === "pending").length;
@@ -395,6 +395,8 @@ function ProjectKnowledgeMaterial({ page, project, route, onNavigate }: { readon
 
 function ProjectSurface({ page, route, surfaceId, onNavigate }: { readonly page: ResourcePage; readonly route: RouteSnapshot; readonly surfaceId: string; readonly onNavigate: (href: string) => void }) {
   const slug = objectId(route, "project"); const project = findProject(page, slug);
+  // Opening a project is looking at it: its "an Agent changed something" dot goes out.
+  useSeen("project", project ? `project://${project.slug}` : null);
   if (!project) return <PageFailure error={new Error(`Project ${slug} 不存在或当前身份不可见。`)} onRetry={() => onNavigate("/cockpit?v=projects")} />;
   if (surfaceId === "projects.intent-extension") return <IntentMaterial page={page} project={project} route={route} onNavigate={onNavigate} />;
   if (surfaceId === "projects.content") return route.params.content_view === "review" ? <ProjectKnowledgeMaterial page={page} project={project} route={route} onNavigate={onNavigate} /> : <ProjectResourcesMaterial page={page} project={project} route={route} onNavigate={onNavigate} />;

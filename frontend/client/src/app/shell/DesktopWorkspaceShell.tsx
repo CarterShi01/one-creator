@@ -4,6 +4,7 @@ import { DESKTOP_PROJECT_DIRECTORY_NODE, selectContextNavCollapsed, usePreferenc
 import { ApplicationNavigation } from "@/app/navigation/ApplicationNavigation";
 import { activeNavigationPath, type DomainId } from "@/app/navigation/navigation.model";
 import { AccountMenu } from "@/app/chrome/AccountMenu";
+import { AttentionBell } from "@/app/chrome/AttentionBell";
 import { QueryCacheStatus } from "@/app/chrome/QueryCacheStatus";
 import { openDesktopSettings } from "@/app/chrome/DesktopSettings";
 import { openDiagnostics } from "@/app/chrome/DiagnosticsPanel";
@@ -69,6 +70,7 @@ export function DesktopWorkspaceShell({ principal, onLogout, controller }: Works
           前往<kbd>{/Mac|iPhone|iPad/.test(navigator.platform) ? "⌘ K" : "Ctrl K"}</kbd>
         </button>
         {getPlatformBridge().capabilities.windows ? <button type="button" onClick={() => { void executeCommand("app.new-window", "button"); }} aria-label="在新窗口打开">新窗口</button> : null}
+        <AttentionBell onNavigate={navigateWorkspace} />
         {/* Once the person is in, their account lives at the top right. */}
         <div className="oc-desktop-workspace__account" data-desktop-account>
           <AccountMenu email={email} displayName={accountName} onManage={() => { void getPlatformBridge().openAccount(); }}

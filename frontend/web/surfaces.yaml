@@ -10,35 +10,9 @@ canonical_origin: "https://oc.example"
 support_states: [pending, skeleton, read, write-preview, complete, default-next, retired-legacy]
 
 surfaces:
-  - id: today.attention
-    title: 消息
-    canonical_route: "/"
-    legacy_match: "v absent|v=home"
-    route_params: [v, today_view, act, f, mode, msg]
-    platforms: [desktop, web, mobile]
-    floorplan: F1-attention-worklist
-    reads: [overview, message.list, message.get, information.events]
-    actions: [message.read, message.snooze, message.acknowledge]
-    priority: 20
-    migration: migrate
-    status: complete
-
-  - id: agent.runtime
-    title: Agent / 运行
-    canonical_route: "/?v=agent"
-    legacy_match: "v=workbench|v=runtime-center|v=runtime|v=agent&agent_view=execution"
-    route_params: [v, agent_view]
-    platforms: [desktop, web, mobile]
-    floorplan: F5-dense-operations
-    reads: [work.dispatch]
-    actions: []
-    priority: 40
-    migration: migrate
-    status: complete
-
   - id: agent.connections
     title: Agent / Agent 与连接
-    canonical_route: "/?v=agent&agent_view=connections"
+    canonical_route: "/?v=agent"
     legacy_match: "v=workbench&runtime_view=resources|v=onboarding&connection_view=machines|add"
     route_params: [v, agent_view, agent]
     platforms: [desktop, web]
@@ -72,32 +46,6 @@ surfaces:
     reads: [agent-knowledge, reconciliation.run, reconciliation.bindings]
     actions: [reconciliation.request, reconciliation.decision, reconciliation.resume, sync-binding.state]
     priority: 42
-    migration: migrate
-    status: complete
-
-  - id: agent.autopilot
-    title: Agent / 自动驾驶
-    canonical_route: "/?v=agent&agent_view=autopilot"
-    legacy_match: "new"
-    route_params: [v, agent_view]
-    platforms: [desktop, web]
-    floorplan: F5-dense-operations
-    reads: [work.dispatch, autopilot.setup]
-    actions: [autopilot.registration, autopilot.machine-remove]
-    priority: 41
-    migration: migrate
-    status: complete
-
-  - id: agent.automation.schedules
-    title: Agent / 自动化
-    canonical_route: "/?v=agent&agent_view=automation"
-    legacy_match: "v=automation|v=assistant&assistant=automation|v=cron|v=agent&agent_view=automation&automation_view=projects|v=workbench&runtime_view=schedules"
-    route_params: [v, agent_view, job]
-    platforms: [desktop, web]
-    floorplan: F3-index-reader
-    reads: [automation, cron.job, cron.runs, cron.output]
-    actions: [cron.create, cron.update, cron.run, cron.enable, cron.disable, cron.delete]
-    priority: 44
     migration: migrate
     status: complete
 
@@ -244,19 +192,6 @@ surfaces:
     migration: migrate
     status: complete
 
-  - id: work.dispatch
-    title: 工作 / 任务派发
-    canonical_route: "/?v=work&work_view=dispatch"
-    legacy_match: "v=agent&agent_view=dispatch"
-    route_params: [v, work_view, project]
-    platforms: [desktop, web, mobile]
-    floorplan: F5-dense-operations
-    reads: [work.dispatch]
-    actions: [dispatch.pause]
-    priority: 7
-    migration: migrate
-    status: complete
-
   - id: work.automation
     title: 工作 / 项目自动化
     canonical_route: "/?v=work&work_view=automation&project=%7Bid%7D"
@@ -267,6 +202,58 @@ surfaces:
     reads: [work.dispatch, project.resources.read]
     actions: [project.resources.write, dispatch.pause]
     priority: 8
+    migration: migrate
+    status: complete
+
+  - id: automation.router
+    title: 自动化 / 中控
+    canonical_route: "/?v=automation"
+    legacy_match: "today_view=direction"
+    route_params: [v, automation_view]
+    platforms: [desktop, web]
+    floorplan: F10-settings-admission
+    reads: [automation.overview, automation.definitions]
+    actions: [automation.seat, automation.seat-state, automation.seat-remove, automation.definition-save, automation.definition-restore]
+    priority: 20
+    migration: migrate
+    status: complete
+
+  - id: automation.messages
+    title: 自动化 / 消息
+    canonical_route: "/?v=automation&automation_view=messages"
+    legacy_match: "v absent with msg|today_view=attention|today_view=external|today_view=updates"
+    route_params: [v, automation_view, f, tag, msg]
+    platforms: [desktop, web, mobile]
+    floorplan: F1-attention-worklist
+    reads: [automation.messages, automation.message, automation.overview]
+    actions: [message.read, message.snooze, message.acknowledge, automation.work-confirm]
+    priority: 21
+    migration: migrate
+    status: complete
+
+  - id: automation.running
+    title: 自动化 / 执行
+    canonical_route: "/?v=automation&automation_view=running"
+    legacy_match: "v=workbench&workbench=execution|v=runtime|v=agent&agent_view=execution|v=agent&agent_view=dispatch|v=agent&agent_view=autopilot|v=work&work_view=dispatch"
+    route_params: [v, automation_view, project]
+    platforms: [desktop, web, mobile]
+    floorplan: F5-dense-operations
+    reads: [work.dispatch, autopilot.setup]
+    actions: [dispatch.pause, autopilot.registration, autopilot.machine-remove]
+    priority: 22
+    migration: migrate
+    status: complete
+
+  - id: automation.schedules
+    title: 自动化 / 定时
+    canonical_route: "/?v=automation&automation_view=schedules"
+    legacy_match: "v=agent&agent_view=automation|v=assistant&assistant=automation|v=cron|v=agent&agent_view=automation&automation_view=projects|v=workbench&runtime_view=schedules"
+    route_params: [v, automation_view, job]
+    platforms: [desktop, web]
+    floorplan: F3-index-reader
+    reads: [automation, cron.job, cron.runs, cron.output]
+    actions: []
+    priority: 44
     migration: migrate
     status: complete
 

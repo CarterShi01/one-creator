@@ -2,7 +2,7 @@ import { expect, test, type Route } from "@playwright/test";
 import { mockM5Api, mockM6KnowledgeSystemApi, mockM6TodayApi, mockProbeApi } from "../../web/ui-contract/fixtures";
 
 for (const scenario of [
-  { name: "消息", href: "/cockpit?msg=msg_0123456789abcdef01234567", prefix: "message", text: "决定是否调整动态规划训练配比" },
+  { name: "消息", href: "/cockpit?v=automation&automation_view=messages&msg=msg_0123456789abcdef01234567", prefix: "hub", text: "决定是否调整动态规划训练配比" },
   { name: "项目", href: "/cockpit?v=projects&obj=project%3Aalgorithm_practice", prefix: "space", text: "建立可复盘的算法训练闭环。" },
   { name: "工作", href: "/cockpit?v=work&project=algorithm_practice", prefix: "work", text: "DP 状态定义复盘" },
 ]) {

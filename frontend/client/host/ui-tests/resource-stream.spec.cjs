@@ -25,6 +25,16 @@ async function launch(backend, profile) {
   });
 }
 
+/** 自动化 › 消息 with every filter off, reached in-app so the document is not reloaded. */
+async function openAllMessages(page) {
+  await expect(page.getByRole("navigation", { name: "业务导航" }).getByRole("link", { name: "自动化", exact: true })).toBeVisible();
+  await page.evaluate(() => {
+    window.history.pushState(null, "", "/cockpit?v=automation&automation_view=messages&f=all");
+    window.dispatchEvent(new Event("cockpit-route-change"));
+  });
+  await expect(page.getByRole("heading", { name: "消息", exact: true })).toBeVisible();
+}
+
 test("native main-process SSE delivers a real MCP write in 2s without business polling or renderer credentials", async ({}, info) => {
   test.setTimeout(90_000);
   const backend = await startResourceFixture();
@@ -32,8 +42,7 @@ test("native main-process SSE delivers a real MCP write in 2s without business p
   try {
     app = await launch(backend, info.outputPath("profile"));
     const page = await app.firstWindow();
-    await expect(page.getByRole("link", { name: "状态更新", exact: true })).toBeVisible();
-    await page.getByRole("link", { name: "状态更新", exact: true }).click();
+    await openAllMessages(page);
     await expect.poll(() => page.evaluate(async () => (await window.oc.resourceChanges.state()).state)).toBe("live");
     const documentId = await page.evaluate(() => {
       window.clientDocumentId = crypto.randomUUID();
@@ -43,7 +52,7 @@ test("native main-process SSE delivers a real MCP write in 2s without business p
     await expect(page).toHaveURL("oc-app://workspace/connect");
     expect(await page.evaluate(() => window.clientDocumentId)).toBe(documentId);
     await page.goBack();
-    await expect(page.getByRole("heading", { name: "状态更新", exact: true })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "消息", exact: true })).toBeVisible();
     expect(await page.evaluate(() => window.clientDocumentId)).toBe(documentId);
     await app.evaluate(({ Menu }) => {
       const settings = Menu.getApplicationMenu().items[0].submenu.items.find((item) => item.label === "连接与运行状态");
@@ -52,7 +61,7 @@ test("native main-process SSE delivers a real MCP write in 2s without business p
     await expect(page).toHaveURL("oc-app://workspace/connect");
     expect(await page.evaluate(() => window.clientDocumentId)).toBe(documentId);
     await page.goBack();
-    await expect(page.getByRole("heading", { name: "状态更新", exact: true })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "消息", exact: true })).toBeVisible();
     const connectionButton = page.getByRole("button", { name: "连接设置", exact: true });
     await connectionButton.focus();
     await page.keyboard.press("Control+k");
@@ -106,12 +115,11 @@ test("resource windows share one main stream and restore scoped locations and ge
   try {
     app = await launch(backend, profile);
     let first = await app.firstWindow();
-    await expect(first.getByRole("link", { name: "状态更新", exact: true })).toBeVisible();
-    await first.getByRole("link", { name: "状态更新", exact: true }).click();
+    await openAllMessages(first);
     const opened = app.waitForEvent("window");
     await first.getByRole("button", { name: "在新窗口打开", exact: true }).click();
     let second = await opened;
-    await expect(second.getByRole("heading", { name: "状态更新", exact: true })).toBeVisible();
+    await expect(second.getByRole("heading", { name: "消息", exact: true })).toBeVisible();
     await expect.poll(() => second.evaluate(async () => (await window.oc.resourceChanges.state()).state)).toBe("live");
     expect((await backend.reads())._streams).toMatchObject({ active: 1, total: 1, peak: 1 });
     await second.evaluate(async () => {
@@ -121,7 +129,7 @@ test("resource windows share one main stream and restore scoped locations and ge
     await backend.publish("both-windows");
     for (const page of [first, second]) await expect(page.getByText("MCP 实时消息 both-windows", { exact: true }).first()).toBeVisible();
     const closedWindow = app.waitForEvent("window");
-    await second.evaluate(() => window.oc.windows.open("/cockpit?today_view=direction"));
+    await second.evaluate(() => window.oc.windows.open("/cockpit?v=automation"));
     const third = await closedWindow;
     await third.close();
     await expect.poll(() => app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().length)).toBe(2);
@@ -135,7 +143,7 @@ test("resource windows share one main stream and restore scoped locations and ge
     app = await launch(backend, profile);
     await expect.poll(() => app.windows().length).toBe(2);
     [first, second] = app.windows();
-    for (const page of [first, second]) await expect(page.getByRole("heading", { name: "状态更新", exact: true })).toBeVisible();
+    for (const page of [first, second]) await expect(page.getByRole("heading", { name: "消息", exact: true })).toBeVisible();
     expect(await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().map((window) => window.getNormalBounds()))).toEqual(geometry);
     const requests = await backend.reads();
     expect(requests._streams.active).toBe(1);
@@ -152,7 +160,7 @@ test("an ordinary external file edit refreshes the native reader without importi
   try {
     app = await launch(backend, info.outputPath("file-profile"));
     const page = await app.firstWindow();
-    await expect(page.getByRole("link", { name: "状态更新", exact: true })).toBeVisible();
+    await expect(page.getByRole("navigation", { name: "业务导航" }).getByRole("link", { name: "自动化", exact: true })).toBeVisible();
     await page.goto("oc-app://workspace/cockpit?v=onboarding&system=files&path=projects%2Fwatch%2Fresources%2Fnote.md");
     const reader = page.getByRole("article", { name: "projects/watch/resources/note.md", exact: true });
     await expect(reader).toContainText("watcher-before");

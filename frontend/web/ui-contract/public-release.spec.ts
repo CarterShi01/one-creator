@@ -41,7 +41,7 @@ test("public candidate preserves deep link, admission and PWA delivery policy", 
   const handbookChapter = await request.get("/handbook/06-daily-loop.html");
   expect(handbookChapter.status()).toBe(200);
   const handbookChapterHtml = await handbookChapter.text();
-  expect(handbookChapterHtml).toContain("<h1>每天从消息开始</h1>");
+  expect(handbookChapterHtml).toContain("<h1>自动化：中控、消息与执行</h1>");
   expect(handbookChapterHtml).toContain('class="continuation-heading"');
   expect(handbookChapterHtml).toContain('href="07-plan-and-track-work.html"');
 

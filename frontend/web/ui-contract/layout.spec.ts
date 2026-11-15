@@ -76,14 +76,14 @@ test("Team cross-role work unfolds in recursive A0 and the selected Role owns on
   await capture(page, "team-desktop");
 });
 
-test("navigation is 消息 · Agent · 项目 · 团队 · 工作 · 系统 and Work owns board, graph and dispatch", async ({ page }) => {
+test("navigation is Agent · 项目 · 团队 · 工作 · 自动化 · 系统 and Work owns board and graph", async ({ page }) => {
   test.slow();
   const navigation = page.getByRole("navigation", { name: "业务导航" });
   await page.goto("/cockpit?v=work&project=algorithm_practice");
-  await expect(navigation.locator(".oc-application-navigation__domains > li > .oc-application-navigation__domain-row > a")).toHaveText(["消息", "Agent", "项目", "团队", "工作", "系统"]);
-  await expect(navigation.locator('.oc-application-navigation__sections[data-depth="1"] > li > .oc-application-navigation__section-row > a')).toHaveText(["看板", "依赖图", "任务派发"]);
+  await expect(navigation.locator(".oc-application-navigation__domains > li > .oc-application-navigation__domain-row > a > span:first-of-type")).toHaveText(["Agent", "项目", "团队", "工作", "自动化", "系统"]);
+  await expect(navigation.locator('.oc-application-navigation__sections[data-depth="1"] > li > .oc-application-navigation__section-row > a')).toHaveText(["看板", "依赖图"]);
   const taskTabs = page.getByRole("navigation", { name: "工作视图" });
-  await expect(taskTabs.getByRole("link")).toHaveText(["看板", "依赖图", "任务派发", "自动化"]);
+  await expect(taskTabs.getByRole("link")).toHaveText(["看板", "依赖图", "自动化"]);
   await expect(taskTabs.getByRole("link", { name: "看板" })).toHaveAttribute("aria-current", "page");
   await capture(page, "task-board-desktop");
   await page.getByRole("button", { name: /DP 状态定义复盘/ }).click();
@@ -237,7 +237,7 @@ test("a failed Project route refresh keeps its directory and page chrome retryab
 test("Work under a Project filter exposes its local automation definition and Project dispatch", async ({ page }) => {
   await page.goto("/cockpit?v=work&work_view=automation&project=algorithm_practice");
   const taskTabs = page.getByRole("navigation", { name: "工作视图" });
-  await expect(taskTabs.getByRole("link")).toHaveText(["看板", "依赖图", "任务派发", "自动化"]);
+  await expect(taskTabs.getByRole("link")).toHaveText(["看板", "依赖图", "自动化"]);
   await expect(taskTabs.getByRole("link", { name: "自动化" })).toHaveAttribute("aria-current", "page");
   await expect(page.getByRole("heading", { name: /如何持续运行/ })).toBeVisible();
   await expect(page.getByText("resources/automation.md", { exact: true })).toBeVisible();
@@ -329,13 +329,13 @@ test("object headers return to their semantic parent and preserve index context"
   await expect(project).toBeFocused();
 });
 
-test("Work dispatch and Infra expose stable focused work modes", async ({ page }) => {
+test("自动化 › 执行 and Infra expose stable focused work modes", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 1000 });
-  await page.goto("/cockpit?v=work&work_view=dispatch");
-  const runtime = page.getByRole("navigation", { name: "工作视图" });
-  await expect(runtime.getByRole("link")).toHaveText(["看板", "依赖图", "任务派发"]);
+  await page.goto("/cockpit?v=automation&automation_view=running");
+  const runtime = page.getByRole("navigation", { name: "自动化", exact: true });
+  await expect(runtime.getByRole("link")).toHaveText(["中控", /^消息/, "执行", "定时"]);
   await expect(runtime.locator("small")).toHaveCount(0);
-  await expect(runtime.getByRole("link", { name: "任务派发" })).toHaveAttribute("aria-current", "page");
+  await expect(runtime.getByRole("link", { name: "执行" })).toHaveAttribute("aria-current", "page");
   await expect(page.locator(".oc-dispatch-lease")).toHaveCount(1);
   await expect(page.locator(".oc-dispatch-project")).toHaveCount(2);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
@@ -344,9 +344,9 @@ test("Work dispatch and Infra expose stable focused work modes", async ({ page }
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
   await capture(page, "agent-dispatch-mobile");
   await page.setViewportSize({ width: 1440, height: 1000 });
-  await page.goto("/cockpit?v=agent&agent_view=automation");
+  await page.goto("/cockpit?v=automation&automation_view=schedules");
   await expect(page.getByRole("navigation", { name: "自动化类型" })).toHaveCount(0);
-  await expect(page.getByText("OC 只记录运行在各个 Agent 上的自动化，不在 OC 里执行或触发它们。")).toBeVisible();
+  await expect(page.getByText("这些定时任务跑在各个 Agent 自己那边。OC 只记录，不执行也不触发。")).toBeVisible();
 
   await page.goto("/cockpit?v=onboarding&system=infra&axis=layer");
   const infra = page.getByRole("navigation", { name: "基础设施工作视角" });
@@ -359,7 +359,7 @@ test("Work dispatch and Infra expose stable focused work modes", async ({ page }
 test("Agent owns connections while System keeps access and diagnosis", async ({ page }) => {
   test.slow();
   await page.setViewportSize({ width: 1440, height: 1000 });
-  await page.goto("/cockpit?v=agent&agent_view=connections");
+  await page.goto("/cockpit?v=agent");
   await expect(page.getByRole("region", { name: "已接入的 Agent" })).toBeVisible();
   await expect(page.getByText("Session", { exact: true })).toHaveCount(0);
   await page.getByRole("button", { name: "＋ 接入 Agent" }).click();

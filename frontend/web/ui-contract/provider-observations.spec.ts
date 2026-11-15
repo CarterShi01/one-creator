@@ -18,7 +18,7 @@ test("empty Provider observations explain independent use without native chat co
   await expect(surface).toContainText("不会自动安装执行引擎");
   await expect(surface.getByRole("textbox")).toHaveCount(0);
   await surface.getByRole("button", { name: "查看 Agent 接入" }).click();
-  await expect(page).toHaveURL(/v=agent&agent_view=connections/);
+  await expect(page).toHaveURL(/\/cockpit\?v=agent$/);
   expect(writes).toEqual([]);
 });
 

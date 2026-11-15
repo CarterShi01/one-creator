@@ -1,29 +1,34 @@
 import { useQuery } from "@tanstack/react-query";
 import { useOperationMutation as useMutation } from "@/query/operation-mutation";
 import { messageDispositionMutation } from "@/query/message.mutations";
-import type { MessagePriority, MessageView } from "@oc/contract/message";
-import { messageQueries } from "@/query";
+import type { MessagePriority } from "@oc/contract/message";
+import { hubQueries, invalidateAfterReceipt, queryKeys } from "@/query";
 import { messageTaskLink } from "@/query/message-navigation";
 import { MobileNotifications } from "./MobileNotifications";
 import { mobileTaskHref, navigateMobileHref } from "./mobile-router";
 import { relativeTime } from "./mobile-time";
-
-function actionable(view: MessageView): boolean { return view.message.kind === "action_required"; }
 
 const priorityLabel: Readonly<Record<MessagePriority, string>> = { urgent: "紧急", high: "重要", normal: "待处理", low: "不急" };
 const priorityRank: Readonly<Record<MessagePriority, number>> = { urgent: 0, high: 1, normal: 2, low: 3 };
 
 type Operation = "read" | "snooze" | "acknowledge";
 
+/**
+ * The phone's home: what waits for the person, the same list the desktop bell
+ * shows. Things the router or a worker Agent is still handling are not here.
+ */
 export function MobileMessagesSurface() {
-  const inbox = useQuery(messageQueries.list("open"));
-  const mutation = useMutation(messageDispositionMutation());
-  if (inbox.isPending) return <section className="oc-mobile-next__state" aria-busy="true"><h1>正在读取消息…</h1></section>;
-  if ((inbox.isError && inbox.data === undefined)) return <section className="oc-mobile-next__state" role="alert"><h1>消息暂时读取不到</h1><p>检查网络后重试。</p><button type="button" onClick={() => void inbox.refetch()}>重新读取</button></section>;
-  const messages = inbox.data.messages.filter(actionable)
+  const inbox = useQuery(hubQueries.attention());
+  const mutation = useMutation({
+    ...messageDispositionMutation(),
+    onSuccess: () => invalidateAfterReceipt([queryKeys.hub.all, queryKeys.message.all]),
+  });
+  if (inbox.isPending) return <section className="oc-mobile-next__state" aria-busy="true"><h1>正在读取等你处理的事…</h1></section>;
+  if ((inbox.isError && inbox.data === undefined)) return <section className="oc-mobile-next__state" role="alert"><h1>暂时读取不到</h1><p>检查网络后重试。</p><button type="button" onClick={() => void inbox.refetch()}>重新读取</button></section>;
+  const messages = [...inbox.data.items]
     .sort((left, right) => priorityRank[left.message.priority] - priorityRank[right.message.priority]);
-  return <section className="oc-mobile-next__surface" aria-label="消息">
-    <header className="oc-mobile-next__heading"><h1>消息</h1><p>{messages.length ? `${messages.length} 件事需要你处理` : "只留下需要你处理的事。"}</p></header>
+  return <section className="oc-mobile-next__surface" aria-label="等你处理">
+    <header className="oc-mobile-next__heading"><h1>等你</h1><p>{inbox.data.waiting ? `${inbox.data.waiting} 件事等你处理` : "这里只留下需要你处理的事。"}</p></header>
     {!messages.length ? <div className="oc-mobile-next__empty">
       <svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" /><path d="m8 12.5 2.8 2.8L16.2 9.5" /></svg>
       <strong>现在没有需要你处理的事</strong><p>有阻塞、重要事项或需要你判断的问题时，会出现在这里。</p>
@@ -34,7 +39,7 @@ export function MobileMessagesSurface() {
       const unread = view.effective_disposition === "unread";
       const act = (operation: Operation) => mutation.mutate({ view, operation });
       return <article key={message.message_id} data-priority={message.priority} data-unread={unread || undefined}>
-        <header><span>{priorityLabel[message.priority]}</span><time dateTime={message.received_at}>{relativeTime(message.received_at)}</time></header>
+        <header><span>{view.type.name} · {priorityLabel[message.priority]}</span><time dateTime={message.received_at}>{relativeTime(message.received_at)}</time></header>
         <h2>{message.summary}</h2>
         {message.instruction ? <p>{message.instruction}</p> : null}
         <footer>

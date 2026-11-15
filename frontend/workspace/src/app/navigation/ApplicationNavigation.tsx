@@ -1,5 +1,8 @@
 import { useEffect, type MouseEvent } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { AttentionMark } from "@/ui";
 import { NavigationIcon } from "@/ui/enterprise";
+import { hubQueries } from "@/query";
 import { useWorkspaceUi } from "@/state";
 import { activeNavigationPath, navigationNodeIsCurrent, type DomainId, type NavigationBranch, type NavigationNode } from "./navigation.model";
 import "./application-navigation.css";
@@ -18,6 +21,11 @@ export function ApplicationNavigation({ active, currentSurfaceId, collapsed, ver
   readonly expandedDomain?: DomainId | undefined;
   readonly onExpandDomain?: (domain: DomainId | undefined) => void;
 }) {
+  // What waits for the person in each module, and where an Agent changed
+  // something they have not looked at yet. Missing data shows no mark.
+  const attention = useQuery(hubQueries.attention()).data?.modules;
+  const mark = (node: NavigationNode) => node.attention && attention?.[node.attention]
+    ? <AttentionMark waiting={attention[node.attention].waiting} unseen={attention[node.attention].unseen} /> : null;
   const expandedNodeIds = useWorkspaceUi((state) => state.expandedNodeIds);
   const setNodeExpanded = useWorkspaceUi((state) => state.setNodeExpanded);
   useEffect(() => {
@@ -45,6 +53,7 @@ export function ApplicationNavigation({ active, currentSurfaceId, collapsed, ver
       return <li key={item.id} data-current={current || undefined}>
         <div className="oc-application-navigation__section-row">
           <a href={item.href} data-navigation-id={item.id} aria-current={current && !children.length ? "page" : undefined} onClick={(event) => follow(event, item.href, children.length ? key : undefined)}><span>{item.label}</span></a>
+          {mark(item)}
           {children.length ? <button type="button" aria-label={`${expanded ? "收起" : "展开"}${item.label}`} aria-expanded={expanded} onClick={() => setNodeExpanded(key, !expanded)}><Chevron /></button> : null}
         </div>
         {children.length && expanded ? renderNodes(children, branchId, depth + 1) : null}
@@ -63,6 +72,7 @@ export function ApplicationNavigation({ active, currentSurfaceId, collapsed, ver
             <a href={branch.href} data-navigation-id={branch.id} title={branch.label} onClick={(event) => follow(event, branch.href, key, branch.id)} aria-current={current && !branch.children.length ? "page" : undefined}>
               <NavigationIcon name={branch.icon} /><span>{branch.label}</span>
             </a>
+            {mark(branch)}
             {!collapsed && branch.children.length ? <button type="button" aria-label={`${expanded ? "收起" : "展开"}${branch.label}`} aria-expanded={expanded} onClick={() => onExpandDomain ? onExpandDomain(expanded ? undefined : branch.id) : setNodeExpanded(key, !expanded)}><Chevron /></button> : null}
           </div>
           {!collapsed && expanded && branch.children.length ? renderNodes(branch.children, branch.id, 1) : null}

@@ -97,7 +97,7 @@ export function AgentConnectionsSurface({ route, navigation, onNavigate }: {
   const agents = dispatch.data?.agents ?? [];
   const selected = agents.find((row) => row.agent_key === route.params.agent);
   const select = (key: string | null) => {
-    const params = new URLSearchParams({ v: "agent", agent_view: "connections" });
+    const params = new URLSearchParams({ v: "agent" });
     if (key) params.set("agent", key);
     onNavigate(`/cockpit?${params.toString()}`);
   };
@@ -105,7 +105,7 @@ export function AgentConnectionsSurface({ route, navigation, onNavigate }: {
   if ((dispatch.isError && dispatch.data === undefined)) return <section className="oc-agent-state" role="alert"><h1>Agent 连接暂不可达</h1><p>已有接入不会因此被删除，也不会被显示成“没有”。</p><button type="button" onClick={() => void dispatch.refetch()}>重新读取</button></section>;
   const counts = { on_call: 0, periodic: 0, needs_reminder: 0 };
   for (const agent of agents) counts[agent.state] += 1;
-  return <F5DenseOperations label="Agent Connections" state="normal" route={{ canonicalHref: "/cockpit?v=agent&agent_view=connections", detailParam: "agent", detailPresentation: "drawer", selectionActive: Boolean(selected || showSetup), restorationKey: "agent-connections-title" }}
+  return <F5DenseOperations label="Agent Connections" state="normal" route={{ canonicalHref: "/cockpit?v=agent", detailParam: "agent", detailPresentation: "drawer", selectionActive: Boolean(selected || showSetup), restorationKey: "agent-connections-title" }}
     identity={<IdentityBand eyebrow="Agent" title="Agent 与连接" meta={<span>{agents.length} 个 Agent · {counts.on_call} 个随叫随到 · {counts.periodic} 个定时查看 · {counts.needs_reminder} 个需要你提醒</span>} actions={<><ModuleActions module="agent" /><button type="button" onClick={() => { setShowSetup(true); select(null); }}>＋ 接入 Agent</button></>} />}
     tertiaryNavigation={navigation}
     toolbar={<div className="oc-agent-tools"><p>每个 Agent 只看一件事：有任务时它多快会来领取。</p><button type="button" disabled={dispatch.isFetching} onClick={() => void dispatch.refetch()}>{dispatch.isFetching ? "正在检查…" : "重新检查"}</button></div>}

@@ -29,7 +29,7 @@ test("installed production phone shell cold-starts fully offline, shows cached f
   offline.on("response", (response) => { if (new URL(response.url()).pathname.startsWith("/v1/") && response.ok()) factsReturned++; });
   offline.on("request", (request) => { if (!["GET", "HEAD"].includes(request.method())) writes++; });
   await offline.goto(`${baseURL}/m`, { waitUntil: "domcontentloaded" });
-  await expect(offline.getByRole("heading", { name: "消息", exact: true })).toBeVisible();
+  await expect(offline.getByRole("heading", { name: "等你", exact: true })).toBeVisible();
   await expect(offline.getByText(text, { exact: true })).toBeVisible();
   await expect(offline.locator(".oc-cache-status")).toContainText("当前离线");
   expect(factsReturned).toBe(0);

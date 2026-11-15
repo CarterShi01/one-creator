@@ -13,10 +13,16 @@ test("back and forward restore the selected message, actual scroll and focus wit
         received_at: "2026-09-01T20:30:01Z", resolved_at: null, withdrawn_at: null, withdraw_reason: null,
         revision: 1, payload_digest: "a".repeat(64) } };
   });
-  await page.route("**/v1/messages?*", (route) => route.fulfill({ json: {
-    ok: true, schema: "oc.message-page/1", messages, next_cursor: null, source: { ok: true, state: "ready", owner: "message" },
+  const hub = messages.map((view) => ({ ...view, type: { id: "alert", name: "系统告警", handling: "tell" },
+    module: "system", waiting_on: "you", unseen: false, decision: null }));
+  await page.route("**/v1/automation/messages?*", (route) => route.fulfill({ json: {
+    ok: true, schema: "oc.automation-messages/1", messages: hub, count: hub.length, truncated: false, observed_at: "2026-09-01T21:00:00Z",
   } }));
-  await page.goto("/cockpit");
+  await page.route("**/v1/automation/message?*", (route) => {
+    const ref = new URL(route.request().url()).searchParams.get("message_ref");
+    return route.fulfill({ json: { ok: true, ...hub.find((item) => item.message.ref === ref), decisions: [] } });
+  });
+  await page.goto("/cockpit?v=automation&automation_view=messages");
   const rows = page.locator(".oc-m6-attention-list > button");
   await expect(rows).toHaveCount(80);
   const documentId = await page.evaluate(() => {
@@ -28,7 +34,7 @@ test("back and forward restore the selected message, actual scroll and focus wit
   const selectedHref = new URL(page.url()).search;
   const scroll = page.locator(".oc-desktop-workspace__canvas");
   await scroll.evaluate((element) => { element.scrollTop = 500; });
-  await page.locator("#today-title").focus();
+  await page.locator("#hub-messages-title").focus();
   await expect.poll(() => scroll.evaluate((element) => element.scrollTop)).toBe(500);
   await page.getByRole("navigation", { name: "业务导航" }).getByRole("link", { name: "Agent", exact: true }).click();
   await expect(page).toHaveURL(/v=agent/);
@@ -36,7 +42,7 @@ test("back and forward restore the selected message, actual scroll and focus wit
   await expect.poll(() => new URL(page.url()).search).toBe(selectedHref);
   await expect(rows.filter({ hasText: "历史位置验收 30" })).toHaveAttribute("aria-current", "true");
   await expect.poll(() => scroll.evaluate((element) => element.scrollTop)).toBe(500);
-  await expect(page.locator("#today-title")).toBeFocused();
+  await expect(page.locator("#hub-messages-title")).toBeFocused();
   await page.goForward();
   await expect(page).toHaveURL(/v=agent/);
   await expect.poll(() => page.evaluate(() => document.documentElement.dataset.journey)).toBe(documentId);

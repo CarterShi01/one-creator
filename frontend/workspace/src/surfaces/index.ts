@@ -1,4 +1,4 @@
 export * from "./space";
-export * from "./today";
+export * from "./automation";
 export * from "./system";
 export * from "./agent";

@@ -35,11 +35,17 @@ test("second native launch displays cached content before any HTTP response and 
       login_required: true, authed: true, user: "alice",
       principal: { kind: "founder", id: "alice", identity: null, permissions: [], permission_revision: 1, access_revision: 0 },
     });
-    if (url.pathname === "/v1/messages") return reply(200, {
-      ok: true, schema: "oc.message-page/1", messages: [{
-        schema: "oc.message-view/1", message, disposition: null,
-        effective_disposition: "unread", observed_at: "2026-11-12T00:00:00Z",
-      }], next_cursor: null, source: { ok: true, state: "ready", owner: "message" },
+    // 自动化 › 消息 reads the message as the person sees it: typed, and waiting for them.
+    const hub = { schema: "oc.message-view/1", message, disposition: null, effective_disposition: "unread",
+      observed_at: "2026-11-12T00:00:00Z", type: { id: "alert", name: "系统告警", handling: "tell" },
+      module: "system", waiting_on: "you", unseen: false, decision: null };
+    const quiet = Object.fromEntries(["project", "work", "team", "system", "automation"].map((name) => [name, { waiting: 0, unseen: 0 }]));
+    if (url.pathname === "/v1/automation/messages") return reply(200, {
+      ok: true, schema: "oc.automation-messages/1", messages: [hub], count: 1, truncated: false, observed_at: "2026-11-12T00:00:00Z",
+    });
+    if (url.pathname === "/v1/attention") return reply(200, {
+      ok: true, schema: "oc.attention/1", items: [hub], waiting: 1,
+      modules: { ...quiet, system: { waiting: 1, unseen: 0 } }, observed_at: "2026-11-12T00:00:00Z",
     });
     return reply(404, { error: "not_found" });
   });
@@ -69,11 +75,17 @@ test("second native launch displays cached content before any HTTP response and 
   try {
     app = await launch();
     let page = await app.firstWindow();
+    // The home is 项目; open 自动化 › 消息 in-app so the next launch restores it.
+    await expect(page.getByRole("navigation", { name: "业务导航" })).toBeVisible();
+    await page.evaluate(() => {
+      window.history.pushState(null, "", "/cockpit?v=automation&automation_view=messages");
+      window.dispatchEvent(new Event("cockpit-route-change"));
+    });
     await expect(page.getByText(summary, { exact: true })).toBeVisible();
     await expect.poll(() => page.evaluate(async () => {
       const cached = await window.oc.queryPersistence.restore();
       const keys = cached.client?.clientState.queries.map((query) => query.queryKey[0]) ?? [];
-      return keys.includes("message") && keys.includes("today");
+      return keys.includes("hub");
     })).toBe(true);
     await app.close();
     app = null;
@@ -82,7 +94,7 @@ test("second native launch displays cached content before any HTTP response and 
     requests = 0;
     app = await launch();
     page = await app.firstWindow();
-    await expect(page).toHaveURL("oc-app://workspace/cockpit");
+    await expect(page).toHaveURL("oc-app://workspace/cockpit?v=automation&automation_view=messages");
     await expect(page.getByText(summary, { exact: true })).toBeInViewport();
     await expect.poll(() => requests).toBeGreaterThan(0);
     expect(responses).toBe(0);

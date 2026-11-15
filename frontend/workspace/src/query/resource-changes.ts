@@ -5,14 +5,15 @@ import { connectionState, observeConnectionState, updateConnectionState } from "
 import { invalidateClientIdentity } from "./persistence";
 
 const affected: Readonly<Record<ResourceKind, readonly string[]>> = {
-  message: ["message", "today", "mobile-next"],
-  work: ["work", "agent", "space", "today", "mobile-next", "command-search"],
-  project: ["space", "space-files", "work", "agent", "today", "mobile-next", "command-search"],
+  message: ["message", "hub", "mobile-next"],
+  work: ["work", "agent", "space", "hub", "mobile-next", "command-search"],
+  project: ["space", "space-files", "work", "agent", "mobile-next", "command-search"],
   space: ["space", "space-files", "work", "operations", "command-search"],
   team: ["operations", "space", "agent", "work", "team-acquisitions"],
   account: [],
-  information: ["information", "today"],
-  resident: ["resident", "automation", "agent", "today", "space"],
+  information: ["information"],
+  resident: ["resident", "automation", "agent", "space"],
+  automation: ["hub"],
   system: ["system", "deployment-probe", "operations", "server-info", "actions"],
 };
 

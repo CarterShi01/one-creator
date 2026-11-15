@@ -3,11 +3,12 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useOperationMutation as useMutation } from "@/query/operation-mutation";
 import type { DispatchOverview, DispatchProject, Lease } from "@oc/contract/work-dispatch";
 import { F5DenseOperations } from "@/floorplans";
-import { EvidenceFooter } from "@/ui";
+import { EvidenceFooter, IdentityBand } from "@/ui";
 import {
   agentApi, agentQueries, durationLabel, instantLabel, leaseStateLabel, queryKeys, taskDetailHref, taskFromRef, taskProjectLabel,
 } from "@/query";
 import "../agent/agent-surface.css";
+import { MachinesSection } from "./machines";
 
 export function TaskLink({ taskId, children, onNavigate }: { readonly taskId: string; readonly children: ReactNode; readonly onNavigate: (href: string) => void }) {
   const href = taskDetailHref(taskId);
@@ -48,11 +49,18 @@ function ProjectRow({ row, busy, onPause, onNavigate }: { readonly row: Dispatch
   </article>;
 }
 
-/** Work › 任务派发: who holds which Task, what waits, and pausing new claims. */
-export function DispatchSurface({ project, identity, navigation, onNavigate }: {
+export function runningHref(project = ""): string {
+  return `/cockpit?${new URLSearchParams({ v: "automation", automation_view: "running", ...(project ? { project } : {}) })}`;
+}
+
+/**
+ * 自动化 › 执行: every Task an Agent holds right now, what is waiting to be
+ * picked up, and the machines that work unattended. It shows Tasks and their
+ * leases, never an Agent's sessions: those are the Agent's own business.
+ */
+export function RunningSurface({ project, navigation, onNavigate }: {
   /** "" for everything, "none" for Tasks without a Project, or a slug. */
   readonly project: string;
-  readonly identity: ReactNode;
   readonly navigation: ReactNode;
   readonly onNavigate: (href: string) => void;
 }) {
@@ -64,32 +72,38 @@ export function DispatchSurface({ project, identity, navigation, onNavigate }: {
     mutationFn: agentApi.pause,
     onSuccess: async () => { await client.invalidateQueries({ queryKey: queryKeys.agent.all }); },
   });
-  if (dispatch.isPending) return <section className="oc-agent-state" aria-busy="true"><h1>正在读取任务派发</h1></section>;
-  if (dispatch.isError) return <section className="oc-agent-state" role="alert"><h1>任务派发暂不可达</h1><p>{dispatch.error instanceof Error ? dispatch.error.message : "读取失败"}</p><button type="button" onClick={() => void dispatch.refetch()}>重新读取</button></section>;
+  if (dispatch.isPending) return <section className="oc-agent-state" aria-busy="true"><h1>正在读取执行情况</h1></section>;
+  if (dispatch.isError && dispatch.data === undefined) return <section className="oc-agent-state" role="alert"><h1>执行情况暂时读取不到</h1><p>{dispatch.error instanceof Error ? dispatch.error.message : "读取失败"}</p><button type="button" onClick={() => void dispatch.refetch()}>重新读取</button></section>;
   const page: DispatchOverview = dispatch.data;
   const waiting = page.projects.reduce((total, row) => total + row.waiting, 0);
-  const questions = page.held.filter((lease) => lease.state === "waiting_human").length;
-  const held = [...page.held].sort((left, right) => Number(right.state === "waiting_human") - Number(left.state === "waiting_human")
-    || (right.last_progress?.at ?? right.updated_at).localeCompare(left.last_progress?.at ?? left.updated_at));
-  const canonicalHref = `/cockpit?${new URLSearchParams({ v: "work", work_view: "dispatch", ...(project ? { project } : {}) }).toString()}`;
-  return <F5DenseOperations label="任务派发" state="normal" route={{ canonicalHref, restorationKey: "agent-dispatch-title" }}
-    identity={identity}
+  const byRecency = (left: Lease, right: Lease) => (right.last_progress?.at ?? right.updated_at).localeCompare(left.last_progress?.at ?? left.updated_at);
+  const needsYou = page.held.filter((lease) => lease.state === "waiting_human").sort(byRecency);
+  const running = page.held.filter((lease) => lease.state !== "waiting_human").sort(byRecency);
+  return <F5DenseOperations label="执行" state="normal" route={{ canonicalHref: runningHref(project), restorationKey: "hub-running-title" }}
+    identity={<IdentityBand title="执行" meta={<span>{needsYou.length} 个任务等你回答 · {running.length} 个正在做 · {waiting} 个等 Agent 来领{project ? ` · 只看${taskProjectLabel(project === "none" ? null : project)}` : ""}</span>} />}
     tertiaryNavigation={navigation}
-    toolbar={<div className="oc-agent-tools"><p>{page.held.length} 个 Task 正在进行 · {waiting} 个等待领取 · {questions} 个问题等你回答。就绪的自动 Task 由 Agent 自己领取；OC 不调度、不启动 Agent。暂停只影响新的领取，已领取的 Task 继续进行。</p><button type="button" disabled={pause.isPending} onClick={() => pause.mutate({ paused: !page.paused })}>{page.paused ? "恢复全部派发" : "暂停全部派发"}</button><button type="button" disabled={dispatch.isFetching} onClick={() => void dispatch.refetch()}>{dispatch.isFetching ? "正在刷新…" : "刷新"}</button></div>}
-    primary={<main className="oc-dispatch" id="agent-dispatch-title" tabIndex={-1}>
-      {page.paused ? <aside className="oc-agent-warning" role="status"><strong>派发已全部暂停</strong><p>Agent 不会领到新的 Task。{page.control.note ? `说明：${page.control.note}` : ""}</p></aside> : null}
+    toolbar={<div className="oc-agent-tools"><p>Agent 自己来领就绪的任务，OC 不启动任何 Agent。暂停只拦住新的领取，已经在做的继续做。</p>
+      {project ? <a href={runningHref()} onClick={(event) => { event.preventDefault(); onNavigate(runningHref()); }}>看全部</a> : null}
+      <button type="button" disabled={pause.isPending} onClick={() => pause.mutate({ paused: !page.paused })}>{page.paused ? "恢复全部派发" : "暂停全部派发"}</button>
+      <button type="button" disabled={dispatch.isFetching} onClick={() => void dispatch.refetch()}>{dispatch.isFetching ? "正在刷新…" : "刷新"}</button></div>}
+    primary={<main className="oc-dispatch" id="hub-running-title" tabIndex={-1}>
+      {page.paused ? <aside className="oc-agent-warning" role="status"><strong>派发已全部暂停</strong><p>Agent 不会领到新的任务。{page.control.note ? `说明：${page.control.note}` : ""}</p></aside> : null}
       {pause.isError ? <p className="oc-dispatch-error" role="alert">{pause.error instanceof Error ? pause.error.message : "暂停状态未能更新"}</p> : null}
-      <section className="oc-dispatch-group" aria-labelledby="dispatch-held-title">
-        <header><h2 id="dispatch-held-title">正在进行</h2><small>{page.held.length} 个 Task</small></header>
-        {held.length ? <div className="oc-dispatch-leases">{held.map((lease) => <HeldLease key={lease.lease_id} lease={lease} onNavigate={onNavigate} />)}</div>
-          : <p>现在没有 Agent 持有 Task。{waiting ? "等待中的 Task 会在 Agent 下一次查看时被领取。" : ""}</p>}
+      {needsYou.length ? <section className="oc-dispatch-group" aria-labelledby="running-needs-you-title">
+        <header><h2 id="running-needs-you-title">等你回答</h2><small>{needsYou.length} 个任务</small></header>
+        <div className="oc-dispatch-leases">{needsYou.map((lease) => <HeldLease key={lease.lease_id} lease={lease} onNavigate={onNavigate} />)}</div>
+      </section> : null}
+      <section className="oc-dispatch-group" aria-labelledby="running-held-title">
+        <header><h2 id="running-held-title">正在执行</h2><small>{running.length} 个任务</small></header>
+        {running.length ? <div className="oc-dispatch-leases">{running.map((lease) => <HeldLease key={lease.lease_id} lease={lease} onNavigate={onNavigate} />)}</div>
+          : <p>现在没有 Agent 在做任务。{waiting ? "等待中的任务会在 Agent 下一次来看时被领走。" : ""}</p>}
       </section>
-      {page.machines?.length ? <p className="oc-dispatch-autopilot">自动驾驶：{page.machines.filter((row) => row.online).length} 台机器在线 · <a href="/cockpit?v=agent&agent_view=autopilot" onClick={(event) => { event.preventDefault(); onNavigate("/cockpit?v=agent&agent_view=autopilot"); }}>管理机器 →</a></p> : null}
-      <section className="oc-dispatch-group" aria-labelledby="dispatch-projects-title">
-        <header><h2 id="dispatch-projects-title">各项目</h2><small>{page.projects.length} 个项目</small></header>
+      <section className="oc-dispatch-group" aria-labelledby="running-waiting-title">
+        <header><h2 id="running-waiting-title">等待领取</h2><small>{waiting} 个任务</small></header>
         {page.projects.length ? <div className="oc-dispatch-projects">{page.projects.map((row) => <ProjectRow key={row.project ?? "none"} row={row} busy={pause.isPending} onNavigate={onNavigate} onPause={(item) => { if (item.project) pause.mutate({ paused: !item.paused, project: item.project }); }} />)}</div>
           : <p>还没有可以派发的项目。</p>}
       </section>
+      {!project ? <MachinesSection onNavigate={onNavigate} /> : null}
     </main>}
     detail={null}
     evidence={<EvidenceFooter observedAt={page.observed_at} items={[

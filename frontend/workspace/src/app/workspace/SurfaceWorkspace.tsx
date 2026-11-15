@@ -1,7 +1,7 @@
 import { lazy, Suspense, useEffect } from "react";
 import { formatRoute, resolveSurface, surfaceSupportsPlatform, type RouteSnapshot } from "@frontend/frontend-core";
 import type { HomeComponentId } from "@oc/contract/home";
-import { M5SpaceSurface, M6SystemSurface, M6TodaySurface } from "@/surfaces";
+import { AutomationHubSurface, M5SpaceSurface, M6SystemSurface } from "@/surfaces";
 import { UnsupportedSurfaceHandoff } from "@/ui";
 import { activeNavigationLeaf, componentForSurface, navigationBranches, type DomainId } from "@/app/navigation/navigation.model";
 import { PRODUCT_NAME } from "@/platform/product-entry";
@@ -53,7 +53,7 @@ export function SurfaceWorkspace({ route, active, enabledComponents }: {
     </main>;
   }
   const isM5Space = surface.surfaceId.startsWith("projects.");
-  const isToday = surface.surfaceId === "today.attention";
+  const isAutomation = surface.surfaceId.startsWith("automation.");
   const isM6System = ["system.connections", "system.integrations", "system.health", "system.files"].includes(surface.surfaceId);
   const isM8Operations = surface.surfaceId.startsWith("team.") || surface.surfaceId === "system.architecture" || surface.surfaceId === "system.infrastructure";
   const isAgent = surface.surfaceId.startsWith("agent.");
@@ -65,7 +65,7 @@ export function SurfaceWorkspace({ route, active, enabledComponents }: {
     <SurfaceErrorBoundary resetKey={formatRoute(route)}>{isAgent ? <Suspense fallback={fallback}><AgentSurface {...props} /></Suspense>
       : isWork ? <Suspense fallback={fallback}><WorkSurface {...props} /></Suspense>
       : isM8Operations ? <Suspense fallback={fallback}><M8OperationsSurface {...props} /></Suspense>
-      : isToday ? <M6TodaySurface route={route} onNavigate={navigateWorkspace} showBrowserPushSetup={!desktop} />
+      : isAutomation ? <AutomationHubSurface {...props} showBrowserPushSetup={!desktop} />
       : isM6System ? <M6SystemSurface {...props} />
       : isM5Space ? <M5SpaceSurface {...props} />
       : <UnsupportedSurfaceHandoff title={title} reason="这个产品面尚未开放。当前位置已保留，请从可用导航继续。" />}</SurfaceErrorBoundary>

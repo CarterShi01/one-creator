@@ -5,7 +5,7 @@ import {
   agentSetupInstruction, answerLease, controlLease, dispatchOverview, pingAgent, reachabilityLabel,
   setDispatchPause, taskDetailHref, taskFromRef, taskLease, taskProjectLabel,
 } from "../../src/query/views/dispatch.ts";
-import { messageTaskLink } from "../../src/surfaces/today/message-task.ts";
+import { messageTaskLink } from "../../src/query/message-navigation.ts";
 
 function recorder(answer = { ok: true }) {
   const calls = [];

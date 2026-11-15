@@ -39,7 +39,7 @@ type Stage = "checking" | "signin" | "choose" | "finish" | "agent" | "settings";
 /** Where the private-cloud installation is explained (the official site). */
 const OFFICIAL_SITE = "https://oc.enjoyapier.cloud";
 /** The Workspace view a newly connected Agent appears in. */
-const AGENT_CONNECTIONS_PATH = "/cockpit?v=agent&agent_view=connections";
+const AGENT_CONNECTIONS_PATH = "/cockpit?v=agent";
 /** Agents known to connect over MCP; any other MCP-capable Agent works the same way. */
 const SUPPORTED_AGENTS = [
   "Claude Code", "Codex", "Cursor", "OpenCode", "Qwen Code", "Kimi", "Kiro", "Goose", "Antigravity", "Pi", "GitHub Copilot",

@@ -84,7 +84,7 @@ test("one background Message change reads the authorized owner, deduplicates, hi
   assert.doesNotMatch(JSON.stringify({ notifications: fixture.shown.map((value) => value.options), logs: fixture.logs }), /PRIVATE/);
   fixture.shown[0].emit("click");
   await settle();
-  assert.equal(fixture.opened[0].href, `/cockpit?msg=${fixture.id}`);
+  assert.equal(fixture.opened[0].href, `/cockpit?v=automation&automation_view=messages&f=all&msg=${fixture.id}`);
   fixture.owner.change(fixture.notice);
   await settle();
   assert.equal(fixture.reads.length, 1);

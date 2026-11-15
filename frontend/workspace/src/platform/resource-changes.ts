@@ -1,4 +1,4 @@
-export const RESOURCE_KINDS = ["message", "work", "project", "space", "team", "account", "information", "resident", "system"] as const;
+export const RESOURCE_KINDS = ["message", "work", "project", "space", "team", "account", "information", "resident", "automation", "system"] as const;
 export type ResourceKind = typeof RESOURCE_KINDS[number];
 export interface ResourceChange {
   readonly resource: ResourceKind;

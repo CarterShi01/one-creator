@@ -20,11 +20,11 @@ const tabIcons: Readonly<Record<MobileRoute, ReactNode>> = {
   work: <><path d="M10 7h10M10 12h10M10 17h10" /><path d="m4 7 1.2 1.2L7.2 6M4 12l1.2 1.2L7.2 11M4 17l1.2 1.2L7.2 16" /></>,
   review: <><rect x="4" y="4" width="16" height="17" rx="2" /><path d="m8 12 3 3 5-6" /></>,
 };
-const tabs: readonly (readonly [MobileRoute, string])[] = [["messages", "消息"], ["work", "工作"], ["review", "审阅"], ["chat", "Agent"]];
+const tabs: readonly (readonly [MobileRoute, string])[] = [["messages", "等你"], ["work", "工作"], ["review", "审阅"], ["chat", "Agent"]];
 
 function MobileNextShell({ onLogout }: { readonly onLogout: () => void }) {
   const route = useMobileRoute();
-  useEffect(() => { document.title = `${tabs.find(([id]) => id === route)?.[1] ?? "消息"} · ${PRODUCT_NAME}`; }, [route]);
+  useEffect(() => { document.title = `${tabs.find(([id]) => id === route)?.[1] ?? "等你"} · ${PRODUCT_NAME}`; }, [route]);
   return <main className="oc-mobile-next">
     <header className="oc-mobile-next__topbar"><a href="/m" aria-label={`${PRODUCT_NAME} 移动工作台首页`}><BrandMark /><strong>{PRODUCT_NAME}</strong></a><button type="button" onClick={onLogout}>退出</button></header>
     <section className="oc-mobile-next__content" aria-live="polite">

@@ -18,7 +18,7 @@ import { rejected, type OcReader } from "./reader";
 import { acceptRecordSource, appendRecord, intentRecord } from "./records";
 import { residentAutomation, residentAutomationPage,
   residentConnectionsPage, residentRunOutput, residentRunPage, validResidentRef } from "./resident";
-import { hasPermission, type ViewPrincipal } from "./space";
+import type { ViewPrincipal } from "./space";
 import { readTeamTreeSnapshot } from "./team-tree";
 
 function audit(reader: OcReader, entry: RecordAppendRequest): Promise<AuditStatus> {
@@ -65,13 +65,6 @@ export async function residentConnections(reader: OcReader, signal?: AbortSignal
     reader.get("/v1/resident/connections?limit=500", signal),
   ]);
   return residentConnectionsPage(providers, connections);
-}
-
-export function processInformationEvent(reader: OcReader, principal: ViewPrincipal, eventId: string): Promise<unknown> {
-  if (!hasPermission(principal, "information.manage")) {
-    throw rejected(403, "permission_required", "information.manage");
-  }
-  return reader.post("/v1/information/process", { event_id: String(eventId ?? "") });
 }
 
 // ---- Messages ---------------------------------------------------------------

@@ -30,7 +30,10 @@ function createDesktopNotifications({ Notification, getScope, readMessage, isFor
         const notification = new Notification({ title: "OC · 有消息需要你处理", body: "打开 OC 查看并回应。", silent: false });
         notification.on("click", () => {
           void Promise.resolve().then(() => {
-            if (current(scope) && enabled()) return open(`/cockpit?${new URLSearchParams({ msg: id })}`, scope);
+            if (current(scope) && enabled()) {
+              // 自动化 › 消息, with every filter off so the message is shown whoever it waits for.
+              return open(`/cockpit?${new URLSearchParams({ v: "automation", automation_view: "messages", f: "all", msg: id })}`, scope);
+            }
           }).catch(() => {
             if (!current(scope)) return;
             onError("消息窗口未能打开，请从 OC 中查看。");
