@@ -1557,32 +1557,72 @@
    "oc.rt.node.010dadf4c911e2c3d873"
   ],
   [
-   "message",
-   "oc.rt.node.ab530a13e45914982b79"
+   "automation",
+   "oc.rt.node.6d65ed5c750019a199c6"
   ],
   [
-   "message/review",
-   "oc.rt.node.cb4cb69d7fc0bffbd9f0"
+   "automation/router",
+   "oc.rt.node.2fe12f2810591577da80"
   ],
   [
-   "message/list-messages",
-   "oc.rt.node.9b8cb56da35d3c1cb920"
+   "automation/router/check-in",
+   "oc.rt.node.310a5c339332b789bb8a"
   ],
   [
-   "message/get-message",
-   "oc.rt.node.e40204abed79efdb893d"
+   "automation/router/inbox",
+   "oc.rt.node.d8e37c179a2cd0b5905d"
   ],
   [
-   "message/mark-message-read",
-   "oc.rt.node.49f7f4770e66a21af663"
+   "automation/router/decide",
+   "oc.rt.node.7824396fb21967be2a60"
   ],
   [
-   "message/snooze-message",
-   "oc.rt.node.7317ddc9a6885da2977d"
+   "automation/router/open-work",
+   "oc.rt.node.e8cce3e129a48d9fce36"
   ],
   [
-   "message/acknowledge-message",
-   "oc.rt.node.f639326a236148e26f9f"
+   "automation/router/status",
+   "oc.rt.node.2d406406a95d67b9cad6"
+  ],
+  [
+   "automation/router/relay-answer",
+   "oc.rt.node.d50d472e96aefee5728e"
+  ],
+  [
+   "automation/router/control",
+   "oc.rt.node.aefe656cc5b5e40caa78"
+  ],
+  [
+   "automation/router/recall",
+   "oc.rt.node.882773769d69bd3eee8d"
+  ],
+  [
+   "automation/router/definition",
+   "oc.rt.node.bb150e84ba4e9381c908"
+  ],
+  [
+   "automation/review",
+   "oc.rt.node.4790602b027017ed465f"
+  ],
+  [
+   "automation/list-messages",
+   "oc.rt.node.6793e4de90da629fdccf"
+  ],
+  [
+   "automation/get-message",
+   "oc.rt.node.f79bdbf8d65e3e425fba"
+  ],
+  [
+   "automation/mark-message-read",
+   "oc.rt.node.894241b5635ac358c7d9"
+  ],
+  [
+   "automation/snooze-message",
+   "oc.rt.node.71f3b39977b816e8f284"
+  ],
+  [
+   "automation/acknowledge-message",
+   "oc.rt.node.a5fbc4ed3af8931e4f09"
   ],
   [
    "account",

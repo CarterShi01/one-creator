@@ -1787,7 +1787,9 @@ class WorkApplication:
 
     def _committed_task(self, task: dict, outcome: dict) -> None:
         self._invalidate_board_cache()
-        emit_change(self.changes, "work", str(task["id"]), outcome=outcome)
+        # ``origin`` marks a change to the Task itself, as opposed to its lease.
+        emit_change(self.changes, "work", str(task["id"]), outcome=outcome,
+                    scope={"origin": "task"})
 
     @staticmethod
     def _allocation_dispatchable(allocation: dict, execution_mode: str) -> bool:

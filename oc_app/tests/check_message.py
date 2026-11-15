@@ -39,11 +39,11 @@ def main() -> None:
             audit=lambda event: audits.append(event),
         )
         sink = BoundMessageSink(
-            app, "automation.prefect", lambda: "principal://carter",
+            app, "work.dispatch", lambda: "principal://carter",
         )
         first = sink.publish(
             source_event_key="completed:pat_1",
-            message_type="automation.attempt.completed",
+            message_type="work.lease.completed",
             summary="Task #1 已完成",
             instruction="查看结果并确认。",
             subject_refs=("work://task/1",),
@@ -53,7 +53,7 @@ def main() -> None:
         message = first["message"]
         assert first["created"] and message["ref"] == "message://" + message["message_id"]
         duplicate = sink.publish(
-            source_event_key="completed:pat_1", message_type="automation.attempt.completed",
+            source_event_key="completed:pat_1", message_type="work.lease.completed",
             summary="Task #1 已完成", instruction="查看结果并确认。",
             subject_refs=("work://task/1",), evidence_refs=("automation://attempt/pat_1",),
             occurred_at="2026-09-21T09:00:00Z",
@@ -61,7 +61,7 @@ def main() -> None:
         assert duplicate["created"] is False and len(notifications) == 1
         try:
             sink.publish(
-                source_event_key="completed:pat_1", message_type="automation.attempt.completed",
+                source_event_key="completed:pat_1", message_type="work.lease.completed",
                 summary="篡改", occurred_at="2026-09-21T09:00:00Z",
             )
         except MessageConflict:
@@ -100,7 +100,7 @@ def main() -> None:
         assert acknowledged["effective_disposition"] == "acknowledged"
 
         source_message = sink.publish(
-            source_event_key="blocked:pat_2", message_type="automation.attempt.blocked",
+            source_event_key="blocked:pat_2", message_type="work.lease.blocked",
             summary="Task #2 阻塞", subject_refs=("automation://attempt/pat_2",),
             occurred_at="2026-09-21T09:30:00Z",
         )["message"]

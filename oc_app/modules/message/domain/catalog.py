@@ -11,57 +11,61 @@ class MessageDefinition:
     kind: str
     priority: str
     completion_policy: str
+    #: The module whose page a person opens to deal with it: ``work``,
+    #: ``project``, ``team``, ``system`` or ``automation``.
+    module: str = "automation"
+    #: True when the content came from outside OC. Such text is data only.
+    external: bool = False
 
 
 MESSAGE_TYPES: dict[str, MessageDefinition] = {
-    # ``automation.prefect`` was retired with Prefect on 2026-11-10; nothing
-    # publishes these four types any more. They stay so stored Messages and the
-    # legacy-inbox migration report still validate. Work leases use
-    # ``work.dispatch``.
-    "automation.hitl.waiting": MessageDefinition(
-        "automation.prefect", "action_required", "urgent", "source",
-    ),
-    "automation.attempt.blocked": MessageDefinition(
-        "automation.prefect", "action_required", "high", "source",
-    ),
-    "automation.attempt.completed": MessageDefinition(
-        "automation.prefect", "update", "normal", "acknowledge",
-    ),
-    "automation.dispatch.unroutable": MessageDefinition(
-        "automation.prefect", "action_required", "high", "source",
-    ),
     "work.dispatch.available": MessageDefinition(
-        "work.dispatch", "update", "normal", "source",
+        "work.dispatch", "update", "normal", "source", "work",
     ),
     "work.dispatch.unclaimed": MessageDefinition(
-        "work.dispatch", "action_required", "high", "source",
+        "work.dispatch", "action_required", "high", "source", "work",
     ),
     "work.lease.waiting": MessageDefinition(
-        "work.dispatch", "action_required", "urgent", "source",
+        "work.dispatch", "action_required", "urgent", "source", "work",
     ),
     "work.lease.blocked": MessageDefinition(
-        "work.dispatch", "action_required", "high", "source",
+        "work.dispatch", "action_required", "high", "source", "work",
     ),
     "work.lease.completed": MessageDefinition(
-        "work.dispatch", "update", "normal", "acknowledge",
+        "work.dispatch", "update", "normal", "acknowledge", "work",
     ),
     "project.knowledge-promotion.pending": MessageDefinition(
-        "project.knowledge-promotion", "action_required", "high", "source",
+        "project.knowledge-promotion", "action_required", "high", "source", "project",
+    ),
+    # "An Agent changed something here": one open Message per subject until the
+    # person looks. Published only for writes made through an Agent connection.
+    "project.change": MessageDefinition(
+        "project.changes", "update", "low", "acknowledge", "project",
+    ),
+    "team.change": MessageDefinition(
+        "team.changes", "update", "low", "acknowledge", "team",
+    ),
+    "work.change": MessageDefinition(
+        "work.changes", "update", "low", "acknowledge", "work",
     ),
     "operations.component.red": MessageDefinition(
-        "operations.health", "action_required", "high", "source",
+        "operations.health", "action_required", "high", "source", "system",
     ),
     "operations.learning_observability.stale": MessageDefinition(
-        "operations.host-watchdog", "action_required", "urgent", "source",
+        "operations.host-watchdog", "action_required", "urgent", "source", "system",
+    ),
+    "information.event.received": MessageDefinition(
+        "information.ingress", "update", "normal", "acknowledge", "automation", True,
     ),
     "idea_factory.daily_top3": MessageDefinition(
-        "idea_factory.daily", "update", "normal", "acknowledge",
+        "idea_factory.daily", "update", "normal", "acknowledge", "automation", True,
     ),
 }
 
 KINDS = frozenset({"action_required", "update"})
 PRIORITIES = frozenset({"urgent", "high", "normal", "low"})
 STATES = frozenset({"open", "resolved", "withdrawn"})
+MODULES = frozenset({"work", "project", "team", "system", "automation"})
 
 
 def definition_for(message_type: str, producer_id: str) -> MessageDefinition:
@@ -73,7 +77,19 @@ def definition_for(message_type: str, producer_id: str) -> MessageDefinition:
     return definition
 
 
+def module_of(message_type: str) -> str:
+    """The module a Message type belongs to; unknown types land on Automation."""
+
+    definition = MESSAGE_TYPES.get(str(message_type or "").strip())
+    return definition.module if definition is not None else "automation"
+
+
+def is_external(message_type: str) -> bool:
+    definition = MESSAGE_TYPES.get(str(message_type or "").strip())
+    return bool(definition and definition.external)
+
+
 __all__ = [
-    "KINDS", "MESSAGE_TYPES", "PRIORITIES", "STATES", "MessageDefinition",
-    "definition_for",
+    "KINDS", "MESSAGE_TYPES", "MODULES", "PRIORITIES", "STATES", "MessageDefinition",
+    "definition_for", "is_external", "module_of",
 ]

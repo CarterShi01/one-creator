@@ -82,5 +82,5 @@ OC_AGENT_NOTIFICATION_ROUTES=/absolute/path/to/notification-routes.json
 - `du-mate`：向事先声明的专用 Session 发送 `user.message` event；不接管该 Session；
 - `qwen-work`：只提供 Hook 响应渲染器，不作为主动外发 route。
 
-Agent 收到提醒后必须通过既有 `get-message`、`mark-message-read`、`snooze-message`、
+Agent 收到提醒后必须通过 `automation` 角色下的 `get-message`、`mark-message-read`、`snooze-message`、
 `acknowledge-message` MCP 工具读取并处置；Provider 回执不改变 Message 生命周期。

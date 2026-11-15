@@ -20,6 +20,10 @@ from oc_app.hosts.service.mcp import build_mcp_surface
 from oc_app.http_api.changes import ChangeStreamHttpApplication
 from oc_app.http_api.message import MessageHttpApplication
 from oc_app.http_api.project import ProjectHttpQuery
+from oc_app.http_api.routes import HUMAN_ROUTES
+from oc_app.http_api.routing import ModuleRouteHttpApplication
+from oc_app.modules.automation import AutomationActor, AutomationApplication, SqlAutomationRepository
+from oc_app.modules.message.domain import is_external, module_of
 from oc_app.http_api.space import SpaceHttpApplication
 from oc_app.modules.space.application.watcher import SpaceChangeWatcher
 from oc_app.modules.account.adapters import credentials, users
@@ -87,8 +91,19 @@ async def run(port: int):
             clock=lambda: NOW, principal_exists=lambda ref: ref == "principal://stream-owner",
             changes=publisher,
         )
+        # 自动化 reads the same messages: who each one waits for, and what the bell shows.
+        idle = SimpleNamespace(
+            dispatch_status=lambda project=None: {"held": [], "projects": [], "agents": [], "settings": {}},
+            get_task=lambda task_id, **_: {"status": "done"},
+        )
+        automation = AutomationApplication(
+            repository=SqlAutomationRepository(factory=store.factory), messages=messages,
+            work=idle, leases=idle,
+            actor=lambda: AutomationActor(current_principal().subject),
+            clock=lambda: NOW, module_of=module_of, external=is_external, changes=publisher,
+        )
         service = SimpleNamespace(
-            message_api=messages,
+            message_api=messages, automation_api=automation,
             message_sink=BoundMessageSink(messages, "work.dispatch", lambda: "principal://stream-owner"),
             space_file=space_file,
         )
@@ -118,6 +133,9 @@ async def run(port: int):
             ))
             changes = ChangeStreamHttpApplication(authenticate, publisher, heartbeat_seconds=.5)
             message_http = MessageHttpApplication(authenticate, messages)
+            automation_http = ModuleRouteHttpApplication(authenticate, service, tuple(
+                route for route in HUMAN_ROUTES if route.channel == "automation_api"
+            ))
             space_http = SpaceHttpApplication(authenticate, space.space)
             project_http = ProjectHttpQuery(authenticate, space.projects)
             reads = {}
@@ -171,6 +189,8 @@ async def run(port: int):
                 if await space_http.try_handle(scope, receive, send):
                     return True
                 if await project_http.try_handle(scope, send):
+                    return True
+                if await automation_http.try_handle(scope, receive, send):
                     return True
                 return await message_http.try_handle(scope, receive, send)
 

@@ -75,7 +75,7 @@
     {
       "id": "agent-automation-records",
       "title": "Agent 自动化记录与无接入边界",
-      "paths": ["oc_app/modules/resident/**", "frontend/workspace/src/query/views/agent-center.ts", "frontend/web/src/surfaces/agent/automation-surface.tsx"],
+      "paths": ["oc_app/modules/resident/**", "frontend/workspace/src/query/views/agent-center.ts", "frontend/workspace/src/surfaces/automation/schedules-surface.tsx"],
       "journeys": ["J15"],
       "review_journeys": []
     },
@@ -295,7 +295,7 @@
         { "id": "C143", "title": "no native pause or resume authority is offered", "state": "covered" },
         { "id": "C144", "title": "reload preserves empty Provider state without scheduler writes", "state": "covered" }
       ],
-      "paths": ["oc_app/modules/resident/**", "frontend/workspace/src/query/views/agent-center.ts", "frontend/web/src/surfaces/agent/automation-surface.tsx"]
+      "paths": ["oc_app/modules/resident/**", "frontend/workspace/src/query/views/agent-center.ts", "frontend/workspace/src/surfaces/automation/schedules-surface.tsx"]
     },
     {
       "id": "J16",

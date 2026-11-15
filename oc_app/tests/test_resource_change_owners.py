@@ -28,7 +28,7 @@ class OwnerChangeTests(unittest.IsolatedAsyncioTestCase):
             clock=lambda: "2026-11-12T12:00:00Z", principal_exists=lambda ref: True,
             changes=self.publisher,
         )
-        self.sink = BoundMessageSink(self.messages, "automation.prefect", lambda: "principal://alice")
+        self.sink = BoundMessageSink(self.messages, "work.dispatch", lambda: "principal://alice")
 
     async def asyncTearDown(self):
         self.subscription.close()
@@ -37,7 +37,7 @@ class OwnerChangeTests(unittest.IsolatedAsyncioTestCase):
 
     def publish(self):
         return self.sink.publish(
-            source_event_key="completed:1", message_type="automation.attempt.completed",
+            source_event_key="completed:1", message_type="work.lease.completed",
             summary="Completed", occurred_at="2026-11-12T11:00:00Z",
         )
 
@@ -56,9 +56,9 @@ class OwnerChangeTests(unittest.IsolatedAsyncioTestCase):
         await self.next("message", identity)
         self.messages.mark_read(identity, 0, "read-1")
         self.assertEqual(self.publisher._ordinal, 2)
-        self.messages.resolve("automation.prefect", "completed:1")
+        self.messages.resolve("work.dispatch", "completed:1")
         await self.next("message", identity)
-        self.messages.resolve("automation.prefect", "completed:1")
+        self.messages.resolve("work.dispatch", "completed:1")
         self.assertEqual(self.publisher._ordinal, 3)
 
     async def test_message_event_precedes_notification_fanout(self):

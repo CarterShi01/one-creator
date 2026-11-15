@@ -69,8 +69,7 @@ class ProductCompositionTests(unittest.TestCase):
         })()
         self.assertEqual(app.information_api.overview()["processor"]["status"], "unavailable")
         self.assertEqual(app.information_api.connections()["processor"]["runtime_state"], "unavailable")
-        with self.assertRaisesRegex(RuntimeError, "external Information processor"):
-            app.information_api.process("event")
+        self.assertFalse(hasattr(app.information_api, "process"))
 
     def test_source_selection_and_compose(self):
         spec = importlib.util.spec_from_file_location("product_gate", ROOT / "deployment/product_sources.py")

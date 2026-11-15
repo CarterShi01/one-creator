@@ -7,7 +7,7 @@ from ..capabilities.agent import AgentRole
 from ..capabilities.audit import AuditRole
 from ..capabilities.information import InformationRole
 from ..capabilities.infrastructure import InfrastructureRole
-from ..capabilities.message import MessageRole
+from ..capabilities.automation import AutomationRole
 from ..capabilities.project import ProjectRole
 from ..capabilities.reconciliation import ReconciliationRole
 from ..capabilities.project_intent import ProjectIntentRole
@@ -46,7 +46,7 @@ app = Contexture(
         InfrastructureRole,
         Team,
         InformationRole,
-        MessageRole,
+        AutomationRole,
         AccountRole,
         ResidentRole,
         AuditRole,

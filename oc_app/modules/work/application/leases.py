@@ -99,6 +99,10 @@ class LeaseAttention(Protocol):
     def completed(self, lease: dict, *, at: str) -> dict: ...
 
 
+#: Credential kinds that are an Agent connection rather than a person's session.
+_AGENT_CREDENTIALS = frozenset({"hand", "oauth_mcp"})
+
+
 def _token_hash(token: object) -> str:
     return hashlib.sha256(str(token or "").encode("utf-8")).hexdigest()
 
@@ -206,6 +210,18 @@ class WorkLeaseApplication:
             })
         except Exception:
             pass
+
+    def _via(self) -> str:
+        """The Agent connection a call came through; empty for the person themself.
+
+        Every credential acts as its owner, so without this a router answering
+        for a person cannot be told apart from the person answering.
+        """
+
+        facts = dict(self.credential() or {}) if self.credential is not None else {}
+        if str(facts.get("kind") or "") not in _AGENT_CREDENTIALS:
+            return ""
+        return clean_text(facts.get("label") or facts.get("client_id"), 120)
 
     def _event(self, lease: dict, kind: str, summary: str, *, actor: str | None = None,
                detail: dict | None = None, at: str | None = None) -> None:
@@ -1022,7 +1038,8 @@ class WorkLeaseApplication:
         if selected == "stop":
             closed = self._finish(lease, "revoked", reason="revoked", detail=text,
                                   blocked=True, now=now)
-            self._event(closed, "revoked", text or "Stopped by a person", at=now)
+            self._event(closed, "revoked", text or "Stopped by a person",
+                        detail={"via": self._via()}, at=now)
             self._attend("resolve_waiting", closed, at=now)
             self._attend("blocked", closed, reason="revoked", at=now)
             self._refresh_attention(slug, now=now)
@@ -1046,7 +1063,8 @@ class WorkLeaseApplication:
             "updated_at": now,
         }, expected_revision=int(lease["revision"]))
         self._event(saved, "control", text or selected,
-                    detail={"action": selected, "control_revision": saved["control_revision"]},
+                    detail={"action": selected, "control_revision": saved["control_revision"],
+                            "via": self._via()},
                     at=now)
         self._record("lease-control", saved, control=selected)
         return {"ok": True, "lease": self._public(saved)}
@@ -1068,10 +1086,11 @@ class WorkLeaseApplication:
             **lease, "state": "active",
             "answer": {"question_id": asked["id"], "text": text,
                        "answered_by": str(self.actor().principal_id), "answered_at": now,
-                       "delivered": False},
+                       "answered_via": self._via(), "delivered": False},
             "expires_at": later(now, self.settings.ttl_seconds), "updated_at": now,
         }, expected_revision=int(lease["revision"]))
-        self._event(saved, "answered", text, detail={"question_id": asked["id"]}, at=now)
+        self._event(saved, "answered", text,
+                    detail={"question_id": asked["id"], "via": self._via()}, at=now)
         self._attend("resolve_waiting", saved, at=now)
         self._record("lease-answered", saved)
         return {"ok": True, "lease": self._public(saved)}
@@ -1080,6 +1099,8 @@ class WorkLeaseApplication:
     def _agent_view(self, presence: dict, *, now: str) -> dict:
         view = {
             "agent_key": presence["agent_key"], "agent": presence["agent"],
+            "client_id": presence.get("client_id") or "",
+            "last_seen_at": presence.get("last_seen_at"),
             "label": presence.get("label"), "wake_detail": presence.get("wake_detail") or "",
             "projects": list(presence.get("projects") or ()),
             **reachability(presence, now=now),

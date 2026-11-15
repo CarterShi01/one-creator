@@ -43,6 +43,56 @@ class EnvironmentTokenVerifier(TokenVerifier):
         return None
 
 
+#: The whole surface a router connection may reach while it holds the seat.
+ROUTER_SURFACE = ("automation",)
+_AGENT_CREDENTIALS = frozenset({"hand", "oauth_mcp"})
+
+
+class RouterCeilingVerifier(TokenVerifier):
+    """Bind the connection a person named their router to the Automation Role.
+
+    Every credential acts as its owner, so without a ceiling the person's
+    resident Agent could reach everything the person can. The seat is a server
+    record, never a token claim the client could choose: an OAuth client gets
+    no special token, so the claim is added here, after verification.
+    """
+
+    def __init__(self, inner: TokenVerifier, is_router) -> None:
+        self.inner = inner
+        self.is_router = is_router
+
+    async def verify(self, token: str):
+        principal = await self.inner.verify(token)
+        if principal is None or not principal.subject or not principal.client_id:
+            return principal
+        if str(principal.claims.get("credential_kind") or "") not in _AGENT_CREDENTIALS:
+            return principal
+        if not self.is_router(str(principal.subject), str(principal.client_id)):
+            return principal
+        return Principal(
+            subject=principal.subject, client_id=principal.client_id, scopes=principal.scopes,
+            claims={**principal.claims, "contexture_select": list(ROUTER_SURFACE)},
+        )
+
+
+def _router_seats(relational):
+    """Read the seat table directly; Automation's use cases need a caller."""
+
+    import sqlite3
+
+    from ..modules.automation.adapters import SqlAutomationRepository
+    repository = SqlAutomationRepository(factory=relational)
+
+    def is_router(subject: str, client_id: str) -> bool:
+        ref = subject if subject.startswith("principal://") else f"principal://{subject}"
+        try:
+            return repository.seat_for_client(ref, client_id) is not None
+        except sqlite3.OperationalError:
+            # A database older than the seat table has no router.
+            return False
+    return is_router
+
+
 def configured_auth(*, issuer: str, resource: str, storage_catalog=None,
                     sql_runtime=None, project_api=None, account_store=None,
                     account_session_secret=None) -> Auth | None:
@@ -64,6 +114,7 @@ def configured_auth(*, issuer: str, resource: str, storage_catalog=None,
     # fallback and must not shadow a token already registered in the Account
     # ledger with its authoritative credential kind and live project scope.
     verifiers: list[TokenVerifier] = []
+    relational = None
     if storage_catalog is not None or sql_runtime is not None:
         from .storage import configure_storage
         from ..modules.account.adapters.sql_store import AccountStore
@@ -71,6 +122,7 @@ def configured_auth(*, issuer: str, resource: str, storage_catalog=None,
         from storage.relational import SqlStorageError
         _, runtime = configure_storage(catalog=storage_catalog, runtime=sql_runtime,
             path=sql_runtime.relational.path if sql_runtime is not None else None)
+        relational = runtime.relational
         if account_store is not None:
             if (account_store.factory.path != runtime.relational.path
                     or tuple(m.identity() for m in account_store.factory.registry.migrations)
@@ -103,9 +155,11 @@ def configured_auth(*, issuer: str, resource: str, storage_catalog=None,
             "authenticated OC App serving needs OC_APP_AUTH_ISSUER and OC_APP_AUTH_RESOURCE"
         )
     verifier = verifiers[0] if len(verifiers) == 1 else CompositeTokenVerifier(tuple(verifiers))
+    if relational is not None:
+        verifier = RouterCeilingVerifier(verifier, _router_seats(relational))
     return Auth(verifier=verifier, issuer=issuer, resource=resource)
 
 
 __all__ = [
-    "EnvironmentTokenVerifier", "configured_auth",
+    "EnvironmentTokenVerifier", "ROUTER_SURFACE", "RouterCeilingVerifier", "configured_auth",
 ]

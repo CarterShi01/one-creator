@@ -19,7 +19,7 @@ BUSINESS_CHECKS = (
     "check_project_use_case", "check_project_workspace", "check_project_intent_domain",
     "check_project_intent_repository", "check_project_intent_use_cases",
     "check_project_knowledge_promotion", "check_message", "check_message_http",
-    "check_message_command_http", "check_message_mcp",
+    "check_message_command_http", "check_automation_mcp",
     "check_message_migration",
     "check_message_notebook_retirement",
     "check_work_planning", "check_audit_domain", "check_account_domain", "check_account_recovery",

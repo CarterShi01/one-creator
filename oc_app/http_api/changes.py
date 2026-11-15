@@ -73,6 +73,9 @@ class ChangeStreamHttpApplication:
         identity = change.resource_id
         if change.resource == "account" and identity == f"principal://{subject.removeprefix('principal://')}":
             return True
+        if change.resource == "automation":
+            # The seat, the definition and decisions belong to exactly one person.
+            return identity == f"principal://{subject.removeprefix('principal://')}"
         if isinstance(change.scope, Mapping) and isinstance(change.scope.get("read_path"), str):
             path = change.scope["read_path"]
             allowed = {

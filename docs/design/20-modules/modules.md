@@ -31,7 +31,8 @@ acceptance_questions:
 | 账号、身份链接、凭据与 Session | Account | 不以账号状态替代资源授权 |
 | Tenant、Membership、Scope、Role、capability | Authorization | 是业务实时授权边界 |
 | 外部事件、处理轨迹、投递意图 | Information | 不等于个人 Inbox |
-| 个人持久消息与收件处置 | Message | 不拥有被引用的业务对象 |
+| 个人持久消息与收件处置 | Message | 不拥有被引用的业务对象；界面上是自动化的收件箱 |
+| 中控席位、说明书与处理记录 | Automation | 消息归 Message，执行归 Work；不带模型、不跑循环 |
 | 外部常驻能力、自动化与连接的上报 | Resident | 不运行 Provider 的日程 |
 | 业务与安全收据 | Audit | 不替 owner 改业务状态 |
 | 运营声明和健康投影 | Operations | 不凭投影取代现场 |

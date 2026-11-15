@@ -1,4 +1,4 @@
-"""Information use cases governed by InfoInteractionOfficer."""
+"""Information use cases: receive outside events, extract their material, deliver replies."""
 
 from __future__ import annotations
 
@@ -26,6 +26,9 @@ class InformationApplication:
     uow: Callable[[], InformationUnitOfWork] | None = None
     authorize: Callable[[str], None] | None = None
     changes: ChangePublisher | None = None
+    #: Called once per newly received event, so it shows up among the person's
+    #: messages. OC does not judge the event; whoever reads the message does.
+    notify: Callable[[dict], object] | None = None
 
     def _changed(self, event: dict) -> None:
         identity = str(event["event_id"])
@@ -117,22 +120,18 @@ class InformationApplication:
         result = self.repository.put(event)
         if result["created"]:
             self._changed(result["event"])
+            if self.notify is not None:
+                try:
+                    self.notify(result["event"])
+                except Exception:
+                    # The event is stored; a missing notice must not lose it.
+                    pass
         return {
             "ok": True,
             "created": result["created"],
             "event": result["event"],
             "ref": f"information://event/{event['event_id']}",
         }
-
-    def process(self, event_id: str) -> dict:
-        self._manage()
-        event = self._event(event_id)
-        if event["stage"] in {"delivered", "archived"}:
-            raise ValueError("completed Information events cannot start another Officer run")
-        if self.processor is None:
-            raise RuntimeError("external Information processor is not connected")
-        run = self.processor.start_event(event)
-        return {"ok": True, "event_id": event["event_id"], "run": run}
 
     def enrich(self, event_id: str) -> dict:
         self._manage()

@@ -28,7 +28,7 @@ owns: [cockpit]
 | Client | 安装包内页面由 `oc-app://workspace` 加载；连接页负责选择 OC、认领、登录及本机服务控制 | Renderer 的 `nativeFetch` 经 `window.oc.api.request` 到主进程，由主进程访问当前实例 |
 | Web `/cockpit` | 实例工作区，先查询 `/v1/me`；未认证走 `/v1/auth/start` | 共享 `ApiClient` 请求实例 `/v1`，默认同源凭据 |
 | Web `/setup`、`/link` | 所选 OC 的接入合同和设备确认 | `/api/setup` 与显式设备授权接口 |
-| Web `/m` | 独立手机工作面：消息、工作、审阅、Agent | 共享身份、查询、领域和平台端口；不导入桌面业务工作面 |
+| Web `/m` | 独立手机工作面：等你、工作、审阅、Agent | 共享身份、查询、领域和平台端口；不导入桌面业务工作面 |
 | 官网 `/account` | 官方账户/实例列表，不是私有工作区 | 官方账户边界；工作区只提供跳转 |
 
 客户端 `main.tsx` 注入原生传输，不让页面持有设备秘密；本地协议将页面限制在包内文件，
@@ -48,12 +48,15 @@ owns: [cockpit]
 检查组件和平台；组件隐藏不删数据，平台不支持则显示转客户端提示。
 服务端仍负责权限判定，导航可见不是访问授权。
 
+首页是「项目」。页头的铃铛汇总等用户处理的事，每行直接到办事的地方；导航项上带数字的红点表示那里有事等用户，
+不带数字的小点表示有 Agent 的改动还没看过。两者都来自 `GET /v1/attention`（见 [Automation](../20-modules/automation.md)）。
+
 | 域 | 当前页面与动作 | 不承担什么 |
 |---|---|---|
-| 消息 | 待我处理、状态更新、今日方向、外部信息阶段与 Officer 受理；按完成政策已读/确认/稍后提醒 | 已读不替代来源完成；“去聊天”不托管原生会话 |
-| Agent | 运行、接入及响应探测、Provider 观察、自动驾驶机器注册、显式上传知识计划、自动化上报 | 普通接入按钮不扫描/启动 Agent；Provider 观察不控制原生 cron |
+| Agent | 接入及响应探测、Provider 观察、显式上传知识计划 | 普通接入按钮不扫描/启动 Agent；只回答谁能连进这个空间 |
 | 项目 | 目录/标签筛选、概况/意图、资料写入、长期文档政策与沉淀审核 | 目录没有通用创建/接管表单；创建与结构修改交已授权 Agent |
-| 工作 | 三种推进方式创建 Task、Root 看板、依赖图、派发和项目自动化说明；租约问答与控制 | 自动 Task 不靠人点“完成”绕过验收；派发暂停不停止已有租约 |
+| 工作 | 三种推进方式创建 Task、Root 看板、依赖图和项目自动化说明；租约问答与控制 | 自动 Task 不靠人点“完成”绕过验收 |
+| 自动化 | 中控（指定、说明书、自主程度、暂停）、消息（每条写明在等谁，含处理经过）、执行（正在做的任务、等待领取、派发暂停、自动驾驶机器）、定时（Agent 上报的排期） | 排在五个资源之后，不设置也可用；已读不替代来源完成；OC 不运行中控的循环，也不控制 Agent 的原生 cron；派发暂停不停止已有租约 |
 | 团队 | 当前授权目录、受控建设、治理、能力优化与版本 | 候选、mock 演练或批准 Draft 都不是已生效；批准只授权后续实施，精确引用不能由旧名称替代 |
 | 系统 | 程序访问、成员权限、受管地址、工具台账、信息集成、健康、基础设施、文件与架构 | 架构树是结构读取，不是任意工具执行器；空间 ZIP 不是全实例备份 |
 
@@ -66,7 +69,8 @@ Agent 登录与项目目录。机器在线与真正完成一次验收分别证�
 `frontend/workspace/src/app/navigation/navigation.model.ts:23`、
 `frontend/workspace/src/app/workspace/SurfaceWorkspace.tsx:16`、
 `frontend/workspace/src/surfaces/work/work-surface.tsx:137`、
-`frontend/workspace/src/surfaces/agent/autopilot-surface.tsx:38`。
+`frontend/workspace/src/surfaces/automation/hub-surface.tsx:1`、
+`frontend/workspace/src/surfaces/automation/machines.tsx:38`。
 
 ## 查询、对象与写入
 

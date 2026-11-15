@@ -1,0 +1,20 @@
+"""What a person can ask an Agent to do with what is waiting for them."""
+from ..actions import Action, skills
+
+ACTIONS = (
+    Action(
+        module="automation", name="review", title="审阅",
+        description="Walk the person through what is waiting for them, one item at a time, and record what they decide.",
+        sentence="请用 OC 的 automation/review 带我过一遍等我处理的事。",
+        uses=("automation/list-messages", "automation/get-message",
+              "automation/mark-message-read", "automation/acknowledge-message",
+              "automation/snooze-message"),
+    ),
+)
+
+
+def action_skills():
+    return skills(ACTIONS, __file__)
+
+
+__all__ = ["ACTIONS", "action_skills"]

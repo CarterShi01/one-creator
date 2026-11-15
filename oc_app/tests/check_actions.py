@@ -15,7 +15,7 @@ from oc_app.capabilities.action_catalog import ACTIONS, ActionCatalog
 from oc_app.capabilities.actions import Action
 from oc_app.http_api.routes import HUMAN_ROUTES
 
-MODULES = ("agent", "project", "team", "work", "message")
+MODULES = ("agent", "project", "team", "work", "automation")
 TARGETS = {"", "project", "task"}
 
 

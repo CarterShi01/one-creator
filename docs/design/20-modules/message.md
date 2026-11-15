@@ -28,8 +28,8 @@ Message 是独立 [owner Module](../glossary.md#owner-module)，
 
 ## 2. 身份与投递
 
-人经 `/v1/messages`，Agent 经 Runtime `message` [Role](../glossary.md#role)
-访问同一 [Application](../glossary.md#application)。
+人经 `/v1/messages`，Agent 经 Runtime `automation` [Role](../glossary.md#role) 下的消息工具
+访问同一 [Application](../glossary.md#application)。每条消息在等谁、被怎样处理过，见 [Automation](automation.md)。
 actor 来自请求身份，个人读取和处置按 recipient 精确隔离。
 同一人的 Agent 可以读取同一 Inbox，不存在独占“主 Agent”。
 引用目标再次由目标 owner 授权，Inbox 可见不意味着目标正文可见。
@@ -47,7 +47,7 @@ Notifications 及其外部适配器负责发送，Message 负责持久事实。
 
 MCP 只有被 Agent 调用时才把内容带入上下文，不会自动向任意闲置会话注入消息。
 独立 Autopilot 可以主动轮询和驱动会话，这不使 Message 成为模型运行时。
-模块动作 `message/review` 是 Agent 处理 Inbox 的过程说明，不是服务端自动处理器。
+动作 `automation/review` 是 Agent 带用户处理 Inbox 的过程说明，不是服务端自动处理器。
 
 ## 代码证据
 

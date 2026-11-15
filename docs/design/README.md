@@ -83,6 +83,7 @@ Human ── Cockpit/HTTP ─────────────────┴
 | 文件 | 摘要 |
 |---|---|
 | [`20-modules/modules.md`](20-modules/modules.md) | 模块按事实权威分界；能力树、HTTP、文件视图和 Agent 动作都是公开面的投影，不产生重复业务模型。 |
+| &nbsp;&nbsp;↳ [`20-modules/automation.md`](20-modules/automation.md) | Automation 只拥有三样记录：用户把哪个 Agent 连接指定为中控、中控行事的说明书、每条消息的处理记录。消息归 Message，执行归 Work；OC 不带模型、不跑循环。 |
 | &nbsp;&nbsp;↳ [`20-modules/collaboration.md`](20-modules/collaboration.md) | Account 管身份凭据，Authorization 管实时资源裁决，Team 管可复用能力与审核草稿，Audit 管收据。 |
 | &nbsp;&nbsp;↳ [`20-modules/governance.md`](20-modules/governance.md) | Machines、Operations、Resident 和 Distribution 分别拥有机器声明、运营投影、常驻上报和接入交付合同。 |
 | &nbsp;&nbsp;↳ [`20-modules/information.md`](20-modules/information.md) | Information 拥有外部事件、富化分流轨迹和投递意图；外部处理器与连接目录的存在不等于现场连接成功。 |

@@ -23,7 +23,7 @@ owns: [mcp-role-map]
 
 | MCP | Endpoint | 执行边界 | Gateway tools | Prompts | Role / Skill / Tool |
 |---|---|---|---|---|---|
-| Runtime MCP | `:8932 /mcp` | `runtime` | `contexture_discover`, `contexture_inspect`, `contexture_open`, `contexture_invoke_read_only`, `contexture_invoke` | `goto` | 76 / 67 / 288 |
+| Runtime MCP | `:8932 /mcp` | `runtime` | `contexture_discover`, `contexture_inspect`, `contexture_open`, `contexture_invoke_read_only`, `contexture_invoke` | `goto` | 77 / 67 / 297 |
 | Architecture MCP | `:8933 /architecture/mcp` | `disclosure-only` | `contexture_discover`, `contexture_inspect`, `contexture_open` | `brain`, `goto` | 18 / 1 / 5 |
 
 ## 2. Runtime MCP
@@ -96,7 +96,8 @@ owns: [mcp-role-map]
 │       ├── `team/ops/govern` — Promote, review, and decide Team changes.
 │       └── `team/ops/operate` — Operate providers, runs, and background routines.
 ├── `information` — Ingest, enrich, triage and deliver connector events; not document storage.
-├── `message` — Read and disposition this principal's durable Inbox.
+├── `automation` — What waits for this person, and the router that keeps watch for them.
+│   └── `automation/router` — Stand watch for one person: read what arrives in OC, tell them what matters, hand work to worker Agents.
 ├── `account` — Manage accounts, admission, permissions and session revocation.
 ├── `resident` — Manage unattended work and external service connections supplied by persistent Agent providers; not Code Agent Sessions, Machines, or Team tools.
 │   ├── `resident/providers` — Inspect persistent Agent provider bindings, capability offers, and observed readiness.
@@ -176,7 +177,8 @@ owns: [mcp-role-map]
 | `team/ops/govern` | Promote, review, and decide Team changes. | 0 | 1 | 9 |
 | `team/ops/operate` | Operate providers, runs, and background routines. | 0 | 1 | 8 |
 | `information` | Ingest, enrich, triage and deliver connector events; not document storage. | 0 | 0 | 6 |
-| `message` | Read and disposition this principal's durable Inbox. | 0 | 1 | 5 |
+| `automation` | What waits for this person, and the router that keeps watch for them. | 1 | 1 | 5 |
+| `automation/router` | Stand watch for one person: read what arrives in OC, tell them what matters, hand work to worker Agents. | 0 | 0 | 9 |
 | `account` | Manage accounts, admission, permissions and session revocation. | 0 | 0 | 10 |
 | `resident` | Manage unattended work and external service connections supplied by persistent Agent providers; not Code Agent Sessions, Machines, or Team tools. | 3 | 0 | 1 |
 | `resident/providers` | Inspect persistent Agent provider bindings, capability offers, and observed readiness. | 0 | 1 | 3 |

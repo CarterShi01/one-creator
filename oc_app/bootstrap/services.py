@@ -426,9 +426,13 @@ class ApplicationServices:
             self.notification_repository, PyWebPushProvider.from_environment(), self.clock,
         )
         self.agent_notification_publisher = configured_agent_notification_publisher(clock=self.clock)
+        from ..modules.automation import RouterWakeGate, SqlAutomationRepository
+        self.automation_repository = SqlAutomationRepository(factory=self.relational)
         self.notification_fanout = NotificationFanout((
             self.notification_publisher.publish,
-            self.agent_notification_publisher.publish,
+            # While a router is on duty it is rung once, not once per Message.
+            RouterWakeGate(self.agent_notification_publisher.publish,
+                           self.automation_repository, self.clock).publish,
         ))
         self.notification_api = NotificationApplication(
             self.notification_repository, self.notification_publisher,
@@ -444,6 +448,9 @@ class ApplicationServices:
             audit=self._audit_message,
             changes=self.resource_changes,
         )
+        self.information_api.notify = self._information_notice
+        from .change_notices import AgentChangeNotices
+        self.resource_changes.observe(AgentChangeNotices(self.message_api, self.clock))
         self.idea_top3_message_sink = BoundMessageSink(
             self.message_api, "idea_factory.daily",
             configured_message_recipient_ref, self.clock,
@@ -552,6 +559,21 @@ class ApplicationServices:
             agent_aliases=self._agent_kind_aliases,
             project_slugs=lambda: tuple(row.slug for row in self.project_repository.projects()),
             audit=self._audit_work_lease,
+        )
+        from ..modules.automation import AutomationActor, AutomationApplication
+        from ..modules.message.domain import is_external, module_of
+        self.automation_api = AutomationApplication(
+            repository=self.automation_repository,
+            messages=self.message_api,
+            work=self.work_api,
+            leases=self.work_lease_api,
+            actor=self._automation_actor(AutomationActor),
+            clock=self.clock,
+            module_of=module_of,
+            external=is_external,
+            readers={"work": self._recall_task, "project": self._recall_project},
+            connections=self._agent_connections,
+            changes=self.resource_changes,
         )
         self.plan_api = PlanAccess.from_environment()
         self.instance_address_api = InstanceAddress.from_environment(
@@ -683,7 +705,82 @@ class ApplicationServices:
         return {
             "client_id": str(principal.client_id or ""),
             "label": str(claims.get("hand") or principal.client_id or ""),
+            "kind": str(claims.get("credential_kind") or ""),
         }
+
+    def _information_notice(self, event: dict) -> object:
+        """One message per event received from outside, for whoever let it in."""
+
+        payload = event.get("payload") if isinstance(event.get("payload"), dict) else {}
+        said = next((str(payload[key]).strip() for key in ("text", "title", "subject", "url")
+                     if isinstance(payload.get(key), str) and payload[key].strip()), "")
+        said = " ".join(said.split())[:160]
+        source = str(event.get("source") or "外部")
+        return self.message_api.publish(
+            "information.ingress",
+            source_event_key=f"event:{event['event_id']}",
+            recipient_ref=self.caller().ref,
+            message_type="information.event.received",
+            summary=f"{source}：{said}" if said else f"{source} 发来一条消息",
+            instruction="", subject_refs=(f"information://event/{event['event_id']}",),
+            occurred_at=str(event.get("received_at") or event.get("created_at") or self.clock()),
+        )
+
+    def _automation_actor(self, actor_type):
+        """Who calls Automation, and whether through an Agent connection."""
+
+        def resolve():
+            facts = self._credential_facts()
+            is_agent = str(facts.get("kind") or "") in {"hand", "oauth_mcp"}
+            return actor_type(
+                principal_id=self.caller().principal_id,
+                client_id=str(facts.get("client_id") or "") if is_agent else "",
+                label=str(facts.get("label") or "") if is_agent else "",
+                kind="agent" if is_agent else "person",
+            )
+        return resolve
+
+    def _agent_connections(self) -> list[dict]:
+        """The caller's live Agent credentials, as router candidates."""
+
+        rows = []
+        for row in self.account_api.list_credentials(self.caller().principal_id):
+            kind = str(row.get("kind") or "")
+            if row.get("revoked") or kind not in {"hand", "oauth_mcp"}:
+                continue
+            client = (str(row.get("oauth_client_id") or "") if kind == "oauth_mcp"
+                      else f"oc-{kind}-{row.get('label')}")
+            rows.append({"client_id": client, "label": str(row.get("label") or ""),
+                         "agent": str(row.get("engine") or ""),
+                         "last_seen_at": row.get("last_seen")})
+        return rows
+
+    def _recall_task(self, ref: str, byte_budget: int) -> dict:
+        from oc_app.kernel.references import task_id_from_ref
+        task = self.work_api.get_task(task_id_from_ref(ref))
+        related = [f"project://{task['project']}"] if task.get("project") else []
+        related += [f"work://task/{item}" for item in task.get("dependencies") or ()]
+        lease = None
+        try:
+            lease = self.work_lease_api.task_lease(str(task["id"])).get("lease")
+        except (KeyError, PermissionError, ValueError):
+            pass
+        return {"summary": {
+            "title": task.get("title"), "status": task.get("status"),
+            "description": str(task.get("description") or "")[:byte_budget],
+            "execution": (task.get("execution") or {}).get("mode"),
+            "holder": ((lease or {}).get("holder") or {}).get("label"),
+            "question": ((lease or {}).get("question") or {}).get("text"),
+            "last_progress": ((lease or {}).get("last_progress") or {}).get("summary"),
+        }, "related": related}
+
+    def _recall_project(self, ref: str, byte_budget: int) -> dict:
+        slug = ref.removeprefix("project://").split("/", 1)[0]
+        project = self.project_api.get_project(slug)
+        return {"summary": {
+            "name": project.get("name") or slug, "status": project.get("status"),
+            "summary": str(project.get("summary") or project.get("description") or "")[:byte_budget],
+        }, "related": []}
 
     @staticmethod
     def _agent_kind_aliases(agent: str) -> frozenset[str]:

@@ -133,13 +133,13 @@ def notification_checks() -> None:
             notification_observer=observed.append,
         )
         command = {
-            "source_event_key": "waiting:mobile:1", "message_type": "automation.hitl.waiting",
+            "source_event_key": "waiting:mobile:1", "message_type": "work.lease.waiting",
             "recipient_ref": "principal://owner", "summary": "执行等待回答",
             "instruction": "进入现场回答。", "evidence_refs": ("task://demo/1",),
             "subject_refs": ("project://demo",), "occurred_at": NOW,
         }
-        messages.publish("automation.prefect", **command)
-        messages.publish("automation.prefect", **command)
+        messages.publish("work.dispatch", **command)
+        messages.publish("work.dispatch", **command)
         assert len(observed) == 1 and observed[0]["priority"] == "urgent"
 
     # Message remains the one-way authority cutover after its historical

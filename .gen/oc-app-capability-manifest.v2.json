@@ -648,7 +648,7 @@
       "server": "mcp-server://oc-app"
     }
   ],
-  "content_digest": "sha256:f083ce48498e3a054513ab80117262f0c60b673628c4ebf6e0da7e65b7f79222",
+  "content_digest": "sha256:00c3014749fdafbfaf6d01de51e73db82789f01927a39ea69fe0593fe59e336b",
   "operations": [
     {
       "contexture_ref": "account/account-session-epoch",
@@ -739,6 +739,118 @@
       "wire_name": "contexture_invoke"
     },
     {
+      "contexture_ref": "automation/acknowledge-message",
+      "primitive": "tool",
+      "read_only": false,
+      "ref": "oc-app://tool/automation/acknowledge-message",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke"
+    },
+    {
+      "contexture_ref": "automation/get-message",
+      "primitive": "tool",
+      "read_only": true,
+      "ref": "oc-app://tool/automation/get-message",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke_read_only"
+    },
+    {
+      "contexture_ref": "automation/list-messages",
+      "primitive": "tool",
+      "read_only": true,
+      "ref": "oc-app://tool/automation/list-messages",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke_read_only"
+    },
+    {
+      "contexture_ref": "automation/mark-message-read",
+      "primitive": "tool",
+      "read_only": false,
+      "ref": "oc-app://tool/automation/mark-message-read",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke"
+    },
+    {
+      "contexture_ref": "automation/router/check-in",
+      "primitive": "tool",
+      "read_only": false,
+      "ref": "oc-app://tool/automation/router/check-in",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke"
+    },
+    {
+      "contexture_ref": "automation/router/control",
+      "primitive": "tool",
+      "read_only": false,
+      "ref": "oc-app://tool/automation/router/control",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke"
+    },
+    {
+      "contexture_ref": "automation/router/decide",
+      "primitive": "tool",
+      "read_only": false,
+      "ref": "oc-app://tool/automation/router/decide",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke"
+    },
+    {
+      "contexture_ref": "automation/router/definition",
+      "primitive": "tool",
+      "read_only": true,
+      "ref": "oc-app://tool/automation/router/definition",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke_read_only"
+    },
+    {
+      "contexture_ref": "automation/router/inbox",
+      "primitive": "tool",
+      "read_only": true,
+      "ref": "oc-app://tool/automation/router/inbox",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke_read_only"
+    },
+    {
+      "contexture_ref": "automation/router/open-work",
+      "primitive": "tool",
+      "read_only": false,
+      "ref": "oc-app://tool/automation/router/open-work",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke"
+    },
+    {
+      "contexture_ref": "automation/router/recall",
+      "primitive": "tool",
+      "read_only": true,
+      "ref": "oc-app://tool/automation/router/recall",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke_read_only"
+    },
+    {
+      "contexture_ref": "automation/router/relay-answer",
+      "primitive": "tool",
+      "read_only": false,
+      "ref": "oc-app://tool/automation/router/relay-answer",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke"
+    },
+    {
+      "contexture_ref": "automation/router/status",
+      "primitive": "tool",
+      "read_only": true,
+      "ref": "oc-app://tool/automation/router/status",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke_read_only"
+    },
+    {
+      "contexture_ref": "automation/snooze-message",
+      "primitive": "tool",
+      "read_only": false,
+      "ref": "oc-app://tool/automation/snooze-message",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke"
+    },
+    {
       "contexture_ref": "information/enrich-event",
       "primitive": "tool",
       "read_only": false,
@@ -809,46 +921,6 @@
       "ref": "oc-app://tool/infrastructure/machines/validate",
       "server": "mcp-server://oc-app",
       "wire_name": "contexture_invoke_read_only"
-    },
-    {
-      "contexture_ref": "message/acknowledge-message",
-      "primitive": "tool",
-      "read_only": false,
-      "ref": "oc-app://tool/message/acknowledge-message",
-      "server": "mcp-server://oc-app",
-      "wire_name": "contexture_invoke"
-    },
-    {
-      "contexture_ref": "message/get-message",
-      "primitive": "tool",
-      "read_only": true,
-      "ref": "oc-app://tool/message/get-message",
-      "server": "mcp-server://oc-app",
-      "wire_name": "contexture_invoke_read_only"
-    },
-    {
-      "contexture_ref": "message/list-messages",
-      "primitive": "tool",
-      "read_only": true,
-      "ref": "oc-app://tool/message/list-messages",
-      "server": "mcp-server://oc-app",
-      "wire_name": "contexture_invoke_read_only"
-    },
-    {
-      "contexture_ref": "message/mark-message-read",
-      "primitive": "tool",
-      "read_only": false,
-      "ref": "oc-app://tool/message/mark-message-read",
-      "server": "mcp-server://oc-app",
-      "wire_name": "contexture_invoke"
-    },
-    {
-      "contexture_ref": "message/snooze-message",
-      "primitive": "tool",
-      "read_only": false,
-      "ref": "oc-app://tool/message/snooze-message",
-      "server": "mcp-server://oc-app",
-      "wire_name": "contexture_invoke"
     },
     {
       "contexture_ref": "project-intent/accept-intent-node",
@@ -2992,5 +3064,5 @@
       ]
     }
   ],
-  "source_revision": "sha256:6ab0eacbf7d85cfa1ee5aee5e51359419c23acb6f49721877896e5848a9fe356"
+  "source_revision": "sha256:c9e1bcda8e05ad20fc7bfa0945a849b91c86e20adcc28a96b11e05b28ba9859e"
 }

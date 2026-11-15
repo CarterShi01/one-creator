@@ -13,7 +13,7 @@ RUNTIME_PRESENTATION = PresentationCatalog(
         "zh-CN": Presentation(
             title="One Creator",
             description=(
-                "管理 One Creator 的项目、工作、团队、消息与 Agent。用户说「用 OC 的 <模块>/<动作>」"
+                "管理 One Creator 的项目、工作、团队、自动化与 Agent。用户说「用 OC 的 <模块>/<动作>」"
                 "（例如 project/organize）时，打开这个引用并按其中的流程办理。"
             ),
             gateway=GatewayPresentation(
@@ -56,9 +56,9 @@ RUNTIME_PRESENTATION = PresentationCatalog(
                     title="信息",
                     description="接收、丰富、分流和投递连接器事件；不存储文档。",
                 ),
-                "message": NodePresentation(
-                    title="消息",
-                    description="读取并处理当前主体的持久收件箱。",
+                "automation": NodePresentation(
+                    title="自动化",
+                    description="读取并处理等这个人处理的事；被指定为中控的 Agent 在这里替他值守。",
                 ),
                 "account": NodePresentation(
                     title="账户",
@@ -77,7 +77,7 @@ RUNTIME_PRESENTATION = PresentationCatalog(
         "en": Presentation(
             title="One Creator",
             description=(
-                "Manage One Creator projects, work, teams, messages, and Agents. When the person "
+                "Manage One Creator projects, work, teams, automation, and Agents. When the person "
                 "names an OC action as <module>/<action> (for example project/organize), open that "
                 "ref and follow its procedure."
             ),
@@ -121,9 +121,9 @@ RUNTIME_PRESENTATION = PresentationCatalog(
                     title="Information",
                     description="Ingest, enrich, triage, and deliver connector events; not document storage.",
                 ),
-                "message": NodePresentation(
-                    title="Messages",
-                    description="Read and disposition this principal's durable Inbox.",
+                "automation": NodePresentation(
+                    title="Automation",
+                    description="Read and settle what waits for this person; the Agent they named their router keeps watch here.",
                 ),
                 "account": NodePresentation(
                     title="Accounts",

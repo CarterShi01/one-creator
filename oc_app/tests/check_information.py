@@ -54,6 +54,7 @@ def main() -> None:
         storage_runtime(lazy_path).initialize()
         lazy.append(OutboxMessage("lazy_1", "information.delivery.test", {"ok": True}, clock()))
         assert lazy_path.exists()
+        noticed: list[str] = []
         app = InformationApplication(
             repository=ObjectDbInformationRepository(path),
             ingress=FakeIngress(),
@@ -61,6 +62,7 @@ def main() -> None:
             actor=lambda: InformationActor("founder", frozenset({"information.manage"})),
             clock=clock,
             processor=FakeProcessor(),
+            notify=lambda event: noticed.append(event["event_id"]),
             catalog=InformationConnectionCatalog(),
             uow=lambda: SqliteInformationUnitOfWork(storage_runtime(path).relational, clock=clock),
         )
@@ -78,7 +80,7 @@ def main() -> None:
         duplicate = app.ingest(source="lark", source_event_id="om_1", payload={"text": "需要回复"})
         assert first["created"] is True and duplicate["created"] is False
         event_id = first["event"]["event_id"]
-        assert app.process(event_id)["run"]["information_event_id"] == event_id
+        assert not hasattr(app, "process") and noticed == [event_id]
         assert app.enrich(event_id)["event"]["stage"] == "enriched"
         assert app.record_triage(event_id=event_id, decision="reply", priority="p1")["event"]["stage"] == "triaged"
         delivered = app.queue_delivery(

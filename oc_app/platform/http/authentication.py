@@ -112,6 +112,10 @@ class CredentialKindAuthenticator:
         if principal is None:
             return None
         kind = str(principal.claims.get("credential_kind") or "")
+        if principal.claims.get("contexture_select") is not None:
+            # A credential bound to part of the MCP surface (the router seat)
+            # has no business on the general HTTP routes.
+            return None
         return None if kind in self.denied else principal
 
 

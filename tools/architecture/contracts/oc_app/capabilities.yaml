@@ -3,7 +3,7 @@ as_of: 2026-11-06
 compiled_baseline:
   git_sha: 627ea899+hermes-core-exit
   command: uv run contexture inspect --all --json
-  expected_tool_count: 288
+  expected_tool_count: 297
 derivation:
   id: "tool://<current_ref>"
   current_ref/route: "each tools[].ref; host routes are enumerated separately"
@@ -46,6 +46,10 @@ policy_exceptions:
     scope: authenticated principal plus exact selector, target and binding ownership
     approval: exact plan digest for owner writes; explicit authorization for persistent bindings
     audit: append-only plan and operation receipts; Coverage commits only at a terminal decision
+  - refs: [automation/router/check-in, automation/router/inbox, automation/router/decide, automation/router/open-work, automation/router/status, automation/router/relay-answer, automation/router/control, automation/router/recall, automation/router/definition]
+    scope: the one Agent connection its owner named as their router; every other connection is refused
+    approval: none for reads; open-work, relay-answer and control quote the person and obey the saved definition
+    audit: append-only decision record naming the connection and the definition version
   - refs: [resident/providers/report-observation, resident/automations/definitions/report, resident/automations/runs/report, resident/connections/report-observation]
     scope: authenticated host principal statically bound to the exact Agent Reported Provider
     approval: none; host-owned evidence only
@@ -71,11 +75,20 @@ tools:
   - {ref: infrastructure/machines/validate, read_only: true}
   - {ref: infrastructure/machines/get, read_only: true}
   - {ref: infrastructure/machines/list, read_only: true}
-  - {ref: message/acknowledge-message, read_only: false}
-  - {ref: message/get-message, read_only: true}
-  - {ref: message/list-messages, read_only: true}
-  - {ref: message/mark-message-read, read_only: false}
-  - {ref: message/snooze-message, read_only: false}
+  - {ref: automation/acknowledge-message, read_only: false}
+  - {ref: automation/get-message, read_only: true}
+  - {ref: automation/list-messages, read_only: true}
+  - {ref: automation/mark-message-read, read_only: false}
+  - {ref: automation/snooze-message, read_only: false}
+  - {ref: automation/router/check-in, read_only: false}
+  - {ref: automation/router/control, read_only: false}
+  - {ref: automation/router/decide, read_only: false}
+  - {ref: automation/router/definition, read_only: true}
+  - {ref: automation/router/inbox, read_only: true}
+  - {ref: automation/router/open-work, read_only: false}
+  - {ref: automation/router/recall, read_only: true}
+  - {ref: automation/router/relay-answer, read_only: false}
+  - {ref: automation/router/status, read_only: true}
   - {ref: reconciliation/decide-reconciliation, read_only: false}
   - {ref: reconciliation/get-reconciliation, read_only: true}
   - {ref: reconciliation/list-sources, read_only: true}

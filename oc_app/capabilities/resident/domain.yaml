@@ -6,7 +6,7 @@ truth:
   kind: aggregate-facade
   owner: resident
   sources:
-    - api://schedule
+    - storage://oc.object-db/oc_resident_report
     - api://information.connections
 invariants:
   - Contexture nodes are static; runtime discovery changes data, never the graph.
@@ -15,7 +15,7 @@ invariants:
   - Raw credentials and provider-private runtime metadata never cross the facade.
   - Machine, Hands, Team Tool, Information Event, and Message authorities remain separate.
 compatibility:
-  roots: [schedule, information]
+  roots: [information]
   policy: additive-until-real-second-provider-cutover
 validate:
   - uv run contexture check

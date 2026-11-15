@@ -142,3 +142,4 @@
 | [0158](0158-actions-belong-to-the-module-that-owns-the-resource.md) | 动作属于拥有资源的模块：按钮复制一句话，Agent 经 MCP 打开流程；删除集中命令根与目录绑定 | ✅ accepted | 2026-11-12 | founder, architect |  |
 | [0159](0159-windows-client-updates-come-from-the-official-site.md) | Windows 客户端只从官网进行可验证的一键更新 | ✅ accepted | 2026-11-12 | founder, architect |  |
 | [0160](0160-preview-code-protects-only-the-website.md) | 内测码只保护官网页面，产品获取使用终态公开机器协议 | ✅ accepted | 2026-11-13 | founder, architect | 取代 ['0152'] |
+| [0161](0161-automation-router-seat-and-message-as-its-inbox.md) | 自动化成为第五个一级资源：用户指定一个常驻 Agent 做中控，消息降为它的收件箱；OC 仍不带模型、不跑循环 | ✅ accepted | 2026-11-15 | founder, architect |  |

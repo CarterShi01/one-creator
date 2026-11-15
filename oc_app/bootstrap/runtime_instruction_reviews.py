@@ -136,7 +136,8 @@ _PINS = {
     "team/ops/operate": "52377214138305ff3d14edf0b1f280dffb0243158018f67acea40ef9450ee86b",
     "team/ops/operate/operate-team-routines": "f975f1898e54c1bbf4efe3494b3c5585b1a56573584cdbc02b501d058a2c7cc8",
     "information": "080075b66bd8c4b698d943eef58e343a1a027b53e47df4ba45cd94da6f673cab",
-    "message": "292d2cfca9dff29404e4a77d7cd4f81ac3ca0716314e7d2ce270c9fa57f228fb",
+    "automation": "3039180c8f43dd6f81ef6a8b7b540fba69d51b957040615beaaa5c937118c3bb",
+    "automation/router": "878a016ecb6a20e3cdf6cba2264a93b1d0babc6764af53f61a6308e21d2f64c8",
     "account": "ee4d5cb1466545bbaa43fddf23836a4a062f1b630a7c6f7a7fcf3a6b7ef37c5f",
     "resident": "b6e2e3c127c755356dde75f610c7dfe4a1cd90d0c0e3873a75f4f6ba3cf60082",
     "resident/providers": "707e71cc0d5a85d5f8a83dffb4af06b6e0bc23d3a5c04132411837b554777f17",
@@ -165,7 +166,7 @@ _PINS = {
     "work/tidy": "9540624b2a7839666cbee2c782389f00abf4fae989de67e68574ca04671fd882",
     "team/consult": "6f7e694f118ff7bd8be57879aa39f782cba112c3582ed4cdf5dacfa133f7690a",
     "team/capture": "8af84e309b823539855dc2096d9cd358153c086b447e1cff2048ecd8afe07769",
-    "message/review": "fe24927772a9444b56df6d7f76c7f7c60e429fb3436df81d3e6600128bf9739d",
+    "automation/review": "f01c385d3086188bab1500361437ac97763b00795d93286ee35c3e18bcc0fd3f",
 }
 
 # Exact surrounding spans distinguish navigation from names in comparisons,

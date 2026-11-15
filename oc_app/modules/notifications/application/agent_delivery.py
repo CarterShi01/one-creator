@@ -34,8 +34,10 @@ class AgentNotificationEvent:
     created_at: str
     title: str = "One Creator has durable attention"
     instruction: str = (
-        "Use the connected OC MCP to get this Message, verify its owner facts, "
-        "and record disposition through OC. Delivery is not completion."
+        "Use the connected OC MCP. If this person named you their router, enter "
+        "automation/router and call inbox. Otherwise open automation, get this "
+        "message, verify the facts it points to, and record what was done through "
+        "OC. Delivery is not completion."
     )
 
     def __post_init__(self) -> None:
@@ -63,8 +65,11 @@ class AgentNotificationEvent:
             "dedupe_key": self.notification_id,
             "reply": {
                 "channel": "oc-mcp",
-                "read_tool": "get-message",
-                "disposition_tools": ["mark-message-read", "snooze-message", "acknowledge-message"],
+                "role": "automation",
+                "read_tool": "automation/get-message",
+                "disposition_tools": ["automation/mark-message-read", "automation/snooze-message",
+                                      "automation/acknowledge-message"],
+                "router_tool": "automation/router/inbox",
             },
         }
 

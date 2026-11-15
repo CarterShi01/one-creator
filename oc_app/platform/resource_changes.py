@@ -14,7 +14,7 @@ import math
 import threading
 import unicodedata
 from collections import deque
-from collections.abc import AsyncIterator, Mapping
+from collections.abc import Callable, AsyncIterator, Mapping
 from dataclasses import dataclass, field
 from types import MappingProxyType
 from typing import TypeAlias
@@ -39,6 +39,7 @@ _RESOURCES = frozenset(
         "account",
         "information",
         "resident",
+        "automation",
         "system",
     }
 )
@@ -128,6 +129,17 @@ class ChangePublisher:
         self._closed = False
         self._subscribers: set[ChangeSubscription] = set()
         self._unavailable: set[str] = set()
+        self._observers: list[Callable[[ResourceChange], object]] = []
+
+    def observe(self, observer: Callable[[ResourceChange], object]) -> None:
+        """Call ``observer`` in the writer's own thread after each publication.
+
+        Unlike a subscription this runs inside the request that made the write,
+        so the observer still knows who the caller is. It can never fail a write.
+        """
+
+        with self._lock:
+            self._observers.append(observer)
 
     @property
     def available(self) -> bool:
@@ -164,7 +176,13 @@ class ChangePublisher:
             self._ordinal = change.ordinal
             for subscriber in tuple(self._subscribers):
                 expired = subscriber._enqueue_locked(change) or expired
+            observers = tuple(self._observers)
         _log_expired(expired)
+        for observer in observers:
+            try:
+                observer(change)
+            except Exception as error:
+                _LOGGER.warning("Resource-change observer failed: %s", type(error).__name__)
         return change
 
     def subscribe(self, capacity: int = 128) -> ChangeSubscription:

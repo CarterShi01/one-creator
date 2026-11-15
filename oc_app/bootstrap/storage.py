@@ -33,6 +33,7 @@ def registered_schemas():
     from oc_app.modules.message.adapters import schema_contributions as message_schemas
     from oc_app.modules.message.adapters import retired_notebook_contribution
     from oc_app.modules.reconciliation.adapters import schema_contributions as reconciliation_schemas
+    from oc_app.modules.automation.adapters import schema_contributions as automation_schemas
     # The registry order is an append-only production contract.  New owners
     # must follow the complete historical prefix even when their dependencies
     # would permit an earlier topological position.
@@ -47,7 +48,7 @@ def registered_schemas():
         *reconciliation_schemas(), *oauth_schema_contributions(),
         work_tasks_schema_contribution(), retired_notebook_contribution(),
         work_leases_schema_contribution(), work_planning_v2_schema_contribution(),
-        work_tasks_v2_schema_contribution(),
+        work_tasks_v2_schema_contribution(), *automation_schemas(),
     )
 
 

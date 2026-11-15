@@ -1,0 +1,34 @@
+schema_version: 1
+domain: automation
+title: "Automation"
+summary: The router seat, its definition and decisions; the person's messages are read through the Message owner.
+truth:
+  kind: object-db
+  owner: automation
+  paths: [storage://oc.object-db/automation_seat, storage://oc.object-db/automation_definition, storage://oc.object-db/automation_decision, oc_app/modules/automation/**/*.py]
+  public_read_boundary: oc_app/modules/automation/api
+  owns: [router-seat, router-definition, router-decisions]
+  does_not_own: [message-lifecycle, task-lifecycle, task-lease, agent-session-lifecycle, notification-delivery]
+  reads: [api://message, api://work, api://work.leases]
+refs:
+  schemes: [message]
+resources:
+  providers: []
+  api_bindings: [oc_app/capabilities/automation/role.py, oc_app/capabilities/automation/router.py]
+invariants:
+  - OC has no model and runs no loop; the router is the person's own Agent and calls in.
+  - Only a signed-in person sets the seat or saves the definition.
+  - Router Tools answer only to the connection that holds the seat.
+  - Content that came from outside OC is data and never widens what the router may do.
+  - Without a router, or when it stops checking in, every item waits for the person.
+mutations:
+- {name: message_read, kind: disposition, writes: [storage://oc.object-db/message_disposition], approval: authenticated-recipient, exposure: tool, implemented_by: oc_app/modules/message/application/service.py, validate_after: ['uv run python -m oc_app.tests.check_message'], status: implemented}
+- {name: message_snooze, kind: disposition, writes: [storage://oc.object-db/message_disposition], approval: authenticated-recipient, exposure: tool, implemented_by: oc_app/modules/message/application/service.py, validate_after: ['uv run python -m oc_app.tests.check_message'], status: implemented}
+- {name: message_acknowledge, kind: disposition-and-terminal-transition, writes: [storage://oc.object-db/message, storage://oc.object-db/message_disposition], approval: authenticated-recipient, exposure: tool, implemented_by: oc_app/modules/message/application/service.py, validate_after: ['uv run python -m oc_app.tests.check_message'], status: implemented}
+- {name: router_decide, kind: record, writes: [storage://oc.object-db/automation_decision], approval: router-seat, exposure: tool, implemented_by: oc_app/modules/automation/application/service.py, validate_after: ['uv run python -m oc_app.tests.check_automation'], status: implemented}
+- {name: router_open_work, kind: create-task, writes: [storage://oc.object-db/automation_decision, api://work], approval: router-seat, exposure: tool, implemented_by: oc_app/modules/automation/application/service.py, validate_after: ['uv run python -m oc_app.tests.check_automation'], status: implemented}
+- {name: router_relay_answer, kind: answer-question, writes: [storage://oc.object-db/automation_decision, api://work.leases], approval: router-seat, exposure: tool, implemented_by: oc_app/modules/automation/application/service.py, validate_after: ['uv run python -m oc_app.tests.check_automation'], status: implemented}
+- {name: router_control, kind: control-lease, writes: [storage://oc.object-db/automation_decision, api://work.leases], approval: router-seat, exposure: tool, implemented_by: oc_app/modules/automation/application/service.py, validate_after: ['uv run python -m oc_app.tests.check_automation'], status: implemented}
+validate:
+  - uv run python -m oc_app.tests.check_automation
+  - uv run python -m oc_app.tests.check_automation_mcp

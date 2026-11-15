@@ -13,7 +13,7 @@ def main():
         return 2
     try:
         MCPClient(os.environ["OC_MCP_URL"], os.environ["OC_TOKEN"],
-                  selection="message,project,work").invoke(ref, {})
+                  selection="automation,project,work").invoke(ref, {})
     except Exception:
         print('{"status":"blocked","reason":"public MCP operation failed"}')
         return 1

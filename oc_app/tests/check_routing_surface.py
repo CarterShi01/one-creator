@@ -16,7 +16,7 @@ from oc_app.app import app
 
 ROOT_REFS = (
     "agent", "project", "project-intent", "reconciliation", "work",
-    "infrastructure", "team", "information", "message",
+    "infrastructure", "team", "information", "automation",
     "account", "resident", "audit",
 )
 
@@ -26,11 +26,11 @@ ROUTING_DESCRIPTIONS = {
     "work": "管理任务、状态、依赖、计划和执行租约；不管理项目方向或身份。",
     "infrastructure": "读取机器身份、平台、信任和恢复声明。",
     "information": "接收、丰富、分流和投递连接器事件；不存储文档。",
-    "message": "读取并处理当前主体的持久收件箱。",
+    "automation": "读取并处理等这个人处理的事；被指定为中控的 Agent 在这里替他值守。",
     "resident": "记录 Agent 自己运行的自动化和外部服务连接；OC 不运行、不触发。",
 }
 
-EXPECTED_COUNTS = {"role": 76, "skill": 67, "tool": 288}
+EXPECTED_COUNTS = {"role": 77, "skill": 67, "tool": 297}
 RETIRED_PASSWORD_TOOLS = frozenset({
     "account/authenticate-account",
     "account/invite-account",
@@ -39,7 +39,7 @@ RETIRED_PASSWORD_TOOLS = frozenset({
 })
 ROOT_TITLES_ZH = (
     "Agent", "项目", "项目意图", "知识同步", "工作", "基础设施",
-    "团队", "信息", "消息", "账户", "常驻能力",
+    "团队", "信息", "自动化", "账户", "常驻能力",
     "审计",
 )
 FIXTURE = Path(__file__).with_name("fixtures") / "routing_cases.v1.json"

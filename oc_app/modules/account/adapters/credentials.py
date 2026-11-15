@@ -185,7 +185,7 @@ def register_provisioned(token: str, **facts) -> None:
 
 
 def list_for_owner(owner: str, *, selected: Path | None = None) -> list[dict]:
-    return [{key: row.get(key) for key in ("label", "engine", "kind", "issued_at", "expires_at", "last_seen", "revoked", "machine_ref")}
+    return [{key: row.get(key) for key in ("label", "engine", "kind", "issued_at", "expires_at", "last_seen", "revoked", "machine_ref", "oauth_client_id")}
             for row in _load(selected) if row.get("owner") == owner]
 
 

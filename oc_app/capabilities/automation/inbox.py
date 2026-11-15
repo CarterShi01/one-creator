@@ -1,4 +1,4 @@
-"""Contexture projection of the principal-addressed Message API."""
+"""The caller's own messages: read them and record what the person did with each."""
 
 from contexture import Tool
 
