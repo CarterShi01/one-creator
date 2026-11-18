@@ -35,7 +35,10 @@ test("J09 Persona 创建、清除一次性配置并撤销程序访问", journey(
     await test.step("C081 主动清除后刷新不能重新显示秘密", async () => {
       await page.getByRole("button", { name: "完成并清除" }).click();
       await expect(page.getByText(oneTimeCommand, { exact: true })).toHaveCount(0);
+      const identityVerified = page.waitForResponse((response) => response.request().method() === "GET"
+        && new URL(response.url()).pathname === "/v1/me");
       await page.reload();
+      expect((await identityVerified).status()).toBe(200);
       await expect(page.getByText(oneTimeCommand, { exact: true })).toHaveCount(0);
       const row = page.getByRole("row").filter({ hasText: label });
       await expect(row).toContainText("Codex");
@@ -48,10 +51,12 @@ test("J09 Persona 创建、清除一次性配置并撤销程序访问", journey(
 
     await test.step("C082 经确认撤销并在刷新后保持已撤销", async () => {
       const row = page.getByRole("row").filter({ hasText: label });
-      page.once("dialog", (dialog) => void dialog.accept());
+      await row.getByRole("button", { name: "撤销" }).click();
+      const confirmation = page.getByRole("alertdialog", { name: "确认撤销程序访问" });
+      await expect(confirmation).toContainText(`撤销「${label}」的程序访问？`);
       const revoked = page.waitForResponse((response) => response.request().method() === "DELETE"
         && new URL(response.url()).pathname === `/v1/account/hands/${label}`);
-      await row.getByRole("button", { name: "撤销" }).click();
+      await confirmation.getByRole("button", { name: "确认撤销" }).click();
       expect((await revoked).status()).toBe(200);
       await expect(row).toContainText("已撤销");
       await page.reload();

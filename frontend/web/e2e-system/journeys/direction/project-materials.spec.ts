@@ -1,7 +1,8 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Response } from "@playwright/test";
 import { attachJourneyEvidence, checkpoint, observeTransport, type JourneyCheckpoint, type TransportEntry } from "../../support/evidence";
 import { journey } from "../../support/metadata";
-import { enter, mode, persona } from "../../support/persona";
+import { clickMutationWithIdentityRetry } from "../../support/mutation";
+import { enter, mode, persona, reloadVerified } from "../../support/persona";
 
 test("J02 Founder 在统一 Project 树中复核目标、资源与策略", journey({
   id: "J02", area: "direction", risk: "high", cases: ["C010", "C011", "C012", "C013", "C014", "C015"],
@@ -33,9 +34,9 @@ test("J02 Founder 在统一 Project 树中复核目标、资源与策略", journ
     await test.step("C011 Cockpit 只呈现 Agent 创建入口说明和已有 Project", async () => {
       await enter(page, "/?v=projects", "项目");
       const origin = page.locator(".oc-project-index-welcome aside");
-      await expect(origin).toContainText("创建项目");
-      await expect(origin).toContainText("项目仍由 Agent 创建");
-      await expect(origin).toContainText("parent 关系");
+      await expect(origin).toContainText("怎么新建项目");
+      await expect(origin).toContainText("让已接入的 Agent 创建");
+      await expect(origin).toContainText("上级项目");
       await expect(origin.locator("form")).toHaveCount(0);
       await page.getByRole("searchbox", { name: "查找项目" }).fill(persona.project);
       await expect(page.locator(`[data-project-row="${persona.project}"]`)).toBeVisible();
@@ -60,7 +61,7 @@ test("J02 Founder 在统一 Project 树中复核目标、资源与策略", journ
       await expect(materials.getByRole("link")).toHaveText(["概况", "内容"]);
       await expect(page.locator("aside.oc-m5-object-facts")).toContainText("质量与可靠性");
       await expect(page.getByText("#goal:system-e2e-readiness", { exact: true })).toBeVisible();
-      await page.reload();
+      await reloadVerified(page);
       await expect(page.getByRole("heading", { level: 1, name: "系统端到端验证" })).toBeVisible();
       await checkpoint(page, testInfo, timeline, {
         case_id: "C010", step: "project-tree-identity-restored", visible: "Area 与 Goal 都表现为 Project；parent 形成树，Type 绑定强制 Role，Tag 只形成视角，刷新后仍是同一对象和固定页面",
@@ -76,7 +77,7 @@ test("J02 Founder 在统一 Project 树中复核目标、资源与策略", journ
       await page.getByRole("button", { name: /验证关键业务路径可以被 Founder 复核/ }).click();
       const body = page.locator("article.oc-m5-reader");
       await expect(body).toContainText("关键业务路径必须同时留下自动证据与 Founder 可读证据");
-      await page.reload();
+      await reloadVerified(page);
       await expect(body).toContainText("关键业务路径必须同时留下自动证据与 Founder 可读证据");
       await checkpoint(page, testInfo, timeline, {
         case_id: "C013", step: "project-intent-body-restored", visible: "Project Intent 仍保留意图、约束、前提与证据治理，模型简化没有删除项目内能力",
@@ -91,7 +92,7 @@ test("J02 Founder 在统一 Project 树中复核目标、资源与策略", journ
       await expect(page).toHaveURL(/doc=project%3A%2F%2Fsystem-e2e%2Fcontext%2Fresources%2Fmemory\.md/);
       const memory = page.locator("article.oc-m5-resource-document");
       await expect(memory).toContainText("任务执行材料必须经过人工判断后才能提升为长期项目知识");
-      await page.reload();
+      await reloadVerified(page);
       await expect(memory).toContainText("任务执行材料必须经过人工判断后才能提升为长期项目知识");
       await checkpoint(page, testInfo, timeline, {
         case_id: "C014", step: "former-memory-is-project-resource", visible: "原项目记忆以普通 Resource 出现在同一目录树，正文按需读取且刷新恢复",
@@ -106,13 +107,15 @@ test("J02 Founder 在统一 Project 树中复核目标、资源与策略", journ
       await expect(enabled).toBeVisible();
       const original = await enabled.isChecked();
       await enabled.setChecked(!original);
-      const saved = page.waitForResponse((response) => response.request().method() === "POST"
+      const policyWrite = (response: Response) => response.request().method() === "POST"
         && new URL(response.url()).pathname === "/v1/project-documents/policy"
-        && response.request().postDataJSON()?.slug === persona.project);
-      await page.getByRole("button", { name: "保存规则" }).click();
-      expect((await saved).status()).toBe(200);
+        && response.request().postDataJSON()?.slug === persona.project;
+      const saved = await clickMutationWithIdentityRetry(
+        page, policyWrite, () => page.getByRole("button", { name: "保存规则" }).click(),
+      );
+      expect(saved.status()).toBe(200);
       await expect(page.getByRole("button", { name: "规则已保存" })).toBeDisabled();
-      await page.reload();
+      await reloadVerified(page);
       await page.getByText("长期文档保存规则", { exact: true }).click();
       await expect(page.getByLabel("启用长期文档分类")).toBeChecked({ checked: !original });
       await checkpoint(page, testInfo, timeline, {
@@ -120,11 +123,10 @@ test("J02 Founder 在统一 Project 树中复核目标、资源与策略", journ
         authority: { project: persona.project, enabled: !original }, founder_review: "能力是否保留但不再占据独立文档页面",
       });
       await page.getByLabel("启用长期文档分类").setChecked(original);
-      const restored = page.waitForResponse((response) => response.request().method() === "POST"
-        && new URL(response.url()).pathname === "/v1/project-documents/policy"
-        && response.request().postDataJSON()?.slug === persona.project);
-      await page.getByRole("button", { name: "保存规则" }).click();
-      expect((await restored).status()).toBe(200);
+      const restored = await clickMutationWithIdentityRetry(
+        page, policyWrite, () => page.getByRole("button", { name: "保存规则" }).click(),
+      );
+      expect(restored.status()).toBe(200);
     });
 
     expect(transport).toEqual(expect.arrayContaining([

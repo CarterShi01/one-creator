@@ -1,7 +1,7 @@
 import { useMemo, useState, type ChangeEvent, type FormEvent } from "react";
 import type { TeamOpsRun, TeamResourceDraft } from "@oc/contract/cockpit";
 import type { SpacePage } from "@oc/contract/experience";
-import { operationsApi } from "@/query";
+import { operationsApi, type TeamGraphReview } from "@/query";
 import { AcquisitionDesk } from "./team-acquisition";
 import { currentPatch, errorText, OperationShell, useTeamAction } from "./team-shared";
 import { TeamVersions } from "./team-versions";
@@ -14,6 +14,7 @@ interface LensProps {
 type PendingAction = {
   label: string;
   explanation: string;
+  review?: TeamGraphReview;
   run: () => Promise<Record<string, unknown>>;
 };
 
@@ -268,7 +269,7 @@ function DraftCard({ draft, busy, onNavigate, onDecide }: { readonly draft: Team
         </details>
       ) : null}
       <footer>
-        <button type="button" disabled={busy || !concrete} title={concrete ? "批准只授权后续 PR/apply" : "治理建议需要先展开成具体 Draft"} onClick={() => onDecide("approve")}>
+        <button type="button" disabled={busy || !concrete} title={concrete ? "审阅并批准精确 Graph 变更与发布" : "治理建议需要先展开成具体 Draft"} onClick={() => onDecide("approve")}>
           批准晋级
         </button>
         <button type="button" disabled={busy} onClick={() => onDecide("dismiss")}>
@@ -283,13 +284,35 @@ export function ReviewLens({ page, onNavigate }: LensProps) {
   const portal = page.team.portal!;
   const { mutation, receipt } = useTeamAction();
   const [pending, setPending] = useState<PendingAction | null>(null);
+  const [reviewing, setReviewing] = useState("");
+  const [reviewError, setReviewError] = useState("");
   const candidates = portal.ops?.runs.filter((run) => run.accepted && run.has_proposal && !run.draft_id) ?? [];
-  const decide = (draft: TeamResourceDraft, decision: "approve" | "dismiss") =>
+  const decide = async (draft: TeamResourceDraft, decision: "approve" | "dismiss") => {
+    setReviewError("");
+    if (decision === "approve") {
+      setReviewing(draft.draft_id);
+      try {
+        const reviewed = await operationsApi.reviewDraftGraph(draft.draft_id);
+        if (!reviewed.ok || !reviewed.review?.review_digest) throw new Error("Authority 没有返回可批准的精确 Graph 审查。");
+        setPending({
+          label: `批准 · ${draft.title}`,
+          explanation: "这一次确认将批准下方精确 Graph 变更及其发布。Authority 会自动提交变更并请求发布；最终状态以批准回执为准。",
+          review: reviewed.review,
+          run: () => operationsApi.decideDraft(draft.draft_id, "approve", "Cockpit Next exact Graph review", reviewed.review.review_digest),
+        });
+      } catch (error) {
+        setReviewError(errorText(error));
+      } finally {
+        setReviewing("");
+      }
+      return;
+    }
     setPending({
-      label: `${decision === "approve" ? "批准" : "驳回"} · ${draft.title}`,
-      explanation: decision === "approve" ? "批准只授权后续 PR / apply，不会在浏览器里直接修改 Team 声明。" : "Draft 将被驳回并保留审计结果。",
+      label: `驳回 · ${draft.title}`,
+      explanation: "Draft 将被驳回并保留审计结果。",
       run: () => operationsApi.decideDraft(draft.draft_id, decision, "Cockpit Next review"),
     });
+  };
   const healthTarget = (kind: string, name: string): string | null => {
     if (kind === "orphan" && portal.resources.some((item) => item.name === name)) return `team-resource:${name}`;
     if (kind !== "orphan" && portal.roster.some((item) => item.name === name)) return `role:${name}`;
@@ -316,6 +339,18 @@ export function ReviewLens({ page, onNavigate }: LensProps) {
         <Dialog open className="oc-m8-confirm" role="alertdialog" title="确认团队治理动作" onOpenChange={(open) => { if (!open && !mutation.isPending) setPending(null); }}>
           <strong>确认 {pending.label}？</strong>
           <p>{pending.explanation}</p>
+          {pending.review ? (
+            <dl>
+              <dt>精确 Graph 审查</dt>
+              <dd><code>{pending.review.review_digest}</code></dd>
+              <dt>业务对象</dt>
+              <dd><code>{pending.review.subject_digest}</code></dd>
+              <dt>发布请求</dt>
+              <dd><code>{pending.review.release_digest}</code></dd>
+              <dt>变更摘要</dt>
+              <dd><code>{JSON.stringify(pending.review.evaluation)}</code></dd>
+            </dl>
+          ) : null}
           <button type="button" onClick={() => setPending(null)}>
             取消
           </button>
@@ -325,6 +360,7 @@ export function ReviewLens({ page, onNavigate }: LensProps) {
           {mutation.isError ? <p role="alert">{errorText(mutation.error)}</p> : null}
         </Dialog>
       ) : null}
+      {reviewError ? <p role="alert">{reviewError}</p> : null}
       <div className="oc-m8-governance-flow">
         <section aria-labelledby="team-candidates-title">
           <header>
@@ -379,8 +415,8 @@ export function ReviewLens({ page, onNavigate }: LensProps) {
             </div>
             <strong>{portal.drafts?.length ?? 0}</strong>
           </header>
-          <p>Draft 可批准或驳回；批准后仍由 PR / apply 落入声明。</p>
-          {portal.drafts?.length ? portal.drafts.map((draft) => <DraftCard key={draft.draft_id} draft={draft} busy={mutation.isPending} onNavigate={onNavigate} onDecide={(decision) => decide(draft, decision)} />) : <div className="oc-m8-empty">没有待审核 Draft。</div>}
+          <p>Draft 可批准或驳回；批准前生成精确 Graph 审查，一次确认覆盖提交与发布请求。</p>
+          {portal.drafts?.length ? portal.drafts.map((draft) => <DraftCard key={draft.draft_id} draft={draft} busy={mutation.isPending || reviewing === draft.draft_id} onNavigate={onNavigate} onDecide={(decision) => decide(draft, decision)} />) : <div className="oc-m8-empty">没有待审核 Draft。</div>}
         </section>
         <section aria-labelledby="team-health-title">
           <header>

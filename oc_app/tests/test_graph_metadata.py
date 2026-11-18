@@ -11,7 +11,7 @@ import contexture
 from contexture.application.managed import GraphOwner
 from contexture.core.graph.canonical import thaw_json
 from contexture.server import compile_disclosure_application
-from contexture.server.managed_journal import FileJournal
+from contexture.server.managed_journal import FileJournal, managed_schema
 
 from oc_app.architecture.application import app, compile_architecture
 from oc_app.architecture.introspection import (
@@ -120,8 +120,7 @@ class GraphMetadataTests(unittest.TestCase):
             config=GraphRuntimeConfig("shadow"), manifest=manifest,
             contracts=replace(contracts(), node_extensions=metadata))
         definition = shadow.lowered.definition
-        schema = json.loads((Path(contexture.__file__).parent.parent /
-            "spec/managed/schemas/managed.schema.json").read_text())
+        schema = managed_schema()
         host = Host()
 
         def owner(journal):

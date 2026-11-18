@@ -7,13 +7,18 @@ const CockpitNextApplication = lazy(() => import("./shell/CockpitNextApplication
 const DeviceSetupApplication = lazy(() => import("./setup/DeviceSetupApplication").then((module) => ({ default: module.DeviceSetupApplication })));
 const MobileNextApplication = lazy(() => import("../mobile-next").then((module) => ({ default: module.MobileNextApplication })));
 
+export function isDeviceSetupEntry(location: Pick<Location, "pathname" | "search"> = window.location): boolean {
+  const path = location.pathname.replace(/\/$/, "") || "/";
+  return path === "/setup" || path === "/link"
+    || new URLSearchParams(location.search).get("setup") === "1";
+}
+
 export function App() {
   return <Suspense fallback={<main role="status">正在打开 OC…</main>}><Entry /></Suspense>;
 }
 function Entry() {
   const path = window.location.pathname.replace(/\/$/, "") || "/";
-  if (path === "/setup" || path === "/link"
-      || new URLSearchParams(window.location.search).get("setup") === "1") return <DeviceSetupApplication />;
+  if (isDeviceSetupEntry()) return <DeviceSetupApplication />;
   if (OFFICIAL_ACCOUNT_PATHS.has(path)) return <OfficialAccountRedirect />;
   if (path === "/m" || path.startsWith("/m/")) return <MobileNextApplication />;
   return <CockpitNextApplication />;

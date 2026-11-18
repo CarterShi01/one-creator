@@ -15,19 +15,9 @@ test("J06 Founder 复核 Information owner、未接入处理器与知识读取�
   try {
     await test.step("C051 未接入外部处理器时保留 Information 权威事件", async () => {
       const eventTitle = "系统 E2E：请 Officer 核验这条外部请求";
-      await enter(page, "/?today_view=external", "外部消息");
-      await expect(page.getByText("External Information processor is not connected", { exact: false })).toBeVisible();
-      await page.getByRole("button", { name: new RegExp(eventTitle) }).click();
-      await expect(page.getByRole("heading", { name: eventTitle })).toBeVisible();
-      await expect(page.getByText("system-e2e-connector", { exact: true })).toBeVisible();
-      const primaryBox = await page.locator(".oc-floorplan__primary").boundingBox();
-      const pipelineBox = await page.locator(".oc-m6-information__pipeline").boundingBox();
-      const detailBox = await page.locator(".oc-floorplan__detail").boundingBox();
-      expect(primaryBox).not.toBeNull();
-      expect(pipelineBox).not.toBeNull();
-      expect(detailBox).not.toBeNull();
-      expect(pipelineBox!.width).toBeLessThanOrEqual(primaryBox!.width + 1);
-      expect(primaryBox!.x + primaryBox!.width).toBeLessThanOrEqual(detailBox!.x + 1);
+      await enter(page, "/?v=onboarding&system=integrations", "信息集成");
+      await expect(page.getByText("0 个常驻 Provider 可用", { exact: true })).toBeVisible();
+      await expect(page.getByText("业务信息仍由 Information 管理", { exact: false })).toBeVisible();
 
       const response = await page.context().request.get("/v1/information/events?limit=100");
       expect(response.ok()).toBeTruthy();
@@ -36,40 +26,46 @@ test("J06 Founder 复核 Information owner、未接入处理器与知识读取�
       expect(payload.processor.status).toBe("unavailable");
       informationEventId = payload.events.find((event) => event.payload.text === eventTitle)?.event_id ?? "";
       expect(informationEventId).toMatch(/^info_/);
-      await expect(page.getByRole("button", { name: "正在交给 Officer" })).toBeDisabled();
       await checkpoint(page, testInfo, timeline, {
-        case_id: "C051", step: "information-owner-without-processor", visible: "Information 保留权威事件；外部处理器未接入时不能伪造委派或 run。",
+        case_id: "C051", step: "information-owner-without-processor", visible: "信息集成页如实显示没有常驻 Provider；Information Authority 仍保留原始事件。",
         authority: { event_id: informationEventId, owner: payload.owner, processor_status: payload.processor.status }, founder_review: "权威事件与外部执行者是否明确分离",
       });
     });
 
     await test.step("C055 刷新保留原始事件且不伪造送达", async () => {
       await page.reload();
-      const detail = page.locator("aside.oc-m6-information-state");
-      await expect(detail).toContainText("系统 E2E：请 Officer 核验这条外部请求");
-      await expect(detail.getByRole("button", { name: "正在交给 Officer" })).toBeDisabled();
-      await expect(detail).not.toContainText("feishu://message/om_system_e2e_delivered");
-      await expect(page.getByText("Officer 已接收", { exact: false })).toHaveCount(0);
+      await expect(page.getByRole("heading", { name: "信息集成" })).toBeVisible();
+      await expect(page.getByText("0 个常驻 Provider 可用", { exact: true })).toBeVisible();
+      const response = await page.context().request.get("/v1/information/events?limit=100");
+      expect(response.ok()).toBeTruthy();
+      const payload = await response.json() as { events: { event_id: string; stage: string; delivery?: unknown }[] };
+      const event = payload.events.find((candidate) => candidate.event_id === informationEventId);
+      expect(event).toMatchObject({ event_id: informationEventId, stage: "received" });
+      expect(event).not.toHaveProperty("delivery");
       await checkpoint(page, testInfo, timeline, {
-        case_id: "C055", step: "unprocessed-event-survives-refresh", visible: "未处理原文刷新后仍可读，没有虚构外部 Agent 运行或送达回执。",
+        case_id: "C055", step: "unprocessed-event-survives-refresh", visible: "刷新后仍如实显示空 Provider 目录，原始事件仍停在 received，没有虚构运行或送达回执。",
         authority: { event_id: informationEventId, owner: "information", delivery_claimed: false },
         founder_review: "未接入状态是否不会被展示为已执行成功",
       });
     });
 
     await test.step("C050 选择业务消息并记录个人已读状态", async () => {
-      await enter(page, "/", "待我处理");
+      await enter(page, "/?v=automation&automation_view=messages&f=all", "消息");
       await page.getByRole("button", { name: new RegExp(summary) }).click();
       await expect(page.getByRole("heading", { name: summary })).toBeVisible();
       const marked = page.waitForResponse((response) => response.request().method() === "POST"
         && new URL(response.url()).pathname === "/v1/messages/msg_ec65b278915b2f4aa491222f/read");
       await page.getByRole("button", { name: "标记已读" }).click();
       expect((await marked).status()).toBe(200);
-      await expect(page.getByText("READ", { exact: true })).toBeVisible();
+      await expect(page.getByRole("button", { name: "标记已读" })).toHaveCount(0);
       await page.reload();
-      await expect(page.getByText("READ", { exact: true })).toBeVisible();
+      await expect(page.getByRole("heading", { name: summary })).toBeVisible();
+      await expect(page.getByRole("button", { name: "标记已读" })).toHaveCount(0);
+      const persisted = await page.context().request.get("/v1/messages/msg_ec65b278915b2f4aa491222f");
+      expect(persisted.ok()).toBeTruthy();
+      expect(await persisted.json()).toMatchObject({ effective_disposition: "read", message: { state: "open" } });
       await checkpoint(page, testInfo, timeline, {
-        case_id: "C050", step: "message-read-persisted", visible: "个人已读事实在整页刷新后仍保留，需源端解决的 Message 仍保持开放",
+        case_id: "C050", step: "message-read-persisted", visible: "自动化 › 消息记录个人已读；刷新后已读操作不再出现，需源端解决的 Message 仍保持开放。",
         authority: { disposition: "read", message_state: "open", owner: "Message" }, founder_review: "已读与源端解决的区别是否足够明确",
       });
     });
@@ -116,7 +112,8 @@ test("J06 Founder 复核 Information owner、未接入处理器与知识读取�
     expect(transport.filter((item) => item.method === "POST"
       && item.path === "/v1/messages/msg_ec65b278915b2f4aa491222f/read" && item.status === 200)).toHaveLength(1);
     expect(transport.filter((item) => item.method === "POST" && item.path === "/v1/information/process")).toHaveLength(0);
-    expect(transport.filter((item) => item.method === "GET" && item.path === "/v1/information/events" && item.status === 200).length).toBeGreaterThanOrEqual(2);
+    // The two direct Authority reads above are asserted from their responses;
+    // Playwright's page transport observer intentionally does not see APIRequestContext calls.
     // The promotion id now travels in the request body (checked on the response wait above).
     expect(transport.filter((item) => item.method === "POST"
       && item.path === "/v1/project-knowledge/decision" && item.status === 200)).toHaveLength(1);

@@ -17,7 +17,7 @@ from contexture.application.managed_runtime import ManagedRuntime
 from contexture.core.graph.bindings import AppDependencyContract, RegistryGeneration
 from contexture.core.graph.errors import GraphError
 from contexture.core.graph.policy import AdmissionDecision, VerifiedApproval, VerifiedContext
-from contexture.server.managed_journal import FileJournal
+from contexture.server.managed_journal import FileJournal, managed_schema
 
 from oc_app.bootstrap.graph_runtime import (
     GraphRuntimeConfig, LoweringContracts, SeedManifest, TrustedManagedAdapter,
@@ -150,8 +150,7 @@ class GraphBootstrapTests(unittest.TestCase):
                     service.build_service_host(opts, **kwargs)
 
     def test_real_journal_exact_seed_restart_never_reseed_and_real_ports(self):
-        schema = json.loads((Path(contexture.__file__).parent.parent /
-                             "spec/managed/schemas/managed.schema.json").read_text())
+        schema = managed_schema()
         lowered = shadow().lowered
         host = Host()
         def owner(journal):

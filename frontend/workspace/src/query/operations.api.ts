@@ -77,6 +77,21 @@ export interface GraphDiff {
   readonly diff: Readonly<Record<string, readonly Record<string, unknown>[]>>;
 }
 
+export interface TeamGraphReview {
+  readonly schema: "oc.team-graph-review/v1";
+  readonly proposal_id: string;
+  readonly review_digest: string;
+  readonly subject_digest: string;
+  readonly release_digest: string;
+  readonly evaluation: Readonly<Record<string, unknown>>;
+}
+
+export interface TeamGraphReviewResult {
+  readonly ok: boolean;
+  readonly draft_id: string;
+  readonly review: TeamGraphReview;
+}
+
 export const operationsApi = {
   drafts: (signal?: AbortSignal) => apiClient.get<{ readonly drafts: readonly TeamResourceDraft[] }>("/v1/team/drafts", signal),
   graphStatus: (signal?: AbortSignal) => apiClient.get<GraphStatus | null>("/v1/graph/status", signal),
@@ -95,8 +110,15 @@ export const operationsApi = {
     if (tree.schema !== "oc.team-tree/2") throw new Error("Unsupported Team source");
     return parseManagedTeamTree(tree);
   },
-  decideDraft: async (id: string, decision: "approve" | "dismiss" | "revise", note = "") => {
-    const result = await post<unknown>("/v1/team/draft-decision", { draft_id: id, decision, note: String(note).slice(0, 1000) });
+  reviewDraftGraph: (id: string) =>
+    post<TeamGraphReviewResult>("/v1/team/draft-graph/review", { draft_id: id }),
+  decideDraft: async (id: string, decision: "approve" | "dismiss" | "revise", note = "", reviewedDigest = "") => {
+    const result = await post<unknown>("/v1/team/draft-decision", {
+      draft_id: id,
+      decision,
+      note: String(note).slice(0, 1000),
+      ...(reviewedDigest ? { reviewed_digest: reviewedDigest } : {}),
+    });
     return { draft_id: id, decision, result } as Record<string, unknown>;
   },
   submitTaskset: (request: TeamTasksetRequest) => post<Record<string, unknown>>("/v1/team/ops/tasksets", request),

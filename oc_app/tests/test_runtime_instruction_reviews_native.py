@@ -26,7 +26,7 @@ from contexture.application.managed_serving import LocalServingCoordinator
 from contexture.core.graph.errors import GraphError
 from contexture.core.graph.policy import AdmissionDecision
 from contexture.core.graph.references import ManagedReference
-from contexture.server.managed_journal import FileJournal
+from contexture.server.managed_journal import FileJournal, managed_schema
 
 from oc_app.bootstrap.graph_native import NativeGraphProvider
 from oc_app.bootstrap.graph_runtime import seed_graph_once
@@ -66,9 +66,7 @@ def native_fixture(test_name):
 
 
 def journal_schema():
-    return json.loads(
-        (Path(contexture.__file__).parent.parent / "spec/managed/schemas/managed.schema.json").read_text(),
-    )
+    return managed_schema()
 
 
 def fixture_owner(journal, host, bindings):
@@ -86,7 +84,7 @@ class RuntimeInstructionReviewNativeTests(unittest.IsolatedAsyncioTestCase):
     async def test_exact_approved_seed_reopens_all_144_templates_and_zero_review_gaps(self):
         root, compiled, manifest, _, inventory, result, _ = native_fixture("reopen")
         self.assertEqual(result.pending_instruction_reviews, ())
-        self.assertEqual(len(inventory.reviews), 139)
+        self.assertEqual(len(inventory.reviews), 144)
         host = Host()
         with patch("sqlite3.connect", side_effect=AssertionError("No business SQL")):
             with FileJournal.open(root / "journal", schema=journal_schema()) as journal:

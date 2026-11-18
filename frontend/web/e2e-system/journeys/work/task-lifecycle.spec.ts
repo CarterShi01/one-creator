@@ -1,14 +1,14 @@
 import { expect, test, type BrowserContext, type Page, type Response } from "@playwright/test";
 import { attachJourneyEvidence, checkpoint, observeTransport, type JourneyCheckpoint, type TransportEntry } from "../../support/evidence";
 import { journey } from "../../support/metadata";
-import { enter, mode, persona } from "../../support/persona";
+import { enter, mode, persona, reloadVerified } from "../../support/persona";
 import { enterTaskDag } from "../../support/task-dag";
 
 const project = persona.project;
 const MUTATION_RESPONSE_TIMEOUT = 60_000;
 
 async function openBoard(page: Page): Promise<void> {
-  await enter(page, `/?v=work&project=${encodeURIComponent(project)}`, "系统端到端验证");
+  await enter(page, `/?v=work&project=${encodeURIComponent(project)}`, "工作");
   await expect(page.getByRole("navigation", { name: "工作视图" })).toBeVisible();
 }
 
@@ -88,8 +88,7 @@ test("J03 人工任务从创建、推进、跨会话恢复到归档形成真实�
   try {
     await test.step("登录并看到隔离项目的真实任务看板", async () => {
       await openBoard(page);
-      await expect(page.getByRole("tree", { name: "项目目录" })
-        .locator(`[data-project-row="${project}"]`)).toHaveAttribute("aria-current", "page");
+      await expect(page.getByRole("combobox", { name: "项目" })).toContainText("系统端到端验证");
       await checkpoint(page, testInfo, timeline, { case_id: "C020", step: "project-board-entered", visible: "已登录并看到系统端到端验证项目的任务看板", founder_review: "登录后的项目范围和新建任务入口是否清楚" });
     });
 
@@ -147,7 +146,7 @@ test("J03 人工任务从创建、推进、跨会话恢复到归档形成真实�
 
     await test.step("C024 创建可见上游任务，并在 DAG 添加、恢复和移除真实依赖", async () => {
       const upstreamTitle = `${title} · 上游验证`;
-      await page.reload();
+      await reloadVerified(page);
       await page.getByRole("button", { name: "＋ 新建任务" }).click();
       await page.getByLabel("标题").fill(upstreamTitle);
       await page.getByLabel("任务目标").fill("为根任务提供可追溯的上游发现。");
@@ -172,7 +171,7 @@ test("J03 人工任务从创建、推进、跨会话恢复到归档形成真实�
       await settleMutation(linked, 200, () => authorityHasDependency(page, taskId, upstreamId));
       const twoNodes = page.getByRole("img", { name: /共 2 个节点/ });
       await enterTaskDag(page, dagHref, twoNodes);
-      await page.reload({ waitUntil: "commit", timeout: 30_000 }).catch(() => undefined);
+      await reloadVerified(page, { waitUntil: "commit", timeout: 30_000 }).catch(() => undefined);
       await enterTaskDag(page, dagHref, twoNodes);
       await expect(page.locator(".oc-m5-task-relation").getByText(`#${upstreamId}`, { exact: true })).toBeVisible();
       await checkpoint(page, testInfo, timeline, { case_id: "C024", step: "dependency-restored-after-refresh", visible: "两节点 DAG 与连线在整页刷新后仍存在，根任务详情同时显示直接上游编号", authority: { root_task_id: taskId, upstream_task_id: upstreamId, dependency_present: true }, founder_review: "图、直接上游和依赖关系是否用一致语言表达同一协作关系" });
@@ -186,7 +185,7 @@ test("J03 人工任务从创建、推进、跨会话恢复到归档形成真实�
     });
 
     await test.step("进入 DAG 查看协作上下文并归档", async () => {
-      await page.reload();
+      await reloadVerified(page);
       await expect(page.getByRole("region", { name: "工作 · 依赖图" })).toBeVisible();
       await expect(page.getByText("协作上下文")).toBeVisible();
       const createdAuthority = await authorityTask(page, title);

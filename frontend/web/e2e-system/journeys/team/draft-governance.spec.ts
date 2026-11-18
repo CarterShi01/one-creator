@@ -1,6 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { attachJourneyEvidence, checkpoint, observeTransport, type JourneyCheckpoint, type TransportEntry } from "../../support/evidence";
 import { journey } from "../../support/metadata";
+import { clickMutationWithIdentityRetry } from "../../support/mutation";
 import { enter, mode } from "../../support/persona";
 
 test("J07 Founder 从 Team 能力发现走到治理、演化与学习闭环", journey({
@@ -35,10 +36,11 @@ test("J07 Founder 从 Team 能力发现走到治理、演化与学习闭环", jo
         authority: { role: "architect", capability: "tool:look-up-library-docs", topology: "Team → Role → capability member" }, founder_review: "搜索、目录职责定位和能力成员是否共同构成清楚的发现路径",
       });
       await tool.click();
-      await expect(page).toHaveURL(/team_view=tools&team_item=tool%3Alook-up-library-docs/);
+      await expect(page).toHaveURL(/team_view=tools&team_item=ctxg%3Av1%3A/);
       await expect(page.getByRole("heading", { level: 3, name: "look-up-library-docs" })).toBeVisible();
       await expect(page.getByRole("heading", { name: "调用参数" })).toBeVisible();
-      await expect(page.getByText("library_id", { exact: true })).toBeVisible();
+      await expect(page.getByText("无需参数。调用时传入空对象即可。", { exact: true })).toBeVisible();
+      await expect(page.getByText(/只读目录；未签收执行合同/)).toBeVisible();
       await enter(page, page.url(), "look-up-library-docs");
       await expect(page.getByRole("heading", { level: 3, name: "look-up-library-docs" })).toBeVisible();
       await checkpoint(page, testInfo, timeline, {
@@ -48,43 +50,63 @@ test("J07 Founder 从 Team 能力发现走到治理、演化与学习闭环", jo
     });
 
     await test.step("C060 先审阅影响范围，再显式确认批准", async () => {
-      await page.goto("/?v=team&team_area=governance");
-      await expect(page.getByRole("heading", { name: "从候选判断到声明治理" })).toBeVisible();
+      await enter(page, "/?v=team&team_area=governance", "从候选判断到声明治理");
       const card = page.locator("article.oc-m8-review-card").filter({ hasText: title });
       await expect(card).toContainText("role_candidate");
-      await expect(card).toContainText("批准后只允许进入 PR / apply");
+      await expect(card).toContainText("批准后提交精确 Graph 变更");
       await expect(card).toContainText("system-e2e");
+      const reviewed = page.waitForResponse((response) => response.request().method() === "POST"
+        && new URL(response.url()).pathname === "/v1/team/draft-graph/review");
       await card.getByRole("button", { name: "批准晋级" }).click();
+      const reviewResponse = await reviewed;
+      expect(reviewResponse.status()).toBe(200);
+      expect(reviewResponse.request().postDataJSON()).toEqual({ draft_id: "trd_system_e2e_review" });
+      const reviewPayload = await reviewResponse.json() as { review?: { review_digest?: string; subject_digest?: string; release_digest?: string; evaluation?: Record<string, unknown> } };
+      expect(reviewPayload.review?.review_digest).toMatch(/^sha256:[0-9a-f]{64}$/);
+      expect(reviewPayload.review?.subject_digest).toMatch(/^sha256:[0-9a-f]{64}$/);
+      expect(reviewPayload.review?.release_digest).toMatch(/^sha256:[0-9a-f]{64}$/);
+      expect(reviewPayload.review?.evaluation).toMatchObject({ op: "add_profile", profile: "release-auditor" });
 
       const dialog = page.getByRole("alertdialog", { name: "确认团队治理动作" });
       await expect(dialog).toContainText(`确认 批准 · ${title}`);
-      await expect(dialog).toContainText("不会在浏览器里直接修改 Team 声明");
+      await expect(dialog).toContainText("精确 Graph 变更及其发布");
+      await expect(dialog).toContainText(String(reviewPayload.review?.review_digest));
       await checkpoint(page, testInfo, timeline, {
-        case_id: "C060", step: "explicit-confirmation", visible: "批准前展示二次确认以及 PR/apply 权限边界",
-        authority: { draft_id: "trd_system_e2e_review", state: "pending" }, founder_review: "影响说明与二次确认是否足以支持一次严肃治理判断",
+        case_id: "C060", step: "explicit-confirmation", visible: "批准前展示精确 Graph 审查摘要、不可替换 digest 与发布边界",
+        authority: { draft_id: "trd_system_e2e_review", state: "pending", review_digest: reviewPayload.review?.review_digest }, founder_review: "精确变更摘要与二次确认是否足以支持一次严肃治理判断",
       });
 
-      const decided = page.waitForResponse((response) => response.request().method() === "POST"
-        && new URL(response.url()).pathname === "/v1/team/draft-decision");
-      await dialog.getByRole("button", { name: "确认写入" }).click();
-      const response = await decided;
+      const response = await clickMutationWithIdentityRetry(
+        page,
+        (candidate) => candidate.request().method() === "POST"
+          && new URL(candidate.url()).pathname === "/v1/team/draft-decision",
+        () => dialog.getByRole("button", { name: "确认写入" }).click(),
+      );
       expect(response.status()).toBe(200);
-      expect(response.request().postDataJSON()).toMatchObject({ draft_id: "trd_system_e2e_review", decision: "approve" });
-      const payload = await response.json() as { ok?: boolean; result?: { applies_to?: string; next_step?: string } };
+      expect(response.request().postDataJSON()).toMatchObject({
+        draft_id: "trd_system_e2e_review",
+        decision: "approve",
+        reviewed_digest: reviewPayload.review?.review_digest,
+      });
+      const payload = await response.json() as {
+        ok?: boolean;
+        result?: { approved_digest?: string; outbox?: string };
+        graph?: { outbox?: string; native?: { committed?: boolean; requested?: boolean; desired?: boolean } };
+      };
       expect(payload.ok).toBe(true);
-      expect(payload.result?.applies_to).toBe("oc_app/capabilities/team/profiles/");
-      expect(payload.result?.next_step).toContain("open a pull request");
+      expect(payload.result).toMatchObject({ approved_digest: reviewPayload.review?.review_digest, outbox: "pending" });
+      expect(payload.graph).toMatchObject({ outbox: "requested", native: { committed: true, requested: true } });
 
       const approvalReceipt = page.getByRole("status").filter({ hasText: "批准已记录" });
       await expect(approvalReceipt).toContainText("trd_system_e2e_review");
-      await expect(approvalReceipt).toContainText("尚未应用 Team 声明");
-      await expect(approvalReceipt).toContainText("提交 PR / apply");
+      await expect(approvalReceipt).toContainText("精确 Graph 已提交");
+      await expect(approvalReceipt).toContainText(/发布(已进入 desired|请求已登记)/);
       await expect(card).toHaveCount(0);
       await approvalReceipt.scrollIntoViewIfNeeded();
       await expect(approvalReceipt).toBeInViewport();
       await checkpoint(page, testInfo, timeline, {
-        case_id: "C060", step: "approved-with-receipt", visible: "待审卡片消失；Authority 回执明确写出已批准、尚未应用以及下一步 PR/apply",
-        authority: { status: "approved", applies_to: "oc_app/capabilities/team/profiles/", declaration_applied: false }, founder_review: "批准结果是否清楚表达下一步仍是 PR/apply，而不是已经上线",
+        case_id: "C060", step: "approved-with-receipt", visible: "待审卡片消失；Authority 回执明确写出精确 Graph 已提交且发布请求已登记",
+        authority: { status: "approved", graph_outbox: "requested", committed: true, release_requested: true }, founder_review: "批准结果是否准确区分已提交、已请求发布与最终 serving 状态",
       });
     });
 

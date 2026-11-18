@@ -13,7 +13,8 @@ test("installed production phone shell cold-starts fully offline, shows cached f
     request.onerror = () => reject(request.error);
     request.onsuccess = () => {
       const db = request.result, value = db.transaction("queries").objectStore("queries").get("current");
-      value.onsuccess = () => { resolve(value.result?.state?.client?.clientState?.queries.some((query: { queryKey: unknown[] }) => query.queryKey[0] === "message") === true); db.close(); };
+      value.onsuccess = () => { resolve(value.result?.state?.client?.clientState?.queries.some((query: { queryKey: unknown[] }) =>
+        query.queryKey[0] === "hub" && query.queryKey[1] === "attention") === true); db.close(); };
       value.onerror = () => { reject(value.error); db.close(); };
     };
   }))).toBe(true);

@@ -11,7 +11,7 @@ import contexture
 from contexture.application.managed import GraphOwner
 from contexture.core.graph.canonical import thaw_json
 from contexture.core.graph.errors import GraphError
-from contexture.server.managed_journal import FileJournal
+from contexture.server.managed_journal import FileJournal, managed_schema
 
 from oc_app.bootstrap.project_navigation import (
     EXTENSION,
@@ -72,8 +72,7 @@ class ProjectNavigationNativeTests(unittest.TestCase):
                                       access_authorize=lambda _slug, _action: None,
                                       context_authorize=lambda _slug, _write: None)
         self.host = PinnedHost()
-        schema = json.loads((Path(contexture.__file__).parent.parent /
-                             "spec/managed/schemas/managed.schema.json").read_text())
+        schema = managed_schema()
         self.journal = self.enterContext(FileJournal.open(self.path / "journal", schema=schema))
         self.owner = GraphOwner(self.journal, identities=self.host, admission=self.host,
                                 authority_fence=self.host, approvals=self.host, clock=lambda: NOW)

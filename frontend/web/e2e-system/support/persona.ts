@@ -43,6 +43,18 @@ export async function authenticate(page: Page): Promise<void> {
   throw new Error("system E2E requires a pre-issued WorkOS-backed Account session; local password login is retired");
 }
 
+function principalVerification(page: Page) {
+  return page.waitForResponse((response) => response.request().method() === "GET"
+    && new URL(response.url()).pathname === "/v1/me", { timeout: SURFACE_READY_TIMEOUT });
+}
+
+export async function reloadVerified(page: Page, options?: Parameters<Page["reload"]>[0]): Promise<void> {
+  const verified = principalVerification(page);
+  await page.reload(options);
+  const response = await verified;
+  expect(response.status(), "reload must verify the current Account before a write may follow").toBe(200);
+}
+
 export async function enter(page: Page, href: string, ready: string | RegExp): Promise<void> {
   await installSession(page);
   await assertFounderSession(page);
@@ -57,6 +69,7 @@ export async function enter(page: Page, href: string, ready: string | RegExp): P
   };
 
   for (let attempt = 1; attempt <= CONNECTION_RECOVERY_ATTEMPTS; attempt += 1) {
+    const verified = principalVerification(page).catch(() => null);
     try {
       if (attempt === 1) await page.goto(href, { waitUntil: "domcontentloaded" });
       else if (await reconnect.isVisible().catch(() => false)) await reconnect.click();
@@ -78,7 +91,14 @@ export async function enter(page: Page, href: string, ready: string | RegExp): P
     }
     const state = await detectState();
 
-    if (state === "surface") return;
+    if (state === "surface") {
+      const response = await verified;
+      if (!response || response.status() !== 200) {
+        if (attempt === CONNECTION_RECOVERY_ATTEMPTS) throw new Error("Cockpit surface appeared before the current Account could be verified");
+        continue;
+      }
+      return;
+    }
     if (state === "admission") {
       if (process.env.OC_E2E_SESSION_TOKEN && attempt < CONNECTION_RECOVERY_ATTEMPTS) continue;
       await authenticate(page);

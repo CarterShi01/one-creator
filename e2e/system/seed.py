@@ -308,7 +308,8 @@ def seed(root: Path) -> None:
 
     # A pending, concrete Team Draft is the review Journey's prerequisite.
     # The browser owns the consequential action: explicit confirmation and the
-    # approve decision. Approval must stop at the PR/apply boundary.
+    # approve decision. The managed Team path reviews an exact graph change;
+    # one Founder approval then commits it and requests its release.
     draft_repository = JsonDraftRepository(factory=runtime.relational)
     draft_rows = draft_repository.rows()
     draft_rows.extend(
@@ -319,10 +320,18 @@ def seed(root: Path) -> None:
                 "status": "pending",
                 "title": "系统 E2E：补充发布审计职责",
                 "reason": "验证创始人在 Cockpit Next 中审核真实 Team Draft 的闭环。",
-                "effect": "批准后只允许进入 PR / apply，不直接修改 Team 声明。",
+                "effect": "批准后提交精确 Graph 变更，并由 Authority 自动请求发布。",
                 "name": "release-auditor",
                 "target_scope": "role",
-                "body": "name: release-auditor\nmission: verify release evidence\n",
+                "body": (
+                    "schema: oc.team-graph-draft/1\n"
+                    "op: add_profile\n"
+                    "profile: release-auditor\n"
+                    "hand: codex\n"
+                    f"project: {FIXTURE_PROJECT}\n"
+                    "description: Verify release evidence before rollout\n"
+                    "instructions: Verify the release evidence and report risks before rollout.\n"
+                ),
                 "source": "team-construction:system-e2e",
                 "created_by": "system-e2e-fixture",
                 "project": FIXTURE_PROJECT,
@@ -393,15 +402,15 @@ def seed(root: Path) -> None:
         authorization_enforced=True,
     )
     lease_task = services.work_api.create_task(
-        FIXTURE_PROJECT,
         "系统 E2E：Agent 租约控制",
+        project=FIXTURE_PROJECT,
         description="验证 Founder 回答问题、改方向、暂停、继续和停止的真实租约链路。",
         acceptance=["Founder controls reach the Work lease authority"],
     )["task"]
     if str(lease_task["id"]) != "9002":
         raise RuntimeError("lease-control fixture did not receive its stable Task identity")
     claimed = services.work_lease_api.claim_task(
-        FIXTURE_PROJECT, str(lease_task["id"]), "codex",
+        str(lease_task["id"]), "codex", project=FIXTURE_PROJECT,
     )["work"]
     asked = services.work_lease_api.ask_human(
         claimed["lease"]["token"],

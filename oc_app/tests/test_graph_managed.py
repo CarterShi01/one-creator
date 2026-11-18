@@ -357,8 +357,12 @@ class ManagedCompositionTests(unittest.IsolatedAsyncioTestCase):
                 review = reviewed["review"]
                 # The locked Team root's agent view changes: one approval covers it.
                 self.assertIn(self.ids["team"], review["preview"]["protected_dependents"])
-                decided = team.decide_draft(draft_id=draft["draft_id"], decision="approve",
-                                            reviewed_digest=review["review_digest"])
+                # Production Team operations execute inside the accepted-catalog
+                # worker thread; the exact review and release bridge must work
+                # there rather than relying on the host event-loop thread.
+                decided = await asyncio.to_thread(
+                    team.decide_draft, draft_id=draft["draft_id"], decision="approve",
+                    reviewed_digest=review["review_digest"])
                 self.assertTrue(decided["ok"], decided)
                 self.assertEqual(decided["graph"]["outbox"], "requested")
             for _ in range(600):

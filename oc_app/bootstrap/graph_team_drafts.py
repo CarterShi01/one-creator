@@ -172,8 +172,8 @@ def draft_commands(draft: Mapping[str, Any], spec: Mapping[str, str], definition
 class DraftProposalSources:
     """``AuthoringSources`` for typed Team drafts over one managed OC graph."""
 
-    def __init__(self, graph):
-        self.graph = graph
+    def __init__(self, graph, releases):
+        self.graph, self.releases = graph, releases
         self._proposals: dict[str, GraphProposal] = {}
         self._lock = RLock()
         self.identity_digest = "sha256:" + hashlib.sha256(
@@ -198,7 +198,9 @@ class DraftProposalSources:
         commands = draft_commands(draft, spec, head.definition)
         subject = digest(draft_subject(draft))
         proposal_id = "oc.proposal." + subject[7:39]
-        status = self.graph.status()
+        release_status = self.releases.status(self.graph.graph_id, self.graph.settings.target_id)
+        desired = list(release_status["desired_releases"])
+        expected_desired_epoch = "0" if not desired else str(desired[0]["release_epoch"])
         proposal = GraphProposal(
             proposal_id=proposal_id, draft_digest=subject,
             envelope={"schema": "contexture.transaction/v1", "graph_id": self.graph.graph_id,
@@ -207,7 +209,7 @@ class DraftProposalSources:
                       "correlation_id": str(draft["draft_id"]), "commands": commands},
             source_digest=self.graph.build, identity_digest=self.identity_digest, business_version="1",
             target_id=self.graph.settings.target_id,
-            expected_desired_epoch=status.desired_epoch or "0",
+            expected_desired_epoch=expected_desired_epoch,
             release_key="oc.draft-release." + subject[7:39],
             expires_at=later(utc_now(), 900), evaluation={"op": spec["op"], "profile": spec["profile"]})
         with self._lock:
@@ -230,7 +232,7 @@ class ManagedTeamDrafts(NativeTeamAuthoring):
     def __init__(self, graph, releases):
         self.graph = graph
         super().__init__(owner=graph.owner, provider=graph.provider, releases=releases,
-                         sources=DraftProposalSources(graph))
+                         sources=DraftProposalSources(graph, releases))
 
     def propose(self, draft: Mapping[str, Any]) -> str:
         return self.sources.propose(draft)  # type: ignore[attr-defined]
@@ -245,8 +247,7 @@ class ManagedTeamDrafts(NativeTeamAuthoring):
     def request_release(self, draft, review, *, approval_ref: str) -> dict:
         result = super().request_release(draft, review, approval_ref=approval_ref)
         # The durable desired release is now recorded; let this instance serve it.
-        with self.graph.policy.deployment("serve approved Team draft"):
-            self.graph.releases.retry_desired()
+        self.graph.retry_desired_release(reason="serve approved Team draft")
         return result
 
 

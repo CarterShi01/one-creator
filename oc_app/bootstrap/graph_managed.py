@@ -20,6 +20,7 @@ build. An interface change of a locked core Tool is refused at release with
 
 from __future__ import annotations
 
+import asyncio
 import hashlib
 import json
 import logging
@@ -258,6 +259,7 @@ class ManagedOCGraph:
         self.journal: Any = None
         self.team_authoring: Any = None
         self.reconciliation_versions: Any = None
+        self._serving_loop: Any = None
 
     @property
     def graph_id(self) -> str:
@@ -450,6 +452,7 @@ class ManagedOCGraph:
 
         from .graph_policy import RequestAuthority
         self._open_owner()
+        self._serving_loop = asyncio.get_running_loop()
         try:
             if not self.initialized():
                 # First start of an empty store: seed the reviewed Runtime graph of
@@ -487,7 +490,45 @@ class ManagedOCGraph:
                     await self.releases.shutdown()
                     self.releases = None
         finally:
+            self._serving_loop = None
             self._close_owner()
+
+    def retry_desired_release(self, *, reason: str):
+        """Schedule durable desired work on the Release Manager's owner loop.
+
+        Team domain operations deliberately run in the accepted-catalog worker
+        thread.  ReleaseManager is loop-affine, so the synchronous authority
+        path must bridge back to that loop and wait for scheduling to finish.
+        """
+        from concurrent.futures import Future, TimeoutError as FutureTimeout
+
+        loop, releases = self._serving_loop, self.releases
+        if loop is None or releases is None or loop.is_closed():
+            raise GraphError("not_ready", "Managed release loop is not serving")
+
+        def retry():
+            with self.policy.deployment(reason):
+                return releases.retry_desired()
+
+        try:
+            current = asyncio.get_running_loop()
+        except RuntimeError:
+            current = None
+        if current is loop:
+            return retry()
+        result: Future = Future()
+
+        def scheduled() -> None:
+            try:
+                result.set_result(retry())
+            except BaseException as error:
+                result.set_exception(error)
+
+        loop.call_soon_threadsafe(scheduled)
+        try:
+            return result.result(timeout=self.settings.prepare_timeout)
+        except FutureTimeout as error:
+            raise GraphError("resource_busy", "Timed out scheduling desired release") from error
 
     def _attach_team_authoring(self):
         """B2: typed Team drafts become governed graph changes while serving."""

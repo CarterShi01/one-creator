@@ -23,7 +23,7 @@ from contexture.core.graph.references import ManagedReference
 from contexture.core.principal import Principal, current_principal
 from contexture.core.model import ExplicitSchemaTool
 from contexture.server.application import compile_application
-from contexture.server.managed_journal import FileJournal
+from contexture.server.managed_journal import FileJournal, managed_schema
 from mcp.server.mcpserver.exceptions import ToolError
 
 from oc_app.bootstrap.graph_native import (
@@ -233,8 +233,7 @@ class NativeGraphTests(unittest.IsolatedAsyncioTestCase):
                                          frozenset(request.current_index.definition.nodes))
 
         authority = Authority()
-        schema = json.loads((Path(contexture.__file__).parent.parent /
-                             "spec/managed/schemas/managed.schema.json").read_text())
+        schema = managed_schema()
         with tempfile.TemporaryDirectory(prefix="oc-native-release-") as directory:
             with FileJournal.open(Path(directory) / "store", schema=schema) as journal:
                 owner = GraphOwner(journal, identities=host, admission=host, authority_fence=host,

@@ -16,7 +16,7 @@ test("J16 Founder 从等待回答到停止形成真实 Agent 租约控制闭环"
   const href = `/?v=work&work_view=dag&project=${encodeURIComponent(persona.project)}&task=${taskId}&sel=${taskId}`;
 
   try {
-    await enter(page, href, "系统端到端验证");
+    await enter(page, href, "依赖图");
     const lease = page.getByRole("region", { name: "Agent 执行" });
     await expect(lease.locator("header strong")).toHaveText("等你回答");
     await expect(lease).toContainText("codex");
@@ -40,11 +40,23 @@ test("J16 Founder 从等待回答到停止形成真实 Agent 租约控制闭环"
     await expect(lease).toContainText("当前方向：先完成安装包验收，再继续发布");
     await lease.getByRole("button", { name: "暂停" }).click();
     await expect(lease).toContainText("已要求暂停");
+    const resumed = page.waitForResponse((response) => response.request().method() === "POST"
+      && new URL(response.url()).pathname === "/v1/work/lease/control"
+      && response.request().postDataJSON()?.action === "resume");
     await lease.getByRole("button", { name: "继续" }).click();
+    expect((await resumed).status()).toBe(200);
+    // Wait for the refreshed lease revision, not merely for the mutation to
+    // stop being pending, before issuing the next CAS-protected instruction.
+    await expect(lease.getByRole("button", { name: "暂停" })).toBeVisible();
+    await expect(lease).not.toContainText("已要求暂停");
     await lease.getByRole("button", { name: "停止" }).click();
-    const confirm = lease.getByRole("alertdialog", { name: "确认停止" });
+    const confirm = page.getByRole("alertdialog", { name: "确认停止" });
     await expect(confirm).toContainText("Task 会被标记为阻塞");
+    const stopped = page.waitForResponse((response) => response.request().method() === "POST"
+      && new URL(response.url()).pathname === "/v1/work/lease/control"
+      && response.request().postDataJSON()?.action === "stop");
     await confirm.getByRole("button", { name: "确认停止" }).click();
+    expect((await stopped).status()).toBe(200);
     await expect(lease).toContainText("尚未被任何 Agent 领取");
 
     const authority = await page.request.get(`/v1/work/task?project=${encodeURIComponent(persona.project)}&task_id=${taskId}`);

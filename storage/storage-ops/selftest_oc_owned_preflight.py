@@ -47,13 +47,16 @@ class PreflightTests(unittest.TestCase):
         for ref in ("oc_app/platform/persistence/object_db.py", "oc_app/bootstrap/retired_schemas.py",
                     "oc_app/platform/messaging/sqlite_store.py",
                     "oc_app/modules/account/adapters/sql_store.py",
-                    "oc_app/modules/schedule/adapters/ownership.py",
                     "oc_app/modules/message/adapters/migrations.py",
-                    "oc_app/modules/work/adapters/objectdb_store.py"):
+                    "oc_app/modules/automation/adapters/sql_repository.py",
+                    "oc_app/modules/work/adapters/objectdb_store.py",
+                    "oc_app/modules/work/adapters/objectdb_leases.py"):
             text = (p.REPO / ref).read_text(encoding="utf-8")
             created = set(re.findall(r"CREATE TABLE (?:IF NOT EXISTS\s+)?(\w+)", text))
             dropped = set(re.findall(r"DROP TABLE (?:IF EXISTS\s+)?(\w+)", text))
-            tables.update(created - dropped)
+            renamed = re.findall(r"ALTER TABLE\s+(\w+)\s+RENAME TO\s+(\w+)", text)
+            tables.update((created - dropped - {source for source, _ in renamed}) |
+                          {target for _, target in renamed})
         declared = {table for row in self.document["datasets"] if row["dataset_id"].startswith("sql.")
                     for table in row["schema_or_format"]}
         # Inspect declarations only: do not import business/provider modules.
@@ -72,12 +75,23 @@ class PreflightTests(unittest.TestCase):
         team_dropped = set(re.findall(r"DROP TABLE (?:IF EXISTS\s+)?(\w+)", team_sql))
         tables.update(team_created - team_dropped)
         tables.update(re.findall(r"CREATE TABLE (\w+)\s*\(", usage_sql))
+        # retired.drop.v1 builds its DROP statements from a closed tuple rather
+        # than spelling the table names in SQL. Read that source declaration
+        # without importing the application module, then remove the exact five.
+        automation_text = (p.REPO / "oc_app/modules/automation/adapters/sql_repository.py").read_text(
+            encoding="utf-8"
+        )
+        automation_tree = ast.parse(automation_text)
+        retired = next(node.value for node in automation_tree.body if isinstance(node, ast.Assign)
+                       and any(isinstance(target, ast.Name) and target.id == "RETIRED_TABLES"
+                               for target in node.targets))
+        tables.difference_update(ast.literal_eval(retired))
         self.assertEqual(declared, tables)
-        # Source inventory: ObjectDB 23 + retired 2 + Messaging 2 + Account 9
-        # + Schedule 2 + Message 3 + Team 2 + Usage 4 + the Project Tree
-        # cutover marker + native Work 4; the Storage migration ledger remains excluded.
-        self.assertEqual(len(tables), 52)
-        self.assertEqual(len(declared), 52)
+        # The source inventory includes retained append-only schemas, but removes
+        # the five tables retired.drop.v1 explicitly drops before comparing it
+        # with the registry. The Storage migration ledger remains excluded.
+        self.assertEqual(len(tables), 55)
+        self.assertEqual(len(declared), 55)
 
     def test_account_registry_exposes_only_passwordless_identity_storage(self):
         account = next(row for row in self.document["datasets"] if row["dataset_id"] == "sql.account")
@@ -380,7 +394,7 @@ class PreflightTests(unittest.TestCase):
         for result in (p.preflight(self.document), self.inspect("store:desk.files=empty")):
             self.assertEqual(result["production_gate"], "blocked")
             self.assertEqual(result["p0_exit_gate"], "blocked")
-            unknown = next(row for row in result["datasets"] if row["dataset_id"] == "sql.legacy-lane")
+            unknown = next(row for row in result["datasets"] if row["dataset_id"] == "sql.hand-host")
             self.assertIn("source_writer_unknown", unknown["blockers"])
             self.assertIn("recovery_destination_unverified", unknown["blockers"])
 

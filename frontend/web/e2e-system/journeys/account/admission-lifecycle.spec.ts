@@ -51,8 +51,15 @@ test("J01 Owner 完成统一身份、邮箱邀请与成员治理闭环", journey
       await expect(automationPermission).toBeChecked();
       const narrowed = page.waitForResponse((response) => response.request().method() === "POST"
         && new URL(response.url()).pathname === "/v1/account/accounts/permissions");
+      // Authorization revisions fence the live resource stream.  Wait for the
+      // browser to re-read its own principal before starting another account
+      // operation; a person naturally experiences the same brief re-check.
+      const identityRefreshed = page.waitForResponse((response) => response.request().method() === "GET"
+        && new URL(response.url()).pathname === "/v1/me");
       await automationPermission.click();
       expect((await narrowed).status()).toBe(200);
+      expect((await identityRefreshed).status()).toBe(200);
+      await expect(page.getByRole("heading", { name: "成员与权限" })).toBeVisible();
       await expect(automationPermission).not.toBeChecked();
       await checkpoint(page, testInfo, timeline, {
         case_id: "C003", step: "pending-member-permission-narrowed",
@@ -63,6 +70,10 @@ test("J01 Owner 完成统一身份、邮箱邀请与成员治理闭环", journey
     });
 
     await test.step("C004 会话撤销能力仍保留", async () => {
+      // The permission write can yield both an Account change and an
+      // authorization-reset notice.  Re-enter after that security fence so
+      // the confirmation dialog belongs to the current UI generation.
+      await enter(page, "/?v=onboarding&connection_view=members", "成员与权限");
       const partnerRow = page.getByRole("row").filter({ hasText: "e2e-partner" });
       await partnerRow.getByRole("button", { name: "撤销 System E2E Partner 的所有会话" }).click();
       const confirmation = page.getByRole("alertdialog", { name: "确认撤销成员会话" });
@@ -70,12 +81,39 @@ test("J01 Owner 完成统一身份、邮箱邀请与成员治理闭环", journey
       const revoked = page.waitForResponse((response) => response.request().method() === "POST"
         && new URL(response.url()).pathname === "/v1/account/accounts/revoke-sessions");
       await confirmation.getByRole("button", { name: "确认撤销" }).click();
-      expect((await revoked).status()).toBe(200);
-      await expect(page.getByText("System E2E Partner 的现有会话已撤销，需要重新登录。", { exact: true })).toBeVisible();
+      const response = await revoked;
+      expect(response.status()).toBe(200);
+      const payload = await response.json() as {
+        ok?: boolean;
+        user?: { id?: string; session_epoch?: number };
+        lifecycle_receipt?: {
+          ok?: boolean;
+          ref?: string;
+          record?: { receipt_id?: string; target_refs?: string[]; evidence_refs?: string[] };
+        };
+      };
+      expect(payload).toMatchObject({
+        ok: true,
+        user: { id: "e2e-partner" },
+      });
+      expect(payload.user?.session_epoch).toBeGreaterThan(1);
+      if (payload.lifecycle_receipt) {
+        expect(payload.lifecycle_receipt.ok).toBe(true);
+        expect(payload.lifecycle_receipt.ref).toMatch(/^records:\/\/account:/);
+        expect(payload.lifecycle_receipt.record?.receipt_id).toMatch(/^account:/);
+        expect(payload.lifecycle_receipt.record?.target_refs).toContain("cockpit://account/e2e-partner");
+        expect(payload.lifecycle_receipt.record?.evidence_refs).toContain(
+          `oc-app://account-lifecycle/sessions-revoked/${payload.user?.session_epoch}`,
+        );
+      }
+      // Revocation advances the authorization revision and deliberately
+      // remounts the private workspace.  The response carries durable Account
+      // authority; the success toast may disappear with the old generation.
+      await expect(page.getByRole("heading", { name: "成员与权限" })).toBeVisible();
       await checkpoint(page, testInfo, timeline, {
         case_id: "C004", step: "member-sessions-revoked",
         visible: "切换认证体系后仍可独立撤销成员的实例会话",
-        authority: { user_id: "e2e-partner", session_epoch: "incremented" },
+        authority: { user_id: "e2e-partner", session_epoch: payload.user?.session_epoch, lifecycle_receipt: payload.lifecycle_receipt },
         founder_review: "邀请、权限和会话治理是否仍在同一个成员模型中闭环",
       });
     });

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import inspect
 import json
+import logging
 from dataclasses import dataclass
 from typing import Any
 from urllib.parse import parse_qsl
@@ -18,6 +19,7 @@ from .query import query_values
 from .routes import ApiRoute
 
 _MAX_BODY_BYTES = 12 * 1024 * 1024
+_LOG = logging.getLogger(__name__)
 
 
 def authoring_error_status(code: str) -> int:
@@ -141,10 +143,12 @@ class ModuleRouteHttpApplication:
             if type(error).__name__.endswith(("ConflictError", "Conflict")):
                 await send_json(send, 409, {"error": "revision_conflict", "detail": str(error)})
             else:
+                _LOG.exception("module route source unavailable: %s %s", method, path)
                 await send_json(send, 503, {
                     "error": "source_unavailable", "detail": type(error).__name__,
                 })
         except Exception as error:
+            _LOG.exception("module route failed: %s %s", method, path)
             await send_json(send, 503, {
                 "error": "source_unavailable", "detail": type(error).__name__,
             })

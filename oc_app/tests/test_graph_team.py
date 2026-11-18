@@ -30,7 +30,7 @@ from contexture.core.graph.policy import AdmissionDecision, VerifiedContext
 from contexture.core.graph.references import ManagedReference
 from contexture.core.principal import Principal
 from contexture.server.application import compile_application
-from contexture.server.managed_journal import FileJournal
+from contexture.server.managed_journal import FileJournal, managed_schema
 
 from oc_app.bootstrap.graph_native import (
     NativeGraphProvider,
@@ -611,12 +611,7 @@ class GraphTeamTests(unittest.IsolatedAsyncioTestCase):
         current = lambda: CatalogEvidence(
             evidence.value.context, evidence.value.selection
         )
-        schema = json.loads(
-            (
-                Path(contexture.__file__).parent.parent
-                / "spec/managed/schemas/managed.schema.json"
-            ).read_text()
-        )
+        schema = managed_schema()
 
         class Authority:
             async def verify(self, request):

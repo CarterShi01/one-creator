@@ -29,7 +29,7 @@ from contexture.core.graph.errors import GraphError
 from contexture.core.graph.policy import AdmissionDecision, VerifiedContext
 from contexture.core.principal import Principal, current_principal
 from contexture.server import Auth
-from contexture.server.managed_journal import FileJournal
+from contexture.server.managed_journal import FileJournal, managed_schema
 
 from oc_app.bootstrap.graph_http import ManagedHttpApiApplication, TrustedHttpContexts
 from oc_app.bootstrap.graph_native import NativeGraphProvider, NativeTransportEvidence
@@ -63,8 +63,7 @@ NOW = "2026-11-06T00:00:00Z"
 @asynccontextmanager
 async def journey(*, team_root=False):
     _, bridge, initial, catalog, _, host, _ = fixture(team_root=team_root)
-    schema = json.loads((Path(contexture.__file__).parent.parent
-                         / "spec/managed/schemas/managed.schema.json").read_text())
+    schema = managed_schema()
     with (
         tempfile.TemporaryDirectory(prefix="oc-http-native-", dir="/tmp") as directory,
         patch.dict(os.environ, {

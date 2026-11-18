@@ -40,7 +40,7 @@ from contexture.core.graph.references import ManagedReference
 from contexture.core.graph.releases import ReleaseRequest
 from contexture.core.principal import Principal
 from contexture.server.application import compile_application
-from contexture.server.managed_journal import FileJournal
+from contexture.server.managed_journal import FileJournal, managed_schema
 
 from oc_app.bootstrap.graph_authoring import (
     AuthoringFence,
@@ -234,8 +234,7 @@ class TeamGraphAuthoringTests(unittest.IsolatedAsyncioTestCase):
         }))
         initial = bootstrap_graph(self.compiled, dataset="runtime",
             config=GraphRuntimeConfig("shadow"), manifest=manifest, contracts=self.bridge.contracts)
-        self.schema = json.loads((Path(contexture.__file__).parent.parent /
-            "spec/managed/schemas/managed.schema.json").read_text())
+        self.schema = managed_schema()
         self.journal_path = self.sql.relational.path.parent / "team-graph-journal"
         self.journal = self.enterContext(FileJournal.open(self.journal_path, schema=self.schema))
         self.owner = self.make_owner()

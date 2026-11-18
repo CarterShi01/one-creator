@@ -49,12 +49,18 @@ function receiptText(action: string, value: Record<string, unknown>): string {
   const routine = record(value.routine) ?? record(envelope.routine);
   const draft = record(value.draft) ?? record(envelope.draft);
   const decisionResult = record(envelope.result);
+  const graph = record(envelope.graph);
+  const native = record(graph?.native);
   const id = String(audit?.receipt_id ?? value.run_id ?? envelope.run_id ?? value.taskset_id ?? envelope.taskset_id
     ?? value.routine_id ?? envelope.routine_id ?? value.draft_id ?? envelope.draft_id
     ?? run?.run_id ?? taskset?.taskset_id ?? routine?.routine_id ?? "Authority confirmed");
   if (draft?.status === "approved") {
-    const appliesTo = typeof decisionResult?.applies_to === "string" ? ` · 目标 ${decisionResult.applies_to}` : "";
-    return `批准已记录 · ${id} · 尚未应用 Team 声明；下一步：提交 PR / apply${appliesTo}`;
+    if (graph?.outbox === "requested") {
+      const serving = native?.desired === true ? "发布已进入 desired" : "发布请求已登记";
+      return `批准已记录 · ${id} · 精确 Graph 已提交；${serving}`;
+    }
+    const digest = typeof decisionResult?.approved_digest === "string" ? ` · ${decisionResult.approved_digest}` : "";
+    return `批准已记录 · ${id} · 精确 Graph 已批准，等待 Authority 发布${digest}`;
   }
   if (draft?.status === "dismissed") return `驳回已记录 · ${id} · Team 声明未变更`;
   if (draft?.status === "revision_requested") return `退回修订 · ${id} · Team 声明未变更`;

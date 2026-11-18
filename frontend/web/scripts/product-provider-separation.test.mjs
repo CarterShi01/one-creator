@@ -12,11 +12,12 @@ test("product entrypoints do not import native conversations", () => {
     assert.doesNotMatch(source, /ChatSurface|MobileResidentChatSurface|acquisitionApi\.assistant/);
   }
   for (const path of ["../src/surfaces/agent/provider-observation-surface.tsx",
-    "../src/mobile-next/MobileNextApplication.tsx",
     "../src/surfaces/operations/team-acquisition.tsx"]) {
     const source = read(path);
     assert.match(source, /ProviderSurface/);
   }
+  assert.match(read("../src/mobile-next/MobileNextApplication.tsx"), /MobileAgentSurface/);
+  assert.match(read("../src/mobile-next/MobileAgentSurface.tsx"), /residentApi\.connections/);
   assert.equal(existsSync(sourceUrl("../src/surfaces/knowledge")), false);
   assert.doesNotMatch(read("../src/query/index.ts"), /assistant\.api|assistant\.queries/);
   assert.equal(existsSync(sourceUrl("../src/surfaces/assistant")), false);

@@ -4,7 +4,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from oc_app.tests.check_reconciliation_contract import Projects, application
+from oc_app.tests.check_reconciliation_contract import Projects, application, conversation
 
 
 class LostProcessAfterWrite(Projects):
@@ -30,7 +30,8 @@ class ReconciliationApplyingRecoveryTests(unittest.IsolatedAsyncioTestCase):
             owner = LostProcessAfterWrite()
             service.project_api = owner
             preview = service.request(
-                selector={"kind": "session", "session_ref": "session-1"},
+                selector={"kind": "upload"},
+                upload={"name": "recovery.json", "content": conversation()},
                 target_policy={"project_ref": "project://one-creator"},
                 idempotency_key="applying-recovery",
             )
@@ -58,7 +59,8 @@ class ReconciliationApplyingRecoveryTests(unittest.IsolatedAsyncioTestCase):
             owner = LostProcessAfterWrite()
             service.project_api = owner
             preview = service.request(
-                selector={"kind": "session", "session_ref": "session-1"},
+                selector={"kind": "upload"},
+                upload={"name": "recovery.json", "content": conversation()},
                 target_policy={"project_ref": "project://one-creator"},
                 idempotency_key="wrong-digest",
             )
@@ -76,7 +78,8 @@ class ReconciliationApplyingRecoveryTests(unittest.IsolatedAsyncioTestCase):
             owner = LostProcessAfterWrite()
             service.project_api = owner
             preview = service.request(
-                selector={"kind": "session", "session_ref": "session-1"},
+                selector={"kind": "upload"},
+                upload={"name": "recovery.json", "content": conversation()},
                 target_policy={"project_ref": "project://one-creator"},
                 idempotency_key="wrong-receipt",
             )

@@ -10,7 +10,7 @@ from oc_app.modules.reconciliation.application.versions import (
     GraphPin,
     ReconciliationTargetVersion,
 )
-from oc_app.tests.check_reconciliation_contract import application
+from oc_app.tests.check_reconciliation_contract import application, conversation
 from oc_app.tests.test_reconciliation_applying_recovery import LostProcessAfterWrite
 
 
@@ -48,7 +48,8 @@ class ReconciliationTargetVersionTests(unittest.IsolatedAsyncioTestCase):
 
     def request(self, key="versioned-plan", **policy):
         return self.service.request(
-            selector={"kind": "session", "session_ref": "session-1"},
+            selector={"kind": "upload"},
+            upload={"name": "versioned.json", "content": conversation()},
             target_policy={"project_ref": "project://one-creator", **policy},
             idempotency_key=key,
         )

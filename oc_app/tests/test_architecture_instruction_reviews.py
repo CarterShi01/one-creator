@@ -12,7 +12,7 @@ from contexture import Role, Skill
 from contexture.application.managed import GraphOwner
 from contexture.core.graph.disclosure import ManagedDisclosure
 from contexture.core.graph.references import format_reference
-from contexture.server.managed_journal import FileJournal
+from contexture.server.managed_journal import FileJournal, managed_schema
 
 from oc_app.architecture.application import compile_architecture
 from oc_app.architecture.instruction_reviews import reviewed_instructions
@@ -27,10 +27,10 @@ from oc_app.tests.test_graph_native import GENERATION_ONE
 
 
 class ArchitectureInstructionReviewTests(unittest.TestCase):
-    def test_all_20_source_pins_and_exact_same_graph_navigation(self):
+    def test_all_19_source_pins_and_exact_same_graph_navigation(self):
         compiled, manifest = fixture()
         reviews = reviewed_instructions(compiled, manifest)
-        self.assertEqual(len(reviews), 20)
+        self.assertEqual(len(reviews), 19)
         identities = dict(manifest.node_ids)
         nodes = dict(compiled.index.walk())
         expected = {
@@ -107,8 +107,7 @@ class ArchitectureInstructionReviewTests(unittest.TestCase):
             manifest=manifest, contracts=replace(contracts(), instruction_reviews=reviews),
         )
         host = Host()
-        schema = json.loads((Path(contexture.__file__).parent.parent /
-                             "spec/managed/schemas/managed.schema.json").read_text())
+        schema = managed_schema()
         with tempfile.TemporaryDirectory(prefix="oc-reviewed-architecture-", dir="/tmp") as directory:
             path = Path(directory) / "store"
             with FileJournal.open(path, schema=schema) as journal:
@@ -128,9 +127,9 @@ class ArchitectureInstructionReviewTests(unittest.TestCase):
                     disclosure = ManagedDisclosure(plan=lowered.plan, generation_uuid=GENERATION_ONE,
                         authorized_ids=frozenset(ids.values()), current_view_evidence="1", audience="person")
                     parent = format_reference(manifest.graph_id, GENERATION_ONE,
-                                              ids["one-creator-system/hand-management"])
+                                              ids["one-creator-system/work-lifecycle"])
                     child = format_reference(manifest.graph_id, GENERATION_ONE,
-                                             ids["one-creator-system/hand-management/hands-control"])
+                                             ids["one-creator-system/work-lifecycle/task-automation"])
                     self.assertIn("'" + child + "'", disclosure.open(parent)["instructions"])
                     for identity, review in reviews.items():
                         self.assertEqual(restored.definition.nodes[identity].instruction_template, review.template)

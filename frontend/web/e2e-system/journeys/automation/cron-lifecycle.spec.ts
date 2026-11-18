@@ -11,7 +11,7 @@ test("J15 独立产品没有 Provider 时不伪造自动化执行权", journey({
   const transport: TransportEntry[] = [];
   observeTransport(page, transport);
   try {
-    await enter(page, "/?v=automation", "定时任务");
+    await enter(page, "/?v=automation&automation_view=schedules", "定时");
     // The automation page composes these two OC App reads in the browser.
     const providersResponse = await page.context().request.get("/v1/resident/providers");
     expect(providersResponse.ok()).toBeTruthy();
@@ -23,13 +23,15 @@ test("J15 独立产品没有 Provider 时不伪造自动化执行权", journey({
     const automations = await automationsResponse.json() as { automations: unknown[]; partial?: boolean };
     expect(automations.automations).toEqual([]);
     expect(automations.partial ?? false).toBe(false);
-    await expect(page.getByText("当前没有自动化。", { exact: true })).toBeVisible();
+    await expect(page.getByText("还没有 Agent 登记定时任务。", { exact: true })).toBeVisible();
+    await expect(page.getByText("没有 Agent 在线", { exact: true })).toBeVisible();
+    await expect(page.getByText("当前没有启用的自动化。", { exact: true })).toBeVisible();
     await expect(page.getByRole("button", { name: "＋ 安排任务" })).toHaveCount(0);
     for (const name of ["立即运行", "暂停排期", "恢复排期", "删除", "保存设置"]) {
       await expect(page.getByRole("button", { name, exact: true })).toHaveCount(0);
     }
     await page.reload();
-    await expect(page.getByText("当前没有自动化。", { exact: true })).toBeVisible();
+    await expect(page.getByText("还没有 Agent 登记定时任务。", { exact: true })).toBeVisible();
     await expect(page.getByRole("button", { name: "＋ 安排任务" })).toHaveCount(0);
     for (const [case_id, step] of [["C140", "empty-provider-truth"], ["C141", "create-disabled"], ["C142", "no-native-start"], ["C143", "no-pause-resume-authority"], ["C144", "refresh-preserves-empty-state"]]) {
       await checkpoint(page, testInfo, timeline, {

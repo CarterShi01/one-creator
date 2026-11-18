@@ -5,7 +5,7 @@ import "@/design/styles/framework.css";
 import "@/design/styles/tokens.css";
 import "@/design/styles/global.css";
 import "@/design/styles/controls.css";
-import { App } from "../App";
+import { App, isDeviceSetupEntry } from "../App";
 import { queryClient } from "@/query";
 import { initializePlatformBridge } from "@/platform/runtime";
 import { SurfaceErrorBoundary } from "@/app/workspace/SurfaceErrorBoundary";
@@ -21,9 +21,15 @@ if (!root) throw new Error("Cockpit Next root element is missing");
 
 const bridge = await initializePlatformBridge();
 initializeClientConnection(bridge);
-await initializeQueryPersistence(queryClient, bridge.queryPersistence, window.location.origin);
-initializeResourceChanges(queryClient, bridge.resourceChanges);
-if (!/^\/m(?:\/|$)/.test(window.location.pathname)) {
+const deviceSetupEntry = isDeviceSetupEntry();
+// Setup and machine-approval pages are disposable online entry points. They
+// must never hydrate private Workspace data or let a background resource
+// stream change the request epoch while the person is approving a machine.
+if (!deviceSetupEntry) {
+  await initializeQueryPersistence(queryClient, bridge.queryPersistence, window.location.origin);
+  initializeResourceChanges(queryClient, bridge.resourceChanges);
+}
+if (!deviceSetupEntry && !/^\/m(?:\/|$)/.test(window.location.pathname)) {
   const { initializeCommands } = await import("@/app/workspace/commands");
   initializeCommands(queryClient, bridge);
 }

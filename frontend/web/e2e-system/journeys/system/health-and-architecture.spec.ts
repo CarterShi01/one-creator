@@ -3,7 +3,7 @@ import { attachJourneyEvidence, checkpoint, observeTransport, type JourneyCheckp
 import { journey } from "../../support/metadata";
 import { enter, mode } from "../../support/persona";
 
-test("J10 Persona 区分数据源、存储、连接与双 Role Map 的运行事实", journey({
+test("J10 Persona 区分数据源、存储与双 Role Map 的运行事实", journey({
   id: "J10", area: "system", risk: "high", cases: ["C090", "C091", "C092"], modes: ["contract", "full"], evidence: "deployed",
 }), async ({ page }, testInfo) => {
   test.setTimeout(300_000);
@@ -29,25 +29,30 @@ test("J10 Persona 区分数据源、存储、连接与双 Role Map 的运行事�
       });
     });
 
-    await test.step("C091 连接诊断展示真实 authority，并对空或不可达状态 fail closed", async () => {
-      await page.getByRole("navigation", { name: "健康工作视角" }).getByRole("link", { name: "连接诊断" }).click();
-      await expect(page.getByRole("heading", { level: 1, name: "连接诊断" })).toBeVisible();
+    await test.step("C091 健康收据对空或不可达状态 fail closed", async () => {
+      const tabs = page.getByRole("navigation", { name: "健康工作视角" });
       if (mode === "contract") {
-        const host = page.locator("article.oc-machine-diagnostic").filter({ hasText: "System E2E Host" });
-        await expect(page.getByText("1 项机器观测 · 仅用于排障", { exact: true })).toBeVisible();
-        await expect(host.getByRole("heading", { name: "System E2E Host" })).toBeVisible();
-        await expect(host).toContainText("machine://core-host");
-        await expect(host).toContainText("在线");
-        await expect(host).toContainText("Pi");
-        await expect(host).toContainText("可用");
-        await expect(page.getByText("Agent 运行服务", { exact: true })).toBeVisible();
+        await expect(page.getByText("Authority 明确返回了空健康台账。", { exact: true })).toBeVisible();
+        await tabs.getByRole("link", { name: "数据源" }).click();
+        await page.getByRole("button", { name: /不可达 storage/ }).click();
+        const detail = page.locator("article.oc-m6-health-detail");
+        await expect(detail.getByRole("heading", { name: "storage" })).toBeVisible();
+        await expect(detail).toContainText("不可达");
+        await expect(detail).toContainText("状态边界");
       } else {
-        await expect(page.locator("article.oc-machine-diagnostic, .oc-machine-empty, .oc-machine-warning").first()).toBeVisible();
+        const empty = page.getByText("Authority 明确返回了空健康台账。", { exact: true });
+        const row = page.locator(".oc-m6-health-index > button").first();
+        if (await row.isVisible().catch(() => false)) {
+          await row.click();
+          await expect(page.locator("article.oc-m6-health-detail")).toBeVisible();
+        } else {
+          await expect(empty).toBeVisible();
+        }
       }
       await checkpoint(page, testInfo, timeline, {
-        case_id: "C091", step: "connection-diagnosis", visible: mode === "contract" ? "连接诊断显示隔离 Provider 的真实 Machine、在线状态和 Pi 可用性" : "连接诊断明确呈现观测、空状态或不可达状态，不伪造连接事实",
-        authority: mode === "contract" ? { source: "Agent 运行服务", machine_ref: "machine://core-host", status: "online", agent: "Pi", usable: true } : { source: "runtime connection authority" },
-        founder_review: "机器关联、连接状态与 Agent 可用性是否清楚分层；异常时是否能指导下一步排障",
+        case_id: "C091", step: "health-receipt-fail-closed", visible: mode === "contract" ? "空存储收据和不可达数据源均按 authority 原样呈现" : "健康台账明确呈现观测、空状态或不可达状态，不伪造运行事实",
+        authority: mode === "contract" ? { storage_receipts: 0, source: "storage", status: "unavailable" } : { source: "runtime health receipts" },
+        founder_review: "空、未知与不可达是否清楚分层；异常时是否不会被误解成健康",
       });
     });
 

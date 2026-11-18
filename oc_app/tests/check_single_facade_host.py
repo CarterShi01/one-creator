@@ -78,17 +78,30 @@ def _structure() -> None:
     assert facade.compiled.index.channels.services is facade.http.module_routes.channels
     assert facade.compiled.index.channels.services is facade.http.client_routes.channels
     human_routes = {(route.method, route.path) for route in HUMAN_ROUTES}
-    # 162 + the three Team draft-graph routes (review/dispatch/status)
-    # + the explicit Task Profile upgrade (C6)
-    # + reading and changing the access address of this OC,
-    # - the three Notebook routes (ADR 0151)
-    # + the seven Work lease, dispatch and Agent routes
-    # - the 31 Runtime Center, automation, Task execution and Hands routes and
-    #   + the Project Workspace revoke route (Omnigent and Prefect exit, ADR 0154).
-    assert len(HUMAN_ROUTES) == 141
-    assert len(human_routes) == 141
-    assert not any(path.startswith(("/v1/hands/", "/v1/automation/", "/v1/runtime-"))
+    # The user-facing Automation hub adds thirteen /v1/automation routes plus
+    # /v1/attention. Retired execution-plane Hands and Runtime Center routes
+    # remain absent; Automation is now a product resource, not that old plane.
+    assert len(HUMAN_ROUTES) == 137
+    assert len(human_routes) == 137
+    assert not any(path.startswith(("/v1/hands/", "/v1/runtime-"))
                    for _, path in human_routes)
+    assert {(method, path) for method, path in human_routes
+            if path.startswith("/v1/automation/")} == {
+        ("GET", "/v1/automation/overview"),
+        ("GET", "/v1/automation/messages"),
+        ("GET", "/v1/automation/message"),
+        ("POST", "/v1/automation/seen"),
+        ("POST", "/v1/automation/seat"),
+        ("POST", "/v1/automation/seat/state"),
+        ("POST", "/v1/automation/seat/remove"),
+        ("GET", "/v1/automation/definition"),
+        ("GET", "/v1/automation/definitions"),
+        ("POST", "/v1/automation/definition"),
+        ("POST", "/v1/automation/definition/restore"),
+        ("POST", "/v1/automation/work/confirm"),
+        ("GET", "/v1/automation/task-origin"),
+    }
+    assert ("GET", "/v1/attention") in human_routes
     assert not any(path.startswith("/v1/notebook") for _, path in human_routes)
     assert {("GET", "/v1/system/address"), ("POST", "/v1/system/address")} <= human_routes
     assert {("POST", "/v1/team/draft-graph/review"), ("POST", "/v1/team/draft-graph/dispatch"),

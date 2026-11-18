@@ -1,7 +1,8 @@
 import { expect, test, type Page } from "@playwright/test";
 import { attachJourneyEvidence, checkpoint, observeTransport, type JourneyCheckpoint, type TransportEntry } from "../../support/evidence";
 import { journey } from "../../support/metadata";
-import { enter, mode, persona } from "../../support/persona";
+import { clickMutationWithIdentityRetry } from "../../support/mutation";
+import { enter, mode, persona, reloadVerified } from "../../support/persona";
 
 const resourceRoot = `/?v=projects&obj=project%3A${persona.project}&ptab=content&path=resources`;
 
@@ -12,6 +13,18 @@ async function openResourceDirectory(page: Page, name: string): Promise<void> {
 
 function contentEntries(page: Page, name: string) {
   return page.locator(".oc-m5-resource-tree article > button:first-child").filter({ hasText: name });
+}
+
+async function trashFile(page: Page, href: string, name: string) {
+  await enter(page, href, "系统端到端验证");
+  await contentEntries(page, name).click();
+  return clickMutationWithIdentityRetry(
+    page,
+    (candidate) => candidate.request().method() === "POST"
+      && new URL(candidate.url()).pathname === "/v1/project-resources/trash"
+      && candidate.request().postDataJSON()?.subject_ref === `project://${persona.project}`,
+    () => page.getByRole("button", { name: `回收 ${name}`, exact: true }).click(),
+  );
 }
 
 test("J08 Project Resource 完成目录、文件、移动、回收与恢复闭环", journey({
@@ -73,7 +86,7 @@ test("J08 Project Resource 完成目录、文件、移动、回收与恢复闭�
       expect((await moved).status()).toBe(200);
       await expect(page).toHaveURL(new RegExp(`doc=project%3A%2F%2F${persona.project}%2Fcontext%2Fresources%2F${directory}%2F${movedName}`));
       await expect(page.locator(".oc-m5-resource-document pre")).toContainText(content);
-      await page.reload({ waitUntil: "domcontentloaded", timeout: 30_000 });
+      await reloadVerified(page, { waitUntil: "domcontentloaded", timeout: 30_000 });
       await expect(page.locator(".oc-m5-resource-document pre")).toContainText(content);
       await checkpoint(page, testInfo, timeline, {
         case_id: "C072", step: "resource-moved-and-reloaded", visible: "CAS 移动后的 canonical Project ref 在刷新后仍读取同一正文",
@@ -82,13 +95,7 @@ test("J08 Project Resource 完成目录、文件、移动、回收与恢复闭�
     });
 
     await test.step("C073 回收后凭本次收据恢复，C074 再刷新确认持久化", async () => {
-      await enter(page, `${resourceRoot}%2F${directory}`, "系统端到端验证");
-      const trashed = page.waitForResponse((response) => response.request().method() === "POST"
-        && new URL(response.url()).pathname === "/v1/project-resources/trash"
-        && response.request().postDataJSON()?.subject_ref === `project://${persona.project}`, { timeout: 60_000 });
-      await contentEntries(page, movedName).click();
-      await page.getByRole("button", { name: `回收 ${movedName}`, exact: true }).click();
-      expect((await trashed).status()).toBe(200);
+      expect((await trashFile(page, `${resourceRoot}%2F${directory}`, movedName)).status()).toBe(200);
       await expect(page.getByText("本次会话可撤销")).toBeVisible();
       await expect(page.getByRole("button", { name: "恢复", exact: true })).toBeVisible();
       await expect(contentEntries(page, movedName)).toHaveCount(0);
@@ -103,7 +110,7 @@ test("J08 Project Resource 完成目录、文件、移动、回收与恢复闭�
       expect((await restored).status()).toBe(200);
       const restoredFile = contentEntries(page, movedName).first();
       await expect(restoredFile).toBeVisible();
-      await page.reload({ waitUntil: "domcontentloaded", timeout: 30_000 });
+      await reloadVerified(page, { waitUntil: "domcontentloaded", timeout: 30_000 });
       await expect(restoredFile).toBeVisible();
       await checkpoint(page, testInfo, timeline, {
         case_id: "C074", step: "resource-restored-and-persisted", visible: "文件回收、撤销恢复并刷新后仍存在于 Project Resource",
@@ -112,13 +119,7 @@ test("J08 Project Resource 完成目录、文件、移动、回收与恢复闭�
     });
 
     await test.step("清理本 Journey 创建的 Project Resource", async () => {
-      const trashedFile = page.waitForResponse((response) => response.request().method() === "POST"
-        && new URL(response.url()).pathname === "/v1/project-resources/trash"
-        && response.request().postDataJSON()?.subject_ref === `project://${persona.project}`, { timeout: 60_000 });
-      const restoredFile = contentEntries(page, movedName).first();
-      await restoredFile.click();
-      await page.getByRole("button", { name: `回收 ${movedName}`, exact: true }).click();
-      expect((await trashedFile).status()).toBe(200);
+      expect((await trashFile(page, `${resourceRoot}%2F${directory}`, movedName)).status()).toBe(200);
       await expect(contentEntries(page, movedName)).toHaveCount(0);
       await enter(page, resourceRoot, "系统端到端验证");
       const directoryEntry = contentEntries(page, directory).first();
