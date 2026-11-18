@@ -2,7 +2,7 @@
   "schemaVersion": 2,
   "product": "OC",
   "scope": "windows-first",
-  "version": "0.4.16",
+  "version": "0.4.17",
   "channel": "dev-preview",
   "label": "DEV PREVIEW",
   "releaseNotes": [
@@ -11,19 +11,20 @@
     "The protected runtime compiles 706 product modules into the native library and does not ship the OC product as Python source.",
     "The Windows package is self-contained, including the relocatable MCP and pywin32 runtime paths; no system Python, py launcher, WSL or Docker is required.",
     "The Client verifies signed release metadata, exact size and SHA-256, then offers an explicit upgrade, restart, health check and automatic rollback flow.",
-    "Linux x86-64 and arm64 use the same immutable 0.4.16 source revision; the Windows package passed server-import, realtime resource-stream, onboarding UI and packaged cold-start acceptance on the Windows field machine.",
+    "Linux x86-64 and arm64 use the same immutable 0.4.17 source revision; the Windows package passed server-import, realtime resource-stream, onboarding UI and packaged cold-start acceptance on the Windows field machine.",
     "Native quit and transactional update now use the runtime's exact field-free stop contract, so stopping a local OC before exit or upgrade completes cleanly without changing its identity or data.",
     "Desktop native menu actions now dispatch through the intended host command bridge; a real Electron regression test covers the menu path that previously raised an error dialog.",
     "The built-in updater now accepts Electron's standards-compliant direct-download response when its response URL is empty, while continuing to reject redirects and any non-empty URL that differs from the signed artifact URL.",
+    "Transactional updates now preserve and health-check unconfigured and remote-center Clients without trying to start a local OC; local-center Clients still receive the full runtime and server-contract probe.",
     "This private-preview candidate is unsigned; Windows may show an unknown-publisher warning."
   ],
   "artifacts": [
     {
       "platform": "windows",
       "arch": "x64",
-      "filename": "OC-0.4.16-win-x64.exe",
-      "size": 160050579,
-      "sha256": "cad2a5e54d2f6fc0f4480663e4087b63c835786e062603cf2b5fc3bc735934c8",
+      "filename": "OC-0.4.17-win-x64.exe",
+      "size": 160734728,
+      "sha256": "7e4ed25be239eea98632b093da222c956bb0e7de4932b0568fb9d0238b17320d",
       "contentType": "application/vnd.microsoft.portable-executable",
       "signing": "unsigned",
       "available": true
