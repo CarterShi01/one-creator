@@ -2,7 +2,7 @@
   "schemaVersion": 2,
   "product": "OC",
   "scope": "windows-first",
-  "version": "0.4.13",
+  "version": "0.4.14",
   "channel": "dev-preview",
   "label": "DEV PREVIEW",
   "releaseNotes": [
@@ -11,17 +11,18 @@
     "The protected runtime compiles 706 product modules into the native library and does not ship the OC product as Python source.",
     "The Windows package is self-contained, including the relocatable MCP and pywin32 runtime paths; no system Python, py launcher, WSL or Docker is required.",
     "The Client verifies signed release metadata, exact size and SHA-256, then offers an explicit upgrade, restart, health check and automatic rollback flow.",
-    "Linux x86-64 and arm64 use the same immutable 0.4.13 source revision; the Windows package passed server-import, realtime resource-stream, onboarding UI and packaged cold-start acceptance on the Windows field machine.",
+    "Linux x86-64 and arm64 use the same immutable 0.4.14 source revision; the Windows package passed server-import, realtime resource-stream, onboarding UI and packaged cold-start acceptance on the Windows field machine.",
     "Native quit and transactional update now use the runtime's exact field-free stop contract, so stopping a local OC before exit or upgrade completes cleanly without changing its identity or data.",
+    "Desktop native menu actions now dispatch through the intended host command bridge; a real Electron regression test covers the menu path that previously raised an error dialog.",
     "This private-preview candidate is unsigned; Windows may show an unknown-publisher warning."
   ],
   "artifacts": [
     {
       "platform": "windows",
       "arch": "x64",
-      "filename": "OC-0.4.13-win-x64.exe",
-      "size": 160050376,
-      "sha256": "6736983260c93c7a47cae7670a19ef90a1a252998861ec652d633274de7c4223",
+      "filename": "OC-0.4.14-win-x64.exe",
+      "size": 160050495,
+      "sha256": "71d4b374fa25a05d73a10c84e3c4fd85ae74aaeff338d579a92663dddbfc0e7d",
       "contentType": "application/vnd.microsoft.portable-executable",
       "signing": "unsigned",
       "available": true
