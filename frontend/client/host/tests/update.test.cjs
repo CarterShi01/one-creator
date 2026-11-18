@@ -107,6 +107,13 @@ test("the updater downloads exact bytes and refuses a changed artifact", async (
   assert.equal(fs.readFileSync(downloaded).toString(), bytes.toString());
   assert.equal(progress.at(-1), 1);
   assert(fetches.every((init) => init.credentials === "omit"));
+  const electronNetFetch = async (requestUrl, init) => {
+    const response = await fetch(requestUrl, init);
+    // Electron net.fetch returns an empty Response.url for this direct request.
+    return new Response(response.body, { status: response.status, headers: response.headers });
+  };
+  const electronDownloaded = await downloadArtifact(electronNetFetch, artifact, root);
+  assert.equal(fs.readFileSync(electronDownloaded).toString(), bytes.toString());
   await assert.rejects(downloadArtifact(anonymousFetch, { ...artifact, sha256: "0".repeat(64) }, root), /SHA-256/);
 });
 

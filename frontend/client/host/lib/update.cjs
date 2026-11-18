@@ -151,7 +151,11 @@ async function downloadArtifact(fetcher, artifact, directory, onProgress = () =>
   await rm(partial, { force: true });
   const response = await fetcher(artifact.url, { credentials: "omit", redirect: "error", cache: "no-store",
     signal: AbortSignal.timeout(DOWNLOAD_TIMEOUT_MS) });
-  if (!response.ok || response.redirected || response.url !== artifact.url || !response.body) {
+  // Electron's main-process net.fetch currently leaves Response.url empty even
+  // for a successful direct request.  `redirect: "error"` still fails every
+  // redirect before a response is returned, and a non-empty final URL must
+  // continue to match the signed artifact URL exactly.
+  if (!response.ok || response.redirected || (response.url && response.url !== artifact.url) || !response.body) {
     throw new UpdateError("download_failed", "安装包下载失败或被重定向。");
   }
   if (response.headers.get("content-type") !== artifact.contentType
