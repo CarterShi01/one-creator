@@ -66,11 +66,22 @@ test("packaged applications use their bundled runtime, not system Python", () =>
   assert.equal(command.env.VIRTUAL_ENV, undefined);
   assert.equal(command.env.PATH, "/bin");
   assert.equal(command.env.OC_NATIVE_RUNTIME, runtime);
-  assert.deepEqual(command.env.PYTHONPATH.split(path.delimiter), [
-    path.join(runtime, "facade"), path.join(runtime, "product"), path.join(runtime, "envs", "core"),
-  ]);
+  const core = path.join(runtime, "envs", "core");
+  const search = [path.join(runtime, "facade"), path.join(runtime, "product"), core];
+  if (process.platform === "win32") search.push(path.join(core, "win32"), path.join(core, "win32", "lib"), path.join(core, "pythonwin"));
+  assert.deepEqual(command.env.PYTHONPATH.split(path.delimiter), search);
 });
 
 test("development explicitly reuses the repository module", () => {
   assert.deepEqual(runtimeCommand({ packaged: false }).args, ["-m", "desktop.runtime"]);
+});
+
+test("a relocatable Windows runtime restores the pywin32 site search paths", () => {
+  const command = runtimeCommand({ packaged: true, resourcesPath: "resources", platform: "win32", environment: {} });
+  const core = path.join("resources", "runtime", "envs", "core");
+  assert.equal(command.file, path.join("resources", "runtime", "python", "python.exe"));
+  assert.deepEqual(command.env.PYTHONPATH.split(path.delimiter), [
+    path.join("resources", "runtime", "facade"), path.join("resources", "runtime", "product"), core,
+    path.join(core, "win32"), path.join(core, "win32", "lib"), path.join(core, "pythonwin"),
+  ]);
 });

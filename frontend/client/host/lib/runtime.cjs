@@ -10,8 +10,8 @@ const HOST_PYTHON_VARIABLES = [
   "PYTHONEXECUTABLE", "PYTHONINSPECT", "VIRTUAL_ENV", "CONDA_PREFIX",
 ];
 
-function bundledInterpreter(runtime) {
-  return process.platform === "win32"
+function bundledInterpreter(runtime, platform = process.platform) {
+  return platform === "win32"
     ? path.join(runtime, "python", "python.exe")
     : path.join(runtime, "python", "bin", "python3");
 }
@@ -19,21 +19,29 @@ function bundledInterpreter(runtime) {
 // The packaged application ships resources/runtime (deployment/native/build_bundle.py):
 // one relocatable CPython plus the facade, product sources and dependency
 // environments. The facade is an ordinary module of that interpreter.
-function runtimeCommand({ packaged, resourcesPath, python = "python3", environment = process.env }) {
+function runtimeCommand({ packaged, resourcesPath, python = "python3", environment = process.env,
+  platform = process.platform }) {
   if (!packaged) {
     return { file: python, args: ["-m", "desktop.runtime"], cwd: path.resolve(__dirname, "..", "..", "..", ".."), env: { ...environment } };
   }
   const runtime = path.join(resourcesPath, "runtime");
   const env = { ...environment };
   for (const name of HOST_PYTHON_VARIABLES) delete env[name];
+  const core = path.join(runtime, "envs", "core");
+  const search = [path.join(runtime, "facade"), path.join(runtime, "product"), core];
+  // A relocatable Windows install does not execute pywin32's site-packages
+  // .pth file. Include the same three paths that file would add; otherwise
+  // starting the MCP server fails at its first `import pywintypes` even
+  // though all of pywin32 is present in the protected runtime.
+  if (platform === "win32") search.push(path.join(core, "win32"), path.join(core, "win32", "lib"), path.join(core, "pythonwin"));
   Object.assign(env, {
-    PYTHONPATH: [path.join(runtime, "facade"), path.join(runtime, "product"), path.join(runtime, "envs", "core")].join(path.delimiter),
+    PYTHONPATH: search.join(path.delimiter),
     PYTHONNOUSERSITE: "1",
     PYTHONDONTWRITEBYTECODE: "1",
     PYTHONUTF8: "1",
     OC_NATIVE_RUNTIME: runtime,
   });
-  return { file: bundledInterpreter(runtime), args: ["-s", "-m", "desktop.runtime"], cwd: runtime, env };
+  return { file: bundledInterpreter(runtime, platform), args: ["-s", "-m", "desktop.runtime"], cwd: runtime, env };
 }
 
 function invokeRuntime(command, request, { timeout = 900000, spawnProcess = spawn } = {}) {

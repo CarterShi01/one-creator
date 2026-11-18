@@ -93,7 +93,7 @@ test("the interface is bundled: the window loads the app protocol with native ch
         platform: process.platform, id: window.id, windows: BrowserWindow.getAllWindows().length,
         views: window.contentView.children.length };
     });
-    expect(chrome.labels).toEqual(["OC", "编辑", "工作面", "帮助"]);
+    expect(chrome.labels).toEqual(["OC", "编辑", "工作面", "窗口", "帮助"]);
     expect(chrome.windows).toBe(1);
     expect(chrome.views).toBe(0);
     if (chrome.platform === "win32") expect(chrome.autoHide).toBe(true);
@@ -281,6 +281,15 @@ test("connect links only pre-fill the connection form", async ({}, info) => {
   try {
     await app.evaluate(({ app: electronApp }) => electronApp.emit("open-url", { preventDefault() {} },
       "contextoctopus://connect?origin=https%3A%2F%2Foc.example.com"));
+    // The current onboarding keeps the endpoint behind the explicit
+    // local-or-remote choice. A public link may pre-fill that later form, but
+    // it must not make the choice or connect on the person's behalf.
+    await expect(page.locator("#choose-join")).toBeVisible();
+    await expect.poll(() => page.evaluate(async () => {
+      try { return (await window.oc.server.invoke("status")).mode; }
+      catch { return "busy"; }
+    })).toBe(null);
+    await page.locator("#choose-join").click();
     await expect(page.locator("#endpoint")).toHaveValue("https://oc.example.com");
     // The deep link may arrive while the initial status read is still in
     // flight. Wait for that read instead of racing the host's operation lock.

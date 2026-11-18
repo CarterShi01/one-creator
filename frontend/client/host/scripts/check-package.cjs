@@ -39,6 +39,16 @@ function probe(resources, stateRoot) {
   if (response.ok !== true || (response.result.state ?? response.result).phase !== "unconfigured") {
     throw new Error("Bundled runtime returned an invalid fresh-install status.");
   }
+  // A status probe intentionally loads little of the product. Import the
+  // server surface as well so a Windows package cannot pass while pywin32's
+  // relocatable search paths (needed by MCP) are broken.
+  const imports = spawnSync(command.file, ["-s", "-c",
+    `${process.platform === "win32" ? "import pywintypes; " : ""}from contexture.server import Auth, ContextureOptions, compile_application`], {
+    cwd: command.cwd, env: command.env, encoding: "utf8", timeout: 60000, windowsHide: true,
+  });
+  if (imports.error || imports.status !== 0) {
+    throw new Error(`Bundled runtime failed its server import probe (${imports.error?.code || `exit ${imports.status}`}).`);
+  }
 }
 
 const built = path.join(root, "build", "runtime");

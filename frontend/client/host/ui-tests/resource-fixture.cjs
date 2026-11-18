@@ -12,12 +12,18 @@ function timeout(milliseconds, message) {
   });
 }
 
-async function startResourceFixture() {
-  const command = process.env.OC_STREAM_FIXTURE_EXEC ? JSON.parse(process.env.OC_STREAM_FIXTURE_EXEC)
-    : process.platform === "win32" ? ["py", "-3.12"] : ["python3"];
+function resourceFixtureCommand(environment = process.env, platform = process.platform) {
+  const command = environment.OC_STREAM_FIXTURE_EXEC ? JSON.parse(environment.OC_STREAM_FIXTURE_EXEC)
+    : environment.OC_DESKTOP_PYTHON ? [environment.OC_DESKTOP_PYTHON]
+      : platform === "win32" ? ["py", "-3.12"] : ["python3"];
   if (!Array.isArray(command) || !command.length || command.some((part) => typeof part !== "string")) {
     throw new Error("OC_STREAM_FIXTURE_EXEC must be an executable/argument array");
   }
+  return command;
+}
+
+async function startResourceFixture() {
+  const command = resourceFixtureCommand();
   const listener = net.createServer();
   listener.listen(0, "127.0.0.1");
   await once(listener, "listening");
@@ -101,4 +107,4 @@ async function startResourceFixture() {
   }
 }
 
-module.exports = { startResourceFixture };
+module.exports = { resourceFixtureCommand, startResourceFixture };
