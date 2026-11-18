@@ -42,6 +42,10 @@ test("closed action set and explicit mutation consent", () => {
   assert.throws(() => request({ action: "connect-view", input: { endpoint: "https://oc.example", confirmed: true, code: "ABCD" } }));
   assert.throws(() => request({ action: "prepare-uninstall", input: { confirmed: true, isUpdated: true } }));
   assert.equal(request({ action: "prepare-uninstall", input: { confirmed: true } }).action, "prepare-uninstall");
+  for (const action of ["status", "doctor", "start", "stop", "account-service"]) {
+    assert.deepEqual(request({ action, input: {} }), { action, input: {} });
+    assert.throws(() => request({ action, input: { confirmed: true } }), /不支持的输入字段/);
+  }
 });
 
 test("only the exact local main frame gets product IPC", () => {

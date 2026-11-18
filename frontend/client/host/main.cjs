@@ -579,7 +579,7 @@ async function closeWindow(event, all = false) {
   if (response === 1) { try { background(); } catch (error) { dialog.showErrorBox("无法转入后台", error.message); } return; }
   if (response !== 2) return;
   try {
-    await invoke("stop", { confirmed: true });
+    await invoke("stop");
     quitting = true;
     saveWindows();
     tray?.destroy();
@@ -864,7 +864,7 @@ else {
         stateRoot: data.root, executablePath: process.execPath,
         parentPid: process.pid, receiptPath: path.join(app.getPath("userData"), "updates", "last-update.json"),
       });
-      if (lastState.mode === "create") await invoke("stop", { confirmed: true });
+      if (lastState.mode === "create") await invoke("stop");
       const child = spawn(plan.file, plan.args, { detached: true, windowsHide: true, stdio: "ignore" });
       await new Promise((resolve, reject) => {
         child.once("spawn", resolve);

@@ -158,6 +158,14 @@ test("the user-facing Windows updater verifies exact native bytes before applyin
   assert(config.build.extraResources.some((resource) => resource.to === "updates/windows-apply-update.ps1"));
 });
 
+test("native lifecycle confirmation sends the exact field-free stop runtime request", () => {
+  const main = fs.readFileSync(path.join(__dirname, "..", "main.cjs"), "utf8");
+  assert.match(main, /buttons: \["取消", "继续后台运行", "停止本机运行并退出"\]/);
+  assert.equal((main.match(/await invoke\("stop"\);/g) || []).length, 2,
+    "quit and transactional update must both use the runtime's field-free stop contract");
+  assert.doesNotMatch(main, /invoke\("stop",\s*\{[^}]*confirmed/);
+});
+
 function writeRuntime(directory, manifest) {
   for (const part of ["python", "product", "facade", path.join("envs", "core")]) {
     fs.mkdirSync(path.join(directory, part), { recursive: true });

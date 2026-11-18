@@ -7,6 +7,13 @@ const ACTIONS = new Set([
   "owner-continue",
   "prepare-uninstall", "account-service",
 ]);
+const INPUT_FIELDS = Object.freeze({
+  status: new Set(), doctor: new Set(), create: new Set(["confirmed"]),
+  "connect-view": new Set(["endpoint", "confirmed"]),
+  start: new Set(), stop: new Set(), "disconnect-view": new Set(["confirmed"]),
+  "owner-continue": new Set(["confirmed"]), "prepare-uninstall": new Set(["confirmed"]),
+  "account-service": new Set(),
+});
 const LOOPBACK = new Set(["127.0.0.1", "localhost", "[::1]"]);
 
 function endpoint(value) {
@@ -44,6 +51,9 @@ function request(value) {
   }
   if ("stateRoot" in value || "stateRoot" in input || "command" in input || "executable" in input) {
     throw new Error("界面不能指定本机控制目录或可执行命令。");
+  }
+  if (Object.keys(input).some((key) => !INPUT_FIELDS[value.action].has(key))) {
+    throw new Error("OC 操作包含不支持的输入字段。");
   }
   if (value.action === "connect-view") {
     endpoint(input.endpoint);
