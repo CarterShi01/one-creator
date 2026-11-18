@@ -4,6 +4,15 @@ import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
+// A broken proxy route must fail the edge acceptance instead of holding the
+// release process and its disposable container open indefinitely.  Keep the
+// timeout local to this test; production acquisition has its own larger bounds.
+const nativeFetch = globalThis.fetch;
+const fetch = (input, init = {}) => nativeFetch(input, {
+  ...init,
+  signal: init.signal ?? AbortSignal.timeout(10_000),
+});
+
 // Opt-in local integration check. Uses an existing image only; never pulls or deploys.
 const root = fileURLToPath(new URL("../", import.meta.url));
 const scratch = resolve(root, `.test-output-nginx-${process.pid}`);
