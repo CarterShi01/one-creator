@@ -144,10 +144,10 @@ function showCommandMenu(window) {
   if (!commands) return;
   const invoke = (id) => {
     const target = activeWindow();
-    const command = target && windowCommands.get(target.id)?.find((command) => command.id === id);
-    if (!command?.enabled) { dialog.showErrorBox("命令不可用", "请在当前窗口选择可用命令。"); return; }
+    const selectedCommand = target && windowCommands.get(target.id)?.find((candidate) => candidate.id === id);
+    if (!selectedCommand?.enabled) { dialog.showErrorBox("命令不可用", "请在当前窗口选择可用命令。"); return; }
     if (HOST_COMMANDS.has(id)) {
-      void windowContext.run(target, command(command.label, () => invokeHostCommand(id, target)))
+      void windowContext.run(target, command(selectedCommand.label, () => invokeHostCommand(id, target)))
         .catch((error) => dialog.showErrorBox("命令未能完成", error.message));
     } else target.webContents.send("oc:command", id);
   };

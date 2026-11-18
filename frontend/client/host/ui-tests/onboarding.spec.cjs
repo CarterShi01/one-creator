@@ -97,6 +97,15 @@ test("the interface is bundled: the window loads the app protocol with native ch
     expect(chrome.windows).toBe(1);
     expect(chrome.views).toBe(0);
     if (chrome.platform === "win32") expect(chrome.autoHide).toBe(true);
+    // Exercise one native host command, not only menu construction. This pins
+    // the callback against accidentally shadowing the command wrapper in the
+    // main process (which otherwise appears only as a native JavaScript error).
+    await app.evaluate(({ Menu }) => {
+      const edit = Menu.getApplicationMenu().items.find((item) => item.label === "编辑");
+      const selectAll = edit?.submenu?.items.find((item) => item.label === "全选");
+      if (!selectAll) throw new Error("native select-all command is missing");
+      selectAll.click();
+    });
     await page.getByRole("button", { name: "应用菜单", exact: true }).click();
     expect(await app.evaluate(() => globalThis.nativeMenuRequests)).toEqual([chrome.id]);
     expect(await page.evaluate(() => window.oc.platform)).toBe(chrome.platform);
