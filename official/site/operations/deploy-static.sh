@@ -19,7 +19,7 @@ command -v tar >/dev/null 2>&1 || { echo "tar is required" >&2; exit 1; }
 
 cd "$HERE"
 npm ci --ignore-scripts
-npm audit --audit-level=high
+npm run audit:release
 OC_DOWNLOADS_REQUIRED="${OC_DOWNLOADS_REQUIRED:-1}" VITE_BASE_PATH="$WEBSITE_BASE_PATH" VITE_SOCIAL_IMAGE_URL="$WEBSITE_SOCIAL_IMAGE_URL" npm run build
 npm run check:unified
 test -f dist/index.html

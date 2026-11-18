@@ -14,6 +14,7 @@
     "test:browser": "node scripts/test-browser.mjs",
     "test:edge": "node scripts/test-edge.mjs",
     "test:public-acquisition": "node scripts/test-public-acquisition.mjs",
+    "audit:release": "node scripts/audit-release-dependencies.mjs",
     "sign:desktop-release": "node scripts/sign-desktop-release.mjs",
     "seal:release-candidate": "node scripts/release-candidate-publication.mjs seal",
     "import:owned-native": "node scripts/import-owned-native-handoffs.mjs",
