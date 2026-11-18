@@ -151,6 +151,7 @@ test("the user-facing Windows updater verifies exact native bytes before applyin
     "AllowUnsignedPrivateCandidate", "AllowUnsignedPrivateRollback", "NSIS installer exited",
     "oc.windows-client-update/2", "Assert-Preserved", "PRAGMA quick_check", "database_durable_rows",
     "Install-Nsis $rollback", "rolled-back", "rollback-failed", "InjectPostInstallHealthFailure",
+    "if ($status.mode -eq 'create')", "ok = $true", "--oc-state-root=",
   ]) assert(script.includes(contract), `Windows client updater lost ${contract}.`);
   assert.doesNotMatch(script, /database_sha256/);
   assert.doesNotMatch(script, /Invoke-Expression|Invoke-WebRequest|DownloadFile|Start-BitsTransfer/);

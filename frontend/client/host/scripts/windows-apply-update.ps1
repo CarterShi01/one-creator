@@ -246,28 +246,43 @@ function Assert-Installed([string] $Version, [string] $ExpectedRelease, [bool] $
   if ($ExpectedRelease -and $manifest.release_id -ne $ExpectedRelease) {
     throw 'Installed runtime release differs from the rollback baseline.'
   }
-  $null = Invoke-Runtime $runtime 'start'
   $status = Invoke-Runtime $runtime 'status'
-  if ($status.phase -ne 'ready') { throw 'Installed OC did not reach ready.' }
-  $server = Invoke-RestMethod -Uri 'http://127.0.0.1:8787/v1/server-info' -TimeoutSec 15
-  if ($server.schema -ne 'oc.server-info/1' -or $server.api_contract -ne 1) {
-    throw 'Installed OC server contract is unhealthy.'
+  if ($null -ne $status.mode -and $status.mode -notin @('create', 'join')) {
+    throw 'Installed OC returned an invalid placement mode.'
   }
-  $null = Invoke-Runtime $runtime 'stop'
+  $serverSchema = $null
+  $apiContract = $null
+  if ($status.mode -eq 'create') {
+    $status = Invoke-Runtime $runtime 'start'
+    if ($status.phase -notin @('ready', 'authorization-required')) {
+      throw 'Installed local OC did not reach a healthy onboarding state.'
+    }
+    $server = Invoke-RestMethod -Uri 'http://127.0.0.1:8787/v1/server-info' -TimeoutSec 15
+    if ($server.schema -ne 'oc.server-info/1' -or $server.api_contract -ne 1) {
+      throw 'Installed OC server contract is unhealthy.'
+    }
+    $serverSchema = $server.schema
+    $apiContract = $server.api_contract
+    $null = Invoke-Runtime $runtime 'stop'
+  }
   return [ordered]@{
+    ok = $true
     app_version = $actualVersion
     runtime_release = $manifest.release_id
     authenticode = $installedSignature.Status.ToString()
+    mode = $status.mode
     phase = $status.phase
-    server_schema = $server.schema
-    api_contract = $server.api_contract
+    server_schema = $serverSchema
+    api_contract = $apiContract
   }
 }
 
 function Resume-Installed([string] $Argument) {
   $runtime = Join-Path $script:InstallRoot 'resources\runtime'
-  $null = Invoke-Runtime $runtime 'start'
-  Start-Process -FilePath (Join-Path $script:InstallRoot 'OC.exe') -ArgumentList $Argument
+  $status = Invoke-Runtime $runtime 'status'
+  if ($status.mode -eq 'create') { $null = Invoke-Runtime $runtime 'start' }
+  $stateArgument = '"--oc-state-root={0}"' -f $script:StateDirectory
+  Start-Process -FilePath (Join-Path $script:InstallRoot 'OC.exe') -ArgumentList @($Argument, $stateArgument)
 }
 
 $script:InstallRoot = Full-LocalPath $InstallDirectory 'Install directory'

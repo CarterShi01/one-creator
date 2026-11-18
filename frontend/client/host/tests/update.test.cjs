@@ -196,6 +196,8 @@ test("only a closed client update receipt becomes user-visible", (context) => {
     status: "accepted", observedAt: receipt.observed_at,
     candidateVersion: "0.4.7", rollbackVersion: "0.4.6", failure: null,
   });
+  fs.writeFileSync(filename, JSON.stringify({ ...receipt, health: { ok: true, mode: null, phase: "unconfigured" } }));
+  assert.equal(lastUpdateResult(root)?.status, "accepted");
   fs.writeFileSync(filename, JSON.stringify({ ...receipt, status: "accepted", preserved: { ok: false } }));
   assert.equal(lastUpdateResult(root), null);
   fs.writeFileSync(filename, JSON.stringify({ ...receipt, unexpected: true }));

@@ -64,8 +64,9 @@ function lastUpdateResult(userData) {
         || !/^\d+\.\d+\.\d+$/.test(value.candidate.app_version)
         || !/^\d+\.\d+\.\d+$/.test(value.rollback.app_version)
         || !(value.failure === null || typeof value.failure === "string" && value.failure.length <= 2000)) return null;
+    const healthy = value.health?.ok === true || value.health?.phase === "ready";
     if (["accepted", "rolled-back"].includes(value.status)
-        && (value.preserved?.ok !== true || value.health?.phase !== "ready")) return null;
+        && (value.preserved?.ok !== true || !healthy)) return null;
     return Object.freeze({
       status: value.status, observedAt: value.observed_at,
       candidateVersion: value.candidate.app_version, rollbackVersion: value.rollback.app_version,
