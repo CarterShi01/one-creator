@@ -2,23 +2,25 @@
   "schemaVersion": 2,
   "product": "OC",
   "scope": "windows-first",
-  "version": "0.4.9",
+  "version": "0.4.12",
   "channel": "dev-preview",
   "label": "DEV PREVIEW",
   "releaseNotes": [
     "Windows x64 is available to invited testers through the official website preview gate; the Client and updater use credential-free commercial acquisition endpoints.",
-    "The protected runtime compiles 693 product modules into the native library and does not ship the OC product as Python source.",
+    "Automation is now a first-class work surface: Message is its inbox, with router-seat and graph-review workflows covered through onboarding and end-to-end acceptance.",
+    "The protected runtime compiles 706 product modules into the native library and does not ship the OC product as Python source.",
+    "The Windows package is self-contained, including the relocatable MCP and pywin32 runtime paths; no system Python, py launcher, WSL or Docker is required.",
     "The Client verifies signed release metadata, exact size and SHA-256, then offers an explicit upgrade, restart, health check and automatic rollback flow.",
-    "This build packages the workspace watcher in every native runtime and passed a transactional upgrade on the live Linux center plus a packaged Windows cold-start test.",
+    "Linux x86-64 and arm64 use the same immutable 0.4.12 source revision; the Windows package passed server-import, realtime resource-stream and packaged cold-start acceptance on the Windows field machine.",
     "This private-preview candidate is unsigned; Windows may show an unknown-publisher warning."
   ],
   "artifacts": [
     {
       "platform": "windows",
       "arch": "x64",
-      "filename": "OC-0.4.9-win-x64.exe",
-      "size": 160482655,
-      "sha256": "52591360729a77e925cc2f8712ebaf92199c10d95d3633639f1419c6782aa78b",
+      "filename": "OC-0.4.12-win-x64.exe",
+      "size": 160050308,
+      "sha256": "8f81af0ceede170ac5ee65c931c6ef9589025fcc752d81a52a293ee16b2067a0",
       "contentType": "application/vnd.microsoft.portable-executable",
       "signing": "unsigned",
       "available": true
