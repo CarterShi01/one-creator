@@ -1,4 +1,8 @@
 *.patch -whitespace
+# These bytes are signed as stored. A Windows checkout must not rewrite the
+# descriptor or its proof before desktop and website verification runs.
+official/site/downloads/release.json text eol=lf
+official/site/downloads/release.json.sig text eol=lf
 # A small inherited OC graph family is still byte-preserved as CRLF. Treat
 # its carriage return as part of the line ending until that family is migrated
 # atomically, so whitespace validation continues to catch real trailing space.

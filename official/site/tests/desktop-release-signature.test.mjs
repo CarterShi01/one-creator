@@ -23,3 +23,11 @@ test("the desktop update manifest is signed by the product-pinned Ed25519 key", 
   });
   assert.equal(verify(null, message(digest), key, Buffer.from(proof.signature, "base64")), true);
 });
+
+test("a Windows checkout preserves the exact signed desktop metadata bytes", async () => {
+  const attributes = await readFile(new URL("../../../.gitattributes", import.meta.url), "utf8");
+  const lines = new Set(attributes.split(/\r?\n/));
+  for (const path of ["release.json", "release.json.sig"]) {
+    assert(lines.has(`official/site/downloads/${path} text eol=lf`));
+  }
+});

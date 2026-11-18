@@ -87,10 +87,19 @@ class RulesTest(unittest.TestCase):
 
         core = next(module for module in protect.collect([self.root], RULES)
                     if module.path == "pkg/core.py")
-        self.assertIn(b"PROTECTED = True\n", core.source)
+        self.assertIn(b"PROTECTED = True", core.source)
         self.assertEqual(core.reviewed,
                          hashlib.sha256((self.root / "pkg/core.py").read_bytes()).hexdigest())
         self.assertNotEqual(core.reviewed, core.digest)
+
+    def test_stamp_accepts_a_windows_checkout_without_changing_its_newlines(self) -> None:
+        target = self.root / "pkg/core.py"
+        target.write_bytes(SOURCES["pkg/core.py"].encode().replace(b"\n", b"\r\n"))
+        core = next(module for module in protect.collect([self.root], RULES)
+                    if module.path == "pkg/core.py")
+        self.assertIn(b"PROTECTED = True\r\n", core.source)
+        self.assertNotIn(b"PROTECTED = False", core.source)
+        self.assertNotIn(b"\n", core.source.replace(b"\r\n", b""))
 
     def test_a_stamp_that_does_not_match_fails(self) -> None:
         (self.root / "pkg/core.py").write_text("PROTECTED = None\n")

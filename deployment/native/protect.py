@@ -203,9 +203,17 @@ def _stamp(relative: str, source: bytes, rules: dict, applied: set[str]) -> byte
         if stamp["path"] != relative:
             continue
         line = stamp["line"].encode()
-        if source.count(line + b"\n") != 1 or b"\n" in line:
+        replacements = {
+            line + b"\n": stamp["replacement"].encode() + b"\n",
+            line + b"\r\n": stamp["replacement"].encode() + b"\r\n",
+        }
+        if (b"\n" in line or b"\r" in line
+                or sum(source.count(candidate) for candidate in replacements) != 1):
             raise ProtectionError(f"build stamp does not match exactly one line of {relative}")
-        source = source.replace(line + b"\n", stamp["replacement"].encode() + b"\n")
+        for candidate, replacement in replacements.items():
+            if candidate in source:
+                source = source.replace(candidate, replacement)
+                break
         applied.add(relative)
     return source
 
