@@ -41,6 +41,10 @@ try {
   await writeFile(resolve(scratch, "autopilot", "release.json.sig"), Buffer.alloc(64, 1));
   await writeFile(resolve(scratch, "autopilot", "oc-autopilot-0.1.0-linux-x86_64.tar.xz"), Buffer.alloc(128, 2));
   await writeFile(resolve(scratch, "oc-device-setup.conf"), "# Not exercised by this public-edge route check.\n");
+  const appSource = await readFile(resolve(root, "operations", "oc-cockpit-next-app.conf"), "utf8");
+  await writeFile(resolve(scratch, "oc-cockpit-next-app.conf"), appSource
+    .replace("/var/log/nginx/oc-cockpit-next.access.log", "/workspace/oc-cockpit-next.access.log")
+    .replace("/var/log/nginx/oc-cockpit-next.error.log", "/workspace/oc-cockpit-next.error.log"));
   const unifiedSource = await readFile(resolve(root, "operations", "contextoctopus.unified.nginx.conf"), "utf8");
   await writeFile(resolve(scratch, "contextoctopus-unified.conf"), unifiedSource.replace(
     "proxy_set_header X-Real-IP $remote_addr;\n}",
@@ -85,7 +89,11 @@ http {
 }
 `);
   const mount = (source, target, readonly = true) => ["--mount", `type=bind,source=${source},target=${target}${readonly ? ",readonly" : ""}`];
-  const args = ["run", "--rm", "--name", name, "--user", "0:0",
+  // Run the disposable edge with the invoking user's identity.  Nginx writes
+  // its temporary directories below the bind-mounted scratch root; using
+  // root here leaves those directories undeletable by the test runner and can
+  // keep the cleanup path waiting after every otherwise-successful check.
+  const args = ["run", "--rm", "--name", name, "--user", `${process.getuid()}:${process.getgid()}`,
     "--publish", "127.0.0.1::8080", "--publish", "127.0.0.1::8081", "--publish", "127.0.0.1::8082",
     ...mount(scratch, "/workspace", false),
     ...mount(resolve(scratch, "app"), "/var/www/oc-cockpit-next/current"),
@@ -93,7 +101,7 @@ http {
     ...mount(resolve(scratch, "autopilot"), "/var/www/contextoctopus-autopilot/current"),
     ...mount(resolve(root, "dist"), "/var/www/contextoctopus/current"),
     ...mount(resolve(root, "dist"), "/var/www/contextoctopus-staging/current"),
-    ...mount(resolve(root, "operations", "oc-cockpit-next-app.conf"), "/etc/nginx/snippets/oc-cockpit-next-app.conf"),
+    ...mount(resolve(scratch, "oc-cockpit-next-app.conf"), "/etc/nginx/snippets/oc-cockpit-next-app.conf"),
     ...mount(resolve(root, "operations", "oc-cockpit-desktop-map.conf"), "/etc/nginx/snippets/oc-cockpit-desktop-map.conf"),
     ...mount(resolve(scratch, "oc-device-setup.conf"), "/etc/nginx/snippets/oc-device-setup.conf"),
     ...mount(resolve(scratch, "contextoctopus-unified.conf"), "/etc/nginx/snippets/contextoctopus-unified.conf"),
@@ -104,11 +112,15 @@ http {
   processHandle.stdout.on("data", (chunk) => { output += chunk; });
   processHandle.stderr.on("data", (chunk) => { output += chunk; });
   let origins;
+  let stagingOrigin;
   for (let attempt = 0; attempt < 50; attempt += 1) {
     if (processHandle.exitCode !== null) throw new Error(output);
-    const port = spawnSync("docker", ["port", name, "8080/tcp"], { encoding: "utf8", windowsHide: true });
-    if (port.status === 0 && port.stdout.trim()) {
-      origins = [port.stdout.trim(), docker(["port", name, "8081/tcp"])].map((address) => `http://${address}`);
+    const ports = ["8080/tcp", "8081/tcp", "8082/tcp"].map((port) =>
+      spawnSync("docker", ["port", name, port], { encoding: "utf8", windowsHide: true }));
+    if (ports.every((port) => port.status === 0 && port.stdout.trim())) {
+      const addresses = ports.map((port) => port.stdout.trim());
+      origins = addresses.slice(0, 2).map((address) => `http://${address}`);
+      stagingOrigin = `http://${addresses[2]}`;
       try { await fetch(origins[0] + "/downloads/catalog.json"); break; } catch { origins = undefined; }
     }
     await new Promise((resolve) => setTimeout(resolve, 200));
@@ -119,7 +131,7 @@ http {
   assert.match(gated.headers.get("x-robots-tag"), /noindex/);
   assert.match(await gated.text(), /OC \/ private preview/);
   assert.equal((await fetch(origins[0] + "/preview-access.js")).status, 200);
-  const stagingOrigin = `http://${docker(["port", name, "8082/tcp"])}`;
+  assert(stagingOrigin, `Staging Nginx did not become ready: ${output}`);
   for (const origin of origins) {
     const serverResponse = await fetch(origin + "/server/catalog.json");
     assert.equal(serverResponse.status, 200);
