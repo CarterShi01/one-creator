@@ -167,6 +167,10 @@ CI=true OC_DESKTOP_LIFECYCLE_CI=ephemeral-only npm --prefix frontend/client/host
 CI=true OC_DESKTOP_LIFECYCLE_CI=ephemeral-only npm --prefix frontend/client/host run test:lifecycle
 ```
 
+这三条命令会拒绝在已有 OC 的账户里运行：`~/.oc` 或 `/Applications/OC.app` 存在时直接报错退出。
+所以要么在第 3–5 节之前做，要么换一个新建的 macOS 用户做。`build:upgrade-fixture` 会用“当前版本号加一”
+再打一次包，耗时和第 2 节的打包相当。
+
 通过标准：`test:packaged` 通过（这次包含 Mac 的更新入口检查）；`test:lifecycle` 输出
 `PASS: read-only DMG copy, packaged GUI, reinstall …`。
 
