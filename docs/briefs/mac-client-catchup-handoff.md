@@ -1,7 +1,7 @@
 # Mac 客户端对齐 Windows：交接清单
 
 Date: 2026-11-20
-Branch: `feat/mac-client-catchup`（基于 `origin/master` `ea34cb28`，**只在本地，没有推送，没有合并**）
+Branch: `feat/mac-client-catchup`（基于 `origin/master` `38b892c3`，**只在本地，没有推送，没有合并**）
 Worktree: `.claude/worktrees/mac-catchup`
 对齐到的 Windows 基线：客户端 `0.4.20`
 计划：[mac-client-catchup-plan.md](mac-client-catchup-plan.md) · 验收步骤：[oc-desktop-mac-acceptance.md](../runbooks/oc-desktop-mac-acceptance.md) ·
@@ -19,14 +19,14 @@ Mac 客户端在代码上追到了 Windows 当前的版本：窗口、菜单、�
 
 | 内容 | 主要提交 | 对应计划 |
 |---|---|---|
-| 红绿灯按页面居中；工作区为红绿灯让位、顶栏可拖动；全屏时收回左上角；外壳出现前的页面也能拖动窗口 | `063c6d6a` `4860501d` `6a907938` `05a434f7` | M1 |
-| Mac 标准菜单（关于/服务/隐藏、系统编辑角色、⌘W、窗口菜单）；没有窗口时的菜单 | `063c6d6a` | M2 |
-| 关闭最后一个窗口只隐藏；程序坞菜单；退出询问前先显示窗口；从程序坞回来时恢复所有被隐藏的窗口 | `063c6d6a` `d422ecd3` | M3 |
-| 应用内更新：一份清单两个平台；`MacDesktopUpdater`；`mac-apply-update.sh`（换入、健康检查、数据保全、失败换回、被中断时换回）；Mac 包带上更新脚本；界面的「应用更新」面板对 Mac 开放 | `1105486a` `6a907938` `d422ecd3` `703b3f6e` | M4 |
-| 打包与发布脚本的 Mac 路径逐项核对（没有需要改的，记录在计划 M5） | `227a2a7a` | M5 |
-| 生命周期测试的公共部分改用现在的桥（原来调用已不存在的 `window.oc.invoke`，**Windows 和 Mac 的 `test:lifecycle` 都会在第一步失败**）；真机测试用到的桥函数由单测保证存在；Mac 布局的浏览器测试；Mac 上运行的 Electron 流程；更新演练脚本 | `53d770c3` `4860501d` `3b1d3c80` `b5cafc1c` | M6 |
-| 本机 OC 的运行时：supervisor 被强杀后服务不再残留；文件夹移动改用 Mac 的系统调用；`/tmp`、`/var` 下的数据目录不再被拒绝；Mac 包去掉无用的 pip 启动脚本；Mac 构建机的并行编译数有上限 | `e11bb063` | M7 |
-| 文档：`host/README.md` 的 macOS 一节和 16 个失效链接；Mac 验收 runbook；ADR 0165；`docs/TODO.md` 条目；界面文案（卸载提示、快捷键示例）用 Mac 的说法 | `f4bdba52` `3b1d3c80` `227a2a7a` `1f86d7f4` `6a270da8` | M8 |
+| 红绿灯按页面居中；工作区为红绿灯让位、顶栏可拖动；全屏时收回左上角；外壳出现前的页面也能拖动窗口 | `765d3b70` `2d0a679f` `abd56019` `a276e246` | M1 |
+| Mac 标准菜单（关于/服务/隐藏、系统编辑角色、⌘W、窗口菜单）；没有窗口时的菜单 | `765d3b70` | M2 |
+| 关闭最后一个窗口只隐藏；程序坞菜单；退出询问前先显示窗口；从程序坞回来时恢复所有被隐藏的窗口 | `765d3b70` `2a8aaa07` | M3 |
+| 应用内更新：一份清单两个平台；`MacDesktopUpdater`；`mac-apply-update.sh`（换入、健康检查、数据保全、失败换回、被中断时换回）；Mac 包带上更新脚本；界面的「应用更新」面板对 Mac 开放 | `7f9cd1bf` `abd56019` `2a8aaa07` `f8d071a4` | M4 |
+| 打包与发布脚本的 Mac 路径逐项核对（没有需要改的，记录在计划 M5） | `8236114b` | M5 |
+| 生命周期测试的公共部分改用现在的桥（原来调用已不存在的 `window.oc.invoke`，**Windows 和 Mac 的 `test:lifecycle` 都会在第一步失败**）；真机测试用到的桥函数由单测保证存在；Mac 布局的浏览器测试；Mac 上运行的 Electron 流程；更新演练脚本 | `371979cd` `2d0a679f` `1b510f40` `2d938c8b` | M6 |
+| 本机 OC 的运行时：supervisor 被强杀后服务不再残留；文件夹移动改用 Mac 的系统调用；`/tmp`、`/var` 下的数据目录不再被拒绝；Mac 包去掉无用的 pip 启动脚本；Mac 构建机的并行编译数有上限 | `f188ee5d` | M7 |
+| 文档：`host/README.md` 的 macOS 一节和 16 个失效链接；Mac 验收 runbook；ADR 0165；`docs/TODO.md` 条目；界面文案（卸载提示、快捷键示例）用 Mac 的说法 | `a7693e75` `1b510f40` `8236114b` `21ae66d9` `60666585` | M8 |
 
 新文件（Windows 不加载或不走到）：`host/lib/mac-chrome.cjs`、`mac-lifecycle.cjs`、`mac-updater.cjs`、
 `host/scripts/mac-apply-update.sh`、`mac-update-rehearsal.sh`、`host/ui-tests/macos.spec.cjs`、
@@ -34,7 +34,7 @@ Mac 客户端在代码上追到了 Windows 当前的版本：窗口、菜单、�
 `deployment/native/platform-ledger.json`）及各自的测试。
 
 实现完成后请一位没有参与实现的审查者通读了整个分支差异，专找 Windows 回归和 Mac 的逻辑错误。
-结论：Windows 路径逐处等价，没有发现回归；Mac 侧发现 5 处问题，已全部修复并补了测试（`d422ecd3`）：
+结论：Windows 路径逐处等价，没有发现回归；Mac 侧发现 5 处问题，已全部修复并补了测试（`2a8aaa07`）：
 应用退出后更新脚本可能无声结束、未上传的 Mac 安装包被报成清单损坏、清单范围的类型检查变宽、
 从程序坞回来只恢复一个窗口、进程匹配范围过宽。
 
@@ -111,7 +111,7 @@ electron-builder 源码核对过一遍（§4 里标了哪些仍无法从文档�
 |---|---|
 | 位置 | `/home/kexing/oc-mac-preview/OC-0.4.20-mac-arm64.zip`（仓库之外，旁边有校验文件和说明）；worktree 的 `frontend/client/host/dist/` 下也有一份 |
 | 大小与校验 | 172,662,988 字节；SHA-256 `8305976267827d6a1da56a5e5d70bce6f74d3369fd3542f7937b4aa14042fc77` |
-| 来源 | 本分支提交 `972f575aa3e3`；运行时标识 `0.4.20-972f575aa3e3`；受保护构建（产品是原生库，没有 Python 源码）；带真实的 Web 界面和手册 |
+| 来源 | 本分支当时的提交 `972f575aa3e3`（之后分支又变基过，提交号已变；此后只改了文档、演练脚本和 ADR 编号，包里的代码与分支一致）；运行时标识 `0.4.20-972f575aa3e3`；受保护构建（产品是原生库，没有 Python 源码）；带真实的 Web 界面和手册 |
 | 适用 | 只适用于 Apple 芯片的 Mac，macOS 12 及以上 |
 | 状态 | 未签名、未公证，**从未在 Mac 上运行过**。只用于试用和验收，不要分发 |
 
@@ -203,10 +203,10 @@ Windows 和 Mac 的代码，以及另一个平台在那里怎么做。`platform-
 和 `deployment/tests/test_platform_ledger.py`，逐文件记录每一处判断操作系统的代码和 Mac 在那里走哪条路。
 下面的命令是台账之外的兜底。
 
-这次对齐到 `origin/master` `ea34cb28`（客户端 `0.4.20`）。下一次从这里开始比较：
+这次对齐到 `origin/master` `38b892c3`（客户端 `0.4.20`）。下一次从这里开始比较：
 
 ```sh
-BASE=ea34cb28   # 合并后换成本分支合入 master 的那个提交
+BASE=38b892c3   # 合并后换成本分支合入 master 的那个提交
 # 之后只出现在 Windows 分支里的宿主代码
 git diff $BASE..origin/master -- frontend/client/host ':!frontend/client/host/package-lock.json' \
   | grep -nE '^\+.*(win32|powershell|\.exe|nsis|APPDATA|Authenticode)'
