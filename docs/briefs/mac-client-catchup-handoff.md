@@ -76,6 +76,7 @@ Mac 客户端在代码上追到了 Windows 当前的版本：窗口、菜单、�
 | `test_build_bundle`、`test_protect` | 22 项（6 跳过，需要 uv 和平台归档） |
 | `storage.providers.local.test_local` | 6 项通过 |
 | `desktop/runtime_tests` | 62 项（2 跳过） |
+| 官网 `official/site` 单测（其中有读取客户端更新合同的） | 55 通过，1 跳过；这次没有改官网的任何文件 |
 | ADR 校验、文档生命周期自检、四层文档导航检查、`tools/check_comment_hygiene.py` | 全部通过 |
 
 没有运行的：

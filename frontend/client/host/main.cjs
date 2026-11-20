@@ -577,6 +577,9 @@ async function createProductWindow(route, restored = null) {
   contents.on("did-navigate-in-page", scheduleWindowSave);
   for (const event of ["resize", "move", "maximize", "unmaximize"]) window.on(event, scheduleWindowSave);
   window.on("focus", () => { focusedWindow = window; showCommandMenu(window); });
+  // macOS: a window coming back from the Dock gets its menus back even if the
+  // system reports no separate focus change for it.
+  if (process.platform === "darwin") window.on("show", () => { showCommandMenu(window); });
   window.on("close", (event) => {
     void windowContext.run(window, () => closeWindow(event));
   });

@@ -172,9 +172,15 @@ CI=true OC_DESKTOP_LIFECYCLE_CI=ephemeral-only npm --prefix frontend/client/host
 
 ```sh
 export OC_DESKTOP_RELEASE=1 CSC_LINK=… CSC_KEY_PASSWORD=… APPLE_ID=… APPLE_APP_SPECIFIC_PASSWORD=… APPLE_TEAM_ID=…
-npm --prefix frontend/client/host run dist
-npm --prefix frontend/client/host run verify:release-artifact
+time npm --prefix frontend/client/host run dist
 ```
+
+`OC_DESKTOP_RELEASE=1` 打开发布闸门：缺任何一个签名或公证变量、运行时不是受保护构建、发布标识不完整，
+打包都会在开始前被拒绝。记下 `time` 的结果（交接清单 R14：签名器会给运行时里的每个二进制文件单独签名）。
+
+这一节只验证“能签、签完能用”。正式的候选产物还要过 `verify:release-artifact` 和导出交接包，它们只接受
+从 `master` 构建、在一次性机器上、带发布授权变量的环境，步骤在
+[`oc-desktop-owned-native-release.md`](oc-desktop-owned-native-release.md)，不要在测试分支上跑。
 
 通过标准：
 

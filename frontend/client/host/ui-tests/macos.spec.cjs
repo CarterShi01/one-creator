@@ -27,6 +27,18 @@ async function launch(state, extra = {}) {
   return { app, page };
 }
 
+/**
+ * Start the OC on this computer and wait until it is running. While the claim
+ * is pending the interface asks the runtime every few seconds, and the host
+ * runs one operation at a time: quitting in that window gets "an operation is
+ * still in progress" instead of the question these journeys are about.
+ */
+async function startLocalOc(page) {
+  await page.locator("#create-submit").click();
+  await expect(page.locator("#phase")).toHaveText("运行中", { timeout: 30000 });
+  await expect(page.locator("#role-label")).toHaveText("在这台电脑上运行");
+}
+
 const menuLabels = (app) => app.evaluate(({ Menu }) => Menu.getApplicationMenu().items.map((item) => item.label));
 const windowState = (app) => app.evaluate(({ BrowserWindow }) => {
   const windows = BrowserWindow.getAllWindows();
@@ -122,10 +134,7 @@ test("quitting with the window hidden shows the window before it asks what to st
     OC_DESKTOP_TEST_CLOSE: "1", OC_DESKTOP_FIXTURE_OWNER_REQUIRED: "1",
   });
   try {
-    await page.locator("#create-submit").click();
-    await expect.poll(() => page.evaluate(async () => {
-      try { return (await window.oc.server.invoke("status")).mode; } catch { return "busy"; }
-    }), { timeout: 30000 }).toBe("create");
+    await startLocalOc(page);
     await app.evaluate(({ dialog }) => {
       globalThis.questions = [];
       dialog.showMessageBox = async (window, options) => {
@@ -139,7 +148,8 @@ test("quitting with the window hidden shows the window before it asks what to st
       const quit = Menu.getApplicationMenu().items[0].submenu.items.find((item) => item.label === "退出…");
       quit.click();
     });
-    await expect.poll(() => app.evaluate(() => globalThis.questions), { timeout: 30000 }).toEqual([
+    // Only the question counts; a notice without choices is not one.
+    await expect.poll(() => app.evaluate(() => globalThis.questions.filter((question) => question.buttons)), { timeout: 30000 }).toEqual([
       { visible: true, buttons: ["取消", "继续后台运行", "停止本机运行并退出"] },
     ]);
     // The answer was Cancel: OC is still running, with its window showing.
@@ -153,21 +163,25 @@ test("keeping OC in the background hides every window, and the Dock brings every
   });
   try {
     const page = await app.firstWindow();
-    await page.locator("#create-submit").click();
-    await expect.poll(() => page.evaluate(async () => {
-      try { return (await window.oc.server.invoke("status")).mode; } catch { return "busy"; }
-    }), { timeout: 30000 }).toBe("create");
+    await startLocalOc(page);
     // A second window, opened the way the interface opens one.
     await page.evaluate(() => window.oc.windows.open("/cockpit"));
     await expect.poll(async () => (await windowState(app)).count).toBe(2);
     // Quit, and answer "keep running in the background".
     await app.evaluate(({ dialog }) => {
-      dialog.showMessageBox = async (_window, options) => ({ response: options.buttons.indexOf("继续后台运行") });
+      dialog.showMessageBox = async (_window, options) => ({ response: (options.buttons ?? []).indexOf("继续后台运行") });
+      // The new window may not have published its commands yet; until it has, Quit is "not available".
+      dialog.showErrorBox = () => {};
     });
-    await app.evaluate(({ Menu }) => {
-      Menu.getApplicationMenu().items[0].submenu.items.find((item) => item.label === "退出…").click();
-    });
-    await expect.poll(() => windowState(app), { timeout: 30000 }).toEqual({ count: 2, visible: [false, false] });
+    await expect.poll(async () => {
+      const state = await windowState(app);
+      if (state.visible.some(Boolean)) {
+        await app.evaluate(({ Menu }) => {
+          Menu.getApplicationMenu().items[0].submenu.items.find((item) => item.label === "退出…")?.click();
+        });
+      }
+      return state;
+    }, { timeout: 30000, intervals: [1000] }).toEqual({ count: 2, visible: [false, false] });
     expect(await menuLabels(app)).toEqual(["OC", "编辑", "窗口"]);
     await app.evaluate(({ app: electronApp }) => { electronApp.emit("activate"); });
     await expect.poll(() => windowState(app)).toEqual({ count: 2, visible: [true, true] });
