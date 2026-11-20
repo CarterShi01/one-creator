@@ -38,7 +38,9 @@ case "$archive" in /*) ;; *) archive="$PWD/$archive" ;; esac
 [ -d "$app" ] && [ -f "$app/Contents/MacOS/OC" ] || fail "no installed application at $app"
 script="$app/Contents/Resources/updates/mac-apply-update.sh"
 [ -f "$script" ] || fail "the installed application carries no update script; it predates in-app update on macOS"
-[ -d "$state_root" ] || fail "no OC state at $state_root; open OC once first"
+# An OC that was opened but never set up has no state directory yet; the client
+# creates it before it starts an update, and so does this.
+[ -d "$state_root" ] || mkdir -p -m 700 "$state_root" || fail "cannot create the OC state directory $state_root"
 
 expected=$(basename "$archive" | sed -n 's/^OC-\([0-9][0-9]*\.[0-9][0-9]*\.[0-9][0-9]*\)-mac-[a-z0-9]*\.zip$/\1/p')
 [ -n "$expected" ] || fail "the archive must be named OC-<x.y.z>-mac-<arch>.zip"
