@@ -64,6 +64,33 @@ npm --prefix frontend/client/host run dist:check
   codesign --verify --deep --strict $DIST/mac*/OC.app; echo "verify exit $?"
   ```
 
+## 2b. 没有 Mac 构建环境时：在 Linux 上交叉构建 Apple 芯片的开发包
+
+Apple 芯片的未签名开发包可以在 Linux 上构建出来，拷到 Mac 上试用（2026-11-20 在开发机上这样做成功过，
+产物的结构逐项核对过，见交接清单 §2）。Intel 的做不了，原因见交接清单 R13。签名和 dmg 只能在 Mac 上做。
+
+```sh
+# 前提：Python 3.12 环境里装好 pyproject.toml 的依赖，uv 可用，vendor/contexture 已准备
+npm --prefix frontend/workspace ci
+npm --prefix frontend/client ci && npm --prefix frontend/client run build
+npm --prefix frontend/web ci && npm --prefix frontend/web run build
+npm ci --prefix frontend/client/host
+python3 deployment/native/build_bundle.py --output frontend/client/host/build/runtime --replace \
+  --platform macos-arm64 --release-id "0.4.20-$(git rev-parse --short=12 HEAD)" \
+  --web-dist frontend/web/dist
+( cd frontend/client/host && OC_DESKTOP_SKIP_APP_BUILD=1 node scripts/build-app.cjs \
+  && CSC_IDENTITY_AUTO_DISCOVERY=false npx electron-builder --config electron-builder.config.cjs \
+       --mac zip --arm64 --publish never )
+```
+
+产物是 `frontend/client/host/dist/OC-<版本>-mac-arm64.zip`。`--release-id` 里的版本号要和
+`frontend/client/host/package.json` 一致。拷到 Mac 上后：
+
+- 用 `scp` 或 U 盘拷贝一般不会带上隔离标记；用 AirDrop 接收或从浏览器下载会带上，首次打开要在
+  「系统设置 › 隐私与安全性」里放行。两种情况都记一下实际看到的提示（`xattr -p com.apple.quarantine <zip>` 可以查）。
+- 解开后把 `OC.app` 拖进「应用程序」再打开。
+- 这样得到的包可以直接做第 3、4、5 节；第 1 节（在 Mac 上跑单测）和第 6 节（需要 dmg）仍然需要 Mac 上的源码环境。
+
 ## 3. 窗口、菜单、关闭
 
 ### 3.1 自动部分（约 3 分钟）
