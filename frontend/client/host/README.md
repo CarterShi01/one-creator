@@ -268,6 +268,20 @@ both from `build/runtime` and from the packaged application, and reads the
 packaged icon through Electron. Optional inputs: `OC_RUNTIME_PLATFORM`,
 `OC_RELEASE_ID`, `OC_WEB_DIST`.
 
+### macOS packages from a Linux machine
+
+An unsigned Apple-chip package can be cross-built on Linux: the runtime builder
+takes `--platform macos-arm64` (the protected library is cross-compiled, the
+dependencies are fetched as macOS wheels) and electron-builder can write the
+macOS `zip` target there. Signing, notarization and the `dmg` need a Mac. The
+exact commands are in section 2b of
+[`docs/runbooks/oc-desktop-mac-acceptance.md`](../../../docs/runbooks/oc-desktop-mac-acceptance.md).
+
+An Intel Mac runtime cannot be built at present, on any machine: the locked
+`cryptography` release has no x86_64 macOS wheel and dependencies are
+binary-only. See R13 in
+[`docs/briefs/mac-client-catchup-handoff.md`](../../../docs/briefs/mac-client-catchup-handoff.md).
+
 ### Resource-only Mac developer archives
 
 This path predates the bundled native runtime: its pinned baseline is the
