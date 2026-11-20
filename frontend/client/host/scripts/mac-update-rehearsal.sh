@@ -66,6 +66,11 @@ if [ -n "$team_id" ]; then set -- "$@" --team-id "$team_id"; else set -- "$@" --
 [ "$state_root" = "$HOME/.oc/product" ] || set -- "$@" --custom-state-root
 [ "$inject" = "0" ] || set -- "$@" --inject-post-install-health-failure
 
+# Printed so that one argument can be changed by hand for the refusal cases of the runbook.
+printf 'Command: /bin/sh "%s"' "$transaction/apply-update.sh"
+for argument in "$@"; do printf ' "%s"' "$argument"; done
+printf '\n'
+
 /bin/sh "$transaction/apply-update.sh" "$@"
 status=$?
 echo "Exit status: $status (0 accepted, 2 rolled back, 1 failed)"

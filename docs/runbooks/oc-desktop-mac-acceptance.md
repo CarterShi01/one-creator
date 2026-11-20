@@ -131,11 +131,12 @@ frontend/client/host/scripts/mac-update-rehearsal.sh dist/OC-<B>-mac-<arch>.zip
 回执和日志末尾。可选参数：`--inject-failure`（注入安装后的健康检查失败）、`--team-id <团队标识>`
 （签名包）、`--app`、`--state-root`。它不检查发布签名，只用于验收，不要用它分发任何东西。
 
-下表里“改参数”的场景（U4–U6）需要直接调用更新脚本：照演练脚本末尾拼出的参数改其中一项即可。
+下表里“改参数”的场景（U4–U6）需要直接调用更新脚本：演练脚本会先打印它执行的完整命令（`Command: …`），
+复制后改其中一项再运行即可。
 
 | # | 场景 | 通过标准 |
 |---|---|---|
-| U1 | 未配置的客户端，A → B | 退出码 0；回执 `accepted`；`OC.app` 是 B 并自动打开；事务目录 下没有 `rollback`、`candidate` |
+| U1 | 未配置的客户端，A → B | 退出码 0；回执 `accepted`；`OC.app` 是 B 并自动打开；事务目录下没有 `rollback`、`candidate` |
 | U2 | 本机运行过 OC 并有数据，A → B | 同上；回执 `health.mode` 是 `create`，`preserved.ok` 是 `true`；打开后项目、登录都在，本机 OC 在运行 |
 | U3 | 演练脚本加 `--inject-failure` | 退出码 2；回执 `rolled-back`；`OC.app` 仍是 A 并自动打开；数据都在 |
 | U4 | `--sha256` 改错一位 | 退出码 1；回执 `failed`；`OC.app` 没动；A 被重新打开 |
