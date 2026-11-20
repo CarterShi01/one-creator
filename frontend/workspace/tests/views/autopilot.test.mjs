@@ -71,7 +71,7 @@ test("only online machines that serve the Project are offered", () => {
 });
 
 test("an Autopilot Agent reads as on call", () => {
-  assert.equal(reachabilityLabel("on_call"), "自动领取 · OC 自动驾驶");
+  assert.equal(reachabilityLabel("on_call"), "自动领取 · 托管中");
 });
 
 test("the Autopilot install command is built from this OC's own setup contract", async () => {

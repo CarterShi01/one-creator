@@ -34,6 +34,17 @@ contextBridge.exposeInMainWorld("oc", Object.freeze({
     installUpdate: (operationId = null, epoch = connectionEpoch) => invokeNative("oc:desktop", { action: "install-update" }, operationId, epoch),
     observe: (callback) => listen("oc:desktop-state", callback),
   }),
+  hosting: Object.freeze({
+    state: (operationId = null, epoch = connectionEpoch) => invokeNative("oc:hosting", { action: "state" }, operationId, epoch),
+    enable: (operationId = null, epoch = connectionEpoch) => invokeNative("oc:hosting", { action: "enable" }, operationId, epoch),
+    disable: (operationId = null, epoch = connectionEpoch) => invokeNative("oc:hosting", { action: "disable" }, operationId, epoch),
+    remove: (operationId = null, epoch = connectionEpoch) => invokeNative("oc:hosting", { action: "remove" }, operationId, epoch),
+    addProject: (project, operationId = null, epoch = connectionEpoch) => invokeNative("oc:hosting", { action: "add-project", input: project }, operationId, epoch),
+    removeProject: (project, operationId = null, epoch = connectionEpoch) => invokeNative("oc:hosting", { action: "remove-project", input: project }, operationId, epoch),
+    configure: (settings, operationId = null, epoch = connectionEpoch) => invokeNative("oc:hosting", { action: "configure", input: settings }, operationId, epoch),
+    detectAgents: (operationId = null, epoch = connectionEpoch) => invokeNative("oc:hosting", { action: "detect-agents" }, operationId, epoch),
+    observe: (callback) => listen("oc:hosting-state", callback),
+  }),
   commands: Object.freeze({
     publish: (commands) => invokeNative("oc:commands", { action: "publish", commands }),
     observe: (callback) => listen("oc:command", callback),

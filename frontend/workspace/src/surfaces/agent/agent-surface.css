@@ -224,3 +224,20 @@
 .oc-autopilot-command code { padding: var(--oc-space-2) var(--oc-space-3); border: 1px solid var(--oc-color-line); border-radius: var(--oc-radius-medium); background: var(--oc-color-canvas); font-size: .75rem; line-height: 1.6; }
 .oc-dispatch-group > header > button { margin-left: auto; }
 .oc-dispatch-group > small { color: var(--oc-color-steel); font-size: .75rem; }
+
+/* 本机托管: one computer's hosting, quiet until it is on. */
+.oc-hosting { padding: 1rem; border: 1px solid var(--oc-color-line); background: var(--oc-color-instrument); }
+.oc-hosting[data-phase="on"] { border-color: color-mix(in srgb, var(--oc-color-trace) 45%, var(--oc-color-line)); }
+.oc-hosting > header #hosting-phase { margin-left: .5rem; }
+.oc-hosting > header #hosting-phase[data-phase="error"] { color: var(--oc-color-critical); }
+.oc-hosting__actions { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; }
+.oc-hosting__actions label { display: inline-flex; align-items: center; gap: .4rem; color: var(--oc-color-steel); }
+.oc-hosting__block { display: grid; gap: .5rem; padding-top: .7rem; border-top: 1px solid var(--oc-color-line); }
+.oc-hosting__block h3 { margin: 0; font-size: .9375rem; }
+.oc-hosting__block p { margin: 0; color: var(--oc-color-steel); }
+.oc-hosting__projects, .oc-hosting__agents, .oc-hosting__tasks { display: grid; gap: .35rem; margin: 0; padding: 0; list-style: none; }
+.oc-hosting__projects li { display: grid; grid-template-columns: minmax(6rem, auto) minmax(0, 1fr) auto; align-items: center; gap: .6rem; }
+.oc-hosting__projects code { overflow-wrap: anywhere; color: var(--oc-color-steel); font-size: .8125rem; }
+.oc-hosting__agents li { display: flex; justify-content: space-between; gap: .6rem; }
+.oc-hosting__agents li[data-state="ready"] span { color: var(--oc-color-success); }
+.oc-hosting__hint { color: var(--oc-color-steel); }

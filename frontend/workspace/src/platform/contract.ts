@@ -3,6 +3,7 @@ import type { QueryPersistenceBridge } from "./query-persistence";
 import type { ResourceChangeBridge } from "./resource-changes";
 import type { CommandMenuBridge } from "./commands";
 import type { DesktopBridge } from "./desktop";
+import type { HostingBridge } from "./hosting";
 
 export type PlatformKind = "desktop" | "browser" | "mobile-web";
 
@@ -35,6 +36,8 @@ export interface PlatformCapabilities {
 
 export interface PlatformBridge {
   readonly desktop: DesktopBridge | null;
+  /** Hosting Agents on this computer; only the desktop client has it. */
+  readonly hosting: HostingBridge | null;
   readonly commands: CommandMenuBridge | null;
   readonly resourceChanges: ResourceChangeBridge | null;
   readonly queryPersistence: QueryPersistenceBridge | null;

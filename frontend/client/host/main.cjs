@@ -19,6 +19,7 @@ const { openPathRequest } = require("./lib/open-path.cjs");
 const { createCredentialStore } = require("./lib/credential-store.cjs");
 const { createDeviceAuth, deviceLabel } = require("./lib/device-auth.cjs");
 const { createDesktopUpdater } = require("./lib/mac-updater.cjs");
+const { createHosting, hostingCommand } = require("./lib/hosting.cjs");
 const { createDiagnostics, diagnosticOperationId } = require("./lib/diagnostics.cjs");
 const { createDiagnosticRequest, createDiagnosticFetch } = require("./lib/diagnostic-request.cjs");
 const { createQueryPersistence } = require("./lib/query-persistence.cjs");
@@ -256,6 +257,8 @@ function rememberState(state) {
     for (const window of windows.values()) window.webContents.send("oc:navigate", "/connect");
   }
   if (previous !== currentOrigin) log("host", { event: "connection", state: currentOrigin ? "connected" : "disconnected", server: currentOrigin });
+  // Hosting serves the connected OC only; it stops with it and returns with it.
+  if (previous !== currentOrigin) void hosting.connectionChanged().then(() => hosting.resume()).catch(() => {});
 }
 
 async function invoke(action, input = {}, operationId = operationContext.getStore() ?? null) {
@@ -324,6 +327,7 @@ const deviceAuth = createDeviceAuth({
           && queryPersistence.state.identity.account !== state.account)) queryPersistence?.clear();
     notify("oc:auth-state", state);
     void resourceStream?.sync();
+    if (state.phase !== "waiting") void hosting.connectionChanged().then(() => hosting.resume()).catch(() => {});
   },
 });
 
@@ -350,6 +354,36 @@ const apiProxy = createApiProxy({
 });
 
 const diagnosticApiRequest = createDiagnosticRequest({ request: apiProxy, log });
+
+/** One request to the connected OC as this device, made by the native host itself. */
+async function ownRequest(pathname, method, body) {
+  const response = await apiProxy(apiRequest({
+    path: pathname, method,
+    headers: { "content-type": "application/json", "x-request-id": require("node:crypto").randomUUID() },
+    ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+  }));
+  if (response.status < 200 || response.status >= 300) throw new Error(`OC answered ${response.status}`);
+  return response.body ? JSON.parse(response.body) : {};
+}
+
+// Hosting Agents on this computer. The one-time code that registers this
+// computer, and the hosting credential it buys, never leave this process and
+// the bundled component.
+const hosting = createHosting({
+  command: hostingCommand({ packaged: app.isPackaged, resourcesPath: process.resourcesPath }),
+  stateRoot: testMode ? path.join(app.getPath("userData"), "connection") : data.root,
+  getConnection: () => (currentOrigin
+    ? { origin: currentOrigin, signedIn: Boolean(credentials.get(currentOrigin)?.token) } : null),
+  requestToken: async () => (await ownRequest("/v1/account/autopilot/registrations", "POST", {})).token,
+  removeMachine: async (machine) => {
+    const answer = await ownRequest("/v1/work/machines/remove", "POST", { machine });
+    for (const label of Array.isArray(answer.credential_labels) ? answer.credential_labels.slice(0, 16) : []) {
+      if (typeof label === "string") await ownRequest(`/v1/account/hands/hand/${encodeURIComponent(label)}`, "DELETE").catch(() => {});
+    }
+  },
+  onChange: (state) => notify("oc:hosting-state", state),
+  log: (entry) => log("host", entry),
+});
 
 function compatibility(force = false) {
   const origin = currentOrigin;
@@ -611,6 +645,17 @@ async function closeWindow(event, all = false) {
   event.preventDefault();
   if (intent === "hide") { hideToDock(window); return; }
   if (busy) { await ask({ message: "OC 操作仍在进行，请完成后再退出。" }); return; }
+  if (hosting.state().running) {
+    // Closing the window is not a wish to stop hosting: OC stays in the tray.
+    if (!all) { try { background(); } catch (error) { dialog.showErrorBox("无法转入后台", error.message); } return; }
+    const { response } = await ask({
+      type: "question", buttons: ["取消", "停止托管并退出"], defaultId: 0, cancelId: 0,
+      message: "退出 OC 会停止这台电脑的托管",
+      detail: "正在做的任务会交回 OC，之后可以由别的电脑或你自己继续。下次打开 OC 时托管会自动恢复。",
+    });
+    if (response !== 1) return;
+    await hosting.shutdown();
+  }
   if (!lastState.mode || lastState.viewerOnly) {
     if (!all && lastState.mode && desktopSettings?.state.notifications) {
       const { response } = await ask({
@@ -810,7 +855,7 @@ else {
       },
     });
     void resourceStream.sync();
-    app.on("will-quit", () => { clearInterval(statusTimer); resourceStream.close(); globalKey.close(); messageNotifications.close(); updaterService?.close(); });
+    app.on("will-quit", () => { void hosting.shutdown(); clearInterval(statusTimer); resourceStream.close(); globalKey.close(); messageNotifications.close(); updaterService?.close(); });
     windowState = await createWindowState({ file: path.join(app.getPath("userData"), "workspace-windows.json"), log });
     serveApp(appRoot());
     if (process.platform === "darwin") {
@@ -970,6 +1015,34 @@ else {
       try { return await deviceAuth.begin(currentOrigin); }
       catch (error) { return { ...deviceAuth.state(currentOrigin), error: error.message }; }
     });
+    handle("oc:hosting", async (event, value) => {
+      const window = authorize(event);
+      if (!value || typeof value !== "object" || Array.isArray(value) || typeof value.action !== "string"
+          || Object.keys(value).some((key) => !["action", "input"].includes(key))) throw new TypeError("托管操作无效。");
+      const input = value.input;
+      // A failure is the answer: its closed code travels in the state, never an exception text.
+      const attempt = async (task) => {
+        try { return await task(); }
+        catch (error) { return { ...hosting.state(), error: typeof error?.code === "string" ? error.code : "component_failed" }; }
+      };
+      if (value.action === "state") return attempt(() => hosting.refresh());
+      if (value.action === "enable") return attempt(() => hosting.enable());
+      if (value.action === "disable") return attempt(() => hosting.disable());
+      if (value.action === "remove") return attempt(() => hosting.remove());
+      if (value.action === "detect-agents") return attempt(() => hosting.detectAgents());
+      if (value.action === "configure") return attempt(() => hosting.configure(input));
+      if (value.action === "remove-project") return attempt(() => hosting.removeProject(input));
+      if (value.action === "add-project") {
+        if (typeof input !== "string" || !/^[A-Za-z0-9][A-Za-z0-9._-]{0,79}$/.test(input)) throw new TypeError("托管操作无效。");
+        // The folder is chosen in the system's own picker; the page never names a path.
+        const chosen = await dialog.showOpenDialog(window, {
+          title: `选择项目 ${input} 在这台电脑上的文件夹`, properties: ["openDirectory"],
+        });
+        if (chosen.canceled || !chosen.filePaths[0]) return hosting.state();
+        return attempt(() => hosting.addProject(input, chosen.filePaths[0]));
+      }
+      throw new TypeError("托管操作无效。");
+    });
     handle("oc:account", async (event, value) => {
       authorize(event);
       if (value !== undefined && value !== null && value !== "connect") throw new Error("不支持的账户入口。");
@@ -1027,6 +1100,8 @@ else {
         log("host", { event: "connection", state: "error", server: currentOrigin });
       });
     }
+    // Hosting the person left on comes back with the application.
+    void hosting.resume().catch(() => {});
     if (desktopUpdater.status().phase !== "unsupported") {
       void desktopUpdater.check().catch(() => { /* The update panel reports a bounded error. */ });
     }

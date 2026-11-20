@@ -21,6 +21,7 @@ export function createDesktopPlatformBridge(target: Window = window, host: Nativ
       updates: !!host?.desktop, globalShortcut: !!host?.desktop, fileDrop: host !== null,
       commands: !!host?.commands, windows: !!host?.windows, resourceChanges: host ? !!host.resourceChanges : browser.capabilities.resourceChanges, queryPersistence: host ? !!host.queryPersistence : browser.capabilities.queryPersistence, diagnostics: !!host?.diagnostics, connectionSettings: host !== null, openPath: typeof host?.openPath === "function" },
     desktop: host?.desktop ?? null,
+    hosting: host?.hosting ?? null,
     observeFileDrop: (listener) => {
       if (!host) return () => {};
       const drag = (event: DragEvent) => { if (event.dataTransfer?.types.includes("Files")) event.preventDefault(); };

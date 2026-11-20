@@ -297,6 +297,29 @@ def build_driver(config: Config, paths: Paths, *, engine=None) -> Driver:
                   worktree_root=paths.state_dir / "worktrees")
 
 
+def _stop_when_input_closes(stop: threading.Event, stream=None) -> threading.Thread:
+    """Stop when the process that started this one goes away or says so.
+
+    The OC application owns hosting as a child process. A closed input is the
+    one signal that works the same on every system and also arrives when the
+    application dies, so leases are handed back instead of left to expire.
+    """
+
+    source = stream or sys.stdin
+
+    def watch() -> None:
+        try:
+            while source.read(1):
+                pass
+        except (OSError, ValueError):
+            pass
+        stop.set()
+
+    thread = threading.Thread(target=watch, name="oc-hosting-owner", daemon=True)
+    thread.start()
+    return thread
+
+
 def cmd_run(args, paths: Paths) -> int:
     config = Config.load(paths)
     _require_connected(config)
@@ -305,11 +328,19 @@ def cmd_run(args, paths: Paths) -> int:
     stop = threading.Event()
     for sign in (signal.SIGTERM, signal.SIGINT):
         signal.signal(sign, lambda *_: stop.set())
+    if getattr(args, "owned", False):
+        _stop_when_input_closes(stop)
     problems = driver.register()
     if problems and len(problems) == len(driver.active):
         logging.getLogger("oc_autopilot").error("无法向 OC 登记：%s", "；".join(problems))
     driver.run(stop)
     return 0
+
+
+def cmd_hosting(args, paths: Paths) -> int:
+    from . import hosting
+
+    return hosting.main(paths)
 
 
 def cmd_service(args, paths: Paths) -> int:
@@ -451,7 +482,12 @@ def parser() -> argparse.ArgumentParser:
 
     run = commands.add_parser("run", help="在前台运行（服务就是用它启动的）")
     run.add_argument("--verbose", action="store_true")
+    run.add_argument("--owned", action="store_true",
+                     help="由 OC 应用启动：标准输入关闭时交回任务并退出")
     run.set_defaults(handler=cmd_run)
+
+    hosting = commands.add_parser("hosting", help="供 OC 应用调用：从标准输入读一条 JSON 请求，输出一条 JSON")
+    hosting.set_defaults(handler=cmd_hosting)
 
     svc = commands.add_parser("service", help="后台服务")
     svc.add_argument("action", choices=("install", "uninstall", "status"))

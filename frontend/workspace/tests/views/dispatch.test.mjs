@@ -71,7 +71,7 @@ test("Task refs, links and reachability labels", () => {
   assert.equal(taskProjectLabel(null), "无项目");
   assert.equal(taskProjectLabel("one-creator"), "one-creator");
   // Two cases only: an online OC Autopilot takes work by itself; any other Agent is told by its person.
-  assert.equal(reachabilityLabel("on_call"), "自动领取 · OC 自动驾驶");
+  assert.equal(reachabilityLabel("on_call"), "自动领取 · 托管中");
   assert.equal(reachabilityLabel("needs_reminder"), "由你提醒");
 });
 

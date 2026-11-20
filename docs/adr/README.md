@@ -147,3 +147,4 @@
 | [0163](0163-connecting-an-agent-is-one-mcp-connection.md) | 接入 Agent 就是一次 MCP 连接：直连为唯一主路径，用户同意的那一刻即进入名册 | ✅ accepted | 2026-11-20 | founder, architect |  |
 | [0164](0164-an-agent-takes-work-when-its-person-says-so.md) | 普通 Agent 只在人让它去时领取任务；OC 不提供任何让 Agent 自我唤醒的途径 | ✅ accepted | 2026-11-20 | founder, architect |  |
 | [0165](0165-macos-client-follows-its-platform-and-updates-by-replacing-the-application.md) | Mac 客户端按 Mac 的习惯做：关窗口不退出，应用内更新是换掉整个应用、失败就换回 | 🟡 proposed | 2026-11-20 | founder, architect |  |
+| [0166](0166-hosting-agents-is-part-of-the-oc-application.md) | 托管 Agent 是 OC 应用的一部分：一个按钮开启，不再是需要另行安装的独立产品 | ✅ accepted | 2026-11-20 | founder, architect |  |

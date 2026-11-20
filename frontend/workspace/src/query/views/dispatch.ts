@@ -106,7 +106,7 @@ export const leaseStateLabel: Readonly<Record<Lease["state"], string>> = {
 
 /** One status chip per Agent: does it take work by itself, or when its person says so. */
 export function reachabilityLabel(state: DispatchOverview["agents"][number]["state"]): string {
-  return state === "on_call" ? "自动领取 · OC 自动驾驶" : "由你提醒";
+  return state === "on_call" ? "自动领取 · 托管中" : "由你提醒";
 }
 
 /** One Agent whose own MCP sign-in is known: the lines a person runs in its terminal. */

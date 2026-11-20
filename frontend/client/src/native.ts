@@ -98,6 +98,7 @@ export interface UpdateState {
 
 export interface NativeHost {
   readonly desktop?: import("@/platform/desktop").DesktopBridge;
+  readonly hosting?: import("@/platform/hosting").HostingBridge;
   readonly commands?: import("@/platform/commands").CommandMenuBridge;
   readonly windows?: {
     open(href: string, operationId?: string | null, connectionEpoch?: number | null): Promise<{ opened: boolean; id: string; connectionEpoch?: number }>;
@@ -165,6 +166,17 @@ function bindHost(host: NativeHost, operation: () => string | null, peer = reque
       checkUpdate: (id = operation(), epoch = peer()) => track(host.desktop!.checkUpdate(id, epoch)),
       downloadUpdate: (id = operation(), epoch = peer()) => track(host.desktop!.downloadUpdate(id, epoch)),
       installUpdate: (id = operation(), epoch = peer()) => track(host.desktop!.installUpdate(id, epoch)),
+    } } : {}),
+    ...(host.hosting ? { hosting: {
+      ...host.hosting,
+      state: (id = operation(), epoch = peer()) => track(host.hosting!.state(id, epoch)),
+      enable: (id = operation(), epoch = peer()) => track(host.hosting!.enable(id, epoch)),
+      disable: (id = operation(), epoch = peer()) => track(host.hosting!.disable(id, epoch)),
+      remove: (id = operation(), epoch = peer()) => track(host.hosting!.remove(id, epoch)),
+      addProject: (project: string, id = operation(), epoch = peer()) => track(host.hosting!.addProject(project, id, epoch)),
+      removeProject: (project: string, id = operation(), epoch = peer()) => track(host.hosting!.removeProject(project, id, epoch)),
+      configure: (settings: Parameters<import("@/platform/hosting").HostingBridge["configure"]>[0], id = operation(), epoch = peer()) => track(host.hosting!.configure(settings, id, epoch)),
+      detectAgents: (id = operation(), epoch = peer()) => track(host.hosting!.detectAgents(id, epoch)),
     } } : {}),
     ...(host.windows ? { windows: {
       open: (href: string, id = operation(), epoch = peer()) => track(host.windows!.open(href, id, epoch)),

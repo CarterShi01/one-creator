@@ -34,7 +34,7 @@ Service Host 组装 MCP、HTTP、认证、来源检查和限流；`/health/live`
 | `oc_app/hosts/workers/idea_top3.py` | 从配置源读取日报，以稳定日期/版本提交内部消息命令 | 单次命令，需外部调度 |
 | `oc_app/hosts/workers/team_usage.py` | 运行 Team 用量收集 sweep | 单次 worker 入口 |
 | `oc_app/hosts/workers/team_otel.py` | Team 遥测接入 | 独立入口，不能从存在源码推断已启用 |
-| `autopilot/oc_autopilot/driver.py` | 本机看护租约和 Agent 会话，执行本机定时任务 | 独立 Agent 机器，由本机服务配置启停 |
+| `autopilot/oc_autopilot/driver.py` | 本机看护租约和 Agent 会话，执行本机定时任务 | 托管组件：有桌面的电脑由 OC 应用启停（`frontend/client/host/lib/hosting.cjs`），无桌面的服务器由本机服务启停 |
 
 原生 `build_services()` 没有自动附加上述全部独立 worker，也不打包所有 core compose 组件。
 Information 投递是带 outbox/确认的可重试外部效果，不是与供应商网络请求原子提交。

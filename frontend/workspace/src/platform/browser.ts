@@ -68,6 +68,7 @@ export function createBrowserPlatformBridge(target: Window = window): PlatformBr
     safeArea: { top: 0, right: 0, bottom: 0, left: 0 },
     diagnostics: null,
     desktop: null,
+    hosting: null,
     commands: null,
     queryPersistence,
     resourceChanges,

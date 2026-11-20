@@ -238,7 +238,10 @@ test("自动化 › 执行 shows held Tasks, waiting Projects, machines and a gl
   await page.goto("/cockpit?v=automation&automation_view=running");
   await expect(page.getByRole("heading", { level: 1, name: "执行" })).toBeVisible();
   await expect(page.getByRole("heading", { level: 2, name: "等你回答" })).toBeVisible();
-  await expect(page.getByRole("heading", { level: 2, name: "机器" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 2, name: "托管中的电脑" })).toBeVisible();
+  // A browser cannot host; it says how a computer is added and offers no separate product to install.
+  await expect(page.locator(".oc-hosting")).toHaveCount(0);
+  await expect(page.getByText("在跑 Agent 的电脑上安装 OC 应用", { exact: false })).toBeVisible();
   const held = page.locator(".oc-dispatch-lease").filter({ hasText: "algorithm_practice · Task #305" });
   await expect(held.getByRole("link", { name: "algorithm_practice · Task #305" })).toHaveAttribute("href", "/cockpit?v=work&work_view=dag&task=305");
   await expect(held).toContainText("Claude Code · Singapore 2");
@@ -812,7 +815,7 @@ test("M9 Agent connections show how each Agent takes work and offer no way to wa
   const cards = page.getByRole("region", { name: "已接入的 Agent" });
   // Only an online OC Autopilot takes work by itself; every other Agent is told by its person.
   const claude = cards.locator(".oc-agent-card").filter({ hasText: "Claude Code · Singapore 2" });
-  await expect(claude.locator(".oc-agent-chip")).toHaveText("自动领取 · OC 自动驾驶");
+  await expect(claude.locator(".oc-agent-chip")).toHaveText("自动领取 · 托管中");
   await expect(claude).toContainText("algorithm_practice");
   const codex = cards.locator(".oc-agent-card").filter({ hasText: "Codex" });
   await expect(codex.locator(".oc-agent-chip")).toHaveText("由你提醒");

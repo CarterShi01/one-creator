@@ -85,11 +85,11 @@ function AgentDetail({ agent }: { readonly agent: DispatchAgent }) {
     <code>{agent.agent_key}</code>
     <dl>
       <div><dt>Agent 种类</dt><dd>{agent.agent}</dd></div>
-      <div><dt>怎样领取任务</dt><dd>{automatic ? "OC 自动驾驶" : "由你提醒"}</dd></div>
+      <div><dt>怎样领取任务</dt><dd>{automatic ? "这台电脑的托管" : "由你提醒"}</dd></div>
       <div><dt>最近一次调用</dt><dd>{instantLabel(agent.last_seen_at)}</dd></div>
     </dl>
     <p>{automatic
-      ? (agent.state === "on_call" ? "这台机器上的 OC 自动驾驶在线，有任务时会自己领取并推进。" : "这台机器上的 OC 自动驾驶当前不在线；它恢复之前，任务需要你来推进。")
+      ? (agent.state === "on_call" ? "它所在的电脑正在托管，有任务时会自己领取并推进。" : "它所在的电脑当前没有在托管；恢复之前，任务需要你来推进。")
       : "有任务要它做时，在这个 Agent 里说“去 OC 领任务”。OC 不会叫醒它，它也不需要为 OC 设置定时任务。"}</p>
   </aside>;
 }
@@ -114,7 +114,7 @@ export function AgentConnectionsSurface({ route, navigation, onNavigate }: {
   for (const agent of agents) counts[agent.state] += 1;
   const awaitingRegistration = agents.filter(unregistered).length;
   return <F5DenseOperations label="Agent Connections" state="normal" route={{ canonicalHref: "/cockpit?v=agent", detailParam: "agent", detailPresentation: "drawer", selectionActive: Boolean(selected || showSetup), restorationKey: "agent-connections-title" }}
-    identity={<IdentityBand eyebrow="Agent" title="Agent 与连接" meta={<span>{agents.length} 个 Agent · {counts.on_call} 个由 OC 自动驾驶领取 · {counts.needs_reminder} 个由你提醒{awaitingRegistration ? ` · 其中 ${awaitingRegistration} 个尚未登记` : ""}</span>} actions={<><ModuleActions module="agent" /><button type="button" onClick={() => { setShowSetup(true); select(null); }}>＋ 接入 Agent</button></>} />}
+    identity={<IdentityBand eyebrow="Agent" title="Agent 与连接" meta={<span>{agents.length} 个 Agent · {counts.on_call} 个由托管自动领取 · {counts.needs_reminder} 个由你提醒{awaitingRegistration ? ` · 其中 ${awaitingRegistration} 个尚未登记` : ""}</span>} actions={<><ModuleActions module="agent" /><button type="button" onClick={() => { setShowSetup(true); select(null); }}>＋ 接入 Agent</button></>} />}
     tertiaryNavigation={navigation}
     toolbar={<div className="oc-agent-tools"><p>这里是接到这个 OC 的 Agent。有任务要某个 Agent 做时，在那个 Agent 里说“去 OC 领任务”。</p><button type="button" disabled={dispatch.isFetching} onClick={() => void dispatch.refetch()}>{dispatch.isFetching ? "正在检查…" : "重新检查"}</button></div>}
     primary={<main className="oc-agent-directory" id="agent-connections-title" tabIndex={-1}>

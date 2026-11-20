@@ -115,9 +115,9 @@ function AutopilotChoice({ project, machine, agent, onMachine, onAgent }: {
   const agents = [...new Set((chosen ? [chosen] : machines).flatMap((row) => row.agents))].sort();
   if (dispatch.isPending) return <section className="oc-m5-create-readiness"><span>自动驾驶</span><p>正在查看你的机器…</p></section>;
   if (!machines.length) {
-    return <section className="oc-m5-create-readiness"><span>自动驾驶 · 还没有在线的机器</span>
-      <p>自动驾驶需要在跑 Agent 的机器上装一次 OC 自动驾驶。<a href="/cockpit?v=automation&automation_view=running">去添加机器 →</a></p>
-      <small>也可以先创建，任务会等机器上线后被领走。</small></section>;
+    return <section className="oc-m5-create-readiness"><span>自动驾驶 · 还没有正在托管的电脑</span>
+      <p>自动驾驶任务由开启了托管的电脑领取。在跑 Agent 的电脑上打开 OC 应用，<a href="/cockpit?v=automation&automation_view=running">到「自动化 → 执行」开启托管 →</a></p>
+      <small>也可以先创建，任务会等有电脑开始托管后被领走。</small></section>;
   }
   return <section className="oc-m5-create-readiness" data-ready="true"><span>自动驾驶</span>
     <label>在哪台机器上<select value={machine} onChange={(event) => { onMachine(event.target.value); onAgent(""); }}>

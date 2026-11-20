@@ -20,7 +20,14 @@ const EVENTS = new Set([
   "window-state-error",
   "command-failed",
   "native-notification", "native-shortcut", "native-update", "native-settings",
-  "device-auth", "app-link",
+  "device-auth", "app-link", "hosting",
+]);
+// Hosting Agents on this computer: where it is and why it stopped. No path,
+// project name, address or credential is ever part of these records.
+const HOSTING_STAGES = new Set(["register", "start", "exit", "stop", "restart", "remove"]);
+const HOSTING_CODES = new Set([
+  "not_bundled", "not_connected", "registration_refused", "registration_failed", "component_failed",
+  "start_failed", "keeps_stopping", "invalid_project", "invalid_request", "busy",
 ]);
 // Where a device sign-in is, and why it ended. Codes are this client's own
 // closed vocabulary; no server text, address, code, state or account is kept.
@@ -84,6 +91,11 @@ function safeContent(type, value) {
     if (AUTH_CODES.has(value.code)) out.code = value.code;
   }
   if (value.event === "app-link" && LINK_ACTIONS.has(value.action)) out.action = value.action;
+  if (value.event === "hosting") {
+    if (HOSTING_STAGES.has(value.stage)) out.stage = value.stage;
+    if (["ok", "failed", "begin"].includes(value.result)) out.result = value.result;
+    if (HOSTING_CODES.has(value.code)) out.code = value.code;
+  }
   for (const key of ["requestId"]) if (ID.test(value[key])) out[key] = value[key];
   for (const key of ["status", "durationMs", "ordinal", "sequence"]) {
     if (Number.isSafeInteger(value[key]) && value[key] >= 0) out[key] = value[key];
