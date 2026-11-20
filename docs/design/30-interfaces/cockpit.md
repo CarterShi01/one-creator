@@ -4,7 +4,7 @@ title: "Cockpit 人类界面"
 status: current
 summary: "Client 与 Web 复用 Workspace 路由、查询和业务工作面；人类操作经 /v1 到 owner，界面声明、交付产物和实例可用性分别验证。"
 canon_ref: interfaces
-last_reconciled: "2026-11-12"
+last_reconciled: "2026-11-20"
 owns: [cockpit]
 ---
 
@@ -34,6 +34,10 @@ owns: [cockpit]
 客户端 `main.tsx` 注入原生传输，不让页面持有设备秘密；本地协议将页面限制在包内文件，
 路径逃逸与未知静态文件拒绝。工作区不通过通用 Tool RPC 执行业务。
 连接页要求可达、登录完成及 API 合同兼容；本机启动是否成功还取决于宿主实际运行时。
+连接页首屏只有“本地启动 / 连接我的 OC”，不存在独立的账号登录步骤；“登录完成”仅指实例已用一次性
+code 换出设备凭据且宿主已封存。
+认领页由宿主按该 OC 自己报告的地址打开，连接页自动复查直到 OC 报告已认领，随后自动发起本机设备授权。
+连接页的可复制诊断分别给出 `accountPhase`、`instancePhase`、`devicePhase`、`agentPhase`，不含一次性认领码。
 普通 MCP Agent 接入、客户端设备登录和独立自动驾驶注册是三条不同链。
 
 代码锚点：
@@ -256,7 +260,8 @@ Electron 主进程 EventSource、IPC 与界面：同样断言两秒可见和十�
 - `frontend/workspace/tests/app/navigation.test.mjs`：导航、路由、组件/平台裁剪、逐面帮助和关键视角映射。
 - `frontend/web/scripts/build-handbook.test.mjs`：固定源集合、渲染安全、生成物、真实帮助标题、断链/断锚点拒绝。
 - `frontend/web/ui-contract/handbook-admission.spec.ts`：浏览器帮助入口、认证返回与邮箱授权表单合同。
-- `frontend/client/ui-contract/first-run.spec.ts`：客户端首次登录/连接/首个 Agent 引导和可跳过条件。
+- `frontend/client/ui-contract/first-run.spec.ts`：客户端首次启动或连接、浏览器确认的自动衔接、拒绝/失败/取消、
+  连接链接、首个 Agent 引导和可跳过条件；并断言不存在可由点击或本地标记宣告完成的步骤。
 
 这些测试的存在定义可复验合同，不是一次真实下载、安装、线上身份或远程执行的验收证明。
 具体用户步骤与完成标准见[Handbook](../../handbook/README.md)。

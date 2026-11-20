@@ -1,6 +1,8 @@
 # OC 商业化身份、中心认领与全链路 Onboarding 终局设计
 
-Status: proposed for review and implementation
+Status: reviewed and implemented in source (2026-11-20); real-machine acceptance and deployment pending — see §21 and
+[the handoff](oc-commercial-identity-onboarding-handoff.md). Decision record:
+[ADR 0162](../adr/0162-one-account-four-authorizations-and-no-declared-sign-in.md).
 
 Date: 2026-11-20
 
@@ -755,3 +757,60 @@ Codex 在收到 Claude handoff 后按以下顺序接棒：
 - claim、device、Agent、activation、机器码和内测码边界清楚且有测试保护。
 - 错误可以定位到安全阶段，不再只有无法排查的 `sign_in_failed`。
 - Linux 私有云 + Windows Client + Agent 的真实公网端到端证据、发布回执和回滚点齐全。
+
+## 21. Review 结论与实施记录（2026-11-20）
+
+本节是 §18 要求的 review 输出，以及实现时相对正文的调整。正文 §0–§20 保持原样，作为被评审的方案。
+
+### 21.1 与现行设计/ADR 的冲突
+
+没有 authority 层面的冲突：Official Home 不调用实例、不做数据面（两种部署形态的约定）、Client 界面内置而只取数据、
+内测码只保护官网（ADR 0160）、Windows 更新只来自官网（ADR 0159）均不受影响。需要改写的只有描述旧首屏的文字
+（`design/30-interfaces/cockpit.md`、`design/50-delivery/local-first-personal-product.md`），已同步。
+
+### 21.2 Review 发现并已处理的问题
+
+| # | 问题 | 处理 |
+| --- | --- | --- |
+| 1 | 正文把“登录账号”仍当成一个可见状态（§7.1），但 Client 从不持有官方会话 | Client 无账号状态；`accountPhase` 只由设备交换结果推导 |
+| 2 | 设备授权被拒绝或浏览器登录失败时，Client 只能等 10 分钟超时 | 实例把 `error=access_denied / identity_not_linked / sign_in_failed` 回送回环监听，Client 立即说明原因 |
+| 3 | 浏览器登录失败后，实例的设备批准页会重新发起登录，在实例与官方之间无限重定向 | 批准页见到 `auth_error` 即结束该流程并回送原因 |
+| 4 | 官方只为 Owner 签发 handoff；非 Owner 到达时浏览器看到的是一段 JSON | 改为可操作的说明页（当前账号、换账号、查看我的 OC）；成员登录本身仍未支持，见 21.4 |
+| 5 | “连接我的 OC”按正文需要 浏览器→Client→再点一次→浏览器 | 用户在 Client 里刚发起选择时，选中的 OC 直接连接；其余链接仍只显示目标（约束见 ADR 0162 决策 5） |
+| 6 | 自动打开认领页会弹出“是否打开外部页面” | 认领页地址来自该 OC 自己的运行时，由宿主校验形状后直接打开；界面不能指定地址 |
+| 7 | 认领轮询失败时界面会连续重试并反复报错；过期链接被替换时会再开一个标签页 | 失败后只按 3 秒间隔静默复查；链接被替换只提示，由用户点“重新打开浏览器” |
+| 8 | 输入任意可达地址都会被保存为“已连接”，再让用户去批准 | 连接后先读 `/v1/server-info`；不是 OC 或合同不兼容即撤销并说明 |
+| 9 | 设备批准页显示的是内部账号 id，没有目标与范围，也不能拒绝 | 显示连接目标、设备、邮箱、范围；增加“不允许” |
+| 10 | 凭据封存失败时实例侧已签发的会话会遗留 | 封存失败即吊销，状态保持未登录 |
+| 11 | 状态刷新存在竞态：较早发出的状态查询会覆盖较新的“等待中” | 以宿主通知计数丢弃过期结果 |
+| 12 | Linux `finish-setup` 超时后让用户“确认后再运行命令” | 自动等待；链接替换只播报一次；显示安全码；Ctrl+C 干净退出；可重复运行 |
+
+### 21.3 Gap matrix（现状 → 目标）
+
+| 目标 | 文件 | 测试 |
+| --- | --- | --- |
+| 回调分阶段日志、换码超时/重试、地址族窗口、上游可达性 | `official/identity/src/{auth-log,upstream-monitor,identity-client,server,config}.ts` | `official/identity/tests/auth-stage.test.mjs` |
+| 认领预览带访问地址；非 Owner 说明页 | `official/identity/src/home/{claim,handoff-login}.ts`、`server.ts` | `tests/server.test.mjs` |
+| 认领页事实与认领后提示；连接选择页；上游不可达提示 | `official/site/account/HomeApplication.tsx`、`api/home.api.ts` | `official/site/scripts/test-browser.mjs` |
+| 设备批准页、拒绝/失败回送、阶段日志、`server-info` 增补 | `oc_app/http_api/session/application.py`、`oc_app/http_api/server_info.py` | `oc_app/tests/check_http_session.py` |
+| 认领安全码；Linux 自动等待与可恢复 | `deployment/pairing.py`、`deployment/native/{control,server}.py`、`desktop/runtime.py` | `deployment/tests/test_native_runtime.py`、`desktop/runtime_tests/test_account_service.py` |
+| 设备登录失败码、回送错误、重新打开、封存失败吊销、阶段日志 | `frontend/client/host/lib/{device-auth,diagnostics}.cjs` | `frontend/client/host/tests/client-data.test.cjs` |
+| 认领页直开、账户选择意图、单次“已选中”记忆 | `frontend/client/host/{main,preload}.cjs` | `frontend/client/host/ui-tests/onboarding.spec.cjs`（未在本机运行） |
+| 新首屏、自动衔接、四个 phase | `frontend/client/src/connection/{ConnectionApplication.tsx,phases.ts}`、`src/native.ts` | `frontend/client/ui-contract/first-run.spec.ts` |
+
+### 21.4 未在本轮完成（均不阻塞正常主路径）
+
+- **非 Owner 成员登录**：需要官方侧同意页与成员邀请接受流程，属于独立设计。当前行为：明确拒绝并说明。
+- **同机“认领并连接这台电脑”合并为一次点击**（§4.3 终局形态）：现为两页自动衔接。
+- **回环被阻断时的手工 device-flow**（§6.4）。
+- **Owner 转移、丢失实例私钥的恢复、账号删除**（§9.2–§9.4）：正文已标为可独立迭代。
+- **官方账户页与实例“账号与安全”里按设备/Agent 展示 created/last-used**（§8.4、§12.2）：撤销能力已存在，展示未扩展。
+- **合成登录监测与告警**（§10.2）：已有无凭据可达性探测和日志；告警接入属于部署侧。
+
+### 21.5 数据与兼容
+
+无数据或 schema 迁移。新增字段均为增量：认领预览 `cockpit_location`、`/api/health.identity_upstream`、
+`/api/home` 401 的 `identity_upstream`、`server-info` 的 `product / sign_in / device_authorization`、
+认领状态的 `security_code / securityCode`。旧 Client 对新实例：批准表单不带 `decision` 时按允许处理；
+回环收到 `error` 而无 `code` 时旧 Client 回 400 并继续等到超时（与此前被拒绝时的表现相同）。
+新 Client 对旧实例：一切照旧，只是拒绝/失败仍要等超时。

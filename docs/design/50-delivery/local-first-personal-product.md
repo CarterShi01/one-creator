@@ -4,7 +4,7 @@ title: "本机产品、账户与私有实例"
 status: current
 summary: "完整桌面可建立本机实例或连接已有实例；官方身份、实例授权、业务 Project、执行目录和存储根分别持有自己的状态。"
 canon_ref: delivery
-last_reconciled: "2026-11-12"
+last_reconciled: "2026-11-20"
 ---
 
 # 本机产品、账户与私有实例
@@ -44,6 +44,14 @@ Agent 接入和独立 Autopilot 有各自平台条件，不能把本机业务 ru
 account、instance id、公钥指纹、callback origin 和 nonce。
 实例验证后签发自己的会话；桌面再经回环/PKCE 设备授权取得该实例的 `app_session`，
 由 safeStorage 保存并由主进程附加到请求。
+
+用户只有一个 OC 账号，但“你是谁、这个 OC 是谁的、这台电脑可否访问、这个 Agent 可做什么”是四种
+分开的授权，各有自己的签发方和凭据，互不代替。
+Client 不持有账号状态，也没有“先登录”的步骤：首屏是“本地启动 / 连接我的 OC”，认领与设备授权在
+系统浏览器里完成，Client 只观察服务端结果并自动继续；按钮、本地标记或已打开的页面都不能表示某一步
+已完成。认领页显示名称、位置、访问地址、版本、安全码（公钥指纹前缀）和链接有效期；设备批准页显示
+目标、设备、账号和范围，并可拒绝。拒绝或浏览器登录失败会带有界原因回到 Client 的回环监听。
+Official Home 目前只为实例的 Owner 签发 handoff；非 Owner 成员登录尚未提供。
 
 方案激活也与实例身份绑定；Home billing 当前是明确标为 preview 的模拟 checkout/event，
 不能描述成真实支付通道已经可收款。组件偏好、激活状态和业务权限分别判定，

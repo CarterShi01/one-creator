@@ -143,3 +143,4 @@
 | [0159](0159-windows-client-updates-come-from-the-official-site.md) | Windows 客户端只从官网进行可验证的一键更新 | ✅ accepted | 2026-11-12 | founder, architect |  |
 | [0160](0160-preview-code-protects-only-the-website.md) | 内测码只保护官网页面，产品获取使用终态公开机器协议 | ✅ accepted | 2026-11-13 | founder, architect | 取代 ['0152'] |
 | [0161](0161-automation-router-seat-and-message-as-its-inbox.md) | 自动化成为第五个一级资源：用户指定一个常驻 Agent 做中控，消息降为它的收件箱；OC 仍不带模型、不跑循环 | ✅ accepted | 2026-11-15 | founder, architect |  |
+| [0162](0162-one-account-four-authorizations-and-no-declared-sign-in.md) | 一个 OC 账号，四种分开的授权；登录只以服务端交换成功为准，界面不能声明任何一步已完成 | ✅ accepted | 2026-11-20 | founder, architect |  |
