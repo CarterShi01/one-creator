@@ -127,7 +127,8 @@ test("Windows Field Lab upgrades are digest-bound, health-checked and automatica
 test("Windows Field Lab observations are local, bounded and credential-free", () => {
   const script = fs.readFileSync(path.join(__dirname, "..", "scripts", "windows-field-observe.ps1"), "utf8");
   for (const contract of [
-    "oc.windows-field-observation/1", "PRAGMA quick_check", "oc.agent-setup/2",
+    "oc.windows-field-observation/2", "client_mode", "state.json", "'create', 'join', 'unconfigured'",
+    "PRAGMA quick_check", "oc.agent-setup/2",
     "streamable-http", "oauth-authorization-code-pkce", "ConvertTo-Json", "Move-Item",
     "oc.windows-field-upgrade/1", "UpgradeReceipt", "upgrade-receipt", "receipt_sha256",
   ]) assert(script.includes(contract), `Windows observation collector lost ${contract}.`);
@@ -138,6 +139,8 @@ test("Windows Field Lab observations are local, bounded and credential-free", ()
   assert.doesNotMatch(script, /IsPathFullyQualified/);
   assert.doesNotMatch(script, /Invoke-Expression|Invoke-WebRequest|Start-BitsTransfer|Bearer\s|transcript/i);
   assert.match(script, /File-Digest \$receiptPath/);
+  assert.match(script, /\$instanceId = \$null/);
+  assert.match(script, /\$remoteUri\.Scheme -ne 'https'/);
   assert.match(script, /'rolled-back' \{ 'rolled-back' \}/);
   assert.match(script, /'rollback-failed'/);
   assert.match(script, /\$observationOk = \$healthy -and .*status -eq 'accepted'/);

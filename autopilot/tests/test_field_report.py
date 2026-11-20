@@ -62,6 +62,26 @@ def fixture() -> dict:
     }
 
 
+def remote_fixture() -> dict:
+    value = copy.deepcopy(fixture())
+    value["schema"] = "oc.windows-field-observation/2"
+    value["source"] = "onboarding"
+    value["environment"]["client_mode"] = "join"
+    value["environment"]["instance_id"] = None
+    value["observation"]["title"] = "Windows Client joined the central OC"
+    value["observation"]["expected"] = (
+        "The Windows Client starts in join mode and reaches the central OC over HTTPS."
+    )
+    value["observation"]["actual"] = (
+        "client_mode=join; phase=ready; remote_health=True; direct_mcp=True"
+    )
+    value["observation"]["steps"] = [
+        "Launch the installed Windows Client with an isolated state directory.",
+        "Join the central OC and probe its public health and direct MCP setup contract.",
+    ]
+    return value
+
+
 class FakeSession:
     def __init__(self) -> None:
         self.calls: list[tuple[str, dict]] = []
@@ -89,6 +109,31 @@ class FakeSession:
 
 
 class FieldReportTest(unittest.TestCase):
+    def test_v2_represents_remote_and_unconfigured_clients_without_fake_instance_ids(self):
+        remote = validate_report(remote_fixture())
+        self.assertIsNone(remote["environment"]["instance_id"])
+        self.assertIn("mode `join`; Instance `not-local`", render_report(remote))
+
+        unconfigured = remote_fixture()
+        unconfigured["environment"]["client_mode"] = "unconfigured"
+        self.assertEqual(validate_report(unconfigured)["environment"]["client_mode"],
+                         "unconfigured")
+
+        local = remote_fixture()
+        local["environment"]["client_mode"] = "create"
+        with self.assertRaisesRegex(ValueError, "本地 instance_id"):
+            validate_report(local)
+
+        legacy = fixture()
+        legacy["environment"]["instance_id"] = None
+        with self.assertRaisesRegex(ValueError, "instance_id"):
+            validate_report(legacy)
+
+        invalid = remote_fixture()
+        invalid["environment"]["client_mode"] = "relay"
+        with self.assertRaisesRegex(ValueError, "client_mode"):
+            validate_report(invalid)
+
     def test_bounded_report_has_stable_issue_fingerprint_and_safe_rendering(self):
         report = validate_report(fixture())
         fingerprint = report_fingerprint(report)

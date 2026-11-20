@@ -13,6 +13,7 @@
 
 - 日常 Agent 可以全部连接中心 OC，不需要再运行一个日常本地 OC。
 - Windows 本地 OC 仍保留为按需 canary，只验证首次安装、本地数据、后台运行、升级、失败恢复与卸载；不用时停止。
+- `windows-field-observe.ps1` 的 v2 报告同时支持 `join`、`unconfigured` 和本地 `create`；日常连接中心 OC 时不再伪造本地 Instance ID。
 - 官网只负责账号、套餐、安装包和更新源；中心 OC 只负责用户 Workspace 与 Agent 接入。两者不互相代理。
 - 全链路只有一个 OC 账号。官网内测码只保护临时的人类网页入口，不是下载凭证或第二个产品账号。
 

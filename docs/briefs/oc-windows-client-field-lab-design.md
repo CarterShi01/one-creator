@@ -240,7 +240,8 @@ This closes the private canary/rollback mechanism; it does not satisfy the
 signed public-download or clean company-workstation acceptance gates above.
 
 The Observer handoff is `oc-autopilot field-report validate|submit`. It accepts
-only `oc.windows-field-observation/1`: a bounded JSON object with environment,
+the legacy local-Instance `oc.windows-field-observation/1` and the current
+`oc.windows-field-observation/2`: bounded JSON objects with environment,
 short reproduction, expected/actual behavior, founder verdict, candidate
 identity and hashes of already-redacted evidence. Unknown fields, transcript
 content, credential-shaped values, unredacted evidence, unsafe filenames and
@@ -268,13 +269,16 @@ Windows command until a protected Windows OC Automation package has its own
 native build and clean-machine acceptance.
 
 For the private Field Lab, `windows-field-observe.ps1` removes the need for an
-Agent to hand-compose a healthy daily report. It reads only installed product
-identity, bounded OS posture, loopback health/setup contracts and read-only
-SQLite integrity/counts; it never reads conversations, credentials or arbitrary
-logs and performs no upload. It atomically emits the same strict observation
-schema for the protected Linux Observer to validate and submit. A failing
-health check produces a high-severity report and nonzero exit, but still needs
-the independent fingerprint-confirmed route before any repair Task can exist.
+Agent to hand-compose a healthy daily report. Version 2 records the explicit
+Client mode: `create` keeps the local Instance, loopback and read-only SQLite
+checks; `join` checks the installed Client plus one HTTPS central origin and its
+direct OAuth MCP contract; `unconfigured` proves the first-launch shell without
+inventing a local Instance ID. It reads no conversations, browser sessions,
+credentials or arbitrary logs and performs no upload. It atomically emits the
+strict observation for the protected Linux Observer to validate and submit. A
+failing health check produces a high-severity report and nonzero exit, but still
+needs the independent fingerprint-confirmed route before any repair Task can
+exist.
 
 When passed an exact `-UpgradeReceipt`, the same collector validates the closed
 `oc.windows-field-upgrade/1` shape and converts `accepted`, `rolled-back` or

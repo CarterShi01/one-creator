@@ -14,7 +14,10 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any
 
-SCHEMA = "oc.windows-field-observation/1"
+SCHEMA_V1 = "oc.windows-field-observation/1"
+SCHEMA_V2 = "oc.windows-field-observation/2"
+SCHEMA = SCHEMA_V1
+SCHEMAS = {SCHEMA_V1, SCHEMA_V2}
 SOURCES = {"daily", "regression", "onboarding", "upgrade", "chaos"}
 SEVERITIES = {"critical", "high", "medium", "low", "none"}
 REPRODUCIBILITY = {"always", "intermittent", "once", "not-applicable"}
@@ -23,6 +26,7 @@ ROLLBACK_IMPACTS = {"none", "candidate-rejected", "rolled-back", "data-risk", "u
 CANDIDATE_RESULTS = {"accepted", "rolled-back", "rejected", "not-tested"}
 DEFENDER = {"enabled", "disabled", "unknown"}
 PROXY = {"configured", "none", "unknown"}
+CLIENT_MODES = {"create", "join", "unconfigured"}
 MAX_REPORT_BYTES = 128 * 1024
 _ID = re.compile(r"^[a-z0-9][a-z0-9._-]{2,99}$")
 _PROJECT = re.compile(r"^[a-z0-9][a-z0-9-]{0,62}$")
@@ -95,7 +99,8 @@ def validate_report(value: Any) -> dict:
         "schema", "observation_id", "observed_at", "source", "project",
         "environment", "observation", "evidence", "candidate",
     }, "报告")
-    if report["schema"] != SCHEMA:
+    schema = report["schema"]
+    if schema not in SCHEMAS:
         raise ValueError("Windows Field Lab 报告 schema 不受支持")
     if not _ID.fullmatch(_text(report["observation_id"], "observation_id", 100)):
         raise ValueError("observation_id 格式无效")
@@ -110,15 +115,28 @@ def validate_report(value: Any) -> dict:
     if not _PROJECT.fullmatch(_text(report["project"], "project", 63)):
         raise ValueError("project slug 无效")
 
-    environment = _object(report["environment"], {
+    environment_fields = {
         "machine_id", "instance_id", "oc_app_version", "runtime_release",
         "windows_build", "locale", "architecture", "memory_bytes",
         "free_disk_bytes", "defender", "proxy", "agents",
-    }, "environment")
+    }
+    if schema == SCHEMA_V2:
+        environment_fields.add("client_mode")
+    environment = _object(report["environment"], environment_fields, "environment")
     if not _ID.fullmatch(_text(environment["machine_id"], "machine_id", 100)):
         raise ValueError("machine_id 格式无效")
-    if not _HEX32.fullmatch(_text(environment["instance_id"], "instance_id", 32)):
-        raise ValueError("instance_id 格式无效")
+    instance_id = environment["instance_id"]
+    if schema == SCHEMA_V1:
+        if not _HEX32.fullmatch(_text(instance_id, "instance_id", 32)):
+            raise ValueError("instance_id 格式无效")
+    else:
+        client_mode = _choice(environment["client_mode"], CLIENT_MODES, "client_mode")
+        if client_mode == "create":
+            if not isinstance(instance_id, str) or not _HEX32.fullmatch(instance_id):
+                raise ValueError("create 模式必须有本地 instance_id")
+        elif instance_id is not None and (
+                not isinstance(instance_id, str) or not _HEX32.fullmatch(instance_id)):
+            raise ValueError("远程或未配置客户端的 instance_id 必须为空或为规范 ID")
     for key, limit in (("oc_app_version", 80), ("runtime_release", 120),
                        ("windows_build", 160), ("locale", 40), ("architecture", 40)):
         _text(environment[key], key, limit)
@@ -200,7 +218,7 @@ def load_report(path: str | Path) -> dict:
 def report_fingerprint(report: dict) -> str:
     observation = report["observation"]
     basis: dict[str, Any] = {
-        "schema": SCHEMA, "project": report["project"], "source": report["source"],
+        "schema": report["schema"], "project": report["project"], "source": report["source"],
         "title": observation["title"], "expected": observation["expected"],
         "actual": observation["actual"], "steps": observation["steps"],
     }
@@ -223,10 +241,12 @@ def render_report(report: dict, fingerprint: str | None = None) -> str:
     fingerprint = fingerprint or report_fingerprint(report)
     environment, observation = report["environment"], report["observation"]
     candidate = report["candidate"]
+    client_mode = environment.get("client_mode", "create")
+    instance_id = environment["instance_id"] or "not-local"
     lines = [
         f"OC-FIELD-OBSERVATION: {fingerprint}", "",
         f"- Run: `{report['observation_id']}` / {report['source']} / {report['observed_at']}",
-        f"- Machine: `{environment['machine_id']}`; Instance `{environment['instance_id']}`",
+        f"- Machine: `{environment['machine_id']}`; mode `{client_mode}`; Instance `{instance_id}`",
         f"- OC: app `{environment['oc_app_version']}`; runtime `{environment['runtime_release']}`",
         f"- Windows: {environment['windows_build']} / {environment['architecture']} / {environment['locale']}",
         f"- Security: Defender `{environment['defender']}`; proxy `{environment['proxy']}`",
@@ -371,5 +391,5 @@ def route_report(session: Any, report: dict, *, task_id: str, machine: str,
     }
 
 
-__all__ = ["SCHEMA", "load_report", "render_report", "report_fingerprint", "route_report",
-           "submit_report", "validate_report"]
+__all__ = ["SCHEMA", "SCHEMA_V1", "SCHEMA_V2", "load_report", "render_report",
+           "report_fingerprint", "route_report", "submit_report", "validate_report"]

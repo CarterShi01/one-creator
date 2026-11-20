@@ -6,6 +6,7 @@ param(
   [string] $LocalOrigin = 'http://127.0.0.1:8787',
   [string] $MachineId = '',
   [string] $UpgradeReceipt = '',
+  [ValidateSet('daily', 'regression', 'onboarding', 'upgrade', 'chaos')][string] $Source = 'daily',
   [ValidateSet('pass', 'friction', 'error', 'unexercised')][string] $FounderVerdict = 'unexercised'
 )
 
@@ -151,27 +152,63 @@ if (Test-Path -LiteralPath $outputPath) {
 
 $runtimeRoot = Join-Path $InstallRoot 'resources\runtime'
 $manifestPath = Join-Path $runtimeRoot 'runtime.json'
+$statePath = Join-Path $StateDirectory 'state.json'
 $nativePath = Join-Path $StateDirectory 'instance\config\native.json'
 $databasePath = Join-Path $StateDirectory 'instance\data\oc\state\oc.db'
 $executable = Join-Path $InstallRoot 'OC.exe'
-foreach ($required in @($manifestPath, $nativePath, $executable)) {
+foreach ($required in @($manifestPath, $statePath, $executable)) {
   if (-not (Test-Path -LiteralPath $required -PathType Leaf)) {
     throw "Required installed OC file is missing: $required"
   }
 }
 $manifest = Get-Content -LiteralPath $manifestPath -Raw | ConvertFrom-Json
-$native = Get-Content -LiteralPath $nativePath -Raw | ConvertFrom-Json
-$database = Database-Observation $runtimeRoot $databasePath
+$desktopState = Get-Content -LiteralPath $statePath -Raw | ConvertFrom-Json
+$clientMode = [string]$desktopState.mode
+$phase = [string]$desktopState.phase
+if ([string]::IsNullOrWhiteSpace($clientMode) -and $phase -eq 'unconfigured') {
+  $clientMode = 'unconfigured'
+}
+if (@('create', 'join', 'unconfigured') -notcontains $clientMode) {
+  throw 'Desktop state does not declare a supported client mode.'
+}
+$native = $null
+$instanceId = $null
+$database = [ordered]@{ quick_check = 'not-applicable'; tasks = -1; comments = -1 }
+if ($clientMode -eq 'create') {
+  if (-not (Test-Path -LiteralPath $nativePath -PathType Leaf)) {
+    throw "Required local OC identity is missing: $nativePath"
+  }
+  $native = Get-Content -LiteralPath $nativePath -Raw | ConvertFrom-Json
+  $instanceId = [string]$native.instance_id
+  if ($instanceId -notmatch '^[a-f0-9]{32}$') { throw 'Local OC Instance ID is invalid.' }
+  $database = Database-Observation $runtimeRoot $databasePath
+}
 $upgrade = if ($UpgradeReceipt) { Read-UpgradeReceipt $UpgradeReceipt } else { $null }
+if ($Source -eq 'upgrade' -and $null -eq $upgrade) {
+  throw 'Source upgrade requires an UpgradeReceipt.'
+}
 
-$origin = $LocalOrigin.TrimEnd('/')
+$origin = if ($clientMode -eq 'join') { [string]$desktopState.endpoint } elseif ($clientMode -eq 'create') {
+  $LocalOrigin.TrimEnd('/')
+} else { '' }
+if ($clientMode -eq 'join') {
+  $remoteUri = $null
+  if (-not [Uri]::TryCreate($origin, [UriKind]::Absolute, [ref]$remoteUri) -or
+      $remoteUri.Scheme -ne 'https' -or $remoteUri.Query -or $remoteUri.Fragment -or
+      $remoteUri.AbsolutePath -ne '/') {
+    throw 'Joined OC endpoint must be one HTTPS origin.'
+  }
+  $origin = $origin.TrimEnd('/')
+}
 $healthOk = $false
-try {
-  $null = Invoke-RestMethod -Uri "$origin/healthz" -Method Get -TimeoutSec 10
-  $healthOk = $true
-} catch { $healthOk = $false }
 $setup = $null
-try { $setup = Invoke-RestMethod -Uri "$origin/api/setup" -Method Get -TimeoutSec 10 } catch { $setup = $null }
+if ($origin) {
+  try {
+    $null = Invoke-RestMethod -Uri "$origin/healthz" -Method Get -TimeoutSec 10
+    $healthOk = $true
+  } catch { $healthOk = $false }
+  try { $setup = Invoke-RestMethod -Uri "$origin/api/setup" -Method Get -TimeoutSec 10 } catch { $setup = $null }
+}
 $direct = if ($null -ne $setup -and $setup.PSObject.Properties.Name -contains 'direct_mcp') {
   $setup.direct_mcp
 } else { $null }
@@ -183,7 +220,11 @@ $directOk = ($null -ne $direct -and
 $process = Get-Process -ErrorAction SilentlyContinue | Where-Object { $_.Path -eq $executable } | Select-Object -First 1
 $running = $null -ne $process
 $databaseOk = $database.quick_check -eq 'ok' -and $database.tasks -ge 0 -and $database.comments -ge 0
-$healthy = $healthOk -and $directOk -and $running -and $databaseOk
+$healthy = switch ($clientMode) {
+  'create' { $phase -eq 'ready' -and $healthOk -and $directOk -and $running -and $databaseOk }
+  'join' { $phase -eq 'ready' -and $healthOk -and $directOk -and $running }
+  default { $phase -eq 'unconfigured' -and $running }
+}
 
 $os = Get-CimInstance Win32_OperatingSystem
 $disk = Get-CimInstance Win32_LogicalDisk -Filter "DeviceID='$([IO.Path]::GetPathRoot($StateDirectory).TrimEnd('\'))'"
@@ -207,11 +248,19 @@ $release = [string]$manifest.release_id
 $sourceRevision = $null
 if ($release -match '([0-9a-f]{7,40})$') { $sourceRevision = $Matches[1] }
 $fileVersion = [string](Get-Item -LiteralPath $executable).VersionInfo.FileVersion
-$reportSource = 'daily'
-$title = if ($healthy) { 'Windows OC deterministic daily health passed' } else { 'Windows OC deterministic daily health failed' }
+$reportSource = $Source
+$title = switch ($clientMode) {
+  'create' { if ($healthy) { 'Windows local OC deterministic health passed' } else { 'Windows local OC deterministic health failed' } }
+  'join' { if ($healthy) { 'Windows Client central-OC connection passed' } else { 'Windows Client central-OC connection failed' } }
+  default { if ($healthy) { 'Windows Client first-launch shell passed' } else { 'Windows Client first-launch shell failed' } }
+}
 $severity = if ($healthy) { 'none' } else { 'high' }
 $rollbackImpact = if ($healthy) { 'none' } else { 'unknown' }
-$expected = 'The installed Windows OC is running, its local API and direct OAuth MCP setup contract are healthy, and its retained database passes a read-only integrity check.'
+$expected = switch ($clientMode) {
+  'create' { 'The installed Windows OC is running, its local API and direct OAuth MCP setup contract are healthy, and its retained database passes a read-only integrity check.' }
+  'join' { 'The installed Windows Client is running in join mode, its central OC is reachable over HTTPS, and the central direct OAuth MCP setup contract is healthy.' }
+  default { 'The newly installed Windows Client opens its unconfigured onboarding shell without starting a local OC or inventing a local Instance.' }
+}
 $candidate = if ($sourceRevision) { [ordered]@{
   source_revision = $sourceRevision
   app_version = $fileVersion
@@ -241,7 +290,7 @@ if ($null -ne $upgrade) {
   }
   $evidence = @([ordered]@{ kind = 'upgrade-receipt'; name = $upgrade.name;
     sha256 = $upgrade.sha256; redacted = $true })
-  $expected = 'The approved Windows candidate reaches ready with identity and durable data preserved, or the steward restores the separately verified rollback version.'
+  $expected = 'The approved Windows candidate preserves its client or local Instance state and reaches mode-appropriate health, or the steward restores the separately verified rollback version.'
   switch ($receipt.status) {
     'accepted' {
       $title = if ($healthy) { 'Windows OC upgrade accepted and post-upgrade health passed' } else { 'Windows OC accepted upgrade is no longer healthy' }
@@ -271,21 +320,43 @@ if ($null -ne $upgrade) {
 $observationOk = $healthy -and ($null -eq $upgrade -or $upgrade.document.status -eq 'accepted')
 $observed = (Get-Date).ToUniversalTime()
 $idMachine = Safe-MachineId $(if ($MachineId) { $MachineId } else { $env:COMPUTERNAME })
-$observationId = "{0}-{1}-health" -f $idMachine, $observed.ToString('yyyyMMddTHHmmssZ').ToLowerInvariant()
-$actual = ("app_running={0}; health={1}; direct_mcp={2}; database={3}; tasks={4}; comments={5}; " +
-  "app={6}; runtime={7}") -f $running, $healthOk, $directOk, $database.quick_check,
-  $database.tasks, $database.comments, $fileVersion, $release
+$observationId = "{0}-{1}-{2}" -f $idMachine, $observed.ToString('yyyyMMddTHHmmssZ').ToLowerInvariant(), $clientMode
+$actual = ("client_mode={0}; phase={1}; app_running={2}; health={3}; direct_mcp={4}; " +
+  "database={5}; tasks={6}; comments={7}; app={8}; runtime={9}") -f $clientMode, $phase,
+  $running, $healthOk, $directOk, $database.quick_check, $database.tasks, $database.comments,
+  $fileVersion, $release
 if ($null -ne $upgrade) { $actual += "; upgrade_status=$($upgrade.document.status); receipt_sha256=$($upgrade.sha256)" }
+$steps = switch ($clientMode) {
+  'create' { @(
+    'Read the installed protected runtime, desktop state and native Instance identity.',
+    'Probe loopback health and the exact direct OAuth MCP setup contract.',
+    'Open the retained SQLite database read-only and run PRAGMA quick_check.',
+    'Record only bounded environment and count observations; do not read conversations or credentials.'
+  ) }
+  'join' { @(
+    'Read the installed protected runtime and the bounded desktop connection state.',
+    'Require one HTTPS central OC origin and probe its health and direct OAuth MCP setup contract.',
+    'Confirm the installed Client process remains running in ready join mode.',
+    'Record no browser session, conversation, credential or remote business data.'
+  ) }
+  default { @(
+    'Read the installed protected runtime and bounded desktop state.',
+    'Confirm no local Instance identity or database is invented before onboarding.',
+    'Confirm the installed Client process remains running at the unconfigured first-launch phase.',
+    'Record no browser session, conversation or credential.'
+  ) }
+}
 
 $report = [ordered]@{
-  schema = 'oc.windows-field-observation/1'
+  schema = 'oc.windows-field-observation/2'
   observation_id = $observationId
   observed_at = $observed.ToString('o')
   source = $reportSource
   project = 'windows-field-lab'
   environment = [ordered]@{
     machine_id = $idMachine
-    instance_id = [string]$native.instance_id
+    client_mode = $clientMode
+    instance_id = $instanceId
     oc_app_version = $fileVersion
     runtime_release = $release
     windows_build = "$($os.Caption) $($os.Version) build $($os.BuildNumber)"
@@ -303,12 +374,7 @@ $report = [ordered]@{
     reproducibility = 'always'
     expected = $expected
     actual = $actual
-    steps = @(
-      'Read the installed protected runtime and native Instance identity.',
-      'Probe loopback health and the exact direct OAuth MCP setup contract.',
-      'Open the retained SQLite database read-only and run PRAGMA quick_check.',
-      'Record only bounded environment and count observations; do not read conversations or credentials.'
-    )
+    steps = $steps
     founder_verdict = $founderValue
     rollback_impact = $rollbackImpact
   }
@@ -328,7 +394,8 @@ $summary = [ordered]@{
   ok = $observationOk
   report = $outputPath
   observation_id = $observationId
-  instance_id = [string]$native.instance_id
+  client_mode = $clientMode
+  instance_id = $instanceId
   app_version = $fileVersion
   runtime_release = $release
   direct_mcp = $directOk

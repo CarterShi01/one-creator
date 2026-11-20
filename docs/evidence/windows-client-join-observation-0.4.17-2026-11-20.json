@@ -1,0 +1,50 @@
+{
+  "schema": "oc.windows-field-observation/2",
+  "observation_id": "windows-vps-lab-20261120t033157z-join",
+  "observed_at": "2026-11-20T03:31:57.5437799Z",
+  "source": "onboarding",
+  "project": "windows-field-lab",
+  "environment": {
+    "machine_id": "windows-vps-lab",
+    "client_mode": "join",
+    "instance_id": null,
+    "oc_app_version": "0.4.17",
+    "runtime_release": "0.4.17-68a7db6a8746",
+    "windows_build": "Microsoft Windows Server 2022 Datacenter 10.0.20348 build 20348",
+    "locale": "zh-CN",
+    "architecture": "AMD64",
+    "memory_bytes": 2146938880,
+    "free_disk_bytes": 5454012416,
+    "defender": "disabled",
+    "proxy": "none",
+    "agents": [
+      {
+        "product": "Codex",
+        "version": "codex-cli 0.141.0"
+      }
+    ]
+  },
+  "observation": {
+    "title": "Windows Client central-OC connection passed",
+    "severity": "none",
+    "reproducibility": "always",
+    "expected": "The installed Windows Client is running in join mode, its central OC is reachable over HTTPS, and the central direct OAuth MCP setup contract is healthy.",
+    "actual": "client_mode=join; phase=ready; app_running=True; health=True; direct_mcp=True; database=not-applicable; tasks=-1; comments=-1; app=0.4.17; runtime=0.4.17-68a7db6a8746",
+    "steps": [
+      "Read the installed protected runtime and the bounded desktop connection state.",
+      "Require one HTTPS central OC origin and probe its health and direct OAuth MCP setup contract.",
+      "Confirm the installed Client process remains running in ready join mode.",
+      "Record no browser session, conversation, credential or remote business data."
+    ],
+    "founder_verdict": "未演练",
+    "rollback_impact": "none"
+  },
+  "evidence": [],
+  "candidate": {
+    "source_revision": "68a7db6a8746",
+    "app_version": "0.4.17",
+    "runtime_release": "0.4.17-68a7db6a8746",
+    "result": "accepted",
+    "fixing_commit": null
+  }
+}
