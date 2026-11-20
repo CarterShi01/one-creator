@@ -56,7 +56,10 @@ runtime = Path(os.environ["OC_NATIVE_RUNTIME"])
 behaviour = json.loads((runtime / "_behaviour.json").read_text())
 with open(os.environ["OC_TEST_LOG"], "a") as log:
     log.write(f"runtime {behaviour['name']} {request['action']}\\n")
-if request["action"] in behaviour.get("slow", []):
+counter = runtime / "_calls"
+calls = int(counter.read_text()) + 1 if counter.exists() else 1
+counter.write_text(str(calls))
+if request["action"] in behaviour.get("slow", []) or calls == behaviour.get("slowCall"):
     import time
     time.sleep(60)
 if request["action"] in behaviour.get("fail", []):
@@ -342,6 +345,26 @@ echo "99999 /Volumes/Backup${paths.app}/Contents/MacOS/OC"
     assert.equal(receipt.health, null);
     assert.equal(receipt.preserved, null);
     assert.equal(fs.existsSync(path.join(paths.transaction, "failed", "OC.app")), true, "the unfinished application is kept aside, not left in place");
+  });
+
+  test(`[${name}] an interruption while the previous application is being put back leaves it in place`, options, async (context) => {
+    // The previous application answers its first status (before the swap) and hangs on its second (the check after it is back).
+    const paths = fixture(context, { installed: { behaviour: { slowCall: 2 } } });
+    const child = spawn(shell[0], [...shell.slice(1), ...argumentsFor(paths, ["--allow-unsigned", "--inject-post-install-health-failure"])], {
+      detached: true, stdio: "ignore", env: { PATH: process.env.PATH, HOME: os.homedir(), OC_TEST_LOG: paths.log },
+    });
+    const exited = new Promise((resolve) => child.once("exit", (code, signal) => resolve({ code, signal })));
+    const statusCalls = () => fs.readFileSync(paths.log, "utf8").split("\n").filter((line) => line === "runtime 0.4.18 status").length;
+    for (let waited = 0; statusCalls() < 2 && waited < 300; waited += 1) await new Promise((resolve) => setTimeout(resolve, 100));
+    assert.equal(statusCalls(), 2, "the restored application was never checked");
+    process.kill(-child.pid, "SIGTERM");
+    assert.equal((await exited).code, 1);
+    assert.equal(fs.readFileSync(path.join(paths.app, "Contents", "_version"), "utf8").trim(), "0.4.18",
+      "the restored application must not be moved aside by the interruption");
+    const receipt = JSON.parse(fs.readFileSync(paths.receipt, "utf8"));
+    assert.equal(receipt.status, "rolled-back");
+    assert.match(receipt.failure, /interrupted/);
+    assert.equal(fs.readFileSync(path.join(paths.transaction, "failed", "OC.app", "Contents", "_version"), "utf8").trim(), "0.4.19");
   });
 
   test(`[${name}] unsafe arguments are refused before anything is read or written`, options, (context) => {

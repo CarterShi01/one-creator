@@ -472,10 +472,20 @@ interrupted() {
   echo "Interrupted."
   if [ "$swapped" = "1" ] && [ "$status" = "started" ]; then
     failure="The update was interrupted before it finished."
-    if [ -e "$app" ]; then mv "$app" "$failed_dir/OC.app"; fi
-    if [ -d "$rollback_app" ] && mv "$rollback_app" "$app"; then status="rolled-back"; else status="rollback-failed"; fi
+    if [ -d "$rollback_app" ]; then
+      # The previous application is still aside: whatever stands in its place is the unfinished one.
+      [ ! -e "$app" ] || mv "$app" "$failed_dir/OC.app"
+      if mv "$rollback_app" "$app"; then status="rolled-back"; else status="rollback-failed"; fi
+    elif [ -d "$app" ]; then
+      # It was already moved back when the interruption came; leave it where it is.
+      status="rolled-back"
+    else
+      status="rollback-failed"
+    fi
     # No health check here: the system is taking processes down. The receipt
     # says so by carrying no health and no preservation result.
+    health="null"
+    preserved="null"
     write_receipt
   fi
   exit 1
