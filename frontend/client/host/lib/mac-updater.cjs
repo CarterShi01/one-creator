@@ -54,6 +54,11 @@ function installIssue(bundle, { access = fs.accessSync, stat = fs.lstatSync, uid
   return null;
 }
 
+/** The swap is a rename, which is only instant and whole within one volume. */
+function sameVolume(left, right, { stat = fs.statSync } = {}) {
+  try { return stat(left).dev === stat(right).dev; } catch { return false; }
+}
+
 /**
  * NotSigned, AdHoc, DeveloperID:<team>, Rejected or Invalid — the same reading
  * the update script makes (signature_state in mac-apply-update.sh).
@@ -105,10 +110,11 @@ function signatureIssue(candidate, channel, installed) {
 
 class MacDesktopUpdater extends DesktopUpdater {
   constructor({ inspect = inspectArchive, verifySignature = macSignature, inspectVersion = macBundleVersion,
-    installCheck = installIssue, readRelease = fetchRelease, ...options }) {
+    installCheck = installIssue, readRelease = fetchRelease, volumeCheck = sameVolume, ...options }) {
     super({ ...options, verifySignature, inspectVersion });
     this.inspect = inspect;
     this.readRelease = readRelease;
+    this.volumeCheck = volumeCheck;
     this.installCheck = installCheck;
     this.bundle = bundleOf(this.executablePath);
     this.supported = this.platform === "darwin" && ["x64", "arm64"].includes(this.arch);
@@ -121,6 +127,9 @@ class MacDesktopUpdater extends DesktopUpdater {
     if (!this.packaged) return { ready: false, issue: "只有已安装的 OC 才能在应用内升级。" };
     const issue = this.installCheck(this.bundle);
     if (issue) return { ready: false, issue };
+    if (!this.volumeCheck(path.posix.dirname(this.bundle), this.userData)) {
+      return { ready: false, issue: "OC 的安装位置和它的数据不在同一个磁盘上，应用内不能升级。请从官网下载新版本替换。" };
+    }
     try {
       return { ready: true, issue: null, value: { app_version: this.currentVersion, runtime_release: this.installedRuntime(), bundle: this.bundle } };
     } catch (error) { return { ready: false, issue: error.message }; }
@@ -244,5 +253,5 @@ function createDesktopUpdater(options, platform = options.platform ?? process.pl
 
 module.exports = {
   MAC_RECEIPT_SCHEMA, MacDesktopUpdater, bundleOf, createDesktopUpdater, inspectArchive, installIssue,
-  macBundleVersion, macSignature, signatureIssue,
+  macBundleVersion, macSignature, sameVolume, signatureIssue,
 };

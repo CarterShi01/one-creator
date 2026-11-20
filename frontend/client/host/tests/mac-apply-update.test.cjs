@@ -273,6 +273,22 @@ echo "  4343 /Applications/Other.app/Contents/MacOS/Other"
     assert.equal(run.installed, "0.4.19");
   });
 
+  test(`[${name}] an installed application the system will not let go is left as it was, and that is not called a rollback`, options, (context) => {
+    const paths = fixture(context);
+    // macOS can refuse to let an application be modified; stand in for that with a read-only folder.
+    if (process.getuid?.() === 0) return context.skip("root ignores directory permissions");
+    fs.chmodSync(paths.applications, 0o500);
+    let run;
+    try { run = apply(shell, paths, ["--allow-unsigned"]); }
+    finally { fs.chmodSync(paths.applications, 0o700); }
+    assert.equal(run.status, 1, run.log);
+    assert.equal(run.installed, "0.4.18");
+    assert.equal(run.receipt.status, "failed");
+    assert.match(run.receipt.failure, /could not be moved aside/);
+    assert.equal(run.calls.at(-1), `open -n ${paths.app} --args --update-failed`);
+    assert.equal(visible(paths, run.receipt).status, "failed");
+  });
+
   test(`[${name}] unsafe arguments are refused before anything is read or written`, options, (context) => {
     const paths = fixture(context);
     for (const overrides of [

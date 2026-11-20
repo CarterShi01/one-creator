@@ -428,7 +428,6 @@ prepare() {
 # ---- the swap, and the way back -----------------------------------------------
 
 install_candidate() {
-  mv "$app" "$rollback_app" || { fail "The installed application could not be moved aside."; return 1; }
   mv "$candidate_app" "$app" || { fail "The new application could not be put in place."; return 1; }
   assert_installed "$expected_version" "" 1 || { fail "The new application did not pass its health check."; return 1; }
   candidate_release=$checked_release
@@ -437,7 +436,7 @@ install_candidate() {
 }
 
 restore_previous() {
-  [ -d "$rollback_app" ] || { [ -d "$app" ] && return 0; return 1; }
+  [ -d "$rollback_app" ] || return 1
   if [ -e "$app" ]; then
     stop_installed best-effort
     mv "$app" "$failed_dir/OC.app" || return 1
@@ -450,6 +449,18 @@ restore_previous() {
 write_receipt || exit 1
 
 if ! prepare; then
+  status="failed"
+  resume_installed --update-failed || failure="$failure Resume: the installed application could not be reopened."
+  write_receipt
+  exit 1
+fi
+
+# Moving the installed application aside is the first change. If macOS refuses
+# it (an application it protects from being modified), nothing has changed yet:
+# say so, rather than reporting a rollback that never had to happen.
+if ! mv "$app" "$rollback_app" || [ -e "$app" ]; then
+  [ -d "$app" ] || { [ -d "$rollback_app" ] && mv "$rollback_app" "$app"; }
+  fail "The installed application could not be moved aside; macOS may be protecting it from changes."
   status="failed"
   resume_installed --update-failed || failure="$failure Resume: the installed application could not be reopened."
   write_receipt

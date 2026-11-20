@@ -319,6 +319,15 @@ test("no plan is made for an unpackaged build, a missing script, an unwritable l
   await assert.rejects(locked.instance.installPlan(args(locked.place)), /管理员权限/);
   assert.deepEqual({ ...locked.instance.readBaseline() }, { ready: false, issue: "当前安装位置需要管理员权限，应用内不能升级。" });
 
+  const elsewhere = updater(context);
+  await elsewhere.instance.download();
+  elsewhere.instance.volumeCheck = () => false;
+  await assert.rejects(elsewhere.instance.installPlan(args(elsewhere.place)), /不在同一个磁盘上/);
+  const { sameVolume } = require("../lib/mac-updater.cjs");
+  assert.equal(sameVolume("/a", "/b", { stat: (file) => ({ dev: file === "/a" ? 1 : 2 }) }), false);
+  assert.equal(sameVolume("/a", "/b", { stat: () => ({ dev: 7 }) }), true);
+  assert.equal(sameVolume("/a", "/missing", { stat: () => { throw new Error("ENOENT"); } }), false);
+
   const prerelease = updater(context, { version: "0.4.18-rc.1" });
   await prerelease.instance.download();
   await assert.rejects(prerelease.instance.installPlan(args(prerelease.place)), /预发布后缀/);

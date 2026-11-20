@@ -27,6 +27,8 @@ export function ClientApplication({ host }: { readonly host: NativeHost | null }
   const href = useClientLocation();
   const connection = host !== null && href.split(/[?#]/, 1)[0] === "/connect";
   return <>
+    {/* macOS has no title bar: the screens shown before the shell borrow this strip to move the window by. */}
+    {host?.platform === "darwin" ? <div className="oc-mac-drag-strip" aria-hidden="true" /> : null}
     <DesktopSettings />
     <Dialog open={dropError} title="当前工作面不接收文件" onOpenChange={setDropError}>
       <p>请进入项目资料目录，或到系统文件页导入空间压缩包。文件没有上传或执行。</p>

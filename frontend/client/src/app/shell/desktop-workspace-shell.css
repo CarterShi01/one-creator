@@ -43,8 +43,10 @@
 .oc-desktop-workspace[data-platform="darwin"] .oc-desktop-workspace__identity > .oc-brand-mark { display: none; }
 .oc-desktop-workspace[data-platform="darwin"] .oc-desktop-workspace__header { -webkit-app-region: drag; }
 .oc-desktop-workspace[data-platform="darwin"] .oc-desktop-workspace__header > * { -webkit-app-region: no-drag; }
-/* The screens shown before the shell (restoring the session, sign-in required) get the same strip. */
-html[data-oc-host-platform="darwin"] #root > :is(.oc-next-recovery, .oc-admission-gate)::before { content: ""; position: fixed; inset: 0 0 auto 0; height: 40px; -webkit-app-region: drag; }
+/* The screens shown before the shell (restoring the session, sign-in required) have no header of
+   their own; while one of them is showing, a strip of the same height moves the window. */
+.oc-mac-drag-strip { display: none; }
+#root:has(> :is(.oc-next-recovery, .oc-admission-gate)) > .oc-mac-drag-strip { display: block; position: fixed; z-index: 1; inset: 0 0 auto 0; height: 40px; -webkit-app-region: drag; }
 .oc-desktop-workspace[data-sidebar-collapsed="true"] .oc-desktop-workspace__identity { justify-content: center; padding: 0; }
 .oc-desktop-workspace[data-sidebar-collapsed="true"] .oc-desktop-workspace__identity strong,
 .oc-desktop-workspace[data-sidebar-collapsed="true"] .oc-desktop-workspace__utilities :is(a, button) > span { display: none; }

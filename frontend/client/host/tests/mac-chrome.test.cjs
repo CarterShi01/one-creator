@@ -59,6 +59,10 @@ test("the workspace leaves room for the macOS buttons and gives the window a str
   assert(darwin.some((line) => /data-sidebar-collapsed="true"\] \.oc-desktop-workspace__header \{ padding-left: 36px; \}/.test(line)));
   // The Windows rule is the one that was there before.
   assert(shell.includes('.oc-desktop-workspace[data-platform="win32"] .oc-desktop-workspace__header { padding-right: 148px; }'));
-  assert.equal(shell.split("\n").filter((line) => line.includes("app-region") && !line.includes("darwin")).length, 0,
-    "drag regions are a macOS rule here; Windows keeps its current behaviour");
+  // Drag regions are a macOS matter here: scoped to the platform, or on the strip only macOS renders.
+  assert.equal(shell.split("\n").filter((line) => line.includes("app-region")
+    && !line.includes('data-platform="darwin"') && !line.includes(".oc-mac-drag-strip")).length, 0,
+    "Windows keeps its current behaviour");
+  const application = fs.readFileSync(path.join(__dirname, "..", "..", "src", "App.tsx"), "utf8");
+  assert.match(application, /host\?\.platform === "darwin" \? <div className="oc-mac-drag-strip"/);
 });

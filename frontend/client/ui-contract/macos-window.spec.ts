@@ -61,7 +61,6 @@ test("the macOS workspace keeps its corner free for the window buttons and can b
   await page.goto("/cockpit");
   const shell = page.locator('[data-workspace-shell="desktop"]');
   await expect(shell).toHaveAttribute("data-platform", "darwin");
-  await expect(page.locator("html")).toHaveAttribute("data-oc-host-platform", "darwin");
 
   expect(await underButtons(page)).toEqual([]);
   expect(await region(page, ".oc-desktop-workspace__identity")).toBe("drag");
@@ -141,13 +140,29 @@ test("a macOS screen shown before the shell still has a strip to move the window
   await page.goto("/cockpit");
   const recovery = page.locator("#root > .oc-next-recovery");
   await expect(recovery).toContainText("无法确认当前会话", { timeout: 60_000 });
-  const strip = await recovery.evaluate((element) => {
-    const style = getComputedStyle(element, "::before");
-    return { region: style.getPropertyValue("app-region") || style.getPropertyValue("-webkit-app-region"),
-      position: style.position, height: style.height, top: style.top };
-  });
-  expect(strip).toEqual({ region: "drag", position: "fixed", height: "40px", top: "0px" });
+  const strip = page.locator("#root > .oc-mac-drag-strip");
+  expect(await region(page, "#root > .oc-mac-drag-strip")).toBe("drag");
+  expect(await strip.boundingBox()).toEqual({ x: 0, y: 0, width: page.viewportSize()!.width, height: 40 });
   // The retry control stays below the strip, so it can still be pressed.
   const retry = await recovery.getByRole("button").first().boundingBox();
   expect(retry!.y).toBeGreaterThan(40);
+});
+
+test("the strip is only there when no header is: not over the workspace, not over the connection screen", async ({ page }) => {
+  await nativeHost(page, "darwin");
+  await page.goto("/cockpit");
+  await expect(page.locator('[data-workspace-shell="desktop"]')).toBeVisible();
+  await expect(page.locator(".oc-mac-drag-strip")).toHaveCount(1);
+  await expect(page.locator(".oc-mac-drag-strip")).toBeHidden();
+  await page.goto("/connect");
+  await expect(page.locator(".oc-connection")).toBeVisible();
+  await expect(page.locator(".oc-mac-drag-strip")).toBeHidden();
+});
+
+test("Windows never renders the strip, even on a screen without a header", async ({ page }) => {
+  await nativeHost(page, "win32");
+  await page.route("**/v1/me", (route) => route.fulfill({ status: 503, json: { detail: "unavailable" } }));
+  await page.goto("/cockpit");
+  await expect(page.locator("#root > .oc-next-recovery")).toContainText("无法确认当前会话", { timeout: 60_000 });
+  await expect(page.locator(".oc-mac-drag-strip")).toHaveCount(0);
 });
