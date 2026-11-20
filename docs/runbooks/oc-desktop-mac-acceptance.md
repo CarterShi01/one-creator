@@ -119,31 +119,25 @@ npm --prefix frontend/client/host run test:ui
 ## 5. 应用内更新（新建的 macOS 用户里做，约 40 分钟）
 
 需要两个版本的开发包：当前版本 A 和版本号更高的 B（改 `package.json` 的 `version` 后重新构建）。
-应用内更新只认官网的已签名清单，所以这一节直接运行更新脚本，不经过界面。
+应用内更新只认官网的已签名清单，所以这一节用演练脚本直接运行应用自带的更新脚本，不经过界面：
 
 ```sh
-APP=/Applications/OC.app            # 安装的是 A
-ZIP=$PWD/dist/OC-<B>-mac-<arch>.zip
-TX=$HOME/Library/Application\ Support/OC/updates/transactions/manual
-mkdir -p "$TX"
-REL=$(python3 -c 'import json,sys;print(json.load(open(sys.argv[1]))["release_id"])' \
-  "$APP/Contents/Resources/runtime/runtime.json")
-/bin/sh "$APP/Contents/Resources/updates/mac-apply-update.sh" \
-  --archive "$ZIP" --sha256 "$(shasum -a 256 "$ZIP" | cut -d' ' -f1)" \
-  --expected-version <B> --rollback-version <A> --rollback-release "$REL" \
-  --app "$APP" --state-root "$HOME/.oc/product" \
-  --profile "$HOME/Library/Application Support/OC" \
-  --parent-pid 99999 --receipt "$TX/receipt.json" --transaction "$TX" --allow-unsigned
-echo "exit $?"; cat "$TX/receipt.json"; tail -20 "$TX/apply.log"
+# 安装的是 A；先退出 OC
+frontend/client/host/scripts/mac-update-rehearsal.sh dist/OC-<B>-mac-<arch>.zip
 ```
 
-先退出 OC 再运行（`--parent-pid` 给一个不存在的进程号即可）。
+它从已安装的应用里取出 `mac-apply-update.sh`，算好 SHA-256、当前版本和运行时标识，在
+`~/Library/Application Support/OC/updates/transactions/rehearsal-<时间>/` 下执行，最后打印退出码、
+回执和日志末尾。可选参数：`--inject-failure`（注入安装后的健康检查失败）、`--team-id <团队标识>`
+（签名包）、`--app`、`--state-root`。它不检查发布签名，只用于验收，不要用它分发任何东西。
+
+下表里“改参数”的场景（U4–U6）需要直接调用更新脚本：照演练脚本末尾拼出的参数改其中一项即可。
 
 | # | 场景 | 通过标准 |
 |---|---|---|
-| U1 | 未配置的客户端，A → B | 退出码 0；回执 `accepted`；`OC.app` 是 B 并自动打开；`$TX` 下没有 `rollback`、`candidate` |
+| U1 | 未配置的客户端，A → B | 退出码 0；回执 `accepted`；`OC.app` 是 B 并自动打开；事务目录 下没有 `rollback`、`candidate` |
 | U2 | 本机运行过 OC 并有数据，A → B | 同上；回执 `health.mode` 是 `create`，`preserved.ok` 是 `true`；打开后项目、登录都在，本机 OC 在运行 |
-| U3 | 加 `--inject-post-install-health-failure` | 退出码 2；回执 `rolled-back`；`OC.app` 仍是 A 并自动打开；数据都在 |
+| U3 | 演练脚本加 `--inject-failure` | 退出码 2；回执 `rolled-back`；`OC.app` 仍是 A 并自动打开；数据都在 |
 | U4 | `--sha256` 改错一位 | 退出码 1；回执 `failed`；`OC.app` 没动；A 被重新打开 |
 | U5 | 去掉 `--allow-unsigned`，加 `--team-id ABCDE12345` | 退出码 1；回执写明新应用的签名状态；`OC.app` 没动 |
 | U6 | OC 没退出就运行（`--parent-pid` 给 OC 的真实进程号） | 约 60 秒后退出码 1，回执 `failed`，写明 OC 没有退出 |
@@ -191,4 +185,4 @@ npm --prefix frontend/client/host run verify:release-artifact
 ## 记录
 
 每一项写：通过 / 没通过 / 没做，没通过的附现象和日志（`~/Library/Application Support/OC/logs`、
-`$TX/apply.log`、`~/.oc/product/instance/state/logs`）。结果追加到交接清单的「回执」一节。
+事务目录下的 `apply.log`、`~/.oc/product/instance/state/logs`）。结果追加到交接清单的「回执」一节。

@@ -60,7 +60,7 @@ if request["action"] in behaviour.get("fail", []):
     print(json.dumps({"ok": False, "error": {"message": "refused"}}))
     sys.exit(1)
 if request["action"] in behaviour.get("damage", []):
-    (Path(request["stateRoot"]).parent / "profile" / "oc-device-sessions.json").write_text("{}")
+    (Path(request["stateRoot"]).parent / "Application Support" / "OC" / "oc-device-sessions.json").write_text("{}")
 phase = {"status": behaviour.get("phase", "stopped"), "start": behaviour.get("started", "ready"), "stop": "stopped"}[request["action"]]
 mode = behaviour.get("mode")
 print(json.dumps({"ok": True, "result": {"mode": mode, "phase": phase if mode else "unconfigured"}}))
@@ -90,10 +90,11 @@ function fixture(context, { installed = {}, candidate = {}, local = false } = {}
   const root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "oc-mac-update-")));
   context.after(() => fs.rmSync(root, { recursive: true, force: true }));
   const paths = {
-    root, tools: path.join(root, "tools"), applications: path.join(root, "Applications"),
-    state: path.join(root, "state"), profile: path.join(root, "profile"),
-    transaction: path.join(root, "profile", "updates", "transactions", "0.4.18-to-0.4.19"),
-    receipt: path.join(root, "profile", "updates", "last-update.json"), log: path.join(root, "calls.log"),
+    // The real profile is "~/Library/Application Support/OC": every path the script takes may hold a space.
+    root, tools: path.join(root, "tools"), applications: path.join(root, "My Applications"),
+    state: path.join(root, "oc state"), profile: path.join(root, "Application Support", "OC"),
+    transaction: path.join(root, "Application Support", "OC", "updates", "transactions", "0.4.18-to-0.4.19"),
+    receipt: path.join(root, "Application Support", "OC", "updates", "last-update.json"), log: path.join(root, "calls.log"),
     archive: path.join(root, "OC-0.4.19-mac-arm64.zip"),
   };
   for (const directory of [paths.tools, paths.applications, paths.state, paths.transaction]) fs.mkdirSync(directory, { recursive: true });
@@ -319,4 +320,22 @@ test("the script asks for nothing that weakens the system's own checks", () => {
     assert(source.includes(contract), `the macOS updater lost ${contract}`);
   }
   assert.equal(fs.statSync(script).mode & 0o111, 0o111, "the script is shipped executable");
+});
+
+test("the rehearsal helper runs the installed application's own script and is not shipped", () => {
+  const helper = path.join(__dirname, "..", "scripts", "mac-update-rehearsal.sh");
+  const source = fs.readFileSync(helper, "utf8");
+  for (const shell of shells) assert.equal(spawnSync(shell[0], [...shell.slice(1), "-n", helper]).status, 0, shell.join(" "));
+  assert.match(source, /script="\$app\/Contents\/Resources\/updates\/mac-apply-update\.sh"/);
+  assert.match(source, /uname -s\)" = "Darwin"/);
+  assert.doesNotMatch(source.split("\n").filter((line) => !line.startsWith("#")).join("\n"), /xattr|sudo|spctl|--tool-root/);
+  const config = require("../electron-builder.config.cjs");
+  const shipped = JSON.stringify([config.extraResources, config.mac.extraResources, config.files]);
+  assert.equal(shipped.includes("mac-update-rehearsal"), false);
+  // Off a Mac it refuses before touching anything.
+  if (process.platform !== "darwin" && usable) {
+    const run = spawnSync("sh", [helper, "/nonexistent/OC-0.0.1-mac-arm64.zip"], { encoding: "utf8" });
+    assert.equal(run.status, 64);
+    assert.match(run.stderr, /macOS only/);
+  }
 });
