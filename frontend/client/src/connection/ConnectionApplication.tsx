@@ -269,9 +269,13 @@ export function ConnectionApplication({ host }: { host: NativeHost }) {
 
   useEffect(() => {
     // At application start, go straight to the Workspace when this computer is
-    // already connected, signed in and compatible with the server.
-    if (autoEnter.current && workspaceReady) { autoEnter.current = false; remember(ONBOARDED_KEY); navigateClient("/cockpit"); }
-    else if (autoEnter.current && state && auth && compatibility) autoEnter.current = false;
+    // already connected, signed in and compatible with the server. Once the
+    // first status says it is unconfigured, consume the launch intent: a
+    // connection the person starts moments later must still show onboarding.
+    if (!autoEnter.current || !state) return;
+    if (!state.mode) { autoEnter.current = false; return; }
+    if (workspaceReady) { autoEnter.current = false; remember(ONBOARDED_KEY); navigateClient("/cockpit"); }
+    else if (auth && compatibility) autoEnter.current = false;
   }, [workspaceReady, state, auth, compatibility]);
 
   useEffect(() => {
@@ -356,9 +360,12 @@ export function ConnectionApplication({ host }: { host: NativeHost }) {
     if (!chained && !verificationUrl) return;
     if (chained && openedClaim.current === null && !verificationUrl) void confirmOwner();
     else if (chained && openedClaim.current === null && verificationUrl) {
-      void openClaim(verificationUrl, operationHost(host, flowOperation.current)).catch(() => {
-        setFeedback({ message: "无法打开浏览器。请点「重新打开浏览器」再试一次。", error: true });
-      });
+      void openClaim(verificationUrl, operationHost(host, flowOperation.current)).then(
+        () => { void confirmOwner({ quiet: true }); },
+        () => {
+          setFeedback({ message: "无法打开浏览器。请点「重新打开浏览器」再试一次。", error: true });
+        },
+      );
     }
     const timer = window.setInterval(() => { void confirmOwner({ quiet: true }); }, OWNER_POLL_MS);
     return () => window.clearInterval(timer);

@@ -64,7 +64,7 @@ process.stdin.on("end", async () => {
   if (request.action === "create") {
     if (process.env.OC_DESKTOP_FIXTURE_OWNER_REQUIRED === "1") {
       state = {
-        ...state, mode: "create", endpoint: "http://127.0.0.1:8787",
+        ...state, mode: "create", endpoint: process.env.OC_DESKTOP_FIXTURE_ENDPOINT || "http://127.0.0.1:8787",
         phase: "authorization-required", local: { installed: true, ready: true },
         authorization: { verificationUrl: "https://home.example/console#claim=2222-3333" },
       };

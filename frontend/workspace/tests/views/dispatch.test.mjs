@@ -80,7 +80,12 @@ test("Task refs, links and reachability labels", () => {
 test("the setup instruction points at the selected OC's /setup and carries no managed commands", () => {
   const setup = agentSetupInstruction("https://selected.example.test");
   assert.equal(setup.setupUrl, "https://selected.example.test/setup");
-  assert.match(setup.instruction, /https:\/\/selected\.example\.test\/api\/setup/);
+  assert.equal(setup.mcpUrl, "https://selected.example.test/mcp");
+  assert.deepEqual(setup.commands.map((command) => command.id), ["claude", "codex"]);
+  assert.match(setup.instruction, /https:\/\/selected\.example\.test\/mcp/);
+  assert.match(setup.instruction, /https:\/\/selected\.example\.test\/setup/);
+  assert.match(setup.instruction, /work\/claim\/register-agent/);
+  assert.doesNotMatch(setup.instruction, /\/api\/setup/);
   assert.doesNotMatch(setup.instruction, /--managed|oc agent|Host/);
   assert.equal(agentSetupInstruction("http://evil.example.test"), null);
   assert.equal(agentSetupInstruction(""), null);

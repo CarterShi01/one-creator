@@ -117,7 +117,6 @@ export function reachabilityLabel(state: DispatchOverview["agents"][number]["sta
   return "需要你提醒";
 }
 
-/** The copyable sentence a person gives an Agent so it reads the selected OC's own setup page. */
 /** One Agent whose own MCP sign-in is known: the lines a person runs in its terminal. */
 export interface AgentConnectCommand {
   readonly id: "claude" | "codex";

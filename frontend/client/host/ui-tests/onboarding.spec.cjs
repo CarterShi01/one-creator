@@ -229,8 +229,14 @@ test("one click starts OC on this computer; a failed start is explained and chan
 });
 
 test("only a local OC continues first-owner setup; there is no Agent connection control", async ({}, info) => {
-  const { app, page } = await launch(info.outputPath("owner"), { OC_DESKTOP_FIXTURE_OWNER_REQUIRED: "1" });
+  const { server, origin } = await fakeServer();
+  let app;
   try {
+    const loaded = await launch(info.outputPath("owner"), {
+      OC_DESKTOP_FIXTURE_OWNER_REQUIRED: "1", OC_DESKTOP_FIXTURE_ENDPOINT: origin,
+    });
+    app = loaded.app;
+    const page = loaded.page;
     await firstScreen(app, page);
     await page.locator("#create-submit").click();
     // The claim page opens by itself, from the address this OC reported, with
@@ -244,7 +250,7 @@ test("only a local OC continues first-owner setup; there is no Agent connection 
     await expect(page.locator("#connect-agent")).toHaveCount(0);
     // ...and this computer's authorization starts at that OC, again by itself.
     await expect.poll(async () => (await app.evaluate(() => globalThis.openedExternal))
-      .some((url) => url.startsWith("http://127.0.0.1:8787/v1/auth/client/start?"))).toBe(true);
+      .some((url) => url.startsWith(`${origin}/v1/auth/client/start?`))).toBe(true);
     // Nothing has been exchanged, so nothing is signed in.
     await expect.poll(async () => (await page.evaluate(() => window.oc.auth.status())).phase).toBe("waiting");
     // The page cannot make the host open any other address as a claim page.
@@ -254,7 +260,10 @@ test("only a local OC continues first-owner setup; there is no Agent connection 
     const history = JSON.parse(require("node:fs").readFileSync(
       path.join(await app.evaluate(({ app: electronApp }) => electronApp.getPath("userData")), "connection", "fixture.json"), "utf8")).history;
     expect(history).toContain("owner-continue");
-  } finally { await app.close(); }
+  } finally {
+    if (app) await app.close();
+    await new Promise((resolve) => server.close(resolve));
+  }
 });
 
 test("a retained local OC resumes automatically after an installer replacement stopped its process tree", async ({}, info) => {
@@ -271,7 +280,10 @@ test("a retained local OC resumes automatically after an installer replacement s
   const app = await launchElectron(env);
   try {
     const page = await app.firstWindow();
-    await expect(page.locator("#phase")).toHaveText("运行中");
+    // A shared release machine can take several seconds to start Electron and
+    // the retained runtime process tree; this contract is eventual recovery,
+    // not a five-second performance gate.
+    await expect(page.locator("#phase")).toHaveText("运行中", { timeout: 15_000 });
     const saved = JSON.parse(fs.readFileSync(path.join(connection, "fixture.json"), "utf8"));
     expect(saved.history.slice(0, 2)).toEqual(["status", "start"]);
   } finally { await app.close(); }
