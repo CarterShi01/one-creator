@@ -156,6 +156,7 @@ def check() -> None:
             )})(),
         )
         repository = ObjectDbLeaseRepository(factory=runtime.relational)
+        connected: list[dict] = []
         leases = WorkLeaseApplication(
             work, repository, actor=identity.actor, clock=clock,
             credential=identity.credential,
@@ -163,6 +164,7 @@ def check() -> None:
             attention=attention,
             agent_aliases=lambda agent: frozenset({"pi"}) if agent == "pi-coding" else frozenset(),
             project_slugs=lambda: ("demo",),
+            connections=lambda: list(connected),
         )
 
         first = _automatic(work, "Prepare")
@@ -366,6 +368,40 @@ def check() -> None:
         assert agents["workbuddy"]["state"] == "needs_reminder"
         pinged = leases.ping_agent(agents["workbuddy"]["agent_key"])
         assert pinged["agent"]["probe_pending"] is True
+
+        # An Agent the person authorized over MCP is on the roster at once,
+        # before it has declared anything about itself.  What it has not said
+        # is unknown, not guessed; it is derived, so it cannot be probed and it
+        # disappears with its authorization.
+        before = len(leases.dispatch_status()["agents"])
+        connected.append({"client_id": "oc_client_new", "label": "Claude Code",
+                          "connected_at": clock(), "last_seen_at": None})
+        # The connection that already registered is not listed twice.
+        connected.append({"client_id": "oc-hand-phone", "label": "Phone", "connected_at": clock()})
+        roster = leases.dispatch_status()["agents"]
+        assert len(roster) == before + 1
+        fresh = next(row for row in roster if row["client_id"] == "oc_client_new")
+        assert fresh["registered"] is False and fresh["label"] == "Claude Code"
+        assert fresh["agent"] == "mcp" and fresh["state"] == "needs_reminder"
+        assert fresh["last_seen_at"] is None and fresh["probe_pending"] is False
+        assert all(row["registered"] is True for row in roster if row is not fresh)
+        try:
+            leases.ping_agent(fresh["agent_key"])
+        except (LookupError, ValueError, PermissionError):
+            pass
+        else:
+            raise AssertionError("an Agent that has not registered cannot be probed")
+        # Once it registers, its own declaration replaces the derived row.
+        identity.use("alice", "oc_client_new")
+        leases.register_agent("claude", "human")
+        roster = leases.dispatch_status()["agents"]
+        assert len(roster) == before + 1
+        assert next(row for row in roster if row["client_id"] == "oc_client_new")["registered"] is True
+        identity.use("alice", "oc-hand-phone")
+        # A malformed row from Account never hides the Agents that did register.
+        connected.append(None)  # type: ignore[arg-type]
+        assert len(leases.dispatch_status()["agents"]) == before + 1
+        connected.clear()
 
         # An Agent that declares the Projects it serves is offered only their Tasks.
         identity.use("alice", "oc-hand-studio")

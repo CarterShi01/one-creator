@@ -91,6 +91,28 @@ async def check() -> None:
             status = await api.invoke_read_only("work/dispatch-status")
             assert status["held"][0]["question"]["id"] == asked["question_id"]
             assert status["agents"][0]["agent"] == "claude"
+            assert [row["registered"] for row in status["agents"]] == [True]
+
+            # Allowing an Agent over MCP puts it on the roster at once: it is
+            # read from the person's live authorizations, with the name the
+            # Agent's client registered and nothing of the credential itself.
+            registered = services.account_oauth.register_client(
+                client_name="Claude Code", redirect_uris=["http://127.0.0.1:53999/callback"],
+            )
+            issued = services.account_api.issue_credential(
+                "oauth-roster-fixture", owner="alice", engine="mcp", kind="oauth_mcp",
+                ttl_seconds=3600, oauth_client_id=registered["client_id"],
+                oauth_resource="https://oc.example/mcp", oauth_scopes=["oc:mcp"],
+            )
+            status = await api.invoke_read_only("work/dispatch-status")
+            connection = [row for row in status["agents"] if not row["registered"]]
+            assert len(connection) == 1 and connection[0]["label"] == "Claude Code"
+            assert connection[0]["client_id"] == registered["client_id"]
+            assert issued["token"] not in str(status) and "oauth-roster-fixture" not in str(status)
+            # Revoking the authorization takes it off the roster.
+            services.account_api.revoke_credential("oauth-roster-fixture", owner="alice", kind="oauth_mcp")
+            status = await api.invoke_read_only("work/dispatch-status")
+            assert [row["registered"] for row in status["agents"]] == [True]
 
             await api.invoke("work/answer-task-question", {
                 "project": "apollo", "task_id": task["id"], "answer": "Yes",

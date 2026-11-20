@@ -135,6 +135,10 @@ class WorkLeaseApplication:
     project_slugs: Callable[[], tuple[str, ...]] | None = None
     audit: Callable[[dict], object] | None = None
     changes: ChangePublisher | None = None
+    #: The current person's Agent connections that hold a live MCP
+    #: authorization (``client_id``, ``label``, ``connected_at``,
+    #: ``last_seen_at``).  Read from Account; Work never stores them.
+    connections: Callable[[], list[dict]] | None = None
 
     # ------------------------------------------------------------ helpers
     def _save_lease(self, lease: dict, *, expected_revision: int) -> dict:
@@ -1096,8 +1100,46 @@ class WorkLeaseApplication:
         return {"ok": True, "lease": self._public(saved)}
 
     # ----------------------------------------------------------- dispatch
+    def _connected_only(self, presences: list[dict], *, now: str) -> list[dict]:
+        """Agents the person authorized over MCP that have not declared themselves.
+
+        A connection is on the roster from the moment the person allowed it.
+        What it has not told OC yet (its kind, how it wakes, its Projects) is
+        shown as unknown, never guessed, and it cannot be probed until it
+        registers.  The view is derived on every read; nothing is stored here,
+        so revoking the authorization removes the row.
+        """
+
+        if self.connections is None:
+            return []
+        try:
+            rows = list(self.connections() or ())
+        except Exception:
+            # The roster of declared Agents must not fail with Account.
+            return []
+        declared = {str(row.get("client_id") or "") for row in presences}
+        views = []
+        for row in rows:
+            if not isinstance(row, dict):
+                continue
+            client = clean_text(row.get("client_id"), 200)
+            if not client or client in declared:
+                continue
+            seen = row.get("last_seen_at") or None
+            views.append({
+                "agent_key": "connection-" + hashlib.sha256(client.encode("utf-8")).hexdigest()[:24],
+                "agent": "mcp", "client_id": client,
+                "label": clean_text(row.get("label"), 120) or "MCP Agent",
+                "wake_detail": "", "projects": [],
+                **reachability({"wake_level": "human", "last_seen_at": seen}, now=now),
+                "registered": False,
+                "connected_at": row.get("connected_at") or None,
+            })
+        return sorted(views, key=lambda item: (item["connected_at"] or "", item["agent_key"]))
+
     def _agent_view(self, presence: dict, *, now: str) -> dict:
         view = {
+            "registered": True,
             "agent_key": presence["agent_key"], "agent": presence["agent"],
             "client_id": presence.get("client_id") or "",
             "last_seen_at": presence.get("last_seen_at"),
@@ -1179,7 +1221,8 @@ class WorkLeaseApplication:
             "control": self.repository.control(TENANT_SCOPE),
             "projects": projects,
             "held": held,
-            "agents": [self._agent_view(row, now=now) for row in presences],
+            "agents": ([self._agent_view(row, now=now) for row in presences]
+                       + self._connected_only(presences, now=now)),
             "machines": self._machines(presences, held, now=now),
             "settings": {
                 "lease_seconds": self.settings.ttl_seconds,

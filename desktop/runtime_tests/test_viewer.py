@@ -36,7 +36,7 @@ class ViewerTests(unittest.TestCase):
         result = self.call("connect-view", endpoint="https://brain.example", confirmed=True)
         self.assertEqual(result["mode"], "join")
         self.assertTrue(result["viewerOnly"])
-        self.assertEqual(result["authorizationScope"], "browser-session")
+        self.assertEqual(result["authorizationScope"], "device-authorization")
         self.assertEqual(result["agents"], [])
         self.assertNotIn("execution", result)
         self.assertEqual(self.call("status")["phase"], "ready")

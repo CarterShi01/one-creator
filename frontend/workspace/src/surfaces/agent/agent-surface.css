@@ -15,6 +15,10 @@
 .oc-agent-detail article header { display: flex; justify-content: space-between; gap: 1rem; }
 .oc-agent-copy { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: .45rem; }
 .oc-agent-copy code { overflow-wrap: anywhere; background: var(--oc-color-canvas); padding: .65rem; }
+.oc-agent-copy code { white-space: pre-wrap; }
+.oc-agent-setup-command { display: grid; gap: .45rem; }
+.oc-agent-setup-command h3 { margin: 0; font-size: .875rem; }
+.oc-agent-card__note { margin: 0; color: var(--oc-color-steel); font-size: .8125rem; }
 .oc-agent-copy > span { grid-column: 1 / -1; min-height: 1rem; color: var(--oc-color-trace); }
 .oc-reconcile-context-strip { display: grid; grid-template-columns: minmax(8rem, 1fr) auto minmax(8rem, 1fr) auto minmax(8rem, 1fr) auto minmax(8rem, 1fr); align-items: center; width: 100%; gap: .65rem; }
 .oc-reconcile-context-strip > span { display: grid; grid-template-columns: auto 1fr; column-gap: .55rem; align-items: baseline; min-width: 0; }

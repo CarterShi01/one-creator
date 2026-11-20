@@ -559,6 +559,7 @@ class ApplicationServices:
             agent_aliases=self._agent_kind_aliases,
             project_slugs=lambda: tuple(row.slug for row in self.project_repository.projects()),
             audit=self._audit_work_lease,
+            connections=self._authorized_agents,
         )
         from ..modules.automation import AutomationActor, AutomationApplication
         from ..modules.message.domain import is_external, module_of
@@ -710,6 +711,44 @@ class ApplicationServices:
             "label": str(claims.get("hand") or principal.client_id or ""),
             "kind": str(claims.get("credential_kind") or ""),
         }
+
+    def _authorized_agents(self) -> list[dict]:
+        """The caller's Agents that hold a live MCP authorization, one per OAuth client.
+
+        An authorization is live while its access credential is not revoked and
+        could still be renewed.  The name is the one the Agent's client gave
+        when it registered itself for OAuth; no credential leaves this method.
+        """
+
+        owner = str(self.caller().principal_id)
+        horizon = account_oauth.REFRESH_TTL_SECONDS
+
+        def instant(value: object) -> datetime:
+            parsed = datetime.fromisoformat(str(value).strip().replace("Z", "+00:00"))
+            return parsed if parsed.tzinfo else parsed.replace(tzinfo=timezone.utc)
+
+        now = instant(self.clock())
+        latest: dict[str, dict] = {}
+        for row in self.account_api.list_credentials(owner):
+            client = str(row.get("oauth_client_id") or "")
+            issued = str(row.get("issued_at") or "")
+            if row.get("kind") != "oauth_mcp" or row.get("revoked") or not client or not issued:
+                continue
+            try:
+                if (now - instant(issued)).total_seconds() > horizon:
+                    continue
+            except (TypeError, ValueError):
+                continue
+            entry = latest.setdefault(client, {"client_id": client, "connected_at": issued,
+                                               "last_seen_at": None})
+            entry["connected_at"] = min(entry["connected_at"], issued)
+            seen = row.get("last_seen")
+            if isinstance(seen, str) and seen and (entry["last_seen_at"] is None or seen > entry["last_seen_at"]):
+                entry["last_seen_at"] = seen
+        for client, entry in latest.items():
+            registered = self.account_oauth.get_client(client) or {}
+            entry["label"] = str(registered.get("client_name") or "")
+        return list(latest.values())
 
     def _information_notice(self, event: dict) -> object:
         """One message per event received from outside, for whoever let it in."""

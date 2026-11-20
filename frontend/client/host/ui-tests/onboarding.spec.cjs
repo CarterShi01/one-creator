@@ -160,14 +160,14 @@ test("a joined client signs this device in through the server and enters the bun
     await expect(page.locator("#role-label")).toHaveText("已连接其他电脑上的 OC");
     await expect(page.locator("#skip-agent")).toBeVisible();
     expect(server.lastStart.searchParams.get("code_challenge_method")).toBe("S256");
-    // Step three: one sentence for every Agent; terminal commands stay behind a disclosure.
-    await expect(page.locator("#agent-prompt")).toContainText(`${origin}/mcp`);
-    await expect(page.locator("#agent-prompt")).toContainText(`${origin}/setup`);
-    await expect(page.locator("#agent-command")).toBeHidden();
-    await page.locator("#agent-terminal > summary").click();
-    await expect(page.locator("#agent-command")).toContainText(`claude mcp add --transport http oc ${origin}/mcp`);
+    // Step three: the exact command for the chosen Agent comes first; a sentence serves any other Agent.
+    await expect(page.locator("#agent-command")).toHaveText(`claude mcp add --transport http oc ${origin}/mcp`);
     await page.locator("#agent-codex").click();
     await expect(page.locator("#agent-command")).toContainText(`codex mcp add oc --url ${origin}/mcp`);
+    await page.locator("#agent-other").click();
+    await expect(page.locator("#agent-prompt")).toContainText(`${origin}/mcp`);
+    await expect(page.locator("#agent-prompt")).toContainText(`${origin}/setup`);
+    await expect(page.locator("#agent-prompt")).toContainText("work/claim/register-agent");
     await expect(page.locator("#enter-workspace")).toHaveCount(0);
     const state = await page.evaluate(() => window.oc.server.invoke("status"));
     expect(state.viewerOnly).toBe(true);

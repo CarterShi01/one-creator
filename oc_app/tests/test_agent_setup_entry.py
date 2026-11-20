@@ -39,12 +39,50 @@ class SetupEntryTests(unittest.TestCase):
         self.assertEqual(status, 200)
         self.assertEqual(body["schema_version"], "oc.agent-setup/2")
         self.assertEqual(body["oc_origin"], "https://my-oc.example")
-        self.assertEqual(body["software"]["state"], "unavailable")
+        # Connecting is one MCP endpoint and one browser consent, said first.
+        self.assertEqual(list(body)[:7], ["schema_version", "product", "oc_origin", "setup_url",
+                                          "contract_url", "connect", "direct_mcp"])
+        self.assertEqual(body["connect"]["preferred"], "direct_mcp")
+        self.assertEqual(len(body["connect"]["steps"]), 3)
+        self.assertIn("https://my-oc.example/mcp", body["connect"]["steps"][0])
+        self.assertIn("work/claim/register-agent", body["connect"]["steps"][2])
+        self.assertIn("OC Client", body["connect"]["not_needed"])
+        self.assertIs(body["direct_mcp"]["preferred"], True)
         self.assertEqual(body["direct_mcp"]["endpoint"], "https://my-oc.example/mcp")
-        self.assertEqual(body["direct_mcp"]["clients"][0]["add_command"],
+        clients = {client["id"]: client for client in body["direct_mcp"]["clients"]}
+        self.assertEqual(clients["claude"]["add_command"],
+                         "claude mcp add --transport http oc https://my-oc.example/mcp")
+        self.assertEqual(clients["codex"]["add_command"],
                          "codex mcp add oc --url https://my-oc.example/mcp")
-        self.assertEqual(body["direct_mcp"]["clients"][0]["login_command"],
-                         "codex mcp login oc")
+        self.assertEqual(clients["codex"]["login_command"], "codex mcp login oc")
+        self.assertEqual(body["direct_mcp"]["after_connect"]["tool"], "work/claim/register-agent")
+        self.assertEqual(body["direct_mcp"]["after_connect"]["tool"], body["dispatch"]["tools"]["register"])
+        # An OC without the optional command-line Client is complete: it says
+        # so, and offers no path made of nulls.
+        self.assertEqual(body["software"]["state"], "not_offered")
+        self.assertIs(body["software"]["optional"], True)
+        self.assertIn("direct_mcp", body["software"]["reason"])
+        self.assertEqual(body["platforms"], [])
+        self.assertTrue(all("enroll_command" not in agent for agent in body["agents"]))
+
+        def nulls(value, path="$"):
+            if isinstance(value, dict):
+                for key, item in value.items():
+                    yield from nulls(item, f"{path}.{key}")
+            elif isinstance(value, list):
+                for index, item in enumerate(value):
+                    yield from nulls(item, f"{path}[{index}]")
+            elif value is None and path != "$.software.version":
+                yield path
+        connecting = {key: body[key] for key in ("connect", "direct_mcp", "software", "platforms", "agents")}
+        self.assertEqual(list(nulls(connecting)), [])
+        guide = api.setup_guide("https://my-oc.example").body.decode("utf-8")
+        self.assertIn("一个 MCP 地址，一次浏览器同意", guide)
+        self.assertIn("claude mcp add --transport http oc https://my-oc.example/mcp", guide)
+        self.assertIn("work/claim/register-agent", guide)
+        self.assertLess(guide.index("claude mcp add"), guide.index("外部桌面 Agent 按能力分档"))
+        self.assertNotIn("oc enroll", guide)
+        self.assertNotIn("尚未发布", guide)
         self.assertNotIn("provider", body)
         self.assertEqual(path_owner("/api/setup"), "distribution")
         entries = {entry.path: entry.auth for entry in public_surface()}
@@ -67,10 +105,17 @@ class SetupEntryTests(unittest.TestCase):
                 }))
             publish("distribution/client/old.py")
             catalog = ReleaseCatalog(root)
-            self.assertEqual(setup_contract("https://my-oc.example", catalog)["software"]["state"], "unavailable")
+            stale = setup_contract("https://my-oc.example", catalog)
+            self.assertEqual(stale["software"]["state"], "unavailable")
+            self.assertEqual(stale["platforms"], [])
+            self.assertIn("direct_mcp", stale["software"]["reason"])
             publish("lib/distribution/client/enrollment.py")
             value = setup_contract("https://my-oc.example", catalog)
             self.assertEqual(value["software"]["state"], "available")
+            self.assertEqual([row["platform"] for row in value["platforms"]], ["linux", "macos", "windows"])
+            self.assertEqual(value["agents"][0]["enroll_command"], "oc enroll --agent claude")
+            # Even with the optional Client published, direct MCP stays the way to connect.
+            self.assertEqual(value["connect"]["preferred"], "direct_mcp")
             self.assertTrue(value["platforms"][0]["enrollment_command"].endswith("enroll --agent mcp"))
             self.assertNotIn("--managed", value["platforms"][0]["enrollment_command"])
             (root / "client.tar.gz").write_bytes(b"changed")

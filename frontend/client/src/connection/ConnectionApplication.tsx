@@ -4,6 +4,7 @@ import { currentOperationId } from "@/platform/diagnostics";
 import { BrandMark, Dialog } from "@/ui/primitives";
 import { navigateClient } from "../router";
 import { useConnectionState } from "@/query/connection-state";
+import { agentConnectCommands, agentConnectSentence } from "@/query";
 import { onboardingPhases, redactedState } from "./phases";
 import "./connection.css";
 
@@ -20,8 +21,10 @@ import "./connection.css";
  *    itself for each, one after the other, and this screen continues by itself
  *    when the server says it is done. Nothing here can be marked as done by a
  *    click, a stored flag or an opened window.
- * 3. 连接第一个 Agent — one sentence to hand to any Agent. As soon as an Agent
- *    is connected the client opens the Workspace on Agent › 连接.
+ * 3. 连接第一个 Agent — one command for Claude Code or Codex, or one sentence for
+ *    any other Agent: connecting is an MCP address and one browser consent, and
+ *    never goes through this application. As soon as an Agent is connected the
+ *    client opens the Workspace on Agent › 连接.
  *
  * Someone who has finished this before sees the same screen as plain connection
  * settings; management, uninstall preparation and diagnostics stay below.
@@ -47,7 +50,7 @@ const AUTH_FAILURES: Record<string, string> = {
   keychain_unavailable: "系统钥匙串不可用，无法安全保存这台电脑的登录状态。",
 };
 
-type TerminalAgent = "claude-code" | "codex";
+type KnownAgent = "claude" | "codex" | "other";
 type Stage = "checking" | "choose" | "finish" | "agent" | "settings";
 
 /** Where the private-cloud installation is explained (the official site). */
@@ -103,25 +106,6 @@ function addressOf(value: string): { readonly origin: string; readonly host: str
   } catch { return null; }
 }
 
-/** The one sentence a person hands to any Agent; the Agent reads the guide and connects itself. */
-function agentSentence(mcpUrl: string, guideUrl: string): string {
-  return `请把你自己接入我的 OC：${mcpUrl} 。接入指引在 ${guideUrl} ，请先说明会做哪些改动，经我确认后再执行。`;
-}
-
-/** Terminal commands for the Agents that have one; kept out of the main path. */
-function terminalCommand(kind: TerminalAgent, mcpUrl: string) {
-  if (kind === "claude-code") {
-    return {
-      intro: "在终端里运行下面这一行，然后在 Claude Code 里输入 /mcp，按提示在浏览器中授权即可。",
-      command: `claude mcp add --transport http oc ${mcpUrl}`,
-    };
-  }
-  return {
-    intro: "在终端里依次运行下面两行；第二行会打开浏览器完成授权。",
-    command: `codex mcp add oc --url ${mcpUrl}\ncodex mcp login oc`,
-  };
-}
-
 function StepIndicator({ current, compact = false }: { current: number; compact?: boolean }) {
   return <ol className="oc-connection__steps" data-compact={compact || undefined} aria-label="开始使用的三个步骤">
     {STEPS.map((label, index) => <li key={label} data-state={index < current ? "done" : index === current ? "current" : "todo"}
@@ -146,7 +130,7 @@ export function ConnectionApplication({ host }: { host: NativeHost }) {
   const [showJoin, setShowJoin] = useState(Boolean(linkedEndpoint));
   /** An OC address that arrived by link (or was typed): shown for the person to confirm. */
   const [joinTarget, setJoinTarget] = useState(linkedEndpoint);
-  const [terminalAgent, setTerminalAgent] = useState<TerminalAgent>("claude-code");
+  const [agentKind, setAgentKind] = useState<KnownAgent>("claude");
   const [copyNote, setCopyNote] = useState("");
   /** `null` until the first answer, so "no Agent yet" is never assumed. */
   const [connectedAgents, setConnectedAgents] = useState<number | null>(null);
@@ -246,8 +230,9 @@ export function ConnectionApplication({ host }: { host: NativeHost }) {
   const endpoint = state?.endpoint ?? null;
   const guideUrl = endpoint ? `${endpoint}/setup` : "";
   const mcpUrl = endpoint ? `${endpoint}/mcp` : "";
-  const sentence = endpoint ? agentSentence(mcpUrl, guideUrl) : "";
-  const terminal = endpoint ? terminalCommand(terminalAgent, mcpUrl) : null;
+  const sentence = endpoint ? agentConnectSentence(endpoint) : "";
+  const commands = endpoint ? agentConnectCommands(mcpUrl) : [];
+  const command = commands.find((item) => item.id === agentKind) ?? null;
   const stage: Stage = !state ? "checking"
     : !configured ? "choose"
       : !workspaceReady ? "finish"
@@ -469,33 +454,38 @@ export function ConnectionApplication({ host }: { host: NativeHost }) {
   }
 
   const agentPanel = endpoint ? <section className="agent-instructions" aria-labelledby="agent-title">
-    <h2 id="agent-title">{stage === "agent" ? "把这句话发给你的 Agent" : "连接 Agent"}</h2>
+    <h2 id="agent-title">{stage === "agent" ? "选择你的 Agent" : "连接 Agent"}</h2>
     {(connectedAgents ?? 0) > 0 ? <p id="agent-connected" className="oc-connection__success" role="status">✓ 已有 Agent 连接到这个 OC。</p> : null}
-    <p>每一种 Agent 都用同一句话。Agent 会按指引自己完成连接，过程中需要你在浏览器里同意一次；浏览器会显示一段一次性的验证码，把它交回同一段对话即可。验证码不是密码，只能用一次。</p>
-    <pre id="agent-prompt">{sentence}</pre>
-    <div className="actions">
-      <button id="copy-agent-prompt" type="button" onClick={() => copy(sentence, "已复制，去发给你的 Agent 吧。")}>复制这句话</button>
-      <button className="quiet" type="button" onClick={() => { void host.openExternal(guideUrl); }}>查看完整接入说明</button>
+    <p>连接一个 Agent 只有两样东西：这个 OC 的 MCP 地址，和你在浏览器里同意一次。{local ? "在这台电脑上的 Agent 里做就行。" : "在 Agent 所在的电脑上做就行，那台电脑不需要安装 OC。"}</p>
+    <div className="choices" role="group" aria-label="选择你使用的 Agent">
+      {([["claude", "Claude Code"], ["codex", "Codex"], ["other", "其他 Agent"]] as const).map(([kind, name]) =>
+        <button key={kind} id={`agent-${kind}`} className="choice" type="button" aria-pressed={agentKind === kind} onClick={() => { setAgentKind(kind); setCopyNote(""); }}>
+          <strong>{name}</strong>
+        </button>)}
     </div>
-    <p role="status" aria-live="polite">{copyNote}</p>
-    <div className="oc-connection__agents" aria-label="支持的 Agent">
-      <span>支持</span>
-      <ul>{SUPPORTED_AGENTS.map((name) => <li key={name}><i aria-hidden="true">{name.slice(0, 1)}</i>{name}</li>)}
-        <li data-more>以及其他支持 MCP 的 Agent</li></ul>
-    </div>
-    <details id="agent-terminal"><summary>用终端命令连接 Claude Code 或 Codex</summary>
-      <div className="choices" role="group" aria-label="选择你使用的 Agent">
-        {([["claude-code", "Claude Code"], ["codex", "Codex"]] as const).map(([kind, name]) =>
-          <button key={kind} id={`agent-${kind}`} className="choice" type="button" aria-pressed={terminalAgent === kind} onClick={() => { setTerminalAgent(kind); setCopyNote(""); }}>
-            <strong>{name}</strong>
-          </button>)}
-      </div>
-      <p>{terminal?.intro}</p>
-      <pre id="agent-command">{terminal?.command}</pre>
+    {command ? <>
+      <p>在终端里运行：</p>
+      <pre id="agent-command">{command.lines.join("\n")}</pre>
+      <p>{command.then}</p>
       <div className="actions">
-        <button className="secondary" type="button" onClick={() => copy(terminal?.command ?? "", "命令已复制。")}>复制命令</button>
+        <button id="copy-agent-command" type="button" onClick={() => copy(command.lines.join("\n"), "命令已复制，去 Agent 的终端里运行吧。")}>复制命令</button>
+        <button className="quiet" type="button" onClick={() => { void host.openExternal(guideUrl); }}>查看完整接入说明</button>
       </div>
-    </details>
+    </> : <>
+      <p>把这句话发给它。支持 MCP 的 Agent 会自己添加这个地址并发起登录，过程中需要你在浏览器里同意一次。</p>
+      <pre id="agent-prompt">{sentence}</pre>
+      <div className="actions">
+        <button id="copy-agent-prompt" type="button" onClick={() => copy(sentence, "已复制，去发给你的 Agent 吧。")}>复制这句话</button>
+        <button className="quiet" type="button" onClick={() => { void host.openExternal(guideUrl); }}>查看完整接入说明</button>
+      </div>
+      <div className="oc-connection__agents" aria-label="支持的 Agent">
+        <span>支持</span>
+        <ul>{SUPPORTED_AGENTS.map((name) => <li key={name}><i aria-hidden="true">{name.slice(0, 1)}</i>{name}</li>)}
+          <li data-more>以及其他支持 MCP 的 Agent</li></ul>
+      </div>
+    </>}
+    <p role="status" aria-live="polite">{copyNote}</p>
+    <p className="oc-connection__note">你在浏览器里同意之后，这个 Agent 就会出现在「Agent 与连接」里。少数不能自己打开浏览器的 Agent 会给你一段一次性验证码，把它交回同一段对话即可；验证码不是密码，只能用一次。</p>
     {local ? <p className="oc-connection__note">这台电脑上的 OC 只接受这台电脑上的应用和 Agent 连接。要用手机、其他电脑或运行在云端的 Agent 访问，请把 OC 安装到你自己的云服务器上；这台电脑上的数据可以备份后恢复到服务器。<button className="quiet" type="button" onClick={() => { void host.openExternal(`${OFFICIAL_SITE}/#linux-headless`); }}>查看服务器安装方法</button></p> : null}
   </section> : null;
 

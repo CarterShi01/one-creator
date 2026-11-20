@@ -118,16 +118,49 @@ export function reachabilityLabel(state: DispatchOverview["agents"][number]["sta
 }
 
 /** The copyable sentence a person gives an Agent so it reads the selected OC's own setup page. */
-export function agentSetupInstruction(publicOrigin: string): { readonly setupUrl: string; readonly instruction: string } | null {
+/** One Agent whose own MCP sign-in is known: the lines a person runs in its terminal. */
+export interface AgentConnectCommand {
+  readonly id: "claude" | "codex";
+  readonly label: string;
+  readonly lines: readonly string[];
+  /** What the person does after the lines, in the Agent itself. */
+  readonly then: string;
+}
+
+/** The exact commands for the Agents that sign in to an MCP server themselves. */
+export function agentConnectCommands(mcpUrl: string): readonly AgentConnectCommand[] {
+  return [
+    { id: "claude", label: "Claude Code", lines: [`claude mcp add --transport http oc ${mcpUrl}`],
+      then: "然后在 Claude Code 里输入 /mcp，选择 oc，在浏览器里同意一次。" },
+    { id: "codex", label: "Codex", lines: [`codex mcp add oc --url ${mcpUrl}`, "codex mcp login oc"],
+      then: "第二行会打开浏览器，在里面同意一次。" },
+  ];
+}
+
+/**
+ * The sentence for any other Agent that speaks MCP. It names the two things
+ * connecting consists of, so the Agent does not have to discover them.
+ */
+export function agentConnectSentence(origin: string): string {
+  return `请把你自己接入我的 OC：把 ${origin}/mcp 添加为名为 oc 的 MCP 服务（streamable-http），`
+    + "然后发起它的 MCP 登录，我会在浏览器里同意一次。"
+    + "连接成功后调用一次 work/claim/register-agent 登记你自己。"
+    + `不要向我要密码或 token；做不到的步骤如实告诉我。完整说明在 ${origin}/setup 。`;
+}
+
+export function agentSetupInstruction(publicOrigin: string): {
+  readonly setupUrl: string;
+  readonly mcpUrl: string;
+  readonly commands: readonly AgentConnectCommand[];
+  readonly instruction: string;
+} | null {
   const origin = setupOrigin(publicOrigin.replace(/\/+$/, "/"));
   if (!origin) return null;
   return {
     setupUrl: `${origin}/setup`,
-    instruction: `请读取 ${origin}/setup 和 ${origin}/api/setup 的机器可读接入合同，核对 OC 地址 ${origin}，`
-      + "识别你自己的产品与环境后，按合同完成 OC 的 MCP 接入与授权（只把浏览器给出的一次性验证码交回当前对话，不要索取或传递我的密码和登录凭据）；"
-      + "然后按合同 dispatch 段落选择你能做到的最强唤醒方式，创建定时任务或安装钩子前先问我；"
-      + "用 register-agent 登记你自己、唤醒方式和你服务的项目，再在一个新会话里调用一次 next-task。"
-      + "做不到的步骤如实告诉我，不要编造成功。",
+    mcpUrl: `${origin}/mcp`,
+    commands: agentConnectCommands(`${origin}/mcp`),
+    instruction: agentConnectSentence(origin),
   };
 }
 

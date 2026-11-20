@@ -127,6 +127,14 @@ export interface DispatchAgent {
   readonly probe_pending: boolean;
   readonly machine?: string;
   readonly machine_label?: string;
+  /**
+   * False for an Agent the person allowed over MCP that has not declared
+   * itself yet: its kind, wake level and Projects are unknown and it cannot be
+   * probed. Absent from older servers, which listed only registered Agents.
+   */
+  readonly registered?: boolean;
+  /** When the person allowed the connection; only on an unregistered row. */
+  readonly connected_at?: string | null;
 }
 
 /** A schedule an OC Autopilot keeps on its machine; OC only shows it. */

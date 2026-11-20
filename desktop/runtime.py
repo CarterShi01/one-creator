@@ -845,9 +845,12 @@ def _snapshot(state, effects):
         return result
     endpoint = state["endpoint"]
     if state["viewerOnly"]:
-        result.update(viewerOnly=True, authorizationScope="browser-session",
+        # What this computer may do is decided by the device session that OC
+        # issues after the person allows it in the browser, never by this state.
+        result.update(viewerOnly=True, authorizationScope="device-authorization",
                       phase="ready" if effects.probe(endpoint) else "offline")
-        result["nextStep"] = "Open Workspace; its browser session decides access. Agent enrollment is separate."
+        result["nextStep"] = ("Allow this computer in the browser; the OC then issues its device session. "
+                              "Connecting an Agent is separate and does not go through this application.")
         return result
     if state["mode"] == "join" or state["agents"]:
         result.update(effects.machine_metadata(endpoint))

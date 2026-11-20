@@ -122,6 +122,20 @@ Date: 2026-11-20
 2. 验证码重放、过期各一次 → 失败。
 3. 撤销该 Agent 不影响 Client 设备会话；撤销 Client 设备不影响 Agent。
 
+### D2. Agent 接入的三处改动（ADR 0163，在第一次黑盒验收之后追加）
+
+1. `curl <OC>/api/setup`：前几个键依次是 `connect`、`direct_mcp`；`software.state` 为 `not_offered`，
+   `platforms` 为空数组，`connect/direct_mcp/software/platforms/agents` 里除 `software.version` 外没有 null。
+2. 不装 OC 客户端，在一台只有 Claude Code 的机器上执行 `claude mcp add --transport http oc <OC>/mcp`，
+   `/mcp` 授权。浏览器点允许后，**不做任何别的事**，在另一台电脑的客户端「Agent 与连接」里应立刻看到一张
+   “已连接”卡片（名称为 Claude Code，标注尚未登记，没有“叫一声”）。
+3. 让该 Agent 调用一次 `work/claim/register-agent`：同一张卡片变为已登记（显示种类与唤醒方式，出现“叫一声”），
+   列表里不出现第二条。
+4. 在「成员与凭证」撤销这个连接：卡片消失。
+5. 客户端「连接 Agent」一步：默认选中 Claude Code 并直接显示那一行命令；切到 Codex 显示两行；
+   “其他 Agent”才显示一句话。
+6. 网页 `<OC>/setup`：命令在最上方；没有“不可用”“尚未发布”字样。
+
 ### E. 发布
 
 仅在 A–D 全部通过后：部署 Carter 中心 → 官网 Windows 版本与更新元数据。发布前备份 Home state 与实例，记录

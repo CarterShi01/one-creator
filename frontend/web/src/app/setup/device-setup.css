@@ -78,3 +78,7 @@
 }
 @media (prefers-reduced-motion: reduce) { .oc-device-setup * { scroll-behavior: auto !important; transition: none !important; } }
 .oc-device-setup .oc-brand-mark { color: var(--oc-color-trace); }
+.oc-device-setup__commands { display: grid; gap: var(--oc-space-3); }
+.oc-device-setup__commands article { display: grid; gap: var(--oc-space-2); }
+.oc-device-setup__commands h2 { margin: 0; font-size: .9375rem; }
+.oc-device-setup__commands pre { margin: 0; padding: var(--oc-space-3) var(--oc-space-4); overflow: auto; border: 1px solid var(--oc-color-line); border-radius: var(--oc-radius-medium); background: var(--oc-color-workspace); font-size: .8125rem; line-height: 1.7; white-space: pre-wrap; overflow-wrap: anywhere; }

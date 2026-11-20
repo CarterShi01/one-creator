@@ -162,23 +162,32 @@ test("first run starts with two circles, then the browser confirmations follow b
   expect(chained.signIns).toBe(1);
   expect(chained.actions).toEqual(expect.arrayContaining(["doctor", "create", "owner-continue"]));
 
-  // Step three: one sentence for every Agent, the Agents it works with, commands behind a disclosure.
+  // Step three: connecting is an MCP address and one browser consent. The exact
+  // command for the chosen Agent is the first thing shown, not something to dig for.
+  await expect(page.locator(".agent-instructions")).toContainText("只有两样东西");
+  await expect(page.locator("#agent-claude")).toHaveAttribute("aria-pressed", "true");
+  await expect(page.locator("#agent-command")).toBeVisible();
+  await expect(page.locator("#agent-command")).toHaveText("claude mcp add --transport http oc http://127.0.0.1:8787/mcp");
+  await expect(page.locator(".agent-instructions")).toContainText("输入 /mcp");
+  await expect(page.locator("#agent-prompt")).toHaveCount(0);
+  await page.locator("#agent-codex").click();
+  await expect(page.locator("#agent-command")).toHaveText("codex mcp add oc --url http://127.0.0.1:8787/mcp\ncodex mcp login oc");
+  // Any other Agent gets one sentence that names the two things and the registration step.
+  await page.locator("#agent-other").click();
+  await expect(page.locator("#agent-command")).toHaveCount(0);
   await expect(page.locator("#agent-prompt")).toContainText("http://127.0.0.1:8787/mcp");
+  await expect(page.locator("#agent-prompt")).toContainText("streamable-http");
+  await expect(page.locator("#agent-prompt")).toContainText("work/claim/register-agent");
   await expect(page.locator("#agent-prompt")).toContainText("http://127.0.0.1:8787/setup");
+  await expect(page.locator(".oc-connection__agents li")).toHaveCount(12);
   // The Agent's one-time code is part of the product and is explained as such.
   await expect(page.locator(".agent-instructions")).toContainText("把它交回同一段对话");
   await expect(page.locator(".agent-instructions")).toContainText("不是密码");
-  await expect(page.locator(".oc-connection__agents li")).toHaveCount(12);
-  await expect(page.locator(".oc-connection__agents")).toContainText("Claude Code");
-  await expect(page.locator(".oc-connection__agents")).toContainText("Codex");
-  await expect(page.locator("#agent-command")).toBeHidden();
+  await expect(page.locator(".agent-instructions")).toContainText("就会出现在「Agent 与连接」里");
   await expect(page.locator("#skip-agent")).toBeVisible();
   await expect(page.locator("#enter-workspace")).toHaveCount(0);
+  await page.locator("#agent-claude").click();
   await shot(page, "3-first-agent");
-  await page.locator("#agent-terminal > summary").click();
-  await expect(page.locator("#agent-command")).toContainText("claude mcp add --transport http oc http://127.0.0.1:8787/mcp");
-  await page.locator("#agent-codex").click();
-  await expect(page.locator("#agent-command")).toContainText("codex mcp login oc");
 
   // The first Agent arrives: the client settles into the Workspace on Agent › 连接.
   await page.evaluate(() => (window as unknown as { ocTest: { connectAgent(): void } }).ocTest.connectAgent());
@@ -276,7 +285,7 @@ test("connecting by address: the person can go on without an Agent, and the scre
   await expect(page.locator(".oc-connection__steps, #skip-agent")).toHaveCount(0);
   await expect(page.locator("#enter-workspace")).toBeEnabled();
   await expect(page.locator("#device-step")).toContainText("这台电脑已连接：ada@example.com");
-  await expect(page.locator("#agent-prompt")).toContainText("https://oc.example.com/mcp");
+  await expect(page.locator("#agent-command")).toContainText("https://oc.example.com/mcp");
   await page.locator("details:has(> #diagnostics) > summary").click();
   expect(await phases(page)).toEqual({ accountPhase: "authenticated", instancePhase: "remote", devicePhase: "connected", agentPhase: "none_connected" });
   await page.locator("#management > summary").click();

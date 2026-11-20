@@ -42,22 +42,36 @@ AUTOPILOT_AGENTS = (
 )
 
 
+#: The Tool an Agent calls once after connecting so the person sees it by name.
+REGISTER_TOOL = "work/claim/register-agent"
+
+
 def direct_mcp_section(origin: str) -> dict:
     """Credential-free instructions for clients that speak MCP OAuth natively.
 
-    This is the primary Agent path. It is independent of the optional OC
-    Client release and therefore must remain usable when ``software`` is
-    unavailable. Commands contain no admission code or long-lived credential.
+    This is the way an Agent connects: one MCP endpoint and one browser
+    consent.  It needs no OC Client, no local OC and no control channel, and it
+    does not depend on any release being published.  Commands contain no
+    admission code or long-lived credential.
     """
 
     endpoint = origin + "/mcp"
     return {
         "schema": "oc.direct-mcp-setup/1",
+        "preferred": True,
         "endpoint": endpoint,
         "transport": "streamable-http",
         "authorization": "oauth-authorization-code-pkce",
         "browser_confirmation": True,
         "clients": [{
+            "id": "claude", "label": "Claude Code", "connection_name": "oc",
+            "add_command": f"claude mcp add --transport http oc {endpoint}",
+            "login_command": "/mcp",
+            "completion": (
+                "Run /mcp inside Claude Code, choose oc and authenticate in the browser; "
+                "a new Claude Code session can then read one OC object"
+            ),
+        }, {
             "id": "codex", "label": "Codex", "connection_name": "oc",
             "add_command": f"codex mcp add oc --url {endpoint}",
             "login_command": "codex mcp login oc",
@@ -65,6 +79,40 @@ def direct_mcp_section(origin: str) -> dict:
                 "codex mcp list reports OAuth and a new Codex session can read one OC object"
             ),
         }],
+        # Any other Agent that speaks MCP OAuth: add the endpoint as a
+        # streamable-http server and start its own sign-in.
+        "generic": ("Add the endpoint as a streamable-http MCP server named oc and start the "
+                    "Agent's own MCP sign-in. An unauthenticated request answers 401 with "
+                    "WWW-Authenticate; OAuth metadata is at /.well-known/oauth-authorization-server."),
+        "after_connect": {
+            "tool": REGISTER_TOOL,
+            "instruction": (
+                "Call register-agent once with your agent id (for example claude or codex) and "
+                "how you learn of work (human when the person tells you). The person sees this "
+                "Agent as connected as soon as they allow it; registering adds its kind, its "
+                "wake level and the Projects it serves."
+            ),
+        },
+    }
+
+
+def connect_section(origin: str) -> dict:
+    """The whole of connecting an Agent, in the order to do it."""
+
+    endpoint = origin + "/mcp"
+    return {
+        "schema": "oc.agent-connect/1",
+        "preferred": "direct_mcp",
+        "summary": ("Connecting an Agent is one MCP endpoint and one browser consent. No OC "
+                    "Client, local OC or control channel is involved."),
+        "steps": [
+            f"Add {endpoint} to this Agent as a streamable-http MCP server named oc "
+            "(direct_mcp.clients has the exact command for known Agents).",
+            "Start the Agent's MCP sign-in. The person allows it once in the browser; "
+            "nothing is copied by hand.",
+            f"Call {REGISTER_TOOL} once so the person sees this Agent by kind and wake level.",
+        ],
+        "not_needed": ["OC Client", "a local OC", "OC Autopilot", "a bearer token"],
     }
 
 
@@ -112,9 +160,13 @@ def setup_contract(origin: str, catalog: ReleaseCatalog | None) -> dict:
     Agent over MCP; the ``dispatch`` section says how it learns of work.
     """
     origin = setup_origin(origin)
-    software = {"state": "unavailable", "source": "selected_oc",
+    # The OC command-line Client is an optional extra for Agents that cannot
+    # speak MCP OAuth themselves.  An OC that does not publish it is complete:
+    # ``direct_mcp`` is the way to connect and nothing is missing.
+    software = {"state": "not_offered", "optional": True, "source": "selected_oc",
                 "verification": "signed_or_pinned_release", "version": None,
-                "reason": "The Agent-led Client release has not been published for this OC."}
+                "reason": ("This OC does not offer the optional OC command-line Client. "
+                           "It is not needed: connect over direct_mcp.")}
     if catalog is not None:
         try:
             release = catalog.resolve("client")
@@ -133,27 +185,34 @@ def setup_contract(origin: str, catalog: ReleaseCatalog | None) -> dict:
             if any(name.endswith("/distribution/client/enrollment.py") or name == "distribution/client/enrollment.py" for name in names):
                 software.update(state="available", version=version, reason=None)
             else:
-                software["reason"] = "The published Client predates Agent-led enrollment. Rebuild and publish the Client bundle."
+                software.update(state="unavailable", reason=(
+                    "The published optional Client predates Agent-led enrollment. "
+                    "Connect over direct_mcp; the operator may rebuild and publish the Client bundle."))
         except ReleaseNotFound:
             pass
         except (ReleaseCorrupt, tarfile.TarError, KeyError, json.JSONDecodeError):
-            software["reason"] = "The published Client release could not be verified. Repair publication before enrollment."
+            software.update(state="unavailable", reason=(
+                "The published optional Client release could not be verified. "
+                "Connect over direct_mcp; the operator must repair publication before it is offered."))
+    # Commands for the optional Client exist only when it can be installed;
+    # an absent path is absent, never a row of nulls.
     platforms = []
-    for platform in ("linux", "macos", "windows"):
+    for platform in ("linux", "macos", "windows") if software["state"] == "available" else ():
         entrance = origin + ("/oc.ps1" if platform == "windows" else "/oc")
         bootstrap = f"irm '{entrance}' | iex" if platform == "windows" else f"curl -fsSL {shlex.quote(entrance)} | bash -s -- enroll --agent mcp"
         enrollment = '& "$HOME\\.oc\\bin\\oc.cmd" enroll --agent mcp' if platform == "windows" else '"$HOME/.local/bin/oc" enroll --agent mcp'
         platforms.append({
             "platform": platform, "entrance_url": entrance, "readme_url": origin + "/setup",
-            "bootstrap_command": bootstrap if software["state"] == "available" else None,
-            "enrollment_command": enrollment if software["state"] == "available" else None,
+            "bootstrap_command": bootstrap, "enrollment_command": enrollment,
             "requirements": (["Windows PowerShell and WSL with Python 3.12+"]
                              if platform == "windows" else ["Python 3.12+"]),
         })
     return {
         "schema_version": "oc.agent-setup/2", "product": "ContextOctopus", "oc_origin": origin,
-        "setup_url": origin + "/setup", "contract_url": origin + "/api/setup", "software": software,
+        "setup_url": origin + "/setup", "contract_url": origin + "/api/setup",
+        "connect": connect_section(origin),
         "direct_mcp": direct_mcp_section(origin),
+        "software": software,
         "platforms": platforms,
         "capability_tiers": capability_tiers(),
         "entry_targets": public_entry_catalog(),
@@ -161,7 +220,9 @@ def setup_contract(origin: str, catalog: ReleaseCatalog | None) -> dict:
         "autopilot": autopilot_section(origin),
         "agents": [
             {"name": name, "label": label, "mcp": "supported",
-             "enroll_command": f"oc enroll --agent {name}", "wake": agent_wake(name)}
+             **({"enroll_command": f"oc enroll --agent {name}"}
+                if software["state"] == "available" else {}),
+             "wake": agent_wake(name)}
             for name, label in _AGENTS
         ],
         "consent": {"mcp": {"required": True, "scope": "Configure this Agent's scoped OC MCP access"}},

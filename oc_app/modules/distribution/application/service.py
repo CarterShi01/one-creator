@@ -37,16 +37,21 @@ class DistributionApplication:
     def setup_guide(self, launcher_base_url: str) -> DistributionPayload:
         contract = self.setup_contract(launcher_base_url)
         origin = escape(contract["oc_origin"], quote=True)
-        platform_sections = []
         available = contract["software"]["state"] == "available"
-        for platform in contract["platforms"]:
-            command = (platform["bootstrap_command"] or "") + "\n" + (platform["enrollment_command"] or "")
-            platform_sections.append(
-                f'<section><h2>{escape(platform["platform"])}</h2>'
-                f'<p>{escape(" · ".join(platform["requirements"]))}</p>'
-                + (f'<pre><code>{escape(command)}</code></pre>' if available else '<p>接入软件尚未发布，不能假装安装已完成。</p>')
-                + '</section>'
-            )
+        direct = contract["direct_mcp"]
+        client_sections = "".join(
+            f'<section><h3>{escape(client["label"])}</h3>'
+            f'<pre><code>{escape(client["add_command"])}\n{escape(client["login_command"])}</code></pre>'
+            f'<p>{escape(client["completion"])}</p></section>'
+            for client in direct["clients"]
+        )
+        platform_sections = [
+            f'<section><h3>{escape(platform["platform"])}</h3>'
+            f'<p>{escape(" · ".join(platform["requirements"]))}</p>'
+            f'<pre><code>{escape(platform["bootstrap_command"])}\n{escape(platform["enrollment_command"])}</code></pre>'
+            '</section>'
+            for platform in contract["platforms"]
+        ]
         entry_rows = []
         for target in contract.get("entry_targets", []):
             notification = target["notification"]
@@ -59,34 +64,34 @@ class DistributionApplication:
                 f'<li><strong>{escape(target["label"])}</strong>：默认 '
                 f'{escape(target["default_install_tier"])}；通知 {escape(notification_label)}</li>'
             )
-        reason = contract["software"].get("reason")
-        body = f"""<!doctype html>
-<html lang="zh-CN"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Agent 主动接入 OC</title></head>
-<body><main><h1>由当前 Agent 按指引主动接入 OC</h1>
-<p>用户只需下载 OC，启动自己的 OC 或连接已有 OC，再把本页交给目标机器已有的 Agent。
-OC 桌面不扫描、安装或修改 Agent；执行机器不必另装 OC 桌面窗口。</p>
-<p>Agent 先读取 <a href="{origin}/api/setup">机器可读接入合同</a>，核对当前 OC、软件可用性、平台与授权范围。
-不要从网页中猜测可执行命令，不要向用户索取密码或复制浏览器 Cookie。</p>
-<p>{escape(reason or "接入软件已验证。先取得用户授权，再执行平台入口。")}</p>
+        optional_client = (f"""<h2>可选：不支持 MCP OAuth 的 Agent</h2>
+<p>只有当前 Agent 自己不能完成 MCP OAuth 时才需要这一节。它安装一个可选的 OC 命令行入口，由它代为登记 MCP。
+替换 enroll 的 --agent 值：claude、codex、pi、copilot 或 mcp。</p>
 {"".join(platform_sections)}
-<h2>选择当前 Agent，再明确授权</h2>
-<p>替换 enroll 的 --agent 值：claude、codex、pi、copilot 或 mcp。
-接入只连接 MCP；OC 不安装、不启动、不托管任何 Agent。</p>
-<pre><code>oc enroll --agent claude
-oc enroll --agent codex
-oc enroll --agent pi
-oc enroll --agent copilot
-oc enroll --agent mcp</code></pre>
 <p>首轮等待浏览器设备授权时，在用户核对机器和范围后，把一次性验证码交回发起的 Agent；
-使用同一 enroll 命令追加 --code 验证码继续。不需要逐 Session 重新接入。</p>
-<h2>外部桌面 Agent 按能力分档</h2>
+使用同一 enroll 命令追加 --code 验证码继续。验证码不是密码，只能使用一次。</p>
+<p>Windows 使用 $HOME\\.oc\\bin\\oc.cmd 入口；Claude 兼容 /oc.ps1?agent=claude，
+Codex 兼容 /oc-codex.ps1，通用宿主兼容 /oc-mcp.ps1。</p>
+""" if available else "")
+        body = f"""<!doctype html>
+<html lang="zh-CN"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>把 Agent 接入 OC</title></head>
+<body><main><h1>把 Agent 接入 OC：一个 MCP 地址，一次浏览器同意</h1>
+<p>接入只需要两样东西：MCP 地址 <code>{escape(direct["endpoint"])}</code>（streamable-http），
+以及用户在浏览器里同意一次（OAuth 授权码 + PKCE）。不需要 OC 客户端、不需要本机 OC、
+不需要任何反向控制通道，也不复制任何 token。</p>
+<h2>1. 添加 MCP 地址并登录</h2>
+{client_sections}
+<section><h3>其他支持 MCP 的 Agent</h3><p>{escape(direct["generic"])}</p></section>
+<h2>2. 登记自己</h2>
+<p>连接成功后调用一次 {escape(direct["after_connect"]["tool"])}。用户同意的那一刻，这个 Agent 就会出现在
+OC 的「Agent 与连接」里；登记之后才会显示它的种类、唤醒方式和服务的项目。</p>
+<p>机器可读合同在 <a href="{origin}/api/setup">{origin}/api/setup</a>，其中 connect 段给出同样的三步。
+不要向用户索取密码或复制浏览器 Cookie。</p>
+{optional_client}<h2>外部桌面 Agent 按能力分档</h2>
 <p>connected 只连接 MCP；notified 还可收到 OC 的 Message 提醒。两档都不受 OC 控制。
 目标在 entry_targets 中时，先按其 MCP 模板连接；仅在通知为 supported 且用户另行同意
 OC → Provider 权限后配置通知 Adapter。conditional 默认停在 connected。</p>
 <ul>{"".join(entry_rows)}</ul>
-<p>Windows 使用 $HOME\\.oc\\bin\\oc.cmd 入口；Claude 兼容 /oc.ps1?agent=claude，
-Codex 兼容 /oc-codex.ps1，通用宿主兼容 /oc-mcp.ps1。
-Codex 的 config.toml 与通用宿主的 mcp-registration.json 只按已认领配置更新，不把 token 放进原生配置。</p>
 <h2 id="dispatch">接入之后：让 OC 能把工作交给这个 Agent</h2>
 <p>读取机器可读合同的 dispatch 段。Agent 自己选择它支持的最强唤醒方式并自行设置；
 建立定时任务或安装 hook 之前先征得用户同意。然后调用 {escape(contract["dispatch"]["tools"]["register"])}，
