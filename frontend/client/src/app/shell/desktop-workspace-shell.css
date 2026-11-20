@@ -38,11 +38,13 @@
 .oc-desktop-workspace[data-platform="win32"] .oc-desktop-workspace__header { padding-right: 148px; }
 /* macOS keeps its window buttons at the top-left corner, over the sidebar, and has no
    title bar: the window is moved by the top strip, wherever no control sits on it. */
-.oc-desktop-workspace[data-platform="darwin"] .oc-desktop-workspace__identity { padding-left: 84px; -webkit-app-region: drag; }
-/* Beside the window buttons there is room for the name or the mark, not both; the Dock already shows the mark. */
-.oc-desktop-workspace[data-platform="darwin"] .oc-desktop-workspace__identity > .oc-brand-mark { display: none; }
+.oc-desktop-workspace[data-platform="darwin"] .oc-desktop-workspace__identity { -webkit-app-region: drag; }
 .oc-desktop-workspace[data-platform="darwin"] .oc-desktop-workspace__header { -webkit-app-region: drag; }
 .oc-desktop-workspace[data-platform="darwin"] .oc-desktop-workspace__header > * { -webkit-app-region: no-drag; }
+/* Beside the window buttons there is room for the name or the mark, not both; the Dock already
+   shows the mark. In full screen macOS takes the buttons away and the corner is free again. */
+html:not([data-oc-fullscreen]) .oc-desktop-workspace[data-platform="darwin"]:not([data-sidebar-collapsed="true"]) .oc-desktop-workspace__identity { padding-left: 84px; }
+html:not([data-oc-fullscreen]) .oc-desktop-workspace[data-platform="darwin"] .oc-desktop-workspace__identity > .oc-brand-mark { display: none; }
 /* The screens shown before the shell (restoring the session, sign-in required) have no header of
    their own; while one of them is showing, a strip of the same height moves the window. */
 .oc-mac-drag-strip { display: none; }
@@ -54,8 +56,7 @@
 .oc-desktop-workspace[data-sidebar-collapsed="true"] .oc-desktop-workspace__utilities :is(a, button) { justify-content: center; }
 /* A collapsed sidebar is narrower than the macOS window buttons: they take its top
    corner, and the header starts after them. */
-.oc-desktop-workspace[data-platform="darwin"][data-sidebar-collapsed="true"] .oc-desktop-workspace__identity > * { visibility: hidden; }
-.oc-desktop-workspace[data-platform="darwin"][data-sidebar-collapsed="true"] .oc-desktop-workspace__header { padding-left: 36px; }
+html:not([data-oc-fullscreen]) .oc-desktop-workspace[data-platform="darwin"][data-sidebar-collapsed="true"] .oc-desktop-workspace__header { padding-left: 36px; }
 .oc-desktop-workspace__work { display: flex; min-width: 0; min-height: 0; flex-direction: column; }
 .oc-desktop-workspace__header { display: flex; min-height: 40px; flex-shrink: 0; align-items: center; gap: var(--oc-space-2); padding-inline: var(--oc-space-3); border-bottom: 1px solid var(--oc-color-line); background: var(--oc-color-instrument); }
 .oc-desktop-workspace__directory { display: flex; min-height: 28px; height: 28px; flex-shrink: 0; align-items: center; gap: var(--oc-space-2); padding-inline: var(--oc-space-2); border: 1px solid var(--oc-color-line); border-radius: var(--oc-radius-small); background: var(--oc-color-workspace); color: var(--oc-color-steel); font: inherit; font-size: .75rem; cursor: pointer; }

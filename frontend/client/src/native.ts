@@ -107,6 +107,11 @@ export interface NativeHost {
   readonly queryPersistence?: QueryPersistenceBridge;
   readonly diagnostics?: DiagnosticsBridge;
   readonly platform: string;
+  /** Full-screen state of this window. macOS takes its window buttons away in full screen. */
+  readonly windowState?: {
+    read(): Promise<{ readonly fullScreen: boolean }>;
+    observe(listener: (state: { readonly fullScreen: boolean }) => void): () => void;
+  };
   readonly api: { request(request: NativeApiRequest): Promise<NativeApiResponse> };
   readonly auth: {
     status(operationId?: string | null, connectionEpoch?: number | null): Promise<AuthState>;

@@ -41,4 +41,18 @@ function followHeader(window, platform = process.platform) {
   window.webContents.on("did-navigate-in-page", place);
 }
 
-module.exports = { HEADER_HEIGHTS, followHeader, macWindowOptions, screenOf, trafficLightPosition };
+/**
+ * In full screen macOS takes its window buttons away, so the interface can have
+ * its corner back. Tell the page whenever that changes; it asks once by itself
+ * when it starts (the "oc:window-state" request in the main process).
+ */
+function reportFullScreen(window, platform = process.platform) {
+  if (platform !== "darwin") return;
+  const report = () => {
+    if (!window.isDestroyed()) window.webContents.send("oc:window-state", { fullScreen: window.isFullScreen() });
+  };
+  window.on("enter-full-screen", report);
+  window.on("leave-full-screen", report);
+}
+
+module.exports = { HEADER_HEIGHTS, followHeader, macWindowOptions, reportFullScreen, screenOf, trafficLightPosition };

@@ -51,18 +51,46 @@ test("the buttons follow navigation between the two screens, and never touch a d
 });
 
 test("the workspace leaves room for the macOS buttons and gives the window a strip to be moved by", () => {
-  const shell = fs.readFileSync(path.join(__dirname, "..", "..", "src", "app", "shell", "desktop-workspace-shell.css"), "utf8");
+  const client = path.join(__dirname, "..", "..", "src");
+  const shell = fs.readFileSync(path.join(client, "app", "shell", "desktop-workspace-shell.css"), "utf8");
   const darwin = shell.split("\n").filter((line) => line.includes('data-platform="darwin"'));
-  assert(darwin.some((line) => /__identity \{[^}]*padding-left: 84px[^}]*-webkit-app-region: drag/.test(line)));
+  assert(darwin.some((line) => /__identity \{ -webkit-app-region: drag; \}/.test(line)));
   assert(darwin.some((line) => /__header \{ -webkit-app-region: drag; \}/.test(line)));
   assert(darwin.some((line) => /__header > \* \{ -webkit-app-region: no-drag; \}/.test(line)));
-  assert(darwin.some((line) => /data-sidebar-collapsed="true"\] \.oc-desktop-workspace__header \{ padding-left: 36px; \}/.test(line)));
-  // The Windows rule is the one that was there before.
+  // Room for the buttons is kept only while macOS shows them: never in full screen.
+  const corner = darwin.filter((line) => /padding-left|display: none/.test(line));
+  assert.equal(corner.length, 3);
+  assert(corner.every((line) => line.startsWith("html:not([data-oc-fullscreen]) ")));
+  assert(corner.some((line) => /:not\(\[data-sidebar-collapsed="true"\]\) \.oc-desktop-workspace__identity \{ padding-left: 84px; \}/.test(line)));
+  assert(corner.some((line) => /data-sidebar-collapsed="true"\] \.oc-desktop-workspace__header \{ padding-left: 36px; \}/.test(line)));
+  const connection = fs.readFileSync(path.join(client, "connection", "connection.css"), "utf8");
+  assert(connection.includes('html:not([data-oc-fullscreen]) .oc-connection[data-platform="darwin"] .oc-connection__header { padding-left: 88px; }'));
+  // The Windows rules are the ones that were there before.
   assert(shell.includes('.oc-desktop-workspace[data-platform="win32"] .oc-desktop-workspace__header { padding-right: 148px; }'));
+  assert(connection.includes('.oc-connection[data-platform="win32"] .oc-connection__header { padding-right: 156px; }'));
   // Drag regions are a macOS matter here: scoped to the platform, or on the strip only macOS renders.
   assert.equal(shell.split("\n").filter((line) => line.includes("app-region")
     && !line.includes('data-platform="darwin"') && !line.includes(".oc-mac-drag-strip")).length, 0,
     "Windows keeps its current behaviour");
-  const application = fs.readFileSync(path.join(__dirname, "..", "..", "src", "App.tsx"), "utf8");
+  const application = fs.readFileSync(path.join(client, "App.tsx"), "utf8");
   assert.match(application, /host\?\.platform === "darwin" \? <div className="oc-mac-drag-strip"/);
+  // Only a Mac listens for full screen; the attribute is never set anywhere else.
+  const entry = fs.readFileSync(path.join(client, "main.tsx"), "utf8");
+  assert.match(entry, /if \(host\?\.platform === "darwin" && host\.windowState\) \{/);
+});
+
+test("the page is told when a macOS window enters or leaves full screen, and only then", () => {
+  const { reportFullScreen } = require("../lib/mac-chrome.cjs");
+  const sent = [];
+  const window = Object.assign(new EventEmitter(), { full: false, destroyed: false,
+    isDestroyed() { return this.destroyed; }, isFullScreen() { return this.full; },
+    webContents: { send: (channel, value) => sent.push([channel, value]) } });
+  reportFullScreen(window, "win32");
+  assert.equal(window.listenerCount("enter-full-screen"), 0, "Windows keeps its current behaviour");
+  reportFullScreen(window, "darwin");
+  window.full = true; window.emit("enter-full-screen");
+  window.full = false; window.emit("leave-full-screen");
+  assert.deepEqual(sent, [["oc:window-state", { fullScreen: true }], ["oc:window-state", { fullScreen: false }]]);
+  window.destroyed = true; window.emit("enter-full-screen");
+  assert.equal(sent.length, 2);
 });

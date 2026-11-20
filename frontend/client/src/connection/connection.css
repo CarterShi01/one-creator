@@ -4,7 +4,7 @@
 .oc-connection__header { position: sticky; z-index: 2; top: 0; display: flex; height: 48px; align-items: center; gap: var(--oc-space-3); padding: 0 var(--oc-space-4); border-bottom: 1px solid var(--oc-color-line); background: var(--oc-color-workspace); -webkit-app-region: drag; }
 .oc-connection__header button { -webkit-app-region: no-drag; }
 .oc-connection[data-platform="win32"] .oc-connection__header { padding-right: 156px; }
-.oc-connection[data-platform="darwin"] .oc-connection__header { padding-left: 88px; }
+html:not([data-oc-fullscreen]) .oc-connection[data-platform="darwin"] .oc-connection__header { padding-left: 88px; }
 .oc-connection .oc-connection__brand { display: flex; min-height: 32px; align-items: center; gap: var(--oc-space-2); padding: 0 var(--oc-space-2); border: 0; border-radius: var(--oc-radius-medium); color: var(--oc-color-graphite); background: transparent; font: 650 .9375rem/1 var(--oc-font-display); }
 .oc-connection .oc-connection__brand:hover { background: color-mix(in srgb, var(--oc-color-steel) 10%, transparent); }
 .oc-connection__mark { width: 22px; height: 22px; }

@@ -29,6 +29,14 @@ if (!root) throw new Error("OC client root element is missing");
 
 const host = nativeHost(window);
 initializeWorkspacePresentation("desktop");
+if (host?.platform === "darwin" && host.windowState) {
+  // In full screen macOS shows no window buttons, so nothing has to keep clear of them.
+  const apply = (state: { readonly fullScreen: boolean }) => {
+    document.documentElement.toggleAttribute("data-oc-fullscreen", state.fullScreen === true);
+  };
+  host.windowState.observe(apply);
+  void host.windowState.read().then(apply, () => undefined);
+}
 
 if (host) {
   // The interface is bundled locally; only data travels to the connected server,

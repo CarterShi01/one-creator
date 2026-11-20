@@ -32,6 +32,13 @@ async function nativeHost(page: Page, platform: string, state: { mode: string | 
         updates: { status: async () => update, check: async () => update, download: async () => update, install: async () => update, onChange: () => () => {} },
         openAccount: async () => {}, openMenu: async () => {}, openExternal: async () => ({ opened: true }),
         takeChosenOc: async () => ({ origin: null }),
+        windowState: {
+          read: async () => ({ fullScreen: false }),
+          observe: (listener: (state: { fullScreen: boolean }) => void) => {
+            (window as Window & { ocFullScreen?: (value: boolean) => void }).ocFullScreen = (value) => listener({ fullScreen: value });
+            return () => {};
+          },
+        },
       },
     });
   }, { platform, state });
@@ -165,4 +172,47 @@ test("Windows never renders the strip, even on a screen without a header", async
   await page.goto("/cockpit");
   await expect(page.locator("#root > .oc-next-recovery")).toContainText("无法确认当前会话", { timeout: 60_000 });
   await expect(page.locator(".oc-mac-drag-strip")).toHaveCount(0);
+});
+
+test("in full screen macOS shows no window buttons, and the interface takes its corner back", async ({ page }) => {
+  await nativeHost(page, "darwin");
+  await page.goto("/cockpit");
+  const identity = page.locator(".oc-desktop-workspace__identity");
+  const mark = identity.locator(".oc-brand-mark");
+  const paddingLeft = (selector: string) => page.locator(selector).first().evaluate((element) => getComputedStyle(element).paddingLeft);
+  await expect(identity).toBeVisible();
+  expect(await paddingLeft(".oc-desktop-workspace__identity")).toBe("84px");
+  await expect(mark).toBeHidden();
+
+  const fullScreen = (value: boolean) => page.evaluate((next) => (window as Window & { ocFullScreen: (value: boolean) => void }).ocFullScreen(next), value);
+  await fullScreen(true);
+  await expect(page.locator("html")).toHaveAttribute("data-oc-fullscreen", "");
+  expect(await paddingLeft(".oc-desktop-workspace__identity")).toBe("16px");
+  await expect(mark).toBeVisible();
+  await page.locator("[data-desktop-collapse]").click();
+  expect(await paddingLeft("[data-desktop-header]")).toBe("12px");
+  await expect(mark).toBeVisible();
+  await page.screenshot({ path: join("output", "macos-window", "workspace-fullscreen-collapsed.png") });
+
+  await fullScreen(false);
+  await expect(page.locator("html")).not.toHaveAttribute("data-oc-fullscreen", "");
+  expect(await paddingLeft("[data-desktop-header]")).toBe("36px");
+  expect(await underButtons(page)).toEqual([]);
+  await page.locator("[data-desktop-collapse]").click();
+  expect(await paddingLeft(".oc-desktop-workspace__identity")).toBe("84px");
+  expect(await underButtons(page)).toEqual([]);
+
+  await page.goto("/connect");
+  expect(await paddingLeft("[data-connection-header]")).toBe("88px");
+  await fullScreen(true);
+  expect(await paddingLeft("[data-connection-header]")).toBe("16px");
+});
+
+test("Windows never takes the full-screen attribute", async ({ page }) => {
+  await nativeHost(page, "win32");
+  await page.goto("/cockpit");
+  await expect(page.locator('[data-workspace-shell="desktop"]')).toBeVisible();
+  // The Windows host has the same bridge member; the interface does not listen to it.
+  expect(await page.evaluate(() => typeof (window as Window & { ocFullScreen?: unknown }).ocFullScreen)).toBe("undefined");
+  await expect(page.locator("html")).not.toHaveAttribute("data-oc-fullscreen", "");
 });

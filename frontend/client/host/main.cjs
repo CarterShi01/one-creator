@@ -26,7 +26,7 @@ const { createResourceStream } = require("./lib/resource-stream.cjs");
 const { createWindowState, visibleBounds, workspaceRoute } = require("./lib/window-state.cjs");
 const { commandMetadata, commandMenuTemplate, macIdleMenuTemplate, HOST_COMMANDS } = require("./lib/command-menu.cjs");
 const { closeIntent, dockMenuTemplate, hideWindow, presentForDialog } = require("./lib/mac-lifecycle.cjs");
-const { followHeader, macWindowOptions } = require("./lib/mac-chrome.cjs");
+const { followHeader, macWindowOptions, reportFullScreen } = require("./lib/mac-chrome.cjs");
 const { AsyncLocalStorage } = require("node:async_hooks");
 const { createDesktopSettings } = require("./lib/desktop-settings.cjs");
 const { createGlobalShortcut } = require("./lib/global-shortcut.cjs");
@@ -549,6 +549,7 @@ async function createProductWindow(route, restored = null) {
   focusedWindow = window;
   const contents = window.webContents;
   followHeader(window);
+  reportFullScreen(window);
   log("lifecycle", { event: "window-open" });
   contents.on("render-process-gone", () => log("error", { event: "renderer-gone" }));
   contents.on("will-navigate", (event, raw) => {
@@ -992,6 +993,7 @@ else {
       const window = await createProductWindow(workspaceRoute(value));
       return { opened: true, id: windowIds.get(window) };
     });
+    handle("oc:window-state", async (event) => ({ fullScreen: authorize(event).isFullScreen() }));
     handle("oc:menu", async (event) => {
       const window = authorize(event);
       const menu = Menu.getApplicationMenu();

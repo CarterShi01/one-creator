@@ -42,6 +42,11 @@ contextBridge.exposeInMainWorld("oc", Object.freeze({
   windows: Object.freeze({
     open: (href, operationId = null, epoch = connectionEpoch) => invokeNative("oc:window", href, operationId, epoch),
   }),
+  /** Whether this window is in full screen; macOS reports changes, where its window buttons come and go. */
+  windowState: Object.freeze({
+    read: () => invokeNative("oc:window-state", undefined, null, null),
+    observe: (callback) => listen("oc:window-state", callback),
+  }),
   resourceChanges: Object.freeze({
     owner: "main",
     state: () => invokeNative("oc:resource-stream"),
