@@ -25,7 +25,9 @@ test("installed native application opens without a backend and uses explicitly i
     await expect(page.locator("#official-sign-in, #sign-in-continue")).toHaveCount(0);
     await expect(page.locator("#create-submit")).toBeVisible();
     await expect(page.locator("#choose-join")).toBeVisible();
-    if (process.platform === "win32") {
+    // Both systems update in the app: Windows through its installer, macOS by
+    // replacing the application bundle.
+    if (["win32", "darwin"].includes(process.platform)) {
       await app.evaluate(({ Menu }) => {
         const updates = Menu.getApplicationMenu()?.items
           .flatMap((item) => item.submenu?.items ?? [])

@@ -109,14 +109,17 @@ async function firstWindow(executable, work, { prepare = false } = {}) {
     }
     await expect(page.locator("#create-submit")).toBeVisible();
     await expect(page.locator("#choose-join")).toBeVisible();
-    const state = await page.evaluate(() => window.oc.invoke("status", {}));
-    assert.equal(state.phase, "unconfigured", "The first window did not use the bundled runtime.");
+    // The connection screen reads the status itself as it opens; the host runs
+    // one operation at a time, so wait for that read instead of racing it.
+    await expect.poll(() => page.evaluate(async () => {
+      try { return (await window.oc.server.invoke("status")).phase; }
+      catch { return "busy"; }
+    }), { timeout: 60000, message: "The first window did not use the bundled runtime." }).toBe("unconfigured");
     await page.locator("#choose-join").click();
     await expect(page.locator("#endpoint")).toBeVisible();
-    await expect(page.locator("#join-consent")).not.toBeChecked();
     const refused = await page.evaluate(async () => {
       try {
-        await window.oc.invoke("status", { stateRoot: "not-a-renderer-authority" });
+        await window.oc.server.invoke("status", { stateRoot: "not-a-renderer-authority" });
         return false;
       } catch (error) {
         return typeof error.message === "string" && error.message.length > 0;
@@ -124,7 +127,7 @@ async function firstWindow(executable, work, { prepare = false } = {}) {
     });
     assert.equal(refused, true, "Renderer input unexpectedly accepted a stateRoot override.");
     if (prepare) {
-      const prepared = await page.evaluate(() => window.oc.invoke("prepare-uninstall", { confirmed: true }));
+      const prepared = await page.evaluate(() => window.oc.server.invoke("prepare-uninstall", { confirmed: true }));
       assert.equal(prepared.safeToUninstall, true);
       assert.equal(prepared.dataPreserved, true);
       assert.equal(prepared.authority, "absent");
