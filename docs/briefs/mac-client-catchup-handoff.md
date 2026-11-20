@@ -182,8 +182,9 @@ electron-builder 源码核对过一遍（§4 里标了哪些仍无法从文档�
    `interactive-native-acceptance.yml`）和 `check-public-native-evidence.cjs` 里的车道表，并把
    `interactive-acceptance.test.cjs`、`public-acquisition.test.cjs` 的期望改回三个目标。需要 Actions 额度
    或自有的 Mac 构建机（`docs/runbooks/oc-desktop-owned-native-release.md`）。
-3. **官网放出 Mac**：候选组装时设 `OC_DESKTOP_CANDIDATE_SCOPE=all-desktop`，清单里就有两个 Mac zip。
-   **先满足 R1 的顺序**。稳定通道的自动更新元数据（`latest-mac.yml`）官网脚本已经会生成。
+3. **官网放出 Mac**：候选组装时设 `OC_DESKTOP_CANDIDATE_SCOPE=all-desktop`，清单要求 Windows、Apple 芯片、
+   Intel 三个安装包。**先满足 R1 的顺序，并先就 R13 作出决定**：Intel 的包现在构建不出来，`all-desktop`
+   这个范围就凑不齐；若决定不再支持 Intel，要先把这个范围改成两个包。稳定通道的自动更新元数据（`latest-mac.yml`）官网脚本已经会生成。
 4. **签名资质**：Apple Developer ID 和公证凭据到位后做 runbook §7。
 5. **验收通过后**：把 ADR 0164 改为 `accepted`，在 `docs/TODO.md` 的对应条目里收尾。
 
