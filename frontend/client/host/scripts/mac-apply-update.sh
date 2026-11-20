@@ -476,6 +476,9 @@ interrupted() {
       # The previous application is still aside: whatever stands in its place is the unfinished one.
       [ ! -e "$app" ] || mv "$app" "$failed_dir/OC.app"
       if mv "$rollback_app" "$app"; then status="rolled-back"; else status="rollback-failed"; fi
+    elif [ -d "$app" ] && [ -d "$candidate_app" ]; then
+      # Nothing had been moved yet.
+      status="failed"
     elif [ -d "$app" ]; then
       # It was already moved back when the interruption came; leave it where it is.
       status="rolled-back"
@@ -506,15 +509,18 @@ fi
 # Moving the installed application aside is the first change. If macOS refuses
 # it (an application it protects from being modified), nothing has changed yet:
 # say so, rather than reporting a rollback that never had to happen.
+# The flag is raised before the move, not after: an interruption between the
+# two must still find its way back.
+swapped=1
 if ! mv "$app" "$rollback_app" || [ -e "$app" ]; then
   [ -d "$app" ] || { [ -d "$rollback_app" ] && mv "$rollback_app" "$app"; }
+  swapped=0
   fail "The installed application could not be moved aside; macOS may be protecting it from changes."
   status="failed"
   resume_installed --update-failed || failure="$failure Resume: the installed application could not be reopened."
   write_receipt
   exit 1
 fi
-swapped=1
 
 if install_candidate; then
   status="accepted"
