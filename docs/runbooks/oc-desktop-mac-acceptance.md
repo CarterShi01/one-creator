@@ -16,17 +16,19 @@ Date: 2026-11-20
 |---|---|
 | macOS | 12 或更新（Electron 42 的下限） |
 | 工具 | Node.js 22、Python 3.12、`uv==0.13.7`、Xcode 命令行工具（`codesign`、`otool`） |
-| 源码 | 本分支；`python ops/source_manager.py prepare --id contexture` |
+| 源码 | 本分支；`python3 ops/source_manager.py prepare --id contexture`；`uv pip install -r pyproject.toml`（装进一个 Python 3.12 虚拟环境，下面的 `python3` 都指它） |
+| 位置 | 所有命令都在仓库根目录执行；构建产物在 `frontend/client/host/dist/`，下文简写为 `$DIST` |
 | 状态 | `~/.oc` 不存在；`/Applications/OC.app` 不存在 |
 
 ## 1. 单元测试（约 2 分钟）
 
 ```sh
+export DIST=$PWD/frontend/client/host/dist
 npm ci --prefix frontend/client/host
 npm --prefix frontend/client/host test
 python3 -m unittest discover -s desktop/runtime_tests -v
-python3 -m unittest deployment.tests.test_parent_guard deployment.tests.test_native_runtime \
-  deployment.tests.test_build_bundle storage.providers.local.test_local -v
+python3 -m unittest deployment.tests.test_parent_guard deployment.tests.test_platform_ledger \
+  deployment.tests.test_native_runtime deployment.tests.test_build_bundle storage.providers.local.test_local -v
 ```
 
 通过标准：全部通过。特别看这三项，它们在 Linux 上只能部分验证：
@@ -51,15 +53,15 @@ npm --prefix frontend/client/host run dist:check
 
 通过标准：
 
-- `dist/` 下有 `OC-<版本>-mac-<arm64|x64>.zip` 和 `.dmg`。
+- `$DIST` 下有 `OC-<版本>-mac-<arm64|x64>.zip` 和 `.dmg`。
 - `dist:check` 输出 `Bundled native runtime and desktop executable verified`。
-- `unzip -l dist/OC-*-mac-*.zip | head` 顶层只有 `OC.app/`。
-- `ls dist/mac*/OC.app/Contents/Resources/updates/` 里有 `mac-apply-update.sh`，并且可执行。
+- `unzip -l $DIST/OC-*-mac-*.zip | head` 顶层只有 `OC.app/`。
+- `ls -l $DIST/mac*/OC.app/Contents/Resources/updates/` 里有 `mac-apply-update.sh`，并且可执行。
 - 记录签名状态，交接清单 R3 要用：
 
   ```sh
-  codesign -dv --verbose=4 dist/mac*/OC.app 2>&1 | egrep 'Signature|TeamIdentifier|Authority'
-  codesign --verify --deep --strict dist/mac*/OC.app; echo "verify exit $?"
+  codesign -dv --verbose=4 $DIST/mac*/OC.app 2>&1 | egrep 'Signature|TeamIdentifier|Authority'
+  codesign --verify --deep --strict $DIST/mac*/OC.app; echo "verify exit $?"
   ```
 
 ## 3. 窗口、菜单、关闭
@@ -111,10 +113,10 @@ npm --prefix frontend/client/host run test:ui
 | # | 做什么 | 通过标准 |
 |---|---|---|
 | N1 | 「本地启动」后 `ps -axo pid,ppid,command \| grep -E 'parent_guard\|oc_app'` | 有一个 `deployment.native.parent_guard <pid> -- …` 进程，它的子进程是 `oc_app.hosts.service.main` |
-| N2 | `kill -9 <supervisor 的 pid>`（N1 里 guard 的父进程） | 20 秒内 guard 和 oc-app 都退出；8787 端口释放；再点「启动 OC」能起来，不报「端口被占用」 |
+| N2 | `kill -9 <supervisor 的 pid>`（N1 里 guard 的父进程） | 约半分钟内 guard 和 oc-app 都退出（guard 每半秒看一次父进程，发现后先请服务停止，最多等 20 秒再强制结束）；8787 端口释放；再点「启动 OC」能起来，不报「端口被占用」 |
 | N3 | 在界面里「停止 OC」 | guard 和 oc-app 都退出，连接页显示「已停止」 |
-| N4 | 在项目资料目录里把一个文件夹移到另一个文件夹下；再移到一个已有同名文件夹的位置 | 第一次成功；第二次被拒绝，原文件夹和目标都没变 |
-| N5 | `/Applications/OC.app/Contents/MacOS/OC --oc-state-root=/tmp/oc-check` | 能进入连接页并显示「尚未开始」，不报 `unsafe_state` |
+| N4 | 把项目资料目录里的一个文件夹移到另一个文件夹下，再移到一个已有同名文件夹的位置（界面上没有移动入口时，让已接入的 Agent 做） | 第一次成功；第二次被拒绝，原文件夹和目标都没变 |
+| N5 | 先完全退出 OC（否则第二个实例会让位给第一个），再运行 `/Applications/OC.app/Contents/MacOS/OC --oc-state-root=/tmp/oc-check` | 能进入连接页并显示「尚未开始」，不报 `unsafe_state` |
 | N6 | 让一个 Agent 通过 MCP 连接本机 OC 并读一条资源 | 连接成功（验证受保护的原生库 `_oc_native.so` 在 Mac 上能加载全部入口） |
 
 ## 5. 应用内更新（新建的 macOS 用户里做，约 40 分钟）
@@ -124,7 +126,7 @@ npm --prefix frontend/client/host run test:ui
 
 ```sh
 # 安装的是 A；先退出 OC
-frontend/client/host/scripts/mac-update-rehearsal.sh dist/OC-<B>-mac-<arch>.zip
+frontend/client/host/scripts/mac-update-rehearsal.sh $DIST/OC-<B>-mac-<arch>.zip
 ```
 
 它从已安装的应用里取出 `mac-apply-update.sh`，算好 SHA-256、当前版本和运行时标识，在
@@ -184,10 +186,10 @@ time npm --prefix frontend/client/host run dist
 
 通过标准：
 
-- `codesign --verify --deep --strict --verbose=2 dist/mac*/OC.app` 通过；
+- `codesign --verify --deep --strict --verbose=2 $DIST/mac*/OC.app` 通过；
   `spctl --assess --type execute --verbose=2` 显示 `accepted`、`source=Notarized Developer ID`。
 - 包内的 Python 解释器和每一个 `.so` 都带同一个团队的签名：
-  `find dist/mac*/OC.app/Contents/Resources/runtime -name '*.so' -o -name 'python3*' | xargs -n1 codesign -dv 2>&1 | grep -c TeamIdentifier`。
+  `find $DIST/mac*/OC.app/Contents/Resources/runtime -name '*.so' -o -name 'python3*' | xargs -n1 codesign -dv 2>&1 | grep -c TeamIdentifier`。
 - 启用强化运行时后本机 OC 仍能启动、MCP 能连接（重做 N1、N6）。
 - 用签名包重做 U1、U3，把 `--allow-unsigned` 换成 `--team-id <团队标识>`。
 
