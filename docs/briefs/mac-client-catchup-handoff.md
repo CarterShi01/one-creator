@@ -28,7 +28,7 @@ Mac 客户端在代码上追到了 Windows 当前的版本：窗口、菜单、�
 
 新文件（Windows 不加载或不走到）：`host/lib/mac-chrome.cjs`、`mac-lifecycle.cjs`、`mac-updater.cjs`、
 `host/scripts/mac-apply-update.sh`、`mac-update-rehearsal.sh`、`host/ui-tests/macos.spec.cjs`、
-`deployment/native/parent_guard.py`。
+`deployment/native/parent_guard.py`；平台台账 `host/tests/platform-ledger.json` 及其测试。
 
 实现完成后请一位没有参与实现的审查者通读了整个分支差异，专找 Windows 回归和 Mac 的逻辑错误。
 结论：Windows 路径逐处等价，没有发现回归；Mac 侧发现 5 处问题，已全部修复并补了测试（`ed4cb620`）：
@@ -56,7 +56,7 @@ Mac 客户端在代码上追到了 Windows 当前的版本：窗口、菜单、�
 
 | 项 | 结果 |
 |---|---|
-| 客户端宿主单测 `npm --prefix frontend/client/host test` | 185 项通过（开工前基线 125 项，全部仍通过） |
+| 客户端宿主单测 `npm --prefix frontend/client/host test` | 187 项通过（开工前基线 125 项，全部仍通过） |
 | 其中更新脚本 `mac-apply-update.test.cjs` | 26 项通过，`sh`（dash）和 `bash --posix` 各跑一遍，路径里带空格。**用的是替身工具**（见下） |
 | 客户端 `tsc -b`、`oxlint`、架构边界、`vite build`、产物检查 | 全部通过 |
 | 共享工作区包 `tsc -b`、lint、单测 | 通过（98 项）；Web 包 `tsc -b` 通过 |
@@ -148,6 +148,12 @@ electron-builder 源码核对过一遍（§4 里标了哪些仍无法从文档�
 5. **验收通过后**：把 ADR 0164 改为 `accepted`，在 `docs/TODO.md` 的对应条目里收尾。
 
 ## 6. 下一次再追
+
+**先看台账。** `frontend/client/host/tests/platform-ledger.json` 逐文件记录了客户端里每一处区别对待
+Windows 和 Mac 的代码，以及另一个平台在那里怎么做。`platform-ledger.test.cjs` 在数量变化或新文件出现
+平台分支时失败，要求当场写明另一个平台的处理；暂时不做的进 `deferred`。所以从现在起，下一次要追的
+内容就是台账里的 `deferred` 加上台账测试被改动的记录（`git log -p -- frontend/client/host/tests/platform-ledger.json`），
+不用再从头梳理。台账只覆盖客户端宿主和界面；运行时（Python）一侧仍用下面的命令比较。
 
 这次对齐到 `origin/master` `cb13e4b2`（客户端 `0.4.20`）。下一次从这里开始比较：
 

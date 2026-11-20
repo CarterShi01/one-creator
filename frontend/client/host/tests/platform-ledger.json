@@ -1,0 +1,50 @@
+{
+  "about": "Every place where the desktop client treats Windows and macOS differently, and what the other system does there. tests/platform-ledger.test.cjs fails when a file's count of 'win32' or 'darwin' changes or a new file gains one, so that a difference is written down when it is made instead of being rediscovered later (ADR 0164, decision 11). To update: adjust the counts, and say in 'other' what the other system does; if it does nothing yet, add a line to 'deferred'. 'deferred' is the reading list of the next macOS catch-up.",
+  "files": {
+    "host/main.cjs": { "win32": 2, "darwin": 3,
+      "other": "Windows: hidden title bar with its control overlay, application user model id, tray. macOS: inset title bar (lib/mac-chrome.cjs), idle menu, Dock menu, About panel, no tray." },
+    "host/lib/command-menu.cjs": { "win32": 0, "darwin": 1,
+      "other": "macOS wraps the published commands in its standard menus; every other system gets the plain grouped menu." },
+    "host/lib/desktop-updater.cjs": { "win32": 3, "darwin": 0,
+      "other": "The Windows updater (installer + cached rollback installer). macOS has lib/mac-updater.cjs, which extends it." },
+    "host/lib/device-auth.cjs": { "win32": 1, "darwin": 1, "other": "Device label prefix: oc-win / oc-mac." },
+    "host/lib/diagnostics.cjs": { "win32": 1, "darwin": 1, "other": "Both are accepted values of the logged system." },
+    "host/lib/global-shortcut.cjs": { "win32": 0, "darwin": 2, "other": "CommandOrControl is Command on macOS; the refusal names Cmd there and Ctrl elsewhere." },
+    "host/lib/interactive-acceptance.cjs": { "win32": 3, "darwin": 1,
+      "other": "Release-lab evidence: Zone.Identifier on Windows, com.apple.quarantine on macOS. The macOS lane is closed in CI." },
+    "host/lib/mac-chrome.cjs": { "win32": 0, "darwin": 3, "other": "macOS only: window button position and full-screen reporting. Windows draws its controls in an overlay." },
+    "host/lib/mac-lifecycle.cjs": { "win32": 0, "darwin": 3, "other": "macOS only: closing hides, the Dock brings back. Windows asks when the last window closes and uses a tray." },
+    "host/lib/mac-updater.cjs": { "win32": 0, "darwin": 2, "other": "The macOS updater; createDesktopUpdater returns the Windows one everywhere else." },
+    "host/lib/open-path.cjs": { "win32": 2, "darwin": 0, "other": "Path flavour: win32 on Windows, posix on macOS and Linux." },
+    "host/lib/policy.cjs": { "win32": 2, "darwin": 1,
+      "other": "Windows compares paths without case; macOS names /tmp, /var and /etc by their real location under /private." },
+    "host/lib/public-acquisition.cjs": { "win32": 1, "darwin": 1, "other": "Native target names: windows:x64, macos:x64, macos:arm64." },
+    "host/lib/runtime.cjs": { "win32": 6, "darwin": 0,
+      "other": "Windows: python.exe and the pywin32 search paths. macOS and Linux: python/bin/python3, nothing extra." },
+    "host/lib/update.cjs": { "win32": 2, "darwin": 1, "other": "One signed manifest; each system takes its own installer." },
+    "host/lib/updater.cjs": { "win32": 4, "darwin": 2, "other": "Stable-channel electron-updater feed: exe on Windows, zip on macOS." },
+    "src/App.tsx": { "win32": 0, "darwin": 1, "other": "macOS renders a drag strip for the screens shown before the shell; Windows needs none there." },
+    "src/app/shell/desktop-workspace-shell.css": { "win32": 1, "darwin": 6,
+      "other": "Windows keeps room on the right for its controls; macOS keeps the top-left corner free and makes the top strip draggable." },
+    "src/connection/ConnectionApplication.tsx": { "win32": 1, "darwin": 2,
+      "other": "The update panel is shown on both; the uninstall hint is worded for each system." },
+    "src/connection/connection.css": { "win32": 1, "darwin": 1, "other": "Header padding: right on Windows, left on macOS." },
+    "src/main.tsx": { "win32": 0, "darwin": 1, "other": "Only macOS listens for full screen: its window buttons disappear there." }
+  },
+  "scripts": {
+    "host/scripts/windows-apply-update.ps1": "macOS: host/scripts/mac-apply-update.sh.",
+    "host/scripts/windows-signing.cjs": "macOS signing and notarization are electron-builder's own (CSC_LINK, APPLE_* in release-gate.cjs).",
+    "host/scripts/windows-field-observe.ps1": "deferred",
+    "host/scripts/windows-field-upgrade.ps1": "deferred",
+    "host/scripts/local-update": "deferred",
+    "host/installer/lifecycle.nsh": "macOS has no installer: the URL scheme is in the bundle's Info.plist, uninstall is 'prepare uninstall' in the app and moving it to the Trash.",
+    "host/scripts/mac-apply-update.sh": "Windows: host/scripts/windows-apply-update.ps1.",
+    "host/scripts/mac-update-rehearsal.sh": "Windows rehearses updates with windows-field-upgrade.ps1.",
+    "host/scripts/package-validated-mac.cjs": "macOS only and obsolete: reuses a 0.2.0 native payload that no current release can use."
+  },
+  "deferred": [
+    "Field Lab for macOS: observation and steward-run upgrade scripts (windows-field-observe.ps1, windows-field-upgrade.ps1) and the receiving side in autopilot/oc_autopilot/field_report.py. Needs a Mac station first.",
+    "scripts/local-update: rehearsal of the stable-channel electron-updater path on an installed build, Windows only.",
+    "CI: the macOS lanes of the four desktop release workflows are closed (commit b694616f)."
+  ]
+}

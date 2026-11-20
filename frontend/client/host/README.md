@@ -223,6 +223,12 @@ layout, in a browser. The acceptance steps are in
   ends them when the supervisor is gone; macOS has neither Linux's parent-death
   signal nor Windows' Job Objects.
 
+Every place where the client treats the two systems differently is listed in
+`tests/platform-ledger.json` with what the other system does there.
+`tests/platform-ledger.test.cjs` fails when such code is added or changes, so
+the entry is written at that moment; what is left for later goes in its
+`deferred` list.
+
 A release manifest of scope `all-desktop` lists three installers. Clients
 released before this section was written accept only `windows-first`, so the
 official manifest must not change scope until those Windows clients have been
