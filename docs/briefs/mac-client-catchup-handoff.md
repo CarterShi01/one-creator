@@ -61,6 +61,7 @@ Mac 客户端在代码上追到了 Windows 当前的版本：窗口、菜单、�
 | `host/lib/policy.cjs`、`global-shortcut.cjs` | 自定义数据目录经过 `macSystemPath`；快捷键被拒时的示例按平台 | 非 `darwin` 原样返回、原文案 | `policy.test.cjs`、`native-desktop.test.cjs` |
 | `host/package.json` | 新增 `build.mac.extraResources` | 只在 Mac 目标生效 | `mac-update.test.cjs` 断言 Windows 脚本位置不变 |
 | `client/src` 的 `App.tsx`、`main.tsx`、两个样式文件、`ConnectionApplication.tsx`、`native.ts`；`workspace/src/app/chrome/DesktopSettings.tsx` | Mac 规则与元素；更新面板的平台判断；状态多一个可选字段；卸载提示和快捷键占位符按平台 | 样式都限定在 `data-platform="darwin"`；元素只在 `darwin` 渲染；Windows 文案原样 | 浏览器测试钉住 Windows 的布局数值，并确认 Windows 不渲染拖动条、不带全屏标记 |
+| `client/vite.config.ts` | 开发服务器不再监视 `host/dist`、`host/build`、`host/app` | 只影响开发服务器，不进任何产物；这三个目录都是构建输出，没有需要热更新的源码 | 界面合同测试 94 项通过；计时检查在产物在场时 7 次全过 |
 | `lifecycle-tests/common.cjs`、`ui-tests/packaged.spec.cjs` | 见上表 M6 | **会改变 Windows 真机测试的行为**（从必然失败变为应当通过） | 只能在 Windows 真机确认，见 T-W1 |
 | `deployment/native/supervisor.py` | 启动命令经过 `_command` | 非 `darwin` 返回原命令 | `test_parent_guard`；`test_native_runtime` 48 项通过 |
 | `storage/files.py` | 选择系统调用的部分抽成函数 | Linux 仍是 `renameat2` 和原标志位；Windows 不走这里 | `test_local` 在 Linux 上真实执行 |
@@ -95,8 +96,11 @@ Mac 客户端在代码上追到了 Windows 当前的版本：窗口、菜单、�
   进程在启动时崩溃，没有可用的显示环境，放弃。这些流程要在有桌面的机器上跑。
 - 任何打包、任何真机流程。
 
-`tree 10000 rows … below 50ms long tasks` 这一项对机器负载敏感：开发机负载高时失败过（两核机器、负载 5.8），
-负载降下来后重跑都通过，它的测试页也不包含这次的改动。
+`tree 10000 rows … below 50ms long tasks` 这一项在实施过程中时过时不过，起初我以为是机器负载。最后查清了：
+它测的页面里没有这个分支改过的任何代码，但在 worktree 里构建过安装包之后，`frontend/client/host` 下多出
+七千多个构建产物文件，开发服务器会监视它们，所有页面都变慢，这项检查就在临界线上摆动（同一时刻纯 `master`
+7 次全过，这个分支 7 次过 5 次；把产物挪走后 7 次全过）。已让开发服务器忽略这三个产物目录（`vite.config.ts`），
+产物在场时也是 7 次全过。这个问题与平台无关，在 Windows 上构建过安装包的检出里同样会出现。
 
 **替身测试证明了什么、没证明什么。** 更新脚本在 Linux 上用假的 `ditto`、`codesign`、`spctl`、`plutil`、
 `open`、`ps` 和一个假的应用包运行。它证明步骤的顺序、换入与换回、被中断时的处理、回执的内容、参数校验。
