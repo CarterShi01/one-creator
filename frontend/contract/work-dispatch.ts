@@ -108,29 +108,26 @@ export interface LeaseReceipt {
   readonly lease: Lease;
 }
 
-export type AgentReachability = "on_call" | "periodic" | "needs_reminder";
+/** `on_call`: an online OC Autopilot takes work by itself. Otherwise the person tells the Agent. */
+export type AgentReachability = "on_call" | "needs_reminder";
 /** `resident` is OC Autopilot: a process on the Agent's machine that starts the Agent itself. */
-export type AgentWakeLevel = "resident" | "events" | "provider" | "channel" | "session" | "heartbeat" | "human";
+export type AgentWakeLevel = "resident" | "human";
 
 export interface DispatchAgent {
   readonly agent_key: string;
   readonly agent: string;
   readonly label: string;
-  readonly wake_detail: string | null;
   readonly projects: readonly string[];
   readonly state: AgentReachability;
   readonly wake_level: AgentWakeLevel;
-  readonly heartbeat_minutes: number | null;
   readonly last_seen_at: string | null;
   readonly idle_seconds: number | null;
-  readonly last_wake_latency_seconds: number | null;
-  readonly probe_pending: boolean;
   readonly machine?: string;
   readonly machine_label?: string;
   /**
    * False for an Agent the person allowed over MCP that has not declared
-   * itself yet: its kind, wake level and Projects are unknown and it cannot be
-   * probed. Absent from older servers, which listed only registered Agents.
+   * itself yet: its kind and Projects are unknown. Absent from older servers,
+   * which listed only registered Agents.
    */
   readonly registered?: boolean;
   /** When the person allowed the connection; only on an unregistered row. */
@@ -216,7 +213,3 @@ export interface DispatchPauseReceipt {
   readonly control: DispatchControl;
 }
 
-export interface AgentPingReceipt {
-  readonly ok: boolean;
-  readonly agent: DispatchAgent;
-}

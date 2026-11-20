@@ -495,19 +495,16 @@ class WorkLeaseApplication:
         return closed
 
     def _touch_presence(self, holder: dict, *, now: str, level: object = None,
-                        heartbeat_minutes: object = None, detail: object = None,
                         projects: tuple[str, ...] | None = None,
                         machine_facts: dict | None = None, frequent: bool = False) -> dict:
         key = self._presence_key(holder)
         current = self.repository.presence(key) or {
             "agent_key": key, "principal": holder["principal"],
             "client_id": holder["client_id"], "agent": holder["agent"],
-            "label": holder["label"], "wake_level": "human", "heartbeat_minutes": 0,
-            "wake_detail": "", "created_at": now,
+            "label": holder["label"], "wake_level": "human", "created_at": now,
         }
         if (frequent and level is None and current.get("last_seen_at")
-                and seconds_between(current["last_seen_at"], now) < _PRESENCE_TOUCH_SECONDS
-                and not (current.get("probe_sent_at") and not current.get("probe_answered_at"))):
+                and seconds_between(current["last_seen_at"], now) < _PRESENCE_TOUCH_SECONDS):
             # An Autopilot calls every few seconds; its row only needs a fresh time now and then.
             return current
         updated = {**current, "label": holder["label"], "last_seen_at": now}
@@ -518,49 +515,42 @@ class WorkLeaseApplication:
             updated.update(machine_facts)
         if level is not None:
             updated["wake_level"] = wake_level(level)
-        if heartbeat_minutes is not None:
-            updated["heartbeat_minutes"] = max(0, min(int(heartbeat_minutes), 7 * 24 * 60))
-        if detail is not None:
-            updated["wake_detail"] = clean_text(detail, 200)
         if projects is not None:
             updated["projects"] = list(projects)
-        sent = updated.get("probe_sent_at")
-        if sent and not updated.get("probe_answered_at"):
-            updated["probe_answered_at"] = now
-            updated["last_wake_latency_seconds"] = max(0, seconds_between(sent, now))
         return self._save_presence(updated)
 
     # ------------------------------------------------------- Agent-facing
     def register_agent(self, agent: str, wake: str = "human", *,
-                       heartbeat_minutes: int | None = None, detail: str = "",
                        projects: list[str] | None = None,
                        machine: str | None = None, machine_label: str | None = None,
                        capacity: int | None = None, version: str | None = None,
                        schedules: list[dict] | None = None) -> dict:
-        """Declare how this Agent learns of waiting work and start a reachability probe.
+        """Declare this Agent's kind and the Projects it serves.
 
-        ``projects`` names the Projects this Agent works on, usually those whose
-        directories are bound on its machine; ``next-task`` then offers only their
-        Tasks. Without it the Agent is offered every Project it may write to.
+        ``projects`` names the Projects this Agent works on; ``next-task`` then
+        offers only their Tasks. Without it the Agent is offered every Project
+        it may write to.
 
-        OC Autopilot (wake level ``resident``) also names its machine, how many
-        Tasks it runs at once, its version and the schedules it keeps locally;
-        OC only shows them (ADR 0155).
+        An Agent takes work when its person tells it to. Only OC Autopilot
+        (``wake="resident"``) takes work by itself; it also names its machine,
+        how many Tasks it runs at once, its version and the schedules it keeps
+        locally, which OC only shows (ADR 0155).
         """
 
         holder = self._holder(agent, machine=machine, machine_label=machine_label)
         now = self._now()
+        resident = str(wake or "").strip().lower() == "resident"
         facts = None
         if holder.get("machine"):
-            if wake_level(wake) != "resident":
-                raise ValueError("a machine is declared only with the resident wake level")
+            if not resident:
+                raise ValueError("a machine is declared only by OC Autopilot (wake resident)")
             facts = {
                 "runner": "autopilot",
                 "capacity": max(1, min(int(capacity or 1), 8)),
                 "version": clean_text(version, 40),
                 "schedules": _schedules(schedules),
             }
-        elif wake_level(wake) == "resident":
+        elif resident:
             raise ValueError("the resident wake level is OC Autopilot's and needs a machine")
         served = None
         if projects is not None:
@@ -568,23 +558,18 @@ class WorkLeaseApplication:
                 raise ValueError("projects must be a list of at most 64 Project slugs")
             served = tuple(sorted({self._require_project(str(item)) for item in projects}))
         presence = self._touch_presence(
-            holder, now=now, level=wake, heartbeat_minutes=heartbeat_minutes or 0,
-            detail=detail, projects=served, machine_facts=facts,
+            holder, now=now, level="resident" if resident else "human",
+            projects=served, machine_facts=facts,
         )
-        presence = self._save_presence({
-            **presence, "probe_sent_at": now, "probe_answered_at": None,
-            "last_wake_latency_seconds": None,
-        })
         return {
             "ok": True, "agent": self._agent_view(presence, now=now),
             "next_step": (
-                "Have a new session of this Agent call next-task once; OC measures how "
-                "long that takes and shows it as this Agent's reachability."
+                "Nothing more is needed. When your person tells you to take work from OC, "
+                "call next-task with your agent id."
             ),
         }
 
     def next_task(self, agent: str, project: str | None = None, *,
-                  wake: str | None = None, heartbeat_minutes: int | None = None,
                   machine: str | None = None, slot: int | None = None) -> dict:
         """Claim the next automatic Task this Agent may run, or say why there is none.
 
@@ -596,8 +581,7 @@ class WorkLeaseApplication:
         autopilot = bool(holder.get("machine"))
         now = self._now()
         self._expire_due(now=now)
-        presence = self._touch_presence(holder, now=now, level=wake,
-                                        heartbeat_minutes=heartbeat_minutes, frequent=autopilot)
+        presence = self._touch_presence(holder, now=now, frequent=autopilot)
         retry = self.settings.report_every_seconds
         if self.repository.control(TENANT_SCOPE)["paused"]:
             return {"ok": True, "work": None, "reason": "paused", "retry_after_seconds": retry}
@@ -1104,10 +1088,9 @@ class WorkLeaseApplication:
         """Agents the person authorized over MCP that have not declared themselves.
 
         A connection is on the roster from the moment the person allowed it.
-        What it has not told OC yet (its kind, how it wakes, its Projects) is
-        shown as unknown, never guessed, and it cannot be probed until it
-        registers.  The view is derived on every read; nothing is stored here,
-        so revoking the authorization removes the row.
+        What it has not told OC yet (its kind, its Projects) is shown as
+        unknown, never guessed.  The view is derived on every read; nothing is
+        stored here, so revoking the authorization removes the row.
         """
 
         if self.connections is None:
@@ -1130,7 +1113,7 @@ class WorkLeaseApplication:
                 "agent_key": "connection-" + hashlib.sha256(client.encode("utf-8")).hexdigest()[:24],
                 "agent": "mcp", "client_id": client,
                 "label": clean_text(row.get("label"), 120) or "MCP Agent",
-                "wake_detail": "", "projects": [],
+                "projects": [],
                 **reachability({"wake_level": "human", "last_seen_at": seen}, now=now),
                 "registered": False,
                 "connected_at": row.get("connected_at") or None,
@@ -1143,15 +1126,14 @@ class WorkLeaseApplication:
             "agent_key": presence["agent_key"], "agent": presence["agent"],
             "client_id": presence.get("client_id") or "",
             "last_seen_at": presence.get("last_seen_at"),
-            "label": presence.get("label"), "wake_detail": presence.get("wake_detail") or "",
+            "label": presence.get("label"),
             "projects": list(presence.get("projects") or ()),
-            **reachability(presence, now=now),
+            **reachability(presence, now=now,
+                           online=bool(presence.get("machine")) and _online(presence, now)),
         }
         if presence.get("machine"):
             view["machine"] = presence["machine"]
             view["machine_label"] = presence.get("machine_label") or presence["machine"]
-            if not _online(presence, now):
-                view["state"] = "needs_reminder"
         return view
 
     @staticmethod
@@ -1298,19 +1280,6 @@ class WorkLeaseApplication:
             except Exception:
                 pass
         return {"ok": True, "machine": where, "removed": len(rows), "credential_labels": labels}
-
-    def ping_agent(self, agent_key: str) -> dict:
-        """Start a reachability probe; the Agent's next call answers it."""
-
-        presence = self.repository.presence(str(agent_key))
-        if presence is None or presence.get("principal") != str(self.actor().principal_id):
-            raise KeyError(agent_key)
-        now = self._now()
-        saved = self._save_presence({
-            **presence, "probe_sent_at": now, "probe_answered_at": None,
-            "last_wake_latency_seconds": None,
-        })
-        return {"ok": True, "agent": self._agent_view(saved, now=now)}
 
 
 def _online(presence: dict, now: str) -> bool:

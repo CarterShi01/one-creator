@@ -49,7 +49,6 @@
       "oc_app/runtime/graph-seed.runtime.json",
       "storage/core/layout.yaml",
       "hands/adapters/agents.json",
-      "hands/adapters/entrypoints.json",
       "docs/reference/team-sources/sources.yaml"
     ],
     "native": [
@@ -148,7 +147,6 @@
         "oc_app/runtime/graph-seed.runtime.json",
         "hands/**/*.py",
         "hands/adapters/agents.json",
-        "hands/adapters/entrypoints.json",
         "storage/*.py",
         "storage/adapters/**/*.py",
         "storage/providers/local/**/*.py",

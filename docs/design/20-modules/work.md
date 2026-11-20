@@ -52,10 +52,10 @@ pause/stop/steer 是服务端控制意图，Holder 通过进度或检查调用�
 机器槽位上限为 8，实际并发还受租约政策约束。
 独立 Autopilot 可以启动/停止会话和按本地日程创建任务；这些执行不发生在 OC App 的 Work 服务内。
 
-## 派发提醒与唤醒
+## 派发提醒
 
-`work.dispatch` 经 Message 产生有任务、无人领取、等待人、阻塞与完成提示，
-由 Notifications 适配器发送，不把任务正文或 Token 放进唤醒消息。
+`work.dispatch` 经 Message 向人提示有任务、无人领取、等待人、阻塞与完成，
+不把任务正文或 Token 放进消息。普通 Agent 由人告诉它去领取；只有 OC 自动驾驶自己领取。
 服务端 sweeper 回收过期租约并更新提醒，既不直接运行模型，也不把送达等同领取。
 
 ## Workspace

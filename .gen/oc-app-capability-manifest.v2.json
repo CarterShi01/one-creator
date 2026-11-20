@@ -648,7 +648,7 @@
       "server": "mcp-server://oc-app"
     }
   ],
-  "content_digest": "sha256:00c3014749fdafbfaf6d01de51e73db82789f01927a39ea69fe0593fe59e336b",
+  "content_digest": "sha256:5246f28ded286a44e7c315e981b7e3ede268a94d8f58ea996a70e236271be0b5",
   "operations": [
     {
       "contexture_ref": "account/account-session-epoch",
@@ -2787,14 +2787,6 @@
       "wire_name": "contexture_invoke"
     },
     {
-      "contexture_ref": "work/ping-agent",
-      "primitive": "tool",
-      "read_only": false,
-      "ref": "oc-app://tool/work/ping-agent",
-      "server": "mcp-server://oc-app",
-      "wire_name": "contexture_invoke"
-    },
-    {
       "contexture_ref": "work/planning/commit-plan",
       "primitive": "tool",
       "read_only": false,
@@ -3064,5 +3056,5 @@
       ]
     }
   ],
-  "source_revision": "sha256:c9e1bcda8e05ad20fc7bfa0945a849b91c86e20adcc28a96b11e05b28ba9859e"
+  "source_revision": "sha256:75833799bf37f8ccdaf6fec54ba1318d62052bf40b0c8f5423ce135e8749bc11"
 }

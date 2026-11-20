@@ -11,18 +11,17 @@ class RegisterAgent(Tool):
     def __init__(self) -> None:
         super().__init__(
             name="register-agent",
-            description="Declare this Agent's kind and how it learns of waiting work; starts a reachability check.",
+            description="Declare this Agent's kind and the Projects it serves, so its person sees it by name.",
         )
 
     async def invoke(self, agent: str, wake: str = "human",
-                     heartbeat_minutes: int | None = None, detail: str = "",
                      projects: list[str] | None = None,
                      machine: str | None = None, machine_label: str | None = None,
                      capacity: int | None = None, version: str | None = None,
                      schedules: list[dict] | None = None) -> dict:
+        # ``wake`` is ``resident`` only for OC Autopilot, which also names its machine.
         return services(self).work_lease_api.register_agent(
-            agent, wake, heartbeat_minutes=heartbeat_minutes, detail=detail,
-            projects=projects, machine=machine, machine_label=machine_label,
+            agent, wake, projects=projects, machine=machine, machine_label=machine_label,
             capacity=capacity, version=version, schedules=schedules,
         )
 
@@ -35,11 +34,9 @@ class NextTask(Tool):
         )
 
     async def invoke(self, agent: str, project: str | None = None,
-                     wake: str | None = None, heartbeat_minutes: int | None = None,
                      machine: str | None = None, slot: int | None = None) -> dict:
         return services(self).work_lease_api.next_task(
-            agent, project, wake=wake, heartbeat_minutes=heartbeat_minutes,
-            machine=machine, slot=slot,
+            agent, project, machine=machine, slot=slot,
         )
 
 

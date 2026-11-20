@@ -222,7 +222,6 @@
     "work/list-comments",
     "work/list-tasks",
     "work/move-task",
-    "work/ping-agent",
     "work/planning/commit-plan",
     "work/planning/context",
     "work/planning/plan-receipt",

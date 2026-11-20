@@ -802,25 +802,27 @@ test("M9 Agent Knowledge drops retired Session deep links", async ({ page }) => 
   await expect(page.getByText("只接受上传的会话；OC 不再读取 Agent 的会话。")).toBeVisible();
 });
 
-test("M9 Agent connections show one reachability chip per Agent and a ping", async ({ page }) => {
-  const pings: unknown[] = [];
+test("M9 Agent connections show how each Agent takes work and offer no way to wake one", async ({ page }) => {
+  const retired: string[] = [];
   page.on("request", (request) => {
-    if (new URL(request.url()).pathname === "/v1/work/agents/ping") pings.push(request.postDataJSON());
+    if (new URL(request.url()).pathname === "/v1/work/agents/ping") retired.push(request.url());
   });
   await page.goto("/cockpit?v=agent&agent_view=connections");
   await expect(page.getByRole("heading", { level: 1, name: "Agent 与连接" })).toBeVisible();
   const cards = page.getByRole("region", { name: "已接入的 Agent" });
+  // Only an online OC Autopilot takes work by itself; every other Agent is told by its person.
   const claude = cards.locator(".oc-agent-card").filter({ hasText: "Claude Code · Singapore 2" });
-  await expect(claude.locator(".oc-agent-chip")).toHaveText("每 180 分钟查看一次");
-  await expect(claude).toContainText("1.5 小时");
+  await expect(claude.locator(".oc-agent-chip")).toHaveText("自动领取 · OC 自动驾驶");
   await expect(claude).toContainText("algorithm_practice");
   const codex = cards.locator(".oc-agent-card").filter({ hasText: "Codex" });
-  await expect(codex.locator(".oc-agent-chip")).toHaveText("需要你提醒");
+  await expect(codex.locator(".oc-agent-chip")).toHaveText("由你提醒");
   await expect(codex).toContainText("还没有调用过 OC");
-  await codex.getByRole("button", { name: "叫一声" }).click();
-  await expect(codex.getByText("等待它下一次调用")).toBeVisible();
-  await expect(codex.getByRole("button", { name: "叫一声" })).toBeDisabled();
-  expect(pings).toEqual([{ agent_key: "agent-codex-laptop" }]);
+  await expect(page.getByRole("button", { name: "叫一声" })).toHaveCount(0);
+  await expect(page.getByText(/实测响应|定时查看|唤醒方式|随叫随到/)).toHaveCount(0);
+  await codex.locator(".oc-agent-card__title").click();
+  await expect(page.locator(".oc-agent-detail")).toContainText("去 OC 领任务");
+  await expect(page.locator(".oc-agent-detail")).toContainText("也不需要为 OC 设置定时任务");
+  expect(retired).toEqual([]);
   await expect(page.getByText(/Host|oc agent|--managed/)).toHaveCount(0);
 });
 

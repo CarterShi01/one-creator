@@ -4,29 +4,11 @@ import { admissionApi, deviceAuthorizationApi, probeApi } from "@/query/api-clie
 import { ACCOUNT_HOME_PATH, PRODUCT_NAME } from "@/platform/product-entry";
 import { BrandMark } from "@/ui/primitives";
 import { useOfficialOrigin } from "@/app/chrome/official-links";
-import { validateAgentSetup, type AgentDispatchContract, type CapabilityTier, type WakeLevel } from "@oc/contract/agent-setup";
+import { validateAgentSetup } from "@oc/contract/agent-setup";
 import "./device-setup.css";
 
 const agentNames = { pi: "Pi", codex: "Codex", claude: "Claude", mcp: "通用 MCP", autopilot: "OC 自动驾驶" } as const;
 
-const wakeLabel: Readonly<Record<WakeLevel, string>> = {
-  resident: "OC 自动驾驶", events: "订阅 OC 事件", provider: "厂商消息接口", channel: "频道里提及", session: "会话内唤醒",
-  heartbeat: "定时查看", human: "由你提醒",
-};
-/** Plain-language meaning per stable wake level id; the server text stays in the raw contract. */
-const wakeMeaning: Readonly<Record<WakeLevel, string>> = {
-  resident: "这台机器上的 OC 自动驾驶会自己领取并推进任务。",
-  events: "Agent 的客户端订阅 OC 的事件，有任务时马上知道。",
-  provider: "OC 通过 Agent 厂商的消息接口通知它。",
-  channel: "在 Agent 所在的频道里提及它。",
-  session: "Agent 在自己打开的会话里被唤醒。",
-  heartbeat: "Agent 用自己的定时任务，每隔一段时间来看一次。",
-  human: "OC 提醒你，由你告诉 Agent 去领取任务。",
-};
-const heartbeatMeaning: Readonly<Record<string, string>> = {
-  frugal: "一天看几次，最省额度。", balanced: "工作时间里每隔几小时看一次。", prompt: "一小时看两次，最及时，也最耗额度。",
-};
-const tierLabel: Readonly<Record<CapabilityTier, string>> = { connected: "只连接", notified: "连接并接收提醒" };
 const platformLabel: Readonly<Record<string, string>> = { linux: "Linux", macos: "macOS", windows: "Windows" };
 
 function Brand() {
@@ -37,19 +19,6 @@ function StatePage({ tone, title, children, busy }: { readonly tone?: "error"; r
   return <main className="oc-device-setup"><section className="oc-device-setup__state" role={tone === "error" ? "alert" : undefined} aria-busy={busy || undefined} data-tone={tone}>
     <BrandMark /><h1>{title}</h1>{children}
   </section></main>;
-}
-
-function DispatchDetails({ dispatch }: { readonly dispatch: AgentDispatchContract }) {
-  return <details><summary>唤醒方式与查看频率</summary>
-    <h3>唤醒方式（由强到弱）</h3>
-    <ul>{dispatch.wake_levels.map((level) => <li key={level.id}><strong>{wakeLabel[level.id]}</strong>：{wakeMeaning[level.id]}</li>)}</ul>
-    <h3>定时查看的频率</h3>
-    <ul>{dispatch.heartbeat.choices.map((choice) => <li key={choice.id}><strong>每 {choice.minutes} 分钟{choice.minutes === dispatch.heartbeat.suggested_minutes ? "（建议）" : ""}</strong>：{heartbeatMeaning[choice.id] ?? choice.meaning}</li>)}</ul>
-    <p>每次查看都会消耗这个 Agent 自己的额度，即使当时没有任务。</p>
-    <h3>Agent 读到的原始步骤</h3>
-    <ol lang="en">{dispatch.steps.map((step) => <li key={step}>{step}</li>)}</ol>
-    <p lang="en">{dispatch.heartbeat.cost_notice}</p>
-  </details>;
 }
 
 function requestFromLocation(): string {
@@ -82,8 +51,6 @@ function SetupInstructions() {
   const instruction = contract ? (direct
     ? `请把你自己接入我的 OC：把 ${direct.endpoint} 添加为名为 oc 的 MCP 服务（streamable-http），然后发起它的 MCP 登录，我会在浏览器里核对 OC 地址 ${contract.oc_origin} 和 oc:mcp 范围后同意一次。不需要 OC Client、WSL 或手工 Bearer token。连接成功后调用一次 work/claim/register-agent 登记你自己和你服务的项目。`
     : `请先读取 ${contract.contract_url} 的机器可读接入合同，并核对 OC 地址 ${contract.oc_origin}，按合同完成 MCP 接入与授权。`)
-    + `${contract.entry_targets?.length ? "若你匹配合同里的 entry_targets，按其 default_install_tier 决定是否引导我另行授权通知 Adapter，connected 或 conditional 不得自行升级。" : ""}`
-    + `${contract.dispatch ? "之后按合同 dispatch 段落选择你能做到的最强唤醒方式，创建定时任务或安装钩子前先问我，再在一个新会话里调用一次 next-task。" : ""}`
     + `不要索取或传递我的密码、登录凭据或供应商 secret；做不到的步骤如实告诉我。完整合同在 ${contract.contract_url} 。` : "";
   const copy = async () => {
     try { await navigator.clipboard.writeText(instruction); setCopied(true); setCopyFailure(""); }
@@ -117,15 +84,11 @@ function SetupInstructions() {
         </div>
         <ol className="oc-device-setup__steps">
           <li><h2>接入</h2><p>{contract.direct_mcp ? "Agent 客户端会打开当前 OC 的 OAuth 页面。核对 Agent 名称、OC 地址和 oc:mcp 范围后点「允许」；不复制 token。你同意之后，它立刻出现在 OC 的「Agent 与连接」里。" : "Agent 会给你一个链接。在浏览器里核对机器和 Agent 后点「允许连接」，再把一次性验证码交回给它。"}授权范围：{contract.consent.mcp.scope}。</p></li>
-          <li><h2>登记</h2><p>Agent 调用一次 register-agent，告诉 OC 它是哪一种 Agent、服务哪些项目。没登记也能用，只是 OC 不知道它多久会来查看一次。</p></li>
-          {contract.dispatch ? <>
-            <li><h2>选择唤醒方式</h2><p>Agent 会选它能做到的最及时的方式；创建定时任务前会先问你。它多快能领到任务，取决于这一步。</p></li>
-            <li><h2>领取第一个任务</h2><p>接入完成后，Agent 在一个新会话里领取一次任务。之后有就绪的任务，它会自己来领。</p></li>
-          </> : null}
+          <li><h2>登记</h2><p>Agent 调用一次 register-agent，告诉 OC 它是哪一种 Agent、服务哪些项目。没登记也能用，只是 OC 里看不到它的种类。</p></li>
+          <li><h2>领取任务</h2><p>有任务要它做时，在这个 Agent 里说“去 OC 领任务”。OC 不会叫醒 Agent，Agent 也不需要为 OC 设置定时任务或钩子。</p></li>
         </ol>
         <p className="oc-device-setup__note">OC 不会在你的机器上启动、托管或接管任何 Agent 会话，也不会接触你的登录凭据。登录、加入成员和授权 Agent 彼此独立。</p>
         <div className="oc-device-setup__more">
-          {contract.dispatch ? <DispatchDetails dispatch={contract.dispatch} /> : null}
           {contract.platforms.length ? <details><summary>可选：不支持 MCP OAuth 的 Agent 使用的命令行入口</summary>
             {contract.platforms.map((platform) => <section key={platform.platform}><h3>{platformLabel[platform.platform] ?? platform.platform}</h3>
               <ul>{platform.requirements.map((item) => <li key={item}>{item}</li>)}</ul>
@@ -136,8 +99,7 @@ function SetupInstructions() {
           </details> : null}
           <details><summary>能力边界与已知限制</summary>
             <p>接入生效可能需要新建一个 Agent 会话。接入成功，不等于 Agent 自己客户端里的新对话会自动出现在 OC。</p>
-            {contract.entry_targets?.length ? <ul>{contract.entry_targets.map((target) => <li key={target.id}>{target.label}：默认{tierLabel[target.default_install_tier]}；{target.notification.state === "supported" ? "可接收 OC 的提醒" : target.notification.state === "conditional" ? "满足条件时可接收 OC 的提醒" : "不支持接收提醒"}{target.wake ? `；默认唤醒方式为${wakeLabel[target.wake.default]}` : ""}。</li>)}</ul> : null}
-            <ul>{contract.agents.map((agent) => <li key={agent.name}>{agent.label}：支持接入；{agent.wake ? `可用唤醒方式：${agent.wake.levels.map((level) => wakeLabel[level]).join("、")}${agent.wake.verified ? "" : "（尚未实测）"}；` : ""}原生日常会话自动捕获{agent.native_daily_sessions === "unsupported" ? "不支持" : "未验证"}。</li>)}</ul>
+            <ul>{contract.agents.map((agent) => <li key={agent.name}>{agent.label}：支持接入；原生日常会话自动捕获{agent.native_daily_sessions === "unsupported" ? "不支持" : "未验证"}。</li>)}</ul>
             <ul>{contract.limitations.map((item) => <li key={item}>{item}</li>)}</ul>
             <p>没有图形界面的 Linux 机器使用同一份接入合同；不提供 Linux 桌面版下载。</p>
           </details>

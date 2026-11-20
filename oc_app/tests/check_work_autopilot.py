@@ -83,7 +83,7 @@ def check() -> None:
         identity.use("alice", "oc-hand-build-01-autopilot")
         _refused(lambda: leases.register_agent("claude", "resident"), "needs a machine")
         _refused(lambda: leases.register_agent("claude", "session", machine=MACHINE),
-                 "only with the resident")
+                 "only by OC Autopilot")
         registered = leases.register_agent(
             "claude", "resident", machine=MACHINE, machine_label="build-01",
             capacity=2, version="0.1.0", projects=["demo"],
@@ -174,8 +174,11 @@ def check() -> None:
         expired = leases.check_lease(other["lease"]["token"])
         assert expired["ok"] is False and expired["state"] == "expired"
         assert work.get_task(anywhere["id"])["status"] == "ready"
-        assert reachability({"wake_level": "resident", "last_wake_latency_seconds": 3,
-                             "last_seen_at": clock()}, now=clock())["state"] == "on_call"
+        # Only an Autopilot that is online takes work by itself.
+        resident = {"wake_level": "resident", "last_seen_at": clock()}
+        assert reachability(resident, now=clock(), online=True)["state"] == "on_call"
+        assert reachability(resident, now=clock(), online=False)["state"] == "needs_reminder"
+        assert reachability({"wake_level": "heartbeat"}, now=clock(), online=True)["state"] == "needs_reminder"
 
         # Switching an unattended Task to manual clears its runner.
         manual = work.update_task(anywhere["id"], execution_mode="manual")["task"]

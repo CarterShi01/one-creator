@@ -25,11 +25,11 @@ LEASE_STATES = OPEN_STATES | CLOSED_STATES
 CONTROL_DESIRED = frozenset({"continue", "pause", "stop"})
 CONTROL_ACTIONS = frozenset({"stop", "pause", "resume", "steer"})
 
-#: How an Agent says it learns that work is waiting, strongest first.
-#: ``resident`` is OC Autopilot: a process on the Agent's machine that asks every
-#: few seconds and starts the Agent itself (ADR 0155).
-WAKE_LEVELS = ("resident", "events", "provider", "channel", "session", "heartbeat", "human")
-_PUSH_LEVELS = frozenset({"resident", "events", "provider", "channel", "session"})
+#: Who starts an Agent on a Task.  ``resident`` is OC Autopilot: a process on
+#: the Agent's machine that asks every few seconds and starts the Agent itself
+#: (ADR 0155).  ``human`` is every other Agent: it takes work when its person
+#: tells it to.  An Agent arranging to wake itself is not part of OC.
+WAKE_LEVELS = ("resident", "human")
 
 MACHINE_REF = re.compile(r"^machine://[a-z0-9][a-z0-9._-]{0,127}$")
 #: Concurrency slots one Autopilot machine may hold for one Agent kind.
@@ -56,7 +56,7 @@ HOLDER_INSTRUCTIONS = (
     "If you cannot continue, call release-task with the reason. Never share the lease token."
 )
 
-#: What a woken Agent is told; it carries no Task content.
+#: What the person hands to an Agent to make it take work; it carries no Task content.
 WAKE_INSTRUCTION = (
     "Use the connected OC MCP: enter the `work/claim` Role and call next-task with your "
     "agent id. Follow the instructions returned with the Task. Delivery is not completion."
@@ -135,10 +135,14 @@ def clean_text(value: object, limit: int, *, required: bool = False, label: str 
 
 
 def wake_level(value: object) -> str:
-    selected = str(value or "human").strip().lower()
-    if selected not in WAKE_LEVELS:
-        raise ValueError("wake level must be one of " + ", ".join(WAKE_LEVELS))
-    return selected
+    """``resident`` for OC Autopilot, ``human`` for everything else.
+
+    Levels that older Agents declared or that are still stored (a scheduled
+    check, a vendor message, a session hook) are no longer distinguished: such
+    an Agent is one its person tells to take work.
+    """
+
+    return "resident" if str(value or "").strip().lower() == "resident" else "human"
 
 
 def claim_refusal(task: dict, *, automatic_only: bool) -> str | None:
@@ -229,32 +233,20 @@ def control_view(lease: dict) -> dict:
     }
 
 
-def reachability(presence: dict, *, now: str) -> dict:
-    """Derive the one thing a person is shown: how soon this Agent answers."""
+def reachability(presence: dict, *, now: str, online: bool = False) -> dict:
+    """The one thing a person is shown: does this Agent take work by itself now.
 
-    level = str(presence.get("wake_level") or "human")
-    minutes = int(presence.get("heartbeat_minutes") or 0)
+    Only an OC Autopilot that is online does (``on_call``).  Every other Agent
+    takes work when its person tells it to (``needs_reminder``).
+    """
+
+    level = wake_level(presence.get("wake_level"))
     seen = presence.get("last_seen_at")
-    idle = seconds_between(seen, now) if seen else None
-    latency = presence.get("last_wake_latency_seconds")
-    pending = bool(presence.get("probe_sent_at")) and not presence.get("probe_answered_at")
-    if pending:
-        # An unanswered probe means reachability is not established yet.
-        state = "needs_reminder"
-    elif level in _PUSH_LEVELS and isinstance(latency, int) and latency <= 120:
-        state = "on_call"
-    elif level == "heartbeat" and minutes > 0 and idle is not None and idle <= 2 * minutes * 60:
-        state = "periodic"
-    else:
-        state = "needs_reminder"
     return {
-        "state": state,
+        "state": "on_call" if level == "resident" and online else "needs_reminder",
         "wake_level": level,
-        "heartbeat_minutes": minutes or None,
         "last_seen_at": seen,
-        "idle_seconds": idle,
-        "last_wake_latency_seconds": latency if isinstance(latency, int) else None,
-        "probe_pending": pending,
+        "idle_seconds": seconds_between(seen, now) if seen else None,
     }
 
 

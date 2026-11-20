@@ -353,26 +353,43 @@ def check() -> None:
         final = leases.next_task("pi")["work"]
         assert ("resolve_unclaimed", second["id"], None) in attention.calls
 
-        # Reachability is measured: a probe is answered by the Agent's next call.
+        # An Agent takes work when its person tells it to. OC keeps no way for it
+        # to wake itself: a wake level an older Agent declares is read as that
+        # one case, and nothing about a schedule or a probe is stored or shown.
         identity.use("alice", "oc-hand-phone")
-        registered = leases.register_agent("workbuddy", "heartbeat", heartbeat_minutes=30)
-        assert registered["agent"]["probe_pending"] is True
+        registered = leases.register_agent("workbuddy", "heartbeat")
         assert registered["agent"]["state"] == "needs_reminder"
+        assert registered["agent"]["wake_level"] == "human"
+        assert set(registered["agent"]) == {
+            "registered", "agent_key", "agent", "client_id", "last_seen_at", "label",
+            "projects", "state", "wake_level", "idle_seconds",
+        }
         clock.advance(40)
         leases.next_task("workbuddy")
         agents = {row["agent"]: row for row in leases.dispatch_status()["agents"]}
-        assert agents["workbuddy"]["state"] == "periodic"
-        assert agents["workbuddy"]["last_wake_latency_seconds"] == 40
-        clock.advance(2 * 30 * 60 + 1)
-        agents = {row["agent"]: row for row in leases.dispatch_status()["agents"]}
         assert agents["workbuddy"]["state"] == "needs_reminder"
-        pinged = leases.ping_agent(agents["workbuddy"]["agent_key"])
-        assert pinged["agent"]["probe_pending"] is True
+        assert agents["workbuddy"]["idle_seconds"] == 0
+        for removed in ("heartbeat_minutes", "probe_pending", "last_wake_latency_seconds", "wake_detail"):
+            assert removed not in agents["workbuddy"], removed
+        assert not hasattr(leases, "ping_agent")
+        for retired in ({"heartbeat_minutes": 30}, {"detail": "every 3 hours"}):
+            try:
+                leases.register_agent("workbuddy", **retired)
+            except TypeError:
+                pass
+            else:
+                raise AssertionError(f"register-agent still accepts {retired}")
+        try:
+            leases.next_task("workbuddy", wake="heartbeat")
+        except TypeError:
+            pass
+        else:
+            raise AssertionError("next-task still accepts a wake level")
 
         # An Agent the person authorized over MCP is on the roster at once,
         # before it has declared anything about itself.  What it has not said
-        # is unknown, not guessed; it is derived, so it cannot be probed and it
-        # disappears with its authorization.
+        # is unknown, not guessed; it is derived, so it disappears with its
+        # authorization.
         before = len(leases.dispatch_status()["agents"])
         connected.append({"client_id": "oc_client_new", "label": "Claude Code",
                           "connected_at": clock(), "last_seen_at": None})
@@ -383,14 +400,8 @@ def check() -> None:
         fresh = next(row for row in roster if row["client_id"] == "oc_client_new")
         assert fresh["registered"] is False and fresh["label"] == "Claude Code"
         assert fresh["agent"] == "mcp" and fresh["state"] == "needs_reminder"
-        assert fresh["last_seen_at"] is None and fresh["probe_pending"] is False
+        assert fresh["last_seen_at"] is None and fresh["wake_level"] == "human"
         assert all(row["registered"] is True for row in roster if row is not fresh)
-        try:
-            leases.ping_agent(fresh["agent_key"])
-        except (LookupError, ValueError, PermissionError):
-            pass
-        else:
-            raise AssertionError("an Agent that has not registered cannot be probed")
         # Once it registers, its own declaration replaces the derived row.
         identity.use("alice", "oc_client_new")
         leases.register_agent("claude", "human")
@@ -405,8 +416,7 @@ def check() -> None:
 
         # An Agent that declares the Projects it serves is offered only their Tasks.
         identity.use("alice", "oc-hand-studio")
-        declared = leases.register_agent("codex", "heartbeat", heartbeat_minutes=60,
-                                         projects=["demo"])
+        declared = leases.register_agent("codex", projects=["demo"])
         assert declared["agent"]["projects"] == ["demo"]
         try:
             leases.register_agent("codex", projects="demo")

@@ -50,7 +50,6 @@ HUMAN_ROUTES = (
     ApiRoute("GET", "/v1/work/dispatch", "work_lease_api", "dispatch_status"),
     ApiRoute("POST", "/v1/work/dispatch/pause", "work_lease_api", "set_dispatch_pause"),
     ApiRoute("POST", "/v1/work/dispatch/sweep", "work_lease_api", "sweep"),
-    ApiRoute("POST", "/v1/work/agents/ping", "work_lease_api", "ping_agent"),
     ApiRoute("POST", "/v1/work/machines/remove", "work_lease_api", "forget_machine"),
     ApiRoute("GET", "/v1/reconciliation/overview", "reconciliation_api", "overview"),
     ApiRoute("GET", "/v1/reconciliation/run", "reconciliation_api", "get"),

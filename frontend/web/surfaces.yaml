@@ -18,7 +18,7 @@ surfaces:
     platforms: [desktop, web]
     floorplan: F5-dense-operations
     reads: [work.dispatch, server-info]
-    actions: [ui.select-object, agent.ping]
+    actions: [ui.select-object]
     priority: 41
     migration: migrate
     status: complete

@@ -6,28 +6,27 @@ const dispatch: NonNullable<AgentSetupContract["dispatch"]> = {
   role: "work/claim",
   tools: { register: "work/claim/register-agent", next: "work/claim/next-task", report: "work/claim/report-progress",
     ask: "work/claim/ask-human", submit: "work/claim/submit-task", release: "work/claim/release-task" },
-  wake_levels: [
-    { id: "events", meaning: "The Agent's client subscribes to OC events over MCP." },
-    { id: "heartbeat", meaning: "The Agent's own scheduled task asks OC for work at a fixed interval." },
-    { id: "human", meaning: "OC reminds the person, who tells the Agent to ask OC for work." },
+  when: "Only when your person tells you to take work from OC.",
+  instruction: "Open OC through its connector, enter work/claim and call next-task with your agent id.",
+};
+
+/** What servers sent while an Agent was expected to arrange its own waking; read, then dropped. */
+const legacyWaking = {
+  capability_tiers: [
+    { id: "connected", rank: 1, meaning: "MCP only" },
+    { id: "notified", rank: 2, meaning: "MCP and notification" },
   ],
-  steps: [
-    "Connect this Agent to the OC MCP endpoint and complete authorization.",
-    "Pick the strongest wake level this Agent supports and set it up yourself.",
-    "Call register-agent with your agent id, the chosen wake level and, for a heartbeat, its interval in minutes.",
-    "Have a new session of this Agent call next-task once.",
-  ],
-  heartbeat: {
-    suggested_minutes: 180,
-    choices: [
-      { id: "frugal", minutes: 480, meaning: "A few checks a day; lowest cost." },
-      { id: "balanced", minutes: 180, meaning: "Every few hours during working hours." },
-      { id: "prompt", minutes: 30, meaning: "Twice an hour; uses the most quota." },
-    ],
-    instruction: "Use the OC connector: enter work/claim and call next-task with agent \"{agent}\".",
-    cost_notice: "Every check uses this Agent's own quota even when no work is waiting.",
-  },
-  one_tap: { instruction: "Open OC through its connector, enter work/claim and call next-task." },
+  entry_targets: [{ id: "workbuddy", label: "WorkBuddy", default_install_tier: "notified",
+    available_tiers: ["connected", "notified"],
+    connection: { state: "supported", mode: "mcp-oauth", template: "integrations/desktop-agents/workbuddy.mcp.json.example" },
+    notification: { state: "supported", mode: "provider-message", adapter: "workbuddy-local-assistant",
+      delivery_semantics: "provider-accepted", requires: ["user.localassistant.invokable"] },
+    wake: { levels: ["provider", "heartbeat", "human"], default: "provider", source: "vendor-docs", verified: false } }],
+  dispatch: { ...dispatch, wake_levels: [{ id: "heartbeat", meaning: "A scheduled task asks OC for work." }],
+    steps: ["Pick the strongest wake level this Agent supports."],
+    heartbeat: { suggested_minutes: 180, choices: [{ id: "balanced", minutes: 180, meaning: "Every few hours." }],
+      instruction: "call next-task with agent \"{agent}\"", cost_notice: "Every check uses quota." },
+    one_tap: { instruction: "call next-task" } },
 };
 
 type SetupFixture = Omit<AgentSetupContract, "platforms"> & {
@@ -58,17 +57,7 @@ function setupContract(origin: string, available = true, legacy = false): SetupF
       browser_confirmation: true, clients: legacy ? [codex] : [claude, codex],
       ...(legacy ? {} : { generic: "Add the endpoint as a streamable-http MCP server named oc.",
         after_connect: { tool: "work/claim/register-agent" as const, instruction: "Call register-agent once." } }) },
-    capability_tiers: [
-      { id: "connected", rank: 1, meaning: "MCP only" },
-      { id: "notified", rank: 2, meaning: "MCP and notification" },
-    ],
-    entry_targets: [{ id: "workbuddy", label: "WorkBuddy", default_install_tier: "notified",
-      available_tiers: ["connected", "notified"],
-      connection: { state: "supported", mode: "mcp-oauth", template: "integrations/desktop-agents/workbuddy.mcp.json.example" },
-      notification: { state: "supported", mode: "provider-message", adapter: "workbuddy-local-assistant",
-        delivery_semantics: "provider-accepted", requires: ["user.localassistant.invokable"] },
-      wake: { levels: ["provider", "heartbeat", "human"], default: "provider", source: "vendor-docs", verified: false } }],
-    dispatch,
+    ...(legacy ? legacyWaking : { dispatch }),
     platforms: (available || legacy ? ["linux", "macos", "windows"] : []).map((platform) => ({
       platform: platform as "linux" | "macos" | "windows",
       entrance_url: `${origin}/${platform === "windows" ? "oc.ps1" : "oc"}`,
@@ -77,7 +66,7 @@ function setupContract(origin: string, available = true, legacy = false): SetupF
       requirements: platform === "windows" ? ["Agent Client uses the existing WSL environment"] : ["Existing Agent environment"],
     })),
     agents: [{ name: "claude", label: "Claude Code", mcp: "supported", native_daily_sessions: "unsupported",
-      wake: { levels: ["session", "heartbeat", "human"], default: "heartbeat", source: "vendor-docs", verified: false } }],
+      ...(legacy ? { wake: { levels: ["session", "heartbeat", "human"], default: "heartbeat", source: "vendor-docs", verified: false } } : {}) }],
     consent: { mcp: { required: true, scope: "当前机器和当前 Agent 的 MCP 访问" } },
     authorization: { authority: "selected_oc", request_path: "/v1/account/device-authorizations",
       exchange_path: "/v1/account/device-authorizations/exchange", browser_path: "/link",
@@ -113,19 +102,15 @@ test("public setup is anonymous and sends existing Agents to their own environme
   expect(instruction).not.toMatch(/--managed|--confirmed|--mcp-only|Provider Host/);
   expect(instruction).not.toContain("oc.enjoyapier.cloud");
   await expect(page.getByRole("status")).toContainText("现在粘贴到 Agent 的对话里。");
-  // Three plain steps stay on the page; reference material is collapsed until asked for.
-  for (const step of ["接入", "登记", "选择唤醒方式", "领取第一个任务"]) {
+  // Three plain steps, and nothing about an Agent arranging to wake itself.
+  for (const step of ["接入", "登记", "领取任务"]) {
     await expect(page.getByRole("heading", { level: 2, name: step, exact: true })).toBeVisible();
   }
-  await expect(page.getByText("每 180 分钟（建议）", { exact: false })).toBeHidden();
-  await page.getByText("唤醒方式与查看频率").click();
-  await expect(page.getByText("每 180 分钟（建议）", { exact: false })).toBeVisible();
-  await expect(page.getByText("工作时间里每隔几小时看一次。")).toBeVisible();
-  await expect(page.getByText("Agent 的客户端订阅 OC 的事件", { exact: false })).toBeVisible();
-  await expect(page.getByText("Call register-agent with your agent id", { exact: false })).toBeVisible();
-  await expect(page.getByText("Every check uses this Agent's own quota", { exact: false })).toBeVisible();
+  await expect(page.getByText("也不需要为 OC 设置定时任务或钩子", { exact: false })).toBeVisible();
+  await expect(page.getByText(/唤醒方式|查看频率|每 \d+ 分钟|厂商消息/)).toHaveCount(0);
+  expect(instruction).not.toMatch(/唤醒|定时任务|钩子|entry_targets|next-task/);
   await page.getByText("能力边界与已知限制").click();
-  await expect(page.getByText("WorkBuddy：默认连接并接收提醒；可接收 OC 的提醒", { exact: false })).toBeVisible();
+  await expect(page.getByText(/WorkBuddy|接收提醒/)).toHaveCount(0);
   await expect(page.getByText("原生日常会话自动捕获不支持", { exact: false })).toBeVisible();
   await expect(page.getByText(/oc agent|--managed|托管执行|Provider Host/)).toHaveCount(0);
   await expect(page.getByRole("link", { name: "打开 OC 应用" })).toHaveCount(0);
@@ -210,22 +195,21 @@ test("private Agent drawer uses its configured selected OC, with no hardcoded of
   await expect(drawer).not.toContainText("oc.enjoyapier.cloud/setup");
 });
 
-test("setup tolerates an older contract that still lists the retired managed tier", async ({ page }) => {
+test("setup tolerates an older contract with the retired managed tier, wake levels and entry targets", async ({ page }) => {
   await page.route("**/api/setup", (route) => {
     const origin = new URL(route.request().url()).origin;
-    const row = setupContract(origin) as unknown as Record<string, unknown>;
+    const row = setupContract(origin, false, true) as unknown as Record<string, unknown>;
     row.provider = { state: "unavailable", server_url: null };
     (row.capability_tiers as unknown[]).push({ id: "managed", rank: 3, meaning: "Declared Session control" });
     (row.consent as Record<string, unknown>).host = { required: true, optional: true, scope: "后台执行" };
     (row.agents as Record<string, unknown>[])[0]!.managed_entry = "oc agent claude";
-    delete row.dispatch;
     return route.fulfill({ json: row });
   });
   await page.goto("/setup");
   await expect(page.getByRole("button", { name: "复制给 Agent 的指令" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "接入", exact: true })).toBeVisible();
-  await expect(page.getByRole("heading", { name: "领取第一个任务" })).toHaveCount(0);
-  await expect(page.getByText("唤醒方式与查看频率")).toHaveCount(0);
+  // Nothing an older server said about waking an Agent reaches the page.
+  await expect(page.getByText(/唤醒方式|查看频率|WorkBuddy|接收提醒/)).toHaveCount(0);
   await expect(page.getByText(/oc agent|--managed|托管执行/)).toHaveCount(0);
 });
 

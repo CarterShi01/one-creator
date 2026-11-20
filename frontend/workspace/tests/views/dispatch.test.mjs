@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import {
-  agentSetupInstruction, answerLease, controlLease, dispatchOverview, pingAgent, reachabilityLabel,
+  agentSetupInstruction, answerLease, controlLease, dispatchOverview, reachabilityLabel,
   setDispatchPause, taskDetailHref, taskFromRef, taskLease, taskProjectLabel,
 } from "../../src/query/views/dispatch.ts";
 import { messageTaskLink } from "../../src/query/message-navigation.ts";
@@ -27,7 +27,6 @@ test("dispatch reads and commands call only the lease routes", async () => {
   await taskLease(reader, "12");
   await setDispatchPause(reader, { paused: true });
   await setDispatchPause(reader, { paused: false, project: "one-creator", note: "  release freeze " });
-  await pingAgent(reader, "agent-key-1");
   await controlLease(reader, "12", "steer", { note: "focus on tests", expectedControlRevision: 3 });
   await controlLease(reader, "12", "stop");
   await answerLease(reader, "12", " yes ", "q-1");
@@ -38,7 +37,6 @@ test("dispatch reads and commands call only the lease routes", async () => {
     { method: "GET", path: "/v1/work/lease?task_id=12&limit=100" },
     { method: "POST", path: "/v1/work/dispatch/pause", body: { paused: true } },
     { method: "POST", path: "/v1/work/dispatch/pause", body: { paused: false, project: "one-creator", note: "release freeze" } },
-    { method: "POST", path: "/v1/work/agents/ping", body: { agent_key: "agent-key-1" } },
     { method: "POST", path: "/v1/work/lease/control", body: { task_id: "12", action: "steer", note: "focus on tests", expected_control_revision: 3 } },
     { method: "POST", path: "/v1/work/lease/control", body: { task_id: "12", action: "stop" } },
     { method: "POST", path: "/v1/work/lease/answer", body: { task_id: "12", answer: "yes", question_id: "q-1" } },
@@ -72,21 +70,25 @@ test("Task refs, links and reachability labels", () => {
   assert.equal(taskDetailHref("42", null), "/cockpit?v=work&work_view=dag&task=42");
   assert.equal(taskProjectLabel(null), "无项目");
   assert.equal(taskProjectLabel("one-creator"), "one-creator");
-  assert.equal(reachabilityLabel("on_call", null), "随叫随到");
-  assert.equal(reachabilityLabel("periodic", 30), "每 30 分钟查看一次");
-  assert.equal(reachabilityLabel("needs_reminder", 180), "需要你提醒");
+  // Two cases only: an online OC Autopilot takes work by itself; any other Agent is told by its person.
+  assert.equal(reachabilityLabel("on_call"), "自动领取 · OC 自动驾驶");
+  assert.equal(reachabilityLabel("needs_reminder"), "由你提醒");
 });
 
 test("the setup instruction points at the selected OC's /setup and carries no managed commands", () => {
   const setup = agentSetupInstruction("https://selected.example.test");
   assert.equal(setup.setupUrl, "https://selected.example.test/setup");
   assert.equal(setup.mcpUrl, "https://selected.example.test/mcp");
-  assert.deepEqual(setup.commands.map((command) => command.id), ["claude", "codex"]);
+  assert.deepEqual(setup.commands.map((command) => [command.id, command.lines]), [
+    ["claude", ["claude mcp add --transport http oc https://selected.example.test/mcp"]],
+    ["codex", ["codex mcp add oc --url https://selected.example.test/mcp", "codex mcp login oc"]],
+  ]);
   assert.match(setup.instruction, /https:\/\/selected\.example\.test\/mcp/);
   assert.match(setup.instruction, /https:\/\/selected\.example\.test\/setup/);
   assert.match(setup.instruction, /work\/claim\/register-agent/);
   assert.doesNotMatch(setup.instruction, /\/api\/setup/);
-  assert.doesNotMatch(setup.instruction, /--managed|oc agent|Host/);
+  // Connecting says nothing about waking, scheduling or a control channel.
+  assert.doesNotMatch(setup.instruction, /--managed|oc agent|Host|唤醒|定时任务|钩子|next-task/);
   assert.equal(agentSetupInstruction("http://evil.example.test"), null);
   assert.equal(agentSetupInstruction(""), null);
 });

@@ -41,8 +41,8 @@ Agent 的聊天、终端、文件操作、模型选择与工具执行留在外�
 ## 3. 计划、领取、问答与完成
 
 1. 人或 Agent 预览 Task DAG，再创建全部节点、依赖和材料；Root 是最后的集成与验收汇点。
-2. 只有满足依赖、状态、发布与资格条件的 automatic Task 可领取；OC 保存可领工作的 Message 唤醒意图。
-3. Agent 声明其服务范围与唤醒方式，并主动选择/领取 Task，获得只返回一次的租约令牌及工作上下文。
+2. 只有满足依赖、状态、发布与资格条件的 automatic Task 可领取；OC 用 Message 提醒人有工作可领。
+3. Agent 声明其服务范围，在人让它去领（或作为 OC 自动驾驶）时选择/领取 Task，获得只返回一次的租约令牌及工作上下文。
 4. 持有者按规定汇报、续约并读取人的 continue、pause、wait、stop 指令；需要决定时提出问题并等待人的回答。
 5. Agent 经规定的 publication 提交 findings 与 acceptance 等证据，再请求 Work 验证并完成；没有有效租约
    或不满足证据合同不能靠直接写 done 绕过。

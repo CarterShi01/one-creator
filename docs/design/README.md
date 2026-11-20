@@ -112,7 +112,7 @@ Human ── Cockpit/HTTP ─────────────────┴
 | 文件 | 摘要 |
 |---|---|
 | [`40-runtime/runtime.md`](40-runtime/runtime.md) | OC App 持有业务与租约，原生实例监督服务进程；独立 Autopilot 在 Agent 机器轮询租约并驱动本机会话。 |
-| &nbsp;&nbsp;↳ [`40-runtime/agent-adapters.md`](40-runtime/agent-adapters.md) | MCP 接入目录、通知档位与 Autopilot 引擎是三份不同合同；连接成功、能够唤醒和真实执行分别验收。 |
+| &nbsp;&nbsp;↳ [`40-runtime/agent-adapters.md`](40-runtime/agent-adapters.md) | MCP 接入目录与 Autopilot 引擎是两份不同合同；连接成功和真实执行分别验收，普通 Agent 由人告诉它去领取任务。 |
 | &nbsp;&nbsp;↳ [`40-runtime/integrations.md`](40-runtime/integrations.md) | 原生服务、独立后台入口与 Agent 侧 Autopilot 分别组装；Provider 通过公开边界接入，上报新鲜度不等于控制权。 |
 | &nbsp;&nbsp;↳ [`40-runtime/task-automation-runtime.md`](40-runtime/task-automation-runtime.md) | Work 以独占租约管理 Task 执行、人工控制和超时；Autopilot 通过同一合同驱动机器本机会话，不建立另一份完成状态。 |
 

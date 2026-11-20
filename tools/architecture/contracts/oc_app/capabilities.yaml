@@ -3,7 +3,7 @@ as_of: 2026-11-06
 compiled_baseline:
   git_sha: 627ea899+hermes-core-exit
   command: uv run contexture inspect --all --json
-  expected_tool_count: 297
+  expected_tool_count: 296
 derivation:
   id: "tool://<current_ref>"
   current_ref/route: "each tools[].ref; host routes are enumerated separately"
@@ -340,7 +340,6 @@ tools:
   - {ref: work/list-comments, read_only: true}
   - {ref: work/list-tasks, read_only: true}
   - {ref: work/move-task, read_only: false}
-  - {ref: work/ping-agent, read_only: false}
   - {ref: work/planning/commit-plan, read_only: false}
   - {ref: work/planning/context, read_only: true}
   - {ref: work/planning/plan-receipt, read_only: true}

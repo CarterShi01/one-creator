@@ -6,7 +6,7 @@
  * pause by a non-owner) pass through with their server text.
  */
 import type {
-  AgentPingReceipt, DispatchOverview, DispatchPauseReceipt, DispatchPauseRequest,
+  DispatchOverview, DispatchPauseReceipt, DispatchPauseRequest,
   Lease, LeaseControlAction, LeaseReceipt, TaskLeaseView,
 } from "@oc/contract/work-dispatch";
 import { setupOrigin, validateAgentSetup, type AutopilotSetup } from "@oc/contract/agent-setup";
@@ -14,7 +14,6 @@ import { rejected, type OcReader } from "./reader";
 
 const PROJECT = /^[A-Za-z0-9._~-]{1,128}$/;
 const TASK = /^[0-9]+$/;
-const AGENT_KEY = /^\S{1,256}$/;
 const CONTROL_ACTIONS = new Set<LeaseControlAction>(["stop", "pause", "resume", "steer"]);
 
 function requireProject(project: string): string {
@@ -49,10 +48,6 @@ export function setDispatchPause(reader: OcReader, request: DispatchPauseRequest
   }) as Promise<DispatchPauseReceipt>;
 }
 
-export function pingAgent(reader: OcReader, agentKey: string): Promise<AgentPingReceipt> {
-  if (!AGENT_KEY.test(agentKey)) throw rejected(400, "invalid_agent_key");
-  return reader.post("/v1/work/agents/ping", { agent_key: agentKey }) as Promise<AgentPingReceipt>;
-}
 
 export function taskLease(reader: OcReader, taskId: string, signal?: AbortSignal): Promise<TaskLeaseView> {
   const params = new URLSearchParams({ task_id: requireTask(taskId), limit: "100" });
@@ -109,12 +104,9 @@ export const leaseStateLabel: Readonly<Record<Lease["state"], string>> = {
   released: "已交还", expired: "已过期", revoked: "已停止",
 };
 
-/** One status chip per Agent: how soon it answers when OC has work for it. */
-export function reachabilityLabel(state: DispatchOverview["agents"][number]["state"], heartbeatMinutes: number | null,
-  wakeLevel?: DispatchOverview["agents"][number]["wake_level"]): string {
-  if (state === "on_call") return wakeLevel === "resident" ? "随叫随到 · 自动驾驶" : "随叫随到";
-  if (state === "periodic") return heartbeatMinutes ? `每 ${heartbeatMinutes} 分钟查看一次` : "定时查看";
-  return "需要你提醒";
+/** One status chip per Agent: does it take work by itself, or when its person says so. */
+export function reachabilityLabel(state: DispatchOverview["agents"][number]["state"]): string {
+  return state === "on_call" ? "自动领取 · OC 自动驾驶" : "由你提醒";
 }
 
 /** One Agent whose own MCP sign-in is known: the lines a person runs in its terminal. */
@@ -163,10 +155,6 @@ export function agentSetupInstruction(publicOrigin: string): {
   };
 }
 
-export const wakeLevelLabel: Readonly<Record<DispatchOverview["agents"][number]["wake_level"], string>> = {
-  resident: "OC 自动驾驶", events: "订阅 OC 事件", provider: "厂商消息接口", channel: "频道里提及",
-  session: "会话内唤醒", heartbeat: "定时查看", human: "由你提醒",
-};
 
 /** Machines where OC Autopilot can run Tasks now, optionally for one Project. */
 export function unattendedMachines(overview: DispatchOverview | undefined, project?: string | null): DispatchOverview["machines"] {

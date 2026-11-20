@@ -102,7 +102,7 @@ class RuntimeInstructionReviewNativeTests(unittest.IsolatedAsyncioTestCase):
                 try:
                     restored = owner.read(manifest.graph_id)
                     self.assertEqual(restored.definition_digest, result.plan.definition_digest)
-                    self.assertEqual(len(restored.definition.nodes), 441)
+                    self.assertEqual(len(restored.definition.nodes), 440)
                     for identity, review in inventory.reviews.items():
                         self.assertEqual(restored.definition.nodes[identity].instruction_template, review.template)
                     self.assertEqual(reviewed_instructions(compiled, manifest), inventory.reviews)

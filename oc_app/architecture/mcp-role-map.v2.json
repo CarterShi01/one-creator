@@ -1,5 +1,5 @@
 {
-  "content_digest": "sha256:ad83198b39c4e9f5bd857f25388d703840602ac27cfa51ecbf9892da66dc6b13",
+  "content_digest": "sha256:ca354059c2bd40b25b076752f8f59872998538ef1571013d55aee8031f1c82f2",
   "schema": "oc.mcp-role-map/2",
   "surfaces": [
     {
@@ -12,11 +12,11 @@
           "name": "one-creator",
           "view": "model"
         },
-        "content_digest": "sha256:3ab9412bad396748f114dde51db8d435567566e9b7d6492f2b16445f227adf88",
+        "content_digest": "sha256:947d92afa0fa05a03e2289a8d218d051bda31bfaf38cc0816956b42c2501225f",
         "counts": {
           "role": 77,
           "skill": 67,
-          "tool": 297
+          "tool": 296
         },
         "nodes": [
           {
@@ -2989,11 +2989,6 @@
                 "kind": "tool",
                 "ref": "work/set-dispatch-pause",
                 "slot": "tool"
-              },
-              {
-                "kind": "tool",
-                "ref": "work/ping-agent",
-                "slot": "tool"
               }
             ],
             "name": "work",
@@ -4686,7 +4681,7 @@
           },
           {
             "dependents": [],
-            "description": "Declare this Agent's kind and how it learns of waiting work; starts a reachability check.",
+            "description": "Declare this Agent's kind and the Projects it serves, so its person sees it by name.",
             "extensions": {},
             "kind": "tool",
             "members": [],
@@ -4706,21 +4701,6 @@
                     "type": "string"
                   },
                   "capacity": {
-                    "anyOf": [
-                      {
-                        "type": "integer"
-                      },
-                      {
-                        "type": "null"
-                      }
-                    ],
-                    "default": null
-                  },
-                  "detail": {
-                    "default": "",
-                    "type": "string"
-                  },
-                  "heartbeat_minutes": {
                     "anyOf": [
                       {
                         "type": "integer"
@@ -4828,17 +4808,6 @@
                   "agent": {
                     "type": "string"
                   },
-                  "heartbeat_minutes": {
-                    "anyOf": [
-                      {
-                        "type": "integer"
-                      },
-                      {
-                        "type": "null"
-                      }
-                    ],
-                    "default": null
-                  },
                   "machine": {
                     "anyOf": [
                       {
@@ -4865,17 +4834,6 @@
                     "anyOf": [
                       {
                         "type": "integer"
-                      },
-                      {
-                        "type": "null"
-                      }
-                    ],
-                    "default": null
-                  },
-                  "wake": {
-                    "anyOf": [
-                      {
-                        "type": "string"
                       },
                       {
                         "type": "null"
@@ -6224,7 +6182,7 @@
           },
           {
             "dependents": [],
-            "description": "See paused scopes, held and waiting Tasks, and how reachable each Agent is.",
+            "description": "See paused scopes, held and waiting Tasks, and the Agents connected to OC.",
             "extensions": {},
             "kind": "tool",
             "members": [],
@@ -6297,37 +6255,6 @@
                 },
                 "required": [
                   "paused"
-                ],
-                "type": "object"
-              },
-              "read_only": false
-            },
-            "uses": []
-          },
-          {
-            "dependents": [],
-            "description": "Start a reachability check; the Agent's next call answers it.",
-            "extensions": {},
-            "kind": "tool",
-            "members": [],
-            "name": "ping-agent",
-            "ordinal": 25,
-            "parent_ref": "work",
-            "plane": "model",
-            "presentation": null,
-            "ref": "work/ping-agent",
-            "role": null,
-            "skill": null,
-            "tool": {
-              "execution_available": true,
-              "input_schema": {
-                "properties": {
-                  "agent_key": {
-                    "type": "string"
-                  }
-                },
-                "required": [
-                  "agent_key"
                 ],
                 "type": "object"
               },

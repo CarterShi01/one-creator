@@ -1,7 +1,7 @@
-import type { AgentPingReceipt, DispatchOverview, DispatchPauseReceipt, DispatchPauseRequest } from "@oc/contract/work-dispatch";
+import type { DispatchOverview, DispatchPauseReceipt, DispatchPauseRequest } from "@oc/contract/work-dispatch";
 import {
   agentSetupInstruction, autopilotSetup, createAutopilotRegistration, dispatchOverview, forgetAutopilotMachine,
-  pingAgent, setDispatchPause,
+  setDispatchPause,
 } from "./views/dispatch";
 import { apiClient } from "./api-client";
 import { deploymentAddresses, operationReader } from "./views/client";
@@ -11,7 +11,6 @@ export const agentApi = {
   dispatch: (signal?: AbortSignal, project = ""): Promise<DispatchOverview> => dispatchOverview(operationReader(), project, signal),
   /** Owner-only without `project`; OC answers 403 otherwise. */
   pause: (request: DispatchPauseRequest): Promise<DispatchPauseReceipt> => setDispatchPause(operationReader(), request),
-  ping: (agentKey: string): Promise<AgentPingReceipt> => pingAgent(operationReader(), agentKey),
   /** The copyable setup sentence, pointing at the selected OC's own `/setup`. */
   setupInstruction: async () => agentSetupInstruction((await deploymentAddresses()).publicOrigin),
   /** How to install OC Autopilot on a machine where Code Agents run (ADR 0155). */

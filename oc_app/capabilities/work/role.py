@@ -194,7 +194,7 @@ class DispatchStatus(Tool):
     def __init__(self) -> None:
         super().__init__(
             name="dispatch-status",
-            description="See paused scopes, held and waiting Tasks, and how reachable each Agent is.",
+            description="See paused scopes, held and waiting Tasks, and the Agents connected to OC.",
             read_only=True,
         )
 
@@ -213,17 +213,6 @@ class SetDispatchPause(Tool):
         return services(self).work_lease_api.set_dispatch_pause(
             paused, project=project, note=note,
         )
-
-
-class PingAgent(Tool):
-    def __init__(self) -> None:
-        super().__init__(
-            name="ping-agent",
-            description="Start a reachability check; the Agent's next call answers it.",
-        )
-
-    async def invoke(self, agent_key: str) -> dict:
-        return services(self).work_lease_api.ping_agent(agent_key)
 
 
 class WorkRole(Role):
@@ -248,7 +237,7 @@ class WorkRole(Role):
                 ListTasks(), GetTask(), ReadyTasks(), TaskGraph(), CreateTask(), UpdateTask(),
                 MoveTask(), AddDependency(), RemoveDependency(), ArchiveTask(), AddComment(),
                 ListComments(), TaskLease(), ControlTask(),
-                AnswerTaskQuestion(), DispatchStatus(), SetDispatchPause(), PingAgent(),
+                AnswerTaskQuestion(), DispatchStatus(), SetDispatchPause(),
             ],
         )
 

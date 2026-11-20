@@ -30,7 +30,7 @@ Project 暂停作用于该 Project。每次持有者操作均重新检查身份�
 
 ## 2. 一次持有
 
-1. `register-agent` 上报种类、唤醒方式；Autopilot 还上报机器、容量、版本和本机定时摘要。
+1. `register-agent` 上报种类与服务的项目；Autopilot 还上报机器、容量、版本和本机定时摘要。
 2. `next-task` 按 holder 与并发槽筛选；unattended Task 只交给满足指定机器/Agent 的 Autopilot。
 3. 领取建立独占租约，返回只在领取时暴露的秘密 token、执行描述和汇报间隔；
    数据库保存 token hash，公共投影不返回 token。
@@ -62,11 +62,10 @@ Autopilot 周期调用 `check-lease`，向本机 Omnigent 传递停止/方向/�
 其正常关闭先停止会话并交回；机器硬中断依赖服务端租约到期。
 本机 schedules 创建普通 unattended Task；OC 只读取摘要，不远程重写这些定时配置。
 
-## 5. 唤醒证据
+## 5. 谁来领取
 
-Message 通知只告诉接收者经 MCP 领取，不携带整份任务正文。
-声明 heartbeat 或 provider 通知不代表新会话真的可达；登记后的探测由新会话调用
-`next-task` 回答并测延迟。Autopilot presence 的近期调用也只证明该调用链，不证明模型产出正确。
+Message 只告诉人有任务可领，不携带整份任务正文。普通 Agent 在人让它去领时调用 `next-task`；
+OC 不叫醒它，也不要求或记录它的定时查看。Autopilot presence 的近期调用只证明该调用链，不证明模型产出正确。
 
 代码锚点：`oc_app/modules/work/application/leases.py:1`、
 `oc_app/modules/work/policies/task_lease.py:1`、

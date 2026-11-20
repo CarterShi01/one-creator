@@ -45,7 +45,6 @@ async def check() -> None:
         "work/remove-dependency", "work/archive-task", "work/add-comment", "work/list-comments",
         "work/task-lease", "work/control-task",
         "work/answer-task-question", "work/dispatch-status", "work/set-dispatch-pause",
-        "work/ping-agent",
         "work/claim/register-agent", "work/claim/next-task", "work/claim/claim-task",
         "work/claim/report-progress", "work/claim/ask-human", "work/claim/submit-task",
         "work/claim/release-task", "work/claim/check-lease",

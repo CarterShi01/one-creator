@@ -1,36 +1,22 @@
 /**
  * The public, credential-free Agent setup contract (`GET /api/setup`).
  *
- * An Agent connects to OC over MCP and, to take work, claims Tasks under a
- * lease (the `dispatch` section). OC never installs, starts or manages an
- * Agent session. Fields of older servers (`provider`, `consent.host`,
- * `agents[].managed_entry`, a `managed` capability tier, `management`) are
- * tolerated and dropped; they never reach the page.
+ * An Agent connects to OC over MCP. It takes work when its person tells it to,
+ * claiming a Task under a lease (the `dispatch` section). OC never installs,
+ * starts, wakes or manages an Agent session. What older servers sent about
+ * waking an Agent (wake levels, a heartbeat, capability tiers, per-application
+ * entry targets) and their retired fields (`provider`, `consent.host`,
+ * `agents[].managed_entry`, `management`) are tolerated and dropped; they
+ * never reach the page.
  */
 
-export type CapabilityTier = "connected" | "notified";
-export type WakeLevel = "resident" | "events" | "provider" | "channel" | "session" | "heartbeat" | "human";
-
-export interface AgentWake {
-  levels: WakeLevel[];
-  default: WakeLevel;
-  source: string;
-  verified: boolean;
-}
-
+/** The Tools for holding a Task, and when an Agent uses them. */
 export interface AgentDispatchContract {
   role: string;
   tools: Record<string, string>;
-  wake_levels: Array<{ id: WakeLevel; meaning: string }>;
-  steps: string[];
-  heartbeat: {
-    suggested_minutes: number;
-    choices: Array<{ id: string; minutes: number; meaning: string }>;
-    /** Contains the literal `{agent}` placeholder. */
-    instruction: string;
-    cost_notice: string;
-  };
-  one_tap: { instruction: string };
+  /** Absent from older servers, which described ways for an Agent to wake itself. */
+  when?: string;
+  instruction?: string;
 }
 
 /**
@@ -111,22 +97,6 @@ export interface AgentSetupContract {
   };
   connect?: AgentConnectSteps;
   direct_mcp?: DirectMcpSetup;
-  capability_tiers?: Array<{ id: CapabilityTier; rank: 1 | 2; meaning: string }>;
-  entry_targets?: Array<{
-    id: string;
-    label: string;
-    default_install_tier: CapabilityTier;
-    available_tiers: CapabilityTier[];
-    connection: { state: "supported"; mode: "mcp-oauth"; template: string };
-    notification: {
-      state: "supported" | "conditional" | "unsupported";
-      mode: "provider-message" | "webhook-trigger" | "next-activity-hook" | "none";
-      adapter: string | null;
-      delivery_semantics: string;
-      requires: string[];
-    };
-    wake?: AgentWake;
-  }>;
   dispatch?: AgentDispatchContract;
   autopilot?: AutopilotSetup;
   /** Commands of the optional Client; empty unless `software.state` is `available`. */
@@ -143,7 +113,6 @@ export interface AgentSetupContract {
     label: string;
     mcp: "supported";
     native_daily_sessions: "unsupported" | "unverified";
-    wake?: AgentWake;
   }>;
   consent: { mcp: { required: true; scope: string } };
   authorization: {
@@ -239,35 +208,6 @@ function texts(value: unknown, maximum = 16): string[] {
   return value.map((item) => text(item));
 }
 
-/** `managed` is a retired tier: accepted from older servers in its old position, then dropped. */
-const tierOrder = ["connected", "notified", "managed"] as const;
-type AnyTier = typeof tierOrder[number];
-function anyTier(value: unknown): AnyTier {
-  if (!tierOrder.includes(value as AnyTier)) invalid();
-  return value as AnyTier;
-}
-function liveTier(value: unknown): CapabilityTier {
-  const tier = anyTier(value);
-  if (tier === "managed") invalid();
-  return tier;
-}
-
-const wakeLevels = ["resident", "events", "provider", "channel", "session", "heartbeat", "human"] as const;
-function wakeLevel(value: unknown): WakeLevel {
-  if (!wakeLevels.includes(value as WakeLevel)) invalid();
-  return value as WakeLevel;
-}
-
-function wake(value: unknown): AgentWake | undefined {
-  if (value === undefined) return undefined;
-  const row = object(value);
-  if (!Array.isArray(row.levels) || !row.levels.length || row.levels.length > wakeLevels.length) invalid();
-  const levels = row.levels.map(wakeLevel);
-  const selected = wakeLevel(row.default);
-  if (!levels.includes(selected) || typeof row.verified !== "boolean") invalid();
-  return { levels, default: selected, source: text(row.source, 64), verified: row.verified };
-}
-
 function autopilot(value: unknown): AutopilotSetup | undefined {
   if (value === undefined) return undefined;
   const row = object(value);
@@ -300,33 +240,11 @@ function dispatch(value: unknown): AgentDispatchContract | undefined {
     if (!/^[a-z][a-z0-9_-]{0,31}$/.test(key)) invalid();
     toolNames[key] = text(tool, 128);
   }
-  if (!Array.isArray(row.wake_levels) || row.wake_levels.length > wakeLevels.length) invalid();
-  const heartbeat = object(row.heartbeat);
-  const suggested = heartbeat.suggested_minutes;
-  if (!Number.isInteger(suggested) || (suggested as number) < 1 || (suggested as number) > 10_080) invalid();
-  if (!Array.isArray(heartbeat.choices) || heartbeat.choices.length > 8) invalid();
-  const instruction = text(heartbeat.instruction, 1000);
-  if (!instruction.includes("{agent}")) invalid();
   return {
     role: text(row.role, 128),
     tools: toolNames,
-    wake_levels: row.wake_levels.map((item) => {
-      const level = object(item);
-      return { id: wakeLevel(level.id), meaning: text(level.meaning, 240) };
-    }),
-    steps: texts(row.steps, 12).map((step) => text(step, 600)),
-    heartbeat: {
-      suggested_minutes: suggested as number,
-      choices: heartbeat.choices.map((item) => {
-        const choice = object(item);
-        const minutes = choice.minutes;
-        if (!Number.isInteger(minutes) || (minutes as number) < 1 || (minutes as number) > 10_080) invalid();
-        return { id: text(choice.id, 32), minutes: minutes as number, meaning: text(choice.meaning, 240) };
-      }),
-      instruction,
-      cost_notice: text(heartbeat.cost_notice, 400),
-    },
-    one_tap: { instruction: text(object(row.one_tap).instruction, 1000) },
+    ...(row.when === undefined ? {} : { when: text(row.when, 400) }),
+    ...(typeof row.instruction === "string" ? { instruction: text(row.instruction, 1000) } : {}),
   };
 }
 
@@ -376,73 +294,11 @@ export function validateAgentSetup(value: unknown, origin: string): AgentSetupCo
         || !["unsupported", "unverified"].includes(String(daily))) {
       invalid();
     }
-    const agentWake = wake(agent.wake);
     return {
       name, label: text(agent.label, 128), mcp: "supported" as const,
       native_daily_sessions: daily as "unsupported" | "unverified",
-      ...(agentWake ? { wake: agentWake } : {}),
     };
   });
-  const capabilityTiers = row.capability_tiers === undefined ? [] : (() => {
-    if (!Array.isArray(row.capability_tiers) || row.capability_tiers.length < 1 || row.capability_tiers.length > 3) invalid();
-    const result = row.capability_tiers.map((item, index) => {
-      const value = object(item);
-      const id = anyTier(value.id);
-      if (id !== tierOrder[index] || value.rank !== index + 1) invalid();
-      return { id, rank: index + 1, meaning: text(value.meaning, 240) };
-    });
-    return result.flatMap((tier) => tier.id === "managed" ? []
-      : [{ id: tier.id, rank: tier.rank as 1 | 2, meaning: tier.meaning }]);
-  })();
-  const entryTargets = row.entry_targets === undefined ? [] : (() => {
-    if (!Array.isArray(row.entry_targets) || row.entry_targets.length > 32) invalid();
-    const ids = new Set<string>();
-    return row.entry_targets.map((item) => {
-      const value = object(item);
-      const id = text(value.id, 64);
-      if (!/^[a-z][a-z0-9-]*$/.test(id) || ids.has(id)) invalid();
-      ids.add(id);
-      if (!Array.isArray(value.available_tiers) || value.available_tiers.length < 1 || value.available_tiers.length > 3) {
-        invalid();
-      }
-      const listed = value.available_tiers.map(anyTier);
-      if (listed[0] !== "connected" || listed.some((name, index) => tierOrder.indexOf(name) !== index)) invalid();
-      const availableTiers = listed.filter((name): name is CapabilityTier => name !== "managed");
-      const defaultInstallTier = liveTier(value.default_install_tier);
-      if (!availableTiers.includes(defaultInstallTier)) invalid();
-      const connection = object(value.connection);
-      if (connection.state !== "supported" || connection.mode !== "mcp-oauth") invalid();
-      const template = text(connection.template, 240);
-      if (template.startsWith("/") || template.includes("..") || template.includes("\\")) invalid();
-      const notification = object(value.notification);
-      const notificationState = String(notification.state);
-      const notificationMode = String(notification.mode);
-      if (!["supported", "conditional", "unsupported"].includes(notificationState)
-          || !["provider-message", "webhook-trigger", "next-activity-hook", "none"].includes(notificationMode)) {
-        invalid();
-      }
-      const adapter = notification.adapter === null ? null : text(notification.adapter, 64);
-      const requires = texts(notification.requires);
-      const notificationAvailable = notificationState !== "unsupported";
-      if (notificationAvailable
-          ? notificationMode === "none" || adapter === null || !availableTiers.includes("notified")
-          : notificationMode !== "none" || adapter !== null || availableTiers.includes("notified")) {
-        invalid();
-      }
-      const targetWake = wake(value.wake);
-      return {
-        id, label: text(value.label, 100), default_install_tier: defaultInstallTier,
-        available_tiers: availableTiers,
-        connection: { state: "supported" as const, mode: "mcp-oauth" as const, template },
-        notification: {
-          state: notificationState as "supported" | "conditional" | "unsupported",
-          mode: notificationMode as "provider-message" | "webhook-trigger" | "next-activity-hook" | "none",
-          adapter, delivery_semantics: text(notification.delivery_semantics, 240), requires,
-        },
-        ...(targetWake ? { wake: targetWake } : {}),
-      };
-    });
-  })();
   const dispatchContract = dispatch(row.dispatch);
   const autopilotSetup = autopilot(row.autopilot);
   const directMcpSetup = directMcp(row.direct_mcp, origin);
@@ -465,7 +321,7 @@ export function validateAgentSetup(value: unknown, origin: string): AgentSetupCo
       verification: "signed_or_pinned_release", version, reason },
     ...(connect ? { connect } : {}),
     ...(directMcpSetup ? { direct_mcp: directMcpSetup } : {}),
-    platforms, agents, capability_tiers: capabilityTiers, entry_targets: entryTargets,
+    platforms, agents,
     ...(dispatchContract ? { dispatch: dispatchContract } : {}),
     ...(autopilotSetup ? { autopilot: autopilotSetup } : {}),
     consent: { mcp: { required: true, scope: text(mcp.scope) } },

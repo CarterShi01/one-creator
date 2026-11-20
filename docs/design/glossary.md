@@ -94,9 +94,9 @@ Work 授予一个 Agent 对一个 Task 的排他执行权。Agent 经 MCP `work/
 
 ### Wake Level
 
-Agent 得知有任务可领的方式，由强到弱为 events、provider、channel、session、heartbeat、human。
-Agent 在 `register-agent` 时声明。OC 只提交一条持久 Message（`work.dispatch.*`），由通知适配器送达；
-heartbeat 是 Agent 自己的定时任务调用 `next-task`，human 是提醒人去叫 Agent。
+谁让 Agent 去领任务，只有两种：`resident` 是 OC 自动驾驶，它在 Agent 所在机器上自己领取并启动 Agent；
+`human` 是其余所有 Agent，由人告诉它去领。OC 不提供、也不记录 Agent 自我唤醒的方式
+（定时查看、会话钩子、厂商消息、事件订阅）；旧数据里的这些取值一律读作 `human`。
 
 ### Substrate
 
@@ -161,8 +161,7 @@ Projection 可缓存、可重建，不能接受绕过 owner 的业务写。
 ### Hands Plane
 
 代码位于 `hands/` 的 Agent 接入目录。`hands/adapters/agents.json` 只记录 Agent 种类的身份
-（`oc.agent-adapters/2`），`hands/adapters/entrypoints.json` 记录接入目标、能力档（connected、notified）与
-各种类支持的 Wake Level。OC 不管理 Agent 的会话或运行时；Project Task、依赖 DAG、租约与完成状态
+（`oc.agent-adapters/2`），`hands/adapters/entrypoints.py` 只给出领取任务所用的 Tool 引用。OC 不管理 Agent 的会话或运行时；Project Task、依赖 DAG、租约与完成状态
 属于 Work。
 
 ### Object DB

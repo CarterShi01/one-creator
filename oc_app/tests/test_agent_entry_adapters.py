@@ -1,4 +1,4 @@
-"""Two-tier entry catalog and optional Agent notification adapter contracts."""
+"""The claim contract an Agent reads, and optional Agent notification adapter contracts."""
 from __future__ import annotations
 
 import base64
@@ -11,10 +11,7 @@ from tempfile import TemporaryDirectory
 import unittest
 
 from distribution.bundle.setup import setup_contract
-from hands.adapters.entrypoints import (
-    DEFAULT_ENTRYPOINT_MANIFEST, WAKE_LEVELS, agent_wake, capability_tiers,
-    dispatch_contract, entry_catalog, wake_levels,
-)
+from hands.adapters.entrypoints import dispatch_contract
 from integrations.agent_adapters import (
     DuMateSessionEventAdapter, GrokStandardWebhookAdapter, QwenWorkHookAdapter,
     WorkBuddyLocalAssistantAdapter, routes_from_file,
@@ -47,47 +44,10 @@ def event() -> AgentNotificationEvent:
     )
 
 
-class AgentEntryCatalogTests(unittest.TestCase):
-    def test_catalog_has_monotonic_two_tiers_and_truthful_defaults(self):
-        self.assertEqual([row["id"] for row in capability_tiers()], ["connected", "notified"])
-        targets = {row.id: row for row in entry_catalog()}
-        self.assertEqual(targets["workbuddy"].default_install_tier, "notified")
-        self.assertEqual(targets["grok-bot"].notification["mode"], "webhook-trigger")
-        self.assertEqual(targets["grok"].available_tiers, ("connected",))
-        self.assertEqual(targets["qwen-work"].default_install_tier, "connected")
-        self.assertEqual(targets["qwen-work"].notification["state"], "conditional")
-        # OC controls no Agent: no target declares Session management.
-        self.assertTrue(all("management" not in row.public() for row in targets.values()))
-
-    def test_wake_levels_match_the_lease_policy_and_every_target_ends_with_the_person(self):
-        from oc_app.modules.work.policies.task_lease import WAKE_LEVELS as POLICY_LEVELS
-
-        self.assertEqual(WAKE_LEVELS, POLICY_LEVELS)
-        self.assertEqual([row["id"] for row in wake_levels()], list(WAKE_LEVELS))
-        targets = {row.id: row for row in entry_catalog()}
-        self.assertTrue(all(row.wake["levels"][-1] == "human" for row in targets.values()))
-        self.assertEqual(targets["workbuddy"].wake["default"], "provider")
-        # A next-activity hook cannot wake an Agent, so QwenWork relies on its scheduler.
-        self.assertEqual(targets["qwen-work"].wake["levels"], ("heartbeat", "human"))
-        self.assertEqual(targets["grok"].wake["levels"], ("human",))
-        self.assertFalse(any(row.wake["verified"] for row in targets.values()))
-        self.assertEqual(agent_wake("claude")["default"], "heartbeat")
-        with self.assertRaisesRegex(ValueError, "unsupported"):
-            agent_wake("unknown-agent")
-
-    def test_catalog_rejects_a_provider_wake_level_without_a_notification_adapter(self):
-        data = json.loads(DEFAULT_ENTRYPOINT_MANIFEST.read_text())
-        grok = next(row for row in data["targets"] if row["id"] == "grok")
-        grok["wake"] = {"levels": ["provider", "human"], "default": "provider",
-                        "source": "vendor-docs", "verified": False}
-        with TemporaryDirectory() as directory:
-            path = Path(directory) / "entrypoints.json"
-            path.write_text(json.dumps(data))
-            with self.assertRaisesRegex(ValueError, "wake level and notification"):
-                entry_catalog(path)
-
-    def test_setup_contract_tells_an_agent_how_to_become_dispatchable(self):
+class AgentClaimContractTests(unittest.TestCase):
+    def test_setup_contract_names_the_claim_tools_and_no_way_to_wake_an_agent(self):
         from oc_app.capabilities.work.claim import ClaimRole
+        from oc_app.modules.work.policies.task_lease import WAKE_LEVELS, wake_level
 
         contract = setup_contract("https://oc.example.test", None)
         direct = contract["direct_mcp"]
@@ -97,47 +57,28 @@ class AgentEntryCatalogTests(unittest.TestCase):
         self.assertNotRegex(json.dumps(direct), r"token|secret|password")
         dispatch = contract["dispatch"]
         self.assertEqual(dispatch, dispatch_contract())
+        self.assertEqual(set(dispatch), {"schema", "role", "tools", "when", "instruction"})
         role = ClaimRole()
         declared = {f"work/{role.name}/{tool.name}" for tool in role.tools}
         self.assertEqual(dispatch["role"], f"work/{role.name}")
         self.assertLessEqual(set(dispatch["tools"].values()), declared)
-        self.assertIn("{agent}", dispatch["heartbeat"]["instruction"])
-        self.assertEqual(len(dispatch["steps"]), 4)
-        agents = {row["name"]: row for row in contract["agents"]}
-        self.assertEqual(agents["mcp"]["wake"]["default"], "human")
-        self.assertEqual(agents["codex"]["wake"]["levels"], ["session", "heartbeat", "human"])
-        targets = {row["id"]: row for row in contract["entry_targets"]}
-        self.assertEqual(targets["du-mate"]["wake"]["levels"], ["provider", "heartbeat", "human"])
+        self.assertIn("Only when your person tells you", dispatch["when"])
+        # Connecting says nothing about waking: no levels, no schedule, no
+        # notification tier, no per-application catalog.
+        for retired in ("capability_tiers", "entry_targets"):
+            self.assertNotIn(retired, contract)
+        self.assertTrue(all(set(row) <= {"name", "label", "mcp", "enroll_command"} for row in contract["agents"]))
+        self.assertNotRegex(json.dumps({key: value for key, value in contract.items() if key != "autopilot"}),
+                            r"heartbeat|wake_level|wake_levels|notified|provider-message")
+        # OC Autopilot is the only thing that takes work by itself.
+        self.assertEqual(WAKE_LEVELS, ("resident", "human"))
+        self.assertEqual([wake_level(value) for value in ("resident", "heartbeat", "provider", "", None)],
+                         ["resident", "human", "human", "human", "human"])
 
-    def test_catalog_rejects_claimed_tier_without_adapter(self):
-        data = json.loads(DEFAULT_ENTRYPOINT_MANIFEST.read_text())
-        data["targets"][0]["notification"] = {
-            "state": "unsupported", "mode": "none", "adapter": None,
-            "delivery_semantics": "none", "requires": [],
-        }
-        with TemporaryDirectory() as directory:
-            path = Path(directory) / "entrypoints.json"
-            path.write_text(json.dumps(data))
-            with self.assertRaisesRegex(ValueError, "disagree"):
-                entry_catalog(path)
-
-    def test_catalog_rejects_disabled_notification_with_stale_adapter(self):
-        data = json.loads(DEFAULT_ENTRYPOINT_MANIFEST.read_text())
-        data["targets"][2]["notification"]["adapter"] = "stale-adapter"
-        with TemporaryDirectory() as directory:
-            path = Path(directory) / "entrypoints.json"
-            path.write_text(json.dumps(data))
-            with self.assertRaisesRegex(ValueError, "incomplete"):
-                entry_catalog(path)
-
-    def test_public_setup_exposes_machine_readable_decision_not_credentials(self):
+    def test_public_setup_exposes_no_credentials_and_no_managed_entry(self):
         contract = setup_contract("https://oc.example.test", None)
-        self.assertEqual([row["id"] for row in contract["capability_tiers"]],
-                         ["connected", "notified"])
         self.assertNotIn("host", contract["consent"])
         self.assertTrue(all("managed_entry" not in row for row in contract["agents"]))
-        targets = {row["id"]: row for row in contract["entry_targets"]}
-        self.assertEqual(targets["du-mate"]["default_install_tier"], "notified")
         self.assertNotRegex(json.dumps(contract), r"access_token|api_key|signing_secret")
 
 

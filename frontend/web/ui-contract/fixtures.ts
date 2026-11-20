@@ -461,18 +461,18 @@ export const m9DispatchFixture = {
   ],
   held: [m9LeaseFixture],
   agents: [
-    { agent_key: "agent-claude-studio", agent: "claude", label: "Claude Code · Singapore 2", wake_detail: "这台机器上的定时任务每 3 小时查看一次 OC。",
-      projects: ["algorithm_practice"], state: "periodic", wake_level: "heartbeat", heartbeat_minutes: 180,
-      last_seen_at: "2026-09-04T13:40:00+08:00", idle_seconds: 1200, last_wake_latency_seconds: 5400, probe_pending: false },
-    { agent_key: "agent-codex-laptop", agent: "codex", label: "Codex", wake_detail: "",
-      projects: [], state: "needs_reminder", wake_level: "human", heartbeat_minutes: null,
-      last_seen_at: null, idle_seconds: null, last_wake_latency_seconds: null, probe_pending: false },
+    { agent_key: "agent-claude-studio", agent: "claude", label: "Claude Code · Singapore 2",
+      projects: ["algorithm_practice"], state: "on_call", wake_level: "resident",
+      last_seen_at: "2026-09-04T13:40:00+08:00", idle_seconds: 1200, registered: true },
+    { agent_key: "agent-codex-laptop", agent: "codex", label: "Codex",
+      projects: [], state: "needs_reminder", wake_level: "human",
+      last_seen_at: null, idle_seconds: null, registered: true },
   ],
   settings: { lease_seconds: 900, report_every_seconds: 300, unclaimed_after_seconds: 3600 },
   observed_at: "2026-09-04T14:00:00+08:00",
 };
 
-/** `GET /v1/work/dispatch` with its pause and ping commands; a global pause is allowed unless `ownerOnly`. */
+/** `GET /v1/work/dispatch` with its pause command; a global pause is allowed unless `ownerOnly`. */
 export async function mockDispatchApi(page: Page, dispatch: typeof m9DispatchFixture = m9DispatchFixture, options: { readonly ownerOnly?: boolean } = {}) {
   let state = structuredClone(dispatch) as typeof m9DispatchFixture;
   await page.route((url) => url.pathname === "/v1/work/dispatch", (route) => route.fulfill({ json: state }));
@@ -482,14 +482,6 @@ export async function mockDispatchApi(page: Page, dispatch: typeof m9DispatchFix
     if (body.project) state = { ...state, projects: state.projects.map((row) => row.project === body.project ? { ...row, paused: body.paused, accepting: !body.paused && !state.paused } : row) };
     else state = { ...state, paused: body.paused, control: { ...state.control, paused: body.paused, revision: state.control.revision + 1 } };
     return route.fulfill({ json: { ok: true, control: { ...state.control, scope: body.project ? `project:${body.project}` : "tenant", paused: body.paused } } });
-  });
-  await page.route("**/v1/work/agents/ping", (route) => {
-    const body = route.request().postDataJSON() as { agent_key: string };
-    const agent = state.agents.find((row) => row.agent_key === body.agent_key);
-    if (!agent) return route.fulfill({ status: 404, json: { detail: "unknown agent" } });
-    const pinged = { ...agent, probe_pending: true, state: "needs_reminder" as const, last_wake_latency_seconds: null };
-    state = { ...state, agents: state.agents.map((row) => row.agent_key === body.agent_key ? pinged : row) };
-    return route.fulfill({ json: { ok: true, agent: pinged } });
   });
 }
 

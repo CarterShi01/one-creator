@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 
 import { acceptTaskMutation, normalizeTask, taskMutationTarget } from "../../src/query/views/project-tasks.ts";
 import {
-  autopilotInstallCommand, autopilotSetup, machineLoadLabel, reachabilityLabel, unattendedMachines, wakeLevelLabel,
+  autopilotInstallCommand, autopilotSetup, machineLoadLabel, reachabilityLabel, unattendedMachines,
 } from "../../src/query/views/dispatch.ts";
 
 const MACHINE = "machine://build-01";
@@ -71,9 +71,7 @@ test("only online machines that serve the Project are offered", () => {
 });
 
 test("an Autopilot Agent reads as on call", () => {
-  assert.equal(reachabilityLabel("on_call", null, "resident"), "随叫随到 · 自动驾驶");
-  assert.equal(reachabilityLabel("on_call", null, "events"), "随叫随到");
-  assert.equal(wakeLevelLabel.resident, "OC 自动驾驶");
+  assert.equal(reachabilityLabel("on_call"), "自动领取 · OC 自动驾驶");
 });
 
 test("the Autopilot install command is built from this OC's own setup contract", async () => {

@@ -52,18 +52,6 @@ class DistributionApplication:
             '</section>'
             for platform in contract["platforms"]
         ]
-        entry_rows = []
-        for target in contract.get("entry_targets", []):
-            notification = target["notification"]
-            notification_label = (
-                notification["mode"] if notification["state"] == "supported"
-                else f'{notification["mode"]}（条件式）' if notification["state"] == "conditional"
-                else "不支持"
-            )
-            entry_rows.append(
-                f'<li><strong>{escape(target["label"])}</strong>：默认 '
-                f'{escape(target["default_install_tier"])}；通知 {escape(notification_label)}</li>'
-            )
         optional_client = (f"""<h2>可选：不支持 MCP OAuth 的 Agent</h2>
 <p>只有当前 Agent 自己不能完成 MCP OAuth 时才需要这一节。它安装一个可选的 OC 命令行入口，由它代为登记 MCP。
 替换 enroll 的 --agent 值：claude、codex、pi、copilot 或 mcp。</p>
@@ -84,19 +72,13 @@ Codex 兼容 /oc-codex.ps1，通用宿主兼容 /oc-mcp.ps1。</p>
 <section><h3>其他支持 MCP 的 Agent</h3><p>{escape(direct["generic"])}</p></section>
 <h2>2. 登记自己</h2>
 <p>连接成功后调用一次 {escape(direct["after_connect"]["tool"])}。用户同意的那一刻，这个 Agent 就会出现在
-OC 的「Agent 与连接」里；登记之后才会显示它的种类、唤醒方式和服务的项目。</p>
+OC 的「Agent 与连接」里；登记之后才会显示它的种类和服务的项目。</p>
 <p>机器可读合同在 <a href="{origin}/api/setup">{origin}/api/setup</a>，其中 connect 段给出同样的三步。
 不要向用户索取密码或复制浏览器 Cookie。</p>
-{optional_client}<h2>外部桌面 Agent 按能力分档</h2>
-<p>connected 只连接 MCP；notified 还可收到 OC 的 Message 提醒。两档都不受 OC 控制。
-目标在 entry_targets 中时，先按其 MCP 模板连接；仅在通知为 supported 且用户另行同意
-OC → Provider 权限后配置通知 Adapter。conditional 默认停在 connected。</p>
-<ul>{"".join(entry_rows)}</ul>
-<h2 id="dispatch">接入之后：让 OC 能把工作交给这个 Agent</h2>
-<p>读取机器可读合同的 dispatch 段。Agent 自己选择它支持的最强唤醒方式并自行设置；
-建立定时任务或安装 hook 之前先征得用户同意。然后调用 {escape(contract["dispatch"]["tools"]["register"])}，
-再让一个新会话调用一次 {escape(contract["dispatch"]["tools"]["next"])}。</p>
-<p>Agent 自己的定时任务属于 Agent。OC 只记录它们，不运行、不触发。</p>
+{optional_client}<h2 id="dispatch">领取任务</h2>
+<p>只有当用户明确让你去 OC 领任务时才这样做：进入 {escape(contract["dispatch"]["role"])}，调用
+{escape(contract["dispatch"]["tools"]["next"])}，按返回的任务说明执行。不要为 OC 创建定时任务、钩子或任何自我唤醒方式。</p>
+<p>需要无人值守时，由用户另行安装 OC 自动驾驶；那是一个独立的产品，不属于接入。</p>
 </main></body></html>"""
         return DistributionPayload(body.encode(), "text/html; charset=utf-8")
 

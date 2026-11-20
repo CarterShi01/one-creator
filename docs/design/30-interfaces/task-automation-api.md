@@ -18,7 +18,7 @@ owns: [automation-interface]
 
 | 完整 Tool ref | 含义 |
 |---|---|
-| `work/claim/register-agent` | 声明种类、唤醒方式、可选项目与机器能力，开始可达性探测 |
+| `work/claim/register-agent` | 声明种类与可选项目；OC 自动驾驶另报机器能力 |
 | `work/claim/next-task` | 领取匹配的 automatic Task，或返回 none/busy/paused 等原因 |
 | `work/claim/claim-task` | 显式领取一个就绪的 manual 或 automatic Task |
 | `work/claim/report-progress` | 汇报、续期并取得控制意图 |
@@ -56,10 +56,10 @@ Autopilot 是独立进程：`wake=resident` 注册 machine/capacity/version/sche
 普通 MCP [Hand](../glossary.md#hand) 接入不等于安装 Autopilot。
 Resident 记录 Agent 上报的自动化，不能据记录推导出服务器有 cron 控制 API。
 
-## 唤醒与规划入口
+## 领取与规划入口
 
-Work 的 Message 只提醒 Agent 回 `work/claim` 领取；
-[Wake Level](../glossary.md#wake-level) 描述接入能力，不保证送达即执行。
+Work 的 Message 提醒人有任务可领；普通 Agent 在人让它去领时调用 `work/claim/next-task`。
+[Wake Level](../glossary.md#wake-level) 只区分 OC 自动驾驶与其余 Agent。
 规划使用 `work/planning/context`、`validate-plan`、`commit-plan`，
 详见 [规划合同](../20-modules/work-planning-two-stage-disclosure.md)。
 

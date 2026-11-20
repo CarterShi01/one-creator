@@ -27,16 +27,16 @@ test("the Agent setup drawer leads with the exact commands and offers no launche
   expect(retired).toEqual([]);
 });
 
-test("an Agent the person allowed is listed at once, marked as not yet registered, and cannot be probed", async ({ page }) => {
+test("an Agent the person allowed is listed at once, marked as not yet registered, with nothing guessed", async ({ page }) => {
   await mockProbeApi(page);
   await mockM5Api(page);
   await mockDispatchApi(page, {
     ...m9DispatchFixture,
     agents: [
       { ...m9DispatchFixture.agents[0]!, registered: true },
-      { agent_key: "connection-0123456789abcdef01234567", agent: "mcp", label: "Claude Code", wake_detail: "",
-        projects: [], state: "needs_reminder", wake_level: "human", heartbeat_minutes: null,
-        last_seen_at: null, idle_seconds: null, last_wake_latency_seconds: null, probe_pending: false,
+      { agent_key: "connection-0123456789abcdef01234567", agent: "mcp", label: "Claude Code",
+        projects: [], state: "needs_reminder", wake_level: "human",
+        last_seen_at: null, idle_seconds: null,
         registered: false, connected_at: "2026-11-20T09:00:00Z" },
     ],
   } as unknown as typeof m9DispatchFixture);
@@ -48,9 +48,8 @@ test("an Agent the person allowed is listed at once, marked as not yet registere
   await expect(fresh.locator(".oc-agent-chip")).toHaveText("已连接");
   await expect(fresh).toContainText("你已经允许它连接");
   await expect(fresh).toContainText("尚未登记");
-  // Nothing about it is guessed, and there is nothing to probe yet.
-  await expect(fresh.getByRole("button", { name: "叫一声" })).toHaveCount(0);
-  await expect(cards.first().getByRole("button", { name: "叫一声" })).toBeVisible();
+  // Nothing about it is guessed.
+  await expect(page.getByRole("button", { name: "叫一声" })).toHaveCount(0);
   await expect(page.getByText("其中 1 个尚未登记", { exact: false })).toBeVisible();
   await fresh.locator(".oc-agent-card__title").click();
   const detail = page.locator(".oc-agent-detail");

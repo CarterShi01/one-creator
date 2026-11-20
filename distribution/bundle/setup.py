@@ -10,9 +10,7 @@ import tarfile
 from pathlib import PurePosixPath
 from urllib.parse import urlsplit
 
-from hands.adapters.entrypoints import (
-    agent_wake, capability_tiers, dispatch_contract, public_entry_catalog,
-)
+from hands.adapters.entrypoints import dispatch_contract
 
 from .service import ReleaseCatalog, ReleaseCorrupt, ReleaseNotFound
 
@@ -88,9 +86,8 @@ def direct_mcp_section(origin: str) -> dict:
             "tool": REGISTER_TOOL,
             "instruction": (
                 "Call register-agent once with your agent id (for example claude or codex) and "
-                "how you learn of work (human when the person tells you). The person sees this "
-                "Agent as connected as soon as they allow it; registering adds its kind, its "
-                "wake level and the Projects it serves."
+                "the Projects you serve. The person sees this Agent as connected as soon as "
+                "they allow it; registering adds its kind and its Projects."
             ),
         },
     }
@@ -110,9 +107,10 @@ def connect_section(origin: str) -> dict:
             "(direct_mcp.clients has the exact command for known Agents).",
             "Start the Agent's MCP sign-in. The person allows it once in the browser; "
             "nothing is copied by hand.",
-            f"Call {REGISTER_TOOL} once so the person sees this Agent by kind and wake level.",
+            f"Call {REGISTER_TOOL} once so the person sees this Agent by kind.",
         ],
-        "not_needed": ["OC Client", "a local OC", "OC Autopilot", "a bearer token"],
+        "not_needed": ["OC Client", "a local OC", "OC Autopilot", "a bearer token",
+                       "a scheduled task or hook"],
     }
 
 
@@ -156,8 +154,9 @@ def autopilot_section(origin: str, official_origin: str | None = None) -> dict:
 def setup_contract(origin: str, catalog: ReleaseCatalog | None) -> dict:
     """What an Agent reads to connect itself to this OC and start taking work.
 
-    OC never installs, launches or hosts an Agent. Enrollment only connects the
-    Agent over MCP; the ``dispatch`` section says how it learns of work.
+    OC never installs, launches or hosts an Agent. Connecting is one MCP
+    endpoint and one browser consent; the ``dispatch`` section names the Tools
+    an Agent uses when its person tells it to take work.
     """
     origin = setup_origin(origin)
     # The OC command-line Client is an optional extra for Agents that cannot
@@ -214,15 +213,12 @@ def setup_contract(origin: str, catalog: ReleaseCatalog | None) -> dict:
         "direct_mcp": direct_mcp_section(origin),
         "software": software,
         "platforms": platforms,
-        "capability_tiers": capability_tiers(),
-        "entry_targets": public_entry_catalog(),
         "dispatch": dispatch_contract(),
         "autopilot": autopilot_section(origin),
         "agents": [
             {"name": name, "label": label, "mcp": "supported",
              **({"enroll_command": f"oc enroll --agent {name}"}
-                if software["state"] == "available" else {}),
-             "wake": agent_wake(name)}
+                if software["state"] == "available" else {})}
             for name, label in _AGENTS
         ],
         "consent": {"mcp": {"required": True, "scope": "Configure this Agent's scoped OC MCP access"}},
@@ -230,7 +226,7 @@ def setup_contract(origin: str, catalog: ReleaseCatalog | None) -> dict:
                           "exchange_path": "/v1/account/device-authorizations/exchange", "browser_path": "/link",
                           "continuation": "one_time_code_to_requesting_agent"},
         "limitations": ["MCP access and browser identity are separate permissions.",
-                        "OC does not install, launch or control any Agent; the Agent asks OC for work.",
-                        "Automations an Agent runs on its own schedule belong to that Agent; OC only records them.",
+                        "OC does not install, launch, wake or control any Agent; an Agent takes work when its person tells it to.",
+                        "Taking work without a person is OC Autopilot, a separate product on the Agent's machine.",
                         "Software comes from this OC's verified release catalog; official mirrors may be configured by its operator."],
     }
