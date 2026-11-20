@@ -35,6 +35,9 @@ export default defineConfig(() => ({
     dedupe: ["react", "react-dom", "@tanstack/react-query", "zustand"],
   },
   // Fonts and styles resolve from the shared Workspace package next door.
-  server: { fs: { allow: [".."] } },
+  // The host's build outputs live under this directory (a packaged application and
+  // its runtime are thousands of files); watching them slows every page the
+  // development server serves, enough to fail the long-task checks.
+  server: { fs: { allow: [".."] }, watch: { ignored: ["**/host/dist/**", "**/host/build/**", "**/host/app/**"] } },
   build: { outDir: "dist", sourcemap: false, manifest: true },
 }));
