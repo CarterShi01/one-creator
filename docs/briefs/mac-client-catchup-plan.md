@@ -99,9 +99,12 @@ Mac 侧自 2026-11-11 起冻结（`6e3d24da`、`b694616f`），此后一百多�
 
 - 新增 `host/lib/mac-chrome.cjs`：按当前页面（连接页 48px / 工作区 40px）算红绿灯位置。
 - `main.cjs`：`darwin` 建窗时带 `trafficLightPosition`，页面切换时 `setWindowButtonPosition`。
-- `desktop-workspace-shell.css`：只在 `data-platform="darwin"` 下，侧栏品牌区左侧让出红绿灯；
-  侧栏收起时顶栏左侧让位并隐藏品牌标志；品牌区和顶栏空白处可拖动，顶栏里的控件不可拖动。
-- 测试：`tests/mac-chrome.test.cjs`。
+- `desktop-workspace-shell.css`：只在 `data-platform="darwin"` 下，侧栏品牌区左侧让出红绿灯（只显示
+  产品名，不显示标志，否则名字会被截断）；侧栏收起时顶栏左侧让位；品牌区和顶栏空白处可拖动，
+  顶栏里的控件不可拖动。
+- 外壳出现之前的页面（恢复会话、需要登录）没有顶栏：`App.tsx` 只在 Mac 上渲染一条拖动条，
+  只在这些页面显示。
+- 测试：`tests/mac-chrome.test.cjs`；`ui-contract/macos-window.spec.ts`（在浏览器里检查布局）。
 
 ### M2 应用菜单（G4、G7）
 
@@ -127,6 +130,8 @@ Mac 侧自 2026-11-11 起冻结（`6e3d24da`、`b694616f`），此后一百多�
   回执格式 `oc.mac-client-update/1`，字段与 Windows 回执对应。
 - `package.json`：`build.mac.extraResources` 带上 Mac 脚本（Windows 包内容不变）。
 - `main.cjs`：按平台选更新器；启动后的自动检查包含 Mac；安装步骤按平台走。
+- 两种情况不提供应用内升级并说明原因：安装位置与数据不在同一个磁盘（换入是重命名，跨盘会变成
+  可能中断的复制）；系统不允许移动已安装的应用（脚本报告「没有改动」，不报告成回滚）。
 - 界面：`ConnectionApplication.tsx` 的“应用更新”面板对 `darwin` 开放，文案里的“安装包”保持通用。
 - 测试：`tests/mac-update.test.cjs`（清单解析、基线判断、安装计划）；
   `tests/mac-apply-update.test.cjs` 在 Linux 上用替身命令（`ditto`、`codesign`、`open` 等）把脚本的
@@ -148,6 +153,9 @@ Mac 侧自 2026-11-11 起冻结（`6e3d24da`、`b694616f`），此后一百多�
 
 - 按审计结果逐项处理 `deployment/native`、`desktop/` 中 Mac 会走到的 POSIX 分支。
   确认有问题的修；只是可疑的记进交接清单，等真机验证。
+- 实际处理的四项：supervisor 消失后服务残留（新增 `parent_guard.py`，只在 Mac 上套用）；文件夹移动
+  调用了 Mac 没有的 `renameat2`（改用 `renameatx_np`）；`/tmp`、`/var` 下的数据目录被当成符号链接拒绝
+  （宿主把这几个系统别名写成真实位置）；Mac 包保留了无用的 pip 启动脚本。
 
 ### M8 文档
 

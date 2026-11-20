@@ -53,7 +53,7 @@ Project Binding 使用一次性 ticket、不可变 manifest 和应用回执；�
 | 平台/层级 | 仓内可以确认 | 不能据此宣称 |
 |---|---|---|
 | Windows x64 | `0.4.9` 受保护 NSIS 开发预览已构建、通过 packaged cold-start，并从官网无凭证机器接口提供 | 已有 Authenticode、Defender 安全扫描或公司工作站真人日常验收 |
-| macOS arm64/x64 | 有构建 target、路径分支、DMG/ZIP 与签名/notarization 校验代码 | 当前有活跃 macOS CI、签名产物或正式下载；下载描述将 Mac 标为 frozen |
+| macOS arm64/x64 | 有构建 target、路径分支、DMG/ZIP 与签名/notarization 校验代码；客户端的窗口、菜单、关闭、应用内更新和本机运行时已在代码上对齐到 Windows `0.4.20`（分支 `feat/mac-client-catchup`，见 `docs/briefs/mac-client-catchup-handoff.md`） | 这些代码在 Mac 上运行过；当前有活跃 macOS CI、签名产物或正式下载；下载描述将 Mac 标为 frozen |
 | Linux x86_64/arm64 | OC `0.4.9` 双架构签名运行时已发布；x86_64 中心完成事务升级并健康运行；Autopilot `0.1.6` 受保护双架构发布已上线 | macOS/Windows 能据此复用 Linux 平台证据，或所有未知 Linux 环境都已实测 |
 | 仓内下载描述 | `official/site/downloads/release.json` 为 `0.4.9`、windows-first、dev-preview、unsigned，精确绑定 win-x64 大小与 SHA-256 | 已具备平台代码签名或可提升为 stable |
 
