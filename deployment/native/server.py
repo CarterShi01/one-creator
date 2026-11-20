@@ -532,21 +532,36 @@ def install(
 
 def finish_setup(system: System, *, wait: bool, timeout: float = 1800.0,
                  sleep: Callable[[float], None] = time.sleep) -> dict[str, Any]:
-    """Show the one account step and (optionally) wait until it is done."""
+    """Show the one account step and wait until the person has done it.
+
+    The person claims this OC in a browser on their own computer; nothing is
+    typed here, and this terminal never sees an account secret.  Once the claim
+    is accepted the Owner and activation are finished automatically.  The
+    command can be interrupted or time out and be run again at any point.
+    """
     deadline = time.monotonic() + timeout
-    announced = False
+    announced: str | None = None
     while True:
         result = instance_command(system, ["owner-continue"], timeout=120)
         if result.get("state") == "ready_for_login":
-            system.out(f"\n完成。用浏览器打开并登录：{result['loginUrl']}")
+            origin = str(result["loginUrl"]).split("/v1/", 1)[0]
+            system.out(f"\n完成。这个 OC 已经属于你的账号：{origin}")
+            system.out("  · 在电脑上打开 OC 应用，选择「连接我的 OC」即可使用；")
+            system.out(f"  · 或直接用浏览器打开：{result['loginUrl']}")
             return {"state": "ready_for_login", "loginUrl": result["loginUrl"]}
-        if not announced:
-            system.out("\n最后一步：在浏览器中打开下面的链接，用你的 OC 账户确认这是你的 OC：\n"
-                       f"  {result.get('verificationUrl')}\n")
-            announced = True
+        url = result.get("verificationUrl")
+        if url != announced:
+            # A claim that expired while waiting is replaced by a new link.
+            system.out(("\n上一个链接已过期，请改用新的链接：\n" if announced else
+                        "\n最后一步：在你日常使用的电脑上用浏览器打开下面的链接，"
+                        "登录 OC 账号并认领这个 OC：\n") + f"  {url}\n")
+            if result.get("securityCode"):
+                system.out(f"页面上的安全码应以 {result['securityCode']} 开头。")
+            system.out("认领后这里会自动继续，不需要再输入任何命令（可以随时按 Ctrl+C 离开）。")
+            announced = url
         if not wait or time.monotonic() >= deadline:
-            system.out("确认后运行 `contextoctopus finish-setup` 完成设置。")
-            return {"state": "waiting_for_owner", "verificationUrl": result.get("verificationUrl")}
+            system.out("还没有等到认领。稍后运行 `contextoctopus finish-setup` 可以继续，不会重复安装。")
+            return {"state": "waiting_for_owner", "verificationUrl": url}
         sleep(5.0)
 
 
@@ -803,6 +818,12 @@ def main(argv: list[str] | None = None, *, system: System | None = None) -> int:
         print(json.dumps({"ok": False, "code": error.code, "message": error.message},
                          ensure_ascii=False))
         return 2
+    except KeyboardInterrupt:
+        if args.command not in {"install", "finish-setup"}:
+            raise
+        # Leaving the terminal is a normal way out of the wait; nothing is lost.
+        system.out("\n已停止等待。OC 仍在运行；稍后运行 `contextoctopus finish-setup` 可以继续。")
+        return 130
     print(json.dumps({"ok": True, **result}, ensure_ascii=False, sort_keys=True))
     return 0
 

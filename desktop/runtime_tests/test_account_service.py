@@ -55,6 +55,11 @@ class AccountServiceTests(unittest.TestCase):
             with mock.patch("deployment.first_boot.first_boot_complete", return_value=False), \
                     mock.patch("deployment.pairing.pairing_review", return_value={"claim_url": url}):
                 self.assertEqual(runtime.Effects().owner_continuation(Path("/unused"), "https://oc.example")["verificationUrl"], url)
+        # The public security code is passed on only in its exact shape.
+        for code, expected in [("0123456789abcdef", "0123456789abcdef"), ("<b>", None), (None, None)]:
+            with mock.patch("deployment.first_boot.first_boot_complete", return_value=False), \
+                    mock.patch("deployment.pairing.pairing_review", return_value={"claim_url": url, "security_code": code}):
+                self.assertEqual(runtime.Effects().owner_continuation(Path("/unused"), "https://oc.example")["securityCode"], expected)
         for suffix in ["/account?claim=2222-3333", "/account#claim=invalid", "/other#claim=2222-3333"]:
             with mock.patch("deployment.first_boot.first_boot_complete", return_value=False), \
                     mock.patch("deployment.pairing.pairing_review", return_value={"claim_url": "https://home.example" + suffix}):

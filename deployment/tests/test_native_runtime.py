@@ -848,8 +848,13 @@ class _FakeSystem:
                                   "origin": f"https://{PUBLIC_IP}"})
             elif command == "owner-continue":
                 state_name = self.owner_states.pop(0) if len(self.owner_states) > 1 else self.owner_states[0]
+                self.owner_checks = getattr(self, "owner_checks", 0) + 1
+                if getattr(self, "interrupt_owner", False):
+                    raise KeyboardInterrupt
                 out = json.dumps({"ok": True, "state": state_name,
-                                  "verificationUrl": "https://home.example/account#claim=2222-3333",
+                                  "securityCode": "0123456789abcdef",
+                                  "verificationUrl": (self.claim_urls.pop(0) if getattr(self, "claim_urls", None)
+                                                      else "https://home.example/account#claim=2222-3333"),
                                   "loginUrl": f"https://{PUBLIC_IP}/v1/auth/start"})
             else:
                 out = json.dumps({"ok": True, "changed": True, "origin": "https://oc.example.com"})
@@ -867,6 +872,46 @@ def _fake_runtime(base: Path, release_id: str) -> Path:
     (runtime / "runtime.json").write_text(json.dumps(
         {"schema": "contextoctopus.native-bundle/1", "release_id": release_id}))
     return runtime
+
+
+@unittest.skipIf(os.name == "nt", "the server placement is Linux-only")
+class ServerFinishSetupTest(_Directory):
+    """The account step waits by itself, survives an expired link, and can be left and resumed."""
+
+    def setUp(self) -> None:
+        super().setUp()
+        from deployment.native import server
+        self.server = server
+        self.system = _FakeSystem(self.base, _fake_runtime(self.base, "1.0.0-aaaaaaaaaaaa"))
+        self.system.current.symlink_to(self.system.runtime)
+
+    def test_a_replaced_claim_link_is_announced_once_and_the_wait_continues(self) -> None:
+        self.system.owner_states = ["waiting_for_owner"] * 3 + ["ready_for_login"]
+        self.system.claim_urls = ["https://home.example/account#claim=2222-3333"] * 2 + [
+            "https://home.example/account#claim=4444-5555"] * 2
+        result = self.server.finish_setup(self.system, wait=True, sleep=lambda seconds: None)
+        self.assertEqual(result["state"], "ready_for_login")
+        text = "\n".join(self.system.printed)
+        self.assertEqual(text.count("claim=2222-3333"), 1)
+        self.assertEqual(text.count("claim=4444-5555"), 1)
+        self.assertIn("上一个链接已过期", text)
+        self.assertEqual(self.system.owner_checks, 4)
+
+    def test_a_timeout_leaves_a_resumable_state_and_a_second_run_finishes(self) -> None:
+        self.system.owner_states = ["waiting_for_owner", "waiting_for_owner", "ready_for_login"]
+        waiting = self.server.finish_setup(self.system, wait=True, timeout=0, sleep=lambda seconds: None)
+        self.assertEqual(waiting["state"], "waiting_for_owner")
+        self.assertIn("contextoctopus finish-setup", "\n".join(self.system.printed))
+        # Running it again resumes the same step: no install, no new Instance.
+        self.system.calls.clear()
+        done = self.server.finish_setup(self.system, wait=True, sleep=lambda seconds: None)
+        self.assertEqual(done["state"], "ready_for_login")
+        self.assertTrue(all("create" not in call for call in self.system.calls))
+
+    def test_leaving_the_terminal_is_a_clean_exit(self) -> None:
+        self.system.interrupt_owner = True
+        self.assertEqual(self.server.main(["finish-setup"], system=self.system), 130)
+        self.assertIn("contextoctopus finish-setup", "\n".join(self.system.printed))
 
 
 @unittest.skipIf(os.name == "nt", "the server placement is Linux-only")
@@ -915,6 +960,12 @@ class ServerInstallTest(_Directory):
         text = "\n".join(self.system.printed)
         self.assertIn("https://home.example/account#claim=2222-3333", text)
         self.assertIn("443", text)
+        # The claim is finished without a second command, and the terminal
+        # says how to reach the OC from the application.
+        self.assertIn("安全码应以 0123456789abcdef 开头", text)
+        self.assertIn("认领后这里会自动继续", text)
+        self.assertIn("连接我的 OC", text)
+        self.assertNotIn("确认后运行", text)
         # Installing again never creates a second Instance or asks for an address.
         self.system.calls.clear()
         self.server.install(self.system, self.runtime, None)

@@ -8,6 +8,11 @@ Routes:
 * ``GET  /v1/auth/client/start`` → (browser login) → ``GET|POST /v1/auth/client/approve``
   → loopback redirect with a one-time code → ``POST /v1/auth/client/exchange`` issues a
   per-device ``app_session`` credential.  ``POST /v1/auth/client/revoke`` revokes it.
+  A refusal, or a sign-in that did not succeed, also returns to the loopback
+  listener (``error=…``) so the application stops waiting and says why.
+
+Every outcome is recorded as one secret-free stage event on the ``oc.auth``
+logger: no code, state, verifier, token, cookie or e-mail address.
 
 Authorization is never decided here: the probe and every business route resolve
 the caller through Account and Authorization exactly like any other request.
@@ -20,6 +25,7 @@ import hashlib
 import hmac
 import html
 import json
+import logging
 import re
 import secrets
 import time
@@ -56,6 +62,30 @@ _LOOPBACK_CALLBACK = re.compile(r"^http://127\.0\.0\.1:([0-9]{1,5})/oc-client/ca
 _STATE = re.compile(r"^[A-Za-z0-9_-]{16,128}$")
 _CHALLENGE = re.compile(r"^[A-Za-z0-9_-]{43}$")
 _LABEL = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,47}$")
+_LOG = logging.getLogger("oc.auth")
+#: What a refused or failed device sign-in may tell the waiting application.
+CLIENT_ERRORS = frozenset({"access_denied", "identity_not_linked", "sign_in_failed"})
+
+
+def flow_id_of(value: str | None) -> str | None:
+    """A one-way id that joins the events of one flow without exposing its state."""
+
+    if not value:
+        return None
+    return hashlib.sha256(b"oc.auth-flow/1\0" + value.encode("utf-8", "replace")).hexdigest()[:16]
+
+
+def stage_event(event: str, stage: str, result: str, *, code: str | None = None,
+                flow: str | None = None) -> dict[str, str | None]:
+    """Record one bounded stage outcome; returns what was logged."""
+
+    document = {
+        "event": event, "flow_id": flow_id_of(flow), "stage": stage, "result": result,
+        "public_error_code": code if code and re.fullmatch(r"[a-z][a-z0-9_]{0,63}", code) else (
+            "unclassified" if code else None),
+    }
+    _LOG.info(json.dumps(document, separators=(",", ":")))
+    return document
 
 
 def safe_return_to(value: str | None, default: str = DEFAULT_RETURN) -> str:
@@ -354,15 +384,19 @@ class SessionHttpApplication:
         if handoff is None:
             await self._respond(send, 503, {"error": "identity_provider_not_configured"})
             return
-        flow = self._flows.take(query.get("state", ""))
+        raw_state = query.get("state", "")
+        flow = self._flows.take(raw_state)
         return_to = flow["return_to"] if flow else DEFAULT_RETURN
         binder = cookie_value(request.headers.get("cookie"), self._binder_cookie_name()) or ""
         clear_binder = self._binder_cookie("", 0)
+        stage = "handoff_state"
         try:
             if flow is None or "error" in query:
                 raise HandoffError("identity_handoff_failed")
+            stage = "handoff_browser_binding"
             if not hmac.compare_digest(hashlib.sha256(binder.encode()).hexdigest(), flow["binder"]):
                 raise HandoffError("identity_handoff_not_bound_to_browser")
+            stage = "handoff_verification"
             identity = verify_identity_handoff(
                 query.get("handoff", ""), self._verification_key,
                 HandoffExpectation(
@@ -374,12 +408,15 @@ class SessionHttpApplication:
                 ),
                 now_ms=int(self.clock() * 1000),
             )
+            stage = "account_mapping"
             token, account = self._sign_in(identity)
         except (HandoffError, PermissionError, RuntimeError, ValueError) as error:
             reason = "identity_not_linked" if str(error) == "identity_not_linked" else "sign_in_failed"
+            stage_event("browser_sign_in", stage, "failed", code=reason, flow=raw_state)
             separator = "&" if "?" in return_to else "?"
             await self._redirect(send, f"{return_to}{separator}auth_error={reason}", cookies=[clear_binder])
             return
+        stage_event("browser_sign_in", "session_issue", "ok", flow=raw_state)
         await self._redirect(send, return_to, cookies=[self._cookie(token), clear_binder, self._cache_cookie(account, token)])
 
     async def _logout(self, send: Any) -> None:
@@ -399,12 +436,15 @@ class SessionHttpApplication:
         if (match is None or not 1024 <= int(match.group(1)) <= 65535
                 or not _STATE.fullmatch(state) or not _CHALLENGE.fullmatch(challenge)
                 or method != "S256" or not _LABEL.fullmatch(label)):
+            stage_event("device_authorization", "request_validation", "failed",
+                        code="invalid_client_authorization_request")
             await self._respond(send, 400, {"error": "invalid_client_authorization_request"})
             return
         flow_id = _b64url(secrets.token_bytes(24))
         self._client_flows.put(flow_id, {
             "redirect_uri": redirect_uri, "state": state, "challenge": challenge, "label": label,
         })
+        stage_event("device_authorization", "request_validation", "ok", flow=flow_id)
         approve = f"/v1/auth/client/approve?flow={flow_id}"
         if await self._browser_principal(request) is not None:
             await self._redirect(send, approve)
@@ -414,21 +454,64 @@ class SessionHttpApplication:
             return
         await self._redirect(send, "/v1/auth/start?" + urlencode({"return_to": approve}))
 
+    def _target_description(self) -> tuple[str, str]:
+        """(what this OC is, where it is) in the words of the approval page."""
+
+        origin = self.config.public_origin or (
+            self.config.handoff.public_origin if self.config.handoff is not None else "") or ""
+        host = urlsplit(origin).hostname or ""
+        if not host or host in {"127.0.0.1", "localhost", "::1"}:
+            return "这台电脑上的 OC", origin or "仅本机可访问"
+        return "你的 OC", origin
+
     def _approval_page(self, flow_id: str, label: str, account: str) -> bytes:
         escaped_label = html.escape(label)
         escaped_account = html.escape(account)
         escaped_flow = html.escape(flow_id, quote=True)
+        target, where = self._target_description()
         return f"""<!doctype html>
 <html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>允许 OC 客户端登录</title>
-<style>body{{font:16px/1.6 system-ui,sans-serif;max-width:32rem;margin:12vh auto;padding:0 1rem;color:#1d2433}}
-button{{font:inherit;padding:.6rem 1.4rem;border-radius:.5rem;border:0;background:#1f6feb;color:#fff;cursor:pointer}}
-.muted{{color:#5b6475}}</style></head>
-<body><h1>允许 OC 客户端登录？</h1>
-<p>设备 <strong>{escaped_label}</strong> 请求以 <strong>{escaped_account}</strong> 的身份访问这个 OC。</p>
-<p class="muted">允许后，这台设备会获得一个可在"成员与凭证"中单独吊销的登录凭证。</p>
+<title>允许这台电脑连接 OC</title>
+<style>body{{font:16px/1.6 system-ui,sans-serif;max-width:32rem;margin:10vh auto;padding:0 1rem;color:#1d2433}}
+h1{{font-size:1.5rem;line-height:1.3}}dl{{margin:1.25rem 0;border-top:1px solid #dfe3ea}}
+dl div{{display:flex;justify-content:space-between;gap:1.5rem;padding:.6rem 0;border-bottom:1px solid #dfe3ea}}
+dt{{color:#5b6475;flex:none}}dd{{margin:0;font-weight:600;text-align:right;overflow-wrap:anywhere}}
+.actions{{display:flex;flex-wrap:wrap;gap:.75rem}}form{{margin:0}}
+button{{font:inherit;padding:.6rem 1.4rem;border-radius:.5rem;border:1px solid #1f6feb;background:#1f6feb;color:#fff;cursor:pointer}}
+button.quiet{{background:transparent;color:#1d2433;border-color:#c5ccd8}}
+.muted{{color:#5b6475;font-size:.9375rem}}</style></head>
+<body><h1>允许这台电脑连接{html.escape(target)}？</h1>
+<dl>
+<div><dt>连接到</dt><dd id="target">{html.escape(where)}</dd></div>
+<div><dt>这台电脑</dt><dd id="device">{escaped_label}</dd></div>
+<div><dt>登录账号</dt><dd id="account">{escaped_account}</dd></div>
+<div><dt>允许的范围</dt><dd>以你的身份使用 OC 应用</dd></div>
+</dl>
+<div class="actions">
 <form method="post" action="/v1/auth/client/approve"><input type="hidden" name="flow" value="{escaped_flow}">
-<button type="submit">允许登录</button></form></body></html>""".encode("utf-8")
+<button type="submit" name="decision" value="allow">允许这台电脑</button></form>
+<form method="post" action="/v1/auth/client/approve"><input type="hidden" name="flow" value="{escaped_flow}">
+<button class="quiet" type="submit" name="decision" value="deny">不允许</button></form>
+</div>
+<p class="muted">这只让这台电脑上的 OC 应用以你的身份工作，不会授权任何 Agent。允许后可随时在"账号与安全"里单独撤销这台电脑。</p>
+<p class="muted">如果不是你自己刚刚在 OC 应用里发起的连接，请点"不允许"。</p>
+</body></html>""".encode("utf-8")
+
+    async def _account_label(self, request: WebRequest, fallback: str) -> str:
+        """The signed-in person as they recognise themselves: e-mail when known."""
+
+        credential, _ = request_credential(request)
+        document = await self._self_projection(credential or "")
+        identity = document.get("identity") if isinstance(document, dict) else None
+        email = identity.get("email") if isinstance(identity, dict) else None
+        return email if isinstance(email, str) and email else fallback
+
+    async def _client_return(self, send: Any, flow: dict, error: str) -> None:
+        """Tell the waiting application why it will not be signed in."""
+
+        await self._redirect(send, flow["redirect_uri"] + "?" + urlencode({
+            "error": error if error in CLIENT_ERRORS else "sign_in_failed", "state": flow["state"],
+        }))
 
     async def _client_approve_page(self, request: WebRequest, query: dict[str, str], send: Any) -> None:
         flow_id = query.get("flow", "")
@@ -441,6 +524,15 @@ button{{font:inherit;padding:.6rem 1.4rem;border-radius:.5rem;border:0;backgroun
             if not self.config.login_enabled:
                 await self._respond(send, 401, {"error": "unauthorized"})
                 return
+            if "auth_error" in query:
+                # The browser sign-in just failed. Starting it again would only
+                # repeat the same refusal in a loop; end the flow and let the
+                # application explain.
+                self._client_flows.take(flow_id)
+                reason = query["auth_error"] if query["auth_error"] in CLIENT_ERRORS else "sign_in_failed"
+                stage_event("device_authorization", "human_identity", "failed", code=reason, flow=flow_id)
+                await self._client_return(send, flow, reason)
+                return
             await self._redirect(send, "/v1/auth/start?" + urlencode({
                 "return_to": f"/v1/auth/client/approve?flow={flow_id}",
             }))
@@ -449,7 +541,8 @@ button{{font:inherit;padding:.6rem 1.4rem;border-radius:.5rem;border:0;backgroun
         policy = ("default-src 'none'; style-src 'unsafe-inline'; "
                   f"form-action 'self' {callback.scheme}://{callback.netloc}; frame-ancestors 'none'")
         await self._respond(
-            send, 200, self._approval_page(flow_id, flow["label"], principal.subject),
+            send, 200,
+            self._approval_page(flow_id, flow["label"], await self._account_label(request, principal.subject)),
             content_type=b"text/html; charset=utf-8",
             headers=[(b"content-security-policy", policy.encode("ascii"))],
             # Chromium serializes the Origin of a form POST as ``null`` when
@@ -471,14 +564,25 @@ button{{font:inherit;padding:.6rem 1.4rem;border-radius:.5rem;border:0;backgroun
             await self._respond(send, 400, {"error": "invalid_body"})
             return
         flow_id = (form.get("flow") or [""])[0]
+        # An absent decision is the approval an older page submits.
+        decision = (form.get("decision") or ["allow"])[0]
+        if decision not in {"allow", "deny"}:
+            await self._respond(send, 400, {"error": "invalid_body"})
+            return
         flow = self._client_flows.take(flow_id)
         if flow is None:
             await self._respond(send, 404, {"error": "client_authorization_not_found"})
             return
+        if decision == "deny":
+            stage_event("device_authorization", "human_approval", "failed", code="access_denied", flow=flow_id)
+            await self._client_return(send, flow, "access_denied")
+            return
         code = _b64url(secrets.token_bytes(32))
         self._client_codes.put(hashlib.sha256(code.encode()).hexdigest(), {
             "owner": principal.subject, "challenge": flow["challenge"], "label": flow["label"],
+            "flow": flow_id,
         })
+        stage_event("device_authorization", "human_approval", "ok", flow=flow_id)
         await self._redirect(
             send, flow["redirect_uri"] + "?" + urlencode({"code": code, "state": flow["state"]}),
         )
@@ -495,11 +599,14 @@ button{{font:inherit;padding:.6rem 1.4rem;border-radius:.5rem;border:0;backgroun
         code = str(body.get("code") or "")
         verifier = str(body.get("code_verifier") or "")
         grant = self._client_codes.take(hashlib.sha256(code.encode()).hexdigest()) if code else None
+        flow = grant.get("flow") if grant else None
         if grant is None or not re.fullmatch(r"[A-Za-z0-9._~-]{43,128}", verifier):
+            stage_event("device_authorization", "code_exchange", "failed", code="invalid_grant", flow=flow)
             await self._respond(send, 400, {"error": "invalid_grant"})
             return
         expected = _b64url(hashlib.sha256(verifier.encode("ascii")).digest())
         if not hmac.compare_digest(expected, grant["challenge"]):
+            stage_event("device_authorization", "code_exchange", "failed", code="invalid_grant", flow=flow)
             await self._respond(send, 400, {"error": "invalid_grant"})
             return
         try:
@@ -507,11 +614,14 @@ button{{font:inherit;padding:.6rem 1.4rem;border-radius:.5rem;border:0;backgroun
                 grant["label"], owner=grant["owner"], engine="client", kind="app_session",
             )
         except PermissionError:
+            stage_event("device_authorization", "credential_issue", "failed", code="account_not_active", flow=flow)
             await self._respond(send, 403, {"error": "account_not_active"})
             return
         except ValueError as error:
+            stage_event("device_authorization", "credential_issue", "failed", code=str(error), flow=flow)
             await self._respond(send, 400, {"error": str(error)})
             return
+        stage_event("device_authorization", "credential_issue", "ok", flow=flow)
         await self._respond(send, 200, {
             "ok": True, "token": credential["token"], "label": credential["label"],
             "expires_in": credential.get("expires_in"), "account_id": grant["owner"],
@@ -524,7 +634,9 @@ button{{font:inherit;padding:.6rem 1.4rem;border-radius:.5rem;border:0;backgroun
             return
         label = str(principal.claims.get("hand") or "")
         revoked = self.account_api.revoke_credential(label, owner=principal.subject, kind="app_session")
+        stage_event("device_authorization", "revoke", "ok" if revoked else "failed",
+                    code=None if revoked else "credential_not_found")
         await self._respond(send, 200, {"ok": bool(revoked)})
 
 
-__all__ = ["SESSION_PATHS", "SessionHttpApplication", "safe_return_to"]
+__all__ = ["CLIENT_ERRORS", "SESSION_PATHS", "SessionHttpApplication", "flow_id_of", "safe_return_to", "stage_event"]

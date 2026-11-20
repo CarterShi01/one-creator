@@ -337,6 +337,10 @@ async def check_desktop_login() -> None:
     page = await call(app, "GET", "/v1/auth/client/approve", query=f"flow={flow}",
                       headers={"cookie": "oc_session=oc1.cookie"})
     assert page["status"] == 200 and b"alice-laptop" in page["body"]
+    # The person sees where, which computer, as whom and for what; the account is an e-mail, not an id.
+    text = page["body"].decode("utf-8")
+    assert f'<dd id="target">{PUBLIC}</dd>' in text and '<dd id="account">alice@example.com</dd>' in text
+    assert "不会授权任何 Agent" in text and 'value="deny"' in text and 'value="allow"' in text
     assert "frame-ancestors 'none'" in page["header"]["content-security-policy"][0]
     # Chromium otherwise submits this form with ``Origin: null``.  Keep the
     # one-time flow path out of Referer while preserving the concrete origin
@@ -383,10 +387,90 @@ async def check_desktop_login() -> None:
     browser = await call(app, "POST", "/v1/auth/client/revoke", headers={"cookie": "oc_session=oc1.cookie"})
     assert browser["status"] == 401
 
+    # Refusing returns to the waiting application at once, with the flow spent and no code.
+    started = await call(app, "GET", "/v1/auth/client/start", query=query, headers={"cookie": "oc_session=oc1.cookie"})
+    flow = parse_qs(urlsplit(location(started)).query)["flow"][0]
+    refused = await call(app, "POST", "/v1/auth/client/approve", body=f"flow={flow}&decision=deny".encode(),
+                         headers={"cookie": "oc_session=oc1.cookie", "origin": PUBLIC})
+    returned = {key: values[0] for key, values in parse_qs(urlsplit(location(refused)).query).items()}
+    assert location(refused).startswith(redirect + "?") and returned == {"error": "access_denied", "state": state}
+    spent = await call(app, "POST", "/v1/auth/client/approve", body=f"flow={flow}".encode(),
+                       headers={"cookie": "oc_session=oc1.cookie", "origin": PUBLIC})
+    assert spent["status"] == 404
+    invalid = await call(app, "POST", "/v1/auth/client/approve", body=f"flow={flow}&decision=maybe".encode(),
+                         headers={"cookie": "oc_session=oc1.cookie", "origin": PUBLIC})
+    assert invalid["status"] == 400
+
+    # A browser sign-in that failed must not restart itself forever: the flow
+    # ends and the application is told why, without a code.
+    for reason, expected in (("identity_not_linked", "identity_not_linked"), ("sign_in_failed", "sign_in_failed"),
+                             ("<script>", "sign_in_failed")):
+        started = await call(app, "GET", "/v1/auth/client/start", query=query)
+        approve_path = parse_qs(urlsplit(location(started)).query)["return_to"][0]
+        flow = parse_qs(urlsplit(approve_path).query)["flow"][0]
+        failed = await call(app, "GET", "/v1/auth/client/approve", query=f"flow={flow}&auth_error={reason}")
+        returned = {key: values[0] for key, values in parse_qs(urlsplit(location(failed)).query).items()}
+        assert location(failed).startswith(redirect + "?") and returned == {"error": expected, "state": state}, reason
+        assert (await call(app, "GET", "/v1/auth/client/approve", query=f"flow={flow}"))["status"] == 404
+
     for bad in ("redirect_uri=http://evil.example/oc-client/callback", "redirect_uri=http://127.0.0.1:80/oc-client/callback",
                 "redirect_uri=http://127.0.0.1:53111/other"):
         rejected = await call(app, "GET", "/v1/auth/client/start", query=query.replace(f"redirect_uri={redirect}", bad))
         assert rejected["status"] == 400, bad
+
+
+async def check_stage_log() -> None:
+    """One bounded event per outcome; nothing a log reader could replay or identify a person by."""
+
+    import logging
+
+    records: list[str] = []
+
+    class Capture(logging.Handler):
+        def emit(self, record: logging.LogRecord) -> None:
+            records.append(record.getMessage())
+
+    logger = logging.getLogger("oc.auth")
+    handler, previous = Capture(), logger.level
+    logger.addHandler(handler)
+    logger.setLevel(logging.INFO)
+    try:
+        signer, verifier, accounts = Signer(), Verifier(), Accounts()
+        verifier.tokens["oc1.cookie"] = Principal(subject="alice", claims={"credential_kind": "account_session"})
+        app = build(signer, verifier, accounts)
+        code_verifier = b64url(secrets.token_bytes(48))
+        challenge = b64url(hashlib.sha256(code_verifier.encode()).digest())
+        state = b64url(secrets.token_bytes(24))
+        query = (f"redirect_uri=http://127.0.0.1:53111/oc-client/callback&state={state}"
+                 f"&code_challenge={challenge}&code_challenge_method=S256&device_label=alice-laptop")
+        started = await call(app, "GET", "/v1/auth/client/start", query=query, headers={"cookie": "oc_session=oc1.cookie"})
+        flow = parse_qs(urlsplit(location(started)).query)["flow"][0]
+        approved = await call(app, "POST", "/v1/auth/client/approve", body=f"flow={flow}".encode(),
+                              headers={"cookie": "oc_session=oc1.cookie", "origin": PUBLIC})
+        code = parse_qs(urlsplit(location(approved)).query)["code"][0]
+        exchanged = await call(app, "POST", "/v1/auth/client/exchange",
+                               body=json.dumps({"code": code, "code_verifier": code_verifier}).encode())
+        token = json.loads(exchanged["body"])["token"]
+        await call(app, "POST", "/v1/auth/client/exchange",
+                   body=json.dumps({"code": code, "code_verifier": code_verifier}).encode())
+        await call(app, "GET", "/v1/auth/callback", query="state=unknown&handoff=x")
+    finally:
+        logger.removeHandler(handler)
+        logger.setLevel(previous)
+    events = [json.loads(item) for item in records]
+    assert [(item["event"], item["stage"], item["result"], item["public_error_code"]) for item in events] == [
+        ("device_authorization", "request_validation", "ok", None),
+        ("device_authorization", "human_approval", "ok", None),
+        ("device_authorization", "credential_issue", "ok", None),
+        ("device_authorization", "code_exchange", "failed", "invalid_grant"),
+        ("browser_sign_in", "handoff_state", "failed", "sign_in_failed"),
+    ], events
+    # The three steps of one device sign-in share a flow id that is not the flow value itself.
+    assert events[0]["flow_id"] == events[1]["flow_id"] == events[2]["flow_id"] and events[0]["flow_id"] != flow
+    assert set(events[0]) == {"event", "flow_id", "stage", "result", "public_error_code"}
+    joined = "\n".join(records)
+    for secret in (flow, state, code, code_verifier, challenge, token, "alice@example.com", "oc1.cookie"):
+        assert secret not in joined, secret
 
 
 async def check_server_info_and_role_map() -> None:
@@ -394,8 +478,10 @@ async def check_server_info_and_role_map() -> None:
                          "CONTEXTOCTOPUS_RELEASE_VERSION": "0.5.0",
                          # An older deployment may still set the retired Workbench address.
                          "OC_OMNIGENT_WORKBENCH_URL": "https://wb.example"})
-    assert facts == {"schema": "oc.server-info/1", "product_version": "0.5.0", "api_contract": 1,
-                     "official_origin": OFFICIAL, "public_origin": PUBLIC}
+    assert facts == {"schema": "oc.server-info/1", "product": "oc", "product_version": "0.5.0", "api_contract": 1,
+                     "official_origin": OFFICIAL, "public_origin": PUBLIC,
+                     "sign_in": None, "device_authorization": "/v1/auth/client/start"}
+    assert server_info({"OC_IDENTITY_PROVIDER": "home_handoff"})["sign_in"] == "official_account"
     verifier = Verifier()
     verifier.tokens["oc1.cookie"] = Principal(subject="alice", claims={"credential_kind": "account_session"})
     app = ServerInfoHttpApplication(auth_with(verifier))
@@ -446,6 +532,7 @@ async def main() -> None:
     await check_browser_login()
     await check_session_probe()
     await check_desktop_login()
+    await check_stage_log()
     await check_server_info_and_role_map()
     print("OC App sessions: cookie auth, cross-site guard, handoff login, desktop login, probe and server facts pass")
 

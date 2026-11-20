@@ -81,6 +81,20 @@ test("official server opens an owned Cockpit only through the Instance's own log
     });
     assert.equal(unowned.status, 404);
 
+    // Arriving from an OC this Account does not own is a browser navigation:
+    // the answer is a page a person can act on, not a JSON error.
+    const handoffQuery = `instance_id=someone-elses-oc&state=${"s".repeat(43)}&nonce=${"n".repeat(43)}`;
+    for (const route of [`/api/home/identity-handoff?${handoffQuery}`,
+      `/api/auth/start?return_to=${encodeURIComponent(`/api/home/identity-handoff?${handoffQuery}`)}`]) {
+      const refused = await fetch(`${server.base}${route}`, { headers: { cookie }, redirect: "manual" });
+      assert.equal(refused.status, 403, route);
+      assert.match(refused.headers.get("content-type"), /^text\/html/);
+      const page = await refused.text();
+      assert.match(page, /server@example\.com/);
+      assert.match(page, /换一个账号/);
+      assert.equal(page.includes("someone-elses-oc"), false);
+    }
+
     for (const removed of ["/api/me", "/api/native-auth/start", "/api/setup"]) {
       assert.equal((await fetch(`${server.base}${removed}`)).status, 404, removed);
     }

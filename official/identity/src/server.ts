@@ -18,7 +18,7 @@ import { HomeDomainError } from "./home/errors.js";
 import { InstanceClaimService } from "./home/claim.js";
 import { FileHomeRepository } from "./home/file-store.js";
 import { homeMutationRejection } from "./home/http.js";
-import { existingHomeHandoffLogin, homeHandoffLoginPage } from "./home/handoff-login.js";
+import { existingHomeHandoffLogin, homeHandoffLoginPage, homeHandoffRefusalPage } from "./home/handoff-login.js";
 import { HomeService } from "./home/service.js";
 import {
   IdentityHandoffSigner,
@@ -152,6 +152,17 @@ function acceptMachineJson(req: IncomingMessage, res: ServerResponse): boolean {
   return true;
 }
 
+/** A refused handoff is answered with a page: the person is looking at this response. */
+function sendHandoffError(res: ServerResponse, error: unknown, email: string | null): void {
+  if (email && error instanceof HomeDomainError && error.code === "instance_not_found") {
+    const page = homeHandoffRefusalPage(email);
+    res.writeHead(page.status, page.headers);
+    res.end(page.body);
+    return;
+  }
+  sendHomeError(res, error);
+}
+
 function sendHomeError(res: ServerResponse, error: unknown): void {
   if (error instanceof HomeDomainError) {
     send(res, error.status, { error: error.code, detail: error.message });
@@ -223,7 +234,10 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
         const resumed = existingHomeHandoffLogin(url.searchParams.get("return_to"),
           cookieFrom(req.headers.cookie, HOME_SESSION_COOKIE), HOME, HOME_IDENTITY_HANDOFF);
         if (resumed) return redirect(res, 303, resumed, { "referrer-policy": "no-referrer" });
-      } catch (error) { return sendHomeError(res, error); }
+      } catch (error) {
+        return sendHandoffError(res, error,
+          HOME.authenticate(cookieFrom(req.headers.cookie, HOME_SESSION_COOKIE))?.email ?? null);
+      }
     }
     const target = IDENTITY?.begin(url.searchParams.get("return_to"));
     if (!target) return send(res, 503, { error: "identity_provider_not_configured" });
@@ -384,7 +398,7 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
       target.searchParams.set("state", state);
       return redirect(res, 303, target.toString(), { "referrer-policy": "no-referrer" });
     } catch (error) {
-      return sendHomeError(res, error);
+      return sendHandoffError(res, error, account.email);
     }
   }
 

@@ -60,10 +60,14 @@ def server_info(environ: dict[str, str] | None = None) -> dict:
 
     return {
         "schema": "oc.server-info/1",
+        "product": "oc",
         "product_version": value("CONTEXTOCTOPUS_RELEASE_VERSION") or "development",
         "api_contract": API_CONTRACT,
         "official_origin": value("OC_OFFICIAL_HOME_ORIGIN"),
         "public_origin": value("OC_PRIVATE_PUBLIC_ORIGIN") or value("OC_APP_PUBLIC_URL"),
+        # How a person proves who they are here; never who the members are.
+        "sign_in": "official_account" if value("OC_IDENTITY_PROVIDER") == "home_handoff" else None,
+        "device_authorization": "/v1/auth/client/start",
     }
 
 

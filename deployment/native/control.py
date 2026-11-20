@@ -695,8 +695,10 @@ def owner_continue(root: Path | None = None, *, bundle: RuntimeBundle | None = N
     """Advance the first-Owner flow by one non-blocking step.
 
     Returns ``{"state": "ready_for_login", "loginUrl": ...}`` when done, or
-    ``{"state": "waiting_for_owner", "verificationUrl": ..., "expiresAt": ...}``
-    while the person still has to accept the claim on the official Home.
+    ``{"state": "waiting_for_owner", "verificationUrl": ..., "expiresAt": ...,
+    "securityCode": ...}`` while the person still has to accept the claim on
+    the official Home.  Calling it again is always safe: an accepted claim is
+    finished, a pending one is reported, an expired one is replaced.
     """
     from deployment.first_boot import complete_first_boot, first_boot_complete
     from deployment.pairing import (
@@ -735,7 +737,8 @@ def owner_continue(root: Path | None = None, *, bundle: RuntimeBundle | None = N
         if claimed.get("state") != "claimed":
             review = pairing_review(root)
             return {"state": "waiting_for_owner", "verificationUrl": review.get("claim_url"),
-                    "expiresAt": review.get("expires_at")}
+                    "expiresAt": review.get("expires_at"),
+                    "securityCode": review.get("security_code")}
     except (PairingError, OSError, ValueError) as error:
         raise NativeError("official_home_unavailable",
                           "暂时无法连接 OC 官方身份服务，请稍后重试。") from error

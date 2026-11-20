@@ -562,8 +562,10 @@ class Effects:
         origin = endpoint_origin(f"{parsed.scheme}://{parsed.netloc}")
         if parsed.path not in {"/account", "/console"} or parsed.query or not re.fullmatch(r"claim=[2-9A-HJ-NP-Z]{4}-[2-9A-HJ-NP-Z]{4}", parsed.fragment):
             fail("invalid_response", "Owner continuation URL did not match the existing safe claim contract.")
+        code = review.get("security_code")
         return {"verificationUrl": origin + parsed.path + "#" + parsed.fragment,
-                "expiresAt": review.get("expires_at")}
+                "expiresAt": review.get("expires_at"),
+                "securityCode": code if isinstance(code, str) and re.fullmatch(r"[a-f0-9]{16}", code) else None}
 
     def begin_owner(self, root):
         """Advance first-Owner setup one step; True once the Owner can sign in."""

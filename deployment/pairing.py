@@ -559,6 +559,10 @@ def pairing_review(instance_root: Path) -> dict[str, Any]:
         "human_code": claim["human_code"],
         "claim_url": claim["official_home"] + claim["claim_path"],
         "expires_at": claim["expires_at"],
+        # The start of this Instance's public key fingerprint. The claim page
+        # shows the same characters, so a person can tell the page is about
+        # the OC in front of them. It is public and grants nothing.
+        "security_code": str(claim["public_key_thumbprint"])[:16],
         "next_step": "open-claim-url-in-browser",
     }
 
