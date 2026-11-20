@@ -1,8 +1,8 @@
 # Mac 客户端对齐 Windows：现状与对齐计划
 
 Date: 2026-11-20
-Branch: `feat/mac-client-catchup`（从 `origin/master` `5f1907b1` 切出）
-Baseline: Windows 客户端 `0.4.18`（`frontend/client/host/package.json`）
+Branch: `feat/mac-client-catchup`（从 `origin/master` `5f1907b1` 切出，实施期间两次变基，最后基于 `ea34cb28`）
+Baseline: Windows 客户端开工时是 `0.4.18`，变基后是 `0.4.20`（`frontend/client/host/package.json`）
 交接清单：[mac-client-catchup-handoff.md](mac-client-catchup-handoff.md)
 
 Mac 侧自 2026-11-11 起冻结（`6e3d24da`、`b694616f`），此后一百多个提交都只在 Windows 上

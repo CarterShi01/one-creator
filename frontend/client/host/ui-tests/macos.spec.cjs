@@ -146,3 +146,47 @@ test("quitting with the window hidden shows the window before it asks what to st
     expect(await windowState(app)).toEqual({ count: 1, visible: [true] });
   } finally { await app.close(); }
 });
+
+test("keeping OC in the background hides every window, and the Dock brings every one back", async ({}, info) => {
+  const { app } = await launch(info.outputPath("background"), {
+    OC_DESKTOP_TEST_CLOSE: "1", OC_DESKTOP_FIXTURE_OWNER_REQUIRED: "1",
+  });
+  try {
+    const page = await app.firstWindow();
+    await page.locator("#create-submit").click();
+    await expect.poll(() => page.evaluate(async () => {
+      try { return (await window.oc.server.invoke("status")).mode; } catch { return "busy"; }
+    }), { timeout: 30000 }).toBe("create");
+    // A second window, opened the way the interface opens one.
+    await page.evaluate(() => window.oc.windows.open("/cockpit"));
+    await expect.poll(async () => (await windowState(app)).count).toBe(2);
+    // Quit, and answer "keep running in the background".
+    await app.evaluate(({ dialog }) => {
+      dialog.showMessageBox = async (_window, options) => ({ response: options.buttons.indexOf("继续后台运行") });
+    });
+    await app.evaluate(({ Menu }) => {
+      Menu.getApplicationMenu().items[0].submenu.items.find((item) => item.label === "退出…").click();
+    });
+    await expect.poll(() => windowState(app), { timeout: 30000 }).toEqual({ count: 2, visible: [false, false] });
+    expect(await menuLabels(app)).toEqual(["OC", "编辑", "窗口"]);
+    await app.evaluate(({ app: electronApp }) => { electronApp.emit("activate"); });
+    await expect.poll(() => windowState(app)).toEqual({ count: 2, visible: [true, true] });
+  } finally { await app.close(); }
+});
+
+test("the page is told when the window enters and leaves full screen", async ({}, info) => {
+  const { app, page } = await launch(info.outputPath("full-screen"));
+  try {
+    expect(await page.evaluate(() => window.oc.windowState.read())).toMatchObject({ fullScreen: false });
+    await expect(page.locator("html")).not.toHaveAttribute("data-oc-fullscreen", "");
+    const header = page.locator("[data-connection-header]");
+    expect(await header.evaluate((element) => getComputedStyle(element).paddingLeft)).toBe("88px");
+    await app.evaluate(({ BrowserWindow }) => { BrowserWindow.getAllWindows()[0].setFullScreen(true); });
+    // The system animates into full screen; the page hears about it when that is done.
+    await expect(page.locator("html")).toHaveAttribute("data-oc-fullscreen", "", { timeout: 20000 });
+    expect(await header.evaluate((element) => getComputedStyle(element).paddingLeft)).toBe("16px");
+    await app.evaluate(({ BrowserWindow }) => { BrowserWindow.getAllWindows()[0].setFullScreen(false); });
+    await expect(page.locator("html")).not.toHaveAttribute("data-oc-fullscreen", "", { timeout: 20000 });
+    expect(await header.evaluate((element) => getComputedStyle(element).paddingLeft)).toBe("88px");
+  } finally { await app.close(); }
+});
