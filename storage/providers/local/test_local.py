@@ -66,5 +66,44 @@ class LocalContentStoreTest(unittest.TestCase):
         self.assertFalse((self.root / "too-large.txt").exists())
 
 
+class NoReplaceRenameTest(unittest.TestCase):
+    """Which system call moves a directory without replacing; macOS has no renameat2."""
+
+    def test_each_system_uses_its_own_call_and_flag(self) -> None:
+        from storage.files import _noreplace_rename
+
+        class Libc:
+            renameat2 = "linux call"
+            renameatx_np = "macos call"
+
+        self.assertEqual(_noreplace_rename(Libc, "linux"), ("linux call", 0x1))
+        self.assertEqual(_noreplace_rename(Libc, "darwin"), ("macos call", 0x4))
+        self.assertEqual(_noreplace_rename(object(), "darwin"), (None, 0x4))
+        self.assertEqual(_noreplace_rename(object(), "linux"), (None, 0x1))
+
+    def test_a_directory_is_never_moved_over_an_existing_one(self) -> None:
+        import os
+        import sys
+        from storage.files import rename_noreplace_at
+
+        if not sys.platform.startswith(("linux", "darwin")):
+            self.skipTest("the no-replace rename is a Linux and macOS call")
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory).resolve()
+            (root / "source").mkdir()
+            (root / "source" / "note.md").write_text("kept", encoding="utf-8")
+            (root / "taken").mkdir()
+            descriptor = os.open(root, os.O_RDONLY | os.O_DIRECTORY)
+            try:
+                with self.assertRaises(FileExistsError):
+                    rename_noreplace_at(descriptor, "source", descriptor, "taken")
+                self.assertTrue((root / "source" / "note.md").exists())
+                rename_noreplace_at(descriptor, "source", descriptor, "moved")
+            finally:
+                os.close(descriptor)
+            self.assertEqual((root / "moved" / "note.md").read_text(encoding="utf-8"), "kept")
+            self.assertFalse((root / "source").exists())
+
+
 if __name__ == "__main__":
     unittest.main()

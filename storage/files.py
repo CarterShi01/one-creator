@@ -41,20 +41,30 @@ class FileLockUnavailable(RuntimeError):
     """Writer lifecycle must provision the stable lock before live reads."""
 
 
+def _noreplace_rename(libc, platform):
+    """The system call that renames without replacing, and its flag, or (None, 0)."""
+    if platform == 'darwin':
+        # renameatx_np(fromfd, from, tofd, to, RENAME_EXCL); macOS has no renameat2.
+        return getattr(libc, 'renameatx_np', None), 0x4
+    # renameat2(olddirfd, oldpath, newdirfd, newpath, RENAME_NOREPLACE)
+    return getattr(libc, 'renameat2', None), 0x1
+
+
 def rename_noreplace_at(source_fd, source, target_fd, target):
-    """Linux atomic no-clobber rename for files AND directories; no fallback."""
+    """Atomic no-clobber rename for files AND directories (Linux, macOS); no fallback."""
     import ctypes
+    import sys
     require_safe_filesystem()
     if any(not name or name in ('.', '..') or '/' in name or '\\' in name
            for name in (source, target)):
         raise UnsafePath('rename requires single path segments')
     libc = ctypes.CDLL(None, use_errno=True)
-    rename = getattr(libc, 'renameat2', None)
+    rename, flag = _noreplace_rename(libc, sys.platform)
     if rename is None:
         raise NotImplementedError('atomic no-replace rename unavailable')
     rename.argtypes = [ctypes.c_int, ctypes.c_char_p, ctypes.c_int, ctypes.c_char_p, ctypes.c_uint]
     rename.restype = ctypes.c_int
-    if rename(source_fd, os.fsencode(source), target_fd, os.fsencode(target), 1):
+    if rename(source_fd, os.fsencode(source), target_fd, os.fsencode(target), flag):
         code = ctypes.get_errno()
         raise OSError(code, os.strerror(code))
 

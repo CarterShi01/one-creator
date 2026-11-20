@@ -331,7 +331,12 @@ def default_jobs() -> int:
             if line.startswith("MemAvailable:"):
                 count = min(count, max(1, int(line.split()[1]) // (1024 * 1024)))
     except (OSError, ValueError):
-        pass
+        # No /proc (a macOS build machine): allow one compiler per 2 GiB of installed memory.
+        try:
+            installed = os.sysconf("SC_PHYS_PAGES") * os.sysconf("SC_PAGE_SIZE")
+            count = min(count, max(1, installed // (2 * 1024 ** 3)))
+        except (OSError, ValueError, AttributeError):
+            pass
     return max(1, min(count, 16))
 
 

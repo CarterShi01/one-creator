@@ -229,6 +229,14 @@ def _macos_uses_shared_python(python: Path) -> bool | None:
                                           or name == "libpython3.12.dylib" for name in names)
 
 
+def _keep_only_interpreters(binary: Path) -> None:
+    """Drop pip, idle, pydoc and 2to3 launchers: their modules are removed below."""
+    if binary.is_dir():
+        for path in binary.iterdir():
+            if not path.name.startswith("python"):
+                _remove(path)
+
+
 def trim_python(python: Path, platform: str) -> None:
     """Remove build tools and GUI libraries that the closed runtime never uses."""
     for unused in ("include", "share"):
@@ -237,12 +245,9 @@ def trim_python(python: Path, platform: str) -> None:
     if platform.startswith("linux-"):
         _remove_matches(python / "lib", "libpython3.12.so*", "libpython3.so", "libtcl*",
                         "libtk*", "tcl9*", "tk9*", "itcl*", "thread*", "pkgconfig")
-        binary = python / "bin"
-        if binary.is_dir():
-            for path in binary.iterdir():
-                if not path.name.startswith("python"):
-                    _remove(path)
+        _keep_only_interpreters(python / "bin")
     elif platform.startswith("macos-"):
+        _keep_only_interpreters(python / "bin")
         shared = _macos_uses_shared_python(python)
         if shared is False:
             _remove(python / "lib" / "libpython3.12.dylib")

@@ -106,9 +106,12 @@ class TrimPythonTest(unittest.TestCase):
         _common(self.python, library)
         dylib = self.python / "lib/libpython3.12.dylib"
         _file(dylib)
+        for name in ("python3", "python3.12", "pip3", "idle3", "2to3"):
+            _file(self.python / "bin" / name)
         with mock.patch.object(build_bundle, "_macos_uses_shared_python", return_value=True):
             build_bundle.trim_python(self.python, "macos-arm64")
         self.assertTrue(dylib.is_file())
+        self.assertEqual(sorted(path.name for path in (self.python / "bin").iterdir()), ["python3", "python3.12"])
         _common(self.python, library)
         with mock.patch.object(build_bundle, "_macos_uses_shared_python", return_value=False):
             build_bundle.trim_python(self.python, "macos-arm64")

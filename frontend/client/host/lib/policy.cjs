@@ -108,6 +108,17 @@ function serverCompatibility(info) {
   return { compatible: true, productVersion: info.product_version ?? null };
 }
 
+/**
+ * macOS reaches /tmp, /var and /etc through links into /private, and the
+ * runtime refuses a state directory whose path traverses a link. Name the
+ * real location for exactly those system aliases; any other link is still
+ * the runtime's to refuse.
+ */
+function macSystemPath(value, platform = process.platform) {
+  if (platform !== "darwin") return value;
+  return /^\/(tmp|var|etc)(\/|$)/.test(value) ? `/private${value}` : value;
+}
+
 function productState(argv, home) {
   const delimiter = argv.indexOf("--");
   const options = (delimiter < 0 ? argv : argv.slice(0, delimiter))
@@ -121,10 +132,10 @@ function productState(argv, home) {
   if (same(root, path.parse(root).root) || same(root, path.resolve(home))) {
     throw new Error("不能把文件系统根目录或整个用户目录作为 OC 数据目录。");
   }
-  return { root, custom: true };
+  return { root: macSystemPath(root), custom: true };
 }
 
 module.exports = {
   ACTIONS, SUPPORTED_API_CONTRACTS, endpoint, externalUrl, request, serverCompatibility,
-  trustedAppSender, trustedSender, productState,
+  trustedAppSender, trustedSender, productState, macSystemPath,
 };

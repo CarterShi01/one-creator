@@ -5,7 +5,9 @@ Every supervised process is assigned to one Job created with
 reason — including a crash or the user ending it in Task Manager — Windows
 closes the last Job handle and terminates the whole tree, so no orphaned
 server keeps a port or a SQLite file open.  On other platforms this module is
-inert; process groups provide the same guarantee there.
+inert: Linux asks the kernel to signal a service when its parent dies
+(``PR_SET_PDEATHSIG`` in the supervisor) and macOS runs each service under
+:mod:`deployment.native.parent_guard`.
 """
 
 from __future__ import annotations

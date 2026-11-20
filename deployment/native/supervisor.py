@@ -27,6 +27,7 @@ from typing import Any
 
 from deployment import portable
 from deployment.native.services import ServiceSpec
+from deployment.native import parent_guard
 from deployment.native.winjob import KillOnCloseJob
 
 STATE_SCHEMA = "contextoctopus.native-supervisor/1"
@@ -99,6 +100,13 @@ def _die_with_parent() -> None:  # pragma: no cover - runs in the forked child
         pass
 
 
+def _command(spec: ServiceSpec, platform: str = sys.platform) -> tuple[str, ...]:
+    """What is started for a service: on macOS, the service under its guard."""
+    if platform == "darwin":
+        return parent_guard.wrap(spec.argv)
+    return tuple(spec.argv)
+
+
 def _spawn(spec: ServiceSpec, log_dir: Path):
     log_path = log_dir / spec.log_file
     _rotate(log_path)
@@ -113,7 +121,7 @@ def _spawn(spec: ServiceSpec, log_dir: Path):
         if sys.platform.startswith("linux"):
             options["preexec_fn"] = _die_with_parent
     process = subprocess.Popen(  # noqa: S603 - argv is product-owned
-        list(spec.argv), cwd=str(spec.cwd), env=spec.environment,
+        list(_command(spec)), cwd=str(spec.cwd), env=spec.environment,
         stdin=subprocess.DEVNULL, stdout=log, stderr=subprocess.STDOUT,
         close_fds=True, **options,
     )

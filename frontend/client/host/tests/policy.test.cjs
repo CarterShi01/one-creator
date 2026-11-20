@@ -79,3 +79,15 @@ test("local explicit state selection isolates packaged lifecycle checks without 
   assert.throws(() => productState([`--oc-state-root=${path.parse(home).root}`], home));
   assert.throws(() => productState([`--oc-state-root=${selected}`, `--oc-state-root=${selected}`], home));
 });
+
+test("a macOS state directory under a system alias is named by its real location, and nothing else is rewritten", () => {
+  const { macSystemPath } = require("../lib/policy.cjs");
+  assert.equal(macSystemPath("/tmp/oc-check", "darwin"), "/private/tmp/oc-check");
+  assert.equal(macSystemPath("/var/folders/ab/T/oc", "darwin"), "/private/var/folders/ab/T/oc");
+  assert.equal(macSystemPath("/tmp", "darwin"), "/private/tmp");
+  for (const untouched of ["/private/tmp/oc", "/Users/me/.oc/product", "/tmpfiles/oc", "/Volumes/Disk/oc", "/variable/oc"]) {
+    assert.equal(macSystemPath(untouched, "darwin"), untouched);
+  }
+  assert.equal(macSystemPath("/tmp/oc-check", "linux"), "/tmp/oc-check");
+  assert.equal(macSystemPath("C:\\tmp\\oc", "win32"), "C:\\tmp\\oc");
+});
