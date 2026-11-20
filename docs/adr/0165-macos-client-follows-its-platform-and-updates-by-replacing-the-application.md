@@ -1,5 +1,5 @@
 ---
-id: "0164"
+id: "0165"
 title: "Mac 客户端按 Mac 的习惯做：关窗口不退出，应用内更新是换掉整个应用、失败就换回"
 status: proposed
 date: 2026-11-20
@@ -15,7 +15,7 @@ supersedes: null
 superseded_by: null
 ---
 
-# 0164. Mac 客户端按平台习惯实现，更新以替换应用并可换回的方式进行
+# 0165. Mac 客户端按平台习惯实现，更新以替换应用并可换回的方式进行
 
 实施记录：[对齐计划](../briefs/mac-client-catchup-plan.md) · [交接清单](../briefs/mac-client-catchup-handoff.md) ·
 [Mac 验收步骤](../runbooks/oc-desktop-mac-acceptance.md)。

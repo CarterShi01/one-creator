@@ -18,7 +18,7 @@
 - **当前事实（补）**:开发机上已为 Apple 芯片交叉构建出受保护的运行时和未签名的应用包，结构逐项核对通过，
   包留在 `/home/kexing/oc-mac-preview/`；它没有在 Mac 上运行过。Intel Mac 的运行时构建不出来：依赖锁里的
   `cryptography==50.0.0` 没有 Intel Mac 的二进制包（交接清单 R13）。
-- **待决定**:是否继续支持 Intel Mac（不支持 / 降低 `cryptography` 版本 / 只对它破例从源码构建）；ADR 0164 是否接受。
+- **待决定**:是否继续支持 Intel Mac（不支持 / 降低 `cryptography` 版本 / 只对它破例从源码构建）；ADR 0165 是否接受。
 - **堵点**:没有 Mac 环境；没有 Apple 开发者签名与公证资质；CI 的 Mac 车道关闭（没有 Actions 额度）。
 - **约束**:官网发布清单在已安装的 Windows 客户端都升到包含本分支的版本之前必须保持 `windows-first`，
   否则旧 Windows 客户端的应用内更新会失效（交接清单 R1）。

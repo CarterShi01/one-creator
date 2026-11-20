@@ -1,5 +1,5 @@
 {
-  "about": "Every place where the local OC's runtime asks which system it is on, and what macOS does there. deployment/tests/test_platform_ledger.py fails when a file's count of platform checks changes or a new file gains one, so that the macOS path is written down when the check is made (ADR 0164, decision 11). The first reading of these paths for macOS found four defects; none of this has run on a Mac. To update: adjust the count and say in 'macos' what macOS does; if nothing yet, add a line to 'deferred'.",
+  "about": "Every place where the local OC's runtime asks which system it is on, and what macOS does there. deployment/tests/test_platform_ledger.py fails when a file's count of platform checks changes or a new file gains one, so that the macOS path is written down when the check is made (ADR 0165, decision 11). The first reading of these paths for macOS found four defects; none of this has run on a Mac. To update: adjust the count and say in 'macos' what macOS does; if nothing yet, add a line to 'deferred'.",
   "pattern": "sys\\.platform|os\\.name|platform\\.system\\(",
   "files": {
     "deployment/native/build_bundle.py": { "checks": 2,

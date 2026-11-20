@@ -67,7 +67,7 @@ Mac 侧自 2026-11-11 起冻结（`6e3d24da`、`b694616f`），此后一百多�
 
 ## 2. 设计决定
 
-这些决定已记入 [ADR 0164](../adr/0164-macos-client-follows-its-platform-and-updates-by-replacing-the-application.md)（`proposed`）。
+这些决定已记入 [ADR 0165](../adr/0165-macos-client-follows-its-platform-and-updates-by-replacing-the-application.md)（`proposed`）。
 
 **D1 关闭窗口不退出。** Mac 上关闭最后一个窗口只是把窗口藏起来：应用留在程序坞，本机 OC 继续运行，
 通知继续送达；点程序坞图标回到原处。不询问，因为什么都没有停。⌘Q、菜单“退出…”、程序坞“退出”

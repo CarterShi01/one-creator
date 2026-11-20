@@ -5,7 +5,7 @@ Branch: `feat/mac-client-catchup`（基于 `origin/master` `ea34cb28`，**只在
 Worktree: `.claude/worktrees/mac-catchup`
 对齐到的 Windows 基线：客户端 `0.4.20`
 计划：[mac-client-catchup-plan.md](mac-client-catchup-plan.md) · 验收步骤：[oc-desktop-mac-acceptance.md](../runbooks/oc-desktop-mac-acceptance.md) ·
-决策记录：[ADR 0164（proposed）](../adr/0164-macos-client-follows-its-platform-and-updates-by-replacing-the-application.md)
+决策记录：[ADR 0165（proposed）](../adr/0165-macos-client-follows-its-platform-and-updates-by-replacing-the-application.md)
 
 ## 0. 一句话
 
@@ -26,7 +26,7 @@ Mac 客户端在代码上追到了 Windows 当前的版本：窗口、菜单、�
 | 打包与发布脚本的 Mac 路径逐项核对（没有需要改的，记录在计划 M5） | `227a2a7a` | M5 |
 | 生命周期测试的公共部分改用现在的桥（原来调用已不存在的 `window.oc.invoke`，**Windows 和 Mac 的 `test:lifecycle` 都会在第一步失败**）；真机测试用到的桥函数由单测保证存在；Mac 布局的浏览器测试；Mac 上运行的 Electron 流程；更新演练脚本 | `53d770c3` `4860501d` `3b1d3c80` `b5cafc1c` | M6 |
 | 本机 OC 的运行时：supervisor 被强杀后服务不再残留；文件夹移动改用 Mac 的系统调用；`/tmp`、`/var` 下的数据目录不再被拒绝；Mac 包去掉无用的 pip 启动脚本；Mac 构建机的并行编译数有上限 | `e11bb063` | M7 |
-| 文档：`host/README.md` 的 macOS 一节和 16 个失效链接；Mac 验收 runbook；ADR 0164；`docs/TODO.md` 条目；界面文案（卸载提示、快捷键示例）用 Mac 的说法 | `f4bdba52` `3b1d3c80` `227a2a7a` `1f86d7f4` `6a270da8` | M8 |
+| 文档：`host/README.md` 的 macOS 一节和 16 个失效链接；Mac 验收 runbook；ADR 0165；`docs/TODO.md` 条目；界面文案（卸载提示、快捷键示例）用 Mac 的说法 | `f4bdba52` `3b1d3c80` `227a2a7a` `1f86d7f4` `6a270da8` | M8 |
 
 新文件（Windows 不加载或不走到）：`host/lib/mac-chrome.cjs`、`mac-lifecycle.cjs`、`mac-updater.cjs`、
 `host/scripts/mac-apply-update.sh`、`mac-update-rehearsal.sh`、`host/ui-tests/macos.spec.cjs`、
@@ -181,7 +181,7 @@ electron-builder 源码核对过一遍（§4 里标了哪些仍无法从文档�
 
 ## 5. 以后要做的发布动作（这次都没做）
 
-1. **合并前**：T-W1、T-W2 在 Windows 上通过；Founder 看过 ADR 0164。
+1. **合并前**：T-W1、T-W2 在 Windows 上通过；Founder 看过 ADR 0165。
 2. **解冻 CI 的 Mac 车道**：恢复 `b694616f` 改掉的四个工作流矩阵（`desktop-release-candidate.yml`、
    `desktop-release-stage.yml`、`public-native-acquisition-validate.yml`、
    `interactive-native-acceptance.yml`）和 `check-public-native-evidence.cjs` 里的车道表，并把
@@ -191,7 +191,7 @@ electron-builder 源码核对过一遍（§4 里标了哪些仍无法从文档�
    Intel 三个安装包。**先满足 R1 的顺序，并先就 R13 作出决定**：Intel 的包现在构建不出来，`all-desktop`
    这个范围就凑不齐；若决定不再支持 Intel，要先把这个范围改成两个包。稳定通道的自动更新元数据（`latest-mac.yml`）官网脚本已经会生成。
 4. **签名资质**：Apple Developer ID 和公证凭据到位后做 runbook §7。
-5. **验收通过后**：把 ADR 0164 改为 `accepted`，在 `docs/TODO.md` 的对应条目里收尾。
+5. **验收通过后**：把 ADR 0165 改为 `accepted`，在 `docs/TODO.md` 的对应条目里收尾。
 
 ## 6. 下一次再追
 
@@ -219,7 +219,7 @@ git diff $BASE..origin/master -- deployment/native desktop storage | grep -nE '^
 
 每一处命中问三件事：Mac 上有没有对应的东西要做；现有的 Mac 分支是否还成立；有没有共用代码被改成了
 只对 Windows 成立。以后给 Windows 加平台专属功能时，顺手在同一个提交里给 Mac 留一个明确的分支
-（哪怕是「不支持，原因是…」），这样差距就不会再攒成一大块（ADR 0164 第 11 条）。
+（哪怕是「不支持，原因是…」），这样差距就不会再攒成一大块（ADR 0165 第 11 条）。
 
 这次明确没追、下次优先考虑的两项：Windows Field Lab 的 Mac 版（观察与远程升级脚本，连同中心 OC 里接收
 回报的部分，需要先有一台 Mac 试点机）；`scripts/local-update` 的 Mac 版（稳定通道自动更新的本机演练）。
