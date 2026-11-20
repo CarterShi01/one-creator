@@ -20,11 +20,9 @@ test("installed native application opens without a backend and uses explicitly i
     expect(await app.evaluate(({ app }) => app.getPath("userData"))).toBe(path.join(stateRoot, "browser-profile"));
     expect(page.url().startsWith("oc-app://workspace/connect")).toBe(true);
     await expect(page.locator("#phase")).toHaveText("尚未开始", { timeout: 15000 });
-    // First run starts with sign-in; the system browser is not opened by this check.
+    // First run starts with the real choice: no sign-in page, no browser window.
     await app.evaluate(({ shell }) => { shell.openExternal = async () => {}; });
-    await expect(page.locator("#create-submit, #choose-join")).toHaveCount(0);
-    await page.locator("#official-sign-in").click();
-    await page.locator("#sign-in-continue").click();
+    await expect(page.locator("#official-sign-in, #sign-in-continue")).toHaveCount(0);
     await expect(page.locator("#create-submit")).toBeVisible();
     await expect(page.locator("#choose-join")).toBeVisible();
     if (process.platform === "win32") {

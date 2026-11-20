@@ -106,6 +106,16 @@
 .oc-connection .oc-connection__ripples[data-chosen] .oc-connection__ripple:not([data-chosen="true"])::before, .oc-connection .oc-connection__ripples[data-chosen] .oc-connection__ripple:not([data-chosen="true"])::after { animation: none; }
 @keyframes oc-connection-ripple { 0% { transform: scale(1); opacity: .5; } 100% { transform: scale(1.55); opacity: 0; } }
 
+/* Step two: what the person is being asked in the browser, and how far it is. */
+.oc-connection .step[data-state="waiting"] { border-color: color-mix(in srgb, var(--oc-color-trace) 45%, var(--oc-color-line)); }
+.oc-connection .step[data-state="waiting"] > h2::after { display: inline-block; width: 8px; height: 8px; margin-left: var(--oc-space-2); border-radius: 50%; background: var(--oc-color-trace); content: ""; vertical-align: middle; animation: oc-connection-wait 1.6s ease-in-out infinite; }
+.oc-connection .step[data-state="done"] { box-shadow: none; }
+.oc-connection .step code { padding: 1px 6px; border: 1px solid var(--oc-color-line); border-radius: var(--oc-radius-medium); color: var(--oc-color-graphite); background: var(--oc-color-canvas); font-size: .8125rem; }
+.oc-connection .oc-connection__target { display: grid; gap: 2px; }
+.oc-connection .oc-connection__target strong { color: var(--oc-color-graphite); font: 700 1.125rem/1.4 var(--oc-font-display); overflow-wrap: anywhere; }
+.oc-connection .oc-connection__target small { color: var(--oc-color-steel); font-size: .75rem; overflow-wrap: anywhere; }
+.oc-connection #join-address form { margin-top: var(--oc-space-3); }
+
 /* Step three: one sentence, the Agents it works with, and a calm wait. */
 .oc-connection__agents { display: grid; gap: var(--oc-space-2); padding-top: var(--oc-space-3); border-top: 1px solid var(--oc-color-line); }
 .oc-connection__agents > span { color: var(--oc-color-steel); font-size: .75rem; }
@@ -127,6 +137,7 @@
   .oc-connection .oc-connection__ripple::before { transform: scale(1.18); opacity: .28; animation: none; }
   .oc-connection .oc-connection__ripple::after { transform: scale(1.38); opacity: .14; animation: none; }
   .oc-connection__waiting i { animation: none; }
+  .oc-connection .step[data-state="waiting"] > h2::after { animation: none; }
   .oc-connection[data-leaving="true"] .oc-connection__main { animation: none; }
 }
 @media (max-width: 640px) { .oc-connection__ripples { gap: var(--oc-space-10); } }

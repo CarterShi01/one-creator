@@ -79,7 +79,12 @@ process.stdin.on("end", async () => {
   if (request.action === "connect-view") {
     state = { ...state, mode: "join", endpoint: request.input.endpoint, phase: "ready", viewerOnly: true };
   }
-  if (request.action === "owner-continue") state.phase = "ready";
+  // The claim is accepted in the browser between two checks: the first check
+  // still reports the pending claim, the next one finishes the Owner.
+  if (request.action === "owner-continue") {
+    const checks = state.history.filter((action) => action === "owner-continue").length;
+    if (checks > 1 || !state.authorization) { state.phase = "ready"; delete state.authorization; }
+  }
   if (request.action === "start") state.phase = "ready";
   if (request.action === "stop") state.phase = "stopped";
   if (request.action === "disconnect-view") state = { mode: null, endpoint: null, phase: "unconfigured", history: state.history };

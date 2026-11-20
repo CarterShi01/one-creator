@@ -20,7 +20,17 @@ const EVENTS = new Set([
   "window-state-error",
   "command-failed",
   "native-notification", "native-shortcut", "native-update", "native-settings",
+  "device-auth", "app-link",
 ]);
+// Where a device sign-in is, and why it ended. Codes are this client's own
+// closed vocabulary; no server text, address, code, state or account is kept.
+const AUTH_STAGES = new Set(["begin", "browser_open", "callback", "code_exchange", "credential_store", "finished"]);
+const AUTH_CODES = new Set([
+  "cancelled", "superseded", "timeout", "access_denied", "identity_not_linked", "sign_in_failed",
+  "account_not_active", "exchange_failed", "connection_changed", "browser_unavailable",
+  "keychain_unavailable", "state_mismatch", "code_missing",
+]);
+const LINK_ACTIONS = new Set(["open", "account", "connection", "connect", "connect-chosen", "rejected"]);
 const ACTIONS = new Set([
   "重新读取", "重新连接", "连接设置", "继续登录", "退出登录", "确认", "取消", "保存",
   "关闭", "返回", "前往", "展开侧栏", "收起侧栏", "项目目录", "诊断", "导出诊断日志",
@@ -68,6 +78,12 @@ function safeContent(type, value) {
   const out = { event: value.event };
   if (RUNTIME_ACTIONS.has(value.command)) out.command = value.command;
   if (["ipc", "compatibility"].includes(value.stage)) out.stage = value.stage;
+  if (value.event === "device-auth") {
+    if (AUTH_STAGES.has(value.stage)) out.stage = value.stage;
+    if (["ok", "failed"].includes(value.result)) out.result = value.result;
+    if (AUTH_CODES.has(value.code)) out.code = value.code;
+  }
+  if (value.event === "app-link" && LINK_ACTIONS.has(value.action)) out.action = value.action;
   for (const key of ["requestId"]) if (ID.test(value[key])) out[key] = value[key];
   for (const key of ["status", "durationMs", "ordinal", "sequence"]) {
     if (Number.isSafeInteger(value[key]) && value[key] >= 0) out[key] = value[key];

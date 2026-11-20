@@ -199,6 +199,90 @@ test("device login can be cancelled and times out", async () => {
   await assert.rejects(again, /取消/);
 });
 
+test("a refusal or failed browser sign-in ends the wait at once with a reason, and never stores a credential", async () => {
+  for (const [returned, code] of [["access_denied", "access_denied"], ["identity_not_linked", "identity_not_linked"],
+    ["sign_in_failed", "sign_in_failed"], ["anything-else", "sign_in_failed"]]) {
+    const saved = new Map();
+    const store = { get: (o) => saved.get(o) ?? null, set: (o, v) => saved.set(o, v), delete: (o) => saved.delete(o) };
+    const stages = [];
+    const auth = createDeviceAuth({
+      store, log: (entry) => stages.push([entry.stage, entry.result, entry.code]),
+      fetch: async () => { throw new Error("no exchange may happen without a code"); },
+      openBrowser: async (url) => {
+        const started = new URL(url);
+        const callback = started.searchParams.get("redirect_uri");
+        // A forged state cannot end someone's sign-in.
+        await get(`${callback}?error=access_denied&state=forged`, 400);
+        await get(`${callback}?error=${returned}&state=${started.searchParams.get("state")}`, 200);
+      },
+    });
+    await assert.rejects(auth.begin("https://oc.example"), (error) => error.code === code);
+    assert.equal(saved.size, 0);
+    assert.deepEqual(auth.state("https://oc.example"), { phase: "signed_out", origin: "https://oc.example", failure: code });
+    assert.deepEqual(stages.filter(([stage]) => stage === "callback"), [["callback", "failed", "state_mismatch"], ["callback", "failed", code]]);
+    assert.deepEqual(stages.at(-1), ["finished", "failed", code]);
+  }
+});
+
+test("a sign-in counts only once its credential is sealed; a failed store revokes what was issued", async () => {
+  const revokes = [];
+  const stages = [];
+  const auth = createDeviceAuth({
+    store: { get: () => null, set: () => { throw new Error("keychain_unavailable"); }, delete: () => false },
+    log: (entry) => stages.push(`${entry.stage}:${entry.result}`),
+    fetch: async (url, init) => {
+      if (url.endsWith("/v1/auth/client/exchange")) return Response.json({ ok: true, token: "oc_app_session_unsealed", label: "l", account_id: "a" });
+      revokes.push(init.headers.authorization);
+      return Response.json({ ok: true });
+    },
+    openBrowser: async (url) => {
+      const started = new URL(url);
+      await get(`${started.searchParams.get("redirect_uri")}?code=one-time&state=${started.searchParams.get("state")}`, 400);
+    },
+  });
+  await assert.rejects(auth.begin("https://oc.example"), (error) => error.code === "keychain_unavailable");
+  assert.deepEqual(revokes, ["Bearer oc_app_session_unsealed"]);
+  assert.equal(auth.state("https://oc.example").phase, "signed_out");
+  assert.deepEqual(stages.filter((stage) => !stage.startsWith("browser_open")),
+    ["begin:ok", "callback:ok", "code_exchange:ok", "credential_store:failed", "finished:failed"]);
+});
+
+test("reopening shows the same pending approval and never starts a second flow", async () => {
+  const opened = [];
+  const store = { get: () => null, set: () => {}, delete: () => false };
+  const auth = createDeviceAuth({ store, fetch: async () => { throw new Error("unused"); }, openBrowser: async (url) => { opened.push(url); } });
+  assert.deepEqual(await auth.reopen("https://oc.example"), { phase: "signed_out", origin: "https://oc.example" });
+  const pending = auth.begin("https://oc.example");
+  await new Promise((resolve) => setTimeout(resolve, 30));
+  assert.equal((await auth.reopen("https://oc.example")).phase, "waiting");
+  assert.equal((await auth.reopen("https://other.example")).phase, "signed_out");
+  assert.equal(opened.length, 2);
+  assert.equal(opened[0], opened[1]);
+  for (const secret of ["code_verifier", "token"]) assert.equal(opened[0].includes(secret), false);
+  auth.cancel("https://oc.example");
+  await assert.rejects(pending, (error) => error.code === "cancelled");
+  // A new attempt clears the previous reason.
+  const next = auth.begin("https://oc.example");
+  assert.deepEqual(auth.state("https://oc.example"), { phase: "waiting", origin: "https://oc.example" });
+  auth.cancel("https://oc.example");
+  await assert.rejects(next);
+});
+
+test("device sign-in stages are logged in a closed vocabulary that cannot carry a secret", () => {
+  const { safeContent } = require("../lib/diagnostics.cjs");
+  assert.deepEqual(safeContent("host", {
+    event: "device-auth", stage: "code_exchange", result: "failed", code: "exchange_failed",
+    token: "oc_app_session_secret", state: "state-value", account: "alice@example.com", url: "https://oc.example/?code=1",
+  }), { event: "device-auth", stage: "code_exchange", result: "failed", code: "exchange_failed" });
+  // Free text from a server or a person is dropped, not recorded.
+  assert.deepEqual(safeContent("host", { event: "device-auth", stage: "<script>", result: "maybe", code: "the provider said no" }),
+    { event: "device-auth" });
+  assert.deepEqual(safeContent("host", { event: "app-link", action: "connect-chosen", origin: "https://oc.example" }),
+    { event: "app-link", action: "connect-chosen" });
+  // The stage vocabulary belongs to this event only.
+  assert.deepEqual(safeContent("host", { event: "auth", stage: "code_exchange", phase: "waiting" }), { event: "auth", phase: "waiting" });
+});
+
 function get(url, expected) {
   return new Promise((resolve, reject) => {
     http.get(url, (response) => {

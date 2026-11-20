@@ -100,7 +100,8 @@ async function firstWindow(executable, work, { prepare = false } = {}) {
       const detail = await page.locator("#feedback").textContent();
       throw new Error(`Packaged ${identity.version} first-window failure: ${detail || error.message}`);
     }
-    // Builds with the three-step first run start with sign-in; older fixtures do not.
+    // Releases up to 0.4.18 began with a sign-in page; an upgrade fixture built
+    // from one still shows it. Current builds start with the two choices.
     if (await page.locator("#official-sign-in").count()) {
       await app.evaluate(({ shell }) => { shell.openExternal = async () => {}; });
       await page.locator("#official-sign-in").click();

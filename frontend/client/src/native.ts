@@ -32,6 +32,8 @@ export interface AuthState {
   readonly account?: string | null;
   readonly label?: string | null;
   readonly error?: string;
+  /** Why the last sign-in ended without a credential; cleared by the next attempt. */
+  readonly failure?: string;
 }
 
 export interface ServerCompatibility {
@@ -46,7 +48,11 @@ export interface ConnectionState {
   readonly endpoint?: string | null;
   readonly phase?: string;
   readonly viewerOnly?: boolean;
-  readonly authorization?: { readonly verificationUrl?: string | null } | null;
+  readonly authorization?: {
+    readonly verificationUrl?: string | null;
+    /** Start of this OC's public key fingerprint; the claim page shows the same. */
+    readonly securityCode?: string | null;
+  } | null;
   readonly local?: { readonly installed?: boolean } | null;
   readonly [key: string]: unknown;
 }
@@ -102,6 +108,8 @@ export interface NativeHost {
   readonly auth: {
     status(operationId?: string | null, connectionEpoch?: number | null): Promise<AuthState>;
     signIn(operationId?: string | null, connectionEpoch?: number | null): Promise<AuthState>;
+    /** Shows the pending approval again; never starts a second flow. */
+    reopen?(operationId?: string | null, connectionEpoch?: number | null): Promise<AuthState>;
     cancel(operationId?: string | null, connectionEpoch?: number | null): Promise<AuthState>;
     signOut(operationId?: string | null, connectionEpoch?: number | null): Promise<AuthState>;
     onChange(listener: (state: AuthState) => void): () => void;
@@ -119,6 +127,12 @@ export interface NativeHost {
     onChange(listener: (state: UpdateState) => void): () => void;
   };
   openAccount(operationId?: string | null, connectionEpoch?: number | null): Promise<void>;
+  /** Opens the account page to choose which of the person's OC this computer connects to. */
+  chooseAccountOc?(operationId?: string | null, connectionEpoch?: number | null): Promise<void>;
+  /** The OC the person just chose there, once; null when nothing was chosen from here. */
+  takeChosenOc?(operationId?: string | null, connectionEpoch?: number | null): Promise<{ readonly origin: string | null }>;
+  /** Opens the pending claim page of the OC on this computer; the address comes from that OC. */
+  openOwnerClaim?(operationId?: string | null, connectionEpoch?: number | null): Promise<{ opened: boolean }>;
   openExternal(url: string, operationId?: string | null, connectionEpoch?: number | null): Promise<{ opened: boolean }>;
   /** Show a local folder in the system file manager (local server only; older hosts lack it). */
   openPath?(path: string, operationId?: string | null, connectionEpoch?: number | null): Promise<{ opened: boolean }>;
@@ -155,6 +169,7 @@ function bindHost(host: NativeHost, operation: () => string | null, peer = reque
       ...host.auth,
       status: (id = operation(), epoch = peer()) => track(host.auth.status(id, epoch)),
       signIn: (id = operation(), epoch = peer()) => track(host.auth.signIn(id, epoch), true),
+      ...(host.auth.reopen ? { reopen: (id = operation(), epoch = peer()) => track(host.auth.reopen!(id, epoch)) } : {}),
       cancel: (id = operation(), epoch = peer()) => track(host.auth.cancel(id, epoch), true),
       signOut: (id = operation(), epoch = peer()) => track(host.auth.signOut(id, epoch), true),
     },
@@ -172,6 +187,9 @@ function bindHost(host: NativeHost, operation: () => string | null, peer = reque
       install: (id = operation(), epoch = peer()) => host.updates!.install(id, epoch),
     } } : {}),
     openAccount: (id = operation(), epoch = peer()) => host.openAccount(id, epoch),
+    ...(host.chooseAccountOc ? { chooseAccountOc: (id = operation(), epoch = peer()) => host.chooseAccountOc!(id, epoch) } : {}),
+    ...(host.takeChosenOc ? { takeChosenOc: (id = operation(), epoch = peer()) => host.takeChosenOc!(id, epoch) } : {}),
+    ...(host.openOwnerClaim ? { openOwnerClaim: (id = operation(), epoch = peer()) => host.openOwnerClaim!(id, epoch) } : {}),
     openExternal: (url, id = operation(), epoch = peer()) => host.openExternal(url, id, epoch),
     ...(host.openPath ? { openPath: (path: string, id = operation(), epoch = peer()) => host.openPath!(path, id, epoch) } : {}),
     openMenu: (id = operation(), epoch = peer()) => host.openMenu(id, epoch),

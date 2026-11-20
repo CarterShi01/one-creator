@@ -29,17 +29,24 @@ async function launch(state, extra = {}) {
   return { app, page };
 }
 
-/** Step one of first run: the official account opens in the system browser, then the person continues. */
-async function passSignIn(app, page) {
-  await expect(page.locator("#create-submit, #choose-join")).toHaveCount(0);
-  await expect(page.locator("#sign-in-continue")).toHaveCount(0);
-  await page.locator("#official-sign-in").click();
-  await expect(page.locator("#official-sign-in-note")).toContainText("已在浏览器中打开登录页");
-  const opened = await app.evaluate(() => globalThis.openedExternal);
-  expect(opened).toHaveLength(1);
-  expect(new URL(opened[0]).pathname).toBe("/account");
-  await page.locator("#sign-in-continue").click();
+/**
+ * First run begins with the real choice. No page asks the person to "sign in
+ * first", nothing is opened in the browser before they act, and no stored flag
+ * from an older release can skip anything.
+ */
+async function firstScreen(app, page) {
   await expect(page.locator("#create-submit")).toBeVisible();
+  await expect(page.locator("#choose-join")).toBeVisible();
+  await expect(page.locator("#official-sign-in, #sign-in-continue")).toHaveCount(0);
+  expect(await app.evaluate(() => globalThis.openedExternal)).toEqual([]);
+}
+
+/** 连接我的 OC › 输入一个 OC 地址. */
+async function joinByAddress(page, origin) {
+  await page.locator("#choose-join").click();
+  await page.locator("#join-address > summary").click();
+  await page.locator("#endpoint").fill(origin);
+  await page.getByRole("button", { name: "连接", exact: true }).click();
 }
 
 async function openManagement(page) {
@@ -128,10 +135,7 @@ test("a joined client signs this device in through the server and enters the bun
     const loaded = await launch(info.outputPath("viewer"));
     app = loaded.app;
     const page = loaded.page;
-    // The official account page is an ordinary browser visit. Verify that
-    // first, before replacing the browser with the fake OC's device-login
-    // redirect follower below.
-    await passSignIn(app, page);
+    await firstScreen(app, page);
     // The system browser is replaced by a plain HTTP client. Follow the one
     // expected redirect explicitly: Electron's browser-process fetch does not
     // consistently follow a redirect from the fixture OC to the loopback
@@ -147,13 +151,11 @@ test("a joined client signs this device in through the server and enters the bun
         if (!finished.ok) throw new Error(`unexpected auth callback status: ${finished.status}`);
       };
     });
-    // Step two shows exactly two choices and nothing to fill in.
+    // The first screen shows exactly two choices and nothing to fill in.
     await expect(page.locator(".oc-connection__ripple")).toHaveCount(2);
     await expect(page.locator("#endpoint, #agent-prompt, #enter-workspace")).toHaveCount(0);
-    await page.locator("#choose-join").click();
-    await page.locator("#endpoint").fill(origin);
-    await page.getByRole("button", { name: "连接", exact: true }).click();
-    // Having chosen, the person is not asked to click again: this device's sign-in opens by itself.
+    await joinByAddress(page, origin);
+    // Having chosen, the person is not asked to click again: this device's authorization opens by itself.
     await expect(page.locator("#phase")).toHaveText("运行中");
     await expect(page.locator("#role-label")).toHaveText("已连接其他电脑上的 OC");
     await expect(page.locator("#skip-agent")).toBeVisible();
@@ -214,11 +216,11 @@ test("a joined client signs this device in through the server and enters the bun
 test("one click starts OC on this computer; a failed start is explained and changes nothing", async ({}, info) => {
   const { app, page } = await launch(info.outputPath("create-failure"));
   try {
-    await passSignIn(app, page);
+    await firstScreen(app, page);
     // There is no form, release, model or key to fill in.
     await expect(page.locator("#choose-create, #create-consent, #indexing-config, #index-key")).toHaveCount(0);
     await expect(page.locator("#create-submit")).toContainText("本地启动");
-    await expect(page.locator("#choose-join")).toContainText("远程连接");
+    await expect(page.locator("#choose-join")).toContainText("连接我的 OC");
     await page.locator("#create-submit").click();
     await expect(page.locator("#feedback")).toContainText("未建立本地主脑");
     await expect(page.locator("#feedback")).toHaveAttribute("data-error", "true");
@@ -229,13 +231,26 @@ test("one click starts OC on this computer; a failed start is explained and chan
 test("only a local OC continues first-owner setup; there is no Agent connection control", async ({}, info) => {
   const { app, page } = await launch(info.outputPath("owner"), { OC_DESKTOP_FIXTURE_OWNER_REQUIRED: "1" });
   try {
-    await passSignIn(app, page);
+    await firstScreen(app, page);
     await page.locator("#create-submit").click();
-    // The confirmation that this OC is theirs follows the choice without another click.
+    // The claim page opens by itself, from the address this OC reported, with
+    // no "open this page?" question and no button to declare it done.
+    await expect.poll(() => app.evaluate(() => globalThis.openedExternal)).toContain("https://home.example/console#claim=2222-3333");
+    await expect(page.locator(".oc-connection__main")).not.toContainText("我已确认");
+    // Once the OC reports the claim accepted, the screen continues without a click.
     await expect(page.locator("#phase")).toHaveText("运行中");
     await expect(page.locator("#role-label")).toHaveText("在这台电脑上运行");
     await expect(page.locator("#authorization-step")).toHaveCount(0);
     await expect(page.locator("#connect-agent")).toHaveCount(0);
+    // ...and this computer's authorization starts at that OC, again by itself.
+    await expect.poll(async () => (await app.evaluate(() => globalThis.openedExternal))
+      .some((url) => url.startsWith("http://127.0.0.1:8787/v1/auth/client/start?"))).toBe(true);
+    // Nothing has been exchanged, so nothing is signed in.
+    await expect.poll(async () => (await page.evaluate(() => window.oc.auth.status())).phase).toBe("waiting");
+    // The page cannot make the host open any other address as a claim page.
+    expect(await page.evaluate(async () => {
+      try { await window.oc.openOwnerClaim(); return "opened"; } catch { return "refused"; }
+    })).toBe("refused");
     const history = JSON.parse(require("node:fs").readFileSync(
       path.join(await app.evaluate(({ app: electronApp }) => electronApp.getPath("userData")), "connection", "fixture.json"), "utf8")).history;
     expect(history).toContain("owner-continue");
@@ -265,7 +280,7 @@ test("a retained local OC resumes automatically after an installer replacement s
 test("a failed computer check is explained in plain words before anything is created", async ({}, info) => {
   const { app, page } = await launch(info.outputPath("doctor"), { OC_DESKTOP_FIXTURE_DOCTOR_FAIL: "1" });
   try {
-    await passSignIn(app, page);
+    await firstScreen(app, page);
     await page.locator("#create-submit").click();
     await expect(page.locator("#feedback")).toContainText("磁盘剩余空间不足");
     await expect(page.locator("#phase")).toHaveText("尚未开始");
@@ -285,34 +300,104 @@ test("an unknown backend is visible and does not create another primary", async 
   } finally { await app.close(); }
 });
 
-test("connect links only pre-fill the connection form", async ({}, info) => {
+test("a connect link nobody asked for only shows its target; the person decides", async ({}, info) => {
   const { app, page } = await launch(info.outputPath("connect-link"));
   try {
     await app.evaluate(({ app: electronApp }) => electronApp.emit("open-url", { preventDefault() {} },
       "contextoctopus://connect?origin=https%3A%2F%2Foc.example.com"));
-    // The current onboarding keeps the endpoint behind the explicit
-    // local-or-remote choice. A public link may pre-fill that later form, but
-    // it must not make the choice or connect on the person's behalf.
-    await expect(page.locator("#choose-join")).toBeVisible();
-    await expect.poll(() => page.evaluate(async () => {
-      try { return (await window.oc.server.invoke("status")).mode; }
-      catch { return "busy"; }
-    })).toBe(null);
-    await page.locator("#choose-join").click();
-    await expect(page.locator("#endpoint")).toHaveValue("https://oc.example.com");
+    // A public link may name an address. It must not make the choice or
+    // connect on the person's behalf.
+    await expect(page.locator("#join-target")).toHaveText("oc.example.com");
+    await expect(page.locator("#join-confirm-submit")).toBeVisible();
     // The deep link may arrive while the initial status read is still in
     // flight. Wait for that read instead of racing the host's operation lock.
     await expect.poll(() => page.evaluate(async () => {
       try { return (await window.oc.server.invoke("status")).mode; }
       catch { return "busy"; }
     })).toBe(null);
+    // The page cannot claim that an OC was chosen from the account page.
+    expect(await page.evaluate(() => window.oc.takeChosenOc())).toMatchObject({ origin: null });
   } finally { await app.close(); }
+});
+
+test("connect my OC: the OC picked on the account page comes back and connects without a second question", async ({}, info) => {
+  const { server, origin } = await fakeServer();
+  let app;
+  try {
+    const loaded = await launch(info.outputPath("connect-my-oc"));
+    app = loaded.app;
+    const page = loaded.page;
+    await firstScreen(app, page);
+    await page.locator("#choose-join").click();
+    await page.locator("#choose-from-account").click();
+    await expect(page.locator("#account-note")).toContainText("会自动回到这里");
+    // The account page is opened to choose, and that alone connects nothing.
+    const opened = await app.evaluate(() => globalThis.openedExternal);
+    expect(opened).toHaveLength(1);
+    expect(`${new URL(opened[0]).pathname}${new URL(opened[0]).search}`).toBe("/account?intent=connect");
+    expect(await page.evaluate(() => window.oc.server.invoke("status"))).toMatchObject({ mode: null });
+    expect(await page.evaluate(() => window.oc.auth.status())).toMatchObject({ phase: "signed_out" });
+
+    await app.evaluate(({ shell }) => {
+      shell.openExternal = async (url) => {
+        const started = await fetch(url, { redirect: "manual" });
+        const finished = await fetch(started.headers.get("location"), { redirect: "manual" });
+        if (!finished.ok) throw new Error(`unexpected auth callback status: ${finished.status}`);
+      };
+    });
+    // The person picks an OC there; the browser hands its address to the app.
+    await app.evaluate(({ app: electronApp }, link) => electronApp.emit("second-instance", {}, [link]),
+      `contextoctopus://connect?origin=${encodeURIComponent(origin)}`);
+    await expect(page.locator("#role-label")).toHaveText("已连接其他电脑上的 OC");
+    await expect(page.locator("#skip-agent")).toBeVisible();
+    // Signed in only because that OC exchanged a one-time code for this device.
+    expect(server.exchange.code).toBe("fixture-code");
+    expect(await page.evaluate(() => window.oc.auth.status())).toMatchObject({ phase: "signed_in", origin });
+    // The choice was single-use: a later link is shown, never followed.
+    expect(await page.evaluate(() => window.oc.takeChosenOc())).toMatchObject({ origin: null });
+  } finally {
+    if (app) await app.close();
+    await new Promise((resolve) => server.close(resolve));
+  }
+});
+
+test("a refused approval ends the wait at once; this computer is not signed in", async ({}, info) => {
+  const { server, origin } = await fakeServer();
+  let app;
+  try {
+    const loaded = await launch(info.outputPath("refused"));
+    app = loaded.app;
+    const page = loaded.page;
+    await firstScreen(app, page);
+    // The OC answers the browser with a refusal instead of a code.
+    await app.evaluate(({ shell }) => {
+      shell.openExternal = async (url) => {
+        const start = new URL(url);
+        const target = new URL(start.searchParams.get("redirect_uri"));
+        target.searchParams.set("error", "access_denied");
+        target.searchParams.set("state", start.searchParams.get("state"));
+        await fetch(target, { redirect: "manual" });
+      };
+    });
+    await joinByAddress(page, origin);
+    await expect(page.locator("#device-error")).toContainText("不允许");
+    await expect(page.locator("#sign-in")).toHaveText("再试一次");
+    await expect(page.locator("#skip-agent")).toHaveCount(0);
+    expect(server.exchange).toBeUndefined();
+    expect(await page.evaluate(() => window.oc.auth.status())).toMatchObject({ phase: "signed_out", failure: "access_denied" });
+  } finally {
+    if (app) await app.close();
+    await new Promise((resolve) => server.close(resolve));
+  }
 });
 
 test("real Python viewer does not require WSL, Docker or Agent authorization", async ({}, info) => {
   const server = http.createServer((request, response) => {
     response.setHeader("content-type", "application/json");
-    response.end(JSON.stringify({ ok: true, service: "oc-app" }));
+    // An address is kept only when it answers as an OC this application can work with.
+    response.end(JSON.stringify(request.url === "/v1/server-info"
+      ? { schema: "oc.server-info/1", api_contract: 1, product_version: "fixture" }
+      : { ok: true, service: "oc-app" }));
   });
   await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
   const env = { ...process.env, OC_DESKTOP_TEST: "1", OC_DESKTOP_TEST_STATE: info.outputPath("python-viewer") };
@@ -328,10 +413,8 @@ test("real Python viewer does not require WSL, Docker or Agent authorization", a
     // A cold protected Python runtime may need longer than the fixture-backed
     // tests to finish its initial status read on a small Windows VM.
     await expect(page.locator("#phase")).toHaveText("尚未开始", { timeout: 30_000 });
-    await passSignIn(app, page);
-    await page.locator("#choose-join").click();
-    await page.locator("#endpoint").fill(`http://127.0.0.1:${server.address().port}`);
-    await page.getByRole("button", { name: "连接", exact: true }).click();
+    await firstScreen(app, page);
+    await joinByAddress(page, `http://127.0.0.1:${server.address().port}`);
     await expect(page.locator("#phase")).toHaveText("运行中");
     expect(await page.evaluate(() => window.oc.server.invoke("status"))).toMatchObject({ viewerOnly: true, agents: [] });
   } finally { await app.close(); await new Promise((resolve) => server.close(resolve)); }

@@ -35,9 +35,10 @@ test("native diagnostics join a click, HTTP request, server request id and expor
       dialog.showSaveDialog = async () => ({ canceled: false, filePath: file });
     }, output);
     const page = await app.firstWindow();
-    await expect(page.locator("#official-sign-in")).toBeVisible();
-    await page.locator("#official-sign-in").click();
-    await expect(page.locator("#official-sign-in-note")).toContainText("已在浏览器中打开登录页");
+    await expect(page.locator("#choose-join")).toBeVisible();
+    await page.locator("#choose-join").click();
+    await page.locator("#choose-from-account").click();
+    await expect(page.locator("#account-note")).toContainText("已在浏览器中打开你的账户");
     const operationId = await page.evaluate(async () => {
       const snapshot = await window.oc.diagnostics.read();
       return snapshot.records.findLast((record) => record.type === "action").operationId;

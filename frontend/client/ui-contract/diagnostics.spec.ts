@@ -37,7 +37,7 @@ test("diagnostics work on the connection screen, filter read-only records, disab
     });
   });
   await page.goto("/connect");
-  await expect(page.getByRole("heading", { name: "先登录你的 OC 账户" })).toBeVisible();
+  await expect(page.locator("#create-submit")).toBeVisible();
   await page.evaluate(() => {
     const button = document.createElement("button");
     button.textContent = "private-user-input";
@@ -68,5 +68,5 @@ test("diagnostics work on the connection screen, filter read-only records, disab
   expect(result).toEqual({ enabled: false, exported: 1, cleared: 1 });
   await page.keyboard.press("Escape");
   await expect(dialog).toBeHidden();
-  await expect(page.getByRole("heading", { name: "先登录你的 OC 账户" })).toBeVisible();
+  await expect(page.locator("#create-submit")).toBeVisible();
 });

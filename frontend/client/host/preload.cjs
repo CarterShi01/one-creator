@@ -68,6 +68,7 @@ contextBridge.exposeInMainWorld("oc", Object.freeze({
   auth: Object.freeze({
     status: (operationId = null, epoch = connectionEpoch) => invokeNative("oc:auth", "status", operationId, epoch),
     signIn: (operationId = null, epoch = connectionEpoch) => invokeNative("oc:auth", "signin", operationId, epoch),
+    reopen: (operationId = null, epoch = connectionEpoch) => invokeNative("oc:auth", "reopen", operationId, epoch),
     cancel: (operationId = null, epoch = connectionEpoch) => invokeNative("oc:auth", "cancel", operationId, epoch),
     signOut: (operationId = null, epoch = connectionEpoch) => invokeNative("oc:auth", "signout", operationId, epoch),
     onChange: (callback) => listen("oc:auth-state", callback),
@@ -85,6 +86,10 @@ contextBridge.exposeInMainWorld("oc", Object.freeze({
     onChange: (callback) => listen("oc:update-state", callback),
   }),
   openAccount: (operationId = null, epoch = connectionEpoch) => invokeNative("oc:account", undefined, operationId, epoch),
+  /** Opens the account page to choose which of the person's OC this computer connects to. */
+  chooseAccountOc: (operationId = null, epoch = connectionEpoch) => invokeNative("oc:account", "connect", operationId, epoch),
+  takeChosenOc: (operationId = null, epoch = connectionEpoch) => invokeNative("oc:chosen-oc", undefined, operationId, epoch),
+  openOwnerClaim: (operationId = null, epoch = connectionEpoch) => invokeNative("oc:owner-claim", undefined, operationId, epoch),
   openExternal: (url, operationId = null, epoch = connectionEpoch) => invokeNative("oc:external", url, operationId, epoch),
   openPath: (target, operationId = null, epoch = connectionEpoch) => invokeNative("oc:open-path", target, operationId, epoch),
   openMenu: (operationId = null, epoch = connectionEpoch) => invokeNative("oc:menu", undefined, operationId, epoch),

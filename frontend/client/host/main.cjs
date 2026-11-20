@@ -63,6 +63,12 @@ let tray;
 let busy = false;
 let quitting = false;
 let pendingAppLink = process.argv.find((argument) => argument.startsWith("contextoctopus:"));
+// Set only by this person pressing 连接我的 OC here: for a short while, the OC
+// they then pick on their account page is connected without asking again.
+const CONNECT_CHOICE_MS = 10 * 60 * 1000;
+let connectChoiceUntil = 0;
+/** The OC just chosen that way, handed to the interface once and then forgotten. */
+let chosenOc = null;
 let lastState = { mode: null, endpoint: null, phase: "unconfigured" };
 let currentOrigin = null;
 let statusTimer;
@@ -291,6 +297,7 @@ const deviceAuth = createDeviceAuth({
   label: deviceLabel(undefined, undefined, installId()),
   fetch: dataFetch,
   openBrowser: (url) => shell.openExternal(url),
+  log: (entry) => log("host", entry),
   onChange: (state) => {
     log("host", { event: "auth", phase: state.phase });
     if (state.origin && state.origin !== currentOrigin) return;
@@ -358,10 +365,13 @@ async function officialOrigin() {
   return endpoint(require("./package.json").ocOfficialHome);
 }
 
-async function openAccount() {
+async function openAccount(intent = null) {
   const origin = await officialOrigin();
   if (!testMode && new URL(origin).protocol !== "https:") throw new Error("官方账户入口必须使用 HTTPS。");
-  await shell.openExternal(`${origin}/account`);
+  // The account page is only a place to choose. What it sends back is an
+  // address, never a sign-in: this device is authorized by that OC afterwards.
+  await shell.openExternal(intent === "connect" ? `${origin}/account?intent=connect` : `${origin}/account`);
+  if (intent === "connect") connectChoiceUntil = Date.now() + CONNECT_CHOICE_MS;
   return { opened: true };
 }
 
@@ -394,7 +404,37 @@ async function handleAppLink(raw) {
   resumeWindow();
   if (link.action === "account") return openAccount();
   if (link.action === "connection") { navigate("/connect"); return { opened: true }; }
-  if (link.action === "connect") { navigate(`/connect?endpoint=${encodeURIComponent(link.origin)}`); return { opened: true }; }
+  if (link.action === "connect") {
+    // The link names an address and nothing else. It is followed without a
+    // second question only when this person asked for it here moments ago and
+    // nothing is connected yet; otherwise the target is shown for them to submit.
+    const chosen = Date.now() < connectChoiceUntil && !lastState.mode;
+    connectChoiceUntil = 0;
+    // Kept here, not in the address the page is given: a restored window or a
+    // crafted link can never claim to have been chosen.
+    chosenOc = chosen ? { origin: link.origin, until: Date.now() + 60_000 } : null;
+    log("host", { event: "app-link", action: chosen ? "connect-chosen" : "connect" });
+    navigate(`/connect?endpoint=${encodeURIComponent(link.origin)}`);
+    return { opened: true };
+  }
+  return { opened: true };
+}
+
+/**
+ * Open the claim page of the OC on this computer. The address is the one that
+ * OC's own runtime reported, checked again for its exact shape; the interface
+ * supplies nothing, so this needs no "open this page?" question.
+ */
+async function openOwnerClaim() {
+  const raw = lastState.mode === "create" && lastState.phase === "authorization-required"
+    ? lastState.authorization?.verificationUrl : null;
+  if (typeof raw !== "string") throw new Error("这个 OC 当前没有等待认领的页面。");
+  const url = new URL(externalUrl(raw));
+  if ((!testMode && url.protocol !== "https:") || !["/account", "/console"].includes(url.pathname) || url.search
+      || !/^#claim=[2-9A-HJ-NP-Z]{4}-[2-9A-HJ-NP-Z]{4}$/.test(url.hash)) {
+    throw new Error("认领页面的地址不符合预期，没有打开。");
+  }
+  await shell.openExternal(url.href);
   return { opened: true };
 }
 
@@ -880,15 +920,28 @@ else {
     });
     handle("oc:auth", async (event, action) => {
       authorize(event);
-      if (!["status", "signin", "cancel", "signout"].includes(action)) throw new Error("不支持的登录操作。");
+      if (!["status", "signin", "reopen", "cancel", "signout"].includes(action)) throw new Error("不支持的登录操作。");
       if (action === "cancel") return deviceAuth.cancel(currentOrigin);
       if (!currentOrigin) return { phase: "signed_out", origin: null };
       if (action === "status") return deviceAuth.state(currentOrigin);
+      if (action === "reopen") return deviceAuth.reopen(currentOrigin);
       if (action === "signout") { await deviceAuth.signOut(currentOrigin); return deviceAuth.state(currentOrigin); }
+      // Only a completed exchange whose credential was sealed returns signed_in.
       try { return await deviceAuth.begin(currentOrigin); }
       catch (error) { return { ...deviceAuth.state(currentOrigin), error: error.message }; }
     });
-    handle("oc:account", async (event) => { authorize(event); return openAccount(); });
+    handle("oc:account", async (event, value) => {
+      authorize(event);
+      if (value !== undefined && value !== null && value !== "connect") throw new Error("不支持的账户入口。");
+      return openAccount(value ?? null);
+    });
+    handle("oc:owner-claim", async (event) => { authorize(event); return openOwnerClaim(); });
+    handle("oc:chosen-oc", async (event) => {
+      authorize(event);
+      const chosen = chosenOc;
+      chosenOc = null;
+      return { origin: chosen && Date.now() < chosen.until && !lastState.mode ? chosen.origin : null };
+    });
     handle("oc:resource-stream", async () => resourceStream.state);
     handle("oc:commands", async (event, value) => {
       const window = authorize(event);

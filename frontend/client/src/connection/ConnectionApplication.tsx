@@ -4,6 +4,7 @@ import { currentOperationId } from "@/platform/diagnostics";
 import { BrandMark, Dialog } from "@/ui/primitives";
 import { navigateClient } from "../router";
 import { useConnectionState } from "@/query/connection-state";
+import { onboardingPhases, redactedState } from "./phases";
 import "./connection.css";
 
 /**
@@ -11,12 +12,14 @@ import "./connection.css";
  *
  * A person who opens OC for the first time is guided through three steps:
  *
- * 1. 登录 — the official account is opened in the system browser, so every later
- *    confirmation reuses that browser session.
- * 2. 启动或连接 — exactly two choices: run OC on this computer, or connect to an
- *    OC that already runs elsewhere. The confirmations that follow (this OC is
- *    yours; this computer may sign in) are opened one after the other without
- *    further clicks.
+ * 1. 启动或连接 — exactly two choices: run OC on this computer, or connect to an
+ *    OC they already have. Nothing asks them to "sign in first": there is no
+ *    account state in this application to sign in to.
+ * 2. 在浏览器确认 — the real actions that need the person: claiming a new OC as
+ *    theirs, then allowing this computer to connect. The browser opens by
+ *    itself for each, one after the other, and this screen continues by itself
+ *    when the server says it is done. Nothing here can be marked as done by a
+ *    click, a stored flag or an opened window.
  * 3. 连接第一个 Agent — one sentence to hand to any Agent. As soon as an Agent
  *    is connected the client opens the Workspace on Agent › 连接.
  *
@@ -26,15 +29,26 @@ import "./connection.css";
 
 const PHASE_NAMES: Record<string, string> = {
   unconfigured: "尚未开始", ready: "运行中", offline: "正在启动", stopped: "已停止",
-  "authorization-required": "待确认身份", error: "需要处理",
+  "authorization-required": "等待你确认", error: "需要处理",
 };
 
-const AUTH_ERRORS: Record<string, string> = {
-  keychain_unavailable: "系统钥匙串不可用，无法安全保存登录状态。",
+/** Why a device sign-in ended without connecting, in the person's words. */
+const AUTH_FAILURES: Record<string, string> = {
+  cancelled: "",
+  superseded: "",
+  timeout: "等了很久没有等到浏览器里的确认。可以再试一次。",
+  access_denied: "你在浏览器里选择了不允许，这台电脑没有连接。",
+  identity_not_linked: "浏览器里登录的账号不是这个 OC 的所有者。请换用认领这个 OC 的账号，再试一次。",
+  sign_in_failed: "浏览器里的登录没有完成。可能是登录服务暂时不可用——你已经在用的 OC 不受影响，请稍后再试。",
+  account_not_active: "这个账号在这个 OC 上尚未启用。",
+  exchange_failed: "连接没有完成，请再试一次。",
+  connection_changed: "",
+  browser_unavailable: "无法打开系统浏览器。请确认这台电脑有默认浏览器，然后再试一次。",
+  keychain_unavailable: "系统钥匙串不可用，无法安全保存这台电脑的登录状态。",
 };
 
 type TerminalAgent = "claude-code" | "codex";
-type Stage = "checking" | "signin" | "choose" | "finish" | "agent" | "settings";
+type Stage = "checking" | "choose" | "finish" | "agent" | "settings";
 
 /** Where the private-cloud installation is explained (the official site). */
 const OFFICIAL_SITE = "https://oc.enjoyapier.cloud";
@@ -44,10 +58,14 @@ const AGENT_CONNECTIONS_PATH = "/cockpit?v=agent";
 const SUPPORTED_AGENTS = [
   "Claude Code", "Codex", "Cursor", "OpenCode", "Qwen Code", "Kimi", "Kiro", "Goose", "Antigravity", "Pi", "GitHub Copilot",
 ] as const;
-const STEPS = ["登录", "启动或连接", "连接 Agent"] as const;
-const SIGNED_IN_KEY = "oc.client.first-run.signed-in";
+const STEPS = ["启动或连接", "在浏览器确认", "连接 Agent"] as const;
+/**
+ * Written by releases that had a "sign in first" page. It never proved
+ * anything; it is removed on sight and never read as a state.
+ */
+const LEGACY_SIGNED_IN_KEY = "oc.client.first-run.signed-in";
 const ONBOARDED_KEY = "oc.client.first-run.done";
-const OWNER_POLL_MS = 5000;
+const OWNER_POLL_MS = 3000;
 const LEAVE_MS = 700;
 
 interface Feedback { readonly message: string; readonly error: boolean }
@@ -74,6 +92,15 @@ function doctorProblem(result: RuntimeResult | null): string | null {
   const failures = (result.doctor.checks ?? []).filter((check) => check.status === "fail")
     .map((check) => `${check.summary}${check.remediation ? `\n${check.remediation}` : ""}`);
   return failures.join("\n") || "这台电脑暂时不满足运行 OC 的条件。";
+}
+
+/** An OC address as a person recognises it; null when it is not a usable address. */
+function addressOf(value: string): { readonly origin: string; readonly host: string } | null {
+  try {
+    const url = new URL(value.trim());
+    if (!["https:", "http:"].includes(url.protocol)) return null;
+    return { origin: url.origin, host: url.host };
+  } catch { return null; }
 }
 
 /** The one sentence a person hands to any Agent; the Agent reads the guide and connects itself. */
@@ -107,40 +134,46 @@ function StepIndicator({ current, compact = false }: { current: number; compact?
 export function ConnectionApplication({ host }: { host: NativeHost }) {
   const { live } = useConnectionState();
   const query = new URLSearchParams(window.location.search);
-  const prefilledEndpoint = query.get("endpoint") ?? "";
+  const linkedEndpoint = query.get("endpoint") ?? "";
   const showUpdatesByDefault = query.get("updates") === "1";
   const autoEnter = useRef(query.get("auto") === "1");
   const [state, setState] = useState<ConnectionState | null>(null);
-  const [diagnostics, setDiagnostics] = useState("尚未读取");
+  const [lastResult, setLastResult] = useState<RuntimeResult | null>(null);
   const [auth, setAuth] = useState<AuthState | null>(null);
   const [compatibility, setCompatibility] = useState<ServerCompatibility | null>(null);
   const [busy, setBusy] = useState(false);
   const [feedback, setFeedback] = useState<Feedback | null>(null);
-  const [showJoin, setShowJoin] = useState(Boolean(prefilledEndpoint));
+  const [showJoin, setShowJoin] = useState(Boolean(linkedEndpoint));
+  /** An OC address that arrived by link (or was typed): shown for the person to confirm. */
+  const [joinTarget, setJoinTarget] = useState(linkedEndpoint);
   const [terminalAgent, setTerminalAgent] = useState<TerminalAgent>("claude-code");
   const [copyNote, setCopyNote] = useState("");
   /** `null` until the first answer, so "no Agent yet" is never assumed. */
   const [connectedAgents, setConnectedAgents] = useState<number | null>(null);
-  const [acknowledged, setAcknowledged] = useState(() => remembered(SIGNED_IN_KEY));
   const [onboarded, setOnboarded] = useState(() => remembered(ONBOARDED_KEY));
-  const [accountOpened, setAccountOpened] = useState(false);
   const [accountNote, setAccountNote] = useState("");
   const [confirmAction, setConfirmAction] = useState<"stop" | "signout" | "disconnect" | null>(null);
   const [choice, setChoice] = useState<"local" | "remote" | null>(null);
   const [leaving, setLeaving] = useState(false);
   const busyRef = useRef(false);
-  /** True once the person chose 本地启动 or 远程连接 in this visit: the confirmations then follow on their own. */
+  /** True once the person chose 本地启动 or 连接 in this visit: the confirmations then follow on their own. */
   const [chained, setChained] = useState(false);
-  const ownerOpened = useRef(false);
+  const chainedRef = useRef(false);
+  /** The claim page this visit has already opened; a different one means the link was replaced. */
+  const openedClaim = useRef<string | null>(null);
+  const [claimReplaced, setClaimReplaced] = useState(false);
   const signInStarted = useRef(false);
   const flowOperation = useRef<string | null>(null);
   /** True once this visit has seen the OC without any Agent, so a later Agent is the first one. */
   const sawNoAgent = useRef(false);
 
+  useEffect(() => { forget(LEGACY_SIGNED_IN_KEY); }, []);
+  useEffect(() => { chainedRef.current = chained; }, [chained]);
+
   const render = useCallback((result: RuntimeResult) => {
     const next = stateOf(result);
     if (next) setState(next);
-    setDiagnostics(JSON.stringify(result, null, 2));
+    setLastResult(result);
   }, []);
 
   /** Run one host operation; progress and errors are reported in plain words. */
@@ -172,18 +205,21 @@ export function ConnectionApplication({ host }: { host: NativeHost }) {
     }
   }, [host, render]);
 
+  /** Counts what the native host announced, so an older answer can never replace a newer state. */
+  const authVersion = useRef(0);
   const refreshAccess = useCallback(async (connection = host) => {
+    const asked = authVersion.current;
     const [authState, compatible] = await Promise.all([
       connection.auth.status().catch(() => null),
       connection.server.compatibility().catch(() => null),
     ]);
-    setAuth(authState);
+    if (asked === authVersion.current) setAuth(authState);
     setCompatibility(compatible);
   }, [host]);
 
   useEffect(() => {
     const offState = host.server.onState((next) => { setState(next); void refreshAccess(); });
-    const offAuth = host.auth.onChange((next) => { setAuth(next); void refreshAccess(); });
+    const offAuth = host.auth.onChange((next) => { authVersion.current += 1; setAuth(next); void refreshAccess(); });
     void (async () => {
       const result = await operation("正在读取 OC 状态", () => host.server.invoke("status"), { quiet: true });
       const current = stateOf(result);
@@ -206,16 +242,20 @@ export function ConnectionApplication({ host }: { host: NativeHost }) {
   const workspaceReady = configured && reachable && signedIn && compatibility?.compatible === true;
   const ownerPending = local && state?.phase === "authorization-required";
   const verificationUrl = ownerPending ? state?.authorization?.verificationUrl ?? null : null;
+  const securityCode = ownerPending ? state?.authorization?.securityCode ?? null : null;
   const endpoint = state?.endpoint ?? null;
   const guideUrl = endpoint ? `${endpoint}/setup` : "";
   const mcpUrl = endpoint ? `${endpoint}/mcp` : "";
   const sentence = endpoint ? agentSentence(mcpUrl, guideUrl) : "";
   const terminal = endpoint ? terminalCommand(terminalAgent, mcpUrl) : null;
   const stage: Stage = !state ? "checking"
-    : !configured ? (acknowledged || prefilledEndpoint ? "choose" : "signin")
+    : !configured ? "choose"
       : !workspaceReady ? "finish"
         : onboarded ? "settings"
           : connectedAgents === null ? "checking" : "agent";
+  const authFailure = !signedIn && auth?.phase !== "waiting" ? AUTH_FAILURES[auth?.failure ?? ""] ?? "" : "";
+  const phases = onboardingPhases({ state, auth, compatibility, connectedAgents, creating: choice === "local" && busy });
+  const diagnostics = JSON.stringify({ phases, ...(lastResult ? { last: redactedState(lastResult) } : {}) }, null, 2);
 
   const finishOnboarding = useCallback(() => { remember(ONBOARDED_KEY); setOnboarded(true); }, []);
   const enterWorkspace = () => { finishOnboarding(); navigateClient("/cockpit"); };
@@ -260,25 +300,12 @@ export function ConnectionApplication({ host }: { host: NativeHost }) {
     return () => window.clearTimeout(timer);
   }, [workspaceReady, onboarded, connectedAgents, finishOnboarding]);
 
-  async function openOfficialSignIn() {
-    setAccountNote("");
-    try {
-      await host.openAccount();
-      setAccountNote("已在浏览器中打开登录页。登录完成后回到这里继续。");
-    } catch (error) {
-      setAccountNote(`${error instanceof Error ? error.message : "暂时打不开登录页。"}\n可以先继续，稍后在「账户与套餐」里登录。`);
-    }
-    setAccountOpened(true);
-  }
-
-  function continueAfterSignIn() { remember(SIGNED_IN_KEY); setAcknowledged(true); }
-
   async function start() {
     flowOperation.current = currentOperationId();
     const connection = operationHost(host, flowOperation.current);
     // Choosing 本地启动 is the person's consent to run OC on this computer.
     setChoice("local");
-    ownerOpened.current = false; signInStarted.current = false;
+    openedClaim.current = null; signInStarted.current = false; setClaimReplaced(false);
     const checked = await operation("正在检查这台电脑", () => connection.server.invoke("doctor"));
     if (!checked || checked.doctor?.host_ready !== true) { setChoice(null); return; }
     setChained(true);
@@ -287,44 +314,73 @@ export function ConnectionApplication({ host }: { host: NativeHost }) {
     await refreshAccess(connection);
   }
 
+  /** Show the claim page. The address comes from this OC itself, never from this page. */
+  const openClaim = useCallback(async (url: string, connection: NativeHost) => {
+    openedClaim.current = url;
+    setClaimReplaced(false);
+    if (connection.openOwnerClaim) await connection.openOwnerClaim();
+    else await connection.openExternal(url);
+  }, []);
+
+  /**
+   * Ask the OC whether it has been claimed, finishing its Owner when it has.
+   * A quiet call is the automatic re-check; only the person's own action (or
+   * the first step after their choice) opens the browser.
+   */
   const confirmOwner = useCallback(async ({ quiet = false }: { quiet?: boolean } = {}) => {
     const connection = operationHost(host, currentOperationId() ?? flowOperation.current);
-    const result = await operation("正在打开身份确认页面", () => connection.server.invoke("owner-continue", { confirmed: true }), { quiet, background: quiet });
+    const result = await operation("正在打开认领页面", () => connection.server.invoke("owner-continue", { confirmed: true }), { quiet, background: quiet });
     const next = stateOf(result);
     const url = next?.phase === "authorization-required" ? next.authorization?.verificationUrl : null;
-    if (url && !(quiet && ownerOpened.current)) {
-      ownerOpened.current = true;
-      await connection.openExternal(url);
-      setFeedback({ message: "已在浏览器中打开确认页面。确认后这里会自动继续。", error: false });
+    if (url && (!quiet || (chainedRef.current && openedClaim.current === null))) {
+      try {
+        await openClaim(url, connection);
+        setFeedback(null);
+      } catch (error) {
+        setFeedback({ message: error instanceof Error ? error.message : "无法打开浏览器。", error: true });
+      }
+    } else if (url && openedClaim.current !== null && openedClaim.current !== url) {
+      // The link the browser shows has expired and was replaced. A new tab is
+      // not opened behind the person's back; they are told and can reopen.
+      setClaimReplaced(true);
     }
     if (next && next.phase !== "authorization-required") await refreshAccess(connection);
-  }, [host, operation, refreshAccess]);
+  }, [host, operation, refreshAccess, openClaim]);
 
   const signIn = useCallback(async () => {
     const connection = operationHost(host, currentOperationId() ?? flowOperation.current);
-    setFeedback({ message: "已在浏览器中打开登录页；完成后会自动回到这里。", error: false });
+    setFeedback(null);
     try {
+      // Resolves only after the server exchanged the one-time code and this
+      // computer sealed the credential; anything else comes back signed out.
       const next = await connection.auth.signIn();
+      authVersion.current += 1;
       setAuth(next);
       await refreshAccess(connection);
-      setFeedback(null);
     } catch (error) {
-      setFeedback({ message: error instanceof Error ? error.message : "登录没有完成，请重试。", error: true });
+      setFeedback({ message: error instanceof Error ? error.message : "连接没有完成，请重试。", error: true });
       await refreshAccess(connection);
     }
   }, [host, refreshAccess]);
 
   useEffect(() => {
-    // After the person's own choice, the confirmation that this OC is theirs
-    // opens by itself and is re-checked until it has been accepted.
-    if (!chained || !ownerPending || busy) return;
-    if (!ownerOpened.current) void confirmOwner();
+    // The claim is re-checked by itself until the server says it was accepted:
+    // right after the person's choice, and equally when they come back to an
+    // OC whose claim page is already open somewhere.
+    if (!ownerPending || busy) return;
+    if (!chained && !verificationUrl) return;
+    if (chained && openedClaim.current === null && !verificationUrl) void confirmOwner();
+    else if (chained && openedClaim.current === null && verificationUrl) {
+      void openClaim(verificationUrl, operationHost(host, flowOperation.current)).catch(() => {
+        setFeedback({ message: "无法打开浏览器。请点「重新打开浏览器」再试一次。", error: true });
+      });
+    }
     const timer = window.setInterval(() => { void confirmOwner({ quiet: true }); }, OWNER_POLL_MS);
     return () => window.clearInterval(timer);
-  }, [chained, ownerPending, confirmOwner, busy]);
+  }, [chained, ownerPending, verificationUrl, confirmOwner, openClaim, host, busy]);
 
   useEffect(() => {
-    // ...followed by this computer's sign-in, which reuses the same browser session.
+    // ...followed by this computer's authorization, which reuses the same browser session.
     if (!chained || signInStarted.current) return;
     if (!configured || !reachable || ownerPending || !auth || auth.phase !== "signed_out") return;
     if (compatibility && !compatibility.compatible) return;
@@ -332,17 +388,78 @@ export function ConnectionApplication({ host }: { host: NativeHost }) {
     void signIn();
   }, [chained, configured, reachable, ownerPending, auth, compatibility, signIn]);
 
-  async function submitJoin(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
+  const connectTo = useCallback(async (target: string) => {
     flowOperation.current = currentOperationId();
     const connection = operationHost(host, flowOperation.current);
-    const target = String(new FormData(event.currentTarget).get("endpoint") ?? "").trim();
     setChoice("remote");
-    ownerOpened.current = false; signInStarted.current = false;
-    setChained(true);
+    openedClaim.current = null; signInStarted.current = false;
     const joined = await operation("正在连接", () => connection.server.invoke("connect-view", { endpoint: target, confirmed: true }));
-    if (!stateOf(joined)?.mode) { setChained(false); setChoice(null); }
+    if (!stateOf(joined)?.mode) { setChoice(null); return; }
+    // Before anyone is asked to approve anything: is this address an OC this
+    // application can work with? If not, nothing stays connected.
+    const compatible = await connection.server.compatibility().catch(() => null);
+    if (compatible && !compatible.compatible && ["unknown_server", "server_info_unavailable", "unsupported_api_contract"].includes(compatible.reason ?? "")) {
+      await operation("正在取消连接", () => connection.server.invoke("disconnect-view", { confirmed: true }), { quiet: true });
+      setChoice(null);
+      setFeedback({
+        message: compatible.reason === "unsupported_api_contract"
+          ? "这个 OC 的版本与当前应用不匹配。请把 OC 和这个应用都更新到最新版本后再连接。"
+          : "这个地址上没有找到 OC。请检查地址是否正确。",
+        error: true,
+      });
+      await refreshAccess(connection);
+      return;
+    }
+    setJoinTarget("");
     await refreshAccess(connection);
+    setChained(true);
+  }, [host, operation, refreshAccess]);
+
+  useEffect(() => {
+    // An OC address arrived by link. It is shown for the person to confirm —
+    // unless they asked for exactly this a moment ago by pressing 从我的账户选择,
+    // which the native host (not this page, not the link) remembers.
+    if (!linkedEndpoint || !state) return;
+    window.history.replaceState(null, "", "/connect");
+    if (configured) {
+      if (endpoint !== addressOf(linkedEndpoint)?.origin) {
+        setFeedback({ message: `这台电脑已经连接了一个 OC。要改为连接 ${addressOf(linkedEndpoint)?.host ?? "另一个 OC"}，请先在下方「管理」里断开当前连接。`, error: false });
+      }
+      return;
+    }
+    setShowJoin(true);
+    setJoinTarget(linkedEndpoint);
+    setAccountNote("");
+    void (async () => {
+      const chosen = await host.takeChosenOc?.().catch(() => null);
+      if (chosen?.origin && chosen.origin === addressOf(linkedEndpoint)?.origin) await connectTo(linkedEndpoint);
+    })();
+  // Only a newly arrived link (or the first known state) starts this.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [linkedEndpoint, Boolean(state)]);
+
+  async function chooseFromAccount() {
+    setAccountNote("");
+    try {
+      if (host.chooseAccountOc) await host.chooseAccountOc();
+      else await host.openAccount();
+      setAccountNote("已在浏览器中打开你的账户。选好要连接的 OC 后，会自动回到这里。");
+    } catch (error) {
+      setAccountNote(`${error instanceof Error ? error.message : "暂时打不开账户页面。"}\n也可以展开下方，直接输入 OC 的地址。`);
+    }
+  }
+
+  function submitAddress(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const target = String(new FormData(event.currentTarget).get("endpoint") ?? "").trim();
+    void connectTo(target);
+  }
+
+  /** Stop following the confirmations. Nothing that already exists is changed. */
+  function cancelFlow() {
+    setChained(false);
+    setFeedback(null);
+    if (auth?.phase === "waiting") void host.auth.cancel().then((next) => { authVersion.current += 1; setAuth(next); }, () => undefined);
   }
 
   function skipAgent() { finishOnboarding(); navigateClient("/cockpit"); }
@@ -354,7 +471,7 @@ export function ConnectionApplication({ host }: { host: NativeHost }) {
   const agentPanel = endpoint ? <section className="agent-instructions" aria-labelledby="agent-title">
     <h2 id="agent-title">{stage === "agent" ? "把这句话发给你的 Agent" : "连接 Agent"}</h2>
     {(connectedAgents ?? 0) > 0 ? <p id="agent-connected" className="oc-connection__success" role="status">✓ 已有 Agent 连接到这个 OC。</p> : null}
-    <p>每一种 Agent 都用同一句话。Agent 会按指引自己完成连接，过程中需要你在浏览器里同意一次。</p>
+    <p>每一种 Agent 都用同一句话。Agent 会按指引自己完成连接，过程中需要你在浏览器里同意一次；浏览器会显示一段一次性的验证码，把它交回同一段对话即可。验证码不是密码，只能用一次。</p>
     <pre id="agent-prompt">{sentence}</pre>
     <div className="actions">
       <button id="copy-agent-prompt" type="button" onClick={() => copy(sentence, "已复制，去发给你的 Agent 吧。")}>复制这句话</button>
@@ -382,30 +499,46 @@ export function ConnectionApplication({ host }: { host: NativeHost }) {
     {local ? <p className="oc-connection__note">这台电脑上的 OC 只接受这台电脑上的应用和 Agent 连接。要用手机、其他电脑或运行在云端的 Agent 访问，请把 OC 安装到你自己的云服务器上；这台电脑上的数据可以备份后恢复到服务器。<button className="quiet" type="button" onClick={() => { void host.openExternal(`${OFFICIAL_SITE}/#linux-headless`); }}>查看服务器安装方法</button></p> : null}
   </section> : null;
 
-  const accessSteps = <>
-    {ownerPending ? <section id="authorization-step" className="step">
-      <h2>确认这是你的 OC</h2>
-      <p>在浏览器中用你的 OC 账户确认一次，以后就不需要再做这一步。{chained ? "确认后这里会自动继续。" : ""}</p>
-      <div className="actions">
-        <button id="owner-continue" type="button" disabled={busy} onClick={() => { void confirmOwner(); }}>{verificationUrl ? "我已确认" : "在浏览器中确认"}</button>
-        {verificationUrl ? <button className="quiet" type="button" disabled={busy} onClick={() => { void host.openExternal(verificationUrl); }}>重新打开确认页面</button> : null}
-      </div>
-    </section> : null}
-    <section className="step" aria-label="这台电脑的登录">
-      <h2>登录这台电脑</h2>
-      {signedIn ? <p>已登录{auth?.account ? `：${auth.account}` : ""}。</p>
-        : auth?.phase === "waiting" ? <p>已在浏览器中打开登录页；完成后会自动回到这里。</p>
-          : <p>在浏览器里同意这台电脑使用你的账户。浏览器里已经登录的话，只需要点一次同意；登录状态只保存在这台电脑上。</p>}
-      {auth?.error ? <p className="oc-connection__error">{AUTH_ERRORS[auth.error] ?? auth.error}</p> : null}
-      {compatibility && !compatibility.compatible ? <p className="oc-connection__error">
-        {compatibility.reason === "unsupported_api_contract" ? "这个 OC 的版本与当前应用不匹配，请把两边都更新到最新版本。" : "暂时无法确认 OC 的版本，请稍后重试。"}
-      </p> : null}
-      <div className="actions">
-        {!signedIn ? <button id="sign-in" type="button" disabled={busy || !reachable || ownerPending || auth?.phase === "waiting"} onClick={() => { void signIn(); }}>登录</button> : null}
-        {auth?.phase === "waiting" ? <button className="quiet" type="button" onClick={() => { void host.auth.cancel().then(setAuth); }}>取消登录</button> : null}
-      </div>
-    </section>
-  </>;
+  const ownerStep = ownerPending ? <section id="authorization-step" className="step" data-state={chained ? "waiting" : "todo"}>
+    <h2>认领这个 OC</h2>
+    {chained
+      ? <p role="status">已在浏览器中打开认领页面。在那里点「认领这个 OC」，这里会自动继续，不需要回来点任何按钮。</p>
+      : <p>这个 OC 还没有归属。在浏览器里用你的 OC 账号认领一次，它就是你的，以后不再需要这一步。认领只关联身份与套餐，不上传你的工作内容。</p>}
+    {securityCode ? <p>浏览器页面上的安全码应以 <code id="owner-security-code">{securityCode}</code> 开头。</p> : null}
+    {claimReplaced ? <p className="oc-connection__error" role="alert">之前打开的认领链接已经过期，已为你换了一个新的。请点「重新打开浏览器」。</p> : null}
+    <div className="actions">
+      {chained
+        ? <>
+          <button id="owner-reopen" className="secondary" type="button" disabled={busy || !verificationUrl}
+            onClick={() => { if (verificationUrl) void openClaim(verificationUrl, operationHost(host)).catch(() => setFeedback({ message: "无法打开浏览器。", error: true })); }}>重新打开浏览器</button>
+          <button id="owner-cancel" className="quiet" type="button" onClick={cancelFlow}>取消</button>
+        </>
+        : <button id="owner-continue" type="button" disabled={busy} onClick={() => { openedClaim.current = null; setChained(true); }}>在浏览器中认领</button>}
+    </div>
+  </section> : null;
+
+  const deviceStep = <section id="device-step" className="step" aria-label="允许这台电脑连接"
+    data-state={signedIn ? "done" : auth?.phase === "waiting" ? "waiting" : "todo"}>
+    <h2>允许这台电脑连接</h2>
+    {signedIn ? <p className="oc-connection__success" role="status">✓ 这台电脑已连接{auth?.account ? `：${auth.account}` : ""}。</p>
+      : auth?.phase === "waiting" ? <p role="status">已在浏览器中打开。点「允许这台电脑」后，这里会自动继续。浏览器里已经登录的话，只需要点这一次。</p>
+        : ownerPending ? <p>认领完成后，浏览器会自动再打开一次，请你允许这台电脑连接。</p>
+          : <p>在浏览器里允许这台电脑以你的身份使用这个 OC。登录状态只保存在这台电脑的系统钥匙串里，可以随时单独撤销。</p>}
+    {authFailure ? <p id="device-error" className="oc-connection__error" role="alert">{authFailure}</p> : null}
+    {compatibility && !compatibility.compatible && configured && reachable ? <p className="oc-connection__error">
+      {compatibility.reason === "unsupported_api_contract" ? "这个 OC 的版本与当前应用不匹配，请把两边都更新到最新版本。" : "暂时无法确认 OC 的版本，请稍后重试。"}
+    </p> : null}
+    <div className="actions">
+      {!signedIn && auth?.phase !== "waiting" ? <button id="sign-in" type="button" disabled={busy || !reachable || ownerPending}
+        onClick={() => { void signIn(); }}>{authFailure ? "再试一次" : "在浏览器中允许"}</button> : null}
+      {auth?.phase === "waiting" ? <>
+        <button id="sign-in-reopen" className="secondary" type="button" onClick={() => { void host.auth.reopen?.().catch(() => setFeedback({ message: "无法打开浏览器。", error: true })); }}>重新打开浏览器</button>
+        <button id="sign-in-cancel" className="quiet" type="button" onClick={cancelFlow}>取消</button>
+      </> : null}
+    </div>
+  </section>;
+
+  const accessSteps = <>{ownerStep}{deviceStep}</>;
 
   const management = configured ? <details className="step" id="management"><summary>管理</summary>
     <div className="actions">
@@ -422,11 +555,13 @@ export function ConnectionApplication({ host }: { host: NativeHost }) {
       <p>准备卸载只会清理这个应用的连接设置，你的项目数据始终保留。</p>
       <UninstallControl busy={busy} onPrepare={async (confirmed) => {
         const result = await operation("正在准备卸载", () => host.server.invoke("prepare-uninstall", { confirmed }));
-        if (result?.safeToUninstall) { forget(ONBOARDED_KEY); forget(SIGNED_IN_KEY); }
+        if (result?.safeToUninstall) forget(ONBOARDED_KEY);
         if (result?.safeToUninstall) setFeedback({ message: "已准备好卸载，数据已保留。现在可以关闭 OC 并在系统设置中移除这个应用。", error: false });
       }} />
     </details>
   </details> : null;
+
+  const target = joinTarget ? addressOf(joinTarget) : null;
 
   return <div className="oc-connection" data-platform={host.platform} data-stage={stage} data-leaving={leaving || undefined}>
     <header className="oc-connection__header" data-connection-header>
@@ -442,7 +577,7 @@ export function ConnectionApplication({ host }: { host: NativeHost }) {
       <span id="phase" className="oc-connection__badge" data-phase={state?.phase ?? "checking"}>{PHASE_NAMES[state?.phase ?? ""] ?? "正在检查"}</span>
     </header>
     <main className="oc-connection__main">
-      {stage === "signin" || stage === "choose" ? <StepIndicator current={stage === "signin" ? 0 : 1} compact={stage === "choose" && !showJoin} /> : null}
+      {stage === "choose" ? <StepIndicator current={0} compact={!showJoin} /> : null}
       {stage === "finish" && chained ? <StepIndicator current={1} /> : null}
       {stage === "agent" ? <StepIndicator current={2} /> : null}
 
@@ -454,23 +589,8 @@ export function ConnectionApplication({ host }: { host: NativeHost }) {
         </div> : null}
       </div> : null}
 
-      {stage === "signin" ? <section aria-label="登录">
-        <h1>先登录你的 OC 账户</h1>
-        <p>OC 是你自己的空间：看清并长期保存你和你的 Agent 手里有什么。</p>
-        <p>登录在浏览器里完成，用的就是官网的账户。账户只用来确认身份和会员；你的项目、资料和 Agent 留下的内容，都保存在你自己的电脑或服务器上，不会上传给我们。</p>
-        <div className="actions">
-          {!accountOpened
-            ? <button id="official-sign-in" data-diagnostic-action="登录" className="oc-connection__primary" type="button" onClick={() => { void openOfficialSignIn(); }}>登录</button>
-            : <>
-              <button id="sign-in-continue" className="oc-connection__primary" type="button" onClick={continueAfterSignIn}>我已登录，继续</button>
-              <button className="quiet" type="button" onClick={() => { void openOfficialSignIn(); }}>重新打开登录页</button>
-            </>}
-        </div>
-        <p id="official-sign-in-note" role="status" aria-live="polite">{accountNote}</p>
-      </section> : null}
-
       {stage === "choose" && !showJoin ? <section className="oc-connection__choose" aria-labelledby="choose-title">
-        <h1 id="choose-title" className="oc-visually-hidden">在这台电脑上启动 OC，还是连接到已有的 OC</h1>
+        <h1 id="choose-title" className="oc-visually-hidden">在这台电脑上启动 OC，还是连接我已有的 OC</h1>
         <div className="oc-connection__ripples" data-chosen={choice ?? undefined}>
           <button id="create-submit" className="oc-connection__ripple" type="button" disabled={busy} data-chosen={choice === "local" || undefined}
             onClick={() => { void start(); }}>
@@ -478,28 +598,51 @@ export function ConnectionApplication({ host }: { host: NativeHost }) {
           </button>
           <button id="choose-join" className="oc-connection__ripple" type="button" disabled={busy}
             onClick={() => setShowJoin(true)}>
-            <strong>远程连接</strong><span>连接到已有的 OC</span>
+            <strong>连接我的 OC</strong><span>连接到已有的 OC</span>
           </button>
         </div>
       </section> : null}
 
-      {stage === "choose" && showJoin ? <section aria-label="远程连接">
-        <form onSubmit={(event) => { void submitJoin(event); }}>
-          <h2>连接到已有的 OC</h2>
-          <label>OC 地址<input id="endpoint" name="endpoint" type="url" required placeholder="https://oc.example.com" autoComplete="url" spellCheck={false} defaultValue={prefilledEndpoint} /></label>
-          <p>粘贴那台电脑或服务器上 OC 的地址即可，不需要密码。连接后会在浏览器里让你同意这台电脑登录。</p>
+      {stage === "choose" && showJoin ? <section aria-label="连接我的 OC">
+        <h1>连接我的 OC</h1>
+        {target ? <div id="join-confirm" className="step">
+          <h2>连接到这个 OC？</h2>
+          <p className="oc-connection__target"><strong id="join-target">{target.host}</strong><small>{target.origin}</small></p>
+          <p>连接后，浏览器会请你允许这台电脑。只连接你自己的、或你信任的 OC。</p>
           <div className="actions">
-            <button type="submit" data-diagnostic-action="连接" disabled={busy}>连接</button>
-            <button className="quiet" type="button" disabled={busy} onClick={() => setShowJoin(false)}>返回</button>
+            <button id="join-confirm-submit" type="button" data-diagnostic-action="连接" disabled={busy} onClick={() => { void connectTo(target.origin); }}>连接</button>
+            <button className="quiet" type="button" disabled={busy} onClick={() => setJoinTarget("")}>换一个</button>
           </div>
-        </form>
+        </div> : <>
+          <div className="step">
+            <h2>从我的账户选择</h2>
+            <p>在浏览器里打开你的 OC 账户，选一个装在服务器上的 OC。选好后会自动回到这里，再请你允许这台电脑连接。</p>
+            <div className="actions">
+              <button id="choose-from-account" className="oc-connection__primary" type="button" disabled={busy} onClick={() => { void chooseFromAccount(); }}>从我的账户选择</button>
+            </div>
+            <p id="account-note" role="status" aria-live="polite">{accountNote}</p>
+          </div>
+          <details id="join-address">
+            <summary>输入一个 OC 地址</summary>
+            <form onSubmit={submitAddress}>
+              <label>OC 地址<input id="endpoint" name="endpoint" type="url" required placeholder="https://oc.example.com" autoComplete="url" spellCheck={false} /></label>
+              <p>粘贴那台服务器上 OC 的地址即可，不需要密码。连接后会在浏览器里请你允许这台电脑。</p>
+              <div className="actions">
+                <button type="submit" data-diagnostic-action="连接" disabled={busy}>连接</button>
+              </div>
+            </form>
+          </details>
+        </>}
+        <div className="actions">
+          <button className="quiet" type="button" disabled={busy} onClick={() => { setShowJoin(false); setJoinTarget(""); setAccountNote(""); }}>返回</button>
+        </div>
       </section> : null}
 
       {stage === "finish" ? <section>
-        <h1>{chained ? "在浏览器里确认一下" : local ? "你的 OC 已在这台电脑上运行。" : "已连接到你的 OC。"}</h1>
-        {chained ? <p>{local ? "OC 已经在这台电脑上运行。" : "已经连接上了。"}浏览器会自动打开，你只需要在里面点同意；完成后这里会自己继续。</p> : null}
+        <h1>{chained ? "在浏览器里确认" : local ? "你的 OC 已在这台电脑上运行。" : "已找到你的 OC。"}</h1>
+        {chained ? <p>{local ? "OC 已经在这台电脑上运行。" : "已经找到这个 OC。"}浏览器会自己打开，你只需要在里面确认；完成后这里会自己继续。</p>
+          : <p>还差在浏览器里确认{ownerPending ? "两" : "一"}步，这台电脑才能使用这个 OC。</p>}
         {accessSteps}
-        {!chained ? agentPanel : null}
         {!chained ? <div className="actions">
           <button id="enter-workspace" type="button" disabled>进入工作区</button>
         </div> : null}
@@ -549,6 +692,7 @@ export function ConnectionApplication({ host }: { host: NativeHost }) {
         } else {
           const connection = operationHost(host);
           setChained(false); setChoice(null); forget(ONBOARDED_KEY); setOnboarded(false); setConnectedAgents(null);
+          setShowJoin(false); setJoinTarget("");
           void operation("正在断开", () => connection.server.invoke("disconnect-view", { confirmed: true })).then(() => refreshAccess(connection));
         }
       }}>确认</button>
