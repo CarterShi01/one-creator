@@ -553,7 +553,9 @@ export function ConnectionApplication({ host }: { host: NativeHost }) {
       <UninstallControl busy={busy} onPrepare={async (confirmed) => {
         const result = await operation("正在准备卸载", () => host.server.invoke("prepare-uninstall", { confirmed }));
         if (result?.safeToUninstall) forget(ONBOARDED_KEY);
-        if (result?.safeToUninstall) setFeedback({ message: "已准备好卸载，数据已保留。现在可以关闭 OC 并在系统设置中移除这个应用。", error: false });
+        if (result?.safeToUninstall) setFeedback({ message: host.platform === "darwin"
+          ? "已准备好卸载，数据已保留。现在可以退出 OC，并把「应用程序」里的 OC 移到废纸篓。"
+          : "已准备好卸载，数据已保留。现在可以关闭 OC 并在系统设置中移除这个应用。", error: false });
       }} />
     </details>
   </details> : null;

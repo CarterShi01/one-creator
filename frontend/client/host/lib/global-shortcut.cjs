@@ -13,7 +13,7 @@ function accelerator(value, platform = process.platform) {
   const allowed = new Set(["CommandOrControl", "Control", "Command", "Alt", "Option", "Shift", "Super"]);
   if (parts.length < 2 || parts.length > 4 || new Set(parts).size !== parts.length
     || parts.some((part) => !allowed.has(part)) || !/^(?:Space|[A-Z0-9]|F(?:[1-9]|1\d|2[0-4]))$/.test(key ?? "")) {
-    throw new TypeError("请使用至少两个修饰键，例如 Ctrl+Shift+Space。");
+    throw new TypeError(`请使用至少两个修饰键，例如 ${platform === "darwin" ? "Cmd" : "Ctrl"}+Shift+Space。`);
   }
   return [...parts.sort((a, b) => ["Control", "Command", "Alt", "Shift", "Super"].indexOf(a)
     - ["Control", "Command", "Alt", "Shift", "Super"].indexOf(b)), key].join("+");

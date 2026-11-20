@@ -152,3 +152,10 @@ test("desktop preferences persist without credentials and corrupt preferences ca
     assert.doesNotMatch(JSON.stringify(logs), /PRIVATE/);
   } finally { fs.rmSync(directory, { recursive: true, force: true }); }
 });
+
+test("a refused shortcut names the modifier this system's keyboard has", () => {
+  assert.throws(() => accelerator("Q", "darwin"), /例如 Cmd\+Shift\+Space/);
+  assert.throws(() => accelerator("Q", "win32"), /例如 Ctrl\+Shift\+Space/);
+  assert.equal(accelerator("Cmd+Shift+Space", "darwin"), "Command+Shift+Space");
+  assert.equal(accelerator("Option+Cmd+K", "darwin"), "Command+Alt+K");
+});

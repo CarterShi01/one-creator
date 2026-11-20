@@ -74,7 +74,7 @@ export function DesktopSettings() {
         <p>关闭窗口时可选择留在后台接收通知；完全退出后不再接收。</p>
       </section>
       <section><h3>全局唤起</h3><form onSubmit={(event) => { event.preventDefault(); void act(() => desktop.configure({ shortcut })); }}>
-        <label>唤起快捷键<input value={shortcut} maxLength={80} onChange={(event) => setShortcut(event.target.value)} placeholder="Ctrl+Shift+Space" /></label>
+        <label>唤起快捷键<input value={shortcut} maxLength={80} onChange={(event) => setShortcut(event.target.value)} placeholder={/Mac/.test(navigator.platform) ? "Cmd+Shift+Space" : "Ctrl+Shift+Space"} /></label>
         <button type="submit" disabled={busy || !shortcut.trim()}>保存快捷键</button>
       </form><p role="status">{status.shortcut.registered ? "快捷键已生效。" : "快捷键尚未注册。"}</p>
         {status.shortcut.error ? <p role="alert">{status.shortcut.error}</p> : null}
