@@ -136,7 +136,8 @@ React application. A verified ready connection opens the workspace on relaunch;
 a stopped, installed local OC is started through the existing lifecycle first.
 Failures stay on the connection screen instead of opening a blank page.
 Windows native controls share the titlebar; the OC button keeps all application
-menus accessible. macOS retains native traffic lights and system menus.
+menus accessible. macOS retains native traffic lights and system menus; see
+[macOS](#macos) for what differs there.
 
 The shared feature/auth/query code belongs to `frontend/workspace`; the client
 renderer is `frontend/client`. See
@@ -153,6 +154,64 @@ disconnect and viewer uninstall never revoke independently installed Client serv
 Current design and implementation:
 [final entry contract](../docs/briefs/oc-agent-led-entry-design.md) and
 [deployment acceptance](../docs/briefs/oc-agent-led-entry-implementation.md).
+
+## macOS
+
+The macOS client is the same application as the Windows one. What follows is
+only what the system does differently. None of it has run on a Mac yet: it was
+written against the documentation and checked by the unit tests and, for the
+layout, in a browser. The acceptance steps are in
+[`docs/runbooks/oc-desktop-mac-acceptance.md`](../../../docs/runbooks/oc-desktop-mac-acceptance.md).
+
+- **Window.** The window has no title bar; the native buttons sit over the
+  top-left corner (`lib/mac-chrome.cjs` centres them on the 48px connection
+  header or the 40px workspace header as the window moves between the two). The
+  interface leaves that corner free and the window is moved by its top strip
+  (`data-platform="darwin"` rules in `desktop-workspace-shell.css` and
+  `connection.css`). Windows has no such rules.
+- **Menus.** `commandMenuTemplate(commands, invoke, "darwin")` puts the published
+  commands inside the menus every Mac application has: About, Services and Hide
+  under the application's name; system edit roles, so that editing also works in
+  native dialogs; a Window menu with Close (Cmd+W), Minimise and Zoom. With no
+  window showing, `macIdleMenuTemplate` offers the way back and the way out.
+- **Closing.** Closing the last window hides it (`lib/mac-lifecycle.cjs`): OC
+  stays in the Dock, the OC on this computer keeps running, notifications keep
+  arriving. Nothing is asked because nothing is stopped. Quitting (Cmd+Q, the
+  menu, the Dock) asks the same question as on Windows. "Keep running in the
+  background" hides the windows; there is no tray icon, and the Dock menu
+  carries the tray's entries.
+- **Updating.** `lib/mac-updater.cjs` reads the same signed release manifest as
+  Windows and takes the `macos` installer for this CPU, which must be a zip
+  holding `OC.app`. `scripts/mac-apply-update.sh` applies it after OC has quit:
+  it checks the archive's SHA-256 again, unpacks it, checks version and
+  signature, moves the installed application aside, puts the new one in place,
+  checks health and the data that must be kept, and opens it. Any failure after
+  the swap moves the previous application back. The receipt
+  (`oc.mac-client-update/1`) has the fields of the Windows one.
+  - The installed application is the rollback baseline, so no installer is
+    cached. In-app update is unavailable, with the reason shown, when OC runs
+    from a disk image, from a translocated download, or from a location this
+    person cannot write.
+  - Signature and channel must agree: `dev-preview` is unsigned or ad-hoc
+    signed; every other channel is Developer ID signed, notarized, and of the
+    same team as the installed application.
+  - The script never removes a quarantine attribute, changes a Gatekeeper
+    setting or asks for administrator rights.
+  - `tests/mac-apply-update.test.cjs` runs the script with stand-ins for the
+    macOS tools. That proves the order of the steps, the swap and the way back;
+    it proves nothing about the real tools.
+- **State directory.** `--oc-state-root` under `/tmp`, `/var` or `/etc` is named
+  by its real location under `/private`, because the runtime refuses a path
+  that traverses a link.
+- **Local OC.** Services run under `deployment/native/parent_guard.py`, which
+  ends them when the supervisor is gone; macOS has neither Linux's parent-death
+  signal nor Windows' Job Objects.
+
+A release manifest of scope `all-desktop` lists three installers. Clients
+released before this section was written accept only `windows-first`, so the
+official manifest must not change scope until those Windows clients have been
+updated; see the handoff in
+[`docs/briefs/mac-client-catchup-handoff.md`](../../../docs/briefs/mac-client-catchup-handoff.md).
 
 ## Build on the target operating system
 
@@ -188,6 +247,10 @@ packaged icon through Electron. Optional inputs: `OC_RUNTIME_PLATFORM`,
 `OC_RELEASE_ID`, `OC_WEB_DIST`.
 
 ### Resource-only Mac developer archives
+
+This path predates the bundled native runtime: its pinned baseline is the
+`0.2.0` hardware run, whose native payload no current release can reuse. It is
+kept until a new Mac baseline exists; build on a Mac instead.
 
 When only the JavaScript, UI, version, or bundle metadata changes, the existing
 `scripts/package-validated-mac.cjs` can reuse the exact native payload from the

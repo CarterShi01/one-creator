@@ -18,14 +18,14 @@ const { MAC_RECEIPT_SCHEMA } = require("../lib/mac-updater.cjs");
 
 const script = path.join(__dirname, "..", "scripts", "mac-apply-update.sh");
 const has = (file, args = ["--version"]) => spawnSync(file, args, { encoding: "utf8" }).status === 0;
-const usable = process.platform !== "win32" && has("python3") && has("tar") && has("sha256sum")
+const usable = process.platform !== "win32" && has("python3") && has("tar") && (has("sha256sum") || has("shasum"))
   && spawnSync("sh", ["-c", "exit 0"]).status === 0;
 // macOS runs /bin/sh as bash in POSIX mode; use it as well where it exists.
 const shells = [["sh"], ...(has("bash") ? [["bash", "--posix"]] : [])];
 
 const TOOLS = {
   ditto: '#!/bin/sh\n# ditto -x -k <archive> <directory>\nexec tar -xf "$3" -C "$4"\n',
-  shasum: '#!/bin/sh\n# shasum -a 256 <file>\nexec sha256sum "$3"\n',
+  shasum: '#!/bin/sh\n# shasum -a 256 <file>\nif command -v sha256sum >/dev/null; then exec sha256sum "$3"; else exec shasum -a 256 "$3"; fi\n',
   plutil: '#!/bin/sh\nfor last; do :; done\nexec cat "$(dirname "$last")/_version"\n',
   spctl: '#!/bin/sh\nfor last; do :; done\n[ "$(cat "$last/Contents/_signature")" != "devid-rejected" ]\n',
   codesign: `#!/bin/sh
@@ -157,7 +157,7 @@ function visible(paths, receipt) {
 
 for (const shell of shells) {
   const name = shell.join(" ");
-  const options = { skip: usable ? false : "needs sh, python3, tar and sha256sum" };
+  const options = { skip: usable ? false : "needs sh, python3, tar and sha256sum or shasum" };
 
   test(`[${name}] a healthy update replaces the application and keeps what must be kept`, options, (context) => {
     const paths = fixture(context);

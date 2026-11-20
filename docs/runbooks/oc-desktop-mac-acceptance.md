@@ -1,0 +1,178 @@
+# Mac 客户端验收步骤
+
+Date: 2026-11-20
+对应代码：`feat/mac-client-catchup`（见 [交接清单](../briefs/mac-client-catchup-handoff.md)）
+对应设计：[对齐计划](../briefs/mac-client-catchup-plan.md)
+
+这份步骤给第一次拿到 Mac 环境的人用。Mac 侧的代码是对照文档写的，**一行都没有在 Mac 上运行过**；
+下面每一步都写了做法和通过标准，没通过的记下现象，不要绕过。
+
+需要两台机器更好：一台 Apple 芯片，一台 Intel。只有一台时先做 Apple 芯片。
+不要在自己日常用的账户里做第 5、6 节：用一个新建的 macOS 用户，或一台可以重置的机器。
+
+## 0. 准备
+
+| 项 | 要求 |
+|---|---|
+| macOS | 12 或更新（Electron 42 的下限） |
+| 工具 | Node.js 22、Python 3.12、`uv==0.13.7`、Xcode 命令行工具（`codesign`、`otool`） |
+| 源码 | 本分支；`python ops/source_manager.py prepare --id contexture` |
+| 状态 | `~/.oc` 不存在；`/Applications/OC.app` 不存在 |
+
+## 1. 单元测试（约 2 分钟）
+
+```sh
+npm ci --prefix frontend/client/host
+npm --prefix frontend/client/host test
+python3 -m unittest discover -s desktop/runtime_tests -v
+python3 -m unittest deployment.tests.test_parent_guard deployment.tests.test_native_runtime \
+  deployment.tests.test_build_bundle storage.providers.local.test_local -v
+```
+
+通过标准：全部通过。特别看这三项，它们在 Linux 上只能部分验证：
+
+- `test_parent_guard`：Mac 上是真实语义（父进程消失后 `getppid()` 变成 1）。
+- `test_local` 的 `test_a_directory_is_never_moved_over_an_existing_one`：Mac 上第一次真正调用
+  `renameatx_np`。
+- `tests/mac-apply-update.test.cjs`：仍然用替身工具，但这次由 Mac 的 `/bin/sh`（bash 3.2）解释脚本。
+  确认它没有被跳过（需要 `python3` 和 `tar` 在 `PATH` 上）。
+
+## 2. 构建开发包
+
+```sh
+npm --prefix frontend/workspace ci
+npm --prefix frontend/client ci && npm --prefix frontend/client run build
+npm --prefix frontend/web ci && npm --prefix frontend/web run build
+CSC_IDENTITY_AUTO_DISCOVERY=false npm --prefix frontend/client/host run dist
+npm --prefix frontend/client/host run dist:check
+```
+
+`CSC_IDENTITY_AUTO_DISCOVERY=false` 保证开发包不会被钥匙串里碰巧存在的证书签名。
+
+通过标准：
+
+- `dist/` 下有 `OC-<版本>-mac-<arm64|x64>.zip` 和 `.dmg`。
+- `dist:check` 输出 `Bundled native runtime and desktop executable verified`。
+- `unzip -l dist/OC-*-mac-*.zip | head` 顶层只有 `OC.app/`。
+- `ls dist/mac*/OC.app/Contents/Resources/updates/` 里有 `mac-apply-update.sh`，并且可执行。
+- 记录签名状态，交接清单 R3 要用：
+
+  ```sh
+  codesign -dv --verbose=4 dist/mac*/OC.app 2>&1 | egrep 'Signature|TeamIdentifier|Authority'
+  codesign --verify --deep --strict dist/mac*/OC.app; echo "verify exit $?"
+  ```
+
+## 3. 窗口、菜单、关闭（人工，约 15 分钟）
+
+把 `OC.app` 拖进「应用程序」，从那里打开。
+
+| # | 做什么 | 通过标准 |
+|---|---|---|
+| W1 | 看连接页左上角 | 红绿灯在顶栏里垂直居中，不压住「OC」标志 |
+| W2 | 选「本地启动」走完首次流程，进入工作区 | 红绿灯在侧栏顶部垂直居中，右边是完整的 `ContextOctopus`，没有被截断 |
+| W3 | 点收起侧栏的按钮 | 红绿灯不压住任何按钮；顶栏的按钮整体右移 |
+| W4 | 拖顶栏空白处；拖侧栏顶部；双击顶栏空白处 | 窗口跟着移动；双击按系统设置缩放或最小化 |
+| W5 | 点顶栏每一个控件（收起、项目目录、路径、前往、新窗口、铃铛、账户菜单） | 每个都能点，没有被当成拖动 |
+| W6 | 进入全屏再退出 | 红绿灯回到原位；全屏时左上角留白可以接受，记下观感 |
+| W7 | 菜单栏第一个菜单 | 标题是 OC；有「关于 OC」「服务」「隐藏 OC」「退出…」；「关于」显示当前版本 |
+| W8 | 「编辑」菜单；在导出诊断日志的保存对话框里用 ⌘C/⌘V | 界面里和系统对话框里都能复制粘贴 |
+| W9 | 「窗口」菜单，⌘W | 有「关闭窗口」「最小化」「缩放」；⌘W 关闭当前窗口 |
+| W10 | 只剩一个窗口时点红色按钮 | 窗口消失，程序坞图标还在（有运行指示点），**不弹任何询问** |
+| W11 | 此时看菜单栏 | 只有 OC、编辑、窗口；「打开 OC」可用 |
+| W12 | 点程序坞图标 | 窗口回到关闭前的页面 |
+| W13 | 窗口关闭状态下，让一个 Agent 发一条需要处理的消息 | 系统通知出现；点通知回到那条消息 |
+| W14 | 右键程序坞图标 | 有「打开 OC」「连接与运行状态」「检查更新」，系统自带「退出」 |
+| W15 | 本机运行着 OC 时按 ⌘Q | 弹出「取消 / 继续后台运行 / 停止本机运行并退出」；选「继续后台运行」后窗口隐藏、`curl http://127.0.0.1:8787/health/live` 仍然成功 |
+| W16 | 窗口隐藏时按 ⌘Q（先点一下程序坞让 OC 成为当前应用） | 窗口先显示出来，询问挂在窗口上，看得见 |
+| W17 | 选「停止本机运行并退出」 | 应用退出；`pgrep -fl OC.app` 没有残留进程；8787 端口不再监听 |
+| W18 | 全屏状态下点红色按钮 | 先退出全屏再隐藏，没有留下一块黑屏 |
+| W19 | 应用启动的头两秒内连续点程序坞图标 | 不弹「无法打开窗口」 |
+| W20 | 浏览器打开 `contextoctopus://connection` | OC 回到前台并显示连接页 |
+
+## 4. 本机 OC 的运行时（约 15 分钟）
+
+| # | 做什么 | 通过标准 |
+|---|---|---|
+| N1 | 「本地启动」后 `ps -axo pid,ppid,command \| grep -E 'parent_guard\|oc_app'` | 有一个 `deployment.native.parent_guard <pid> -- …` 进程，它的子进程是 `oc_app.hosts.service.main` |
+| N2 | `kill -9 <supervisor 的 pid>`（N1 里 guard 的父进程） | 20 秒内 guard 和 oc-app 都退出；8787 端口释放；再点「启动 OC」能起来，不报「端口被占用」 |
+| N3 | 在界面里「停止 OC」 | guard 和 oc-app 都退出，连接页显示「已停止」 |
+| N4 | 在项目资料目录里把一个文件夹移到另一个文件夹下；再移到一个已有同名文件夹的位置 | 第一次成功；第二次被拒绝，原文件夹和目标都没变 |
+| N5 | `/Applications/OC.app/Contents/MacOS/OC --oc-state-root=/tmp/oc-check` | 能进入连接页并显示「尚未开始」，不报 `unsafe_state` |
+| N6 | 让一个 Agent 通过 MCP 连接本机 OC 并读一条资源 | 连接成功（验证受保护的原生库 `_oc_native.so` 在 Mac 上能加载全部入口） |
+
+## 5. 应用内更新（新建的 macOS 用户里做，约 40 分钟）
+
+需要两个版本的开发包：当前版本 A 和版本号更高的 B（改 `package.json` 的 `version` 后重新构建）。
+应用内更新只认官网的已签名清单，所以这一节直接运行更新脚本，不经过界面。
+
+```sh
+APP=/Applications/OC.app            # 安装的是 A
+ZIP=$PWD/dist/OC-<B>-mac-<arch>.zip
+TX=$HOME/Library/Application\ Support/OC/updates/transactions/manual
+mkdir -p "$TX"
+REL=$(python3 -c 'import json,sys;print(json.load(open(sys.argv[1]))["release_id"])' \
+  "$APP/Contents/Resources/runtime/runtime.json")
+/bin/sh "$APP/Contents/Resources/updates/mac-apply-update.sh" \
+  --archive "$ZIP" --sha256 "$(shasum -a 256 "$ZIP" | cut -d' ' -f1)" \
+  --expected-version <B> --rollback-version <A> --rollback-release "$REL" \
+  --app "$APP" --state-root "$HOME/.oc/product" \
+  --profile "$HOME/Library/Application Support/OC" \
+  --parent-pid 99999 --receipt "$TX/receipt.json" --transaction "$TX" --allow-unsigned
+echo "exit $?"; cat "$TX/receipt.json"; tail -20 "$TX/apply.log"
+```
+
+先退出 OC 再运行（`--parent-pid` 给一个不存在的进程号即可）。
+
+| # | 场景 | 通过标准 |
+|---|---|---|
+| U1 | 未配置的客户端，A → B | 退出码 0；回执 `accepted`；`OC.app` 是 B 并自动打开；`$TX` 下没有 `rollback`、`candidate` |
+| U2 | 本机运行过 OC 并有数据，A → B | 同上；回执 `health.mode` 是 `create`，`preserved.ok` 是 `true`；打开后项目、登录都在，本机 OC 在运行 |
+| U3 | 加 `--inject-post-install-health-failure` | 退出码 2；回执 `rolled-back`；`OC.app` 仍是 A 并自动打开；数据都在 |
+| U4 | `--sha256` 改错一位 | 退出码 1；回执 `failed`；`OC.app` 没动；A 被重新打开 |
+| U5 | 去掉 `--allow-unsigned`，加 `--team-id ABCDE12345` | 退出码 1；回执写明新应用的签名状态；`OC.app` 没动 |
+| U6 | OC 没退出就运行（`--parent-pid` 给 OC 的真实进程号） | 约 60 秒后退出码 1，回执 `failed`，写明 OC 没有退出 |
+| U7 | 看 U1 的 `apply.log` 和回执里的 `candidate.signature` | 是 `AdHoc` 或 `NotSigned`。如果是 `Invalid`，记下第 2 节的 `codesign` 输出：开发包的签名状态和代码的假设不一致，见交接清单 R3 |
+
+界面部分：
+
+| # | 做什么 | 通过标准 |
+|---|---|---|
+| U8 | 连接页 →「应用更新」→「检查更新」 | 官网清单还是 `windows-first` 时显示「官网当前发布的版本还没有 Mac 安装包」，不是红色错误 |
+| U9 | 把 `OC.app` 留在「下载」里直接双击打开，再看「应用更新」 | 能看到应用是否被系统隔离运行；若是，面板提示先拖进「应用程序」 |
+| U10 | 程序坞菜单「检查更新」；「帮助」菜单「检查更新…」 | 都打开连接页并展开「应用更新」 |
+
+官网发布了包含 Mac 的清单之后，再补一次完整的界面流程：检查 → 下载 → 「升级并重启」→ 自动重开 →
+面板显示「上次升级到 B 已通过健康检查」。
+
+## 6. 安装、替换、卸载的自动化检查（一次性机器）
+
+```sh
+npm --prefix frontend/client/host run test:packaged
+CI=true OC_DESKTOP_LIFECYCLE_CI=ephemeral-only npm --prefix frontend/client/host run build:upgrade-fixture
+CI=true OC_DESKTOP_LIFECYCLE_CI=ephemeral-only npm --prefix frontend/client/host run test:lifecycle
+```
+
+通过标准：`test:packaged` 通过（这次包含 Mac 的更新入口检查）；`test:lifecycle` 输出
+`PASS: read-only DMG copy, packaged GUI, reinstall …`。
+
+## 7. 签名与公证（拿到 Apple 开发者资质之后）
+
+```sh
+export OC_DESKTOP_RELEASE=1 CSC_LINK=… CSC_KEY_PASSWORD=… APPLE_ID=… APPLE_APP_SPECIFIC_PASSWORD=… APPLE_TEAM_ID=…
+npm --prefix frontend/client/host run dist
+npm --prefix frontend/client/host run verify:release-artifact
+```
+
+通过标准：
+
+- `codesign --verify --deep --strict --verbose=2 dist/mac*/OC.app` 通过；
+  `spctl --assess --type execute --verbose=2` 显示 `accepted`、`source=Notarized Developer ID`。
+- 包内的 Python 解释器和每一个 `.so` 都带同一个团队的签名：
+  `find dist/mac*/OC.app/Contents/Resources/runtime -name '*.so' -o -name 'python3*' | xargs -n1 codesign -dv 2>&1 | grep -c TeamIdentifier`。
+- 启用强化运行时后本机 OC 仍能启动、MCP 能连接（重做 N1、N6）。
+- 用签名包重做 U1、U3，把 `--allow-unsigned` 换成 `--team-id <团队标识>`。
+
+## 记录
+
+每一项写：通过 / 没通过 / 没做，没通过的附现象和日志（`~/Library/Application Support/OC/logs`、
+`$TX/apply.log`、`~/.oc/product/instance/state/logs`）。结果追加到交接清单的「回执」一节。
