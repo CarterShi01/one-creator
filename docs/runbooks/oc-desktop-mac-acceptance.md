@@ -148,7 +148,9 @@ npm --prefix frontend/client/host run test:ui
 
 ## 5. 应用内更新（新建的 macOS 用户里做，约 40 分钟）
 
-需要两个版本的开发包：当前版本 A 和版本号更高的 B（改 `package.json` 的 `version` 后重新构建）。
+需要两个版本的开发包：当前版本 A 和版本号更高的 B。交接清单 §2.1 的目录里已经有一对现成的
+（A 是 `0.4.20`，B 是 `0.4.21`，代码相同，只差版本号），可以直接用；要自己构建 B，给 electron-builder 加
+`--config.extraMetadata.version=<B>` 重新打包即可，运行时不用重建。
 应用内更新只认官网的已签名清单，所以这一节用演练脚本直接运行应用自带的更新脚本，不经过界面：
 
 ```sh
