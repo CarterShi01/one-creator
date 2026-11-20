@@ -28,7 +28,8 @@ Mac 客户端在代码上追到了 Windows 当前的版本：窗口、菜单、�
 
 新文件（Windows 不加载或不走到）：`host/lib/mac-chrome.cjs`、`mac-lifecycle.cjs`、`mac-updater.cjs`、
 `host/scripts/mac-apply-update.sh`、`mac-update-rehearsal.sh`、`host/ui-tests/macos.spec.cjs`、
-`deployment/native/parent_guard.py`；平台台账 `host/tests/platform-ledger.json` 及其测试。
+`deployment/native/parent_guard.py`；两份平台台账（`host/tests/platform-ledger.json`、
+`deployment/native/platform-ledger.json`）及各自的测试。
 
 实现完成后请一位没有参与实现的审查者通读了整个分支差异，专找 Windows 回归和 Mac 的逻辑错误。
 结论：Windows 路径逐处等价，没有发现回归；Mac 侧发现 5 处问题，已全部修复并补了测试（`ed4cb620`）：
@@ -153,7 +154,9 @@ electron-builder 源码核对过一遍（§4 里标了哪些仍无法从文档�
 Windows 和 Mac 的代码，以及另一个平台在那里怎么做。`platform-ledger.test.cjs` 在数量变化或新文件出现
 平台分支时失败，要求当场写明另一个平台的处理；暂时不做的进 `deferred`。所以从现在起，下一次要追的
 内容就是台账里的 `deferred` 加上台账测试被改动的记录（`git log -p -- frontend/client/host/tests/platform-ledger.json`），
-不用再从头梳理。台账只覆盖客户端宿主和界面；运行时（Python）一侧仍用下面的命令比较。
+不用再从头梳理。本机 OC 的运行时（Python）一侧有同样的一份：`deployment/native/platform-ledger.json`
+和 `deployment/tests/test_platform_ledger.py`，逐文件记录每一处判断操作系统的代码和 Mac 在那里走哪条路。
+下面的命令是台账之外的兜底。
 
 这次对齐到 `origin/master` `cb13e4b2`（客户端 `0.4.20`）。下一次从这里开始比较：
 

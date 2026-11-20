@@ -65,7 +65,8 @@ superseded_by: null
     哪怕内容是「不支持，原因是…」。这条由一份台账和一个测试守住：
     `frontend/client/host/tests/platform-ledger.json` 逐文件记录平台专属代码的数量和另一个平台的做法，
     数量一变或新文件出现平台分支，`platform-ledger.test.cjs` 就失败并要求更新台账；暂时不做的写进
-    台账的 `deferred`，那就是下一次对齐的清单。
+    台账的 `deferred`，那就是下一次对齐的清单。本机 OC 的运行时有同样的一份
+    （`deployment/native/platform-ledger.json`、`deployment/tests/test_platform_ledger.py`）。
 
 ## 后果
 

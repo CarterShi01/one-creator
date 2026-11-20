@@ -1,0 +1,41 @@
+{
+  "about": "Every place where the local OC's runtime asks which system it is on, and what macOS does there. deployment/tests/test_platform_ledger.py fails when a file's count of platform checks changes or a new file gains one, so that the macOS path is written down when the check is made (ADR 0164, decision 11). The first reading of these paths for macOS found four defects; none of this has run on a Mac. To update: adjust the count and say in 'macos' what macOS does; if nothing yet, add a line to 'deferred'.",
+  "pattern": "sys\\.platform|os\\.name|platform\\.system\\(",
+  "files": {
+    "deployment/native/build_bundle.py": { "checks": 2,
+      "macos": "Build host name maps darwin to macos; the bundled interpreter is python/bin/python3 as on Linux. The macOS trim keeps only python* in python/bin." },
+    "deployment/native/bundle.py": { "checks": 2,
+      "macos": "POSIX layout: python/bin/python3 and an edge binary named caddy. macOS bundles carry no edge; the HTTPS edge is Linux-server only." },
+    "deployment/native/control.py": { "checks": 4,
+      "macos": "No console-window flags; detached start uses a new session; darwin is a supported operating system in the doctor." },
+    "deployment/native/protect.py": { "checks": 1,
+      "macos": "The pinned compiler is 'zig', not 'zig.exe'. Parallel compilers are capped from installed memory where there is no /proc." },
+    "deployment/native/release.py": { "checks": 1,
+      "macos": "Signed server releases are Linux only by design; macOS never takes this path." },
+    "deployment/native/services.py": { "checks": 1,
+      "macos": "POSIX host environment for services (no Windows system variables)." },
+    "deployment/native/state.py": { "checks": 3,
+      "macos": "Default instance root is ~/Library/Application Support/OC/instance (the desktop app passes its own root); SO_REUSEADDR is set as on Linux." },
+    "deployment/native/supervisor.py": { "checks": 5,
+      "macos": "Services start in a new session under deployment/native/parent_guard.py, which ends them when the supervisor is gone (Linux uses PR_SET_PDEATHSIG, Windows a Job Object). Stopping signals the process group." },
+    "deployment/native/winjob.py": { "checks": 2,
+      "macos": "Inert off Windows; the macOS guarantee is parent_guard.py." },
+    "deployment/portable.py": { "checks": 1,
+      "macos": "POSIX: flock, owner and mode checks, O_NOFOLLOW, directory fsync." },
+    "desktop/runtime.py": { "checks": 14,
+      "macos": "POSIX: owner-only state files and flock; the client is driven directly through distribution.client (Windows goes through WSL). A state root under /tmp or /var must be named by its real /private path, which the desktop host does." },
+    "storage/files.py": { "checks": 1,
+      "macos": "Renaming without replacing uses renameatx_np with RENAME_EXCL; Linux uses renameat2." },
+    "storage/runtime.py": { "checks": 1, "macos": "The POSIX file store; Windows has its own." },
+    "storage/providers/local/store.py": { "checks": 3,
+      "macos": "The POSIX file store; a folder move is one no-replace rename, which on macOS is renameatx_np." },
+    "storage/activation.py": { "checks": 2, "macos": "POSIX file permissions and locking for activation evidence." },
+    "storage/adapters/filesystem.py": { "checks": 1,
+      "macos": "POSIX dir_fd and O_NOFOLLOW walking from /; a path through a symlinked ancestor is refused (see desktop/runtime.py above)." }
+  },
+  "deferred": [
+    "storage/sqlite_backup.py reads /proc/self/fd; it is used by operator tools (owned_backup, storage-ops), not by the desktop backup, and is outside this ledger's scan.",
+    "desktop/runtime.py ensure_mcp_launcher writes a launcher that names a source file a protected bundle does not have; only the retired connect-agent action reaches it.",
+    "The dependency lock has been resolved for macOS arm64 only (dry run), not x86_64."
+  ]
+}
