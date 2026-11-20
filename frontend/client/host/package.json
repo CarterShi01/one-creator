@@ -103,7 +103,13 @@
         "zip"
       ],
       "category": "public.app-category.productivity",
-      "hardenedRuntime": true
+      "hardenedRuntime": true,
+      "extraResources": [
+        {
+          "from": "scripts/mac-apply-update.sh",
+          "to": "updates/mac-apply-update.sh"
+        }
+      ]
     }
   }
 }

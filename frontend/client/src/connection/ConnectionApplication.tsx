@@ -708,7 +708,7 @@ function UpdateControl({ host, defaultOpen }: { host: NativeHost; defaultOpen: b
     return off;
   }, [host]);
 
-  if (!host.updates || host.platform !== "win32") return null;
+  if (!host.updates || !["win32", "darwin"].includes(host.platform)) return null;
 
   async function act(task: () => Promise<UpdateState>) {
     if (!host.updates || working) return;
@@ -738,6 +738,7 @@ function UpdateControl({ host, defaultOpen }: { host: NativeHost; defaultOpen: b
         上次升级没有生成完成回执，请先检查当前版本和诊断信息。
       </p> : null}
       {update?.error ? <p className="oc-connection__error">{update.error}</p> : null}
+      {update?.notice ? <p>{update.notice}</p> : null}
       {phase === "available" || phase === "downloading" || phase === "downloaded" ? <>
         <h2>OC {update?.availableVersion}</h2>
         <ul>{update?.releaseNotes.map((note) => <li key={note}>{note}</li>)}</ul>

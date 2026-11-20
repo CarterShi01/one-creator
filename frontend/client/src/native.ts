@@ -90,7 +90,10 @@ export interface UpdateState {
     readonly failure: string | null;
   } | null;
   readonly error: string | null;
-  readonly signature?: "Valid" | "NotSigned";
+  /** A plain statement that is not an error, e.g. that this release has no installer for this system yet. */
+  readonly notice?: string | null;
+  /** Windows reports Authenticode status; macOS reports NotSigned, AdHoc or DeveloperID:<team>. */
+  readonly signature?: string;
 }
 
 export interface NativeHost {

@@ -50,14 +50,14 @@ function ownedRegularFile(filename) {
   } catch { return false; }
 }
 
-function lastUpdateResult(userData) {
+function lastUpdateResult(userData, schema = "oc.windows-client-update/2") {
   const filename = path.join(userData, "updates", "last-update.json");
   try {
     if (!ownedRegularFile(filename)) return null;
     const value = JSON.parse(fs.readFileSync(filename, "utf8"));
     if (!exactKeys(value, ["schema", "observed_at", "status", "candidate", "rollback",
       "preserved", "health", "failure"])
-        || value.schema !== "oc.windows-client-update/2"
+        || value.schema !== schema
         || !["started", "accepted", "rolled-back", "rollback-failed", "failed"].includes(value.status)
         || typeof value.observed_at !== "string" || !Number.isFinite(Date.parse(value.observed_at))
         || !value.candidate || !value.rollback
@@ -292,4 +292,4 @@ class DesktopUpdater {
   }
 }
 
-module.exports = { DesktopUpdater, lastUpdateResult, publicState, windowsProductVersion, windowsSignature };
+module.exports = { DesktopUpdater, exactKeys, lastUpdateResult, ownedRegularFile, publicState, windowsProductVersion, windowsSignature };

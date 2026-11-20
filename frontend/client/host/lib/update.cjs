@@ -85,36 +85,78 @@ function exactKeys(value, expected, label) {
   }
 }
 
-function parseRelease(raw, { currentVersion, platform = process.platform, arch = process.arch } = {}) {
-  let release;
-  try { release = JSON.parse(Buffer.from(raw).toString("utf8")); }
-  catch { throw new UpdateError("invalid_release", "官网更新清单不是有效 JSON。"); }
-  exactKeys(release, ["schemaVersion", "product", "scope", "version", "channel", "label", "releaseNotes", "artifacts"], "版本清单");
-  if (release.schemaVersion !== RELEASE_SCHEMA || release.product !== "OC" || release.scope !== "windows-first"
-      || !["dev-preview", "release-candidate", "stable"].includes(release.channel)
-      || !VERSION.test(release.version) || !Array.isArray(release.releaseNotes)
-      || !release.releaseNotes.length || release.releaseNotes.some((note) => typeof note !== "string" || !note.trim())) {
-    throw new UpdateError("invalid_release", "官网更新清单身份无效。");
-  }
-  if (platform !== "win32" || arch !== "x64") {
-    throw new UpdateError("unsupported_platform", "当前更新仅支持 Windows x64。");
-  }
-  if (!Array.isArray(release.artifacts) || release.artifacts.length !== 1) {
-    throw new UpdateError("invalid_release", "官网更新清单没有唯一的 Windows 安装包。");
-  }
-  const artifact = release.artifacts[0];
+// Which installers a release of each scope carries, in the order the website
+// publishes them (official/site/src/release-contract.js).
+const SCOPES = Object.freeze({
+  "windows-first": [["windows", "x64"]],
+  "all-desktop": [["windows", "x64"], ["macos", "arm64"], ["macos", "x64"]],
+});
+
+function nativeTarget(platform, arch) {
+  if (platform === "win32" && arch === "x64") return "windows:x64";
+  if (platform === "darwin" && ["x64", "arm64"].includes(arch)) return `macos:${arch}`;
+  return null;
+}
+
+function windowsArtifact(release, artifact) {
   exactKeys(artifact, ["platform", "arch", "filename", "size", "sha256", "contentType", "signing", "available"], "安装包");
   const filename = `OC-${release.version}-win-x64.exe`;
   if (artifact.platform !== "windows" || artifact.arch !== "x64" || artifact.filename !== filename
       || !Number.isSafeInteger(artifact.size) || artifact.size <= 0 || artifact.size > MAX_INSTALLER_BYTES
       || !SHA256.test(artifact.sha256) || artifact.contentType !== "application/vnd.microsoft.portable-executable"
-      || !["unsigned", "authenticode"].includes(artifact.signing) || artifact.available !== true
+      || !["unsigned", "authenticode"].includes(artifact.signing) || typeof artifact.available !== "boolean"
       || (release.channel === "dev-preview" ? artifact.signing !== "unsigned" : artifact.signing !== "authenticode")) {
     throw new UpdateError("invalid_release", "官网 Windows 安装包元数据无效。");
   }
+}
+
+const MAC_CONTENT_TYPES = Object.freeze({ zip: "application/zip", dmg: "application/x-apple-diskimage" });
+
+function macArtifact(release, artifact, arch) {
+  exactKeys(artifact, ["platform", "arch", "filename", "size", "sha256", "contentType", "signing", "available"], "安装包");
+  const extension = typeof artifact.filename === "string" ? artifact.filename.split(".").pop() : "";
+  if (artifact.platform !== "macos" || artifact.arch !== arch || !Object.hasOwn(MAC_CONTENT_TYPES, extension)
+      || artifact.filename !== `OC-${release.version}-mac-${arch}.${extension}`
+      || !Number.isSafeInteger(artifact.size) || artifact.size <= 0 || artifact.size > MAX_INSTALLER_BYTES
+      || !SHA256.test(artifact.sha256) || artifact.contentType !== MAC_CONTENT_TYPES[extension]
+      || !["unsigned", "developer-id-notarized"].includes(artifact.signing) || typeof artifact.available !== "boolean"
+      || (release.channel === "dev-preview" ? artifact.signing !== "unsigned" : artifact.signing !== "developer-id-notarized")) {
+    throw new UpdateError("invalid_release", "官网 Mac 安装包元数据无效。");
+  }
+}
+
+function parseRelease(raw, { currentVersion, platform = process.platform, arch = process.arch } = {}) {
+  let release;
+  try { release = JSON.parse(Buffer.from(raw).toString("utf8")); }
+  catch { throw new UpdateError("invalid_release", "官网更新清单不是有效 JSON。"); }
+  exactKeys(release, ["schemaVersion", "product", "scope", "version", "channel", "label", "releaseNotes", "artifacts"], "版本清单");
+  const targets = Object.hasOwn(SCOPES, release.scope) ? SCOPES[release.scope] : null;
+  if (release.schemaVersion !== RELEASE_SCHEMA || release.product !== "OC" || !targets
+      || !["dev-preview", "release-candidate", "stable"].includes(release.channel)
+      || !VERSION.test(release.version) || !Array.isArray(release.releaseNotes)
+      || !release.releaseNotes.length || release.releaseNotes.some((note) => typeof note !== "string" || !note.trim())) {
+    throw new UpdateError("invalid_release", "官网更新清单身份无效。");
+  }
+  const own = nativeTarget(platform, arch);
+  if (!own) throw new UpdateError("unsupported_platform", "当前更新仅支持 Windows x64 和 Mac。");
+  if (!Array.isArray(release.artifacts) || release.artifacts.length !== targets.length) {
+    throw new UpdateError("invalid_release", release.scope === "windows-first"
+      ? "官网更新清单没有唯一的 Windows 安装包。" : "官网更新清单的安装包与发布范围不一致。");
+  }
+  // Every installer the release lists is checked, not only this computer's: a
+  // manifest that is wrong anywhere is not a manifest to act on.
+  targets.forEach(([targetPlatform, targetArch], index) => {
+    if (targetPlatform === "windows") windowsArtifact(release, release.artifacts[index]);
+    else macArtifact(release, release.artifacts[index], targetArch);
+  });
+  const artifact = release.artifacts[targets.findIndex(([targetPlatform, targetArch]) => `${targetPlatform}:${targetArch}` === own)];
+  if (!artifact) throw new UpdateError("platform_not_released", "这个版本暂未提供 Mac 安装包。");
+  if (artifact.available !== true) {
+    throw new UpdateError("invalid_release", platform === "win32" ? "官网 Windows 安装包元数据无效。" : "官网 Mac 安装包元数据无效。");
+  }
   return {
     release,
-    artifact: { ...artifact, url: `${OFFICIAL_ORIGIN}/downloads/oc/${release.version}/${filename}` },
+    artifact: { ...artifact, url: `${OFFICIAL_ORIGIN}/downloads/oc/${release.version}/${artifact.filename}` },
     updateAvailable: compareVersions(release.version, currentVersion) > 0,
   };
 }
@@ -218,6 +260,6 @@ function fileSha256(filename) {
 
 module.exports = {
   DOWNLOAD_TIMEOUT_MS, MAX_INSTALLER_BYTES, METADATA_TIMEOUT_MS, OFFICIAL_ORIGIN, PUBLIC_KEY_B64, RELEASE_PATH, SIGNATURE_PATH,
-  SIGNATURE_SCHEMA, UpdateError, compareVersions, downloadArtifact,
+  SCOPES, SIGNATURE_SCHEMA, UpdateError, compareVersions, downloadArtifact,
   fetchRelease, fileSha256, parseRelease, signatureMessage, verifyReleaseSignature,
 };

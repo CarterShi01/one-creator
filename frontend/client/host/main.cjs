@@ -18,7 +18,7 @@ const { apiRequest, createApiProxy } = require("./lib/api-proxy.cjs");
 const { openPathRequest } = require("./lib/open-path.cjs");
 const { createCredentialStore } = require("./lib/credential-store.cjs");
 const { createDeviceAuth, deviceLabel } = require("./lib/device-auth.cjs");
-const { DesktopUpdater } = require("./lib/desktop-updater.cjs");
+const { createDesktopUpdater } = require("./lib/mac-updater.cjs");
 const { createDiagnostics, diagnosticOperationId } = require("./lib/diagnostics.cjs");
 const { createDiagnosticRequest, createDiagnosticFetch } = require("./lib/diagnostic-request.cjs");
 const { createQueryPersistence } = require("./lib/query-persistence.cjs");
@@ -239,7 +239,7 @@ function notify(channel, value, except = null) {
   }
 }
 
-const desktopUpdater = new DesktopUpdater({
+const desktopUpdater = createDesktopUpdater({
   fetcher: (url, init) => net.fetch(url, init),
   currentVersion: app.getVersion(), userData: app.getPath("userData"),
   packaged: app.isPackaged, resourcesPath: process.resourcesPath, executablePath: process.execPath,
@@ -937,6 +937,7 @@ else {
         resourcesPath: process.resourcesPath, installDirectory: path.dirname(process.execPath),
         stateRoot: data.root, executablePath: process.execPath,
         parentPid: process.pid, receiptPath: path.join(app.getPath("userData"), "updates", "last-update.json"),
+        customStateRoot: data.custom,
       });
       if (lastState.mode === "create") await invoke("stop");
       const child = spawn(plan.file, plan.args, { detached: true, windowsHide: true, stdio: "ignore" });
@@ -1020,7 +1021,7 @@ else {
         log("host", { event: "connection", state: "error", server: currentOrigin });
       });
     }
-    if (process.platform === "win32" && process.arch === "x64") {
+    if (desktopUpdater.status().phase !== "unsupported") {
       void desktopUpdater.check().catch(() => { /* The update panel reports a bounded error. */ });
     }
     statusTimer = setInterval(() => {
