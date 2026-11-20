@@ -83,7 +83,7 @@ export interface UpdateState {
   readonly rollbackReady: boolean;
   readonly rollbackIssue: string | null;
   readonly lastUpdate: {
-    readonly status: "started" | "accepted" | "rolled-back" | "rollback-failed" | "failed";
+    readonly status: "started" | "accepted" | "rolled-back" | "interrupted" | "rollback-failed" | "failed";
     readonly observedAt: string;
     readonly candidateVersion: string;
     readonly rollbackVersion: string;

@@ -363,6 +363,12 @@ test("the Mac receipt is read with the Mac schema and a Windows receipt is not m
   assert.equal(new DesktopUpdater({ ...options, platform: "win32", arch: "x64" }).status().lastUpdate, null);
   fs.writeFileSync(path.join(place.userData, "updates", "last-update.json"), JSON.stringify({ ...receipt, schema: "oc.windows-client-update/2" }));
   assert.equal(new MacDesktopUpdater({ ...options, platform: "darwin" }).status().lastUpdate, null);
+  // An interrupted update carries no health and no preservation result, and is still shown; only macOS has it.
+  const interrupted = { ...receipt, status: "interrupted", preserved: null, health: null, failure: "The update was interrupted before it finished." };
+  fs.writeFileSync(path.join(place.userData, "updates", "last-update.json"), JSON.stringify(interrupted));
+  assert.equal(new MacDesktopUpdater({ ...options, platform: "darwin" }).status().lastUpdate.status, "interrupted");
+  fs.writeFileSync(path.join(place.userData, "updates", "last-update.json"), JSON.stringify({ ...interrupted, schema: "oc.windows-client-update/2" }));
+  assert.equal(new DesktopUpdater({ ...options, platform: "win32", arch: "x64" }).status().lastUpdate, null);
 });
 
 test("the packaged Mac application carries its own update script and the main process plans by platform", () => {

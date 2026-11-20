@@ -193,7 +193,7 @@ layout, in a browser. The acceptance steps are in
   signature, moves the installed application aside, puts the new one in place,
   checks health and the data that must be kept, and opens it. Any failure after
   the swap moves the previous application back, and so does being interrupted
-  (logging out, shutting down). The receipt (`oc.mac-client-update/1`) has the
+  (logging out, shutting down), which the receipt records as `interrupted`. The receipt (`oc.mac-client-update/1`) has the
   fields of the Windows one. Once OC has quit the script never ends silently:
   a Mac that is not in the state the client saw gets a `failed` receipt and OC
   is opened again.

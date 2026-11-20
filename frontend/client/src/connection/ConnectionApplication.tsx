@@ -730,6 +730,9 @@ function UpdateControl({ host, defaultOpen }: { host: NativeHost; defaultOpen: b
       {update?.lastUpdate?.status === "rolled-back" ? <p className="oc-connection__error">
         上次候选版本未通过健康检查，OC 已自动恢复到 {update.lastUpdate.rollbackVersion}。
       </p> : null}
+      {update?.lastUpdate?.status === "interrupted" ? <p className="oc-connection__error">
+        上次升级被打断（例如注销或关机），OC 已放回 {update.lastUpdate.rollbackVersion}，可以重新升级。
+      </p> : null}
       {update?.lastUpdate?.status === "rollback-failed" ? <p className="oc-connection__error">
         上次升级及自动回滚均未完成，请停止继续升级并导出诊断信息。
       </p> : null}

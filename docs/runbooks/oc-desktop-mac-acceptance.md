@@ -143,7 +143,7 @@ frontend/client/host/scripts/mac-update-rehearsal.sh dist/OC-<B>-mac-<arch>.zip
 | U4 | `--sha256` 改错一位 | 退出码 1；回执 `failed`；`OC.app` 没动；A 被重新打开 |
 | U5 | 去掉 `--allow-unsigned`，加 `--team-id ABCDE12345` | 退出码 1；回执写明新应用的签名状态；`OC.app` 没动 |
 | U6 | OC 没退出就运行（`--parent-pid` 给 OC 的真实进程号） | 约 60 秒后退出码 1，回执 `failed`，写明 OC 没有退出 |
-| U6b | 更新进行到一半时注销当前用户（U2 的场景，看到新版本的本机 OC 正在启动时注销） | 重新登录后「应用程序」里仍是 A，能正常打开；回执 `rolled-back`，失败原因写明被中断 |
+| U6b | 更新进行到一半时注销当前用户（U2 的场景，看到新版本的本机 OC 正在启动时注销） | 重新登录后「应用程序」里仍是 A，能正常打开；回执 `interrupted`；「应用更新」面板提示上次升级被打断、已放回 A |
 | U7 | 看 U1 的 `apply.log` 和回执里的 `candidate.signature` | 是 `AdHoc` 或 `NotSigned`。如果是 `Invalid`，记下第 2 节的 `codesign` 输出：开发包的签名状态和代码的假设不一致，见交接清单 R3 |
 
 界面部分：

@@ -93,7 +93,7 @@ tool() {
   esac
 }
 DITTO=$(tool ditto) CODESIGN=$(tool codesign) SPCTL=$(tool spctl) PLUTIL=$(tool plutil)
-SHASUM=$(tool shasum) OPEN=$(tool open) CURL=$(tool curl) PS=$(tool ps)
+SHASUM=$(tool shasum) OPEN=$(tool open) CURL=$(tool curl) PS=$(tool ps) STAT=$(tool stat)
 
 candidate_dir="$transaction/candidate"
 candidate_app="$candidate_dir/OC.app"
@@ -113,14 +113,32 @@ preserved="null"
 
 fail() { failure=$1; echo "FAILED: $1"; return 1; }
 
+# Open OC again, on the data directory it was using.
+reopen() {
+  if [ "$custom_state_root" = "1" ]; then "$OPEN" -n "$app" --args "$1" "--oc-state-root=$state_root"
+  else "$OPEN" -n "$app" --args "$1"
+  fi
+}
+
 # Stop before anything was looked at or changed: say why, and open OC again.
 refuse() {
   failure=$1
   status="failed"
   echo "REFUSED: $1"
   write_receipt
-  "$OPEN" -n "$app" --args --update-failed
+  reopen --update-failed
   exit 1
+}
+
+# OC must be gone before it can be replaced, or opened again: a second copy
+# started while the first is still quitting would simply give way to it.
+wait_for_parent() {
+  remaining=240
+  while kill -0 "$parent_pid" 2>/dev/null; do
+    [ "$remaining" -gt 0 ] || return 1
+    sleep 0.25 2>/dev/null || sleep 1
+    remaining=$((remaining - 1))
+  done
 }
 
 # ---- receipt -----------------------------------------------------------------
@@ -406,21 +424,12 @@ assert_preserved() {
 resume_installed() {
   state=$(runtime_call "$app" status) || state="none unknown"
   case "$state" in create\ *) runtime_call "$app" start >/dev/null ;; esac
-  if [ "$custom_state_root" = "1" ]; then "$OPEN" -n "$app" --args "$1" "--oc-state-root=$state_root"
-  else "$OPEN" -n "$app" --args "$1"
-  fi
+  reopen "$1"
 }
 
 # ---- before anything is changed -----------------------------------------------
 
 prepare() {
-  remaining=240
-  while kill -0 "$parent_pid" 2>/dev/null; do
-    [ "$remaining" -gt 0 ] || { fail "OC did not exit before the update deadline."; return 1; }
-    sleep 0.25 2>/dev/null || sleep 1
-    remaining=$((remaining - 1))
-  done
-
   actual=$("$SHASUM" -a 256 "$archive" | awk '{ print $1 }')
   [ "$actual" = "$sha256" ] || { fail "The update archive differs from its approved SHA-256."; return 1; }
 
@@ -470,34 +479,53 @@ swapped=0
 interrupted() {
   trap '' TERM INT HUP
   echo "Interrupted."
-  if [ "$swapped" = "1" ] && [ "$status" = "started" ]; then
-    failure="The update was interrupted before it finished."
-    if [ -d "$rollback_app" ]; then
-      # The previous application is still aside: whatever stands in its place is the unfinished one.
-      [ ! -e "$app" ] || mv "$app" "$failed_dir/OC.app"
-      if mv "$rollback_app" "$app"; then status="rolled-back"; else status="rollback-failed"; fi
-    elif [ -d "$app" ] && [ -d "$candidate_app" ]; then
-      # Nothing had been moved yet.
-      status="failed"
-    elif [ -d "$app" ]; then
-      # It was already moved back when the interruption came; leave it where it is.
-      status="rolled-back"
-    else
-      status="rollback-failed"
-    fi
-    # No health check here: the system is taking processes down. The receipt
-    # says so by carrying no health and no preservation result.
-    health="null"
-    preserved="null"
+  if [ "$status" != "started" ]; then
+    # The outcome was already decided; make sure it is the one on record.
     write_receipt
+    exit 1
   fi
+  failure="The update was interrupted before it finished."
+  # No health check here: the system is taking processes down. The receipt
+  # says so by carrying no health and no preservation result.
+  health="null"
+  preserved="null"
+  if [ "$swapped" != "1" ]; then
+    status="failed"
+  elif [ -d "$rollback_app" ]; then
+    # The previous application is still aside: whatever stands in its place is the unfinished one.
+    if [ -e "$app" ] && ! mv "$app" "$failed_dir/OC.app"; then status="rollback-failed"
+    elif mv "$rollback_app" "$app"; then status="interrupted"
+    else status="rollback-failed"
+    fi
+  elif [ -d "$app" ] && [ -d "$candidate_app" ]; then
+    # Nothing had been moved yet.
+    status="failed"
+  elif [ -d "$app" ]; then
+    # It was already moved back when the interruption came; leave it where it is.
+    status="interrupted"
+  else
+    status="rollback-failed"
+  fi
+  write_receipt
   exit 1
 }
 trap interrupted TERM INT HUP
 
+if ! wait_for_parent; then
+  # OC is still running, so there is nothing to open again.
+  failure="OC did not exit before the update deadline."
+  status="failed"
+  echo "FAILED: $failure"
+  write_receipt
+  exit 1
+fi
 [ -f "$archive" ] && [ ! -L "$archive" ] || refuse "The update archive is missing or is not one regular file."
 [ -d "$state_root" ] && [ -d "$profile" ] || refuse "The OC state or profile directory does not exist."
-write_receipt || { "$OPEN" -n "$app" --args --update-failed; exit 1; }
+# The swap is a rename. Across volumes it would become a copy that can be cut
+# short, leaving half an application on either side.
+[ "$("$STAT" -f %d "$(dirname "$app")")" = "$("$STAT" -f %d "$transaction")" ] \
+  || refuse "The application and its update files are on different volumes; replace OC by hand."
+write_receipt || { reopen --update-failed; exit 1; }
 
 if ! prepare; then
   status="failed"
@@ -543,5 +571,5 @@ fi
 status="rollback-failed"
 failure="$first_failure Rollback: the previous application could not be restored and verified."
 write_receipt
-[ ! -d "$app" ] || "$OPEN" -n "$app" --args --update-failed
+[ ! -d "$app" ] || reopen --update-failed
 exit 1

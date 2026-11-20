@@ -16,7 +16,7 @@ function sources(directory, extensions) {
   for (const entry of fs.readdirSync(directory, { withFileTypes: true })) {
     const target = path.join(directory, entry.name);
     if (entry.isDirectory()) { if (entry.name !== "node_modules") found.push(...sources(target, extensions)); }
-    else if (extensions.includes(path.extname(entry.name))) found.push(target);
+    else if (extensions.includes(path.extname(entry.name)) && !/\.test\.tsx?$/.test(entry.name)) found.push(target);
   }
   return found;
 }

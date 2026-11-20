@@ -58,7 +58,9 @@ function lastUpdateResult(userData, schema = "oc.windows-client-update/2") {
     if (!exactKeys(value, ["schema", "observed_at", "status", "candidate", "rollback",
       "preserved", "health", "failure"])
         || value.schema !== schema
-        || !["started", "accepted", "rolled-back", "rollback-failed", "failed"].includes(value.status)
+        || !["started", "accepted", "rolled-back", "interrupted", "rollback-failed", "failed"].includes(value.status)
+        // Only the macOS script can be interrupted mid-swap and say so; Windows never writes this status.
+        || (value.status === "interrupted" && schema === "oc.windows-client-update/2")
         || typeof value.observed_at !== "string" || !Number.isFinite(Date.parse(value.observed_at))
         || !value.candidate || !value.rollback
         || !/^\d+\.\d+\.\d+$/.test(value.candidate.app_version)

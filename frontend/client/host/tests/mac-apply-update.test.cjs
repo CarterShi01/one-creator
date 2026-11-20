@@ -44,6 +44,7 @@ esac
   open: '#!/bin/sh\necho "open $*" >>"$OC_TEST_LOG"\n',
   curl: '#!/bin/sh\necho "curl" >>"$OC_TEST_LOG"\nprintf \'{"schema":"oc.server-info/1","api_contract":1}\'\n',
   ps: '#!/bin/sh\nexit 0\n',
+  stat: '#!/bin/sh\n# stat -f %d <path>: the device a path is on\nexec stat -c %d "$3"\n',
 };
 
 // The stand-in facade: answers status/start/stop from a small behaviour file
@@ -312,6 +313,22 @@ echo "99999 /Volumes/Backup${paths.app}/Contents/MacOS/OC"
     assert.equal(first.calls.at(-1), `open -n ${noState.app} --args --update-failed`);
     assert.equal(first.installed, "0.4.18");
 
+    // It is opened on the data directory it was using, not on the default one.
+    const custom = fixture(context);
+    fs.rmSync(custom.archive);
+    const reopened = apply(shell, custom, ["--allow-unsigned", "--custom-state-root"]);
+    assert.equal(reopened.calls.at(-1), `open -n ${custom.app} --args --update-failed --oc-state-root=${custom.state}`);
+
+    // The swap is a rename; an application on another volume than its update files is not swapped.
+    const elsewhere = fixture(context);
+    fs.writeFileSync(path.join(elsewhere.tools, "stat"),
+      '#!/bin/sh\ncase "$3" in *"My Applications"*) echo 11 ;; *) echo 22 ;; esac\n', { mode: 0o755 });
+    const split = apply(shell, elsewhere, ["--allow-unsigned"]);
+    assert.equal(split.status, 1, split.log);
+    assert.match(split.receipt.failure, /different volumes/);
+    assert.equal(split.installed, "0.4.18");
+    assert.equal(split.calls.at(-1), `open -n ${elsewhere.app} --args --update-failed`);
+
     const noArchive = fixture(context);
     fs.rmSync(noArchive.archive);
     const second = apply(shell, noArchive, ["--allow-unsigned"]);
@@ -339,12 +356,33 @@ echo "99999 /Volumes/Backup${paths.app}/Contents/MacOS/OC"
     assert.equal(result.code, 1, JSON.stringify(result));
     assert.equal(fs.readFileSync(path.join(paths.app, "Contents", "_version"), "utf8").trim(), "0.4.18");
     const receipt = JSON.parse(fs.readFileSync(paths.receipt, "utf8"));
-    assert.equal(receipt.status, "rolled-back");
+    // Its own status: nothing could be checked while the session was going down, and the receipt does not pretend otherwise.
+    assert.equal(receipt.status, "interrupted");
     assert.match(receipt.failure, /interrupted/);
-    // Nothing could be checked while the session was going down, and the receipt does not pretend otherwise.
     assert.equal(receipt.health, null);
     assert.equal(receipt.preserved, null);
+    // The person is told: this receipt is one the client shows.
+    assert.deepEqual(visible(paths, receipt), { status: "interrupted", observedAt: receipt.observed_at,
+      candidateVersion: "0.4.19", rollbackVersion: "0.4.18", failure: "The update was interrupted before it finished." });
     assert.equal(fs.existsSync(path.join(paths.transaction, "failed", "OC.app")), true, "the unfinished application is kept aside, not left in place");
+  });
+
+  test(`[${name}] an interruption before anything was moved is recorded as a failure that changed nothing`, options, async (context) => {
+    // The installed application hangs on its first status, which is asked before the swap.
+    const paths = fixture(context, { installed: { behaviour: { slowCall: 1 } } });
+    const child = spawn(shell[0], [...shell.slice(1), ...argumentsFor(paths, ["--allow-unsigned"])], {
+      detached: true, stdio: "ignore", env: { PATH: process.env.PATH, HOME: os.homedir(), OC_TEST_LOG: paths.log },
+    });
+    const exited = new Promise((resolve) => child.once("exit", (code) => resolve(code)));
+    for (let waited = 0; !fs.readFileSync(paths.log, "utf8").includes("runtime 0.4.18 status") && waited < 300; waited += 1) {
+      await new Promise((resolve) => setTimeout(resolve, 100));
+    }
+    process.kill(-child.pid, "SIGTERM");
+    assert.equal(await exited, 1);
+    assert.equal(fs.readFileSync(path.join(paths.app, "Contents", "_version"), "utf8").trim(), "0.4.18");
+    const receipt = JSON.parse(fs.readFileSync(paths.receipt, "utf8"));
+    assert.equal(receipt.status, "failed");
+    assert.match(receipt.failure, /interrupted/);
   });
 
   test(`[${name}] an interruption while the previous application is being put back leaves it in place`, options, async (context) => {
@@ -362,7 +400,7 @@ echo "99999 /Volumes/Backup${paths.app}/Contents/MacOS/OC"
     assert.equal(fs.readFileSync(path.join(paths.app, "Contents", "_version"), "utf8").trim(), "0.4.18",
       "the restored application must not be moved aside by the interruption");
     const receipt = JSON.parse(fs.readFileSync(paths.receipt, "utf8"));
-    assert.equal(receipt.status, "rolled-back");
+    assert.equal(receipt.status, "interrupted");
     assert.match(receipt.failure, /interrupted/);
     assert.equal(fs.readFileSync(path.join(paths.transaction, "failed", "OC.app", "Contents", "_version"), "utf8").trim(), "0.4.19");
   });
