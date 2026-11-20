@@ -168,26 +168,35 @@ layout, in a browser. The acceptance steps are in
   header or the 40px workspace header as the window moves between the two). The
   interface leaves that corner free and the window is moved by its top strip
   (`data-platform="darwin"` rules in `desktop-workspace-shell.css` and
-  `connection.css`). Windows has no such rules.
+  `connection.css`). In full screen macOS takes the buttons away; the window
+  reports that (`window.oc.windowState`) and the interface takes its corner
+  back. The screens shown before the shell borrow a strip that only macOS
+  renders. Windows has none of these rules.
 - **Menus.** `commandMenuTemplate(commands, invoke, "darwin")` puts the published
   commands inside the menus every Mac application has: About, Services and Hide
   under the application's name; system edit roles, so that editing also works in
   native dialogs; a Window menu with Close (Cmd+W), Minimise and Zoom. With no
   window showing, `macIdleMenuTemplate` offers the way back and the way out.
+  Quitting is always the product's own command, never the system role, so the
+  question cannot be bypassed.
 - **Closing.** Closing the last window hides it (`lib/mac-lifecycle.cjs`): OC
   stays in the Dock, the OC on this computer keeps running, notifications keep
   arriving. Nothing is asked because nothing is stopped. Quitting (Cmd+Q, the
   menu, the Dock) asks the same question as on Windows. "Keep running in the
   background" hides the windows; there is no tray icon, and the Dock menu
-  carries the tray's entries.
+  carries the tray's entries. Coming back from the Dock shows every window that
+  was hidden.
 - **Updating.** `lib/mac-updater.cjs` reads the same signed release manifest as
   Windows and takes the `macos` installer for this CPU, which must be a zip
   holding `OC.app`. `scripts/mac-apply-update.sh` applies it after OC has quit:
   it checks the archive's SHA-256 again, unpacks it, checks version and
   signature, moves the installed application aside, puts the new one in place,
   checks health and the data that must be kept, and opens it. Any failure after
-  the swap moves the previous application back. The receipt
-  (`oc.mac-client-update/1`) has the fields of the Windows one.
+  the swap moves the previous application back, and so does being interrupted
+  (logging out, shutting down). The receipt (`oc.mac-client-update/1`) has the
+  fields of the Windows one. Once OC has quit the script never ends silently:
+  a Mac that is not in the state the client saw gets a `failed` receipt and OC
+  is opened again.
   - The installed application is the rollback baseline, so no installer is
     cached. In-app update is unavailable, with the reason shown, when OC runs
     from a disk image, from a translocated download, or from a location this
@@ -200,6 +209,13 @@ layout, in a browser. The acceptance steps are in
   - `tests/mac-apply-update.test.cjs` runs the script with stand-ins for the
     macOS tools. That proves the order of the steps, the swap and the way back;
     it proves nothing about the real tools.
+  - `scripts/mac-update-rehearsal.sh <zip>` runs the installed application's
+    own update script against a zip built on a test Mac, for the acceptance
+    run. It checks no release signature and is not shipped.
+- **Journeys.** `ui-tests/macos.spec.cjs` drives the real main process on a
+  Mac (window buttons, menus, closing and the Dock, the quit question) and is
+  skipped elsewhere; `ui-contract/macos-window.spec.ts` checks the layout in a
+  browser on any system.
 - **State directory.** `--oc-state-root` under `/tmp`, `/var` or `/etc` is named
   by its real location under `/private`, because the runtime refuses a path
   that traverses a link.

@@ -137,11 +137,12 @@ frontend/client/host/scripts/mac-update-rehearsal.sh dist/OC-<B>-mac-<arch>.zip
 | # | 场景 | 通过标准 |
 |---|---|---|
 | U1 | 未配置的客户端，A → B | 退出码 0；回执 `accepted`；`OC.app` 是 B 并自动打开；事务目录下没有 `rollback`、`candidate` |
-| U2 | 本机运行过 OC 并有数据，A → B | 同上；回执 `health.mode` 是 `create`，`preserved.ok` 是 `true`；打开后项目、登录都在，本机 OC 在运行 |
+| U2 | 本机运行过 OC 并有数据，A → B | 同上；回执 `health.mode` 是 `create`，`preserved.ok` 是 `true`；打开后项目都在，本机 OC 在运行。记录升级后是否弹出钥匙串授权、是否仍是已登录（未签名的包每次构建签名不同，可能要重新授权这台电脑，见交接清单 R15） |
 | U3 | 演练脚本加 `--inject-failure` | 退出码 2；回执 `rolled-back`；`OC.app` 仍是 A 并自动打开；数据都在 |
 | U4 | `--sha256` 改错一位 | 退出码 1；回执 `failed`；`OC.app` 没动；A 被重新打开 |
 | U5 | 去掉 `--allow-unsigned`，加 `--team-id ABCDE12345` | 退出码 1；回执写明新应用的签名状态；`OC.app` 没动 |
 | U6 | OC 没退出就运行（`--parent-pid` 给 OC 的真实进程号） | 约 60 秒后退出码 1，回执 `failed`，写明 OC 没有退出 |
+| U6b | 更新进行到一半时注销当前用户（U2 的场景，看到新版本的本机 OC 正在启动时注销） | 重新登录后「应用程序」里仍是 A，能正常打开；回执 `rolled-back`，失败原因写明被中断 |
 | U7 | 看 U1 的 `apply.log` 和回执里的 `candidate.signature` | 是 `AdHoc` 或 `NotSigned`。如果是 `Invalid`，记下第 2 节的 `codesign` 输出：开发包的签名状态和代码的假设不一致，见交接清单 R3 |
 
 界面部分：
