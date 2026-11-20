@@ -12,10 +12,11 @@ import { mockM5Api, mockM6KnowledgeSystemApi, mockM6TodayApi, mockProbeApi } fro
 /** Where the native host puts the buttons (host/lib/mac-chrome.cjs), with a margin. */
 const BUTTONS = { left: 0, top: 0, right: 14 + 56 + 6, bottom: 40 };
 
-async function nativeHost(page: Page, platform: string, state: { mode: string | null; phase: string } = { mode: "join", phase: "ready" }) {
-  await page.addInitScript(({ platform, state }) => {
+async function nativeHost(page: Page, platform: string, state: { mode: string | null; phase: string } = { mode: "join", phase: "ready" },
+  lastUpdate: UpdateState["lastUpdate"] = null) {
+  await page.addInitScript(({ platform, state, lastUpdate }) => {
     const update: UpdateState = { phase: "up-to-date", currentVersion: "0.4.18", availableVersion: "0.4.18", channel: "dev-preview",
-      releaseNotes: [], progress: 0, rollbackReady: true, rollbackIssue: null, lastUpdate: null, error: null,
+      releaseNotes: [], progress: 0, rollbackReady: true, rollbackIssue: null, lastUpdate, error: null,
       notice: platform === "darwin" ? "官网当前发布的版本还没有 Mac 安装包。Mac 版本发布后，可以在这里升级。" : null };
     Object.assign(window, {
       oc: {
@@ -41,7 +42,7 @@ async function nativeHost(page: Page, platform: string, state: { mode: string | 
         },
       },
     });
-  }, { platform, state });
+  }, { platform, state, lastUpdate });
 }
 
 const region = (page: Page, selector: string) => page.locator(selector).first().evaluate((element) => {
@@ -215,4 +216,18 @@ test("Windows never takes the full-screen attribute", async ({ page }) => {
   // The Windows host has the same bridge member; the interface does not listen to it.
   expect(await page.evaluate(() => typeof (window as Window & { ocFullScreen?: unknown }).ocFullScreen)).toBe("undefined");
   await expect(page.locator("html")).not.toHaveAttribute("data-oc-fullscreen", "");
+});
+
+test("an update that was interrupted and put back is said in plain words", async ({ page }) => {
+  await nativeHost(page, "darwin", { mode: "join", phase: "ready" }, {
+    status: "interrupted", observedAt: "2026-11-20T08:00:00Z", candidateVersion: "0.4.19", rollbackVersion: "0.4.18",
+    failure: "The update was interrupted before it finished.",
+  });
+  await page.goto("/connect?updates=1");
+  const updates = page.locator("details.oc-update");
+  await expect(updates).toHaveJSProperty("open", true);
+  await expect(updates.getByText("上次升级被打断（例如注销或关机），OC 已放回 0.4.18，可以重新升级。")).toBeVisible();
+  // It is not also reported as a failed health check or a missing receipt.
+  await expect(updates.getByText("未通过健康检查")).toHaveCount(0);
+  await expect(updates.getByText("没有生成完成回执")).toHaveCount(0);
 });

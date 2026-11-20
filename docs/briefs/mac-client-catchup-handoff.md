@@ -69,8 +69,8 @@ Mac 客户端在代码上追到了 Windows 当前的版本：窗口、菜单、�
 | 其中更新脚本 `mac-apply-update.test.cjs` | 28 项通过，`sh`（dash）和 `bash --posix` 各跑一遍，路径里带空格。**用的是替身工具**（见下） |
 | 客户端 `tsc -b`、`oxlint`、架构边界、`vite build`、产物检查 | 全部通过 |
 | 共享工作区包 `tsc -b`、lint、单测 | 通过（98 项）；Web 包 `tsc -b` 通过 |
-| 界面合同测试（Chromium，96 项） | 93 通过，3 跳过。`resource-stream.spec.ts` 要起一个真实的 Python 服务，需设 `OC_DESKTOP_PYTHON` 指向装了产品依赖的解释器，否则它会失败 |
-| 其中 `macos-window.spec.ts` | 9 项通过；截图在 `frontend/client/output/macos-window/` |
+| 界面合同测试（Chromium，97 项） | 94 通过，3 跳过。`resource-stream.spec.ts` 要起一个真实的 Python 服务，需设 `OC_DESKTOP_PYTHON` 指向装了产品依赖的解释器，否则它会失败 |
+| 其中 `macos-window.spec.ts` | 10 项通过；截图在 `frontend/client/output/macos-window/` |
 | `deployment.tests.test_parent_guard` | 7 项通过，用真实进程：强杀 supervisor 后服务先被要求停止再退出 |
 | `deployment.tests.test_native_runtime` | 48 项通过 |
 | `test_build_bundle`、`test_protect` | 22 项（6 跳过，需要 uv 和平台归档） |
