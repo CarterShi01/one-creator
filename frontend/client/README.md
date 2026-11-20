@@ -60,6 +60,30 @@ run app:build` (`frontend/client/host/scripts/build-app.cjs`) builds this packag
 `playwright.ui-contract.config.ts` runs `ui-contract/entry.spec.ts` and
 `ui-contract/desktop-workspace.spec.ts` against the Vite dev server, mocking the `/v1` human API.
 
+## Windows and macOS
+
+The interface is the same on both systems. What differs is where the native
+window keeps its buttons, and that is the only thing the styles ask about:
+
+- `data-platform` on the shell and on the connection screen is the host's
+  `window.oc.platform`. Windows keeps room on the right of the header for its
+  control overlay. macOS keeps the top-left corner free for its window buttons
+  and makes the top strip the place the window is moved by; every control in
+  the header stays out of that strip.
+- In full screen macOS takes its buttons away. `src/main.tsx` listens to
+  `window.oc.windowState` (macOS only) and sets `data-oc-fullscreen` on the
+  document; the rules that keep the corner free apply only without it.
+- The screens shown before the shell (restoring the session, sign-in required)
+  have no header. On macOS `App.tsx` renders `.oc-mac-drag-strip`, which shows
+  only while one of those screens does.
+- The update panel (`UpdateControl`) is shown on both; its `notice` is a plain
+  statement that is not an error, such as a release with no installer for
+  this system yet.
+
+`ui-contract/macos-window.spec.ts` runs the interface with the platform a Mac
+reports and pins the Windows layout as it was. The host side is described in
+[`host/README.md`](host/README.md#macos).
+
 ## Shell
 
 Interaction: one current/previewed navigation branch, conditional duplicate
