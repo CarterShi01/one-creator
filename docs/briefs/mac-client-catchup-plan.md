@@ -48,6 +48,7 @@ Mac 侧自 2026-11-11 起冻结（`6e3d24da`、`b694616f`），此后一百多�
 | G13 | 生命周期测试脚手架过期 | `lifecycle-tests/common.cjs` 还在调 `window.oc.invoke` 和 `#join-consent`，现在的桥是 `window.oc.server.invoke`；Mac 和 Windows 的生命周期测试都会在第一步失败 | `lifecycle-tests/common.cjs` |
 | G14 | 打包后的冒烟测试不查 Mac 的更新入口 | `packaged.spec.cjs` 的更新菜单检查只在 `win32` 跑 | `ui-tests/packaged.spec.cjs` |
 | G15 | 文档只写了 Windows | 没有 Mac 的验收步骤和已知边界 | `host/README.md`、`docs/runbooks` |
+| G17 | Intel Mac 的运行时装不出来 | 依赖锁里的 `cryptography==50.0.0` 没有 Intel Mac 的二进制包，而依赖只允许二进制包。实施后期做依赖解析演练时才发现，不是冻结造成的 | `deployment/native/locks/core.lock`（交接清单 R13，待决定） |
 | G16 | 运行时（Python）侧的 Mac 路径 | 冻结后 Windows 修了一批文件系统、锁、进程问题；POSIX 分支在 Mac 上是否成立需要逐项核对 | `deployment/native`、`desktop/`（见 §4 M7） |
 
 ### 1.3 这一次不追的部分（以及原因）
@@ -61,7 +62,12 @@ Mac 侧自 2026-11-11 起冻结（`6e3d24da`、`b694616f`），此后一百多�
 | 改动 Windows 的任何现有行为 | 审计中发现的 Windows 疑点只记录在交接清单 §“顺带发现”，不在这一次改 |
 | App Store、DMG 背景图、自动登录启动等 Mac 独有的新功能 | 这一次是“对齐”，不是加功能 |
 
+这张表里的 G17 只记录、不处理：是否继续支持 Intel Mac 需要 Founder 决定。这一次的实现对两种芯片一视同仁，
+实际能构建出来的只有 Apple 芯片。
+
 ## 2. 设计决定
+
+这些决定已记入 [ADR 0164](../adr/0164-macos-client-follows-its-platform-and-updates-by-replacing-the-application.md)（`proposed`）。
 
 **D1 关闭窗口不退出。** Mac 上关闭最后一个窗口只是把窗口藏起来：应用留在程序坞，本机 OC 继续运行，
 通知继续送达；点程序坞图标回到原处。不询问，因为什么都没有停。⌘Q、菜单“退出…”、程序坞“退出”
@@ -181,6 +187,19 @@ Mac 侧自 2026-11-11 起冻结（`6e3d24da`、`b694616f`），此后一百多�
 - 实际处理的四项：supervisor 消失后服务残留（新增 `parent_guard.py`，只在 Mac 上套用）；文件夹移动
   调用了 Mac 没有的 `renameat2`（改用 `renameatx_np`）；`/tmp`、`/var` 下的数据目录被当成符号链接拒绝
   （宿主把这几个系统别名写成真实位置）；Mac 包保留了无用的 pip 启动脚本。
+
+### 实施结束时追加的验证（计划之外）
+
+计划写的是“只做代码对齐和 Linux 上能跑的单元测试”。实施到最后发现开发机能做的比这多，就做了：
+
+- 用这个分支真实构建了 macOS arm64 的受保护产品、完整的运行时目录和未签名的应用压缩包（交叉构建），
+  并逐项核对了产物的结构；项目自己的静态链接检查和宿主的发布闸门对它通过。
+- 对两份锁定的 Mac 版 CPython 归档运行了裁剪步骤，读了解释器的最低系统版本、签名和内置模块。
+- 用打包器同样的参数对依赖锁做了两种 Mac 芯片的解析演练，由此发现 G17。
+- 读了未签名包里的签名数据，确认更新器对预览版接受的签名状态与实际一致。
+
+结果都记在交接清单 §2；构建方法记在验收步骤 §2b；构建出的包留在 `/home/kexing/oc-mac-preview/`。
+这些都不等于在 Mac 上运行过。
 
 ### M8 文档
 
