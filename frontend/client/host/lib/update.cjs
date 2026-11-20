@@ -260,6 +260,6 @@ function fileSha256(filename) {
 
 module.exports = {
   DOWNLOAD_TIMEOUT_MS, MAX_INSTALLER_BYTES, METADATA_TIMEOUT_MS, OFFICIAL_ORIGIN, PUBLIC_KEY_B64, RELEASE_PATH, SIGNATURE_PATH,
-  SCOPES, SIGNATURE_SCHEMA, UpdateError, compareVersions, downloadArtifact,
+  SIGNATURE_SCHEMA, UpdateError, compareVersions, downloadArtifact,
   fetchRelease, fileSha256, parseRelease, signatureMessage, verifyReleaseSignature,
 };

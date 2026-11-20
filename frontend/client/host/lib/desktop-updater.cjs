@@ -292,4 +292,4 @@ class DesktopUpdater {
   }
 }
 
-module.exports = { DesktopUpdater, exactKeys, lastUpdateResult, ownedRegularFile, publicState, windowsProductVersion, windowsSignature };
+module.exports = { DesktopUpdater, lastUpdateResult, ownedRegularFile, publicState, windowsProductVersion, windowsSignature };

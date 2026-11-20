@@ -109,9 +109,9 @@ function signatureIssue(candidate, channel, installed) {
 }
 
 class MacDesktopUpdater extends DesktopUpdater {
-  constructor({ inspect = inspectArchive, verifySignature = macSignature, inspectVersion = macBundleVersion,
+  constructor({ inspect = inspectArchive, verifySignature = macSignature,
     installCheck = installIssue, readRelease = fetchRelease, volumeCheck = sameVolume, ...options }) {
-    super({ ...options, verifySignature, inspectVersion });
+    super({ ...options, verifySignature });
     this.inspect = inspect;
     this.readRelease = readRelease;
     this.volumeCheck = volumeCheck;
