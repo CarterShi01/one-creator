@@ -81,6 +81,7 @@ Mac 客户端在代码上追到了 Windows 当前的版本：窗口、菜单、�
 | `test_build_bundle`、`test_protect` | 22 项（6 跳过，需要 uv 和平台归档） |
 | `storage.providers.local.test_local` | 6 项通过 |
 | Mac 依赖能否装齐 | 用打包器同样的参数做解析演练（不下载、不安装）：Apple 芯片通过；Intel 不通过，见 R13 |
+| 完整的 Mac 运行时目录 | 用项目的打包器 `build_bundle.py` 为 macOS arm64 构建了应用要携带的整个运行时（157 MB：依赖 63M、产品 55M、解释器 38M），依赖包是按锁文件从索引下载的 Mac 版本。对它跑了宿主自己的发布闸门（通过）、宿主启动运行时用的路径逻辑（`python/bin/python3` 是指向 `python3.12` 的符号链接，三个模块搜索路径都在）、静态链接检查（通过）；逐个读了里面的 22 个二进制文件：全部含 arm64、最低系统 macOS 11.0、不依赖系统和包以外的库；有两个通用二进制文件的 Intel 半边没有签名，Apple 芯片的半边有，不影响运行。构建时 Web 界面目录用客户端的构建产物顶替，只为满足“必须带界面”的检查 |
 | Mac 版 CPython 的裁剪 | 对项目锁定的真实归档（`cpython-3.12.16 aarch64-apple-darwin`）运行了打包器的裁剪步骤：`python/bin` 里的 `pip`、`idle3`、`2to3`、`pydoc3` 启动脚本被去掉，留下 `python3`（指向 `python3.12` 的符号链接，运行时和更新脚本都用它）；解释器不依赖 `libpython3.12.dylib` 得到证实后该库被去掉；体积从 67M 降到 28M |
 | Mac 版解释器本身 | 读取两份锁定归档里的解释器（Mach-O）：arm64 版最低系统 macOS 11.0、自带临时签名；Intel 版最低系统 10.15、没有签名（Intel 不强制）。两者都把 `sqlite3`、`ctypes`、`fcntl`、`ssl` 编在解释器里，裁剪后仍在——更新脚本的数据保全检查和 Mac 的文件夹移动调用正依赖它们。Electron 42 要求 macOS 12，所以解释器的下限不构成限制 |
 | 受保护的产品能否为 Mac 构建 | 用这个分支的代码真实构建了 macOS arm64 的受保护产品（交叉编译，160 秒）：708 个模块编进一个 55 MB 的原生库，14 个保持字节码，产品目录里没有 Python 源码；新模块 `deployment/native/parent_guard.py` 和改过的 `supervisor.py`、`storage/files.py` 都在库里。项目自己的静态检查 `check_native_linkage.py` 对它通过：CPU 类型正确、导出 709 个初始化函数与回执一致、用到的 288 个 Python 符号在裁剪后的 Mac 解释器里都有、只依赖系统库、带签名、最低系统 macOS 11.0。另外从暂存出的源码产品目录用 `python -m deployment.native.parent_guard` 启动成功。**没有做的是在 Mac 上加载这个库**——那只能在真机上做（T-M2） |
