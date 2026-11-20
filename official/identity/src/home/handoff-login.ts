@@ -75,11 +75,11 @@ export function homeHandoffRefusalPage(email: string) {
       + `h1{font-size:1.5rem;line-height:1.3}.muted{color:#5b6475}a.btn{display:inline-block;margin:.5rem .75rem 0 0;padding:.6rem 1.2rem;`
       + `border:1px solid #c5ccd8;border-radius:.5rem;color:#1d2433;text-decoration:none}hr{margin:2rem 0;border:0;border-top:1px solid #dfe3ea}</style>`
       + `<h1>这个 OC 不属于当前登录的账号</h1>`
-      + `<p>你现在登录的是 <strong>${escaped}</strong>。一个 OC 目前只接受认领它的那个账号登录。</p>`
+      + `<p>你现在登录的是 <strong>${escaped}</strong>。一个 OC 只属于认领它的那个账号。</p>`
       + `<p class="muted">如果你有另一个账号，请换那个账号再试；否则回到 OC 应用，取消这次连接即可。没有任何内容被更改。</p>`
       + `<p><a class="btn" href="/api/auth/logout">换一个账号</a><a class="btn" href="/account">查看我的 OC</a></p>`
       + `<hr><div lang="en"><h1>This OC does not belong to the account you are signed in with</h1>`
-      + `<p>You are signed in as <strong>${escaped}</strong>. For now an OC accepts only the account that claimed it.</p>`
+      + `<p>You are signed in as <strong>${escaped}</strong>. An OC belongs only to the account that claimed it.</p>`
       + `<p class="muted">If you have another account, switch to it and try again; otherwise go back to the OC app and cancel. Nothing was changed.</p>`
       + `<p><a class="btn" href="/api/auth/logout">Use another account</a><a class="btn" href="/account">See my OC</a></p></div></html>`,
   };
