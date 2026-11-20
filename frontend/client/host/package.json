@@ -85,6 +85,7 @@
     "artifactName": "OC-${version}-${os}-${arch}.${ext}",
     "publish": [{ "provider": "generic", "url": "https://oc.enjoyapier.cloud/downloads/updates" }],
     "win": {
+      "icon": "assets/oc.ico",
       "target": [
         "nsis"
       ]
