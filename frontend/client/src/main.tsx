@@ -30,7 +30,7 @@ if (!root) throw new Error("OC client root element is missing");
 const host = nativeHost(window);
 initializeWorkspacePresentation("desktop");
 // Styles that depend on where the native window keeps its buttons read this.
-if (host) document.documentElement.dataset.ocPlatform = host.platform;
+if (host) document.documentElement.dataset.ocHostPlatform = host.platform;
 
 if (host) {
   // The interface is bundled locally; only data travels to the connected server,

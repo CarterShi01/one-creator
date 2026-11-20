@@ -1,0 +1,153 @@
+import { expect, test, type Page } from "@playwright/test";
+import { join } from "node:path";
+import type { NativeApiRequest, UpdateState } from "../src/native";
+import { mockM5Api, mockM6KnowledgeSystemApi, mockM6TodayApi, mockProbeApi } from "../../web/ui-contract/fixtures";
+
+// macOS keeps its window buttons inside the client, at the top-left corner, and
+// the window has no title bar to be moved by. These tests run the interface in
+// a browser with the platform the native host would report; they check the room
+// left for the buttons and the strip the window is dragged by. They do not
+// check the native buttons themselves: that needs a Mac.
+
+/** Where the native host puts the buttons (host/lib/mac-chrome.cjs), with a margin. */
+const BUTTONS = { left: 0, top: 0, right: 14 + 56 + 6, bottom: 40 };
+
+async function nativeHost(page: Page, platform: string, state: { mode: string | null; phase: string } = { mode: "join", phase: "ready" }) {
+  await page.addInitScript(({ platform, state }) => {
+    const update: UpdateState = { phase: "up-to-date", currentVersion: "0.4.18", availableVersion: "0.4.18", channel: "dev-preview",
+      releaseNotes: [], progress: 0, rollbackReady: true, rollbackIssue: null, lastUpdate: null, error: null,
+      notice: platform === "darwin" ? "官网当前发布的版本还没有 Mac 安装包。Mac 版本发布后，可以在这里升级。" : null };
+    Object.assign(window, {
+      oc: {
+        platform,
+        api: { request: async (request: NativeApiRequest) => {
+          const response = await fetch(request.path, { method: request.method ?? "GET", headers: request.headers, body: request.body });
+          return { status: response.status, headers: Object.fromEntries(response.headers), body: await response.text() };
+        } },
+        server: {
+          invoke: async () => ({ mode: state.mode, endpoint: state.mode ? location.origin : null, phase: state.phase, viewerOnly: state.mode === "join" }),
+          compatibility: async () => ({ compatible: true }), onState: () => () => {},
+        },
+        auth: { status: async () => ({ phase: "signed_in", origin: location.origin, account: "e2e" }), onChange: () => () => {} },
+        updates: { status: async () => update, check: async () => update, download: async () => update, install: async () => update, onChange: () => () => {} },
+        openAccount: async () => {}, openMenu: async () => {}, openExternal: async () => ({ opened: true }),
+        takeChosenOc: async () => ({ origin: null }),
+      },
+    });
+  }, { platform, state });
+}
+
+const region = (page: Page, selector: string) => page.locator(selector).first().evaluate((element) => {
+  const style = getComputedStyle(element);
+  return style.getPropertyValue("app-region") || style.getPropertyValue("-webkit-app-region") || "none";
+});
+
+/** Visible controls whose box reaches into the corner the native buttons occupy. */
+const underButtons = (page: Page) => page.evaluate((corner) => [...document.querySelectorAll<HTMLElement>("button, a, input, [role=button], .oc-brand-mark, strong")]
+  .filter((element) => {
+    const box = element.getBoundingClientRect();
+    const style = getComputedStyle(element);
+    return box.width > 0 && box.height > 0 && style.visibility !== "hidden" && style.display !== "none"
+      && !element.classList.contains("oc-skip-link")
+      && box.left < corner.right && box.right > corner.left && box.top < corner.bottom && box.bottom > corner.top;
+  }).map((element) => `${element.tagName.toLowerCase()}.${element.className}`), BUTTONS);
+
+test.beforeEach(async ({ page }) => {
+  await mockProbeApi(page); await mockM5Api(page); await mockM6TodayApi(page); await mockM6KnowledgeSystemApi(page);
+});
+
+test("the macOS workspace keeps its corner free for the window buttons and can be moved by its top strip", async ({ page }) => {
+  await nativeHost(page, "darwin");
+  await page.goto("/cockpit");
+  const shell = page.locator('[data-workspace-shell="desktop"]');
+  await expect(shell).toHaveAttribute("data-platform", "darwin");
+  await expect(page.locator("html")).toHaveAttribute("data-oc-host-platform", "darwin");
+
+  expect(await underButtons(page)).toEqual([]);
+  expect(await region(page, ".oc-desktop-workspace__identity")).toBe("drag");
+  expect(await region(page, "[data-desktop-header]")).toBe("drag");
+  // Every control in the header is still a control: none of them is part of the drag strip.
+  const children = await page.locator("[data-desktop-header] > *").evaluateAll((elements) => elements.map((element) => {
+    const style = getComputedStyle(element);
+    return style.getPropertyValue("app-region") || style.getPropertyValue("-webkit-app-region");
+  }));
+  expect(children.length).toBeGreaterThan(3);
+  expect(new Set(children)).toEqual(new Set(["no-drag"]));
+  // The product's name is whole beside the buttons, not cut off.
+  const name = page.locator(".oc-desktop-workspace__identity > strong");
+  await expect(name).toBeVisible();
+  expect(await name.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(true);
+  // There is free strip left to take hold of, between the path and the controls on the right.
+  const gap = await page.evaluate(() => {
+    const path = document.querySelector(".oc-desktop-workspace__breadcrumb")!.getBoundingClientRect();
+    const jump = document.querySelector("[data-desktop-command-trigger]")!.getBoundingClientRect();
+    return jump.left - path.right;
+  });
+  expect(gap).toBeGreaterThan(120);
+  await page.screenshot({ path: join("output", "macos-window", "workspace.png") });
+
+  // Collapsed, the sidebar is narrower than the buttons: the header starts after them.
+  await page.locator("[data-desktop-collapse]").click();
+  await expect(shell).toHaveAttribute("data-sidebar-collapsed", "true");
+  expect(await underButtons(page)).toEqual([]);
+  const collapse = await page.locator("[data-desktop-collapse]").boundingBox();
+  expect(collapse!.x).toBeGreaterThanOrEqual(BUTTONS.right);
+  await page.screenshot({ path: join("output", "macos-window", "workspace-collapsed.png") });
+  await page.locator("[data-desktop-collapse]").click();
+  await expect(name).toBeVisible();
+});
+
+test("Windows keeps its layout: room on the right for its controls, and no macOS rules", async ({ page }) => {
+  await nativeHost(page, "win32");
+  await page.goto("/cockpit");
+  await expect(page.locator('[data-workspace-shell="desktop"]')).toHaveAttribute("data-platform", "win32");
+  const header = page.locator("[data-desktop-header]");
+  expect(await header.evaluate((element) => getComputedStyle(element).paddingRight)).toBe("148px");
+  expect(await header.evaluate((element) => getComputedStyle(element).paddingLeft)).toBe("12px");
+  expect(await region(page, "[data-desktop-header]")).toBe("none");
+  expect(await region(page, ".oc-desktop-workspace__identity")).toBe("none");
+  expect(await page.locator(".oc-desktop-workspace__identity").evaluate((element) => getComputedStyle(element).paddingLeft)).toBe("16px");
+  await page.locator("[data-desktop-collapse]").click();
+  expect(await header.evaluate((element) => getComputedStyle(element).paddingLeft)).toBe("12px");
+  await expect(page.locator(".oc-desktop-workspace__identity .oc-brand-mark")).toBeVisible();
+});
+
+test("the macOS connection screen leaves the same corner free and offers the update panel", async ({ page }) => {
+  await nativeHost(page, "darwin", { mode: "join", phase: "ready" });
+  await page.goto("/connect?updates=1");
+  await expect(page.locator(".oc-connection")).toHaveAttribute("data-platform", "darwin");
+  await expect(page.locator("#phase")).toHaveText("运行中");
+  expect(await underButtons(page)).toEqual([]);
+  expect(await region(page, "[data-connection-header]")).toBe("drag");
+  expect(await region(page, ".oc-connection__brand")).toBe("no-drag");
+  const updates = page.locator("details.oc-update");
+  await expect(updates).toHaveJSProperty("open", true);
+  await expect(updates.getByText("当前版本：0.4.18")).toBeVisible();
+  await expect(updates.getByText("还没有 Mac 安装包")).toBeVisible();
+  await expect(updates.getByRole("button", { name: "检查更新", exact: true })).toBeVisible();
+  await page.screenshot({ path: join("output", "macos-window", "connection.png") });
+});
+
+test("a system with no in-app update shows no update panel", async ({ page }) => {
+  await nativeHost(page, "linux");
+  await page.goto("/connect?updates=1");
+  await expect(page.locator("#phase")).toHaveText("运行中");
+  await expect(page.locator("details.oc-update")).toHaveCount(0);
+});
+
+test("a macOS screen shown before the shell still has a strip to move the window by", async ({ page }) => {
+  await nativeHost(page, "darwin");
+  await page.route("**/v1/me", (route) => route.fulfill({ status: 503, json: { detail: "unavailable" } }));
+  await page.goto("/cockpit");
+  const recovery = page.locator("#root > .oc-next-recovery");
+  await expect(recovery).toContainText("无法确认当前会话", { timeout: 60_000 });
+  const strip = await recovery.evaluate((element) => {
+    const style = getComputedStyle(element, "::before");
+    return { region: style.getPropertyValue("app-region") || style.getPropertyValue("-webkit-app-region"),
+      position: style.position, height: style.height, top: style.top };
+  });
+  expect(strip).toEqual({ region: "drag", position: "fixed", height: "40px", top: "0px" });
+  // The retry control stays below the strip, so it can still be pressed.
+  const retry = await recovery.getByRole("button").first().boundingBox();
+  expect(retry!.y).toBeGreaterThan(40);
+});

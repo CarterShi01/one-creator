@@ -39,10 +39,12 @@
 /* macOS keeps its window buttons at the top-left corner, over the sidebar, and has no
    title bar: the window is moved by the top strip, wherever no control sits on it. */
 .oc-desktop-workspace[data-platform="darwin"] .oc-desktop-workspace__identity { padding-left: 84px; -webkit-app-region: drag; }
+/* Beside the window buttons there is room for the name or the mark, not both; the Dock already shows the mark. */
+.oc-desktop-workspace[data-platform="darwin"] .oc-desktop-workspace__identity > .oc-brand-mark { display: none; }
 .oc-desktop-workspace[data-platform="darwin"] .oc-desktop-workspace__header { -webkit-app-region: drag; }
 .oc-desktop-workspace[data-platform="darwin"] .oc-desktop-workspace__header > * { -webkit-app-region: no-drag; }
 /* The screens shown before the shell (restoring the session, sign-in required) get the same strip. */
-html[data-oc-platform="darwin"] #root > :is(.oc-next-recovery, .oc-admission-gate)::before { content: ""; position: fixed; inset: 0 0 auto 0; height: 40px; -webkit-app-region: drag; }
+html[data-oc-host-platform="darwin"] #root > :is(.oc-next-recovery, .oc-admission-gate)::before { content: ""; position: fixed; inset: 0 0 auto 0; height: 40px; -webkit-app-region: drag; }
 .oc-desktop-workspace[data-sidebar-collapsed="true"] .oc-desktop-workspace__identity { justify-content: center; padding: 0; }
 .oc-desktop-workspace[data-sidebar-collapsed="true"] .oc-desktop-workspace__identity strong,
 .oc-desktop-workspace[data-sidebar-collapsed="true"] .oc-desktop-workspace__utilities :is(a, button) > span { display: none; }
