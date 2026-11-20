@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import type { HomeCatalogView, HomeInstanceView, HomeView } from "@oc/contract/home";
+import type { HomeCatalogView, HomeClaimPreview, HomeInstanceView, HomeView } from "@oc/contract/home";
 import { forgetSession, rememberSession } from "../src/session-hint.js";
 import { AccountMenu } from "./AccountMenu";
 import { admissionApi, homeApi, homeQueries, officialLoginUrl } from "./api";
@@ -22,6 +22,17 @@ export function clientConnectHref(cockpitLocation: string): string | null {
   } catch {
     return null;
   }
+}
+
+/** The host a person recognises an OC by; null for an OC without its own web address. */
+export function cockpitHost(cockpitLocation: string | undefined): string | null {
+  if (!cockpitLocation || !/^https:\/\//.test(cockpitLocation)) return null;
+  try { return new URL(cockpitLocation).host; } catch { return null; }
+}
+
+/** `/account?intent=connect`: the OC app sent the person here to choose which OC to connect. */
+function connectIntent(): boolean {
+  return new URLSearchParams(window.location.search).get("intent") === "connect";
 }
 
 function Page({ home, children }: { readonly home?: HomeView; readonly children: ReactNode }) {
@@ -48,7 +59,12 @@ function Moment({ children }: { readonly children: ReactNode }) {
   return <section className="moment">{children}</section>;
 }
 
-function SignIn({ loginAvailable, claiming }: { readonly loginAvailable: boolean; readonly claiming: boolean }) {
+function SignIn({ loginAvailable, signInReachable, claiming, connecting }: {
+  readonly loginAvailable: boolean;
+  readonly signInReachable: boolean;
+  readonly claiming: boolean;
+  readonly connecting: boolean;
+}) {
   const { t } = useT();
   const entry = useMemo(() => {
     const current = new URL(window.location.href);
@@ -69,13 +85,49 @@ function SignIn({ loginAvailable, claiming }: { readonly loginAvailable: boolean
       <h1>{claiming ? t("One last step", "最后一步") : t("Welcome to ContextOctopus", "欢迎使用 ContextOctopus")}</h1>
       <p>{claiming
         ? t("Sign in to confirm that the OC you just installed is yours.", "登录后确认刚安装的 OC 属于你。")
-        : t("Sign in to see your OC and your plan.", "登录后查看你的 OC 和套餐。")}</p>
+        : connecting
+          ? t("Sign in to choose the OC this computer should connect to.", "登录后选择这台电脑要连接的 OC。")
+          : t("Sign in to see your OC and your plan.", "登录后查看你的 OC 和套餐。")}</p>
       {problem ? <p className="notice notice-bad" role="alert">{problem}</p> : null}
+      {loginAvailable && !signInReachable ? <p className="notice" role="status">
+        {t("New sign-ins are unreliable right now. An OC you already use keeps working; you can try, or come back in a few minutes.",
+          "新的登录暂时不稳定。你已经在用的 OC 不受影响；可以先试一次，或过几分钟再来。")}
+      </p> : null}
       {loginAvailable
         ? <a className="btn btn-primary btn-lg" href={entry.loginUrl}>{t("Continue with Google or email", "使用 Google 或邮箱继续")}</a>
         : <p className="notice notice-bad" role="alert">{t("Sign-in is not available right now. Please try again later.", "暂时无法登录，请稍后再试。")}</p>}
       <p className="fine">{t("No account yet? The same button creates one.", "还没有账户？同一个按钮即可注册。")}</p>
       {claiming ? null : <p className="fine">{t("New to OC?", "还没用过 OC？")} <a className="link" href="/#downloads">{t("Download it first", "先去下载")}</a></p>}
+    </Moment>
+  </Page>;
+}
+
+/** After a claim is accepted: say what happens next, on its own, without sending the person back to click. */
+function ClaimDone({ home, claim, onFinished }: {
+  readonly home: HomeView;
+  readonly claim: HomeClaimPreview;
+  readonly onFinished: () => void;
+}) {
+  const { t } = useT();
+  const local = claim.placement === "local";
+  const connectHref = local ? null : clientConnectHref(claim.cockpit_location ?? "");
+  return <Page home={home}>
+    <Moment>
+      <Mark className="moment-mark" />
+      <h1>{t("This OC is yours", "这个 OC 已经属于你")}</h1>
+      {local ? <>
+        <p role="status">{t("Go back to the OC app. It continues by itself.", "回到 OC 应用即可，它会自己继续。")}</p>
+        <p className="fine">{t("Your browser will open once more to ask whether this computer may connect. Allow it and you are in.",
+          "接下来浏览器会再打开一次，询问是否允许这台电脑连接；点允许就完成了。")}</p>
+      </> : <>
+        <p role="status">{t("The server finishes setting up by itself. Nothing else to type there.", "服务器会自己完成剩下的设置，不需要再输入任何命令。")}</p>
+        <p className="fine">{t("In about a minute you can open it from the OC app on your computer.", "大约一分钟后，就可以在你电脑上的 OC 应用里打开它。")}</p>
+      </>}
+      <div className="moment-actions">
+        {connectHref ? <a className="btn btn-primary btn-lg" href={connectHref}>{t("Open in the OC app", "在 OC 应用中打开")}</a> : null}
+        <button className={connectHref ? "btn btn-ghost btn-lg" : "btn btn-primary btn-lg"} type="button" onClick={onFinished}>{t("Go to my OC", "前往我的 OC")}</button>
+      </div>
+      {connectHref ? <p className="fine">{t("No OC app on this computer yet?", "这台电脑还没有 OC 应用？")} <a className="link" href="/#downloads">{t("Download it", "去下载")}</a></p> : null}
     </Moment>
   </Page>;
 }
@@ -91,10 +143,13 @@ function ClaimReview({ home, code, onFinished }: {
   const accept = useMutation({
     mutationFn: () => homeApi.acceptClaim(code),
     onSuccess: async () => {
+      // The code is spent; a reload must not ask the same question again.
+      try { sessionStorage.removeItem(CLAIM_KEY); } catch { /* storage is optional */ }
       await queryClient.invalidateQueries({ queryKey: homeQueries.current().queryKey });
-      onFinished();
     },
   });
+  if (accept.isSuccess) return <ClaimDone home={home} claim={accept.data} onFinished={onFinished} />;
+  const host = cockpitHost(preview.data?.cockpit_location);
   return <Page home={home}>
     <Moment>
       <Mark className="moment-mark" />
@@ -107,25 +162,55 @@ function ClaimReview({ home, code, onFinished }: {
         <button className="btn btn-ghost" type="button" onClick={onFinished}>{t("Go to my OC", "前往我的 OC")}</button>
       </> : <>
         <h1>{t("Is this your OC?", "这是你的 OC 吗？")}</h1>
-        <p>{t("Confirm to link it to your account. This shares who you are and your plan, never your work.", "确认后它会与你的账户关联。这只会共享你的身份和套餐，不会共享你的工作内容。")}</p>
+        <p>{t("Claim it to make it yours. This links only who you are and your plan, never your work.", "认领后它就属于你的账户。这只关联身份与套餐，不上传你的工作内容。")}</p>
         <dl className="facts">
           <div><dt>{t("Name", "名称")}</dt><dd>{preview.data.instance_name}</dd></div>
           <div><dt>{t("Where", "位置")}</dt><dd>{t(...placementCopy[preview.data.placement])}</dd></div>
+          <div><dt>{t("Address", "访问地址")}</dt><dd>{host ?? t("This computer only", "仅这台电脑")}</dd></div>
           {preview.data.version ? <div><dt>{t("Version", "版本")}</dt><dd>{preview.data.version}</dd></div> : null}
+          <div><dt>{t("Security code", "安全码")}</dt><dd><code>{preview.data.key_fingerprint.slice(0, 16)}</code></dd></div>
+          <div><dt>{t("Link valid until", "链接有效至")}</dt><dd>{new Date(preview.data.expires_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}</dd></div>
         </dl>
-        {accept.isError ? <p className="notice notice-bad" role="alert">{t("Could not link it. Please try again.", "关联失败，请再试一次。")}</p> : null}
+        {accept.isError ? <p className="notice notice-bad" role="alert">{t("Could not claim it. Please try again.", "认领没有完成，请再试一次。")}</p> : null}
         <div className="moment-actions">
           <button className="btn btn-primary btn-lg" type="button" onClick={() => accept.mutate()} disabled={accept.isPending}>
-            {accept.isPending ? t("Linking…", "正在关联…") : t("Yes, it is mine", "是的，这是我的")}
+            {accept.isPending ? t("Claiming…", "正在认领…") : t("Claim this OC", "认领这个 OC")}
           </button>
-          <button className="btn btn-ghost btn-lg" type="button" onClick={onFinished} disabled={accept.isPending}>{t("No", "不是")}</button>
+          <button className="btn btn-ghost btn-lg" type="button" onClick={onFinished} disabled={accept.isPending}>{t("Not mine", "不是我的")}</button>
         </div>
-        <details className="download-integrity">
-          <summary>{t("Security details", "安全信息")}</summary>
-          <p>{t("If OC shows a security code, it should begin with:", "如果 OC 显示了安全码，它应以此开头：")} <code>{preview.data.key_fingerprint.slice(0, 16)}</code></p>
-          <p>{t("This link can be used once and expires at", "此链接只能使用一次，失效时间：")} {new Date(preview.data.expires_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}</p>
-        </details>
+        <p className="fine">{t("Only claim an OC you installed yourself. If OC shows a security code, it begins with the one above.",
+          "只认领你自己安装的 OC。如果 OC 显示了安全码，它应以上面这一段开头。")}</p>
       </>}
+    </Moment>
+  </Page>;
+}
+
+/** The OC app asked which OC to connect: one press hands the choice back to the app. */
+function ConnectChooser({ home, onShowAll }: { readonly home: HomeView; readonly onShowAll: () => void }) {
+  const { t } = useT();
+  const instances = [...home.instances].sort((a, b) => Number(b.id === home.primary_instance_id) - Number(a.id === home.primary_instance_id));
+  const reachable = instances.filter((instance) => instance.placement !== "local" && clientConnectHref(instance.cockpit_path));
+  const localOnly = instances.filter((instance) => !reachable.includes(instance));
+  return <Page home={home}>
+    <Moment>
+      <Mark className="moment-mark" />
+      <h1>{reachable.length ? t("Which OC should this computer connect to?", "这台电脑要连接哪个 OC？") : t("No OC to connect to yet", "还没有可以连接的 OC")}</h1>
+      {reachable.length ? <>
+        <p>{t("Choose one. The OC app opens and asks you to allow this computer.", "选一个即可。OC 应用会打开，并请你允许这台电脑连接。")}</p>
+        <ul className="connect-list">
+          {reachable.map((instance) => <li key={instance.id}>
+            <a className="btn btn-primary btn-lg" href={clientConnectHref(instance.cockpit_path)!} data-connect={instance.id}>
+              <strong>{instance.name}</strong><small>{cockpitHost(instance.cockpit_path)}</small>
+            </a>
+          </li>)}
+        </ul>
+      </> : <p>{t("Another computer can only connect to an OC installed on a server. Install OC on your own server, or enter its address in the OC app.",
+        "其他电脑只能连接装在服务器上的 OC。请先把 OC 安装到你自己的服务器上，或在 OC 应用里直接输入它的地址。")}</p>}
+      {localOnly.length ? <p className="fine">{t("Not listed:", "未列出：")} {localOnly.map((instance) => instance.name).join(" · ")} — {t("an OC on a computer opens only on that computer.", "装在电脑上的 OC 只能在那台电脑上打开。")}</p> : null}
+      <div className="moment-actions">
+        {reachable.length ? null : <a className="btn btn-primary btn-lg" href="/#linux-headless">{t("Install on a server", "安装到服务器")}</a>}
+        <button className="btn btn-ghost btn-lg" type="button" onClick={onShowAll}>{t("Show my OC", "查看我的 OC")}</button>
+      </div>
     </Moment>
   </Page>;
 }
@@ -236,6 +321,7 @@ function MyOc({ home, catalog, catalogFailed, retryCatalog }: {
 export function HomeApplication() {
   const { t, language } = useT();
   const [pendingClaim, setPendingClaim] = useState(pendingClaimCode);
+  const [connecting, setConnecting] = useState(connectIntent);
   const session = useQuery(homeQueries.current());
   const signedIn = session.data?.kind === "ready";
   const catalog = useQuery({ ...homeQueries.catalog(), enabled: signedIn });
@@ -259,12 +345,21 @@ export function HomeApplication() {
     </Moment></Page>;
   }
   if (session.data.kind === "anonymous") {
-    return <SignIn loginAvailable={session.data.loginUrl !== null} claiming={pendingClaim !== null} />;
+    return <SignIn loginAvailable={session.data.loginUrl !== null} signInReachable={session.data.signInReachable}
+      claiming={pendingClaim !== null} connecting={connecting} />;
   }
   if (pendingClaim) {
     return <ClaimReview home={session.data.home} code={pendingClaim} onFinished={() => {
       try { sessionStorage.removeItem(CLAIM_KEY); } catch { /* storage is optional */ }
       setPendingClaim(null);
+    }} />;
+  }
+  if (connecting) {
+    return <ConnectChooser home={session.data.home} onShowAll={() => {
+      const next = new URL(window.location.href);
+      next.searchParams.delete("intent");
+      window.history.replaceState(null, "", `${next.pathname}${next.search}`);
+      setConnecting(false);
     }} />;
   }
   return <MyOc home={session.data.home} catalog={catalog.data} catalogFailed={catalog.isError} retryCatalog={() => void catalog.refetch()} />;

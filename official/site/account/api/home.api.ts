@@ -3,7 +3,12 @@ import type { HomeCatalogView, HomeCheckoutView, HomeClaimPreview, HomeComponent
 
 export type HomeSessionView =
   | { readonly kind: "ready"; readonly home: HomeView }
-  | { readonly kind: "anonymous"; readonly loginUrl: string | null };
+  | {
+    readonly kind: "anonymous";
+    readonly loginUrl: string | null;
+    /** False when the sign-in provider cannot be reached right now. */
+    readonly signInReachable: boolean;
+  };
 
 async function json(response: Response): Promise<Record<string, unknown>> {
   return response.json().catch(() => ({})) as Promise<Record<string, unknown>>;
@@ -55,6 +60,7 @@ export const homeApi = {
       return {
         kind: "anonymous",
         loginUrl: typeof body.login_url === "string" ? body.login_url : null,
+        signInReachable: body.identity_upstream !== "unreachable",
       };
     }
     if (!response.ok) throw new Error(

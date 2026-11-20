@@ -92,7 +92,25 @@ const identity: WorkosIdentityConfig | null = identityEnabled ? {
     "WORKOS_LOGOUT_ENDPOINT", "https://api.workos.com/user_management/sessions/logout",
   ),
   logoutReturnUri: required("WORKOS_LOGOUT_RETURN_URI", "OC_IDENTITY_PROVIDER=workos"),
+  exchangeTimeoutMs: Math.min(60_000, Math.max(1_000, envNum("OC_IDENTITY_EXCHANGE_TIMEOUT_MS", 12_000))),
 } : null;
+
+/**
+ * Outbound connections to the identity provider.
+ *
+ * Node tries each address family for only 250 ms by default. From a network
+ * where the provider's IPv6 address is not routable and its IPv4 handshake is
+ * slower than that, every attempt is abandoned and the code exchange times out
+ * although the provider is up. A longer per-attempt window keeps the automatic
+ * family selection and lets the slower family finish.
+ */
+const network = {
+  autoSelectFamilyAttemptTimeoutMs: Math.min(
+    30_000, Math.max(250, envNum("OC_IDENTITY_FAMILY_ATTEMPT_TIMEOUT_MS", 2_500)),
+  ),
+  /** 0 disables the reachability check. */
+  upstreamProbeIntervalMs: Math.max(0, envNum("OC_IDENTITY_UPSTREAM_PROBE_INTERVAL_SEC", 300)) * 1_000,
+};
 
 const home = homeEnabled ? {
   stateDir: required("OC_HOME_STATE_DIR", "OC_HOME_ENABLED=1"),
@@ -118,6 +136,7 @@ export const config = {
   // 18787: never the product-standard private OC Edge port 127.0.0.1:8787.
   port: envNum("OC_IDENTITY_PORT", envNum("OC_PANEL_PORT", 18787)),
   login,
+  network,
   previewAccess,
   identity,
   home,

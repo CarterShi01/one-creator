@@ -133,6 +133,8 @@ export interface HomeClaimPreview {
   readonly instance_name: string;
   readonly placement: HomePlacement;
   readonly version: string | null;
+  /** Where this OC is reached, as signed by the OC itself. Absent from older services. */
+  readonly cockpit_location?: string;
   readonly key_fingerprint: string;
   readonly expires_at: string;
   readonly state: "pending" | "claimed";

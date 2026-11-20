@@ -7,6 +7,7 @@
  */
 
 import { createHash, createHmac, randomBytes, timingSafeEqual } from "node:crypto";
+import { IdentityStageError, statusClassOf } from "./auth-log.js";
 
 export interface WorkosIdentityConfig {
   readonly clientId: string;
@@ -17,6 +18,8 @@ export interface WorkosIdentityConfig {
   readonly authenticationEndpoint: string;
   readonly logoutEndpoint: string;
   readonly logoutReturnUri: string;
+  /** Upper bound of one code-exchange attempt. */
+  readonly exchangeTimeoutMs?: number;
 }
 
 interface PendingFlow {
@@ -149,31 +152,32 @@ export class WorkosIdentityClient {
     const flow = this.flows.get(state);
     this.flows.delete(state);
     if (!flow || flow.expiresAt <= this.clock() || !code) {
-      throw new Error("invalid_identity_flow");
+      throw new IdentityStageError("state_validation", "invalid_identity_flow");
     }
-    const response = await this.fetcher(this.config.authenticationEndpoint, {
-      method: "POST",
-      headers: { accept: "application/json", "content-type": "application/json" },
-      body: JSON.stringify({
-        client_id: this.config.clientId,
-        client_secret: this.config.apiKey,
-        grant_type: "authorization_code",
-        code,
-        code_verifier: flow.verifier,
-        ...(context?.ipAddress ? { ip_address: context.ipAddress } : {}),
-        ...(context?.userAgent ? { user_agent: context.userAgent } : {}),
-      }),
-    });
+    const response = await this.exchange(JSON.stringify({
+      client_id: this.config.clientId,
+      client_secret: this.config.apiKey,
+      grant_type: "authorization_code",
+      code,
+      code_verifier: flow.verifier,
+      ...(context?.ipAddress ? { ip_address: context.ipAddress } : {}),
+      ...(context?.userAgent ? { user_agent: context.userAgent } : {}),
+    }));
+    const upstream = statusClassOf(response.status);
     const value = await response.json().catch(() => ({})) as Record<string, unknown>;
-    if (!response.ok) throw new Error("identity_exchange_failed");
+    if (!response.ok) {
+      throw new IdentityStageError("code_exchange_response", "identity_exchange_failed", upstream);
+    }
     const user = value.user;
     if (!user || typeof user !== "object" || Array.isArray(user)) {
-      throw new Error("identity_response_invalid");
+      throw new IdentityStageError("identity_validation", "identity_response_invalid", upstream);
     }
     const record = user as Record<string, unknown>;
-    if (typeof record.id !== "string" || typeof record.email !== "string"
-        || record.email_verified !== true) {
-      throw new Error("identity_response_invalid");
+    if (typeof record.id !== "string" || typeof record.email !== "string") {
+      throw new IdentityStageError("identity_validation", "identity_response_invalid", upstream);
+    }
+    if (record.email_verified !== true) {
+      throw new IdentityStageError("identity_validation", "identity_email_unverified", upstream);
     }
     return {
       identity: {
@@ -185,6 +189,32 @@ export class WorkosIdentityClient {
       },
       returnTo: flow.returnTo,
     };
+  }
+
+  /**
+   * Send the code exchange. A failure to *reach* the provider is retried once:
+   * the code is single-use, so if the first attempt did arrive the retry is
+   * simply refused and the sign-in fails exactly as it would have.
+   */
+  private async exchange(body: string): Promise<Response> {
+    const timeoutMs = this.config.exchangeTimeoutMs ?? 12_000;
+    let failure: IdentityStageError | null = null;
+    for (let attempt = 0; attempt < 2; attempt += 1) {
+      try {
+        return await this.fetcher(this.config.authenticationEndpoint, {
+          method: "POST",
+          headers: { accept: "application/json", "content-type": "application/json" },
+          body,
+          signal: AbortSignal.timeout(timeoutMs),
+        });
+      } catch (error) {
+        const timedOut = error instanceof Error && error.name === "TimeoutError";
+        failure = new IdentityStageError(
+          "code_exchange_network", "identity_exchange_unreachable", timedOut ? "timeout" : "network",
+        );
+      }
+    }
+    throw failure!;
   }
 
   identitySessionCookie(sessionId: string, secure: boolean, maxAge: number): string {

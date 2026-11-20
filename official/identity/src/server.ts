@@ -1,4 +1,9 @@
+import { randomUUID } from "node:crypto";
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
+import { setDefaultAutoSelectFamilyAttemptTimeout } from "node:net";
+import {
+  flowIdOf, IdentityStageError, stageEvent, stdoutAuthLog, type AuthStage, type UpstreamStatusClass,
+} from "./auth-log.js";
 import { config } from "./config.js";
 import { cookieFrom } from "./session.js";
 import {
@@ -27,6 +32,7 @@ import {
 } from "./home/session.js";
 import { cockpitStartUrl } from "./launch.js";
 import { PREVIEW_ACCESS_COOKIE, PreviewAccessGate } from "./preview-access.js";
+import { UpstreamMonitor } from "./upstream-monitor.js";
 
 /**
  * ContextOctopus official identity service (official plane).
@@ -44,7 +50,12 @@ import { PREVIEW_ACCESS_COOKIE, PreviewAccessGate } from "./preview-access.js";
  * Zero runtime dependencies (node: built-ins only).
  */
 
+// Must precede the first outbound connection; see `config.network`.
+setDefaultAutoSelectFamilyAttemptTimeout(config.network.autoSelectFamilyAttemptTimeoutMs);
+
 const IDENTITY = config.identity ? new WorkosIdentityClient(config.identity) : null;
+const IDENTITY_UPSTREAM = config.identity
+  ? new UpstreamMonitor(config.identity.authenticationEndpoint, stdoutAuthLog) : null;
 const HOME_REPOSITORY = config.home ? new FileHomeRepository(config.home.stateDir) : null;
 const HOME = HOME_REPOSITORY ? new HomeService(HOME_REPOSITORY) : null;
 const HOME_CLAIMS = HOME_REPOSITORY && config.home
@@ -158,10 +169,13 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
   const path = url.pathname;
 
   if (path === "/api/health") {
+    // `ok` is liveness of this process only. Whether a new sign-in can
+    // complete also depends on the provider, reported separately.
     return send(res, 200, {
       ok: true,
       identity: IDENTITY ? "workos" : "disabled",
       home: HOME ? "ready" : "disabled",
+      ...(IDENTITY_UPSTREAM ? { identity_upstream: IDENTITY_UPSTREAM.health } : {}),
     });
   }
 
@@ -213,6 +227,10 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
     }
     const target = IDENTITY?.begin(url.searchParams.get("return_to"));
     if (!target) return send(res, 503, { error: "identity_provider_not_configured" });
+    stdoutAuthLog(stageEvent({
+      event: "official_sign_in", stage: "begin", result: "ok", durationMs: 0,
+      flowId: flowIdOf(new URL(target).searchParams.get("state")), requestId: randomUUID(),
+    }));
     return redirect(res, 302, target);
   }
 
@@ -220,8 +238,23 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
     if (!IDENTITY) return send(res, 503, { error: "identity_provider_not_configured" });
     if (!HOME) return send(res, 503, { error: "home_not_enabled" });
     let returnTo = "/account";
+    const started = Date.now();
+    const flowId = flowIdOf(url.searchParams.get("state"));
+    const requestId = randomUUID();
+    // The stage a failure is attributed to when the failing call does not name one.
+    let stage: AuthStage = "provider_authorization";
+    const record = (result: "ok" | "failed", publicErrorCode: string | null = null,
+      upstreamStatusClass: UpstreamStatusClass = null): void => {
+      stdoutAuthLog(stageEvent({
+        event: "official_sign_in", stage, result, publicErrorCode, upstreamStatusClass,
+        flowId, requestId, durationMs: Date.now() - started,
+      }));
+    };
     try {
-      if (url.searchParams.has("error")) throw new Error("identity_authorization_failed");
+      if (url.searchParams.has("error")) {
+        throw new IdentityStageError("provider_authorization", "identity_authorization_failed");
+      }
+      stage = "state_validation";
       const completed = await IDENTITY.complete(
         url.searchParams.get("code") ?? "",
         url.searchParams.get("state") ?? "",
@@ -233,12 +266,14 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
       returnTo = completed.returnTo;
       // Only the official session is established here. Instances never see
       // this sign-in directly; they obtain identity through the signed handoff.
+      stage = "home_account_persist";
       const official = HOME.signIn({
         issuer: completed.identity.issuer,
         subject: completed.identity.subject,
         email: completed.identity.email,
         displayName: completed.identity.display_name,
       }, config.login.ttlSec);
+      stage = "cookie_issue";
       const cookies = [homeSessionCookie(official.token, config.login.ttlSec, config.login.cookieSecure)];
       if (completed.identity.sessionId) {
         cookies.push(IDENTITY.identitySessionCookie(
@@ -247,10 +282,20 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
           config.login.ttlSec,
         ));
       }
-      return redirect(res, 303, returnTo, { "set-cookie": cookies });
+      stage = "redirect_complete";
+      redirect(res, 303, returnTo, { "set-cookie": cookies });
+      record("ok");
+      return;
     } catch (error) {
+      const publicCode = publicIdentityFailure(error, url.searchParams.get("error"));
+      if (error instanceof IdentityStageError) {
+        stage = error.stage;
+        record("failed", publicCode, error.upstreamStatusClass);
+      } else {
+        record("failed", publicCode);
+      }
       const target = new URL(returnTo, "https://official.invalid");
-      target.searchParams.set("auth_error", publicIdentityFailure(error, url.searchParams.get("error")));
+      target.searchParams.set("auth_error", publicCode);
       return redirect(res, 303, `${target.pathname}${target.search}`);
     }
   }
@@ -274,6 +319,9 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
       return send(res, 401, {
         error: "official_session_required",
         login_url: identityLoginUrl("/account"),
+        // Lets the sign-in page say "new sign-ins are unavailable right now,
+        // an OC you already use is not affected" instead of failing silently.
+        ...(IDENTITY_UPSTREAM ? { identity_upstream: IDENTITY_UPSTREAM.health.state } : {}),
       });
     }
     return send(res, 200, HOME.home(account.id, config.home.billingMode));
@@ -601,5 +649,6 @@ process.once("SIGTERM", shutdown);
 process.once("SIGINT", shutdown);
 
 server.listen(config.port, config.host, () => {
+  IDENTITY_UPSTREAM?.start(config.network.upstreamProbeIntervalMs);
   console.log(`contextoctopus official identity ${config.host}:${config.port} · WorkOS=${IDENTITY ? "on" : "off"} · Home=${HOME ? "on" : "off"}`);
 });

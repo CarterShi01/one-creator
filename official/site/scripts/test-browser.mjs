@@ -164,6 +164,7 @@ async function checkAccount(origin) {
   await claim.route("**/api/home", json(accountHome([])));
   await claim.route("**/api/home/catalog", json(planCatalog));
   const claimPreview = { claim_id: "claim-1", instance_id: "oc-9", instance_name: "New laptop", placement: "local", version: "1.2.3",
+    cockpit_location: "http://127.0.0.1:8787/cockpit",
     key_fingerprint: "0123456789abcdef0123", expires_at: new Date(Date.now() + 600_000).toISOString(), state: "pending" };
   await claim.route("**/api/home/claims/preview", json(claimPreview));
   await claim.route("**/api/home/claims/accept", (route) => {
@@ -173,13 +174,74 @@ async function checkAccount(origin) {
   const claimPage = await claim.newPage();
   await claimPage.goto(`${origin}account.html#claim=ABCD-EFGH`, { waitUntil: "networkidle" });
   assert.equal(await claimPage.locator("h1").innerText(), "Is this your OC?");
-  assert.match(await claimPage.locator(".facts").innerText(), /New laptop/);
+  const facts = await claimPage.locator(".facts").innerText();
+  assert.match(facts, /New laptop/);
+  assert.match(facts, /This computer only/);
+  assert.match(facts, /0123456789abcdef/);
+  assert.match(await claimPage.locator(".moment").innerText(), /never your work/);
   await claimPage.screenshot({ path: resolve(screenshots, "account-claim.png") });
-  await claimPage.getByRole("button", { name: "Yes, it is mine" }).click();
-  await claimPage.locator("h1", { hasText: "My OC" }).waitFor();
+  await claimPage.getByRole("button", { name: "Claim this OC" }).click();
+  // A local OC: the app continues by itself; the page must not ask for another click back in the app.
+  await claimPage.locator("h1", { hasText: "This OC is yours" }).waitFor();
+  assert.match(await claimPage.locator(".moment").innerText(), /continues by itself/);
+  assert.equal(await claimPage.getByRole("link", { name: "Open in the OC app" }).count(), 0);
   assert.deepEqual(accepted, { code: "ABCD-EFGH" });
+  assert.equal(await claimPage.evaluate(() => sessionStorage.getItem("contextoctopus.pendingClaim")), null);
+  await claimPage.screenshot({ path: resolve(screenshots, "account-claim-done.png") });
+  await claimPage.getByRole("button", { name: "Go to my OC" }).click();
+  await claimPage.locator("h1", { hasText: "My OC" }).waitFor();
   await claim.close();
-  report.push("account: sign-in, empty state, my OC list, plan and feature dialogs, claim confirmation, both languages, 390px");
+
+  // A server OC: once claimed it can be handed straight to the OC app.
+  const serverClaim = await browser.newContext({ viewport: { width: 1440, height: 1000 }, locale: "zh-CN" });
+  await serverClaim.route("**/api/home", json(accountHome([])));
+  await serverClaim.route("**/api/home/catalog", json(planCatalog));
+  const serverPreview = { ...claimPreview, instance_name: "Studio server", placement: "existing_server", cockpit_location: "https://oc.example.test/cockpit" };
+  await serverClaim.route("**/api/home/claims/preview", json(serverPreview));
+  await serverClaim.route("**/api/home/claims/accept", json({ ...serverPreview, state: "claimed" }));
+  const serverClaimPage = await serverClaim.newPage();
+  await serverClaimPage.goto(`${origin}account.html#claim=ABCD-EFGH`, { waitUntil: "networkidle" });
+  assert.match(await serverClaimPage.locator(".facts").innerText(), /oc\.example\.test/);
+  await serverClaimPage.getByRole("button", { name: "认领这个 OC" }).click();
+  await serverClaimPage.locator("h1", { hasText: "这个 OC 已经属于你" }).waitFor();
+  assert.equal(await serverClaimPage.getByRole("link", { name: "在 OC 应用中打开" }).getAttribute("href"),
+    "contextoctopus://connect?origin=https%3A%2F%2Foc.example.test");
+  await serverClaim.close();
+
+  // The OC app's "connect my OC": signed out the intent survives sign-in; signed in it is one choice.
+  const connectSignedOut = await open(null, { path: "account.html?intent=connect" });
+  assert.match(await connectSignedOut.page.locator(".moment").innerText(), /choose the OC this computer should connect to/);
+  assert.match(decodeURIComponent(await connectSignedOut.page.getByRole("link", { name: "Continue with Google or email" }).getAttribute("href")),
+    /\?intent=connect$/);
+  await connectSignedOut.context.close();
+  const chooser = await open(accountHome([accountInstance(), server]), { path: "account.html?intent=connect" });
+  assert.equal(await chooser.page.locator("h1").innerText(), "Which OC should this computer connect to?");
+  assert.equal(await chooser.page.locator(".connect-list a").count(), 1);
+  assert.equal(await chooser.page.locator('.connect-list a[data-connect="oc-2"]').getAttribute("href"),
+    "contextoctopus://connect?origin=https%3A%2F%2Foc.example.test");
+  assert.match(await chooser.page.locator(".moment").innerText(), /Not listed: Home OC/);
+  await noOverflow(chooser.page);
+  await chooser.page.screenshot({ path: resolve(screenshots, "account-connect-chooser.png") });
+  await chooser.page.getByRole("button", { name: "Show my OC" }).click();
+  assert.equal(await chooser.page.locator("h1").innerText(), "My OC");
+  assert.equal(new URL(chooser.page.url()).search, "");
+  assert.deepEqual(chooser.errors, []);
+  await chooser.context.close();
+  const nothingToConnect = await open(accountHome([accountInstance()]), { path: "account.html?intent=connect" });
+  assert.equal(await nothingToConnect.page.locator("h1").innerText(), "No OC to connect to yet");
+  assert.equal(await nothingToConnect.page.getByRole("link", { name: "Install on a server" }).getAttribute("href"), "/#linux-headless");
+  await nothingToConnect.context.close();
+
+  // The provider is unreachable: say so, and say that an existing OC is unaffected.
+  const degraded = await browser.newContext({ viewport: { width: 1440, height: 1000 }, locale: "en-US" });
+  await degraded.route("**/api/home", (route) => route.fulfill({ status: 401, contentType: "application/json",
+    body: JSON.stringify({ login_url: "/api/auth/start?return_to=%2Faccount", identity_upstream: "unreachable" }) }));
+  const degradedPage = await degraded.newPage();
+  await degradedPage.goto(`${origin}account.html`, { waitUntil: "networkidle" });
+  assert.match(await degradedPage.locator(".moment .notice").innerText(), /An OC you already use keeps working/);
+  assert.equal(await degradedPage.getByRole("link", { name: "Continue with Google or email" }).count(), 1);
+  await degraded.close();
+  report.push("account: sign-in, empty state, my OC list, plan and feature dialogs, claim review and its automatic continuation, connect-my-OC chooser, degraded sign-in notice, both languages, 390px");
 }
 
 try {

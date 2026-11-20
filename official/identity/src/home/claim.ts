@@ -441,6 +441,9 @@ export class InstanceClaimService {
       instance_name: claim.instanceName,
       placement: claim.placement,
       version: claim.version,
+      // The address the Instance itself signed at registration; shown so the
+      // person can recognise which OC they are about to own.
+      cockpit_location: claim.cockpitPath,
       key_fingerprint: claim.publicKeyThumbprint,
       expires_at: claim.expiresAt,
       state: claim.state === "accepted" ? "claimed" : "pending",
