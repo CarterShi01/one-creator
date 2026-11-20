@@ -62,7 +62,23 @@ npm --prefix frontend/client/host run dist:check
   codesign --verify --deep --strict dist/mac*/OC.app; echo "verify exit $?"
   ```
 
-## 3. 窗口、菜单、关闭（人工，约 15 分钟）
+## 3. 窗口、菜单、关闭
+
+### 3.1 自动部分（约 3 分钟）
+
+```sh
+npm --prefix frontend/client/host run app:build
+npm --prefix frontend/client/host run test:ui
+```
+
+`ui-tests/macos.spec.cjs` 的 5 项只在 Mac 上运行，用真实的主进程检查：红绿灯在两个页面的位置、
+菜单结构、关闭最后一个窗口后隐藏并由程序坞唤回、程序坞菜单、窗口隐藏时退出先显示窗口再询问。
+它覆盖下表 W1、W7、W9–W12、W14、W16 能由程序判断的部分；观感、拖动和真实的鼠标操作仍要人工做。
+
+这 5 项是在没有 Mac 的情况下写的。**某一项失败时先判断是测试写错了还是产品不对**，把现象记下来。
+同一条命令也会跑其余的界面流程（`onboarding.spec.cjs` 等），它们在 Mac 上同样应当通过。
+
+### 3.2 人工部分（约 15 分钟）
 
 把 `OC.app` 拖进「应用程序」，从那里打开。
 

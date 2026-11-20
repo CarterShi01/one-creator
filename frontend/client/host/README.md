@@ -40,15 +40,15 @@ record separately documents local Windows checks and remaining Mac release gates
 
 Design and acceptance:
 
-- [Research](../docs/research/oc-unified-desktop-delivery-2026-11-06.md)
-- [Detailed design](../docs/briefs/oc-unified-desktop-design.md)
-- [Implementation and acceptance](../docs/briefs/oc-unified-desktop-implementation.md)
-- [Executed evidence and remaining release gates](../docs/evidence/2026-11-06-unified-oc-desktop.md)
-- [Desktop-first acquisition and account design](../docs/briefs/oc-desktop-first-entry-product-design.md)
-- [Phase 2 implementation](../docs/briefs/oc-desktop-first-entry-implementation.md)
-- [Phase 2 executed evidence and external release blocker](../docs/evidence/2026-11-06-desktop-first-entry.md)
-- [Professional workspace design](../docs/briefs/oc-desktop-workspace-design.md)
-- [Current workspace acceptance and release boundaries](../docs/evidence/2026-11-07-professional-desktop-workspace.md)
+- [Research](../../../docs/research/oc-unified-desktop-delivery-2026-11-06.md)
+- [Detailed design](../../../docs/briefs/oc-unified-desktop-design.md)
+- [Implementation and acceptance](../../../docs/briefs/oc-unified-desktop-implementation.md)
+- [Executed evidence and remaining release gates](../../../docs/evidence/2026-11-06-unified-oc-desktop.md)
+- [Desktop-first acquisition and account design](../../../docs/briefs/oc-desktop-first-entry-product-design.md)
+- [Phase 2 implementation](../../../docs/briefs/oc-desktop-first-entry-implementation.md)
+- [Phase 2 executed evidence and external release blocker](../../../docs/evidence/2026-11-06-desktop-first-entry.md)
+- [Professional workspace design](../../../docs/briefs/oc-desktop-workspace-design.md)
+- [Current workspace acceptance and release boundaries](../../../docs/evidence/2026-11-07-professional-desktop-workspace.md)
 
 ## Connection, sign-in and account
 
@@ -60,7 +60,7 @@ OC (below) and the workspace follows its private membership rules. Reachability 
 authentication. Server Owner claiming is completed on the server's separate
 first-setup journey before ordinary use. Connecting never installs a local
 Brain, Docker/WSL, Agent or Host. See the
-[Linux center and remote-client acceptance](../docs/runbooks/oc-linux-center-publication.md).
+[Linux center and remote-client acceptance](../../../docs/runbooks/oc-linux-center-publication.md).
 
 Signing this device in uses the OC's own device login, not the official
 website. The main process (`lib/device-auth.cjs`) opens the system browser at
@@ -141,8 +141,8 @@ menus accessible. macOS retains native traffic lights and system menus; see
 
 The shared feature/auth/query code belongs to `frontend/workspace`; the client
 renderer is `frontend/client`. See
-[client-first interaction design](../docs/briefs/oc-client-first-interaction-design.md)
-and [frontend restructure design](../docs/briefs/contextoctopus-frontend-restructure-design.md).
+[client-first interaction design](../../../docs/briefs/oc-client-first-interaction-design.md)
+and [frontend restructure design](../../../docs/briefs/contextoctopus-frontend-restructure-design.md).
 `npm run test:ui` (`ui-tests/`) runs the Electron journeys against fixtures.
 
 The renderer has no `connect-agent`, legacy `disconnect` or enrollment `join`
@@ -152,8 +152,8 @@ selected connection only; the server authenticates and authorizes business acces
 disconnect and viewer uninstall never revoke independently installed Client services.
 
 Current design and implementation:
-[final entry contract](../docs/briefs/oc-agent-led-entry-design.md) and
-[deployment acceptance](../docs/briefs/oc-agent-led-entry-implementation.md).
+[final entry contract](../../../docs/briefs/oc-agent-led-entry-design.md) and
+[deployment acceptance](../../../docs/briefs/oc-agent-led-entry-implementation.md).
 
 ## macOS
 
@@ -333,7 +333,7 @@ Mac build machines when GitHub-hosted runners are unavailable. It enforces the
 same master/source, signing, notarization, packaged-runtime and native receipt
 gates, exports three source-bound handoffs, and lets the Linux publisher import
 only their exact bytes. See
-[`docs/runbooks/oc-desktop-owned-native-release.md`](../docs/runbooks/oc-desktop-owned-native-release.md).
+[`docs/runbooks/oc-desktop-owned-native-release.md`](../../../docs/runbooks/oc-desktop-owned-native-release.md).
 
 The separate `OC desktop candidate staging acceptance` workflow is the only
 artifact-first continuation. It downloads one named candidate run, verifies its
@@ -438,4 +438,4 @@ handwritten download claim. `interactive:finalize` hashes the exact screenshots,
 video, traces and receipts; the waiting job independently verifies them. This
 orchestration does not fabricate automation output and cannot reset a
 cloud/hypervisor snapshot. Provisioning and the full procedure are in
-[`docs/runbooks/oc-desktop-interactive-acceptance.md`](../docs/runbooks/oc-desktop-interactive-acceptance.md).
+[`docs/runbooks/oc-desktop-interactive-acceptance.md`](../../../docs/runbooks/oc-desktop-interactive-acceptance.md).

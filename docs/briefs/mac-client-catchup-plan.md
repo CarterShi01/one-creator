@@ -141,13 +141,35 @@ Mac 侧自 2026-11-11 起冻结（`6e3d24da`、`b694616f`），此后一百多�
 
 - 核对 `electron-builder.config.cjs`、`check-package.cjs`、`test-packaged.cjs`、
   `verify-release-artifact.cjs` 的 Mac 路径与当前产物名一致；发现不一致就修。
-- `tests/release.test.cjs` 增加“Mac 包带 Mac 更新脚本”的断言。
+- “Mac 包带 Mac 更新脚本”的断言放在 `tests/mac-update.test.cjs`。
+
+逐项核对的结果（读代码并对照已安装的 electron-builder 26.18 源码，没有在 Mac 上构建）：
+
+| 脚本或配置 | Mac 分支 | 结论 |
+|---|---|---|
+| `package.json` `build.mac` | 目标 dmg + zip、`hardenedRuntime`、产物名 `OC-${version}-mac-${arch}.${ext}` | 与官网合同（zip）、更新器、生命周期测试（dmg）用到的文件名一致 |
+| `electron-builder.config.cjs` | 发布模式下 `notarize: true`、强制签名 | 不变。`release.test.cjs` 钉住了“发布配置不设 `signIgnore`”，所以没有加任何签名排除项 |
+| 默认权利文件 | 未指定 `entitlements`，用 electron-builder 自带模板 | 模板含 `allow-jit`、`allow-unsigned-executable-memory`、`disable-library-validation`，内置 Python 加载自己的 `.so` 不需要额外权利 |
+| 签名范围 | 签名器遍历 `OC.app/Contents` 下所有二进制文件 | 运行时目录里的解释器、每个 `.so` 都会被签名；字节码 `.pyc` 也算二进制文件，会逐个签名，耗时可能很长（交接清单 R14） |
+| `build.mac.extraResources` | 追加到顶层列表之后 | 更新脚本进包且保留可执行位；Windows 的脚本也会进 Mac 包（无害，F6） |
+| zip 的内容 | electron-builder 用 7za 打包，保留符号链接 | 顶层只有 `OC.app`，与更新脚本“恰好一个应用”的检查一致 |
+| `scripts/build-runtime.cjs` | `macos-arm64` / `macos-x86_64` | 与 `build_bundle.py` 的目标名一致 |
+| `scripts/check-package.cjs`、`test-packaged.cjs` | `dist/mac-arm64/OC.app`（arm64）、`dist/mac/OC.app`（x64） | 与 electron-builder 的输出目录一致 |
+| `scripts/verify-release-artifact.cjs`、`export-owned-release.cjs` | 产物取 zip，应用取对应目录，签名检查走 `public-macos.cjs` | 一致 |
+| `scripts/release-gate.cjs`、`check-release-environment.cjs` | 要求 `CSC_LINK`、`CSC_KEY_PASSWORD` 和三个 Apple 公证变量 | 一致 |
+| `scripts/test-lifecycle.cjs`、`build-upgrade-fixture.cjs`、`lifecycle-tests/macos.cjs` | 用 dmg，升级包名 `OC-upgrade-<版本+1>-mac-<arch>.dmg` | 一致；公共部分已在 M6 修复 |
+| `lifecycle-tests/public-macos.cjs`、`scripts/test-public-native-acquisition.cjs` | zip 用 `ditto -x -k` 解开，装进 `/Applications`，查签名、Gatekeeper、公证票据 | 一致；结束时的“正常退出”在未配置状态下不经过询问，与这次的关闭逻辑不冲突 |
+| `scripts/check-interactive-lab.cjs`、`lib/interactive-acceptance.cjs` | Mac 车道的机器检查与隔离属性读取 | 代码完整；车道在 CI 中关闭（R10） |
+| `scripts/package-validated-mac.cjs` | 复用 `0.2.0` 的原生载荷 | 已过时（R12） |
+| `scripts/local-update/*` | 只支持 Windows | 这次不追（§1.3） |
 
 ### M6 测试脚手架（G13、G14）
 
 - `lifecycle-tests/common.cjs` 改用现在的桥（`window.oc.server.invoke`），去掉已不存在的控件。
 - `ui-tests/packaged.spec.cjs` 的更新入口检查对 Mac 开放。
-- 界面合同测试增加 `darwin` 的布局断言（`ui-contract`）。
+- 界面合同测试增加 `darwin` 的布局断言（`ui-contract/macos-window.spec.ts`）。
+- 新增 `ui-tests/macos.spec.cjs`：在 Mac 上用真实的主进程检查红绿灯位置、菜单、关闭后隐藏与程序坞
+  唤回、程序坞菜单、隐藏状态下退出时的询问。其他系统上跳过。
 
 ### M7 运行时（G16）
 
@@ -159,7 +181,8 @@ Mac 侧自 2026-11-11 起冻结（`6e3d24da`、`b694616f`），此后一百多�
 
 ### M8 文档
 
-- `host/README.md`：补 Mac 的窗口、菜单、关闭、更新说明。
+- `host/README.md`：补 Mac 的窗口、菜单、关闭、更新说明；顺手把 16 个因目录搬迁而失效的文档链接改对。
+- 界面文案：卸载准备完成后的提示、全局快捷键的示例，在 Mac 上用 Mac 的说法。
 - 新增 `docs/runbooks/oc-desktop-mac-acceptance.md`：有 Mac 环境后的验收步骤。
 - `docs/briefs/mac-client-catchup-handoff.md`：交接清单。
 
