@@ -1,7 +1,7 @@
 # Mac 客户端对齐 Windows：交接清单
 
 Date: 2026-11-20
-Branch: `feat/mac-client-catchup`（基于 `origin/master` `38b892c3`，**只在本地，没有推送，没有合并**）
+Branch: `master`（由 `feat/mac-client-catchup` 快进合入，2026-11-20 按 Founder 要求推送，合入后的提交是 `406d6eaf`；Windows 的两项复核 T-W1、T-W2 是在合入之后补做，不是合入前）
 Worktree: `.claude/worktrees/mac-catchup`
 对齐到的 Windows 基线：客户端 `0.4.20`
 计划：[mac-client-catchup-plan.md](mac-client-catchup-plan.md) · 验收步骤：[oc-desktop-mac-acceptance.md](../runbooks/oc-desktop-mac-acceptance.md) ·
@@ -185,7 +185,7 @@ electron-builder 源码核对过一遍（§4 里标了哪些仍无法从文档�
 
 ## 5. 以后要做的发布动作（这次都没做）
 
-1. **合并前**：T-W1、T-W2 在 Windows 上通过；Founder 看过 ADR 0165。
+1. **已合入 master，尽快补做**：T-W1、T-W2 在 Windows 上通过（在下一个 Windows 版本发布之前）；Founder 看过 ADR 0165。
 2. **解冻 CI 的 Mac 车道**：恢复 `b694616f` 改掉的四个工作流矩阵（`desktop-release-candidate.yml`、
    `desktop-release-stage.yml`、`public-native-acquisition-validate.yml`、
    `interactive-native-acceptance.yml`）和 `check-public-native-evidence.cjs` 里的车道表，并把
@@ -210,7 +210,7 @@ Windows 和 Mac 的代码，以及另一个平台在那里怎么做。`platform-
 这次对齐到 `origin/master` `38b892c3`（客户端 `0.4.20`）。下一次从这里开始比较：
 
 ```sh
-BASE=38b892c3   # 合并后换成本分支合入 master 的那个提交
+BASE=406d6eaf   # 本次对齐合入 master 后的提交
 # 之后只出现在 Windows 分支里的宿主代码
 git diff $BASE..origin/master -- frontend/client/host ':!frontend/client/host/package-lock.json' \
   | grep -nE '^\+.*(win32|powershell|\.exe|nsis|APPDATA|Authenticode)'

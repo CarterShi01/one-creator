@@ -10,7 +10,7 @@
 
 ## Mac 客户端对齐 Windows：真机验收、合并与放出
 
-- **状态**:🟡 代码已对齐到 Windows `0.4.20`，在分支 `feat/mac-client-catchup`；没有在任何 Mac 上运行过 ·
+- **状态**:🟡 代码已对齐到 Windows `0.4.20`，2026-11-20 已合入并推送到 master（`406d6eaf`）；没有在任何 Mac 上运行过 ·
   **归属**:frontend / deployment / founder
 - **当前事实（2026-11-20）**:窗口（红绿灯、拖动、全屏）、Mac 标准菜单、关闭后留在程序坞、应用内更新（换入、
   健康检查、失败换回）、本机 OC 运行时的四处 Mac 路径都已实现；Windows 的行为没有改，共用代码的改动逐文件
@@ -22,7 +22,7 @@
 - **堵点**:没有 Mac 环境；没有 Apple 开发者签名与公证资质；CI 的 Mac 车道关闭（没有 Actions 额度）。
 - **约束**:官网发布清单在已安装的 Windows 客户端都升到包含本分支的版本之前必须保持 `windows-first`，
   否则旧 Windows 客户端的应用内更新会失效（交接清单 R1）。
-- **下一步**:(1) 在 Windows 上重跑 `test:lifecycle`、`test:packaged` 和一次升级回归（T-W1、T-W2），通过后合并；
+- **下一步**:(1) 在 Windows 上重跑 `test:lifecycle`、`test:packaged` 和一次升级回归（T-W1、T-W2），要在下一个 Windows 版本发布之前做完；
   (2) 拿到 Mac 后按 runbook 做 T-M1–T-M6；(3) 签名资质到位后做 T-M7，再按 R1 的顺序把 Mac 放进清单和下载页；
   (4) Windows 再打磨一段后按交接清单 §6 再追一次。
 - **验收**:runbook 各节全部通过并记入交接清单 §7；Mac 签名包能从官网下载、安装、应用内升级和回滚。
