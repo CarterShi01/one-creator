@@ -24,7 +24,9 @@ const { createDiagnosticRequest, createDiagnosticFetch } = require("./lib/diagno
 const { createQueryPersistence } = require("./lib/query-persistence.cjs");
 const { createResourceStream } = require("./lib/resource-stream.cjs");
 const { createWindowState, visibleBounds, workspaceRoute } = require("./lib/window-state.cjs");
-const { commandMetadata, commandMenuTemplate, HOST_COMMANDS } = require("./lib/command-menu.cjs");
+const { commandMetadata, commandMenuTemplate, macIdleMenuTemplate, HOST_COMMANDS } = require("./lib/command-menu.cjs");
+const { closeIntent, dockMenuTemplate, hideWindow, presentForDialog } = require("./lib/mac-lifecycle.cjs");
+const { followHeader, macWindowOptions } = require("./lib/mac-chrome.cjs");
 const { AsyncLocalStorage } = require("node:async_hooks");
 const { createDesktopSettings } = require("./lib/desktop-settings.cjs");
 const { createGlobalShortcut } = require("./lib/global-shortcut.cjs");
@@ -62,6 +64,8 @@ let windowSaveTimer;
 let tray;
 let busy = false;
 let quitting = false;
+/** False until the interface can be served; macOS may activate the application before that. */
+let interfaceReady = false;
 let pendingAppLink = process.argv.find((argument) => argument.startsWith("contextoctopus:"));
 // Set only by this person pressing 连接我的 OC here: for a short while, the OC
 // they then pick on their account page is connected without asking again.
@@ -158,6 +162,20 @@ function showCommandMenu(window) {
     } else target.webContents.send("oc:command", id);
   };
   Menu.setApplicationMenu(Menu.buildFromTemplate(commandMenuTemplate(commands, invoke)));
+}
+
+/** macOS, no window showing: the menu bar offers the way back and the confirmed way out. */
+function showIdleMenu() {
+  if (process.platform !== "darwin") return;
+  Menu.setApplicationMenu(Menu.buildFromTemplate(macIdleMenuTemplate({
+    open: resumeWindow, quit: () => { void quitApplication(); },
+  })));
+}
+
+/** macOS: out of sight, still in the Dock. Nothing is stopped. */
+function hideToDock(window) {
+  hideWindow(window);
+  showIdleMenu();
 }
 
 /** The bundled interface: packaged next to main.cjs, or the client app build in development. */
@@ -483,6 +501,12 @@ function showUpdates() {
 }
 
 function background() {
+  if (process.platform === "darwin") {
+    // The Dock icon is the way back; macOS needs no tray icon for a running application.
+    for (const window of windows.values()) hideWindow(window);
+    showIdleMenu();
+    return;
+  }
   if (!tray) {
     const icon = nativeImage.createFromPath(iconPath);
     if (icon.isEmpty()) throw new Error("OC 应用图标缺失，请修复安装。");
@@ -513,7 +537,7 @@ async function createProductWindow(route, restored = null) {
       titleBarStyle: "hidden",
       titleBarOverlay: { color: "#f7f9fa", symbolColor: "#18242d", height: HEADER },
       autoHideMenuBar: true,
-    } : process.platform === "darwin" ? { titleBarStyle: "hiddenInset" } : {}),
+    } : macWindowOptions(route)),
     webPreferences: {
       preload: path.join(__dirname, "preload.cjs"), nodeIntegration: false,
       contextIsolation: true, sandbox: true, webSecurity: true,
@@ -524,6 +548,7 @@ async function createProductWindow(route, restored = null) {
   windowIds.set(window, restored?.id ?? require("node:crypto").randomUUID());
   focusedWindow = window;
   const contents = window.webContents;
+  followHeader(window);
   log("lifecycle", { event: "window-open" });
   contents.on("render-process-gone", () => log("error", { event: "renderer-gone" }));
   contents.on("will-navigate", (event, raw) => {
@@ -574,13 +599,16 @@ async function quitApplication() {
 
 async function closeWindow(event, all = false) {
   const window = activeWindow();
+  const ask = (options) => { presentForDialog(window); return dialog.showMessageBox(window, options); };
   if (quitting || (testMode && process.env.OC_DESKTOP_TEST_CLOSE !== "1")) return;
-  if (!all && windows.size > 1) return;
+  const intent = closeIntent({ all, windowCount: windows.size });
+  if (intent === "close") return;
   event.preventDefault();
-  if (busy) { await dialog.showMessageBox(window, { message: "OC 操作仍在进行，请完成后再退出。" }); return; }
+  if (intent === "hide") { hideToDock(window); return; }
+  if (busy) { await ask({ message: "OC 操作仍在进行，请完成后再退出。" }); return; }
   if (!lastState.mode || lastState.viewerOnly) {
     if (!all && lastState.mode && desktopSettings?.state.notifications) {
-      const { response } = await dialog.showMessageBox(window, {
+      const { response } = await ask({
         type: "question", buttons: ["取消", "继续接收通知", "退出 OC"], defaultId: 0, cancelId: 0,
         message: "关闭 OC", detail: "留在后台可以继续接收需要你处理的消息，点击系统通知或使用全局快捷键可重新打开。",
       });
@@ -595,7 +623,7 @@ async function closeWindow(event, all = false) {
   }
   try { await invoke("status"); }
   catch (error) {
-    const { response } = await dialog.showMessageBox(window, {
+    const { response } = await ask({
       type: "warning", buttons: ["取消", "仅退出界面"], defaultId: 0, cancelId: 0,
       message: "无法确认本机运行状态", detail: `${error.message}\n仅退出界面不会停止本机服务。`,
     });
@@ -603,7 +631,7 @@ async function closeWindow(event, all = false) {
     return;
   }
   if (lastState.mode !== "create") {
-    const { response } = await dialog.showMessageBox(window, {
+    const { response } = await ask({
       type: "warning", buttons: ["取消", "仅退出界面"], defaultId: 0, cancelId: 0,
       message: "保留旧版 Agent 接入",
       detail: "旧版桌面认领的 Agent 授权和运行组件将保留。退出界面不会停止它们；清理请使用原有明确退出流程。",
@@ -611,7 +639,7 @@ async function closeWindow(event, all = false) {
     if (response === 1) { quitting = true; saveWindows(); tray?.destroy(); app.quit(); }
     return;
   }
-  const { response } = await dialog.showMessageBox(window, {
+  const { response } = await ask({
     type: "question", buttons: ["取消", "继续后台运行", "停止本机运行并退出"],
     defaultId: 0, cancelId: 0, message: "关闭 OC",
     detail: "停止这台电脑上的主机后，已连接设备将暂时不可达。Agent 独立运行组件不随界面退出停止，项目不会删除。",
@@ -671,7 +699,7 @@ else {
     event.preventDefault();
     void handleAppLink(url).catch((error) => dialog.showErrorBox("无效的应用链接", error.message));
   });
-  app.on("activate", resumeWindow);
+  app.on("activate", () => { if (interfaceReady) resumeWindow(); });
   app.on("before-quit", (event) => {
     if (quitting || testMode) { quitting = true; saveWindows(); return; }
     event.preventDefault();
@@ -780,7 +808,13 @@ else {
     app.on("will-quit", () => { clearInterval(statusTimer); resourceStream.close(); globalKey.close(); messageNotifications.close(); updaterService?.close(); });
     windowState = await createWindowState({ file: path.join(app.getPath("userData"), "workspace-windows.json"), log });
     serveApp(appRoot());
-    Menu.setApplicationMenu(Menu.buildFromTemplate([{ label: "OC", submenu: [{ role: "quit" }] }]));
+    if (process.platform === "darwin") {
+      showIdleMenu();
+      app.setAboutPanelOptions({ applicationName: packageMetadata.productName, applicationVersion: app.getVersion() });
+      app.dock?.setMenu(Menu.buildFromTemplate(dockMenuTemplate({
+        resume: resumeWindow, connection: showConnection, updates: showUpdates,
+      })));
+    } else Menu.setApplicationMenu(Menu.buildFromTemplate([{ label: "OC", submenu: [{ role: "quit" }] }]));
     handle("oc:invoke", async (event, value) => {
       authorize(event);
       const validated = request(value);
@@ -972,6 +1006,7 @@ else {
       return { opened: result === "" };
     });
 
+    interfaceReady = true;
     const savedWindows = windowState.restore(restored.identity, displayAreas());
     const defaultRoute = restored.client ? "/cockpit" : "/connect?auto=1";
     if (savedWindows.length) {
