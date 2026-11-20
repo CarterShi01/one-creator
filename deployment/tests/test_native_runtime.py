@@ -915,12 +915,26 @@ class ServerInstallTest(_Directory):
     def test_update_switches_runtime_and_rolls_back_a_failed_start(self) -> None:
         self.server.install(self.system, self.runtime, PUBLIC_IP)
         newer = _fake_runtime(self.base, "1.1.0-bbbbbbbbbbbb")
-        result = self.server.update(self.system, newer)
+        original_stage = self.server._managed_runtime
+        stages = []
+
+        def stage_while_live(system, runtime):
+            if not stages:
+                self.assertNotIn("systemctl stop contextoctopus.service", self.commands())
+            stages.append(runtime)
+            return original_stage(system, runtime)
+
+        with mock.patch.object(self.server, "_managed_runtime", side_effect=stage_while_live):
+            result = self.server.update(self.system, newer)
         self.assertEqual((result["updated"], result["release_id"]), (True, "1.1.0-bbbbbbbbbbbb"))
         managed_newer = self.system.runtimes / "1.1.0-bbbbbbbbbbbb"
         self.assertEqual(Path(os.readlink(self.system.current)), managed_newer)
         self.assertTrue((managed_newer / "runtime.json").is_file())
         self.assertFalse(str(managed_newer).startswith(str(newer.parent)))
+        output = "\n".join(self.system.printed)
+        self.assertIn("正在准备更新 1.1.0-bbbbbbbbbbbb", output)
+        self.assertIn("更新已准备好，正在重启 OC", output)
+        self.assertIn("更新完成：1.1.0-bbbbbbbbbbbb", output)
         broken = _fake_runtime(self.base, "1.2.0-cccccccccccc")
         self.system.fail_release = "1.2.0-cccccccccccc"
         backups = self.system.instance / "backups"

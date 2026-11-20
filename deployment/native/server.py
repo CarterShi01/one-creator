@@ -491,8 +491,17 @@ def update(system: System, runtime: Path | None = None) -> dict[str, Any]:
     runtime = runtime.resolve()
     target = read_manifest(runtime)["release_id"]
     previous = Path(os.readlink(system.current)) if system.current.is_symlink() else None
-    if previous == runtime:
+    if previous == runtime or (previous is not None and previous.resolve(strict=False) == runtime):
         return {"updated": False, "release_id": target}
+    # Stage and validate an explicitly supplied bundle while the current OC is
+    # still serving traffic.  Besides keeping downtime short, the immediate
+    # message prevents a large local copy from looking like a hung command.
+    system.out(f"正在准备更新 {target}…")
+    runtime = _managed_runtime(system, runtime)
+    if previous is not None and previous.resolve(strict=False) == runtime:
+        system.out("已经是最新版本。")
+        return {"updated": False, "release_id": target}
+    system.out("更新已准备好，正在重启 OC…")
     system.run(["systemctl", "stop", f"{SERVICE}.service"])
     _activate_runtime(system, runtime)
     system.run(["systemctl", "start", f"{SERVICE}.service"])
@@ -512,6 +521,7 @@ def update(system: System, runtime: Path | None = None) -> dict[str, Any]:
         system.run(["systemctl", "start", f"{SERVICE}.service"])
         _wait_ready(system)
         raise ServerError("update_rolled_back", "更新没有成功，已恢复到原来的版本，数据没有变化。")
+    system.out(f"更新完成：{target}。")
     return {"updated": True, "release_id": target,
             "previous": previous.name if previous else None}
 
