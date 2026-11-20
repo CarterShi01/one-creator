@@ -49,7 +49,7 @@ Mac 客户端在代码上追到了 Windows 当前的版本：窗口、菜单、�
 | 文件 | 改动 | 为什么对 Windows 无影响 | 依据 |
 |---|---|---|---|
 | `host/lib/update.cjs` `parseRelease` | 重写为两种范围、按平台取包 | `windows-first` 的校验条件和报错文字不变。Windows 上结果不同的输入只有两种：`all-desktop` 清单现在能解析（本意）；非 x64 的 Windows 报错文字多了「和 Mac」（主进程在那种机器上不调用） | 原有 `update.test.cjs` 全部原样通过；审查者逐输入比对 |
-| `host/lib/desktop-updater.cjs` | `lastUpdateResult` 多一个带默认值的参数；多导出一个函数（共 3 行） | 默认值就是原来写死的值 | 原有测试通过 |
+| `host/lib/desktop-updater.cjs` | `lastUpdateResult` 多一个带默认值的参数；多导出一个函数；回执状态多认一个 `interrupted`，但只在 Mac 的回执格式下接受 | 默认值就是原来写死的值；Windows 格式的回执带这个状态时照旧被拒绝 | 原有测试通过；`mac-update.test.cjs` 断言 Windows 不接受 |
 | `host/main.cjs` | 更新器由 `createDesktopUpdater` 选择；关闭逻辑走 `closeIntent`；询问对话框包了一层；启动检查条件改为「更新器支持本平台」；新增一个只读的窗口状态请求 | `win32` 下分别得到原来的类、原来的分支、原来的对话框、原来的条件；新请求只有 Mac 的界面会发 | `mac-lifecycle.test.cjs`、`mac-update.test.cjs` 对 `win32` 的断言；`release.test.cjs` 里钉住的 Windows 文案未变 |
 | `host/preload.cjs` | 多一个成员 `windowState` | 界面只在 `darwin` 上使用它 | 浏览器测试断言 Windows 不监听 |
 | `host/lib/command-menu.cjs` | `commandMenuTemplate` 多一个平台参数 | 非 `darwin` 走原来的代码 | `command-menu.test.cjs` 逐字段断言 Windows 菜单与原来相同 |
