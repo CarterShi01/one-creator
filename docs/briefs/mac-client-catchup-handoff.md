@@ -83,7 +83,7 @@ Mac 客户端在代码上追到了 Windows 当前的版本：窗口、菜单、�
 | Mac 依赖能否装齐 | 用打包器同样的参数做解析演练（不下载、不安装）：Apple 芯片通过；Intel 不通过，见 R13 |
 | Mac 版 CPython 的裁剪 | 对项目锁定的真实归档（`cpython-3.12.16 aarch64-apple-darwin`）运行了打包器的裁剪步骤：`python/bin` 里的 `pip`、`idle3`、`2to3`、`pydoc3` 启动脚本被去掉，留下 `python3`（指向 `python3.12` 的符号链接，运行时和更新脚本都用它）；解释器不依赖 `libpython3.12.dylib` 得到证实后该库被去掉；体积从 67M 降到 28M |
 | Mac 版解释器本身 | 读取两份锁定归档里的解释器（Mach-O）：arm64 版最低系统 macOS 11.0、自带临时签名；Intel 版最低系统 10.15、没有签名（Intel 不强制）。两者都把 `sqlite3`、`ctypes`、`fcntl`、`ssl` 编在解释器里，裁剪后仍在——更新脚本的数据保全检查和 Mac 的文件夹移动调用正依赖它们。Electron 42 要求 macOS 12，所以解释器的下限不构成限制 |
-| 新模块能否进入受保护的安装包 | 运行了真实的产品源码暂存：`deployment/native/parent_guard.py` 被收入；从暂存出的产品目录、只带产品路径，用 `python -m deployment.native.parent_guard` 启动成功并传回了子进程的退出码；用项目锁定的 Cython（3.3.1）和同样的编译指令把它、`supervisor.py`、`storage/files.py` 翻译成 C，均无错误。没有做的是用 Zig 编译成 Mac 的原生库并加载 |
+| 受保护的产品能否为 Mac 构建 | 用这个分支的代码真实构建了 macOS arm64 的受保护产品（交叉编译，160 秒）：708 个模块编进一个 55 MB 的原生库，14 个保持字节码，产品目录里没有 Python 源码；新模块 `deployment/native/parent_guard.py` 和改过的 `supervisor.py`、`storage/files.py` 都在库里。项目自己的静态检查 `check_native_linkage.py` 对它通过：CPU 类型正确、导出 709 个初始化函数与回执一致、用到的 288 个 Python 符号在裁剪后的 Mac 解释器里都有、只依赖系统库、带签名、最低系统 macOS 11.0。另外从暂存出的源码产品目录用 `python -m deployment.native.parent_guard` 启动成功。**没有做的是在 Mac 上加载这个库**——那只能在真机上做（T-M2） |
 | `desktop/runtime_tests` | 62 项（2 跳过） |
 | 官网 `official/site` 单测（其中有读取客户端更新合同的） | 55 通过，1 跳过；这次没有改官网的任何文件 |
 | ADR 校验、文档生命周期自检、四层文档导航检查、`tools/check_comment_hygiene.py` | 全部通过 |
