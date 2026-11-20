@@ -512,7 +512,15 @@ def install(
         if bind_address and _is_concrete_ipv4(bind_address):
             create.extend(["--edge-bind-address", bind_address])
         instance_command(system, create)
-    system.run(["systemctl", "enable", "--now", f"{SERVICE}.service"])
+    if existing:
+        # Re-running the official installer is how an older installation gains
+        # new system integration (for example the updater units).  Enabling an
+        # already-active unit does not reload its new environment, so perform
+        # one explicit restart after every byte and unit is in place.
+        system.run(["systemctl", "enable", f"{SERVICE}.service"])
+        system.run(["systemctl", "restart", f"{SERVICE}.service"], timeout=300)
+    else:
+        system.run(["systemctl", "enable", "--now", f"{SERVICE}.service"])
     system.run(["systemctl", "enable", "--now", f"{SERVICE}-update.timer",
                 f"{SERVICE}-update.path"])
     system.out("正在启动 OC（首次启动需要几分钟，并会自动申请 HTTPS 证书）…")

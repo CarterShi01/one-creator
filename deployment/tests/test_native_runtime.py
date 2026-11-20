@@ -919,6 +919,7 @@ class ServerInstallTest(_Directory):
         self.system.calls.clear()
         self.server.install(self.system, self.runtime, None)
         self.assertNotIn("instance create", self.commands())
+        self.assertIn(["systemctl", "restart", "contextoctopus.service"], self.system.calls)
 
     def test_explicit_host_is_used_without_detection(self) -> None:
         self.server.install(self.system, self.runtime, "oc.example.com")
