@@ -145,4 +145,4 @@
 | [0161](0161-automation-router-seat-and-message-as-its-inbox.md) | 自动化成为第五个一级资源：用户指定一个常驻 Agent 做中控，消息降为它的收件箱；OC 仍不带模型、不跑循环 | ✅ accepted | 2026-11-15 | founder, architect |  |
 | [0162](0162-one-account-four-authorizations-and-no-declared-sign-in.md) | 一个 OC 账号，四种分开的授权；登录只以服务端交换成功为准，界面不能声明任何一步已完成 | ✅ accepted | 2026-11-20 | founder, architect |  |
 | [0163](0163-connecting-an-agent-is-one-mcp-connection.md) | 接入 Agent 就是一次 MCP 连接：直连为唯一主路径，用户同意的那一刻即进入名册 | ✅ accepted | 2026-11-20 | founder, architect |  |
-| [0164](0164-an-agent-takes-work-when-its-person-says-so.md) | 普通 Agent 只在人让它去时领取任务；OC 不提供任何让 Agent 自我唤醒的途径 | ✅ accepted | 2026-11-20 | founder, architect |  |
+| [0164](0164-macos-client-follows-its-platform-and-updates-by-replacing-the-application.md) | Mac 客户端按 Mac 的习惯做：关窗口不退出，应用内更新是换掉整个应用、失败就换回 | 🟡 proposed | 2026-11-20 | founder, architect |  |
