@@ -80,6 +80,7 @@ Mac 客户端在代码上追到了 Windows 当前的版本：窗口、菜单、�
 | `deployment.tests.test_native_runtime` | 48 项通过 |
 | `test_build_bundle`、`test_protect` | 22 项（6 跳过，需要 uv 和平台归档） |
 | `storage.providers.local.test_local` | 6 项通过 |
+| Mac 版 CPython 的裁剪 | 对项目锁定的真实归档（`cpython-3.12.16 aarch64-apple-darwin`）运行了打包器的裁剪步骤：`python/bin` 里的 `pip`、`idle3`、`2to3`、`pydoc3` 启动脚本被去掉，留下 `python3`（指向 `python3.12` 的符号链接，运行时和更新脚本都用它）；解释器不依赖 `libpython3.12.dylib` 得到证实后该库被去掉；体积从 67M 降到 28M |
 | 新模块能否进入受保护的安装包 | 运行了真实的产品源码暂存：`deployment/native/parent_guard.py` 被收入；从暂存出的产品目录、只带产品路径，用 `python -m deployment.native.parent_guard` 启动成功并传回了子进程的退出码；用项目锁定的 Cython（3.3.1）和同样的编译指令把它、`supervisor.py`、`storage/files.py` 翻译成 C，均无错误。没有做的是用 Zig 编译成 Mac 的原生库并加载 |
 | `desktop/runtime_tests` | 62 项（2 跳过） |
 | 官网 `official/site` 单测（其中有读取客户端更新合同的） | 55 通过，1 跳过；这次没有改官网的任何文件 |
