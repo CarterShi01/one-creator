@@ -35,7 +35,27 @@ function fixture() {
 }
 
 test("accepts only the pinned build-only picomatch advisory", () => {
-  assert.doesNotThrow(() => validateReleaseAudits(fixture()));
+  assert.deepEqual(validateReleaseAudits(fixture()), { waived: true });
+});
+
+test("accepts a clean full audit without applying a stale waiver", () => {
+  const input = fixture();
+  input.fullAudit = {
+    metadata: { vulnerabilities: { info: 0, low: 0, moderate: 0, high: 0, critical: 0, total: 0 } },
+    vulnerabilities: {},
+  };
+  input.lockfile.packages["node_modules/picomatch"].integrity = "sha512-not-a-waived-artifact";
+  input.now = new Date(BUILD_WAIVER.reviewDeadline);
+  assert.deepEqual(validateReleaseAudits(input), { waived: false });
+});
+
+test("rejects a clean-shaped audit whose counts still report a vulnerability", () => {
+  const input = fixture();
+  input.fullAudit = {
+    metadata: { vulnerabilities: { high: 1, critical: 0, total: 1 } },
+    vulnerabilities: {},
+  };
+  assert.throws(() => validateReleaseAudits(input), /counts without vulnerability records/);
 });
 
 test("rejects runtime vulnerabilities", () => {

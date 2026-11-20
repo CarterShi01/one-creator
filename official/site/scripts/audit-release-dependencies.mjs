@@ -34,6 +34,18 @@ export function validateReleaseAudits({ productionAudit, fullAudit, lockfile, no
     "production dependency audit is no longer empty; review its runtime exposure before release",
   );
 
+  const vulnerabilities = fullAudit?.vulnerabilities ?? {};
+  const names = Object.keys(vulnerabilities).sort();
+  const counts = vulnerabilityCounts(fullAudit);
+  if (names.length === 0) {
+    invariant(
+      Number(counts.total ?? -1) === 0 &&
+        Object.values(counts).every((count) => Number(count ?? 0) === 0),
+      "full audit reports vulnerability counts without vulnerability records",
+    );
+    return { waived: false };
+  }
+
   const installed = lockfile?.packages?.[`node_modules/${BUILD_WAIVER.packageName}`];
   invariant(installed?.dev === true, "waived picomatch package must remain build-only");
   invariant(installed?.version === BUILD_WAIVER.version, "waived picomatch version changed");
@@ -43,8 +55,6 @@ export function validateReleaseAudits({ productionAudit, fullAudit, lockfile, no
     `temporary picomatch build-only waiver expired at ${BUILD_WAIVER.reviewDeadline}`,
   );
 
-  const vulnerabilities = fullAudit?.vulnerabilities ?? {};
-  const names = Object.keys(vulnerabilities).sort();
   invariant(
     JSON.stringify(names) === JSON.stringify(BUILD_WAIVER.propagatedPackages),
     `unexpected full-audit vulnerability set: ${names.join(", ") || "none"}`,
@@ -68,10 +78,10 @@ export function validateReleaseAudits({ productionAudit, fullAudit, lockfile, no
   invariant(advisory.url === BUILD_WAIVER.advisoryUrl, "advisory URL changed");
   invariant(advisory.severity === "high", "advisory severity changed");
 
-  const counts = vulnerabilityCounts(fullAudit);
   invariant(Number(counts.critical ?? 0) === 0, "full audit contains a critical vulnerability");
   invariant(Number(counts.high ?? 0) === names.length, "full audit high-severity count changed");
   invariant(Number(counts.total ?? 0) === names.length, "full audit contains another severity");
+  return { waived: true };
 }
 
 function runAudit(args) {
@@ -93,11 +103,11 @@ export function auditReleaseDependencies() {
   const lockfile = JSON.parse(readFileSync(resolve(root, "package-lock.json"), "utf8"));
   const productionAudit = runAudit(["--omit=dev"]);
   const fullAudit = runAudit([]);
-  validateReleaseAudits({ productionAudit, fullAudit, lockfile });
-  console.log(
-    `dependency audit passed: production has no vulnerabilities; ` +
-      `${BUILD_WAIVER.advisoryUrl} is isolated to the pinned build toolchain until ${BUILD_WAIVER.reviewDeadline}`,
-  );
+  const result = validateReleaseAudits({ productionAudit, fullAudit, lockfile });
+  console.log(result.waived
+    ? `dependency audit passed: production has no vulnerabilities; ` +
+      `${BUILD_WAIVER.advisoryUrl} is isolated to the pinned build toolchain until ${BUILD_WAIVER.reviewDeadline}`
+    : "dependency audit passed: production and build toolchain have no vulnerabilities");
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
