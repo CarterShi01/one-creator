@@ -455,17 +455,26 @@ def download_update(system: System) -> Path | None:
 
     running = read_manifest(system.current)
     announced = -1
+    system.out("正在检查官方更新…")
 
     def progress(received: int, total: int) -> None:
         nonlocal announced
         percent = received * 100 // total
-        if percent == 100 or percent >= announced + 5:
+        if announced < 0 or percent == 100 or percent >= announced + 5:
             announced = percent
             system.out(f"正在下载更新：{percent}%（{received // 1048576}/{(total + 1048575) // 1048576}MB）")
 
+    def status(event: str, received: int, total: int, attempt: int) -> None:
+        if event == "retry":
+            system.out(
+                f"下载连接中断，已保留 {received // 1048576}/{(total + 1048575) // 1048576}MB；"
+                f"正在重试（{attempt}/5）…"
+            )
+
     try:
         fetched = fetch_runtime(str(running.get("official_home")), system.runtimes,
-                                current_release_id=running["release_id"], progress=progress)
+                                current_release_id=running["release_id"], progress=progress,
+                                status=status)
     except ReleaseError as error:
         raise ServerError("update_unavailable", str(error)) from error
     return None if fetched["current"] else Path(fetched["runtime"])

@@ -373,7 +373,8 @@ def _download_bytes(url: str, limit: int, sink: Any) -> int:
 
 def _download(url: str, expected_size: int, partial: Path, progress: Any = None, *,
               open_url: Any = urllib.request.urlopen, retries: int = 5,
-              sleep: Any = time.sleep) -> int:
+              sleep: Any = time.sleep, notify: Any = None,
+              socket_timeout: float = 45.0) -> int:
     """Download immutable bytes into *partial*, resuming verified-size progress.
 
     A server that ignores ``Range`` is handled safely by restarting the local
@@ -398,7 +399,7 @@ def _download(url: str, expected_size: int, partial: Path, progress: Any = None,
         headers = {"Range": f"bytes={current}-"} if current else {}
         request = urllib.request.Request(url, headers=headers, method="GET")
         try:
-            with open_url(request, timeout=120) as response:  # noqa: S310 - https only
+            with open_url(request, timeout=socket_timeout) as response:  # noqa: S310 - https only
                 status = getattr(response, "status", None) or response.getcode()
                 if current and status == 200:
                     # The origin does not support ranges.  A complete restart
@@ -416,7 +417,7 @@ def _download(url: str, expected_size: int, partial: Path, progress: Any = None,
                     raise ReleaseError(f"the release server returned HTTP {status}")
                 mode = "ab" if current else "wb"
                 with open(partial, mode) as stream:
-                    for chunk in iter(lambda: response.read(1024 * 1024), b""):
+                    for chunk in iter(lambda: response.read(256 * 1024), b""):
                         current += len(chunk)
                         if current > expected_size:
                             stream.close()
@@ -436,21 +437,25 @@ def _download(url: str, expected_size: int, partial: Path, progress: Any = None,
             failures += 1
             if failures > retries:
                 raise ReleaseError("暂时无法从官方下载更新；已保留下载进度，请稍后重试。") from error
-            sleep(2)
             current = partial.stat().st_size if partial.is_file() else 0
+            if notify is not None:
+                notify("retry", current, expected_size, failures)
+            sleep(2)
         except (OSError, urllib.error.URLError) as error:
             failures += 1
             if failures > retries:
                 raise ReleaseError("暂时无法从官方下载更新；已保留下载进度，请稍后重试。") from error
-            sleep(2)
             current = partial.stat().st_size if partial.is_file() else 0
+            if notify is not None:
+                notify("retry", current, expected_size, failures)
+            sleep(2)
     return current
 
 
 def fetch_runtime(origin: str, runtimes: Path, *, current_release_id: str | None = None,
                   public_key_b64: str = PINNED_RELEASE_PUBLIC_KEY_B64,
                   download: Any = None, platform: str | None = None,
-                  progress: Any = None) -> dict[str, Any]:
+                  progress: Any = None, status: Any = None) -> dict[str, Any]:
     """Download and verify the current release; return where it was unpacked."""
     metadata_download = download or _download_bytes
 
@@ -478,7 +483,11 @@ def fetch_runtime(origin: str, runtimes: Path, *, current_release_id: str | None
     runtimes.mkdir(parents=True, exist_ok=True)
     archive = runtimes / f".{row['file']}.partial"
     if download is None:
-        size = _download(f"{base}/{row['file']}", row["size"], archive, progress)
+        if status is None:
+            size = _download(f"{base}/{row['file']}", row["size"], archive, progress)
+        else:
+            size = _download(f"{base}/{row['file']}", row["size"], archive, progress,
+                             notify=status)
     else:
         with open(archive, "wb") as stream:
             size = download(f"{base}/{row['file']}", row["size"],

@@ -933,6 +933,28 @@ class ServerInstallTest(_Directory):
         self.assertEqual(Path(os.readlink(self.system.current)), managed_newer)
         self.assertIn("instance restore", self.commands())
 
+    def test_online_update_immediately_reports_check_progress_and_retries(self) -> None:
+        manifest_path = self.runtime / "runtime.json"
+        manifest = json.loads(manifest_path.read_text())
+        manifest["official_home"] = "https://oc.example.com"
+        manifest_path.write_text(json.dumps(manifest))
+        self.system.current.parent.mkdir(parents=True, exist_ok=True)
+        self.system.current.symlink_to(self.runtime, target_is_directory=True)
+
+        def fetch(origin, runtimes, *, current_release_id, progress, status):
+            self.assertEqual(origin, "https://oc.example.com")
+            progress(1, 100)
+            status("retry", 1, 100, 1)
+            return {"current": True, "release_id": current_release_id,
+                    "runtime": str(self.runtime)}
+
+        with mock.patch("deployment.native.release.fetch_runtime", side_effect=fetch):
+            self.assertIsNone(self.server.download_update(self.system))
+        output = "\n".join(self.system.printed)
+        self.assertIn("正在检查官方更新", output)
+        self.assertIn("正在下载更新：1%", output)
+        self.assertIn("正在重试（1/5）", output)
+
     def test_external_runtime_is_staged_with_service_readable_modes(self) -> None:
         private_parent = self.base / "private"
         runtime = _fake_runtime(private_parent, "1.3.0-dddddddddddd")

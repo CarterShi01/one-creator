@@ -279,6 +279,7 @@ class ReleaseTest(unittest.TestCase):
     def test_archive_download_retries_from_bytes_written_before_disconnect(self) -> None:
         partial = self.root / "runtime.partial"
         ranges = []
+        status = []
 
         class Interrupted:
             status = 200
@@ -314,9 +315,11 @@ class ReleaseTest(unittest.TestCase):
             return Interrupted() if len(ranges) == 1 else Remainder(b"def")
 
         release._download("https://oc.enjoyapier.cloud/runtime", 6, partial,
-                          open_url=open_url, sleep=lambda _: None)
+                          open_url=open_url, sleep=lambda _: None,
+                          notify=lambda *event: status.append(event))
         self.assertEqual(ranges, [None, "bytes=3-"])
         self.assertEqual(partial.read_bytes(), b"abcdef")
+        self.assertEqual(status, [("retry", 3, 6, 1)])
 
     def test_interrupted_update_keeps_a_partial_archive_for_next_attempt(self) -> None:
         _, receipt_path, receipt = self.publish()
