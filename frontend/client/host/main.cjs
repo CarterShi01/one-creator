@@ -25,7 +25,7 @@ const { createQueryPersistence } = require("./lib/query-persistence.cjs");
 const { createResourceStream } = require("./lib/resource-stream.cjs");
 const { createWindowState, visibleBounds, workspaceRoute } = require("./lib/window-state.cjs");
 const { commandMetadata, commandMenuTemplate, macIdleMenuTemplate, HOST_COMMANDS } = require("./lib/command-menu.cjs");
-const { closeIntent, dockMenuTemplate, hideWindow, presentForDialog } = require("./lib/mac-lifecycle.cjs");
+const { closeIntent, dockMenuTemplate, hideWindow, presentForDialog, showHidden } = require("./lib/mac-lifecycle.cjs");
 const { followHeader, macWindowOptions, reportFullScreen } = require("./lib/mac-chrome.cjs");
 const { AsyncLocalStorage } = require("node:async_hooks");
 const { createDesktopSettings } = require("./lib/desktop-settings.cjs");
@@ -485,6 +485,7 @@ function resumeWindow() {
     void createProductWindow("/cockpit").catch((error) => dialog.showErrorBox("无法打开窗口", error.message));
     return;
   }
+  showHidden(windows.values());
   if (window.isMinimized()) window.restore();
   window.show();
   window.focus();

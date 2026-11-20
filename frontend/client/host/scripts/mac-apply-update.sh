@@ -74,10 +74,12 @@ if [ "$allow_unsigned" = "0" ]; then
 fi
 case "$app" in *.app) ;; *) usage "the application must be an .app bundle" ;; esac
 [ -d "$app" ] && [ ! -L "$app" ] && [ -f "$app/Contents/MacOS/OC" ] || usage "the installed application is not where it was said to be"
-[ -f "$archive" ] && [ ! -L "$archive" ] || usage "the update archive must be one regular file"
 [ -d "$transaction" ] && [ ! -L "$transaction" ] && [ -O "$transaction" ] || usage "the transaction directory must already exist and be ours"
-[ -d "$state_root" ] && [ -d "$profile" ] || usage "the state and profile directories must already exist"
 [ ! -L "$receipt" ] || usage "the receipt must not be a link"
+# Everything above is a property of the arguments, which the client checked
+# before it quit. What follows can also fail because of the state of this Mac;
+# from here on a refusal is written down and OC is opened again, because by now
+# nobody is looking at a terminal.
 
 exec >>"$transaction/apply.log" 2>&1
 echo "== $(date -u +%Y-%m-%dT%H:%M:%SZ) update $rollback_version -> $expected_version"
@@ -110,6 +112,16 @@ health="null"
 preserved="null"
 
 fail() { failure=$1; echo "FAILED: $1"; return 1; }
+
+# Stop before anything was looked at or changed: say why, and open OC again.
+refuse() {
+  failure=$1
+  status="failed"
+  echo "REFUSED: $1"
+  write_receipt
+  "$OPEN" -n "$app" --args --update-failed
+  exit 1
+}
 
 # ---- receipt -----------------------------------------------------------------
 
@@ -327,7 +339,12 @@ signature_allowed() {
 }
 
 bundle_processes() {
-  "$PS" -axo pid=,comm= | awk -v prefix="$app/Contents/" 'index($0, prefix) { print $1 }'
+  # Only a process whose executable path starts with this bundle: another copy of
+  # OC somewhere else on the disk is not ours to wait for or to stop.
+  "$PS" -axo pid=,comm= | awk -v prefix="$app/Contents/" '{
+    pid = $1; path = $0; sub(/^[ \t]*[0-9]+[ \t]+/, "", path)
+    if (index(path, prefix) == 1) print pid
+  }'
 }
 
 wait_for_processes() {
@@ -446,7 +463,28 @@ restore_previous() {
   assert_preserved
 }
 
-write_receipt || exit 1
+# Logging out or shutting down ends this script too. Once the installed
+# application has been moved aside, being interrupted must not leave the Mac
+# without OC: put the previous application back before going.
+swapped=0
+interrupted() {
+  trap '' TERM INT HUP
+  echo "Interrupted."
+  if [ "$swapped" = "1" ] && [ "$status" = "started" ]; then
+    failure="The update was interrupted before it finished."
+    if [ -e "$app" ]; then mv "$app" "$failed_dir/OC.app"; fi
+    if [ -d "$rollback_app" ] && mv "$rollback_app" "$app"; then status="rolled-back"; else status="rollback-failed"; fi
+    # No health check here: the system is taking processes down. The receipt
+    # says so by carrying no health and no preservation result.
+    write_receipt
+  fi
+  exit 1
+}
+trap interrupted TERM INT HUP
+
+[ -f "$archive" ] && [ ! -L "$archive" ] || refuse "The update archive is missing or is not one regular file."
+[ -d "$state_root" ] && [ -d "$profile" ] || refuse "The OC state or profile directory does not exist."
+write_receipt || { "$OPEN" -n "$app" --args --update-failed; exit 1; }
 
 if ! prepare; then
   status="failed"
@@ -466,6 +504,7 @@ if ! mv "$app" "$rollback_app" || [ -e "$app" ]; then
   write_receipt
   exit 1
 fi
+swapped=1
 
 if install_candidate; then
   status="accepted"

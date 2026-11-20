@@ -9,7 +9,7 @@
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
 const { createHash } = require("node:crypto");
-const { spawnSync } = require("node:child_process");
+const { spawn, spawnSync } = require("node:child_process");
 const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
@@ -56,6 +56,9 @@ runtime = Path(os.environ["OC_NATIVE_RUNTIME"])
 behaviour = json.loads((runtime / "_behaviour.json").read_text())
 with open(os.environ["OC_TEST_LOG"], "a") as log:
     log.write(f"runtime {behaviour['name']} {request['action']}\\n")
+if request["action"] in behaviour.get("slow", []):
+    import time
+    time.sleep(60)
 if request["action"] in behaviour.get("fail", []):
     print(json.dumps({"ok": False, "error": {"message": "refused"}}))
     sys.exit(1)
@@ -127,7 +130,7 @@ connection.commit()`, path.join(paths.state, "instance", "data", "oc", "state", 
   return paths;
 }
 
-function apply(shell, paths, extra = [], overrides = {}) {
+function argumentsFor(paths, extra = [], overrides = {}) {
   const finished = spawnSync("sh", ["-c", "exit 0"]);
   const values = {
     "--archive": paths.archive, "--sha256": paths.sha256, "--expected-version": "0.4.19",
@@ -136,7 +139,11 @@ function apply(shell, paths, extra = [], overrides = {}) {
     "--parent-pid": String(finished.pid), "--receipt": paths.receipt, "--transaction": paths.transaction,
     "--tool-root": paths.tools, ...overrides,
   };
-  const result = spawnSync(shell[0], [...shell.slice(1), script, ...Object.entries(values).flat(), ...extra], {
+  return [script, ...Object.entries(values).flat(), ...extra];
+}
+
+function apply(shell, paths, extra = [], overrides = {}) {
+  const result = spawnSync(shell[0], [...shell.slice(1), ...argumentsFor(paths, extra, overrides)], {
     encoding: "utf8", env: { PATH: process.env.PATH, HOME: os.homedir(), OC_TEST_LOG: paths.log }, timeout: 120_000,
   });
   const receipt = fs.existsSync(paths.receipt) ? JSON.parse(fs.readFileSync(paths.receipt, "utf8")) : null;
@@ -267,6 +274,7 @@ echo $((count + 1)) >"${paths.root}/ps-count"
 echo "ps $count" >>"$OC_TEST_LOG"
 [ "$count" -ge 2 ] || echo "  4242 ${paths.app}/Contents/Frameworks/OC Helper.app/Contents/MacOS/OC Helper"
 echo "  4343 /Applications/Other.app/Contents/MacOS/Other"
+echo "99999 /Volumes/Backup${paths.app}/Contents/MacOS/OC"
 `, { mode: 0o755 });
     const run = apply(shell, paths, ["--allow-unsigned"]);
     assert.equal(run.status, 0, run.log);
@@ -288,6 +296,52 @@ echo "  4343 /Applications/Other.app/Contents/MacOS/Other"
     assert.match(run.receipt.failure, /could not be moved aside/);
     assert.equal(run.calls.at(-1), `open -n ${paths.app} --args --update-failed`);
     assert.equal(visible(paths, run.receipt).status, "failed");
+  });
+
+  test(`[${name}] a Mac that is not in the state the client saw is told so, and OC is opened again`, options, (context) => {
+    // By the time the script runs OC has quit; nothing may end silently.
+    const noState = fixture(context);
+    fs.rmSync(noState.state, { recursive: true });
+    const first = apply(shell, noState, ["--allow-unsigned"]);
+    assert.equal(first.status, 1, first.log);
+    assert.equal(first.receipt.status, "failed");
+    assert.match(first.receipt.failure, /state or profile directory does not exist/);
+    assert.equal(first.calls.at(-1), `open -n ${noState.app} --args --update-failed`);
+    assert.equal(first.installed, "0.4.18");
+
+    const noArchive = fixture(context);
+    fs.rmSync(noArchive.archive);
+    const second = apply(shell, noArchive, ["--allow-unsigned"]);
+    assert.equal(second.status, 1, second.log);
+    assert.match(second.receipt.failure, /archive is missing/);
+    assert.equal(second.calls.at(-1), `open -n ${noArchive.app} --args --update-failed`);
+    assert.equal(visible(noArchive, second.receipt).status, "failed");
+  });
+
+  test(`[${name}] an update interrupted after the swap puts the previous application back`, options, async (context) => {
+    // Logging out ends every process of the session, this script and what it started included.
+    const paths = fixture(context, { local: true, candidate: { behaviour: { slow: ["start"] } } });
+    const child = spawn(shell[0], [...shell.slice(1), ...argumentsFor(paths, ["--allow-unsigned"])], {
+      detached: true, stdio: "ignore", env: { PATH: process.env.PATH, HOME: os.homedir(), OC_TEST_LOG: paths.log },
+    });
+    const exited = new Promise((resolve) => child.once("exit", (code, signal) => resolve({ code, signal })));
+    const calls = () => fs.readFileSync(paths.log, "utf8");
+    for (let waited = 0; !calls().includes("runtime 0.4.19 start") && waited < 300; waited += 1) {
+      await new Promise((resolve) => setTimeout(resolve, 100));
+    }
+    assert(calls().includes("runtime 0.4.19 start"), "the new application was never started");
+    assert.equal(fs.readFileSync(path.join(paths.app, "Contents", "_version"), "utf8").trim(), "0.4.19", "the swap had happened");
+    process.kill(-child.pid, "SIGTERM");
+    const result = await exited;
+    assert.equal(result.code, 1, JSON.stringify(result));
+    assert.equal(fs.readFileSync(path.join(paths.app, "Contents", "_version"), "utf8").trim(), "0.4.18");
+    const receipt = JSON.parse(fs.readFileSync(paths.receipt, "utf8"));
+    assert.equal(receipt.status, "rolled-back");
+    assert.match(receipt.failure, /interrupted/);
+    // Nothing could be checked while the session was going down, and the receipt does not pretend otherwise.
+    assert.equal(receipt.health, null);
+    assert.equal(receipt.preserved, null);
+    assert.equal(fs.existsSync(path.join(paths.transaction, "failed", "OC.app")), true, "the unfinished application is kept aside, not left in place");
   });
 
   test(`[${name}] unsafe arguments are refused before anything is read or written`, options, (context) => {

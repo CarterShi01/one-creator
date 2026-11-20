@@ -130,7 +130,7 @@ function parseRelease(raw, { currentVersion, platform = process.platform, arch =
   try { release = JSON.parse(Buffer.from(raw).toString("utf8")); }
   catch { throw new UpdateError("invalid_release", "官网更新清单不是有效 JSON。"); }
   exactKeys(release, ["schemaVersion", "product", "scope", "version", "channel", "label", "releaseNotes", "artifacts"], "版本清单");
-  const targets = Object.hasOwn(SCOPES, release.scope) ? SCOPES[release.scope] : null;
+  const targets = typeof release.scope === "string" && Object.hasOwn(SCOPES, release.scope) ? SCOPES[release.scope] : null;
   if (release.schemaVersion !== RELEASE_SCHEMA || release.product !== "OC" || !targets
       || !["dev-preview", "release-candidate", "stable"].includes(release.channel)
       || !VERSION.test(release.version) || !Array.isArray(release.releaseNotes)
@@ -152,7 +152,11 @@ function parseRelease(raw, { currentVersion, platform = process.platform, arch =
   const artifact = release.artifacts[targets.findIndex(([targetPlatform, targetArch]) => `${targetPlatform}:${targetArch}` === own)];
   if (!artifact) throw new UpdateError("platform_not_released", "这个版本暂未提供 Mac 安装包。");
   if (artifact.available !== true) {
-    throw new UpdateError("invalid_release", platform === "win32" ? "官网 Windows 安装包元数据无效。" : "官网 Mac 安装包元数据无效。");
+    // A release may list an installer that is not uploaded yet. Windows has always
+    // treated that as a manifest it cannot act on; a Mac is simply told there is
+    // nothing for it yet.
+    if (platform === "win32") throw new UpdateError("invalid_release", "官网 Windows 安装包元数据无效。");
+    throw new UpdateError("platform_not_released", "这个版本暂未提供 Mac 安装包。");
   }
   return {
     release,

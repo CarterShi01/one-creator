@@ -26,6 +26,12 @@ function hideWindow(window) {
   } else window.hide();
 }
 
+/** Coming back from the Dock brings back every window that was put out of sight, not only one. */
+function showHidden(windows, platform = process.platform) {
+  if (platform !== "darwin") return;
+  for (const window of windows) if (!window.isDestroyed() && !window.isVisible()) window.show();
+}
+
 /** A dialog attached to a hidden window cannot be seen on macOS: show the window first. */
 function presentForDialog(window, platform = process.platform) {
   if (platform === "darwin" && window && !window.isDestroyed() && !window.isVisible()) window.show();
@@ -40,4 +46,4 @@ function dockMenuTemplate({ resume, connection, updates }) {
   ];
 }
 
-module.exports = { closeIntent, dockMenuTemplate, hideWindow, presentForDialog };
+module.exports = { closeIntent, dockMenuTemplate, hideWindow, presentForDialog, showHidden };

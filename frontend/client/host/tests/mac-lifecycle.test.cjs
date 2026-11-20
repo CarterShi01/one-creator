@@ -5,7 +5,7 @@ const assert = require("node:assert/strict");
 const { EventEmitter } = require("node:events");
 const fs = require("node:fs");
 const path = require("node:path");
-const { closeIntent, dockMenuTemplate, hideWindow, presentForDialog } = require("../lib/mac-lifecycle.cjs");
+const { closeIntent, dockMenuTemplate, hideWindow, presentForDialog, showHidden } = require("../lib/mac-lifecycle.cjs");
 
 test("closing the last window hides it on macOS and still asks on Windows", () => {
   assert.equal(closeIntent({ platform: "darwin" }), "hide");
@@ -56,6 +56,14 @@ test("a quit question is never attached to a window nobody can see", () => {
   presentForDialog(windows, "win32");
   assert.deepEqual(windows.calls, [], "Windows keeps its current behaviour");
   presentForDialog(null, "darwin");
+});
+
+test("coming back from the Dock brings back every hidden window, on macOS only", () => {
+  const windows = [fakeWindow({ visible: false }), fakeWindow({ visible: true }), fakeWindow({ visible: false, destroyed: true })];
+  showHidden(windows, "win32");
+  assert.deepEqual(windows.map((window) => window.calls), [[], [], []]);
+  showHidden(windows, "darwin");
+  assert.deepEqual(windows.map((window) => window.calls), [["show"], [], []]);
 });
 
 test("the Dock menu carries the tray's entries and leaves Quit to the system", () => {

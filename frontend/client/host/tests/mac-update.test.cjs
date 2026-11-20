@@ -82,7 +82,21 @@ test("a manifest that is wrong for any system is refused on every system", () =>
   const partial = release();
   partial.artifacts[1].available = false;
   assert.equal(parseRelease(raw(partial), { currentVersion: "0.4.18", platform: "win32", arch: "x64" }).updateAvailable, true);
-  assert.throws(() => parseRelease(raw(partial), { currentVersion: "0.4.18", platform: "darwin", arch: "arm64" }), /Mac 安装包/);
+  // On the Mac it is for, that is "nothing for you yet", not a corrupt manifest.
+  assert.throws(() => parseRelease(raw(partial), { currentVersion: "0.4.18", platform: "darwin", arch: "arm64" }),
+    (error) => error instanceof UpdateError && error.code === "platform_not_released");
+  assert.equal(parseRelease(raw(partial), { currentVersion: "0.4.18", platform: "darwin", arch: "x64" }).updateAvailable, true);
+  // Windows still refuses a manifest whose Windows installer is not there.
+  const noWindows = release();
+  noWindows.artifacts[0].available = false;
+  assert.throws(() => parseRelease(raw(noWindows), { currentVersion: "0.4.18", platform: "win32", arch: "x64" }),
+    (error) => error.code === "invalid_release" && /Windows 安装包元数据无效/.test(error.message));
+  // The scope is a name, exactly; nothing that merely converts to one.
+  for (const scope of [["windows-first"], ["all-desktop"], { toString: () => "windows-first" }, null, 1]) {
+    const odd = release({ scope: "windows-first" });
+    odd.scope = scope;
+    assert.throws(() => parseRelease(raw(odd), { currentVersion: "0.4.18", platform: "win32", arch: "x64" }), /身份无效/);
+  }
 });
 
 test("the installed application is found from its executable, and only a real bundle counts", () => {
@@ -277,6 +291,10 @@ test("the install plan runs a copy of the script from outside the application, w
   for (const never of ["--tool-root", "--inject-post-install-health-failure", "--custom-state-root", "--team-id"]) {
     assert.equal(args.includes(never), false, never);
   }
+  // A client that was never set up has no state directory; the plan leaves one for the script to read.
+  const fresh = path.join(place.root, "never", "configured");
+  await instance.installPlan({ resourcesPath: place.resources, stateRoot: fresh, parentPid: 1, receiptPath });
+  assert.equal(fs.statSync(fresh).isDirectory(), true);
   const custom = await instance.installPlan({ resourcesPath: place.resources, stateRoot: place.stateRoot, parentPid: 1,
     receiptPath, customStateRoot: true });
   assert(custom.args.includes("--custom-state-root"));

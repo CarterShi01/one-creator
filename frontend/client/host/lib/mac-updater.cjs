@@ -218,6 +218,8 @@ class MacDesktopUpdater extends DesktopUpdater {
       if (issue || ["Invalid", "Rejected"].includes(installed)) {
         throw new UpdateError("rollback_identity", issue ?? "当前安装的 OC 签名已损坏，请从官网重新安装。");
       }
+      // An OC that was never set up has no state directory yet; the script records what must be kept there.
+      fs.mkdirSync(stateRoot, { recursive: true, mode: 0o700 });
       const source = path.join(resourcesPath, "updates", "mac-apply-update.sh");
       if (!ownedRegularFile(source)) throw new UpdateError("updater_missing", "客户端更新组件缺失，请重新安装 OC。");
       const transaction = path.join(this.userData, "updates", "transactions",
