@@ -36,6 +36,6 @@
   "deferred": [
     "storage/sqlite_backup.py reads /proc/self/fd; it is used by operator tools (owned_backup, storage-ops), not by the desktop backup, and is outside this ledger's scan.",
     "desktop/runtime.py ensure_mcp_launcher writes a launcher that names a source file a protected bundle does not have; only the retired connect-agent action reaches it.",
-    "The dependency lock has been resolved for macOS arm64 only (dry run), not x86_64."
+    "macOS x86_64 cannot be built from the current dependency lock: cryptography 50.0.0 publishes macOS wheels for arm64 only, and dependencies are binary-only. It is the single blocker (dry run of 2026-11-20); macOS arm64 resolves in full."
   ]
 }
