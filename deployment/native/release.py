@@ -54,10 +54,65 @@ OFFICIAL_ORIGINS = frozenset({"https://oc.enjoyapier.cloud"})
 # the controlled release machine.
 PINNED_RELEASE_PUBLIC_KEY_B64 = "rpO/4qFr05C2WiIrf0uznnhW2jDxe2r2rEqXHGzrZVo="
 _MAX_METADATA_BYTES = 64 * 1024
+_SEMVER = re.compile(
+    r"(?P<major>0|[1-9][0-9]*)\."
+    r"(?P<minor>0|[1-9][0-9]*)\."
+    r"(?P<patch>0|[1-9][0-9]*)"
+    r"(?:-(?P<prerelease>[0-9A-Za-z]+(?:\.[0-9A-Za-z]+)*))?"
+)
 
 
 class ReleaseError(RuntimeError):
     """A release is malformed, untrusted, or could not be retrieved."""
+
+
+def _parse_semver(value: str) -> tuple[tuple[int, int, int], tuple[str, ...] | None] | None:
+    """Return the comparable parts of the release host's SemVer subset."""
+    match = _SEMVER.fullmatch(value)
+    if match is None:
+        return None
+    prerelease = match.group("prerelease")
+    return ((int(match.group("major")), int(match.group("minor")), int(match.group("patch"))),
+            tuple(prerelease.split(".")) if prerelease is not None else None)
+
+
+def _compare_semver(left: str, right: str) -> int:
+    """Compare two validated SemVer values, returning -1, 0 or 1."""
+    left_parts = _parse_semver(left)
+    right_parts = _parse_semver(right)
+    if left_parts is None or right_parts is None:
+        raise ValueError("invalid semantic version")
+    if left_parts[0] != right_parts[0]:
+        return -1 if left_parts[0] < right_parts[0] else 1
+    left_pre, right_pre = left_parts[1], right_parts[1]
+    if left_pre is None or right_pre is None:
+        if left_pre is right_pre:
+            return 0
+        return 1 if left_pre is None else -1
+    for left_identifier, right_identifier in zip(left_pre, right_pre):
+        if left_identifier == right_identifier:
+            continue
+        left_numeric = left_identifier.isdigit()
+        right_numeric = right_identifier.isdigit()
+        if left_numeric and right_numeric:
+            return -1 if int(left_identifier) < int(right_identifier) else 1
+        if left_numeric != right_numeric:
+            return -1 if left_numeric else 1
+        return -1 if left_identifier < right_identifier else 1
+    if len(left_pre) == len(right_pre):
+        return 0
+    return -1 if len(left_pre) < len(right_pre) else 1
+
+
+def _release_version(release_id: str | None) -> str | None:
+    """Extract SemVer from ``<semver>-<12 hex revision>`` when well formed."""
+    if not release_id:
+        return None
+    try:
+        version, revision = release_id.rsplit("-", 1)
+    except ValueError:
+        return None
+    return version if re.fullmatch(r"[0-9a-f]{12}", revision) and _parse_semver(version) else None
 
 
 def _message(manifest_sha256: str) -> bytes:
@@ -474,6 +529,17 @@ def fetch_runtime(origin: str, runtimes: Path, *, current_release_id: str | None
     manifest = verify_manifest(_bytes(catalog["manifest"]["url"]), _bytes(catalog["signature"]["url"]),
                                public_key_b64=public_key_b64)
     release_id = manifest["release_id"]
+    current_version = _release_version(current_release_id)
+    offered_version = _parse_semver(manifest["version"])
+    # An immutable catalog may briefly lag a privately staged center, and an
+    # operator may intentionally keep a newer version than the public offer.
+    # Automatic updates are monotonic: an older or same-version publication
+    # must never switch that center backwards (including to another build of
+    # the same semantic version).
+    if (current_version is not None and offered_version is not None
+            and _compare_semver(manifest["version"], current_version) <= 0):
+        current_target = runtimes / str(current_release_id)
+        return {"release_id": current_release_id, "runtime": str(current_target), "current": True}
     target = runtimes / release_id
     if release_id == current_release_id or (target / "runtime.json").is_file():
         return {"release_id": release_id, "runtime": str(target),

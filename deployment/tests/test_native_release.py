@@ -223,6 +223,20 @@ class ReleaseTest(unittest.TestCase):
                                      public_key_b64=self.public, platform="linux-arm64",
                                      current_release_id=RELEASE_ID)
         self.assertTrue(same["current"])
+        # Automatic update checks are monotonic.  A lagging public catalog or
+        # another build of the same version must not downgrade a center.
+        newer_current = "3.2.0-fedcbafedcba"
+        newer = release.fetch_runtime("https://oc.enjoyapier.cloud", runtimes, download=download,
+                                      public_key_b64=self.public, platform="linux-arm64",
+                                      current_release_id=newer_current)
+        self.assertEqual((newer["release_id"], newer["current"]), (newer_current, True))
+        same_version_current = "3.1.0-fedcbafedcba"
+        another_build = release.fetch_runtime(
+            "https://oc.enjoyapier.cloud", runtimes, download=download,
+            public_key_b64=self.public, platform="linux-arm64",
+            current_release_id=same_version_current)
+        self.assertEqual((another_build["release_id"], another_build["current"]),
+                         (same_version_current, True))
         # A swapped archive is refused and leaves nothing behind.
         url = f"{BASE}/native/{VERSION}/oc-runtime-{VERSION}-linux-x86_64.tar.xz"
         original = files[url].read_bytes()
@@ -235,6 +249,12 @@ class ReleaseTest(unittest.TestCase):
         with self.assertRaises(release.ReleaseError):
             release.fetch_runtime("https://oc.enjoyapier.cloud", self.root / "r3", download=download,
                                   platform="linux-x86_64")
+
+    def test_semver_order_handles_prereleases(self) -> None:
+        self.assertLess(release._compare_semver("1.0.0-rc.2", "1.0.0-rc.10"), 0)
+        self.assertLess(release._compare_semver("1.0.0-1", "1.0.0-alpha"), 0)
+        self.assertLess(release._compare_semver("1.0.0-rc.1", "1.0.0"), 0)
+        self.assertEqual(release._compare_semver("1.2.3", "1.2.3"), 0)
 
     def test_archive_download_resumes_and_reports_progress(self) -> None:
         partial = self.root / "runtime.partial"
