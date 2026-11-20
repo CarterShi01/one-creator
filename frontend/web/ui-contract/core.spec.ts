@@ -210,6 +210,7 @@ test("route patches apply the registered history policy", () => {
   expect(canonicalizeRoute("/?v=onboarding&connection_view=add").href).toBe("/?v=agent");
   expect(canonicalizeRoute("/?v=onboarding&connection_view=programs").href).toBe("/?v=onboarding&connection_view=programs");
   expect(canonicalizeRoute("/?v=onboarding&connection_view=members").href).toBe("/?v=onboarding&connection_view=members");
+  expect(canonicalizeRoute("/?v=onboarding&connection_view=update").href).toBe("/?v=onboarding&connection_view=update");
   expect(canonicalizeRoute("/?v=onboarding&connection_view=invalid").href).toBe("/?v=onboarding&connection_view=programs");
   expect(canonicalizeRoute("/?v=onboarding&connection_view=connected").href).toBe("/?v=onboarding&connection_view=programs");
   expect(canonicalizeRoute("/?v=onboarding&system=health&connection_view=machines").href).toBe("/?v=onboarding&system=health");

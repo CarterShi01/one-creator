@@ -367,6 +367,18 @@ export async function mockM8OperationsApi(page: Page) {
       await route.fulfill({ contentType: "application/json", body: JSON.stringify({ tasks: [] }) });
       return;
     }
+    if (path.endsWith("/draft-graph/review")) {
+      const request = route.request().postDataJSON() as { draft_id: string };
+      await route.fulfill({ json: {
+        ok: true, draft_id: request.draft_id,
+        review: {
+          schema: "oc.team-graph-review/v1", proposal_id: request.draft_id,
+          review_digest: "sha256:fixture-review", subject_digest: "sha256:fixture-subject",
+          release_digest: "sha256:fixture-release", evaluation: { state: "reviewed" },
+        },
+      } });
+      return;
+    }
     if (path.endsWith("/learning") && route.request().method() === "GET") {
       await route.fulfill({ contentType: "application/json", body: JSON.stringify({
         tasks: [], recommendations: [],
@@ -671,6 +683,10 @@ export async function mockM6KnowledgeSystemApi(page: Page) {
     schema: "oc.instance-address/1", managed: false, placement: null, public_host: null, address_kind: null, origin: null,
     pending_host: null, certificate: null, last_change: null, can_change: false,
   }) }));
+  await page.route("**/v1/system/update", (route) => route.fulfill({ json: {
+    schema: "oc.instance-update/1", managed: false, automatic: false,
+    current_release: null, current_version: null, phase: "idle", can_update: false,
+  } }));
   await page.route("**/v1/system/external-tools", (route) => route.fulfill({ contentType: "application/json", body: JSON.stringify({
     schema: "oc.external-tools/1", observed_at: "2026-09-01T21:05:00+08:00", source: { ok: true, state: "ok" }, count: 2,
     external_tools: [

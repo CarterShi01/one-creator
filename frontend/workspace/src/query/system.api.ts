@@ -1,6 +1,7 @@
 import type { SystemPage } from "@oc/contract/experience";
 import type { ExternalToolsPage } from "@oc/contract/external-tools";
 import type { InstanceAddress, InstanceAddressRequest } from "@oc/contract/instance-address";
+import type { InstanceUpdate } from "@oc/contract/instance-update";
 import { apiClient } from "./api-client";
 import { currentPrincipal, deploymentAddresses, operationReader } from "./views/client";
 import { hands, issueHand, memberCommand, membersPage, projectAccess, revokeHand } from "./views/routes";
@@ -46,6 +47,10 @@ export const systemApi = {
   address: (signal?: AbortSignal) => apiClient.get<InstanceAddress>("/v1/system/address", signal),
   changeAddress: (request: InstanceAddressRequest) => apiClient.request<InstanceAddress>("/v1/system/address", {
     method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(request),
+  }),
+  update: (signal?: AbortSignal) => apiClient.get<InstanceUpdate>("/v1/system/update", signal),
+  requestUpdate: () => apiClient.request<InstanceUpdate>("/v1/system/update", {
+    method: "POST", headers: { "content-type": "application/json" }, body: "{}",
   }),
   hands: (_signal?: AbortSignal) => hands(operationReader()),
   myAccess: (signal?: AbortSignal) => apiClient.get<MyAccess>("/v1/account/access", signal),

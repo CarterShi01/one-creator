@@ -77,6 +77,11 @@ def build_services(
         if bundle.edge_binary is None:
             raise RuntimeError("this runtime has no HTTPS edge; a public address needs the Linux server bundle")
         allowed_hosts += f",{placement.public_host},{placement.public_host}:{PUBLIC_PORT}"
+    # A Linux server installation gives the product a write-only request
+    # channel to its root-owned updater.  It is deliberately explicit rather
+    # than part of the general host passthrough: desktop/local runtimes do not
+    # gain this capability, and the App cannot choose another directory.
+    server_update_root = os.environ.get("OC_SERVER_UPDATE_ROOT", "").strip()
 
     shared_core = {
         **bundle.core_environment(),
@@ -124,6 +129,7 @@ def build_services(
             "OC_DEVICE_VERIFICATION_URL": f"{origin}/link",
             "CONTEXTOCTOPUS_INSTANCE_ROOT": str(root),
             "CONTEXTOCTOPUS_CONFIG_ROOT": str(root / "config"),
+            **({"OC_SERVER_UPDATE_ROOT": server_update_root} if server_update_root else {}),
             "OC_PLAN_ENFORCED": "1",
             # The Edge responsibility now lives inside OC App.
             **({"OC_WEB_ROOT": str(bundle.web_root)} if bundle.web_root else {}),

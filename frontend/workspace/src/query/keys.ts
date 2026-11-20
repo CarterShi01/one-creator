@@ -46,6 +46,7 @@ export const queryKeys = {
     status: () => ["system", "status"] as const,
     externalTools: () => ["system", "external-tools"] as const,
     address: () => ["system", "address"] as const,
+    update: () => ["system", "update"] as const,
     hands: () => ["system", "hands"] as const,
     myAccess: () => ["system", "my-access"] as const,
     members: () => ["system", "members"] as const,

@@ -193,7 +193,8 @@ class ServicesTest(_Directory):
     def test_environment_is_closed_and_consistent(self) -> None:
         self.initialize()
         placement = state.load_placement(self.root)
-        with mock.patch.dict(os.environ, {"AWS_SECRET_ACCESS_KEY": "leak", "PYTHONPATH": "/x"}):
+        with mock.patch.dict(os.environ, {"AWS_SECRET_ACCESS_KEY": "leak", "PYTHONPATH": "/x",
+                                          "OC_SERVER_UPDATE_ROOT": "/var/lib/contextoctopus/update"}):
             specs = services.build_services(self.root, _bundle(self.base), placement,
                                             state.load_secrets(self.root))
         names = [spec.name for spec in specs]
@@ -208,6 +209,7 @@ class ServicesTest(_Directory):
         oc_app = by_name["oc-app"].environment
         self.assertEqual(oc_app["OC_APP_HOST"], "127.0.0.1")
         self.assertEqual(oc_app["OC_IDENTITY_ISSUER"], "https://api.workos.com")
+        self.assertEqual(oc_app["OC_SERVER_UPDATE_ROOT"], "/var/lib/contextoctopus/update")
         self.assertNotIn("KANBOARD_URL", oc_app)
         self.assertNotIn("OC_WORK_STORE", oc_app)  # native default is the Object DB
         # No Agent runtime or automation engine is configured or reachable.
@@ -800,6 +802,9 @@ class _FakeSystem:
         self.data_root = base / "var"
         self.unit_path = base / "unit.service"
         self.command_path = base / "contextoctopus"
+        self.update_unit_path = base / "update.service"
+        self.update_timer_path = base / "update.timer"
+        self.update_path_unit_path = base / "update.path"
         self.service_user = "contextoctopus"
         self.install_root.mkdir()
         self.calls: list[list[str]] = []
@@ -813,6 +818,10 @@ class _FakeSystem:
     instance = property(lambda self: self.data_root / "instance")
     current = property(lambda self: self.install_root / "current")
     runtimes = property(lambda self: self.install_root / "runtime")
+    update_state = property(lambda self: self.data_root / "update")
+    update_requests = property(lambda self: self.update_state / "requests")
+    update_request = property(lambda self: self.update_requests / "check")
+    update_status = property(lambda self: self.update_state / "status.json")
 
     def out(self, text): self.printed.append(text)
     def is_root(self): return True
@@ -892,6 +901,17 @@ class ServerInstallTest(_Directory):
         self.assertIn("AmbientCapabilities=CAP_NET_BIND_SERVICE", unit)
         self.assertIn("-m deployment.native run --root", unit)
         self.assertIn("deployment.native.server", self.system.command_path.read_text())
+        self.assertIn("update --automatic", self.system.update_unit_path.read_text())
+        self.assertIn("NoNewPrivileges=true", self.system.update_unit_path.read_text())
+        self.assertIn("OnUnitActiveSec=6h", self.system.update_timer_path.read_text())
+        self.assertIn(str(self.system.update_request), self.system.update_path_unit_path.read_text())
+        self.assertIn(f"OC_SERVER_UPDATE_ROOT={self.system.update_state}", unit)
+        self.assertEqual(stat.S_IMODE(self.system.update_state.stat().st_mode), 0o755)
+        self.assertEqual(stat.S_IMODE(self.system.update_requests.stat().st_mode), 0o700)
+        self.assertTrue(any(call[:3] == ["systemctl", "enable", "--now"]
+                            and "contextoctopus-update.timer" in call
+                            and "contextoctopus-update.path" in call
+                            for call in self.system.calls))
         text = "\n".join(self.system.printed)
         self.assertIn("https://home.example/account#claim=2222-3333", text)
         self.assertIn("443", text)
@@ -969,6 +989,39 @@ class ServerInstallTest(_Directory):
         self.assertIn("正在下载更新：1%", output)
         self.assertIn("正在重试（1/5）", output)
 
+    def test_automatic_update_publishes_a_receipt_and_consumes_the_request(self) -> None:
+        manifest_path = self.runtime / "runtime.json"
+        manifest = json.loads(manifest_path.read_text())
+        manifest["official_home"] = "https://oc.example.com"
+        manifest_path.write_text(json.dumps(manifest))
+        self.system.current.parent.mkdir(parents=True, exist_ok=True)
+        self.system.current.symlink_to(self.runtime, target_is_directory=True)
+        self.system.update_requests.mkdir(parents=True)
+        self.system.update_request.write_text("check-official-release\n")
+
+        with mock.patch("deployment.native.release.fetch_runtime", return_value={
+                "current": True, "release_id": "1.0.0-aaaaaaaaaaaa",
+                "runtime": str(self.runtime)}):
+            result = self.server.automatic_update(self.system)
+        self.assertFalse(result["updated"])
+        self.assertFalse(self.system.update_request.exists())
+        receipt = json.loads(self.system.update_status.read_text())
+        self.assertEqual((receipt["schema"], receipt["phase"], receipt["updated"]),
+                         ("contextoctopus.server-update/1", "ready", False))
+
+    def test_uninstall_removes_the_main_service_and_update_authority(self) -> None:
+        self.server.install(self.system, self.runtime, PUBLIC_IP)
+        result = self.server.uninstall(self.system, delete_data=False)
+        self.assertTrue(result["removed"])
+        for path in (self.system.unit_path, self.system.command_path,
+                     self.system.update_unit_path, self.system.update_timer_path,
+                     self.system.update_path_unit_path):
+            self.assertFalse(path.exists())
+        disabled = next(call for call in self.system.calls
+                        if call[:3] == ["systemctl", "disable", "--now"])
+        self.assertIn("contextoctopus-update.timer", disabled)
+        self.assertIn("contextoctopus-update.path", disabled)
+
     def test_external_runtime_is_staged_with_service_readable_modes(self) -> None:
         private_parent = self.base / "private"
         runtime = _fake_runtime(private_parent, "1.3.0-dddddddddddd")
@@ -989,6 +1042,15 @@ class ServerInstallTest(_Directory):
             self.server.install(self.system, self.runtime, PUBLIC_IP)
         self.assertEqual(raised.exception.code, "runtime_invalid")
         self.assertEqual(self.system.calls, [])
+
+    def test_install_refuses_a_link_in_place_of_the_root_owned_update_boundary(self) -> None:
+        self.system.data_root.mkdir()
+        outside = self.base / "outside"
+        outside.mkdir()
+        self.system.update_state.symlink_to(outside, target_is_directory=True)
+        with self.assertRaises(self.server.ServerError) as raised:
+            self.server.install(self.system, self.runtime, PUBLIC_IP)
+        self.assertEqual(raised.exception.code, "update_state_invalid")
 
 
 class UpgradeBackupTest(_Directory):

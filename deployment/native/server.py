@@ -10,6 +10,7 @@ the Instance itself to :mod:`deployment.native` running as the service user.
     /opt/contextoctopus/current                 -> the running one
     /var/lib/contextoctopus/instance/           the Instance (service user, 0700)
     /etc/systemd/system/contextoctopus.service
+    /etc/systemd/system/contextoctopus-update.{service,timer,path}
     /usr/local/bin/contextoctopus
 
 Nothing here talks to the OC provider except through the Instance's own
@@ -20,6 +21,7 @@ from the certificate authority.
 from __future__ import annotations
 
 import argparse
+from datetime import datetime, timezone
 import ipaddress
 import json
 import os
@@ -41,6 +43,10 @@ INSTALL_ROOT = Path("/opt/contextoctopus")
 DATA_ROOT = Path("/var/lib/contextoctopus")
 UNIT_PATH = Path("/etc/systemd/system/contextoctopus.service")
 COMMAND_PATH = Path("/usr/local/bin/contextoctopus")
+UPDATE_UNIT_PATH = Path("/etc/systemd/system/contextoctopus-update.service")
+UPDATE_TIMER_PATH = Path("/etc/systemd/system/contextoctopus-update.timer")
+UPDATE_PATH_UNIT_PATH = Path("/etc/systemd/system/contextoctopus-update.path")
+UPDATE_SCHEMA = "contextoctopus.server-update/1"
 MANIFEST_SCHEMA = "contextoctopus.native-bundle/1"
 RELEASE_ID = re.compile(r"[0-9]+\.[0-9]+\.[0-9]+(?:-[0-9A-Za-z.-]+)?-[0-9a-f]{12}")
 #: Plain-text "what is my address" services, asked only when the machine's own
@@ -63,6 +69,9 @@ class System:
     data_root: Path = DATA_ROOT
     unit_path: Path = UNIT_PATH
     command_path: Path = COMMAND_PATH
+    update_unit_path: Path = UPDATE_UNIT_PATH
+    update_timer_path: Path = UPDATE_TIMER_PATH
+    update_path_unit_path: Path = UPDATE_PATH_UNIT_PATH
     service_user: str = SERVICE_USER
     out: Callable[[str], None] = field(default=lambda text: print(text, flush=True))
 
@@ -124,6 +133,22 @@ class System:
     @property
     def runtimes(self) -> Path:
         return self.install_root / "runtime"
+
+    @property
+    def update_state(self) -> Path:
+        return self.data_root / "update"
+
+    @property
+    def update_request(self) -> Path:
+        return self.update_requests / "check"
+
+    @property
+    def update_requests(self) -> Path:
+        return self.update_state / "requests"
+
+    @property
+    def update_status(self) -> Path:
+        return self.update_state / "status.json"
 
 
 # --------------------------------------------------------------------------
@@ -305,6 +330,7 @@ User={system.service_user}
 Group={system.service_user}
 WorkingDirectory={system.data_root}
 Environment=HOME={system.data_root}
+Environment=OC_SERVER_UPDATE_ROOT={system.update_state}
 {environment}
 ExecStart={runtime}/python/bin/python3 -s -m deployment.native run --root {system.instance}
 Restart=on-failure
@@ -319,6 +345,67 @@ PrivateTmp=true
 ProtectSystem=full
 ProtectHome=true
 ReadWritePaths={system.data_root}
+
+[Install]
+WantedBy=multi-user.target
+"""
+
+
+def render_update_unit(system: System) -> str:
+    """The only root privilege retained after the initial installation.
+
+    The unit accepts no URL, path or shell input from the product.  It can
+    only ask the root-owned runtime to fetch the fixed official catalog,
+    verify its pinned signature and run the health-checked switch.
+    """
+    return f"""[Unit]
+Description=Update OC from its signed official release
+Documentation=https://oc.enjoyapier.cloud/handbook/
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart={system.command_path} update --automatic
+TimeoutStartSec=45min
+Nice=10
+IOSchedulingClass=best-effort
+IOSchedulingPriority=7
+UMask=0022
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectHome=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictRealtime=true
+LockPersonality=true
+"""
+
+
+def render_update_timer() -> str:
+    return f"""[Unit]
+Description=Periodically check for signed OC updates
+
+[Timer]
+OnBootSec=15min
+OnUnitActiveSec=6h
+RandomizedDelaySec=30min
+Persistent=true
+Unit={SERVICE}-update.service
+
+[Install]
+WantedBy=timers.target
+"""
+
+
+def render_update_path(system: System) -> str:
+    return f"""[Unit]
+Description=Apply an OC update requested by its owner
+
+[Path]
+PathExists={system.update_request}
+Unit={SERVICE}-update.service
 
 [Install]
 WantedBy=multi-user.target
@@ -349,6 +436,27 @@ def _ensure_user(system: System) -> None:
     system.data_root.mkdir(parents=True, exist_ok=True)
     system.run(["chown", "-R", f"{system.service_user}:{system.service_user}", str(system.data_root)])
     os.chmod(system.data_root, 0o700)
+    _ensure_update_directories(system)
+
+
+def _ensure_update_directories(system: System) -> None:
+    """Build a root-owned status boundary with one service-owned inbox.
+
+    The network-facing App may create a marker inside ``requests`` but cannot
+    replace that directory or the root-written status receipt with a symlink.
+    """
+    for path in (system.update_state, system.update_requests):
+        try:
+            info = path.lstat()
+        except FileNotFoundError:
+            info = None
+        if info is not None and (stat.S_ISLNK(info.st_mode) or not stat.S_ISDIR(info.st_mode)):
+            raise ServerError("update_state_invalid", "更新状态目录不安全，请重新运行官方安装程序。")
+        path.mkdir(parents=True, exist_ok=True)
+    system.run(["chown", "-R", "root:root", str(system.update_state)])
+    system.run(["chown", system.service_user, str(system.update_requests)])
+    os.chmod(system.update_state, 0o755)
+    os.chmod(system.update_requests, 0o700)
 
 
 def _activate_runtime(system: System, runtime: Path) -> str:
@@ -362,6 +470,9 @@ def _activate_runtime(system: System, runtime: Path) -> str:
     os.replace(temporary, link)
     system.write(system.unit_path, render_unit(system), 0o644)
     system.write(system.command_path, render_command(system), 0o755)
+    system.write(system.update_unit_path, render_update_unit(system), 0o644)
+    system.write(system.update_timer_path, render_update_timer(), 0o644)
+    system.write(system.update_path_unit_path, render_update_path(system), 0o644)
     system.run(["systemctl", "daemon-reload"])
     return manifest["release_id"]
 
@@ -402,6 +513,8 @@ def install(
             create.extend(["--edge-bind-address", bind_address])
         instance_command(system, create)
     system.run(["systemctl", "enable", "--now", f"{SERVICE}.service"])
+    system.run(["systemctl", "enable", "--now", f"{SERVICE}-update.timer",
+                f"{SERVICE}-update.path"])
     system.out("正在启动 OC（首次启动需要几分钟，并会自动申请 HTTPS 证书）…")
     current = _wait_ready(system)
     system.out(f"\nOC 已就绪：{current['origin']}")
@@ -449,13 +562,38 @@ def set_address(system: System, host: str | None) -> dict[str, Any]:
     return result
 
 
-def download_update(system: System) -> Path | None:
+def _now() -> str:
+    return datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def _write_update_status(system: System, phase: str, **fields: Any) -> None:
+    """Publish a bounded, non-secret receipt that the running product can read."""
+    current_release = None
+    try:
+        current_release = read_manifest(system.current)["release_id"]
+    except ServerError:
+        pass
+    document = {
+        "schema": UPDATE_SCHEMA,
+        "phase": phase,
+        "current_release": current_release,
+        "updated_at": _now(),
+        **fields,
+    }
+    system.write(system.update_status,
+                 json.dumps(document, ensure_ascii=False, sort_keys=True) + "\n", 0o644)
+
+
+def download_update(system: System,
+                    report: Callable[[str, dict[str, Any]], None] | None = None) -> Path | None:
     """Fetch the current official release; ``None`` when already up to date."""
     from deployment.native.release import ReleaseError, fetch_runtime
 
     running = read_manifest(system.current)
     announced = -1
     system.out("正在检查官方更新…")
+    if report:
+        report("checking", {})
 
     def progress(received: int, total: int) -> None:
         nonlocal announced
@@ -463,6 +601,8 @@ def download_update(system: System) -> Path | None:
         if announced < 0 or percent == 100 or percent >= announced + 5:
             announced = percent
             system.out(f"正在下载更新：{percent}%（{received // 1048576}/{(total + 1048575) // 1048576}MB）")
+            if report:
+                report("downloading", {"percent": percent})
 
     def status(event: str, received: int, total: int, attempt: int) -> None:
         if event == "retry":
@@ -480,11 +620,12 @@ def download_update(system: System) -> Path | None:
     return None if fetched["current"] else Path(fetched["runtime"])
 
 
-def update(system: System, runtime: Path | None = None) -> dict[str, Any]:
+def update(system: System, runtime: Path | None = None,
+           report: Callable[[str, dict[str, Any]], None] | None = None) -> dict[str, Any]:
     """Switch to a newer verified runtime; return to the previous one on failure."""
     _require_root(system)
     if runtime is None:
-        runtime = download_update(system)
+        runtime = download_update(system, report)
         if runtime is None:
             system.out("已经是最新版本。")
             return {"updated": False, "release_id": read_manifest(system.current)["release_id"]}
@@ -497,11 +638,15 @@ def update(system: System, runtime: Path | None = None) -> dict[str, Any]:
     # still serving traffic.  Besides keeping downtime short, the immediate
     # message prevents a large local copy from looking like a hung command.
     system.out(f"正在准备更新 {target}…")
+    if report:
+        report("preparing", {"candidate_release": target})
     runtime = _managed_runtime(system, runtime)
     if previous is not None and previous.resolve(strict=False) == runtime:
         system.out("已经是最新版本。")
         return {"updated": False, "release_id": target}
     system.out("更新已准备好，正在重启 OC…")
+    if report:
+        report("restarting", {"candidate_release": target})
     system.run(["systemctl", "stop", f"{SERVICE}.service"])
     _activate_runtime(system, runtime)
     system.run(["systemctl", "start", f"{SERVICE}.service"])
@@ -511,6 +656,8 @@ def update(system: System, runtime: Path | None = None) -> dict[str, Any]:
         if previous is None:
             raise
         system.out("新版本没有正常启动，正在回到原来的版本…")
+        if report:
+            report("rolling_back", {"candidate_release": target})
         system.run(["systemctl", "stop", f"{SERVICE}.service"])
         _activate_runtime(system, previous)
         backup = system.instance / "backups" / f"pre-update-{target}.zip"
@@ -520,16 +667,47 @@ def update(system: System, runtime: Path | None = None) -> dict[str, Any]:
                              runtime=previous)
         system.run(["systemctl", "start", f"{SERVICE}.service"])
         _wait_ready(system)
+        if report:
+            report("rolled_back", {"candidate_release": target,
+                                    "rollback_release": previous.name})
         raise ServerError("update_rolled_back", "更新没有成功，已恢复到原来的版本，数据没有变化。")
     system.out(f"更新完成：{target}。")
     return {"updated": True, "release_id": target,
             "previous": previous.name if previous else None}
 
 
+def automatic_update(system: System) -> dict[str, Any]:
+    """Run the fixed-origin updater for the timer or the product request path."""
+    _require_root(system)
+    _ensure_update_directories(system)
+
+    def report(phase: str, fields: dict[str, Any]) -> None:
+        _write_update_status(system, phase, **fields)
+
+    try:
+        result = update(system, report=report)
+    except ServerError as error:
+        # A successful rollback is already a durable, more useful phase.
+        if error.code != "update_rolled_back":
+            _write_update_status(system, "failed", error=error.message)
+        raise
+    else:
+        _write_update_status(system, "ready", updated=result["updated"],
+                             current_release=result["release_id"])
+        return result
+    finally:
+        try:
+            system.update_request.unlink()
+        except FileNotFoundError:
+            pass
+
+
 def uninstall(system: System, *, delete_data: bool) -> dict[str, Any]:
     _require_root(system)
-    system.run(["systemctl", "disable", "--now", f"{SERVICE}.service"], check=False)
-    for path in (system.unit_path, system.command_path):
+    system.run(["systemctl", "disable", "--now", f"{SERVICE}-update.timer",
+                f"{SERVICE}-update.path", f"{SERVICE}.service"], check=False)
+    for path in (system.unit_path, system.command_path, system.update_unit_path,
+                 system.update_timer_path, system.update_path_unit_path):
         if path.exists():
             path.unlink()
     system.run(["systemctl", "daemon-reload"], check=False)
@@ -562,6 +740,7 @@ def main(argv: list[str] | None = None, *, system: System | None = None) -> int:
     restore.add_argument("--confirm", action="store_true")
     updater = commands.add_parser("update", help="更新到官方发布的最新版本")
     updater.add_argument("--runtime", type=Path, help="改用本地已解压的运行组件目录")
+    updater.add_argument("--automatic", action="store_true", help=argparse.SUPPRESS)
     remover = commands.add_parser("uninstall", help="卸载（默认保留数据）")
     remover.add_argument("--delete-data", action="store_true")
     remover.add_argument("--confirm", action="store_true")
@@ -600,7 +779,9 @@ def main(argv: list[str] | None = None, *, system: System | None = None) -> int:
             finally:
                 system.run(["systemctl", "start", f"{SERVICE}.service"])
         elif args.command == "update":
-            result = update(system, args.runtime)
+            if args.automatic and args.runtime is not None:
+                raise ServerError("invalid_request", "自动更新不接受本地运行组件。")
+            result = automatic_update(system) if args.automatic else update(system, args.runtime)
         elif args.command == "uninstall":
             if not args.confirm:
                 raise ServerError("confirmation_required", "卸载请加上 --confirm；数据默认保留。")

@@ -4,7 +4,7 @@ title: "ContextOctopus 实例部署"
 status: current
 summary: "原生实例以独立数据根运行 oc-app；Linux 公网放置增加 HTTPS edge 与 systemd；身份认领、更新和备份保持明确边界。"
 canon_ref: delivery
-last_reconciled: "2026-11-12"
+last_reconciled: "2026-11-20"
 owns: [instance-deployment]
 acceptance_questions:
   - "本机与 Linux 公网实例实际运行哪些进程和端口？"
@@ -63,6 +63,13 @@ doctor、finish-setup、address、backup/restore、update、logs 和确认后 un
 默认卸载保留数据；显式 `--delete-data` 才删除私有数据。
 
 更新读取官方 catalog，验证固定公钥签名、manifest 和 archive digest 后切换版本。
+首次安装的单次系统授权会同时注册 root-owned updater、六小时错峰 timer 和受控 path
+触发器。之后普通更新不再要求用户进入服务器或重复输入 sudo：管理员可以在产品的
+「版本更新」页发出无参数请求，后台也会自动检查。App 只能在 service-owned inbox
+写 marker，不能提交 URL、文件路径或命令；状态回执位于 root-owned 目录，不能由
+公网业务进程替换。下载、校验和预备期间当前 OC 保持在线，只有原子切换与健康检查
+阶段短暂重启。
+
 启动/升级准备与版本回退有本机状态前提；失败路径会回到上一版本，并在存在对应
 pre-update 备份时恢复。没有备份或恢复未成功就不能声称业务数据已回退；
 也没有任意数据库降级的普遍保证。

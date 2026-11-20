@@ -4,7 +4,7 @@ title: "Linux 中心获取与远程客户端旅程"
 status: current
 summary: "Linux 自托管具有签名 runtime、官方安装目录与 systemd 生命周期；下载入口取决于已验证 publication，远程客户端只连接受信 HTTPS origin。"
 canon_ref: delivery
-last_reconciled: "2026-11-12"
+last_reconciled: "2026-11-20"
 owns: [linux-center-acquisition]
 ---
 
@@ -41,6 +41,11 @@ runtime 在 `/opt/contextoctopus/runtime`。业务进程回环默认 `8787`；
 服务器端命令 `contextoctopus` 提供状态、诊断、启停、账户确认、地址、
 备份、恢复、更新、日志与卸载。更新和恢复前提见[实例部署](instance-deployment.md)。
 安装命令完成、服务活着、身份认领成功和业务 ready 是不同阶段。
+
+命令行更新属于管理员恢复接口，不是日常 onboarding。新安装只在最开始以 sudo
+建立 system service、专用用户和 443 权限；后续由 root-owned timer 自动检查，或由
+已登录管理员在 OC 页面发出无参数更新请求。两条路径都只能安装固定官网 origin 与
+固定发布公钥验证通过的版本，并在失败时自动回退。
 
 ## 3. 桌面/浏览器与 Agent
 

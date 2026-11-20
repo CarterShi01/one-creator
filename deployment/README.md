@@ -54,17 +54,26 @@ ship).
 
 Desktop: the application drives everything through `desktop/runtime.py`.
 
-Server (installed by `curl -fsSL https://oc.enjoyapier.cloud/install.sh | sudo bash`):
+Server installation asks for OS elevation exactly once, because it creates the
+dedicated service account, `/opt` runtime, systemd service and port-443
+capability:
 
 ```bash
-contextoctopus status                 # is it running, at which address
-contextoctopus address                # show the address
-sudo contextoctopus address oc.example.com   # switch to a domain (or to an IP)
-sudo contextoctopus backup            # one archive with everything
-sudo contextoctopus restore --archive <file> --confirm
-sudo contextoctopus update            # fetch, verify and switch; rolls back on failure
-sudo contextoctopus uninstall --confirm      # keeps data unless --delete-data
+curl -fsSL https://oc.enjoyapier.cloud/install.sh | sudo bash
 ```
+
+After that the product checks for updates every six hours with a randomized
+delay. An account manager may also use System → 接入与权限 → 版本更新 →
+立即检查并更新. Both paths use the same root-owned updater: it accepts no URL,
+path or command from the browser, fetches only the fixed official catalog,
+verifies its pinned Ed25519 signature and digests, prepares while OC stays
+online, performs a short switch, health-checks and rolls back on failure.
+There is no repeated `sudo` step and no runtime path in the normal product
+journey.
+
+The `contextoctopus` command remains an administrator/recovery interface for
+status, address, backup/restore, logs and uninstall; it is not part of normal
+onboarding or routine updates.
 
 After an address change, Agents and devices connected through the old address
 must connect again with the new one.
@@ -76,6 +85,10 @@ applies that request by stopping its services, switching the address and
 starting them again in the same process, so systemd sees no restart. Turning
 an OC local-only, or a local one public, stays a decision made on the machine
 with the `address` command.
+
+The adjacent version page uses `GET|POST /v1/system/update`. POST writes only
+an argument-free marker into a service-owned inbox. A root-owned systemd path
+unit consumes it; the App cannot select or execute privileged bytes.
 
 Development, from a checkout:
 

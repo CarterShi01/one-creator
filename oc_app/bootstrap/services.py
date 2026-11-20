@@ -105,7 +105,7 @@ from ..modules.operations.adapters import (
     OperationsDeclarationRepository,
     PersistedOperationsProjection,
 )
-from ..modules.operations.application import InstanceAddress, OperationsApplication
+from ..modules.operations.application import InstanceAddress, InstanceUpdate, OperationsApplication
 from .message_integrations import (
     ProjectKnowledgeMessageProjection,
     configured_message_recipient_ref,
@@ -577,6 +577,9 @@ class ApplicationServices:
         )
         self.plan_api = PlanAccess.from_environment()
         self.instance_address_api = InstanceAddress.from_environment(
+            actor=self._human_caller, changes=self.resource_changes,
+        )
+        self.instance_update_api = InstanceUpdate.from_environment(
             actor=self._human_caller, changes=self.resource_changes,
         )
         self.reconciliation_repository = ObjectDbReconciliationRepository(factory=self.relational)

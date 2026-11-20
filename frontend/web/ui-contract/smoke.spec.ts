@@ -147,6 +147,31 @@ test("private-cloud OC exposes its public address and confirms an administrator 
   expect(requested).toEqual({ public_host: "oc.example.com" });
 });
 
+test("private-cloud OC requests a signed update without another sudo step", async ({ page }) => {
+  let posts = 0;
+  const idle = {
+    schema: "oc.instance-update/1", managed: true, automatic: true,
+    current_release: "0.4.19-abcdefabcdef", current_version: "0.4.19",
+    phase: "idle", can_update: true,
+  } as const;
+  await page.unroute("**/v1/system/update");
+  await page.route("**/v1/system/update", async (route) => {
+    if (route.request().method() === "POST") {
+      posts += 1;
+      return route.fulfill({ json: { ...idle, phase: "requested", requested: true } });
+    }
+    return route.fulfill({ json: idle });
+  });
+
+  await page.goto("/cockpit?v=onboarding&connection_view=update");
+  await expect(page.getByRole("heading", { name: "云端 OC 自动保持最新" })).toBeVisible();
+  await expect(page.getByRole("region", { name: "版本更新" })).toContainText("OC 0.4.19");
+  await expect(page.getByText("已开启 · 每 6 小时（错峰执行）", { exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "立即检查并更新" }).click();
+  await expect(page.getByText("已提交，系统即将开始检查。", { exact: true })).toBeVisible();
+  expect(posts).toBe(1);
+});
+
 test("M6 mobile notification enrollment is user-triggered and revocable per device", async ({ page }) => {
   await page.addInitScript(() => {
     const originalMatchMedia = window.matchMedia.bind(window);
