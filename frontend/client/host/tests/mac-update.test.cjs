@@ -256,6 +256,15 @@ test("a downloaded archive must hold the announced version with a signature that
   assert.equal(fs.existsSync(path.join(wrongVersion.place.userData, "updates", "0.4.19", "OC-0.4.19-mac-arm64.zip")), false,
     "a refused archive is not kept");
 
+  // A tool failure is reported in the product's words, without the tool's own text or any local path.
+  const unreadable = updater(context, { inspect: async () => { throw new Error("Command failed: /usr/bin/ditto -x -k /Users/someone/secret"); } });
+  await assert.rejects(unreadable.instance.download());
+  assert.equal(unreadable.instance.status().error, "更新包无法解开或检查，请重新下载。");
+  const offline = updater(context);
+  offline.instance.fetcher = async () => { throw new TypeError("fetch failed"); };
+  await assert.rejects(offline.instance.download());
+  assert.equal(offline.instance.status().error, "下载更新失败，请检查网络后重试。");
+
   const signedPreview = updater(context, { inspect: async () => ({ version: "0.4.19", signature: "DeveloperID:TEAM123456" }) });
   await assert.rejects(signedPreview.instance.download(), /早期预览版/);
   const unsignedStable = updater(context, { channel: "stable" });
@@ -345,6 +354,20 @@ test("no plan is made for an unpackaged build, a missing script, an unwritable l
   assert.equal(sameVolume("/a", "/b", { stat: (file) => ({ dev: file === "/a" ? 1 : 2 }) }), false);
   assert.equal(sameVolume("/a", "/b", { stat: () => ({ dev: 7 }) }), true);
   assert.equal(sameVolume("/a", "/missing", { stat: () => { throw new Error("ENOENT"); } }), false);
+
+  // Whatever the script would refuse after OC has quit is refused here, before it quits.
+  const linkedReceipt = updater(context);
+  await linkedReceipt.instance.download();
+  const receipt = path.join(linkedReceipt.place.userData, "updates", "last-update.json");
+  fs.symlinkSync(path.join(linkedReceipt.place.root, "elsewhere.json"), receipt);
+  await assert.rejects(linkedReceipt.instance.installPlan(args(linkedReceipt.place)), /不是普通文件夹/);
+  const linkedTransaction = updater(context);
+  await linkedTransaction.instance.download();
+  const transactions = path.join(linkedTransaction.place.userData, "updates", "transactions");
+  fs.mkdirSync(transactions, { recursive: true });
+  fs.mkdirSync(path.join(linkedTransaction.place.root, "real-transaction"));
+  fs.symlinkSync(path.join(linkedTransaction.place.root, "real-transaction"), path.join(transactions, "0.4.18-to-0.4.19"));
+  await assert.rejects(linkedTransaction.instance.installPlan(args(linkedTransaction.place)), /不是普通文件夹/);
 
   const prerelease = updater(context, { version: "0.4.18-rc.1" });
   await prerelease.instance.download();

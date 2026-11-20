@@ -186,7 +186,9 @@ class MacDesktopUpdater extends DesktopUpdater {
         return this.set({ phase: "downloaded", progress: 1, downloadedPath, signature: found.signature });
       } catch (error) {
         if (downloadedPath) fs.rmSync(downloadedPath, { force: true });
-        this.set({ phase: "error", error: error instanceof Error ? error.message : "下载更新失败。" });
+        // A tool that could not run says so in its own words and with local paths; the person gets ours.
+        this.set({ phase: "error", error: error instanceof UpdateError ? error.message
+          : downloadedPath ? "更新包无法解开或检查，请重新下载。" : "下载更新失败，请检查网络后重试。" });
         throw error;
       }
     });
@@ -225,6 +227,12 @@ class MacDesktopUpdater extends DesktopUpdater {
       const transaction = path.join(this.userData, "updates", "transactions",
         `${this.currentVersion}-to-${this.state.availableVersion}`);
       fs.mkdirSync(transaction, { recursive: true, mode: 0o700 });
+      // The script refuses a transaction folder or a receipt that is a link. It
+      // runs after OC has quit, so say it here, while someone is still looking.
+      const linked = (file) => { try { return fs.lstatSync(file).isSymbolicLink(); } catch { return false; } };
+      if (linked(transaction) || !fs.lstatSync(transaction).isDirectory() || linked(receiptPath)) {
+        throw new UpdateError("install_not_supported", "OC 的更新目录不是普通文件夹，不能在应用内升级。请从官网下载新版本替换。");
+      }
       // The script runs from outside the application it is about to replace.
       const script = path.join(transaction, "apply-update.sh");
       fs.rmSync(script, { force: true });
