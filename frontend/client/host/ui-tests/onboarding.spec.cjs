@@ -57,6 +57,7 @@ async function openManagement(page) {
 /** A minimal OC server: server facts, the desktop login endpoints and a session probe. */
 function fakeServer() {
   const token = "oc_app_session_fixture";
+  const hostingToken = "oc_bootstrap_electron-hosting-code-0001";
   const server = http.createServer(async (request, response) => {
     const url = new URL(request.url, "http://127.0.0.1");
     const json = (status, body) => { response.writeHead(status, { "content-type": "application/json" }); response.end(JSON.stringify(body)); };
@@ -76,6 +77,20 @@ function fakeServer() {
       return json(200, { ok: true, token, label: "oc-fixture", account_id: "alice" });
     }
     if (url.pathname === "/v1/auth/client/revoke") { server.revoked = request.headers.authorization; return json(200, { ok: true }); }
+    if (url.pathname === "/v1/account/autopilot/registrations" && request.method === "POST") {
+      server.registrations = (server.registrations ?? 0) + 1;
+      server.registrationAuthorization = request.headers.authorization;
+      return json(201, { ok: true, token: hostingToken });
+    }
+    if (url.pathname === "/v1/work/dispatch" && request.method === "GET") {
+      return json(200, {
+        paused: false,
+        control: { scope: "tenant", paused: false, revision: 1, note: null, updated_by: null, updated_at: null },
+        projects: [], held: [], agents: [], machines: [],
+        settings: { lease_seconds: 900, report_every_seconds: 300, unclaimed_after_seconds: 3600 },
+        observed_at: "2026-11-21T00:00:00Z",
+      });
+    }
     if (url.pathname === "/v1/me") {
       const authed = request.headers.authorization === `Bearer ${token}`;
       server.cookies = (server.cookies ?? 0) + (request.headers.cookie ? 1 : 0);
@@ -85,6 +100,20 @@ function fakeServer() {
     return json(404, { error: "not_found" });
   });
   return new Promise((resolve) => server.listen(0, "127.0.0.1", () => resolve({ server, token, origin: `http://127.0.0.1:${server.address().port}` })));
+}
+
+async function completeBrowserDeviceAuth(app) {
+  await app.evaluate(({ shell }) => {
+    shell.openExternal = async (url) => {
+      if (new URL(url).pathname === "/account") { globalThis.openedExternal.push(url); return; }
+      const started = await fetch(url, { redirect: "manual" });
+      if (started.status !== 303) throw new Error(`unexpected auth start status: ${started.status}`);
+      const callback = started.headers.get("location");
+      if (!callback) throw new Error("auth start did not return a callback");
+      const finished = await fetch(callback, { redirect: "manual" });
+      if (!finished.ok) throw new Error(`unexpected auth callback status: ${finished.status}`);
+    };
+  });
 }
 
 test("the interface is bundled: the window loads the app protocol with native chrome", async ({}, info) => {
@@ -140,17 +169,7 @@ test("a joined client signs this device in through the server and enters the bun
     // expected redirect explicitly: Electron's browser-process fetch does not
     // consistently follow a redirect from the fixture OC to the loopback
     // callback on every CI platform.
-    await app.evaluate(({ shell }) => {
-      shell.openExternal = async (url) => {
-        if (new URL(url).pathname === "/account") { globalThis.openedExternal.push(url); return; }
-        const started = await fetch(url, { redirect: "manual" });
-        if (started.status !== 303) throw new Error(`unexpected auth start status: ${started.status}`);
-        const callback = started.headers.get("location");
-        if (!callback) throw new Error("auth start did not return a callback");
-        const finished = await fetch(callback, { redirect: "manual" });
-        if (!finished.ok) throw new Error(`unexpected auth callback status: ${finished.status}`);
-      };
-    });
+    await completeBrowserDeviceAuth(app);
     // The first screen shows exactly two choices and nothing to fill in.
     await expect(page.locator(".oc-connection__ripple")).toHaveCount(2);
     await expect(page.locator("#endpoint, #agent-prompt, #enter-workspace")).toHaveCount(0);
@@ -207,6 +226,43 @@ test("a joined client signs this device in through the server and enters the bun
     await page.locator("#disconnect").click();
     await page.getByRole("alertdialog", { name: "确认断开连接" }).getByRole("button", { name: "确认", exact: true }).click();
     await expect(page.locator("#phase")).toHaveText("尚未开始");
+  } finally {
+    if (app) await app.close();
+    await new Promise((resolve) => server.close(resolve));
+  }
+});
+
+test("the Electron host turns Agent hosting on and off through its sealed bridge", async ({}, info) => {
+  const { server, token, origin } = await fakeServer();
+  let app;
+  try {
+    const loaded = await launch(info.outputPath("hosting"), {
+      OC_DESKTOP_HOSTING_COMMAND: JSON.stringify({
+        file: process.execPath, args: [path.join(__dirname, "hosting-fixture.cjs")],
+      }),
+    });
+    app = loaded.app;
+    const page = loaded.page;
+    await completeBrowserDeviceAuth(app);
+    await joinByAddress(page, origin);
+    await expect(page.locator("#skip-agent")).toBeVisible();
+    await page.locator("#skip-agent").click();
+    await expect(page).toHaveURL(`${APP_ORIGIN}/cockpit`);
+
+    await page.goto(`${APP_ORIGIN}/cockpit?v=automation&automation_view=running`);
+    await expect(page.locator("#hosting-phase")).toHaveText("未开启");
+    await page.locator("#hosting-enable").click();
+    await expect(page.locator("#hosting-phase")).toHaveText("托管中", { timeout: 10_000 });
+    expect(server.registrations).toBe(1);
+    expect(server.registrationAuthorization).toBe(`Bearer ${token}`);
+
+    await page.locator("#hosting-disable").click();
+    await expect(page.locator("#hosting-phase")).toHaveText("未开启");
+    await page.locator("#hosting-enable").click();
+    await expect(page.locator("#hosting-phase")).toHaveText("托管中", { timeout: 10_000 });
+    expect(server.registrations).toBe(1);
+    await page.locator("#hosting-disable").click();
+    await expect(page.locator("#hosting-phase")).toHaveText("未开启");
   } finally {
     if (app) await app.close();
     await new Promise((resolve) => server.close(resolve));

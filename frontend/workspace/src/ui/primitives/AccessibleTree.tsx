@@ -80,7 +80,7 @@ export function AccessibleTree({ rows, label, onSelect, onToggle }: {
     }
   };
   return <VirtualList items={rows} itemKey={(row) => row.id} className="oc-accessible-tree" role="tree" label={label}
-    estimateSize={48} focusIndex={focusIndex} onKeyDown={onKeyDown} restorationKey={`tree:${label}`}>
+    estimateSize={44} focusIndex={focusIndex} onKeyDown={onKeyDown} restorationKey={`tree:${label}`}>
     {(row, index) => <div className="oc-accessible-tree__row" style={{ "--tree-depth": row.depth } as CSSProperties}>
       <button type="button" role="treeitem" className={row.className} data-tree-row={row.id} data-restoration-key={row.restorationKey} {...row.dataAttributes} aria-level={row.depth + 1} aria-posinset={positions[index]?.position} aria-setsize={positions[index]?.size} aria-expanded={row.expandable ? row.expanded : undefined} aria-selected={row.selected} aria-current={row.current} disabled={row.disabled} tabIndex={row.id === tabStop ? 0 : -1} onFocus={() => { setFocusedId(row.id); setFocusIndex(undefined); }} onClick={(event) => {
         if (row.expandable && event.target instanceof Element && event.target.closest("[data-tree-toggle]")) {

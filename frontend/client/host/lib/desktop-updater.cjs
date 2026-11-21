@@ -235,7 +235,8 @@ class DesktopUpdater {
     });
   }
 
-  async installPlan({ resourcesPath, installDirectory, stateRoot, executablePath, parentPid, receiptPath }) {
+  async installPlan({ resourcesPath, installDirectory, stateRoot, executablePath, parentPid, receiptPath,
+    customStateRoot = false }) {
     if (!this.packaged || this.platform !== "win32") {
       throw new UpdateError("install_not_supported", "只有已安装的 Windows 客户端可以执行升级。");
     }
@@ -284,6 +285,12 @@ class DesktopUpdater {
         "-ExpectedRollbackRuntimeRelease", baseline.value.runtime_release,
         "-InstallDirectory", installDirectory, "-StateRoot", stateRoot,
         "-ParentPid", String(parentPid), "-ReceiptPath", receiptPath];
+      // The normal installed application owns its browser profile in
+      // %APPDATA%\OC. Passing --oc-state-root after an update would move only
+      // that first launch to <state>\browser-profile and make a retained
+      // device login look lost. An explicitly isolated/custom installation is
+      // the only one that must resume with that argument.
+      if (customStateRoot) args.push("-CustomStateRoot");
       if (this.state.channel === "dev-preview") args.push("-AllowUnsignedPrivateCandidate");
       if (rollbackSignature === "NotSigned") args.push("-AllowUnsignedPrivateRollback");
       return { file: "powershell.exe", args, version: this.state.availableVersion };

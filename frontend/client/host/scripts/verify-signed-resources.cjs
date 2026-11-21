@@ -1,7 +1,8 @@
 "use strict";
 
+const fs = require("node:fs");
 const path = require("node:path");
-const { verifyReleaseMetadata } = require("./release-gate.cjs");
+const { verifyHostingComponent, verifyReleaseMetadata } = require("./release-gate.cjs");
 
 module.exports = async function verifySignedResources(context) {
   if (process.env.OC_DESKTOP_RELEASE !== "1") return;
@@ -9,5 +10,7 @@ module.exports = async function verifySignedResources(context) {
   const resources = platform === "darwin"
     ? path.join(context.appOutDir, "OC.app", "Contents", "Resources")
     : path.join(context.appOutDir, "resources");
-  verifyReleaseMetadata(path.join(resources, "runtime"));
+  const manifest = verifyReleaseMetadata(path.join(resources, "runtime"));
+  const hosting = path.join(resources, "hosting");
+  if (fs.existsSync(hosting)) verifyHostingComponent(hosting, manifest, platform);
 };

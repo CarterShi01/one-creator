@@ -11,6 +11,7 @@ param(
   [Parameter(Mandatory = $true)] [string] $StateRoot,
   [Parameter(Mandatory = $true)] [ValidateRange(1, 2147483647)] [int] $ParentPid,
   [Parameter(Mandatory = $true)] [string] $ReceiptPath,
+  [switch] $CustomStateRoot,
   [switch] $AllowUnsignedPrivateCandidate,
   [switch] $AllowUnsignedPrivateRollback,
   [switch] $InjectPostInstallHealthFailure
@@ -281,8 +282,11 @@ function Resume-Installed([string] $Argument) {
   $runtime = Join-Path $script:InstallRoot 'resources\runtime'
   $status = Invoke-Runtime $runtime 'status'
   if ($status.mode -eq 'create') { $null = Invoke-Runtime $runtime 'start' }
-  $stateArgument = '"--oc-state-root={0}"' -f $script:StateDirectory
-  Start-Process -FilePath (Join-Path $script:InstallRoot 'OC.exe') -ArgumentList @($Argument, $stateArgument)
+  $arguments = @($Argument)
+  if ($CustomStateRoot.IsPresent) {
+    $arguments += ('"--oc-state-root={0}"' -f $script:StateDirectory)
+  }
+  Start-Process -FilePath (Join-Path $script:InstallRoot 'OC.exe') -ArgumentList $arguments
 }
 
 $script:InstallRoot = Full-LocalPath $InstallDirectory 'Install directory'

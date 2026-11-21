@@ -104,15 +104,21 @@ test("the macOS workspace keeps its corner free for the window buttons and can b
   await expect(name).toBeVisible();
 });
 
-test("Windows keeps its layout: room on the right for its controls, and no macOS rules", async ({ page }) => {
+test("Windows keeps room for its controls and its hidden title bar can move the window", async ({ page }) => {
   await nativeHost(page, "win32");
   await page.goto("/cockpit");
   await expect(page.locator('[data-workspace-shell="desktop"]')).toHaveAttribute("data-platform", "win32");
   const header = page.locator("[data-desktop-header]");
   expect(await header.evaluate((element) => getComputedStyle(element).paddingRight)).toBe("148px");
   expect(await header.evaluate((element) => getComputedStyle(element).paddingLeft)).toBe("12px");
-  expect(await region(page, "[data-desktop-header]")).toBe("none");
-  expect(await region(page, ".oc-desktop-workspace__identity")).toBe("none");
+  expect(await region(page, "[data-desktop-header]")).toBe("drag");
+  expect(await region(page, ".oc-desktop-workspace__identity")).toBe("drag");
+  const children = await page.locator("[data-desktop-header] > *").evaluateAll((elements) => elements.map((element) => {
+    const style = getComputedStyle(element);
+    return style.getPropertyValue("app-region") || style.getPropertyValue("-webkit-app-region");
+  }));
+  expect(children.length).toBeGreaterThan(3);
+  expect(new Set(children)).toEqual(new Set(["no-drag"]));
   expect(await page.locator(".oc-desktop-workspace__identity").evaluate((element) => getComputedStyle(element).paddingLeft)).toBe("16px");
   await page.locator("[data-desktop-collapse]").click();
   expect(await header.evaluate((element) => getComputedStyle(element).paddingLeft)).toBe("12px");

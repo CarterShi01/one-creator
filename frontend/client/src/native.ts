@@ -196,7 +196,11 @@ function bindHost(host: NativeHost, operation: () => string | null, peer = reque
     server: {
       ...host.server,
       invoke: (action, input, id = operation(), epoch = peer()) => track(host.server.invoke(action, input, id, epoch),
-        ["create", "connect-view", "disconnect-view", "owner-continue", "start", "stop", "prepare-uninstall"].includes(action)),
+        // The first status after application launch restores the persisted
+        // runtime connection in the native host. That is a scope change too:
+        // the immediately following automatic start must use the epoch that
+        // status returned, rather than being rejected as a stale request.
+        ["status", "create", "connect-view", "disconnect-view", "owner-continue", "start", "stop", "prepare-uninstall"].includes(action)),
       compatibility: (id = operation(), epoch = peer()) => track(host.server.compatibility(id, epoch)),
     },
     ...(host.updates ? { updates: {

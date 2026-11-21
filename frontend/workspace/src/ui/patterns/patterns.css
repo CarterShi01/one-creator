@@ -143,6 +143,7 @@
 .oc-accessible-tree { display: grid; min-width: 0; }
 .oc-accessible-tree__row {
   display: grid;
+  height: 44px;
   min-width: 0;
   align-items: stretch;
   padding-left: calc(var(--tree-depth) * 16px);
@@ -212,11 +213,12 @@
 .oc-markdown a { color: var(--oc-color-trace); }
 .oc-markdown__frontmatter { color: var(--oc-color-steel); }
 
-/* Trees read as lists on a pointer device; touch keeps the 44px target. */
+/* A fixed 44px tree row keeps virtual offsets exact and remains a full touch target. */
 @media (min-width: 768px) {
-  .oc-accessible-tree__toggle { min-height: 34px; height: 34px; padding: 0; }
-  .oc-accessible-tree__row > [role="treeitem"] { min-height: 34px; height: auto; font-weight: 500; white-space: normal; }
+  .oc-accessible-tree__row > [role="treeitem"] { font-weight: 500; }
 }
+.oc-accessible-tree__toggle { min-height: 44px; height: 44px; padding: 0; }
+.oc-accessible-tree__row > [role="treeitem"] { min-height: 44px; height: 44px; overflow: hidden; }
 .oc-accessible-tree__toggle { border: 0; background: transparent; }
 .oc-accessible-tree__toggle:hover { border: 0; background: color-mix(in srgb, var(--oc-color-steel) 12%, transparent); }
 .oc-accessible-tree__row > [role="treeitem"] { border: 0; }

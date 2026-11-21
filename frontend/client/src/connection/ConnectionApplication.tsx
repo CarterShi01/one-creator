@@ -205,16 +205,20 @@ export function ConnectionApplication({ host }: { host: NativeHost }) {
     const offState = host.server.onState((next) => { setState(next); void refreshAccess(); });
     const offAuth = host.auth.onChange((next) => { authVersion.current += 1; setAuth(next); void refreshAccess(); });
     void (async () => {
-      const result = await operation("正在读取 OC 状态", () => host.server.invoke("status"), { quiet: true });
+      // Keep the restored status and the automatic restart in one scoped
+      // native session. Reading status can discover the persisted endpoint
+      // and advance its connection epoch; start must use that new epoch.
+      const connection = operationHost(host);
+      const result = await operation("正在读取 OC 状态", () => connection.server.invoke("status"), { quiet: true });
       const current = stateOf(result);
       // A deliberate Stop is reported as ``stopped``; an installer replacement
       // can terminate the owned process tree before the replacement Client
       // starts, which is reported as ``offline``. Both retain the same local
       // Instance and should resume on application launch.
       if (current?.mode === "create" && (current.phase === "stopped" || current.phase === "offline") && current.local?.installed) {
-        await operation("正在启动你的 OC", () => host.server.invoke("start"));
+        await operation("正在启动你的 OC", () => connection.server.invoke("start"));
       }
-      await refreshAccess();
+      await refreshAccess(connection);
     })();
     return () => { offState(); offAuth(); };
   }, [host, operation, refreshAccess]);

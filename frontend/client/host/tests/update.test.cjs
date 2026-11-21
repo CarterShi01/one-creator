@@ -165,12 +165,22 @@ test("a verified installed version becomes an immutable rollback transaction", a
   assert.equal(plan.file, "powershell.exe");
   assert(plan.args.includes("-AllowUnsignedPrivateCandidate"));
   assert(plan.args.includes("-AllowUnsignedPrivateRollback"));
+  assert.equal(plan.args.includes("-CustomStateRoot"), false,
+    "a normal update must resume in the existing %APPDATA% browser profile");
   for (const expected of ["-ExpectedAppVersion", "0.4.7", "-ExpectedRollbackAppVersion", "0.4.6",
     "-ExpectedRollbackRuntimeRelease", "0.4.6-44075f66935c", "-StateRoot", stateRoot]) {
     assert(plan.args.includes(expected), `transaction plan lost ${expected}`);
   }
   const rollback = plan.args[plan.args.indexOf("-RollbackInstaller") + 1];
   assert.equal(fs.readFileSync(rollback, "utf8"), "MZ-current-installer");
+
+  updater.state.phase = "downloaded";
+  const customPlan = await updater.installPlan({
+    resourcesPath: resources, installDirectory: installed, stateRoot, executablePath: executable,
+    parentPid: 123, receiptPath: path.join(userData, "updates", "last-update.json"), customStateRoot: true,
+  });
+  assert(customPlan.args.includes("-CustomStateRoot"),
+    "an explicitly isolated installation must keep using its custom browser profile");
 
   fs.appendFileSync(currentInstaller, "changed");
   await assert.rejects(updater.installPlan({

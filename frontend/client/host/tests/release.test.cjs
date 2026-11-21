@@ -154,8 +154,10 @@ test("the user-facing Windows updater verifies exact native bytes before applyin
     "AllowUnsignedPrivateCandidate", "AllowUnsignedPrivateRollback", "NSIS installer exited",
     "oc.windows-client-update/2", "Assert-Preserved", "PRAGMA quick_check", "database_durable_rows",
     "Install-Nsis $rollback", "rolled-back", "rollback-failed", "InjectPostInstallHealthFailure",
-    "if ($status.mode -eq 'create')", "ok = $true", "--oc-state-root=",
+    "if ($status.mode -eq 'create')", "ok = $true", "CustomStateRoot", "--oc-state-root=",
   ]) assert(script.includes(contract), `Windows client updater lost ${contract}.`);
+  assert.match(script, /if \(\$CustomStateRoot\.IsPresent\)/,
+    "only explicitly isolated installs may resume with --oc-state-root");
   assert.doesNotMatch(script, /database_sha256/);
   assert.doesNotMatch(script, /Invoke-Expression|Invoke-WebRequest|DownloadFile|Start-BitsTransfer/);
   const config = require("../package.json");
@@ -184,6 +186,27 @@ function writeRuntime(directory, manifest) {
     schema: "contextoctopus.native-bundle/1", release_id: "1.2.3-abcdefabcdef",
     official_home: "https://oc.enjoyapier.cloud", web: true,
     protection: { library: { file: "_oc_native.so", sha256 } }, ...manifest,
+  }));
+}
+
+function writeHosting(directory) {
+  for (const part of ["bin", "python", "product", path.join("envs", "core")]) {
+    fs.mkdirSync(path.join(directory, part), { recursive: true });
+  }
+  fs.writeFileSync(path.join(directory, "bin", "oc-autopilot"), "#!/bin/sh\n", { mode: 0o755 });
+  const library = Buffer.from("native hosting library");
+  const sha256 = require("node:crypto").createHash("sha256").update(library).digest("hex");
+  fs.writeFileSync(path.join(directory, "product", "_oc_native.so"), library);
+  fs.writeFileSync(path.join(directory, "product", "product-protection.json"), JSON.stringify({
+    schema: "contextoctopus.product-protection/1", library: { file: "_oc_native.so", sha256 },
+    modules: { "oc_autopilot/hosting.py": { tier: "native" } },
+  }));
+  fs.writeFileSync(path.join(directory, "runtime.json"), JSON.stringify({
+    schema: "oc.autopilot-native-bundle/1", source_revision: `abcdefabcdef${"0".repeat(28)}`,
+    platform: "linux-x86_64", protection: { library: { file: "_oc_native.so", sha256 } },
+  }));
+  fs.writeFileSync(path.join(directory, "hosting.json"), JSON.stringify({
+    schema: "oc.client-hosting/1", file: "bin/oc-autopilot", args: [], env: {},
   }));
 }
 
@@ -226,5 +249,29 @@ test("an unapproved account origin or incomplete runtime is rejected", () => {
     writeRuntime(directory, {});
     fs.rmSync(path.join(directory, "envs", "core"), { recursive: true });
     assert.throws(() => releaseGate.verifyReleaseMetadata(directory), /incomplete/);
+  } finally { fs.rmSync(root, { recursive: true }); }
+});
+
+test("a staged hosting component is revision-bound, protected and source-free", () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "oc-hosting-release-test-"));
+  try {
+    const directory = path.join(root, "hosting");
+    writeHosting(directory);
+    const release = { release_id: "1.2.3-abcdefabcdef" };
+    assert.equal(releaseGate.verifyHostingComponent(directory, release, "linux").platform, "linux-x86_64");
+
+    const runtimePath = path.join(directory, "runtime.json");
+    const runtime = JSON.parse(fs.readFileSync(runtimePath, "utf8"));
+    fs.writeFileSync(runtimePath, JSON.stringify({ ...runtime, source_revision: "f".repeat(40) }));
+    assert.throws(() => releaseGate.verifyHostingComponent(directory, release, "linux"), /bound to this release/);
+    fs.writeFileSync(runtimePath, JSON.stringify({ ...runtime, platform: "windows-x86_64" }));
+    assert.throws(() => releaseGate.verifyHostingComponent(directory, release, "linux"), /bound to this release/);
+    fs.writeFileSync(runtimePath, JSON.stringify(runtime));
+
+    fs.writeFileSync(path.join(directory, "product", "leak.py"), "secret = 1\n");
+    assert.throws(() => releaseGate.verifyHostingComponent(directory, release, "linux"), /source was packaged/);
+    fs.rmSync(path.join(directory, "product", "leak.py"));
+    fs.appendFileSync(path.join(directory, "product", "_oc_native.so"), "changed");
+    assert.throws(() => releaseGate.verifyHostingComponent(directory, release, "linux"), /does not match/);
   } finally { fs.rmSync(root, { recursive: true }); }
 });

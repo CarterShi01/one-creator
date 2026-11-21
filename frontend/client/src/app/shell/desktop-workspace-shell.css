@@ -34,13 +34,15 @@
 .oc-desktop-workspace__account .oc-account-menu__trigger strong { max-width: 160px; font-size: .8125rem; }
 /* The address stays in the control's accessible name; the header shows the name only. */
 .oc-desktop-workspace__account .oc-account-menu__trigger small { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+/* Both desktop systems use a hidden title bar. Keep their native controls clear
+   and let the person move the window from either top strip; every actual
+   control inside the strip remains clickable. */
+.oc-desktop-workspace:is([data-platform="win32"], [data-platform="darwin"]) .oc-desktop-workspace__identity { -webkit-app-region: drag; }
+.oc-desktop-workspace:is([data-platform="win32"], [data-platform="darwin"]) .oc-desktop-workspace__header { -webkit-app-region: drag; }
+.oc-desktop-workspace:is([data-platform="win32"], [data-platform="darwin"]) .oc-desktop-workspace__header > * { -webkit-app-region: no-drag; }
 /* Windows draws its window controls over the top-right corner of the client. */
 .oc-desktop-workspace[data-platform="win32"] .oc-desktop-workspace__header { padding-right: 148px; }
-/* macOS keeps its window buttons at the top-left corner, over the sidebar, and has no
-   title bar: the window is moved by the top strip, wherever no control sits on it. */
-.oc-desktop-workspace[data-platform="darwin"] .oc-desktop-workspace__identity { -webkit-app-region: drag; }
-.oc-desktop-workspace[data-platform="darwin"] .oc-desktop-workspace__header { -webkit-app-region: drag; }
-.oc-desktop-workspace[data-platform="darwin"] .oc-desktop-workspace__header > * { -webkit-app-region: no-drag; }
+/* macOS keeps its window buttons at the top-left corner, over the sidebar. */
 /* Beside the window buttons there is room for the name or the mark, not both; the Dock already
    shows the mark. In full screen macOS takes the buttons away and the corner is free again. */
 html:not([data-oc-fullscreen]) .oc-desktop-workspace[data-platform="darwin"]:not([data-sidebar-collapsed="true"]) .oc-desktop-workspace__identity { padding-left: 84px; }

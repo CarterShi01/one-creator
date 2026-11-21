@@ -38,10 +38,11 @@ function revision() {
 }
 
 const web = process.env.OC_WEB_DIST || path.join(repository, "frontend", "web", "dist");
+const targetPlatform = process.env.OC_RUNTIME_PLATFORM || nativePlatform();
 const args = [
   path.join(repository, "deployment", "native", "build_bundle.py"),
   "--output", path.join(root, "build", "runtime"), "--replace",
-  "--platform", process.env.OC_RUNTIME_PLATFORM || nativePlatform(),
+  "--platform", targetPlatform,
   "--release-id", process.env.OC_RELEASE_ID || `${version}-${revision()}`,
   "--official-home", require(path.join(root, "package.json")).ocOfficialHome,
 ];
@@ -53,4 +54,19 @@ const result = spawnSync(process.env.OC_DESKTOP_PYTHON || "python3", args, {
   cwd: repository, stdio: "inherit", shell: false, windowsHide: true,
 });
 if (result.error) throw result.error;
-process.exitCode = result.status ?? 1;
+if (result.status !== 0) {
+  process.exitCode = result.status ?? 1;
+} else {
+  // Never let a component staged for an earlier target leak into this build.
+  // A target carries hosting only when the controlled release explicitly
+  // supplies the verified, unpacked component for that same platform.
+  const hosting = path.join(root, "build", "hosting");
+  fs.rmSync(hosting, { recursive: true, force: true });
+  if (process.env.OC_HOSTING_BUNDLE) {
+    const desktopPlatform = targetPlatform.startsWith("windows-") ? "win32"
+      : targetPlatform.startsWith("macos-") ? "darwin" : "linux";
+    require("./stage-hosting.cjs").stage(process.env.OC_HOSTING_BUNDLE, hosting, desktopPlatform);
+    const releaseManifest = JSON.parse(fs.readFileSync(path.join(root, "build", "runtime", "runtime.json"), "utf8"));
+    require("./release-gate.cjs").verifyHostingComponent(hosting, releaseManifest, desktopPlatform);
+  }
+}
