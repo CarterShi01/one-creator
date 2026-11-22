@@ -1,8 +1,8 @@
-import type { ActionModule, OcAction } from "@oc/contract/actions";
+import type { ActionModule, ActionTargetKind, OcAction } from "@oc/contract/actions";
 
 /** The resource a page is showing, as a person and an Agent can both read it. */
 export interface ActionTarget {
-  readonly kind: "project" | "task";
+  readonly kind: Exclude<ActionTargetKind, "">;
   /** Stable identifier the Agent looks the resource up by. */
   readonly id: string;
   readonly title?: string;
@@ -17,7 +17,8 @@ export function actionTargetLabel(target: ActionTarget): string {
 /** Actions that fit this page: the module's own, plus those for the selected resource. */
 export function actionsFor(actions: readonly OcAction[], module: ActionModule,
                            target?: ActionTarget): readonly OcAction[] {
-  return actions.filter((action) => action.module === module
+  // Only Agent actions copy a sentence; direct actions belong to the ribbon.
+  return actions.filter((action) => action.module === module && (action.kind ?? "agent") === "agent"
     && (target ? action.target === target.kind : action.target === ""));
 }
 

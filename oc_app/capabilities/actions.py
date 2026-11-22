@@ -19,6 +19,13 @@ A module stays independent: ``uses`` may bind only nodes of the action's own
 module, so each module still compiles and is tested alone. A step that belongs
 to another module is named in the procedure text and the Agent opens that
 module itself.
+
+The same list also holds the page's own operations (``kind="direct"``): new
+page, upload, archive and so on. They exist so the ribbon is generated from
+one table; a direct action names a ``command`` the client carries out itself
+and never becomes a Skill or an MCP node. ``target`` says what the button sits
+on: empty for the module's collection (all Projects, all Tasks, ...), otherwise
+the kind of the one selected object.
 """
 from __future__ import annotations
 
@@ -40,27 +47,59 @@ ENTRY = (
 )
 
 
+#: What a button sits on: the collection ("") or one kind of selected object.
+TARGETS = ("", "project", "task", "agent", "member")
+#: ``agent`` copies a sentence for the person's Agent; ``direct`` is done by the page.
+KINDS = ("agent", "direct")
+#: Ribbon groups, in display order. They only decide where a button sits.
+GROUPS = ("new", "use", "organize", "review")
+_COMMAND = re.compile(r"\A[a-z]+\.[a-z][a-z-]*\Z")
+
+
 @dataclass(frozen=True, slots=True)
 class Action:
-    """One thing a person can ask their Agent to do to a module's resources."""
+    """One thing a person can do, or ask their Agent to do, to a module's resources."""
 
     module: str
     name: str
     #: Button label shown to the person.
     title: str
-    #: Routing card an Agent reads before opening the procedure.
-    description: str
+    #: Routing card an Agent reads before opening the procedure (agent actions only).
+    description: str = ""
     #: The one sentence a person copies. ``{target}`` is the selected resource.
-    sentence: str
-    #: Kind of resource the button sits on; empty means the module as a whole.
+    sentence: str = ""
+    #: What the button sits on; empty means the module's collection as a whole.
     target: str = ""
     uses: tuple[str, ...] = ()
+    kind: str = "agent"
+    group: str = "use"
+    #: One or two Chinese sentences shown on hover; ``description`` stays the Agent's card.
+    hint: str = ""
+    #: Stable id the client carries out, ``<module>.<name>``; direct actions only.
+    command: str = ""
+    #: Position inside its group, ascending.
+    order: int = 0
+    #: False keeps a declared button out of the catalog until what it needs exists.
+    available: bool = True
 
     @property
     def ref(self) -> str:
         return f"{self.module}/{self.name}"
 
     def __post_init__(self) -> None:
+        if self.kind not in KINDS:
+            raise ValueError(f"{self.ref}: kind must be one of {KINDS}")
+        if self.group not in GROUPS:
+            raise ValueError(f"{self.ref}: group must be one of {GROUPS}")
+        if self.target not in TARGETS:
+            raise ValueError(f"{self.ref}: target must be one of {TARGETS}")
+        if self.kind == "direct":
+            self._check_direct()
+            return
+        if self.command:
+            raise ValueError(f"{self.ref}: only a direct action has a command")
+        if not self.description:
+            raise ValueError(f"{self.ref}: an Agent action needs the description its Skill shows")
         if self.ref not in self.sentence:
             raise ValueError(f"{self.ref}: the sentence must name the action it opens")
         foreign = [ref for ref in self.uses if not ref.startswith(self.module + "/")]
@@ -69,10 +108,25 @@ class Action:
         if bool(self.target) != ("{target}" in self.sentence):
             raise ValueError(f"{self.ref}: a targeted action names {{target}} exactly when it has a target")
 
-    def public(self) -> dict[str, str]:
-        """What a client needs to render the button; never the procedure."""
+    def _check_direct(self) -> None:
+        if self.command != f"{self.module}.{self.name}" or not _COMMAND.match(self.command):
+            raise ValueError(f"{self.ref}: a direct action needs the command {self.module}.{self.name}")
+        if self.uses:
+            raise ValueError(f"{self.ref}: a direct action opens nothing over MCP, so it has no uses")
+        # A direct action is never said to an Agent: its text must not send one to an OC action.
+        if "OC 的" in self.sentence or "/" in self.sentence or "{target}" in self.sentence:
+            raise ValueError(f"{self.ref}: a direct action has no sentence for an Agent")
+
+    def public(self) -> dict[str, object]:
+        """What a client needs to render the button; never the procedure.
+
+        The first six keys are the original contract and keep their meaning,
+        so a client that knows only those still renders its buttons.
+        """
         return {"ref": self.ref, "module": self.module, "name": self.name,
-                "title": self.title, "sentence": self.sentence, "target": self.target}
+                "title": self.title, "sentence": self.sentence, "target": self.target,
+                "kind": self.kind, "group": self.group, "hint": self.hint,
+                "command": self.command, "order": self.order}
 
 
 def _body(directory: Path, name: str) -> str:
@@ -83,12 +137,12 @@ def _body(directory: Path, name: str) -> str:
 
 
 def skills(actions: tuple[Action, ...], declared_in: str) -> list[Skill]:
-    """The Skills of one module, built from its declarations and bodies."""
+    """The Skills of one module's Agent actions; direct actions produce none."""
     directory = Path(declared_in).resolve().parent
     return [Skill(name=action.name, description=action.description,
                   instructions=ENTRY.format(ref=action.ref) + _body(directory, action.name),
                   uses=action.uses)
-            for action in actions]
+            for action in actions if action.kind == "agent"]
 
 
-__all__ = ["Action", "ENTRY", "skills"]
+__all__ = ["Action", "ENTRY", "GROUPS", "KINDS", "TARGETS", "skills"]

@@ -120,7 +120,7 @@ function ProjectIndex({ page, route, hasMore, loadingMore, onMore }: { readonly 
     {route.params.tag ? <p role="status">当前标签筛选：<strong>#{route.params.tag}</strong></p> : null}
     <dl><div><dt>项目</dt><dd>{projects.length}{hasMore ? ` / ${page.total}` : ""}</dd></div><div><dt>顶层项目</dt><dd>{roots}</dd></div></dl>
     {hasMore ? <button type="button" disabled={loadingMore} onClick={onMore}>{loadingMore ? "正在加载全部项目…" : "继续加载项目目录"}</button> : null}
-    <aside><strong>怎么新建项目</strong><p>让已接入的 Agent 创建：告诉它项目名称和它属于哪个上级项目，创建后会出现在目录里。</p></aside>
+    <aside><strong>怎么新建项目</strong><p>让已接入的 Agent 创建：告诉它项目名称和它属于哪个上级项目，创建后会出现在目录里。</p><ModuleActions inline module="project" /></aside>
   </section>;
 }
 

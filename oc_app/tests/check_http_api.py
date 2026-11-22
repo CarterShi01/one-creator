@@ -291,9 +291,17 @@ async def check() -> None:
     assert status == 200 and work_actions["count"] == 3
     assert {row["ref"] for row in work_actions["actions"]} == {
         "work/plan", "work/explain", "work/tidy"}
-    assert all(set(row) == {"ref", "module", "name", "title", "sentence", "target"}
+    # The original six keys keep their meaning; the ribbon fields are added.
+    assert all(set(row) == {"ref", "module", "name", "title", "sentence", "target",
+                            "kind", "group", "hint", "command", "order"}
                for row in work_actions["actions"])
     assert (await request(app, "GET", "/v1/actions"))[1]["count"] == 12
+    status, collection = await request(app, "GET", "/v1/actions?module=project&target=&kind=all")
+    assert status == 200 and [row["ref"] for row in collection["actions"]] == ["project/create"]
+    status, task_direct = await request(app, "GET", "/v1/actions?module=work&target=task&kind=direct")
+    assert status == 200 and {row["command"] for row in task_direct["actions"]} == {
+        "work.add-note", "work.change-status", "work.pause", "work.stop", "work.archive"}
+    assert (await request(app, "GET", "/v1/actions?target=file"))[0] == 422
     stopped = await request(app, "POST", "/v1/work/lease/control", body={
         "project": "demo", "task_id": "41", "action": "stop", "note": "wrong approach",
     })

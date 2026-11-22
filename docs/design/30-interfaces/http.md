@@ -29,7 +29,7 @@ Account、OAuth、Session、Distribution、Message、Notifications、Space 和�
 
 | 路径 | 方法与用途 | 直接目标 |
 |---|---|---|
-| `/v1/actions` | GET 动作按钮；可按 module 筛选 | `actions_api.list_actions`，只读 |
+| `/v1/actions` | GET 动作按钮；可按 module、target、kind 筛选 | `actions_api.list_actions`，只读 |
 | `/v1/projects` | GET 列项目；POST 创建/更新 | `project_api` |
 | `/v1/project-resources/*` | 列、读、搜、写、上传、移动、回收、恢复 | `project_api` |
 | `/v1/work/tasks` | GET 列任务；POST 创建 | `work_api` |
@@ -47,8 +47,11 @@ Account、OAuth、Session、Distribution、Message、Notifications、Space 和�
 
 ## 3. 动作不是执行 HTTP
 
-`GET /v1/actions` 返回 `ref/module/name/title/sentence/target`，
-不返回过程正文，不创建运行。客户端把如 `project/organize` 的短句交给 Agent，
+`GET /v1/actions` 返回 `ref/module/name/title/sentence/target`，另附功能区字段
+`kind/group/hint/command/order`；不返回过程正文，不创建运行。`target` 为空表示集合，
+`project/task/agent/member` 表示选中的对象。不带 `kind` 时只返回 `agent` 动作，
+旧客户端看到的按钮不变；功能区用 `kind=all` 同时取得页面自己执行的 `direct` 动作，
+它们只有 `command`（如 `project.archive`），由客户端调用对应 owner 的操作。客户端把如 `project/organize` 的短句交给 Agent，
 由 Agent 经 MCP 打开所属 [Skill](../glossary.md#skill)。
 项目资源写、Task 变更、Team 草稿和消息处置仍分别走各自 owner 的明确操作。
 

@@ -31,6 +31,10 @@ OC 不转发外部 MCP 工具：内置成员名下经 gateway 转发到外部服
 声明提供 `ref/module/name/title/sentence/target`，正文是 Agent 打开后读取的操作过程。
 `Action.__post_init__` 检查短句包含稳定 ref、目标占位符匹配，并禁止跨模块 `uses`。
 同一个声明同时进入所属 Role 和 `GET /v1/actions` 的按钮目录。
+声明还带功能区字段：`kind`（`agent` 复制短句，`direct` 由页面执行）、`group`
+（new/use/organize/review）、中文 `hint`、`order`。`direct` 动作必须有 `command`
+（`<module>.<name>`），没有短句和 `uses`，不生成 Skill、不增加 MCP 节点；
+`available=False` 的声明不进目录（如依赖尚不存在的连接范围操作的「改名」「断开」）。
 
 写前征得同意是动作过程的行为要求；它不是审批记录、租约或服务端授权令牌。
 过程不能凭文字绕过资源权限。删除建议与实际工具能力也应分开：

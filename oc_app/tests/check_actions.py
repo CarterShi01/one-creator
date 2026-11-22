@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 import os
 import tempfile
+from importlib import import_module
 
 from contexture import Skill
 from contexture.core.model.system_api import SystemAPI
@@ -12,25 +13,53 @@ from contexture.server.application import compile_application
 
 from oc_app.app import app
 from oc_app.capabilities.action_catalog import ACTIONS, ActionCatalog
-from oc_app.capabilities.actions import Action
+from oc_app.capabilities.actions import GROUPS, Action
 from oc_app.http_api.routes import HUMAN_ROUTES
 
 MODULES = ("agent", "project", "team", "work", "automation")
-TARGETS = {"", "project", "task"}
+#: The four resources whose ribbon is generated from the catalog.
+RESOURCES = ("agent", "project", "team", "work")
+TARGETS = {"", "project", "task", "agent", "member"}
+PUBLIC = {"ref", "module", "name", "title", "sentence", "target",
+          "kind", "group", "hint", "command", "order"}
+AGENT = tuple(action for action in ACTIONS if action.kind == "agent")
+DIRECT = tuple(action for action in ACTIONS if action.kind == "direct")
 
 
 def _declarations() -> None:
     assert {action.module for action in ACTIONS} == set(MODULES)
     assert len({action.ref for action in ACTIONS}) == len(ACTIONS)
+    assert len({action.command for action in DIRECT}) == len(DIRECT)
     for action in ACTIONS:
         assert action.target in TARGETS, action.ref
+        assert action.group in GROUPS and isinstance(action.order, int), action.ref
         assert action.title and len(action.title) <= 8, action.ref
+        assert set(action.public()) == PUBLIC
+        if action.module in RESOURCES:
+            # The hover text: one or two plain Chinese sentences.
+            assert action.hint and "\n" not in action.hint and len(action.hint) <= 60, action.ref
+            assert action.order > 0, action.ref
+    for action in AGENT:
         # One line a person can read: short, names the action, no line breaks.
         assert "\n" not in action.sentence and len(action.sentence) <= 60, action.ref
         assert action.ref in action.sentence
+        assert action.command == "" and action.available, action.ref
         # A module compiles and is tested alone, so it binds only its own nodes.
         assert all(ref.startswith(action.module + "/") for ref in action.uses), action.ref
-        assert set(action.public()) == {"ref", "module", "name", "title", "sentence", "target"}
+    for action in DIRECT:
+        assert action.command == f"{action.module}.{action.name}", action.ref
+        assert action.sentence == "" and action.uses == (), action.ref
+    # Only Agent actions become Skills under the module's Role.
+    for module in MODULES:
+        built = import_module(f"oc_app.capabilities.{module}.actions").action_skills()
+        assert [skill.name for skill in built] == [
+            action.name for action in AGENT if action.module == module], module
+    # The one automation action predates the ribbon and keeps the defaults.
+    review = next(action for action in ACTIONS if action.ref == "automation/review")
+    assert (review.kind, review.group, review.hint, review.command, review.order) == ("agent", "use", "", "", 0)
+    # Every resource has something to press before an object is selected.
+    for module in RESOURCES:
+        assert any(action.module == module and action.target == "" for action in ACTIONS), module
     for broken in (
         dict(sentence="请整理项目「{target}」。", target="project"),      # does not name the action
         dict(sentence="请用 OC 的 project/x 整理。", target="project"),   # target without placeholder
@@ -42,16 +71,54 @@ def _declarations() -> None:
         except ValueError:
             continue
         raise AssertionError(f"accepted an inconsistent action: {broken}")
+    for broken in (
+        dict(kind="direct"),                                                # no command
+        dict(kind="direct", command="project.y"),                           # command is not module.name
+        dict(kind="direct", command="project.x", sentence="请用 OC 的 project/x 整理。"),  # an Agent sentence
+        dict(kind="direct", command="project.x", uses=("project/get-project",)),        # binds an MCP node
+        dict(kind="agent", command="project.x", sentence="请用 OC 的 project/x 整理。"),  # command on an Agent action
+        dict(kind="other", command="project.x"),
+        dict(kind="direct", command="project.x", group="look"),
+        dict(kind="direct", command="project.x", target="file"),
+    ):
+        try:
+            Action(module="project", name="x", title="x", description="x", **broken)
+        except ValueError:
+            continue
+        raise AssertionError(f"accepted an inconsistent action: {broken}")
+    Action(module="project", name="x", title="x", kind="direct", command="project.x", target="member")
 
 
 def _catalog() -> None:
     catalog = ActionCatalog()
+    # A client that predates direct actions asks without ``kind`` and gets only
+    # the Agent buttons it can copy a sentence from.
     everything = catalog.list_actions()
-    assert everything["count"] == len(ACTIONS)
+    assert everything["count"] == len(AGENT)
+    assert {row["kind"] for row in everything["actions"]} == {"agent"}
     project = catalog.list_actions("project")["actions"]
     assert [row["name"] for row in project] == ["save", "organize", "merge", "distill", "create"]
     assert all("instructions" not in row and "uses" not in row for row in everything["actions"])
     assert catalog.list_actions("unknown") == {"actions": [], "count": 0}
+    # A ribbon asks for both kinds; declared-but-unavailable buttons stay out.
+    ribbon = catalog.list_actions(kind="all")["actions"]
+    assert [row["ref"] for row in ribbon] == [action.ref for action in ACTIONS if action.available]
+    assert {"agent/rename", "agent/disconnect"} <= {action.ref for action in DIRECT if not action.available}
+    assert all(row["command"] for row in catalog.list_actions(kind="direct")["actions"])
+    # Collection buttons (target "") are listed apart from a selected object's.
+    collection = catalog.list_actions("project", target="", kind="all")["actions"]
+    assert [row["ref"] for row in collection] == ["project/create"]
+    selected = catalog.list_actions("project", target="project", kind="all")["actions"]
+    assert "project/create" not in {row["ref"] for row in selected}
+    assert {"project/save", "project/archive", "project/history"} <= {row["ref"] for row in selected}
+    assert [row["ref"] for row in catalog.list_actions("agent", target="agent", kind="all")["actions"]] == []
+    assert catalog.list_actions("work", target="task")["count"] == 1
+    for wrong in (dict(target="file"), dict(kind="manual")):
+        try:
+            catalog.list_actions(**wrong)
+        except ValueError:
+            continue
+        raise AssertionError(f"accepted {wrong}")
     route = next(route for route in HUMAN_ROUTES if route.path == "/v1/actions")
     assert (route.method, route.channel, route.operation) == ("GET", "actions_api", "list_actions")
 
@@ -66,7 +133,10 @@ async def _served() -> None:
             compiled = compile_application(app)
             nodes = dict(compiled.index.walk())
             api = SystemAPI(compiled.disclosure)
-            for action in ACTIONS:
+            for action in DIRECT:
+                # A page operation is never an MCP node.
+                assert action.ref not in nodes, action.ref
+            for action in AGENT:
                 node = nodes[action.ref]
                 assert isinstance(node, Skill), action.ref
                 # Every step the procedure names is a real node of the served tree.
@@ -91,7 +161,7 @@ def main() -> int:
     _declarations()
     _catalog()
     asyncio.run(_served())
-    print(f"oc_app actions: {len(ACTIONS)} actions across {len(MODULES)} modules pass")
+    print(f"oc_app actions: {len(AGENT)} Agent and {len(DIRECT)} direct actions across {len(MODULES)} modules pass")
     return 0
 
 
