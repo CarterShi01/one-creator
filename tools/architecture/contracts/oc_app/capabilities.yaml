@@ -3,7 +3,7 @@ as_of: 2026-11-06
 compiled_baseline:
   git_sha: 627ea899+hermes-core-exit
   command: uv run contexture inspect --all --json
-  expected_tool_count: 258
+  expected_tool_count: 243
 derivation:
   id: "tool://<current_ref>"
   current_ref/route: "each tools[].ref; host routes are enumerated separately"
@@ -173,27 +173,12 @@ tools:
   - {ref: team/frontend/take-screenshot, read_only: true}
   - {ref: team/frontend/type-text, read_only: false}
   - {ref: team/frontend/wait-for, read_only: false}
-  - {ref: team/ops/develop/check-capability, read_only: false}
-  - {ref: team/ops/develop/close-capability-construction, read_only: false}
-  - {ref: team/ops/develop/prepare-capability-change, read_only: false}
-  - {ref: team/ops/develop/record-target-validation, read_only: false}
-  - {ref: team/ops/develop/stage-capability, read_only: false}
-  - {ref: team/ops/develop/submit-capability-change, read_only: false}
-  - {ref: team/ops/discover/acquisition-sources, read_only: true}
-  - {ref: team/ops/discover/control-capability-construction, read_only: false}
-  - {ref: team/ops/discover/create-acquisition, read_only: false}
-  - {ref: team/ops/discover/get-acquisition, read_only: true}
-  - {ref: team/ops/discover/import-capability, read_only: false}
-  - {ref: team/ops/discover/list-acquisitions, read_only: true}
-  - {ref: team/ops/discover/refine-capability-construction, read_only: false}
-  - {ref: team/ops/discover/search-capabilities, read_only: false}
   - {ref: team/ops/govern/create-draft, read_only: false}
   - {ref: team/ops/govern/decide-draft, read_only: false}
   - {ref: team/ops/govern/dispatch-draft-graph, read_only: false}
   - {ref: team/ops/govern/draft-graph-status, read_only: true}
   - {ref: team/ops/govern/get-draft, read_only: true}
   - {ref: team/ops/govern/list-drafts, read_only: true}
-  - {ref: team/ops/govern/promote-capability, read_only: false}
   - {ref: team/ops/govern/review-draft-graph, read_only: false}
   - {ref: team/ops/inspect/get-role, read_only: true}
   - {ref: team/ops/inspect/list-hands, read_only: true}

@@ -176,8 +176,6 @@ test("every product surface resolves to one same-origin handbook journey", () =>
     ["projects.overview", "04-project.html"],
     ["projects.content", "11-information-and-knowledge.html"],
     ["team.roles", "12-team.html"],
-    ["team.build", "12-team.html"],
-    ["team.governance", "12-team.html"],
     ["team.object", "12-team.html"],
     ["work.board", "07-plan-and-track-work.html"],
     ["work.dag", "07-plan-and-track-work.html"],
@@ -224,7 +222,7 @@ test("route patches apply the registered history policy", () => {
     history: "push",
   });
   // Team, architecture and infrastructure patch the live URL; the old map form still lands on the new view.
-  expect(patchRoute("/?v=map&kind=team", { team_area: "build" }).href).toBe("/?v=team&team_area=build");
+  expect(patchRoute("/?v=map&kind=team", { team_area: "build" }).href).toBe("/?v=team");
   expect(patchRoute("/?v=onboarding&system=architecture", { role_ref: "role:pm" }).href).toBe("/?v=onboarding&system=architecture&role_ref=role%3Apm");
   expect(patchRoute("/?v=work&project=one", { task: "7" })).toEqual({ href: "/?v=work&project=one&task=7", history: "push" });
   expect(patchRoute("/?v=work&work_view=dag&task=7", { sel: "8" })).toEqual({ href: "/?v=work&work_view=dag&task=7&sel=8", history: "replace" });

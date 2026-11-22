@@ -22,8 +22,6 @@ def main():
             ignored = shutil.ignore_patterns("__pycache__", "*.pyc", ".git", "node_modules")
             for name in ("oc_app", "storage", "hands", "substrate", "distribution"):
                 shutil.copytree(root / name, isolated / name, ignore=ignored)
-            sources = Path("docs/reference/team-sources")
-            shutil.copytree(root / sources, isolated / sources, ignore=ignored)
             assert not (isolated / "hermes").exists()
             contexture = Path(__import__("contexture").__file__).resolve().parent
             shutil.copytree(contexture, isolated / "contexture", ignore=ignored)

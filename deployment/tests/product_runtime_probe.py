@@ -53,7 +53,4 @@ with tempfile.TemporaryDirectory() as temporary, patch.dict(os.environ, {
     assert app.project_repository.project("minimal").title == "Minimal"
     import storage.files
     import oc_app.bootstrap.owner_import
-    from oc_app.modules.team.providers.discovery import DiscoverySources
-    assert {row["id"] for row in DiscoverySources().descriptors()} == {
-        "team-curated", "mcp-registry", "github", "npm-registry", "url"}
     print("THREE_OWNER_AND_MINIMAL_PROJECT_INITIALIZATION_PASS", flush=True)

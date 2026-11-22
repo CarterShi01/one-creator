@@ -1241,78 +1241,6 @@
    "oc.rt.node.fd38aecf96dde8a4a3f3"
   ],
   [
-   "team/ops/discover",
-   "oc.rt.node.6198b9f10d3cf0f93047"
-  ],
-  [
-   "team/ops/discover/discover-team-opportunities",
-   "oc.rt.node.4d4826418a02893c3ae8"
-  ],
-  [
-   "team/ops/discover/acquisition-sources",
-   "oc.rt.node.157cdf5c854fb833623b"
-  ],
-  [
-   "team/ops/discover/list-acquisitions",
-   "oc.rt.node.3d53c95d782c5cbee5b5"
-  ],
-  [
-   "team/ops/discover/get-acquisition",
-   "oc.rt.node.b9d08458d63246af932b"
-  ],
-  [
-   "team/ops/discover/create-acquisition",
-   "oc.rt.node.e2f812197a3ce1a2aaf0"
-  ],
-  [
-   "team/ops/discover/control-capability-construction",
-   "oc.rt.node.9726683c8f2d1d130a68"
-  ],
-  [
-   "team/ops/discover/refine-capability-construction",
-   "oc.rt.node.dce5e7cbc0f57f758388"
-  ],
-  [
-   "team/ops/discover/search-capabilities",
-   "oc.rt.node.b580a498c30a4b978d25"
-  ],
-  [
-   "team/ops/discover/import-capability",
-   "oc.rt.node.9914a8e9fdd3971f5b51"
-  ],
-  [
-   "team/ops/develop",
-   "oc.rt.node.5e59c50d7362bea6f3cf"
-  ],
-  [
-   "team/ops/develop/develop-team-capability",
-   "oc.rt.node.ba8f207a2d81e6845066"
-  ],
-  [
-   "team/ops/develop/stage-capability",
-   "oc.rt.node.29d3ce646bd6464e62cc"
-  ],
-  [
-   "team/ops/develop/check-capability",
-   "oc.rt.node.876b0196d453b16bc767"
-  ],
-  [
-   "team/ops/develop/prepare-capability-change",
-   "oc.rt.node.c0e0729252cdadd3a0f2"
-  ],
-  [
-   "team/ops/develop/record-target-validation",
-   "oc.rt.node.680c267443d59e0a8b1b"
-  ],
-  [
-   "team/ops/develop/submit-capability-change",
-   "oc.rt.node.f45cc0747123449708e6"
-  ],
-  [
-   "team/ops/develop/close-capability-construction",
-   "oc.rt.node.3f21671a98c7aadbe8cd"
-  ],
-  [
    "team/ops/govern",
    "oc.rt.node.5d6f460f5e2f24e2ad47"
   ],
@@ -1335,10 +1263,6 @@
   [
    "team/ops/govern/decide-draft",
    "oc.rt.node.c17b6dd586fa49c89957"
-  ],
-  [
-   "team/ops/govern/promote-capability",
-   "oc.rt.node.cfeae0f73d2cc924be71"
   ],
   [
    "team/ops/govern/review-draft-graph",

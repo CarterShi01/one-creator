@@ -30,7 +30,7 @@ URL 保存用户能复原的对象与视角，局部存储只保存允许的偏�
 | Project | `v=projects`、`obj=project:…`、`ptab`、`extension` | 项目、概况/意图/内容 |
 | Project 内容 | `content_view`、`path`、`doc`、`promotion` | 目录、正文或候选审核 |
 | Work | `v=work`、`project`、`work_view`、`task`、`sel` | 项目筛选、Root 与执行节点 |
-| Team | `v=team`、`team_area`、`team_node`、`team_view` | 目录、建设/治理/优化与精确节点 |
+| Team | `v=team`、`team_node`、`team_view` | 目录与精确节点 |
 | System | `v=onboarding`、`system` 和页面参数 | 权限、健康、文件、架构等对象 |
 
 `project` 不选表示所有可见任务，`none` 表示无项目任务，不强制每个 Task 都属于 Project。

@@ -329,14 +329,6 @@ export async function mockM8OperationsApi(page: Page) {
       await route.fallback();
       return;
     }
-    if (path.endsWith("/acquisition-sources")) {
-      await route.fulfill({ contentType: "application/json", body: JSON.stringify({ sources: [], checkers: [], executors: [] }) });
-      return;
-    }
-    if (path.endsWith("/acquisitions") && route.request().method() === "GET") {
-      await route.fulfill({ contentType: "application/json", body: JSON.stringify({ tasks: [] }) });
-      return;
-    }
     if (path.endsWith("/draft-graph/review")) {
       const request = route.request().postDataJSON() as { draft_id: string };
       await route.fulfill({ json: {

@@ -106,7 +106,7 @@
     },
     {
       "id": "team-governance",
-      "title": "团队治理与能力演进",
+      "title": "团队目录与能力发现",
       "paths": ["oc_app/modules/team/**", "frontend/web/src/surfaces/operations/team-*.tsx"],
       "journeys": ["J07"],
       "review_journeys": []
@@ -197,14 +197,12 @@
     {
       "id": "J07",
       "area": "team",
-      "title": "Team governance",
+      "title": "Team Role directory discovery",
       "risk": "high",
       "modes": ["contract"],
       "evidence": "contract",
       "spec": "frontend/web/e2e-system/journeys/team/draft-governance.spec.ts",
       "cases": [
-        { "id": "C060", "title": "approve or dismiss a Team draft with receipt", "state": "covered" },
-        { "id": "C063", "title": "triage learning recommendation into a durable capability-construction record", "state": "covered" },
         { "id": "C064", "title": "discover a real Tool contract through the Team Role topology", "state": "covered" }
       ],
       "paths": ["oc_app/modules/team/**", "frontend/web/src/surfaces/operations/team-*.tsx"]

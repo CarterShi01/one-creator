@@ -18,7 +18,8 @@ KINDS = ('draft', 'run', 'routine', 'promotion', 'taskset', 'acquisition',
          'learning_task', 'learning_batch', 'recommendation', 'suggestion')
 # SkillOpt runs, routines, promotions and tasksets and the old learning records
 # were removed in 2026-11 (round one, D7); ``retired.drop.v6`` deleted their rows.
-RECORD_KINDS = ('draft', 'acquisition', 'suggestion')
+# Capability-construction (acquisition) records followed in D8 (``retired.drop.v7``).
+RECORD_KINDS = ('draft', 'suggestion')
 LEGACY_SQL = """
 CREATE TABLE oc_team_authority (
  id INTEGER PRIMARY KEY CHECK(id=1), state TEXT NOT NULL CHECK(state IN ('verified','active')),
@@ -50,6 +51,8 @@ RETIRE_SKILLOPT_RECORDS_SQL = (
     "DELETE FROM oc_team_record WHERE kind IN ('run','routine','promotion','taskset',"
     "'learning_task','learning_batch','recommendation');\n"
 )
+# Round one (D8) removed Team capability construction; run by ``retired.drop.v7``.
+RETIRE_ACQUISITION_RECORDS_SQL = "DELETE FROM oc_team_record WHERE kind='acquisition';\n"
 
 
 def schema_contributions():
@@ -156,58 +159,6 @@ class SqlDraftRepository(TeamState):
             raise ValueError('Team draft save requires a versioned snapshot')
         with self._write() as c:
             self.replace(c, 'draft', rows, 'draft_id', rows.baseline)
-
-
-class SqlAcquisitionRepository(TeamState):
-    @staticmethod
-    def validate_id(task_id):
-        if not re.fullmatch(r'ta_[a-f0-9]{24}', task_id):
-            raise ValueError('invalid Team acquisition id')
-
-    def get(self, task_id):
-        self.validate_id(task_id)
-        with self._read() as c:
-            row = next((r for r in self.load(c, 'acquisition') if r['id'] == task_id), None)
-            if row is None:
-                raise ValueError('团队建设任务不存在')
-            return json.loads(row['payload'])
-
-    def list(self):
-        with self._read() as c:
-            return sorted((json.loads(r['payload']) for r in self.load(c, 'acquisition')),
-                          key=lambda r: r['updated_at'], reverse=True)[:100]
-
-    @contextmanager
-    def edit(self, task_id, *, create=None):
-        self.validate_id(task_id)
-        with self._write() as c:
-            baseline = self.load(c, 'acquisition')
-            values = [json.loads(r['payload']) for r in baseline]
-            value = next((r for r in values if r['task_id'] == task_id), None)
-            if value is None:
-                if create is None:
-                    raise ValueError('团队建设任务不存在')
-                value = copy.deepcopy(create)
-                values.append(value)
-            yield value
-            if value.get('task_id') != task_id:
-                raise ValueError('acquisition identity cannot change')
-            self.replace(c, 'acquisition', values, 'task_id', baseline)
-
-    def create_idempotent(self, value, request_key=''):
-        self.validate_id(value['task_id'])
-        with self._write() as c:
-            baseline = self.load(c, 'acquisition')
-            values = [json.loads(r['payload']) for r in baseline]
-            if request_key:
-                previous = next((r for r in values if r.get('request_key') == request_key), None)
-                if previous:
-                    return previous, False
-            if any(r['task_id'] == value['task_id'] for r in values):
-                raise ValueError('团队建设任务已存在')
-            values.append(value)
-            self.replace(c, 'acquisition', values, 'task_id', baseline)
-            return copy.deepcopy(value), True
 
 
 class SqlSuggestions(TeamState):

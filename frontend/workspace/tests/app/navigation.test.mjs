@@ -27,7 +27,7 @@ test("retired link forms land on 项目 / 团队 / 工作 / Agent / 系统", () 
     ["/?v=map&kind=projects&obj=project%3Ademo&ptab=work", "/?v=work&project=demo"],
     ["/?v=map&kind=projects&obj=project%3Ademo&ptab=work&work_view=dag&task=9&sel=10", "/?v=work&work_view=dag&project=demo&task=9&sel=10"],
     ["/?v=map&kind=tasks&task_view=dag&task=9", "/?v=work&work_view=dag&task=9"],
-    ["/?v=map&kind=team&team_area=governance", "/?v=team&team_area=governance"],
+    ["/?v=map&kind=team&team_area=governance", "/?v=team"],
     ["/?v=map&kind=architecture", "/?v=onboarding&system=architecture"],
     ["/?v=onboarding&system=map", "/?v=onboarding&system=architecture"],
     // The 外部 Agent page was removed; its links and the retired chat forms land on Agent.
@@ -63,7 +63,7 @@ test("navigation reads Agent · 项目 · 团队 · 工作 · 自动化 · 系�
   const children = Object.fromEntries(navigationBranches.map((branch) => [branch.id, branch.children.map((node) => node.label)]));
   assert.deepEqual(children.agent, ["Agent 与连接", "知识同步"]);
   assert.deepEqual(children.projects, []);
-  assert.deepEqual(children.team, ["角色与能力", "能力建设", "治理"]);
+  assert.deepEqual(children.team, ["角色与能力"]);
   assert.deepEqual(children.work, ["看板", "依赖图"]);
   assert.deepEqual(children.automation, ["中控", "消息", "执行", "定时"]);
   // The modules whose waiting items and unseen changes show beside their entry.
@@ -101,7 +101,7 @@ test("active domain, current leaf and component follow the new surfaces", () => 
   assert.deepEqual(activeNavigationPath(automation, "automation.running").map((node) => node.id), ["automation-running"]);
   assert.deepEqual(activeNavigationPath(automation, "automation.router").map((node) => node.id), ["automation-router"]);
   assert.equal(componentForSurface("projects.content"), "projects");
-  assert.equal(componentForSurface("team.governance"), "expert_teams");
+  assert.equal(componentForSurface("team.object"), "expert_teams");
   assert.equal(componentForSurface("system.architecture"), "projects");
   assert.equal(componentForSurface("system.files"), "core");
 });

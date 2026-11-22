@@ -1,6 +1,6 @@
 """Team business module; Contexture declarations remain in capabilities/team."""
 
-from .api import TeamAPI, TeamOpsAPI
-from .application import TeamApplication, TeamOpsApplication
+from .api import TeamAPI
+from .application import TeamApplication
 
-__all__ = ["TeamAPI", "TeamApplication", "TeamOpsAPI", "TeamOpsApplication"]
+__all__ = ["TeamAPI", "TeamApplication"]

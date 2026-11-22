@@ -14,7 +14,8 @@ import "./files-surface.css";
 import { Dialog } from "@/ui/primitives";
 import { FileDropReview } from "@/ui/patterns/FileDropReview";
 
-const TEAM_GOVERNANCE_HREF = "/cockpit?v=team&team_area=governance";
+// Team versions have no page of their own since 治理 was removed (2026-11); link to the Team.
+const TEAM_HREF = "/cockpit?v=team";
 const MAX_IMPORT_BYTES = 64 * 1024 * 1024;
 
 export function filesHref(path = ""): string {
@@ -177,7 +178,7 @@ function HistoryPanel({ path, isFile, current, onNavigate, onRestored }: {
           title: entry.path || "空间",
           meta: `${instantLabel(entry.at)} · ${entry.actor}${entry.size != null ? ` · ${sizeLabel(entry.size)}` : ""}`,
           actions: entry.source === "team"
-            ? <a href={TEAM_GOVERNANCE_HREF} onClick={(event) => { event.preventDefault(); onNavigate(TEAM_GOVERNANCE_HREF); }}>在团队治理中查看版本 →</a>
+            ? <a href={TEAM_HREF} onClick={(event) => { event.preventDefault(); onNavigate(TEAM_HREF); }}>打开团队 →</a>
             : <>
               {viewable ? <button type="button" aria-expanded={open?.id === entry.id && open.mode === "view"} onClick={() => toggle(entry.id, "view")}>查看此版本</button> : null}
               {viewable && sameFile ? <button type="button" aria-expanded={open?.id === entry.id && open.mode === "diff"} onClick={() => toggle(entry.id, "diff")}>与当前比较</button> : null}

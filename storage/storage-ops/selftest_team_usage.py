@@ -13,8 +13,7 @@ from unittest.mock import patch
 from oc_app.bootstrap import owner_import as imp
 from oc_app.bootstrap.storage import storage_runtime, registered_schemas, configure_storage
 from oc_app.modules.team.adapters.sql_state import (
-    KINDS, RECORD_KINDS, SqlDraftRepository, SqlAcquisitionRepository, SqlSuggestions,
-    TeamSession)
+    KINDS, RECORD_KINDS, SqlDraftRepository, SqlSuggestions, TeamSession)
 from oc_app.modules.team.adapters.sql_usage import UsageStore
 from oc_app.modules.team.adapters import gateway_usage, otel_usage
 from oc_app.modules.team.application import TeamApplication, TeamActor
@@ -36,13 +35,6 @@ def competing(path, operation, barrier, output):
             observed = store.cursor('gateway:fixture')
             barrier.wait(30)
             store.counters(source='gateway:fixture', observed=observed, current={'server':7},kind='mcp',hand='*')
-        elif operation == 'acquisition':
-            repo = SqlAcquisitionRepository(factory=factory)
-            barrier.wait(30)
-            with repo.edit('ta_'+'a'*24) as row:
-                if row['revision'] != 1:
-                    raise ValueError('CAS')
-                row['revision'] += 1
         output.put('ok')
     except ValueError:
         output.put('conflict')
@@ -285,14 +277,12 @@ class Tests(unittest.TestCase):
         self.assertIn('push lost',str(log.output));self.assertNotIn('secret sentinel',str(log.output))
         self.assertEqual(store.usage_counts(),{'x':2})
 
-    def test_multiprocess_draft_acquisition_cursor_cas(self):
+    def test_multiprocess_draft_cursor_cas(self):
         self.activate()
         drafts=SqlDraftRepository(factory=self.factory);rows=drafts.rows()
         rows.append({'draft_id':'d','status':'pending'});drafts.save(rows)
-        SqlAcquisitionRepository(factory=self.factory).create_idempotent(
-            {'task_id':'ta_'+'a'*24,'revision':1,'updated_at':'now'})
         ctx=multiprocessing.get_context('spawn')
-        for operation in ('draft','acquisition','cursor'):
+        for operation in ('draft','cursor'):
             barrier=ctx.Barrier(3);output=ctx.Queue()
             processes=[ctx.Process(target=competing,args=(str(self.factory.path),operation,barrier,output)) for _ in range(3)]
             for process in processes:process.start()
@@ -308,26 +298,21 @@ class Tests(unittest.TestCase):
                     process.join()
                 output.close();output.join_thread()
 
-    def test_real_team_session_draft_and_acquisition_rollback(self):
+    def test_real_team_session_draft_rollback(self):
         self.activate()
         session=TeamSession(self.factory)
-        acquisition=SqlAcquisitionRepository(factory=self.factory,session=session)
         drafts=SqlDraftRepository(factory=self.factory,session=session)
-        identity='ta_'+'a'*24
-        acquisition.create_idempotent({'task_id':identity,'revision':1,'updated_at':'now'})
         team=TeamApplication(None,drafts,actor=lambda:TeamActor('test',permissions=frozenset({'team.optimize'})),clock=lambda:'now')
         def submit():
             return team.submit_draft(kind='skill',title='x',reason='test',name='x',target_scope='resource',
-                                     body='name: x',source='team-construction:'+identity,idempotency_key='first')
+                                     body='name: x',source='reconciliation:run',idempotency_key='first')
         with self.assertRaises(OSError):
-            with acquisition.edit(identity) as row:
-                result=submit();row['draft_id']=result['draft']['draft_id']
+            with session.transaction():
+                submit()
                 self.assertEqual(len(drafts.rows()),1)
                 raise OSError('after draft')
         self.assertEqual(drafts.rows(),[])
-        self.assertNotIn('draft_id',acquisition.get(identity))
-        with acquisition.edit(identity) as row:
-            row['draft_id']=submit()['draft']['draft_id']
+        submit()
         self.assertEqual(len(drafts.rows()),1)
 
     def test_suggestions(self):
@@ -404,9 +389,9 @@ class Tests(unittest.TestCase):
         sources['acquisition:'+acquisition_id]=self.source('acquisition.json',
             {'task_id':acquisition_id,'schema_version':3,'revision':7,'updated_at':'now',
              'draft_ids':['trd_1'],'request_key':'request','status':'paused'})
+        # Retired acquisition sources are accepted and not imported.
         plan=self.lifecycle('team',sources)
-        self.assertEqual(SqlAcquisitionRepository(factory=self.factory).get(acquisition_id)['revision'],7)
-        self.assertEqual(sum(plan.counts.values()),2)
+        self.assertEqual(sum(plan.counts.values()),1)
         Path(sources['drafts']).write_text(json.dumps(json.loads(Path(sources['drafts']).read_text())*2))
         with self.assertRaises(ValueError):imp.plan(dataset='team',sources=sources,factory=self.factory)
 

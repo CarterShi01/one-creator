@@ -37,9 +37,11 @@ Team 的 Profile 是可分配的能力声明；[Hand](../glossary.md#hand) 是�
 规划先读取 Profile description，再检查候选结构，最后将 0/1/N Profile 分配写入 Task。
 Profile ref、责任和版本由 Work 保存为分配证据；机器与会话不写进能力定义。
 
-Team 的草稿流程提供创建、审阅、决策、Graph review/dispatch/status；
-能力建设公开面提供 acquisition、导入、暂存、检查、目标验证、提交和提升。
-批准草稿授予后续 PR/apply 流程的权限，不等于浏览器直接完成应用。
+Team 的草稿流程提供创建、列表、读取、Graph review、决策和 dispatch/status；批准必须先有 Graph review，
+批准后在同一请求内提交到托管运行图并请求发布。托管图的版本历史、差异与回滚接口（`/v1/graph/history`、
+`/v1/graph/diff`、`/v1/graph/revert`）保留，目前没有页面使用，以后接到成员对象的「历史版本」。
+能力建设（外部来源搜索、固定、检查、目标验证与送审）与团队「能力建设」「治理」页（含结构体检）已于 2026-11 删除；
+草稿只经 MCP（`team/capture`、`team/ops/govern`）和知识同步产生。桌面端目前没有审阅 Draft 的页面。
 能力优化（SkillOpt 评测任务集、Skill 演化运行与每日例行任务）已于 2026-11 删除，
 OC 不再安装、运行或回读任何 Team 定时任务。**以前用「例行任务」创建过的主机定时条目不会被自动移除**：
 SkillOpt 把它们写进了主机的 crontab（Windows 上是计划任务），每条运行 `python -m skillopt_sleep`；
@@ -65,6 +67,5 @@ Audit 的公开面接纳一般收据和 owner-bound 收据，并提供业务及�
 - `oc_app/modules/account/api/facade.py:1`：身份、凭据和 Session 合同。
 - `oc_app/modules/authorization/api/facade.py:1`：授权公开面。
 - `oc_app/modules/team/api/facade.py:1`：Profile 和草稿合同。
-- `oc_app/modules/team/api/ops.py:1`：能力建设合同。
 - `oc_app/capabilities/agent/actions/inventory.md:1`：实际盘点边界。
 - `oc_app/modules/audit/api/facade.py:1`：收据公开面。

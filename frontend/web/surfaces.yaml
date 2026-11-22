@@ -78,39 +78,13 @@ surfaces:
   - id: team.roles
     title: 团队 / 角色与能力
     canonical_route: "/?v=team"
-    legacy_match: "v=map&kind=team&lens absent|panorama|run|capability-optimization|v=team&team_area=learning"
+    legacy_match: "v=map&kind=team&lens absent|panorama|run|build|review|governance|drafts|health|capability-optimization|v=team&team_area=learning|build|governance"
     route_params: [v, q, team_node, team_view, team_item]
     platforms: [desktop, web]
     floorplan: F4-hierarchy-browser
     reads: [space, system.role-map]
     actions: [ui.select-object]
     priority: 30
-    migration: migrate
-    status: complete
-
-  - id: team.build
-    title: 团队 / 能力建设
-    canonical_route: "/?v=team&team_area=build"
-    legacy_match: "v=map&kind=team&team_area=build|lens=build"
-    route_params: [v, team_area, team_task]
-    platforms: [desktop, web]
-    floorplan: F5-dense-operations
-    reads: [space]
-    actions: []
-    priority: 31
-    migration: migrate
-    status: complete
-
-  - id: team.governance
-    title: 团队 / 治理
-    canonical_route: "/?v=team&team_area=governance"
-    legacy_match: "v=map&kind=team&team_area=governance|lens=review|governance|drafts|health"
-    route_params: [v, team_area, obj]
-    platforms: [desktop, web]
-    floorplan: F5-dense-operations
-    reads: [space]
-    actions: [team.draft-decision]
-    priority: 32
     migration: migrate
     status: complete
 

@@ -262,19 +262,6 @@ class TeamApplication:
         return ({"ok": True, "draft": self._public_draft(row, detail=True)} if row
                 else {"ok": False, "error": "not_found"})
 
-    def construction_drafts(self, task_id: str) -> list[dict]:
-        """Project Draft state back to the construction that submitted it.
-
-        Builders need to know whether their own proposal is pending, returned,
-        or approved so they can continue the same record.  This deliberately
-        exposes no other Draft and does not grant decision authority.
-        """
-        require_permission(self.actor().permissions, "team.optimize")
-        self.require_tenant("read")
-        source = "team-construction:" + str(task_id)
-        return [self._public_draft(row) for row in self.drafts.rows()
-                if row.get("source") == source]
-
     def decide_draft(self, *, draft_id: str, decision: str,
                      note: str | None = None, reviewed_digest: str = "",
                      approval_ref: str = "", release_approval_ref: str = "") -> dict:

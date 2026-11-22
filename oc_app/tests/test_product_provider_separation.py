@@ -17,7 +17,6 @@ from oc_app.bootstrap.services import ApplicationServices
 from oc_app.bootstrap.operations import build_team_operations
 from oc_app.bootstrap.storage import configure_storage
 from oc_app.modules.resident.domain import automation_ref, connection_ref, run_ref
-from oc_app.modules.team.providers.discovery import DiscoverySources
 from oc_app.bootstrap.optional_providers import OptionalProviderUnavailable
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -49,13 +48,6 @@ class ProductCompositionTests(unittest.TestCase):
                 self.assertEqual(asyncio.run(app.resident_api.list_providers())["providers"], [])
                 self.assertFalse(app.relational.path.exists())
         self.assertFalse(any(n == "hermes" or n.startswith("hermes.") for n in sys.modules))
-
-    def test_discovery_has_only_generic_public_defaults(self):
-        sources = DiscoverySources()
-        names = {row["id"] for row in sources.descriptors()}
-        self.assertEqual(names, {"team-curated", "mcp-registry", "github", "npm-registry", "url"})
-        with self.assertRaises(RuntimeError):
-            asyncio.run(sources._hub({"operation": "search"}))
 
     def test_no_schedule_service_exists(self):
         app = self.app(principal="ordinary")

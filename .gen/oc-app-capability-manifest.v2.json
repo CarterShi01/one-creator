@@ -648,7 +648,7 @@
       "server": "mcp-server://oc-app"
     }
   ],
-  "content_digest": "sha256:38f430082597b53ada580b8b8ded6e9f1bfd98959a2e20137afc2ce86322bcc6",
+  "content_digest": "sha256:f50dd1120674daa04b82120a0421a18ff1848cd155c685da3fcbff827e5e1ea5",
   "operations": [
     {
       "contexture_ref": "account/account-session-epoch",
@@ -1635,118 +1635,6 @@
       "wire_name": "contexture_invoke"
     },
     {
-      "contexture_ref": "team/ops/develop/check-capability",
-      "primitive": "tool",
-      "read_only": false,
-      "ref": "oc-app://tool/team/ops/develop/check-capability",
-      "server": "mcp-server://oc-app",
-      "wire_name": "contexture_invoke"
-    },
-    {
-      "contexture_ref": "team/ops/develop/close-capability-construction",
-      "primitive": "tool",
-      "read_only": false,
-      "ref": "oc-app://tool/team/ops/develop/close-capability-construction",
-      "server": "mcp-server://oc-app",
-      "wire_name": "contexture_invoke"
-    },
-    {
-      "contexture_ref": "team/ops/develop/prepare-capability-change",
-      "primitive": "tool",
-      "read_only": false,
-      "ref": "oc-app://tool/team/ops/develop/prepare-capability-change",
-      "server": "mcp-server://oc-app",
-      "wire_name": "contexture_invoke"
-    },
-    {
-      "contexture_ref": "team/ops/develop/record-target-validation",
-      "primitive": "tool",
-      "read_only": false,
-      "ref": "oc-app://tool/team/ops/develop/record-target-validation",
-      "server": "mcp-server://oc-app",
-      "wire_name": "contexture_invoke"
-    },
-    {
-      "contexture_ref": "team/ops/develop/stage-capability",
-      "primitive": "tool",
-      "read_only": false,
-      "ref": "oc-app://tool/team/ops/develop/stage-capability",
-      "server": "mcp-server://oc-app",
-      "wire_name": "contexture_invoke"
-    },
-    {
-      "contexture_ref": "team/ops/develop/submit-capability-change",
-      "primitive": "tool",
-      "read_only": false,
-      "ref": "oc-app://tool/team/ops/develop/submit-capability-change",
-      "server": "mcp-server://oc-app",
-      "wire_name": "contexture_invoke"
-    },
-    {
-      "contexture_ref": "team/ops/discover/acquisition-sources",
-      "primitive": "tool",
-      "read_only": true,
-      "ref": "oc-app://tool/team/ops/discover/acquisition-sources",
-      "server": "mcp-server://oc-app",
-      "wire_name": "contexture_invoke_read_only"
-    },
-    {
-      "contexture_ref": "team/ops/discover/control-capability-construction",
-      "primitive": "tool",
-      "read_only": false,
-      "ref": "oc-app://tool/team/ops/discover/control-capability-construction",
-      "server": "mcp-server://oc-app",
-      "wire_name": "contexture_invoke"
-    },
-    {
-      "contexture_ref": "team/ops/discover/create-acquisition",
-      "primitive": "tool",
-      "read_only": false,
-      "ref": "oc-app://tool/team/ops/discover/create-acquisition",
-      "server": "mcp-server://oc-app",
-      "wire_name": "contexture_invoke"
-    },
-    {
-      "contexture_ref": "team/ops/discover/get-acquisition",
-      "primitive": "tool",
-      "read_only": true,
-      "ref": "oc-app://tool/team/ops/discover/get-acquisition",
-      "server": "mcp-server://oc-app",
-      "wire_name": "contexture_invoke_read_only"
-    },
-    {
-      "contexture_ref": "team/ops/discover/import-capability",
-      "primitive": "tool",
-      "read_only": false,
-      "ref": "oc-app://tool/team/ops/discover/import-capability",
-      "server": "mcp-server://oc-app",
-      "wire_name": "contexture_invoke"
-    },
-    {
-      "contexture_ref": "team/ops/discover/list-acquisitions",
-      "primitive": "tool",
-      "read_only": true,
-      "ref": "oc-app://tool/team/ops/discover/list-acquisitions",
-      "server": "mcp-server://oc-app",
-      "wire_name": "contexture_invoke_read_only"
-    },
-    {
-      "contexture_ref": "team/ops/discover/refine-capability-construction",
-      "primitive": "tool",
-      "read_only": false,
-      "ref": "oc-app://tool/team/ops/discover/refine-capability-construction",
-      "server": "mcp-server://oc-app",
-      "wire_name": "contexture_invoke"
-    },
-    {
-      "contexture_ref": "team/ops/discover/search-capabilities",
-      "primitive": "tool",
-      "read_only": false,
-      "ref": "oc-app://tool/team/ops/discover/search-capabilities",
-      "server": "mcp-server://oc-app",
-      "wire_name": "contexture_invoke"
-    },
-    {
       "contexture_ref": "team/ops/govern/create-draft",
       "primitive": "tool",
       "read_only": false,
@@ -1793,14 +1681,6 @@
       "ref": "oc-app://tool/team/ops/govern/list-drafts",
       "server": "mcp-server://oc-app",
       "wire_name": "contexture_invoke_read_only"
-    },
-    {
-      "contexture_ref": "team/ops/govern/promote-capability",
-      "primitive": "tool",
-      "read_only": false,
-      "ref": "oc-app://tool/team/ops/govern/promote-capability",
-      "server": "mcp-server://oc-app",
-      "wire_name": "contexture_invoke"
     },
     {
       "contexture_ref": "team/ops/govern/review-draft-graph",
@@ -2752,5 +2632,5 @@
       ]
     }
   ],
-  "source_revision": "sha256:76da6dd80b6f526d871fbec8d48c44c10a08217c5379fe4667108658ce205d0a"
+  "source_revision": "sha256:ae55f5fb9b5e9dfc687cde7718764469cb46ca06644cd9ebd7d3c2c8738438ab"
 }

@@ -36,8 +36,6 @@ for (const viewport of [
     { name: "Automation schedules", path: "/cockpit?v=automation&automation_view=schedules", readyText: "每日复盘" },
     { name: "M6 Information integrations", path: "/cockpit?v=onboarding&system=integrations", readyText: "这里展示常驻 Agent 能提供的系统能力和外部连接；业务信息仍由 Information 管理。" },
     { name: "M8 Team directory", path: "/cockpit?v=team", readyText: "2 / 2 Roles" },
-    { name: "M8 Team Build", path: "/cockpit?v=team&lens=build", readyText: "告诉团队，你希望它接下来会什么" },
-    { name: "M8 Team Review", path: "/cockpit?v=team&lens=review", readyText: "从候选判断到声明治理" },
     { name: "M8 Team Object", path: "/cockpit?v=team&obj=role%3Aarchitect", readyText: "约束系统边界并审阅演进证据。" },
     { name: "M8 Infra", path: "/cockpit?v=onboarding&system=infra", readyText: "基础设施承重图" },
     { name: "M8 Architecture", path: "/cockpit?v=onboarding&system=architecture", readyText: "Role 架构与运行边界" },

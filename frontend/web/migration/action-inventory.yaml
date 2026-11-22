@@ -61,7 +61,6 @@ actions:
 
   - { id: record.retry, surface: shared.audit-receipt, kind: write, method: POST, endpoint: "/v1/receipts", authority: records-owner, risk: high, migration: migrate }
 
-  - { id: team.draft-decision, surface: team.governance, kind: write, method: POST, endpoint: "/v1/team/draft-decision", authority: team-module, risk: high, migration: migrate }
 
   - { id: ui.navigate, surface: shared.navigation, kind: client, method: HISTORY, endpoint: URL, authority: route-codec, risk: low, migration: migrate }
   - { id: ui.select-object, surface: shared.navigation, kind: client, method: HISTORY, endpoint: URL, authority: route-codec, risk: low, migration: migrate }

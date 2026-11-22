@@ -115,7 +115,8 @@ class WorkFirstClassMigrationTest(unittest.TestCase):
         self.assertEqual([migration.migration_id for migration in migrations[boundary:]],
                          ["work.planning.v2", "work.tasks.v2", "automation.v1",
                           "retired.drop.v1", "retired.drop.v2", "retired.drop.v3",
-                          "retired.drop.v4", "retired.drop.v5", "retired.drop.v6"])
+                          "retired.drop.v4", "retired.drop.v5", "retired.drop.v6",
+                          "retired.drop.v7"])
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "oc.db"
             old = StorageRuntime(path=path, migrations=migrations[:boundary])
@@ -150,7 +151,7 @@ class WorkFirstClassMigrationTest(unittest.TestCase):
                         "INSERT INTO work_plan_change_evidence(event_id, project, task_id, kind, "
                         "occurred_at, doc) VALUES('e1', 'demo', '1', 'task_archived', 't', '{}')")
             new = StorageRuntime(path=path, migrations=migrations)
-            self.assertEqual(new.upgrade()["registered"], 9)
+            self.assertEqual(new.upgrade()["registered"], 10)
             self.assertEqual(new.check()["status"], "ready")
             with new.relational.connect() as connection:
                 def rows(sql):

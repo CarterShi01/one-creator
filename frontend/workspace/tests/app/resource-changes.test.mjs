@@ -95,7 +95,7 @@ test("restored but unverified cache never opens a page stream", () => {
   f.close();
 });
 
-test("closed event contract and dependent acquisitions, files, mobile reads", () => {
+test("closed event contract and dependent team, files, mobile reads", () => {
   assert.equal(isResourceChange({ resource: "message", id: "msg_1", sequence: 1 }), true);
   for (const invalid of [
     { resource: "unknown", id: "x", sequence: 1 },
@@ -103,7 +103,7 @@ test("closed event contract and dependent acquisitions, files, mobile reads", ()
     { resource: "message", id: "x", sequence: 1, body: "private" },
     { resource: "message", id: "\ud800", sequence: 1 },
   ]) assert.equal(isResourceChange(invalid), false);
-  assert.equal(resourceAffectsQuery("team", ["team-acquisitions", "task", "1"]), true);
+  assert.equal(resourceAffectsQuery("team", ["space", "page"]), true);
   assert.equal(resourceAffectsQuery("space", ["space-files", "tree"]), true);
   assert.equal(resourceAffectsQuery("work", ["mobile-next", "work"]), true);
   assert.equal(resourceAffectsQuery("message", ["work", "board"]), false);

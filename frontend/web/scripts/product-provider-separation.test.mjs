@@ -6,11 +6,12 @@ const sourceUrl = (path) => new URL(path.replace(/^\.\.\/src\/(?:surfaces|query)
 const read = (path) => readFileSync(sourceUrl(path), "utf8");
 test("product entrypoints do not import native conversations", () => {
   for (const path of ["../src/surfaces/agent/agent-surface.tsx",
-    "../src/mobile-next/MobileNextApplication.tsx",
-    "../src/surfaces/operations/team-acquisition.tsx"]) {
+    "../src/mobile-next/MobileNextApplication.tsx"]) {
     const source = read(path);
-    assert.doesNotMatch(source, /ChatSurface|MobileResidentChatSurface|acquisitionApi\.assistant/);
+    assert.doesNotMatch(source, /ChatSurface|MobileResidentChatSurface/);
   }
+  // Team capability construction (能力建设) was removed with its page.
+  assert.equal(existsSync(sourceUrl("../src/surfaces/operations/team-acquisition.tsx")), false);
   // The 外部 Agent page was removed; Provider reports stay readable on 系统 › 信息集成 and the phone.
   assert.equal(existsSync(sourceUrl("../src/surfaces/agent/provider-surface.tsx")), false);
   assert.equal(existsSync(sourceUrl("../src/surfaces/agent/provider-observation-surface.tsx")), false);

@@ -1,12 +1,12 @@
 """Strict offline Team conversion. Explicit files only; never scan a live root.
 
-Required source name: drafts; optional acquisition:<id>, suggestions:team,
+Required source name: drafts; optional suggestions:team,
 suggestions:project:<slug>. Empty categories must still be supplied as valid
 empty documents (or explicit empty deployment). The retired sources ops,
-learning and taskset:<id> (SkillOpt runs, routines, tasksets and the old
-learning records, removed in 2026-11) are accepted and not imported.
+learning, taskset:<id> and acquisition:<id> (SkillOpt runs, routines, tasksets,
+the old learning records and capability-construction records, removed in
+2026-11) are accepted and not imported.
 """
-import re
 from .sql_state import TABLES, canonical
 
 
@@ -43,17 +43,9 @@ def convert(documents):
             raise ValueError('invalid draft state')
     add('draft', drafts, 'draft_id')
     for name, document in sorted(documents.items()):
-        if name in {'drafts','ops','learning'} or name.startswith('taskset:'):
+        if name in {'drafts','ops','learning'} or name.startswith(('taskset:', 'acquisition:')):
             continue
-        if name.startswith('acquisition:'):
-            identity = name.removeprefix('acquisition:')
-            if (not re.fullmatch(r'ta_[a-f0-9]{24}', identity) or not isinstance(document, dict)
-                    or document.get('task_id') != identity or document.get('schema_version') not in {1,2,3}
-                    or type(document.get('revision',1)) is not int or document.get('revision',1) < 1
-                    or not isinstance(document.get('updated_at'), str)):
-                raise ValueError('invalid acquisition')
-            add('acquisition', [document], 'task_id')
-        elif name.startswith('suggestions:'):
+        if name.startswith('suggestions:'):
             scope = name.removeprefix('suggestions:')
             if scope == 'team':
                 from .suggestion_projection import validate
@@ -66,16 +58,4 @@ def convert(documents):
             add('suggestion', [{'scope':scope, 'document':validate(document)}], 'scope')
         else:
             raise ValueError('unknown Team source')
-    draft_ids = {r['draft_id'] for r in drafts}
-    request_keys = set()
-    for row in (r for r in result['oc_team_record'] if r['kind'] == 'acquisition'):
-        import json
-        value = json.loads(row['payload'])
-        key = value.get('request_key')
-        if key and key in request_keys:
-            raise ValueError('duplicate acquisition request key')
-        if key:
-            request_keys.add(key)
-        if any(identity not in draft_ids for identity in value.get('draft_ids', [])):
-            raise ValueError('missing acquisition draft reference')
     return result

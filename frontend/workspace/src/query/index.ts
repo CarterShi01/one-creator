@@ -31,7 +31,6 @@ export { agentKnowledgeQueries } from "./agent-knowledge.queries";
 export { notificationsApi } from "./notifications.api";
 export type { NotificationCapabilities, NotificationSubscriptionSummary } from "./notifications.api";
 export { operationsApi } from "./operations.api";
-export { acquisitionApi, acquisitionKeys } from "./acquisition.api";
 export { operationsQueries } from "./operations.queries";
 export type { GraphDiff, GraphHistory, GraphRevision, GraphStatus, TeamGraphReview, TeamGraphReviewResult } from "./operations.api";
 export { agentConnectCommands, agentConnectSentence, autopilotInstallCommand, durationLabel, instantLabel, leaseStateLabel, machineLoadLabel, reachabilityLabel, taskDetailHref, taskFromRef, taskProjectLabel, unattendedMachines, type AgentConnectCommand } from "./views/dispatch";

@@ -246,7 +246,6 @@ async def check() -> None:
     reconciliation = ReconciliationHTTPAPI()
     channels = SimpleNamespace(
         work_api=api, storage_health_api=api, audit_api=api,
-        team_ops_api=api,
         infrastructure_api=api, operations_api=api,
         work_lease_api=api,
         project_api=api,

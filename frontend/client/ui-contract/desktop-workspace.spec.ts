@@ -29,7 +29,7 @@ test("one desktop sidebar contains all registered primary and nested product des
   await expect(page.locator(".oc-system-top-bar, .oc-next-mobile-nav")).toHaveCount(0);
   const navigation = page.getByRole("navigation", { name: "业务导航", exact: true });
   await expect(navigation).toHaveCount(1);
-  const ids = ["agent", "projects", "team", "work", "automation", "system", "agent-connections", "agent-knowledge", "team-roles", "team-build", "team-governance", "work-board", "work-dag", "automation-router", "automation-messages", "automation-running", "automation-schedules", "connections", "integrations", "health", "infrastructure", "files", "architecture"];
+  const ids = ["agent", "projects", "team", "work", "automation", "system", "agent-connections", "agent-knowledge", "team-roles", "work-board", "work-dag", "automation-router", "automation-messages", "automation-running", "automation-schedules", "connections", "integrations", "health", "infrastructure", "files", "architecture"];
   const found = new Set<string>();
   const collect = async () => {
     for (const destination of await navigation.locator("[data-navigation-id]:visible").all()) {
@@ -167,8 +167,6 @@ const scenarios = [
   { name: "project-content", path: "/cockpit?v=projects&obj=project%3Aalgorithm_practice&ptab=content", surface: "projects.content", text: "项目资料" },
   { name: "project-work", path: "/cockpit?v=work&project=algorithm_practice", surface: "work.board", text: "DP 状态定义复盘" },
   { name: "team-roles", path: "/cockpit?v=team", surface: "team.roles", text: "2 / 2 Roles" },
-  { name: "team-build", path: "/cockpit?v=team&team_area=build", surface: "team.build", text: "告诉团队，你希望它接下来会什么" },
-  { name: "team-governance", path: "/cockpit?v=team&team_area=governance", surface: "team.governance", text: "从候选判断到声明治理" },
   { name: "team-object", path: "/cockpit?v=team&obj=role%3Aarchitect", surface: "team.object", text: "约束系统边界并审阅演进证据。" },
   { name: "architecture", path: "/cockpit?v=onboarding&system=architecture", surface: "system.architecture", text: "Role 架构与运行边界" },
   { name: "system-access", path: "/cockpit?v=onboarding&connection_view=programs", surface: "system.connections", text: "外部程序凭据" },
@@ -272,22 +270,6 @@ test("Agent exact-plan knowledge mutation uses the existing shared authority and
   await screenshot(page, "1440-agent-knowledge-receipt");
 });
 
-test("Team governance confirms one existing authority write without presentation-owned mutation state", async ({ page }) => {
-  let writes = 0;
-  await page.route("**/v1/team/draft-decision", async (route) => {
-    expect(route.request().method()).toBe("POST");
-    writes += 1;
-    await route.fulfill({ json: { ok: true, decision: "approved", audit: { receipt_id: "desktop-governance-once" } } });
-  });
-  await page.goto(desktop("/cockpit?v=team&team_area=governance"));
-  await page.getByRole("button", { name: "批准晋级" }).click();
-  await expect(page.getByRole("alertdialog", { name: "确认团队治理动作" })).toBeVisible();
-  await page.getByRole("button", { name: "确认写入" }).click();
-  await expect(page.getByText(/desktop-governance-once/)).toBeVisible();
-  expect(writes).toBe(1);
-  await expect(page).toHaveURL(/\/cockpit/);
-});
-
 test("System program admission uses the existing one-time credential flow", async ({ page }) => {
   await page.goto(desktop("/cockpit?v=onboarding&connection_view=programs"));
   await expect(page.getByRole("table", { name: "程序访问凭据" }).getByText("Codex", { exact: true })).toBeVisible();
@@ -307,7 +289,7 @@ test("palette keyboard, focus containment and persisted collapse do not change b
   const palette = page.getByRole("dialog", { name: "前往工作面" });
   const search = palette.getByRole("combobox");
   await expect(search).toBeFocused();
-  await search.fill("治理");
+  await search.fill("依赖图");
   await expect(palette.getByRole("option")).toHaveCount(1);
   await screenshot(page, "palette");
   await page.keyboard.press("Escape");
@@ -321,10 +303,9 @@ test("palette keyboard, focus containment and persisted collapse do not change b
   await page.keyboard.press("Tab");
   await expect(palette.locator(":focus")).toHaveCount(1);
   await search.focus();
-  await search.fill("治理");
+  await search.fill("依赖图");
   await page.keyboard.press("Enter");
-  await expect(page).toHaveURL(/team_area=governance/);
-  await expect(page.getByRole("heading", { name: "从候选判断到声明治理" })).toBeVisible();
+  await expect(page).toHaveURL(/work_view=dag/);
   await page.locator("[data-desktop-collapse]").click();
   await expect(page.locator(shell)).toHaveAttribute("data-sidebar-collapsed", "true");
   await expect.poll(async () => (await page.locator("[data-desktop-sidebar]").boundingBox())?.width).toBe(56);

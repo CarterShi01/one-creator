@@ -49,15 +49,8 @@ from ..modules.team.adapters import (
     ContextureProfileCatalog, ExpertComposeTeamWriter, ExpertNetProfileCatalog,
     JsonDraftRepository, expertcompose_catalog_loader, published_blueprint_loader,
 )
-from ..modules.team.application import TeamActor, TeamApplication, TeamOpsApplication
+from ..modules.team.application import TeamActor, TeamApplication
 from ..modules.team.application.ports import ProfileCatalog
-from ..modules.team.providers.discovery import DiscoverySources
-from ..modules.team.application.acquisition import TeamAcquisition
-from ..modules.team.adapters.acquisition_filesystem import AcquisitionRepository
-from ..modules.team.providers.capability_checks import CapabilityCheckers
-from ..modules.team.providers.capability_registry import (
-    CapabilityExecutionAdapter, CapabilityExecutionRegistry,
-)
 from ..modules.plan import PlanAccess
 from ..modules.space.adapters import ContentSpaceFolder
 from ..modules.space.application import SpaceApplication
@@ -291,21 +284,6 @@ class ApplicationServices:
         # Project Types are mandatory Team Role contracts. The selected local
         # or ExpertCompose-backed catalog is the only resolver authority.
         self.project_api.type_role_resolver = self.team_api.resolve_project_types
-        team_executions = CapabilityExecutionRegistry()
-        self.team_ops_api = TeamOpsApplication(executions=team_executions)
-        self.team_ops_api.acquisition = TeamAcquisition(
-            changes=self.resource_changes,
-            repository=AcquisitionRepository(factory=self.relational, session=team_session),
-            sources=DiscoverySources(),
-            checkers=CapabilityCheckers(), team=self.team_api,
-            actor=lambda: TeamActor(
-                principal_id=self.caller().principal_id,
-                founder=self.caller().founder,
-                allowed_projects=self.caller().allowed_projects,
-                permissions=self.caller().permissions,
-            ),
-            clock=self.clock,
-        )
         project_declarations.configure_team_view(self.team_api)
         self.work_api = WorkApplication(
             ObjectDbWorkStore(factory=self.relational),
@@ -454,9 +432,6 @@ class ApplicationServices:
             )),
         )
         self.project_api.knowledge = self.project_knowledge_api
-        self.team_ops_api.acquisition.delivery_receipts = lambda: (
-            self.audit_api.list_receipts(500)["records"]
-        )
         if personal:
             personal_declarations = (
                 Path(__file__).resolve().parents[1]
@@ -480,7 +455,6 @@ class ApplicationServices:
                 action, "operations.deployed-unit-health",
             ),
         )
-        self.team_ops_api.acquisition.target_receipts = self._team_target_receipt
         self.work_lease_repository = ObjectDbLeaseRepository(factory=self.relational)
         self.work_lease_api = WorkLeaseApplication(
             self.work_api, self.work_lease_repository,
@@ -605,23 +579,6 @@ class ApplicationServices:
 
     def _project_exists(self, slug: str) -> bool:
         return self.project_repository.project(str(slug)) is not None
-
-    def _team_target_receipt(self, run_ref: str) -> dict:
-        """Verify that construction evidence names a Work lease that finished its Task.
-
-        The target Hand proves the change by completing a Task under a lease;
-        ``run_ref`` is that lease as ``task://lease/<id>`` (or the bare id).
-        """
-        lease_id = str(run_ref or "").strip().removeprefix("task://lease/")
-        lease = self.work_lease_repository.get(lease_id) if lease_id.startswith("wl_") else None
-        if lease is None or lease.get("state") != "succeeded":
-            return {}
-        return {
-            "ref": f"task://lease/{lease_id}",
-            "project": lease["project"], "task_id": lease["task_id"],
-            "agent": (lease.get("holder") or {}).get("agent"),
-            "completed_at": (lease.get("close") or {}).get("at"),
-        }
 
     @staticmethod
     def _credential_facts() -> dict:

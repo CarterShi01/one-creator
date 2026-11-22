@@ -26,7 +26,7 @@ acceptance_questions:
 | 项目树、类型、标签、状态、内容政策 | Project | 项目不是机器目录 |
 | 上传来源的审阅计划与应用回执 | Reconciliation | 不建立第二份会话数据库 |
 | Task、依赖、分配、Context、租约与 presence | Work | Task 可以没有 Project |
-| Profile、资源、团队草稿与能力建设 | Team | Profile 不是运行中的 Agent |
+| Profile、资源与团队草稿 | Team | Profile 不是运行中的 Agent |
 | 账号、身份链接、凭据与 Session | Account | 不以账号状态替代资源授权 |
 | Tenant、Membership、Scope、Role、capability | Authorization | 是业务实时授权边界 |
 | 外部事件、处理轨迹、投递意图 | Information | 不等于个人 Inbox |

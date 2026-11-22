@@ -53,8 +53,8 @@ class ResourceStreamTests(unittest.IsolatedAsyncioTestCase):
                 await send_json(send, 200 if allowed else 404, {"body": "never sent"})
             elif path == "/v1/work/task":
                 await send_json(send, 200 if query.get("task_id") == ["1"] else 403, {})
-            elif path == "/v1/team/ops/acquisition":
-                await send_json(send, 200, {"tasks": [{"task_id": "visible"}]})
+            elif path == "/v1/team/drafts":
+                await send_json(send, 200, {"drafts": [{"draft_id": "visible"}]})
             else:
                 await send_json(send, 403, {"error": "forbidden"})
             return True
@@ -104,7 +104,7 @@ class ResourceStreamTests(unittest.IsolatedAsyncioTestCase):
                 self.assertEqual(result, visible)
 
     async def test_collection_read_does_not_authorize_an_absent_private_identifier(self):
-        scope = {"read_path": "/v1/team/ops/acquisition"}
+        scope = {"read_path": "/v1/team/drafts"}
         self.assertFalse(await self.stream._visible(ResourceChange("team", "private", 1, scope),
                                                    "oc1.fixture", "alice"))
         self.assertTrue(await self.stream._visible(ResourceChange("team", "visible", 1, scope),

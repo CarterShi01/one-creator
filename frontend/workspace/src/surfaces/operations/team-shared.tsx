@@ -1,11 +1,6 @@
-import { useState, type ReactNode } from "react";
-import { useQueryClient } from "@tanstack/react-query";
-import { useOperationMutation as useMutation } from "@/query/operation-mutation";
 import { patchRoute, type RoutePatch } from "@frontend/frontend-core";
 import type { SpacePage } from "@oc/contract/experience";
-import { F5DenseOperations } from "@/floorplans";
-import { EvidenceFooter, IdentityBand } from "@/ui";
-import { queryKeys } from "@/query";
+import { IdentityBand } from "@/ui";
 import { ModuleActions } from "../actions";
 
 export function currentPatch(patch: RoutePatch): string { return patchRoute(window.location.href, patch).href; }
@@ -32,48 +27,4 @@ export function TeamIdentity({ page, lens, snapshot }: { readonly page: SpacePag
 
 export function TeamUnavailable({ onRetry }: { readonly onRetry: () => void }) {
   return <section className="oc-m8-state" role="alert"><h1>团队声明没有到达</h1><p>不会用 Role 计数伪造资源门户。</p><button type="button" onClick={onRetry}>重新读取</button></section>;
-}
-
-export function OperationShell({ page, lens, children }: { readonly page: SpacePage; readonly lens: string; readonly children: ReactNode; readonly onNavigate: (href: string) => void }) {
-  const routeArea = lens === "review" ? "governance" : lens;
-  const label = lens === "build" ? "能力建设" : "治理";
-  return <F5DenseOperations label={`团队${label}`} state={sourceState(page)} route={{ canonicalHref: `/cockpit?v=team&team_area=${routeArea}`, restorationKey: `team-${lens}-title` }} identity={<TeamIdentity page={page} lens={label} />} primary={<div className="oc-m8-ops" id={`team-${lens}-title`} tabIndex={-1}>{children}</div>} evidence={<EvidenceFooter observedAt={page.observed_at} items={[{ label: "Authority", value: "Team declarations + operations" }, { label: "Writes", value: "receipt-bound" }]} />} />;
-}
-
-function receiptText(action: string, value: Record<string, unknown>): string {
-  const record = (candidate: unknown) => candidate && typeof candidate === "object" ? candidate as Record<string, unknown> : null;
-  const envelope = record(value.result) ?? value;
-  const audit = record(value.audit) ?? record(envelope.audit);
-  const draft = record(value.draft) ?? record(envelope.draft);
-  const decisionResult = record(envelope.result);
-  const graph = record(envelope.graph);
-  const native = record(graph?.native);
-  const id = String(audit?.receipt_id ?? value.draft_id ?? envelope.draft_id ?? "Authority confirmed");
-  if (draft?.status === "approved") {
-    if (graph?.outbox === "requested") {
-      const serving = native?.desired === true ? "发布已进入 desired" : "发布请求已登记";
-      return `批准已记录 · ${id} · 精确 Graph 已提交；${serving}`;
-    }
-    const digest = typeof decisionResult?.approved_digest === "string" ? ` · ${decisionResult.approved_digest}` : "";
-    return `批准已记录 · ${id} · 精确 Graph 已批准，等待 Authority 发布${digest}`;
-  }
-  if (draft?.status === "dismissed") return `驳回已记录 · ${id} · Team 声明未变更`;
-  if (draft?.status === "revision_requested") return `退回修订 · ${id} · Team 声明未变更`;
-  return `${action} · ${id}`;
-}
-
-export function useTeamAction() {
-  const client = useQueryClient();
-  const [receipt, setReceipt] = useState("");
-  const mutation = useMutation({
-    mutationFn: async (input: { label: string; refresh?: boolean; run: () => Promise<Record<string, unknown>> }) => ({ label: input.label, refresh: input.refresh !== false, value: await input.run() }),
-    onSuccess: ({ label, refresh, value }) => {
-      setReceipt(receiptText(label, value));
-      // The authority write is complete when its receipt arrives. Refresh the
-      // read projection in the background so a slow optional source cannot
-      // keep every subsequent action disabled after a successful mutation.
-      if (refresh) void client.invalidateQueries({ queryKey: queryKeys.space.page() });
-    },
-  });
-  return { mutation, receipt, setReceipt };
 }

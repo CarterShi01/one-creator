@@ -30,8 +30,6 @@ export const navigationBranches: readonly NavigationBranch[] = [
   { id: "projects", label: "项目", href: "/cockpit?v=projects", icon: "projects", component: "projects", attention: "project", children: [] },
   { id: "team", label: "团队", href: "/cockpit?v=team", icon: "team", component: "expert_teams", attention: "team", children: [
     { id: "team-roles", label: "角色与能力", href: "/cockpit?v=team" },
-    { id: "team-build", label: "能力建设", href: "/cockpit?v=team&team_area=build" },
-    { id: "team-governance", label: "治理", href: "/cockpit?v=team&team_area=governance" },
   ] },
   { id: "work", label: "工作", href: "/cockpit?v=work", icon: "work", component: "work", attention: "work", children: [
     { id: "work-board", label: "看板", href: "/cockpit?v=work" },

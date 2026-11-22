@@ -92,7 +92,7 @@ class TrustedHttpContexts:
 # These channels reach Team directly or through Project Type/assignment ports.
 # Public binding receipts remain on their existing bootstrap contract.
 _CATALOG_CHANNELS = frozenset({
-    "team_api", "team_ops_api", "project_api", "work_api", "work_lease_api",
+    "team_api", "project_api", "work_api", "work_lease_api",
     "reconciliation_api",
 })
 _QUERY_PATHS = frozenset({

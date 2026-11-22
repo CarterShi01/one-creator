@@ -379,24 +379,24 @@
       "migration": "replace"
     },
     {
-      "id": "team-build",
+      "id": "retired-team-build",
       "input": "/?v=map&kind=team&lens=build",
-      "canonical": "/?v=team&team_area=build",
-      "surface": "team.build",
+      "canonical": "/?v=team",
+      "surface": "team.roles",
       "migration": "replace"
     },
     {
-      "id": "team-review",
+      "id": "retired-team-review",
       "input": "/?v=map&kind=team&lens=review",
-      "canonical": "/?v=team&team_area=governance",
-      "surface": "team.governance",
+      "canonical": "/?v=team",
+      "surface": "team.roles",
       "migration": "replace"
     },
     {
-      "id": "legacy-team-health",
+      "id": "retired-team-health",
       "input": "/?v=map&kind=team&lens=health",
-      "canonical": "/?v=team&team_area=governance",
-      "surface": "team.governance",
+      "canonical": "/?v=team",
+      "surface": "team.roles",
       "migration": "replace"
     },
     {
@@ -630,16 +630,17 @@
       "surface": "team.roles"
     },
     {
-      "id": "team-governance",
+      "id": "retired-team-governance",
       "input": "/?v=team&team_area=governance",
-      "canonical": "/?v=team&team_area=governance",
-      "surface": "team.governance"
+      "canonical": "/?v=team",
+      "surface": "team.roles",
+      "migration": "replace"
     },
     {
-      "id": "legacy-team-view-lens",
+      "id": "retired-team-view-lens",
       "input": "/?v=team&lens=build",
-      "canonical": "/?v=team&team_area=build",
-      "surface": "team.build",
+      "canonical": "/?v=team",
+      "surface": "team.roles",
       "migration": "replace"
     },
     {

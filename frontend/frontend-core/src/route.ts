@@ -1,6 +1,6 @@
 // Legacy-only parameters (workbench, runtime_view, runtime_resource, automation_view,
-// session, origin, lane, entry, extension, intent, binding, provider_target) stay
-// parseable so that old links can be rewritten.
+// session, origin, lane, entry, extension, intent, binding, provider_target, lens,
+// team_area, team_task) stay parseable so that old links can be rewritten.
 export const ROUTE_PARAM_ORDER = [
   "v", "assistant", "assistant_target", "provider_target", "agent_view", "automation_view", "agent", "run", "binding", "job", "capability", "workbench", "session", "project", "task", "task_project", "task_scope", "origin", "lane", "entry",
   "kind", "tag", "obj", "dim", "group", "q", "ptab", "content_view", "work_view", "extension", "task_view", "intent", "doc", "promotion", "root", "path", "today_view", "act", "f", "mode", "msg",
@@ -64,7 +64,7 @@ function surfaceParamKeys(params: Partial<Record<RouteParam, string>>): readonly
     return ["v", "agent_view", "agent"];
   }
   if (v === "projects") return ["v", "tag", "obj", "dim", "group", "q", "ptab", "content_view", "doc", "promotion", "path"];
-  if (v === "team") return ["v", "team_area", "q", "division", "team_node", "team_view", "team_item", "team_task", "obj"];
+  if (v === "team") return ["v", "q", "division", "team_node", "team_view", "team_item", "obj"];
   if (v === "work") return ["v", "work_view", "project", "q", "task", "sel"];
   if (v === "onboarding") return params.system === "infra"
     ? ["v", "system", "axis", "q", "bucket", "obj"]
@@ -204,12 +204,9 @@ function migrateAliases(params: Partial<Record<RouteParam, string>>): void {
     params.agent_view = "connections";
     delete params.connection_view;
   }
-  if (params.v === "map" && params.kind === "team" && ["health", "governance", "drafts"].includes(params.lens ?? "")) {
-    params.lens = "review";
-  }
   if (params.v === "map" && params.kind === "team") {
-    const legacyArea = { panorama: "roles", build: "build", review: "governance", run: "roles" }[params.lens ?? ""];
-    if (legacyArea) params.team_area = legacyArea;
+    // 能力建设, 治理 and 能力优化 (lens / team_area) were removed in 2026-11; every old
+    // Team area link lands on the roster.
     delete params.lens;
     if (params.obj?.startsWith("skill:") || params.obj?.startsWith("tool:")) {
       params.team_item = params.obj;
@@ -343,20 +340,12 @@ function applyDefaults(params: Partial<Record<RouteParam, string>>): void {
     if ((params.agent_view ?? "connections") === "connections") delete params.agent_view;
   }
   if (params.v === "team") {
-    // 能力优化 (team_area=learning) was removed in 2026-11; old links land on the roster.
-    if (!new Set(["roles", "build", "governance"]).has(params.team_area ?? "roles")) delete params.team_area;
-    if ((params.team_area ?? "roles") === "roles") delete params.team_area;
-    if ((params.team_area ?? "roles") !== "roles") {
-      delete params.team_node;
-      delete params.team_view;
-      delete params.team_item;
-      delete params.q;
-    } else {
-      if (!new Set(["overview", "skills", "mcp", "tools"]).has(params.team_view ?? "overview")) delete params.team_view;
-      if ((params.team_view ?? "overview") === "overview") delete params.team_view;
-      if ((params.team_view ?? "overview") === "overview") delete params.team_item;
-    }
-    if ((params.team_area ?? "roles") !== "build") delete params.team_task;
+    // The Team areas 能力建设, 治理 and 能力优化 were removed in 2026-11.
+    delete params.team_area;
+    delete params.team_task;
+    if (!new Set(["overview", "skills", "mcp", "tools"]).has(params.team_view ?? "overview")) delete params.team_view;
+    if ((params.team_view ?? "overview") === "overview") delete params.team_view;
+    if ((params.team_view ?? "overview") === "overview") delete params.team_item;
     delete params.lens;
   }
   if (params.v === "projects") {
