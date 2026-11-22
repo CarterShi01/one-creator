@@ -5,6 +5,17 @@
 > 之后的第二轮：[第二轮待办](data-action-round2-backlog.md)。
 > 本文中的文件路径来自盘点和对当前代码的查看；动手前每一步仍需对照当时的代码，行号和文件可能已经变化。
 
+## 〇、开始前已确认的事项（2026-11-22）
+
+- 被删功能的现有数据全部按测试数据处理，不保留、不迁移。
+- 内置成员 `team/mcp-canary` 随外部工具转发一起删除（包 D9）。
+- 在独立分支上实施，全部完成并验证后再合入 master；不直接在 master 上做。
+- 建议拆成三个目标依次进行：S0 + S1（基线与删除）；S2 至 S4（动作登记、后端补齐、新动作）；S5 + S6（前端）。
+  第一个目标的前提已齐备。后两个目标开始前还需要：定下会话记录、自述、沉淀目标位置的存放方式；
+  核实 `/v1/workspaces/observe` 的调用方和团队草案通不过批准的原因；15 个新动作的措辞过一遍；重画第 3 版示意图。
+- 尚未答复、按默认处理的一项：工作 › 项目自动化页本轮只删其中「机器上的定时」一块，整页去留留给第二轮。
+- 第一个目标的完成标准：开发机上的检查不比 S0 基线差、生成物已重新生成、交接文档写好；真机验证交给测试机。
+
 ## 一、这一轮做什么，不做什么
 
 **做**：Agent、项目、工作、团队四个资源，按设计稿统一成「数据 + 动作」和一个页面模板；执行设计稿第八节的删除。
@@ -26,8 +37,7 @@
 1. **先删后建。** 先把确定要删的拿掉，再扩展动作登记，最后换页面。删完之后每一步面对的代码都更少。
 2. **每个阶段可以单独合入、单独回退。** 阶段内再按「包」拆成独立提交。
 3. **页面和它的后端一起删。** 不留只有后端没有入口、或只有入口没有后端的半截功能。
-4. **现有数据按测试数据处理。** 此前自动化那一轮的约定是：被删功能的数据不做保留和迁移。本计划沿用；
-   如果现在有需要保留的真实数据，必须在开始前说明，届时相关删除步骤要补迁移。
+4. **现有数据按测试数据处理（已确认）。** 被删功能的数据不做保留和迁移。
 5. **动作登记只做加法。** `GET /v1/actions` 新增字段，不改旧字段的含义，已安装的旧客户端仍能显示原来的按钮。
 6. **不为验证去触发 CI。** 提交带 `[skip ci]`；真实机器上的验证交给测试机，见第九节。
 
@@ -72,7 +82,7 @@ S5 可以和 S3、S4 并行。S6 内四个资源按 项目 → 工作 → Agent 
 | D6 | Agent 能力页 | 只删前端 `surfaces/agent/provider-surface.tsx`、`provider-observation-surface.tsx` 和导航入口 | **常驻上报的后端整体不动**：Provider、定时任务、运行记录是自动化 › 定时页的数据来源；「外部连接」还被系统 › 信息集成和手机端读取。后端的去留放到第二轮 |
 | D7 | 团队：能力优化 | SkillOpt、评测任务集、演化运行、例行任务：`oc_app/modules/team/providers/skillopt_sleep/`、`adapters/learning_filesystem.py`、`team/ops/develop` 与 `team/ops/operate` 里对应的 Tool、路由 `/v1/team/ops/tasksets`、`/runs`、`/run*`、`/routines`、`/routine/*`；前端「能力优化」页和「能力建设」页底部的 SkillOpt 面板；`pyproject.toml` 里的 SkillOpt 依赖 | 例行任务会在主机上装定时条目：删除前说明已有条目需要手工清理 |
 | D8 | 团队：能力建设流水线与治理页 | `application/acquisition.py`、`adapters/acquisition_filesystem.py`、`capabilities/team/acquisition_tools.py`、`providers/discovery/`；路由 `/v1/team/ops/acquisition*`；前端 `team-acquisition.tsx`、治理页（含结构体检）、「能力建设」页 | 草案的创建、列表、审查、决定保留；版本与回滚保留为接口，S6 接到成员对象的「历史版本」 |
-| D9 | 团队：外部工具转发 | `oc_app/capabilities/team/external_mcp/`、`tools/docs.py`、`tools/browser.py`、`tools/github.py`，以及声明里的 7 个外部绑定；116 个 Tool 节点；`team/windows-vps-operation` 的三个子角色（它们只是工具容器） | 内置成员本身保留。`team/area`、`team/goal` 被项目类型引用，不能动。`team/mcp-canary` 的职责就是验证外部接线，删除外部工具后没有意义，是否删除需要单独确认 |
+| D9 | 团队：外部工具转发 | `oc_app/capabilities/team/external_mcp/`、`tools/docs.py`、`tools/browser.py`、`tools/github.py`，以及声明里的 7 个外部绑定；116 个 Tool 节点；`team/windows-vps-operation` 的三个子角色（它们只是工具容器） | 内置成员本身保留。`team/area`、`team/goal` 被项目类型引用，不能动。`team/mcp-canary` 的职责就是验证外部接线，随本包一起删除（已确认） |
 | D10 | 零散残留与两个动作 | 表 `work_board`、`oc_usage_event`、`oc_usage_cursor`、`oc_usage_status`、`oc_usage_authority`；团队记录里无调用方的 4 种类型；Work 里只有 5 个实现的 13 个上下文 Tool 节点中的重复项、走不到的完成规则分支、无前端调用的路由；动作 `work/next`、`agent/overview`；工作 › 项目自动化页里的「机器上的定时」一块；打不开的 Skill / Tool 对象页；外壳里到不了的「已隐藏」页 | 用量表由主机上的定时脚本和遥测服务写入：一并停掉写入方，否则会报错 |
 
 **S1 的完成标准**
@@ -237,7 +247,6 @@ S5 可以和 S3、S4 并行。S6 内四个资源按 项目 → 工作 → Agent 
 | 团队草案格式 | 现有草案为什么通不过批准，盘点是按代码读出来的，没有实际运行验证。S3 开始前先在测试实例上复现 |
 | `/v1/workspaces/observe` | 是否仍被客户端调用未核实，D2 开始前确认 |
 | 沉淀的目标位置 | D4 删保存规则后，沉淀写到哪里需要一个固定规则 |
-| `team/mcp-canary` | 是否随外部工具一起删，待确认 |
 | 会话记录与自述的存放 | 本计划给了建议，实施时定 |
 | 「Agent 已开始执行」的中间状态 | OC 能否感知未核实；本轮不做 |
 | 断开单个 Agent、改名 | 依赖连接范围内的能力，本轮只留命令位置或不显示，实施时定 |
