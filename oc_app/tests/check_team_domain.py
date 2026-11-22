@@ -33,7 +33,7 @@ async def check() -> None:
         ]
         assert all(role["name"] != "oc-cockpit" for role in roster["roles"])
         # External MCP forwarding was removed: members keep their prose, never bindings.
-        assert all(role["mcp_bindings"] == [] for role in roster["roles"])
+        assert not any({"mcp_bindings", "mcp_grants"} & set(role) for role in roster["roles"])
         assert any(role["name"] == "windows-vps-operation" for role in roster["roles"])
         assert any(role["name"] == "HumanAgentCoIntent" for role in roster["roles"])
         assert all(role["name"] != "mcp-canary" for role in roster["roles"])

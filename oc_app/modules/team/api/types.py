@@ -121,9 +121,9 @@ class ProfileDescriptor:
                 "division": self.division, "model": self.model,
                 "description": self.description,
                 "execution": {"fallback_hands": list(self.fallback_hands)},
+                # ``mcp``: the external tools suggested to go with this member
+                # (declared connectors); the Agent connects them itself.
                 "skills": list(self.skills), "mcp": list(self.connectors),
-                "mcp_grants": {name: None for name in self.connectors},
-                "mcp_bindings": [binding.to_dict() for binding in self.mcp_bindings],
                 "oc_app_grants": [], "plugins": list(self.plugins), "toolsets": [],
                 "is_orchestrator": self.is_orchestrator,
                 "compatible_harnesses": list(self.compatible_harnesses)}

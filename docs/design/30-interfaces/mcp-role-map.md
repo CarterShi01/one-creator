@@ -86,8 +86,8 @@ owns: [mcp-role-map]
 │   ├── `team/team-discuss` — 议事主持：中立挑 panel，组织多个身份就一个开放问题轮流辩论，收敛成纪要。不产可执行卡。
 │   ├── `team/windows-vps-operation` — 通过持久登录的远端 Windows 工作环境完成网页与原生桌面应用操作；统一组织结构化浏览器、Windows UI Automation 和视觉 Computer Use 三个执行面，选择最可靠、最可审查的路径完成操作。不负责机器生命周期、基础设施维护、代码开发或业务内容决策。
 │   └── `team/ops` — Internal Role for inspecting and governing Team itself.
-│       ├── `team/ops/inspect` — Read Team declarations and bindings.
-│       └── `team/ops/govern` — Promote, review, and decide Team changes.
+│       ├── `team/ops/inspect` — Read the Team members, their Skills and runtimes.
+│       └── `team/ops/govern` — Draft, preview, and decide Team changes.
 ├── `information` — Ingest, triage and deliver connector events; not document storage.
 ├── `automation` — What waits for this person, and the router that keeps watch for them.
 │   └── `automation/router` — Stand watch for one person: read what arrives in OC, tell them what matters, hand work to worker Agents.
@@ -160,8 +160,8 @@ owns: [mcp-role-map]
 | `team/team-discuss` | 议事主持：中立挑 panel，组织多个身份就一个开放问题轮流辩论，收敛成纪要。不产可执行卡。 | 0 | 0 | 0 |
 | `team/windows-vps-operation` | 通过持久登录的远端 Windows 工作环境完成网页与原生桌面应用操作；统一组织结构化浏览器、Windows UI Automation 和视觉 Computer Use 三个执行面，选择最可靠、最可审查的路径完成操作。不负责机器生命周期、基础设施维护、代码开发或业务内容决策。 | 0 | 0 | 0 |
 | `team/ops` | Internal Role for inspecting and governing Team itself. | 2 | 0 | 0 |
-| `team/ops/inspect` | Read Team declarations and bindings. | 0 | 1 | 5 |
-| `team/ops/govern` | Promote, review, and decide Team changes. | 0 | 1 | 7 |
+| `team/ops/inspect` | Read the Team members, their Skills and runtimes. | 0 | 1 | 5 |
+| `team/ops/govern` | Draft, preview, and decide Team changes. | 0 | 1 | 7 |
 | `information` | Ingest, triage and deliver connector events; not document storage. | 0 | 0 | 5 |
 | `automation` | What waits for this person, and the router that keeps watch for them. | 1 | 1 | 5 |
 | `automation/router` | Stand watch for one person: read what arrives in OC, tell them what matters, hand work to worker Agents. | 0 | 0 | 9 |

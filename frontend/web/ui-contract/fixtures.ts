@@ -48,7 +48,7 @@ export async function mockProbeApi(page: Page) {
         kind: "founder",
         id: "e2e",
         identity: { email: "builder@example.com", display_name: "Private Builder" },
-        permissions: ["automation.manage", "team.govern", "team.optimize", "information.manage", "architecture.use", "runtime.infrastructure"],
+        permissions: ["automation.manage", "team.govern", "information.manage", "architecture.use", "runtime.infrastructure"],
       },
     }),
   }));

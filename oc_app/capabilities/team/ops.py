@@ -9,13 +9,13 @@ class InspectTeam(Skill):
     def __init__(self) -> None:
         super().__init__(name="inspect-team",
             description="Read the declared Team as one Role / Skill / Tool capability tree.",
-            instructions="Inspect declarations and bindings before proposing any Team change.")
+            instructions="Read the current members and their Skills before proposing any Team change.")
 
 
 class GovernTeam(Skill):
     def __init__(self) -> None:
         super().__init__(name="govern-team-change",
-            description="Review evidence, promote candidates, and record human Team decisions.",
+            description="Create a Team change draft, preview it, and record the person's decision; approval publishes it.",
             instructions=(
                 "A Team change is a draft whose body is one oc.team-graph-draft/1 YAML document "
                 "(op add_skill, update_skill, add_profile, update_profile or bind_tool); other bodies "
@@ -36,7 +36,7 @@ class GetRole(Tool):
 
 
 class ListResources(Tool):
-    def __init__(self): super().__init__(name="list-resources", read_only=True, description="List Team Skills, MCP connectors, and plugins.")
+    def __init__(self): super().__init__(name="list-resources", read_only=True, description="List the Skills and plugins Team members use; suggested external tools are on each member (get-role).")
     async def invoke(self, kind: str = "") -> dict: return services(self).team_api.list_resources(kind)
 
 
@@ -57,7 +57,7 @@ class CreateDraft(Tool):
         "profile, description, plus skill / hand / instructions as the op needs."))
     async def invoke(self, kind: str, title: str, reason: str, name: str,
                      target_scope: str, body: str, effect: str = "",
-                     project: str = "one-creator") -> dict:
+                     project: str = "") -> dict:
         return services(self).team_api.create_draft(
             kind=kind, title=title, reason=reason, name=name,
             target_scope=target_scope, body=body, effect=effect, project=project)
@@ -118,7 +118,7 @@ class DraftGraphStatus(Tool):
 
 class Inspect(Role):
     def __init__(self) -> None:
-        super().__init__(name="inspect", description="Read Team declarations and bindings.",
+        super().__init__(name="inspect", description="Read the Team members, their Skills and runtimes.",
             instructions="Open this Role when you need the current declared Team shape.",
             skills=[InspectTeam()], tools=[ListRoster(), GetRole(), ListResources(),
                                           ScopeRoster(), ListHands()])
@@ -126,8 +126,9 @@ class Inspect(Role):
 
 class Govern(Role):
     def __init__(self) -> None:
-        super().__init__(name="govern", description="Promote, review, and decide Team changes.",
-            instructions="Keep candidate promotion separate from the founder's final decision.",
+        super().__init__(name="govern", description="Draft, preview, and decide Team changes.",
+            instructions=("Create a draft, preview its exact change, and decide it only as the person "
+                          "decided; approval commits and publishes the change."),
             skills=[GovernTeam()], tools=[CreateDraft(), ListDrafts(), GetDraft(),
                                          DecideDraft(), ReviewDraftGraph(), DispatchDraftGraph(), DraftGraphStatus()])
 
@@ -136,8 +137,8 @@ class TeamOps(Role):
     def __init__(self) -> None:
         super().__init__(name="ops",
             description="Internal Role for inspecting and governing Team itself.",
-            instructions=("This is a system meta-Role, not an assignable Profile. Contexture declarations "
-                          "remain Team truth; providers can produce evidence and candidates only."),
+            instructions=("This is a system meta-Role, not an assignable Profile. The Team changes only "
+                          "through a draft the person approves; approval publishes it."),
             children=[Inspect(), Govern()])
 
 

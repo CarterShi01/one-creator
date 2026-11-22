@@ -42,9 +42,13 @@ class Projects:
         return {"ref": ref}
 
 
+TEAM_BODY = ("schema: oc.team-graph-draft/1\nop: add_skill\nprofile: dev\nskill: sync-notes\n"
+             "description: Keep notes in sync\ninstructions: Read the notes first.\n")
+
+
 class Team:
     def __init__(self): self.drafts = []
-    def submit_draft(self, **command):
+    def create_draft(self, **command):
         self.drafts.append(command)
         return {"ok": True, "draft": command}
 
@@ -178,7 +182,8 @@ async def check() -> None:
         uploaded = service.request(
             selector={"kind": "upload"},
             upload={"name": "chatgpt.json", "content": chatgpt},
-            target_policy={"project_ref": "project://one-creator", "team_candidate": {}},
+            target_policy={"project_ref": "project://one-creator",
+                           "team_candidate": {"body": TEAM_BODY}},
             idempotency_key="chatgpt-upload-1",
         )
         body = uploaded["plan"]["operations"][0]["payload"]["body"]
@@ -208,7 +213,8 @@ async def check() -> None:
         assert service.team_api.drafts[0]["source"].startswith("reconciliation:")
         # The Team draft carries only the requested change (a Team graph draft in
         # a managed Team); the uploaded evidence stays in the reviewed plan.
-        assert service.team_api.drafts[0]["body"] == "source: reconciliation\nstatus: candidate\n"
+        assert service.team_api.drafts[0]["body"] == TEAM_BODY
+        assert service.team_api.drafts[0]["project"] == ""
         assert "依据这次会话上传的" in service.team_api.drafts[0]["effect"]
         assert "Design a durable knowledge sync" not in service.team_api.drafts[0]["body"]
 
@@ -217,7 +223,8 @@ async def check() -> None:
             ValueError("Team draft body must be an oc.team-graph-draft/1 YAML document"))
         try:
             service.request(selector={"kind": "upload"}, upload={"name": "x", "content": "y"},
-                            target_policy={"team_candidate": {}}, idempotency_key="free-form-team")
+                            target_policy={"team_candidate": {"body": "Please add a reviewer."}},
+                            idempotency_key="free-form-team")
         except ValueError as error:
             assert "oc.team-graph-draft/1" in str(error)
         else:

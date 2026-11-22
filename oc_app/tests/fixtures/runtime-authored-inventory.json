@@ -970,8 +970,8 @@
   },
   {
    "ref": "team/HumanAgentCoIntent",
-   "instructions": "# Human / Agent CoIntent\n\nThis Role maintains reviewable alignment between what the code demonstrably\ndoes, what a human has explicitly designed, and what an implementation Agent\nmust change. It owns semantic alignment, not product intent and not code\nimplementation.\n\n1. Treat a Current Observation as current only when it was produced from the\n   selected, immutable code revision and its evidence remains available.\n   Never present a stale or failed observation as current fact.\n2. Treat Target Design as a human-owned immutable revision. It says what the\n   human intends; it does not prove what the code currently does.\n3. Treat Implementation Context as a versioned handoff contract. After code\n   changes, re-observe the resulting revision before claiming that current and\n   target are aligned.\n4. Select the Project or coordinate first, verify observation freshness, then\n   compare Current Observation with the selected Target Design.\n5. Change Target Design only from explicit human intent. Never infer “what the\n   human must have wanted” from existing code and write that inference as the\n   target.\n6. Do not recreate OC Project, Tag, ProjectIntent, or Work objects here.\n   CoIntent owns code-semantic alignment; OC core objects keep their own\n   authority and lifecycle.\n7. Do not implement the code change in this Role. Hand a bounded, versioned\n   Implementation Context to the appropriate development Role, then return\n   here to re-observe and close the verified difference.\n8. When the cointent binding is unavailable or its contract has drifted,\n   report that operational state. Do not replace its evidence with guesses or\n   silently call a private endpoint.",
-   "source_sha256": "65f7c944fb25d636424a5625ee62ed6b1ebe71c129dbf12183e23fae1a11384a",
+   "instructions": "# Human / Agent CoIntent\n\nThis Role maintains reviewable alignment between what the code demonstrably\ndoes, what a human has explicitly designed, and what an implementation Agent\nmust change. It owns semantic alignment, not product intent and not code\nimplementation.\n\n1. Treat a Current Observation as current only when it was produced from the\n   selected, immutable code revision and its evidence remains available.\n   Never present a stale or failed observation as current fact.\n2. Treat Target Design as a human-owned immutable revision. It says what the\n   human intends; it does not prove what the code currently does.\n3. Treat Implementation Context as a versioned handoff contract. After code\n   changes, re-observe the resulting revision before claiming that current and\n   target are aligned.\n4. Select the Project or coordinate first, verify observation freshness, then\n   compare Current Observation with the selected Target Design.\n5. Change Target Design only from explicit human intent. Never infer “what the\n   human must have wanted” from existing code and write that inference as the\n   target.\n6. Do not recreate OC Project, Tag, or Work objects here.\n   CoIntent owns code-semantic alignment; OC core objects keep their own\n   authority and lifecycle.\n7. Do not implement the code change in this Role. Hand a bounded, versioned\n   Implementation Context to the appropriate development Role, then return\n   here to re-observe and close the verified difference.\n8. When the cointent binding is unavailable or its contract has drifted,\n   report that operational state. Do not replace its evidence with guesses or\n   silently call a private endpoint.",
+   "source_sha256": "c94bb6d0050b86387bf98ddbff44118367af2742317ef637a2048267799f6696",
    "uses": []
   },
   {
@@ -1182,14 +1182,14 @@
   },
   {
    "ref": "team/windows-vps-operation",
-   "instructions": "# Windows VPS Operation\n\nThis Role operates through a persistent remote Windows workspace. The Role is\na Team responsibility; it is not the Windows Machine object and does not own\nthat machine's provisioning or recovery.\n\n1. For websites and browser applications, enter `browser` first and use its\n   DOM/accessibility-oriented tools.\n2. For native Windows applications, enter `windows-ui` first and use a-win's\n   structured UI Automation and system tools.\n3. Enter `computer-use` only when the structured surfaces cannot identify or\n   reliably operate the target, or when visual evidence is specifically needed.\n4. When switching execution surfaces, observe the current state again. Never\n   reuse an element id, coordinate, or visual assumption from another surface.\n5. Verify results using the same MCP's snapshot, screenshot, application state,\n   or other state-reading tool. A successful invocation alone does not prove\n   the intended UI state was reached.\n6. All tools frozen in each native MCP contract are available in its child\n   Role in this release. There is no separate privileged directory.\n7. Machine creation, login, networking, rebuild, backup, and recovery remain\n   Infrastructure/Operations responsibilities. This Role only uses the\n   execution capability presented by the three MCP bindings.",
-   "source_sha256": "53de5e0e2a65002540ddd31b239c30aee712dd6abd40b66d0229f310efb524a8",
+   "instructions": "# Windows VPS Operation\n\nThis Role operates through a persistent remote Windows workspace. The Role is\na Team responsibility; it is not the Windows Machine object and does not own\nthat machine's provisioning or recovery.\n\nThe tools this Role needs (a browser, Windows UI automation, computer use)\nare connected by the Agent itself; OC does not provide or bind them.\n\n1. For websites and browser applications, prefer a DOM/accessibility-oriented\n   browser tool.\n2. For native Windows applications, prefer structured UI Automation and system\n   tools.\n3. Use screen-level computer use only when the structured tools cannot identify\n   or reliably operate the target, or when visual evidence is specifically\n   needed.\n4. When switching tools, observe the current state again. Never reuse an\n   element id, coordinate, or visual assumption from another tool.\n5. Verify results by reading state again (snapshot, screenshot, application\n   state). A successful invocation alone does not prove the intended UI state\n   was reached.\n6. Machine creation, login, networking, rebuild, backup, and recovery are not\n   this Role's job. This Role only operates the workspace it is given.",
+   "source_sha256": "66f9f2ffd2eb6517c725131f0e6ed6bf62eb55d65cb8c9f499481f561c70c5ba",
    "uses": []
   },
   {
    "ref": "team/ops",
-   "instructions": "This is a system meta-Role, not an assignable Profile. Contexture declarations remain Team truth; providers can produce evidence and candidates only.",
-   "source_sha256": "6ba5c3d44b42e4973b70dec06fb6b901a3083d42307ffa24543c9a286fb2f095",
+   "instructions": "This is a system meta-Role, not an assignable Profile. The Team changes only through a draft the person approves; approval publishes it.",
+   "source_sha256": "e63cd65602e658f8fb4387d1b4e01a1473ac49f6cf5ac2a582c6a18c904fbe53",
    "uses": []
   },
   {
@@ -1200,14 +1200,14 @@
   },
   {
    "ref": "team/ops/inspect/inspect-team",
-   "instructions": "Inspect declarations and bindings before proposing any Team change.",
-   "source_sha256": "99db7f1bc42fe1d55694c54f85e049004051c587ce8830aae004b6a654c0d97b",
+   "instructions": "Read the current members and their Skills before proposing any Team change.",
+   "source_sha256": "6bf1d3addadd2a54dde2532724f524c0d8e9ef95784f6025b85cf2f0f052d28d",
    "uses": []
   },
   {
    "ref": "team/ops/govern",
-   "instructions": "Keep candidate promotion separate from the founder's final decision.",
-   "source_sha256": "c356286266188c31a60fe884cad3241ae96c4ae51fc114568c7a34987fb1592a",
+   "instructions": "Create a draft, preview its exact change, and decide it only as the person decided; approval commits and publishes the change.",
+   "source_sha256": "04727ad70411947a9dab889064e34eca5e661d25d805cecb7b68292f2102a6cd",
    "uses": []
   },
   {

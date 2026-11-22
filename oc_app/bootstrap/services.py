@@ -48,10 +48,7 @@ from ..modules.work.application import (
 )
 from ..modules.work.application.lease_messages import PRODUCER_ID as WORK_DISPATCH_PRODUCER
 from ..modules.work.policies import LeaseSettings
-from ..modules.team.adapters import (
-    ContextureProfileCatalog, ExpertComposeTeamWriter, ExpertNetProfileCatalog,
-    JsonDraftRepository, expertcompose_catalog_loader, published_blueprint_loader,
-)
+from ..modules.team.adapters import ContextureProfileCatalog, SqlDraftRepository
 from ..modules.team.application import TeamActor, TeamApplication
 from ..modules.team.application.ports import ProfileCatalog
 from ..modules.plan import PlanAccess
@@ -208,54 +205,7 @@ class ApplicationServices:
             clock=self.clock,
             oc_version=os.environ.get("CONTEXTOCTOPUS_RELEASE_VERSION", ""),
         )
-        expertcompose_url = os.environ.get("OC_EXPERTCOMPOSE_URL", "").strip()
-        expertcompose_release = os.environ.get("OC_EXPERTCOMPOSE_RELEASE_ID", "").strip()
-        expertcompose_scope = os.environ.get("OC_EXPERTCOMPOSE_SCOPE_REF", "").strip()
-        expertcompose_manifest = os.environ.get(
-            "OC_EXPERTCOMPOSE_RELEASE_MANIFEST", ""
-        ).strip()
-        expertcompose_writer = None
-        if team_catalog is not None:
-            if expertcompose_url or expertcompose_manifest:
-                raise ValueError("An injected Team catalog rejects parallel ExpertCompose authority")
-        elif expertcompose_url:
-            if not expertcompose_scope:
-                raise ValueError(
-                    "OC_EXPERTCOMPOSE_SCOPE_REF is required with OC_EXPERTCOMPOSE_URL"
-                )
-            expertcompose_token = os.environ.get("OC_EXPERTCOMPOSE_TOKEN", "")
-            expertcompose_timeout = float(
-                os.environ.get("OC_EXPERTCOMPOSE_TIMEOUT_SECONDS", "5")
-            )
-            expertcompose_retries = int(os.environ.get("OC_EXPERTCOMPOSE_RETRIES", "2"))
-            team_catalog = ExpertNetProfileCatalog(
-                blueprint=expertcompose_catalog_loader(
-                    base_url=expertcompose_url,
-                    release_id=expertcompose_release,
-                    scope_refs=(expertcompose_scope,),
-                    token=expertcompose_token,
-                    timeout=expertcompose_timeout,
-                    retries=expertcompose_retries,
-                ),
-                hands=team_declarations.hand_descriptors,
-            )
-            expertcompose_writer = ExpertComposeTeamWriter(
-                base_url=expertcompose_url,
-                project_id=os.environ.get(
-                    "OC_EXPERTCOMPOSE_PROJECT_ID", "one-creator-team"
-                ).strip(),
-                scope_ref=expertcompose_scope,
-                token=expertcompose_token,
-                release_id=expertcompose_release,
-                timeout=expertcompose_timeout,
-                retries=expertcompose_retries,
-            )
-        elif expertcompose_manifest:
-            team_catalog = ExpertNetProfileCatalog(
-                blueprint=published_blueprint_loader(expertcompose_manifest),
-                hands=team_declarations.hand_descriptors,
-            )
-        else:
+        if team_catalog is None:
             team_catalog = ContextureProfileCatalog(
                 profiles=team_declarations.profile_descriptors,
                 hands=team_declarations.hand_descriptors,
@@ -266,7 +216,7 @@ class ApplicationServices:
         team_session = TeamSession(self.relational)
         self.team_api = TeamApplication(
             team_catalog,
-            JsonDraftRepository(factory=self.relational, session=team_session),
+            SqlDraftRepository(factory=self.relational, session=team_session),
             changes=self.resource_changes,
             actor=lambda: TeamActor(
                 principal_id=self.caller().principal_id,
@@ -278,10 +228,9 @@ class ApplicationServices:
             authorize=lambda action: self._authorize_tenant_resource(
                 action, "team.declaration-governance-learning-usage",
             ),
-            expertcompose=expertcompose_writer,
         )
         # Project Types are mandatory Team Role contracts. The selected local
-        # or ExpertCompose-backed catalog is the only resolver authority.
+        # (or injected managed) catalog is the only resolver authority.
         self.project_api.type_role_resolver = self.team_api.resolve_project_types
         self.work_api = WorkApplication(
             ObjectDbWorkStore(factory=self.relational),

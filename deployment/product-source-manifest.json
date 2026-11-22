@@ -197,7 +197,6 @@
     ],
     "require_native": [
       "oc_app/modules/plan/**",
-      "oc_app/modules/schedule/**",
       "oc_app/bootstrap/services.py",
       "deployment/pairing.py",
       "deployment/native/release.py"

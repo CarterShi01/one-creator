@@ -648,11 +648,11 @@ class ReconciliationApplication:
             payload.setdefault("reason", operation.reason)
             payload.setdefault("name", "agent-context")
             payload.setdefault("target_scope", "resource")
-            payload.setdefault("body", "source: reconciliation\nstatus: candidate\n")
-            payload.setdefault("project", "one-creator")
+            if not str(payload.get("body") or "").strip():
+                raise ValueError("a Team draft needs an oc.team-graph-draft/1 body")
             payload["source"] = f"reconciliation:{run.run_ref}"
             payload["idempotency_key"] = operation.operation_id
-            return self.team_api.submit_draft(**payload)
+            return self.team_api.create_draft(**payload)
         raise ValueError(f"unsupported reconciliation operation: {operation.action}")
 
     def _run_view(self, run: ReconcileRun, *, include_plan: bool) -> dict:

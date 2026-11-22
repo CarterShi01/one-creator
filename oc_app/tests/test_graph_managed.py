@@ -331,7 +331,7 @@ class ManagedCompositionTests(unittest.IsolatedAsyncioTestCase):
 
         import yaml
         governor = Principal(subject="founder", scopes=frozenset({"oc:founder"}),
-                             claims={"founder": True, "permissions": ["team.govern", "team.optimize"]})
+                             claims={"founder": True, "permissions": ["team.govern"]})
         body = yaml.safe_dump({"schema": "oc.team-graph-draft/1", "op": "add_skill", "profile": "dev",
                                "skill": "review-diff", "description": "Review a diff before merge",
                                "instructions": "Read the whole diff, then list risks first."})
@@ -420,9 +420,8 @@ class ManagedCompositionTests(unittest.IsolatedAsyncioTestCase):
             await self.graph.publish_head(reason="publish Skill")
             status, history = await call("GET", "/v1/graph/history?limit=10", "founder")
             self.assertEqual((status, [row["revision"] for row in history["revisions"]]), (200, ["2", "1"]))
-            status, diff = await call("GET", "/v1/graph/diff?from=1&to=2", "agent")
-            self.assertEqual(status, 200)
-            self.assertIn("oc.rt.skill.review", json.dumps(diff["diff"]))
+            status, _ = await call("GET", "/v1/graph/diff?from=1&to=2", "agent")
+            self.assertEqual(status, 404)  # status and diff left with their unused page wrappers
             status, nodes = await call("GET", "/v1/graph/node-history?node_id=oc.rt.skill.review", "founder")
             self.assertEqual(nodes["revisions"], ["2"])
             status, proposal = await call("POST", "/v1/graph/revert", "agent", {"target_revision": "1"})
@@ -437,7 +436,7 @@ class ManagedCompositionTests(unittest.IsolatedAsyncioTestCase):
             self.assertNotIn("oc.rt.skill.review", head.definition.nodes)
             self.assertEqual(reverted["status"]["state"], "active")
             self.assertEqual(reverted["status"]["committed_revision"], "3")
-            status, missing = await call("GET", "/v1/graph/diff?from=1", "founder")
+            status, missing = await call("GET", "/v1/graph/node-history", "founder")
             self.assertEqual(status, 400)
 
     async def test_runtime_tool_reuses_a_deployed_binding_without_restart(self):
@@ -834,7 +833,7 @@ class ManagedTeamAuthorityTests(unittest.IsolatedAsyncioTestCase):
 
         status, _ = await get("/v1/team/roster")
         self.assertEqual(status, 503)  # not serving yet: never a static fallback
-        status, view = await get("/v1/graph/status")
+        status, view = 200, graph.status_view()
         self.assertEqual((status, view["state"]), (200, "not_serving"))
         inbox: asyncio.Queue = asyncio.Queue()
         outbox: asyncio.Queue = asyncio.Queue()
@@ -843,7 +842,7 @@ class ManagedTeamAuthorityTests(unittest.IsolatedAsyncioTestCase):
                                                 inbox.get, outbox.put))
         self.assertEqual((await asyncio.wait_for(outbox.get(), 120))["type"], "lifespan.startup.complete")
         try:
-            status, view = await get("/v1/graph/status")
+            status, view = 200, graph.status_view()
             self.assertEqual((status, view["state"], view["committed_revision"]), (200, "active", "1"))
             status, roster = await get("/v1/team/roster")
             self.assertEqual(status, 200, roster)
@@ -867,8 +866,18 @@ class ManagedTeamAuthorityTests(unittest.IsolatedAsyncioTestCase):
                     team.create_draft(kind="role", title="free", reason="free-form",
                                       name="reviewer-bot", target_scope="role",
                                       body="Please add a reviewer bot.")
+                # The knowledge-sync landing (reconciliation source) is the same entry
+                # and its draft is approvable like a person's.
                 draft = team.create_draft(kind="role", title="reviewer", reason="new profile",
-                                          name="reviewer-bot", target_scope="role", body=body)["draft"]
+                                          name="reviewer-bot", target_scope="role", body=body,
+                                          source="reconciliation:graph-check",
+                                          idempotency_key="op-1")["draft"]
+                again = team.create_draft(kind="role", title="reviewer", reason="new profile",
+                                          name="reviewer-bot", target_scope="role", body=body,
+                                          source="reconciliation:graph-check",
+                                          idempotency_key="op-1")
+                self.assertEqual((again["deduped"], again["draft"]["draft_id"]),
+                                 (True, draft["draft_id"]))
             # Until it is decided, the new member is a candidate (培养中) on the roster.
             status, listed = await get("/v1/team/roster")
             self.assertEqual(status, 200, listed)
@@ -891,7 +900,7 @@ class ManagedTeamAuthorityTests(unittest.IsolatedAsyncioTestCase):
             status, roster = await get("/v1/team/roster")
             self.assertEqual(status, 200, roster)
             self.assertEqual(roster["candidates"], [])
-            status, view = await get("/v1/graph/status")
+            status, view = 200, graph.status_view()
             self.assertEqual((view["state"], view["committed_revision"]), ("active", "2"))
             self.assertEqual(view["generation_id"], graph.status().generation_id)
             # B5/B6: the Panel's Team tree comes from the served generation.

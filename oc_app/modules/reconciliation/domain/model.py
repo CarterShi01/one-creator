@@ -91,12 +91,10 @@ class TeamCandidatePolicy(BaseModel):
     )
     name: str = Field(default="agent-context", pattern=r"^[a-z][a-z0-9-]{0,63}$")
     target_scope: Literal["role", "resource"] = "resource"
-    body: str = Field(
-        default="source: reconciliation\nstatus: candidate\n",
-        min_length=1, max_length=100_000,
-    )
+    #: Required: an ``oc.team-graph-draft/1`` document (the Team refuses any other body).
+    body: str = Field(min_length=1, max_length=100_000)
     effect: str = Field(default="", max_length=2_000)
-    project: str = Field(default="one-creator", min_length=1, max_length=128)
+    project: str = Field(default="", max_length=128)
 
 
 class TargetPolicy(BaseModel):

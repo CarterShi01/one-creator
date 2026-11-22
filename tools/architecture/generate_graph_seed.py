@@ -54,7 +54,6 @@ def compile_runtime():
     with patch.dict(os.environ, {
         "OC_RUNTIME_PROFILE": "personal",
         "OC_ACCOUNT_SESSION_SECRET": "graph-seed-generation-session-secret-32b",
-        "OC_EXPERTCOMPOSE_URL": "", "OC_EXPERTCOMPOSE_RELEASE_MANIFEST": "",
     }, clear=False), patch("sqlite3.connect", side_effect=AssertionError("No business SQL")):
         return compile_application(replace(app, channels=ColdRuntime))
 

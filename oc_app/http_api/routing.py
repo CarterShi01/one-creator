@@ -138,7 +138,7 @@ class ModuleRouteHttpApplication:
         except GraphError as error:
             status = (authoring_error_status(error.code)
                       if route.channel == "team_api" and route.operation in {
-                          "review_draft_graph", "decide_draft", "dispatch_draft_graph", "draft_graph_status",
+                          "decide_draft",
                       } else 503)
             await send_json(send, status, {"error": error.code})
         except (KeyError, FileNotFoundError):

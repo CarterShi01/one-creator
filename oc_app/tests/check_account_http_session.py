@@ -272,7 +272,7 @@ def _http_contract(directory: str) -> None:
             base + "/v1/account/accounts/permissions", method="POST", token=token,
             body={
                 "user_id": "member-b", "permission_profile": "full-collaborator",
-                "permission_overrides": {"team.optimize": False},
+                "permission_overrides": {"information.manage": False},
             },
         )
         assert status in {409, 422}, (status, body)

@@ -39,9 +39,9 @@ async def check() -> None:
             # Account's retained permission columns are not shown any more.
             assert "effective_permissions" not in mine["account"]
             catalog = await api.invoke_read_only("account/permission-catalog")
-            assert catalog["catalog"]["version"] == 4
+            assert catalog["catalog"]["version"] == 5
             assert {item["id"] for item in catalog["catalog"]["capabilities"]} == {
-                "team.govern", "team.optimize", "information.manage", "architecture.use",
+                "team.govern", "information.manage", "architecture.use",
             }
             epoch = await api.invoke_read_only("account/account-session-epoch", {"user_id": "carter"})
             assert epoch["epoch"] == 1
@@ -60,13 +60,13 @@ async def check() -> None:
                 {
                     "user_id": "li-hua",
                     "permission_profile": "full-collaborator",
-                    "permission_overrides": {"team.optimize": False},
+                    "permission_overrides": {"information.manage": False},
                     "expected_revision": revision,
                 },
             )
             assert changed["ok"] and changed["changed"]
             assert changed["user"]["permission_revision"] == revision + 1
-            assert "team.optimize" not in changed["user"]["effective_permissions"]
+            assert "information.manage" not in changed["user"]["effective_permissions"]
             try:
                 await api.invoke(
                     "account/set-account-permissions",

@@ -13,7 +13,7 @@ from dataclasses import dataclass
 from .errors import AuthorizationError
 
 
-CATALOG_VERSION = 4
+CATALOG_VERSION = 5
 FULL_COLLABORATOR = "full-collaborator"
 ACCOUNT_MANAGE = "account.manage"
 #: Ids that no code checks any more. Stored assignment rows keep them; reads
@@ -21,6 +21,8 @@ ACCOUNT_MANAGE = "account.manage"
 RETIRED_CAPABILITY_IDS = frozenset({
     "assistant.use", "schedule.manage", "automation.manage",
     "runtime.workbench", "runtime.infrastructure",
+    # Merged into team.govern (R1-6): one Team permission drafts and decides.
+    "team.optimize",
 })
 
 
@@ -43,8 +45,7 @@ class CapabilityDefinition:
 
 
 CAPABILITIES = (
-    CapabilityDefinition("team.govern", "团队治理", "创建和裁决团队治理草案。"),
-    CapabilityDefinition("team.optimize", "团队优化", "运行 Team Ops、Skill 演化和例程。", "elevated"),
+    CapabilityDefinition("team.govern", "团队治理", "提出并裁决团队变更草案（人建或知识同步）。"),
     CapabilityDefinition("information.manage", "信息交互", "处理外部信息并批准经 Information Outbox 送达的回复。", "elevated"),
     CapabilityDefinition("architecture.use", "架构能力", "使用 OC 架构能力和专用凭据。", "elevated"),
 )

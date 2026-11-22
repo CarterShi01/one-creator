@@ -24,7 +24,7 @@ from oc_app.modules.work.adapters.task_context_storage import ContentTaskContext
 from oc_app.modules.project.domain import KnowledgePromotion
 from oc_app.modules.project.domain.entities import Project
 from oc_app.modules.project.policies.knowledge_promotion import promotion_decision, promotion_target
-from oc_app.modules.team.adapters.filesystem import JsonDraftRepository
+from oc_app.modules.team.adapters.sql_state import SqlDraftRepository
 from oc_app.modules.work.adapters import ObjectDbWorkStore
 
 
@@ -225,7 +225,7 @@ def seed(root: Path) -> None:
     # The browser owns the consequential action: explicit confirmation and the
     # approve decision. The managed Team path reviews an exact graph change;
     # one Founder approval then commits it and requests its release.
-    draft_repository = JsonDraftRepository(factory=runtime.relational)
+    draft_repository = SqlDraftRepository(factory=runtime.relational)
     draft_rows = draft_repository.rows()
     draft_rows.extend(
         [
@@ -247,7 +247,7 @@ def seed(root: Path) -> None:
                     "description: Verify release evidence before rollout\n"
                     "instructions: Verify the release evidence and report risks before rollout.\n"
                 ),
-                "source": "team-construction:system-e2e",
+                "source": "reconciliation:system-e2e",
                 "created_by": "system-e2e-fixture",
                 "project": FIXTURE_PROJECT,
                 "created_at": timestamp,

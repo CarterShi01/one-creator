@@ -14,21 +14,23 @@ from oc_app.modules.authorization.domain.errors import AuthorizationError
 from oc_app.platform.invocation import PermissionRequired, require_permission
 
 #: Capabilities no code checks; they left the catalog in round two (06-F18).
-DEAD = {"schedule.manage", "automation.manage", "runtime.workbench", "runtime.infrastructure"}
+DEAD = {"schedule.manage", "automation.manage", "runtime.workbench", "runtime.infrastructure",
+        "team.optimize"}
 
 
 def check() -> None:
     catalog = catalog_projection()
     ids = [row["id"] for row in catalog["capabilities"]]
     assert len(ids) == len(set(ids)) == len(CAPABILITY_IDS)
-    assert catalog["version"] == 4
+    assert catalog["version"] == 5
     assert not DEAD & set(ids) and DEAD <= RETIRED_CAPABILITY_IDS
     assert "assistant.use" in RETIRED_CAPABILITY_IDS and "assistant.use" not in ids
     assert catalog["role_derived_capabilities"][0]["id"] == ACCOUNT_MANAGE
     assert catalog["role_derived_capabilities"][0]["delegable"] is False
     # Stored assignment rows may still name a retired capability: reads skip it.
-    assert normalize_overrides({"automation.manage": False, "team.optimize": False}) == (
-        ("team.optimize", False),
+    assert normalize_overrides({"automation.manage": False, "team.optimize": False,
+                                "information.manage": False}) == (
+        ("information.manage", False),
     )
     for value in ({"unknown.permission": True}, {ACCOUNT_MANAGE: True}, {"team.govern": "yes"}):
         try:

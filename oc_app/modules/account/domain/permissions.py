@@ -16,7 +16,7 @@ ACCOUNT_MANAGE = "account.manage"
 #: The isolated test composition (``OC_AUTHORIZATION_ENFORCED=0``) grants these;
 #: they mirror Authorization's catalog and go away with that test mode.
 PERMISSION_IDS = frozenset({
-    "team.govern", "team.optimize", "information.manage", "architecture.use",
+    "team.govern", "information.manage", "architecture.use",
 })
 
 

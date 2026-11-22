@@ -339,8 +339,6 @@ class GraphTeamTests(unittest.IsolatedAsyncioTestCase):
                 {
                     "OC_RUNTIME_PROFILE": "personal",
                     "OC_ACCOUNT_SESSION_SECRET": "managed-test-session-secret-32-bytes",
-                    "OC_EXPERTCOMPOSE_URL": "",
-                    "OC_EXPERTCOMPOSE_RELEASE_MANIFEST": "",
                 },
                 clear=False,
             ),

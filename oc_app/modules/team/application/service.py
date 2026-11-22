@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import hashlib
 import re
 import secrets
 from collections.abc import Callable
@@ -18,7 +17,7 @@ from ..domain import (
     parse_selector, project_slug, validate_draft,
 )
 from .graph_authoring import ManagedTeamAuthoring, require_managed
-from .ports import DraftRepository, ExpertComposeWriter, ProfileCatalog
+from .ports import DraftRepository, ProfileCatalog
 from oc_app.platform.change_emission import emit_change
 from oc_app.platform.resource_changes import ChangePublisher
 
@@ -38,7 +37,6 @@ class TeamApplication:
     actor: Callable[[], TeamActor]
     clock: Callable[[], str]
     authorize: Callable[[str], None] | None = None
-    expertcompose: ExpertComposeWriter | None = None
     draft_id: Callable[[], str] = lambda: "trd_" + secrets.token_hex(10)
     managed_authoring: ManagedTeamAuthoring | None = None
     changes: ChangePublisher | None = None
@@ -48,10 +46,6 @@ class TeamApplication:
         emit_change(self.changes, "team", draft_id, scope={
             "read_path": "/v1/team/draft", "query": {"draft_id": draft_id},
         })
-
-    def __post_init__(self) -> None:
-        if self.managed_authoring is not None and self.expertcompose is not None:
-            raise ValueError("Team managed Graph and ExpertCompose writers are mutually exclusive")
 
     def profile_descriptors(self) -> tuple[ProfileDescriptor, ...]:
         """Typed declaration view for peer modules; never expose Role objects."""
@@ -96,7 +90,7 @@ class TeamApplication:
             if not is_candidate_member(spec):
                 continue
             rows.append({"name": spec["profile"], "description": spec["description"],
-                         "hand": spec["hand"], "project": spec.get("project", "one-creator"),
+                         "hand": spec["hand"], "project": spec.get("project", ""),
                          "group": "培养中", "status": "candidate",
                          "draft_id": draft["draft_id"], "title": draft.get("title") or spec["profile"],
                          "created_at": draft.get("created_at")})
@@ -234,57 +228,27 @@ class TeamApplication:
         self.require_tenant("read")
         return {"hands": [hand.to_dict() for hand in self.catalog.hands()]}
 
-    def capability_material(self, kind: str, name: str) -> dict:
-        """Return one content-addressed declaration to Team construction.
-
-        This is the internal-source equivalent of pinning an external
-        candidate.  It keeps optimization and equipment changes on the same
-        change/validation/Draft pipeline as new capability introductions.
-        """
-        require_permission(self.actor().permissions, "team.optimize")
-        self.require_tenant("read")
-        kind, name = str(kind or "").strip(), str(name or "").strip()
-        if kind == "skill":
-            body = self.catalog.skill_body(name)
-            path = f"skills/{name}.md"
-        elif kind == "role":
-            body = self.catalog.profile_body(name)
-            path = f"profiles/{name}.py"
-        else:
-            raise ValueError("内部能力目标当前须为 skill 或 role")
-        if not body:
-            raise ValueError("内部能力目标不存在")
-        raw = bytes(body)
-        return {"kind": kind, "name": name, "path": path,
-                "sha256": hashlib.sha256(raw).hexdigest(), "bytes": len(raw)}
+    #: Who proposed a draft: a person (page or Agent on their behalf) or a
+    #: knowledge-sync session (``reconciliation:<run>``).
+    DRAFT_SOURCES = ("cockpit", "reconciliation:")
 
     def create_draft(self, *, kind: str, title: str, reason: str, name: str,
                      target_scope: str, body: str, effect: str = "",
-                     project: str = "one-creator", source: str = "cockpit") -> dict:
+                     project: str = "", source: str = "cockpit",
+                     idempotency_key: str = "") -> dict:
+        """The one way to propose a Team change; it never decides it.
+
+        ``source`` is ``cockpit`` for a person's draft or ``reconciliation:<run>``
+        for a knowledge-sync session; ``idempotency_key`` lets a repeated
+        submit from the same source return the existing draft.
+        """
         actor = self.actor()
         require_permission(actor.permissions, "team.govern")
         self.require_tenant("create")
-        validate_draft(name=name, target_scope=target_scope, body=body)
-        self.check_draft_body(body)
-        row = {"draft_id": self.draft_id(), "kind": str(kind), "status": "pending",
-               "title": str(title or name), "reason": str(reason or ""),
-               "effect": str(effect or ""), "name": name, "target_scope": target_scope,
-               "body": str(body), "source": str(source or "cockpit"), "created_by": actor.principal_id,
-               "project": str(project), "created_at": self.clock(), "decision": None}
-        self._submit_to_expertcompose(row, actor.principal_id)
-        rows = self.drafts.rows(); rows.append(row); self._save_drafts(rows, row["draft_id"])
-        return {"ok": True, "draft": self._public_draft(row)}
-
-    def submit_draft(self, *, kind: str, title: str, reason: str, name: str,
-                     target_scope: str, body: str, effect: str = "",
-                     project: str = "one-creator", source: str,
-                     idempotency_key: str = "") -> dict:
-        """Submit a construction proposal without granting decision authority."""
-        actor = self.actor()
-        require_permission(actor.permissions, "team.optimize")
-        self.require_tenant("create")
-        if not str(source).startswith(("team-construction:", "reconciliation:")):
-            raise ValueError("Team drafts require a governed construction or reconciliation source")
+        source = str(source or "cockpit")
+        if source != "cockpit" and not (source.startswith("reconciliation:")
+                                        and len(source) > len("reconciliation:")):
+            raise ValueError("Team draft source must be cockpit or reconciliation:<run>")
         key = str(idempotency_key or "").strip()
         if len(key) > 256:
             raise ValueError("draft idempotency_key must be at most 256 characters")
@@ -293,7 +257,7 @@ class TeamApplication:
         rows = self.drafts.rows()
         if key:
             existing = next((row for row in rows
-                             if row.get("source") == str(source)
+                             if row.get("source") == source
                              and row.get("idempotency_key") == key), None)
             if existing:
                 return {"ok": True, "draft": self._public_draft(existing),
@@ -301,10 +265,9 @@ class TeamApplication:
         row = {"draft_id": self.draft_id(), "kind": str(kind), "status": "pending",
                "title": str(title or name), "reason": str(reason or ""),
                "effect": str(effect or ""), "name": name, "target_scope": target_scope,
-               "body": str(body), "source": str(source), "created_by": actor.principal_id,
-               "idempotency_key": key,
-               "project": str(project), "created_at": self.clock(), "decision": None}
-        self._submit_to_expertcompose(row, actor.principal_id)
+               "body": str(body), "source": source, "created_by": actor.principal_id,
+               **({"idempotency_key": key} if key else {}),
+               "project": str(project or ""), "created_at": self.clock(), "decision": None}
         rows.append(row); self._save_drafts(rows, row["draft_id"])
         return {"ok": True, "draft": self._public_draft(row)}
 
@@ -343,32 +306,8 @@ class TeamApplication:
             raise ValueError("managed_team_authoring_unavailable")
         if decision == "approve" and not isinstance(yaml.safe_load(rows[index]["body"]), dict):
             raise ValueError("Team draft body must be a YAML mapping")
-        expertcompose = rows[index].get("expertcompose")
-        published = None
-        if self.expertcompose is not None and isinstance(expertcompose, dict):
-            published = self.expertcompose.decide(
-                expertcompose,
-                decision=decision,
-                note=str(note or ""),
-                actor=actor.principal_id,
-            )
         updated = decide_draft(rows[index], decision=decision,
                                decided_by=actor.principal_id, at=self.clock(), note=note)
-        if published is not None:
-            updated["expertcompose"] = published
-            if decision == "approve":
-                decision_value = dict(updated.get("decision") or {})
-                activated = published.get("activation") == "active"
-                decision_value["result"] = {
-                    "release_id": published.get("release_id"),
-                    "binding_id": published.get("binding_id"),
-                    "next_step": (
-                        "The approved Blueprint is now the Scope's published ExpertNet."
-                        if activated
-                        else "Update the pinned release and ScopeBinding to activate this ExpertNet."
-                    ),
-                }
-                updated["decision"] = decision_value
         rows[index] = updated; self._save_drafts(rows, draft_id)
         result = (updated.get("decision") or {}).get("result")
         return {"ok": True, "draft_id": draft_id, "result": result,
@@ -505,11 +444,6 @@ class TeamApplication:
     def require_tenant(self, action: str) -> None:
         if self.authorize is not None:
             self.authorize(action)
-
-    def _submit_to_expertcompose(self, row: dict, actor: str) -> None:
-        if self.expertcompose is None:
-            return
-        row["expertcompose"] = self.expertcompose.submit(row, actor=actor)
 
     def _project_scope(self, project: str) -> str:
         return project_slug(project)

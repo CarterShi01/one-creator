@@ -152,8 +152,6 @@ def cold_runtime(*, storage_root=None, plan_lease_refresher=None, observed_effec
     with patch.dict(os.environ, {
         "OC_RUNTIME_PROFILE": "personal",
         "OC_ACCOUNT_SESSION_SECRET": "runtime-review-test-session-secret-32-bytes",
-        "OC_EXPERTCOMPOSE_URL": "",
-        "OC_EXPERTCOMPOSE_RELEASE_MANIFEST": "",
     }, clear=False), patch("sqlite3.connect", side_effect=AssertionError("No business SQL")) as sql:
         compiled = compile_application(replace(app, channels=ColdRuntime))
     if observed_effects is not None:

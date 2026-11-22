@@ -537,8 +537,8 @@ class ManagedOCGraph:
         from .graph_team_drafts import ManagedTeamDrafts
         services = getattr(getattr(self.compiled.index, "channels", None), "services", None)
         team = getattr(services, "team_api", None)
-        if team is None or getattr(team, "expertcompose", None) is not None:
-            return None  # ExpertCompose deployments keep their single writer
+        if team is None:
+            return None
         if team.managed_authoring is not None:
             raise ValueError("Team managed Graph permits only one authoring authority")
         self.team_authoring = ManagedTeamDrafts(
@@ -730,12 +730,6 @@ class ManagedOCGraph:
                          "definition_digest": record.state.definition_digest})
         return {"graph_id": self.graph_id, "head": history.head.revision, "revisions": rows}
 
-    def diff_view(self, before: str, after: str) -> dict:
-        from contexture.core.graph.diff import definition_diff
-        a, b = self.owner.read(self.graph_id, before), self.owner.read(self.graph_id, after)
-        return {"graph_id": self.graph_id, "from": a.revision, "to": b.revision,
-                "diff": definition_diff(a.definition, b.definition).as_json()}
-
     def node_history_view(self, node_id: str) -> dict:
         history = self.owner.history(self.graph_id)
         return {"graph_id": self.graph_id, "node_id": node_id,
@@ -854,9 +848,7 @@ async def _json_body(receive) -> dict:
 class ManagedGraphHttp:
     """C1/C5 human graph management over the served OC graph.
 
-    ``GET  /v1/graph/status``                   release state (any signed-in caller)
     ``GET  /v1/graph/history?limit=N``          revisions, newest first
-    ``GET  /v1/graph/diff?from=A&to=B``         definition diff between revisions
     ``GET  /v1/graph/node-history?node_id=X``   revisions that changed one node
     ``POST /v1/graph/revert``                   {target_revision, node_ids?, reason?}
 
@@ -885,7 +877,7 @@ class ManagedGraphHttp:
         method = str(scope.get("method") or "GET").upper()
         route = path[len(self.PREFIX):]
         expected = "POST" if route in {"revert", "project-navigation/refresh"} else "GET"
-        if route not in {"status", "history", "diff", "node-history", "revert", "role-map-surface",
+        if route not in {"history", "node-history", "revert", "role-map-surface",
                          "project-navigation", "project-navigation/refresh"}:
             await send_json(send, 404, {"error": "not_found"})
             return True
@@ -902,14 +894,10 @@ class ManagedGraphHttp:
                 context = self.graph.policy.principal_context(principal)
                 if "graph.read" not in context.host_permissions:
                     raise GraphError("permission_denied", "Graph read permission required")
-                if route == "status":
-                    value = self.graph.status_view()
-                elif self.graph.owner is None:
+                if self.graph.owner is None:
                     raise GraphError("not_ready", "Managed graph is not serving")
                 elif route == "history":
                     value = self.graph.history_view(limit=int(query.get("limit", "50")))
-                elif route == "diff":
-                    value = self.graph.diff_view(query["from"], query["to"])
                 elif route == "node-history":
                     value = self.graph.node_history_view(query["node_id"])
                 elif route == "project-navigation":

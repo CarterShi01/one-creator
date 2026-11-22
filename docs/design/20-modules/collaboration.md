@@ -37,18 +37,20 @@ Team 的 Profile 是可分配的能力声明；[Hand](../glossary.md#hand) 是�
 规划先读取 Profile description，再检查候选结构，最后将 0/1/N Profile 分配写入 Task。
 Profile ref、责任和版本由 Work 保存为分配证据；机器与会话不写进能力定义。
 
-Team 的草稿流程提供创建、列表、读取、Graph review、决策和 dispatch/status。
+Team 的草稿流程提供创建、列表、读取、Graph review、决策和 dispatch/status（review、dispatch、status 只有 MCP Tool，没有 HTTP 路由）。
+建草案只有一个入口 `create_draft`（权限 `team.govern`），`source` 为 `cockpit`（人）或 `reconciliation:<run>`（知识同步），
+带 `idempotency_key` 时同一来源重复提交返回原草案；正文必填，不再有默认正文或默认项目。
 **草稿正文只有一种格式**：一份 `oc.team-graph-draft/1` YAML（`op` 为 add_skill、update_skill、add_profile、
 update_profile 或 bind_tool；格式规则在 `oc_app/modules/team/domain/graph_draft.py`，例子在 `team/capture` 过程里）。
-托管团队只能把这种正文翻译成精确的图事务，所以自由文本草稿在创建时（`create_draft`、`submit_draft`，
+托管团队只能把这种正文翻译成精确的图事务，所以自由文本草稿在创建时（`create_draft`，
 包括知识同步的团队落点）就被拒绝并说明原因，不再接受一份永远批不了的草稿；没有托管团队的静态目录和测试端口仍接受任意非空正文。
 **批准只有一条路径**：`decide_draft(approve)` 在调用方没带 `reviewed_digest`（或草稿还没有 review）时自己先做
 review（propose + review），再按该摘要批准；带了摘要则只批准那一份。页面、手机和 Agent 都调用同一个
 `POST /v1/team/draft-decision` / `team/ops/govern/decide-draft`，不需要先单独调 review。
 批准后在同一请求内提交到托管运行图并请求发布。
 团队名册读取（`GET /v1/team/roster`、`list_roster`）另带 `candidates`：由待决的 add_profile 草稿在读取时算出的
-「培养中」成员（只给有 `team.govern` 权限的人），不建表。托管图的版本历史、差异与回滚接口（`/v1/graph/history`、
-`/v1/graph/diff`、`/v1/graph/revert`）保留；团队页成员对象的「历史版本」用 `/v1/graph/node-history` 列出改过该成员的修订，
+「培养中」成员（只给有 `team.govern` 权限的人），不建表。托管图的版本历史与回滚接口（`/v1/graph/history`、
+`/v1/graph/revert`）保留（`/v1/graph/status`、`/v1/graph/diff` 没有页面使用，已删）；团队页成员对象的「历史版本」用 `/v1/graph/node-history` 列出改过该成员的修订，
 并用带 `node_ids` 的 `/v1/graph/revert` 只退回这个成员。
 草稿经 MCP（`team/capture`、`team/hire`、`team/organize` 与 `team/ops/govern`）、会话归档方案和团队页的「编辑」产生，
 在团队页右栏 Review 里决定；页面、手机审阅页和 MCP 走同一条决定路径。

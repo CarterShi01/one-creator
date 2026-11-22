@@ -21,7 +21,8 @@ from oc_app.modules.authorization.domain.policies import authorize
 
 
 def check() -> None:
-    assert CATALOG_VERSION == 4
+    assert CATALOG_VERSION == 5
+    assert "team.optimize" in RETIRED_CAPABILITY_IDS and "team.optimize" not in CAPABILITY_IDS
     assert "assistant.use" in RETIRED_CAPABILITY_IDS
     assert "assistant.use" not in CAPABILITY_IDS
     assert normalize_overrides({"assistant.use": False}) == ()

@@ -1,7 +1,7 @@
-from .ports import DraftRepository, ExpertComposeWriter, ProfileCatalog
+from .ports import DraftRepository, ProfileCatalog
 from .service import TeamActor, TeamApplication
 
 __all__ = [
-    "DraftRepository", "ExpertComposeWriter", "ProfileCatalog", "TeamActor",
+    "DraftRepository", "ProfileCatalog", "TeamActor",
     "TeamApplication",
 ]
