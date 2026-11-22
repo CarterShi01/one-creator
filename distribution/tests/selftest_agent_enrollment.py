@@ -156,6 +156,27 @@ class EnrollmentTests(unittest.TestCase):
 
 
 class BootstrapIntegrationTests(unittest.TestCase):
+    def test_pristine_cli_recovers_connected_endpoint_from_client_state(self):
+        SCRATCH.mkdir(parents=True, exist_ok=True)
+        with tempfile.TemporaryDirectory(prefix="cli-endpoint-state-", dir=SCRATCH) as directory:
+            root = Path(directory)
+            home = root / "home"
+            saved = home / ".oc/client/app-base-url"
+            saved.parent.mkdir(parents=True)
+            saved.write_text("https://carter-oc.example/\n")
+            saved.chmod(0o600)
+            source = (ROOT / "distribution/cli/oc").read_text()
+            source = source[:source.rfind('\ncase "${1:-}"')]
+            script = root / "oc"
+            script.write_text(source + "\n_oc_app_base\n")
+            environment = {**os.environ, "HOME": str(home)}
+            environment.pop("OC_APP_BASE_URL", None)
+            result = subprocess.run(
+                ["bash", str(script)], env=environment, capture_output=True, text=True,
+            )
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertEqual(result.stdout.strip(), "https://carter-oc.example")
+
     def test_copilot_reuses_existing_generic_device_grant_without_new_permission_kind(self):
         SCRATCH.mkdir(parents=True, exist_ok=True)
         with tempfile.TemporaryDirectory(prefix="copilot-device-grant-", dir=SCRATCH) as directory:

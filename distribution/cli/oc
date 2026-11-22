@@ -469,10 +469,22 @@ _detect_hand() {
 }
 
 _oc_app_base() {
-  local selected="${OC_APP_BASE_URL:-}" stamped="__OC_APP_BASE_URL__"
+  local selected="${OC_APP_BASE_URL:-}" stamped="__OC_APP_BASE_URL__" saved
   selected="${selected%/}"
   if [ -z "$selected" ]; then
     case "$stamped" in http://*|https://*) selected="${stamped%/}";; esac
+  fi
+  # A connected Client owns its endpoint in private durable state.  The
+  # server-stamped launcher normally carries the same value, but a repo
+  # fast-path sync or recovery copy may intentionally restore the pristine
+  # launcher.  Such a copy must remain usable without making the person export
+  # an implementation variable again.
+  if [ -z "$selected" ]; then
+    saved="$HOME/.oc/client/app-base-url"
+    if [ -f "$saved" ] && [ ! -L "$saved" ]; then
+      selected="$(sed -n '1p' "$saved")"
+      selected="${selected%/}"
+    fi
   fi
   case "$selected" in
     http://*|https://*) printf '%s\n' "$selected";;
