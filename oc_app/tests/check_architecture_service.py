@@ -53,14 +53,14 @@ async def check() -> None:
     tools = tuple(tool.name for tool in listed)
     assert tools == ("contexture_discover", "contexture_inspect", "contexture_open")
     assert tuple(tool.title for tool in listed) == (
-        "浏览 One Creator 架构",
-        "比较 One Creator 架构对象",
-        "打开 One Creator 架构对象",
+        "浏览 OC 架构",
+        "比较 OC 架构对象",
+        "打开 OC 架构对象",
     )
     assert tuple(tool.annotations.title for tool in listed) == tuple(
         tool.title for tool in listed
     )
-    assert wire._lowlevel_server.title == "One Creator 架构"
+    assert wire._lowlevel_server.title == "OC 架构"
     cards = (await host.server.surface.api.discover())["roles"]
     assert tuple((card["ref"], card["title"]) for card in cards) == (
         ("one-creator-system", "系统架构"),
@@ -70,9 +70,9 @@ async def check() -> None:
     english = host.compiled.server(locale="en-US")
     english_wire = english.build()
     assert english.locale == "en"
-    assert english_wire._lowlevel_server.title == "One Creator Architecture"
+    assert english_wire._lowlevel_server.title == "OC Architecture"
     assert tuple(tool.title for tool in await english_wire.list_tools()) == (
-        "Browse One Creator architecture",
+        "Browse OC architecture",
         "Compare architecture objects",
         "Open an architecture object",
     )

@@ -12,7 +12,7 @@ test("J10 Persona 区分数据源、存储与双 Role Map 的运行事实", jour
   observeTransport(page, transport);
   try {
     await test.step("C090 数据源与存储健康是两个明确视角", async () => {
-      await enter(page, "/?v=onboarding&system=health", "数据源健康");
+      await enter(page, "/?v=system&system=health", "数据源健康");
       await expect(page.getByText("事实台账")).toBeVisible();
       if (mode === "contract") {
         await expect(page.getByRole("status")).toContainText("部分来源暂时不可用");
@@ -57,7 +57,7 @@ test("J10 Persona 区分数据源、存储与双 Role Map 的运行事实", jour
     });
 
     await test.step("C092 声明架构与运行命令面可独立切换和恢复", async () => {
-      await enter(page, "/?v=onboarding&system=architecture", /系统架构|能力架构|架构/);
+      await enter(page, "/?v=system&system=architecture", /系统架构|能力架构|架构/);
       const tabs = page.getByRole("navigation", { name: "架构工作视角" });
       await expect(tabs.getByRole("link", { name: "声明架构" })).toHaveAttribute("aria-current", "page");
       await tabs.getByRole("link", { name: "运行命令面" }).click();

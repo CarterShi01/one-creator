@@ -31,7 +31,7 @@ URL 保存用户能复原的对象与视角，局部存储只保存允许的偏�
 | Project 内容 | `content_view`、`path`、`doc`、`promotion` | 目录、正文或候选审核 |
 | Work | `v=work`、`project`、`work_view`、`task`、`sel` | 项目筛选、Root 与执行节点 |
 | Team | `v=team`、`team_node`、`team_view` | 目录与精确节点 |
-| System | `v=onboarding`、`system` 和页面参数 | 权限、健康、文件、架构等对象 |
+| System | `v=system`、`system`（files / settings / health / architecture）和页面参数 | 文件；设置里的成员与权限、访问地址、版本更新；诊断里的健康与架构 |
 
 `project` 不选表示所有可见任务，`none` 表示无项目任务，不强制每个 Task 都属于 Project。
 Root 看板与执行 DAG 不是两个同义列表；前者一张卡对应完整事项，后者才展开执行闭包。
@@ -90,7 +90,7 @@ partial 仍保留已读内容，其他中断态显示状态面板。具体来源
 ## 导航与端差异
 
 全局层级固定为消息、Agent、项目、团队、工作、系统。二级导航来自同一分支模型；
-组件开关和平台支持决定可见分支，对象自己的分区与视角仍由工作面提供。
+平台支持决定可见分支，对象自己的分区与视角仍由工作面提供；Agent、工作的视角只在页内页签。
 每个 surface 当前声明 desktop/web 支持，mobile 清单只保留消息、执行、
 工作看板/依赖图和文件，共 5 面（`frontend/frontend-core/src/surface.ts` 的 `MOBILE_SURFACES`）。清单不替代细粒度写权限，也不保证所有手机控件均可写。
 

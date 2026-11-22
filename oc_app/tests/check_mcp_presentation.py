@@ -96,21 +96,21 @@ async def check() -> None:
 
     chinese_wire = chinese.build()
     english_wire = english.build()
-    assert chinese_wire._lowlevel_server.title == "One Creator"
-    assert english_wire._lowlevel_server.title == "One Creator"
+    assert chinese_wire._lowlevel_server.title == "OC"
+    assert english_wire._lowlevel_server.title == "OC"
     assert tuple(tool.title for tool in await chinese_wire.list_tools()) == (
-        "浏览 One Creator 能力",
-        "比较 One Creator 能力",
-        "打开 One Creator 能力",
-        "读取 One Creator 数据",
-        "执行 One Creator 变更",
+        "浏览 OC 能力",
+        "比较 OC 能力",
+        "打开 OC 能力",
+        "读取 OC 数据",
+        "执行 OC 变更",
     )
     assert tuple(tool.title for tool in await english_wire.list_tools()) == (
-        "Browse One Creator capabilities",
-        "Compare One Creator capabilities",
-        "Open a One Creator capability",
-        "Read One Creator data",
-        "Make a One Creator change",
+        "Browse OC capabilities",
+        "Compare OC capabilities",
+        "Open an OC capability",
+        "Read OC data",
+        "Make an OC change",
     )
     assert all("instructions" not in card for card in english_cards)
 

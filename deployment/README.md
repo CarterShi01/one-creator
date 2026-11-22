@@ -63,7 +63,7 @@ curl -fsSL https://oc.enjoyapier.cloud/install.sh | sudo bash
 ```
 
 After that the product checks for updates every six hours with a randomized
-delay. An account manager may also use System → 接入与权限 → 版本更新 →
+delay. An account manager may also use System → 设置 → 版本更新 →
 立即检查并更新. Both paths use the same root-owned updater: it accepts no URL,
 path or command from the browser, fetches only the fixed official catalog,
 verifies its pinned Ed25519 signature and digests, prepares while OC stays
@@ -80,7 +80,7 @@ must connect again with the new one.
 
 An account manager can also see the address and the certificate, and move a
 private-cloud OC to another IP or domain, in the product itself: System →
-接入与权限 → 访问地址 (`GET|POST /v1/system/address`). The running supervisor
+设置 → 访问地址 (`GET|POST /v1/system/address`). The running supervisor
 applies that request by stopping its services, switching the address and
 starting them again in the same process, so systemd sees no restart. Turning
 an OC local-only, or a local one public, stays a decision made on the machine

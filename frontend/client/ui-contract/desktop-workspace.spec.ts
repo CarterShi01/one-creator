@@ -29,7 +29,7 @@ test("one desktop sidebar contains all registered primary and nested product des
   await expect(page.locator(".oc-system-top-bar, .oc-next-mobile-nav")).toHaveCount(0);
   const navigation = page.getByRole("navigation", { name: "业务导航", exact: true });
   await expect(navigation).toHaveCount(1);
-  const ids = ["agent", "projects", "team", "work", "automation", "system", "agent-connections", "agent-connect", "work-board", "work-dag", "automation-router", "automation-messages", "automation-running", "automation-schedules", "connections", "health", "files", "architecture"];
+  const ids = ["agent", "projects", "team", "work", "automation", "system", "automation-router", "automation-messages", "automation-running", "automation-schedules", "system-files", "system-settings", "system-diagnostics"];
   const found = new Set<string>();
   const collect = async () => {
     for (const destination of await navigation.locator("[data-navigation-id]:visible").all()) {
@@ -39,8 +39,6 @@ test("one desktop sidebar contains all registered primary and nested product des
       await expect(destination).not.toHaveAttribute("href", /surface=/);
     }
   };
-  await collect();
-  await navigation.getByRole("button", { name: "展开工作", exact: true }).click();
   await collect();
   await navigation.getByRole("button", { name: "展开自动化", exact: true }).click();
   await collect();
@@ -58,15 +56,18 @@ test("desktop category preview keeps one branch open without changing the curren
   await page.goto(desktop("/cockpit?v=agent"));
   const navigation = page.getByRole("navigation", { name: "业务导航" });
   const before = page.url();
-  await navigation.getByRole("button", { name: "展开工作", exact: true }).click();
+  await navigation.getByRole("button", { name: "展开自动化", exact: true }).click();
   await expect(page).toHaveURL(before);
   await expect(page.getByRole("heading", { name: "Agent", exact: true, level: 1 })).toBeVisible();
-  await expect(navigation.getByRole("link", { name: "依赖图", exact: true })).toBeVisible();
+  await expect(navigation.getByRole("link", { name: "执行", exact: true })).toBeVisible();
+  // Agent and 工作 list only their top level (08-A7).
+  await expect(navigation.getByRole("button", { name: "展开工作", exact: true })).toHaveCount(0);
+  await expect(navigation.getByRole("link", { name: "依赖图", exact: true })).toHaveCount(0);
   await expect(navigation.getByRole("link", { name: "接入新 Agent", exact: true })).toHaveCount(0);
   await navigation.getByRole("button", { name: "展开系统", exact: true }).click();
-  await expect(navigation.getByRole("link", { name: "依赖图", exact: true })).toHaveCount(0);
-  await expect(navigation.getByRole("link", { name: "健康", exact: true })).toBeVisible();
-  await navigation.getByRole("link", { name: "健康", exact: true }).click();
+  await expect(navigation.getByRole("link", { name: "执行", exact: true })).toHaveCount(0);
+  await expect(navigation.getByRole("link", { name: "诊断", exact: true })).toBeVisible();
+  await navigation.getByRole("link", { name: "诊断", exact: true }).click();
   await expect(page).toHaveURL(/system=health/);
 });
 
@@ -76,7 +77,7 @@ test("domain navigation remains available when the sidebar or its branch is coll
   // Agent's two tabs live in the page itself, so collapsing the branch or the sidebar loses nothing.
   const views = page.getByRole("navigation", { name: "Agent 视图" });
   await expect(views.getByRole("link")).toHaveText(["已连接 2", "接入新 Agent"]);
-  await navigation.getByRole("button", { name: "收起Agent", exact: true }).click();
+  await expect(navigation.getByRole("button", { name: "收起Agent", exact: true })).toHaveCount(0);
   await views.getByRole("link", { name: "接入新 Agent", exact: true }).click();
   await expect(page).toHaveURL(/agent_view=connect/);
   await page.locator("[data-desktop-collapse]").click();
@@ -134,9 +135,9 @@ const scenarios = [
   { name: "project-work", path: "/cockpit?v=work&project=algorithm_practice", surface: "work.board", text: "DP 状态定义复盘" },
   { name: "team-roles", path: "/cockpit?v=team", surface: "team.roles", text: "个内置" },
   { name: "team-object", path: "/cockpit?v=team&obj=role%3Aarchitect", surface: "team.object", text: "约束系统边界并审阅演进证据。" },
-  { name: "architecture", path: "/cockpit?v=onboarding&system=architecture", surface: "system.architecture", text: "Role 架构与运行边界" },
-  { name: "system-access", path: "/cockpit?v=onboarding&connection_view=members", surface: "system.connections", text: "成员与权限" },
-  { name: "system-health", path: "/cockpit?v=onboarding&system=health", surface: "system.health", text: "数据源健康" },
+  { name: "architecture", path: "/cockpit?v=system&system=architecture", surface: "system.architecture", text: "Role 架构与运行边界" },
+  { name: "system-settings", path: "/cockpit?v=system&system=settings", surface: "system.settings", text: "成员与权限" },
+  { name: "system-health", path: "/cockpit?v=system&system=health", surface: "system.health", text: "数据源健康" },
   { name: "work-dag", path: "/cockpit?v=work&work_view=dag&task=305&sel=305", surface: "work.dag", text: "这是最后一步" },
 ];
 
@@ -279,7 +280,7 @@ test("palette keyboard, focus containment and persisted collapse do not change b
 test("detail split width survives reload after a keyboard resize", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   // 系统 › 架构 keeps a persistent detail split (Work moved onto the resource page in round one).
-  await page.goto("/cockpit?v=onboarding&system=architecture");
+  await page.goto("/cockpit?v=system&system=architecture");
   const separator = page.getByRole("separator", { name: "调整详情分栏" });
   await expect(separator).toBeVisible();
   const detail = page.locator(".oc-floorplan__detail");

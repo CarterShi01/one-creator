@@ -4,7 +4,7 @@ import test from "node:test";
 
 import { canonicalizeRoute, resolveSurface, SURFACE_MANIFEST } from "@frontend/frontend-core";
 import {
-  activeDomain, activeNavigationPath, navigationBranches, navigationBranchesFor, navigationNodeIsCurrent,
+  activeDomain, activeNavigationLeaf, activeNavigationPath, navigationBranches, navigationBranchesFor, navigationNodeIsCurrent,
 } from "../../src/app/navigation/navigation.model.ts";
 import { handbookLink } from "../../src/app/handbook.ts";
 
@@ -28,8 +28,14 @@ test("retired link forms land on 项目 / 团队 / 工作 / Agent / 系统", () 
     ["/?v=map&kind=projects&obj=project%3Ademo&ptab=work&work_view=dag&task=9&sel=10", "/?v=work&work_view=dag&project=demo&task=9&sel=10"],
     ["/?v=map&kind=tasks&task_view=dag&task=9", "/?v=work&work_view=dag&task=9"],
     ["/?v=map&kind=team&team_area=governance", "/?v=team"],
-    ["/?v=map&kind=architecture", "/?v=onboarding&system=architecture"],
-    ["/?v=onboarding&system=map", "/?v=onboarding&system=architecture"],
+    ["/?v=map&kind=architecture", "/?v=system&system=architecture"],
+    ["/?v=onboarding&system=map", "/?v=system&system=architecture"],
+    // 系统 moved from `v=onboarding` to `v=system` (文件 · 设置 · 诊断).
+    ["/?v=onboarding&connection_view=members", "/?v=system&system=settings"],
+    ["/?v=onboarding&connection_view=update", "/?v=system&system=settings&settings_view=update"],
+    ["/?v=onboarding&system=health&health_view=storage", "/?v=system&system=health&health_view=storage"],
+    ["/?v=onboarding&system=files&path=team", "/?v=system&system=files&path=team"],
+    ["/?v=system", "/?v=system&system=files"],
     // The 外部 Agent page was removed; its links and the retired chat forms land on Agent.
     ["/?v=chat&provider_target=project%3A%2F%2Fdemo", "/?v=agent"],
     ["/?v=agent&agent_view=providers&provider_target=project%3A%2F%2Fdemo", "/?v=agent"],
@@ -55,21 +61,24 @@ test("retired link forms land on 项目 / 团队 / 工作 / Agent / 系统", () 
   ];
   for (const [input, expected] of cases) assert.equal(canonicalizeRoute(input).href, expected, input);
   // `system=files` is the Files page now, not an alias for project memory.
-  assert.equal(resolveSurface("/?v=onboarding&system=files&path=team").surfaceId, "system.files");
+  assert.equal(resolveSurface("/?v=system&system=files&path=team").surfaceId, "system.files");
+  assert.equal(resolveSurface("/?v=onboarding&connection_view=address").surfaceId, "system.settings");
 });
 
 test("navigation reads Agent · 项目 · 团队 · 工作 · 自动化 · 系统 with the agreed sub-items", () => {
+  // Agent and 工作 list only their top level: their views are tabs on the page.
   assert.deepEqual(navigationBranches.map((branch) => branch.label), ["Agent", "项目", "团队", "工作", "自动化", "系统"]);
   const children = Object.fromEntries(navigationBranches.map((branch) => [branch.id, branch.children.map((node) => node.label)]));
-  assert.deepEqual(children.agent, ["已连接", "接入新 Agent"]);
+  assert.deepEqual(children.agent, []);
   assert.deepEqual(children.projects, []);
   assert.deepEqual(children.team, []);
-  assert.deepEqual(children.work, ["看板", "依赖图"]);
+  assert.deepEqual(children.work, []);
   assert.deepEqual(children.automation, ["中控", "消息", "执行", "定时"]);
   // The modules whose waiting items and unseen changes show beside their entry.
   assert.deepEqual(navigationBranches.filter((branch) => branch.attention).map((branch) => [branch.id, branch.attention]),
     [["projects", "project"], ["team", "team"], ["work", "work"], ["automation", "automation"], ["system", "system"]]);
-  assert.deepEqual(children.system, ["接入与权限", "健康", "文件", "架构"]);
+  assert.deepEqual(children.system, ["文件", "设置", "诊断"]);
+  for (const node of navigationBranches) assert.equal("component" in node, false, node.id);
   for (const branch of navigationBranches) {
     for (const node of [branch, ...branch.children]) {
       assert.equal(canonicalizeRoute(node.href).href, node.href, `${node.id} links to a canonical route`);
@@ -89,10 +98,18 @@ test("active domain, current leaf and component follow the new surfaces", () => 
   assert.equal(domain("/cockpit?v=work&work_view=dispatch"), "automation");
   assert.equal(domain("/cockpit?v=work&work_view=dag"), "work");
   assert.equal(domain("/cockpit?v=onboarding&system=files"), "system");
+  assert.equal(domain("/cockpit?v=system&system=settings"), "system");
   assert.equal(domain("/cockpit?v=map&kind=architecture"), "system");
   const work = navigationBranches.find((branch) => branch.id === "work");
-  assert.deepEqual(activeNavigationPath(work, "work.dag").map((node) => node.id), ["work-dag"]);
-  assert.deepEqual(activeNavigationPath(work, "work.automation").map((node) => node.id), ["work-board"]);
+  assert.equal(navigationNodeIsCurrent(work, "work.dag"), true);
+  assert.equal(navigationNodeIsCurrent(work, "work.automation"), true);
+  const agent = navigationBranches.find((branch) => branch.id === "agent");
+  assert.equal(navigationNodeIsCurrent(agent, "agent.connect"), true);
+  const system = navigationBranches.find((branch) => branch.id === "system");
+  assert.equal(activeNavigationLeaf(system, "system.architecture")?.id, "system-diagnostics");
+  assert.equal(activeNavigationLeaf(system, "system.health")?.id, "system-diagnostics");
+  assert.equal(activeNavigationLeaf(system, "system.settings")?.id, "system-settings");
+  assert.equal(activeNavigationLeaf(system, "system.files")?.id, "system-files");
   const team = navigationBranches.find((branch) => branch.id === "team");
   assert.equal(navigationNodeIsCurrent(team, "team.object"), true);
   const automation = navigationBranches.find((branch) => branch.id === "automation");
@@ -100,16 +117,14 @@ test("active domain, current leaf and component follow the new surfaces", () => 
   assert.deepEqual(activeNavigationPath(automation, "automation.router").map((node) => node.id), ["automation-router"]);
 });
 
-test("components and platforms narrow the branches without losing a landing page", () => {
-  const all = new Set(["core", "projects", "work", "expert_teams"]);
-  assert.deepEqual(navigationBranchesFor(new Set(["core"])).map((branch) => branch.id), ["system"]);
-  assert.deepEqual(navigationBranchesFor(all).map((branch) => branch.id), ["agent", "projects", "team", "work", "automation", "system"]);
-  const mobile = navigationBranchesFor(all, "mobile");
+test("platforms narrow the branches without losing a landing page", () => {
+  assert.deepEqual(navigationBranchesFor().map((branch) => branch.id), ["agent", "projects", "team", "work", "automation", "system"]);
+  const mobile = navigationBranchesFor("mobile");
   assert.deepEqual(mobile.map((branch) => branch.id), ["work", "automation", "system"]);
   assert.deepEqual(mobile.find((branch) => branch.id === "automation").children.map((node) => node.id), ["automation-messages", "automation-running"]);
   assert.equal(mobile.find((branch) => branch.id === "automation").href, "/cockpit?v=automation&automation_view=messages");
-  assert.deepEqual(mobile.find((branch) => branch.id === "system").children.map((node) => node.id), ["files"]);
-  assert.equal(mobile.find((branch) => branch.id === "system").href, "/cockpit?v=onboarding&system=files");
+  assert.deepEqual(mobile.find((branch) => branch.id === "system").children.map((node) => node.id), ["system-files"]);
+  assert.equal(mobile.find((branch) => branch.id === "system").href, "/cockpit?v=system&system=files");
 });
 
 test("every surface has a same-origin handbook chapter", () => {
@@ -126,9 +141,10 @@ test("handbook help distinguishes observation, execution, files and direction jo
     ["/cockpit?v=agent", "02-connect-machine.html"],
     ["/cockpit?v=projects&obj=project%3Ademo&extension=intent", "04-project.html"],
     ["/cockpit?v=onboarding&system=integrations", "13-recovery.html"],
-    ["/cockpit?v=onboarding&system=files", "11-information-and-knowledge.html"],
+    ["/cockpit?v=system&system=files", "11-information-and-knowledge.html"],
+    ["/cockpit?v=system&system=architecture", "12-team.html"],
     ["/cockpit?v=work&work_view=automation&project=demo", "09-automatic-work.html"],
-    ["/cockpit?v=onboarding&connection_view=members", "14-owner-administration.html"],
+    ["/cockpit?v=system&system=settings", "14-owner-administration.html"],
   ];
   for (const [href, file] of cases) {
     const surface = resolveSurface(href);

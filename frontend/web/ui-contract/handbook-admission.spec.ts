@@ -18,12 +18,12 @@ test("the global handbook entry follows the current product surface", async ({ p
   await page.getByRole("button", { name: /账户菜单/ }).click();
   await expect(page.getByRole("link", { name: "帮助与文档" })).toHaveAttribute("href", "/handbook/04-project.html");
 
-  await page.goto("/?v=onboarding&connection_view=members");
+  await page.goto("/?v=system&system=settings");
   await page.getByRole("button", { name: /账户菜单/ }).click();
   await expect(page.getByRole("link", { name: "帮助与文档" })).toHaveAttribute("href", "/handbook/14-owner-administration.html");
 
   for (const [route, chapter] of [
-    ["/?v=onboarding&system=files", "11-information-and-knowledge"],
+    ["/?v=system&system=files", "11-information-and-knowledge"],
     ["/?v=automation&automation_view=schedules", "10-agent-and-automation"],
     ["/?v=automation&automation_view=running", "09-automatic-work"],
     ["/?v=automation", "06-daily-loop"],
@@ -79,7 +79,7 @@ test("Owner invitation preauthorizes an email without issuing a local secret", a
     } });
   });
 
-  await page.goto("/?v=onboarding&connection_view=members");
+  await page.goto("/?v=system&system=settings");
   await page.getByLabel("账号 ID").fill("partner-a");
   await page.getByLabel("登录邮箱").fill("partner@example.test");
   await page.getByLabel("显示名称").fill("Partner A");

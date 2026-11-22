@@ -92,8 +92,8 @@ optional project directory controlled from the path bar. Narrow directory
 selection uses HTML dialog with Escape/focus restoration; choosing a project
 does not replace its existing features or mutation handlers.
 
-The package exports `DesktopWorkspaceShell`, `WorkspaceCommandPalette` and
-`registeredWorkspaceDestinations` (`src/index.ts`). Its entry never imports Web.
+The package has no library entry: `src/main.tsx` is the only entry and nothing
+imports `@frontend/client`. It never imports Web.
 `@/…` always means the shared Workspace kernel, not this package or Web.
 
 Stable selectors remain `[data-workspace-shell="desktop"]`, `[data-desktop-sidebar]`,

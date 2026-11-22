@@ -82,7 +82,7 @@ export const DenseOperationsDark: Story = {
   render: () => <div data-oc-theme="dark" style={{ minHeight: "100vh" }}><F5DenseOperations
     label="基础设施健康"
     state="partial"
-    route={{ canonicalHref: "/cockpit?v=onboarding&system=health", restorationKey: "health-table" }}
+    route={{ canonicalHref: "/cockpit?v=system&system=health", restorationKey: "health-table" }}
     identity={<IdentityBand eyebrow="System · health" title="运行健康" />}
     toolbar={<><button type="button">全部来源</button><button type="button">只看异常</button></>}
     primary={<table id="health-table" tabIndex={-1} style={{ width: "100%" }}><thead><tr><th>来源</th><th>状态</th><th>新鲜度</th></tr></thead><tbody><tr><td>Object DB</td><td>正常</td><td>2 分钟</td></tr><tr><td>北京生成器</td><td>陈旧</td><td>78 天</td></tr></tbody></table>}

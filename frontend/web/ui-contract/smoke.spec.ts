@@ -41,9 +41,10 @@ test("the shell lists Agent · 项目 · 团队 · 工作 · 自动化 · 系统
   // 项目 is the home.
   await expect(page.getByRole("heading", { level: 1, name: "项目", exact: true })).toBeVisible();
   await global.getByRole("button", { name: "展开系统" }).click();
-  expect(await global.locator(".oc-application-navigation__sections").first().getByRole("link").allTextContents()).toEqual(["接入与权限", "信息集成", "健康", "基础设施", "文件", "架构"]);
-  await global.getByRole("button", { name: "展开工作" }).click();
-  expect(await global.locator("li", { has: page.getByRole("link", { name: "工作", exact: true }) }).locator(".oc-application-navigation__sections a").allTextContents()).toEqual(["看板", "依赖图"]);
+  expect(await global.locator(".oc-application-navigation__sections").first().getByRole("link").allTextContents()).toEqual(["文件", "设置", "诊断"]);
+  // Agent and 工作 list only their top level; their views are tabs on the page (08-A7).
+  await expect(global.getByRole("button", { name: "展开工作" })).toHaveCount(0);
+  await expect(global.getByRole("button", { name: "展开Agent" })).toHaveCount(0);
   await global.getByRole("link", { name: "自动化", exact: true }).click();
   await expect(page).toHaveURL(/\?v=automation$/);
   await expect(page.getByRole("heading", { level: 1, name: "中控" })).toBeVisible();
@@ -105,7 +106,7 @@ test("installed local OC explains that its address is loopback-only", async ({ p
     certificate: null, last_change: null, can_change: false,
   } }));
 
-  await page.goto("/cockpit?v=onboarding&connection_view=address");
+  await page.goto("/cockpit?v=system&system=settings&settings_view=address");
   await expect(page.getByRole("heading", { name: "这是本地版" })).toBeVisible();
   await expect(page.getByText("OC 只在这台电脑上运行")).toBeVisible();
   await expect(page.getByText("http://127.0.0.1:8000", { exact: true })).toBeVisible();
@@ -131,7 +132,7 @@ test("private-cloud OC exposes its public address and confirms an administrator 
     return route.fulfill({ json: current });
   });
 
-  await page.goto("/cockpit?v=onboarding&connection_view=address");
+  await page.goto("/cockpit?v=system&system=settings&settings_view=address");
   await expect(page.getByRole("heading", { name: "你的 OC 在这个地址" })).toBeVisible();
   await expect(page.getByText("https://203.0.113.10", { exact: true })).toBeVisible();
   await expect(page.getByText("Workbench", { exact: true })).toHaveCount(0);
@@ -163,7 +164,7 @@ test("private-cloud OC requests a signed update without another sudo step", asyn
     return route.fulfill({ json: idle });
   });
 
-  await page.goto("/cockpit?v=onboarding&connection_view=update");
+  await page.goto("/cockpit?v=system&system=settings&settings_view=update");
   await expect(page.getByRole("heading", { name: "云端 OC 自动保持最新" })).toBeVisible();
   await expect(page.getByRole("region", { name: "版本更新" })).toContainText("OC 0.4.19");
   await expect(page.getByText("已开启 · 每 6 小时（错峰执行）", { exact: true })).toBeVisible();
@@ -373,7 +374,7 @@ test("M6 System issues one-time admission and distinguishes health states", asyn
   await expect(page.getByText("runner-02 的一次性配置")).toBeVisible();
   await expect(page.getByText(/fixture-secret/)).toBeVisible();
 
-  await page.goto("/cockpit?v=onboarding&system=health");
+  await page.goto("/cockpit?v=system&system=health");
   await page.getByRole("navigation", { name: "健康工作视角" }).getByRole("link", { name: /存储/ }).click();
   await expect(page.getByRole("heading", { level: 1, name: "存储健康" })).toBeVisible();
   await page.getByRole("button", { name: /beijing/ }).click();
@@ -476,7 +477,7 @@ test("M8 one member shows its body, capabilities and versions, and edits through
 });
 
 test("M8 Architecture opens Role, Skill and Tool nodes with routing descriptions", async ({ page }) => {
-  await page.goto("/cockpit?v=onboarding&system=architecture&role_surface=runtime&role_ref=team%2Farchitect");
+  await page.goto("/cockpit?v=system&system=architecture&role_surface=runtime&role_ref=team%2Farchitect");
   await expect(page.getByText("约束系统边界。", { exact: true })).toBeVisible();
   await page.getByRole("button", { name: /source-grounding.*绑定来源/ }).click();
   await expect(page).toHaveURL(/role_ref=team%2Farchitect%2Fskills%2Fsource-grounding/);
@@ -489,7 +490,7 @@ test("M8 Architecture opens Role, Skill and Tool nodes with routing descriptions
 });
 
 test("M8 Architecture restores Role deep links and retains ancestors when a member matches search", async ({ page }) => {
-  await page.goto("/cockpit?v=onboarding&system=architecture&role_ref=system%2Faccount");
+  await page.goto("/cockpit?v=system&system=architecture&role_ref=system%2Faccount");
   await expect(page.getByRole("heading", { name: "Account Authority" })).toBeVisible();
   await page.getByRole("searchbox", { name: "搜索 Role、Skill 或 Tool" }).fill("session-epoch");
   await expect(page.getByRole("treeitem", { name: /System.*system/ })).toBeVisible();
@@ -549,7 +550,7 @@ test("M8 Architecture searches a 1100-Role tree while preserving its root ancest
   stressed.surfaces[1]!.catalog.nodes = [root, ...roles];
   stressed.surfaces[1]!.catalog.counts = { role: 1101, skill: 0, tool: 0 };
   await page.route("**/v1/system/role-map", (route) => route.fulfill({ contentType: "application/json", body: JSON.stringify(stressed) }));
-  await page.goto("/cockpit?v=onboarding&system=architecture");
+  await page.goto("/cockpit?v=system&system=architecture");
   const started = Date.now();
   await page.getByRole("searchbox", { name: "搜索 Role、Skill 或 Tool" }).fill("Role 1099");
   await expect(page.getByRole("treeitem", { name: /System.*system/ })).toBeVisible();
@@ -840,8 +841,7 @@ test("M10 mobile More reaches System with modal focus return", async ({ page }) 
   await expect(dialog).toBeVisible();
   await expect(dialog.getByRole("button", { name: "关闭更多产品入口" })).toBeFocused();
   await dialog.getByRole("link", { name: /系统/ }).click();
-  await expect(page).toHaveURL(/\?v=onboarding&connection_view=programs$/);
-  await expect(page.getByRole("heading", { name: "外部程序凭据" })).toBeVisible();
+  await expect(page).toHaveURL(/\?v=system&system=files$/);
   await more.click();
   await page.keyboard.press("Escape");
   await expect(dialog).toBeHidden();

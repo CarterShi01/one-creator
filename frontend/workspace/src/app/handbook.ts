@@ -34,7 +34,7 @@ function chapterFor(surfaceId: string): HandbookChapter {
   if (surfaceId.startsWith("work.")) return chapters.planning;
   if (surfaceId === "system.files") return chapters.knowledge;
   if (surfaceId.startsWith("team.") || surfaceId === "system.architecture") return chapters.team;
-  if (surfaceId === "system.connections") return chapters.owner;
+  if (surfaceId === "system.settings") return chapters.owner;
   if (surfaceId === "system.health") return chapters.recovery;
   return chapters.start;
 }

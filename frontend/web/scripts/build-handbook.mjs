@@ -324,7 +324,7 @@ function pageHtml({ file, title, outline, html }, documents, revision) {
   const safeTitle = escapeHtml(title);
   const safeFile = escapeHtml(file);
   const safeRevision = escapeHtml(revision);
-  const browserTitle = file === INDEX_FILE ? "OC Handbook · One Creator" : `${safeTitle} · OC Handbook`;
+  const browserTitle = file === INDEX_FILE ? "OC Handbook · ContextOctopus" : `${safeTitle} · OC Handbook`;
   return `<!doctype html>
 <html lang="zh-CN" data-oc-handbook="1">
 <head>

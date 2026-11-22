@@ -1,5 +1,5 @@
 {
-  "content_digest": "sha256:0d478e7bc14f1ff72105aa7acd52ae35a3e2599d4ecf0566181d9459d5f73dd2",
+  "content_digest": "sha256:27ec979927d03ab9a0b7d027c5396d8bbd02faec60f44f710628d32f6d10aca2",
   "schema": "oc.mcp-role-map/2",
   "surfaces": [
     {
@@ -9985,7 +9985,7 @@
           "name": "one-creator-architecture",
           "view": "model"
         },
-        "content_digest": "sha256:37e4363a1afd118e28b971e9532f1df2f37ab4dc9e04da56618544d5649d1825",
+        "content_digest": "sha256:9f8c3957732f25760c3c5641c98f4de2bcb25eb383fd0422d5ab8354fd9e1b93",
         "counts": {
           "role": 16,
           "skill": 1,
@@ -10056,7 +10056,7 @@
             "parent_ref": null,
             "plane": "model",
             "presentation": {
-              "description": "按稳定的产品职责和权威边界阅读 One Creator。",
+              "description": "按稳定的产品职责和权威边界阅读 OC。",
               "title": "系统架构"
             },
             "ref": "one-creator-system",

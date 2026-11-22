@@ -57,6 +57,7 @@
     "desk_path",
     "health_view",
     "connection_view",
+    "settings_view",
     "role_surface",
     "role_ref",
     "runtime_view",
@@ -87,6 +88,7 @@
       "desk_path",
       "source",
       "connection_view",
+      "settings_view",
       "role_ref",
       "runtime_resource"
     ],
@@ -184,21 +186,21 @@
     {
       "id": "retired-legacy-information-connections",
       "input": "/?today_view=connections",
-      "canonical": "/?v=onboarding&system=health",
+      "canonical": "/?v=system&system=health",
       "surface": "system.health",
       "migration": "replace"
     },
     {
       "id": "retired-legacy-assistant-capabilities",
       "input": "/?v=assistant&assistant=capabilities",
-      "canonical": "/?v=onboarding&system=health",
+      "canonical": "/?v=system&system=health",
       "surface": "system.health",
       "migration": "replace"
     },
     {
       "id": "retired-system-integration-detail",
       "input": "/?v=onboarding&system=integrations&capability=connection%3Aoc-app",
-      "canonical": "/?v=onboarding&system=health",
+      "canonical": "/?v=system&system=health",
       "surface": "system.health"
     },
     {
@@ -432,32 +434,32 @@
     {
       "id": "retired-infra-bucket",
       "input": "/?v=onboarding&system=infra&axis=bucket",
-      "canonical": "/?v=onboarding&system=health",
+      "canonical": "/?v=system&system=health",
       "surface": "system.health",
       "migration": "replace"
     },
     {
       "id": "retired-infra-layer",
       "input": "/?v=onboarding&system=infra&axis=layer&q=host",
-      "canonical": "/?v=onboarding&system=health",
+      "canonical": "/?v=system&system=health",
       "surface": "system.health"
     },
     {
       "id": "retired-infra-gap",
       "input": "/?v=onboarding&system=infra&axis=gap",
-      "canonical": "/?v=onboarding&system=health",
+      "canonical": "/?v=system&system=health",
       "surface": "system.health"
     },
     {
       "id": "retired-infra-backing",
       "input": "/?v=onboarding&system=infra&axis=backing",
-      "canonical": "/?v=onboarding&system=health",
+      "canonical": "/?v=system&system=health",
       "surface": "system.health"
     },
     {
       "id": "retired-legacy-space-infra",
       "input": "/?v=map&kind=infra&axis=gap",
-      "canonical": "/?v=onboarding&system=health",
+      "canonical": "/?v=system&system=health",
       "surface": "system.health",
       "migration": "replace"
     },
@@ -511,10 +513,10 @@
       "migration": "replace"
     },
     {
-      "id": "system-connections",
+      "id": "retired-onboarding-connections",
       "input": "/?v=onboarding&system=connections",
-      "canonical": "/?v=onboarding&connection_view=members",
-      "surface": "system.connections",
+      "canonical": "/?v=system&system=settings",
+      "surface": "system.settings",
       "migration": "replace"
     },
     {
@@ -527,8 +529,8 @@
     {
       "id": "retired-external-tools",
       "input": "/?v=onboarding&connection_view=external-tools",
-      "canonical": "/?v=onboarding&connection_view=members",
-      "surface": "system.connections",
+      "canonical": "/?v=system&system=settings",
+      "surface": "system.settings",
       "migration": "replace"
     },
     {
@@ -541,7 +543,7 @@
     {
       "id": "legacy-system-files",
       "input": "/?v=onboarding&system=files&desk_path=projects%2Fone",
-      "canonical": "/?v=onboarding&system=files",
+      "canonical": "/?v=system&system=files",
       "surface": "system.files",
       "migration": "replace"
     },
@@ -553,35 +555,49 @@
       "migration": "replace"
     },
     {
-      "id": "system-health",
+      "id": "retired-onboarding-health",
       "input": "/?v=onboarding&system=health&source=object-db",
-      "canonical": "/?v=onboarding&system=health&source=object-db",
+      "canonical": "/?v=system&system=health&source=object-db",
+      "surface": "system.health",
+      "migration": "replace"
+    },
+    {
+      "id": "system-health",
+      "input": "/?v=system&system=health&source=object-db",
+      "canonical": "/?v=system&system=health&source=object-db",
       "surface": "system.health"
     },
     {
-      "id": "system-storage",
+      "id": "retired-onboarding-storage",
       "input": "/?v=onboarding&system=health&health_view=storage",
-      "canonical": "/?v=onboarding&system=health&health_view=storage",
+      "canonical": "/?v=system&system=health&health_view=storage",
+      "surface": "system.health",
+      "migration": "replace"
+    },
+    {
+      "id": "system-storage",
+      "input": "/?v=system&system=health&health_view=storage",
+      "canonical": "/?v=system&system=health&health_view=storage",
       "surface": "system.health"
     },
     {
       "id": "legacy-storage",
       "input": "/?v=storage",
-      "canonical": "/?v=onboarding&system=health",
+      "canonical": "/?v=system&system=health",
       "surface": "system.health",
       "migration": "replace"
     },
     {
       "id": "space-architecture",
       "input": "/?v=map&kind=architecture&role_surface=runtime&role_ref=role%3Apm",
-      "canonical": "/?v=onboarding&system=architecture&role_surface=runtime&role_ref=role%3Apm",
+      "canonical": "/?v=system&system=architecture&role_surface=runtime&role_ref=role%3Apm",
       "surface": "system.architecture",
       "migration": "replace"
     },
     {
       "id": "legacy-system-architecture",
       "input": "/?v=onboarding&system=map&role_surface=runtime&role_ref=role%3Apm",
-      "canonical": "/?v=onboarding&system=architecture&role_surface=runtime&role_ref=role%3Apm",
+      "canonical": "/?v=system&system=architecture&role_surface=runtime&role_ref=role%3Apm",
       "surface": "system.architecture",
       "migration": "replace"
     },
@@ -773,41 +789,76 @@
       "migration": "replace"
     },
     {
-      "id": "system-files",
+      "id": "retired-onboarding-files",
       "input": "/?v=onboarding&system=files",
-      "canonical": "/?v=onboarding&system=files",
+      "canonical": "/?v=system&system=files",
+      "surface": "system.files",
+      "migration": "replace"
+    },
+    {
+      "id": "system-files",
+      "input": "/?v=system&system=files",
+      "canonical": "/?v=system&system=files",
       "surface": "system.files"
+    },
+    {
+      "id": "retired-onboarding-files-path",
+      "input": "/?v=onboarding&system=files&path=projects%2Fdemo%2Fnotes%2Fa.md",
+      "canonical": "/?v=system&system=files&path=projects%2Fdemo%2Fnotes%2Fa.md",
+      "surface": "system.files",
+      "migration": "replace"
     },
     {
       "id": "system-files-path",
-      "input": "/?v=onboarding&system=files&path=projects%2Fdemo%2Fnotes%2Fa.md",
-      "canonical": "/?v=onboarding&system=files&path=projects%2Fdemo%2Fnotes%2Fa.md",
+      "input": "/?v=system&system=files&path=projects%2Fdemo%2Fnotes%2Fa.md",
+      "canonical": "/?v=system&system=files&path=projects%2Fdemo%2Fnotes%2Fa.md",
       "surface": "system.files"
     },
     {
-      "id": "system-files-traversal",
+      "id": "retired-onboarding-files-traversal",
       "input": "/?v=onboarding&system=files&path=projects%2F..%2F..%2Fetc",
-      "canonical": "/?v=onboarding&system=files",
+      "canonical": "/?v=system&system=files",
+      "surface": "system.files",
+      "migration": "replace"
+    },
+    {
+      "id": "system-files-traversal",
+      "input": "/?v=system&system=files&path=projects%2F..%2F..%2Fetc",
+      "canonical": "/?v=system&system=files",
+      "surface": "system.files",
+      "migration": "replace"
+    },
+    {
+      "id": "retired-onboarding-files-trailing-slash",
+      "input": "/?v=onboarding&system=files&path=%2Fteam%2F",
+      "canonical": "/?v=system&system=files&path=team",
       "surface": "system.files",
       "migration": "replace"
     },
     {
       "id": "system-files-trailing-slash",
-      "input": "/?v=onboarding&system=files&path=%2Fteam%2F",
-      "canonical": "/?v=onboarding&system=files&path=team",
+      "input": "/?v=system&system=files&path=%2Fteam%2F",
+      "canonical": "/?v=system&system=files&path=team",
       "surface": "system.files",
       "migration": "replace"
     },
     {
-      "id": "system-architecture",
+      "id": "retired-onboarding-architecture",
       "input": "/?v=onboarding&system=architecture",
-      "canonical": "/?v=onboarding&system=architecture",
+      "canonical": "/?v=system&system=architecture",
+      "surface": "system.architecture",
+      "migration": "replace"
+    },
+    {
+      "id": "system-architecture",
+      "input": "/?v=system&system=architecture",
+      "canonical": "/?v=system&system=architecture",
       "surface": "system.architecture"
     },
     {
       "id": "legacy-system-map",
       "input": "/?v=onboarding&system=map",
-      "canonical": "/?v=onboarding&system=architecture",
+      "canonical": "/?v=system&system=architecture",
       "surface": "system.architecture",
       "migration": "replace"
     },
@@ -890,6 +941,142 @@
       "input": "/?v=team&q=review",
       "canonical": "/?v=team&q=review",
       "surface": "team.roles"
+    },
+    {
+      "id": "system-default",
+      "input": "/?v=system",
+      "canonical": "/?v=system&system=files",
+      "surface": "system.files",
+      "migration": "replace"
+    },
+    {
+      "id": "system-unknown-page",
+      "input": "/?v=system&system=infra",
+      "canonical": "/?v=system&system=files",
+      "surface": "system.files",
+      "migration": "replace"
+    },
+    {
+      "id": "system-settings",
+      "input": "/?v=system&system=settings",
+      "canonical": "/?v=system&system=settings",
+      "surface": "system.settings"
+    },
+    {
+      "id": "system-settings-address",
+      "input": "/?v=system&system=settings&settings_view=address",
+      "canonical": "/?v=system&system=settings&settings_view=address",
+      "surface": "system.settings"
+    },
+    {
+      "id": "system-settings-update",
+      "input": "/?v=system&system=settings&settings_view=update",
+      "canonical": "/?v=system&system=settings&settings_view=update",
+      "surface": "system.settings"
+    },
+    {
+      "id": "system-settings-members",
+      "input": "/?v=system&system=settings&settings_view=members",
+      "canonical": "/?v=system&system=settings",
+      "surface": "system.settings",
+      "migration": "replace"
+    },
+    {
+      "id": "system-architecture-runtime",
+      "input": "/?v=system&system=architecture&role_surface=runtime&role_ref=role%3Apm",
+      "canonical": "/?v=system&system=architecture&role_surface=runtime&role_ref=role%3Apm",
+      "surface": "system.architecture"
+    },
+    {
+      "id": "retired-onboarding-members",
+      "input": "/?v=onboarding&connection_view=members",
+      "canonical": "/?v=system&system=settings",
+      "surface": "system.settings",
+      "migration": "replace"
+    },
+    {
+      "id": "retired-onboarding-address",
+      "input": "/?v=onboarding&connection_view=address",
+      "canonical": "/?v=system&system=settings&settings_view=address",
+      "surface": "system.settings",
+      "migration": "replace"
+    },
+    {
+      "id": "retired-onboarding-update",
+      "input": "/?v=onboarding&connection_view=update",
+      "canonical": "/?v=system&system=settings&settings_view=update",
+      "surface": "system.settings",
+      "migration": "replace"
+    },
+    {
+      "id": "retired-onboarding-connections-address",
+      "input": "/?v=onboarding&system=connections&connection_view=address",
+      "canonical": "/?v=system&system=settings&settings_view=address",
+      "surface": "system.settings",
+      "migration": "replace"
+    },
+    {
+      "id": "retired-onboarding-connections-programs",
+      "input": "/?v=onboarding&system=connections&connection_view=programs",
+      "canonical": "/?v=agent&agent_view=connect",
+      "surface": "agent.connect",
+      "migration": "replace"
+    },
+    {
+      "id": "retired-onboarding-unknown-view",
+      "input": "/?v=onboarding&connection_view=connected",
+      "canonical": "/?v=system&system=settings",
+      "surface": "system.settings",
+      "migration": "replace"
+    },
+    {
+      "id": "retired-onboarding-unknown-page",
+      "input": "/?v=onboarding&system=bogus",
+      "canonical": "/?v=system&system=settings",
+      "surface": "system.settings",
+      "migration": "replace"
+    },
+    {
+      "id": "retired-onboarding-add",
+      "input": "/?v=onboarding&connection_view=add",
+      "canonical": "/?v=agent",
+      "surface": "agent.connections",
+      "migration": "replace"
+    },
+    {
+      "id": "retired-onboarding",
+      "input": "/?v=onboarding",
+      "canonical": "/?v=agent",
+      "surface": "agent.connections",
+      "migration": "replace"
+    },
+    {
+      "id": "retired-onboarding-health-machines",
+      "input": "/?v=onboarding&system=health&connection_view=machines&health_view=connections",
+      "canonical": "/?v=system&system=health",
+      "surface": "system.health",
+      "migration": "replace"
+    },
+    {
+      "id": "retired-onboarding-architecture-runtime",
+      "input": "/?v=onboarding&system=architecture&role_surface=runtime&role_ref=role%3Apm",
+      "canonical": "/?v=system&system=architecture&role_surface=runtime&role_ref=role%3Apm",
+      "surface": "system.architecture",
+      "migration": "replace"
+    },
+    {
+      "id": "retired-onboarding-integrations",
+      "input": "/?v=onboarding&system=integrations",
+      "canonical": "/?v=system&system=health",
+      "surface": "system.health",
+      "migration": "replace"
+    },
+    {
+      "id": "retired-onboarding-infra",
+      "input": "/?v=onboarding&system=infra",
+      "canonical": "/?v=system&system=health",
+      "surface": "system.health",
+      "migration": "replace"
     }
   ]
 }

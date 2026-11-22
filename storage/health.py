@@ -20,8 +20,8 @@ _ITEMS = (
 )
 _TARGET_REFS = {
     "runtime_databases": "/?v=workbench&workbench=center",
-    "desk_snapshot": "/?v=onboarding&system=files",
-    "provider_snapshot": "/?v=onboarding&system=connections",
+    "desk_snapshot": "/?v=system&system=files",
+    "provider_snapshot": "/?v=system&system=settings",
 }
 
 

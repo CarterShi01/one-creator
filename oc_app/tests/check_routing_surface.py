@@ -109,16 +109,16 @@ async def check() -> None:
 
             listed = await wire.list_tools()
             assert tuple(tool.title for tool in listed) == (
-                "浏览 One Creator 能力",
-                "比较 One Creator 能力",
-                "打开 One Creator 能力",
-                "读取 One Creator 数据",
-                "执行 One Creator 变更",
+                "浏览 OC 能力",
+                "比较 OC 能力",
+                "打开 OC 能力",
+                "读取 OC 数据",
+                "执行 OC 变更",
             )
             assert tuple(tool.annotations.title for tool in listed) == tuple(
                 tool.title for tool in listed
             )
-            assert wire._lowlevel_server.title == "One Creator"
+            assert wire._lowlevel_server.title == "OC"
 
             english = compiled.server(locale="en-US")
             english_cards = (await english.surface.api.discover())["roles"]
@@ -134,11 +134,11 @@ async def check() -> None:
                 "ref": "project",
             }
             assert tuple(tool.title for tool in await english.build().list_tools()) == (
-                "Browse One Creator capabilities",
-                "Compare One Creator capabilities",
-                "Open a One Creator capability",
-                "Read One Creator data",
-                "Make a One Creator change",
+                "Browse OC capabilities",
+                "Compare OC capabilities",
+                "Open an OC capability",
+                "Read OC data",
+                "Make an OC change",
             )
         finally:
             if previous is None:

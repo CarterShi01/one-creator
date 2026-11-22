@@ -11,7 +11,7 @@ test("J01 Owner 完成统一身份、邮箱邀请与成员治理闭环", journey
   observeTransport(page, transport);
   try {
     await test.step("C001 已认证身份恢复原始深链", async () => {
-      await enter(page, "/?v=onboarding&connection_view=members", "成员与权限");
+      await enter(page, "/?v=system&system=settings", "成员与权限");
       await expect(page.getByText("Google 或邮箱验证码")).toBeVisible();
       await expect(page.getByText("ContextOctopus 不保存密码")).toBeVisible();
       await expect(page.getByLabel("密码")).toHaveCount(0);
@@ -73,7 +73,7 @@ test("J01 Owner 完成统一身份、邮箱邀请与成员治理闭环", journey
       // The permission write can yield both an Account change and an
       // authorization-reset notice.  Re-enter after that security fence so
       // the confirmation dialog belongs to the current UI generation.
-      await enter(page, "/?v=onboarding&connection_view=members", "成员与权限");
+      await enter(page, "/?v=system&system=settings", "成员与权限");
       const partnerRow = page.getByRole("row").filter({ hasText: "e2e-partner" });
       await partnerRow.getByRole("button", { name: "撤销 System E2E Partner 的所有会话" }).click();
       const confirmation = page.getByRole("alertdialog", { name: "确认撤销成员会话" });

@@ -19,7 +19,7 @@ const TEAM_HREF = "/cockpit?v=team";
 const MAX_IMPORT_BYTES = 64 * 1024 * 1024;
 
 export function filesHref(path = ""): string {
-  return `/cockpit?${new URLSearchParams({ v: "onboarding", system: "files", ...(path ? { path } : {}) }).toString()}`;
+  return `/cockpit?${new URLSearchParams({ v: "system", system: "files", ...(path ? { path } : {}) }).toString()}`;
 }
 
 function textError(error: unknown): string { return error instanceof Error ? error.message : "请求没有完成"; }

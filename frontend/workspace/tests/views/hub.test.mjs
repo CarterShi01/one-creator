@@ -24,7 +24,7 @@ test("a message opens where its matter is settled, never the message list", () =
   })), { href: "/cockpit?v=projects&obj=project%3Asite", label: "去确认" });
   assert.equal(messageTarget(message({ producer_id: "team.changes", message_type: "team.change", subject_refs: ["oc-app://team"] })).href, "/cockpit?v=team");
   assert.equal(messageTarget(message({ producer_id: "operations.health", message_type: "operations.component.red", subject_refs: ["operations://component/db"] })).href,
-    "/cockpit?v=onboarding&system=health");
+    "/cockpit?v=system&system=health");
   // Outside content has nothing in OC to open; the bell falls back to the message itself.
   assert.equal(messageTarget(message({ producer_id: "information.ingress", message_type: "information.event.received", subject_refs: ["information://event/e1"] })), null);
   for (const href of [messageHref("msg_0123456789abcdef01234567"), "/cockpit?v=projects&obj=project%3Asite"]) {

@@ -179,11 +179,24 @@ surfaces:
     migration: migrate
     status: complete
 
-  - id: system.connections
-    title: 系统 / 接入与权限
-    canonical_route: "/?v=onboarding&system=connections"
-    legacy_match: "v=onboarding&system=connections"
-    route_params: [v, system, connection_view]
+  - id: system.files
+    title: 系统 / 文件
+    canonical_route: "/?v=system&system=files"
+    legacy_match: "v=system|v=onboarding&system=files"
+    route_params: [v, system, path]
+    platforms: [desktop, web, mobile]
+    floorplan: F4-hierarchy-browser
+    reads: [space.tree, space.file, space.history, space.history.version, project.resources.read]
+    actions: [project.resources.write, space.restore, space.export, space.import.preview, space.import.commit]
+    priority: 27
+    migration: migrate
+    status: complete
+
+  - id: system.settings
+    title: 系统 / 设置
+    canonical_route: "/?v=system&system=settings"
+    legacy_match: "v=onboarding&system=connections|v=onboarding&connection_view=members|address|update|external-tools"
+    route_params: [v, system, settings_view]
     platforms: [desktop, web]
     floorplan: F10-settings-admission
     reads: [system]
@@ -193,8 +206,8 @@ surfaces:
     status: complete
 
   - id: system.health
-    title: 系统 / 健康
-    canonical_route: "/?v=onboarding&system=health"
+    title: 系统 / 诊断 / 健康
+    canonical_route: "/?v=system&system=health"
     legacy_match: "v=onboarding&system=health|v=storage|v=onboarding&system=integrations|v=onboarding&system=infra|today_view=connections|v=assistant&assistant=capabilities|v=map&kind=infra|v=infra"
     route_params: [v, system, health_view, source]
     platforms: [desktop, web]
@@ -205,23 +218,10 @@ surfaces:
     migration: migrate
     status: complete
 
-  - id: system.files
-    title: 系统 / 文件
-    canonical_route: "/?v=onboarding&system=files"
-    legacy_match: "new"
-    route_params: [v, system, path]
-    platforms: [desktop, web, mobile]
-    floorplan: F4-hierarchy-browser
-    reads: [space.tree, space.file, space.history, space.history.version, project.resources.read]
-    actions: [project.resources.write, space.restore, space.export, space.import.preview, space.import.commit]
-    priority: 27
-    migration: migrate
-    status: complete
-
   - id: system.architecture
-    title: 系统 / 架构
-    canonical_route: "/?v=onboarding&system=architecture"
-    legacy_match: "v=map&kind=architecture|v=onboarding&system=map"
+    title: 系统 / 诊断 / 架构
+    canonical_route: "/?v=system&system=architecture"
+    legacy_match: "v=map&kind=architecture|v=onboarding&system=architecture|v=onboarding&system=map"
     route_params: [v, system, role_surface, role_ref]
     platforms: [desktop, web]
     floorplan: F4-hierarchy-browser

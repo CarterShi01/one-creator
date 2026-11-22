@@ -42,7 +42,7 @@ export function messageTarget(message: Message, hrefForTask = taskDetailHref): {
     return { href: `/cockpit?${params}`, label: "查看项目" };
   }
   if (message.message_type.startsWith("team.")) return { href: TEAM_HREF, label: "查看团队" };
-  if (message.message_type.startsWith("operations.")) return { href: "/cockpit?v=onboarding&system=health", label: "查看健康状态" };
+  if (message.message_type.startsWith("operations.")) return { href: "/cockpit?v=system&system=health", label: "查看健康状态" };
   return null;
 }
 

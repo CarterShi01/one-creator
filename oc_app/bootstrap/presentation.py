@@ -11,17 +11,17 @@ RUNTIME_PRESENTATION = PresentationCatalog(
     default_locale="zh-CN",
     locales={
         "zh-CN": Presentation(
-            title="One Creator",
+            title="OC",
             description=(
-                "管理 One Creator 的项目、工作、团队、自动化与 Agent。用户说「用 OC 的 <模块>/<动作>」"
+                "管理 OC 的项目、工作、团队、自动化与 Agent。用户说「用 OC 的 <模块>/<动作>」"
                 "（例如 project/organize）时，打开这个引用并按其中的流程办理。"
             ),
             gateway=GatewayPresentation(
-                discover="浏览 One Creator 能力",
-                inspect="比较 One Creator 能力",
-                open="打开 One Creator 能力",
-                invoke_read_only="读取 One Creator 数据",
-                invoke="执行 One Creator 变更",
+                discover="浏览 OC 能力",
+                inspect="比较 OC 能力",
+                open="打开 OC 能力",
+                invoke_read_only="读取 OC 数据",
+                invoke="执行 OC 变更",
             ),
             nodes={
                 "agent": NodePresentation(
@@ -67,18 +67,18 @@ RUNTIME_PRESENTATION = PresentationCatalog(
             },
         ),
         "en": Presentation(
-            title="One Creator",
+            title="OC",
             description=(
-                "Manage One Creator projects, work, teams, automation, and Agents. When the person "
+                "Manage OC projects, work, teams, automation, and Agents. When the person "
                 "names an OC action as <module>/<action> (for example project/organize), open that "
                 "ref and follow its procedure."
             ),
             gateway=GatewayPresentation(
-                discover="Browse One Creator capabilities",
-                inspect="Compare One Creator capabilities",
-                open="Open a One Creator capability",
-                invoke_read_only="Read One Creator data",
-                invoke="Make a One Creator change",
+                discover="Browse OC capabilities",
+                inspect="Compare OC capabilities",
+                open="Open an OC capability",
+                invoke_read_only="Read OC data",
+                invoke="Make an OC change",
             ),
             nodes={
                 "agent": NodePresentation(

@@ -87,7 +87,7 @@ test("navigation is Agent · 项目 · 团队 · 工作 · 自动化 · 系统 a
   await capture(page, "task-dag-desktop");
   await taskTabs.getByRole("link", { name: "看板" }).click();
   await expect(page).toHaveURL(/v=work&project=algorithm_practice&task=305/);
-  await page.goto("/cockpit?v=onboarding&system=architecture");
+  await page.goto("/cockpit?v=system&system=architecture");
   await expect(navigation.getByRole("link", { name: "架构" })).toHaveAttribute("aria-current", "page");
   await expect(navigation.getByRole("link", { name: "文件" })).toBeVisible();
   await expect(navigation.getByRole("link", { name: "基础设施" })).toHaveCount(0);
@@ -223,11 +223,10 @@ test("Agent owns connections while System keeps access and diagnosis", async ({ 
   await expect(page.getByRole("region", { name: "接入 Agent" })).toContainText(`${new URL(page.url()).origin}/mcp`);
   await expect(page.locator('a[href*="oc.enjoyapier.cloud/setup"]')).toHaveCount(0);
 
-  await page.goto("/cockpit?v=onboarding&connection_view=members");
-  const connections = page.getByRole("navigation", { name: "接入与权限工作视角" });
-  await expect(connections.getByRole("link")).toHaveText(["外部工具", "成员与权限"]);
-  await expect(connections.getByRole("link", { name: "成员与权限" })).toHaveAttribute(
-    "href", "/cockpit?v=onboarding&connection_view=members",
+  await page.goto("/cockpit?v=system&system=settings");
+  const settings = page.getByRole("navigation", { name: "设置", exact: true });
+  await expect(settings.getByRole("link", { name: "成员与权限" })).toHaveAttribute(
+    "href", "/cockpit?v=system&system=settings",
   );
 
   await page.setViewportSize({ width: 390, height: 844 });
@@ -238,16 +237,17 @@ test("Agent owns connections while System keeps access and diagnosis", async ({ 
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
 
   await page.goto("/cockpit?v=onboarding&connection_view=external-tools");
-  await expect(page).toHaveURL(/connection_view=members/);
+  await expect(page).toHaveURL(/\?v=system&system=settings$/);
 
-  await page.goto("/cockpit?v=onboarding&system=health&health_view=connections");
+  await page.goto("/cockpit?v=system&system=health&health_view=connections");
   await expect(page).toHaveURL(/system=health$/);
+  await expect(page.getByRole("navigation", { name: "诊断", exact: true }).getByRole("link")).toHaveText(["健康", "架构"]);
   await expect(page.getByRole("navigation", { name: "健康工作视角" }).getByRole("link")).toHaveText(["数据源", "存储"]);
 });
 
 test("optional receipt detail opens as a dismissible drawer without reserving workspace width", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 1000 });
-  await page.goto("/cockpit?v=onboarding&system=health&health_view=storage");
+  await page.goto("/cockpit?v=system&system=health&health_view=storage");
 
   const main = page.locator(".oc-floorplan__main");
   const detail = page.getByRole("complementary", { name: "详情" });
@@ -276,7 +276,7 @@ test("Team uses the resource page while Architecture retains persistent split in
   await expect(page.locator('.oc-resource-page[data-module="team"]')).toBeVisible();
   await expect(page.getByRole("complementary", { name: "详情", exact: true })).toHaveCount(0);
 
-  await page.goto("/cockpit?v=onboarding&system=architecture");
+  await page.goto("/cockpit?v=system&system=architecture");
   const floorplan = page.locator(".oc-floorplan");
   await expect(floorplan).toHaveAttribute("data-detail-open", "true");
   await expect(floorplan).toHaveAttribute("data-detail-presentation", "split");

@@ -1,12 +1,12 @@
 // Legacy-only parameters (workbench, runtime_view, runtime_resource, automation_view,
 // session, origin, lane, entry, extension, intent, binding, provider_target, lens,
 // team_area, team_task, ptab, content_view, promotion, run, team_node, team_view,
-// team_item, division) stay parseable so that old links can be rewritten.
+// team_item, division, connection_view) stay parseable so that old links can be rewritten.
 export const ROUTE_PARAM_ORDER = [
   "v", "assistant", "assistant_target", "provider_target", "agent_view", "automation_view", "agent", "run", "binding", "job", "capability", "workbench", "session", "project", "task", "task_project", "task_scope", "origin", "lane", "entry",
   "kind", "tag", "obj", "dim", "group", "q", "ptab", "content_view", "work_view", "extension", "task_view", "intent", "doc", "promotion", "root", "path", "today_view", "act", "f", "mode", "msg",
   "lens", "team_area", "division", "team_node", "team_view", "team_item", "team_task", "axis", "bucket", "knowledge", "system", "source",
-  "desk_path", "health_view", "connection_view", "role_surface", "role_ref", "runtime_view", "runtime_resource", "seed", "sel", "surface",
+  "desk_path", "health_view", "connection_view", "settings_view", "role_surface", "role_ref", "runtime_view", "runtime_resource", "seed", "sel", "surface",
 ] as const;
 
 export type RouteParam = (typeof ROUTE_PARAM_ORDER)[number];
@@ -19,7 +19,7 @@ export const ROUTE_HISTORY_POLICY: Readonly<Record<RouteParam, Exclude<HistoryPo
   dim: "replace", group: "replace", q: "replace", ptab: "replace", content_view: "replace", work_view: "replace", extension: "replace", task_view: "replace", intent: "push", doc: "push", promotion: "push", root: "push", path: "push", today_view: "replace", act: "replace",
   f: "replace", mode: "replace", msg: "push", lens: "replace", team_area: "replace", division: "replace",
   team_node: "replace", team_view: "replace", team_item: "push", team_task: "push", axis: "replace", bucket: "replace", knowledge: "replace", system: "replace",
-  source: "push", desk_path: "push", health_view: "replace", connection_view: "push", role_surface: "replace", role_ref: "push", runtime_view: "replace", runtime_resource: "push",
+  source: "push", desk_path: "push", health_view: "replace", connection_view: "push", settings_view: "push", role_surface: "replace", role_ref: "push", runtime_view: "replace", runtime_resource: "push",
   seed: "replace", sel: "replace", surface: "replace",
 };
 
@@ -67,10 +67,10 @@ function surfaceParamKeys(params: Partial<Record<RouteParam, string>>): readonly
   if (v === "projects") return ["v", "tag", "obj", "dim", "group", "q", "path", "doc"];
   if (v === "team") return ["v", "q", "obj"];
   if (v === "work") return ["v", "work_view", "project", "q", "task", "sel"];
-  if (v === "onboarding") return params.system === "health" ? ["v", "system", "source", "health_view"]
-    : params.system === "files" ? ["v", "system", "path"]
+  if (v === "system") return params.system === "health" ? ["v", "system", "source", "health_view"]
+    : params.system === "settings" ? ["v", "system", "settings_view"]
     : params.system === "architecture" ? ["v", "system", "role_surface", "role_ref"]
-    : ["v", "system", "connection_view"];
+    : ["v", "system", "path"];
   return ["v"];
 }
 
@@ -285,6 +285,32 @@ function migrateAliases(params: Partial<Record<RouteParam, string>>): void {
   }
   if (params.v === "onboarding" && params.system === "map") params.system = "architecture";
   retiredViews(params);
+  onboardingToSystem(params);
+}
+
+/**
+ * 系统 lived at `v=onboarding` until round two (08-C7). It is now 文件 · 设置 ·
+ * 诊断 at `v=system`; every old system address lands on the nearest new place.
+ */
+function onboardingToSystem(params: Partial<Record<RouteParam, string>>): void {
+  if (params.v !== "onboarding") return;
+  params.v = "system";
+  if (params.system === "infra" || params.system === "integrations") {
+    // 信息集成 and 基础设施 were retired; their links land on 诊断 › 健康.
+    params.system = "health";
+    delete params.axis;
+    delete params.bucket;
+    delete params.capability;
+    delete params.obj;
+    delete params.q;
+  }
+  if (!new Set(["files", "health", "architecture"]).has(params.system ?? "")) {
+    // 接入与权限 (members, address, update, the retired external-tools tab and
+    // any unknown system page) became 设置.
+    params.system = "settings";
+    if (params.connection_view === "address" || params.connection_view === "update") params.settings_view = params.connection_view;
+  }
+  delete params.connection_view;
 }
 
 /** `v=map&kind=*` and `v=chat` left the product; move them to the current views. */
@@ -324,7 +350,7 @@ function retiredViews(params: Partial<Record<RouteParam, string>>): void {
 function applyDefaults(params: Partial<Record<RouteParam, string>>): void {
   // 项目 is the home. An address with no view, or an unknown one, opens the
   // project index and keeps its short form; `v=projects` stays the explicit one.
-  const acceptedViews = new Set(["home", "agent", "projects", "team", "work", "automation", "onboarding"]);
+  const acceptedViews = new Set(["home", "agent", "projects", "team", "work", "automation", "system"]);
   if (!acceptedViews.has(params.v ?? "home")) params.v = "home";
   if (params.v === "home") delete params.v;
   if (params.v === "automation") {
@@ -386,20 +412,10 @@ function applyDefaults(params: Partial<Record<RouteParam, string>>): void {
       delete params.q;
     }
   }
-  if (params.v === "onboarding") {
-    // 信息集成 and 基础设施 (and the external-tools tab) were retired; their old
-    // links land on the health page or on members.
-    if (params.system === "infra" || params.system === "integrations") {
-      params.system = "health";
-      delete params.axis;
-      delete params.bucket;
-      delete params.capability;
-      delete params.obj;
-      delete params.q;
-    }
-    if (params.connection_view === "external-tools") params.connection_view = "members";
-    if (!new Set(["connections", "health", "files", "architecture"]).has(params.system ?? "connections")) delete params.system;
-    if (!params.system && !new Set(["members", "address", "update"]).has(params.connection_view ?? "")) params.connection_view = "members";
+  if (params.v === "system") {
+    // 系统 is 文件 · 设置 · 诊断 (健康, 架构); 文件 is its first page.
+    if (!new Set(["files", "settings", "health", "architecture"]).has(params.system ?? "")) params.system = "files";
+    if (params.system === "settings" && !new Set(["address", "update"]).has(params.settings_view ?? "")) delete params.settings_view;
     if (params.system === "health") {
       if (!new Set(["sources", "storage"]).has(params.health_view ?? "sources")) params.health_view = "sources";
       if ((params.health_view ?? "sources") === "sources") delete params.health_view;

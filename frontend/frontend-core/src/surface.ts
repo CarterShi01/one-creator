@@ -34,9 +34,9 @@ const surfaces = [
   ["automation.messages", "F1-attention-worklist", ["v", "automation_view", "f", "tag", "msg"]],
   ["automation.running", "F5-dense-operations", ["v", "automation_view", "project"]],
   ["automation.schedules", "F3-index-reader", ["v", "automation_view", "job"]],
-  ["system.connections", "F10-settings-admission", ["v", "system", "connection_view"]],
-  ["system.health", "F5-dense-operations", ["v", "system", "health_view", "source"]],
   ["system.files", "F4-hierarchy-browser", ["v", "system", "path"]],
+  ["system.settings", "F10-settings-admission", ["v", "system", "settings_view"]],
+  ["system.health", "F5-dense-operations", ["v", "system", "health_view", "source"]],
   ["system.architecture", "F4-hierarchy-browser", ["v", "system", "role_surface", "role_ref"]],
 ] as const;
 
@@ -94,11 +94,12 @@ function surfaceId(route: RouteSnapshot): string {
     if (p.agent_view === "connect") return "agent.connect";
     return "agent.connections";
   }
-  if (p.v === "onboarding") {
+  if (p.v === "system") {
+    // 系统: 文件 · 设置 · 诊断 (健康 and 架构 are the two pages of 诊断).
+    if (p.system === "settings") return "system.settings";
     if (p.system === "health") return "system.health";
-    if (p.system === "files") return "system.files";
     if (p.system === "architecture") return "system.architecture";
-    return "system.connections";
+    return "system.files";
   }
   if (!p.v || p.v === "projects") {
     if (!p.obj?.startsWith("project:")) return "projects.index";

@@ -6,24 +6,24 @@ import type { RouteSnapshot } from "@frontend/frontend-core";
 import type { SourceObservation, SystemPage } from "@oc/contract/experience";
 import type { StorageHealthItem } from "@oc/contract/authority-read";
 import { F5DenseOperations, F10SettingsAdmission } from "@/floorplans";
-import { EvidenceFooter, IdentityBand, PageTabs } from "@/ui";
+import { EvidenceFooter, IdentityBand, PageTabs, ViewNavigation } from "@/ui";
 import { probeQueries, queryKeys, systemApi, systemQueries, type AccountMember, type MembersPage, type ProjectRole, type TenantRole } from "@/query";
 import "./system-surface.css";
 import { InstanceAddressSurface } from "./instance-address";
 import { InstanceUpdateSurface } from "./instance-update";
 import { FilesSurface } from "./files-surface";
 import { Dialog } from "@/ui/primitives";
+import { DiagnosticsTabs } from "./diagnostics-tabs";
 
-function systemHref(kind: "connections" | "health", parameter?: { key: string; value: string }): string {
-  const params = new URLSearchParams({ v: "onboarding" });
-  if (kind !== "connections") params.set("system", kind);
-  if (parameter?.value) params.set(parameter.key, parameter.value);
-  return `/cockpit?${params.toString()}`;
+type SettingsView = "members" | "address" | "update";
+
+function settingsHref(view: SettingsView): string {
+  return `/cockpit?v=system&system=settings${view === "members" ? "" : `&settings_view=${view}`}`;
 }
 
 
 function healthHref(view: "sources" | "storage", source?: string): string {
-  const params = new URLSearchParams({ v: "onboarding", system: "health" });
+  const params = new URLSearchParams({ v: "system", system: "health" });
   if (view !== "sources") params.set("health_view", view);
   if (source) params.set("source", source);
   return `/cockpit?${params.toString()}`;
@@ -50,7 +50,8 @@ function SurfaceState({ pending, error, retry }: { readonly pending: boolean; re
     {!pending && error ? <button type="button" onClick={retry}>重新读取</button> : null}</section>;
 }
 
-function ConnectionsSurface({ route, onNavigate }: { readonly route: RouteSnapshot; readonly onNavigate: (href: string) => void }) {
+/** 系统 › 设置: 成员与权限, 访问地址 and 版本更新. */
+function SettingsSurface({ route, onNavigate }: { readonly route: RouteSnapshot; readonly onNavigate: (href: string) => void }) {
   const principal = useQuery(probeQueries.principal());
   const access = useQuery(systemQueries.myAccess());
   const canManageAccounts = access.data?.capabilities.includes("account.manage")
@@ -60,16 +61,16 @@ function ConnectionsSurface({ route, onNavigate }: { readonly route: RouteSnapsh
   const hasAddress = address.data?.managed === true;
   const hasServerUpdate = update.data?.managed === true;
   // 程序访问 moved to Agent › 接入新 Agent (08-C6); its old links redirect there.
-  const view = route.params.connection_view === "address" && hasAddress ? "address"
-    : route.params.connection_view === "update" && hasServerUpdate ? "update"
+  const view: SettingsView = route.params.settings_view === "address" && hasAddress ? "address"
+    : route.params.settings_view === "update" && hasServerUpdate ? "update"
     : "members";
-  const navigation = <PageTabs label="接入与权限工作视角" current={view} onNavigate={onNavigate} items={[
-    ...(canManageAccounts ? [{ id: "members", label: "成员与权限", href: systemHref("connections", { key: "connection_view", value: "members" }) }] : []),
-    ...(hasAddress ? [{ id: "address", label: "访问地址", href: systemHref("connections", { key: "connection_view", value: "address" }) }] : []),
-    ...(hasServerUpdate ? [{ id: "update", label: "版本更新", href: systemHref("connections", { key: "connection_view", value: "update" }) }] : []),
+  const navigation = <PageTabs label="设置" current={view} onNavigate={onNavigate} items={[
+    ...(canManageAccounts ? [{ id: "members", label: "成员与权限", href: settingsHref("members") }] : []),
+    ...(hasAddress ? [{ id: "address", label: "访问地址", href: settingsHref("address") }] : []),
+    ...(hasServerUpdate ? [{ id: "update", label: "版本更新", href: settingsHref("update") }] : []),
   ]} />;
-  if (view === "address") return <InstanceAddressSurface navigation={navigation} canonicalHref={systemHref("connections", { key: "connection_view", value: "address" })} />;
-  if (view === "update") return <InstanceUpdateSurface navigation={navigation} canonicalHref={systemHref("connections", { key: "connection_view", value: "update" })} />;
+  if (view === "address") return <InstanceAddressSurface navigation={navigation} canonicalHref={settingsHref("address")} />;
+  if (view === "update") return <InstanceUpdateSurface navigation={navigation} canonicalHref={settingsHref("update")} />;
   if (!canManageAccounts) return <>{navigation}<p className="oc-m6-empty">成员与权限需要账户管理权限。</p></>;
   return <MembersSurface navigation={navigation} />;
 }
@@ -81,6 +82,11 @@ const projectRoleLabels: Record<ProjectRole, string> = {
   owner: "项目所有者", editor: "编辑者", contributor: "贡献者", viewer: "只读",
 };
 type MemberPermissionChange = { member: AccountMember; permission: string; enabled: boolean };
+/** Writes that cannot be taken back with one click wait for a confirmation. */
+type PendingConfirmation =
+  | { readonly kind: "suspend"; readonly member: AccountMember }
+  | { readonly kind: "remove"; readonly member: AccountMember; readonly projectId: string; readonly revision: number };
+const memberName = (member: AccountMember) => member.display_name || member.id;
 
 function MembersSurface({ navigation }: { readonly navigation: ReactNode }) {
   const client = useQueryClient();
@@ -91,6 +97,7 @@ function MembersSurface({ navigation }: { readonly navigation: ReactNode }) {
   const [invited, setInvited] = useState<{ user: string; email: string } | null>(null);
   const [sessionTarget, setSessionTarget] = useState<AccountMember | null>(null);
   const [sessionRevoked, setSessionRevoked] = useState<string | null>(null);
+  const [confirmation, setConfirmation] = useState<PendingConfirmation | null>(null);
   const refresh = async () => client.invalidateQueries({ queryKey: queryKeys.system.members() });
   const inviteMutation = useMutation({
     mutationFn: () => systemApi.inviteMember(invite.userId.trim(), invite.email.trim(), invite.displayName.trim()),
@@ -146,6 +153,14 @@ function MembersSurface({ navigation }: { readonly navigation: ReactNode }) {
     mutationFn: ({ member, projectId, revision }: { member: string; projectId: string; revision: number }) => systemApi.removeProjectMembership(projectId, member, revision),
     onSuccess: refresh,
   });
+  const confirmPending = statusMutation.isPending || projectRemoval.isPending;
+  const confirmError = confirmation?.kind === "suspend" ? statusMutation.error : confirmation ? projectRemoval.error : null;
+  const confirm = () => {
+    if (!confirmation) return;
+    const done = { onSuccess: () => setConfirmation(null) };
+    if (confirmation.kind === "suspend") statusMutation.mutate({ id: confirmation.member.id, status: "suspended" }, done);
+    else projectRemoval.mutate({ member: confirmation.member.id, projectId: confirmation.projectId, revision: confirmation.revision }, done);
+  };
   if (members.isPending) return <>{navigation}<SurfaceState pending retry={() => void members.refetch()} /></>;
   if ((members.isError && members.data === undefined)) return <>{navigation}<SurfaceState pending={false} error={members.error} retry={() => void members.refetch()} /></>;
   const ownerProjects = (myAccess.data?.memberships ?? [])
@@ -155,7 +170,7 @@ function MembersSurface({ navigation }: { readonly navigation: ReactNode }) {
     .filter((membership) => membership.status === "active")
     .map((membership) => ({ member, membership })));
   const canChangeTenantRoles = myAccess.data?.tenant_role === "owner";
-  return <F10SettingsAdmission label="成员与权限" route={{ canonicalHref: systemHref("connections", { key: "connection_view", value: "members" }), restorationKey: "members-title" }}
+  return <F10SettingsAdmission label="成员与权限" route={{ canonicalHref: settingsHref("members"), restorationKey: "members-title" }}
     identity={<IdentityBand eyebrow="System · Authorization" title="成员与权限" meta={<span>{members.data.users.length} 个账号 · 租户 {members.data.tenant_id} · 权限目录 v{members.data.catalog.version}</span>} />}
     tertiaryNavigation={navigation}
     primary={<div className="oc-m6-members" id="members-title" tabIndex={-1}>
@@ -169,14 +184,22 @@ function MembersSurface({ navigation }: { readonly navigation: ReactNode }) {
         <span><button type="button" disabled={sessionMutation.isPending} onClick={() => setSessionTarget(null)}>取消</button><button type="button" disabled={sessionMutation.isPending} onClick={() => sessionMutation.mutate(sessionTarget)}>{sessionMutation.isPending ? "正在撤销…" : "确认撤销"}</button></span>
         {sessionMutation.isError ? <p role="alert">{textError(sessionMutation.error)}</p> : null}
       </Dialog> : null}
+      {confirmation ? <Dialog open className="oc-m6-member-reset-preview" role="alertdialog" title={confirmation.kind === "suspend" ? "确认停用成员" : "确认移除项目成员"}
+        onOpenChange={(open) => { if (!open && !confirmPending) setConfirmation(null); }}>
+        {confirmation.kind === "suspend"
+          ? <div><strong>停用 {memberName(confirmation.member)}？</strong><p>对方立即不能再登录和使用这个 OC；之后可以在这里恢复。</p></div>
+          : <div><strong>把 {memberName(confirmation.member)} 移出项目 {confirmation.projectId}？</strong><p>对方立即失去这个项目的访问；之后要重新授予才能恢复。</p></div>}
+        <span><button type="button" disabled={confirmPending} onClick={() => setConfirmation(null)}>取消</button><button type="button" disabled={confirmPending} onClick={confirm}>{confirmPending ? "正在处理…" : confirmation.kind === "suspend" ? "确认停用" : "确认移除"}</button></span>
+        {confirmError ? <p role="alert">{textError(confirmError)}</p> : null}
+      </Dialog> : null}
       {sessionRevoked ? <p role="status">{sessionRevoked} 的现有会话已撤销，需要重新登录。</p> : null}
       <section className="oc-m6-member-matrix" aria-label="成员能力矩阵"><header><div><h2>租户角色与产品能力</h2><p>账号管理由所有者和管理员角色派生；其余能力可独立收窄，变更按修订号即时生效。</p></div><button type="button" onClick={() => void members.refetch()}>刷新</button></header><div role="table" aria-label="成员与权限">
         <div role="row" className="oc-m6-member-head"><span role="columnheader">成员</span><span role="columnheader">状态</span><span role="columnheader">租户角色</span>{members.data.catalog.capabilities.map((permission) => <span role="columnheader" key={permission.id} title={permission.description}>{permission.label}</span>)}<span role="columnheader">账号操作</span></div>
-        {members.data.users.map((member) => { const canChangeCapabilities = member.membership_status === "active" || member.membership_status === "pending"; return <div role="row" key={member.id}><span role="cell"><strong>{member.display_name || member.id}</strong><small>{member.id} · AuthN {member.account_role}</small></span><span role="cell">{member.status === "invited" ? "等待首次登录" : member.status === "active" ? "使用中" : "已停用"}</span><span role="cell">{member.tenant_role ? <select aria-label={`${member.display_name || member.id}：租户角色`} value={member.tenant_role} disabled={!canChangeTenantRoles || roleMutation.isPending || member.membership_status !== "active"} onChange={(event) => roleMutation.mutate({ member, role: event.target.value as TenantRole })}>{(Object.keys(tenantRoleLabels) as TenantRole[]).map((role) => <option key={role} value={role}>{tenantRoleLabels[role]}</option>)}</select> : <small>未配置</small>}</span>{members.data.catalog.capabilities.map((permission) => <span role="cell" key={permission.id}><input type="checkbox" aria-label={`${member.display_name || member.id}：${permission.label}`} checked={member.effective_permissions.includes(permission.id)} disabled={permissionMutation.isPending || !canChangeCapabilities} onChange={(event) => permissionMutation.mutate({ member, permission: permission.id, enabled: event.target.checked })} /></span>)}<span role="cell"><span className="oc-m6-member-actions">{member.account_role === "member" && member.status !== "invited" ? <button type="button" disabled={statusMutation.isPending} onClick={() => statusMutation.mutate({ id: member.id, status: member.status === "suspended" ? "active" : "suspended" })}>{member.status === "suspended" ? "恢复" : "停用"}</button> : null}{member.account_role === "member" ? <button type="button" aria-label={`撤销 ${member.display_name || member.id} 的所有会话`} disabled={sessionMutation.isPending} onClick={() => { setSessionRevoked(null); setSessionTarget(member); }}>撤销会话</button> : null}{member.account_role !== "member" ? "—" : null}</span></span></div>; })}
+        {members.data.users.map((member) => { const canChangeCapabilities = member.membership_status === "active" || member.membership_status === "pending"; return <div role="row" key={member.id}><span role="cell"><strong>{member.display_name || member.id}</strong><small>{member.id} · AuthN {member.account_role}</small></span><span role="cell">{member.status === "invited" ? "等待首次登录" : member.status === "active" ? "使用中" : "已停用"}</span><span role="cell">{member.tenant_role ? <select aria-label={`${member.display_name || member.id}：租户角色`} value={member.tenant_role} disabled={!canChangeTenantRoles || roleMutation.isPending || member.membership_status !== "active"} onChange={(event) => roleMutation.mutate({ member, role: event.target.value as TenantRole })}>{(Object.keys(tenantRoleLabels) as TenantRole[]).map((role) => <option key={role} value={role}>{tenantRoleLabels[role]}</option>)}</select> : <small>未配置</small>}</span>{members.data.catalog.capabilities.map((permission) => <span role="cell" key={permission.id}><input type="checkbox" aria-label={`${member.display_name || member.id}：${permission.label}`} checked={member.effective_permissions.includes(permission.id)} disabled={permissionMutation.isPending || !canChangeCapabilities} onChange={(event) => permissionMutation.mutate({ member, permission: permission.id, enabled: event.target.checked })} /></span>)}<span role="cell"><span className="oc-m6-member-actions">{member.account_role === "member" && member.status !== "invited" ? <button type="button" disabled={statusMutation.isPending} onClick={() => member.status === "suspended" ? statusMutation.mutate({ id: member.id, status: "active" }) : setConfirmation({ kind: "suspend", member })}>{member.status === "suspended" ? "恢复" : "停用"}</button> : null}{member.account_role === "member" ? <button type="button" aria-label={`撤销 ${member.display_name || member.id} 的所有会话`} disabled={sessionMutation.isPending} onClick={() => { setSessionRevoked(null); setSessionTarget(member); }}>撤销会话</button> : null}{member.account_role !== "member" ? "—" : null}</span></span></div>; })}
       </div>{permissionMutation.isError || roleMutation.isError || statusMutation.isError || sessionMutation.isError ? <p role="alert">{textError(permissionMutation.error ?? roleMutation.error ?? statusMutation.error ?? sessionMutation.error)}</p> : null}</section>
       <section className="oc-m6-project-access" aria-label="项目访问"><header><div><h2>项目访问</h2><p>项目成员关系决定数据边界；租户角色不会自动获得项目访问。</p></div></header>
         {ownerProjects.length ? <form onSubmit={(event) => { event.preventDefault(); projectMutation.mutate(); }}><label>项目<select required value={projectGrant.projectId} onChange={(event) => setProjectGrant({ ...projectGrant, projectId: event.target.value })}><option value="">选择项目</option>{ownerProjects.map((project) => <option key={project} value={project}>{project}</option>)}</select></label><label>成员<select required value={projectGrant.principalId} onChange={(event) => setProjectGrant({ ...projectGrant, principalId: event.target.value })}><option value="">选择成员</option>{members.data.users.filter((member) => member.status === "active").map((member) => <option key={member.id} value={member.id}>{member.display_name || member.id}</option>)}</select></label><label>项目角色<select value={projectGrant.role} onChange={(event) => setProjectGrant({ ...projectGrant, role: event.target.value as ProjectRole })}>{(Object.keys(projectRoleLabels) as ProjectRole[]).map((role) => <option key={role} value={role}>{projectRoleLabels[role]}</option>)}</select></label><button type="submit" disabled={!projectGrant.projectId || !projectGrant.principalId || projectMutation.isPending}>授予访问</button></form> : <p className="oc-m6-project-access-note">当前账号不是任何项目的所有者，因此不能修改项目成员关系。</p>}
-        <div className="oc-m6-project-access-list">{projectRows.length ? projectRows.map(({ member, membership }) => <article key={`${membership.project_id}:${member.id}`}><span><strong>{membership.project_id}</strong><small>{member.display_name || member.id} · {member.id}</small></span><b>{projectRoleLabels[membership.role]}</b>{ownerProjects.includes(membership.project_id) && membership.role !== "owner" ? <button type="button" disabled={projectRemoval.isPending} onClick={() => projectRemoval.mutate({ member: member.id, projectId: membership.project_id, revision: membership.revision })}>移除</button> : <span>—</span>}</article>) : <p>尚无项目成员关系。</p>}</div>
+        <div className="oc-m6-project-access-list">{projectRows.length ? projectRows.map(({ member, membership }) => <article key={`${membership.project_id}:${member.id}`}><span><strong>{membership.project_id}</strong><small>{member.display_name || member.id} · {member.id}</small></span><b>{projectRoleLabels[membership.role]}</b>{ownerProjects.includes(membership.project_id) && membership.role !== "owner" ? <button type="button" disabled={projectRemoval.isPending} onClick={() => setConfirmation({ kind: "remove", member, projectId: membership.project_id, revision: membership.revision })}>移除</button> : <span>—</span>}</article>) : <p>尚无项目成员关系。</p>}</div>
         {projectMutation.isError || projectRemoval.isError ? <p role="alert">{textError(projectMutation.error ?? projectRemoval.error)}</p> : null}
       </section>
     </div>}
@@ -186,9 +209,10 @@ function MembersSurface({ navigation }: { readonly navigation: ReactNode }) {
 function HealthSurface({ route, onNavigate }: { readonly route: RouteSnapshot; readonly onNavigate: (href: string) => void }) {
   const status = useQuery(systemQueries.status());
   const view: "sources" | "storage" = route.params.health_view === "storage" ? "storage" : "sources";
-  const navigation = <PageTabs label="健康工作视角" current={view} onNavigate={onNavigate} items={[{ id: "sources", label: "数据源", href: healthHref("sources") }, { id: "storage", label: "存储", href: healthHref("storage") }]} />;
-  if (status.isPending) return <SurfaceState pending retry={() => void status.refetch()} />;
-  if ((status.isError && status.data === undefined)) return <SurfaceState pending={false} error={status.error} retry={() => void status.refetch()} />;
+  const tabs = <DiagnosticsTabs current="health" onNavigate={onNavigate} />;
+  const navigation = <>{tabs}<ViewNavigation label="健康工作视角" current={view} onNavigate={onNavigate} items={[{ id: "sources", label: "数据源", href: healthHref("sources") }, { id: "storage", label: "存储", href: healthHref("storage") }]} /></>;
+  if (status.isPending) return <>{tabs}<SurfaceState pending retry={() => void status.refetch()} /></>;
+  if ((status.isError && status.data === undefined)) return <>{tabs}<SurfaceState pending={false} error={status.error} retry={() => void status.refetch()} /></>;
   const page: SystemPage = status.data;
   const sourceRows = Object.entries(page.sources).map(([name, source]) => ({ name, state: stateOf(source), detail: source.detail ?? "Authority source", at: source.fetched_at }));
   const storageRows = Object.entries(page.storage?.items ?? {}).map(([name, item]) => ({ name, state: healthState(item), detail: Object.entries(item.metrics).map(([key, value]) => `${key}=${String(value)}`).join(" · ") || "没有指标", target: item.target_ref }));
@@ -207,7 +231,7 @@ function HealthSurface({ route, onNavigate }: { readonly route: RouteSnapshot; r
 }
 
 export function M6SystemSurface({ surfaceId, route, onNavigate }: { readonly surfaceId: string; readonly route: RouteSnapshot; readonly onNavigate: (href: string) => void }) {
-  if (surfaceId === "system.files") return <FilesSurface route={route} onNavigate={onNavigate} />;
   if (surfaceId === "system.health") return <HealthSurface route={route} onNavigate={onNavigate} />;
-  return <ConnectionsSurface route={route} onNavigate={onNavigate} />;
+  if (surfaceId === "system.settings") return <SettingsSurface route={route} onNavigate={onNavigate} />;
+  return <FilesSurface route={route} onNavigate={onNavigate} />;
 }

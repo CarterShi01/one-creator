@@ -126,7 +126,7 @@ def main() -> int:
             assert status == 200 and protected == {
                 "resource": resource, "authorization_servers": [origin],
                 "scopes_supported": ["oc:mcp"], "bearer_methods_supported": ["header"],
-                "resource_name": "One Creator MCP",
+                "resource_name": "OC MCP",
             }
 
             status, _, rejected = _json(port, "POST", "/oauth/register", {
