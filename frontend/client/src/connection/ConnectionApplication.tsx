@@ -49,15 +49,13 @@ const AUTH_FAILURES: Record<string, string> = {
   keychain_unavailable: "系统钥匙串不可用，无法安全保存这台电脑的登录状态。",
 };
 
-type Stage = "checking" | "choose" | "finish" | "agent" | "settings";
+type Stage = "checking" | "choose" | "finish" | "settings";
 
-/** Where the private-cloud installation is explained (the official site). */
-const OFFICIAL_SITE = "https://oc.enjoyapier.cloud";
 /** The Workspace view a newly connected Agent appears in. */
 const AGENT_CONNECTIONS_PATH = "/cockpit?v=agent";
 /** Where connecting an Agent is explained and managed: the one Agent panel (08-C8). */
 const AGENT_CONNECT_PATH = "/cockpit?v=agent&agent_view=connect";
-const STEPS = ["启动或连接", "在浏览器确认", "连接 Agent"] as const;
+const STEPS = ["启动或连接", "在浏览器确认"] as const;
 /**
  * Written by releases that had a "sign in first" page. It never proved
  * anything; it is removed on sight and never read as a state.
@@ -65,7 +63,6 @@ const STEPS = ["启动或连接", "在浏览器确认", "连接 Agent"] as const
 const LEGACY_SIGNED_IN_KEY = "oc.client.first-run.signed-in";
 const ONBOARDED_KEY = "oc.client.first-run.done";
 const OWNER_POLL_MS = 3000;
-const LEAVE_MS = 700;
 
 interface Feedback { readonly message: string; readonly error: boolean }
 
@@ -133,7 +130,6 @@ export function ConnectionApplication({ host }: { host: NativeHost }) {
   const [accountNote, setAccountNote] = useState("");
   const [confirmAction, setConfirmAction] = useState<"stop" | "signout" | "disconnect" | null>(null);
   const [choice, setChoice] = useState<"local" | "remote" | null>(null);
-  const [leaving, setLeaving] = useState(false);
   const busyRef = useRef(false);
   /** True once the person chose 本地启动 or 连接 in this visit: the confirmations then follow on their own. */
   const [chained, setChained] = useState(false);
@@ -144,7 +140,6 @@ export function ConnectionApplication({ host }: { host: NativeHost }) {
   const signInStarted = useRef(false);
   const flowOperation = useRef<string | null>(null);
   /** True once this visit has seen the OC without any Agent, so a later Agent is the first one. */
-  const sawNoAgent = useRef(false);
 
   useEffect(() => { forget(LEGACY_SIGNED_IN_KEY); }, []);
   useEffect(() => { chainedRef.current = chained; }, [chained]);
@@ -223,6 +218,7 @@ export function ConnectionApplication({ host }: { host: NativeHost }) {
   const reachable = state?.phase === "ready";
   const signedIn = auth?.phase === "signed_in";
   const workspaceReady = configured && reachable && signedIn && compatibility?.compatible === true;
+  const localInstalled = state?.local?.installed === true;
   const ownerPending = local && state?.phase === "authorization-required";
   const verificationUrl = ownerPending ? state?.authorization?.verificationUrl ?? null : null;
   const securityCode = ownerPending ? state?.authorization?.securityCode ?? null : null;
@@ -231,7 +227,7 @@ export function ConnectionApplication({ host }: { host: NativeHost }) {
     : !configured ? "choose"
       : !workspaceReady ? "finish"
         : onboarded ? "settings"
-          : connectedAgents === null ? "checking" : "agent";
+          : "checking";
   const authFailure = !signedIn && auth?.phase !== "waiting" ? AUTH_FAILURES[auth?.failure ?? ""] ?? "" : "";
   const phases = onboardingPhases({ state, auth, compatibility, connectedAgents, creating: choice === "local" && busy });
   const diagnostics = JSON.stringify({ phases, ...(lastResult ? { last: redactedState(lastResult) } : {}) }, null, 2);
@@ -271,15 +267,16 @@ export function ConnectionApplication({ host }: { host: NativeHost }) {
     else if (auth && compatibility) autoEnter.current = false;
   }, [workspaceReady, state, auth, compatibility]);
 
+  // Whether this visit went through getting started (choose or confirm).
+  const gettingStarted = useRef(false);
+  if (stage === "choose" || stage === "finish") gettingStarted.current = true;
   useEffect(() => {
-    // The first Agent has arrived: settle into the Workspace on Agent › 连接.
+    // Getting started ends in the Workspace (08-C8): on Agent › 接入新 Agent
+    // when no Agent is connected yet, otherwise on the Agent page itself. A
+    // computer that was already set up stays here, on its settings.
     if (!workspaceReady || onboarded || connectedAgents === null) return;
-    if (connectedAgents === 0) { sawNoAgent.current = true; return; }
-    if (!sawNoAgent.current) { finishOnboarding(); return; }
-    remember(ONBOARDED_KEY);
-    setLeaving(true);
-    const timer = window.setTimeout(() => { navigateClient(AGENT_CONNECTIONS_PATH); }, LEAVE_MS);
-    return () => window.clearTimeout(timer);
+    finishOnboarding();
+    if (gettingStarted.current) navigateClient(connectedAgents === 0 ? AGENT_CONNECT_PATH : AGENT_CONNECTIONS_PATH);
   }, [workspaceReady, onboarded, connectedAgents, finishOnboarding]);
 
   async function start() {
@@ -447,23 +444,10 @@ export function ConnectionApplication({ host }: { host: NativeHost }) {
     if (auth?.phase === "waiting") void host.auth.cancel().then((next) => { authVersion.current += 1; setAuth(next); }, () => undefined);
   }
 
-  function skipAgent() { finishOnboarding(); navigateClient("/cockpit"); }
-
   function copy(text: string, done: string) {
     void navigator.clipboard.writeText(text).then(() => setCopyNote(done), () => setCopyNote("复制被阻止了，请手动选择上面的文字复制。"));
   }
 
-  // Connecting an Agent is shown in one place: the Workspace Agent page, which
-  // renders this OC's own setup contract (06-F7 / 08-C8).
-  const agentPanel = endpoint ? <section className="agent-instructions" aria-labelledby="agent-title">
-    <h2 id="agent-title">连接 Agent</h2>
-    {(connectedAgents ?? 0) > 0 ? <p id="agent-connected" className="oc-connection__success" role="status">✓ 已有 Agent 连接到这个 OC。</p> : null}
-    <p>接入说明、已允许的 Agent 和断开都在工作区的 Agent › 接入新 Agent。</p>
-    <div className="actions">
-      <button id="open-agent-connect" type="button" onClick={() => { finishOnboarding(); navigateClient(AGENT_CONNECT_PATH); }}>打开「接入新 Agent」</button>
-    </div>
-    {local ? <p className="oc-connection__note">这台电脑上的 OC 只接受这台电脑上的应用和 Agent 连接。要用手机、其他电脑或运行在云端的 Agent 访问，请把 OC 安装到你自己的云服务器上；这台电脑上的数据可以备份后恢复到服务器。<button className="quiet" type="button" onClick={() => { void host.openExternal(`${OFFICIAL_SITE}/#linux-headless`); }}>查看服务器安装方法</button></p> : null}
-  </section> : null;
 
   const ownerStep = ownerPending ? <section id="authorization-step" className="step" data-state={chained ? "waiting" : "todo"}>
     <h2>认领这个 OC</h2>
@@ -511,7 +495,7 @@ export function ConnectionApplication({ host }: { host: NativeHost }) {
       {local ? <button className="secondary" type="button" disabled={busy} onClick={() => { void operation("正在启动 OC", () => host.server.invoke("start")); }}>启动 OC</button> : null}
       {local ? <button className="quiet" type="button" disabled={busy}
         onClick={() => setConfirmAction("stop")}>停止 OC</button> : null}
-      <button className="quiet" type="button" onClick={() => { void host.openAccount(); }}>账户与套餐</button>
+      <button className="quiet" type="button" onClick={() => { void host.openAccount(); }}>账户与设置</button>
       {signedIn ? <button className="quiet" type="button" disabled={busy}
         onClick={() => setConfirmAction("signout")}>退出登录</button> : null}
       <button id="disconnect" className="quiet" type="button" disabled={busy}
@@ -531,7 +515,7 @@ export function ConnectionApplication({ host }: { host: NativeHost }) {
 
   const target = joinTarget ? addressOf(joinTarget) : null;
 
-  return <div className="oc-connection" data-platform={host.platform} data-stage={stage} data-leaving={leaving || undefined}>
+  return <div className="oc-connection" data-platform={host.platform} data-stage={stage}>
     <header className="oc-connection__header" data-connection-header>
       <button className="oc-connection__brand" type="button" aria-label="应用菜单" onClick={() => { void host.openMenu(); }}>
         <BrandMark className="oc-connection__mark" />
@@ -547,7 +531,6 @@ export function ConnectionApplication({ host }: { host: NativeHost }) {
     <main className="oc-connection__main">
       {stage === "choose" ? <StepIndicator current={0} compact={!showJoin} /> : null}
       {stage === "finish" && chained ? <StepIndicator current={1} /> : null}
-      {stage === "agent" ? <StepIndicator current={2} /> : null}
 
       {feedback ? <div id="feedback" className="oc-connection__feedback" role="status" aria-live="polite" data-error={feedback.error}>
         {feedback.message}
@@ -559,16 +542,15 @@ export function ConnectionApplication({ host }: { host: NativeHost }) {
 
       {stage === "choose" && !showJoin ? <section className="oc-connection__choose" aria-labelledby="choose-title">
         <h1 id="choose-title" className="oc-visually-hidden">在这台电脑上启动 OC，还是连接我已有的 OC</h1>
+        {/* One main path (08-C1): this computer's OC; connecting another is a link. */}
         <div className="oc-connection__ripples" data-chosen={choice ?? undefined}>
           <button id="create-submit" className="oc-connection__ripple" type="button" disabled={busy} data-chosen={choice === "local" || undefined}
             onClick={() => { void start(); }}>
-            <strong>本地启动</strong><span>在这台电脑上运行</span>
-          </button>
-          <button id="choose-join" className="oc-connection__ripple" type="button" disabled={busy}
-            onClick={() => setShowJoin(true)}>
-            <strong>连接我的 OC</strong><span>连接到已有的 OC</span>
+            <strong>{localInstalled ? "继续使用这台电脑上的 OC" : "在这台电脑上开始"}</strong><span>在这台电脑上运行</span>
           </button>
         </div>
+        <button id="choose-join" className="quiet" type="button" disabled={busy}
+          onClick={() => setShowJoin(true)}>已有装在服务器上的 OC？连接它</button>
       </section> : null}
 
       {stage === "choose" && showJoin ? <section aria-label="连接我的 OC">
@@ -611,25 +593,11 @@ export function ConnectionApplication({ host }: { host: NativeHost }) {
         {chained ? <p>{local ? "OC 已经在这台电脑上运行。" : "已经找到这个 OC。"}浏览器会自己打开，你只需要在里面确认；完成后这里会自己继续。</p>
           : <p>还差在浏览器里确认{ownerPending ? "两" : "一"}步，这台电脑才能使用这个 OC。</p>}
         {accessSteps}
-        {!chained ? <div className="actions">
-          <button id="enter-workspace" type="button" disabled>进入工作区</button>
-        </div> : null}
-      </section> : null}
-
-      {stage === "agent" ? <section>
-        <h1>{leaving ? "Agent 已连接。" : "连接你的第一个 Agent"}</h1>
-        <p>{leaving ? "正在打开你的空间…" : "连上以后，Agent 做过的工作和留下的资料就会出现在这里，由你长期保存。"}</p>
-        {agentPanel}
-        {!leaving ? <div className="actions oc-connection__waiting">
-          <span role="status"><i aria-hidden="true" />正在等待 Agent 连接…</span>
-          <button id="skip-agent" className="quiet" type="button" onClick={skipAgent}>稍后再连</button>
-        </div> : null}
       </section> : null}
 
       {stage === "settings" ? <section>
         <h1>一切就绪。</h1>
         {accessSteps}
-        {agentPanel}
         <div className="actions">
           <button id="enter-workspace" type="button" disabled={busy} onClick={enterWorkspace}>进入工作区</button>
         </div>

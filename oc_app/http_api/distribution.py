@@ -97,10 +97,8 @@ class DistributionHttpApplication:
                 elif path == "/setup":
                     value = self.api.setup_guide(base)
                 elif path == "/setup-redirect.js":
-                    verification = __import__("os").environ.get(
-                        "OC_DEVICE_VERIFICATION_URL",
-                        "https://oc.enjoyapier.cloud/link",
-                    )
+                    verification = (__import__("os").environ.get("OC_DEVICE_VERIFICATION_URL", "").strip()
+                                    or base + "/link")
                     value = self.api.setup_redirect(verification)
                 elif path == "/oc.ps1":
                     query = parse_qs(bytes(scope.get("query_string") or b"").decode())

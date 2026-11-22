@@ -4,10 +4,9 @@ import { useOperationMutation as useMutation } from "@/query/operation-mutation"
 import type { InstanceAddress } from "@oc/contract/instance-address";
 import { F10SettingsAdmission } from "@/floorplans";
 import { EvidenceFooter, IdentityBand } from "@/ui";
-import { systemApi, systemQueries } from "@/query";
+import { safeOrigin, serverInfoQueries, systemApi, systemQueries } from "@/query";
 import { Dialog } from "@/ui/primitives";
 
-const SERVER_INSTALL_GUIDE = "https://oc.enjoyapier.cloud/#linux-headless";
 
 /** The server answers `<code>: <sentence for the person>`. */
 function rejection(error: unknown): { readonly code: string; readonly message: string } {
@@ -28,6 +27,8 @@ function CertificateLine({ address }: { readonly address: InstanceAddress }) {
 
 export function InstanceAddressSurface({ navigation, canonicalHref }: { readonly navigation: ReactNode; readonly canonicalHref: string }) {
   const query = useQuery(systemQueries.address());
+  // The official site is whatever this OC was deployed with (06-F10 / 08-D11).
+  const official = safeOrigin(useQuery(serverInfoQueries.get()).data?.official_origin);
   const [host, setHost] = useState("");
   const [confirming, setConfirming] = useState<string | null>(null);
   const [moved, setMoved] = useState<InstanceAddress | null>(null);
@@ -68,7 +69,7 @@ export function InstanceAddressSurface({ navigation, canonicalHref }: { readonly
     return frame(<section className="oc-m6-address" id="instance-address-title" tabIndex={-1}>
       <header><h2>这是本地版</h2><p>OC 只在这台电脑上运行，只有这台电脑上的应用和 Agent 能访问它，不对外开放任何端口。</p></header>
       <dl><dt>当前地址</dt><dd><code>{address.origin ?? "—"}</code></dd></dl>
-      <p>想用手机、其他电脑，或者运行在云端的 Agent 访问 OC，需要把 OC 装到你自己的云服务器上。数据可以用「备份」导出后在服务器上恢复。<a href={SERVER_INSTALL_GUIDE} target="_blank" rel="noreferrer">查看服务器安装方法</a></p>
+      <p>想用手机、其他电脑，或者运行在云端的 Agent 访问 OC，需要把 OC 装到你自己的云服务器上。数据可以用「备份」导出后在服务器上恢复。{official ? <a href={`${official}/#linux-headless`} target="_blank" rel="noreferrer">查看服务器安装方法</a> : null}</p>
     </section>, <span>本地版 · 仅本机可访问</span>);
   }
 

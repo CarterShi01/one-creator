@@ -5,9 +5,10 @@ import { join } from "node:path";
  * The client's first run, against a scripted native host (`window.oc`).
  *
  * The real host is covered by the Electron journeys in `host/ui-tests`; this
- * contract pins what the person sees: two circles, the browser confirmations
- * that follow by themselves, one sentence for an Agent, and Agent › 连接 once
- * the Agent is there. Above all it pins what must never come back: a step that
+ * contract pins what the person sees: one main path (this computer's OC, with
+ * connecting another OC as a link), the browser confirmations that follow by
+ * themselves, and then the Workspace itself — Agent › 接入新 Agent while no
+ * Agent is connected (round two 08-C1 / 08-C8). Above all it pins what must never come back: a step that
  * a click, a stored flag or an opened window can mark as done.
  */
 
@@ -129,7 +130,9 @@ async function scriptedHost(page: Page, script: HostScript = {}) {
 const host = (page: Page) => page.evaluate(() => (window as unknown as { ocTest: { read(): Record<string, unknown> } }).ocTest.read());
 const phases = async (page: Page) => JSON.parse(await page.locator("#diagnostics").textContent() ?? "{}").phases as Record<string, string>;
 
-test("first run starts with two circles, then the browser confirmations follow by themselves", async ({ page }) => {
+const AGENT_CONNECT = /\/cockpit\?v=agent&agent_view=connect$/;
+
+test("first run starts with one main path, then the browser confirmations follow by themselves", async ({ page }) => {
   await scriptedHost(page);
   // A flag an older release stored proves nothing: it is ignored and removed.
   await page.addInitScript(() => { if (!window.sessionStorage.getItem("seeded")) { window.localStorage.setItem("oc.client.first-run.signed-in", "1"); window.sessionStorage.setItem("seeded", "1"); } });
@@ -138,61 +141,30 @@ test("first run starts with two circles, then the browser confirmations follow b
   // Step one is the real choice. There is no "sign in first" page and nothing to mark as signed in.
   await expect(page.locator("#phase")).toHaveText("尚未开始");
   const circles = page.locator(".oc-connection__ripple");
-  await expect(circles).toHaveCount(2);
-  await expect(circles.nth(0)).toContainText("本地启动");
-  await expect(circles.nth(1)).toContainText("连接我的 OC");
+  await expect(circles).toHaveCount(1);
+  await expect(circles.nth(0)).toContainText("在这台电脑上开始");
+  await expect(page.locator("#choose-join")).toContainText("连接它");
   await expect(page.locator("#official-sign-in, #sign-in-continue")).toHaveCount(0);
   await expect(page.locator(".oc-connection__main")).not.toContainText("我已登录");
   await expect(page.locator(".oc-connection__main :is(input, pre, form, #management)")).toHaveCount(0);
   await expect(page.locator(".oc-connection__main button:visible")).toHaveCount(2);
   await expect(page.locator('.oc-connection__steps li[aria-current="step"]')).toHaveText(/启动或连接/);
   expect(await page.evaluate(() => window.localStorage.getItem("oc.client.first-run.signed-in"))).toBeNull();
-  const boxes = await Promise.all([circles.nth(0).boundingBox(), circles.nth(1).boundingBox()]);
-  for (const box of boxes) expect(Math.abs(box!.width - box!.height)).toBeLessThan(1);
+  const box = await circles.nth(0).boundingBox();
+  expect(Math.abs(box!.width - box!.height)).toBeLessThan(1);
   await shot(page, "1-choose");
   expect((await host(page)).accounts).toBe(0);
 
-  // Choosing 本地启动 chains the claim and this computer's approval without another click.
+  // Choosing this computer chains the claim and this computer's approval without another click,
+  // then the Workspace opens on Agent › 接入新 Agent: the one place that explains connecting.
   await circles.nth(0).click();
-  await expect(page.getByRole("heading", { level: 1, name: "连接你的第一个 Agent" })).toBeVisible({ timeout: 20_000 });
+  await page.waitForURL(AGENT_CONNECT, { timeout: 20_000 });
   const chained = await host(page);
   // The claim page is opened once, by the native host from the OC's own answer, without an "open this page?" question.
   expect(chained.claims).toEqual(["https://home.example/account#claim=2222-3333"]);
   expect(chained.opened).toEqual([]);
   expect(chained.signIns).toBe(1);
   expect(chained.actions).toEqual(expect.arrayContaining(["doctor", "create", "owner-continue"]));
-
-  // Step three: connecting is an MCP address and one browser consent. The exact
-  // command for the chosen Agent is the first thing shown, not something to dig for.
-  await expect(page.locator(".agent-instructions")).toContainText("只有两样东西");
-  await expect(page.locator("#agent-claude")).toHaveAttribute("aria-pressed", "true");
-  await expect(page.locator("#agent-command")).toBeVisible();
-  await expect(page.locator("#agent-command")).toHaveText("claude mcp add --transport http oc http://127.0.0.1:8787/mcp");
-  await expect(page.locator(".agent-instructions")).toContainText("输入 /mcp");
-  await expect(page.locator("#agent-prompt")).toHaveCount(0);
-  await page.locator("#agent-codex").click();
-  await expect(page.locator("#agent-command")).toHaveText("codex mcp add oc --url http://127.0.0.1:8787/mcp\ncodex mcp login oc");
-  // Any other Agent gets one sentence that names the two things and the registration step.
-  await page.locator("#agent-other").click();
-  await expect(page.locator("#agent-command")).toHaveCount(0);
-  await expect(page.locator("#agent-prompt")).toContainText("http://127.0.0.1:8787/mcp");
-  await expect(page.locator("#agent-prompt")).toContainText("streamable-http");
-  await expect(page.locator("#agent-prompt")).toContainText("work/claim/register-agent");
-  await expect(page.locator("#agent-prompt")).toContainText("http://127.0.0.1:8787/setup");
-  await expect(page.locator(".oc-connection__agents li")).toHaveCount(12);
-  // The Agent's one-time code is part of the product and is explained as such.
-  await expect(page.locator(".agent-instructions")).toContainText("把它交回同一段对话");
-  await expect(page.locator(".agent-instructions")).toContainText("不是密码");
-  await expect(page.locator(".agent-instructions")).toContainText("就会出现在「Agent 与连接」里");
-  await expect(page.locator("#skip-agent")).toBeVisible();
-  await expect(page.locator("#enter-workspace")).toHaveCount(0);
-  await page.locator("#agent-claude").click();
-  await shot(page, "3-first-agent");
-
-  // The first Agent arrives: the client settles into the Workspace on Agent › 连接.
-  await page.evaluate(() => (window as unknown as { ocTest: { connectAgent(): void } }).ocTest.connectAgent());
-  await expect(page.getByRole("heading", { level: 1, name: "Agent 已连接。" })).toBeVisible({ timeout: 10_000 });
-  await page.waitForURL(/\/cockpit\?v=agent$/, { timeout: 10_000 });
 });
 
 test("a pending claim waits by itself: nothing to click here, it can be reopened or cancelled, and it continues when accepted", async ({ page }) => {
@@ -231,7 +203,7 @@ test("a pending claim waits by itself: nothing to click here, it can be reopened
   // Accepted in the browser: the Owner is finished and this computer's approval starts, with no click here.
   expect((await host(page)).signIns).toBe(0);
   await page.evaluate(() => (window as unknown as { ocTest: { acceptClaim(): void } }).ocTest.acceptClaim());
-  await expect(page.getByRole("heading", { level: 1, name: "连接你的第一个 Agent" })).toBeVisible({ timeout: 20_000 });
+  await page.waitForURL(AGENT_CONNECT, { timeout: 20_000 });
   expect((await host(page)).signIns).toBe(1);
 });
 
@@ -245,7 +217,8 @@ test("cancelling a pending claim changes nothing, and the claim is still noticed
   // The OC keeps running, unclaimed; the person can start the claim again whenever they like.
   await expect(page.getByRole("heading", { level: 1, name: "你的 OC 已在这台电脑上运行。" })).toBeVisible();
   await expect(page.locator("#owner-continue")).toHaveText("在浏览器中认领");
-  await expect(page.locator("#enter-workspace")).toBeDisabled();
+  // No button that can never be pressed (08-D5).
+  await expect(page.locator("#enter-workspace")).toHaveCount(0);
   expect(((await host(page)).state as { phase: string }).phase).toBe("authorization-required");
   const before = ((await host(page)).claims as string[]).length;
 
@@ -256,10 +229,10 @@ test("cancelling a pending claim changes nothing, and the claim is still noticed
   expect((await host(page)).signIns).toBe(0);
   await expect(page.locator("#sign-in")).toBeEnabled();
   await page.locator("#sign-in").click();
-  await expect(page.locator("#skip-agent")).toBeVisible();
+  await page.waitForURL(AGENT_CONNECT, { timeout: 20_000 });
 });
 
-test("connecting by address: the person can go on without an Agent, and the screen is then plain connection settings", async ({ page }) => {
+test("connecting by address goes straight into the Workspace, and the screen is then plain connection settings", async ({ page }) => {
   await scriptedHost(page, { accountUnavailable: true });
   await page.goto("/connect");
   await page.locator("#choose-join").click();
@@ -274,31 +247,29 @@ test("connecting by address: the person can go on without an Agent, and the scre
   await page.locator("#endpoint").fill("https://oc.example.com");
   await shot(page, "2-remote");
   await page.getByRole("button", { name: "连接", exact: true }).click();
-  await expect(page.locator("#role-label")).toHaveText("已连接其他电脑上的 OC");
-  await expect(page.locator("#skip-agent")).toBeVisible();
+  await page.waitForURL(AGENT_CONNECT, { timeout: 20_000 });
   expect((await host(page)).signIns).toBe(1);
-  await page.locator("#skip-agent").click();
-  await page.waitForURL(/\/cockpit$/);
 
   await page.goto("/connect");
   await expect(page.getByRole("heading", { level: 1, name: "一切就绪。" })).toBeVisible();
   await expect(page.locator(".oc-connection__steps, #skip-agent")).toHaveCount(0);
   await expect(page.locator("#enter-workspace")).toBeEnabled();
   await expect(page.locator("#device-step")).toContainText("这台电脑已连接：ada@example.com");
-  await expect(page.locator("#agent-command")).toContainText("https://oc.example.com/mcp");
+  // The Agent panel lives only in the Workspace (08-C8).
+  await expect(page.locator(".agent-instructions, #agent-command")).toHaveCount(0);
   await page.locator("details:has(> #diagnostics) > summary").click();
   expect(await phases(page)).toEqual({ accountPhase: "authenticated", instancePhase: "remote", devicePhase: "connected", agentPhase: "none_connected" });
   await page.locator("#management > summary").click();
-  await expect(page.getByRole("button", { name: "账户与套餐", exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "账户与设置", exact: true })).toBeVisible();
   await expect(page.getByRole("button", { name: "退出登录", exact: true })).toBeVisible();
   await expect(page.locator("#disconnect")).toBeVisible();
   await shot(page, "4-settings");
 
-  // Disconnecting returns to the two circles; the next OC gets its own first Agent step.
+  // Disconnecting returns to the first screen.
   await page.locator("#disconnect").click();
   await page.getByRole("alertdialog", { name: "确认断开连接" }).getByRole("button", { name: "确认", exact: true }).click();
   await expect(page.locator("#phase")).toHaveText("尚未开始");
-  await expect(page.locator(".oc-connection__ripple")).toHaveCount(2);
+  await expect(page.locator(".oc-connection__ripple")).toHaveCount(1);
 });
 
 test("connect my OC: the account page is only a place to choose; the OC chosen there connects without a second question", async ({ page }) => {
@@ -315,12 +286,12 @@ test("connect my OC: the account page is only a place to choose; the OC chosen t
 
   // The link the account page sends back names an address; the native host remembers it was asked for.
   await page.goto("/connect?endpoint=https%3A%2F%2Foc.example.com");
-  await expect(page.locator("#skip-agent")).toBeVisible({ timeout: 20_000 });
+  await page.waitForURL(AGENT_CONNECT, { timeout: 20_000 });
   const done = await host(page);
   expect(done.actions).toContain("connect-view");
   expect((done.state as { endpoint: string }).endpoint).toBe("https://oc.example.com");
   expect(done.signIns).toBe(1);
-  expect(new URL(page.url()).search).toBe("");
+  expect(new URL(page.url()).searchParams.get("endpoint")).toBeNull();
 });
 
 test("a connect link nobody asked for only shows its target; the person decides, and a reload does not repeat it", async ({ page }) => {
@@ -337,7 +308,7 @@ test("a connect link nobody asked for only shows its target; the person decides,
   await expect(page.locator("#choose-from-account")).toBeVisible();
   await page.goto("/connect?endpoint=https%3A%2F%2Foc.example.com");
   await page.locator("#join-confirm-submit").click();
-  await expect(page.locator("#role-label")).toHaveText("已连接其他电脑上的 OC");
+  await page.waitForURL(AGENT_CONNECT, { timeout: 20_000 });
   expect((await host(page)).actions).toContain("connect-view");
 
   // Already connected: another link changes nothing and says how to switch.
@@ -416,16 +387,16 @@ for (const [compatibility, words] of [
   });
 }
 
-test("someone already set up goes straight to the Workspace, and an OC that already has Agents skips the first-Agent step", async ({ page }) => {
+test("someone already set up goes straight to the Workspace and is not walked through getting started again", async ({ page }) => {
   await scriptedHost(page, { ready: true, agents: 2 });
   await page.goto("/connect?auto=1");
   await page.waitForURL(/\/cockpit$/);
 
+  // A computer that was already set up is not walked through getting started again.
   await page.evaluate(() => window.localStorage.clear());
   await page.goto("/connect");
   await expect(page.getByRole("heading", { level: 1, name: "一切就绪。" })).toBeVisible();
-  await expect(page.locator("#agent-connected")).toBeVisible();
-  await expect(page.locator("#skip-agent, .oc-connection__steps")).toHaveCount(0);
+  await expect(page.locator("#skip-agent, .oc-connection__steps, .agent-instructions")).toHaveCount(0);
   expect((await host(page)).accounts).toBe(0);
 });
 

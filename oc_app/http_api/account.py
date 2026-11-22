@@ -77,6 +77,17 @@ def _invoke_as(principal: Principal, operation: Any) -> Any:
         return operation()
 
 
+def _request_origin(scope: dict) -> str:
+    """This OC's public origin: the configured one, else the one the request used."""
+    configured = os.environ.get("OC_APP_PUBLIC_URL", "").strip().rstrip("/")
+    if configured:
+        return configured
+    headers = _headers(scope)
+    host = headers.get("x-forwarded-host", "").split(",", 1)[0].strip() or headers.get("host", "")
+    proto = headers.get("x-forwarded-proto", "http").split(",", 1)[0].strip() or "http"
+    return f"{proto}://{host}"
+
+
 def _service_error_status(error: Exception) -> int:
     """Map stable application reason codes without importing owner internals."""
 
@@ -190,10 +201,10 @@ class AccountHttpApplication:
                             if body.get("project_hint") is not None else None
                         ),
                     )
-                    verification = os.environ.get(
-                        "OC_DEVICE_VERIFICATION_URL",
-                        "https://oc.enjoyapier.cloud/link",
-                    ).rstrip("/")
+                    # The browser step lives on this OC unless the deployment
+                    # names another page (06-F10): never a hard-coded site.
+                    verification = (os.environ.get("OC_DEVICE_VERIFICATION_URL", "").strip()
+                                    or _request_origin(scope) + "/link").rstrip("/")
                     result["verification_uri"] = verification
                     result["verification_uri_complete"] = (
                         verification + "?request=" + result["user_code"]
