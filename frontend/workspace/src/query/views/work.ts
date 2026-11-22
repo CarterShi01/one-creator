@@ -228,20 +228,6 @@ export function projectDocumentTarget<T>(reader: OcReader, project: string, genr
     `/v1/project-documents/target?slug=${encoded}&genre=${encodeURIComponent(genre)}&path=${encodeURIComponent(path)}`, signal));
 }
 
-export function listProjectDocuments<T>(reader: OcReader, project: string, path: string, signal?: AbortSignal): Promise<T> {
-  requireProject(project);
-  if (hasTraversal(path)) throw rejected(400, "invalid_project_document_path");
-  return found<T>(reader.get(
-    `/v1/project-context/list?subject_ref=${encodeURIComponent(`project://${project}`)}&path=${encodeURIComponent(path)}&limit=200`, signal));
-}
-
-export function readProjectDocument<T>(reader: OcReader, project: string, ref: string, signal?: AbortSignal): Promise<T> {
-  requireProject(project);
-  if (!ref.startsWith(`project://${project}/context/`) || ref.length > 4096) throw rejected(400, "invalid_project_document_ref");
-  return found<T>(reader.get(
-    `/v1/project-context/read?subject_ref=${encodeURIComponent(`project://${project}`)}&ref=${encodeURIComponent(ref)}&byte_budget=262144`, signal));
-}
-
 // ---- Project knowledge promotions -----------------------------------------
 
 const PROMOTION = /^kpr_[a-f0-9]{32}$/;

@@ -5,7 +5,7 @@ summary: Project tree identity, lifecycle, resources, and document routing.
 truth:
   kind: sqlite-store
   owner: project
-  paths: [storage://oc.object-db#project, storage://oc.object-db#project_member, 'content://projects/{project}', 'workspace://{project}/docs', docs/adr/*.schema.json, docs/adr/templates/*/*.md]
+  paths: [storage://oc.object-db#project, 'content://projects/{project}', 'workspace://{project}/docs', docs/adr/*.schema.json, docs/adr/templates/*/*.md]
 resources:
   read:
   - {name: index, uriTemplate: 'project://index', visibility: scoped, status: implemented}

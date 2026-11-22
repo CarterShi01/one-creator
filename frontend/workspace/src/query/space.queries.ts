@@ -16,12 +16,6 @@ export const spaceQueries = {
   documentPolicy: (project: string) => queryOptions({
     queryKey: queryKeys.space.documentPolicy(project), queryFn: ({ signal }) => spaceApi.documentPolicy(project, signal), staleTime: 15_000,
   }),
-  documents: (project: string, path = "") => queryOptions({
-    queryKey: queryKeys.space.documents(project, path), queryFn: ({ signal }) => spaceApi.documents(project, path, signal), staleTime: 15_000,
-  }),
-  document: (project: string, ref: string) => queryOptions({
-    queryKey: queryKeys.space.document(project, ref), queryFn: ({ signal }) => spaceApi.document(project, ref, signal), staleTime: 30_000,
-  }),
   resources: (project: string, path = "") => queryOptions({
     queryKey: queryKeys.space.resources(project, path),
     queryFn: ({ signal }) => spaceApi.resources(project, path, signal),

@@ -73,6 +73,9 @@ RETIRED_DROPS = (
     # D2: Project execution workspaces and the old directory-binding tickets.
     ("retired.drop.v3", ("project_execution_workspace", "workspace_instance",
                          "project_binding_ticket")),
+    # D3: Project Adoption, removed by ADR 0158, left only its three tables.
+    ("retired.drop.v4", ("project_adoption_receipt", "project_adoption_checkpoint",
+                         "project_adoption_run")),
 )
 
 

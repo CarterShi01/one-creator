@@ -25,10 +25,6 @@ class SqlAccountProjects:
                     'slug', 'owner_ref', 'status', 'exposure', 'revision',
                     'created_at', 'updated_at',
                 )})
-                value['members'] = [member[0].removeprefix('principal://') for member in connection.execute(
-                    'SELECT principal_ref FROM project_member WHERE project=? ORDER BY principal_ref',
-                    (row['slug'],),
-                ).fetchall()]
                 projects.append(value)
         return {'projects': projects}
 

@@ -7,8 +7,8 @@ import { currentPrincipal, operationReader } from "./views/client";
 import { spaceIndexPage, spacePage, spaceResourcePage } from "./views/space";
 import {
   decideKnowledgePromotion, knowledgePromotion,
-  knowledgePromotions, listProjectDocuments, listProjectResources, mutateProjectResource,
-  projectDocumentPolicy, projectDocumentTarget, readProjectDocument,
+  knowledgePromotions, listProjectResources, mutateProjectResource,
+  projectDocumentPolicy, projectDocumentTarget,
   readProjectResource, searchProjectResources, updateProjectDocumentPolicy,
 } from "./views/work";
 
@@ -27,10 +27,6 @@ export const spaceApi = {
     updateProjectDocumentPolicy<ProjectDocumentPolicyView>(operationReader(), project, policy, expectedRevision),
   documentTarget: (project: string, genre: ProjectDocumentGenre, path = "", signal?: AbortSignal) =>
     projectDocumentTarget<ProjectDocumentTarget>(operationReader(), project, genre, path, signal),
-  documents: (project: string, path = "", signal?: AbortSignal) =>
-    listProjectDocuments<ProjectDocumentListing>(operationReader(), project, path, signal),
-  document: (project: string, ref: string, signal?: AbortSignal) =>
-    readProjectDocument<ProjectDocumentBody>(operationReader(), project, ref, signal),
   resources: (project: string, path = "", signal?: AbortSignal) =>
     listProjectResources<ProjectDocumentListing>(operationReader(), project, path, signal),
   resourceBody: (project: string, ref: string, signal?: AbortSignal) =>

@@ -97,8 +97,8 @@ class PreflightTests(unittest.TestCase):
         # The source inventory includes retained append-only schemas, but removes
         # the tables retired.drop.v1 and later drops explicitly remove before
         # comparing it with the registry. The Storage migration ledger remains excluded.
-        self.assertEqual(len(tables), 51)
-        self.assertEqual(len(declared), 51)
+        self.assertEqual(len(tables), 48)
+        self.assertEqual(len(declared), 48)
 
     def test_account_registry_exposes_only_passwordless_identity_storage(self):
         account = next(row for row in self.document["datasets"] if row["dataset_id"] == "sql.account")

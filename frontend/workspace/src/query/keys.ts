@@ -13,8 +13,6 @@ export const queryKeys = {
     resource: (kind: "project" | "role" | "team-resource" | "infra", id: string, scope?: "identity") =>
       ["space", "resource", kind, id, ...(scope ? [scope] : [])] as const,
     documentPolicy: (project: string) => ["space", "project", project, "documents", "policy"] as const,
-    documents: (project: string, path: string) => ["space", "project", project, "documents", "list", path] as const,
-    document: (project: string, ref: string) => ["space", "project", project, "documents", "read", ref] as const,
     resources: (project: string, path: string) => ["space", "project", project, "resources", "list", path] as const,
     resourceBody: (project: string, ref: string) => ["space", "project", project, "resources", "read", ref] as const,
     resourceSearch: (project: string, query: string) => ["space", "project", project, "resources", "search", query] as const,

@@ -319,7 +319,7 @@ function ProjectKnowledgeMaterial({ page, project, route, onNavigate }: { readon
     onSuccess: async () => invalidateAfterReceipt([
       queryKeys.space.knowledgePromotions(project.slug, ""),
       queryKeys.space.knowledgePromotion(project.slug, selectedId),
-      queryKeys.space.documents(project.slug, ""), queryKeys.hub.all,
+      queryKeys.space.resources(project.slug, ""), queryKeys.hub.all,
     ]),
   });
   const pending = rows.filter((value) => value.state === "pending").length;

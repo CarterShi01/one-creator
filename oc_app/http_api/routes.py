@@ -63,8 +63,6 @@ HUMAN_ROUTES = (
     ApiRoute("GET", "/v1/project-documents/policy", "project_api", "get_document_policy"),
     ApiRoute("POST", "/v1/project-documents/policy", "project_api", "replace_document_policy"),
     ApiRoute("GET", "/v1/project-documents/target", "project_api", "resolve_document_target"),
-    ApiRoute("GET", "/v1/project-context/list", "project_api", "list_context"),
-    ApiRoute("GET", "/v1/project-context/read", "project_api", "read_context"),
     ApiRoute("GET", "/v1/project-resources/list", "project_api", "list_resources"),
     ApiRoute("GET", "/v1/project-resources/read", "project_api", "read_resource"),
     ApiRoute("GET", "/v1/project-resources/search", "project_api", "search_resources"),

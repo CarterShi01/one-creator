@@ -54,6 +54,9 @@ CREATE TABLE IF NOT EXISTS focus (
 # usable without importing Brain's runtime kernel.
 # Round one (2026-11) drops project_binding_ticket with retired.drop.v3; the
 # baseline stays because the migration ledger is append-only.
+# project_member has no reader or writer any more (Authorization owns Project
+# scope), but it stays: installed desktop update scripts count it as a durable
+# table and would treat its disappearance as data loss.
 PROJECT_SCHEMA_SQL = """
 CREATE TABLE IF NOT EXISTS project (
   slug         TEXT PRIMARY KEY,
@@ -173,6 +176,9 @@ CREATE INDEX IF NOT EXISTS ix_work_plan_change_task
   ON work_plan_change_evidence(project, task_id, seq DESC);
 """
 
+# Project Adoption was removed by ADR 0158; retired.drop.v4 (2026-11, round one)
+# drops its three tables. The baseline stays because the migration ledger is
+# append-only.
 PROJECT_ADOPTION_SCHEMA_SQL = """
 CREATE TABLE IF NOT EXISTS project_adoption_run (
   run_id      TEXT PRIMARY KEY,
