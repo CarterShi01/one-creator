@@ -3,11 +3,10 @@ import type { ExternalToolsPage } from "@oc/contract/external-tools";
 import type { InstanceAddress, InstanceAddressRequest } from "@oc/contract/instance-address";
 import type { InstanceUpdate } from "@oc/contract/instance-update";
 import { apiClient } from "./api-client";
-import { currentPrincipal, deploymentAddresses, operationReader } from "./views/client";
-import { hands, issueHand, memberCommand, membersPage, projectAccess, revokeHand } from "./views/routes";
+import { currentPrincipal, operationReader } from "./views/client";
+import { memberCommand, membersPage, projectAccess } from "./views/routes";
 import { systemStatusPage } from "./views/space";
 
-export type { HandRecord } from "./views/routes";
 export interface CapabilityDefinition { readonly id: string; readonly label: string; readonly description: string; readonly risk: string; readonly default_profiles: readonly string[]; }
 export type TenantRole = "owner" | "admin" | "member" | "auditor";
 export type ProjectRole = "owner" | "editor" | "contributor" | "viewer";
@@ -52,7 +51,6 @@ export const systemApi = {
   requestUpdate: () => apiClient.request<InstanceUpdate>("/v1/system/update", {
     method: "POST", headers: { "content-type": "application/json" }, body: "{}",
   }),
-  hands: (_signal?: AbortSignal) => hands(operationReader()),
   myAccess: (signal?: AbortSignal) => apiClient.get<MyAccess>("/v1/account/access", signal),
   members: (_signal?: AbortSignal) => membersPage<MembersPage>(operationReader()),
   inviteMember: (userId: string, email: string, displayName: string) =>
@@ -73,7 +71,4 @@ export const systemApi = {
       { principal_id: principalId, role, ...(expectedRevision == null ? {} : { expected_revision: expectedRevision }) }),
   removeProjectMembership: (projectId: string, principalId: string, expectedRevision: number) =>
     projectAccess<{ ok: true }>(operationReader(), projectId, "DELETE", { principal_id: principalId, expected_revision: expectedRevision }),
-  issueHand: async (label: string, engine: string) =>
-    issueHand(operationReader(), (await deploymentAddresses()).publicOrigin, label, engine),
-  revokeHand: (label: string) => revokeHand(operationReader(), label),
 };

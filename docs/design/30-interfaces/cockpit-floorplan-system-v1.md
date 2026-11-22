@@ -55,7 +55,7 @@ Root 看板与执行 DAG 不是两个同义列表；前者一张卡对应完整�
 | F6 board-task-object | Root Task 分列看板及事项详情 |
 | F7 graph-object-detail | Task DAG、节点与执行详情 |
 | F8 conversation | 框架保留的布局类型；没有当前注册的原生聊天 surface |
-| F10 settings-admission | 程序访问、成员权限与受管地址 |
+| F10 settings-admission | 成员权限与受管地址（「程序访问」已并入 Agent › 接入新 Agent 的「已允许」） |
 
 F0 是外层 Context Shell，不是 surface ID。编号不表示页面必须覆盖 F0 到 F10 的每个数字。
 manifest 中的逻辑 slots 与 React frame 的 `identity / tertiaryNavigation / toolbar / primary / secondary / detail / evidence`

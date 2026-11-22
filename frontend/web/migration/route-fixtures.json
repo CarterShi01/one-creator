@@ -513,8 +513,15 @@
     {
       "id": "system-connections",
       "input": "/?v=onboarding&system=connections",
-      "canonical": "/?v=onboarding&connection_view=programs",
+      "canonical": "/?v=onboarding&connection_view=members",
       "surface": "system.connections",
+      "migration": "replace"
+    },
+    {
+      "id": "retired-program-access",
+      "input": "/?v=onboarding&connection_view=programs",
+      "canonical": "/?v=agent&agent_view=connect",
+      "surface": "agent.connect",
       "migration": "replace"
     },
     {

@@ -38,7 +38,7 @@ export interface AutopilotSetup {
   agents: Array<{ id: string; label: string }>;
 }
 
-/** One Agent whose own MCP sign-in is known: the two lines a person runs. */
+/** One Agent whose own MCP sign-in is known: the lines a person runs, then what they do. */
 export interface DirectMcpClient {
   id: "claude" | "codex";
   label: string;
@@ -46,6 +46,10 @@ export interface DirectMcpClient {
   add_command: string;
   login_command: string;
   completion: string;
+  /** What a person runs in a terminal (servers before agent-setup/3: derived from the commands). */
+  lines: string[];
+  /** What the person does next, in the words every OC page shows. */
+  then: string;
 }
 
 /** The Tool an Agent calls once after connecting so the person sees it by kind and wake level. */
@@ -66,6 +70,8 @@ export interface DirectMcpSetup {
   /** Absent from servers that listed only Codex. */
   generic?: string;
   after_connect?: { tool: typeof REGISTER_AGENT_TOOL; instruction: string };
+  /** The sentence a person gives any other MCP Agent; the server's words (agent-setup/3). */
+  instruction: string;
 }
 
 /** The whole of connecting, in order. Absent from older servers. */
@@ -76,53 +82,32 @@ export interface AgentConnectSteps {
   not_needed: string[];
 }
 
-/** Anonymous software instructions; never an admission or workload credential. */
+/**
+ * Anonymous connect instructions; never an admission or workload credential.
+ * The optional command-line Client's `software`, `platforms`, enroll commands
+ * and `authorization` (sent by servers before agent-setup/3) are dropped.
+ */
 export interface AgentSetupContract {
   schema_version: "oc.agent-setup/1";
   product: "ContextOctopus";
   oc_origin: string;
   setup_url: string;
   contract_url: string;
-  /**
-   * The optional OC command-line Client, for Agents that cannot do MCP OAuth
-   * themselves. `not_offered` is a complete OC, not a fault; `unavailable`
-   * means it was published but cannot be verified.
-   */
-  software: {
-    state: "available" | "unavailable" | "not_offered";
-    source: "selected_oc";
-    version: string | null;
-    verification: "signed_or_pinned_release";
-    reason: string | null;
-  };
   connect?: AgentConnectSteps;
   direct_mcp?: DirectMcpSetup;
   dispatch?: AgentDispatchContract;
   autopilot?: AutopilotSetup;
-  /** Commands of the optional Client; empty unless `software.state` is `available`. */
-  platforms: Array<{
-    platform: "linux" | "macos" | "windows";
-    entrance_url: string;
-    readme_url: string;
-    bootstrap_command: string;
-    enrollment_command: string;
-    requirements: string[];
-  }>;
-  agents: Array<{
-    name: string;
-    label: string;
-    mcp: "supported";
-    native_daily_sessions: "unsupported" | "unverified";
-  }>;
+  agents: Array<{ name: string; label: string; mcp: "supported" }>;
   consent: { mcp: { required: true; scope: string } };
-  authorization: {
-    authority: "selected_oc";
-    request_path: "/v1/account/device-authorizations";
-    exchange_path: "/v1/account/device-authorizations/exchange";
-    browser_path: "/link";
-    continuation: "one_time_code_to_requesting_agent";
-  };
   limitations: string[];
+}
+
+/** The sentence older servers did not send; built from the same two facts. */
+function fallbackInstruction(origin: string): string {
+  return `请把你自己接入我的 OC：把 ${origin}/mcp 添加为名为 oc 的 MCP 服务（streamable-http），`
+    + "然后发起它的 MCP 登录，我会在浏览器里同意一次。"
+    + `连接成功后调用一次 ${REGISTER_AGENT_TOOL} 登记你自己。`
+    + `不要向我要密码或 token；做不到的步骤如实告诉我。完整说明在 ${origin}/setup 。`;
 }
 
 export function setupOrigin(value: string): string | null {
@@ -150,17 +135,24 @@ function directMcp(value: unknown, origin: string): DirectMcpSetup | undefined {
       || row.clients.length < 1 || row.clients.length > 4) invalid();
   // Only the exact commands for this endpoint are accepted: a page never shows
   // a command a server made up.
-  const known: Record<DirectMcpClient["id"], { label: string; add: string; login: string }> = {
-    claude: { label: "Claude Code", add: `claude mcp add --transport http oc ${endpoint}`, login: "/mcp" },
-    codex: { label: "Codex", add: `codex mcp add oc --url ${endpoint}`, login: "codex mcp login oc" },
+  const known: Record<DirectMcpClient["id"], { label: string; add: string; login: string; lines: string[]; then: string }> = {
+    claude: { label: "Claude Code", add: `claude mcp add --transport http oc ${endpoint}`, login: "/mcp",
+      lines: [`claude mcp add --transport http oc ${endpoint}`], then: "然后在 Claude Code 里输入 /mcp，选择 oc，在浏览器里同意一次。" },
+    codex: { label: "Codex", add: `codex mcp add oc --url ${endpoint}`, login: "codex mcp login oc",
+      lines: [`codex mcp add oc --url ${endpoint}`, "codex mcp login oc"], then: "第二行会打开浏览器，在里面同意一次。" },
   };
   const clients = (row.clients as unknown[]).map((item) => {
     const client = object(item);
     const expected = known[client.id as DirectMcpClient["id"]];
     if (!expected || client.label !== expected.label || client.connection_name !== "oc"
         || client.add_command !== expected.add || client.login_command !== expected.login) invalid();
+    // Lines are accepted only when they are exactly this endpoint's commands.
+    if (client.lines !== undefined && (!Array.isArray(client.lines)
+        || client.lines.some((line) => line !== expected.add && line !== expected.login))) invalid();
     return { id: client.id as DirectMcpClient["id"], label: expected.label, connection_name: "oc" as const,
-      add_command: expected.add, login_command: expected.login, completion: text(client.completion, 300) };
+      add_command: expected.add, login_command: expected.login, completion: text(client.completion, 300),
+      lines: client.lines === undefined ? expected.lines : (client.lines as string[]),
+      then: client.then === undefined ? expected.then : text(client.then, 300) };
   });
   if (new Set(clients.map((client) => client.id)).size !== clients.length) invalid();
   const after = row.after_connect === undefined ? undefined : object(row.after_connect);
@@ -170,6 +162,7 @@ function directMcp(value: unknown, origin: string): DirectMcpSetup | undefined {
     authorization: "oauth-authorization-code-pkce", browser_confirmation: true, clients,
     ...(row.generic === undefined ? {} : { generic: text(row.generic, 400) }),
     ...(after ? { after_connect: { tool: REGISTER_AGENT_TOOL, instruction: text(after.instruction, 600) } } : {}),
+    instruction: row.instruction === undefined ? fallbackInstruction(origin) : text(row.instruction, 800),
   };
 }
 
@@ -195,14 +188,6 @@ function text(value: unknown, maximum = 2048): string {
   return value;
 }
 
-function nullableText(value: unknown): string | null { return value === null ? null : text(value); }
-function command(value: unknown, entrance: string): string | null {
-  const result = nullableText(value);
-  for (const match of result?.matchAll(/[a-z][a-z0-9+.-]*:\/\/[^\s'"`<>]+/gi) ?? []) {
-    if (match[0] !== entrance) invalid();
-  }
-  return result;
-}
 function texts(value: unknown, maximum = 16): string[] {
   if (!Array.isArray(value) || value.length > maximum) invalid();
   return value.map((item) => text(item));
@@ -251,53 +236,15 @@ function dispatch(value: unknown): AgentDispatchContract | undefined {
 /** Project only the bounded public contract; upstream cookies and unknown fields never escape. */
 export function validateAgentSetup(value: unknown, origin: string): AgentSetupContract {
   const row = object(value);
-  if (setupOrigin(origin) !== origin || !["oc.agent-setup/1", "oc.agent-setup/2"].includes(String(row.schema_version)) || row.product !== "ContextOctopus"
+  if (setupOrigin(origin) !== origin || !["oc.agent-setup/1", "oc.agent-setup/2", "oc.agent-setup/3"].includes(String(row.schema_version)) || row.product !== "ContextOctopus"
       || row.oc_origin !== origin || row.setup_url !== `${origin}/setup`
       || row.contract_url !== `${origin}/api/setup`) invalid();
-  const software = object(row.software);
-  if (!["available", "unavailable", "not_offered"].includes(String(software.state))
-      || software.source !== "selected_oc" || software.verification !== "signed_or_pinned_release") {
-    invalid();
-  }
-  const state = software.state as AgentSetupContract["software"]["state"];
-  const available = state === "available";
-  const version = software.version === null ? null : text(software.version, 80);
-  const reason = nullableText(software.reason);
-  if (available ? !version || reason !== null : !reason) invalid();
-  // The optional Client's commands exist only when it can be installed. Older
-  // servers sent three rows of nulls for an unpublished Client; those rows
-  // carry nothing and are dropped.
-  if (!Array.isArray(row.platforms) || (available ? row.platforms.length !== 3 : ![0, 3].includes(row.platforms.length))) invalid();
-  const platforms = (row.platforms as unknown[]).map((item) => {
-    const platform = object(item);
-    if (!["linux", "macos", "windows"].includes(String(platform.platform))) invalid();
-    const entrance = `${origin}/${platform.platform === "windows" ? "oc.ps1" : "oc"}`;
-    if (platform.entrance_url !== entrance || platform.readme_url !== `${origin}/setup`) invalid();
-    const bootstrap = command(platform.bootstrap_command, entrance);
-    const enrollment = command(platform.enrollment_command, entrance);
-    if (available ? !bootstrap || !enrollment : bootstrap !== null || enrollment !== null) invalid();
-    return {
-      platform: platform.platform as "linux" | "macos" | "windows",
-      entrance_url: entrance, readme_url: `${origin}/setup`,
-      bootstrap_command: bootstrap ?? "", enrollment_command: enrollment ?? "",
-      requirements: texts(platform.requirements),
-    };
-  }).filter(() => available);
-  if (available && new Set(platforms.map((item) => item.platform)).size !== 3) invalid();
   if (!Array.isArray(row.agents) || row.agents.length > 16) invalid();
   const agents = row.agents.map((item) => {
     const agent = object(item);
     const name = text(agent.name, 64);
-    // Servers since the Omnigent removal no longer send native_daily_sessions.
-    const daily = agent.native_daily_sessions ?? "unverified";
-    if (!/^[a-z][a-z0-9_-]*$/.test(name) || agent.mcp !== "supported"
-        || !["unsupported", "unverified"].includes(String(daily))) {
-      invalid();
-    }
-    return {
-      name, label: text(agent.label, 128), mcp: "supported" as const,
-      native_daily_sessions: daily as "unsupported" | "unverified",
-    };
+    if (!/^[a-z][a-z0-9_-]*$/.test(name) || agent.mcp !== "supported") invalid();
+    return { name, label: text(agent.label, 128), mcp: "supported" as const };
   });
   const dispatchContract = dispatch(row.dispatch);
   const autopilotSetup = autopilot(row.autopilot);
@@ -305,29 +252,16 @@ export function validateAgentSetup(value: unknown, origin: string): AgentSetupCo
   const connect = connectSteps(row.connect);
   const consent = object(row.consent);
   const mcp = object(consent.mcp);
-  const authorization = object(row.authorization);
-  if (mcp.required !== true
-      || authorization.authority !== "selected_oc"
-      || authorization.request_path !== "/v1/account/device-authorizations"
-      || authorization.exchange_path !== "/v1/account/device-authorizations/exchange"
-      || authorization.browser_path !== "/link"
-      || authorization.continuation !== "one_time_code_to_requesting_agent") {
-    invalid();
-  }
+  if (mcp.required !== true) invalid();
   return {
     schema_version: "oc.agent-setup/1", product: "ContextOctopus", oc_origin: origin,
     setup_url: `${origin}/setup`, contract_url: `${origin}/api/setup`,
-    software: { state, source: "selected_oc",
-      verification: "signed_or_pinned_release", version, reason },
     ...(connect ? { connect } : {}),
     ...(directMcpSetup ? { direct_mcp: directMcpSetup } : {}),
-    platforms, agents,
+    agents,
     ...(dispatchContract ? { dispatch: dispatchContract } : {}),
     ...(autopilotSetup ? { autopilot: autopilotSetup } : {}),
     consent: { mcp: { required: true, scope: text(mcp.scope) } },
-    authorization: { authority: "selected_oc", request_path: "/v1/account/device-authorizations",
-      exchange_path: "/v1/account/device-authorizations/exchange", browser_path: "/link",
-      continuation: "one_time_code_to_requesting_agent" },
     limitations: texts(row.limitations),
   };
 }

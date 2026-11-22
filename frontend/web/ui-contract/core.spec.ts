@@ -202,16 +202,16 @@ test("route patches apply the registered history policy", () => {
   expect(resolveSurface("/?v=assistant&assistant=capabilities").surfaceId).toBe("system.integrations");
   expect(canonicalizeRoute("/?v=onboarding&connection_view=machines").href).toBe("/?v=agent");
   expect(canonicalizeRoute("/?v=onboarding&connection_view=add").href).toBe("/?v=agent");
-  expect(canonicalizeRoute("/?v=onboarding&connection_view=programs").href).toBe("/?v=onboarding&connection_view=programs");
+  expect(canonicalizeRoute("/?v=onboarding&connection_view=programs").href).toBe("/?v=agent&agent_view=connect");
   expect(canonicalizeRoute("/?v=onboarding&connection_view=members").href).toBe("/?v=onboarding&connection_view=members");
   expect(canonicalizeRoute("/?v=onboarding&connection_view=update").href).toBe("/?v=onboarding&connection_view=update");
-  expect(canonicalizeRoute("/?v=onboarding&connection_view=invalid").href).toBe("/?v=onboarding&connection_view=programs");
-  expect(canonicalizeRoute("/?v=onboarding&connection_view=connected").href).toBe("/?v=onboarding&connection_view=programs");
+  expect(canonicalizeRoute("/?v=onboarding&connection_view=invalid").href).toBe("/?v=onboarding&connection_view=members");
+  expect(canonicalizeRoute("/?v=onboarding&connection_view=connected").href).toBe("/?v=onboarding&connection_view=members");
   expect(canonicalizeRoute("/?v=onboarding&system=health&connection_view=machines").href).toBe("/?v=onboarding&system=health");
   expect(canonicalizeRoute("/?v=onboarding&system=health&health_view=connections").href).toBe("/?v=onboarding&system=health");
   expect(patchRoute("/?v=agent", { agent_view: "connect" })).toEqual({ href: "/?v=agent&agent_view=connect", history: "replace" });
   expect(patchRoute("/?v=automation", { automation_view: "messages" })).toEqual({ href: "/?v=automation&automation_view=messages", history: "replace" });
-  expect(patchRoute("/?v=onboarding&connection_view=programs", { connection_view: "members" })).toEqual({ href: "/?v=onboarding&connection_view=members", history: "push" });
+  expect(patchRoute("/?v=onboarding&connection_view=external-tools", { connection_view: "members" })).toEqual({ href: "/?v=onboarding&connection_view=members", history: "push" });
   expect(patchRoute("/?v=projects", { q: "agent" })).toEqual({
     href: "/?v=projects&q=agent",
     history: "replace",

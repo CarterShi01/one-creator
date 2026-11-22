@@ -8,6 +8,7 @@ import tarfile
 import tempfile
 import unittest
 from unittest import mock
+from unittest.mock import patch
 
 from distribution.bundle.service import ReleaseCatalog
 from distribution.bundle.setup import setup_contract
@@ -37,7 +38,7 @@ class SetupEntryTests(unittest.TestCase):
         with mock.patch.dict(os.environ, {"OC_APP_PUBLIC_URL": "https://my-oc.example"}):
             status, body = asyncio.run(request(application, "/api/setup"))
         self.assertEqual(status, 200)
-        self.assertEqual(body["schema_version"], "oc.agent-setup/2")
+        self.assertEqual(body["schema_version"], "oc.agent-setup/3")
         self.assertEqual(body["oc_origin"], "https://my-oc.example")
         # Connecting is one MCP endpoint and one browser consent, said first.
         self.assertEqual(list(body)[:7], ["schema_version", "product", "oc_origin", "setup_url",
@@ -57,12 +58,16 @@ class SetupEntryTests(unittest.TestCase):
         self.assertEqual(clients["codex"]["login_command"], "codex mcp login oc")
         self.assertEqual(body["direct_mcp"]["after_connect"]["tool"], "work/claim/register-agent")
         self.assertEqual(body["direct_mcp"]["after_connect"]["tool"], body["dispatch"]["tools"]["register"])
-        # An OC without the optional command-line Client is complete: it says
-        # so, and offers no path made of nulls.
-        self.assertEqual(body["software"]["state"], "not_offered")
-        self.assertIs(body["software"]["optional"], True)
-        self.assertIn("direct_mcp", body["software"]["reason"])
-        self.assertEqual(body["platforms"], [])
+        # The pages render these as they are (06-F7): the lines, the next step,
+        # and the one sentence for any other MCP Agent.
+        self.assertEqual(clients["codex"]["lines"],
+                         ["codex mcp add oc --url https://my-oc.example/mcp", "codex mcp login oc"])
+        self.assertIn("/mcp", clients["claude"]["then"])
+        self.assertIn("https://my-oc.example/mcp", body["direct_mcp"]["instruction"])
+        self.assertIn("work/claim/register-agent", body["direct_mcp"]["instruction"])
+        # The optional command-line Client's fields were declared not needed and are gone.
+        for retired in ("software", "platforms", "authorization"):
+            self.assertNotIn(retired, body)
         self.assertTrue(all("enroll_command" not in agent for agent in body["agents"]))
 
         def nulls(value, path="$"):
@@ -72,9 +77,9 @@ class SetupEntryTests(unittest.TestCase):
             elif isinstance(value, list):
                 for index, item in enumerate(value):
                     yield from nulls(item, f"{path}[{index}]")
-            elif value is None and path != "$.software.version":
+            elif value is None:
                 yield path
-        connecting = {key: body[key] for key in ("connect", "direct_mcp", "software", "platforms", "agents")}
+        connecting = {key: body[key] for key in ("connect", "direct_mcp", "agents")}
         self.assertEqual(list(nulls(connecting)), [])
         guide = api.setup_guide("https://my-oc.example").body.decode("utf-8")
         self.assertIn("一个 MCP 地址，一次浏览器同意", guide)
@@ -90,38 +95,35 @@ class SetupEntryTests(unittest.TestCase):
         entries = {entry.path: entry.auth for entry in public_surface()}
         self.assertEqual(entries["/api/setup"], "anonymous")
 
-    def test_available_release_requires_verified_current_client_module(self):
-        with tempfile.TemporaryDirectory() as directory:
-            root = Path(directory)
-            def publish(name):
-                stream = io.BytesIO()
-                with tarfile.open(fileobj=stream, mode="w:gz") as archive:
-                    info = tarfile.TarInfo(name)
-                    info.size = 7
-                    archive.addfile(info, io.BytesIO(b"fixture"))
-                data = stream.getvalue()
-                (root / "client.tar.gz").write_bytes(data)
-                (root / "client.manifest.json").write_text(json.dumps({
-                    "component": "client", "tar": "client.tar.gz", "version": "0.3.0",
-                    "tar_digest": "sha256:" + hashlib.sha256(data).hexdigest(),
-                }))
-            publish("distribution/client/old.py")
-            catalog = ReleaseCatalog(root)
-            stale = setup_contract("https://my-oc.example", catalog)
-            self.assertEqual(stale["software"]["state"], "unavailable")
-            self.assertEqual(stale["platforms"], [])
-            self.assertIn("direct_mcp", stale["software"]["reason"])
-            publish("lib/distribution/client/enrollment.py")
-            value = setup_contract("https://my-oc.example", catalog)
-            self.assertEqual(value["software"]["state"], "available")
-            self.assertEqual([row["platform"] for row in value["platforms"]], ["linux", "macos", "windows"])
-            self.assertEqual(value["agents"][0]["enroll_command"], "oc enroll --agent claude")
-            # Even with the optional Client published, direct MCP stays the way to connect.
-            self.assertEqual(value["connect"]["preferred"], "direct_mcp")
-            self.assertTrue(value["platforms"][0]["enrollment_command"].endswith("enroll --agent mcp"))
-            self.assertNotIn("--managed", value["platforms"][0]["enrollment_command"])
-            (root / "client.tar.gz").write_bytes(b"changed")
-            self.assertEqual(setup_contract("https://my-oc.example", catalog)["software"]["state"], "unavailable")
+    def test_old_installer_addresses_redirect_to_the_one_entrance(self):
+        api = DistributionApplication(None, ShellLauncherRenderer())
+        from oc_app.http_api.distribution import DistributionHttpApplication
+
+        async def get(path, query=b""):
+            sent = []
+
+            async def send(message):
+                sent.append(message)
+            app = DistributionHttpApplication(None, api)
+            await app({"type": "http", "method": "GET", "path": path, "query_string": query,
+                       "headers": [(b"host", b"my-oc.example")]}, None, send)
+            headers = dict(sent[0].get("headers") or [])
+            return sent[0]["status"], headers.get(b"location", b"").decode()
+
+        with patch.dict(os.environ, {"OC_APP_PUBLIC_URL": "https://my-oc.example"}):
+            for old, new in (("/oc-codex.ps1", "/oc.ps1?agent=codex"),
+                             ("/v1/bootstrap/oc-codex.ps1", "/oc.ps1?agent=codex"),
+                             ("/oc-mcp.ps1", "/oc.ps1?agent=mcp"),
+                             ("/v1/bootstrap/oc-mcp.ps1", "/oc.ps1?agent=mcp"),
+                             ("/v1/bootstrap/oc", "/oc")):
+                self.assertEqual(asyncio.run(get(old)), (308, "https://my-oc.example" + new), old)
+            self.assertEqual(asyncio.run(get("/v1/bootstrap/oc.ps1", b"agent=claude")),
+                             (308, "https://my-oc.example/oc.ps1?agent=claude"))
+            status, _ = asyncio.run(get("/oc.ps1", b"agent=codex"))
+            self.assertEqual(status, 200)
+        windows = api.windows_launcher("https://my-oc.example", "codex").body
+        self.assertIn(b"https://my-oc.example/oc.ps1?agent=codex", windows)
+        self.assertNotIn(b"/v1/bootstrap/", windows)
 
 
 if __name__ == "__main__":

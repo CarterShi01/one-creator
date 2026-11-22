@@ -502,7 +502,7 @@ button.quiet{{background:transparent;color:#1d2433;border-color:#c5ccd8}}
 <form method="post" action="/v1/auth/client/approve"><input type="hidden" name="flow" value="{escaped_flow}">
 <button class="quiet" type="submit" name="decision" value="deny">不允许</button></form>
 </div>
-<p class="muted">这只让这台电脑上的 OC 应用以你的身份工作，不会授权任何 Agent。允许后可随时在"账号与安全"里单独撤销这台电脑。</p>
+<p class="muted">这只让这台电脑上的 OC 应用以你的身份工作，不会授权任何 Agent。允许后可随时在 OC 的 Agent › 接入新 Agent 的「已允许」里单独撤销这台电脑，撤销立即生效。</p>
 <p class="muted">如果不是你自己刚刚在 OC 应用里发起的连接，请点"不允许"。</p>
 </body></html>""".encode("utf-8")
 

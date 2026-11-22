@@ -50,6 +50,26 @@ async def _bytes(send: Any, status: int, body: bytes, content_type: str, *, head
     await send({"type": "http.response.body", "body": b"" if head else body})
 
 
+def _public_base(scope: dict) -> str:
+    headers = _headers(scope)
+    forwarded = headers.get("x-forwarded-host", "").split(",", 1)[0].strip()
+    host = forwarded or headers.get("host", "")
+    proto = headers.get("x-forwarded-proto", "http").split(",", 1)[0].strip()
+    configured = __import__("os").environ.get("OC_APP_PUBLIC_URL", "").rstrip("/")
+    return configured or f"{proto}://{host}"
+
+
+#: Old installer addresses and the one each now redirects to (06-F8).
+_REDIRECTS = {
+    "/v1/bootstrap/oc": "/oc",
+    "/v1/bootstrap/oc.ps1": "/oc.ps1",
+    "/oc-codex.ps1": "/oc.ps1?agent=codex",
+    "/v1/bootstrap/oc-codex.ps1": "/oc.ps1?agent=codex",
+    "/oc-mcp.ps1": "/oc.ps1?agent=mcp",
+    "/v1/bootstrap/oc-mcp.ps1": "/oc.ps1?agent=mcp",
+}
+
+
 class DistributionHttpApplication:
     def __init__(self, authenticate: BearerAuthenticator, api: DistributionAPI,
                  access_resolver: Any | None = None) -> None:
@@ -67,12 +87,7 @@ class DistributionHttpApplication:
             "/oc-mcp.ps1", "/v1/bootstrap/oc-mcp.ps1",
             "/setup", "/api/setup", "/setup-redirect.js",
         }:
-            headers = _headers(scope)
-            forwarded = headers.get("x-forwarded-host", "").split(",", 1)[0].strip()
-            host = forwarded or headers.get("host", "")
-            proto = headers.get("x-forwarded-proto", "http").split(",", 1)[0].strip()
-            configured = __import__("os").environ.get("OC_APP_PUBLIC_URL", "").rstrip("/")
-            base = configured or f"{proto}://{host}"
+            base = _public_base(scope)
             try:
                 if path == "/api/setup":
                     contract = self.api.setup_contract(base)
@@ -87,17 +102,23 @@ class DistributionHttpApplication:
                         "https://oc.enjoyapier.cloud/link",
                     )
                     value = self.api.setup_redirect(verification)
-                elif path in {"/oc.ps1", "/v1/bootstrap/oc.ps1"}:
+                elif path == "/oc.ps1":
                     query = parse_qs(bytes(scope.get("query_string") or b"").decode())
                     agents = query.get("agent", ["mcp"])
                     if len(agents) != 1 or agents[0] not in {"mcp", "claude", "codex"}:
                         await _json(send, 422, {"error": "unsupported_windows_agent"})
                         return
                     value = self.api.windows_launcher(base, agents[0])
-                elif path in {"/oc-codex.ps1", "/v1/bootstrap/oc-codex.ps1"}:
-                    value = self.api.windows_launcher(base, "codex")
-                elif path in {"/oc-mcp.ps1", "/v1/bootstrap/oc-mcp.ps1"}:
-                    value = self.api.windows_launcher(base, "mcp")
+                elif path != "/oc":
+                    # Old entrances (06-F8): launchers already handed out pull
+                    # themselves again from these addresses; send them to the one.
+                    query = bytes(scope.get("query_string") or b"").decode()
+                    target = _REDIRECTS[path] + (("?" + query) if query and "?" not in _REDIRECTS[path] else "")
+                    await send({"type": "http.response.start", "status": 308, "headers": [
+                        (b"location", (base + target).encode()), (b"cache-control", b"no-store"),
+                        (b"content-length", b"0")]})
+                    await send({"type": "http.response.body", "body": b""})
+                    return
                 else:
                     value = self.api.launcher(base)
             except ValueError:
@@ -122,6 +143,13 @@ class DistributionHttpApplication:
             may_read=True if self.access_resolver is not None else _may_read(principal),
         )
         try:
+            if method in {"GET", "HEAD"} and path == "/v1/distribution/setup":
+                # The same contract as /api/setup for a signed-in client whose
+                # transport reaches only /v1 (the desktop app's Agent page).
+                contract = self.api.setup_contract(_public_base(scope))
+                await _bytes(send, 200, json.dumps(contract, ensure_ascii=False).encode(),
+                             "application/json; charset=utf-8", head=head)
+                return
             if method in {"GET", "HEAD"} and path.startswith("/v1/distribution/targets/") and path.endswith("/manifest"):
                 target = path[len("/v1/distribution/targets/"):-len("/manifest")]
                 query = parse_qs(bytes(scope.get("query_string") or b"").decode())

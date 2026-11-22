@@ -51,8 +51,7 @@ actions:
   - { id: space.import.preview, surface: system.files, kind: write, method: POST, endpoint: "/v1/space/import/preview", authority: space-admin, risk: medium, migration: migrate, note: "Stages an archive and reports creates, updates and refusals; writes nothing." }
   - { id: space.import.commit, surface: system.files, kind: write, method: POST, endpoint: "/v1/space/import/commit", authority: space-admin, risk: critical, migration: migrate, note: "Applies a previewed import; the Team part goes through the governed graph commit." }
 
-  - { id: hand.issue, surface: system.connections, kind: write, method: POST, endpoint: "/v1/account/hands", authority: connection-owner, risk: critical, migration: migrate, note: "One-time token material; never persist in Zustand or logs." }
-  - { id: hand.revoke, surface: system.connections, kind: write, method: DELETE, endpoint: "/v1/account/hands/{label}", authority: connection-owner, risk: critical, migration: migrate }
+  - { id: credential.revoke, surface: agent.connect, kind: write, method: DELETE, endpoint: "/v1/account/credentials/{app_session|hand}/{label}", authority: connection-owner, risk: high, migration: migrate, note: "已允许 list: a desktop session or an older program key; takes effect at once. The page no longer issues program keys (06-F2)." }
 
   - { id: project.resources.upload, surface: projects.overview, kind: write, method: POST, endpoint: "/v1/project-resources/upload", authority: project-module, risk: high, migration: migrate }
   - { id: project.resources.mkdir, surface: projects.overview, kind: write, method: POST, endpoint: "/v1/project-resources/mkdir", authority: project-module, risk: medium, migration: migrate }

@@ -1,4 +1,4 @@
-import { useState, type FormEvent, type ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useOperationMutation as useMutation } from "@/query/operation-mutation";
 import { optimisticQueries } from "@/query/optimistic";
@@ -7,7 +7,6 @@ import type { SourceObservation, SystemPage } from "@oc/contract/experience";
 import type { StorageHealthItem } from "@oc/contract/authority-read";
 import type { ExternalToolState } from "@oc/contract/external-tools";
 import { F5DenseOperations, F10SettingsAdmission } from "@/floorplans";
-import { getPlatformBridge } from "@/platform/runtime";
 import { EvidenceFooter, IdentityBand, PageTabs } from "@/ui";
 import { probeQueries, queryKeys, systemApi, systemQueries, type AccountMember, type MembersPage, type ProjectRole, type TenantRole } from "@/query";
 import "./system-surface.css";
@@ -34,7 +33,6 @@ function healthHref(view: "sources" | "storage", source?: string): string {
 
 function textError(error: unknown): string { return error instanceof Error ? error.message : "请求没有完成"; }
 function time(value?: string | null): string { return value ? new Date(value).toLocaleString("zh-CN", { hour12: false }) : "—"; }
-function clientLabel(engine?: string | null): string { return engine === "cc" ? "Claude Code" : engine === "codex" ? "Codex" : "其他程序"; }
 function stateOf(source: SourceObservation): "healthy" | "empty" | "unavailable" | "failure" | "unknown" {
   if (source.ok) return source.state === "empty" ? "empty" : "healthy";
   if (source.state === "unavailable") return "unavailable";
@@ -63,11 +61,11 @@ function ConnectionsSurface({ route, onNavigate }: { readonly route: RouteSnapsh
   const update = useQuery(systemQueries.update());
   const hasAddress = address.data?.managed === true;
   const hasServerUpdate = update.data?.managed === true;
-  const view = route.params.connection_view === "external-tools" ? "external-tools" : route.params.connection_view === "members" ? "members"
-    : route.params.connection_view === "address" && hasAddress ? "address"
-    : route.params.connection_view === "update" && hasServerUpdate ? "update" : "programs";
+  // 程序访问 moved to Agent › 接入新 Agent (08-C6); its old links redirect there.
+  const view = route.params.connection_view === "address" && hasAddress ? "address"
+    : route.params.connection_view === "update" && hasServerUpdate ? "update"
+    : route.params.connection_view === "external-tools" || !canManageAccounts ? "external-tools" : "members";
   const navigation = <PageTabs label="接入与权限工作视角" current={view} onNavigate={onNavigate} items={[
-    { id: "programs", label: "程序访问", href: systemHref("connections", { key: "connection_view", value: "programs" }) },
     { id: "external-tools", label: "外部工具", href: systemHref("connections", { key: "connection_view", value: "external-tools" }) },
     ...(canManageAccounts ? [{ id: "members", label: "成员与权限", href: systemHref("connections", { key: "connection_view", value: "members" }) }] : []),
     ...(hasAddress ? [{ id: "address", label: "访问地址", href: systemHref("connections", { key: "connection_view", value: "address" }) }] : []),
@@ -75,10 +73,8 @@ function ConnectionsSurface({ route, onNavigate }: { readonly route: RouteSnapsh
   ]} />;
   if (view === "address") return <InstanceAddressSurface navigation={navigation} canonicalHref={systemHref("connections", { key: "connection_view", value: "address" })} />;
   if (view === "update") return <InstanceUpdateSurface navigation={navigation} canonicalHref={systemHref("connections", { key: "connection_view", value: "update" })} />;
-  if (view === "members") return canManageAccounts ? <MembersSurface navigation={navigation} /> : <section className="oc-m6-system-state" role="alert"><h1>无法管理成员与权限</h1><p>当前账号没有 account.manage 权限。</p></section>;
-  if (view === "programs") return <ProgramAccessSurface navigation={navigation} />;
   if (view === "external-tools") return <ExternalToolsSurface navigation={navigation} />;
-  return canManageAccounts ? <MembersSurface navigation={navigation} /> : <ProgramAccessSurface navigation={navigation} />;
+  return <MembersSurface navigation={navigation} />;
 }
 
 const tenantRoleLabels: Record<TenantRole, string> = {
@@ -188,55 +184,6 @@ function MembersSurface({ navigation }: { readonly navigation: ReactNode }) {
       </section>
     </div>}
     evidence={<EvidenceFooter items={[{ label: "Identity", value: "Account ObjectDB" }, { label: "Authorization", value: "Authorization ObjectDB" }, { label: "Enforcement", value: "default deny · revision CAS" }]} />} />;
-}
-
-function ProgramAccessSurface({ navigation }: { navigation: ReactNode }) {
-  const client = useQueryClient();
-  const hands = useQuery(systemQueries.hands());
-  const [label, setLabel] = useState("");
-  const [engine, setEngine] = useState("cc");
-  const [creating, setCreating] = useState(false);
-  const [minted, setMinted] = useState<{ label: string; command: string } | null>(null);
-  const [copied, setCopied] = useState(false);
-  const [revokeTarget, setRevokeTarget] = useState<string | null>(null);
-  const issue = useMutation({
-    mutationFn: () => systemApi.issueHand(label.trim(), engine),
-    onSuccess: async (result) => { setMinted({ label: result.label, command: result.install_command }); setCopied(false); setLabel(""); await client.invalidateQueries({ queryKey: queryKeys.system.hands() }); },
-  });
-  const revoke = useMutation({
-    mutationFn: (name: string) => systemApi.revokeHand(name),
-    onSuccess: async () => { setRevokeTarget(null); await client.invalidateQueries({ queryKey: queryKeys.system.hands() }); },
-  });
-  if (hands.isPending) return <>{navigation}<SurfaceState pending retry={() => void hands.refetch()} /></>;
-  if ((hands.isError && hands.data === undefined)) return <>{navigation}<SurfaceState pending={false} error={hands.error} retry={() => void hands.refetch()} /></>;
-  const live = hands.data.hands.filter((hand) => !hand.revoked);
-  const submit = (event: FormEvent) => { event.preventDefault(); if (label.trim()) issue.mutate(); };
-  return <F10SettingsAdmission label="程序访问" route={{ canonicalHref: systemHref("connections", { key: "connection_view", value: "programs" }), restorationKey: "program-access-title" }}
-    identity={<IdentityBand eyebrow="System · Connections" title="程序访问" meta={<span>{live.length} 个有效凭据 · 仅用于外部程序调用 OC</span>} />}
-    tertiaryNavigation={navigation}
-    primary={<div className="oc-m6-program-access" id="program-access-title" tabIndex={-1}>
-      <header><div><h2>外部程序凭据</h2><p>普通开发机接入不需要手动创建。只有 MCP 客户端、机器人或其他程序调用 OC 时才使用。</p></div><button type="button" onClick={() => setCreating((value) => !value)}>{creating ? "取消添加" : "添加程序访问"}</button></header>
-      {creating ? <section className="oc-m6-admission"><form onSubmit={submit}><label>连接名称<input value={label} onChange={(event) => setLabel(event.target.value)} pattern="[A-Za-z0-9][A-Za-z0-9._-]{0,47}" placeholder="my-codex" required /></label>
-        <label>客户端<select value={engine} onChange={(event) => setEngine(event.target.value)}><option value="cc">Claude Code</option><option value="codex">Codex</option><option value="other">其他程序</option></select></label>
-        <button type="submit" disabled={!label.trim() || issue.isPending}>{issue.isPending ? "正在创建…" : "创建一次性配置"}</button></form>
-        {issue.isError ? <p className="oc-m6-inline-error" role="alert">{textError(issue.error)}</p> : null}
-        {minted ? <div className="oc-m6-one-time" role="alert"><strong>{minted.label} 的一次性配置</strong><p>只显示这一次。复制后在目标程序所在的机器执行。</p><code>{minted.command}</code><div><button type="button" onClick={() => { void getPlatformBridge().copyText(minted.command).then(() => setCopied(true)); }}>{copied ? "已复制" : "复制配置"}</button><button type="button" onClick={() => { setMinted(null); setCreating(false); }}>完成并清除</button></div></div> : null}
-      </section> : null}
-      <section className="oc-m6-hand-ledger">
-        {!hands.data.hands.length ? <div className="oc-m6-empty"><h2>没有程序凭据</h2><p>这不会影响已经接入的机器或 Agent。</p></div> : <div className="oc-m6-ledger-table" role="table" aria-label="程序访问凭据">
-          <div role="row" className="oc-m6-ledger-head"><span role="columnheader">名称</span><span role="columnheader">客户端</span><span role="columnheader">权限来源</span><span role="columnheader">最近使用</span><span role="columnheader">状态</span><span role="columnheader">操作</span></div>
-          {hands.data.hands.map((hand) => <div role="row" key={`${hand.label}:${hand.issued_at ?? ""}`}><span role="cell" data-label="名称"><strong>{hand.label}</strong><small>创建于 {time(hand.issued_at)}</small></span><span role="cell" data-label="客户端">{clientLabel(hand.engine)}</span><span role="cell" data-label="权限来源">继承 OC 账号</span><span role="cell" data-label="最近使用" data-never={!hand.last_seen || undefined}>{hand.last_seen ? time(hand.last_seen) : "从未使用"}</span><span role="cell" data-label="状态" data-revoked={hand.revoked || undefined}>{hand.revoked ? "已撤销" : "有效"}</span><span role="cell" data-label="操作">{hand.revoked ? "—" : <button type="button" disabled={revoke.isPending} onClick={() => setRevokeTarget(hand.label)}>撤销</button>}</span></div>)}
-        </div>}
-        {revoke.isError ? <p className="oc-m6-inline-error" role="alert">{textError(revoke.error)}</p> : null}<p className="oc-m6-ledger-note">撤销后最多 60 秒完全失效。账号权限不在这里重复配置。</p>
-      </section>
-      {revokeTarget ? <Dialog open title="确认撤销程序访问" role="alertdialog" onOpenChange={(open) => { if (!open && !revoke.isPending) setRevokeTarget(null); }}>
-        <p>撤销「{revokeTarget}」的程序访问？</p>
-        {revoke.isError ? <p role="alert">{textError(revoke.error)}</p> : null}
-        <button type="button" disabled={revoke.isPending} onClick={() => setRevokeTarget(null)}>取消</button>
-        <button type="button" disabled={revoke.isPending} onClick={() => revoke.mutate(revokeTarget)}>确认撤销</button>
-      </Dialog> : null}
-    </div>}
-    evidence={<EvidenceFooter items={[{ label: "归属", value: "当前 OC 账号" }, { label: "权限", value: "继承账号" }, { label: "撤销", value: "≤ 60 秒" }]} />} />;
 }
 
 const externalStateLabel: Record<ExternalToolState, string> = {

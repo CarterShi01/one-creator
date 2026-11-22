@@ -35,10 +35,11 @@ export { messageHref, messageTarget, messageTaskLink } from "./message-navigatio
 export { informationQueries } from "./information.queries";
 export { systemApi } from "./system.api";
 export { systemQueries } from "./system.queries";
-export type { AccountMember, HandRecord, MembersPage, MyAccess, ProjectMembership, ProjectRole, TenantRole } from "./system.api";
+export type { AccountMember, MembersPage, MyAccess, ProjectMembership, ProjectRole, TenantRole } from "./system.api";
 export { automationQueries } from "./resident.queries";
 export { residentApi } from "./resident.api";
 export { agentApi } from "./agent.api";
+export { allowedAccess, type AllowedAccess } from "./views/routes";
 export { agentQueries } from "./agent.queries";
 export { agentKnowledgeApi } from "./agent-knowledge.api";
 export { agentKnowledgeQueries } from "./agent-knowledge.queries";
@@ -47,7 +48,7 @@ export type { NotificationCapabilities, NotificationSubscriptionSummary } from "
 export { operationsApi } from "./operations.api";
 export { operationsQueries } from "./operations.queries";
 export type { GraphDiff, GraphHistory, GraphRevision, GraphStatus } from "./operations.api";
-export { agentConnectCommands, agentConnectSentence, autopilotInstallCommand, durationLabel, instantLabel, leaseStateLabel, machineLoadLabel, reachabilityLabel, taskDetailHref, taskFromRef, taskProjectLabel, unattendedMachines, type AgentConnectCommand } from "./views/dispatch";
+export { autopilotInstallCommand, durationLabel, instantLabel, leaseStateLabel, machineLoadLabel, reachabilityLabel, taskDetailHref, taskFromRef, taskProjectLabel, unattendedMachines, type AgentConnectCommand } from "./views/dispatch";
 export { mobileNextQueries } from "./mobile-next.queries";
 export type { MutationReceipt, RemoteState } from "@frontend/frontend-core";
 export { spaceFilesApi } from "./space-files.api";

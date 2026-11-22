@@ -4,8 +4,8 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import type { RouteSnapshot } from "@frontend/frontend-core";
 import type { AgentSession } from "@oc/contract/agent-records";
 import type { DispatchAgent } from "@oc/contract/work-dispatch";
-import { agentApi, agentKnowledgeApi, agentQueries, durationLabel, instantLabel, queryKeys, reachabilityLabel, whenLabel } from "@/query";
-import type { ActionTarget } from "@/query";
+import { agentApi, agentKnowledgeApi, agentQueries, allowedAccess, durationLabel, instantLabel, queryKeys, reachabilityLabel, whenLabel } from "@/query";
+import type { ActionTarget, AllowedAccess } from "@/query";
 import { getPlatformBridge } from "@/platform/runtime";
 import { ViewNavigation } from "@/ui";
 import { navigateHandler, registerDirectActions, ResourceEmpty, ResourcePage } from "../resource";
@@ -88,6 +88,49 @@ function ConnectSteps({ onDone }: { readonly onDone: () => void }) {
     </> : setup.isPending ? null : <CopyText value={null} label="复制命令" />}
     <p>你同意之后，这个 Agent 立刻出现在「已连接」里。</p>
     <button type="button" onClick={onDone}>完成</button>
+  </section>;
+}
+
+const ACCESS_KIND: Readonly<Record<AllowedAccess["kind"], string>> = { agent: "Agent", device: "这台电脑上的 OC 应用", key: "旧的程序访问" };
+
+/**
+ * 已允许 (08-C6, CN-N1, 06-F5): what may act as you. An OAuth Agent is one line
+ * per client and is disconnected; a desktop session or an older program key is
+ * revoked on its own. Either takes effect at once.
+ */
+function AllowedList({ agents }: { readonly agents: readonly DispatchAgent[] }) {
+  const queryClient = useQueryClient();
+  const access = useQuery(agentQueries.access());
+  const [confirm, setConfirm] = useState<string | null>(null);
+  const [note, setNote] = useState("");
+  const names = new Map(agents.filter((agent) => agent.client_id).map((agent) => [agent.client_id as string, agent.label || agent.agent]));
+  const lines = access.data ? allowedAccess(access.data, names) : [];
+  const end = async (line: AllowedAccess) => {
+    try {
+      if (line.kind === "agent") await agentApi.disconnect(line.ref);
+      else await agentApi.revokeCredential(line.kind === "device" ? "app_session" : "hand", line.ref);
+      setNote(`已撤销「${line.name}」，立即生效。`);
+    } catch (error) {
+      setNote(error instanceof Error && error.message ? error.message : "没有撤销，请稍后重试。");
+    }
+    setConfirm(null);
+    await Promise.all([queryClient.invalidateQueries({ queryKey: queryKeys.agent.access() }),
+      queryClient.invalidateQueries({ queryKey: queryKeys.agent.dispatch() })]);
+  };
+  return <section className="oc-agent-allowed" aria-labelledby="agent-allowed-title">
+    <h2 id="agent-allowed-title">已允许</h2>
+    <p className="oc-resource-muted">这些 Agent 和设备现在可以代表你使用 OC。撤销立即生效，其他的不受影响。</p>
+    {access.isPending ? <p className="oc-resource-muted" aria-busy="true">正在读取…</p>
+      : access.isError && !access.data ? <p role="alert">已允许的列表暂时读不到。</p>
+      : !lines.length ? <p className="oc-resource-muted">还没有允许任何 Agent 或设备。</p>
+      : <ul>{lines.map((line) => <li key={line.id} data-access={line.kind}>
+        <span><strong>{line.name}</strong><small>{ACCESS_KIND[line.kind]} · 允许于 {instantLabel(line.since)} · 最近使用 {line.lastUsed ? instantLabel(line.lastUsed) : "还没有"}</small></span>
+        {confirm === line.id
+          ? <span><button type="button" className="danger" onClick={() => { void end(line); }}>{line.kind === "agent" ? "确认断开" : "确认撤销"}</button>
+            <button type="button" className="quiet" onClick={() => setConfirm(null)}>取消</button></span>
+          : <button type="button" onClick={() => setConfirm(line.id)}>{line.kind === "agent" ? "断开" : "撤销"}</button>}
+      </li>)}</ul>}
+    <p role="status">{note}</p>
   </section>;
 }
 
@@ -321,7 +364,7 @@ export function AgentPage({ surfaceId, route, onNavigate }: {
       <header className="oc-agent-head"><h1 tabIndex={-1} data-restoration-key="surface-title">Agent</h1>
         <span>{dispatch.data ? `${agents.length} 个 Agent 连着你的 OC${agents.some(unregistered) ? ` · 其中 ${agents.filter(unregistered).length} 个尚未登记` : ""}` : ""}</span></header>
       {tabs}
-      {connect ? <ConnectSteps onDone={() => onNavigate(CONNECTED_HREF)} /> : cards}
+      {connect ? <><ConnectSteps onDone={() => onNavigate(CONNECTED_HREF)} /><AllowedList agents={agents} /></> : cards}
     </>;
 
   const object = !key ? null

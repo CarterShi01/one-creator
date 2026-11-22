@@ -19,7 +19,7 @@ def main() -> int:
     assert "__OC_PS_SRC_URL__" not in body
     assert "__OC_DEFAULT_AGENT__" not in body
     assert f'$script:OcBaseUrl = "{base}"' in body
-    assert f'$script:OcSourceUrl = "{base}/v1/bootstrap/oc.ps1"' in body
+    assert f'$script:OcSourceUrl = "{base}/oc.ps1?agent=claude"' in body
     assert "wsl.exe" in body
     assert "& wsl.exe -e bash -lc $Script" in body
     assert "& wsl.exe -- bash -lc" not in body
@@ -39,7 +39,7 @@ def main() -> int:
             raise AssertionError("unsafe Windows launcher URL was accepted")
 
     codex = render_windows_launcher(base_url=base, default_agent="codex").decode("utf-8")
-    assert f'$script:OcSourceUrl = "{base}/v1/bootstrap/oc-codex.ps1"' in codex
+    assert f'$script:OcSourceUrl = "{base}/oc.ps1?agent=codex"' in codex
     assert '$script:DefaultAgent = "codex"' in codex
     assert 'Join-Path $HOME ".codex\\config.toml"' in codex
     assert '[mcp_servers.`"oc-app`"]' in codex
@@ -47,7 +47,7 @@ def main() -> int:
 
     generic = render_windows_launcher(base_url=base, default_agent="mcp").decode("utf-8")
     assert render_windows_launcher(base_url=base).decode("utf-8") == generic
-    assert f'$script:OcSourceUrl = "{base}/v1/bootstrap/oc-mcp.ps1"' in generic
+    assert f'$script:OcSourceUrl = "{base}/oc.ps1?agent=mcp"' in generic
     assert '$script:DefaultAgent = "mcp"' in generic
     assert 'oc.host-mcp-registration/1' in generic
     # The generic bridge resolves the selected Hand through Get-HostSpec at

@@ -4,7 +4,6 @@ import { currentOperationId } from "@/platform/diagnostics";
 import { BrandMark, Dialog } from "@/ui/primitives";
 import { navigateClient } from "../router";
 import { useConnectionState } from "@/query/connection-state";
-import { agentConnectCommands, agentConnectSentence } from "@/query";
 import { onboardingPhases, redactedState } from "./phases";
 import "./connection.css";
 
@@ -50,17 +49,14 @@ const AUTH_FAILURES: Record<string, string> = {
   keychain_unavailable: "系统钥匙串不可用，无法安全保存这台电脑的登录状态。",
 };
 
-type KnownAgent = "claude" | "codex" | "other";
 type Stage = "checking" | "choose" | "finish" | "agent" | "settings";
 
 /** Where the private-cloud installation is explained (the official site). */
 const OFFICIAL_SITE = "https://oc.enjoyapier.cloud";
 /** The Workspace view a newly connected Agent appears in. */
 const AGENT_CONNECTIONS_PATH = "/cockpit?v=agent";
-/** Agents known to connect over MCP; any other MCP-capable Agent works the same way. */
-const SUPPORTED_AGENTS = [
-  "Claude Code", "Codex", "Cursor", "OpenCode", "Qwen Code", "Kimi", "Kiro", "Goose", "Antigravity", "Pi", "GitHub Copilot",
-] as const;
+/** Where connecting an Agent is explained and managed: the one Agent panel (08-C8). */
+const AGENT_CONNECT_PATH = "/cockpit?v=agent&agent_view=connect";
 const STEPS = ["启动或连接", "在浏览器确认", "连接 Agent"] as const;
 /**
  * Written by releases that had a "sign in first" page. It never proved
@@ -130,7 +126,6 @@ export function ConnectionApplication({ host }: { host: NativeHost }) {
   const [showJoin, setShowJoin] = useState(Boolean(linkedEndpoint));
   /** An OC address that arrived by link (or was typed): shown for the person to confirm. */
   const [joinTarget, setJoinTarget] = useState(linkedEndpoint);
-  const [agentKind, setAgentKind] = useState<KnownAgent>("claude");
   const [copyNote, setCopyNote] = useState("");
   /** `null` until the first answer, so "no Agent yet" is never assumed. */
   const [connectedAgents, setConnectedAgents] = useState<number | null>(null);
@@ -232,11 +227,6 @@ export function ConnectionApplication({ host }: { host: NativeHost }) {
   const verificationUrl = ownerPending ? state?.authorization?.verificationUrl ?? null : null;
   const securityCode = ownerPending ? state?.authorization?.securityCode ?? null : null;
   const endpoint = state?.endpoint ?? null;
-  const guideUrl = endpoint ? `${endpoint}/setup` : "";
-  const mcpUrl = endpoint ? `${endpoint}/mcp` : "";
-  const sentence = endpoint ? agentConnectSentence(endpoint) : "";
-  const commands = endpoint ? agentConnectCommands(mcpUrl) : [];
-  const command = commands.find((item) => item.id === agentKind) ?? null;
   const stage: Stage = !state ? "checking"
     : !configured ? "choose"
       : !workspaceReady ? "finish"
@@ -463,39 +453,15 @@ export function ConnectionApplication({ host }: { host: NativeHost }) {
     void navigator.clipboard.writeText(text).then(() => setCopyNote(done), () => setCopyNote("复制被阻止了，请手动选择上面的文字复制。"));
   }
 
+  // Connecting an Agent is shown in one place: the Workspace Agent page, which
+  // renders this OC's own setup contract (06-F7 / 08-C8).
   const agentPanel = endpoint ? <section className="agent-instructions" aria-labelledby="agent-title">
-    <h2 id="agent-title">{stage === "agent" ? "选择你的 Agent" : "连接 Agent"}</h2>
+    <h2 id="agent-title">连接 Agent</h2>
     {(connectedAgents ?? 0) > 0 ? <p id="agent-connected" className="oc-connection__success" role="status">✓ 已有 Agent 连接到这个 OC。</p> : null}
-    <p>连接一个 Agent 只有两样东西：这个 OC 的 MCP 地址，和你在浏览器里同意一次。{local ? "在这台电脑上的 Agent 里做就行。" : "在 Agent 所在的电脑上做就行，那台电脑不需要安装 OC。"}</p>
-    <div className="choices" role="group" aria-label="选择你使用的 Agent">
-      {([["claude", "Claude Code"], ["codex", "Codex"], ["other", "其他 Agent"]] as const).map(([kind, name]) =>
-        <button key={kind} id={`agent-${kind}`} className="choice" type="button" aria-pressed={agentKind === kind} onClick={() => { setAgentKind(kind); setCopyNote(""); }}>
-          <strong>{name}</strong>
-        </button>)}
+    <p>接入说明、已允许的 Agent 和断开都在工作区的 Agent › 接入新 Agent。</p>
+    <div className="actions">
+      <button id="open-agent-connect" type="button" onClick={() => { finishOnboarding(); navigateClient(AGENT_CONNECT_PATH); }}>打开「接入新 Agent」</button>
     </div>
-    {command ? <>
-      <p>在终端里运行：</p>
-      <pre id="agent-command">{command.lines.join("\n")}</pre>
-      <p>{command.then}</p>
-      <div className="actions">
-        <button id="copy-agent-command" type="button" onClick={() => copy(command.lines.join("\n"), "命令已复制，去 Agent 的终端里运行吧。")}>复制命令</button>
-        <button className="quiet" type="button" onClick={() => { void host.openExternal(guideUrl); }}>查看完整接入说明</button>
-      </div>
-    </> : <>
-      <p>把这句话发给它。支持 MCP 的 Agent 会自己添加这个地址并发起登录，过程中需要你在浏览器里同意一次。</p>
-      <pre id="agent-prompt">{sentence}</pre>
-      <div className="actions">
-        <button id="copy-agent-prompt" type="button" onClick={() => copy(sentence, "已复制，去发给你的 Agent 吧。")}>复制这句话</button>
-        <button className="quiet" type="button" onClick={() => { void host.openExternal(guideUrl); }}>查看完整接入说明</button>
-      </div>
-      <div className="oc-connection__agents" aria-label="支持的 Agent">
-        <span>支持</span>
-        <ul>{SUPPORTED_AGENTS.map((name) => <li key={name}><i aria-hidden="true">{name.slice(0, 1)}</i>{name}</li>)}
-          <li data-more>以及其他支持 MCP 的 Agent</li></ul>
-      </div>
-    </>}
-    <p role="status" aria-live="polite">{copyNote}</p>
-    <p className="oc-connection__note">你在浏览器里同意之后，这个 Agent 就会出现在「Agent 与连接」里。少数不能自己打开浏览器的 Agent 会给你一段一次性验证码，把它交回同一段对话即可；验证码不是密码，只能用一次。</p>
     {local ? <p className="oc-connection__note">这台电脑上的 OC 只接受这台电脑上的应用和 Agent 连接。要用手机、其他电脑或运行在云端的 Agent 访问，请把 OC 安装到你自己的云服务器上；这台电脑上的数据可以备份后恢复到服务器。<button className="quiet" type="button" onClick={() => { void host.openExternal(`${OFFICIAL_SITE}/#linux-headless`); }}>查看服务器安装方法</button></p> : null}
   </section> : null;
 
@@ -675,6 +641,7 @@ export function ConnectionApplication({ host }: { host: NativeHost }) {
       {stage === "choose" && !showJoin ? null : <details><summary>诊断信息</summary>
         <pre id="diagnostics">{diagnostics}</pre>
         <button className="quiet" type="button" onClick={() => copy(diagnostics, "诊断信息已复制。")}>复制诊断信息</button>
+        <p role="status" aria-live="polite">{copyNote}</p>
       </details>}
     </main>
     {confirmAction ? <Dialog open title={{ stop: "确认停止 OC", signout: "确认退出登录", disconnect: "确认断开连接" }[confirmAction]} role="alertdialog"

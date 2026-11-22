@@ -26,12 +26,12 @@ surfaces:
   - id: agent.connect
     title: Agent / 接入新 Agent
     canonical_route: "/?v=agent&agent_view=connect"
-    legacy_match: "new"
+    legacy_match: "v=onboarding&connection_view=programs"
     route_params: [v, agent_view]
     platforms: [desktop, web]
     floorplan: F10-settings-admission
-    reads: [server-info]
-    actions: [ui.reveal-evidence]
+    reads: [distribution.setup, account.credentials, work.dispatch]
+    actions: [ui.reveal-evidence, agent.disconnect, credential.revoke]
     priority: 42
     migration: migrate
     status: complete
@@ -186,8 +186,8 @@ surfaces:
     route_params: [v, system, connection_view]
     platforms: [desktop, web]
     floorplan: F10-settings-admission
-    reads: [system, hands]
-    actions: [auth.start, auth.logout, account.invite-identity, account.set-status, account.revoke-sessions, account.set-permissions, account.set-role, hand.issue, hand.revoke]
+    reads: [system]
+    actions: [auth.start, auth.logout, account.invite-identity, account.set-status, account.revoke-sessions, account.set-permissions, account.set-role]
     priority: 23
     migration: migrate
     status: complete
