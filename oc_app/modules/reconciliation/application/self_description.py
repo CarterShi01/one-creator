@@ -1,8 +1,9 @@
 """An Agent's own self-description page: written by that Agent, read by its person.
 
 The page lives in the space folder at ``agents/<agent_key>/self.md`` (below the
-shared content root), next to Project content, so the person can open it as an
-ordinary file. Only the Agent connection the page belongs to writes it; the
+shared content root, the space's ``agents/`` area), next to Project content, so
+the person opens it in 系统 › 文件 like any file and sees its versions in the
+space history. Only the Agent connection the page belongs to writes it; the
 identity comes from the calling credential, never from an argument.
 """
 
@@ -48,6 +49,9 @@ class AgentSelfDescriptionApplication:
     credential: Callable[[], dict]
     clock: Callable[[], str]
     changes: ChangePublisher | None = None
+    #: The space's file history (``keep`` / ``keep_file`` / ``record``): every
+    #: version of a page is kept and listed like any space file.
+    history: Any = None
 
     def _files(self):
         return self.store.scope("content")
@@ -80,6 +84,8 @@ class AgentSelfDescriptionApplication:
         expected = str(expected_etag or "").strip()
         if expected and (current is None or _etag(current.get("etag")) != expected.removeprefix("sha256:")):
             raise SelfDescriptionConflictError("the self-description changed; read it again")
+        before = (self.history.keep_file(files, path)
+                  if self.history is not None and current is not None else None)
         try:
             files.write(path, body,
                         expected_etag=current.get("etag") if current is not None else None,
@@ -88,6 +94,9 @@ class AgentSelfDescriptionApplication:
             if type(error).__name__ in {"FileConflict", "FileExistsError"}:
                 raise SelfDescriptionConflictError("the self-description changed; read it again") from error
             raise
+        if self.history is not None:
+            self.history.record(actor=str(agent.get("label") or client_id), op="write", path=path,
+                                size=len(body), before=before, after=self.history.keep(body))
         key = agent_key(client_id)
         emit_change(self.changes, "agent", f"agent://{key}", scope={
             "read_path": "/v1/agent/self", "query": {"client_id": client_id},

@@ -1,7 +1,7 @@
 """The space as one plain folder: browse, history, export and import (ADR 0157).
 
 Physical layout below the shared content root: ``projects/<slug>/...``,
-``work/<task>/...`` and ``.oc/history/``. ``projects/<slug>/project.md`` is the
+``work/<task>/...``, ``agents/<agent key>/self.md`` and ``.oc/history/``. ``projects/<slug>/project.md`` is the
 readable card of the Project row; ``team/`` is the author's Team graph nodes in
 the framework directory form. Writes go through their owners: Project content
 through the Project owner (rules and authorization stay there), Team through
@@ -38,6 +38,7 @@ _STAGED_SECONDS = 1800
 _IMPORT_LIMITS = (
     "已有项目的卡片（project.md）不改，只导入它们的文件。",
     "任务记录（work/）不导入。",
+    "Agent 自述（agents/）不导入：每个 Agent 连上后自己重写它的自述。",
     "这份预览 30 分钟内有效，OC 重启后要重新预览。",
 )
 
@@ -109,16 +110,17 @@ class SpaceApplication:
         where = parse_space_path(path)
         if where.area is None:
             entries = [_dir("projects", "projects", "projects"), _dir("team", "team", "team"),
-                       _dir("work", "work", "work")]
+                       _dir("work", "work", "work"), _dir("agents", "agents", "agents")]
             return {"path": "", "local_path": self.folder.local_path(), "entries": entries}
         if where.area == "projects":
             return {"path": where.path, "local_path": None, "entries": self._project_entries(where)}
         if where.area == "team":
             return {"path": where.path, "local_path": None, "entries": self._team_entries(where)}
+        # work/ and agents/ are read-only records of their owners.
         self.authorize_admin()
         rows = self.folder.list(where.path)
         return {"path": where.path, "local_path": None, "entries": [
-            {**row, "path": f"{where.path}/{row['name']}", "editable": False, "area": "work"}
+            {**row, "path": f"{where.path}/{row['name']}", "editable": False, "area": where.area}
             for row in rows]}
 
     def _project_entries(self, where: SpacePath) -> list[dict[str, Any]]:
@@ -171,7 +173,7 @@ class SpaceApplication:
                 data = render_project_card(_card(row))
                 return {"path": where.path, "area": "projects", "editable": False,
                         "etag": _digest(data), **_content_view(where.path, data, size=len(data))}
-        elif where.area == "work":
+        elif where.area in ("work", "agents"):
             self.authorize_admin()
         else:
             raise IsADirectoryError(where.path)
@@ -286,6 +288,8 @@ class SpaceApplication:
                 yield f"work/{task}/task.md", data
             for path in self.folder.walk("work"):
                 yield path, self._whole(path)
+            for path in self.folder.walk("agents"):
+                yield path, self._whole(path)
             if include_history:
                 for path in self.folder.walk(".oc/history", hidden=True):
                     yield path, self._whole(path)
@@ -301,13 +305,18 @@ class SpaceApplication:
     # -- import --------------------------------------------------------------
 
     def _plan(self, files: Mapping[str, bytes]) -> dict[str, Any]:
-        plan: dict[str, Any] = {"cards": {}, "writes": {}, "team": {}, "work": 0, "refused": []}
+        plan: dict[str, Any] = {"cards": {}, "writes": {}, "team": {}, "work": 0, "agents": 0,
+                                "refused": []}
         for path, data in sorted(files.items()):
             area = path.split("/", 1)[0]
             if area == ".oc":
                 continue
             if area == "work":
                 plan["work"] += 1
+                continue
+            if area == "agents":
+                # An Agent's self-description is its own record; it rewrites it when it connects.
+                plan["agents"] += 1
                 continue
             if area == "team":
                 plan["team"][path[len("team/"):]] = data
@@ -364,6 +373,7 @@ class SpaceApplication:
                   "projects": {"create": create, "update": update, "unchanged": unchanged,
                                "refused": plan["refused"]},
                   "team": team, "work": {"skipped": plan["work"]},
+                  "agents": {"skipped": plan["agents"]},
                   "limits": list(_IMPORT_LIMITS)}
         with self._lock:
             now = datetime.now(timezone.utc)

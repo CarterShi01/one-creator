@@ -33,6 +33,7 @@ function readOnlyHint(path: string): string | null {
   const area = spaceArea(path);
   if (area === "team") return "团队内容通过导入修改";
   if (area === "work") return "工作记录只读";
+  if (area === "agents") return "Agent 的自述由它自己写，这里只读";
   return null;
 }
 
@@ -211,6 +212,7 @@ function ImportDialog({ preview, receipt, busy, error, onConfirm, onClose }: {
         <div><dt>未变化</dt><dd>{preview.projects.unchanged}</dd></div>
         <div><dt>团队变更</dt><dd>{preview.team.changes}</dd></div>
         <div><dt>工作记录（跳过）</dt><dd>{preview.work.skipped}</dd></div>
+        {preview.agents.skipped ? <div><dt>Agent 自述（跳过）</dt><dd>{preview.agents.skipped}</dd></div> : null}
       </dl>
       {preview.projects.create.length ? <p>将新建：{preview.projects.create.join("、")}</p> : null}
       {refused.length ? <section className="oc-files-refused" aria-label="不会导入的内容"><h3>不会导入 · {refused.length} 项</h3>
@@ -290,7 +292,7 @@ export function FilesSurface({ route, onNavigate }: { readonly route: RouteSnaps
       if (!branch || branch.isPending) { out.push({ id: `loading:${dir}`, depth, label: "正在读取…", disabled: true }); return; }
       if (branch.isError) { out.push({ id: `error:${dir}`, depth, label: "读取失败", secondary: textError(branch.error), disabled: true }); return; }
       for (const entry of branch.data.entries) {
-        const locked = entry.area === "team" || entry.area === "work";
+        const locked = entry.area === "team" || entry.area === "work" || entry.area === "agents";
         out.push({
           id: entry.path, depth, label: entry.kind === "dir" ? `${entry.name}/` : entry.name,
           expandable: entry.kind === "dir", expanded: entry.kind === "dir" ? expanded.has(entry.path) : undefined,

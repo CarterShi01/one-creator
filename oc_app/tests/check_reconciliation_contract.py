@@ -150,8 +150,8 @@ async def check() -> None:
             else:
                 raise AssertionError(f"a {selector['kind']} source was accepted")
         overview = service.overview()
-        assert overview["availability"] == "upload-only" and overview["sources"] == []
-        assert "bindings" not in overview and overview["runs"]
+        assert overview["availability"] == "upload-only" and overview["runs"]
+        assert not {"bindings", "agents", "sources"} & set(overview)
 
         chatgpt = json.dumps({"mapping": {
             "sys": {"message": {"id": "sys", "author": {"role": "system"},
@@ -201,9 +201,10 @@ async def check() -> None:
                 target_policy={"project_ref": "project://one-creator"},
             )
         except ValueError as error:
-            assert "request-scoped" in str(error)
+            assert "not allowed" in str(error)
         else:
-            raise AssertionError("an upload cannot be replanned after its raw body is discarded")
+            raise AssertionError("request_changes is gone: a new upload replaces a plan")
+        assert "request_changes" not in uploaded["allowed_decisions"]
         assert service.get(uploaded["run_ref"])["state"] == "awaiting_review"
         uploaded_final = await service.decide(
             run_ref=uploaded["run_ref"], plan_digest=uploaded["plan_digest"],

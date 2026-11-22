@@ -19,8 +19,8 @@ class ListSources(Tool):
             description="List target Projects and your recent runs.",
         )
 
-    async def invoke(self, agent_ref: str = "", limit: int = 100) -> dict:
-        return _api(self).overview(agent_ref=agent_ref, limit=limit)
+    async def invoke(self) -> dict:
+        return _api(self).overview()
 
 
 class ListSessions(Tool):
@@ -76,7 +76,10 @@ class DecideReconciliation(Tool):
     def __init__(self) -> None:
         super().__init__(
             name="decide-reconciliation",
-            description="Approve, dismiss, revise or abort only the exact current plan digest.",
+            description=(
+                "Approve, dismiss or abort only the exact current plan digest. To change the targets, "
+                "request a new reconciliation with the upload and the new target_policy."
+            ),
         )
 
     async def invoke(

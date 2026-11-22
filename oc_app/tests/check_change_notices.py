@@ -62,6 +62,14 @@ def main() -> None:
             publisher.publish("project", "project://site")
         assert sum(row["message_type"] == "project.change" for row in open_notices()) == 1
 
+        # An Agent's run progress only refreshes pages; its archived session is news.
+        with bound(agent):
+            publisher.publish("agent", "agent://connection-x", scope={"event": "session"})
+        assert not any(row["message_type"] == "agent.change" for row in open_notices())
+        with bound(agent):
+            publisher.publish("agent", "agent://connection-x", scope={"event": "session-archived"})
+        assert any(row["message_type"] == "agent.change" for row in open_notices())
+
         # A decided Team draft names its member as a second subject (R1-S6-3).
         team = next(row for row in open_notices() if row["message_type"] == "team.change")
         messages.acknowledge(team["ref"], 0, "seen-team")

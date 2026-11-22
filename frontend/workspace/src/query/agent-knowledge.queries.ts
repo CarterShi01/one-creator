@@ -3,9 +3,9 @@ import { agentKnowledgeApi } from "./agent-knowledge.api";
 import { queryKeys } from "./keys";
 
 export const agentKnowledgeQueries = {
-  overview: (agentRef = "") => queryOptions({
-    queryKey: queryKeys.agent.knowledge(agentRef),
-    queryFn: ({ signal }) => agentKnowledgeApi.overview(agentRef, signal),
+  overview: () => queryOptions({
+    queryKey: queryKeys.agent.knowledge(),
+    queryFn: ({ signal }) => agentKnowledgeApi.overview(signal),
     staleTime: 10_000,
   }),
   run: (runRef: string) => queryOptions({

@@ -460,7 +460,7 @@ class ApplicationServices:
         )
         self.agent_self_api = AgentSelfDescriptionApplication(
             self.content_store, credential=self._calling_credential,
-            clock=self.clock, changes=self.resource_changes,
+            clock=self.clock, changes=self.resource_changes, history=self.file_history,
         )
         reported_declarations = reported_provider_declarations()
         configured_bindings = tuple(
@@ -605,6 +605,8 @@ class ApplicationServices:
             # The name the person gave it wins over the one its client registered.
             renamed = str(registered.get("display_name") or "")
             entry["label"] = renamed or str(registered.get("client_name") or "")
+            # The registered client name tells the roster the Agent's kind (05-F9).
+            entry["client_name"] = str(registered.get("client_name") or "")
             if renamed:
                 entry["display_name"] = renamed
         return list(latest.values())

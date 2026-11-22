@@ -484,7 +484,7 @@ const m9KnowledgeRun = {
   state: "awaiting_review", revision: 2,
   source_summary: [{ source_ref: "upload://fixture-conversation", title: "DP 复盘会话", candidate_items: 2 }],
   candidate_coverage: { "upload://fixture-conversation": ["evidence-1", "evidence-2"] },
-  plan_digest: "a".repeat(64), allowed_decisions: ["approve_exact", "dismiss", "request_changes", "abort"], receipts: [],
+  plan_digest: "a".repeat(64), allowed_decisions: ["approve_exact", "dismiss", "abort"], receipts: [],
   created_at: "2026-11-05T08:00:00Z", updated_at: "2026-11-05T08:00:01Z",
   plan: { schema_version: "oc.reconcile-plan/1", plan_ref: `rplan_${"2".repeat(32)}`,
     run_ref: `rrun_${"1".repeat(32)}`, plan_digest: "a".repeat(64), created_at: "2026-11-05T08:00:01Z",
@@ -496,7 +496,6 @@ const m9KnowledgeRun = {
 
 export const m9AgentKnowledgeFixture = {
   schema_version: "oc.agent-knowledge/1", observed_at: "2026-11-05T08:00:00Z", availability: "upload-only",
-  agents: [], sources: [],
   projects: [{ slug: "algorithm_practice", title: "algorithm_practice" }], runs: [],
 } as const;
 
@@ -525,7 +524,7 @@ export async function mockM9AgentApi(page: Page) {
       { session_ref: `rrun_${"1".repeat(32)}`, title: "DP 复盘会话", session_at: "2026-11-05T08:00:00Z", agent: claude,
         project: "algorithm_practice", summary: "比较三道题的状态定义耗时", outputs: [{ kind: "page", ref: null, title: "复盘", state: decided ? "written" : "planned" }],
         status: decided ? "archived" : "pending", status_label: decided ? "已归档" : "待你批准", state: decided ? "finalized" : "awaiting_review",
-        plan_digest: "a".repeat(64), allowed_decisions: decided ? [] : ["approve_exact", "dismiss", "request_changes", "abort"],
+        plan_digest: "a".repeat(64), allowed_decisions: decided ? [] : ["approve_exact", "dismiss", "abort"],
         created_at: "2026-11-05T08:00:00Z", updated_at: "2026-11-05T08:00:01Z" },
       { session_ref: `rrun_${"4".repeat(32)}`, title: "随手问的 Git 用法", session_at: "2026-11-01T08:00:00Z", agent: claude,
         project: null, summary: "没有值得留下的内容", outputs: [], status: "not_archived", status_label: "不归档", state: "dismissed",

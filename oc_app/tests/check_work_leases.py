@@ -393,14 +393,20 @@ def check() -> None:
         # authorization.
         before = len(leases.dispatch_status()["agents"])
         connected.append({"client_id": "oc_client_new", "label": "Claude Code",
-                          "connected_at": clock(), "last_seen_at": None})
+                          "client_name": "Claude Code", "connected_at": clock(), "last_seen_at": None})
         # The connection that already registered is not listed twice.
         connected.append({"client_id": "oc-hand-phone", "label": "Phone", "connected_at": clock()})
+        connected.append({"client_id": "oc_client_odd", "label": "Some tool", "client_name": "Some tool",
+                          "connected_at": clock()})
         roster = leases.dispatch_status()["agents"]
-        assert len(roster) == before + 1
+        assert len(roster) == before + 2
+        assert next(row for row in roster if row["client_id"] == "oc_client_odd")["agent"] == "unknown"
+        connected.pop()
+        roster = leases.dispatch_status()["agents"]
         fresh = next(row for row in roster if row["client_id"] == "oc_client_new")
         assert fresh["registered"] is False and fresh["label"] == "Claude Code"
-        assert fresh["agent"] == "mcp" and fresh["state"] == "needs_reminder"
+        # Its kind comes from the client name it registered under (05-F9).
+        assert fresh["agent"] == "claude-code" and fresh["state"] == "needs_reminder"
         assert fresh["last_seen_at"] is None and fresh["wake_level"] == "human"
         assert all(row["registered"] is True for row in roster if row is not fresh)
         # Once it registers, its own declaration replaces the derived row.

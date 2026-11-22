@@ -17,17 +17,6 @@ export interface ReconciliationTargetPolicy {
   readonly team_candidate?: Readonly<Record<string, unknown>> | null;
 }
 
-export interface AgentKnowledgeSource {
-  readonly source_ref: string;
-  readonly session_ref: string;
-  readonly agent_ref: string | null;
-  readonly agent_name: string | null;
-  readonly title: string | null;
-  readonly status: string | null;
-  readonly updated_at: string | number | null;
-  readonly observed_at: string | null;
-}
-
 export interface ReconciliationOperation {
   readonly operation_id: string;
   readonly owner: "project" | "team" | "reconciliation";
@@ -71,8 +60,6 @@ export interface AgentKnowledgePage {
   readonly schema_version: "oc.agent-knowledge/1";
   readonly observed_at: string;
   readonly availability: string;
-  readonly agents: readonly Readonly<Record<string, unknown>>[];
-  readonly sources: readonly AgentKnowledgeSource[];
   readonly projects: readonly Readonly<Record<string, unknown>>[];
   readonly runs: readonly ReconciliationRun[];
   readonly error?: Readonly<Record<string, unknown>>;
@@ -80,7 +67,7 @@ export interface AgentKnowledgePage {
 
 export interface ReconciliationDecisionRequest {
   readonly plan_digest: string;
-  readonly decision: "approve_exact" | "dismiss" | "request_changes" | "abort";
+  readonly decision: "approve_exact" | "dismiss" | "abort";
   readonly idempotency_key?: string;
   readonly target_policy?: ReconciliationTargetPolicy;
 }

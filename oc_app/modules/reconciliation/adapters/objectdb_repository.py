@@ -38,13 +38,23 @@ class ObjectDbReconciliationRepository(SQLiteRepository):
             ).fetchone()
         return ReconcileRun.model_validate_json(row["doc"]) if row else None
 
-    def list_runs(self, owner_ref: str, limit: int = 100) -> list[ReconcileRun]:
+    def list_runs(self, owner_ref: str, limit: int = 100,
+                  client_id: str = "") -> list[ReconcileRun]:
+        """Newest first; only one Agent connection's runs when ``client_id`` is given."""
         bounded = max(1, min(int(limit), 200))
         with self._read() as connection:
-            rows = connection.execute(
-                "SELECT doc FROM reconcile_run WHERE owner_ref=? ORDER BY updated_at DESC LIMIT ?",
-                (owner_ref, bounded),
-            ).fetchall()
+            if client_id:
+                rows = connection.execute(
+                    "SELECT doc FROM reconcile_run WHERE owner_ref=? "
+                    "AND json_extract(doc, '$.requested_by.client_id')=? "
+                    "ORDER BY updated_at DESC LIMIT ?",
+                    (owner_ref, client_id, bounded),
+                ).fetchall()
+            else:
+                rows = connection.execute(
+                    "SELECT doc FROM reconcile_run WHERE owner_ref=? ORDER BY updated_at DESC LIMIT ?",
+                    (owner_ref, bounded),
+                ).fetchall()
         return [ReconcileRun.model_validate_json(row["doc"]) for row in rows]
 
     def put_run(self, run: ReconcileRun, *, expected_revision: int | None) -> None:

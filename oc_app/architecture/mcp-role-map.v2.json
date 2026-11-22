@@ -1,5 +1,5 @@
 {
-  "content_digest": "sha256:5946b96dbdf6d69e3bd25656c43627000c343728fe3e6ddba8061bae423aea96",
+  "content_digest": "sha256:a37588c8f6433c638fd13f77c88380f871d4cd41eb15ff6d26b9dfb3cf9cc158",
   "schema": "oc.mcp-role-map/2",
   "surfaces": [
     {
@@ -12,7 +12,7 @@
           "name": "one-creator",
           "view": "model"
         },
-        "content_digest": "sha256:cbf83a484eb14ec6e98266a932d58fda26aec5e8ef69fe2370190ca4461a8023",
+        "content_digest": "sha256:e10ab9395f0c4d346732a6577cc19cd42b9a5b4405c1a2f6f53f9482b2ba8e02",
         "counts": {
           "role": 70,
           "skill": 77,
@@ -1583,16 +1583,7 @@
             "tool": {
               "execution_available": true,
               "input_schema": {
-                "properties": {
-                  "agent_ref": {
-                    "default": "",
-                    "type": "string"
-                  },
-                  "limit": {
-                    "default": 100,
-                    "type": "integer"
-                  }
-                },
+                "properties": {},
                 "type": "object"
               },
               "read_only": true
@@ -1744,7 +1735,7 @@
           },
           {
             "dependents": [],
-            "description": "Approve, dismiss, revise or abort only the exact current plan digest.",
+            "description": "Approve, dismiss or abort only the exact current plan digest. To change the targets, request a new reconciliation with the upload and the new target_policy.",
             "extensions": {},
             "kind": "tool",
             "members": [],

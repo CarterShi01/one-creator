@@ -41,8 +41,11 @@ def _subject(resource: str, identity: str, scope: object) -> tuple[str, str] | N
             return TEAM_SUBJECT, f"团队成员「{profile}」有 Agent 做的改动"
         return TEAM_SUBJECT, "团队里有 Agent 做的改动"
     if resource == "agent" and identity.startswith("agent://"):
+        # Only an archived session or a new self-description is news; a run's
+        # own progress (event "session") only refreshes the open page.
         event = scope.get("event") if isinstance(scope, Mapping) else None
-        return identity, _AGENT_EVENTS.get(str(event), "Agent 的记录有新的改动")
+        summary = _AGENT_EVENTS.get(str(event))
+        return (identity, summary) if summary else None
     if resource == "work" and identity.isdigit():
         # Only a Task's own content. Lease heartbeats and progress are not news.
         if not isinstance(scope, Mapping) or scope.get("origin") != "task":

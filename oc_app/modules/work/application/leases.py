@@ -19,6 +19,7 @@ operation or sweep finishes the job.
 from __future__ import annotations
 
 import hashlib
+import re
 import secrets
 from collections.abc import Callable
 from dataclasses import dataclass, field
@@ -117,6 +118,21 @@ def _flag(value: object, label: str) -> bool:
     if not isinstance(value, bool):
         raise ValueError(f"{label} must be true or false")
     return value
+
+
+#: Agent kinds a registered OAuth client name reveals (05-F9); anything else is unknown.
+_CLIENT_NAME_KINDS = (
+    (re.compile(r"claude", re.I), "claude-code"),
+    (re.compile(r"codex", re.I), "codex"),
+    (re.compile(r"copilot", re.I), "copilot"),
+    (re.compile(r"(?:^|[^a-z0-9])pi(?:$|[^a-z0-9])", re.I), "pi"),
+)
+
+
+def agent_kind_from_client_name(name: object) -> str:
+    """The Agent kind its OAuth client registered under, or ``unknown``; never guessed further."""
+    text = str(name or "")
+    return next((kind for pattern, kind in _CLIENT_NAME_KINDS if pattern.search(text)), "unknown")
 
 
 @dataclass(slots=True)
@@ -1126,7 +1142,7 @@ class WorkLeaseApplication:
             seen = row.get("last_seen_at") or None
             views.append({
                 "agent_key": "connection-" + hashlib.sha256(client.encode("utf-8")).hexdigest()[:24],
-                "agent": "mcp", "client_id": client,
+                "agent": agent_kind_from_client_name(row.get("client_name")), "client_id": client,
                 "label": clean_text(row.get("label"), 120) or "MCP Agent",
                 "projects": [],
                 **reachability({"wake_level": "human", "last_seen_at": seen}, now=now),

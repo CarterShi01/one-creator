@@ -30,34 +30,23 @@ def canonical_digest(value: object) -> str:
 
 
 class SourceSelector(BaseModel):
+    """Every update is an upload: OC reads no Agent Session by itself.
+
+    ``session_ref`` / ``agent_ref`` stay only so stored runs (which serialized
+    them as ``null``) still load; they must be empty.
+    """
+
     model_config = ConfigDict(extra="forbid")
 
-    kind: Literal["session", "agent", "all", "upload"]
-    session_ref: str | None = Field(default=None, max_length=256)
-    agent_ref: str | None = Field(default=None, max_length=256)
+    kind: Literal["upload"]
+    session_ref: None = None
+    agent_ref: None = None
     upload_ref: str | None = Field(default=None, pattern=r"^upload://[a-f0-9]{64}$")
 
     @model_validator(mode="after")
     def exact_identity(self) -> "SourceSelector":
-        required = {
-            "session": self.session_ref,
-            "agent": self.agent_ref,
-            "upload": self.upload_ref,
-        }
-        if self.kind in required and not required[self.kind]:
-            raise ValueError(f"{self.kind} selector requires its stable ref")
-        allowed = {
-            "session": {"session_ref"}, "agent": {"agent_ref"},
-            "upload": {"upload_ref"}, "all": set(),
-        }[self.kind]
-        supplied = {
-            name for name, value in (
-                ("session_ref", self.session_ref), ("agent_ref", self.agent_ref),
-                ("upload_ref", self.upload_ref),
-            ) if value
-        }
-        if supplied - allowed:
-            raise ValueError(f"{self.kind} selector cannot carry a narrower or unrelated ref")
+        if not self.upload_ref:
+            raise ValueError("upload selector requires its stable ref")
         return self
 
 

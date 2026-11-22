@@ -34,6 +34,8 @@ CLAUDE = Principal(subject="alice", client_id="oauth-client-claude",
 CODEX = Principal(subject="alice", client_id="oauth-client-codex",
                   claims={"credential_kind": "oauth_mcp", "hand": "Codex"})
 PERSON = Principal(subject="alice", claims={"credential_kind": "account_session"})
+OWNER = Principal(subject="alice", scopes=frozenset({"oc:founder"}),
+                  claims={"credential_kind": "account_session", "founder": True})
 
 
 async def call(api, ref, arguments):
@@ -142,8 +144,20 @@ async def check() -> None:
                 await services.reconciliation_api.decide(
                     run_ref=planned["run_ref"], plan_digest=planned["plan_digest"],
                     decision="approve_exact")
-            assert [(row.resource, row.resource_id) for row in changes if row.resource == "agent"] == [
-                ("agent", f"agent://{claude_key}")]
+            # A run's changes refresh its Agent's page (05-F6: never the work domain).
+            assert {(row.resource, row.resource_id) for row in changes if row.resource == "agent"} == {
+                ("agent", f"agent://{claude_key}")}
+            assert [row.scope["event"] for row in changes if row.resource == "agent"].count(
+                "session-archived") == 1
+            assert not any(row.resource == "work" for row in changes)
+            # One Agent's sessions are read by Agent in the repository (TA-N11).
+            newest = services.reconciliation_api.repository.list_runs("principal://alice", 1)
+            claude_only = services.reconciliation_api.repository.list_runs(
+                "principal://alice", 1, client_id=CLAUDE.client_id)
+            assert newest[0].run_ref == planned["run_ref"]  # approving made it the newest
+            assert [run.run_ref for run in services.reconciliation_api.repository.list_runs(
+                "principal://alice", 1, client_id=CODEX.client_id)] == [dismissed["run_ref"]]
+            assert [run.run_ref for run in claude_only] == [planned["run_ref"]]
 
             status, page = await http(web, f"/v1/reconciliation/sessions?client_id={CLAUDE.client_id}")
             assert status == 200, page
@@ -196,6 +210,18 @@ async def check() -> None:
             assert status == 200 and other["exists"] is False
             status, _ = await http(web, "/v1/agent/self")
             assert status == 422, "a person names the Agent whose page to read"
+            # R1-2: the page is a space file in agents/, with its versions in the history.
+            with bound(OWNER):
+                top = [row["name"] for row in services.space_api.tree("")["entries"]]
+                assert "agents" in top, top
+                listed = services.space_api.tree(f"agents/{claude_key}")["entries"]
+                assert [row["name"] for row in listed] == ["self.md"], listed
+                assert "写测试" in services.space_api.file(f"agents/{claude_key}/self.md")["text"]
+                versions = services.space_api.history_entries(f"agents/{claude_key}")["entries"]
+                assert [row["op"] for row in versions] == ["write", "write"], versions
+                assert versions[0]["actor"] == "Claude Code"
+                first = services.space_api.version(versions[-1]["id"])
+                assert "写测试" not in first["text"] and "审查改动" in first["text"]
 
             # Both Agent writes leave one durable notice for their person.
             notices = [row["message"] for row in services.message_api.list_messages()["messages"]

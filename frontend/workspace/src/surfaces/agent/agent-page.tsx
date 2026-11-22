@@ -44,7 +44,9 @@ function takesWork(agent: DispatchAgent): string {
 const REGISTER_SENTENCE = "请调用 OC 的 work/claim/register-agent 登记你自己。";
 
 function kindLabel(agent: DispatchAgent): string {
-  return unregistered(agent) ? "尚未登记" : agent.agent;
+  // An unregistered Agent's kind comes from its OAuth client name, else 种类未知 (05-F9).
+  if (!unregistered(agent)) return agent.agent;
+  return agent.agent && agent.agent !== "unknown" ? `尚未登记 · ${agent.agent}` : "尚未登记 · 种类未知";
 }
 
 function belongs(session: AgentSession, agent: DispatchAgent): boolean {

@@ -10,7 +10,7 @@
  */
 import { rejected, record, type OcReader } from "./reader";
 
-export type SpaceArea = "projects" | "team" | "work" | "meta";
+export type SpaceArea = "projects" | "team" | "work" | "agents" | "meta";
 export type SpaceEntryKind = "dir" | "file";
 
 export interface SpaceEntry {
@@ -89,6 +89,8 @@ export interface SpaceImportPreview {
   };
   readonly team: { readonly changes: number; readonly refused: readonly SpaceRefusal[] };
   readonly work: { readonly skipped: number };
+  /** Self-descriptions in agents/: never imported (each Agent rewrites its own). */
+  readonly agents: { readonly skipped: number };
   /** What the import does not do, as the server states it. */
   readonly limits: readonly string[];
 }
@@ -98,7 +100,7 @@ export interface SpaceImportReceipt {
   readonly team: { readonly revision: number | null };
 }
 
-const AREAS = new Set<SpaceArea>(["projects", "team", "work", "meta"]);
+const AREAS = new Set<SpaceArea>(["projects", "team", "work", "agents", "meta"]);
 const PROJECT = /^[A-Za-z0-9._~-]{1,128}$/;
 const HISTORY_ID = /^[A-Za-z0-9._:~-]{1,256}$/;
 const IMPORT_ID = /^[A-Za-z0-9._:~-]{1,256}$/;
@@ -125,7 +127,7 @@ function requirePath(value: string): string {
 /** Which top-level area a path belongs to ("" is the root, reported as "meta"). */
 export function spaceArea(path: string): SpaceArea {
   const head = path.split("/")[0] ?? "";
-  if (head === "projects" || head === "team" || head === "work") return head;
+  if (head === "projects" || head === "team" || head === "work" || head === "agents") return head;
   return "meta";
 }
 
@@ -264,6 +266,7 @@ export function normalizeImportPreview(value: unknown): SpaceImportPreview {
     },
     team: { changes: nullableNumber(team.changes) ?? 0, refused: refusals(team.refused) },
     work: { skipped: nullableNumber(work.skipped) ?? 0 },
+    agents: { skipped: nullableNumber(record(row.agents).skipped) ?? 0 },
     limits: Array.isArray(row.limits) ? row.limits.filter((item): item is string => typeof item === "string") : [],
   };
 }

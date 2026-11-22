@@ -71,7 +71,7 @@ export const queryKeys = {
     setupInstruction: () => ["agent", "setup-instruction"] as const,
     access: () => ["agent", "access"] as const,
     autopilotSetup: () => ["agent", "autopilot-setup"] as const,
-    knowledge: (agentRef = "") => ["agent", "knowledge", agentRef] as const,
+    knowledge: () => ["agent", "knowledge"] as const,
     reconciliation: (runRef: string) => ["agent", "knowledge", "run", runRef] as const,
     sessions: (clientId = "") => ["agent", "sessions", clientId] as const,
     selfDescription: (clientId: string) => ["agent", "self-description", clientId] as const,
