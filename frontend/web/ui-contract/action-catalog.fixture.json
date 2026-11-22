@@ -1,15 +1,54 @@
 {
  "actions": [
   {
+   "ref": "agent/archive-session",
+   "module": "agent",
+   "name": "archive-session",
+   "title": "归档这次会话",
+   "sentence": "请用 OC 的 agent/archive-session，把你（{target}）这次的会话归档到 OC。",
+   "target": "agent",
+   "kind": "agent",
+   "group": "new",
+   "hint": "把这句话发给这个 Agent，它会把这次对话的概括和产出交给 OC，你批准后才写入项目。",
+   "command": "",
+   "order": 10
+  },
+  {
    "ref": "agent/inventory",
    "module": "agent",
    "name": "inventory",
-   "title": "盘点",
-   "sentence": "请用 OC 的 agent/inventory 盘点你自己：你会什么、连着什么、有哪些定时任务，并记到 OC。",
-   "target": "",
+   "title": "盘点自己",
+   "sentence": "请用 OC 的 agent/inventory 盘点你（{target}）自己：会什么、连着什么、有哪些定时任务。",
+   "target": "agent",
+   "kind": "agent",
+   "group": "new",
+   "hint": "把这句话发给这个 Agent，它会说明自己会什么、连着什么，写成它在 OC 里的自述。",
+   "command": "",
+   "order": 20
+  },
+  {
+   "ref": "agent/resume",
+   "module": "agent",
+   "name": "resume",
+   "title": "接着上次干",
+   "sentence": "请用 OC 的 agent/resume，接着你（{target}）上次的会话继续干。",
+   "target": "agent",
+   "kind": "agent",
+   "group": "use",
+   "hint": "把这句话发给这个 Agent，它会读上次会话留下的记录和资料，说清做到哪，再接着做。",
+   "command": "",
+   "order": 10
+  },
+  {
+   "ref": "agent/organize-sessions",
+   "module": "agent",
+   "name": "organize-sessions",
+   "title": "整理会话",
+   "sentence": "请用 OC 的 agent/organize-sessions 整理你（{target}）的会话。项目：＿，时间：＿。",
+   "target": "agent",
    "kind": "agent",
    "group": "organize",
-   "hint": "把这句话发给一个 Agent，它会说明自己会什么、连着什么，并记到 OC。",
+   "hint": "填上项目和时间段再发给这个 Agent，它只整理这个范围里的旧会话，逐份等你批准。",
    "command": "",
    "order": 10
   },
@@ -30,7 +69,7 @@
    "ref": "project/save",
    "module": "project",
    "name": "save",
-   "title": "存入",
+   "title": "记下对话",
    "sentence": "请用 OC 的 project/save，把这次对话里值得留下的内容存进项目「{target}」。",
    "target": "project",
    "kind": "agent",
@@ -88,6 +127,58 @@
    "kind": "agent",
    "group": "new",
    "hint": "让 Agent 帮你新建一个项目。它会先和你确认名称、目的和放在哪个上级项目下。",
+   "command": "",
+   "order": 10
+  },
+  {
+   "ref": "project/create-sub",
+   "module": "project",
+   "name": "create-sub",
+   "title": "新建子项目",
+   "sentence": "请用 OC 的 project/create-sub 在项目「{target}」下新建一个子项目。",
+   "target": "project",
+   "kind": "agent",
+   "group": "new",
+   "hint": "让 Agent 在这个项目下面新建一个子项目。它会先和你确认名称和目的。",
+   "command": "",
+   "order": 15
+  },
+  {
+   "ref": "project/use",
+   "module": "project",
+   "name": "use",
+   "title": "带上开工",
+   "sentence": "请用 OC 的 project/use 读入项目「{target}」，带上它开始干活。",
+   "target": "project",
+   "kind": "agent",
+   "group": "use",
+   "hint": "让 Agent 开始干活前先读入这个项目的总览和关键资料，按项目已有的内容来做。",
+   "command": "",
+   "order": 10
+  },
+  {
+   "ref": "project/plan",
+   "module": "project",
+   "name": "plan",
+   "title": "拆成任务",
+   "sentence": "请用 OC 的 project/plan 把项目「{target}」要做的事拆成任务。",
+   "target": "project",
+   "kind": "agent",
+   "group": "use",
+   "hint": "让 Agent 把这个项目要做的一件事拆成几个任务，挂在这个项目下。任务要你同意后才建。",
+   "command": "",
+   "order": 20
+  },
+  {
+   "ref": "project/organize-all",
+   "module": "project",
+   "name": "organize-all",
+   "title": "整理全部",
+   "sentence": "请用 OC 的 project/organize-all 整理我的全部项目。",
+   "target": "",
+   "kind": "agent",
+   "group": "organize",
+   "hint": "让 Agent 把全部项目过一遍：目的不清、挂错位置、已经结束的，再由你挑出要细整理的。",
    "command": "",
    "order": 10
   },
@@ -186,7 +277,7 @@
    "ref": "team/consult",
    "module": "team",
    "name": "consult",
-   "title": "问问团队",
+   "title": "问问谁合适",
    "sentence": "请用 OC 的 team/consult 帮我看看这件事适合由谁来做。",
    "target": "",
    "kind": "agent",
@@ -206,7 +297,59 @@
    "group": "new",
    "hint": "让 Agent 把这次证明好用的方法写成团队能力的草案，由你决定是否采纳。",
    "command": "",
+   "order": 20
+  },
+  {
+   "ref": "team/hire",
+   "module": "team",
+   "name": "hire",
+   "title": "招新成员",
+   "sentence": "请用 OC 的 team/hire 帮我给团队招一个新成员。",
+   "target": "",
+   "kind": "agent",
+   "group": "new",
+   "hint": "让 Agent 按你说的需要拟一个新成员。它先以「培养中」出现，你批准后才成为正式成员。",
+   "command": "",
    "order": 10
+  },
+  {
+   "ref": "team/assign",
+   "module": "team",
+   "name": "assign",
+   "title": "让它来做",
+   "sentence": "请用 OC 的 team/assign，让团队成员「{target}」来做这件事。",
+   "target": "member",
+   "kind": "agent",
+   "group": "use",
+   "hint": "让你的 Agent 以这个成员的身份、按它的说明来做你手上的事。",
+   "command": "",
+   "order": 10
+  },
+  {
+   "ref": "team/organize",
+   "module": "team",
+   "name": "organize",
+   "title": "整理团队",
+   "sentence": "请用 OC 的 team/organize 整理我的团队。",
+   "target": "",
+   "kind": "agent",
+   "group": "organize",
+   "hint": "让 Agent 理顺团队：职责重叠、说明不清、过时的能力。改动都是草案，你批准后才生效。",
+   "command": "",
+   "order": 10
+  },
+  {
+   "ref": "team/gaps",
+   "module": "team",
+   "name": "gaps",
+   "title": "盘点缺什么",
+   "sentence": "请用 OC 的 team/gaps 看看我的团队还缺什么。",
+   "target": "",
+   "kind": "agent",
+   "group": "organize",
+   "hint": "让 Agent 对照你的项目和任务，看看团队还缺哪些成员和能力。只看不改。",
+   "command": "",
+   "order": 20
   },
   {
    "ref": "team/edit",
@@ -248,6 +391,45 @@
    "order": 10
   },
   {
+   "ref": "work/take",
+   "module": "work",
+   "name": "take",
+   "title": "去领任务",
+   "sentence": "请用 OC 的 work/take 去 OC 领一个任务来做。",
+   "target": "",
+   "kind": "agent",
+   "group": "use",
+   "hint": "把这句话发给一个 Agent，它会到 OC 领一个能做的任务，告诉你之后再开始做。",
+   "command": "",
+   "order": 10
+  },
+  {
+   "ref": "work/take-task",
+   "module": "work",
+   "name": "take-task",
+   "title": "领这个任务",
+   "sentence": "请用 OC 的 work/take-task 领任务「{target}」来做。",
+   "target": "task",
+   "kind": "agent",
+   "group": "use",
+   "hint": "让 Agent 领下这个任务来做。它会先说打算怎么做，你同意后再开始。",
+   "command": "",
+   "order": 10
+  },
+  {
+   "ref": "work/split",
+   "module": "work",
+   "name": "split",
+   "title": "拆成子任务",
+   "sentence": "请用 OC 的 work/split 把任务「{target}」拆成几个子任务。",
+   "target": "task",
+   "kind": "agent",
+   "group": "new",
+   "hint": "让 Agent 把这个任务拆成几个更小的任务，原任务等它们做完再继续。要你同意后才建。",
+   "command": "",
+   "order": 10
+  },
+  {
    "ref": "work/explain",
    "module": "work",
    "name": "explain",
@@ -258,7 +440,7 @@
    "group": "use",
    "hint": "让 Agent 根据这个任务的记录，用普通话讲清楚它做成了什么、还差什么。",
    "command": "",
-   "order": 10
+   "order": 20
   },
   {
    "ref": "work/tidy",
@@ -295,9 +477,9 @@
    "target": "task",
    "kind": "direct",
    "group": "new",
-   "hint": "给正在做这个任务的 Agent 补一句说明，它下一次来 OC 时收到。",
+   "hint": "给这个任务补一句说明。它记在任务的进展里，做这个任务的 Agent 读任务时会看到。",
    "command": "work.add-note",
-   "order": 10
+   "order": 20
   },
   {
    "ref": "work/change-status",
@@ -365,5 +547,5 @@
    "order": 0
   }
  ],
- "count": 28
+ "count": 42
 }

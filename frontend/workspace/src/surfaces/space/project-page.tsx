@@ -8,7 +8,7 @@ import type { ActionTarget } from "@/query";
 import { MAX_RESOURCE_WRITE_BYTES } from "@/query/views/authority";
 import { MarkdownView, isMarkdownPath } from "@/ui";
 import { FileDropReview } from "@/ui/patterns/FileDropReview";
-import { registerDirectActions, ResourceEmpty, ResourcePage, useResourcePage } from "../resource";
+import { confirmAndCall, registerDirectActions, ResourceEmpty, ResourcePage, useResourcePage } from "../resource";
 import type { DirectActionHandler } from "../resource";
 import { ProjectDirectory } from "./project-directory";
 import "./project-page.css";
@@ -460,6 +460,18 @@ export function ProjectsPage({ route, onNavigate }: {
           onNavigate(projectHref(at, current, { path: parent }));
           context.notify(`已回收「${name}」。`);
         } catch (reason) { context.notify(failure(reason, "没有回收，请重试。"), true); }
+      },
+      "project.archive": async (context) => {
+        const { slug: current } = live.current;
+        const title = context.target?.title ?? current;
+        await confirmAndCall({
+          confirm: () => ({ title: `归档「${title}」？`, body: "归档后项目保留全部资料，只是不再算作进行中的项目。", confirmLabel: "归档" }),
+          call: async () => {
+            await spaceApi.projectLifecycle(current, "archive", await spaceApi.projectRevision(current));
+            await client.invalidateQueries({ queryKey: queryKeys.space.all });
+          },
+          done: `已归档「${title}」。`,
+        })(context);
       },
     };
     return registerDirectActions("project", handlers);

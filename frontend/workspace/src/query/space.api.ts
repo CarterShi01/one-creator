@@ -52,6 +52,13 @@ export const spaceApi = {
   decideKnowledgePromotion: (project: string, promotionId: string, decision: "approve" | "reject", expectedRevision: number, note = "") =>
     decideKnowledgePromotion<KnowledgePromotionDetail>(operationReader(), project, promotionId,
       { decision, expected_revision: expectedRevision, note }),
+  /** The stored revision of one Project, read fresh before a lifecycle change. */
+  projectRevision: async (project: string, signal?: AbortSignal): Promise<number> => {
+    const value = await operationReader().get("/v1/projects", signal) as { projects?: { slug?: string; revision?: number }[] };
+    const row = value.projects?.find((item) => item.slug === project);
+    if (!row || typeof row.revision !== "number") throw new Error("这个项目现在读不到，请刷新后再试。");
+    return row.revision;
+  },
   /** 归档 / 暂停 / 继续 one Project; `expectedRevision` is the revision the page read. */
   projectLifecycle: (project: string, action: ProjectLifecycleAction, expectedRevision: number) =>
     apiClient.request<ProjectLifecycleResult>(`/v1/projects/${action}`, {
