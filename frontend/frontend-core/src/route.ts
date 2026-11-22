@@ -1,6 +1,6 @@
 // Legacy-only parameters (workbench, runtime_view, runtime_resource, automation_view,
 // session, origin, lane, entry, extension, intent, binding, provider_target, lens,
-// team_area, team_task, ptab, content_view, promotion) stay parseable so that old links can be rewritten.
+// team_area, team_task, ptab, content_view, promotion, run) stay parseable so that old links can be rewritten.
 export const ROUTE_PARAM_ORDER = [
   "v", "assistant", "assistant_target", "provider_target", "agent_view", "automation_view", "agent", "run", "binding", "job", "capability", "workbench", "session", "project", "task", "task_project", "task_scope", "origin", "lane", "entry",
   "kind", "tag", "obj", "dim", "group", "q", "ptab", "content_view", "work_view", "extension", "task_view", "intent", "doc", "promotion", "root", "path", "today_view", "act", "f", "mode", "msg",
@@ -60,7 +60,7 @@ function surfaceParamKeys(params: Partial<Record<RouteParam, string>>): readonly
     return ["v", "automation_view"];
   }
   if (v === "agent") {
-    if (params.agent_view === "knowledge") return ["v", "agent_view", "agent", "run"];
+    if (params.agent_view === "connect") return ["v", "agent_view"];
     return ["v", "agent_view", "agent"];
   }
   if (v === "projects") return ["v", "tag", "obj", "dim", "group", "q", "path", "doc"];
@@ -336,7 +336,13 @@ function applyDefaults(params: Partial<Record<RouteParam, string>>): void {
       && !/^(none|[A-Za-z0-9._~-]{1,128})$/.test(params.project)) delete params.project;
   }
   if (params.v === "agent") {
-    if (!new Set(["connections", "knowledge"]).has(params.agent_view ?? "connections")) params.agent_view = "connections";
+    // 知识同步 (agent_view=knowledge) was removed in round one: sessions and their
+    // 归档方案 live on each Agent. Its links (and their run / agent_ref filter) land on Agent.
+    if (params.agent_view === "knowledge") {
+      delete params.agent;
+      delete params.run;
+    }
+    if (!new Set(["connections", "connect"]).has(params.agent_view ?? "connections")) params.agent_view = "connections";
     if ((params.agent_view ?? "connections") === "connections") delete params.agent_view;
   }
   if (params.v === "team") {

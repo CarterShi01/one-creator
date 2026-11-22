@@ -5,7 +5,7 @@
 import { useMemo, useSyncExternalStore } from "react";
 import { useQuery } from "@tanstack/react-query";
 import {
-  actionsQueries, activityFromAgentChanges, activityFromHistory, activityPath, agentKnowledgeQueries, changeNotices,
+  actionsQueries, activityFromAgentChanges, activityFromHistory, activityPath, agentKnowledgeApi, changeNotices,
   filterActivity, filterReview, hubQueries, markReceipts, operationsApi, probeQueries, queryKeys, reviewFromAttention,
   reviewFromDrafts, reviewFromSessions, ribbonActions, ribbonGroups, spaceFilesApi,
 } from "@/query";
@@ -38,7 +38,10 @@ export function useReview(module: ResourceModule, target?: ActionTarget): {
   readonly failed: boolean;
 } {
   const attention = useQuery(hubQueries.attention());
-  const sessions = useQuery({ ...agentKnowledgeQueries.overview(), enabled: module === "agent" });
+  const sessions = useQuery({
+    queryKey: queryKeys.agent.sessions(""), enabled: module === "agent", staleTime: 10_000, retry: false,
+    queryFn: ({ signal }) => agentKnowledgeApi.sessions("", signal, 200),
+  });
   const drafts = useQuery({
     queryKey: [...queryKeys.operations.all, "drafts"] as const,
     queryFn: ({ signal }) => operationsApi.drafts(signal),
@@ -46,7 +49,7 @@ export function useReview(module: ResourceModule, target?: ActionTarget): {
   });
   return useMemo(() => {
     const items: ReviewItem[] = [...reviewFromAttention(attention.data?.items ?? [])];
-    if (module === "agent") items.push(...reviewFromSessions(sessions.data?.runs ?? []));
+    if (module === "agent") items.push(...reviewFromSessions(sessions.data?.sessions ?? []));
     if (module === "team") items.push(...reviewFromDrafts(drafts.data?.drafts ?? []));
     return {
       items: filterReview(items, module, target),

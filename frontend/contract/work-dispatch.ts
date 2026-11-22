@@ -130,6 +130,8 @@ export interface DispatchAgent {
    * which listed only registered Agents.
    */
   readonly registered?: boolean;
+  /** The connection's OAuth client id; the key for its sessions and self-description. Absent from older servers. */
+  readonly client_id?: string;
   /** When the person allowed the connection; only on an unregistered row. */
   readonly connected_at?: string | null;
 }

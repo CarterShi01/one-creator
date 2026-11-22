@@ -220,16 +220,18 @@
       "surface": "automation.running"
     },
     {
-      "id": "agent-knowledge-run",
+      "id": "retired-agent-knowledge-run",
       "input": "/?v=agent&agent_view=knowledge&agent=codex&run=rrun_0123456789abcdef0123456789abcdef",
-      "canonical": "/?v=agent&agent_view=knowledge&agent=codex&run=rrun_0123456789abcdef0123456789abcdef",
-      "surface": "agent.knowledge"
+      "canonical": "/?v=agent",
+      "surface": "agent.connections",
+      "migration": "replace"
     },
     {
       "id": "retired-knowledge-sync-binding",
       "input": "/?v=agent&agent_view=knowledge&binding=rbind_0123456789abcdef0123456789abcdef",
-      "canonical": "/?v=agent&agent_view=knowledge",
-      "surface": "agent.knowledge"
+      "canonical": "/?v=agent",
+      "surface": "agent.connections",
+      "migration": "replace"
     },
     {
       "id": "agent-project-automation",
@@ -842,6 +844,18 @@
       "input": "/?v=projects&obj=project%3Aalgorithm_practice&path=notes&doc=project%3A%2F%2Falgorithm_practice%2Fcontext%2Fnotes%2Fa.md",
       "canonical": "/?v=projects&obj=project%3Aalgorithm_practice&path=notes&doc=project%3A%2F%2Falgorithm_practice%2Fcontext%2Fnotes%2Fa.md",
       "surface": "projects.overview"
+    },
+    {
+      "id": "agent-connect",
+      "input": "/?v=agent&agent_view=connect",
+      "canonical": "/?v=agent&agent_view=connect",
+      "surface": "agent.connect"
+    },
+    {
+      "id": "agent-object",
+      "input": "/?v=agent&agent=connection-0123456789abcdef01234567",
+      "canonical": "/?v=agent&agent=connection-0123456789abcdef01234567",
+      "surface": "agent.connections"
     }
   ]
 }

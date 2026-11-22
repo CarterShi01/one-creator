@@ -11,7 +11,7 @@ import { registerCommands } from "../commands";
 import { queryClient } from "../../query/client";
 
 const M8OperationsSurface = lazy(() => import("@/surfaces/operations").then((module) => ({ default: module.M8OperationsSurface })));
-const AgentSurface = lazy(() => import("@/surfaces/agent").then((module) => ({ default: module.AgentSurface })));
+const AgentPage = lazy(() => import("@/surfaces/agent").then((module) => ({ default: module.AgentPage })));
 const WorkPage = lazy(() => import("@/surfaces/work").then((module) => ({ default: module.WorkPage })));
 
 export function SurfaceWorkspace({ route, active }: {
@@ -49,7 +49,7 @@ export function SurfaceWorkspace({ route, active }: {
   const props = { surfaceId: surface.surfaceId, route, onNavigate: navigateWorkspace };
   return <div className="oc-next-surface" data-workspace-surface={surface.surfaceId}>
     {!desktop ? <header className="oc-next-mobile-bar"><strong>{title}</strong></header> : null}
-    <SurfaceErrorBoundary resetKey={formatRoute(route)}>{isAgent ? <Suspense fallback={fallback}><AgentSurface {...props} /></Suspense>
+    <SurfaceErrorBoundary resetKey={formatRoute(route)}>{isAgent ? <Suspense fallback={fallback}><AgentPage {...props} /></Suspense>
       : isWork ? <Suspense fallback={fallback}><WorkPage {...props} /></Suspense>
       : isM8Operations ? <Suspense fallback={fallback}><M8OperationsSurface {...props} /></Suspense>
       : isAutomation ? <AutomationHubSurface {...props} showBrowserPushSetup={!desktop} />

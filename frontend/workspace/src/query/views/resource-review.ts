@@ -5,10 +5,10 @@
  * The list is not a third "waiting for me" read. Kinds that reach
  * `GET /v1/attention` (沉淀, 任务提问, 确认结果) are taken from that same
  * response; the two kinds attention does not carry yet read their own list
- * (归档方案 from the reconciliation runs, 团队草案 from `/v1/team/drafts`).
+ * (归档方案 from the session list, 团队草案 from `/v1/team/drafts`).
  * Each card keeps the existing decide route of its kind.
  */
-import type { ReconciliationRun } from "@oc/contract/agent-knowledge";
+import type { AgentSession } from "@oc/contract/agent-records";
 import type { HubMessage } from "@oc/contract/automation";
 import type { TeamResourceDraft } from "@oc/contract/cockpit";
 import type { ActionTarget } from "./agent-actions";
@@ -127,30 +127,24 @@ export function reviewFromAttention(items: readonly HubMessage[]): readonly Revi
 }
 
 /**
- * 归档方案 from today's reconciliation runs. S3 adds the per-Agent session
- * list; S6 swaps the data source here (see {@link reviewFromSessions}) and
- * keeps the card.
+ * 归档方案: sessions an Agent filed that wait for the person
+ * (`GET /v1/reconciliation/sessions`, status 「待你批准」 with an exact plan).
+ * They are not attention items, so the Agent page reads them here.
  */
-export function reviewFromRuns(runs: readonly ReconciliationRun[]): readonly ReviewItem[] {
-  return runs.filter((run) => run.state === "awaiting_review" && run.plan_digest).map((run) => {
-    const agent = run.selector.kind === "agent" ? run.selector.agent_ref
-      : String(run.source_summary.find((row) => typeof row.agent_ref === "string")?.agent_ref ?? "");
-    const project = run.target_policy.project_ref ?? "";
-    const count = run.plan?.operations.filter((operation) => operation.action !== "skip_evidence").length;
+export function reviewFromSessions(sessions: readonly AgentSession[]): readonly ReviewItem[] {
+  return sessions.filter((session) => session.status === "pending" && session.plan_digest
+    && session.allowed_decisions.includes("approve_exact")).map((session) => {
+    const pages = session.outputs.filter((output) => output.kind === "page").length;
+    const drafts = session.outputs.filter((output) => output.kind === "team_draft").length;
+    const made = [pages ? `${pages} 页` : "", drafts ? `${drafts} 份团队草案` : ""].filter(Boolean).join("、");
     return {
-      kind: "plan" as const, key: `plan:${run.run_ref}`, module: "agent" as const, at: run.updated_at,
-      objects: agent ? [{ kind: "agent" as const, id: agent }] : [],
-      text: `想把会话整理进${project ? `「${project}」` : "项目"}${count ? `：${count} 处改动` : ""}。`,
-      runRef: run.run_ref, planDigest: run.plan_digest!, allowed: run.allowed_decisions,
+      kind: "plan" as const, key: `plan:${session.session_ref}`, module: "agent" as const, at: session.updated_at,
+      objects: session.agent?.agent_key ? [{ kind: "agent" as const, id: session.agent.agent_key }] : [],
+      text: `想把「${session.title}」归入${session.project ? `「${session.project}」` : "项目"}${made ? `：${made}` : ""}。`,
+      runRef: session.session_ref, planDigest: session.plan_digest!, allowed: session.allowed_decisions,
     };
   });
 }
-
-/**
- * Adapter slot for S3's session list (`归档方案` per Agent). Until S6 wires the
- * new route it reads the same runs as {@link reviewFromRuns}.
- */
-export const reviewFromSessions = reviewFromRuns;
 
 /** 团队草案 still waiting (`pending`, or `candidate` for a member in training). */
 export function reviewFromDrafts(drafts: readonly TeamResourceDraft[]): readonly ReviewItem[] {

@@ -171,7 +171,7 @@ test("every product surface resolves to one same-origin handbook journey", () =>
     ["automation.running", "09-automatic-work.html"],
     ["automation.schedules", "10-agent-and-automation.html"],
     ["agent.connections", "02-connect-machine.html"],
-    ["agent.knowledge", "11-information-and-knowledge.html"],
+    ["agent.connect", "02-connect-machine.html"],
     ["projects.index", "04-project.html"],
     ["projects.overview", "04-project.html"],
     ["team.roles", "12-team.html"],
@@ -209,7 +209,7 @@ test("route patches apply the registered history policy", () => {
   expect(canonicalizeRoute("/?v=onboarding&connection_view=connected").href).toBe("/?v=onboarding&connection_view=programs");
   expect(canonicalizeRoute("/?v=onboarding&system=health&connection_view=machines").href).toBe("/?v=onboarding&system=health");
   expect(canonicalizeRoute("/?v=onboarding&system=health&health_view=connections").href).toBe("/?v=onboarding&system=health");
-  expect(patchRoute("/?v=agent", { agent_view: "knowledge" })).toEqual({ href: "/?v=agent&agent_view=knowledge", history: "replace" });
+  expect(patchRoute("/?v=agent", { agent_view: "connect" })).toEqual({ href: "/?v=agent&agent_view=connect", history: "replace" });
   expect(patchRoute("/?v=automation", { automation_view: "messages" })).toEqual({ href: "/?v=automation&automation_view=messages", history: "replace" });
   expect(patchRoute("/?v=onboarding&connection_view=programs", { connection_view: "members" })).toEqual({ href: "/?v=onboarding&connection_view=members", history: "push" });
   expect(patchRoute("/?v=projects", { q: "agent" })).toEqual({

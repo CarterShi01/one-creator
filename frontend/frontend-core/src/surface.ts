@@ -22,7 +22,7 @@ export interface SurfaceDefinition {
 
 const surfaces = [
   ["agent.connections", "F5-dense-operations", ["v", "agent_view", "agent"]],
-  ["agent.knowledge", "F5-dense-operations", ["v", "agent_view", "agent", "run"]],
+  ["agent.connect", "F10-settings-admission", ["v", "agent_view"]],
   ["projects.index", "F3-list-object", ["v", "tag", "dim", "group", "q", "obj"]],
   ["projects.overview", "F2-object-workspace", ["v", "tag", "obj", "path", "doc", "q"]],
   ["team.roles", "F4-hierarchy-browser", ["v", "q", "team_node", "team_view", "team_item"]],
@@ -93,7 +93,7 @@ function surfaceId(route: RouteSnapshot): string {
     return "automation.router";
   }
   if (p.v === "agent") {
-    if (p.agent_view === "knowledge") return "agent.knowledge";
+    if (p.agent_view === "connect") return "agent.connect";
     return "agent.connections";
   }
   if (p.v === "onboarding") {

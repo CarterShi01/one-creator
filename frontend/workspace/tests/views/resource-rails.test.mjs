@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { filterReview, reviewFromAttention, reviewFromDrafts, reviewFromRuns } from "../../src/query/views/resource-review.ts";
+import { filterReview, reviewFromAttention, reviewFromDrafts, reviewFromSessions } from "../../src/query/views/resource-review.ts";
 import {
   activityFromAgentChanges, activityFromHistory, activityPath, actorLabel, changeNotices, filterActivity, freshPaths,
   markReceipts, whenLabel,
@@ -35,12 +35,13 @@ test("attention kinds become Review cards; blocked tasks and alerts do not", () 
 test("Review filters by resource and by the selected object", () => {
   const items = [
     ...reviewFromAttention(attention),
-    ...reviewFromRuns([
-      { run_ref: "r1", state: "awaiting_review", plan_digest: "sha", selector: { kind: "agent", agent_ref: "agent://cc" },
-        target_policy: { project_ref: "site" }, source_summary: [], allowed_decisions: ["approve_exact", "dismiss"],
-        updated_at: "2026-11-22T07:00:00Z", plan: { operations: [{ action: "write_project_context" }, { action: "skip_evidence" }] } },
-      { run_ref: "r2", state: "finalized", plan_digest: "sha2", selector: { kind: "all" }, target_policy: {}, source_summary: [],
-        allowed_decisions: [], updated_at: "2026-11-22T07:00:00Z" },
+    ...reviewFromSessions([
+      { session_ref: "r1", title: "讨论首屏文案", status: "pending", plan_digest: "sha", project: "site",
+        agent: { client_id: "c1", label: "Claude Code", kind: "agent", agent_key: "connection-cc" },
+        allowed_decisions: ["approve_exact", "dismiss"], updated_at: "2026-11-22T07:00:00Z",
+        outputs: [{ kind: "page", ref: null, title: "首屏", state: "planned" }] },
+      { session_ref: "r2", title: "旧的", status: "archived", plan_digest: "sha2", project: "site", agent: null,
+        allowed_decisions: [], updated_at: "2026-11-22T07:00:00Z", outputs: [] },
     ]),
     ...reviewFromDrafts([
       { draft_id: "t1", kind: "role", status: "pending", title: "增加回滚检查", reason: "发布检查缺回滚", role: "release-check", targets: [] },
@@ -52,9 +53,9 @@ test("Review filters by resource and by the selected object", () => {
   assert.deepEqual(filterReview(items, "project", { kind: "project", id: "other" }), []);
   assert.deepEqual(filterReview(items, "work").map((item) => item.kind), ["question", "confirm"]);
   assert.deepEqual(filterReview(items, "work", { kind: "task", id: "7" }).map((item) => item.kind), ["question"]);
-  const plans = filterReview(items, "agent", { kind: "agent", id: "agent://cc" });
+  const plans = filterReview(items, "agent", { kind: "agent", id: "connection-cc" });
   assert.equal(plans.length, 1);
-  assert.equal(plans[0].text, "想把会话整理进「site」：1 处改动。");
+  assert.equal(plans[0].text, "想把「讨论首屏文案」归入「site」：1 页。");
   assert.deepEqual(filterReview(items, "team", { kind: "member", id: "release-check" }).map((item) => item.key), ["draft:t1"]);
   assert.deepEqual(filterReview(items, "team").length, 1);
 });

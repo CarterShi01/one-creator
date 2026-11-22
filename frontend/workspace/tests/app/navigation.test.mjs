@@ -61,7 +61,7 @@ test("retired link forms land on 项目 / 团队 / 工作 / Agent / 系统", () 
 test("navigation reads Agent · 项目 · 团队 · 工作 · 自动化 · 系统 with the agreed sub-items", () => {
   assert.deepEqual(navigationBranches.map((branch) => branch.label), ["Agent", "项目", "团队", "工作", "自动化", "系统"]);
   const children = Object.fromEntries(navigationBranches.map((branch) => [branch.id, branch.children.map((node) => node.label)]));
-  assert.deepEqual(children.agent, ["Agent 与连接", "知识同步"]);
+  assert.deepEqual(children.agent, ["已连接", "接入新 Agent"]);
   assert.deepEqual(children.projects, []);
   assert.deepEqual(children.team, ["角色与能力"]);
   assert.deepEqual(children.work, ["看板", "依赖图"]);
@@ -83,7 +83,7 @@ test("active domain, current leaf and component follow the new surfaces", () => 
   assert.equal(domain("/cockpit"), "projects");
   assert.equal(domain("/cockpit?v=automation&automation_view=messages"), "automation");
   assert.equal(domain("/cockpit?msg=msg_0123456789abcdef01234567"), "automation");
-  assert.equal(domain("/cockpit?v=agent&agent_view=knowledge"), "agent");
+  assert.equal(domain("/cockpit?v=agent&agent_view=connect"), "agent");
   assert.equal(domain("/cockpit?v=projects&obj=project%3Ademo"), "projects");
   assert.equal(domain("/cockpit?v=team&obj=role%3Apm"), "team");
   assert.equal(domain("/cockpit?v=work&work_view=dispatch"), "automation");

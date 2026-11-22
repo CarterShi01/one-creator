@@ -29,9 +29,8 @@ actions:
   - { id: automation.definition-save, surface: automation.router, kind: write, method: POST, endpoint: "/v1/automation/definition", authority: automation, risk: medium, migration: migrate, note: "Saves a new immutable version at the caller's base version." }
   - { id: automation.definition-restore, surface: automation.router, kind: write, method: POST, endpoint: "/v1/automation/definition/restore", authority: automation, risk: medium, migration: migrate }
 
-  - { id: reconciliation.request, surface: agent.knowledge, kind: write, method: POST, endpoint: "/v1/reconciliation/request", authority: reconciliation-module, risk: medium, migration: migrate, note: "Creates an exact review plan; writes nothing until it is approved." }
-  - { id: reconciliation.decision, surface: agent.knowledge, kind: write, method: POST, endpoint: "/v1/reconciliation/decision", authority: reconciliation-module, risk: high, migration: migrate, note: "Exact plan digest required; owner writes happen only on approval." }
-  - { id: reconciliation.resume, surface: agent.knowledge, kind: write, method: POST, endpoint: "/v1/reconciliation/resume", authority: reconciliation-module, risk: high, migration: migrate }
+  - { id: reconciliation.decision, surface: agent.connections, kind: write, method: POST, endpoint: "/v1/reconciliation/decision", authority: reconciliation-module, risk: high, migration: migrate, note: "Exact plan digest required; owner writes happen only on approval." }
+  - { id: reconciliation.resume, surface: agent.connections, kind: write, method: POST, endpoint: "/v1/reconciliation/resume", authority: reconciliation-module, risk: high, migration: migrate }
 
 
   - { id: project.resources.write, surface: projects.overview, kind: write, method: POST, endpoint: "/v1/project-resources/write", authority: project-module, risk: high, migration: migrate }

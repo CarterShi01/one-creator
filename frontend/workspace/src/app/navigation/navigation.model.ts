@@ -24,8 +24,8 @@ export interface NavigationBranch extends NavigationNode {
 
 export const navigationBranches: readonly NavigationBranch[] = [
   { id: "agent", label: "Agent", href: "/cockpit?v=agent", icon: "agent", component: "work", children: [
-    { id: "agent-connections", label: "Agent 与连接", href: "/cockpit?v=agent" },
-    { id: "agent-knowledge", label: "知识同步", href: "/cockpit?v=agent&agent_view=knowledge" },
+    { id: "agent-connections", label: "已连接", href: "/cockpit?v=agent" },
+    { id: "agent-connect", label: "接入新 Agent", href: "/cockpit?v=agent&agent_view=connect" },
   ] },
   { id: "projects", label: "项目", href: "/cockpit?v=projects", icon: "projects", component: "projects", attention: "project", children: [] },
   { id: "team", label: "团队", href: "/cockpit?v=team", icon: "team", component: "expert_teams", attention: "team", children: [

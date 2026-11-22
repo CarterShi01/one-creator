@@ -13,7 +13,7 @@ export {
 } from "./views/resource-actions";
 export type { ResourceModule, RibbonGroup } from "./views/resource-actions";
 export {
-  filterReview, REVIEW_KIND_LABELS, reviewFromAttention, reviewFromDrafts, reviewFromRuns, reviewFromSessions,
+  filterReview, REVIEW_KIND_LABELS, reviewFromAttention, reviewFromDrafts, reviewFromSessions,
 } from "./views/resource-review";
 export type { ReviewItem, ReviewKind, ReviewObject } from "./views/resource-review";
 export {

@@ -78,21 +78,6 @@ export interface AgentKnowledgePage {
   readonly error?: Readonly<Record<string, unknown>>;
 }
 
-export interface ReconciliationRequest {
-  readonly selector: ReconciliationSelector;
-  readonly scope?: ReconciliationScope;
-  readonly target_policy?: ReconciliationTargetPolicy;
-  readonly idempotency_key: string;
-  /** content is at most 64 KiB: a summary and the excerpts worth keeping, never a transcript. */
-  readonly upload?: {
-    readonly name?: string;
-    readonly content: string;
-    /** One line, at most 280 characters. */
-    readonly summary?: string;
-    readonly session_at?: string;
-  };
-}
-
 export interface ReconciliationDecisionRequest {
   readonly plan_digest: string;
   readonly decision: "approve_exact" | "dismiss" | "request_changes" | "abort";

@@ -5,7 +5,7 @@ import { readFileSync, existsSync } from "node:fs";
 const sourceUrl = (path) => new URL(path.replace(/^\.\.\/src\/(?:surfaces|query)\//, (prefix) => prefix.replace("../src/", "../../workspace/src/")), import.meta.url);
 const read = (path) => readFileSync(sourceUrl(path), "utf8");
 test("product entrypoints do not import native conversations", () => {
-  for (const path of ["../src/surfaces/agent/agent-surface.tsx",
+  for (const path of ["../src/surfaces/agent/agent-page.tsx",
     "../src/mobile-next/MobileNextApplication.tsx"]) {
     const source = read(path);
     assert.doesNotMatch(source, /ChatSurface|MobileResidentChatSurface/);
@@ -15,6 +15,8 @@ test("product entrypoints do not import native conversations", () => {
   // The 外部 Agent page was removed; Provider reports stay readable on 系统 › 信息集成 and the phone.
   assert.equal(existsSync(sourceUrl("../src/surfaces/agent/provider-surface.tsx")), false);
   assert.equal(existsSync(sourceUrl("../src/surfaces/agent/provider-observation-surface.tsx")), false);
+  // 知识同步 was removed in round one: sessions and their 归档方案 live on each Agent.
+  assert.equal(existsSync(sourceUrl("../src/surfaces/agent/agent-knowledge.tsx")), false);
   assert.match(read("../src/mobile-next/MobileNextApplication.tsx"), /MobileAgentSurface/);
   assert.match(read("../src/mobile-next/MobileAgentSurface.tsx"), /residentApi\.connections/);
   assert.equal(existsSync(sourceUrl("../src/surfaces/knowledge")), false);

@@ -440,10 +440,10 @@ export const m9DispatchFixture = {
   agents: [
     { agent_key: "agent-claude-studio", agent: "claude", label: "Claude Code · Singapore 2",
       projects: ["algorithm_practice"], state: "on_call", wake_level: "resident",
-      last_seen_at: "2026-09-04T13:40:00+08:00", idle_seconds: 1200, registered: true },
+      last_seen_at: "2026-09-04T13:40:00+08:00", idle_seconds: 1200, registered: true, client_id: "oc-hand-claude" },
     { agent_key: "agent-codex-laptop", agent: "codex", label: "Codex",
       projects: [], state: "needs_reminder", wake_level: "human",
-      last_seen_at: null, idle_seconds: null, registered: true },
+      last_seen_at: null, idle_seconds: null, registered: true, client_id: "oc-hand-codex" },
   ],
   settings: { lease_seconds: 900, report_every_seconds: 300, unclaimed_after_seconds: 3600 },
   observed_at: "2026-09-04T14:00:00+08:00",
@@ -503,6 +503,33 @@ export async function mockM9AgentApi(page: Page) {
         receipts: [{ operation_id: `rop_${"3".repeat(32)}`, outcome: "ok", result: { ref: "project://algorithm_practice/context/resources/agent-context/update.md" } }] };
     }
     return route.fulfill({ contentType: "application/json", body: JSON.stringify(knowledgeRun) });
+  });
+  // Sessions: one Claude Code session waits for the person (its plan is the run above), one is archived.
+  const claude = { client_id: "oc-hand-claude", label: "Claude Code · Singapore 2", kind: "agent", agent_key: "agent-claude-studio" };
+  const sessions = () => {
+    const decided = knowledgeRun?.state === "finalized";
+    return [
+      { session_ref: `rrun_${"1".repeat(32)}`, title: "DP 复盘会话", session_at: "2026-11-05T08:00:00Z", agent: claude,
+        project: "algorithm_practice", summary: "比较三道题的状态定义耗时", outputs: [{ kind: "page", ref: null, title: "复盘", state: decided ? "written" : "planned" }],
+        status: decided ? "archived" : "pending", status_label: decided ? "已归档" : "待你批准", state: decided ? "finalized" : "awaiting_review",
+        plan_digest: "a".repeat(64), allowed_decisions: decided ? [] : ["approve_exact", "dismiss", "request_changes", "abort"],
+        created_at: "2026-11-05T08:00:00Z", updated_at: "2026-11-05T08:00:01Z" },
+      { session_ref: `rrun_${"4".repeat(32)}`, title: "随手问的 Git 用法", session_at: "2026-11-01T08:00:00Z", agent: claude,
+        project: null, summary: "没有值得留下的内容", outputs: [], status: "not_archived", status_label: "不归档", state: "dismissed",
+        plan_digest: null, allowed_decisions: [], created_at: "2026-11-01T08:00:00Z", updated_at: "2026-11-01T08:00:00Z" },
+    ];
+  };
+  await page.route((url) => url.pathname === "/v1/reconciliation/sessions", (route) => {
+    const client = new URL(route.request().url()).searchParams.get("client_id") ?? "";
+    const rows = sessions().filter((row) => !client || row.agent.client_id === client);
+    return route.fulfill({ json: { schema_version: "oc.agent-sessions/1", client_id: client || null, agent_key: null, count: rows.length, sessions: rows } });
+  });
+  await page.route((url) => url.pathname === "/v1/agent/self", (route) => {
+    const client = new URL(route.request().url()).searchParams.get("client_id") ?? "";
+    const known = client === "oc-hand-claude";
+    return route.fulfill({ json: { schema_version: "oc.agent-self-description/1", client_id: client, agent_key: known ? "agent-claude-studio" : "",
+      path: "agents/agent-claude-studio/self.md", exists: known, text: "", skills: known ? "代码评审、写测试、前端设计" : "",
+      connections: known ? "GitHub、浏览器、这台电脑的文件" : "", etag: known ? "self-1" : null, modified_at: known ? "2026-11-04T08:00:00Z" : null } });
   });
   await mockDispatchApi(page);
 }

@@ -371,7 +371,13 @@ export function ProjectsPage({ route, onNavigate }: {
   const { hasNextPage, isFetchingNextPage, fetchNextPage } = index;
   // The tree needs every project; the index is paged.
   useEffect(() => { if (hasNextPage && !isFetchingNextPage) void fetchNextPage(); }, [hasNextPage, isFetchingNextPage, fetchNextPage]);
-  const projects = useMemo(() => index.data?.pages.flatMap((page) => page.projects) ?? [], [index.data]);
+  // One project's own page also carries the whole project list; it keeps the object readable
+  // when the index is not (yet) there, e.g. restored offline.
+  const detail = useQuery({ ...spaceQueries.resource("project", slug), enabled: Boolean(slug) });
+  const projects = useMemo(() => {
+    const indexed = index.data?.pages.flatMap((page) => page.projects) ?? [];
+    return indexed.length ? indexed : detail.data?.projects.flatMap((group) => group.projects) ?? [];
+  }, [index.data, detail.data]);
   const total = index.data?.pages[0]?.total ?? projects.length;
   const project = slug ? projects.find((item) => item.slug === slug) : undefined;
   const target: ActionTarget | undefined = slug ? { kind: "project", id: slug, title: project?.title ?? slug } : undefined;
@@ -504,7 +510,7 @@ export function ProjectsPage({ route, onNavigate }: {
       onRetry={() => void index.refetch()} onNavigate={onNavigate} />;
 
   const object = !slug ? null
-    : !project ? index.isPending || hasNextPage ? <p className="oc-project-state oc-resource-muted" aria-busy="true">正在读取项目…</p>
+    : !project ? index.isPending || hasNextPage || detail.isPending ? <p className="oc-project-state oc-resource-muted" aria-busy="true">正在读取项目…</p>
       : <div className="oc-project-state" role="alert"><p>找不到这个项目，它可能已被删除或改了名字。</p>
         <button type="button" onClick={() => onNavigate("/cockpit?v=projects")}>回到全部项目</button></div>
     : <>

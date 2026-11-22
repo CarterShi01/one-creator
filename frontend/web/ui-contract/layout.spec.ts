@@ -27,8 +27,9 @@ async function capture(page: Page, name: string) {
 
 test("desktop shell reserves a compact level-zero bar and a 224px unified navigation", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 1000 });
-  await page.goto("/cockpit?v=agent");
-  await expect(page.getByRole("heading", { level: 1, name: "Agent 与连接" })).toBeVisible();
+  // 自动化 › 中控 still uses the identity band (the four resources moved onto the resource page).
+  await page.goto("/cockpit?v=automation");
+  await expect(page.getByRole("heading", { level: 1, name: "中控" })).toBeVisible();
 
   const topbar = page.locator(".oc-system-top-bar");
   const navigation = page.locator(".oc-context-shell__navigation");
@@ -45,7 +46,7 @@ test("desktop shell reserves a compact level-zero bar and a 224px unified naviga
   await expect(page.getByRole("button", { name: "展开业务导航" })).toBeVisible();
   await expect.poll(async () => Math.round((await navigation.boundingBox())?.width ?? 0)).toBe(64);
   await expect.poll(async () => Math.round((await workspace.boundingBox())?.width ?? 0)).toBe(1376);
-  await expect(page).toHaveURL(/v=agent$/);
+  await expect(page).toHaveURL(/v=automation$/);
 });
 
 test("Team cross-role work unfolds in recursive A0 and the selected Role owns one A2 row", async ({ page }) => {
@@ -236,10 +237,10 @@ test("Agent owns connections while System keeps access and diagnosis", async ({ 
   await page.goto("/cockpit?v=agent");
   await expect(page.getByRole("region", { name: "已接入的 Agent" })).toBeVisible();
   await expect(page.getByText("Session", { exact: true })).toHaveCount(0);
-  await page.getByRole("button", { name: "＋ 接入 Agent" }).click();
+  await page.getByRole("navigation", { name: "Agent 视图" }).getByRole("link", { name: "接入新 Agent" }).click();
   await expect(page.getByRole("heading", { name: "让 Agent 接入 OC" })).toBeVisible();
   // With no announced public origin, the setup contract is the OC origin this browser is talking to.
-  await expect(page.getByRole("complementary", { name: "接入 Agent" })).toContainText(`${new URL(page.url()).origin}/api/setup`);
+  await expect(page.getByRole("region", { name: "接入 Agent" })).toContainText(`${new URL(page.url()).origin}/mcp`);
   await expect(page.locator('a[href*="oc.enjoyapier.cloud/setup"]')).toHaveCount(0);
 
   await page.goto("/cockpit?v=onboarding&connection_view=programs");

@@ -11,27 +11,27 @@ support_states: [pending, skeleton, read, write-preview, complete, default-next,
 
 surfaces:
   - id: agent.connections
-    title: Agent / Agent 与连接
+    title: Agent / 已连接
     canonical_route: "/?v=agent"
-    legacy_match: "v=workbench&runtime_view=resources|v=onboarding&connection_view=machines|add|v=agent&agent_view=providers|v=chat|v=assistant&assistant=chat|v=assistant|v=act"
+    legacy_match: "v=workbench&runtime_view=resources|v=onboarding&connection_view=machines|add|v=agent&agent_view=providers|knowledge|v=chat|v=assistant&assistant=chat|v=assistant|v=act"
     route_params: [v, agent_view, agent]
     platforms: [desktop, web]
     floorplan: F5-dense-operations
-    reads: [work.dispatch, server-info]
-    actions: [ui.select-object]
+    reads: [work.dispatch, reconciliation.sessions, agent.self, actions.catalog, attention]
+    actions: [ui.select-object, reconciliation.decision]
     priority: 41
     migration: migrate
     status: complete
 
-  - id: agent.knowledge
-    title: Agent / 知识同步
-    canonical_route: "/?v=agent&agent_view=knowledge"
+  - id: agent.connect
+    title: Agent / 接入新 Agent
+    canonical_route: "/?v=agent&agent_view=connect"
     legacy_match: "new"
-    route_params: [v, agent_view, agent, run]
+    route_params: [v, agent_view]
     platforms: [desktop, web]
-    floorplan: F5-dense-operations
-    reads: [agent-knowledge, reconciliation.run]
-    actions: [reconciliation.request, reconciliation.decision, reconciliation.resume]
+    floorplan: F10-settings-admission
+    reads: [server-info]
+    actions: [ui.reveal-evidence]
     priority: 42
     migration: migrate
     status: complete
