@@ -51,8 +51,7 @@ automatic 且 assigned 要恰好一个 lead。
 ## 4. 接受的计划与当前状态
 
 提交只留下 Task、依赖边和各 Task 的 brief/spec；每个 Task 带 `plan_receipt_ref`
-（`work-plan://plan:<digest>`）标明它来自哪一次计划。计划收据与变更证据两张表没有读者，
-第二轮（02-27）删除，由 `retired.drop.v9` 删表。
+（`work-plan://plan:<digest>`）标明它来自哪一次计划。不另存计划收据或变更证据（对应的表由 `retired.drop.v9` 删除）。
 版本升级走 `upgrade_task_profiles` 的审阅合同，不静默跟随最新 Profile。
 
 ## 代码证据

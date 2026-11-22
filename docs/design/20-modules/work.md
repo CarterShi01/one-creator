@@ -26,6 +26,9 @@ Task 可以关联 Project，也可以不关联。
 图成员关系从依赖推导，不维护第二套成员清单。
 [Task Context](../glossary.md#task-context) 独立存储于 Work 内容目录，
 包含合同、直接交接、笔记、结果和验收；任务完成门检查结果材料。
+普通与 Root 两套执行角色共用一个 `work/task-context` [Role](../glossary.md#role) 下的五个上下文 Tool（列、读、追加笔记、写结果、追加结果），
+执行角色只写说明差异。`add_dependency` 拒绝会让一个 Task 汇入不止一个最终 Task 的边（之后谁都领不了），报错写明原因。
+计划提交只在 Task 上留 `plan_receipt_ref`，不另存计划收据或变更证据。
 详细合同见 [两阶段规划](work-planning-two-stage-disclosure.md) 与
 [上下文](../10-application/context.md)。
 
@@ -44,6 +47,9 @@ projects 未提供或空列表都不能被解释成“禁止领取任何项目�
 等待人默认期限为七天，连续到期默认阈值为三次，配置可在政策允许范围调整。
 pause/stop/steer 是服务端控制意图，Holder 通过进度或检查调用收到；
 网络写成功不证明外部 Agent 已执行该指令。
+到期收回与未领提醒只在写路径（领取、提交、汇报进度）和 sweeper 里做，`dispatch-status`、`task-lease` 是真正的只读。
+人把任务改为完成或归档时，未结束的租约一并结束。工作租约认出 Agent 用的是调用它的凭据（OAuth client 或 hand），
+Agent 名册因此显示真名；按 client 断开 Agent 时同时删除它的在场记录。
 
 ## 多机器
 
@@ -57,10 +63,13 @@ pause/stop/steer 是服务端控制意图，Holder 通过进度或检查调用�
 Work 的交给 Agent 的动作：集合上「规划」`work/plan`、「去领任务」`work/take`（先 `next-task`，
 没有自动任务时用 `ready-tasks` + `claim-task`）、「整理」`work/tidy`；任务上「领这个任务」`work/take-task`、
 「拆成子任务」`work/split`、「讲讲结果」`work/explain`。两个领取动作都要求 Agent 先把任务和打算告诉人，
-提交 `submit-task` 前先给人看结果。页面直接执行的动作：「新建任务」、「补充说明」、「改状态」、「暂停」、「停止」、「归档」。
+提交 `submit-task` 前先给人看结果。页面直接执行的动作：「新建任务」、「补充说明」、「改状态」、「暂停」、「停止」、「换到当前版本」、「归档」。
+「换到当前版本」只在 `GET /v1/work/task` 带出 `upgrade_required` 时出现，调用 `upgrade_task_profiles`。
+对用户的状态词只有一套（`TASK_STATUS_LABEL`）：待办、可以开始、进行中、卡住、完成、已归档；「可以开始」是派生标记。
+手动任务从卡住可直接改为完成，前提是依赖都已完成；报错区分「依赖未完成」与「当前状态不能直接完成」。
 
 补充说明是任务评论：`POST /v1/work/comments` 追加一条（任务不必被持有），`GET /v1/work/comments?task_id=` 按时间读出，
-存于 `work_task_comment`，只追加。手动任务的状态经 `move`；自动任务只经持租约者 `submit-task` 带证据完成，
+存于 `work_task_comment`，只追加；由 Agent 凭据写的评论在 `author` 里带上 Agent 标签，读出时拆成 `author` 与 `via`，页面写明是哪个 Agent 代写。手动任务的状态经 `move`；自动任务只经持租约者 `submit-task` 带证据完成，
 没有「结果等你确认」这一状态。Autopilot 机器声明的本地 schedules 仍随 `GET /v1/work/dispatch` 的 `machines[]` 返回，
 页面不显示它们。
 

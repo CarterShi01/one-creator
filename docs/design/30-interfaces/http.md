@@ -30,9 +30,9 @@ Account、OAuth、Session、Distribution、Message、Notifications、Space 和�
 | 路径 | 方法与用途 | 直接目标 |
 |---|---|---|
 | `/v1/actions` | GET 动作按钮；可按 module、target、kind 筛选 | `actions_api.list_actions`，只读 |
-| `/v1/projects` | GET 列项目；POST 创建/更新 | `project_api` |
+| `/v1/projects` | GET 列项目（一次读完，不分页）；新建项目只经 Agent | `project_api` |
 | `/v1/projects/pause`、`resume`、`archive` | POST 页面上的暂停、继续、归档（带 `slug`、`expected_revision`） | `project_api` |
-| `/v1/project-resources/*` | 列、读、搜、写、上传、移动、回收、恢复 | `project_api` |
+| `/v1/project-resources/*` | 列、读、搜、写（不带 etag 只新建，冲突 409）、追加、上传、建目录、移动、回收（进空间历史） | `project_api` |
 | `/v1/work/tasks` | GET 列任务；POST 创建 | `work_api` |
 | `/v1/work/task`、`board`、`dag`、`context` | GET 组合视图 | `work_api` |
 | `/v1/work/lease`、`/v1/work/dispatch` | GET 当前租约与派发视图 | `work_lease_api` |

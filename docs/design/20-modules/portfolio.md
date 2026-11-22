@@ -25,13 +25,18 @@ parent 不能指向自己，types 和 tags 要唯一且排序稳定。
 `parent` 表达结构，Type 关联项目的行为责任，Tag 用于筛选。
 创建或移除 Type 都要解析相应 Team Type [Role](../glossary.md#role)，
 不能靠删标签式修改绕开项目操作规则。
-导航 snapshot/review/commit 是显式公开合同；managed 导航未绑定时返回不可用。
+新建项目的负责人是当前用户（缺省 `principal://owner`），描述缺省为空；项目行里的旧字段由迁移 `project.v3` 一次改写到现字段，读路径没有兼容层。
 
 Project 内容和知识提升通过同一公开面访问；OC 不登记 Agent 在哪个目录为某个 Project 工作。
 
 暂停、恢复、归档在 Agent 一侧是 MCP `project/pause-project`、`resume-project`、`archive-project`，
 在页面一侧是 `POST /v1/projects/pause`、`resume`、`archive`（带 `slug` 与 `expected_revision`；
 修订号过期返回 409，非法转换返回 422）。资料的移动和回收只有页面接口，Agent 侧没有对应 Tool。
+
+项目资源只有一个名字 [Resource](../glossary.md#resource)，路径接受 `notes/a.md`、`projects/<slug>/notes/a.md` 与 `project://<slug>/context/...` 三种写法，
+返回的 ref 仍是 `project://<slug>/context/...`。文本写入不带 etag 时只新建，同名已存在返回 409；覆盖必须带 etag。
+建目录、移动、回收只在可编辑目录 `notes`、`resources` 下进行（`PROJECT_EDITABLE_COLLECTIONS`，服务端一处定义，列表项带 `editable`）。
+回收把每个文件的字节先存进空间历史再删除，返回历史条目 id；恢复走空间历史（`POST /v1/space/restore`），没有项目回收站和回收回执。
 Project 的交给 Agent 的动作：集合上「新建项目」`project/create`、「整理全部」`project/organize-all`；
 项目上「记下对话」`project/save`、「新建子项目」`project/create-sub`、「带上开工」`project/use`、
 「拆成任务」`project/plan`（过程转入 Work 的规划）、「整理」「合并」「提炼」。

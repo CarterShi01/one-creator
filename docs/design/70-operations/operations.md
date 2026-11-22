@@ -52,7 +52,7 @@ apply 才改变受管环境；core 采用 clean、同步 master 的部署源要�
 配置内的 replace-before-build、缓存回收和 host-cron 都是有副作用动作，
 不是文档核验可以顺手执行的“检查”。
 
-core 环境的声明驱动 doctor、健康投影和 `/v1/operations/*` 目录已删除；
+core 环境没有声明驱动的 doctor、健康投影或 `/v1/operations/*` 目录；
 功能探针只在 `ops/deploy/oc.py` 部署时运行。本次只读代码，不运行真实 core apply。
 产品原生 doctor 检查平台、磁盘、bundle、端口等前提。
 自动 sweep/outbox 的业务写仍经其所属模块，不直接由运维脚本修改 SQL 私表。

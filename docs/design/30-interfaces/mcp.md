@@ -34,7 +34,7 @@ Architecture 的 `brain` 打开 `one-creator-system/brain` 供架构阅读，
 
 ## 2. Runtime 稳定能力树
 
-十一个根为 `agent/project/reconciliation/work/infrastructure/team/information/automation/account/resident/audit`。
+十个根为 `agent/project/reconciliation/work/team/information/automation/account/resident/audit`。
 `agent` 无独立数据；动作在所属 owner 的 Role 内，例如 `agent/inventory`、
 `project/organize`、`automation/review`。
 Work 的任务、规划、领取和执行分开披露，不能把它们称为另一个 Task API 或 Brain 命令总线。

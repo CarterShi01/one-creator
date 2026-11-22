@@ -62,14 +62,14 @@ Agent 与机器的边界上维护可授权、可携带、可复用的业务事�
 | 能力与价值 | 当前可用边界 | 用户旅程 | 实现合同 |
 |---|---|---|---|
 | 获得自己的 OC 实例 | 安装形态、平台与通道决定能否取得可运行产物；连接服务器不等于获得一台执行 Agent | [开始使用](../handbook/00-start-here.md)、[连接与机器](../handbook/02-connect-machine.md) | [实例部署](../design/50-delivery/instance-deployment.md)、[交付门](../design/50-delivery/delivery.md) |
-| 受授权地访问与协作 | 登录、成员/资源授权、程序凭据分别生效；知道地址不等于有权限 | [账号](../handbook/01-account.md)、[所有者管理](../handbook/14-owner-administration.md) | [身份与协作模块](../design/20-modules/collaboration.md)、[授权边界](../design/10-application/security.md) |
-| 组织 Project 与可复用上下文 | 新建、整理、合并、提炼交给 Agent；页面读写资料、移动和回收；决策写进项目内容，没有单独的意图图 | [方向](../handbook/03-direction.md)、[Project](../handbook/04-project.md) | [项目模型](../design/20-modules/portfolio.md) |
-| 规划和跟踪工作 | 页面有「我来推进」「交给 Agent」「自动驾驶」选项；创建等待不代表已执行，自动 Task 的完成受租约和证据约束 | [计划与跟踪](../handbook/07-plan-and-track-work.md)、[选择工作方式](../handbook/05-choose-a-work-mode.md) | [Work](../design/20-modules/work.md) |
+| 受授权地访问与协作 | 登录、成员/资源授权、Agent 授权分别生效；Agent 只经 OAuth 接入，可单独断开或改名；退出登录让这次会话令牌立即失效；知道地址不等于有权限 | [账号](../handbook/01-account.md)、[所有者管理](../handbook/14-owner-administration.md) | [身份与协作模块](../design/20-modules/collaboration.md)、[授权边界](../design/10-application/security.md) |
+| 组织 Project 与可复用上下文 | 新建、整理、合并、提炼交给 Agent；页面读写资料（同名不覆盖）、移动、回收（回收进空间历史，可恢复）、暂停与继续；决策写进项目内容，没有单独的意图图 | [方向](../handbook/03-direction.md)、[Project](../handbook/04-project.md) | [项目模型](../design/20-modules/portfolio.md) |
+| 规划和跟踪工作 | 页面有「我来推进」「交给 Agent」「托管」选项，状态词一套（待办、可以开始、进行中、卡住、完成、已归档）；创建等待不代表已执行，自动 Task 的完成受租约和证据约束 | [计划与跟踪](../handbook/07-plan-and-track-work.md)、[选择工作方式](../handbook/05-choose-a-work-mode.md) | [Work](../design/20-modules/work.md) |
 | 在自己的 Agent 中使用 OC | 外部 Agent 接入 Runtime MCP，按身份获得能力；会话、模型和工具由 Agent 自管 | [交互工作](../handbook/08-interactive-work.md) | [MCP](../design/30-interfaces/mcp.md)、[Agent 接入边界](../design/40-runtime/agent-adapters.md) |
 | 从页面把一件事交给 Agent | 每个按钮只复制一句话，发给哪个 Agent 由你决定；Agent 经 MCP 打开同名动作，先说方案、你同意后才写入；页面自己能做的操作与这些按钮登记在同一张动作表里 | [交互工作](../handbook/08-interactive-work.md) | [能力声明](../design/10-application/capabilities.md)、[HTTP](../design/30-interfaces/http.md)、[Cockpit](../design/30-interfaces/cockpit.md) |
 | 让 Agent 领取并交付 Task | 必须有符合资格、主动连接的 Agent；OC App 不代为启动；停止意图不等于强杀 | [自动工作](../handbook/09-automatic-work.md) | [租约与控制 API](../design/30-interfaces/task-automation-api.md)、[租约运行机制](../design/40-runtime/task-automation-runtime.md) |
 | 查看 Agent 与自动化事实 | 注册、观测和外部自动化记录可供判断；声明不是实时验证，记录不是 OC App 运行的 cron | [Agent 与自动化](../handbook/10-agent-and-automation.md) | [运行时边界](../design/40-runtime/runtime.md)、[集成边界](../design/40-runtime/integrations.md) |
-| 处理信息并保留知识 | 信息入口与外部连接器需接入和授权；工作证据需显式治理才成为长期材料；Agent 会话只保存概括与提炼结果，归档方案经你批准才写入 | [信息与知识](../handbook/11-information-and-knowledge.md) | [Information](../design/20-modules/information.md)、[知识与材料](../design/20-modules/knowledge.md) |
+| 处理信息并保留知识 | 信息入口与外部处理器需接入和授权，OC 自己不调用模型做抽取；工作证据需显式治理才成为长期材料；Agent 会话只保存概括与提炼结果，归档方案经你批准才写入 | [信息与知识](../handbook/11-information-and-knowledge.md) | [Information](../design/20-modules/information.md)、[知识与材料](../design/20-modules/knowledge.md) |
 | 组织可复用 Team 能力 | 成员（Profile）、Role 与资源帮助选择和组织工作；新成员与能力变更都以固定格式的草稿提出，批准后生效；不托管供应商模型、Session 或 MCP 凭据，也不转发外部工具 | [Team](../handbook/12-team.md) | [协作模块](../design/20-modules/collaboration.md)、[规划披露](../design/20-modules/work-planning-two-stage-disclosure.md) |
 | 保管数据与恢复现场 | 恢复范围以 OC 自有状态、文件和实际备份为准；外部仓库、凭据与 Agent 状态需独立恢复 | [恢复](../handbook/13-recovery.md)、[所有者管理](../handbook/14-owner-administration.md) | [数据权威](../design/60-data/authorities.md)、[Storage](../design/60-data/storage.md) |
 <!-- CAPABILITY-MAP:END -->

@@ -35,10 +35,12 @@ Resident 不提供任意 cron 执行或通用聊天控制中心。
 
 ## 3. Distribution
 
-Distribution 提供安装器、setup 指引、结构化 setup 合同、manifest、artifact、bundle 与回执。
+Distribution 提供安装器、setup 指引、结构化 setup 合同、manifest、artifact 与 bundle（没有分发回执）。
 适配器读取预构建发布目录并渲染 launcher，不在请求中构建或安装 Agent。
-公开 `/api/setup` 是有界安装合同；Account 的设备、
-[Hand](../glossary.md#hand) 和 Autopilot 凭据流程决定实际准入。
+公开 `/api/setup` 是有界安装合同（`oc.agent-setup/3`），也是 Agent 接入说明的唯一来源：每种 Agent 的命令行与
+那句话都在里面，工作台 Agent › 接入新 Agent、客户端连接页和网页设备设置页只渲染它；登录后的 `GET /v1/distribution/setup`
+给出同一份合同（桌面客户端只能走 `/v1/`）。旧启动器地址 `/oc-codex.ps1`、`/oc-mcp.ps1` 跳转到 `oc.ps1?agent=…`。
+Account 的设备、OAuth 与托管电脑的 [Hand](../glossary.md#hand) 凭据流程决定实际准入。
 
 生成 artifact、源代码版本、官方发布元数据、可下载资产与真实验收是不同证据。
 不能因 manifest 存在就宣称所有平台已正式发布；接入配置完成也不证明 Agent 当前可达。
