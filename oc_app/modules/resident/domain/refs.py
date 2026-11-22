@@ -8,7 +8,7 @@ from urllib.parse import quote, unquote
 
 _PROVIDER_ID = re.compile(r"^[a-z0-9][a-z0-9-]{0,63}$")
 _SCHEMES = frozenset({
-    "resident-provider", "resident-automation", "resident-run", "resident-connection",
+    "resident-provider", "resident-automation", "resident-run",
 })
 
 
@@ -42,10 +42,6 @@ def run_ref(provider_id: str, automation_external_id: str, run_external_id: str)
     )
 
 
-def connection_ref(provider_id: str, external_id: str) -> str:
-    return f"resident-connection://{_provider(provider_id)}/{_component(external_id, 'connection id')}"
-
-
 def parse_ref(value: str, *, expected: str) -> tuple[str, ...]:
     """Parse a canonical ref and reject non-canonical aliases."""
 
@@ -69,5 +65,5 @@ def parse_ref(value: str, *, expected: str) -> tuple[str, ...]:
 
 
 __all__ = [
-    "automation_ref", "connection_ref", "parse_ref", "provider_ref", "run_ref",
+    "automation_ref", "parse_ref", "provider_ref", "run_ref",
 ]

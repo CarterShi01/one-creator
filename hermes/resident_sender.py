@@ -1,4 +1,4 @@
-"""Translate private metadata into the four existing Resident report contracts."""
+"""Translate private metadata into the three Resident report contracts."""
 import hashlib
 import json
 import re
@@ -58,14 +58,4 @@ def report(row, provider_id):
                                    "usage", "evidence_digest", "observed_at")},
             "output_available": False, "supported_actions": ["read"]}
         return args, kind, target, digest(payload)
-    target = "resident-connection://" + provider_id + "/" + subject
-    state = {"ready": "connected", "reachable": "connected", "discovered": "connected"}.get(state, state)
-    if state not in {"declared", "authorization-required", "connected", "degraded", "unavailable", "disabled", "stale"}:
-        state = "unavailable"
-    declaration = {"name": row["subject"][:160], "kind": "connector", "direction": "internal", "description": ""}
-    args = {**common, "connection_ref": target, "generation": number, "state": state,
-            "detail_code": "", "declaration": declaration}
-    payload = {"schema": "oc.resident-connection/1", "ref": target, "provider_ref": provider,
-        **declaration, **{k: args[k] for k in ("state", "detail_code", "evidence_digest", "observed_at")},
-        "control_mode": "agent-reported", "supported_actions": ["read"]}
-    return args, kind, target, digest(payload)
+    raise ValueError("unsupported Resident report kind: " + str(kind))

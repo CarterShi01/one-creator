@@ -33,7 +33,6 @@ class ApiRoute:
 HUMAN_ROUTES = (
     ApiRoute("GET", "/v1/actions", "actions_api", "list_actions"),
     ApiRoute("GET", "/v1/plan", "plan_api", "status"),
-    ApiRoute("GET", "/v1/system/external-tools", "external_tools_api", "overview"),
     ApiRoute("GET", "/v1/system/address", "instance_address_api", "status"),
     ApiRoute("POST", "/v1/system/address", "instance_address_api", "change"),
     ApiRoute("GET", "/v1/system/update", "instance_update_api", "status"),
@@ -102,8 +101,6 @@ HUMAN_ROUTES = (
     ApiRoute("GET", "/v1/resident/automation-runs", "resident_api", "list_runs"),
     ApiRoute("GET", "/v1/resident/automation-run", "resident_api", "get_run"),
     ApiRoute("GET", "/v1/resident/automation-run-output", "resident_api", "get_run_output"),
-    ApiRoute("GET", "/v1/resident/connections", "resident_api", "list_connections"),
-    ApiRoute("GET", "/v1/resident/connection", "resident_api", "get_connection"),
     ApiRoute("GET", "/v1/attention", "automation_api", "attention"),
     ApiRoute("GET", "/v1/automation/overview", "automation_api", "overview"),
     ApiRoute("GET", "/v1/automation/messages", "automation_api", "list_messages"),
@@ -119,11 +116,6 @@ HUMAN_ROUTES = (
     ApiRoute("POST", "/v1/automation/work/confirm", "automation_api", "confirm_work"),
     ApiRoute("GET", "/v1/automation/task-origin", "automation_api", "task_origin"),
     ApiRoute("GET", "/v1/storage/health", "storage_health_api", "storage_health"),
-    ApiRoute("GET", "/v1/infrastructure/machines/validate", "infrastructure_api", "validate"),
-    ApiRoute("GET", "/v1/operations/catalog", "operations_api", "catalog"),
-    ApiRoute("GET", "/v1/operations/status", "operations_api", "status"),
-    ApiRoute("GET", "/v1/operations/resident-status", "operations_api", "resident_status"),
-    ApiRoute("GET", "/v1/operations/validate", "operations_api", "validate"),
 )
 
 __all__ = ["HUMAN_ROUTES", "ApiRoute"]

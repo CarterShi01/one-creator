@@ -40,10 +40,6 @@ RUNTIME_PRESENTATION = PresentationCatalog(
                     title="工作",
                     description="管理任务、状态、依赖、计划和执行租约；不管理项目方向或身份。",
                 ),
-                "infrastructure": NodePresentation(
-                    title="基础设施",
-                    description="读取机器身份、平台、信任和恢复声明。",
-                ),
                 "team": NodePresentation(
                     title="团队",
                     description="了解谁来做、业务身份具备哪些能力，以及它们可以访问什么。",
@@ -62,7 +58,7 @@ RUNTIME_PRESENTATION = PresentationCatalog(
                 ),
                 "resident": NodePresentation(
                     title="常驻能力",
-                    description="记录 Agent 自己运行的自动化和外部服务连接；OC 不运行、不触发。",
+                    description="记录 Agent 自己运行的自动化；OC 不运行、不触发。",
                 ),
                 "audit": NodePresentation(
                     title="审计",
@@ -101,10 +97,6 @@ RUNTIME_PRESENTATION = PresentationCatalog(
                     title="Work",
                     description="Manage Tasks, status, dependencies, plans, and execution leases; not Project direction or identity.",
                 ),
-                "infrastructure": NodePresentation(
-                    title="Infrastructure",
-                    description="Read Machine identity, platform, trust, and recovery declarations.",
-                ),
                 "team": NodePresentation(
                     title="Team",
                     description="Understand who does the work, what each business identity can do, and what it can reach.",
@@ -123,7 +115,7 @@ RUNTIME_PRESENTATION = PresentationCatalog(
                 ),
                 "resident": NodePresentation(
                     title="Resident capabilities",
-                    description="Records of automations and service connections that Agents run themselves; OC never runs or triggers them.",
+                    description="Records of automations that Agents run themselves; OC never runs or triggers them.",
                 ),
                 "audit": NodePresentation(
                     title="Audit",

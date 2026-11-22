@@ -29,7 +29,7 @@ test("one desktop sidebar contains all registered primary and nested product des
   await expect(page.locator(".oc-system-top-bar, .oc-next-mobile-nav")).toHaveCount(0);
   const navigation = page.getByRole("navigation", { name: "业务导航", exact: true });
   await expect(navigation).toHaveCount(1);
-  const ids = ["agent", "projects", "team", "work", "automation", "system", "agent-connections", "agent-connect", "work-board", "work-dag", "automation-router", "automation-messages", "automation-running", "automation-schedules", "connections", "integrations", "health", "infrastructure", "files", "architecture"];
+  const ids = ["agent", "projects", "team", "work", "automation", "system", "agent-connections", "agent-connect", "work-board", "work-dag", "automation-router", "automation-messages", "automation-running", "automation-schedules", "connections", "health", "files", "architecture"];
   const found = new Set<string>();
   const collect = async () => {
     for (const destination of await navigation.locator("[data-navigation-id]:visible").all()) {
@@ -135,10 +135,8 @@ const scenarios = [
   { name: "team-roles", path: "/cockpit?v=team", surface: "team.roles", text: "个内置" },
   { name: "team-object", path: "/cockpit?v=team&obj=role%3Aarchitect", surface: "team.object", text: "约束系统边界并审阅演进证据。" },
   { name: "architecture", path: "/cockpit?v=onboarding&system=architecture", surface: "system.architecture", text: "Role 架构与运行边界" },
-  { name: "system-access", path: "/cockpit?v=onboarding&connection_view=external-tools", surface: "system.connections", text: "外部能力台账" },
-  { name: "system-integrations", path: "/cockpit?v=onboarding&system=integrations", surface: "system.integrations", text: "这里展示常驻 Agent 能提供的系统能力和外部连接" },
+  { name: "system-access", path: "/cockpit?v=onboarding&connection_view=members", surface: "system.connections", text: "成员与权限" },
   { name: "system-health", path: "/cockpit?v=onboarding&system=health", surface: "system.health", text: "数据源健康" },
-  { name: "system-infrastructure", path: "/cockpit?v=onboarding&system=infra", surface: "system.infrastructure", text: "基础设施承重图" },
   { name: "work-dag", path: "/cockpit?v=work&work_view=dag&task=305&sel=305", surface: "work.dag", text: "这是最后一步" },
 ];
 

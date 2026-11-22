@@ -24,7 +24,6 @@
       "OC_OPENVIKING_URL",
       "OC_OPENVIKING_API_KEY",
       "OC_OPENVIKING_ROOT_URI",
-      "OC_GATEWAY_TOKEN",
       "HANDS_WORKSPACE",
       "OC_ARCHITECTURE_ALLOWED_HOSTS",
       "OC_WINDOWS_HAND_IP"
@@ -41,16 +40,6 @@
     ]
   },
   "required_projects": [
-    {
-      "id": "agentgateway",
-      "compose_files": [
-        "substrate/tool_access/gateway/docker-compose.agentgateway.yml"
-      ],
-      "profiles": [],
-      "required_env": [
-        "OC_GATEWAY_TOKEN"
-      ]
-    },
     {
       "id": "windows-bridges",
       "compose_files": [
@@ -115,49 +104,6 @@
       }
     },
     {
-      "id": "playwright-mcp",
-      "project": "one-creator",
-      "kind": "mcp",
-      "url": "http://127.0.0.1:8931/mcp",
-      "statuses": [
-        200
-      ]
-    },
-    {
-      "id": "lark-mcp",
-      "project": "one-creator",
-      "kind": "mcp",
-      "url": "http://127.0.0.1:3001/mcp",
-      "statuses": [
-        200
-      ]
-    },
-    {
-      "id": "agentgateway-playwright",
-      "project": "agentgateway",
-      "kind": "mcp",
-      "url": "http://127.0.0.1:8955/bindings/playwright",
-      "statuses": [
-        200
-      ],
-      "headers": {
-        "Authorization": "Bearer ${OC_GATEWAY_TOKEN:?OC_GATEWAY_TOKEN required}"
-      }
-    },
-    {
-      "id": "agentgateway-cointent",
-      "project": "agentgateway",
-      "kind": "mcp",
-      "url": "http://127.0.0.1:8955/bindings/cointent",
-      "statuses": [
-        200
-      ],
-      "timeout_seconds": 15,
-      "headers": {
-        "Authorization": "Bearer ${OC_GATEWAY_TOKEN:?OC_GATEWAY_TOKEN required}"
-      }
-    },
-    {
       "id": "happy-health",
       "project": "happy",
       "feature": "happy-relay",
@@ -177,22 +123,6 @@
       "statuses": [
         200
       ]
-    },
-    {
-      "id": "l3-http-bridge",
-      "project": "agentgateway",
-      "feature": "l3-bridges",
-      "kind": "tcp",
-      "host": "172.18.0.1",
-      "port": 2280
-    },
-    {
-      "id": "l3-dmz-bridge",
-      "project": "agentgateway",
-      "feature": "l3-bridges",
-      "kind": "tcp",
-      "host": "172.18.0.1",
-      "port": 8100
     },
     {
       "id": "windows-browser-bridge",
@@ -234,26 +164,12 @@
           "profiles": []
         }
       ]
-    },
-    "l3-bridges": {
-      "required_env": [
-        "L3_HOST_IP"
-      ],
-      "project_profiles": {
-        "agentgateway": [
-          "l3"
-        ]
-      }
     }
   },
   "exclusions": [
     {
       "id": "derper",
       "reason": "connectivity-critical external runtime; core apply must never stop, recreate or restart it"
-    },
-    {
-      "id": "agentgateway-test",
-      "reason": "test-only profile; never deploy in production"
     },
     {
       "id": "shadowbox",
@@ -274,8 +190,7 @@
   ],
   "env_rules": {
     "minimum_lengths": {
-      "OC_ACCOUNT_SESSION_SECRET": 32,
-      "OC_GATEWAY_TOKEN": 20
+      "OC_ACCOUNT_SESSION_SECRET": 32
     }
   }
 }

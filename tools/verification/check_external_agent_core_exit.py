@@ -21,7 +21,6 @@ ACTIVE_DECLARATIONS = (
     "ops/compose/stack.yml",
     "oc_app/runtime/compose.yaml",
     "tools/architecture/contracts/system/owners.yaml",
-    "oc_app/modules/operations/adapters/declaration_data/core/deployed_units.yaml",
     "oc_app/modules/information/declaration_data/topology.yaml",
     "oc_app/capabilities/schedule/domain.yaml",
     "hands/adapters/agents.json",
@@ -39,7 +38,6 @@ ACTIVE_SOURCES = (
     "distribution/client/state/migrate.py",
     "distribution/cli/oc",
     "ops/deploy/oc.py",
-    "ops/observe/doctor.py",
 )
 
 RETIRED_NATIVE_SESSION_SOURCES = (

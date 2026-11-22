@@ -182,24 +182,24 @@
       "migration": "replace"
     },
     {
-      "id": "legacy-information-connections",
+      "id": "retired-legacy-information-connections",
       "input": "/?today_view=connections",
-      "canonical": "/?v=onboarding&system=integrations",
-      "surface": "system.integrations",
+      "canonical": "/?v=onboarding&system=health",
+      "surface": "system.health",
       "migration": "replace"
     },
     {
-      "id": "legacy-assistant-capabilities",
+      "id": "retired-legacy-assistant-capabilities",
       "input": "/?v=assistant&assistant=capabilities",
-      "canonical": "/?v=onboarding&system=integrations",
-      "surface": "system.integrations",
+      "canonical": "/?v=onboarding&system=health",
+      "surface": "system.health",
       "migration": "replace"
     },
     {
-      "id": "system-integration-detail",
+      "id": "retired-system-integration-detail",
       "input": "/?v=onboarding&system=integrations&capability=connection%3Aoc-app",
-      "canonical": "/?v=onboarding&system=integrations&capability=connection%3Aoc-app",
-      "surface": "system.integrations"
+      "canonical": "/?v=onboarding&system=health",
+      "surface": "system.health"
     },
     {
       "id": "agent-runtime",
@@ -430,35 +430,35 @@
       "migration": "replace"
     },
     {
-      "id": "infra-bucket",
+      "id": "retired-infra-bucket",
       "input": "/?v=onboarding&system=infra&axis=bucket",
-      "canonical": "/?v=onboarding&system=infra",
-      "surface": "system.infrastructure",
+      "canonical": "/?v=onboarding&system=health",
+      "surface": "system.health",
       "migration": "replace"
     },
     {
-      "id": "infra-layer",
+      "id": "retired-infra-layer",
       "input": "/?v=onboarding&system=infra&axis=layer&q=host",
-      "canonical": "/?v=onboarding&system=infra&axis=layer&q=host",
-      "surface": "system.infrastructure"
+      "canonical": "/?v=onboarding&system=health",
+      "surface": "system.health"
     },
     {
-      "id": "infra-gap",
+      "id": "retired-infra-gap",
       "input": "/?v=onboarding&system=infra&axis=gap",
-      "canonical": "/?v=onboarding&system=infra&axis=gap",
-      "surface": "system.infrastructure"
+      "canonical": "/?v=onboarding&system=health",
+      "surface": "system.health"
     },
     {
-      "id": "infra-backing",
+      "id": "retired-infra-backing",
       "input": "/?v=onboarding&system=infra&axis=backing",
-      "canonical": "/?v=onboarding&system=infra&axis=backing",
-      "surface": "system.infrastructure"
+      "canonical": "/?v=onboarding&system=health",
+      "surface": "system.health"
     },
     {
-      "id": "legacy-space-infra",
+      "id": "retired-legacy-space-infra",
       "input": "/?v=map&kind=infra&axis=gap",
-      "canonical": "/?v=onboarding&system=infra&axis=gap",
-      "surface": "system.infrastructure",
+      "canonical": "/?v=onboarding&system=health",
+      "surface": "system.health",
       "migration": "replace"
     },
     {
@@ -522,6 +522,13 @@
       "input": "/?v=onboarding&connection_view=programs",
       "canonical": "/?v=agent&agent_view=connect",
       "surface": "agent.connect",
+      "migration": "replace"
+    },
+    {
+      "id": "retired-external-tools",
+      "input": "/?v=onboarding&connection_view=external-tools",
+      "canonical": "/?v=onboarding&connection_view=members",
+      "surface": "system.connections",
       "migration": "replace"
     },
     {

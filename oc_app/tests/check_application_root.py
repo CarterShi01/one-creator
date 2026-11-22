@@ -15,7 +15,7 @@ from oc_app.app import app
 
 async def check() -> None:
     expected = {
-        "audit", "infrastructure",
+        "audit",
         "project", "reconciliation", "team", "work",
         "account", "resident", "information", "automation", "agent",
     }
@@ -45,8 +45,6 @@ async def check() -> None:
         "work/root-task-execution/root-task-result/project-knowledge/propose-knowledge",
         "work/root-task-execution/root-task-result/project-knowledge/list-knowledge-promotions",
         "work/root-task-execution/root-task-result/project-knowledge/get-knowledge-promotion",
-        "infrastructure/machines/list", "infrastructure/machines/get",
-        "infrastructure/machines/validate",
         "audit/append",
         "account/get-my-account", "account/account-session-epoch", "account/my-projects",
         "account/get-account-permissions", "account/permission-catalog", "account/set-account-permissions",
@@ -59,8 +57,6 @@ async def check() -> None:
         "resident/automations/runs/list", "resident/automations/runs/get",
         "resident/automations/runs/get-output",
         "resident/automations/runs/report",
-        "resident/connections/list", "resident/connections/get",
-        "resident/connections/report-observation",
         "information/list-events", "information/get-event",
         "information/ingest-event",
         "information/triage-event", "information/queue-delivery",

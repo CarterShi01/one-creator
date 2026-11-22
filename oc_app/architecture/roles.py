@@ -56,13 +56,13 @@ class ResidentCapabilities(Role):
             name="resident-capabilities",
             description="Describe the provider-neutral boundary for persistent Agent capabilities.",
             instructions=(
-                "OC exposes one stable Resident domain for persistent Provider declarations, "
-                "unattended Automation Definitions and Runs, and external Connections. Providers "
+                "OC exposes one stable Resident domain for persistent Provider declarations and "
+                "unattended Automation Definitions and Runs. Providers "
                 "remain replaceable runtime components: API-managed adapters may execute control "
                 "commands, while Agent-reported adapters only record bounded observations through "
                 "OC MCP. Provider instances are dynamic data below the Runtime resident Role, never "
-                "vendor-specific Architecture Roles. Machine, Hands, Information Event and Team "
-                "agentgateway authority remain separate."
+                "vendor-specific Architecture Roles. Hands and Information Event authority "
+                "remain separate."
             ),
             tools=[
                 StructuralFact(

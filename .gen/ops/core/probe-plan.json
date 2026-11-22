@@ -9,24 +9,6 @@
       "profiles": []
     },
     {
-      "unit_ref": "deployed-unit://core/playwright-mcp",
-      "kind": "compose-health",
-      "service": "playwright-mcp",
-      "profiles": []
-    },
-    {
-      "unit_ref": "deployed-unit://core/github-mcp",
-      "kind": "compose-health",
-      "service": "github-mcp",
-      "profiles": []
-    },
-    {
-      "unit_ref": "deployed-unit://core/lark-mcp",
-      "kind": "compose-health",
-      "service": "lark-mcp",
-      "profiles": []
-    },
-    {
       "unit_ref": "deployed-unit://core/oc-app",
       "kind": "compose-health",
       "service": "oc-app",

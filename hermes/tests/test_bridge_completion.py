@@ -100,7 +100,7 @@ class BridgeTests(unittest.TestCase):
                 return {"ok": True, "receipt": {"kind": kwargs["kind"], "target_ref": kwargs["target_ref"],
                     "sequence": kwargs["sequence"], "payload_digest": digest(kwargs["payload"])}}
         names = {"capability": "report_provider_observation", "definition": "report_automation_definition",
-                 "run": "report_run_transition", "connection": "report_connection_observation"}
+                 "run": "report_run_transition"}
         with tempfile.TemporaryDirectory() as folder:
             box=EvidenceOutbox(Path(folder)/"q.sqlite3","hermes-mock","conversation")
             for kind in names:
@@ -118,9 +118,8 @@ class BridgeTests(unittest.TestCase):
                 pass
             def call(self, name, args):
                 nodes = {
-                    "root": {"roles": [{"name": "providers", "ref": "p"}, {"name": "automations", "ref": "a"}, {"name": "connections", "ref": "c"}]},
+                    "root": {"roles": [{"name": "providers", "ref": "p"}, {"name": "automations", "ref": "a"}]},
                     "p": {"tools": [{"name": "report-observation", "ref": "opaque-provider"}]},
-                    "c": {"tools": [{"name": "report-observation", "ref": "opaque-connection"}]},
                     "a": {"roles": [{"name": "definitions", "ref": "d"}, {"name": "runs", "ref": "r"}]},
                     "d": {"tools": [{"name": "report", "ref": "opaque-definition"}]},
                     "r": {"tools": [{"name": "report", "ref": "opaque-run"}]},
@@ -128,7 +127,7 @@ class BridgeTests(unittest.TestCase):
                 return {"structuredContent": ({"roles": [{"name": "resident", "ref": "root"}]}
                     if name == "contexture_discover" else nodes[args["ref"]])}
         self.assertEqual(Client().report_refs(), {k: "opaque-" + v for k, v in {
-            "capability": "provider", "connection": "connection", "definition": "definition", "run": "run"}.items()})
+            "capability": "provider", "definition": "definition", "run": "run"}.items()})
 
     def test_native_status_no_output(self):
         with tempfile.TemporaryDirectory() as folder, patch.dict(os.environ,

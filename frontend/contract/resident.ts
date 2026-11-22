@@ -2,7 +2,6 @@ export type ResidentControlMode = "api-managed" | "agent-reported";
 export type ResidentProviderState = "declared" | "probing" | "ready" | "degraded" | "unavailable" | "stale";
 export type ResidentAutomationState = "enabled" | "paused" | "degraded" | "unavailable";
 export type ResidentRunState = "queued" | "running" | "succeeded" | "failed" | "cancelled" | "unknown";
-export type ResidentConnectionState = "declared" | "authorization-required" | "connected" | "degraded" | "unavailable" | "disabled" | "stale";
 
 export interface ResidentFreshness {
   readonly state: "fresh" | "stale" | "partial" | "unknown";
@@ -88,23 +87,6 @@ export interface ResidentRun {
   readonly freshness: ResidentFreshness;
 }
 
-export interface ResidentConnection {
-  readonly ref: string;
-  readonly provider_ref: string;
-  readonly name: string;
-  readonly kind: string;
-  readonly direction: "inbound" | "outbound" | "internal";
-  readonly state: ResidentConnectionState;
-  readonly description: string;
-  readonly implementation: string;
-  readonly evidence: string;
-  readonly detail_code: string;
-  readonly observed_at: string | null;
-  readonly control_mode: ResidentControlMode;
-  readonly supported_actions: readonly string[];
-  readonly freshness: ResidentFreshness;
-}
-
 export interface ResidentAutomationPage {
   readonly schema: "oc.resident-automation-page/1";
   readonly observed_at: string;
@@ -129,11 +111,3 @@ export interface ResidentRunOutput {
   readonly usage: ResidentUsage;
 }
 
-export interface ResidentConnectionsPage {
-  readonly schema: "oc.resident-connections-page/1";
-  readonly observed_at: string;
-  readonly providers: readonly ResidentProvider[];
-  readonly connections: readonly ResidentConnection[];
-  readonly partial: boolean;
-  readonly sources: readonly Readonly<Record<string, unknown>>[];
-}

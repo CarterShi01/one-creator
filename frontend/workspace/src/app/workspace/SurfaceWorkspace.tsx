@@ -41,8 +41,8 @@ export function SurfaceWorkspace({ route, active }: {
   }
   const isM5Space = surface.surfaceId.startsWith("projects.");
   const isAutomation = surface.surfaceId.startsWith("automation.");
-  const isM6System = ["system.connections", "system.integrations", "system.health", "system.files"].includes(surface.surfaceId);
-  const isM8Operations = surface.surfaceId.startsWith("team.") || surface.surfaceId === "system.architecture" || surface.surfaceId === "system.infrastructure";
+  const isM6System = ["system.connections", "system.health", "system.files"].includes(surface.surfaceId);
+  const isM8Operations = surface.surfaceId.startsWith("team.") || surface.surfaceId === "system.architecture";
   const isAgent = surface.surfaceId.startsWith("agent.");
   const isWork = surface.surfaceId.startsWith("work.");
   const fallback = <section className="oc-next-recovery" aria-busy="true"><h1>正在载入工作面</h1><p>当前位置与服务端权限保持不变。</p></section>;

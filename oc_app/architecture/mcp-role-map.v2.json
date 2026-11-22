@@ -1,5 +1,5 @@
 {
-  "content_digest": "sha256:a37588c8f6433c638fd13f77c88380f871d4cd41eb15ff6d26b9dfb3cf9cc158",
+  "content_digest": "sha256:0d478e7bc14f1ff72105aa7acd52ae35a3e2599d4ecf0566181d9459d5f73dd2",
   "schema": "oc.mcp-role-map/2",
   "surfaces": [
     {
@@ -12,11 +12,11 @@
           "name": "one-creator",
           "view": "model"
         },
-        "content_digest": "sha256:e10ab9395f0c4d346732a6577cc19cd42b9a5b4405c1a2f6f53f9482b2ba8e02",
+        "content_digest": "sha256:70a690fd6a9a5d68bece3bd39646b63e2263c3fb3e2995056fc0cff4b10ded1f",
         "counts": {
-          "role": 70,
-          "skill": 77,
-          "tool": 119
+          "role": 67,
+          "skill": 76,
+          "tool": 113
         },
         "nodes": [
           {
@@ -4779,154 +4779,6 @@
           },
           {
             "dependents": [],
-            "description": "Read Machine identity, platform, trust and recovery declarations.",
-            "extensions": {},
-            "kind": "role",
-            "members": [
-              {
-                "kind": "role",
-                "ref": "infrastructure/machines",
-                "slot": "child"
-              }
-            ],
-            "name": "infrastructure",
-            "ordinal": 4,
-            "parent_ref": null,
-            "plane": "model",
-            "presentation": {
-              "description": "读取机器身份、平台、信任和恢复声明。",
-              "title": "基础设施"
-            },
-            "ref": "infrastructure",
-            "role": {
-              "authored_instructions": "Machine identity is declared by Substrate; OC tracks no live Host or Agent Session.",
-              "effective_instructions": "Machine identity is declared by Substrate; OC tracks no live Host or Agent Session.",
-              "post_process_ref": null,
-              "pre_process_ref": null
-            },
-            "skill": null,
-            "tool": null,
-            "uses": []
-          },
-          {
-            "dependents": [],
-            "description": "Own stable Machine identity, platform, trust boundary, and recovery declarations.",
-            "extensions": {},
-            "kind": "role",
-            "members": [
-              {
-                "kind": "tool",
-                "ref": "infrastructure/machines/list",
-                "slot": "tool"
-              },
-              {
-                "kind": "tool",
-                "ref": "infrastructure/machines/get",
-                "slot": "tool"
-              },
-              {
-                "kind": "tool",
-                "ref": "infrastructure/machines/validate",
-                "slot": "tool"
-              }
-            ],
-            "name": "machines",
-            "ordinal": 0,
-            "parent_ref": "infrastructure",
-            "plane": "model",
-            "presentation": null,
-            "ref": "infrastructure/machines",
-            "role": {
-              "authored_instructions": "Machine declarations are desired identity; live Agent Host state belongs to Runtime.",
-              "effective_instructions": "Machine declarations are desired identity; live Agent Host state belongs to Runtime.",
-              "post_process_ref": null,
-              "pre_process_ref": null
-            },
-            "skill": null,
-            "tool": null,
-            "uses": []
-          },
-          {
-            "dependents": [],
-            "description": "List stable OC Machine declarations.",
-            "extensions": {},
-            "kind": "tool",
-            "members": [],
-            "name": "list",
-            "ordinal": 0,
-            "parent_ref": "infrastructure/machines",
-            "plane": "model",
-            "presentation": null,
-            "ref": "infrastructure/machines/list",
-            "role": null,
-            "skill": null,
-            "tool": {
-              "execution_available": true,
-              "input_schema": {
-                "properties": {},
-                "type": "object"
-              },
-              "read_only": true
-            },
-            "uses": []
-          },
-          {
-            "dependents": [],
-            "description": "Read one stable OC Machine declaration.",
-            "extensions": {},
-            "kind": "tool",
-            "members": [],
-            "name": "get",
-            "ordinal": 1,
-            "parent_ref": "infrastructure/machines",
-            "plane": "model",
-            "presentation": null,
-            "ref": "infrastructure/machines/get",
-            "role": null,
-            "skill": null,
-            "tool": {
-              "execution_available": true,
-              "input_schema": {
-                "properties": {
-                  "ref": {
-                    "type": "string"
-                  }
-                },
-                "required": [
-                  "ref"
-                ],
-                "type": "object"
-              },
-              "read_only": true
-            },
-            "uses": []
-          },
-          {
-            "dependents": [],
-            "description": "Validate infrastructure declarations and return concrete gaps.",
-            "extensions": {},
-            "kind": "tool",
-            "members": [],
-            "name": "validate",
-            "ordinal": 2,
-            "parent_ref": "infrastructure/machines",
-            "plane": "model",
-            "presentation": null,
-            "ref": "infrastructure/machines/validate",
-            "role": null,
-            "skill": null,
-            "tool": {
-              "execution_available": true,
-              "input_schema": {
-                "properties": {},
-                "type": "object"
-              },
-              "read_only": true
-            },
-            "uses": []
-          },
-          {
-            "dependents": [],
             "description": "谁来做：业务身份、它们会什么、够得到什么。",
             "extensions": {},
             "kind": "role",
@@ -5163,7 +5015,7 @@
               }
             ],
             "name": "team",
-            "ordinal": 5,
+            "ordinal": 4,
             "parent_ref": null,
             "plane": "model",
             "presentation": {
@@ -7924,7 +7776,7 @@
               }
             ],
             "name": "information",
-            "ordinal": 6,
+            "ordinal": 5,
             "parent_ref": null,
             "plane": "model",
             "presentation": {
@@ -8203,7 +8055,7 @@
               }
             ],
             "name": "automation",
-            "ordinal": 7,
+            "ordinal": 6,
             "parent_ref": null,
             "plane": "model",
             "presentation": {
@@ -8911,7 +8763,7 @@
               }
             ],
             "name": "account",
-            "ordinal": 8,
+            "ordinal": 7,
             "parent_ref": null,
             "plane": "model",
             "presentation": {
@@ -9255,7 +9107,7 @@
           },
           {
             "dependents": [],
-            "description": "Manage unattended work and external service connections supplied by persistent Agent providers; not Code Agent Sessions, Machines, or Team tools.",
+            "description": "Manage unattended work supplied by persistent Agent providers; not Code Agent Sessions or Team tools.",
             "extensions": {},
             "kind": "role",
             "members": [
@@ -9270,28 +9122,23 @@
                 "slot": "child"
               },
               {
-                "kind": "role",
-                "ref": "resident/connections",
-                "slot": "child"
-              },
-              {
                 "kind": "tool",
                 "ref": "resident/manifest",
                 "slot": "tool"
               }
             ],
             "name": "resident",
-            "ordinal": 9,
+            "ordinal": 8,
             "parent_ref": null,
             "plane": "model",
             "presentation": {
-              "description": "记录 Agent 自己运行的自动化和外部服务连接；OC 不运行、不触发。",
+              "description": "记录 Agent 自己运行的自动化；OC 不运行、不触发。",
               "title": "常驻能力"
             },
             "ref": "resident",
             "role": {
-              "authored_instructions": "Use providers to inspect which persistent Agent runtimes are bound and what they can currently offer. Use automations for unattended definitions and their runs. Use connections for external channels, data sources, and applications reachable through those providers. Treat every returned ref as opaque. Provider unavailability never proves that its objects do not exist. Read the target and its supported_actions before a write, never send raw credentials, and re-read owner truth after every write receipt. Machine identity belongs to infrastructure, Code Agent Sessions belong to hands, and Team tool routing belongs to agentgateway.",
-              "effective_instructions": "Use providers to inspect which persistent Agent runtimes are bound and what they can currently offer. Use automations for unattended definitions and their runs. Use connections for external channels, data sources, and applications reachable through those providers. Treat every returned ref as opaque. Provider unavailability never proves that its objects do not exist. Read the target and its supported_actions before a write, never send raw credentials, and re-read owner truth after every write receipt. Machine identity belongs to infrastructure, Code Agent Sessions belong to hands, and Team tool routing belongs to agentgateway.",
+              "authored_instructions": "Use providers to inspect which persistent Agent runtimes are bound and what they can currently offer. Use automations for unattended definitions and their runs. Treat every returned ref as opaque. Provider unavailability never proves that its objects do not exist. Read the target and its supported_actions before a write, never send raw credentials, and re-read owner truth after every write receipt. Code Agent Sessions belong to hands; what an Agent is connected to belongs to its self-description.",
+              "effective_instructions": "Use providers to inspect which persistent Agent runtimes are bound and what they can currently offer. Use automations for unattended definitions and their runs. Treat every returned ref as opaque. Provider unavailability never proves that its objects do not exist. Read the target and its supported_actions before a write, never send raw credentials, and re-read owner truth after every write receipt. Code Agent Sessions belong to hands; what an Agent is connected to belongs to its self-description.",
               "post_process_ref": null,
               "pre_process_ref": null
             },
@@ -9402,8 +9249,7 @@
           },
           {
             "dependents": [
-              "resident/providers/diagnose-provider",
-              "resident/connections/diagnose-connection"
+              "resident/providers/diagnose-provider"
             ],
             "description": "Read one provider's declaration, offers, observation evidence, and freshness.",
             "extensions": {},
@@ -9973,235 +9819,12 @@
           },
           {
             "dependents": [],
-            "description": "Inspect external channels, data sources, and applications reachable through Resident providers.",
-            "extensions": {},
-            "kind": "role",
-            "members": [
-              {
-                "kind": "skill",
-                "ref": "resident/connections/diagnose-connection",
-                "slot": "skill"
-              },
-              {
-                "kind": "tool",
-                "ref": "resident/connections/list",
-                "slot": "tool"
-              },
-              {
-                "kind": "tool",
-                "ref": "resident/connections/get",
-                "slot": "tool"
-              },
-              {
-                "kind": "tool",
-                "ref": "resident/connections/report-observation",
-                "slot": "tool"
-              }
-            ],
-            "name": "connections",
-            "ordinal": 2,
-            "parent_ref": "resident",
-            "plane": "model",
-            "presentation": null,
-            "ref": "resident/connections",
-            "role": {
-              "authored_instructions": "A Resident Connection is a provider-facing external integration, not an OC Machine, program credential, or Team tool route. List first, then get the exact connection_ref. Distinguish declaration from live evidence and preserve stale or unavailable state. Never expose raw credentials, never treat a configured file as proof of connectivity, and never infer that an Information event was processed merely because its ingress is connected.",
-              "effective_instructions": "A Resident Connection is a provider-facing external integration, not an OC Machine, program credential, or Team tool route. List first, then get the exact connection_ref. Distinguish declaration from live evidence and preserve stale or unavailable state. Never expose raw credentials, never treat a configured file as proof of connectivity, and never infer that an Information event was processed merely because its ingress is connected.",
-              "post_process_ref": null,
-              "pre_process_ref": null
-            },
-            "skill": null,
-            "tool": null,
-            "uses": []
-          },
-          {
-            "dependents": [],
-            "description": "Determine whether a Resident external connection is usable and why it is not.",
-            "extensions": {},
-            "kind": "skill",
-            "members": [],
-            "name": "diagnose-connection",
-            "ordinal": 0,
-            "parent_ref": "resident/connections",
-            "plane": "model",
-            "presentation": null,
-            "ref": "resident/connections/diagnose-connection",
-            "role": null,
-            "skill": {
-              "authored_instructions": "1. List Connections while preserving source warnings. 2. Get the exact connection_ref and its Provider. 3. Compare declaration, authorization state, last passive evidence, freshness, and supported_actions. 4. Separate provider outage, expired authorization, connector failure, and downstream Information processing failure. 5. Report evidence and the narrowest next action; do not send a test message or change configuration while diagnosing.",
-              "effective_instructions": "1. List Connections while preserving source warnings. 2. Get the exact connection_ref and its Provider. 3. Compare declaration, authorization state, last passive evidence, freshness, and supported_actions. 4. Separate provider outage, expired authorization, connector failure, and downstream Information processing failure. 5. Report evidence and the narrowest next action; do not send a test message or change configuration while diagnosing."
-            },
-            "tool": null,
-            "uses": [
-              "resident/connections/list",
-              "resident/connections/get",
-              "resident/providers/get"
-            ]
-          },
-          {
-            "dependents": [
-              "resident/connections/diagnose-connection"
-            ],
-            "description": "List sanitized Resident external connections without private configuration.",
-            "extensions": {},
-            "kind": "tool",
-            "members": [],
-            "name": "list",
-            "ordinal": 1,
-            "parent_ref": "resident/connections",
-            "plane": "model",
-            "presentation": null,
-            "ref": "resident/connections/list",
-            "role": null,
-            "skill": null,
-            "tool": {
-              "execution_available": true,
-              "input_schema": {
-                "properties": {
-                  "cursor": {
-                    "anyOf": [
-                      {
-                        "type": "string"
-                      },
-                      {
-                        "type": "null"
-                      }
-                    ],
-                    "default": null
-                  },
-                  "direction": {
-                    "default": "",
-                    "type": "string"
-                  },
-                  "kind": {
-                    "default": "",
-                    "type": "string"
-                  },
-                  "limit": {
-                    "default": 100,
-                    "type": "integer"
-                  },
-                  "provider_ref": {
-                    "default": "",
-                    "type": "string"
-                  },
-                  "state": {
-                    "default": "",
-                    "type": "string"
-                  }
-                },
-                "type": "object"
-              },
-              "read_only": true
-            },
-            "uses": []
-          },
-          {
-            "dependents": [
-              "resident/connections/diagnose-connection"
-            ],
-            "description": "Read one Connection's declaration, provider, evidence, freshness, and supported actions.",
-            "extensions": {},
-            "kind": "tool",
-            "members": [],
-            "name": "get",
-            "ordinal": 2,
-            "parent_ref": "resident/connections",
-            "plane": "model",
-            "presentation": null,
-            "ref": "resident/connections/get",
-            "role": null,
-            "skill": null,
-            "tool": {
-              "execution_available": true,
-              "input_schema": {
-                "properties": {
-                  "connection_ref": {
-                    "type": "string"
-                  }
-                },
-                "required": [
-                  "connection_ref"
-                ],
-                "type": "object"
-              },
-              "read_only": true
-            },
-            "uses": []
-          },
-          {
-            "dependents": [],
-            "description": "Report bounded health and authorization evidence for a Connection owned by this Provider principal.",
-            "extensions": {},
-            "kind": "tool",
-            "members": [],
-            "name": "report-observation",
-            "ordinal": 3,
-            "parent_ref": "resident/connections",
-            "plane": "model",
-            "presentation": null,
-            "ref": "resident/connections/report-observation",
-            "role": null,
-            "skill": null,
-            "tool": {
-              "execution_available": true,
-              "input_schema": {
-                "properties": {
-                  "connection_ref": {
-                    "type": "string"
-                  },
-                  "declaration": {
-                    "additionalProperties": true,
-                    "type": "object"
-                  },
-                  "detail_code": {
-                    "type": "string"
-                  },
-                  "evidence_digest": {
-                    "type": "string"
-                  },
-                  "generation": {
-                    "exclusiveMinimum": 0,
-                    "type": "integer"
-                  },
-                  "idempotency_key": {
-                    "type": "string"
-                  },
-                  "observed_at": {
-                    "type": "string"
-                  },
-                  "provider_ref": {
-                    "type": "string"
-                  },
-                  "state": {
-                    "type": "string"
-                  }
-                },
-                "required": [
-                  "provider_ref",
-                  "connection_ref",
-                  "generation",
-                  "observed_at",
-                  "state",
-                  "evidence_digest",
-                  "detail_code",
-                  "declaration",
-                  "idempotency_key"
-                ],
-                "type": "object"
-              },
-              "read_only": false
-            },
-            "uses": []
-          },
-          {
-            "dependents": [],
-            "description": "Read the sanitized Resident provider, offer, automation, and connection summary.",
+            "description": "Read the sanitized Resident provider, offer, and automation summary.",
             "extensions": {},
             "kind": "tool",
             "members": [],
             "name": "manifest",
-            "ordinal": 3,
+            "ordinal": 2,
             "parent_ref": "resident",
             "plane": "model",
             "presentation": null,
@@ -10231,7 +9854,7 @@
               }
             ],
             "name": "audit",
-            "ordinal": 10,
+            "ordinal": 9,
             "parent_ref": null,
             "plane": "model",
             "presentation": {
@@ -10327,7 +9950,6 @@
           "project",
           "reconciliation",
           "work",
-          "infrastructure",
           "team",
           "information",
           "automation",
@@ -10363,9 +9985,9 @@
           "name": "one-creator-architecture",
           "view": "model"
         },
-        "content_digest": "sha256:b415acf0a347c8a6d9b467ad2afd93b63235dadf0c23f64804c743fa58057d87",
+        "content_digest": "sha256:37e4363a1afd118e28b971e9532f1df2f37ab4dc9e04da56618544d5649d1825",
         "counts": {
-          "role": 17,
+          "role": 16,
           "skill": 1,
           "tool": 5
         },
@@ -10825,8 +10447,8 @@
             "presentation": null,
             "ref": "one-creator-system/resident-capabilities",
             "role": {
-              "authored_instructions": "OC exposes one stable Resident domain for persistent Provider declarations, unattended Automation Definitions and Runs, and external Connections. Providers remain replaceable runtime components: API-managed adapters may execute control commands, while Agent-reported adapters only record bounded observations through OC MCP. Provider instances are dynamic data below the Runtime resident Role, never vendor-specific Architecture Roles. Machine, Hands, Information Event and Team agentgateway authority remain separate.",
-              "effective_instructions": "OC exposes one stable Resident domain for persistent Provider declarations, unattended Automation Definitions and Runs, and external Connections. Providers remain replaceable runtime components: API-managed adapters may execute control commands, while Agent-reported adapters only record bounded observations through OC MCP. Provider instances are dynamic data below the Runtime resident Role, never vendor-specific Architecture Roles. Machine, Hands, Information Event and Team agentgateway authority remain separate.",
+              "authored_instructions": "OC exposes one stable Resident domain for persistent Provider declarations and unattended Automation Definitions and Runs. Providers remain replaceable runtime components: API-managed adapters may execute control commands, while Agent-reported adapters only record bounded observations through OC MCP. Provider instances are dynamic data below the Runtime resident Role, never vendor-specific Architecture Roles. Hands and Information Event authority remain separate.",
+              "effective_instructions": "OC exposes one stable Resident domain for persistent Provider declarations and unattended Automation Definitions and Runs. Providers remain replaceable runtime components: API-managed adapters may execute control commands, while Agent-reported adapters only record bounded observations through OC MCP. Provider instances are dynamic data below the Runtime resident Role, never vendor-specific Architecture Roles. Hands and Information Event authority remain separate.",
               "post_process_ref": null,
               "pre_process_ref": null
             },
@@ -10941,7 +10563,7 @@
                     "classification": "deployment-declaration",
                     "key": "deployment",
                     "owner": "Operations",
-                    "source": "oc_app/modules/operations/adapters/declaration_data/core/deployed_units.yaml"
+                    "source": "tools/architecture/contracts/system/owners.yaml"
                   }
                 ]
               }
@@ -11042,11 +10664,6 @@
               {
                 "kind": "role",
                 "ref": "one-creator-business/work",
-                "slot": "child"
-              },
-              {
-                "kind": "role",
-                "ref": "one-creator-business/infrastructure",
                 "slot": "child"
               },
               {
@@ -11185,39 +10802,6 @@
           },
           {
             "dependents": [],
-            "description": "Own machine identity and assurance exposed to OC business policy.",
-            "extensions": {
-              "one-creator/source": {
-                "items": [
-                  {
-                    "classification": "runtime-domain-projection",
-                    "key": "business-domain-catalog",
-                    "owner": "OC App owner modules",
-                    "source": "oc_app/bootstrap/application.py"
-                  }
-                ]
-              }
-            },
-            "kind": "role",
-            "members": [],
-            "name": "infrastructure",
-            "ordinal": 3,
-            "parent_ref": "one-creator-business",
-            "plane": "model",
-            "presentation": null,
-            "ref": "one-creator-business/infrastructure",
-            "role": {
-              "authored_instructions": "Runtime owner: Infrastructure. Machine declarations are stable authority; live Host and Session readiness belongs to the responsible provider. Representative Runtime capability: `infrastructure/machines/get`. This Architecture node is context only: it has no Binding and cannot invoke the Runtime capability. Execution requires a separate authorized Runtime MCP session.",
-              "effective_instructions": "Runtime owner: Infrastructure. Machine declarations are stable authority; live Host and Session readiness belongs to the responsible provider. Representative Runtime capability: `infrastructure/machines/get`. This Architecture node is context only: it has no Binding and cannot invoke the Runtime capability. Execution requires a separate authorized Runtime MCP session.",
-              "post_process_ref": null,
-              "pre_process_ref": null
-            },
-            "skill": null,
-            "tool": null,
-            "uses": []
-          },
-          {
-            "dependents": [],
             "description": "Own Profiles, Hands, Skills, roster composition, and declaration decisions.",
             "extensions": {
               "one-creator/source": {
@@ -11234,7 +10818,7 @@
             "kind": "role",
             "members": [],
             "name": "team",
-            "ordinal": 4,
+            "ordinal": 3,
             "parent_ref": "one-creator-business",
             "plane": "model",
             "presentation": null,
@@ -11267,7 +10851,7 @@
             "kind": "role",
             "members": [],
             "name": "account",
-            "ordinal": 5,
+            "ordinal": 4,
             "parent_ref": "one-creator-business",
             "plane": "model",
             "presentation": null,
@@ -11300,7 +10884,7 @@
             "kind": "role",
             "members": [],
             "name": "audit",
-            "ordinal": 6,
+            "ordinal": 5,
             "parent_ref": "one-creator-business",
             "plane": "model",
             "presentation": null,

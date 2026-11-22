@@ -4,7 +4,7 @@ title: "常驻 Agent Provider 接入与日级对账"
 status: current
 owner: operations
 created: "2026-10-27"
-summary: "把无供应商控制 API 的 Muse、Grok Bot 或其他常驻宿主声明为 Agent Reported Provider，并经 OC MCP 上报能力、自动化、运行与连接证据。"
+summary: "把无供应商控制 API 的 Muse、Grok Bot 或其他常驻宿主声明为 Agent Reported Provider，并经 OC MCP 上报能力、自动化与运行证据。"
 related:
   - ../briefs/resident-contexture-capability-tree-detailed-design.md
   - ../design/40-runtime/integrations.md
@@ -29,7 +29,6 @@ OC_RESIDENT_REPORTED_PROVIDERS_JSON=[
     "offers": [
       "automation.schedule",
       "automation.event",
-      "connection.application",
       "computer.browser",
       "computer.desktop",
       "software.control",
@@ -47,12 +46,13 @@ OC_RESIDENT_REPORTED_PROVIDERS_JSON=[
 
 ## 2. 给宿主安装最小协议
 
-宿主只需要现有 OC Runtime MCP、自己的 credential，以及以下四个 typed Tool：
+宿主只需要现有 OC Runtime MCP、自己的 credential，以及以下三个 typed Tool：
 
 - `resident/providers/report-observation`
 - `resident/automations/definitions/report`
 - `resident/automations/runs/report`
-- `resident/connections/report-observation`
+
+OC 不收外部连接上报；宿主连着什么，由它在自己的自述（`agent/inventory`）里说明。
 
 不要给宿主增加 `update-tree`、数据库写权限、Provider Home 扫描上传或通用 Human HTTP report。业务结果仍
 用 Project、Work、Document、Information 等 owner Tool 写入；Resident Tool 只记运行证据。
@@ -69,9 +69,8 @@ OC_RESIDENT_REPORTED_PROVIDERS_JSON=[
 2. 宿主原生自动化新增、修改、暂停或删除：写 Definition snapshot；当前协议用最新快照表达存在对象，删除
    语义待真实 Provider 用例确认后再扩展，不伪造 tombstone。
 3. 一次 Run 进入 queued、running、succeeded、failed 或 cancelled：逐次写 Run transition；终态不能倒退。
-4. Connector 授权、健康或启停变化：写 Connection observation。
 
-另设每日一次全量对账，重新枚举宿主当前能力、Definition 和 Connection，并补写漏掉的变化。日级任务是
+另设每日一次全量对账，重新枚举宿主当前能力和 Definition，并补写漏掉的变化。日级任务是
 兜底，不是实时消息总线。超过 TTL 的记录在 OC 中显示 `stale`，只能解释为“证据过期”，不能解释为“不存在”。
 
 ## 4. 首次接入验收
@@ -84,9 +83,8 @@ OC_RESIDENT_REPORTED_PROVIDERS_JSON=[
    `resident-automation://muse/<encoded-id>` 回读；Cockpit 显示 `AGENT REPORTED`，不出现暂停、删除、立即运行
    等伪控制按钮。
 3. 对同一 Run 上报 running → succeeded，验证乱序、同序号异 digest、终态回退和跨 Provider ref 全被拒绝。
-4. 上报一个无敏感配置的 Connection，Cockpit“系统 → 信息集成”能按 Provider 和 freshness 展示。
-5. 停止上报并越过测试 TTL，验证对象变为 stale 而不是消失；恢复上报后重新 fresh。
-6. 用另一个 principal 尝试写 Muse，必须被 reporter binding 拒绝。
+4. 停止上报并越过测试 TTL，验证对象变为 stale 而不是消失；恢复上报后重新 fresh。
+5. 用另一个 principal 尝试写 Muse，必须被 reporter binding 拒绝。
 
 OC 不控制 Muse 主聊天或云电脑，也不运行、触发、暂停或修改宿主的自动化；即使供应商以后提供控制 API，
 OC 仍只记录宿主上报的事实。

@@ -26,8 +26,6 @@ host:
     # Reclaim its old local image while the feature is disabled; its named data
     # volume remains untouched.
     reclaim_images: [one-creator/happy-server:v3]
-    legacy_compose_projects:
-      agentgateway: [agentgateway]
   capacity:
     disk_path: /
     pre_replace_minimum_free_gib: 4
@@ -58,7 +56,6 @@ deployment:
       - OC_OPENVIKING_URL
       - OC_OPENVIKING_API_KEY
       - OC_OPENVIKING_ROOT_URI
-      - OC_GATEWAY_TOKEN
       - HANDS_WORKSPACE
       - OC_ARCHITECTURE_ALLOWED_HOSTS
       - OC_WINDOWS_HAND_IP
@@ -70,10 +67,6 @@ deployment:
     required_files: [substrate/inference/router/config.yaml]
     managed_paths: ["${OC_STORAGE_ROOT}", "${HANDS_WORKSPACE}"]
   required_projects:
-    - id: agentgateway
-      compose_files: [substrate/tool_access/gateway/docker-compose.agentgateway.yml]
-      profiles: []
-      required_env: [OC_GATEWAY_TOKEN]
     # a-browser/a-win/a-cu are core remote-hand capabilities. These host-network
     # relays are their only container-to-tailnet path to the Windows hand.
     - id: windows-bridges
@@ -91,17 +84,8 @@ deployment:
     - {id: oc-app-live, project: one-creator, kind: http, url: "http://${OC_TS_IP:?OC_TS_IP required}:8932/health/live", statuses: [200]}
     - {id: architecture-ready, project: one-creator, kind: http, url: "http://${OC_TS_IP:?OC_TS_IP required}:8933/health/ready", statuses: [200]}
     - {id: router-models, project: one-creator, kind: http, url: "http://127.0.0.1:8317/v1/models", statuses: [200], headers: {Authorization: "Bearer ${OC_ROUTER_HEALTH_KEY:-local-router-key}"}}
-    - {id: playwright-mcp, project: one-creator, kind: mcp, url: "http://127.0.0.1:8931/mcp", statuses: [200]}
-    - {id: lark-mcp, project: one-creator, kind: mcp, url: "http://127.0.0.1:3001/mcp", statuses: [200]}
-    - {id: agentgateway-playwright, project: agentgateway, kind: mcp, url: "http://127.0.0.1:8955/bindings/playwright", statuses: [200], headers: {Authorization: "Bearer ${OC_GATEWAY_TOKEN:?OC_GATEWAY_TOKEN required}"}}
-    # Cointent is a remote-backed binding and has occasionally completed just
-    # beyond the default 8 s MCP probe window. Keep every local probe strict;
-    # only this declared external boundary receives a 15 s allowance.
-    - {id: agentgateway-cointent, project: agentgateway, kind: mcp, url: "http://127.0.0.1:8955/bindings/cointent", statuses: [200], timeout_seconds: 15, headers: {Authorization: "Bearer ${OC_GATEWAY_TOKEN:?OC_GATEWAY_TOKEN required}"}}
     - {id: happy-health, project: happy, feature: happy-relay, kind: http, url: "http://127.0.0.1:3005/", statuses: [200, 302, 401]}
     - {id: openviking-ready, project: openviking, kind: http, url: "http://${OC_OPENVIKING_BIND_IP:-127.0.0.1}:${OC_OPENVIKING_PORT:-1933}/ready", statuses: [200]}
-    - {id: l3-http-bridge, project: agentgateway, feature: l3-bridges, kind: tcp, host: 172.18.0.1, port: 2280}
-    - {id: l3-dmz-bridge, project: agentgateway, feature: l3-bridges, kind: tcp, host: 172.18.0.1, port: 8100}
     - {id: windows-browser-bridge, project: windows-bridges, kind: tcp, host: "${OC_BRIDGE_BIND_IP:-172.17.0.1}", port: 8931}
     - {id: windows-win-bridge, project: windows-bridges, kind: tcp, host: "${OC_BRIDGE_BIND_IP:-172.17.0.1}", port: 8951}
     - {id: windows-cu-bridge, project: windows-bridges, kind: tcp, host: "${OC_BRIDGE_BIND_IP:-172.17.0.1}", port: 8971}
@@ -111,12 +95,8 @@ deployment:
       required_env: [OC_HAPPY_PUBLIC_URL, OC_HAPPY_TAILSCALE_IP]
       projects:
         - {id: happy, compose_files: [hands/remote_access/happy/docker-compose.yml], profiles: []}
-    l3-bridges:
-      required_env: [L3_HOST_IP]
-      project_profiles: {agentgateway: [l3]}
   exclusions:
     - {id: derper, reason: "connectivity-critical external runtime; core apply must never stop, recreate or restart it"}
-    - {id: agentgateway-test, reason: "test-only profile; never deploy in production"}
     - {id: shadowbox, reason: "not declared by origin/master; external to the OC production target"}
     - {id: legacy-beijing-ssh-bridge, reason: "historical manual container; no origin/master owner contract"}
   post_apply: [host-cron]
@@ -124,12 +104,8 @@ deployment:
   env_rules:
     minimum_lengths:
       OC_ACCOUNT_SESSION_SECRET: 32
-      OC_GATEWAY_TOKEN: 20
 units:
   - {id: substrate/inference/router, fragment: substrate/inference/router/compose.yaml}
-  - {id: substrate/tool-access/playwright, fragment: substrate/tool_access/providers/playwright/compose.yaml}
-  - {id: substrate/tool-access/github, fragment: substrate/tool_access/providers/github/compose.yaml}
-  - {id: substrate/tool-access/lark, fragment: substrate/tool_access/providers/lark/compose.yaml}
   - id: oc-app
     fragment: oc_app/runtime/compose.yaml
     recovery: {recipe: storage/storage-ops/recovery.json, enabled: true, required: true}

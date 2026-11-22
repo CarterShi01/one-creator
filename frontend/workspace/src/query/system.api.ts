@@ -1,5 +1,4 @@
 import type { SystemPage } from "@oc/contract/experience";
-import type { ExternalToolsPage } from "@oc/contract/external-tools";
 import type { InstanceAddress, InstanceAddressRequest } from "@oc/contract/instance-address";
 import type { InstanceUpdate } from "@oc/contract/instance-update";
 import { apiClient } from "./api-client";
@@ -42,7 +41,6 @@ export interface MyAccess {
 }
 export const systemApi = {
   status: async (signal?: AbortSignal): Promise<SystemPage> => systemStatusPage(operationReader(), await currentPrincipal(signal)),
-  externalTools: (signal?: AbortSignal) => apiClient.get<ExternalToolsPage>("/v1/system/external-tools", signal),
   address: (signal?: AbortSignal) => apiClient.get<InstanceAddress>("/v1/system/address", signal),
   changeAddress: (request: InstanceAddressRequest) => apiClient.request<InstanceAddress>("/v1/system/address", {
     method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(request),

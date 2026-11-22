@@ -73,8 +73,7 @@ class MCPClient:
         queue = [(r["ref"], ()) for r in root["roles"] if r["name"] == "resident"]
         expected = {("providers", "report-observation"): "capability",
             ("automations", "definitions", "report"): "definition",
-            ("automations", "runs", "report"): "run",
-            ("connections", "report-observation"): "connection"}
+            ("automations", "runs", "report"): "run"}
         found = {}
         while queue:
             ref, path = queue.pop(0)
@@ -93,7 +92,7 @@ class MCPClient:
 
 def report(row, provider_id):
     """Explicit four-contract fixtures, not a native evidence translator."""
-    from oc_app.modules.resident.domain import automation_ref, connection_ref, provider_ref, run_ref
+    from oc_app.modules.resident.domain import automation_ref, provider_ref, run_ref
     provider = provider_ref(provider_id)
     kind, facts = row["kind"], row["facts"]
     common = dict(provider_ref=provider, observed_at=row["observed_at"],
@@ -122,12 +121,7 @@ def report(row, provider_id):
             **{k: args[k] for k in ("automation_ref", "provider_ref", "state", "summary", "result_refs", "usage", "evidence_digest", "observed_at")},
             output_available=False, supported_actions=["read"])
     else:
-        target, stored_kind = connection_ref(provider_id, row["subject"]), kind
-        declaration = dict(name=row["subject"], kind="connector", direction="internal", description="")
-        args = dict(common, connection_ref=target, generation=number, state="connected", detail_code="", declaration=declaration)
-        payload = dict(schema="oc.resident-connection/1", ref=target, provider_ref=provider,
-            **declaration, **{k: args[k] for k in ("state", "detail_code", "evidence_digest", "observed_at")},
-            control_mode="agent-reported", supported_actions=["read"])
+        raise ValueError("unsupported Resident report kind")
     digest = hashlib.sha256(json.dumps(payload, ensure_ascii=False, sort_keys=True,
         separators=(",", ":")).encode()).hexdigest()
     return args, stored_kind, target, digest

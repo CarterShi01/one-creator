@@ -12,9 +12,8 @@ import "@/floorplans/floorplans.css";
 import "@/ui/patterns/patterns.css";
 import "@/app/workspace/workspace-application.css";
 import { PRODUCT_NAME } from "@/platform/product-entry";
-import { readCompatibilityReturn } from "../../mobile-next/mobile-compat";
 import { SurfaceWorkspace } from "@/app/workspace/SurfaceWorkspace";
-import { WorkspaceLink as AppLink, currentWorkspaceHref as currentHref, navigateWorkspace as navigate } from "@/app/workspace/workspace-route";
+import { WorkspaceLink as AppLink, navigateWorkspace as navigate } from "@/app/workspace/workspace-route";
 
 const appVersion = import.meta.env.VITE_APP_VERSION ?? "dev";
 const buildRevision = import.meta.env.VITE_BUILD_REVISION ?? "local";
@@ -43,9 +42,6 @@ function BrowserWorkspaceShell({ principal, onLogout, controller }: WorkspaceShe
   const navigationCollapsed = usePreferences(selectContextNavCollapsed);
   const setNavigationCollapsed = usePreferences((state) => state.setContextNavCollapsed);
   const moreButtonRef = useRef<HTMLButtonElement>(null);
-  const principalScope = `${principal.principal?.kind ?? "account"}:${principal.principal?.id ?? principal.user ?? "anonymous"}`;
-  const compatibilityReturn = readCompatibilityReturn(principalScope);
-  const showCompatibilityReturn = compatibilityReturn?.targetHref === currentHref();
   useEffect(() => {
     const query = window.matchMedia("(max-width: 1023px)");
     const update = (event: MediaQueryListEvent) => {
@@ -70,7 +66,6 @@ function BrowserWorkspaceShell({ principal, onLogout, controller }: WorkspaceShe
     || accountEmail
     || (principal.bypass ? "本地预览" : "本机账户");
   return <>
-    {showCompatibilityReturn ? <aside className="oc-mobile-compatibility" aria-label="Mobile Next 兼容返回"><a href="/m/chat">← 返回对话</a><span>{compatibilityReturn.context?.label ?? "完整网页版"}</span></aside> : null}
     <a className="oc-skip-link" href="#oc-next-workspace">跳到主要工作面</a>
     <F0ContextShell
       label={`${PRODUCT_NAME} 工作台应用壳`}

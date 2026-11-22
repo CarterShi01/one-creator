@@ -107,7 +107,7 @@ class ChangeStreamHttpApplication:
                 if isinstance(value, dict):
                     return any(
                         (key in {"id", "ref", "user_id", "principal_ref", "event_id", "slug",
-                                 "task_id", "provider_ref", "connection_ref",
+                                 "task_id", "provider_ref",
                                  "automation_ref", "draft_id", "run_id"}
                          and isinstance(item, str) and item in identifiers)
                         or (isinstance(item, (list, dict)) and contains(item))

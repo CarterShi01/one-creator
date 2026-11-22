@@ -67,10 +67,7 @@ function surfaceParamKeys(params: Partial<Record<RouteParam, string>>): readonly
   if (v === "projects") return ["v", "tag", "obj", "dim", "group", "q", "path", "doc"];
   if (v === "team") return ["v", "q", "obj"];
   if (v === "work") return ["v", "work_view", "project", "q", "task", "sel"];
-  if (v === "onboarding") return params.system === "infra"
-    ? ["v", "system", "axis", "q", "bucket", "obj"]
-    : params.system === "health" ? ["v", "system", "source", "health_view"]
-    : params.system === "integrations" ? ["v", "system", "capability"]
+  if (v === "onboarding") return params.system === "health" ? ["v", "system", "source", "health_view"]
     : params.system === "files" ? ["v", "system", "path"]
     : params.system === "architecture" ? ["v", "system", "role_surface", "role_ref"]
     : ["v", "system", "connection_view"];
@@ -390,13 +387,23 @@ function applyDefaults(params: Partial<Record<RouteParam, string>>): void {
     }
   }
   if (params.v === "onboarding") {
-    if (!new Set(["connections", "integrations", "health", "infra", "files", "architecture"]).has(params.system ?? "connections")) delete params.system;
-    if (!params.system && !new Set(["external-tools", "members", "address", "update"]).has(params.connection_view ?? "")) params.connection_view = "members";
+    // 信息集成 and 基础设施 (and the external-tools tab) were retired; their old
+    // links land on the health page or on members.
+    if (params.system === "infra" || params.system === "integrations") {
+      params.system = "health";
+      delete params.axis;
+      delete params.bucket;
+      delete params.capability;
+      delete params.obj;
+      delete params.q;
+    }
+    if (params.connection_view === "external-tools") params.connection_view = "members";
+    if (!new Set(["connections", "health", "files", "architecture"]).has(params.system ?? "connections")) delete params.system;
+    if (!params.system && !new Set(["members", "address", "update"]).has(params.connection_view ?? "")) params.connection_view = "members";
     if (params.system === "health") {
       if (!new Set(["sources", "storage"]).has(params.health_view ?? "sources")) params.health_view = "sources";
       if ((params.health_view ?? "sources") === "sources") delete params.health_view;
     }
-    if (params.system === "infra" && (params.axis ?? "bucket") === "bucket") delete params.axis;
     if (params.system === "files" && params.path !== undefined) {
       const path = params.path.replace(/^\/+|\/+$/g, "");
       if (!path || path.split("/").some((part) => part === "" || part === "." || part === "..")) delete params.path;

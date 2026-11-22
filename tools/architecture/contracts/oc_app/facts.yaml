@@ -142,13 +142,3 @@ facts:
     cas/idempotency: stable audit event id
     projection: audit query index
     recovery: outbox replay and append-only backup
-  - fact: substrate-machine-and-operations-graph
-    owner_module: infrastructure
-    authority_kind: code-declaration
-    authority_location: substrate/machines plus owner runtime fragments and generated Operations projection
-    writer: pull-request; no runtime writer
-    readers: [deployment, agent]
-    transaction: schema and domain validation in CI
-    cas/idempotency: git commit and globally unique declaration ids
-    projection: derived edge graph and reconciliation report
-    recovery: rebuild from Git declarations

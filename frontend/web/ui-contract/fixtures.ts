@@ -160,7 +160,6 @@ export async function mockSpaceAuthorities(page: Page, space: SpaceFixture = m5S
   await page.route("**/v1/team/roster", get(() => raw.roster));
   await page.route("**/v1/team/resources", get(() => raw.resources));
   await page.route("**/v1/team/drafts", get(() => raw.drafts));
-  await page.route("**/v1/operations/catalog", get(() => raw.catalog));
 }
 
 export async function mockM5Api(page: Page) {
@@ -562,16 +561,6 @@ export async function mockM6TodayApi(page: Page) {
   let disposition: Record<string, unknown> | null = null;
   await page.route("**/v1/notifications/capabilities", (route) => route.fulfill({ json: { ok: true, configured: false, public_key: "", minimum_severities: ["high", "critical"] } }));
   await page.route("**/v1/notifications/subscriptions", (route) => route.fulfill({ json: { ok: true, subscriptions: [] } }));
-  await page.route("**/v1/resident/{providers,connections?*}", (route) => route.fulfill({ json: {
-    schema: "oc.resident-connections-page/1", observed_at: "2026-09-06T09:30:00+08:00", partial: false, sources: [],
-    providers: [{ ref: "resident-provider://external-fixture", kind: "external", display_name: "External Agent", state: "ready", control_mode: "agent-reported", offers: ["connection.inbound", "connection.application", "connection.outbound"], supported_actions: ["read"], observed_at: "2026-09-06T09:30:00+08:00", freshness: { state: "fresh", ttl_seconds: 60 } }],
-    connections: [
-      { ref: "resident-connection://external-fixture/lark-ingress", provider_ref: "resident-provider://external-fixture", name: "飞书群消息", kind: "connector", direction: "inbound", state: "declared", description: "通过飞书长连接接收群消息。", implementation: "LangBot", evidence: "外部上报；运行健康由系统页观测", detail_code: "", observed_at: "2026-09-06T09:30:00+08:00", control_mode: "agent-reported", supported_actions: ["read"], freshness: { state: "fresh" } },
-      { ref: "resident-connection://external-fixture/feed-ingress", provider_ref: "resident-provider://external-fixture", name: "新闻与订阅源", kind: "connector", direction: "inbound", state: "declared", description: "周期采集异构新闻和订阅源。", implementation: "RSSHub", evidence: "外部上报；运行健康由系统页观测", detail_code: "", observed_at: "2026-09-06T09:30:00+08:00", control_mode: "agent-reported", supported_actions: ["read"], freshness: { state: "fresh" } },
-      { ref: "resident-connection://external-fixture/oc-app", provider_ref: "resident-provider://external-fixture", name: "OC App · Contexture", kind: "tool-plane", direction: "internal", state: "connected", description: "访问 One-Creator 权威业务对象。", implementation: "OC MCP", evidence: "外部上报", detail_code: "", observed_at: "2026-09-06T09:30:00+08:00", control_mode: "agent-reported", supported_actions: ["read"], freshness: { state: "fresh" } },
-      { ref: "resident-connection://external-fixture/lark-outgress", provider_ref: "resident-provider://external-fixture", name: "飞书回复与通知", kind: "connector", direction: "outbound", state: "declared", description: "消费 Information Outbox。", implementation: "Feishu OpenAPI", evidence: "外部上报；运行健康由系统页观测", detail_code: "", observed_at: "2026-09-06T09:30:00+08:00", control_mode: "agent-reported", supported_actions: ["read"], freshness: { state: "fresh" } },
-    ],
-  } }));
   await page.route("**/v1/messages/*/*", async (route) => {
     const request = route.request();
     const operation = /\/(read|snooze|acknowledge)$/.exec(new URL(request.url()).pathname)?.[1];
@@ -701,13 +690,6 @@ export async function mockM6KnowledgeSystemApi(page: Page) {
     schema: "oc.instance-update/1", managed: false, automatic: false,
     current_release: null, current_version: null, phase: "idle", can_update: false,
   } }));
-  await page.route("**/v1/system/external-tools", (route) => route.fulfill({ contentType: "application/json", body: JSON.stringify({
-    schema: "oc.external-tools/1", observed_at: "2026-09-01T21:05:00+08:00", source: { ok: true, state: "ok" }, count: 2,
-    external_tools: [
-      { binding_id: "a-win", target: "a-win", route: "/bindings/a-win", role_ref: "team/windows-vps-operation/windows-ui", state: "ready", declared_tool_count: 19, contract_digest: "sha256:declared", observed_tool_count: 19, observed_digest: "sha256:observed", last_initialized: "2026-09-01T21:04:00+08:00", last_success: "2026-09-01T21:04:30+08:00", last_failure: null, error: null, next_retry: null, deployed_unit_ref: "deployed-unit://core/agentgateway" },
-      { binding_id: "a-cu", target: "a-cu", route: "/bindings/a-cu", role_ref: "team/windows-vps-operation/computer-use", state: "unavailable", declared_tool_count: 9, contract_digest: "sha256:declared", observed_tool_count: null, observed_digest: null, last_initialized: null, last_success: null, last_failure: "2026-09-01T21:04:20+08:00", error: "target unavailable", next_retry: "2026-09-01T21:05:20+08:00", deployed_unit_ref: "deployed-unit://core/agentgateway" },
-    ],
-  }) }));
 }
 
 export async function mockReportedAutomationApi(page: Page) {

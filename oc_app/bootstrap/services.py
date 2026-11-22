@@ -82,13 +82,7 @@ from ..modules.notifications import (
 )
 from ..modules.notifications.adapters.agent_plugins import configured_agent_notification_publisher
 from ..capabilities.team import declarations as team_declarations
-from substrate.machines.adapters import MachineDeclarationRepository
-from substrate.machines.application import MachineCatalog
-from ..modules.operations.adapters import (
-    OperationsDeclarationRepository,
-    PersistedOperationsProjection,
-)
-from ..modules.operations.application import InstanceAddress, InstanceUpdate, OperationsApplication
+from ..modules.operations.application import InstanceAddress, InstanceUpdate
 from .message_integrations import (
     ProjectKnowledgeMessageProjection,
     configured_message_recipient_ref,
@@ -104,9 +98,6 @@ from contexture import current_principal
 from ..platform.storage_health import StorageHealthApplication
 from .live_access import LiveAccessResolver
 from .access_administration import ProjectAccessAdministration, TenantAccessAdministration
-from ..platform.connectors.agent_gateway import (
-    ExternalToolsProjection, ExternalToolStatusRegistry,
-)
 from .runtime_profile import selected_runtime_profile
 
 
@@ -128,12 +119,7 @@ class ApplicationServices:
                  account_session_secret=None, account_session_ttl=None,
                  tenant_id: str | None = None,
                  authorization_enforced: bool | None = None,
-                 external_tool_status_registry: ExternalToolStatusRegistry | None = None,
                  team_catalog: ProfileCatalog | None = None) -> None:
-        if external_tool_status_registry is None:
-            # Team external-tool bindings were removed in 2026-11: nothing to list.
-            external_tool_status_registry = ExternalToolStatusRegistry(())
-        self.external_tools_api = ExternalToolsProjection(external_tool_status_registry)
         from ..capabilities.action_catalog import ActionCatalog
         self.actions_api = ActionCatalog()
         self.account_session_secret = (account_session_tokens.secret_from_environment()
@@ -154,9 +140,7 @@ class ApplicationServices:
         )
         from oc_app.platform.resource_changes import ChangePublisher
         self.resource_changes = ChangePublisher()
-        external_tool_status_registry.bind_changes(self.resource_changes)
         self.runtime_profile = selected_runtime_profile()
-        personal = self.runtime_profile == "personal"
         catalog, self.storage_runtime = configure_storage(
             path=goal_db_path, storage_root=storage_root, catalog=storage_catalog, runtime=sql_runtime,
         )
@@ -380,29 +364,6 @@ class ApplicationServices:
             )),
         )
         self.project_api.knowledge = self.project_knowledge_api
-        if personal:
-            personal_declarations = (
-                Path(__file__).resolve().parents[1]
-                / "modules/operations/adapters/declaration_data/personal"
-            )
-            self.machine_declarations = MachineDeclarationRepository(personal_declarations)
-            self.operations_declarations = OperationsDeclarationRepository(
-                core=personal_declarations,
-                operations_core=personal_declarations,
-                gateway_config=personal_declarations / "no-private-gateway.yaml",
-                generated_operations=None,
-            )
-        else:
-            self.machine_declarations = MachineDeclarationRepository()
-            self.operations_declarations = OperationsDeclarationRepository()
-        operational_projection = PersistedOperationsProjection()
-        self.infrastructure_api = MachineCatalog(self.machine_declarations)
-        self.operations_api = OperationsApplication(
-            self.operations_declarations, operational_projection,
-            authorize=lambda action: self._authorize_tenant_resource(
-                action, "operations.deployed-unit-health",
-            ),
-        )
         self.work_lease_repository = ObjectDbLeaseRepository(factory=self.relational)
         self.work_lease_api = WorkLeaseApplication(
             self.work_api, self.work_lease_repository,

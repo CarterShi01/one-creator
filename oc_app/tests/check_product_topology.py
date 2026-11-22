@@ -24,13 +24,10 @@ def check() -> None:
     assert "hermes" not in json.dumps(owner).lower()
     # OC App starts on its own: no Agent runtime or automation engine precedes it.
     assert "depends_on" not in services["oc-app"]
-    assert "OC_GATEWAY_URL=http://oc-agentgateway:3000" in owner["oc-app"]["environment"]
+    # The Team external-tool gateway was retired: OC App gets no gateway address or token.
+    assert not any("OC_GATEWAY" in item for item in owner["oc-app"]["environment"])
     assert "OC_RESIDENT_REPORTED_PROVIDERS_JSON=${OC_RESIDENT_REPORTED_PROVIDERS_JSON:-[]}" in owner["oc-app"]["environment"]
-    gateway = yaml.safe_load((ROOT / "substrate/tool_access/gateway/docker-compose.agentgateway.yml").read_text())
-    product_gateway = gateway["services"]["agentgateway"]
-    assert "hermes" not in json.dumps(product_gateway).lower()
-    assert gateway["networks"]["oc-runtime-net"]["external"] is True
-    assert gateway["networks"]["oc-runtime-net"]["name"] == yaml.safe_load(compose)["networks"]["oc-runtime-net"]["name"]
+    assert not (ROOT / "substrate/tool_access").exists()
 
     selection = yaml.safe_load((ROOT / "ops/environments/core.yaml").read_text())
     deployment = selection["deployment"]

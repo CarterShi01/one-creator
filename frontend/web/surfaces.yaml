@@ -192,42 +192,16 @@ surfaces:
     migration: migrate
     status: complete
 
-  - id: system.integrations
-    title: 系统 / 信息集成
-    canonical_route: "/?v=onboarding&system=integrations"
-    legacy_match: "today_view=connections|v=assistant&assistant=capabilities"
-    route_params: [v, system, capability]
-    platforms: [desktop, web]
-    floorplan: F4-hierarchy-browser
-    reads: [information.connections]
-    actions: []
-    priority: 24
-    migration: migrate
-    status: complete
-
   - id: system.health
     title: 系统 / 健康
     canonical_route: "/?v=onboarding&system=health"
-    legacy_match: "v=onboarding&system=health|v=storage"
+    legacy_match: "v=onboarding&system=health|v=storage|v=onboarding&system=integrations|v=onboarding&system=infra|today_view=connections|v=assistant&assistant=capabilities|v=map&kind=infra|v=infra"
     route_params: [v, system, health_view, source]
     platforms: [desktop, web]
     floorplan: F5-dense-operations
     reads: [system]
     actions: []
     priority: 25
-    migration: migrate
-    status: complete
-
-  - id: system.infrastructure
-    title: 系统 / 基础设施
-    canonical_route: "/?v=onboarding&system=infra"
-    legacy_match: "v=map&kind=infra|v=infra"
-    route_params: [v, system, axis, q, bucket, obj]
-    platforms: [desktop, web]
-    floorplan: F5-dense-operations
-    reads: [space, resource]
-    actions: [ui.select-object]
-    priority: 26
     migration: migrate
     status: complete
 

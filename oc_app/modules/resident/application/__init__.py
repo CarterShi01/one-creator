@@ -1,10 +1,10 @@
 from .ports import (
-    ResidentAutomationBackend, ResidentConnectionBackend, ResidentProviderDescriptor,
+    ResidentAutomationBackend, ResidentProviderDescriptor,
     ResidentProviderRegistration,
 )
 from .service import ResidentApplication
 
 __all__ = [
-    "ResidentApplication", "ResidentAutomationBackend", "ResidentConnectionBackend",
+    "ResidentApplication", "ResidentAutomationBackend",
     "ResidentProviderDescriptor", "ResidentProviderRegistration",
 ]

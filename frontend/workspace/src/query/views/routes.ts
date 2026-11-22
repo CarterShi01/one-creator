@@ -7,7 +7,7 @@ import type { ActionFlowDescriptor } from "@oc/contract/action-flow";
 import type { MessagePage, MessageView } from "@oc/contract/message";
 import type { AuditStatus, RecordAppendRequest } from "@oc/contract/receipt";
 import type { ResidentAutomation, ResidentAutomationPage,
-  ResidentConnectionsPage, ResidentRunOutput, ResidentRunPage } from "@oc/contract/resident";
+  ResidentRunOutput, ResidentRunPage } from "@oc/contract/resident";
 import { NAV_KEYS, type NavKey } from "@oc/contract/surface";
 import type { ManagedTeamTreeSnapshot } from "@oc/contract/team-tree";
 import { actionFlowsFor } from "./actions";
@@ -15,7 +15,7 @@ import { messagePage, messageView } from "./messages";
 import { rejected, type OcReader } from "./reader";
 import { appendRecord } from "./records";
 import { residentAutomation, residentAutomationPage,
-  residentConnectionsPage, residentRunOutput, residentRunPage, validResidentRef } from "./resident";
+  residentRunOutput, residentRunPage, validResidentRef } from "./resident";
 import type { ViewPrincipal } from "./space";
 import { readTeamTreeSnapshot } from "./team-tree";
 
@@ -55,14 +55,6 @@ export async function residentRunOutputView(reader: OcReader, ref: string, outpu
     `/v1/resident/automation-run-output?run_ref=${encodeURIComponent(ref)}&output_ref=${encodeURIComponent(outputRef)}&byte_budget=262144`, signal));
   if (!output) throw rejected(404, "not_found");
   return output;
-}
-
-export async function residentConnections(reader: OcReader, signal?: AbortSignal): Promise<ResidentConnectionsPage> {
-  const [providers, connections] = await Promise.all([
-    reader.get("/v1/resident/providers", signal),
-    reader.get("/v1/resident/connections?limit=500", signal),
-  ]);
-  return residentConnectionsPage(providers, connections);
 }
 
 // ---- Messages ---------------------------------------------------------------

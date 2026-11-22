@@ -19,8 +19,6 @@ EXPECTED = {
     "resident/automations/definitions/report",
     "resident/automations/runs/list", "resident/automations/runs/get",
     "resident/automations/runs/get-output", "resident/automations/runs/report",
-    "resident/connections/list", "resident/connections/get",
-    "resident/connections/report-observation",
 }
 
 
@@ -43,7 +41,7 @@ async def check() -> None:
 
             root = await api.open("resident")
             assert {item["ref"] for item in root["roles"]} == {
-                "resident/providers", "resident/automations", "resident/connections",
+                "resident/providers", "resident/automations",
             }
             assert {item["ref"] for item in root["tools"]} == {"resident/manifest"}
             assert "resident/automations/definitions/create" not in str(root)

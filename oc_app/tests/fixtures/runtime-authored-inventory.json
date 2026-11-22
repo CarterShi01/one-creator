@@ -171,21 +171,6 @@
    "ref": "work/list-comments"
   },
   {
-   "ref": "infrastructure"
-  },
-  {
-   "ref": "infrastructure/machines"
-  },
-  {
-   "ref": "infrastructure/machines/list"
-  },
-  {
-   "ref": "infrastructure/machines/get"
-  },
-  {
-   "ref": "infrastructure/machines/validate"
-  },
-  {
    "ref": "team"
   },
   {
@@ -555,21 +540,6 @@
    "ref": "resident/automations/runs/report"
   },
   {
-   "ref": "resident/connections"
-  },
-  {
-   "ref": "resident/connections/diagnose-connection"
-  },
-  {
-   "ref": "resident/connections/list"
-  },
-  {
-   "ref": "resident/connections/get"
-  },
-  {
-   "ref": "resident/connections/report-observation"
-  },
-  {
    "ref": "resident/manifest"
   },
   {
@@ -690,18 +660,6 @@
    "ref": "work/root-task-execution/root-task-result/project-knowledge",
    "instructions": "This is the Root Task's long-term knowledge decision, not a copy of its whole Context. Review the Root findings and select only conclusions that remain useful across future Tasks. A proposal must cite this Root Task's findings.md and may cite only sources in the same Root Context. Choose one of product, design, adr, research, runbook, or reference; rewrite the result as a standalone curated document and use a stable idempotency key. Once approved it is written to project://<project>/context/<genre>/<path>; to replace an existing document, pass its current etag as expected_target_etag. If no result deserves long-term publication, report that decision and create no candidate. The owner's review may remain pending; report pending, rejected, or applied exactly as returned and never bypass approval or claim that a proposal is already published.",
    "source_sha256": "7bcaed2084aee124d396547268744e295f5a36729445102a74c0f71a619f1cfc",
-   "uses": []
-  },
-  {
-   "ref": "infrastructure",
-   "instructions": "Machine identity is declared by Substrate; OC tracks no live Host or Agent Session.",
-   "source_sha256": "51fd9eb626e2f77914d8b0ecefee97601d4f61f595c41a7d6cf28ccda615c31d",
-   "uses": []
-  },
-  {
-   "ref": "infrastructure/machines",
-   "instructions": "Machine declarations are desired identity; live Agent Host state belongs to Runtime.",
-   "source_sha256": "1787f221bc75e552d14bcb647e1f80c05d50dfa7b427231d8e3982be9f3af8e6",
    "uses": []
   },
   {
@@ -1230,8 +1188,8 @@
   },
   {
    "ref": "resident",
-   "instructions": "Use providers to inspect which persistent Agent runtimes are bound and what they can currently offer. Use automations for unattended definitions and their runs. Use connections for external channels, data sources, and applications reachable through those providers. Treat every returned ref as opaque. Provider unavailability never proves that its objects do not exist. Read the target and its supported_actions before a write, never send raw credentials, and re-read owner truth after every write receipt. Machine identity belongs to infrastructure, Code Agent Sessions belong to hands, and Team tool routing belongs to agentgateway.",
-   "source_sha256": "b6e2e3c127c755356dde75f610c7dfe4a1cd90d0c0e3873a75f4f6ba3cf60082",
+   "instructions": "Use providers to inspect which persistent Agent runtimes are bound and what they can currently offer. Use automations for unattended definitions and their runs. Treat every returned ref as opaque. Provider unavailability never proves that its objects do not exist. Read the target and its supported_actions before a write, never send raw credentials, and re-read owner truth after every write receipt. Code Agent Sessions belong to hands; what an Agent is connected to belongs to its self-description.",
+   "source_sha256": "181b49b4e05f4aaefe6933153d907ee463e59179fdffdd28b1b203fa3a2bad45",
    "uses": []
   },
   {
@@ -1266,22 +1224,6 @@
    "instructions": "The owning Agent reports each Run state transition. List bounded Run metadata before reading an output body; never infer business completion from provider success alone, and keep unknown when the Agent has not reported a terminal state. OC cannot start or retry a Run.",
    "source_sha256": "6fc334d110e244213d9b874b86d4e65f25b20e584b64c35a58b6af5debb0fda2",
    "uses": []
-  },
-  {
-   "ref": "resident/connections",
-   "instructions": "A Resident Connection is a provider-facing external integration, not an OC Machine, program credential, or Team tool route. List first, then get the exact connection_ref. Distinguish declaration from live evidence and preserve stale or unavailable state. Never expose raw credentials, never treat a configured file as proof of connectivity, and never infer that an Information event was processed merely because its ingress is connected.",
-   "source_sha256": "fde4bc2afed13547cc93287e0605b2bc7136344072c5a5ea575c09fd9f95910f",
-   "uses": []
-  },
-  {
-   "ref": "resident/connections/diagnose-connection",
-   "instructions": "1. List Connections while preserving source warnings. 2. Get the exact connection_ref and its Provider. 3. Compare declaration, authorization state, last passive evidence, freshness, and supported_actions. 4. Separate provider outage, expired authorization, connector failure, and downstream Information processing failure. 5. Report evidence and the narrowest next action; do not send a test message or change configuration while diagnosing.",
-   "source_sha256": "3afaf4fd7870c3322796964defc1d43803ba25b439be53fe8eb2c0eaa9b1b10c",
-   "uses": [
-    "resident/connections/list",
-    "resident/connections/get",
-    "resident/providers/get"
-   ]
   },
   {
    "ref": "audit",

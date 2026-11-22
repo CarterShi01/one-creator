@@ -61,7 +61,7 @@ Team 没有外部来源搜索、候选检查或送审流水线，也没有 Skill
 OC 不安装、运行或回读任何 Team 定时任务。主机上由更早版本写入、运行 `python -m skillopt_sleep` 的 crontab 行
 （Windows 上是计划任务）不会被自动移除，需要在主机上手工删除（`crontab -l` 查找；Windows 在「任务计划程序」里删除），
 否则会继续按时启动并失败。
-内置成员保留职责、[Skill](../glossary.md#skill) 与做法，名下没有转发外部服务的 Tool；系统 › 外部工具因此显示为空。
+内置成员保留职责、[Skill](../glossary.md#skill) 与做法，名下没有转发外部服务的 Tool。
 
 Team 的动作（`oc_app/capabilities/team/actions.py`）：集合上「招新成员」`team/hire`（写一份 add_profile 草稿）、
 「沉淀能力」`team/capture`、「问问谁合适」`team/consult`、「整理团队」`team/organize`（update_profile /

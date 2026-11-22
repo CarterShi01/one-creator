@@ -3,10 +3,9 @@ import { useQuery } from "@tanstack/react-query";
 import { admissionApi, probeQueries, queryClient } from "@/query";
 import { MobileAdmission } from "./MobileAdmission";
 import { MobileMessagesSurface } from "./MobileMessagesSurface";
-import { MobileAgentSurface } from "./MobileAgentSurface";
 import { MobileWorkSurface } from "./MobileWorkSurface";
 import { MobileReviewsSurface } from "./MobileReviewsSurface";
-import { mobileHref, navigateMobile, useMobileRoute, type MobileRoute } from "./mobile-router";
+import { mobileHref, navigateMobile, navigateMobileHref, useMobileRoute, type MobileRoute } from "./mobile-router";
 import { PRODUCT_NAME } from "@/platform/product-entry";
 import { BrandMark } from "@/ui/primitives/BrandMark";
 import { useConnectionState } from "@/query/connection-state";
@@ -16,20 +15,20 @@ import "./mobile-next.css";
 
 const tabIcons: Readonly<Record<MobileRoute, ReactNode>> = {
   messages: <path d="M4 6.5h16v9.5a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 16V6.5ZM4 12.5h4.5l1.2 2h4.6l1.2-2H20" />,
-  chat: <><rect x="5" y="8" width="14" height="10" rx="2.5" /><path d="M12 8V5M9.5 12.5v1.5M14.5 12.5v1.5M3 12.5v2M21 12.5v2" /><circle cx="12" cy="4" r="1" /></>,
   work: <><path d="M10 7h10M10 12h10M10 17h10" /><path d="m4 7 1.2 1.2L7.2 6M4 12l1.2 1.2L7.2 11M4 17l1.2 1.2L7.2 16" /></>,
   review: <><rect x="4" y="4" width="16" height="17" rx="2" /><path d="m8 12 3 3 5-6" /></>,
 };
-const tabs: readonly (readonly [MobileRoute, string])[] = [["messages", "等你"], ["work", "工作"], ["review", "审阅"], ["chat", "Agent"]];
+const tabs: readonly (readonly [MobileRoute, string])[] = [["messages", "等你"], ["work", "工作"], ["review", "审阅"]];
 
 function MobileNextShell({ onLogout }: { readonly onLogout: () => void }) {
   const route = useMobileRoute();
+  // The phone's Agent tab (/m/chat) was retired; its old links land on /m.
+  useEffect(() => { if (window.location.pathname === "/m/chat") navigateMobileHref("/m", true); }, []);
   useEffect(() => { document.title = `${tabs.find(([id]) => id === route)?.[1] ?? "等你"} · ${PRODUCT_NAME}`; }, [route]);
   return <main className="oc-mobile-next">
     <header className="oc-mobile-next__topbar"><a href="/m" aria-label={`${PRODUCT_NAME} 移动工作台首页`}><BrandMark /><strong>{PRODUCT_NAME}</strong></a><button type="button" onClick={onLogout}>退出</button></header>
     <section className="oc-mobile-next__content" aria-live="polite">
       {route === "messages" ? <MobileMessagesSurface /> : null}
-      {route === "chat" ? <MobileAgentSurface /> : null}
       {route === "work" ? <MobileWorkSurface /> : null}
       {route === "review" ? <MobileReviewsSurface /> : null}
     </section>

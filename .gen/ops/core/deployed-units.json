@@ -1,30 +1,12 @@
 {
   "schema": "oc.operations-projection/2",
   "environment": "core",
-  "source_digest": "sha256:0241e88b17451e958cf0f64b9fc301759aac2b777af993cd8f90f4df7e21a3cf",
+  "source_digest": "sha256:c8662ef6d007b51ff799165fea831fcb6baf7cc17af3be0d458627d88ebc132d",
   "units": [
     {
       "ref": "deployed-unit://core/cli-proxy-api",
       "unit_id": "substrate/inference/router",
       "service": "cli-proxy-api",
-      "machine_ref": "machine://core-host"
-    },
-    {
-      "ref": "deployed-unit://core/playwright-mcp",
-      "unit_id": "substrate/tool-access/playwright",
-      "service": "playwright-mcp",
-      "machine_ref": "machine://core-host"
-    },
-    {
-      "ref": "deployed-unit://core/github-mcp",
-      "unit_id": "substrate/tool-access/github",
-      "service": "github-mcp",
-      "machine_ref": "machine://core-host"
-    },
-    {
-      "ref": "deployed-unit://core/lark-mcp",
-      "unit_id": "substrate/tool-access/lark",
-      "service": "lark-mcp",
       "machine_ref": "machine://core-host"
     },
     {

@@ -51,7 +51,7 @@ async function probe<T>(
 
 export type ExperienceResource = "projects"
   | "team" | "team_resources" | "team_drafts"
-  | "records" | "storage" | "infra";
+  | "records" | "storage";
 
 export type SpaceResourceKind = "project" | "role" | "team-resource" | "infra";
 
@@ -61,7 +61,8 @@ export function spaceObjectResources(kind: SpaceResourceKind): readonly Experien
   // roster too, or the detail surface would render every valid Type as an
   // unresolved `team/{type}` dependency.
   if (kind === "project") return ["projects", "team"];
-  if (kind === "infra") return ["infra"];
+  // The infrastructure catalog (/v1/operations/*) was retired: nothing to read.
+  if (kind === "infra") return [];
   return ["projects", "team", "team_resources", "team_drafts"];
 }
 
@@ -73,7 +74,7 @@ export async function assembleAuthorityReadSet(
   const sources: Record<string, SourceStatus> = {};
   const take = (name: ExperienceResource) => requested == null || requested.has(name);
   const [projectDoc, rosterDoc, resourceDoc, draftDoc,
-    recordDoc, storageDoc, infraDoc] = await Promise.all([
+    recordDoc, storageDoc] = await Promise.all([
     take("projects") ? probe(sources, "projects", () => reader.get("/v1/projects")) : Promise.resolve(null),
     take("team") ? probe(sources, "team", () => reader.get("/v1/team/roster")) : Promise.resolve(null),
     take("team_resources") ? probe(sources, "team_resources", () => reader.get("/v1/team/resources")) : Promise.resolve(null),
@@ -82,7 +83,6 @@ export async function assembleAuthorityReadSet(
       : Promise.resolve(null),
     take("records") ? probe(sources, "records", () => reader.get("/v1/receipts?limit=200")) : Promise.resolve(null),
     take("storage") ? probe(sources, "storage", () => reader.get("/v1/storage/health")) : Promise.resolve(null),
-    take("infra") ? probe(sources, "infra", () => reader.get("/v1/operations/catalog")) : Promise.resolve(null),
   ]);
   const rawProjects = rows(projectDoc, "projects");
   if (sources.projects?.ok) sources.projects.state = rawProjects.length ? "ok" : "empty";
@@ -122,24 +122,12 @@ export async function assembleAuthorityReadSet(
   } else if (sources.storage?.ok && storage.stale === true) {
     sources.storage.state = "partial";
   }
-  const infra = object(infraDoc);
-  const infraBuckets = object(infra.buckets) as AuthorityReadSet["infra"]["buckets"];
-  const infraAtoms = Object.values(infraBuckets).flat();
-  if (sources.infra?.ok) sources.infra.state = infraAtoms.length ? "ok" : "empty";
-  if (take("infra")) {
-    sources.health = infra.health_available === true
-      ? { ok: true, state: "ok", fetched_at: now(), error: null }
-      : { ok: false, state: "unavailable", fetched_at: now(), error: "health_receipt_unavailable" };
-  }
   return ({
     schema_version: 1,
     observed_at: now(),
     sources,
     records: recordDoc == null ? undefined : records,
-    infra: {
-      buckets: infraBuckets,
-      findings: Array.isArray(infra.findings) ? infra.findings.map(String) : [],
-    },
+    infra: { buckets: {}, findings: [] },
     projects: rawProjects as unknown as AuthorityReadSet["projects"],
     storage: storageDoc == null ? null : storage as unknown as NonNullable<AuthorityReadSet["storage"]>,
     team,

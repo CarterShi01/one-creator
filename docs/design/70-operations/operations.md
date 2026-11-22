@@ -9,7 +9,7 @@ owns: [operations]
 acceptance_questions:
   - "用户实例、core 环境和官方发布为什么不是同一个运维目标？"
   - "声明中的 Deployed Unit 与实际进程有什么区别？"
-  - "doctor、健康投影和部署动作分别会产生什么效果？"
+  - "部署计划、探针和 apply 分别会产生什么效果？"
   - "Architecture、Provider 上报和 Agent 本机驱动怎样分开？"
   - "备份发布、恢复验证和发布验收各需要什么证据？"
 ---
@@ -35,8 +35,8 @@ Operations 目录，也不把供应商数据纳入实例备份。
 ## 2. 声明与生成
 
 environment 选择 owner-local runtime fragments、source locks、机器、所需配置、
-可选 feature、探针和明确 exclusions。generator 生成 compose/deployed-unit/probe 等投影，
-模块的 declarations adapter 读取声明数据；目录名不会自动变成业务 Role。
+可选 feature、探针和明确 exclusions。generator 生成 compose/deployed-unit/probe 等投影；
+OC App 不再读取这些声明，目录名也不会自动变成业务 Role。
 deployed-unit ref 和 lifecycle owner_ref 表达物理责任，不把容器实例并入产品业务模型。
 
 core 声明使用 Tailnet 上的 oc-app:8932 和 Architecture:8933，
@@ -52,13 +52,9 @@ apply 才改变受管环境；core 采用 clean、同步 master 的部署源要�
 配置内的 replace-before-build、缓存回收和 host-cron 都是有副作用动作，
 不是文档核验可以顺手执行的“检查”。
 
-`ops/observe/doctor.py` 不自动修复容器或配置，但默认会运行探针、
-写运维状态目录的 `health.json` 并协调 Message 条件；当前 `--no-alert` 参数并不阻止这些协调。
-因此它不是绝对无副作用命令。本次只读代码，不运行真实 core doctor/apply。
-产品原生 doctor 则检查平台、磁盘、bundle、端口等前提，不是同一脚本。
-
-请求路径通过 persisted projection 读已落地收据，不启动重 Doctor。
-无回执明确 unknown；observed_at 和各信号自己的 freshness 必须保留。
+core 环境的声明驱动 doctor、健康投影和 `/v1/operations/*` 目录已删除；
+功能探针只在 `ops/deploy/oc.py` 部署时运行。本次只读代码，不运行真实 core apply。
+产品原生 doctor 检查平台、磁盘、bundle、端口等前提。
 自动 sweep/outbox 的业务写仍经其所属模块，不直接由运维脚本修改 SQL 私表。
 
 ## 4. Architecture 与外部现场
@@ -79,6 +75,4 @@ Architecture 是独立只披露 Host，有自己的入口、凭据和就绪检�
 独立发布主机状态和真实用户验收未从源码推断。
 
 代码锚点：`ops/environments/core.yaml:1`、`ops/generate_runtime.py:1`、
-`ops/deploy/oc.py:1`、`ops/observe/doctor.py:1`、
-`oc_app/modules/operations/adapters/health_projection.py:1`、
-`deployment/native/control.py:1`、`ops/recovery/orchestrator.py:1`。
+`ops/deploy/oc.py:1`、`deployment/native/control.py:1`、`ops/recovery/orchestrator.py:1`。

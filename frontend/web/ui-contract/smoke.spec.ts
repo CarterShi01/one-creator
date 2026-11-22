@@ -373,9 +373,7 @@ test("M6 System issues one-time admission and distinguishes health states", asyn
   await expect(page.getByText("runner-02 的一次性配置")).toBeVisible();
   await expect(page.getByText(/fixture-secret/)).toBeVisible();
 
-  await page.route("**/v1/operations/catalog", (route) => route.fulfill({ json: { ...spaceAuthorityFixture().catalog, health_available: false } }));
   await page.goto("/cockpit?v=onboarding&system=health");
-  await expect(page.getByText("health_receipt_unavailable").first()).toBeVisible();
   await page.getByRole("navigation", { name: "健康工作视角" }).getByRole("link", { name: /存储/ }).click();
   await expect(page.getByRole("heading", { level: 1, name: "存储健康" })).toBeVisible();
   await page.getByRole("button", { name: /beijing/ }).click();
@@ -410,37 +408,6 @@ test("Automation with no Provider cannot create or imply an execution host", asy
   await expect(page.getByText("还没有 Agent 登记定时任务。", { exact: true })).toBeVisible();
   await expect(page.getByRole("button", { name: "＋ 安排任务" })).toHaveCount(0);
   await expect(page.getByRole("button", { name: "立即运行", exact: true })).toHaveCount(0);
-});
-
-test("Information catalog retains inbound, application and outbound reports from a generic Provider", async ({ page }) => {
-  await page.goto("/cockpit?v=onboarding&system=integrations");
-  for (const group of ["Provider 能力", "入站连接", "应用与工具连接", "出站连接"]) await expect(page.getByText(group, { exact: true }).first()).toBeVisible();
-  await expect(page.getByText("飞书群消息", { exact: true })).toBeVisible();
-  await expect(page.getByText("新闻与订阅源", { exact: true })).toBeVisible();
-  await page.getByRole("button", { name: /OC App · Contexture/ }).click();
-  await expect(page).toHaveURL(/capability=resident-connection/);
-  await expect(page.getByText("External Agent", { exact: true }).last()).toBeVisible();
-  await page.reload();
-  await expect(page.getByText("External Agent", { exact: true }).last()).toBeVisible();
-  await page.goBack();
-  await expect(page).not.toHaveURL(/capability=/);
-});
-
-test("Provider API authentication failure refreshes the principal instead of preserving false access", async ({ page }) => {
-  let probes = 0;
-  let loginReturn = "";
-  await page.unroute("**/v1/me");
-  await page.route("**/v1/me", (route) => { probes += 1; return route.fulfill({ json: probes === 1 ? { login_required: true, authed: true, user: "founder", principal: { kind: "founder", id: "e2e" } } : { login_required: true, authed: false, user: null, principal: null } }); });
-  await page.unroute("**/v1/resident/{providers,connections?*}");
-  await page.route("**/v1/resident/{providers,connections?*}", (route) => route.fulfill({ status: 401, json: { error: "authentication_required" } }));
-  await page.route("**/v1/auth/start?*", (route) => {
-    loginReturn = new URL(route.request().url()).searchParams.get("return_to") ?? "";
-    return route.fulfill({ contentType: "text/html", body: "<h1>Identity provider</h1>" });
-  });
-  await page.goto("/cockpit?v=onboarding&system=integrations");
-  await expect(page.getByRole("heading", { name: "Identity provider" })).toBeVisible();
-  await expect.poll(() => loginReturn).toBe("/cockpit?v=onboarding&system=integrations");
-  expect(probes).toBeGreaterThanOrEqual(2);
 });
 
 test("M8 Team lists its members by group and decides a draft in Review through the single path", async ({ page }) => {
@@ -519,19 +486,6 @@ test("M8 Architecture opens Role, Skill and Tool nodes with routing descriptions
   await page.getByRole("button", { name: /records\.read.*读取回执/ }).click();
   await expect(page.getByText("读取回执。", { exact: true })).toBeVisible();
   await expect(page.getByText("receipt_id", { exact: true })).toBeVisible();
-});
-
-test("M8 Infra preserves four axes, ranked exceptions and selected object detail at effective 200% scale", async ({ page }) => {
-  await page.setViewportSize({ width: 720, height: 640 });
-  await page.goto("/cockpit?v=onboarding&system=infra");
-  await expect(page.getByRole("heading", { name: "基础设施承重图" })).toBeVisible();
-  await expect(page.getByRole("button", { name: /Assistant Stream/ }).first()).toBeVisible();
-  await page.getByRole("link", { name: /能力承载/ }).click();
-  await expect(page).toHaveURL(/axis=backing/);
-  await page.getByRole("button", { name: /Assistant Stream/ }).last().click();
-  await expect(page).toHaveURL(/obj=infra%3Aassistant-stream/);
-  await expect(page.getByText("last probe timed out")).toBeVisible();
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
 });
 
 test("M8 Architecture restores Role deep links and retains ancestors when a member matches search", async ({ page }) => {

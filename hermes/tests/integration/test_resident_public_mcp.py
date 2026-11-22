@@ -28,10 +28,8 @@ class ActualHermesSenderTests(public.PublicResidentMcpTests):
             events = (("capability", "cron", {"state": "ready"}),
                 ("definition", "daily", {}), ("definition", "weekly", {}),
                 ("run", "run-1", {"definition_id": "daily", "state": "running"}),
-                ("connection", "oc-mcp", {"state": "ready"}),
                 ("capability", "cron", {"state": "ready"}),
-                ("run", "run-1", {"definition_id": "daily", "state": "completed"}),
-                ("connection", "oc-mcp", {"state": "degraded"}))
+                ("run", "run-1", {"definition_id": "daily", "state": "completed"}))
             for number, (kind, subject, facts) in enumerate(events):
                 box.put(f"event-{number}", kind, subject, facts)
             client = MCPClient(url, tokens["reporter"])
@@ -54,8 +52,7 @@ class ActualHermesSenderTests(public.PublicResidentMcpTests):
             expected = {("provider", "resident-provider://hermes"): 2,
                 ("definition", "resident-automation://hermes/daily"): 1,
                 ("definition", "resident-automation://hermes/weekly"): 1,
-                ("run", "resident-run://hermes/daily/run-1"): 2,
-                ("connection", "resident-connection://hermes/oc-mcp"): 2}
+                ("run", "resident-run://hermes/daily/run-1"): 2}
             for (kind, target), sequence in expected.items():
                 self.assertEqual(services.resident_report_repository.latest(kind, target)["sequence"], sequence)
             with services.relational.connect() as db:

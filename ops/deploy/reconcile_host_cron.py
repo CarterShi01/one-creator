@@ -65,8 +65,6 @@ def managed_block(env_file: Path = ROOT / ".env", *, recovery=None) -> str:
         BEGIN,
         "# Learning watchdog stays outside external schedulers so their failure remains observable.",
         f"30 9 * * * {storage_env} OC_HB_BACKUP_MAX_S=10800 /bin/bash {repo}/storage/storage-ops/learning_heartbeat.sh >> /tmp/learning-heartbeat.log 2>&1",
-        "# Slow-changing infrastructure health projection and daily alert.",
-        f"0 * * * * {storage_env} python3 {repo}/ops/observe/doctor.py >> /tmp/oc-doctor-refresh.log 2>&1",
         *([recovery] if recovery else []),
         END,
     ))

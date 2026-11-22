@@ -5,12 +5,10 @@ import { optimisticQueries } from "@/query/optimistic";
 import type { RouteSnapshot } from "@frontend/frontend-core";
 import type { SourceObservation, SystemPage } from "@oc/contract/experience";
 import type { StorageHealthItem } from "@oc/contract/authority-read";
-import type { ExternalToolState } from "@oc/contract/external-tools";
 import { F5DenseOperations, F10SettingsAdmission } from "@/floorplans";
 import { EvidenceFooter, IdentityBand, PageTabs } from "@/ui";
 import { probeQueries, queryKeys, systemApi, systemQueries, type AccountMember, type MembersPage, type ProjectRole, type TenantRole } from "@/query";
 import "./system-surface.css";
-import { InformationConnections } from "./information-connections";
 import { InstanceAddressSurface } from "./instance-address";
 import { InstanceUpdateSurface } from "./instance-update";
 import { FilesSurface } from "./files-surface";
@@ -64,16 +62,15 @@ function ConnectionsSurface({ route, onNavigate }: { readonly route: RouteSnapsh
   // 程序访问 moved to Agent › 接入新 Agent (08-C6); its old links redirect there.
   const view = route.params.connection_view === "address" && hasAddress ? "address"
     : route.params.connection_view === "update" && hasServerUpdate ? "update"
-    : route.params.connection_view === "external-tools" || !canManageAccounts ? "external-tools" : "members";
+    : "members";
   const navigation = <PageTabs label="接入与权限工作视角" current={view} onNavigate={onNavigate} items={[
-    { id: "external-tools", label: "外部工具", href: systemHref("connections", { key: "connection_view", value: "external-tools" }) },
     ...(canManageAccounts ? [{ id: "members", label: "成员与权限", href: systemHref("connections", { key: "connection_view", value: "members" }) }] : []),
     ...(hasAddress ? [{ id: "address", label: "访问地址", href: systemHref("connections", { key: "connection_view", value: "address" }) }] : []),
     ...(hasServerUpdate ? [{ id: "update", label: "版本更新", href: systemHref("connections", { key: "connection_view", value: "update" }) }] : []),
   ]} />;
   if (view === "address") return <InstanceAddressSurface navigation={navigation} canonicalHref={systemHref("connections", { key: "connection_view", value: "address" })} />;
   if (view === "update") return <InstanceUpdateSurface navigation={navigation} canonicalHref={systemHref("connections", { key: "connection_view", value: "update" })} />;
-  if (view === "external-tools") return <ExternalToolsSurface navigation={navigation} />;
+  if (!canManageAccounts) return <>{navigation}<p className="oc-m6-empty">成员与权限需要账户管理权限。</p></>;
   return <MembersSurface navigation={navigation} />;
 }
 
@@ -186,36 +183,6 @@ function MembersSurface({ navigation }: { readonly navigation: ReactNode }) {
     evidence={<EvidenceFooter items={[{ label: "Identity", value: "Account ObjectDB" }, { label: "Authorization", value: "Authorization ObjectDB" }, { label: "Enforcement", value: "default deny · revision CAS" }]} />} />;
 }
 
-const externalStateLabel: Record<ExternalToolState, string> = {
-  declared: "已声明", warming: "连接中", ready: "可用", degraded: "降级",
-  unavailable: "不可达", "contract-drift": "合同漂移",
-};
-
-function ExternalToolsSurface({ navigation }: { readonly navigation: ReactNode }) {
-  const query = useQuery(systemQueries.externalTools());
-  if (query.isPending) return <>{navigation}<SurfaceState pending retry={() => void query.refetch()} /></>;
-  if ((query.isError && query.data === undefined)) return <>{navigation}<SurfaceState pending={false} error={query.error} retry={() => void query.refetch()} /></>;
-  const page = query.data;
-  const ready = page.external_tools.filter((item) => item.state === "ready").length;
-  return <F10SettingsAdmission label="外部工具" route={{ canonicalHref: systemHref("connections", { key: "connection_view", value: "external-tools" }), restorationKey: "external-tools-title" }}
-    identity={<IdentityBand eyebrow="System · Connections" title="外部工具" meta={<span>{ready}/{page.count} 个 binding 可用 · 经 agentgateway 集中管理</span>} actions={<button type="button" disabled={query.isFetching} onClick={() => void query.refetch()}>{query.isFetching ? "正在探测…" : "重新读取"}</button>} />}
-    tertiaryNavigation={navigation}
-    primary={<section className="oc-m6-external-tools" id="external-tools-title" tabIndex={-1}>
-      <header><div><h2>外部能力台账</h2><p>Role 与合同是声明事实；状态来自 OC 运行时，不会把不可达伪装成未声明。</p></div></header>
-      {!page.external_tools.length ? <div className="oc-m6-empty"><h2>没有声明外部工具</h2><p>Team 当前没有 McpBinding。</p></div> : <div className="oc-m6-external-table" role="table" aria-label="外部工具状态">
-        <div role="row" className="oc-m6-external-head"><span role="columnheader">Binding</span><span role="columnheader">Role</span><span role="columnheader">工具</span><span role="columnheader">状态</span><span role="columnheader">最近成功</span></div>
-        {page.external_tools.map((item) => <article role="row" key={item.binding_id} data-state={item.state}>
-          <span role="cell" data-label="Binding"><strong>{item.binding_id}</strong><code>{item.route}</code></span>
-          <span role="cell" data-label="Role"><code>{item.role_ref}</code></span>
-          <span role="cell" data-label="工具">{item.observed_tool_count ?? "—"} / {item.declared_tool_count}</span>
-          <span role="cell" data-label="状态"><b>{externalStateLabel[item.state]}</b>{item.error ? <small>{item.error}</small> : null}</span>
-          <span role="cell" data-label="最近成功">{time(item.last_success)}</span>
-        </article>)}
-      </div>}
-    </section>}
-    evidence={<EvidenceFooter observedAt={page.observed_at} items={[{ label: "Authority", value: "Team McpBinding + runtime registry" }, { label: "Gateway", value: "deployed-unit://core/agentgateway" }, { label: "Refresh", value: "read only" }]} />} />;
-}
-
 function HealthSurface({ route, onNavigate }: { readonly route: RouteSnapshot; readonly onNavigate: (href: string) => void }) {
   const status = useQuery(systemQueries.status());
   const view: "sources" | "storage" = route.params.health_view === "storage" ? "storage" : "sources";
@@ -241,7 +208,6 @@ function HealthSurface({ route, onNavigate }: { readonly route: RouteSnapshot; r
 
 export function M6SystemSurface({ surfaceId, route, onNavigate }: { readonly surfaceId: string; readonly route: RouteSnapshot; readonly onNavigate: (href: string) => void }) {
   if (surfaceId === "system.files") return <FilesSurface route={route} onNavigate={onNavigate} />;
-  if (surfaceId === "system.integrations") return <InformationConnections route={route} onNavigate={onNavigate} />;
   if (surfaceId === "system.health") return <HealthSurface route={route} onNavigate={onNavigate} />;
   return <ConnectionsSurface route={route} onNavigate={onNavigate} />;
 }

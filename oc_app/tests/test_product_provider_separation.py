@@ -14,7 +14,7 @@ from unittest.mock import patch
 from contexture import Principal
 from contexture.core.principal import bound
 from oc_app.bootstrap.services import ApplicationServices
-from oc_app.modules.resident.domain import automation_ref, connection_ref, run_ref
+from oc_app.modules.resident.domain import automation_ref, run_ref
 from oc_app.bootstrap.optional_providers import OptionalProviderUnavailable
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -124,15 +124,13 @@ class OrdinaryReportedReceiverTests(unittest.TestCase):
         self.assertEqual(view["freshness"]["state"], "unknown")
         self.assertNotEqual(view["state"], "ready")
 
-    def test_four_existing_typed_tools_and_result_ref_authorization(self):
+    def test_three_existing_typed_tools_and_result_ref_authorization(self):
         app = self.configured_app()
         provider = "resident-provider://hermes"
         automation = automation_ref("hermes", "daily")
         run = run_ref("hermes", "daily", "run-1")
-        connection = connection_ref("hermes", "oc-mcp")
         from oc_app.capabilities.resident.providers import ReportProviderObservation
         from oc_app.capabilities.resident.automations import ReportAutomationDefinition, ReportAutomationRun
-        from oc_app.capabilities.resident.connections import ReportConnectionObservation
         async def exercise():
             with patch("oc_app.capabilities.resident.providers.services", return_value=app):
                 await ReportProviderObservation().invoke(provider, 1, NOW, "ready", ["automation.schedule"], "a" * 64, "provider")
@@ -148,10 +146,7 @@ class OrdinaryReportedReceiverTests(unittest.TestCase):
                 await ReportAutomationRun().invoke(provider, automation, run, 2, NOW, "succeeded", "", [], "d" * 64, {"output_tokens": 20}, "run-end")
                 with self.assertRaisesRegex(ValueError, "terminal"):
                     await ReportAutomationRun().invoke(provider, automation, run, 3, NOW, "running", "", [], "e" * 64, {}, "rollback")
-            with patch("oc_app.capabilities.resident.connections.services", return_value=app):
-                await ReportConnectionObservation().invoke(provider, connection, 1, NOW, "connected", "f" * 64, "observed", {"name": "OC MCP", "kind": "mcp", "direction": "outbound"}, "connection")
             self.assertEqual((await app.resident_api.get_run(run))["run"]["state"], "succeeded")
-            self.assertEqual((await app.resident_api.get_connection(connection))["connection"]["state"], "connected")
         with bound(Principal(subject="mock-cron", client_id="ordinary-mcp", issuer="fixture")):
             asyncio.run(exercise())
 

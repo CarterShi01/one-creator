@@ -43,9 +43,7 @@ export const navigationBranches: readonly NavigationBranch[] = [
   ] },
   { id: "system", label: "系统", href: "/cockpit?v=onboarding&connection_view=members", icon: "system", attention: "system", children: [
     { id: "connections", label: "接入与权限", href: "/cockpit?v=onboarding&connection_view=members" },
-    { id: "integrations", label: "信息集成", href: "/cockpit?v=onboarding&system=integrations" },
     { id: "health", label: "健康", href: "/cockpit?v=onboarding&system=health" },
-    { id: "infrastructure", label: "基础设施", href: "/cockpit?v=onboarding&system=infra" },
     { id: "files", label: "文件", href: "/cockpit?v=onboarding&system=files" },
     { id: "architecture", label: "架构", href: "/cockpit?v=onboarding&system=architecture", component: "projects" },
   ] },

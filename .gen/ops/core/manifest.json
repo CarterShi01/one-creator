@@ -2,7 +2,7 @@
   "schema": "oc.runtime-build/1",
   "environment": "core",
   "source": "ops/environments/core.yaml",
-  "content_digest": "sha256:0241e88b17451e958cf0f64b9fc301759aac2b777af993cd8f90f4df7e21a3cf",
+  "content_digest": "sha256:c8662ef6d007b51ff799165fea831fcb6baf7cc17af3be0d458627d88ebc132d",
   "provenance": [
     {
       "unit": "substrate/inference/router",
@@ -10,24 +10,9 @@
       "sha256": "0edb99383f6f9f1503c8ca85a931a57c2d7b76f4afc89651fc49f1da8ba66c1d"
     },
     {
-      "unit": "substrate/tool-access/playwright",
-      "fragment": "substrate/tool_access/providers/playwright/compose.yaml",
-      "sha256": "7139d0dbf074b05f586c1871d57a5ae6db80ec30324b3e8dd9a2e44a46494e7b"
-    },
-    {
-      "unit": "substrate/tool-access/github",
-      "fragment": "substrate/tool_access/providers/github/compose.yaml",
-      "sha256": "0f160550e904fec3eafcd6eb3f94663250f44f6d2989283f1a6a55eba12f0748"
-    },
-    {
-      "unit": "substrate/tool-access/lark",
-      "fragment": "substrate/tool_access/providers/lark/compose.yaml",
-      "sha256": "7d535dfc68bd860b8c2b3c4acd0632b4c935ad5b43e34be8736cc9555ebebff7"
-    },
-    {
       "unit": "oc-app",
       "fragment": "oc_app/runtime/compose.yaml",
-      "sha256": "4582664bf97d92293debe4017c77060a5d7fe186c917688bf1819a904bcbff35"
+      "sha256": "20a461ec7f884c576eb20d4773e07b5461fa4b1b8aea84cd56d5d55b98e949e4"
     }
   ],
   "source_locks": [

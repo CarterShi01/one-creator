@@ -22,20 +22,13 @@ class ResidentAutomationBackend(Protocol):
                              byte_budget: int = 262_144) -> dict: ...
 
 
-class ResidentConnectionBackend(Protocol):
-    provider_ref: str
-    async def list_connections(self) -> dict: ...
-    async def get_connection(self, external_id: str) -> dict: ...
-
-
 @dataclass(frozen=True, slots=True)
 class ResidentProviderRegistration:
     descriptor: ResidentProviderDescriptor
     automations: ResidentAutomationBackend | None = None
-    connections: ResidentConnectionBackend | None = None
 
 
 __all__ = [
-    "ResidentAutomationBackend", "ResidentConnectionBackend",
+    "ResidentAutomationBackend",
     "ResidentProviderDescriptor", "ResidentProviderRegistration",
 ]

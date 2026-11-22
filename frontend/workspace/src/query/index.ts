@@ -32,7 +32,6 @@ export { hubApi } from "./hub.api";
 export { hubQueries } from "./hub.queries";
 export { useSeen } from "./hub.seen";
 export { messageHref, messageTarget, messageTaskLink } from "./message-navigation";
-export { informationQueries } from "./information.queries";
 export { systemApi } from "./system.api";
 export { systemQueries } from "./system.queries";
 export type { AccountMember, MembersPage, MyAccess, ProjectMembership, ProjectRole, TenantRole } from "./system.api";

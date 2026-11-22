@@ -32,15 +32,15 @@ export function readAuthorityResources(
 
 export async function spacePage(reader: OcReader, principal: ViewPrincipal): Promise<SpacePage> {
   return spacePageOf(await readAuthorityResources(reader, principal,
-    ["projects", "team", "team_resources", "team_drafts", "infra"]));
+    ["projects", "team", "team_resources", "team_drafts"]));
 }
 
 export async function systemStatusPage(reader: OcReader, principal: ViewPrincipal): Promise<SystemPage> {
-  return systemPageOf(await readAuthorityResources(reader, principal, ["storage", "infra"]));
+  return systemPageOf(await readAuthorityResources(reader, principal, ["storage"]));
 }
 
 export async function createOptions(reader: OcReader, principal: ViewPrincipal): Promise<CreateOptions> {
-  return createOptionsOf(await readAuthorityResources(reader, principal, ["projects", "team", "team_resources", "infra"]));
+  return createOptionsOf(await readAuthorityResources(reader, principal, ["projects", "team", "team_resources"]));
 }
 
 export interface SpaceIndexQuery {

@@ -69,7 +69,7 @@ test("navigation reads Agent · 项目 · 团队 · 工作 · 自动化 · 系�
   // The modules whose waiting items and unseen changes show beside their entry.
   assert.deepEqual(navigationBranches.filter((branch) => branch.attention).map((branch) => [branch.id, branch.attention]),
     [["projects", "project"], ["team", "team"], ["work", "work"], ["automation", "automation"], ["system", "system"]]);
-  assert.deepEqual(children.system, ["接入与权限", "信息集成", "健康", "基础设施", "文件", "架构"]);
+  assert.deepEqual(children.system, ["接入与权限", "健康", "文件", "架构"]);
   for (const branch of navigationBranches) {
     for (const node of [branch, ...branch.children]) {
       assert.equal(canonicalizeRoute(node.href).href, node.href, `${node.id} links to a canonical route`);
@@ -125,7 +125,7 @@ test("handbook help distinguishes observation, execution, files and direction jo
     ["/cockpit?v=automation&automation_view=schedules", "10-agent-and-automation.html"],
     ["/cockpit?v=agent", "02-connect-machine.html"],
     ["/cockpit?v=projects&obj=project%3Ademo&extension=intent", "04-project.html"],
-    ["/cockpit?v=onboarding&system=integrations", "10-agent-and-automation.html"],
+    ["/cockpit?v=onboarding&system=integrations", "13-recovery.html"],
     ["/cockpit?v=onboarding&system=files", "11-information-and-knowledge.html"],
     ["/cockpit?v=work&work_view=automation&project=demo", "09-automatic-work.html"],
     ["/cockpit?v=onboarding&connection_view=members", "14-owner-administration.html"],

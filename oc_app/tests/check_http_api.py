@@ -45,9 +45,6 @@ class API:
     def storage_health(self, **arguments):
         return {"available": False}
 
-    def catalog(self, **arguments):
-        return {"available": True, "buckets": {}}
-
 
     def manifest(self):
         self.calls.append(("resident_manifest", {}))
@@ -68,13 +65,6 @@ class API:
     def start_run(self, **arguments):
         self.calls.append(("start_run", arguments))
         return {"ok": True, "state": "queued"}
-
-    def list_connections(self, **arguments):
-        self.calls.append(("list_connections", arguments))
-        return {"schema": "oc.resident-connections/1", "connections": []}
-
-    def overview(self):
-        return {"schema": "oc.external-tools/1", "count": 0, "external_tools": []}
 
     def list_runners(self, **arguments):
         self.calls.append(("list_runners", arguments))
@@ -250,10 +240,8 @@ async def check() -> None:
     reconciliation = ReconciliationHTTPAPI()
     channels = SimpleNamespace(
         work_api=api, storage_health_api=api, audit_api=api,
-        infrastructure_api=api, operations_api=api,
         work_lease_api=api,
         project_api=api,
-        external_tools_api=api,
         actions_api=ActionCatalog(),
         resident_api=api,
         reconciliation_api=reconciliation,
@@ -286,13 +274,14 @@ async def check() -> None:
         "provider_ref": "resident-provider://muse", "limit": 25,
     })
     assert all(call[0] not in {"create_automation", "start_run"} for call in api.calls)
-    assert (await request(app, "GET", "/v1/resident/connections?limit=50"))[0] == 200
+    # Retired with the System pages: connections, machine/operations declarations, external tools.
+    for retired in ("/v1/resident/connections", "/v1/resident/connection",
+                    "/v1/infrastructure/machines/validate", "/v1/operations/catalog",
+                    "/v1/operations/status", "/v1/operations/resident-status",
+                    "/v1/operations/validate", "/v1/system/external-tools"):
+        assert not [row for row in HUMAN_ROUTES if row.path == retired], retired
     assert (await request(app, "GET", "/v1/receipts?limit=25"))[1]["limit"] == 25
     assert await request(app, "GET", "/v1/storage/health") == (200, {"available": False})
-    assert (await request(app, "GET", "/v1/operations/catalog"))[1]["available"] is True
-    assert await request(app, "GET", "/v1/system/external-tools") == (
-        200, {"schema": "oc.external-tools/1", "count": 0, "external_tools": []},
-    )
     # Clients get the buttons and the one sentence, never the procedure.
     status, work_actions = await request(app, "GET", "/v1/actions?module=work")
     assert status == 200 and work_actions["count"] == 6

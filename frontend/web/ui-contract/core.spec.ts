@@ -180,9 +180,7 @@ test("every product surface resolves to one same-origin handbook journey", () =>
     ["work.dag", "07-plan-and-track-work.html"],
     ["work.automation", "09-automatic-work.html"],
     ["system.connections", "14-owner-administration.html"],
-    ["system.integrations", "10-agent-and-automation.html"],
     ["system.health", "13-recovery.html"],
-    ["system.infrastructure", "13-recovery.html"],
     ["system.files", "11-information-and-knowledge.html"],
     ["system.architecture", "12-team.html"],
   ]);
@@ -198,8 +196,10 @@ test("every product surface resolves to one same-origin handbook journey", () =>
 });
 
 test("route patches apply the registered history policy", () => {
-  expect(canonicalizeRoute("/?today_view=connections").href).toBe("/?v=onboarding&system=integrations");
-  expect(resolveSurface("/?v=assistant&assistant=capabilities").surfaceId).toBe("system.integrations");
+  // 信息集成 was retired; its old links land on the health page.
+  expect(canonicalizeRoute("/?today_view=connections").href).toBe("/?v=onboarding&system=health");
+  expect(resolveSurface("/?v=assistant&assistant=capabilities").surfaceId).toBe("system.health");
+  expect(canonicalizeRoute("/?v=onboarding&system=infra&axis=gap").href).toBe("/?v=onboarding&system=health");
   expect(canonicalizeRoute("/?v=onboarding&connection_view=machines").href).toBe("/?v=agent");
   expect(canonicalizeRoute("/?v=onboarding&connection_view=add").href).toBe("/?v=agent");
   expect(canonicalizeRoute("/?v=onboarding&connection_view=programs").href).toBe("/?v=agent&agent_view=connect");
@@ -211,7 +211,7 @@ test("route patches apply the registered history policy", () => {
   expect(canonicalizeRoute("/?v=onboarding&system=health&health_view=connections").href).toBe("/?v=onboarding&system=health");
   expect(patchRoute("/?v=agent", { agent_view: "connect" })).toEqual({ href: "/?v=agent&agent_view=connect", history: "replace" });
   expect(patchRoute("/?v=automation", { automation_view: "messages" })).toEqual({ href: "/?v=automation&automation_view=messages", history: "replace" });
-  expect(patchRoute("/?v=onboarding&connection_view=external-tools", { connection_view: "members" })).toEqual({ href: "/?v=onboarding&connection_view=members", history: "push" });
+  expect(canonicalizeRoute("/?v=onboarding&connection_view=external-tools").href).toBe("/?v=onboarding&connection_view=members");
   expect(patchRoute("/?v=projects", { q: "agent" })).toEqual({
     href: "/?v=projects&q=agent",
     history: "replace",

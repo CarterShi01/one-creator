@@ -43,14 +43,10 @@ def main() -> int:
                 storage_root=Path(directory), principal="owner", founder=True,
             )
             assert services.runtime_profile == "personal"
-            machines = services.infrastructure_api.machines()
-            assert machines["count"] == 1
-            assert machines["machines"][0]["ref"] == "machine://personal-instance"
-            assert {
-                row["name"] for row in services.operations_declarations.deployed_units()
-            } == {"oc-app", "https-edge"}
-            assert services.operations_declarations.validation_errors() == []
-            assert services.operations_declarations.findings() == []
+            # Machine and deployed-unit declarations were retired: OC tracks no
+            # infrastructure of its own.
+            assert not hasattr(services, "infrastructure_api")
+            assert not hasattr(services, "operations_api")
             assert not hasattr(services, "hands_provider")
             assert not hasattr(services, "runtime_center_api")
             assert not hasattr(services, "team_ops_api")

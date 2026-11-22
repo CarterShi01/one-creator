@@ -4,7 +4,6 @@ import test from "node:test";
 import {
   residentAutomation,
   residentAutomationPage,
-  residentConnectionsPage,
   residentRunOutput,
   residentRunPage,
   validResidentRef,
@@ -52,14 +51,6 @@ test("Resident browser projections preserve provider-neutral refs and bounded fa
   assert.equal(runs.runs[0].state, "succeeded");
   assert.equal(residentRunOutput({ ok: true, run_ref: runs.runs[0].ref,
     content: "done", truncated: false, usage: {} }).content, "done");
-
-  const connections = residentConnectionsPage({ providers: [provider] }, { connections: [{
-    ref: "resident-connection://hermes/mail", provider_ref: provider.ref,
-    name: "Mail", kind: "email", direction: "inbound", state: "connected",
-    description: "Inbox", control_mode: "api-managed", supported_actions: ["read"],
-    freshness: { state: "fresh" },
-  }] });
-  assert.equal(connections.connections[0].name, "Mail");
 });
 
 test("Resident refs are canonical and the browser has no automation write path", async () => {

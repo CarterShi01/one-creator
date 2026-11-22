@@ -15,10 +15,6 @@ class ResidentAPI(Protocol):
     async def get_run(self, run_ref: str) -> dict: ...
     async def get_run_output(self, run_ref: str, output_ref: str = "",
                              byte_budget: int = 262_144) -> dict: ...
-    async def list_connections(self, provider_ref: str = "", kind: str = "",
-                               direction: str = "", state: str = "",
-                               limit: int = 100, cursor: str | None = None) -> dict: ...
-    async def get_connection(self, connection_ref: str) -> dict: ...
     async def report_provider_observation(
         self, provider_ref: str, generation: int, observed_at: str, state: str,
         offers: list[str], evidence_digest: str, idempotency_key: str,
@@ -32,11 +28,6 @@ class ResidentAPI(Protocol):
         self, provider_ref: str, automation_ref: str, run_ref: str, sequence: int,
         observed_at: str, state: str, summary: str, result_refs: list[str],
         evidence_digest: str, usage: dict, idempotency_key: str,
-    ) -> dict: ...
-    async def report_connection_observation(
-        self, provider_ref: str, connection_ref: str, generation: int,
-        observed_at: str, state: str, evidence_digest: str,
-        detail_code: str, declaration: dict, idempotency_key: str,
     ) -> dict: ...
 
 

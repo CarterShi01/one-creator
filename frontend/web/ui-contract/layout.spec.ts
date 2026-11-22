@@ -90,9 +90,8 @@ test("navigation is Agent · 项目 · 团队 · 工作 · 自动化 · 系统 a
   await page.goto("/cockpit?v=onboarding&system=architecture");
   await expect(navigation.getByRole("link", { name: "架构" })).toHaveAttribute("aria-current", "page");
   await expect(navigation.getByRole("link", { name: "文件" })).toBeVisible();
-  await page.goto("/cockpit?v=onboarding&system=infra");
-  await expect(navigation.getByRole("link", { name: "基础设施" })).toHaveAttribute("aria-current", "page");
-  await expect(navigation.getByRole("link", { name: "信息集成" })).toBeVisible();
+  await expect(navigation.getByRole("link", { name: "基础设施" })).toHaveCount(0);
+  await expect(navigation.getByRole("link", { name: "信息集成" })).toHaveCount(0);
 });
 
 test("Project page: the collection fills the middle, an object narrows it and the rail stays", async ({ page }) => {
@@ -210,13 +209,6 @@ test("自动化 › 执行 and Infra expose stable focused work modes", async ({
   await page.goto("/cockpit?v=automation&automation_view=schedules");
   await expect(page.getByRole("navigation", { name: "自动化类型" })).toHaveCount(0);
   await expect(page.getByText("这些定时任务跑在各个 Agent 自己那边。OC 只记录，不执行也不触发。")).toBeVisible();
-
-  await page.goto("/cockpit?v=onboarding&system=infra&axis=layer");
-  const infra = page.getByRole("navigation", { name: "基础设施工作视角" });
-  await expect(infra.getByRole("link")).toHaveText(["能力库存", "拓扑分层", "风险缺口", "能力承载"]);
-  await expect(infra.locator("small")).toHaveCount(0);
-  await expect(page.locator(".oc-m8-infra-topology")).toBeVisible();
-  await capture(page, "infra-topology-desktop");
 });
 
 test("Agent owns connections while System keeps access and diagnosis", async ({ page }) => {
@@ -246,9 +238,7 @@ test("Agent owns connections while System keeps access and diagnosis", async ({ 
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
 
   await page.goto("/cockpit?v=onboarding&connection_view=external-tools");
-  await expect(page.getByRole("table", { name: "外部工具状态" })).toBeVisible();
-  await expect(page.getByText("合同漂移", { exact: true })).toHaveCount(0);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
+  await expect(page).toHaveURL(/connection_view=members/);
 
   await page.goto("/cockpit?v=onboarding&system=health&health_view=connections");
   await expect(page).toHaveURL(/system=health$/);

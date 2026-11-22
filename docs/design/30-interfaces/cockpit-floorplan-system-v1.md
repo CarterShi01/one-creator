@@ -50,8 +50,8 @@ Root 看板与执行 DAG 不是两个同义列表；前者一张卡对应完整�
 | F1 attention worklist | 消息队列、方向与详情 |
 | F2 object workspace | 项目概况、Team 对象、项目自动化说明 |
 | F3 list-object / index-reader | 项目目录、项目资料、外部自动化 |
-| F4 hierarchy browser | 角色目录、信息集成、文件、架构 |
-| F5 dense operations | Agent、派发、健康、基础设施 |
+| F4 hierarchy browser | 角色目录、文件、架构 |
+| F5 dense operations | Agent、派发、健康 |
 | F6 board-task-object | Root Task 分列看板及事项详情 |
 | F7 graph-object-detail | Task DAG、节点与执行详情 |
 | F8 conversation | 框架保留的布局类型；没有当前注册的原生聊天 surface |
@@ -94,8 +94,8 @@ partial 仍保留已读内容，其他中断态显示状态面板。具体来源
 每个 surface 当前声明 desktop/web 支持，mobile 清单只保留消息、执行、
 工作看板/依赖图和文件，共 5 面（`frontend/frontend-core/src/surface.ts` 的 `MOBILE_SURFACES`）。清单不替代细粒度写权限，也不保证所有手机控件均可写。
 
-`/m` 不复刻整套桌面布局：独立壳只有消息、Agent、工作，任务深入链接进入共享工作面；
-其中 Agent 页是 Provider 观察，不是 F8 聊天。
+`/m` 不复刻整套桌面布局：独立壳只有等你、工作、审阅三个入口，任务深入链接进入共享工作面；
+旧的 `/m/chat` 落到 `/m`。
 直接访问不支持面时，框架保留当前位置并显示转客户端提示，而不是降级成假成功。
 
 代码锚点：

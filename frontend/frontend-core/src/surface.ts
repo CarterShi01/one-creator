@@ -35,9 +35,7 @@ const surfaces = [
   ["automation.running", "F5-dense-operations", ["v", "automation_view", "project"]],
   ["automation.schedules", "F3-index-reader", ["v", "automation_view", "job"]],
   ["system.connections", "F10-settings-admission", ["v", "system", "connection_view"]],
-  ["system.integrations", "F4-hierarchy-browser", ["v", "system", "capability"]],
   ["system.health", "F5-dense-operations", ["v", "system", "health_view", "source"]],
-  ["system.infrastructure", "F5-dense-operations", ["v", "system", "axis", "q", "bucket", "obj"]],
   ["system.files", "F4-hierarchy-browser", ["v", "system", "path"]],
   ["system.architecture", "F4-hierarchy-browser", ["v", "system", "role_surface", "role_ref"]],
 ] as const;
@@ -98,8 +96,6 @@ function surfaceId(route: RouteSnapshot): string {
   }
   if (p.v === "onboarding") {
     if (p.system === "health") return "system.health";
-    if (p.system === "infra") return "system.infrastructure";
-    if (p.system === "integrations") return "system.integrations";
     if (p.system === "files") return "system.files";
     if (p.system === "architecture") return "system.architecture";
     return "system.connections";

@@ -103,19 +103,5 @@ class ReportedResidentProvider:
                              byte_budget: int = 262_144) -> dict:
         return _unsupported()
 
-    async def list_connections(self) -> dict:
-        rows = [self._observed(record["payload"]) for record in self.reports.latest_for_provider(
-            "connection", self.provider_ref,
-        )]
-        return {"ok": True, "connections": rows}
-
-    async def get_connection(self, external_id: str) -> dict:
-        from ..domain import connection_ref
-        ref = connection_ref(self.provider_id, external_id)
-        record = self.reports.latest("connection", ref)
-        if record is None:
-            raise KeyError("Resident Connection not found")
-        return {"ok": True, "connection": self._observed(record["payload"])}
-
 
 __all__ = ["ReportedResidentProvider"]

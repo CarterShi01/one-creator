@@ -401,26 +401,6 @@
    "oc.rt.node.7310867df08450bc452e"
   ],
   [
-   "infrastructure",
-   "oc.rt.node.9fec08e4574bcb96d535"
-  ],
-  [
-   "infrastructure/machines",
-   "oc.rt.node.051a6d72b3126c0f014c"
-  ],
-  [
-   "infrastructure/machines/list",
-   "oc.rt.node.f0aaa518c4e25fb0ce06"
-  ],
-  [
-   "infrastructure/machines/get",
-   "oc.rt.node.cb8307f4fe0c8599f160"
-  ],
-  [
-   "infrastructure/machines/validate",
-   "oc.rt.node.c8277ba2dac11b3c8710"
-  ],
-  [
    "team",
    "oc.rt.node.ca8b22d0db83a22db163"
   ],
@@ -1035,26 +1015,6 @@
   [
    "resident/automations/runs/report",
    "oc.rt.node.0ac7cd7fb4d361b4369a"
-  ],
-  [
-   "resident/connections",
-   "oc.rt.node.08a4fd0ed280e7a8e6c1"
-  ],
-  [
-   "resident/connections/diagnose-connection",
-   "oc.rt.node.badb70f37d7c08275fcc"
-  ],
-  [
-   "resident/connections/list",
-   "oc.rt.node.5fb61783c2352153bf73"
-  ],
-  [
-   "resident/connections/get",
-   "oc.rt.node.9c6af18151120461366f"
-  ],
-  [
-   "resident/connections/report-observation",
-   "oc.rt.node.7a2ecde42bc6d6849562"
   ],
   [
    "resident/manifest",

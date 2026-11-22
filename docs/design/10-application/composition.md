@@ -21,7 +21,7 @@ owns: [composition]
 Project、Work、Team、Account、Authorization、Information、Message、Resident 等服务，
 并暴露对应 `*_api`。它是普通 Python 对象图，不拥有独立监听端口。
 
-`OcApplicationRuntime(Channels)` 包含该对象图、Plan lease refresher 和空间目录观察器（外部工具 gateway 通道已于 2026-11 删除）。
+`OcApplicationRuntime(Channels)` 包含该对象图、Plan lease refresher 和空间目录观察器。
 `open()` 通过框架生命周期进入这些连接，关闭时由已登记的上下文退出。
 构造服务尽量延后仓储 I/O；但真正的 Host 启动、存储配置、后台任务和请求仍可能读写数据，
 不能把“可编译”理解为完整运行过程无副作用。
