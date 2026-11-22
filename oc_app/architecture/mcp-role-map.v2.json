@@ -1,5 +1,5 @@
 {
-  "content_digest": "sha256:485491129b4eceb12aa70fd20d00f36743e9c53cc3ff0bb83f4d8a7018011d2a",
+  "content_digest": "sha256:6e65fe442cb8f14dbf445d28565e30a67f05e54340aec57bac8181b48f06d84f",
   "schema": "oc.mcp-role-map/2",
   "surfaces": [
     {
@@ -12,7 +12,7 @@
           "name": "one-creator",
           "view": "model"
         },
-        "content_digest": "sha256:b30f35f0c2020f837afd4d64003c05837b43b8ee32ebd3f080514bce5972a84c",
+        "content_digest": "sha256:4a35ded7b2d1359232d708e32fd858f2c616f3aca80d7e345bae11d03deb7dfb",
         "counts": {
           "role": 69,
           "skill": 76,
@@ -822,7 +822,7 @@
               "team/area/manage-area-project",
               "team/goal/manage-goal-project"
             ],
-            "description": "Create or replace one Project Resource with optional etag CAS.",
+            "description": "Create one Project Resource; replacing an existing one requires the expected_etag read from it.",
             "extensions": {},
             "kind": "tool",
             "members": [],

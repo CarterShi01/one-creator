@@ -468,7 +468,7 @@ class ApplicationServices:
                 allowed_projects=self.caller().allowed_projects,
             ),
             clock=self.clock,
-            credential=self._credential_facts,
+            credential=self._calling_credential,
             settings=LeaseSettings.from_environment(),
             attention=LeaseMessages(BoundMessageSink(
                 self.message_api, WORK_DISPATCH_PRODUCER,
@@ -479,6 +479,7 @@ class ApplicationServices:
             audit=self._audit_work_lease,
             connections=self._authorized_agents,
         )
+        self.work_api.task_closed = self.work_lease_api.end_task_leases
         from ..modules.automation import AutomationActor, AutomationApplication
         from ..modules.message.domain import is_external, module_of
         self.automation_api = AutomationApplication(

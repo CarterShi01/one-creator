@@ -70,6 +70,9 @@ class WorkApplication:
     #: ``(project, action)``; ``project`` is ``None`` for tenant-scoped Tasks.
     access_authorize: Callable[[str | None, str], None] | None = None
     changes: ChangePublisher | None = None
+    #: Told the Task id when a person finishes or archives a Task, so an open
+    #: lease on it ends at once (wired to the lease application at assembly).
+    task_closed: Callable[[str], object] | None = None
     _board_cache: tuple[float, list[dict]] | None = field(
         default=None, init=False, repr=False,
     )
@@ -1073,6 +1076,24 @@ class WorkApplication:
 
     def move_task(self, task_id: str, status: str, *, project: str | None = None,
                   expected_revision: str | None = None) -> dict:
+        result = self._move_task(task_id, status, project=project,
+                                 expected_revision=expected_revision)
+        if result["task"].get("status") == "done":
+            self._notify_closed(str(result["task"]["id"]))
+        return result
+
+    def _notify_closed(self, task_id: str) -> None:
+        """An observer: a lease that cannot be ended now ends on its next call."""
+
+        if self.task_closed is None:
+            return
+        try:
+            self.task_closed(task_id)
+        except Exception:
+            pass
+
+    def _move_task(self, task_id: str, status: str, *, project: str | None = None,
+                   expected_revision: str | None = None) -> dict:
         selected = self._require_task(task_id, project=project, action="update")
         target = str(status or "").lower().strip()
         if target == "ready":
@@ -1090,7 +1111,7 @@ class WorkApplication:
             # Task; the Project role decides.
             self._authorize_scope(selected.get("project"), "approve")
         if target in {"running", "done"}:
-            self._require_dependencies_done(selected)
+            self._require_dependencies_done(selected, target)
         result = self.store.move_task(
             str(selected["id"]), status=target, expected_revision=expected_revision,
         )
@@ -1155,8 +1176,9 @@ class WorkApplication:
                 "Task completion evidence is incomplete: " + ", ".join(decision["missing"])
             )
         if (selected.get("execution") or {}).get("mode") != "automatic":
-            moved = self.move_task(str(selected["id"]), "done",
-                                   expected_revision=expected_revision)
+            # The lease holder completes its own lease; no close notification.
+            moved = self._move_task(str(selected["id"]), "done",
+                                    expected_revision=expected_revision)
             return {**moved, "completion": decision}
         self._require_dependencies_done(selected)
         moved = self.store.move_task(
@@ -1221,6 +1243,7 @@ class WorkApplication:
             raise ValueError("task is still required by: " + ", ".join(dependants))
         result = self.store.archive_task(str(selected["id"]))
         self._committed_task(selected, result)
+        self._notify_closed(str(selected["id"]))
         self._record_change("task_archived", selected, {
             "plan_receipt_ref": selected.get("plan_receipt_ref"),
             "revision": selected.get("revision"),
@@ -1603,13 +1626,25 @@ class WorkApplication:
         if missing:
             raise ValueError("unknown active dependency: " + ", ".join(missing))
 
-    def _require_dependencies_done(self, selected: dict) -> None:
-        current = next(
-            row for row in self._with_ready(self.store.list_tasks())
-            if row["id"] == selected["id"]
-        )
-        if current.get("status") not in {"ready", "running"}:
-            raise ValueError("task dependencies are not complete")
+    def _require_dependencies_done(self, selected: dict, target: str = "done") -> None:
+        """Start or finish a Task: every dependency is done, and it is not done already.
+
+        A blocked Task may be finished (or restarted) directly once its
+        dependencies are done; the two refusals say which reason applies.
+        """
+
+        tasks = {str(row["id"]): row for row in self.store.list_tasks()}
+        current = tasks.get(str(selected["id"]), selected)
+        pending = [
+            dependency for dependency in (current.get("dependencies") or ())
+            if (tasks.get(str(dependency)) or {}).get("status") != "done"
+        ]
+        if pending:
+            raise ValueError("task dependencies are not complete: " + ", ".join(map(str, pending)))
+        if current.get("status") not in {"todo", "running", "blocked"}:
+            raise ValueError(
+                f"a {current.get('status')} Task cannot move to {target} directly"
+            )
 
     @staticmethod
     def _unattended_metadata(mode: str, unattended: object, machine: object,

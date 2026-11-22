@@ -425,6 +425,9 @@ class AccountHttpApplication:
                 await _json(send, 403, {"error": "credential_manager_required"})
                 return
             label = path[len(prefix):]
+            # Installed desktop clients and the 自动化 › 执行 page send
+            # ``hand/<label>``; a label never contains "/", so drop the prefix.
+            label = label.removeprefix("hand/")
             found = self.account_api.revoke_credential(label, owner=principal.subject, kind="hand")
             await _json(send, 200 if found else 404,
                         {"ok": True} if found else {"error": "not_found"})

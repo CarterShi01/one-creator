@@ -55,6 +55,17 @@ async def _json_body(receive: Any) -> dict[str, Any]:
     return value
 
 
+def _require_public_fields(route: ApiRoute, arguments: dict[str, Any]) -> None:
+    """Refuse internal parameters: ``_``-prefixed ones and any outside ``accepts``."""
+
+    refused = sorted(
+        name for name in arguments
+        if name.startswith("_") or (route.accepts is not None and name not in route.accepts)
+    )
+    if refused:
+        raise ValueError("unknown parameter: " + ", ".join(refused))
+
+
 def _coerce_query(operation: Any, values: dict[str, str]) -> dict[str, Any]:
     """Apply the scalar coercion needed by the explicit GET contract."""
     parameters = inspect.signature(operation).parameters
@@ -109,6 +120,8 @@ class ModuleRouteHttpApplication:
                 if route.method == "GET"
                 else await _json_body(receive)
             )
+            if route.method != "GET" and route.adapter == "kwargs":
+                _require_public_fields(route, arguments)
             value = await execute_operation(
                 principal,
                 lambda: (operation(arguments) if route.adapter == "payload"

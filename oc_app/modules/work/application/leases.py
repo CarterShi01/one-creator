@@ -494,6 +494,22 @@ class WorkLeaseApplication:
         self._attend("resolve_waiting", closed, at=now)
         return closed
 
+    def end_task_leases(self, task_id: str) -> int:
+        """A person finished or archived the Task: end its open lease now.
+
+        Without this the hold lasted until its holder's next call or its
+        expiry (up to the seven-day wait for an answer).
+        """
+
+        lease = self.repository.open_for_task(str(task_id))
+        if lease is None:
+            return 0
+        closed = self._end_if_task_closed(lease, now=self._now())
+        if closed["state"] in CLOSED_STATES:
+            self._refresh_attention(closed["project"], now=self._now())
+            return 1
+        return 0
+
     def _touch_presence(self, holder: dict, *, now: str, level: object = None,
                         projects: tuple[str, ...] | None = None,
                         machine_facts: dict | None = None, frequent: bool = False) -> dict:

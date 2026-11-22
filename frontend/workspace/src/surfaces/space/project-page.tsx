@@ -412,7 +412,11 @@ export function ProjectsPage({ route, onNavigate }: {
           note={`新页面放在「${folder.split("/").map(displayName).join(" / ")}」里。`}
           submit={async (name) => {
             const file = /\.[a-z0-9]+$/i.test(name) ? name : `${name}.md`;
-            const result = await spaceApi.writeResource(current, `project://${current}/context/${folder}/${file}`, `# ${name.replace(/\.md$/i, "")}\n`);
+            // Without an etag the server only creates: a page of that name is never overwritten.
+            const result = await spaceApi.writeResource(current, `project://${current}/context/${folder}/${file}`, `# ${name.replace(/\.md$/i, "")}\n`)
+              .catch((reason: unknown) => {
+                throw (reason as { status?: unknown } | null)?.status === 409 ? new Error("同名页已存在，换个名字。") : reason;
+              });
             await refresh(folder);
             onNavigate(projectHref(at, current, { path: folder, doc: result.ref }));
           }} />);

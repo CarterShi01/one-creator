@@ -84,7 +84,9 @@ class ProjectContextStorage:
 
     def write(self, slug: str, path: str, body: str, *, expected_etag: str | None) -> dict:
         tree, relative = self._route(slug, path, principal=self._access(slug, True))
-        return tree.write(relative, body, expected_etag=expected_etag)
+        # Without an etag a write only creates; replacing needs the etag read.
+        return tree.write(relative, body, expected_etag=expected_etag,
+                          create_only=expected_etag is None)
 
     def upload(self, slug: str, path: str, content: str, *, encoding: str,
                expected_etag: str | None) -> dict:

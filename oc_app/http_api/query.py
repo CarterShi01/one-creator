@@ -9,6 +9,7 @@ from urllib.parse import parse_qs
 
 from oc_app.platform.http import BearerAuthenticator, send_json, web_request
 from oc_app.platform.http.operations import execute_operation
+from oc_app.platform.invocation.permissions import PermissionRequired
 
 
 def query_values(scope: dict) -> dict[str, str]:
@@ -33,7 +34,13 @@ class QueryController:
 
         try:
             value = await execute_operation(principal, call)
-        except (KeyError, PermissionError):
+        except PermissionRequired as error:
+            await send_json(send, 403, {
+                "error": "permission_required", "permission": error.permission,
+            })
+        except PermissionError as error:
+            await send_json(send, 403, {"error": "forbidden", "detail": str(error)})
+        except KeyError:
             await send_json(send, 404, {"error": "not_found"})
         except ValueError as error:
             await send_json(send, 422, {"error": str(error)})

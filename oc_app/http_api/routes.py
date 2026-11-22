@@ -21,6 +21,9 @@ class ApiRoute:
     #: Reachable through the public machine gateway. The gateway allowlist is
     #: generated from this flag; see ``public_surface.py``.
     public: bool = False
+    #: The body fields a write accepts, when its operation also takes
+    #: internal parameters a caller must not set (``None``: every public one).
+    accepts: tuple[str, ...] | None = None
 
     @property
     def read_only(self) -> bool:
@@ -35,7 +38,11 @@ HUMAN_ROUTES = (
     ApiRoute("POST", "/v1/system/address", "instance_address_api", "change"),
     ApiRoute("GET", "/v1/system/update", "instance_update_api", "status"),
     ApiRoute("POST", "/v1/system/update", "instance_update_api", "request"),
-    ApiRoute("POST", "/v1/work/tasks", "work_api", "create_task", 201),
+    ApiRoute("POST", "/v1/work/tasks", "work_api", "create_task", 201, accepts=(
+        "title", "project", "description", "dependencies", "assignee", "allocation",
+        "execution_mode", "acceptance", "required_capabilities", "brief", "spec",
+        "idempotency_key", "unattended", "machine", "agent",
+    )),
     ApiRoute("POST", "/v1/work/tasks/upgrade-profiles", "work_api", "upgrade_task_profiles"),
     ApiRoute("POST", "/v1/work/tasks/move", "work_api", "move_task"),
     ApiRoute("POST", "/v1/work/dependencies/add", "work_api", "add_dependency"),

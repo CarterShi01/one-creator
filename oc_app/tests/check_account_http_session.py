@@ -481,6 +481,13 @@ def _http_contract(directory: str) -> None:
         assert status == 200
         status, _ = _request(base + "/v1/account/self", token=token)
         assert status == 200
+        # Installed clients revoke a machine's credential as ``hands/hand/<label>``.
+        status, body = _request(base + "/v1/account/hands/hand/owner-agent", method="DELETE",
+                                token=token)
+        assert status == 200 and body["ok"], body
+        status, _ = _request(base + "/v1/distribution/targets/claude-code/manifest",
+                             token=agent_token)
+        assert status == 401
 
         with bind(store):
             users.revoke_sessions("owner-b")
