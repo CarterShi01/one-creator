@@ -82,13 +82,12 @@ RETIRED_DROPS = (
     # ``reconcile_binding``, so the run tables are rebuilt first (third item).
     ("retired.drop.v5", ("reconcile_binding", "reconcile_coverage"),
      "reconciliation:RETIRE_BINDING_AND_COVERAGE_SQL"),
-    # D7: SkillOpt capability optimisation. No table is dropped; the Team record
-    # rows of its kinds (and the old learning kinds) are deleted.
-    ("retired.drop.v6", (), "team:RETIRE_SKILLOPT_RECORDS_SQL"),
-    # D8: Team capability construction (acquisition records); no table is dropped.
-    ("retired.drop.v7", (), "team:RETIRE_ACQUISITION_RECORDS_SQL"),
+    # D7/D8 (SkillOpt, capability construction) drop no table and delete no
+    # rows: ``oc_team_record`` is on the desktop client's durable-table list,
+    # whose update check treats any drop in its row count as data loss. Rows of
+    # the retired kinds stay in place, unread.
     # D10: the Team usage ledger; its gateway sweep, OTEL receiver and CLI are gone.
-    ("retired.drop.v8", ("oc_usage_event", "oc_usage_cursor", "oc_usage_status",
+    ("retired.drop.v6", ("oc_usage_event", "oc_usage_cursor", "oc_usage_status",
                          "oc_usage_authority")),
 )
 
@@ -98,12 +97,6 @@ def _prelude(name: str) -> str:
     if name == "reconciliation:RETIRE_BINDING_AND_COVERAGE_SQL":
         from oc_app.modules.reconciliation.adapters.schema import RETIRE_BINDING_AND_COVERAGE_SQL
         return RETIRE_BINDING_AND_COVERAGE_SQL
-    if name == "team:RETIRE_SKILLOPT_RECORDS_SQL":
-        from oc_app.modules.team.adapters.sql_state import RETIRE_SKILLOPT_RECORDS_SQL
-        return RETIRE_SKILLOPT_RECORDS_SQL
-    if name == "team:RETIRE_ACQUISITION_RECORDS_SQL":
-        from oc_app.modules.team.adapters.sql_state import RETIRE_ACQUISITION_RECORDS_SQL
-        return RETIRE_ACQUISITION_RECORDS_SQL
     raise KeyError(name)
 
 

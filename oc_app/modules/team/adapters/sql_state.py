@@ -17,8 +17,9 @@ from storage.migrations import Migration
 KINDS = ('draft', 'run', 'routine', 'promotion', 'taskset', 'acquisition',
          'learning_task', 'learning_batch', 'recommendation', 'suggestion')
 # SkillOpt runs, routines, promotions and tasksets and the old learning records
-# were removed in 2026-11 (round one, D7); ``retired.drop.v6`` deleted their rows.
-# Capability-construction (acquisition) records followed in D8 (``retired.drop.v7``).
+# were removed in 2026-11 (round one, D7), capability-construction (acquisition)
+# records in D8. Their rows are kept, unread: ``oc_team_record`` is on the desktop
+# client's durable-table list, whose update check rejects any drop in row count.
 # Suggestion sets (written by two CLIs, never read) went in D10; their rows are not
 # deleted because installed desktop clients fail an update when ``oc_team_record``
 # shrinks (DurableTables check in the client update scripts). Nothing loads them.
@@ -47,16 +48,6 @@ CREATE TABLE oc_team_record (
 ) + '\n' + '\n'.join(f"DROP TABLE oc_team_{kind};" for kind in KINDS)
 
 TABLES = ('oc_team_record',)
-
-# Round one (D7) removed SkillOpt runs, routines, promotions and tasksets and the
-# never-read learning records; their rows were test data. Run by ``retired.drop.v6``.
-RETIRE_SKILLOPT_RECORDS_SQL = (
-    "DELETE FROM oc_team_record WHERE kind IN ('run','routine','promotion','taskset',"
-    "'learning_task','learning_batch','recommendation');\n"
-)
-# Round one (D8) removed Team capability construction; run by ``retired.drop.v7``.
-RETIRE_ACQUISITION_RECORDS_SQL = "DELETE FROM oc_team_record WHERE kind='acquisition';\n"
-
 
 def schema_contributions():
     return (

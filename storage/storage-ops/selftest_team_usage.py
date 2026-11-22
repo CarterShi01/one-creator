@@ -124,10 +124,9 @@ class Tests(unittest.TestCase):
                     'WHERE kind=? ORDER BY position,id',
                     (kind,),
                 ).fetchall()
-                # retired.drop.v6/v7 delete the rows of the retired SkillOpt, learning
-                # and acquisition kinds; suggestion rows stay, unread (D10).
-                self.assertEqual([tuple(row) for row in rows],
-                                 expected[kind] if kind in RECORD_KINDS + ('suggestion',) else [])
+                # Rows of retired kinds stay in place, unread: oc_team_record is on
+                # the desktop client's durable-table list (row counts must not drop).
+                self.assertEqual([tuple(row) for row in rows], expected[kind])
             legacy_tables = c.execute("SELECT count(*) FROM sqlite_schema WHERE type='table' AND name LIKE 'oc_team_%' AND name NOT IN ('oc_team_authority','oc_team_record')").fetchone()[0]
             self.assertEqual(legacy_tables, 0)
 

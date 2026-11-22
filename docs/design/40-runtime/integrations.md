@@ -37,7 +37,7 @@ Service Host 组装 MCP、HTTP、认证、来源检查和限流；`/health/live`
 原生 `build_services()` 没有自动附加上述全部独立 worker，也不打包所有 core compose 组件。
 Information 投递是带 outbox/确认的可重试外部效果，不是与供应商网络请求原子提交。
 Team 用量收集（网关计数 sweep、OTEL 接收器、用量命令行）与建议集命令行已于 2026-11 删除：没有任何界面或
-Agent 读取它们的数据；`oc_usage_*` 四张表由 `retired.drop.v8` 删除。core 主机上 `reconcile_host_cron.py`
+Agent 读取它们的数据；`oc_usage_*` 四张表由 `retired.drop.v6` 删除。core 主机上 `reconcile_host_cron.py`
 下次运行会移除旧的 sweep 定时行；在 Agent 机器上为 Claude Code 配置过 `OTEL_*` 导出到 4318 端口的，需要手工删掉这些环境变量。
 
 ## 3. Provider 与凭据

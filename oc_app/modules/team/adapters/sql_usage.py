@@ -2,12 +2,12 @@
 
 Usage collection (the gateway sweep, the OTEL receiver and the usage CLI) was
 removed in 2026-11 (round one, D10): nothing read the ledger. ``usage.v1`` stays
-registered so existing databases keep their migration history; ``retired.drop.v8``
+registered so existing databases keep their migration history; ``retired.drop.v6``
 drops all four tables.
 """
 from storage.migrations import Migration
 
-# Retired by ``retired.drop.v8``.
+# Retired by ``retired.drop.v6``.
 SQL = """
 CREATE TABLE oc_usage_authority (
  id INTEGER PRIMARY KEY CHECK(id=1), state TEXT NOT NULL CHECK(state IN ('verified','active')),
