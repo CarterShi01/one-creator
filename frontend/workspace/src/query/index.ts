@@ -7,6 +7,20 @@ export { queryKeys } from "./keys";
 export { actionsApi, actionsQueries } from "./actions.api";
 export { actionSentence, actionsFor, actionTargetLabel } from "./views/agent-actions";
 export type { ActionTarget } from "./views/agent-actions";
+export {
+  actionCommandDetail, actionCommandId, actionGlyph, actionGroupOf, actionKindOf, actionOrderOf,
+  emptyStateAction, ribbonActions, ribbonGroups, ribbonSentence, RIBBON_GROUP_LABELS,
+} from "./views/resource-actions";
+export type { ResourceModule, RibbonGroup } from "./views/resource-actions";
+export {
+  filterReview, REVIEW_KIND_LABELS, reviewFromAttention, reviewFromDrafts, reviewFromRuns, reviewFromSessions,
+} from "./views/resource-review";
+export type { ReviewItem, ReviewKind, ReviewObject } from "./views/resource-review";
+export {
+  activityFromAgentChanges, activityFromHistory, activityPath, actorLabel, changeNotices, filterActivity,
+  freshPaths, markReceipts, whenLabel,
+} from "./views/resource-activity";
+export type { ActivityEntry, ChangeNotice } from "./views/resource-activity";
 export { probeQueries } from "./probe.queries";
 export { spaceApi } from "./space.api";
 export { spaceQueries } from "./space.queries";

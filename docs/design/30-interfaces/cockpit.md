@@ -90,9 +90,16 @@ Project 目录按页读取；意图和资料正文按选择读取。来源不可
 “交给 Agent”读取 `/v1/actions` 目录、生成带对象上下文的指令并复制。它不在浏览器执行 Skill，
 也不自动派发或创建会话。没有动作目录时按钮不显示，其他页面功能不因此失效。
 
+资源页模板（`frontend/workspace/src/surfaces/resource/`）的功能区读 `/v1/actions?kind=all`：按选中的
+集合或对象取动作，按 New / Use / Organize / Review 分块，没有的动作不显示、不变灰；交给 Agent 的命令带青色圆点，
+点击复制那句话并在功能区下方提示；直接执行的命令经 `command` 查处理表，没有处理的命令不出现。右栏 Review 读
+`/v1/attention` 的同一份数据（归档方案、团队草案读各自列表），Activity 读空间改动历史并以 Agent 改动通知标出回执。
+命令面板同时收录当前选中对象的动作。
+
 代码锚点：
 `frontend/workspace/src/query/views/work.ts:59`、
 `frontend/workspace/src/surfaces/actions/module-actions.tsx:17`、
+`frontend/workspace/src/surfaces/resource/resource-page.tsx`、
 `frontend/workspace/src/surfaces/agent/agent-knowledge.tsx:141`、
 `frontend/workspace/src/surfaces/system/files-surface.tsx:102`。
 

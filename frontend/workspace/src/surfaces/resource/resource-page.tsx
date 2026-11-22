@@ -1,0 +1,167 @@
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import type { OcAction } from "@oc/contract/actions";
+import { actionKindOf, actorLabel, freshPaths, ribbonSentence, whenLabel } from "@/query";
+import type { ActionTarget, ActivityEntry, ResourceModule } from "@/query";
+import { getPlatformBridge } from "@/platform/runtime";
+import { Dialog } from "@/ui/primitives";
+import { BUILTIN_DIRECT_ACTIONS, registerDirectActions, runDirectAction } from "./direct-actions";
+import type { ConfirmRequest, DirectActionContext } from "./direct-actions";
+import { ResourcePageContext, type ResourcePageState } from "./resource-context";
+import { useActivity, useReview, useRibbon } from "./resource-data";
+import { ReviewCard } from "./review-rail";
+import { CopyStrip, NoticeStrip, Ribbon, type CopyNotice } from "./ribbon";
+import "./resource.css";
+
+/** The last copy on this page; a receipt after it is labelled with the action. */
+interface LastCopy { readonly ref: string; readonly title: string; readonly object: string; readonly at: string }
+
+function objectKey(target?: ActionTarget): string {
+  return target ? `${target.kind}:${target.id}` : "";
+}
+
+function ActivityRows({ entries, self, lastCopy }: {
+  readonly entries: readonly ActivityEntry[]; readonly self: string; readonly lastCopy: LastCopy | null;
+}) {
+  const receipts = entries.filter((entry) => entry.receipt);
+  const rest = entries.filter((entry) => !entry.receipt);
+  const newest = receipts[0];
+  const action = newest && lastCopy && newest.at >= lastCopy.at
+    && newest.objects.some((object) => `${object.kind}:${object.id}` === lastCopy.object) ? lastCopy.title : "";
+  return <>
+    {newest ? <article className="oc-resource-receipt" aria-label="回执">
+      <header><span className="oc-resource-dot" data-tone="positive" aria-hidden />
+        <span>Agent · {whenLabel(newest.at)}{action ? ` · ${action}` : ""}</span></header>
+      <strong>{receipts.length > 1 ? `改了 ${receipts.length} 处` : newest.summary}</strong>
+      {receipts.length > 1 ? <ul>{receipts.slice(0, 8).map((entry) => <li key={entry.key}>{entry.summary}</li>)}</ul> : null}
+    </article> : null}
+    {rest.length ? <ol className="oc-resource-activity">{rest.slice(0, 30).map((entry) => {
+      const who = actorLabel(entry.actor, self);
+      return <li key={entry.key}>
+        <span className="oc-resource-activity__who"><span className="oc-resource-dot" data-tone={who === "你" ? "muted" : "trace"} aria-hidden />
+          {who} · {whenLabel(entry.at)}</span>
+        <span>{entry.summary}</span>
+      </li>;
+    })}</ol> : null}
+  </>;
+}
+
+/**
+ * The template every resource page uses (design 第四节):
+ *
+ *   ribbon (+ the strip after a click)
+ *   collection | object | right rail (Review above, Activity below)
+ *
+ * Without a selection the collection fills the middle; with one, the
+ * collection becomes a narrow column and the object opens in the middle. The
+ * ribbon shows the selection's actions and nothing else.
+ */
+export function ResourcePage({ module, target, scope, tabs, collection, object, onNavigate, label }: {
+  readonly module: ResourceModule;
+  /** The selected object; absent on the collection. */
+  readonly target?: ActionTarget | undefined;
+  /** 范围 chip: 「全部项目」, or the selected object's name. */
+  readonly scope: string;
+  /** Second-level tabs (only Agent and Work use them). */
+  readonly tabs?: ReactNode;
+  readonly collection: ReactNode;
+  /** The opened object; rendered only while `target` is set. */
+  readonly object?: ReactNode;
+  readonly onNavigate: (href: string) => void;
+  /** Accessible name of the page, e.g. 「项目」. */
+  readonly label: string;
+}) {
+  const ribbon = useRibbon(module, target);
+  const review = useReview(module, target);
+  const activity = useActivity(module, target);
+  const [copied, setCopied] = useState<CopyNotice | null>(null);
+  const [notice, setNotice] = useState<{ readonly text: string; readonly failed: boolean } | null>(null);
+  const [lastCopy, setLastCopy] = useState<LastCopy | null>(null);
+  const [confirming, setConfirming] = useState<(ConfirmRequest & { readonly resolve: (value: boolean) => void }) | null>(null);
+  const [form, setForm] = useState<{ readonly title: string; readonly render: (close: () => void) => ReactNode } | null>(null);
+  const reviewRef = useRef<HTMLElement>(null), activityRef = useRef<HTMLElement>(null);
+
+  useEffect(() => registerDirectActions("resource-template", BUILTIN_DIRECT_ACTIONS), []);
+  // A new selection starts with a clean strip.
+  useEffect(() => { setCopied(null); setNotice(null); }, [module, target?.kind, target?.id]);
+
+  const copy = useCallback((action: OcAction) => {
+    const sentence = ribbonSentence(action, target);
+    setNotice(null);
+    void getPlatformBridge().copyText(sentence).then(
+      () => {
+        setCopied({ ref: action.ref, sentence, failed: false });
+        setLastCopy({ ref: action.ref, title: action.title, object: objectKey(target), at: new Date().toISOString() });
+      },
+      () => setCopied({ ref: action.ref, sentence, failed: true }),
+    );
+  }, [target]);
+
+  const context = useMemo<DirectActionContext>(() => ({
+    module, target, navigate: onNavigate,
+    confirm: (request) => new Promise<boolean>((resolve) => setConfirming({ ...request, resolve })),
+    open: (title, render) => setForm({ title, render }),
+    notify: (text, failed = false) => { setCopied(null); setNotice({ text, failed }); },
+  }), [module, target, onNavigate]);
+
+  const run = useCallback((action: OcAction) => {
+    if (actionKindOf(action) === "agent") { copy(action); return; }
+    setCopied(null);
+    void runDirectAction(action.command ?? "", context).catch((error: unknown) =>
+      setNotice({ text: error instanceof Error && error.message ? error.message : "没有完成，请稍后重试。", failed: true }));
+  }, [copy, context]);
+
+  const focusRail = useCallback((section: "review" | "activity") => {
+    const node = section === "review" ? reviewRef.current : activityRef.current;
+    node?.scrollIntoView({ block: "start", behavior: "smooth" });
+    node?.focus({ preventScroll: true });
+  }, []);
+
+  const state = useMemo<ResourcePageState>(() => ({
+    module, target, run, focusRail, fresh: freshPaths(activity.entries),
+  }), [module, target, run, focusRail, activity.entries]);
+
+  const closeConfirm = (value: boolean) => { confirming?.resolve(value); setConfirming(null); };
+  const selected = Boolean(target);
+
+  return <ResourcePageContext.Provider value={state}>
+    <div className="oc-resource-page" data-module={module} data-selected={selected} aria-label={label} role="region">
+      <Ribbon groups={ribbon.groups} target={target} scope={scope} reviewCount={review.items.length}
+        active={copied && !copied.failed ? copied.ref : ""} onRun={run} onFocusRail={focusRail} />
+      {copied ? <CopyStrip notice={copied} onClose={() => setCopied(null)}
+        onCopyAgain={() => { const action = ribbon.actions.find((item) => item.ref === copied.ref); if (action) copy(action); }} /> : null}
+      {notice ? <NoticeStrip text={notice.text} failed={notice.failed} onClose={() => setNotice(null)} /> : null}
+      <div className="oc-resource-page__body">
+        <div className="oc-resource-page__collection" data-narrow={selected}>
+          {tabs ? <div className="oc-resource-page__tabs">{tabs}</div> : null}
+          {collection}
+        </div>
+        {selected ? <div className="oc-resource-page__object">{object}</div> : null}
+        <aside className="oc-resource-page__rail" aria-label="待决定与改动记录">
+          <section ref={reviewRef} tabIndex={-1} aria-labelledby="oc-resource-review-title">
+            <h2 id="oc-resource-review-title">Review <small>等你决定 {review.items.length}</small></h2>
+            {review.failed ? <p role="alert" className="oc-resource-muted">待决定的内容暂时读不到。</p>
+              : review.items.length ? review.items.map((item) => <ReviewCard key={item.key} item={item} />)
+              : review.pending ? null : <p className="oc-resource-muted">现在没有等你决定的改动。</p>}
+          </section>
+          <section ref={activityRef} tabIndex={-1} aria-labelledby="oc-resource-activity-title">
+            <h2 id="oc-resource-activity-title">Activity <small>谁改了什么</small></h2>
+            {activity.failed ? <p role="alert" className="oc-resource-muted">改动记录暂时读不到。</p>
+              : activity.entries.length ? <ActivityRows entries={activity.entries} self={activity.self} lastCopy={lastCopy} />
+              : activity.pending ? null : <p className="oc-resource-muted">还没有改动记录。</p>}
+          </section>
+        </aside>
+      </div>
+      {confirming ? <Dialog open title={confirming.title} role="alertdialog" className="oc-resource-dialog"
+        onOpenChange={(open) => { if (!open) closeConfirm(false); }}>
+        <h2>{confirming.title}</h2><p>{confirming.body}</p>
+        <div className="oc-resource-dialog__actions">
+          <button type="button" className={confirming.danger ? "danger" : "primary"} onClick={() => closeConfirm(true)}>{confirming.confirmLabel ?? "确定"}</button>
+          <button type="button" onClick={() => closeConfirm(false)}>取消</button>
+        </div>
+      </Dialog> : null}
+      {form ? <Dialog open title={form.title} className="oc-resource-dialog" onOpenChange={(open) => { if (!open) setForm(null); }}>
+        <h2>{form.title}</h2>{form.render(() => setForm(null))}
+      </Dialog> : null}
+    </div>
+  </ResourcePageContext.Provider>;
+}

@@ -1,0 +1,91 @@
+/**
+ * Reads behind the resource page: the ribbon catalog, the Review cards and
+ * the Activity rows for one resource and its selected object.
+ */
+import { useMemo, useSyncExternalStore } from "react";
+import { useQuery } from "@tanstack/react-query";
+import {
+  actionsQueries, activityFromAgentChanges, activityFromHistory, activityPath, agentKnowledgeQueries, changeNotices,
+  filterActivity, filterReview, hubQueries, markReceipts, operationsApi, probeQueries, queryKeys, reviewFromAttention,
+  reviewFromDrafts, reviewFromSessions, ribbonActions, ribbonGroups, spaceFilesApi,
+} from "@/query";
+import type { ActionTarget, ActivityEntry, ResourceModule, ReviewItem, RibbonGroup } from "@/query";
+import type { OcAction } from "@oc/contract/actions";
+import { directActionsVersion, knowsCommand, observeDirectActions } from "./direct-actions";
+
+/** The selection's actions, grouped for the ribbon; Review always has its rail buttons. */
+export function useRibbon(module: ResourceModule, target?: ActionTarget): {
+  readonly actions: readonly OcAction[];
+  readonly groups: readonly RibbonGroup[];
+  readonly pending: boolean;
+} {
+  const catalog = useQuery(actionsQueries.catalog());
+  const handlers = useSyncExternalStore(observeDirectActions, directActionsVersion);
+  return useMemo(() => {
+    const actions = ribbonActions(catalog.data?.actions ?? [], module, target, knowsCommand);
+    return { actions, groups: ribbonGroups(actions, { review: true }), pending: catalog.isPending };
+    // `handlers` is the registry version: a page registering a handler shows its button.
+  }, [catalog.data, catalog.isPending, module, target?.kind, target?.id, target?.title, handlers]); // eslint-disable-line react-hooks/exhaustive-deps
+}
+
+/**
+ * Review cards for the page. The attention kinds come from `/v1/attention`;
+ * 归档方案 and 团队草案 read their own lists only on the page that shows them.
+ */
+export function useReview(module: ResourceModule, target?: ActionTarget): {
+  readonly items: readonly ReviewItem[];
+  readonly pending: boolean;
+  readonly failed: boolean;
+} {
+  const attention = useQuery(hubQueries.attention());
+  const sessions = useQuery({ ...agentKnowledgeQueries.overview(), enabled: module === "agent" });
+  const drafts = useQuery({
+    queryKey: [...queryKeys.operations.all, "drafts"] as const,
+    queryFn: ({ signal }) => operationsApi.drafts(signal),
+    enabled: module === "team", staleTime: 10_000, retry: false,
+  });
+  return useMemo(() => {
+    const items: ReviewItem[] = [...reviewFromAttention(attention.data?.items ?? [])];
+    if (module === "agent") items.push(...reviewFromSessions(sessions.data?.runs ?? []));
+    if (module === "team") items.push(...reviewFromDrafts(drafts.data?.drafts ?? []));
+    return {
+      items: filterReview(items, module, target),
+      pending: attention.isPending,
+      failed: attention.isError && !attention.data,
+    };
+  }, [attention.data, attention.isPending, attention.isError, sessions.data, drafts.data, module, target?.kind, target?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+}
+
+/**
+ * Activity rows: the space history of the resource (or object), receipts
+ * marked from the open Agent change notices. The resource stream invalidates
+ * both reads, so a receipt appears without a reload.
+ */
+export function useActivity(module: ResourceModule, target?: ActionTarget): {
+  readonly entries: readonly ActivityEntry[];
+  readonly self: string;
+  readonly pending: boolean;
+  readonly failed: boolean;
+} {
+  const path = activityPath(module, target);
+  const history = useQuery({
+    queryKey: queryKeys.spaceFiles.history(path ?? ""),
+    queryFn: ({ signal }) => spaceFilesApi.history(path!, "", signal),
+    enabled: path !== null, staleTime: 5_000, retry: false,
+  });
+  const notices = useQuery(hubQueries.messages("open", "change"));
+  const principal = useQuery(probeQueries.principal());
+  return useMemo(() => {
+    const rows = [
+      ...activityFromHistory(history.data?.entries ?? []),
+      ...activityFromAgentChanges(notices.data?.messages ?? []),
+    ];
+    const marked = markReceipts(rows, changeNotices(notices.data?.messages ?? []));
+    return {
+      entries: filterActivity(marked, module, target),
+      self: principal.data?.principal?.id ?? "",
+      pending: path !== null && history.isPending,
+      failed: history.isError && !history.data,
+    };
+  }, [history.data, history.isPending, history.isError, notices.data, principal.data, module, path, target?.kind, target?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+}
