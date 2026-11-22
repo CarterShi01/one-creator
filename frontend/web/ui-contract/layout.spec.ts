@@ -49,29 +49,20 @@ test("desktop shell reserves a compact level-zero bar and a 224px unified naviga
   await expect(page).toHaveURL(/v=automation$/);
 });
 
-test("Team cross-role work unfolds in recursive A0 and the selected Role owns one A2 row", async ({ page }) => {
+test("团队 has no sub-items; the collection fills the middle and one member narrows it", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 1000 });
   await page.goto("/cockpit?v=projects");
   const navigation = page.getByRole("navigation", { name: "业务导航" });
-  await expect(navigation.getByRole("link", { name: "项目", exact: true })).toHaveAttribute("aria-current", "page");
-  await expect(navigation.locator(".oc-application-navigation__sections small")).toHaveCount(0);
   await navigation.getByRole("link", { name: "团队", exact: true }).click();
-  await expect(navigation.locator('.oc-application-navigation__sections[data-depth="1"] > li > .oc-application-navigation__section-row > a')).toHaveText(["角色与能力"]);
-
-  await expect(navigation.getByRole("link", { name: "角色与能力" })).toHaveAttribute("aria-current", "page");
-  await expect(page.getByRole("navigation", { name: /Role 分区/ })).toHaveCount(0);
-  await capture(page, "team-root-desktop");
-  await page.getByRole("treeitem", { name: /^operator ctxg:/i }).click();
-  const sections = page.getByRole("navigation", { name: "operator Role 分区" });
-  await expect(sections).toBeVisible();
-  const tabs = sections.getByRole("link");
-  await expect(tabs).toHaveCount(4);
-  const boxes = await tabs.evaluateAll((links) => links.map((link) => link.getBoundingClientRect().top));
-  expect(new Set(boxes.map(Math.round)).size).toBe(1);
-  await expect.poll(async () => Math.round((await sections.boundingBox())?.height ?? 0)).toBe(48);
-  await expect(tabs.nth(0)).toHaveText("概况");
-  await expect(tabs.nth(3)).toContainText("Tools");
-  await capture(page, "team-desktop");
+  await expect(navigation.getByRole("link", { name: "团队", exact: true })).toHaveAttribute("aria-current", "page");
+  await expect(navigation.getByRole("link", { name: "角色与能力" })).toHaveCount(0);
+  const region = page.locator('.oc-resource-page[data-module="team"]');
+  await expect(region).toHaveAttribute("data-selected", "false");
+  await capture(page, "team-collection-desktop");
+  await page.locator('[data-member-row="operator"]').click();
+  await expect(region).toHaveAttribute("data-selected", "true");
+  await expect(page.getByRole("heading", { level: 1, name: "operator" })).toBeVisible();
+  await capture(page, "team-object-desktop");
 });
 
 test("navigation is Agent · 项目 · 团队 · 工作 · 自动化 · 系统 and Work owns board and graph", async ({ page }) => {
@@ -160,15 +151,12 @@ test("a retired project DAG link opens the Work dependency graph with its Task s
   await expect(page.getByRole("navigation", { name: "工作视图" }).getByRole("link", { name: "依赖图" })).toHaveAttribute("aria-current", "page");
 });
 
-test("mobile Team keeps the selected Role page in the reading flow", async ({ page }) => {
+test("mobile Team keeps the selected member in the reading flow", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto("/cockpit?v=team&team_node=role%3Aoc.runtime.ui-fixture%3Ateam%252Foperator");
-  const detail = page.getByRole("article", { name: "operator Role 概况" });
-  await expect(detail).toBeVisible();
-  await expect(detail.getByRole("heading", { level: 2, name: "operator" })).toBeVisible();
-  await expect(page.getByRole("navigation", { name: "operator Role 分区" }).getByRole("link")).toHaveText(["概况", "Skills 1", "MCP 0", "Tools 1"]); // managed metadata here carries no MCP bindings
+  await page.goto("/cockpit?v=team&obj=role%3Aoperator");
+  await expect(page.getByRole("heading", { level: 1, name: "operator" })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
-  await capture(page, "team-role-mobile");
+  await capture(page, "team-member-mobile");
 });
 
 test("compact shell opens the same business tree as a modal sheet", async ({ page }) => {
@@ -177,7 +165,7 @@ test("compact shell opens the same business tree as a modal sheet", async ({ pag
   await page.getByRole("button", { name: "展开业务导航" }).click();
   const sheet = page.getByRole("dialog", { name: "业务导航" });
   await expect(sheet).toBeVisible();
-  await expect(sheet.getByRole("link", { name: "角色与能力" })).toHaveAttribute("aria-current", "page");
+  await expect(sheet.getByRole("link", { name: "团队", exact: true })).toHaveAttribute("aria-current", "page");
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
   await capture(page, "team-mobile-navigation");
 });
@@ -292,13 +280,10 @@ test("optional receipt detail opens as a dismissible drawer without reserving wo
   await expect(page.getByText("mount_ok=true · usage_percent=94")).toBeVisible();
 });
 
-test("Team uses a Role page while Architecture retains persistent split inspection", async ({ page }) => {
+test("Team uses the resource page while Architecture retains persistent split inspection", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 1000 });
   await page.goto("/cockpit?v=team");
-  await expect(page.locator(".oc-floorplan")).toHaveAttribute("data-has-secondary", "true");
-  await expect(page.getByRole("tree", { name: "Team Role 目录" })).toBeVisible();
-  await expect(page.getByRole("article", { name: "Team 团队概况" })).toBeVisible();
-  await expect(page.getByRole("navigation", { name: "Team Role 分区" })).toHaveCount(0);
+  await expect(page.locator('.oc-resource-page[data-module="team"]')).toBeVisible();
   await expect(page.getByRole("complementary", { name: "详情", exact: true })).toHaveCount(0);
 
   await page.goto("/cockpit?v=onboarding&system=architecture");

@@ -443,46 +443,69 @@ test("Provider API authentication failure refreshes the principal instead of pre
   expect(probes).toBeGreaterThanOrEqual(2);
 });
 
-test("M8 Team directory keeps Role scope and capability sections in one workspace", async ({ page }) => {
+test("M8 Team lists its members by group and decides a draft in Review through the single path", async ({ page }) => {
+  const decisions: unknown[] = [];
+  page.on("request", (request) => {
+    if (new URL(request.url()).pathname === "/v1/team/draft-decision") decisions.push(request.postDataJSON());
+  });
   await page.goto("/cockpit?v=team");
-  await expect(page.getByRole("tree", { name: "Team Role 目录" })).toBeVisible();
-  await expect(page.getByRole("article", { name: "Team 团队概况" })).toBeVisible();
-  await expect(page.getByRole("navigation", { name: /Team Role 分区/ })).toHaveCount(0);
-  await page.getByRole("treeitem", { name: /^operator ctxg:/i }).click();
-  await expect(page).toHaveURL(/team_node=role%3Aoc\.runtime\.ui-fixture%3Ateam%252Foperator/);
-  const sections = page.getByRole("navigation", { name: /operator Role 分区/ });
-  await expect(sections.getByRole("link")).toHaveCount(4);
-  await expect(sections.getByRole("link", { name: /Skills/ })).toBeVisible();
-  await expect(sections.getByRole("link", { name: /MCP/ })).toBeVisible();
-  await expect(sections.getByRole("link", { name: /Tools/ })).toBeVisible();
-  await expect(page).not.toHaveURL(/obj=/);
-  await sections.getByRole("link", { name: /Tools/ }).click();
-  await page.getByRole("tree", { name: "Team Role 目录" }).getByRole("treeitem").first().click();
-  await expect(page).toHaveURL(/\?v=team$/);
-  await expect(page.getByRole("article", { name: "Team 团队概况" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "团队" })).toBeVisible();
+  await expect(page.getByRole("region", { name: "培养中" })).toContainText("release-check");
+  await expect(page.getByRole("region", { name: "内置" }).locator("[data-member-row]")).toHaveText([/architect/, /operator/]);
   await expect(page.getByRole("navigation", { name: /Role 分区/ })).toHaveCount(0);
+  // The filter narrows every group.
+  await page.getByRole("searchbox", { name: "搜索成员" }).fill("operator");
+  await expect(page.locator("[data-member-row]")).toHaveText([/operator/]);
+  await expect(page).toHaveURL(/\?v=team&q=operator$/);
+  await page.getByRole("searchbox", { name: "搜索成员" }).fill("");
+  const card = page.locator('.oc-resource-review[data-kind="draft"]');
+  await expect(card).toContainText("跨来源读取缺少拒绝态证据。");
+  await card.getByRole("button", { name: "Accept" }).click();
+  await expect.poll(() => decisions).toEqual([{ draft_id: "draft-m8", decision: "approve", note: "" }]);
+  // Retired Role-tree and Skill/Tool links land on the team.
   await page.goto("/cockpit?v=team&team_view=tools");
   await expect(page).toHaveURL(/\?v=team$/);
-  await expect(page.getByRole("article", { name: "Team 团队概况" })).toBeVisible();
 });
 
-test("M8 Team deep-links accepted Skills and Tools by exact reference, metadata only", async ({ page }) => {
-  // The managed Team directory discloses accepted metadata only; procedures and
-  // Tool contracts stay with their owners (see the Architecture tests below).
+test("M8 one member shows its body, capabilities and versions, and edits through a draft", async ({ page }) => {
+  const drafts: { body: string; name: string }[] = [];
+  const reverts: unknown[] = [];
+  page.on("request", (request) => {
+    const path = new URL(request.url()).pathname;
+    if (path === "/v1/team/drafts" && request.method() === "POST") drafts.push(request.postDataJSON());
+    if (path === "/v1/graph/revert") reverts.push(request.postDataJSON());
+  });
   await page.goto("/cockpit?v=team");
-  await page.getByRole("searchbox", { name: "搜索 Role 或成员能力" }).fill("records.read");
-  await page.getByRole("treeitem", { name: /^architect ctxg:/i }).click();
-  await page.getByRole("navigation", { name: /architect Role 分区/ }).getByRole("link", { name: /Tools/ }).click();
-  await page.getByRole("button", { name: /records\.read/ }).click();
-  await expect(page).toHaveURL(/team_view=tools&team_item=ctxg/);
-  await expect(page.getByRole("heading", { level: 3, name: "records.read" })).toBeVisible();
-  await expect(page.getByText("要读取的回执 id。", { exact: true })).toHaveCount(0); // no static Tool contract
-  await page.getByRole("navigation", { name: /architect Role 分区/ }).getByRole("link", { name: /Skills/ }).click();
-  await page.getByRole("button", { name: /source-grounding/ }).click();
-  await expect(page).toHaveURL(/team_view=skills&team_item=ctxg/);
-  await expect(page.getByRole("heading", { level: 3, name: "source-grounding" })).toBeVisible();
-  await expect(page.getByText("当前目录仅披露 metadata，未签收流程正文；不会回退静态说明。")).toBeVisible();
-  await expect(page.getByRole("treeitem", { name: /^architect ctxg:/i })).toHaveAttribute("aria-selected", "true");
+  await page.locator('[data-member-row="architect"]').click();
+  await expect(page).toHaveURL(/\?v=team&obj=role%3Aarchitect$/);
+  await expect(page.getByRole("heading", { level: 1, name: "architect" })).toBeVisible();
+  await expect(page.locator(".oc-team-facts")).toContainText("约束系统边界并审阅演进证据。");
+  const body = page.getByRole("region", { name: "正文与能力" });
+  for (const name of ["architecture-review", "source-grounding", "records.read"]) await expect(body.locator(".oc-team-capability", { hasText: name })).toHaveCount(1);
+  // Accepted metadata only: no procedure is invented for a Skill.
+  await body.locator(".oc-team-capability", { hasText: "source-grounding" }).locator("summary").click();
+  await expect(body.getByText("这里只公开了它的摘要。").first()).toBeVisible();
+  await page.getByRole("group", { name: "功能区" }).getByRole("button", { name: "历史版本", exact: true }).click();
+  const history = page.locator("#team-history");
+  await expect(history).toBeFocused();
+  await expect(history.locator("li")).toHaveCount(2);
+  await expect(history.locator("li").first()).toContainText("收紧来源核验");
+  await history.getByRole("button", { name: "退回到这一版" }).click();
+  await history.getByRole("button", { name: "退回", exact: true }).click();
+  await expect(history.getByRole("status")).toHaveText("已退回。");
+  expect(reverts).toEqual([{ target_revision: "1", reason: "退回成员到第 1 版", node_ids: [expect.stringContaining("architect")] }]);
+  await page.getByRole("group", { name: "功能区" }).getByRole("button", { name: "编辑", exact: true }).click();
+  const form = page.getByRole("dialog", { name: "编辑「architect」" });
+  await form.getByLabel("正文").fill("先读证据，再核对边界。");
+  await form.getByRole("button", { name: "提交草案" }).click();
+  await expect(page.getByRole("status").filter({ hasText: "已提交草案，在右侧 Review 里决定。" })).toBeVisible();
+  expect(drafts).toHaveLength(1);
+  expect(drafts[0]!.name).toBe("architect");
+  expect(drafts[0]!.body).toContain("schema: oc.team-graph-draft/1\nop: update_profile\nprofile: architect");
+  // A member in training has nothing to edit yet.
+  await page.goto("/cockpit?v=team&obj=role%3Arelease-check");
+  await expect(page.getByRole("heading", { level: 1, name: "release-check" })).toBeVisible();
+  await expect(page.getByText("草案「招新：发布检查」通过后成为正式成员。", { exact: false })).toBeVisible();
 });
 
 test("M8 Architecture opens Role, Skill and Tool nodes with routing descriptions", async ({ page }) => {
@@ -532,11 +555,11 @@ test("M8 keeps graph engines out of the ordinary Team directory", async ({ page 
   await page.goto("/");
   expect(await page.evaluate(() => performance.getEntriesByType("resource").some((entry) => entry.name.includes("cytoscape")))).toBe(false);
   await page.goto("/cockpit?v=team");
-  await expect(page.getByRole("tree", { name: "Team Role 目录" })).toBeVisible();
+  await expect(page.locator('[data-member-row="architect"]')).toBeVisible();
   expect(await page.evaluate(() => performance.getEntriesByType("resource").some((entry) => entry.name.includes("cytoscape")))).toBe(false);
 });
 
-test("M8 Team directory keeps a 500-Role fixture operable while capabilities remain Role members", async ({ page }) => {
+test("M8 Team keeps a 500-member fixture operable while capabilities remain member capabilities", async ({ page }) => {
   const roleNodes: Record<string, unknown>[] = [];
   const rootMembers: Record<string, unknown>[] = [];
   for (let index = 0; index < 520; index += 1) {
@@ -555,15 +578,12 @@ test("M8 Team directory keeps a 500-Role fixture operable while capabilities rem
   await page.route("**/v1/team/tree", (route) => route.fulfill({ contentType: "application/json", body: JSON.stringify(stressed) }));
   await page.goto("/cockpit?v=team");
   const started = Date.now();
-  await expect(page.getByRole("toolbar", { name: "Hierarchy browser 工具栏" }))
-    .toContainText("520 / 520 Roles", { timeout: 10_000 });
-  const directory = page.getByRole("tree", { name: "Team Role 目录" });
-  expect(await directory.getByRole("treeitem").count()).toBeLessThan(80);
-  await directory.getByRole("treeitem").first().focus();
-  await page.keyboard.press("End");
-  await expect(directory.getByRole("treeitem", { name: /Role 519/ })).toBeFocused();
-  await page.keyboard.press("Enter");
-  await expect(page.getByRole("heading", { name: /Role 519/ })).toBeVisible();
+  await expect(page.locator(".oc-team-collection > header")).toContainText("520 个内置", { timeout: 10_000 });
+  await page.getByRole("searchbox", { name: "搜索成员" }).fill("Role 519");
+  await expect(page.locator("[data-member-row]")).toHaveCount(1);
+  await page.locator("[data-member-row]").click();
+  await expect(page.getByRole("heading", { level: 1, name: /Role 519/ })).toBeVisible();
+  await expect(page.locator(".oc-team-capability", { hasText: "Skill 519" })).toHaveCount(1);
   expect(Date.now() - started).toBeLessThan(12000);
 });
 

@@ -58,7 +58,7 @@ code 换出设备凭据且宿主已封存。
 | 域 | 当前页面与动作 | 不承担什么 |
 |---|---|---|
 | Agent | 接入及响应探测、Provider 观察、显式上传知识计划 | 普通接入按钮不扫描/启动 Agent；只回答谁能连进这个空间 |
-| 项目 | 目录/标签筛选、概况/意图、资料写入与沉淀审核 | 目录没有通用创建/接管表单；创建与结构修改交已授权 Agent |
+| 项目 | 项目列表/标签筛选；一个项目的概况与内容（目录树加正文、就地编辑）；沉淀在 Review | 目录没有通用创建/接管表单；创建与结构修改交已授权 Agent |
 | 工作 | 三种推进方式创建 Task、Root 看板、依赖图和项目自动化说明；租约问答与控制 | 自动 Task 不靠人点“完成”绕过验收 |
 | 自动化 | 中控（指定、说明书、自主程度、暂停）、消息（每条写明在等谁，含处理经过）、执行（正在做的任务、等待领取、派发暂停、自动驾驶机器）、定时（Agent 上报的排期） | 排在五个资源之后，不设置也可用；已读不替代来源完成；OC 不运行中控的循环，也不控制 Agent 的原生 cron；派发暂停不停止已有租约 |
 | 团队 | 当前授权目录与精确节点 | Draft 未批准前都不是已生效；批准只授权后续实施，精确引用不能由旧名称替代 |
@@ -72,7 +72,7 @@ Agent 登录与项目目录。机器在线与真正完成一次验收分别证�
 代码锚点：
 `frontend/workspace/src/app/navigation/navigation.model.ts:23`、
 `frontend/workspace/src/app/workspace/SurfaceWorkspace.tsx:16`、
-`frontend/workspace/src/surfaces/work/work-surface.tsx:137`、
+`frontend/workspace/src/surfaces/work/work-page.tsx`、
 `frontend/workspace/src/surfaces/automation/hub-surface.tsx:1`、
 `frontend/workspace/src/surfaces/automation/machines.tsx:38`。
 
@@ -80,10 +80,10 @@ Agent 登录与项目目录。机器在线与真正完成一次验收分别证�
 
 `query/views` 通过有界资源查询组装页面，不提供新的后台聚合服务。
 看板各列以 `level=root` 和游标读取；单 Task 直接按 ID 恢复，选择后才读取 DAG、上下文与租约。
-Project 目录按页读取；意图和资料正文按选择读取。来源不可达、部分成功与确认空数据保留不同状态。
+Project 目录按页读取；资料正文按选择读取。来源不可达、部分成功与确认空数据保留不同状态。
 
 写入用明确业务 API 和其修订/摘要/幂等合同。界面收到成功回执后重读相关查询，
-不以按钮点击代替持久化。知识同步先生成精确计划，再批准特定摘要；
+不以按钮点击代替持久化。会话归档先生成精确方案，在 Review 里批准特定摘要；
 没有持续同步，也不自动捕获原生日常对话。
 文件编辑只在允许的项目资料文本范围开放；工作记录只读，团队写入经治理。
 
@@ -98,9 +98,8 @@ Project 目录按页读取；意图和资料正文按选择读取。来源不可
 
 代码锚点：
 `frontend/workspace/src/query/views/work.ts:59`、
-`frontend/workspace/src/surfaces/actions/module-actions.tsx:17`、
 `frontend/workspace/src/surfaces/resource/resource-page.tsx`、
-`frontend/workspace/src/surfaces/agent/agent-knowledge.tsx:141`、
+`frontend/workspace/src/surfaces/agent/agent-page.tsx`、
 `frontend/workspace/src/surfaces/system/files-surface.tsx:102`。
 
 ## 身份恢复、帮助与可用性

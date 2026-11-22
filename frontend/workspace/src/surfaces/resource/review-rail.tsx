@@ -32,14 +32,12 @@ export function decidePlan(item: Of<"plan">, decision: "approve_exact" | "dismis
 }
 
 /**
- * 团队草案 → today: review the draft graph, then `POST /v1/team/draft-decision`
- * with the reviewed digest. S3 makes this a single decide path; S6 replaces the
- * body of this function and keeps its callers.
+ * 团队草案 → the single decide path `POST /v1/team/draft-decision`: approving
+ * without a digest makes the server review the exact change itself, then commit
+ * and publish it (the same call the phone and an Agent make).
  */
-export async function decideTeamDraft(item: Of<"draft">, decision: "approve" | "dismiss") {
-  if (decision === "dismiss") return operationsApi.decideDraft(item.draftId, "dismiss");
-  const review = await operationsApi.reviewDraftGraph(item.draftId);
-  return operationsApi.decideDraft(item.draftId, "approve", "", review.review.review_digest);
+export function decideTeamDraft(item: Of<"draft">, decision: "approve" | "dismiss") {
+  return operationsApi.decideDraft(item.draftId, decision);
 }
 
 // ---- cards -------------------------------------------------------------------

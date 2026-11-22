@@ -28,7 +28,7 @@
   color: var(--oc-color-success); background: color-mix(in srgb, var(--oc-color-success) 12%, var(--oc-color-instrument));
 }
 .oc-project-list__status[data-status="paused"], .oc-project-list__status[data-status="archived"] {
-  color: var(--oc-color-steel); background: color-mix(in srgb, var(--oc-color-steel) 12%, var(--oc-color-instrument));
+  color: var(--oc-color-steel); background: color-mix(in srgb, var(--oc-color-steel) 7%, var(--oc-color-instrument));
 }
 .oc-project-state { display: grid; gap: var(--oc-space-2); justify-items: start; padding: var(--oc-space-5); }
 

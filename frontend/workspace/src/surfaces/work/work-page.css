@@ -24,7 +24,7 @@
 .oc-work-object__title small { color: var(--oc-color-steel); }
 .oc-work-status {
   padding: 2px 10px; border-radius: 12px; font-size: .75rem; white-space: nowrap;
-  color: var(--oc-color-steel); background: color-mix(in srgb, var(--oc-color-steel) 12%, var(--oc-color-instrument));
+  color: var(--oc-color-steel); background: color-mix(in srgb, var(--oc-color-steel) 7%, var(--oc-color-instrument));
 }
 .oc-work-status[data-status="running"], .oc-work-status[data-status="done"] { color: var(--oc-color-success); background: color-mix(in srgb, var(--oc-color-success) 12%, var(--oc-color-instrument)); }
 .oc-work-status[data-status="waiting"], .oc-work-status[data-status="blocked"] { color: var(--oc-color-attention); background: color-mix(in srgb, var(--oc-color-attention) 12%, var(--oc-color-instrument)); }

@@ -140,7 +140,11 @@ export function spaceAuthorityFixture(space: SpaceFixture = m5SpacePageFixture) 
   }
   return {
     projects: { projects },
-    roster: { roles },
+    // 「培养中」: a pending draft would add this member.
+    roster: { count: roles.length, roles, groups: { 培养中: 1 }, candidates: [{
+      name: "release-check", description: "发版前逐项核对签名、安装与回滚。", hand: "claude-code", project: "one-creator",
+      group: "培养中", status: "candidate", draft_id: "draft-m8", title: "招新：发布检查", created_at: "2026-09-04T13:00:00+08:00",
+    }] },
     resources: { resources },
     drafts: { drafts: portal.drafts ?? [] },
     catalog: { buckets, findings: space.infra_findings, health_available: true },
@@ -341,6 +345,15 @@ export function managedM8TeamTree(source: { surfaces: { id: string; catalog: { n
 export const m8TeamTreeFixture = managedM8TeamTree();
 
 export async function mockM8OperationsApi(page: Page) {
+  // A member's versions: two revisions changed it; the graph history carries why.
+  await page.route((url) => url.pathname === "/v1/graph/node-history", (route) => route.fulfill({ json: {
+    graph_id: "oc.runtime", node_id: new URL(route.request().url()).searchParams.get("node_id"), revisions: ["1", "3"] } }));
+  await page.route((url) => url.pathname === "/v1/graph/history", (route) => route.fulfill({ json: {
+    graph_id: "oc.runtime", head: "3", revisions: [
+      { revision: "3", journal_seq: "3", type: "commit", reason: "收紧来源核验", definition_digest: "sha256:3" },
+      { revision: "1", journal_seq: "1", type: "seed", reason: null, definition_digest: "sha256:1" },
+    ] } }));
+  await page.route((url) => url.pathname === "/v1/graph/revert", (route) => route.fulfill({ json: { committed: true } }));
   await page.route("**/v1/system/role-map", (route) => route.fulfill({ contentType: "application/json", body: JSON.stringify(m8RoleMapFixture) }));
   await page.route("**/v1/team/**", async (route) => {
     const path = new URL(route.request().url()).pathname;

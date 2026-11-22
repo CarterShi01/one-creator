@@ -63,7 +63,7 @@ test("navigation reads Agent · 项目 · 团队 · 工作 · 自动化 · 系�
   const children = Object.fromEntries(navigationBranches.map((branch) => [branch.id, branch.children.map((node) => node.label)]));
   assert.deepEqual(children.agent, ["已连接", "接入新 Agent"]);
   assert.deepEqual(children.projects, []);
-  assert.deepEqual(children.team, ["角色与能力"]);
+  assert.deepEqual(children.team, []);
   assert.deepEqual(children.work, ["看板", "依赖图"]);
   assert.deepEqual(children.automation, ["中控", "消息", "执行", "定时"]);
   // The modules whose waiting items and unseen changes show beside their entry.
@@ -94,7 +94,7 @@ test("active domain, current leaf and component follow the new surfaces", () => 
   assert.deepEqual(activeNavigationPath(work, "work.dag").map((node) => node.id), ["work-dag"]);
   assert.deepEqual(activeNavigationPath(work, "work.automation").map((node) => node.id), ["work-board"]);
   const team = navigationBranches.find((branch) => branch.id === "team");
-  assert.equal(navigationNodeIsCurrent(team.children[0], "team.object"), true);
+  assert.equal(navigationNodeIsCurrent(team, "team.object"), true);
   const automation = navigationBranches.find((branch) => branch.id === "automation");
   assert.deepEqual(activeNavigationPath(automation, "automation.running").map((node) => node.id), ["automation-running"]);
   assert.deepEqual(activeNavigationPath(automation, "automation.router").map((node) => node.id), ["automation-router"]);

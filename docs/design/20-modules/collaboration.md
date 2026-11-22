@@ -48,9 +48,10 @@ review（propose + review），再按该摘要批准；带了摘要则只批准�
 批准后在同一请求内提交到托管运行图并请求发布。
 团队名册读取（`GET /v1/team/roster`、`list_roster`）另带 `candidates`：由待决的 add_profile 草稿在读取时算出的
 「培养中」成员（只给有 `team.govern` 权限的人），不建表。托管图的版本历史、差异与回滚接口（`/v1/graph/history`、
-`/v1/graph/diff`、`/v1/graph/revert`）保留，目前没有页面使用，以后接到成员对象的「历史版本」。
+`/v1/graph/diff`、`/v1/graph/revert`）保留；团队页成员对象的「历史版本」用 `/v1/graph/node-history` 列出改过该成员的修订，
+并用带 `node_ids` 的 `/v1/graph/revert` 只退回这个成员。
 能力建设（外部来源搜索、固定、检查、目标验证与送审）与团队「能力建设」「治理」页（含结构体检）已于 2026-11 删除；
-草稿只经 MCP（`team/capture`、`team/ops/govern`）和知识同步产生。桌面端目前没有审阅 Draft 的页面（S6 的 Review 栏）。
+草稿经 MCP（`team/capture`、`team/ops/govern`）、会话归档方案和团队页的「编辑」产生，在团队页右栏 Review 里决定。原先桌面端没有审阅 Draft 的页面。
 能力优化（SkillOpt 评测任务集、Skill 演化运行与每日例行任务）已于 2026-11 删除，
 OC 不再安装、运行或回读任何 Team 定时任务。**以前用「例行任务」创建过的主机定时条目不会被自动移除**：
 SkillOpt 把它们写进了主机的 crontab（Windows 上是计划任务），每条运行 `python -m skillopt_sleep`；

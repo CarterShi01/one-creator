@@ -63,27 +63,27 @@ surfaces:
     status: complete
 
   - id: team.roles
-    title: 团队 / 角色与能力
+    title: 团队 / 整个团队
     canonical_route: "/?v=team"
-    legacy_match: "v=map&kind=team&lens absent|panorama|run|build|review|governance|drafts|health|capability-optimization|v=team&team_area=learning|build|governance"
-    route_params: [v, q, team_node, team_view, team_item]
+    legacy_match: "v=map&kind=team&lens absent|panorama|run|build|review|governance|drafts|health|capability-optimization|v=team&team_area=learning|build|governance|v=team&team_node|team_view|team_item|v=team&obj=skill:*|tool:*|team-resource:*"
+    route_params: [v, q]
     platforms: [desktop, web]
-    floorplan: F4-hierarchy-browser
-    reads: [space, system.role-map]
-    actions: [ui.select-object]
+    floorplan: F3-list-object
+    reads: [space, team.tree, team.roster, team.drafts, actions.catalog, attention, space.history]
+    actions: [ui.select-object, team.draft-decision]
     priority: 30
     migration: migrate
     status: complete
 
   - id: team.object
-    title: Role / Resource 对象
-    canonical_route: "/?v=team&obj=%7Brole-or-resource%7D%3A%7Bid%7D"
-    legacy_match: "v=map&kind=team&obj=role:*|team-resource:*"
-    route_params: [v, obj]
+    title: 团队 / 一个成员
+    canonical_route: "/?v=team&obj=role%3A%7Bname%7D"
+    legacy_match: "v=map&kind=team&obj=role:*"
+    route_params: [v, q, obj]
     platforms: [desktop, web]
     floorplan: F2-object-workspace
-    reads: [resource]
-    actions: []
+    reads: [space, team.tree, graph.node-history, graph.history]
+    actions: [team.draft-create, graph.revert]
     priority: 34
     migration: migrate
     status: complete

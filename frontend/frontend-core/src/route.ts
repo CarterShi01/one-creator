@@ -1,6 +1,7 @@
 // Legacy-only parameters (workbench, runtime_view, runtime_resource, automation_view,
 // session, origin, lane, entry, extension, intent, binding, provider_target, lens,
-// team_area, team_task, ptab, content_view, promotion, run) stay parseable so that old links can be rewritten.
+// team_area, team_task, ptab, content_view, promotion, run, team_node, team_view,
+// team_item, division) stay parseable so that old links can be rewritten.
 export const ROUTE_PARAM_ORDER = [
   "v", "assistant", "assistant_target", "provider_target", "agent_view", "automation_view", "agent", "run", "binding", "job", "capability", "workbench", "session", "project", "task", "task_project", "task_scope", "origin", "lane", "entry",
   "kind", "tag", "obj", "dim", "group", "q", "ptab", "content_view", "work_view", "extension", "task_view", "intent", "doc", "promotion", "root", "path", "today_view", "act", "f", "mode", "msg",
@@ -64,7 +65,7 @@ function surfaceParamKeys(params: Partial<Record<RouteParam, string>>): readonly
     return ["v", "agent_view", "agent"];
   }
   if (v === "projects") return ["v", "tag", "obj", "dim", "group", "q", "path", "doc"];
-  if (v === "team") return ["v", "q", "division", "team_node", "team_view", "team_item", "obj"];
+  if (v === "team") return ["v", "q", "obj"];
   if (v === "work") return ["v", "work_view", "project", "q", "task", "sel"];
   if (v === "onboarding") return params.system === "infra"
     ? ["v", "system", "axis", "q", "bucket", "obj"]
@@ -346,19 +347,12 @@ function applyDefaults(params: Partial<Record<RouteParam, string>>): void {
     if ((params.agent_view ?? "connections") === "connections") delete params.agent_view;
   }
   if (params.v === "team") {
-    // The Team areas 能力建设, 治理 and 能力优化 were removed in 2026-11.
-    delete params.team_area;
-    delete params.team_task;
-    // The Skill / Tool object page was removed in 2026-11; old links open the item in the roster.
-    if (params.obj?.startsWith("skill:") || params.obj?.startsWith("tool:")) {
-      params.team_item = params.obj;
-      params.team_view = params.obj.startsWith("skill:") ? "skills" : "tools";
-      delete params.obj;
-    }
-    if (!new Set(["overview", "skills", "mcp", "tools"]).has(params.team_view ?? "overview")) delete params.team_view;
-    if ((params.team_view ?? "overview") === "overview") delete params.team_view;
-    if ((params.team_view ?? "overview") === "overview") delete params.team_item;
-    delete params.lens;
+    // One member list since round one (S6): the Role tree (team_node / team_view /
+    // team_item / division), the Team areas 能力建设, 治理 and 能力优化 (team_area /
+    // team_task / lens) and the resource and Skill/Tool object pages are gone; their
+    // links land on the team. A member opens as `obj=role:<name>`.
+    for (const key of ["team_node", "team_view", "team_item", "division", "team_area", "team_task", "lens"] as const) delete params[key];
+    if (params.obj && !/^role:[^/]{1,128}$/.test(params.obj)) delete params.obj;
   }
   if (params.v === "projects") {
     if (params.dim === "category") delete params.dim;

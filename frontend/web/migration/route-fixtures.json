@@ -411,14 +411,14 @@
     {
       "id": "retired-team-skill-object",
       "input": "/?v=team&obj=skill%3Aarchitecture-review",
-      "canonical": "/?v=team&team_view=skills&team_item=skill%3Aarchitecture-review",
+      "canonical": "/?v=team",
       "surface": "team.roles",
       "migration": "replace"
     },
     {
-      "id": "team-tool-object",
+      "id": "retired-team-tool-object",
       "input": "/?v=map&kind=team&obj=tool%3Arecords.read",
-      "canonical": "/?v=team&team_view=tools&team_item=tool%3Arecords.read",
+      "canonical": "/?v=team",
       "surface": "team.roles",
       "migration": "replace"
     },
@@ -856,6 +856,26 @@
       "input": "/?v=agent&agent=connection-0123456789abcdef01234567",
       "canonical": "/?v=agent&agent=connection-0123456789abcdef01234567",
       "surface": "agent.connections"
+    },
+    {
+      "id": "retired-team-role-tree",
+      "input": "/?v=team&team_node=role%3Aoc.runtime%3Ateam%252Farchitect&team_view=skills&team_item=skill%3Ax",
+      "canonical": "/?v=team",
+      "surface": "team.roles",
+      "migration": "replace"
+    },
+    {
+      "id": "retired-team-resource-object",
+      "input": "/?v=team&obj=team-resource%3Aarchitecture-review",
+      "canonical": "/?v=team",
+      "surface": "team.roles",
+      "migration": "replace"
+    },
+    {
+      "id": "team-member-filter",
+      "input": "/?v=team&q=review",
+      "canonical": "/?v=team&q=review",
+      "surface": "team.roles"
     }
   ]
 }

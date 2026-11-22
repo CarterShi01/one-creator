@@ -25,8 +25,8 @@ const surfaces = [
   ["agent.connect", "F10-settings-admission", ["v", "agent_view"]],
   ["projects.index", "F3-list-object", ["v", "tag", "dim", "group", "q", "obj"]],
   ["projects.overview", "F2-object-workspace", ["v", "tag", "obj", "path", "doc", "q"]],
-  ["team.roles", "F4-hierarchy-browser", ["v", "q", "team_node", "team_view", "team_item"]],
-  ["team.object", "F2-object-workspace", ["v", "obj"]],
+  ["team.roles", "F3-list-object", ["v", "q"]],
+  ["team.object", "F2-object-workspace", ["v", "q", "obj"]],
   ["work.board", "F6-board-task-object", ["v", "work_view", "project", "q", "task"]],
   ["work.dag", "F7-graph-object-detail", ["v", "work_view", "project", "q", "task", "sel"]],
   ["work.automation", "F2-object-workspace", ["v", "work_view", "project"]],
@@ -109,7 +109,7 @@ function surfaceId(route: RouteSnapshot): string {
     return "projects.overview";
   }
   if (p.v === "team") {
-    if (p.obj) return "team.object";
+    if (p.obj?.startsWith("role:")) return "team.object";
     return "team.roles";
   }
   if (p.v === "work") {
