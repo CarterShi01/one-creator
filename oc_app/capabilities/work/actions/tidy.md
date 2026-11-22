@@ -10,5 +10,6 @@
 3. 给用户一份清单，每一项说明打算怎么处理：更新状态、归档、改写标题描述、去掉依赖。拿不准的列为「请你决定」。
 4. 用户同意后逐项执行：`work/move-task` 改状态、`work/update-task` 改内容、`work/remove-dependency` 去掉依赖、
    `work/archive-task` 归档。归档或改状态时用 `work/add-comment` 留一句原因。
+   自动执行的任务不能用 `work/move-task` 改成完成：它由领到它的 Agent 提交后才完成，会被拒绝；把这类任务列给用户。
 5. 正在被 Agent 执行的任务不要动，只告诉用户。
 6. 最后说明处理了几项、留给用户决定的有哪些。

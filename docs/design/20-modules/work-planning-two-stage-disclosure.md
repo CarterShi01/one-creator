@@ -16,14 +16,13 @@ Team Profile 是能力分配对象，不是运行中的 Agent。
 
 ## 1. 先选择，再按需检查
 
-`work/planning` 提供 `context`、`validate-plan`、`commit-plan`、
-`plan-receipt`、`task-change-evidence`。
+`work/planning` 提供 `context`、`validate-plan`、`commit-plan`。
 规划过程的 [Skill](../glossary.md#skill) 要求先定义结果、约束、未知项与验收，
 按 L0/L1/L2/L3 选择必要的拆解深度。
 
 第一阶段只读适用 Profile 的 description 确定候选；
 第二阶段用结构检查了解所需候选而不把所有正文激活进执行上下文。
-`inspection.candidate_refs/inspected_refs` 进入预览与收据，但这些字段是提交的证据声明，
+`inspection.candidate_refs/inspected_refs` 进入预览，但这些字段是提交的证据声明，
 不能误称服务端能证明 Agent 实际阅读或思考了每份材料。
 
 ## 2. Allocation 是 0/1/N
@@ -46,15 +45,14 @@ automatic 且 assigned 要恰好一个 lead。
 再按依赖顺序以 digest/key 幂等键创建 Task。
 
 创建是逐 Task 事务，不是整个计划的单一原子事务。
-完整 DAG 和 brief 建好后，自动 Task 的材料从 Root 反向发布；
-receipt 记录初始任务、边、spec、分配、inspection 和版本。
-重试依靠幂等键，不能把中途失败描述成完全没有状态写入。
+完整 DAG 和 brief 建好后，自动 Task 的材料从 Root 反向发布。
+重试依靠幂等键（失败后用同一 digest 重试），不能把中途失败描述成完全没有状态写入。
 
 ## 4. 接受的计划与当前状态
 
-不可变 `work-plan://...` 收据是被接受的计划证据。
-分配、依赖和归档的后续变更通过 append-only change evidence 读取，
-不能以当前 Task 反推当时接受的内容。
+提交只留下 Task、依赖边和各 Task 的 brief/spec；每个 Task 带 `plan_receipt_ref`
+（`work-plan://plan:<digest>`）标明它来自哪一次计划。计划收据与变更证据两张表没有读者，
+第二轮（02-27）删除，由 `retired.drop.v9` 删表。
 版本升级走 `upgrade_task_profiles` 的审阅合同，不静默跟随最新 Profile。
 
 ## 代码证据
@@ -63,5 +61,4 @@ receipt 记录初始任务、边、spec、分配、inspection 和版本。
 - `oc_app/modules/work/application/service.py:354`：预览与验证。
 - `oc_app/modules/work/application/service.py:579`：allocation 约束。
 - `oc_app/modules/work/application/service.py:746`：逐 Task 提交及材料发布。
-- `oc_app/modules/work/application/receipts.py:1`：计划和变更证据。
 - `oc_app/tests/check_work_planning.py:1`：规划合同测试。

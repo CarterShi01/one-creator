@@ -65,32 +65,6 @@ class CommitPlan(Tool):
         )
 
 
-class GetPlanReceipt(Tool):
-    def __init__(self) -> None:
-        super().__init__(
-            name="plan-receipt",
-            description="Read the immutable accepted Plan evidence for one digest.",
-            read_only=True,
-        )
-
-    async def invoke(self, plan_digest: str, project: str | None = None) -> dict:
-        return services(self).work_api.plan_receipt(plan_digest, project=project)
-
-
-class TaskChangeEvidence(Tool):
-    def __init__(self) -> None:
-        super().__init__(
-            name="task-change-evidence",
-            description="List append-only allocation, dependency, and archive changes for one Task.",
-            read_only=True,
-        )
-
-    async def invoke(self, task_id: str, project: str | None = None, limit: int = 200) -> dict:
-        return services(self).work_api.task_change_evidence(
-            task_id, project=project, limit=limit,
-        )
-
-
 class FrameOutcome(Skill):
     def __init__(self) -> None:
         super().__init__(
@@ -181,8 +155,8 @@ class PlanWork(Skill):
                 "confirms that preview. Then submit the exact same root_key, spec, tasks, inspection, advisors, and plan_digest. "
                 "If a provider or Context write fails mid-commit, retry the same digest; completed "
                 "cards deduplicate and existing managed Context documents are preserved. "
-                "OC Work remains the authoritative Task DAG. A successful commit also appends an "
-                "immutable PlanCommitReceipt as evidence; it is not another executable Plan or Squad."
+                "OC Work remains the authoritative Task DAG: a commit creates Tasks and dependency "
+                "edges, never another executable Plan or Squad."
             ),
             uses=(
                 "work/planning/frame-outcome",
@@ -212,7 +186,6 @@ class PlanningRole(Role):
             ],
             tools=[
                 PlanningContext(), ValidatePlan(), CommitPlan(),
-                GetPlanReceipt(), TaskChangeEvidence(),
             ],
         )
 

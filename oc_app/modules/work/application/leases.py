@@ -50,8 +50,8 @@ from ..policies.task_lease import (
     wake_level,
 )
 
-#: An Autopilot asks every few seconds; quieter than this means it is not running.
-SPRITE_ONLINE_SECONDS = 90
+#: A hosted Agent asks every few seconds; quieter than this means it is not running.
+HOSTED_ONLINE_SECONDS = 90
 #: How often an Autopilot's frequent calls may rewrite its presence row.
 _PRESENCE_TOUCH_SECONDS = 30
 from .service import WorkActor
@@ -776,6 +776,7 @@ class WorkLeaseApplication:
         """Record one sentence of progress, extend the lease and return what to do next."""
 
         now = self._now()
+        self._expire_due(now=now)  # writes catch up on overdue holds; reads never do
         text = clean_text(summary, 500, required=True, label="summary")
         progress = {"summary": text, "at": now}
         if percent is not None:
@@ -917,6 +918,7 @@ class WorkLeaseApplication:
         """Finish the Task when its published evidence passes the completion gate."""
 
         now = self._now()
+        self._expire_due(now=now)
         held, ended = self._held(lease, now=now)
         if held is None:
             return ended
@@ -1003,9 +1005,12 @@ class WorkLeaseApplication:
 
     def task_lease(self, task_id: str, *, project: str | None = None,
                    limit: int = 100) -> dict:
-        """The Task's current hold, earlier attempts and progress timeline."""
+        """The Task's current hold, earlier attempts and progress timeline.
 
-        self._expire_due(now=self._now())
+        Read-only: overdue holds are expired on the write paths (claim, report,
+        submit) and by the dispatch sweeper, never by a read.
+        """
+
         slug, task = self._task_scope(task_id, project, write=False)
         identifier = str(task["id"])
         history = self.repository.history(identifier, limit=20)
@@ -1192,17 +1197,19 @@ class WorkLeaseApplication:
         return sorted(machines.values(), key=lambda item: (not item["online"], item["label"]))
 
     def dispatch_status(self, project: str | None = None) -> dict:
-        """What is paused, what is held, what waits, and which Agents can be reached."""
+        """What is paused, what is held, what waits, and which Agents can be reached.
+
+        Read-only: expiry and the unclaimed reminders run on the write paths
+        and in the dispatch sweeper (``sweep_unattended``), never here.
+        """
 
         now = self._now()
-        self._expire_due(now=now)
         actor = self.actor()
         slugs = self._candidate_scopes(project)
         presences = self.repository.presences(str(actor.principal_id))
         held = [self._public(row) for row in self.repository.open_all(slugs)]
         projects = []
         for slug in slugs:
-            self._escalate_unclaimed(slug, now=now)
             waiting = self._claimable(slug)
             projects.append({
                 # ``None`` is the scope of Tasks without a Project; only the
@@ -1300,7 +1307,7 @@ class WorkLeaseApplication:
 
 def _online(presence: dict, now: str) -> bool:
     seen = presence.get("last_seen_at")
-    return bool(seen) and seconds_between(seen, now) <= SPRITE_ONLINE_SECONDS
+    return bool(seen) and seconds_between(seen, now) <= HOSTED_ONLINE_SECONDS
 
 
 def _schedules(value: object) -> list[dict]:
@@ -1326,5 +1333,5 @@ def _schedules(value: object) -> list[dict]:
     return rows
 
 
-__all__ = ["LeaseAttention", "LeaseStore", "SPRITE_ONLINE_SECONDS", "TENANT_SCOPE",
+__all__ = ["LeaseAttention", "LeaseStore", "HOSTED_ONLINE_SECONDS", "TENANT_SCOPE",
            "WorkLeaseApplication"]

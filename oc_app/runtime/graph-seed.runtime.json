@@ -213,40 +213,12 @@
    "oc.rt.node.4c1b9f7344ffff8221c3"
   ],
   [
-   "work/planning/plan-receipt",
-   "oc.rt.node.68899fe81a54a2bde8ca"
-  ],
-  [
-   "work/planning/task-change-evidence",
-   "oc.rt.node.a0ece364d1c38536f782"
-  ],
-  [
    "work/task-execution",
    "oc.rt.node.0226a09280ead8661ac6"
   ],
   [
    "work/task-execution/task-result",
    "oc.rt.node.43a23d5d9724a863dd6a"
-  ],
-  [
-   "work/task-execution/task-result/write-result",
-   "oc.rt.node.df3e967b188c2fa86671"
-  ],
-  [
-   "work/task-execution/task-result/append-result",
-   "oc.rt.node.656da3e693fa3b19a99d"
-  ],
-  [
-   "work/task-execution/list-context",
-   "oc.rt.node.2b6655ca344f22a49263"
-  ],
-  [
-   "work/task-execution/read-context",
-   "oc.rt.node.0af4f848f0bbff2dd0f1"
-  ],
-  [
-   "work/task-execution/append-notes",
-   "oc.rt.node.4d7af42a1c2c9fb2906a"
   ],
   [
    "work/root-task-execution",
@@ -259,14 +231,6 @@
   [
    "work/root-task-execution/root-task-result/task-result",
    "oc.rt.node.ab36c79fadb80df1fbcc"
-  ],
-  [
-   "work/root-task-execution/root-task-result/task-result/write-result",
-   "oc.rt.node.bc76d302898aeef84d0c"
-  ],
-  [
-   "work/root-task-execution/root-task-result/task-result/append-result",
-   "oc.rt.node.cd2bd2eadb6cff054c13"
   ],
   [
    "work/root-task-execution/root-task-result/project-knowledge",
@@ -285,16 +249,28 @@
    "oc.rt.node.07a69386bd5828a88193"
   ],
   [
-   "work/root-task-execution/list-context",
-   "oc.rt.node.41742d8f1c2d52e2942a"
+   "work/task-context",
+   "oc.rt.node.7759964bfc2654f2433f"
   ],
   [
-   "work/root-task-execution/read-context",
-   "oc.rt.node.290e14b0646e913cffc5"
+   "work/task-context/list-context",
+   "oc.rt.node.81ae7c3a7757b122759c"
   ],
   [
-   "work/root-task-execution/append-notes",
-   "oc.rt.node.26387d7f4134de49067e"
+   "work/task-context/read-context",
+   "oc.rt.node.caf5724736e13344b4f6"
+  ],
+  [
+   "work/task-context/append-notes",
+   "oc.rt.node.74e316a4047ed9b888ae"
+  ],
+  [
+   "work/task-context/write-result",
+   "oc.rt.node.ad4502ee86e54ede2c9a"
+  ],
+  [
+   "work/task-context/append-result",
+   "oc.rt.node.b37a2ba0616dc3825511"
   ],
   [
    "work/claim",

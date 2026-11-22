@@ -77,7 +77,7 @@ class TaskContextApplication:
         return result
 
     def prepare(self, task_id: str) -> dict:
-        """Rebuild direct predecessor findings before a Task Session starts.
+        """Rebuild direct predecessor findings before an Agent starts the Task.
 
         A dependency the caller cannot read contributes nothing.
         """

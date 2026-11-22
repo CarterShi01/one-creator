@@ -45,7 +45,8 @@ ACTIONS = (
         hint="让 Agent 根据这个任务的记录，用普通话讲清楚它做成了什么、还差什么。",
         description="Explain one Task's outcome to the person in plain words, from its record.",
         sentence="请用 OC 的 work/explain 给我讲讲任务「{target}」的结果。",
-        uses=("work/get-task", "work/task-lease", "work/list-comments", "work/task-graph"),
+        uses=("work/get-task", "work/task-lease", "work/list-comments", "work/task-graph",
+              "work/task-context/list-context", "work/task-context/read-context"),
     ),
     Action(
         module="work", name="tidy", title="整理",

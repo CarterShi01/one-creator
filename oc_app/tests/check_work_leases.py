@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import sqlite3
 import tempfile
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -539,6 +540,23 @@ def check() -> None:
             "work://task/7", "task://lease/" + "wl_" + "b" * 32,
         )
         assert messages.resolve_blocked("7", at=clock()) == 1
+
+        # 02-10: dispatch-status and task-lease are read-only even when holds are
+        # overdue and offers have waited past the reminder; a write catches up.
+        overdue = _automatic(work, "Overdue")
+        overdue_token = leases.claim_task(overdue["id"], "pi")["work"]["lease"]["token"]
+        _automatic(work, "Waiting long")
+        clock.advance(7200)
+
+        def snapshot():
+            with sqlite3.connect(Path(directory) / "oc.db") as connection:
+                return list(connection.iterdump())
+        before, calls = snapshot(), len(attention.calls)
+        leases.dispatch_status()
+        assert leases.task_lease(overdue["id"])["lease"] is not None
+        assert snapshot() == before and len(attention.calls) == calls
+        ended = leases.report_progress(overdue_token, "still here")
+        assert ended["ended"] and ended["state"] == "expired"
 
 
 class Proxy:

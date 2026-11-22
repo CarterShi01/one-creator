@@ -90,8 +90,15 @@ NEW_ROLE_FIXTURE_IDS = {
     "agent": "review-fixture-added-agent",
     "automation": "review-fixture-added-automation",
     "automation/router": "review-fixture-added-automation-router",
+    # Round two (02-16): the one home of the five Task Context Tools.
+    "work/task-context": "review-fixture-added-work-task-context",
 }
 NEW_TOOL_FIXTURE_IDS = {
+    "work/task-context/list-context": "review-fixture-task-context-list",
+    "work/task-context/read-context": "review-fixture-task-context-read",
+    "work/task-context/append-notes": "review-fixture-task-context-notes",
+    "work/task-context/write-result": "review-fixture-task-context-write-result",
+    "work/task-context/append-result": "review-fixture-task-context-append-result",
     "work/task-lease": "review-fixture-lease-read",
     "work/control-task": "review-fixture-lease-control",
     "work/answer-task-question": "review-fixture-lease-answer",
@@ -225,9 +232,9 @@ class RuntimeInstructionReviewTests(unittest.TestCase):
         inventory = review_inventory(compiled, manifest)
         nodes = {ref: node for ref, node in compiled.index.walk() if isinstance(node, (Role, Skill))}
         snapshot = json.loads(INVENTORY.read_text())
-        self.assertEqual(len(nodes), 145)
-        self.assertEqual(len(inventory.source_digests), 145)
-        self.assertEqual(len(inventory.reviews), 145)
+        self.assertEqual(len(nodes), 146)
+        self.assertEqual(len(inventory.source_digests), 146)
+        self.assertEqual(len(inventory.reviews), 146)
         self.assertEqual(set(nodes), set(_PINS))
         self.assertEqual(set(nodes) - {row["ref"] for row in snapshot["programs"]},
                          set(NEW_FIXTURE_IDS) | set(NEW_ROLE_FIXTURE_IDS))
@@ -261,10 +268,10 @@ class RuntimeInstructionReviewTests(unittest.TestCase):
         self.assertTrue(all(count == 0 for count in effects.values()))
         identities = dict(manifest.node_ids)
         self.assertEqual(result.pending_instruction_reviews, ())
-        self.assertEqual(len(result.lowered.literal_inventory), 145)
+        self.assertEqual(len(result.lowered.literal_inventory), 146)
         self.assertTrue(all(row.status == "unreviewed" for row in result.lowered.literal_inventory))
-        self.assertEqual(len(result.plan.definition.nodes), 271)
-        self.assertEqual(len(bridge.execution), 126)
+        self.assertEqual(len(result.plan.definition.nodes), 265)
+        self.assertEqual(len(bridge.execution), 119)
         self.assertEqual(result.plan.definition.as_json()["presentations"]["default_locale"], "zh-CN")
         self.assertEqual(bridge.contracts.locale, "zh-CN")
         for ref, node in compiled.index.walk():
@@ -301,7 +308,7 @@ class RuntimeInstructionReviewTests(unittest.TestCase):
             self.assertEqual(hashlib.sha256(node.instructions.encode()).hexdigest(), _PINS[ref])
         inventory = review_inventory(compiled, manifest)
         result, bridge = cold_shadow(compiled, manifest, catalog, inventory.reviews)
-        self.assertEqual(len(bridge.execution), 126)
+        self.assertEqual(len(bridge.execution), 119)
         self.assertEqual(result.pending_instruction_reviews, ())
         scan = nodes["team/security/secret-scan"]
         assert isinstance(scan, Skill)

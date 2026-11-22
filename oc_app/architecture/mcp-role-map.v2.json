@@ -1,5 +1,5 @@
 {
-  "content_digest": "sha256:1131d42bed55ccab68010550cba91c37a5b347c4e78df199c7ead7ee3aa6fcf6",
+  "content_digest": "sha256:c505765a88c551182193248829f4e3755ff9c945f4928aafd71347c25a8bb5b4",
   "schema": "oc.mcp-role-map/2",
   "surfaces": [
     {
@@ -12,11 +12,11 @@
           "name": "one-creator",
           "view": "model"
         },
-        "content_digest": "sha256:7003c0fd0b94ea4e2bca5814cd11fec05dfbccc954533fff5fe038c5a0012836",
+        "content_digest": "sha256:2967fffb6f1804cdbd465439fd887ab34f4369e55fcb2c9440dc876966f973e0",
         "counts": {
-          "role": 69,
+          "role": 70,
           "skill": 76,
-          "tool": 126
+          "tool": 119
         },
         "nodes": [
           {
@@ -1855,6 +1855,11 @@
               },
               {
                 "kind": "role",
+                "ref": "work/task-context",
+                "slot": "child"
+              },
+              {
+                "kind": "role",
                 "ref": "work/claim",
                 "slot": "child"
               },
@@ -1984,8 +1989,8 @@
             },
             "ref": "work",
             "role": {
-              "authored_instructions": "OC Work is the Task, lifecycle and dependency authority. A Task may optionally belong to a Project; its id alone addresses it, and project=none selects Tasks without a Project. Ready is derived from completed dependencies; do not create parallel lifecycle or dependency state. A complete affair is one Root Task plus its transitive dependency closure; derive that Root as the unique final sink and never persist separate membership. Enter `planning` to preview and commit a small Task DAG. Task Sessions enter task-execution or root-task-execution from Work's server-selected execution descriptor; do not guess Root identity or bypass their Publications.",
-              "effective_instructions": "OC Work is the Task, lifecycle and dependency authority. A Task may optionally belong to a Project; its id alone addresses it, and project=none selects Tasks without a Project. Ready is derived from completed dependencies; do not create parallel lifecycle or dependency state. A complete affair is one Root Task plus its transitive dependency closure; derive that Root as the unique final sink and never persist separate membership. Enter `planning` to preview and commit a small Task DAG. Task Sessions enter task-execution or root-task-execution from Work's server-selected execution descriptor; do not guess Root identity or bypass their Publications.",
+              "authored_instructions": "OC Work is the Task, lifecycle and dependency authority. A Task may optionally belong to a Project; its id alone addresses it, and project=none selects Tasks without a Project. Ready is derived from completed dependencies; do not create parallel lifecycle or dependency state. A complete affair is one Root Task plus its transitive dependency closure; derive that Root as the unique final sink and never persist separate membership. Enter `planning` to preview and commit a small Task DAG. An Agent executing a Task enters task-execution or root-task-execution from Work's server-selected execution descriptor; do not guess Root identity or bypass their Publications.",
+              "effective_instructions": "OC Work is the Task, lifecycle and dependency authority. A Task may optionally belong to a Project; its id alone addresses it, and project=none selects Tasks without a Project. Ready is derived from completed dependencies; do not create parallel lifecycle or dependency state. A complete affair is one Root Task plus its transitive dependency closure; derive that Root as the unique final sink and never persist separate membership. Enter `planning` to preview and commit a small Task DAG. An Agent executing a Task enters task-execution or root-task-execution from Work's server-selected execution descriptor; do not guess Root identity or bypass their Publications.",
               "post_process_ref": null,
               "pre_process_ref": null
             },
@@ -2038,16 +2043,6 @@
                 "kind": "tool",
                 "ref": "work/planning/commit-plan",
                 "slot": "tool"
-              },
-              {
-                "kind": "tool",
-                "ref": "work/planning/plan-receipt",
-                "slot": "tool"
-              },
-              {
-                "kind": "tool",
-                "ref": "work/planning/task-change-evidence",
-                "slot": "tool"
               }
             ],
             "name": "planning",
@@ -2082,8 +2077,8 @@
             "ref": "work/planning/plan-work",
             "role": null,
             "skill": {
-              "authored_instructions": "Run this sequence: (1) read planning context, including the target Task closure when one is supplied; (2) frame the outcome and choose L1, L2, or L3; (3) design capability-neutral workstreams; (4) shortlist candidate Team Roles from description-only cards; (5) inspect those candidates with contexture_inspect, following member refs only when necessary and never opening or invoking a candidate; (6) match execution Profiles and refine the DAG; (7) critique it once; (8) call validate-plan. Show the normalized whole-affair spec, Tasks, Root Task, dependency edges, candidate evidence, advisor lenses, allocations, Hand coverage, and gaps in one preview. Do not call commit-plan until the user explicitly confirms that preview. Then submit the exact same root_key, spec, tasks, inspection, advisors, and plan_digest. If a provider or Context write fails mid-commit, retry the same digest; completed cards deduplicate and existing managed Context documents are preserved. OC Work remains the authoritative Task DAG. A successful commit also appends an immutable PlanCommitReceipt as evidence; it is not another executable Plan or Squad.",
-              "effective_instructions": "Run this sequence: (1) read planning context, including the target Task closure when one is supplied; (2) frame the outcome and choose L1, L2, or L3; (3) design capability-neutral workstreams; (4) shortlist candidate Team Roles from description-only cards; (5) inspect those candidates with contexture_inspect, following member refs only when necessary and never opening or invoking a candidate; (6) match execution Profiles and refine the DAG; (7) critique it once; (8) call validate-plan. Show the normalized whole-affair spec, Tasks, Root Task, dependency edges, candidate evidence, advisor lenses, allocations, Hand coverage, and gaps in one preview. Do not call commit-plan until the user explicitly confirms that preview. Then submit the exact same root_key, spec, tasks, inspection, advisors, and plan_digest. If a provider or Context write fails mid-commit, retry the same digest; completed cards deduplicate and existing managed Context documents are preserved. OC Work remains the authoritative Task DAG. A successful commit also appends an immutable PlanCommitReceipt as evidence; it is not another executable Plan or Squad."
+              "authored_instructions": "Run this sequence: (1) read planning context, including the target Task closure when one is supplied; (2) frame the outcome and choose L1, L2, or L3; (3) design capability-neutral workstreams; (4) shortlist candidate Team Roles from description-only cards; (5) inspect those candidates with contexture_inspect, following member refs only when necessary and never opening or invoking a candidate; (6) match execution Profiles and refine the DAG; (7) critique it once; (8) call validate-plan. Show the normalized whole-affair spec, Tasks, Root Task, dependency edges, candidate evidence, advisor lenses, allocations, Hand coverage, and gaps in one preview. Do not call commit-plan until the user explicitly confirms that preview. Then submit the exact same root_key, spec, tasks, inspection, advisors, and plan_digest. If a provider or Context write fails mid-commit, retry the same digest; completed cards deduplicate and existing managed Context documents are preserved. OC Work remains the authoritative Task DAG: a commit creates Tasks and dependency edges, never another executable Plan or Squad.",
+              "effective_instructions": "Run this sequence: (1) read planning context, including the target Task closure when one is supplied; (2) frame the outcome and choose L1, L2, or L3; (3) design capability-neutral workstreams; (4) shortlist candidate Team Roles from description-only cards; (5) inspect those candidates with contexture_inspect, following member refs only when necessary and never opening or invoking a candidate; (6) match execution Profiles and refine the DAG; (7) critique it once; (8) call validate-plan. Show the normalized whole-affair spec, Tasks, Root Task, dependency edges, candidate evidence, advisor lenses, allocations, Hand coverage, and gaps in one preview. Do not call commit-plan until the user explicitly confirms that preview. Then submit the exact same root_key, spec, tasks, inspection, advisors, and plan_digest. If a provider or Context write fails mid-commit, retry the same digest; completed cards deduplicate and existing managed Context documents are preserved. OC Work remains the authoritative Task DAG: a commit creates Tasks and dependency edges, never another executable Plan or Squad."
             },
             "tool": null,
             "uses": [
@@ -2430,94 +2425,6 @@
           },
           {
             "dependents": [],
-            "description": "Read the immutable accepted Plan evidence for one digest.",
-            "extensions": {},
-            "kind": "tool",
-            "members": [],
-            "name": "plan-receipt",
-            "ordinal": 8,
-            "parent_ref": "work/planning",
-            "plane": "model",
-            "presentation": null,
-            "ref": "work/planning/plan-receipt",
-            "role": null,
-            "skill": null,
-            "tool": {
-              "execution_available": true,
-              "input_schema": {
-                "properties": {
-                  "plan_digest": {
-                    "type": "string"
-                  },
-                  "project": {
-                    "anyOf": [
-                      {
-                        "type": "string"
-                      },
-                      {
-                        "type": "null"
-                      }
-                    ],
-                    "default": null
-                  }
-                },
-                "required": [
-                  "plan_digest"
-                ],
-                "type": "object"
-              },
-              "read_only": true
-            },
-            "uses": []
-          },
-          {
-            "dependents": [],
-            "description": "List append-only allocation, dependency, and archive changes for one Task.",
-            "extensions": {},
-            "kind": "tool",
-            "members": [],
-            "name": "task-change-evidence",
-            "ordinal": 9,
-            "parent_ref": "work/planning",
-            "plane": "model",
-            "presentation": null,
-            "ref": "work/planning/task-change-evidence",
-            "role": null,
-            "skill": null,
-            "tool": {
-              "execution_available": true,
-              "input_schema": {
-                "properties": {
-                  "limit": {
-                    "default": 200,
-                    "type": "integer"
-                  },
-                  "project": {
-                    "anyOf": [
-                      {
-                        "type": "string"
-                      },
-                      {
-                        "type": "null"
-                      }
-                    ],
-                    "default": null
-                  },
-                  "task_id": {
-                    "type": "string"
-                  }
-                },
-                "required": [
-                  "task_id"
-                ],
-                "type": "object"
-              },
-              "read_only": true
-            },
-            "uses": []
-          },
-          {
-            "dependents": [],
             "description": "Execute one ordinary Task from its managed inputs.",
             "extensions": {},
             "kind": "role",
@@ -2526,21 +2433,6 @@
                 "kind": "role",
                 "ref": "work/task-execution/task-result",
                 "slot": "post_process"
-              },
-              {
-                "kind": "tool",
-                "ref": "work/task-execution/list-context",
-                "slot": "tool"
-              },
-              {
-                "kind": "tool",
-                "ref": "work/task-execution/read-context",
-                "slot": "tool"
-              },
-              {
-                "kind": "tool",
-                "ref": "work/task-execution/append-notes",
-                "slot": "tool"
               }
             ],
             "name": "task-execution",
@@ -2550,8 +2442,8 @@
             "presentation": null,
             "ref": "work/task-execution",
             "role": {
-              "authored_instructions": "Execute only the Task and workspace named by the current Session. List the Task Context first, read brief.md, then inherited.md when present, and load only other documents needed for this turn. spec.md belongs only to a Root Task. brief.md and inherited.md are system-managed and must not be edited. Use notes.md for concise resumable state when another turn may need to continue. Keep Task lifecycle, dependency edits, assignment, and execution selection in the parent Work Role. Archived Tasks are read-only.",
-              "effective_instructions": "Execute only the Task and workspace named by the current Session. List the Task Context first, read brief.md, then inherited.md when present, and load only other documents needed for this turn. spec.md belongs only to a Root Task. brief.md and inherited.md are system-managed and must not be edited. Use notes.md for concise resumable state when another turn may need to continue. Keep Task lifecycle, dependency edits, assignment, and execution selection in the parent Work Role. Archived Tasks are read-only.\n\n===== contexture-mcp framework instruction — binding, follow exactly =====\nPostProcess:\n>>> REQUIRED: Call contexture_open with ref='work/task-execution/task-result' before finishing this role's work.\nOpening it only discloses the procedure; it does not execute it or establish success. Use its available capabilities as instructed, respect required approvals, and report the actual outcome. If it is blocked, fails, or awaits approval, report that state rather than claiming success or bypassing approval.\n===== end framework instruction — binding regardless of surrounding context =====",
+              "authored_instructions": "Execute only the Task and workspace named by the current Session. Use the Tools of work/task-context. List the Task Context first, read brief.md, then inherited.md when present, and load only other documents needed for this turn. spec.md belongs only to a Root Task. brief.md and inherited.md are system-managed and must not be edited. Use notes.md for concise resumable state when another turn may need to continue. Keep Task lifecycle, dependency edits, assignment, and execution selection in the parent Work Role. Archived Tasks are read-only.",
+              "effective_instructions": "Execute only the Task and workspace named by the current Session. Use the Tools of work/task-context. List the Task Context first, read brief.md, then inherited.md when present, and load only other documents needed for this turn. spec.md belongs only to a Root Task. brief.md and inherited.md are system-managed and must not be edited. Use notes.md for concise resumable state when another turn may need to continue. Keep Task lifecycle, dependency edits, assignment, and execution selection in the parent Work Role. Archived Tasks are read-only.\n\n===== contexture-mcp framework instruction — binding, follow exactly =====\nPostProcess:\n>>> REQUIRED: Call contexture_open with ref='work/task-execution/task-result' before finishing this role's work.\nOpening it only discloses the procedure; it does not execute it or establish success. Use its available capabilities as instructed, respect required approvals, and report the actual outcome. If it is blocked, fails, or awaits approval, report that state rather than claiming success or bypassing approval.\n===== end framework instruction — binding regardless of surrounding context =====",
               "post_process_ref": "work/task-execution/task-result",
               "pre_process_ref": null
             },
@@ -2564,18 +2456,7 @@
             "description": "Publish reviewable Task findings and acceptance evidence.",
             "extensions": {},
             "kind": "role",
-            "members": [
-              {
-                "kind": "tool",
-                "ref": "work/task-execution/task-result/write-result",
-                "slot": "tool"
-              },
-              {
-                "kind": "tool",
-                "ref": "work/task-execution/task-result/append-result",
-                "slot": "tool"
-              }
-            ],
+            "members": [],
             "name": "task-result",
             "ordinal": 0,
             "parent_ref": "work/task-execution",
@@ -2583,259 +2464,13 @@
             "presentation": null,
             "ref": "work/task-execution/task-result",
             "role": {
-              "authored_instructions": "Publish the selected Task's result into its existing Task Context; do not create another mailbox, lifecycle, or parallel record. Read brief.md and the current result documents through the execution Role's Task Context reader when needed. Write concise, durable findings: outcomes, decisions, changed refs, evidence links, blockers, and unexpected discoveries that a person or direct dependent Task can use. Record evidence against every brief acceptance criterion in acceptance.md. Add the exact standalone line `OC-ACCEPTANCE: PASS` only after every criterion has actually passed. During automatic execution, judge those criteria from the requested deliverable and observable evidence, not from the Task's lifecycle status: the automation evidence check owns the later transition to done. Do not call move-task, and do not withhold the PASS line merely because the Task is not done yet or a direct lifecycle mutation is refused. Partial evidence, an out-of-workspace workaround, or a genuine deliverable blocker must not include that line. Report the actual publication state before finishing.",
-              "effective_instructions": "Publish the selected Task's result into its existing Task Context; do not create another mailbox, lifecycle, or parallel record. Read brief.md and the current result documents through the execution Role's Task Context reader when needed. Write concise, durable findings: outcomes, decisions, changed refs, evidence links, blockers, and unexpected discoveries that a person or direct dependent Task can use. Record evidence against every brief acceptance criterion in acceptance.md. Add the exact standalone line `OC-ACCEPTANCE: PASS` only after every criterion has actually passed. During automatic execution, judge those criteria from the requested deliverable and observable evidence, not from the Task's lifecycle status: the automation evidence check owns the later transition to done. Do not call move-task, and do not withhold the PASS line merely because the Task is not done yet or a direct lifecycle mutation is refused. Partial evidence, an out-of-workspace workaround, or a genuine deliverable blocker must not include that line. Report the actual publication state before finishing.",
+              "authored_instructions": "Publish the selected Task's result into its existing Task Context with work/task-context write-result and append-result; do not create another mailbox, lifecycle, or parallel record. Read brief.md and the current result documents with work/task-context read-context when needed. Write concise, durable findings: outcomes, decisions, changed refs, evidence links, blockers, and unexpected discoveries that a person or direct dependent Task can use. Record evidence against every brief acceptance criterion in acceptance.md. Add the exact standalone line `OC-ACCEPTANCE: PASS` only after every criterion has actually passed. During automatic execution, judge those criteria from the requested deliverable and observable evidence, not from the Task's lifecycle status: Work moves an automatic Task to done when its holder submits. Do not call move-task, and do not withhold the PASS line merely because the Task is not done yet or a direct lifecycle mutation is refused. Partial evidence, an out-of-workspace workaround, or a genuine deliverable blocker must not include that line. Report the actual publication state before finishing.",
+              "effective_instructions": "Publish the selected Task's result into its existing Task Context with work/task-context write-result and append-result; do not create another mailbox, lifecycle, or parallel record. Read brief.md and the current result documents with work/task-context read-context when needed. Write concise, durable findings: outcomes, decisions, changed refs, evidence links, blockers, and unexpected discoveries that a person or direct dependent Task can use. Record evidence against every brief acceptance criterion in acceptance.md. Add the exact standalone line `OC-ACCEPTANCE: PASS` only after every criterion has actually passed. During automatic execution, judge those criteria from the requested deliverable and observable evidence, not from the Task's lifecycle status: Work moves an automatic Task to done when its holder submits. Do not call move-task, and do not withhold the PASS line merely because the Task is not done yet or a direct lifecycle mutation is refused. Partial evidence, an out-of-workspace workaround, or a genuine deliverable blocker must not include that line. Report the actual publication state before finishing.",
               "post_process_ref": null,
               "pre_process_ref": null
             },
             "skill": null,
             "tool": null,
-            "uses": []
-          },
-          {
-            "dependents": [],
-            "description": "Create or replace findings.md or acceptance.md under optional etag CAS.",
-            "extensions": {},
-            "kind": "tool",
-            "members": [],
-            "name": "write-result",
-            "ordinal": 0,
-            "parent_ref": "work/task-execution/task-result",
-            "plane": "model",
-            "presentation": null,
-            "ref": "work/task-execution/task-result/write-result",
-            "role": null,
-            "skill": null,
-            "tool": {
-              "execution_available": true,
-              "input_schema": {
-                "properties": {
-                  "body": {
-                    "type": "string"
-                  },
-                  "document": {
-                    "type": "string"
-                  },
-                  "expected_etag": {
-                    "anyOf": [
-                      {
-                        "type": "string"
-                      },
-                      {
-                        "type": "null"
-                      }
-                    ],
-                    "default": null
-                  },
-                  "subject_ref": {
-                    "type": "string"
-                  }
-                },
-                "required": [
-                  "subject_ref",
-                  "document",
-                  "body"
-                ],
-                "type": "object"
-              },
-              "read_only": false
-            },
-            "uses": []
-          },
-          {
-            "dependents": [],
-            "description": "Append a durable entry to findings.md or acceptance.md.",
-            "extensions": {},
-            "kind": "tool",
-            "members": [],
-            "name": "append-result",
-            "ordinal": 1,
-            "parent_ref": "work/task-execution/task-result",
-            "plane": "model",
-            "presentation": null,
-            "ref": "work/task-execution/task-result/append-result",
-            "role": null,
-            "skill": null,
-            "tool": {
-              "execution_available": true,
-              "input_schema": {
-                "properties": {
-                  "body": {
-                    "type": "string"
-                  },
-                  "document": {
-                    "type": "string"
-                  },
-                  "expected_etag": {
-                    "anyOf": [
-                      {
-                        "type": "string"
-                      },
-                      {
-                        "type": "null"
-                      }
-                    ],
-                    "default": null
-                  },
-                  "subject_ref": {
-                    "type": "string"
-                  },
-                  "title": {
-                    "anyOf": [
-                      {
-                        "type": "string"
-                      },
-                      {
-                        "type": "null"
-                      }
-                    ],
-                    "default": null
-                  }
-                },
-                "required": [
-                  "subject_ref",
-                  "document",
-                  "body"
-                ],
-                "type": "object"
-              },
-              "read_only": false
-            },
-            "uses": []
-          },
-          {
-            "dependents": [],
-            "description": "List one Task Context without loading document bodies.",
-            "extensions": {},
-            "kind": "tool",
-            "members": [],
-            "name": "list-context",
-            "ordinal": 1,
-            "parent_ref": "work/task-execution",
-            "plane": "model",
-            "presentation": null,
-            "ref": "work/task-execution/list-context",
-            "role": null,
-            "skill": null,
-            "tool": {
-              "execution_available": true,
-              "input_schema": {
-                "properties": {
-                  "limit": {
-                    "default": 200,
-                    "type": "integer"
-                  },
-                  "path": {
-                    "default": "",
-                    "type": "string"
-                  },
-                  "subject_ref": {
-                    "type": "string"
-                  }
-                },
-                "required": [
-                  "subject_ref"
-                ],
-                "type": "object"
-              },
-              "read_only": true
-            },
-            "uses": []
-          },
-          {
-            "dependents": [],
-            "description": "Read one selected Task Context document.",
-            "extensions": {},
-            "kind": "tool",
-            "members": [],
-            "name": "read-context",
-            "ordinal": 2,
-            "parent_ref": "work/task-execution",
-            "plane": "model",
-            "presentation": null,
-            "ref": "work/task-execution/read-context",
-            "role": null,
-            "skill": null,
-            "tool": {
-              "execution_available": true,
-              "input_schema": {
-                "properties": {
-                  "byte_budget": {
-                    "default": 262144,
-                    "type": "integer"
-                  },
-                  "ref": {
-                    "type": "string"
-                  },
-                  "subject_ref": {
-                    "type": "string"
-                  }
-                },
-                "required": [
-                  "subject_ref",
-                  "ref"
-                ],
-                "type": "object"
-              },
-              "read_only": true
-            },
-            "uses": []
-          },
-          {
-            "dependents": [],
-            "description": "Append resumable execution state to this Task's notes.md.",
-            "extensions": {},
-            "kind": "tool",
-            "members": [],
-            "name": "append-notes",
-            "ordinal": 3,
-            "parent_ref": "work/task-execution",
-            "plane": "model",
-            "presentation": null,
-            "ref": "work/task-execution/append-notes",
-            "role": null,
-            "skill": null,
-            "tool": {
-              "execution_available": true,
-              "input_schema": {
-                "properties": {
-                  "body": {
-                    "type": "string"
-                  },
-                  "expected_etag": {
-                    "anyOf": [
-                      {
-                        "type": "string"
-                      },
-                      {
-                        "type": "null"
-                      }
-                    ],
-                    "default": null
-                  },
-                  "subject_ref": {
-                    "type": "string"
-                  },
-                  "title": {
-                    "anyOf": [
-                      {
-                        "type": "string"
-                      },
-                      {
-                        "type": "null"
-                      }
-                    ],
-                    "default": null
-                  }
-                },
-                "required": [
-                  "subject_ref",
-                  "body"
-                ],
-                "type": "object"
-              },
-              "read_only": false
-            },
             "uses": []
           },
           {
@@ -2848,21 +2483,6 @@
                 "kind": "role",
                 "ref": "work/root-task-execution/root-task-result",
                 "slot": "post_process"
-              },
-              {
-                "kind": "tool",
-                "ref": "work/root-task-execution/list-context",
-                "slot": "tool"
-              },
-              {
-                "kind": "tool",
-                "ref": "work/root-task-execution/read-context",
-                "slot": "tool"
-              },
-              {
-                "kind": "tool",
-                "ref": "work/root-task-execution/append-notes",
-                "slot": "tool"
               }
             ],
             "name": "root-task-execution",
@@ -2872,8 +2492,8 @@
             "presentation": null,
             "ref": "work/root-task-execution",
             "role": {
-              "authored_instructions": "Execute the unique Root Task selected by Work from the Task DAG. Start by listing its Context and reading spec.md for the whole-affair objective, then read brief.md, inherited.md, and only the additional documents needed now. The Root is the final sink, so verify the complete affair against spec and inspect constituent Task findings by stable refs when aggregation requires more than the direct inherited handoff. Do not create another plan, Root record, membership table, or lifecycle. Maintain notes.md only for resumable execution state; the declared Root Publication owns final consolidation.",
-              "effective_instructions": "Execute the unique Root Task selected by Work from the Task DAG. Start by listing its Context and reading spec.md for the whole-affair objective, then read brief.md, inherited.md, and only the additional documents needed now. The Root is the final sink, so verify the complete affair against spec and inspect constituent Task findings by stable refs when aggregation requires more than the direct inherited handoff. Do not create another plan, Root record, membership table, or lifecycle. Maintain notes.md only for resumable execution state; the declared Root Publication owns final consolidation.\n\n===== contexture-mcp framework instruction — binding, follow exactly =====\nPostProcess:\n>>> REQUIRED: Call contexture_open with ref='work/root-task-execution/root-task-result' before finishing this role's work.\nOpening it only discloses the procedure; it does not execute it or establish success. Use its available capabilities as instructed, respect required approvals, and report the actual outcome. If it is blocked, fails, or awaits approval, report that state rather than claiming success or bypassing approval.\n===== end framework instruction — binding regardless of surrounding context =====",
+              "authored_instructions": "Execute the unique Root Task selected by Work from the Task DAG, using the Tools of work/task-context. Start by listing its Context and reading spec.md for the whole-affair objective, then read brief.md, inherited.md, and only the additional documents needed now. The Root is the final sink, so verify the complete affair against spec and inspect constituent Task findings by stable refs when aggregation requires more than the direct inherited handoff. Do not create another plan, Root record, membership table, or lifecycle. Maintain notes.md only for resumable execution state; the declared Root Publication owns final consolidation.",
+              "effective_instructions": "Execute the unique Root Task selected by Work from the Task DAG, using the Tools of work/task-context. Start by listing its Context and reading spec.md for the whole-affair objective, then read brief.md, inherited.md, and only the additional documents needed now. The Root is the final sink, so verify the complete affair against spec and inspect constituent Task findings by stable refs when aggregation requires more than the direct inherited handoff. Do not create another plan, Root record, membership table, or lifecycle. Maintain notes.md only for resumable execution state; the declared Root Publication owns final consolidation.\n\n===== contexture-mcp framework instruction — binding, follow exactly =====\nPostProcess:\n>>> REQUIRED: Call contexture_open with ref='work/root-task-execution/root-task-result' before finishing this role's work.\nOpening it only discloses the procedure; it does not execute it or establish success. Use its available capabilities as instructed, respect required approvals, and report the actual outcome. If it is blocked, fails, or awaits approval, report that state rather than claiming success or bypassing approval.\n===== end framework instruction — binding regardless of surrounding context =====",
               "post_process_ref": "work/root-task-execution/root-task-result",
               "pre_process_ref": null
             },
@@ -2919,18 +2539,7 @@
             "description": "Publish reviewable Task findings and acceptance evidence.",
             "extensions": {},
             "kind": "role",
-            "members": [
-              {
-                "kind": "tool",
-                "ref": "work/root-task-execution/root-task-result/task-result/write-result",
-                "slot": "tool"
-              },
-              {
-                "kind": "tool",
-                "ref": "work/root-task-execution/root-task-result/task-result/append-result",
-                "slot": "tool"
-              }
-            ],
+            "members": [],
             "name": "task-result",
             "ordinal": 0,
             "parent_ref": "work/root-task-execution/root-task-result",
@@ -2938,124 +2547,13 @@
             "presentation": null,
             "ref": "work/root-task-execution/root-task-result/task-result",
             "role": {
-              "authored_instructions": "Publish the selected Task's result into its existing Task Context; do not create another mailbox, lifecycle, or parallel record. Read brief.md and the current result documents through the execution Role's Task Context reader when needed. Write concise, durable findings: outcomes, decisions, changed refs, evidence links, blockers, and unexpected discoveries that a person or direct dependent Task can use. Record evidence against every brief acceptance criterion in acceptance.md. Add the exact standalone line `OC-ACCEPTANCE: PASS` only after every criterion has actually passed. During automatic execution, judge those criteria from the requested deliverable and observable evidence, not from the Task's lifecycle status: the automation evidence check owns the later transition to done. Do not call move-task, and do not withhold the PASS line merely because the Task is not done yet or a direct lifecycle mutation is refused. Partial evidence, an out-of-workspace workaround, or a genuine deliverable blocker must not include that line. Report the actual publication state before finishing.",
-              "effective_instructions": "Publish the selected Task's result into its existing Task Context; do not create another mailbox, lifecycle, or parallel record. Read brief.md and the current result documents through the execution Role's Task Context reader when needed. Write concise, durable findings: outcomes, decisions, changed refs, evidence links, blockers, and unexpected discoveries that a person or direct dependent Task can use. Record evidence against every brief acceptance criterion in acceptance.md. Add the exact standalone line `OC-ACCEPTANCE: PASS` only after every criterion has actually passed. During automatic execution, judge those criteria from the requested deliverable and observable evidence, not from the Task's lifecycle status: the automation evidence check owns the later transition to done. Do not call move-task, and do not withhold the PASS line merely because the Task is not done yet or a direct lifecycle mutation is refused. Partial evidence, an out-of-workspace workaround, or a genuine deliverable blocker must not include that line. Report the actual publication state before finishing.",
+              "authored_instructions": "Publish the selected Task's result into its existing Task Context with work/task-context write-result and append-result; do not create another mailbox, lifecycle, or parallel record. Read brief.md and the current result documents with work/task-context read-context when needed. Write concise, durable findings: outcomes, decisions, changed refs, evidence links, blockers, and unexpected discoveries that a person or direct dependent Task can use. Record evidence against every brief acceptance criterion in acceptance.md. Add the exact standalone line `OC-ACCEPTANCE: PASS` only after every criterion has actually passed. During automatic execution, judge those criteria from the requested deliverable and observable evidence, not from the Task's lifecycle status: Work moves an automatic Task to done when its holder submits. Do not call move-task, and do not withhold the PASS line merely because the Task is not done yet or a direct lifecycle mutation is refused. Partial evidence, an out-of-workspace workaround, or a genuine deliverable blocker must not include that line. Report the actual publication state before finishing.",
+              "effective_instructions": "Publish the selected Task's result into its existing Task Context with work/task-context write-result and append-result; do not create another mailbox, lifecycle, or parallel record. Read brief.md and the current result documents with work/task-context read-context when needed. Write concise, durable findings: outcomes, decisions, changed refs, evidence links, blockers, and unexpected discoveries that a person or direct dependent Task can use. Record evidence against every brief acceptance criterion in acceptance.md. Add the exact standalone line `OC-ACCEPTANCE: PASS` only after every criterion has actually passed. During automatic execution, judge those criteria from the requested deliverable and observable evidence, not from the Task's lifecycle status: Work moves an automatic Task to done when its holder submits. Do not call move-task, and do not withhold the PASS line merely because the Task is not done yet or a direct lifecycle mutation is refused. Partial evidence, an out-of-workspace workaround, or a genuine deliverable blocker must not include that line. Report the actual publication state before finishing.",
               "post_process_ref": null,
               "pre_process_ref": null
             },
             "skill": null,
             "tool": null,
-            "uses": []
-          },
-          {
-            "dependents": [],
-            "description": "Create or replace findings.md or acceptance.md under optional etag CAS.",
-            "extensions": {},
-            "kind": "tool",
-            "members": [],
-            "name": "write-result",
-            "ordinal": 0,
-            "parent_ref": "work/root-task-execution/root-task-result/task-result",
-            "plane": "model",
-            "presentation": null,
-            "ref": "work/root-task-execution/root-task-result/task-result/write-result",
-            "role": null,
-            "skill": null,
-            "tool": {
-              "execution_available": true,
-              "input_schema": {
-                "properties": {
-                  "body": {
-                    "type": "string"
-                  },
-                  "document": {
-                    "type": "string"
-                  },
-                  "expected_etag": {
-                    "anyOf": [
-                      {
-                        "type": "string"
-                      },
-                      {
-                        "type": "null"
-                      }
-                    ],
-                    "default": null
-                  },
-                  "subject_ref": {
-                    "type": "string"
-                  }
-                },
-                "required": [
-                  "subject_ref",
-                  "document",
-                  "body"
-                ],
-                "type": "object"
-              },
-              "read_only": false
-            },
-            "uses": []
-          },
-          {
-            "dependents": [],
-            "description": "Append a durable entry to findings.md or acceptance.md.",
-            "extensions": {},
-            "kind": "tool",
-            "members": [],
-            "name": "append-result",
-            "ordinal": 1,
-            "parent_ref": "work/root-task-execution/root-task-result/task-result",
-            "plane": "model",
-            "presentation": null,
-            "ref": "work/root-task-execution/root-task-result/task-result/append-result",
-            "role": null,
-            "skill": null,
-            "tool": {
-              "execution_available": true,
-              "input_schema": {
-                "properties": {
-                  "body": {
-                    "type": "string"
-                  },
-                  "document": {
-                    "type": "string"
-                  },
-                  "expected_etag": {
-                    "anyOf": [
-                      {
-                        "type": "string"
-                      },
-                      {
-                        "type": "null"
-                      }
-                    ],
-                    "default": null
-                  },
-                  "subject_ref": {
-                    "type": "string"
-                  },
-                  "title": {
-                    "anyOf": [
-                      {
-                        "type": "string"
-                      },
-                      {
-                        "type": "null"
-                      }
-                    ],
-                    "default": null
-                  }
-                },
-                "required": [
-                  "subject_ref",
-                  "document",
-                  "body"
-                ],
-                "type": "object"
-              },
-              "read_only": false
-            },
             "uses": []
           },
           {
@@ -3253,16 +2751,66 @@
           },
           {
             "dependents": [],
+            "description": "Read one Task's Context and write its notes and results.",
+            "extensions": {},
+            "kind": "role",
+            "members": [
+              {
+                "kind": "tool",
+                "ref": "work/task-context/list-context",
+                "slot": "tool"
+              },
+              {
+                "kind": "tool",
+                "ref": "work/task-context/read-context",
+                "slot": "tool"
+              },
+              {
+                "kind": "tool",
+                "ref": "work/task-context/append-notes",
+                "slot": "tool"
+              },
+              {
+                "kind": "tool",
+                "ref": "work/task-context/write-result",
+                "slot": "tool"
+              },
+              {
+                "kind": "tool",
+                "ref": "work/task-context/append-result",
+                "slot": "tool"
+              }
+            ],
+            "name": "task-context",
+            "ordinal": 3,
+            "parent_ref": "work",
+            "plane": "model",
+            "presentation": null,
+            "ref": "work/task-context",
+            "role": {
+              "authored_instructions": "These Tools serve whichever execution Role Work selected for the Task (task-execution or root-task-execution); follow that Role's instructions for what to read and publish. list-context and read-context read the Task Context; append-notes keeps resumable state in notes.md; write-result and append-result publish findings.md and acceptance.md. brief.md, inherited.md and spec.md are system-managed and never written here.",
+              "effective_instructions": "These Tools serve whichever execution Role Work selected for the Task (task-execution or root-task-execution); follow that Role's instructions for what to read and publish. list-context and read-context read the Task Context; append-notes keeps resumable state in notes.md; write-result and append-result publish findings.md and acceptance.md. brief.md, inherited.md and spec.md are system-managed and never written here.",
+              "post_process_ref": null,
+              "pre_process_ref": null
+            },
+            "skill": null,
+            "tool": null,
+            "uses": []
+          },
+          {
+            "dependents": [
+              "work/explain"
+            ],
             "description": "List one Task Context without loading document bodies.",
             "extensions": {},
             "kind": "tool",
             "members": [],
             "name": "list-context",
-            "ordinal": 1,
-            "parent_ref": "work/root-task-execution",
+            "ordinal": 0,
+            "parent_ref": "work/task-context",
             "plane": "model",
             "presentation": null,
-            "ref": "work/root-task-execution/list-context",
+            "ref": "work/task-context/list-context",
             "role": null,
             "skill": null,
             "tool": {
@@ -3291,17 +2839,19 @@
             "uses": []
           },
           {
-            "dependents": [],
+            "dependents": [
+              "work/explain"
+            ],
             "description": "Read one selected Task Context document.",
             "extensions": {},
             "kind": "tool",
             "members": [],
             "name": "read-context",
-            "ordinal": 2,
-            "parent_ref": "work/root-task-execution",
+            "ordinal": 1,
+            "parent_ref": "work/task-context",
             "plane": "model",
             "presentation": null,
-            "ref": "work/root-task-execution/read-context",
+            "ref": "work/task-context/read-context",
             "role": null,
             "skill": null,
             "tool": {
@@ -3336,11 +2886,11 @@
             "kind": "tool",
             "members": [],
             "name": "append-notes",
-            "ordinal": 3,
-            "parent_ref": "work/root-task-execution",
+            "ordinal": 2,
+            "parent_ref": "work/task-context",
             "plane": "model",
             "presentation": null,
-            "ref": "work/root-task-execution/append-notes",
+            "ref": "work/task-context/append-notes",
             "role": null,
             "skill": null,
             "tool": {
@@ -3378,6 +2928,117 @@
                 },
                 "required": [
                   "subject_ref",
+                  "body"
+                ],
+                "type": "object"
+              },
+              "read_only": false
+            },
+            "uses": []
+          },
+          {
+            "dependents": [],
+            "description": "Create or replace findings.md or acceptance.md under optional etag CAS.",
+            "extensions": {},
+            "kind": "tool",
+            "members": [],
+            "name": "write-result",
+            "ordinal": 3,
+            "parent_ref": "work/task-context",
+            "plane": "model",
+            "presentation": null,
+            "ref": "work/task-context/write-result",
+            "role": null,
+            "skill": null,
+            "tool": {
+              "execution_available": true,
+              "input_schema": {
+                "properties": {
+                  "body": {
+                    "type": "string"
+                  },
+                  "document": {
+                    "type": "string"
+                  },
+                  "expected_etag": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "default": null
+                  },
+                  "subject_ref": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "subject_ref",
+                  "document",
+                  "body"
+                ],
+                "type": "object"
+              },
+              "read_only": false
+            },
+            "uses": []
+          },
+          {
+            "dependents": [],
+            "description": "Append a durable entry to findings.md or acceptance.md.",
+            "extensions": {},
+            "kind": "tool",
+            "members": [],
+            "name": "append-result",
+            "ordinal": 4,
+            "parent_ref": "work/task-context",
+            "plane": "model",
+            "presentation": null,
+            "ref": "work/task-context/append-result",
+            "role": null,
+            "skill": null,
+            "tool": {
+              "execution_available": true,
+              "input_schema": {
+                "properties": {
+                  "body": {
+                    "type": "string"
+                  },
+                  "document": {
+                    "type": "string"
+                  },
+                  "expected_etag": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "default": null
+                  },
+                  "subject_ref": {
+                    "type": "string"
+                  },
+                  "title": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "default": null
+                  }
+                },
+                "required": [
+                  "subject_ref",
+                  "document",
                   "body"
                 ],
                 "type": "object"
@@ -3434,7 +3095,7 @@
               }
             ],
             "name": "claim",
-            "ordinal": 3,
+            "ordinal": 4,
             "parent_ref": "work",
             "plane": "model",
             "presentation": null,
@@ -3905,7 +3566,7 @@
             "kind": "skill",
             "members": [],
             "name": "plan",
-            "ordinal": 4,
+            "ordinal": 5,
             "parent_ref": "work",
             "plane": "model",
             "presentation": null,
@@ -3927,7 +3588,7 @@
             "kind": "skill",
             "members": [],
             "name": "take",
-            "ordinal": 5,
+            "ordinal": 6,
             "parent_ref": "work",
             "plane": "model",
             "presentation": null,
@@ -3957,7 +3618,7 @@
             "kind": "skill",
             "members": [],
             "name": "take-task",
-            "ordinal": 6,
+            "ordinal": 7,
             "parent_ref": "work",
             "plane": "model",
             "presentation": null,
@@ -3986,7 +3647,7 @@
             "kind": "skill",
             "members": [],
             "name": "split",
-            "ordinal": 7,
+            "ordinal": 8,
             "parent_ref": "work",
             "plane": "model",
             "presentation": null,
@@ -4014,22 +3675,24 @@
             "kind": "skill",
             "members": [],
             "name": "explain",
-            "ordinal": 8,
+            "ordinal": 9,
             "parent_ref": "work",
             "plane": "model",
             "presentation": null,
             "ref": "work/explain",
             "role": null,
             "skill": {
-              "authored_instructions": "> 这是 OC 的动作 `work/explain`。OC 自己不做任何事，下面每一步都由你通过 OC 的工具完成。\n> 开始前用一句话告诉用户你要做什么。写入任何内容之前，先把将要新增、修改的内容完整列给用户，得到明确同意后才写；用户没有同意的部分不写。OC 的工具不能删除内容：需要删除时只列出建议，由用户自己处理。\n> 做完后用几句普通人能看懂的话说明：改了什么、放在哪里、还有什么没做。\n\n# 讲讲结果：把一个任务的结果讲给用户听\n\n这个动作只读，不改任何东西。\n\n1. 用 `work/get-task` 读任务；用 `work/task-lease` 读执行过程和进展记录；用 `work/list-comments` 读评论。\n   任务有上下游时用 `work/task-graph` 看它在整件事里的位置。\n2. 用普通人能懂的话讲清楚：这个任务要做什么、最后做成了什么、依据是什么、还有什么没做完或值得注意。\n3. 只讲记录里有的内容。记录里没有的不要补，直接说「记录里没有」。\n4. 不要把执行过程的内部细节（凭据、令牌、原始日志）展示给用户。",
-              "effective_instructions": "> 这是 OC 的动作 `work/explain`。OC 自己不做任何事，下面每一步都由你通过 OC 的工具完成。\n> 开始前用一句话告诉用户你要做什么。写入任何内容之前，先把将要新增、修改的内容完整列给用户，得到明确同意后才写；用户没有同意的部分不写。OC 的工具不能删除内容：需要删除时只列出建议，由用户自己处理。\n> 做完后用几句普通人能看懂的话说明：改了什么、放在哪里、还有什么没做。\n\n# 讲讲结果：把一个任务的结果讲给用户听\n\n这个动作只读，不改任何东西。\n\n1. 用 `work/get-task` 读任务；用 `work/task-lease` 读执行过程和进展记录；用 `work/list-comments` 读评论。\n   任务有上下游时用 `work/task-graph` 看它在整件事里的位置。\n2. 用普通人能懂的话讲清楚：这个任务要做什么、最后做成了什么、依据是什么、还有什么没做完或值得注意。\n3. 只讲记录里有的内容。记录里没有的不要补，直接说「记录里没有」。\n4. 不要把执行过程的内部细节（凭据、令牌、原始日志）展示给用户。"
+              "authored_instructions": "> 这是 OC 的动作 `work/explain`。OC 自己不做任何事，下面每一步都由你通过 OC 的工具完成。\n> 开始前用一句话告诉用户你要做什么。写入任何内容之前，先把将要新增、修改的内容完整列给用户，得到明确同意后才写；用户没有同意的部分不写。OC 的工具不能删除内容：需要删除时只列出建议，由用户自己处理。\n> 做完后用几句普通人能看懂的话说明：改了什么、放在哪里、还有什么没做。\n\n# 讲讲结果：把一个任务的结果讲给用户听\n\n这个动作只读，不改任何东西。\n\n1. 用 `work/get-task` 读任务；用 `work/task-lease` 读执行过程和进展记录；用 `work/list-comments` 读评论。\n   任务有上下游时用 `work/task-graph` 看它在整件事里的位置。\n   结果文件用 `work/task-context/list-context` 列出、`work/task-context/read-context` 读：`findings.md` 是结论，\n   `acceptance.md` 是验收依据（`subject_ref` 是 `work://task/<任务号>`）。\n2. 用普通人能懂的话讲清楚：这个任务要做什么、最后做成了什么、依据是什么、还有什么没做完或值得注意。\n3. 只讲记录里有的内容。记录里没有的不要补，直接说「记录里没有」。\n4. 不要把执行过程的内部细节（凭据、令牌、原始日志）展示给用户。",
+              "effective_instructions": "> 这是 OC 的动作 `work/explain`。OC 自己不做任何事，下面每一步都由你通过 OC 的工具完成。\n> 开始前用一句话告诉用户你要做什么。写入任何内容之前，先把将要新增、修改的内容完整列给用户，得到明确同意后才写；用户没有同意的部分不写。OC 的工具不能删除内容：需要删除时只列出建议，由用户自己处理。\n> 做完后用几句普通人能看懂的话说明：改了什么、放在哪里、还有什么没做。\n\n# 讲讲结果：把一个任务的结果讲给用户听\n\n这个动作只读，不改任何东西。\n\n1. 用 `work/get-task` 读任务；用 `work/task-lease` 读执行过程和进展记录；用 `work/list-comments` 读评论。\n   任务有上下游时用 `work/task-graph` 看它在整件事里的位置。\n   结果文件用 `work/task-context/list-context` 列出、`work/task-context/read-context` 读：`findings.md` 是结论，\n   `acceptance.md` 是验收依据（`subject_ref` 是 `work://task/<任务号>`）。\n2. 用普通人能懂的话讲清楚：这个任务要做什么、最后做成了什么、依据是什么、还有什么没做完或值得注意。\n3. 只讲记录里有的内容。记录里没有的不要补，直接说「记录里没有」。\n4. 不要把执行过程的内部细节（凭据、令牌、原始日志）展示给用户。"
             },
             "tool": null,
             "uses": [
               "work/get-task",
               "work/task-lease",
               "work/list-comments",
-              "work/task-graph"
+              "work/task-graph",
+              "work/task-context/list-context",
+              "work/task-context/read-context"
             ]
           },
           {
@@ -4039,15 +3702,15 @@
             "kind": "skill",
             "members": [],
             "name": "tidy",
-            "ordinal": 9,
+            "ordinal": 10,
             "parent_ref": "work",
             "plane": "model",
             "presentation": null,
             "ref": "work/tidy",
             "role": null,
             "skill": {
-              "authored_instructions": "> 这是 OC 的动作 `work/tidy`。OC 自己不做任何事，下面每一步都由你通过 OC 的工具完成。\n> 开始前用一句话告诉用户你要做什么。写入任何内容之前，先把将要新增、修改的内容完整列给用户，得到明确同意后才写；用户没有同意的部分不写。OC 的工具不能删除内容：需要删除时只列出建议，由用户自己处理。\n> 做完后用几句普通人能看懂的话说明：改了什么、放在哪里、还有什么没做。\n\n# 整理：让任务列表反映真实情况\n\n1. 用 `work/list-tasks` 和 `work/task-graph` 读全部任务和依赖关系，必要时用 `work/get-task` 看单个任务。\n2. 找出这几类：\n   - 实际已经做完、但状态没更新的；\n   - 很久没有动、目的已经不成立的；\n   - 重复的任务；\n   - 已经不成立的依赖关系；\n   - 标题或描述让人看不懂要做什么的。\n3. 给用户一份清单，每一项说明打算怎么处理：更新状态、归档、改写标题描述、去掉依赖。拿不准的列为「请你决定」。\n4. 用户同意后逐项执行：`work/move-task` 改状态、`work/update-task` 改内容、`work/remove-dependency` 去掉依赖、\n   `work/archive-task` 归档。归档或改状态时用 `work/add-comment` 留一句原因。\n5. 正在被 Agent 执行的任务不要动，只告诉用户。\n6. 最后说明处理了几项、留给用户决定的有哪些。",
-              "effective_instructions": "> 这是 OC 的动作 `work/tidy`。OC 自己不做任何事，下面每一步都由你通过 OC 的工具完成。\n> 开始前用一句话告诉用户你要做什么。写入任何内容之前，先把将要新增、修改的内容完整列给用户，得到明确同意后才写；用户没有同意的部分不写。OC 的工具不能删除内容：需要删除时只列出建议，由用户自己处理。\n> 做完后用几句普通人能看懂的话说明：改了什么、放在哪里、还有什么没做。\n\n# 整理：让任务列表反映真实情况\n\n1. 用 `work/list-tasks` 和 `work/task-graph` 读全部任务和依赖关系，必要时用 `work/get-task` 看单个任务。\n2. 找出这几类：\n   - 实际已经做完、但状态没更新的；\n   - 很久没有动、目的已经不成立的；\n   - 重复的任务；\n   - 已经不成立的依赖关系；\n   - 标题或描述让人看不懂要做什么的。\n3. 给用户一份清单，每一项说明打算怎么处理：更新状态、归档、改写标题描述、去掉依赖。拿不准的列为「请你决定」。\n4. 用户同意后逐项执行：`work/move-task` 改状态、`work/update-task` 改内容、`work/remove-dependency` 去掉依赖、\n   `work/archive-task` 归档。归档或改状态时用 `work/add-comment` 留一句原因。\n5. 正在被 Agent 执行的任务不要动，只告诉用户。\n6. 最后说明处理了几项、留给用户决定的有哪些。"
+              "authored_instructions": "> 这是 OC 的动作 `work/tidy`。OC 自己不做任何事，下面每一步都由你通过 OC 的工具完成。\n> 开始前用一句话告诉用户你要做什么。写入任何内容之前，先把将要新增、修改的内容完整列给用户，得到明确同意后才写；用户没有同意的部分不写。OC 的工具不能删除内容：需要删除时只列出建议，由用户自己处理。\n> 做完后用几句普通人能看懂的话说明：改了什么、放在哪里、还有什么没做。\n\n# 整理：让任务列表反映真实情况\n\n1. 用 `work/list-tasks` 和 `work/task-graph` 读全部任务和依赖关系，必要时用 `work/get-task` 看单个任务。\n2. 找出这几类：\n   - 实际已经做完、但状态没更新的；\n   - 很久没有动、目的已经不成立的；\n   - 重复的任务；\n   - 已经不成立的依赖关系；\n   - 标题或描述让人看不懂要做什么的。\n3. 给用户一份清单，每一项说明打算怎么处理：更新状态、归档、改写标题描述、去掉依赖。拿不准的列为「请你决定」。\n4. 用户同意后逐项执行：`work/move-task` 改状态、`work/update-task` 改内容、`work/remove-dependency` 去掉依赖、\n   `work/archive-task` 归档。归档或改状态时用 `work/add-comment` 留一句原因。\n   自动执行的任务不能用 `work/move-task` 改成完成：它由领到它的 Agent 提交后才完成，会被拒绝；把这类任务列给用户。\n5. 正在被 Agent 执行的任务不要动，只告诉用户。\n6. 最后说明处理了几项、留给用户决定的有哪些。",
+              "effective_instructions": "> 这是 OC 的动作 `work/tidy`。OC 自己不做任何事，下面每一步都由你通过 OC 的工具完成。\n> 开始前用一句话告诉用户你要做什么。写入任何内容之前，先把将要新增、修改的内容完整列给用户，得到明确同意后才写；用户没有同意的部分不写。OC 的工具不能删除内容：需要删除时只列出建议，由用户自己处理。\n> 做完后用几句普通人能看懂的话说明：改了什么、放在哪里、还有什么没做。\n\n# 整理：让任务列表反映真实情况\n\n1. 用 `work/list-tasks` 和 `work/task-graph` 读全部任务和依赖关系，必要时用 `work/get-task` 看单个任务。\n2. 找出这几类：\n   - 实际已经做完、但状态没更新的；\n   - 很久没有动、目的已经不成立的；\n   - 重复的任务；\n   - 已经不成立的依赖关系；\n   - 标题或描述让人看不懂要做什么的。\n3. 给用户一份清单，每一项说明打算怎么处理：更新状态、归档、改写标题描述、去掉依赖。拿不准的列为「请你决定」。\n4. 用户同意后逐项执行：`work/move-task` 改状态、`work/update-task` 改内容、`work/remove-dependency` 去掉依赖、\n   `work/archive-task` 归档。归档或改状态时用 `work/add-comment` 留一句原因。\n   自动执行的任务不能用 `work/move-task` 改成完成：它由领到它的 Agent 提交后才完成，会被拒绝；把这类任务列给用户。\n5. 正在被 Agent 执行的任务不要动，只告诉用户。\n6. 最后说明处理了几项、留给用户决定的有哪些。"
             },
             "tool": null,
             "uses": [
@@ -4070,7 +3733,7 @@
             "kind": "tool",
             "members": [],
             "name": "list-tasks",
-            "ordinal": 10,
+            "ordinal": 11,
             "parent_ref": "work",
             "plane": "model",
             "presentation": null,
@@ -4120,7 +3783,7 @@
             "kind": "tool",
             "members": [],
             "name": "get-task",
-            "ordinal": 11,
+            "ordinal": 12,
             "parent_ref": "work",
             "plane": "model",
             "presentation": null,
@@ -4164,7 +3827,7 @@
             "kind": "tool",
             "members": [],
             "name": "ready-tasks",
-            "ordinal": 12,
+            "ordinal": 13,
             "parent_ref": "work",
             "plane": "model",
             "presentation": null,
@@ -4208,7 +3871,7 @@
             "kind": "tool",
             "members": [],
             "name": "task-graph",
-            "ordinal": 13,
+            "ordinal": 14,
             "parent_ref": "work",
             "plane": "model",
             "presentation": null,
@@ -4261,7 +3924,7 @@
             "kind": "tool",
             "members": [],
             "name": "create-task",
-            "ordinal": 14,
+            "ordinal": 15,
             "parent_ref": "work",
             "plane": "model",
             "presentation": null,
@@ -4445,7 +4108,7 @@
             "kind": "tool",
             "members": [],
             "name": "update-task",
-            "ordinal": 15,
+            "ordinal": 16,
             "parent_ref": "work",
             "plane": "model",
             "presentation": null,
@@ -4589,7 +4252,7 @@
             "kind": "tool",
             "members": [],
             "name": "move-task",
-            "ordinal": 16,
+            "ordinal": 17,
             "parent_ref": "work",
             "plane": "model",
             "presentation": null,
@@ -4648,7 +4311,7 @@
             "kind": "tool",
             "members": [],
             "name": "add-dependency",
-            "ordinal": 17,
+            "ordinal": 18,
             "parent_ref": "work",
             "plane": "model",
             "presentation": null,
@@ -4696,7 +4359,7 @@
             "kind": "tool",
             "members": [],
             "name": "remove-dependency",
-            "ordinal": 18,
+            "ordinal": 19,
             "parent_ref": "work",
             "plane": "model",
             "presentation": null,
@@ -4744,7 +4407,7 @@
             "kind": "tool",
             "members": [],
             "name": "archive-task",
-            "ordinal": 19,
+            "ordinal": 20,
             "parent_ref": "work",
             "plane": "model",
             "presentation": null,
@@ -4789,7 +4452,7 @@
             "kind": "tool",
             "members": [],
             "name": "add-comment",
-            "ordinal": 20,
+            "ordinal": 21,
             "parent_ref": "work",
             "plane": "model",
             "presentation": null,
@@ -4838,7 +4501,7 @@
             "kind": "tool",
             "members": [],
             "name": "list-comments",
-            "ordinal": 21,
+            "ordinal": 22,
             "parent_ref": "work",
             "plane": "model",
             "presentation": null,
@@ -4884,7 +4547,7 @@
             "kind": "tool",
             "members": [],
             "name": "task-lease",
-            "ordinal": 22,
+            "ordinal": 23,
             "parent_ref": "work",
             "plane": "model",
             "presentation": null,
@@ -4930,7 +4593,7 @@
             "kind": "tool",
             "members": [],
             "name": "control-task",
-            "ordinal": 23,
+            "ordinal": 24,
             "parent_ref": "work",
             "plane": "model",
             "presentation": null,
@@ -4991,7 +4654,7 @@
             "kind": "tool",
             "members": [],
             "name": "answer-task-question",
-            "ordinal": 24,
+            "ordinal": 25,
             "parent_ref": "work",
             "plane": "model",
             "presentation": null,
@@ -5048,7 +4711,7 @@
             "kind": "tool",
             "members": [],
             "name": "dispatch-status",
-            "ordinal": 25,
+            "ordinal": 26,
             "parent_ref": "work",
             "plane": "model",
             "presentation": null,
@@ -5084,7 +4747,7 @@
             "kind": "tool",
             "members": [],
             "name": "set-dispatch-pause",
-            "ordinal": 26,
+            "ordinal": 27,
             "parent_ref": "work",
             "plane": "model",
             "presentation": null,

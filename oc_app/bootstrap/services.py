@@ -39,7 +39,7 @@ from ..modules.authorization.adapters import AccountPrincipalDirectory, SqlAutho
 from ..modules.authorization.application import AuthorizationService
 from ..modules.authorization.domain.model import AccessRequest, ResourceScope
 from ..modules.work.adapters import (
-    ContentTaskContextStorage, ObjectDbLeaseRepository, ObjectDbPlanReceiptRepository,
+    ContentTaskContextStorage, ObjectDbLeaseRepository,
     ObjectDbWorkStore,
 )
 from ..modules.work.application import (
@@ -295,7 +295,6 @@ class ApplicationServices:
             team=self.team_api,
             project_slugs=lambda: tuple(row.slug for row in self.project_repository.projects()),
             planning_context_reader=self._planning_context_closure,
-            plan_receipts=ObjectDbPlanReceiptRepository(factory=self.relational),
             clock=self.clock,
             access_authorize=self._authorize_work_access,
         )
@@ -741,7 +740,7 @@ class ApplicationServices:
     def _audit_work_lease(self, event: dict) -> object:
         canonical = json.dumps(event, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
         receipt_id = "work-lease:" + hashlib.sha256(canonical.encode()).hexdigest()[:32]
-        target = task_ref(event["task_id"]) if event.get("task_id") else "cockpit://work/dispatch"
+        target = task_ref(event["task_id"]) if event.get("task_id") else "work://dispatch"
         return self.audit_api.append({
             "receipt_id": receipt_id,
             "type": "change",

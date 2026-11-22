@@ -36,7 +36,6 @@ REPOSITORIES = (
     ("oc_app.modules.project.adapters", "ObjectDbProjectRepository", "projects", ()),
     ("oc_app.modules.project.adapters", "ObjectDbKnowledgePromotionRepository", "get", ("missing",)),
     ("oc_app.modules.audit.adapters", "ObjectDbReceiptRepository", "list", ("owner",)),
-    ("oc_app.modules.work.adapters", "ObjectDbPlanReceiptRepository", "get_commit", ("test", "digest")),
     ("oc_app.modules.information.adapters", "ObjectDbInformationRepository", "counts", ()),
     ("oc_app.modules.message.adapters", "ObjectDbMessageRepository", "get", ("missing",)),
 )
@@ -385,11 +384,12 @@ class TransactionTests(unittest.TestCase):
                                                        storage_catalog=self.catalog, sql_runtime=self.runtime)
             self.assertIs(worker.store._factory, self.factory)
             repositories = [value for value in vars(services).values() if hasattr(value, "factory")]
-            repositories += [services.work_api.plan_receipts, services.audit_api.repository,
+            repositories += [services.audit_api.repository,
                              services.information_api.repository]
             # Existing repositories plus Account, Notifications, Authorization,
-            # Work leases and the Resident report ledger (Project Intent left in round one).
-            self.assertEqual(len(repositories), 12)
+            # Work leases and the Resident report ledger (Project Intent left in round
+            # one, Work plan receipts in round two).
+            self.assertEqual(len(repositories), 11)
             self.assertTrue(all(repo.factory is self.factory for repo in repositories))
             self.assertIs(services._storage_catalog, self.catalog)
             with self.assertRaises(ValueError):

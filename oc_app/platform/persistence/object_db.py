@@ -153,6 +153,7 @@ CREATE TABLE IF NOT EXISTS record (
 CREATE INDEX IF NOT EXISTS ix_object_record_owner ON record(owner_ref, seq DESC);
 """
 
+# Both tables are dropped by retired.drop.v9 (round two).
 WORK_PLANNING_SCHEMA_SQL = """
 CREATE TABLE IF NOT EXISTS work_plan_commit_receipt (
   receipt_id  TEXT PRIMARY KEY,

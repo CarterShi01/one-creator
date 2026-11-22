@@ -116,7 +116,7 @@ class WorkFirstClassMigrationTest(unittest.TestCase):
                          ["work.planning.v2", "work.tasks.v2", "automation.v1",
                           "retired.drop.v1", "retired.drop.v2", "retired.drop.v3",
                           "retired.drop.v4", "retired.drop.v5", "retired.drop.v6",
-                          "account.v6", "retired.drop.v7", "retired.drop.v8", "project.v3"])
+                          "account.v6", "retired.drop.v7", "retired.drop.v8", "project.v3", "retired.drop.v9"])
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "oc.db"
             old = StorageRuntime(path=path, migrations=migrations[:boundary])
@@ -151,7 +151,7 @@ class WorkFirstClassMigrationTest(unittest.TestCase):
                         "INSERT INTO work_plan_change_evidence(event_id, project, task_id, kind, "
                         "occurred_at, doc) VALUES('e1', 'demo', '1', 'task_archived', 't', '{}')")
             new = StorageRuntime(path=path, migrations=migrations)
-            self.assertEqual(new.upgrade()["registered"], 13)
+            self.assertEqual(new.upgrade()["registered"], 14)
             self.assertEqual(new.check()["status"], "ready")
             with new.relational.connect() as connection:
                 def rows(sql):
@@ -166,10 +166,9 @@ class WorkFirstClassMigrationTest(unittest.TestCase):
                                  [("wl_1", 1)])
                 self.assertEqual(rows("SELECT task_id, project FROM work_task_offer"),
                                  [(2, "demo")])
-                self.assertEqual(rows("SELECT receipt_id, project FROM work_plan_commit_receipt"),
-                                 [("plan:demo:d", "demo")])
-                self.assertEqual(rows("SELECT event_id, task_id FROM work_plan_change_evidence"),
-                                 [("e1", "1")])
+                # retired.drop.v9 drops the plan receipt and change evidence tables.
+                self.assertEqual(rows("SELECT name FROM sqlite_schema WHERE name IN "
+                                      "('work_plan_commit_receipt', 'work_plan_change_evidence')"), [])
             store = ObjectDbWorkStore(factory=new.relational)
             created = store.create_task(project=None, title="D", description="",
                                         dependencies=["1"], metadata={})["task"]

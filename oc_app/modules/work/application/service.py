@@ -42,7 +42,6 @@ from ..policies import (
     task_execution_descriptor,
 )
 from .ports import WorkStore
-from .receipts import PlanReceiptRepository, evidence_id
 from .task_context import TaskContextApplication
 
 #: The ``project`` value that selects Tasks without a Project.
@@ -65,7 +64,6 @@ class WorkApplication:
     team: Any | None = None
     project_slugs: Callable[[], tuple[str, ...]] | None = None
     planning_context_reader: Any | None = None
-    plan_receipts: PlanReceiptRepository | None = None
     clock: Callable[[], str] | None = None
     #: ``(project, action)``; ``project`` is ``None`` for tenant-scoped Tasks.
     access_authorize: Callable[[str | None, str], None] | None = None
@@ -89,15 +87,33 @@ class WorkApplication:
         )
 
     def list_tasks(self, *, project: str | None = None, include_archived: bool = False,
-                   limit: int = 500) -> dict:
+                   limit: int = 500, ready: bool = False) -> dict:
+        """Visible Tasks; ``ready`` keeps only those that can start now (可以开始)."""
         scopes = self._scopes(project)
         bounded = max(1, min(int(limit), 1000))
-        tasks = self._scoped_tasks(scopes, include_archived=include_archived)
+        tasks = self._scoped_tasks(scopes, include_archived=include_archived and not ready)
+        if ready:
+            tasks = [task for task in tasks if self._startable(task)]
         return {
             "project": self._label(project),
             "count": min(len(tasks), bounded), "tasks": tasks[:bounded],
             "truncated": len(tasks) > bounded,
         }
+
+    @staticmethod
+    def _startable(task: dict) -> bool:
+        """Every dependency is done and, for an automatic Task, it can be handed out."""
+        execution = task.get("execution") or {}
+        return task.get("status") == "ready" and (
+            execution.get("mode") != "automatic"
+            or (
+                execution.get("materials_committed") is True
+                and (
+                    execution.get("dispatchable") is True
+                    or (task.get("allocation") or {}).get("state") == "no_team_required"
+                )
+            )
+        )
 
     def get_task(self, task_id: str, *, project: str | None = None) -> dict:
         selected = self._require_task(task_id, project=project)
@@ -115,29 +131,6 @@ class WorkApplication:
         task = self.get_task(task_id, project=project)
         self._revalidate_allocation_versions(task.get("project"), task.get("allocation"))
         return task_execution_descriptor(task)
-
-    def ready_tasks(self, *, project: str | None = None, limit: int = 200) -> dict:
-        scopes = self._scopes(project)
-        bounded = max(1, min(int(limit), 500))
-        tasks = self._scoped_tasks(scopes)
-        rows = [
-            task for task in tasks
-            if task.get("status") == "ready"
-            and (
-                (task.get("execution") or {}).get("mode") != "automatic"
-                or (
-                    (task.get("execution") or {}).get("materials_committed") is True
-                    and (
-                        (task.get("execution") or {}).get("dispatchable") is True
-                        or (task.get("allocation") or {}).get("state")
-                        == "no_team_required"
-                    )
-                )
-            )
-        ]
-        return {"project": self._label(project),
-                "count": min(len(rows), bounded), "tasks": rows[:bounded],
-                "truncated": len(rows) > bounded}
 
     def task_graph(self, *, project: str | None = None, task_id: str | None = None,
                    limit: int = 1000) -> dict:
@@ -308,24 +301,6 @@ class WorkApplication:
             )
         return result
 
-    def plan_receipt(self, plan_digest: str, *, project: str | None = None) -> dict:
-        if self.plan_receipts is None:
-            raise RuntimeError("Work planning receipt storage is unavailable")
-        receipt = self.plan_receipts.get_commit(str(plan_digest or "").strip())
-        if receipt is None or not self._matches(receipt.get("project"), project):
-            raise KeyError(plan_digest)
-        self._authorize_scope(receipt.get("project"), "read")
-        return receipt
-
-    def task_change_evidence(self, task_id: str, *, project: str | None = None,
-                             limit: int = 200) -> dict:
-        selected = self._require_task(task_id, project=project)
-        if self.plan_receipts is None:
-            raise RuntimeError("Work planning receipt storage is unavailable")
-        rows = self.plan_receipts.list_changes(str(selected["id"]), limit=limit)
-        return {"project": selected.get("project"), "task_id": str(selected["id"]),
-                "count": len(rows), "events": rows}
-
     def validate_plan(
         self, tasks: list[dict], *, root_key: str, project: str | None = None,
         advisors: list[str] | None = None, spec: dict | None = None,
@@ -428,10 +403,6 @@ class WorkApplication:
                 "dispatchable": bool(
                     mode != "automatic"
                     or lead is not None
-                ),
-                "requires_default_execution": bool(
-                    mode == "automatic"
-                    and allocation["state"] == "no_team_required"
                 ),
                 **({"brief": brief} if brief else {}),
             })
@@ -791,41 +762,13 @@ class WorkApplication:
                     and not (task.get("execution") or {}).get("materials_committed")):
                 task = self._publish_materials(task)
                 receipt["execution"] = task.get("execution")
-        committed_at = self.clock() if self.clock is not None else ""
-        receipt_result = None
-        if self.plan_receipts is not None:
-            receipt = {
-                "schema_version": "oc.plan-commit-receipt/1",
-                "receipt_id": receipt_id, "project": slug,
-                "plan_digest": expected, "committed_at": committed_at,
-                "committed_by": self.actor().principal_id,
-                "root_key": preview["root_key"],
-                "root_task_ref": task_ref(task_ids[preview["root_key"]]),
-                "inspection": preview["inspection"],
-                "advisors": preview["advisors"], "spec": preview["spec"],
-                "tasks": [
-                    {
-                        **row,
-                        "task_id": task_ids[row["key"]],
-                        "task_ref": task_ref(task_ids[row["key"]]),
-                    }
-                    for row in preview["tasks"]
-                ],
-                "edges": [
-                    {"parent_key": parent, "child_key": row["key"],
-                     "parent_task_id": task_ids[parent],
-                     "child_task_id": task_ids[row["key"]]}
-                    for row in preview["tasks"] for parent in row["depends_on"]
-                ],
-            }
-            receipt_result = self.plan_receipts.append_commit(receipt)
         return {
             "ok": True, "schema": "oc.task-plan-commit/3",
             "project": slug,
             "plan_digest": expected, "tasks": receipts,
             "root_id": task_ids[preview["root_key"]],
             "task_ids": task_ids, "team": preview["team"],
-            "receipt": receipt_result or {"ref": receipt_ref, "receipt": None},
+            "receipt": {"ref": receipt_ref},
             "graph": self.task_graph(
                 project=self._scope_value(slug), task_id=task_ids[preview["root_key"]],
             ),
@@ -840,8 +783,6 @@ class WorkApplication:
         required_capabilities: list[str] | None = None,
         brief: str | None = None,
         spec: dict | None = None,
-        lane_ref: str | None = None, hand_ref: str | None = None,
-        host_selector: str | None = None,
         idempotency_key: str | None = None,
         plan_receipt_ref: str | None = None,
         unattended: bool | None = None,
@@ -868,7 +809,6 @@ class WorkApplication:
         metadata = self._execution_metadata(
             slug,
             allocation=normalized_allocation, execution_mode=execution_mode,
-            lane_ref=lane_ref, hand_ref=hand_ref, host_selector=host_selector,
             idempotency_key=idempotency_key,
             plan_receipt_ref=plan_receipt_ref,
             materials_committed=(str(execution_mode).strip().lower() != "automatic"),
@@ -994,9 +934,7 @@ class WorkApplication:
         self, task_id: str, *, project: str | None = None, title: str | None = None,
         description: str | None = None, assignee: str | None = None,
         allocation: dict | None = None,
-        execution_mode: str | None = None, lane_ref: str | None = None,
-        hand_ref: str | None = None,
-        host_selector: str | None = None,
+        execution_mode: str | None = None,
         expected_revision: str | None = None,
         unattended: bool | None = None,
         machine: str | None = None,
@@ -1008,7 +946,7 @@ class WorkApplication:
             raise ValueError("title must not be empty")
         metadata = {}
         if any(value is not None for value in (
-            assignee, allocation, execution_mode, lane_ref, hand_ref, host_selector
+            assignee, allocation, execution_mode,
         )):
             current_mode = str((selected.get("execution") or {}).get("mode") or "manual")
             target_mode = str(execution_mode or current_mode)
@@ -1039,9 +977,6 @@ class WorkApplication:
                 allocation=normalized_allocation,
                 execution_mode=(execution_mode if execution_mode is not None
                                 else (selected.get("execution") or {}).get("mode", "manual")),
-                lane_ref=lane_ref,
-                hand_ref=hand_ref,
-                host_selector=host_selector,
                 materials_committed=materials_committed,
                 plan_receipt_ref=selected.get("plan_receipt_ref"),
                 idempotency_key=selected.get("idempotency_key"),
@@ -1064,14 +999,6 @@ class WorkApplication:
             metadata=metadata, expected_revision=expected_revision,
         )
         self._committed_task(result["task"], result)
-        if (metadata and self.plan_receipts is not None
-            and metadata.get("oc_allocation_digest")
-            != selected.get("allocation_digest")):
-            self._record_change("allocation_changed", selected, {
-                "before_digest": selected.get("allocation_digest"),
-                "after_digest": metadata.get("oc_allocation_digest"),
-                "plan_receipt_ref": selected.get("plan_receipt_ref"),
-            })
         return result
 
     def move_task(self, task_id: str, status: str, *, project: str | None = None,
@@ -1207,12 +1134,6 @@ class WorkApplication:
             raise ValueError(problem)
         result = self.store.replace_dependencies(str(child["id"]), dependencies)
         self._committed_task(result["task"], result)
-        if str(parent["id"]) not in (child.get("dependencies") or []):
-            self._record_change("dependency_added", child, {
-                "parent_task_id": str(parent["id"]),
-                "before": list(child.get("dependencies") or []), "after": dependencies,
-                "plan_receipt_ref": child.get("plan_receipt_ref"),
-            })
         return result
 
     def remove_dependency(self, task_id: str, depends_on: str, *,
@@ -1225,12 +1146,6 @@ class WorkApplication:
         ]
         result = self.store.replace_dependencies(str(child["id"]), dependencies)
         self._committed_task(result["task"], result)
-        if dependency in (child.get("dependencies") or []):
-            self._record_change("dependency_removed", child, {
-                "parent_task_id": dependency,
-                "before": list(child.get("dependencies") or []), "after": dependencies,
-                "plan_receipt_ref": child.get("plan_receipt_ref"),
-            })
         return result
 
     def archive_task(self, task_id: str, *, project: str | None = None) -> dict:
@@ -1244,10 +1159,6 @@ class WorkApplication:
         result = self.store.archive_task(str(selected["id"]))
         self._committed_task(selected, result)
         self._notify_closed(str(selected["id"]))
-        self._record_change("task_archived", selected, {
-            "plan_receipt_ref": selected.get("plan_receipt_ref"),
-            "revision": selected.get("revision"),
-        })
         return result
 
     def add_comment(self, task_id: str, body: str, *, project: str | None = None) -> dict:
@@ -1665,13 +1576,6 @@ class WorkApplication:
         mode = str(values.get("execution_mode") or "manual").strip().lower()
         if mode not in {"manual", "automatic"}:
             raise ValueError("execution_mode must be manual or automatic")
-        lane_ref = str(values.get("lane_ref") or "").strip()
-        hand_ref = str(values.get("hand_ref") or "").strip()
-        host_selector = str(values.get("host_selector") or "").strip()
-        if mode == "automatic" and any((lane_ref, hand_ref, host_selector)):
-            raise ValueError(
-                "automatic Tasks no longer accept Lane, Host, or exact Agent routing"
-            )
         allocation = values.get("allocation")
         if not isinstance(allocation, dict):
             problems: list[dict] = []
@@ -1711,10 +1615,6 @@ class WorkApplication:
             "oc_materials_committed": (
                 "1" if bool(values.get("materials_committed")) else "0"
             ),
-            # Clear retired routing metadata on every edited Task.
-            "oc_lane_ref": "",
-            "oc_hand_ref": "",
-            "oc_host_selector": "",
             **({"oc_idempotency_key": str(values["idempotency_key"])}
                if values.get("idempotency_key") else {}),
         }
@@ -1795,20 +1695,6 @@ class WorkApplication:
             row.get("participation") == "lead"
             for row in allocation.get("assignments", [])
         ) == 1
-
-    def _record_change(self, kind: str, task: dict, facts: dict) -> None:
-        if self.plan_receipts is None:
-            return
-        payload = {
-            "schema_version": "oc.work-plan-change/1", "kind": kind,
-            "project": task.get("project"), "task_id": str(task["id"]),
-            "actor": self.actor().principal_id,
-            "occurred_at": self.clock() if self.clock is not None else "",
-            "facts": facts,
-        }
-        self.plan_receipts.append_change({
-            **payload, "event_id": evidence_id("work-change", payload),
-        })
 
 
 __all__ = ["NO_PROJECT", "WorkActor", "WorkApplication"]

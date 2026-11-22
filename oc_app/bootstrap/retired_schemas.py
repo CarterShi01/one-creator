@@ -108,6 +108,9 @@ RETIRED_DROPS = (
     # Round two, P5: rewrite the retired fields of older ``project`` rows in
     # place (01-15). UPDATE only; ``project`` is a durable table.
     ("project.v3", (), "project:LEGACY_PROJECT_FIELDS_SQL"),
+    # Round two, P6: plan receipts and Task change evidence had no reader
+    # (02-27); neither table is on the desktop client's durable-table list.
+    ("retired.drop.v9", ("work_plan_commit_receipt", "work_plan_change_evidence")),
 )
 
 

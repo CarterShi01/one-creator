@@ -57,23 +57,22 @@ async def check() -> None:
         work = await api.open("work")
         assert {role["ref"] for role in work["roles"]} == {
             "work/planning", "work/task-execution", "work/root-task-execution",
-            "work/claim",
+            "work/task-context", "work/claim",
         }
         assert "Task context body" not in str(work)
         execution = await api.open("work/task-execution")
         assert execution["post_process"] == "work/task-execution/task-result"
         assert "contexture-mcp framework instruction" in execution["instructions"]
         assert "PostProcess:" in execution["instructions"]
-        assert {tool["ref"] for tool in execution["tools"]} == {
-            "work/task-execution/list-context",
-            "work/task-execution/read-context",
-            "work/task-execution/append-notes",
-        }
+        # 02-16: both execution Roles use the five Tools of one shared Role.
+        assert not execution["tools"] and "work/task-context" in execution["instructions"]
         publication = await api.open("work/task-execution/task-result")
-        # Reading the Task Context stays with the execution Role (one read-context per Role).
-        assert {tool["ref"] for tool in publication["tools"]} == {
-            "work/task-execution/task-result/write-result",
-            "work/task-execution/task-result/append-result",
+        assert not publication["tools"] and "work/task-context" in publication["instructions"]
+        context = await api.open("work/task-context")
+        assert {tool["ref"] for tool in context["tools"]} == {
+            "work/task-context/list-context", "work/task-context/read-context",
+            "work/task-context/append-notes", "work/task-context/write-result",
+            "work/task-context/append-result",
         }
         root_execution = await api.open("work/root-task-execution")
         assert root_execution["post_process"] == (
@@ -84,24 +83,24 @@ async def check() -> None:
             "work/root-task-execution/root-task-result/project-knowledge"
         )
 
-        written = await api.invoke("work/task-execution/append-notes", {
+        written = await api.invoke("work/task-context/append-notes", {
             "subject_ref": task_ref,
             "body": "Task context body.\n",
         })
         assert written["ref"] == f"{task_context_ref(task_id)}/notes.md"
-        listing = await api.invoke_read_only("work/task-execution/list-context", {
+        listing = await api.invoke_read_only("work/task-context/list-context", {
             "subject_ref": task_ref,
         })
         notes_entry = next(row for row in listing["entries"] if row["name"] == "notes.md")
         assert "content" not in notes_entry
-        selected = await api.invoke_read_only("work/task-execution/read-context", {
+        selected = await api.invoke_read_only("work/task-context/read-context", {
             "subject_ref": task_ref,
             "ref": written["ref"],
         })
         assert "Task context body." in selected["content"]
         assert application.get_task(task_id)["revision"] == original_revision
 
-        appended = await api.invoke("work/task-execution/task-result/append-result", {
+        appended = await api.invoke("work/task-context/append-result", {
             "subject_ref": task_ref,
             "document": "findings.md",
             "title": "Verified output",
@@ -111,7 +110,7 @@ async def check() -> None:
         incomplete = application.completion_decision(task_id)
         assert incomplete["allowed"] is False
         assert incomplete["missing"] == ["验收通过结论"]
-        await api.invoke("work/task-execution/task-result/append-result", {
+        await api.invoke("work/task-context/append-result", {
             "subject_ref": task_ref,
             "document": "acceptance.md",
             "body": "Release is verified.\n\nOC-ACCEPTANCE: PASS",
@@ -135,13 +134,13 @@ async def check() -> None:
         application.add_dependency(other_id, task_id)
         prepared = application.prepare_context(other_id)
         assert prepared["dependencies"] == 1 and len(prepared["sources"]) == 1
-        inherited = await api.invoke_read_only("work/task-execution/read-context", {
+        inherited = await api.invoke_read_only("work/task-context/read-context", {
             "subject_ref": other_ref, "ref": "inherited.md",
         })
         assert f"{task_context_ref(task_id)}/findings.md" in inherited["content"]
         assert "Continue from the verified build." in inherited["content"]
         try:
-            await api.invoke_read_only("work/task-execution/read-context", {
+            await api.invoke_read_only("work/task-context/read-context", {
                 "subject_ref": other_ref,
                 "ref": written["ref"],
             })
@@ -169,7 +168,7 @@ async def check() -> None:
         assert archived_row["status"] == "archived"
         assert application.context_view(task_id)["trust"] == "archived"
         assert "Task context body." in (await api.invoke_read_only(
-            "work/task-execution/read-context", {
+            "work/task-context/read-context", {
                 "subject_ref": task_ref, "ref": "notes.md",
             },
         ))["content"]

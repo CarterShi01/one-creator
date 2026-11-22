@@ -3,7 +3,7 @@ as_of: 2026-11-06
 compiled_baseline:
   git_sha: 627ea899+hermes-core-exit
   command: uv run contexture inspect --all --json
-  expected_tool_count: 126
+  expected_tool_count: 119
 derivation:
   id: "tool://<current_ref>"
   current_ref/route: "each tools[].ref; host routes are enumerated separately"
@@ -161,27 +161,20 @@ tools:
   - {ref: work/list-comments, read_only: true}
   - {ref: work/list-tasks, read_only: true}
   - {ref: work/move-task, read_only: false}
+  - {ref: work/task-context/list-context, read_only: true}
+  - {ref: work/task-context/read-context, read_only: true}
+  - {ref: work/task-context/append-notes, read_only: false}
+  - {ref: work/task-context/write-result, read_only: false}
+  - {ref: work/task-context/append-result, read_only: false}
   - {ref: work/planning/commit-plan, read_only: false}
   - {ref: work/planning/context, read_only: true}
-  - {ref: work/planning/plan-receipt, read_only: true}
-  - {ref: work/planning/task-change-evidence, read_only: true}
   - {ref: work/planning/validate-plan, read_only: true}
   - {ref: work/ready-tasks, read_only: true}
   - {ref: work/remove-dependency, read_only: false}
-  - {ref: work/root-task-execution/append-notes, read_only: false}
-  - {ref: work/root-task-execution/list-context, read_only: true}
-  - {ref: work/root-task-execution/read-context, read_only: true}
   - {ref: work/root-task-execution/root-task-result/project-knowledge/get-knowledge-promotion, read_only: true}
   - {ref: work/root-task-execution/root-task-result/project-knowledge/list-knowledge-promotions, read_only: true}
   - {ref: work/root-task-execution/root-task-result/project-knowledge/propose-knowledge, read_only: false}
-  - {ref: work/root-task-execution/root-task-result/task-result/append-result, read_only: false}
-  - {ref: work/root-task-execution/root-task-result/task-result/write-result, read_only: false}
   - {ref: work/set-dispatch-pause, read_only: false}
-  - {ref: work/task-execution/append-notes, read_only: false}
-  - {ref: work/task-execution/list-context, read_only: true}
-  - {ref: work/task-execution/read-context, read_only: true}
-  - {ref: work/task-execution/task-result/append-result, read_only: false}
-  - {ref: work/task-execution/task-result/write-result, read_only: false}
   - {ref: work/task-graph, read_only: true}
   - {ref: work/task-lease, read_only: true}
   - {ref: work/update-task, read_only: false}

@@ -108,31 +108,10 @@
    "ref": "work/planning/commit-plan"
   },
   {
-   "ref": "work/planning/plan-receipt"
-  },
-  {
-   "ref": "work/planning/task-change-evidence"
-  },
-  {
    "ref": "work/task-execution"
   },
   {
    "ref": "work/task-execution/task-result"
-  },
-  {
-   "ref": "work/task-execution/task-result/write-result"
-  },
-  {
-   "ref": "work/task-execution/task-result/append-result"
-  },
-  {
-   "ref": "work/task-execution/list-context"
-  },
-  {
-   "ref": "work/task-execution/read-context"
-  },
-  {
-   "ref": "work/task-execution/append-notes"
   },
   {
    "ref": "work/root-task-execution"
@@ -142,12 +121,6 @@
   },
   {
    "ref": "work/root-task-execution/root-task-result/task-result"
-  },
-  {
-   "ref": "work/root-task-execution/root-task-result/task-result/write-result"
-  },
-  {
-   "ref": "work/root-task-execution/root-task-result/task-result/append-result"
   },
   {
    "ref": "work/root-task-execution/root-task-result/project-knowledge"
@@ -160,15 +133,6 @@
   },
   {
    "ref": "work/root-task-execution/root-task-result/project-knowledge/get-knowledge-promotion"
-  },
-  {
-   "ref": "work/root-task-execution/list-context"
-  },
-  {
-   "ref": "work/root-task-execution/read-context"
-  },
-  {
-   "ref": "work/root-task-execution/append-notes"
   },
   {
    "ref": "work/list-tasks"
@@ -642,8 +606,8 @@
   },
   {
    "ref": "work",
-   "instructions": "OC Work is the Task, lifecycle and dependency authority. A Task may optionally belong to a Project; its id alone addresses it, and project=none selects Tasks without a Project. Ready is derived from completed dependencies; do not create parallel lifecycle or dependency state. A complete affair is one Root Task plus its transitive dependency closure; derive that Root as the unique final sink and never persist separate membership. Enter `planning` to preview and commit a small Task DAG. Task Sessions enter task-execution or root-task-execution from Work's server-selected execution descriptor; do not guess Root identity or bypass their Publications.",
-   "source_sha256": "3b78021b5bb5babeaf6a36ca3c5dfddf221321fdab18ff805d8faaf8303ecfa3",
+   "instructions": "OC Work is the Task, lifecycle and dependency authority. A Task may optionally belong to a Project; its id alone addresses it, and project=none selects Tasks without a Project. Ready is derived from completed dependencies; do not create parallel lifecycle or dependency state. A complete affair is one Root Task plus its transitive dependency closure; derive that Root as the unique final sink and never persist separate membership. Enter `planning` to preview and commit a small Task DAG. An Agent executing a Task enters task-execution or root-task-execution from Work's server-selected execution descriptor; do not guess Root identity or bypass their Publications.",
+   "source_sha256": "297f2e0414e9224161bfde4a2da1132e6f67f230b17fdb708cf43ab911f5d6b1",
    "uses": []
   },
   {
@@ -654,8 +618,8 @@
   },
   {
    "ref": "work/planning/plan-work",
-   "instructions": "Run this sequence: (1) read planning context, including the target Task closure when one is supplied; (2) frame the outcome and choose L1, L2, or L3; (3) design capability-neutral workstreams; (4) shortlist candidate Team Roles from description-only cards; (5) inspect those candidates with contexture_inspect, following member refs only when necessary and never opening or invoking a candidate; (6) match execution Profiles and refine the DAG; (7) critique it once; (8) call validate-plan. Show the normalized whole-affair spec, Tasks, Root Task, dependency edges, candidate evidence, advisor lenses, allocations, Hand coverage, and gaps in one preview. Do not call commit-plan until the user explicitly confirms that preview. Then submit the exact same root_key, spec, tasks, inspection, advisors, and plan_digest. If a provider or Context write fails mid-commit, retry the same digest; completed cards deduplicate and existing managed Context documents are preserved. OC Work remains the authoritative Task DAG. A successful commit also appends an immutable PlanCommitReceipt as evidence; it is not another executable Plan or Squad.",
-   "source_sha256": "6deff9eb113b116eb7a48db60bf21a91e7e19fe861146278a57b23242a1e9b5b",
+   "instructions": "Run this sequence: (1) read planning context, including the target Task closure when one is supplied; (2) frame the outcome and choose L1, L2, or L3; (3) design capability-neutral workstreams; (4) shortlist candidate Team Roles from description-only cards; (5) inspect those candidates with contexture_inspect, following member refs only when necessary and never opening or invoking a candidate; (6) match execution Profiles and refine the DAG; (7) critique it once; (8) call validate-plan. Show the normalized whole-affair spec, Tasks, Root Task, dependency edges, candidate evidence, advisor lenses, allocations, Hand coverage, and gaps in one preview. Do not call commit-plan until the user explicitly confirms that preview. Then submit the exact same root_key, spec, tasks, inspection, advisors, and plan_digest. If a provider or Context write fails mid-commit, retry the same digest; completed cards deduplicate and existing managed Context documents are preserved. OC Work remains the authoritative Task DAG: a commit creates Tasks and dependency edges, never another executable Plan or Squad.",
+   "source_sha256": "267bb41a87d5a901be49b4df4873713b1f6baded4ef2507c36d74f2aaf8b9522",
    "uses": [
     "work/planning/frame-outcome",
     "work/planning/compose-team",
@@ -694,20 +658,20 @@
   },
   {
    "ref": "work/task-execution",
-   "instructions": "Execute only the Task and workspace named by the current Session. List the Task Context first, read brief.md, then inherited.md when present, and load only other documents needed for this turn. spec.md belongs only to a Root Task. brief.md and inherited.md are system-managed and must not be edited. Use notes.md for concise resumable state when another turn may need to continue. Keep Task lifecycle, dependency edits, assignment, and execution selection in the parent Work Role. Archived Tasks are read-only.",
-   "source_sha256": "a74c0f65cf52060e978d2581807d28168b11bd6603817f0bd3e866729e73b075",
+   "instructions": "Execute only the Task and workspace named by the current Session. Use the Tools of work/task-context. List the Task Context first, read brief.md, then inherited.md when present, and load only other documents needed for this turn. spec.md belongs only to a Root Task. brief.md and inherited.md are system-managed and must not be edited. Use notes.md for concise resumable state when another turn may need to continue. Keep Task lifecycle, dependency edits, assignment, and execution selection in the parent Work Role. Archived Tasks are read-only.",
+   "source_sha256": "b387bdbdedec0e2c891c34cd824ad872d0e0192f185c7cd23010fbb67e51dcd5",
    "uses": []
   },
   {
    "ref": "work/task-execution/task-result",
-   "instructions": "Publish the selected Task's result into its existing Task Context; do not create another mailbox, lifecycle, or parallel record. Read brief.md and the current result documents through the execution Role's Task Context reader when needed. Write concise, durable findings: outcomes, decisions, changed refs, evidence links, blockers, and unexpected discoveries that a person or direct dependent Task can use. Record evidence against every brief acceptance criterion in acceptance.md. Add the exact standalone line `OC-ACCEPTANCE: PASS` only after every criterion has actually passed. During automatic execution, judge those criteria from the requested deliverable and observable evidence, not from the Task's lifecycle status: the automation evidence check owns the later transition to done. Do not call move-task, and do not withhold the PASS line merely because the Task is not done yet or a direct lifecycle mutation is refused. Partial evidence, an out-of-workspace workaround, or a genuine deliverable blocker must not include that line. Report the actual publication state before finishing.",
-   "source_sha256": "ca486ea4a1c735bc2be0254bb623e1de69279ee9e8aaf10e126bdec3f80f2b7c",
+   "instructions": "Publish the selected Task's result into its existing Task Context with work/task-context write-result and append-result; do not create another mailbox, lifecycle, or parallel record. Read brief.md and the current result documents with work/task-context read-context when needed. Write concise, durable findings: outcomes, decisions, changed refs, evidence links, blockers, and unexpected discoveries that a person or direct dependent Task can use. Record evidence against every brief acceptance criterion in acceptance.md. Add the exact standalone line `OC-ACCEPTANCE: PASS` only after every criterion has actually passed. During automatic execution, judge those criteria from the requested deliverable and observable evidence, not from the Task's lifecycle status: Work moves an automatic Task to done when its holder submits. Do not call move-task, and do not withhold the PASS line merely because the Task is not done yet or a direct lifecycle mutation is refused. Partial evidence, an out-of-workspace workaround, or a genuine deliverable blocker must not include that line. Report the actual publication state before finishing.",
+   "source_sha256": "b7716f8907b3e3a344fd034a82d91e509d5f78af5a508f2cb5ec5eddb38714f8",
    "uses": []
   },
   {
    "ref": "work/root-task-execution",
-   "instructions": "Execute the unique Root Task selected by Work from the Task DAG. Start by listing its Context and reading spec.md for the whole-affair objective, then read brief.md, inherited.md, and only the additional documents needed now. The Root is the final sink, so verify the complete affair against spec and inspect constituent Task findings by stable refs when aggregation requires more than the direct inherited handoff. Do not create another plan, Root record, membership table, or lifecycle. Maintain notes.md only for resumable execution state; the declared Root Publication owns final consolidation.",
-   "source_sha256": "bd429c6b5bd6de5c1d2de808eac309a8a128b17bdfe92e773ccedd5b7ac68ac5",
+   "instructions": "Execute the unique Root Task selected by Work from the Task DAG, using the Tools of work/task-context. Start by listing its Context and reading spec.md for the whole-affair objective, then read brief.md, inherited.md, and only the additional documents needed now. The Root is the final sink, so verify the complete affair against spec and inspect constituent Task findings by stable refs when aggregation requires more than the direct inherited handoff. Do not create another plan, Root record, membership table, or lifecycle. Maintain notes.md only for resumable execution state; the declared Root Publication owns final consolidation.",
+   "source_sha256": "8d444b4046d474a1cb1bf817707d5eacb69ede6cddbef3e98c9079bcb7aba804",
    "uses": []
   },
   {
@@ -718,8 +682,8 @@
   },
   {
    "ref": "work/root-task-execution/root-task-result/task-result",
-   "instructions": "Publish the selected Task's result into its existing Task Context; do not create another mailbox, lifecycle, or parallel record. Read brief.md and the current result documents through the execution Role's Task Context reader when needed. Write concise, durable findings: outcomes, decisions, changed refs, evidence links, blockers, and unexpected discoveries that a person or direct dependent Task can use. Record evidence against every brief acceptance criterion in acceptance.md. Add the exact standalone line `OC-ACCEPTANCE: PASS` only after every criterion has actually passed. During automatic execution, judge those criteria from the requested deliverable and observable evidence, not from the Task's lifecycle status: the automation evidence check owns the later transition to done. Do not call move-task, and do not withhold the PASS line merely because the Task is not done yet or a direct lifecycle mutation is refused. Partial evidence, an out-of-workspace workaround, or a genuine deliverable blocker must not include that line. Report the actual publication state before finishing.",
-   "source_sha256": "ca486ea4a1c735bc2be0254bb623e1de69279ee9e8aaf10e126bdec3f80f2b7c",
+   "instructions": "Publish the selected Task's result into its existing Task Context with work/task-context write-result and append-result; do not create another mailbox, lifecycle, or parallel record. Read brief.md and the current result documents with work/task-context read-context when needed. Write concise, durable findings: outcomes, decisions, changed refs, evidence links, blockers, and unexpected discoveries that a person or direct dependent Task can use. Record evidence against every brief acceptance criterion in acceptance.md. Add the exact standalone line `OC-ACCEPTANCE: PASS` only after every criterion has actually passed. During automatic execution, judge those criteria from the requested deliverable and observable evidence, not from the Task's lifecycle status: Work moves an automatic Task to done when its holder submits. Do not call move-task, and do not withhold the PASS line merely because the Task is not done yet or a direct lifecycle mutation is refused. Partial evidence, an out-of-workspace workaround, or a genuine deliverable blocker must not include that line. Report the actual publication state before finishing.",
+   "source_sha256": "b7716f8907b3e3a344fd034a82d91e509d5f78af5a508f2cb5ec5eddb38714f8",
    "uses": []
   },
   {

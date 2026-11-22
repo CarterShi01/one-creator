@@ -129,9 +129,6 @@ class WorkQueryAPI:
     def get_task(self, task_id, *, project=None):
         return {"project": project, "id": task_id, "title": "Direct", "status": "ready"}
 
-    def ready_tasks(self, *, project=None, limit=200):
-        return self.list_tasks(project=project, limit=limit)
-
     def task_graph(self, *, project=None, task_id=None, limit=1000):
         return {"project": project, "root_id": task_id or "",
                 "cards": [], "links": [], "truncated": False}

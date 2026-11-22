@@ -51,10 +51,6 @@ class MemoryStore:
                     or metadata.get("oc_materials_committed") == "1"
                 ),
                 "dispatchable": metadata.get("oc_dispatchable") == "1",
-                "requires_default_execution": (
-                    (metadata.get("oc_execution_mode") or "manual") == "automatic"
-                    and allocation.get("state") == "no_team_required"
-                ),
                 "unattended": metadata.get("oc_unattended") == "1",
                 "machine": metadata.get("oc_machine") or None,
                 "agent": metadata.get("oc_agent") or None,
@@ -87,10 +83,6 @@ class MemoryStore:
                     or metadata.get("oc_materials_committed") == "1"
                 ),
                 "dispatchable": metadata.get("oc_dispatchable") == "1",
-                "requires_default_execution": (
-                    (metadata.get("oc_execution_mode") or "manual") == "automatic"
-                    and allocation.get("state") == "no_team_required"
-                ),
                 "unattended": metadata.get("oc_unattended") == "1",
                 "machine": metadata.get("oc_machine") or None,
                 "agent": metadata.get("oc_agent") or None,
@@ -168,14 +160,14 @@ def check(store=None) -> None:
     assert second["task"]["execution"]["hand"] == "pi"
     assert set(second["task"]["execution"]) == {
         "mode", "hand", "materials_committed", "dispatchable",
-        "requires_default_execution", "unattended", "machine", "agent",
+        "unattended", "machine", "agent",
     }
     assert second["task"]["execution"]["unattended"] is False
     assert second["task"]["execution"]["materials_committed"] is False
     assert app.list_tasks(project="demo")["project"] == "demo"
     assert app.get_task(first_id)["status"] == "ready"
     assert app.get_task(second_id, project="demo")["status"] == "todo"
-    assert [row["id"] for row in app.ready_tasks(project="demo")["tasks"]] == [first_id]
+    assert [row["id"] for row in app.list_tasks(project="demo", ready=True)["tasks"]] == [first_id]
     root_board = app.task_board(project="demo", status="todo", limit=20)
     assert root_board["level"] == "root"
     assert [row["id"] for row in root_board["tasks"]] == [second_id]
@@ -183,19 +175,11 @@ def check(store=None) -> None:
     assert first_page["level"] == "all"
     assert first_page["tasks"][0]["project"] == "demo"
 
-    try:
-        app.create_task("Legacy routed", project="demo", assignee="automation-operator",
-                        execution_mode="automatic", lane_ref="beijing-pi")
-    except ValueError as error:
-        assert "no longer accept" in str(error)
-    else:
-        raise AssertionError("an automatic Task accepted legacy physical routing")
-
     unassigned = app.create_task("Unassigned", project="demo", execution_mode="automatic")
     assert unassigned["task"]["assignee"] is None
     assert unassigned["task"]["execution"] == {
         "mode": "automatic", "hand": None, "materials_committed": False,
-        "dispatchable": False, "requires_default_execution": False,
+        "dispatchable": False,
         "unattended": False, "machine": None, "agent": None,
     }
     app.archive_task(unassigned["task"]["id"])
