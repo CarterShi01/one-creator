@@ -125,3 +125,4 @@
 | [08-frontend-agent-automation-system-client.md](08-frontend-agent-automation-system-client.md) | 前端 Agent、自动化、系统三个 tab、外壳、客户端连接旅程 |
 | [09-appendix-skeletons.md](09-appendix-skeletons.md) | 机器生成的全量骨架：通用路由、建表语句、440 个 MCP 节点 |
 | [10-skeletons-after-round1.md](10-skeletons-after-round1.md) | 第一轮之后重新生成的骨架：通用路由、迁移后的表、273 个 MCP 节点、动作登记 |
+| [11-skeletons-after-round2.md](11-skeletons-after-round2.md) | 第二轮之后重新生成的骨架：78 条通用路由、迁移后的 51 张表、256 个 MCP 节点、48 个动作 |
