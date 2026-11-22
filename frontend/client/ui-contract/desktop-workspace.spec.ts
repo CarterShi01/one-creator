@@ -29,7 +29,7 @@ test("one desktop sidebar contains all registered primary and nested product des
   await expect(page.locator(".oc-system-top-bar, .oc-next-mobile-nav")).toHaveCount(0);
   const navigation = page.getByRole("navigation", { name: "业务导航", exact: true });
   await expect(navigation).toHaveCount(1);
-  const ids = ["agent", "projects", "team", "work", "automation", "system", "agent-connections", "agent-knowledge", "team-roles", "team-build", "team-governance", "team-learning", "work-board", "work-dag", "automation-router", "automation-messages", "automation-running", "automation-schedules", "connections", "integrations", "health", "infrastructure", "files", "architecture"];
+  const ids = ["agent", "projects", "team", "work", "automation", "system", "agent-connections", "agent-knowledge", "team-roles", "team-build", "team-governance", "work-board", "work-dag", "automation-router", "automation-messages", "automation-running", "automation-schedules", "connections", "integrations", "health", "infrastructure", "files", "architecture"];
   const found = new Set<string>();
   const collect = async () => {
     for (const destination of await navigation.locator("[data-navigation-id]:visible").all()) {
@@ -169,7 +169,6 @@ const scenarios = [
   { name: "team-roles", path: "/cockpit?v=team", surface: "team.roles", text: "2 / 2 Roles" },
   { name: "team-build", path: "/cockpit?v=team&team_area=build", surface: "team.build", text: "告诉团队，你希望它接下来会什么" },
   { name: "team-governance", path: "/cockpit?v=team&team_area=governance", surface: "team.governance", text: "从候选判断到声明治理" },
-  { name: "team-learning", path: "/cockpit?v=team&team_area=learning", surface: "team.learning", text: "能力优化任务" },
   { name: "team-object", path: "/cockpit?v=team&obj=role%3Aarchitect", surface: "team.object", text: "约束系统边界并审阅演进证据。" },
   { name: "architecture", path: "/cockpit?v=onboarding&system=architecture", surface: "system.architecture", text: "Role 架构与运行边界" },
   { name: "system-access", path: "/cockpit?v=onboarding&connection_view=programs", surface: "system.connections", text: "外部程序凭据" },

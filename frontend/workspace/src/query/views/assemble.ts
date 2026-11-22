@@ -64,7 +64,7 @@ async function probe<T>(
 }
 
 export type ExperienceResource = "projects" | "focus"
-  | "team" | "team_resources" | "team_drafts" | "team_ops"
+  | "team" | "team_resources" | "team_drafts"
   | "records" | "storage" | "infra";
 
 export type SpaceResourceKind = "project" | "role" | "team-resource" | "infra";
@@ -76,7 +76,7 @@ export function spaceObjectResources(kind: SpaceResourceKind): readonly Experien
   // unresolved `team/{type}` dependency.
   if (kind === "project") return ["projects", "team"];
   if (kind === "infra") return ["infra"];
-  return ["projects", "team", "team_resources", "team_drafts", "team_ops"];
+  return ["projects", "team", "team_resources", "team_drafts"];
 }
 
 export async function assembleAuthorityReadSet(
@@ -86,7 +86,7 @@ export async function assembleAuthorityReadSet(
 ): Promise<AuthorityReadSet> {
   const sources: Record<string, SourceStatus> = {};
   const take = (name: ExperienceResource) => requested == null || requested.has(name);
-  const [projectDoc, focusDoc, rosterDoc, resourceDoc, draftDoc, teamOpsDoc,
+  const [projectDoc, focusDoc, rosterDoc, resourceDoc, draftDoc,
     recordDoc, storageDoc, infraDoc] = await Promise.all([
     take("projects") ? probe(sources, "projects", () => reader.get("/v1/projects")) : Promise.resolve(null),
     take("focus") ? probe(sources, "focus", () => reader.get(
@@ -97,26 +97,19 @@ export async function assembleAuthorityReadSet(
     permissions.has("team.govern") && take("team_drafts")
       ? probe(sources, "team_drafts", () => reader.get("/v1/team/drafts"))
       : Promise.resolve(null),
-    permissions.has("team.optimize") && take("team_ops")
-      ? probe(sources, "team_ops", () => reader.get("/v1/team/ops/overview"))
-      : Promise.resolve(null),
     take("records") ? probe(sources, "records", () => reader.get("/v1/receipts?limit=200")) : Promise.resolve(null),
     take("storage") ? probe(sources, "storage", () => reader.get("/v1/storage/health")) : Promise.resolve(null),
     take("infra") ? probe(sources, "infra", () => reader.get("/v1/operations/catalog")) : Promise.resolve(null),
   ]);
   const rawProjects = rows(projectDoc, "projects");
   if (sources.projects?.ok) sources.projects.state = rawProjects.length ? "ok" : "empty";
-  const team = projectTeam(rosterDoc, resourceDoc, draftDoc, teamOpsDoc);
+  const team = projectTeam(rosterDoc, resourceDoc, draftDoc);
   const rosterRows = rows(rosterDoc, "roles");
   const resourceRows = rows(resourceDoc, "resources");
   const draftRows = rows(draftDoc, "drafts");
   if (sources.team?.ok) sources.team.state = rosterRows.length ? "ok" : "empty";
   if (sources.team_resources?.ok) sources.team_resources.state = resourceRows.length ? "ok" : "empty";
   if (sources.team_drafts?.ok) sources.team_drafts.state = draftRows.length ? "ok" : "empty";
-  if (sources.team_ops?.ok) {
-    const opsRows = rows(teamOpsDoc, "runs").length + rows(teamOpsDoc, "routines").length;
-    sources.team_ops.state = opsRows ? "ok" : "empty";
-  }
   const focus = jsonBody(focusDoc);
   if (sources.focus?.ok) sources.focus.state = focus.main_thread || (Array.isArray(focus.week_top) && focus.week_top.length) ? "ok" : "empty";
   const validRecordTypes = new Set(["answer", "change", "run", "task"]);

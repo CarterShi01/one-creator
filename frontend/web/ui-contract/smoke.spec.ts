@@ -557,19 +557,6 @@ test("M8 Architecture opens Role, Skill and Tool nodes with routing descriptions
   await expect(page.getByText("receipt_id", { exact: true })).toBeVisible();
 });
 
-test("M8 Team Build records reviewed evidence and starts only a bounded dry-run", async ({ page }) => {
-  await page.goto("/cockpit?v=team&lens=build");
-  await page.getByText("已有能力优化 · SkillOpt", { exact: true }).click();
-  await page.getByLabel("目标 Skill").selectOption("source-grounding");
-  await page.getByLabel("已审核 Taskset").selectOption("taskset-m8");
-  await page.getByLabel("任务集 JSON").setInputFiles({ name: "source-grounding.json", mimeType: "application/json", buffer: Buffer.from('[{"prompt":"验证 fail-closed"}]') });
-  await page.getByRole("checkbox").check();
-  await page.getByRole("button", { name: /保存任务集/ }).click();
-  await expect(page.getByText(/taskset recorded · m8-taskset-new/)).toBeVisible();
-  await page.getByRole("button", { name: "先预演" }).click();
-  await expect(page.getByText(/evolution rehearsal · m8-run-new/)).toBeVisible();
-});
-
 test("M8 Team Review confirms one governance write and exposes its receipt", async ({ page }) => {
   let writes = 0;
   await page.route("**/v1/team/draft-decision", async (route) => { writes += 1; await route.fulfill({ contentType: "application/json", body: JSON.stringify({ ok: true, decision: "approved", audit: { receipt_id: "review-once" } }) }); });
@@ -579,28 +566,6 @@ test("M8 Team Review confirms one governance write and exposes its receipt", asy
   await page.getByRole("button", { name: "确认写入" }).click();
   await expect(page.getByText(/review-once/)).toBeVisible();
   expect(writes).toBe(1);
-});
-
-test("M8 Team Review sends an accepted provider candidate to Draft review without claiming approval", async ({ page }) => {
-  const withCandidate = structuredClone(m5SpacePageFixture);
-  const run = withCandidate.team.portal.ops.runs[0]!;
-  run.accepted = true;
-  Reflect.set(run, "draft_id", null);
-  await mockSpaceAuthorities(page, withCandidate);
-  await page.goto("/cockpit?v=team&lens=review");
-  await page.getByRole("button", { name: "送入审核" }).click();
-  const dialog = page.getByRole("alertdialog", { name: "确认团队治理动作" });
-  await expect(dialog).toContainText("只会把候选转换成待审 Team Draft");
-  await expect(dialog).not.toContainText("批准候选");
-});
-
-test("M8 Team Run keeps provider ceilings, routine state and run receipts together", async ({ page }) => {
-  await page.goto("/cockpit?v=team&lens=run");
-  await expect(page.getByText("固定已审证据优化 · SkillOpt", { exact: true })).toBeVisible();
-  await expect(page.getByText(/proposal-only/).first()).toBeVisible();
-  await page.getByRole("button", { name: "立即运行" }).click();
-  await page.getByRole("button", { name: "确认执行" }).click();
-  await expect(page.getByText(/立即运行 · 每日能力检查 · m8-routine-new/)).toBeVisible();
 });
 
 test("M8 Team source ingestion is retired in favor of Agent Knowledge", async ({ page }) => {

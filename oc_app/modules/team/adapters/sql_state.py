@@ -12,8 +12,13 @@ import re
 from storage.relational import SQLiteRepository, SqlStorageError
 from storage.migrations import Migration
 
+# Every kind the Team schema ever held; the migration SQL below is generated
+# from it, so it never shrinks. ``RECORD_KINDS`` are the kinds still in use.
 KINDS = ('draft', 'run', 'routine', 'promotion', 'taskset', 'acquisition',
          'learning_task', 'learning_batch', 'recommendation', 'suggestion')
+# SkillOpt runs, routines, promotions and tasksets and the old learning records
+# were removed in 2026-11 (round one, D7); ``retired.drop.v6`` deleted their rows.
+RECORD_KINDS = ('draft', 'acquisition', 'suggestion')
 LEGACY_SQL = """
 CREATE TABLE oc_team_authority (
  id INTEGER PRIMARY KEY CHECK(id=1), state TEXT NOT NULL CHECK(state IN ('verified','active')),
@@ -38,6 +43,13 @@ CREATE TABLE oc_team_record (
 ) + '\n' + '\n'.join(f"DROP TABLE oc_team_{kind};" for kind in KINDS)
 
 TABLES = ('oc_team_record',)
+
+# Round one (D7) removed SkillOpt runs, routines, promotions and tasksets and the
+# never-read learning records; their rows were test data. Run by ``retired.drop.v6``.
+RETIRE_SKILLOPT_RECORDS_SQL = (
+    "DELETE FROM oc_team_record WHERE kind IN ('run','routine','promotion','taskset',"
+    "'learning_task','learning_batch','recommendation');\n"
+)
 
 
 def schema_contributions():
@@ -100,7 +112,7 @@ class TeamState(SQLiteRepository):
             raise SqlStorageError('Team authority is not explicitly activated')
 
     def load(self, c, kind):
-        if kind not in KINDS:
+        if kind not in RECORD_KINDS:
             raise ValueError('unknown Team record kind')
         self.require_active(c)
         return [dict(r) for r in c.execute(
@@ -144,64 +156,6 @@ class SqlDraftRepository(TeamState):
             raise ValueError('Team draft save requires a versioned snapshot')
         with self._write() as c:
             self.replace(c, 'draft', rows, 'draft_id', rows.baseline)
-
-
-class SqlTeamOpsRepository(TeamState):
-    def __init__(self, *, factory, connection=None, exports=None, session=None):
-        super().__init__(factory=factory, connection=connection, session=session)
-        self.exports = exports
-
-    def state(self):
-        with self._read() as c:
-            baseline = {k: self.load(c, k) for k in ('run', 'routine', 'promotion')}
-        value = VersionedDict(schema_version=1,
-            runs=[json.loads(r['payload']) for r in baseline['run']],
-            routines=[json.loads(r['payload']) for r in baseline['routine']],
-            promotions={r['id']: json.loads(r['payload'])['draft_id'] for r in baseline['promotion']})
-        value.baseline = baseline
-        value.factory = self.factory
-        return value
-
-    def save_state(self, value):
-        if not hasattr(value, 'baseline') or value.factory is not self.factory:
-            raise ValueError('Team ops save requires a versioned snapshot')
-        with self._write() as c:
-            for kind, rows, key in (
-                ('run', value['runs'], 'run_id'), ('routine', value['routines'], 'routine_id'),
-                ('promotion', [{'run_id': k, 'draft_id': v} for k, v in value['promotions'].items()], 'run_id')):
-                self.replace(c, kind, rows, key, value.baseline[kind])
-
-    def put_taskset(self, taskset_id, value):
-        if value.get('taskset_id') != taskset_id:
-            raise ValueError('taskset identity mismatch')
-        with self._write() as c:
-            rows = self.load(c, 'taskset')
-            previous = next((r for r in rows if r['id'] == taskset_id), None)
-            if previous:
-                if previous['payload'] != canonical(value):
-                    raise ValueError('reviewed taskset is immutable')
-                return
-            c.execute('INSERT INTO oc_team_record(kind,id,revision,position,payload) VALUES (\'taskset\',?,1,?,?)',
-                      (taskset_id, len(rows), canonical(value)))
-
-    def get_taskset(self, taskset_id):
-        with self._read() as c:
-            return next((json.loads(r['payload']) for r in self.load(c, 'taskset') if r['id'] == taskset_id), None)
-
-    def list_tasksets(self):
-        with self._read() as c:
-            return [json.loads(r['payload']) for r in sorted(self.load(c, 'taskset'), key=lambda r: r['id'], reverse=True)]
-
-    def taskset_path(self, taskset_id):
-        """SQL -> provider input only; exported JSON is never read as state."""
-        if not re.fullmatch(r'tset_[A-Za-z0-9_-]+', taskset_id) or self.exports is None:
-            raise ValueError('explicit taskset export capability required')
-        value = self.get_taskset(taskset_id)
-        if value is None:
-            raise KeyError(taskset_id)
-        relative = 'sql-exports/tasksets/' + taskset_id + '.json'
-        self.exports.write(relative, (canonical(value) + '\n').encode(), mode=0o400)
-        return self.exports.root / relative
 
 
 class SqlAcquisitionRepository(TeamState):
@@ -254,30 +208,6 @@ class SqlAcquisitionRepository(TeamState):
             values.append(value)
             self.replace(c, 'acquisition', values, 'task_id', baseline)
             return copy.deepcopy(value), True
-
-
-class SqlLearningRepository(TeamState):
-    PARTS = (('tasks', 'learning_task', 'task_id'), ('batches', 'learning_batch', 'batch_id'),
-             ('recommendations', 'recommendation', 'recommendation_id'))
-
-    def _snapshot(self, c):
-        baseline = {kind: self.load(c, kind) for _, kind, _ in self.PARTS}
-        return {'schema_version': 1, **{name: [json.loads(r['payload']) for r in baseline[kind]]
-                                       for name, kind, _ in self.PARTS}}, baseline
-
-    def read(self):
-        with self._read() as c:
-            return self._snapshot(c)[0]
-
-    snapshot = read
-
-    @contextmanager
-    def edit(self):
-        with self._write() as c:
-            value, baseline = self._snapshot(c)
-            yield value
-            for name, kind, key in self.PARTS:
-                self.replace(c, kind, value[name], key, baseline[kind])
 
 
 class SqlSuggestions(TeamState):

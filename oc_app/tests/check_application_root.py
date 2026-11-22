@@ -139,10 +139,7 @@ async def check() -> None:
         "team/ops/inspect/list-resources", "team/ops/inspect/list-roster",
         "team/ops/inspect/scope-roster", "team/ops/govern/create-draft",
         "team/ops/govern/decide-draft", "team/ops/govern/get-draft",
-        "team/ops/govern/list-drafts", "team/ops/develop/submit-taskset",
-        "team/ops/develop/list-tasksets", "team/ops/develop/run-skill-evolution",
-        "team/ops/operate/list-providers", "team/ops/operate/list-runs",
-        "team/ops/operate/list-routines",
+        "team/ops/govern/list-drafts",
     }
     assert team_ops <= team_tools, sorted(team_ops - team_tools)
     assert not {ref for ref in team_tools if ref.startswith("team/") and ref.count("/") == 1}, team_tools

@@ -197,15 +197,13 @@
     {
       "id": "J07",
       "area": "team",
-      "title": "Team governance and capability evolution",
+      "title": "Team governance",
       "risk": "high",
       "modes": ["contract"],
       "evidence": "contract",
       "spec": "frontend/web/e2e-system/journeys/team/draft-governance.spec.ts",
       "cases": [
         { "id": "C060", "title": "approve or dismiss a Team draft with receipt", "state": "covered" },
-        { "id": "C061", "title": "submit reviewed taskset and bounded dry-run", "state": "covered" },
-        { "id": "C062", "title": "promote a provider candidate without bypassing review", "state": "covered" },
         { "id": "C063", "title": "triage learning recommendation into a durable capability-construction record", "state": "covered" },
         { "id": "C064", "title": "discover a real Tool contract through the Team Role topology", "state": "covered" }
       ],

@@ -78,7 +78,7 @@ surfaces:
   - id: team.roles
     title: 团队 / 角色与能力
     canonical_route: "/?v=team"
-    legacy_match: "v=map&kind=team&lens absent|panorama"
+    legacy_match: "v=map&kind=team&lens absent|panorama|run|capability-optimization|v=team&team_area=learning"
     route_params: [v, q, team_node, team_view, team_item]
     platforms: [desktop, web]
     floorplan: F4-hierarchy-browser
@@ -96,7 +96,7 @@ surfaces:
     platforms: [desktop, web]
     floorplan: F5-dense-operations
     reads: [space]
-    actions: [team.taskset-submit, team.evolution-run]
+    actions: []
     priority: 31
     migration: migrate
     status: complete
@@ -109,21 +109,8 @@ surfaces:
     platforms: [desktop, web]
     floorplan: F5-dense-operations
     reads: [space]
-    actions: [team.draft-decision, team.run-promote]
+    actions: [team.draft-decision]
     priority: 32
-    migration: migrate
-    status: complete
-
-  - id: team.learning
-    title: 团队 / 能力优化
-    canonical_route: "/?v=team&team_area=learning"
-    legacy_match: "v=map&kind=team&team_area=learning|lens=run|capability-optimization"
-    route_params: [v, team_area]
-    platforms: [desktop, web]
-    floorplan: F5-dense-operations
-    reads: [space]
-    actions: [team.routine-create, team.routine-disable, team.routine-restore, team.routine-run]
-    priority: 33
     migration: migrate
     status: complete
 

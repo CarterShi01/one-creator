@@ -7,7 +7,7 @@ test("Space object reads stay inside the selected domain", () => {
   assert.deepEqual(spaceObjectResources("project"), ["projects", "team"]);
   assert.deepEqual(spaceObjectResources("infra"), ["infra"]);
   assert.deepEqual(spaceObjectResources("role"), [
-    "projects", "team", "team_resources", "team_drafts", "team_ops",
+    "projects", "team", "team_resources", "team_drafts",
   ]);
   assert.deepEqual(spaceObjectResources("team-resource"), spaceObjectResources("role"));
 });

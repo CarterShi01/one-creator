@@ -63,7 +63,7 @@ test("navigation reads Agent · 项目 · 团队 · 工作 · 自动化 · 系�
   const children = Object.fromEntries(navigationBranches.map((branch) => [branch.id, branch.children.map((node) => node.label)]));
   assert.deepEqual(children.agent, ["Agent 与连接", "知识同步"]);
   assert.deepEqual(children.projects, []);
-  assert.deepEqual(children.team, ["角色与能力", "能力建设", "治理", "能力优化"]);
+  assert.deepEqual(children.team, ["角色与能力", "能力建设", "治理"]);
   assert.deepEqual(children.work, ["看板", "依赖图"]);
   assert.deepEqual(children.automation, ["中控", "消息", "执行", "定时"]);
   // The modules whose waiting items and unseen changes show beside their entry.

@@ -82,6 +82,9 @@ RETIRED_DROPS = (
     # ``reconcile_binding``, so the run tables are rebuilt first (third item).
     ("retired.drop.v5", ("reconcile_binding", "reconcile_coverage"),
      "reconciliation:RETIRE_BINDING_AND_COVERAGE_SQL"),
+    # D7: SkillOpt capability optimisation. No table is dropped; the Team record
+    # rows of its kinds (and the old learning kinds) are deleted.
+    ("retired.drop.v6", (), "team:RETIRE_SKILLOPT_RECORDS_SQL"),
 )
 
 
@@ -90,6 +93,9 @@ def _prelude(name: str) -> str:
     if name == "reconciliation:RETIRE_BINDING_AND_COVERAGE_SQL":
         from oc_app.modules.reconciliation.adapters.schema import RETIRE_BINDING_AND_COVERAGE_SQL
         return RETIRE_BINDING_AND_COVERAGE_SQL
+    if name == "team:RETIRE_SKILLOPT_RECORDS_SQL":
+        from oc_app.modules.team.adapters.sql_state import RETIRE_SKILLOPT_RECORDS_SQL
+        return RETIRE_SKILLOPT_RECORDS_SQL
     raise KeyError(name)
 
 

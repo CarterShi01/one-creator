@@ -13,7 +13,6 @@ RUN apt-get update \
        'cryptography>=43,<51' \
        'pywebpush>=2.5,<3' \
       'jsonschema>=4.18,<5' \
-       uvicorn==0.52.4 \
-       'git+https://github.com/microsoft/SkillOpt.git@db46cd9ae7ce12f1dbd73c945185816aa738751d'
+       uvicorn==0.52.4
 
 WORKDIR /one-creator

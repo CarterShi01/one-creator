@@ -177,14 +177,6 @@ stores:
     backend: {kind: filesystem, format: arbitrary-files, versioning: git}
     custody: {role: recovery, durability: recoverable, normal_read: false, secret_policy: scan}
     recovery: {strategy: git-push}
-  - id: provider.skillopt-sleep.home
-    authority: provider-skillopt-sleep
-    scope: provider
-    path: providers/skillopt-sleep/home
-    backend: {kind: filesystem, format: provider-native, versioning: provider}
-    custody: {role: authority, durability: recoverable, normal_read: false, secret_policy: scan}
-    recovery: {strategy: provider-policy}
-    provider: skillopt-sleep
   - id: cache.local
     authority: cache
     scope: global

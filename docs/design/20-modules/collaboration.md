@@ -40,9 +40,11 @@ Profile ref、责任和版本由 Work 保存为分配证据；机器与会话不
 Team 的草稿流程提供创建、审阅、决策、Graph review/dispatch/status；
 能力建设公开面提供 acquisition、导入、暂存、检查、目标验证、提交和提升。
 批准草稿授予后续 PR/apply 流程的权限，不等于浏览器直接完成应用。
-Team Operations 另有演化 routine 的创建、立即运行、暂停与恢复，
-依赖其 scheduler/Provider 门禁；这与 Resident 仅记录外部自动化是不同合同。
-代码存在这些操作不等于任一后端支持全部操作：managed Graph、目标验证和 Provider
+能力优化（SkillOpt 评测任务集、Skill 演化运行与每日例行任务）已于 2026-11 删除，
+OC 不再安装、运行或回读任何 Team 定时任务。**以前用「例行任务」创建过的主机定时条目不会被自动移除**：
+SkillOpt 把它们写进了主机的 crontab（Windows 上是计划任务），每条运行 `python -m skillopt_sleep`；
+请在主机上用 `crontab -l` 找到这些行并手工删除（Windows 在「任务计划程序」里删除），否则它们会继续按时启动并失败。
+代码存在这些操作不等于任一后端支持全部操作：managed Graph 与目标验证
 各有显式合同，失败时应返回不支持或不可用，不能把草稿存在显示成已生效。
 
 ## 4. Agent 不是 Team Profile

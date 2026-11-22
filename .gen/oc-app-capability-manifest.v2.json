@@ -648,7 +648,7 @@
       "server": "mcp-server://oc-app"
     }
   ],
-  "content_digest": "sha256:c6f60a404136bd0850c7c82c5449f91656f2a6ddbfa9b54d3be3049f092c7492",
+  "content_digest": "sha256:38f430082597b53ada580b8b8ded6e9f1bfd98959a2e20137afc2ce86322bcc6",
   "operations": [
     {
       "contexture_ref": "account/account-session-epoch",
@@ -1651,14 +1651,6 @@
       "wire_name": "contexture_invoke"
     },
     {
-      "contexture_ref": "team/ops/develop/list-tasksets",
-      "primitive": "tool",
-      "read_only": true,
-      "ref": "oc-app://tool/team/ops/develop/list-tasksets",
-      "server": "mcp-server://oc-app",
-      "wire_name": "contexture_invoke_read_only"
-    },
-    {
       "contexture_ref": "team/ops/develop/prepare-capability-change",
       "primitive": "tool",
       "read_only": false,
@@ -1675,14 +1667,6 @@
       "wire_name": "contexture_invoke"
     },
     {
-      "contexture_ref": "team/ops/develop/run-skill-evolution",
-      "primitive": "tool",
-      "read_only": false,
-      "ref": "oc-app://tool/team/ops/develop/run-skill-evolution",
-      "server": "mcp-server://oc-app",
-      "wire_name": "contexture_invoke"
-    },
-    {
       "contexture_ref": "team/ops/develop/stage-capability",
       "primitive": "tool",
       "read_only": false,
@@ -1695,14 +1679,6 @@
       "primitive": "tool",
       "read_only": false,
       "ref": "oc-app://tool/team/ops/develop/submit-capability-change",
-      "server": "mcp-server://oc-app",
-      "wire_name": "contexture_invoke"
-    },
-    {
-      "contexture_ref": "team/ops/develop/submit-taskset",
-      "primitive": "tool",
-      "read_only": false,
-      "ref": "oc-app://tool/team/ops/develop/submit-taskset",
       "server": "mcp-server://oc-app",
       "wire_name": "contexture_invoke"
     },
@@ -1827,14 +1803,6 @@
       "wire_name": "contexture_invoke"
     },
     {
-      "contexture_ref": "team/ops/govern/promote-run",
-      "primitive": "tool",
-      "read_only": false,
-      "ref": "oc-app://tool/team/ops/govern/promote-run",
-      "server": "mcp-server://oc-app",
-      "wire_name": "contexture_invoke"
-    },
-    {
       "contexture_ref": "team/ops/govern/review-draft-graph",
       "primitive": "tool",
       "read_only": false,
@@ -1881,70 +1849,6 @@
       "ref": "oc-app://tool/team/ops/inspect/scope-roster",
       "server": "mcp-server://oc-app",
       "wire_name": "contexture_invoke_read_only"
-    },
-    {
-      "contexture_ref": "team/ops/operate/create-routine",
-      "primitive": "tool",
-      "read_only": false,
-      "ref": "oc-app://tool/team/ops/operate/create-routine",
-      "server": "mcp-server://oc-app",
-      "wire_name": "contexture_invoke"
-    },
-    {
-      "contexture_ref": "team/ops/operate/disable-routine",
-      "primitive": "tool",
-      "read_only": false,
-      "ref": "oc-app://tool/team/ops/operate/disable-routine",
-      "server": "mcp-server://oc-app",
-      "wire_name": "contexture_invoke"
-    },
-    {
-      "contexture_ref": "team/ops/operate/get-run",
-      "primitive": "tool",
-      "read_only": true,
-      "ref": "oc-app://tool/team/ops/operate/get-run",
-      "server": "mcp-server://oc-app",
-      "wire_name": "contexture_invoke_read_only"
-    },
-    {
-      "contexture_ref": "team/ops/operate/list-providers",
-      "primitive": "tool",
-      "read_only": true,
-      "ref": "oc-app://tool/team/ops/operate/list-providers",
-      "server": "mcp-server://oc-app",
-      "wire_name": "contexture_invoke_read_only"
-    },
-    {
-      "contexture_ref": "team/ops/operate/list-routines",
-      "primitive": "tool",
-      "read_only": true,
-      "ref": "oc-app://tool/team/ops/operate/list-routines",
-      "server": "mcp-server://oc-app",
-      "wire_name": "contexture_invoke_read_only"
-    },
-    {
-      "contexture_ref": "team/ops/operate/list-runs",
-      "primitive": "tool",
-      "read_only": true,
-      "ref": "oc-app://tool/team/ops/operate/list-runs",
-      "server": "mcp-server://oc-app",
-      "wire_name": "contexture_invoke_read_only"
-    },
-    {
-      "contexture_ref": "team/ops/operate/restore-routine",
-      "primitive": "tool",
-      "read_only": false,
-      "ref": "oc-app://tool/team/ops/operate/restore-routine",
-      "server": "mcp-server://oc-app",
-      "wire_name": "contexture_invoke"
-    },
-    {
-      "contexture_ref": "team/ops/operate/run-routine-now",
-      "primitive": "tool",
-      "read_only": false,
-      "ref": "oc-app://tool/team/ops/operate/run-routine-now",
-      "server": "mcp-server://oc-app",
-      "wire_name": "contexture_invoke"
     },
     {
       "contexture_ref": "team/pm/comment-on-issue",
@@ -2848,5 +2752,5 @@
       ]
     }
   ],
-  "source_revision": "sha256:a5364c525b8fd3339a307fb93916f84ee452dfc2b77e4fb91dbc0d4170f0fc11"
+  "source_revision": "sha256:76da6dd80b6f526d871fbec8d48c44c10a08217c5379fe4667108658ce205d0a"
 }

@@ -29,7 +29,6 @@ const surfaces = [
   ["team.roles", "F4-hierarchy-browser", ["v", "q", "team_node", "team_view", "team_item"]],
   ["team.build", "F5-dense-operations", ["v", "team_area", "team_task"]],
   ["team.governance", "F5-dense-operations", ["v", "team_area", "obj"]],
-  ["team.learning", "F5-dense-operations", ["v", "team_area"]],
   ["team.object", "F2-object-workspace", ["v", "obj"]],
   ["work.board", "F6-board-task-object", ["v", "work_view", "project", "q", "task"]],
   ["work.dag", "F7-graph-object-detail", ["v", "work_view", "project", "q", "task", "sel"]],
@@ -117,7 +116,6 @@ function surfaceId(route: RouteSnapshot): string {
     if (p.obj) return "team.object";
     if (p.team_area === "build") return "team.build";
     if (p.team_area === "governance") return "team.governance";
-    if (p.team_area === "learning") return "team.learning";
     return "team.roles";
   }
   if (p.v === "work") {

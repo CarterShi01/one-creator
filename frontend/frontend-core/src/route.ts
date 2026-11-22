@@ -208,7 +208,7 @@ function migrateAliases(params: Partial<Record<RouteParam, string>>): void {
     params.lens = "review";
   }
   if (params.v === "map" && params.kind === "team") {
-    const legacyArea = { panorama: "roles", build: "build", review: "governance", run: "learning" }[params.lens ?? ""];
+    const legacyArea = { panorama: "roles", build: "build", review: "governance", run: "roles" }[params.lens ?? ""];
     if (legacyArea) params.team_area = legacyArea;
     delete params.lens;
     if (params.obj?.startsWith("skill:") || params.obj?.startsWith("tool:")) {
@@ -343,7 +343,8 @@ function applyDefaults(params: Partial<Record<RouteParam, string>>): void {
     if ((params.agent_view ?? "connections") === "connections") delete params.agent_view;
   }
   if (params.v === "team") {
-    if (!new Set(["roles", "build", "governance", "learning"]).has(params.team_area ?? "roles")) delete params.team_area;
+    // 能力优化 (team_area=learning) was removed in 2026-11; old links land on the roster.
+    if (!new Set(["roles", "build", "governance"]).has(params.team_area ?? "roles")) delete params.team_area;
     if ((params.team_area ?? "roles") === "roles") delete params.team_area;
     if ((params.team_area ?? "roles") !== "roles") {
       delete params.team_node;

@@ -55,12 +55,11 @@ test("Team cross-role work unfolds in recursive A0 and the selected Role owns on
   await expect(navigation.getByRole("link", { name: "项目", exact: true })).toHaveAttribute("aria-current", "page");
   await expect(navigation.locator(".oc-application-navigation__sections small")).toHaveCount(0);
   await navigation.getByRole("link", { name: "团队", exact: true }).click();
-  await expect(navigation.locator('.oc-application-navigation__sections[data-depth="1"] > li > .oc-application-navigation__section-row > a')).toHaveText(["角色与能力", "能力建设", "治理", "能力优化"]);
+  await expect(navigation.locator('.oc-application-navigation__sections[data-depth="1"] > li > .oc-application-navigation__section-row > a')).toHaveText(["角色与能力", "能力建设", "治理"]);
 
   await expect(navigation.getByRole("link", { name: "角色与能力" })).toHaveAttribute("aria-current", "page");
   await expect(navigation.getByRole("link", { name: "能力建设" })).toBeVisible();
   await expect(navigation.getByRole("link", { name: "治理", exact: true })).toBeVisible();
-  await expect(navigation.getByRole("link", { name: "能力优化" })).toBeVisible();
   await expect(page.getByRole("navigation", { name: /Role 分区/ })).toHaveCount(0);
   await capture(page, "team-root-desktop");
   await page.getByRole("treeitem", { name: /^operator ctxg:/i }).click();

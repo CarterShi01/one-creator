@@ -13,16 +13,13 @@ export function projectTeam(
   rosterResponse: unknown,
   resourceResponse: unknown,
   draftResponse: unknown,
-  opsResponse: unknown = null,
 ): AuthorityReadSet["team"] {
-  if (rosterResponse == null && resourceResponse == null && draftResponse == null && opsResponse == null) {
+  if (rosterResponse == null && resourceResponse == null && draftResponse == null) {
     return { roster: [] };
   }
   const roster = rows(rosterResponse, "roles");
   const resources = rows(resourceResponse, "resources");
   const drafts = rows(draftResponse, "drafts");
-  const ops = opsResponse != null && typeof opsResponse === "object" && !Array.isArray(opsResponse)
-    ? opsResponse as Record<string, unknown> : null;
   const roles = roster.map((row) => ({
     name: String(row.name ?? ""),
     ...(row.graph_version == null ? {} : { graph_version: parseTeamGraphVersion(row.graph_version) }),
@@ -71,13 +68,6 @@ export function projectTeam(
     roles: roles as NonNullable<TeamPortalRaw["roles"]>,
     resources: resourceRows as NonNullable<TeamPortalRaw["resources"]>,
     drafts: drafts as unknown as TeamPortalRaw["drafts"],
-    ...(ops == null ? {} : { ops: {
-      providers: rows(ops, "providers"), runs: rows(ops, "runs"),
-      routines: rows(ops, "routines"), tasksets: rows(ops, "tasksets"),
-      stats: ops.stats != null && typeof ops.stats === "object" && !Array.isArray(ops.stats)
-        ? ops.stats as NonNullable<TeamPortalRaw["ops"]>["stats"]
-        : {},
-    } }),
     health: {
       orphans: resourceRows.filter((row) => row.consumers.length === 0).map((row) => row.name),
       thin_roles: [],

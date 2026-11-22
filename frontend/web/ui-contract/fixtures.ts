@@ -77,13 +77,6 @@ export const m5SpacePageFixture = {
       ],
       drafts: [{ draft_id: "draft-m8", kind: "team_resource", status: "candidate", source: "evolution-run", created_at: "2026-09-04T13:00:00+08:00", created_by: "founder", title: "收紧 source-grounding 边界", reason: "跨来源读取缺少拒绝态证据。", effect: "加入 fail-closed 评测。", targets: [{ object_ref: "team-resource:source-grounding" }] }],
       health: [{ kind: "orphan", name: "unused-tool", detail: "声明存在但没有 Role 消费。", severity: "high" }, { kind: "thin_role", name: "operator", detail: "只有两项能力绑定。", severity: "info" }],
-      ops: {
-        providers: [{ name: "external-evolution", kind: "resident", status: "ready", capabilities: ["skill.optimize"], authority_ceiling: "proposal-only", scheduler: "provider-cron", scheduler_available: true, adopt_exposed: false }],
-        runs: [{ run_id: "run-m8", provider: "external-evolution", operation: "evolve", skill: "source-grounding", taskset_id: "taskset-m8", routine_id: null, status: "candidate", accepted: false, gate_action: "review", baseline: 0.72, candidate: 0.88, n_tasks: 8, n_sessions: 4, started_at: "2026-09-04T12:00:00+08:00", ended_at: "2026-09-04T12:30:00+08:00", requested_by: "founder", has_proposal: true, draft_id: "draft-m8" }],
-        routines: [{ routine_id: "routine-m8", name: "每日能力检查", operation: "evolve", provider: "external-evolution", skill: "source-grounding", taskset_id: "taskset-m8", backend: "codex", max_tasks: 8, edit_budget: 2, schedule: { kind: "daily", hour: 9, minute: 30 }, authority_ceiling: "proposal-only", status: "active", created_by: "founder", created_at: "2026-09-01T10:00:00+08:00" }],
-        tasksets: [{ taskset_id: "taskset-m8", skill: "source-grounding", reviewed: true, reviewed_by: "founder", reviewed_at: "2026-09-03T10:00:00+08:00", note: "8 条 fail-closed 评测", n_sessions: 4, task_count: 8 }],
-        stats: { candidates: 1, active_routines: 1, reviewed_tasksets: 1 },
-      },
     },
   },
   infra: [
@@ -112,7 +105,7 @@ const INFRA_DOMAIN_KEY: Record<string, string> = {
 export function spaceAuthorityFixture(space: SpaceFixture = m5SpacePageFixture) {
   const cards = space.projects.flatMap((group) => group.projects) as Row[];
   const projects = cards.map(({ running: _running, blocked: _blocked, ready: _ready, attention: _attention, ...rest }) => rest);
-  const portal = space.team.portal as unknown as Row & { roster: Row[]; resources: Row[]; drafts?: Row[]; ops?: Row };
+  const portal = space.team.portal as unknown as Row & { roster: Row[]; resources: Row[]; drafts?: Row[] };
   const names = (role: Row, kind: string) => ((role.resources as { kind: string; names: string[] }[] | undefined) ?? [])
     .find((group) => group.kind === kind)?.names ?? [];
   const roles = portal.roster.map((role) => ({
@@ -136,7 +129,6 @@ export function spaceAuthorityFixture(space: SpaceFixture = m5SpacePageFixture) 
     roster: { roles },
     resources: { resources },
     drafts: { drafts: portal.drafts ?? [] },
-    ops: portal.ops ?? null,
     catalog: { buckets, findings: space.infra_findings, health_available: true },
   };
 }
@@ -150,7 +142,6 @@ export async function mockSpaceAuthorities(page: Page, space: SpaceFixture = m5S
   await page.route("**/v1/team/roster", get(() => raw.roster));
   await page.route("**/v1/team/resources", get(() => raw.resources));
   await page.route("**/v1/team/drafts", get(() => raw.drafts));
-  await page.route("**/v1/team/ops/overview", (route) => raw.ops ? route.fulfill(json(raw.ops)) : route.fulfill({ status: 404, ...json({ error: "not_found" }) }));
   await page.route("**/v1/operations/catalog", get(() => raw.catalog));
 }
 
@@ -333,8 +324,8 @@ export async function mockM8OperationsApi(page: Page) {
       await route.fulfill({ contentType: "application/json", body: JSON.stringify(m8TeamTreeFixture) });
       return;
     }
-    // Space authorities (`mockSpaceAuthorities`) own the roster, resources, drafts and ops reads.
-    if (route.request().method() === "GET" && /\/v1\/team\/(roster|resources|drafts|ops\/overview)$/.test(path)) {
+    // Space authorities (`mockSpaceAuthorities`) own the roster, resources and drafts reads.
+    if (route.request().method() === "GET" && /\/v1\/team\/(roster|resources|drafts)$/.test(path)) {
       await route.fallback();
       return;
     }
@@ -358,16 +349,7 @@ export async function mockM8OperationsApi(page: Page) {
       } });
       return;
     }
-    if (path.endsWith("/learning") && route.request().method() === "GET") {
-      await route.fulfill({ contentType: "application/json", body: JSON.stringify({
-        tasks: [], recommendations: [],
-        sources: [{ id: "resident-assistant", label: "聊天 Tab 历史 Session", status: "ready" }],
-        scheduler: { name: "external-team-ops", status: "configured", resident: false },
-      }) });
-      return;
-    }
-    const id = path.includes("tasksets") ? "taskset-new" : path.includes("/routine") ? "routine-new" : path.includes("runs") ? "run-new" : "team-write";
-    await route.fulfill({ status: path.endsWith("/runs") || path.endsWith("/routines") ? 201 : 200, contentType: "application/json", body: JSON.stringify({ ok: true, [path.includes("tasksets") ? "taskset_id" : path.includes("/routine") ? "routine_id" : path.includes("runs") ? "run_id" : "decision"]: id, audit: { state: "recorded", receipt_id: `m8-${id}` } }) });
+    await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ ok: true, decision: "team-write", audit: { state: "recorded", receipt_id: "m8-team-write" } }) });
   });
 }
 

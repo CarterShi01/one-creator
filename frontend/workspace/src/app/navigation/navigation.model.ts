@@ -32,7 +32,6 @@ export const navigationBranches: readonly NavigationBranch[] = [
     { id: "team-roles", label: "角色与能力", href: "/cockpit?v=team" },
     { id: "team-build", label: "能力建设", href: "/cockpit?v=team&team_area=build" },
     { id: "team-governance", label: "治理", href: "/cockpit?v=team&team_area=governance" },
-    { id: "team-learning", label: "能力优化", href: "/cockpit?v=team&team_area=learning" },
   ] },
   { id: "work", label: "工作", href: "/cockpit?v=work", icon: "work", component: "work", attention: "work", children: [
     { id: "work-board", label: "看板", href: "/cockpit?v=work" },

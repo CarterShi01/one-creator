@@ -1,5 +1,5 @@
 {
-  "content_digest": "sha256:d13cddca62a1bd71dda70bf749a36c6986cf27be3664b58b659ef1a2112ef9e6",
+  "content_digest": "sha256:be38a3d6d368ef533d327359f5d2d8e6e7d88589c2a40069733444958939110b",
   "schema": "oc.mcp-role-map/2",
   "surfaces": [
     {
@@ -12,11 +12,11 @@
           "name": "one-creator",
           "view": "model"
         },
-        "content_digest": "sha256:2615f5669457e97af6357442b2ac97801af93febf8deff6d268c8176584f4c05",
+        "content_digest": "sha256:80940dc6e873c0ece59d118b4f01867f3400e7f1c37df0043939e82fede477ea",
         "counts": {
-          "role": 76,
-          "skill": 67,
-          "tool": 270
+          "role": 75,
+          "skill": 66,
+          "tool": 258
         },
         "nodes": [
           {
@@ -5213,8 +5213,8 @@
             },
             "ref": "team",
             "role": {
-              "authored_instructions": "每个 Profile 子节点本身就是 Contexture Role 声明，不复制为业务实体。内部 Team 运营沿 ops 的 inspect/discover/develop/govern/operate 渐进披露；Task 自动领取仍由 Automation Policy 管理。",
-              "effective_instructions": "每个 Profile 子节点本身就是 Contexture Role 声明，不复制为业务实体。内部 Team 运营沿 ops 的 inspect/discover/develop/govern/operate 渐进披露；Task 自动领取仍由 Automation Policy 管理。",
+              "authored_instructions": "每个 Profile 子节点本身就是 Contexture Role 声明，不复制为业务实体。内部 Team 运营沿 ops 的 inspect/discover/develop/govern 渐进披露；Task 自动领取仍由 Automation Policy 管理。",
+              "effective_instructions": "每个 Profile 子节点本身就是 Contexture Role 声明，不复制为业务实体。内部 Team 运营沿 ops 的 inspect/discover/develop/govern 渐进披露；Task 自动领取仍由 Automation Policy 管理。",
               "post_process_ref": null,
               "pre_process_ref": null
             },
@@ -12701,7 +12701,7 @@
           },
           {
             "dependents": [],
-            "description": "Internal Role for inspecting, developing, governing, and operating Team itself.",
+            "description": "Internal Role for inspecting, developing, and governing Team itself.",
             "extensions": {},
             "kind": "role",
             "members": [
@@ -12723,11 +12723,6 @@
               {
                 "kind": "role",
                 "ref": "team/ops/govern",
-                "slot": "child"
-              },
-              {
-                "kind": "role",
-                "ref": "team/ops/operate",
                 "slot": "child"
               }
             ],
@@ -13404,21 +13399,6 @@
                 "kind": "tool",
                 "ref": "team/ops/develop/close-capability-construction",
                 "slot": "tool"
-              },
-              {
-                "kind": "tool",
-                "ref": "team/ops/develop/submit-taskset",
-                "slot": "tool"
-              },
-              {
-                "kind": "tool",
-                "ref": "team/ops/develop/list-tasksets",
-                "slot": "tool"
-              },
-              {
-                "kind": "tool",
-                "ref": "team/ops/develop/run-skill-evolution",
-                "slot": "tool"
               }
             ],
             "name": "develop",
@@ -13751,137 +13731,6 @@
           },
           {
             "dependents": [],
-            "description": "Submit explicitly reviewed evidence for one Skill evolution run.",
-            "extensions": {},
-            "kind": "tool",
-            "members": [],
-            "name": "submit-taskset",
-            "ordinal": 7,
-            "parent_ref": "team/ops/develop",
-            "plane": "model",
-            "presentation": null,
-            "ref": "team/ops/develop/submit-taskset",
-            "role": null,
-            "skill": null,
-            "tool": {
-              "execution_available": true,
-              "input_schema": {
-                "properties": {
-                  "note": {
-                    "default": "",
-                    "type": "string"
-                  },
-                  "reviewed": {
-                    "type": "boolean"
-                  },
-                  "skill": {
-                    "type": "string"
-                  },
-                  "tasks": {
-                    "items": {
-                      "additionalProperties": true,
-                      "type": "object"
-                    },
-                    "type": "array"
-                  }
-                },
-                "required": [
-                  "skill",
-                  "tasks",
-                  "reviewed"
-                ],
-                "type": "object"
-              },
-              "read_only": false
-            },
-            "uses": []
-          },
-          {
-            "dependents": [],
-            "description": "List reviewed Skill evolution evidence sets without transcript bodies.",
-            "extensions": {},
-            "kind": "tool",
-            "members": [],
-            "name": "list-tasksets",
-            "ordinal": 8,
-            "parent_ref": "team/ops/develop",
-            "plane": "model",
-            "presentation": null,
-            "ref": "team/ops/develop/list-tasksets",
-            "role": null,
-            "skill": null,
-            "tool": {
-              "execution_available": true,
-              "input_schema": {
-                "properties": {
-                  "skill": {
-                    "default": "",
-                    "type": "string"
-                  }
-                },
-                "type": "object"
-              },
-              "read_only": true
-            },
-            "uses": []
-          },
-          {
-            "dependents": [],
-            "description": "Run SkillOpt-Sleep against one reviewed taskset and stage only.",
-            "extensions": {},
-            "kind": "tool",
-            "members": [],
-            "name": "run-skill-evolution",
-            "ordinal": 9,
-            "parent_ref": "team/ops/develop",
-            "plane": "model",
-            "presentation": null,
-            "ref": "team/ops/develop/run-skill-evolution",
-            "role": null,
-            "skill": null,
-            "tool": {
-              "execution_available": true,
-              "input_schema": {
-                "properties": {
-                  "backend": {
-                    "default": "mock",
-                    "type": "string"
-                  },
-                  "dry_run": {
-                    "default": false,
-                    "type": "boolean"
-                  },
-                  "edit_budget": {
-                    "default": 4,
-                    "type": "integer"
-                  },
-                  "max_tasks": {
-                    "default": 40,
-                    "type": "integer"
-                  },
-                  "model": {
-                    "default": "",
-                    "type": "string"
-                  },
-                  "skill": {
-                    "type": "string"
-                  },
-                  "taskset_id": {
-                    "type": "string"
-                  }
-                },
-                "required": [
-                  "skill",
-                  "taskset_id"
-                ],
-                "type": "object"
-              },
-              "read_only": false
-            },
-            "uses": []
-          },
-          {
-            "dependents": [],
             "description": "Promote, review, and decide Team changes.",
             "extensions": {},
             "kind": "role",
@@ -13904,11 +13753,6 @@
               {
                 "kind": "tool",
                 "ref": "team/ops/govern/get-draft",
-                "slot": "tool"
-              },
-              {
-                "kind": "tool",
-                "ref": "team/ops/govern/promote-run",
                 "slot": "tool"
               },
               {
@@ -14098,47 +13942,12 @@
           },
           {
             "dependents": [],
-            "description": "Turn one accepted staged provider candidate into a Team draft.",
-            "extensions": {},
-            "kind": "tool",
-            "members": [],
-            "name": "promote-run",
-            "ordinal": 4,
-            "parent_ref": "team/ops/govern",
-            "plane": "model",
-            "presentation": null,
-            "ref": "team/ops/govern/promote-run",
-            "role": null,
-            "skill": null,
-            "tool": {
-              "execution_available": true,
-              "input_schema": {
-                "properties": {
-                  "reason": {
-                    "default": "",
-                    "type": "string"
-                  },
-                  "run_id": {
-                    "type": "string"
-                  }
-                },
-                "required": [
-                  "run_id"
-                ],
-                "type": "object"
-              },
-              "read_only": false
-            },
-            "uses": []
-          },
-          {
-            "dependents": [],
             "description": "Record a governance decision. Static approval permits PR/apply; managed approval requires the exact reviewed digest and native Graph/release approval refs, and only queues an outbox.",
             "extensions": {},
             "kind": "tool",
             "members": [],
             "name": "decide-draft",
-            "ordinal": 5,
+            "ordinal": 4,
             "parent_ref": "team/ops/govern",
             "plane": "model",
             "presentation": null,
@@ -14196,7 +14005,7 @@
             "kind": "tool",
             "members": [],
             "name": "promote-capability",
-            "ordinal": 6,
+            "ordinal": 5,
             "parent_ref": "team/ops/govern",
             "plane": "model",
             "presentation": null,
@@ -14243,7 +14052,7 @@
             "kind": "tool",
             "members": [],
             "name": "review-draft-graph",
-            "ordinal": 7,
+            "ordinal": 6,
             "parent_ref": "team/ops/govern",
             "plane": "model",
             "presentation": null,
@@ -14278,7 +14087,7 @@
             "kind": "tool",
             "members": [],
             "name": "dispatch-draft-graph",
-            "ordinal": 8,
+            "ordinal": 7,
             "parent_ref": "team/ops/govern",
             "plane": "model",
             "presentation": null,
@@ -14309,7 +14118,7 @@
             "kind": "tool",
             "members": [],
             "name": "draft-graph-status",
-            "ordinal": 9,
+            "ordinal": 8,
             "parent_ref": "team/ops/govern",
             "plane": "model",
             "presentation": null,
@@ -14330,371 +14139,6 @@
                 "type": "object"
               },
               "read_only": true
-            },
-            "uses": []
-          },
-          {
-            "dependents": [],
-            "description": "Operate providers, runs, and background routines.",
-            "extensions": {},
-            "kind": "role",
-            "members": [
-              {
-                "kind": "skill",
-                "ref": "team/ops/operate/operate-team-routines",
-                "slot": "skill"
-              },
-              {
-                "kind": "tool",
-                "ref": "team/ops/operate/list-providers",
-                "slot": "tool"
-              },
-              {
-                "kind": "tool",
-                "ref": "team/ops/operate/list-runs",
-                "slot": "tool"
-              },
-              {
-                "kind": "tool",
-                "ref": "team/ops/operate/get-run",
-                "slot": "tool"
-              },
-              {
-                "kind": "tool",
-                "ref": "team/ops/operate/list-routines",
-                "slot": "tool"
-              },
-              {
-                "kind": "tool",
-                "ref": "team/ops/operate/create-routine",
-                "slot": "tool"
-              },
-              {
-                "kind": "tool",
-                "ref": "team/ops/operate/disable-routine",
-                "slot": "tool"
-              },
-              {
-                "kind": "tool",
-                "ref": "team/ops/operate/restore-routine",
-                "slot": "tool"
-              },
-              {
-                "kind": "tool",
-                "ref": "team/ops/operate/run-routine-now",
-                "slot": "tool"
-              }
-            ],
-            "name": "operate",
-            "ordinal": 4,
-            "parent_ref": "team/ops",
-            "plane": "model",
-            "presentation": null,
-            "ref": "team/ops/operate",
-            "role": {
-              "authored_instructions": "Provider-native schedulers execute; OC owns visibility, authorization, and audit.",
-              "effective_instructions": "Provider-native schedulers execute; OC owns visibility, authorization, and audit.",
-              "post_process_ref": null,
-              "pre_process_ref": null
-            },
-            "skill": null,
-            "tool": null,
-            "uses": []
-          },
-          {
-            "dependents": [],
-            "description": "Observe Team Ops providers, runs, and background routines.",
-            "extensions": {},
-            "kind": "skill",
-            "members": [],
-            "name": "operate-team-routines",
-            "ordinal": 0,
-            "parent_ref": "team/ops/operate",
-            "plane": "model",
-            "presentation": null,
-            "ref": "team/ops/operate/operate-team-routines",
-            "role": null,
-            "skill": {
-              "authored_instructions": "OC owns authorization and visibility. Provider-native schedules trigger bounded runs. Source acquisition belongs to Reconciliation; SkillOpt-Sleep consumes only reviewed tasksets and creates staged candidates.",
-              "effective_instructions": "OC owns authorization and visibility. Provider-native schedules trigger bounded runs. Source acquisition belongs to Reconciliation; SkillOpt-Sleep consumes only reviewed tasksets and creates staged candidates."
-            },
-            "tool": null,
-            "uses": []
-          },
-          {
-            "dependents": [],
-            "description": "List internal Team Ops MCP providers and their authority ceilings.",
-            "extensions": {},
-            "kind": "tool",
-            "members": [],
-            "name": "list-providers",
-            "ordinal": 1,
-            "parent_ref": "team/ops/operate",
-            "plane": "model",
-            "presentation": null,
-            "ref": "team/ops/operate/list-providers",
-            "role": null,
-            "skill": null,
-            "tool": {
-              "execution_available": true,
-              "input_schema": {
-                "properties": {},
-                "type": "object"
-              },
-              "read_only": true
-            },
-            "uses": []
-          },
-          {
-            "dependents": [],
-            "description": "List manual and SkillOpt-cron Team evolution runs.",
-            "extensions": {},
-            "kind": "tool",
-            "members": [],
-            "name": "list-runs",
-            "ordinal": 2,
-            "parent_ref": "team/ops/operate",
-            "plane": "model",
-            "presentation": null,
-            "ref": "team/ops/operate/list-runs",
-            "role": null,
-            "skill": null,
-            "tool": {
-              "execution_available": true,
-              "input_schema": {
-                "properties": {
-                  "limit": {
-                    "default": 50,
-                    "type": "integer"
-                  },
-                  "status": {
-                    "default": "",
-                    "type": "string"
-                  }
-                },
-                "type": "object"
-              },
-              "read_only": true
-            },
-            "uses": []
-          },
-          {
-            "dependents": [],
-            "description": "Read one Team evolution run and its staged candidate.",
-            "extensions": {},
-            "kind": "tool",
-            "members": [],
-            "name": "get-run",
-            "ordinal": 3,
-            "parent_ref": "team/ops/operate",
-            "plane": "model",
-            "presentation": null,
-            "ref": "team/ops/operate/get-run",
-            "role": null,
-            "skill": null,
-            "tool": {
-              "execution_available": true,
-              "input_schema": {
-                "properties": {
-                  "run_id": {
-                    "type": "string"
-                  }
-                },
-                "required": [
-                  "run_id"
-                ],
-                "type": "object"
-              },
-              "read_only": true
-            },
-            "uses": []
-          },
-          {
-            "dependents": [],
-            "description": "List OC-owned projections of provider-native background routines.",
-            "extensions": {},
-            "kind": "tool",
-            "members": [],
-            "name": "list-routines",
-            "ordinal": 4,
-            "parent_ref": "team/ops/operate",
-            "plane": "model",
-            "presentation": null,
-            "ref": "team/ops/operate/list-routines",
-            "role": null,
-            "skill": null,
-            "tool": {
-              "execution_available": true,
-              "input_schema": {
-                "properties": {
-                  "status": {
-                    "default": "",
-                    "type": "string"
-                  }
-                },
-                "type": "object"
-              },
-              "read_only": true
-            },
-            "uses": []
-          },
-          {
-            "dependents": [],
-            "description": "Install a daily stage-only SkillOpt cron routine.",
-            "extensions": {},
-            "kind": "tool",
-            "members": [],
-            "name": "create-routine",
-            "ordinal": 5,
-            "parent_ref": "team/ops/operate",
-            "plane": "model",
-            "presentation": null,
-            "ref": "team/ops/operate/create-routine",
-            "role": null,
-            "skill": null,
-            "tool": {
-              "execution_available": true,
-              "input_schema": {
-                "properties": {
-                  "backend": {
-                    "default": "mock",
-                    "type": "string"
-                  },
-                  "edit_budget": {
-                    "default": 4,
-                    "type": "integer"
-                  },
-                  "hour": {
-                    "default": 3,
-                    "type": "integer"
-                  },
-                  "max_tasks": {
-                    "default": 40,
-                    "type": "integer"
-                  },
-                  "minute": {
-                    "default": 17,
-                    "type": "integer"
-                  },
-                  "model": {
-                    "default": "",
-                    "type": "string"
-                  },
-                  "name": {
-                    "type": "string"
-                  },
-                  "skill": {
-                    "type": "string"
-                  },
-                  "taskset_id": {
-                    "type": "string"
-                  }
-                },
-                "required": [
-                  "name",
-                  "skill",
-                  "taskset_id"
-                ],
-                "type": "object"
-              },
-              "read_only": false
-            },
-            "uses": []
-          },
-          {
-            "dependents": [],
-            "description": "Remove a provider cron entry while retaining OC ownership metadata.",
-            "extensions": {},
-            "kind": "tool",
-            "members": [],
-            "name": "disable-routine",
-            "ordinal": 6,
-            "parent_ref": "team/ops/operate",
-            "plane": "model",
-            "presentation": null,
-            "ref": "team/ops/operate/disable-routine",
-            "role": null,
-            "skill": null,
-            "tool": {
-              "execution_available": true,
-              "input_schema": {
-                "properties": {
-                  "routine_id": {
-                    "type": "string"
-                  }
-                },
-                "required": [
-                  "routine_id"
-                ],
-                "type": "object"
-              },
-              "read_only": false
-            },
-            "uses": []
-          },
-          {
-            "dependents": [],
-            "description": "Reinstall a disabled provider cron entry from its OC-owned projection.",
-            "extensions": {},
-            "kind": "tool",
-            "members": [],
-            "name": "restore-routine",
-            "ordinal": 7,
-            "parent_ref": "team/ops/operate",
-            "plane": "model",
-            "presentation": null,
-            "ref": "team/ops/operate/restore-routine",
-            "role": null,
-            "skill": null,
-            "tool": {
-              "execution_available": true,
-              "input_schema": {
-                "properties": {
-                  "routine_id": {
-                    "type": "string"
-                  }
-                },
-                "required": [
-                  "routine_id"
-                ],
-                "type": "object"
-              },
-              "read_only": false
-            },
-            "uses": []
-          },
-          {
-            "dependents": [],
-            "description": "Run one routine immediately through the same stage-only provider path.",
-            "extensions": {},
-            "kind": "tool",
-            "members": [],
-            "name": "run-routine-now",
-            "ordinal": 8,
-            "parent_ref": "team/ops/operate",
-            "plane": "model",
-            "presentation": null,
-            "ref": "team/ops/operate/run-routine-now",
-            "role": null,
-            "skill": null,
-            "tool": {
-              "execution_available": true,
-              "input_schema": {
-                "properties": {
-                  "dry_run": {
-                    "default": false,
-                    "type": "boolean"
-                  },
-                  "routine_id": {
-                    "type": "string"
-                  }
-                },
-                "required": [
-                  "routine_id"
-                ],
-                "type": "object"
-              },
-              "read_only": false
             },
             "uses": []
           },

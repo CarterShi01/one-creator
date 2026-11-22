@@ -47,12 +47,10 @@ from ..modules.work.application.lease_messages import PRODUCER_ID as WORK_DISPAT
 from ..modules.work.policies import LeaseSettings
 from ..modules.team.adapters import (
     ContextureProfileCatalog, ExpertComposeTeamWriter, ExpertNetProfileCatalog,
-    JsonDraftRepository,
-    JsonTeamOpsRepository, expertcompose_catalog_loader, published_blueprint_loader,
+    JsonDraftRepository, expertcompose_catalog_loader, published_blueprint_loader,
 )
 from ..modules.team.application import TeamActor, TeamApplication, TeamOpsApplication
 from ..modules.team.application.ports import ProfileCatalog
-from ..modules.team.providers.skillopt_sleep import SkillOptSleepMCPProvider
 from ..modules.team.providers.discovery import DiscoverySources
 from ..modules.team.application.acquisition import TeamAcquisition
 from ..modules.team.adapters.acquisition_filesystem import AcquisitionRepository
@@ -294,14 +292,12 @@ class ApplicationServices:
         # or ExpertCompose-backed catalog is the only resolver authority.
         self.project_api.type_role_resolver = self.team_api.resolve_project_types
         team_executions = CapabilityExecutionRegistry()
-        self.team_ops_api = TeamOpsApplication(
+        self.team_ops_api = TeamOpsApplication(executions=team_executions)
+        self.team_ops_api.acquisition = TeamAcquisition(
             changes=self.resource_changes,
-            catalog=team_catalog,
-            team=self.team_api,
-            repository=JsonTeamOpsRepository(factory=self.relational,
-                exports=self.storage_runtime.files("team.operations")),
-            provider=SkillOptSleepMCPProvider(),
-            provider_root=catalog.provider_home("skillopt-sleep").path,
+            repository=AcquisitionRepository(factory=self.relational, session=team_session),
+            sources=DiscoverySources(),
+            checkers=CapabilityCheckers(), team=self.team_api,
             actor=lambda: TeamActor(
                 principal_id=self.caller().principal_id,
                 founder=self.caller().founder,
@@ -309,14 +305,6 @@ class ApplicationServices:
                 permissions=self.caller().permissions,
             ),
             clock=self.clock,
-            executions=team_executions,
-        )
-        self.team_ops_api.acquisition = TeamAcquisition(
-            changes=self.resource_changes,
-            repository=AcquisitionRepository(factory=self.relational, session=team_session),
-            sources=DiscoverySources(),
-            checkers=CapabilityCheckers(), team=self.team_api,
-            actor=self.team_ops_api.actor, clock=self.clock,
         )
         project_declarations.configure_team_view(self.team_api)
         self.work_api = WorkApplication(

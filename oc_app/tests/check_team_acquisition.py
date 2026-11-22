@@ -280,12 +280,7 @@ async def check():
         assert {row["path"] for row in pinned["files"]} == {"SKILL.md", "agents/openai.yaml"}
 
         collaborator = Collaborator()
-        operations = TeamOpsApplication(
-            catalog=Catalog(), team=team_api, repository=None, provider=None,
-            provider_root=Path(temp), actor=actor,
-            clock=lambda: "2026-09-05T00:00:00Z",
-            acquisition=service,
-        )
+        operations = TeamOpsApplication(acquisition=service)
         started = operations.create_acquisition(
             brief="Add source checking", request_key="start-once")
         restarted = operations.create_acquisition(

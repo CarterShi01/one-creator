@@ -33,7 +33,7 @@ export type { NotificationCapabilities, NotificationSubscriptionSummary } from "
 export { operationsApi } from "./operations.api";
 export { acquisitionApi, acquisitionKeys } from "./acquisition.api";
 export { operationsQueries } from "./operations.queries";
-export type { GraphDiff, GraphHistory, GraphRevision, GraphStatus, TeamEvolutionRequest, TeamGraphReview, TeamGraphReviewResult, TeamRoutineRequest, TeamTasksetRequest } from "./operations.api";
+export type { GraphDiff, GraphHistory, GraphRevision, GraphStatus, TeamGraphReview, TeamGraphReviewResult } from "./operations.api";
 export { agentConnectCommands, agentConnectSentence, autopilotInstallCommand, durationLabel, instantLabel, leaseStateLabel, machineLoadLabel, reachabilityLabel, taskDetailHref, taskFromRef, taskProjectLabel, unattendedMachines, type AgentConnectCommand } from "./views/dispatch";
 export { mobileNextQueries } from "./mobile-next.queries";
 export type { MutationReceipt, RemoteState } from "@frontend/frontend-core";

@@ -897,15 +897,6 @@
    "ref": "team/ops/develop/close-capability-construction"
   },
   {
-   "ref": "team/ops/develop/submit-taskset"
-  },
-  {
-   "ref": "team/ops/develop/list-tasksets"
-  },
-  {
-   "ref": "team/ops/develop/run-skill-evolution"
-  },
-  {
    "ref": "team/ops/govern"
   },
   {
@@ -921,43 +912,10 @@
    "ref": "team/ops/govern/get-draft"
   },
   {
-   "ref": "team/ops/govern/promote-run"
-  },
-  {
    "ref": "team/ops/govern/decide-draft"
   },
   {
    "ref": "team/ops/govern/promote-capability"
-  },
-  {
-   "ref": "team/ops/operate"
-  },
-  {
-   "ref": "team/ops/operate/operate-team-routines"
-  },
-  {
-   "ref": "team/ops/operate/list-providers"
-  },
-  {
-   "ref": "team/ops/operate/list-runs"
-  },
-  {
-   "ref": "team/ops/operate/get-run"
-  },
-  {
-   "ref": "team/ops/operate/list-routines"
-  },
-  {
-   "ref": "team/ops/operate/create-routine"
-  },
-  {
-   "ref": "team/ops/operate/disable-routine"
-  },
-  {
-   "ref": "team/ops/operate/restore-routine"
-  },
-  {
-   "ref": "team/ops/operate/run-routine-now"
   },
   {
    "ref": "information"
@@ -1213,8 +1171,8 @@
   },
   {
    "ref": "team",
-   "instructions": "每个 Profile 子节点本身就是 Contexture Role 声明，不复制为业务实体。内部 Team 运营沿 ops 的 inspect/discover/develop/govern/operate 渐进披露；Task 自动领取仍由 Automation Policy 管理。",
-   "source_sha256": "e608ce7208fa30290a644188a537237283ab93f9a3d49c043d96ba52a1b9ec35",
+   "instructions": "每个 Profile 子节点本身就是 Contexture Role 声明，不复制为业务实体。内部 Team 运营沿 ops 的 inspect/discover/develop/govern 渐进披露；Task 自动领取仍由 Automation Policy 管理。",
+   "source_sha256": "b8145f0fb839214fe531e3fa85d150971986f2f18c838995a7a7f8214df10312",
    "uses": []
   },
   {
@@ -1769,18 +1727,6 @@
    "ref": "team/ops/govern/govern-team-change",
    "instructions": "Approval authorizes a later PR/apply; it does not mutate the live Team.",
    "source_sha256": "97c5d39fd1fb1f83161403f9b68462be27cb58057147d06928695c13e59dd8bc",
-   "uses": []
-  },
-  {
-   "ref": "team/ops/operate",
-   "instructions": "Provider-native schedulers execute; OC owns visibility, authorization, and audit.",
-   "source_sha256": "52377214138305ff3d14edf0b1f280dffb0243158018f67acea40ef9450ee86b",
-   "uses": []
-  },
-  {
-   "ref": "team/ops/operate/operate-team-routines",
-   "instructions": "OC owns authorization and visibility. Provider-native schedules trigger bounded runs. Source acquisition belongs to Reconciliation; SkillOpt-Sleep consumes only reviewed tasksets and creates staged candidates.",
-   "source_sha256": "f975f1898e54c1bbf4efe3494b3c5585b1a56573584cdbc02b501d058a2c7cc8",
    "uses": []
   },
   {

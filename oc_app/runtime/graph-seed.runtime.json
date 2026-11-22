@@ -1313,18 +1313,6 @@
    "oc.rt.node.3f21671a98c7aadbe8cd"
   ],
   [
-   "team/ops/develop/submit-taskset",
-   "oc.rt.node.4581b608014bf78e7ceb"
-  ],
-  [
-   "team/ops/develop/list-tasksets",
-   "oc.rt.node.6e04da13ba4ff4630616"
-  ],
-  [
-   "team/ops/develop/run-skill-evolution",
-   "oc.rt.node.52978030a277acce1126"
-  ],
-  [
    "team/ops/govern",
    "oc.rt.node.5d6f460f5e2f24e2ad47"
   ],
@@ -1345,10 +1333,6 @@
    "oc.rt.node.3b3350664121b58ef0b1"
   ],
   [
-   "team/ops/govern/promote-run",
-   "oc.rt.node.b648f65628c0fd26831f"
-  ],
-  [
    "team/ops/govern/decide-draft",
    "oc.rt.node.c17b6dd586fa49c89957"
   ],
@@ -1367,46 +1351,6 @@
   [
    "team/ops/govern/draft-graph-status",
    "oc.rt.node.d71e126bedb85429a7fb"
-  ],
-  [
-   "team/ops/operate",
-   "oc.rt.node.679f71a6280c5513db76"
-  ],
-  [
-   "team/ops/operate/operate-team-routines",
-   "oc.rt.node.c6163b65b13bb8138689"
-  ],
-  [
-   "team/ops/operate/list-providers",
-   "oc.rt.node.73a2c10d761d5b94a924"
-  ],
-  [
-   "team/ops/operate/list-runs",
-   "oc.rt.node.57f9e8e7b510c52681bd"
-  ],
-  [
-   "team/ops/operate/get-run",
-   "oc.rt.node.bbd11dccdeadd4c87628"
-  ],
-  [
-   "team/ops/operate/list-routines",
-   "oc.rt.node.8e30ec0cb82ce3aae8a5"
-  ],
-  [
-   "team/ops/operate/create-routine",
-   "oc.rt.node.219c93c90101e2bedaac"
-  ],
-  [
-   "team/ops/operate/disable-routine",
-   "oc.rt.node.baa54bb5be00c54561f7"
-  ],
-  [
-   "team/ops/operate/restore-routine",
-   "oc.rt.node.69f3ee526c56d373042a"
-  ],
-  [
-   "team/ops/operate/run-routine-now",
-   "oc.rt.node.1689d08f71ae50b5afae"
   ],
   [
    "team/consult",

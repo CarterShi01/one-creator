@@ -1,7 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import type { RouteSnapshot } from "@frontend/frontend-core";
 import { operationsQueries, spaceQueries, useSeen } from "@/query";
-import { BuildLens, ReviewLens, RunLens } from "./team-operations";
+import { BuildLens, ReviewLens } from "./team-operations";
 import { TeamObject } from "./team-object";
 import { TeamPanorama } from "./team-panorama";
 import { errorText, TeamUnavailable } from "./team-shared";
@@ -33,6 +33,5 @@ export function M8TeamSurface({ surfaceId, route, onNavigate }: TeamSurfaceProps
   if (isObject) return <TeamObject page={query.data!} route={route} onNavigate={onNavigate} />;
   if (surfaceId === "team.build") return <BuildLens page={page.data!} taskId={route.params.team_task ?? ""} onNavigate={onNavigate} />;
   if (surfaceId === "team.governance") return <ReviewLens page={page.data!} onNavigate={onNavigate} />;
-  if (surfaceId === "team.learning") return <RunLens page={page.data!} onNavigate={onNavigate} />;
   return <TeamPanorama page={page.data!} route={route} onNavigate={onNavigate} />;
 }

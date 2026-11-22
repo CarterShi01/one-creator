@@ -18,7 +18,7 @@ export function pushHref(href: string): void {
   window.dispatchEvent(new Event("cockpit-route-change"));
 }
 export function sourceState(page: SpacePage): "normal" | "partial" {
-  return ["team", "team_resources", "team_drafts", "team_ops"].some((key) => page.sources[key] && !page.sources[key]!.ok) ? "partial" : "normal";
+  return ["team", "team_resources", "team_drafts"].some((key) => page.sources[key] && !page.sources[key]!.ok) ? "partial" : "normal";
 }
 export function errorText(value: unknown): string { return value instanceof Error ? value.message : "Authority 没有完成这次操作。"; }
 
@@ -35,8 +35,8 @@ export function TeamUnavailable({ onRetry }: { readonly onRetry: () => void }) {
 }
 
 export function OperationShell({ page, lens, children }: { readonly page: SpacePage; readonly lens: string; readonly children: ReactNode; readonly onNavigate: (href: string) => void }) {
-  const routeArea = lens === "review" ? "governance" : lens === "run" ? "learning" : lens;
-  const label = lens === "build" ? "能力建设" : lens === "review" ? "治理" : "学习任务";
+  const routeArea = lens === "review" ? "governance" : lens;
+  const label = lens === "build" ? "能力建设" : "治理";
   return <F5DenseOperations label={`团队${label}`} state={sourceState(page)} route={{ canonicalHref: `/cockpit?v=team&team_area=${routeArea}`, restorationKey: `team-${lens}-title` }} identity={<TeamIdentity page={page} lens={label} />} primary={<div className="oc-m8-ops" id={`team-${lens}-title`} tabIndex={-1}>{children}</div>} evidence={<EvidenceFooter observedAt={page.observed_at} items={[{ label: "Authority", value: "Team declarations + operations" }, { label: "Writes", value: "receipt-bound" }]} />} />;
 }
 
@@ -44,16 +44,11 @@ function receiptText(action: string, value: Record<string, unknown>): string {
   const record = (candidate: unknown) => candidate && typeof candidate === "object" ? candidate as Record<string, unknown> : null;
   const envelope = record(value.result) ?? value;
   const audit = record(value.audit) ?? record(envelope.audit);
-  const taskset = record(value.taskset) ?? record(envelope.taskset);
-  const run = record(value.run) ?? record(envelope.run);
-  const routine = record(value.routine) ?? record(envelope.routine);
   const draft = record(value.draft) ?? record(envelope.draft);
   const decisionResult = record(envelope.result);
   const graph = record(envelope.graph);
   const native = record(graph?.native);
-  const id = String(audit?.receipt_id ?? value.run_id ?? envelope.run_id ?? value.taskset_id ?? envelope.taskset_id
-    ?? value.routine_id ?? envelope.routine_id ?? value.draft_id ?? envelope.draft_id
-    ?? run?.run_id ?? taskset?.taskset_id ?? routine?.routine_id ?? "Authority confirmed");
+  const id = String(audit?.receipt_id ?? value.draft_id ?? envelope.draft_id ?? "Authority confirmed");
   if (draft?.status === "approved") {
     if (graph?.outbox === "requested") {
       const serving = native?.desired === true ? "发布已进入 desired" : "发布请求已登记";

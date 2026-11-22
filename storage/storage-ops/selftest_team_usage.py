@@ -2,7 +2,6 @@
 """P3b isolated migration, authority, atomic cursor and multiprocess contracts."""
 from pathlib import Path
 import contextlib
-import copy
 import io
 import json
 import multiprocessing
@@ -14,12 +13,12 @@ from unittest.mock import patch
 from oc_app.bootstrap import owner_import as imp
 from oc_app.bootstrap.storage import storage_runtime, registered_schemas, configure_storage
 from oc_app.modules.team.adapters.sql_state import (
-    KINDS, SqlDraftRepository, SqlTeamOpsRepository, SqlAcquisitionRepository,
-    SqlLearningRepository, SqlSuggestions, TeamSession)
+    KINDS, RECORD_KINDS, SqlDraftRepository, SqlAcquisitionRepository, SqlSuggestions,
+    TeamSession)
 from oc_app.modules.team.adapters.sql_usage import UsageStore
 from oc_app.modules.team.adapters import gateway_usage, otel_usage
 from oc_app.modules.team.application import TeamApplication, TeamActor
-from storage import FileStore, StorageRuntime
+from storage import StorageRuntime
 from storage.relational import SqlStorageError
 
 
@@ -148,7 +147,9 @@ class Tests(unittest.TestCase):
                     'WHERE kind=? ORDER BY position,id',
                     (kind,),
                 ).fetchall()
-                self.assertEqual([tuple(row) for row in rows], expected[kind])
+                # retired.drop.v6 deletes the rows of the retired SkillOpt/learning kinds.
+                self.assertEqual([tuple(row) for row in rows],
+                                 expected[kind] if kind in RECORD_KINDS else [])
             legacy_tables = c.execute("SELECT count(*) FROM sqlite_schema WHERE type='table' AND name LIKE 'oc_team_%' AND name NOT IN ('oc_team_authority','oc_team_record')").fetchone()[0]
             self.assertEqual(legacy_tables, 0)
 
@@ -329,19 +330,8 @@ class Tests(unittest.TestCase):
             row['draft_id']=submit()['draft']['draft_id']
         self.assertEqual(len(drafts.rows()),1)
 
-    def test_ops_cas_taskset_export_and_suggestions(self):
+    def test_suggestions(self):
         self.activate()
-        ops=SqlTeamOpsRepository(factory=self.factory,exports=FileStore(self.root/'exports'))
-        first,stale=ops.state(),ops.state()
-        first['runs'].append({'run_id':'r'});ops.save_state(first)
-        stale['runs'].append({'run_id':'lost'})
-        with self.assertRaises(ValueError):ops.save_state(stale)
-        taskset={'taskset_id':'tset_test','reviewed':True,'tasks':[]}
-        ops.put_taskset('tset_test',taskset)
-        path=ops.taskset_path('tset_test')
-        path.chmod(0o600);path.write_text('corrupt projection')
-        self.assertEqual(ops.get_taskset('tset_test'),taskset)
-        self.assertEqual(json.loads(ops.taskset_path('tset_test').read_text()),taskset)
         suggestions=SqlSuggestions(factory=self.factory)
         team_doc=[{'id':'t','type':'sharpen','priority':'low','title':'x','reason':'y','handoff':'z','targets':[]}]
         project_doc=[{'id':'p','type':'focus','priority':'high','title':'x','reason':'y','handoff':'z','evidence':[]}]
@@ -414,25 +404,10 @@ class Tests(unittest.TestCase):
         sources['acquisition:'+acquisition_id]=self.source('acquisition.json',
             {'task_id':acquisition_id,'schema_version':3,'revision':7,'updated_at':'now',
              'draft_ids':['trd_1'],'request_key':'request','status':'paused'})
-        sources['taskset:tset_1']=self.source('taskset.json',{
-            'taskset_id':'tset_1','format':'skillopt_sleep.tasks.v1','reviewed':True,'skill':'research',
-            'tasks':[{'id':'t','intent':'test','reference':'ref','split':'train'},
-                     {'id':'v','intent':'validate','reference':'ref','split':'val'}]})
-        ops={'schema_version':1,'runs':[{'run_id':'run1','taskset_id':'tset_1','status':'candidate'}],
-             'routines':[{'routine_id':'routine1','taskset_id':'tset_1','status':'disabled'}],
-             'promotions':{'run1':'trd_1'}}
-        Path(sources['ops']).write_text(json.dumps(ops))
-        learning={'schema_version':1,'tasks':[{'task_id':'learn1','status':'paused'}],
-            'batches':[{'batch_id':'batch1','task_id':'learn1','status':'ready','evidence':[{'messages':[]}]}],
-            'recommendations':[{'recommendation_id':'rec1','task_id':'learn1','status':'pending'}]}
-        Path(sources['learning']).write_text(json.dumps(learning))
         plan=self.lifecycle('team',sources)
         self.assertEqual(SqlAcquisitionRepository(factory=self.factory).get(acquisition_id)['revision'],7)
-        self.assertEqual(SqlLearningRepository(factory=self.factory).read(),learning)
-        self.assertEqual(SqlTeamOpsRepository(factory=self.factory).state(),ops)
-        self.assertEqual(sum(plan.counts.values()),9)
-        duplicate=copy.deepcopy(ops);duplicate['runs']*=2
-        Path(sources['ops']).write_text(json.dumps(duplicate))
+        self.assertEqual(sum(plan.counts.values()),2)
+        Path(sources['drafts']).write_text(json.dumps(json.loads(Path(sources['drafts']).read_text())*2))
         with self.assertRaises(ValueError):imp.plan(dataset='team',sources=sources,factory=self.factory)
 
     def test_usage_import_source_drift_and_transaction_failure(self):

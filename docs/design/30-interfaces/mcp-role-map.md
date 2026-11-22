@@ -23,7 +23,7 @@ owns: [mcp-role-map]
 
 | MCP | Endpoint | 执行边界 | Gateway tools | Prompts | Role / Skill / Tool |
 |---|---|---|---|---|---|
-| Runtime MCP | `:8932 /mcp` | `runtime` | `contexture_discover`, `contexture_inspect`, `contexture_open`, `contexture_invoke_read_only`, `contexture_invoke` | `goto` | 76 / 67 / 270 |
+| Runtime MCP | `:8932 /mcp` | `runtime` | `contexture_discover`, `contexture_inspect`, `contexture_open`, `contexture_invoke_read_only`, `contexture_invoke` | `goto` | 75 / 66 / 258 |
 | Architecture MCP | `:8933 /architecture/mcp` | `disclosure-only` | `contexture_discover`, `contexture_inspect`, `contexture_open` | `brain`, `goto` | 17 / 1 / 5 |
 
 ## 2. Runtime MCP
@@ -88,12 +88,11 @@ owns: [mcp-role-map]
 │   │   ├── `team/windows-vps-operation/browser` — 通过持久登录的远端 Windows 浏览器执行网页操作。
 │   │   ├── `team/windows-vps-operation/windows-ui` — 通过 Windows UI Automation 与系统 primitive 操作原生应用。
 │   │   └── `team/windows-vps-operation/computer-use` — 结构化浏览器与 UIA 无法可靠操作时的视觉 Computer Use 兜底。
-│   └── `team/ops` — Internal Role for inspecting, developing, governing, and operating Team itself.
+│   └── `team/ops` — Internal Role for inspecting, developing, and governing Team itself.
 │       ├── `team/ops/inspect` — Read Team declarations and bindings.
 │       ├── `team/ops/discover` — Find evidence-backed Team gaps and external capabilities.
 │       ├── `team/ops/develop` — Build and evaluate Team candidates without applying them.
-│       ├── `team/ops/govern` — Promote, review, and decide Team changes.
-│       └── `team/ops/operate` — Operate providers, runs, and background routines.
+│       └── `team/ops/govern` — Promote, review, and decide Team changes.
 ├── `information` — Ingest, enrich, triage and deliver connector events; not document storage.
 ├── `automation` — What waits for this person, and the router that keeps watch for them.
 │   └── `automation/router` — Stand watch for one person: read what arrives in OC, tell them what matters, hand work to worker Agents.
@@ -168,12 +167,11 @@ owns: [mcp-role-map]
 | `team/windows-vps-operation/browser` | 通过持久登录的远端 Windows 浏览器执行网页操作。 | 0 | 0 | 12 |
 | `team/windows-vps-operation/windows-ui` | 通过 Windows UI Automation 与系统 primitive 操作原生应用。 | 0 | 0 | 19 |
 | `team/windows-vps-operation/computer-use` | 结构化浏览器与 UIA 无法可靠操作时的视觉 Computer Use 兜底。 | 0 | 0 | 9 |
-| `team/ops` | Internal Role for inspecting, developing, governing, and operating Team itself. | 5 | 0 | 0 |
+| `team/ops` | Internal Role for inspecting, developing, and governing Team itself. | 4 | 0 | 0 |
 | `team/ops/inspect` | Read Team declarations and bindings. | 0 | 1 | 5 |
 | `team/ops/discover` | Find evidence-backed Team gaps and external capabilities. | 0 | 1 | 8 |
-| `team/ops/develop` | Build and evaluate Team candidates without applying them. | 0 | 1 | 9 |
-| `team/ops/govern` | Promote, review, and decide Team changes. | 0 | 1 | 9 |
-| `team/ops/operate` | Operate providers, runs, and background routines. | 0 | 1 | 8 |
+| `team/ops/develop` | Build and evaluate Team candidates without applying them. | 0 | 1 | 6 |
+| `team/ops/govern` | Promote, review, and decide Team changes. | 0 | 1 | 8 |
 | `information` | Ingest, enrich, triage and deliver connector events; not document storage. | 0 | 0 | 6 |
 | `automation` | What waits for this person, and the router that keeps watch for them. | 1 | 1 | 5 |
 | `automation/router` | Stand watch for one person: read what arrives in OC, tell them what matters, hand work to worker Agents. | 0 | 0 | 9 |

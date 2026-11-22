@@ -32,7 +32,7 @@ export function readAuthorityResources(
 
 export async function spacePage(reader: OcReader, principal: ViewPrincipal): Promise<SpacePage> {
   return spacePageOf(await readAuthorityResources(reader, principal,
-    ["projects", "team", "team_resources", "team_drafts", "team_ops", "infra"]));
+    ["projects", "team", "team_resources", "team_drafts", "infra"]));
 }
 
 export async function systemStatusPage(reader: OcReader, principal: ViewPrincipal): Promise<SystemPage> {

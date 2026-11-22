@@ -178,7 +178,6 @@ test("every product surface resolves to one same-origin handbook journey", () =>
     ["team.roles", "12-team.html"],
     ["team.build", "12-team.html"],
     ["team.governance", "12-team.html"],
-    ["team.learning", "12-team.html"],
     ["team.object", "12-team.html"],
     ["work.board", "07-plan-and-track-work.html"],
     ["work.dag", "07-plan-and-track-work.html"],

@@ -30,7 +30,7 @@ async def check() -> None:
         ops = await api.open("team/ops")
         assert [child["ref"] for child in ops["roles"]] == [
             "team/ops/inspect", "team/ops/discover", "team/ops/develop",
-            "team/ops/govern", "team/ops/operate",
+            "team/ops/govern",
         ]
         assert all(role["name"] != "oc-cockpit" for role in roster["roles"])
         windows = next(role for role in roster["roles"] if role["name"] == "windows-vps-operation")

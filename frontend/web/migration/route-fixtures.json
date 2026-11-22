@@ -400,10 +400,10 @@
       "migration": "replace"
     },
     {
-      "id": "team-run",
+      "id": "retired-team-run",
       "input": "/?v=map&kind=team&lens=run",
-      "canonical": "/?v=team&team_area=learning",
-      "surface": "team.learning",
+      "canonical": "/?v=team",
+      "surface": "team.roles",
       "migration": "replace"
     },
     {
@@ -643,10 +643,10 @@
       "migration": "replace"
     },
     {
-      "id": "legacy-map-team-area",
+      "id": "retired-team-learning",
       "input": "/?v=map&kind=team&team_area=learning",
-      "canonical": "/?v=team&team_area=learning",
-      "surface": "team.learning",
+      "canonical": "/?v=team",
+      "surface": "team.roles",
       "migration": "replace"
     },
     {

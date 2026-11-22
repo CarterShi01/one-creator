@@ -450,7 +450,7 @@ class ManagedHttpJourneyTests(unittest.IsolatedAsyncioTestCase):
                 ("POST", "/v1/work/tasks"),
                 ("POST", "/v1/work/lease/control"),
                 ("GET", "/v1/work/lease"),
-                ("GET", "/v1/team/ops/providers"),
+                ("GET", "/v1/team/drafts"),
                 ("GET", "/v1/work/context"),
                 ("GET", "/v1/distribution/targets/worker/manifest"),
                 ("HEAD", "/v1/distribution/artifacts/fixture"),

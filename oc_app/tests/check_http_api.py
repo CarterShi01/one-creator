@@ -49,10 +49,6 @@ class API:
         return {"available": True, "buckets": {}}
 
 
-    def list_providers(self, **arguments):
-        self.calls.append(("list_providers", arguments))
-        return {"count": 1, "providers": [{"name": "skillopt-sleep"}]}
-
     def manifest(self):
         self.calls.append(("resident_manifest", {}))
         return {"schema": "oc.resident-manifest/1", "providers": []}
@@ -276,8 +272,6 @@ async def check() -> None:
     assert not [row for row in HUMAN_ROUTES if row.path.startswith("/v1/schedule/")]
     assert not [row for row in HUMAN_ROUTES
                 if row.path.startswith("/v1/resident/") and row.method != "GET"]
-    providers = await request(app, "GET", "/v1/team/ops/providers")
-    assert providers == (200, {"count": 1, "providers": [{"name": "skillopt-sleep"}]})
     assert await request(app, "GET", "/v1/resident/manifest") == (
         200, {"schema": "oc.resident-manifest/1", "providers": []},
     )

@@ -30,7 +30,7 @@ SOURCE_ROOTS = ("storage", "oc_app",
 SOURCE_SUFFIXES = {".py", ".json", ".yaml", ".yml", ".toml", ".sh", ".ps1", ".md"}
 PRUNE = {"providers", "vendor", "upstream", "__pycache__", "node_modules", "oc-storage"}
 TEAM_CHECKS = (
-    "check_team_drafts", "check_team_ops", "check_team_acquisition", "check_team_learning",
+    "check_team_drafts", "check_team_acquisition", "check_team_learning",
     "check_team_domain", "check_team_assignment", "check_team_selectors", "check_operational_hosts",
     "check_product_topology",
 )

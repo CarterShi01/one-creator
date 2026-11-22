@@ -3,7 +3,7 @@ as_of: 2026-11-06
 compiled_baseline:
   git_sha: 627ea899+hermes-core-exit
   command: uv run contexture inspect --all --json
-  expected_tool_count: 270
+  expected_tool_count: 258
 derivation:
   id: "tool://<current_ref>"
   current_ref/route: "each tools[].ref; host routes are enumerated separately"
@@ -175,13 +175,10 @@ tools:
   - {ref: team/frontend/wait-for, read_only: false}
   - {ref: team/ops/develop/check-capability, read_only: false}
   - {ref: team/ops/develop/close-capability-construction, read_only: false}
-  - {ref: team/ops/develop/list-tasksets, read_only: true}
   - {ref: team/ops/develop/prepare-capability-change, read_only: false}
   - {ref: team/ops/develop/record-target-validation, read_only: false}
-  - {ref: team/ops/develop/run-skill-evolution, read_only: false}
   - {ref: team/ops/develop/stage-capability, read_only: false}
   - {ref: team/ops/develop/submit-capability-change, read_only: false}
-  - {ref: team/ops/develop/submit-taskset, read_only: false}
   - {ref: team/ops/discover/acquisition-sources, read_only: true}
   - {ref: team/ops/discover/control-capability-construction, read_only: false}
   - {ref: team/ops/discover/create-acquisition, read_only: false}
@@ -197,21 +194,12 @@ tools:
   - {ref: team/ops/govern/get-draft, read_only: true}
   - {ref: team/ops/govern/list-drafts, read_only: true}
   - {ref: team/ops/govern/promote-capability, read_only: false}
-  - {ref: team/ops/govern/promote-run, read_only: false}
   - {ref: team/ops/govern/review-draft-graph, read_only: false}
   - {ref: team/ops/inspect/get-role, read_only: true}
   - {ref: team/ops/inspect/list-hands, read_only: true}
   - {ref: team/ops/inspect/list-resources, read_only: true}
   - {ref: team/ops/inspect/list-roster, read_only: true}
   - {ref: team/ops/inspect/scope-roster, read_only: true}
-  - {ref: team/ops/operate/create-routine, read_only: false}
-  - {ref: team/ops/operate/disable-routine, read_only: false}
-  - {ref: team/ops/operate/get-run, read_only: true}
-  - {ref: team/ops/operate/list-providers, read_only: true}
-  - {ref: team/ops/operate/list-routines, read_only: true}
-  - {ref: team/ops/operate/list-runs, read_only: true}
-  - {ref: team/ops/operate/restore-routine, read_only: false}
-  - {ref: team/ops/operate/run-routine-now, read_only: false}
   - {ref: team/pm/comment-on-issue, read_only: false}
   - {ref: team/pm/list-issues, read_only: true}
   - {ref: team/pm/list-pull-requests, read_only: true}
