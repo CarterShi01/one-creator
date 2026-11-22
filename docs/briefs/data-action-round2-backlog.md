@@ -1,5 +1,8 @@
 # 数据 + 动作：第二轮（由内而外）待办
 
+> **第二轮设计与计划（2026-11-22）**：本清单逐条核实后的决定见[第二轮设计](data-action-round2-design.md)，
+> 分批实施步骤见[第二轮实施计划](data-action-round2-implementation-plan.md)。下文保留为输入原文。
+
 > 状态：待办清单，写于 2026-11-22。基线：master `45637975e`。**在第一轮实现并合入之后使用。**
 > 输入：[代码级盘点](oc-data-action-inventory/README.md)（盘点自身的基线是 master `37e73a45e`，2026-11-21）和
 > [第一轮设计稿](data-action-outside-in-design.md)。
