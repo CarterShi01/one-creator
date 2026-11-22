@@ -168,6 +168,60 @@ class ReleaseTest(unittest.TestCase):
             release_host.build_publication_package(self.release, self.root / "tampered.tar")
         self.assertEqual(list((host / "native").iterdir()), [])
 
+    def test_public_fetch_reads_slow_streams_in_bounded_chunks_and_requires_exact_length(self) -> None:
+        class Response:
+            status = 200
+
+            def __init__(self, body: bytes, declared_size: int) -> None:
+                self.body = io.BytesIO(body)
+                self.headers = {
+                    "Content-Length": str(declared_size),
+                    "Cache-Control": "public, max-age=31536000, immutable",
+                    "Strict-Transport-Security": "max-age=31536000",
+                    "X-Content-Type-Options": "nosniff",
+                }
+                self.read_sizes: list[int] = []
+
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *_args) -> None:
+                return None
+
+            def read(self, size: int) -> bytes:
+                self.read_sizes.append(size)
+                return self.body.read(size)
+
+        class Opener:
+            def __init__(self, response: Response) -> None:
+                self.response = response
+
+            def open(self, *_args, **_kwargs) -> Response:
+                return self.response
+
+        body = b"a" * (128 * 1024 + 3)
+        response = Response(body, len(body))
+        received = bytearray()
+        with mock.patch.object(release_host.urllib.request, "build_opener", return_value=Opener(response)):
+            result = release_host._fetch("https://oc.enjoyapier.cloud/file", received.extend,
+                                         expected_size=len(body))
+        self.assertEqual(bytes(received), body)
+        self.assertEqual(result["size"], len(body))
+        self.assertTrue(response.read_sizes)
+        self.assertLessEqual(max(response.read_sizes), 64 * 1024)
+
+        incomplete = Response(body[:-1], len(body))
+        with mock.patch.object(release_host.urllib.request, "build_opener", return_value=Opener(incomplete)):
+            with self.assertRaisesRegex(release_host.ReleaseHostError, "ended before"):
+                release_host._fetch("https://oc.enjoyapier.cloud/file", lambda _chunk: None,
+                                    expected_size=len(body))
+
+        wrong_header = Response(body, len(body) + 1)
+        with mock.patch.object(release_host.urllib.request, "build_opener", return_value=Opener(wrong_header)):
+            with self.assertRaisesRegex(release_host.ReleaseHostError, "wrong declared size"):
+                release_host._fetch("https://oc.enjoyapier.cloud/file", lambda _chunk: None,
+                                    expected_size=len(body))
+
     def test_website_entry_pins_exact_bytes_and_is_valid_bash(self) -> None:
         _, receipt_path, receipt = self.publish()
         verification = self.root / "public.json"

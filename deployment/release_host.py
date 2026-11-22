@@ -242,24 +242,35 @@ def verify_receipt(receipt_path: Path, package: Path, *,
     raise ReleaseHostError("publication receipt does not match the package")
 
 
-def _fetch(url: str, sink: Any) -> dict[str, Any]:
+def _fetch(url: str, sink: Any, *, expected_size: int) -> dict[str, Any]:
     handlers: list[Any] = [urllib.request.ProxyHandler({}), _NoRedirect()]
     opener = urllib.request.build_opener(*handlers)
     try:
         with opener.open(urllib.request.Request(url, method="GET"), timeout=120) as response:
             if response.status != 200:
                 raise ReleaseHostError(f"public file did not return 200: {url}")
+            try:
+                content_length = int(str(response.headers.get("Content-Length") or ""))
+            except ValueError as error:
+                raise ReleaseHostError(f"public file has no valid Content-Length: {url}") from error
+            if content_length != expected_size:
+                raise ReleaseHostError(f"public file has the wrong declared size: {url}")
             cache = str(response.headers.get("Cache-Control") or "").lower()
             hardened = (bool(response.headers.get("Strict-Transport-Security"))
                         and str(response.headers.get("X-Content-Type-Options") or "").lower() == "nosniff")
             size = 0
-            for chunk in iter(lambda: response.read(1024 * 1024), b""):
+            # A publication host can intentionally have modest preview bandwidth.  Keep
+            # reads small enough that a healthy, progressing transfer cannot spend the
+            # whole socket timeout trying to fill one oversized userspace read.
+            for chunk in iter(lambda: response.read(64 * 1024), b""):
                 size += len(chunk)
                 if size > _MAX_ARTIFACT_BYTES:
                     raise ReleaseHostError("public file exceeds its bound")
                 sink(chunk)
     except (OSError, urllib.error.URLError) as error:
         raise ReleaseHostError(f"public file is not retrievable: {url}") from error
+    if size != expected_size:
+        raise ReleaseHostError(f"public file ended before its declared size: {url}")
     return {"url": url, "size": size, "redirected": False,
             "immutable_cache": "immutable" in cache, "hardened": hardened}
 
@@ -269,15 +280,17 @@ def verify_publication(receipt_path: Path, package: Path, *,
     """Download every public machine-acquisition file and compare it with the retained package."""
     receipt = verify_receipt(receipt_path, package, public_base_url=public_base_url)
     with tarfile.open(package, "r") as bundle:
-        signature_sha256 = hashlib.sha256(
-            bundle.extractfile(bundle.getmember(SIGNATURE_NAME)).read()).hexdigest()
-    expected = {receipt["manifest_url"]: receipt["manifest_sha256"],
-                receipt["signature_url"]: signature_sha256,
-                **{row["url"]: row["sha256"] for row in receipt["artifacts"].values()}}
+        manifest_size = bundle.getmember(MANIFEST_NAME).size
+        signature_member = bundle.getmember(SIGNATURE_NAME)
+        signature_sha256 = hashlib.sha256(bundle.extractfile(signature_member).read()).hexdigest()
+    expected = {receipt["manifest_url"]: (receipt["manifest_sha256"], manifest_size),
+                receipt["signature_url"]: (signature_sha256, signature_member.size),
+                **{row["url"]: (row["sha256"], row["size"])
+                   for row in receipt["artifacts"].values()}}
     artifacts = []
-    for url, digest in expected.items():
+    for url, (digest, expected_size) in expected.items():
         hasher = hashlib.sha256()
-        row = _fetch(url, hasher.update)
+        row = _fetch(url, hasher.update, expected_size=expected_size)
         if hasher.hexdigest() != digest:
             raise ReleaseHostError(f"public file differs from the published release: {url}")
         if not row["immutable_cache"]:
