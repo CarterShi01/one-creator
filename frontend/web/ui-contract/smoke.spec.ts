@@ -1,5 +1,5 @@
 import { expect, test, type Locator } from "@playwright/test";
-import { m5SpacePageFixture, m8RoleMapFixture, managedM8TeamTree, mockM5Api, mockM6KnowledgeSystemApi, mockM6TodayApi, mockReportedAutomationApi, mockM8OperationsApi, mockM9AgentApi, mockProbeApi, mockSpaceAuthorities, spaceAuthorityFixture, teamRosterFromTree } from "./fixtures";
+import { m8RoleMapFixture, managedM8TeamTree, mockM5Api, mockM6KnowledgeSystemApi, mockM6TodayApi, mockReportedAutomationApi, mockM8OperationsApi, mockM9AgentApi, mockProbeApi, teamRosterFromTree } from "./fixtures";
 
 async function expectTouchTarget(locator: Locator) {
   await expect(locator).toBeVisible();
