@@ -86,17 +86,17 @@ class ProjectNavigationNativeTests(unittest.TestCase):
             "reason": "Explicit fixture source bootstrap", "correlation_id": "seed-trace",
         }, expires_at=LATER)
         self.owner.commit_bootstrap(preview)
-        self.api.navigation_producer = ProjectNavigationProducer(
+        self.producer = ProjectNavigationProducer(
             owner=self.owner, graph_id=self.graph, project_api=self.api, sources=Sources(self.host))
 
     def approve(self, review):
         from contexture.core.graph.canonical import canonical_digest
         self.host.grants["navigation-approved"] = canonical_digest(
             review["native"]["approval_subject"], "contexture.preview/v1")
-        return self.api.commit_navigation(review, approval_ref="navigation-approved")
+        return self.producer.commit(review, approval_ref="navigation-approved")
 
     def review(self, key="navigation-change"):
-        return self.api.review_navigation(idempotency_key=key, correlation_id="nav-trace", expires_at=LATER)
+        return self.producer.review(idempotency_key=key, correlation_id="nav-trace", expires_at=LATER)
 
     def test_parent_move_and_resource_directory_change_use_one_native_transaction_without_content_write(self):
         before = self.owner.read(self.graph)
@@ -138,7 +138,7 @@ class ProjectNavigationNativeTests(unittest.TestCase):
         self.assertEqual(self.owner.read(self.graph).revision, "1")
         fresh = self.review("fresh-navigation")
         with self.assertRaises(GraphError):
-            self.api.commit_navigation(fresh, approval_ref="missing-approval")
+            self.producer.commit(fresh, approval_ref="missing-approval")
         self.assertEqual(self.owner.read(self.graph).revision, "1")
 
     def test_real_resource_move_receipt_and_reopened_owner_preserve_content_authority(self):
@@ -164,7 +164,7 @@ class ProjectNavigationNativeTests(unittest.TestCase):
         fresh = GraphOwner(self.journal, identities=self.host, admission=self.host,
                            authority_fence=self.host, approvals=self.host, clock=lambda: NOW)
         self.addCleanup(fresh.close)
-        self.api.navigation_producer = ProjectNavigationProducer(
+        self.producer = ProjectNavigationProducer(
             owner=fresh, graph_id=self.graph, project_api=self.api, sources=Sources(self.host))
         watermark = self.journal.watermark
         self.approve(review)

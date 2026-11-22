@@ -44,7 +44,7 @@ REPOSITORIES = (
 
 def information(factory):
     return InformationApplication(
-        repository=ObjectDbInformationRepository(factory=factory), ingress=None, outgress=None,
+        repository=ObjectDbInformationRepository(factory=factory), outgress=None,
         actor=lambda: InformationActor("fixture", frozenset({"information.manage"})), clock=utc_now,
         uow=lambda: SqliteInformationUnitOfWork(factory, clock=utc_now),
     )

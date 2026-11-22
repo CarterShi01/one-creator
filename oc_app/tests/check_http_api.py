@@ -246,8 +246,9 @@ async def request(app, method, target, *, token="human", body=None):
 
 
 async def check() -> None:
-    assert any(route.method == "POST" and route.path == "/v1/projects"
-               for route in HUMAN_ROUTES), "Project is the single human-created content root"
+    # Projects are created by the Agent (project/create); no human create route.
+    assert not any(route.method == "POST" and route.path == "/v1/projects"
+                   for route in HUMAN_ROUTES)
     api = API()
     reconciliation = ReconciliationHTTPAPI()
     channels = SimpleNamespace(

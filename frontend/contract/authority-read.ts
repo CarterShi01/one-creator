@@ -26,11 +26,6 @@ export interface AuthorityReadSet {
   observed_at: string;
   sources: Record<string, SourceStatus>;
 
-  focus: {
-    main_thread?: string; week_top?: string[]; not_doing?: string[];
-    mainline_ref?: string; weekly_refs?: string[];
-  };
-
   /**
    * Active card/run/event metadata from the board. Absent means the source
    * failed or is on an older version; `[]` confirms there are none. Bodies,

@@ -1,5 +1,4 @@
 import type {
-  FocusFrame,
   InfraCapability,
   InfraCategory,
   InfraGroup,
@@ -81,22 +80,6 @@ export function redactPage<T>(value: T): T {
     return Object.fromEntries(Object.entries(value).map(([k, v]) => [k, redactPage(v)])) as T;
   }
   return value;
-}
-
-/**
- * Focus remains an explicit, small projection. Tags classify Projects but do
- * not silently drive priority, policy, skills, or automation.
- */
-export function buildFocus(
-  reads: AuthorityReadSet,
-): FocusFrame {
-  return {
-    mainline: reads.focus?.main_thread ?? "",
-    weekly: reads.focus?.week_top ?? [],
-    notdoing: reads.focus?.not_doing ?? [],
-    mainline_ref: reads.focus?.mainline_ref,
-    weekly_refs: reads.focus?.weekly_refs,
-  } as FocusFrame;
 }
 
 // ── The project domain ──────────────────────────────────────────────────

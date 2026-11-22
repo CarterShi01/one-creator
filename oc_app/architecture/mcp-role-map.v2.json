@@ -1,5 +1,5 @@
 {
-  "content_digest": "sha256:f5a7f1d5aa5fd43ad70bbf70084e374c6715f6d16b9fc3a3ee49fb32f81ab794",
+  "content_digest": "sha256:fcc6467a3f11bce969485ccb9661c0f264becfcf29f7db7b0fcf65131ea236a7",
   "schema": "oc.mcp-role-map/2",
   "surfaces": [
     {
@@ -12,11 +12,11 @@
           "name": "one-creator",
           "view": "model"
         },
-        "content_digest": "sha256:98b26f2d63d9715dcb739147a2cac3c3b65e0a170b20df701f8d8cb609ae0301",
+        "content_digest": "sha256:eb3b1b8dab1c7f9c9b72c46a30290861494d73165a4d1c243c3ff8622da0dbda",
         "counts": {
           "role": 69,
           "skill": 76,
-          "tool": 127
+          "tool": 126
         },
         "nodes": [
           {
@@ -450,11 +450,6 @@
               },
               {
                 "kind": "tool",
-                "ref": "project/resource/ingest-adr",
-                "slot": "tool"
-              },
-              {
-                "kind": "tool",
                 "ref": "project/resource/list",
                 "slot": "tool"
               },
@@ -574,7 +569,7 @@
           },
           {
             "dependents": [],
-            "description": "Founder-only approval or rejection of one Project knowledge candidate.",
+            "description": "Approve or reject one Project knowledge candidate (the owner decides).",
             "extensions": {},
             "kind": "tool",
             "members": [],
@@ -678,41 +673,6 @@
             "uses": []
           },
           {
-            "dependents": [],
-            "description": "Ingest one ADR into an authorized Project's durable Resource tree.",
-            "extensions": {},
-            "kind": "tool",
-            "members": [],
-            "name": "ingest-adr",
-            "ordinal": 4,
-            "parent_ref": "project/resource",
-            "plane": "model",
-            "presentation": null,
-            "ref": "project/resource/ingest-adr",
-            "role": null,
-            "skill": null,
-            "tool": {
-              "execution_available": true,
-              "input_schema": {
-                "properties": {
-                  "markdown": {
-                    "type": "string"
-                  },
-                  "project": {
-                    "type": "string"
-                  }
-                },
-                "required": [
-                  "project",
-                  "markdown"
-                ],
-                "type": "object"
-              },
-              "read_only": false
-            },
-            "uses": []
-          },
-          {
             "dependents": [
               "project/save",
               "project/organize",
@@ -729,7 +689,7 @@
             "kind": "tool",
             "members": [],
             "name": "list",
-            "ordinal": 5,
+            "ordinal": 4,
             "parent_ref": "project/resource",
             "plane": "model",
             "presentation": null,
@@ -777,7 +737,7 @@
             "kind": "tool",
             "members": [],
             "name": "read",
-            "ordinal": 6,
+            "ordinal": 5,
             "parent_ref": "project/resource",
             "plane": "model",
             "presentation": null,
@@ -827,7 +787,7 @@
             "kind": "tool",
             "members": [],
             "name": "write",
-            "ordinal": 7,
+            "ordinal": 6,
             "parent_ref": "project/resource",
             "plane": "model",
             "presentation": null,
@@ -882,7 +842,7 @@
             "kind": "tool",
             "members": [],
             "name": "append",
-            "ordinal": 8,
+            "ordinal": 7,
             "parent_ref": "project/resource",
             "plane": "model",
             "presentation": null,
@@ -3127,8 +3087,8 @@
             "presentation": null,
             "ref": "work/root-task-execution/root-task-result/project-knowledge",
             "role": {
-              "authored_instructions": "This is the Root Task's long-term knowledge decision, not a copy of its whole Context. Review the Root findings and select only conclusions that remain useful across future Tasks. A proposal must cite this Root Task's findings.md and may cite only sources in the same Root Context. Choose one of product, design, adr, research, runbook, or reference; rewrite the result as a standalone curated document and use a stable idempotency key. Once approved it is written to project://<project>/context/<genre>/<path>; to replace an existing document, pass its current etag as expected_target_etag. If no result deserves long-term publication, report that decision and create no candidate. Founder review may remain pending; report pending, rejected, or applied exactly as returned and never bypass approval or claim that a proposal is already published.",
-              "effective_instructions": "This is the Root Task's long-term knowledge decision, not a copy of its whole Context. Review the Root findings and select only conclusions that remain useful across future Tasks. A proposal must cite this Root Task's findings.md and may cite only sources in the same Root Context. Choose one of product, design, adr, research, runbook, or reference; rewrite the result as a standalone curated document and use a stable idempotency key. Once approved it is written to project://<project>/context/<genre>/<path>; to replace an existing document, pass its current etag as expected_target_etag. If no result deserves long-term publication, report that decision and create no candidate. Founder review may remain pending; report pending, rejected, or applied exactly as returned and never bypass approval or claim that a proposal is already published.",
+              "authored_instructions": "This is the Root Task's long-term knowledge decision, not a copy of its whole Context. Review the Root findings and select only conclusions that remain useful across future Tasks. A proposal must cite this Root Task's findings.md and may cite only sources in the same Root Context. Choose one of product, design, adr, research, runbook, or reference; rewrite the result as a standalone curated document and use a stable idempotency key. Once approved it is written to project://<project>/context/<genre>/<path>; to replace an existing document, pass its current etag as expected_target_etag. If no result deserves long-term publication, report that decision and create no candidate. The owner's review may remain pending; report pending, rejected, or applied exactly as returned and never bypass approval or claim that a proposal is already published.",
+              "effective_instructions": "This is the Root Task's long-term knowledge decision, not a copy of its whole Context. Review the Root findings and select only conclusions that remain useful across future Tasks. A proposal must cite this Root Task's findings.md and may cite only sources in the same Root Context. Choose one of product, design, adr, research, runbook, or reference; rewrite the result as a standalone curated document and use a stable idempotency key. Once approved it is written to project://<project>/context/<genre>/<path>; to replace an existing document, pass its current etag as expected_target_etag. If no result deserves long-term publication, report that decision and create no candidate. The owner's review may remain pending; report pending, rejected, or applied exactly as returned and never bypass approval or claim that a proposal is already published.",
               "post_process_ref": null,
               "pre_process_ref": null
             },
@@ -3138,7 +3098,7 @@
           },
           {
             "dependents": [],
-            "description": "Propose selected Root Task findings for Founder-reviewed Project knowledge.",
+            "description": "Propose selected Root Task findings as a Project knowledge candidate for the owner to review.",
             "extensions": {},
             "kind": "tool",
             "members": [],

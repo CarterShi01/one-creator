@@ -41,14 +41,13 @@ class ProjectResourceAuditError(ProjectResourceError):
 
 
 class ProjectFilesFactory:
-    def __init__(self, store: Any, audit=None,
-                 quota_bytes: int = 10 * 1024**3, history=None):
+    def __init__(self, store: Any, quota_bytes: int = 10 * 1024**3, history=None):
         if store.prefix:
             raise ValueError("Project Resources require the shared root Store")
         self.store = store
         if type(quota_bytes) is not int or quota_bytes <= 0:
             raise ValueError("quota_bytes must be a positive integer")
-        self.audit, self.quota_bytes, self.history = audit, quota_bytes, history
+        self.quota_bytes, self.history = quota_bytes, history
 
     def for_project(self, principal: str, project: str) -> "ProjectFiles":
         return ProjectFiles(self, principal, project)
@@ -64,7 +63,6 @@ class ProjectFiles:
         self.files = self.store.scope(f"content/projects/{self.project}")
         self.quota_bytes = factory.quota_bytes
         self.max_file_bytes = self.store.max_file_bytes
-        self._audit = factory.audit
         self._history = factory.history
 
     @property
@@ -74,20 +72,6 @@ class ProjectFiles:
     def _ref(self, path: str = "") -> str:
         relative = str(path or "").strip("/")
         return self.root_ref + (f"/{relative}" if relative else "")
-
-    def _emit(self, op, path, *, byte_count=0, **extra):
-        if self._audit is None:
-            return
-        envelope = dict(principal=self.principal, project=self.project, op=op, ref=self._ref(path),
-                        bytes=byte_count, outcome="ok", **extra)
-        try:
-            self._audit(envelope)
-        except Exception as exc:
-            error = ProjectResourceAuditError(
-                "Project Resource mutation committed but audit sink failed"
-            )
-            error.envelope = envelope
-            raise error from exc
 
     def _keep(self, path) -> str | None:
         """Preserve the current bytes of a file for the space change history."""
@@ -250,7 +234,6 @@ class ProjectFiles:
             result = self._info(self.files.write(path, data, expected_etag=expected_etag,
                                                  create_only=expected_etag is None))
             after = None if self._history is None else self._history.keep(data)
-        self._emit("write", path, byte_count=len(data), etag=result["etag"])
         self._record("write", path, size=len(data), before=before, after=after)
         return result
 
@@ -259,7 +242,6 @@ class ProjectFiles:
         with self._errors(), self.store.locked():
             self.files.mkdir(path)
             result = self._stat(path)
-        self._emit("mkdir", path)
         self._record("mkdir", path)
         return result
 
@@ -271,7 +253,6 @@ class ProjectFiles:
                 raise ProjectResourceConflict("etag mismatch")
             self.files.move(source, target)
             result = self._stat(target)
-        self._emit("move", source, target_ref=self._ref(target))
         self._record("move", source, target=target,
                      after=result["etag"] if result["kind"] == "file" else None)
         return result
@@ -300,7 +281,6 @@ class ProjectFiles:
             except Exception as exc:
                 exc.trash_id = trash_id
                 raise
-        self._emit("trash", path, trash_id=trash_id)
         self._record("trash", path, before=before)
         return dict(trash_id=trash_id, ref=self._ref(path),
                     etag=actual["etag"], deleted_at=meta["deleted_at"])
@@ -362,7 +342,6 @@ class ProjectFiles:
                     # receipt write is unknown. Preserve both facts for callers.
                     exc.committed = True
                 raise
-        self._emit("restore", path, trash_id=trash_id)
         self._record("restore", path, size=result.get("size") if result["kind"] == "file" else None,
                      after=result["etag"] if result["kind"] == "file" else None)
         return result

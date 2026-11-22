@@ -8,7 +8,6 @@ from .knowledge_tools import (
     GetKnowledgePromotion,
     ListKnowledgePromotions,
     SearchProjectResources,
-    IngestProjectAdr,
     ListProjectResources,
     ReadProjectResource,
     WriteProjectResource,
@@ -31,7 +30,7 @@ class ProjectResourceRole(Role):
             tools=[
                 ListKnowledgePromotions(), GetKnowledgePromotion(),
                 DecideKnowledgePromotion(),
-                SearchProjectResources(), IngestProjectAdr(),
+                SearchProjectResources(),
                 ListProjectResources(), ReadProjectResource(),
                 WriteProjectResource(), AppendProjectResource(),
             ],

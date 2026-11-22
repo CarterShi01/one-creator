@@ -182,8 +182,6 @@
     "**/README.md",
     "desktop/**",
     "distribution/client/product_rpc.py",
-    "oc_app/bootstrap/project_tree_cutover.py",
-    "oc_app/hosts/cli/project_tree_cutover.py",
     "deployment/product_sources.py",
     "deployment/native/build_bundle.py",
     "deployment/native/protect.py",

@@ -102,6 +102,9 @@ RETIRED_DROPS = (
     # is on the desktop client's durable-table list.
     ("retired.drop.v7", ("oc_assistant_session_binding", "hand_host_link",
                          "oc_schedule_authority", "oc_schedule_ownership")),
+    # Round two, P4: the one-time Project Tree cutover command is gone (01-2);
+    # its marker table is not on the desktop client's durable-table list.
+    ("retired.drop.v8", ("project_tree_cutover",)),
 )
 
 

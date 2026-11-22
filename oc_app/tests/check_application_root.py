@@ -23,7 +23,7 @@ async def check() -> None:
         "project/list-projects", "project/get-project", "project/create-project", "project/update-project", "project/types/resolve", "project/pause-project",
         "project/resume-project", "project/archive-project",
         "project/resource/list", "project/resource/read", "project/resource/write",
-        "project/resource/append", "project/resource/search", "project/resource/ingest-adr",
+        "project/resource/append", "project/resource/search",
         "project/resource/list-knowledge-promotions", "project/resource/get-knowledge-promotion",
         "project/resource/decide-knowledge-promotion",
         "reconciliation/list-sources", "reconciliation/list-sessions", "reconciliation/get-reconciliation",

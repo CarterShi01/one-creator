@@ -32,9 +32,6 @@ facts:
     cas/idempotency: project revision and Resource etag
     projection: nested Project and Resource tree
     recovery: object database plus Project Resource provider backup
-    migration_shadow: oc_app/modules/project/adapters/declarations/data/*.yaml
-    shadow_mode: read-only compatibility seed/catalog; never a production writer
-    deletion_gate: all declaration consumers query ProjectAPI and bootstrap data has an explicit migration path
   - fact: source-reconciliation-plan
     owner_module: reconciliation
     authority_kind: oc-authority

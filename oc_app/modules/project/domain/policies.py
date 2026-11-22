@@ -11,7 +11,7 @@ from .errors import ProjectDomainError
 
 def next_revision(current: Project | None, *, now: str) -> dict[str, Any]:
     return {
-        "owner_ref": current.owner_ref if current else "principal://founder",
+        "owner_ref": current.owner_ref if current else "principal://owner",
         "revision": current.revision + 1 if current else 1,
         "created_at": current.created_at if current else now,
         "updated_at": now,
@@ -31,7 +31,7 @@ def decide_upsert(
     values = current.model_dump(mode="json") if current else {
         "slug": slug,
         "title": slug,
-        "description": "TODO(founder): describe this project",
+        "description": "",
         "parent": changes.get("parent"),
         "types": [],
         "tags": [],
@@ -64,13 +64,6 @@ def decide_transition(current: Project, *, to: str, now: str) -> Project:
     values = current.model_dump(mode="json")
     values.update(next_revision(current, now=now))
     values["status"] = to
-    return Project.model_validate(values)
-
-
-def _replace(current: Project, *, field: str, value: Any, now: str) -> Project:
-    values = current.model_dump(mode="json")
-    values.update(next_revision(current, now=now))
-    values[field] = value
     return Project.model_validate(values)
 
 

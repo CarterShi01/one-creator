@@ -13,12 +13,6 @@ function rows(value: unknown, key: string): Row[] {
   return Array.isArray(found) ? found.filter((item): item is Row => item != null && typeof item === "object" && !Array.isArray(item)) : [];
 }
 
-function jsonBody(value: unknown): Row {
-  const content = object(value).content;
-  if (typeof content !== "string") return {};
-  try { return object(JSON.parse(content)); } catch { return {}; }
-}
-
 function now(): string {
   return new Date().toISOString();
 }
@@ -35,24 +29,16 @@ async function probe<T>(
   sources: Record<string, SourceStatus>,
   name: string,
   call: () => Promise<T>,
-  options: { readonly missingIsEmpty?: boolean } = {},
 ): Promise<T | null> {
   try {
     const value = await call();
     if (value == null) {
-      sources[name] = options.missingIsEmpty
-        ? { ok: true, state: "empty", fetched_at: now(), error: null }
-        : { ok: false, state: "unavailable", fetched_at: now(), error: "not_found" };
+      sources[name] = { ok: false, state: "unavailable", fetched_at: now(), error: "not_found" };
       return null;
     }
     sources[name] = { ok: true, state: "ok", fetched_at: now(), error: null };
     return value;
   } catch (error) {
-    const status = error instanceof Error ? (error as Error & { status?: unknown }).status : undefined;
-    if (options.missingIsEmpty && status === 404) {
-      sources[name] = { ok: true, state: "empty", fetched_at: now(), error: null };
-      return null;
-    }
     sources[name] = {
       ok: false,
       state: "unavailable",
@@ -63,7 +49,7 @@ async function probe<T>(
   }
 }
 
-export type ExperienceResource = "projects" | "focus"
+export type ExperienceResource = "projects"
   | "team" | "team_resources" | "team_drafts"
   | "records" | "storage" | "infra";
 
@@ -86,12 +72,9 @@ export async function assembleAuthorityReadSet(
 ): Promise<AuthorityReadSet> {
   const sources: Record<string, SourceStatus> = {};
   const take = (name: ExperienceResource) => requested == null || requested.has(name);
-  const [projectDoc, focusDoc, rosterDoc, resourceDoc, draftDoc,
+  const [projectDoc, rosterDoc, resourceDoc, draftDoc,
     recordDoc, storageDoc, infraDoc] = await Promise.all([
     take("projects") ? probe(sources, "projects", () => reader.get("/v1/projects")) : Promise.resolve(null),
-    take("focus") ? probe(sources, "focus", () => reader.get(
-      `/v1/project-resources/read?subject_ref=${encodeURIComponent("project://focus")}&ref=${encodeURIComponent("project://focus/context/resources/focus.json")}&byte_budget=65536`,
-    ), { missingIsEmpty: true }) : Promise.resolve(null),
     take("team") ? probe(sources, "team", () => reader.get("/v1/team/roster")) : Promise.resolve(null),
     take("team_resources") ? probe(sources, "team_resources", () => reader.get("/v1/team/resources")) : Promise.resolve(null),
     permissions.has("team.govern") && take("team_drafts")
@@ -110,8 +93,6 @@ export async function assembleAuthorityReadSet(
   if (sources.team?.ok) sources.team.state = rosterRows.length ? "ok" : "empty";
   if (sources.team_resources?.ok) sources.team_resources.state = resourceRows.length ? "ok" : "empty";
   if (sources.team_drafts?.ok) sources.team_drafts.state = draftRows.length ? "ok" : "empty";
-  const focus = jsonBody(focusDoc);
-  if (sources.focus?.ok) sources.focus.state = focus.main_thread || (Array.isArray(focus.week_top) && focus.week_top.length) ? "ok" : "empty";
   const validRecordTypes = new Set(["answer", "change", "run", "task"]);
   const validOutcomes = new Set(["answered", "degraded", "applied", "staged", "completed", "accepted", "failed", "canceled", "rejected"]);
   const records = rows(recordDoc, "records").flatMap((entry): SourceRecord[] => {
@@ -154,15 +135,6 @@ export async function assembleAuthorityReadSet(
     schema_version: 1,
     observed_at: now(),
     sources,
-    focus: {
-      main_thread: typeof focus.main_thread === "string" ? focus.main_thread : "",
-      week_top: Array.isArray(focus.week_top) ? focus.week_top.map(String) : [],
-      not_doing: Array.isArray(focus.not_doing) ? focus.not_doing.map(String) : [],
-      ...(typeof focus.mainline_ref === "string" ? { mainline_ref: focus.mainline_ref } : {}),
-      ...(Array.isArray(focus.weekly_refs)
-        ? { weekly_refs: focus.weekly_refs.filter((value): value is string => typeof value === "string").slice(0, 32) }
-        : {}),
-    },
     records: recordDoc == null ? undefined : records,
     infra: {
       buckets: infraBuckets,

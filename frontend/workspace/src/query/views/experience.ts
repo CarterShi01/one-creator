@@ -1,5 +1,4 @@
 import type {
-  CockpitOverview,
   CreateOptions,
   ResourcePage,
   SourceObservation,
@@ -8,7 +7,6 @@ import type {
 } from "@oc/contract/experience";
 import type { AuthorityReadSet } from "@oc/contract/authority-read";
 import {
-  buildFocus,
   buildInfra,
   buildProjects,
   buildTeam,
@@ -28,14 +26,6 @@ function observations(value: AuthorityReadSet): Record<string, SourceObservation
         : { ok: source.ok, state: source.state, fetched_at: source.fetched_at },
     ]),
   ) as Record<string, SourceObservation>;
-}
-
-export function overviewOf(value: AuthorityReadSet): CockpitOverview {
-  return redactPage({
-    assembled_at: value.observed_at,
-    focus: buildFocus(value),
-    sources: observations(value),
-  });
 }
 
 export function spacePageOf(value: AuthorityReadSet): SpacePage {

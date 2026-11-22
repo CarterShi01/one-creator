@@ -1,6 +1,6 @@
 """Project adapters, loaded lazily so declaration reads need no Storage."""
 
-__all__ = ["ContentProjectContextStorage", "ObjectDbKnowledgePromotionRepository", "ObjectDbProjectRepository", "ProjectDocumentNotFound", "ProjectDocuments", "ProjectNotFoundError", "ProjectResourceSearch", "ProjectResources"]
+__all__ = ["ContentProjectContextStorage", "ObjectDbKnowledgePromotionRepository", "ObjectDbProjectRepository", "ProjectNotFoundError", "ProjectResourceSearch"]
 
 
 def __getattr__(name: str):
@@ -10,12 +10,6 @@ def __getattr__(name: str):
     if name in {"ObjectDbProjectRepository", "ProjectNotFoundError"}:
         from .objectdb_repository import ObjectDbProjectRepository, ProjectNotFoundError
         return {"ObjectDbProjectRepository": ObjectDbProjectRepository, "ProjectNotFoundError": ProjectNotFoundError}[name]
-    if name in {"ProjectDocumentNotFound", "ProjectDocuments"}:
-        from .documents import ProjectDocumentNotFound, ProjectDocuments
-        return {"ProjectDocumentNotFound": ProjectDocumentNotFound, "ProjectDocuments": ProjectDocuments}[name]
-    if name == "ProjectResources":
-        from .resources import ProjectResources
-        return ProjectResources
     if name == "ProjectResourceSearch":
         from .resource_search import ProjectResourceSearch
         return ProjectResourceSearch

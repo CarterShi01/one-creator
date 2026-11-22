@@ -23,7 +23,6 @@ from ..modules.project.application import (
 from ..modules.project.context_storage import ProjectContextStorage
 from ..modules.project.adapters.content_storage import ContentProjectContextStorage
 from ..modules.project.adapters.resource_search import ProjectResourceSearch
-from ..modules.project.adapters.declarations import catalog as project_declarations
 from ..modules.reconciliation.adapters import ObjectDbReconciliationRepository
 from ..modules.reconciliation.application import (
     AgentSelfDescriptionApplication, ReconciliationApplication,
@@ -283,7 +282,6 @@ class ApplicationServices:
         # Project Types are mandatory Team Role contracts. The selected local
         # or ExpertCompose-backed catalog is the only resolver authority.
         self.project_api.type_role_resolver = self.team_api.resolve_project_types
-        project_declarations.configure_team_view(self.team_api)
         self.work_api = WorkApplication(
             ObjectDbWorkStore(factory=self.relational),
             changes=self.resource_changes,

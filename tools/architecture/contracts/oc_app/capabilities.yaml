@@ -3,7 +3,7 @@ as_of: 2026-11-06
 compiled_baseline:
   git_sha: 627ea899+hermes-core-exit
   command: uv run contexture inspect --all --json
-  expected_tool_count: 127
+  expected_tool_count: 126
 derivation:
   id: "tool://<current_ref>"
   current_ref/route: "each tools[].ref; host routes are enumerated separately"
@@ -102,7 +102,6 @@ tools:
   - {ref: project/resource/append, read_only: false}
   - {ref: project/resource/decide-knowledge-promotion, read_only: false}
   - {ref: project/resource/get-knowledge-promotion, read_only: true}
-  - {ref: project/resource/ingest-adr, read_only: false}
   - {ref: project/resource/list, read_only: true}
   - {ref: project/resource/list-knowledge-promotions, read_only: true}
   - {ref: project/resource/read, read_only: true}

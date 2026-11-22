@@ -7,15 +7,6 @@
  * 页面契约只消费按资源组合的投影；不写任何真相源(§0 法则 2)。
  */
 
-export interface FocusFrame {
-  mainline: string;
-  weekly: string[];
-  notdoing: string[];
-  /** Stable targets are optional; display text alone is never treated as identity. */
-  mainline_ref?: string;
-  weekly_refs?: string[];
-}
-
 export type Severity = "critical" | "high" | "info" | "ok";
 
 export interface Ref {

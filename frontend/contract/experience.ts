@@ -1,5 +1,4 @@
 import type {
-  FocusFrame,
   InfraGroup,
   ProjectGroup,
   TeamSummary,
@@ -19,13 +18,6 @@ export type SourceObservation = {
   detail?: string;
   fetched_at?: string | null;
 };
-
-/** The bounded Today response. It is a request-time composition, not a snapshot. */
-export interface CockpitOverview {
-  assembled_at: string;
-  focus: FocusFrame;
-  sources: Record<string, SourceObservation>;
-}
 
 /** Space route composition for Project, Team, Work and Architecture. */
 export interface SpacePage {

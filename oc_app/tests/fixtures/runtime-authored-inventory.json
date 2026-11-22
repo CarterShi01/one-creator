@@ -27,9 +27,6 @@
    "ref": "project/resource/search"
   },
   {
-   "ref": "project/resource/ingest-adr"
-  },
-  {
    "ref": "project/resource/list"
   },
   {
@@ -727,8 +724,8 @@
   },
   {
    "ref": "work/root-task-execution/root-task-result/project-knowledge",
-   "instructions": "This is the Root Task's long-term knowledge decision, not a copy of its whole Context. Review the Root findings and select only conclusions that remain useful across future Tasks. A proposal must cite this Root Task's findings.md and may cite only sources in the same Root Context. Choose one of product, design, adr, research, runbook, or reference; rewrite the result as a standalone curated document and use a stable idempotency key. Once approved it is written to project://<project>/context/<genre>/<path>; to replace an existing document, pass its current etag as expected_target_etag. If no result deserves long-term publication, report that decision and create no candidate. Founder review may remain pending; report pending, rejected, or applied exactly as returned and never bypass approval or claim that a proposal is already published.",
-   "source_sha256": "c32909bb7d9d52421e813c3652e69209122c556132ba0afa6c09098747db5cdc",
+   "instructions": "This is the Root Task's long-term knowledge decision, not a copy of its whole Context. Review the Root findings and select only conclusions that remain useful across future Tasks. A proposal must cite this Root Task's findings.md and may cite only sources in the same Root Context. Choose one of product, design, adr, research, runbook, or reference; rewrite the result as a standalone curated document and use a stable idempotency key. Once approved it is written to project://<project>/context/<genre>/<path>; to replace an existing document, pass its current etag as expected_target_etag. If no result deserves long-term publication, report that decision and create no candidate. The owner's review may remain pending; report pending, rejected, or applied exactly as returned and never bypass approval or claim that a proposal is already published.",
+   "source_sha256": "7bcaed2084aee124d396547268744e295f5a36729445102a74c0f71a619f1cfc",
    "uses": []
   },
   {

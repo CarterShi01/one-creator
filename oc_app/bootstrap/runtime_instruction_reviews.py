@@ -40,7 +40,7 @@ _PINS = {
     "work/root-task-execution": "bd429c6b5bd6de5c1d2de808eac309a8a128b17bdfe92e773ccedd5b7ac68ac5",
     "work/root-task-execution/root-task-result": "5aaedcafc84bbaf08cd0172bf68ad2ec43ee9cc367554ee60f8cf31f60522cc9",
     "work/root-task-execution/root-task-result/task-result": "ca486ea4a1c735bc2be0254bb623e1de69279ee9e8aaf10e126bdec3f80f2b7c",
-    "work/root-task-execution/root-task-result/project-knowledge": "c32909bb7d9d52421e813c3652e69209122c556132ba0afa6c09098747db5cdc",
+    "work/root-task-execution/root-task-result/project-knowledge": "7bcaed2084aee124d396547268744e295f5a36729445102a74c0f71a619f1cfc",
     "infrastructure": "51fd9eb626e2f77914d8b0ecefee97601d4f61f595c41a7d6cf28ccda615c31d",
     "infrastructure/machines": "1787f221bc75e552d14bcb647e1f80c05d50dfa7b427231d8e3982be9f3af8e6",
     "team": "f5a97e94a9ecc9f823d55ba571fadf706a83daaf0fe70dbf0cb9e6d1a0707fea",

@@ -13,18 +13,12 @@ from oc_app.modules.account.adapters import credentials, users
 from oc_app.modules.account.application.service import (
     AccountApplication, client_credential_label,
 )
-from oc_app.modules.project.adapters.declarations import catalog as project_declarations
 
 
 def main() -> int:
-    class DeclarationProjects:
-        def list_projects(self) -> dict:
-            rows = project_declarations.load_projects()
-            return {"count": len(rows), "projects": rows}
-
     from oc_app.tests.account_sql_fixture import account_store, bind
     with tempfile.TemporaryDirectory() as temporary, bind(
-        account_store(Path(temporary) / 'oc.db', project_api=DeclarationProjects())
+        account_store(Path(temporary) / 'oc.db')
     ) as store:
         assert users.ensure_owner("alice")["ok"]
         ledger = store.factory.path

@@ -39,7 +39,7 @@ class Project(BaseModel):
     types: Annotated[list[ProjectType], Field(max_length=16)] = Field(default_factory=list)
     tags: Annotated[list[Tag], Field(max_length=64)] = Field(default_factory=list)
     exposure: Literal["private", "public"] = "private"
-    description: Annotated[str, Field(min_length=1)]
+    description: str = ""
     status: Literal["active", "paused", "archived"] = "active"
     owner_ref: Principal
     revision: Revision

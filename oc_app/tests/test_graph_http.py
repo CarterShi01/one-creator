@@ -186,6 +186,9 @@ async def journey(*, team_root=False):
         surface.module_routes.routes += (
             ApiRoute("GET", "/v1/fixture/assignment", "team_api", "resolve_assignment"),
             ApiRoute("GET", "/v1/fixture/material", "team_api", "capability_material"),
+            # Projects are created by the Agent's project/create action; the
+            # human POST /v1/projects route is gone (round two, 01-4).
+            ApiRoute("POST", "/v1/fixture/project", "project_api", "upsert_project", 201),
         )
         async with bridge.channels.lifespan():
             coordinator = LocalServingCoordinator(
@@ -272,7 +275,7 @@ class ManagedHttpJourneyTests(unittest.IsolatedAsyncioTestCase):
             status, roster = await request(j.app, token=j.token)
             self.assertEqual(status, 200)
             version = roster["roles"][0]["graph_version"]
-            status, project = await request(j.app, method="POST", path="/v1/projects",
+            status, project = await request(j.app, method="POST", path="/v1/fixture/project",
                 token=j.token, body={"slug": "demo", "title": "Demo", "description": "Fixture",
                                      "types": ["worker"]})
             self.assertEqual(status, 201)
@@ -286,13 +289,13 @@ class ManagedHttpJourneyTests(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(status, 200)
             self.assertGreater(material["bytes"], 0)
             status, _ = await request(j.app, token=j.token, method="POST",
-                path="/v1/projects", body={"slug": "invisible", "expected_revision": 1})
+                path="/v1/fixture/project", body={"slug": "invisible", "expected_revision": 1})
             self.assertEqual(status, 403)
 
     async def test_generation_publish_during_worker_keeps_old_response_then_fresh(self):
         async with journey() as j:
             # Establish the owner-authorized Project used by Distribution.
-            status, _ = await request(j.app, method="POST", path="/v1/projects",
+            status, _ = await request(j.app, method="POST", path="/v1/fixture/project",
                 token=j.token, body={"slug": "demo", "title": "Demo", "description": "Fixture",
                                      "types": ["worker"]})
             self.assertEqual(status, 201)

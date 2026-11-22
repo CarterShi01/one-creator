@@ -90,6 +90,7 @@ CREATE INDEX IF NOT EXISTS ix_project_binding_owner
   ON project_binding_ticket(owner_ref, state, expires_at);
 """
 
+# Dropped by retired.drop.v8 (round two): the cutover command is gone.
 PROJECT_TREE_SCHEMA_SQL = """
 CREATE TABLE IF NOT EXISTS project_tree_cutover (
   id            INTEGER PRIMARY KEY CHECK(id = 1),

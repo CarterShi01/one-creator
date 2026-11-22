@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import re
 from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import datetime, timezone
@@ -12,7 +11,6 @@ from oc_app.platform.change_emission import emit_change
 from oc_app.platform.resource_changes import ChangePublisher
 
 from . import commands
-from .navigation import ManagedProjectNavigation
 from .ports import ProjectRepository
 
 
@@ -34,25 +32,11 @@ class ProjectApplication:
     actor_ref: Callable[[], str] | None = None
     on_project_created: Callable[[Any], None] | None = None
     type_role_resolver: Callable[[list[str]], dict] | None = None
-    navigation_producer: ManagedProjectNavigation | None = None
     changes: ChangePublisher | None = None
 
     def navigation_snapshot(self) -> dict:
         from .navigation import navigation_snapshot
         return navigation_snapshot(self)
-
-    def review_navigation(self, *, idempotency_key: str, correlation_id: str,
-                          expires_at: str) -> dict:
-        if self.navigation_producer is None:
-            raise ValueError("managed_project_navigation_unavailable")
-        return self.navigation_producer.review(
-            idempotency_key=idempotency_key, correlation_id=correlation_id, expires_at=expires_at,
-        )
-
-    def commit_navigation(self, review: dict, *, approval_ref: str) -> dict:
-        if self.navigation_producer is None:
-            raise ValueError("managed_project_navigation_unavailable")
-        return self.navigation_producer.commit(review, approval_ref=approval_ref)
 
     def list_projects(self) -> dict:
         rows = self.repository.projects()
@@ -312,40 +296,6 @@ class ProjectApplication:
         hits = self.resource_search.find(query.strip(), projects=sorted(visible), limit=limit)
         return {"query": query.strip(), "mode": "semantic", "hits": hits, "count": len(hits)}
 
-    def ingest_resource_adr(self, *, project: str, markdown: str) -> dict:
-        frontmatter = self._adr_frontmatter(markdown)
-        identifier = frontmatter.get("id")
-        if not identifier:
-            raise ValueError("ADR frontmatter requires id/title/status")
-        statement = self._adr_y_statement(markdown)
-        entry = (
-            f"- ADR {identifier} [{frontmatter.get('status', '?')}] "
-            f"{frontmatter.get('title', '')}"
-            + (f" — {statement}" if statement else "")
-        )
-        subject = f"project://{project}"
-        destination = "resources/memory/memory.md"
-        try:
-            current = self.read_resource(
-                subject, ref=f"{subject}/context/{destination}",
-                byte_budget=1_048_576,
-            )
-        except FileNotFoundError:
-            body = "## ADRs(从 repo 吸收)\n" + entry
-        else:
-            if entry in str(current.get("content") or ""):
-                return {
-                    "ref": f"{subject}/context/{destination}", "project": project,
-                    "adr": identifier, "title": frontmatter.get("title"),
-                    "deduped": True, "appended_bytes": 0,
-                }
-            body = entry
-        result = self.append_resource(subject, destination=destination, body=body)
-        return {
-            **result, "project": project, "adr": identifier,
-            "title": frontmatter.get("title"), "deduped": False,
-        }
-
     def _context_subject(self, subject_ref: str, *, write: bool) -> str:
         value = str(subject_ref)
         if not value.startswith("project://"):
@@ -394,26 +344,6 @@ class ProjectApplication:
         if not slug:
             raise RuntimeError("knowledge promotion does not identify its Project")
         self._require_type_roles(self.repository.project(slug).types)
-
-    @staticmethod
-    def _adr_frontmatter(markdown: str) -> dict[str, str]:
-        match = re.match(r"\s*---\n(.*?)\n---", str(markdown or ""), re.S)
-        found: dict[str, str] = {}
-        if not match:
-            return found
-        for line in match.group(1).splitlines():
-            item = re.match(r'\s*([A-Za-z_]+):\s*"?([^"\n]+?)"?\s*$', line)
-            if item and item.group(1) in {"id", "title", "status", "date"}:
-                found[item.group(1)] = item.group(2).strip()
-        return found
-
-    @staticmethod
-    def _adr_y_statement(markdown: str) -> str:
-        match = re.search(
-            r"^>\s*\*\*Y-statement[^*]*\*\*\s*[:：]?\s*(.+)$",
-            str(markdown or ""), re.M,
-        )
-        return match.group(1).strip().rstrip("。").strip()[:300] if match else ""
 
     @staticmethod
     def _context_path(slug: str, ref: str) -> str:

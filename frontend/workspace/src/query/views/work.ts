@@ -127,19 +127,12 @@ function base64Bytes(content: string): number {
   return content.length / 4 * 3 - padding;
 }
 
-export type ProjectResourceOperation = "write" | "upload" | "append" | "mkdir" | "move" | "trash" | "restore" | "ingest-adr";
+export type ProjectResourceOperation = "write" | "upload" | "append" | "mkdir" | "move" | "trash" | "restore";
 
 /** `POST /api/projects/:p/resources/:operation`, with Panel's input checks. */
 export function mutateProjectResource(reader: OcReader, project: string, operation: ProjectResourceOperation, row: Record<string, unknown>): Promise<unknown> {
   requireProject(project);
   const subjectRef = `project://${project}`;
-  if (operation === "ingest-adr") {
-    if (typeof row.markdown !== "string" || !row.markdown || row.markdown.length > 1_048_576
-        || Object.keys(row).some((key) => key !== "markdown")) {
-      throw rejected(400, "invalid_project_resource_adr");
-    }
-    return reader.post("/v1/project-resources/ingest-adr", { project, markdown: row.markdown });
-  }
   if (operation === "upload") {
     const ref = String(row.ref ?? "");
     const content = row.content;

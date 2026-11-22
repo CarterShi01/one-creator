@@ -46,7 +46,6 @@ TEST_MODULES = (
     "check_tenant_access_administration",
     "check_project_domain",
     "check_project_resources",
-    "check_project_tree_cutover",
     "check_project_access_matrix",
     "check_reconciliation_contract",
     "check_reconciliation_saga",

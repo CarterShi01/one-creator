@@ -9,7 +9,6 @@ import tempfile
 from oc_app.modules.project.adapters import ObjectDbProjectRepository
 from oc_app.modules.project.adapters.project_files import (
     ProjectFilesFactory,
-    ProjectResourceAuditError,
     ProjectResourceConflict,
     ProjectResourceLimit,
 )
@@ -59,8 +58,7 @@ def main() -> int:
             resource_search=ResourceSearch(),
         )
 
-        events: list[dict] = []
-        file_factory = ProjectFilesFactory(content.store, audit=events.append)
+        file_factory = ProjectFilesFactory(content.store)
         files = file_factory.for_project("founder", "demo")
         files.mkdir("resources/files")
         created = files.write("resources/files/a.bin", b"\x00\xff\r\ncontent")
@@ -86,7 +84,6 @@ def main() -> int:
             trashed_by_founder["trash_id"], prefix="resources",
         )
         assert restored_by_member["path"] == "resources/files/a.bin"
-        assert events[-1]["principal"] == "member" and events[-1]["project"] == "demo"
         try:
             file_factory.for_project("member", "other").restore(
                 trashed_by_founder["trash_id"], prefix="resources",
@@ -107,21 +104,6 @@ def main() -> int:
         else:
             raise AssertionError("Project Resource quota was not enforced")
         limited.write("resources/a", b"1234567", expected_etag=first_limited["etag"])
-
-        def broken_audit(_event):
-            raise RuntimeError("audit unavailable")
-
-        audited = ProjectFilesFactory(
-            content.store, audit=broken_audit,
-        ).for_project("founder", "audit")
-        try:
-            audited.write("resources/committed", b"retained")
-        except ProjectResourceAuditError as failure:
-            assert failure.committed is True
-            assert failure.envelope["project"] == "audit"
-        else:
-            raise AssertionError("committed audit failure was hidden")
-        assert audited.read("resources/committed")["data"] == b"retained"
 
         written = app.write_resource(
             "project://demo", ref="resources/overview.md",
@@ -207,19 +189,6 @@ def main() -> int:
         assert any(hit["ref"] == written["ref"] for hit in hits["hits"])
         assert app.search_resources("Durable", tag="missing")["count"] == 0
 
-        adr = """---
-id: "0144"
-title: "Project Tree"
-status: accepted
-date: 2026-10-20
----
-
-> **Y-statement**: Keep one Project tree.
-"""
-        first = app.ingest_resource_adr(project="demo", markdown=adr)
-        second = app.ingest_resource_adr(project="demo", markdown=adr)
-        assert first["deduped"] is False and second["deduped"] is True
-
         try:
             app.read_resource("project://demo", ref="project://other/context/resources/a.md")
         except PermissionError:
@@ -233,7 +202,7 @@ date: 2026-10-20
         else:
             raise AssertionError("generic Resource write bypassed Task Context lifecycle")
 
-    print("Project Resources: tree mutations, search, append, ADR and Task Context isolation pass")
+    print("Project Resources: tree mutations, search, append and Task Context isolation pass")
     return 0
 
 
