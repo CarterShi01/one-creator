@@ -78,6 +78,19 @@ S4（新动作）已提交；前端通用部件 S5 与四个资源的迁移 S6 �
 | R1-21 | `tools/verification/deployment_contract/wire-baseline.json` 只能对着活的服务重新生成，第一轮是手工删的；它本来就缺 reconciliation 和 agent 的条目 | `tools/verification/deployment_contract/wire-baseline.json` | 在测试机上重新生成一次 | 系统 |
 | R1-22 | 测试机上还没做的验收：每个新动作在真实 Agent（至少 Claude Code、Codex）里完整执行一次；已有实例从旧版本升级（删除迁移与图节点退役）；旧客户端连新服务端；客户端带着持久表的升级 | 实施计划第十三节 | 交测试机 | 系统 |
 
+### 第一轮 S6 之后补充（2026-11-22）
+
+| 编号 | 问题 | 证据 | 第二轮建议 |
+|---|---|---|---|
+| R1-S6-1 | 团队「我沉淀的」是近似判断：服务端没有「内置 / 自建」标记，凡被已批准草案点名的成员都算我沉淀的，批准过的内置成员编辑会把它移到这一组 | `frontend/workspace/src/surfaces/operations/team-page.tsx` | 修：服务端给成员加来源字段 |
+| R1-S6-2 | 设计里成员对象上的「给它加能力」没有登记成动作 | 动作目录 `oc_app/capabilities/team/actions.py` | 待定：加一个 `team/add-skill`，或并入「沉淀能力」 |
+| R1-S6-3 | 成员级 Activity 为空：团队历史记录不带成员 | `query/views/resource-activity.ts` | 修：变更通知带上成员 |
+| R1-S6-4 | 自动化 › 消息仍用旧的 `ModuleActions` 按钮组件 | `frontend/workspace/src/surfaces/actions/` | 并：自动化迁到资源页模板时一起删 |
+| R1-S6-5 | System E2E 三条旅程仍操作已删除的页面 | `frontend/web/e2e-system/journeys/{workspace/project-resources,work/task-lifecycle,information/triage-lifecycle}` | 修：在有真实服务的环境里改写 |
+| R1-S6-6 | 功能区部分命令图标是占位圆点；窄屏下右上图例被截断 | `surfaces/resource/` | 修：补正式图标，图例在窄屏下折行或收起 |
+| R1-S6-7 | 「Agent 与连接」旧名还在客户端连接流程和网页设备设置页 | `frontend/client/src/connection/ConnectionApplication.tsx`、`frontend/web/src/app/setup/DeviceSetupApplication.tsx` | 修：随连接那一轮统一叫法 |
+| R1-S6-8 | 自述页不在系统 › 文件里显示 | 系统 › 文件只认 projects/team/work | 修：文件树加 agents 目录 |
+
 ## 一、背景
 
 ### 1.1 为什么分两轮
