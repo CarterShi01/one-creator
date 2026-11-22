@@ -129,7 +129,7 @@ def _catalog() -> None:
     assert [row["ref"] for row in catalog.list_actions("team", target="")["actions"]] == [
         "team/consult", "team/capture", "team/hire", "team/organize", "team/gaps"]
     assert [row["ref"] for row in catalog.list_actions("team", target="member")["actions"]] == [
-        "team/assign"]
+        "team/capture-member", "team/assign"]
     for wrong in (dict(target="file"), dict(kind="manual")):
         try:
             catalog.list_actions(**wrong)

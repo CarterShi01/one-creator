@@ -41,11 +41,15 @@ class TeamApplication:
     managed_authoring: ManagedTeamAuthoring | None = None
     changes: ChangePublisher | None = None
 
-    def _save_drafts(self, rows: list[dict], draft_id: str) -> None:
+    def _save_drafts(self, rows: list[dict], draft_id: str, *, decided: bool = False) -> None:
         self.drafts.save(rows)
-        emit_change(self.changes, "team", draft_id, scope={
-            "read_path": "/v1/team/draft", "query": {"draft_id": draft_id},
-        })
+        scope: dict = {"read_path": "/v1/team/draft", "query": {"draft_id": draft_id}}
+        row = next((row for row in rows if row.get("draft_id") == draft_id), None)
+        profile = _draft_profile(row) if decided and row is not None else None
+        if profile:
+            # A decision changes one member: its page and Activity group the change there.
+            scope["profile"] = profile
+        emit_change(self.changes, "team", draft_id, scope=scope)
 
     def profile_descriptors(self) -> tuple[ProfileDescriptor, ...]:
         """Typed declaration view for peer modules; never expose Role objects."""
@@ -65,8 +69,10 @@ class TeamApplication:
         self.require_tenant("read")
         rows = [profile.to_dict() for profile in self.catalog.profiles()]
         candidates = self._candidates()
-        return {"count": len(rows), "roles": rows,
-                "candidates": candidates, "groups": {"培养中": len(candidates)}}
+        groups = {"内置": sum(row["origin"] == "builtin" for row in rows),
+                  "我沉淀的": sum(row["origin"] == "captured" for row in rows),
+                  "培养中": len(candidates)}
+        return {"count": len(rows), "roles": rows, "candidates": candidates, "groups": groups}
 
     def _candidates(self) -> list[dict]:
         try:
@@ -89,7 +95,7 @@ class TeamApplication:
                 continue
             if not is_candidate_member(spec):
                 continue
-            rows.append({"name": spec["profile"], "description": spec["description"],
+            rows.append({"name": spec["profile"], "origin": "candidate", "description": spec["description"],
                          "hand": spec["hand"], "project": spec.get("project", ""),
                          "group": "培养中", "status": "candidate",
                          "draft_id": draft["draft_id"], "title": draft.get("title") or spec["profile"],
@@ -308,7 +314,7 @@ class TeamApplication:
             raise ValueError("Team draft body must be a YAML mapping")
         updated = decide_draft(rows[index], decision=decision,
                                decided_by=actor.principal_id, at=self.clock(), note=note)
-        rows[index] = updated; self._save_drafts(rows, draft_id)
+        rows[index] = updated; self._save_drafts(rows, draft_id, decided=True)
         result = (updated.get("decision") or {}).get("result")
         return {"ok": True, "draft_id": draft_id, "result": result,
                 "draft": self._public_draft(updated)}
@@ -382,7 +388,7 @@ class TeamApplication:
             updated["graph"] = {**updated["graph"], "outbox": "cancelled"}
         rows[index] = updated
         # One existing Team SQL CAS persists the decision and pending outbox.
-        self._save_drafts(rows, row["draft_id"])
+        self._save_drafts(rows, row["draft_id"], decided=True)
         result = {"ok": True, "draft_id": row["draft_id"],
             "result": updated["decision"]["result"], "draft": self._public_draft(updated)}
         if decision == "approve" and getattr(self.managed_authoring, "auto_dispatch", False):
@@ -454,6 +460,15 @@ class TeamApplication:
         if not detail and value.get("body"):
             value["body_preview"] = str(value.pop("body"))[:1200]
         return value
+
+
+def _draft_profile(row: dict) -> str:
+    """The member a draft changes: its typed body's ``profile``, else its name."""
+    try:
+        spec = parse_graph_draft(str(row.get("body") or ""))
+    except ValueError:
+        spec = None
+    return str((spec or {}).get("profile") or row.get("name") or "")
 
 
 __all__ = ["TeamActor", "TeamApplication"]

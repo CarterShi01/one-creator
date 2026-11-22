@@ -55,6 +55,11 @@ export interface SpaceHistoryEntry {
   readonly before: string | null;
   readonly after: string | null;
   readonly revision?: number;
+  /** Team rows: the commit reason (an approved draft's title). */
+  readonly reason?: string | null;
+  /** Team rows of an approved draft: the member it changed. */
+  readonly profile?: string;
+  readonly draft_id?: string;
 }
 
 export interface SpaceHistoryPage {

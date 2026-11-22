@@ -169,6 +169,7 @@ _PINS = {
     "team/organize": "407312b075f31549122d02e4e604e9189d79a7af6c9e2b11f4f595a3d614130c",
     "team/gaps": "540b35456da185d0f6f8ce6333baa290f28a11ee5a25a82f4bc878ede550d201",
     "work/task-context": "68abbc96e8009d21fe11047f6d60c601d6bb5363119e92a6944ff134449983ac",
+    "team/capture-member": "a328fe913a4c512592f031805b28a2c1d9a980883c987a0a24973070d46f946d",
 }
 
 # Exact surrounding spans distinguish navigation from names in comparisons,

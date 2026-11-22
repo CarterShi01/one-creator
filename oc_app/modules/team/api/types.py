@@ -115,9 +115,14 @@ class ProfileDescriptor:
     is_orchestrator: bool = False
     compatible_harnesses: tuple[str, ...] = ()
     graph_version: ProfileGraphVersion | None = None
+    #: ``builtin`` (shipped with OC, seeded or upgraded in) or ``captured`` (added
+    #: by an approved draft). Derived from the accepted graph, never stored.
+    origin: str = "builtin"
+    #: What the accepted graph calls the member now; a renamed Role keeps its ``name``.
+    title: str = ""
 
     def to_dict(self) -> dict:
-        value = {"name": self.name, "hand": self.hand, "project": self.project,
+        value = {"name": self.name, "title": self.title or self.name, "origin": self.origin, "hand": self.hand, "project": self.project,
                 "division": self.division, "model": self.model,
                 "description": self.description,
                 "execution": {"fallback_hands": list(self.fallback_hands)},

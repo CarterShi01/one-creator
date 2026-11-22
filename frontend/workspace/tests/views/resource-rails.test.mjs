@@ -66,6 +66,7 @@ const history = [
   { id: "h3", source: "files", at: "2026-11-22T09:00:00Z", actor: "u1", op: "write", path: "projects/finance/plan.md", size: 1, before: null, after: "b" },
   { id: "h4", source: "files", at: "2026-11-22T09:10:00Z", actor: "u1", op: "write", path: "work/7/context/notes.md", size: 1, before: null, after: "c" },
   { id: "team:3", source: "team", at: "2026-11-20T10:00:00Z", actor: "u1", op: "commit", path: "team", size: null, before: null, after: "d", reason: "增加回滚检查" },
+  { id: "team:4", source: "team", at: "2026-11-20T11:00:00Z", actor: "u1", op: "commit", path: "team", size: null, before: null, after: "e", reason: "加一项审查", profile: "dev", draft_id: "trd_1" },
 ];
 
 test("history rows map to resources and objects with plain summaries", () => {
@@ -76,7 +77,10 @@ test("history rows map to resources and objects with plain summaries", () => {
     ["project", "finance", "更新了「plan」"],
     ["work", "7", "更新了「notes」"],
     ["team", "", "改动了团队：增加回滚检查"],
+    ["team", "dev", "改动了成员「dev」：加一项审查"],
   ]);
+  // A member's Activity holds the approved drafts that changed it.
+  assert.deepEqual(filterActivity(rows, "team", { kind: "member", id: "dev" }).map((row) => row.key), ["team:4"]);
 });
 
 test("an unseen Agent change notice turns later rows of that object into receipts, on top, newest first", () => {

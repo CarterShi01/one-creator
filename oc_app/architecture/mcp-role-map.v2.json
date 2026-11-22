@@ -1,5 +1,5 @@
 {
-  "content_digest": "sha256:1602fc67abda406b399f3b5b20151e46979d3cc4c38da9c368b28fa599069a6d",
+  "content_digest": "sha256:5946b96dbdf6d69e3bd25656c43627000c343728fe3e6ddba8061bae423aea96",
   "schema": "oc.mcp-role-map/2",
   "surfaces": [
     {
@@ -12,10 +12,10 @@
           "name": "one-creator",
           "view": "model"
         },
-        "content_digest": "sha256:7e55a5e86facc5ec8036d6b99021a232040651ba34aa9f77df7b1858fac6fcc7",
+        "content_digest": "sha256:cbf83a484eb14ec6e98266a932d58fda26aec5e8ef69fe2370190ca4461a8023",
         "counts": {
           "role": 70,
-          "skill": 76,
+          "skill": 77,
           "tool": 119
         },
         "nodes": [
@@ -5147,6 +5147,11 @@
               },
               {
                 "kind": "skill",
+                "ref": "team/capture-member",
+                "slot": "skill"
+              },
+              {
+                "kind": "skill",
                 "ref": "team/hire",
                 "slot": "skill"
               },
@@ -7219,6 +7224,7 @@
           {
             "dependents": [
               "team/consult",
+              "team/capture-member",
               "team/hire",
               "team/assign",
               "team/organize",
@@ -7436,6 +7442,7 @@
           {
             "dependents": [
               "team/capture",
+              "team/capture-member",
               "team/hire",
               "team/organize"
             ],
@@ -7499,6 +7506,7 @@
           {
             "dependents": [
               "team/capture",
+              "team/capture-member",
               "team/hire",
               "team/organize"
             ],
@@ -7768,12 +7776,36 @@
           },
           {
             "dependents": [],
+            "description": "Propose adding a method that proved useful to one Team member as a Skill, as a draft the person decides on.",
+            "extensions": {},
+            "kind": "skill",
+            "members": [],
+            "name": "capture-member",
+            "ordinal": 41,
+            "parent_ref": "team",
+            "plane": "model",
+            "presentation": null,
+            "ref": "team/capture-member",
+            "role": null,
+            "skill": {
+              "authored_instructions": "> 这是 OC 的动作 `team/capture-member`。OC 自己不做任何事，下面每一步都由你通过 OC 的工具完成。\n> 开始前用一句话告诉用户你要做什么。写入任何内容之前，先把将要新增、修改的内容完整列给用户，得到明确同意后才写；用户没有同意的部分不写。OC 的工具不能删除内容：需要删除时只列出建议，由用户自己处理。\n> 做完后用几句普通人能看懂的话说明：改了什么、放在哪里、还有什么没做。\n\n# 给它沉淀能力：把证明有用的方法变成这个成员的一项能力的草案\n\n用户点名的就是这一个成员。这个动作只产生一份草案，草案不会直接改动团队；用户在 OC 里批准后，这个成员才多出这项能力。\n做法与 `team/capture` 相同，只是落点固定为这一个成员。\n\n1. 用 `team/ops/inspect/get-role` 读这个成员：它负责什么、已经会哪些能力。找不到就停下来告诉用户。\n2. 和用户确认要沉淀的是哪个方法：它解决什么问题、在什么情况下用、步骤是什么。\n   只在这一次碰巧有用、换个场合不成立的方法，建议用户不要沉淀；明显不属于这个成员职责的方法，建议用户改用 `team/capture`。\n3. 这个成员已有相同或相近的能力时，改写那项能力（`update_skill`），不要再加一项；\n   用 `team/ops/govern/list-drafts` 看是否已有类似的草案，已经有的就告诉用户，不重复提。\n4. 写草案正文。正文必须是下面这种格式的一份 YAML，否则 OC 不接收：\n\n   ```yaml\n   schema: oc.team-graph-draft/1\n   op: add_skill                # 改写已有能力时写 update_skill\n   profile: dev                 # 就是这个成员的名字\n   skill: review-diff           # 能力的名字：小写字母、数字和连字符\n   description: 合并前审一遍改动，找出风险和漏测\n   instructions: |\n     在什么情况下用：……\n     怎么做：\n     1. ……\n     2. ……\n     为什么这样做：……\n     出处：这次会话里证明有效的做法。\n   ```\n\n   不要加这里没有列出的字段。\n5. 把草案完整列给用户：改动的种类、成员、能力名、正文、理由、预期效果。\n6. 用户同意后，用 `team/ops/govern/create-draft` 提交：`body` 填第 4 步的 YAML，`name` 填能力名，\n   `target_scope` 填 `resource`，`kind` 填 `skill`，`title`、`reason`、`effect` 用普通中文写清楚。\n   OC 退回时按它给出的原因改正后再提交。\n7. 告诉用户草案已提交，在 OC 的「团队」页面右侧「待决定」里可以查看并决定；批准前这个成员不会有任何变化。",
+              "effective_instructions": "> 这是 OC 的动作 `team/capture-member`。OC 自己不做任何事，下面每一步都由你通过 OC 的工具完成。\n> 开始前用一句话告诉用户你要做什么。写入任何内容之前，先把将要新增、修改的内容完整列给用户，得到明确同意后才写；用户没有同意的部分不写。OC 的工具不能删除内容：需要删除时只列出建议，由用户自己处理。\n> 做完后用几句普通人能看懂的话说明：改了什么、放在哪里、还有什么没做。\n\n# 给它沉淀能力：把证明有用的方法变成这个成员的一项能力的草案\n\n用户点名的就是这一个成员。这个动作只产生一份草案，草案不会直接改动团队；用户在 OC 里批准后，这个成员才多出这项能力。\n做法与 `team/capture` 相同，只是落点固定为这一个成员。\n\n1. 用 `team/ops/inspect/get-role` 读这个成员：它负责什么、已经会哪些能力。找不到就停下来告诉用户。\n2. 和用户确认要沉淀的是哪个方法：它解决什么问题、在什么情况下用、步骤是什么。\n   只在这一次碰巧有用、换个场合不成立的方法，建议用户不要沉淀；明显不属于这个成员职责的方法，建议用户改用 `team/capture`。\n3. 这个成员已有相同或相近的能力时，改写那项能力（`update_skill`），不要再加一项；\n   用 `team/ops/govern/list-drafts` 看是否已有类似的草案，已经有的就告诉用户，不重复提。\n4. 写草案正文。正文必须是下面这种格式的一份 YAML，否则 OC 不接收：\n\n   ```yaml\n   schema: oc.team-graph-draft/1\n   op: add_skill                # 改写已有能力时写 update_skill\n   profile: dev                 # 就是这个成员的名字\n   skill: review-diff           # 能力的名字：小写字母、数字和连字符\n   description: 合并前审一遍改动，找出风险和漏测\n   instructions: |\n     在什么情况下用：……\n     怎么做：\n     1. ……\n     2. ……\n     为什么这样做：……\n     出处：这次会话里证明有效的做法。\n   ```\n\n   不要加这里没有列出的字段。\n5. 把草案完整列给用户：改动的种类、成员、能力名、正文、理由、预期效果。\n6. 用户同意后，用 `team/ops/govern/create-draft` 提交：`body` 填第 4 步的 YAML，`name` 填能力名，\n   `target_scope` 填 `resource`，`kind` 填 `skill`，`title`、`reason`、`effect` 用普通中文写清楚。\n   OC 退回时按它给出的原因改正后再提交。\n7. 告诉用户草案已提交，在 OC 的「团队」页面右侧「待决定」里可以查看并决定；批准前这个成员不会有任何变化。"
+            },
+            "tool": null,
+            "uses": [
+              "team/ops/inspect/get-role",
+              "team/ops/govern/list-drafts",
+              "team/ops/govern/create-draft"
+            ]
+          },
+          {
+            "dependents": [],
             "description": "Propose a new Team member for a need the person describes, as an add_profile draft they decide on.",
             "extensions": {},
             "kind": "skill",
             "members": [],
             "name": "hire",
-            "ordinal": 41,
+            "ordinal": 42,
             "parent_ref": "team",
             "plane": "model",
             "presentation": null,
@@ -7801,7 +7833,7 @@
             "kind": "skill",
             "members": [],
             "name": "assign",
-            "ordinal": 42,
+            "ordinal": 43,
             "parent_ref": "team",
             "plane": "model",
             "presentation": null,
@@ -7824,7 +7856,7 @@
             "kind": "skill",
             "members": [],
             "name": "organize",
-            "ordinal": 43,
+            "ordinal": 44,
             "parent_ref": "team",
             "plane": "model",
             "presentation": null,
@@ -7850,7 +7882,7 @@
             "kind": "skill",
             "members": [],
             "name": "gaps",
-            "ordinal": 44,
+            "ordinal": 45,
             "parent_ref": "team",
             "plane": "model",
             "presentation": null,

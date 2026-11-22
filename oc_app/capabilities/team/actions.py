@@ -22,6 +22,15 @@ ACTIONS = (
               "team/ops/govern/list-drafts", "team/ops/govern/create-draft"),
     ),
     Action(
+        module="team", name="capture-member", title="给它沉淀能力", target="member",
+        group="new", order=30,
+        hint="让 Agent 把这次证明好用的方法写成这个成员的一项能力的草案，由你决定是否采纳。",
+        description="Propose adding a method that proved useful to one Team member as a Skill, as a draft the person decides on.",
+        sentence="请用 OC 的 team/capture-member，把这次用到的方法沉淀成团队成员「{target}」的一项能力。",
+        uses=("team/ops/inspect/get-role", "team/ops/govern/list-drafts",
+              "team/ops/govern/create-draft"),
+    ),
+    Action(
         module="team", name="hire", title="招新成员",
         group="new", order=10,
         hint="让 Agent 按你说的需要拟一个新成员。它先以「培养中」出现，你批准后才成为正式成员。",

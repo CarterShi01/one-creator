@@ -49,7 +49,10 @@ review（propose + review），再按该摘要批准；带了摘要则只批准�
 `POST /v1/team/draft-decision` / `team/ops/govern/decide-draft`，不需要先单独调 review。
 批准后在同一请求内提交到托管运行图并请求发布。
 团队名册读取（`GET /v1/team/roster`、`list_roster`）另带 `candidates`：由待决的 add_profile 草稿在读取时算出的
-「培养中」成员（只给有 `team.govern` 权限的人），不建表。托管图的版本历史与回滚接口（`/v1/graph/history`、
+「培养中」成员（只给有 `team.govern` 权限的人），不建表；每个成员带 `origin`（`builtin`：种子或核心升级带入的节点；
+`captured`：已批准的 add_profile 草稿新建的 `oc.rt.profile.*` 节点）和 `title`（图里现在的名字），`groups` 给出三组计数。
+团队页的成员集合只读名册；打开一个成员时才读团队树取正文与能力。草稿批准时变更通知的 scope 带 `profile`，
+团队历史条目（`/v1/space/history?path=team`）对草稿提交带 `profile`、`draft_id`，前端据此把它归到成员的 Activity。托管图的版本历史与回滚接口（`/v1/graph/history`、
 `/v1/graph/revert`）保留（`/v1/graph/status`、`/v1/graph/diff` 没有页面使用，已删）；团队页成员对象的「历史版本」用 `/v1/graph/node-history` 列出改过该成员的修订，
 并用带 `node_ids` 的 `/v1/graph/revert` 只退回这个成员。
 草稿经 MCP（`team/capture`、`team/hire`、`team/organize` 与 `team/ops/govern`）、会话归档方案和团队页的「编辑」产生，
@@ -62,7 +65,8 @@ OC 不安装、运行或回读任何 Team 定时任务。主机上由更早版�
 
 Team 的动作（`oc_app/capabilities/team/actions.py`）：集合上「招新成员」`team/hire`（写一份 add_profile 草稿）、
 「沉淀能力」`team/capture`、「问问谁合适」`team/consult`、「整理团队」`team/organize`（update_profile /
-update_skill 草稿）、「盘点缺什么」`team/gaps`（只读）；成员对象上「让它来做」`team/assign`（只读，打开该成员照它的说明做），
+update_skill 草稿）、「盘点缺什么」`team/gaps`（只读）；成员对象上「让它来做」`team/assign`（只读，打开该成员照它的说明做）、「给它沉淀能力」`team/capture-member`（给这一个成员的
+add_skill / update_skill 草稿），
 以及两个直接执行的动作「编辑」`team.edit`（提交一份 update_profile 草稿）和「历史版本」`team.history`（该成员的托管图历史与退回）。
 代码存在这些操作不等于任一后端支持全部操作：managed Graph 与目标验证
 各有显式合同，失败时应返回不支持或不可用，不能把草稿存在显示成已生效。

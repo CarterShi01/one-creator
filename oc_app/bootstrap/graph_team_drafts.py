@@ -25,6 +25,7 @@ never be approved here. The format itself lives in ``oc_app.modules.team.domain.
 from __future__ import annotations
 
 import hashlib
+import re
 from contextlib import contextmanager
 from threading import RLock
 from typing import Any, Iterator, Mapping
@@ -74,12 +75,12 @@ def draft_commands(draft: Mapping[str, Any], spec: Mapping[str, str], definition
     if op == "add_profile":
         if profile_path in paths:
             raise GraphError("identity_conflict", "Team Profile already exists: " + spec["profile"])
-        from .graph_team import PROFILE_EXTENSION
-        node_id = "oc.rt.profile." + seed
+        from .graph_team import DRAFT_PROFILE_PREFIX, PROFILE_EXTENSION
+        node_id = DRAFT_PROFILE_PREFIX + seed
         team = definition.nodes[paths["team"]]
         position = len(team.members.children) if team.members else 0
         metadata = {"schema": "oc.profile-metadata/v1", "profile_id": spec["profile"],
-                    "hand": spec["hand"], "project": spec.get("project", "one-creator"),
+                    "hand": spec["hand"], "project": spec.get("project") or "*",
                     "division": "", "model": "", "fallback_hands": [], "connectors": [],
                     "mcp_bindings": [], "plugins": [], "is_orchestrator": False,
                     "compatible_harnesses": []}
@@ -126,6 +127,23 @@ def draft_commands(draft: Mapping[str, Any], spec: Mapping[str, str], definition
              "target": {"parent_id": paths[profile_path], "slot": "skills", "position": position}}]
 
 
+_DRAFT_REASON = re.compile(r"^Team draft (?P<draft>\S+) · (?P<profile>[^:]+): (?P<title>.*)$", re.S)
+
+
+def draft_reason(draft_id: str, profile: str, title: str) -> str:
+    """The graph commit reason of an approved draft; it names the member it changes."""
+    return f"Team draft {draft_id} · {profile}: {title}"
+
+
+def parse_draft_reason(reason: object) -> dict[str, str] | None:
+    """``{draft_id, profile, title}`` of a draft commit reason, else ``None``."""
+    found = _DRAFT_REASON.match(str(reason or ""))
+    # The authoring port appends its own lines (``Team-subject: ...``) to the reason.
+    return None if found is None else {
+        "draft_id": found["draft"], "profile": found["profile"],
+        "title": found["title"].split("\n", 1)[0]}
+
+
 class DraftProposalSources:
     """``AuthoringSources`` for typed Team drafts over one managed OC graph."""
 
@@ -162,7 +180,8 @@ class DraftProposalSources:
             proposal_id=proposal_id, draft_digest=subject,
             envelope={"schema": "contexture.transaction/v1", "graph_id": self.graph.graph_id,
                       "base_revision": head.revision, "idempotency_key": "oc.draft." + subject[7:39],
-                      "reason": f"Team draft {draft['draft_id']}: {draft.get('title') or spec['op']}",
+                      "reason": draft_reason(str(draft["draft_id"]), spec["profile"],
+                                                str(draft.get("title") or spec["op"])),
                       "correlation_id": str(draft["draft_id"]), "commands": commands},
             source_digest=self.graph.build, identity_digest=self.identity_digest, business_version="1",
             target_id=self.graph.settings.target_id,
@@ -210,5 +229,5 @@ class ManagedTeamDrafts(NativeTeamAuthoring):
         return result
 
 
-__all__ = ["DRAFT_SCHEMA", "DraftProposalSources", "ManagedTeamDrafts", "draft_commands",
+__all__ = ["DRAFT_SCHEMA", "DraftProposalSources", "draft_reason", "parse_draft_reason", "ManagedTeamDrafts", "draft_commands",
            "parse_graph_draft"]
