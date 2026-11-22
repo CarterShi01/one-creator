@@ -198,7 +198,13 @@ function migrateAliases(params: Partial<Record<RouteParam, string>>): void {
   }
   if (params.v === "onboarding" && params.system === "connections") {
     delete params.system;
-    params.connection_view ??= "programs";
+    params.connection_view ??= "members";
+  }
+  if (params.v === "onboarding" && !params.system && params.connection_view === "programs") {
+    // 程序访问 became the 已允许 list of Agent › 接入新 Agent (round two 08-C6).
+    params.v = "agent";
+    params.agent_view = "connect";
+    delete params.connection_view;
   }
   if (params.v === "onboarding" && !params.system && (!params.connection_view || ["machines", "add"].includes(params.connection_view))) {
     params.v = "agent";
@@ -385,7 +391,7 @@ function applyDefaults(params: Partial<Record<RouteParam, string>>): void {
   }
   if (params.v === "onboarding") {
     if (!new Set(["connections", "integrations", "health", "infra", "files", "architecture"]).has(params.system ?? "connections")) delete params.system;
-    if (!params.system && !new Set(["programs", "external-tools", "members", "address", "update"]).has(params.connection_view ?? "")) params.connection_view = "programs";
+    if (!params.system && !new Set(["external-tools", "members", "address", "update"]).has(params.connection_view ?? "")) params.connection_view = "members";
     if (params.system === "health") {
       if (!new Set(["sources", "storage"]).has(params.health_view ?? "sources")) params.health_view = "sources";
       if ((params.health_view ?? "sources") === "sources") delete params.health_view;

@@ -43,10 +43,8 @@ from datetime import datetime, timedelta, timezone
 
 from .sql_store import current
 
-from ..domain import permissions, policies
+from ..domain import policies
 SCHEMA_VERSION = 3
-USERS_FILE = "users.json"
-PLATFORM_DIR = "_platform"
 
 # alphanumeric at both ends, hyphens allowed in the middle, 2 to 32
 # characters. Requiring an alphanumeric ending matches the same slug
@@ -140,33 +138,14 @@ def _find(doc, user_id):
     return None
 
 
-# projection — whatever goes out never carries a secret
-_SECRET_KEYS = ("preferences",)
+# projection — whatever goes out never carries a secret. The retained
+# permission columns are not read: capabilities live in Authorization (06-F17).
+_HIDDEN_KEYS = ("preferences", "permission_profile", "permission_overrides",
+                "permission_revision")
 
 
 def _public(user):
-    public = {k: v for k, v in user.items() if k not in _SECRET_KEYS}
-    try:
-        public.update(permissions.permission_projection(user))
-    except permissions.PermissionPolicyError as error:
-        raise UserStoreError(str(error)) from error
-    return public
-
-
-def _normalize_permission_fields(user):
-    """Persist the canonical Account-owned permission fields.
-
-    Existing schema-v1 users have no permission fields.  They are lazily
-    migrated to the full-collaborator profile on the next Account write, while
-    read projections already expose the same effective default.
-    """
-    try:
-        projection = permissions.permission_projection(user)
-    except permissions.PermissionPolicyError as error:
-        raise UserStoreError(str(error)) from error
-    user["permission_profile"] = projection["permission_profile"]
-    user["permission_overrides"] = projection["permission_overrides"]
-    user["permission_revision"] = projection["permission_revision"]
+    return {k: v for k, v in user.items() if k not in _HIDDEN_KEYS}
 
 
 # validation
@@ -209,9 +188,6 @@ def invite_identity(
                 "role": role,
                 "status": "invited",
                 "session_epoch": 1,
-                "permission_profile": permissions.FULL_COLLABORATOR,
-                "permission_overrides": {},
-                "permission_revision": 1,
                 "created_at": observed,
                 "last_login_at": None,
             }
@@ -419,95 +395,6 @@ def unlink_identity(user_id, issuer):
         return {"ok": True, "user": _public(user)}
 
 
-def permission_migration_report(*, apply=False):
-    """Report or materialize schema-v2 permission fields without secrets.
-
-    The report is intentionally limited to account identity, status and the
-    permission projection. Preferences are never copied into migration output.
-    """
-    from contextlib import nullcontext
-    with file_lock(_lock_path()) if apply else nullcontext():
-        doc = _load()
-        rows = []
-        pending = 0
-        for user in doc["users"]:
-            materialized = all(key in user for key in (
-                "permission_profile", "permission_overrides", "permission_revision",
-            ))
-            projection = permissions.permission_projection(user)
-            if not materialized:
-                pending += 1
-                if apply:
-                    _normalize_permission_fields(user)
-            rows.append({
-                "id": str(user.get("id") or ""),
-                "status": str(user.get("status") or ""),
-                "permission_profile": projection["permission_profile"],
-                "permission_revision": projection["permission_revision"],
-                "effective_permission_count": len(projection["effective_permissions"]),
-                "materialized": materialized or bool(apply),
-            })
-        if apply and pending:
-            _save(doc)
-        return {
-            "ok": True,
-            "schema_version": SCHEMA_VERSION,
-            "apply": bool(apply),
-            "pending": pending,
-            "users": rows,
-        }
-
-
-def set_permissions(
-    user_id,
-    permission_profile=permissions.FULL_COLLABORATOR,
-    permission_overrides=None,
-    expected_revision=None,
-):
-    """Update one account's product capabilities with optimistic locking.
-
-    ``account.manage`` is never accepted as an override.  It remains derived
-    from the immutable owner/member role boundary, so a malformed request
-    cannot silently delegate account administration.
-    """
-    uid = str(user_id or "").strip()
-    if not isinstance(expected_revision, int) or isinstance(expected_revision, bool):
-        raise UserStoreError("expected_permission_revision_required")
-    try:
-        profile = permissions.normalize_profile(permission_profile)
-        overrides = permissions.normalize_overrides(permission_overrides)
-        expected = permissions.permission_revision(expected_revision)
-    except permissions.PermissionPolicyError as error:
-        raise UserStoreError(str(error)) from error
-
-    with file_lock(_lock_path()):
-        doc = _load()
-        user = _find(doc, uid)
-        if user is None:
-            return {"ok": False, "error": "not_found"}
-        try:
-            current = permissions.permission_projection(user)
-        except permissions.PermissionPolicyError as error:
-            raise UserStoreError(str(error)) from error
-        if expected != current["permission_revision"]:
-            return {
-                "ok": False,
-                "error": "revision_conflict",
-                "current": current,
-            }
-        if (
-            profile == current["permission_profile"]
-            and overrides == current["permission_overrides"]
-        ):
-            return {"ok": True, "changed": False, "user": _public(user)}
-
-        user["permission_profile"] = profile
-        user["permission_overrides"] = overrides
-        user["permission_revision"] = current["permission_revision"] + 1
-        _save(doc)
-        return {"ok": True, "changed": True, "user": _public(user)}
-
-
 def set_status(user_id, status):
     try:
         status = policies.validate_status(status)
@@ -567,9 +454,6 @@ def ensure_owner(user_id, display_name=""):
                 "role": "owner",
                 "status": "active",
                 "session_epoch": 1,
-                "permission_profile": permissions.FULL_COLLABORATOR,
-                "permission_overrides": {},
-                "permission_revision": 1,
                 "created_at": _iso(now),
                 "activated_at": _iso(now),
                 "last_login_at": None,
@@ -655,9 +539,6 @@ def bootstrap_identity_owner(
             "role": "owner",
             "status": "active",
             "session_epoch": 1,
-            "permission_profile": permissions.FULL_COLLABORATOR,
-            "permission_overrides": {},
-            "permission_revision": 1,
             "created_at": observed,
             "activated_at": observed,
             "last_login_at": None,
@@ -726,11 +607,6 @@ def _main(argv=None):
     identity_invite.add_argument("--ttl-days", type=int, default=DEFAULT_IDENTITY_CLAIM_TTL_DAYS)
 
     sub.add_parser("list")
-    migration = sub.add_parser(
-        "permissions-migration",
-        help="审计旧账号权限字段；默认 dry-run",
-    )
-    migration.add_argument("--apply", action="store_true")
     for name in ("suspend", "resume", "kick"):
         p = sub.add_parser(name)
         p.add_argument("id")
@@ -763,12 +639,6 @@ def _run_command(args, ap):
             for user in list_users()["users"]:
                 print("%-20s %-8s %-10s %s" % (user["id"], user["role"], user["status"],
                                                user.get("display_name", "")))
-            return 0
-        elif args.cmd == "permissions-migration":
-            print(json.dumps(
-                permission_migration_report(apply=args.apply),
-                ensure_ascii=False, indent=2, sort_keys=True,
-            ))
             return 0
         elif args.cmd in ("suspend", "resume"):
             out = set_status(args.id, "suspended" if args.cmd == "suspend" else "active")

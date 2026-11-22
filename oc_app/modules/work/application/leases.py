@@ -1114,13 +1114,7 @@ class WorkLeaseApplication:
         stored here, so revoking the authorization removes the row.
         """
 
-        if self.connections is None:
-            return []
-        try:
-            rows = list(self.connections() or ())
-        except Exception:
-            # The roster of declared Agents must not fail with Account.
-            return []
+        rows = self._connections()
         declared = {str(row.get("client_id") or "") for row in presences}
         views = []
         for row in rows:
@@ -1140,6 +1134,31 @@ class WorkLeaseApplication:
                 "connected_at": row.get("connected_at") or None,
             })
         return sorted(views, key=lambda item: (item["connected_at"] or "", item["agent_key"]))
+
+    def _connections(self) -> list[dict]:
+        if self.connections is None:
+            return []
+        try:
+            return [row for row in (self.connections() or ()) if isinstance(row, dict)]
+        except Exception:
+            # The roster of declared Agents must not fail with Account.
+            return []
+
+    def _renamed(self) -> dict[str, str]:
+        """client id -> the name the person gave that Agent (Account owns it)."""
+        return {str(row.get("client_id") or ""): clean_text(row.get("display_name"), 120)
+                for row in self._connections() if row.get("display_name")}
+
+    def forget_client(self, owner: str, client_id: str) -> dict:
+        """An Agent was disconnected: its presence rows go (02-21); leases expire as usual."""
+        principal = str(owner or "")
+        client = str(client_id or "")
+        rows = [row for row in self.repository.presences(principal, limit=200)
+                if client and str(row.get("client_id") or "") == client]
+        for row in rows:
+            self.repository.delete_presence(row["agent_key"])
+        emit_change(self.changes, "work", f"principal://{principal}")
+        return {"ok": True, "removed": len(rows)}
 
     def _agent_view(self, presence: dict, *, now: str) -> dict:
         view = {
@@ -1196,6 +1215,16 @@ class WorkLeaseApplication:
             entry["agents"] = sorted(set(entry["agents"]))
         return sorted(machines.values(), key=lambda item: (not item["online"], item["label"]))
 
+    def _roster(self, presences: list[dict], *, now: str) -> list[dict]:
+        renamed = self._renamed()
+        declared = []
+        for row in presences:
+            view = self._agent_view(row, now=now)
+            if renamed.get(view["client_id"]):
+                view["label"] = renamed[view["client_id"]]
+            declared.append(view)
+        return declared + self._connected_only(presences, now=now)
+
     def dispatch_status(self, project: str | None = None) -> dict:
         """What is paused, what is held, what waits, and which Agents can be reached.
 
@@ -1226,8 +1255,7 @@ class WorkLeaseApplication:
             "control": self.repository.control(TENANT_SCOPE),
             "projects": projects,
             "held": held,
-            "agents": ([self._agent_view(row, now=now) for row in presences]
-                       + self._connected_only(presences, now=now)),
+            "agents": self._roster(presences, now=now),
             "machines": self._machines(presences, held, now=now),
             "settings": {
                 "lease_seconds": self.settings.ttl_seconds,

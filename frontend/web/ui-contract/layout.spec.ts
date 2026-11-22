@@ -231,19 +231,19 @@ test("Agent owns connections while System keeps access and diagnosis", async ({ 
   await expect(page.getByRole("region", { name: "接入 Agent" })).toContainText(`${new URL(page.url()).origin}/mcp`);
   await expect(page.locator('a[href*="oc.enjoyapier.cloud/setup"]')).toHaveCount(0);
 
-  await page.goto("/cockpit?v=onboarding&connection_view=programs");
+  await page.goto("/cockpit?v=onboarding&connection_view=members");
   const connections = page.getByRole("navigation", { name: "接入与权限工作视角" });
-  await expect(connections.getByRole("link")).toHaveText(["程序访问", "外部工具", "成员与权限"]);
+  await expect(connections.getByRole("link")).toHaveText(["外部工具", "成员与权限"]);
   await expect(connections.getByRole("link", { name: "成员与权限" })).toHaveAttribute(
     "href", "/cockpit?v=onboarding&connection_view=members",
   );
 
   await page.setViewportSize({ width: 390, height: 844 });
+  // 程序访问 became Agent › 接入新 Agent's 已允许 list (08-C6).
   await page.goto("/cockpit?v=onboarding&connection_view=programs");
-  await expect(page.getByRole("table", { name: "程序访问凭据" })).toBeVisible();
+  await expect(page).toHaveURL(/v=agent&agent_view=connect/);
+  await expect(page.getByRole("heading", { name: "已允许" })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
-  const ledger = page.locator(".oc-m6-ledger-table");
-  expect(await ledger.evaluate((node) => node.scrollWidth <= node.clientWidth)).toBe(true);
 
   await page.goto("/cockpit?v=onboarding&connection_view=external-tools");
   await expect(page.getByRole("table", { name: "外部工具状态" })).toBeVisible();

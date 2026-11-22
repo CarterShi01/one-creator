@@ -162,7 +162,8 @@ def check() -> None:
             assert status == 200 and body["authed"] is True and body["user"] == "owner-c", body
             principal = body["principal"]
             assert principal["kind"] == "founder" and principal["id"] == "owner-c"
-            assert "runtime.workbench" in principal["permissions"]
+            assert "team.govern" in principal["permissions"]
+            assert "runtime.workbench" not in principal["permissions"]  # retired (06-F18)
             assert type(principal["permission_revision"]) is int \
                 and principal["permission_revision"] >= 1
 

@@ -49,7 +49,7 @@ def path_owner(path: str) -> str | None:
     """
     if path in OAUTH_PATHS:
         return "oauth"
-    if path.startswith("/v1/account/") or path == "/v1/bootstrap/sessions":
+    if path.startswith("/v1/account/"):
         return "account"
     if path in _DISTRIBUTION_PATHS or path.startswith("/bundle/") or path.startswith("/v1/distribution/"):
         return "distribution"
@@ -160,8 +160,6 @@ def build_http_api(channels: Any, authenticate: BearerAuthenticator) -> HttpApiA
                 getattr(channels, "access_resolver", None)
                 if getattr(channels, "_authorization_enforced", False) else None
             ),
-            session_secret=channels.account_session_secret,
-            session_ttl=channels.account_session_ttl,
         ),
         oauth=OAuthHttpApplication(
             authenticate=authenticate,

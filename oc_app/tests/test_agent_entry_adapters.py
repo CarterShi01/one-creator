@@ -49,12 +49,16 @@ class AgentClaimContractTests(unittest.TestCase):
         from oc_app.capabilities.work.claim import ClaimRole
         from oc_app.modules.work.policies.task_lease import WAKE_LEVELS, wake_level
 
-        contract = setup_contract("https://oc.example.test", None)
+        contract = setup_contract("https://oc.example.test")
         direct = contract["direct_mcp"]
         self.assertEqual(direct["transport"], "streamable-http")
         self.assertEqual(direct["authorization"], "oauth-authorization-code-pkce")
         self.assertEqual(direct["endpoint"], "https://oc.example.test/mcp")
-        self.assertNotRegex(json.dumps(direct), r"token|secret|password")
+        # The sentence for other Agents tells them NOT to ask for a token; no
+        # other field mentions credential material.
+        self.assertNotRegex(json.dumps({k: v for k, v in direct.items() if k != "instruction"}),
+                            r"token|secret|password")
+        self.assertNotRegex(direct["instruction"], r"oc_[a-z]+_|Bearer ")
         dispatch = contract["dispatch"]
         self.assertEqual(dispatch, dispatch_contract())
         self.assertEqual(set(dispatch), {"schema", "role", "tools", "when", "instruction"})
@@ -67,7 +71,7 @@ class AgentClaimContractTests(unittest.TestCase):
         # notification tier, no per-application catalog.
         for retired in ("capability_tiers", "entry_targets"):
             self.assertNotIn(retired, contract)
-        self.assertTrue(all(set(row) <= {"name", "label", "mcp", "enroll_command"} for row in contract["agents"]))
+        self.assertTrue(all(set(row) <= {"name", "label", "mcp"} for row in contract["agents"]))
         self.assertNotRegex(json.dumps({key: value for key, value in contract.items() if key != "autopilot"}),
                             r"heartbeat|wake_level|wake_levels|notified|provider-message")
         # OC Autopilot is the only thing that takes work by itself.
@@ -76,7 +80,7 @@ class AgentClaimContractTests(unittest.TestCase):
                          ["resident", "human", "human", "human", "human"])
 
     def test_public_setup_exposes_no_credentials_and_no_managed_entry(self):
-        contract = setup_contract("https://oc.example.test", None)
+        contract = setup_contract("https://oc.example.test")
         self.assertNotIn("host", contract["consent"])
         self.assertTrue(all("managed_entry" not in row for row in contract["agents"]))
         self.assertNotRegex(json.dumps(contract), r"access_token|api_key|signing_secret")

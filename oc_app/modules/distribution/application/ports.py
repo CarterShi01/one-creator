@@ -14,8 +14,4 @@ class LauncherRenderer(Protocol):
     def setup_contract(self, origin: str) -> dict: ...
 
 
-class AuditSink(Protocol):
-    def append(self, receipt: dict) -> dict: ...
-
-
-__all__ = ["AuditSink", "LauncherRenderer", "ReleaseCatalog"]
+__all__ = ["LauncherRenderer", "ReleaseCatalog"]

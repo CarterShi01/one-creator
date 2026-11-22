@@ -34,7 +34,7 @@ OC 不转发外部 MCP 工具：内置成员名下没有经 gateway 转发到外
 声明还带功能区字段：`kind`（`agent` 复制短句，`direct` 由页面执行）、`group`
 （new/use/organize/review）、中文 `hint`、`order`。`direct` 动作必须有 `command`
 （`<module>.<name>`），没有短句和 `uses`，不生成 Skill、不增加 MCP 节点；
-`available=False` 的声明不进目录（如依赖尚不存在的连接范围操作的「改名」「断开」）。
+`available=False` 的声明不进目录。
 `target` 是动作所在的位置：空表示模块的集合，`project`、`task`、`agent`、`member` 表示选中的那种对象。
 一条声明只有一个位置，集合与对象上的同类动作是两条声明（`work/take` 与 `work/take-task`）。
 
@@ -42,7 +42,7 @@ OC 不转发外部 MCP 工具：内置成员名下没有经 gateway 转发到外
 |---|---|---|
 | `project` | Agent：新建项目、整理全部 | Agent：记下对话、新建子项目、带上开工、拆成任务、整理、合并、提炼；直接：新建一页、上传、编辑、移动、回收、归档、历史 |
 | `work` | Agent：规划、去领任务、整理；直接：新建任务 | Agent：领这个任务、拆成子任务、讲讲结果；直接：补充说明、改状态、暂停、停止、归档 |
-| `agent` | 直接：接入 Agent | Agent：归档这次会话、盘点自己、接着上次干、整理会话（「改名」「断开」不可用） |
+| `agent` | 直接：接入 Agent；选中一个 Agent 时：改名、断开（按 OAuth client，`POST /v1/account/agents/{rename,disconnect}`） | Agent：归档这次会话、盘点自己、接着上次干、整理会话 |
 | `team` | Agent：招新成员、沉淀能力、问问谁合适、整理团队、盘点缺什么 | Agent：让它来做；直接：编辑、历史版本 |
 | `automation` | Agent：审阅 | — |
 

@@ -17,12 +17,9 @@ from contexture.web import WebRequest
 from oc_app.modules.account.api import AccountAPI
 
 from oc_app.platform.http import HUMAN_SESSION_KINDS, BearerAuthenticator
-from .account_session_config import secret_from_environment, ttl_from_environment
-
 #: OC Autopilot registration codes live one hour and are spent on first use.
 AUTOPILOT_REGISTRATION_TTL = 3600
 AUTOPILOT_MACHINE = re.compile(r"^machine://[a-z0-9][a-z0-9._-]{0,127}$")
-from .identity_assertion import IdentityAssertionVerifier
 
 
 _MAX_BODY = 16 * 1024
@@ -78,6 +75,17 @@ def _invoke_as(principal: Principal, operation: Any) -> Any:
     """Bind the verified request principal for Account application policy."""
     with bound(principal):
         return operation()
+
+
+def _request_origin(scope: dict) -> str:
+    """This OC's public origin: the configured one, else the one the request used."""
+    configured = os.environ.get("OC_APP_PUBLIC_URL", "").strip().rstrip("/")
+    if configured:
+        return configured
+    headers = _headers(scope)
+    host = headers.get("x-forwarded-host", "").split(",", 1)[0].strip() or headers.get("host", "")
+    proto = headers.get("x-forwarded-proto", "http").split(",", 1)[0].strip() or "http"
+    return f"{proto}://{host}"
 
 
 def _service_error_status(error: Exception) -> int:
@@ -152,14 +160,6 @@ class AccountHttpApplication:
     project_access_administration: Any | None = None
     access_resolver: Any | None = None
     device_start_throttle: LoginThrottle = field(default_factory=LoginThrottle)
-    session_secret: str = field(default_factory=secret_from_environment, repr=False)
-    session_ttl: int = field(default_factory=ttl_from_environment)
-    identity_assertions: IdentityAssertionVerifier = field(default_factory=lambda:
-        IdentityAssertionVerifier(
-            secret=os.environ.get("OC_IDENTITY_ASSERTION_SECRET", ""),
-            issuer=os.environ.get("OC_IDENTITY_ISSUER", "https://api.workos.com/"),
-        )
-    )
 
     async def __call__(self, scope: dict, receive: Any, send: Any) -> None:
         if scope.get("type") != "http":
@@ -167,37 +167,6 @@ class AccountHttpApplication:
         method = str(scope.get("method") or "GET").upper()
         path = str(scope.get("path") or "/")
         source = str((scope.get("client") or ("unknown", 0))[0])
-
-        if method == "POST" and path == "/v1/account/identity-session":
-            if not self.session_secret:
-                await _json(send, 503, {"error": "account_session_not_configured"})
-                return
-            try:
-                identity = self.identity_assertions.verify(await _body(receive))
-                result = self.account_api.authenticate_identity(**identity)
-            except ValueError as error:
-                await _json(send, 400, {"error": str(error)})
-                return
-            except RuntimeError as error:
-                await _json(send, 503, {"error": str(error)})
-                return
-            if result.get("ok") is not True:
-                status = 403 if result.get("error") in {
-                    "identity_not_linked", "identity_not_active",
-                } else 409
-                await _json(send, status, result)
-                return
-            account = result["account"]
-            token = self.account_api.issue_session(
-                account, secret=self.session_secret, ttl_seconds=self.session_ttl,
-            )
-            await _json(send, 200, {
-                "ok": True,
-                "account": account,
-                "session_token": token,
-                "expires_in": self.session_ttl,
-            })
-            return
 
         # Device enrollment begins without a credential: the whole purpose of
         # this protocol is to obtain the first machine credential.  The browser
@@ -232,10 +201,10 @@ class AccountHttpApplication:
                             if body.get("project_hint") is not None else None
                         ),
                     )
-                    verification = os.environ.get(
-                        "OC_DEVICE_VERIFICATION_URL",
-                        "https://oc.enjoyapier.cloud/link",
-                    ).rstrip("/")
+                    # The browser step lives on this OC unless the deployment
+                    # names another page (06-F10): never a hard-coded site.
+                    verification = (os.environ.get("OC_DEVICE_VERIFICATION_URL", "").strip()
+                                    or _request_origin(scope) + "/link").rstrip("/")
                     result["verification_uri"] = verification
                     result["verification_uri_complete"] = (
                         verification + "?request=" + result["user_code"]
@@ -285,9 +254,11 @@ class AccountHttpApplication:
             except RuntimeError as error:
                 await _json(send, 503, {"error": str(error)})
                 return
+        # Without live Authorization (the isolated test composition) the
+        # session token itself carries the granted capabilities.
         effective_permissions = set(
             access_context.capabilities if access_context is not None
-            else account.get("effective_permissions") or ()
+            else principal.claims.get("permissions") or ()
         )
         account_manager = "account.manage" in effective_permissions
         device_detail = (
@@ -350,22 +321,6 @@ class AccountHttpApplication:
                                     "principal_ref": f"principal://{principal.subject}",
                                     "machine_ref": machine})
             return
-        if method == "POST" and path == "/v1/bootstrap/sessions":
-            if not account_session:
-                await _json(send, 403, {"error": "account_session_required"})
-                return
-            try:
-                body = await _body(receive)
-                result = self.account_api.issue_credential(
-                    str(body.get("label") or "bootstrap"), owner=principal.subject,
-                    engine=str(body.get("engine") or "cc"), kind="bootstrap",
-                    ttl_seconds=int(body.get("ttl_seconds") or 900),
-                )
-            except (ValueError, PermissionError) as error:
-                await _json(send, 422, {"error": str(error)})
-                return
-            await _json(send, 201, result)
-            return
         if method == "GET" and path == "/v1/account/hands":
             if not credential_manager:
                 await _json(send, 403, {"error": "credential_manager_required"})
@@ -381,23 +336,6 @@ class AccountHttpApplication:
                 result = self.account_api.issue_credential(
                     str(body.get("label") or ""), owner=principal.subject,
                     engine=str(body.get("engine") or "cc"), kind="hand"
-                )
-            except (ValueError, PermissionError) as error:
-                await _json(send, 422, {"error": str(error)})
-                return
-            await _json(send, 201, result)
-            return
-        if method == "POST" and path == "/v1/account/architecture-credentials":
-            if not credential_manager or "architecture.use" not in effective_permissions:
-                await _json(send, 403, {
-                    "error": "permission_required", "permission": "architecture.use",
-                })
-                return
-            try:
-                body = await _body(receive)
-                result = self.account_api.issue_credential(
-                    str(body.get("label") or ""), owner=principal.subject,
-                    engine=str(body.get("engine") or "cc"), kind="architecture",
                 )
             except (ValueError, PermissionError) as error:
                 await _json(send, 422, {"error": str(error)})
@@ -454,6 +392,33 @@ class AccountHttpApplication:
                         {"ok": True} if found else {"error": "not_found"})
             return
 
+        if method == "POST" and path in {"/v1/account/agents/disconnect",
+                                         "/v1/account/agents/rename"}:
+            # One OAuth-connected Agent, by its client id (06-F3 / CN-N3):
+            # disconnect revokes its access and refresh tokens; rename sets the
+            # name this person sees. Only the person, never an Agent itself.
+            if not account_session:
+                await _json(send, 403, {"error": "account_session_required"})
+                return
+            try:
+                body = await _body(receive)
+                client_id = str(body.get("client_id") or "").strip()
+                if not client_id:
+                    raise ValueError("client_id_required")
+                if path.endswith("/disconnect"):
+                    result = _invoke_as(principal, lambda: self.account_api.disconnect_agent(client_id))
+                else:
+                    result = _invoke_as(principal, lambda: self.account_api.rename_agent(
+                        client_id, str(body.get("name") or "")))
+            except ValueError as error:
+                await _json(send, 422, {"error": str(error)})
+                return
+            except RuntimeError as error:
+                await _json(send, 503, {"error": str(error)})
+                return
+            await _json(send, 200 if result.get("ok") else 404, result)
+            return
+
         # Machine workloads have their own explicit protocol surfaces.  They do
         # not inherit Account introspection merely because the bearer verifier
         # can identify their owner.
@@ -471,6 +436,8 @@ class AccountHttpApplication:
                     "permission_revision": access_context.permission_revision,
                     "access_revision": access_context.membership_revision,
                 })
+            else:
+                account_view["effective_permissions"] = sorted(effective_permissions)
             identity = (
                 _invoke_as(principal, self.account_api.get_my_identity)
                 if account_session else None
@@ -479,16 +446,6 @@ class AccountHttpApplication:
                 "ok": True,
                 "account": account_view,
                 "identity": identity,
-                "projects": sorted(
-                    grant.scope_ref.removeprefix("project://")
-                    for grant in (access_context.scope_grants if access_context else ())
-                    if grant.scope_kind == "project"
-                ) if access_context is not None else list(principal.claims.get("projects") or ()),
-            })
-            return
-        if method == "GET" and path == "/v1/account/projects":
-            await _json(send, 200, {
-                "ok": True,
                 "projects": sorted(
                     grant.scope_ref.removeprefix("project://")
                     for grant in (access_context.scope_grants if access_context else ())
@@ -553,10 +510,7 @@ class AccountHttpApplication:
             if not account_session:
                 await _json(send, 403, {"error": "account_session_required"})
                 return
-            catalog = (self.access_administration.permission_catalog()
-                       if self.access_administration is not None
-                       else self.account_api.permission_catalog())
-            await _json(send, 200, catalog)
+            await _json(send, 200, self.account_api.permission_catalog())
             return
         if path == admin_prefix and method == "GET":
             if not account_session or not account_manager:
@@ -666,16 +620,6 @@ class AccountHttpApplication:
                 str(body.get("kind") or "") or None,
             ))
             await _json(send, 200 if result.get("ok") else 404, result)
-            return
-        if method == "GET" and path == "/v1/account/session-epoch":
-            query = parse_qs(bytes(scope.get("query_string") or b"").decode("utf-8"))
-            requested = (query.get("user_id") or [principal.subject])[0]
-            if requested != principal.subject and not account_manager:
-                await _json(send, 403, {
-                    "error": "permission_required", "permission": "account.manage",
-                })
-                return
-            await _json(send, 200, self.account_api.account_session_epoch(requested))
             return
         await _json(send, 404, {"error": "not_found"})
 

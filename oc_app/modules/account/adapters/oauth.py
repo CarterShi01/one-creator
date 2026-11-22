@@ -189,6 +189,11 @@ def _new_refresh(*, client_id: str, owner: str, scopes: list[str], resource: str
     }
 
 
+def _unexpired(rows: list[dict], now: datetime) -> list[dict]:
+    """Drop refresh rows that can never be used again (06-F36); writes keep the table bounded."""
+    return [row for row in rows if (_parse(row.get("expires_at")) or now) > now]
+
+
 def _token_result(access: dict, refresh_token: str) -> dict:
     return {
         "access_token": access["token"], "token_type": "Bearer",
@@ -229,7 +234,7 @@ def exchange_code(*, code: str, client_id: str, redirect_uri: str,
             client_id=client_id, owner=owner, scopes=scopes, resource=resource,
             access_label=access["label"], account_epoch=account_epoch, now=now,
         )
-        refresh_rows = _refresh_rows()
+        refresh_rows = _unexpired(_refresh_rows(), now)
         refresh_rows.append(refresh)
         current().save("oc_account_oauth_refresh", refresh_rows)
         row["consumed_at"] = _iso(now)
@@ -272,9 +277,68 @@ def exchange_refresh(*, refresh_token: str, client_id: str, scopes: list[str],
         )
         row["revoked"] = True
         row["rotated_at"] = _iso(now)
+        rows = _unexpired(rows, now)
         rows.append(replacement)
         current().save("oc_account_oauth_refresh", rows)
         return _token_result(access, replacement_token)
+
+
+def _owns_client(client_id: str, owner: str) -> bool:
+    """The person has (or had) an authorization from this client."""
+    return (any(row.get("client_id") == client_id and row.get("owner") == owner
+                for row in _refresh_rows())
+            or any(row.get("kind") == "oauth_mcp" and row.get("owner") == owner
+                   and row.get("oauth_client_id") == client_id
+                   for row in current().rows("oc_account_credential")))
+
+
+def revoke_client(client_id: str, *, owner: str) -> dict:
+    """Disconnect one Agent: every access and refresh token its client holds for
+    ``owner`` stops working, and the client is retired once nobody else uses it.
+
+    The Account epoch is untouched, so the person's other Agents and devices
+    keep working (06-F3 / CN-N3).
+    """
+    key, who = str(client_id or ""), str(owner or "")
+    with current().transaction():
+        rows = _client_rows()
+        client = next((row for row in rows if row.get("client_id") == key), None)
+        if client is None or not _owns_client(key, who):
+            return {"ok": False, "error": "not_found"}
+        refreshes = _refresh_rows()
+        others = False
+        for row in refreshes:
+            if row.get("client_id") != key or row.get("revoked"):
+                continue
+            if row.get("owner") == who:
+                row["revoked"] = True
+            else:
+                others = True
+        current().save("oc_account_oauth_refresh", refreshes)
+        revoked = credentials.revoke_oauth_client(key, owner=who)
+        if not others and not client.get("revoked"):
+            client["revoked"] = True
+            current().save("oc_account_oauth_client", rows)
+    return {"ok": True, "client_id": key, "revoked_access": revoked}
+
+
+def rename_client(client_id: str, *, owner: str, name: str) -> dict:
+    """The name the person gave this Agent; kept in the client row (no new column)."""
+    key, who = str(client_id or ""), str(owner or "")
+    label = " ".join(str(name or "").split())
+    if len(label) > 80 or any(ord(char) < 32 for char in label):
+        raise ValueError("invalid_agent_name")
+    with current().transaction():
+        rows = _client_rows()
+        client = next((row for row in rows if row.get("client_id") == key), None)
+        if client is None or client.get("revoked") or not _owns_client(key, who):
+            return {"ok": False, "error": "not_found"}
+        if label:
+            client["display_name"] = label
+        else:
+            client.pop("display_name", None)  # empty: back to the name the Agent registered
+        current().save("oc_account_oauth_client", rows)
+    return {"ok": True, "client_id": key, "label": label or str(client.get("client_name") or "")}
 
 
 def revoke_token(token: str) -> None:
@@ -306,5 +370,5 @@ def revoke_token(token: str) -> None:
 __all__ = [
     "ACCESS_TTL_SECONDS", "AUTHORIZATION_TTL_SECONDS", "REFRESH_TTL_SECONDS",
     "SCOPE", "authorize", "exchange_code", "exchange_refresh", "get_client",
-    "register_client", "revoke_token",
+    "register_client", "rename_client", "revoke_client", "revoke_token",
 ]

@@ -1,7 +1,7 @@
 {
   "schema": "oc.operations-projection/2",
   "environment": "core",
-  "source_digest": "sha256:cc1ea1658d694ec2385ed0794d1a3b976385191d39da9a434183228fc215ab43",
+  "source_digest": "sha256:0241e88b17451e958cf0f64b9fc301759aac2b777af993cd8f90f4df7e21a3cf",
   "units": [
     {
       "ref": "deployed-unit://core/cli-proxy-api",

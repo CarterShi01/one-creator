@@ -25,7 +25,6 @@
       "OC_OPENVIKING_API_KEY",
       "OC_OPENVIKING_ROOT_URI",
       "OC_GATEWAY_TOKEN",
-      "OC_IDENTITY_ASSERTION_SECRET",
       "HANDS_WORKSPACE",
       "OC_ARCHITECTURE_ALLOWED_HOSTS",
       "OC_WINDOWS_HAND_IP"
@@ -276,7 +275,6 @@
   "env_rules": {
     "minimum_lengths": {
       "OC_ACCOUNT_SESSION_SECRET": 32,
-      "OC_IDENTITY_ASSERTION_SECRET": 32,
       "OC_GATEWAY_TOKEN": 20
     }
   }

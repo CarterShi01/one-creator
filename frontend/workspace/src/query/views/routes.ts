@@ -1,7 +1,7 @@
 /**
  * The remaining Panel product routes, ported as browser-side compositions:
  * resident automations (read-only records), information, messages,
- * actions catalog, audit-record retry, Team tree, hands and members.
+ * actions catalog, audit-record retry, Team tree, allowed access and members.
  */
 import type { ActionFlowDescriptor } from "@oc/contract/action-flow";
 import type { MessagePage, MessageView } from "@oc/contract/message";
@@ -123,56 +123,78 @@ export function teamTree(reader: OcReader, actorId: string, signal?: AbortSignal
   return readTeamTreeSnapshot((path) => reader.get(path, signal), actorId);
 }
 
-// ---- Hands (legacy OC API credentials) ----------------------------------------
+// ---- Allowed access (Agent › 接入新 Agent) -------------------------------------
 
-export interface HandRecord {
-  readonly label: string; readonly engine: string; readonly issued_at: string | null;
+/** One credential row of the signed-in person, as `GET /v1/account/hands` lists it. */
+export interface AccessCredential {
+  readonly label: string; readonly engine: string; readonly kind: string;
+  readonly issued_at: string | null; readonly expires_at: string | null;
   readonly last_seen: string | null; readonly revoked: boolean;
+  readonly oauth_client_id?: string | null; readonly machine_ref?: string | null;
 }
 
-export async function hands(reader: OcReader): Promise<{ hands: HandRecord[] }> {
+/**
+ * One line of "what may act as you": an OAuth Agent (one per client, ended by
+ * disconnecting it), a desktop device session, or an older program key. The
+ * workload kinds a person never handled (bootstrap, client, architecture) and
+ * an OC Autopilot machine's key (自动化 › 执行 owns it) are not listed.
+ */
+export interface AllowedAccess {
+  readonly id: string;
+  readonly kind: "agent" | "device" | "key";
+  readonly name: string;
+  readonly since: string | null;
+  readonly lastUsed: string | null;
+  /** The OAuth client (agent rows) or the credential label (device/key rows). */
+  readonly ref: string;
+}
+
+export async function accessCredentials(reader: OcReader): Promise<readonly AccessCredential[]> {
   try {
     const out = await reader.account("/v1/account/hands", "GET");
-    return { hands: (out.hands ?? []) as HandRecord[] };
+    return (Array.isArray(out.hands) ? out.hands : []) as AccessCredential[];
   } catch (error) {
     if ((error as { status?: unknown }).status === 0) throw error;
-    throw rejected(502, "hands_unavailable");
+    throw rejected(502, "access_unavailable");
   }
 }
 
-/** The install command is built from the OC origin the user is talking to. */
-export function handInstallCommand(origin: string, token: string): string {
-  const base = origin.replace(/\/+$/, "");
-  return base
-    ? `curl -fsSL ${base}/oc | OC_TOKEN=${token} sh`
-    : `OC_TOKEN=${token} sh -c 'curl -fsSL <你的座舱地址>/oc | sh'`;
+function later(a: string | null, b: string | null | undefined): string | null {
+  if (!b) return a;
+  return !a || b > a ? b : a;
 }
 
-export async function issueHand(reader: OcReader, origin: string, label: string, engine: string): Promise<{
-  ok: true; label: string; engine: string; install_command: string; token_shown_once: true;
-}> {
-  const out = await reader.account("/v1/account/hands", "POST", { label: String(label ?? ""), engine: String(engine || "cc") });
-  if (out?.ok !== true || typeof out.token !== "string") {
-    throw rejected(400, String(out?.error ?? "hand_issue_failed"));
+export function allowedAccess(rows: readonly AccessCredential[], agentNames: ReadonlyMap<string, string>, now = Date.now()): readonly AllowedAccess[] {
+  const live = rows.filter((row) => !row.revoked && (!row.expires_at || Date.parse(row.expires_at) > now));
+  const agents = new Map<string, { since: string | null; lastUsed: string | null }>();
+  const lines: AllowedAccess[] = [];
+  for (const row of live) {
+    if (row.kind === "oauth_mcp" && row.oauth_client_id) {
+      const entry = agents.get(row.oauth_client_id) ?? { since: row.issued_at, lastUsed: null };
+      entry.since = entry.since && row.issued_at && row.issued_at > entry.since ? entry.since : row.issued_at ?? entry.since;
+      entry.lastUsed = later(entry.lastUsed, row.last_seen);
+      agents.set(row.oauth_client_id, entry);
+    } else if (row.kind === "app_session") {
+      lines.push({ id: `device:${row.label}`, kind: "device", name: row.label, since: row.issued_at, lastUsed: row.last_seen, ref: row.label });
+    } else if (row.kind === "hand" && !row.label.endsWith("-autopilot")) {
+      lines.push({ id: `key:${row.label}`, kind: "key", name: row.label, since: row.issued_at, lastUsed: row.last_seen, ref: row.label });
+    }
   }
-  return {
-    ok: true,
-    label: String(out.label ?? ""),
-    engine: String(out.engine ?? ""),
-    // The plaintext token appears in this one response only.
-    install_command: handInstallCommand(origin, out.token),
-    token_shown_once: true,
-  };
+  const agentLines = [...agents].map(([client, entry]) => ({
+    id: `agent:${client}`, kind: "agent" as const, name: agentNames.get(client) ?? "MCP Agent",
+    since: entry.since, lastUsed: entry.lastUsed, ref: client,
+  }));
+  return [...agentLines, ...lines];
 }
 
-const HAND_LABEL = /^[A-Za-z0-9][A-Za-z0-9._-]{0,47}$/;
+const CREDENTIAL_LABEL = /^[A-Za-z0-9][A-Za-z0-9._-]{0,47}$/;
 
-export async function revokeHand(reader: OcReader, label: string): Promise<{ ok: true; note: string }> {
-  if (!HAND_LABEL.test(label)) throw rejected(404, "not_found");
-  const out = await reader.account(`/v1/account/hands/${label}`, "DELETE");
-  // Revoking someone else's machine and "no such machine" are the same not_found.
+/** End one device session or older program key at once (`DELETE /v1/account/credentials/{kind}/{label}`). */
+export async function revokeCredential(reader: OcReader, kind: "app_session" | "hand", label: string): Promise<{ ok: true }> {
+  if (!CREDENTIAL_LABEL.test(label)) throw rejected(404, "not_found");
+  const out = await reader.account(`/v1/account/credentials/${kind}/${label}`, "DELETE");
   if (out?.ok !== true) throw rejected(404, "not_found");
-  return { ok: true, note: "已撤销;公网网关最多 60 秒后完全失效。" };
+  return { ok: true };
 }
 
 // ---- Members ------------------------------------------------------------------

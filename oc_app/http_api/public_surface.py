@@ -62,7 +62,6 @@ NON_ROUTE_PUBLIC_PATHS: tuple[PublicPath, ...] = (
     PublicPath("/v1/bootstrap/oc.ps1", _INSTALLER, auth="anonymous"),
     PublicPath("/v1/bootstrap/oc-codex.ps1", _INSTALLER, auth="anonymous"),
     PublicPath("/v1/bootstrap/oc-mcp.ps1", _INSTALLER, auth="anonymous"),
-    PublicPath("/v1/bootstrap/sessions", "bootstrap session for an admitted installer"),
     PublicPath("/bundle/", "Client and hand adapter bundles", match="prefix"),
     PublicPath("/v1/distribution/", "Distribution manifests for installed targets",
                match="prefix"),

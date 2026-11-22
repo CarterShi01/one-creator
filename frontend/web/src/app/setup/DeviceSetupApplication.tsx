@@ -9,8 +9,6 @@ import "./device-setup.css";
 
 const agentNames = { pi: "Pi", codex: "Codex", claude: "Claude", mcp: "通用 MCP", autopilot: "OC 自动驾驶" } as const;
 
-const platformLabel: Readonly<Record<string, string>> = { linux: "Linux", macos: "macOS", windows: "Windows" };
-
 function Brand() {
   return <a className="oc-device-setup__brand" href={ACCOUNT_HOME_PATH} aria-label={PRODUCT_NAME}><BrandMark /><span aria-hidden="true">{PRODUCT_NAME}</span></a>;
 }
@@ -46,19 +44,13 @@ function SetupInstructions() {
   });
   const contract = setup.data;
   const direct = contract?.direct_mcp;
-  // For an Agent whose commands are not listed: one sentence that names the
-  // two things connecting consists of, so nothing has to be discovered.
-  const instruction = contract ? (direct
-    ? `请把你自己接入我的 OC：把 ${direct.endpoint} 添加为名为 oc 的 MCP 服务（streamable-http），然后发起它的 MCP 登录，我会在浏览器里核对 OC 地址 ${contract.oc_origin} 和 oc:mcp 范围后同意一次。不需要 OC Client、WSL 或手工 Bearer token。连接成功后调用一次 work/claim/register-agent 登记你自己和你服务的项目。`
-    : `请先读取 ${contract.contract_url} 的机器可读接入合同，并核对 OC 地址 ${contract.oc_origin}，按合同完成 MCP 接入与授权。`)
-    + `不要索取或传递我的密码、登录凭据或供应商 secret；做不到的步骤如实告诉我。完整合同在 ${contract.contract_url} 。` : "";
+  // The sentence for any other MCP Agent is the server's own (06-F7): every
+  // OC page shows the same words; this page only renders them.
+  const instruction = direct?.instruction ?? "";
   const copy = async () => {
     try { await navigator.clipboard.writeText(instruction); setCopied(true); setCopyFailure(""); }
     catch { setCopyFailure("浏览器未允许自动复制，请手动选择指令复制。"); }
   };
-  // The optional command-line Client matters only when it was published and is broken.
-  const optionalClientBroken = contract?.software.state === "unavailable";
-  const directlyConnectable = Boolean(direct);
   return <main className="oc-device-setup oc-device-setup--instructions">
     <section className="oc-device-setup__sheet">
       <Brand />
@@ -71,35 +63,27 @@ function SetupInstructions() {
         {direct ? <section className="oc-device-setup__commands" aria-label="直接连接的命令">
           {direct.clients.map((client) => <article key={client.id} data-agent={client.id}>
             <h2>{client.label}</h2>
-            <pre><code>{client.add_command}{"\n"}{client.login_command}</code></pre>
+            <pre><code>{client.lines.join("\n")}</code></pre>
+            <p>{client.then}</p>
           </article>)}
         </section> : null}
-        {optionalClientBroken ? <div className="oc-device-setup__alert" role="status"><p>可选的 OC 命令行入口暂不可用：{contract.software.reason}{directlyConnectable ? " 这不影响上面的直接连接。" : " 当前不能执行安装，请稍后重试。"}</p></div> : null}
-        <div className="oc-device-setup__instruction">
+        {instruction ? <div className="oc-device-setup__instruction">
           <p>其他支持 MCP 的 Agent：把这段话发给它。</p>
           <blockquote tabIndex={0} aria-label="给 Agent 的指令">{instruction}</blockquote>
           <div><button type="button" data-copied={copied || undefined} onClick={() => void copy()}>{copied ? "已复制指令" : "复制给 Agent 的指令"}</button>
             <span role="status">{copied ? "现在粘贴到 Agent 的对话里。" : ""}</span></div>
           {copyFailure ? <p className="oc-device-setup__error" role="alert">{copyFailure}</p> : null}
-        </div>
+        </div> : null}
         <ol className="oc-device-setup__steps">
-          <li><h2>接入</h2><p>{contract.direct_mcp ? "Agent 客户端会打开当前 OC 的 OAuth 页面。核对 Agent 名称、OC 地址和 oc:mcp 范围后点「允许」；不复制 token。你同意之后，它立刻出现在 OC 的「Agent 与连接」里。" : "Agent 会给你一个链接。在浏览器里核对机器和 Agent 后点「允许连接」，再把一次性验证码交回给它。"}授权范围：{contract.consent.mcp.scope}。</p></li>
+          <li><h2>接入</h2><p>{contract.direct_mcp ? "Agent 客户端会打开当前 OC 的 OAuth 页面。核对 Agent 名称、OC 地址和 oc:mcp 范围后点「允许」；不复制 token。你同意之后，它立刻出现在 OC 的「Agent」页里。" : "Agent 会给你一个链接。在浏览器里核对机器和 Agent 后点「允许连接」，再把一次性验证码交回给它。"}授权范围：{contract.consent.mcp.scope}。</p></li>
           <li><h2>登记</h2><p>Agent 调用一次 register-agent，告诉 OC 它是哪一种 Agent、服务哪些项目。没登记也能用，只是 OC 里看不到它的种类。</p></li>
           <li><h2>领取任务</h2><p>有任务要它做时，在这个 Agent 里说“去 OC 领任务”。OC 不会叫醒 Agent，Agent 也不需要为 OC 设置定时任务或钩子。</p></li>
         </ol>
         <p className="oc-device-setup__note">OC 不会在你的机器上启动、托管或接管任何 Agent 会话，也不会接触你的登录凭据。登录、加入成员和授权 Agent 彼此独立。</p>
         <div className="oc-device-setup__more">
-          {contract.platforms.length ? <details><summary>可选：不支持 MCP OAuth 的 Agent 使用的命令行入口</summary>
-            {contract.platforms.map((platform) => <section key={platform.platform}><h3>{platformLabel[platform.platform] ?? platform.platform}</h3>
-              <ul>{platform.requirements.map((item) => <li key={item}>{item}</li>)}</ul>
-              <pre><code>{platform.bootstrap_command}</code></pre>
-              <pre><code>{platform.enrollment_command}</code></pre>
-              <a href={platform.readme_url}>安装说明</a>
-            </section>)}
-          </details> : null}
           <details><summary>能力边界与已知限制</summary>
             <p>接入生效可能需要新建一个 Agent 会话。接入成功，不等于 Agent 自己客户端里的新对话会自动出现在 OC。</p>
-            <ul>{contract.agents.map((agent) => <li key={agent.name}>{agent.label}：支持接入；原生日常会话自动捕获{agent.native_daily_sessions === "unsupported" ? "不支持" : "未验证"}。</li>)}</ul>
+            <ul>{contract.agents.map((agent) => <li key={agent.name}>{agent.label}：支持接入。</li>)}</ul>
             <ul>{contract.limitations.map((item) => <li key={item}>{item}</li>)}</ul>
             <p>没有图形界面的 Linux 机器使用同一份接入合同；不提供 Linux 桌面版下载。</p>
           </details>

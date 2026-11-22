@@ -217,8 +217,10 @@ class TenantAccessAdministration:
         facts = {
             "account_role": str(account.get("role") or "member"),
             "account_status": str(account.get("status") or "invited"),
-            "profile_id": str(account.get("permission_profile") or "full-collaborator"),
-            "overrides": dict(account.get("permission_overrides") or {}),
+            # A new principal starts from the default profile; Account's old
+            # permission columns are no longer read (06-F17).
+            "profile_id": "full-collaborator",
+            "overrides": {},
             "now": self.clock(),
         }
         if facts["account_role"] == "owner" and facts["account_status"] == "active":

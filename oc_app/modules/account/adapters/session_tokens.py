@@ -13,10 +13,7 @@ from dataclasses import dataclass
 
 from contexture import Principal
 from . import users
-
-
-def configure_project_api(api: object) -> None:
-    raise RuntimeError('inject ProjectAPI into AccountStore; global configuration is retired')
+from ..domain.permissions import effective_permissions
 
 
 PREFIX = "oc1"
@@ -108,7 +105,7 @@ def _signed_claims(token: str, secret: str) -> dict | None:
         claims = json.loads(_unb64(payload))
     except (ValueError, UnicodeDecodeError, json.JSONDecodeError):
         return None
-    if not isinstance(claims, dict) or claims.get("v") not in {1, 2}:
+    if not isinstance(claims, dict) or claims.get("v") != 2:
         return None
     return claims
 
@@ -173,10 +170,6 @@ def verify(token: str, *, secret: str, now: int | None = None, project_api=None)
     account = users.get(subject)
     if not account or account.get("status") != "active":
         return None
-    # v1 tokens carried Account's bootstrap role.  Continue accepting them
-    # during the bounded rollout, but never project that claim as authority.
-    if claims.get("v") == 1 and claims.get("role") != account.get("role"):
-        return None
     if int(account.get("session_epoch", 0)) != epoch:
         return None
     if _revoked(claims.get("jti")):
@@ -203,12 +196,11 @@ def verify(token: str, *, secret: str, now: int | None = None, project_api=None)
         principal_claims.update({
             "founder": founder,
             "projects": projects,
-            "permissions": tuple(account.get("effective_permissions") or ()),
-            "permission_revision": int(account.get("permission_revision", 1)),
+            "permissions": tuple(sorted(effective_permissions(account))),
+            "permission_revision": 1,
         })
     return Principal(
         subject=subject,
-        client_id="oc-cockpit-panel",
         scopes=principal_scopes,
         claims=principal_claims,
     )
@@ -252,7 +244,6 @@ __all__ = [
     "CompositeTokenVerifier",
     "DEFAULT_TTL_SECONDS",
     "issue",
-    "configure_project_api",
     "revoke_session",
     "secret_from_environment",
     "ttl_from_environment",
