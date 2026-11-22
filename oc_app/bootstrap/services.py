@@ -297,6 +297,7 @@ class ApplicationServices:
             planning_context_reader=self._planning_context_closure,
             clock=self.clock,
             access_authorize=self._authorize_work_access,
+            credential=self._calling_credential,
         )
         self.space_api.work = WorkSpacePort(self.work_api)
         self.account_store = AccountStore(factory=self.relational, project_api=self.project_api)

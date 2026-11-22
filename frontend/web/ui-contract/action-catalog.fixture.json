@@ -547,6 +547,19 @@
    "order": 30
   },
   {
+   "ref": "work/upgrade-profiles",
+   "module": "work",
+   "name": "upgrade-profiles",
+   "title": "换到当前版本",
+   "sentence": "",
+   "target": "task",
+   "kind": "direct",
+   "group": "organize",
+   "hint": "这个任务的成员已有新版本，派发在等你确认：把它换到成员的当前版本。",
+   "command": "work.upgrade-profiles",
+   "order": 35
+  },
+  {
    "ref": "work/archive",
    "module": "work",
    "name": "archive",
@@ -573,5 +586,5 @@
    "order": 0
   }
  ],
- "count": 44
+ "count": 45
 }

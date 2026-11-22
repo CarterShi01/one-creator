@@ -104,7 +104,7 @@ const GLYPHS: Readonly<Record<string, string>> = {
   "work/take": "→", "work/split": "≡", "agent/inventory": "≋", "team/capture": "+", "team/consult": "?",
   "project.new-page": "+", "project.upload": "↑", "project.edit": "✐", "project.move": "⇢",
   "project.trash": "⌫", "project.pause": "‖", "project.resume": "▶", "project.archive": "▣", "project.history": "↺", "work.new-task": "+",
-  "work.add-note": "✎", "work.change-status": "◐", "work.pause": "‖", "work.stop": "■",
+  "work.add-note": "✎", "work.change-status": "◐", "work.upgrade-profiles": "⇡", "work.pause": "‖", "work.stop": "■",
   "work.archive": "▣", "agent.connect": "+", "team.edit": "✐", "team.history": "↺",
 };
 export function actionGlyph(action: OcAction): string {

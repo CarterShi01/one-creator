@@ -58,7 +58,7 @@ class WorkHttpQuery(QueryController):
                 project=project, include_archived=include_archived, limit=limit,
             )
         else:
-            call = lambda: self.api.get_task(task_id, project=project)
+            call = lambda: self.api.task_view(task_id, project=project)
         await self.invoke(scope, send, call)
         return True
 

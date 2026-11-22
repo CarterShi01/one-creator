@@ -148,7 +148,7 @@ _PINS = {
     "project/merge": "b40ad2bdac8112fa5aaf3e9ffea2b215e0f42d3fca4cbc7679f5b3611cf8323e",
     "project/distill": "b1f8f954faa54332b124b7e2f325519b0874070f8c33589b27e20ae3eaf95a9e",
     "project/create": "2fbf87388ab8b7aa6dc08742ccd68a5e0742ae51942d2de5c037319a28d53377",
-    "work/plan": "108333bc6b9ef2fea3055bae935ae5a87c4f9f8a406113a8faf55fbc59d24342",
+    "work/plan": "0e4da8c1b9ba40a8d7eab26aad174ebaf74fac5eb23012a61e94498ccedc7356",
     "work/explain": "b8eb8cce47a2b5ff6c8d2b6454599d1285c3325927fe28cfa204282021e76730",
     "work/tidy": "8b3159bce97f826c10f588fb778212c7ee19fbb23464ed950b69a4b0b2d4c8b2",
     "team/consult": "6f7e694f118ff7bd8be57879aa39f782cba112c3582ed4cdf5dacfa133f7690a",

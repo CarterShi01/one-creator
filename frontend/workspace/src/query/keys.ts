@@ -28,7 +28,7 @@ export const queryKeys = {
     dag: (taskId: string) => ["work", "dag", taskId] as const,
     lease: (taskId: string) => ["work", "task", taskId, "lease"] as const,
     context: (taskId: string) => ["work", "task", taskId, "context"] as const,
-    notes: (taskId: string) => ["work", "task", taskId, "notes"] as const,
+    comments: (taskId: string) => ["work", "task", taskId, "comments"] as const,
   },
   message: {
     all: ["message"] as const,

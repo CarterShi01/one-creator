@@ -41,6 +41,7 @@ actions:
   - { id: dispatch.pause, surface: automation.running, kind: write, method: POST, endpoint: "/v1/work/dispatch/pause", authority: work-dispatch, risk: high, migration: migrate, note: "Without a project it is owner-only; OC answers 403 otherwise." }
   - { id: autopilot.registration, surface: automation.running, kind: write, method: POST, endpoint: "/v1/account/autopilot/registrations", authority: account, risk: medium, migration: migrate, note: "A one-time OC Autopilot install code for Add machine (ADR 0155); spent once by the install command." }
   - { id: autopilot.machine-remove, surface: automation.running, kind: write, method: POST, endpoint: "/v1/work/machines/remove", authority: work-dispatch, risk: medium, migration: migrate, note: "Forgets the machine in Work; the page then revokes the credential it used." }
+  - { id: task.upgrade-profiles, surface: work.board, kind: write, method: POST, endpoint: "/v1/work/tasks/upgrade-profiles", authority: project-task-module, risk: medium, migration: migrate, note: "Offered only while the Task reports upgrade_required; carries expected_revision." }
   - { id: lease.control, surface: work.dag, kind: write, method: POST, endpoint: "/v1/work/lease/control", authority: work-dispatch, risk: high, migration: migrate, note: "stop ends the lease and blocks the Task; carries expected_control_revision." }
   - { id: lease.answer, surface: work.dag, kind: write, method: POST, endpoint: "/v1/work/lease/answer", authority: work-dispatch, risk: medium, migration: migrate }
 

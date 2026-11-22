@@ -191,7 +191,7 @@ async def check_project_optional_work() -> None:
         assert not await reads.try_handle({"type": "http", "method": "GET", "path": path,
                                            "query_string": b""}, None)
     status, task = await query(reads, f"/v1/work/task?task_id={loose_id}")
-    assert status == 200 and task["title"] == "Book the venue"
+    assert status == 200 and task["title"] == "Book the venue" and task["upgrade_required"] is False
     status, _ = await query(reads, f"/v1/work/task?task_id={loose_id}&project=demo")
     assert status == 404, "a project given with a Task id must be the Task's own"
     mismatched = await request(app, "POST", "/v1/work/tasks/move", body={
@@ -308,7 +308,8 @@ async def check() -> None:
         "project/create", "project/organize-all"]
     status, task_direct = await request(app, "GET", "/v1/actions?module=work&target=task&kind=direct")
     assert status == 200 and {row["command"] for row in task_direct["actions"]} == {
-        "work.add-note", "work.change-status", "work.pause", "work.stop", "work.archive"}
+        "work.add-note", "work.change-status", "work.pause", "work.stop", "work.upgrade-profiles",
+        "work.archive"}
     assert (await request(app, "GET", "/v1/actions?target=file"))[0] == 422
     stopped = await request(app, "POST", "/v1/work/lease/control", body={
         "project": "demo", "task_id": "41", "action": "stop", "note": "wrong approach",

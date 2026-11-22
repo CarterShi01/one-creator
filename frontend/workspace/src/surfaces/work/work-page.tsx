@@ -204,11 +204,12 @@ function TaskMaterials({ taskId }: { readonly taskId: string }) {
   </section>;
 }
 
-function TaskNotes({ taskId }: { readonly taskId: string }) {
-  const notes = useQuery({ queryKey: queryKeys.work.notes(taskId), queryFn: ({ signal }) => workApi.notes(taskId, signal), staleTime: 5_000 });
-  if (!notes.data?.comments.length) return null;
-  return <ol className="oc-work-notes" aria-label="补充说明">{notes.data.comments.map((note) =>
-    <li key={note.comment_id}><small>{instantLabel(note.created_at)} · {note.author || "你"} · 补充说明</small><p>{note.body}</p></li>)}</ol>;
+/** The Task's comments (补充说明); an Agent's comment names the Agent it came through. */
+function TaskComments({ taskId }: { readonly taskId: string }) {
+  const comments = useQuery({ queryKey: queryKeys.work.comments(taskId), queryFn: ({ signal }) => workApi.comments(taskId, signal), staleTime: 5_000 });
+  if (!comments.data?.comments.length) return null;
+  return <ol className="oc-work-notes" aria-label="补充说明">{comments.data.comments.map((comment) =>
+    <li key={comment.comment_id}><small>{instantLabel(comment.created_at)} · {comment.via ? `Agent「${comment.via}」` : comment.author || "你"} · 补充说明</small><p>{comment.body}</p></li>)}</ol>;
 }
 
 function TaskObject({ task, relation, mode, filter, onNavigate }: {
@@ -260,7 +261,7 @@ function TaskObject({ task, relation, mode, filter, onNavigate }: {
     <TaskMaterials taskId={task.id} />
     <section className="oc-work-section" aria-labelledby="task-progress-title">
       <h2 id="task-progress-title">进展</h2>
-      <TaskNotes taskId={task.id} />
+      <TaskComments taskId={task.id} />
       <LeasePanel task={task} />
     </section>
   </article>;
@@ -306,10 +307,10 @@ function NoteForm({ task, steer, onDone }: {
     if (!body.trim()) return;
     setBusy(true); setError("");
     void (async () => {
-      await workApi.addNote(task.id, body.trim());
+      await workApi.addComment(task.id, body.trim());
       // The Agent holding the Task can also take it as its new direction.
       if (direct && steer !== undefined) await workApi.controlLease(task.id, "steer", body.trim().slice(0, 1000), steer);
-      await invalidateAfterReceipt([queryKeys.work.notes(task.id), queryKeys.work.lease(task.id)]);
+      await invalidateAfterReceipt([queryKeys.work.comments(task.id), queryKeys.work.lease(task.id)]);
     })().then(() => onDone(direct ? "已补充，并发给正在做的 Agent。" : "已补充。"), (reason: unknown) => { setError(failure(reason, "没有保存，请重试。")); setBusy(false); });
   }}>
     <label>补充说明<textarea autoFocus required rows={5} maxLength={4000} value={body} onChange={(event) => setBody(event.target.value)}
@@ -423,6 +424,26 @@ export function WorkPage({ surfaceId, route, onNavigate }: {
     };
     return registerDirectActions("work", handlers);
   }, [client, onNavigate, view]);
+
+  // 换到当前版本 exists only while the selected Task reports upgrade_required (R1-4).
+  const upgradeRequired = task?.upgrade_required === true;
+  useEffect(() => {
+    if (!upgradeRequired) return undefined;
+    return registerDirectActions("work-upgrade", {
+      "work.upgrade-profiles": async (context) => {
+        const selected = live.current.task;
+        if (!selected) return;
+        await confirmAndCall({
+          confirm: () => ({ title: `把「${selected.title}」换到成员的当前版本？`, body: "这个任务的成员在规划后有了新版本。换过之后，Agent 按新版本领取和执行。", confirmLabel: "换到当前版本" }),
+          call: async () => {
+            await workApi.upgradeProfiles(selected.id, selected.revision);
+            await invalidateAfterReceipt([queryKeys.work.task(selected.id), queryKeys.work.board(), queryKeys.work.lease(selected.id)]);
+          },
+          done: "已换到成员的当前版本。",
+        })(context);
+      },
+    });
+  }, [upgradeRequired]);
 
   if (view === "automation") return <WorkAutomation route={route} projects={projects} onNavigate={onNavigate} />;
 

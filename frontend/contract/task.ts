@@ -57,6 +57,8 @@ export interface ProjectTask {
   };
   revision: string;
   depth?: number;
+  /** Detail read only: a pinned member has a newer version and dispatch waits for 换到当前版本. */
+  upgrade_required?: boolean;
 }
 
 /** `GET /v1/work/tasks?project=`: no project lists every visible Task; `none` only those without one. */
@@ -132,17 +134,22 @@ export type TaskMutationRequest =
   | { action: "add_dependency" | "remove_dependency"; task_id: string; depends_on: string }
   | { action: "archive"; task_id: string };
 
-/** One note on a Task (补充说明), oldest first in its progress timeline. */
-export interface TaskNote {
+/**
+ * One comment on a Task (shown as 补充说明), oldest first in its progress
+ * timeline. Not the Agent's own notes.md in the Task Context.
+ */
+export interface TaskComment {
   readonly comment_id: string;
   readonly author: string;
+  /** The Agent connection the comment came through; null when the person wrote it. */
+  readonly via?: string | null;
   readonly body: string;
   readonly created_at: string;
 }
 
-export interface TaskNotePage {
+export interface TaskCommentPage {
   readonly project: string | null;
   readonly task_id: string;
   readonly count: number;
-  readonly comments: readonly TaskNote[];
+  readonly comments: readonly TaskComment[];
 }

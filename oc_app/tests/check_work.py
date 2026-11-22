@@ -143,6 +143,15 @@ def check(store=None) -> None:
     assert [(c["author"], c["body"]) for c in thread["comments"]] == [
         ("alice", "review requested"), ("alice", "approved"),
     ]
+    assert {c["via"] for c in thread["comments"]} == {None}
+    # 02-22: a comment written through an Agent connection names that Agent.
+    app.credential = lambda: {"kind": "oauth_mcp", "label": "Claude Code", "client_id": "c1"}
+    app.add_comment(first_id, "done on my side")
+    app.credential = lambda: {"kind": "app_session", "label": "laptop"}
+    app.add_comment(first_id, "thanks")
+    app.credential = None
+    latest = app.list_comments(first_id)["comments"][-2:]
+    assert [(c["author"], c["via"]) for c in latest] == [("alice", "Claude Code"), ("alice", None)]
     for missing in (lambda: app.list_comments("999"),
                     lambda: app.list_comments(first_id, project="other"),
                     lambda: app.list_comments(first_id, project="none")):
@@ -240,6 +249,19 @@ def check(store=None) -> None:
         assert third_id in str(error)
     else:
         raise AssertionError("a referenced Task was archived")
+
+    # 02-19: an edge that would make a Task feed two final Tasks is refused.
+    other_id = app.create_task("Another affair", project="demo")["task"]["id"]
+    try:
+        app.add_dependency(other_id, second_id)
+    except ValueError as error:
+        assert "more than one final Task" in str(error) and second_id in str(error)
+    else:
+        raise AssertionError("an edge that leaves a Task without a unique Root was accepted")
+    assert app.get_task(other_id)["dependencies"] == []
+    app.add_dependency(other_id, third_id)  # depending on the affair's final Task is fine
+    app.remove_dependency(other_id, third_id)
+    app.archive_task(other_id)
 
     app.remove_dependency(third_id, second_id, project="demo")
     assert app.archive_task(second_id)["status"] == "archived"

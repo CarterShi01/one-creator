@@ -35,6 +35,7 @@ from ..domain import (
     cycle_problem,
     graph_projection,
     ready_ids,
+    shared_root_problem,
     task_family,
 )
 from ..policies.task_lease import agent_value, machine_value
@@ -46,6 +47,10 @@ from .task_context import TaskContextApplication
 
 #: The ``project`` value that selects Tasks without a Project.
 NO_PROJECT = "none"
+
+
+#: Separates a comment's author from the Agent connection it came through.
+_VIA = "\x1f"
 
 
 @dataclass(frozen=True, slots=True)
@@ -71,6 +76,9 @@ class WorkApplication:
     #: Told the Task id when a person finishes or archives a Task, so an open
     #: lease on it ends at once (wired to the lease application at assembly).
     task_closed: Callable[[str], object] | None = None
+    #: The calling credential's facts (kind, label); a comment records the Agent
+    #: connection it came through.
+    credential: Callable[[], dict] | None = None
     _board_cache: tuple[float, list[dict]] | None = field(
         default=None, init=False, repr=False,
     )
@@ -124,6 +132,31 @@ class WorkApplication:
             task for task in tasks
             if str(task.get("id")) == str(selected.get("id"))
         )
+
+    def task_view(self, task_id: str, *, project: str | None = None) -> dict:
+        """One Task for the page, with ``upgrade_required`` when a pinned member changed.
+
+        Dispatch refuses such a Task (``upgrade_required``) until the person moves it
+        to the members' current versions (``upgrade_task_profiles``).
+        """
+        task = self.get_task(task_id, project=project)
+        return {**task, "upgrade_required": self._upgrade_required(task)}
+
+    def _upgrade_required(self, task: dict) -> bool:
+        allocation = task.get("allocation")
+        if self.team is None or not isinstance(allocation, dict):
+            return False
+        try:
+            for row in allocation.get("assignments") or ():
+                if row.get("graph_version") is None:
+                    continue
+                profile = str(row.get("profile_ref") or "").removeprefix("team/")
+                current = self._resolve_plan_profile(task.get("project"), profile).get("graph_version")
+                if current is not None and not same_profile_version(row.get("graph_version"), current):
+                    return True
+        except (LookupError, RuntimeError, TypeError, ValueError):
+            return False
+        return False
 
     def task_execution(self, task_id: str, *, project: str | None = None) -> dict:
         """Return the canonical Agent execution and publication refs for one Task."""
@@ -1125,12 +1158,13 @@ class WorkApplication:
         dependencies = list(dict.fromkeys([
             *child.get("dependencies", []), str(parent["id"])
         ]))
+        current = self.store.list_tasks()
         changed = [
             {**task, "dependencies": dependencies}
             if str(task.get("id")) == str(child.get("id")) else task
-            for task in self.store.list_tasks()
+            for task in current
         ]
-        if problem := cycle_problem(changed):
+        if problem := cycle_problem(changed) or shared_root_problem(current, changed):
             raise ValueError(problem)
         result = self.store.replace_dependencies(str(child["id"]), dependencies)
         self._committed_task(result["task"], result)
@@ -1166,15 +1200,30 @@ class WorkApplication:
         text = str(body or "").strip()
         if not text:
             raise ValueError("comment body is required")
+        author = str(self.actor().principal_id)
+        via = self._comment_via()
+        # work_task_comment is a durable table: the source rides in the existing
+        # author column ("<principal>\x1f<agent>") instead of a new column.
         result = self.store.add_comment(
-            str(selected["id"]), text, self.actor().principal_id
+            str(selected["id"]), text, f"{author}{_VIA}{via}" if via else author,
         )
         self._committed_task(selected, result)
         return result
 
+    def _comment_via(self) -> str:
+        """The Agent connection a comment came through; empty when the person wrote it."""
+        facts = dict(self.credential() or {}) if self.credential is not None else {}
+        if str(facts.get("kind") or "") not in {"hand", "oauth_mcp"}:
+            return ""
+        label = str(facts.get("label") or facts.get("client_id") or "").strip()
+        return "".join(char for char in label if char.isprintable() and char != _VIA)[:120]
+
     def list_comments(self, task_id: str, *, project: str | None = None) -> dict:
         selected = self._require_task(task_id, project=project)
-        comments = self.store.list_comments(str(selected["id"]))
+        comments = []
+        for row in self.store.list_comments(str(selected["id"])):
+            author, _, via = str(row.get("author") or "").partition(_VIA)
+            comments.append({**row, "author": author, "via": via or None})
         return {"project": selected.get("project"), "task_id": str(selected["id"]),
                 "count": len(comments), "comments": comments}
 
@@ -1429,7 +1478,7 @@ class WorkApplication:
             f"## Outcome\n\n{task['outcome']}\n\n"
             f"## Acceptance\n\n{acceptance}\n\n"
             f"## Required capabilities\n\n{capabilities}\n\n"
-            f"## Depends on plan keys\n\n{dependencies}"
+            f"## Depends on Tasks\n\n{dependencies}"
             f"{extra}\n"
         )
 

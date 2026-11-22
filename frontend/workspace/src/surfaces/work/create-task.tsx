@@ -58,6 +58,6 @@ export function CreateTask({ defaultProject, projects, busy, onCancel, onCreate 
     <label className="oc-m5-create-acceptance">完成标准 <small>每行一条，Agent 会据此提交验收证据</small><textarea required rows={4} value={acceptance} onChange={(event) => setAcceptance(event.target.value)} placeholder={"例如：测试全部通过\n例如：变更已部署到测试环境"} /></label>
     <label>执行补充 <small>可选，写入本 Task 的执行约定</small><textarea rows={4} value={brief} onChange={(event) => setBrief(event.target.value)} placeholder="边界、注意事项或验证方式" /></label>
     {mode === "autopilot" ? <AutopilotChoice project={project || null} machine={machine} agent={agent} onMachine={setMachine} onAgent={setAgent} /> : null}
-    {mode === "automatic" ? <section className="oc-m5-create-readiness" data-ready="true"><span>AGENT 领取</span><p>Task 就绪后，{project ? "服务这个项目的" : "已接入的"} Agent 会在下一次查看时领取并执行；可在“工作 / 任务派发”里看到它的进展。</p></section> : null}
+    {mode === "automatic" ? <section className="oc-m5-create-readiness" data-ready="true"><span>AGENT 领取</span><p>Task 就绪后，{project ? "服务这个项目的" : "已接入的"} Agent 会在下一次查看时领取并执行；建好后在任务的进展里看到它做到哪了。</p></section> : null}
     <div><button disabled={busy || !title.trim() || criteria.length === 0}>{busy ? "正在创建…" : "创建 Task"}</button><button type="button" onClick={onCancel}>取消</button></div></form>;
 }

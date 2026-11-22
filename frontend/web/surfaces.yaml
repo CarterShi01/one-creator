@@ -96,7 +96,7 @@ surfaces:
     platforms: [desktop, web, mobile]
     floorplan: F6-board-task-object
     reads: [space.index, task.board, task.get]
-    actions: [task.mutate]
+    actions: [task.mutate, task.upgrade-profiles]
     priority: 5
     migration: migrate
     status: complete

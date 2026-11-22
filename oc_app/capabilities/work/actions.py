@@ -84,6 +84,13 @@ ACTIONS = (
         hint="结束 Agent 对这个任务的这次执行，任务转为阻塞。",
     ),
     Action(
+        # POST /v1/work/tasks/upgrade-profiles; the page offers it only while the
+        # Task reports upgrade_required (a pinned member changed since planning).
+        module="work", name="upgrade-profiles", title="换到当前版本", target="task", kind="direct",
+        command="work.upgrade-profiles", group="organize", order=35,
+        hint="这个任务的成员已有新版本，派发在等你确认：把它换到成员的当前版本。",
+    ),
+    Action(
         module="work", name="archive", title="归档", target="task", kind="direct",
         command="work.archive", group="organize", order=40,
         hint="把这个任务收起来，不再出现在看板上。",

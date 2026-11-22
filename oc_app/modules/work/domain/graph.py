@@ -117,6 +117,28 @@ def dag_membership(tasks: list[dict]) -> dict[str, dict]:
     return result
 
 
+def shared_root_problem(before: list[dict], after: list[dict]) -> str | None:
+    """Explain why a change would leave a Task with no unique Root, else ``None``.
+
+    Only Tasks that had one Root before and several after count, so a legacy
+    graph that is already ambiguous does not block unrelated edits.
+    """
+    old, new = dag_membership(before), dag_membership(after)
+    broken = sorted(
+        (task_id for task_id, row in new.items()
+         if row["root_id"] is None and old.get(task_id, {}).get("root_id") is not None),
+        key=_id_order,
+    )
+    if not broken:
+        return None
+    roots = sorted({root for task_id in broken for root in new[task_id]["root_ids"]}, key=_id_order)
+    return (
+        "this dependency would make Task " + ", ".join(broken)
+        + " feed more than one final Task (" + ", ".join(roots) + "); a Task can belong to"
+        " only one affair, so make the later Task depend on that affair's final Task instead"
+    )
+
+
 def annotate_dag_membership(tasks: list[dict]) -> list[dict]:
     if problem := cycle_problem(tasks):
         raise RuntimeError(problem)
