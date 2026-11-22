@@ -28,7 +28,7 @@ for (const viewport of [
     { name: "machine link", path: "/link?request=ABCD-EFGH", readyText: "允许连接这台机器？" },
     { name: "M5 project", path: "/cockpit?v=projects&obj=project%3Aalgorithm_practice", readyText: "建立可复盘的算法训练闭环。" },
     { name: "M5 project work", path: "/cockpit?v=work&project=algorithm_practice", readyText: "DP 状态定义复盘" },
-    { name: "M5 project DAG", path: "/cockpit?v=work&work_view=dag&project=algorithm_practice&task=305", readyText: "执行 TASK #305 · 最终集成" },
+    { name: "M5 project DAG", path: "/cockpit?v=work&work_view=dag&project=algorithm_practice&task=305&sel=305", readyText: "这是最后一步" },
     { name: "Project Content", path: "/cockpit?v=projects&obj=project%3Aalgorithm_practice&path=resources&doc=project%3A%2F%2Falgorithm_practice%2Fcontext%2Fresources%2Fmemory.md", readyText: "三次卡顿都发生在状态定义阶段。" },
     { name: "Agent connections", path: "/cockpit?v=agent", readyText: "Agent 与连接" },
     { name: "M6 program access", path: "/cockpit?v=onboarding&connection_view=programs", readyText: "外部程序凭据" },
@@ -73,8 +73,8 @@ test("mobile Mobile Next messages has no critical or serious axe violations", as
 test("Task lease stop confirmation has no critical or serious axe violations", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 960 });
   await page.goto("/cockpit?v=work&work_view=dag&project=algorithm_practice&task=305&sel=305");
-  await page.locator(".oc-m5-lease").getByRole("button", { name: "停止" }).click();
-  await expect(page.getByRole("alertdialog", { name: "确认停止" })).toBeVisible();
+  await page.getByRole("group", { name: "功能区" }).getByRole("button", { name: "停止", exact: true }).click();
+  await expect(page.getByRole("alertdialog", { name: "停止这次执行？" })).toBeVisible();
   await page.addScriptTag({ content: axe.source });
   const violations = await page.evaluate(async () => {
     const runner = (window as unknown as { axe: { run: () => Promise<{ violations: Array<{ id: string; impact: string | null }> }> } }).axe;

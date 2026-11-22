@@ -243,7 +243,7 @@ test("自动化 › 执行 shows held Tasks, waiting Projects, machines and a gl
   await expect(page.locator(".oc-hosting")).toHaveCount(0);
   await expect(page.getByText("在跑 Agent 的电脑上安装 OC 应用", { exact: false })).toBeVisible();
   const held = page.locator(".oc-dispatch-lease").filter({ hasText: "algorithm_practice · Task #305" });
-  await expect(held.getByRole("link", { name: "algorithm_practice · Task #305" })).toHaveAttribute("href", "/cockpit?v=work&work_view=dag&task=305");
+  await expect(held.getByRole("link", { name: "algorithm_practice · Task #305" })).toHaveAttribute("href", "/cockpit?v=work&work_view=dag&task=305&sel=305");
   await expect(held).toContainText("Claude Code · Singapore 2");
   await expect(held).toContainText("等你回答");
   await expect(held).toContainText("有问题等你回答");
@@ -285,24 +285,25 @@ test("自动化 › 执行 pauses one Project without touching the others", asyn
 
 test("Work filtered by a Project shows one Root per affair and keeps the filter into the dependency graph", async ({ page }) => {
   await page.goto("/cockpit?v=work&project=algorithm_practice");
-  await expect(page.getByRole("navigation", { name: "工作视图" })).toBeVisible();
-  await page.getByRole("button", { name: /任务 #305.*DP 状态定义复盘/ }).click();
+  await expect(page.getByRole("navigation", { name: "工作视图" }).getByRole("link")).toHaveText(["看板", "依赖图", "项目自动化"]);
+  await page.locator('.oc-m5-board [data-task-row="305"]').click();
   await expect(page).toHaveURL(/v=work&project=algorithm_practice&task=305/);
-  await expect(page.getByRole("heading", { name: "DP 状态定义复盘" })).toBeVisible();
-  await expect(page.locator(".oc-m5-lease")).toHaveCount(0);
-  await page.getByRole("button", { name: "进入依赖图 · 3 个 Task →" }).click();
-  await expect(page).toHaveURL(/v=work&work_view=dag&project=algorithm_practice&task=305/);
+  await expect(page.getByRole("heading", { level: 1, name: "DP 状态定义复盘" })).toBeVisible();
+  // The narrow column keeps the board's tasks; the object has 概况, 内容 and 进展.
+  await expect(page.getByRole("navigation", { name: "任务" }).locator('[data-task-row="305"]')).toHaveAttribute("aria-current", "true");
+  await expect(page.locator(".oc-m5-lease")).toBeVisible();
+  await page.getByRole("link", { name: "看依赖图 · 3 个 Task" }).click();
+  await expect(page).toHaveURL(/v=work&work_view=dag&project=algorithm_practice&task=305$/);
   await expect(page.locator('.oc-m5-dag-frame[data-state="ready"]')).toBeVisible();
-  const rootTask = page.locator(".oc-m5-task-detail");
-  await expect(rootTask.getByText("执行 TASK #305 · 最终集成", { exact: true })).toBeVisible();
-  await expect(rootTask.getByText("#304", { exact: true })).toBeVisible();
-  await expect(rootTask.getByText("最终汇点", { exact: true })).toBeVisible();
-  await rootTask.getByText("事项说明", { exact: true }).click();
-  await expect(rootTask.getByText("目标：完成 DP 状态定义复盘。")).toBeVisible();
+  await page.goto("/cockpit?v=work&work_view=dag&project=algorithm_practice&task=305&sel=305");
+  const root = page.getByRole("article", { name: "DP 状态定义复盘" });
+  await expect(root.getByRole("button", { name: "移除 Task 304 依赖" })).toBeVisible();
+  await expect(root.getByText("这是最后一步", { exact: true })).toBeVisible();
+  await root.getByText("事项说明", { exact: true }).click();
+  await expect(root.getByText("目标：完成 DP 状态定义复盘。")).toBeVisible();
   await page.getByRole("navigation", { name: "工作视图" }).getByRole("link", { name: "看板" }).click();
   await expect(page).toHaveURL(/v=work&project=algorithm_practice&task=305/);
   await expect(page.getByRole("navigation", { name: "工作视图" }).getByRole("link", { name: "看板" })).toHaveAttribute("aria-current", "page");
-  await expect(page.getByRole("combobox", { name: "项目", exact: true })).toContainText("algorithm_practice");
 });
 
 test("Project page opens one object beside a keyboard-safe project tree", async ({ page }) => {
@@ -667,24 +668,35 @@ test("M9 legacy Workbench, execution and machine routes replace into Agent canon
   }
 });
 
-test("M9 Task detail shows the lease, answers the open question and keeps its timeline", async ({ page }) => {
+const waitingQuestion = {
+  schema: "oc.message-view/1", disposition: null, effective_disposition: "unread", unseen: false, decision: null,
+  type: { id: "question", name: "提问", handling: "ask" }, module: "work", waiting_on: "you",
+  message: { ref: "message://wait-305", message_type: "work.lease.waiting", summary: "Claude Code 问：先复盘哪一道题？",
+    occurred_at: "2026-09-04T13:58:00+08:00", subject_refs: ["work://task/305"], evidence_refs: [] },
+  observed_at: "2026-09-04T14:00:00+08:00",
+};
+
+test("M9 a Task's question is answered in Review and its progress keeps the timeline", async ({ page }) => {
   const answers: unknown[] = [];
   page.on("request", (request) => {
     if (new URL(request.url()).pathname === "/v1/work/lease/answer") answers.push(request.postDataJSON());
   });
+  await page.route("**/v1/attention", (route) => route.fulfill({ json: {
+    ok: true, schema: "oc.attention/1", items: [waitingQuestion], waiting: 1, observed_at: "2026-09-04T14:00:00+08:00",
+    modules: Object.fromEntries(["project", "work", "team", "system", "automation", "agent"].map((name) => [name, { waiting: name === "work" ? 1 : 0, unseen: 0 }])),
+  } }));
   await page.goto("/cockpit?v=work&work_view=dag&project=algorithm_practice&task=305&sel=305");
   const lease = page.locator(".oc-m5-lease");
   await expect(lease).toContainText("等你回答");
   await expect(lease).toContainText("Claude Code · Singapore 2");
   await expect(lease).toContainText("已整理三道题的四段耗时（40%）");
-  const question = lease.getByRole("form", { name: "回答 Agent 的问题" });
-  await expect(question).toContainText("先复盘哪一道题？");
-  await question.getByRole("button", { name: "编辑距离" }).click();
-  await expect(question.getByLabel("你的回答")).toHaveValue("编辑距离");
-  await question.getByRole("button", { name: "发送回答" }).click();
+  await expect(lease).toContainText("在右侧 Review 里回答");
+  const review = page.getByRole("complementary", { name: "待决定与改动记录" });
+  const card = review.locator('.oc-resource-review[data-kind="question"]');
+  await expect(card).toContainText("先复盘哪一道题？");
+  await card.getByRole("button", { name: "编辑距离" }).click();
+  await expect.poll(() => answers).toEqual([{ task_id: "305", answer: "编辑距离", question_id: "q-305" }]);
   await expect(lease.locator("header strong")).toHaveText("进行中");
-  await expect(lease.getByRole("form", { name: "回答 Agent 的问题" })).toHaveCount(0);
-  expect(answers).toEqual([{ task_id: "305", answer: "编辑距离", question_id: "q-305" }]);
   await expect(lease.getByText(/进展时间线/)).toBeVisible();
   await expect(lease.locator(".oc-m5-lease-timeline li")).toHaveCount(4);
   await lease.getByText(/之前的领取/).click();
@@ -693,26 +705,36 @@ test("M9 Task detail shows the lease, answers the open question and keeps its ti
   await expect(page.getByText(/Session|tokens|人工接管/)).toHaveCount(0);
 });
 
-test("M9 Task detail steers, pauses and stops the holder with confirmation", async ({ page }) => {
+test("M9 the ribbon adds a note, steers, pauses and stops the holder with confirmation", async ({ page }) => {
   const controls: unknown[] = [];
+  const notes: unknown[] = [];
   page.on("request", (request) => {
-    if (new URL(request.url()).pathname === "/v1/work/lease/control") controls.push(request.postDataJSON());
+    const path = new URL(request.url()).pathname;
+    if (path === "/v1/work/lease/control") controls.push(request.postDataJSON());
+    if (path === "/v1/work/comments" && request.method() === "POST") notes.push(request.postDataJSON());
   });
   await page.goto("/cockpit?v=work&work_view=dag&project=algorithm_practice&task=305&sel=305");
+  const ribbon = page.getByRole("group", { name: "功能区" });
   const lease = page.locator(".oc-m5-lease");
-  await lease.getByRole("button", { name: "改方向" }).click();
-  await lease.getByLabel(/新的方向/).fill("先做编辑距离");
-  await lease.getByRole("button", { name: "发送方向" }).click();
+  await expect(lease).toContainText("Claude Code · Singapore 2");
+  await ribbon.getByRole("button", { name: "补充说明", exact: true }).click();
+  const form = page.getByRole("dialog", { name: "补充说明" });
+  await form.getByLabel("补充说明").fill("先做编辑距离");
+  await form.getByLabel(/同时作为新方向/).check();
+  await form.getByRole("button", { name: "补充", exact: true }).click();
+  await expect(page.getByRole("status").filter({ hasText: "已补充，并发给正在做的 Agent。" })).toBeVisible();
   await expect(lease).toContainText("当前方向：先做编辑距离");
-  await expect(lease).toContainText("最新指令会在 Agent 下一次调用 OC 时送达。");
-  await lease.getByRole("button", { name: "暂停" }).click();
+  await expect(page.locator(".oc-work-notes")).toContainText("先做编辑距离");
+  await ribbon.getByRole("button", { name: "暂停", exact: true }).click();
   await expect(lease).toContainText("已要求暂停");
-  await lease.getByRole("button", { name: "继续" }).click();
-  await lease.getByRole("button", { name: "停止" }).click();
-  const confirm = page.getByRole("alertdialog", { name: "确认停止" });
-  await expect(confirm).toContainText("Task 会被标记为阻塞");
+  await ribbon.getByRole("button", { name: "暂停", exact: true }).click();
+  await expect(page.getByRole("status").filter({ hasText: "已让它继续。" })).toBeVisible();
+  await ribbon.getByRole("button", { name: "停止", exact: true }).click();
+  const confirm = page.getByRole("alertdialog", { name: "停止这次执行？" });
+  await expect(confirm).toContainText("任务会被标记为阻塞");
   await confirm.getByRole("button", { name: "确认停止" }).click();
   await expect(lease).toContainText("尚未被任何 Agent 领取");
+  expect(notes).toEqual([{ task_id: "305", body: "先做编辑距离" }]);
   expect(controls).toEqual([
     { task_id: "305", action: "steer", note: "先做编辑距离", expected_control_revision: 1 },
     { task_id: "305", action: "pause", expected_control_revision: 2 },
@@ -730,7 +752,8 @@ test("M9 an unheld Task explains how an Agent claims it", async ({ page }) => {
   await page.goto("/cockpit?v=work&work_view=dag&project=algorithm_practice&task=305&sel=305");
   const lease = page.locator(".oc-m5-lease");
   await expect(lease).toContainText("尚未被任何 Agent 领取");
-  await expect(lease.getByRole("button", { name: "停止" })).toHaveCount(0);
+  await page.getByRole("group", { name: "功能区" }).getByRole("button", { name: "停止", exact: true }).click();
+  await expect(page.getByRole("alert").filter({ hasText: "现在没有 Agent 在做这个任务，没有可停止的。" })).toBeVisible();
 });
 
 test("legacy Agent and project Automation links replace into 自动化 › 定时", async ({ page }) => {
@@ -784,12 +807,10 @@ test("M5 completes the Project materials reading journey and continues into its 
 
   await page.getByRole("link", { name: /^进行中 .* 阻塞 .* 就绪/ }).click();
   await expect(page).toHaveURL(/\/cockpit\?v=work&project=algorithm_practice$/);
-  await page.getByRole("button", { name: /DP 状态定义复盘/ }).click();
-  await expect(page.locator(".oc-m5-lease")).toHaveCount(0);
-  await page.getByRole("button", { name: "进入依赖图 · 3 个 Task →" }).click();
-  const lease = page.locator(".oc-m5-lease");
-  await expect(lease).toContainText("Claude Code · Singapore 2");
-  await expect(lease.getByRole("button", { name: "停止" })).toBeVisible();
+  await page.locator('.oc-m5-board [data-task-row="305"]').click();
+  await expect(page.locator(".oc-m5-lease")).toContainText("Claude Code · Singapore 2");
+  await page.getByRole("link", { name: "看依赖图 · 3 个 Task" }).click();
+  await expect(page.locator('.oc-m5-dag-frame[data-state="ready"]')).toBeVisible();
 });
 
 test("M4 mobile shell opens a focused business navigator", async ({ page }) => {

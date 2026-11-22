@@ -224,6 +224,16 @@ export async function mockM5Api(page: Page) {
     execution: { mode: "manual", hand: "claude-code" }, revision: "rev-305",
   }) }));
   await mockLeaseApi(page);
+  // 补充说明: the Task's notes, appended by the page and read back for its 进展 timeline.
+  const notes: { comment_id: string; author: string; body: string; created_at: string }[] = [];
+  await page.route((url) => url.pathname === "/v1/work/comments", (route) => {
+    if (route.request().method() === "POST") {
+      const body = route.request().postDataJSON() as { body: string };
+      notes.push({ comment_id: `c-${notes.length + 1}`, author: "你", body: body.body, created_at: "2026-09-04T14:02:00+08:00" });
+      return route.fulfill({ status: 201, json: { ok: true, comment_id: `c-${notes.length}` } });
+    }
+    return route.fulfill({ json: { project: "algorithm_practice", task_id: "305", count: notes.length, comments: notes } });
+  });
   await page.route("**/v1/work/context?*", (route) => route.fulfill({ contentType: "application/json", body: JSON.stringify({
     schema_version: "oc.task-context-view/2", task_ref: "work://task/305",
     root_task_id: "305", scope: "task", trust: "working", context_ref: "work://task/305/context",

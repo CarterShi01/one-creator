@@ -65,9 +65,9 @@ test("Task refs, links and reachability labels", () => {
   assert.equal(taskFromRef("kanban://one-creator/_work/42"), null);
   assert.equal(taskFromRef("work://task/42/context"), null);
   assert.equal(taskFromRef("work://task/../42"), null);
-  assert.equal(taskDetailHref("42"), "/cockpit?v=work&work_view=dag&task=42");
-  assert.equal(taskDetailHref("42", "one-creator"), "/cockpit?v=work&work_view=dag&project=one-creator&task=42");
-  assert.equal(taskDetailHref("42", null), "/cockpit?v=work&work_view=dag&task=42");
+  assert.equal(taskDetailHref("42"), "/cockpit?v=work&work_view=dag&task=42&sel=42");
+  assert.equal(taskDetailHref("42", "one-creator"), "/cockpit?v=work&work_view=dag&project=one-creator&task=42&sel=42");
+  assert.equal(taskDetailHref("42", null), "/cockpit?v=work&work_view=dag&task=42&sel=42");
   assert.equal(taskProjectLabel(null), "无项目");
   assert.equal(taskProjectLabel("one-creator"), "one-creator");
   // Two cases only: an online OC Autopilot takes work by itself; any other Agent is told by its person.
@@ -99,7 +99,7 @@ test("a waiting lease Message links to its Task detail", () => {
     subject_refs: ["project://one-creator", "work://task/42", "task://lease/lease-1"],
   };
   assert.deepEqual(messageTaskLink(message), {
-    href: "/cockpit?v=work&work_view=dag&task=42", label: "去回答问题",
+    href: "/cockpit?v=work&work_view=dag&task=42&sel=42", label: "去回答问题",
   });
   assert.equal(messageTaskLink({ ...message, subject_refs: ["kanban://one-creator/_work/42"] }), null);
   assert.equal(messageTaskLink({ ...message, producer_id: "automation.other" }), null);

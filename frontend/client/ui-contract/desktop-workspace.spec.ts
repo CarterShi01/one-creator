@@ -142,7 +142,7 @@ const scenarios = [
   { name: "system-integrations", path: "/cockpit?v=onboarding&system=integrations", surface: "system.integrations", text: "这里展示常驻 Agent 能提供的系统能力和外部连接" },
   { name: "system-health", path: "/cockpit?v=onboarding&system=health", surface: "system.health", text: "数据源健康" },
   { name: "system-infrastructure", path: "/cockpit?v=onboarding&system=infra", surface: "system.infrastructure", text: "基础设施承重图" },
-  { name: "work-dag", path: "/cockpit?v=work&work_view=dag&task=305", surface: "work.dag", text: "执行 TASK #305" },
+  { name: "work-dag", path: "/cockpit?v=work&work_view=dag&task=305&sel=305", surface: "work.dag", text: "这是最后一步" },
 ];
 
 for (const scenario of scenarios) {
@@ -180,14 +180,14 @@ test("object tabs, Task DAG, history and refresh retain desktop presentation and
   await expect(page).toHaveURL(/\/cockpit/);
   await page.getByRole("link", { name: /^进行中 .* 阻塞 .* 就绪/ }).click();
   await expect(page).toHaveURL(/v=work&project=algorithm_practice/);
-  await page.getByRole("button", { name: /任务 #305.*DP 状态定义复盘/ }).click();
-  await page.getByRole("button", { name: "进入依赖图 · 3 个 Task →" }).click();
+  await page.locator('.oc-m5-board [data-task-row="305"]').click();
+  await page.getByRole("link", { name: "看依赖图 · 3 个 Task" }).click();
   await expect(page.locator('.oc-m5-dag-frame[data-state="ready"]')).toBeVisible();
   await expect(page).toHaveURL(/work_view=dag&project=algorithm_practice&task=305(?:&sel=305)?/);
   await screenshot(page, "1440-project-dag");
   await page.reload();
   await expect(page.locator('.oc-m5-dag-frame[data-state="ready"]')).toBeVisible();
-  await expect(page.getByText("执行 TASK #305 · 最终集成", { exact: true })).toBeVisible();
+  await expect(page.getByRole("navigation", { name: "工作视图" }).getByRole("link", { name: "依赖图" })).toHaveAttribute("aria-current", "page");
   const navigation = page.getByRole("navigation", { name: "业务导航" });
   await navigation.getByRole("link", { name: "Agent", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Agent 与连接", exact: true, level: 1 })).toBeVisible();
@@ -211,7 +211,7 @@ test("900px selected DAG and long CJK object/account labels stay within the desk
   } }));
   await page.goto(desktop("/cockpit?v=work&work_view=dag&project=algorithm_practice&task=305"));
   await expect(page.locator('.oc-m5-dag-frame[data-state="ready"]')).toBeVisible();
-  await expect(page.getByRole("heading", { level: 1, name: "依赖图" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "工作" })).toBeVisible();
   await expect(page.getByRole("combobox", { name: "项目", exact: true })).toContainText(project.title);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
   await screenshot(page, "900-project-dag-long-labels");
@@ -285,7 +285,8 @@ test("palette keyboard, focus containment and persisted collapse do not change b
 
 test("detail split width survives reload after a keyboard resize", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
-  await page.goto("/cockpit?v=work&task=305");
+  // 系统 › 架构 keeps a persistent detail split (Work moved onto the resource page in round one).
+  await page.goto("/cockpit?v=onboarding&system=architecture");
   const separator = page.getByRole("separator", { name: "调整详情分栏" });
   await expect(separator).toBeVisible();
   const detail = page.locator(".oc-floorplan__detail");

@@ -80,22 +80,21 @@ test("navigation is Agent · 项目 · 团队 · 工作 · 自动化 · 系统 a
   await expect(navigation.locator(".oc-application-navigation__domains > li > .oc-application-navigation__domain-row > a > span:first-of-type")).toHaveText(["Agent", "项目", "团队", "工作", "自动化", "系统"]);
   await expect(navigation.locator('.oc-application-navigation__sections[data-depth="1"] > li > .oc-application-navigation__section-row > a')).toHaveText(["看板", "依赖图"]);
   const taskTabs = page.getByRole("navigation", { name: "工作视图" });
-  await expect(taskTabs.getByRole("link")).toHaveText(["看板", "依赖图", "自动化"]);
+  await expect(taskTabs.getByRole("link")).toHaveText(["看板", "依赖图", "项目自动化"]);
   await expect(taskTabs.getByRole("link", { name: "看板" })).toHaveAttribute("aria-current", "page");
   await capture(page, "task-board-desktop");
-  await page.getByRole("button", { name: /DP 状态定义复盘/ }).click();
-  await page.getByRole("button", { name: /进入依赖图/ }).click();
-  await expect(page).toHaveURL(/v=work&work_view=dag&project=algorithm_practice&task=305/);
-  await expect(page.locator('.oc-floorplan[data-floorplan="F7-graph-object-detail"]')).toBeVisible();
-  await expect(page.locator('.oc-m5-dag-frame[data-state="ready"]')).toBeVisible();
-  await expect(page.getByRole("button", { name: "关闭详情" })).toHaveCount(0);
-  await expect(taskTabs.getByRole("link", { name: "依赖图" })).toHaveAttribute("aria-current", "page");
+  await page.locator('.oc-m5-board [data-task-row="305"]').click();
+  await expect(page.locator('.oc-resource-page[data-module="work"]')).toHaveAttribute("data-selected", "true");
   await expect(page.getByText("AGENT 执行", { exact: true })).toBeVisible();
+  await capture(page, "task-object-desktop");
+  await page.getByRole("link", { name: "看依赖图 · 3 个 Task" }).click();
+  await expect(page).toHaveURL(/v=work&work_view=dag&project=algorithm_practice&task=305$/);
+  await expect(page.locator('.oc-resource-page[data-module="work"]')).toHaveAttribute("data-selected", "false");
+  await expect(page.locator('.oc-m5-dag-frame[data-state="ready"]')).toBeVisible();
+  await expect(taskTabs.getByRole("link", { name: "依赖图" })).toHaveAttribute("aria-current", "page");
   await capture(page, "task-dag-desktop");
   await taskTabs.getByRole("link", { name: "看板" }).click();
   await expect(page).toHaveURL(/v=work&project=algorithm_practice&task=305/);
-  await page.getByRole("button", { name: /进入依赖图/ }).click();
-  await expect(page).toHaveURL(/work_view=dag&project=algorithm_practice&task=305/);
   await page.goto("/cockpit?v=onboarding&system=architecture");
   await expect(navigation.getByRole("link", { name: "架构" })).toHaveAttribute("aria-current", "page");
   await expect(navigation.getByRole("link", { name: "文件" })).toBeVisible();
@@ -145,7 +144,7 @@ test("a failed task-count read leaves the project page usable", async ({ page })
 test("Work under a Project filter exposes its local automation definition and Project dispatch", async ({ page }) => {
   await page.goto("/cockpit?v=work&work_view=automation&project=algorithm_practice");
   const taskTabs = page.getByRole("navigation", { name: "工作视图" });
-  await expect(taskTabs.getByRole("link")).toHaveText(["看板", "依赖图", "自动化"]);
+  await expect(taskTabs.getByRole("link")).toHaveText(["看板", "依赖图", "项目自动化"]);
   await expect(taskTabs.getByRole("link", { name: "自动化" })).toHaveAttribute("aria-current", "page");
   await expect(page.getByRole("heading", { name: /如何持续运行/ })).toBeVisible();
   await expect(page.getByText("resources/automation.md", { exact: true })).toBeVisible();
@@ -156,7 +155,7 @@ test("Work under a Project filter exposes its local automation definition and Pr
 test("a retired project DAG link opens the Work dependency graph with its Task selected", async ({ page }) => {
   await page.goto("/cockpit?v=map&kind=tasks&task_view=dag&project=algorithm_practice&task=305&sel=305");
   await expect(page).toHaveURL(/\/cockpit\?v=work&work_view=dag&project=algorithm_practice&task=305&sel=305$/);
-  await expect(page.getByRole("heading", { level: 2, name: "DP 状态定义复盘" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "DP 状态定义复盘" })).toBeVisible();
   await expect(page.getByRole("navigation", { name: "工作视图" }).getByRole("link", { name: "依赖图" })).toHaveAttribute("aria-current", "page");
 });
 
