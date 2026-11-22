@@ -28,7 +28,6 @@ from typing import ClassVar
 
 from contexture import Role
 
-from .external_mcp.binding import McpBinding
 from .hands import Hand
 
 
@@ -46,15 +45,10 @@ class Profile(Role):
     model: ClassVar[str] = ""
     #: Ordered runtimes to place work on when `hand` cannot take it.
     fallback_hands: ClassVar[tuple[Hand, ...]] = ()
-    #: External connectors this identity needs, named whether or not this
-    #: process serves them. Most arrive as Tools through the gateway; the ones
-    #: that have to run beside the working tree stay registered on the hand,
-    #: and a profile still has to say it needs them.
+    #: External connectors this identity needs. OC does not serve them (its
+    #: gateway forwarding was removed in 2026-11); whoever provisions a hand
+    #: reads this list and installs what it names.
     connectors: ClassVar[tuple[str, ...]] = ()
-    #: Centrally managed external MCP implementations used by this Role or
-    #: one of its child Roles.  Unlike ``connectors``, these never get
-    #: installed on the Hand and never become Team Resources.
-    mcp_bindings: ClassVar[tuple[McpBinding, ...]] = ()
     #: Native plugins this identity works better with. Team recommends; it does
     #: not install. Whoever provisions a hand reads this and decides.
     plugins: ClassVar[tuple[str, ...]] = ()

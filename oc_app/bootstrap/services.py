@@ -135,8 +135,8 @@ class ApplicationServices:
                  external_tool_status_registry: ExternalToolStatusRegistry | None = None,
                  team_catalog: ProfileCatalog | None = None) -> None:
         if external_tool_status_registry is None:
-            from ..capabilities.team.external_mcp.catalog import declared_bindings
-            external_tool_status_registry = ExternalToolStatusRegistry(declared_bindings())
+            # Team external-tool bindings were removed in 2026-11: nothing to list.
+            external_tool_status_registry = ExternalToolStatusRegistry(())
         self.external_tools_api = ExternalToolsProjection(external_tool_status_registry)
         from ..capabilities.action_catalog import ActionCatalog
         self.actions_api = ActionCatalog()

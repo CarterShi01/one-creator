@@ -32,11 +32,11 @@ async def check() -> None:
             "team/ops/inspect", "team/ops/govern",
         ]
         assert all(role["name"] != "oc-cockpit" for role in roster["roles"])
-        windows = next(role for role in roster["roles"] if role["name"] == "windows-vps-operation")
-        assert {row["binding_id"] for row in windows["mcp_bindings"]} == {
-            "a-browser", "a-win", "a-cu",
-        }
+        # External MCP forwarding was removed: members keep their prose, never bindings.
+        assert all(role["mcp_bindings"] == [] for role in roster["roles"])
+        assert any(role["name"] == "windows-vps-operation" for role in roster["roles"])
         assert any(role["name"] == "HumanAgentCoIntent" for role in roster["roles"])
+        assert all(role["name"] != "mcp-canary" for role in roster["roles"])
 
 
 def main() -> int:

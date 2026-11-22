@@ -3,8 +3,6 @@ from __future__ import annotations
 from .. import bodies
 from ..hands import CLAUDE_CODE
 from ..profile import Profile
-from ..tools.docs import LookUpLibraryDocs, ResolveLibraryId
-from ..tools.github import ListPullRequestFiles, ListPullRequests, ReadFile, ReadPullRequest, ReadPullRequestDiff, SearchCode, StartPullRequestReview, SubmitPullRequestReview
 from ..skills.engineering import SoftwareDevelopment
 
 
@@ -22,18 +20,6 @@ class CodeReviewer(Profile):
             instructions=bodies.profile("code-reviewer"),
             skills=[
                 SoftwareDevelopment(),
-            ],
-            tools=[
-                LookUpLibraryDocs(),
-                ResolveLibraryId(),
-                ListPullRequestFiles(),
-                ListPullRequests(),
-                ReadFile(),
-                ReadPullRequest(),
-                ReadPullRequestDiff(),
-                SearchCode(),
-                StartPullRequestReview(),
-                SubmitPullRequestReview(),
             ],
         )
 

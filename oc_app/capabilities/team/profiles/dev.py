@@ -3,8 +3,6 @@ from __future__ import annotations
 from .. import bodies
 from ..hands import CLAUDE_CODE
 from ..profile import Profile
-from ..tools.docs import LookUpLibraryDocs, ResolveLibraryId
-from ..tools.github import ListCommits, ListIssues, ListPullRequests, OpenPullRequest, ReadFile, ReadIssue, ReadPullRequest, SearchCode
 from ..skills.engineering import SoftwareDevelopment
 
 
@@ -23,18 +21,6 @@ class Dev(Profile):
             instructions=bodies.profile("dev"),
             skills=[
                 SoftwareDevelopment(),
-            ],
-            tools=[
-                LookUpLibraryDocs(),
-                ResolveLibraryId(),
-                ListCommits(),
-                ListIssues(),
-                ListPullRequests(),
-                OpenPullRequest(),
-                ReadFile(),
-                ReadIssue(),
-                ReadPullRequest(),
-                SearchCode(),
             ],
         )
 

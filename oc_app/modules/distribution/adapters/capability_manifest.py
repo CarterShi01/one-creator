@@ -31,34 +31,6 @@ def operation_ref(contexture_ref: str) -> str:
     return f"oc-app://tool/{contexture_ref}"
 
 
-def _connector_projection(index) -> list[dict[str, object]]:
-    """Project bindings as OC-internal implementation equipment.
-
-    The Hand still installs only ``mcp-server://oc-app``.  A connector points
-    at the Contexture operations that proxy its binding; it never publishes a
-    leaf endpoint or credential and it is never inferred from Team Resources.
-    """
-    from oc_app.capabilities.team.external_mcp.catalog import declared_bindings
-
-    operations: dict[str, list[dict[str, str]]] = {}
-    for ref, node in index.walk():
-        binding_id = getattr(type(node), "binding_id", "")
-        wire_name = (getattr(type(node), "wire_name", "")
-                     or getattr(type(node), "_wire", ""))
-        if binding_id and wire_name:
-            operations.setdefault(str(binding_id), []).append({
-                "ref": operation_ref(ref), "wire_name": str(wire_name), "primitive": "tool",
-            })
-    return [{
-        "ref": f"team://binding/{binding.binding_id}",
-        "server": "mcp-server://oc-app",
-        "description": f"{binding.role_ref} via AgentGatewayChannel",
-        "operations": sorted(operations.get(binding.binding_id, []), key=lambda item: item["ref"]),
-        "contract_digest": binding.load_contract()["digest"],
-        "route": binding.route,
-    } for binding in declared_bindings()]
-
-
 def build() -> dict[str, object]:
     """Return a deterministic, native-only Distribution capability manifest."""
     with tempfile.TemporaryDirectory(prefix="oc-capability-manifest-") as directory, \
@@ -74,7 +46,6 @@ def build() -> dict[str, object]:
             "wire_name": "contexture_invoke_read_only" if node.read_only else "contexture_invoke",
             "read_only": bool(node.read_only),
         })
-    connectors = _connector_projection(compiled.index)
     body: dict[str, Any] = {
         "schema": "oc.mcp-client-manifest/2",
         "compatibility": {"min_reader": 1, "max_reader": 1},
@@ -89,7 +60,6 @@ def build() -> dict[str, object]:
             "auth": {"methods": ["bearer"],
                      "secret_refs": ["env://OC_ARCHITECTURE_TOKEN"]},
         }],
-        "connectors": connectors,
         "operations": sorted(operations, key=lambda item: item["ref"]),
         # Contexture resources are opened through ``contexture_open``; their
         # logical descriptors live with Roles, not a second MCP resource plane.

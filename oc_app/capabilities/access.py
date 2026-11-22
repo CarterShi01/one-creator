@@ -23,16 +23,4 @@ def services(subject: Any) -> Any:
     return getattr(handle, "services", handle)
 
 
-def agent_gateway(subject: Any) -> Any:
-    """Return OC's one outbound MCP gateway channel."""
-
-    handle = runtime(subject)
-    if hasattr(handle, "agent_gateway"):
-        return handle.agent_gateway
-    # Compatibility for small pre-runtime fixtures; production never uses it.
-    if hasattr(handle, "gateway"):
-        return handle.gateway
-    raise RuntimeError("the OC application runtime has no AgentGatewayChannel")
-
-
-__all__ = ["agent_gateway", "runtime", "services"]
+__all__ = ["runtime", "services"]

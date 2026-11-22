@@ -9,7 +9,7 @@ A Team Draft targets the managed graph when its body is a typed
     hand: claude-code        # add_profile only: the runtime Hand that runs it
     project: one-creator     # add_profile only (optional)
     tool: read-repo-file     # bind_tool: the new Tool's name in this Profile
-    binding_of: team/dev/read-file   # bind_tool: an existing deployed Tool (by path)
+    binding_of: team/ops/inspect/get-role   # bind_tool: an existing deployed Tool (by path)
     skill: review-diff       # add_skill / update_skill only
     description: Review a diff before merge
     instructions: |          # literal text (a Text-only instruction template)

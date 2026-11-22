@@ -203,7 +203,7 @@
       "evidence": "contract",
       "spec": "frontend/web/e2e-system/journeys/team/draft-governance.spec.ts",
       "cases": [
-        { "id": "C064", "title": "discover a real Tool contract through the Team Role topology", "state": "covered" }
+        { "id": "C064", "title": "discover a real Skill procedure through the Team Role topology", "state": "covered" }
       ],
       "paths": ["oc_app/modules/team/**", "frontend/web/src/surfaces/operations/team-*.tsx"]
     },

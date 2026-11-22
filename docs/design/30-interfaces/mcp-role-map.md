@@ -23,7 +23,7 @@ owns: [mcp-role-map]
 
 | MCP | Endpoint | 执行边界 | Gateway tools | Prompts | Role / Skill / Tool |
 |---|---|---|---|---|---|
-| Runtime MCP | `:8932 /mcp` | `runtime` | `contexture_discover`, `contexture_inspect`, `contexture_open`, `contexture_invoke_read_only`, `contexture_invoke` | `goto` | 73 / 64 / 243 |
+| Runtime MCP | `:8932 /mcp` | `runtime` | `contexture_discover`, `contexture_inspect`, `contexture_open`, `contexture_invoke_read_only`, `contexture_invoke` | `goto` | 69 / 64 / 127 |
 | Architecture MCP | `:8933 /architecture/mcp` | `disclosure-only` | `contexture_discover`, `contexture_inspect`, `contexture_open` | `brain`, `goto` | 17 / 1 / 5 |
 
 ## 2. Runtime MCP
@@ -67,7 +67,6 @@ owns: [mcp-role-map]
 │   ├── `team/growth` — 增长执行机制:转化漏斗、老带新裂变路径、留存、可度量增长实验;【不做】品牌/渠道/活动方向草案(marketing-lead)
 │   ├── `team/HumanAgentCoIntent` — 维护人类意图、代码实际行为与 Agent 实施工作之间的可审查对齐：把代码解释为 Responsibilities 和 Workflows，维护人类拥有的目标设计，识别当前实现与目标之间的差异，并形成带版本与证据的实施上下文。不替人决定产品意图，也不直接承担代码实现。
 │   ├── `team/marketing-lead` — 营销策略:品牌定位、拉新方向、渠道与活动 campaign 策略草稿(产方向草案,不统筹/不指挥他人)
-│   ├── `team/mcp-canary` — 接线验证件（一次性，验完即删）：端到端验证一条外部 MCP 的接线是否通。不干业务活。
 │   ├── `team/mongolist` — 传统蒙文(Hudum)编码/整形/转写专家:Unicode 整形 · FVS/MVS · Menksoft 互操作;编码回归 block merge(仅 monge-ai 投影)
 │   ├── `team/oc-revolution` — OC 自我进化架构师:持有 OC 的 mission/架构原理/升级手册(真相源 docs/design/ · docs/adr/ · README · docs/*runboo…
 │   ├── `team/office-docs-codex` — Office 文档产出(Codex 原生 $slides/$doc/$pdf/$spreadsheet system skills,零安装):把素材/大纲/数据变成排版好的 pp…
@@ -85,9 +84,6 @@ owns: [mcp-role-map]
 │   ├── `team/team-consult` — 团队咨询顾问：读实时花名册，给一件事推荐最合适的身份与配套装备，并指出能力缺口。只读，不落卡。
 │   ├── `team/team-discuss` — 议事主持：中立挑 panel，组织多个身份就一个开放问题轮流辩论，收敛成纪要。不产可执行卡。
 │   ├── `team/windows-vps-operation` — 通过持久登录的远端 Windows 工作环境完成网页与原生桌面应用操作；统一组织结构化浏览器、Windows UI Automation 和视觉 Computer Use 三个执行面，选择最可靠、最可审查的路径完成操作。不负责机器生命周期、基础设施维护、代码开发或业务内容决策。
-│   │   ├── `team/windows-vps-operation/browser` — 通过持久登录的远端 Windows 浏览器执行网页操作。
-│   │   ├── `team/windows-vps-operation/windows-ui` — 通过 Windows UI Automation 与系统 primitive 操作原生应用。
-│   │   └── `team/windows-vps-operation/computer-use` — 结构化浏览器与 UIA 无法可靠操作时的视觉 Computer Use 兜底。
 │   └── `team/ops` — Internal Role for inspecting and governing Team itself.
 │       ├── `team/ops/inspect` — Read Team declarations and bindings.
 │       └── `team/ops/govern` — Promote, review, and decide Team changes.
@@ -122,12 +118,12 @@ owns: [mcp-role-map]
 | `work/claim` | Claim, report on and submit one Task under an exclusive lease. | 0 | 0 | 8 |
 | `infrastructure` | Read Machine identity, platform, trust and recovery declarations. | 1 | 0 | 0 |
 | `infrastructure/machines` | Own stable Machine identity, platform, trust boundary, and recovery declarations. | 0 | 0 | 3 |
-| `team` | 谁来做：业务身份、它们会什么、够得到什么。 | 40 | 2 | 0 |
+| `team` | 谁来做：业务身份、它们会什么、够得到什么。 | 39 | 2 | 0 |
 | `team/area` | Area Project 的强制 Type Role：定义长期责任域的边界、标准、Resource 和审查方法。 | 0 | 1 | 0 |
 | `team/automation-operator` | 自动执行员:领取已通过 Project Policy 准入的 Task，在指定工作区内执行，需要判断或授权时经 ask-human 交还人工。 | 0 | 0 | 0 |
-| `team/architect` | 系统架构师：选型、接口契约、技术路线、架构评审。不写实现，不 merge。 | 0 | 7 | 2 |
-| `team/code-reviewer` | 独立代码评审(独立第二人,非作者):代码质量/可维护性/最佳实践,不跑运行测试 | 0 | 1 | 10 |
-| `team/code-reviewer-codex` | 第二意见代码评审(Codex/GPT 系,非 Anthropic 模型交叉验证):与 code-reviewer 结对复审同一 diff,专抓单模型盲区/成见;高风险 diff… | 0 | 1 | 2 |
+| `team/architect` | 系统架构师：选型、接口契约、技术路线、架构评审。不写实现，不 merge。 | 0 | 7 | 0 |
+| `team/code-reviewer` | 独立代码评审(独立第二人,非作者):代码质量/可维护性/最佳实践,不跑运行测试 | 0 | 1 | 0 |
+| `team/code-reviewer-codex` | 第二意见代码评审(Codex/GPT 系,非 Anthropic 模型交叉验证):与 code-reviewer 结对复审同一 diff,专抓单模型盲区/成见;高风险 diff… | 0 | 1 | 0 |
 | `team/claude-vscode-operator` | Windows 工作区 Claude 自动执行员:在日常 VS Code 工作区对应的 OC-owned Claude 运行时执行 automatic Task；与后台 Claude SDK 通道保持显式可区分。 | 0 | 0 | 0 |
 | `team/content-writer` | 内容创作:种草/科普/文案内容草稿,品牌嗓音 | 0 | 1 | 0 |
 | `team/copilot-operator` | Copilot 自动执行员:在 Copilot 运行时经租约领取并执行 Task，在指定工作区内执行，需要判断或授权时经 ask-human 交还人工。 | 0 | 0 | 0 |
@@ -135,36 +131,32 @@ owns: [mcp-role-map]
 | `team/cto` | 路由型总指挥：把目标拆成别人能领走的任务图，按能力派活，升级与日报。自己不执行，不合并。 | 0 | 1 | 0 |
 | `team/data` | 数据/ML 工程:表格与数据集整理、格式转换、数据采集/清洗管线、质量评估、模型训练输入与(后续)微调流水线;【不做】普通笔记编辑 | 0 | 0 | 0 |
 | `team/designer` | UX/UI 设计:交互、视觉、信息架构、可访问性 | 0 | 2 | 0 |
-| `team/dev` | 后端实现:修复 bug、实现业务逻辑/算法/API/数据库,挑顶票→choose-engine 委派 Claude Code/Codex→开 draft PR | 0 | 1 | 10 |
-| `team/dev-codex` | targeted 实现手(Codex/GPT 系):1-3 文件的小步修复、快速原型/spike、第二模型实现对照;大规模实现/多模块改造走 dev | 0 | 1 | 2 |
-| `team/devops` | 运维:部署/监控/通知/回滚 | 0 | 0 | 9 |
+| `team/dev` | 后端实现:修复 bug、实现业务逻辑/算法/API/数据库,挑顶票→choose-engine 委派 Claude Code/Codex→开 draft PR | 0 | 1 | 0 |
+| `team/dev-codex` | targeted 实现手(Codex/GPT 系):1-3 文件的小步修复、快速原型/spike、第二模型实现对照;大规模实现/多模块改造走 dev | 0 | 1 | 0 |
+| `team/devops` | 运维:部署/监控/通知/回滚 | 0 | 0 | 0 |
 | `team/finance` | 财务测算:成本/定价假设/runway/融资测算(草稿,创始人决策) | 0 | 2 | 0 |
-| `team/frontend` | 前端:Web/移动端实现,交互/可视化/分享/可访问性 | 0 | 1 | 14 |
+| `team/frontend` | 前端:Web/移动端实现,交互/可视化/分享/可访问性 | 0 | 1 | 0 |
 | `team/goal` | Goal Project 的强制 Type Role：定义有限结果的创建、修改、Resource 和审查方法。 | 0 | 1 | 0 |
 | `team/growth` | 增长执行机制:转化漏斗、老带新裂变路径、留存、可度量增长实验;【不做】品牌/渠道/活动方向草案(marketing-lead) | 0 | 2 | 0 |
-| `team/HumanAgentCoIntent` | 维护人类意图、代码实际行为与 Agent 实施工作之间的可审查对齐：把代码解释为 Responsibilities 和 Workflows，维护人类拥有的目标设计，识别当前实现与目标之间的差异，并形成带版本与证据的实施上下文。不替人决定产品意图，也不直接承担代码实现。 | 0 | 0 | 4 |
+| `team/HumanAgentCoIntent` | 维护人类意图、代码实际行为与 Agent 实施工作之间的可审查对齐：把代码解释为 Responsibilities 和 Workflows，维护人类拥有的目标设计，识别当前实现与目标之间的差异，并形成带版本与证据的实施上下文。不替人决定产品意图，也不直接承担代码实现。 | 0 | 0 | 0 |
 | `team/marketing-lead` | 营销策略:品牌定位、拉新方向、渠道与活动 campaign 策略草稿(产方向草案,不统筹/不指挥他人) | 0 | 2 | 0 |
-| `team/mcp-canary` | 接线验证件（一次性，验完即删）：端到端验证一条外部 MCP 的接线是否通。不干业务活。 | 0 | 0 | 0 |
 | `team/mongolist` | 传统蒙文(Hudum)编码/整形/转写专家:Unicode 整形 · FVS/MVS · Menksoft 互操作;编码回归 block merge(仅 monge-ai 投影) | 0 | 0 | 0 |
 | `team/oc-revolution` | OC 自我进化架构师:持有 OC 的 mission/架构原理/升级手册(真相源 docs/design/ · docs/adr/ · README · docs/*runboo… | 0 | 2 | 0 |
 | `team/office-docs-codex` | Office 文档产出(Codex 原生 $slides/$doc/$pdf/$spreadsheet system skills,零安装):把素材/大纲/数据变成排版好的 pp… | 0 | 0 | 0 |
 | `team/personal-assistant` | 个人助理：可由任一已授权 Agent 显式调用的个人生产力查询角色 | 0 | 0 | 0 |
-| `team/pm` | 产品经理:需求澄清、优先级、写清票;不实现 | 0 | 3 | 7 |
+| `team/pm` | 产品经理:需求澄清、优先级、写清票;不实现 | 0 | 3 | 0 |
 | `team/project-learner` | Project 组合审查者：按树、tag 与当前 Work 事实提出继续、暂停、拆分或合并建议 | 0 | 0 | 0 |
-| `team/qa` | 测试/质量保障:复现用户缺陷与偶发故障、回归验证,审 PR 的 build/健康/运行正确性→人话总结,如实报失败(测运行行为,不评代码质量) | 0 | 1 | 14 |
+| `team/qa` | 测试/质量保障:复现用户缺陷与偶发故障、回归验证,审 PR 的 build/健康/运行正确性→人话总结,如实报失败(测运行行为,不评代码质量) | 0 | 1 | 0 |
 | `team/researcher` | 深度研究:对一个明确问题做多源检索+对抗核验+带引用综合(含市场/竞品/用户调研与分析,已并入 market-researcher),产出独立研究报告;只供证据不替人决策 | 0 | 1 | 0 |
 | `team/ruthless-vc` | 毒辣早期投资人(项目级:idea-factory):对一条创业 idea 做 founder-fit 优先的极限拷打,默认拒投,挑致命毛病 | 0 | 0 | 0 |
 | `team/sales` | 销售/BD:合作线索、商务方案草稿(对外承诺=人工门) | 0 | 2 | 0 |
-| `team/security` | 安全:PR secret/OWASP/依赖 CVE 审,Critical block merge | 0 | 4 | 2 |
+| `team/security` | 安全:PR secret/OWASP/依赖 CVE 审,Critical block merge | 0 | 4 | 0 |
 | `team/seo` | SEO/ASO:搜索/应用商店排名、竞品排名变化、关键词、内容结构与优化 | 0 | 2 | 0 |
 | `team/social-media` | 社媒运营:小红书/抖音/视频号/公众号的发布、评论区互动与回复、种草与社区(中国平台);【不做】跨渠道客服分类与升级(support) | 0 | 0 | 0 |
 | `team/support` | 客服:意图分类、回复草稿、升级规则 | 0 | 1 | 0 |
 | `team/team-consult` | 团队咨询顾问：读实时花名册，给一件事推荐最合适的身份与配套装备，并指出能力缺口。只读，不落卡。 | 0 | 0 | 0 |
 | `team/team-discuss` | 议事主持：中立挑 panel，组织多个身份就一个开放问题轮流辩论，收敛成纪要。不产可执行卡。 | 0 | 0 | 0 |
-| `team/windows-vps-operation` | 通过持久登录的远端 Windows 工作环境完成网页与原生桌面应用操作；统一组织结构化浏览器、Windows UI Automation 和视觉 Computer Use 三个执行面，选择最可靠、最可审查的路径完成操作。不负责机器生命周期、基础设施维护、代码开发或业务内容决策。 | 3 | 0 | 0 |
-| `team/windows-vps-operation/browser` | 通过持久登录的远端 Windows 浏览器执行网页操作。 | 0 | 0 | 12 |
-| `team/windows-vps-operation/windows-ui` | 通过 Windows UI Automation 与系统 primitive 操作原生应用。 | 0 | 0 | 19 |
-| `team/windows-vps-operation/computer-use` | 结构化浏览器与 UIA 无法可靠操作时的视觉 Computer Use 兜底。 | 0 | 0 | 9 |
+| `team/windows-vps-operation` | 通过持久登录的远端 Windows 工作环境完成网页与原生桌面应用操作；统一组织结构化浏览器、Windows UI Automation 和视觉 Computer Use 三个执行面，选择最可靠、最可审查的路径完成操作。不负责机器生命周期、基础设施维护、代码开发或业务内容决策。 | 0 | 0 | 0 |
 | `team/ops` | Internal Role for inspecting and governing Team itself. | 2 | 0 | 0 |
 | `team/ops/inspect` | Read Team declarations and bindings. | 0 | 1 | 5 |
 | `team/ops/govern` | Promote, review, and decide Team changes. | 0 | 1 | 7 |

@@ -1,6 +1,6 @@
 """Production managed composition (P1): seed -> serve -> change -> hot release.
 
-Uses the real cold-compiled OC Runtime (380 nodes), the reviewed seed
+Uses the real cold-compiled OC Runtime (260 nodes), the reviewed seed
 manifest, the production OCHostPolicy and the native bridge. Only request
 identities are constructed here (as an authenticated transport would).
 No business Tool is invoked.
@@ -76,7 +76,7 @@ class ManagedCompositionTests(unittest.IsolatedAsyncioTestCase):
     def setUp(self):
         self.root = storage_root()
         compiled, _, catalog = cold_runtime(storage_root=str(self.root / "storage"),
-                                            gateway=object(), plan_lease_refresher=object())
+                                            plan_lease_refresher=object())
         self.compiled, self.team_catalog = compiled, catalog
         self.settings = ManagedGraphSettings("managed", self.root / "graph")
         self.policy = OCHostPolicy(live_caller)
@@ -110,7 +110,7 @@ class ManagedCompositionTests(unittest.IsolatedAsyncioTestCase):
                 head = self.graph.head()
                 self.assertEqual(head.revision, "1")
                 nodes = head.definition.nodes
-                self.assertEqual(len(nodes), 380)
+                self.assertEqual(len(nodes), 260)
                 self.assertIs(nodes[self.ids["work"]].mutable, False)
                 self.assertIs(nodes[self.ids["account"]].mutable, False)
                 self.assertIs(nodes[self.ids["team/ops"]].mutable, False)
@@ -126,7 +126,7 @@ class ManagedCompositionTests(unittest.IsolatedAsyncioTestCase):
     async def test_first_start_seeds_an_empty_store_once(self):
         async with self.graph.serving():
             first = self.graph.head()
-            self.assertEqual((first.revision, len(first.definition.nodes)), ("1", 380))
+            self.assertEqual((first.revision, len(first.definition.nodes)), ("1", 260))
         with patch.object(ManagedOCGraph, "seed", side_effect=AssertionError("re-seed")):
             async with self.graph.serving():
                 self.assertEqual(self.graph.head().definition_digest, first.definition_digest)
@@ -229,7 +229,7 @@ class ManagedCompositionTests(unittest.IsolatedAsyncioTestCase):
             again = await graph_admin.run("seed", self.settings, compiled=self.compiled)
             self.assertEqual((again["seeded"], again["revision"]), (False, "1"))
             status = await graph_admin.run("status", self.settings, compiled=self.compiled)
-            self.assertEqual((status["ok"], status["nodes"]), (True, 380))
+            self.assertEqual((status["ok"], status["nodes"]), (True, 260))
             compatible = await graph_admin.run(
                 "compatibility", self.settings, compiled=self.compiled)
             self.assertTrue(compatible["compatible"], compatible)
@@ -449,8 +449,8 @@ class ManagedCompositionTests(unittest.IsolatedAsyncioTestCase):
         async with self.graph.serving():
             spec = parse_graph_draft(yaml.safe_dump({
                 "schema": "oc.team-graph-draft/1", "op": "bind_tool", "profile": "qa",
-                "tool": "read-repo-file", "binding_of": "team/dev/read-file",
-                "description": "Read a repository file while testing"}))
+                "tool": "read-team-role", "binding_of": "team/ops/inspect/get-role",
+                "description": "Read one Team Role while testing"}))
             with bound(FOUNDER):
                 commands = draft_commands({"draft_id": "trd_tool"}, spec, self.graph.head().definition)
                 receipt = self.preview(commands, "bind-tool")
@@ -462,8 +462,8 @@ class ManagedCompositionTests(unittest.IsolatedAsyncioTestCase):
                 async with self.graph.runtime.request() as request:
                     qa = str(ManagedReference(self.graph.graph_id, current.generation_id, self.ids["team/qa"]))
                     tools = {tool["name"]: tool for tool in (await request.open(qa))["tools"]}
-            self.assertIn("read-repo-file", tools)
-            self.assertIn("repo", tools["read-repo-file"]["input_schema"]["properties"])
+            self.assertIn("read-team-role", tools)
+            self.assertIn("name", tools["read-team-role"]["input_schema"]["properties"])
             with self.assertRaises(GraphError):
                 draft_commands({"draft_id": "x"}, parse_graph_draft(yaml.safe_dump({
                     "schema": "oc.team-graph-draft/1", "op": "bind_tool", "profile": "qa", "tool": "x",
@@ -794,7 +794,7 @@ class ManagedTeamAuthorityTests(unittest.IsolatedAsyncioTestCase):
 
         root = storage_root()
         compiled, _, catalog = cold_runtime(storage_root=str(root / "storage"),
-                                            gateway=object(), plan_lease_refresher=object())
+                                            plan_lease_refresher=object())
         services = compiled.index.channels.services
         services.storage_runtime.relational.path.parent.mkdir(parents=True, exist_ok=True)
         services.storage_runtime.initialize()

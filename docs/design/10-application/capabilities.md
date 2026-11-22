@@ -21,9 +21,9 @@ owns: [capability-model]
 例如 `work/list-tasks` 调用 `work_api.list_tasks`，`work/claim/next-task` 调用 `work_lease_api.next_task`。
 只读声明用于协议表达，不能代替用例内部的授权。
 
-外部 MCP 的合同由 `team/external_mcp/contracts` 和生成的绑定声明提供，
-经共享 Channel 的 gateway 调用。目录中存在连接声明只证明预期接口，不证明连接或凭据可用；
-外部错误与状态必须由 gateway 的观测返回。
+OC 不转发外部 MCP 工具：内置成员名下经 gateway 转发到外部服务的 Tool 与绑定已于 2026-11 删除。
+成员的 `connectors` 只记录它需要的外部连接器名，由 Agent 所在的机器自行安装；
+「系统 › 外部工具」因此始终为空。
 
 ## 2. 模块内动作
 
@@ -51,5 +51,4 @@ Runtime 和 Architecture 各有独立树；后者引用 Runtime ref 只是结构
 - `oc_app/capabilities/actions.py:1`：动作声明、入口和本模块依赖约束。
 - `oc_app/capabilities/action_catalog.py:1`：五类动作聚合。
 - `oc_app/hosts/service/mcp.py:1`：披露选择与凭据上限。
-- `oc_app/capabilities/team/external_mcp/binding.py:1`：外部工具绑定。
 - `oc_app/tests/check_actions.py:1`：声明、按钮和实际编译树的一致性。

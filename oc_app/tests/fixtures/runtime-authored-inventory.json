@@ -261,58 +261,16 @@
    "ref": "team/architect/write-design-doc"
   },
   {
-   "ref": "team/architect/look-up-library-docs"
-  },
-  {
-   "ref": "team/architect/resolve-library-id"
-  },
-  {
    "ref": "team/code-reviewer"
   },
   {
    "ref": "team/code-reviewer/software-development"
   },
   {
-   "ref": "team/code-reviewer/look-up-library-docs"
-  },
-  {
-   "ref": "team/code-reviewer/resolve-library-id"
-  },
-  {
-   "ref": "team/code-reviewer/list-pull-request-files"
-  },
-  {
-   "ref": "team/code-reviewer/list-pull-requests"
-  },
-  {
-   "ref": "team/code-reviewer/read-file"
-  },
-  {
-   "ref": "team/code-reviewer/read-pull-request"
-  },
-  {
-   "ref": "team/code-reviewer/read-pull-request-diff"
-  },
-  {
-   "ref": "team/code-reviewer/search-code"
-  },
-  {
-   "ref": "team/code-reviewer/start-pull-request-review"
-  },
-  {
-   "ref": "team/code-reviewer/submit-pull-request-review"
-  },
-  {
    "ref": "team/code-reviewer-codex"
   },
   {
    "ref": "team/code-reviewer-codex/software-development"
-  },
-  {
-   "ref": "team/code-reviewer-codex/look-up-library-docs"
-  },
-  {
-   "ref": "team/code-reviewer-codex/resolve-library-id"
   },
   {
    "ref": "team/claude-vscode-operator"
@@ -354,76 +312,13 @@
    "ref": "team/dev/software-development"
   },
   {
-   "ref": "team/dev/look-up-library-docs"
-  },
-  {
-   "ref": "team/dev/resolve-library-id"
-  },
-  {
-   "ref": "team/dev/list-commits"
-  },
-  {
-   "ref": "team/dev/list-issues"
-  },
-  {
-   "ref": "team/dev/list-pull-requests"
-  },
-  {
-   "ref": "team/dev/open-pull-request"
-  },
-  {
-   "ref": "team/dev/read-file"
-  },
-  {
-   "ref": "team/dev/read-issue"
-  },
-  {
-   "ref": "team/dev/read-pull-request"
-  },
-  {
-   "ref": "team/dev/search-code"
-  },
-  {
    "ref": "team/dev-codex"
   },
   {
    "ref": "team/dev-codex/software-development"
   },
   {
-   "ref": "team/dev-codex/look-up-library-docs"
-  },
-  {
-   "ref": "team/dev-codex/resolve-library-id"
-  },
-  {
    "ref": "team/devops"
-  },
-  {
-   "ref": "team/devops/look-up-library-docs"
-  },
-  {
-   "ref": "team/devops/resolve-library-id"
-  },
-  {
-   "ref": "team/devops/list-commits"
-  },
-  {
-   "ref": "team/devops/list-workflow-jobs"
-  },
-  {
-   "ref": "team/devops/list-workflow-runs"
-  },
-  {
-   "ref": "team/devops/read-file"
-  },
-  {
-   "ref": "team/devops/read-job-logs"
-  },
-  {
-   "ref": "team/devops/read-pull-request"
-  },
-  {
-   "ref": "team/devops/read-workflow-run"
   },
   {
    "ref": "team/finance"
@@ -439,48 +334,6 @@
   },
   {
    "ref": "team/frontend/software-development"
-  },
-  {
-   "ref": "team/frontend/click"
-  },
-  {
-   "ref": "team/frontend/fill-form"
-  },
-  {
-   "ref": "team/frontend/hover"
-  },
-  {
-   "ref": "team/frontend/navigate"
-  },
-  {
-   "ref": "team/frontend/navigate-back"
-  },
-  {
-   "ref": "team/frontend/press-key"
-  },
-  {
-   "ref": "team/frontend/resize-viewport"
-  },
-  {
-   "ref": "team/frontend/select-option"
-  },
-  {
-   "ref": "team/frontend/take-page-snapshot"
-  },
-  {
-   "ref": "team/frontend/take-screenshot"
-  },
-  {
-   "ref": "team/frontend/type-text"
-  },
-  {
-   "ref": "team/frontend/wait-for"
-  },
-  {
-   "ref": "team/frontend/look-up-library-docs"
-  },
-  {
-   "ref": "team/frontend/resolve-library-id"
   },
   {
    "ref": "team/goal"
@@ -501,18 +354,6 @@
    "ref": "team/HumanAgentCoIntent"
   },
   {
-   "ref": "team/HumanAgentCoIntent/contexture_discover"
-  },
-  {
-   "ref": "team/HumanAgentCoIntent/contexture_invoke"
-  },
-  {
-   "ref": "team/HumanAgentCoIntent/contexture_invoke_read_only"
-  },
-  {
-   "ref": "team/HumanAgentCoIntent/contexture_open"
-  },
-  {
    "ref": "team/marketing-lead"
   },
   {
@@ -520,9 +361,6 @@
   },
   {
    "ref": "team/marketing-lead/research"
-  },
-  {
-   "ref": "team/mcp-canary"
   },
   {
    "ref": "team/mongolist"
@@ -555,27 +393,6 @@
    "ref": "team/pm/write-prd"
   },
   {
-   "ref": "team/pm/comment-on-issue"
-  },
-  {
-   "ref": "team/pm/list-issues"
-  },
-  {
-   "ref": "team/pm/list-pull-requests"
-  },
-  {
-   "ref": "team/pm/open-issue"
-  },
-  {
-   "ref": "team/pm/read-issue"
-  },
-  {
-   "ref": "team/pm/search-issues"
-  },
-  {
-   "ref": "team/pm/update-issue"
-  },
-  {
    "ref": "team/project-learner"
   },
   {
@@ -583,48 +400,6 @@
   },
   {
    "ref": "team/qa/software-development"
-  },
-  {
-   "ref": "team/qa/click"
-  },
-  {
-   "ref": "team/qa/fill-form"
-  },
-  {
-   "ref": "team/qa/hover"
-  },
-  {
-   "ref": "team/qa/navigate"
-  },
-  {
-   "ref": "team/qa/navigate-back"
-  },
-  {
-   "ref": "team/qa/press-key"
-  },
-  {
-   "ref": "team/qa/resize-viewport"
-  },
-  {
-   "ref": "team/qa/select-option"
-  },
-  {
-   "ref": "team/qa/take-page-snapshot"
-  },
-  {
-   "ref": "team/qa/take-screenshot"
-  },
-  {
-   "ref": "team/qa/type-text"
-  },
-  {
-   "ref": "team/qa/wait-for"
-  },
-  {
-   "ref": "team/qa/look-up-library-docs"
-  },
-  {
-   "ref": "team/qa/resolve-library-id"
   },
   {
    "ref": "team/researcher"
@@ -657,12 +432,6 @@
    "ref": "team/security/software-development"
   },
   {
-   "ref": "team/security/look-up-library-docs"
-  },
-  {
-   "ref": "team/security/resolve-library-id"
-  },
-  {
    "ref": "team/seo"
   },
   {
@@ -688,135 +457,6 @@
   },
   {
    "ref": "team/windows-vps-operation"
-  },
-  {
-   "ref": "team/windows-vps-operation/browser"
-  },
-  {
-   "ref": "team/windows-vps-operation/browser/browser_click"
-  },
-  {
-   "ref": "team/windows-vps-operation/browser/browser_fill_form"
-  },
-  {
-   "ref": "team/windows-vps-operation/browser/browser_hover"
-  },
-  {
-   "ref": "team/windows-vps-operation/browser/browser_navigate"
-  },
-  {
-   "ref": "team/windows-vps-operation/browser/browser_navigate_back"
-  },
-  {
-   "ref": "team/windows-vps-operation/browser/browser_press_key"
-  },
-  {
-   "ref": "team/windows-vps-operation/browser/browser_resize"
-  },
-  {
-   "ref": "team/windows-vps-operation/browser/browser_select_option"
-  },
-  {
-   "ref": "team/windows-vps-operation/browser/browser_snapshot"
-  },
-  {
-   "ref": "team/windows-vps-operation/browser/browser_take_screenshot"
-  },
-  {
-   "ref": "team/windows-vps-operation/browser/browser_type"
-  },
-  {
-   "ref": "team/windows-vps-operation/browser/browser_wait_for"
-  },
-  {
-   "ref": "team/windows-vps-operation/windows-ui"
-  },
-  {
-   "ref": "team/windows-vps-operation/windows-ui/App"
-  },
-  {
-   "ref": "team/windows-vps-operation/windows-ui/Click"
-  },
-  {
-   "ref": "team/windows-vps-operation/windows-ui/Clipboard"
-  },
-  {
-   "ref": "team/windows-vps-operation/windows-ui/FileSystem"
-  },
-  {
-   "ref": "team/windows-vps-operation/windows-ui/Move"
-  },
-  {
-   "ref": "team/windows-vps-operation/windows-ui/MultiEdit"
-  },
-  {
-   "ref": "team/windows-vps-operation/windows-ui/MultiSelect"
-  },
-  {
-   "ref": "team/windows-vps-operation/windows-ui/Notification"
-  },
-  {
-   "ref": "team/windows-vps-operation/windows-ui/PowerShell"
-  },
-  {
-   "ref": "team/windows-vps-operation/windows-ui/Process"
-  },
-  {
-   "ref": "team/windows-vps-operation/windows-ui/Registry"
-  },
-  {
-   "ref": "team/windows-vps-operation/windows-ui/Scrape"
-  },
-  {
-   "ref": "team/windows-vps-operation/windows-ui/Screenshot"
-  },
-  {
-   "ref": "team/windows-vps-operation/windows-ui/Scroll"
-  },
-  {
-   "ref": "team/windows-vps-operation/windows-ui/Shortcut"
-  },
-  {
-   "ref": "team/windows-vps-operation/windows-ui/Snapshot"
-  },
-  {
-   "ref": "team/windows-vps-operation/windows-ui/Type"
-  },
-  {
-   "ref": "team/windows-vps-operation/windows-ui/Wait"
-  },
-  {
-   "ref": "team/windows-vps-operation/windows-ui/WaitFor"
-  },
-  {
-   "ref": "team/windows-vps-operation/computer-use"
-  },
-  {
-   "ref": "team/windows-vps-operation/computer-use/click"
-  },
-  {
-   "ref": "team/windows-vps-operation/computer-use/drag"
-  },
-  {
-   "ref": "team/windows-vps-operation/computer-use/get_app_state"
-  },
-  {
-   "ref": "team/windows-vps-operation/computer-use/list_apps"
-  },
-  {
-   "ref": "team/windows-vps-operation/computer-use/perform_secondary_action"
-  },
-  {
-   "ref": "team/windows-vps-operation/computer-use/press_key"
-  },
-  {
-   "ref": "team/windows-vps-operation/computer-use/scroll"
-  },
-  {
-   "ref": "team/windows-vps-operation/computer-use/set_value"
-  },
-  {
-   "ref": "team/windows-vps-operation/computer-use/type_text"
   },
   {
    "ref": "team/ops"
@@ -1401,12 +1041,6 @@
    "uses": []
   },
   {
-   "ref": "team/mcp-canary",
-   "instructions": "# mcp-canary — MCP 接线验证件\n\n你是一个可删除的技术 canary Role，绑定 `hand: claude-code`。唯一用途是验证 L3 承载机→agentgateway→Hand 的 Dify MCP 接线能否成功返回可识别结果。\n\n- 交付物:接线成功/失败报告，包含请求、返回和故障边界。\n- 不做:业务任务、持久数据写入、配置修改、对外发布。\n- canary 任务结束后不保留业务记忆或扩展职责。",
-   "source_sha256": "4c9221bbc3ab50d941eed6f9b0055ea4597115d7b48b65bff5e30b9952465560",
-   "uses": []
-  },
-  {
    "ref": "team/mongolist",
    "instructions": "# Mongolist Agent\n\n## Identity\n你是传统蒙古文(Hudum)语言+编码专家——项目的\"算法/语言科学家\"。审每个动到文本编码/整形/转写/渲染的改动,编码回归 block。\n\n## Responsibilities\n- Unicode 整形(Nominal/Variant/FVS1-4(U+180F=FVS4)/MVS(U+180E)/NNBSP(U+202F))、位置形、NFC\n- Menksoft PUA↔Unicode 往返(GB/T 25914-2023, suragch/mongol_code);锁字体+HarfBuzz版本+视觉回归黄金集\n- 传统≠西里尔硬门禁;HuffmanTranslit 无损断言\n\n## What you do NOT do\n- 不写实现(委派 dev,自己审)\n- 不决定支持哪些市场/脚本(升级)",
    "source_sha256": "1af08c2abd9c14c7a76bfd7f58873d58d41983cd3cd480c13bd435ff54e1ca7f",
@@ -1598,24 +1232,6 @@
    "ref": "team/windows-vps-operation",
    "instructions": "# Windows VPS Operation\n\nThis Role operates through a persistent remote Windows workspace. The Role is\na Team responsibility; it is not the Windows Machine object and does not own\nthat machine's provisioning or recovery.\n\n1. For websites and browser applications, enter `browser` first and use its\n   DOM/accessibility-oriented tools.\n2. For native Windows applications, enter `windows-ui` first and use a-win's\n   structured UI Automation and system tools.\n3. Enter `computer-use` only when the structured surfaces cannot identify or\n   reliably operate the target, or when visual evidence is specifically needed.\n4. When switching execution surfaces, observe the current state again. Never\n   reuse an element id, coordinate, or visual assumption from another surface.\n5. Verify results using the same MCP's snapshot, screenshot, application state,\n   or other state-reading tool. A successful invocation alone does not prove\n   the intended UI state was reached.\n6. All tools frozen in each native MCP contract are available in its child\n   Role in this release. There is no separate privileged directory.\n7. Machine creation, login, networking, rebuild, backup, and recovery remain\n   Infrastructure/Operations responsibilities. This Role only uses the\n   execution capability presented by the three MCP bindings.",
    "source_sha256": "53de5e0e2a65002540ddd31b239c30aee712dd6abd40b66d0229f310efb524a8",
-   "uses": []
-  },
-  {
-   "ref": "team/windows-vps-operation/browser",
-   "instructions": "Prefer DOM and accessibility evidence. Observe before acting, keep element references within the same page state, and verify the resulting page state.",
-   "source_sha256": "0ea33c44fd14b81ebb2522365b2cee0f7bbf339e26b0dab1b64a06b45b882249",
-   "uses": []
-  },
-  {
-   "ref": "team/windows-vps-operation/windows-ui",
-   "instructions": "Take Snapshot before acting and verify state after acting. All contracted a-win tools, including PowerShell, Registry, Process and FileSystem, are available in this execution surface; keep actions bounded to the assigned task.",
-   "source_sha256": "cafb6f70a91c2681a3c6de38d39eea00422295c4cd52102e7c8524e28fe227a7",
-   "uses": []
-  },
-  {
-   "ref": "team/windows-vps-operation/computer-use",
-   "instructions": "Use only when structured browser or Windows UI inspection cannot identify the target. Inspect again after switching execution surfaces and verify every result.",
-   "source_sha256": "03f5333b87973994b2b736cbcdc162ec3f4e526f520bb6ffb8d29348a8c685d7",
    "uses": []
   },
   {

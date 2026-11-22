@@ -461,14 +461,6 @@
    "oc.rt.node.72ef6a7ec2f5e753ffe9"
   ],
   [
-   "team/architect/look-up-library-docs",
-   "oc.rt.node.d49ff678025f965363be"
-  ],
-  [
-   "team/architect/resolve-library-id",
-   "oc.rt.node.191edcd584ef9245c1ed"
-  ],
-  [
    "team/code-reviewer",
    "oc.rt.node.ae9fe58430829dc97b77"
   ],
@@ -477,60 +469,12 @@
    "oc.rt.node.ac8ec02ad4553cabbc5c"
   ],
   [
-   "team/code-reviewer/look-up-library-docs",
-   "oc.rt.node.7a2ecb02b9ab43005035"
-  ],
-  [
-   "team/code-reviewer/resolve-library-id",
-   "oc.rt.node.da86d0b7530abed48a34"
-  ],
-  [
-   "team/code-reviewer/list-pull-request-files",
-   "oc.rt.node.aa67ea9f185348ed9b5c"
-  ],
-  [
-   "team/code-reviewer/list-pull-requests",
-   "oc.rt.node.3ea75430a4b41abc6e70"
-  ],
-  [
-   "team/code-reviewer/read-file",
-   "oc.rt.node.2abc3d4af0f63a3d167a"
-  ],
-  [
-   "team/code-reviewer/read-pull-request",
-   "oc.rt.node.5a427d65260b7a2b2108"
-  ],
-  [
-   "team/code-reviewer/read-pull-request-diff",
-   "oc.rt.node.d5646f6644cb5a8498ef"
-  ],
-  [
-   "team/code-reviewer/search-code",
-   "oc.rt.node.b29db58f6a6fbc32f6af"
-  ],
-  [
-   "team/code-reviewer/start-pull-request-review",
-   "oc.rt.node.15c759333949599debc9"
-  ],
-  [
-   "team/code-reviewer/submit-pull-request-review",
-   "oc.rt.node.95fc2a93878f89fca93b"
-  ],
-  [
    "team/code-reviewer-codex",
    "oc.rt.node.9a870ce79f4aac6b92bf"
   ],
   [
    "team/code-reviewer-codex/software-development",
    "oc.rt.node.9ab722fe13146a4833e3"
-  ],
-  [
-   "team/code-reviewer-codex/look-up-library-docs",
-   "oc.rt.node.73b4ed13b2c370960135"
-  ],
-  [
-   "team/code-reviewer-codex/resolve-library-id",
-   "oc.rt.node.28ce8e4f6187c36d0075"
   ],
   [
    "team/claude-vscode-operator",
@@ -585,46 +529,6 @@
    "oc.rt.node.2b0a4c78455c2ae7b7cf"
   ],
   [
-   "team/dev/look-up-library-docs",
-   "oc.rt.node.157972c6158233dfcbca"
-  ],
-  [
-   "team/dev/resolve-library-id",
-   "oc.rt.node.e3724ef86d710fec7eda"
-  ],
-  [
-   "team/dev/list-commits",
-   "oc.rt.node.ee3e9c2e8b321d837861"
-  ],
-  [
-   "team/dev/list-issues",
-   "oc.rt.node.2d85a1f88055d795f201"
-  ],
-  [
-   "team/dev/list-pull-requests",
-   "oc.rt.node.51dc11712c3e7789b251"
-  ],
-  [
-   "team/dev/open-pull-request",
-   "oc.rt.node.ec58b71bbaf2d49f6b04"
-  ],
-  [
-   "team/dev/read-file",
-   "oc.rt.node.0e9a9f6b27914cb2b45a"
-  ],
-  [
-   "team/dev/read-issue",
-   "oc.rt.node.c6e7e234c1b3aaee0faa"
-  ],
-  [
-   "team/dev/read-pull-request",
-   "oc.rt.node.afff8c6f159829db9cb5"
-  ],
-  [
-   "team/dev/search-code",
-   "oc.rt.node.edf76cc6c404d7b5646f"
-  ],
-  [
    "team/dev-codex",
    "oc.rt.node.80ff3a74634b0c40d6ef"
   ],
@@ -633,52 +537,8 @@
    "oc.rt.node.dc815b52ea933baddc08"
   ],
   [
-   "team/dev-codex/look-up-library-docs",
-   "oc.rt.node.a6858264344a81b86cf7"
-  ],
-  [
-   "team/dev-codex/resolve-library-id",
-   "oc.rt.node.dd28bdb985d73cdb688c"
-  ],
-  [
    "team/devops",
    "oc.rt.node.74bce87b2fa7eb052f0c"
-  ],
-  [
-   "team/devops/look-up-library-docs",
-   "oc.rt.node.27d8b6dce3bf483d4f4f"
-  ],
-  [
-   "team/devops/resolve-library-id",
-   "oc.rt.node.a90d2970ac59ba6c650d"
-  ],
-  [
-   "team/devops/list-commits",
-   "oc.rt.node.a947c078eba053c2ee4f"
-  ],
-  [
-   "team/devops/list-workflow-jobs",
-   "oc.rt.node.937ae23bc23f5df297aa"
-  ],
-  [
-   "team/devops/list-workflow-runs",
-   "oc.rt.node.47c54b4898ff3d8c44a5"
-  ],
-  [
-   "team/devops/read-file",
-   "oc.rt.node.b53910b3005c913ab3af"
-  ],
-  [
-   "team/devops/read-job-logs",
-   "oc.rt.node.485acc3fae3eedb696f4"
-  ],
-  [
-   "team/devops/read-pull-request",
-   "oc.rt.node.b0067fa3b5025d1abdf2"
-  ],
-  [
-   "team/devops/read-workflow-run",
-   "oc.rt.node.166ad8d6624b9425c223"
   ],
   [
    "team/finance",
@@ -699,62 +559,6 @@
   [
    "team/frontend/software-development",
    "oc.rt.node.a8e0ab828bf91b111bda"
-  ],
-  [
-   "team/frontend/click",
-   "oc.rt.node.11aef55927d92a1eeda0"
-  ],
-  [
-   "team/frontend/fill-form",
-   "oc.rt.node.8e8b4f4325d35c4215ac"
-  ],
-  [
-   "team/frontend/hover",
-   "oc.rt.node.f3ef706916d90b5dfdd9"
-  ],
-  [
-   "team/frontend/navigate",
-   "oc.rt.node.7798c4ee7a60cbb8ed3e"
-  ],
-  [
-   "team/frontend/navigate-back",
-   "oc.rt.node.858f19fe474622746c7e"
-  ],
-  [
-   "team/frontend/press-key",
-   "oc.rt.node.99f0c171db761ed03b33"
-  ],
-  [
-   "team/frontend/resize-viewport",
-   "oc.rt.node.f0a62fadd9d3c034dd29"
-  ],
-  [
-   "team/frontend/select-option",
-   "oc.rt.node.ddeb5abfa0a014f83489"
-  ],
-  [
-   "team/frontend/take-page-snapshot",
-   "oc.rt.node.48ed523e2d15bdf1c576"
-  ],
-  [
-   "team/frontend/take-screenshot",
-   "oc.rt.node.dc6813b524d480ea5dd6"
-  ],
-  [
-   "team/frontend/type-text",
-   "oc.rt.node.8963a2fc19dd8e6ef043"
-  ],
-  [
-   "team/frontend/wait-for",
-   "oc.rt.node.f6a960847a88c710c4d2"
-  ],
-  [
-   "team/frontend/look-up-library-docs",
-   "oc.rt.node.20c280f2206c97cd5064"
-  ],
-  [
-   "team/frontend/resolve-library-id",
-   "oc.rt.node.a59f0571b301962eec69"
   ],
   [
    "team/goal",
@@ -781,22 +585,6 @@
    "oc.rt.node.cb5575d36464565b43e2"
   ],
   [
-   "team/HumanAgentCoIntent/contexture_discover",
-   "oc.rt.node.481c384ade165ab565ba"
-  ],
-  [
-   "team/HumanAgentCoIntent/contexture_invoke",
-   "oc.rt.node.65ca08fff8a71cee1d3d"
-  ],
-  [
-   "team/HumanAgentCoIntent/contexture_invoke_read_only",
-   "oc.rt.node.e46db58155d5b6b62881"
-  ],
-  [
-   "team/HumanAgentCoIntent/contexture_open",
-   "oc.rt.node.104cb362ccef36c20d2a"
-  ],
-  [
    "team/marketing-lead",
    "oc.rt.node.df6e208312e8aa45dd85"
   ],
@@ -807,10 +595,6 @@
   [
    "team/marketing-lead/research",
    "oc.rt.node.a74bae2fe6434c431472"
-  ],
-  [
-   "team/mcp-canary",
-   "oc.rt.node.88c7e86d27c0183a5882"
   ],
   [
    "team/mongolist",
@@ -853,34 +637,6 @@
    "oc.rt.node.9ce2d453661b26704c90"
   ],
   [
-   "team/pm/comment-on-issue",
-   "oc.rt.node.45a221e2ca4f4276328d"
-  ],
-  [
-   "team/pm/list-issues",
-   "oc.rt.node.961f4ed2ca1ae14f16c4"
-  ],
-  [
-   "team/pm/list-pull-requests",
-   "oc.rt.node.2c42b6b4e320170f9f17"
-  ],
-  [
-   "team/pm/open-issue",
-   "oc.rt.node.2d8d09b80d0fb808d2b9"
-  ],
-  [
-   "team/pm/read-issue",
-   "oc.rt.node.ab72bda98a397cb7aba3"
-  ],
-  [
-   "team/pm/search-issues",
-   "oc.rt.node.f9a41a590b5cb5744ebe"
-  ],
-  [
-   "team/pm/update-issue",
-   "oc.rt.node.eea7c7898d58d2f824dc"
-  ],
-  [
    "team/project-learner",
    "oc.rt.node.9ad0809b8b86e8ec3b0a"
   ],
@@ -891,62 +647,6 @@
   [
    "team/qa/software-development",
    "oc.rt.node.da0222f0c39f758abce9"
-  ],
-  [
-   "team/qa/click",
-   "oc.rt.node.6b5fc2b9536bd6aa6c6d"
-  ],
-  [
-   "team/qa/fill-form",
-   "oc.rt.node.542c17328c1d410c2acb"
-  ],
-  [
-   "team/qa/hover",
-   "oc.rt.node.7c9e1dd934961b84d626"
-  ],
-  [
-   "team/qa/navigate",
-   "oc.rt.node.e58c4f2f7288041ff1f7"
-  ],
-  [
-   "team/qa/navigate-back",
-   "oc.rt.node.490cbc1c90c821d92cdc"
-  ],
-  [
-   "team/qa/press-key",
-   "oc.rt.node.b6e707bb958f6a798d29"
-  ],
-  [
-   "team/qa/resize-viewport",
-   "oc.rt.node.645e145fbfea387daa25"
-  ],
-  [
-   "team/qa/select-option",
-   "oc.rt.node.8dbe20302c4a3174b928"
-  ],
-  [
-   "team/qa/take-page-snapshot",
-   "oc.rt.node.5b6f468051762e41badc"
-  ],
-  [
-   "team/qa/take-screenshot",
-   "oc.rt.node.b8435b8aff61b8be58a4"
-  ],
-  [
-   "team/qa/type-text",
-   "oc.rt.node.4040d805e328837d2687"
-  ],
-  [
-   "team/qa/wait-for",
-   "oc.rt.node.dc3d52098840b2e75749"
-  ],
-  [
-   "team/qa/look-up-library-docs",
-   "oc.rt.node.6bf6b2b21ca222a8aaa6"
-  ],
-  [
-   "team/qa/resolve-library-id",
-   "oc.rt.node.d824c139bbbea54a4c16"
   ],
   [
    "team/researcher",
@@ -993,14 +693,6 @@
    "oc.rt.node.2ac0a40f55e82a1a1026"
   ],
   [
-   "team/security/look-up-library-docs",
-   "oc.rt.node.a75610438c7e94ea84ae"
-  ],
-  [
-   "team/security/resolve-library-id",
-   "oc.rt.node.f6c16bab61f38e9dcac2"
-  ],
-  [
    "team/seo",
    "oc.rt.node.4cb514e85826a5757806"
   ],
@@ -1035,178 +727,6 @@
   [
    "team/windows-vps-operation",
    "oc.rt.node.78e80b6ed94005411194"
-  ],
-  [
-   "team/windows-vps-operation/browser",
-   "oc.rt.node.d74ce5260a4af633b290"
-  ],
-  [
-   "team/windows-vps-operation/browser/browser_click",
-   "oc.rt.node.c6d3acd2e547dc305404"
-  ],
-  [
-   "team/windows-vps-operation/browser/browser_fill_form",
-   "oc.rt.node.70c56d1da4a8cba76317"
-  ],
-  [
-   "team/windows-vps-operation/browser/browser_hover",
-   "oc.rt.node.1f326a40c4beabc426b2"
-  ],
-  [
-   "team/windows-vps-operation/browser/browser_navigate",
-   "oc.rt.node.3c3e3c795e0fd8773d40"
-  ],
-  [
-   "team/windows-vps-operation/browser/browser_navigate_back",
-   "oc.rt.node.4ba17d216666f3040911"
-  ],
-  [
-   "team/windows-vps-operation/browser/browser_press_key",
-   "oc.rt.node.063155ea20d38d0e367a"
-  ],
-  [
-   "team/windows-vps-operation/browser/browser_resize",
-   "oc.rt.node.22bce97cdefc5eca1790"
-  ],
-  [
-   "team/windows-vps-operation/browser/browser_select_option",
-   "oc.rt.node.f22c61e467bcbd9914ea"
-  ],
-  [
-   "team/windows-vps-operation/browser/browser_snapshot",
-   "oc.rt.node.22cbf4762c1354178265"
-  ],
-  [
-   "team/windows-vps-operation/browser/browser_take_screenshot",
-   "oc.rt.node.7c437cff49ee1bb64f5f"
-  ],
-  [
-   "team/windows-vps-operation/browser/browser_type",
-   "oc.rt.node.3ec540992e0c74594696"
-  ],
-  [
-   "team/windows-vps-operation/browser/browser_wait_for",
-   "oc.rt.node.51d9f7798ad968a1957d"
-  ],
-  [
-   "team/windows-vps-operation/windows-ui",
-   "oc.rt.node.292273dfaf0d27d98d0a"
-  ],
-  [
-   "team/windows-vps-operation/windows-ui/App",
-   "oc.rt.node.da786995c27a25e16ff0"
-  ],
-  [
-   "team/windows-vps-operation/windows-ui/Click",
-   "oc.rt.node.de3bfb83c22a51fef8a7"
-  ],
-  [
-   "team/windows-vps-operation/windows-ui/Clipboard",
-   "oc.rt.node.c767b06d3b9ee95fe099"
-  ],
-  [
-   "team/windows-vps-operation/windows-ui/FileSystem",
-   "oc.rt.node.f3062fa354f11902ae35"
-  ],
-  [
-   "team/windows-vps-operation/windows-ui/Move",
-   "oc.rt.node.e41997e6c4799e1d9a7b"
-  ],
-  [
-   "team/windows-vps-operation/windows-ui/MultiEdit",
-   "oc.rt.node.43e029d5267205de8bb4"
-  ],
-  [
-   "team/windows-vps-operation/windows-ui/MultiSelect",
-   "oc.rt.node.cfe012e534d9ee52a0ff"
-  ],
-  [
-   "team/windows-vps-operation/windows-ui/Notification",
-   "oc.rt.node.793d5bc703c761c9789f"
-  ],
-  [
-   "team/windows-vps-operation/windows-ui/PowerShell",
-   "oc.rt.node.0dd7f35e31c7456301ea"
-  ],
-  [
-   "team/windows-vps-operation/windows-ui/Process",
-   "oc.rt.node.9e363f57ea5d926e1354"
-  ],
-  [
-   "team/windows-vps-operation/windows-ui/Registry",
-   "oc.rt.node.44af90028956561ed5fa"
-  ],
-  [
-   "team/windows-vps-operation/windows-ui/Scrape",
-   "oc.rt.node.971e79a832e68fe10b49"
-  ],
-  [
-   "team/windows-vps-operation/windows-ui/Screenshot",
-   "oc.rt.node.7762c9e1450bdd6b746e"
-  ],
-  [
-   "team/windows-vps-operation/windows-ui/Scroll",
-   "oc.rt.node.d5f4ae02a42c6a9f944b"
-  ],
-  [
-   "team/windows-vps-operation/windows-ui/Shortcut",
-   "oc.rt.node.1453d1491d387681c25d"
-  ],
-  [
-   "team/windows-vps-operation/windows-ui/Snapshot",
-   "oc.rt.node.5af57e7faaa87bee8738"
-  ],
-  [
-   "team/windows-vps-operation/windows-ui/Type",
-   "oc.rt.node.7e0e692ba998e90932be"
-  ],
-  [
-   "team/windows-vps-operation/windows-ui/Wait",
-   "oc.rt.node.aa442d47eab9a95b5739"
-  ],
-  [
-   "team/windows-vps-operation/windows-ui/WaitFor",
-   "oc.rt.node.aef2603d34e48bb40e76"
-  ],
-  [
-   "team/windows-vps-operation/computer-use",
-   "oc.rt.node.dc2ac2d48a42ef5c2607"
-  ],
-  [
-   "team/windows-vps-operation/computer-use/click",
-   "oc.rt.node.eb43131a792f89ae9872"
-  ],
-  [
-   "team/windows-vps-operation/computer-use/drag",
-   "oc.rt.node.f950a158e619077dd390"
-  ],
-  [
-   "team/windows-vps-operation/computer-use/get_app_state",
-   "oc.rt.node.fa1d6d7a9986b5361744"
-  ],
-  [
-   "team/windows-vps-operation/computer-use/list_apps",
-   "oc.rt.node.5fb9ef39b2a48fc6b880"
-  ],
-  [
-   "team/windows-vps-operation/computer-use/perform_secondary_action",
-   "oc.rt.node.5ad7ef5ceab7583e4483"
-  ],
-  [
-   "team/windows-vps-operation/computer-use/press_key",
-   "oc.rt.node.6711d361e0553fbd019c"
-  ],
-  [
-   "team/windows-vps-operation/computer-use/scroll",
-   "oc.rt.node.5a93dd72ef333c22eb5f"
-  ],
-  [
-   "team/windows-vps-operation/computer-use/set_value",
-   "oc.rt.node.08ff22c51aaf91afbbbf"
-  ],
-  [
-   "team/windows-vps-operation/computer-use/type_text",
-   "oc.rt.node.d8fb1b3ca74c1b42a2ee"
   ],
   [
    "team/ops",

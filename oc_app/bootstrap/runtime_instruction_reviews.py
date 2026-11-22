@@ -87,7 +87,6 @@ _PINS = {
     "team/marketing-lead": "70b801d08d8af51c26be25f4b350a5150f710f10ab850df1f69626a44df358c8",
     "team/marketing-lead/productivity": "ae46f4ee5c458f1b65f12b0e09693c1dd503091d06b6951739c95e891958d4e3",
     "team/marketing-lead/research": "3342e9220dcecad87587b7cb971c5dc148ec9beea398652acf3b5847cb7ad54e",
-    "team/mcp-canary": "4c9221bbc3ab50d941eed6f9b0055ea4597115d7b48b65bff5e30b9952465560",
     "team/mongolist": "1af08c2abd9c14c7a76bfd7f58873d58d41983cd3cd480c13bd435ff54e1ca7f",
     "team/oc-revolution": "1800686a0caac5a9fd7fae01f56fd92322dd816d4c08683b8c147ff96e63ae20",
     "team/oc-revolution/research": "3342e9220dcecad87587b7cb971c5dc148ec9beea398652acf3b5847cb7ad54e",
@@ -120,9 +119,6 @@ _PINS = {
     "team/team-consult": "ef73a1a5a17a81b753de49d5b797ed310843418626a8b7a5414451a39f38247c",
     "team/team-discuss": "bdc07e7669229100e27c9396c9b0ad10dcc5549e2c59cbdae637eae69b24584e",
     "team/windows-vps-operation": "53de5e0e2a65002540ddd31b239c30aee712dd6abd40b66d0229f310efb524a8",
-    "team/windows-vps-operation/browser": "0ea33c44fd14b81ebb2522365b2cee0f7bbf339e26b0dab1b64a06b45b882249",
-    "team/windows-vps-operation/windows-ui": "cafb6f70a91c2681a3c6de38d39eea00422295c4cd52102e7c8524e28fe227a7",
-    "team/windows-vps-operation/computer-use": "03f5333b87973994b2b736cbcdc162ec3f4e526f520bb6ffb8d29348a8c685d7",
     "team/ops": "6ba5c3d44b42e4973b70dec06fb6b901a3083d42307ffa24543c9a286fb2f095",
     "team/ops/inspect": "29037eef0f3517f4900ce89830aef2df1da35360bfc9a13f0498be63558f921a",
     "team/ops/inspect/inspect-team": "99db7f1bc42fe1d55694c54f85e049004051c587ce8830aae004b6a654c0d97b",
@@ -379,11 +375,6 @@ _NAVIGATION = {
     ),
     "team/team-discuss": (
         ("那是 `team-consult` 的活", "team-consult", "team/team-consult"),
-    ),
-    "team/windows-vps-operation": (
-        ("enter `browser` first", "browser", "team/windows-vps-operation/browser"),
-        ("enter `windows-ui` first", "windows-ui", "team/windows-vps-operation/windows-ui"),
-        ("Enter `computer-use` only", "computer-use", "team/windows-vps-operation/computer-use"),
     ),
     "resident": (
         ("Use providers to inspect", "providers", "resident/providers"),

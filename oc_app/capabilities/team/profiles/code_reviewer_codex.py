@@ -3,7 +3,6 @@ from __future__ import annotations
 from .. import bodies
 from ..hands import CODEX
 from ..profile import Profile
-from ..tools.docs import LookUpLibraryDocs, ResolveLibraryId
 from ..skills.engineering import SoftwareDevelopment
 
 
@@ -20,10 +19,6 @@ class CodeReviewerCodex(Profile):
             instructions=bodies.profile("code-reviewer-codex"),
             skills=[
                 SoftwareDevelopment(),
-            ],
-            tools=[
-                LookUpLibraryDocs(),
-                ResolveLibraryId(),
             ],
         )
 
