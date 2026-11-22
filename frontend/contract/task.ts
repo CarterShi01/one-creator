@@ -131,3 +131,18 @@ export type TaskMutationRequest =
       expected_revision?: string }
   | { action: "add_dependency" | "remove_dependency"; task_id: string; depends_on: string }
   | { action: "archive"; task_id: string };
+
+/** One note on a Task (补充说明), oldest first in its progress timeline. */
+export interface TaskNote {
+  readonly comment_id: string;
+  readonly author: string;
+  readonly body: string;
+  readonly created_at: string;
+}
+
+export interface TaskNotePage {
+  readonly project: string | null;
+  readonly task_id: string;
+  readonly count: number;
+  readonly comments: readonly TaskNote[];
+}

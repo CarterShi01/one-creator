@@ -206,8 +206,23 @@ async def check() -> None:
         )
         assert uploaded_final["state"] == "finalized"
         assert service.team_api.drafts[0]["source"].startswith("reconciliation:")
-        assert "Design a durable knowledge sync" in service.team_api.drafts[0]["body"]
-        assert "hidden instruction" not in service.team_api.drafts[0]["body"]
+        # The Team draft carries only the requested change (a Team graph draft in
+        # a managed Team); the uploaded evidence stays in the reviewed plan.
+        assert service.team_api.drafts[0]["body"] == "source: reconciliation\nstatus: candidate\n"
+        assert "依据这次会话上传的" in service.team_api.drafts[0]["effect"]
+        assert "Design a durable knowledge sync" not in service.team_api.drafts[0]["body"]
+
+        # A managed Team refuses a Team change it could never apply, before any plan exists.
+        service.team_api.check_draft_body = lambda body: (_ for _ in ()).throw(
+            ValueError("Team draft body must be an oc.team-graph-draft/1 YAML document"))
+        try:
+            service.request(selector={"kind": "upload"}, upload={"name": "x", "content": "y"},
+                            target_policy={"team_candidate": {}}, idempotency_key="free-form-team")
+        except ValueError as error:
+            assert "oc.team-graph-draft/1" in str(error)
+        else:
+            raise AssertionError("an unapplicable Team change must be refused up front")
+        assert service.repository.replay("principal://founder", "free-form-team") is None
 
 
 def main() -> int:

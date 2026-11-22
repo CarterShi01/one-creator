@@ -45,6 +45,28 @@ Workspace 绑定是独立的执行位置合同，不是 Project 身份。
 没有持续同步：同步绑定、覆盖记录和定时落点已在 2026-11 的精简中删除；需要定期更新时由 Agent 自己排程，
 每次上传都生成一份待审计划。上传、受审计划和目标应用有各自门禁。
 
+### 2.1 会话记录（2026-11 起）
+
+对用户来说，一次运行就是一段「会话」，不另建存储。运行在创建时记下上传它的 Agent 连接
+（`requested_by`：凭据的 client_id、名称、种类）、会话时间 `session_at` 和一句概括 `summary`（≤ 280 字）；
+标题取上传的 `name`，归属项目取 `target_policy.project_ref`，产出取计划里的写页面与团队草案操作及其回执。
+状态由运行状态换算：待审（含收集中、应用中、可重试失败）为「待你批准」，`finalized` 且有写入回执为「已归档」，
+其余终态（驳回、中止、无可写内容）为「不归档」；原始 `state` 一并返回。
+读接口：`GET /v1/reconciliation/sessions?client_id=&limit=` 与 MCP `reconciliation/list-sessions`
+（Agent 不带 client_id 时列自己的）。OC 只保存概括和提炼结果：单次上传正文上限 64 KiB，原文不落库。
+会话被批准归档时发一条 `agent` 资源变更（`agent://<agent_key>`），由 Agent 凭据完成的归档另留一条
+`agent.change` 消息。用户看到的词是「会话」「归档」，模块名保持 reconciliation。
+
+### 2.2 Agent 自述
+
+Agent 盘点后自己报告的「会什么」「连着什么」存成空间文件夹里的一页：
+`content/agents/<agent_key>/self.md`（`agent_key` = `connection-` + client_id 的 SHA-256 前 24 位，
+与 Agent 名册里未自报连接的 key 相同）。只有该 Agent 连接本身能写（MCP `agent/write-self-description`，
+身份取自调用凭据，可带 `expected_etag` 防覆盖，密钥类文本会被遮蔽）；
+读：MCP `agent/read-self-description`，页面 `GET /v1/agent/self?client_id=`。定时任务不写在这里，
+仍走常驻上报，只在自动化 › 定时里显示。每次写入发一条 `agent` 资源变更与 `agent.change` 消息。
+这一页暂不出现在 系统 › 文件 的树、历史与导出中（那几处只认 projects/team/work 三个区域），留给第二轮。
+
 ## 代码证据
 
 - `oc_app/modules/project/domain/entities.py:1`：项目模型。
@@ -52,3 +74,5 @@ Workspace 绑定是独立的执行位置合同，不是 Project 身份。
 - `oc_app/modules/project/api/facade.py:1`：项目公开面。
 - `oc_app/modules/reconciliation/domain/model.py:1`：来源、范围、计划和运行。
 - `oc_app/modules/reconciliation/application/service.py:1`：审阅与应用。
+- `oc_app/modules/reconciliation/domain/sessions.py:1`：会话记录与状态换算。
+- `oc_app/modules/reconciliation/application/self_description.py:1`：Agent 自述页。

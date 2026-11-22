@@ -107,7 +107,7 @@ test("phone Team review retains owner authority and never presents approval as a
   await page.getByRole("button", { name: "批准进入实施" }).click();
   await page.getByRole("textbox", { name: "审核说明" }).fill("仅批准预览的检查规则。");
   await page.getByRole("button", { name: "确认", exact: true }).click();
-  await expect(page.getByText("审核已记录。批准只授权后续实施，不表示改动已经生效。")).toBeVisible();
+  await expect(page.getByText("审核已记录。批准的改动会自动发布到团队，稍后生效。")).toBeVisible();
   expect(writes).toEqual([{ draft_id: "phone-draft", decision: "approve", note: "仅批准预览的检查规则。" }]);
   await expect(page).toHaveURL(/\/m\/review/);
 });

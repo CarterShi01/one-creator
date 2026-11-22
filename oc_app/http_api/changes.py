@@ -80,6 +80,7 @@ class ChangeStreamHttpApplication:
             path = change.scope["read_path"]
             allowed = {
                 "team": ("/v1/team/", "/v1/graph/"),
+                "agent": ("/v1/agent/", "/v1/reconciliation/"),
                 "account": ("/v1/account/",),
                 "information": ("/v1/information/",),
                 "resident": ("/v1/resident/",),

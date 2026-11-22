@@ -3,7 +3,7 @@ from ..actions import Action, skills
 
 ACTIONS = (
     Action(
-        module="team", name="consult", title="问问团队",
+        module="team", name="consult", title="问问谁合适",
         group="use", order=10,
         hint="让 Agent 帮你看看一件事适合交给团队里的哪个成员，还缺什么。",
         description="Help the person decide who in the Team suits a piece of work and what is missing.",

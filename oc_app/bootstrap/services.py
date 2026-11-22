@@ -6,6 +6,7 @@ use case invokes them, so Contexture check/list remain I/O-free.
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from datetime import datetime, timezone
 import hashlib
 import json
@@ -24,7 +25,9 @@ from ..modules.project.adapters.content_storage import ContentProjectContextStor
 from ..modules.project.adapters.resource_search import ProjectResourceSearch
 from ..modules.project.adapters.declarations import catalog as project_declarations
 from ..modules.reconciliation.adapters import ObjectDbReconciliationRepository
-from ..modules.reconciliation.application import ReconciliationApplication
+from ..modules.reconciliation.application import (
+    AgentSelfDescriptionApplication, ReconciliationApplication,
+)
 from ..modules.account.adapters import users as account_users
 from ..modules.account.application import AccountApplication
 from ..modules.account.domain import AccountActor, PERMISSION_IDS
@@ -506,6 +509,11 @@ class ApplicationServices:
             project_api=self.project_api,
             team_api=self.team_api,
             clock=self.clock,
+            requester=self._calling_credential,
+        )
+        self.agent_self_api = AgentSelfDescriptionApplication(
+            self.content_store, credential=self._calling_credential,
+            clock=self.clock, changes=self.resource_changes,
         )
         reported_declarations = reported_provider_declarations()
         configured_bindings = tuple(
@@ -579,6 +587,24 @@ class ApplicationServices:
 
     def _project_exists(self, slug: str) -> bool:
         return self.project_repository.project(str(slug)) is not None
+
+    @staticmethod
+    def _calling_credential() -> dict:
+        """The calling credential's facts, reading the claims Contexture freezes.
+
+        ``Principal.claims`` is always a read-only mapping, so this reads it as
+        one; an Agent's sessions and self-description are keyed by it.
+        """
+
+        principal = current_principal()
+        if principal is None:
+            return {}
+        claims = principal.claims if isinstance(principal.claims, Mapping) else {}
+        return {
+            "client_id": str(principal.client_id or ""),
+            "label": str(claims.get("hand") or principal.client_id or ""),
+            "kind": str(claims.get("credential_kind") or ""),
+        }
 
     @staticmethod
     def _credential_facts() -> dict:

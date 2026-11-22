@@ -3,14 +3,17 @@
 from __future__ import annotations
 
 import asyncio
+import json
 import tempfile
 from pathlib import Path
 
+from contexture import Principal
 from contexture.core.model.system_api import SystemAPI
 from contexture.server.application import compile_parts
 
 from oc_app.app import ProjectIndexResource
 from oc_app.bootstrap.services import OneCreatorChannels
+from oc_app.http_api.application import build_module_route_api
 from oc_app.tests.content_fixture import content_fixture
 from oc_app.capabilities.project import ProjectRole
 from oc_app.modules.project.adapters import ObjectDbProjectRepository
@@ -116,6 +119,41 @@ async def check() -> None:
             assert "cannot transition" in error_chain(error)
         else:
             raise AssertionError("archived Project was resumed")
+
+        # The page reaches the same lifecycle through three human routes.
+        web = build_module_route_api(channels, PageAuth())
+        await api.invoke("project/create-project", {
+            "slug": "side", "title": "Side", "parent": "product", "types": ["goal"],
+            "description": "A side project."})
+        assert await post(web, "/v1/projects/pause", {"slug": "side", "expected_revision": 1}) == (
+            200, "paused", 2)
+        stale = await post(web, "/v1/projects/resume", {"slug": "side", "expected_revision": 1})
+        assert stale[0] == 409, stale
+        assert await post(web, "/v1/projects/resume", {"slug": "side", "expected_revision": 2}) == (
+            200, "active", 3)
+        assert await post(web, "/v1/projects/archive", {"slug": "side", "expected_revision": 3}) == (
+            200, "archived", 4)
+        assert (await post(web, "/v1/projects/resume", {"slug": "side", "expected_revision": 4}))[0] == 422
+
+
+class PageAuth:
+    async def __call__(self, request):
+        return Principal(subject="founder", claims={"credential_kind": "account_session"})
+
+
+async def post(app, path: str, body: dict) -> tuple:
+    sent: list[dict] = []
+
+    async def receive():
+        return {"type": "http.request", "body": json.dumps(body).encode(), "more_body": False}
+
+    async def send(message):
+        sent.append(message)
+
+    await app.try_handle({"type": "http", "method": "POST", "path": path, "query_string": b"",
+                          "headers": [(b"authorization", b"Bearer page")]}, receive, send)
+    value = json.loads(b"".join(m.get("body", b"") for m in sent if m["type"] == "http.response.body"))
+    return sent[0]["status"], value.get("status"), value.get("revision")
 
 
 def main() -> int:

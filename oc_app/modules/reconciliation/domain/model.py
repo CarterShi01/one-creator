@@ -14,6 +14,13 @@ from typing import Literal
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 
+#: OC keeps a summary and distilled excerpts of a session, never a transcript:
+#: one upload is at most this many bytes of UTF-8 text.
+MAX_UPLOAD_BYTES = 64 * 1024
+#: The one-line summary of a session.
+MAX_SUMMARY_CHARS = 280
+
+
 def canonical_digest(value: object) -> str:
     encoded = json.dumps(
         value, ensure_ascii=False, sort_keys=True, separators=(",", ":"),
@@ -123,6 +130,16 @@ class ReconcilePlan(BaseModel):
     created_at: str
 
 
+class SessionAgent(BaseModel):
+    """The Agent connection that uploaded a session (its credential, never a secret)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    client_id: str = Field(default="", max_length=200)
+    label: str = Field(default="", max_length=120)
+    kind: str = Field(default="", max_length=40)
+
+
 class ReconcileRun(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -142,12 +159,18 @@ class ReconcileRun(BaseModel):
     plan_digest: str | None = Field(default=None, pattern=r"^[a-f0-9]{64}$")
     allowed_decisions: list[str] = Field(default_factory=list)
     receipts: list[dict] = Field(default_factory=list)
+    # A run is one Agent session record: who uploaded it, when the session
+    # took place and one line saying what it was about. Older runs have none.
+    requested_by: SessionAgent | None = None
+    session_at: str | None = Field(default=None, max_length=64)
+    summary: str = Field(default="", max_length=MAX_SUMMARY_CHARS)
     created_at: str
     updated_at: str
 
 
 __all__ = [
+    "MAX_SUMMARY_CHARS", "MAX_UPLOAD_BYTES",
     "ReconcileOperation", "ReconcilePlan", "ReconcileRun", "ReconcileScope",
-    "SourceSelector", "TargetPolicy", "TeamCandidatePolicy",
+    "SessionAgent", "SourceSelector", "TargetPolicy", "TeamCandidatePolicy",
     "canonical_digest",
 ]

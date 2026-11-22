@@ -1254,8 +1254,8 @@
   },
   {
    "ref": "team/ops/govern/govern-team-change",
-   "instructions": "Approval authorizes a later PR/apply; it does not mutate the live Team.",
-   "source_sha256": "97c5d39fd1fb1f83161403f9b68462be27cb58057147d06928695c13e59dd8bc",
+   "instructions": "A Team change is a draft whose body is one oc.team-graph-draft/1 YAML document (op add_skill, update_skill, add_profile, update_profile or bind_tool); other bodies are refused. A draft changes nothing until the person approves it. Approval reviews the exact change, then commits and publishes it; record a decision only when the person made it.",
+   "source_sha256": "113408bb65a6d02c9832fba127c0e7d1c6ac5be110f85f2086bb2f7869d8dcb6",
    "uses": []
   },
   {

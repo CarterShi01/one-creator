@@ -123,7 +123,7 @@ _PINS = {
     "team/ops/inspect": "29037eef0f3517f4900ce89830aef2df1da35360bfc9a13f0498be63558f921a",
     "team/ops/inspect/inspect-team": "99db7f1bc42fe1d55694c54f85e049004051c587ce8830aae004b6a654c0d97b",
     "team/ops/govern": "c356286266188c31a60fe884cad3241ae96c4ae51fc114568c7a34987fb1592a",
-    "team/ops/govern/govern-team-change": "97c5d39fd1fb1f83161403f9b68462be27cb58057147d06928695c13e59dd8bc",
+    "team/ops/govern/govern-team-change": "113408bb65a6d02c9832fba127c0e7d1c6ac5be110f85f2086bb2f7869d8dcb6",
     "information": "080075b66bd8c4b698d943eef58e343a1a027b53e47df4ba45cd94da6f673cab",
     "automation": "3039180c8f43dd6f81ef6a8b7b540fba69d51b957040615beaaa5c937118c3bb",
     "automation/router": "878a016ecb6a20e3cdf6cba2264a93b1d0babc6764af53f61a6308e21d2f64c8",
@@ -141,8 +141,8 @@ _PINS = {
     "team/architect/write-adr-from-decision": "f779b7542bfeca1671caa4e5013a149891421a5f05a9972b6ca204eb2685cd9c",
     "team/architect/threat-modeling": "3637b876b5470059a8412515487753646f52581a38acb1b8ae75a0c448bf0e74",
     "team/security/secret-scan": "64eecaafc95a7337131e130c525c0d0ec9d17c9a219c9a6175619435c5dd7fc6",
-    "agent": "44fc96521326db90c3fae8ba68351554454a8e2c6a142ad99599ec10e3812370",
-    "agent/inventory": "008c00efa41413c3cb98f646a633d6cca3751617fd1970b8062ba92520626303",
+    "agent": "45148f79e8edac57808f9bf0bc0076d3284ddb0f69d0aabb560925d0b4583670",
+    "agent/inventory": "a64c62b3244e178d17bbd60e46933ad8e9a4c78a76c87afb3f6295b1f7920786",
     "project/save": "dbeeb97a998d02dad127ceb6f1d0534ac34038798e3d1cfd2b20e5a29eefee6d",
     "project/organize": "16ebb17b8ed012d8959397eb70a5d93d70a595e773980b4344065ec1c6c18b7f",
     "project/merge": "b40ad2bdac8112fa5aaf3e9ffea2b215e0f42d3fca4cbc7679f5b3611cf8323e",
@@ -152,7 +152,7 @@ _PINS = {
     "work/explain": "f405fd7b5c8950c63644628ed5fdf42cca4e51075838f235e26fb0ee7c7f1f97",
     "work/tidy": "9540624b2a7839666cbee2c782389f00abf4fae989de67e68574ca04671fd882",
     "team/consult": "6f7e694f118ff7bd8be57879aa39f782cba112c3582ed4cdf5dacfa133f7690a",
-    "team/capture": "8af84e309b823539855dc2096d9cd358153c086b447e1cff2048ecd8afe07769",
+    "team/capture": "2024dec8e21234b3e22f50bb3add446e2f14bb5f4631be87c8640012513fb833",
     "automation/review": "f01c385d3086188bab1500361437ac97763b00795d93286ee35c3e18bcc0fd3f",
 }
 

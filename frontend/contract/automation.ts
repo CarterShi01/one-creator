@@ -5,7 +5,7 @@ export type Autonomy = "relay" | "ask" | "auto";
 export type Handling = "record" | "tell" | "ask" | "auto";
 export type DecisionOutcome = "relay" | "open_work" | "attach" | "record" | "ignore";
 export type SeatHealth = "none" | "paused" | "waiting" | "on" | "absent";
-export type AttentionModule = "project" | "work" | "team" | "system" | "automation";
+export type AttentionModule = "project" | "work" | "team" | "agent" | "system" | "automation";
 
 export interface MessageType {
   readonly id: string;

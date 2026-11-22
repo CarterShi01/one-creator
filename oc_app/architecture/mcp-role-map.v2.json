@@ -1,5 +1,5 @@
 {
-  "content_digest": "sha256:3eb956696d873b23d7627e29cdd2cfb167fb94d9f05f57e1c7ab9cc3c0ca0fe6",
+  "content_digest": "sha256:5752e30e4c7d6df1476409706b3b367d52965cba247bdac29dec54b83b8695a6",
   "schema": "oc.mcp-role-map/2",
   "surfaces": [
     {
@@ -12,11 +12,11 @@
           "name": "one-creator",
           "view": "model"
         },
-        "content_digest": "sha256:752cf7d530bff05524fd599d887ee570db81fe8cc27252e842a56322f8018928",
+        "content_digest": "sha256:e5b53eb7c2ed8bdcb9fb3968244307403c8a018b8e27881138b7ba36f979c709",
         "counts": {
           "role": 69,
           "skill": 62,
-          "tool": 125
+          "tool": 128
         },
         "nodes": [
           {
@@ -29,6 +29,16 @@
                 "kind": "skill",
                 "ref": "agent/inventory",
                 "slot": "skill"
+              },
+              {
+                "kind": "tool",
+                "ref": "agent/read-self-description",
+                "slot": "tool"
+              },
+              {
+                "kind": "tool",
+                "ref": "agent/write-self-description",
+                "slot": "tool"
               }
             ],
             "name": "agent",
@@ -41,8 +51,8 @@
             },
             "ref": "agent",
             "role": {
-              "authored_instructions": "An Agent is a person's own assistant connected to OC over MCP. OC records what Agents report and never starts, schedules or controls them. Reachability and the Tasks an Agent holds are read with work/dispatch-status; an Agent declares itself with work/claim/register-agent. Scheduled work an Agent runs on its own platform and the external services it reaches are recorded under resident. Open `inventory` to record what this Agent is and runs.",
-              "effective_instructions": "An Agent is a person's own assistant connected to OC over MCP. OC records what Agents report and never starts, schedules or controls them. Reachability and the Tasks an Agent holds are read with work/dispatch-status; an Agent declares itself with work/claim/register-agent. Scheduled work an Agent runs on its own platform and the external services it reaches are recorded under resident. Open `inventory` to record what this Agent is and runs.",
+              "authored_instructions": "An Agent is a person's own assistant connected to OC over MCP. OC records what Agents report and never starts, schedules or controls them. Reachability and the Tasks an Agent holds are read with work/dispatch-status; an Agent declares itself with work/claim/register-agent. What an Agent can do and what it is connected to is its own self-description page: read it with read-self-description and replace it with write-self-description. Scheduled work an Agent runs on its own platform is recorded under resident. Session records are under reconciliation. Open `inventory` to record what this Agent is and runs.",
+              "effective_instructions": "An Agent is a person's own assistant connected to OC over MCP. OC records what Agents report and never starts, schedules or controls them. Reachability and the Tasks an Agent holds are read with work/dispatch-status; an Agent declares itself with work/claim/register-agent. What an Agent can do and what it is connected to is its own self-description page: read it with read-self-description and replace it with write-self-description. Scheduled work an Agent runs on its own platform is recorded under resident. Session records are under reconciliation. Open `inventory` to record what this Agent is and runs.",
               "post_process_ref": null,
               "pre_process_ref": null
             },
@@ -52,7 +62,7 @@
           },
           {
             "dependents": [],
-            "description": "Have this Agent state what it is, what it can do and what it runs on a schedule, and record it in OC.",
+            "description": "Have this Agent write what it can do and what it is connected to as its self-description in OC, and record its schedules under resident.",
             "extensions": {},
             "kind": "skill",
             "members": [],
@@ -64,10 +74,85 @@
             "ref": "agent/inventory",
             "role": null,
             "skill": {
-              "authored_instructions": "> 这是 OC 的动作 `agent/inventory`。OC 自己不做任何事，下面每一步都由你通过 OC 的工具完成。\n> 开始前用一句话告诉用户你要做什么。写入任何内容之前，先把将要新增、修改的内容完整列给用户，得到明确同意后才写；用户没有同意的部分不写。OC 的工具不能删除内容：需要删除时只列出建议，由用户自己处理。\n> 做完后用几句普通人能看懂的话说明：改了什么、放在哪里、还有什么没做。\n\n# 盘点这个 Agent：把你自己的情况记到 OC\n\n盘点的对象是你自己（当前这个 Agent），不是别的 Agent。只记录你确实能查到的事实，查不到的写「未知」。\n\n1. 查清你自己：\n   - 你是哪一种 Agent、什么版本、运行在哪台机器上；\n   - 你装了哪些技能、插件和工具连接（只列名称和一句话用途）；\n   - 你那边有哪些定时任务或自动运行的流程：做什么、什么时候跑。\n   任何密钥、令牌、账号密码都不要读出来，也不要记录。\n2. 把盘点结果列给用户看，问用户有没有不想记到 OC 的内容。\n3. 用户同意后：\n   - 打开 `work/claim`，用其中的 `register-agent` 登记你是谁、在哪台机器上、怎样得知有事要做；\n   - 打开 `resident/automations/definitions`，先用其中的 `list` 看 OC 里已有的记录，\n     再对每一个定时任务打开 `record-automation` 按它的流程登记。已有的更新，不要重复登记。\n4. OC 只记录这些定时任务，不会运行或触发它们；它们仍然由你那边运行。\n5. 告诉用户登记了什么。技能和工具连接目前只能在这次回答里列给用户，OC 还没有保存它们的地方，要如实说明。",
-              "effective_instructions": "> 这是 OC 的动作 `agent/inventory`。OC 自己不做任何事，下面每一步都由你通过 OC 的工具完成。\n> 开始前用一句话告诉用户你要做什么。写入任何内容之前，先把将要新增、修改的内容完整列给用户，得到明确同意后才写；用户没有同意的部分不写。OC 的工具不能删除内容：需要删除时只列出建议，由用户自己处理。\n> 做完后用几句普通人能看懂的话说明：改了什么、放在哪里、还有什么没做。\n\n# 盘点这个 Agent：把你自己的情况记到 OC\n\n盘点的对象是你自己（当前这个 Agent），不是别的 Agent。只记录你确实能查到的事实，查不到的写「未知」。\n\n1. 查清你自己：\n   - 你是哪一种 Agent、什么版本、运行在哪台机器上；\n   - 你装了哪些技能、插件和工具连接（只列名称和一句话用途）；\n   - 你那边有哪些定时任务或自动运行的流程：做什么、什么时候跑。\n   任何密钥、令牌、账号密码都不要读出来，也不要记录。\n2. 把盘点结果列给用户看，问用户有没有不想记到 OC 的内容。\n3. 用户同意后：\n   - 打开 `work/claim`，用其中的 `register-agent` 登记你是谁、在哪台机器上、怎样得知有事要做；\n   - 打开 `resident/automations/definitions`，先用其中的 `list` 看 OC 里已有的记录，\n     再对每一个定时任务打开 `record-automation` 按它的流程登记。已有的更新，不要重复登记。\n4. OC 只记录这些定时任务，不会运行或触发它们；它们仍然由你那边运行。\n5. 告诉用户登记了什么。技能和工具连接目前只能在这次回答里列给用户，OC 还没有保存它们的地方，要如实说明。"
+              "authored_instructions": "> 这是 OC 的动作 `agent/inventory`。OC 自己不做任何事，下面每一步都由你通过 OC 的工具完成。\n> 开始前用一句话告诉用户你要做什么。写入任何内容之前，先把将要新增、修改的内容完整列给用户，得到明确同意后才写；用户没有同意的部分不写。OC 的工具不能删除内容：需要删除时只列出建议，由用户自己处理。\n> 做完后用几句普通人能看懂的话说明：改了什么、放在哪里、还有什么没做。\n\n# 盘点这个 Agent：把你自己的情况记到 OC\n\n盘点的对象是你自己（当前这个 Agent），不是别的 Agent。只记录你确实能查到的事实，查不到的写「未知」。\n\n1. 查清你自己：\n   - 你是哪一种 Agent、什么版本、运行在哪台机器上；\n   - 会什么：你装了哪些技能和插件，各用一句话说明用途；\n   - 连着什么：你接入了哪些工具连接和外部服务（只列名称和一句话用途）；\n   - 你那边有哪些定时任务或自动运行的流程：做什么、什么时候跑。\n   任何密钥、令牌、账号密码都不要读出来，也不要记录。\n2. 用 `agent/read-self-description` 读出你在 OC 里现有的自述，和这次查到的对照，\n   把新增、改动和不再成立的条目列给用户看，并问用户有没有不想记到 OC 的内容。\n3. 用户同意后：\n   - 用 `agent/write-self-description` 写入你的自述：`skills` 写「会什么」，`connections` 写「连着什么」，\n     各是一份简短的 Markdown 列表；`expected_etag` 填第 2 步读到的 etag。自述只放这两样，不写定时任务；\n   - 打开 `work/claim`，用其中的 `register-agent` 登记你是谁、在哪台机器上、怎样得知有事要做；\n   - 定时任务照旧记到常驻上报：打开 `resident/automations/definitions`，先用其中的 `list` 看 OC 里已有的记录，\n     再对每一个定时任务打开 `record-automation` 按它的流程登记。已有的更新，不要重复登记。\n     它们只显示在 OC 的「自动化 › 定时」里，不显示在 Agent 页面上。\n4. OC 只记录这些内容，不会运行或触发你的定时任务；它们仍然由你那边运行。\n5. 告诉用户记了什么：自述在 OC 的 Agent 页面上可以看到，也是空间文件夹里的一页\n   （`agents/` 下以你的连接命名的目录里的 `self.md`）。",
+              "effective_instructions": "> 这是 OC 的动作 `agent/inventory`。OC 自己不做任何事，下面每一步都由你通过 OC 的工具完成。\n> 开始前用一句话告诉用户你要做什么。写入任何内容之前，先把将要新增、修改的内容完整列给用户，得到明确同意后才写；用户没有同意的部分不写。OC 的工具不能删除内容：需要删除时只列出建议，由用户自己处理。\n> 做完后用几句普通人能看懂的话说明：改了什么、放在哪里、还有什么没做。\n\n# 盘点这个 Agent：把你自己的情况记到 OC\n\n盘点的对象是你自己（当前这个 Agent），不是别的 Agent。只记录你确实能查到的事实，查不到的写「未知」。\n\n1. 查清你自己：\n   - 你是哪一种 Agent、什么版本、运行在哪台机器上；\n   - 会什么：你装了哪些技能和插件，各用一句话说明用途；\n   - 连着什么：你接入了哪些工具连接和外部服务（只列名称和一句话用途）；\n   - 你那边有哪些定时任务或自动运行的流程：做什么、什么时候跑。\n   任何密钥、令牌、账号密码都不要读出来，也不要记录。\n2. 用 `agent/read-self-description` 读出你在 OC 里现有的自述，和这次查到的对照，\n   把新增、改动和不再成立的条目列给用户看，并问用户有没有不想记到 OC 的内容。\n3. 用户同意后：\n   - 用 `agent/write-self-description` 写入你的自述：`skills` 写「会什么」，`connections` 写「连着什么」，\n     各是一份简短的 Markdown 列表；`expected_etag` 填第 2 步读到的 etag。自述只放这两样，不写定时任务；\n   - 打开 `work/claim`，用其中的 `register-agent` 登记你是谁、在哪台机器上、怎样得知有事要做；\n   - 定时任务照旧记到常驻上报：打开 `resident/automations/definitions`，先用其中的 `list` 看 OC 里已有的记录，\n     再对每一个定时任务打开 `record-automation` 按它的流程登记。已有的更新，不要重复登记。\n     它们只显示在 OC 的「自动化 › 定时」里，不显示在 Agent 页面上。\n4. OC 只记录这些内容，不会运行或触发你的定时任务；它们仍然由你那边运行。\n5. 告诉用户记了什么：自述在 OC 的 Agent 页面上可以看到，也是空间文件夹里的一页\n   （`agents/` 下以你的连接命名的目录里的 `self.md`）。"
             },
             "tool": null,
+            "uses": [
+              "agent/read-self-description",
+              "agent/write-self-description"
+            ]
+          },
+          {
+            "dependents": [
+              "agent/inventory"
+            ],
+            "description": "Read your own self-description page (what you can do, what you are connected to) and its etag; another Agent's with its client_id.",
+            "extensions": {},
+            "kind": "tool",
+            "members": [],
+            "name": "read-self-description",
+            "ordinal": 1,
+            "parent_ref": "agent",
+            "plane": "model",
+            "presentation": null,
+            "ref": "agent/read-self-description",
+            "role": null,
+            "skill": null,
+            "tool": {
+              "execution_available": true,
+              "input_schema": {
+                "properties": {
+                  "client_id": {
+                    "default": "",
+                    "type": "string"
+                  }
+                },
+                "type": "object"
+              },
+              "read_only": true
+            },
+            "uses": []
+          },
+          {
+            "dependents": [
+              "agent/inventory"
+            ],
+            "description": "Replace your own self-description page with two short Markdown lists: skills (what you can do) and connections (the tools and services you are connected to). Pass the etag you read as expected_etag. Never include schedules, secrets or tokens.",
+            "extensions": {},
+            "kind": "tool",
+            "members": [],
+            "name": "write-self-description",
+            "ordinal": 2,
+            "parent_ref": "agent",
+            "plane": "model",
+            "presentation": null,
+            "ref": "agent/write-self-description",
+            "role": null,
+            "skill": null,
+            "tool": {
+              "execution_available": true,
+              "input_schema": {
+                "properties": {
+                  "connections": {
+                    "type": "string"
+                  },
+                  "expected_etag": {
+                    "default": "",
+                    "type": "string"
+                  },
+                  "skills": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "skills",
+                  "connections"
+                ],
+                "type": "object"
+              },
+              "read_only": false
+            },
             "uses": []
           },
           {
@@ -1264,6 +1349,11 @@
               },
               {
                 "kind": "tool",
+                "ref": "reconciliation/list-sessions",
+                "slot": "tool"
+              },
+              {
+                "kind": "tool",
                 "ref": "reconciliation/get-reconciliation",
                 "slot": "tool"
               },
@@ -1337,12 +1427,45 @@
           },
           {
             "dependents": [],
+            "description": "List session records, newest first: title, time, Agent, Project, one-line summary, outputs and status (pending approval, archived, not archived). Without client_id an Agent lists its own sessions.",
+            "extensions": {},
+            "kind": "tool",
+            "members": [],
+            "name": "list-sessions",
+            "ordinal": 1,
+            "parent_ref": "reconciliation",
+            "plane": "model",
+            "presentation": null,
+            "ref": "reconciliation/list-sessions",
+            "role": null,
+            "skill": null,
+            "tool": {
+              "execution_available": true,
+              "input_schema": {
+                "properties": {
+                  "client_id": {
+                    "default": "",
+                    "type": "string"
+                  },
+                  "limit": {
+                    "default": 50,
+                    "type": "integer"
+                  }
+                },
+                "type": "object"
+              },
+              "read_only": true
+            },
+            "uses": []
+          },
+          {
+            "dependents": [],
             "description": "Read one Reconciliation run, exact plan, decisions and receipts.",
             "extensions": {},
             "kind": "tool",
             "members": [],
             "name": "get-reconciliation",
-            "ordinal": 1,
+            "ordinal": 2,
             "parent_ref": "reconciliation",
             "plane": "model",
             "presentation": null,
@@ -1368,12 +1491,12 @@
           },
           {
             "dependents": [],
-            "description": "Collect an authorized scope and create one exact reviewed plan without applying it.",
+            "description": "Record one session and create one exact reviewed plan without applying it. upload = {name: session title, summary: one line (at most 280 characters), session_at: when the session took place, content: the summary and the excerpts worth keeping}. content is at most 64 KiB: OC stores a summary and distilled results, never a full transcript.",
             "extensions": {},
             "kind": "tool",
             "members": [],
             "name": "request-reconciliation",
-            "ordinal": 2,
+            "ordinal": 3,
             "parent_ref": "reconciliation",
             "plane": "model",
             "presentation": null,
@@ -1452,7 +1575,7 @@
             "kind": "tool",
             "members": [],
             "name": "decide-reconciliation",
-            "ordinal": 3,
+            "ordinal": 4,
             "parent_ref": "reconciliation",
             "plane": "model",
             "presentation": null,
@@ -1507,7 +1630,7 @@
             "kind": "tool",
             "members": [],
             "name": "resume-reconciliation",
-            "ordinal": 4,
+            "ordinal": 5,
             "parent_ref": "reconciliation",
             "plane": "model",
             "presentation": null,
@@ -7297,8 +7420,8 @@
             "ref": "team/ops/govern/govern-team-change",
             "role": null,
             "skill": {
-              "authored_instructions": "Approval authorizes a later PR/apply; it does not mutate the live Team.",
-              "effective_instructions": "Approval authorizes a later PR/apply; it does not mutate the live Team."
+              "authored_instructions": "A Team change is a draft whose body is one oc.team-graph-draft/1 YAML document (op add_skill, update_skill, add_profile, update_profile or bind_tool); other bodies are refused. A draft changes nothing until the person approves it. Approval reviews the exact change, then commits and publishes it; record a decision only when the person made it.",
+              "effective_instructions": "A Team change is a draft whose body is one oc.team-graph-draft/1 YAML document (op add_skill, update_skill, add_profile, update_profile or bind_tool); other bodies are refused. A draft changes nothing until the person approves it. Approval reviews the exact change, then commits and publishes it; record a decision only when the person made it."
             },
             "tool": null,
             "uses": []
@@ -7307,7 +7430,7 @@
             "dependents": [
               "team/capture"
             ],
-            "description": "Propose a Team declaration change for review.",
+            "description": "Propose a Team change for the person to decide. body is one oc.team-graph-draft/1 YAML document: schema, op (add_skill | update_skill | add_profile | update_profile | bind_tool), profile, description, plus skill / hand / instructions as the op needs.",
             "extensions": {},
             "kind": "tool",
             "members": [],
@@ -7428,7 +7551,7 @@
           },
           {
             "dependents": [],
-            "description": "Record a governance decision. Static approval permits PR/apply; managed approval requires the exact reviewed digest and native Graph/release approval refs, and only queues an outbox.",
+            "description": "Record the person's decision on one draft: approve, dismiss or revise. Approving reviews the draft's exact change first when needed, then commits and publishes it; pass reviewed_digest to approve exactly the review you showed the person.",
             "extensions": {},
             "kind": "tool",
             "members": [],
@@ -7486,7 +7609,7 @@
           },
           {
             "dependents": [],
-            "description": "Review one trusted operator/source proposal ID against the exact Team Draft/Eval, source, registry and current identity. Never translates a draft body into executable commands.",
+            "description": "Preview the exact Team change one draft would make and its review digest, to show the person before they decide. Leave proposal_id empty.",
             "extensions": {},
             "kind": "tool",
             "members": [],
@@ -7506,12 +7629,12 @@
                     "type": "string"
                   },
                   "proposal_id": {
+                    "default": "",
                     "type": "string"
                   }
                 },
                 "required": [
-                  "draft_id",
-                  "proposal_id"
+                  "draft_id"
                 ],
                 "type": "object"
               },
@@ -7621,8 +7744,8 @@
             "ref": "team/capture",
             "role": null,
             "skill": {
-              "authored_instructions": "> 这是 OC 的动作 `team/capture`。OC 自己不做任何事，下面每一步都由你通过 OC 的工具完成。\n> 开始前用一句话告诉用户你要做什么。写入任何内容之前，先把将要新增、修改的内容完整列给用户，得到明确同意后才写；用户没有同意的部分不写。OC 的工具不能删除内容：需要删除时只列出建议，由用户自己处理。\n> 做完后用几句普通人能看懂的话说明：改了什么、放在哪里、还有什么没做。\n\n# 沉淀能力：把证明有用的方法变成团队能力的草案\n\n这个动作只产生一份草案。草案不会直接改动团队，要由用户在 OC 里决定是否采纳。\n\n1. 和用户确认要沉淀的是哪个方法：它解决什么问题、在什么情况下用、步骤是什么。\n   只在这一次碰巧有用、换个场合不成立的方法，建议用户不要沉淀。\n2. 用 `team/ops/inspect/list-roster` 和 `team/ops/inspect/list-resources` 看团队是否已经有相同或相近的能力；\n   用 `team/ops/govern/list-drafts` 看是否已有类似的草案。已经有的就告诉用户，不重复提。\n3. 判断它是给已有角色增加一项能力，还是值得成为一个新角色。优先前者。\n4. 把草案完整列给用户：名称、归属、正文、理由、预期效果。\n5. 用户同意后，打开 `team/ops/govern` 了解草案字段的要求，再用 `team/ops/govern/create-draft` 提交。\n6. 告诉用户草案已提交、在 OC 的哪里可以看到并做决定。",
-              "effective_instructions": "> 这是 OC 的动作 `team/capture`。OC 自己不做任何事，下面每一步都由你通过 OC 的工具完成。\n> 开始前用一句话告诉用户你要做什么。写入任何内容之前，先把将要新增、修改的内容完整列给用户，得到明确同意后才写；用户没有同意的部分不写。OC 的工具不能删除内容：需要删除时只列出建议，由用户自己处理。\n> 做完后用几句普通人能看懂的话说明：改了什么、放在哪里、还有什么没做。\n\n# 沉淀能力：把证明有用的方法变成团队能力的草案\n\n这个动作只产生一份草案。草案不会直接改动团队，要由用户在 OC 里决定是否采纳。\n\n1. 和用户确认要沉淀的是哪个方法：它解决什么问题、在什么情况下用、步骤是什么。\n   只在这一次碰巧有用、换个场合不成立的方法，建议用户不要沉淀。\n2. 用 `team/ops/inspect/list-roster` 和 `team/ops/inspect/list-resources` 看团队是否已经有相同或相近的能力；\n   用 `team/ops/govern/list-drafts` 看是否已有类似的草案。已经有的就告诉用户，不重复提。\n3. 判断它是给已有角色增加一项能力，还是值得成为一个新角色。优先前者。\n4. 把草案完整列给用户：名称、归属、正文、理由、预期效果。\n5. 用户同意后，打开 `team/ops/govern` 了解草案字段的要求，再用 `team/ops/govern/create-draft` 提交。\n6. 告诉用户草案已提交、在 OC 的哪里可以看到并做决定。"
+              "authored_instructions": "> 这是 OC 的动作 `team/capture`。OC 自己不做任何事，下面每一步都由你通过 OC 的工具完成。\n> 开始前用一句话告诉用户你要做什么。写入任何内容之前，先把将要新增、修改的内容完整列给用户，得到明确同意后才写；用户没有同意的部分不写。OC 的工具不能删除内容：需要删除时只列出建议，由用户自己处理。\n> 做完后用几句普通人能看懂的话说明：改了什么、放在哪里、还有什么没做。\n\n# 沉淀能力：把证明有用的方法变成团队能力的草案\n\n这个动作只产生一份草案。草案不会直接改动团队，要由用户在 OC 里决定是否采纳；用户批准后，改动才生效。\n\n1. 和用户确认要沉淀的是哪个方法：它解决什么问题、在什么情况下用、步骤是什么。\n   只在这一次碰巧有用、换个场合不成立的方法，建议用户不要沉淀。\n2. 用 `team/ops/inspect/list-roster` 和 `team/ops/inspect/list-resources` 看团队是否已经有相同或相近的能力；\n   用 `team/ops/govern/list-drafts` 看是否已有类似的草案。已经有的就告诉用户，不重复提。\n3. 决定草案做哪一种改动，优先前两种：\n   - `add_skill`：给已有成员加一项能力；\n   - `update_skill`：改写已有成员的一项能力；\n   - `add_profile`：新增一个成员（它会以「培养中」出现在团队列表里，批准后成为正式成员）。\n4. 写草案正文。正文必须是下面这种格式的一份 YAML，否则 OC 不接收：\n\n   ```yaml\n   schema: oc.team-graph-draft/1\n   op: add_skill\n   profile: dev                 # 成员名，用 list-roster 里的名字\n   skill: review-diff           # 新能力的名字：小写字母、数字和连字符\n   description: 合并前审一遍改动，找出风险和漏测\n   instructions: |\n     在什么情况下用：……\n     怎么做：\n     1. ……\n     2. ……\n     为什么这样做：……\n     出处：这次会话里证明有效的做法。\n   ```\n\n   - `update_skill` 的字段和 `add_skill` 相同，`skill` 写已有能力的名字，`description`、`instructions` 写改后的全文；\n   - `add_profile` 不写 `skill`，写 `profile`（新成员名）、`hand`（由哪种 Agent 来做，如 `claude-code`、`codex`）、\n     `description`、`instructions`，可选 `project`；\n   - 不要加这里没有列出的字段。\n5. 把草案完整列给用户：改动的种类、成员、名称、正文、理由、预期效果。\n6. 用户同意后，用 `team/ops/govern/create-draft` 提交：`body` 填第 4 步的 YAML，`name` 填能力名或新成员名，\n   `target_scope` 填 `resource`（加能力、改能力）或 `role`（新成员），`kind` 填 `skill` 或 `role`，\n   `title`、`reason`、`effect` 用普通中文写清楚。OC 退回时按它给出的原因改正后再提交。\n7. 告诉用户草案已提交，在 OC 的「团队」页面右侧「待决定」里可以查看并决定；批准前团队不会有任何变化。",
+              "effective_instructions": "> 这是 OC 的动作 `team/capture`。OC 自己不做任何事，下面每一步都由你通过 OC 的工具完成。\n> 开始前用一句话告诉用户你要做什么。写入任何内容之前，先把将要新增、修改的内容完整列给用户，得到明确同意后才写；用户没有同意的部分不写。OC 的工具不能删除内容：需要删除时只列出建议，由用户自己处理。\n> 做完后用几句普通人能看懂的话说明：改了什么、放在哪里、还有什么没做。\n\n# 沉淀能力：把证明有用的方法变成团队能力的草案\n\n这个动作只产生一份草案。草案不会直接改动团队，要由用户在 OC 里决定是否采纳；用户批准后，改动才生效。\n\n1. 和用户确认要沉淀的是哪个方法：它解决什么问题、在什么情况下用、步骤是什么。\n   只在这一次碰巧有用、换个场合不成立的方法，建议用户不要沉淀。\n2. 用 `team/ops/inspect/list-roster` 和 `team/ops/inspect/list-resources` 看团队是否已经有相同或相近的能力；\n   用 `team/ops/govern/list-drafts` 看是否已有类似的草案。已经有的就告诉用户，不重复提。\n3. 决定草案做哪一种改动，优先前两种：\n   - `add_skill`：给已有成员加一项能力；\n   - `update_skill`：改写已有成员的一项能力；\n   - `add_profile`：新增一个成员（它会以「培养中」出现在团队列表里，批准后成为正式成员）。\n4. 写草案正文。正文必须是下面这种格式的一份 YAML，否则 OC 不接收：\n\n   ```yaml\n   schema: oc.team-graph-draft/1\n   op: add_skill\n   profile: dev                 # 成员名，用 list-roster 里的名字\n   skill: review-diff           # 新能力的名字：小写字母、数字和连字符\n   description: 合并前审一遍改动，找出风险和漏测\n   instructions: |\n     在什么情况下用：……\n     怎么做：\n     1. ……\n     2. ……\n     为什么这样做：……\n     出处：这次会话里证明有效的做法。\n   ```\n\n   - `update_skill` 的字段和 `add_skill` 相同，`skill` 写已有能力的名字，`description`、`instructions` 写改后的全文；\n   - `add_profile` 不写 `skill`，写 `profile`（新成员名）、`hand`（由哪种 Agent 来做，如 `claude-code`、`codex`）、\n     `description`、`instructions`，可选 `project`；\n   - 不要加这里没有列出的字段。\n5. 把草案完整列给用户：改动的种类、成员、名称、正文、理由、预期效果。\n6. 用户同意后，用 `team/ops/govern/create-draft` 提交：`body` 填第 4 步的 YAML，`name` 填能力名或新成员名，\n   `target_scope` 填 `resource`（加能力、改能力）或 `role`（新成员），`kind` 填 `skill` 或 `role`，\n   `title`、`reason`、`effect` 用普通中文写清楚。OC 退回时按它给出的原因改正后再提交。\n7. 告诉用户草案已提交，在 OC 的「团队」页面右侧「待决定」里可以查看并决定；批准前团队不会有任何变化。"
             },
             "tool": null,
             "uses": [

@@ -133,7 +133,7 @@ function TeamReview() {
   const [note, setNote] = useState(""), [notice, setNotice] = useState("");
   const mutation = useOperationMutation({
     mutationFn: (input: NonNullable<typeof pending>) => operationsApi.decideDraft(input.id, input.decision, note.trim()),
-    onSuccess: async () => { setPending(null); setNote(""); setNotice("审核已记录。批准只授权后续实施，不表示改动已经生效。"); await invalidateAfterReceipt([["operations"], ["space"], ["message"]]); },
+    onSuccess: async () => { setPending(null); setNote(""); setNotice("审核已记录。批准的改动会自动发布到团队，稍后生效。"); await invalidateAfterReceipt([["operations"], ["space"], ["message"]]); },
   });
   if (!permitted) return <p role="status">当前账号没有团队草案审核权限。</p>;
   return <>
@@ -141,7 +141,7 @@ function TeamReview() {
       : <div className="oc-mobile-next__list">{drafts.data?.drafts.map((draft) => <article key={draft.draft_id}>
         <h2>{draft.title}</h2><p>{draft.reason}</p>{draft.effect ? <p>{draft.effect}</p> : null}
         {draft.legacy ? <details><summary>查看改动预览</summary><pre>{JSON.stringify(draft.legacy, null, 2)}</pre></details> : null}
-        <ul>{draft.targets.map((target, index) => <li key={index}><code>{target.object_ref ?? target.path ?? target.layer}</code></li>)}</ul>
+        <ul>{(draft.targets ?? []).map((target, index) => <li key={index}><code>{target.object_ref ?? target.path ?? target.layer}</code></li>)}</ul>
         {["pending", "candidate"].includes(draft.status) ? <div className="oc-mobile-next__actions">
           <button disabled={mutation.isPending} onClick={() => setPending({ id: draft.draft_id, title: draft.title, decision: "approve" })}>批准进入实施</button>
           <button disabled={mutation.isPending} onClick={() => setPending({ id: draft.draft_id, title: draft.title, decision: "dismiss" })}>驳回草案</button>
@@ -149,7 +149,7 @@ function TeamReview() {
       </article>)}</div>}
     {drafts.data?.drafts.length === 0 ? <p>没有等待审阅的团队草案。</p> : null}
     {pending ? <section className="oc-mobile-next__review" aria-label="确认团队草案审阅"><h3>{pending.title}</h3>
-      <p>{pending.decision === "approve" ? "确认批准进入实施？这不会把草案显示成已生效。" : "确认驳回这份草案？"}</p>
+      <p>{pending.decision === "approve" ? "确认批准？批准后这份改动会自动发布到团队。" : "确认驳回这份草案？"}</p>
       <label>审核说明<textarea rows={3} maxLength={1000} value={note} onChange={(event) => setNote(event.target.value)} /></label>
       <button disabled={mutation.isPending} onClick={() => mutation.mutate(pending)}>确认</button><button disabled={mutation.isPending} onClick={() => setPending(null)}>取消</button>
     </section> : null}

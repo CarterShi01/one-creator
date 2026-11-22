@@ -5,8 +5,12 @@ ACTIONS = (
     Action(
         module="agent", name="inventory", title="盘点",
         group="organize", order=10,
-        hint="把这句话发给一个 Agent，它会说明自己会什么、连着什么，并记到 OC。",
-        description="Have this Agent state what it is, what it can do and what it runs on a schedule, and record it in OC.",
+        hint="把这句话发给一个 Agent，它会说明自己会什么、连着什么，写成它在 OC 里的自述。",
+        description=(
+            "Have this Agent write what it can do and what it is connected to as its self-description "
+            "in OC, and record its schedules under resident."
+        ),
+        uses=("agent/read-self-description", "agent/write-self-description"),
         sentence="请用 OC 的 agent/inventory 盘点你自己：你会什么、连着什么、有哪些定时任务，并记到 OC。",
     ),
     # What the page does itself: no sentence, no Skill, no MCP node.

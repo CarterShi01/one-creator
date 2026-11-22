@@ -6,6 +6,8 @@ import { invalidateClientIdentity } from "./persistence";
 
 const affected: Readonly<Record<ResourceKind, readonly string[]>> = {
   message: ["message", "hub", "mobile-next"],
+  // An Agent archived a session or rewrote its self-description.
+  agent: ["agent", "hub"],
   work: ["work", "agent", "space", "hub", "mobile-next", "command-search"],
   project: ["space", "space-files", "work", "agent", "mobile-next", "command-search"],
   space: ["space", "space-files", "work", "operations", "command-search"],

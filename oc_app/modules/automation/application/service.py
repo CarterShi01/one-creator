@@ -24,7 +24,7 @@ from .ports import AutomationRepository, LeaseReader, MessageReader, WorkWriter
 
 _CLOSED_TASK = frozenset({"done", "archived"})
 #: Modules a Message type may belong to; anything else lands on Automation.
-_MODULES = ("project", "work", "team", "system", "automation")
+_MODULES = ("project", "work", "team", "agent", "system", "automation")
 
 
 def _message_id(ref: str) -> str:

@@ -13,6 +13,14 @@
    "oc.rt.node.149d73f311e211167d48"
   ],
   [
+   "agent/read-self-description",
+   "oc.rt.node.fae5d8b46cc80f35fa9e"
+  ],
+  [
+   "agent/write-self-description",
+   "oc.rt.node.4a7d97f4b583a354f0b9"
+  ],
+  [
    "project",
    "oc.rt.node.244210e48437b6556980"
   ],
@@ -119,6 +127,10 @@
   [
    "reconciliation/list-sources",
    "oc.rt.node.56ff154a5b4a184c7f62"
+  ],
+  [
+   "reconciliation/list-sessions",
+   "oc.rt.node.edc2c063369c0e24f906"
   ],
   [
    "reconciliation/get-reconciliation",

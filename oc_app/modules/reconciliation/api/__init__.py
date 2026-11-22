@@ -1,3 +1,3 @@
-from .facade import ReconciliationAPI
+from .facade import AgentSelfDescriptionAPI, ReconciliationAPI
 
-__all__ = ["ReconciliationAPI"]
+__all__ = ["AgentSelfDescriptionAPI", "ReconciliationAPI"]

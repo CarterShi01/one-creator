@@ -1,15 +1,49 @@
 """The `agent` root: one place to ask about the Agents connected to this OC.
 
-It composes; it owns no data. Registration and reachability stay with Work,
-schedules and external connections stay with Resident, identity stays with
-Account. This Role only names where each fact lives and offers the actions a
-person asks for.
+It mostly composes: registration and reachability stay with Work, schedules
+and external connections stay with Resident, identity stays with Account, and
+session records stay with Reconciliation. The one thing an Agent writes here is
+its own self-description page (what it can do, what it is connected to), kept
+in the space folder by the Reconciliation module.
 """
 from __future__ import annotations
 
-from contexture import Role
+from contexture import Role, Tool
+
+from oc_app.capabilities.access import services
 
 from .actions import action_skills
+
+
+class ReadSelfDescription(Tool):
+    def __init__(self) -> None:
+        super().__init__(
+            name="read-self-description", read_only=True,
+            description=(
+                "Read your own self-description page (what you can do, what you are connected to) "
+                "and its etag; another Agent's with its client_id."
+            ),
+        )
+
+    async def invoke(self, client_id: str = "") -> dict:
+        return services(self).agent_self_api.read(client_id=client_id)
+
+
+class WriteSelfDescription(Tool):
+    def __init__(self) -> None:
+        super().__init__(
+            name="write-self-description",
+            description=(
+                "Replace your own self-description page with two short Markdown lists: skills (what you "
+                "can do) and connections (the tools and services you are connected to). Pass the etag "
+                "you read as expected_etag. Never include schedules, secrets or tokens."
+            ),
+        )
+
+    async def invoke(self, skills: str, connections: str, expected_etag: str = "") -> dict:
+        return services(self).agent_self_api.write(
+            skills=skills, connections=connections, expected_etag=expected_etag,
+        )
 
 
 class AgentRole(Role):
@@ -21,11 +55,14 @@ class AgentRole(Role):
                 "An Agent is a person's own assistant connected to OC over MCP. OC records what "
                 "Agents report and never starts, schedules or controls them. Reachability and the "
                 "Tasks an Agent holds are read with work/dispatch-status; an Agent declares itself "
-                "with work/claim/register-agent. Scheduled work an Agent runs on its own platform "
-                "and the external services it reaches are recorded under resident. Open `inventory` "
-                "to record what this Agent is and runs."
+                "with work/claim/register-agent. What an Agent can do and what it is connected to "
+                "is its own self-description page: read it with read-self-description and replace "
+                "it with write-self-description. Scheduled work an Agent runs on its own platform "
+                "is recorded under resident. Session records are under reconciliation. Open "
+                "`inventory` to record what this Agent is and runs."
             ),
             skills=action_skills(),
+            tools=[ReadSelfDescription(), WriteSelfDescription()],
         )
 
 

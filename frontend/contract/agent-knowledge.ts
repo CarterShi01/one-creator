@@ -63,6 +63,8 @@ export interface ReconciliationRun {
   readonly created_at: string;
   readonly updated_at: string;
   readonly plan?: ReconciliationPlan;
+  /** The same run read as a session record (newer servers). */
+  readonly session?: import("./agent-records.js").AgentSession;
 }
 
 export interface AgentKnowledgePage {
@@ -81,7 +83,14 @@ export interface ReconciliationRequest {
   readonly scope?: ReconciliationScope;
   readonly target_policy?: ReconciliationTargetPolicy;
   readonly idempotency_key: string;
-  readonly upload?: { readonly name?: string; readonly content: string };
+  /** content is at most 64 KiB: a summary and the excerpts worth keeping, never a transcript. */
+  readonly upload?: {
+    readonly name?: string;
+    readonly content: string;
+    /** One line, at most 280 characters. */
+    readonly summary?: string;
+    readonly session_at?: string;
+  };
 }
 
 export interface ReconciliationDecisionRequest {

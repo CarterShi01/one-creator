@@ -36,7 +36,7 @@ ACTIONS = (
     Action(
         module="work", name="add-note", title="补充说明", target="task", kind="direct",
         command="work.add-note", group="new", order=10,
-        hint="给正在做这个任务的 Agent 补一句说明，它下一次来 OC 时收到。",
+        hint="给这个任务补一句说明。它记在任务的进展里，做这个任务的 Agent 读任务时会看到。",
     ),
     Action(
         module="work", name="change-status", title="改状态", target="task", kind="direct",

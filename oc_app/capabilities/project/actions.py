@@ -3,7 +3,7 @@ from ..actions import Action, skills
 
 ACTIONS = (
     Action(
-        module="project", name="save", title="存入", target="project",
+        module="project", name="save", title="记下对话", target="project",
         group="new", order=10,
         hint="让你的 Agent 把这次对话里值得留下的内容存进这个项目。写入前它会先列给你看。",
         description="Save what is worth keeping from the current conversation into one Project.",
@@ -74,7 +74,7 @@ ACTIONS = (
         hint="把当前这一页或目录移进回收站，随后可以恢复。",
     ),
     Action(
-        # The page-callable archive arrives in S3; until then the client has no handler.
+        # The page calls POST /v1/projects/archive (pause and resume sit beside it).
         module="project", name="archive", title="归档", target="project", kind="direct",
         command="project.archive", group="organize", order=70,
         hint="把这个项目归档：它不再出现在进行中的项目里，资料保持不变。",
