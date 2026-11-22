@@ -20,7 +20,43 @@ class ProjectConflictError(RuntimeError):
     pass
 
 
-_LEGACY_TYPE_TAGS = frozenset({"area", "goal"})
+#: Migration ``project.v3`` (round two, 01-15): rewrites the seven retired
+#: fields of older ``project`` rows into the current shape once, in place. It
+#: only UPDATEs (``project`` is on the desktop client's durable-table list, so
+#: the row count never changes) and running it again changes nothing:
+#: ``area`` becomes ``parent`` when no parent is set; ``category``/``division``
+#: and each of ``goals`` become ``category:``/``division:``/``goal:`` tags; the
+#: inert ``area``/``goal`` tags become Types; ``members``, ``components``,
+#: ``board`` and ``document_policy`` are dropped.
+LEGACY_PROJECT_FIELDS_SQL = """
+UPDATE project SET doc = json_set(doc, '$.parent', json_extract(doc, '$.area'))
+ WHERE json_type(doc, '$.area') = 'text' AND json_type(doc, '$.parent') IS NULL;
+UPDATE project SET doc = json_remove(json_set(doc,
+  '$.tags', (SELECT json_group_array(value) FROM (SELECT DISTINCT value FROM (
+      SELECT value FROM json_each(project.doc, '$.tags')
+       WHERE json_type(project.doc, '$.tags') = 'array' AND value NOT IN ('area', 'goal')
+      UNION ALL SELECT 'category:' || json_extract(project.doc, '$.category')
+       WHERE json_type(project.doc, '$.category') = 'text'
+      UNION ALL SELECT 'division:' || json_extract(project.doc, '$.division')
+       WHERE json_type(project.doc, '$.division') = 'text'
+      UNION ALL SELECT 'goal:' || value FROM json_each(project.doc, '$.goals')
+       WHERE json_type(project.doc, '$.goals') = 'array'
+    ) ORDER BY value)),
+  '$.types', (SELECT json_group_array(value) FROM (SELECT DISTINCT value FROM (
+      SELECT value FROM json_each(project.doc, '$.types')
+       WHERE json_type(project.doc, '$.types') = 'array'
+      UNION ALL SELECT value FROM json_each(project.doc, '$.tags')
+       WHERE json_type(project.doc, '$.tags') = 'array' AND value IN ('area', 'goal')
+    ) ORDER BY value))),
+  '$.area', '$.category', '$.division', '$.goals', '$.members', '$.components', '$.board',
+  '$.document_policy')
+ WHERE json_type(doc, '$.area') IS NOT NULL OR json_type(doc, '$.category') IS NOT NULL
+    OR json_type(doc, '$.division') IS NOT NULL OR json_type(doc, '$.goals') IS NOT NULL
+    OR json_type(doc, '$.members') IS NOT NULL OR json_type(doc, '$.components') IS NOT NULL
+    OR json_type(doc, '$.board') IS NOT NULL OR json_type(doc, '$.document_policy') IS NOT NULL
+    OR EXISTS (SELECT 1 FROM json_each(project.doc, '$.tags')
+               WHERE json_type(project.doc, '$.tags') = 'array' AND value IN ('area', 'goal'));
+"""
 
 
 class ObjectDbProjectRepository(SQLiteRepository):
@@ -81,36 +117,8 @@ class ObjectDbProjectRepository(SQLiteRepository):
     @staticmethod
     def _decode(connection: Any, row: Any) -> Project:
         value = json.loads(row["doc"])
-        # Read-only bridge for a database that has not yet run the explicit
-        # Project Tree cutover. New writes never emit these legacy fields.
-        legacy_area = value.pop("area", None)
-        legacy_category = value.pop("category", None)
-        legacy_division = value.pop("division", None)
-        legacy_goals = value.pop("goals", None) or []
-        value.pop("members", None)
-        # All Project capabilities are universal. Older rows may still carry
-        # the retired all-enabled feature-switch document.
-        value.pop("components", None)
-        # Work owns its provider board and derives it from the stable Project
-        # slug. Older Project rows may still carry this duplicate routing hint.
-        value.pop("board", None)
-        value.setdefault("parent", legacy_area)
-        tags = set(value.get("tags") or [])
-        types = set(value.get("types") or [])
-        # Project Tree's first cutover temporarily encoded behavior-bearing
-        # project kinds as inert tags. Read them into the explicit Type axis;
-        # the next successful write persists only the new shape.
-        types.update(tags & _LEGACY_TYPE_TAGS)
-        tags.difference_update(_LEGACY_TYPE_TAGS)
-        if legacy_category:
-            tags.add(f"category:{legacy_category}")
-        if legacy_division:
-            tags.add(f"division:{legacy_division}")
-        tags.update(f"goal:{goal}" for goal in legacy_goals)
-        value["types"] = sorted(types)
-        value["tags"] = sorted(tags)
         value.update({name: row[name] for name in ("slug", "owner_ref", "status", "exposure", "revision", "created_at", "updated_at")})
         return Project.model_validate(value)
 
 
-__all__ = ["ObjectDbProjectRepository", "ProjectConflictError", "ProjectNotFoundError"]
+__all__ = ["LEGACY_PROJECT_FIELDS_SQL", "ObjectDbProjectRepository", "ProjectConflictError", "ProjectNotFoundError"]

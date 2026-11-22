@@ -134,10 +134,6 @@ class ProjectContextStorage:
         tree, relative = self._route(slug, path, principal=self._access(slug, True))
         return tree.trash(relative, expected_etag=expected_etag)
 
-    def restore(self, slug: str, collection: str, trash_id: str) -> dict:
-        tree, _ = self._route(slug, collection, principal=self._access(slug, True))
-        return tree.restore(trash_id)
-
     def _collection_entry(self, slug: str, name: str) -> dict:
         return {"ref": f"project://{slug}/context/{name}",
                 "name": name, "kind": "collection",

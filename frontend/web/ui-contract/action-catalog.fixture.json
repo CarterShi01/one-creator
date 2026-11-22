@@ -243,9 +243,35 @@
    "target": "project",
    "kind": "direct",
    "group": "organize",
-   "hint": "把当前这一页或目录移进回收站，随后可以恢复。",
+   "hint": "回收当前这一页或目录：它记进项目的历史，可以从历史恢复。",
    "command": "project.trash",
    "order": 60
+  },
+  {
+   "ref": "project/pause",
+   "module": "project",
+   "name": "pause",
+   "title": "暂停",
+   "sentence": "",
+   "target": "project",
+   "kind": "direct",
+   "group": "organize",
+   "hint": "暂停这个项目：它不再算作进行中，资料照常可读写，随时可以继续。",
+   "command": "project.pause",
+   "order": 64
+  },
+  {
+   "ref": "project/resume",
+   "module": "project",
+   "name": "resume",
+   "title": "继续",
+   "sentence": "",
+   "target": "project",
+   "kind": "direct",
+   "group": "organize",
+   "hint": "让暂停的项目回到进行中。",
+   "command": "project.resume",
+   "order": 66
   },
   {
    "ref": "project/archive",
@@ -256,7 +282,7 @@
    "target": "project",
    "kind": "direct",
    "group": "organize",
-   "hint": "把这个项目归档：它不再出现在进行中的项目里，资料保持不变。",
+   "hint": "把这个项目归档：不能撤回，资料变为只读，它不再出现在进行中的项目里。",
    "command": "project.archive",
    "order": 70
   },
@@ -547,5 +573,5 @@
    "order": 0
   }
  ],
- "count": 42
+ "count": 44
 }

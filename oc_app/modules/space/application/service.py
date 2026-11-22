@@ -34,6 +34,12 @@ FORMAT = "oc.space/v1"
 _VIEW_BYTES = 2 * 1024 * 1024
 _FILE_BYTES = 8 * 1024 * 1024
 _STAGED_SECONDS = 1800
+# What an import does not do, said with every preview (01-12).
+_IMPORT_LIMITS = (
+    "已有项目的卡片（project.md）不改，只导入它们的文件。",
+    "任务记录（work/）不导入。",
+    "这份预览 30 分钟内有效，OC 重启后要重新预览。",
+)
 
 
 def _digest(data: bytes) -> str:
@@ -357,7 +363,8 @@ class SpaceApplication:
         result = {"import_id": import_id,
                   "projects": {"create": create, "update": update, "unchanged": unchanged,
                                "refused": plan["refused"]},
-                  "team": team, "work": {"skipped": plan["work"]}}
+                  "team": team, "work": {"skipped": plan["work"]},
+                  "limits": list(_IMPORT_LIMITS)}
         with self._lock:
             now = datetime.now(timezone.utc)
             self._staged = {k: v for k, v in self._staged.items() if v[0] > now}

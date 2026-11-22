@@ -46,15 +46,6 @@ class Project(BaseModel):
     created_at: str
     updated_at: str
 
-    @model_validator(mode="before")
-    @classmethod
-    def drop_retired_document_policy(cls, value):
-        # The per-genre document policy was removed in 2026-11; rows written
-        # before still carry it and lose it on their next write.
-        if isinstance(value, dict) and "document_policy" in value:
-            value = {key: item for key, item in value.items() if key != "document_policy"}
-        return value
-
     @field_validator("tags")
     @classmethod
     def unique_sorted_tags(cls, value: list[str]) -> list[str]:

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { useInfiniteQuery, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import type { RouteSnapshot } from "@frontend/frontend-core";
 import type { ProjectCard } from "@oc/contract/cockpit";
 import type { ProjectTask, TaskContextDocument, TaskMutationRequest, TaskStatus } from "@oc/contract/task";
@@ -48,12 +48,8 @@ function failure(error: unknown, fallback: string): string {
 
 /** Every visible Project, for the filter and the create form. */
 export function useProjectOptions(): readonly ProjectCard[] {
-  const index = useInfiniteQuery(spaceQueries.index("", ""));
-  const { hasNextPage, isFetchingNextPage, fetchNextPage } = index;
-  useEffect(() => {
-    if (hasNextPage && !isFetchingNextPage) void fetchNextPage();
-  }, [hasNextPage, isFetchingNextPage, fetchNextPage]);
-  return index.data?.pages.flatMap((page) => page.projects) ?? [];
+  const index = useQuery(spaceQueries.index("", ""));
+  return index.data?.projects ?? [];
 }
 
 export function WorkTabs({ route, current, task, onNavigate }: {

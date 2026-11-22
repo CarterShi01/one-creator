@@ -11,10 +11,12 @@ from dataclasses import dataclass, field
 import json
 import re
 
+from oc_app.kernel.references import PROJECT_EDITABLE_COLLECTIONS
+
 AREAS = ("projects", "team", "work")
 _SLUG = re.compile(r"^[a-z0-9](?:[a-z0-9._-]{0,30}[a-z0-9])?$")
 _GENRES = frozenset({"product", "design", "adr", "research", "runbook", "reference"})
-EDITABLE_COLLECTIONS = frozenset({"notes", "resources"})
+EDITABLE_COLLECTIONS = frozenset(PROJECT_EDITABLE_COLLECTIONS)
 PROJECT_CARD = "project.md"
 
 

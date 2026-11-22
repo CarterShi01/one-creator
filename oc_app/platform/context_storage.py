@@ -37,7 +37,6 @@ class ContextFiles(Protocol):
     def mkdir(self, path: str) -> dict: ...
     def move(self, source: str, target: str, *, expected_etag: str) -> dict: ...
     def trash(self, path: str, *, expected_etag: str) -> dict: ...
-    def restore(self, trash_id: str) -> dict: ...
 
 
 class ContextTree:
@@ -198,15 +197,6 @@ class ContextTree:
             raise ValueError("this Project Resource collection does not support trash")
         row = operation(relative, expected_etag="sha256:" + expected_etag)
         return {**row, "ref": self._ref(relative)}
-
-    def restore(self, trash_id: str) -> dict:
-        operation = getattr(self._files, "restore", None)
-        if operation is None:
-            raise ValueError("this Project Resource collection does not support restore")
-        row = operation(trash_id)
-        relative = self._entry(str(row["path"]))
-        return {"ref": self._ref(relative), "name": relative.rsplit("/", 1)[-1],
-                "kind": str(row.get("kind") or "file"), **self._revision(row)}
 
     @staticmethod
     def _entry(path: str) -> str:

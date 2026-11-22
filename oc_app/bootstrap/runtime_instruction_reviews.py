@@ -144,7 +144,7 @@ _PINS = {
     "agent": "45148f79e8edac57808f9bf0bc0076d3284ddb0f69d0aabb560925d0b4583670",
     "agent/inventory": "a64c62b3244e178d17bbd60e46933ad8e9a4c78a76c87afb3f6295b1f7920786",
     "project/save": "dbeeb97a998d02dad127ceb6f1d0534ac34038798e3d1cfd2b20e5a29eefee6d",
-    "project/organize": "16ebb17b8ed012d8959397eb70a5d93d70a595e773980b4344065ec1c6c18b7f",
+    "project/organize": "ee71e9c2a393f99585b49b1e630e85947e27911d500c7e03a5a858d074edb212",
     "project/merge": "b40ad2bdac8112fa5aaf3e9ffea2b215e0f42d3fca4cbc7679f5b3611cf8323e",
     "project/distill": "b1f8f954faa54332b124b7e2f325519b0874070f8c33589b27e20ae3eaf95a9e",
     "project/create": "2fbf87388ab8b7aa6dc08742ccd68a5e0742ae51942d2de5c037319a28d53377",

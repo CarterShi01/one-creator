@@ -105,6 +105,9 @@ RETIRED_DROPS = (
     # Round two, P4: the one-time Project Tree cutover command is gone (01-2);
     # its marker table is not on the desktop client's durable-table list.
     ("retired.drop.v8", ("project_tree_cutover",)),
+    # Round two, P5: rewrite the retired fields of older ``project`` rows in
+    # place (01-15). UPDATE only; ``project`` is a durable table.
+    ("project.v3", (), "project:LEGACY_PROJECT_FIELDS_SQL"),
 )
 
 
@@ -113,6 +116,9 @@ def _prelude(name: str) -> str:
     if name == "account:SESSION_REVOCATION_SQL":
         from oc_app.modules.account.adapters.sql_store import SESSION_REVOCATION_SQL
         return SESSION_REVOCATION_SQL
+    if name == "project:LEGACY_PROJECT_FIELDS_SQL":
+        from oc_app.modules.project.adapters.objectdb_repository import LEGACY_PROJECT_FIELDS_SQL
+        return LEGACY_PROJECT_FIELDS_SQL
     if name == "reconciliation:RETIRE_BINDING_AND_COVERAGE_SQL":
         from oc_app.modules.reconciliation.adapters.schema import RETIRE_BINDING_AND_COVERAGE_SQL
         return RETIRE_BINDING_AND_COVERAGE_SQL

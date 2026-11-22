@@ -5,8 +5,8 @@
  * the root is "". Local checks reject malformed paths before any request; OC App
  * remains the authorization authority and its refusals pass through unchanged.
  *
- * `projects/**` is edited through the existing `/v1/project-resources/*` write
- * chain (see `projectResourceTarget`); there is no space write endpoint.
+ * `projects/**` is edited through the `/v1/project-resources/*` write chain,
+ * which takes the space path as it is; there is no space write endpoint.
  */
 import { rejected, record, type OcReader } from "./reader";
 
@@ -84,6 +84,8 @@ export interface SpaceImportPreview {
   };
   readonly team: { readonly changes: number; readonly refused: readonly SpaceRefusal[] };
   readonly work: { readonly skipped: number };
+  /** What the import does not do, as the server states it. */
+  readonly limits: readonly string[];
 }
 
 export interface SpaceImportReceipt {
@@ -127,36 +129,17 @@ export function spaceParent(path: string): string {
   return path.includes("/") ? path.slice(0, path.lastIndexOf("/")) : "";
 }
 
-export interface ProjectResourceTarget {
-  readonly project: string;
-  /** `project://<slug>/context/<relative>`: the ref the project-resources API reads and writes. */
-  readonly ref: string;
-  readonly relative: string;
-  /**
-   * Whether the Files page offers editing for this path. The project-resources
-   * chain manages user material only under `notes/` and `resources/` (its
-   * mkdir/move/trash checks and the Project content page agree); `project.md`
-   * is generated from SQLite metadata and `documents/` follow the Project
-   * document policy, so those stay read-only here even when the tree reports
-   * `editable:true`.
-   */
-  readonly writable: boolean;
-}
-
-/** `projects/<slug>/<rest>` → the project-resources address of the same file. */
-export function projectResourceTarget(path: string): ProjectResourceTarget | null {
+/** The Project a space path belongs to (`projects/<slug>/<rest>`), or null. */
+export function spaceProject(path: string): string | null {
   const checked = spacePath(path);
   if (!checked) return null;
   const [area, project, ...rest] = checked.split("/");
-  if (area !== "projects" || !project || !PROJECT.test(project) || !rest.length) return null;
-  const relative = rest.join("/");
-  const writable = relative.startsWith("notes/") || relative.startsWith("resources/");
-  return { project, ref: `project://${project}/context/${relative}`, relative, writable };
+  return area === "projects" && project && PROJECT.test(project) && rest.length ? project : null;
 }
 
-/** Files offers editing only where both the authority and the write chain allow it. */
+/** Files offers editing where the server marks the file editable (Project notes/ and resources/). */
 export function spaceFileEditable(path: string, editable: boolean): boolean {
-  return editable && spaceArea(path) === "projects" && projectResourceTarget(path)?.writable === true;
+  return editable && spaceProject(path) !== null;
 }
 
 // ---- Normalizers -------------------------------------------------------------
@@ -276,6 +259,7 @@ export function normalizeImportPreview(value: unknown): SpaceImportPreview {
     },
     team: { changes: nullableNumber(team.changes) ?? 0, refused: refusals(team.refused) },
     work: { skipped: nullableNumber(work.skipped) ?? 0 },
+    limits: Array.isArray(row.limits) ? row.limits.filter((item): item is string => typeof item === "string") : [],
   };
 }
 

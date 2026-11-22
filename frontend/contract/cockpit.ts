@@ -47,7 +47,10 @@ export interface ProjectCard {
    */
   running: number | null;
   blocked: number | null;
+  /** 可以开始: every dependency done (Work's derived ready). */
   ready: number | null;
+  /** 待办: still waiting for a dependency. */
+  todo?: number | null;
   /**
    * ADR-0065 裁决 A:**实例归项目**。正在跑的 cron、正在干活的手、某条 workflow,
    * 都是"某个项目在动用某项能力",所以它们的落点在这里,不在基础设施

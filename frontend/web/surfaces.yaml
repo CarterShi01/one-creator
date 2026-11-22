@@ -57,7 +57,7 @@ surfaces:
     platforms: [desktop, web]
     floorplan: F2-object-workspace
     reads: [resource, project.resources.list, project.resources.read, project.resources.search, project.knowledge.promotions, actions.catalog, attention, space.history]
-    actions: [project.resources.write, project.resources.upload, project.resources.mkdir, project.resources.move, project.resources.trash, project.resources.restore, project.knowledge-decision]
+    actions: [project.resources.write, project.resources.upload, project.resources.mkdir, project.resources.move, project.resources.trash, project.pause, project.resume, project.knowledge-decision]
     priority: 1
     migration: migrate
     status: complete

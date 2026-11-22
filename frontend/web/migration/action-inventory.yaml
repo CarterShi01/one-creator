@@ -56,7 +56,8 @@ actions:
   - { id: project.resources.mkdir, surface: projects.overview, kind: write, method: POST, endpoint: "/v1/project-resources/mkdir", authority: project-module, risk: medium, migration: migrate }
   - { id: project.resources.move, surface: projects.overview, kind: write, method: POST, endpoint: "/v1/project-resources/move", authority: project-module, risk: high, migration: migrate }
   - { id: project.resources.trash, surface: projects.overview, kind: write, method: POST, endpoint: "/v1/project-resources/trash", authority: project-module, risk: critical, migration: migrate }
-  - { id: project.resources.restore, surface: projects.overview, kind: write, method: POST, endpoint: "/v1/project-resources/restore", authority: project-module, risk: high, migration: migrate }
+  - { id: project.pause, surface: projects.overview, kind: write, method: POST, endpoint: "/v1/projects/pause", authority: project-module, risk: medium, migration: migrate }
+  - { id: project.resume, surface: projects.overview, kind: write, method: POST, endpoint: "/v1/projects/resume", authority: project-module, risk: medium, migration: migrate }
 
   - { id: team.draft-decision, surface: team.roles, kind: write, method: POST, endpoint: "/v1/team/draft-decision", authority: team-module, risk: high, migration: migrate, note: "The single approval path: without a digest the server reviews the exact change, then commits and publishes it." }
   - { id: team.draft-create, surface: team.object, kind: write, method: POST, endpoint: "/v1/team/drafts", authority: team-module, risk: medium, migration: migrate, note: "An oc.team-graph-draft/1 update_profile body; nothing changes until the draft is approved." }

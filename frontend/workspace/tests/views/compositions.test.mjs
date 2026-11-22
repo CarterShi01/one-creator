@@ -30,15 +30,11 @@ const projects = {
   ],
 };
 
-test("space index filters by tag, orders by slug and pages by slug cursor", async () => {
+test("space index filters by tag and orders by slug in one read", async () => {
   const reader = fakeReader({ "/v1/projects": projects });
-  const first = await spaceIndexPage(reader, founder, { kind: "projects", tag: "x", limit: 1 });
-  assert.deepEqual(first.projects.map((row) => row.slug), ["beta"]);
-  assert.equal(first.total, 2);
-  assert.equal(first.next_cursor, "beta");
-  const second = await spaceIndexPage(reader, founder, { kind: "projects", tag: "x", cursor: "beta", limit: 1 });
-  assert.deepEqual(second.projects.map((row) => row.slug), ["gamma"]);
-  assert.equal(second.next_cursor, null);
+  const all = await spaceIndexPage(reader, founder, { kind: "projects", tag: "x" });
+  assert.deepEqual(all.projects.map((row) => row.slug), ["beta", "gamma"]);
+  assert.equal(all.total, 2);
   await assert.rejects(spaceIndexPage(reader, founder, { kind: "roles" }), (error) => error.status === 400);
 });
 
@@ -46,13 +42,17 @@ test("project resource page counts board totals", async () => {
   const reader = fakeReader({
     "/v1/projects": projects,
     "/v1/team/roster": { roles: [] },
-    "/v1/work/board": (path) => ({ total: path.includes("status=running") ? 2 : path.includes("status=todo") ? 3 : 1 }),
+    "/v1/work/board": (path) => {
+      assert.match(path, /&level=all$/);
+      return { total: path.includes("status=running") ? 2 : path.includes("status=todo") ? 3 : 1 };
+    },
   });
   const page = await spaceResourcePage(reader, founder, "project", "alpha");
   const alpha = page.projects.flatMap((group) => group.projects).find((row) => row.slug === "alpha");
   assert.equal(alpha.running, 2);
   assert.equal(alpha.blocked, 1);
-  assert.equal(alpha.ready, 4);
+  assert.equal(alpha.ready, 1);
+  assert.equal(alpha.todo, 3);
 });
 
 test("task board keeps Panel query bounds and maps to the root-level work board", async () => {

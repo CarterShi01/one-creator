@@ -66,7 +66,7 @@ async def check() -> None:
         project = await api.invoke_read_only("project/get-project", {"slug": "one-creator"})
         assert project["parent"] == "product" and project["types"] == ["goal"]
         assert project["tags"] == ["category:product", "goal:ship"]
-        document = channels.project_api.write_context(
+        document = channels.project_api.write_resource(
             "project://one-creator", ref="design/context-role.md",
             body="# Context Role\n\nCurrent design.\n",
         )
@@ -76,7 +76,7 @@ async def check() -> None:
             byte_budget=10000,
         )["data"] == b"# Context Role\n\nCurrent design.\n"
         for collection in ("notes", "resources"):
-            managed = channels.project_api.write_context(
+            managed = channels.project_api.write_resource(
                 "project://one-creator", ref=f"{collection}/context.md", body="Remote text.\n",
             )
             assert managed["ref"] == f"project://one-creator/context/{collection}/context.md"
@@ -95,7 +95,7 @@ async def check() -> None:
         archived = await api.invoke("project/archive-project", {"slug": "one-creator", "expected_revision": 3})
         assert archived["status"] == "archived" and archived["revision"] == 4
         try:
-            channels.project_api.write_context(
+            channels.project_api.write_resource(
                 "project://one-creator", ref="design/late.md", body="late",
             )
         except Exception as error:
@@ -103,10 +103,10 @@ async def check() -> None:
         else:
             raise AssertionError("archived Project context accepted a write")
         for collection in ("notes", "resources"):
-            assert channels.project_api.read_context(
+            assert channels.project_api.read_resource(
                 "project://one-creator", ref=f"{collection}/context.md")["content"] == "Remote text.\n"
             try:
-                channels.project_api.append_context(
+                channels.project_api.append_resource(
                     "project://one-creator", destination=f"{collection}/context.md", body="late",
                 )
             except PermissionError:

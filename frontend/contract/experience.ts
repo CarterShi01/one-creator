@@ -35,7 +35,6 @@ export interface SpaceIndexPage {
   projects: import("./cockpit.js").ProjectCard[];
   count: number;
   total: number;
-  next_cursor: string | null;
   sources: Record<string, SourceObservation>;
 }
 

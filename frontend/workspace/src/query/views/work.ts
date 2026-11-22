@@ -127,9 +127,13 @@ function base64Bytes(content: string): number {
   return content.length / 4 * 3 - padding;
 }
 
-export type ProjectResourceOperation = "write" | "upload" | "append" | "mkdir" | "move" | "trash" | "restore";
+export type ProjectResourceOperation = "write" | "upload" | "append" | "mkdir" | "move" | "trash";
 
-/** `POST /api/projects/:p/resources/:operation`, with Panel's input checks. */
+/**
+ * `POST /v1/project-resources/:operation`. Only the request shape is checked
+ * here; which folders a person may change is the server's decision (notes/ and
+ * resources/, reported as `editable` on the Project's top-level listing).
+ */
 export function mutateProjectResource(reader: OcReader, project: string, operation: ProjectResourceOperation, row: Record<string, unknown>): Promise<unknown> {
   requireProject(project);
   const subjectRef = `project://${project}`;
@@ -137,8 +141,7 @@ export function mutateProjectResource(reader: OcReader, project: string, operati
     const ref = String(row.ref ?? "");
     const content = row.content;
     const encoding = row.encoding ?? "base64";
-    if (!ref.startsWith(`${subjectRef}/context/resources/`)
-        || typeof content !== "string" || encoding !== "base64"
+    if (!ref || ref.length > 4096 || typeof content !== "string" || encoding !== "base64"
         || !BASE64.test(content)
         || base64Bytes(content) > MAX_RESOURCE_WRITE_BYTES
         || Object.keys(row).some((key) => !["ref", "content", "encoding", "expected_etag"].includes(key))) {
@@ -151,15 +154,13 @@ export function mutateProjectResource(reader: OcReader, project: string, operati
   }
   if (operation === "mkdir") {
     const relative = resourcePath(row.path);
-    if (!relative || !relative.startsWith("resources/")) throw rejected(400, "invalid_project_resource_path");
+    if (!relative) throw rejected(400, "invalid_project_resource_path");
     return reader.post("/v1/project-resources/mkdir", { subject_ref: subjectRef, path: relative });
   }
   if (operation === "move") {
     const source = resourcePath(row.source);
     const target = resourcePath(row.target);
-    if (!source || !target || !source.startsWith("resources/")
-        || !target.startsWith("resources/") || typeof row.expected_etag !== "string"
-        || !row.expected_etag) {
+    if (!source || !target || typeof row.expected_etag !== "string" || !row.expected_etag) {
       throw rejected(400, "invalid_project_resource_move");
     }
     return reader.post("/v1/project-resources/move",
@@ -167,26 +168,16 @@ export function mutateProjectResource(reader: OcReader, project: string, operati
   }
   if (operation === "trash") {
     const relative = resourcePath(row.path);
-    if (!relative || !relative.startsWith("resources/")
-        || typeof row.expected_etag !== "string" || !row.expected_etag) {
+    if (!relative || typeof row.expected_etag !== "string" || !row.expected_etag) {
       throw rejected(400, "invalid_project_resource_trash");
     }
     return reader.post("/v1/project-resources/trash",
       { subject_ref: subjectRef, path: relative, expected_etag: row.expected_etag });
   }
-  if (operation === "restore") {
-    if (row.collection !== "resources" || typeof row.trash_id !== "string"
-        || !/^[0-9a-f]{32}$/.test(row.trash_id)) {
-      throw rejected(400, "invalid_project_resource_restore");
-    }
-    return reader.post("/v1/project-resources/restore",
-      { subject_ref: subjectRef, collection: "resources", trash_id: row.trash_id });
-  }
   const targetName = operation === "write" ? "ref" : "destination";
   const target = String(row[targetName] ?? "");
   const text = String(row.body ?? "");
-  if (!target || target.length > 4096 || text.length > 1_048_576
-      || (operation === "write" && !target.startsWith(`${subjectRef}/context/`))) {
+  if (!target || target.length > 4096 || text.length > 1_048_576) {
     throw rejected(400, "invalid_project_resource_write");
   }
   return reader.post(`/v1/project-resources/${operation}`, {

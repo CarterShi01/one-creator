@@ -103,7 +103,7 @@ const GLYPHS: Readonly<Record<string, string>> = {
   "project/distill": "◇", "project/use": "→", "work/plan": "≡", "work/tidy": "≋", "work/explain": "?",
   "work/take": "→", "work/split": "≡", "agent/inventory": "≋", "team/capture": "+", "team/consult": "?",
   "project.new-page": "+", "project.upload": "↑", "project.edit": "✐", "project.move": "⇢",
-  "project.trash": "⌫", "project.archive": "▣", "project.history": "↺", "work.new-task": "+",
+  "project.trash": "⌫", "project.pause": "‖", "project.resume": "▶", "project.archive": "▣", "project.history": "↺", "work.new-task": "+",
   "work.add-note": "✎", "work.change-status": "◐", "work.pause": "‖", "work.stop": "■",
   "work.archive": "▣", "agent.connect": "+", "team.edit": "✐", "team.history": "↺",
 };

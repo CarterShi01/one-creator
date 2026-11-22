@@ -548,7 +548,7 @@ class ApplicationServices:
                     if path in visited:
                         continue
                     visited.add(path)
-                    listing = api.list_context(subject_ref, path=path, limit=200)
+                    listing = api.list_resources(subject_ref, path=path, limit=200)
                     prefix = subject_ref.rstrip("/") + "/context/"
                     for entry in listing.get("entries", []):
                         ref = str(entry.get("ref") or "")
@@ -560,7 +560,7 @@ class ApplicationServices:
                         if not ref or remaining <= 0:
                             continue
                         try:
-                            selected = api.read_context(
+                            selected = api.read_resource(
                                 subject_ref, ref=ref, byte_budget=remaining,
                             )
                         except (FileNotFoundError, PermissionError, RuntimeError, ValueError):

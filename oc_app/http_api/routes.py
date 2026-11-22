@@ -76,7 +76,6 @@ HUMAN_ROUTES = (
     ApiRoute("POST", "/v1/project-resources/mkdir", "project_api", "mkdir_resource", 201),
     ApiRoute("POST", "/v1/project-resources/move", "project_api", "move_resource"),
     ApiRoute("POST", "/v1/project-resources/trash", "project_api", "trash_resource"),
-    ApiRoute("POST", "/v1/project-resources/restore", "project_api", "restore_resource"),
     ApiRoute("GET", "/v1/project-knowledge/promotions", "project_api", "list_knowledge_promotions"),
     ApiRoute("GET", "/v1/project-knowledge/promotion", "project_api", "get_knowledge_promotion"),
     ApiRoute("POST", "/v1/project-knowledge/decision", "project_api", "decide_knowledge_promotion"),

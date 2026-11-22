@@ -102,7 +102,7 @@ class RelationalTests(unittest.TestCase):
         self.assertFalse(self.path.parent.exists())
 
     def test_init_policy_close_and_idempotence(self):
-        self.assertEqual(self.runtime.initialize()["registered"], 47)
+        self.assertEqual(self.runtime.initialize()["registered"], 48)
         self.assertEqual(self.runtime.initialize()["registered"], 0)
         self.assertEqual(self.runtime.upgrade()["registered"], 0)
         with self.runtime.relational.connect() as connection:
@@ -130,50 +130,51 @@ class RelationalTests(unittest.TestCase):
         with self.raw() as connection:
             self.assertEqual(connection.execute("PRAGMA user_version").fetchone()[0], 73)
             self.assertEqual(connection.execute("SELECT value FROM unknown_payload").fetchone()[0], b"\x00\x11\x22")
-            self.assertEqual(connection.execute(f"SELECT result,count(*) FROM {LEDGER} GROUP BY result ORDER BY result").fetchall(), [("applied", 32), ("baseline", 15)])
+            self.assertEqual(connection.execute(f"SELECT result,count(*) FROM {LEDGER} GROUP BY result ORDER BY result").fetchall(), [("applied", 33), ("baseline", 15)])
 
     def test_bad_structure_index_constraint_and_partial_baseline_rejected(self):
         # Later baseline-capable owners are applied, never blindly registered.
         schemas = registered_schemas()
-        self.assertEqual(schemas[-26].migration_id, "notification.v1")
-        self.assertTrue(schemas[-26].baseline)
-        self.assertEqual(schemas[-25].migration_id, "message.v1")
-        self.assertFalse(schemas[-25].baseline)
+        self.assertEqual(schemas[-27].migration_id, "notification.v1")
+        self.assertTrue(schemas[-27].baseline)
+        self.assertEqual(schemas[-26].migration_id, "message.v1")
+        self.assertFalse(schemas[-26].baseline)
         self.assertEqual(
-            [migration.migration_id for migration in schemas[-24:]],
+            [migration.migration_id for migration in schemas[-25:]],
             ["authorization.v1", "assistant.v1", "project.v2", "team.v2", "resident.v1",
              "account.v3", "account.v4", "reconciliation.v1", "account.v5", "work.tasks.v1",
              "message.v2", "work.leases.v1", "work.planning.v2", "work.tasks.v2",
              "automation.v1", "retired.drop.v1", "retired.drop.v2",
              "retired.drop.v3",
              "retired.drop.v4", "retired.drop.v5",
-             "retired.drop.v6", "account.v6", "retired.drop.v7", "retired.drop.v8"],
+             "retired.drop.v6", "account.v6", "retired.drop.v7", "retired.drop.v8", "project.v3"],
         )
-        self.assertFalse(schemas[-11].baseline)
-        self.assertEqual(schemas[-11].dependencies, ("work.leases.v1",))
         self.assertFalse(schemas[-12].baseline)
-        self.assertEqual(schemas[-12].dependencies, ("work.planning.v1",))
-        self.assertEqual(schemas[-10].dependencies, ("work.tasks.v2",))
-        self.assertEqual(schemas[-9].dependencies, ("automation.v1",))
-        self.assertEqual(schemas[-8].dependencies, ("retired.drop.v1",))
-        self.assertEqual(schemas[-7].dependencies, ("retired.drop.v2",))
-        self.assertEqual(schemas[-6].dependencies, ("retired.drop.v3",))
-        self.assertEqual(schemas[-5].dependencies, ("retired.drop.v4",))
-        self.assertEqual(schemas[-4].dependencies, ("retired.drop.v5",))
-        self.assertEqual(schemas[-3].dependencies, ("retired.drop.v6",))
-        self.assertEqual(schemas[-2].dependencies, ("account.v6",))
-        self.assertEqual(schemas[-1].dependencies, ("retired.drop.v7",))
+        self.assertEqual(schemas[-12].dependencies, ("work.leases.v1",))
         self.assertFalse(schemas[-13].baseline)
-        self.assertEqual(schemas[-13].dependencies, ("work.tasks.v1",))
+        self.assertEqual(schemas[-13].dependencies, ("work.planning.v1",))
+        self.assertEqual(schemas[-11].dependencies, ("work.tasks.v2",))
+        self.assertEqual(schemas[-10].dependencies, ("automation.v1",))
+        self.assertEqual(schemas[-9].dependencies, ("retired.drop.v1",))
+        self.assertEqual(schemas[-8].dependencies, ("retired.drop.v2",))
+        self.assertEqual(schemas[-7].dependencies, ("retired.drop.v3",))
+        self.assertEqual(schemas[-6].dependencies, ("retired.drop.v4",))
+        self.assertEqual(schemas[-5].dependencies, ("retired.drop.v5",))
+        self.assertEqual(schemas[-4].dependencies, ("retired.drop.v6",))
+        self.assertEqual(schemas[-3].dependencies, ("account.v6",))
+        self.assertEqual(schemas[-2].dependencies, ("retired.drop.v7",))
+        self.assertEqual(schemas[-1].dependencies, ("retired.drop.v8",))
         self.assertFalse(schemas[-14].baseline)
-        self.assertEqual(schemas[-14].dependencies, ("message.v1",))
+        self.assertEqual(schemas[-14].dependencies, ("work.tasks.v1",))
         self.assertFalse(schemas[-15].baseline)
-        self.assertEqual(schemas[-15].dependencies, ())
-        self.assertIn("team.v2", schemas[-20].dependencies)
-        self.assertEqual(schemas[-19].dependencies, ("resident.v1",))
-        self.assertEqual(schemas[-18].dependencies, ("account.v3",))
-        self.assertEqual(schemas[-17].dependencies, ("account.v4",))
-        self.assertEqual(schemas[-16].dependencies, ("reconciliation.v1",))
+        self.assertEqual(schemas[-15].dependencies, ("message.v1",))
+        self.assertFalse(schemas[-16].baseline)
+        self.assertEqual(schemas[-16].dependencies, ())
+        self.assertIn("team.v2", schemas[-21].dependencies)
+        self.assertEqual(schemas[-20].dependencies, ("resident.v1",))
+        self.assertEqual(schemas[-19].dependencies, ("account.v3",))
+        self.assertEqual(schemas[-18].dependencies, ("account.v4",))
+        self.assertEqual(schemas[-17].dependencies, ("reconciliation.v1",))
         variants = (
             ("owner_ref   TEXT NOT NULL", "owner_ref   TEXT"),
             ("CHECK(id = 'current')", "CHECK(id = 'other')"),
@@ -245,7 +246,7 @@ class RelationalTests(unittest.TestCase):
         with self.assertRaises(SchemaMismatch):
             newer.check()
         self.assertEqual(newer.upgrade()["registered"], 1)
-        self.assertEqual(newer.check()["migrations"], 48)
+        self.assertEqual(newer.check()["migrations"], 49)
         with self.assertRaises(SchemaMismatch):
             self.runtime.check()
 
@@ -254,7 +255,7 @@ class RelationalTests(unittest.TestCase):
         # The frozen production prefix ends before the twenty-one newest append-only
         # migrations. Team v2 and Account v3/v4 must not be inserted beside
         # their historical owner migrations.
-        previous = schemas[:-22]
+        previous = schemas[:-23]
         old_runtime = StorageRuntime(path=self.path, migrations=previous)
         self.assertEqual(old_runtime.initialize()["registered"], len(previous))
         with self.raw() as connection:
@@ -264,11 +265,11 @@ class RelationalTests(unittest.TestCase):
                 )],
                 [migration.migration_id for migration in previous],
             )
-        self.assertEqual(self.runtime.upgrade()["registered"], 22)
+        self.assertEqual(self.runtime.upgrade()["registered"], 23)
         with self.raw() as connection:
             self.assertEqual(
                 [row[0] for row in connection.execute(
-                    f"SELECT migration_id FROM {LEDGER} ORDER BY rowid DESC LIMIT 22"
+                    f"SELECT migration_id FROM {LEDGER} ORDER BY rowid DESC LIMIT 23"
                 )][::-1],
                 ["project.v2", "team.v2", "resident.v1", "account.v3", "account.v4",
                  "reconciliation.v1", "account.v5", "work.tasks.v1", "message.v2",
@@ -276,7 +277,7 @@ class RelationalTests(unittest.TestCase):
                  "automation.v1", "retired.drop.v1", "retired.drop.v2",
                  "retired.drop.v3",
                  "retired.drop.v4", "retired.drop.v5",
-                 "retired.drop.v6", "account.v6", "retired.drop.v7", "retired.drop.v8"],
+                 "retired.drop.v6", "account.v6", "retired.drop.v7", "retired.drop.v8", "project.v3"],
             )
         self.assertEqual(self.runtime.check()["migrations"], len(schemas))
 
@@ -288,7 +289,7 @@ class RelationalTests(unittest.TestCase):
             StorageRuntime(path=self.path, migrations=(*registered_schemas(), extra)).upgrade()
         with self.raw() as connection:
             self.assertFalse(connection.execute("SELECT 1 FROM sqlite_schema WHERE name='rollback_marker'").fetchone())
-            self.assertEqual(connection.execute(f"SELECT count(*) FROM {LEDGER}").fetchone()[0], 47)
+            self.assertEqual(connection.execute(f"SELECT count(*) FROM {LEDGER}").fetchone()[0], 48)
         self.runtime.check()
 
     def test_failed_fresh_init_rolls_back_ledger_and_all_ddl(self):
@@ -367,7 +368,7 @@ class RelationalTests(unittest.TestCase):
             self.assertEqual(process.exitcode, 0)
         results = [output.get(timeout=3) for _ in processes]
         self.assertTrue(all(isinstance(result, dict) for result in results), results)
-        self.assertEqual(sorted(result["registered"] for result in results), [0, 0, 47])
+        self.assertEqual(sorted(result["registered"] for result in results), [0, 0, 48])
         quick = storage_runtime(self.path, policy=SQLitePolicy(busy_timeout_ms=25))
         with _migration_lock(self.runtime.relational), self.assertRaises(StorageBusy):
             quick.upgrade()
@@ -524,7 +525,7 @@ class RelationalTests(unittest.TestCase):
         created = create_backup(self.path, backup)
         restored = Path(self.temp.name) / "restored.db"
         restore_backup(backup, restored, created["manifest"])
-        self.assertEqual(storage_runtime(restored).check()["migrations"], 47)
+        self.assertEqual(storage_runtime(restored).check()["migrations"], 48)
 
     def test_cli_explicit_init_upgrade_check_and_missing(self):
         def cli(action):
