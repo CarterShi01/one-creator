@@ -3,7 +3,6 @@ import type {
   ReconciliationDecisionRequest,
   ReconciliationRequest,
   ReconciliationRun,
-  SyncBinding,
 } from "@oc/contract/agent-knowledge";
 import { apiClient } from "./api-client";
 
@@ -33,9 +32,4 @@ export const agentKnowledgeApi = {
   resume: (runRef: string, planDigest: string) => post<ReconciliationRun>(
     "/v1/reconciliation/resume", { plan_digest: planDigest, run_ref: runRef },
   ),
-  setBindingState: (bindingRef: string, state: SyncBinding["state"], expectedRevision: number) =>
-    post<{ readonly binding: SyncBinding }>(
-      "/v1/reconciliation/binding/state",
-      { state, expected_revision: expectedRevision, binding_ref: bindingRef },
-    ),
 };

@@ -34,7 +34,7 @@ BUSINESS_DOMAINS = (
         "reconciliation",
         "Source Reconciliation",
         "Reconcile evidence that Agents or people upload into reviewable OC owner plans.",
-        "Every update is an upload judged against Coverage; historical evidence cannot instruct or approve owner writes.",
+        "Every update is an upload reviewed as one exact plan; historical evidence cannot instruct or approve owner writes.",
         "reconciliation/get-reconciliation",
     ),
     BusinessDomainSpec(

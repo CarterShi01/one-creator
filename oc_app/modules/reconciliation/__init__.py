@@ -1,4 +1,4 @@
-"""Source Reconciliation owns cross-source coverage and reviewed application."""
+"""Source Reconciliation turns uploaded conversations into reviewed owner writes."""
 
 from .application import ReconciliationApplication
 

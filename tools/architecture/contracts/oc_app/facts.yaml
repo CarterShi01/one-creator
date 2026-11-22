@@ -35,15 +35,15 @@ facts:
     migration_shadow: oc_app/modules/project/adapters/declarations/data/*.yaml
     shadow_mode: read-only compatibility seed/catalog; never a production writer
     deletion_gate: all declaration consumers query ProjectAPI and bootstrap data has an explicit migration path
-  - fact: source-reconciliation-plan-and-coverage
+  - fact: source-reconciliation-plan
     owner_module: reconciliation
     authority_kind: oc-authority
-    authority_location: storage://oc.object-db#reconcile_run,reconcile_plan,reconcile_coverage,reconcile_binding,reconcile_operation_receipt
+    authority_location: storage://oc.object-db#reconcile_run,reconcile_plan,reconcile_operation_receipt
     writer: reconciliation application only
     readers: [reconciliation, cockpit-agent-knowledge]
-    transaction: append-only exact plan plus owner operation receipts; terminal run and Coverage checkpoint commit atomically
-    cas/idempotency: run and binding revision CAS, principal-scoped request key, plan digest and deterministic operation id
-    projection: authorized source Coverage, exact review plan, persistent SyncBinding and metadata-only owner receipts
+    transaction: append-only exact plan plus owner operation receipts; terminal run state written under run revision CAS
+    cas/idempotency: run revision CAS, principal-scoped request key, plan digest and deterministic operation id
+    projection: exact review plan and metadata-only owner receipts
     recovery: resume the same run from operation receipts; raw Provider transcript and upload body are never recovery state
   - fact: task-and-dependency-dag
     owner_module: work

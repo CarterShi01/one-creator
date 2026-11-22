@@ -466,10 +466,10 @@ export async function mockDispatchApi(page: Page, dispatch: typeof m9DispatchFix
 
 const m9KnowledgeRun = {
   schema_version: "oc.reconciliation-view/1", run_ref: `rrun_${"1".repeat(32)}`,
-  owner_ref: "principal://e2e", binding_ref: null, idempotency_key: "fixture-request",
+  owner_ref: "principal://e2e", idempotency_key: "fixture-request",
   selector: { kind: "upload" },
-  scope: { coverage: "uncovered", max_sessions: 20, max_items_per_session: 100, kinds: ["human", "assistant"] },
-  target_policy: { project_ref: "project://algorithm_practice", team_candidate: null, schedule_candidate: null },
+  scope: { max_sessions: 20, max_items_per_session: 100, kinds: ["human", "assistant"] },
+  target_policy: { project_ref: "project://algorithm_practice", team_candidate: null },
   state: "awaiting_review", revision: 2,
   source_summary: [{ source_ref: "upload://fixture-conversation", title: "DP 复盘会话", candidate_items: 2 }],
   candidate_coverage: { "upload://fixture-conversation": ["evidence-1", "evidence-2"] },
@@ -486,7 +486,7 @@ const m9KnowledgeRun = {
 export const m9AgentKnowledgeFixture = {
   schema_version: "oc.agent-knowledge/1", observed_at: "2026-11-05T08:00:00Z", availability: "upload-only",
   agents: [], sources: [],
-  projects: [{ slug: "algorithm_practice", title: "algorithm_practice" }], bindings: [], runs: [],
+  projects: [{ slug: "algorithm_practice", title: "algorithm_practice" }], runs: [],
 } as const;
 
 export async function mockM9AgentApi(page: Page) {

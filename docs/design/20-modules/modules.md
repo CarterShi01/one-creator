@@ -4,7 +4,7 @@ title: "业务模块与事实权威"
 status: current
 summary: "模块按事实权威分界；能力树、HTTP、文件视图和 Agent 动作都是公开面的投影，不产生重复业务模型。"
 canon: modules
-last_reconciled: "2026-11-12"
+last_reconciled: "2026-11-22"
 acceptance_questions:
   - "Project、Task、Agent 和 Workspace 分别由谁解释？"
   - "Account 与 Authorization 的职责为何不同？"
@@ -24,7 +24,7 @@ acceptance_questions:
 | 事实 | 业务 owner / 公开面 | 边界 |
 |---|---|---|
 | 项目树、类型、标签、状态、内容政策 | Project | 项目不是机器目录 |
-| 来源覆盖、审阅计划与应用回执 | Reconciliation | 不建立第二份会话数据库 |
+| 上传来源的审阅计划与应用回执 | Reconciliation | 不建立第二份会话数据库 |
 | Task、依赖、分配、Context、租约与 presence | Work | Task 可以没有 Project |
 | Profile、资源、团队草稿与能力建设 | Team | Profile 不是运行中的 Agent |
 | 账号、身份链接、凭据与 Session | Account | 不以账号状态替代资源授权 |

@@ -58,7 +58,7 @@ function ExactReview({ selected }: { readonly selected: string }) {
       {run.plan_digest ? <details><summary>核对当前版本</summary><code>{run.plan_digest}</code></details> : null}
       {run.plan?.operations.map((operation) => <article className="oc-mobile-next__review" key={operation.operation_id}>
         <h3>{operation.action === "write_project_context" ? "保存项目资料" : operation.action === "create_team_draft" ? "建立团队草案"
-          : operation.action === "create_schedule" ? "建立已审阅的安排" : "保留证据，不做写入"}</h3>
+          : "保留证据，不做写入"}</h3>
         <p>{operation.reason}</p><p><code>{operation.target_ref}</code></p>
         <details><summary>查看改动内容与来源</summary><pre>{JSON.stringify(operation.payload, null, 2)}</pre><ul>{operation.evidence_refs.map((ref) => <li key={ref}><code>{ref}</code></li>)}</ul></details>
       </article>)}

@@ -35,19 +35,20 @@ Workspace 绑定是独立的执行位置合同，不是 Project 身份。
 
 ## 2. Reconciliation
 
-SourceSelector 明确 session、agent、all 或 upload；范围有会话数和条目预算。
-运行保存有界摘要、coverage checkpoint、plan_digest、审阅决定和 owner 操作回执，
-不建立第二份完整外部会话库。
+来源只接受上传（selector `upload`）：OC 不读取 Agent 会话，范围有条目预算。
+运行保存有界摘要、plan_digest、审阅决定和 owner 操作回执，
+不建立第二份完整外部会话库，也不记录「哪些内容已处理过」；同一内容再传一次会得到相同的确定性操作，
+批准时目标已存在相同内容即视为完成。
 
 计划中的每项 operation 指向目标 owner；decide/resume 按精确计划应用，
 而不是让来源文本直接修改项目或团队。
-SyncBinding 保存授权、来源和触发引用；binding 存在不等于外部触发器或 Provider 在线。
-上传、外部来源读取、受审计划和目标应用有各自门禁。
+没有持续同步：同步绑定、覆盖记录和定时落点已在 2026-11 的精简中删除；需要定期更新时由 Agent 自己排程，
+每次上传都生成一份待审计划。上传、受审计划和目标应用有各自门禁。
 
 ## 代码证据
 
 - `oc_app/modules/project/domain/entities.py:1`：项目模型。
 - `oc_app/modules/project/application/service.py:1`：授权、Type 和导航用例。
 - `oc_app/modules/project/api/facade.py:1`：项目公开面。
-- `oc_app/modules/reconciliation/domain/model.py:1`：来源、计划、覆盖和绑定。
+- `oc_app/modules/reconciliation/domain/model.py:1`：来源、范围、计划和运行。
 - `oc_app/modules/reconciliation/application/service.py:1`：审阅与应用。

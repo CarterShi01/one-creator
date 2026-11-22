@@ -80,8 +80,8 @@ def _structure() -> None:
     # The user-facing Automation hub adds thirteen /v1/automation routes plus
     # /v1/attention. Retired execution-plane Hands and Runtime Center routes
     # remain absent; Automation is now a product resource, not that old plane.
-    assert len(HUMAN_ROUTES) == 123
-    assert len(human_routes) == 123
+    assert len(HUMAN_ROUTES) == 119
+    assert len(human_routes) == 119
     assert not any(path.startswith(("/v1/hands/", "/v1/runtime-"))
                    for _, path in human_routes)
     assert {(method, path) for method, path in human_routes
@@ -112,7 +112,7 @@ def _structure() -> None:
     assert not any(path.startswith(("/v1/project-workspace", "/v1/workspaces"))
                    for _, path in human_routes)
     assert ("POST", "/v1/reconciliation/request") in human_routes
-    assert ("POST", "/v1/reconciliation/binding/trigger") in human_routes
+    assert not any(path.startswith("/v1/reconciliation/binding") for _, path in human_routes)
 
 
 def _real_process() -> None:

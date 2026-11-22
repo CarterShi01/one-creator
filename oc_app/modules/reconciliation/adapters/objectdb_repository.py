@@ -1,4 +1,4 @@
-"""SQLite persistence with CAS and atomic Coverage commit."""
+"""SQLite persistence for Reconciliation runs, exact plans and receipts, with CAS."""
 
 from __future__ import annotations
 
@@ -6,7 +6,7 @@ import json
 
 from storage.relational import SQLiteRepository
 
-from ..domain import CoverageCheckpoint, ReconcilePlan, ReconcileRun, SyncBinding
+from ..domain import ReconcilePlan, ReconcileRun
 
 
 class ReconciliationConflictError(RuntimeError):
@@ -53,17 +53,17 @@ class ObjectDbReconciliationRepository(SQLiteRepository):
             if expected_revision is None:
                 try:
                     connection.execute(
-                        "INSERT INTO reconcile_run VALUES (?,?,?,?,?,?,?,?,?)",
-                        (run.run_ref, run.owner_ref, run.binding_ref, run.idempotency_key,
+                        "INSERT INTO reconcile_run VALUES (?,?,?,?,?,?,?,?)",
+                        (run.run_ref, run.owner_ref, run.idempotency_key,
                          run.state, run.revision, run.created_at, run.updated_at, body),
                     )
                 except Exception as error:
                     raise ReconciliationConflictError("reconciliation run already exists") from error
                 return
             cursor = connection.execute(
-                "UPDATE reconcile_run SET binding_ref=?,state=?,revision=?,updated_at=?,doc=? "
+                "UPDATE reconcile_run SET state=?,revision=?,updated_at=?,doc=? "
                 "WHERE run_ref=? AND owner_ref=? AND revision=?",
-                (run.binding_ref, run.state, run.revision, run.updated_at, body,
+                (run.state, run.revision, run.updated_at, body,
                  run.run_ref, run.owner_ref, expected_revision),
             )
             if cursor.rowcount != 1:
@@ -117,87 +117,6 @@ class ObjectDbReconciliationRepository(SQLiteRepository):
             )
             if cursor.rowcount != 1:
                 raise ReconciliationConflictError("operation receipt disappeared")
-
-    def coverage(self, owner_ref: str, source_ref: str) -> CoverageCheckpoint | None:
-        with self._read() as connection:
-            row = connection.execute(
-                "SELECT doc FROM reconcile_coverage WHERE owner_ref=? AND source_ref=?",
-                (owner_ref, source_ref),
-            ).fetchone()
-        return CoverageCheckpoint.model_validate_json(row["doc"]) if row else None
-
-    def finalize(self, run: ReconcileRun, checkpoints: list[CoverageCheckpoint], *, expected_revision: int) -> None:
-        with self._write() as connection:
-            cursor = connection.execute(
-                "UPDATE reconcile_run SET state=?,revision=?,updated_at=?,doc=? "
-                "WHERE run_ref=? AND owner_ref=? AND revision=?",
-                (run.state, run.revision, run.updated_at, _json(run),
-                 run.run_ref, run.owner_ref, expected_revision),
-            )
-            if cursor.rowcount != 1:
-                raise ReconciliationConflictError("run changed before Coverage commit")
-            for checkpoint in checkpoints:
-                previous = connection.execute(
-                    "SELECT revision FROM reconcile_coverage WHERE owner_ref=? AND source_ref=?",
-                    (checkpoint.owner_ref, checkpoint.source_ref),
-                ).fetchone()
-                if previous is None:
-                    if checkpoint.revision != 1:
-                        raise ReconciliationConflictError("new Coverage must start at revision one")
-                    connection.execute(
-                        "INSERT INTO reconcile_coverage VALUES (?,?,?,?,?,?)",
-                        (checkpoint.owner_ref, checkpoint.source_ref, checkpoint.source_epoch,
-                         checkpoint.revision, checkpoint.updated_at, _json(checkpoint)),
-                    )
-                else:
-                    expected = checkpoint.revision - 1
-                    cursor = connection.execute(
-                        "UPDATE reconcile_coverage SET source_epoch=?,revision=?,updated_at=?,doc=? "
-                        "WHERE owner_ref=? AND source_ref=? AND revision=?",
-                        (checkpoint.source_epoch, checkpoint.revision, checkpoint.updated_at,
-                         _json(checkpoint), checkpoint.owner_ref, checkpoint.source_ref, expected),
-                    )
-                    if cursor.rowcount != 1:
-                        raise ReconciliationConflictError("Coverage revision changed")
-
-    def binding(self, binding_ref: str, owner_ref: str) -> SyncBinding:
-        with self._read() as connection:
-            row = connection.execute(
-                "SELECT doc FROM reconcile_binding WHERE binding_ref=? AND owner_ref=?",
-                (binding_ref, owner_ref),
-            ).fetchone()
-        if row is None:
-            raise KeyError(binding_ref)
-        return SyncBinding.model_validate_json(row["doc"])
-
-    def list_bindings(self, owner_ref: str) -> list[SyncBinding]:
-        with self._read() as connection:
-            rows = connection.execute(
-                "SELECT doc FROM reconcile_binding WHERE owner_ref=? ORDER BY updated_at DESC",
-                (owner_ref,),
-            ).fetchall()
-        return [SyncBinding.model_validate_json(row["doc"]) for row in rows]
-
-    def put_binding(self, binding: SyncBinding, *, expected_revision: int | None) -> None:
-        with self._write() as connection:
-            if expected_revision is None:
-                try:
-                    connection.execute(
-                        "INSERT INTO reconcile_binding VALUES (?,?,?,?,?,?)",
-                        (binding.binding_ref, binding.owner_ref, binding.state,
-                         binding.revision, binding.updated_at, _json(binding)),
-                    )
-                except Exception as error:
-                    raise ReconciliationConflictError("sync binding already exists") from error
-                return
-            cursor = connection.execute(
-                "UPDATE reconcile_binding SET state=?,revision=?,updated_at=?,doc=? "
-                "WHERE binding_ref=? AND owner_ref=? AND revision=?",
-                (binding.state, binding.revision, binding.updated_at, _json(binding),
-                 binding.binding_ref, binding.owner_ref, expected_revision),
-            )
-            if cursor.rowcount != 1:
-                raise ReconciliationConflictError("sync binding revision changed")
 
 
 __all__ = ["ObjectDbReconciliationRepository", "ReconciliationConflictError"]

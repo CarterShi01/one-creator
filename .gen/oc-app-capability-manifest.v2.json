@@ -648,7 +648,7 @@
       "server": "mcp-server://oc-app"
     }
   ],
-  "content_digest": "sha256:a668a2b4322d7b2870331c5712831807c1817597f9c76ee59365fcab4fc51ec5",
+  "content_digest": "sha256:c6f60a404136bd0850c7c82c5449f91656f2a6ddbfa9b54d3be3049f092c7492",
   "operations": [
     {
       "contexture_ref": "account/account-session-epoch",
@@ -1083,22 +1083,6 @@
       "wire_name": "contexture_invoke_read_only"
     },
     {
-      "contexture_ref": "reconciliation/list-sync-bindings",
-      "primitive": "tool",
-      "read_only": true,
-      "ref": "oc-app://tool/reconciliation/list-sync-bindings",
-      "server": "mcp-server://oc-app",
-      "wire_name": "contexture_invoke_read_only"
-    },
-    {
-      "contexture_ref": "reconciliation/put-sync-binding",
-      "primitive": "tool",
-      "read_only": false,
-      "ref": "oc-app://tool/reconciliation/put-sync-binding",
-      "server": "mcp-server://oc-app",
-      "wire_name": "contexture_invoke"
-    },
-    {
       "contexture_ref": "reconciliation/request-reconciliation",
       "primitive": "tool",
       "read_only": false,
@@ -1111,14 +1095,6 @@
       "primitive": "tool",
       "read_only": false,
       "ref": "oc-app://tool/reconciliation/resume-reconciliation",
-      "server": "mcp-server://oc-app",
-      "wire_name": "contexture_invoke"
-    },
-    {
-      "contexture_ref": "reconciliation/set-sync-binding-state",
-      "primitive": "tool",
-      "read_only": false,
-      "ref": "oc-app://tool/reconciliation/set-sync-binding-state",
       "server": "mcp-server://oc-app",
       "wire_name": "contexture_invoke"
     },
@@ -2872,5 +2848,5 @@
       ]
     }
   ],
-  "source_revision": "sha256:32cf2a280ebcea56232db54472fa154071e8e77ac13093831655c6b1e21471d9"
+  "source_revision": "sha256:a5364c525b8fd3339a307fb93916f84ee452dfc2b77e4fb91dbc0d4170f0fc11"
 }

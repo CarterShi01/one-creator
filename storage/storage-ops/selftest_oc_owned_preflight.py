@@ -91,7 +91,7 @@ class PreflightTests(unittest.TestCase):
         drops = next(node.value for node in ast.parse(retired_text).body if isinstance(node, ast.Assign)
                      and any(isinstance(target, ast.Name) and target.id == "RETIRED_DROPS"
                              for target in node.targets))
-        for _, names in ast.literal_eval(drops):
+        for _, names, *_prelude in ast.literal_eval(drops):
             tables.difference_update(names)
         self.assertEqual(declared, tables)
         # The source inventory includes retained append-only schemas, but removes

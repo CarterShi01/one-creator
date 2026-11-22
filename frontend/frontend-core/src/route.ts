@@ -1,6 +1,6 @@
 // Legacy-only parameters (workbench, runtime_view, runtime_resource, automation_view,
-// session, origin, lane, entry, extension, intent) stay parseable so that old links
-// can be rewritten.
+// session, origin, lane, entry, extension, intent, binding) stay parseable so that old
+// links can be rewritten.
 export const ROUTE_PARAM_ORDER = [
   "v", "assistant", "assistant_target", "provider_target", "agent_view", "automation_view", "agent", "run", "binding", "job", "capability", "workbench", "session", "project", "task", "task_project", "task_scope", "origin", "lane", "entry",
   "kind", "tag", "obj", "dim", "group", "q", "ptab", "content_view", "work_view", "extension", "task_view", "intent", "doc", "promotion", "root", "path", "today_view", "act", "f", "mode", "msg",
@@ -61,7 +61,7 @@ function surfaceParamKeys(params: Partial<Record<RouteParam, string>>): readonly
   }
   if (v === "agent") {
     if (params.agent_view === "providers") return ["v", "agent_view", "provider_target"];
-    if (params.agent_view === "knowledge") return ["v", "agent_view", "agent", "run", "binding"];
+    if (params.agent_view === "knowledge") return ["v", "agent_view", "agent", "run"];
     return ["v", "agent_view", "agent"];
   }
   if (v === "projects") return ["v", "tag", "obj", "dim", "group", "q", "ptab", "content_view", "doc", "promotion", "path"];

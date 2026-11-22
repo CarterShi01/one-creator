@@ -55,8 +55,8 @@ test("phone exact review confirms only the previewed digest and never silently a
   let digest = "a".repeat(64), finalized = false;
   const decisions: { plan_digest: string; decision: string; idempotency_key: string }[] = [];
   const run = (): ReconciliationRun => ({
-    schema_version: "oc.reconciliation-view/1", run_ref: "reconciliation://run/phone-review", binding_ref: null,
-    selector: { kind: "upload" }, scope: { coverage: "uncovered" }, target_policy: { project_ref: "project://algorithm_practice" },
+    schema_version: "oc.reconciliation-view/1", run_ref: "reconciliation://run/phone-review",
+    selector: { kind: "upload" }, scope: {}, target_policy: { project_ref: "project://algorithm_practice" },
     state: finalized ? "finalized" : "awaiting_review", revision: 1, source_summary: [], plan_digest: digest,
     allowed_decisions: finalized ? [] : ["approve_exact", "dismiss"], receipts: finalized ? [{ receipt_ref: "project-receipt://phone", applied: true }] : [],
     created_at: "2026-11-12T10:00:00Z", updated_at: "2026-11-12T10:00:00Z",

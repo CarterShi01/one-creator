@@ -226,6 +226,12 @@
       "surface": "agent.knowledge"
     },
     {
+      "id": "retired-knowledge-sync-binding",
+      "input": "/?v=agent&agent_view=knowledge&binding=rbind_0123456789abcdef0123456789abcdef",
+      "canonical": "/?v=agent&agent_view=knowledge",
+      "surface": "agent.knowledge"
+    },
+    {
       "id": "agent-project-automation",
       "input": "/?v=agent&agent_view=automation&automation_view=projects&project=one",
       "canonical": "/?v=automation&automation_view=schedules",

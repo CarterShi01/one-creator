@@ -87,7 +87,7 @@ Human ── Cockpit/HTTP ─────────────────┴
 | &nbsp;&nbsp;↳ [`20-modules/collaboration.md`](20-modules/collaboration.md) | Account 管身份凭据，Authorization 管实时资源裁决，Team 管可复用能力与审核草稿，Audit 管收据。 |
 | &nbsp;&nbsp;↳ [`20-modules/governance.md`](20-modules/governance.md) | Machines、Operations、Resident 和 Distribution 分别拥有机器声明、运营投影、常驻上报和接入交付合同。 |
 | &nbsp;&nbsp;↳ [`20-modules/information.md`](20-modules/information.md) | Information 拥有外部事件、富化分流轨迹和投递意图；外部处理器与连接目录的存在不等于现场连接成功。 |
-| &nbsp;&nbsp;↳ [`20-modules/knowledge.md`](20-modules/knowledge.md) | Project 管笔记、资源及六文种路由，Work 管独立 Task Context，Space 提供回 owner 的文件视图而非另一份知识权威。 |
+| &nbsp;&nbsp;↳ [`20-modules/knowledge.md`](20-modules/knowledge.md) | Project 管笔记、资源及六文种长期文档，Work 管独立 Task Context，Space 提供回 owner 的文件视图而非另一份知识权威。 |
 | &nbsp;&nbsp;↳ [`20-modules/message.md`](20-modules/message.md) | Message 维护 principal 的持久收件事实；Producer、业务对象和通知通道分别保有自己的权威。 |
 | &nbsp;&nbsp;↳ [`20-modules/portfolio.md`](20-modules/portfolio.md) | Project 组织长期上下文，Reconciliation 将有授权的来源证据转换为可审阅 owner 操作。 |
 | &nbsp;&nbsp;↳ [`20-modules/work-planning-two-stage-disclosure.md`](20-modules/work-planning-two-stage-disclosure.md) | 规划先筛选 Team Profile 描述再检查候选结构，以 digest 校验的预览提交原生 Task DAG，并记录精确分配与版本证据。 |

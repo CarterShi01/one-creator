@@ -785,7 +785,9 @@ test("M9 Agent Knowledge accepts uploaded conversations and exact-plan approval"
   await page.goto("/cockpit?v=agent&agent_view=knowledge");
   await expect(page.getByRole("heading", { level: 1, name: "知识同步" })).toBeVisible();
   await expect(page.getByLabel("来源范围")).toHaveCount(0);
-  await expect(page.getByText("保存为长期 SyncBinding")).toHaveCount(0);
+  await expect(page.getByText("已有的持续同步")).toHaveCount(0);
+  await expect(page.getByText("创建内部定时任务")).toHaveCount(0);
+  await expect(page.getByLabel("Coverage 范围")).toHaveCount(0);
   await page.getByLabel("会话内容").fill("我们决定先复盘状态定义。");
   await page.getByLabel("Project 落点").selectOption("project://algorithm_practice");
   await page.getByRole("button", { name: "生成更新计划" }).click();

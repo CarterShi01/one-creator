@@ -227,21 +227,6 @@ class ReconciliationHTTPAPI:
         self.calls.append(("resume", command))
         return {"run_ref": command["run_ref"], "state": "finalized"}
 
-    def list_bindings(self):
-        return {"bindings": []}
-
-    async def put_binding(self, **command):
-        self.calls.append(("put_binding", command))
-        return {"binding": command}
-
-    async def set_binding_state(self, **command):
-        self.calls.append(("set_binding_state", command))
-        return {"binding": command}
-
-    def trigger_binding(self, **command):
-        self.calls.append(("trigger_binding", command))
-        return {"run_ref": "rrun_" + "2" * 32, "state": "awaiting_review"}
-
 
 async def request(app, method, target, *, token="human", body=None):
     path, _, query = target.partition("?")

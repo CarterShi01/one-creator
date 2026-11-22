@@ -3,7 +3,7 @@ as_of: 2026-11-06
 compiled_baseline:
   git_sha: 627ea899+hermes-core-exit
   command: uv run contexture inspect --all --json
-  expected_tool_count: 273
+  expected_tool_count: 270
 derivation:
   id: "tool://<current_ref>"
   current_ref/route: "each tools[].ref; host routes are enumerated separately"
@@ -37,14 +37,14 @@ policy_exceptions:
   - refs: [project/knowledge/decide-knowledge-promotion]
     scope: founder-only Project knowledge decision
     approval: privileged command policy plus promotion revision CAS
-  - refs: [reconciliation/list-sources, reconciliation/get-reconciliation, reconciliation/list-sync-bindings]
+  - refs: [reconciliation/list-sources, reconciliation/get-reconciliation]
     scope: authenticated principal plus Provider and Project visibility
     approval: none
     audit: metadata and bounded summaries only; never unrestricted transcript or hidden reasoning
-  - refs: [reconciliation/request-reconciliation, reconciliation/decide-reconciliation, reconciliation/resume-reconciliation, reconciliation/put-sync-binding, reconciliation/set-sync-binding-state]
-    scope: authenticated principal plus exact selector, target and binding ownership
-    approval: exact plan digest for owner writes; explicit authorization for persistent bindings
-    audit: append-only plan and operation receipts; Coverage commits only at a terminal decision
+  - refs: [reconciliation/request-reconciliation, reconciliation/decide-reconciliation, reconciliation/resume-reconciliation]
+    scope: authenticated principal plus exact selector and target
+    approval: exact plan digest for owner writes
+    audit: append-only plan and operation receipts; the run turns terminal only at a decision
   - refs: [automation/router/check-in, automation/router/inbox, automation/router/decide, automation/router/open-work, automation/router/status, automation/router/relay-answer, automation/router/control, automation/router/recall, automation/router/definition]
     scope: the one Agent connection its owner named as their router; every other connection is refused
     approval: none for reads; open-work, relay-answer and control quote the person and obey the saved definition
@@ -91,11 +91,8 @@ tools:
   - {ref: reconciliation/decide-reconciliation, read_only: false}
   - {ref: reconciliation/get-reconciliation, read_only: true}
   - {ref: reconciliation/list-sources, read_only: true}
-  - {ref: reconciliation/list-sync-bindings, read_only: true}
-  - {ref: reconciliation/put-sync-binding, read_only: false}
   - {ref: reconciliation/request-reconciliation, read_only: false}
   - {ref: reconciliation/resume-reconciliation, read_only: false}
-  - {ref: reconciliation/set-sync-binding-state, read_only: false}
   - {ref: project/archive-project, read_only: false}
   - {ref: project/create-project, read_only: false}
   - {ref: project/get-project, read_only: true}

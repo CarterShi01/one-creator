@@ -40,11 +40,11 @@ surfaces:
     title: Agent / 知识同步
     canonical_route: "/?v=agent&agent_view=knowledge"
     legacy_match: "new"
-    route_params: [v, agent_view, agent, run, binding]
+    route_params: [v, agent_view, agent, run]
     platforms: [desktop, web]
     floorplan: F5-dense-operations
-    reads: [agent-knowledge, reconciliation.run, reconciliation.bindings]
-    actions: [reconciliation.request, reconciliation.decision, reconciliation.resume, sync-binding.state]
+    reads: [agent-knowledge, reconciliation.run]
+    actions: [reconciliation.request, reconciliation.decision, reconciliation.resume]
     priority: 42
     migration: migrate
     status: complete

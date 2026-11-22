@@ -41,8 +41,6 @@ class ReconciliationApplyingRecoveryTests(unittest.IsolatedAsyncioTestCase):
             interrupted = service.get(preview["run_ref"])
             self.assertEqual(interrupted["state"], "applying")
             self.assertEqual(owner.writes, 1)
-            owner_ref = service.actor_ref()
-            self.assertIsNone(service.repository.coverage(owner_ref, interrupted["source_summary"][0]["source_ref"]))
             _runtime, _projects, reopened = application(database)
             reopened.project_api = owner
             restored = await reopened.resume(preview["run_ref"], preview["plan_digest"])
@@ -50,10 +48,8 @@ class ReconciliationApplyingRecoveryTests(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(owner.writes, 1)
             self.assertEqual(len(owner.resources), 1)
             self.assertTrue(restored["receipts"][0]["result"]["deduped"])
-            source = restored["source_summary"][0]["source_ref"]
-            self.assertIsNotNone(reopened.repository.coverage(owner_ref, source))
 
-    async def test_wrong_resume_digest_does_not_advance_coverage_or_call_owner(self):
+    async def test_wrong_resume_digest_does_not_finish_the_run_or_call_owner(self):
         with tempfile.TemporaryDirectory(prefix="oc-reconcile-digest-", dir="/tmp") as directory:
             _runtime, _projects, service = application(Path(directory) / "oc.db")
             owner = LostProcessAfterWrite()
