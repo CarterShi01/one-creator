@@ -46,6 +46,44 @@ ACTIONS = (
         sentence="请用 OC 的 project/create 帮我新建一个项目。",
         uses=("project/list-projects", "project/types/resolve", "project/create-project"),
     ),
+    Action(
+        # A declaration sits on one place, so the sub-Project button on a
+        # selected Project is its own action with the parent fixed.
+        module="project", name="create-sub", title="新建子项目", target="project",
+        group="new", order=15,
+        hint="让 Agent 在这个项目下面新建一个子项目。它会先和你确认名称和目的。",
+        description="Create a Project under one existing Project after the person confirms its name and purpose.",
+        sentence="请用 OC 的 project/create-sub 在项目「{target}」下新建一个子项目。",
+        uses=("project/get-project", "project/list-projects", "project/types/resolve",
+              "project/create-project"),
+    ),
+    Action(
+        module="project", name="use", title="带上开工", target="project",
+        group="use", order=10,
+        hint="让 Agent 开始干活前先读入这个项目的总览和关键资料，按项目已有的内容来做。",
+        description="Read one Project's overview and key pages and keep them as working context; writes nothing.",
+        sentence="请用 OC 的 project/use 读入项目「{target}」，带上它开始干活。",
+        uses=("project/get-project", "project/list-projects", "project/resource/list",
+              "project/resource/read", "project/resource/search"),
+    ),
+    Action(
+        # Tasks belong to Work: the procedure hands over to work/planning by name.
+        module="project", name="plan", title="拆成任务", target="project",
+        group="use", order=20,
+        hint="让 Agent 把这个项目要做的一件事拆成几个任务，挂在这个项目下。任务要你同意后才建。",
+        description="Turn one thing to be done in one Project into a small set of Tasks of that Project, after approval.",
+        sentence="请用 OC 的 project/plan 把项目「{target}」要做的事拆成任务。",
+        uses=("project/get-project", "project/resource/list", "project/resource/read"),
+    ),
+    Action(
+        module="project", name="organize-all", title="整理全部",
+        group="organize", order=10,
+        hint="让 Agent 把全部项目过一遍：目的不清、挂错位置、已经结束的，再由你挑出要细整理的。",
+        description="Review all Projects as a tree, fix descriptions and parents, and tidy the ones the person picks.",
+        sentence="请用 OC 的 project/organize-all 整理我的全部项目。",
+        uses=("project/list-projects", "project/get-project", "project/update-project",
+              "project/resource/list", "project/organize"),
+    ),
     # What the page does itself: no sentence, no Skill, no MCP node. The client
     # carries out ``command``; a command it does not know is not shown.
     Action(

@@ -297,16 +297,17 @@ async def check() -> None:
     )
     # Clients get the buttons and the one sentence, never the procedure.
     status, work_actions = await request(app, "GET", "/v1/actions?module=work")
-    assert status == 200 and work_actions["count"] == 3
+    assert status == 200 and work_actions["count"] == 6
     assert {row["ref"] for row in work_actions["actions"]} == {
-        "work/plan", "work/explain", "work/tidy"}
+        "work/plan", "work/take", "work/take-task", "work/split", "work/explain", "work/tidy"}
     # The original six keys keep their meaning; the ribbon fields are added.
     assert all(set(row) == {"ref", "module", "name", "title", "sentence", "target",
                             "kind", "group", "hint", "command", "order"}
                for row in work_actions["actions"])
-    assert (await request(app, "GET", "/v1/actions"))[1]["count"] == 12
+    assert (await request(app, "GET", "/v1/actions"))[1]["count"] == 26
     status, collection = await request(app, "GET", "/v1/actions?module=project&target=&kind=all")
-    assert status == 200 and [row["ref"] for row in collection["actions"]] == ["project/create"]
+    assert status == 200 and [row["ref"] for row in collection["actions"]] == [
+        "project/create", "project/organize-all"]
     status, task_direct = await request(app, "GET", "/v1/actions?module=work&target=task&kind=direct")
     assert status == 200 and {row["command"] for row in task_direct["actions"]} == {
         "work.add-note", "work.change-status", "work.pause", "work.stop", "work.archive"}

@@ -1,5 +1,5 @@
 {
-  "content_digest": "sha256:5752e30e4c7d6df1476409706b3b367d52965cba247bdac29dec54b83b8695a6",
+  "content_digest": "sha256:485491129b4eceb12aa70fd20d00f36743e9c53cc3ff0bb83f4d8a7018011d2a",
   "schema": "oc.mcp-role-map/2",
   "surfaces": [
     {
@@ -12,10 +12,10 @@
           "name": "one-creator",
           "view": "model"
         },
-        "content_digest": "sha256:e5b53eb7c2ed8bdcb9fb3968244307403c8a018b8e27881138b7ba36f979c709",
+        "content_digest": "sha256:b30f35f0c2020f837afd4d64003c05837b43b8ee32ebd3f080514bce5972a84c",
         "counts": {
           "role": 69,
-          "skill": 62,
+          "skill": 76,
           "tool": 128
         },
         "nodes": [
@@ -27,7 +27,22 @@
             "members": [
               {
                 "kind": "skill",
+                "ref": "agent/archive-session",
+                "slot": "skill"
+              },
+              {
+                "kind": "skill",
                 "ref": "agent/inventory",
+                "slot": "skill"
+              },
+              {
+                "kind": "skill",
+                "ref": "agent/resume",
+                "slot": "skill"
+              },
+              {
+                "kind": "skill",
+                "ref": "agent/organize-sessions",
                 "slot": "skill"
               },
               {
@@ -62,12 +77,32 @@
           },
           {
             "dependents": [],
+            "description": "Submit this conversation's summary and distilled results as a session archive plan; the person approves it in OC before anything is written.",
+            "extensions": {},
+            "kind": "skill",
+            "members": [],
+            "name": "archive-session",
+            "ordinal": 0,
+            "parent_ref": "agent",
+            "plane": "model",
+            "presentation": null,
+            "ref": "agent/archive-session",
+            "role": null,
+            "skill": {
+              "authored_instructions": "> 这是 OC 的动作 `agent/archive-session`。OC 自己不做任何事，下面每一步都由你通过 OC 的工具完成。\n> 开始前用一句话告诉用户你要做什么。写入任何内容之前，先把将要新增、修改的内容完整列给用户，得到明确同意后才写；用户没有同意的部分不写。OC 的工具不能删除内容：需要删除时只列出建议，由用户自己处理。\n> 做完后用几句普通人能看懂的话说明：改了什么、放在哪里、还有什么没做。\n\n# 归档这次会话：把这次对话的概括和产出交给 OC\n\nOC 只保存一段会话的概括和提炼出的资料，不保存对话全文。你提交的是一份归档方案；\n用户在 OC 里批准后，内容才写进项目。这个动作用到 `reconciliation` 和 `project` 两个模块，下面写明在哪一步打开。\n\n1. 只看当前这次对话。挑出以后还用得上的：做了什么、做了什么决定和为什么、产出了哪些资料或结论、还留着什么问题。\n   闲聊、试错过程、工具调用和工具输出、系统提示、任何密码密钥都不要放进去。\n2. 确定归到哪个项目：打开 `reconciliation`，用其中的 `list-sources` 列出可以归档到的项目。\n   用户说过就用用户说的；没说就把相近的几个列给用户选，不要自己猜。\n3. 用 `reconciliation/list-sessions` 看你已经提交过的会话。这次会话已经有一份在等批准时，不要重复提交，告诉用户去批准那一份。\n4. 想避免和项目已有资料重复，可以打开 `project`，用 `project/resource/list` 和 `project/resource/read` 看相关页面，\n   已经记过的内容不再放进来。\n5. 拟定归档内容：\n   - 标题：几个字说清这次会话做了什么；\n   - 一句概括：不超过 280 个字符；\n   - 会话时间：这次对话开始的时间；\n   - 正文：概括，加上值得留下的摘录和提炼出的结果，用 Markdown 写，不超过 64 KiB。\n6. 把这些完整列给用户。用户同意后，调用 `reconciliation/request-reconciliation`：\n   `selector` 填 `{\"kind\": \"upload\"}`；`target_policy` 填 `{\"project_ref\": \"project://<项目的 slug>\"}`；\n   `upload` 填 `name`（标题）、`summary`（一句概括）、`session_at`（会话时间）、`content`（正文）；\n   `idempotency_key` 用这次会话固定的标识（例如会话开始时间加标题），重试时用同一个。\n7. OC 返回的是一份还没写入的方案。不要替用户批准，也不要调用 `decide-reconciliation`。\n   告诉用户：在 OC 的 Agent 页面右侧「待决定」里可以看到这份归档方案，批准后内容才写进项目资料；不批准就不归档。\n8. 如果这次对话里有值得变成团队能力的方法，告诉用户可以再用 `team/capture`；不要自己去做。",
+              "effective_instructions": "> 这是 OC 的动作 `agent/archive-session`。OC 自己不做任何事，下面每一步都由你通过 OC 的工具完成。\n> 开始前用一句话告诉用户你要做什么。写入任何内容之前，先把将要新增、修改的内容完整列给用户，得到明确同意后才写；用户没有同意的部分不写。OC 的工具不能删除内容：需要删除时只列出建议，由用户自己处理。\n> 做完后用几句普通人能看懂的话说明：改了什么、放在哪里、还有什么没做。\n\n# 归档这次会话：把这次对话的概括和产出交给 OC\n\nOC 只保存一段会话的概括和提炼出的资料，不保存对话全文。你提交的是一份归档方案；\n用户在 OC 里批准后，内容才写进项目。这个动作用到 `reconciliation` 和 `project` 两个模块，下面写明在哪一步打开。\n\n1. 只看当前这次对话。挑出以后还用得上的：做了什么、做了什么决定和为什么、产出了哪些资料或结论、还留着什么问题。\n   闲聊、试错过程、工具调用和工具输出、系统提示、任何密码密钥都不要放进去。\n2. 确定归到哪个项目：打开 `reconciliation`，用其中的 `list-sources` 列出可以归档到的项目。\n   用户说过就用用户说的；没说就把相近的几个列给用户选，不要自己猜。\n3. 用 `reconciliation/list-sessions` 看你已经提交过的会话。这次会话已经有一份在等批准时，不要重复提交，告诉用户去批准那一份。\n4. 想避免和项目已有资料重复，可以打开 `project`，用 `project/resource/list` 和 `project/resource/read` 看相关页面，\n   已经记过的内容不再放进来。\n5. 拟定归档内容：\n   - 标题：几个字说清这次会话做了什么；\n   - 一句概括：不超过 280 个字符；\n   - 会话时间：这次对话开始的时间；\n   - 正文：概括，加上值得留下的摘录和提炼出的结果，用 Markdown 写，不超过 64 KiB。\n6. 把这些完整列给用户。用户同意后，调用 `reconciliation/request-reconciliation`：\n   `selector` 填 `{\"kind\": \"upload\"}`；`target_policy` 填 `{\"project_ref\": \"project://<项目的 slug>\"}`；\n   `upload` 填 `name`（标题）、`summary`（一句概括）、`session_at`（会话时间）、`content`（正文）；\n   `idempotency_key` 用这次会话固定的标识（例如会话开始时间加标题），重试时用同一个。\n7. OC 返回的是一份还没写入的方案。不要替用户批准，也不要调用 `decide-reconciliation`。\n   告诉用户：在 OC 的 Agent 页面右侧「待决定」里可以看到这份归档方案，批准后内容才写进项目资料；不批准就不归档。\n8. 如果这次对话里有值得变成团队能力的方法，告诉用户可以再用 `team/capture`；不要自己去做。"
+            },
+            "tool": null,
+            "uses": []
+          },
+          {
+            "dependents": [],
             "description": "Have this Agent write what it can do and what it is connected to as its self-description in OC, and record its schedules under resident.",
             "extensions": {},
             "kind": "skill",
             "members": [],
             "name": "inventory",
-            "ordinal": 0,
+            "ordinal": 1,
             "parent_ref": "agent",
             "plane": "model",
             "presentation": null,
@@ -84,6 +119,46 @@
             ]
           },
           {
+            "dependents": [],
+            "description": "Pick up from this Agent's last session record: what was done, what it produced, what is left.",
+            "extensions": {},
+            "kind": "skill",
+            "members": [],
+            "name": "resume",
+            "ordinal": 2,
+            "parent_ref": "agent",
+            "plane": "model",
+            "presentation": null,
+            "ref": "agent/resume",
+            "role": null,
+            "skill": {
+              "authored_instructions": "> 这是 OC 的动作 `agent/resume`。OC 自己不做任何事，下面每一步都由你通过 OC 的工具完成。\n> 开始前用一句话告诉用户你要做什么。写入任何内容之前，先把将要新增、修改的内容完整列给用户，得到明确同意后才写；用户没有同意的部分不写。OC 的工具不能删除内容：需要删除时只列出建议，由用户自己处理。\n> 做完后用几句普通人能看懂的话说明：改了什么、放在哪里、还有什么没做。\n\n# 接着上次干：从上次会话留下的记录接着做\n\n这个动作只读，不改任何东西。它用到 `reconciliation`、`project` 和 `work` 三个模块，下面写明在哪一步打开。\n\n1. 打开 `reconciliation`，用其中的 `list-sessions` 读你自己的会话记录（不填 `client_id` 就是你自己的），从最近的看起。\n   用户点名了项目或某次会话，就找那一段；没点名就取最近一段，并告诉用户你取的是哪一段。\n   一条记录都没有就直说，并告诉用户以后可以在会话结束时用 `agent/archive-session` 把它归档。\n2. 读这段会话留下的东西：它的一句概括和产出。产出是项目资料页时，打开 `project`，用 `project/resource/read` 读那一页；\n   再用 `project/get-project` 和 `project/resource/list` 看这个项目现在的样子，必要时读总览页。\n   会话还在「待你批准」时，它的产出还没写进项目，只能以概括为准，并提醒用户去批准。\n3. 打开 `work`，用其中的 `list-tasks` 带上这个项目，看和上次相关的任务现在是什么状态。\n4. 用几句话告诉用户：上次做到哪、定下了什么、留下了什么没做完，以及你建议这次从哪里接着做。\n   等用户确认方向后再开始；之后的工作以读到的记录为准，记录和用户的说法冲突时先问用户。",
+              "effective_instructions": "> 这是 OC 的动作 `agent/resume`。OC 自己不做任何事，下面每一步都由你通过 OC 的工具完成。\n> 开始前用一句话告诉用户你要做什么。写入任何内容之前，先把将要新增、修改的内容完整列给用户，得到明确同意后才写；用户没有同意的部分不写。OC 的工具不能删除内容：需要删除时只列出建议，由用户自己处理。\n> 做完后用几句普通人能看懂的话说明：改了什么、放在哪里、还有什么没做。\n\n# 接着上次干：从上次会话留下的记录接着做\n\n这个动作只读，不改任何东西。它用到 `reconciliation`、`project` 和 `work` 三个模块，下面写明在哪一步打开。\n\n1. 打开 `reconciliation`，用其中的 `list-sessions` 读你自己的会话记录（不填 `client_id` 就是你自己的），从最近的看起。\n   用户点名了项目或某次会话，就找那一段；没点名就取最近一段，并告诉用户你取的是哪一段。\n   一条记录都没有就直说，并告诉用户以后可以在会话结束时用 `agent/archive-session` 把它归档。\n2. 读这段会话留下的东西：它的一句概括和产出。产出是项目资料页时，打开 `project`，用 `project/resource/read` 读那一页；\n   再用 `project/get-project` 和 `project/resource/list` 看这个项目现在的样子，必要时读总览页。\n   会话还在「待你批准」时，它的产出还没写进项目，只能以概括为准，并提醒用户去批准。\n3. 打开 `work`，用其中的 `list-tasks` 带上这个项目，看和上次相关的任务现在是什么状态。\n4. 用几句话告诉用户：上次做到哪、定下了什么、留下了什么没做完，以及你建议这次从哪里接着做。\n   等用户确认方向后再开始；之后的工作以读到的记录为准，记录和用户的说法冲突时先问用户。"
+            },
+            "tool": null,
+            "uses": []
+          },
+          {
+            "dependents": [],
+            "description": "Archive this Agent's past sessions within the project and time range the person names, one plan per session; never all history.",
+            "extensions": {},
+            "kind": "skill",
+            "members": [],
+            "name": "organize-sessions",
+            "ordinal": 3,
+            "parent_ref": "agent",
+            "plane": "model",
+            "presentation": null,
+            "ref": "agent/organize-sessions",
+            "role": null,
+            "skill": {
+              "authored_instructions": "> 这是 OC 的动作 `agent/organize-sessions`。OC 自己不做任何事，下面每一步都由你通过 OC 的工具完成。\n> 开始前用一句话告诉用户你要做什么。写入任何内容之前，先把将要新增、修改的内容完整列给用户，得到明确同意后才写；用户没有同意的部分不写。OC 的工具不能删除内容：需要删除时只列出建议，由用户自己处理。\n> 做完后用几句普通人能看懂的话说明：改了什么、放在哪里、还有什么没做。\n\n# 整理会话：把用户点名范围内的旧会话归档到 OC\n\n只处理用户点名的范围，不处理全部历史。每段会话都是一份单独的归档方案，用户在 OC 里逐份批准后才写入。\n这个动作用到 `reconciliation` 和 `project` 两个模块，下面写明在哪一步打开。\n\n1. 确认范围。用户在这句话里填了项目和时间段（例如「项目：官网改版，时间：上周」）。\n   两样都没填、或者填的是「全部」时，先问用户要哪个项目、哪段时间，范围明确之前什么都不做。\n2. 在你自己能读到的会话记录里，只找这个时间段内、和这个项目有关的会话。读不到的就直说，不要编。\n   超过 20 段时告诉用户，请用户缩小范围。\n3. 打开 `reconciliation`，用其中的 `list-sessions` 看你已经提交过的会话；已经归档或正在等批准的跳过。\n   用其中的 `list-sources` 确认项目存在，并拿到它的 slug。\n4. 逐段判断值不值得留：有决定、结论、产出或没解决的问题的才留；闲聊、试错和重复的标为「不归档」。\n   必要时打开 `project`，用 `project/resource/list` 和 `project/resource/read` 看项目已有资料，已经记过的不再放进来。\n5. 给用户一份清单，每段一行：时间、标题、一句概括、打算留下什么；不归档的写明原因。\n   用户可以删掉或改动任何一行。\n6. 用户同意后，对清单里要归档的每一段各调用一次 `reconciliation/request-reconciliation`：\n   `selector` 填 `{\"kind\": \"upload\"}`；`target_policy` 填 `{\"project_ref\": \"project://<项目的 slug>\"}`；\n   `upload` 填 `name`（标题）、`summary`（一句概括，不超过 280 个字符）、`session_at`（那段会话的时间）、\n   `content`（概括加值得留下的摘录和提炼结果，不超过 64 KiB）；`idempotency_key` 每段用它自己固定的标识。\n   正文不放对话全文、工具输出、系统提示和任何密码密钥。\n7. 不要替用户批准，也不要调用 `decide-reconciliation`。告诉用户提交了几份、跳过了几段，\n   每一份都在 OC 的 Agent 页面右侧「待决定」里，批准后才写进项目资料。",
+              "effective_instructions": "> 这是 OC 的动作 `agent/organize-sessions`。OC 自己不做任何事，下面每一步都由你通过 OC 的工具完成。\n> 开始前用一句话告诉用户你要做什么。写入任何内容之前，先把将要新增、修改的内容完整列给用户，得到明确同意后才写；用户没有同意的部分不写。OC 的工具不能删除内容：需要删除时只列出建议，由用户自己处理。\n> 做完后用几句普通人能看懂的话说明：改了什么、放在哪里、还有什么没做。\n\n# 整理会话：把用户点名范围内的旧会话归档到 OC\n\n只处理用户点名的范围，不处理全部历史。每段会话都是一份单独的归档方案，用户在 OC 里逐份批准后才写入。\n这个动作用到 `reconciliation` 和 `project` 两个模块，下面写明在哪一步打开。\n\n1. 确认范围。用户在这句话里填了项目和时间段（例如「项目：官网改版，时间：上周」）。\n   两样都没填、或者填的是「全部」时，先问用户要哪个项目、哪段时间，范围明确之前什么都不做。\n2. 在你自己能读到的会话记录里，只找这个时间段内、和这个项目有关的会话。读不到的就直说，不要编。\n   超过 20 段时告诉用户，请用户缩小范围。\n3. 打开 `reconciliation`，用其中的 `list-sessions` 看你已经提交过的会话；已经归档或正在等批准的跳过。\n   用其中的 `list-sources` 确认项目存在，并拿到它的 slug。\n4. 逐段判断值不值得留：有决定、结论、产出或没解决的问题的才留；闲聊、试错和重复的标为「不归档」。\n   必要时打开 `project`，用 `project/resource/list` 和 `project/resource/read` 看项目已有资料，已经记过的不再放进来。\n5. 给用户一份清单，每段一行：时间、标题、一句概括、打算留下什么；不归档的写明原因。\n   用户可以删掉或改动任何一行。\n6. 用户同意后，对清单里要归档的每一段各调用一次 `reconciliation/request-reconciliation`：\n   `selector` 填 `{\"kind\": \"upload\"}`；`target_policy` 填 `{\"project_ref\": \"project://<项目的 slug>\"}`；\n   `upload` 填 `name`（标题）、`summary`（一句概括，不超过 280 个字符）、`session_at`（那段会话的时间）、\n   `content`（概括加值得留下的摘录和提炼结果，不超过 64 KiB）；`idempotency_key` 每段用它自己固定的标识。\n   正文不放对话全文、工具输出、系统提示和任何密码密钥。\n7. 不要替用户批准，也不要调用 `decide-reconciliation`。告诉用户提交了几份、跳过了几段，\n   每一份都在 OC 的 Agent 页面右侧「待决定」里，批准后才写进项目资料。"
+            },
+            "tool": null,
+            "uses": []
+          },
+          {
             "dependents": [
               "agent/inventory"
             ],
@@ -92,7 +167,7 @@
             "kind": "tool",
             "members": [],
             "name": "read-self-description",
-            "ordinal": 1,
+            "ordinal": 4,
             "parent_ref": "agent",
             "plane": "model",
             "presentation": null,
@@ -123,7 +198,7 @@
             "kind": "tool",
             "members": [],
             "name": "write-self-description",
-            "ordinal": 2,
+            "ordinal": 5,
             "parent_ref": "agent",
             "plane": "model",
             "presentation": null,
@@ -194,6 +269,26 @@
               {
                 "kind": "skill",
                 "ref": "project/create",
+                "slot": "skill"
+              },
+              {
+                "kind": "skill",
+                "ref": "project/create-sub",
+                "slot": "skill"
+              },
+              {
+                "kind": "skill",
+                "ref": "project/use",
+                "slot": "skill"
+              },
+              {
+                "kind": "skill",
+                "ref": "project/plan",
+                "slot": "skill"
+              },
+              {
+                "kind": "skill",
+                "ref": "project/organize-all",
                 "slot": "skill"
               },
               {
@@ -282,6 +377,7 @@
           {
             "dependents": [
               "project/create",
+              "project/create-sub",
               "team/area/manage-area-project",
               "team/goal/manage-goal-project"
             ],
@@ -523,7 +619,8 @@
             "dependents": [
               "project/organize",
               "project/merge",
-              "project/distill"
+              "project/distill",
+              "project/use"
             ],
             "description": "Semantic-search Resource text in authorized Projects.",
             "extensions": {},
@@ -621,6 +718,9 @@
               "project/organize",
               "project/merge",
               "project/distill",
+              "project/use",
+              "project/plan",
+              "project/organize-all",
               "team/area/manage-area-project",
               "team/goal/manage-goal-project"
             ],
@@ -667,6 +767,8 @@
               "project/organize",
               "project/merge",
               "project/distill",
+              "project/use",
+              "project/plan",
               "team/area/manage-area-project",
               "team/goal/manage-goal-project"
             ],
@@ -861,7 +963,9 @@
             ]
           },
           {
-            "dependents": [],
+            "dependents": [
+              "project/organize-all"
+            ],
             "description": "Tidy one Project's resources: clear structure, current pages, an index a person can read.",
             "extensions": {},
             "kind": "skill",
@@ -964,8 +1068,112 @@
             ]
           },
           {
+            "dependents": [],
+            "description": "Create a Project under one existing Project after the person confirms its name and purpose.",
+            "extensions": {},
+            "kind": "skill",
+            "members": [],
+            "name": "create-sub",
+            "ordinal": 7,
+            "parent_ref": "project",
+            "plane": "model",
+            "presentation": null,
+            "ref": "project/create-sub",
+            "role": null,
+            "skill": {
+              "authored_instructions": "> 这是 OC 的动作 `project/create-sub`。OC 自己不做任何事，下面每一步都由你通过 OC 的工具完成。\n> 开始前用一句话告诉用户你要做什么。写入任何内容之前，先把将要新增、修改的内容完整列给用户，得到明确同意后才写；用户没有同意的部分不写。OC 的工具不能删除内容：需要删除时只列出建议，由用户自己处理。\n> 做完后用几句普通人能看懂的话说明：改了什么、放在哪里、还有什么没做。\n\n# 新建子项目：在一个项目下面新建一个项目\n\n上级项目就是用户点名的那个项目，不要换成别的。\n\n1. 用 `project/get-project` 读上级项目，确认它存在、没有归档；找不到就用 `project/list-projects` 列出相近的项目让用户选。\n2. 问清楚用户：这个子项目是做什么的，和上级项目是什么关系。一句话说不清目的时先帮用户说清楚，再往下走。\n3. 用 `project/list-projects` 看上级项目下已有的子项目，避免重复；已有相近的就先问用户是不是要用那个。\n4. 拟定：名称、英文短标识（slug）、一句话描述；上级填用户点名的项目。\n   需要项目类型时用 `project/types/resolve` 确认类型存在，不要自造类型。\n5. 把这些列给用户确认。\n6. 用户同意后调用 `project/create-project`，`parent` 填上级项目的 slug。\n7. 告诉用户子项目已建好、挂在哪个项目下，接下来可以用 `project/save` 把相关内容存进来。",
+              "effective_instructions": "> 这是 OC 的动作 `project/create-sub`。OC 自己不做任何事，下面每一步都由你通过 OC 的工具完成。\n> 开始前用一句话告诉用户你要做什么。写入任何内容之前，先把将要新增、修改的内容完整列给用户，得到明确同意后才写；用户没有同意的部分不写。OC 的工具不能删除内容：需要删除时只列出建议，由用户自己处理。\n> 做完后用几句普通人能看懂的话说明：改了什么、放在哪里、还有什么没做。\n\n# 新建子项目：在一个项目下面新建一个项目\n\n上级项目就是用户点名的那个项目，不要换成别的。\n\n1. 用 `project/get-project` 读上级项目，确认它存在、没有归档；找不到就用 `project/list-projects` 列出相近的项目让用户选。\n2. 问清楚用户：这个子项目是做什么的，和上级项目是什么关系。一句话说不清目的时先帮用户说清楚，再往下走。\n3. 用 `project/list-projects` 看上级项目下已有的子项目，避免重复；已有相近的就先问用户是不是要用那个。\n4. 拟定：名称、英文短标识（slug）、一句话描述；上级填用户点名的项目。\n   需要项目类型时用 `project/types/resolve` 确认类型存在，不要自造类型。\n5. 把这些列给用户确认。\n6. 用户同意后调用 `project/create-project`，`parent` 填上级项目的 slug。\n7. 告诉用户子项目已建好、挂在哪个项目下，接下来可以用 `project/save` 把相关内容存进来。"
+            },
+            "tool": null,
+            "uses": [
+              "project/get-project",
+              "project/list-projects",
+              "project/types/resolve",
+              "project/create-project"
+            ]
+          },
+          {
+            "dependents": [],
+            "description": "Read one Project's overview and key pages and keep them as working context; writes nothing.",
+            "extensions": {},
+            "kind": "skill",
+            "members": [],
+            "name": "use",
+            "ordinal": 8,
+            "parent_ref": "project",
+            "plane": "model",
+            "presentation": null,
+            "ref": "project/use",
+            "role": null,
+            "skill": {
+              "authored_instructions": "> 这是 OC 的动作 `project/use`。OC 自己不做任何事，下面每一步都由你通过 OC 的工具完成。\n> 开始前用一句话告诉用户你要做什么。写入任何内容之前，先把将要新增、修改的内容完整列给用户，得到明确同意后才写；用户没有同意的部分不写。OC 的工具不能删除内容：需要删除时只列出建议，由用户自己处理。\n> 做完后用几句普通人能看懂的话说明：改了什么、放在哪里、还有什么没做。\n\n# 带上开工：开始干活前先读入这个项目\n\n目标是让你接下来的工作以这个项目已有的资料为准，而不是从头猜。这个动作只读，不改任何东西。\n\n1. 用 `project/get-project` 读项目：它是做什么的、现在的状态、上级项目。找不到就用 `project/list-projects`\n   列出相近的项目让用户选，不要自己猜。项目已暂停或已归档时先告诉用户，问还要不要继续。\n2. 用 `project/resource/list` 逐层列出资料目录，先不读正文。\n3. 先读总览：目录里的总览、索引或说明页（名字里常有「总览」「索引」「README」）。没有总览就告诉用户，\n   建议之后用 `project/organize` 补一页。\n4. 再读关键资料：最近改过的页、记录决定和约定的页、和用户这次要做的事直接相关的页。\n   范围不清楚时用 `project/resource/search` 按用户要做的事搜索。一次只读需要的，不要把整个项目读完。\n5. 想知道这个项目还有哪些没做完的任务，可以再打开 `work` 模块，用其中的 `list-tasks` 带上这个项目看。\n6. 用几句话告诉用户你读到了什么：项目的目的、现在进行到哪、已经定下的决定和约定、还没解决的问题，\n   以及你读了哪几页。然后问用户这次要做什么。\n7. 在这次对话接下来的工作里，以读到的资料为准；资料和用户的说法冲突时先问用户。\n   工作中出现值得留下的内容，提醒用户可以用 `project/save` 记下来。",
+              "effective_instructions": "> 这是 OC 的动作 `project/use`。OC 自己不做任何事，下面每一步都由你通过 OC 的工具完成。\n> 开始前用一句话告诉用户你要做什么。写入任何内容之前，先把将要新增、修改的内容完整列给用户，得到明确同意后才写；用户没有同意的部分不写。OC 的工具不能删除内容：需要删除时只列出建议，由用户自己处理。\n> 做完后用几句普通人能看懂的话说明：改了什么、放在哪里、还有什么没做。\n\n# 带上开工：开始干活前先读入这个项目\n\n目标是让你接下来的工作以这个项目已有的资料为准，而不是从头猜。这个动作只读，不改任何东西。\n\n1. 用 `project/get-project` 读项目：它是做什么的、现在的状态、上级项目。找不到就用 `project/list-projects`\n   列出相近的项目让用户选，不要自己猜。项目已暂停或已归档时先告诉用户，问还要不要继续。\n2. 用 `project/resource/list` 逐层列出资料目录，先不读正文。\n3. 先读总览：目录里的总览、索引或说明页（名字里常有「总览」「索引」「README」）。没有总览就告诉用户，\n   建议之后用 `project/organize` 补一页。\n4. 再读关键资料：最近改过的页、记录决定和约定的页、和用户这次要做的事直接相关的页。\n   范围不清楚时用 `project/resource/search` 按用户要做的事搜索。一次只读需要的，不要把整个项目读完。\n5. 想知道这个项目还有哪些没做完的任务，可以再打开 `work` 模块，用其中的 `list-tasks` 带上这个项目看。\n6. 用几句话告诉用户你读到了什么：项目的目的、现在进行到哪、已经定下的决定和约定、还没解决的问题，\n   以及你读了哪几页。然后问用户这次要做什么。\n7. 在这次对话接下来的工作里，以读到的资料为准；资料和用户的说法冲突时先问用户。\n   工作中出现值得留下的内容，提醒用户可以用 `project/save` 记下来。"
+            },
+            "tool": null,
+            "uses": [
+              "project/get-project",
+              "project/list-projects",
+              "project/resource/list",
+              "project/resource/read",
+              "project/resource/search"
+            ]
+          },
+          {
+            "dependents": [],
+            "description": "Turn one thing to be done in one Project into a small set of Tasks of that Project, after approval.",
+            "extensions": {},
+            "kind": "skill",
+            "members": [],
+            "name": "plan",
+            "ordinal": 9,
+            "parent_ref": "project",
+            "plane": "model",
+            "presentation": null,
+            "ref": "project/plan",
+            "role": null,
+            "skill": {
+              "authored_instructions": "> 这是 OC 的动作 `project/plan`。OC 自己不做任何事，下面每一步都由你通过 OC 的工具完成。\n> 开始前用一句话告诉用户你要做什么。写入任何内容之前，先把将要新增、修改的内容完整列给用户，得到明确同意后才写；用户没有同意的部分不写。OC 的工具不能删除内容：需要删除时只列出建议，由用户自己处理。\n> 做完后用几句普通人能看懂的话说明：改了什么、放在哪里、还有什么没做。\n\n# 拆成任务：把这个项目要做的事拆成任务\n\n拆出来的任务都属于这个项目。\n\n1. 用 `project/get-project` 读项目，确认它存在、没有暂停或归档。\n2. 问清楚用户这次要做成什么、做到什么程度算完成。用户没说时，可以先用 `project/resource/list` 和\n   `project/resource/read` 读这个项目的总览和计划类资料，提出几件候选让用户挑；不要替用户决定做哪件。\n3. 这件事如果在当前对话里就能直接做完，告诉用户不需要建任务。\n4. 打开 `work` 模块里的 `work/planning/plan-work`，按它的完整流程办：读取上下文、拆分、检查、预览。\n   每一步都带上这个项目（`project` 填项目的 slug），这样任务会挂在这个项目下。\n5. 预览必须给用户看：有哪些任务、谁依赖谁、每个任务怎样算完成。\n   用户明确同意这份预览之后才提交；用户要改就按修改后的内容重新预览。\n6. 提交后告诉用户建了哪些任务、哪些现在就可以开始；任务在 OC 的「工作」里可以看到。",
+              "effective_instructions": "> 这是 OC 的动作 `project/plan`。OC 自己不做任何事，下面每一步都由你通过 OC 的工具完成。\n> 开始前用一句话告诉用户你要做什么。写入任何内容之前，先把将要新增、修改的内容完整列给用户，得到明确同意后才写；用户没有同意的部分不写。OC 的工具不能删除内容：需要删除时只列出建议，由用户自己处理。\n> 做完后用几句普通人能看懂的话说明：改了什么、放在哪里、还有什么没做。\n\n# 拆成任务：把这个项目要做的事拆成任务\n\n拆出来的任务都属于这个项目。\n\n1. 用 `project/get-project` 读项目，确认它存在、没有暂停或归档。\n2. 问清楚用户这次要做成什么、做到什么程度算完成。用户没说时，可以先用 `project/resource/list` 和\n   `project/resource/read` 读这个项目的总览和计划类资料，提出几件候选让用户挑；不要替用户决定做哪件。\n3. 这件事如果在当前对话里就能直接做完，告诉用户不需要建任务。\n4. 打开 `work` 模块里的 `work/planning/plan-work`，按它的完整流程办：读取上下文、拆分、检查、预览。\n   每一步都带上这个项目（`project` 填项目的 slug），这样任务会挂在这个项目下。\n5. 预览必须给用户看：有哪些任务、谁依赖谁、每个任务怎样算完成。\n   用户明确同意这份预览之后才提交；用户要改就按修改后的内容重新预览。\n6. 提交后告诉用户建了哪些任务、哪些现在就可以开始；任务在 OC 的「工作」里可以看到。"
+            },
+            "tool": null,
+            "uses": [
+              "project/get-project",
+              "project/resource/list",
+              "project/resource/read"
+            ]
+          },
+          {
+            "dependents": [],
+            "description": "Review all Projects as a tree, fix descriptions and parents, and tidy the ones the person picks.",
+            "extensions": {},
+            "kind": "skill",
+            "members": [],
+            "name": "organize-all",
+            "ordinal": 10,
+            "parent_ref": "project",
+            "plane": "model",
+            "presentation": null,
+            "ref": "project/organize-all",
+            "role": null,
+            "skill": {
+              "authored_instructions": "> 这是 OC 的动作 `project/organize-all`。OC 自己不做任何事，下面每一步都由你通过 OC 的工具完成。\n> 开始前用一句话告诉用户你要做什么。写入任何内容之前，先把将要新增、修改的内容完整列给用户，得到明确同意后才写；用户没有同意的部分不写。OC 的工具不能删除内容：需要删除时只列出建议，由用户自己处理。\n> 做完后用几句普通人能看懂的话说明：改了什么、放在哪里、还有什么没做。\n\n# 整理全部：把所有项目过一遍\n\n这个动作先看全部项目的整体情况，再由用户挑出要细整理的项目。不要一口气改完所有项目。\n\n1. 用 `project/list-projects` 列出全部项目，看清项目树：谁在谁下面、各自的状态和一句话描述。\n2. 对每个项目用 `project/get-project` 和 `project/resource/list` 粗看一遍，先不读正文。找出这几类：\n   - 描述空着或说不清目的的；\n   - 挂错上级、或几个项目其实在做同一件事的；\n   - 很久没有更新、看起来已经结束的；\n   - 资料明显杂乱、缺总览页的。\n3. 给用户一份总览：每个有问题的项目一行，说明是什么问题、打算怎么处理。拿不准的列为「请你决定」。\n   项目之间的合并、拆分只给建议，不要自己做。\n4. 用户同意后：\n   - 改描述、改上级用 `project/update-project`（带读到的 revision）；\n   - 看起来已经结束的项目不要自己归档，告诉用户可以在项目页上点「归档」；\n   - 用户点名要细整理的项目，逐个打开 `project/organize`，照它的步骤做，每个项目的方案都单独给用户看。\n5. 最后列出：改了哪些项目、细整理了哪些、建议用户自己处理的有哪些。",
+              "effective_instructions": "> 这是 OC 的动作 `project/organize-all`。OC 自己不做任何事，下面每一步都由你通过 OC 的工具完成。\n> 开始前用一句话告诉用户你要做什么。写入任何内容之前，先把将要新增、修改的内容完整列给用户，得到明确同意后才写；用户没有同意的部分不写。OC 的工具不能删除内容：需要删除时只列出建议，由用户自己处理。\n> 做完后用几句普通人能看懂的话说明：改了什么、放在哪里、还有什么没做。\n\n# 整理全部：把所有项目过一遍\n\n这个动作先看全部项目的整体情况，再由用户挑出要细整理的项目。不要一口气改完所有项目。\n\n1. 用 `project/list-projects` 列出全部项目，看清项目树：谁在谁下面、各自的状态和一句话描述。\n2. 对每个项目用 `project/get-project` 和 `project/resource/list` 粗看一遍，先不读正文。找出这几类：\n   - 描述空着或说不清目的的；\n   - 挂错上级、或几个项目其实在做同一件事的；\n   - 很久没有更新、看起来已经结束的；\n   - 资料明显杂乱、缺总览页的。\n3. 给用户一份总览：每个有问题的项目一行，说明是什么问题、打算怎么处理。拿不准的列为「请你决定」。\n   项目之间的合并、拆分只给建议，不要自己做。\n4. 用户同意后：\n   - 改描述、改上级用 `project/update-project`（带读到的 revision）；\n   - 看起来已经结束的项目不要自己归档，告诉用户可以在项目页上点「归档」；\n   - 用户点名要细整理的项目，逐个打开 `project/organize`，照它的步骤做，每个项目的方案都单独给用户看。\n5. 最后列出：改了哪些项目、细整理了哪些、建议用户自己处理的有哪些。"
+            },
+            "tool": null,
+            "uses": [
+              "project/list-projects",
+              "project/get-project",
+              "project/update-project",
+              "project/resource/list",
+              "project/organize"
+            ]
+          },
+          {
             "dependents": [
               "project/create",
+              "project/create-sub",
+              "project/use",
+              "project/organize-all",
               "team/area/manage-area-project",
               "team/goal/manage-goal-project"
             ],
@@ -974,7 +1182,7 @@
             "kind": "tool",
             "members": [],
             "name": "list-projects",
-            "ordinal": 7,
+            "ordinal": 11,
             "parent_ref": "project",
             "plane": "model",
             "presentation": null,
@@ -995,6 +1203,10 @@
             "dependents": [
               "project/save",
               "project/organize",
+              "project/create-sub",
+              "project/use",
+              "project/plan",
+              "project/organize-all",
               "team/area/manage-area-project",
               "team/goal/manage-goal-project"
             ],
@@ -1003,7 +1215,7 @@
             "kind": "tool",
             "members": [],
             "name": "get-project",
-            "ordinal": 8,
+            "ordinal": 12,
             "parent_ref": "project",
             "plane": "model",
             "presentation": null,
@@ -1030,6 +1242,7 @@
           {
             "dependents": [
               "project/create",
+              "project/create-sub",
               "team/area/manage-area-project",
               "team/goal/manage-goal-project"
             ],
@@ -1038,7 +1251,7 @@
             "kind": "tool",
             "members": [],
             "name": "create-project",
-            "ordinal": 9,
+            "ordinal": 13,
             "parent_ref": "project",
             "plane": "model",
             "presentation": null,
@@ -1125,6 +1338,7 @@
           },
           {
             "dependents": [
+              "project/organize-all",
               "team/area/manage-area-project",
               "team/goal/manage-goal-project"
             ],
@@ -1133,7 +1347,7 @@
             "kind": "tool",
             "members": [],
             "name": "update-project",
-            "ordinal": 10,
+            "ordinal": 14,
             "parent_ref": "project",
             "plane": "model",
             "presentation": null,
@@ -1232,7 +1446,7 @@
             "kind": "tool",
             "members": [],
             "name": "pause-project",
-            "ordinal": 11,
+            "ordinal": 15,
             "parent_ref": "project",
             "plane": "model",
             "presentation": null,
@@ -1270,7 +1484,7 @@
             "kind": "tool",
             "members": [],
             "name": "resume-project",
-            "ordinal": 12,
+            "ordinal": 16,
             "parent_ref": "project",
             "plane": "model",
             "presentation": null,
@@ -1308,7 +1522,7 @@
             "kind": "tool",
             "members": [],
             "name": "archive-project",
-            "ordinal": 13,
+            "ordinal": 17,
             "parent_ref": "project",
             "plane": "model",
             "presentation": null,
@@ -1687,6 +1901,21 @@
               {
                 "kind": "skill",
                 "ref": "work/plan",
+                "slot": "skill"
+              },
+              {
+                "kind": "skill",
+                "ref": "work/take",
+                "slot": "skill"
+              },
+              {
+                "kind": "skill",
+                "ref": "work/take-task",
+                "slot": "skill"
+              },
+              {
+                "kind": "skill",
+                "ref": "work/split",
                 "slot": "skill"
               },
               {
@@ -3261,7 +3490,10 @@
             "uses": []
           },
           {
-            "dependents": [],
+            "dependents": [
+              "work/take",
+              "work/take-task"
+            ],
             "description": "Declare this Agent's kind and the Projects it serves, so its person sees it by name.",
             "extensions": {},
             "kind": "tool",
@@ -3369,7 +3601,9 @@
             "uses": []
           },
           {
-            "dependents": [],
+            "dependents": [
+              "work/take"
+            ],
             "description": "Claim the next automatic Task this Agent may run, or learn why none is offered.",
             "extensions": {},
             "kind": "tool",
@@ -3433,7 +3667,10 @@
             "uses": []
           },
           {
-            "dependents": [],
+            "dependents": [
+              "work/take",
+              "work/take-task"
+            ],
             "description": "Claim one named ready Task, automatic or manual.",
             "extensions": {},
             "kind": "tool",
@@ -3479,7 +3716,10 @@
             "uses": []
           },
           {
-            "dependents": [],
+            "dependents": [
+              "work/take",
+              "work/take-task"
+            ],
             "description": "Report one sentence of progress, extend the lease and receive the current instruction.",
             "extensions": {},
             "kind": "tool",
@@ -3567,7 +3807,10 @@
             "uses": []
           },
           {
-            "dependents": [],
+            "dependents": [
+              "work/take",
+              "work/take-task"
+            ],
             "description": "Ask the person a question or for approval and wait for the answer.",
             "extensions": {},
             "kind": "tool",
@@ -3616,7 +3859,10 @@
             "uses": []
           },
           {
-            "dependents": [],
+            "dependents": [
+              "work/take",
+              "work/take-task"
+            ],
             "description": "Finish the held Task once findings and acceptance evidence are published.",
             "extensions": {},
             "kind": "tool",
@@ -3651,7 +3897,10 @@
             "uses": []
           },
           {
-            "dependents": [],
+            "dependents": [
+              "work/take",
+              "work/take-task"
+            ],
             "description": "Give the held Task back with a reason; blocked keeps it off the queue.",
             "extensions": {},
             "kind": "tool",
@@ -3713,12 +3962,99 @@
           },
           {
             "dependents": [],
+            "description": "Claim the next Task this Agent may run, tell the person what it is, then carry it out under the lease.",
+            "extensions": {},
+            "kind": "skill",
+            "members": [],
+            "name": "take",
+            "ordinal": 5,
+            "parent_ref": "work",
+            "plane": "model",
+            "presentation": null,
+            "ref": "work/take",
+            "role": null,
+            "skill": {
+              "authored_instructions": "> 这是 OC 的动作 `work/take`。OC 自己不做任何事，下面每一步都由你通过 OC 的工具完成。\n> 开始前用一句话告诉用户你要做什么。写入任何内容之前，先把将要新增、修改的内容完整列给用户，得到明确同意后才写；用户没有同意的部分不写。OC 的工具不能删除内容：需要删除时只列出建议，由用户自己处理。\n> 做完后用几句普通人能看懂的话说明：改了什么、放在哪里、还有什么没做。\n\n# 去领任务：到 OC 领一个任务来做\n\n用户说这句话，就是同意你去领一个任务。领到之后、动手之前，仍要先让用户知道你要做什么。\n\n1. 如果你还没在 OC 登记过自己，打开 `work/claim`，用其中的 `register-agent` 登记你是哪一种 Agent、在哪台机器上。\n2. 用 `work/claim/next-task` 领 OC 分给你的下一个任务，`agent` 填你的种类（例如 claude、codex）；\n   用户点名了项目就带上 `project`，只在那个项目里领。\n3. 没有领到时，它会说明原因和什么时候再来；把原因告诉用户。这时可以用 `work/ready-tasks` 列出现在就能开始的任务，\n   用户点名其中一个时，改用 `work/claim/claim-task` 领那一个。\n4. 领到后用 `work/get-task` 读任务，告诉用户：是哪个任务、要做成什么、怎样算完成、你打算怎么做。\n   用户同意后再开始；用户不想做这个就用 `work/claim/release-task` 把它还回去，写明原因。\n5. 做的时候按任务返回的说明办：在它指定的执行角色里工作，按时用 `work/claim/report-progress` 汇报一句进展，\n   听从每次返回的 `control`（继续、暂停、等待、停止）；拿不准就用 `work/claim/ask-human` 问人，不要猜。\n   领到的租约凭证不要给任何人看。\n6. 结果和验收材料按说明发布后，先给用户过目，再用 `work/claim/submit-task` 提交。做不下去就用\n   `work/claim/release-task` 还回去，说明卡在哪里。\n7. 最后告诉用户：做了哪个任务、结果在哪里、还有什么没做完。",
+              "effective_instructions": "> 这是 OC 的动作 `work/take`。OC 自己不做任何事，下面每一步都由你通过 OC 的工具完成。\n> 开始前用一句话告诉用户你要做什么。写入任何内容之前，先把将要新增、修改的内容完整列给用户，得到明确同意后才写；用户没有同意的部分不写。OC 的工具不能删除内容：需要删除时只列出建议，由用户自己处理。\n> 做完后用几句普通人能看懂的话说明：改了什么、放在哪里、还有什么没做。\n\n# 去领任务：到 OC 领一个任务来做\n\n用户说这句话，就是同意你去领一个任务。领到之后、动手之前，仍要先让用户知道你要做什么。\n\n1. 如果你还没在 OC 登记过自己，打开 `work/claim`，用其中的 `register-agent` 登记你是哪一种 Agent、在哪台机器上。\n2. 用 `work/claim/next-task` 领 OC 分给你的下一个任务，`agent` 填你的种类（例如 claude、codex）；\n   用户点名了项目就带上 `project`，只在那个项目里领。\n3. 没有领到时，它会说明原因和什么时候再来；把原因告诉用户。这时可以用 `work/ready-tasks` 列出现在就能开始的任务，\n   用户点名其中一个时，改用 `work/claim/claim-task` 领那一个。\n4. 领到后用 `work/get-task` 读任务，告诉用户：是哪个任务、要做成什么、怎样算完成、你打算怎么做。\n   用户同意后再开始；用户不想做这个就用 `work/claim/release-task` 把它还回去，写明原因。\n5. 做的时候按任务返回的说明办：在它指定的执行角色里工作，按时用 `work/claim/report-progress` 汇报一句进展，\n   听从每次返回的 `control`（继续、暂停、等待、停止）；拿不准就用 `work/claim/ask-human` 问人，不要猜。\n   领到的租约凭证不要给任何人看。\n6. 结果和验收材料按说明发布后，先给用户过目，再用 `work/claim/submit-task` 提交。做不下去就用\n   `work/claim/release-task` 还回去，说明卡在哪里。\n7. 最后告诉用户：做了哪个任务、结果在哪里、还有什么没做完。"
+            },
+            "tool": null,
+            "uses": [
+              "work/ready-tasks",
+              "work/get-task",
+              "work/claim/register-agent",
+              "work/claim/next-task",
+              "work/claim/claim-task",
+              "work/claim/report-progress",
+              "work/claim/ask-human",
+              "work/claim/submit-task",
+              "work/claim/release-task"
+            ]
+          },
+          {
+            "dependents": [],
+            "description": "Claim one named Task for this Agent and carry it out under the lease, after the person agrees.",
+            "extensions": {},
+            "kind": "skill",
+            "members": [],
+            "name": "take-task",
+            "ordinal": 6,
+            "parent_ref": "work",
+            "plane": "model",
+            "presentation": null,
+            "ref": "work/take-task",
+            "role": null,
+            "skill": {
+              "authored_instructions": "> 这是 OC 的动作 `work/take-task`。OC 自己不做任何事，下面每一步都由你通过 OC 的工具完成。\n> 开始前用一句话告诉用户你要做什么。写入任何内容之前，先把将要新增、修改的内容完整列给用户，得到明确同意后才写；用户没有同意的部分不写。OC 的工具不能删除内容：需要删除时只列出建议，由用户自己处理。\n> 做完后用几句普通人能看懂的话说明：改了什么、放在哪里、还有什么没做。\n\n# 领这个任务：领下用户点名的任务来做\n\n用户点名的就是这一个任务，不要换成别的。\n\n1. 用 `work/get-task` 读任务：要做什么、怎样算完成、属于哪个项目。再用 `work/task-lease` 看有没有别的 Agent 正在做；\n   已经有人在做就告诉用户，不要抢。任务还有没完成的前置任务时，告诉用户它现在还不能开始。\n2. 如果你还没在 OC 登记过自己，打开 `work/claim`，用其中的 `register-agent` 登记你是哪一种 Agent、在哪台机器上。\n3. 告诉用户你打算怎么做这个任务。用户同意后，用 `work/claim/claim-task` 领它：`task_id` 填这个任务，\n   `agent` 填你的种类（例如 claude、codex）。领不到时把 OC 给的原因告诉用户。\n4. 做的时候按任务返回的说明办：在它指定的执行角色里工作，按时用 `work/claim/report-progress` 汇报一句进展，\n   听从每次返回的 `control`；拿不准就用 `work/claim/ask-human` 问人，不要猜。租约凭证不要给任何人看。\n5. 结果和验收材料按说明发布后，先给用户过目，再用 `work/claim/submit-task` 提交。做不下去就用\n   `work/claim/release-task` 还回去，说明卡在哪里。\n6. 最后告诉用户：结果在哪里、还有什么没做完。",
+              "effective_instructions": "> 这是 OC 的动作 `work/take-task`。OC 自己不做任何事，下面每一步都由你通过 OC 的工具完成。\n> 开始前用一句话告诉用户你要做什么。写入任何内容之前，先把将要新增、修改的内容完整列给用户，得到明确同意后才写；用户没有同意的部分不写。OC 的工具不能删除内容：需要删除时只列出建议，由用户自己处理。\n> 做完后用几句普通人能看懂的话说明：改了什么、放在哪里、还有什么没做。\n\n# 领这个任务：领下用户点名的任务来做\n\n用户点名的就是这一个任务，不要换成别的。\n\n1. 用 `work/get-task` 读任务：要做什么、怎样算完成、属于哪个项目。再用 `work/task-lease` 看有没有别的 Agent 正在做；\n   已经有人在做就告诉用户，不要抢。任务还有没完成的前置任务时，告诉用户它现在还不能开始。\n2. 如果你还没在 OC 登记过自己，打开 `work/claim`，用其中的 `register-agent` 登记你是哪一种 Agent、在哪台机器上。\n3. 告诉用户你打算怎么做这个任务。用户同意后，用 `work/claim/claim-task` 领它：`task_id` 填这个任务，\n   `agent` 填你的种类（例如 claude、codex）。领不到时把 OC 给的原因告诉用户。\n4. 做的时候按任务返回的说明办：在它指定的执行角色里工作，按时用 `work/claim/report-progress` 汇报一句进展，\n   听从每次返回的 `control`；拿不准就用 `work/claim/ask-human` 问人，不要猜。租约凭证不要给任何人看。\n5. 结果和验收材料按说明发布后，先给用户过目，再用 `work/claim/submit-task` 提交。做不下去就用\n   `work/claim/release-task` 还回去，说明卡在哪里。\n6. 最后告诉用户：结果在哪里、还有什么没做完。"
+            },
+            "tool": null,
+            "uses": [
+              "work/get-task",
+              "work/task-lease",
+              "work/claim/register-agent",
+              "work/claim/claim-task",
+              "work/claim/report-progress",
+              "work/claim/ask-human",
+              "work/claim/submit-task",
+              "work/claim/release-task"
+            ]
+          },
+          {
+            "dependents": [],
+            "description": "Split one Task into a few smaller Tasks it then depends on, after the person approves.",
+            "extensions": {},
+            "kind": "skill",
+            "members": [],
+            "name": "split",
+            "ordinal": 7,
+            "parent_ref": "work",
+            "plane": "model",
+            "presentation": null,
+            "ref": "work/split",
+            "role": null,
+            "skill": {
+              "authored_instructions": "> 这是 OC 的动作 `work/split`。OC 自己不做任何事，下面每一步都由你通过 OC 的工具完成。\n> 开始前用一句话告诉用户你要做什么。写入任何内容之前，先把将要新增、修改的内容完整列给用户，得到明确同意后才写；用户没有同意的部分不写。OC 的工具不能删除内容：需要删除时只列出建议，由用户自己处理。\n> 做完后用几句普通人能看懂的话说明：改了什么、放在哪里、还有什么没做。\n\n# 拆成子任务：把一个任务拆成几个更小的任务\n\n拆出来的子任务做完，原来的任务才能继续：原任务会依赖这些子任务。\n\n1. 用 `work/get-task` 读任务，用 `work/list-comments` 读补充说明，用 `work/task-graph` 看它的上下游。\n   用 `work/task-lease` 看是否有 Agent 正在做；正在做的任务不要拆，告诉用户先暂停或停止它。\n2. 判断值不值得拆：能一次做完、拆开也不能并行或分别验收的，告诉用户不需要拆。\n3. 拟定子任务，一般两到五个。每个写清：标题、要做成什么、怎样算完成、是否依赖另一个子任务。\n   子任务和原任务属于同一个项目。\n4. 把方案列给用户：有哪些子任务、谁依赖谁、原任务在子任务都完成后还剩什么要做。\n5. 用户同意后：\n   - 用 `work/create-task` 逐个新建子任务，`project` 填原任务的项目，子任务之间的依赖填在 `dependencies`；\n   - 用 `work/add-dependency` 让原任务依赖每个子任务（`task_id` 填原任务，`depends_on` 填子任务）；\n   - 用 `work/add-comment` 在原任务上留一句：拆成了哪几个子任务、为什么。\n6. 告诉用户建了哪些子任务、哪些现在就可以开始。",
+              "effective_instructions": "> 这是 OC 的动作 `work/split`。OC 自己不做任何事，下面每一步都由你通过 OC 的工具完成。\n> 开始前用一句话告诉用户你要做什么。写入任何内容之前，先把将要新增、修改的内容完整列给用户，得到明确同意后才写；用户没有同意的部分不写。OC 的工具不能删除内容：需要删除时只列出建议，由用户自己处理。\n> 做完后用几句普通人能看懂的话说明：改了什么、放在哪里、还有什么没做。\n\n# 拆成子任务：把一个任务拆成几个更小的任务\n\n拆出来的子任务做完，原来的任务才能继续：原任务会依赖这些子任务。\n\n1. 用 `work/get-task` 读任务，用 `work/list-comments` 读补充说明，用 `work/task-graph` 看它的上下游。\n   用 `work/task-lease` 看是否有 Agent 正在做；正在做的任务不要拆，告诉用户先暂停或停止它。\n2. 判断值不值得拆：能一次做完、拆开也不能并行或分别验收的，告诉用户不需要拆。\n3. 拟定子任务，一般两到五个。每个写清：标题、要做成什么、怎样算完成、是否依赖另一个子任务。\n   子任务和原任务属于同一个项目。\n4. 把方案列给用户：有哪些子任务、谁依赖谁、原任务在子任务都完成后还剩什么要做。\n5. 用户同意后：\n   - 用 `work/create-task` 逐个新建子任务，`project` 填原任务的项目，子任务之间的依赖填在 `dependencies`；\n   - 用 `work/add-dependency` 让原任务依赖每个子任务（`task_id` 填原任务，`depends_on` 填子任务）；\n   - 用 `work/add-comment` 在原任务上留一句：拆成了哪几个子任务、为什么。\n6. 告诉用户建了哪些子任务、哪些现在就可以开始。"
+            },
+            "tool": null,
+            "uses": [
+              "work/get-task",
+              "work/list-comments",
+              "work/task-graph",
+              "work/task-lease",
+              "work/create-task",
+              "work/add-dependency",
+              "work/add-comment"
+            ]
+          },
+          {
+            "dependents": [],
             "description": "Explain one Task's outcome to the person in plain words, from its record.",
             "extensions": {},
             "kind": "skill",
             "members": [],
             "name": "explain",
-            "ordinal": 5,
+            "ordinal": 8,
             "parent_ref": "work",
             "plane": "model",
             "presentation": null,
@@ -3743,7 +4079,7 @@
             "kind": "skill",
             "members": [],
             "name": "tidy",
-            "ordinal": 6,
+            "ordinal": 9,
             "parent_ref": "work",
             "plane": "model",
             "presentation": null,
@@ -3774,7 +4110,7 @@
             "kind": "tool",
             "members": [],
             "name": "list-tasks",
-            "ordinal": 7,
+            "ordinal": 10,
             "parent_ref": "work",
             "plane": "model",
             "presentation": null,
@@ -3813,6 +4149,9 @@
           },
           {
             "dependents": [
+              "work/take",
+              "work/take-task",
+              "work/split",
               "work/explain",
               "work/tidy"
             ],
@@ -3821,7 +4160,7 @@
             "kind": "tool",
             "members": [],
             "name": "get-task",
-            "ordinal": 8,
+            "ordinal": 11,
             "parent_ref": "work",
             "plane": "model",
             "presentation": null,
@@ -3857,13 +4196,15 @@
             "uses": []
           },
           {
-            "dependents": [],
+            "dependents": [
+              "work/take"
+            ],
             "description": "List Tasks whose dependencies are complete.",
             "extensions": {},
             "kind": "tool",
             "members": [],
             "name": "ready-tasks",
-            "ordinal": 9,
+            "ordinal": 12,
             "parent_ref": "work",
             "plane": "model",
             "presentation": null,
@@ -3898,6 +4239,7 @@
           },
           {
             "dependents": [
+              "work/split",
               "work/explain",
               "work/tidy"
             ],
@@ -3906,7 +4248,7 @@
             "kind": "tool",
             "members": [],
             "name": "task-graph",
-            "ordinal": 10,
+            "ordinal": 13,
             "parent_ref": "work",
             "plane": "model",
             "presentation": null,
@@ -3951,13 +4293,15 @@
             "uses": []
           },
           {
-            "dependents": [],
+            "dependents": [
+              "work/split"
+            ],
             "description": "Create a Task; it may optionally belong to a Project.",
             "extensions": {},
             "kind": "tool",
             "members": [],
             "name": "create-task",
-            "ordinal": 11,
+            "ordinal": 14,
             "parent_ref": "work",
             "plane": "model",
             "presentation": null,
@@ -4141,7 +4485,7 @@
             "kind": "tool",
             "members": [],
             "name": "update-task",
-            "ordinal": 12,
+            "ordinal": 15,
             "parent_ref": "work",
             "plane": "model",
             "presentation": null,
@@ -4285,7 +4629,7 @@
             "kind": "tool",
             "members": [],
             "name": "move-task",
-            "ordinal": 13,
+            "ordinal": 16,
             "parent_ref": "work",
             "plane": "model",
             "presentation": null,
@@ -4336,13 +4680,15 @@
             "uses": []
           },
           {
-            "dependents": [],
+            "dependents": [
+              "work/split"
+            ],
             "description": "Make one Task wait for another Task; cycles are rejected.",
             "extensions": {},
             "kind": "tool",
             "members": [],
             "name": "add-dependency",
-            "ordinal": 14,
+            "ordinal": 17,
             "parent_ref": "work",
             "plane": "model",
             "presentation": null,
@@ -4390,7 +4736,7 @@
             "kind": "tool",
             "members": [],
             "name": "remove-dependency",
-            "ordinal": 15,
+            "ordinal": 18,
             "parent_ref": "work",
             "plane": "model",
             "presentation": null,
@@ -4438,7 +4784,7 @@
             "kind": "tool",
             "members": [],
             "name": "archive-task",
-            "ordinal": 16,
+            "ordinal": 19,
             "parent_ref": "work",
             "plane": "model",
             "presentation": null,
@@ -4475,6 +4821,7 @@
           },
           {
             "dependents": [
+              "work/split",
               "work/tidy"
             ],
             "description": "Append a comment to a Task.",
@@ -4482,7 +4829,7 @@
             "kind": "tool",
             "members": [],
             "name": "add-comment",
-            "ordinal": 17,
+            "ordinal": 20,
             "parent_ref": "work",
             "plane": "model",
             "presentation": null,
@@ -4523,6 +4870,7 @@
           },
           {
             "dependents": [
+              "work/split",
               "work/explain"
             ],
             "description": "Read a Task's comments oldest first, with author and time; use it to follow replies.",
@@ -4530,7 +4878,7 @@
             "kind": "tool",
             "members": [],
             "name": "list-comments",
-            "ordinal": 18,
+            "ordinal": 21,
             "parent_ref": "work",
             "plane": "model",
             "presentation": null,
@@ -4567,6 +4915,8 @@
           },
           {
             "dependents": [
+              "work/take-task",
+              "work/split",
               "work/explain"
             ],
             "description": "Read who holds a Task, its earlier attempts and its progress timeline.",
@@ -4574,7 +4924,7 @@
             "kind": "tool",
             "members": [],
             "name": "task-lease",
-            "ordinal": 19,
+            "ordinal": 22,
             "parent_ref": "work",
             "plane": "model",
             "presentation": null,
@@ -4620,7 +4970,7 @@
             "kind": "tool",
             "members": [],
             "name": "control-task",
-            "ordinal": 20,
+            "ordinal": 23,
             "parent_ref": "work",
             "plane": "model",
             "presentation": null,
@@ -4681,7 +5031,7 @@
             "kind": "tool",
             "members": [],
             "name": "answer-task-question",
-            "ordinal": 21,
+            "ordinal": 24,
             "parent_ref": "work",
             "plane": "model",
             "presentation": null,
@@ -4738,7 +5088,7 @@
             "kind": "tool",
             "members": [],
             "name": "dispatch-status",
-            "ordinal": 22,
+            "ordinal": 25,
             "parent_ref": "work",
             "plane": "model",
             "presentation": null,
@@ -4774,7 +5124,7 @@
             "kind": "tool",
             "members": [],
             "name": "set-dispatch-pause",
-            "ordinal": 23,
+            "ordinal": 26,
             "parent_ref": "work",
             "plane": "model",
             "presentation": null,
@@ -5170,6 +5520,26 @@
               {
                 "kind": "skill",
                 "ref": "team/capture",
+                "slot": "skill"
+              },
+              {
+                "kind": "skill",
+                "ref": "team/hire",
+                "slot": "skill"
+              },
+              {
+                "kind": "skill",
+                "ref": "team/assign",
+                "slot": "skill"
+              },
+              {
+                "kind": "skill",
+                "ref": "team/organize",
+                "slot": "skill"
+              },
+              {
+                "kind": "skill",
+                "ref": "team/gaps",
                 "slot": "skill"
               }
             ],
@@ -7195,7 +7565,11 @@
           {
             "dependents": [
               "team/consult",
-              "team/capture"
+              "team/capture",
+              "team/hire",
+              "team/assign",
+              "team/organize",
+              "team/gaps"
             ],
             "description": "Return all typed Team Profile projections.",
             "extensions": {},
@@ -7221,7 +7595,11 @@
           },
           {
             "dependents": [
-              "team/consult"
+              "team/consult",
+              "team/hire",
+              "team/assign",
+              "team/organize",
+              "team/gaps"
             ],
             "description": "Read one typed Team Profile projection.",
             "extensions": {},
@@ -7255,7 +7633,10 @@
           {
             "dependents": [
               "team/consult",
-              "team/capture"
+              "team/capture",
+              "team/hire",
+              "team/organize",
+              "team/gaps"
             ],
             "description": "List Team Skills, MCP connectors, and plugins.",
             "extensions": {},
@@ -7286,7 +7667,8 @@
           },
           {
             "dependents": [
-              "team/consult"
+              "team/consult",
+              "team/hire"
             ],
             "description": "Filter Profiles by a Team selector.",
             "extensions": {},
@@ -7319,7 +7701,9 @@
           },
           {
             "dependents": [
-              "team/consult"
+              "team/consult",
+              "team/hire",
+              "team/gaps"
             ],
             "description": "List declared execution runtimes for Team Profiles.",
             "extensions": {},
@@ -7428,7 +7812,9 @@
           },
           {
             "dependents": [
-              "team/capture"
+              "team/capture",
+              "team/hire",
+              "team/organize"
             ],
             "description": "Propose a Team change for the person to decide. body is one oc.team-graph-draft/1 YAML document: schema, op (add_skill | update_skill | add_profile | update_profile | bind_tool), profile, description, plus skill / hand / instructions as the op needs.",
             "extensions": {},
@@ -7489,7 +7875,9 @@
           },
           {
             "dependents": [
-              "team/capture"
+              "team/capture",
+              "team/hire",
+              "team/organize"
             ],
             "description": "List Team declaration proposals by status.",
             "extensions": {},
@@ -7753,6 +8141,108 @@
               "team/ops/inspect/list-resources",
               "team/ops/govern/list-drafts",
               "team/ops/govern/create-draft"
+            ]
+          },
+          {
+            "dependents": [],
+            "description": "Propose a new Team member for a need the person describes, as an add_profile draft they decide on.",
+            "extensions": {},
+            "kind": "skill",
+            "members": [],
+            "name": "hire",
+            "ordinal": 41,
+            "parent_ref": "team",
+            "plane": "model",
+            "presentation": null,
+            "ref": "team/hire",
+            "role": null,
+            "skill": {
+              "authored_instructions": "> 这是 OC 的动作 `team/hire`。OC 自己不做任何事，下面每一步都由你通过 OC 的工具完成。\n> 开始前用一句话告诉用户你要做什么。写入任何内容之前，先把将要新增、修改的内容完整列给用户，得到明确同意后才写；用户没有同意的部分不写。OC 的工具不能删除内容：需要删除时只列出建议，由用户自己处理。\n> 做完后用几句普通人能看懂的话说明：改了什么、放在哪里、还有什么没做。\n\n# 招新成员：按用户说的需要，提一个新成员的草案\n\n这个动作只产生一份草案。新成员会以「培养中」出现在团队列表里，用户在 OC 里批准后才成为正式成员。\n\n1. 问清楚用户缺的是什么样的成员：要它做哪类事、在什么情况下找它、做到什么程度算好、由哪种 Agent 来做。\n2. 用 `team/ops/inspect/list-roster` 看团队现有成员；用 `team/ops/inspect/scope-roster` 缩小范围，\n   对最相近的两三个用 `team/ops/inspect/get-role` 看它会什么。用 `team/ops/govern/list-drafts` 看是否已有类似的草案。\n3. 已经有相近的成员时先告诉用户：也许给它加一项能力就够了（那用 `team/capture`），问用户还要不要新招。\n   已有类似草案时告诉用户去决定那一份，不重复提。\n4. 用 `team/ops/inspect/list-hands` 看有哪些可以运行成员的 Agent 种类，`hand` 只能从里面选。\n   需要现成的技能或工具时，用 `team/ops/inspect/list-resources` 查团队里已有的，写进说明里，不要编造。\n5. 写草案正文。正文必须是下面这种格式的一份 YAML，否则 OC 不接收：\n\n   ```yaml\n   schema: oc.team-graph-draft/1\n   op: add_profile\n   profile: market-analyst       # 新成员名：小写字母、数字和连字符，不能和现有成员重名\n   hand: claude-code             # 由哪种 Agent 来做，用 list-hands 里的名字\n   description: 做市场和竞品分析，给出有出处的结论\n   instructions: |\n     职责：……\n     什么时候找它：……\n     怎么做：\n     1. ……\n     2. ……\n     不做什么：……\n   ```\n\n   可选 `project`（只服务某个项目时写项目的 slug）。不要加这里没有列出的字段。\n6. 把草案完整列给用户：成员名、由谁来做、职责、什么时候用、正文、为什么需要它。\n7. 用户同意后，用 `team/ops/govern/create-draft` 提交：`body` 填第 5 步的 YAML，`name` 填新成员名，\n   `target_scope` 填 `role`，`kind` 填 `role`，`title`、`reason`、`effect` 用普通中文写清楚。\n   OC 退回时按它给出的原因改正后再提交。\n8. 告诉用户：新成员以「培养中」出现在 OC 的「团队」列表里，在右侧「待决定」里批准后成为正式成员；批准前团队不会有任何变化。",
+              "effective_instructions": "> 这是 OC 的动作 `team/hire`。OC 自己不做任何事，下面每一步都由你通过 OC 的工具完成。\n> 开始前用一句话告诉用户你要做什么。写入任何内容之前，先把将要新增、修改的内容完整列给用户，得到明确同意后才写；用户没有同意的部分不写。OC 的工具不能删除内容：需要删除时只列出建议，由用户自己处理。\n> 做完后用几句普通人能看懂的话说明：改了什么、放在哪里、还有什么没做。\n\n# 招新成员：按用户说的需要，提一个新成员的草案\n\n这个动作只产生一份草案。新成员会以「培养中」出现在团队列表里，用户在 OC 里批准后才成为正式成员。\n\n1. 问清楚用户缺的是什么样的成员：要它做哪类事、在什么情况下找它、做到什么程度算好、由哪种 Agent 来做。\n2. 用 `team/ops/inspect/list-roster` 看团队现有成员；用 `team/ops/inspect/scope-roster` 缩小范围，\n   对最相近的两三个用 `team/ops/inspect/get-role` 看它会什么。用 `team/ops/govern/list-drafts` 看是否已有类似的草案。\n3. 已经有相近的成员时先告诉用户：也许给它加一项能力就够了（那用 `team/capture`），问用户还要不要新招。\n   已有类似草案时告诉用户去决定那一份，不重复提。\n4. 用 `team/ops/inspect/list-hands` 看有哪些可以运行成员的 Agent 种类，`hand` 只能从里面选。\n   需要现成的技能或工具时，用 `team/ops/inspect/list-resources` 查团队里已有的，写进说明里，不要编造。\n5. 写草案正文。正文必须是下面这种格式的一份 YAML，否则 OC 不接收：\n\n   ```yaml\n   schema: oc.team-graph-draft/1\n   op: add_profile\n   profile: market-analyst       # 新成员名：小写字母、数字和连字符，不能和现有成员重名\n   hand: claude-code             # 由哪种 Agent 来做，用 list-hands 里的名字\n   description: 做市场和竞品分析，给出有出处的结论\n   instructions: |\n     职责：……\n     什么时候找它：……\n     怎么做：\n     1. ……\n     2. ……\n     不做什么：……\n   ```\n\n   可选 `project`（只服务某个项目时写项目的 slug）。不要加这里没有列出的字段。\n6. 把草案完整列给用户：成员名、由谁来做、职责、什么时候用、正文、为什么需要它。\n7. 用户同意后，用 `team/ops/govern/create-draft` 提交：`body` 填第 5 步的 YAML，`name` 填新成员名，\n   `target_scope` 填 `role`，`kind` 填 `role`，`title`、`reason`、`effect` 用普通中文写清楚。\n   OC 退回时按它给出的原因改正后再提交。\n8. 告诉用户：新成员以「培养中」出现在 OC 的「团队」列表里，在右侧「待决定」里批准后成为正式成员；批准前团队不会有任何变化。"
+            },
+            "tool": null,
+            "uses": [
+              "team/ops/inspect/list-roster",
+              "team/ops/inspect/scope-roster",
+              "team/ops/inspect/get-role",
+              "team/ops/inspect/list-resources",
+              "team/ops/inspect/list-hands",
+              "team/ops/govern/list-drafts",
+              "team/ops/govern/create-draft"
+            ]
+          },
+          {
+            "dependents": [],
+            "description": "Do the person's piece of work as one Team member, following that member's instructions.",
+            "extensions": {},
+            "kind": "skill",
+            "members": [],
+            "name": "assign",
+            "ordinal": 42,
+            "parent_ref": "team",
+            "plane": "model",
+            "presentation": null,
+            "ref": "team/assign",
+            "role": null,
+            "skill": {
+              "authored_instructions": "> 这是 OC 的动作 `team/assign`。OC 自己不做任何事，下面每一步都由你通过 OC 的工具完成。\n> 开始前用一句话告诉用户你要做什么。写入任何内容之前，先把将要新增、修改的内容完整列给用户，得到明确同意后才写；用户没有同意的部分不写。OC 的工具不能删除内容：需要删除时只列出建议，由用户自己处理。\n> 做完后用几句普通人能看懂的话说明：改了什么、放在哪里、还有什么没做。\n\n# 让它来做：请团队里的这个成员来做用户手上的事\n\n用户点名的就是这一个成员。你以这个成员的身份、按它的说明去做；这个动作本身不改 OC 里的任何东西。\n\n1. 用 `team/ops/inspect/get-role` 读这个成员：它负责什么、什么时候用、会哪些能力、由哪种 Agent 来做。\n   找不到就用 `team/ops/inspect/list-roster` 列出相近的成员让用户选。\n2. 问清楚用户要它做的是什么事。这件事明显不在它的职责里时直说，建议用户用 `team/consult` 问问谁更合适。\n3. 打开这个成员（`team/<成员名>`），读它的完整说明；做事时用到它的哪项能力，就打开那项能力，照着做。\n   成员的说明和用户这次的要求冲突时，先问用户。\n4. 开始前告诉用户你将以这个成员的方式怎么做；用户同意后再动手。\n5. 这件事大到要分几步、或要交给别的 Agent 接着做时，告诉用户可以用 `work/plan` 把它拆成任务并指定这个成员；不要自己建任务。\n6. 做完后说明：做了什么、结果在哪里、还有什么没做完。",
+              "effective_instructions": "> 这是 OC 的动作 `team/assign`。OC 自己不做任何事，下面每一步都由你通过 OC 的工具完成。\n> 开始前用一句话告诉用户你要做什么。写入任何内容之前，先把将要新增、修改的内容完整列给用户，得到明确同意后才写；用户没有同意的部分不写。OC 的工具不能删除内容：需要删除时只列出建议，由用户自己处理。\n> 做完后用几句普通人能看懂的话说明：改了什么、放在哪里、还有什么没做。\n\n# 让它来做：请团队里的这个成员来做用户手上的事\n\n用户点名的就是这一个成员。你以这个成员的身份、按它的说明去做；这个动作本身不改 OC 里的任何东西。\n\n1. 用 `team/ops/inspect/get-role` 读这个成员：它负责什么、什么时候用、会哪些能力、由哪种 Agent 来做。\n   找不到就用 `team/ops/inspect/list-roster` 列出相近的成员让用户选。\n2. 问清楚用户要它做的是什么事。这件事明显不在它的职责里时直说，建议用户用 `team/consult` 问问谁更合适。\n3. 打开这个成员（`team/<成员名>`），读它的完整说明；做事时用到它的哪项能力，就打开那项能力，照着做。\n   成员的说明和用户这次的要求冲突时，先问用户。\n4. 开始前告诉用户你将以这个成员的方式怎么做；用户同意后再动手。\n5. 这件事大到要分几步、或要交给别的 Agent 接着做时，告诉用户可以用 `work/plan` 把它拆成任务并指定这个成员；不要自己建任务。\n6. 做完后说明：做了什么、结果在哪里、还有什么没做完。"
+            },
+            "tool": null,
+            "uses": [
+              "team/ops/inspect/get-role",
+              "team/ops/inspect/list-roster"
+            ]
+          },
+          {
+            "dependents": [],
+            "description": "Tidy the Team: overlapping members, unclear or stale instructions, as drafts the person decides on.",
+            "extensions": {},
+            "kind": "skill",
+            "members": [],
+            "name": "organize",
+            "ordinal": 43,
+            "parent_ref": "team",
+            "plane": "model",
+            "presentation": null,
+            "ref": "team/organize",
+            "role": null,
+            "skill": {
+              "authored_instructions": "> 这是 OC 的动作 `team/organize`。OC 自己不做任何事，下面每一步都由你通过 OC 的工具完成。\n> 开始前用一句话告诉用户你要做什么。写入任何内容之前，先把将要新增、修改的内容完整列给用户，得到明确同意后才写；用户没有同意的部分不写。OC 的工具不能删除内容：需要删除时只列出建议，由用户自己处理。\n> 做完后用几句普通人能看懂的话说明：改了什么、放在哪里、还有什么没做。\n\n# 整理团队：让成员和能力清楚、不重复\n\n改动都以草案提出，用户在 OC 里批准后才生效。OC 的工具不能删除成员或能力，需要删除的只列出建议。\n\n1. 用 `team/ops/inspect/list-roster` 读全部成员，对需要细看的用 `team/ops/inspect/get-role` 读它的说明和能力；\n   用 `team/ops/inspect/list-resources` 看团队里的能力和工具；用 `team/ops/govern/list-drafts` 看还在等决定的草案。\n2. 找出这几类问题：\n   - 两个成员职责重叠，或者同一项能力写在几个成员名下又各说各的；\n   - 说明写不清楚：看不出负责什么、什么时候该找它；\n   - 能力的说明过时，或和成员的职责对不上；\n   - 已经没人用、或指向不存在的东西的成员和能力。\n3. 给用户一份整理方案，每一项说明：是哪个成员或能力、有什么问题、打算怎么改。只改需要改的，不为整齐而重写。\n   拿不准的列为「请你决定」；要删除的只写建议。\n4. 用户同意后，每一项改动提交一份草案，用 `team/ops/govern/create-draft`。正文是一份 YAML，格式必须是：\n   - 改成员的说明：`schema: oc.team-graph-draft/1`、`op: update_profile`、`profile`（成员名）、`description`、`instructions`（改后的全文）；\n   - 改一项能力：`schema: oc.team-graph-draft/1`、`op: update_skill`、`profile`、`skill`（已有能力名）、`description`、`instructions`（改后的全文）。\n   不要加别的字段。`name` 填成员名或能力名，`target_scope` 填 `role`（改成员）或 `resource`（改能力），\n   `kind` 填 `role` 或 `skill`，`title`、`reason`、`effect` 用普通中文写清楚。OC 退回时按它给出的原因改正后再提交。\n5. 告诉用户提交了几份草案，在 OC 的「团队」页面右侧「待决定」里逐份决定；还列出建议用户自己处理的删除项。",
+              "effective_instructions": "> 这是 OC 的动作 `team/organize`。OC 自己不做任何事，下面每一步都由你通过 OC 的工具完成。\n> 开始前用一句话告诉用户你要做什么。写入任何内容之前，先把将要新增、修改的内容完整列给用户，得到明确同意后才写；用户没有同意的部分不写。OC 的工具不能删除内容：需要删除时只列出建议，由用户自己处理。\n> 做完后用几句普通人能看懂的话说明：改了什么、放在哪里、还有什么没做。\n\n# 整理团队：让成员和能力清楚、不重复\n\n改动都以草案提出，用户在 OC 里批准后才生效。OC 的工具不能删除成员或能力，需要删除的只列出建议。\n\n1. 用 `team/ops/inspect/list-roster` 读全部成员，对需要细看的用 `team/ops/inspect/get-role` 读它的说明和能力；\n   用 `team/ops/inspect/list-resources` 看团队里的能力和工具；用 `team/ops/govern/list-drafts` 看还在等决定的草案。\n2. 找出这几类问题：\n   - 两个成员职责重叠，或者同一项能力写在几个成员名下又各说各的；\n   - 说明写不清楚：看不出负责什么、什么时候该找它；\n   - 能力的说明过时，或和成员的职责对不上；\n   - 已经没人用、或指向不存在的东西的成员和能力。\n3. 给用户一份整理方案，每一项说明：是哪个成员或能力、有什么问题、打算怎么改。只改需要改的，不为整齐而重写。\n   拿不准的列为「请你决定」；要删除的只写建议。\n4. 用户同意后，每一项改动提交一份草案，用 `team/ops/govern/create-draft`。正文是一份 YAML，格式必须是：\n   - 改成员的说明：`schema: oc.team-graph-draft/1`、`op: update_profile`、`profile`（成员名）、`description`、`instructions`（改后的全文）；\n   - 改一项能力：`schema: oc.team-graph-draft/1`、`op: update_skill`、`profile`、`skill`（已有能力名）、`description`、`instructions`（改后的全文）。\n   不要加别的字段。`name` 填成员名或能力名，`target_scope` 填 `role`（改成员）或 `resource`（改能力），\n   `kind` 填 `role` 或 `skill`，`title`、`reason`、`effect` 用普通中文写清楚。OC 退回时按它给出的原因改正后再提交。\n5. 告诉用户提交了几份草案，在 OC 的「团队」页面右侧「待决定」里逐份决定；还列出建议用户自己处理的删除项。"
+            },
+            "tool": null,
+            "uses": [
+              "team/ops/inspect/list-roster",
+              "team/ops/inspect/get-role",
+              "team/ops/inspect/list-resources",
+              "team/ops/govern/list-drafts",
+              "team/ops/govern/create-draft"
+            ]
+          },
+          {
+            "dependents": [],
+            "description": "Compare the Team with the person's Projects and Tasks and report missing members and abilities; read only.",
+            "extensions": {},
+            "kind": "skill",
+            "members": [],
+            "name": "gaps",
+            "ordinal": 44,
+            "parent_ref": "team",
+            "plane": "model",
+            "presentation": null,
+            "ref": "team/gaps",
+            "role": null,
+            "skill": {
+              "authored_instructions": "> 这是 OC 的动作 `team/gaps`。OC 自己不做任何事，下面每一步都由你通过 OC 的工具完成。\n> 开始前用一句话告诉用户你要做什么。写入任何内容之前，先把将要新增、修改的内容完整列给用户，得到明确同意后才写；用户没有同意的部分不写。OC 的工具不能删除内容：需要删除时只列出建议，由用户自己处理。\n> 做完后用几句普通人能看懂的话说明：改了什么、放在哪里、还有什么没做。\n\n# 盘点缺什么：看看团队还缺哪些成员和能力\n\n这个动作只读，不改任何东西，也不提交草案。\n\n1. 用 `team/ops/inspect/list-roster` 读全部成员，用 `team/ops/inspect/list-resources` 看团队已有的能力，\n   用 `team/ops/inspect/list-hands` 看能运行成员的 Agent 种类；需要时用 `team/ops/inspect/get-role` 细看某个成员。\n2. 看用户实际在做什么：打开 `project` 模块，用其中的 `list-projects` 看用户的项目；再打开 `work` 模块，\n   用其中的 `list-tasks` 看任务，特别是没有分配成员、或标明缺少某种能力的任务。用户点名了范围就只看那一部分。\n3. 对照两边，找出：\n   - 经常要做、却没有成员负责的事；\n   - 有成员负责、但缺少关键能力的；\n   - 只有一种 Agent 能做、换个 Agent 就没人做的。\n   每一条都要能指回具体的项目或任务；指不回去的不要写。\n4. 告诉用户缺什么、为什么这么判断、先补哪个最值。没有明显缺口就直说。\n5. 用户想补的时候，告诉用户：缺成员用 `team/hire`，缺能力用 `team/capture`；不要自己去做。",
+              "effective_instructions": "> 这是 OC 的动作 `team/gaps`。OC 自己不做任何事，下面每一步都由你通过 OC 的工具完成。\n> 开始前用一句话告诉用户你要做什么。写入任何内容之前，先把将要新增、修改的内容完整列给用户，得到明确同意后才写；用户没有同意的部分不写。OC 的工具不能删除内容：需要删除时只列出建议，由用户自己处理。\n> 做完后用几句普通人能看懂的话说明：改了什么、放在哪里、还有什么没做。\n\n# 盘点缺什么：看看团队还缺哪些成员和能力\n\n这个动作只读，不改任何东西，也不提交草案。\n\n1. 用 `team/ops/inspect/list-roster` 读全部成员，用 `team/ops/inspect/list-resources` 看团队已有的能力，\n   用 `team/ops/inspect/list-hands` 看能运行成员的 Agent 种类；需要时用 `team/ops/inspect/get-role` 细看某个成员。\n2. 看用户实际在做什么：打开 `project` 模块，用其中的 `list-projects` 看用户的项目；再打开 `work` 模块，\n   用其中的 `list-tasks` 看任务，特别是没有分配成员、或标明缺少某种能力的任务。用户点名了范围就只看那一部分。\n3. 对照两边，找出：\n   - 经常要做、却没有成员负责的事；\n   - 有成员负责、但缺少关键能力的；\n   - 只有一种 Agent 能做、换个 Agent 就没人做的。\n   每一条都要能指回具体的项目或任务；指不回去的不要写。\n4. 告诉用户缺什么、为什么这么判断、先补哪个最值。没有明显缺口就直说。\n5. 用户想补的时候，告诉用户：缺成员用 `team/hire`，缺能力用 `team/capture`；不要自己去做。"
+            },
+            "tool": null,
+            "uses": [
+              "team/ops/inspect/list-roster",
+              "team/ops/inspect/get-role",
+              "team/ops/inspect/list-resources",
+              "team/ops/inspect/list-hands"
             ]
           },
           {
