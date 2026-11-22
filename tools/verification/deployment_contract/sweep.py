@@ -3,15 +3,16 @@
 
 Rebuilt e2e, layer A. Instead of transcribing brain-mcp-era cases, this derives
 the test target from the LIVE wire: walk every root role via contexture_discover
-/ contexture_open, collect the whole tool surface, then probe each tool through
-`contexture_invoke_read_only` and classify the outcome. This is a black-box map
-of what the new architecture actually exposes AND where its read/write /
-ownership boundaries sit.
+/ contexture_open, collect the whole tool surface, classify disclosed write and
+required-argument contracts without calling them, then probe only empty-argument
+read tools through `contexture_invoke_read_only`. This is a black-box map of what
+the new architecture actually exposes AND where its read/write / ownership
+boundaries sit.
 
-Why read-only is safe: a write tool invoked through invoke_read_only is REFUSED
-by the gateway ("… is not read-only, so it must be run through contexture_invoke")
-— it never executes. So the sweep mutates nothing, and that refusal is itself a
-boundary signal (the tool is write-classified, correctly).
+Why read-only is safe: current Contexture tool descriptors disclose `read_only`
+and their input schema. The sweep never calls a declared write, and it never
+calls a read that requires a fixture. The remaining invocations use the
+gateway's read-only door, so the sweep cannot mutate product state.
 
 Classification per tool:
   read-ok    invoke_read_only returned business data      → readable capability
@@ -51,28 +52,39 @@ def _open(ep, ref):
 
 
 def collect_tools(ep):
-    """BFS the role tree; return (tools, roster) where tools is a list of refs and
-    roster maps a container role -> child-role count."""
+    """BFS the role tree and retain stable logical paths beside opaque refs.
+
+    Contexture refs are instance-bound capabilities.  They are deliberately not
+    stable across runtime instances, so release drift must be compared through
+    the disclosed role/tool names while calls continue to use the live ref.
+    """
     is_err, disc = mcp_call.call(ep, "contexture_discover", {})
     if is_err:
         raise RuntimeError(f"discover failed: {disc}")
-    roots = [r["ref"] for r in disc.get("roles", [])]
+    roots = [
+        (r["ref"], r.get("name") or r["ref"])
+        for r in disc.get("roles", [])
+    ]
     tools, roster, seen = [], {}, set()
     queue = list(roots)
     while queue:
-        ref = queue.pop(0)
+        ref, path = queue.pop(0)
         if ref in seen:
             continue
         seen.add(ref)
         node, err = _open(ep, ref)
         if err:
-            tools.append((ref, "__open__", err))
+            tools.append((ref, f"{path}/__open__", "__open__", None, {}, err))
             continue
         children = node.get("roles", []) or []
         if children:
-            roster[ref] = len(children)
+            roster[path] = len(children)
         for t in node.get("tools", []) or []:
-            tools.append((t.get("ref"), t.get("name"), None))
+            name = t.get("name") or "__unnamed__"
+            tools.append((
+                t.get("ref"), f"{path}/{name}", name,
+                t.get("read_only"), t.get("input_schema") or {}, None,
+            ))
         # Team is intentionally fanned out into seat-specific projections. They
         # still are public tools (and team/ops owns unique control operations),
         # so a release sweep must walk them instead of treating roster size as
@@ -80,7 +92,8 @@ def collect_tools(ep):
         for c in children:
             cref = c.get("ref")
             if cref and cref not in seen:
-                queue.append(cref)
+                child_name = c.get("name") or cref
+                queue.append((cref, f"{path}/{child_name}"))
         # Contexture process contracts are Role members disclosed through
         # dedicated edges rather than the ordinary child-role collection.
         # Follow them explicitly so the live wire baseline covers their tools.
@@ -91,15 +104,18 @@ def collect_tools(ep):
                 else process
             )
             if process_ref and process_ref not in seen:
-                queue.append(process_ref)
-    # de-dup tool refs, preserve order
+                process_name = (
+                    process.get("name") if isinstance(process, dict) else None
+                ) or process_key.replace("_", "-")
+                queue.append((process_ref, f"{path}/{process_name}"))
+    # De-duplicate logical paths while retaining each path's live capability.
     uniq, out = set(), []
-    for ref, name, err in tools:
-        key = ref or name
+    for ref, path, name, read_only, input_schema, err in tools:
+        key = path
         if key in uniq:
             continue
         uniq.add(key)
-        out.append((ref, name, err))
+        out.append((ref, path, name, read_only, input_schema, err))
     return out, roster
 
 
@@ -109,7 +125,23 @@ ARG_HINT = re.compile(r"argument|required|missing|validation|schema|field|param|
 DENY_HINT = re.compile(r"scope|owner|forbidden|unauthor|principal|permission|denied", re.I)
 
 
-def classify(ep, ref):
+def classify(ep, ref, read_only, input_schema):
+    # The current wire explicitly discloses the door.  Do not deliberately send
+    # a mutating capability through the read-only door just to rediscover the
+    # same fact as a wrong_door error.
+    if read_only is False:
+        return "write", "declared read_only=false"
+
+    # An empty-argument sweep cannot exercise a schema with required fields.
+    # Classify that boundary from the published schema instead of turning the
+    # expected binding-contract refusal into a release failure.
+    required = (
+        input_schema.get("required", [])
+        if isinstance(input_schema, dict) else []
+    )
+    if required:
+        return "needs-args", "required=" + ",".join(required)
+
     try:
         is_err, payload = mcp_call.call(ep, "contexture_invoke_read_only",
                                         {"ref": ref, "arguments": {}})
@@ -149,30 +181,36 @@ def main(argv):
 
     tools, roster = collect_tools(ep)
     rows = []
-    for ref, name, err in tools:
+    for ref, path, name, read_only, input_schema, err in tools:
         if err:
-            rows.append({"ref": ref, "class": "unreachable", "note": err})
+            rows.append({
+                "path": path, "ref": ref, "name": name,
+                "read_only": read_only, "class": "unreachable", "note": err,
+            })
             continue
-        cls, note = classify(ep, ref)
-        rows.append({"ref": ref, "class": cls, "note": note})
+        cls, note = classify(ep, ref, read_only, input_schema)
+        rows.append({
+            "path": path, "ref": ref, "name": name,
+            "read_only": read_only, "class": cls, "note": note,
+        })
 
-    # Capability-surface drift: compare the live tool-ref set against a committed
+    # Capability-surface drift: compare live logical paths against a committed
     # baseline. First run establishes it; later runs flag added/removed tools —
     # the real "did the surface change unexpectedly" signal. (The .gen manifests
     # are a DIFFERENT projection — logical op names, not the gateway tool tree —
     # so they cannot be reconciled leaf-for-leaf; that comparison was noise.)
-    wire_refs = sorted({r["ref"] for r in rows if r["ref"]})
+    wire_paths = sorted({r["path"] for r in rows if r["path"]})
     baseline_path = HERE / "wire-baseline.json"
     update_baseline = "--update-baseline" in sys.argv
     added, removed, baseline_state = [], [], "matched"
     if baseline_path.is_file() and not update_baseline:
         base = set(json.loads(baseline_path.read_text(encoding="utf-8")).get("tools", []))
-        added = sorted(set(wire_refs) - base)
-        removed = sorted(base - set(wire_refs))
+        added = sorted(set(wire_paths) - base)
+        removed = sorted(base - set(wire_paths))
         baseline_state = "drift" if (added or removed) else "matched"
     else:
         baseline_path.write_text(json.dumps(
-            {"schema": "oc.wire-baseline/1", "tools": wire_refs},
+            {"schema": "oc.wire-baseline/1", "tools": wire_paths},
             ensure_ascii=False, indent=2), encoding="utf-8")
         baseline_state = "established"
 
@@ -185,7 +223,7 @@ def main(argv):
         "endpoint": ep,
         "totals": {"tools": len(rows), "roster_containers": roster},
         "by_class": summary,
-        "drift": {"baseline": baseline_state, "tools": len(wire_refs),
+        "drift": {"baseline": baseline_state, "tools": len(wire_paths),
                   "added": added, "removed": removed},
         "tools": rows,
     }
@@ -206,7 +244,7 @@ def main(argv):
     for cls in ("read-ok", "write", "needs-args", "denied", "error", "unreachable"):
         if summary.get(cls):
             print(f"  {cls:11s} {summary[cls]}")
-    print(f"\nsurface drift vs baseline: {baseline_state} ({len(wire_refs)} tools)")
+    print(f"\nsurface drift vs baseline: {baseline_state} ({len(wire_paths)} tools)")
     if added:
         print(f"  + added ({len(added)}): {', '.join(added[:20])}"
               + (" …" if len(added) > 20 else ""))
@@ -217,7 +255,7 @@ def main(argv):
     if sus:
         print(f"\nsuspicious ({len(sus)}):")
         for r in sus:
-            print(f"  [{r['class']}] {r['ref']} — {r['note']}")
+            print(f"  [{r['class']}] {r['path']} — {r['note']}")
     # Capability additions/removals are release-significant. A sweep that only
     # prints drift but exits zero silently blesses an unreviewed public surface.
     return exit_code
