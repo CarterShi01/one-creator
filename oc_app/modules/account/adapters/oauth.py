@@ -189,6 +189,11 @@ def _new_refresh(*, client_id: str, owner: str, scopes: list[str], resource: str
     }
 
 
+def _unexpired(rows: list[dict], now: datetime) -> list[dict]:
+    """Drop refresh rows that can never be used again (06-F36); writes keep the table bounded."""
+    return [row for row in rows if (_parse(row.get("expires_at")) or now) > now]
+
+
 def _token_result(access: dict, refresh_token: str) -> dict:
     return {
         "access_token": access["token"], "token_type": "Bearer",
@@ -229,7 +234,7 @@ def exchange_code(*, code: str, client_id: str, redirect_uri: str,
             client_id=client_id, owner=owner, scopes=scopes, resource=resource,
             access_label=access["label"], account_epoch=account_epoch, now=now,
         )
-        refresh_rows = _refresh_rows()
+        refresh_rows = _unexpired(_refresh_rows(), now)
         refresh_rows.append(refresh)
         current().save("oc_account_oauth_refresh", refresh_rows)
         row["consumed_at"] = _iso(now)
@@ -272,6 +277,7 @@ def exchange_refresh(*, refresh_token: str, client_id: str, scopes: list[str],
         )
         row["revoked"] = True
         row["rotated_at"] = _iso(now)
+        rows = _unexpired(rows, now)
         rows.append(replacement)
         current().save("oc_account_oauth_refresh", rows)
         return _token_result(access, replacement_token)

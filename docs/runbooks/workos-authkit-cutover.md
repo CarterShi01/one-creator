@@ -61,11 +61,10 @@ Private OC App (Instance; set by the Personal installer in
 OC_IDENTITY_PROVIDER=home_handoff
 OC_OFFICIAL_HOME_ORIGIN=https://oc.enjoyapier.cloud
 OC_HOME_HANDOFF_VERIFY_PUBLIC_KEY_B64=<official handoff public key>
-OC_IDENTITY_ASSERTION_SECRET=<per-Instance secret; only for /v1/account/identity-session tooling>
 ```
 
-`OC_IDENTITY_ASSERTION_SECRET`, `OC_ACCOUNT_SESSION_SECRET` and the official
-handoff signing key are different secrets with different authority. Do not
+`OC_ACCOUNT_SESSION_SECRET` and the official handoff signing key are
+different secrets with different authority. Do not
 reuse any of them as the WorkOS key.
 
 ## First Owner and existing deployments

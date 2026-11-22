@@ -11,7 +11,7 @@ from oc_app.modules.distribution.application.service import DistributionApplicat
 
 class WindowsEntrypointTests(unittest.TestCase):
     def setUp(self):
-        self.api = DistributionApplication(None, ShellLauncherRenderer(), None)
+        self.api = DistributionApplication(None, ShellLauncherRenderer())
         async def authenticate(_):
             raise AssertionError("public bootstrap must not issue or verify credentials")
         self.http = DistributionHttpApplication(authenticate, self.api)

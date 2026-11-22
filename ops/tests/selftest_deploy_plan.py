@@ -50,7 +50,6 @@ def main() -> int:
     assert "OC_NOTEBOOK_DIR" not in base.required_env
     assert set(base.required_env) >= {
         "OC_TS_IP", "OC_STORAGE_ROOT", "HANDS_WORKSPACE",
-        "OC_IDENTITY_ASSERTION_SECRET",
         "OC_WINDOWS_HAND_IP",
         "OC_OPENVIKING_URL", "OC_OPENVIKING_API_KEY", "OC_OPENVIKING_ROOT_URI",
         "OC_OPENVIKING_CONFIG_FILE", "OC_OPENVIKING_UID", "OC_OPENVIKING_GID",
@@ -578,7 +577,7 @@ def main() -> int:
     assert contexture_mount in stack["services"]["information-delivery-worker"]["volumes"]
     assert "/opt/contexture" in stack["services"]["information-delivery-worker"]["environment"][1]
     oc_app_environment = stack["services"]["oc-app"]["environment"]
-    assert any(value.startswith("OC_IDENTITY_ASSERTION_SECRET=") for value in oc_app_environment)
+    assert not any(value.startswith("OC_IDENTITY_ASSERTION_SECRET=") for value in oc_app_environment)
     assert "OC_IDENTITY_ISSUER=${OC_IDENTITY_ISSUER:-https://api.workos.com/}" in oc_app_environment
     assert "./hands:/one-creator/hands:ro" in stack["services"]["oc-architecture"]["volumes"]
     assert not {"omnigent-server", "prefect-server", "work-automation"} & set(stack["services"])
@@ -591,7 +590,7 @@ def main() -> int:
         assert retired not in application_dockerfile.lower()
     secret_refs = next(content for path, content in outputs.items() if path.endswith("secret-refs.json"))
     assert '"OC_ACCOUNT_SESSION_SECRET"' in secret_refs
-    assert '"OC_IDENTITY_ASSERTION_SECRET"' in secret_refs
+    assert '"OC_IDENTITY_ASSERTION_SECRET"' not in secret_refs
     with tempfile.TemporaryDirectory(prefix="oc-expand-", dir="/tmp") as raw:
         expansion_env = Path(raw) / ".env"
         expansion_env.write_text("OC_TEST_HOST=127.0.0.1\nOC_TEST_EMPTY=\n", encoding="utf-8")

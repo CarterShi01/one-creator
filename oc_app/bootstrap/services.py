@@ -30,7 +30,7 @@ from ..modules.reconciliation.application import (
 )
 from ..modules.account.adapters import users as account_users
 from ..modules.account.application import AccountApplication
-from ..modules.account.domain import AccountActor, PERMISSION_IDS
+from ..modules.account.domain import AccountActor
 from ..modules.account.adapters import credentials as account_credentials
 from ..modules.account.adapters import device_authorizations as account_device_authorizations
 from ..modules.account.adapters import session_tokens as account_session_tokens
@@ -38,6 +38,7 @@ from ..modules.account.adapters import oauth as account_oauth
 from ..modules.account.adapters.sql_store import AccountStore
 from ..modules.authorization.adapters import AccountPrincipalDirectory, SqlAuthorizationRepository
 from ..modules.authorization.application import AuthorizationService
+from ..modules.authorization.domain.capabilities import CAPABILITY_IDS, catalog_projection
 from ..modules.authorization.domain.model import AccessRequest, ResourceScope
 from ..modules.work.adapters import (
     ContentTaskContextStorage, ObjectDbLeaseRepository, ObjectDbPlanReceiptRepository,
@@ -65,7 +66,7 @@ from ..modules.resident.adapters.configuration import (
 )
 from ..modules.resident.application import ResidentApplication, ResidentProviderRegistration
 from ..modules.distribution.adapters import (
-    MetadataAuditSink, PrebuiltReleaseCatalog, ShellLauncherRenderer,
+    PrebuiltReleaseCatalog, ShellLauncherRenderer,
 )
 from ..modules.distribution.application import DistributionApplication
 from ..modules.audit.adapters import ObjectDbReceiptRepository
@@ -146,7 +147,7 @@ class ApplicationServices:
         self._test_principal = principal
         self._test_allowed_projects = tuple(allowed_projects or ())
         self._test_founder = bool(founder)
-        self._test_permissions = frozenset(PERMISSION_IDS if permissions is None else permissions)
+        self._test_permissions = frozenset(CAPABILITY_IDS if permissions is None else permissions)
         self.tenant_id = str(tenant_id or os.environ.get("OC_TENANT_ID") or "oc").strip()
         self._authorization_enforced = (
             os.environ.get("OC_AUTHORIZATION_ENFORCED") == "1"
@@ -324,6 +325,7 @@ class ApplicationServices:
             device_authorizations=self.account_store.adapter(account_device_authorizations),
             audit=self._audit_account_lifecycle,
             changes=self.resource_changes,
+            capability_catalog=catalog_projection,
         )
         self.authorization_repository = SqlAuthorizationRepository(factory=self.relational)
         self.authorization_api = AuthorizationService(
@@ -533,7 +535,7 @@ class ApplicationServices:
             reporter=lambda: self.caller().principal_id,
             result_ref_authorize=self._authorize_resident_result_ref)
         self.distribution_api = DistributionApplication(
-            PrebuiltReleaseCatalog(), ShellLauncherRenderer(), MetadataAuditSink(self.audit_api)
+            PrebuiltReleaseCatalog(), ShellLauncherRenderer(),
         )
     def _planning_context_closure(self, project: str, byte_budget: int) -> dict:
         """Read one Project's Resource closure without changing state."""

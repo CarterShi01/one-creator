@@ -87,9 +87,15 @@ def strict_json(data):
         raise ValueError('invalid source JSON (content suppressed)') from None
 
 
+def _retired_account_import(_documents):
+    raise ValueError('Account JSON import is retired; only explicit empty initialization remains')
+
+
 def owner_contract(dataset):
     if dataset == 'account':
-        from oc_app.modules.account.adapters.migration import convert
+        # The legacy JSON converter is gone (round two 06-F30); an Account
+        # dataset is created only by explicit empty initialization.
+        convert = _retired_account_import
         tables=('oc_account_user','oc_account_credential','oc_account_device')
     elif dataset == 'team':
         from oc_app.modules.team.adapters.migration import convert

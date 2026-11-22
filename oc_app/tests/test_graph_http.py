@@ -178,7 +178,6 @@ async def journey(*, team_root=False):
 
         services.distribution_api = DistributionApplication(
             MaterialRelease(), services.distribution_api.launcher_renderer,
-            services.distribution_api.audit,
         )
         surface = build_http_api(services, authenticator)
         # Test-only explicit translation to existing owner APIs. Production
@@ -542,7 +541,7 @@ class ManagedHttpJourneyTests(unittest.IsolatedAsyncioTestCase):
             scopes = [
                 ("GET", "/setup"), ("GET", "/oc"), ("GET", "/v1/account/self"),
                 ("GET", "/v1/notifications/stream"), ("GET", "/v1/messages/stream"),
-                ("POST", "/v1/bootstrap/sessions"),
+                ("POST", "/v1/account/autopilot/registrations"),
             ]
             for method, path in scopes:
                 self.assertFalse(j.app.requires_catalog({"method": method, "path": path}), path)

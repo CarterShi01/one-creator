@@ -41,13 +41,6 @@ def _may_read(principal: Principal) -> bool:
     )
 
 
-def _may_write(principal: Principal) -> bool:
-    return _may_read(principal) and bool(
-        "distribution:write-receipt" in set(principal.scopes)
-        or principal.claims.get("credential_kind") in HUMAN_SESSION_KINDS
-    )
-
-
 async def _bytes(send: Any, status: int, body: bytes, content_type: str, *, head: bool = False) -> None:
     await send({"type": "http.response.start", "status": status, "headers": [
         (b"content-type", content_type.encode("ascii")),
@@ -55,26 +48,6 @@ async def _bytes(send: Any, status: int, body: bytes, content_type: str, *, head
         (b"content-length", str(len(body)).encode()),
     ]})
     await send({"type": "http.response.body", "body": b"" if head else body})
-
-
-async def _body(receive: Any, maximum: int = 16 * 1024) -> dict:
-    value = bytearray()
-    while True:
-        message = await receive()
-        if message.get("type") != "http.request":
-            continue
-        value.extend(message.get("body") or b"")
-        if len(value) > maximum:
-            raise ValueError("body_too_large")
-        if not message.get("more_body"):
-            break
-    try:
-        document = json.loads(value or b"{}")
-    except (UnicodeDecodeError, json.JSONDecodeError) as error:
-        raise ValueError("invalid_json") from error
-    if not isinstance(document, dict):
-        raise ValueError("body_must_be_object")
-    return document
 
 
 class DistributionHttpApplication:
@@ -147,9 +120,6 @@ class DistributionHttpApplication:
             principal_id=principal.subject,
             actor_ref=f"principal://{principal.subject}",
             may_read=True if self.access_resolver is not None else _may_read(principal),
-            may_write_receipt=(
-                True if self.access_resolver is not None else _may_write(principal)
-            ),
         )
         try:
             if method in {"GET", "HEAD"} and path.startswith("/v1/distribution/targets/") and path.endswith("/manifest"):
@@ -177,11 +147,6 @@ class DistributionHttpApplication:
                     principal, lambda: self.api.bundle(target, manifest, actor), threaded=False,
                 )
                 await _bytes(send, 200, payload.body, payload.content_type, head=head)
-                return
-            if method == "POST" and path == "/v1/distribution/receipts":
-                document = await _body(receive)
-                result = self.api.append_receipt(document, actor)
-                await _json(send, 201, result)
                 return
         except LookupError as error:
             await _json(send, 404, {"error": str(error)})

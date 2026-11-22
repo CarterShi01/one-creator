@@ -34,7 +34,6 @@ services:
       OC_PREVIEW_SESSION_TTL_SEC: ${OC_PREVIEW_SESSION_TTL_SEC:-2592000}
       OC_IDENTITY_PROVIDER: ${OC_IDENTITY_PROVIDER:-workos}
       OC_IDENTITY_ISSUER: ${OC_IDENTITY_ISSUER:-https://api.workos.com/}
-      OC_IDENTITY_ASSERTION_SECRET: ${OC_IDENTITY_ASSERTION_SECRET:?identity assertion secret required}
       OC_HOME_ENABLED: "1"
       OC_HOME_STATE_DIR: /var/lib/contextoctopus-home
       OC_HOME_CLAIM_HASH_SECRET_B64: ${OC_HOME_CLAIM_HASH_SECRET_B64:?claim hash secret required}

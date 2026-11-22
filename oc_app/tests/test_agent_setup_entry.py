@@ -32,7 +32,7 @@ class SetupEntryTests(unittest.TestCase):
     def test_actual_anonymous_app_route_matches_generated_gateway_and_has_no_credentials(self):
         async def authenticate(_request):
             raise AssertionError("Public setup must not authenticate a user")
-        api = DistributionApplication(None, ShellLauncherRenderer(), None)
+        api = DistributionApplication(None, ShellLauncherRenderer())
         application = DistributionHttpApplication(authenticate, api)
         with mock.patch.dict(os.environ, {"OC_APP_PUBLIC_URL": "https://my-oc.example"}):
             status, body = asyncio.run(request(application, "/api/setup"))

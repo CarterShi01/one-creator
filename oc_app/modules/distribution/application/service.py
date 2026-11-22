@@ -4,8 +4,8 @@ import json
 from urllib.parse import urlsplit, urlunsplit
 
 from ..api import DistributionActor, DistributionPayload
-from ..domain import normalize_receipt, require_read
-from .ports import AuditSink, LauncherRenderer, ReleaseCatalog
+from ..domain import require_read
+from .ports import LauncherRenderer, ReleaseCatalog
 
 
 def _public_url(value: str) -> str:
@@ -21,7 +21,6 @@ def _public_url(value: str) -> str:
 class DistributionApplication:
     releases: ReleaseCatalog
     launcher_renderer: LauncherRenderer
-    audit: AuditSink
 
     def launcher(self, base_url: str) -> DistributionPayload:
         return DistributionPayload(self.launcher_renderer.render(base_url), "text/x-shellscript; charset=utf-8")
@@ -106,9 +105,6 @@ OC 的「Agent 与连接」里；登记之后才会显示它的种类和服务�
     def bundle(self, target: str, manifest: bool, actor: DistributionActor) -> DistributionPayload:
         require_read(actor)
         return DistributionPayload(self.releases.bundle(target, manifest), "application/json" if manifest else "application/gzip")
-
-    def append_receipt(self, command: dict, actor: DistributionActor) -> dict:
-        return self.audit.append(normalize_receipt(command, actor))
 
 
 __all__ = ["DistributionApplication"]

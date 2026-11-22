@@ -142,8 +142,6 @@ services:
     - OC_GATEWAY_TOKEN=${OC_GATEWAY_TOKEN:?OC Gateway bearer token required}
     - OC_ACCOUNT_SESSION_SECRET=${OC_ACCOUNT_SESSION_SECRET:?32+ byte Account session
       secret required}
-    - OC_IDENTITY_ASSERTION_SECRET=${OC_IDENTITY_ASSERTION_SECRET:?32+ byte Panel-to-Account
-      identity assertion secret required}
     - OC_IDENTITY_ISSUER=${OC_IDENTITY_ISSUER:-https://api.workos.com/}
     - OC_ACCOUNT_SESSION_TTL_SECONDS=${OC_ACCOUNT_SESSION_TTL_SECONDS:-43200}
     - OC_APP_ALLOWED_HOSTS=${OC_APP_ALLOWED_HOSTS:-oc-app:*,localhost:*,127.0.0.1:*,100.*:*}

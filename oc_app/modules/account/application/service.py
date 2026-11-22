@@ -12,7 +12,7 @@ from oc_app.platform.invocation import require_permission
 from oc_app.platform.change_emission import emit_change
 from oc_app.platform.resource_changes import ChangePublisher
 
-from ..domain import ACCOUNT_MANAGE, AccountActor, catalog_projection
+from ..domain import ACCOUNT_MANAGE, AccountActor
 from .ports import AccountStore, CredentialStore, DeviceAuthorizationStore, SessionTokenIssuer
 
 
@@ -28,6 +28,8 @@ class AccountApplication:
     authorization_reconcile: Callable[[dict], dict] | None = None
     access_administration: Any | None = None
     changes: ChangePublisher | None = None
+    #: Authorization's capability catalog, the only one (06-F16).
+    capability_catalog: Callable[[], dict] | None = None
 
     def _audit_lifecycle(
         self, actor: AccountActor, action: str, target: str, revision: int,
@@ -186,16 +188,18 @@ class AccountApplication:
         return self._with_lifecycle_receipt(result, actor, "sessions-revoked", user_id)
 
     def permission_catalog(self) -> dict:
-        return {"ok": True, "catalog": catalog_projection()}
+        if self.capability_catalog is None:
+            raise RuntimeError("authorization_unavailable")
+        return {"ok": True, "catalog": self.capability_catalog()}
+
+    def _access_administration(self) -> Any:
+        # Capability assignments live only in Authorization (06-F17).
+        if self.access_administration is None:
+            raise RuntimeError("authorization_unavailable")
+        return self.access_administration
 
     def get_account_permissions(self, user_id: str) -> dict:
-        if self.access_administration is not None:
-            return self.access_administration.get_member(user_id)
-        self._account_manager()
-        account = self.accounts.get(user_id)
-        if account is None:
-            return {"ok": False, "error": "not_found"}
-        return {"ok": True, "user": account}
+        return self._access_administration().get_member(user_id)
 
     def set_account_permissions(
         self,
@@ -204,22 +208,9 @@ class AccountApplication:
         permission_overrides: dict[str, bool] | None,
         expected_revision: int,
     ) -> dict:
-        if self.access_administration is not None:
-            return self.access_administration.set_account_permissions(
-                user_id, permission_profile, permission_overrides,
-                expected_revision,
-            )
-        actor = self._account_manager()
-        result = self.accounts.set_permissions(
-            user_id,
-            permission_profile,
-            permission_overrides,
+        return self._access_administration().set_account_permissions(
+            user_id, permission_profile, permission_overrides,
             expected_revision,
-        )
-        if result.get("changed") is not True:
-            return result
-        return self._with_lifecycle_receipt(
-            result, actor, "permissions-updated", user_id,
         )
 
     def list_account_credentials(self, user_id: str) -> list[dict]:

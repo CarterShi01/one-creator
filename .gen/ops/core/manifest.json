@@ -2,7 +2,7 @@
   "schema": "oc.runtime-build/1",
   "environment": "core",
   "source": "ops/environments/core.yaml",
-  "content_digest": "sha256:cc1ea1658d694ec2385ed0794d1a3b976385191d39da9a434183228fc215ab43",
+  "content_digest": "sha256:0241e88b17451e958cf0f64b9fc301759aac2b777af993cd8f90f4df7e21a3cf",
   "provenance": [
     {
       "unit": "substrate/inference/router",
@@ -27,7 +27,7 @@
     {
       "unit": "oc-app",
       "fragment": "oc_app/runtime/compose.yaml",
-      "sha256": "05d4d925c716b19270423ef8bce1b691d59eb2e03322bc453f938fa0627bf2aa"
+      "sha256": "4582664bf97d92293debe4017c77060a5d7fe186c917688bf1819a904bcbff35"
     }
   ],
   "source_locks": [

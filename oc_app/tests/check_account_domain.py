@@ -27,18 +27,21 @@ async def check() -> None:
             channels = OneCreatorChannels(
                 principal="carter", founder=True,
                 goal_db_path=Path(directory) / "object.db",
+                authorization_enforced=True,
             )
+            # Capabilities live only in Authorization (06-F16/F17): provision
+            # the owner's tenant the way a first sign-in does.
+            channels.access_admin_api.reconcile_account(channels.account_api.get_account("carter"))
             api = SystemAPI(compile_parts(name="account", roots=(AccountRole,), channels=channels).disclosure)
             mine = await api.invoke_read_only("account/get-my-account")
             listed = await api.invoke_read_only("account/list-accounts")
             assert mine["account"]["id"] == "carter" and len(listed["users"]) == 1
-            assert mine["account"]["effective_permissions"][-1] == "team.optimize"
-            assert "account.manage" in mine["account"]["effective_permissions"]
+            # Account's retained permission columns are not shown any more.
+            assert "effective_permissions" not in mine["account"]
             catalog = await api.invoke_read_only("account/permission-catalog")
-            assert catalog["catalog"]["version"] == 3
-            assert len(catalog["catalog"]["permissions"]) == 8
-            assert "assistant.use" not in {
-                item["id"] for item in catalog["catalog"]["permissions"]
+            assert catalog["catalog"]["version"] == 4
+            assert {item["id"] for item in catalog["catalog"]["capabilities"]} == {
+                "team.govern", "team.optimize", "information.manage", "architecture.use",
             }
             epoch = await api.invoke_read_only("account/account-session-epoch", {"user_id": "carter"})
             assert epoch["epoch"] == 1
@@ -47,45 +50,49 @@ async def check() -> None:
             })
             assert invited["ok"] and invited["email"] == "li-hua@example.test"
             assert invited["user"]["status"] == "invited"
-            assert "account.manage" not in invited["user"]["effective_permissions"]
             permissions = await api.invoke_read_only(
                 "account/get-account-permissions", {"user_id": "li-hua"}
             )
-            assert permissions["user"]["permission_revision"] == 1
+            assert "account.manage" not in permissions["user"]["effective_permissions"]
+            revision = permissions["user"]["permission_revision"]
             changed = await api.invoke(
                 "account/set-account-permissions",
                 {
                     "user_id": "li-hua",
                     "permission_profile": "full-collaborator",
-                    "permission_overrides": {"automation.manage": False},
-                    "expected_revision": 1,
+                    "permission_overrides": {"team.optimize": False},
+                    "expected_revision": revision,
                 },
             )
             assert changed["ok"] and changed["changed"]
-            assert changed["user"]["permission_revision"] == 2
-            assert "automation.manage" not in changed["user"]["effective_permissions"]
-            conflict = await api.invoke(
-                "account/set-account-permissions",
-                {
-                    "user_id": "li-hua",
-                    "permission_profile": "full-collaborator",
-                    "permission_overrides": {},
-                    "expected_revision": 1,
-                },
-            )
-            assert conflict["error"] == "revision_conflict"
-            assert conflict["current"]["permission_revision"] == 2
+            assert changed["user"]["permission_revision"] == revision + 1
+            assert "team.optimize" not in changed["user"]["effective_permissions"]
+            try:
+                await api.invoke(
+                    "account/set-account-permissions",
+                    {
+                        "user_id": "li-hua",
+                        "permission_profile": "full-collaborator",
+                        "permission_overrides": {},
+                        "expected_revision": revision,
+                    },
+                )
+            except Exception:
+                pass  # Authorization refuses the stale revision (the Tool masks the reason)
+            else:
+                raise AssertionError("a stale permission revision was accepted")
             suspended = await api.invoke("account/set-account-status", {"user_id": "li-hua", "status": "suspended"})
             revoked = await api.invoke("account/revoke-account-sessions", {"user_id": "li-hua"})
             assert suspended["user"]["status"] == "suspended" and revoked["user"]["session_epoch"] == 3
-            assert invited.get("lifecycle_receipt") and changed.get("lifecycle_receipt")
+            assert invited.get("lifecycle_receipt")
             receipts = channels.audit_api.list_security_receipts(limit=20)["records"]
             account_receipts = [row for row in receipts if row["receipt_id"].startswith("account:")]
-            assert len(account_receipts) == 4
+            assert len(account_receipts) == 3
             assert {row["actor"] for row in account_receipts} == {"carter"}
             assert all(row["target_refs"] == ["cockpit://account/li-hua"] for row in account_receipts)
             member = SystemAPI(compile_parts(name="account", roots=(AccountRole,), channels=OneCreatorChannels(
-                principal="member", goal_db_path=Path(directory) / "object.db")).disclosure)
+                principal="member", goal_db_path=Path(directory) / "object.db",
+                authorization_enforced=True)).disclosure)
             member_catalog = await member.invoke_read_only("account/permission-catalog")
             assert member_catalog["ok"]
             own = await member.invoke_read_only("account/account-session-epoch", {"user_id": "member"})
@@ -109,7 +116,7 @@ async def check() -> None:
                         "user_id": "li-hua",
                         "permission_profile": "full-collaborator",
                         "permission_overrides": {},
-                        "expected_revision": 2,
+                        "expected_revision": revision + 1,
                     },
                 )
             except Exception as error:

@@ -311,6 +311,8 @@ USER_FIELDS = ('id','display_name','role','status','session_epoch','permission_p
                'last_login_at','preferences')
 CREDENTIAL_FIELDS = ('hash','label','owner','engine','kind','issued_at','expires_at',
                      'revoked','projects','last_seen','migrated')
+_RETAINED_PERMISSION_COLUMNS = {'permission_profile': 'full-collaborator',
+                                'permission_overrides': {}, 'permission_revision': 1}
 OAUTH_CLIENT_FIELDS = ('client_id','client_name','redirect_uris','grant_types',
                        'token_endpoint_auth_method','created_at','revoked')
 OAUTH_CODE_FIELDS = ('hash','client_id','owner','redirect_uri','scopes','resource',
@@ -325,9 +327,12 @@ def encode(table, original):
         if any(row.get(key) is not None for key in row
                if key == 'password' or key.startswith('password_')):
             raise ValueError('local_password_storage_retired')
-        from .users import _normalize_permission_fields
-        _normalize_permission_fields(row)
         result = {k: row.get(k) for k in USER_FIELDS}
+        # Capabilities live in Authorization (oc_capability_assignment). These
+        # NOT NULL columns are retained but neither read nor changed (06-F17).
+        for k, default in _RETAINED_PERMISSION_COLUMNS.items():
+            if result[k] is None:
+                result[k] = default
         for k in ('permission_overrides', 'preferences'):
             result[k] = _json(result[k]) if result[k] is not None else None
         result['extra'] = _json({k:v for k,v in row.items() if k not in USER_FIELDS})
@@ -386,8 +391,7 @@ def decode(table, row):
 
 
 WRITES = frozenset({'set_permissions', 'set_status','revoke_sessions','ensure_owner',
-                   'issue','register_digest',
-                   'register_provisioned','revoke','start','approve','exchange',
+                   'issue','revoke','revoke_oauth_client','start','approve','exchange',
                    'register_client','authorize','exchange_code','exchange_refresh',
                    'revoke_token', 'revoke_session',
                    'invite_identity',
@@ -414,8 +418,7 @@ class BoundAdapter:
                     raise SqlStorageError('nested Account operation crosses factory boundary')
                 store = parent
             with bind(store):
-                write = name in WRITES or (name == 'permission_migration_report' and kwargs.get('apply'))
-                if write:
+                if name in WRITES:
                     with store.transaction():
                         return function(*args, **kwargs)
                 return function(*args, **kwargs)

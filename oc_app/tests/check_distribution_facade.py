@@ -60,7 +60,7 @@ def main() -> int:
             "OC_APP_TOKEN_VERIFIER": "oc_app.bootstrap.authentication:EnvironmentTokenVerifier",
             "OC_APP_TOKENS_JSON": json.dumps({token: {
                 "subject": "distribution-test",
-                "scopes": ["distribution:read", "distribution:write-receipt"],
+                "scopes": ["distribution:read"],
             }}),
             "OC_APP_AUTH_ISSUER": base,
             "OC_APP_AUTH_RESOURCE": base + "/mcp",
@@ -140,19 +140,17 @@ def main() -> int:
                 assert error.code == 404
             else:
                 raise AssertionError("path traversal was accepted")
-            receipt = json.loads(_request(base + "/v1/distribution/receipts", token=token, body={
-                "receipt_id": "facade-test", "target": "claude-code",
-                "digest": digest, "outcome": "verified", "evidence_refs": [],
-                "context_refs": ["team://construction/ta_123", "team://draft/trd_123"],
-            }).read())
-            assert receipt["ok"]
-            assert receipt["record"]["target_refs"][-2:] == [
-                "team://construction/ta_123", "team://draft/trd_123"]
+            try:
+                _request(base + "/v1/distribution/receipts", token=token, body={})
+            except urllib.error.HTTPError as error:
+                assert error.code == 404, "install receipts were removed"
+            else:
+                raise AssertionError("retired receipt route answered")
             assert release.stat().st_mtime_ns == before, "request path rebuilt a release"
         finally:
             process.terminate()
             process.wait(timeout=5)
-    print("OC App Distribution facade: setup, auth, digest, compatibility, receipt and no-build gates pass")
+    print("OC App Distribution facade: setup, auth, digest, compatibility and no-build gates pass")
     return 0
 
 

@@ -45,7 +45,6 @@ DEFAULT_OC_PORT = 8787
 PUBLIC_PORT = 443
 SECRET_NAMES = (
     "OC_ACCOUNT_SESSION_SECRET",
-    "OC_IDENTITY_ASSERTION_SECRET",
 )
 #: Secrets an earlier runtime created for services it no longer runs. They stay
 #: in the secrets file untouched and are never handed to a service.
@@ -55,6 +54,8 @@ RETIRED_SECRET_NAMES = frozenset({
     "OC_OMNIGENT_OIDC_COOKIE_SECRET",
     "OC_OIDC_SIGNING_PRIVATE_KEY_B64",
     "OC_AUTOMATION_TEAM_TOKEN",
+    # The old Panel sign-in handoff (/v1/account/identity-session) is gone.
+    "OC_IDENTITY_ASSERTION_SECRET",
 })
 DATA_DIRECTORIES = (
     "data/oc",
