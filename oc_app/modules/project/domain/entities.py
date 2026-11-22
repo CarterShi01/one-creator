@@ -6,8 +6,6 @@ from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
-from .document_policy import ProjectDocumentPolicy, default_document_policy
-
 
 Slug = Annotated[str, Field(pattern=r"^[a-z0-9](?:[a-z0-9._-]{0,30}[a-z0-9])?$")]
 # ``project=none`` selects Tasks without a Project (ADR 0156).
@@ -43,11 +41,19 @@ class Project(BaseModel):
     exposure: Literal["private", "public"] = "private"
     description: Annotated[str, Field(min_length=1)]
     status: Literal["active", "paused", "archived"] = "active"
-    document_policy: ProjectDocumentPolicy = Field(default_factory=default_document_policy)
     owner_ref: Principal
     revision: Revision
     created_at: str
     updated_at: str
+
+    @model_validator(mode="before")
+    @classmethod
+    def drop_retired_document_policy(cls, value):
+        # The per-genre document policy was removed in 2026-11; rows written
+        # before still carry it and lose it on their next write.
+        if isinstance(value, dict) and "document_policy" in value:
+            value = {key: item for key, item in value.items() if key != "document_policy"}
+        return value
 
     @field_validator("tags")
     @classmethod

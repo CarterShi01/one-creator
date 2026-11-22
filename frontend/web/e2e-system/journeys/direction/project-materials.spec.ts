@@ -1,11 +1,10 @@
-import { expect, test, type Response } from "@playwright/test";
+import { expect, test } from "@playwright/test";
 import { attachJourneyEvidence, checkpoint, observeTransport, type JourneyCheckpoint, type TransportEntry } from "../../support/evidence";
 import { journey } from "../../support/metadata";
-import { clickMutationWithIdentityRetry } from "../../support/mutation";
 import { enter, mode, persona, reloadVerified } from "../../support/persona";
 
 test("J02 Founder 在统一 Project 树中复核目标、资源与策略", journey({
-  id: "J02", area: "direction", risk: "high", cases: ["C010", "C011", "C012", "C014", "C015"],
+  id: "J02", area: "direction", risk: "high", cases: ["C010", "C011", "C014", "C015"],
 }), async ({ page }, testInfo) => {
   test.setTimeout(600_000);
   const timeline: JourneyCheckpoint[] = [];
@@ -84,41 +83,10 @@ test("J02 Founder 在统一 Project 树中复核目标、资源与策略", journ
       });
     });
 
-    await test.step("C012 资源页内的长期文档策略经过 CAS 保存并恢复原值", async () => {
-      await page.getByRole("navigation", { name: "内容视图" }).getByRole("link", { name: "长期文档" }).click();
-      await page.getByText("长期文档保存规则", { exact: true }).click();
-      const enabled = page.getByLabel("启用长期文档分类");
-      await expect(enabled).toBeVisible();
-      const original = await enabled.isChecked();
-      await enabled.setChecked(!original);
-      const policyWrite = (response: Response) => response.request().method() === "POST"
-        && new URL(response.url()).pathname === "/v1/project-documents/policy"
-        && response.request().postDataJSON()?.slug === persona.project;
-      const saved = await clickMutationWithIdentityRetry(
-        page, policyWrite, () => page.getByRole("button", { name: "保存规则" }).click(),
-      );
-      expect(saved.status()).toBe(200);
-      await expect(page.getByRole("button", { name: "规则已保存" })).toBeDisabled();
-      await reloadVerified(page);
-      await page.getByText("长期文档保存规则", { exact: true }).click();
-      await expect(page.getByLabel("启用长期文档分类")).toBeChecked({ checked: !original });
-      await checkpoint(page, testInfo, timeline, {
-        case_id: "C012", step: "resource-policy-persisted", visible: "原文档策略作为资源页设置保留，保存后整页刷新仍为新值",
-        authority: { project: persona.project, enabled: !original }, founder_review: "能力是否保留但不再占据独立文档页面",
-      });
-      await page.getByLabel("启用长期文档分类").setChecked(original);
-      const restored = await clickMutationWithIdentityRetry(
-        page, policyWrite, () => page.getByRole("button", { name: "保存规则" }).click(),
-      );
-      expect(restored.status()).toBe(200);
-    });
-
     expect(transport).toEqual(expect.arrayContaining([
       // The Project object page is composed in the browser from the Project list and Work board totals.
       expect.objectContaining({ method: "GET", path: "/v1/projects", status: 200 }),
       expect.objectContaining({ method: "GET", path: "/v1/project-resources/read", status: 200 }),
-      expect.objectContaining({ method: "GET", path: "/v1/project-documents/policy", status: 200 }),
-      expect.objectContaining({ method: "POST", path: "/v1/project-documents/policy", status: 200 }),
     ]));
     // A Goal is a Project, never a separate top-level object read.
     expect(transport.some((item) => item.method === "GET" && item.path.startsWith("/v1/goal"))).toBe(false);

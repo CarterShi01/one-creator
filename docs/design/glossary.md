@@ -73,11 +73,6 @@ Work 控制生命周期的 Task 范围 Markdown 执行记录，以
 Work 按 Task DAG 管理 `spec/brief/inherited`；Task Context 自身不拥有状态、DAG 或租约。
 其 trust 为 working/archived，不自动等于可供其它任务默认相信的长期知识。
 
-### Project Document Policy
-
-Project 对 product、design、adr、research、runbook、reference 六文种的 revisioned 路由声明。每个文种
-可以关闭，或单写到中央私有 Desk / 已确认 ProjectWorkspace 的原生 Git；不允许双写镜像。
-
 ### Task Lease
 
 Work 授予一个 Agent 对一个 Task 的排他执行权。Agent 经 MCP `work/claim` 的 `next-task` 或 `claim-task`

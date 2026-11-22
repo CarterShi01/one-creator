@@ -3,7 +3,7 @@ as_of: 2026-11-06
 compiled_baseline:
   git_sha: 627ea899+hermes-core-exit
   command: uv run contexture inspect --all --json
-  expected_tool_count: 280
+  expected_tool_count: 273
 derivation:
   id: "tool://<current_ref>"
   current_ref/route: "each tools[].ref; host routes are enumerated separately"
@@ -104,16 +104,12 @@ tools:
   - {ref: project/resume-project, read_only: false}
   - {ref: project/resource/append, read_only: false}
   - {ref: project/resource/decide-knowledge-promotion, read_only: false}
-  - {ref: project/resource/document-policy, read_only: true}
   - {ref: project/resource/get-knowledge-promotion, read_only: true}
   - {ref: project/resource/ingest-adr, read_only: false}
   - {ref: project/resource/list, read_only: true}
   - {ref: project/resource/list-knowledge-promotions, read_only: true}
   - {ref: project/resource/read, read_only: true}
-  - {ref: project/resource/record-knowledge-receipt, read_only: false}
-  - {ref: project/resource/resolve-document, read_only: true}
   - {ref: project/resource/search, read_only: true}
-  - {ref: project/resource/update-document-policy, read_only: false}
   - {ref: project/resource/write, read_only: false}
   - {ref: project/types/resolve, read_only: true}
   - {ref: project/update-project, read_only: false}
@@ -304,12 +300,9 @@ tools:
   - {ref: work/root-task-execution/append-notes, read_only: false}
   - {ref: work/root-task-execution/list-context, read_only: true}
   - {ref: work/root-task-execution/read-context, read_only: true}
-  - {ref: work/root-task-execution/root-task-result/project-knowledge/document-policy, read_only: true}
   - {ref: work/root-task-execution/root-task-result/project-knowledge/get-knowledge-promotion, read_only: true}
   - {ref: work/root-task-execution/root-task-result/project-knowledge/list-knowledge-promotions, read_only: true}
   - {ref: work/root-task-execution/root-task-result/project-knowledge/propose-knowledge, read_only: false}
-  - {ref: work/root-task-execution/root-task-result/project-knowledge/record-knowledge-receipt, read_only: false}
-  - {ref: work/root-task-execution/root-task-result/project-knowledge/resolve-document, read_only: true}
   - {ref: work/root-task-execution/root-task-result/task-result/append-result, read_only: false}
   - {ref: work/root-task-execution/root-task-result/task-result/read-context, read_only: true}
   - {ref: work/root-task-execution/root-task-result/task-result/write-result, read_only: false}

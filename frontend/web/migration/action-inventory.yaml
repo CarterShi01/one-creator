@@ -35,7 +35,6 @@ actions:
   - { id: sync-binding.state, surface: agent.knowledge, kind: write, method: POST, endpoint: "/v1/reconciliation/binding/state", authority: reconciliation-module, risk: high, migration: migrate }
 
 
-  - { id: project.documents.policy-update, surface: projects.content, kind: write, method: POST, endpoint: "/v1/project-documents/policy", authority: project-module, risk: high, migration: migrate }
   - { id: project.resources.write, surface: projects.content, kind: write, method: POST, endpoint: "/v1/project-resources/write", authority: project-module, risk: high, migration: migrate }
   - { id: project.resources.append, surface: projects.content, kind: write, method: POST, endpoint: "/v1/project-resources/append", authority: project-module, risk: high, migration: migrate }
   - { id: project.knowledge-decision, surface: projects.content, kind: write, method: POST, endpoint: "/v1/project-knowledge/decision", authority: project-module, risk: high, migration: migrate }

@@ -33,18 +33,6 @@
    "oc.rt.node.ca24a82fb9e72172086c"
   ],
   [
-   "project/resource/document-policy",
-   "oc.rt.node.14821822cc61712715a7"
-  ],
-  [
-   "project/resource/resolve-document",
-   "oc.rt.node.786a0816df4091f3dd77"
-  ],
-  [
-   "project/resource/update-document-policy",
-   "oc.rt.node.3d467cafa81b0405870a"
-  ],
-  [
    "project/resource/list-knowledge-promotions",
    "oc.rt.node.b8e808e5f559d8fbb600"
   ],
@@ -55,10 +43,6 @@
   [
    "project/resource/decide-knowledge-promotion",
    "oc.rt.node.814ac09741557bac346d"
-  ],
-  [
-   "project/resource/record-knowledge-receipt",
-   "oc.rt.node.2c4c0de46aae86f25fda"
   ],
   [
    "project/resource/search",
@@ -277,14 +261,6 @@
    "oc.rt.node.3b6429bc6ed80b2a80d7"
   ],
   [
-   "work/root-task-execution/root-task-result/project-knowledge/document-policy",
-   "oc.rt.node.3c953bbcbdddc193edbf"
-  ],
-  [
-   "work/root-task-execution/root-task-result/project-knowledge/resolve-document",
-   "oc.rt.node.b94a2f6e024e440ce73a"
-  ],
-  [
    "work/root-task-execution/root-task-result/project-knowledge/propose-knowledge",
    "oc.rt.node.9dd02e83d975e840bbcd"
   ],
@@ -295,10 +271,6 @@
   [
    "work/root-task-execution/root-task-result/project-knowledge/get-knowledge-promotion",
    "oc.rt.node.07a69386bd5828a88193"
-  ],
-  [
-   "work/root-task-execution/root-task-result/project-knowledge/record-knowledge-receipt",
-   "oc.rt.node.0eb5d80eb291bb536381"
   ],
   [
    "work/root-task-execution/list-context",

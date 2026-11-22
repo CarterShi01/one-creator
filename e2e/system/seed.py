@@ -21,10 +21,9 @@ from oc_app.modules.project.adapters import ObjectDbKnowledgePromotionRepository
 from oc_app.modules.project.adapters.objectdb_repository import ObjectDbProjectRepository
 from oc_app.modules.project.adapters.content_storage import ContentProjectContextStorage
 from oc_app.modules.work.adapters.task_context_storage import ContentTaskContextStorage
-from oc_app.modules.project.context_storage import ProjectContextStorage
 from oc_app.modules.project.domain import KnowledgePromotion
 from oc_app.modules.project.domain.entities import Project
-from oc_app.modules.project.policies.knowledge_promotion import promotion_decision
+from oc_app.modules.project.policies.knowledge_promotion import promotion_decision, promotion_target
 from oc_app.modules.team.adapters.filesystem import JsonDraftRepository
 from oc_app.modules.work.adapters import ObjectDbWorkStore
 
@@ -161,22 +160,13 @@ def seed(root: Path) -> None:
         "# 来源核验规则\n\n项目研究结论必须引用一手来源；无法核验时明确标记未知。\n",
         expected_etag=None,
     )
-    def authorize_fixture_project(slug: str, _write: bool) -> str:
-        if slug != FIXTURE_PROJECT:
-            raise PermissionError("system E2E fixture only authorizes its seeded project")
-        return FIXTURE_USER
 
-    project_context = ProjectContextStorage(
-        policy=lambda slug: project_repository.project(slug).document_policy,
-        authorize=authorize_fixture_project,
-    )
-    target = project_context.resolve(FIXTURE_PROJECT, "product", "source-policy.md")
+    target = promotion_target(project=FIXTURE_PROJECT, genre="product", path="source-policy.md")
     policy = promotion_decision(
         task_id="9001",
         genre="product",
         path="source-policy.md",
         source_refs=[findings["ref"]],
-        target=target,
     )
     ObjectDbKnowledgePromotionRepository(factory=runtime.relational).put(
         KnowledgePromotion(
@@ -191,7 +181,7 @@ def seed(root: Path) -> None:
             draft_ref=draft["ref"],
             source_refs=(findings["ref"],),
             target_ref=target["ref"],
-            target_location="desk",
+            target_location="project-resource",
             target=target,
             policy=policy,
             requested_by="system-e2e-agent",

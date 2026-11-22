@@ -126,33 +126,6 @@ class ProjectApplication:
         emit_change(self.changes, "project", f"project://{slug}", outcome=result)
         return result
 
-    def get_document_policy(self, *, slug: str) -> dict:
-        self._authorize(slug, "read")
-        project = self.repository.project(slug)
-        if self.context_authorize is not None:
-            self.context_authorize(slug, False)
-        return {
-            "project": slug, "revision": project.revision,
-            "document_policy": project.document_policy.model_dump(mode="json"),
-        }
-
-    def replace_document_policy(
-        self, *, slug: str, document_policy: dict, expected_revision: int,
-    ) -> dict:
-        self._authorize(slug, "update")
-        self._require_type_roles(self.repository.project(slug).types)
-        if self.context_authorize is not None:
-            self.context_authorize(slug, True)
-        result = commands.replace_document_policy(
-            self.repository, slug=slug, document_policy=document_policy,
-            expected_revision=expected_revision, now=self.clock(),
-        )
-        emit_change(self.changes, "project", f"project://{slug}", outcome=result)
-        return result
-
-    def resolve_document_target(self, *, slug: str, genre: str, path: str = "") -> dict:
-        return self._context_store().resolve(slug, genre, path)
-
     def propose_knowledge(self, **command: Any) -> dict:
         slug = str(command.get("project") or "").removeprefix("project://").strip()
         if slug:
@@ -169,11 +142,6 @@ class ProjectApplication:
     def decide_knowledge_promotion(self, promotion_id: str, **command: Any) -> dict:
         self._require_promotion_type_roles(promotion_id)
         return self._knowledge().decide(promotion_id, **command)
-
-    def record_knowledge_promotion_receipt(self, promotion_id: str,
-                                           **command: Any) -> dict:
-        self._require_promotion_type_roles(promotion_id)
-        return self._knowledge().record_receipt(promotion_id, **command)
 
     def list_context(self, subject_ref: str, *, path: str = "", limit: int = 200) -> dict:
         slug = self._context_subject(subject_ref, write=False)

@@ -83,7 +83,7 @@ surfaces:
     platforms: [desktop, web]
     floorplan: F3-index-reader
     reads: [resource, project.resources.list, project.resources.read, project.resources.search, project.documents.policy, project.knowledge.promotions, task.context]
-    actions: [project.resources.write, project.resources.upload, project.resources.mkdir, project.resources.move, project.resources.trash, project.resources.restore, project.documents.policy-update, project.knowledge-decision]
+    actions: [project.resources.write, project.resources.upload, project.resources.mkdir, project.resources.move, project.resources.trash, project.resources.restore, project.knowledge-decision]
     priority: 3
     migration: migrate
     status: complete

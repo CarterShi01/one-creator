@@ -155,7 +155,6 @@
       "cases": [
         { "id": "C010", "title": "project hierarchy and tag navigation preserve identity", "state": "covered" },
         { "id": "C011", "title": "Cockpit preserves the Agent-only project creation boundary", "state": "covered" },
-        { "id": "C012", "title": "project document policy survives reload", "state": "covered" },
         { "id": "C014", "title": "project resource index and on-demand body survive reload", "state": "covered" },
         { "id": "C015", "title": "public Provider observation preserves Project context without native chat or Authority writes", "state": "covered" }
       ],

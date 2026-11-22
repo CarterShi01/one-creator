@@ -5,7 +5,7 @@ from __future__ import annotations
 from typing import Any
 
 from ..domain.policies import decide_transition, decide_upsert
-from ..domain import Project, ProjectDocumentPolicy, ProjectDomainError
+from ..domain import Project, ProjectDomainError
 from .ports import ProjectRepository
 
 
@@ -101,32 +101,9 @@ def transition_project(
     }
 
 
-def replace_document_policy(
-    repository: ProjectRepository,
-    *,
-    slug: str,
-    document_policy: dict,
-    expected_revision: int,
-    now: str,
-) -> dict:
-    current = repository.project(slug)
-    policy = ProjectDocumentPolicy.model_validate(document_policy)
-    candidate = current.model_copy(update={
-        "document_policy": policy,
-        "revision": current.revision + 1,
-        "updated_at": now,
-    })
-    repository.put(candidate, expected_revision=expected_revision)
-    return {
-        "ok": True, "slug": slug, "revision": candidate.revision,
-        "document_policy": policy.model_dump(mode="json"),
-    }
-
-
 __all__ = [
     "persist_project",
     "prepare_project",
-    "replace_document_policy",
     "transition_project",
     "upsert_project",
 ]

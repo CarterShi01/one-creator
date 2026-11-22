@@ -86,8 +86,7 @@ class ProjectRole(Role):
                                        "and open every Type Role before typed work, and fail closed if any Type "
                                        "is unresolved. Read first; updates require the revision read. Enter the "
                                        "`resource` child Role to read or write durable "
-                                       "pages, inspect storage routing, or process promotion review and "
-                                       "receipts. Create a Project only after the person confirms its slug, "
+                                       "pages or review knowledge promotions. Create a Project only after the person confirms its slug, "
                                        "title and parent. "
                                        "New candidates originate in a Root Task Publication."),
                          children=[ProjectTypesRole(), ProjectResourceRole()],

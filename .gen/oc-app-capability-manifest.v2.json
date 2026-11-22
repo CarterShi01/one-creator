@@ -648,7 +648,7 @@
       "server": "mcp-server://oc-app"
     }
   ],
-  "content_digest": "sha256:7a2e07a2837253729024c017ab249f170aa00bf965bcd7dff9c0fef41b0699d5",
+  "content_digest": "sha256:a668a2b4322d7b2870331c5712831807c1817597f9c76ee59365fcab4fc51ec5",
   "operations": [
     {
       "contexture_ref": "account/account-session-epoch",
@@ -979,14 +979,6 @@
       "wire_name": "contexture_invoke"
     },
     {
-      "contexture_ref": "project/resource/document-policy",
-      "primitive": "tool",
-      "read_only": true,
-      "ref": "oc-app://tool/project/resource/document-policy",
-      "server": "mcp-server://oc-app",
-      "wire_name": "contexture_invoke_read_only"
-    },
-    {
       "contexture_ref": "project/resource/get-knowledge-promotion",
       "primitive": "tool",
       "read_only": true,
@@ -1027,36 +1019,12 @@
       "wire_name": "contexture_invoke_read_only"
     },
     {
-      "contexture_ref": "project/resource/record-knowledge-receipt",
-      "primitive": "tool",
-      "read_only": false,
-      "ref": "oc-app://tool/project/resource/record-knowledge-receipt",
-      "server": "mcp-server://oc-app",
-      "wire_name": "contexture_invoke"
-    },
-    {
-      "contexture_ref": "project/resource/resolve-document",
-      "primitive": "tool",
-      "read_only": true,
-      "ref": "oc-app://tool/project/resource/resolve-document",
-      "server": "mcp-server://oc-app",
-      "wire_name": "contexture_invoke_read_only"
-    },
-    {
       "contexture_ref": "project/resource/search",
       "primitive": "tool",
       "read_only": true,
       "ref": "oc-app://tool/project/resource/search",
       "server": "mcp-server://oc-app",
       "wire_name": "contexture_invoke_read_only"
-    },
-    {
-      "contexture_ref": "project/resource/update-document-policy",
-      "primitive": "tool",
-      "read_only": false,
-      "ref": "oc-app://tool/project/resource/update-document-policy",
-      "server": "mcp-server://oc-app",
-      "wire_name": "contexture_invoke"
     },
     {
       "contexture_ref": "project/resource/write",
@@ -2739,14 +2707,6 @@
       "wire_name": "contexture_invoke_read_only"
     },
     {
-      "contexture_ref": "work/root-task-execution/root-task-result/project-knowledge/document-policy",
-      "primitive": "tool",
-      "read_only": true,
-      "ref": "oc-app://tool/work/root-task-execution/root-task-result/project-knowledge/document-policy",
-      "server": "mcp-server://oc-app",
-      "wire_name": "contexture_invoke_read_only"
-    },
-    {
       "contexture_ref": "work/root-task-execution/root-task-result/project-knowledge/get-knowledge-promotion",
       "primitive": "tool",
       "read_only": true,
@@ -2769,22 +2729,6 @@
       "ref": "oc-app://tool/work/root-task-execution/root-task-result/project-knowledge/propose-knowledge",
       "server": "mcp-server://oc-app",
       "wire_name": "contexture_invoke"
-    },
-    {
-      "contexture_ref": "work/root-task-execution/root-task-result/project-knowledge/record-knowledge-receipt",
-      "primitive": "tool",
-      "read_only": false,
-      "ref": "oc-app://tool/work/root-task-execution/root-task-result/project-knowledge/record-knowledge-receipt",
-      "server": "mcp-server://oc-app",
-      "wire_name": "contexture_invoke"
-    },
-    {
-      "contexture_ref": "work/root-task-execution/root-task-result/project-knowledge/resolve-document",
-      "primitive": "tool",
-      "read_only": true,
-      "ref": "oc-app://tool/work/root-task-execution/root-task-result/project-knowledge/resolve-document",
-      "server": "mcp-server://oc-app",
-      "wire_name": "contexture_invoke_read_only"
     },
     {
       "contexture_ref": "work/root-task-execution/root-task-result/task-result/append-result",
@@ -2928,5 +2872,5 @@
       ]
     }
   ],
-  "source_revision": "sha256:e4b825411896bd3a9587b9bd2ef269c999eb5d909f4bb55f58042ca51c264165"
+  "source_revision": "sha256:32cf2a280ebcea56232db54472fa154071e8e77ac13093831655c6b1e21471d9"
 }

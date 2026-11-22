@@ -69,7 +69,6 @@ def main() -> int:
             body="The stable API uses one reviewed entry point.\n",
         )
         project_context = ProjectContextStorage(
-            policy=lambda slug: project_repository.project(slug).document_policy,
             context_factory=content.project_context_factory,
             require_content_ready=content.store.require_ready,
             authorize=lambda slug, write: actor[0].principal_id,
@@ -149,25 +148,26 @@ def main() -> int:
         assert findings["ref"] in document["content"]
         assert messages.resolved_ids == [promotion["promotion_id"]]
 
-        current = projects.get_project("demo")
-        policy = current["document_policy"]
-        policy["design"]["location"] = "project-git"
-        projects.replace_document_policy(
-            slug="demo", document_policy=policy,
-            expected_revision=current["revision"],
-        )
-        # Execution workspaces are gone, so a Git-routed genre has no writable target.
-        try:
-            knowledge.propose(
-                project="demo", task_id=task["id"], genre="design",
-                path="architecture/stable-api.md", title="Stable API design",
-                body="# Design\n\nKeep the boundary small.",
-                source_refs=[findings["ref"]], idempotency_key="stable-api-design-v1",
-            )
-        except RuntimeError as error:
-            assert "no confirmed workspace" in str(error)
-        else:
-            raise AssertionError("a Git-routed promotion was accepted without a workspace")
+        # Every genre is written to the Project's own documents; there is no
+        # policy or Git target any more.
+        assert approved["target_ref"] == "project://demo/context/product/stable-api.md"
+        assert approved["target_location"] == "project-resource"
+        stored = content.store.read("content/projects/demo/documents/product/stable-api.md")["data"]
+        assert stored.decode() == document["content"]
+        design = knowledge.propose(
+            project="demo", task_id=task["id"], genre="design",
+            path="architecture/stable-api.md", title="Stable API design",
+            body="# Design\n\nKeep the boundary small.",
+            source_refs=[findings["ref"]], idempotency_key="stable-api-design-v1",
+        )["promotion"]
+        assert design["target_ref"] == "project://demo/context/design/architecture/stable-api.md"
+        applied = knowledge.decide(
+            design["promotion_id"], decision="approve",
+            expected_revision=design["revision"],
+        )["promotion"]
+        assert applied["state"] == "applied"
+        assert "OC provenance" in project_context.read(
+            "demo", "design/architecture/stable-api.md", byte_budget=10000)["content"]
 
         try:
             knowledge.propose(

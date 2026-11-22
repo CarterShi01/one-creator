@@ -17,7 +17,7 @@ Project 是业务组织容器，不是执行目录；
 ## 1. Project 的实际模型
 
 `Project` 含 slug、title、description、parent、types、tags、exposure、status、
-document_policy、owner_ref、revision 和时间字段。
+owner_ref、revision 和时间字段。
 status 是 `active/paused/archived`，exposure 是 `private/public`；
 parent 不能指向自己，types 和 tags 要唯一且排序稳定。
 这些声明不绕过模块对父树、类型责任与权限的进一步校验。
@@ -27,7 +27,7 @@ parent 不能指向自己，types 和 tags 要唯一且排序稳定。
 不能靠删标签式修改绕开项目操作规则。
 导航 snapshot/review/commit 是显式公开合同；managed 导航未绑定时返回不可用。
 
-Project 内容、文档政策和知识提升通过同一公开面访问；
+Project 内容和知识提升通过同一公开面访问；
 Workspace 绑定是独立的执行位置合同，不是 Project 身份。
 
 项目的决策、约束和依据写在项目内容（资料与长期文档）里；

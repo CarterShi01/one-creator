@@ -15,15 +15,6 @@
    "ref": "project/resource"
   },
   {
-   "ref": "project/resource/document-policy"
-  },
-  {
-   "ref": "project/resource/resolve-document"
-  },
-  {
-   "ref": "project/resource/update-document-policy"
-  },
-  {
    "ref": "project/resource/list-knowledge-promotions"
   },
   {
@@ -31,9 +22,6 @@
   },
   {
    "ref": "project/resource/decide-knowledge-promotion"
-  },
-  {
-   "ref": "project/resource/record-knowledge-receipt"
   },
   {
    "ref": "project/resource/search"
@@ -183,12 +171,6 @@
    "ref": "work/root-task-execution/root-task-result/project-knowledge"
   },
   {
-   "ref": "work/root-task-execution/root-task-result/project-knowledge/document-policy"
-  },
-  {
-   "ref": "work/root-task-execution/root-task-result/project-knowledge/resolve-document"
-  },
-  {
    "ref": "work/root-task-execution/root-task-result/project-knowledge/propose-knowledge"
   },
   {
@@ -196,9 +178,6 @@
   },
   {
    "ref": "work/root-task-execution/root-task-result/project-knowledge/get-knowledge-promotion"
-  },
-  {
-   "ref": "work/root-task-execution/root-task-result/project-knowledge/record-knowledge-receipt"
   },
   {
    "ref": "work/root-task-execution/list-context"
@@ -1119,8 +1098,8 @@
  "programs": [
   {
    "ref": "project",
-   "instructions": "Projects form one parent tree. Types are mandatory behavior contracts resolved through the `types` child Role; Tags are inert metadata. Resolve and open every Type Role before typed work, and fail closed if any Type is unresolved. Read first; updates require the revision read. Enter the `resource` child Role to read or write durable pages, inspect storage routing, or process promotion review and receipts. Create a Project only after the person confirms its slug, title and parent. New candidates originate in a Root Task Publication.",
-   "source_sha256": "b6c9c22318bfd973001cea724ec87233a1cbc6bb296ea742e3e29a9bd09013a7",
+   "instructions": "Projects form one parent tree. Types are mandatory behavior contracts resolved through the `types` child Role; Tags are inert metadata. Resolve and open every Type Role before typed work, and fail closed if any Type is unresolved. Read first; updates require the revision read. Enter the `resource` child Role to read or write durable pages or review knowledge promotions. Create a Project only after the person confirms its slug, title and parent. New candidates originate in a Root Task Publication.",
+   "source_sha256": "9553339e6f218f7b1269f74936a784faf0fc4d78e073df8fda9bb20ae4682f3a",
    "uses": []
   },
   {
@@ -1131,8 +1110,8 @@
   },
   {
    "ref": "project/resource",
-   "instructions": "Use this Role for durable Project Resources: read ordinary pages, memory and curated documents, inspect or change the six-genre storage policy, review pending candidates, and close approved Project Git manifests with matching receipts. Stable project:// refs do not change when routing changes. Project Resource is the central atomic target; project-git is edited with native filesystem and Git tools in the confirmed workspace and is never mirrored into Project Resource. New candidates are created by a Root Task's ProjectKnowledgePublication, not by copying arbitrary Task Context or transcripts. Archived Projects are read-only.",
-   "source_sha256": "a17fe1f7becd8398230aa592754c21c6c09a60c2606e348c60d0eb2d29cbefdf",
+   "instructions": "Use this Role for durable Project Resources: read ordinary pages, memory and curated documents, and review pending knowledge candidates. Curated documents live in the six genre collections (product, design, adr, research, runbook, reference); an approved candidate is written to project://<project>/context/<genre>/<path>. New candidates are created by a Root Task's ProjectKnowledgePublication, not by copying arbitrary Task Context or transcripts. Archived Projects are read-only.",
+   "source_sha256": "60679d89ea4b07b3c40e86b365788d9335b37e44ca1afd8070beabfbc0db5f16",
    "uses": []
   },
   {
@@ -1225,8 +1204,8 @@
   },
   {
    "ref": "work/root-task-execution/root-task-result/project-knowledge",
-   "instructions": "This is the Root Task's long-term knowledge decision, not a copy of its whole Context. Review the Root findings and select only conclusions that remain useful across future Tasks. Read the Project document policy and resolve the target before proposing. A proposal must cite this Root Task's findings.md and may cite only sources in the same Root Context. Choose one of product, design, adr, research, runbook, or reference; rewrite the result as a standalone curated document and use a stable idempotency key. If no result deserves long-term publication, report that decision and create no candidate. Founder review and any Project Git receipt may remain pending; report pending, approved, rejected, or applied exactly as returned and never bypass approval or claim that a proposal is already published.",
-   "source_sha256": "1161f6480d444d1b18f8e24edff1ea42b681b2ba43e7337b2a55340b4c1e6e1b",
+   "instructions": "This is the Root Task's long-term knowledge decision, not a copy of its whole Context. Review the Root findings and select only conclusions that remain useful across future Tasks. A proposal must cite this Root Task's findings.md and may cite only sources in the same Root Context. Choose one of product, design, adr, research, runbook, or reference; rewrite the result as a standalone curated document and use a stable idempotency key. Once approved it is written to project://<project>/context/<genre>/<path>; to replace an existing document, pass its current etag as expected_target_etag. If no result deserves long-term publication, report that decision and create no candidate. Founder review may remain pending; report pending, rejected, or applied exactly as returned and never bypass approval or claim that a proposal is already published.",
+   "source_sha256": "c32909bb7d9d52421e813c3652e69209122c556132ba0afa6c09098747db5cdc",
    "uses": []
   },
   {

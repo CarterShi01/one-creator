@@ -203,31 +203,6 @@ export function mutateProjectResource(reader: OcReader, project: string, operati
   });
 }
 
-// ---- Project documents -----------------------------------------------------
-
-const GENRES = new Set(["product", "design", "adr", "research", "runbook", "reference"]);
-
-export function projectDocumentPolicy<T>(reader: OcReader, project: string, signal?: AbortSignal): Promise<T> {
-  return found<T>(reader.get(`/v1/project-documents/policy?slug=${requireProject(project)}`, signal));
-}
-
-export function updateProjectDocumentPolicy<T>(reader: OcReader, project: string, policy: unknown, expectedRevision: number): Promise<T> {
-  requireProject(project);
-  if (!Number.isInteger(expectedRevision) || policy == null || typeof policy !== "object" || Array.isArray(policy)) {
-    throw rejected(400, "invalid_project_document_policy");
-  }
-  return reader.post("/v1/project-documents/policy", {
-    slug: project, expected_revision: expectedRevision, document_policy: policy,
-  }) as Promise<T>;
-}
-
-export function projectDocumentTarget<T>(reader: OcReader, project: string, genre: string, path: string, signal?: AbortSignal): Promise<T> {
-  const encoded = requireProject(project);
-  if (!GENRES.has(genre) || hasTraversal(path)) throw rejected(400, "invalid_project_document_target");
-  return found<T>(reader.get(
-    `/v1/project-documents/target?slug=${encoded}&genre=${encodeURIComponent(genre)}&path=${encodeURIComponent(path)}`, signal));
-}
-
 // ---- Project knowledge promotions -----------------------------------------
 
 const PROMOTION = /^kpr_[a-f0-9]{32}$/;

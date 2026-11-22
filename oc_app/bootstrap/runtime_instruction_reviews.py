@@ -23,9 +23,9 @@ if TYPE_CHECKING:
 
 
 _PINS = {
-    "project": "b6c9c22318bfd973001cea724ec87233a1cbc6bb296ea742e3e29a9bd09013a7",
+    "project": "9553339e6f218f7b1269f74936a784faf0fc4d78e073df8fda9bb20ae4682f3a",
     "project/types": "22a69d3d6d2788f69ec26b22e6035428e5fe1abce61f27e963f5b3d1549d28aa",
-    "project/resource": "a17fe1f7becd8398230aa592754c21c6c09a60c2606e348c60d0eb2d29cbefdf",
+    "project/resource": "60679d89ea4b07b3c40e86b365788d9335b37e44ca1afd8070beabfbc0db5f16",
     "reconciliation": "2f14dfc8a2d3aee200dc696c4059435ca86c586821831dfdf485b53127a8b2c5",
     "work": "3b78021b5bb5babeaf6a36ca3c5dfddf221321fdab18ff805d8faaf8303ecfa3",
     "work/claim": "8ac766aa7fabbbae2c38c54e10ec091112c50b5dc940b15fa7c6927b9b948aae",
@@ -40,7 +40,7 @@ _PINS = {
     "work/root-task-execution": "bd429c6b5bd6de5c1d2de808eac309a8a128b17bdfe92e773ccedd5b7ac68ac5",
     "work/root-task-execution/root-task-result": "5aaedcafc84bbaf08cd0172bf68ad2ec43ee9cc367554ee60f8cf31f60522cc9",
     "work/root-task-execution/root-task-result/task-result": "5e2ae1e1c1476dca842d834bf0860ece9f3d4771cec9f4dabe216d7fe55e06d2",
-    "work/root-task-execution/root-task-result/project-knowledge": "1161f6480d444d1b18f8e24edff1ea42b681b2ba43e7337b2a55340b4c1e6e1b",
+    "work/root-task-execution/root-task-result/project-knowledge": "c32909bb7d9d52421e813c3652e69209122c556132ba0afa6c09098747db5cdc",
     "infrastructure": "51fd9eb626e2f77914d8b0ecefee97601d4f61f595c41a7d6cf28ccda615c31d",
     "infrastructure/machines": "1787f221bc75e552d14bcb647e1f80c05d50dfa7b427231d8e3982be9f3af8e6",
     "team": "e608ce7208fa30290a644188a537237283ab93f9a3d49c043d96ba52a1b9ec35",

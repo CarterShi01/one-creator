@@ -1,5 +1,5 @@
 {
-  "content_digest": "sha256:387015ac1179c3615df96c807eb77c0b72143eea8ddc6aa02edc164407aecc67",
+  "content_digest": "sha256:de1b67cef937182335c60598fc83cdc67139eec8381714b0cb33784b6bf0479a",
   "schema": "oc.mcp-role-map/2",
   "surfaces": [
     {
@@ -12,11 +12,11 @@
           "name": "one-creator",
           "view": "model"
         },
-        "content_digest": "sha256:5a97c5b6125aabba042da794292947ae34d2efafbbe70ec719d1da6b47c620b1",
+        "content_digest": "sha256:a4859fbcebc4e0e49f219d3f2797a981aceb0ad080d242a222c4e637f85b79cf",
         "counts": {
           "role": 76,
           "skill": 67,
-          "tool": 280
+          "tool": 273
         },
         "nodes": [
           {
@@ -182,8 +182,8 @@
             },
             "ref": "project",
             "role": {
-              "authored_instructions": "Projects form one parent tree. Types are mandatory behavior contracts resolved through the `types` child Role; Tags are inert metadata. Resolve and open every Type Role before typed work, and fail closed if any Type is unresolved. Read first; updates require the revision read. Enter the `resource` child Role to read or write durable pages, inspect storage routing, or process promotion review and receipts. Create a Project only after the person confirms its slug, title and parent. New candidates originate in a Root Task Publication.",
-              "effective_instructions": "Projects form one parent tree. Types are mandatory behavior contracts resolved through the `types` child Role; Tags are inert metadata. Resolve and open every Type Role before typed work, and fail closed if any Type is unresolved. Read first; updates require the revision read. Enter the `resource` child Role to read or write durable pages, inspect storage routing, or process promotion review and receipts. Create a Project only after the person confirms its slug, title and parent. New candidates originate in a Root Task Publication.",
+              "authored_instructions": "Projects form one parent tree. Types are mandatory behavior contracts resolved through the `types` child Role; Tags are inert metadata. Resolve and open every Type Role before typed work, and fail closed if any Type is unresolved. Read first; updates require the revision read. Enter the `resource` child Role to read or write durable pages or review knowledge promotions. Create a Project only after the person confirms its slug, title and parent. New candidates originate in a Root Task Publication.",
+              "effective_instructions": "Projects form one parent tree. Types are mandatory behavior contracts resolved through the `types` child Role; Tags are inert metadata. Resolve and open every Type Role before typed work, and fail closed if any Type is unresolved. Read first; updates require the revision read. Enter the `resource` child Role to read or write durable pages or review knowledge promotions. Create a Project only after the person confirms its slug, title and parent. New candidates originate in a Root Task Publication.",
               "post_process_ref": null,
               "pre_process_ref": null
             },
@@ -274,21 +274,6 @@
             "members": [
               {
                 "kind": "tool",
-                "ref": "project/resource/document-policy",
-                "slot": "tool"
-              },
-              {
-                "kind": "tool",
-                "ref": "project/resource/resolve-document",
-                "slot": "tool"
-              },
-              {
-                "kind": "tool",
-                "ref": "project/resource/update-document-policy",
-                "slot": "tool"
-              },
-              {
-                "kind": "tool",
                 "ref": "project/resource/list-knowledge-promotions",
                 "slot": "tool"
               },
@@ -300,11 +285,6 @@
               {
                 "kind": "tool",
                 "ref": "project/resource/decide-knowledge-promotion",
-                "slot": "tool"
-              },
-              {
-                "kind": "tool",
-                "ref": "project/resource/record-knowledge-receipt",
                 "slot": "tool"
               },
               {
@@ -345,8 +325,8 @@
             "presentation": null,
             "ref": "project/resource",
             "role": {
-              "authored_instructions": "Use this Role for durable Project Resources: read ordinary pages, memory and curated documents, inspect or change the six-genre storage policy, review pending candidates, and close approved Project Git manifests with matching receipts. Stable project:// refs do not change when routing changes. Project Resource is the central atomic target; project-git is edited with native filesystem and Git tools in the confirmed workspace and is never mirrored into Project Resource. New candidates are created by a Root Task's ProjectKnowledgePublication, not by copying arbitrary Task Context or transcripts. Archived Projects are read-only.",
-              "effective_instructions": "Use this Role for durable Project Resources: read ordinary pages, memory and curated documents, inspect or change the six-genre storage policy, review pending candidates, and close approved Project Git manifests with matching receipts. Stable project:// refs do not change when routing changes. Project Resource is the central atomic target; project-git is edited with native filesystem and Git tools in the confirmed workspace and is never mirrored into Project Resource. New candidates are created by a Root Task's ProjectKnowledgePublication, not by copying arbitrary Task Context or transcripts. Archived Projects are read-only.",
+              "authored_instructions": "Use this Role for durable Project Resources: read ordinary pages, memory and curated documents, and review pending knowledge candidates. Curated documents live in the six genre collections (product, design, adr, research, runbook, reference); an approved candidate is written to project://<project>/context/<genre>/<path>. New candidates are created by a Root Task's ProjectKnowledgePublication, not by copying arbitrary Task Context or transcripts. Archived Projects are read-only.",
+              "effective_instructions": "Use this Role for durable Project Resources: read ordinary pages, memory and curated documents, and review pending knowledge candidates. Curated documents live in the six genre collections (product, design, adr, research, runbook, reference); an approved candidate is written to project://<project>/context/<genre>/<path>. New candidates are created by a Root Task's ProjectKnowledgePublication, not by copying arbitrary Task Context or transcripts. Archived Projects are read-only.",
               "post_process_ref": null,
               "pre_process_ref": null
             },
@@ -356,122 +336,12 @@
           },
           {
             "dependents": [],
-            "description": "Read the Project's six-genre storage policy.",
-            "extensions": {},
-            "kind": "tool",
-            "members": [],
-            "name": "document-policy",
-            "ordinal": 0,
-            "parent_ref": "project/resource",
-            "plane": "model",
-            "presentation": null,
-            "ref": "project/resource/document-policy",
-            "role": null,
-            "skill": null,
-            "tool": {
-              "execution_available": true,
-              "input_schema": {
-                "properties": {
-                  "slug": {
-                    "type": "string"
-                  }
-                },
-                "required": [
-                  "slug"
-                ],
-                "type": "object"
-              },
-              "read_only": true
-            },
-            "uses": []
-          },
-          {
-            "dependents": [],
-            "description": "Resolve one stable Project document ref to Project Resource or Project Git.",
-            "extensions": {},
-            "kind": "tool",
-            "members": [],
-            "name": "resolve-document",
-            "ordinal": 1,
-            "parent_ref": "project/resource",
-            "plane": "model",
-            "presentation": null,
-            "ref": "project/resource/resolve-document",
-            "role": null,
-            "skill": null,
-            "tool": {
-              "execution_available": true,
-              "input_schema": {
-                "properties": {
-                  "genre": {
-                    "type": "string"
-                  },
-                  "path": {
-                    "default": "",
-                    "type": "string"
-                  },
-                  "slug": {
-                    "type": "string"
-                  }
-                },
-                "required": [
-                  "slug",
-                  "genre"
-                ],
-                "type": "object"
-              },
-              "read_only": true
-            },
-            "uses": []
-          },
-          {
-            "dependents": [],
-            "description": "Replace the complete six-genre storage policy under Project CAS.",
-            "extensions": {},
-            "kind": "tool",
-            "members": [],
-            "name": "update-document-policy",
-            "ordinal": 2,
-            "parent_ref": "project/resource",
-            "plane": "model",
-            "presentation": null,
-            "ref": "project/resource/update-document-policy",
-            "role": null,
-            "skill": null,
-            "tool": {
-              "execution_available": true,
-              "input_schema": {
-                "properties": {
-                  "document_policy": {
-                    "additionalProperties": true,
-                    "type": "object"
-                  },
-                  "expected_revision": {
-                    "type": "integer"
-                  },
-                  "slug": {
-                    "type": "string"
-                  }
-                },
-                "required": [
-                  "slug",
-                  "document_policy",
-                  "expected_revision"
-                ],
-                "type": "object"
-              },
-              "read_only": false
-            },
-            "uses": []
-          },
-          {
-            "dependents": [],
             "description": "List bounded knowledge promotion metadata.",
             "extensions": {},
             "kind": "tool",
             "members": [],
             "name": "list-knowledge-promotions",
-            "ordinal": 3,
+            "ordinal": 0,
             "parent_ref": "project/resource",
             "plane": "model",
             "presentation": null,
@@ -518,7 +388,7 @@
             "kind": "tool",
             "members": [],
             "name": "get-knowledge-promotion",
-            "ordinal": 4,
+            "ordinal": 1,
             "parent_ref": "project/resource",
             "plane": "model",
             "presentation": null,
@@ -553,7 +423,7 @@
             "kind": "tool",
             "members": [],
             "name": "decide-knowledge-promotion",
-            "ordinal": 5,
+            "ordinal": 2,
             "parent_ref": "project/resource",
             "plane": "model",
             "presentation": null,
@@ -590,46 +460,6 @@
             "uses": []
           },
           {
-            "dependents": [],
-            "description": "Record the Git commit receipt for an approved knowledge manifest.",
-            "extensions": {},
-            "kind": "tool",
-            "members": [],
-            "name": "record-knowledge-receipt",
-            "ordinal": 6,
-            "parent_ref": "project/resource",
-            "plane": "model",
-            "presentation": null,
-            "ref": "project/resource/record-knowledge-receipt",
-            "role": null,
-            "skill": null,
-            "tool": {
-              "execution_available": true,
-              "input_schema": {
-                "properties": {
-                  "expected_revision": {
-                    "type": "integer"
-                  },
-                  "promotion_id": {
-                    "type": "string"
-                  },
-                  "receipt": {
-                    "additionalProperties": true,
-                    "type": "object"
-                  }
-                },
-                "required": [
-                  "promotion_id",
-                  "receipt",
-                  "expected_revision"
-                ],
-                "type": "object"
-              },
-              "read_only": false
-            },
-            "uses": []
-          },
-          {
             "dependents": [
               "project/organize",
               "project/merge",
@@ -640,7 +470,7 @@
             "kind": "tool",
             "members": [],
             "name": "search",
-            "ordinal": 7,
+            "ordinal": 3,
             "parent_ref": "project/resource",
             "plane": "model",
             "presentation": null,
@@ -697,7 +527,7 @@
             "kind": "tool",
             "members": [],
             "name": "ingest-adr",
-            "ordinal": 8,
+            "ordinal": 4,
             "parent_ref": "project/resource",
             "plane": "model",
             "presentation": null,
@@ -739,7 +569,7 @@
             "kind": "tool",
             "members": [],
             "name": "list",
-            "ordinal": 9,
+            "ordinal": 5,
             "parent_ref": "project/resource",
             "plane": "model",
             "presentation": null,
@@ -785,7 +615,7 @@
             "kind": "tool",
             "members": [],
             "name": "read",
-            "ordinal": 10,
+            "ordinal": 6,
             "parent_ref": "project/resource",
             "plane": "model",
             "presentation": null,
@@ -835,7 +665,7 @@
             "kind": "tool",
             "members": [],
             "name": "write",
-            "ordinal": 11,
+            "ordinal": 7,
             "parent_ref": "project/resource",
             "plane": "model",
             "presentation": null,
@@ -890,7 +720,7 @@
             "kind": "tool",
             "members": [],
             "name": "append",
-            "ordinal": 12,
+            "ordinal": 8,
             "parent_ref": "project/resource",
             "plane": "model",
             "presentation": null,
@@ -3225,16 +3055,6 @@
             "members": [
               {
                 "kind": "tool",
-                "ref": "work/root-task-execution/root-task-result/project-knowledge/document-policy",
-                "slot": "tool"
-              },
-              {
-                "kind": "tool",
-                "ref": "work/root-task-execution/root-task-result/project-knowledge/resolve-document",
-                "slot": "tool"
-              },
-              {
-                "kind": "tool",
                 "ref": "work/root-task-execution/root-task-result/project-knowledge/propose-knowledge",
                 "slot": "tool"
               },
@@ -3247,11 +3067,6 @@
                 "kind": "tool",
                 "ref": "work/root-task-execution/root-task-result/project-knowledge/get-knowledge-promotion",
                 "slot": "tool"
-              },
-              {
-                "kind": "tool",
-                "ref": "work/root-task-execution/root-task-result/project-knowledge/record-knowledge-receipt",
-                "slot": "tool"
               }
             ],
             "name": "project-knowledge",
@@ -3261,8 +3076,8 @@
             "presentation": null,
             "ref": "work/root-task-execution/root-task-result/project-knowledge",
             "role": {
-              "authored_instructions": "This is the Root Task's long-term knowledge decision, not a copy of its whole Context. Review the Root findings and select only conclusions that remain useful across future Tasks. Read the Project document policy and resolve the target before proposing. A proposal must cite this Root Task's findings.md and may cite only sources in the same Root Context. Choose one of product, design, adr, research, runbook, or reference; rewrite the result as a standalone curated document and use a stable idempotency key. If no result deserves long-term publication, report that decision and create no candidate. Founder review and any Project Git receipt may remain pending; report pending, approved, rejected, or applied exactly as returned and never bypass approval or claim that a proposal is already published.",
-              "effective_instructions": "This is the Root Task's long-term knowledge decision, not a copy of its whole Context. Review the Root findings and select only conclusions that remain useful across future Tasks. Read the Project document policy and resolve the target before proposing. A proposal must cite this Root Task's findings.md and may cite only sources in the same Root Context. Choose one of product, design, adr, research, runbook, or reference; rewrite the result as a standalone curated document and use a stable idempotency key. If no result deserves long-term publication, report that decision and create no candidate. Founder review and any Project Git receipt may remain pending; report pending, approved, rejected, or applied exactly as returned and never bypass approval or claim that a proposal is already published.",
+              "authored_instructions": "This is the Root Task's long-term knowledge decision, not a copy of its whole Context. Review the Root findings and select only conclusions that remain useful across future Tasks. A proposal must cite this Root Task's findings.md and may cite only sources in the same Root Context. Choose one of product, design, adr, research, runbook, or reference; rewrite the result as a standalone curated document and use a stable idempotency key. Once approved it is written to project://<project>/context/<genre>/<path>; to replace an existing document, pass its current etag as expected_target_etag. If no result deserves long-term publication, report that decision and create no candidate. Founder review may remain pending; report pending, rejected, or applied exactly as returned and never bypass approval or claim that a proposal is already published.",
+              "effective_instructions": "This is the Root Task's long-term knowledge decision, not a copy of its whole Context. Review the Root findings and select only conclusions that remain useful across future Tasks. A proposal must cite this Root Task's findings.md and may cite only sources in the same Root Context. Choose one of product, design, adr, research, runbook, or reference; rewrite the result as a standalone curated document and use a stable idempotency key. Once approved it is written to project://<project>/context/<genre>/<path>; to replace an existing document, pass its current etag as expected_target_etag. If no result deserves long-term publication, report that decision and create no candidate. Founder review may remain pending; report pending, rejected, or applied exactly as returned and never bypass approval or claim that a proposal is already published.",
               "post_process_ref": null,
               "pre_process_ref": null
             },
@@ -3272,82 +3087,12 @@
           },
           {
             "dependents": [],
-            "description": "Read the Project's six-genre storage policy.",
-            "extensions": {},
-            "kind": "tool",
-            "members": [],
-            "name": "document-policy",
-            "ordinal": 0,
-            "parent_ref": "work/root-task-execution/root-task-result/project-knowledge",
-            "plane": "model",
-            "presentation": null,
-            "ref": "work/root-task-execution/root-task-result/project-knowledge/document-policy",
-            "role": null,
-            "skill": null,
-            "tool": {
-              "execution_available": true,
-              "input_schema": {
-                "properties": {
-                  "slug": {
-                    "type": "string"
-                  }
-                },
-                "required": [
-                  "slug"
-                ],
-                "type": "object"
-              },
-              "read_only": true
-            },
-            "uses": []
-          },
-          {
-            "dependents": [],
-            "description": "Resolve one stable Project document ref to Project Resource or Project Git.",
-            "extensions": {},
-            "kind": "tool",
-            "members": [],
-            "name": "resolve-document",
-            "ordinal": 1,
-            "parent_ref": "work/root-task-execution/root-task-result/project-knowledge",
-            "plane": "model",
-            "presentation": null,
-            "ref": "work/root-task-execution/root-task-result/project-knowledge/resolve-document",
-            "role": null,
-            "skill": null,
-            "tool": {
-              "execution_available": true,
-              "input_schema": {
-                "properties": {
-                  "genre": {
-                    "type": "string"
-                  },
-                  "path": {
-                    "default": "",
-                    "type": "string"
-                  },
-                  "slug": {
-                    "type": "string"
-                  }
-                },
-                "required": [
-                  "slug",
-                  "genre"
-                ],
-                "type": "object"
-              },
-              "read_only": true
-            },
-            "uses": []
-          },
-          {
-            "dependents": [],
             "description": "Propose selected Root Task findings for Founder-reviewed Project knowledge.",
             "extensions": {},
             "kind": "tool",
             "members": [],
             "name": "propose-knowledge",
-            "ordinal": 2,
+            "ordinal": 0,
             "parent_ref": "work/root-task-execution/root-task-result/project-knowledge",
             "plane": "model",
             "presentation": null,
@@ -3420,7 +3165,7 @@
             "kind": "tool",
             "members": [],
             "name": "list-knowledge-promotions",
-            "ordinal": 3,
+            "ordinal": 1,
             "parent_ref": "work/root-task-execution/root-task-result/project-knowledge",
             "plane": "model",
             "presentation": null,
@@ -3467,7 +3212,7 @@
             "kind": "tool",
             "members": [],
             "name": "get-knowledge-promotion",
-            "ordinal": 4,
+            "ordinal": 2,
             "parent_ref": "work/root-task-execution/root-task-result/project-knowledge",
             "plane": "model",
             "presentation": null,
@@ -3492,46 +3237,6 @@
                 "type": "object"
               },
               "read_only": true
-            },
-            "uses": []
-          },
-          {
-            "dependents": [],
-            "description": "Record the Git commit receipt for an approved knowledge manifest.",
-            "extensions": {},
-            "kind": "tool",
-            "members": [],
-            "name": "record-knowledge-receipt",
-            "ordinal": 5,
-            "parent_ref": "work/root-task-execution/root-task-result/project-knowledge",
-            "plane": "model",
-            "presentation": null,
-            "ref": "work/root-task-execution/root-task-result/project-knowledge/record-knowledge-receipt",
-            "role": null,
-            "skill": null,
-            "tool": {
-              "execution_available": true,
-              "input_schema": {
-                "properties": {
-                  "expected_revision": {
-                    "type": "integer"
-                  },
-                  "promotion_id": {
-                    "type": "string"
-                  },
-                  "receipt": {
-                    "additionalProperties": true,
-                    "type": "object"
-                  }
-                },
-                "required": [
-                  "promotion_id",
-                  "receipt",
-                  "expected_revision"
-                ],
-                "type": "object"
-              },
-              "read_only": false
             },
             "uses": []
           },

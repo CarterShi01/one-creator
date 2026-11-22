@@ -206,10 +206,6 @@ export async function mockM5Api(page: Page) {
     content: "# 训练判断\n\n三次卡顿都发生在状态定义阶段。", encoding: "utf-8",
     bytes: 54, etag: "resource-memory", truncated: false,
   }) }));
-  await page.route("**/v1/project-documents/policy?*", (route) => route.fulfill({ contentType: "application/json", body: JSON.stringify({
-    project_ref: "project://algorithm_practice", revision: 1,
-    document_policy: { enabled: true, product: { enabled: true, location: "project-resource" }, design: { enabled: true, location: "project-resource" }, adr: { enabled: true, location: "project-resource" }, research: { enabled: true, location: "project-resource" }, runbook: { enabled: true, location: "project-resource" }, reference: { enabled: true, location: "project-resource" } },
-  }) }));
   await page.route("**/v1/work/tasks?*", (route) => route.fulfill({ contentType: "application/json", body: JSON.stringify({
     observed_at: "2026-09-01T20:11:00+08:00", project: "algorithm_practice",
     tasks: [{ id: "305", ref: "work://task/305", project: "algorithm_practice", title: "DP 状态定义复盘",

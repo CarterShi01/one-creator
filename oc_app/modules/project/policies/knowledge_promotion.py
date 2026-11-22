@@ -2,8 +2,6 @@
 
 from __future__ import annotations
 
-import hashlib
-import json
 import re
 
 from oc_app.kernel.references import task_context_ref
@@ -14,6 +12,8 @@ KNOWLEDGE_PROMOTION_POLICY = {
     "version": 1,
     "approval": "founder-required",
 }
+
+DOCUMENT_GENRES = ("product", "design", "adr", "research", "runbook", "reference")
 
 _SAFE_PATH = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._/-]*\.md$")
 
@@ -28,24 +28,36 @@ def validate_source_refs(task_id: str, source_refs: list[str]) -> tuple[str, ...
     return normalized
 
 
+def promotion_target(*, project: str, genre: str, path: str) -> dict:
+    """Where an approved promotion is written: always the Project's own documents.
+
+    The fixed rule is ``project://<slug>/context/<genre>/<path>``, stored at
+    ``projects/<slug>/documents/<genre>/<path>`` in the Project Resource tree.
+    """
+
+    if genre not in DOCUMENT_GENRES:
+        raise ValueError(f"unknown Project document genre: {genre}")
+    selected_path = str(path or "").strip("/")
+    return {
+        "ref": f"project://{project}/context/{genre}/{selected_path}",
+        "genre": genre, "location": "project-resource",
+        "relative_path": f"documents/{genre}/{selected_path}",
+    }
+
+
 def promotion_decision(*, task_id: str, genre: str, path: str,
-                       source_refs: list[str], target: dict) -> dict:
+                       source_refs: list[str]) -> dict:
     selected_path = str(path or "").strip("/")
     if not _SAFE_PATH.fullmatch(selected_path) or ".." in selected_path.split("/"):
         raise ValueError("knowledge promotion path must be a safe relative Markdown path")
     sources = validate_source_refs(task_id, source_refs)
-    location = str(target.get("location") or "")
-    if location not in {"project-resource", "project-git"}:
-        raise ValueError("knowledge promotion has no writable Project document target")
-    if location == "project-git" and target.get("available") is not True:
-        raise RuntimeError("Project Git knowledge target has no confirmed workspace")
     return {
         **KNOWLEDGE_PROMOTION_POLICY,
         "allowed": True,
         "source_refs": list(sources),
         "genre": genre,
         "path": selected_path,
-        "target_location": location,
+        "target_location": "project-resource",
     }
 
 
@@ -64,30 +76,7 @@ def provenance_body(*, body: str, promotion_id: str, task_ref: str,
     )
 
 
-def application_manifest(*, promotion_id: str, project: str, target: dict,
-                         content: str, source_refs: tuple[str, ...]) -> dict:
-    document_digest = hashlib.sha256(content.encode("utf-8")).hexdigest()
-    unsigned = {
-        "schema_version": "oc.project-knowledge-application/1",
-        "promotion_id": promotion_id,
-        "project_ref": f"project://{project}",
-        "target_ref": str(target.get("ref") or ""),
-        "relative_path": str(target.get("relative_path") or ""),
-        "workspace_ref": target.get("workspace_ref"),
-        "machine_ref": target.get("machine_ref"),
-        "workspace": target.get("workspace"),
-        "document_digest": document_digest,
-        "source_refs": list(source_refs),
-    }
-    return {
-        **unsigned,
-        "manifest_digest": hashlib.sha256(json.dumps(
-            unsigned, ensure_ascii=False, sort_keys=True, separators=(",", ":"),
-        ).encode()).hexdigest(),
-    }
-
-
 __all__ = [
-    "KNOWLEDGE_PROMOTION_POLICY", "application_manifest", "promotion_decision",
-    "provenance_body", "validate_source_refs",
+    "DOCUMENT_GENRES", "KNOWLEDGE_PROMOTION_POLICY", "promotion_decision",
+    "promotion_target", "provenance_body", "validate_source_refs",
 ]

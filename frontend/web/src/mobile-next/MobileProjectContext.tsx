@@ -20,7 +20,7 @@ export function MobileProjectContext({ project }: { readonly project: string }) 
     {directory.isPending ? <p role="status">{connection.network === "offline" ? "这份目录未在当前设备读取过，请联网后重试。" : "正在读取资料目录…"}</p>
       : directory.isError && !directory.data ? <p role="alert">资料目录暂时无法读取。<button onClick={() => void directory.refetch()}>重新读取</button></p>
         : <ul>{directory.data?.entries.filter((entry) => path || ["notes", "resources"].includes(entry.name)).map((entry) => <li key={entry.ref}>
-          <button type="button" disabled={entry.enabled === false} aria-current={selected === entry.ref || undefined} onClick={() => {
+          <button type="button" aria-current={selected === entry.ref || undefined} onClick={() => {
             if (!entry.ref.startsWith(prefix)) { setError("资料引用不属于当前项目，请重新读取。"); return; }
             setError("");
             if (entry.kind === "file") setSelected(entry.ref);

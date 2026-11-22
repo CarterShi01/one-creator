@@ -147,7 +147,6 @@ class ProjectNavigationNativeTests(unittest.TestCase):
 
         content = self.enterContext(content_fixture(self.path))
         self.api.context_storage = ProjectContextStorage(
-            policy=lambda slug: self.repository.project(slug).document_policy,
             context_factory=content.project_context_factory,
             require_content_ready=content.store.require_ready,
             authorize=lambda _slug, _write: "founder",

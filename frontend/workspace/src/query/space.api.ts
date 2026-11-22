@@ -1,6 +1,5 @@
 import type { ResourcePage, SpaceIndexPage, SpacePage } from "@oc/contract/experience";
-import type { ProjectDocumentBody, ProjectDocumentGenre, ProjectDocumentListing,
-  ProjectDocumentPolicy, ProjectDocumentPolicyView, ProjectDocumentTarget,
+import type { ProjectDocumentBody, ProjectDocumentListing,
   ProjectResourceMutation, ProjectResourceSearch } from "@oc/contract/project-documents";
 import type { KnowledgePromotionDetail, KnowledgePromotionPage } from "@oc/contract/project-knowledge";
 import { currentPrincipal, operationReader } from "./views/client";
@@ -8,8 +7,7 @@ import { spaceIndexPage, spacePage, spaceResourcePage } from "./views/space";
 import {
   decideKnowledgePromotion, knowledgePromotion,
   knowledgePromotions, listProjectResources, mutateProjectResource,
-  projectDocumentPolicy, projectDocumentTarget,
-  readProjectResource, searchProjectResources, updateProjectDocumentPolicy,
+  readProjectResource, searchProjectResources,
 } from "./views/work";
 
 
@@ -21,12 +19,6 @@ export const spaceApi = {
   resource: async (kind: "project" | "role" | "team-resource" | "infra", id: string,
                    scope?: "identity", signal?: AbortSignal): Promise<ResourcePage> =>
     spaceResourcePage(operationReader(), await currentPrincipal(signal), kind, id, scope),
-  documentPolicy: (project: string, signal?: AbortSignal) =>
-    projectDocumentPolicy<ProjectDocumentPolicyView>(operationReader(), project, signal),
-  updateDocumentPolicy: (project: string, policy: ProjectDocumentPolicy, expectedRevision: number) =>
-    updateProjectDocumentPolicy<ProjectDocumentPolicyView>(operationReader(), project, policy, expectedRevision),
-  documentTarget: (project: string, genre: ProjectDocumentGenre, path = "", signal?: AbortSignal) =>
-    projectDocumentTarget<ProjectDocumentTarget>(operationReader(), project, genre, path, signal),
   resources: (project: string, path = "", signal?: AbortSignal) =>
     listProjectResources<ProjectDocumentListing>(operationReader(), project, path, signal),
   resourceBody: (project: string, ref: string, signal?: AbortSignal) =>

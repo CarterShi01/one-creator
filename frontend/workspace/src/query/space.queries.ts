@@ -13,9 +13,6 @@ export const spaceQueries = {
   resource: (kind: "project" | "role" | "team-resource" | "infra", id: string, scope?: "identity") => queryOptions({
     queryKey: queryKeys.space.resource(kind, id, scope), queryFn: ({ signal }) => spaceApi.resource(kind, id, scope, signal), staleTime: 10_000,
   }),
-  documentPolicy: (project: string) => queryOptions({
-    queryKey: queryKeys.space.documentPolicy(project), queryFn: ({ signal }) => spaceApi.documentPolicy(project, signal), staleTime: 15_000,
-  }),
   resources: (project: string, path = "") => queryOptions({
     queryKey: queryKeys.space.resources(project, path),
     queryFn: ({ signal }) => spaceApi.resources(project, path, signal),

@@ -195,7 +195,6 @@ class ApplicationServices:
             authorize=self._project_context_actor,
             context_factory=context_factory,
             require_content_ready=self.content_store.require_ready,
-            policy=lambda slug: self.project_repository.project(slug).document_policy,
         )
         self.project_api = ProjectApplication(
             self.project_repository,
@@ -578,7 +577,7 @@ class ApplicationServices:
 
         def documents(api, subject_ref: str) -> dict:
             nonlocal remaining
-            rows, external, queue, visited = [], [], [""], set()
+            rows, queue, visited = [], [""], set()
             try:
                 while queue and remaining > 0:
                     path = queue.pop(0)
@@ -586,9 +585,6 @@ class ApplicationServices:
                         continue
                     visited.add(path)
                     listing = api.list_context(subject_ref, path=path, limit=200)
-                    if listing.get("kind") == "external-listing":
-                        external.append(listing.get("target"))
-                        continue
                     prefix = subject_ref.rstrip("/") + "/context/"
                     for entry in listing.get("entries", []):
                         ref = str(entry.get("ref") or "")
@@ -610,8 +606,8 @@ class ApplicationServices:
                         rows.append(selected)
             except (FileNotFoundError, PermissionError, RuntimeError, ValueError) as error:
                 return {"available": False, "error": str(error),
-                        "documents": rows, "external": external}
-            return {"available": True, "documents": rows, "external": external,
+                        "documents": rows}
+            return {"available": True, "documents": rows,
                     "truncated": remaining == 0}
 
         return {

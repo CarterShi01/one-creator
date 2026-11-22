@@ -23,7 +23,7 @@ owns: [mcp-role-map]
 
 | MCP | Endpoint | 执行边界 | Gateway tools | Prompts | Role / Skill / Tool |
 |---|---|---|---|---|---|
-| Runtime MCP | `:8932 /mcp` | `runtime` | `contexture_discover`, `contexture_inspect`, `contexture_open`, `contexture_invoke_read_only`, `contexture_invoke` | `goto` | 76 / 67 / 280 |
+| Runtime MCP | `:8932 /mcp` | `runtime` | `contexture_discover`, `contexture_inspect`, `contexture_open`, `contexture_invoke_read_only`, `contexture_invoke` | `goto` | 76 / 67 / 273 |
 | Architecture MCP | `:8933 /architecture/mcp` | `disclosure-only` | `contexture_discover`, `contexture_inspect`, `contexture_open` | `brain`, `goto` | 17 / 1 / 5 |
 
 ## 2. Runtime MCP
@@ -112,7 +112,7 @@ owns: [mcp-role-map]
 | `agent` | See which Agents are connected to OC, what each can do and what each runs; not Tasks. | 0 | 2 | 0 |
 | `project` | Manage the Project tree, lifecycle and resources; not Tasks. | 2 | 5 | 7 |
 | `project/types` | Resolve mandatory Project Types to Team Roles before typed work. | 0 | 0 | 1 |
-| `project/resource` | Read and govern a Project's Resource tree and promotion queue. | 0 | 0 | 13 |
+| `project/resource` | Read and govern a Project's Resource tree and promotion queue. | 0 | 0 | 9 |
 | `reconciliation` | 把 Agent 或人上传的会话内容经审阅更新到 OC。 | 0 | 0 | 8 |
 | `work` | Manage Tasks, status, dependencies, plans and leases; not Project direction or identity. | 4 | 4 | 17 |
 | `work/planning` | Inspect Team candidates, preview, and idempotently commit an allocated Task DAG. | 0 | 5 | 5 |
@@ -121,7 +121,7 @@ owns: [mcp-role-map]
 | `work/root-task-execution` | Execute and consolidate the unique Root Task of one affair. | 1 | 0 | 3 |
 | `work/root-task-execution/root-task-result` | Consolidate one complete affair and consider long-term Project knowledge. | 2 | 0 | 0 |
 | `work/root-task-execution/root-task-result/task-result` | Publish reviewable Task findings and acceptance evidence. | 0 | 0 | 3 |
-| `work/root-task-execution/root-task-result/project-knowledge` | Contribute selected Root findings to curated Project knowledge. | 0 | 0 | 6 |
+| `work/root-task-execution/root-task-result/project-knowledge` | Contribute selected Root findings to curated Project knowledge. | 0 | 0 | 3 |
 | `work/claim` | Claim, report on and submit one Task under an exclusive lease. | 0 | 0 | 8 |
 | `infrastructure` | Read Machine identity, platform, trust and recovery declarations. | 1 | 0 | 0 |
 | `infrastructure/machines` | Own stable Machine identity, platform, trust boundary, and recovery declarations. | 0 | 0 | 3 |

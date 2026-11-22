@@ -56,9 +56,8 @@ Root Publication 负责按 spec 汇总，必要时沿稳定引用读取成员结
 ## 4. 长期沉淀
 
 Project 的六文种为 `product/design/adr/research/runbook/reference`。
-每种由 revisioned 文档政策选择 `project-resource` 或 `project-git`。
-知识提升保存来源、目标、政策快照、审核与应用收据；中央资源和 Git 不自动双写。
-Git 目标需要已确认的工作目录和匹配 application manifest 的回执。
+六文种都保存在项目内容里；知识提升批准后固定写到 `project://<slug>/context/<genre>/<path>`，
+并保存来源、目标、审核与应用收据。
 详见 [知识系统](../20-modules/knowledge.md)。
 
 ## 代码证据
@@ -69,4 +68,4 @@ Git 目标需要已确认的工作目录和匹配 application manifest 的回执
 - `oc_app/capabilities/work/execution.py:1`：执行 Role 选择。
 - `oc_app/capabilities/work/publication.py:1`：结果发布声明。
 - `oc_app/modules/project/application/knowledge_promotion.py:1`：长期提升工作流。
-- `oc_app/modules/project/domain/document_policy.py:1`：六文种和目标政策。
+- `oc_app/modules/project/policies/knowledge_promotion.py:1`：六文种和沉淀写入位置。

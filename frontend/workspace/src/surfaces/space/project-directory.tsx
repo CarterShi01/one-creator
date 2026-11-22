@@ -79,7 +79,7 @@ export function ProjectDirectory({ projects, selected = "", query = "", label = 
     });
     if (!resources!.pending && !resources!.error) for (const resource of resources!.entries) {
       const rowId = `resource:${resource.ref}`;
-      treeRows.push({ id: rowId, depth: resourceDepth + resourceParts.length, label: resource.name, secondary: resource.enabled === false ? "未启用" : resource.kind === "file" ? "页面" : "目录", expandable: resource.kind !== "file", expanded: false, selected: resources!.selectedRef === resource.ref, current: resources!.selectedRef === resource.ref ? "page" : undefined, disabled: resource.enabled === false, icon: resource.kind === "file" ? "▤" : "◇", className: "oc-project-tree__resource", dataAttributes: { "data-explorer-row": rowId, "data-resource-ref": resource.ref } });
+      treeRows.push({ id: rowId, depth: resourceDepth + resourceParts.length, label: resource.name, secondary: resource.kind === "file" ? "页面" : "目录", expandable: resource.kind !== "file", expanded: false, selected: resources!.selectedRef === resource.ref, current: resources!.selectedRef === resource.ref ? "page" : undefined, icon: resource.kind === "file" ? "▤" : "◇", className: "oc-project-tree__resource", dataAttributes: { "data-explorer-row": rowId, "data-resource-ref": resource.ref } });
       actions.set(rowId, () => resources!.onOpen(resource));
     }
   }
