@@ -89,7 +89,6 @@ HUMAN_ROUTES = (
     ApiRoute("GET", "/v1/information/connections", "information_api", "connections"),
     ApiRoute("GET", "/v1/information/event", "information_api", "get_event"),
     ApiRoute("POST", "/v1/information/events", "information_api", "ingest", 201),
-    ApiRoute("POST", "/v1/information/enrich", "information_api", "enrich"),
     ApiRoute("POST", "/v1/information/triage", "information_api", "record_triage"),
     ApiRoute("POST", "/v1/information/deliver", "information_api", "queue_delivery", 201),
     ApiRoute("POST", "/v1/information/delivery-result", "information_api", "record_delivery"),

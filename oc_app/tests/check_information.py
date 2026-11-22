@@ -14,11 +14,6 @@ from oc_app.platform.messaging import SqliteMessageStore
 from oc_app.modules.information.adapters.outbox import SqliteInformationUnitOfWork
 
 
-class FakeIngress:
-    def enrich(self, item: dict) -> dict:
-        return {"source_text": str(item.get("text") or ""), "source_kind": "text"}
-
-
 class FakeProcessor:
     def descriptor(self) -> dict:
         return {"status": "configured", "detail": "fixture", "instance_id": "information", "role": "info-interaction-officer"}
@@ -57,7 +52,6 @@ def main() -> None:
         noticed: list[str] = []
         app = InformationApplication(
             repository=ObjectDbInformationRepository(path),
-            ingress=FakeIngress(),
             outgress=ContentOutgressApplication(SqliteMessageStore(path), clock=clock),
             actor=lambda: InformationActor("founder", frozenset({"information.manage"})),
             clock=clock,
@@ -70,7 +64,7 @@ def main() -> None:
         assert topology["schema"] == "oc.information-connections/1"
         assert topology["processor"]["runtime_state"] == "connected"
         assert {row["id"] for row in topology["capabilities"]} == {
-            "transport-intake", "officer-triage", "content-enrichment",
+            "transport-intake", "officer-triage",
             "cross-domain-action", "reliable-delivery",
         }
         connections = {row["id"]: row for row in topology["connections"]}
@@ -81,7 +75,8 @@ def main() -> None:
         assert first["created"] is True and duplicate["created"] is False
         event_id = first["event"]["event_id"]
         assert not hasattr(app, "process") and noticed == [event_id]
-        assert app.enrich(event_id)["event"]["stage"] == "enriched"
+        # OC has no model: there is no enrichment stage to run (SF-N1).
+        assert not hasattr(app, "enrich")
         assert app.record_triage(event_id=event_id, decision="reply", priority="p1")["event"]["stage"] == "triaged"
         delivered = app.queue_delivery(
             event_id=event_id, channel="lark", target="ou_1", body="已经处理",

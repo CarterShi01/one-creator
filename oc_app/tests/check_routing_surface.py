@@ -24,12 +24,12 @@ ROUTING_DESCRIPTIONS = {
     "project": "管理项目树、生命周期、资源和工作区绑定；不管理任务。",
     "work": "管理任务、状态、依赖、计划和执行租约；不管理项目方向或身份。",
     "infrastructure": "读取机器身份、平台、信任和恢复声明。",
-    "information": "接收、丰富、分流和投递连接器事件；不存储文档。",
+    "information": "接收、分流和投递连接器事件；不存储文档。",
     "automation": "读取并处理等这个人处理的事；被指定为中控的 Agent 在这里替他值守。",
     "resident": "记录 Agent 自己运行的自动化和外部服务连接；OC 不运行、不触发。",
 }
 
-EXPECTED_COUNTS = {"role": 69, "skill": 76, "tool": 128}
+EXPECTED_COUNTS = {"role": 69, "skill": 76, "tool": 127}
 RETIRED_PASSWORD_TOOLS = frozenset({
     "account/authenticate-account",
     "account/invite-account",

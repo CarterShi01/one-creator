@@ -34,14 +34,6 @@ class IngestInformationEvent(Tool):
         )
 
 
-class EnrichInformationEvent(Tool):
-    def __init__(self):
-        super().__init__(name="enrich-event", description="Run Information's enrichment stage to extract usable text and source evidence.")
-
-    async def invoke(self, event_id: str):
-        return services(self).information_api.enrich(event_id)
-
-
 class TriageInformationEvent(Tool):
     def __init__(self):
         super().__init__(name="triage-event", description="Record InfoInteractionOfficer's value, priority and action decision for one event.")
@@ -67,6 +59,6 @@ class QueueInformationDelivery(Tool):
 
 
 __all__ = [
-    "EnrichInformationEvent", "GetInformationEvent", "IngestInformationEvent",
+    "GetInformationEvent", "IngestInformationEvent",
     "ListInformationEvents", "QueueInformationDelivery", "TriageInformationEvent",
 ]

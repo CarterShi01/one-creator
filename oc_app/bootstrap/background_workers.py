@@ -17,7 +17,6 @@ def build_information_delivery_worker(*, worker_id: str,
     _, runtime = configure_storage(storage_root=storage_root, catalog=storage_catalog, runtime=sql_runtime)
     information = InformationApplication(
         repository=ObjectDbInformationRepository(factory=runtime.relational),
-        ingress=None,
         outgress=None,
         actor=lambda: InformationActor(
             principal_id="information-delivery-worker",

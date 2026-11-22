@@ -29,7 +29,6 @@ TEST_MODULES = (
     "check_authorization_project_import",
     "check_information",
     "check_information_delivery",
-    "check_information_enrichment",
     "check_live_access_context",
     "check_infra_domain",
     "check_message",

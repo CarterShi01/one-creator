@@ -68,7 +68,7 @@ async def check() -> None:
         "resident/connections/list", "resident/connections/get",
         "resident/connections/report-observation",
         "information/list-events", "information/get-event",
-        "information/ingest-event", "information/enrich-event",
+        "information/ingest-event",
         "information/triage-event", "information/queue-delivery",
         "automation/list-messages", "automation/get-message", "automation/mark-message-read",
         "automation/snooze-message", "automation/acknowledge-message",

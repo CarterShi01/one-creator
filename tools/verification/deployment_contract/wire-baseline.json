@@ -33,7 +33,6 @@
     "goal/update-focus",
     "goal/upsert-area",
     "goal/upsert-goal",
-    "information/enrich-event",
     "information/get-event",
     "information/ingest-event",
     "information/list-events",

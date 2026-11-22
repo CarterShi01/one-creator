@@ -23,7 +23,7 @@ owns: [mcp-role-map]
 
 | MCP | Endpoint | 执行边界 | Gateway tools | Prompts | Role / Skill / Tool |
 |---|---|---|---|---|---|
-| Runtime MCP | `:8932 /mcp` | `runtime` | `contexture_discover`, `contexture_inspect`, `contexture_open`, `contexture_invoke_read_only`, `contexture_invoke` | `goto` | 69 / 76 / 128 |
+| Runtime MCP | `:8932 /mcp` | `runtime` | `contexture_discover`, `contexture_inspect`, `contexture_open`, `contexture_invoke_read_only`, `contexture_invoke` | `goto` | 69 / 76 / 127 |
 | Architecture MCP | `:8933 /architecture/mcp` | `disclosure-only` | `contexture_discover`, `contexture_inspect`, `contexture_open` | `brain`, `goto` | 17 / 1 / 5 |
 
 ## 2. Runtime MCP
@@ -87,7 +87,7 @@ owns: [mcp-role-map]
 │   └── `team/ops` — Internal Role for inspecting and governing Team itself.
 │       ├── `team/ops/inspect` — Read Team declarations and bindings.
 │       └── `team/ops/govern` — Promote, review, and decide Team changes.
-├── `information` — Ingest, enrich, triage and deliver connector events; not document storage.
+├── `information` — Ingest, triage and deliver connector events; not document storage.
 ├── `automation` — What waits for this person, and the router that keeps watch for them.
 │   └── `automation/router` — Stand watch for one person: read what arrives in OC, tell them what matters, hand work to worker Agents.
 ├── `account` — Manage accounts, admission, permissions and session revocation.
@@ -160,7 +160,7 @@ owns: [mcp-role-map]
 | `team/ops` | Internal Role for inspecting and governing Team itself. | 2 | 0 | 0 |
 | `team/ops/inspect` | Read Team declarations and bindings. | 0 | 1 | 5 |
 | `team/ops/govern` | Promote, review, and decide Team changes. | 0 | 1 | 7 |
-| `information` | Ingest, enrich, triage and deliver connector events; not document storage. | 0 | 0 | 6 |
+| `information` | Ingest, triage and deliver connector events; not document storage. | 0 | 0 | 5 |
 | `automation` | What waits for this person, and the router that keeps watch for them. | 1 | 1 | 5 |
 | `automation/router` | Stand watch for one person: read what arrives in OC, tell them what matters, hand work to worker Agents. | 0 | 0 | 9 |
 | `account` | Manage accounts, admission, permissions and session revocation. | 0 | 0 | 10 |

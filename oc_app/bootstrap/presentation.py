@@ -50,7 +50,7 @@ RUNTIME_PRESENTATION = PresentationCatalog(
                 ),
                 "information": NodePresentation(
                     title="信息",
-                    description="接收、丰富、分流和投递连接器事件；不存储文档。",
+                    description="接收、分流和投递连接器事件；不存储文档。",
                 ),
                 "automation": NodePresentation(
                     title="自动化",
@@ -111,7 +111,7 @@ RUNTIME_PRESENTATION = PresentationCatalog(
                 ),
                 "information": NodePresentation(
                     title="Information",
-                    description="Ingest, enrich, triage, and deliver connector events; not document storage.",
+                    description="Ingest, triage, and deliver connector events; not document storage.",
                 ),
                 "automation": NodePresentation(
                     title="Automation",

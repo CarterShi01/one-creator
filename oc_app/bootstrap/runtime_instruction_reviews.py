@@ -124,7 +124,7 @@ _PINS = {
     "team/ops/inspect/inspect-team": "99db7f1bc42fe1d55694c54f85e049004051c587ce8830aae004b6a654c0d97b",
     "team/ops/govern": "c356286266188c31a60fe884cad3241ae96c4ae51fc114568c7a34987fb1592a",
     "team/ops/govern/govern-team-change": "113408bb65a6d02c9832fba127c0e7d1c6ac5be110f85f2086bb2f7869d8dcb6",
-    "information": "080075b66bd8c4b698d943eef58e343a1a027b53e47df4ba45cd94da6f673cab",
+    "information": "3898697a2fb4e772f6b61a93166137b57e30d177c7c324a4ea6ef1054c2b8d76",
     "automation": "3039180c8f43dd6f81ef6a8b7b540fba69d51b957040615beaaa5c937118c3bb",
     "automation/router": "878a016ecb6a20e3cdf6cba2264a93b1d0babc6764af53f61a6308e21d2f64c8",
     "account": "ee4d5cb1466545bbaa43fddf23836a4a062f1b630a7c6f7a7fcf3a6b7ef37c5f",

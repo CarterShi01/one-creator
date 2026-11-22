@@ -507,9 +507,6 @@
    "ref": "information/ingest-event"
   },
   {
-   "ref": "information/enrich-event"
-  },
-  {
    "ref": "information/triage-event"
   },
   {
@@ -1260,8 +1257,8 @@
   },
   {
    "ref": "information",
-   "instructions": "This capability is operated by an explicitly connected Information processor. Every transport envelope enters ingest first; Information enrichment only adds evidence; the Officer alone records triage and may then queue an Information Outbox delivery.",
-   "source_sha256": "080075b66bd8c4b698d943eef58e343a1a027b53e47df4ba45cd94da6f673cab",
+   "instructions": "This capability is operated by an explicitly connected Information processor. Every transport envelope enters ingest first; the Officer alone records triage and may then queue an Information Outbox delivery.",
+   "source_sha256": "3898697a2fb4e772f6b61a93166137b57e30d177c7c324a4ea6ef1054c2b8d76",
    "uses": []
   },
   {

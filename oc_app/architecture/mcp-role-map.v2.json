@@ -1,5 +1,5 @@
 {
-  "content_digest": "sha256:6e65fe442cb8f14dbf445d28565e30a67f05e54340aec57bac8181b48f06d84f",
+  "content_digest": "sha256:f5a7f1d5aa5fd43ad70bbf70084e374c6715f6d16b9fc3a3ee49fb32f81ab794",
   "schema": "oc.mcp-role-map/2",
   "surfaces": [
     {
@@ -12,11 +12,11 @@
           "name": "one-creator",
           "view": "model"
         },
-        "content_digest": "sha256:4a35ded7b2d1359232d708e32fd858f2c616f3aca80d7e345bae11d03deb7dfb",
+        "content_digest": "sha256:98b26f2d63d9715dcb739147a2cac3c3b65e0a170b20df701f8d8cb609ae0301",
         "counts": {
           "role": 69,
           "skill": 76,
-          "tool": 128
+          "tool": 127
         },
         "nodes": [
           {
@@ -8247,7 +8247,7 @@
           },
           {
             "dependents": [],
-            "description": "Ingest, enrich, triage and deliver connector events; not document storage.",
+            "description": "Ingest, triage and deliver connector events; not document storage.",
             "extensions": {},
             "kind": "role",
             "members": [
@@ -8268,11 +8268,6 @@
               },
               {
                 "kind": "tool",
-                "ref": "information/enrich-event",
-                "slot": "tool"
-              },
-              {
-                "kind": "tool",
                 "ref": "information/triage-event",
                 "slot": "tool"
               },
@@ -8287,13 +8282,13 @@
             "parent_ref": null,
             "plane": "model",
             "presentation": {
-              "description": "接收、丰富、分流和投递连接器事件；不存储文档。",
+              "description": "接收、分流和投递连接器事件；不存储文档。",
               "title": "信息"
             },
             "ref": "information",
             "role": {
-              "authored_instructions": "This capability is operated by an explicitly connected Information processor. Every transport envelope enters ingest first; Information enrichment only adds evidence; the Officer alone records triage and may then queue an Information Outbox delivery.",
-              "effective_instructions": "This capability is operated by an explicitly connected Information processor. Every transport envelope enters ingest first; Information enrichment only adds evidence; the Officer alone records triage and may then queue an Information Outbox delivery.",
+              "authored_instructions": "This capability is operated by an explicitly connected Information processor. Every transport envelope enters ingest first; the Officer alone records triage and may then queue an Information Outbox delivery.",
+              "effective_instructions": "This capability is operated by an explicitly connected Information processor. Every transport envelope enters ingest first; the Officer alone records triage and may then queue an Information Outbox delivery.",
               "post_process_ref": null,
               "pre_process_ref": null
             },
@@ -8423,43 +8418,12 @@
           },
           {
             "dependents": [],
-            "description": "Run Information's enrichment stage to extract usable text and source evidence.",
-            "extensions": {},
-            "kind": "tool",
-            "members": [],
-            "name": "enrich-event",
-            "ordinal": 3,
-            "parent_ref": "information",
-            "plane": "model",
-            "presentation": null,
-            "ref": "information/enrich-event",
-            "role": null,
-            "skill": null,
-            "tool": {
-              "execution_available": true,
-              "input_schema": {
-                "properties": {
-                  "event_id": {
-                    "type": "string"
-                  }
-                },
-                "required": [
-                  "event_id"
-                ],
-                "type": "object"
-              },
-              "read_only": false
-            },
-            "uses": []
-          },
-          {
-            "dependents": [],
             "description": "Record InfoInteractionOfficer's value, priority and action decision for one event.",
             "extensions": {},
             "kind": "tool",
             "members": [],
             "name": "triage-event",
-            "ordinal": 4,
+            "ordinal": 3,
             "parent_ref": "information",
             "plane": "model",
             "presentation": null,
@@ -8506,7 +8470,7 @@
             "kind": "tool",
             "members": [],
             "name": "queue-delivery",
-            "ordinal": 5,
+            "ordinal": 4,
             "parent_ref": "information",
             "plane": "model",
             "presentation": null,

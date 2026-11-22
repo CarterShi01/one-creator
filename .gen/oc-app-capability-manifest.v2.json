@@ -3,7 +3,7 @@
     "max_reader": 1,
     "min_reader": 1
   },
-  "content_digest": "sha256:4cc40fb1ad62dbd22aab8533dc0ff2581318f926172dd1efe6d635d6a18c4028",
+  "content_digest": "sha256:17560cf1f245b3b4b7d74d71b1634a4da3a903a31d021d28c7bd11859bf24164",
   "operations": [
     {
       "contexture_ref": "account/account-session-epoch",
@@ -218,14 +218,6 @@
       "primitive": "tool",
       "read_only": false,
       "ref": "oc-app://tool/automation/snooze-message",
-      "server": "mcp-server://oc-app",
-      "wire_name": "contexture_invoke"
-    },
-    {
-      "contexture_ref": "information/enrich-event",
-      "primitive": "tool",
-      "read_only": false,
-      "ref": "oc-app://tool/information/enrich-event",
       "server": "mcp-server://oc-app",
       "wire_name": "contexture_invoke"
     },
@@ -1067,5 +1059,5 @@
       ]
     }
   ],
-  "source_revision": "sha256:23872c9fb2e4996e65b5b53d6e6f15b50b120326850af7bcc2576bae7814e501"
+  "source_revision": "sha256:775172ee45150b19e6f1d050913fb07396c62c1346ff31504a8de449de65a0ba"
 }

@@ -12,7 +12,6 @@ from oc_app.platform.connectors.oc_app_client import invoke
 
 
 async def run(*, app: str, event_id: str) -> dict:
-    await invoke("information/enrich-event", {"event_id": event_id}, url=app)
     await invoke(
         "information/triage-event",
         {

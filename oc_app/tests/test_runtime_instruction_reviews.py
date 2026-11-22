@@ -263,8 +263,8 @@ class RuntimeInstructionReviewTests(unittest.TestCase):
         self.assertEqual(result.pending_instruction_reviews, ())
         self.assertEqual(len(result.lowered.literal_inventory), 145)
         self.assertTrue(all(row.status == "unreviewed" for row in result.lowered.literal_inventory))
-        self.assertEqual(len(result.plan.definition.nodes), 273)
-        self.assertEqual(len(bridge.execution), 128)
+        self.assertEqual(len(result.plan.definition.nodes), 272)
+        self.assertEqual(len(bridge.execution), 127)
         self.assertEqual(result.plan.definition.as_json()["presentations"]["default_locale"], "zh-CN")
         self.assertEqual(bridge.contracts.locale, "zh-CN")
         for ref, node in compiled.index.walk():
@@ -301,7 +301,7 @@ class RuntimeInstructionReviewTests(unittest.TestCase):
             self.assertEqual(hashlib.sha256(node.instructions.encode()).hexdigest(), _PINS[ref])
         inventory = review_inventory(compiled, manifest)
         result, bridge = cold_shadow(compiled, manifest, catalog, inventory.reviews)
-        self.assertEqual(len(bridge.execution), 128)
+        self.assertEqual(len(bridge.execution), 127)
         self.assertEqual(result.pending_instruction_reviews, ())
         scan = nodes["team/security/secret-scan"]
         assert isinstance(scan, Skill)

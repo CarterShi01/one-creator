@@ -1,4 +1,8 @@
-"""Information use cases: receive outside events, extract their material, deliver replies."""
+"""Information use cases: receive outside events, record triage, deliver replies.
+
+OC has no model of its own, so it never extracts or enriches material; the
+stage ``enriched`` stays readable for events recorded before 2026-11.
+"""
 
 from __future__ import annotations
 
@@ -17,7 +21,6 @@ from .ports import InformationRepository, InformationUnitOfWork
 @dataclass(slots=True)
 class InformationApplication:
     repository: InformationRepository
-    ingress: object
     outgress: object
     actor: Callable[[], InformationActor]
     clock: Callable[[], str]
@@ -132,17 +135,6 @@ class InformationApplication:
             "event": result["event"],
             "ref": f"information://event/{event['event_id']}",
         }
-
-    def enrich(self, event_id: str) -> dict:
-        self._manage()
-        event = self._event(event_id)
-        enriched = self.ingress.enrich(event["payload"])
-        updated = transition(
-            event, "enriched", now=self.clock(), facts={"enrichment": enriched},
-        )
-        return {"ok": True, "event": self._save(
-            updated, expected_updated_at=event["updated_at"],
-        )}
 
     def record_triage(self, **command: object) -> dict:
         self._manage()

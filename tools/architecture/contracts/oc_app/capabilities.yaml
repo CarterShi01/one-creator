@@ -3,7 +3,7 @@ as_of: 2026-11-06
 compiled_baseline:
   git_sha: 627ea899+hermes-core-exit
   command: uv run contexture inspect --all --json
-  expected_tool_count: 128
+  expected_tool_count: 127
 derivation:
   id: "tool://<current_ref>"
   current_ref/route: "each tools[].ref; host routes are enumerated separately"
@@ -86,7 +86,6 @@ tools:
   - {ref: automation/router/relay-answer, read_only: false}
   - {ref: automation/router/status, read_only: true}
   - {ref: automation/snooze-message, read_only: false}
-  - {ref: information/enrich-event, read_only: false}
   - {ref: information/get-event, read_only: true}
   - {ref: information/ingest-event, read_only: false}
   - {ref: information/list-events, read_only: true}

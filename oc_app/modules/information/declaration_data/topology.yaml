@@ -10,11 +10,6 @@ capabilities:
     description: InfoInteractionOfficer 识别价值、优先级和下一步行动。
     requires_processor: true
     source_ref: oc_app/modules/information/application/service.py
-  - id: content-enrichment
-    label: 内容富化
-    description: 从网页、文章、视频和音频中提取可判断的正文与来源证据。
-    requires_processor: true
-    source_ref: oc_app/modules/information/adapters/material_extractor.py
   - id: cross-domain-action
     label: 跨域行动
     description: 由 Officer 通过 OC App Contexture 调用项目、目标、任务和团队能力。

@@ -71,12 +71,8 @@ from ..modules.distribution.application import DistributionApplication
 from ..modules.audit.adapters import ObjectDbReceiptRepository
 from ..modules.audit.application import AuditApplication
 from ..modules.audit.api import AuditActor
-from ..modules.information.adapters import (
-    InformationConnectionCatalog, LazySqliteOutboxStore, MaterialExtractorAdapter,
-)
-from ..modules.information.application import (
-    ContentIngressApplication, ContentOutgressApplication,
-)
+from ..modules.information.adapters import InformationConnectionCatalog, LazySqliteOutboxStore
+from ..modules.information.application import ContentOutgressApplication
 from ..modules.information.adapters import ObjectDbInformationRepository
 from ..modules.information.api import InformationActor
 from ..modules.information.application import InformationApplication
@@ -364,7 +360,6 @@ class ApplicationServices:
         self.information_api = InformationApplication(
             changes=self.resource_changes,
             repository=information_repository,
-            ingress=ContentIngressApplication(MaterialExtractorAdapter()),
             outgress=ContentOutgressApplication(information_store, clock=self.clock),
             actor=lambda: InformationActor(
                 principal_id=self.caller().principal_id,
