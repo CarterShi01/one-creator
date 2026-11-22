@@ -4,7 +4,8 @@ Routes:
 
 * ``GET  /v1/me`` — public session probe used by every frontend.
 * ``GET  /v1/auth/start`` → official identity handoff → ``GET /v1/auth/callback``
-  establishes the ``oc_session`` browser cookie.  ``GET /v1/auth/logout`` clears it.
+  establishes the ``oc_session`` browser cookie.  ``GET /v1/auth/logout`` signs that
+  session out (its id is recorded until it would expire) and clears the cookie.
 * ``GET  /v1/auth/client/start`` → (browser login) → ``GET|POST /v1/auth/client/approve``
   → loopback redirect with a one-time code → ``POST /v1/auth/client/exchange`` issues a
   per-device ``app_session`` credential.  ``POST /v1/auth/client/revoke`` revokes it.
@@ -302,7 +303,7 @@ class SessionHttpApplication:
         elif path == "/v1/auth/callback" and method == "GET":
             await self._callback(request, query, send)
         elif path == "/v1/auth/logout" and method in {"GET", "POST"}:
-            await self._logout(send)
+            await self._logout(request, send)
         elif path == "/v1/auth/client/start" and method == "GET":
             await self._client_start(request, query, send)
         elif path == "/v1/auth/client/approve" and method == "GET":
@@ -419,7 +420,15 @@ class SessionHttpApplication:
         stage_event("browser_sign_in", "session_issue", "ok", flow=raw_state)
         await self._redirect(send, return_to, cookies=[self._cookie(token), clear_binder, self._cache_cookie(account, token)])
 
-    async def _logout(self, send: Any) -> None:
+    async def _logout(self, request: WebRequest, send: Any) -> None:
+        # Only this browser session is signed out; Agent and desktop credentials
+        # and the Account epoch are untouched (other tokens are not session ones).
+        token, _ = request_credential(request)
+        if token and token.startswith("oc1.") and self.session_secret:
+            try:
+                self.account_api.revoke_session(token, secret=self.session_secret)
+            except Exception:  # noqa: BLE001 - sign-out still clears the cookie
+                stage_event("browser_sign_out", "session_revoke", "failed", code="revoke_failed")
         target = (f"{self.config.handoff.official_origin}/api/auth/logout"
                   if self.config.handoff is not None else "/")
         await self._redirect(send, target, cookies=[self._cleared_cookie(), self._cache_cookie()])

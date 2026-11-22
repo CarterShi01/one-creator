@@ -168,12 +168,6 @@ class AccountHttpApplication:
         path = str(scope.get("path") or "/")
         source = str((scope.get("client") or ("unknown", 0))[0])
 
-        # Hash-only admission data is safe for the exposed Gateway to cache;
-        # it contains no plaintext credential and Account remains its owner.
-        if method == "GET" and path in {"/admission", "/v1/account/admission"}:
-            await _json(send, 200, self.account_api.public_admission())
-            return
-
         if method == "POST" and path == "/v1/account/identity-session":
             if not self.session_secret:
                 await _json(send, 503, {"error": "account_session_not_configured"})

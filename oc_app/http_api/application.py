@@ -49,7 +49,7 @@ def path_owner(path: str) -> str | None:
     """
     if path in OAUTH_PATHS:
         return "oauth"
-    if path == "/admission" or path.startswith("/v1/account/") or path == "/v1/bootstrap/sessions":
+    if path.startswith("/v1/account/") or path == "/v1/bootstrap/sessions":
         return "account"
     if path in _DISTRIBUTION_PATHS or path.startswith("/bundle/") or path.startswith("/v1/distribution/"):
         return "distribution"

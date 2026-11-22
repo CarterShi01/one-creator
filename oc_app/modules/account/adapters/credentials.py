@@ -202,14 +202,6 @@ def revoke(label: str, *, owner: str, kind: str | None = None,
     return found
 
 
-def public_admission(*, selected: Path | None = None) -> dict:
-    # Desktop application sessions are human credentials, not machine
-    # admission: they never enter the hash list consumed by machine routes.
-    return {"principals": [{"h": row["hash"], "u": row["owner"], "e": row["engine"]}
-                           for row in _load(selected)
-                           if _active(row) and row.get("kind") != "app_session"]}
-
-
 def verify(token: str, *, selected: Path | None = None, project_api=None,
            expected_resource: str | None = None) -> Principal | None:
     digest = _hash(str(token or ""))
@@ -290,5 +282,5 @@ def reconcile_legacy(legacy: Path, *, apply: bool = False, selected: Path | None
     return report
 
 
-__all__ = ["AccountCredentialTokenVerifier", "configure_project_api", "credentials_configured", "issue", "list_for_owner", "public_admission",
+__all__ = ["AccountCredentialTokenVerifier", "configure_project_api", "credentials_configured", "issue", "list_for_owner",
            "reconcile_legacy", "register_provisioned", "revoke", "verify"]

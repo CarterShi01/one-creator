@@ -129,6 +129,13 @@ class AccountApplication:
         )
         return {"ok": True, "epoch": epoch}
 
+    def caller_session_epoch(self, user_id: str) -> dict:
+        """Read an epoch for the caller; another account's needs ``account.manage``."""
+        actor = self.actor()
+        if user_id != actor.principal_id:
+            require_permission(actor.permissions, ACCOUNT_MANAGE)
+        return self.account_session_epoch(user_id)
+
     def my_projects(self) -> dict:
         projects = [
             str(project["slug"])
@@ -234,9 +241,6 @@ class AccountApplication:
     def get_account(self, user_id: str) -> dict | None:
         return self.accounts.get(user_id)
 
-    def public_admission(self) -> dict:
-        return self.credentials.public_admission()
-
     def issue_credential(self, label: str, **facts: Any) -> dict:
         return self.credentials.issue(label, **facts)
 
@@ -253,6 +257,10 @@ class AccountApplication:
         return self.session_tokens.issue(
             account, secret=secret, ttl_seconds=ttl_seconds
         )
+
+    def revoke_session(self, token: str, *, secret: str) -> bool:
+        """Sign one browser/desktop session out without touching the epoch."""
+        return self.session_tokens.revoke_session(token, secret=secret)
 
     def start_device_authorization(self, **facts: object) -> dict:
         return self.device_authorizations.start(**facts)

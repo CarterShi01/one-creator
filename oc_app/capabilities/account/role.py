@@ -23,7 +23,7 @@ class AccountSessionEpoch(Tool):
         super().__init__(name="account-session-epoch", description="Read a platform account session epoch; unknown or inactive accounts return epoch zero.", read_only=True)
 
     async def invoke(self, user_id: str) -> dict:
-        return _api(self).account_session_epoch(user_id)
+        return _api(self).caller_session_epoch(user_id)
 
 
 class MyProjects(Tool):

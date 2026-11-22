@@ -31,9 +31,6 @@ def main() -> int:
         assert principal.claims["hand"] == "alice-laptop"
         # A human application session carries no machine or MCP scope.
         assert not ({"oc:mcp", "client:manage", "distribution:read"} & set(principal.scopes))
-        # It is not machine admission.
-        hashes = {row["h"] for row in credentials.public_admission(selected=ledger)["principals"]}
-        assert credentials._hash(issued["token"]) not in hashes
 
         # Each device is independent; re-login on the same device replaces it.
         other = credentials.issue("alice-desktop", owner="alice", engine="client",
@@ -65,7 +62,7 @@ def main() -> int:
             else:
                 raise AssertionError(kwargs)
 
-    print("Account app sessions: per-device issue, scope, admission exclusion, revocation and epoch gates pass")
+    print("Account app sessions: per-device issue, scope, revocation and epoch gates pass")
     return 0
 
 

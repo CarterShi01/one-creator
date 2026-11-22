@@ -56,6 +56,7 @@ class Accounts:
         self.sessions: list[str] = []
         self.credentials: list[dict] = []
         self.revoked: list[tuple[str, str, str]] = []
+        self.signed_out: list[str] = []
 
     def authenticate_identity(self, *, issuer, subject, email, display_name=""):
         account = self.linked.get((issuer, subject))
@@ -75,6 +76,10 @@ class Accounts:
 
     def revoke_credential(self, label, *, owner, kind=None):
         self.revoked.append((label, owner, kind))
+        return True
+
+    def revoke_session(self, token, *, secret):
+        self.signed_out.append(token)
         return True
 
 
@@ -293,6 +298,10 @@ async def check_browser_login() -> None:
     logout = await call(app, "GET", "/v1/auth/logout")
     assert location(logout) == f"{OFFICIAL}/api/auth/logout"
     assert logout["header"]["set-cookie"][0].startswith("oc_session=;") and "Max-Age=0" in logout["header"]["set-cookie"][0]
+    assert accounts.signed_out == []
+    # Signing out records this browser session (not the Account epoch).
+    await call(app, "GET", "/v1/auth/logout", headers={"cookie": "oc_session=oc1.alice.0"})
+    assert accounts.signed_out == ["oc1.alice.0"]
 
     assert safe_return_to("//evil.example/x") == "/cockpit"
     assert safe_return_to("https://evil.example") == "/cockpit"

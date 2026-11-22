@@ -89,8 +89,8 @@ def issue(account: dict, *, secret: str, ttl_seconds: int, now: int | None = Non
     return f"{PREFIX}.{payload}.{_signature(payload, secret)}"
 
 
-def verify(token: str, *, secret: str, now: int | None = None, project_api=None) -> Principal | None:
-    """Verify signature, expiry, live Account status, role and session epoch."""
+def _signed_claims(token: str, secret: str) -> dict | None:
+    """Return the claims of a correctly signed token (no expiry or Account check)."""
 
     try:
         prefix, payload, supplied = str(token or "").split(".", 2)
@@ -109,6 +109,55 @@ def verify(token: str, *, secret: str, now: int | None = None, project_api=None)
     except (ValueError, UnicodeDecodeError, json.JSONDecodeError):
         return None
     if not isinstance(claims, dict) or claims.get("v") not in {1, 2}:
+        return None
+    return claims
+
+
+def _revoked(jti: object) -> bool:
+    if not isinstance(jti, str) or not jti:
+        return False
+    from .sql_store import current
+    with current()._read() as connection:
+        return connection.execute(
+            "SELECT 1 FROM oc_account_session_revocation WHERE jti=?", (jti,),
+        ).fetchone() is not None
+
+
+def revoke_session(token: str, *, secret: str, now: int | None = None) -> bool:
+    """Sign one session out: record its id until the token would expire anyway.
+
+    Only this token stops working. The Account epoch is unchanged, so the
+    person's other sessions and every Agent credential keep working. A token
+    without an id (issued before ids existed) cannot be recorded; it expires
+    on its own within the session lifetime.
+    """
+
+    claims = _signed_claims(token, secret)
+    if claims is None:
+        return False
+    jti, subject, expires = claims.get("jti"), claims.get("sub"), claims.get("exp")
+    if not isinstance(jti, str) or not jti or not isinstance(subject, str) \
+            or not isinstance(expires, int):
+        return False
+    current_time = int(time.time() if now is None else now)
+    from .sql_store import current
+    connection = current().connection
+    connection.execute("DELETE FROM oc_account_session_revocation WHERE expires_at<=?",
+                       (current_time,))
+    if expires <= current_time:
+        return False
+    connection.execute(
+        "INSERT OR IGNORE INTO oc_account_session_revocation(jti,user_id,revoked_at,expires_at)"
+        " VALUES (?,?,?,?)", (jti, subject, current_time, expires),
+    )
+    return True
+
+
+def verify(token: str, *, secret: str, now: int | None = None, project_api=None) -> Principal | None:
+    """Verify signature, expiry, sign-out, live Account status and session epoch."""
+
+    claims = _signed_claims(token, secret)
+    if claims is None:
         return None
     subject = claims.get("sub")
     epoch = claims.get("epoch")
@@ -129,6 +178,8 @@ def verify(token: str, *, secret: str, now: int | None = None, project_api=None)
     if claims.get("v") == 1 and claims.get("role") != account.get("role"):
         return None
     if int(account.get("session_epoch", 0)) != epoch:
+        return None
+    if _revoked(claims.get("jti")):
         return None
     principal_scopes: frozenset[str] = frozenset()
     principal_claims: dict[str, object] = {
@@ -202,6 +253,7 @@ __all__ = [
     "DEFAULT_TTL_SECONDS",
     "issue",
     "configure_project_api",
+    "revoke_session",
     "secret_from_environment",
     "ttl_from_environment",
     "validate_secret",

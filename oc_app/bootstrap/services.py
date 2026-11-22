@@ -324,7 +324,7 @@ class ApplicationServices:
                 founder=self.caller().founder,
                 permissions=self.caller().permissions,
             ),
-            session_tokens=account_session_tokens,
+            session_tokens=self.account_store.adapter(account_session_tokens),
             device_authorizations=self.account_store.adapter(account_device_authorizations),
             audit=self._audit_account_lifecycle,
             changes=self.resource_changes,

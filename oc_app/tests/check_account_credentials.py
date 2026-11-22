@@ -41,7 +41,8 @@ def main() -> int:
         assert "oc:mcp" not in architecture_principal.scopes
         second = credentials.issue("mac", owner="alice", selected=ledger)
         assert credentials.verify(first["token"], selected=ledger) is None
-        assert len(credentials.public_admission(selected=ledger)["principals"]) == 2
+        assert credentials.verify(second["token"], selected=ledger)
+        assert credentials.verify(architecture["token"], selected=ledger)
         assert not credentials.revoke("mac", owner="nobody", selected=ledger)
         assert credentials.revoke("mac", owner="alice", selected=ledger)
         assert credentials.verify(second["token"], selected=ledger) is None
@@ -127,9 +128,8 @@ def main() -> int:
             engine="cc", selected=ledger,
         )["ok"]
         assert users.set_status("alice", "suspended")["ok"]
-        assert {
-            row["u"] for row in credentials.public_admission(selected=ledger)["principals"]
-        } == {"member-a"}
+        assert credentials.verify(architecture["token"], selected=ledger) is None
+        assert credentials.verify(member_architecture["token"], selected=ledger)
     print("Account credentials: issue, scope, revoke, reconcile and suspension gates pass")
     return 0
 

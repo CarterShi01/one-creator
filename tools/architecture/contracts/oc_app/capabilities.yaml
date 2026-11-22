@@ -192,5 +192,5 @@ host_routes:
   - {consumer: mcp-host, method: '*', route: /mcp, target: compiled-contexture-runtime}
   - {consumer: cockpit-rest, method: GET|POST, route: /v1/work/*, target: work_api/work_lease_api}
   - {consumer: cockpit-rest, method: '*', route: /v1/<explicit-module-routes>, target: oc_app/http_api/routes.py:HUMAN_ROUTES}
-  - {consumer: account-host, method: GET|POST, route: '/admission|/v1/account/*|/v1/bootstrap/sessions', target: account-api}
+  - {consumer: account-host, method: GET|POST, route: '/v1/account/*|/v1/bootstrap/sessions', target: account-api}
   - {consumer: distribution-host, method: GET|POST, route: '/oc|/v1/bootstrap/oc|/bundle/*|/v1/distribution/*', target: distribution-api}

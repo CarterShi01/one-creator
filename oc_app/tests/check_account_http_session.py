@@ -17,7 +17,7 @@ import urllib.request
 from pathlib import Path
 from unittest.mock import patch
 
-from oc_app.modules.account.adapters import users
+from oc_app.modules.account.adapters import session_tokens, users
 from oc_app.modules.account.adapters.session_tokens import issue, verify
 from oc_app.tests.account_sql_fixture import account_store, bind
 from oc_app.tests.content_fixture import content_fixture
@@ -84,9 +84,21 @@ def _token_contract(directory: str) -> None:
         def list_projects(self) -> dict:
             return {"count": 0, "projects": []}
 
-    with bind(account_store(Path(directory) / 'token.db', project_api=EmptyProjects())):
+    store = account_store(Path(directory) / 'token.db', project_api=EmptyProjects())
+    with bind(store):
         account = users.ensure_owner("owner-a")["user"]
         token = issue(account, secret=SECRET, ttl_seconds=300, now=1_000)
+        # Signing one session out leaves the epoch and every other session alive.
+        signed_out = issue(account, secret=SECRET, ttl_seconds=300, now=1_000)
+        assert verify(signed_out, secret=SECRET, now=1_001) is not None
+        assert store.adapter(session_tokens).revoke_session(signed_out, secret=SECRET, now=1_001)
+        assert verify(signed_out, secret=SECRET, now=1_001) is None
+        assert not store.adapter(session_tokens).revoke_session(token + "x", secret=SECRET, now=1_001)
+        # Rows are kept only until the token would have expired anyway.
+        later = issue(account, secret=SECRET, ttl_seconds=300, now=2_000)
+        assert store.adapter(session_tokens).revoke_session(later, secret=SECRET, now=2_000)
+        assert [row[0] for row in store.factory.connect().execute(
+            "SELECT user_id FROM oc_account_session_revocation")] == ["owner-a"]
         principal = verify(token, secret=SECRET, now=1_001)
         assert principal is not None and principal.subject == "owner-a"
         assert not principal.scopes
@@ -425,6 +437,50 @@ def _http_contract(directory: str) -> None:
                 base + retired_path, method="POST", token=token, body={},
             )
             assert retired_status == 404 and retired["error"] == "not_found", retired_path
+
+        # The anonymous admission export is gone (06-F27).
+        import http.client
+
+        def _status(path: str, headers: dict | None = None, method: str = "GET") -> int:
+            connection = http.client.HTTPConnection("127.0.0.1", port, timeout=5)
+            try:
+                connection.request(method, path, headers=headers or {})
+                response = connection.getresponse()
+                response.read()
+                return int(response.status)
+            finally:
+                connection.close()
+
+        for retired_path in ("/admission", "/v1/account/admission"):
+            assert _status(retired_path) in {401, 404}, retired_path
+            assert _status(retired_path, {"Authorization": f"Bearer {token}"}) == 404, retired_path
+
+        # Signing out ends only that browser session (06-F37): a copied token
+        # stops working; the person's Agent credential and other sessions do not.
+        status, body = _request(
+            base + "/v1/account/identity-session", method="POST",
+            body=_identity_assertion(
+                "user_http_fixture", "owner-b@example.com",
+                "identity-http-fixture-signout-0001",
+            ),
+        )
+        assert status == 200
+        leaving = body["session_token"]
+        status, body = _request(base + "/v1/account/hands", method="POST", token=leaving,
+                                body={"label": "owner-agent", "engine": "cc"})
+        assert status == 201
+        agent_token = body["token"]
+        signed_out = _status("/v1/auth/logout", {
+            "Cookie": "oc_session=" + leaving, "Origin": base, "Sec-Fetch-Site": "same-origin",
+        }, method="POST")
+        assert signed_out in {302, 303}, signed_out
+        status, body = _request(base + "/v1/account/self", token=leaving)
+        assert status == 401 and body["error"] == "unauthorized"
+        status, _ = _request(base + "/v1/distribution/targets/claude-code/manifest",
+                             token=agent_token)
+        assert status == 200
+        status, _ = _request(base + "/v1/account/self", token=token)
+        assert status == 200
 
         with bind(store):
             users.revoke_sessions("owner-b")

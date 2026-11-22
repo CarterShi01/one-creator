@@ -88,6 +88,14 @@ async def check() -> None:
                 principal="member", goal_db_path=Path(directory) / "object.db")).disclosure)
             member_catalog = await member.invoke_read_only("account/permission-catalog")
             assert member_catalog["ok"]
+            own = await member.invoke_read_only("account/account-session-epoch", {"user_id": "member"})
+            assert own["ok"]
+            try:
+                await member.invoke_read_only("account/account-session-epoch", {"user_id": "carter"})
+            except Exception as error:
+                assert "permission_required:account.manage" in str(error)
+            else:
+                raise AssertionError("non-manager read another account's session epoch")
             try:
                 await member.invoke_read_only("account/list-accounts")
             except Exception as error:

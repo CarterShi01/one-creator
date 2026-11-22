@@ -97,8 +97,8 @@ class PreflightTests(unittest.TestCase):
         # The source inventory includes retained append-only schemas, but removes
         # the tables retired.drop.v1 and later drops explicitly remove before
         # comparing it with the registry. The Storage migration ledger remains excluded.
-        self.assertEqual(len(tables), 44)
-        self.assertEqual(len(declared), 44)
+        self.assertEqual(len(tables), 41)
+        self.assertEqual(len(declared), 41)
 
     def test_account_registry_exposes_only_passwordless_identity_storage(self):
         account = next(row for row in self.document["datasets"] if row["dataset_id"] == "sql.account")
@@ -106,6 +106,7 @@ class PreflightTests(unittest.TestCase):
             "oc_account_authority", "oc_account_user", "oc_account_identity",
             "oc_account_identity_claim", "oc_account_credential", "oc_account_device",
             "oc_account_oauth_client", "oc_account_oauth_code", "oc_account_oauth_refresh",
+            "oc_account_session_revocation",
         })
         self.assertEqual(account["owner"], "account")
         self.assertEqual(account["sensitivity"], "identity-metadata-and-credential-digests")
@@ -401,7 +402,7 @@ class PreflightTests(unittest.TestCase):
         for result in (p.preflight(self.document), self.inspect("store:desk.files=empty")):
             self.assertEqual(result["production_gate"], "blocked")
             self.assertEqual(result["p0_exit_gate"], "blocked")
-            unknown = next(row for row in result["datasets"] if row["dataset_id"] == "sql.hand-host")
+            unknown = next(row for row in result["datasets"] if row["dataset_id"] == "sql.legacy-direction")
             self.assertIn("source_writer_unknown", unknown["blockers"])
             self.assertIn("recovery_destination_unverified", unknown["blockers"])
 

@@ -130,6 +130,16 @@ CREATE TABLE oc_account_oauth_refresh (
 CREATE INDEX oc_account_oauth_refresh_expiry ON oc_account_oauth_refresh(expires_at);
 """
 
+# Signed-out browser/desktop session ids (``jti``). A row lives until the
+# token it names would have expired anyway; verification reads it by id.
+SESSION_REVOCATION_SQL = """
+CREATE TABLE oc_account_session_revocation (
+ jti TEXT PRIMARY KEY, user_id TEXT NOT NULL, revoked_at INTEGER NOT NULL,
+ expires_at INTEGER NOT NULL
+);
+CREATE INDEX oc_account_session_revocation_expiry ON oc_account_session_revocation(expires_at);
+"""
+
 
 def schema_contributions():
     return (Migration('account.v1', 'account', 1, SQL, ('messaging.v2',)),)
@@ -379,7 +389,7 @@ WRITES = frozenset({'set_permissions', 'set_status','revoke_sessions','ensure_ow
                    'issue','register_digest',
                    'register_provisioned','revoke','start','approve','exchange',
                    'register_client','authorize','exchange_code','exchange_refresh',
-                   'revoke_token',
+                   'revoke_token', 'revoke_session',
                    'invite_identity',
                    'bootstrap_identity_owner',
                    'authorize_identity','authenticate_identity','unlink_identity'})
