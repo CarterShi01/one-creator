@@ -32,9 +32,6 @@ facts:
     cas/idempotency: project revision and Resource etag
     projection: nested Project and Resource tree
     recovery: object database plus Project Resource provider backup
-    migration_shadow: oc_app/modules/project/adapters/declarations/data/*.yaml
-    shadow_mode: read-only compatibility seed/catalog; never a production writer
-    deletion_gate: all declaration consumers query ProjectAPI and bootstrap data has an explicit migration path
   - fact: source-reconciliation-plan
     owner_module: reconciliation
     authority_kind: oc-authority
@@ -115,16 +112,16 @@ facts:
     cas/idempotency: git commit and unique profile ref
     projection: ProfileDescriptor catalog
     recovery: git history
-  - fact: distribution-bundle-and-receipt
+  - fact: distribution-bundle
     owner_module: distribution
     authority_kind: mixed
-    authority_location: compiled artifact store plus install receipt repository
+    authority_location: compiled artifact store
     writer: distribution application
     readers: [installer, account, cockpit-read-models]
-    transaction: immutable artifact publish and receipt append
-    cas/idempotency: content digest plus installation id
+    transaction: immutable artifact publish
+    cas/idempotency: content digest
     projection: target manifest
-    recovery: rebuild artifact; retain receipts
+    recovery: rebuild artifact
   - fact: resident-provider-observation-ledger
     owner_module: resident
     authority_kind: oc-observation-authority
@@ -145,13 +142,3 @@ facts:
     cas/idempotency: stable audit event id
     projection: audit query index
     recovery: outbox replay and append-only backup
-  - fact: substrate-machine-and-operations-graph
-    owner_module: infrastructure
-    authority_kind: code-declaration
-    authority_location: substrate/machines plus owner runtime fragments and generated Operations projection
-    writer: pull-request; no runtime writer
-    readers: [deployment, agent]
-    transaction: schema and domain validation in CI
-    cas/idempotency: git commit and globally unique declaration ids
-    projection: derived edge graph and reconciliation report
-    recovery: rebuild from Git declarations

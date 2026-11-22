@@ -11,7 +11,7 @@ from datetime import datetime, timezone
 from contextlib import contextmanager
 from pathlib import Path
 
-KINDS = frozenset({"capability", "definition", "run", "connection"})
+KINDS = frozenset({"capability", "definition", "run"})
 IDENTIFIER = re.compile(r"[A-Za-z0-9_.:/-]{1,256}\Z")
 
 
@@ -203,6 +203,8 @@ class EvidenceOutbox:
             ).fetchall():
                 old = {**json.loads(payload), "sequence": sequence, "event_id": key,
                        "digest": digest, "observed_at": observed}
+                if old["kind"] not in KINDS:
+                    continue
                 args, kind, target, expected = report(old, provider_id)
                 db.execute("INSERT INTO wire_reports VALUES (?,?,?,?,?,?,?)",
                     (sequence, kind, target, sequence, refs[old["kind"]],
@@ -211,6 +213,11 @@ class EvidenceOutbox:
         if not rows:
             return False
         row = rows[0]
+        if row["kind"] not in KINDS:
+            # OC retired this report kind (Connections); queued evidence is dropped.
+            with self.connect() as db:
+                db.execute("UPDATE evidence SET acknowledged=1 WHERE sequence=?", (row["sequence"],))
+            return True
         with self.connect() as db:
             db.execute("BEGIN IMMEDIATE")
             wire = db.execute("SELECT kind,target_ref,wire_sequence,tool_ref,arguments,payload_digest "

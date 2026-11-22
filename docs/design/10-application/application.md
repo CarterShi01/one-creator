@@ -21,9 +21,9 @@ OC App 是能力型模块化单体。[Contexture](../glossary.md#contexture) 提
 
 ## 1. 两个应用
 
-Runtime 的 [Application](../glossary.md#application) 注册十一个根：
-`agent`、`project`、`reconciliation`、`work`、`infrastructure`、`team`、
-`information`、`message`、`account`、`resident`、`audit`。
+Runtime 的 [Application](../glossary.md#application) 注册十个根：
+`agent`、`project`、`reconciliation`、`work`、`team`、
+`information`、`automation`、`account`、`resident`、`audit`。
 它绑定 `OcApplicationRuntime`，在 `/mcp` 提供业务能力，并与 Human HTTP 共享服务。
 
 Architecture 是独立应用和进程，根为 `one-creator-system`、`one-creator-business`，

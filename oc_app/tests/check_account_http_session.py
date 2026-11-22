@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import base64
 import hashlib
-import hmac
 import json
 import os
 import socket
@@ -17,19 +16,17 @@ import urllib.request
 from pathlib import Path
 from unittest.mock import patch
 
-from oc_app.modules.account.adapters import users
+from oc_app.modules.account.adapters import session_tokens, users
 from oc_app.modules.account.adapters.session_tokens import issue, verify
 from oc_app.tests.account_sql_fixture import account_store, bind
 from oc_app.tests.content_fixture import content_fixture
-from oc_app.modules.account.domain import PERMISSIONS
+from oc_app.modules.authorization.domain.capabilities import CAPABILITY_IDS
 from oc_app.modules.authorization.domain.errors import AuthorizationUnavailable
 from oc_app.http_api.account import LoginThrottle, _service_error_status
-from oc_app.http_api.identity_assertion import canonical_identity_assertion
 
 
 REPO = Path(__file__).resolve().parents[2]
 SECRET = "account-session-test-secret-with-more-than-32-bytes"
-IDENTITY_SECRET = "identity-assertion-test-secret-with-more-than-32-bytes"
 DEVICE_VERIFIER = "a" * 43
 DEVICE_CHALLENGE = base64.urlsafe_b64encode(
     hashlib.sha256(DEVICE_VERIFIER.encode()).digest()
@@ -64,29 +61,26 @@ def _request(
         return None, {}
 
 
-def _identity_assertion(subject: str, email: str, nonce: str) -> dict:
-    identity = {
-        "issuer": "https://api.workos.com",
-        "subject": subject,
-        "email": email,
-        "display_name": subject,
-        "issued_at": int(time.time()),
-        "nonce": nonce,
-    }
-    identity["signature"] = hmac.new(
-        IDENTITY_SECRET.encode(), canonical_identity_assertion(identity), hashlib.sha256,
-    ).hexdigest()
-    return identity
-
-
 def _token_contract(directory: str) -> None:
     class EmptyProjects:
         def list_projects(self) -> dict:
             return {"count": 0, "projects": []}
 
-    with bind(account_store(Path(directory) / 'token.db', project_api=EmptyProjects())):
+    store = account_store(Path(directory) / 'token.db', project_api=EmptyProjects())
+    with bind(store):
         account = users.ensure_owner("owner-a")["user"]
         token = issue(account, secret=SECRET, ttl_seconds=300, now=1_000)
+        # Signing one session out leaves the epoch and every other session alive.
+        signed_out = issue(account, secret=SECRET, ttl_seconds=300, now=1_000)
+        assert verify(signed_out, secret=SECRET, now=1_001) is not None
+        assert store.adapter(session_tokens).revoke_session(signed_out, secret=SECRET, now=1_001)
+        assert verify(signed_out, secret=SECRET, now=1_001) is None
+        assert not store.adapter(session_tokens).revoke_session(token + "x", secret=SECRET, now=1_001)
+        # Rows are kept only until the token would have expired anyway.
+        later = issue(account, secret=SECRET, ttl_seconds=300, now=2_000)
+        assert store.adapter(session_tokens).revoke_session(later, secret=SECRET, now=2_000)
+        assert [row[0] for row in store.factory.connect().execute(
+            "SELECT user_id FROM oc_account_session_revocation")] == ["owner-a"]
         principal = verify(token, secret=SECRET, now=1_001)
         assert principal is not None and principal.subject == "owner-a"
         assert not principal.scopes
@@ -107,12 +101,30 @@ def _http_contract(directory: str) -> None:
     from oc_app.bootstrap.storage import configure_storage, activate_sql_storage
     catalog, runtime = configure_storage(storage_root=directory)
     activate_sql_storage(catalog=catalog, runtime=runtime, mode='fresh', source_digest='account-http-fixture')
-    writer = store.factory.connect()
-    writer.close()  # no keeper: HTTP starts after the last managed writer closes
     with bind(store):
         users.ensure_owner("owner-b")
         users.authorize_identity("owner-b", "owner-b@example.com")
         assert users.invite_identity("member-b", "member-b@example.com")["ok"]
+        # A WorkOS sign-in links each identity (the browser handoff is covered
+        # by check_http_session); the old Panel identity-session route is gone.
+        for subject, email in (("user_http_fixture", "owner-b@example.com"),
+                               ("member_http_fixture", "member-b@example.com")):
+            assert users.authenticate_identity(
+                "https://api.workos.com", subject, email, subject)["ok"]
+    # Live Authorization is the only mode real hosts run: provision both
+    # principals exactly as the sign-in reconcile does.
+    from oc_app.bootstrap.services import ApplicationServices
+    services = ApplicationServices(storage_root=directory, authorization_enforced=True,
+                                   account_session_secret=SECRET)
+    for user_id in ("owner-b", "member-b"):
+        services.access_admin_api.reconcile_account(services.account_api.get_account(user_id))
+    with bind(store):
+        token = issue(users.get("owner-b"), secret=SECRET, ttl_seconds=3600)
+        member_token = issue(users.get("member-b"), secret=SECRET, ttl_seconds=3600)
+        leaving = issue(users.get("owner-b"), secret=SECRET, ttl_seconds=3600)
+    del services
+    writer = store.factory.connect()
+    writer.close()  # no keeper: HTTP starts after the last managed writer closes
 
     port = _port()
     base = f"http://127.0.0.1:{port}"
@@ -128,14 +140,11 @@ def _http_contract(directory: str) -> None:
         "OC_APP_AUTH_RESOURCE": base + "/mcp",
         "OC_ACCOUNT_SESSION_SECRET": SECRET,
         "OC_ACCOUNT_SESSION_TTL_SECONDS": "3600",
-        "OC_IDENTITY_ASSERTION_SECRET": IDENTITY_SECRET,
         "OC_IDENTITY_ISSUER": "https://api.workos.com/",
         "OC_PLATFORM_ROOT": directory,
         "OC_STORAGE_ROOT": directory,
         "OC_CONTENT_PROVIDER": "local",
-        # This contract exercises the bounded legacy HTTP fixture.  Production
-        # hosts default to Authorization; access-v2 has dedicated live tests.
-        "OC_AUTHORIZATION_ENFORCED": "0",
+        "OC_AUTHORIZATION_ENFORCED": "1",
     })
     environment.pop("OC_APP_TOKEN_VERIFIER", None)
     process = subprocess.Popen(
@@ -155,20 +164,10 @@ def _http_contract(directory: str) -> None:
         else:
             raise AssertionError("OC App did not become live")
 
-        identity = _identity_assertion(
-            "user_http_fixture", "owner-b@example.com",
-            "identity-http-fixture-nonce-000001",
-        )
-        status, body = _request(
-            base + "/v1/account/identity-session", method="POST", body=identity,
-        )
+        status, retired = _request(base + "/v1/account/identity-session", method="POST", body={})
+        assert status == 401, "the old anonymous Panel sign-in handoff is gone (06-F26)"
+        status, body = _request(base + "/v1/account/self", token=token)
         assert status == 200 and body["account"]["id"] == "owner-b"
-        token = body["session_token"]
-        assert token.startswith("oc1.") and body["expires_in"] == 3600
-        status, replayed = _request(
-            base + "/v1/account/identity-session", method="POST", body=identity,
-        )
-        assert status == 400 and replayed["error"] == "identity_assertion_replayed"
 
         # OC Autopilot (ADR 0155): a signed-in person gets a one-time install code;
         # the install command spends it once for this machine's MCP credential.
@@ -255,9 +254,12 @@ def _http_contract(directory: str) -> None:
         assert status == 200 and body["account"]["role"] == "owner"
         assert "account.manage" in body["account"]["effective_permissions"]
         status, body = _request(base + "/v1/account/permission-catalog", token=token)
-        assert status == 200 and len(body["catalog"]["permissions"]) == len(PERMISSIONS)
+        assert status == 200 and len(body["catalog"]["capabilities"]) == len(CAPABILITY_IDS)
         status, body = _request(base + "/v1/account/accounts", token=token)
         assert status == 200 and {row["id"] for row in body["users"]} == {"owner-b", "member-b"}
+        # The member list shows Authorization's assignment, never Account's old columns.
+        member_row = next(row for row in body["users"] if row["id"] == "member-b")
+        assert set(member_row["effective_permissions"]) == set(CAPABILITY_IDS)
         status, body = _request(
             base + "/v1/account/accounts/identity-invite", method="POST", token=token,
             body={
@@ -270,10 +272,10 @@ def _http_contract(directory: str) -> None:
             base + "/v1/account/accounts/permissions", method="POST", token=token,
             body={
                 "user_id": "member-b", "permission_profile": "full-collaborator",
-                "permission_overrides": {"automation.manage": False},
+                "permission_overrides": {"information.manage": False},
             },
         )
-        assert status == 422 and body["error"] == "expected_permission_revision_required"
+        assert status in {409, 422}, (status, body)
 
         status, body = _request(base + "/v1/account/hands", method="POST", token=token,
                                 body={"label": "owner-laptop", "engine": "cc"})
@@ -287,19 +289,13 @@ def _http_contract(directory: str) -> None:
             base + "/v1/account/accounts/credentials?user_id=owner-b", token=hand_token,
         )
         assert status == 403 and body["permission"] == "account.manage"
-        status, body = _request(
-            base + "/v1/account/architecture-credentials", method="POST", token=token,
-            body={"label": "owner-architecture", "engine": "codex"},
-        )
-        assert status == 201 and body["kind"] == "architecture"
-        architecture_token = body["token"]
-        status, body = _request(
-            base + "/mcp", method="POST", token=architecture_token,
-            body={"jsonrpc": "2.0", "id": 1, "method": "initialize",
-                  "params": {"protocolVersion": "2025-03-26", "capabilities": {},
-                             "clientInfo": {"name": "wrong-surface", "version": "1"}}},
-        )
-        assert status == 403 and body["error"] == "hand_credential_required"
+        for retired_path, method in (("/v1/account/architecture-credentials", "POST"),
+                                     ("/v1/bootstrap/sessions", "POST"),
+                                     ("/v1/account/projects", "GET"),
+                                     ("/v1/account/session-epoch", "GET")):
+            status, _ = _request(base + retired_path, method=method, token=token,
+                                 body={} if method == "POST" else None)
+            assert status == 404, (retired_path, status)  # 06-F28: no caller, removed
         status, body = _request(base + "/v1/account/client-credentials", method="POST",
                                 token=token, body={"label": "owner-laptop-client"})
         assert status == 201 and body["kind"] == "client" and body["engine"] == "client"
@@ -316,32 +312,11 @@ def _http_contract(directory: str) -> None:
         assert status == 200 and any(
             row["label"] == "owner-laptop" for row in body["hands"]
         )
-        status, body = _request(base + "/v1/bootstrap/sessions", method="POST", token=token,
-                                body={"label": "join-once", "engine": "cc", "ttl_seconds": 120})
-        assert status == 201 and body["kind"] == "bootstrap" and body["expires_in"] == 120
-        bootstrap_token = body["token"]
-        status, _ = _request(base + "/v1/distribution/targets/claude-code/manifest",
-                             token=bootstrap_token)
-        assert status == 200
-        status, body = _request(base + "/mcp", method="POST", token=bootstrap_token,
-                                body={"jsonrpc": "2.0", "id": 1, "method": "initialize",
-                                      "params": {"protocolVersion": "2025-03-26", "capabilities": {},
-                                                 "clientInfo": {"name": "bad", "version": "1"}}})
-        assert status == 403 and body["error"] == "hand_credential_required"
         status, body = _request(base + "/v1/account/hands/owner-laptop", method="DELETE", token=token)
         assert status == 200 and body["ok"]
         status, _ = _request(base + "/v1/distribution/targets/claude-code/manifest", token=hand_token)
         assert status == 401
 
-        status, body = _request(
-            base + "/v1/account/identity-session", method="POST",
-            body=_identity_assertion(
-                "member_http_fixture", "member-b@example.com",
-                "identity-http-fixture-member-00001",
-            ),
-        )
-        assert status == 200 and body["account"]["id"] == "member-b"
-        member_token = body["session_token"]
         status, body = _request(base + "/v1/account/self", token=member_token)
         assert status == 200 and body["account"]["role"] == "member"
         assert body["identity"] == {
@@ -349,66 +324,41 @@ def _http_contract(directory: str) -> None:
             "display_name": "member_http_fixture",
         }
         status, body = _request(base + "/v1/account/permission-catalog", token=member_token)
-        assert status == 200 and len(body["catalog"]["permissions"]) == len(PERMISSIONS)
+        assert status == 200 and len(body["catalog"]["capabilities"]) == len(CAPABILITY_IDS)
         status, body = _request(
             base + "/v1/account/accounts/credentials?user_id=member-b", token=member_token,
         )
         assert status == 403 and body["permission"] == "account.manage"
         status, body = _request(
-            base + "/v1/account/architecture-credentials", method="POST",
-            token=member_token, body={"label": "member-architecture", "engine": "cc"},
+            base + "/v1/account/accounts/permissions?user_id=member-b", token=token,
         )
-        assert status == 201 and body["kind"] == "architecture"
+        assert status == 200, body
+        revision = body["user"]["permission_revision"]
         status, body = _request(
             base + "/v1/account/accounts/permissions", method="POST", token=token,
             body={
                 "user_id": "member-b",
                 "permission_profile": "full-collaborator",
                 "permission_overrides": {"architecture.use": False},
-                "expected_revision": 1,
+                "expected_revision": revision,
             },
         )
-        assert status == 200 and body["user"]["permission_revision"] == 2
+        assert status == 200 and body["user"]["permission_revision"] == revision + 1, body
+        assert "architecture.use" not in body["user"]["effective_permissions"]
         status, body = _request(
             base + "/v1/account/accounts/permissions", method="POST", token=token,
             body={
                 "user_id": "member-b",
                 "permission_profile": "full-collaborator",
                 "permission_overrides": {},
-                "expected_revision": 1,
+                "expected_revision": revision,
             },
         )
-        assert status == 409 and body["error"] == "revision_conflict"
-        assert body["current"]["permission_revision"] == 2
-        status, body = _request(
-            base + "/v1/account/architecture-credentials", method="POST",
-            token=member_token, body={"label": "member-architecture-2", "engine": "cc"},
-        )
-        assert status == 403 and body == {
-            "error": "permission_required", "permission": "architecture.use",
-        }
-        status, body = _request(
-            base + "/v1/account/accounts/credentials?user_id=member-b", token=token,
-        )
-        assert status == 200 and any(
-            row["label"] == "member-architecture" and not row["revoked"]
-            for row in body["credentials"]
-        )
-        status, body = _request(
-            base + "/v1/account/accounts/credentials/revoke", method="POST", token=token,
-            body={
-                "user_id": "member-b", "label": "member-architecture",
-                "kind": "architecture",
-            },
-        )
-        assert status == 200 and body["ok"] is True
+        assert status == 409, (status, body)
+        status, body = _request(base + "/v1/account/self", token=member_token)
+        assert "architecture.use" not in body["account"]["effective_permissions"]
         status, body = _request(base + "/v1/account/accounts", token=member_token)
         assert status == 403 and body["permission"] == "account.manage"
-        status, body = _request(
-            base + "/v1/account/session-epoch?user_id=owner-b", token=member_token
-        )
-        assert status == 403 and body["permission"] == "account.manage"
-
         status, body = _request(base + "/v1/projects", token=token)
         assert status == 200 and isinstance(body.get("projects"), list)
         for retired_path in (
@@ -425,6 +375,48 @@ def _http_contract(directory: str) -> None:
                 base + retired_path, method="POST", token=token, body={},
             )
             assert retired_status == 404 and retired["error"] == "not_found", retired_path
+
+        # The anonymous admission export is gone (06-F27).
+        import http.client
+
+        def _status(path: str, headers: dict | None = None, method: str = "GET") -> int:
+            connection = http.client.HTTPConnection("127.0.0.1", port, timeout=5)
+            try:
+                connection.request(method, path, headers=headers or {})
+                response = connection.getresponse()
+                response.read()
+                return int(response.status)
+            finally:
+                connection.close()
+
+        for retired_path in ("/admission", "/v1/account/admission"):
+            assert _status(retired_path) in {401, 404}, retired_path
+            assert _status(retired_path, {"Authorization": f"Bearer {token}"}) == 404, retired_path
+
+        # Signing out ends only that browser session (06-F37): a copied token
+        # stops working; the person's Agent credential and other sessions do not.
+        status, body = _request(base + "/v1/account/hands", method="POST", token=leaving,
+                                body={"label": "owner-agent", "engine": "cc"})
+        assert status == 201
+        agent_token = body["token"]
+        signed_out = _status("/v1/auth/logout", {
+            "Cookie": "oc_session=" + leaving, "Origin": base, "Sec-Fetch-Site": "same-origin",
+        }, method="POST")
+        assert signed_out in {302, 303}, signed_out
+        status, body = _request(base + "/v1/account/self", token=leaving)
+        assert status == 401 and body["error"] == "unauthorized"
+        status, _ = _request(base + "/v1/distribution/targets/claude-code/manifest",
+                             token=agent_token)
+        assert status == 200
+        status, _ = _request(base + "/v1/account/self", token=token)
+        assert status == 200
+        # Installed clients revoke a machine's credential as ``hands/hand/<label>``.
+        status, body = _request(base + "/v1/account/hands/hand/owner-agent", method="DELETE",
+                                token=token)
+        assert status == 200 and body["ok"], body
+        status, _ = _request(base + "/v1/distribution/targets/claude-code/manifest",
+                             token=agent_token)
+        assert status == 401
 
         with bind(store):
             users.revoke_sessions("owner-b")

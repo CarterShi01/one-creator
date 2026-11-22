@@ -21,6 +21,9 @@ class ApiRoute:
     #: Reachable through the public machine gateway. The gateway allowlist is
     #: generated from this flag; see ``public_surface.py``.
     public: bool = False
+    #: The body fields a write accepts, when its operation also takes
+    #: internal parameters a caller must not set (``None``: every public one).
+    accepts: tuple[str, ...] | None = None
 
     @property
     def read_only(self) -> bool:
@@ -30,12 +33,15 @@ class ApiRoute:
 HUMAN_ROUTES = (
     ApiRoute("GET", "/v1/actions", "actions_api", "list_actions"),
     ApiRoute("GET", "/v1/plan", "plan_api", "status"),
-    ApiRoute("GET", "/v1/system/external-tools", "external_tools_api", "overview"),
     ApiRoute("GET", "/v1/system/address", "instance_address_api", "status"),
     ApiRoute("POST", "/v1/system/address", "instance_address_api", "change"),
     ApiRoute("GET", "/v1/system/update", "instance_update_api", "status"),
     ApiRoute("POST", "/v1/system/update", "instance_update_api", "request"),
-    ApiRoute("POST", "/v1/work/tasks", "work_api", "create_task", 201),
+    ApiRoute("POST", "/v1/work/tasks", "work_api", "create_task", 201, accepts=(
+        "title", "project", "description", "dependencies", "assignee", "allocation",
+        "execution_mode", "acceptance", "required_capabilities", "brief", "spec",
+        "idempotency_key", "unattended", "machine", "agent",
+    )),
     ApiRoute("POST", "/v1/work/tasks/upgrade-profiles", "work_api", "upgrade_task_profiles"),
     ApiRoute("POST", "/v1/work/tasks/move", "work_api", "move_task"),
     ApiRoute("POST", "/v1/work/dependencies/add", "work_api", "add_dependency"),
@@ -60,7 +66,6 @@ HUMAN_ROUTES = (
     ApiRoute("GET", "/v1/project-resources/list", "project_api", "list_resources"),
     ApiRoute("GET", "/v1/project-resources/read", "project_api", "read_resource"),
     ApiRoute("GET", "/v1/project-resources/search", "project_api", "search_resources"),
-    ApiRoute("POST", "/v1/projects", "project_api", "upsert_project", 201),
     ApiRoute("POST", "/v1/projects/pause", "project_api", "pause_project"),
     ApiRoute("POST", "/v1/projects/resume", "project_api", "resume_project"),
     ApiRoute("POST", "/v1/projects/archive", "project_api", "archive_project"),
@@ -70,11 +75,8 @@ HUMAN_ROUTES = (
     ApiRoute("POST", "/v1/project-resources/mkdir", "project_api", "mkdir_resource", 201),
     ApiRoute("POST", "/v1/project-resources/move", "project_api", "move_resource"),
     ApiRoute("POST", "/v1/project-resources/trash", "project_api", "trash_resource"),
-    ApiRoute("POST", "/v1/project-resources/restore", "project_api", "restore_resource"),
-    ApiRoute("POST", "/v1/project-resources/ingest-adr", "project_api", "ingest_resource_adr", 201),
     ApiRoute("GET", "/v1/project-knowledge/promotions", "project_api", "list_knowledge_promotions"),
     ApiRoute("GET", "/v1/project-knowledge/promotion", "project_api", "get_knowledge_promotion"),
-    ApiRoute("POST", "/v1/project-knowledge/promotions", "project_api", "propose_knowledge", 201),
     ApiRoute("POST", "/v1/project-knowledge/decision", "project_api", "decide_knowledge_promotion"),
     ApiRoute("POST", "/v1/receipts", "audit_api", "append", 201, "payload"),
     ApiRoute("GET", "/v1/receipts", "audit_api", "list_receipts"),
@@ -82,17 +84,15 @@ HUMAN_ROUTES = (
     ApiRoute("GET", "/v1/information/connections", "information_api", "connections"),
     ApiRoute("GET", "/v1/information/event", "information_api", "get_event"),
     ApiRoute("POST", "/v1/information/events", "information_api", "ingest", 201),
-    ApiRoute("POST", "/v1/information/enrich", "information_api", "enrich"),
     ApiRoute("POST", "/v1/information/triage", "information_api", "record_triage"),
     ApiRoute("POST", "/v1/information/deliver", "information_api", "queue_delivery", 201),
     ApiRoute("POST", "/v1/information/delivery-result", "information_api", "record_delivery"),
-    ApiRoute("POST", "/v1/team/drafts", "team_api", "create_draft", 201),
+    ApiRoute("POST", "/v1/team/drafts", "team_api", "create_draft", 201, accepts=(
+        "kind", "title", "reason", "name", "target_scope", "body", "effect", "project",
+    )),
     ApiRoute("GET", "/v1/team/drafts", "team_api", "list_drafts"),
     ApiRoute("GET", "/v1/team/draft", "team_api", "get_draft"),
     ApiRoute("POST", "/v1/team/draft-decision", "team_api", "decide_draft"),
-    ApiRoute("POST", "/v1/team/draft-graph/review", "team_api", "review_draft_graph"),
-    ApiRoute("POST", "/v1/team/draft-graph/dispatch", "team_api", "dispatch_draft_graph"),
-    ApiRoute("GET", "/v1/team/draft-graph/status", "team_api", "draft_graph_status"),
     ApiRoute("GET", "/v1/resident/manifest", "resident_api", "manifest"),
     ApiRoute("GET", "/v1/resident/providers", "resident_api", "list_providers"),
     ApiRoute("GET", "/v1/resident/provider", "resident_api", "get_provider"),
@@ -101,8 +101,6 @@ HUMAN_ROUTES = (
     ApiRoute("GET", "/v1/resident/automation-runs", "resident_api", "list_runs"),
     ApiRoute("GET", "/v1/resident/automation-run", "resident_api", "get_run"),
     ApiRoute("GET", "/v1/resident/automation-run-output", "resident_api", "get_run_output"),
-    ApiRoute("GET", "/v1/resident/connections", "resident_api", "list_connections"),
-    ApiRoute("GET", "/v1/resident/connection", "resident_api", "get_connection"),
     ApiRoute("GET", "/v1/attention", "automation_api", "attention"),
     ApiRoute("GET", "/v1/automation/overview", "automation_api", "overview"),
     ApiRoute("GET", "/v1/automation/messages", "automation_api", "list_messages"),
@@ -118,11 +116,6 @@ HUMAN_ROUTES = (
     ApiRoute("POST", "/v1/automation/work/confirm", "automation_api", "confirm_work"),
     ApiRoute("GET", "/v1/automation/task-origin", "automation_api", "task_origin"),
     ApiRoute("GET", "/v1/storage/health", "storage_health_api", "storage_health"),
-    ApiRoute("GET", "/v1/infrastructure/machines/validate", "infrastructure_api", "validate"),
-    ApiRoute("GET", "/v1/operations/catalog", "operations_api", "catalog"),
-    ApiRoute("GET", "/v1/operations/status", "operations_api", "status"),
-    ApiRoute("GET", "/v1/operations/resident-status", "operations_api", "resident_status"),
-    ApiRoute("GET", "/v1/operations/validate", "operations_api", "validate"),
 )
 
 __all__ = ["HUMAN_ROUTES", "ApiRoute"]

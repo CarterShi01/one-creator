@@ -1,6 +1,6 @@
 # 数据 + 动作：第二轮（由内而外）设计
 
-> 状态：设计稿，尚未实施。日期：2026-11-22。基线：master `061b1cc62`（第一轮合并提交 `131dce511` 之后只多两个文档提交）。
+> 状态：已实施（见下方「实施结果」）。设计日期：2026-11-22。基线：master `061b1cc62`（第一轮合并提交 `131dce511` 之后只多两个文档提交）。
 > 输入：[第二轮待办](data-action-round2-backlog.md)（已定结论 1.4、范围 1.4a、重点第十一节）；
 > 第二轮第一步的四份核实结果（项目与工作、团队与 Agent、连接与身份、系统与前端，均为只读核实、未运行服务）；
 > [第一轮设计稿](data-action-outside-in-design.md)（含「实施后的更正」）、[第一轮交接](data-action-round1-handoff.md)、
@@ -8,6 +8,53 @@
 > 实施步骤见[第二轮实施计划](data-action-round2-implementation-plan.md)。
 > 下文的「编号」沿用待办与核实结果的编号；核实时新发现的条目加文件前缀以免重号：
 > `PW-N*`（项目与工作）、`TA-N*`（团队与 Agent）、`CN-N*`（连接与身份）、`SF-N*`（系统与前端）。
+
+## 实施结果（2026-11-22）
+
+第二轮已在分支 `feat/data-action-round2` 上实施完（P1–P20，未推送、未合入 master）。各包提交、规模实际值和测试机清单见
+[第二轮交接](data-action-round2-handoff.md)；逐包记录见[实施日志](data-action-round2-log.md)；决策见
+[ADR 0168](../adr/0168-agents-connect-by-oauth-and-oc-calls-no-model.md)。本稿正文保留为实施前的设计，下面是与正文不一样的地方。
+
+**规模（第十二节的实际值）**：Runtime MCP 节点 273 → 256（67 / 76 / 113，与估计相同）；`HUMAN_ROUTES` 94 → 78（估 79）；
+迁移 44 → 49；表 57 → 51（含迁移账本）；动作 44 → 48（27 + 21，全部可用）；界面登记 19 → 16（估约 15：删了信息集成、基础设施、工作 › 项目自动化三个；外部工具原本是页内页签，不是界面登记）。
+
+**第三至十节：全部做了，以下各行与「做法」不同或只做了一部分**
+
+| 编号 | 实际 |
+|---|---|
+| 01-5 | 输入路径统一（`notes/a.md`、`projects/<slug>/...`、`project://<slug>/context/...` 都接受），返回的 ref 仍是 `project://<slug>/context/...`：MCP Tool、Agent 与沉淀都读这种写法 |
+| 01-8 | 另修：etag 不符原来返回 503，现在是 409（`ContextConflict`）；任务上下文的写入保持覆盖语义 |
+| 01-9 | 没有接空间历史时（只在测试里）回收就是删除 |
+| 01-13 | `catalog.py` 整个删除：`configure_team_view` 除校验器外没有读者，`services.py` 少了两行 |
+| 02-5 | `idempotency_key` 仍接受（新建任务表单要发它）；`hand_ref`、`host_selector` 也一并拒收；所有 `_` 开头的字段一律拒收 |
+| 02-22 | 不加列：来源写进已有的 `author` 字段（`<principal>\x1f<Agent 标签>`），读出拆成 `author` 与 `via`；「Activity 显示来源」落在任务的补充说明时间线上（空间历史里没有评论） |
+| R1-4 | 按钮标题是「换到当前版本」（目录限制标题不超过 8 个字） |
+| 03-5.3-6 | 保留 `ExpertNetProfileCatalog`（图导入在用）；四个 expertcompose 检查随功能删除 |
+| 03-5.5-9 | 成员集合只读名册；打开一个成员仍读团队树（正文与能力不在名册里） |
+| R1-S6-3 | 团队变更通知仍覆盖整个团队（一个红点跨成员）；更早的、不带成员的提交仍算整个团队 |
+| 05-F6 | `SourceSelector` 的 `session_ref`、`agent_ref` 留作只能为空的字段，旧运行记录仍能读出 |
+| 06-F2 | `POST /v1/account/hands` 没删：托管小助手的配对（`autopilot/oc_autopilot/pairing.py`）和可选命令行 `distribution/client/mcp_registration.py` 还在调 |
+| 06-F7 | 新增 `GET /v1/distribution/setup`（登录后，同一份合同）：桌面客户端只能走 `/v1/`。自动化的 `agentApi.autopilotSetup` 仍读 `/api/setup`，在桌面客户端里得到空（本轮之前就如此，属自动化，未改） |
+| 06-F29 | 只删了会话令牌 v1 与 `oc-cockpit-panel`。`OC_AUTHORIZATION_ENFORCED=0` 测试模式与 `EnvironmentTokenVerifier` 保留：生产总是强制，但还有子进程测试在用；四个已改为强制（`check_mcp_oauth_http`、`check_resident_surface`、`check_actions`、Hermes `test_report_delivery`），`check_single_facade_host`、`check_runtime_http`、`check_application_root`、`check_distribution_facade` 仍是 0（改强制要为每个测试主机准备账号与授权）；System E2E 栈把它当托管凭据的认证适配器 |
+| 08-D5 | 「进入工作区」没有接上，而是删除：工作区在准备好之前进不去，客户端在引导完成后自动进入 |
+| 08-D8 | 已接上 `useSeen("system", …)`，但目前没有 `system` 的 update 类消息，暂时清不掉任何东西 |
+| 08-D10 | 未改（另记）：推送标题与 `sw.js` 缺省标题（自动化）、安装包作者元数据 `One Creator`（签名证书 CN）、两个内置成员的固定正文、`distribution/render/renderer.py` 作者、Architecture 的一条角色描述、测试夹具里叫 One Creator 的项目 |
+| 08-A6 | **延后**：两套更新界面背后是两个更新器（`lib/mac-updater.cjs` 与 `lib/updater.cjs`，后者在 Mac 上为空），去掉 `oc:update` 会拿掉 Mac 唯一的更新路径；要先合并更新器并在 Mac 真机验证 |
+| SF-N1 | 另记：`cli-proxy-api` 路由部署单元（8317 端口）没删——Hermes 的定时与对话编排把它当模型地址，Hermes 定时喂自动化 › 定时 |
+| 05-F14、06-F38 | `modules/operations` 的 `messages.py`（`OperationsMessages`）留下，除自身检查外没有调用方，属自动化范围；`oc_app/hosts/dmz_proxy` 失去了网关这个使用方，留着 |
+| SF-N9 | `oc_app/runtime/compose.yaml`、`ops/compose/stack.yml` 仍被 `ops/` 的 Docker 核心机链路使用，没删 |
+| 07-4 等 | 前端 `AuthorityReadSet.infra` 与 `experience.ts` 的 `infra` 字段还在（恒为空），留给下一次死代码清理 |
+
+**范围外的连带修改（设计 2.3 允许）**：托管电脑凭据吊销在服务端兼容 `hand/<label>`；工作租约换用 `_calling_credential`；
+`selftest_transactions` 里一处遗留的 `ingress=` 参数；`test_graph_team` 成员数 39 → 38（第一轮起就不对，因为该模块没有被真正运行）。
+
+**留到以后（自动化那一轮或真机）**
+
+- 延后、需要真机：06-F1、06-F9、08-C2（改 ADR 0162 授权模型；先在测试机实测认领后 7 天预授权过期）；08-A6（更新器合并，要 Mac）；R1-16（查测试机上的 `project-git` 旧行）。
+- 自动化那一轮：`_automation_actor` 仍调 `_credential_facts`（TA-N8，换掉后删 `_credential_facts`）；托管电脑「移除机器」时由服务端吊销凭据、客户端不再吞错误（CN-N5；本轮服务端已兼容旧调用写法，吊销已生效）；`POST /v1/account/hands` 随托管配对一起改；`autopilotSetup` 读 `/v1/distribution/setup`；11.1 节各项。
+- 测试模式：上面四个子进程测试改为强制授权后，删 `OC_AUTHORIZATION_ENFORCED=0` 分支与 `EnvironmentTokenVerifier`。
+- 持久表：`work_board`、`project_member`、`oc_team_record` 退役行、`area`/`goal`/`focus` 要先改三份客户端升级脚本并在测试机验证。
+- 部署：`cli-proxy-api`、`dmz_proxy`、`ops/` 的 Docker 核心机链路（SF-N9）。
 
 ## 一、结论先行
 

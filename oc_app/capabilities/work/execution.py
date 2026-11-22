@@ -3,7 +3,29 @@
 from contexture import PostProcess, Role
 
 from .publication import RootTaskPublication, TaskPublication
-from .tools import AppendTaskNotes, ListTaskContext, ReadTaskContext
+from .tools import (
+    AppendTaskNotes, AppendTaskResult, ListTaskContext, ReadTaskContext, WriteTaskResult,
+)
+
+
+class TaskContextRole(Role):
+    """The one home of the five Task Context Tools both execution Roles use."""
+
+    def __init__(self) -> None:
+        super().__init__(
+            name="task-context",
+            description="Read one Task's Context and write its notes and results.",
+            instructions=(
+                "These Tools serve whichever execution Role Work selected for the Task "
+                "(task-execution or root-task-execution); follow that Role's instructions for "
+                "what to read and publish. list-context and read-context read the Task "
+                "Context; append-notes keeps resumable state in notes.md; write-result and "
+                "append-result publish findings.md and acceptance.md. brief.md, inherited.md "
+                "and spec.md are system-managed and never written here."
+            ),
+            tools=[ListTaskContext(), ReadTaskContext(), AppendTaskNotes(),
+                   WriteTaskResult(), AppendTaskResult()],
+        )
 
 
 class TaskExecutionRole(Role):
@@ -17,7 +39,8 @@ class TaskExecutionRole(Role):
             name=name,
             description=description,
             instructions=instructions or (
-                "Execute only the Task and workspace named by the current Session. List the "
+                "Execute only the Task and workspace named by the current Session. Use the "
+                "Tools of work/task-context. List the "
                 "Task Context first, read brief.md, then inherited.md when present, and load "
                 "only other documents needed for this turn. spec.md belongs only to a Root "
                 "Task. brief.md and inherited.md are system-managed and must not be edited. "
@@ -25,7 +48,6 @@ class TaskExecutionRole(Role):
                 "continue. Keep Task lifecycle, dependency edits, assignment, and execution "
                 "selection in the parent Work Role. Archived Tasks are read-only."
             ),
-            tools=[ListTaskContext(), ReadTaskContext(), AppendTaskNotes()],
             post_process=post_process or TaskPublication(),
         )
 
@@ -36,7 +58,8 @@ class RootTaskExecutionRole(TaskExecutionRole):
             name="root-task-execution",
             description="Execute and consolidate the unique Root Task of one affair.",
             instructions=(
-                "Execute the unique Root Task selected by Work from the Task DAG. Start by "
+                "Execute the unique Root Task selected by Work from the Task DAG, using the "
+                "Tools of work/task-context. Start by "
                 "listing its Context and reading spec.md for the whole-affair objective, then "
                 "read brief.md, inherited.md, and only the additional documents needed now. "
                 "The Root is the final sink, so verify the complete affair against spec and "
@@ -49,4 +72,4 @@ class RootTaskExecutionRole(TaskExecutionRole):
         )
 
 
-__all__ = ["RootTaskExecutionRole", "TaskExecutionRole"]
+__all__ = ["RootTaskExecutionRole", "TaskContextRole", "TaskExecutionRole"]

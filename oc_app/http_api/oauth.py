@@ -207,7 +207,7 @@ class OAuthHttpApplication:
             "authorization_servers": [self.issuer],
             "scopes_supported": ["oc:mcp"],
             "bearer_methods_supported": ["header"],
-            "resource_name": "One Creator MCP",
+            "resource_name": "OC MCP",
         }
 
     async def _register(self, scope: dict, receive: Any, send: Any) -> None:
@@ -340,7 +340,7 @@ class OAuthHttpApplication:
         body = (
             "<!doctype html><html lang=\"zh-CN\"><meta charset=\"utf-8\">"
             "<meta name=\"viewport\" content=\"width=device-width,initial-scale=1\">"
-            "<title>授权访问 One Creator</title><main><h1>授权访问 One Creator</h1>"
+            "<title>授权访问 OC</title><main><h1>授权访问 OC</h1>"
             f"<p><strong>{html.escape(client_name)}</strong> 请求通过 MCP 访问你的 OC。</p>"
             "<p>它只能使用 <code>oc:mcp</code>，具体数据权限仍由你的 OC Account 实时控制。</p>"
             f'<form method="post" action="/oauth/authorize">{hidden}'

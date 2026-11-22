@@ -2,13 +2,12 @@ import { lazy, Suspense, useEffect } from "react";
 import { formatRoute, resolveSurface, surfaceSupportsPlatform, type RouteSnapshot } from "@frontend/frontend-core";
 import { AutomationHubSurface, M6SystemSurface, ProjectsPage } from "@/surfaces";
 import { UnsupportedSurfaceHandoff } from "@/ui";
+import { useSeen } from "@/query";
 import { activeNavigationLeaf, navigationBranches, type DomainId } from "@/app/navigation/navigation.model";
 import { PRODUCT_NAME } from "@/platform/product-entry";
 import { currentSurfacePlatform, getWorkspacePresentation } from "@/platform/presentation";
 import { navigateWorkspace } from "./workspace-route";
 import { SurfaceErrorBoundary } from "./SurfaceErrorBoundary";
-import { registerCommands } from "../commands";
-import { queryClient } from "../../query/client";
 
 const M8OperationsSurface = lazy(() => import("@/surfaces/operations").then((module) => ({ default: module.M8OperationsSurface })));
 const AgentPage = lazy(() => import("@/surfaces/agent").then((module) => ({ default: module.AgentPage })));
@@ -23,10 +22,8 @@ export function SurfaceWorkspace({ route, active }: {
   const item = activeNavigationLeaf(domain, surface.surfaceId);
   const title = item ? `${domain.label} / ${item.label}` : domain.label;
   const desktop = getWorkspacePresentation() === "desktop";
-  useEffect(() => registerCommands("resource", [{
-    id: "resource.refresh", label: "重新读取", group: "surface",
-    run: () => queryClient.invalidateQueries(),
-  }]), []);
+  // Opening 系统 clears its unseen-change dot (自动化 clears its own).
+  useSeen("system", active === "system" ? "oc-app://system" : null);
   useEffect(() => {
     document.title = `${title} · ${PRODUCT_NAME}`;
     const restore = () => document.querySelector<HTMLElement>("[data-restoration-key='surface-title']")?.focus({ preventScroll: true });
@@ -41,8 +38,8 @@ export function SurfaceWorkspace({ route, active }: {
   }
   const isM5Space = surface.surfaceId.startsWith("projects.");
   const isAutomation = surface.surfaceId.startsWith("automation.");
-  const isM6System = ["system.connections", "system.integrations", "system.health", "system.files"].includes(surface.surfaceId);
-  const isM8Operations = surface.surfaceId.startsWith("team.") || surface.surfaceId === "system.architecture" || surface.surfaceId === "system.infrastructure";
+  const isM6System = ["system.files", "system.settings", "system.health"].includes(surface.surfaceId);
+  const isM8Operations = surface.surfaceId.startsWith("team.") || surface.surfaceId === "system.architecture";
   const isAgent = surface.surfaceId.startsWith("agent.");
   const isWork = surface.surfaceId.startsWith("work.");
   const fallback = <section className="oc-next-recovery" aria-busy="true"><h1>正在载入工作面</h1><p>当前位置与服务端权限保持不变。</p></section>;

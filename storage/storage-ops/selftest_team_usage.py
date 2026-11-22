@@ -173,9 +173,9 @@ class Tests(unittest.TestCase):
         self.activate()
         session=TeamSession(self.factory)
         drafts=SqlDraftRepository(factory=self.factory,session=session)
-        team=TeamApplication(None,drafts,actor=lambda:TeamActor('test',permissions=frozenset({'team.optimize'})),clock=lambda:'now')
+        team=TeamApplication(None,drafts,actor=lambda:TeamActor('test',permissions=frozenset({'team.govern'})),clock=lambda:'now')
         def submit():
-            return team.submit_draft(kind='skill',title='x',reason='test',name='x',target_scope='resource',
+            return team.create_draft(kind='skill',title='x',reason='test',name='x',target_scope='resource',
                                      body='name: x',source='reconciliation:run',idempotency_key='first')
         with self.assertRaises(OSError):
             with session.transaction():

@@ -31,7 +31,7 @@ URL 保存用户能复原的对象与视角，局部存储只保存允许的偏�
 | Project 内容 | `content_view`、`path`、`doc`、`promotion` | 目录、正文或候选审核 |
 | Work | `v=work`、`project`、`work_view`、`task`、`sel` | 项目筛选、Root 与执行节点 |
 | Team | `v=team`、`team_node`、`team_view` | 目录与精确节点 |
-| System | `v=onboarding`、`system` 和页面参数 | 权限、健康、文件、架构等对象 |
+| System | `v=system`、`system`（files / settings / health / architecture）和页面参数 | 文件；设置里的成员与权限、访问地址、版本更新；诊断里的健康与架构 |
 
 `project` 不选表示所有可见任务，`none` 表示无项目任务，不强制每个 Task 都属于 Project。
 Root 看板与执行 DAG 不是两个同义列表；前者一张卡对应完整事项，后者才展开执行闭包。
@@ -48,14 +48,14 @@ Root 看板与执行 DAG 不是两个同义列表；前者一张卡对应完整�
 | 家族 | 当前职责与使用 |
 |---|---|
 | F1 attention worklist | 消息队列、方向与详情 |
-| F2 object workspace | 项目概况、Team 对象、项目自动化说明 |
+| F2 object workspace | 项目概况、Team 对象 |
 | F3 list-object / index-reader | 项目目录、项目资料、外部自动化 |
-| F4 hierarchy browser | 角色目录、信息集成、文件、架构 |
-| F5 dense operations | Agent、派发、健康、基础设施 |
+| F4 hierarchy browser | 角色目录、文件、架构 |
+| F5 dense operations | Agent、派发、健康 |
 | F6 board-task-object | Root Task 分列看板及事项详情 |
 | F7 graph-object-detail | Task DAG、节点与执行详情 |
 | F8 conversation | 框架保留的布局类型；没有当前注册的原生聊天 surface |
-| F10 settings-admission | 程序访问、成员权限与受管地址 |
+| F10 settings-admission | 成员权限与受管地址（「程序访问」已并入 Agent › 接入新 Agent 的「已允许」） |
 
 F0 是外层 Context Shell，不是 surface ID。编号不表示页面必须覆盖 F0 到 F10 的每个数字。
 manifest 中的逻辑 slots 与 React frame 的 `identity / tertiaryNavigation / toolbar / primary / secondary / detail / evidence`
@@ -90,12 +90,12 @@ partial 仍保留已读内容，其他中断态显示状态面板。具体来源
 ## 导航与端差异
 
 全局层级固定为消息、Agent、项目、团队、工作、系统。二级导航来自同一分支模型；
-组件开关和平台支持决定可见分支，对象自己的分区与视角仍由工作面提供。
+平台支持决定可见分支，对象自己的分区与视角仍由工作面提供；Agent、工作的视角只在页内页签。
 每个 surface 当前声明 desktop/web 支持，mobile 清单只保留消息、执行、
 工作看板/依赖图和文件，共 5 面（`frontend/frontend-core/src/surface.ts` 的 `MOBILE_SURFACES`）。清单不替代细粒度写权限，也不保证所有手机控件均可写。
 
-`/m` 不复刻整套桌面布局：独立壳只有消息、Agent、工作，任务深入链接进入共享工作面；
-其中 Agent 页是 Provider 观察，不是 F8 聊天。
+`/m` 不复刻整套桌面布局：独立壳只有等你、工作、审阅三个入口，任务深入链接进入共享工作面；
+旧的 `/m/chat` 落到 `/m`。
 直接访问不支持面时，框架保留当前位置并显示转客户端提示，而不是降级成假成功。
 
 代码锚点：

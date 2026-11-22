@@ -1,6 +1,6 @@
 """Production managed composition (P1): seed -> serve -> change -> hot release.
 
-Uses the real cold-compiled OC Runtime (273 nodes), the reviewed seed
+Uses the real cold-compiled OC Runtime (256 nodes), the reviewed seed
 manifest, the production OCHostPolicy and the native bridge. Only request
 identities are constructed here (as an authenticated transport would).
 No business Tool is invoked.
@@ -110,7 +110,7 @@ class ManagedCompositionTests(unittest.IsolatedAsyncioTestCase):
                 head = self.graph.head()
                 self.assertEqual(head.revision, "1")
                 nodes = head.definition.nodes
-                self.assertEqual(len(nodes), 273)
+                self.assertEqual(len(nodes), 256)
                 self.assertIs(nodes[self.ids["work"]].mutable, False)
                 self.assertIs(nodes[self.ids["account"]].mutable, False)
                 self.assertIs(nodes[self.ids["team/ops"]].mutable, False)
@@ -126,7 +126,7 @@ class ManagedCompositionTests(unittest.IsolatedAsyncioTestCase):
     async def test_first_start_seeds_an_empty_store_once(self):
         async with self.graph.serving():
             first = self.graph.head()
-            self.assertEqual((first.revision, len(first.definition.nodes)), ("1", 273))
+            self.assertEqual((first.revision, len(first.definition.nodes)), ("1", 256))
         with patch.object(ManagedOCGraph, "seed", side_effect=AssertionError("re-seed")):
             async with self.graph.serving():
                 self.assertEqual(self.graph.head().definition_digest, first.definition_digest)
@@ -229,7 +229,7 @@ class ManagedCompositionTests(unittest.IsolatedAsyncioTestCase):
             again = await graph_admin.run("seed", self.settings, compiled=self.compiled)
             self.assertEqual((again["seeded"], again["revision"]), (False, "1"))
             status = await graph_admin.run("status", self.settings, compiled=self.compiled)
-            self.assertEqual((status["ok"], status["nodes"]), (True, 273))
+            self.assertEqual((status["ok"], status["nodes"]), (True, 256))
             compatible = await graph_admin.run(
                 "compatibility", self.settings, compiled=self.compiled)
             self.assertTrue(compatible["compatible"], compatible)
@@ -331,7 +331,7 @@ class ManagedCompositionTests(unittest.IsolatedAsyncioTestCase):
 
         import yaml
         governor = Principal(subject="founder", scopes=frozenset({"oc:founder"}),
-                             claims={"founder": True, "permissions": ["team.govern", "team.optimize"]})
+                             claims={"founder": True, "permissions": ["team.govern"]})
         body = yaml.safe_dump({"schema": "oc.team-graph-draft/1", "op": "add_skill", "profile": "dev",
                                "skill": "review-diff", "description": "Review a diff before merge",
                                "instructions": "Read the whole diff, then list risks first."})
@@ -420,9 +420,8 @@ class ManagedCompositionTests(unittest.IsolatedAsyncioTestCase):
             await self.graph.publish_head(reason="publish Skill")
             status, history = await call("GET", "/v1/graph/history?limit=10", "founder")
             self.assertEqual((status, [row["revision"] for row in history["revisions"]]), (200, ["2", "1"]))
-            status, diff = await call("GET", "/v1/graph/diff?from=1&to=2", "agent")
-            self.assertEqual(status, 200)
-            self.assertIn("oc.rt.skill.review", json.dumps(diff["diff"]))
+            status, _ = await call("GET", "/v1/graph/diff?from=1&to=2", "agent")
+            self.assertEqual(status, 404)  # status and diff left with their unused page wrappers
             status, nodes = await call("GET", "/v1/graph/node-history?node_id=oc.rt.skill.review", "founder")
             self.assertEqual(nodes["revisions"], ["2"])
             status, proposal = await call("POST", "/v1/graph/revert", "agent", {"target_revision": "1"})
@@ -437,7 +436,7 @@ class ManagedCompositionTests(unittest.IsolatedAsyncioTestCase):
             self.assertNotIn("oc.rt.skill.review", head.definition.nodes)
             self.assertEqual(reverted["status"]["state"], "active")
             self.assertEqual(reverted["status"]["committed_revision"], "3")
-            status, missing = await call("GET", "/v1/graph/diff?from=1", "founder")
+            status, missing = await call("GET", "/v1/graph/node-history", "founder")
             self.assertEqual(status, 400)
 
     async def test_runtime_tool_reuses_a_deployed_binding_without_restart(self):
@@ -834,7 +833,7 @@ class ManagedTeamAuthorityTests(unittest.IsolatedAsyncioTestCase):
 
         status, _ = await get("/v1/team/roster")
         self.assertEqual(status, 503)  # not serving yet: never a static fallback
-        status, view = await get("/v1/graph/status")
+        status, view = 200, graph.status_view()
         self.assertEqual((status, view["state"]), (200, "not_serving"))
         inbox: asyncio.Queue = asyncio.Queue()
         outbox: asyncio.Queue = asyncio.Queue()
@@ -843,7 +842,7 @@ class ManagedTeamAuthorityTests(unittest.IsolatedAsyncioTestCase):
                                                 inbox.get, outbox.put))
         self.assertEqual((await asyncio.wait_for(outbox.get(), 120))["type"], "lifespan.startup.complete")
         try:
-            status, view = await get("/v1/graph/status")
+            status, view = 200, graph.status_view()
             self.assertEqual((status, view["state"], view["committed_revision"]), (200, "active", "1"))
             status, roster = await get("/v1/team/roster")
             self.assertEqual(status, 200, roster)
@@ -867,15 +866,25 @@ class ManagedTeamAuthorityTests(unittest.IsolatedAsyncioTestCase):
                     team.create_draft(kind="role", title="free", reason="free-form",
                                       name="reviewer-bot", target_scope="role",
                                       body="Please add a reviewer bot.")
+                # The knowledge-sync landing (reconciliation source) is the same entry
+                # and its draft is approvable like a person's.
                 draft = team.create_draft(kind="role", title="reviewer", reason="new profile",
-                                          name="reviewer-bot", target_scope="role", body=body)["draft"]
+                                          name="reviewer-bot", target_scope="role", body=body,
+                                          source="reconciliation:graph-check",
+                                          idempotency_key="op-1")["draft"]
+                again = team.create_draft(kind="role", title="reviewer", reason="new profile",
+                                          name="reviewer-bot", target_scope="role", body=body,
+                                          source="reconciliation:graph-check",
+                                          idempotency_key="op-1")
+                self.assertEqual((again["deduped"], again["draft"]["draft_id"]),
+                                 (True, draft["draft_id"]))
             # Until it is decided, the new member is a candidate (培养中) on the roster.
             status, listed = await get("/v1/team/roster")
             self.assertEqual(status, 200, listed)
             self.assertEqual([(row["name"], row["group"], row["draft_id"])
                               for row in listed["candidates"]],
                              [("reviewer-bot", "培养中", draft["draft_id"])])
-            self.assertEqual(listed["groups"], {"培养中": 1})
+            self.assertEqual((listed["groups"]["培养中"], listed["groups"]["我沉淀的"]), (1, 0))
             self.assertNotIn("reviewer-bot", {role["name"] for role in listed["roles"]})
             with bound(governor):
                 # One approval path: deciding without a prior review reviews and approves
@@ -891,7 +900,7 @@ class ManagedTeamAuthorityTests(unittest.IsolatedAsyncioTestCase):
             status, roster = await get("/v1/team/roster")
             self.assertEqual(status, 200, roster)
             self.assertEqual(roster["candidates"], [])
-            status, view = await get("/v1/graph/status")
+            status, view = 200, graph.status_view()
             self.assertEqual((view["state"], view["committed_revision"]), ("active", "2"))
             self.assertEqual(view["generation_id"], graph.status().generation_id)
             # B5/B6: the Panel's Team tree comes from the served generation.
@@ -905,6 +914,16 @@ class ManagedTeamAuthorityTests(unittest.IsolatedAsyncioTestCase):
             self.assertTrue(same_profile_version(dev_pin, dev_now))
             bot = next(role for role in roster["roles"] if role["name"] == "reviewer-bot")
             self.assertEqual(bot["hand"], "codex")
+            # R1-S6-1: the member's origin comes from the accepted graph.
+            self.assertEqual((bot["origin"], bot["project"]), ("captured", "*"))
+            self.assertEqual(next(role for role in roster["roles"] if role["name"] == "dev")["origin"],
+                             "builtin")
+            self.assertEqual(roster["groups"]["我沉淀的"], 1)
+            # R1-S6-3: the Team history row of the approved draft names its member.
+            with bound(governor):
+                history = services.space_api.history_entries("team")["entries"]
+            row = next(row for row in history if row.get("draft_id") == draft["draft_id"])
+            self.assertEqual((row["profile"], row["reason"]), ("reviewer-bot", "reviewer"))
             self.assertNotEqual(bot["graph_version"]["generation_uuid"], first)
             # B7: renaming a Profile node keeps its business identity (profile_id),
             # so Project Types and assignments that name "dev" still resolve.
@@ -922,6 +941,7 @@ class ManagedTeamAuthorityTests(unittest.IsolatedAsyncioTestCase):
             status, roster = await get("/v1/team/roster")
             dev = next(role for role in roster["roles"] if role["name"] == "dev")
             self.assertEqual(dev["graph_version"]["node_id"], dev_id)
+            self.assertEqual(dev["origin"], "builtin")  # a change keeps a built-in member built in
             # A change to the dev Profile itself needs an explicit upgrade.
             self.assertFalse(same_profile_version(dev_pin, dev["graph_version"]))
             self.assertNotIn("backend", {role["name"] for role in roster["roles"]})

@@ -1,9 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import type { RouteSnapshot } from "@frontend/frontend-core";
-import type { TeamRole } from "@oc/contract/cockpit";
-import type { TeamCandidateMember, TeamGraphVersion } from "@oc/contract/team-tree";
-import { invalidateAfterReceipt, operationsApi, operationsQueries, queryKeys, spaceQueries, useSeen } from "@/query";
+import { parseTeamGraphVersion, type TeamCandidateMember, type TeamGraphVersion } from "@oc/contract/team-tree";
+import { invalidateAfterReceipt, operationsApi, operationsQueries, queryKeys, useSeen } from "@/query";
 import type { ActionTarget } from "@/query";
 import { registerDirectActions, ResourceEmpty, ResourcePage } from "../resource";
 import type { DirectActionContext, DirectActionHandler } from "../resource";
@@ -14,9 +13,11 @@ import "./team-page.css";
 /**
  * 团队 on the resource template (design 5.4). The collection lists the
  * members in three groups — 培养中 (candidates a pending draft would add),
- * 我沉淀的 (members an approved draft of the person added) and 内置 — with a
- * filter. One member opens as 概况 + 正文与能力 + 历史版本. Team drafts wait in
- * the Review rail and are approved through the single decide path.
+ * 我沉淀的 (members an approved draft added) and 内置 — with a filter. It reads
+ * only `GET /v1/team/roster`: the server says each member's origin. One member
+ * opens as 概况 + 正文与能力 + 历史版本; only then the served Team tree is read
+ * for its body and capabilities. Team drafts wait in the Review rail and are
+ * approved through the single decide path.
  */
 
 type Group = "candidate" | "captured" | "builtin";
@@ -29,14 +30,37 @@ interface Member {
   readonly title: string;
   readonly group: Group;
   readonly description: string;
-  readonly role?: TeamRole;
+  readonly hand: string;
+  readonly division: string;
+  /** Declared connectors: external tools suggested to go with this member. */
+  readonly tools: readonly string[];
+  readonly version?: TeamGraphVersion;
   readonly node?: TeamGraphNode;
   readonly candidate?: TeamCandidateMember;
 }
 
+function strings(value: unknown): string[] {
+  return Array.isArray(value) ? value.map(String) : [];
+}
+
+/** One `roles[]` row of `GET /v1/team/roster` as a member of its origin's group. */
+function rosterMember(row: Readonly<Record<string, unknown>>): Member | null {
+  const name = typeof row.name === "string" ? row.name : "";
+  if (!name) return null;
+  let version: TeamGraphVersion | undefined;
+  try { version = row.graph_version == null ? undefined : parseTeamGraphVersion(row.graph_version); } catch { version = undefined; }
+  return {
+    name, title: typeof row.title === "string" && row.title ? row.title : name,
+    group: row.origin === "captured" ? "captured" : "builtin",
+    description: typeof row.description === "string" ? row.description : "",
+    hand: typeof row.hand === "string" ? row.hand : "", division: typeof row.division === "string" ? row.division : "",
+    tools: strings(row.mcp), ...(version ? { version } : {}),
+  };
+}
+
 function versionOf(member: Member): TeamGraphVersion | undefined {
   const profile = member.node?.portalRole;
-  return profile && "graph_version" in profile && profile.graph_version ? profile.graph_version : member.role?.graph_version;
+  return profile && "graph_version" in profile && profile.graph_version ? profile.graph_version : member.version;
 }
 
 function memberHref(name: string): string {
@@ -135,8 +159,7 @@ function MemberHistory({ nodeId }: { readonly nodeId: string }) {
   </>;
 }
 
-function MemberObject({ member }: { readonly member: Member }) {
-  const role = member.role;
+function MemberObject({ member, loading }: { readonly member: Member; readonly loading: boolean }) {
   const node = member.node;
   const version = versionOf(member);
   const capabilities = node?.members ?? [];
@@ -151,17 +174,18 @@ function MemberObject({ member }: { readonly member: Member }) {
         <div><dt>职责</dt><dd>{member.description || "还没有写职责"}</dd></div>
         {node?.description && node.description !== member.description ? <div><dt>什么时候用</dt><dd>{node.description}</dd></div> : null}
         <div><dt>来源</dt><dd>{member.group === "builtin" ? "OC 内置" : member.group === "captured" ? "你批准的草案" : "等你在 Review 里决定的草案"}</dd></div>
-        {node?.portalRole || role ? <div><dt>由谁来做</dt><dd>{(node?.portalRole ?? role)!.hand}{(node?.portalRole ?? role)!.division ? ` · ${(node?.portalRole ?? role)!.division}` : ""}</dd></div>
-          : member.candidate ? <div><dt>由谁来做</dt><dd>{member.candidate.hand}</dd></div> : null}
+        {member.hand ? <div><dt>由谁来做</dt><dd>{member.hand}{member.division ? ` · ${member.division}` : ""}</dd></div> : null}
+        {member.tools.length ? <div><dt>建议配套的外部工具</dt><dd>{member.tools.join("、")}<small>由你的 Agent 自己接入</small></dd></div> : null}
         {version ? <div><dt>版本</dt><dd>修订 {version.revision}</dd></div> : null}
       </dl>
     </header>
     <section className="oc-team-section" aria-labelledby="team-body-title">
       <h2 id="team-body-title">正文与能力</h2>
       {member.candidate ? <p className="oc-resource-muted">它还在培养中：草案「{member.candidate.title}」通过后成为正式成员。</p>
+        : loading ? <p className="oc-resource-muted" aria-busy="true">正在读取正文…</p>
         : node?.instructions ? <ProcedureDocument value={node.instructions} /> : <p className="oc-resource-muted">这里只公开了它的摘要。</p>}
       {capabilities.length ? <div className="oc-team-capabilities">{capabilities.map((item) => <Capability key={item.id} member={item} />)}</div>
-        : member.candidate ? null : <p className="oc-resource-muted">还没有挂上能力。</p>}
+        : member.candidate || loading ? null : <p className="oc-resource-muted">还没有挂上能力。</p>}
     </section>
     {member.candidate ? null : <section className="oc-team-section" id="team-history" tabIndex={-1} aria-labelledby="team-history-title">
       <h2 id="team-history-title">历史版本</h2>
@@ -209,36 +233,28 @@ export function TeamPage({ route, onNavigate }: {
 }) {
   // Everything in the Team area shares one "an Agent changed something" dot.
   useSeen("team", "oc-app://team");
-  const page = useQuery(spaceQueries.page());
-  const tree = useQuery(operationsQueries.teamTree());
-  const roster = useQuery({ queryKey: queryKeys.operations.roster(), queryFn: ({ signal }) => operationsApi.roster(signal), staleTime: 10_000, retry: false });
-  const drafts = useQuery({
-    queryKey: [...queryKeys.operations.all, "drafts"] as const, staleTime: 10_000, retry: false,
-    queryFn: ({ signal }) => operationsApi.drafts(signal),
-  });
-  const portal = page.data?.team.portal;
-  const model = useMemo(() => tree.data ? buildTeamGraph(tree.data, portal ?? undefined) : null, [tree.data, portal]);
-
-  const members = useMemo<readonly Member[]>(() => {
-    const captured = new Set((drafts.data?.drafts ?? []).filter((draft) => ["approved", "applied"].includes(draft.status))
-      .flatMap((draft) => [draft.name, draft.role]).filter((name): name is string => Boolean(name)));
-    // The accepted graph is the Team's authority; the roster adds what each member does.
-    const rows: Member[] = (model?.nodes ?? []).filter((node) => node.kind === "role").map((node) => {
-      const name = node.portalRole?.name ?? node.label;
-      const role = portal?.roster.find((item) => item.name === name);
-      return { name, title: node.label, node, ...(role ? { role } : {}), description: role?.does || node.description,
-        group: captured.has(name) ? "captured" as const : "builtin" as const };
-    });
-    const known = new Set(rows.map((row) => row.name));
-    for (const candidate of roster.data?.candidates ?? []) {
-      if (!known.has(candidate.name)) rows.push({ name: candidate.name, title: candidate.name, candidate, description: candidate.description, group: "candidate" });
-    }
-    return rows.sort((a, b) => a.title.localeCompare(b.title));
-  }, [model, portal, roster.data, drafts.data]);
-
   const raw = route.params.obj ?? "";
   const name = raw.startsWith("role:") ? raw.slice("role:".length) : "";
-  const selected = members.find((member) => member.name === name);
+  // The collection reads the roster only; the served tree is read for an open member.
+  const roster = useQuery({ queryKey: queryKeys.operations.roster(), queryFn: ({ signal }) => operationsApi.roster(signal), staleTime: 10_000, retry: false });
+  const tree = useQuery({ ...operationsQueries.teamTree(), enabled: Boolean(name) });
+  const model = useMemo(() => tree.data ? buildTeamGraph(tree.data) : null, [tree.data]);
+
+  const members = useMemo<readonly Member[]>(() => {
+    const rows: Member[] = (roster.data?.roles ?? []).map(rosterMember).filter((row): row is Member => row !== null);
+    const known = new Set(rows.map((row) => row.name));
+    for (const candidate of roster.data?.candidates ?? []) {
+      if (!known.has(candidate.name)) rows.push({ name: candidate.name, title: candidate.name, candidate, description: candidate.description,
+        hand: candidate.hand, division: "", tools: [], group: "candidate" });
+    }
+    return rows.sort((a, b) => a.title.localeCompare(b.title));
+  }, [roster.data]);
+
+  const listed = members.find((member) => member.name === name);
+  // The accepted graph names the member's node (a renamed Role keeps its profile name).
+  const node = listed && !listed.candidate ? model?.nodes.find((item) => item.kind === "role"
+    && (item.portalRole?.name ?? item.label) === listed.name) : undefined;
+  const selected = listed && node ? { ...listed, title: node.label, node } : listed;
   const target: ActionTarget | undefined = name ? { kind: "member", id: name, title: selected?.title ?? name } : undefined;
 
   const live = useRef({ selected });
@@ -279,11 +295,10 @@ export function TeamPage({ route, onNavigate }: {
   };
   const counts = (["candidate", "captured", "builtin"] as const).map((group) => `${members.filter((member) => member.group === group).length} 个${GROUP_LABEL[group]}`);
 
-  const loading = tree.isPending || (page.isPending && !page.data);
-  const failed = tree.isError && !tree.data ? failure(tree.error, "团队目录暂时读不到。")
-    : !loading && !model ? "当前授权目录里没有团队。" : "";
+  const loading = roster.isPending;
+  const failed = roster.isError && !roster.data ? failure(roster.error, "团队目录暂时读不到。") : "";
   const list = failed ? <div role="alert" className="oc-team-state"><h2>团队目录暂时读不到</h2><p>{failed}</p>
-    <button type="button" onClick={() => { void tree.refetch(); void page.refetch(); }}>重新读取</button></div>
+    <button type="button" onClick={() => { void roster.refetch(); }}>重新读取</button></div>
     : loading ? <p className="oc-resource-muted" aria-busy="true">正在读取团队…</p>
     : !members.length ? <ResourceEmpty title="团队里还没有成员" />
     : <MemberGroups members={members} query={query} selected={name} narrow={Boolean(name)} onOpen={(next) => onNavigate(memberHref(next))} />;
@@ -304,8 +319,8 @@ export function TeamPage({ route, onNavigate }: {
     </section>;
 
   const object = !name ? null
-    : selected ? <MemberObject member={selected} />
-    : loading || roster.isPending ? <p className="oc-team-state oc-resource-muted" aria-busy="true">正在读取成员…</p>
+    : selected ? <MemberObject member={selected} loading={!selected.candidate && tree.isPending} />
+    : loading ? <p className="oc-team-state oc-resource-muted" aria-busy="true">正在读取成员…</p>
     : <div className="oc-team-state" role="alert"><p>找不到这个成员，它可能已被改名或移除。</p>
       <button type="button" onClick={() => onNavigate("/cockpit?v=team")}>回到整个团队</button></div>;
 

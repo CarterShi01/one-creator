@@ -7,6 +7,11 @@ from urllib.parse import quote
 
 TASK_REF_PREFIX = "work://task/"
 
+#: The Project folders a person edits on the page (new page, folders, move,
+#: recycle). The single definition: the Project owner enforces it and reports
+#: it on its listings; the space marks the same folders editable.
+PROJECT_EDITABLE_COLLECTIONS = ("notes", "resources")
+
 
 class StableReferenceError(ValueError):
     pass
@@ -45,6 +50,6 @@ def task_context_ref(task_id: object, path: str = "") -> str:
 
 
 __all__ = [
-    "StableReferenceError", "TASK_REF_PREFIX", "task_context_ref", "task_id_from_ref",
+    "PROJECT_EDITABLE_COLLECTIONS", "StableReferenceError", "TASK_REF_PREFIX", "task_context_ref", "task_id_from_ref",
     "task_ref",
 ]

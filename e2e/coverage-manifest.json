@@ -146,18 +146,18 @@
     {
       "id": "J02",
       "area": "direction",
-      "title": "Direction to project material lifecycle",
+      "title": "Project tree, facts and materials on the project page",
       "coverage_change": { "archive": "hermes/ui/legacy/tests/product-e2e-system--journeys--direction--project-materials.spec.ts.txt", "note": "C015 (public Provider observation) was removed with the Agent › 外部 Agent page in 2026-11; it never proved native approved Project creation. Archived native assertions are not passed coverage." },
       "risk": "high",
       "modes": ["contract"],
       "evidence": "contract",
       "spec": "frontend/web/e2e-system/journeys/direction/project-materials.spec.ts",
       "cases": [
-        { "id": "C010", "title": "project hierarchy and tag navigation preserve identity", "state": "covered" },
+        { "id": "C010", "title": "project hierarchy, parent and tags stay one object across reload", "state": "covered" },
         { "id": "C011", "title": "Cockpit preserves the Agent-only project creation boundary", "state": "covered" },
         { "id": "C014", "title": "project resource index and on-demand body survive reload", "state": "covered" }
       ],
-      "paths": ["oc_app/modules/project/**", "frontend/workspace/src/query/views/project*.ts", "frontend/web/src/surfaces/space/**"]
+      "paths": ["oc_app/modules/project/**", "frontend/workspace/src/query/views/project*.ts", "frontend/workspace/src/surfaces/space/**"]
     },
     {
       "id": "J03",
@@ -172,7 +172,7 @@
         { "id": "C021", "title": "advance status and reconcile OC Work authority", "state": "covered" },
         { "id": "C022", "title": "recover state in a new browser session", "state": "covered" },
         { "id": "C023", "title": "read Task Context and DAG", "state": "covered" },
-        { "id": "C024", "title": "create and remove DAG dependencies", "state": "covered" },
+        { "id": "C024", "title": "add a dependency on the Task and remove it after the graph restores it", "state": "covered" },
         { "id": "C025", "title": "archive removes the Task from active work", "state": "covered" }
       ],
       "paths": ["oc_app/modules/work/**", "oc_app/modules/project/adapters/task_context_storage.py", "frontend/workspace/src/query/views/project-tasks.ts", "frontend/workspace/src/surfaces/work/**", "frontend/workspace/src/query/views/work.ts"]
@@ -188,24 +188,25 @@
       "spec": "frontend/web/e2e-system/journeys/information/triage-lifecycle.spec.ts",
       "cases": [
         { "id": "C050", "title": "mark and restore personal triage", "state": "covered" },
-        { "id": "C051", "title": "unconnected external processor preserves the Information authority event", "state": "covered" },
-        { "id": "C053", "title": "approve a project knowledge promotion", "state": "covered" },
+        { "id": "C051", "title": "unconnected external processor preserves the Information authority event; the retired 信息集成 link lands on 诊断", "state": "covered" },
+        { "id": "C053", "title": "approve a project knowledge promotion from the project page's Review rail", "state": "covered" },
         { "id": "C055", "title": "unconnected processor performs no enrichment or delivery and retains its authority event", "state": "covered" }
       ],
-      "paths": ["oc_app/modules/information/**", "oc_app/modules/project/application/knowledge_promotion.py", "frontend/web/src/surfaces/today/**", "frontend/web/src/surfaces/knowledge/**"]
+      "paths": ["oc_app/modules/information/**", "oc_app/modules/project/application/knowledge_promotion.py", "frontend/workspace/src/surfaces/resource/review-rail.tsx", "frontend/workspace/src/surfaces/space/project-page.tsx"]
     },
     {
       "id": "J07",
       "area": "team",
-      "title": "Team Role directory discovery",
+      "title": "Team roster discovery and a pending Team draft",
       "risk": "high",
       "modes": ["contract"],
       "evidence": "contract",
       "spec": "frontend/web/e2e-system/journeys/team/draft-governance.spec.ts",
       "cases": [
-        { "id": "C064", "title": "discover a real Skill procedure through the Team Role topology", "state": "covered" }
+        { "id": "C064", "title": "find a built-in member and open its Skill procedure from the roster", "state": "covered" },
+        { "id": "C065", "title": "a pending draft shows its member as 培养中 with a Review card to decide", "state": "covered" }
       ],
-      "paths": ["oc_app/modules/team/**", "frontend/web/src/surfaces/operations/team-*.tsx"]
+      "paths": ["oc_app/modules/team/**", "frontend/workspace/src/surfaces/operations/team-page.tsx", "frontend/workspace/src/surfaces/resource/review-rail.tsx"]
     },
     {
       "id": "J08",
@@ -219,26 +220,26 @@
         { "id": "C070", "title": "create a directory in one Project tree", "state": "covered" },
         { "id": "C071", "title": "upload and read a Project Resource body", "state": "covered" },
         { "id": "C072", "title": "move with the current etag", "state": "covered" },
-        { "id": "C073", "title": "trash and restore with a receipt", "state": "covered" },
+        { "id": "C073", "title": "trash into the space history and restore from it", "state": "covered" },
         { "id": "C074", "title": "file result survives reload", "state": "covered" }
       ],
-      "paths": ["oc_app/modules/project/context_storage.py", "oc_app/modules/project/adapters/project_files.py", "frontend/web/src/surfaces/space/space-surface.tsx", "frontend/web/src/query/space.api.ts"]
+      "paths": ["oc_app/modules/project/context_storage.py", "oc_app/modules/project/adapters/project_files.py", "oc_app/modules/space/**", "frontend/workspace/src/surfaces/space/project-page.tsx", "frontend/workspace/src/query/space.api.ts"]
     },
     {
       "id": "J09",
       "area": "account",
-      "title": "Program access credential lifecycle",
+      "title": "Allowed access list, credential revocation and device authorization",
       "risk": "critical",
       "modes": ["contract"],
       "evidence": "contract",
       "spec": "frontend/web/e2e-system/journeys/account/program-access.spec.ts",
       "cases": [
-        { "id": "C080", "title": "issue one-time program configuration", "state": "covered" },
-        { "id": "C081", "title": "one-time secret is absent after dismissal and reload", "state": "covered" },
-        { "id": "C082", "title": "revoke credential and retain ledger history", "state": "covered" },
+        { "id": "C080", "title": "the retired program-access link lands on Agent › 接入新 Agent, which issues nothing", "state": "covered" },
+        { "id": "C081", "title": "a program key appears in 已允许 without its secret, also after reload", "state": "covered" },
+        { "id": "C082", "title": "two-step revoke removes it from 已允许 and the ledger keeps it revoked", "state": "covered" },
         { "id": "C083", "title": "approve browser half of device authorization", "state": "covered" }
       ],
-      "paths": ["oc_app/modules/account/**", "oc_app/http_api/account.py", "frontend/web/src/surfaces/system/**"]
+      "paths": ["oc_app/modules/account/**", "oc_app/http_api/account.py", "frontend/workspace/src/surfaces/agent/agent-page.tsx", "frontend/workspace/src/query/views/routes.ts"]
     },
     {
       "id": "J10",
@@ -258,19 +259,19 @@
     {
       "id": "J14",
       "area": "mobile",
-      "title": "Mobile messages, public Provider observations and work navigation",
-      "coverage_change": { "archive": "hermes/ui/legacy/tests/product-e2e-system--journeys--mobile--mobile-control.spec.ts.txt", "note": "C131-C133 now check public-provider observations and absence of native controls, not native message, Session or speech execution." },
+      "title": "Mobile entries and the retired Agent tab",
+      "coverage_change": { "archive": "hermes/ui/legacy/tests/product-e2e-system--journeys--mobile--mobile-control.spec.ts.txt", "note": "The phone's Agent tab was retired in round two (08-D4): C131-C132 now check that /m/chat lands on /m and that reload keeps the three entries; they no longer observe public-provider facts." },
       "risk": "critical",
       "modes": ["contract"],
       "evidence": "contract",
       "spec": "frontend/web/e2e-system/journeys/mobile/mobile-control.spec.ts",
       "cases": [
-        { "id": "C130", "title": "mobile admission exposes only the current command surfaces", "state": "covered" },
-        { "id": "C131", "title": "mobile Agent entry only observes external Provider facts without native turns", "state": "covered" },
-        { "id": "C132", "title": "Provider observations survive reload and link to public admission without creating a Session", "state": "covered" },
+        { "id": "C130", "title": "mobile admission exposes only 等你, 工作 and 审阅", "state": "covered" },
+        { "id": "C131", "title": "the retired /m/chat link lands on 等你 without an Agent surface", "state": "covered" },
+        { "id": "C132", "title": "reload keeps /m and the three entries without creating a Session", "state": "covered" },
         { "id": "C133", "title": "native send, stop and speech controls are absent while work navigation remains available", "state": "covered" }
       ],
-      "paths": ["frontend/web/src/mobile-next/**", "frontend/workspace/src/query/views/mobile-next.ts", "frontend/contract/mobile-next.ts", "frontend/web/src/surfaces/agent/provider-surface.tsx"]
+      "paths": ["frontend/web/src/mobile-next/**", "frontend/workspace/src/query/views/mobile-next.ts", "frontend/contract/mobile-next.ts"]
     },
     {
       "id": "J15",
@@ -300,9 +301,9 @@
       "spec": "frontend/web/e2e-system/journeys/work/agent-lease-control.spec.ts",
       "cases": [
         { "id": "C150", "title": "waiting Agent question and holder are visible", "state": "covered" },
-        { "id": "C151", "title": "answer, steer, pause, resume and stop reconcile with Work authority", "state": "covered" }
+        { "id": "C151", "title": "answer on the Review card, then steer, pause, resume and stop from the ribbon reconcile with Work authority", "state": "covered" }
       ],
-      "paths": ["oc_app/modules/work/application/leases.py", "oc_app/capabilities/work/claim.py", "frontend/workspace/src/query/views/dispatch.ts", "frontend/workspace/src/surfaces/work/lease-panel.tsx"]
+      "paths": ["oc_app/modules/work/application/leases.py", "oc_app/capabilities/work/claim.py", "frontend/workspace/src/query/views/dispatch.ts", "frontend/workspace/src/surfaces/work/lease-panel.tsx", "frontend/workspace/src/surfaces/work/work-page.tsx", "frontend/workspace/src/surfaces/resource/review-rail.tsx"]
     }
   ]
 }

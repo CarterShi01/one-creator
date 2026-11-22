@@ -65,10 +65,6 @@
    "oc.rt.node.a8ef452a4f8b17793902"
   ],
   [
-   "project/resource/ingest-adr",
-   "oc.rt.node.7e206d3bb335cb628e3a"
-  ],
-  [
    "project/resource/list",
    "oc.rt.node.6b898a2615a7907341c9"
   ],
@@ -217,40 +213,12 @@
    "oc.rt.node.4c1b9f7344ffff8221c3"
   ],
   [
-   "work/planning/plan-receipt",
-   "oc.rt.node.68899fe81a54a2bde8ca"
-  ],
-  [
-   "work/planning/task-change-evidence",
-   "oc.rt.node.a0ece364d1c38536f782"
-  ],
-  [
    "work/task-execution",
    "oc.rt.node.0226a09280ead8661ac6"
   ],
   [
    "work/task-execution/task-result",
    "oc.rt.node.43a23d5d9724a863dd6a"
-  ],
-  [
-   "work/task-execution/task-result/write-result",
-   "oc.rt.node.df3e967b188c2fa86671"
-  ],
-  [
-   "work/task-execution/task-result/append-result",
-   "oc.rt.node.656da3e693fa3b19a99d"
-  ],
-  [
-   "work/task-execution/list-context",
-   "oc.rt.node.2b6655ca344f22a49263"
-  ],
-  [
-   "work/task-execution/read-context",
-   "oc.rt.node.0af4f848f0bbff2dd0f1"
-  ],
-  [
-   "work/task-execution/append-notes",
-   "oc.rt.node.4d7af42a1c2c9fb2906a"
   ],
   [
    "work/root-task-execution",
@@ -263,14 +231,6 @@
   [
    "work/root-task-execution/root-task-result/task-result",
    "oc.rt.node.ab36c79fadb80df1fbcc"
-  ],
-  [
-   "work/root-task-execution/root-task-result/task-result/write-result",
-   "oc.rt.node.bc76d302898aeef84d0c"
-  ],
-  [
-   "work/root-task-execution/root-task-result/task-result/append-result",
-   "oc.rt.node.cd2bd2eadb6cff054c13"
   ],
   [
    "work/root-task-execution/root-task-result/project-knowledge",
@@ -289,16 +249,28 @@
    "oc.rt.node.07a69386bd5828a88193"
   ],
   [
-   "work/root-task-execution/list-context",
-   "oc.rt.node.41742d8f1c2d52e2942a"
+   "work/task-context",
+   "oc.rt.node.7759964bfc2654f2433f"
   ],
   [
-   "work/root-task-execution/read-context",
-   "oc.rt.node.290e14b0646e913cffc5"
+   "work/task-context/list-context",
+   "oc.rt.node.81ae7c3a7757b122759c"
   ],
   [
-   "work/root-task-execution/append-notes",
-   "oc.rt.node.26387d7f4134de49067e"
+   "work/task-context/read-context",
+   "oc.rt.node.caf5724736e13344b4f6"
+  ],
+  [
+   "work/task-context/append-notes",
+   "oc.rt.node.74e316a4047ed9b888ae"
+  ],
+  [
+   "work/task-context/write-result",
+   "oc.rt.node.ad4502ee86e54ede2c9a"
+  ],
+  [
+   "work/task-context/append-result",
+   "oc.rt.node.b37a2ba0616dc3825511"
   ],
   [
    "work/claim",
@@ -427,26 +399,6 @@
   [
    "work/set-dispatch-pause",
    "oc.rt.node.7310867df08450bc452e"
-  ],
-  [
-   "infrastructure",
-   "oc.rt.node.9fec08e4574bcb96d535"
-  ],
-  [
-   "infrastructure/machines",
-   "oc.rt.node.051a6d72b3126c0f014c"
-  ],
-  [
-   "infrastructure/machines/list",
-   "oc.rt.node.f0aaa518c4e25fb0ce06"
-  ],
-  [
-   "infrastructure/machines/get",
-   "oc.rt.node.cb8307f4fe0c8599f160"
-  ],
-  [
-   "infrastructure/machines/validate",
-   "oc.rt.node.c8277ba2dac11b3c8710"
   ],
   [
    "team",
@@ -841,6 +793,10 @@
    "oc.rt.node.a531e8fa849278a37729"
   ],
   [
+   "team/capture-member",
+   "oc.rt.node.0e1ca43bdc3a21e812ce"
+  ],
+  [
    "team/hire",
    "oc.rt.node.e98e82bf6cac73468fcb"
   ],
@@ -871,10 +827,6 @@
   [
    "information/ingest-event",
    "oc.rt.node.d26764b85c89aa981789"
-  ],
-  [
-   "information/enrich-event",
-   "oc.rt.node.569a51d5dc64c620feb6"
   ],
   [
    "information/triage-event",
@@ -1063,26 +1015,6 @@
   [
    "resident/automations/runs/report",
    "oc.rt.node.0ac7cd7fb4d361b4369a"
-  ],
-  [
-   "resident/connections",
-   "oc.rt.node.08a4fd0ed280e7a8e6c1"
-  ],
-  [
-   "resident/connections/diagnose-connection",
-   "oc.rt.node.badb70f37d7c08275fcc"
-  ],
-  [
-   "resident/connections/list",
-   "oc.rt.node.5fb61783c2352153bf73"
-  ],
-  [
-   "resident/connections/get",
-   "oc.rt.node.9c6af18151120461366f"
-  ],
-  [
-   "resident/connections/report-observation",
-   "oc.rt.node.7a2ecde42bc6d6849562"
   ],
   [
    "resident/manifest",

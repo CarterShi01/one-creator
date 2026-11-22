@@ -32,34 +32,28 @@ export function readAuthorityResources(
 
 export async function spacePage(reader: OcReader, principal: ViewPrincipal): Promise<SpacePage> {
   return spacePageOf(await readAuthorityResources(reader, principal,
-    ["projects", "team", "team_resources", "team_drafts", "infra"]));
+    ["projects", "team", "team_resources", "team_drafts"]));
 }
 
 export async function systemStatusPage(reader: OcReader, principal: ViewPrincipal): Promise<SystemPage> {
-  return systemPageOf(await readAuthorityResources(reader, principal, ["storage", "infra"]));
+  return systemPageOf(await readAuthorityResources(reader, principal, ["storage"]));
 }
 
 export async function createOptions(reader: OcReader, principal: ViewPrincipal): Promise<CreateOptions> {
-  return createOptionsOf(await readAuthorityResources(reader, principal, ["projects", "team", "team_resources", "infra"]));
+  return createOptionsOf(await readAuthorityResources(reader, principal, ["projects", "team", "team_resources"]));
 }
 
 export interface SpaceIndexQuery {
   readonly kind: string;
   readonly tag?: string;
   readonly q?: string;
-  readonly cursor?: string;
-  readonly limit?: number;
 }
 
-/** `/api/space-index`: a filtered, slug-ordered, cursor-paged Project index. */
+/** The whole filtered, slug-ordered Project index; one person's Projects fit one read. */
 export async function spaceIndexPage(reader: OcReader, principal: ViewPrincipal, input: SpaceIndexQuery): Promise<SpaceIndexPage> {
   const tag = input.tag ?? "";
   const query = (input.q ?? "").trim().toLocaleLowerCase();
-  const cursor = input.cursor ?? "";
-  const limit = input.limit ?? 30;
-  if (input.kind !== "projects"
-      || tag.length > 64 || query.length > 200
-      || cursor.length > 128 || !Number.isInteger(limit) || limit < 1 || limit > 100) {
+  if (input.kind !== "projects" || tag.length > 64 || query.length > 200) {
     throw rejected(400, "invalid_space_index_query");
   }
   const value = await readAuthorityResources(reader, principal, ["projects"]);
@@ -70,12 +64,9 @@ export async function spaceIndexPage(reader: OcReader, principal: ViewPrincipal,
     return (!tag || row.tags.includes(tag))
       && (!query || `${values.title ?? ""} ${values.slug ?? ""} ${values.description ?? ""} ${row.tags.join(" ")}`.toLocaleLowerCase().includes(query));
   }).sort((left, right) => left.slug.localeCompare(right.slug));
-  const remaining = cursor ? rows.filter((row) => row.slug > cursor) : rows;
-  const items = remaining.slice(0, limit);
-  const next = remaining.length > limit ? items.at(-1)?.slug ?? null : null;
   return {
-    kind: "projects", observed_at: page.observed_at, projects: items,
-    count: items.length, total: rows.length, next_cursor: next,
+    kind: "projects", observed_at: page.observed_at, projects: rows,
+    count: rows.length, total: rows.length,
     sources: page.sources,
   } as SpaceIndexPage;
 }
@@ -96,12 +87,13 @@ export async function spaceResourcePage(
   const value = await readAuthorityResources(reader, principal, spaceObjectResources(kind));
   const page = resourcePageOf(value, kind, id);
   if (projectResource && !identityOnly) {
-    let taskCounts: { running: number; blocked: number; ready: number } | null = null;
+    let taskCounts: { running: number; blocked: number; ready: number; todo: number } | null = null;
     try {
       const encoded = encodeURIComponent(id);
       const [runningValue, blockedValue, readyValue, todoValue] = await Promise.all(
         ["running", "blocked", "ready", "todo"].map((status) => reader.get(
-          `/v1/work/board?project=${encoded}&status=${status}&limit=1`,
+          // Every Task of the Project, not only Root affairs: the labels count Tasks.
+          `/v1/work/board?project=${encoded}&status=${status}&limit=1&level=all`,
         ).catch((error) => (statusOf(error) === 404 ? null : Promise.reject(error)))),
       );
       const total = (row: unknown) => row != null && typeof row === "object"
@@ -109,7 +101,8 @@ export async function spaceResourcePage(
       taskCounts = {
         running: total(runningValue),
         blocked: total(blockedValue),
-        ready: total(readyValue) + total(todoValue),
+        ready: total(readyValue),
+        todo: total(todoValue),
       };
     } catch (error) {
       if (statusOf(error) !== 404) throw error;

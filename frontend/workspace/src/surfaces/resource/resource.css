@@ -161,4 +161,12 @@
   .oc-resource-page__body, .oc-resource-page[data-selected="true"] .oc-resource-page__body { grid-template-columns: minmax(0, 1fr); }
   .oc-resource-page[data-selected="true"] .oc-resource-page__collection { max-height: 14rem; border-right: 0; border-bottom: 1px solid var(--oc-color-line); }
   .oc-resource-page__rail { border-left: 0; border-top: 1px solid var(--oc-color-line); }
+  /* Narrow screens: the scope and legend take their own row and wrap instead of being cut off. */
+  .oc-resource-ribbon { flex-wrap: wrap; }
+  .oc-resource-ribbon__aside {
+    flex: 1 0 100%; flex-direction: row; flex-wrap: wrap; align-items: center; gap: 4px var(--oc-space-3);
+    margin-left: 0; padding: var(--oc-space-1) var(--oc-space-3) var(--oc-space-2); white-space: normal;
+  }
+  .oc-resource-ribbon__legend { display: flex; flex-wrap: wrap; align-items: center; row-gap: 4px; }
+  .oc-resource-ribbon__legend i:first-child { margin-left: 0; }
 }

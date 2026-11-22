@@ -5,8 +5,8 @@ import type { RouteSnapshot } from "@frontend/frontend-core";
 import { F4HierarchyBrowser } from "@/floorplans";
 import { getPlatformBridge } from "@/platform/runtime";
 import {
-  bytesToBase64, instantLabel, localSpacePath, projectResourceTarget, queryKeys, sizeLabel, spaceApi, spaceArea,
-  spaceFileEditable, spaceFilesApi, spaceFilesQueries, spaceParent,
+  bytesToBase64, instantLabel, localSpacePath, queryKeys, sizeLabel, spaceApi, spaceArea,
+  spaceFileEditable, spaceFilesApi, spaceFilesQueries, spaceParent, spaceProject,
   type SpaceEntry, type SpaceFile, type SpaceHistoryEntry, type SpaceImportPreview, type SpaceImportReceipt,
 } from "@/query";
 import { AccessibleTree, EvidenceFooter, HistoryTimeline, IdentityBand, LineDiffView, MarkdownView, isMarkdownPath, type AccessibleTreeRow } from "@/ui";
@@ -19,7 +19,7 @@ const TEAM_HREF = "/cockpit?v=team";
 const MAX_IMPORT_BYTES = 64 * 1024 * 1024;
 
 export function filesHref(path = ""): string {
-  return `/cockpit?${new URLSearchParams({ v: "onboarding", system: "files", ...(path ? { path } : {}) }).toString()}`;
+  return `/cockpit?${new URLSearchParams({ v: "system", system: "files", ...(path ? { path } : {}) }).toString()}`;
 }
 
 function textError(error: unknown): string { return error instanceof Error ? error.message : "请求没有完成"; }
@@ -33,6 +33,7 @@ function readOnlyHint(path: string): string | null {
   const area = spaceArea(path);
   if (area === "team") return "团队内容通过导入修改";
   if (area === "work") return "工作记录只读";
+  if (area === "agents") return "Agent 的自述由它自己写，这里只读";
   return null;
 }
 
@@ -100,14 +101,15 @@ function FolderListing({ entries, onNavigate }: { readonly entries: readonly Spa
 }
 
 function FileContent({ file, onSaved }: { readonly file: SpaceFile; readonly onSaved: () => Promise<void> }) {
-  const target = projectResourceTarget(file.path);
+  const project = spaceProject(file.path);
   const editable = spaceFileEditable(file.path, file.editable) && typeof file.text === "string" && !file.truncated;
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(file.text ?? "");
   useEffect(() => { setEditing(false); setDraft(file.text ?? ""); }, [file.path, file.etag, file.text]);
-  // The space file etag is the same bare SHA-256 the project-resources write checks.
+  // The space file etag is the same bare SHA-256 the project-resources write checks; the
+  // write takes the space path itself.
   const save = useMutation({
-    mutationFn: () => spaceApi.writeResource(target!.project, target!.ref, draft, file.etag || undefined),
+    mutationFn: () => spaceApi.writeResource(project!, file.path, draft, file.etag || undefined),
     onSuccess: async () => { setEditing(false); await onSaved(); },
   });
   const markdown = isMarkdownPath(file.path, file.media_type);
@@ -210,11 +212,13 @@ function ImportDialog({ preview, receipt, busy, error, onConfirm, onClose }: {
         <div><dt>未变化</dt><dd>{preview.projects.unchanged}</dd></div>
         <div><dt>团队变更</dt><dd>{preview.team.changes}</dd></div>
         <div><dt>工作记录（跳过）</dt><dd>{preview.work.skipped}</dd></div>
+        {preview.agents.skipped ? <div><dt>Agent 自述（跳过）</dt><dd>{preview.agents.skipped}</dd></div> : null}
       </dl>
       {preview.projects.create.length ? <p>将新建：{preview.projects.create.join("、")}</p> : null}
       {refused.length ? <section className="oc-files-refused" aria-label="不会导入的内容"><h3>不会导入 · {refused.length} 项</h3>
         <ul>{refused.map((row, index) => <li key={`${row.path}:${index}`}><code>{row.path || "(未命名)"}</code><span>{row.area} · {row.reason}</span></li>)}</ul></section> : null}
-      <p className="oc-files-hint">工作记录只读，不会被导入。团队部分走受治理的提交，需要相应权限。</p>
+      {preview.limits.length ? <ul className="oc-files-hint">{preview.limits.map((line) => <li key={line}>{line}</li>)}</ul> : null}
+      <p className="oc-files-hint">团队部分走受治理的提交，需要相应权限。</p>
     </>}
     {error ? <p role="alert">{textError(error)}</p> : null}
     <div>{receipt ? <button type="button" onClick={onClose}>完成</button> : <>
@@ -244,8 +248,8 @@ export function FilesSurface({ route, onNavigate }: { readonly route: RouteSnaps
 
   const refresh = async () => {
     await client.invalidateQueries({ queryKey: queryKeys.spaceFiles.all });
-    const target = projectResourceTarget(path);
-    if (target) await client.invalidateQueries({ queryKey: ["space", "project", target.project, "resources"] });
+    const project = spaceProject(path);
+    if (project) await client.invalidateQueries({ queryKey: ["space", "project", project, "resources"] });
   };
 
   const exportArchive = useMutation({
@@ -288,7 +292,7 @@ export function FilesSurface({ route, onNavigate }: { readonly route: RouteSnaps
       if (!branch || branch.isPending) { out.push({ id: `loading:${dir}`, depth, label: "正在读取…", disabled: true }); return; }
       if (branch.isError) { out.push({ id: `error:${dir}`, depth, label: "读取失败", secondary: textError(branch.error), disabled: true }); return; }
       for (const entry of branch.data.entries) {
-        const locked = entry.area === "team" || entry.area === "work";
+        const locked = entry.area === "team" || entry.area === "work" || entry.area === "agents";
         out.push({
           id: entry.path, depth, label: entry.kind === "dir" ? `${entry.name}/` : entry.name,
           expandable: entry.kind === "dir", expanded: entry.kind === "dir" ? expanded.has(entry.path) : undefined,

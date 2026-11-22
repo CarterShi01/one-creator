@@ -55,6 +55,17 @@ async def _json_body(receive: Any) -> dict[str, Any]:
     return value
 
 
+def _require_public_fields(route: ApiRoute, arguments: dict[str, Any]) -> None:
+    """Refuse internal parameters: ``_``-prefixed ones and any outside ``accepts``."""
+
+    refused = sorted(
+        name for name in arguments
+        if name.startswith("_") or (route.accepts is not None and name not in route.accepts)
+    )
+    if refused:
+        raise ValueError("unknown parameter: " + ", ".join(refused))
+
+
 def _coerce_query(operation: Any, values: dict[str, str]) -> dict[str, Any]:
     """Apply the scalar coercion needed by the explicit GET contract."""
     parameters = inspect.signature(operation).parameters
@@ -109,6 +120,8 @@ class ModuleRouteHttpApplication:
                 if route.method == "GET"
                 else await _json_body(receive)
             )
+            if route.method != "GET" and route.adapter == "kwargs":
+                _require_public_fields(route, arguments)
             value = await execute_operation(
                 principal,
                 lambda: (operation(arguments) if route.adapter == "payload"
@@ -125,7 +138,7 @@ class ModuleRouteHttpApplication:
         except GraphError as error:
             status = (authoring_error_status(error.code)
                       if route.channel == "team_api" and route.operation in {
-                          "review_draft_graph", "decide_draft", "dispatch_draft_graph", "draft_graph_status",
+                          "decide_draft",
                       } else 503)
             await send_json(send, status, {"error": error.code})
         except (KeyError, FileNotFoundError):

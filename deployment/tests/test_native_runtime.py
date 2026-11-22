@@ -223,14 +223,14 @@ class ServicesTest(_Directory):
         path = self.root / "config" / state.SECRETS_FILE
         before = state.load_secrets(self.root)
         document = json.loads(path.read_text())
-        del document["environment"]["OC_IDENTITY_ASSERTION_SECRET"]
+        # An Instance from an older runtime: it held only a since-retired secret.
+        document["environment"] = {"OC_IDENTITY_ASSERTION_SECRET": "r" * 64}
         path.write_text(json.dumps(document))
         os.chmod(path, 0o600)
         after = state.load_secrets(self.root)
-        self.assertGreaterEqual(len(after["OC_IDENTITY_ASSERTION_SECRET"]), 48)
-        self.assertNotEqual(after["OC_IDENTITY_ASSERTION_SECRET"],
-                            before["OC_IDENTITY_ASSERTION_SECRET"])
-        self.assertEqual(after["OC_ACCOUNT_SESSION_SECRET"], before["OC_ACCOUNT_SESSION_SECRET"])
+        self.assertGreaterEqual(len(after["OC_ACCOUNT_SESSION_SECRET"]), 48)
+        self.assertNotEqual(after["OC_ACCOUNT_SESSION_SECRET"],
+                            before["OC_ACCOUNT_SESSION_SECRET"])
         self.assertEqual(state.load_secrets(self.root), after)  # stable afterwards
         document["environment"]["UNKNOWN"] = "x" * 60
         path.write_text(json.dumps(document))
@@ -256,12 +256,11 @@ class ServicesTest(_Directory):
         path = self.root / "config" / state.SECRETS_FILE
         retired = {name: "r" * 64 for name in state.RETIRED_SECRET_NAMES}
         path.write_text(json.dumps({"schema": state.SECRETS_SCHEMA,
-                                    "environment": {**retired,
-                                                    "OC_ACCOUNT_SESSION_SECRET": "a" * 64}}))
+                                    "environment": retired}))
         os.chmod(path, 0o600)
         served = state.load_secrets(self.root)
-        self.assertEqual(served["OC_ACCOUNT_SESSION_SECRET"], "a" * 64)
-        self.assertGreaterEqual(len(served["OC_IDENTITY_ASSERTION_SECRET"]), 48)
+        self.assertGreaterEqual(len(served["OC_ACCOUNT_SESSION_SECRET"]), 48)
+        self.assertEqual(set(served), set(state.SECRET_NAMES))
         stored = json.loads(path.read_text())["environment"]
         self.assertTrue(set(retired) <= set(stored))
 

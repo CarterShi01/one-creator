@@ -13,10 +13,17 @@ from dataclasses import dataclass
 from .errors import AuthorizationError
 
 
-CATALOG_VERSION = 3
+CATALOG_VERSION = 5
 FULL_COLLABORATOR = "full-collaborator"
 ACCOUNT_MANAGE = "account.manage"
-RETIRED_CAPABILITY_IDS = frozenset({"assistant.use"})
+#: Ids that no code checks any more. Stored assignment rows keep them; reads
+#: and writes skip them, so they never reach a member's switches (06-F18).
+RETIRED_CAPABILITY_IDS = frozenset({
+    "assistant.use", "schedule.manage", "automation.manage",
+    "runtime.workbench", "runtime.infrastructure",
+    # Merged into team.govern (R1-6): one Team permission drafts and decides.
+    "team.optimize",
+})
 
 
 @dataclass(frozen=True, slots=True)
@@ -38,12 +45,7 @@ class CapabilityDefinition:
 
 
 CAPABILITIES = (
-    CapabilityDefinition("schedule.manage", "定时任务", "查看、创建、修改、暂停和立即运行定时任务。"),
-    CapabilityDefinition("automation.manage", "自动执行", "管理自动执行 Runner、策略和人工接管。", "elevated"),
-    CapabilityDefinition("runtime.workbench", "执行台", "进入并控制团队执行现场。", "elevated"),
-    CapabilityDefinition("runtime.infrastructure", "执行基础设施", "管理 Host、执行工作区和 Runner 放置。", "elevated"),
-    CapabilityDefinition("team.govern", "团队治理", "创建和裁决团队治理草案。"),
-    CapabilityDefinition("team.optimize", "团队优化", "运行 Team Ops、Skill 演化和例程。", "elevated"),
+    CapabilityDefinition("team.govern", "团队治理", "提出并裁决团队变更草案（人建或知识同步）。"),
     CapabilityDefinition("information.manage", "信息交互", "处理外部信息并批准经 Information Outbox 送达的回复。", "elevated"),
     CapabilityDefinition("architecture.use", "架构能力", "使用 OC 架构能力和专用凭据。", "elevated"),
 )

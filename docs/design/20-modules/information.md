@@ -27,10 +27,10 @@ owns: [information]
 
 ## 2. 处理阶段与送达
 
-公开面有 `ingest/process/enrich/record_triage/queue_delivery/record_delivery`，
+公开面有 `ingest/process/record_triage/queue_delivery/record_delivery`，
 以及 overview、connections 和 get_event。
-ContentIngress、ContentOutgress 是模块内部协作阶段，不是独立顶层业务 owner。
-材料抽取和外部处理器是可选适配器；未连接时 overview 明确返回 unavailable，
+ContentOutgress 是模块内部协作阶段，不是独立顶层业务 owner。
+OC 自己没有模型，不做材料抽取（`enrich` 与视觉模型调用已于 2026-11 删除，`enriched` 状态只为旧事件保留）；外部处理器是可选适配器；未连接时 overview 明确返回 unavailable，
 连接目录中的 configured 与实际 connected 也分别呈现。
 
 投递先建立受控 delivery 意图与 Outbox，再由 delivery worker 发送并记录结果。

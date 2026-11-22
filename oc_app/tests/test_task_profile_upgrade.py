@@ -64,6 +64,7 @@ class TaskProfileUpgradeTests(unittest.TestCase):
         team.profiles["builder"]["graph_version"] = digest_pin("2", "a")  # other Profile changed
         descriptor = app.task_execution(task["id"])
         self.assertEqual(descriptor["profile_versions"][0]["graph_version"], digest_pin("1", "a"))
+        self.assertFalse(app.task_view(task["id"])["upgrade_required"])
         result = app.upgrade_task_profiles(task["id"], expected_revision=task["revision"])
         self.assertEqual(result["profiles"][0]["status"], "unchanged")
 
@@ -74,12 +75,15 @@ class TaskProfileUpgradeTests(unittest.TestCase):
         team.profiles["builder"]["graph_version"] = digest_pin("2", "b")
         with self.assertRaisesRegex(RuntimeError, "upgrade_required"):
             app.task_execution(task["id"])
+        # The page shows 「换到成员的当前版本」 only now (R1-4).
+        self.assertTrue(app.task_view(task["id"])["upgrade_required"])
         with self.assertRaises(ValueError):
             app.upgrade_task_profiles(task["id"], expected_revision="stale")
         result = app.upgrade_task_profiles(task["id"], expected_revision=task["revision"])
         self.assertEqual(result["profiles"][0]["status"], "upgraded")
         descriptor = app.task_execution(task["id"])
         self.assertEqual(descriptor["profile_versions"][0]["graph_version"], digest_pin("2", "b"))
+        self.assertFalse(app.task_view(task["id"])["upgrade_required"])
 
 
 if __name__ == "__main__":

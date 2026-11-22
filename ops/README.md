@@ -1,8 +1,8 @@
 ## Core network and independent agent boundary (current contract)
 
 Core owns the generic `oc-runtime-net` bridge, with actual Docker name
-`${OC_RUNTIME_NETWORK:-one-creator_oc-runtime-net}`. Agentgateway and standalone
-owner fragments reference that same existing network. Generate artifacts with
+`${OC_RUNTIME_NETWORK:-one-creator_oc-runtime-net}`. Standalone owner fragments
+reference that same existing network. Generate artifacts with
 the Operations generator, not manual projection edits; undeclared service
 networks fail compilation (both list and mapping attachment syntax).
 
@@ -10,11 +10,10 @@ Legacy external-Agent networks are not deleted or migrated by core apply.
 Keep old containers/volumes for independent-owner rollback. Core must
 not use orphan removal, volume removal, or external-Agent teardown. Any old
 deployment cutover is an explicit independent-owner action, not an automatic
-core post-apply hook. L3 bridge listeners still depend on the host's configured
-bridge address; validate host routing before deployment of a new network.
+core post-apply hook.
 
-Default core projects are `one-creator`, `agentgateway`, `windows-bridges`, and
-`openviking`; optional features are only `happy-relay` and `l3-bridges`. External Agent
+Default core projects are `one-creator`, `windows-bridges`, and `openviking`;
+the only optional feature is `happy-relay`. External Agent
 source locks, builds and provisioning are not Core inputs. Legacy Notebook/Information
 provisioning fails closed without reading or rewriting the host environment.
 
@@ -27,7 +26,7 @@ provisioning fails closed without reading or rewriting the host environment.
 
 1. **prepare**：校验宿主、环境变量、目录权限、网络和构建前置；
 2. **apply**：装配 Compose，执行 up/down/reconcile/release/rollback；
-3. **observe**：读取 `substrate/machines` 的期望状态，对照 Docker/host/network 现实；
+3. **observe**：部署时运行环境声明的功能探针，并把结果写入部署回执；
 4. **recover**：组织裸机恢复、部署回滚和跨模块恢复顺序。
 
 当前结构：
@@ -44,8 +43,7 @@ ops/
 ├── compose/stack.yml                  生成产物；根 Compose 是薄入口
 ├── deploy/up.sh                       按 image 构建并替换其全部消费者
 ├── deploy/reconcile_host_cron.py      幂等维护 OC 自有宿主 cron 块
-├── host/nginx/                        nginx 宿主接线说明
-└── observe/                           doctor 与声明驱动的现场视图
+└── host/nginx/                        nginx 宿主接线说明
 ```
 
 每个 Provider 或共享底座在自己的 owner 目录保存 Dockerfile、compose fragment、runtime descriptor 与
@@ -81,11 +79,6 @@ python3 ops/deploy/oc.py plan --image one-creator/oc-app:0119
 python3 ops/deploy/oc.py readiness       # 脱敏；只校验 secret，不输出 value
 python3 ops/deploy/oc.py preflight --offline
 python3 ops/deploy/reconcile_host_cron.py --env-file .env --check
-python3 ops/observe/doctor.py --no-alert
-python3 ops/observe/infra_view.py
-# 默认只检查；确认窗口与回滚路径后才显式 apply
-./ops/migrations/infra-to-ops-host-paths.sh --check
-./ops/migrations/infra-to-ops-host-paths.sh --apply
 ```
 
 ## 默认宿主模式：开发与部署收敛在同一台机器
@@ -127,13 +120,11 @@ python3 ops/deploy/oc.py readiness
 
 - 模块自己的 image/Dockerfile/entrypoint；
 - owner-local runtime descriptor 中的版本、状态和健康契约；
-- `substrate/machines` 的 Machine 声明，以及 `oc_app/modules/operations` 的 Deployed Unit/Expectation 目录；
 - 宿主本地、gitignored 的环境与 secret values。
 
 输出：
 
 - 正在运行的容器、宿主任务和网络接线；
-- 可丢弃的现场 health state；
 - 可审计的部署/迁移 receipt 与恢复结果。
 
 ## 禁止事项
@@ -142,8 +133,7 @@ python3 ops/deploy/oc.py readiness
 - 不保存第三方源码、模块 Dockerfile 或 Provider Home；
 - 不提交 secret value、登录态或真实生产数据；
 - 不创建 Compose 之外的第二套服务 registry；
-- 不以 `scripts/`、`utils/`、`misc/` 重新形成杂物桶；
-- doctor 只报告漂移，不自动修改业务状态。
+- 不以 `scripts/`、`utils/`、`misc/` 重新形成杂物桶。
 
 ## O1 数据灾备入口
 

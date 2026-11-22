@@ -19,7 +19,7 @@ from oc_app.bootstrap.storage import repository_factory
 from storage.relational import SQLiteFactory, SQLiteRepository
 
 from ..domain import LeaseConflict
-from ..policies.task_lease import OPEN_STATES
+from ..policies.task_lease import EVENT_KINDS, OPEN_STATES
 
 WORK_LEASES_SCHEMA_SQL = """
 CREATE TABLE IF NOT EXISTS work_task_lease (
@@ -235,6 +235,8 @@ class ObjectDbLeaseRepository(SQLiteRepository):
     # ------------------------------------------------------------- events
     def append_event(self, lease: dict, kind: str, *, actor: str, summary: str,
                      detail: dict | None = None, at: str) -> dict:
+        if kind not in EVENT_KINDS:
+            raise ValueError(f"unknown lease event kind: {kind}")
         with self._write() as connection:
             cursor = connection.execute(
                 "INSERT INTO work_task_lease_event(lease_id, project, task_id, kind, actor, "

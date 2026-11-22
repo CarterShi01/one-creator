@@ -11,17 +11,17 @@ RUNTIME_PRESENTATION = PresentationCatalog(
     default_locale="zh-CN",
     locales={
         "zh-CN": Presentation(
-            title="One Creator",
+            title="OC",
             description=(
-                "管理 One Creator 的项目、工作、团队、自动化与 Agent。用户说「用 OC 的 <模块>/<动作>」"
+                "管理 OC 的项目、工作、团队、自动化与 Agent。用户说「用 OC 的 <模块>/<动作>」"
                 "（例如 project/organize）时，打开这个引用并按其中的流程办理。"
             ),
             gateway=GatewayPresentation(
-                discover="浏览 One Creator 能力",
-                inspect="比较 One Creator 能力",
-                open="打开 One Creator 能力",
-                invoke_read_only="读取 One Creator 数据",
-                invoke="执行 One Creator 变更",
+                discover="浏览 OC 能力",
+                inspect="比较 OC 能力",
+                open="打开 OC 能力",
+                invoke_read_only="读取 OC 数据",
+                invoke="执行 OC 变更",
             ),
             nodes={
                 "agent": NodePresentation(
@@ -40,17 +40,13 @@ RUNTIME_PRESENTATION = PresentationCatalog(
                     title="工作",
                     description="管理任务、状态、依赖、计划和执行租约；不管理项目方向或身份。",
                 ),
-                "infrastructure": NodePresentation(
-                    title="基础设施",
-                    description="读取机器身份、平台、信任和恢复声明。",
-                ),
                 "team": NodePresentation(
                     title="团队",
                     description="了解谁来做、业务身份具备哪些能力，以及它们可以访问什么。",
                 ),
                 "information": NodePresentation(
                     title="信息",
-                    description="接收、丰富、分流和投递连接器事件；不存储文档。",
+                    description="接收、分流和投递连接器事件；不存储文档。",
                 ),
                 "automation": NodePresentation(
                     title="自动化",
@@ -62,7 +58,7 @@ RUNTIME_PRESENTATION = PresentationCatalog(
                 ),
                 "resident": NodePresentation(
                     title="常驻能力",
-                    description="记录 Agent 自己运行的自动化和外部服务连接；OC 不运行、不触发。",
+                    description="记录 Agent 自己运行的自动化；OC 不运行、不触发。",
                 ),
                 "audit": NodePresentation(
                     title="审计",
@@ -71,18 +67,18 @@ RUNTIME_PRESENTATION = PresentationCatalog(
             },
         ),
         "en": Presentation(
-            title="One Creator",
+            title="OC",
             description=(
-                "Manage One Creator projects, work, teams, automation, and Agents. When the person "
+                "Manage OC projects, work, teams, automation, and Agents. When the person "
                 "names an OC action as <module>/<action> (for example project/organize), open that "
                 "ref and follow its procedure."
             ),
             gateway=GatewayPresentation(
-                discover="Browse One Creator capabilities",
-                inspect="Compare One Creator capabilities",
-                open="Open a One Creator capability",
-                invoke_read_only="Read One Creator data",
-                invoke="Make a One Creator change",
+                discover="Browse OC capabilities",
+                inspect="Compare OC capabilities",
+                open="Open an OC capability",
+                invoke_read_only="Read OC data",
+                invoke="Make an OC change",
             ),
             nodes={
                 "agent": NodePresentation(
@@ -101,17 +97,13 @@ RUNTIME_PRESENTATION = PresentationCatalog(
                     title="Work",
                     description="Manage Tasks, status, dependencies, plans, and execution leases; not Project direction or identity.",
                 ),
-                "infrastructure": NodePresentation(
-                    title="Infrastructure",
-                    description="Read Machine identity, platform, trust, and recovery declarations.",
-                ),
                 "team": NodePresentation(
                     title="Team",
                     description="Understand who does the work, what each business identity can do, and what it can reach.",
                 ),
                 "information": NodePresentation(
                     title="Information",
-                    description="Ingest, enrich, triage, and deliver connector events; not document storage.",
+                    description="Ingest, triage, and deliver connector events; not document storage.",
                 ),
                 "automation": NodePresentation(
                     title="Automation",
@@ -123,7 +115,7 @@ RUNTIME_PRESENTATION = PresentationCatalog(
                 ),
                 "resident": NodePresentation(
                     title="Resident capabilities",
-                    description="Records of automations and service connections that Agents run themselves; OC never runs or triggers them.",
+                    description="Records of automations that Agents run themselves; OC never runs or triggers them.",
                 ),
                 "audit": NodePresentation(
                     title="Audit",

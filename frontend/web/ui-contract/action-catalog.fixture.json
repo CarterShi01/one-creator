@@ -66,6 +66,32 @@
    "order": 10
   },
   {
+   "ref": "agent/rename",
+   "module": "agent",
+   "name": "rename",
+   "title": "改名",
+   "sentence": "",
+   "target": "agent",
+   "kind": "direct",
+   "group": "organize",
+   "hint": "给这个 Agent 起一个你认得出的名字。",
+   "command": "agent.rename",
+   "order": 20
+  },
+  {
+   "ref": "agent/disconnect",
+   "module": "agent",
+   "name": "disconnect",
+   "title": "断开",
+   "sentence": "",
+   "target": "agent",
+   "kind": "direct",
+   "group": "organize",
+   "hint": "断开这个 Agent 与 OC 的连接，它之后不能再读写 OC。",
+   "command": "agent.disconnect",
+   "order": 30
+  },
+  {
    "ref": "project/save",
    "module": "project",
    "name": "save",
@@ -243,9 +269,35 @@
    "target": "project",
    "kind": "direct",
    "group": "organize",
-   "hint": "把当前这一页或目录移进回收站，随后可以恢复。",
+   "hint": "回收当前这一页或目录：它记进项目的历史，可以从历史恢复。",
    "command": "project.trash",
    "order": 60
+  },
+  {
+   "ref": "project/pause",
+   "module": "project",
+   "name": "pause",
+   "title": "暂停",
+   "sentence": "",
+   "target": "project",
+   "kind": "direct",
+   "group": "organize",
+   "hint": "暂停这个项目：它不再算作进行中，资料照常可读写，随时可以继续。",
+   "command": "project.pause",
+   "order": 64
+  },
+  {
+   "ref": "project/resume",
+   "module": "project",
+   "name": "resume",
+   "title": "继续",
+   "sentence": "",
+   "target": "project",
+   "kind": "direct",
+   "group": "organize",
+   "hint": "让暂停的项目回到进行中。",
+   "command": "project.resume",
+   "order": 66
   },
   {
    "ref": "project/archive",
@@ -256,7 +308,7 @@
    "target": "project",
    "kind": "direct",
    "group": "organize",
-   "hint": "把这个项目归档：它不再出现在进行中的项目里，资料保持不变。",
+   "hint": "把这个项目归档：不能撤回，资料变为只读，它不再出现在进行中的项目里。",
    "command": "project.archive",
    "order": 70
   },
@@ -298,6 +350,19 @@
    "hint": "让 Agent 把这次证明好用的方法写成团队能力的草案，由你决定是否采纳。",
    "command": "",
    "order": 20
+  },
+  {
+   "ref": "team/capture-member",
+   "module": "team",
+   "name": "capture-member",
+   "title": "给它沉淀能力",
+   "sentence": "请用 OC 的 team/capture-member，把这次用到的方法沉淀成团队成员「{target}」的一项能力。",
+   "target": "member",
+   "kind": "agent",
+   "group": "new",
+   "hint": "让 Agent 把这次证明好用的方法写成这个成员的一项能力的草案，由你决定是否采纳。",
+   "command": "",
+   "order": 30
   },
   {
    "ref": "team/hire",
@@ -490,7 +555,7 @@
    "target": "task",
    "kind": "direct",
    "group": "organize",
-   "hint": "把这个任务改成待办、进行中、阻塞或完成。",
+   "hint": "把这个任务改成待办、进行中、卡住或完成。",
    "command": "work.change-status",
    "order": 10
   },
@@ -516,9 +581,22 @@
    "target": "task",
    "kind": "direct",
    "group": "organize",
-   "hint": "结束 Agent 对这个任务的这次执行，任务转为阻塞。",
+   "hint": "结束 Agent 对这个任务的这次执行，任务转为卡住。",
    "command": "work.stop",
    "order": 30
+  },
+  {
+   "ref": "work/upgrade-profiles",
+   "module": "work",
+   "name": "upgrade-profiles",
+   "title": "换到当前版本",
+   "sentence": "",
+   "target": "task",
+   "kind": "direct",
+   "group": "organize",
+   "hint": "这个任务的成员已有新版本，派发在等你确认：把它换到成员的当前版本。",
+   "command": "work.upgrade-profiles",
+   "order": 35
   },
   {
    "ref": "work/archive",
@@ -547,5 +625,5 @@
    "order": 0
   }
  ],
- "count": 42
+ "count": 48
 }

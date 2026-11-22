@@ -45,7 +45,8 @@ ACTIONS = (
         hint="让 Agent 根据这个任务的记录，用普通话讲清楚它做成了什么、还差什么。",
         description="Explain one Task's outcome to the person in plain words, from its record.",
         sentence="请用 OC 的 work/explain 给我讲讲任务「{target}」的结果。",
-        uses=("work/get-task", "work/task-lease", "work/list-comments", "work/task-graph"),
+        uses=("work/get-task", "work/task-lease", "work/list-comments", "work/task-graph",
+              "work/task-context/list-context", "work/task-context/read-context"),
     ),
     Action(
         module="work", name="tidy", title="整理",
@@ -70,7 +71,7 @@ ACTIONS = (
     Action(
         module="work", name="change-status", title="改状态", target="task", kind="direct",
         command="work.change-status", group="organize", order=10,
-        hint="把这个任务改成待办、进行中、阻塞或完成。",
+        hint="把这个任务改成待办、进行中、卡住或完成。",
     ),
     Action(
         module="work", name="pause", title="暂停", target="task", kind="direct",
@@ -80,7 +81,14 @@ ACTIONS = (
     Action(
         module="work", name="stop", title="停止", target="task", kind="direct",
         command="work.stop", group="organize", order=30,
-        hint="结束 Agent 对这个任务的这次执行，任务转为阻塞。",
+        hint="结束 Agent 对这个任务的这次执行，任务转为卡住。",
+    ),
+    Action(
+        # POST /v1/work/tasks/upgrade-profiles; the page offers it only while the
+        # Task reports upgrade_required (a pinned member changed since planning).
+        module="work", name="upgrade-profiles", title="换到当前版本", target="task", kind="direct",
+        command="work.upgrade-profiles", group="organize", order=35,
+        hint="这个任务的成员已有新版本，派发在等你确认：把它换到成员的当前版本。",
     ),
     Action(
         module="work", name="archive", title="归档", target="task", kind="direct",

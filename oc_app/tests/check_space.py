@@ -130,7 +130,7 @@ def check_browse_history_restore(root: Path) -> None:
     s.project("demo", tags=["knowledge"])
     s.projects.write_resource("project://demo", ref="notes/a.md", body="first")
     top = s.space.tree("")
-    assert [e["name"] for e in top["entries"]] == ["projects", "team", "work"]
+    assert [e["name"] for e in top["entries"]] == ["projects", "team", "work", "agents"]
     assert top["local_path"] == str(s.store.config.root / "content")
     assert [e["name"] for e in s.space.tree("projects")["entries"]] == ["demo"]
     names = {e["name"]: e for e in s.space.tree("projects/demo")["entries"]}
@@ -179,7 +179,7 @@ def check_browse_history_restore(root: Path) -> None:
 
     # Only the Founder exports, imports, reads work records and the whole history.
     s.founder = False
-    for call in (lambda: s.space.export(), lambda: s.space.tree("work"),
+    for call in (lambda: s.space.export(), lambda: s.space.tree("work"), lambda: s.space.tree("agents"),
                  lambda: s.space.history_entries(""), lambda: s.space.import_preview("")):
         refused(call, PermissionError)
     assert s.space.history_entries("projects/demo")["entries"]
@@ -194,12 +194,14 @@ def check_export_import(root: Path) -> None:
                                     content=base64.b64encode(b"\x00\x01").decode())
     source.store.mkdir("content/work/7/context")
     source.store.write("content/work/7/context/notes.md", b"task notes")
+    source.store.mkdir("content/agents/connection-abc")
+    source.store.write("content/agents/connection-abc/self.md", b"# self\n")
     archive = source.space.export(include_history=True).read()
     names = set(zipfile.ZipFile(io.BytesIO(archive)).namelist())
     assert {".oc/manifest.json", "projects/root/project.md", "projects/child/project.md",
             "projects/child/notes/plan.md", "projects/child/resources/logo.bin",
             "team/team/roles/writer/skills/tone/SKILL.md", "work/7/context/notes.md",
-            "work/7/task.md"} <= names
+            "work/7/task.md", "agents/connection-abc/self.md"} <= names
     card = zipfile.ZipFile(io.BytesIO(archive)).read("work/7/task.md").decode()
     assert card.startswith('---\nid: "7"\ntitle: "Ship"\nproject: null') and card.endswith("Ship the folder.\n")
     assert any(name.startswith(".oc/history/log/") for name in names)
@@ -221,6 +223,7 @@ def check_export_import(root: Path) -> None:
     reasons = {item["path"]: item["reason"] for item in preview["projects"]["refused"]}
     assert "projects/orphan/" in reasons and "projects/child/.oc-meta/trash/x" in reasons
     assert preview["team"]["changes"] == 2 and preview["work"]["skipped"] == 2
+    assert preview["agents"]["skipped"] == 1  # an Agent rewrites its own self-description
     result = target.space.import_commit(preview["import_id"])
     assert result["projects"] == {"created": 1, "files_written": 2}, result
     assert result["team"]["revision"] == 3 and not result["failed"]

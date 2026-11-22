@@ -18,7 +18,6 @@
   ],
   "shortcuts": [
     { "name": "消息", "short_name": "消息", "url": "/m", "icons": [{ "src": "/app-icon-192.png", "sizes": "192x192" }] },
-    { "name": "聊天", "short_name": "聊天", "url": "/m/chat", "icons": [{ "src": "/app-icon-192.png", "sizes": "192x192" }] },
     { "name": "进行中", "short_name": "进行中", "url": "/m/work", "icons": [{ "src": "/app-icon-192.png", "sizes": "192x192" }] }
   ]
 }

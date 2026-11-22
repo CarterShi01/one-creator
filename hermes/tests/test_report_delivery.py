@@ -9,8 +9,8 @@ import unittest
 from hermes.reported import EvidenceOutbox
 from hermes.mcp_client import MCPError
 
-REFS = {kind: kind for kind in ("capability", "connection", "definition", "run")}
-METHODS = {"capability": "report_provider_observation", "connection": "report_connection_observation",
+REFS = {kind: kind for kind in ("capability", "definition", "run")}
+METHODS = {"capability": "report_provider_observation",
            "definition": "report_automation_definition", "run": "report_run_transition"}
 
 
@@ -25,7 +25,7 @@ def receiver(path):
                                        declared_offers=("native.cron",))
     repo.bind(provider.provider_ref, "reporter", "2026-11-05T00:00:00Z")
     app = ResidentApplication((ResidentProviderRegistration(
-        descriptor=provider, automations=provider, connections=provider),),
+        descriptor=provider, automations=provider),),
         reports=repo, reporter=lambda: "reporter", clock=lambda: "2026-11-05T00:00:00Z")
     return app, repo
 
@@ -69,7 +69,7 @@ class DeliveryTests(unittest.TestCase):
         from hermes.mcp_client import MCPClient
 
         with tempfile.TemporaryDirectory() as folder, patch.dict(os.environ,
-                {"OC_STORAGE_ROOT": folder, "OC_AUTHORIZATION_ENFORCED": "0"}):
+                {"OC_STORAGE_ROOT": folder, "OC_AUTHORIZATION_ENFORCED": "1"}):
             from oc_app.bootstrap.storage import storage_runtime
             storage_runtime().initialize()
             api = SystemAPI(compile_application(Contexture(
@@ -84,13 +84,11 @@ class DeliveryTests(unittest.TestCase):
             refs = ActualDisclosure().report_refs()
             self.assertEqual(refs, {
                 "capability": "resident/providers/report-observation",
-                "connection": "resident/connections/report-observation",
                 "definition": "resident/automations/definitions/report",
                 "run": "resident/automations/runs/report"})
 
     def populate(self, box):
         box.put("provider", "capability", "cron", {"state": "ready"})
-        box.put("connection", "connection", "oc-mcp", {"state": "connected"})
         for job in ("job-a", "job-b", "job-c"):
             box.put(job, "definition", job, {"enabled": True})
             for run in ("run-a", "run-b"):
@@ -106,7 +104,7 @@ class DeliveryTests(unittest.TestCase):
             client = RealClient(path / "oc.db")
             while EvidenceOutbox(box.path, "hermes", "cron").deliver_one(client, REFS, "hermes-test"):
                 pass
-            self.assertEqual(len(client.calls), 17)
+            self.assertEqual(len(client.calls), 16)
             with box.connect() as db:
                 rows = db.execute("SELECT kind,target_ref,wire_sequence FROM wire_reports ORDER BY evidence_sequence").fetchall()
             grouped = {}
@@ -123,7 +121,7 @@ class DeliveryTests(unittest.TestCase):
             box = EvidenceOutbox(path / "queue.db", "hermes", "cron")
             self.populate(box)
             client = RealClient(path / "oc.db")
-            for _ in range(4):
+            for _ in range(3):
                 self.assertTrue(box.deliver_one(client, REFS, "hermes-test"))
             client.calls.clear()
             client.lose = True
@@ -154,8 +152,8 @@ class DeliveryTests(unittest.TestCase):
                 values = [results.get(timeout=120) for _ in workers]
                 self.assertTrue(all(ok for ok, _ in values), values)
                 calls = [call for _, batch in values for call in batch]
-                self.assertEqual(len(calls), 17)
-                self.assertEqual(len({args["idempotency_key"] for _, args in calls}), 17)
+                self.assertEqual(len(calls), 16)
+                self.assertEqual(len({args["idempotency_key"] for _, args in calls}), 16)
                 self.assertEqual(box.pending(), [])
             finally:
                 for worker in workers:

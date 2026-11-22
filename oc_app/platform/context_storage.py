@@ -18,6 +18,10 @@ from storage import FileConflict, FileStore, UnsafePath, normalize_relative_path
 _TEXT_SUFFIXES = {".md", ".txt", ".yaml", ".yml", ".json"}
 
 
+class ContextConflict(RuntimeError):
+    """A write lost its compare-and-swap; the HTTP adapter answers 409."""
+
+
 def etag(data: bytes) -> str:
     return hashlib.sha256(data).hexdigest()
 
@@ -33,7 +37,6 @@ class ContextFiles(Protocol):
     def mkdir(self, path: str) -> dict: ...
     def move(self, source: str, target: str, *, expected_etag: str) -> dict: ...
     def trash(self, path: str, *, expected_etag: str) -> dict: ...
-    def restore(self, trash_id: str) -> dict: ...
 
 
 class ContextTree:
@@ -98,7 +101,9 @@ class ContextTree:
             "truncated": row["truncated"],
         }
 
-    def write(self, path: str, body: str, *, expected_etag: str | None = None) -> dict:
+    def write(self, path: str, body: str, *, expected_etag: str | None = None,
+              create_only: bool = False) -> dict:
+        """Write one text document; ``create_only`` refuses to replace an existing one."""
         if not isinstance(body, str):
             raise ValueError("body must be a string")
         data = body.encode("utf-8")
@@ -107,9 +112,15 @@ class ContextTree:
         try:
             self._files.write(self._document(path), data,
                               expected_etag=None if expected_etag is None else "sha256:" + expected_etag,
+                              create_only=create_only and expected_etag is None,
                               max_bytes=1_048_576)
-        except FileConflict as error:
-            raise RuntimeError("context etag mismatch") from error
+        except (FileConflict, FileExistsError) as error:
+            if create_only and expected_etag is None:
+                raise ContextConflict(
+                    "a document already exists at this ref; read it and pass its etag "
+                    "as expected_etag to replace it"
+                ) from error
+            raise ContextConflict("context etag mismatch") from error
         return {"ref": self._ref(path), "bytes": len(data), "etag": etag(data)}
 
     def write_blob(self, path: str, content: str, *, encoding: str,
@@ -133,7 +144,7 @@ class ContextTree:
                 create_only=expected_etag is None, max_bytes=8 * 1024 * 1024,
             )
         except (FileConflict, FileExistsError) as error:
-            raise RuntimeError("context etag mismatch") from error
+            raise ContextConflict("context etag mismatch") from error
         return {"ref": self._ref(relative), "bytes": len(data), "etag": etag(data)}
 
     def append(self, path: str, body: str, *, title: str | None = None,
@@ -187,15 +198,6 @@ class ContextTree:
         row = operation(relative, expected_etag="sha256:" + expected_etag)
         return {**row, "ref": self._ref(relative)}
 
-    def restore(self, trash_id: str) -> dict:
-        operation = getattr(self._files, "restore", None)
-        if operation is None:
-            raise ValueError("this Project Resource collection does not support restore")
-        row = operation(trash_id)
-        relative = self._entry(str(row["path"]))
-        return {"ref": self._ref(relative), "name": relative.rsplit("/", 1)[-1],
-                "kind": str(row.get("kind") or "file"), **self._revision(row)}
-
     @staticmethod
     def _entry(path: str) -> str:
         try:
@@ -231,6 +233,6 @@ class ContextTree:
             return
         actual = etag(current) if current is not None else None
         if actual != expected:
-            raise RuntimeError(f"context etag mismatch: expected={expected}, actual={actual}")
+            raise ContextConflict(f"context etag mismatch: expected={expected}, actual={actual}")
 
-__all__ = ["ContextFiles", "ContextTree", "etag"]
+__all__ = ["ContextConflict", "ContextFiles", "ContextTree", "etag"]

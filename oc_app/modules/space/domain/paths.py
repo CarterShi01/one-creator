@@ -1,8 +1,10 @@
 """Space paths and the readable ``project.md`` card (pure rules, no I/O).
 
-The space folder has three areas: ``projects/<slug>/...`` (Project content),
-``team/...`` (the author's Team graph nodes) and ``work/<task>/...`` (task
-records). ``.oc/`` holds space metadata and the change history.
+The space folder has four areas: ``projects/<slug>/...`` (Project content),
+``team/...`` (the author's Team graph nodes), ``work/<task>/...`` (task
+records) and ``agents/<agent key>/self.md`` (each Agent connection's
+self-description, written by that Agent). ``.oc/`` holds space metadata and the
+change history.
 """
 
 from __future__ import annotations
@@ -11,10 +13,12 @@ from dataclasses import dataclass, field
 import json
 import re
 
-AREAS = ("projects", "team", "work")
+from oc_app.kernel.references import PROJECT_EDITABLE_COLLECTIONS
+
+AREAS = ("projects", "team", "work", "agents")
 _SLUG = re.compile(r"^[a-z0-9](?:[a-z0-9._-]{0,30}[a-z0-9])?$")
 _GENRES = frozenset({"product", "design", "adr", "research", "runbook", "reference"})
-EDITABLE_COLLECTIONS = frozenset({"notes", "resources"})
+EDITABLE_COLLECTIONS = frozenset(PROJECT_EDITABLE_COLLECTIONS)
 PROJECT_CARD = "project.md"
 
 

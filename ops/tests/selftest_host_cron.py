@@ -39,6 +39,8 @@ def main() -> int:
         assert "notebook-backup.sh" not in desired
         assert "OC_NOTEBOOK_DIR" not in desired
         assert "message_conditions" not in desired
+        # The infrastructure doctor was retired with the Operations declarations.
+        assert "doctor.py" not in desired
         assert desired.count(reconcile_host_cron.BEGIN) == 1
         assert desired.count(reconcile_host_cron.END) == 1
         assert reconcile_host_cron.reconcile_text(desired, env_file) == desired

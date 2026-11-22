@@ -80,9 +80,6 @@
 .oc-mobile-next button:focus-visible { outline: 3px solid var(--oc-color-focus); outline-offset: 2px; }
 
 /* Shown above a Workspace page that was opened from the phone surface. */
-.oc-mobile-compatibility { position: sticky; z-index: 30; top: 0; display: flex; min-height: 44px; align-items: center; gap: var(--oc-space-3); padding: 0 var(--oc-space-4); border-bottom: 1px solid var(--oc-color-line); color: var(--oc-color-steel); background: var(--oc-color-trace-soft); font-size: .75rem; }
-.oc-mobile-compatibility a { display: inline-flex; min-height: 44px; align-items: center; color: var(--oc-color-trace); font-weight: 650; text-decoration: none; }
-.oc-mobile-compatibility span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 @media (min-width: 768px) { .oc-mobile-next { width: min(430px, 100vw); margin: 0 auto; border-inline: 1px solid var(--oc-color-line); } }
 @media (prefers-reduced-motion: reduce) { .oc-mobile-next * { scroll-behavior: auto !important; } }

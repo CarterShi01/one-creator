@@ -15,46 +15,57 @@ test("J16 Founder 从等待回答到停止形成真实 Agent 租约控制闭环"
   observeTransport(page, transport);
   const href = `/?v=work&work_view=dag&project=${encodeURIComponent(persona.project)}&task=${taskId}&sel=${taskId}`;
 
+  // Round one moved the lease controls onto the resource page: the question is
+  // answered on its Review card, and 补充说明 / 暂停 / 停止 are ribbon commands.
+  const ribbon = (title: string) => page.getByRole("group", { name: "功能区" }).getByRole("button", { name: title, exact: true });
+  const control = (action: string) => page.waitForResponse((response) => response.request().method() === "POST"
+    && new URL(response.url()).pathname === "/v1/work/lease/control"
+    && response.request().postDataJSON()?.action === action);
+
   try {
-    await enter(page, href, "依赖图");
+    await enter(page, href, "系统 E2E：Agent 租约控制");
     const lease = page.getByRole("region", { name: "Agent 执行" });
     await expect(lease.locator("header strong")).toHaveText("等你回答");
     await expect(lease).toContainText("codex");
-    const question = lease.getByRole("form", { name: "回答 Agent 的问题" });
-    await expect(question).toContainText("接下来优先处理哪一部分？");
+    await expect(lease.locator(".oc-m5-lease-question")).toContainText("接下来优先处理哪一部分？");
+    const question = page.locator('.oc-resource-review[data-kind="question"]').filter({ hasText: "接下来优先处理哪一部分？" });
+    await expect(question.getByRole("button", { name: "先修复安装链路" })).toBeVisible();
     await checkpoint(page, testInfo, timeline, {
       case_id: "C150", step: "waiting-question-visible",
-      visible: "真实 Work 租约显示持有 Agent、等待回答的问题和两项可选答案",
+      visible: "真实 Work 租约显示持有 Agent 与等待回答的问题；右侧 Review 的提问卡片给出两项可选答案",
       authority: { project: persona.project, task_id: taskId, lease_state: "waiting_human" },
       founder_review: "等待人的原因、持有者和回答入口是否清晰",
     });
 
+    const answered = page.waitForResponse((response) => response.request().method() === "POST"
+      && new URL(response.url()).pathname === "/v1/work/lease/answer");
     await question.getByRole("button", { name: "先修复安装链路" }).click();
-    await question.getByRole("button", { name: "发送回答" }).click();
+    expect((await answered).status()).toBe(200);
     await expect(lease.locator("header strong")).toHaveText("进行中");
-    await expect(lease.getByRole("form", { name: "回答 Agent 的问题" })).toHaveCount(0);
+    await expect(question).toHaveCount(0);
 
-    await lease.getByRole("button", { name: "改方向" }).click();
-    await lease.getByLabel(/新的方向/).fill("先完成安装包验收，再继续发布");
-    await lease.getByRole("button", { name: "发送方向" }).click();
+    const steered = control("steer");
+    await ribbon("补充说明").click();
+    const note = page.getByRole("dialog", { name: "补充说明" });
+    await note.getByLabel("补充说明").fill("先完成安装包验收，再继续发布");
+    await note.getByLabel(/同时作为新方向发给正在做的 Agent/).check();
+    await note.getByRole("button", { name: "补充", exact: true }).click();
+    expect((await steered).status()).toBe(200);
     await expect(lease).toContainText("当前方向：先完成安装包验收，再继续发布");
-    await lease.getByRole("button", { name: "暂停" }).click();
+    const paused = control("pause");
+    await ribbon("暂停").click();
+    expect((await paused).status()).toBe(200);
     await expect(lease).toContainText("已要求暂停");
-    const resumed = page.waitForResponse((response) => response.request().method() === "POST"
-      && new URL(response.url()).pathname === "/v1/work/lease/control"
-      && response.request().postDataJSON()?.action === "resume");
-    await lease.getByRole("button", { name: "继续" }).click();
+    // 暂停 on a paused lease lets the Agent continue.
+    const resumed = control("resume");
+    await ribbon("暂停").click();
     expect((await resumed).status()).toBe(200);
-    // Wait for the refreshed lease revision, not merely for the mutation to
-    // stop being pending, before issuing the next CAS-protected instruction.
-    await expect(lease.getByRole("button", { name: "暂停" })).toBeVisible();
+    // Wait for the refreshed lease revision before issuing the next CAS-protected instruction.
     await expect(lease).not.toContainText("已要求暂停");
-    await lease.getByRole("button", { name: "停止" }).click();
-    const confirm = page.getByRole("alertdialog", { name: "确认停止" });
-    await expect(confirm).toContainText("Task 会被标记为阻塞");
-    const stopped = page.waitForResponse((response) => response.request().method() === "POST"
-      && new URL(response.url()).pathname === "/v1/work/lease/control"
-      && response.request().postDataJSON()?.action === "stop");
+    await ribbon("停止").click();
+    const confirm = page.getByRole("alertdialog", { name: "停止这次执行？" });
+    await expect(confirm).toContainText("任务会被标记为卡住");
+    const stopped = control("stop");
     await confirm.getByRole("button", { name: "确认停止" }).click();
     expect((await stopped).status()).toBe(200);
     await expect(lease).toContainText("尚未被任何 Agent 领取");
@@ -65,7 +76,7 @@ test("J16 Founder 从等待回答到停止形成真实 Agent 租约控制闭环"
     expect(task.status).toBe("blocked");
     await checkpoint(page, testInfo, timeline, {
       case_id: "C151", step: "answer-steer-pause-resume-stop",
-      visible: "回答后租约恢复，方向与暂停指令可见，确认停止后任务进入阻塞且不再显示活动租约",
+      visible: "回答后租约恢复，方向与暂停指令可见，确认停止后任务进入卡住且不再显示活动租约",
       authority: { project: persona.project, task_id: taskId, task_status: task.status },
       founder_review: "指令何时送达以及停止后果是否符合非即时 Agent 控制模型",
     });

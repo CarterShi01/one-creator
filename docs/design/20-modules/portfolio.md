@@ -25,13 +25,18 @@ parent 不能指向自己，types 和 tags 要唯一且排序稳定。
 `parent` 表达结构，Type 关联项目的行为责任，Tag 用于筛选。
 创建或移除 Type 都要解析相应 Team Type [Role](../glossary.md#role)，
 不能靠删标签式修改绕开项目操作规则。
-导航 snapshot/review/commit 是显式公开合同；managed 导航未绑定时返回不可用。
+新建项目的负责人是当前用户（缺省 `principal://owner`），描述缺省为空；项目行里的旧字段由迁移 `project.v3` 一次改写到现字段，读路径没有兼容层。
 
 Project 内容和知识提升通过同一公开面访问；OC 不登记 Agent 在哪个目录为某个 Project 工作。
 
 暂停、恢复、归档在 Agent 一侧是 MCP `project/pause-project`、`resume-project`、`archive-project`，
 在页面一侧是 `POST /v1/projects/pause`、`resume`、`archive`（带 `slug` 与 `expected_revision`；
 修订号过期返回 409，非法转换返回 422）。资料的移动和回收只有页面接口，Agent 侧没有对应 Tool。
+
+项目资源只有一个名字 [Resource](../glossary.md#resource)，路径接受 `notes/a.md`、`projects/<slug>/notes/a.md` 与 `project://<slug>/context/...` 三种写法，
+返回的 ref 仍是 `project://<slug>/context/...`。文本写入不带 etag 时只新建，同名已存在返回 409；覆盖必须带 etag。
+建目录、移动、回收只在可编辑目录 `notes`、`resources` 下进行（`PROJECT_EDITABLE_COLLECTIONS`，服务端一处定义，列表项带 `editable`）。
+回收把每个文件的字节先存进空间历史再删除，返回历史条目 id；恢复走空间历史（`POST /v1/space/restore`），没有项目回收站和回收回执。
 Project 的交给 Agent 的动作：集合上「新建项目」`project/create`、「整理全部」`project/organize-all`；
 项目上「记下对话」`project/save`、「新建子项目」`project/create-sub`、「带上开工」`project/use`、
 「拆成任务」`project/plan`（过程转入 Work 的规划）、「整理」「合并」「提炼」。
@@ -49,6 +54,12 @@ Project 的交给 Agent 的动作：集合上「新建项目」`project/create`�
 而不是让来源文本直接修改项目或团队。
 没有持续同步，也没有同步绑定、覆盖记录或定时落点；需要定期更新时由 Agent 自己排程，
 每次上传都生成一份待审计划。上传、受审计划和目标应用有各自门禁。
+决定只有批准、驳回、中止三种：要换目标就带着上传内容和新的 target_policy 重新提交一次（没有「要求修改」）。
+`overview`（`GET /v1/reconciliation/overview`、MCP `list-sources`）只返回目标项目和最近的运行，不带参数；
+会话列表是 `list-sessions`。运行的每次变化发 `agent` 资源变更（有上传它的 Agent 时，`agent://<agent_key>`，
+只刷新页面、不留消息）或目标项目的 `project` 变更（人上传时），不再发 `work`。
+团队落点（`team_candidate`）的 `body` 必填（`oc.team-graph-draft/1`），经 `team_api.create_draft` 以
+`reconciliation:<run>` 来源建草案。
 
 ### 2.1 会话记录
 
@@ -58,7 +69,7 @@ Project 的交给 Agent 的动作：集合上「新建项目」`project/create`�
 状态由运行状态换算：待审（含收集中、应用中、可重试失败）为「待你批准」，`finalized` 且有写入回执为「已归档」，
 其余终态（驳回、中止、无可写内容）为「不归档」；原始 `state` 一并返回。
 读接口：`GET /v1/reconciliation/sessions?client_id=&limit=` 与 MCP `reconciliation/list-sessions`
-（Agent 不带 client_id 时列自己的）。OC 只保存概括和提炼结果：单次上传正文上限 64 KiB，原文不落库。
+（Agent 不带 client_id 时列自己的；按 Agent 筛选在仓储里做，更早的会话也能翻到）。OC 只保存概括和提炼结果：单次上传正文上限 64 KiB，原文不落库。
 会话被批准归档时发一条 `agent` 资源变更（`agent://<agent_key>`），由 Agent 凭据完成的归档另留一条
 `agent.change` 消息。用户看到的词是「会话」「归档」，模块名保持 reconciliation。
 
@@ -70,7 +81,9 @@ Agent 盘点后自己报告的「会什么」「连着什么」存成空间文�
 身份取自调用凭据，可带 `expected_etag` 防覆盖，密钥类文本会被遮蔽）；
 读：MCP `agent/read-self-description`，页面 `GET /v1/agent/self?client_id=`。定时任务不写在这里，
 仍走常驻上报，只在自动化 › 定时里显示。每次写入发一条 `agent` 资源变更与 `agent.change` 消息。
-这一页不出现在 系统 › 文件 的树、历史与导出中（那几处只认 projects/team/work 三个区域），写入也因此没有文件历史。
+这一页是空间的 `agents/` 区域里的文件：出现在 系统 › 文件 的树里（只读），每次写入在空间历史里记一条
+（作者是该 Agent 的名称，前后版本都保留），整体导出包含 `agents/`；导入时跳过 `agents/`（预览里计数），
+由每个 Agent 连上后自己重写。
 
 ## 代码证据
 

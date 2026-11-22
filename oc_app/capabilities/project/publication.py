@@ -24,7 +24,7 @@ class ProjectKnowledgePublication(PostProcess):
                 "approved it is written to project://<project>/context/<genre>/<path>; to replace "
                 "an existing document, pass its current etag as expected_target_etag. If no "
                 "result deserves long-term publication, report that decision and create no "
-                "candidate. Founder review may remain pending; "
+                "candidate. The owner's review may remain pending; "
                 "report pending, rejected, or applied exactly as returned and never "
                 "bypass approval or claim that a proposal is already published."
             ),

@@ -32,10 +32,6 @@ owns: [observability]
 
 ## 2. 收据读取与新鲜度
 
-Operations projection 只读取 declarations 和运维状态目录的 `health.json`；
-缺失/格式错误转 unknown，保留 observed_at，不在 HTTP 请求执行 Doctor。
-它不自动给所有信号套同一 TTL，也不能把任意旧收据当实时现场。
-
 Storage Health 有独立默认 6 小时最大年龄，使用有界数值/布尔指标避免正文或私密字符串进入投影。
 缺失、陈旧和 unavailable 各自表达；restore drill 和 derived index 没有可靠统一信号时保持 unavailable。
 Resident reported adapter 按自己的 TTL 给出 fresh/stale/unknown，
@@ -52,7 +48,6 @@ Resident reported adapter 按自己的 TTL 给出 fresh/stale/unknown，
    人工问题/控制修订和 Autopilot 本机引擎。会话 idle 不等于完成。
 6. 最后按所属恢复/修复命令显式操作；把执行前后证据与失败边界分开。
 
-core Doctor 默认写健康回执并发布/解决 Message 条件，即便 `--no-alert` 也不是严格只读。
 原生 doctor 不提供对整个供应商现场的深检；脚本 exit 0 也不是发行用户旅程验收。
 
 ## 4. 客户端本机诊断
@@ -96,7 +91,6 @@ fixture、测试模式和浏览器自动化不能当普通用户手工完成 OS 
 本次只核验源码/manifest/workflow 与文档门，没有生产健康、签名产物或真人验收回执。
 
 代码锚点：`oc_app/hosts/service/health.py:1`、`deployment/native/control.py:1`、
-`oc_app/modules/operations/adapters/health_projection.py:1`、
 `storage/health.py:1`、`oc_app/modules/resident/adapters/reported.py:1`、
 `oc_app/modules/work/policies/task_lease.py:1`、
 `official/identity/src/home/service.ts:1`、

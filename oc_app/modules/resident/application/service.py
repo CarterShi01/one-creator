@@ -11,7 +11,7 @@ from oc_app.platform.change_emission import emit_change
 from oc_app.platform.resource_changes import ChangePublisher
 
 from ..domain import (
-    CONNECTION_STATES, PROVIDER_STATES, RUN_STATES, parse_ref,
+    PROVIDER_STATES, RUN_STATES, parse_ref,
 )
 from .ports import ResidentProviderRegistration
 
@@ -200,13 +200,6 @@ class ResidentApplication:
             raise ValueError("resident-action-unsupported")
         return backend, external_id, run_external_id
 
-    def _connection(self, ref: str):
-        provider_id, external_id = parse_ref(ref, expected="resident-connection")
-        backend = self._registration(provider_id).connections
-        if backend is None:
-            raise ValueError("resident-action-unsupported")
-        return backend, external_id
-
     async def list_providers(self, state: str = "", offer: str = "") -> dict:
         items, sources = [], []
         for registration in self.registrations:
@@ -301,47 +294,6 @@ class ResidentApplication:
             raise ValueError("resident-output-not-found")
         backend, external_id, run_external_id = self._run(run_ref)
         return await backend.get_run_output(external_id, run_external_id, byte_budget)
-
-    async def list_connections(self, provider_ref: str = "", kind: str = "",
-                               direction: str = "", state: str = "",
-                               limit: int = 100, cursor: str | None = None) -> dict:
-        selected = None
-        if provider_ref:
-            provider_id, = parse_ref(provider_ref, expected="resident-provider")
-            selected = self._registration(provider_id)
-        registrations = (selected,) if selected is not None else self.registrations
-        items, sources = [], []
-        for registration in registrations:
-            backend = registration.connections
-            if backend is None:
-                continue
-            try:
-                result = await backend.list_connections()
-                if result.get("ok") is False:
-                    sources.append(_failure(backend.provider_ref, result))
-                    continue
-                items.extend(result.get("connections") or ())
-                sources.append({"provider_ref": backend.provider_ref, "ok": True})
-            except Exception as error:
-                sources.append(_failure(backend.provider_ref, error))
-        filters = (("kind", kind), ("direction", direction), ("state", state))
-        for field, expected in filters:
-            if expected:
-                items = [row for row in items if row.get(field) == expected]
-        offset = _cursor_offset(cursor)
-        bounded = max(1, min(int(limit), 500))
-        page = items[offset:offset + bounded]
-        next_cursor = str(offset + bounded) if offset + bounded < len(items) else None
-        return {
-            "ok": True, "schema": "oc.resident-connections/1",
-            "observed_at": self.clock(), "connections": page,
-            "total": len(items), "next_cursor": next_cursor,
-            "sources": sources, "partial": any(not row["ok"] for row in sources),
-        }
-
-    async def get_connection(self, connection_ref: str) -> dict:
-        backend, external_id = self._connection(connection_ref)
-        return await backend.get_connection(external_id)
 
     async def report_provider_observation(
         self, provider_ref: str, generation: int, observed_at: str, state: str,
@@ -473,48 +425,10 @@ class ResidentApplication:
             payload=payload, idempotency_key=idempotency_key,
         )
 
-    async def report_connection_observation(
-        self, provider_ref: str, connection_ref: str, generation: int,
-        observed_at: str, state: str, evidence_digest: str,
-        detail_code: str, declaration: dict, idempotency_key: str,
-    ) -> dict:
-        await self._require_reported(provider_ref)
-        _ref_belongs(connection_ref, provider_ref, "resident-connection")
-        normalized_state = str(state or "").strip().lower()
-        if normalized_state not in CONNECTION_STATES:
-            raise ValueError("invalid Resident Connection state")
-        if not isinstance(declaration, dict):
-            raise ValueError("Resident Connection declaration must be an object")
-        _reject_secrets(declaration)
-        _closed_fields(
-            declaration, frozenset({"name", "kind", "direction", "description"}),
-            "Connection declaration",
-        )
-        name = str(declaration.get("name") or "").strip()
-        if not name or len(name) > 160:
-            raise ValueError("invalid Resident Connection name")
-        payload = {
-            "schema": "oc.resident-connection/1", "ref": connection_ref,
-            "provider_ref": provider_ref, "name": name,
-            "kind": str(declaration.get("kind") or "connector")[:64],
-            "direction": str(declaration.get("direction") or "internal")[:32],
-            "description": str(declaration.get("description") or "")[:1000],
-            "state": normalized_state, "detail_code": str(detail_code or "")[:128],
-            "evidence_digest": _digest(evidence_digest),
-            "observed_at": _timestamp(observed_at), "control_mode": "agent-reported",
-            "supported_actions": ["read"],
-        }
-        return self._append_report(
-            kind="connection", provider_ref=provider_ref, target_ref=connection_ref,
-            sequence=generation, state=normalized_state, observed_at=observed_at,
-            payload=payload, idempotency_key=idempotency_key,
-        )
-
     async def manifest(self) -> dict:
         providers = await self.list_providers()
         automations = await self.list_automations(limit=500)
-        connections = await self.list_connections(limit=500)
-        sources = [*providers["sources"], *automations["sources"], *connections["sources"]]
+        sources = [*providers["sources"], *automations["sources"]]
         partial = any(not row["ok"] for row in sources)
         return {
             "ok": True, "schema": "oc.resident-manifest/1",
@@ -523,7 +437,6 @@ class ResidentApplication:
             "providers": providers["providers"],
             "counts": {
                 "automations": len(automations["automations"]),
-                "connections": len(connections["connections"]),
             },
             "sources": sources,
             "partial": partial,

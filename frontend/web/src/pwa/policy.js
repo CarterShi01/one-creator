@@ -4,7 +4,7 @@ const ROOT_VIEWS = new Set([
   "group", "q", "ptab", "content_view", "work_view", "extension", "task_view", "intent", "doc", "promotion",
   "root", "path", "today_view", "act", "f", "mode", "msg", "lens", "team_area", "division", "team_node",
   "team_view", "team_item", "team_task", "axis", "bucket", "knowledge",
-  "system", "source", "desk_path", "health_view", "connection_view", "role_surface", "role_ref", "runtime_view",
+  "system", "source", "desk_path", "health_view", "connection_view", "settings_view", "role_surface", "role_ref", "runtime_view",
   "runtime_resource", "seed", "sel", "setup",
 ]);
 export function networkOnlyPath(path) {

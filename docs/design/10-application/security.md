@@ -23,6 +23,12 @@ Runtime `/mcp` 检查 `credential_kind` 为 `hand` 或 `oauth_mcp` 且含 `oc:mc
 Human Session、Client Device、[Hand](../glossary.md#hand) 与 Autopilot 注册分别走 Account 的专用入口，
 不是共享一个可任意使用的“内部 token”。
 
+Agent 只经 MCP OAuth 接入（`oauth_mcp`），页面不再签发 `hand`；`hand` 只用于托管电脑和更早签发、仍有效的旧凭据。
+一个 OAuth Agent 可以单独断开：作废该 client 在本人名下的访问与刷新令牌，没有其他人持有时把 client 置为 `revoked`，
+并删除它的在场记录；改名写 client 的显示名。没有匿名可读的凭据列表。
+退出登录把这次会话令牌的 id 记入 `oc_account_session_revocation`（到期清理），校验时拒绝；不改账号代数，所以 Agent 不受影响。
+凭据按哈希单行校验，成功后最多每 5 分钟写一次 `last_seen`。
+
 Host 还有传输 Host/Origin 检查、浏览器跨站写入限制和可选的登录速率限制。
 公开机器入口由 allowlist 声明；公开路径可到达，不表示匿名拥有其业务权限。
 

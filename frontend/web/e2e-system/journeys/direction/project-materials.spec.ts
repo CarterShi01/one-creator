@@ -3,7 +3,7 @@ import { attachJourneyEvidence, checkpoint, observeTransport, type JourneyCheckp
 import { journey } from "../../support/metadata";
 import { enter, mode, persona, reloadVerified } from "../../support/persona";
 
-test("J02 Founder 在统一 Project 树中复核目标、资源与策略", journey({
+test("J02 Founder 在项目页复核目标、上级、标签与资料", journey({
   id: "J02", area: "direction", risk: "high", cases: ["C010", "C011", "C014"],
 }), async ({ page }, testInfo) => {
   test.setTimeout(600_000);
@@ -11,55 +11,51 @@ test("J02 Founder 在统一 Project 树中复核目标、资源与策略", journ
   const transport: TransportEntry[] = [];
   observeTransport(page, transport);
   try {
-    await test.step("C011 Cockpit 只呈现 Agent 创建入口说明和已有 Project", async () => {
+    await test.step("C011 Cockpit 只给 Agent 创建入口，列出已有 Project", async () => {
       await enter(page, "/?v=projects", "项目");
-      const origin = page.locator(".oc-project-index-welcome aside");
-      await expect(origin).toContainText("怎么新建项目");
-      await expect(origin).toContainText("让已接入的 Agent 创建");
-      await expect(origin).toContainText("上级项目");
-      await expect(origin.locator("form")).toHaveCount(0);
-      await page.getByRole("searchbox", { name: "查找项目" }).fill(persona.project);
+      // 新建项目 copies one sentence for an Agent; the page has no project form of its own.
+      const create = page.getByRole("group", { name: "功能区" }).locator('[data-action="project/create"]');
+      await expect(create).toHaveAttribute("data-kind", "agent");
+      await expect(page.locator(".oc-project-collection form")).toHaveCount(0);
+      await page.getByRole("searchbox", { name: "搜索项目" }).fill(persona.project);
       await expect(page.locator(`[data-project-row="${persona.project}"]`)).toBeVisible();
       await checkpoint(page, testInfo, timeline, {
-        case_id: "C011", step: "agent-only-project-origin", visible: "Cockpit 不提供第二套创建模型；Agent 创建普通 Project，Workspace 仅在执行需要时另行绑定",
-        authority: { project: persona.project, creation_surface: "agent-only", workspace_optional: true }, founder_review: "Project 作为通用容器与可选执行目录的边界是否明确",
+        case_id: "C011", step: "agent-only-project-origin", visible: "「新建项目」是复制给 Agent 的一句话，项目页本身没有创建表单；已有项目可搜索",
+        authority: { project: persona.project, creation_surface: "agent-only" }, founder_review: "项目从哪里来是否一眼明白",
       });
     });
 
-    await test.step("C010 Project 树、标签视角和材料导航保持同一对象", async () => {
+    await test.step("C010 Project 树、标签和上级在同一对象上保持一致", async () => {
       await enter(page, "/?v=projects", "项目");
-      await page.getByRole("searchbox", { name: "查找项目" }).fill("端到端验证闭环");
-      const goalLink = page.getByRole("treeitem", { name: /端到端验证闭环/ });
-      await expect(goalLink).toBeVisible();
-      await goalLink.click();
+      await page.getByRole("searchbox", { name: "搜索项目" }).fill("端到端验证闭环");
+      const goal = page.locator('[data-project-row="system-e2e-readiness"] > button');
+      await expect(goal).toBeVisible();
+      await goal.click();
       await expect(page).toHaveURL(/obj=project%3Asystem-e2e-readiness/);
       await expect(page.getByRole("heading", { level: 1, name: "端到端验证闭环" })).toBeVisible();
-      await expect(page.getByRole("button", { name: "类型 · goal" })).toBeVisible();
 
       await enter(page, `/?v=projects&obj=project%3A${persona.project}`, "系统端到端验证");
-      const materials = page.getByRole("navigation", { name: "项目页面" });
-      await expect(materials.getByRole("link")).toHaveText(["概况", "内容"]);
-      await expect(page.locator("aside.oc-m5-object-facts")).toContainText("质量与可靠性");
-      await expect(page.getByText("#goal:system-e2e-readiness", { exact: true })).toBeVisible();
+      const facts = page.locator(".oc-project-facts");
+      await expect(facts).toContainText("质量与可靠性");
+      await expect(facts.getByRole("button", { name: "#goal:system-e2e-readiness" })).toBeVisible();
       await reloadVerified(page);
       await expect(page.getByRole("heading", { level: 1, name: "系统端到端验证" })).toBeVisible();
       await checkpoint(page, testInfo, timeline, {
-        case_id: "C010", step: "project-tree-identity-restored", visible: "Area 与 Goal 都表现为 Project；parent 形成树，Type 绑定强制 Role，Tag 只形成视角，刷新后仍是同一对象和固定页面",
-        authority: { project: persona.project, parent: "quality", types: ["goal"], required_roles: ["team/goal"], tags: ["category:verification", "goal:system-e2e-readiness"] }, founder_review: "树层级、强制 Type Role 与无行为标签是否已经足够表达领域、目标和承接语义",
+        case_id: "C010", step: "project-tree-identity-restored", visible: "Area 与 Goal 都表现为 Project；上级与标签写在项目事实里，刷新后仍是同一对象",
+        authority: { project: persona.project, parent: "quality", types: ["goal"], tags: ["category:verification", "goal:system-e2e-readiness"] }, founder_review: "树层级与无行为标签是否已经足够表达领域、目标和承接语义",
       });
     });
 
-    await test.step("C014 从同一 Project Resource 树打开原长期记忆并刷新恢复", async () => {
-      await page.getByRole("navigation", { name: "项目页面" }).getByRole("link", { name: "内容" }).click();
-      await page.getByRole("button", { name: /resources/ }).click();
-      await page.getByRole("button", { name: /^文件 memory\.md/ }).click();
+    await test.step("C014 从同一项目内容目录打开原长期记忆并刷新恢复", async () => {
+      await page.locator('.oc-project-pages [data-resource-path="resources"]').click();
+      await page.locator('.oc-project-pages [data-resource-path="resources/memory.md"]').click();
       await expect(page).toHaveURL(/doc=project%3A%2F%2Fsystem-e2e%2Fcontext%2Fresources%2Fmemory\.md/);
-      const memory = page.locator("article.oc-m5-resource-document");
+      const memory = page.locator("article.oc-project-document");
       await expect(memory).toContainText("任务执行材料必须经过人工判断后才能提升为长期项目知识");
       await reloadVerified(page);
       await expect(memory).toContainText("任务执行材料必须经过人工判断后才能提升为长期项目知识");
       await checkpoint(page, testInfo, timeline, {
-        case_id: "C014", step: "former-memory-is-project-resource", visible: "原项目记忆以普通 Resource 出现在同一目录树，正文按需读取且刷新恢复",
+        case_id: "C014", step: "former-memory-is-project-resource", visible: "原项目记忆是「资料」目录里的一页，正文按需读取且刷新恢复",
         authority: { project: persona.project, resource_ref: "project://system-e2e/context/resources/memory.md", body: "on-demand", persisted: true }, founder_review: "记忆功能是否完整保留，同时不再要求理解 Memory 顶层模型",
       });
     });

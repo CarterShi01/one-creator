@@ -43,7 +43,7 @@ export function initializeCommands(client: QueryClient, bridge: PlatformBridge):
   const host = (id: string) => bridge.commands?.invokeHost(id, currentOperationId());
   const values: WorkspaceCommand[] = [
     { id: "app.connection", label: "连接与运行状态", group: "application", available: () => bridge.capabilities.connectionSettings, run: () => bridge.openConnection() },
-    { id: "app.account", label: "账户与套餐", group: "application", run: () => bridge.openAccount() },
+    { id: "app.account", label: "账户与设置", group: "application", run: () => bridge.openAccount() },
     { id: "app.quit", label: "退出…", group: "application", shortcut: "Mod+Q", available: () => bridge.commands !== null, run: () => host("app.quit") },
     { id: "app.palette", label: "前往", group: "view", shortcut: "Mod+K", available: () => window.location.pathname === "/cockpit", run: () => {
       if (commandPaletteOpen()) closeCommandPalette();

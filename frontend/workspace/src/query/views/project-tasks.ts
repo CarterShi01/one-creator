@@ -55,6 +55,7 @@ export function normalizeTask(value: unknown): ProjectTask | null {
     },
     revision: String(row.revision ?? ""),
     ...(typeof row.depth === "number" ? { depth: row.depth } : {}),
+    ...(row.upgrade_required === true ? { upgrade_required: true } : {}),
   };
 }
 

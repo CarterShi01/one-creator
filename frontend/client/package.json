@@ -4,7 +4,6 @@
   "version": "0.1.0",
   "type": "module",
   "engines": { "node": ">=20.19.0" },
-  "exports": { ".": "./src/index.ts" },
   "scripts": {
     "dev": "vite --host 127.0.0.1",
     "typecheck": "tsc -b",

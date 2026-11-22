@@ -21,9 +21,12 @@ export const agentQueries = {
     queryFn: ({ signal }) => agentApi.autopilotSetup(signal),
     staleTime: 5 * 60_000,
   }),
+  access: () => queryOptions({
+    queryKey: queryKeys.agent.access(), queryFn: ({ signal }) => agentApi.access(signal), staleTime: 10_000,
+  }),
   setupInstruction: () => queryOptions({
     queryKey: queryKeys.agent.setupInstruction(),
-    queryFn: () => agentApi.setupInstruction(),
+    queryFn: ({ signal }) => agentApi.setupInstruction(signal),
     staleTime: 5 * 60_000,
   }),
 };

@@ -7,7 +7,6 @@ from typing import Any
 
 from contexture import Channels
 
-from ..platform.connectors.agent_gateway import ExternalToolStatusRegistry
 from ..modules.plan import PlanLeaseRefresher
 from .services import ApplicationServices
 
@@ -18,14 +17,11 @@ class OcApplicationRuntime(Channels):
     Contexture deliberately accepts one application handle.  OC uses that
     handle as a composition envelope: ``services`` is a plain object graph;
     the lease refresher and the space watcher are the lifecycle-aware members.
-    Team's external-tool gateway channel was removed in 2026-11, so the System
-    external-tools registry has no bindings.
     """
 
     def __init__(self, *, services: ApplicationServices | None = None,
                  plan_lease_refresher: Any = None,
                  **service_options: Any) -> None:
-        registry = ExternalToolStatusRegistry(())
         self.plan_lease_refresher = (
             PlanLeaseRefresher.from_environment()
             if plan_lease_refresher is None else plan_lease_refresher
@@ -39,9 +35,7 @@ class OcApplicationRuntime(Channels):
                 "authorization_enforced",
                 True if configured is None else configured == "1",
             )
-            self.services = ApplicationServices(
-                external_tool_status_registry=registry, **service_options
-            )
+            self.services = ApplicationServices(**service_options)
         else:
             self.services = services
         from ..modules.space.application.watcher import SpaceChangeWatcher

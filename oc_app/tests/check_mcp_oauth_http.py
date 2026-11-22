@@ -81,7 +81,7 @@ def main() -> int:
             "OC_ACCOUNT_SESSION_SECRET": SECRET,
             "OC_PLATFORM_ROOT": directory, "OC_STORAGE_ROOT": directory,
             "OC_CONTENT_PROVIDER": "local",
-            "OC_AUTHORIZATION_ENFORCED": "0",
+            "OC_AUTHORIZATION_ENFORCED": "1",
         })
         environment.pop("OC_APP_TOKEN_VERIFIER", None)
         process = subprocess.Popen(
@@ -126,7 +126,7 @@ def main() -> int:
             assert status == 200 and protected == {
                 "resource": resource, "authorization_servers": [origin],
                 "scopes_supported": ["oc:mcp"], "bearer_methods_supported": ["header"],
-                "resource_name": "One Creator MCP",
+                "resource_name": "OC MCP",
             }
 
             status, _, rejected = _json(port, "POST", "/oauth/register", {

@@ -45,13 +45,6 @@ BUSINESS_DOMAINS = (
         "work/task-graph",
     ),
     BusinessDomainSpec(
-        "infrastructure",
-        "Infrastructure",
-        "Own machine identity and assurance exposed to OC business policy.",
-        "Machine declarations are stable authority; live Host and Session readiness belongs to the responsible provider.",
-        "infrastructure/machines/get",
-    ),
-    BusinessDomainSpec(
         "team",
         "Team",
         "Own Profiles, Hands, Skills, roster composition, and declaration decisions.",

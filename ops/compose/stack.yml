@@ -13,99 +13,6 @@ services:
     restart: unless-stopped
     networks:
     - oc-runtime-net
-  playwright-mcp:
-    image: mcr.microsoft.com/playwright/mcp@sha256:d238ec7bc98cc4e22df0696d6031dad5b8a4b46781f4f0abaa3bfadeedb43b9a
-    container_name: oc-playwright-mcp
-    init: true
-    shm_size: 1gb
-    entrypoint:
-    - node
-    command:
-    - /app/cli.js
-    - --headless
-    - --browser
-    - chromium
-    - --no-sandbox
-    - --host
-    - 0.0.0.0
-    - --port
-    - '8931'
-    - --allowed-hosts
-    - '*'
-    ports:
-    - 127.0.0.1:8931:8931
-    healthcheck:
-      test:
-      - CMD
-      - node
-      - -e
-      - const s=require('net').connect(8931,'127.0.0.1',()=>{s.end();process.exit(0)});s.on('error',()=>process.exit(1));setTimeout(()=>process.exit(1),3000)
-      interval: 15s
-      timeout: 5s
-      retries: 8
-      start_period: 20s
-    restart: unless-stopped
-    networks:
-    - oc-runtime-net
-    volumes: []
-  github-mcp:
-    image: ghcr.io/github/github-mcp-server@sha256:508a0857ec762b1ab1cece29193345b501fab1dd9d1228a7b617062954cecac6
-    container_name: oc-github-mcp
-    command:
-    - http
-    - --base-path
-    - /mcp
-    environment:
-    - GITHUB_TOOLS=actions_get,actions_list,add_issue_comment,create_pull_request,get_file_contents,get_job_logs,issue_read,issue_write,list_commits,list_issues,list_pull_requests,pull_request_read,pull_request_review_write,search_code,search_issues
-    healthcheck:
-      test:
-      - CMD
-      - /server/github-mcp-server
-      - --version
-      interval: 30s
-      timeout: 5s
-      retries: 3
-      start_period: 5s
-    restart: unless-stopped
-    networks:
-    - oc-runtime-net
-    volumes: []
-  lark-mcp:
-    build:
-      context: ./substrate/tool_access/providers/lark
-    image: one-creator/lark-mcp:1
-    container_name: oc-lark-mcp
-    command:
-    - mcp
-    - -m
-    - streamable
-    - --host
-    - 0.0.0.0
-    - -p
-    - '3000'
-    environment:
-      APP_ID: ${LARK_APP_ID}
-      APP_SECRET: ${LARK_APP_SECRET}
-      USER_ACCESS_TOKEN: ${LARK_USER_TOKEN}
-      LARK_TOKEN_MODE: auto
-      LARK_TOOLS: preset.default,preset.calendar.default
-    volumes:
-    - lark-data:/home/node/.local/share
-    ports:
-    - 127.0.0.1:3001:3000
-    healthcheck:
-      test:
-      - CMD
-      - node
-      - -e
-      - const s=require('net').connect(3000,'127.0.0.1',()=>{s.end();process.exit(0)});s.on('error',()=>process.exit(1));setTimeout(()=>process.exit(1),3000)
-      interval: 15s
-      timeout: 5s
-      retries: 8
-      start_period: 20s
-    restart: unless-stopped
-    networks:
-    - oc-runtime-net
   oc-app:
     build:
       context: .
@@ -138,12 +45,8 @@ services:
     - OC_APP_AUTH_ISSUER=${OC_APP_AUTH_ISSUER:-https://oc-app.local}
     - OC_APP_AUTH_RESOURCE=${OC_APP_AUTH_RESOURCE:-https://oc-app.local/mcp}
     - OC_APP_TOKENS_JSON=${OC_APP_TOKENS_JSON:-{}}
-    - OC_GATEWAY_URL=http://oc-agentgateway:3000
-    - OC_GATEWAY_TOKEN=${OC_GATEWAY_TOKEN:?OC Gateway bearer token required}
     - OC_ACCOUNT_SESSION_SECRET=${OC_ACCOUNT_SESSION_SECRET:?32+ byte Account session
       secret required}
-    - OC_IDENTITY_ASSERTION_SECRET=${OC_IDENTITY_ASSERTION_SECRET:?32+ byte Panel-to-Account
-      identity assertion secret required}
     - OC_IDENTITY_ISSUER=${OC_IDENTITY_ISSUER:-https://api.workos.com/}
     - OC_ACCOUNT_SESSION_TTL_SECONDS=${OC_ACCOUNT_SESSION_TTL_SECONDS:-43200}
     - OC_APP_ALLOWED_HOSTS=${OC_APP_ALLOWED_HOSTS:-oc-app:*,localhost:*,127.0.0.1:*,100.*:*}
@@ -270,5 +173,4 @@ networks:
   oc-runtime-net:
     driver: bridge
     name: ${OC_RUNTIME_NETWORK:-one-creator_oc-runtime-net}
-volumes:
-  lark-data: null
+volumes: {}

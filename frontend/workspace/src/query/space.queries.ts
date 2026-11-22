@@ -4,10 +4,9 @@ import { spaceApi } from "./space.api";
 
 export const spaceQueries = {
   page: () => queryOptions({ queryKey: queryKeys.space.page(), queryFn: ({ signal }) => spaceApi.page(signal), staleTime: 15_000 }),
-  index: (tag = "", query = "") => ({
-    queryKey: queryKeys.space.index(tag, query), initialPageParam: "",
-    queryFn: ({ pageParam, signal }: { pageParam: string; signal: AbortSignal }) => spaceApi.index(tag, query, pageParam, signal),
-    getNextPageParam: (last: import("@oc/contract/experience").SpaceIndexPage) => last.next_cursor ?? undefined,
+  index: (tag = "", query = "") => queryOptions({
+    queryKey: queryKeys.space.index(tag, query),
+    queryFn: ({ signal }) => spaceApi.index(tag, query, signal),
     staleTime: 15_000,
   }),
   resource: (kind: "project" | "role" | "team-resource" | "infra", id: string, scope?: "identity") => queryOptions({

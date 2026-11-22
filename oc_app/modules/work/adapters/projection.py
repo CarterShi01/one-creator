@@ -14,9 +14,7 @@ from oc_app.kernel.references import task_context_ref, task_ref
 STATUSES = ("todo", "running", "blocked", "done")
 #: Task metadata keys OC owns; anything else is never written.
 META_KEYS = (
-    "oc_assignee", "oc_execution_mode", "oc_hand",
-    "oc_hand_ref",
-    "oc_host_selector", "oc_lane_ref", "oc_idempotency_key",
+    "oc_assignee", "oc_execution_mode", "oc_hand", "oc_idempotency_key",
     "oc_materials_committed", "oc_allocation_json", "oc_allocation_digest",
     "oc_plan_receipt_ref", "oc_dispatchable",
     # OC Autopilot (ADR 0155): an automatic Task run unattended, optionally on
@@ -93,9 +91,6 @@ def task_document(
                 metadata.get("oc_dispatchable") == "1"
                 if "oc_dispatchable" in metadata
                 else bool(metadata.get("oc_assignee") or metadata.get("oc_hand"))
-            ),
-            "requires_default_execution": (
-                mode == "automatic" and allocation.get("state") == "no_team_required"
             ),
             "unattended": mode == "automatic" and metadata.get("oc_unattended") == "1",
             "machine": (

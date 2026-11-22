@@ -21,7 +21,6 @@ ACTIVE_DECLARATIONS = (
     "ops/compose/stack.yml",
     "oc_app/runtime/compose.yaml",
     "tools/architecture/contracts/system/owners.yaml",
-    "oc_app/modules/operations/adapters/declaration_data/core/deployed_units.yaml",
     "oc_app/modules/information/declaration_data/topology.yaml",
     "oc_app/capabilities/schedule/domain.yaml",
     "hands/adapters/agents.json",
@@ -39,7 +38,6 @@ ACTIVE_SOURCES = (
     "distribution/client/state/migrate.py",
     "distribution/cli/oc",
     "ops/deploy/oc.py",
-    "ops/observe/doctor.py",
 )
 
 RETIRED_NATIVE_SESSION_SOURCES = (
@@ -204,13 +202,11 @@ def main() -> int:
     authorization_capabilities = (
         ROOT / "oc_app/modules/authorization/domain/capabilities.py"
     ).read_text(encoding="utf-8")
-    if 'PermissionDefinition(\n        "assistant.use"' in account_permissions:
+    if '"assistant.use"' in account_permissions:
         errors.append("Account still advertises the retired Assistant permission")
     if 'CapabilityDefinition("assistant.use"' in authorization_capabilities:
         errors.append("Authorization still advertises the retired Assistant capability")
-    if 'RETIRED_PERMISSION_IDS = frozenset({"assistant.use"})' not in account_permissions:
-        errors.append("Account lost the legacy Assistant permission no-op migration")
-    if 'RETIRED_CAPABILITY_IDS = frozenset({"assistant.use"})' not in authorization_capabilities:
+    if not re.search(r'RETIRED_CAPABILITY_IDS = frozenset\(\{\s*"assistant\.use"', authorization_capabilities):
         errors.append("Authorization lost the legacy Assistant capability no-op migration")
     if "Speech can record browser audio" in (ROOT / "frontend/web/README.md").read_text(encoding="utf-8"):
         errors.append("Cockpit README still advertises Core-native Speech")

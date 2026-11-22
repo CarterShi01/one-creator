@@ -94,7 +94,7 @@ class SqlResidentReportRepository(SQLiteRepository):
     def append(self, *, kind: str, provider_ref: str, target_ref: str,
                sequence: int, state: str, observed_at: str, payload: dict,
                principal_id: str, idempotency_key: str, created_at: str) -> dict:
-        if kind not in {"provider", "definition", "run", "connection"}:
+        if kind not in {"provider", "definition", "run"}:
             raise ValueError("invalid Resident report kind")
         key = str(idempotency_key or "").strip()
         if not key or len(key.encode("utf-8")) > 256:

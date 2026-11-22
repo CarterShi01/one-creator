@@ -9,11 +9,11 @@ import tempfile
 from oc_app.modules.project.adapters import ObjectDbProjectRepository
 from oc_app.modules.project.adapters.project_files import (
     ProjectFilesFactory,
-    ProjectResourceAuditError,
     ProjectResourceConflict,
     ProjectResourceLimit,
 )
 from oc_app.modules.project.application import ProjectApplication
+from oc_app.platform.file_history import FileHistory
 from oc_app.modules.project.context_storage import ProjectContextStorage
 from oc_app.modules.project.domain import Project
 from oc_app.tests.content_fixture import content_fixture
@@ -59,8 +59,7 @@ def main() -> int:
             resource_search=ResourceSearch(),
         )
 
-        events: list[dict] = []
-        file_factory = ProjectFilesFactory(content.store, audit=events.append)
+        file_factory = ProjectFilesFactory(content.store)
         files = file_factory.for_project("founder", "demo")
         files.mkdir("resources/files")
         created = files.write("resources/files/a.bin", b"\x00\xff\r\ncontent")
@@ -79,22 +78,20 @@ def main() -> int:
             "resources/files/a.bin", b"updated", expected_etag=created["etag"],
         )
         assert files.stat("resources/files")["etag"] != before
-        trashed_by_founder = files.trash(
-            "resources/files/a.bin", expected_etag=updated["etag"],
-        )
-        restored_by_member = file_factory.for_project("member", "demo").restore(
-            trashed_by_founder["trash_id"], prefix="resources",
-        )
-        assert restored_by_member["path"] == "resources/files/a.bin"
-        assert events[-1]["principal"] == "member" and events[-1]["project"] == "demo"
+        # Recycling deletes and keeps the bytes in the space history only.
+        history = FileHistory(content.store)
+        kept = ProjectFilesFactory(content.store, history=history).for_project("founder", "demo")
+        trashed = kept.trash("resources/files", expected_etag=kept.stat("resources/files")["etag"])
+        assert trashed["kind"] == "directory" and len(trashed["history"]) == 1
+        entry = history.entry(trashed["history"][0])
+        assert entry["op"] == "trash" and entry["path"] == "projects/demo/resources/files/a.bin"
+        assert history.content(entry["before"]) == b"updated"
         try:
-            file_factory.for_project("member", "other").restore(
-                trashed_by_founder["trash_id"], prefix="resources",
-            )
+            files.stat("resources/files")
         except FileNotFoundError:
             pass
         else:
-            raise AssertionError("trash receipt crossed its Project boundary")
+            raise AssertionError("a recycled folder is still in the Project")
 
         limited = ProjectFilesFactory(
             content.store, quota_bytes=7,
@@ -107,21 +104,6 @@ def main() -> int:
         else:
             raise AssertionError("Project Resource quota was not enforced")
         limited.write("resources/a", b"1234567", expected_etag=first_limited["etag"])
-
-        def broken_audit(_event):
-            raise RuntimeError("audit unavailable")
-
-        audited = ProjectFilesFactory(
-            content.store, audit=broken_audit,
-        ).for_project("founder", "audit")
-        try:
-            audited.write("resources/committed", b"retained")
-        except ProjectResourceAuditError as failure:
-            assert failure.committed is True
-            assert failure.envelope["project"] == "audit"
-        else:
-            raise AssertionError("committed audit failure was hidden")
-        assert audited.read("resources/committed")["data"] == b"retained"
 
         written = app.write_resource(
             "project://demo", ref="resources/overview.md",
@@ -176,12 +158,26 @@ def main() -> int:
             "project://demo", path="resources/review/final.txt",
             expected_etag=moved["etag"],
         )
-        assert len(trashed["trash_id"]) == 32
-        restored = app.restore_resource(
-            "project://demo", collection="resources", trash_id=trashed["trash_id"],
-        )
-        assert restored["ref"] == "project://demo/context/resources/review/final.txt"
-        assert app.read_resource("project://demo", ref=restored["ref"])["content"] == "Move me."
+        assert trashed["history"] == [] and trashed["kind"] == "file"
+        try:
+            app.read_resource("project://demo", ref=moved["ref"])
+        except FileNotFoundError:
+            pass
+        else:
+            raise AssertionError("a recycled page is still readable")
+        for path in ("resources", "product/plan.md", "projects/other/notes/a.md"):
+            try:
+                app.mkdir_resource("project://demo", path=path)
+            except (ValueError, PermissionError):
+                pass
+            else:
+                raise AssertionError(f"mkdir outside the editable folders was accepted: {path}")
+        # The space path names the same file as the Project path.
+        spaced = app.write_resource("project://demo", ref="projects/demo/notes/space.md", body="Same file.")
+        assert spaced["ref"] == "project://demo/context/notes/space.md"
+        roots = {entry["name"]: entry["editable"]
+                 for entry in app.list_resources("project://demo")["entries"]}
+        assert roots["notes"] and roots["resources"] and not roots["product"]
         binary = b"\x00\xffProject Resource"
         uploaded = app.upload_resource(
             "project://demo", ref="resources/archive.bin",
@@ -207,19 +203,6 @@ def main() -> int:
         assert any(hit["ref"] == written["ref"] for hit in hits["hits"])
         assert app.search_resources("Durable", tag="missing")["count"] == 0
 
-        adr = """---
-id: "0144"
-title: "Project Tree"
-status: accepted
-date: 2026-10-20
----
-
-> **Y-statement**: Keep one Project tree.
-"""
-        first = app.ingest_resource_adr(project="demo", markdown=adr)
-        second = app.ingest_resource_adr(project="demo", markdown=adr)
-        assert first["deduped"] is False and second["deduped"] is True
-
         try:
             app.read_resource("project://demo", ref="project://other/context/resources/a.md")
         except PermissionError:
@@ -233,7 +216,7 @@ date: 2026-10-20
         else:
             raise AssertionError("generic Resource write bypassed Task Context lifecycle")
 
-    print("Project Resources: tree mutations, search, append, ADR and Task Context isolation pass")
+    print("Project Resources: tree mutations, recycling into history, search, append and Task Context isolation pass")
     return 0
 
 

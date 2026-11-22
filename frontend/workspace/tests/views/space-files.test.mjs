@@ -3,8 +3,8 @@ import test from "node:test";
 
 import {
   bytesToBase64, commitSpaceImport, localSpacePath, normalizeImportPreview, normalizeSpaceHistory, normalizeSpaceTree,
-  previewSpaceImport, projectResourceTarget, readSpaceFile, readSpaceHistory, readSpaceTree, readSpaceVersion,
-  restoreSpaceVersion, sizeLabel, spaceArea, spaceExportPath, spaceFileEditable, spacePath,
+  previewSpaceImport, readSpaceFile, readSpaceHistory, readSpaceTree, readSpaceVersion,
+  restoreSpaceVersion, sizeLabel, spaceArea, spaceExportPath, spaceFileEditable, spacePath, spaceProject,
 } from "../../src/query/views/space-files.ts";
 
 function recorder(answer = {}) {
@@ -56,15 +56,11 @@ test("paths that could escape the space are refused before any request", async (
   assert.deepEqual(calls, []);
 });
 
-test("projects paths map onto the project-resources address", () => {
-  assert.deepEqual(projectResourceTarget("projects/demo/notes/a.md"),
-    { project: "demo", ref: "project://demo/context/notes/a.md", relative: "notes/a.md", writable: true });
-  assert.equal(projectResourceTarget("projects/demo/resources/x/y.txt").ref, "project://demo/context/resources/x/y.txt");
-  assert.equal(projectResourceTarget("projects/demo/project.md").writable, false);
-  assert.equal(projectResourceTarget("projects/demo/documents/adr/1.md").writable, false);
-  assert.equal(projectResourceTarget("projects/demo"), null);
-  assert.equal(projectResourceTarget("team/a/ROLE.md"), null);
-  assert.equal(projectResourceTarget("projects/../x"), null);
+test("projects paths name their Project; editing follows the server's editable flag", () => {
+  assert.equal(spaceProject("projects/demo/notes/a.md"), "demo");
+  assert.equal(spaceProject("projects/demo"), null);
+  assert.equal(spaceProject("team/a/ROLE.md"), null);
+  assert.equal(spaceProject("projects/../x"), null);
   assert.equal(spaceFileEditable("projects/demo/notes/a.md", true), true);
   assert.equal(spaceFileEditable("projects/demo/notes/a.md", false), false);
   assert.equal(spaceFileEditable("team/a/ROLE.md", true), false);

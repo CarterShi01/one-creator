@@ -5,12 +5,12 @@
  * the root is "". Local checks reject malformed paths before any request; OC App
  * remains the authorization authority and its refusals pass through unchanged.
  *
- * `projects/**` is edited through the existing `/v1/project-resources/*` write
- * chain (see `projectResourceTarget`); there is no space write endpoint.
+ * `projects/**` is edited through the `/v1/project-resources/*` write chain,
+ * which takes the space path as it is; there is no space write endpoint.
  */
 import { rejected, record, type OcReader } from "./reader";
 
-export type SpaceArea = "projects" | "team" | "work" | "meta";
+export type SpaceArea = "projects" | "team" | "work" | "agents" | "meta";
 export type SpaceEntryKind = "dir" | "file";
 
 export interface SpaceEntry {
@@ -55,6 +55,11 @@ export interface SpaceHistoryEntry {
   readonly before: string | null;
   readonly after: string | null;
   readonly revision?: number;
+  /** Team rows: the commit reason (an approved draft's title). */
+  readonly reason?: string | null;
+  /** Team rows of an approved draft: the member it changed. */
+  readonly profile?: string;
+  readonly draft_id?: string;
 }
 
 export interface SpaceHistoryPage {
@@ -84,6 +89,10 @@ export interface SpaceImportPreview {
   };
   readonly team: { readonly changes: number; readonly refused: readonly SpaceRefusal[] };
   readonly work: { readonly skipped: number };
+  /** Self-descriptions in agents/: never imported (each Agent rewrites its own). */
+  readonly agents: { readonly skipped: number };
+  /** What the import does not do, as the server states it. */
+  readonly limits: readonly string[];
 }
 
 export interface SpaceImportReceipt {
@@ -91,7 +100,7 @@ export interface SpaceImportReceipt {
   readonly team: { readonly revision: number | null };
 }
 
-const AREAS = new Set<SpaceArea>(["projects", "team", "work", "meta"]);
+const AREAS = new Set<SpaceArea>(["projects", "team", "work", "agents", "meta"]);
 const PROJECT = /^[A-Za-z0-9._~-]{1,128}$/;
 const HISTORY_ID = /^[A-Za-z0-9._:~-]{1,256}$/;
 const IMPORT_ID = /^[A-Za-z0-9._:~-]{1,256}$/;
@@ -118,7 +127,7 @@ function requirePath(value: string): string {
 /** Which top-level area a path belongs to ("" is the root, reported as "meta"). */
 export function spaceArea(path: string): SpaceArea {
   const head = path.split("/")[0] ?? "";
-  if (head === "projects" || head === "team" || head === "work") return head;
+  if (head === "projects" || head === "team" || head === "work" || head === "agents") return head;
   return "meta";
 }
 
@@ -127,36 +136,17 @@ export function spaceParent(path: string): string {
   return path.includes("/") ? path.slice(0, path.lastIndexOf("/")) : "";
 }
 
-export interface ProjectResourceTarget {
-  readonly project: string;
-  /** `project://<slug>/context/<relative>`: the ref the project-resources API reads and writes. */
-  readonly ref: string;
-  readonly relative: string;
-  /**
-   * Whether the Files page offers editing for this path. The project-resources
-   * chain manages user material only under `notes/` and `resources/` (its
-   * mkdir/move/trash checks and the Project content page agree); `project.md`
-   * is generated from SQLite metadata and `documents/` follow the Project
-   * document policy, so those stay read-only here even when the tree reports
-   * `editable:true`.
-   */
-  readonly writable: boolean;
-}
-
-/** `projects/<slug>/<rest>` → the project-resources address of the same file. */
-export function projectResourceTarget(path: string): ProjectResourceTarget | null {
+/** The Project a space path belongs to (`projects/<slug>/<rest>`), or null. */
+export function spaceProject(path: string): string | null {
   const checked = spacePath(path);
   if (!checked) return null;
   const [area, project, ...rest] = checked.split("/");
-  if (area !== "projects" || !project || !PROJECT.test(project) || !rest.length) return null;
-  const relative = rest.join("/");
-  const writable = relative.startsWith("notes/") || relative.startsWith("resources/");
-  return { project, ref: `project://${project}/context/${relative}`, relative, writable };
+  return area === "projects" && project && PROJECT.test(project) && rest.length ? project : null;
 }
 
-/** Files offers editing only where both the authority and the write chain allow it. */
+/** Files offers editing where the server marks the file editable (Project notes/ and resources/). */
 export function spaceFileEditable(path: string, editable: boolean): boolean {
-  return editable && spaceArea(path) === "projects" && projectResourceTarget(path)?.writable === true;
+  return editable && spaceProject(path) !== null;
 }
 
 // ---- Normalizers -------------------------------------------------------------
@@ -276,6 +266,8 @@ export function normalizeImportPreview(value: unknown): SpaceImportPreview {
     },
     team: { changes: nullableNumber(team.changes) ?? 0, refused: refusals(team.refused) },
     work: { skipped: nullableNumber(work.skipped) ?? 0 },
+    agents: { skipped: nullableNumber(record(row.agents).skipped) ?? 0 },
+    limits: Array.isArray(row.limits) ? row.limits.filter((item): item is string => typeof item === "string") : [],
   };
 }
 

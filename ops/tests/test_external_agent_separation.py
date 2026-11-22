@@ -14,7 +14,7 @@ class DeploySeparationTests(unittest.TestCase):
     def test_default_plan(self):
         plan = build_plan("core", [])
         self.assertEqual([p.id for p in plan.projects],
-                         ["one-creator", "agentgateway", "windows-bridges", "openviking"])
+                         ["one-creator", "windows-bridges", "openviking"])
         self.assertEqual(set(plan.source_ids), {"contexture"})
         self.assertEqual(plan.post_apply, ("host-cron",))
         self.assertFalse(any("HERMES" in key or "CRON_MODEL" in key for key in plan.required_env))
@@ -58,14 +58,9 @@ class DeploySeparationTests(unittest.TestCase):
         network = stack["networks"]["oc-runtime-net"]
         self.assertEqual(network["driver"], "bridge")
         self.assertNotIn("external", network)
-        gateway = yaml.safe_load((generate_runtime.ROOT /
-            "substrate/tool_access/gateway/docker-compose.agentgateway.yml").read_text())
-        self.assertEqual(gateway["networks"]["oc-runtime-net"],
-                         {"external": True, "name": network["name"]})
-        for owner, document in (("core", stack), ("gateway", gateway)):
-            generate_runtime.validate_service_networks(document["services"], document["networks"], owner)
-            for service in document["services"].values():
-                self.assertNotIn("hermes-net", service.get("networks") or [])
+        generate_runtime.validate_service_networks(stack["services"], stack["networks"], "core")
+        for service in stack["services"].values():
+            self.assertNotIn("hermes-net", service.get("networks") or [])
 
     def test_undeclared_network_rejected_list_and_mapping(self):
         for attachments in (["missing"], {"missing": {"aliases": ["api"]}}):

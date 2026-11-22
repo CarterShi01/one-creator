@@ -84,7 +84,9 @@ class ProjectContextStorage:
 
     def write(self, slug: str, path: str, body: str, *, expected_etag: str | None) -> dict:
         tree, relative = self._route(slug, path, principal=self._access(slug, True))
-        return tree.write(relative, body, expected_etag=expected_etag)
+        # Without an etag a write only creates; replacing needs the etag read.
+        return tree.write(relative, body, expected_etag=expected_etag,
+                          create_only=expected_etag is None)
 
     def upload(self, slug: str, path: str, content: str, *, encoding: str,
                expected_etag: str | None) -> dict:
@@ -131,10 +133,6 @@ class ProjectContextStorage:
     def trash(self, slug: str, path: str, *, expected_etag: str) -> dict:
         tree, relative = self._route(slug, path, principal=self._access(slug, True))
         return tree.trash(relative, expected_etag=expected_etag)
-
-    def restore(self, slug: str, collection: str, trash_id: str) -> dict:
-        tree, _ = self._route(slug, collection, principal=self._access(slug, True))
-        return tree.restore(trash_id)
 
     def _collection_entry(self, slug: str, name: str) -> dict:
         return {"ref": f"project://{slug}/context/{name}",

@@ -40,9 +40,7 @@ def worker(path, action, value, output):
             elif action=='device':
                 result=devices.exchange(value,VERIFIER,lambda row: credentials.issue(
                     'device-race',owner=row['approved_by'],engine='client',kind='client')).get('ok',False)
-            elif action=='revoke': result=credentials.revoke(value,owner='owner-a')
-            else:
-                result=users.set_permissions('member-a','full-collaborator',{'schedule.manage':False},1)['ok']
+            else: result=credentials.revoke(value,owner='owner-a')
         output.put(result)
     except Exception as e:
         output.put(type(e).__name__)
@@ -71,26 +69,6 @@ class P3aTests(unittest.TestCase):
         queue.close(); queue.join_thread()
         self.assertEqual(result.count(True),1,result)
         return result
-
-    def source(self):
-        self.users.invite_identity('member-a','member-a@example.test')
-        self.credentials.issue('source',owner='owner-a')
-        grant=self.devices.start(agent='pi',machine_ref='machine://test',machine_label='test',
-                                 code_challenge=devices._challenge(VERIFIER))
-        self.devices.approve(grant['user_code'],owner='owner-a')
-        rows={t:self.store.rows(t) for t in ('oc_account_user','oc_account_credential','oc_account_device')}
-        # Reconstruct the actual v1 file shape without projected SQL-only nulls.
-        for row in rows['oc_account_user']:
-            if row.get('preferences') is None: row.pop('preferences',None)
-        # The offline converter still accepts the frozen historical envelope,
-        # but account.v4 deliberately ignores its obsolete invite collection.
-        documents={'users':{'schema_version':2,'users':rows['oc_account_user'],'invites':[]},
-                   'credentials':{'schema':'oc.account-credentials/1','credentials':rows['oc_account_credential']},
-                   'devices':{'schema':devices.SCHEMA,'authorizations':rows['oc_account_device']}}
-        sources={}
-        for name,doc in documents.items():
-            path=self.root/(name+'.json');path.write_text(json.dumps(doc));sources[name]=str(path)
-        return sources,documents
 
     def target(self):
         runtime=storage_runtime(self.root/'target.db');runtime.initialize()
@@ -131,63 +109,18 @@ class P3aTests(unittest.TestCase):
         self.assertIsNone(b.account_api.get_account('owner-a'))
         self.assertIsNotNone(a.account_api.get_account('owner-a'))
 
-    def test_account_import_equivalence_activation_idempotency(self):
-        sources,_=self.source();factory=self.target()
-        p=imp.plan(dataset='account',sources=sources,factory=factory)
-        text=json.dumps(p.receipt())
-        for row in self.store.rows('oc_account_credential'):self.assertNotIn(row['hash'],text)
-        imp.apply(p,factory=factory,approved_plan_digest=p.digest)
-        imp.apply(p,factory=factory,approved_plan_digest=p.digest)
-        target=AccountStore(factory=factory,project_api=EmptyProjects())
-        with self.assertRaises(SqlStorageError):target.adapter(users).get('owner-a')
-        imp.verify(p,factory=factory)
-        with self.assertRaises(ValueError):imp.activate(p,factory=factory,approved_plan_digest=p.digest)
-        imp.activate(p,factory=factory,approved_plan_digest=p.digest,writers_frozen=True)
-        imp.activate(p,factory=factory,approved_plan_digest=p.digest,writers_frozen=True)
-        self.assertEqual(target.adapter(users).get('owner-a'),self.users.get('owner-a'))
-        self.assertFalse(hasattr(target.adapter(users),'authenticate'))
-        for path in sources.values():self.assertTrue(Path(path).is_file())
-        target.adapter(users).revoke_sessions('owner-a')
-        with self.assertRaises(ValueError):imp.apply(p,factory=factory,approved_plan_digest=p.digest)
-
-    def test_source_drift_bad_json_bad_rows_and_conflict(self):
-        sources,documents=self.source();factory=self.target()
-        p=imp.plan(dataset='account',sources=sources,factory=factory)
-        path=Path(sources['users']); original=path.read_bytes()
-        path.write_bytes(original+b' ')
-        with self.assertRaises(ValueError):imp.apply(p,factory=factory,approved_plan_digest=p.digest)
-        for bad in (b'{',b'{"schema_version":1,"schema_version":2}',b'NaN'):
-            path.write_bytes(bad)
-            with self.assertRaises(ValueError):imp.plan(dataset='account',sources=sources,factory=factory)
-        path.write_bytes(original)
-        bad=copy.deepcopy(documents['credentials']);bad['credentials'].append('not-a-row')
-        Path(sources['credentials']).write_text(json.dumps(bad))
-        with self.assertRaises(ValueError):imp.plan(dataset='account',sources=sources,factory=factory)
-        Path(sources['credentials']).write_text(json.dumps(documents['credentials']))
+    def test_account_json_import_is_retired(self):
+        # Round two (06-F30): the legacy JSON converter is gone; only empty init remains.
+        source=self.root/'users.json'; source.write_text('{}')
+        with self.assertRaises(ValueError):
+            imp.plan(dataset='account',sources={'users':str(source)},factory=self.target())
+        factory=self.target()
         imp.initialize_empty(dataset='account',factory=factory)
-        target=AccountStore(factory=factory,project_api=EmptyProjects())
-        target.adapter(users).ensure_owner('different')
-        with self.assertRaises(ValueError):imp.plan(dataset='account',sources=sources,factory=factory)
+        self.assertIsNone(AccountStore(factory=factory).adapter(users).get('owner-a'))
 
-    def test_nonempty_exact_match_and_v1_permissions(self):
-        sources,documents=self.source();factory=self.target()
-        documents['users']['schema_version']=1
-        for row in documents['users']['users']:
-            for key in ('permission_profile','permission_overrides','permission_revision'):row.pop(key)
-        Path(sources['users']).write_text(json.dumps(documents['users']))
-        rows,_=imp.source_data('account',sources)
-        with factory.transaction() as c:
-            for t,values in rows.items():
-                for row in values:
-                    c.execute(f'INSERT INTO {t} ({",".join(row)}) VALUES ({",".join("?" for _ in row)})',tuple(row.values()))
-        p=imp.plan(dataset='account',sources=sources,factory=factory)
-        imp.apply(p,factory=factory,approved_plan_digest=p.digest)
-        imp.verify(p,factory=factory)
-
-    def test_multiprocess_identity_permission_and_device_once(self):
+    def test_multiprocess_identity_and_device_once(self):
         self.users.invite_identity('member-a','member-a@example.test')
         self.race('identity','member-a@example.test')
-        self.race('permission','')
         request=self.devices.start(agent='pi',machine_ref='machine://race',machine_label='race',
                                    code_challenge=devices._challenge(VERIFIER))
         code=self.devices.approve(request['user_code'],owner='owner-a')['authorization_code']
@@ -230,26 +163,6 @@ class P3aTests(unittest.TestCase):
         with self.assertRaises(ValueError):imp.owner_contract('schedule')
         with self.assertRaises(ValueError):imp.initialize_empty(dataset='schedule',factory=self.target())
 
-    def test_cli_dry_apply_verify_activate_and_permissions(self):
-        from oc_app.hosts.cli.owner_storage import main
-        import contextlib,io
-        sources,_=self.source(); factory=self.target(); artifact=self.root/'plan.json'
-        common=['--dataset','account','--database',str(factory.path),'--plan-file',str(artifact)]
-        options=[arg for name,path in sources.items() for arg in ('--source',name+'='+path)]
-        output=io.StringIO()
-        with contextlib.redirect_stdout(output):
-            self.assertEqual(main(['plan',*common,*options]),0)
-        receipt=json.loads(output.getvalue()); digest=receipt['plan_digest']
-        with factory.read() as c:self.assertEqual(c.execute('SELECT count(*) FROM oc_account_user').fetchone()[0],0)
-        self.assertEqual(artifact.stat().st_mode & 0o777,0o600)
-        for operation in ('apply','verify','activate'):
-            flags=[] if operation=='verify' else ['--approved-plan-digest',digest]
-            if operation=='activate':flags.append('--writers-frozen')
-            with contextlib.redirect_stdout(io.StringIO()):
-                self.assertEqual(main([operation,*common,*flags]),0)
-        self.assertEqual(factory.path.stat().st_mode & 0o777,0o600)
-        self.assertIsNotNone(AccountStore(factory=factory).adapter(users).get('owner-a'))
-
     def test_session_config_isolation_and_revoked_fallback(self):
         from oc_app.bootstrap.services import ApplicationServices
         with patch.dict(os.environ,{'OC_ACCOUNT_SESSION_SECRET':'first-secret-isolated-1234567890123456'}):
@@ -258,26 +171,17 @@ class P3aTests(unittest.TestCase):
             second=ApplicationServices(goal_db_path=self.store.factory.path)
         self.assertNotEqual(first.account_session_secret,second.account_session_secret)
         writer=self.store.factory.connect();self.addCleanup(writer.close)
-        provisioned='non-prefixed-test-credential'
-        self.credentials.register_provisioned(provisioned,label='provisioned',owner='owner-a',engine='cc')
+        provisioned=self.credentials.issue('provisioned',owner='owner-a')['token']
         self.credentials.revoke('provisioned',owner='owner-a')
-        with self.assertRaises(ValueError):self.credentials.register_provisioned(provisioned,label='provisioned',owner='owner-a',engine='cc')
         class Legacy:
             async def verify(self,token):raise AssertionError('revoked credential fell through')
         verifier=session_tokens.CompositeTokenVerifier((credentials.AccountCredentialTokenVerifier(store=self.store),Legacy()))
         self.assertIsNone(asyncio.run(verifier.verify(provisioned)))
 
-    def test_expired_import_and_unactivated_auth_never_fallback(self):
-        sources,documents=self.source();factory=self.target()
-        documents['devices']['authorizations'][0]['expires_at']='2000-01-01T00:00:00Z'
-        code=documents['devices']['authorizations'][0]['user_code']
-        Path(sources['devices']).write_text(json.dumps(documents['devices']))
-        p=imp.plan(dataset='account',sources=sources,factory=factory)
-        imp.apply(p,factory=factory,approved_plan_digest=p.digest)
-        imp.activate(p,factory=factory,approved_plan_digest=p.digest,writers_frozen=True)
+    def test_unactivated_auth_never_fallback(self):
+        factory=self.target()
+        imp.initialize_empty(dataset='account',factory=factory)
         target=AccountStore(factory=factory)
-        self.assertEqual(target.adapter(devices).get(code)['error'],'not_found')
-        self.assertEqual(target.rows('oc_account_device')[0]['expires_at'],'2000-01-01T00:00:00Z')
         writer=factory.connect();self.addCleanup(writer.close)
         with factory.transaction() as c:c.execute("UPDATE oc_account_authority SET state='verified'")
         class Legacy:

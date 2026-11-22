@@ -1,9 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { Core, ElementDefinition, LayoutOptions } from "cytoscape";
-import type { TaskDagPage } from "@oc/contract/task";
+import { TASK_STATUS_LABEL, type TaskDagPage } from "@oc/contract/task";
 
 function statusLabel(status: string): string {
-  return ({ todo: "待办", ready: "可开始", running: "进行中", blocked: "受阻", done: "已完成" } as Record<string, string>)[status] ?? status;
+  return (TASK_STATUS_LABEL as Readonly<Record<string, string>>)[status] ?? status;
 }
 function fitGraph(runtime: Core): void {
   runtime.fit(undefined, 42);

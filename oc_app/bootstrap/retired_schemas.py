@@ -3,6 +3,7 @@
 from storage.migrations import Migration
 
 
+# Dropped by retired.drop.v7 (round two).
 _ASSISTANT_SESSION_BINDING_SQL = """
 CREATE TABLE oc_assistant_session_binding (
  provider_id TEXT NOT NULL,
@@ -20,6 +21,7 @@ CREATE INDEX oc_assistant_session_owner
 
 # The Omnigent Host link (``hands.host-link``) was retired with Omnigent on
 # 2026-11-10. Its table stays because the migration ledger is append-only.
+# Dropped by retired.drop.v7 (round two).
 _HANDS_HOST_LINK_SQL = """
 CREATE TABLE IF NOT EXISTS hand_host_link (
   owner_ref TEXT NOT NULL, provider TEXT NOT NULL, provider_host_ref TEXT NOT NULL,
@@ -33,6 +35,7 @@ CREATE TABLE IF NOT EXISTS hand_host_link (
 
 # OC-owned Schedule (jobs on an external scheduler) was retired on 2026-11-10:
 # OC records Agent-side automations and never schedules work itself.
+# Dropped by retired.drop.v7 (round two).
 _SCHEDULE_OWNERSHIP_SQL = """
 CREATE TABLE oc_schedule_authority (
  id INTEGER PRIMARY KEY CHECK(id=1), state TEXT NOT NULL CHECK(state IN ('verified','active')),
@@ -63,12 +66,16 @@ def assistant_schema_contributions():
     ),)
 
 
-#: Tables of features deleted in the 2026-11 simplification (round one). Each
-#: entry is one append-only migration ``retired.drop.v<N>`` that follows every
-#: earlier migration; existing rows were test data and are not preserved. Append
-#: a new entry for each later deletion, never edit an applied one. An optional
-#: third item names SQL that runs before the drops (a name, so the tuple stays a
-#: literal that the storage selftests can read without importing the app).
+#: The append-only migration chain after ``retired.drop.v1``. Each entry is one
+#: migration that follows every earlier one (registry order is a production
+#: contract, so a later schema change is appended here rather than inserted
+#: before this chain). ``retired.drop.v<N>`` entries drop the tables of features
+#: deleted in the 2026-11 simplification; existing rows were test data and are
+#: not preserved. Append a new entry for each later change, never edit an
+#: applied one. An optional third item names SQL that runs before the drops (a
+#: name, so the tuple stays a literal that the storage selftests can read without
+#: importing the app); an entry with no tables is a schema change made only of
+#: that SQL, owned by the name before ``.v<N>``.
 RETIRED_DROPS = (
     # D1: the Project Intent graph.
     ("retired.drop.v2", ("project_intent_node",)),
@@ -89,11 +96,32 @@ RETIRED_DROPS = (
     # D10: the Team usage ledger; its gateway sweep, OTEL receiver and CLI are gone.
     ("retired.drop.v6", ("oc_usage_event", "oc_usage_cursor", "oc_usage_status",
                          "oc_usage_authority")),
+    # Round two, P1: signed-out browser sessions (06-F37).
+    ("account.v6", (), "account:SESSION_REVOCATION_SQL"),
+    # Round two, P1: four retired tables with no runtime reader (06-F22); none
+    # is on the desktop client's durable-table list.
+    ("retired.drop.v7", ("oc_assistant_session_binding", "hand_host_link",
+                         "oc_schedule_authority", "oc_schedule_ownership")),
+    # Round two, P4: the one-time Project Tree cutover command is gone (01-2);
+    # its marker table is not on the desktop client's durable-table list.
+    ("retired.drop.v8", ("project_tree_cutover",)),
+    # Round two, P5: rewrite the retired fields of older ``project`` rows in
+    # place (01-15). UPDATE only; ``project`` is a durable table.
+    ("project.v3", (), "project:LEGACY_PROJECT_FIELDS_SQL"),
+    # Round two, P6: plan receipts and Task change evidence had no reader
+    # (02-27); neither table is on the desktop client's durable-table list.
+    ("retired.drop.v9", ("work_plan_commit_receipt", "work_plan_change_evidence")),
 )
 
 
 def _prelude(name: str) -> str:
     """SQL an entry runs before its drops, e.g. to rebuild a table that referenced one."""
+    if name == "account:SESSION_REVOCATION_SQL":
+        from oc_app.modules.account.adapters.sql_store import SESSION_REVOCATION_SQL
+        return SESSION_REVOCATION_SQL
+    if name == "project:LEGACY_PROJECT_FIELDS_SQL":
+        from oc_app.modules.project.adapters.objectdb_repository import LEGACY_PROJECT_FIELDS_SQL
+        return LEGACY_PROJECT_FIELDS_SQL
     if name == "reconciliation:RETIRE_BINDING_AND_COVERAGE_SQL":
         from oc_app.modules.reconciliation.adapters.schema import RETIRE_BINDING_AND_COVERAGE_SQL
         return RETIRE_BINDING_AND_COVERAGE_SQL
@@ -101,15 +129,15 @@ def _prelude(name: str) -> str:
 
 
 def retired_drop_contributions(after: str = "retired.drop.v1"):
-    """Return the round-one drop migrations, each depending on the one before."""
+    """Return the chained tail migrations, each depending on the one before."""
     migrations = []
     previous = after
     for migration_id, tables, *before in RETIRED_DROPS:
-        version = int(migration_id.rsplit(".v", 1)[1])
+        owner, version = migration_id.rsplit(".v", 1)
         sql = "\n".join(f"DROP TABLE IF EXISTS {name};" for name in tables)
         if before:
             sql = _prelude(before[0]) + sql
-        migrations.append(Migration(migration_id, "retired.drop", version, sql,
+        migrations.append(Migration(migration_id, owner, int(version), sql,
                                     (previous,), baseline=False))
         previous = migration_id
     return tuple(migrations)

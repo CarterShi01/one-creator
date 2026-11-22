@@ -8,7 +8,7 @@ import tempfile
 
 REPO = Path(__file__).resolve().parents[2]
 CHECKS = (
-    "check_project_resources", "check_project_tree_cutover", "check_work_context",
+    "check_project_resources", "check_work_context",
     "check_platform_boundaries",
 )
 CONTENT_CHECKS = (

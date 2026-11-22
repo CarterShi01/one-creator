@@ -149,3 +149,4 @@
 | [0165](0165-macos-client-follows-its-platform-and-updates-by-replacing-the-application.md) | Mac 客户端按 Mac 的习惯做：关窗口不退出，应用内更新是换掉整个应用、失败就换回 | 🟡 proposed | 2026-11-20 | founder, architect |  |
 | [0166](0166-hosting-agents-is-part-of-the-oc-application.md) | 托管 Agent 是 OC 应用的一部分：一个按钮开启，不再是需要另行安装的独立产品 | ✅ accepted | 2026-11-20 | founder, architect |  |
 | [0167](0167-data-and-actions-are-the-one-abstraction.md) | 数据 + 动作是 OC 唯一的抽象：功能区由动作登记生成，手工操作也是动作 | ✅ accepted | 2026-11-22 | founder, architect |  |
+| [0168](0168-agents-connect-by-oauth-and-oc-calls-no-model.md) | Agent 只经 OAuth 接入并可按 client 断开；OC 不调用模型；系统页签只有文件、设置、诊断 | ✅ accepted | 2026-11-22 | founder, architect |  |

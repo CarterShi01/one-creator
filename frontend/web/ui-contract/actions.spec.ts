@@ -26,7 +26,7 @@ test("a Project page hands its actions to the person's Agent as one copied sente
   await expect(page.getByRole("heading", { level: 1, name: "algorithm_practice" })).toBeVisible();
   // The object's actions replace them; nothing is greyed out.
   await expect.poll(() => ribbonTitles(page)).toEqual(["记下对话", "新建子项目", "新建一页", "上传", "带上开工", "拆成任务",
-    "整理", "合并", "提炼", "编辑", "移动", "回收", "归档", "历史", "待决定", "改动记录"]);
+    "整理", "合并", "提炼", "编辑", "移动", "回收", "暂停", "继续", "归档", "历史", "待决定", "改动记录"]);
   await expect(page.getByRole("group", { name: "功能区" }).locator("button:disabled")).toHaveCount(0);
 
   const organize = page.getByRole("group", { name: "功能区" }).locator('[data-action="project/organize"]');
@@ -48,7 +48,7 @@ test("the Agent page offers 接入 Agent on the collection and the Agent's own a
   await page.goto("/cockpit?v=agent&agent_view=connections");
   await expect.poll(() => ribbonTitles(page)).toEqual(["接入 Agent", "待决定", "改动记录"]);
   await page.goto("/cockpit?v=agent&agent=agent-claude-studio");
-  await expect.poll(() => ribbonTitles(page)).toEqual(["归档这次会话", "盘点自己", "接着上次干", "整理会话", "待决定", "改动记录"]);
+  await expect.poll(() => ribbonTitles(page)).toEqual(["归档这次会话", "盘点自己", "接着上次干", "整理会话", "改名", "断开", "待决定", "改动记录"]);
 });
 
 test("a server without actions shows no action buttons and nothing else changes", async ({ page }) => {

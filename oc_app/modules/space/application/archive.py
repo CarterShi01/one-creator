@@ -77,7 +77,7 @@ def read_archive(data: bytes, limits: ArchiveLimits = ArchiveLimits()) -> dict[s
             raise ValueError(f"duplicate archive path: {path[:200]}")
         files[path] = content
     roots = {path.split("/", 1)[0] for path in files}
-    if len(roots) == 1 and not roots & {"projects", "team", "work", ".oc"}:
+    if len(roots) == 1 and not roots & {"projects", "team", "work", "agents", ".oc"}:
         root = roots.pop() + "/"
         files = {path[len(root):]: content for path, content in files.items() if path.startswith(root)}
     return files

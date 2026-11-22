@@ -11,50 +11,6 @@ components:
     migration_wave: W12
     status: migrated
 
-  - id: agentgateway
-    class: shared-substrate
-    lifecycle_owner: substrate/tool-access/gateway
-    authority: Cross-product tool route and egress policy
-    consumers: [interactive-hands, oc-app]
-    state_custody: [config-as-code]
-    current_paths: [substrate/tool_access/gateway]
-    target_paths: [substrate/tool_access/gateway]
-    migration_wave: W8
-    status: migrated
-
-  - id: lark-mcp
-    class: shared-substrate
-    lifecycle_owner: substrate/tool-access/providers/lark
-    authority: Shared Lark tool protocol and persistent user token state
-    consumers: [team-operations, interactive-hands]
-    state_custody: [docker-volume://lark-data]
-    current_paths: [substrate/tool_access/providers/lark]
-    target_paths: [substrate/tool_access/providers/lark]
-    migration_wave: W8
-    status: migrated
-
-  - id: playwright-mcp
-    class: shared-substrate
-    lifecycle_owner: substrate/tool-access/providers/playwright
-    authority: Shared browser tool runtime
-    consumers: [interactive-hands, agentgateway]
-    state_custody: [stateless-browser-runtime]
-    current_paths: [substrate/tool_access/providers/playwright]
-    target_paths: [substrate/tool_access/providers/playwright]
-    migration_wave: W8
-    status: migrated
-
-  - id: github-mcp
-    class: shared-substrate
-    lifecycle_owner: substrate/tool-access/providers/github
-    authority: Private official GitHub MCP leaf and its curated upstream surface
-    consumers: [agentgateway, oc-app]
-    state_custody: [stateless-github-api-adapter]
-    current_paths: [substrate/tool_access/providers/github]
-    target_paths: [substrate/tool_access/providers/github]
-    migration_wave: W8
-    status: migrated
-
   - id: cli-proxy-api
     class: product-provider
     lifecycle_owner: substrate/inference/router
@@ -97,17 +53,6 @@ components:
     current_paths: [oc_app, distribution/package/oc_app]
     target_paths: [oc_app, distribution/package/oc_app]
     migration_wave: W9
-    status: migrated
-
-  - id: machine-catalog
-    class: shared-substrate
-    lifecycle_owner: substrate/machines
-    authority: Stable Machine identity, platform, trust zone and recovery declaration
-    consumers: [oc-app-infrastructure, ops]
-    state_custody: [git-as-code]
-    current_paths: [substrate/machines]
-    target_paths: [substrate/machines]
-    migration_wave: W7
     status: migrated
 
   - id: shared-ingress

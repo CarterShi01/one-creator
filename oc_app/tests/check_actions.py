@@ -107,7 +107,7 @@ def _catalog() -> None:
     # A ribbon asks for both kinds; declared-but-unavailable buttons stay out.
     ribbon = catalog.list_actions(kind="all")["actions"]
     assert [row["ref"] for row in ribbon] == [action.ref for action in ACTIONS if action.available]
-    assert {"agent/rename", "agent/disconnect"} <= {action.ref for action in DIRECT if not action.available}
+    assert {"agent/rename", "agent/disconnect"} <= {action.ref for action in DIRECT if action.available}
     assert all(row["command"] for row in catalog.list_actions(kind="direct")["actions"])
     # Collection buttons (target "") are listed apart from a selected object's.
     collection = catalog.list_actions("project", target="", kind="all")["actions"]
@@ -116,9 +116,10 @@ def _catalog() -> None:
     assert "project/create" not in {row["ref"] for row in selected}
     assert {"project/save", "project/create-sub", "project/use", "project/plan", "project/archive",
             "project/history"} <= {row["ref"] for row in selected}
-    # One Agent's own sessions and self-description; rename/disconnect are not available yet.
+    # One Agent's own sessions and self-description, plus renaming or disconnecting it.
     assert [row["ref"] for row in catalog.list_actions("agent", target="agent", kind="all")["actions"]] == [
-        "agent/archive-session", "agent/inventory", "agent/resume", "agent/organize-sessions"]
+        "agent/archive-session", "agent/inventory", "agent/resume", "agent/organize-sessions",
+        "agent/rename", "agent/disconnect"]
     assert [row["ref"] for row in catalog.list_actions("agent", target="", kind="all")["actions"]] == [
         "agent/connect"]
     assert [row["ref"] for row in catalog.list_actions("work", target="task")["actions"]] == [
@@ -128,7 +129,7 @@ def _catalog() -> None:
     assert [row["ref"] for row in catalog.list_actions("team", target="")["actions"]] == [
         "team/consult", "team/capture", "team/hire", "team/organize", "team/gaps"]
     assert [row["ref"] for row in catalog.list_actions("team", target="member")["actions"]] == [
-        "team/assign"]
+        "team/capture-member", "team/assign"]
     for wrong in (dict(target="file"), dict(kind="manual")):
         try:
             catalog.list_actions(**wrong)
@@ -142,7 +143,7 @@ def _catalog() -> None:
 async def _served() -> None:
     with tempfile.TemporaryDirectory(prefix="oc-actions-") as directory:
         saved = {key: os.environ.get(key) for key in ("OC_STORAGE_ROOT", "OC_AUTHORIZATION_ENFORCED")}
-        os.environ.update(OC_STORAGE_ROOT=directory, OC_AUTHORIZATION_ENFORCED="0")
+        os.environ.update(OC_STORAGE_ROOT=directory, OC_AUTHORIZATION_ENFORCED="1")
         try:
             from oc_app.bootstrap.storage import storage_runtime
             storage_runtime().initialize()

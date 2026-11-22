@@ -9,7 +9,7 @@ draft body must be one typed document (YAML)::
     profile: dev             # Team member (Profile) name
     skill: review-diff       # add_skill / update_skill only
     hand: claude-code        # add_profile only: the runtime that runs the new member
-    project: one-creator     # add_profile only (optional)
+    project: my-project      # add_profile only (optional)
     tool: read-repo-file     # bind_tool only
     binding_of: team/ops/inspect/get-role   # bind_tool only: an existing deployed Tool
     description: Review a diff before merge

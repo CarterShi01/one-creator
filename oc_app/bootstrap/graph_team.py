@@ -27,6 +27,9 @@ if TYPE_CHECKING:
 
 
 PROFILE_EXTENSION = "one-creator:profile"
+#: Node ids an approved add_profile draft mints (graph_team_drafts); seeded and
+#: core-upgraded members keep the seed's ``oc.rt.node.`` ids.
+DRAFT_PROFILE_PREFIX = "oc.rt.profile."
 TEAM_EXTENSION = "one-creator:team"
 _STRINGS = {"type": "array", "items": {"type": "string"}, "uniqueItems": True}
 _SCHEMA = {
@@ -181,6 +184,8 @@ class TeamGraphProjection:
                 plugins=tuple(metadata["plugins"]),
                 is_orchestrator=any(plan.definition.nodes[child].name == "kanban-orchestrator" for child in skills),
                 compatible_harnesses=tuple(metadata["compatible_harnesses"]),
+                origin="captured" if identity.startswith(DRAFT_PROFILE_PREFIX) else "builtin",
+                title=node.name,
                 graph_version=ProfileGraphVersion(
                     plan.definition.graph_id, identity, revision, definition_digest,
                     manifest_digest, generation_uuid, skills,

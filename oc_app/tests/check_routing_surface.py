@@ -16,20 +16,19 @@ from oc_app.app import app
 
 ROOT_REFS = (
     "agent", "project", "reconciliation", "work",
-    "infrastructure", "team", "information", "automation",
+    "team", "information", "automation",
     "account", "resident", "audit",
 )
 
 ROUTING_DESCRIPTIONS = {
     "project": "管理项目树、生命周期、资源和工作区绑定；不管理任务。",
     "work": "管理任务、状态、依赖、计划和执行租约；不管理项目方向或身份。",
-    "infrastructure": "读取机器身份、平台、信任和恢复声明。",
-    "information": "接收、丰富、分流和投递连接器事件；不存储文档。",
+    "information": "接收、分流和投递连接器事件；不存储文档。",
     "automation": "读取并处理等这个人处理的事；被指定为中控的 Agent 在这里替他值守。",
-    "resident": "记录 Agent 自己运行的自动化和外部服务连接；OC 不运行、不触发。",
+    "resident": "记录 Agent 自己运行的自动化；OC 不运行、不触发。",
 }
 
-EXPECTED_COUNTS = {"role": 69, "skill": 76, "tool": 128}
+EXPECTED_COUNTS = {"role": 67, "skill": 76, "tool": 113}
 RETIRED_PASSWORD_TOOLS = frozenset({
     "account/authenticate-account",
     "account/invite-account",
@@ -37,7 +36,7 @@ RETIRED_PASSWORD_TOOLS = frozenset({
     "account/pending-password-resets",
 })
 ROOT_TITLES_ZH = (
-    "Agent", "项目", "知识同步", "工作", "基础设施",
+    "Agent", "项目", "知识同步", "工作",
     "团队", "信息", "自动化", "账户", "常驻能力",
     "审计",
 )
@@ -110,16 +109,16 @@ async def check() -> None:
 
             listed = await wire.list_tools()
             assert tuple(tool.title for tool in listed) == (
-                "浏览 One Creator 能力",
-                "比较 One Creator 能力",
-                "打开 One Creator 能力",
-                "读取 One Creator 数据",
-                "执行 One Creator 变更",
+                "浏览 OC 能力",
+                "比较 OC 能力",
+                "打开 OC 能力",
+                "读取 OC 数据",
+                "执行 OC 变更",
             )
             assert tuple(tool.annotations.title for tool in listed) == tuple(
                 tool.title for tool in listed
             )
-            assert wire._lowlevel_server.title == "One Creator"
+            assert wire._lowlevel_server.title == "OC"
 
             english = compiled.server(locale="en-US")
             english_cards = (await english.surface.api.discover())["roles"]
@@ -135,11 +134,11 @@ async def check() -> None:
                 "ref": "project",
             }
             assert tuple(tool.title for tool in await english.build().list_tools()) == (
-                "Browse One Creator capabilities",
-                "Compare One Creator capabilities",
-                "Open a One Creator capability",
-                "Read One Creator data",
-                "Make a One Creator change",
+                "Browse OC capabilities",
+                "Compare OC capabilities",
+                "Open an OC capability",
+                "Read OC data",
+                "Make an OC change",
             )
         finally:
             if previous is None:

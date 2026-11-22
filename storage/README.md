@@ -152,8 +152,10 @@ v2 的既有 store id 和物理 path 保持不变；新增 Provider 以独立 st
 - `Location` 是一次调用内的类型化地址，领域 ref 不保存绝对路径；
 - recovery export 的 `normal_read=forbidden`，普通运行目的无法解析；
 - Core 只解析 layout 明确声明的 Provider store；外部 Agent Home 由对应软件包拥有，不通过 Core Catalog 寻址；
-- 已退役功能的 SQL 表（`task_session_binding`、`automation_*`、`hand_host_link` 等）以 `retired`
+- 已退役功能的 SQL 表（`task_session_binding`、`automation_*` 等）以 `retired`
   数据集留在 `oc-owned-resources.json`：表与行原样保留、无运行读写者，删除须另行审批；
+  经审批删除的表由 `oc_app/bootstrap/retired_schemas.py` 的 `RETIRED_DROPS` 追加一条迁移去掉
+  （如 `retired.drop.v7` 去掉 `hand_host_link`、`oc_assistant_session_binding` 与两张 `oc_schedule_*`）；
 - Layout 的每条规则都有红例，`validate_layout.py --selftest` 是结构闸。
 - Cockpit 只读 `derived/indexes/storage-health.json` safe receipt；请求路径不得运行 Doctor、Git/SQLite probe
   或递归 Desk hash。收据由 `refresh_health.py` 显式刷新，无可靠信号时标 `available: false`。

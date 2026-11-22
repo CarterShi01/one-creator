@@ -83,7 +83,7 @@ function ExactReview({ selected }: { readonly selected: string }) {
 }
 
 function PromotionReview({ project, selected }: { readonly project: string; readonly selected: string }) {
-  const projects = useInfiniteQuery(spaceQueries.index("", ""));
+  const projects = useQuery(spaceQueries.index("", ""));
   const list = useInfiniteQuery({ ...spaceQueries.knowledgePromotions(project, "pending"), enabled: !!project && !selected });
   const detail = useQuery({ ...spaceQueries.knowledgePromotion(project, selected), enabled: !!project && !!selected });
   const [pending, setPending] = useState<{ id: string; revision: number; decision: "approve" | "reject" } | null>(null);
@@ -97,9 +97,8 @@ function PromotionReview({ project, selected }: { readonly project: string; read
   });
   return <>
     <label>项目<select value={project} onChange={(event) => navigateMobileHref(href("promotion", event.target.value ? { project: event.target.value } : {}))}>
-      <option value="">选择项目</option>{projects.data?.pages.flatMap((page) => page.projects).map((value) => <option key={value.slug} value={value.slug}>{value.title}</option>)}
+      <option value="">选择项目</option>{projects.data?.projects.map((value) => <option key={value.slug} value={value.slug}>{value.title}</option>)}
     </select></label>
-    {projects.hasNextPage ? <button disabled={projects.isFetchingNextPage} onClick={() => void projects.fetchNextPage()}>更多项目</button> : null}
     {projects.isError ? <Failure retry={() => void projects.refetch()} /> : null}
     {project && !selected ? list.isPending ? <p role="status">正在读取待保存资料…</p> : list.isError && !list.data ? <Failure retry={() => void list.refetch()} />
       : <><div className="oc-mobile-next__list">{list.data?.pages.flatMap((page) => page.promotions).map((promotion) => <article key={promotion.promotion_id}>

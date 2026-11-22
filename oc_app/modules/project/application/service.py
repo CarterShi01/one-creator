@@ -2,17 +2,16 @@
 
 from __future__ import annotations
 
-import re
 from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from typing import Any
 from urllib.parse import unquote
+from oc_app.kernel.references import PROJECT_EDITABLE_COLLECTIONS
 from oc_app.platform.change_emission import emit_change
 from oc_app.platform.resource_changes import ChangePublisher
 
 from . import commands
-from .navigation import ManagedProjectNavigation
 from .ports import ProjectRepository
 
 
@@ -34,25 +33,11 @@ class ProjectApplication:
     actor_ref: Callable[[], str] | None = None
     on_project_created: Callable[[Any], None] | None = None
     type_role_resolver: Callable[[list[str]], dict] | None = None
-    navigation_producer: ManagedProjectNavigation | None = None
     changes: ChangePublisher | None = None
 
     def navigation_snapshot(self) -> dict:
         from .navigation import navigation_snapshot
         return navigation_snapshot(self)
-
-    def review_navigation(self, *, idempotency_key: str, correlation_id: str,
-                          expires_at: str) -> dict:
-        if self.navigation_producer is None:
-            raise ValueError("managed_project_navigation_unavailable")
-        return self.navigation_producer.review(
-            idempotency_key=idempotency_key, correlation_id=correlation_id, expires_at=expires_at,
-        )
-
-    def commit_navigation(self, review: dict, *, approval_ref: str) -> dict:
-        if self.navigation_producer is None:
-            raise ValueError("managed_project_navigation_unavailable")
-        return self.navigation_producer.commit(review, approval_ref=approval_ref)
 
     def list_projects(self) -> dict:
         rows = self.repository.projects()
@@ -153,38 +138,15 @@ class ProjectApplication:
         self._require_promotion_type_roles(promotion_id)
         return self._knowledge().decide(promotion_id, **command)
 
-    def list_context(self, subject_ref: str, *, path: str = "", limit: int = 200) -> dict:
-        slug = self._context_subject(subject_ref, write=False)
-        return self._context_store().list(slug, path, limit=limit)
-
-    def read_context(self, subject_ref: str, *, ref: str, byte_budget: int = 262_144) -> dict:
-        slug = self._context_subject(subject_ref, write=False)
-        return self._context_store().read(
-            slug, self._context_path(slug, ref), byte_budget=byte_budget)
-
-    def write_context(self, subject_ref: str, *, ref: str, body: str,
-                      expected_etag: str | None = None) -> dict:
-        slug = self._context_subject(subject_ref, write=True)
-        self._require_type_roles(self.repository.project(slug).types)
-        result = self._context_store().write(
-            slug, self._context_path(slug, ref), body, expected_etag=expected_etag)
-        emit_change(self.changes, "project", f"project://{slug}", outcome=result)
-        return result
-
-    def append_context(self, subject_ref: str, *, destination: str, body: str,
-                       title: str | None = None, expected_etag: str | None = None) -> dict:
-        slug = self._context_subject(subject_ref, write=True)
-        self._require_type_roles(self.repository.project(slug).types)
-        result = self._context_store().append(
-            slug, self._context_path(slug, destination), body, title=title,
-            expected_etag=expected_etag)
-        emit_change(self.changes, "project", f"project://{slug}", outcome=result)
-        return result
-
-    # Resource is the public product term. Context remains the storage
-    # protocol and a short-lived compatibility operation name.
     def list_resources(self, subject_ref: str, *, path: str = "", limit: int = 200) -> dict:
-        return self.list_context(subject_ref, path=path, limit=limit)
+        slug = self._resource_subject(subject_ref, write=False)
+        listing = self._resource_store().list(slug, self._resource_path(slug, path), limit=limit)
+        if not path.strip("/"):
+            # The folders a person edits are named once, by the owner.
+            listing = {**listing, "entries": [
+                {**entry, "editable": entry.get("name") in PROJECT_EDITABLE_COLLECTIONS}
+                for entry in listing.get("entries", [])]}
+        return listing
 
     def read_resource(self, subject_ref: str, *, ref: str,
                       byte_budget: int = 262_144,
@@ -195,9 +157,9 @@ class ProjectApplication:
             raise ValueError("tail_bytes must be an integer between 0 and 1048576")
         if tail_bytes > byte_budget:
             raise ValueError("tail_bytes must not exceed byte_budget")
-        slug = self._context_subject(subject_ref, write=False)
-        value = self._context_store().read(
-            slug, self._context_path(slug, ref),
+        slug = self._resource_subject(subject_ref, write=False)
+        value = self._resource_store().read(
+            slug, self._resource_path(slug, ref),
             byte_budget=1_048_576 if tail_bytes else byte_budget,
         )
         return self._tail_resource_view(value, tail_bytes) if tail_bytes else value
@@ -224,17 +186,20 @@ class ProjectApplication:
 
     def write_resource(self, subject_ref: str, *, ref: str, body: str,
                        expected_etag: str | None = None) -> dict:
-        return self.write_context(
-            subject_ref, ref=ref, body=body, expected_etag=expected_etag,
-        )
+        slug = self._resource_subject(subject_ref, write=True)
+        self._require_type_roles(self.repository.project(slug).types)
+        result = self._resource_store().write(
+            slug, self._resource_path(slug, ref), body, expected_etag=expected_etag)
+        emit_change(self.changes, "project", f"project://{slug}", outcome=result)
+        return result
 
     def upload_resource(self, subject_ref: str, *, ref: str, content: str,
                         encoding: str = "base64",
                         expected_etag: str | None = None) -> dict:
-        slug = self._context_subject(subject_ref, write=True)
+        slug = self._resource_subject(subject_ref, write=True)
         self._require_type_roles(self.repository.project(slug).types)
-        result = self._context_store().upload(
-            slug, self._context_path(slug, ref), content, encoding=encoding,
+        result = self._resource_store().upload(
+            slug, self._resource_path(slug, ref), content, encoding=encoding,
             expected_etag=expected_etag,
         )
         emit_change(self.changes, "project", f"project://{slug}", outcome=result)
@@ -243,24 +208,29 @@ class ProjectApplication:
     def append_resource(self, subject_ref: str, *, destination: str, body: str,
                         title: str | None = None,
                         expected_etag: str | None = None) -> dict:
-        return self.append_context(
-            subject_ref, destination=destination, body=body, title=title,
-            expected_etag=expected_etag,
-        )
-
-    def mkdir_resource(self, subject_ref: str, *, path: str) -> dict:
-        slug = self._context_subject(subject_ref, write=True)
+        slug = self._resource_subject(subject_ref, write=True)
         self._require_type_roles(self.repository.project(slug).types)
-        result = self._context_store().mkdir(slug, self._context_path(slug, path))
+        result = self._resource_store().append(
+            slug, self._resource_path(slug, destination), body, title=title,
+            expected_etag=expected_etag)
+        emit_change(self.changes, "project", f"project://{slug}", outcome=result)
+        return result
+
+    # Folders, moves and recycling are the page's own operations and stay
+    # inside the editable folders (notes, resources).
+    def mkdir_resource(self, subject_ref: str, *, path: str) -> dict:
+        slug = self._resource_subject(subject_ref, write=True)
+        self._require_type_roles(self.repository.project(slug).types)
+        result = self._resource_store().mkdir(slug, self._editable_path(slug, path))
         emit_change(self.changes, "project", f"project://{slug}", outcome=result)
         return result
 
     def move_resource(self, subject_ref: str, *, source: str, target: str,
                       expected_etag: str) -> dict:
-        slug = self._context_subject(subject_ref, write=True)
+        slug = self._resource_subject(subject_ref, write=True)
         self._require_type_roles(self.repository.project(slug).types)
-        result = self._context_store().move(
-            slug, self._context_path(slug, source), self._context_path(slug, target),
+        result = self._resource_store().move(
+            slug, self._editable_path(slug, source), self._editable_path(slug, target),
             expected_etag=expected_etag,
         )
         emit_change(self.changes, "project", f"project://{slug}", outcome=result)
@@ -268,22 +238,12 @@ class ProjectApplication:
 
     def trash_resource(self, subject_ref: str, *, path: str,
                        expected_etag: str) -> dict:
-        slug = self._context_subject(subject_ref, write=True)
+        """Delete a page or folder; it is found again in the space history."""
+        slug = self._resource_subject(subject_ref, write=True)
         self._require_type_roles(self.repository.project(slug).types)
-        result = self._context_store().trash(
-            slug, self._context_path(slug, path), expected_etag=expected_etag,
+        result = self._resource_store().trash(
+            slug, self._editable_path(slug, path), expected_etag=expected_etag,
         )
-        emit_change(self.changes, "project", f"project://{slug}", outcome=result)
-        return result
-
-    def restore_resource(self, subject_ref: str, *, collection: str,
-                         trash_id: str) -> dict:
-        slug = self._context_subject(subject_ref, write=True)
-        self._require_type_roles(self.repository.project(slug).types)
-        if collection not in {"notes", "resources", "product", "design", "adr",
-                              "research", "runbook", "reference"}:
-            raise ValueError("unsupported Project Resource collection")
-        result = self._context_store().restore(slug, collection, trash_id)
         emit_change(self.changes, "project", f"project://{slug}", outcome=result)
         return result
 
@@ -312,55 +272,21 @@ class ProjectApplication:
         hits = self.resource_search.find(query.strip(), projects=sorted(visible), limit=limit)
         return {"query": query.strip(), "mode": "semantic", "hits": hits, "count": len(hits)}
 
-    def ingest_resource_adr(self, *, project: str, markdown: str) -> dict:
-        frontmatter = self._adr_frontmatter(markdown)
-        identifier = frontmatter.get("id")
-        if not identifier:
-            raise ValueError("ADR frontmatter requires id/title/status")
-        statement = self._adr_y_statement(markdown)
-        entry = (
-            f"- ADR {identifier} [{frontmatter.get('status', '?')}] "
-            f"{frontmatter.get('title', '')}"
-            + (f" — {statement}" if statement else "")
-        )
-        subject = f"project://{project}"
-        destination = "resources/memory/memory.md"
-        try:
-            current = self.read_resource(
-                subject, ref=f"{subject}/context/{destination}",
-                byte_budget=1_048_576,
-            )
-        except FileNotFoundError:
-            body = "## ADRs(从 repo 吸收)\n" + entry
-        else:
-            if entry in str(current.get("content") or ""):
-                return {
-                    "ref": f"{subject}/context/{destination}", "project": project,
-                    "adr": identifier, "title": frontmatter.get("title"),
-                    "deduped": True, "appended_bytes": 0,
-                }
-            body = entry
-        result = self.append_resource(subject, destination=destination, body=body)
-        return {
-            **result, "project": project, "adr": identifier,
-            "title": frontmatter.get("title"), "deduped": False,
-        }
-
-    def _context_subject(self, subject_ref: str, *, write: bool) -> str:
+    def _resource_subject(self, subject_ref: str, *, write: bool) -> str:
         value = str(subject_ref)
         if not value.startswith("project://"):
-            raise ValueError("ProjectContext subject_ref must be a project:// ref")
+            raise ValueError("a Project Resource subject_ref must be a project:// ref")
         slug = value.removeprefix("project://")
         project = self.repository.project(slug)
         if self.context_authorize is not None:
             self.context_authorize(slug, write)
         if write and project.status == "archived":
-            raise PermissionError(f"archived Project context is read-only: project://{slug}")
+            raise PermissionError(f"an archived Project is read-only: project://{slug}")
         return slug
 
-    def _context_store(self):
+    def _resource_store(self):
         if self.context_storage is None:
-            raise RuntimeError("ProjectContext storage is not configured")
+            raise RuntimeError("Project Resource storage is not configured")
         return self.context_storage
 
     def _knowledge(self):
@@ -396,34 +322,34 @@ class ProjectApplication:
         self._require_type_roles(self.repository.project(slug).types)
 
     @staticmethod
-    def _adr_frontmatter(markdown: str) -> dict[str, str]:
-        match = re.match(r"\s*---\n(.*?)\n---", str(markdown or ""), re.S)
-        found: dict[str, str] = {}
-        if not match:
-            return found
-        for line in match.group(1).splitlines():
-            item = re.match(r'\s*([A-Za-z_]+):\s*"?([^"\n]+?)"?\s*$', line)
-            if item and item.group(1) in {"id", "title", "status", "date"}:
-                found[item.group(1)] = item.group(2).strip()
-        return found
+    def _resource_path(slug: str, ref: str) -> str:
+        """One Project file path from any of its spellings.
 
-    @staticmethod
-    def _adr_y_statement(markdown: str) -> str:
-        match = re.search(
-            r"^>\s*\*\*Y-statement[^*]*\*\*\s*[:：]?\s*(.+)$",
-            str(markdown or ""), re.M,
-        )
-        return match.group(1).strip().rstrip("。").strip()[:300] if match else ""
-
-    @staticmethod
-    def _context_path(slug: str, ref: str) -> str:
-        prefix = f"project://{slug}/context/"
+        Accepted: a path inside the Project (``notes/a.md``), the space path
+        (``projects/<slug>/notes/a.md``; curated documents live under
+        ``documents/<genre>/``) and the ``project://<slug>/context/`` ref.
+        """
         value = str(ref)
+        prefix = f"project://{slug}/context/"
         if value.startswith(prefix):
-            return unquote(value[len(prefix):])
+            return unquote(value[len(prefix):]).strip("/")
         if "://" in value:
-            raise PermissionError("context ref belongs to another subject")
-        return value.strip("/")
+            raise PermissionError("Project Resource ref belongs to another subject")
+        value = value.strip("/")
+        if value.startswith("projects/"):
+            owner, _, value = value.removeprefix("projects/").partition("/")
+            if owner != slug:
+                raise PermissionError("Project Resource path belongs to another Project")
+            head, _, tail = value.partition("/")
+            if head == "documents":
+                value = tail
+        return value
+
+    def _editable_path(self, slug: str, ref: str) -> str:
+        value = self._resource_path(slug, ref)
+        if value.partition("/")[0] not in PROJECT_EDITABLE_COLLECTIONS or "/" not in value:
+            raise ValueError("pages, folders, moves and recycling stay inside notes/ or resources/")
+        return value
 
 
 __all__ = ["ProjectApplication", "utc_now"]

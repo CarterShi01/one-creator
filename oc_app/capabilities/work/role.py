@@ -6,7 +6,7 @@ from oc_app.capabilities.access import services
 
 from .actions import action_skills
 from .claim import ClaimRole
-from .execution import RootTaskExecutionRole, TaskExecutionRole
+from .execution import RootTaskExecutionRole, TaskContextRole, TaskExecutionRole
 from .planning_role import PlanningRole
 
 
@@ -38,7 +38,8 @@ class ReadyTasks(Tool):
         super().__init__(name="ready-tasks", description="List Tasks whose dependencies are complete.", read_only=True)
 
     async def invoke(self, project: str | None = None, limit: int = 200) -> dict:
-        return services(self).work_api.ready_tasks(project=project, limit=limit)
+        return services(self).work_api.list_tasks(project=project, limit=min(int(limit), 500),
+                                                  ready=True)
 
 
 class TaskGraph(Tool):
@@ -227,11 +228,12 @@ class WorkRole(Role):
                 "completed dependencies; do not create parallel lifecycle or dependency state. "
                 "A complete affair is one Root Task plus its transitive dependency closure; derive "
                 "that Root as the unique final sink and never persist separate membership. "
-                "Enter `planning` to preview and commit a small Task DAG. Task Sessions enter "
+                "Enter `planning` to preview and commit a small Task DAG. An Agent executing a Task enters "
                 "task-execution or root-task-execution from Work's server-selected execution "
                 "descriptor; do not guess Root identity or bypass their Publications."
             ),
-            children=[PlanningRole(), TaskExecutionRole(), RootTaskExecutionRole(), ClaimRole()],
+            children=[PlanningRole(), TaskExecutionRole(), RootTaskExecutionRole(), TaskContextRole(),
+                      ClaimRole()],
             skills=action_skills(),
             tools=[
                 ListTasks(), GetTask(), ReadyTasks(), TaskGraph(), CreateTask(), UpdateTask(),

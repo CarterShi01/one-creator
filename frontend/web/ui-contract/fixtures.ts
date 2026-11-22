@@ -14,6 +14,44 @@ export const quietAttentionFixture = {
   ok: true, schema: "oc.attention/1", items: [], waiting: 0, modules: quietModules, observed_at: "2026-09-01T21:00:00+08:00",
 };
 
+/**
+ * The current setup contract (`oc.agent-setup/3`) as `distribution/bundle/setup.py`
+ * serves it on `/api/setup` and `/v1/distribution/setup`: the exact lines per
+ * known Agent and the one sentence every OC page shows.
+ */
+export function setupContractV3(origin: string) {
+  const endpoint = `${origin}/mcp`;
+  return {
+    schema_version: "oc.agent-setup/3", product: "ContextOctopus", oc_origin: origin,
+    setup_url: `${origin}/setup`, contract_url: `${origin}/api/setup`,
+    connect: { schema: "oc.agent-connect/1", preferred: "direct_mcp",
+      summary: "Connecting an Agent is one MCP endpoint and one browser consent.",
+      steps: [`Add ${endpoint} to this Agent as a streamable-http MCP server named oc.`, "Start the Agent's MCP sign-in.", "Call work/claim/register-agent once."],
+      not_needed: ["OC Client", "a local OC", "a bearer token"] },
+    direct_mcp: { schema: "oc.direct-mcp-setup/1", preferred: true, endpoint, transport: "streamable-http",
+      authorization: "oauth-authorization-code-pkce", browser_confirmation: true,
+      clients: [
+        { id: "claude", label: "Claude Code", connection_name: "oc", add_command: `claude mcp add --transport http oc ${endpoint}`,
+          login_command: "/mcp", completion: "Run /mcp inside Claude Code and authenticate in the browser",
+          lines: [`claude mcp add --transport http oc ${endpoint}`], then: "然后在 Claude Code 里输入 /mcp，选择 oc，在浏览器里同意一次。" },
+        { id: "codex", label: "Codex", connection_name: "oc", add_command: `codex mcp add oc --url ${endpoint}`,
+          login_command: "codex mcp login oc", completion: "codex mcp list reports OAuth",
+          lines: [`codex mcp add oc --url ${endpoint}`, "codex mcp login oc"], then: "第二行会打开浏览器，在里面同意一次。" },
+      ],
+      instruction: `请把你自己接入我的 OC：把 ${endpoint} 添加为名为 oc 的 MCP 服务（streamable-http），然后发起它的 MCP 登录，我会在浏览器里同意一次。连接成功后调用一次 work/claim/register-agent 登记你自己。不要向我要密码或 token；做不到的步骤如实告诉我。完整说明在 ${origin}/setup 。`,
+      generic: "Add the endpoint as a streamable-http MCP server named oc and start the Agent's own MCP sign-in.",
+      after_connect: { tool: "work/claim/register-agent", instruction: "Call register-agent once." } },
+    dispatch: { schema: "oc.agent-dispatch/2", role: "work/claim",
+      tools: { register: "work/claim/register-agent", next: "work/claim/next-task", report: "work/claim/report-progress",
+        ask: "work/claim/ask-human", submit: "work/claim/submit-task", release: "work/claim/release-task" },
+      when: "Only when your person tells you to take work from OC.",
+      instruction: "Open OC through its connector, enter work/claim and call next-task with your agent id." },
+    agents: [{ name: "claude", label: "Claude Code", mcp: "supported" }, { name: "codex", label: "Codex", mcp: "supported" }],
+    consent: { mcp: { required: true, scope: "当前机器和当前 Agent 的 MCP 访问" } },
+    limitations: ["原生 IDE 自动 Session 捕获不支持。"],
+  };
+}
+
 export async function mockProbeApi(page: Page) {
   await page.route("**/v1/changes", (route) => route.fulfill({ status: 503, json: { detail: "UI fixture uses degraded realtime" } }));
   await page.route("**/v1/attention", (route) => route.fulfill({ json: quietAttentionFixture }));
@@ -33,6 +71,8 @@ export async function mockProbeApi(page: Page) {
       official_origin: "https://contextoctopus.example", public_origin: null,
     }),
   }));
+  // The signed-in pages read the setup contract through /v1 (round two, 06-F7).
+  await page.route("**/v1/distribution/setup", (route) => route.fulfill({ json: setupContractV3(new URL(route.request().url()).origin) }));
   await page.route("**/health/live", (route) => route.fulfill({
     contentType: "application/json",
     body: JSON.stringify({ ok: true, facade: "OC App test facade" }),
@@ -48,7 +88,7 @@ export async function mockProbeApi(page: Page) {
         kind: "founder",
         id: "e2e",
         identity: { email: "builder@example.com", display_name: "Private Builder" },
-        permissions: ["automation.manage", "team.govern", "team.optimize", "information.manage", "architecture.use", "runtime.infrastructure"],
+        permissions: ["automation.manage", "team.govern", "information.manage", "architecture.use", "runtime.infrastructure"],
       },
     }),
   }));
@@ -140,15 +180,38 @@ export function spaceAuthorityFixture(space: SpaceFixture = m5SpacePageFixture) 
   }
   return {
     projects: { projects },
-    // 「培养中」: a pending draft would add this member.
-    roster: { count: roles.length, roles, groups: { 培养中: 1 }, candidates: [{
-      name: "release-check", description: "发版前逐项核对签名、安装与回滚。", hand: "claude-code", project: "one-creator",
-      group: "培养中", status: "candidate", draft_id: "draft-m8", title: "招新：发布检查", created_at: "2026-09-04T13:00:00+08:00",
-    }] },
+    // Every listed member says where it came from (round two, `origin`); 「培养中」: a pending draft would add this member.
+    roster: { count: roles.length, roles: roles.map((role) => ({ ...role, title: role.name, origin: "builtin" })),
+      groups: { 内置: roles.length, 我沉淀的: 0, 培养中: 1 }, candidates: [M8_CANDIDATE] },
     resources: { resources },
     drafts: { drafts: portal.drafts ?? [] },
     catalog: { buckets, findings: space.infra_findings, health_available: true },
   };
+}
+
+/** A pending add_profile draft: its member is listed as 培养中. */
+const M8_CANDIDATE = {
+  name: "release-check", description: "发版前逐项核对签名、安装与回滚。", hand: "claude-code", project: "one-creator",
+  group: "培养中", status: "candidate", draft_id: "draft-m8", title: "招新：发布检查", created_at: "2026-09-04T13:00:00+08:00",
+};
+
+/**
+ * `GET /v1/team/roster` as the server projects it from an accepted Team tree
+ * (graph_team.TeamGraphProjection): one row per profile, titled by its node
+ * name, `captured` when an approved draft minted it (`oc.rt.profile.*`).
+ */
+export function teamRosterFromTree(tree: { catalog: { nodes: ReadonlyArray<{ ref: string; name: string; kind: string }> };
+  identities: ReadonlyArray<{ ref: string; node_id: string; profile_id?: string }>; roster: ReadonlyArray<Record<string, unknown>> },
+  candidates: ReadonlyArray<Record<string, unknown>> = []) {
+  const roles = tree.roster.map((row) => {
+    const version = row.graph_version as { node_id?: string } | undefined;
+    const identity = tree.identities.find((item) => item.node_id === version?.node_id || item.profile_id === row.name);
+    const node = tree.catalog.nodes.find((item) => item.ref === identity?.ref);
+    const origin = String(identity?.node_id ?? "").startsWith("oc.rt.profile.") ? "captured" : "builtin";
+    return { ...row, title: node?.name ?? String(row.name), origin };
+  });
+  const count = (origin: string) => roles.filter((row) => row.origin === origin).length;
+  return { count: roles.length, roles, groups: { 内置: count("builtin"), 我沉淀的: count("captured"), 培养中: candidates.length }, candidates };
 }
 
 /** Serve the `/v1` reads behind Space pages (`/v1/projects`, Team, Operations catalog). */
@@ -160,7 +223,6 @@ export async function mockSpaceAuthorities(page: Page, space: SpaceFixture = m5S
   await page.route("**/v1/team/roster", get(() => raw.roster));
   await page.route("**/v1/team/resources", get(() => raw.resources));
   await page.route("**/v1/team/drafts", get(() => raw.drafts));
-  await page.route("**/v1/operations/catalog", get(() => raw.catalog));
 }
 
 export async function mockM5Api(page: Page) {
@@ -361,8 +423,13 @@ export async function mockM8OperationsApi(page: Page) {
       await route.fulfill({ contentType: "application/json", body: JSON.stringify(m8TeamTreeFixture) });
       return;
     }
-    // Space authorities (`mockSpaceAuthorities`) own the roster, resources and drafts reads.
-    if (route.request().method() === "GET" && /\/v1\/team\/(roster|resources|drafts)$/.test(path)) {
+    // The roster is the accepted tree's members (what the server projects), plus the pending candidate.
+    if (path.endsWith("/roster") && route.request().method() === "GET") {
+      await route.fulfill({ json: teamRosterFromTree(m8TeamTreeFixture, [M8_CANDIDATE]) });
+      return;
+    }
+    // Space authorities (`mockSpaceAuthorities`) own the resources and drafts reads.
+    if (route.request().method() === "GET" && /\/v1\/team\/(resources|drafts)$/.test(path)) {
       await route.fallback();
       return;
     }
@@ -484,7 +551,7 @@ const m9KnowledgeRun = {
   state: "awaiting_review", revision: 2,
   source_summary: [{ source_ref: "upload://fixture-conversation", title: "DP 复盘会话", candidate_items: 2 }],
   candidate_coverage: { "upload://fixture-conversation": ["evidence-1", "evidence-2"] },
-  plan_digest: "a".repeat(64), allowed_decisions: ["approve_exact", "dismiss", "request_changes", "abort"], receipts: [],
+  plan_digest: "a".repeat(64), allowed_decisions: ["approve_exact", "dismiss", "abort"], receipts: [],
   created_at: "2026-11-05T08:00:00Z", updated_at: "2026-11-05T08:00:01Z",
   plan: { schema_version: "oc.reconcile-plan/1", plan_ref: `rplan_${"2".repeat(32)}`,
     run_ref: `rrun_${"1".repeat(32)}`, plan_digest: "a".repeat(64), created_at: "2026-11-05T08:00:01Z",
@@ -496,7 +563,6 @@ const m9KnowledgeRun = {
 
 export const m9AgentKnowledgeFixture = {
   schema_version: "oc.agent-knowledge/1", observed_at: "2026-11-05T08:00:00Z", availability: "upload-only",
-  agents: [], sources: [],
   projects: [{ slug: "algorithm_practice", title: "algorithm_practice" }], runs: [],
 } as const;
 
@@ -525,7 +591,7 @@ export async function mockM9AgentApi(page: Page) {
       { session_ref: `rrun_${"1".repeat(32)}`, title: "DP 复盘会话", session_at: "2026-11-05T08:00:00Z", agent: claude,
         project: "algorithm_practice", summary: "比较三道题的状态定义耗时", outputs: [{ kind: "page", ref: null, title: "复盘", state: decided ? "written" : "planned" }],
         status: decided ? "archived" : "pending", status_label: decided ? "已归档" : "待你批准", state: decided ? "finalized" : "awaiting_review",
-        plan_digest: "a".repeat(64), allowed_decisions: decided ? [] : ["approve_exact", "dismiss", "request_changes", "abort"],
+        plan_digest: "a".repeat(64), allowed_decisions: decided ? [] : ["approve_exact", "dismiss", "abort"],
         created_at: "2026-11-05T08:00:00Z", updated_at: "2026-11-05T08:00:01Z" },
       { session_ref: `rrun_${"4".repeat(32)}`, title: "随手问的 Git 用法", session_at: "2026-11-01T08:00:00Z", agent: claude,
         project: null, summary: "没有值得留下的内容", outputs: [], status: "not_archived", status_label: "不归档", state: "dismissed",
@@ -563,16 +629,6 @@ export async function mockM6TodayApi(page: Page) {
   let disposition: Record<string, unknown> | null = null;
   await page.route("**/v1/notifications/capabilities", (route) => route.fulfill({ json: { ok: true, configured: false, public_key: "", minimum_severities: ["high", "critical"] } }));
   await page.route("**/v1/notifications/subscriptions", (route) => route.fulfill({ json: { ok: true, subscriptions: [] } }));
-  await page.route("**/v1/resident/{providers,connections?*}", (route) => route.fulfill({ json: {
-    schema: "oc.resident-connections-page/1", observed_at: "2026-09-06T09:30:00+08:00", partial: false, sources: [],
-    providers: [{ ref: "resident-provider://external-fixture", kind: "external", display_name: "External Agent", state: "ready", control_mode: "agent-reported", offers: ["connection.inbound", "connection.application", "connection.outbound"], supported_actions: ["read"], observed_at: "2026-09-06T09:30:00+08:00", freshness: { state: "fresh", ttl_seconds: 60 } }],
-    connections: [
-      { ref: "resident-connection://external-fixture/lark-ingress", provider_ref: "resident-provider://external-fixture", name: "飞书群消息", kind: "connector", direction: "inbound", state: "declared", description: "通过飞书长连接接收群消息。", implementation: "LangBot", evidence: "外部上报；运行健康由系统页观测", detail_code: "", observed_at: "2026-09-06T09:30:00+08:00", control_mode: "agent-reported", supported_actions: ["read"], freshness: { state: "fresh" } },
-      { ref: "resident-connection://external-fixture/feed-ingress", provider_ref: "resident-provider://external-fixture", name: "新闻与订阅源", kind: "connector", direction: "inbound", state: "declared", description: "周期采集异构新闻和订阅源。", implementation: "RSSHub", evidence: "外部上报；运行健康由系统页观测", detail_code: "", observed_at: "2026-09-06T09:30:00+08:00", control_mode: "agent-reported", supported_actions: ["read"], freshness: { state: "fresh" } },
-      { ref: "resident-connection://external-fixture/oc-app", provider_ref: "resident-provider://external-fixture", name: "OC App · Contexture", kind: "tool-plane", direction: "internal", state: "connected", description: "访问 One-Creator 权威业务对象。", implementation: "OC MCP", evidence: "外部上报", detail_code: "", observed_at: "2026-09-06T09:30:00+08:00", control_mode: "agent-reported", supported_actions: ["read"], freshness: { state: "fresh" } },
-      { ref: "resident-connection://external-fixture/lark-outgress", provider_ref: "resident-provider://external-fixture", name: "飞书回复与通知", kind: "connector", direction: "outbound", state: "declared", description: "消费 Information Outbox。", implementation: "Feishu OpenAPI", evidence: "外部上报；运行健康由系统页观测", detail_code: "", observed_at: "2026-09-06T09:30:00+08:00", control_mode: "agent-reported", supported_actions: ["read"], freshness: { state: "fresh" } },
-    ],
-  } }));
   await page.route("**/v1/messages/*/*", async (route) => {
     const request = route.request();
     const operation = /\/(read|snooze|acknowledge)$/.exec(new URL(request.url()).pathname)?.[1];
@@ -661,7 +717,7 @@ export async function mockM6KnowledgeSystemApi(page: Page) {
   // Account credentials: one program credential plus the admitted client Machines
   // that Agent connections join to Provider Hosts.
   const hands: Record<string, unknown>[] = [
-    { label: "studio-mac", engine: "codex", issued_at: "2026-09-01T10:00:00+08:00", last_seen: "2026-09-01T20:50:00+08:00", revoked: false },
+    { label: "studio-mac", engine: "codex", kind: "hand", issued_at: "2026-09-01T10:00:00+08:00", last_seen: "2026-09-01T20:50:00+08:00", revoked: false },
     ...["singapore-2", "beijing-public-host", "new-studio"].map((name) => ({
       label: `client-${name}`, engine: "client", kind: "client", machine_ref: `machine://${name}`,
       issued_at: "2026-09-01T10:00:00+08:00", last_seen: name === "new-studio" ? null : "2026-09-05T07:45:00Z", revoked: false,
@@ -686,6 +742,12 @@ export async function mockM6KnowledgeSystemApi(page: Page) {
     const hand = hands.find((item) => item.label === label); if (hand) hand.revoked = true;
     return route.fulfill({ contentType: "application/json", body: JSON.stringify({ ok: true, note: "已撤销；最多 60 秒完全失效。" }) });
   });
+  // 已允许 on Agent › 接入新 Agent revokes one device session or older program key.
+  await page.route("**/v1/account/credentials/*/*", (route) => {
+    const label = decodeURIComponent(new URL(route.request().url()).pathname.split("/").at(-1) ?? "");
+    const hand = hands.find((item) => item.label === label); if (hand) hand.revoked = true;
+    return route.fulfill({ contentType: "application/json", body: JSON.stringify({ ok: true }) });
+  });
   await page.route("**/v1/storage/health", (route) => route.fulfill({ contentType: "application/json", body: JSON.stringify({ available: true, stale: true, generated_at: "2026-09-01T20:00:00+08:00", age_seconds: 3900, ok: false, items: { beijing: { available: true, ok: false, metrics: { mount_ok: true, usage_percent: 94 }, target_ref: "infra://storage/beijing" }, archive: { available: false, ok: null, metrics: {} } }, summary: { total: 2, healthy: 0, unhealthy: 1, unavailable: 1 } }) }));
   // The contract fixture is not run by the installed runtime, so it has no access address to manage.
   await page.route("**/v1/system/address", (route) => route.fulfill({ contentType: "application/json", body: JSON.stringify({
@@ -696,13 +758,6 @@ export async function mockM6KnowledgeSystemApi(page: Page) {
     schema: "oc.instance-update/1", managed: false, automatic: false,
     current_release: null, current_version: null, phase: "idle", can_update: false,
   } }));
-  await page.route("**/v1/system/external-tools", (route) => route.fulfill({ contentType: "application/json", body: JSON.stringify({
-    schema: "oc.external-tools/1", observed_at: "2026-09-01T21:05:00+08:00", source: { ok: true, state: "ok" }, count: 2,
-    external_tools: [
-      { binding_id: "a-win", target: "a-win", route: "/bindings/a-win", role_ref: "team/windows-vps-operation/windows-ui", state: "ready", declared_tool_count: 19, contract_digest: "sha256:declared", observed_tool_count: 19, observed_digest: "sha256:observed", last_initialized: "2026-09-01T21:04:00+08:00", last_success: "2026-09-01T21:04:30+08:00", last_failure: null, error: null, next_retry: null, deployed_unit_ref: "deployed-unit://core/agentgateway" },
-      { binding_id: "a-cu", target: "a-cu", route: "/bindings/a-cu", role_ref: "team/windows-vps-operation/computer-use", state: "unavailable", declared_tool_count: 9, contract_digest: "sha256:declared", observed_tool_count: null, observed_digest: null, last_initialized: null, last_success: null, last_failure: "2026-09-01T21:04:20+08:00", error: "target unavailable", next_retry: "2026-09-01T21:05:20+08:00", deployed_unit_ref: "deployed-unit://core/agentgateway" },
-    ],
-  }) }));
 }
 
 export async function mockReportedAutomationApi(page: Page) {

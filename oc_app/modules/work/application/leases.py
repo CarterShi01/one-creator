@@ -19,6 +19,7 @@ operation or sweep finishes the job.
 from __future__ import annotations
 
 import hashlib
+import re
 import secrets
 from collections.abc import Callable
 from dataclasses import dataclass, field
@@ -50,8 +51,8 @@ from ..policies.task_lease import (
     wake_level,
 )
 
-#: An Autopilot asks every few seconds; quieter than this means it is not running.
-SPRITE_ONLINE_SECONDS = 90
+#: A hosted Agent asks every few seconds; quieter than this means it is not running.
+HOSTED_ONLINE_SECONDS = 90
 #: How often an Autopilot's frequent calls may rewrite its presence row.
 _PRESENCE_TOUCH_SECONDS = 30
 from .service import WorkActor
@@ -117,6 +118,21 @@ def _flag(value: object, label: str) -> bool:
     if not isinstance(value, bool):
         raise ValueError(f"{label} must be true or false")
     return value
+
+
+#: Agent kinds a registered OAuth client name reveals (05-F9); anything else is unknown.
+_CLIENT_NAME_KINDS = (
+    (re.compile(r"claude", re.I), "claude-code"),
+    (re.compile(r"codex", re.I), "codex"),
+    (re.compile(r"copilot", re.I), "copilot"),
+    (re.compile(r"(?:^|[^a-z0-9])pi(?:$|[^a-z0-9])", re.I), "pi"),
+)
+
+
+def agent_kind_from_client_name(name: object) -> str:
+    """The Agent kind its OAuth client registered under, or ``unknown``; never guessed further."""
+    text = str(name or "")
+    return next((kind for pattern, kind in _CLIENT_NAME_KINDS if pattern.search(text)), "unknown")
 
 
 @dataclass(slots=True)
@@ -494,6 +510,22 @@ class WorkLeaseApplication:
         self._attend("resolve_waiting", closed, at=now)
         return closed
 
+    def end_task_leases(self, task_id: str) -> int:
+        """A person finished or archived the Task: end its open lease now.
+
+        Without this the hold lasted until its holder's next call or its
+        expiry (up to the seven-day wait for an answer).
+        """
+
+        lease = self.repository.open_for_task(str(task_id))
+        if lease is None:
+            return 0
+        closed = self._end_if_task_closed(lease, now=self._now())
+        if closed["state"] in CLOSED_STATES:
+            self._refresh_attention(closed["project"], now=self._now())
+            return 1
+        return 0
+
     def _touch_presence(self, holder: dict, *, now: str, level: object = None,
                         projects: tuple[str, ...] | None = None,
                         machine_facts: dict | None = None, frequent: bool = False) -> dict:
@@ -760,6 +792,7 @@ class WorkLeaseApplication:
         """Record one sentence of progress, extend the lease and return what to do next."""
 
         now = self._now()
+        self._expire_due(now=now)  # writes catch up on overdue holds; reads never do
         text = clean_text(summary, 500, required=True, label="summary")
         progress = {"summary": text, "at": now}
         if percent is not None:
@@ -901,6 +934,7 @@ class WorkLeaseApplication:
         """Finish the Task when its published evidence passes the completion gate."""
 
         now = self._now()
+        self._expire_due(now=now)
         held, ended = self._held(lease, now=now)
         if held is None:
             return ended
@@ -987,9 +1021,12 @@ class WorkLeaseApplication:
 
     def task_lease(self, task_id: str, *, project: str | None = None,
                    limit: int = 100) -> dict:
-        """The Task's current hold, earlier attempts and progress timeline."""
+        """The Task's current hold, earlier attempts and progress timeline.
 
-        self._expire_due(now=self._now())
+        Read-only: overdue holds are expired on the write paths (claim, report,
+        submit) and by the dispatch sweeper, never by a read.
+        """
+
         slug, task = self._task_scope(task_id, project, write=False)
         identifier = str(task["id"])
         history = self.repository.history(identifier, limit=20)
@@ -1093,13 +1130,7 @@ class WorkLeaseApplication:
         stored here, so revoking the authorization removes the row.
         """
 
-        if self.connections is None:
-            return []
-        try:
-            rows = list(self.connections() or ())
-        except Exception:
-            # The roster of declared Agents must not fail with Account.
-            return []
+        rows = self._connections()
         declared = {str(row.get("client_id") or "") for row in presences}
         views = []
         for row in rows:
@@ -1111,7 +1142,7 @@ class WorkLeaseApplication:
             seen = row.get("last_seen_at") or None
             views.append({
                 "agent_key": "connection-" + hashlib.sha256(client.encode("utf-8")).hexdigest()[:24],
-                "agent": "mcp", "client_id": client,
+                "agent": agent_kind_from_client_name(row.get("client_name")), "client_id": client,
                 "label": clean_text(row.get("label"), 120) or "MCP Agent",
                 "projects": [],
                 **reachability({"wake_level": "human", "last_seen_at": seen}, now=now),
@@ -1119,6 +1150,31 @@ class WorkLeaseApplication:
                 "connected_at": row.get("connected_at") or None,
             })
         return sorted(views, key=lambda item: (item["connected_at"] or "", item["agent_key"]))
+
+    def _connections(self) -> list[dict]:
+        if self.connections is None:
+            return []
+        try:
+            return [row for row in (self.connections() or ()) if isinstance(row, dict)]
+        except Exception:
+            # The roster of declared Agents must not fail with Account.
+            return []
+
+    def _renamed(self) -> dict[str, str]:
+        """client id -> the name the person gave that Agent (Account owns it)."""
+        return {str(row.get("client_id") or ""): clean_text(row.get("display_name"), 120)
+                for row in self._connections() if row.get("display_name")}
+
+    def forget_client(self, owner: str, client_id: str) -> dict:
+        """An Agent was disconnected: its presence rows go (02-21); leases expire as usual."""
+        principal = str(owner or "")
+        client = str(client_id or "")
+        rows = [row for row in self.repository.presences(principal, limit=200)
+                if client and str(row.get("client_id") or "") == client]
+        for row in rows:
+            self.repository.delete_presence(row["agent_key"])
+        emit_change(self.changes, "work", f"principal://{principal}")
+        return {"ok": True, "removed": len(rows)}
 
     def _agent_view(self, presence: dict, *, now: str) -> dict:
         view = {
@@ -1175,18 +1231,30 @@ class WorkLeaseApplication:
             entry["agents"] = sorted(set(entry["agents"]))
         return sorted(machines.values(), key=lambda item: (not item["online"], item["label"]))
 
+    def _roster(self, presences: list[dict], *, now: str) -> list[dict]:
+        renamed = self._renamed()
+        declared = []
+        for row in presences:
+            view = self._agent_view(row, now=now)
+            if renamed.get(view["client_id"]):
+                view["label"] = renamed[view["client_id"]]
+            declared.append(view)
+        return declared + self._connected_only(presences, now=now)
+
     def dispatch_status(self, project: str | None = None) -> dict:
-        """What is paused, what is held, what waits, and which Agents can be reached."""
+        """What is paused, what is held, what waits, and which Agents can be reached.
+
+        Read-only: expiry and the unclaimed reminders run on the write paths
+        and in the dispatch sweeper (``sweep_unattended``), never here.
+        """
 
         now = self._now()
-        self._expire_due(now=now)
         actor = self.actor()
         slugs = self._candidate_scopes(project)
         presences = self.repository.presences(str(actor.principal_id))
         held = [self._public(row) for row in self.repository.open_all(slugs)]
         projects = []
         for slug in slugs:
-            self._escalate_unclaimed(slug, now=now)
             waiting = self._claimable(slug)
             projects.append({
                 # ``None`` is the scope of Tasks without a Project; only the
@@ -1203,8 +1271,7 @@ class WorkLeaseApplication:
             "control": self.repository.control(TENANT_SCOPE),
             "projects": projects,
             "held": held,
-            "agents": ([self._agent_view(row, now=now) for row in presences]
-                       + self._connected_only(presences, now=now)),
+            "agents": self._roster(presences, now=now),
             "machines": self._machines(presences, held, now=now),
             "settings": {
                 "lease_seconds": self.settings.ttl_seconds,
@@ -1284,7 +1351,7 @@ class WorkLeaseApplication:
 
 def _online(presence: dict, now: str) -> bool:
     seen = presence.get("last_seen_at")
-    return bool(seen) and seconds_between(seen, now) <= SPRITE_ONLINE_SECONDS
+    return bool(seen) and seconds_between(seen, now) <= HOSTED_ONLINE_SECONDS
 
 
 def _schedules(value: object) -> list[dict]:
@@ -1310,5 +1377,5 @@ def _schedules(value: object) -> list[dict]:
     return rows
 
 
-__all__ = ["LeaseAttention", "LeaseStore", "SPRITE_ONLINE_SECONDS", "TENANT_SCOPE",
+__all__ = ["LeaseAttention", "LeaseStore", "HOSTED_ONLINE_SECONDS", "TENANT_SCOPE",
            "WorkLeaseApplication"]

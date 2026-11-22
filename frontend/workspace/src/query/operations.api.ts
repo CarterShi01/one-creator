@@ -13,20 +13,6 @@ function post<T>(path: string, body: unknown): Promise<T> {
   });
 }
 
-/** Managed graph release state (C5); `null` when OC App runs the static Team. */
-export interface GraphStatus {
-  readonly mode: "managed";
-  readonly graph_id: string;
-  readonly state: "not_serving" | "preparing" | "failed" | "desired" | "active" | string;
-  readonly committed_revision?: string;
-  readonly desired_epoch?: string | null;
-  readonly serving_epoch?: string | null;
-  readonly generation_id?: string | null;
-  readonly readiness?: string;
-  readonly last_attempt?: readonly string[] | null;
-  readonly last_error?: string | null;
-}
-
 export interface GraphRevision {
   readonly revision: string;
   readonly journal_seq: string;
@@ -41,20 +27,10 @@ export interface GraphHistory {
   readonly revisions: readonly GraphRevision[];
 }
 
-export interface GraphDiff {
-  readonly graph_id: string;
-  readonly from: string;
-  readonly to: string;
-  readonly diff: Readonly<Record<string, readonly Record<string, unknown>[]>>;
-}
-
 export const operationsApi = {
   drafts: (signal?: AbortSignal) => apiClient.get<{ readonly drafts: readonly TeamResourceDraft[] }>("/v1/team/drafts", signal),
-  graphStatus: (signal?: AbortSignal) => apiClient.get<GraphStatus | null>("/v1/graph/status", signal),
   graphHistory: (limit = 50, signal?: AbortSignal) =>
     apiClient.get<GraphHistory>(`/v1/graph/history?limit=${encodeURIComponent(String(limit))}`, signal),
-  graphDiff: (from: string, to: string, signal?: AbortSignal) =>
-    apiClient.get<GraphDiff>(`/v1/graph/diff?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`, signal),
   /** Revisions that changed one node (a member), oldest first. */
   nodeHistory: (nodeId: string, signal?: AbortSignal) =>
     apiClient.get<{ readonly graph_id: string; readonly node_id: string; readonly revisions: readonly string[] }>(

@@ -25,14 +25,12 @@ def record_inventory(reporter, value):
 async def main():
     reporter = Reporter(Path("/state"), "conversation")
     delivery = asyncio.create_task(reporter.drain())
-    previous = None
     class NoRedirect(urllib.request.HTTPRedirectHandler):
         def redirect_request(self, *args, **kwargs):
             return None
     opener = urllib.request.build_opener(urllib.request.ProxyHandler({}), NoRedirect())
     try:
         while True:
-            facts = {"state": "unavailable", "protocol": "mock-private-http"}
             try:
                 request = urllib.request.Request("http://hermes-agent:8643/v1/capabilities", headers={
                     "Authorization": "Bearer " + os.environ["HERMES_CONVERSATION_API_KEY"]})
@@ -40,8 +38,6 @@ async def main():
                     body = response.read(262145)
                     if len(body) > 262144 or not isinstance(json.loads(body), dict):
                         raise ValueError("invalid private capability response")
-                # Reachable private API does NOT mean ordinary OC MCP is ready.
-                facts = {"state": "reachable", "protocol": "mock-private-http"}
                 inventory = urllib.request.Request("http://hermes-agent:8643/api/sessions", headers={
                     "Authorization": "Bearer " + os.environ["HERMES_CONVERSATION_API_KEY"]})
                 with opener.open(inventory, timeout=5) as response:
@@ -54,9 +50,6 @@ async def main():
                 record_inventory(reporter, value)
             except Exception:
                 pass
-            if facts != previous:
-                reporter.record("connection", "conversation-api", facts)
-                previous = facts
             await asyncio.sleep(15)
     finally:
         delivery.cancel()

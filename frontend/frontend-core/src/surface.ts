@@ -3,7 +3,9 @@ import { canonicalizeRoute, type RouteParam, type RouteSnapshot } from "./route"
 export type FloorplanId =
   | "F1-attention-worklist" | "F2-object-workspace" | "F3-list-object" | "F3-index-reader"
   | "F4-hierarchy-browser" | "F5-dense-operations" | "F6-board-task-object" | "F7-graph-object-detail"
-  | "F8-conversation" | "F10-settings-admission";
+  | "F8-conversation" | "F10-settings-admission"
+  /** The resource template (round one): ribbon, collection | object | Review and Activity rail. */
+  | "R-resource-page";
 export type SupportState = "pending" | "skeleton" | "read" | "write-preview" | "complete" | "default-next" | "retired-legacy";
 export type MigrationDisposition = "migrate" | "provider" | "redirect" | "retire" | "unknown";
 
@@ -21,24 +23,21 @@ export interface SurfaceDefinition {
 }
 
 const surfaces = [
-  ["agent.connections", "F5-dense-operations", ["v", "agent_view", "agent"]],
-  ["agent.connect", "F10-settings-admission", ["v", "agent_view"]],
-  ["projects.index", "F3-list-object", ["v", "tag", "dim", "group", "q", "obj"]],
-  ["projects.overview", "F2-object-workspace", ["v", "tag", "obj", "path", "doc", "q"]],
-  ["team.roles", "F3-list-object", ["v", "q"]],
-  ["team.object", "F2-object-workspace", ["v", "q", "obj"]],
-  ["work.board", "F6-board-task-object", ["v", "work_view", "project", "q", "task"]],
-  ["work.dag", "F7-graph-object-detail", ["v", "work_view", "project", "q", "task", "sel"]],
-  ["work.automation", "F2-object-workspace", ["v", "work_view", "project"]],
+  ["agent.connections", "R-resource-page", ["v", "agent_view", "agent"]],
+  ["agent.connect", "R-resource-page", ["v", "agent_view"]],
+  ["projects.index", "R-resource-page", ["v", "tag", "dim", "group", "q", "obj"]],
+  ["projects.overview", "R-resource-page", ["v", "tag", "obj", "path", "doc", "q"]],
+  ["team.roles", "R-resource-page", ["v", "q"]],
+  ["team.object", "R-resource-page", ["v", "q", "obj"]],
+  ["work.board", "R-resource-page", ["v", "work_view", "project", "q", "task"]],
+  ["work.dag", "R-resource-page", ["v", "work_view", "project", "q", "task", "sel"]],
   ["automation.router", "F10-settings-admission", ["v", "automation_view"]],
   ["automation.messages", "F1-attention-worklist", ["v", "automation_view", "f", "tag", "msg"]],
   ["automation.running", "F5-dense-operations", ["v", "automation_view", "project"]],
   ["automation.schedules", "F3-index-reader", ["v", "automation_view", "job"]],
-  ["system.connections", "F10-settings-admission", ["v", "system", "connection_view"]],
-  ["system.integrations", "F4-hierarchy-browser", ["v", "system", "capability"]],
-  ["system.health", "F5-dense-operations", ["v", "system", "health_view", "source"]],
-  ["system.infrastructure", "F5-dense-operations", ["v", "system", "axis", "q", "bucket", "obj"]],
   ["system.files", "F4-hierarchy-browser", ["v", "system", "path"]],
+  ["system.settings", "F10-settings-admission", ["v", "system", "settings_view"]],
+  ["system.health", "F5-dense-operations", ["v", "system", "health_view", "source"]],
   ["system.architecture", "F4-hierarchy-browser", ["v", "system", "role_surface", "role_ref"]],
 ] as const;
 
@@ -96,13 +95,12 @@ function surfaceId(route: RouteSnapshot): string {
     if (p.agent_view === "connect") return "agent.connect";
     return "agent.connections";
   }
-  if (p.v === "onboarding") {
+  if (p.v === "system") {
+    // 系统: 文件 · 设置 · 诊断 (健康 and 架构 are the two pages of 诊断).
+    if (p.system === "settings") return "system.settings";
     if (p.system === "health") return "system.health";
-    if (p.system === "infra") return "system.infrastructure";
-    if (p.system === "integrations") return "system.integrations";
-    if (p.system === "files") return "system.files";
     if (p.system === "architecture") return "system.architecture";
-    return "system.connections";
+    return "system.files";
   }
   if (!p.v || p.v === "projects") {
     if (!p.obj?.startsWith("project:")) return "projects.index";
@@ -114,7 +112,6 @@ function surfaceId(route: RouteSnapshot): string {
   }
   if (p.v === "work") {
     if (p.work_view === "dag") return "work.dag";
-    if (p.work_view === "automation") return "work.automation";
     return "work.board";
   }
   return "projects.index";
@@ -131,6 +128,7 @@ const slotsByFloorplan: Record<FloorplanId, readonly string[]> = {
   "F7-graph-object-detail": ["graph", "object", "detail"],
   "F8-conversation": ["sessions", "conversation", "composer", "context"],
   "F10-settings-admission": ["settings", "admission", "receipt"],
+  "R-resource-page": ["ribbon", "collection", "object", "rail"],
 };
 
 export function resolveSurface(input: string | URL): SurfaceResolution {

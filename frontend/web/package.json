@@ -14,7 +14,7 @@
     "lint": "node scripts/lint-source.mjs && npm run check:architecture && npm run check:css-tokens && node ../../tools/verify-contextoctopus-visual-contract.mjs",
     "check:architecture": "node scripts/check-architecture.mjs",
     "check:css-tokens": "node scripts/check-css-tokens.mjs",
-    "check:migration": "node scripts/validate-migration.mjs",
+    "check:migration": "node --experimental-strip-types --no-warnings scripts/validate-migration.mjs",
     "check:release": "node scripts/check-release.mjs",
     "evidence:release": "node scripts/generate-release-evidence.mjs",
     "rehearse:release": "node scripts/rehearse-release.mjs",

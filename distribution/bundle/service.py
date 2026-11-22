@@ -181,12 +181,9 @@ def render_windows_launcher(*, base_url: str, default_agent: str = "mcp",
         source = (Path(__file__).resolve().parents[1] / "cli" / "oc.ps1").read_bytes()
     text = source.decode("utf-8")
     text = text.replace("__OC_APP_BASE_URL__", base)
-    source_name = {
-        "claude": "oc.ps1",
-        "codex": "oc-codex.ps1",
-        "mcp": "oc-mcp.ps1",
-    }[default_agent]
-    text = text.replace("__OC_PS_SRC_URL__", base + "/v1/bootstrap/" + source_name)
+    # One Windows entrance; the agent is a query parameter (06-F8). The old
+    # /oc-codex.ps1, /oc-mcp.ps1 and /v1/bootstrap/* addresses redirect here.
+    text = text.replace("__OC_PS_SRC_URL__", f"{base}/oc.ps1?agent={default_agent}")
     text = text.replace("__OC_DEFAULT_AGENT__", default_agent)
     return text.encode("utf-8")
 

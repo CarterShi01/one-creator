@@ -7,20 +7,13 @@ the verifier always re-checks the owning Account's live status.
 from __future__ import annotations
 
 import hashlib
-import json
-import os
 import re
 import secrets
 from datetime import datetime, timedelta, timezone
-from pathlib import Path
 
 from contexture import Principal
 from .sql_store import current
 from . import users
-
-
-def configure_project_api(api: object) -> None:
-    raise RuntimeError('inject project_api into AccountStore; global configuration is retired')
 
 
 LABEL = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,47}$")
@@ -33,15 +26,8 @@ MAX_OAUTH_TTL = 24 * 60 * 60
 #: revocable, bound to the Account session epoch like a browser session.
 DEFAULT_APP_SESSION_TTL = 90 * 24 * 60 * 60
 MAX_APP_SESSION_TTL = 180 * 24 * 60 * 60
-
-
-
-def path() -> Path:
-    return current().factory.path
-
-
-def file_lock(_target):
-    return current().transaction()
+#: ``last_seen`` is a coarse "recently used" fact, written at most this often.
+LAST_SEEN_INTERVAL = timedelta(minutes=5)
 
 
 def credentials_configured(*, store=None) -> bool:
@@ -53,14 +39,26 @@ def _hash(token: str) -> str:
     return hashlib.sha256(token.encode()).hexdigest()
 
 
-def _load(selected: Path | None = None) -> list[dict]:
-    if selected is not None and selected != path():
-        raise ValueError('legacy JSON target is retired')
+def _load() -> list[dict]:
     return current().rows('oc_account_credential')
 
 
-def _save(rows: list[dict], selected: Path | None = None) -> None:
+def _save(rows: list[dict]) -> None:
     current().save('oc_account_credential', rows)
+
+
+def _row(digest: str) -> dict | None:
+    """One credential row by its digest (the primary key), not a table scan."""
+    store = current()
+    with store._read() as connection:
+        store.require_active(connection)
+        found = connection.execute(
+            'SELECT * FROM oc_account_credential WHERE hash=?', (digest,),
+        ).fetchone()
+    if found is None:
+        return None
+    from .sql_store import decode
+    return decode('oc_account_credential', dict(found))
 
 
 def _now() -> datetime:
@@ -71,28 +69,26 @@ def _iso(value: datetime) -> str:
     return value.isoformat().replace("+00:00", "Z")
 
 
-def _active(row: dict, now: datetime | None = None) -> bool:
-    if row.get("revoked"):
-        return False
+def _expired(row: dict, now: datetime) -> bool:
     expires = row.get("expires_at")
-    if expires:
-        try:
-            if datetime.fromisoformat(str(expires).replace("Z", "+00:00")) <= (now or _now()):
-                return False
-        except ValueError:
-            return False
-    owner = users.get(str(row.get("owner") or ""))
-    if not owner or owner.get("status") != "active":
+    if not expires:
         return False
-    return True
+    try:
+        return datetime.fromisoformat(str(expires).replace("Z", "+00:00")) <= now
+    except ValueError:
+        return True
+
+
+def _live(row: dict) -> bool:
+    """Neither revoked nor expired; the owner's status is checked by the caller."""
+    return not row.get("revoked") and not _expired(row, _now())
 
 
 def issue(label: str, *, owner: str, engine: str = "cc", kind: str = "hand",
           ttl_seconds: int | None = None, projects: list[str] | tuple[str, ...] | None = None,
           machine_ref: str | None = None, oauth_client_id: str | None = None,
           oauth_resource: str | None = None,
-          oauth_scopes: list[str] | tuple[str, ...] | None = None,
-          selected: Path | None = None) -> dict:
+          oauth_scopes: list[str] | tuple[str, ...] | None = None) -> dict:
     name, who, adapter, credential_kind = str(label).strip(), str(owner).strip(), str(engine).lower(), str(kind).lower()
     if not LABEL.fullmatch(name): raise ValueError("invalid_label")
     if adapter not in ENGINES: raise ValueError("invalid_engine")
@@ -123,18 +119,17 @@ def issue(label: str, *, owner: str, engine: str = "cc", kind: str = "hand",
         raise ValueError("oauth_metadata_requires_oauth_credential")
     if projects:
         raise ValueError("credential project claims are retired; Authorization resolves scope live")
-    selected_projects: list[str] = []
-    target = selected or path()
-    with file_lock(str(target) + ".lock"):
-        rows = _load(target)
+    with current().transaction():
+        now = _now()
+        # A row that has expired can never verify again: drop it here, on the
+        # write path, so hourly OAuth access tokens do not pile up (06-F36).
+        rows = [row for row in _load() if not _expired(row, now)]
         for row in rows:
             if row.get("label") == name and row.get("owner") == who and row.get("kind") == credential_kind and not row.get("revoked"):
                 row["revoked"] = True
         token = "oc_" + credential_kind + "_" + secrets.token_urlsafe(32)
-        now = _now()
         row = {"label": name, "hash": _hash(token), "owner": who, "engine": adapter,
                "kind": credential_kind, "issued_at": _iso(now),
-               "projects": selected_projects,
                "expires_at": _iso(now + timedelta(seconds=ttl)) if ttl else None,
                "revoked": False}
         if machine:
@@ -149,90 +144,68 @@ def issue(label: str, *, owner: str, engine: str = "cc", kind: str = "hand",
                 "oauth_account_epoch": int(account.get("session_epoch", 1)),
             })
         rows.append(row)
-        _save(rows, target)
+        _save(rows)
     return {"ok": True, "label": name, "engine": adapter, "kind": credential_kind,
-            "projects": selected_projects,
             "expires_in": ttl, "token": token}
 
 
-def register_digest(digest: str, *, label: str, owner: str, engine: str, kind: str = "hand",
-                    selected: Path | None = None) -> None:
-    if not re.fullmatch(r"[0-9a-f]{64}", digest): raise ValueError("invalid_digest")
-    if not LABEL.fullmatch(label) or engine not in ENGINES or kind not in KINDS: raise ValueError("invalid_credential")
-    account = users.get(owner)
-    if not account: raise PermissionError("Account owner does not exist")
-    projects: list[str] = []
-    target = selected or path()
-    with file_lock(str(target) + ".lock"):
-        rows = _load(target)
-        hit = next((row for row in rows if row.get("hash") == digest), None)
-        if hit is None:
-            rows.append({"label": label, "hash": digest, "owner": owner, "engine": engine,
-                         "kind": kind, "issued_at": _iso(_now()), "expires_at": None,
-                         "projects": projects, "revoked": False, "migrated": True})
-        else:
-            if hit.get('revoked') or any(hit.get(k)!=v for k,v in {
-                'label':label, 'owner':owner, 'engine':engine, 'kind':kind,
-            }.items()):
-                raise ValueError('credential digest conflict; revoked material cannot be reactivated')
-        _save(rows, target)
-
-
-def register_provisioned(token: str, **facts) -> None:
-    secret = str(token or "").strip()
-    if not secret: raise ValueError("token_required")
-    register_digest(_hash(secret), **facts)
-
-
-def list_for_owner(owner: str, *, selected: Path | None = None) -> list[dict]:
+def list_for_owner(owner: str) -> list[dict]:
     return [{key: row.get(key) for key in ("label", "engine", "kind", "issued_at", "expires_at", "last_seen", "revoked", "machine_ref", "oauth_client_id")}
-            for row in _load(selected) if row.get("owner") == owner]
+            for row in _load() if row.get("owner") == owner]
 
 
-def revoke(label: str, *, owner: str, kind: str | None = None,
-           selected: Path | None = None) -> bool:
-    target = selected or path()
-    with file_lock(str(target) + ".lock"):
-        rows, found = _load(target), False
+def revoke(label: str, *, owner: str, kind: str | None = None) -> bool:
+    with current().transaction():
+        rows, found = _load(), False
         for row in rows:
             if (row.get("label") == label and row.get("owner") == owner
                     and (kind is None or row.get("kind") == kind) and not row.get("revoked")):
                 row["revoked"] = True; found = True
-        if found: _save(rows, target)
+        if found: _save(rows)
     return found
 
 
-def public_admission(*, selected: Path | None = None) -> dict:
-    # Desktop application sessions are human credentials, not machine
-    # admission: they never enter the hash list consumed by machine routes.
-    return {"principals": [{"h": row["hash"], "u": row["owner"], "e": row["engine"]}
-                           for row in _load(selected)
-                           if _active(row) and row.get("kind") != "app_session"]}
+def revoke_oauth_client(client_id: str, *, owner: str) -> int:
+    """Revoke every live access credential one OAuth client holds for ``owner``."""
+    with current().transaction():
+        rows, count = _load(), 0
+        for row in rows:
+            if (row.get("kind") == "oauth_mcp" and row.get("owner") == owner
+                    and row.get("oauth_client_id") == client_id and not row.get("revoked")):
+                row["revoked"] = True
+                count += 1
+        if count:
+            _save(rows)
+    return count
 
 
-def verify(token: str, *, selected: Path | None = None, project_api=None,
+def verify(token: str, *, project_api=None,
            expected_resource: str | None = None) -> Principal | None:
-    digest = _hash(str(token or ""))
-    row = next((item for item in _load(selected) if item.get("hash") == digest), None)
-    if row is None or not _active(row):
-        return None
+    principal, _ = _verify(token, expected_resource=expected_resource)
+    return principal
+
+
+def _verify(token: str, *, expected_resource: str | None = None) -> tuple[Principal | None, dict | None]:
+    row = _row(_hash(str(token or "")))
+    if row is None or not _live(row):
+        return None, None
     kind, owner = str(row.get("kind") or "hand"), str(row.get("owner") or "")
     account = users.get(owner)
     if not account or account.get("status") != "active":
-        return None
+        return None, None
     scopes = set()
     if kind in {"hand", "bootstrap", "client"}: scopes.add("distribution:read")
     if kind == "hand": scopes.add("oc:mcp")
     if kind == "oauth_mcp":
         if not expected_resource or row.get("oauth_resource") != expected_resource:
-            return None
+            return None, None
         if row.get("oauth_scopes") != ["oc:mcp"] or not row.get("oauth_client_id"):
-            return None
+            return None, None
         if row.get("oauth_account_epoch") != account.get("session_epoch"):
-            return None
+            return None, None
         scopes.add("oc:mcp")
     if kind == "app_session" and row.get("app_session_account_epoch") != account.get("session_epoch"):
-        return None
+        return None, None
     if kind == "architecture": scopes.add("oc:architecture")
     if kind == "client": scopes.add("client:manage")
     # A machine Client has exactly the infrastructure capability needed by its
@@ -243,7 +216,17 @@ def verify(token: str, *, selected: Path | None = None, project_api=None,
     return Principal(subject=owner, client_id=client_id,
                      scopes=frozenset(scopes), claims={"credential_kind": kind,
                      "hand": row.get("label"), "engine": row.get("engine"), "roles": (kind,),
-                     "account_epoch": int(account.get("session_epoch", 1))})
+                     "account_epoch": int(account.get("session_epoch", 1))}), row
+
+
+def _seen_recently(row: dict, now: datetime) -> bool:
+    seen = row.get("last_seen")
+    if not seen:
+        return False
+    try:
+        return datetime.fromisoformat(str(seen).replace("Z", "+00:00")) > now - LAST_SEEN_INTERVAL
+    except ValueError:
+        return False
 
 
 class AccountCredentialTokenVerifier:
@@ -255,40 +238,30 @@ class AccountCredentialTokenVerifier:
     async def verify(self, token: str) -> Principal | None:
         # Storage failure propagates: a later migration verifier must not bypass it.
         with self.store.authentication_read():
-            return verify(token, project_api=self.project_api,
-                          expected_resource=self.expected_resource)
+            principal, row = _verify(token, expected_resource=self.expected_resource)
+        if principal is not None and row is not None:
+            self._touch(row)
+        return principal
+
+    def _touch(self, row: dict) -> None:
+        """Record "recently used" at most every few minutes (06-F33); never fail a request."""
+        now = _now()
+        if _seen_recently(row, now):
+            return
+        try:
+            with self.store._write() as connection:
+                connection.execute(
+                    "UPDATE oc_account_credential SET last_seen=? WHERE hash=?",
+                    (_iso(now), row["hash"]),
+                )
+        except Exception:  # read-only mount, busy database: the fact is best-effort
+            return
 
     def owns(self, token: str) -> bool:
         """A revoked provisioned token is a tombstone, not a legacy fallback."""
         with self.store.authentication_read():
-            return any(row['hash']==_hash(token) for row in self.store.rows('oc_account_credential'))
+            return _row(_hash(token)) is not None
 
 
-def reconcile_legacy(legacy: Path, *, apply: bool = False, selected: Path | None = None) -> dict:
-    from oc_app.bootstrap.owner_import import strict_json
-    old = strict_json(legacy.read_bytes())
-    if not isinstance(old,list) or any(not isinstance(row,dict) for row in old):
-        raise ValueError('invalid legacy admission rows')
-    existing_rows = {row.get("hash"): row for row in _load(selected)}
-    report = {"live": [], "revoked": [], "orphan": [], "owner_mismatch": []}
-    for row in old if isinstance(old, list) else []:
-        if not re.fullmatch('[0-9a-f]{64}', str(row.get('hash',''))):
-            raise ValueError('invalid legacy credential digest')
-        fingerprint = len(report['live']) + len(report['revoked']) + len(report['orphan']) + len(report['owner_mismatch'])
-        if row.get("revoked"):
-            report["revoked"].append(fingerprint); continue
-        if not users.get(str(row.get("owner") or "")):
-            report["orphan"].append(fingerprint); continue
-        existing = existing_rows.get(row.get("hash"))
-        if existing and existing.get("owner") != row.get("owner"):
-            report["owner_mismatch"].append(fingerprint); continue
-        report["live"].append(fingerprint)
-        if apply:
-            raise ValueError('legacy admission apply retired; use reviewed Account owner import')
-    report["ok"] = not report["orphan"] and not report["owner_mismatch"]
-    report["applied"] = bool(apply)
-    return report
-
-
-__all__ = ["AccountCredentialTokenVerifier", "configure_project_api", "credentials_configured", "issue", "list_for_owner", "public_admission",
-           "reconcile_legacy", "register_provisioned", "revoke", "verify"]
+__all__ = ["AccountCredentialTokenVerifier", "credentials_configured", "issue", "list_for_owner",
+           "revoke", "revoke_oauth_client", "verify"]

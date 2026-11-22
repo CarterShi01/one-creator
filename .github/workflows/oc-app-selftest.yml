@@ -84,16 +84,7 @@ jobs:
           uv run python -m oc_app.tests.check_team_assignment
           uv run python -m oc_app.tests.check_team_drafts
           uv run python -m oc_app.tests.check_team_domain
-          uv run python -m oc_app.tests.check_team_source_pack
           uv run python -m oc_app.tests.check_team_expertcompose_catalog
-          uv run python -m oc_app.tests.check_team_expertcompose_cutover
-          uv run python -m oc_app.tests.check_team_expertcompose_http
-          uv run python tools/architecture/generate_gateway_config.py --selftest
-          uv run python tools/architecture/generate_gateway_config.py --check
-      - name: Infra declaration domain
-        run: |
-          uv run python -m oc_app.tests.check_infra_domain
-          uv run python -m oc_app.tests.check_infra_edges
       - name: OC App Human HTTP single facade
         run: |
           uv run python -m oc_app.tests.check_http_api

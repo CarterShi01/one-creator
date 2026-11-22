@@ -119,40 +119,31 @@ export interface AgentConnectCommand {
   readonly then: string;
 }
 
-/** The exact commands for the Agents that sign in to an MCP server themselves. */
-export function agentConnectCommands(mcpUrl: string): readonly AgentConnectCommand[] {
-  return [
-    { id: "claude", label: "Claude Code", lines: [`claude mcp add --transport http oc ${mcpUrl}`],
-      then: "然后在 Claude Code 里输入 /mcp，选择 oc，在浏览器里同意一次。" },
-    { id: "codex", label: "Codex", lines: [`codex mcp add oc --url ${mcpUrl}`, "codex mcp login oc"],
-      then: "第二行会打开浏览器，在里面同意一次。" },
-  ];
-}
-
-/**
- * The sentence for any other Agent that speaks MCP. It names the two things
- * connecting consists of, so the Agent does not have to discover them.
- */
-export function agentConnectSentence(origin: string): string {
-  return `请把你自己接入我的 OC：把 ${origin}/mcp 添加为名为 oc 的 MCP 服务（streamable-http），`
-    + "然后发起它的 MCP 登录，我会在浏览器里同意一次。"
-    + "连接成功后调用一次 work/claim/register-agent 登记你自己。"
-    + `不要向我要密码或 token；做不到的步骤如实告诉我。完整说明在 ${origin}/setup 。`;
-}
-
-export function agentSetupInstruction(publicOrigin: string): {
+export interface AgentSetupInstruction {
   readonly setupUrl: string;
   readonly mcpUrl: string;
   readonly commands: readonly AgentConnectCommand[];
   readonly instruction: string;
-} | null {
-  const origin = setupOrigin(publicOrigin.replace(/\/+$/, "/"));
-  if (!origin) return null;
+}
+
+/**
+ * How to connect an Agent, as this OC says it (06-F7 / 08-A2): commands and the
+ * sentence come from the server's setup contract; the page only renders them.
+ * Signed-in pages read `/v1/distribution/setup` (the desktop transport reaches
+ * only `/v1`); it is the same contract as the public `/api/setup`.
+ */
+export async function agentSetupInstruction(reader: OcReader, signal?: AbortSignal): Promise<AgentSetupInstruction | null> {
+  const value = await reader.get("/v1/distribution/setup", signal) as { oc_origin?: unknown } | null;
+  const origin = typeof value?.oc_origin === "string" ? setupOrigin(value.oc_origin) : null;
+  if (!value || !origin) return null;
+  const contract = validateAgentSetup(value, origin);
+  const direct = contract.direct_mcp;
+  if (!direct) return null;
   return {
-    setupUrl: `${origin}/setup`,
-    mcpUrl: `${origin}/mcp`,
-    commands: agentConnectCommands(`${origin}/mcp`),
-    instruction: agentConnectSentence(origin),
+    setupUrl: contract.setup_url,
+    mcpUrl: direct.endpoint,
+    commands: direct.clients.map((client) => ({ id: client.id, label: client.label, lines: client.lines, then: client.then })),
+    instruction: direct.instruction,
   };
 }
 

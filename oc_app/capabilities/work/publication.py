@@ -4,8 +4,6 @@ from contexture import PostProcess
 
 from oc_app.capabilities.project.publication import ProjectKnowledgePublication
 
-from .tools import AppendTaskResult, WriteTaskResult
-
 
 class TaskPublication(PostProcess):
     def __init__(self) -> None:
@@ -13,23 +11,23 @@ class TaskPublication(PostProcess):
             name="task-result",
             description="Publish reviewable Task findings and acceptance evidence.",
             instructions=(
-                "Publish the selected Task's result into its existing Task Context; "
+                "Publish the selected Task's result into its existing Task Context with "
+                "work/task-context write-result and append-result; "
                 "do not create another mailbox, lifecycle, or parallel record. Read brief.md and "
-                "the current result documents through the execution Role's Task Context "
-                "reader when needed. Write concise, durable findings: "
+                "the current result documents with work/task-context read-context "
+                "when needed. Write concise, durable findings: "
                 "outcomes, decisions, changed refs, evidence links, blockers, and unexpected "
                 "discoveries that a person or direct dependent Task can use. Record evidence "
                 "against every brief acceptance criterion in acceptance.md. Add the exact "
                 "standalone line `OC-ACCEPTANCE: PASS` only after every criterion has actually "
                 "passed. During automatic execution, judge those criteria from the requested "
                 "deliverable and observable evidence, not from the Task's lifecycle status: "
-                "the automation evidence check owns the later transition to done. Do not call "
+                "Work moves an automatic Task to done when its holder submits. Do not call "
                 "move-task, and do not withhold the PASS line merely because the Task is not "
                 "done yet or a direct lifecycle mutation is refused. Partial evidence, an "
                 "out-of-workspace workaround, or a genuine deliverable blocker must not include "
                 "that line. Report the actual publication state before finishing."
             ),
-            tools=[WriteTaskResult(), AppendTaskResult()],
         )
 
 

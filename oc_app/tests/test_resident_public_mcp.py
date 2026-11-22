@@ -107,7 +107,7 @@ class PublicResidentMcpTests(unittest.TestCase):
             refs = client.report_refs()
             tools = client._rpc("tools/list", {})
             self.assertIn("contexture_invoke", {tool["name"] for tool in tools["tools"]})
-            self.assertEqual(set(refs), {"capability", "definition", "run", "connection"})
+            self.assertEqual(set(refs), {"capability", "definition", "run"})
             schemas = {}
             for kind, ref in refs.items():
                 opened = client.content(client.call("contexture_open", {"ref": ref}))
@@ -118,8 +118,7 @@ class PublicResidentMcpTests(unittest.TestCase):
                 self.assertEqual(number["type"], "integer")
                 self.assertEqual(number["exclusiveMinimum"], 0)
             for kind, subject, facts in (("capability", "cron", {"state": "ready"}),
-                    ("definition", "daily", {}), ("run", "run-1", {"definition_id": "daily", "state": "running"}),
-                    ("connection", "oc-mcp", {"state": "ready"})):
+                    ("definition", "daily", {}), ("run", "run-1", {"definition_id": "daily", "state": "running"})):
                 row = {"kind": kind, "subject": subject, "facts": facts, "sequence": 1,
                        "instance": "cron", "observed_at": NOW, "digest": "a" * 64, "event_id": kind + "-1"}
                 args, stored_kind, target, payload_digest = report(row, "hermes")
@@ -224,7 +223,7 @@ class PublicResidentMcpTests(unittest.TestCase):
             visible = narrowed.content(narrowed.call("contexture_discover", {}))
             self.assertTrue(visible["roles"])
             with self.assertRaises(MCPError):
-                narrowed.content(narrowed.call("contexture_open", {"ref": "resident/connections"}))
+                narrowed.content(narrowed.call("contexture_open", {"ref": "resident/automations"}))
             row = {"kind": "capability", "subject": "cron", "facts": {"state": "ready"},
                    "sequence": 1, "instance": "cron", "observed_at": NOW,
                    "digest": "a" * 64, "event_id": "revoked"}

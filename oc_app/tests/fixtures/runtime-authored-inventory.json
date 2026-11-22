@@ -27,9 +27,6 @@
    "ref": "project/resource/search"
   },
   {
-   "ref": "project/resource/ingest-adr"
-  },
-  {
    "ref": "project/resource/list"
   },
   {
@@ -111,31 +108,10 @@
    "ref": "work/planning/commit-plan"
   },
   {
-   "ref": "work/planning/plan-receipt"
-  },
-  {
-   "ref": "work/planning/task-change-evidence"
-  },
-  {
    "ref": "work/task-execution"
   },
   {
    "ref": "work/task-execution/task-result"
-  },
-  {
-   "ref": "work/task-execution/task-result/write-result"
-  },
-  {
-   "ref": "work/task-execution/task-result/append-result"
-  },
-  {
-   "ref": "work/task-execution/list-context"
-  },
-  {
-   "ref": "work/task-execution/read-context"
-  },
-  {
-   "ref": "work/task-execution/append-notes"
   },
   {
    "ref": "work/root-task-execution"
@@ -145,12 +121,6 @@
   },
   {
    "ref": "work/root-task-execution/root-task-result/task-result"
-  },
-  {
-   "ref": "work/root-task-execution/root-task-result/task-result/write-result"
-  },
-  {
-   "ref": "work/root-task-execution/root-task-result/task-result/append-result"
   },
   {
    "ref": "work/root-task-execution/root-task-result/project-knowledge"
@@ -163,15 +133,6 @@
   },
   {
    "ref": "work/root-task-execution/root-task-result/project-knowledge/get-knowledge-promotion"
-  },
-  {
-   "ref": "work/root-task-execution/list-context"
-  },
-  {
-   "ref": "work/root-task-execution/read-context"
-  },
-  {
-   "ref": "work/root-task-execution/append-notes"
   },
   {
    "ref": "work/list-tasks"
@@ -208,21 +169,6 @@
   },
   {
    "ref": "work/list-comments"
-  },
-  {
-   "ref": "infrastructure"
-  },
-  {
-   "ref": "infrastructure/machines"
-  },
-  {
-   "ref": "infrastructure/machines/list"
-  },
-  {
-   "ref": "infrastructure/machines/get"
-  },
-  {
-   "ref": "infrastructure/machines/validate"
   },
   {
    "ref": "team"
@@ -507,9 +453,6 @@
    "ref": "information/ingest-event"
   },
   {
-   "ref": "information/enrich-event"
-  },
-  {
    "ref": "information/triage-event"
   },
   {
@@ -597,21 +540,6 @@
    "ref": "resident/automations/runs/report"
   },
   {
-   "ref": "resident/connections"
-  },
-  {
-   "ref": "resident/connections/diagnose-connection"
-  },
-  {
-   "ref": "resident/connections/list"
-  },
-  {
-   "ref": "resident/connections/get"
-  },
-  {
-   "ref": "resident/connections/report-observation"
-  },
-  {
    "ref": "resident/manifest"
   },
   {
@@ -648,8 +576,8 @@
   },
   {
    "ref": "work",
-   "instructions": "OC Work is the Task, lifecycle and dependency authority. A Task may optionally belong to a Project; its id alone addresses it, and project=none selects Tasks without a Project. Ready is derived from completed dependencies; do not create parallel lifecycle or dependency state. A complete affair is one Root Task plus its transitive dependency closure; derive that Root as the unique final sink and never persist separate membership. Enter `planning` to preview and commit a small Task DAG. Task Sessions enter task-execution or root-task-execution from Work's server-selected execution descriptor; do not guess Root identity or bypass their Publications.",
-   "source_sha256": "3b78021b5bb5babeaf6a36ca3c5dfddf221321fdab18ff805d8faaf8303ecfa3",
+   "instructions": "OC Work is the Task, lifecycle and dependency authority. A Task may optionally belong to a Project; its id alone addresses it, and project=none selects Tasks without a Project. Ready is derived from completed dependencies; do not create parallel lifecycle or dependency state. A complete affair is one Root Task plus its transitive dependency closure; derive that Root as the unique final sink and never persist separate membership. Enter `planning` to preview and commit a small Task DAG. An Agent executing a Task enters task-execution or root-task-execution from Work's server-selected execution descriptor; do not guess Root identity or bypass their Publications.",
+   "source_sha256": "297f2e0414e9224161bfde4a2da1132e6f67f230b17fdb708cf43ab911f5d6b1",
    "uses": []
   },
   {
@@ -660,8 +588,8 @@
   },
   {
    "ref": "work/planning/plan-work",
-   "instructions": "Run this sequence: (1) read planning context, including the target Task closure when one is supplied; (2) frame the outcome and choose L1, L2, or L3; (3) design capability-neutral workstreams; (4) shortlist candidate Team Roles from description-only cards; (5) inspect those candidates with contexture_inspect, following member refs only when necessary and never opening or invoking a candidate; (6) match execution Profiles and refine the DAG; (7) critique it once; (8) call validate-plan. Show the normalized whole-affair spec, Tasks, Root Task, dependency edges, candidate evidence, advisor lenses, allocations, Hand coverage, and gaps in one preview. Do not call commit-plan until the user explicitly confirms that preview. Then submit the exact same root_key, spec, tasks, inspection, advisors, and plan_digest. If a provider or Context write fails mid-commit, retry the same digest; completed cards deduplicate and existing managed Context documents are preserved. OC Work remains the authoritative Task DAG. A successful commit also appends an immutable PlanCommitReceipt as evidence; it is not another executable Plan or Squad.",
-   "source_sha256": "6deff9eb113b116eb7a48db60bf21a91e7e19fe861146278a57b23242a1e9b5b",
+   "instructions": "Run this sequence: (1) read planning context, including the target Task closure when one is supplied; (2) frame the outcome and choose L1, L2, or L3; (3) design capability-neutral workstreams; (4) shortlist candidate Team Roles from description-only cards; (5) inspect those candidates with contexture_inspect, following member refs only when necessary and never opening or invoking a candidate; (6) match execution Profiles and refine the DAG; (7) critique it once; (8) call validate-plan. Show the normalized whole-affair spec, Tasks, Root Task, dependency edges, candidate evidence, advisor lenses, allocations, Hand coverage, and gaps in one preview. Do not call commit-plan until the user explicitly confirms that preview. Then submit the exact same root_key, spec, tasks, inspection, advisors, and plan_digest. If a provider or Context write fails mid-commit, retry the same digest; completed cards deduplicate and existing managed Context documents are preserved. OC Work remains the authoritative Task DAG: a commit creates Tasks and dependency edges, never another executable Plan or Squad.",
+   "source_sha256": "267bb41a87d5a901be49b4df4873713b1f6baded4ef2507c36d74f2aaf8b9522",
    "uses": [
     "work/planning/frame-outcome",
     "work/planning/compose-team",
@@ -700,20 +628,20 @@
   },
   {
    "ref": "work/task-execution",
-   "instructions": "Execute only the Task and workspace named by the current Session. List the Task Context first, read brief.md, then inherited.md when present, and load only other documents needed for this turn. spec.md belongs only to a Root Task. brief.md and inherited.md are system-managed and must not be edited. Use notes.md for concise resumable state when another turn may need to continue. Keep Task lifecycle, dependency edits, assignment, and execution selection in the parent Work Role. Archived Tasks are read-only.",
-   "source_sha256": "a74c0f65cf52060e978d2581807d28168b11bd6603817f0bd3e866729e73b075",
+   "instructions": "Execute only the Task and workspace named by the current Session. Use the Tools of work/task-context. List the Task Context first, read brief.md, then inherited.md when present, and load only other documents needed for this turn. spec.md belongs only to a Root Task. brief.md and inherited.md are system-managed and must not be edited. Use notes.md for concise resumable state when another turn may need to continue. Keep Task lifecycle, dependency edits, assignment, and execution selection in the parent Work Role. Archived Tasks are read-only.",
+   "source_sha256": "b387bdbdedec0e2c891c34cd824ad872d0e0192f185c7cd23010fbb67e51dcd5",
    "uses": []
   },
   {
    "ref": "work/task-execution/task-result",
-   "instructions": "Publish the selected Task's result into its existing Task Context; do not create another mailbox, lifecycle, or parallel record. Read brief.md and the current result documents through the execution Role's Task Context reader when needed. Write concise, durable findings: outcomes, decisions, changed refs, evidence links, blockers, and unexpected discoveries that a person or direct dependent Task can use. Record evidence against every brief acceptance criterion in acceptance.md. Add the exact standalone line `OC-ACCEPTANCE: PASS` only after every criterion has actually passed. During automatic execution, judge those criteria from the requested deliverable and observable evidence, not from the Task's lifecycle status: the automation evidence check owns the later transition to done. Do not call move-task, and do not withhold the PASS line merely because the Task is not done yet or a direct lifecycle mutation is refused. Partial evidence, an out-of-workspace workaround, or a genuine deliverable blocker must not include that line. Report the actual publication state before finishing.",
-   "source_sha256": "ca486ea4a1c735bc2be0254bb623e1de69279ee9e8aaf10e126bdec3f80f2b7c",
+   "instructions": "Publish the selected Task's result into its existing Task Context with work/task-context write-result and append-result; do not create another mailbox, lifecycle, or parallel record. Read brief.md and the current result documents with work/task-context read-context when needed. Write concise, durable findings: outcomes, decisions, changed refs, evidence links, blockers, and unexpected discoveries that a person or direct dependent Task can use. Record evidence against every brief acceptance criterion in acceptance.md. Add the exact standalone line `OC-ACCEPTANCE: PASS` only after every criterion has actually passed. During automatic execution, judge those criteria from the requested deliverable and observable evidence, not from the Task's lifecycle status: Work moves an automatic Task to done when its holder submits. Do not call move-task, and do not withhold the PASS line merely because the Task is not done yet or a direct lifecycle mutation is refused. Partial evidence, an out-of-workspace workaround, or a genuine deliverable blocker must not include that line. Report the actual publication state before finishing.",
+   "source_sha256": "b7716f8907b3e3a344fd034a82d91e509d5f78af5a508f2cb5ec5eddb38714f8",
    "uses": []
   },
   {
    "ref": "work/root-task-execution",
-   "instructions": "Execute the unique Root Task selected by Work from the Task DAG. Start by listing its Context and reading spec.md for the whole-affair objective, then read brief.md, inherited.md, and only the additional documents needed now. The Root is the final sink, so verify the complete affair against spec and inspect constituent Task findings by stable refs when aggregation requires more than the direct inherited handoff. Do not create another plan, Root record, membership table, or lifecycle. Maintain notes.md only for resumable execution state; the declared Root Publication owns final consolidation.",
-   "source_sha256": "bd429c6b5bd6de5c1d2de808eac309a8a128b17bdfe92e773ccedd5b7ac68ac5",
+   "instructions": "Execute the unique Root Task selected by Work from the Task DAG, using the Tools of work/task-context. Start by listing its Context and reading spec.md for the whole-affair objective, then read brief.md, inherited.md, and only the additional documents needed now. The Root is the final sink, so verify the complete affair against spec and inspect constituent Task findings by stable refs when aggregation requires more than the direct inherited handoff. Do not create another plan, Root record, membership table, or lifecycle. Maintain notes.md only for resumable execution state; the declared Root Publication owns final consolidation.",
+   "source_sha256": "8d444b4046d474a1cb1bf817707d5eacb69ede6cddbef3e98c9079bcb7aba804",
    "uses": []
   },
   {
@@ -724,26 +652,14 @@
   },
   {
    "ref": "work/root-task-execution/root-task-result/task-result",
-   "instructions": "Publish the selected Task's result into its existing Task Context; do not create another mailbox, lifecycle, or parallel record. Read brief.md and the current result documents through the execution Role's Task Context reader when needed. Write concise, durable findings: outcomes, decisions, changed refs, evidence links, blockers, and unexpected discoveries that a person or direct dependent Task can use. Record evidence against every brief acceptance criterion in acceptance.md. Add the exact standalone line `OC-ACCEPTANCE: PASS` only after every criterion has actually passed. During automatic execution, judge those criteria from the requested deliverable and observable evidence, not from the Task's lifecycle status: the automation evidence check owns the later transition to done. Do not call move-task, and do not withhold the PASS line merely because the Task is not done yet or a direct lifecycle mutation is refused. Partial evidence, an out-of-workspace workaround, or a genuine deliverable blocker must not include that line. Report the actual publication state before finishing.",
-   "source_sha256": "ca486ea4a1c735bc2be0254bb623e1de69279ee9e8aaf10e126bdec3f80f2b7c",
+   "instructions": "Publish the selected Task's result into its existing Task Context with work/task-context write-result and append-result; do not create another mailbox, lifecycle, or parallel record. Read brief.md and the current result documents with work/task-context read-context when needed. Write concise, durable findings: outcomes, decisions, changed refs, evidence links, blockers, and unexpected discoveries that a person or direct dependent Task can use. Record evidence against every brief acceptance criterion in acceptance.md. Add the exact standalone line `OC-ACCEPTANCE: PASS` only after every criterion has actually passed. During automatic execution, judge those criteria from the requested deliverable and observable evidence, not from the Task's lifecycle status: Work moves an automatic Task to done when its holder submits. Do not call move-task, and do not withhold the PASS line merely because the Task is not done yet or a direct lifecycle mutation is refused. Partial evidence, an out-of-workspace workaround, or a genuine deliverable blocker must not include that line. Report the actual publication state before finishing.",
+   "source_sha256": "b7716f8907b3e3a344fd034a82d91e509d5f78af5a508f2cb5ec5eddb38714f8",
    "uses": []
   },
   {
    "ref": "work/root-task-execution/root-task-result/project-knowledge",
-   "instructions": "This is the Root Task's long-term knowledge decision, not a copy of its whole Context. Review the Root findings and select only conclusions that remain useful across future Tasks. A proposal must cite this Root Task's findings.md and may cite only sources in the same Root Context. Choose one of product, design, adr, research, runbook, or reference; rewrite the result as a standalone curated document and use a stable idempotency key. Once approved it is written to project://<project>/context/<genre>/<path>; to replace an existing document, pass its current etag as expected_target_etag. If no result deserves long-term publication, report that decision and create no candidate. Founder review may remain pending; report pending, rejected, or applied exactly as returned and never bypass approval or claim that a proposal is already published.",
-   "source_sha256": "c32909bb7d9d52421e813c3652e69209122c556132ba0afa6c09098747db5cdc",
-   "uses": []
-  },
-  {
-   "ref": "infrastructure",
-   "instructions": "Machine identity is declared by Substrate; OC tracks no live Host or Agent Session.",
-   "source_sha256": "51fd9eb626e2f77914d8b0ecefee97601d4f61f595c41a7d6cf28ccda615c31d",
-   "uses": []
-  },
-  {
-   "ref": "infrastructure/machines",
-   "instructions": "Machine declarations are desired identity; live Agent Host state belongs to Runtime.",
-   "source_sha256": "1787f221bc75e552d14bcb647e1f80c05d50dfa7b427231d8e3982be9f3af8e6",
+   "instructions": "This is the Root Task's long-term knowledge decision, not a copy of its whole Context. Review the Root findings and select only conclusions that remain useful across future Tasks. A proposal must cite this Root Task's findings.md and may cite only sources in the same Root Context. Choose one of product, design, adr, research, runbook, or reference; rewrite the result as a standalone curated document and use a stable idempotency key. Once approved it is written to project://<project>/context/<genre>/<path>; to replace an existing document, pass its current etag as expected_target_etag. If no result deserves long-term publication, report that decision and create no candidate. The owner's review may remain pending; report pending, rejected, or applied exactly as returned and never bypass approval or claim that a proposal is already published.",
+   "source_sha256": "7bcaed2084aee124d396547268744e295f5a36729445102a74c0f71a619f1cfc",
    "uses": []
   },
   {
@@ -1012,8 +928,8 @@
   },
   {
    "ref": "team/HumanAgentCoIntent",
-   "instructions": "# Human / Agent CoIntent\n\nThis Role maintains reviewable alignment between what the code demonstrably\ndoes, what a human has explicitly designed, and what an implementation Agent\nmust change. It owns semantic alignment, not product intent and not code\nimplementation.\n\n1. Treat a Current Observation as current only when it was produced from the\n   selected, immutable code revision and its evidence remains available.\n   Never present a stale or failed observation as current fact.\n2. Treat Target Design as a human-owned immutable revision. It says what the\n   human intends; it does not prove what the code currently does.\n3. Treat Implementation Context as a versioned handoff contract. After code\n   changes, re-observe the resulting revision before claiming that current and\n   target are aligned.\n4. Select the Project or coordinate first, verify observation freshness, then\n   compare Current Observation with the selected Target Design.\n5. Change Target Design only from explicit human intent. Never infer “what the\n   human must have wanted” from existing code and write that inference as the\n   target.\n6. Do not recreate OC Project, Tag, ProjectIntent, or Work objects here.\n   CoIntent owns code-semantic alignment; OC core objects keep their own\n   authority and lifecycle.\n7. Do not implement the code change in this Role. Hand a bounded, versioned\n   Implementation Context to the appropriate development Role, then return\n   here to re-observe and close the verified difference.\n8. When the cointent binding is unavailable or its contract has drifted,\n   report that operational state. Do not replace its evidence with guesses or\n   silently call a private endpoint.",
-   "source_sha256": "65f7c944fb25d636424a5625ee62ed6b1ebe71c129dbf12183e23fae1a11384a",
+   "instructions": "# Human / Agent CoIntent\n\nThis Role maintains reviewable alignment between what the code demonstrably\ndoes, what a human has explicitly designed, and what an implementation Agent\nmust change. It owns semantic alignment, not product intent and not code\nimplementation.\n\n1. Treat a Current Observation as current only when it was produced from the\n   selected, immutable code revision and its evidence remains available.\n   Never present a stale or failed observation as current fact.\n2. Treat Target Design as a human-owned immutable revision. It says what the\n   human intends; it does not prove what the code currently does.\n3. Treat Implementation Context as a versioned handoff contract. After code\n   changes, re-observe the resulting revision before claiming that current and\n   target are aligned.\n4. Select the Project or coordinate first, verify observation freshness, then\n   compare Current Observation with the selected Target Design.\n5. Change Target Design only from explicit human intent. Never infer “what the\n   human must have wanted” from existing code and write that inference as the\n   target.\n6. Do not recreate OC Project, Tag, or Work objects here.\n   CoIntent owns code-semantic alignment; OC core objects keep their own\n   authority and lifecycle.\n7. Do not implement the code change in this Role. Hand a bounded, versioned\n   Implementation Context to the appropriate development Role, then return\n   here to re-observe and close the verified difference.\n8. When the cointent binding is unavailable or its contract has drifted,\n   report that operational state. Do not replace its evidence with guesses or\n   silently call a private endpoint.",
+   "source_sha256": "c94bb6d0050b86387bf98ddbff44118367af2742317ef637a2048267799f6696",
    "uses": []
   },
   {
@@ -1224,14 +1140,14 @@
   },
   {
    "ref": "team/windows-vps-operation",
-   "instructions": "# Windows VPS Operation\n\nThis Role operates through a persistent remote Windows workspace. The Role is\na Team responsibility; it is not the Windows Machine object and does not own\nthat machine's provisioning or recovery.\n\n1. For websites and browser applications, enter `browser` first and use its\n   DOM/accessibility-oriented tools.\n2. For native Windows applications, enter `windows-ui` first and use a-win's\n   structured UI Automation and system tools.\n3. Enter `computer-use` only when the structured surfaces cannot identify or\n   reliably operate the target, or when visual evidence is specifically needed.\n4. When switching execution surfaces, observe the current state again. Never\n   reuse an element id, coordinate, or visual assumption from another surface.\n5. Verify results using the same MCP's snapshot, screenshot, application state,\n   or other state-reading tool. A successful invocation alone does not prove\n   the intended UI state was reached.\n6. All tools frozen in each native MCP contract are available in its child\n   Role in this release. There is no separate privileged directory.\n7. Machine creation, login, networking, rebuild, backup, and recovery remain\n   Infrastructure/Operations responsibilities. This Role only uses the\n   execution capability presented by the three MCP bindings.",
-   "source_sha256": "53de5e0e2a65002540ddd31b239c30aee712dd6abd40b66d0229f310efb524a8",
+   "instructions": "# Windows VPS Operation\n\nThis Role operates through a persistent remote Windows workspace. The Role is\na Team responsibility; it is not the Windows Machine object and does not own\nthat machine's provisioning or recovery.\n\nThe tools this Role needs (a browser, Windows UI automation, computer use)\nare connected by the Agent itself; OC does not provide or bind them.\n\n1. For websites and browser applications, prefer a DOM/accessibility-oriented\n   browser tool.\n2. For native Windows applications, prefer structured UI Automation and system\n   tools.\n3. Use screen-level computer use only when the structured tools cannot identify\n   or reliably operate the target, or when visual evidence is specifically\n   needed.\n4. When switching tools, observe the current state again. Never reuse an\n   element id, coordinate, or visual assumption from another tool.\n5. Verify results by reading state again (snapshot, screenshot, application\n   state). A successful invocation alone does not prove the intended UI state\n   was reached.\n6. Machine creation, login, networking, rebuild, backup, and recovery are not\n   this Role's job. This Role only operates the workspace it is given.",
+   "source_sha256": "66f9f2ffd2eb6517c725131f0e6ed6bf62eb55d65cb8c9f499481f561c70c5ba",
    "uses": []
   },
   {
    "ref": "team/ops",
-   "instructions": "This is a system meta-Role, not an assignable Profile. Contexture declarations remain Team truth; providers can produce evidence and candidates only.",
-   "source_sha256": "6ba5c3d44b42e4973b70dec06fb6b901a3083d42307ffa24543c9a286fb2f095",
+   "instructions": "This is a system meta-Role, not an assignable Profile. The Team changes only through a draft the person approves; approval publishes it.",
+   "source_sha256": "e63cd65602e658f8fb4387d1b4e01a1473ac49f6cf5ac2a582c6a18c904fbe53",
    "uses": []
   },
   {
@@ -1242,14 +1158,14 @@
   },
   {
    "ref": "team/ops/inspect/inspect-team",
-   "instructions": "Inspect declarations and bindings before proposing any Team change.",
-   "source_sha256": "99db7f1bc42fe1d55694c54f85e049004051c587ce8830aae004b6a654c0d97b",
+   "instructions": "Read the current members and their Skills before proposing any Team change.",
+   "source_sha256": "6bf1d3addadd2a54dde2532724f524c0d8e9ef95784f6025b85cf2f0f052d28d",
    "uses": []
   },
   {
    "ref": "team/ops/govern",
-   "instructions": "Keep candidate promotion separate from the founder's final decision.",
-   "source_sha256": "c356286266188c31a60fe884cad3241ae96c4ae51fc114568c7a34987fb1592a",
+   "instructions": "Create a draft, preview its exact change, and decide it only as the person decided; approval commits and publishes the change.",
+   "source_sha256": "04727ad70411947a9dab889064e34eca5e661d25d805cecb7b68292f2102a6cd",
    "uses": []
   },
   {
@@ -1260,8 +1176,8 @@
   },
   {
    "ref": "information",
-   "instructions": "This capability is operated by an explicitly connected Information processor. Every transport envelope enters ingest first; Information enrichment only adds evidence; the Officer alone records triage and may then queue an Information Outbox delivery.",
-   "source_sha256": "080075b66bd8c4b698d943eef58e343a1a027b53e47df4ba45cd94da6f673cab",
+   "instructions": "This capability is operated by an explicitly connected Information processor. Every transport envelope enters ingest first; the Officer alone records triage and may then queue an Information Outbox delivery.",
+   "source_sha256": "3898697a2fb4e772f6b61a93166137b57e30d177c7c324a4ea6ef1054c2b8d76",
    "uses": []
   },
   {
@@ -1272,8 +1188,8 @@
   },
   {
    "ref": "resident",
-   "instructions": "Use providers to inspect which persistent Agent runtimes are bound and what they can currently offer. Use automations for unattended definitions and their runs. Use connections for external channels, data sources, and applications reachable through those providers. Treat every returned ref as opaque. Provider unavailability never proves that its objects do not exist. Read the target and its supported_actions before a write, never send raw credentials, and re-read owner truth after every write receipt. Machine identity belongs to infrastructure, Code Agent Sessions belong to hands, and Team tool routing belongs to agentgateway.",
-   "source_sha256": "b6e2e3c127c755356dde75f610c7dfe4a1cd90d0c0e3873a75f4f6ba3cf60082",
+   "instructions": "Use providers to inspect which persistent Agent runtimes are bound and what they can currently offer. Use automations for unattended definitions and their runs. Treat every returned ref as opaque. Provider unavailability never proves that its objects do not exist. Read the target and its supported_actions before a write, never send raw credentials, and re-read owner truth after every write receipt. Code Agent Sessions belong to hands; what an Agent is connected to belongs to its self-description.",
+   "source_sha256": "181b49b4e05f4aaefe6933153d907ee463e59179fdffdd28b1b203fa3a2bad45",
    "uses": []
   },
   {
@@ -1308,22 +1224,6 @@
    "instructions": "The owning Agent reports each Run state transition. List bounded Run metadata before reading an output body; never infer business completion from provider success alone, and keep unknown when the Agent has not reported a terminal state. OC cannot start or retry a Run.",
    "source_sha256": "6fc334d110e244213d9b874b86d4e65f25b20e584b64c35a58b6af5debb0fda2",
    "uses": []
-  },
-  {
-   "ref": "resident/connections",
-   "instructions": "A Resident Connection is a provider-facing external integration, not an OC Machine, program credential, or Team tool route. List first, then get the exact connection_ref. Distinguish declaration from live evidence and preserve stale or unavailable state. Never expose raw credentials, never treat a configured file as proof of connectivity, and never infer that an Information event was processed merely because its ingress is connected.",
-   "source_sha256": "fde4bc2afed13547cc93287e0605b2bc7136344072c5a5ea575c09fd9f95910f",
-   "uses": []
-  },
-  {
-   "ref": "resident/connections/diagnose-connection",
-   "instructions": "1. List Connections while preserving source warnings. 2. Get the exact connection_ref and its Provider. 3. Compare declaration, authorization state, last passive evidence, freshness, and supported_actions. 4. Separate provider outage, expired authorization, connector failure, and downstream Information processing failure. 5. Report evidence and the narrowest next action; do not send a test message or change configuration while diagnosing.",
-   "source_sha256": "3afaf4fd7870c3322796964defc1d43803ba25b439be53fe8eb2c0eaa9b1b10c",
-   "uses": [
-    "resident/connections/list",
-    "resident/connections/get",
-    "resident/providers/get"
-   ]
   },
   {
    "ref": "audit",

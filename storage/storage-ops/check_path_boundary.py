@@ -40,9 +40,7 @@ ALL_ADDRESS_VARS = {"HERMES_HOME", "OC_STORAGE_ROOT", *LEGACY_CHILD_VARS}
 TOKEN_RE = re.compile(r"(?<![A-Za-z0-9_])(" + "|".join(
     sorted(map(re.escape, ALL_ADDRESS_VARS), key=len, reverse=True)) + r")(?![A-Za-z0-9_])")
 PROVIDER_PATHS: set[str] = set()
-STORAGE_INTEGRATION_PATHS = {
-    "ops/observe/doctor.py",
-}
+STORAGE_INTEGRATION_PATHS: set[str] = set()
 DEPLOYMENT_WIRING_PREFIXES = {
     ("ops", "deploy"),
     ("ops", "environments"),

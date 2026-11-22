@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 import type { AgentSetupContract } from "@oc/contract/agent-setup";
-import { mockDispatchApi, mockProbeApi, mockM5Api } from "./fixtures";
+import { mockDispatchApi, mockProbeApi, mockM5Api, setupContractV3 } from "./fixtures";
 
 const dispatch: NonNullable<AgentSetupContract["dispatch"]> = {
   role: "work/claim",
@@ -35,7 +35,11 @@ type SetupFixture = Omit<AgentSetupContract, "platforms"> & {
     & { bootstrap_command: string | null; enrollment_command: string | null }>;
 };
 
-/** `available`: the optional Client is published. `legacy`: the shape servers sent before direct MCP led. */
+/**
+ * What servers sent before round two (`oc.agent-setup/1`), still read by the page:
+ * `available` = the optional Client was published, `legacy` = the shape before direct MCP led.
+ * The current contract is `setupContractV3` (fixtures.ts).
+ */
 function setupContract(origin: string, available = true, legacy = false): SetupFixture {
   const codex = { id: "codex" as const, label: "Codex", connection_name: "oc" as const,
     add_command: `codex mcp add oc --url ${origin}/mcp`, login_command: "codex mcp login oc",
@@ -83,21 +87,22 @@ test("public setup is anonymous and sends existing Agents to their own environme
   });
   await page.route("**/api/setup", (route) => {
     expect(route.request().headers().cookie).toBeUndefined();
-    return route.fulfill({ json: setupContract(new URL(route.request().url()).origin) });
+    return route.fulfill({ json: setupContractV3(new URL(route.request().url()).origin) });
   });
   await page.goto("/setup");
   await expect(page.getByRole("heading", { name: "把 Agent 接入这个 OC" })).toBeVisible();
   await expect(page.getByText("那台机器不需要安装 OC 应用。", { exact: false })).toBeVisible();
   // The exact commands for known Agents come first; nothing has to be discovered.
   const origin = new URL(page.url()).origin;
-  await expect(page.locator('.oc-device-setup__commands [data-agent="claude"] pre')).toHaveText(`claude mcp add --transport http oc ${origin}/mcp\n/mcp`);
+  await expect(page.locator('.oc-device-setup__commands [data-agent="claude"] pre')).toHaveText(`claude mcp add --transport http oc ${origin}/mcp`);
   await expect(page.locator('.oc-device-setup__commands [data-agent="codex"] pre')).toHaveText(`codex mcp add oc --url ${origin}/mcp\ncodex mcp login oc`);
   await page.getByRole("button", { name: "复制给 Agent 的指令" }).click();
   await expect(page.getByRole("button", { name: "已复制指令" })).toBeVisible();
   const instruction = await page.evaluate(() => navigator.clipboard.readText());
   expect(instruction).toContain(`${origin}/mcp`);
   expect(instruction).toContain("streamable-http");
-  expect(instruction).toContain(`${origin}/api/setup`);
+  // The server's own sentence: the same words on every OC page.
+  expect(instruction).toContain(`${origin}/setup`);
   expect(instruction).toContain("work/claim/register-agent");
   expect(instruction).not.toMatch(/--managed|--confirmed|--mcp-only|Provider Host/);
   expect(instruction).not.toContain("oc.enjoyapier.cloud");
@@ -111,25 +116,24 @@ test("public setup is anonymous and sends existing Agents to their own environme
   expect(instruction).not.toMatch(/唤醒|定时任务|钩子|entry_targets|next-task/);
   await page.getByText("能力边界与已知限制").click();
   await expect(page.getByText(/WorkBuddy|接收提醒/)).toHaveCount(0);
-  await expect(page.getByText("原生日常会话自动捕获不支持", { exact: false })).toBeVisible();
+  await expect(page.getByText("原生 IDE 自动 Session 捕获不支持", { exact: false })).toBeVisible();
   await expect(page.getByText(/oc agent|--managed|托管执行|Provider Host/)).toHaveCount(0);
   await expect(page.getByRole("link", { name: "打开 OC 应用" })).toHaveCount(0);
   expect(privateRequests).toEqual([]);
 });
 
-test("an OC without the optional Client is complete: direct MCP leads and nothing is reported missing", async ({ page, context }) => {
+test("the page shows only direct MCP: two Agents' commands, one sentence, nothing reported missing", async ({ page, context }) => {
   await context.grantPermissions(["clipboard-read", "clipboard-write"]);
   await page.route("**/api/setup", (route) => route.fulfill({
-    json: setupContract(new URL(route.request().url()).origin, false),
+    json: setupContractV3(new URL(route.request().url()).origin),
   }));
   await page.goto("/setup");
   await expect(page.locator(".oc-device-setup__commands article")).toHaveCount(2);
   await expect(page.locator(".oc-device-setup__alert")).toHaveCount(0);
-  await expect(page.getByText(/不可用|尚未发布/)).toHaveCount(0);
-  await expect(page.getByText("可选：不支持 MCP OAuth 的 Agent 使用的命令行入口")).toHaveCount(0);
+  await expect(page.getByText(/不可用|尚未发布|命令行入口|oc enroll/)).toHaveCount(0);
   await page.getByRole("button", { name: "复制给 Agent 的指令" }).click();
   const instruction = await page.evaluate(() => navigator.clipboard.readText());
-  expect(instruction).toContain("不需要 OC Client、WSL 或手工 Bearer token");
+  expect(instruction).toContain("不要向我要密码或 token");
   await expect(page.getByRole("link", { name: "机器可读安装合同（JSON）" })).toBeVisible();
 });
 
@@ -140,16 +144,16 @@ test("the contract of an older server is still read: its null rows are dropped a
   await page.goto("/setup");
   await expect(page.locator(".oc-device-setup__commands article")).toHaveCount(1);
   await expect(page.locator('.oc-device-setup__commands [data-agent="codex"] pre')).toContainText("codex mcp login oc");
-  // A published-but-unusable optional Client is said once, and said not to matter.
-  await expect(page.locator(".oc-device-setup__alert")).toContainText("这不影响上面的直接连接");
-  await expect(page.getByText("可选：不支持 MCP OAuth 的 Agent 使用的命令行入口")).toHaveCount(0);
+  // Its optional-Client fields are dropped, not reported.
+  await expect(page.locator(".oc-device-setup__alert")).toHaveCount(0);
+  await expect(page.getByText(/命令行入口|oc enroll/)).toHaveCount(0);
 });
 
-test("a published optional Client stays optional, below the direct commands", async ({ page }) => {
+test("an older server's published optional Client is not offered any more", async ({ page }) => {
   await page.route("**/api/setup", (route) => route.fulfill({ json: setupContract(new URL(route.request().url()).origin) }));
   await page.goto("/setup");
-  await page.getByText("可选：不支持 MCP OAuth 的 Agent 使用的命令行入口").click();
-  await expect(page.locator("details pre code", { hasText: "oc enroll --agent claude --mcp-only" })).toHaveCount(3);
+  await expect(page.locator(".oc-device-setup__commands article")).toHaveCount(2);
+  await expect(page.getByText(/命令行入口|oc enroll/)).toHaveCount(0);
 });
 
 for (const fixture of ["missing", "html-fallback", "cross-origin", "credential-url", "malformed", "command-token"]) {
@@ -158,10 +162,11 @@ for (const fixture of ["missing", "html-fallback", "cross-origin", "credential-u
       if (fixture === "missing") return route.fulfill({ status: 503, json: { error: "setup_unavailable" } });
       if (fixture === "html-fallback") return route.fulfill({ body: "<html>Documentation</html>", contentType: "text/html" });
       const origin = new URL(route.request().url()).origin;
-      const row = setupContract(fixture === "cross-origin" ? "https://attacker.test"
+      const row = setupContractV3(fixture === "cross-origin" ? "https://attacker.test"
         : fixture === "credential-url" ? "https://user:secret@attacker.test" : origin);
-      if (fixture === "malformed") row.consent.mcp.required = false as true;
-      if (fixture === "command-token") row.platforms[0]!.bootstrap_command = `curl '${origin}/oc?token=secret' | bash`;
+      if (fixture === "malformed") (row.consent.mcp as { required: boolean }).required = false;
+      // A command the server made up (here one carrying a token) is never shown.
+      if (fixture === "command-token") row.direct_mcp.clients[1]!.lines = [`curl '${origin}/oc?token=secret' | bash`];
       return route.fulfill({ json: row });
     });
     await page.goto("/setup");
@@ -181,13 +186,15 @@ test("private 接入新 Agent tab uses its configured selected OC, with no hardc
     official_origin: "https://contextoctopus.example", public_origin: "https://selected.example.test",
   } }));
   await mockDispatchApi(page);
+  // The server builds the contract from that public origin.
+  await page.route("**/v1/distribution/setup", (route) => route.fulfill({ json: setupContractV3("https://selected.example.test") }));
   await page.goto("/cockpit?v=agent&agent_view=connect");
   const drawer = page.getByRole("region", { name: "接入 Agent" });
   // The exact commands come first, built from the selected OC's own address.
   await expect(drawer.locator('[data-agent="claude"] code')).toHaveText("claude mcp add --transport http oc https://selected.example.test/mcp");
   await expect(drawer.locator('[data-agent="codex"] code')).toContainText("codex mcp add oc --url https://selected.example.test/mcp");
   await expect(drawer.locator('[data-agent="other"] code')).toContainText("work/claim/register-agent");
-  await expect(drawer).toContainText("你同意之后，这个 Agent 立刻出现在这里");
+  await expect(drawer).toContainText("你同意之后，这个 Agent 立刻出现在「已连接」里");
   await expect(drawer).not.toContainText("--managed");
   await expect(drawer).not.toContainText("oc agent");
   await expect(drawer.getByRole("link", { name: "查看完整接入说明" })).toHaveAttribute("href", "https://selected.example.test/setup");
@@ -216,11 +223,11 @@ for (const width of [390, 1440]) {
   test(`setup remains keyboard-accessible and bounded at ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 });
     await page.route("**/api/setup", (route) => route.fulfill({
-      json: setupContract(new URL(route.request().url()).origin),
+      json: setupContractV3(new URL(route.request().url()).origin),
     }));
     await page.goto("/setup");
     await expect(page.getByRole("button", { name: "复制给 Agent 的指令" })).toBeVisible();
-    await page.getByText("可选：不支持 MCP OAuth 的 Agent 使用的命令行入口").click();
+    await page.getByText("能力边界与已知限制").click();
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
     await page.getByRole("button", { name: "复制给 Agent 的指令" }).focus();
     await expect(page.getByRole("button", { name: "复制给 Agent 的指令" })).toBeFocused();

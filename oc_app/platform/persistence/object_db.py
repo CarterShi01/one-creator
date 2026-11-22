@@ -90,6 +90,7 @@ CREATE INDEX IF NOT EXISTS ix_project_binding_owner
   ON project_binding_ticket(owner_ref, state, expires_at);
 """
 
+# Dropped by retired.drop.v8 (round two): the cutover command is gone.
 PROJECT_TREE_SCHEMA_SQL = """
 CREATE TABLE IF NOT EXISTS project_tree_cutover (
   id            INTEGER PRIMARY KEY CHECK(id = 1),
@@ -152,6 +153,7 @@ CREATE TABLE IF NOT EXISTS record (
 CREATE INDEX IF NOT EXISTS ix_object_record_owner ON record(owner_ref, seq DESC);
 """
 
+# Both tables are dropped by retired.drop.v9 (round two).
 WORK_PLANNING_SCHEMA_SQL = """
 CREATE TABLE IF NOT EXISTS work_plan_commit_receipt (
   receipt_id  TEXT PRIMARY KEY,

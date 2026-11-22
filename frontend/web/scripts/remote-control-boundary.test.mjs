@@ -28,13 +28,11 @@ test("desktop messages link only to where the matter is settled and never resolv
   assert.doesNotMatch(messages, /href=\{message\./);
 });
 
-test("mobile product displays external Agent observations without sending private messages", async () => {
+test("mobile product has no Agent tab and sends no private messages", async () => {
   const entry = await source("src/mobile-next/MobileNextApplication.tsx");
-  assert.match(entry, /MobileAgentSurface/);
+  // The phone's Agent tab (Provider connection reports) was retired; /m/chat lands on /m.
+  assert.doesNotMatch(entry, /MobileAgentSurface/);
   assert.doesNotMatch(entry, /MobileResidentChatSurface|assistantApi|streamAssistantEvents/);
-  const agent = await source("src/mobile-next/MobileAgentSurface.tsx");
-  assert.match(agent, /residentApi\.connections/);
-  assert.doesNotMatch(agent, /context_ref|assistantApi|\/assistant\/turns/);
 });
 
 test("mobile work shows held Tasks and starts no Agent session", async () => {

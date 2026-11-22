@@ -76,7 +76,7 @@ CONTRACTS = (
         "docs/design/40-runtime/integrations.md",
         (
             "resident/manifest", "resident/providers/list",
-            "resident/automations/definitions/list", "resident/connections/list",
+            "resident/automations/definitions/list",
         ),
     ),
     SourceContract(
@@ -90,7 +90,7 @@ CONTRACTS = (
         "deployment",
         "Operations",
         "deployment-declaration",
-        "oc_app/modules/operations/adapters/declaration_data/core/deployed_units.yaml",
+        "tools/architecture/contracts/system/owners.yaml",
     ),
     SourceContract(
         "business-domain-catalog",

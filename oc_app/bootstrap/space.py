@@ -9,6 +9,8 @@ from typing import Any
 
 from contexture.core.graph.errors import GraphError
 
+from .graph_team_drafts import parse_draft_reason
+
 
 class ProjectSpacePort:
     """Project rows and Resource writes through the Project owner's API."""
@@ -111,11 +113,16 @@ class ManagedTeamSpace:
             facts = provenance.get(revision, {})
             event = dict(record.event or {})
             actor = str(facts.get("actor_ref") or "")
-            rows.append({"id": f"team:{revision}", "source": "team",
-                         "at": facts.get("written_at"), "actor": actor.split(":", 1)[-1] or None,
-                         "op": "seed" if revision == self.SEED_REVISION else "commit", "path": "team",
-                         "size": None, "before": None, "after": record.state.definition_digest,
-                         "revision": int(revision), "reason": event.get("reason")})
+            row = {"id": f"team:{revision}", "source": "team",
+                   "at": facts.get("written_at"), "actor": actor.split(":", 1)[-1] or None,
+                   "op": "seed" if revision == self.SEED_REVISION else "commit", "path": "team",
+                   "size": None, "before": None, "after": record.state.definition_digest,
+                   "revision": int(revision), "reason": event.get("reason")}
+            draft = parse_draft_reason(event.get("reason"))
+            if draft is not None:
+                # An approved draft names the member it changed: its Activity row.
+                row.update(reason=draft["title"], profile=draft["profile"], draft_id=draft["draft_id"])
+            rows.append(row)
         return rows
 
     def _proposal(self, files: Mapping[str, bytes]):

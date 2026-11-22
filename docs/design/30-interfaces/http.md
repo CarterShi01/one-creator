@@ -30,9 +30,9 @@ Account、OAuth、Session、Distribution、Message、Notifications、Space 和�
 | 路径 | 方法与用途 | 直接目标 |
 |---|---|---|
 | `/v1/actions` | GET 动作按钮；可按 module、target、kind 筛选 | `actions_api.list_actions`，只读 |
-| `/v1/projects` | GET 列项目；POST 创建/更新 | `project_api` |
+| `/v1/projects` | GET 列项目（一次读完，不分页）；新建项目只经 Agent | `project_api` |
 | `/v1/projects/pause`、`resume`、`archive` | POST 页面上的暂停、继续、归档（带 `slug`、`expected_revision`） | `project_api` |
-| `/v1/project-resources/*` | 列、读、搜、写、上传、移动、回收、恢复 | `project_api` |
+| `/v1/project-resources/*` | 列、读、搜、写（不带 etag 只新建，冲突 409）、追加、上传、建目录、移动、回收（进空间历史） | `project_api` |
 | `/v1/work/tasks` | GET 列任务；POST 创建 | `work_api` |
 | `/v1/work/task`、`board`、`dag`、`context` | GET 组合视图 | `work_api` |
 | `/v1/work/lease`、`/v1/work/dispatch` | GET 当前租约与派发视图 | `work_lease_api` |
@@ -41,7 +41,7 @@ Account、OAuth、Session、Distribution、Message、Notifications、Space 和�
 | `/v1/reconciliation/sessions` | GET 会话记录，可按 `client_id` 筛一个 Agent | `reconciliation_api` |
 | `/v1/agent/self` | GET 一个 Agent 的自述页（`client_id`） | `agent_self_api` |
 | `/v1/reconciliation/request`、`decision` | POST 提交一次会话（正文 ≤ 64 KiB，可带 `summary`、`session_at`）与批准归档方案 | `reconciliation_api` |
-| `/v1/team/drafts`、`/v1/team/draft-graph/*` | 草稿与受控图接线 | `team_api` |
+| `/v1/team/drafts`、`/v1/team/draft`、`/v1/team/draft-decision` | 草稿与决定（预览、补发与状态只走 MCP `team/ops/govern`） | `team_api` |
 | `/v1/team/draft-decision` | POST 批准或拒绝草稿；未带审查摘要的批准由服务端先补做审查 | `team_api` |
 | `/v1/team/roster` | GET 成员名册，另带 `candidates`（「培养中」）与 `groups` | `team_api` |
 | `/v1/messages` | 个人消息及专用处置子路径 | Message 控制器 |

@@ -12,7 +12,7 @@ from oc_app.modules.resident.adapters import (
     reported_provider_configurations,
 )
 from oc_app.modules.resident.application import ResidentApplication, ResidentProviderRegistration
-from oc_app.modules.resident.domain import automation_ref, connection_ref, run_ref
+from oc_app.modules.resident.domain import automation_ref, run_ref
 
 
 class ManagedHermesDescriptor:
@@ -39,7 +39,7 @@ async def exercise() -> None:
             ttl_seconds=600,
         )
         registration = ResidentProviderRegistration(
-            descriptor=provider, automations=provider, connections=provider,
+            descriptor=provider, automations=provider,
         )
         principal = ["muse-host"]
 
@@ -120,24 +120,18 @@ async def exercise() -> None:
         else:
             raise AssertionError("terminal Resident Run accepted a rollback")
 
-        connection = connection_ref("muse-fixture", "mail")
-        await app.report_connection_observation(
-            provider.provider_ref, connection, 1, "2026-10-27T03:05:00Z",
-            "connected", "f" * 64, "oauth-valid",
-            {"name": "Mail", "kind": "email", "direction": "inbound"}, "connection-1",
-        )
-        assert (await app.get_connection(connection))["connection"]["state"] == "connected"
+        # Connection reports were retired: the Tool and the kind are gone.
+        assert not hasattr(app, "report_connection_observation")
         try:
-            await app.report_connection_observation(
-                provider.provider_ref, connection, 2, "2026-10-27T03:05:30Z",
-                "connected", "0" * 64, "bad-payload",
-                {"name": "Mail", "kind": "email", "token": "must-not-land"},
-                "connection-secret",
-            )
+            reports.append(kind="connection", provider_ref=provider.provider_ref,
+                              target_ref="resident-connection://muse-fixture/mail", sequence=1,
+                              state="connected", observed_at="2026-10-27T03:05:00Z", payload={},
+                              principal_id="reporter", idempotency_key="connection-1",
+                              created_at="2026-10-27T03:05:00Z")
         except ValueError as error:
-            assert "credential" in str(error)
+            assert "kind" in str(error)
         else:
-            raise AssertionError("credential-shaped Resident report was accepted")
+            raise AssertionError("retired connection report kind was accepted")
 
         principal[0] = "intruder"
         try:

@@ -107,13 +107,6 @@
       "expected_refs": ["project"]
     },
     {
-      "id": "infrastructure-not-hands",
-      "kind": "near-neighbor",
-      "message": "用 OC 系统查看 Machine 的 recovery declaration。",
-      "activation": "explicit",
-      "expected_refs": ["infrastructure"]
-    },
-    {
       "id": "cross-domain-project-work",
       "kind": "cross-domain",
       "message": "用 OC 系统为了目标 G，在项目 P 建一个任务 T。",

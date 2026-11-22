@@ -37,18 +37,23 @@ Team 的 Profile 是可分配的能力声明；[Hand](../glossary.md#hand) 是�
 规划先读取 Profile description，再检查候选结构，最后将 0/1/N Profile 分配写入 Task。
 Profile ref、责任和版本由 Work 保存为分配证据；机器与会话不写进能力定义。
 
-Team 的草稿流程提供创建、列表、读取、Graph review、决策和 dispatch/status。
+Team 的草稿流程提供创建、列表、读取、Graph review、决策和 dispatch/status（review、dispatch、status 只有 MCP Tool，没有 HTTP 路由）。
+建草案只有一个入口 `create_draft`（权限 `team.govern`），`source` 为 `cockpit`（人）或 `reconciliation:<run>`（知识同步），
+带 `idempotency_key` 时同一来源重复提交返回原草案；正文必填，不再有默认正文或默认项目。
 **草稿正文只有一种格式**：一份 `oc.team-graph-draft/1` YAML（`op` 为 add_skill、update_skill、add_profile、
 update_profile 或 bind_tool；格式规则在 `oc_app/modules/team/domain/graph_draft.py`，例子在 `team/capture` 过程里）。
-托管团队只能把这种正文翻译成精确的图事务，所以自由文本草稿在创建时（`create_draft`、`submit_draft`，
+托管团队只能把这种正文翻译成精确的图事务，所以自由文本草稿在创建时（`create_draft`，
 包括知识同步的团队落点）就被拒绝并说明原因，不再接受一份永远批不了的草稿；没有托管团队的静态目录和测试端口仍接受任意非空正文。
 **批准只有一条路径**：`decide_draft(approve)` 在调用方没带 `reviewed_digest`（或草稿还没有 review）时自己先做
 review（propose + review），再按该摘要批准；带了摘要则只批准那一份。页面、手机和 Agent 都调用同一个
 `POST /v1/team/draft-decision` / `team/ops/govern/decide-draft`，不需要先单独调 review。
 批准后在同一请求内提交到托管运行图并请求发布。
 团队名册读取（`GET /v1/team/roster`、`list_roster`）另带 `candidates`：由待决的 add_profile 草稿在读取时算出的
-「培养中」成员（只给有 `team.govern` 权限的人），不建表。托管图的版本历史、差异与回滚接口（`/v1/graph/history`、
-`/v1/graph/diff`、`/v1/graph/revert`）保留；团队页成员对象的「历史版本」用 `/v1/graph/node-history` 列出改过该成员的修订，
+「培养中」成员（只给有 `team.govern` 权限的人），不建表；每个成员带 `origin`（`builtin`：种子或核心升级带入的节点；
+`captured`：已批准的 add_profile 草稿新建的 `oc.rt.profile.*` 节点）和 `title`（图里现在的名字），`groups` 给出三组计数。
+团队页的成员集合只读名册；打开一个成员时才读团队树取正文与能力。草稿批准时变更通知的 scope 带 `profile`，
+团队历史条目（`/v1/space/history?path=team`）对草稿提交带 `profile`、`draft_id`，前端据此把它归到成员的 Activity。托管图的版本历史与回滚接口（`/v1/graph/history`、
+`/v1/graph/revert`）保留（`/v1/graph/status`、`/v1/graph/diff` 没有页面使用，已删）；团队页成员对象的「历史版本」用 `/v1/graph/node-history` 列出改过该成员的修订，
 并用带 `node_ids` 的 `/v1/graph/revert` 只退回这个成员。
 草稿经 MCP（`team/capture`、`team/hire`、`team/organize` 与 `team/ops/govern`）、会话归档方案和团队页的「编辑」产生，
 在团队页右栏 Review 里决定；页面、手机审阅页和 MCP 走同一条决定路径。
@@ -56,11 +61,12 @@ Team 没有外部来源搜索、候选检查或送审流水线，也没有 Skill
 OC 不安装、运行或回读任何 Team 定时任务。主机上由更早版本写入、运行 `python -m skillopt_sleep` 的 crontab 行
 （Windows 上是计划任务）不会被自动移除，需要在主机上手工删除（`crontab -l` 查找；Windows 在「任务计划程序」里删除），
 否则会继续按时启动并失败。
-内置成员保留职责、[Skill](../glossary.md#skill) 与做法，名下没有转发外部服务的 Tool；系统 › 外部工具因此显示为空。
+内置成员保留职责、[Skill](../glossary.md#skill) 与做法，名下没有转发外部服务的 Tool。
 
 Team 的动作（`oc_app/capabilities/team/actions.py`）：集合上「招新成员」`team/hire`（写一份 add_profile 草稿）、
 「沉淀能力」`team/capture`、「问问谁合适」`team/consult`、「整理团队」`team/organize`（update_profile /
-update_skill 草稿）、「盘点缺什么」`team/gaps`（只读）；成员对象上「让它来做」`team/assign`（只读，打开该成员照它的说明做），
+update_skill 草稿）、「盘点缺什么」`team/gaps`（只读）；成员对象上「让它来做」`team/assign`（只读，打开该成员照它的说明做）、「给它沉淀能力」`team/capture-member`（给这一个成员的
+add_skill / update_skill 草稿），
 以及两个直接执行的动作「编辑」`team.edit`（提交一份 update_profile 草稿）和「历史版本」`team.history`（该成员的托管图历史与退回）。
 代码存在这些操作不等于任一后端支持全部操作：managed Graph 与目标验证
 各有显式合同，失败时应返回不支持或不可用，不能把草稿存在显示成已生效。

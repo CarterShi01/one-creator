@@ -16,7 +16,6 @@ from contexture.server.application import compile_parts
 from oc_app.capabilities.work import WorkRole
 from oc_app.modules.work.application import WorkActor, WorkApplication
 from oc_app.tests.content_fixture import content_fixture
-from oc_app.modules.work.adapters import ObjectDbPlanReceiptRepository
 from oc_app.tests.check_work import MemoryStore
 
 
@@ -87,7 +86,6 @@ async def check() -> None:
             project_lookup=lambda slug: {"slug": slug},
             context_storage=content.tasks,
             team=Team(),
-            plan_receipts=ObjectDbPlanReceiptRepository(Path(directory) / "object.db"),
             clock=lambda: "2026-09-08T00:00:00Z",
         )
 
@@ -106,8 +104,7 @@ async def check() -> None:
         }
         assert {row["ref"] for row in planning["tools"]} == {
             "work/planning/context", "work/planning/validate-plan",
-            "work/planning/commit-plan", "work/planning/plan-receipt",
-            "work/planning/task-change-evidence",
+            "work/planning/commit-plan",
         }
 
         context = await api.invoke_read_only("work/planning/context", {
@@ -282,7 +279,6 @@ async def check() -> None:
         }], root_key="only")
         assert no_team["valid"]
         assert no_team["tasks"][0]["dispatchable"] is False
-        assert no_team["tasks"][0]["requires_default_execution"] is True
 
         manual_multi = application.validate_plan(project="demo", tasks=[{
             "key": "only", "title": "Joint review", "outcome": "Reviewed",
@@ -332,10 +328,11 @@ async def check() -> None:
         assert committed["schema"] == "oc.task-plan-commit/3"
         assert committed["receipt"]["ref"].startswith("work-plan://plan:")
         with sqlite3.connect(Path(directory) / "object.db") as connection:
-            stored = connection.execute(
-                "SELECT COUNT(*) FROM work_plan_commit_receipt"
-            ).fetchone()[0]
-        assert stored == 1
+            # retired.drop.v9: no plan receipt or change evidence table remains.
+            assert not connection.execute(
+                "SELECT name FROM sqlite_schema WHERE name IN "
+                "('work_plan_commit_receipt', 'work_plan_change_evidence')"
+            ).fetchall()
         assert all(
             store.rows[ids[key]]["execution"]["materials_committed"]
             for key in ("build", "verify")
@@ -367,19 +364,12 @@ async def check() -> None:
             inspection=preview["inspection"],
         )
         assert repeated["task_ids"] == ids
-        assert repeated["receipt"]["deduped"] is True
         assert all(row["deduped"] for row in repeated["tasks"])
         assert store.next_id == 4
         assert application.read_context(
             f"work://task/{ids['research']}", ref="brief.md",
         )["content"] == brief
 
-        receipt = application.plan_receipt(preview["plan_digest"], project="demo")
-        assert receipt["inspection"] == preview["inspection"]
-        assert receipt["root_task_ref"].endswith("/" + ids["verify"])
-        assert receipt["tasks"][0]["allocation"]["state"] in {
-            "assigned", "unresolved",
-        }
 
         unresolved = application.create_task(
             "Await a specialist", project="demo", execution_mode="automatic",
@@ -391,7 +381,7 @@ async def check() -> None:
         )["task"]
         assert unresolved["execution"]["dispatchable"] is False
         assert unresolved["id"] not in {
-            row["id"] for row in application.ready_tasks(project="demo")["tasks"]
+            row["id"] for row in application.list_tasks(project="demo", ready=True)["tasks"]
         }
 
         before = application.get_task(ids["research"])
@@ -407,9 +397,6 @@ async def check() -> None:
             },
         )
         assert updated["task"]["allocation"]["state"] == "assigned"
-        changes = application.task_change_evidence(ids["research"])
-        assert changes["events"][0]["kind"] == "allocation_changed"
-        assert changes["project"] == "demo"
 
         # ADR 0156: a plan may have no Project; only Profiles for every Project apply.
         unscoped_context = application.planning_context()
@@ -446,15 +433,7 @@ async def check() -> None:
         )
         loose_id = loose_commit["root_id"]
         assert application.get_task(loose_id, project="none")["project"] is None
-        loose_receipt = application.plan_receipt(loose_preview["plan_digest"], project="none")
-        assert loose_receipt["root_task_ref"] == f"work://task/{loose_id}"
-        assert loose_receipt["receipt_id"] == f"plan:{loose_preview['plan_digest']}"
-        try:
-            application.plan_receipt(loose_preview["plan_digest"], project="demo")
-        except KeyError:
-            pass
-        else:
-            raise AssertionError("a plan receipt matched another Project")
+        assert loose_commit["receipt"] == {"ref": f"work-plan://plan:{loose_preview['plan_digest']}"}
         assert "Project: none" in application.read_context(
             f"work://task/{loose_id}", ref="spec.md",
         )["content"]

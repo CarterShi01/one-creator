@@ -46,9 +46,14 @@ export function activityFromHistory(entries: readonly SpaceHistoryEntry[]): read
     const at = entry.at ?? "";
     const actor = entry.actor ?? "";
     if (entry.source === "team" || entry.path === "team" || entry.path.startsWith("team/")) {
-      const reason = typeof (entry as { reason?: unknown }).reason === "string" ? (entry as unknown as { reason: string }).reason : "";
-      result.push({ key: entry.id, module: "team", objects: [], at, actor, path: entry.path, receipt: false,
-        summary: entry.op === "seed" ? "装上了内置团队" : reason ? `改动了团队：${reason}` : "改动了团队" });
+      const reason = entry.reason ?? "";
+      // An approved draft's row names the member it changed (R1-S6-3).
+      const profile = entry.profile ?? "";
+      result.push({ key: entry.id, module: "team", objects: profile ? [{ kind: "member", id: profile }] : [], at, actor,
+        path: entry.path, receipt: false,
+        summary: entry.op === "seed" ? "装上了内置团队"
+          : profile ? `改动了成员「${profile}」${reason ? `：${reason}` : ""}`
+          : reason ? `改动了团队：${reason}` : "改动了团队" });
       continue;
     }
     const parts = entry.path.split("/");
@@ -106,6 +111,8 @@ export function changeNotices(items: readonly HubMessage[]): readonly ChangeNoti
     } else if (type === "agent.change" && subject.startsWith("agent://")) {
       result.push({ module: "agent", object: { kind: "agent", id: subject.slice("agent://".length) }, since });
     } else if (type === "team.change") {
+      // One dot for the whole Team area: a later change to another member must still
+      // count, so the notice covers every Team row (the rows themselves name the member).
       result.push({ module: "team", object: null, since });
     }
   }

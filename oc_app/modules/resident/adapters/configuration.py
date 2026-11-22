@@ -126,7 +126,7 @@ def reported_provider_configurations(
         )
         result.append(ReportedProviderConfiguration(
             registration=ResidentProviderRegistration(
-                descriptor=provider, automations=provider, connections=provider,
+                descriptor=provider, automations=provider,
             ),
             reporter_principal_ids=row.reporter_principal_ids,
         ))

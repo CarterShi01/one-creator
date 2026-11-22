@@ -24,7 +24,7 @@ from oc_app.modules.work.adapters.task_context_storage import ContentTaskContext
 from oc_app.modules.project.domain import KnowledgePromotion
 from oc_app.modules.project.domain.entities import Project
 from oc_app.modules.project.policies.knowledge_promotion import promotion_decision, promotion_target
-from oc_app.modules.team.adapters.filesystem import JsonDraftRepository
+from oc_app.modules.team.adapters.sql_state import SqlDraftRepository
 from oc_app.modules.work.adapters import ObjectDbWorkStore
 
 
@@ -190,6 +190,24 @@ def seed(root: Path) -> None:
         )
     )
 
+    # What the Project's knowledge projection publishes for a pending promotion
+    # (oc_app/bootstrap/message_integrations.py): the project page's Review rail
+    # shows the promotion from this Message.
+    ObjectDbMessageRepository(factory=runtime.relational).put(canonical_message(
+        {
+            "source_event_key": f"pending:{promotion_id}",
+            "recipient_ref": f"principal://{FIXTURE_USER}",
+            "message_type": "project.knowledge-promotion.pending",
+            "summary": f"{FIXTURE_PROJECT} 有一条 Task 知识等待确认",
+            "instruction": "核对来源与长期价值后，批准写入项目文档或拒绝。",
+            "evidence_refs": [f"project-knowledge://{promotion_id}"],
+            "subject_refs": [f"project://{FIXTURE_PROJECT}", "work://task/9001", f"project-knowledge://{promotion_id}"],
+            "occurred_at": timestamp,
+        },
+        producer_id="project.knowledge-promotion",
+        now=timestamp,
+    ))
+
     # A deterministic, actionable Message is a prerequisite for the Inbox journey.
     message = canonical_message(
         {
@@ -225,7 +243,7 @@ def seed(root: Path) -> None:
     # The browser owns the consequential action: explicit confirmation and the
     # approve decision. The managed Team path reviews an exact graph change;
     # one Founder approval then commits it and requests its release.
-    draft_repository = JsonDraftRepository(factory=runtime.relational)
+    draft_repository = SqlDraftRepository(factory=runtime.relational)
     draft_rows = draft_repository.rows()
     draft_rows.extend(
         [
@@ -247,7 +265,7 @@ def seed(root: Path) -> None:
                     "description: Verify release evidence before rollout\n"
                     "instructions: Verify the release evidence and report risks before rollout.\n"
                 ),
-                "source": "team-construction:system-e2e",
+                "source": "reconciliation:system-e2e",
                 "created_by": "system-e2e-fixture",
                 "project": FIXTURE_PROJECT,
                 "created_at": timestamp,

@@ -6,7 +6,6 @@
       "@/*": ["../workspace/src/*"],
       "@frontend/workspace": ["../workspace/src/index.ts"],
       "@frontend/workspace/*": ["../workspace/src/*"],
-      "@frontend/client": ["./src/index.ts"],
       "@oc/contract/*": ["../contract/*"],
       "@frontend/frontend-core": ["../frontend-core/src/index.ts"],
       "@frontend/frontend-core/*": ["../frontend-core/src/*"]

@@ -15,8 +15,8 @@ import {
 
 export const spaceApi = {
   page: async (signal?: AbortSignal): Promise<SpacePage> => spacePage(operationReader(), await currentPrincipal(signal)),
-  index: async (tag: string, query: string, cursor: string, signal?: AbortSignal): Promise<SpaceIndexPage> =>
-    spaceIndexPage(operationReader(), await currentPrincipal(signal), { kind: "projects", tag, q: query, cursor, limit: 30 }),
+  index: async (tag: string, query: string, signal?: AbortSignal): Promise<SpaceIndexPage> =>
+    spaceIndexPage(operationReader(), await currentPrincipal(signal), { kind: "projects", tag, q: query }),
   resource: async (kind: "project" | "role" | "team-resource" | "infra", id: string,
                    scope?: "identity", signal?: AbortSignal): Promise<ResourcePage> =>
     spaceResourcePage(operationReader(), await currentPrincipal(signal), kind, id, scope),
@@ -42,9 +42,6 @@ export const spaceApi = {
   trashResource: (project: string, path: string, expectedEtag: string) =>
     mutateProjectResource(operationReader(), project, "trash",
       { path, expected_etag: expectedEtag }) as Promise<ProjectResourceMutation>,
-  restoreResource: (project: string, collection: "notes" | "resources", trashId: string) =>
-    mutateProjectResource(operationReader(), project, "restore",
-      { collection, trash_id: trashId }) as Promise<ProjectResourceMutation>,
   knowledgePromotions: (project: string, state = "", cursor = "", signal?: AbortSignal) =>
     knowledgePromotions<KnowledgePromotionPage>(operationReader(), project, { limit: 50, state, cursor }, signal),
   knowledgePromotion: (project: string, promotionId: string, signal?: AbortSignal) =>

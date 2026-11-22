@@ -50,17 +50,16 @@ ACTIONS = (
         command="agent.connect", group="new", order=10,
         hint="打开「接入新 Agent」，按步骤把你的 Agent 连到 OC。",
     ),
-    # Renaming or disconnecting one Agent needs connection-scope operations
-    # that do not exist yet (one OAuth-connected Agent cannot be cut off on
-    # its own). The buttons keep their place and stay out of the catalog.
+    # One OAuth-connected Agent, by its client: Account renames it or revokes
+    # its access and refresh tokens (POST /v1/account/agents/{rename,disconnect}).
     Action(
         module="agent", name="rename", title="改名", target="agent", kind="direct",
-        command="agent.rename", group="organize", order=20, available=False,
+        command="agent.rename", group="organize", order=20,
         hint="给这个 Agent 起一个你认得出的名字。",
     ),
     Action(
         module="agent", name="disconnect", title="断开", target="agent", kind="direct",
-        command="agent.disconnect", group="organize", order=30, available=False,
+        command="agent.disconnect", group="organize", order=30,
         hint="断开这个 Agent 与 OC 的连接，它之后不能再读写 OC。",
     ),
 )

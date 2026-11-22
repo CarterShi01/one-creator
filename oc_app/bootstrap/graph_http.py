@@ -223,8 +223,7 @@ class ManagedHttpApiApplication(HttpApiApplication):
                 if not handled or not response.complete:
                     raise RuntimeError("Managed ordinary HTTP response did not complete")
         except GraphError as error:
-            if str(scope.get("path") or "").startswith("/v1/team/draft-graph/") or (
-                    scope.get("path") == "/v1/team/draft-decision"):
+            if scope.get("path") == "/v1/team/draft-decision":
                 await send_json(send, authoring_error_status(error.code), {"error": error.code})
                 return True
             forbidden = error.code in {"permission_denied", "profile_scope_invalid"}

@@ -17,7 +17,7 @@ export async function searchCommandContent(query: string, signal: AbortSignal): 
   const text = query.trim();
   if (text.length < 2 || text.length > 200 || /[\u0000-\u001f\u007f]/u.test(text)) throw new TypeError("请输入 2 到 200 个字符。");
   const settled = await Promise.allSettled([
-    spaceApi.index("", text, "", signal),
+    spaceApi.index("", text, signal),
     Promise.all(["todo", "ready", "running", "blocked", "done"].map((status) => workApi.column(status, "", text, "", signal))),
     spaceApi.searchAllResources(text, signal),
   ]);

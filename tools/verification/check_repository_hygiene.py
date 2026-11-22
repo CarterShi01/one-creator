@@ -29,11 +29,11 @@ RETIRED_PATHS = (
     "e2e/runner",
     "hands/runner",
     "tools/migration/workitem_fresh_cut.py",
+    "tools/migration/reconcile_account_admission.py",
+    "oc_app/modules/account/adapters/migration.py",
 )
 
-MIGRATION_ALLOWLIST = {
-    "reconcile_account_admission.py",
-}
+MIGRATION_ALLOWLIST: set[str] = set()
 
 
 def main() -> int:

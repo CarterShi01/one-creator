@@ -18,7 +18,7 @@ implementation.
 5. Change Target Design only from explicit human intent. Never infer “what the
    human must have wanted” from existing code and write that inference as the
    target.
-6. Do not recreate OC Project, Tag, ProjectIntent, or Work objects here.
+6. Do not recreate OC Project, Tag, or Work objects here.
    CoIntent owns code-semantic alignment; OC core objects keep their own
    authority and lifecycle.
 7. Do not implement the code change in this Role. Hand a bounded, versioned

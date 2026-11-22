@@ -1,5 +1,5 @@
 import type { ProjectTask, TaskBoardColumnPage, TaskContextView, TaskDagPage, TaskMutationRequest,
-  TaskNotePage } from "@oc/contract/task";
+  TaskCommentPage } from "@oc/contract/task";
 import type { LeaseControlAction } from "@oc/contract/work-dispatch";
 import { apiClient } from "./api-client";
 import { operationReader } from "./views/client";
@@ -26,12 +26,17 @@ export const workApi = {
     controlLease(operationReader(), taskId, action, { note, ...(expectedControlRevision === undefined ? {} : { expectedControlRevision }) }),
   answerLease: (taskId: string, answer: string, questionId?: string) => answerLease(operationReader(), taskId, answer, questionId),
   context: (taskId: string, signal?: AbortSignal) => taskContext<TaskContextView>(operationReader(), taskId, signal),
-  /** 补充说明: append one note to a Task, held or not. */
-  addNote: (taskId: string, body: string) => apiClient.request<{ ok: boolean; comment_id: string }>("/v1/work/comments", {
+  /** 换到当前版本: move one Task to its members' current versions (dispatch said upgrade_required). */
+  upgradeProfiles: (taskId: string, expectedRevision: string) => apiClient.request<{ ok: boolean; profiles?: { status: string }[] }>("/v1/work/tasks/upgrade-profiles", {
+    method: "POST", headers: { "content-type": "application/json" },
+    body: JSON.stringify({ task_id: taskId, expected_revision: expectedRevision }),
+  }),
+  /** 补充说明: append one comment to a Task, held or not. */
+  addComment: (taskId: string, body: string) => apiClient.request<{ ok: boolean; comment_id: string }>("/v1/work/comments", {
     method: "POST", headers: { "content-type": "application/json" },
     body: JSON.stringify({ task_id: taskId, body: String(body).slice(0, 100_000) }),
   }),
-  /** The Task's notes, oldest first, for its progress timeline. */
-  notes: (taskId: string, signal?: AbortSignal) =>
-    apiClient.get<TaskNotePage>(`/v1/work/comments?task_id=${encodeURIComponent(taskId)}`, signal),
+  /** The Task's comments, oldest first, for its progress timeline. */
+  comments: (taskId: string, signal?: AbortSignal) =>
+    apiClient.get<TaskCommentPage>(`/v1/work/comments?task_id=${encodeURIComponent(taskId)}`, signal),
 };

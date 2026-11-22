@@ -80,8 +80,8 @@ def _structure() -> None:
     # The user-facing Automation hub adds thirteen /v1/automation routes plus
     # /v1/attention. Retired execution-plane Hands and Runtime Center routes
     # remain absent; Automation is now a product resource, not that old plane.
-    assert len(HUMAN_ROUTES) == 94
-    assert len(human_routes) == 94
+    assert len(HUMAN_ROUTES) == 78
+    assert len(human_routes) == 78
     assert not any(path.startswith(("/v1/hands/", "/v1/runtime-"))
                    for _, path in human_routes)
     assert {(method, path) for method, path in human_routes
@@ -104,9 +104,8 @@ def _structure() -> None:
     assert not any(path.startswith("/v1/notebook") for _, path in human_routes)
     assert {("GET", "/v1/system/address"), ("POST", "/v1/system/address")} <= human_routes
     assert {("GET", "/v1/system/update"), ("POST", "/v1/system/update")} <= human_routes
-    assert {("POST", "/v1/team/draft-graph/review"), ("POST", "/v1/team/draft-graph/dispatch"),
-            ("GET", "/v1/team/draft-graph/status"),
-            ("POST", "/v1/work/tasks/upgrade-profiles")} <= human_routes
+    assert not any(path.startswith("/v1/team/draft-graph/") for _, path in human_routes)
+    assert ("POST", "/v1/work/tasks/upgrade-profiles") in human_routes
     assert ("GET", "/v1/plan") in human_routes
     assert {("GET", "/v1/work/lease"), ("GET", "/v1/work/dispatch")} <= human_routes
     assert not any(path.startswith(("/v1/project-workspace", "/v1/workspaces"))

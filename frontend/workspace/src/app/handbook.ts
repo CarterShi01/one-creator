@@ -30,13 +30,11 @@ function chapterFor(surfaceId: string): HandbookChapter {
   if (surfaceId === "agent.connections") return chapters.machine;
   if (surfaceId === "agent.connect") return chapters.machine;
   if (surfaceId.startsWith("projects.")) return chapters.project;
-  if (surfaceId === "work.automation") return chapters.automatic;
   if (surfaceId.startsWith("work.")) return chapters.planning;
-  if (surfaceId === "system.integrations") return chapters.assistant;
   if (surfaceId === "system.files") return chapters.knowledge;
   if (surfaceId.startsWith("team.") || surfaceId === "system.architecture") return chapters.team;
-  if (surfaceId === "system.connections") return chapters.owner;
-  if (surfaceId === "system.health" || surfaceId === "system.infrastructure") return chapters.recovery;
+  if (surfaceId === "system.settings") return chapters.owner;
+  if (surfaceId === "system.health") return chapters.recovery;
   return chapters.start;
 }
 

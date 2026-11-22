@@ -50,7 +50,7 @@ bash e2e/run.sh cleanup <run-id>
 
 `e2e/coverage-manifest.json` 声明 capability、Journey、Case、模式、spec 和路径；一个 Case 被选中时
 仍执行它所在的完整 Journey。当前集合包括身份、Project 材料、人工 Task DAG、信息处理、Team、资源文件、
-程序访问、运维诊断、移动端消息、外部 Agent 自动化记录边界和人的租约控制。
+已允许的 Agent 与设备、诊断、移动端消息、外部 Agent 自动化记录边界和人的租约控制。
 
 各能力的 full 资格不同，不能把整份清单称为全量线上验收。manifest 中不具备执行入口的义务只进入总账，
 不计作可执行或通过。`e2e/validate-inventory.mjs` 验证这条边界；`e2e/inventory.test.mjs` 提供账目、

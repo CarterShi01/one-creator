@@ -79,7 +79,6 @@ from oc_app.http_api.routing import ModuleRouteHttpApplication
 from oc_app.modules.team.adapters.sql_state import SqlDraftRepository
 from oc_app.modules.team.api.types import HandDescriptor
 from oc_app.modules.team.application import TeamActor, TeamApplication
-from oc_app.modules.team.application.ports import ExpertComposeWriter
 from oc_app.platform.http import BearerAuthenticator
 from oc_app.tests.team_sql_fixture import fixture as sql_fixture
 from oc_app.tests.test_graph_native import GENERATION_ONE, GENERATION_TWO
@@ -167,7 +166,7 @@ class TeamGraphAuthoringTests(unittest.IsolatedAsyncioTestCase):
     def setUp(self):
         self.sql = self.enterContext(sql_fixture())
         self.host = PinnedHost()
-        self.permissions = {"team.govern", "team.optimize"}
+        self.permissions = {"team.govern"}
         self.catalog = AcceptedTeamCatalog((HandDescriptor("fixture-hand", "Fixture", "Test"),))
         self.holder = SimpleNamespace(team_api=None)
         holder, catalog = self.holder, self.catalog
@@ -679,8 +678,8 @@ class TeamGraphAuthoringTests(unittest.IsolatedAsyncioTestCase):
                 "headers": [], "query_string": b""}, receive, send))
             return messages[0]["status"], json.loads(messages[1]["body"])
 
-        status, _ = await request("/v1/team/draft-graph/dispatch",
-                                 {"draft_id": "draft-test", "commands": []})
+        status, _ = await request("/v1/team/draft-decision",
+                                 {"draft_id": "draft-test", "decision": "approve", "commands": []})
         self.assertEqual(status, 422)
         status, decision = await request("/v1/team/draft-decision", {
             "draft_id": "draft-test", "decision": "approve",
@@ -688,18 +687,12 @@ class TeamGraphAuthoringTests(unittest.IsolatedAsyncioTestCase):
             "release_approval_ref": "release-approval"})
         self.assertEqual(status, 200)
         self.assertEqual(decision["draft"]["graph"]["outbox"], "pending")
-        status, dispatched = await request("/v1/team/draft-graph/dispatch", {"draft_id": "draft-test"})
-        self.assertEqual(status, 200)
-        self.assertEqual(dispatched, self.team.draft_graph_status(draft_id="draft-test"))
+        self.assertTrue(self.team.dispatch_draft_graph(draft_id="draft-test")["ok"])
 
-    async def test_absent_port_and_parallel_expertcompose_writer_refuse(self):
+    async def test_absent_port_refuses(self):
         self.team.managed_authoring = None
         with self.assertRaises(ValueError):
             self.team.review_draft_graph(draft_id="draft-test", proposal_id="proposal")
-        with self.assertRaises(ValueError):
-            TeamApplication(self.catalog, self.team.drafts, self.team.actor, self.team.clock,
-                            expertcompose=cast(ExpertComposeWriter, SimpleNamespace()),
-                            managed_authoring=self.authoring)
 
 
 if __name__ == "__main__":

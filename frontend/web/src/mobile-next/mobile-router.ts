@@ -1,9 +1,8 @@
 import { useSyncExternalStore } from "react";
 
-export type MobileRoute = "messages" | "chat" | "work" | "review";
+export type MobileRoute = "messages" | "work" | "review";
 
 function routeOf(pathname: string): MobileRoute {
-  if (pathname === "/m/chat") return "chat";
   if (pathname === "/m/work") return "work";
   if (pathname === "/m/review") return "review";
   return "messages";
@@ -24,7 +23,7 @@ export function mobileTaskHref(id: string): string {
 
 export function navigateMobileHref(href: string, replace = false): void {
   const target = new URL(href, window.location.href);
-  if (target.origin !== window.location.origin || !["/m", "/m/chat", "/m/work", "/m/review"].includes(target.pathname)
+  if (target.origin !== window.location.origin || !["/m", "/m/work", "/m/review"].includes(target.pathname)
     || target.username || target.password) throw new TypeError("手机页面地址无效。");
   window.history[replace ? "replaceState" : "pushState"](null, "", `${target.pathname}${target.search}${target.hash}`);
   window.dispatchEvent(new Event("oc-mobile-next-route"));

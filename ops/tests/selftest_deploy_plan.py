@@ -33,7 +33,6 @@ def main() -> int:
         "build_parallelism": 1,
         "prune_build_cache": True,
         "reclaim_images": ["one-creator/happy-server:v3"],
-        "legacy_compose_projects": {"agentgateway": ["agentgateway"]},
     }
     assert base.capacity["pre_replace_minimum_free_gib"] == 4
     assert base.capacity["post_replace_minimum_free_gib"] == 8
@@ -44,13 +43,12 @@ def main() -> int:
     assert oc._capacity_evidence(base, "targeted_restart")["disk_minimum_free_gib"] == 0.25
     assert base.capacity["recommended_free_gib"] == 12
     assert [project.id for project in base.projects] == [
-        "one-creator", "agentgateway", "windows-bridges", "openviking"
+        "one-creator", "windows-bridges", "openviking"
     ]
     assert base.projects[0].profiles == ("work-v1",)
     assert "OC_NOTEBOOK_DIR" not in base.required_env
     assert set(base.required_env) >= {
         "OC_TS_IP", "OC_STORAGE_ROOT", "HANDS_WORKSPACE",
-        "OC_IDENTITY_ASSERTION_SECRET",
         "OC_WINDOWS_HAND_IP",
         "OC_OPENVIKING_URL", "OC_OPENVIKING_API_KEY", "OC_OPENVIKING_ROOT_URI",
         "OC_OPENVIKING_CONFIG_FILE", "OC_OPENVIKING_UID", "OC_OPENVIKING_GID",
@@ -66,10 +64,8 @@ def main() -> int:
     assert "${OC_STORAGE_ROOT}/providers/openviking/home" not in base.managed_paths
     provider_probe = next(probe for probe in base.functional_probes if probe["id"] == "openviking-ready")
     assert "feature" not in provider_probe
-    cointent_probe = next(
-        probe for probe in base.functional_probes if probe["id"] == "agentgateway-cointent"
-    )
-    assert cointent_probe["timeout_seconds"] == 15
+    # The agentgateway project, its tool providers and its L3 bridges were retired.
+    assert not any("agentgateway" in probe["id"] for probe in base.functional_probes)
     probe_response = mock.MagicMock()
     probe_response.status = 200
     probe_response.__enter__.return_value = probe_response
@@ -93,18 +89,16 @@ def main() -> int:
 
     complete = oc.build_plan("core", ["all"])
     assert {project.id for project in complete.projects} == {
-        "one-creator", "agentgateway", "happy", "windows-bridges", "openviking"
+        "one-creator", "happy", "windows-bridges", "openviking"
     }
     assert complete.projects[0].profiles == ("work-v1",)
-    gateway = next(project for project in complete.projects if project.id == "agentgateway")
-    assert gateway.profiles == ("l3",)
     assert set(complete.required_env) >= {
-        "OC_HAPPY_PUBLIC_URL", "OC_HAPPY_TAILSCALE_IP", "L3_HOST_IP",
+        "OC_HAPPY_PUBLIC_URL", "OC_HAPPY_TAILSCALE_IP",
     }
     assert "${OC_TAILSCALE_RUN_DIR:-/var/run/tailscale}" in complete.required_paths
     assert set(complete.source_ids) == {"contexture", "happy"}
     assert {probe["feature"] for probe in complete.functional_probes if probe.get("feature")} == {
-        "happy-relay", "l3-bridges"
+        "happy-relay",
     }
     assert not oc._floating_images(complete)
 
@@ -176,11 +170,11 @@ def main() -> int:
         values["OC_APP_TOKENS_JSON"] = json.dumps({values["OC_TEAM_TOKEN"]: {
             "subject": "team-hermes", "scopes": ["oc:mcp"],
             "claims": {"credential_kind": "hand", "team_ops": True,
-                       "permissions": ["team.optimize"]},
+                       "permissions": ["team.govern"]},
         }, values["OC_CRON_TOKEN"]: {
             "subject": "cron-hermes", "scopes": ["oc:mcp"],
             "claims": {"credential_kind": "hand", "roles": ["hand"],
-                       "projects": ["one-creator"], "permissions": ["team.optimize"]},
+                       "projects": ["one-creator"], "permissions": ["team.govern"]},
         }, values["OC_NOTEBOOK_TOKEN"]: {
             "subject": "notebook-hermes", "scopes": ["oc:mcp"],
             "claims": {"credential_kind": "hand", "roles": ["hand"],
@@ -387,8 +381,6 @@ def main() -> int:
         ):
             replacement_evidence = oc._replace_before_build(base, env_file)
         down_calls = [command for command in replacement_calls if "down" in command]
-        assert any("agentgateway" in command for command in down_calls)
-        assert any("one-creator-agentgateway" in command for command in down_calls)
         assert any("one-creator" in command for command in down_calls)
         assert all("--remove-orphans" not in command for command in down_calls)
         assert all("--volumes" not in command and "-v" not in command for command in down_calls)
@@ -469,8 +461,8 @@ def main() -> int:
                     "oc-app": {"image": "one-creator/oc-app:0119"},
                     "oc-architecture": {"image": "one-creator/oc-app:0119"},
                 },
-                "one-creator-agentgateway": {
-                    "agentgateway": {"image": "example/gateway:1"},
+                "one-creator-windows-bridges": {
+                    "bridge": {"image": "example/gateway:1"},
                 },
             }.get(project_name, {})
             return json.dumps({"services": services})
@@ -485,7 +477,7 @@ def main() -> int:
                 raise AssertionError("excluded DERP image was accepted")
         assert targets == {
             "one-creator": ("oc-app", "oc-architecture"),
-            "agentgateway": ("agentgateway",),
+            "windows-bridges": ("bridge",),
         }
 
         targeted_calls: list[list[str]] = []
@@ -495,14 +487,14 @@ def main() -> int:
             if command[-3:] == ["config", "--format", "json"]:
                 shared = {"image": "example/shared:1", "build": {"context": "."}}
                 project_name = command[command.index("-p") + 1]
-                service = "oc-app" if project_name == "one-creator" else "agentgateway"
+                service = "oc-app" if project_name == "one-creator" else "bridge"
                 return json.dumps({"services": {service: shared}})
             return ""
 
         with mock.patch.object(oc, "_run", targeted_run):
             targeted_evidence = oc._image_build_and_up(
                 base, env_file,
-                {"one-creator": ("oc-app",), "agentgateway": ("agentgateway",)},
+                {"one-creator": ("oc-app",), "windows-bridges": ("bridge",)},
                 ("example/shared:1",), 120, acquire=True, force_recreate=True,
             )
         assert len([command for command in targeted_calls if "build" in command]) == 1
@@ -511,25 +503,25 @@ def main() -> int:
         assert all("--no-deps" in command for command in targeted_up)
         assert all("--force-recreate" in command for command in targeted_up)
         assert targeted_up[0][-1:] == ["oc-app"]
-        assert targeted_up[1][-1:] == ["agentgateway"]
+        assert targeted_up[1][-1:] == ["bridge"]
         assert all("down" not in command for command in targeted_calls)
         assert all(command[:3] != ["docker", "image", "rm"] for command in targeted_calls)
         assert {item["service"] for item in targeted_evidence if item["hook"] == "image-up"} == {
-            "oc-app", "agentgateway",
+            "oc-app", "bridge",
         }
         assert all(
             item["force_recreate"] is True
             for item in targeted_evidence if item["hook"] == "image-up"
         )
 
-        team_project = next(project for project in base.projects if project.id == "agentgateway")
+        team_project = next(project for project in base.projects if project.id == "windows-bridges")
         team_prefix = oc._compose_prefix(team_project, env_file)
         base_build_calls: list[list[str]] = []
 
         def base_build_run(command: list[str], *, capture: bool = False) -> str:
             base_build_calls.append(command)
             if command == [*team_prefix, "config", "--format", "json"]:
-                return json.dumps({"services": {"agentgateway": {
+                return json.dumps({"services": {"bridge": {
                     "image": "example/consumer:1",
                     "build": {"context": "."},
                 }}})
@@ -578,7 +570,7 @@ def main() -> int:
     assert contexture_mount in stack["services"]["information-delivery-worker"]["volumes"]
     assert "/opt/contexture" in stack["services"]["information-delivery-worker"]["environment"][1]
     oc_app_environment = stack["services"]["oc-app"]["environment"]
-    assert any(value.startswith("OC_IDENTITY_ASSERTION_SECRET=") for value in oc_app_environment)
+    assert not any(value.startswith("OC_IDENTITY_ASSERTION_SECRET=") for value in oc_app_environment)
     assert "OC_IDENTITY_ISSUER=${OC_IDENTITY_ISSUER:-https://api.workos.com/}" in oc_app_environment
     assert "./hands:/one-creator/hands:ro" in stack["services"]["oc-architecture"]["volumes"]
     assert not {"omnigent-server", "prefect-server", "work-automation"} & set(stack["services"])
@@ -591,7 +583,7 @@ def main() -> int:
         assert retired not in application_dockerfile.lower()
     secret_refs = next(content for path, content in outputs.items() if path.endswith("secret-refs.json"))
     assert '"OC_ACCOUNT_SESSION_SECRET"' in secret_refs
-    assert '"OC_IDENTITY_ASSERTION_SECRET"' in secret_refs
+    assert '"OC_IDENTITY_ASSERTION_SECRET"' not in secret_refs
     with tempfile.TemporaryDirectory(prefix="oc-expand-", dir="/tmp") as raw:
         expansion_env = Path(raw) / ".env"
         expansion_env.write_text("OC_TEST_HOST=127.0.0.1\nOC_TEST_EMPTY=\n", encoding="utf-8")

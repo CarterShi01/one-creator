@@ -23,14 +23,13 @@ from ..modules.project.application import (
 from ..modules.project.context_storage import ProjectContextStorage
 from ..modules.project.adapters.content_storage import ContentProjectContextStorage
 from ..modules.project.adapters.resource_search import ProjectResourceSearch
-from ..modules.project.adapters.declarations import catalog as project_declarations
 from ..modules.reconciliation.adapters import ObjectDbReconciliationRepository
 from ..modules.reconciliation.application import (
     AgentSelfDescriptionApplication, ReconciliationApplication,
 )
 from ..modules.account.adapters import users as account_users
 from ..modules.account.application import AccountApplication
-from ..modules.account.domain import AccountActor, PERMISSION_IDS
+from ..modules.account.domain import AccountActor
 from ..modules.account.adapters import credentials as account_credentials
 from ..modules.account.adapters import device_authorizations as account_device_authorizations
 from ..modules.account.adapters import session_tokens as account_session_tokens
@@ -38,9 +37,10 @@ from ..modules.account.adapters import oauth as account_oauth
 from ..modules.account.adapters.sql_store import AccountStore
 from ..modules.authorization.adapters import AccountPrincipalDirectory, SqlAuthorizationRepository
 from ..modules.authorization.application import AuthorizationService
+from ..modules.authorization.domain.capabilities import CAPABILITY_IDS, catalog_projection
 from ..modules.authorization.domain.model import AccessRequest, ResourceScope
 from ..modules.work.adapters import (
-    ContentTaskContextStorage, ObjectDbLeaseRepository, ObjectDbPlanReceiptRepository,
+    ContentTaskContextStorage, ObjectDbLeaseRepository,
     ObjectDbWorkStore,
 )
 from ..modules.work.application import (
@@ -48,10 +48,7 @@ from ..modules.work.application import (
 )
 from ..modules.work.application.lease_messages import PRODUCER_ID as WORK_DISPATCH_PRODUCER
 from ..modules.work.policies import LeaseSettings
-from ..modules.team.adapters import (
-    ContextureProfileCatalog, ExpertComposeTeamWriter, ExpertNetProfileCatalog,
-    JsonDraftRepository, expertcompose_catalog_loader, published_blueprint_loader,
-)
+from ..modules.team.adapters import ContextureProfileCatalog, SqlDraftRepository
 from ..modules.team.application import TeamActor, TeamApplication
 from ..modules.team.application.ports import ProfileCatalog
 from ..modules.plan import PlanAccess
@@ -65,18 +62,14 @@ from ..modules.resident.adapters.configuration import (
 )
 from ..modules.resident.application import ResidentApplication, ResidentProviderRegistration
 from ..modules.distribution.adapters import (
-    MetadataAuditSink, PrebuiltReleaseCatalog, ShellLauncherRenderer,
+    PrebuiltReleaseCatalog, ShellLauncherRenderer,
 )
 from ..modules.distribution.application import DistributionApplication
 from ..modules.audit.adapters import ObjectDbReceiptRepository
 from ..modules.audit.application import AuditApplication
 from ..modules.audit.api import AuditActor
-from ..modules.information.adapters import (
-    InformationConnectionCatalog, LazySqliteOutboxStore, MaterialExtractorAdapter,
-)
-from ..modules.information.application import (
-    ContentIngressApplication, ContentOutgressApplication,
-)
+from ..modules.information.adapters import InformationConnectionCatalog, LazySqliteOutboxStore
+from ..modules.information.application import ContentOutgressApplication
 from ..modules.information.adapters import ObjectDbInformationRepository
 from ..modules.information.api import InformationActor
 from ..modules.information.application import InformationApplication
@@ -89,13 +82,7 @@ from ..modules.notifications import (
 )
 from ..modules.notifications.adapters.agent_plugins import configured_agent_notification_publisher
 from ..capabilities.team import declarations as team_declarations
-from substrate.machines.adapters import MachineDeclarationRepository
-from substrate.machines.application import MachineCatalog
-from ..modules.operations.adapters import (
-    OperationsDeclarationRepository,
-    PersistedOperationsProjection,
-)
-from ..modules.operations.application import InstanceAddress, InstanceUpdate, OperationsApplication
+from ..modules.operations.application import InstanceAddress, InstanceUpdate
 from .message_integrations import (
     ProjectKnowledgeMessageProjection,
     configured_message_recipient_ref,
@@ -111,9 +98,6 @@ from contexture import current_principal
 from ..platform.storage_health import StorageHealthApplication
 from .live_access import LiveAccessResolver
 from .access_administration import ProjectAccessAdministration, TenantAccessAdministration
-from ..platform.connectors.agent_gateway import (
-    ExternalToolsProjection, ExternalToolStatusRegistry,
-)
 from .runtime_profile import selected_runtime_profile
 
 
@@ -135,12 +119,7 @@ class ApplicationServices:
                  account_session_secret=None, account_session_ttl=None,
                  tenant_id: str | None = None,
                  authorization_enforced: bool | None = None,
-                 external_tool_status_registry: ExternalToolStatusRegistry | None = None,
                  team_catalog: ProfileCatalog | None = None) -> None:
-        if external_tool_status_registry is None:
-            # Team external-tool bindings were removed in 2026-11: nothing to list.
-            external_tool_status_registry = ExternalToolStatusRegistry(())
-        self.external_tools_api = ExternalToolsProjection(external_tool_status_registry)
         from ..capabilities.action_catalog import ActionCatalog
         self.actions_api = ActionCatalog()
         self.account_session_secret = (account_session_tokens.secret_from_environment()
@@ -150,7 +129,7 @@ class ApplicationServices:
         self._test_principal = principal
         self._test_allowed_projects = tuple(allowed_projects or ())
         self._test_founder = bool(founder)
-        self._test_permissions = frozenset(PERMISSION_IDS if permissions is None else permissions)
+        self._test_permissions = frozenset(CAPABILITY_IDS if permissions is None else permissions)
         self.tenant_id = str(tenant_id or os.environ.get("OC_TENANT_ID") or "oc").strip()
         self._authorization_enforced = (
             os.environ.get("OC_AUTHORIZATION_ENFORCED") == "1"
@@ -161,9 +140,7 @@ class ApplicationServices:
         )
         from oc_app.platform.resource_changes import ChangePublisher
         self.resource_changes = ChangePublisher()
-        external_tool_status_registry.bind_changes(self.resource_changes)
         self.runtime_profile = selected_runtime_profile()
-        personal = self.runtime_profile == "personal"
         catalog, self.storage_runtime = configure_storage(
             path=goal_db_path, storage_root=storage_root, catalog=storage_catalog, runtime=sql_runtime,
         )
@@ -212,54 +189,7 @@ class ApplicationServices:
             clock=self.clock,
             oc_version=os.environ.get("CONTEXTOCTOPUS_RELEASE_VERSION", ""),
         )
-        expertcompose_url = os.environ.get("OC_EXPERTCOMPOSE_URL", "").strip()
-        expertcompose_release = os.environ.get("OC_EXPERTCOMPOSE_RELEASE_ID", "").strip()
-        expertcompose_scope = os.environ.get("OC_EXPERTCOMPOSE_SCOPE_REF", "").strip()
-        expertcompose_manifest = os.environ.get(
-            "OC_EXPERTCOMPOSE_RELEASE_MANIFEST", ""
-        ).strip()
-        expertcompose_writer = None
-        if team_catalog is not None:
-            if expertcompose_url or expertcompose_manifest:
-                raise ValueError("An injected Team catalog rejects parallel ExpertCompose authority")
-        elif expertcompose_url:
-            if not expertcompose_scope:
-                raise ValueError(
-                    "OC_EXPERTCOMPOSE_SCOPE_REF is required with OC_EXPERTCOMPOSE_URL"
-                )
-            expertcompose_token = os.environ.get("OC_EXPERTCOMPOSE_TOKEN", "")
-            expertcompose_timeout = float(
-                os.environ.get("OC_EXPERTCOMPOSE_TIMEOUT_SECONDS", "5")
-            )
-            expertcompose_retries = int(os.environ.get("OC_EXPERTCOMPOSE_RETRIES", "2"))
-            team_catalog = ExpertNetProfileCatalog(
-                blueprint=expertcompose_catalog_loader(
-                    base_url=expertcompose_url,
-                    release_id=expertcompose_release,
-                    scope_refs=(expertcompose_scope,),
-                    token=expertcompose_token,
-                    timeout=expertcompose_timeout,
-                    retries=expertcompose_retries,
-                ),
-                hands=team_declarations.hand_descriptors,
-            )
-            expertcompose_writer = ExpertComposeTeamWriter(
-                base_url=expertcompose_url,
-                project_id=os.environ.get(
-                    "OC_EXPERTCOMPOSE_PROJECT_ID", "one-creator-team"
-                ).strip(),
-                scope_ref=expertcompose_scope,
-                token=expertcompose_token,
-                release_id=expertcompose_release,
-                timeout=expertcompose_timeout,
-                retries=expertcompose_retries,
-            )
-        elif expertcompose_manifest:
-            team_catalog = ExpertNetProfileCatalog(
-                blueprint=published_blueprint_loader(expertcompose_manifest),
-                hands=team_declarations.hand_descriptors,
-            )
-        else:
+        if team_catalog is None:
             team_catalog = ContextureProfileCatalog(
                 profiles=team_declarations.profile_descriptors,
                 hands=team_declarations.hand_descriptors,
@@ -270,7 +200,7 @@ class ApplicationServices:
         team_session = TeamSession(self.relational)
         self.team_api = TeamApplication(
             team_catalog,
-            JsonDraftRepository(factory=self.relational, session=team_session),
+            SqlDraftRepository(factory=self.relational, session=team_session),
             changes=self.resource_changes,
             actor=lambda: TeamActor(
                 principal_id=self.caller().principal_id,
@@ -282,12 +212,10 @@ class ApplicationServices:
             authorize=lambda action: self._authorize_tenant_resource(
                 action, "team.declaration-governance-learning-usage",
             ),
-            expertcompose=expertcompose_writer,
         )
         # Project Types are mandatory Team Role contracts. The selected local
-        # or ExpertCompose-backed catalog is the only resolver authority.
+        # (or injected managed) catalog is the only resolver authority.
         self.project_api.type_role_resolver = self.team_api.resolve_project_types
-        project_declarations.configure_team_view(self.team_api)
         self.work_api = WorkApplication(
             ObjectDbWorkStore(factory=self.relational),
             changes=self.resource_changes,
@@ -301,9 +229,9 @@ class ApplicationServices:
             team=self.team_api,
             project_slugs=lambda: tuple(row.slug for row in self.project_repository.projects()),
             planning_context_reader=self._planning_context_closure,
-            plan_receipts=ObjectDbPlanReceiptRepository(factory=self.relational),
             clock=self.clock,
             access_authorize=self._authorize_work_access,
+            credential=self._calling_credential,
         )
         self.space_api.work = WorkSpacePort(self.work_api)
         self.account_store = AccountStore(factory=self.relational, project_api=self.project_api)
@@ -324,10 +252,12 @@ class ApplicationServices:
                 founder=self.caller().founder,
                 permissions=self.caller().permissions,
             ),
-            session_tokens=account_session_tokens,
+            session_tokens=self.account_store.adapter(account_session_tokens),
             device_authorizations=self.account_store.adapter(account_device_authorizations),
             audit=self._audit_account_lifecycle,
             changes=self.resource_changes,
+            capability_catalog=catalog_projection,
+            oauth_clients=self.account_oauth,
         )
         self.authorization_repository = SqlAuthorizationRepository(factory=self.relational)
         self.authorization_api = AuthorizationService(
@@ -364,7 +294,6 @@ class ApplicationServices:
         self.information_api = InformationApplication(
             changes=self.resource_changes,
             repository=information_repository,
-            ingress=ContentIngressApplication(MaterialExtractorAdapter()),
             outgress=ContentOutgressApplication(information_store, clock=self.clock),
             actor=lambda: InformationActor(
                 principal_id=self.caller().principal_id,
@@ -435,29 +364,6 @@ class ApplicationServices:
             )),
         )
         self.project_api.knowledge = self.project_knowledge_api
-        if personal:
-            personal_declarations = (
-                Path(__file__).resolve().parents[1]
-                / "modules/operations/adapters/declaration_data/personal"
-            )
-            self.machine_declarations = MachineDeclarationRepository(personal_declarations)
-            self.operations_declarations = OperationsDeclarationRepository(
-                core=personal_declarations,
-                operations_core=personal_declarations,
-                gateway_config=personal_declarations / "no-private-gateway.yaml",
-                generated_operations=None,
-            )
-        else:
-            self.machine_declarations = MachineDeclarationRepository()
-            self.operations_declarations = OperationsDeclarationRepository()
-        operational_projection = PersistedOperationsProjection()
-        self.infrastructure_api = MachineCatalog(self.machine_declarations)
-        self.operations_api = OperationsApplication(
-            self.operations_declarations, operational_projection,
-            authorize=lambda action: self._authorize_tenant_resource(
-                action, "operations.deployed-unit-health",
-            ),
-        )
         self.work_lease_repository = ObjectDbLeaseRepository(factory=self.relational)
         self.work_lease_api = WorkLeaseApplication(
             self.work_api, self.work_lease_repository,
@@ -468,7 +374,7 @@ class ApplicationServices:
                 allowed_projects=self.caller().allowed_projects,
             ),
             clock=self.clock,
-            credential=self._credential_facts,
+            credential=self._calling_credential,
             settings=LeaseSettings.from_environment(),
             attention=LeaseMessages(BoundMessageSink(
                 self.message_api, WORK_DISPATCH_PRODUCER,
@@ -479,6 +385,8 @@ class ApplicationServices:
             audit=self._audit_work_lease,
             connections=self._authorized_agents,
         )
+        self.work_api.task_closed = self.work_lease_api.end_task_leases
+        self.account_api.agent_disconnected = self.work_lease_api.forget_client
         from ..modules.automation import AutomationActor, AutomationApplication
         from ..modules.message.domain import is_external, module_of
         self.automation_api = AutomationApplication(
@@ -513,7 +421,7 @@ class ApplicationServices:
         )
         self.agent_self_api = AgentSelfDescriptionApplication(
             self.content_store, credential=self._calling_credential,
-            clock=self.clock, changes=self.resource_changes,
+            clock=self.clock, changes=self.resource_changes, history=self.file_history,
         )
         reported_declarations = reported_provider_declarations()
         configured_bindings = tuple(
@@ -537,7 +445,7 @@ class ApplicationServices:
             reporter=lambda: self.caller().principal_id,
             result_ref_authorize=self._authorize_resident_result_ref)
         self.distribution_api = DistributionApplication(
-            PrebuiltReleaseCatalog(), ShellLauncherRenderer(), MetadataAuditSink(self.audit_api)
+            PrebuiltReleaseCatalog(), ShellLauncherRenderer(),
         )
     def _planning_context_closure(self, project: str, byte_budget: int) -> dict:
         """Read one Project's Resource closure without changing state."""
@@ -554,7 +462,7 @@ class ApplicationServices:
                     if path in visited:
                         continue
                     visited.add(path)
-                    listing = api.list_context(subject_ref, path=path, limit=200)
+                    listing = api.list_resources(subject_ref, path=path, limit=200)
                     prefix = subject_ref.rstrip("/") + "/context/"
                     for entry in listing.get("entries", []):
                         ref = str(entry.get("ref") or "")
@@ -566,7 +474,7 @@ class ApplicationServices:
                         if not ref or remaining <= 0:
                             continue
                         try:
-                            selected = api.read_context(
+                            selected = api.read_resource(
                                 subject_ref, ref=ref, byte_budget=remaining,
                             )
                         except (FileNotFoundError, PermissionError, RuntimeError, ValueError):
@@ -655,7 +563,13 @@ class ApplicationServices:
                 entry["last_seen_at"] = seen
         for client, entry in latest.items():
             registered = self.account_oauth.get_client(client) or {}
-            entry["label"] = str(registered.get("client_name") or "")
+            # The name the person gave it wins over the one its client registered.
+            renamed = str(registered.get("display_name") or "")
+            entry["label"] = renamed or str(registered.get("client_name") or "")
+            # The registered client name tells the roster the Agent's kind (05-F9).
+            entry["client_name"] = str(registered.get("client_name") or "")
+            if renamed:
+                entry["display_name"] = renamed
         return list(latest.values())
 
     def _information_notice(self, event: dict) -> object:
@@ -747,7 +661,7 @@ class ApplicationServices:
     def _audit_work_lease(self, event: dict) -> object:
         canonical = json.dumps(event, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
         receipt_id = "work-lease:" + hashlib.sha256(canonical.encode()).hexdigest()[:32]
-        target = task_ref(event["task_id"]) if event.get("task_id") else "cockpit://work/dispatch"
+        target = task_ref(event["task_id"]) if event.get("task_id") else "work://dispatch"
         return self.audit_api.append({
             "receipt_id": receipt_id,
             "type": "change",

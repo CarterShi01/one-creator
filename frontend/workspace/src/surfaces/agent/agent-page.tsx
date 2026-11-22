@@ -1,13 +1,15 @@
-import { useEffect, useState } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useEffect, useRef, useState } from "react";
+import type { FormEvent } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import type { RouteSnapshot } from "@frontend/frontend-core";
 import type { AgentSession } from "@oc/contract/agent-records";
 import type { DispatchAgent } from "@oc/contract/work-dispatch";
-import { agentKnowledgeApi, agentQueries, durationLabel, instantLabel, queryKeys, reachabilityLabel, whenLabel } from "@/query";
-import type { ActionTarget } from "@/query";
+import { agentApi, agentKnowledgeApi, agentQueries, allowedAccess, durationLabel, instantLabel, queryKeys, reachabilityLabel, whenLabel } from "@/query";
+import type { ActionTarget, AllowedAccess } from "@/query";
 import { getPlatformBridge } from "@/platform/runtime";
 import { ViewNavigation } from "@/ui";
 import { navigateHandler, registerDirectActions, ResourceEmpty, ResourcePage } from "../resource";
+import type { DirectActionContext, DirectActionHandler } from "../resource";
 import "./agent-surface.css";
 import "./agent-page.css";
 
@@ -34,12 +36,17 @@ function idleLabel(agent: DispatchAgent): string {
 }
 
 function takesWork(agent: DispatchAgent): string {
-  if (agent.wake_level !== "resident") return "由你提醒";
-  return agent.state === "on_call" ? "托管中，自己领" : "托管暂停，由你提醒";
+  if (agent.wake_level !== "resident") return "有活时你提醒它";
+  return agent.state === "on_call" ? "它自己来领" : "托管暂停，有活时你提醒它";
 }
 
+/** The sentence an unregistered Agent needs to tell OC what it is. */
+const REGISTER_SENTENCE = "请调用 OC 的 work/claim/register-agent 登记你自己。";
+
 function kindLabel(agent: DispatchAgent): string {
-  return unregistered(agent) ? "尚未登记" : agent.agent;
+  // An unregistered Agent's kind comes from its OAuth client name, else 种类未知 (05-F9).
+  if (!unregistered(agent)) return agent.agent;
+  return agent.agent && agent.agent !== "unknown" ? `尚未登记 · ${agent.agent}` : "尚未登记 · 种类未知";
 }
 
 function belongs(session: AgentSession, agent: DispatchAgent): boolean {
@@ -81,8 +88,51 @@ function ConnectSteps({ onDone }: { readonly onDone: () => void }) {
       </section>
       <a href={setup.data.setupUrl}>查看完整接入说明</a>
     </> : setup.isPending ? null : <CopyText value={null} label="复制命令" />}
-    <p>你同意之后，这个 Agent 立刻出现在这里。有任务要它做时，在这个 Agent 里说“去 OC 领任务”即可。</p>
+    <p>你同意之后，这个 Agent 立刻出现在「已连接」里。</p>
     <button type="button" onClick={onDone}>完成</button>
+  </section>;
+}
+
+const ACCESS_KIND: Readonly<Record<AllowedAccess["kind"], string>> = { agent: "Agent", device: "这台电脑上的 OC 应用", key: "旧的程序访问" };
+
+/**
+ * 已允许 (08-C6, CN-N1, 06-F5): what may act as you. An OAuth Agent is one line
+ * per client and is disconnected; a desktop session or an older program key is
+ * revoked on its own. Either takes effect at once.
+ */
+function AllowedList({ agents }: { readonly agents: readonly DispatchAgent[] }) {
+  const queryClient = useQueryClient();
+  const access = useQuery(agentQueries.access());
+  const [confirm, setConfirm] = useState<string | null>(null);
+  const [note, setNote] = useState("");
+  const names = new Map(agents.filter((agent) => agent.client_id).map((agent) => [agent.client_id as string, agent.label || agent.agent]));
+  const lines = access.data ? allowedAccess(access.data, names) : [];
+  const end = async (line: AllowedAccess) => {
+    try {
+      if (line.kind === "agent") await agentApi.disconnect(line.ref);
+      else await agentApi.revokeCredential(line.kind === "device" ? "app_session" : "hand", line.ref);
+      setNote(`已撤销「${line.name}」，立即生效。`);
+    } catch (error) {
+      setNote(error instanceof Error && error.message ? error.message : "没有撤销，请稍后重试。");
+    }
+    setConfirm(null);
+    await Promise.all([queryClient.invalidateQueries({ queryKey: queryKeys.agent.access() }),
+      queryClient.invalidateQueries({ queryKey: queryKeys.agent.dispatch() })]);
+  };
+  return <section className="oc-agent-allowed" aria-labelledby="agent-allowed-title">
+    <h2 id="agent-allowed-title">已允许</h2>
+    <p className="oc-resource-muted">这些 Agent 和设备现在可以代表你使用 OC。撤销立即生效，其他的不受影响。</p>
+    {access.isPending ? <p className="oc-resource-muted" aria-busy="true">正在读取…</p>
+      : access.isError && !access.data ? <p role="alert">已允许的列表暂时读不到。</p>
+      : !lines.length ? <p className="oc-resource-muted">还没有允许任何 Agent 或设备。</p>
+      : <ul>{lines.map((line) => <li key={line.id} data-access={line.kind}>
+        <span><strong>{line.name}</strong><small>{ACCESS_KIND[line.kind]} · 允许于 {instantLabel(line.since)} · 最近使用 {line.lastUsed ? instantLabel(line.lastUsed) : "还没有"}</small></span>
+        {confirm === line.id
+          ? <span><button type="button" className="danger" onClick={() => { void end(line); }}>{line.kind === "agent" ? "确认断开" : "确认撤销"}</button>
+            <button type="button" className="quiet" onClick={() => setConfirm(null)}>取消</button></span>
+          : <button type="button" onClick={() => setConfirm(line.id)}>{line.kind === "agent" ? "断开" : "撤销"}</button>}
+      </li>)}</ul>}
+    <p role="status">{note}</p>
   </section>;
 }
 
@@ -146,8 +196,9 @@ function SelfDescription({ clientId }: { readonly clientId: string }) {
   </dl>;
 }
 
-function AgentObject({ agent, sessions, pending }: {
+function AgentObject({ agent, sessions, pending, onDisconnect, note }: {
   readonly agent: DispatchAgent; readonly sessions: readonly AgentSession[]; readonly pending: boolean;
+  readonly onDisconnect: () => void; readonly note: string;
 }) {
   const clientId = agent.client_id ?? sessions.find((session) => session.agent?.client_id)?.agent?.client_id ?? "";
   const self = useQuery({
@@ -155,6 +206,7 @@ function AgentObject({ agent, sessions, pending }: {
     queryFn: ({ signal }) => agentKnowledgeApi.selfDescription(clientId, signal),
   });
   const waiting = unregistered(agent);
+  const [confirming, setConfirming] = useState(false);
   return <article className="oc-agent-object" aria-labelledby="agent-object-title">
     <header className="oc-agent-object__head">
       <div className="oc-agent-object__title">
@@ -170,7 +222,16 @@ function AgentObject({ agent, sessions, pending }: {
         {waiting ? <div><dt>允许连接</dt><dd>{instantLabel(agent.connected_at)}</dd></div>
           : <div><dt>服务的项目</dt><dd>{agent.projects.length ? agent.projects.join("、") : "全部可见项目"}</dd></div>}
       </dl>
-      {waiting ? <p className="oc-resource-muted">它还没有登记自己，所以 OC 不知道它是哪一种 Agent。在这个 Agent 里说“请调用 work/claim/register-agent 登记你自己”，这里就会补全。要收回这次允许，请到「成员与凭证」撤销它的连接。</p>
+      {waiting ? <div className="oc-resource-muted">
+        <p>它还没有登记自己，所以 OC 不知道它是哪一种 Agent。把这句话发给它，这里就会补全：</p>
+        <CopyText value={REGISTER_SENTENCE} label="复制给 Agent" />
+        {confirming
+          ? <p>断开后它的访问立即失效，你的其他 Agent 和设备不受影响。
+            <button type="button" className="danger" onClick={onDisconnect}>确认断开</button>
+            <button type="button" className="quiet" onClick={() => setConfirming(false)}>取消</button></p>
+          : <p>不想让它再连接 OC？<button type="button" onClick={() => setConfirming(true)}>断开</button></p>}
+        {note ? <p role="alert">{note}</p> : null}
+      </div>
         : <p className="oc-resource-muted">{agent.wake_level === "resident"
           ? (agent.state === "on_call" ? "它所在的电脑正在托管，有任务时会自己领取并推进。" : "它所在的电脑当前没有在托管；恢复之前，任务需要你来推进。")
           : "有任务要它做时，在这个 Agent 里说“去 OC 领任务”。OC 不会叫醒它，它也不需要为 OC 设置定时任务。"}</p>}
@@ -188,6 +249,29 @@ function AgentObject({ agent, sessions, pending }: {
 
 // ---- page ---------------------------------------------------------------------------
 
+function RenameForm({ agent, onDone }: { readonly agent: DispatchAgent; readonly onDone: (text: string | null) => void }) {
+  const [name, setName] = useState(agent.label || "");
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+  const submit = async (event: FormEvent) => {
+    event.preventDefault();
+    setBusy(true);
+    try {
+      const result = await agentApi.rename(agent.client_id ?? "", name);
+      onDone(result.ok ? `已改名为「${result.label}」` : null);
+    } catch (failure) {
+      setError(failure instanceof Error && failure.message ? failure.message : "没有改成，请稍后重试。");
+      setBusy(false);
+    }
+  };
+  return <form onSubmit={(event) => { void submit(event); }}>
+    <label>名字<input value={name} maxLength={80} onChange={(event) => setName(event.target.value)} autoFocus /></label>
+    <p className="oc-resource-muted">只改你在 OC 里看到的名字；留空就用它自己登记的名字。</p>
+    {error ? <p role="alert">{error}</p> : null}
+    <button type="submit" disabled={busy}>保存</button>
+  </form>;
+}
+
 export function AgentPage({ surfaceId, route, onNavigate }: {
   readonly surfaceId: string; readonly route: RouteSnapshot; readonly onNavigate: (href: string) => void;
 }) {
@@ -203,7 +287,60 @@ export function AgentPage({ surfaceId, route, onNavigate }: {
   const target: ActionTarget | undefined = key ? { kind: "agent", id: key, title: selected ? selected.label || selected.agent : key } : undefined;
   const all = sessions.data?.sessions ?? [];
 
-  useEffect(() => registerDirectActions("agent", { "agent.connect": navigateHandler(() => CONNECT_HREF) }), []);
+  const queryClient = useQueryClient();
+  const live = useRef({ selected });
+  live.current = { selected };
+  useEffect(() => {
+    const current = (context: DirectActionContext): DispatchAgent | null => {
+      const agent = live.current.selected;
+      if (!agent) { context.notify("先选中一个 Agent。", true); return null; }
+      if (!agent.client_id) {
+        context.notify("它不是通过 MCP 登录接入的：到「接入新 Agent」的已允许列表里撤销它的访问。", true);
+        return null;
+      }
+      return agent;
+    };
+    const refresh = () => queryClient.invalidateQueries({ queryKey: queryKeys.agent.dispatch() });
+    const handlers: Record<string, DirectActionHandler> = {
+      "agent.connect": navigateHandler(() => CONNECT_HREF),
+      "agent.rename": (context) => {
+        const agent = current(context);
+        if (!agent) return;
+        context.open(`给「${agent.label || agent.agent}」改名`, (close) => <RenameForm agent={agent}
+          onDone={(text) => { close(); void refresh(); if (text) context.notify(text); }} />);
+      },
+      "agent.disconnect": async (context) => {
+        const agent = current(context);
+        if (!agent) return;
+        if (!await context.confirm({
+          title: `断开「${agent.label || agent.agent}」？`,
+          body: "它的访问立即失效，之后不能再读写 OC；你的其他 Agent 和设备不受影响。要再用它，重新接入并在浏览器里同意一次。",
+          confirmLabel: "断开", danger: true,
+        })) return;
+        try {
+          await agentApi.disconnect(agent.client_id ?? "");
+          await refresh();
+          context.notify("已断开，立即生效。");
+          context.navigate(CONNECTED_HREF);
+        } catch (error) {
+          context.notify(error instanceof Error && error.message ? error.message : "没有断开，请稍后重试。", true);
+        }
+      },
+    };
+    return registerDirectActions("agent", handlers);
+  }, [queryClient]);
+
+  const [disconnectNote, setDisconnectNote] = useState("");
+  const disconnectSelected = async () => {
+    if (!selected?.client_id) return;
+    try {
+      await agentApi.disconnect(selected.client_id);
+      await queryClient.invalidateQueries({ queryKey: queryKeys.agent.dispatch() });
+      onNavigate(CONNECTED_HREF);
+    } catch {
+      setDisconnectNote("没有断开，请稍后重试。");
+    }
+  };
 
   const tabs = <ViewNavigation label="Agent 视图" current={connect ? "connect" : "connected"} onNavigate={onNavigate} items={[
     { id: "connected", label: dispatch.data ? `已连接 ${agents.length}` : "已连接", href: CONNECTED_HREF },
@@ -229,11 +366,12 @@ export function AgentPage({ surfaceId, route, onNavigate }: {
       <header className="oc-agent-head"><h1 tabIndex={-1} data-restoration-key="surface-title">Agent</h1>
         <span>{dispatch.data ? `${agents.length} 个 Agent 连着你的 OC${agents.some(unregistered) ? ` · 其中 ${agents.filter(unregistered).length} 个尚未登记` : ""}` : ""}</span></header>
       {tabs}
-      {connect ? <ConnectSteps onDone={() => onNavigate(CONNECTED_HREF)} /> : cards}
+      {connect ? <><ConnectSteps onDone={() => onNavigate(CONNECTED_HREF)} /><AllowedList agents={agents} /></> : cards}
     </>;
 
   const object = !key ? null
-    : selected ? <AgentObject agent={selected} sessions={all.filter((session) => belongs(session, selected))} pending={sessions.isPending} />
+    : selected ? <AgentObject agent={selected} sessions={all.filter((session) => belongs(session, selected))} pending={sessions.isPending}
+      onDisconnect={() => { void disconnectSelected(); }} note={disconnectNote} />
     : dispatch.isPending ? <p className="oc-agent-state oc-resource-muted" aria-busy="true">正在读取 Agent…</p>
     : <div className="oc-agent-state" role="alert"><p>找不到这个 Agent，它的连接可能已被撤销。</p>
       <button type="button" onClick={() => onNavigate(CONNECTED_HREF)}>回到全部 Agent</button></div>;

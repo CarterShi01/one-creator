@@ -103,6 +103,8 @@ export const floorplanDefinitions: Readonly<Record<FloorplanId, { readonly name:
   "F7-graph-object-detail": { name: "Graph / object detail", slots: ["identity", "tertiaryNavigation", "toolbar", "primary", "secondary", "detail", "evidence"] },
   "F8-conversation": { name: "Conversation", slots: ["identity", "tertiaryNavigation", "toolbar", "primary", "secondary", "detail", "evidence"] },
   "F10-settings-admission": { name: "Settings / admission", slots: ["identity", "tertiaryNavigation", "primary", "detail", "evidence"] },
+  // Not a floorplan component: the round-one resource template (surfaces/resource/ResourcePage).
+  "R-resource-page": { name: "Resource page", slots: ["ribbon", "collection", "object", "rail"] },
 };
 
 const returnFocusStorageKey = "oc.floorplan.return-focus";

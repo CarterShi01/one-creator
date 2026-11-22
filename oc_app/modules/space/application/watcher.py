@@ -30,7 +30,7 @@ class SpaceChangeWatcher:
             return None
         if not relative.parts or any(part.startswith(".") for part in relative.parts):
             return None
-        if relative.parts[0] not in {"projects", "team", "work"}:
+        if relative.parts[0] not in {"projects", "team", "work", "agents"}:
             return None
         cursor = self.root
         for part in relative.parts:

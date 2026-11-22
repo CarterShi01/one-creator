@@ -161,7 +161,7 @@ test("an ordinary external file edit refreshes the native reader without importi
     app = await launch(backend, info.outputPath("file-profile"));
     const page = await app.firstWindow();
     await expect(page.getByRole("navigation", { name: "业务导航" }).getByRole("link", { name: "自动化", exact: true })).toBeVisible();
-    await page.goto("oc-app://workspace/cockpit?v=onboarding&system=files&path=projects%2Fwatch%2Fresources%2Fnote.md");
+    await page.goto("oc-app://workspace/cockpit?v=system&system=files&path=projects%2Fwatch%2Fresources%2Fnote.md");
     const reader = page.getByRole("article", { name: "projects/watch/resources/note.md", exact: true });
     await expect(reader).toContainText("watcher-before");
     await expect.poll(() => page.evaluate(async () => (await window.oc.resourceChanges.state()).state)).toBe("live");

@@ -56,7 +56,6 @@ REQUIRED = (
     "ops/deploy/up.sh",
     "ops/deploy/oc.py",
     "hermes/build/source_manager.py",
-    "ops/observe/doctor.py",
 )
 
 RETIRED = (

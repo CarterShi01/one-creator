@@ -1,12 +1,9 @@
 """Atomic Project Resource file operations over the selected content store."""
 
 from contextlib import contextmanager
-from datetime import datetime, timezone
 import hashlib
 import json
 import mimetypes
-import re
-import uuid
 from typing import Any
 
 from storage import FileConflict, FileTooLarge, UnsafePath, normalize_relative_path
@@ -41,14 +38,13 @@ class ProjectResourceAuditError(ProjectResourceError):
 
 
 class ProjectFilesFactory:
-    def __init__(self, store: Any, audit=None,
-                 quota_bytes: int = 10 * 1024**3, history=None):
+    def __init__(self, store: Any, quota_bytes: int = 10 * 1024**3, history=None):
         if store.prefix:
             raise ValueError("Project Resources require the shared root Store")
         self.store = store
         if type(quota_bytes) is not int or quota_bytes <= 0:
             raise ValueError("quota_bytes must be a positive integer")
-        self.audit, self.quota_bytes, self.history = audit, quota_bytes, history
+        self.quota_bytes, self.history = quota_bytes, history
 
     def for_project(self, principal: str, project: str) -> "ProjectFiles":
         return ProjectFiles(self, principal, project)
@@ -64,7 +60,6 @@ class ProjectFiles:
         self.files = self.store.scope(f"content/projects/{self.project}")
         self.quota_bytes = factory.quota_bytes
         self.max_file_bytes = self.store.max_file_bytes
-        self._audit = factory.audit
         self._history = factory.history
 
     @property
@@ -75,30 +70,16 @@ class ProjectFiles:
         relative = str(path or "").strip("/")
         return self.root_ref + (f"/{relative}" if relative else "")
 
-    def _emit(self, op, path, *, byte_count=0, **extra):
-        if self._audit is None:
-            return
-        envelope = dict(principal=self.principal, project=self.project, op=op, ref=self._ref(path),
-                        bytes=byte_count, outcome="ok", **extra)
-        try:
-            self._audit(envelope)
-        except Exception as exc:
-            error = ProjectResourceAuditError(
-                "Project Resource mutation committed but audit sink failed"
-            )
-            error.envelope = envelope
-            raise error from exc
-
     def _keep(self, path) -> str | None:
         """Preserve the current bytes of a file for the space change history."""
         return None if self._history is None else self._history.keep_file(self.files, path)
 
     def _record(self, op, path, **fields):
         if self._history is None:
-            return
+            return None
         space = f"projects/{self.project}"
         try:
-            self._history.record(actor=self.principal, op=op, path=f"{space}/{path}",
+            return self._history.record(actor=self.principal, op=op, path=f"{space}/{path}",
                                  **{k: (f"{space}/{v}" if k == "target" else v)
                                     for k, v in fields.items() if v is not None})
         except Exception as exc:
@@ -213,19 +194,15 @@ class ProjectFiles:
         )
 
     def _usage(self):
-        total = 0
-        # Trash is explicitly included without exposing it in generic listings.
-        for path in ("", ".oc-meta/trash"):
-            try:
-                self.files.stat(path, hash_content=False)
-            except FileNotFoundError:
-                self.store.stat("", hash_content=False)  # missing root is not empty content
-                continue
-            # A disappearing descendant must not turn the whole branch into
-            # zero usage, even if an unsupported out-of-band writer exists.
-            _, size = self._tree(path)
-            total += size
-        return total
+        try:
+            self.files.stat("", hash_content=False)
+        except FileNotFoundError:
+            self.store.stat("", hash_content=False)  # missing root is not empty content
+            return 0
+        # A disappearing descendant must not turn the whole branch into
+        # zero usage, even if an unsupported out-of-band writer exists.
+        _, size = self._tree("")
+        return size
 
     def write(self, path: str, data, *, expected_etag: str | None = None) -> dict:
         path = _visible(path)
@@ -250,7 +227,6 @@ class ProjectFiles:
             result = self._info(self.files.write(path, data, expected_etag=expected_etag,
                                                  create_only=expected_etag is None))
             after = None if self._history is None else self._history.keep(data)
-        self._emit("write", path, byte_count=len(data), etag=result["etag"])
         self._record("write", path, size=len(data), before=before, after=after)
         return result
 
@@ -259,7 +235,6 @@ class ProjectFiles:
         with self._errors(), self.store.locked():
             self.files.mkdir(path)
             result = self._stat(path)
-        self._emit("mkdir", path)
         self._record("mkdir", path)
         return result
 
@@ -271,101 +246,35 @@ class ProjectFiles:
                 raise ProjectResourceConflict("etag mismatch")
             self.files.move(source, target)
             result = self._stat(target)
-        self._emit("move", source, target_ref=self._ref(target))
         self._record("move", source, target=target,
                      after=result["etag"] if result["kind"] == "file" else None)
         return result
 
     def trash(self, path: str, *, expected_etag: str) -> dict:
+        """Delete a file or directory; every removed file's bytes go into the history.
+
+        There is no separate trash: the space change history keeps each removed
+        file (one ``trash`` entry per file), and restoring is a history restore.
+        """
         path = _visible(path)
-        trash_id = uuid.uuid4().hex
-        base = f".oc-meta/trash/{trash_id}"
         with self._errors(), self.store.locked():
             actual = self._stat(path)
             if actual["etag"] != expected_etag:
                 raise ProjectResourceConflict("etag mismatch")
-            meta = dict(version=1, trash_id=trash_id, project=self.project,
-                        deleted_by=self.principal, original_path=path,
-                        deleted_at=datetime.now(timezone.utc).isoformat(),
-                        etag=actual["etag"], kind=actual["kind"], state="prepared")
-            encoded = json.dumps(meta, sort_keys=True).encode()
-            if self._usage() + len(encoded) > self.quota_bytes:
-                raise ProjectResourceLimit("Project Resource quota cannot retain trash receipt")
-            # Receipt goes first. Any failure leaves enough durable evidence to
-            # inspect source/payload after provider pending is reconciled.
-            before = self._keep(path) if actual["kind"] == "file" else None
-            try:
-                self.files.write(base + "/meta.json", encoded, create_only=True, max_bytes=32768)
-                self.files.move(path, base + "/payload")
-            except Exception as exc:
-                exc.trash_id = trash_id
-                raise
-        self._emit("trash", path, trash_id=trash_id)
-        self._record("trash", path, before=before)
-        return dict(trash_id=trash_id, ref=self._ref(path),
-                    etag=actual["etag"], deleted_at=meta["deleted_at"])
-
-    def _receipt(self, trash_id):
-        if not isinstance(trash_id, str) or not re.fullmatch("[0-9a-f]{32}", trash_id):
-            raise FileNotFoundError("invalid trash id")
-        path = f".oc-meta/trash/{trash_id}/meta.json"
-        row = self.files.read(path, byte_budget=32768)
-        if row["truncated"]:
-            raise ProjectResourceError("trash receipt exceeds bound")
-        try:
-            meta = json.loads(row["data"])
-        except (ValueError, UnicodeError) as exc:
-            raise ProjectResourceError("invalid trash receipt") from exc
-        if (not isinstance(meta, dict) or meta.get("version") != 1
-                or meta.get("project") != self.project or meta.get("trash_id") != trash_id
-                or meta.get("state") not in {"prepared", "restoring", "restored"}
-                or meta.get("kind") not in {"file", "directory"}):
-            raise ProjectResourceError("invalid trash receipt identity")
-        _visible(meta.get("original_path"))
-        return meta, row
-
-    def restore(self, trash_id: str, *, prefix: str | None = None) -> dict:
-        with self._errors(), self.store.locked():
-            meta, receipt = self._receipt(trash_id)
-            path = meta["original_path"]
-            if prefix is not None and not path.startswith(_visible(prefix) + "/"):
-                raise PermissionError("trash belongs to another Project collection")
-            base = f".oc-meta/trash/{trash_id}"
-            try:
-                self.files.stat(path, hash_content=False)
-            except FileNotFoundError:
-                pass
+            if actual["kind"] == "file":
+                removed = [path]
             else:
-                raise ProjectResourceConflict(
-                    "restore target already exists; inspect receipt if previously restoring"
-                )
-            if meta["state"] == "restored":
-                raise ProjectResourceConflict("trash receipt already consumed")
-            payload = self._stat(base + "/payload")
-            if payload["etag"] != meta["etag"] or payload["kind"] != meta["kind"]:
-                raise ProjectResourceConflict("trash payload does not match receipt")
-            meta["state"] = "restoring"
-            moved = False
-            try:
-                receipt = self.files.write(base + "/meta.json", json.dumps(meta, sort_keys=True).encode(),
-                                          expected_etag=receipt["etag"], max_bytes=32768)
-                self.files.move(base + "/payload", path)
-                moved = True
-                meta["state"] = "restored"
-                self.files.write(base + "/meta.json", json.dumps(meta, sort_keys=True).encode(),
-                                 expected_etag=receipt["etag"], max_bytes=32768)
-                result = self._stat(path)
-            except Exception as exc:
-                exc.trash_id = trash_id
-                if moved:
-                    # The body move is known committed even if the follow-up
-                    # receipt write is unknown. Preserve both facts for callers.
-                    exc.committed = True
-                raise
-        self._emit("restore", path, trash_id=trash_id)
-        self._record("restore", path, size=result.get("size") if result["kind"] == "file" else None,
-                     after=result["etag"] if result["kind"] == "file" else None)
-        return result
+                rows, _ = self._tree(path)
+                removed = sorted(row["path"] for row in rows if row["kind"] == "file")
+            kept = [(item, self._keep(item)) for item in removed]
+            self.files.delete(path, recursive=actual["kind"] != "file")
+        history = []
+        for item, before in kept:
+            entry = self._record("trash", item, before=before)
+            if entry is not None:
+                history.append(entry["id"])
+        return dict(ref=self._ref(path), etag=actual["etag"], kind=actual["kind"],
+                    history=history)
 
 
 class ProjectContextFiles:
@@ -426,9 +335,6 @@ class ProjectContextFiles:
 
     def trash(self, path, *, expected_etag):
         return self._project_files.trash(self._path(path), expected_etag=expected_etag)
-
-    def restore(self, trash_id):
-        return self._relative(self._project_files.restore(trash_id, prefix=self._prefix))
 
     def _relative(self, row):
         path = str(row["path"])

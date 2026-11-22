@@ -402,7 +402,7 @@ def self_test() -> int:
         if not any("cross-module" in error for error in errors):
             print("self-test FAILED: cross-module internal import was accepted")
             return 1
-        bad.write_text("from oc_app.kernel import Identifier\n", encoding="utf-8")
+        bad.write_text("from oc_app.kernel import PermissionRequired\n", encoding="utf-8")
         errors, _ = check(repo)
         if errors:
             print("self-test FAILED: valid fixture was rejected")

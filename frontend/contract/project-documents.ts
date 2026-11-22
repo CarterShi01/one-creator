@@ -5,6 +5,8 @@ export type ProjectDocumentGenre = (typeof PROJECT_DOCUMENT_GENRES)[number];
 export interface ProjectDocumentEntry {
   ref: string; name: string; kind: "collection" | "directory" | "file";
   bytes?: number; etag?: string; updated_at?: number;
+  /** Top-level folders only: whether the person edits it on the page (the server decides). */
+  editable?: boolean;
 }
 export interface ProjectDocumentListing {
   ref: string; kind: string; entries: ProjectDocumentEntry[];
@@ -15,7 +17,9 @@ export interface ProjectDocumentBody {
 }
 export interface ProjectResourceMutation {
   ref: string; name?: string; kind?: "directory" | "file";
-  bytes?: number; etag?: string; trash_id?: string; deleted_at?: string;
+  bytes?: number; etag?: string;
+  /** Recycling: the space history entries that keep the removed files. */
+  history?: string[];
 }
 export interface ProjectResourceHit {
   ref: string; name: string; snippet: string; score: number;

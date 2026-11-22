@@ -2,8 +2,6 @@ import type {
   ResidentAutomation,
   ResidentAutomationPage,
   ResidentAutomationSummary,
-  ResidentConnection,
-  ResidentConnectionsPage,
   ResidentControlMode,
   ResidentFreshness,
   ResidentProvider,
@@ -174,32 +172,6 @@ function residentRun(raw: unknown): ResidentRun | null {
   } as ResidentRun;
 }
 
-function residentConnection(raw: unknown): ResidentConnection | null {
-  const source = object(raw);
-  const ref = text(source?.ref, 2_200);
-  const providerRef = text(source?.provider_ref, 256);
-  if (!source || !validResidentRef(ref, "resident-connection")
-      || !validResidentRef(providerRef, "resident-provider")) return null;
-  const state = source.state;
-  const direction = source.direction;
-  return {
-    ref,
-    provider_ref: providerRef,
-    name: text(source.name, 160) || ref,
-    kind: text(source.kind, 64) || "connector",
-    direction: direction === "inbound" || direction === "outbound" ? direction : "internal",
-    state: state === "authorization-required" || state === "connected" || state === "degraded" || state === "unavailable" || state === "disabled" || state === "stale" ? state : "declared",
-    description: text(source.description, 1_000),
-    implementation: text(source.implementation, 128),
-    evidence: text(source.evidence, 1_000),
-    detail_code: text(source.detail_code, 128),
-    observed_at: nullableText(source.observed_at, 64),
-    control_mode: mode(source.control_mode),
-    supported_actions: strings(source.supported_actions),
-    freshness: freshness(source.freshness),
-  };
-}
-
 export function residentAutomationPage(providersRaw: unknown, automationsRaw: unknown): ResidentAutomationPage {
   const providersEnvelope = object(providersRaw) ?? {};
   const automationsEnvelope = object(automationsRaw) ?? {};
@@ -245,29 +217,11 @@ export function residentRunOutput(raw: unknown): ResidentRunOutput | null {
   };
 }
 
-export function residentConnectionsPage(providersRaw: unknown, connectionsRaw: unknown): ResidentConnectionsPage {
-  const providersEnvelope = object(providersRaw) ?? {};
-  const connectionsEnvelope = object(connectionsRaw) ?? {};
-  const providers = Array.isArray(providersEnvelope.providers)
-    ? providersEnvelope.providers.flatMap((item) => residentProvider(item) ?? []) : [];
-  const connections = Array.isArray(connectionsEnvelope.connections)
-    ? connectionsEnvelope.connections.flatMap((item) => residentConnection(item) ?? []) : [];
-  return {
-    schema: "oc.resident-connections-page/1",
-    observed_at: text(connectionsEnvelope.observed_at ?? providersEnvelope.observed_at, 64),
-    providers,
-    connections,
-    partial: providersEnvelope.partial === true || connectionsEnvelope.partial === true,
-    sources: [providersEnvelope, connectionsEnvelope].flatMap((value) =>
-      Array.isArray(value.sources) ? value.sources.filter((item): item is Record<string, unknown> => object(item) !== null) : []),
-  };
-}
-
 function canonicalComponent(raw: string): boolean {
   try { return encodeURIComponent(decodeURIComponent(raw)) === raw; } catch { return false; }
 }
 
-export function validResidentRef(raw: string, scheme: "resident-provider" | "resident-automation" | "resident-run" | "resident-connection"): boolean {
+export function validResidentRef(raw: string, scheme: "resident-provider" | "resident-automation" | "resident-run"): boolean {
   if (!raw.startsWith(`${scheme}://`) || raw.length > 2_200 || /[\x00-\x20]/.test(raw)) return false;
   const parts = raw.slice(scheme.length + 3).split("/");
   const wanted = scheme === "resident-provider" ? 1 : scheme === "resident-run" ? 3 : 2;

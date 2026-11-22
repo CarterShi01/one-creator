@@ -42,8 +42,9 @@ test("phone routes load no desktop surfaces and answer the authorized task quest
   expect(questionId).not.toBe("");
   await expect(page).toHaveURL(/\/m\/work\?task=305$/);
   await expect(page.getByRole("button", { name: "标记完成", exact: true })).toHaveCount(0);
-  await page.getByRole("navigation", { name: "主要导航" }).getByRole("link", { name: "Agent", exact: true }).click();
-  await expect(page.getByRole("heading", { name: "Agent", exact: true })).toBeVisible();
+  // The phone's Agent tab was retired (round two); 审阅 is a tab of its own and stays in the same document.
+  await page.getByRole("navigation", { name: "主要导航" }).getByRole("link", { name: "审阅", exact: true }).click();
+  await expect(page).toHaveURL(/\/m\/review$/);
   expect(await page.evaluate(() => document.documentElement.dataset.journey)).toBe(documentId);
   expect(modules.filter((url) => /workspace\/src\/(?:surfaces|floorplans)\//.test(decodeURIComponent(url)))).toEqual([]);
   await expect(page.locator(".oc-floorplan, .oc-context-shell, .oc-agent-directory")).toHaveCount(0);

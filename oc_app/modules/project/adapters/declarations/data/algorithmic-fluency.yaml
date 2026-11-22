@@ -1,9 +1,0 @@
-slug: algorithmic-fluency
-title: 建立可复用的算法解题能力
-parent: growth
-types: [goal]
-tags: [state:active]
-description: >
-  用识别、解释、复现和迁移的训练闭环替代题量堆积。
-  期限：2026-Q4。成功判据：十分钟内识别典型题型；每题能解释基线解、优化解和复杂度；连续四周完成训练闭环。
-status: active

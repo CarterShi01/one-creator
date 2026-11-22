@@ -50,7 +50,7 @@ test("all stable routes support direct open, canonical migration and refresh", a
 test("release shell remains usable at 200% effective scale and reduced motion", async ({ page }) => {
   await page.setViewportSize({ width: 640, height: 720 });
   await page.emulateMedia({ reducedMotion: "reduce" });
-  await page.goto("/?v=onboarding&system=infra&axis=gap&q=超长中文基础设施诊断范围");
+  await page.goto("/?v=system&system=health&source=超长中文数据源诊断范围");
   await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
   const result = await page.evaluate(() => ({
     scrollWidth: document.documentElement.scrollWidth,

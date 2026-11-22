@@ -115,15 +115,20 @@ class ProfileDescriptor:
     is_orchestrator: bool = False
     compatible_harnesses: tuple[str, ...] = ()
     graph_version: ProfileGraphVersion | None = None
+    #: ``builtin`` (shipped with OC, seeded or upgraded in) or ``captured`` (added
+    #: by an approved draft). Derived from the accepted graph, never stored.
+    origin: str = "builtin"
+    #: What the accepted graph calls the member now; a renamed Role keeps its ``name``.
+    title: str = ""
 
     def to_dict(self) -> dict:
-        value = {"name": self.name, "hand": self.hand, "project": self.project,
+        value = {"name": self.name, "title": self.title or self.name, "origin": self.origin, "hand": self.hand, "project": self.project,
                 "division": self.division, "model": self.model,
                 "description": self.description,
                 "execution": {"fallback_hands": list(self.fallback_hands)},
+                # ``mcp``: the external tools suggested to go with this member
+                # (declared connectors); the Agent connects them itself.
                 "skills": list(self.skills), "mcp": list(self.connectors),
-                "mcp_grants": {name: None for name in self.connectors},
-                "mcp_bindings": [binding.to_dict() for binding in self.mcp_bindings],
                 "oc_app_grants": [], "plugins": list(self.plugins), "toolsets": [],
                 "is_orchestrator": self.is_orchestrator,
                 "compatible_harnesses": list(self.compatible_harnesses)}

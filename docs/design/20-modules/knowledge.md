@@ -26,7 +26,7 @@ project://<slug>/context/<genre>/<path>
 
 `ProjectContextStorage` 统一做授权、readiness gate 和 collection 路由。
 内容适配器使用共享 Content Store，隐藏内部 metadata 路径；
-resources 支持文本、二进制上传、目录、移动、回收、恢复和搜索，
+resources 支持文本、二进制上传、目录、移动、回收（进空间历史，由 Space 恢复）和搜索，
 不只是一组 prompt 字符串。
 
 当前 `content_store_from_env` 选择 local provider。

@@ -15,10 +15,8 @@ function post<TResult>(path: string, body: Readonly<Record<string, unknown>>): P
 }
 
 export const agentKnowledgeApi = {
-  overview: (agentRef = "", signal?: AbortSignal) => apiClient.get<AgentKnowledgePage>(
-    `/v1/reconciliation/overview?limit=100${agentRef ? `&agent_ref=${encodeURIComponent(agentRef)}` : ""}`,
-    signal,
-  ),
+  /** Target Projects and recent update runs; sessions are `sessions`. */
+  overview: (signal?: AbortSignal) => apiClient.get<AgentKnowledgePage>("/v1/reconciliation/overview", signal),
   run: (runRef: string, signal?: AbortSignal) => apiClient.get<ReconciliationRun>(
     `/v1/reconciliation/run?run_ref=${encodeURIComponent(runRef)}`, signal,
   ),

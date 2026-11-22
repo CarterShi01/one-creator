@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import { spaceIndexPage, spaceResourcePage } from "../../src/query/views/space.ts";
-import { actionCatalog, handInstallCommand, issueHand, retryRecord } from "../../src/query/views/routes.ts";
+import { actionCatalog, allowedAccess, retryRecord } from "../../src/query/views/routes.ts";
 import { taskBoardColumnPage } from "../../src/query/views/work.ts";
 
 function fakeReader(routes, posts = []) {
@@ -30,15 +30,11 @@ const projects = {
   ],
 };
 
-test("space index filters by tag, orders by slug and pages by slug cursor", async () => {
+test("space index filters by tag and orders by slug in one read", async () => {
   const reader = fakeReader({ "/v1/projects": projects });
-  const first = await spaceIndexPage(reader, founder, { kind: "projects", tag: "x", limit: 1 });
-  assert.deepEqual(first.projects.map((row) => row.slug), ["beta"]);
-  assert.equal(first.total, 2);
-  assert.equal(first.next_cursor, "beta");
-  const second = await spaceIndexPage(reader, founder, { kind: "projects", tag: "x", cursor: "beta", limit: 1 });
-  assert.deepEqual(second.projects.map((row) => row.slug), ["gamma"]);
-  assert.equal(second.next_cursor, null);
+  const all = await spaceIndexPage(reader, founder, { kind: "projects", tag: "x" });
+  assert.deepEqual(all.projects.map((row) => row.slug), ["beta", "gamma"]);
+  assert.equal(all.total, 2);
   await assert.rejects(spaceIndexPage(reader, founder, { kind: "roles" }), (error) => error.status === 400);
 });
 
@@ -46,13 +42,17 @@ test("project resource page counts board totals", async () => {
   const reader = fakeReader({
     "/v1/projects": projects,
     "/v1/team/roster": { roles: [] },
-    "/v1/work/board": (path) => ({ total: path.includes("status=running") ? 2 : path.includes("status=todo") ? 3 : 1 }),
+    "/v1/work/board": (path) => {
+      assert.match(path, /&level=all$/);
+      return { total: path.includes("status=running") ? 2 : path.includes("status=todo") ? 3 : 1 };
+    },
   });
   const page = await spaceResourcePage(reader, founder, "project", "alpha");
   const alpha = page.projects.flatMap((group) => group.projects).find((row) => row.slug === "alpha");
   assert.equal(alpha.running, 2);
   assert.equal(alpha.blocked, 1);
-  assert.equal(alpha.ready, 4);
+  assert.equal(alpha.ready, 1);
+  assert.equal(alpha.todo, 3);
 });
 
 test("task board keeps Panel query bounds and maps to the root-level work board", async () => {
@@ -76,12 +76,25 @@ test("audit retry re-posts the same record to /v1/receipts with the caller crede
   assert.equal("retry_token" in failed, false);
 });
 
-test("hand install commands are built from the OC origin the user is on", async () => {
-  assert.equal(handInstallCommand("https://oc.example/", "t0k"), "curl -fsSL https://oc.example/oc | OC_TOKEN=t0k sh");
-  const reader = fakeReader({ "POST /v1/account/hands": { ok: true, token: "t0k", label: "lap", engine: "cc" } });
-  const issued = await issueHand(reader, "https://oc.example", "lap", "");
-  assert.equal(issued.install_command, "curl -fsSL https://oc.example/oc | OC_TOKEN=t0k sh");
-  assert.equal(issued.token_shown_once, true);
+test("the allowed list shows one line per OAuth Agent, device sessions and older keys only", () => {
+  const now = Date.parse("2026-11-22T10:00:00Z");
+  const row = (kind, label, extra = {}) => ({ kind, label, engine: "mcp", issued_at: "2026-11-20T00:00:00Z",
+    expires_at: null, last_seen: null, revoked: false, ...extra });
+  const lines = allowedAccess([
+    row("oauth_mcp", "oauth-1", { oauth_client_id: "c1", last_seen: "2026-11-21T00:00:00Z", expires_at: "2026-11-22T11:00:00Z" }),
+    row("oauth_mcp", "oauth-2", { oauth_client_id: "c1", last_seen: "2026-11-22T09:00:00Z", expires_at: "2026-11-22T11:00:00Z" }),
+    row("oauth_mcp", "oauth-old", { oauth_client_id: "c2", expires_at: "2026-11-21T00:00:00Z" }),
+    row("app_session", "laptop", { engine: "client" }),
+    row("hand", "old-key"),
+    row("hand", "build-01-autopilot"),
+    row("hand", "gone", { revoked: true }),
+    row("bootstrap", "join-once"), row("client", "laptop-client"),
+  ], new Map([["c1", "笔记本上的 Claude"]]), now);
+  assert.deepEqual(lines.map((line) => [line.kind, line.name, line.ref, line.lastUsed]), [
+    ["agent", "笔记本上的 Claude", "c1", "2026-11-22T09:00:00Z"],
+    ["device", "laptop", "laptop", null],
+    ["key", "old-key", "old-key", null],
+  ]);
 });
 
 test("action catalog is the built-in closed set ranked for the audience", () => {

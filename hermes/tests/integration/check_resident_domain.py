@@ -7,7 +7,7 @@ import asyncio
 from hermes.compat.oc_app.modules.resident.adapters.hermes import HERMES_PROVIDER_REF, HermesResidentProvider
 from oc_app.modules.resident.application import ResidentApplication, ResidentProviderRegistration
 from oc_app.modules.resident.domain import (
-    automation_ref, connection_ref, parse_ref, run_ref,
+    automation_ref, parse_ref, run_ref,
 )
 
 
@@ -93,7 +93,7 @@ async def check() -> None:
     schedule = FakeSchedule()
     hermes = HermesResidentProvider(schedule, FakeInformation())
     app = ResidentApplication((ResidentProviderRegistration(
-        descriptor=hermes, automations=hermes, connections=hermes,
+        descriptor=hermes, automations=hermes,
     ),), clock=lambda: "2026-10-27T02:00:00Z")
 
     assert parse_ref(HERMES_PROVIDER_REF, expected="resident-provider") == ("hermes",)
@@ -106,7 +106,7 @@ async def check() -> None:
 
     manifest = await app.manifest()
     assert manifest["schema"] == "oc.resident-manifest/1"
-    assert manifest["counts"] == {"automations": 1, "connections": 1}
+    assert manifest["counts"] == {"automations": 1}
     assert manifest["providers"][0]["control_mode"] == "api-managed"
     assert "automation.schedule" in manifest["providers"][0]["offers"]
 
@@ -154,17 +154,11 @@ async def check() -> None:
     assert (await app.get_run(one_run_ref))["run"]["state"] == "succeeded"
     assert (await app.get_run_output(one_run_ref))["content"] == "done"
 
-    connections = await app.list_connections()
-    connection = connections["connections"][0]
-    assert connection["ref"] == connection_ref("hermes", "lark-ingress")
-    assert connection["state"] == "connected"
-    assert (await app.get_connection(connection["ref"]))["connection"]["name"] == "飞书群消息"
-
     deleted = await app.delete_automation(created_ref)
     assert deleted["deleted_ref"] == created_ref
 
     partial = ResidentApplication((
-        ResidentProviderRegistration(descriptor=hermes, automations=hermes, connections=hermes),
+        ResidentProviderRegistration(descriptor=hermes, automations=hermes),
         ResidentProviderRegistration(descriptor=BrokenDescriptor()),
     ), clock=lambda: "2026-10-27T02:00:00Z")
     providers = await partial.list_providers()

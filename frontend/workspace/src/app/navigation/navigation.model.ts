@@ -1,6 +1,5 @@
 import { resolveSurface, surfaceSupportsPlatform, type RouteSnapshot, type SurfacePlatform } from "@frontend/frontend-core";
 import type { NavigationIconName } from "@/ui/enterprise";
-import type { HomeComponentId } from "@oc/contract/home";
 
 export type DomainId = "agent" | "projects" | "team" | "work" | "automation" | "system";
 /** The module whose waiting items and unseen changes a navigation entry shows as a dot. */
@@ -13,7 +12,6 @@ export interface NavigationNode {
   /** Show this module's waiting count, or its unseen-change dot, beside the entry. */
   readonly attention?: AttentionModule;
   readonly children?: readonly NavigationNode[];
-  readonly component?: HomeComponentId;
 }
 
 export interface NavigationBranch extends NavigationNode {
@@ -22,51 +20,37 @@ export interface NavigationBranch extends NavigationNode {
   readonly children: readonly NavigationNode[];
 }
 
+// Agent and 工作 list only their top level: their views are tabs on the page.
 export const navigationBranches: readonly NavigationBranch[] = [
-  { id: "agent", label: "Agent", href: "/cockpit?v=agent", icon: "agent", component: "work", children: [
-    { id: "agent-connections", label: "已连接", href: "/cockpit?v=agent" },
-    { id: "agent-connect", label: "接入新 Agent", href: "/cockpit?v=agent&agent_view=connect" },
-  ] },
-  { id: "projects", label: "项目", href: "/cockpit?v=projects", icon: "projects", component: "projects", attention: "project", children: [] },
-  { id: "team", label: "团队", href: "/cockpit?v=team", icon: "team", component: "expert_teams", attention: "team", children: [] },
-  { id: "work", label: "工作", href: "/cockpit?v=work", icon: "work", component: "work", attention: "work", children: [
-    { id: "work-board", label: "看板", href: "/cockpit?v=work" },
-    { id: "work-dag", label: "依赖图", href: "/cockpit?v=work&work_view=dag" },
-  ] },
+  { id: "agent", label: "Agent", href: "/cockpit?v=agent", icon: "agent", children: [] },
+  { id: "projects", label: "项目", href: "/cockpit?v=projects", icon: "projects", attention: "project", children: [] },
+  { id: "team", label: "团队", href: "/cockpit?v=team", icon: "team", attention: "team", children: [] },
+  { id: "work", label: "工作", href: "/cockpit?v=work", icon: "work", attention: "work", children: [] },
   // What happens while the person is not watching. It follows the five things
   // they own, and the product is complete without it.
-  { id: "automation", label: "自动化", href: "/cockpit?v=automation", icon: "automation", component: "work", attention: "automation", children: [
+  { id: "automation", label: "自动化", href: "/cockpit?v=automation", icon: "automation", attention: "automation", children: [
     { id: "automation-router", label: "中控", href: "/cockpit?v=automation" },
     { id: "automation-messages", label: "消息", href: "/cockpit?v=automation&automation_view=messages", attention: "automation" },
     { id: "automation-running", label: "执行", href: "/cockpit?v=automation&automation_view=running" },
     { id: "automation-schedules", label: "定时", href: "/cockpit?v=automation&automation_view=schedules" },
   ] },
-  { id: "system", label: "系统", href: "/cockpit?v=onboarding&connection_view=programs", icon: "system", attention: "system", children: [
-    { id: "connections", label: "接入与权限", href: "/cockpit?v=onboarding&connection_view=programs" },
-    { id: "integrations", label: "信息集成", href: "/cockpit?v=onboarding&system=integrations" },
-    { id: "health", label: "健康", href: "/cockpit?v=onboarding&system=health" },
-    { id: "infrastructure", label: "基础设施", href: "/cockpit?v=onboarding&system=infra" },
-    { id: "files", label: "文件", href: "/cockpit?v=onboarding&system=files" },
-    { id: "architecture", label: "架构", href: "/cockpit?v=onboarding&system=architecture", component: "projects" },
+  // 设置 holds 成员与权限, 访问地址 and 版本更新; 诊断 holds 健康 and 架构.
+  { id: "system", label: "系统", href: "/cockpit?v=system&system=files", icon: "system", attention: "system", children: [
+    { id: "system-files", label: "文件", href: "/cockpit?v=system&system=files" },
+    { id: "system-settings", label: "设置", href: "/cockpit?v=system&system=settings" },
+    { id: "system-diagnostics", label: "诊断", href: "/cockpit?v=system&system=health" },
   ] },
 ] as const;
-
-export const ALL_HOME_COMPONENTS: readonly HomeComponentId[] = ["core", "projects", "work", "expert_teams"];
 
 function nodeOnPlatform(node: NavigationNode, platform: SurfacePlatform | undefined): boolean {
   return !platform || surfaceSupportsPlatform(resolveSurface(node.href).surfaceId, platform);
 }
 
-export function navigationBranchesFor(
-  enabledComponents: ReadonlySet<HomeComponentId>,
-  platform?: SurfacePlatform,
-): readonly NavigationBranch[] {
+export function navigationBranchesFor(platform?: SurfacePlatform): readonly NavigationBranch[] {
   const filterNodes = (nodes: readonly NavigationNode[]): readonly NavigationNode[] => nodes
-    .filter((node) => !node.component || enabledComponents.has(node.component))
     .map((node) => ({ ...node, ...(node.children ? { children: filterNodes(node.children) } : {}) }))
     .filter((node) => (node.children?.length ?? 0) > 0 || nodeOnPlatform(node, platform));
   return navigationBranches
-    .filter((branch) => !branch.component || enabledComponents.has(branch.component))
     .map((branch) => ({ ...branch, children: filterNodes(branch.children) }))
     .filter((branch) => branch.children.length > 0 || nodeOnPlatform(branch, platform))
     .map((branch) => branch.children.length && !nodeOnPlatform(branch, platform)
@@ -75,7 +59,7 @@ export function navigationBranchesFor(
 
 const domainByView: Readonly<Record<string, DomainId>> = {
   agent: "agent", projects: "projects", team: "team", work: "work", automation: "automation",
-  onboarding: "system",
+  system: "system",
 };
 
 export function activeDomain(route: RouteSnapshot): DomainId {
@@ -88,7 +72,9 @@ export function navigationNodeIsCurrent(item: NavigationNode, currentSurfaceId: 
   const target = resolveSurface(item.href).surfaceId;
   if (target === currentSurfaceId) return true;
   if (item.id === "team" && currentSurfaceId === "team.object") return true;
-  return item.id === "work-board" && currentSurfaceId === "work.automation";
+  if (item.id === "work" && currentSurfaceId.startsWith("work.")) return true;
+  if (item.id === "agent" && currentSurfaceId.startsWith("agent.")) return true;
+  return item.id === "system-diagnostics" && currentSurfaceId === "system.architecture";
 }
 
 export const navigationLeafIsCurrent = navigationNodeIsCurrent;

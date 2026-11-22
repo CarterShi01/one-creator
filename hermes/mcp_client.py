@@ -114,7 +114,6 @@ class MCPClient:
             ("providers", "report-observation"): "capability",
             ("automations", "definitions", "report"): "definition",
             ("automations", "runs", "report"): "run",
-            ("connections", "report-observation"): "connection",
         }
         found, seen = {}, set()
         while queue:

@@ -10,7 +10,7 @@ from oc_app.kernel.references import task_context_ref
 KNOWLEDGE_PROMOTION_POLICY = {
     "policy_id": "oc.project.knowledge-promotion",
     "version": 1,
-    "approval": "founder-required",
+    "approval": "owner-required",
 }
 
 DOCUMENT_GENRES = ("product", "design", "adr", "research", "runbook", "reference")

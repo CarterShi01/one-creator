@@ -11,7 +11,7 @@ test("J01 Owner 完成统一身份、邮箱邀请与成员治理闭环", journey
   observeTransport(page, transport);
   try {
     await test.step("C001 已认证身份恢复原始深链", async () => {
-      await enter(page, "/?v=onboarding&connection_view=members", "成员与权限");
+      await enter(page, "/?v=system&system=settings", "成员与权限");
       await expect(page.getByText("Google 或邮箱验证码")).toBeVisible();
       await expect(page.getByText("ContextOctopus 不保存密码")).toBeVisible();
       await expect(page.getByLabel("密码")).toHaveCount(0);
@@ -47,8 +47,8 @@ test("J01 Owner 完成统一身份、邮箱邀请与成员治理闭环", journey
     await test.step("C003 首次登录前也能收窄权限", async () => {
       const partnerRow = page.getByRole("row").filter({ hasText: "e2e-partner" });
       await expect(partnerRow).toContainText("等待首次登录");
-      const automationPermission = partnerRow.getByRole("checkbox", { name: "System E2E Partner：自动执行" });
-      await expect(automationPermission).toBeChecked();
+      const informationPermission = partnerRow.getByRole("checkbox", { name: "System E2E Partner：信息交互" });
+      await expect(informationPermission).toBeChecked();
       const narrowed = page.waitForResponse((response) => response.request().method() === "POST"
         && new URL(response.url()).pathname === "/v1/account/accounts/permissions");
       // Authorization revisions fence the live resource stream.  Wait for the
@@ -56,15 +56,15 @@ test("J01 Owner 完成统一身份、邮箱邀请与成员治理闭环", journey
       // operation; a person naturally experiences the same brief re-check.
       const identityRefreshed = page.waitForResponse((response) => response.request().method() === "GET"
         && new URL(response.url()).pathname === "/v1/me");
-      await automationPermission.click();
+      await informationPermission.click();
       expect((await narrowed).status()).toBe(200);
       expect((await identityRefreshed).status()).toBe(200);
       await expect(page.getByRole("heading", { name: "成员与权限" })).toBeVisible();
-      await expect(automationPermission).not.toBeChecked();
+      await expect(informationPermission).not.toBeChecked();
       await checkpoint(page, testInfo, timeline, {
         case_id: "C003", step: "pending-member-permission-narrowed",
         visible: "邮箱待认领期间，成员权限仍由实例 Owner 管理",
-        authority: { user_id: "e2e-partner", permission: "automation.manage", enabled: false },
+        authority: { user_id: "e2e-partner", permission: "information.manage", enabled: false },
         founder_review: "身份认证和实例授权是否保持清楚分工",
       });
     });
@@ -73,7 +73,7 @@ test("J01 Owner 完成统一身份、邮箱邀请与成员治理闭环", journey
       // The permission write can yield both an Account change and an
       // authorization-reset notice.  Re-enter after that security fence so
       // the confirmation dialog belongs to the current UI generation.
-      await enter(page, "/?v=onboarding&connection_view=members", "成员与权限");
+      await enter(page, "/?v=system&system=settings", "成员与权限");
       const partnerRow = page.getByRole("row").filter({ hasText: "e2e-partner" });
       await partnerRow.getByRole("button", { name: "撤销 System E2E Partner 的所有会话" }).click();
       const confirmation = page.getByRole("alertdialog", { name: "确认撤销成员会话" });

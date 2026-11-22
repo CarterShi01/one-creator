@@ -15,20 +15,4 @@ class Research(Skill):
         )
 
 
-class FindingUnknowns(Skill):
-    """Promoted from the orphans: a real method that nothing happened to bind.
-
-    Twelve skills had a written procedure and no profile binding them. Eleven
-    were duplicated design docs or mining records and do not come across; this
-    one is a method, so it is kept and bound where it belongs.
-    """
-
-    def __init__(self) -> None:
-        super().__init__(
-            name="finding-unknowns",
-            description="动手之前把没说出口的约束和没意识到的盲区抽出来。按情境取用的速查卡，不是流程。",
-            instructions=bodies.skill("finding-unknowns"),
-        )
-
-
-__all__ = ["FindingUnknowns", "Research"]
+__all__ = ["Research"]

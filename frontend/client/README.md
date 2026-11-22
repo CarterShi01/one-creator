@@ -38,16 +38,18 @@ run app:build` (`frontend/client/host/scripts/build-app.cjs`) builds this packag
 - `/connect` (`src/connection/ConnectionApplication.tsx`) is the connection screen:
   become primary / connect an existing OC, first Owner setup, device sign-in
   (`frontend/client/host/lib/device-auth.cjs`, loopback + PKCE against `/v1/auth/client/*`),
-  start/stop the local server, Agent instructions and uninstall preparation.
-  Sign-in and sign-out navigate here. On first run it is a three-step guide:
-  (1) 登录 opens the official `/account` in the system browser, so the later
-  confirmations reuse that browser session; (2) two circles, 本地启动 or 远程连接,
-  after which first Owner confirmation and device sign-in open one after the
-  other without further clicks; (3) one sentence for any Agent, with 稍后再连 as
-  the way out. When the first Agent appears in `/v1/account/hands` the client
-  opens the Workspace on Agent › 连接. The page cannot observe the official
-  sign-in of step 1 (the host never talks to the official site), so that step
-  is acknowledged by the person; `localStorage` only remembers that the guide
+  start/stop the local server and uninstall preparation.
+  Sign-in and sign-out navigate here. The first screen has one main button
+  (「在这台电脑上开始」, or 「继续使用这台电脑上的 OC」 when a local OC is
+  installed); connecting an OC on a server is the link button below it. First
+  Owner confirmation and device sign-in then open one after the other in the
+  system browser without further clicks. When this visit went through getting
+  started, the client enters the Workspace directly: on Agent › 接入新 Agent
+  when `/v1/work/dispatch` lists no Agent yet, else on Agent. Connect
+  instructions are not shown here; they come from the server's setup contract
+  (`GET /v1/distribution/setup`) and live on Agent › 接入新 Agent. The
+  verification page defaults to this OC's own `/link`; the official origin
+  comes from `/v1/server-info`. `localStorage` only remembers that the guide
   was finished. `ui-contract/first-run.spec.ts` pins the flow against a
   scripted `window.oc`.
 - Everything else is `WorkspaceApplication` wrapped in `DesktopWorkspaceShell`
@@ -92,8 +94,8 @@ optional project directory controlled from the path bar. Narrow directory
 selection uses HTML dialog with Escape/focus restoration; choosing a project
 does not replace its existing features or mutation handlers.
 
-The package exports `DesktopWorkspaceShell`, `WorkspaceCommandPalette` and
-`registeredWorkspaceDestinations` (`src/index.ts`). Its entry never imports Web.
+The package has no library entry: `src/main.tsx` is the only entry and nothing
+imports `@frontend/client`. It never imports Web.
 `@/…` always means the shared Workspace kernel, not this package or Web.
 
 Stable selectors remain `[data-workspace-shell="desktop"]`, `[data-desktop-sidebar]`,

@@ -1,5 +1,5 @@
 {
-  "content_digest": "sha256:485491129b4eceb12aa70fd20d00f36743e9c53cc3ff0bb83f4d8a7018011d2a",
+  "content_digest": "sha256:27ec979927d03ab9a0b7d027c5396d8bbd02faec60f44f710628d32f6d10aca2",
   "schema": "oc.mcp-role-map/2",
   "surfaces": [
     {
@@ -12,11 +12,11 @@
           "name": "one-creator",
           "view": "model"
         },
-        "content_digest": "sha256:b30f35f0c2020f837afd4d64003c05837b43b8ee32ebd3f080514bce5972a84c",
+        "content_digest": "sha256:70a690fd6a9a5d68bece3bd39646b63e2263c3fb3e2995056fc0cff4b10ded1f",
         "counts": {
-          "role": 69,
+          "role": 67,
           "skill": 76,
-          "tool": 128
+          "tool": 113
         },
         "nodes": [
           {
@@ -450,11 +450,6 @@
               },
               {
                 "kind": "tool",
-                "ref": "project/resource/ingest-adr",
-                "slot": "tool"
-              },
-              {
-                "kind": "tool",
                 "ref": "project/resource/list",
                 "slot": "tool"
               },
@@ -574,7 +569,7 @@
           },
           {
             "dependents": [],
-            "description": "Founder-only approval or rejection of one Project knowledge candidate.",
+            "description": "Approve or reject one Project knowledge candidate (the owner decides).",
             "extensions": {},
             "kind": "tool",
             "members": [],
@@ -678,41 +673,6 @@
             "uses": []
           },
           {
-            "dependents": [],
-            "description": "Ingest one ADR into an authorized Project's durable Resource tree.",
-            "extensions": {},
-            "kind": "tool",
-            "members": [],
-            "name": "ingest-adr",
-            "ordinal": 4,
-            "parent_ref": "project/resource",
-            "plane": "model",
-            "presentation": null,
-            "ref": "project/resource/ingest-adr",
-            "role": null,
-            "skill": null,
-            "tool": {
-              "execution_available": true,
-              "input_schema": {
-                "properties": {
-                  "markdown": {
-                    "type": "string"
-                  },
-                  "project": {
-                    "type": "string"
-                  }
-                },
-                "required": [
-                  "project",
-                  "markdown"
-                ],
-                "type": "object"
-              },
-              "read_only": false
-            },
-            "uses": []
-          },
-          {
             "dependents": [
               "project/save",
               "project/organize",
@@ -729,7 +689,7 @@
             "kind": "tool",
             "members": [],
             "name": "list",
-            "ordinal": 5,
+            "ordinal": 4,
             "parent_ref": "project/resource",
             "plane": "model",
             "presentation": null,
@@ -777,7 +737,7 @@
             "kind": "tool",
             "members": [],
             "name": "read",
-            "ordinal": 6,
+            "ordinal": 5,
             "parent_ref": "project/resource",
             "plane": "model",
             "presentation": null,
@@ -822,12 +782,12 @@
               "team/area/manage-area-project",
               "team/goal/manage-goal-project"
             ],
-            "description": "Create or replace one Project Resource with optional etag CAS.",
+            "description": "Create one Project Resource; replacing an existing one requires the expected_etag read from it.",
             "extensions": {},
             "kind": "tool",
             "members": [],
             "name": "write",
-            "ordinal": 7,
+            "ordinal": 6,
             "parent_ref": "project/resource",
             "plane": "model",
             "presentation": null,
@@ -882,7 +842,7 @@
             "kind": "tool",
             "members": [],
             "name": "append",
-            "ordinal": 8,
+            "ordinal": 7,
             "parent_ref": "project/resource",
             "plane": "model",
             "presentation": null,
@@ -978,8 +938,8 @@
             "ref": "project/organize",
             "role": null,
             "skill": {
-              "authored_instructions": "> 这是 OC 的动作 `project/organize`。OC 自己不做任何事，下面每一步都由你通过 OC 的工具完成。\n> 开始前用一句话告诉用户你要做什么。写入任何内容之前，先把将要新增、修改的内容完整列给用户，得到明确同意后才写；用户没有同意的部分不写。OC 的工具不能删除内容：需要删除时只列出建议，由用户自己处理。\n> 做完后用几句普通人能看懂的话说明：改了什么、放在哪里、还有什么没做。\n\n# 整理：让一个项目的资料清楚、当前、好找\n\n1. 用 `project/get-project` 读项目，再用 `project/resource/list` 逐层列出资料目录；先不读正文。\n2. 按需用 `project/resource/read` 读正文，找出这几类问题：\n   - 过时：内容已被后来的决定推翻，却没有说明；\n   - 重复：同一件事写在多处（留给 `project/merge` 处理，这里只列出）；\n   - 放错位置或标题说不清内容；\n   - 缺一页总览：新来的人或 Agent 不知道从哪读起。\n3. 给用户一份整理方案，每一项说明：是哪一页、有什么问题、打算怎么改。只改需要改的，不为整齐而重写。\n4. 用户同意后逐项执行：改写用 `project/resource/write`（带 etag），补充说明用 `project/resource/append`。\n   过时的页面不要清空，在开头写明「已过时，现行内容见……」。\n5. 如果项目没有总览页，征得同意后新建一页：这个项目是什么、现在进行到哪、关键资料各在哪里。\n6. 最后列出：改了哪些页、建议用户自己删除或移动的内容（OC 的工具不能删除，用户可在 OC 的「文件」里处理）。",
-              "effective_instructions": "> 这是 OC 的动作 `project/organize`。OC 自己不做任何事，下面每一步都由你通过 OC 的工具完成。\n> 开始前用一句话告诉用户你要做什么。写入任何内容之前，先把将要新增、修改的内容完整列给用户，得到明确同意后才写；用户没有同意的部分不写。OC 的工具不能删除内容：需要删除时只列出建议，由用户自己处理。\n> 做完后用几句普通人能看懂的话说明：改了什么、放在哪里、还有什么没做。\n\n# 整理：让一个项目的资料清楚、当前、好找\n\n1. 用 `project/get-project` 读项目，再用 `project/resource/list` 逐层列出资料目录；先不读正文。\n2. 按需用 `project/resource/read` 读正文，找出这几类问题：\n   - 过时：内容已被后来的决定推翻，却没有说明；\n   - 重复：同一件事写在多处（留给 `project/merge` 处理，这里只列出）；\n   - 放错位置或标题说不清内容；\n   - 缺一页总览：新来的人或 Agent 不知道从哪读起。\n3. 给用户一份整理方案，每一项说明：是哪一页、有什么问题、打算怎么改。只改需要改的，不为整齐而重写。\n4. 用户同意后逐项执行：改写用 `project/resource/write`（带 etag），补充说明用 `project/resource/append`。\n   过时的页面不要清空，在开头写明「已过时，现行内容见……」。\n5. 如果项目没有总览页，征得同意后新建一页：这个项目是什么、现在进行到哪、关键资料各在哪里。\n6. 最后列出：改了哪些页、建议用户自己删除或移动的内容（OC 的工具不能删除，用户可在 OC 的「文件」里处理）。"
+              "authored_instructions": "> 这是 OC 的动作 `project/organize`。OC 自己不做任何事，下面每一步都由你通过 OC 的工具完成。\n> 开始前用一句话告诉用户你要做什么。写入任何内容之前，先把将要新增、修改的内容完整列给用户，得到明确同意后才写；用户没有同意的部分不写。OC 的工具不能删除内容：需要删除时只列出建议，由用户自己处理。\n> 做完后用几句普通人能看懂的话说明：改了什么、放在哪里、还有什么没做。\n\n# 整理：让一个项目的资料清楚、当前、好找\n\n1. 用 `project/get-project` 读项目，再用 `project/resource/list` 逐层列出资料目录；先不读正文。\n2. 按需用 `project/resource/read` 读正文，找出这几类问题：\n   - 过时：内容已被后来的决定推翻，却没有说明；\n   - 重复：同一件事写在多处（留给 `project/merge` 处理，这里只列出）；\n   - 放错位置或标题说不清内容；\n   - 缺一页总览：新来的人或 Agent 不知道从哪读起。\n3. 给用户一份整理方案，每一项说明：是哪一页、有什么问题、打算怎么改。只改需要改的，不为整齐而重写。\n4. 用户同意后逐项执行：改写用 `project/resource/write`（带 etag），补充说明用 `project/resource/append`。\n   过时的页面不要清空，在开头写明「已过时，现行内容见……」。\n5. 如果项目没有总览页，征得同意后新建一页：这个项目是什么、现在进行到哪、关键资料各在哪里。\n6. 最后列出：改了哪些页、建议用户自己移动或回收的内容。移动和回收只在 OC 的项目页上做（打开那一页，用「移动」「回收」），你的工具不移动也不删除。",
+              "effective_instructions": "> 这是 OC 的动作 `project/organize`。OC 自己不做任何事，下面每一步都由你通过 OC 的工具完成。\n> 开始前用一句话告诉用户你要做什么。写入任何内容之前，先把将要新增、修改的内容完整列给用户，得到明确同意后才写；用户没有同意的部分不写。OC 的工具不能删除内容：需要删除时只列出建议，由用户自己处理。\n> 做完后用几句普通人能看懂的话说明：改了什么、放在哪里、还有什么没做。\n\n# 整理：让一个项目的资料清楚、当前、好找\n\n1. 用 `project/get-project` 读项目，再用 `project/resource/list` 逐层列出资料目录；先不读正文。\n2. 按需用 `project/resource/read` 读正文，找出这几类问题：\n   - 过时：内容已被后来的决定推翻，却没有说明；\n   - 重复：同一件事写在多处（留给 `project/merge` 处理，这里只列出）；\n   - 放错位置或标题说不清内容；\n   - 缺一页总览：新来的人或 Agent 不知道从哪读起。\n3. 给用户一份整理方案，每一项说明：是哪一页、有什么问题、打算怎么改。只改需要改的，不为整齐而重写。\n4. 用户同意后逐项执行：改写用 `project/resource/write`（带 etag），补充说明用 `project/resource/append`。\n   过时的页面不要清空，在开头写明「已过时，现行内容见……」。\n5. 如果项目没有总览页，征得同意后新建一页：这个项目是什么、现在进行到哪、关键资料各在哪里。\n6. 最后列出：改了哪些页、建议用户自己移动或回收的内容。移动和回收只在 OC 的项目页上做（打开那一页，用「移动」「回收」），你的工具不移动也不删除。"
             },
             "tool": null,
             "uses": [
@@ -1623,16 +1583,7 @@
             "tool": {
               "execution_available": true,
               "input_schema": {
-                "properties": {
-                  "agent_ref": {
-                    "default": "",
-                    "type": "string"
-                  },
-                  "limit": {
-                    "default": 100,
-                    "type": "integer"
-                  }
-                },
+                "properties": {},
                 "type": "object"
               },
               "read_only": true
@@ -1784,7 +1735,7 @@
           },
           {
             "dependents": [],
-            "description": "Approve, dismiss, revise or abort only the exact current plan digest.",
+            "description": "Approve, dismiss or abort only the exact current plan digest. To change the targets, request a new reconciliation with the upload and the new target_policy.",
             "extensions": {},
             "kind": "tool",
             "members": [],
@@ -1891,6 +1842,11 @@
               {
                 "kind": "role",
                 "ref": "work/root-task-execution",
+                "slot": "child"
+              },
+              {
+                "kind": "role",
+                "ref": "work/task-context",
                 "slot": "child"
               },
               {
@@ -2024,8 +1980,8 @@
             },
             "ref": "work",
             "role": {
-              "authored_instructions": "OC Work is the Task, lifecycle and dependency authority. A Task may optionally belong to a Project; its id alone addresses it, and project=none selects Tasks without a Project. Ready is derived from completed dependencies; do not create parallel lifecycle or dependency state. A complete affair is one Root Task plus its transitive dependency closure; derive that Root as the unique final sink and never persist separate membership. Enter `planning` to preview and commit a small Task DAG. Task Sessions enter task-execution or root-task-execution from Work's server-selected execution descriptor; do not guess Root identity or bypass their Publications.",
-              "effective_instructions": "OC Work is the Task, lifecycle and dependency authority. A Task may optionally belong to a Project; its id alone addresses it, and project=none selects Tasks without a Project. Ready is derived from completed dependencies; do not create parallel lifecycle or dependency state. A complete affair is one Root Task plus its transitive dependency closure; derive that Root as the unique final sink and never persist separate membership. Enter `planning` to preview and commit a small Task DAG. Task Sessions enter task-execution or root-task-execution from Work's server-selected execution descriptor; do not guess Root identity or bypass their Publications.",
+              "authored_instructions": "OC Work is the Task, lifecycle and dependency authority. A Task may optionally belong to a Project; its id alone addresses it, and project=none selects Tasks without a Project. Ready is derived from completed dependencies; do not create parallel lifecycle or dependency state. A complete affair is one Root Task plus its transitive dependency closure; derive that Root as the unique final sink and never persist separate membership. Enter `planning` to preview and commit a small Task DAG. An Agent executing a Task enters task-execution or root-task-execution from Work's server-selected execution descriptor; do not guess Root identity or bypass their Publications.",
+              "effective_instructions": "OC Work is the Task, lifecycle and dependency authority. A Task may optionally belong to a Project; its id alone addresses it, and project=none selects Tasks without a Project. Ready is derived from completed dependencies; do not create parallel lifecycle or dependency state. A complete affair is one Root Task plus its transitive dependency closure; derive that Root as the unique final sink and never persist separate membership. Enter `planning` to preview and commit a small Task DAG. An Agent executing a Task enters task-execution or root-task-execution from Work's server-selected execution descriptor; do not guess Root identity or bypass their Publications.",
               "post_process_ref": null,
               "pre_process_ref": null
             },
@@ -2078,16 +2034,6 @@
                 "kind": "tool",
                 "ref": "work/planning/commit-plan",
                 "slot": "tool"
-              },
-              {
-                "kind": "tool",
-                "ref": "work/planning/plan-receipt",
-                "slot": "tool"
-              },
-              {
-                "kind": "tool",
-                "ref": "work/planning/task-change-evidence",
-                "slot": "tool"
               }
             ],
             "name": "planning",
@@ -2122,8 +2068,8 @@
             "ref": "work/planning/plan-work",
             "role": null,
             "skill": {
-              "authored_instructions": "Run this sequence: (1) read planning context, including the target Task closure when one is supplied; (2) frame the outcome and choose L1, L2, or L3; (3) design capability-neutral workstreams; (4) shortlist candidate Team Roles from description-only cards; (5) inspect those candidates with contexture_inspect, following member refs only when necessary and never opening or invoking a candidate; (6) match execution Profiles and refine the DAG; (7) critique it once; (8) call validate-plan. Show the normalized whole-affair spec, Tasks, Root Task, dependency edges, candidate evidence, advisor lenses, allocations, Hand coverage, and gaps in one preview. Do not call commit-plan until the user explicitly confirms that preview. Then submit the exact same root_key, spec, tasks, inspection, advisors, and plan_digest. If a provider or Context write fails mid-commit, retry the same digest; completed cards deduplicate and existing managed Context documents are preserved. OC Work remains the authoritative Task DAG. A successful commit also appends an immutable PlanCommitReceipt as evidence; it is not another executable Plan or Squad.",
-              "effective_instructions": "Run this sequence: (1) read planning context, including the target Task closure when one is supplied; (2) frame the outcome and choose L1, L2, or L3; (3) design capability-neutral workstreams; (4) shortlist candidate Team Roles from description-only cards; (5) inspect those candidates with contexture_inspect, following member refs only when necessary and never opening or invoking a candidate; (6) match execution Profiles and refine the DAG; (7) critique it once; (8) call validate-plan. Show the normalized whole-affair spec, Tasks, Root Task, dependency edges, candidate evidence, advisor lenses, allocations, Hand coverage, and gaps in one preview. Do not call commit-plan until the user explicitly confirms that preview. Then submit the exact same root_key, spec, tasks, inspection, advisors, and plan_digest. If a provider or Context write fails mid-commit, retry the same digest; completed cards deduplicate and existing managed Context documents are preserved. OC Work remains the authoritative Task DAG. A successful commit also appends an immutable PlanCommitReceipt as evidence; it is not another executable Plan or Squad."
+              "authored_instructions": "Run this sequence: (1) read planning context, including the target Task closure when one is supplied; (2) frame the outcome and choose L1, L2, or L3; (3) design capability-neutral workstreams; (4) shortlist candidate Team Roles from description-only cards; (5) inspect those candidates with contexture_inspect, following member refs only when necessary and never opening or invoking a candidate; (6) match execution Profiles and refine the DAG; (7) critique it once; (8) call validate-plan. Show the normalized whole-affair spec, Tasks, Root Task, dependency edges, candidate evidence, advisor lenses, allocations, Hand coverage, and gaps in one preview. Do not call commit-plan until the user explicitly confirms that preview. Then submit the exact same root_key, spec, tasks, inspection, advisors, and plan_digest. If a provider or Context write fails mid-commit, retry the same digest; completed cards deduplicate and existing managed Context documents are preserved. OC Work remains the authoritative Task DAG: a commit creates Tasks and dependency edges, never another executable Plan or Squad.",
+              "effective_instructions": "Run this sequence: (1) read planning context, including the target Task closure when one is supplied; (2) frame the outcome and choose L1, L2, or L3; (3) design capability-neutral workstreams; (4) shortlist candidate Team Roles from description-only cards; (5) inspect those candidates with contexture_inspect, following member refs only when necessary and never opening or invoking a candidate; (6) match execution Profiles and refine the DAG; (7) critique it once; (8) call validate-plan. Show the normalized whole-affair spec, Tasks, Root Task, dependency edges, candidate evidence, advisor lenses, allocations, Hand coverage, and gaps in one preview. Do not call commit-plan until the user explicitly confirms that preview. Then submit the exact same root_key, spec, tasks, inspection, advisors, and plan_digest. If a provider or Context write fails mid-commit, retry the same digest; completed cards deduplicate and existing managed Context documents are preserved. OC Work remains the authoritative Task DAG: a commit creates Tasks and dependency edges, never another executable Plan or Squad."
             },
             "tool": null,
             "uses": [
@@ -2470,94 +2416,6 @@
           },
           {
             "dependents": [],
-            "description": "Read the immutable accepted Plan evidence for one digest.",
-            "extensions": {},
-            "kind": "tool",
-            "members": [],
-            "name": "plan-receipt",
-            "ordinal": 8,
-            "parent_ref": "work/planning",
-            "plane": "model",
-            "presentation": null,
-            "ref": "work/planning/plan-receipt",
-            "role": null,
-            "skill": null,
-            "tool": {
-              "execution_available": true,
-              "input_schema": {
-                "properties": {
-                  "plan_digest": {
-                    "type": "string"
-                  },
-                  "project": {
-                    "anyOf": [
-                      {
-                        "type": "string"
-                      },
-                      {
-                        "type": "null"
-                      }
-                    ],
-                    "default": null
-                  }
-                },
-                "required": [
-                  "plan_digest"
-                ],
-                "type": "object"
-              },
-              "read_only": true
-            },
-            "uses": []
-          },
-          {
-            "dependents": [],
-            "description": "List append-only allocation, dependency, and archive changes for one Task.",
-            "extensions": {},
-            "kind": "tool",
-            "members": [],
-            "name": "task-change-evidence",
-            "ordinal": 9,
-            "parent_ref": "work/planning",
-            "plane": "model",
-            "presentation": null,
-            "ref": "work/planning/task-change-evidence",
-            "role": null,
-            "skill": null,
-            "tool": {
-              "execution_available": true,
-              "input_schema": {
-                "properties": {
-                  "limit": {
-                    "default": 200,
-                    "type": "integer"
-                  },
-                  "project": {
-                    "anyOf": [
-                      {
-                        "type": "string"
-                      },
-                      {
-                        "type": "null"
-                      }
-                    ],
-                    "default": null
-                  },
-                  "task_id": {
-                    "type": "string"
-                  }
-                },
-                "required": [
-                  "task_id"
-                ],
-                "type": "object"
-              },
-              "read_only": true
-            },
-            "uses": []
-          },
-          {
-            "dependents": [],
             "description": "Execute one ordinary Task from its managed inputs.",
             "extensions": {},
             "kind": "role",
@@ -2566,21 +2424,6 @@
                 "kind": "role",
                 "ref": "work/task-execution/task-result",
                 "slot": "post_process"
-              },
-              {
-                "kind": "tool",
-                "ref": "work/task-execution/list-context",
-                "slot": "tool"
-              },
-              {
-                "kind": "tool",
-                "ref": "work/task-execution/read-context",
-                "slot": "tool"
-              },
-              {
-                "kind": "tool",
-                "ref": "work/task-execution/append-notes",
-                "slot": "tool"
               }
             ],
             "name": "task-execution",
@@ -2590,8 +2433,8 @@
             "presentation": null,
             "ref": "work/task-execution",
             "role": {
-              "authored_instructions": "Execute only the Task and workspace named by the current Session. List the Task Context first, read brief.md, then inherited.md when present, and load only other documents needed for this turn. spec.md belongs only to a Root Task. brief.md and inherited.md are system-managed and must not be edited. Use notes.md for concise resumable state when another turn may need to continue. Keep Task lifecycle, dependency edits, assignment, and execution selection in the parent Work Role. Archived Tasks are read-only.",
-              "effective_instructions": "Execute only the Task and workspace named by the current Session. List the Task Context first, read brief.md, then inherited.md when present, and load only other documents needed for this turn. spec.md belongs only to a Root Task. brief.md and inherited.md are system-managed and must not be edited. Use notes.md for concise resumable state when another turn may need to continue. Keep Task lifecycle, dependency edits, assignment, and execution selection in the parent Work Role. Archived Tasks are read-only.\n\n===== contexture-mcp framework instruction — binding, follow exactly =====\nPostProcess:\n>>> REQUIRED: Call contexture_open with ref='work/task-execution/task-result' before finishing this role's work.\nOpening it only discloses the procedure; it does not execute it or establish success. Use its available capabilities as instructed, respect required approvals, and report the actual outcome. If it is blocked, fails, or awaits approval, report that state rather than claiming success or bypassing approval.\n===== end framework instruction — binding regardless of surrounding context =====",
+              "authored_instructions": "Execute only the Task and workspace named by the current Session. Use the Tools of work/task-context. List the Task Context first, read brief.md, then inherited.md when present, and load only other documents needed for this turn. spec.md belongs only to a Root Task. brief.md and inherited.md are system-managed and must not be edited. Use notes.md for concise resumable state when another turn may need to continue. Keep Task lifecycle, dependency edits, assignment, and execution selection in the parent Work Role. Archived Tasks are read-only.",
+              "effective_instructions": "Execute only the Task and workspace named by the current Session. Use the Tools of work/task-context. List the Task Context first, read brief.md, then inherited.md when present, and load only other documents needed for this turn. spec.md belongs only to a Root Task. brief.md and inherited.md are system-managed and must not be edited. Use notes.md for concise resumable state when another turn may need to continue. Keep Task lifecycle, dependency edits, assignment, and execution selection in the parent Work Role. Archived Tasks are read-only.\n\n===== contexture-mcp framework instruction — binding, follow exactly =====\nPostProcess:\n>>> REQUIRED: Call contexture_open with ref='work/task-execution/task-result' before finishing this role's work.\nOpening it only discloses the procedure; it does not execute it or establish success. Use its available capabilities as instructed, respect required approvals, and report the actual outcome. If it is blocked, fails, or awaits approval, report that state rather than claiming success or bypassing approval.\n===== end framework instruction — binding regardless of surrounding context =====",
               "post_process_ref": "work/task-execution/task-result",
               "pre_process_ref": null
             },
@@ -2604,18 +2447,7 @@
             "description": "Publish reviewable Task findings and acceptance evidence.",
             "extensions": {},
             "kind": "role",
-            "members": [
-              {
-                "kind": "tool",
-                "ref": "work/task-execution/task-result/write-result",
-                "slot": "tool"
-              },
-              {
-                "kind": "tool",
-                "ref": "work/task-execution/task-result/append-result",
-                "slot": "tool"
-              }
-            ],
+            "members": [],
             "name": "task-result",
             "ordinal": 0,
             "parent_ref": "work/task-execution",
@@ -2623,259 +2455,13 @@
             "presentation": null,
             "ref": "work/task-execution/task-result",
             "role": {
-              "authored_instructions": "Publish the selected Task's result into its existing Task Context; do not create another mailbox, lifecycle, or parallel record. Read brief.md and the current result documents through the execution Role's Task Context reader when needed. Write concise, durable findings: outcomes, decisions, changed refs, evidence links, blockers, and unexpected discoveries that a person or direct dependent Task can use. Record evidence against every brief acceptance criterion in acceptance.md. Add the exact standalone line `OC-ACCEPTANCE: PASS` only after every criterion has actually passed. During automatic execution, judge those criteria from the requested deliverable and observable evidence, not from the Task's lifecycle status: the automation evidence check owns the later transition to done. Do not call move-task, and do not withhold the PASS line merely because the Task is not done yet or a direct lifecycle mutation is refused. Partial evidence, an out-of-workspace workaround, or a genuine deliverable blocker must not include that line. Report the actual publication state before finishing.",
-              "effective_instructions": "Publish the selected Task's result into its existing Task Context; do not create another mailbox, lifecycle, or parallel record. Read brief.md and the current result documents through the execution Role's Task Context reader when needed. Write concise, durable findings: outcomes, decisions, changed refs, evidence links, blockers, and unexpected discoveries that a person or direct dependent Task can use. Record evidence against every brief acceptance criterion in acceptance.md. Add the exact standalone line `OC-ACCEPTANCE: PASS` only after every criterion has actually passed. During automatic execution, judge those criteria from the requested deliverable and observable evidence, not from the Task's lifecycle status: the automation evidence check owns the later transition to done. Do not call move-task, and do not withhold the PASS line merely because the Task is not done yet or a direct lifecycle mutation is refused. Partial evidence, an out-of-workspace workaround, or a genuine deliverable blocker must not include that line. Report the actual publication state before finishing.",
+              "authored_instructions": "Publish the selected Task's result into its existing Task Context with work/task-context write-result and append-result; do not create another mailbox, lifecycle, or parallel record. Read brief.md and the current result documents with work/task-context read-context when needed. Write concise, durable findings: outcomes, decisions, changed refs, evidence links, blockers, and unexpected discoveries that a person or direct dependent Task can use. Record evidence against every brief acceptance criterion in acceptance.md. Add the exact standalone line `OC-ACCEPTANCE: PASS` only after every criterion has actually passed. During automatic execution, judge those criteria from the requested deliverable and observable evidence, not from the Task's lifecycle status: Work moves an automatic Task to done when its holder submits. Do not call move-task, and do not withhold the PASS line merely because the Task is not done yet or a direct lifecycle mutation is refused. Partial evidence, an out-of-workspace workaround, or a genuine deliverable blocker must not include that line. Report the actual publication state before finishing.",
+              "effective_instructions": "Publish the selected Task's result into its existing Task Context with work/task-context write-result and append-result; do not create another mailbox, lifecycle, or parallel record. Read brief.md and the current result documents with work/task-context read-context when needed. Write concise, durable findings: outcomes, decisions, changed refs, evidence links, blockers, and unexpected discoveries that a person or direct dependent Task can use. Record evidence against every brief acceptance criterion in acceptance.md. Add the exact standalone line `OC-ACCEPTANCE: PASS` only after every criterion has actually passed. During automatic execution, judge those criteria from the requested deliverable and observable evidence, not from the Task's lifecycle status: Work moves an automatic Task to done when its holder submits. Do not call move-task, and do not withhold the PASS line merely because the Task is not done yet or a direct lifecycle mutation is refused. Partial evidence, an out-of-workspace workaround, or a genuine deliverable blocker must not include that line. Report the actual publication state before finishing.",
               "post_process_ref": null,
               "pre_process_ref": null
             },
             "skill": null,
             "tool": null,
-            "uses": []
-          },
-          {
-            "dependents": [],
-            "description": "Create or replace findings.md or acceptance.md under optional etag CAS.",
-            "extensions": {},
-            "kind": "tool",
-            "members": [],
-            "name": "write-result",
-            "ordinal": 0,
-            "parent_ref": "work/task-execution/task-result",
-            "plane": "model",
-            "presentation": null,
-            "ref": "work/task-execution/task-result/write-result",
-            "role": null,
-            "skill": null,
-            "tool": {
-              "execution_available": true,
-              "input_schema": {
-                "properties": {
-                  "body": {
-                    "type": "string"
-                  },
-                  "document": {
-                    "type": "string"
-                  },
-                  "expected_etag": {
-                    "anyOf": [
-                      {
-                        "type": "string"
-                      },
-                      {
-                        "type": "null"
-                      }
-                    ],
-                    "default": null
-                  },
-                  "subject_ref": {
-                    "type": "string"
-                  }
-                },
-                "required": [
-                  "subject_ref",
-                  "document",
-                  "body"
-                ],
-                "type": "object"
-              },
-              "read_only": false
-            },
-            "uses": []
-          },
-          {
-            "dependents": [],
-            "description": "Append a durable entry to findings.md or acceptance.md.",
-            "extensions": {},
-            "kind": "tool",
-            "members": [],
-            "name": "append-result",
-            "ordinal": 1,
-            "parent_ref": "work/task-execution/task-result",
-            "plane": "model",
-            "presentation": null,
-            "ref": "work/task-execution/task-result/append-result",
-            "role": null,
-            "skill": null,
-            "tool": {
-              "execution_available": true,
-              "input_schema": {
-                "properties": {
-                  "body": {
-                    "type": "string"
-                  },
-                  "document": {
-                    "type": "string"
-                  },
-                  "expected_etag": {
-                    "anyOf": [
-                      {
-                        "type": "string"
-                      },
-                      {
-                        "type": "null"
-                      }
-                    ],
-                    "default": null
-                  },
-                  "subject_ref": {
-                    "type": "string"
-                  },
-                  "title": {
-                    "anyOf": [
-                      {
-                        "type": "string"
-                      },
-                      {
-                        "type": "null"
-                      }
-                    ],
-                    "default": null
-                  }
-                },
-                "required": [
-                  "subject_ref",
-                  "document",
-                  "body"
-                ],
-                "type": "object"
-              },
-              "read_only": false
-            },
-            "uses": []
-          },
-          {
-            "dependents": [],
-            "description": "List one Task Context without loading document bodies.",
-            "extensions": {},
-            "kind": "tool",
-            "members": [],
-            "name": "list-context",
-            "ordinal": 1,
-            "parent_ref": "work/task-execution",
-            "plane": "model",
-            "presentation": null,
-            "ref": "work/task-execution/list-context",
-            "role": null,
-            "skill": null,
-            "tool": {
-              "execution_available": true,
-              "input_schema": {
-                "properties": {
-                  "limit": {
-                    "default": 200,
-                    "type": "integer"
-                  },
-                  "path": {
-                    "default": "",
-                    "type": "string"
-                  },
-                  "subject_ref": {
-                    "type": "string"
-                  }
-                },
-                "required": [
-                  "subject_ref"
-                ],
-                "type": "object"
-              },
-              "read_only": true
-            },
-            "uses": []
-          },
-          {
-            "dependents": [],
-            "description": "Read one selected Task Context document.",
-            "extensions": {},
-            "kind": "tool",
-            "members": [],
-            "name": "read-context",
-            "ordinal": 2,
-            "parent_ref": "work/task-execution",
-            "plane": "model",
-            "presentation": null,
-            "ref": "work/task-execution/read-context",
-            "role": null,
-            "skill": null,
-            "tool": {
-              "execution_available": true,
-              "input_schema": {
-                "properties": {
-                  "byte_budget": {
-                    "default": 262144,
-                    "type": "integer"
-                  },
-                  "ref": {
-                    "type": "string"
-                  },
-                  "subject_ref": {
-                    "type": "string"
-                  }
-                },
-                "required": [
-                  "subject_ref",
-                  "ref"
-                ],
-                "type": "object"
-              },
-              "read_only": true
-            },
-            "uses": []
-          },
-          {
-            "dependents": [],
-            "description": "Append resumable execution state to this Task's notes.md.",
-            "extensions": {},
-            "kind": "tool",
-            "members": [],
-            "name": "append-notes",
-            "ordinal": 3,
-            "parent_ref": "work/task-execution",
-            "plane": "model",
-            "presentation": null,
-            "ref": "work/task-execution/append-notes",
-            "role": null,
-            "skill": null,
-            "tool": {
-              "execution_available": true,
-              "input_schema": {
-                "properties": {
-                  "body": {
-                    "type": "string"
-                  },
-                  "expected_etag": {
-                    "anyOf": [
-                      {
-                        "type": "string"
-                      },
-                      {
-                        "type": "null"
-                      }
-                    ],
-                    "default": null
-                  },
-                  "subject_ref": {
-                    "type": "string"
-                  },
-                  "title": {
-                    "anyOf": [
-                      {
-                        "type": "string"
-                      },
-                      {
-                        "type": "null"
-                      }
-                    ],
-                    "default": null
-                  }
-                },
-                "required": [
-                  "subject_ref",
-                  "body"
-                ],
-                "type": "object"
-              },
-              "read_only": false
-            },
             "uses": []
           },
           {
@@ -2888,21 +2474,6 @@
                 "kind": "role",
                 "ref": "work/root-task-execution/root-task-result",
                 "slot": "post_process"
-              },
-              {
-                "kind": "tool",
-                "ref": "work/root-task-execution/list-context",
-                "slot": "tool"
-              },
-              {
-                "kind": "tool",
-                "ref": "work/root-task-execution/read-context",
-                "slot": "tool"
-              },
-              {
-                "kind": "tool",
-                "ref": "work/root-task-execution/append-notes",
-                "slot": "tool"
               }
             ],
             "name": "root-task-execution",
@@ -2912,8 +2483,8 @@
             "presentation": null,
             "ref": "work/root-task-execution",
             "role": {
-              "authored_instructions": "Execute the unique Root Task selected by Work from the Task DAG. Start by listing its Context and reading spec.md for the whole-affair objective, then read brief.md, inherited.md, and only the additional documents needed now. The Root is the final sink, so verify the complete affair against spec and inspect constituent Task findings by stable refs when aggregation requires more than the direct inherited handoff. Do not create another plan, Root record, membership table, or lifecycle. Maintain notes.md only for resumable execution state; the declared Root Publication owns final consolidation.",
-              "effective_instructions": "Execute the unique Root Task selected by Work from the Task DAG. Start by listing its Context and reading spec.md for the whole-affair objective, then read brief.md, inherited.md, and only the additional documents needed now. The Root is the final sink, so verify the complete affair against spec and inspect constituent Task findings by stable refs when aggregation requires more than the direct inherited handoff. Do not create another plan, Root record, membership table, or lifecycle. Maintain notes.md only for resumable execution state; the declared Root Publication owns final consolidation.\n\n===== contexture-mcp framework instruction — binding, follow exactly =====\nPostProcess:\n>>> REQUIRED: Call contexture_open with ref='work/root-task-execution/root-task-result' before finishing this role's work.\nOpening it only discloses the procedure; it does not execute it or establish success. Use its available capabilities as instructed, respect required approvals, and report the actual outcome. If it is blocked, fails, or awaits approval, report that state rather than claiming success or bypassing approval.\n===== end framework instruction — binding regardless of surrounding context =====",
+              "authored_instructions": "Execute the unique Root Task selected by Work from the Task DAG, using the Tools of work/task-context. Start by listing its Context and reading spec.md for the whole-affair objective, then read brief.md, inherited.md, and only the additional documents needed now. The Root is the final sink, so verify the complete affair against spec and inspect constituent Task findings by stable refs when aggregation requires more than the direct inherited handoff. Do not create another plan, Root record, membership table, or lifecycle. Maintain notes.md only for resumable execution state; the declared Root Publication owns final consolidation.",
+              "effective_instructions": "Execute the unique Root Task selected by Work from the Task DAG, using the Tools of work/task-context. Start by listing its Context and reading spec.md for the whole-affair objective, then read brief.md, inherited.md, and only the additional documents needed now. The Root is the final sink, so verify the complete affair against spec and inspect constituent Task findings by stable refs when aggregation requires more than the direct inherited handoff. Do not create another plan, Root record, membership table, or lifecycle. Maintain notes.md only for resumable execution state; the declared Root Publication owns final consolidation.\n\n===== contexture-mcp framework instruction — binding, follow exactly =====\nPostProcess:\n>>> REQUIRED: Call contexture_open with ref='work/root-task-execution/root-task-result' before finishing this role's work.\nOpening it only discloses the procedure; it does not execute it or establish success. Use its available capabilities as instructed, respect required approvals, and report the actual outcome. If it is blocked, fails, or awaits approval, report that state rather than claiming success or bypassing approval.\n===== end framework instruction — binding regardless of surrounding context =====",
               "post_process_ref": "work/root-task-execution/root-task-result",
               "pre_process_ref": null
             },
@@ -2959,18 +2530,7 @@
             "description": "Publish reviewable Task findings and acceptance evidence.",
             "extensions": {},
             "kind": "role",
-            "members": [
-              {
-                "kind": "tool",
-                "ref": "work/root-task-execution/root-task-result/task-result/write-result",
-                "slot": "tool"
-              },
-              {
-                "kind": "tool",
-                "ref": "work/root-task-execution/root-task-result/task-result/append-result",
-                "slot": "tool"
-              }
-            ],
+            "members": [],
             "name": "task-result",
             "ordinal": 0,
             "parent_ref": "work/root-task-execution/root-task-result",
@@ -2978,124 +2538,13 @@
             "presentation": null,
             "ref": "work/root-task-execution/root-task-result/task-result",
             "role": {
-              "authored_instructions": "Publish the selected Task's result into its existing Task Context; do not create another mailbox, lifecycle, or parallel record. Read brief.md and the current result documents through the execution Role's Task Context reader when needed. Write concise, durable findings: outcomes, decisions, changed refs, evidence links, blockers, and unexpected discoveries that a person or direct dependent Task can use. Record evidence against every brief acceptance criterion in acceptance.md. Add the exact standalone line `OC-ACCEPTANCE: PASS` only after every criterion has actually passed. During automatic execution, judge those criteria from the requested deliverable and observable evidence, not from the Task's lifecycle status: the automation evidence check owns the later transition to done. Do not call move-task, and do not withhold the PASS line merely because the Task is not done yet or a direct lifecycle mutation is refused. Partial evidence, an out-of-workspace workaround, or a genuine deliverable blocker must not include that line. Report the actual publication state before finishing.",
-              "effective_instructions": "Publish the selected Task's result into its existing Task Context; do not create another mailbox, lifecycle, or parallel record. Read brief.md and the current result documents through the execution Role's Task Context reader when needed. Write concise, durable findings: outcomes, decisions, changed refs, evidence links, blockers, and unexpected discoveries that a person or direct dependent Task can use. Record evidence against every brief acceptance criterion in acceptance.md. Add the exact standalone line `OC-ACCEPTANCE: PASS` only after every criterion has actually passed. During automatic execution, judge those criteria from the requested deliverable and observable evidence, not from the Task's lifecycle status: the automation evidence check owns the later transition to done. Do not call move-task, and do not withhold the PASS line merely because the Task is not done yet or a direct lifecycle mutation is refused. Partial evidence, an out-of-workspace workaround, or a genuine deliverable blocker must not include that line. Report the actual publication state before finishing.",
+              "authored_instructions": "Publish the selected Task's result into its existing Task Context with work/task-context write-result and append-result; do not create another mailbox, lifecycle, or parallel record. Read brief.md and the current result documents with work/task-context read-context when needed. Write concise, durable findings: outcomes, decisions, changed refs, evidence links, blockers, and unexpected discoveries that a person or direct dependent Task can use. Record evidence against every brief acceptance criterion in acceptance.md. Add the exact standalone line `OC-ACCEPTANCE: PASS` only after every criterion has actually passed. During automatic execution, judge those criteria from the requested deliverable and observable evidence, not from the Task's lifecycle status: Work moves an automatic Task to done when its holder submits. Do not call move-task, and do not withhold the PASS line merely because the Task is not done yet or a direct lifecycle mutation is refused. Partial evidence, an out-of-workspace workaround, or a genuine deliverable blocker must not include that line. Report the actual publication state before finishing.",
+              "effective_instructions": "Publish the selected Task's result into its existing Task Context with work/task-context write-result and append-result; do not create another mailbox, lifecycle, or parallel record. Read brief.md and the current result documents with work/task-context read-context when needed. Write concise, durable findings: outcomes, decisions, changed refs, evidence links, blockers, and unexpected discoveries that a person or direct dependent Task can use. Record evidence against every brief acceptance criterion in acceptance.md. Add the exact standalone line `OC-ACCEPTANCE: PASS` only after every criterion has actually passed. During automatic execution, judge those criteria from the requested deliverable and observable evidence, not from the Task's lifecycle status: Work moves an automatic Task to done when its holder submits. Do not call move-task, and do not withhold the PASS line merely because the Task is not done yet or a direct lifecycle mutation is refused. Partial evidence, an out-of-workspace workaround, or a genuine deliverable blocker must not include that line. Report the actual publication state before finishing.",
               "post_process_ref": null,
               "pre_process_ref": null
             },
             "skill": null,
             "tool": null,
-            "uses": []
-          },
-          {
-            "dependents": [],
-            "description": "Create or replace findings.md or acceptance.md under optional etag CAS.",
-            "extensions": {},
-            "kind": "tool",
-            "members": [],
-            "name": "write-result",
-            "ordinal": 0,
-            "parent_ref": "work/root-task-execution/root-task-result/task-result",
-            "plane": "model",
-            "presentation": null,
-            "ref": "work/root-task-execution/root-task-result/task-result/write-result",
-            "role": null,
-            "skill": null,
-            "tool": {
-              "execution_available": true,
-              "input_schema": {
-                "properties": {
-                  "body": {
-                    "type": "string"
-                  },
-                  "document": {
-                    "type": "string"
-                  },
-                  "expected_etag": {
-                    "anyOf": [
-                      {
-                        "type": "string"
-                      },
-                      {
-                        "type": "null"
-                      }
-                    ],
-                    "default": null
-                  },
-                  "subject_ref": {
-                    "type": "string"
-                  }
-                },
-                "required": [
-                  "subject_ref",
-                  "document",
-                  "body"
-                ],
-                "type": "object"
-              },
-              "read_only": false
-            },
-            "uses": []
-          },
-          {
-            "dependents": [],
-            "description": "Append a durable entry to findings.md or acceptance.md.",
-            "extensions": {},
-            "kind": "tool",
-            "members": [],
-            "name": "append-result",
-            "ordinal": 1,
-            "parent_ref": "work/root-task-execution/root-task-result/task-result",
-            "plane": "model",
-            "presentation": null,
-            "ref": "work/root-task-execution/root-task-result/task-result/append-result",
-            "role": null,
-            "skill": null,
-            "tool": {
-              "execution_available": true,
-              "input_schema": {
-                "properties": {
-                  "body": {
-                    "type": "string"
-                  },
-                  "document": {
-                    "type": "string"
-                  },
-                  "expected_etag": {
-                    "anyOf": [
-                      {
-                        "type": "string"
-                      },
-                      {
-                        "type": "null"
-                      }
-                    ],
-                    "default": null
-                  },
-                  "subject_ref": {
-                    "type": "string"
-                  },
-                  "title": {
-                    "anyOf": [
-                      {
-                        "type": "string"
-                      },
-                      {
-                        "type": "null"
-                      }
-                    ],
-                    "default": null
-                  }
-                },
-                "required": [
-                  "subject_ref",
-                  "document",
-                  "body"
-                ],
-                "type": "object"
-              },
-              "read_only": false
-            },
             "uses": []
           },
           {
@@ -3127,8 +2576,8 @@
             "presentation": null,
             "ref": "work/root-task-execution/root-task-result/project-knowledge",
             "role": {
-              "authored_instructions": "This is the Root Task's long-term knowledge decision, not a copy of its whole Context. Review the Root findings and select only conclusions that remain useful across future Tasks. A proposal must cite this Root Task's findings.md and may cite only sources in the same Root Context. Choose one of product, design, adr, research, runbook, or reference; rewrite the result as a standalone curated document and use a stable idempotency key. Once approved it is written to project://<project>/context/<genre>/<path>; to replace an existing document, pass its current etag as expected_target_etag. If no result deserves long-term publication, report that decision and create no candidate. Founder review may remain pending; report pending, rejected, or applied exactly as returned and never bypass approval or claim that a proposal is already published.",
-              "effective_instructions": "This is the Root Task's long-term knowledge decision, not a copy of its whole Context. Review the Root findings and select only conclusions that remain useful across future Tasks. A proposal must cite this Root Task's findings.md and may cite only sources in the same Root Context. Choose one of product, design, adr, research, runbook, or reference; rewrite the result as a standalone curated document and use a stable idempotency key. Once approved it is written to project://<project>/context/<genre>/<path>; to replace an existing document, pass its current etag as expected_target_etag. If no result deserves long-term publication, report that decision and create no candidate. Founder review may remain pending; report pending, rejected, or applied exactly as returned and never bypass approval or claim that a proposal is already published.",
+              "authored_instructions": "This is the Root Task's long-term knowledge decision, not a copy of its whole Context. Review the Root findings and select only conclusions that remain useful across future Tasks. A proposal must cite this Root Task's findings.md and may cite only sources in the same Root Context. Choose one of product, design, adr, research, runbook, or reference; rewrite the result as a standalone curated document and use a stable idempotency key. Once approved it is written to project://<project>/context/<genre>/<path>; to replace an existing document, pass its current etag as expected_target_etag. If no result deserves long-term publication, report that decision and create no candidate. The owner's review may remain pending; report pending, rejected, or applied exactly as returned and never bypass approval or claim that a proposal is already published.",
+              "effective_instructions": "This is the Root Task's long-term knowledge decision, not a copy of its whole Context. Review the Root findings and select only conclusions that remain useful across future Tasks. A proposal must cite this Root Task's findings.md and may cite only sources in the same Root Context. Choose one of product, design, adr, research, runbook, or reference; rewrite the result as a standalone curated document and use a stable idempotency key. Once approved it is written to project://<project>/context/<genre>/<path>; to replace an existing document, pass its current etag as expected_target_etag. If no result deserves long-term publication, report that decision and create no candidate. The owner's review may remain pending; report pending, rejected, or applied exactly as returned and never bypass approval or claim that a proposal is already published.",
               "post_process_ref": null,
               "pre_process_ref": null
             },
@@ -3138,7 +2587,7 @@
           },
           {
             "dependents": [],
-            "description": "Propose selected Root Task findings for Founder-reviewed Project knowledge.",
+            "description": "Propose selected Root Task findings as a Project knowledge candidate for the owner to review.",
             "extensions": {},
             "kind": "tool",
             "members": [],
@@ -3293,16 +2742,66 @@
           },
           {
             "dependents": [],
+            "description": "Read one Task's Context and write its notes and results.",
+            "extensions": {},
+            "kind": "role",
+            "members": [
+              {
+                "kind": "tool",
+                "ref": "work/task-context/list-context",
+                "slot": "tool"
+              },
+              {
+                "kind": "tool",
+                "ref": "work/task-context/read-context",
+                "slot": "tool"
+              },
+              {
+                "kind": "tool",
+                "ref": "work/task-context/append-notes",
+                "slot": "tool"
+              },
+              {
+                "kind": "tool",
+                "ref": "work/task-context/write-result",
+                "slot": "tool"
+              },
+              {
+                "kind": "tool",
+                "ref": "work/task-context/append-result",
+                "slot": "tool"
+              }
+            ],
+            "name": "task-context",
+            "ordinal": 3,
+            "parent_ref": "work",
+            "plane": "model",
+            "presentation": null,
+            "ref": "work/task-context",
+            "role": {
+              "authored_instructions": "These Tools serve whichever execution Role Work selected for the Task (task-execution or root-task-execution); follow that Role's instructions for what to read and publish. list-context and read-context read the Task Context; append-notes keeps resumable state in notes.md; write-result and append-result publish findings.md and acceptance.md. brief.md, inherited.md and spec.md are system-managed and never written here.",
+              "effective_instructions": "These Tools serve whichever execution Role Work selected for the Task (task-execution or root-task-execution); follow that Role's instructions for what to read and publish. list-context and read-context read the Task Context; append-notes keeps resumable state in notes.md; write-result and append-result publish findings.md and acceptance.md. brief.md, inherited.md and spec.md are system-managed and never written here.",
+              "post_process_ref": null,
+              "pre_process_ref": null
+            },
+            "skill": null,
+            "tool": null,
+            "uses": []
+          },
+          {
+            "dependents": [
+              "work/explain"
+            ],
             "description": "List one Task Context without loading document bodies.",
             "extensions": {},
             "kind": "tool",
             "members": [],
             "name": "list-context",
-            "ordinal": 1,
-            "parent_ref": "work/root-task-execution",
+            "ordinal": 0,
+            "parent_ref": "work/task-context",
             "plane": "model",
             "presentation": null,
-            "ref": "work/root-task-execution/list-context",
+            "ref": "work/task-context/list-context",
             "role": null,
             "skill": null,
             "tool": {
@@ -3331,17 +2830,19 @@
             "uses": []
           },
           {
-            "dependents": [],
+            "dependents": [
+              "work/explain"
+            ],
             "description": "Read one selected Task Context document.",
             "extensions": {},
             "kind": "tool",
             "members": [],
             "name": "read-context",
-            "ordinal": 2,
-            "parent_ref": "work/root-task-execution",
+            "ordinal": 1,
+            "parent_ref": "work/task-context",
             "plane": "model",
             "presentation": null,
-            "ref": "work/root-task-execution/read-context",
+            "ref": "work/task-context/read-context",
             "role": null,
             "skill": null,
             "tool": {
@@ -3376,11 +2877,11 @@
             "kind": "tool",
             "members": [],
             "name": "append-notes",
-            "ordinal": 3,
-            "parent_ref": "work/root-task-execution",
+            "ordinal": 2,
+            "parent_ref": "work/task-context",
             "plane": "model",
             "presentation": null,
-            "ref": "work/root-task-execution/append-notes",
+            "ref": "work/task-context/append-notes",
             "role": null,
             "skill": null,
             "tool": {
@@ -3418,6 +2919,117 @@
                 },
                 "required": [
                   "subject_ref",
+                  "body"
+                ],
+                "type": "object"
+              },
+              "read_only": false
+            },
+            "uses": []
+          },
+          {
+            "dependents": [],
+            "description": "Create or replace findings.md or acceptance.md under optional etag CAS.",
+            "extensions": {},
+            "kind": "tool",
+            "members": [],
+            "name": "write-result",
+            "ordinal": 3,
+            "parent_ref": "work/task-context",
+            "plane": "model",
+            "presentation": null,
+            "ref": "work/task-context/write-result",
+            "role": null,
+            "skill": null,
+            "tool": {
+              "execution_available": true,
+              "input_schema": {
+                "properties": {
+                  "body": {
+                    "type": "string"
+                  },
+                  "document": {
+                    "type": "string"
+                  },
+                  "expected_etag": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "default": null
+                  },
+                  "subject_ref": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "subject_ref",
+                  "document",
+                  "body"
+                ],
+                "type": "object"
+              },
+              "read_only": false
+            },
+            "uses": []
+          },
+          {
+            "dependents": [],
+            "description": "Append a durable entry to findings.md or acceptance.md.",
+            "extensions": {},
+            "kind": "tool",
+            "members": [],
+            "name": "append-result",
+            "ordinal": 4,
+            "parent_ref": "work/task-context",
+            "plane": "model",
+            "presentation": null,
+            "ref": "work/task-context/append-result",
+            "role": null,
+            "skill": null,
+            "tool": {
+              "execution_available": true,
+              "input_schema": {
+                "properties": {
+                  "body": {
+                    "type": "string"
+                  },
+                  "document": {
+                    "type": "string"
+                  },
+                  "expected_etag": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "default": null
+                  },
+                  "subject_ref": {
+                    "type": "string"
+                  },
+                  "title": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "default": null
+                  }
+                },
+                "required": [
+                  "subject_ref",
+                  "document",
                   "body"
                 ],
                 "type": "object"
@@ -3474,7 +3086,7 @@
               }
             ],
             "name": "claim",
-            "ordinal": 3,
+            "ordinal": 4,
             "parent_ref": "work",
             "plane": "model",
             "presentation": null,
@@ -3945,15 +3557,15 @@
             "kind": "skill",
             "members": [],
             "name": "plan",
-            "ordinal": 4,
+            "ordinal": 5,
             "parent_ref": "work",
             "plane": "model",
             "presentation": null,
             "ref": "work/plan",
             "role": null,
             "skill": {
-              "authored_instructions": "> 这是 OC 的动作 `work/plan`。OC 自己不做任何事，下面每一步都由你通过 OC 的工具完成。\n> 开始前用一句话告诉用户你要做什么。写入任何内容之前，先把将要新增、修改的内容完整列给用户，得到明确同意后才写；用户没有同意的部分不写。OC 的工具不能删除内容：需要删除时只列出建议，由用户自己处理。\n> 做完后用几句普通人能看懂的话说明：改了什么、放在哪里、还有什么没做。\n\n# 规划：把一件事拆成任务\n\n1. 先问清楚用户想做成什么、做到什么程度算完成。这件事如果在当前对话里就能直接做完，告诉用户不需要建任务。\n2. 打开 `work/planning/plan-work`，按它的完整流程办：读取上下文、拆分、检查、预览。\n3. 预览必须给用户看：有哪些任务、谁依赖谁、每个任务怎样算完成。\n4. 用户明确同意这份预览之后才提交；用户要改就按修改后的内容重新预览。\n5. 提交后告诉用户建了哪些任务、哪些现在就可以开始。",
-              "effective_instructions": "> 这是 OC 的动作 `work/plan`。OC 自己不做任何事，下面每一步都由你通过 OC 的工具完成。\n> 开始前用一句话告诉用户你要做什么。写入任何内容之前，先把将要新增、修改的内容完整列给用户，得到明确同意后才写；用户没有同意的部分不写。OC 的工具不能删除内容：需要删除时只列出建议，由用户自己处理。\n> 做完后用几句普通人能看懂的话说明：改了什么、放在哪里、还有什么没做。\n\n# 规划：把一件事拆成任务\n\n1. 先问清楚用户想做成什么、做到什么程度算完成。这件事如果在当前对话里就能直接做完，告诉用户不需要建任务。\n2. 打开 `work/planning/plan-work`，按它的完整流程办：读取上下文、拆分、检查、预览。\n3. 预览必须给用户看：有哪些任务、谁依赖谁、每个任务怎样算完成。\n4. 用户明确同意这份预览之后才提交；用户要改就按修改后的内容重新预览。\n5. 提交后告诉用户建了哪些任务、哪些现在就可以开始。"
+              "authored_instructions": "> 这是 OC 的动作 `work/plan`。OC 自己不做任何事，下面每一步都由你通过 OC 的工具完成。\n> 开始前用一句话告诉用户你要做什么。写入任何内容之前，先把将要新增、修改的内容完整列给用户，得到明确同意后才写；用户没有同意的部分不写。OC 的工具不能删除内容：需要删除时只列出建议，由用户自己处理。\n> 做完后用几句普通人能看懂的话说明：改了什么、放在哪里、还有什么没做。\n\n# 规划：把一件事拆成任务\n\n1. 先问清楚用户想做成什么、做到什么程度算完成。这件事如果在当前对话里就能直接做完，告诉用户不需要建任务。\n2. 打开 `work/planning/plan-work`，按它的完整流程办：读取上下文、拆分、检查、预览。\n3. 预览必须给用户看：有哪些任务、谁依赖谁、每个任务怎样算完成。\n4. 用户明确同意这份预览之后才提交；用户要改就按修改后的内容重新预览。\n5. 提交后告诉用户建了哪些任务、哪些现在就可以开始。\n   提交是逐个任务建的：中途失败时用同一份预览（同一个 digest）重新提交，已经建好的任务不会重复。",
+              "effective_instructions": "> 这是 OC 的动作 `work/plan`。OC 自己不做任何事，下面每一步都由你通过 OC 的工具完成。\n> 开始前用一句话告诉用户你要做什么。写入任何内容之前，先把将要新增、修改的内容完整列给用户，得到明确同意后才写；用户没有同意的部分不写。OC 的工具不能删除内容：需要删除时只列出建议，由用户自己处理。\n> 做完后用几句普通人能看懂的话说明：改了什么、放在哪里、还有什么没做。\n\n# 规划：把一件事拆成任务\n\n1. 先问清楚用户想做成什么、做到什么程度算完成。这件事如果在当前对话里就能直接做完，告诉用户不需要建任务。\n2. 打开 `work/planning/plan-work`，按它的完整流程办：读取上下文、拆分、检查、预览。\n3. 预览必须给用户看：有哪些任务、谁依赖谁、每个任务怎样算完成。\n4. 用户明确同意这份预览之后才提交；用户要改就按修改后的内容重新预览。\n5. 提交后告诉用户建了哪些任务、哪些现在就可以开始。\n   提交是逐个任务建的：中途失败时用同一份预览（同一个 digest）重新提交，已经建好的任务不会重复。"
             },
             "tool": null,
             "uses": [
@@ -3967,7 +3579,7 @@
             "kind": "skill",
             "members": [],
             "name": "take",
-            "ordinal": 5,
+            "ordinal": 6,
             "parent_ref": "work",
             "plane": "model",
             "presentation": null,
@@ -3997,7 +3609,7 @@
             "kind": "skill",
             "members": [],
             "name": "take-task",
-            "ordinal": 6,
+            "ordinal": 7,
             "parent_ref": "work",
             "plane": "model",
             "presentation": null,
@@ -4026,7 +3638,7 @@
             "kind": "skill",
             "members": [],
             "name": "split",
-            "ordinal": 7,
+            "ordinal": 8,
             "parent_ref": "work",
             "plane": "model",
             "presentation": null,
@@ -4054,22 +3666,24 @@
             "kind": "skill",
             "members": [],
             "name": "explain",
-            "ordinal": 8,
+            "ordinal": 9,
             "parent_ref": "work",
             "plane": "model",
             "presentation": null,
             "ref": "work/explain",
             "role": null,
             "skill": {
-              "authored_instructions": "> 这是 OC 的动作 `work/explain`。OC 自己不做任何事，下面每一步都由你通过 OC 的工具完成。\n> 开始前用一句话告诉用户你要做什么。写入任何内容之前，先把将要新增、修改的内容完整列给用户，得到明确同意后才写；用户没有同意的部分不写。OC 的工具不能删除内容：需要删除时只列出建议，由用户自己处理。\n> 做完后用几句普通人能看懂的话说明：改了什么、放在哪里、还有什么没做。\n\n# 讲讲结果：把一个任务的结果讲给用户听\n\n这个动作只读，不改任何东西。\n\n1. 用 `work/get-task` 读任务；用 `work/task-lease` 读执行过程和进展记录；用 `work/list-comments` 读评论。\n   任务有上下游时用 `work/task-graph` 看它在整件事里的位置。\n2. 用普通人能懂的话讲清楚：这个任务要做什么、最后做成了什么、依据是什么、还有什么没做完或值得注意。\n3. 只讲记录里有的内容。记录里没有的不要补，直接说「记录里没有」。\n4. 不要把执行过程的内部细节（凭据、令牌、原始日志）展示给用户。",
-              "effective_instructions": "> 这是 OC 的动作 `work/explain`。OC 自己不做任何事，下面每一步都由你通过 OC 的工具完成。\n> 开始前用一句话告诉用户你要做什么。写入任何内容之前，先把将要新增、修改的内容完整列给用户，得到明确同意后才写；用户没有同意的部分不写。OC 的工具不能删除内容：需要删除时只列出建议，由用户自己处理。\n> 做完后用几句普通人能看懂的话说明：改了什么、放在哪里、还有什么没做。\n\n# 讲讲结果：把一个任务的结果讲给用户听\n\n这个动作只读，不改任何东西。\n\n1. 用 `work/get-task` 读任务；用 `work/task-lease` 读执行过程和进展记录；用 `work/list-comments` 读评论。\n   任务有上下游时用 `work/task-graph` 看它在整件事里的位置。\n2. 用普通人能懂的话讲清楚：这个任务要做什么、最后做成了什么、依据是什么、还有什么没做完或值得注意。\n3. 只讲记录里有的内容。记录里没有的不要补，直接说「记录里没有」。\n4. 不要把执行过程的内部细节（凭据、令牌、原始日志）展示给用户。"
+              "authored_instructions": "> 这是 OC 的动作 `work/explain`。OC 自己不做任何事，下面每一步都由你通过 OC 的工具完成。\n> 开始前用一句话告诉用户你要做什么。写入任何内容之前，先把将要新增、修改的内容完整列给用户，得到明确同意后才写；用户没有同意的部分不写。OC 的工具不能删除内容：需要删除时只列出建议，由用户自己处理。\n> 做完后用几句普通人能看懂的话说明：改了什么、放在哪里、还有什么没做。\n\n# 讲讲结果：把一个任务的结果讲给用户听\n\n这个动作只读，不改任何东西。\n\n1. 用 `work/get-task` 读任务；用 `work/task-lease` 读执行过程和进展记录；用 `work/list-comments` 读评论。\n   任务有上下游时用 `work/task-graph` 看它在整件事里的位置。\n   结果文件用 `work/task-context/list-context` 列出、`work/task-context/read-context` 读：`findings.md` 是结论，\n   `acceptance.md` 是验收依据（`subject_ref` 是 `work://task/<任务号>`）。\n2. 用普通人能懂的话讲清楚：这个任务要做什么、最后做成了什么、依据是什么、还有什么没做完或值得注意。\n3. 只讲记录里有的内容。记录里没有的不要补，直接说「记录里没有」。\n4. 不要把执行过程的内部细节（凭据、令牌、原始日志）展示给用户。",
+              "effective_instructions": "> 这是 OC 的动作 `work/explain`。OC 自己不做任何事，下面每一步都由你通过 OC 的工具完成。\n> 开始前用一句话告诉用户你要做什么。写入任何内容之前，先把将要新增、修改的内容完整列给用户，得到明确同意后才写；用户没有同意的部分不写。OC 的工具不能删除内容：需要删除时只列出建议，由用户自己处理。\n> 做完后用几句普通人能看懂的话说明：改了什么、放在哪里、还有什么没做。\n\n# 讲讲结果：把一个任务的结果讲给用户听\n\n这个动作只读，不改任何东西。\n\n1. 用 `work/get-task` 读任务；用 `work/task-lease` 读执行过程和进展记录；用 `work/list-comments` 读评论。\n   任务有上下游时用 `work/task-graph` 看它在整件事里的位置。\n   结果文件用 `work/task-context/list-context` 列出、`work/task-context/read-context` 读：`findings.md` 是结论，\n   `acceptance.md` 是验收依据（`subject_ref` 是 `work://task/<任务号>`）。\n2. 用普通人能懂的话讲清楚：这个任务要做什么、最后做成了什么、依据是什么、还有什么没做完或值得注意。\n3. 只讲记录里有的内容。记录里没有的不要补，直接说「记录里没有」。\n4. 不要把执行过程的内部细节（凭据、令牌、原始日志）展示给用户。"
             },
             "tool": null,
             "uses": [
               "work/get-task",
               "work/task-lease",
               "work/list-comments",
-              "work/task-graph"
+              "work/task-graph",
+              "work/task-context/list-context",
+              "work/task-context/read-context"
             ]
           },
           {
@@ -4079,15 +3693,15 @@
             "kind": "skill",
             "members": [],
             "name": "tidy",
-            "ordinal": 9,
+            "ordinal": 10,
             "parent_ref": "work",
             "plane": "model",
             "presentation": null,
             "ref": "work/tidy",
             "role": null,
             "skill": {
-              "authored_instructions": "> 这是 OC 的动作 `work/tidy`。OC 自己不做任何事，下面每一步都由你通过 OC 的工具完成。\n> 开始前用一句话告诉用户你要做什么。写入任何内容之前，先把将要新增、修改的内容完整列给用户，得到明确同意后才写；用户没有同意的部分不写。OC 的工具不能删除内容：需要删除时只列出建议，由用户自己处理。\n> 做完后用几句普通人能看懂的话说明：改了什么、放在哪里、还有什么没做。\n\n# 整理：让任务列表反映真实情况\n\n1. 用 `work/list-tasks` 和 `work/task-graph` 读全部任务和依赖关系，必要时用 `work/get-task` 看单个任务。\n2. 找出这几类：\n   - 实际已经做完、但状态没更新的；\n   - 很久没有动、目的已经不成立的；\n   - 重复的任务；\n   - 已经不成立的依赖关系；\n   - 标题或描述让人看不懂要做什么的。\n3. 给用户一份清单，每一项说明打算怎么处理：更新状态、归档、改写标题描述、去掉依赖。拿不准的列为「请你决定」。\n4. 用户同意后逐项执行：`work/move-task` 改状态、`work/update-task` 改内容、`work/remove-dependency` 去掉依赖、\n   `work/archive-task` 归档。归档或改状态时用 `work/add-comment` 留一句原因。\n5. 正在被 Agent 执行的任务不要动，只告诉用户。\n6. 最后说明处理了几项、留给用户决定的有哪些。",
-              "effective_instructions": "> 这是 OC 的动作 `work/tidy`。OC 自己不做任何事，下面每一步都由你通过 OC 的工具完成。\n> 开始前用一句话告诉用户你要做什么。写入任何内容之前，先把将要新增、修改的内容完整列给用户，得到明确同意后才写；用户没有同意的部分不写。OC 的工具不能删除内容：需要删除时只列出建议，由用户自己处理。\n> 做完后用几句普通人能看懂的话说明：改了什么、放在哪里、还有什么没做。\n\n# 整理：让任务列表反映真实情况\n\n1. 用 `work/list-tasks` 和 `work/task-graph` 读全部任务和依赖关系，必要时用 `work/get-task` 看单个任务。\n2. 找出这几类：\n   - 实际已经做完、但状态没更新的；\n   - 很久没有动、目的已经不成立的；\n   - 重复的任务；\n   - 已经不成立的依赖关系；\n   - 标题或描述让人看不懂要做什么的。\n3. 给用户一份清单，每一项说明打算怎么处理：更新状态、归档、改写标题描述、去掉依赖。拿不准的列为「请你决定」。\n4. 用户同意后逐项执行：`work/move-task` 改状态、`work/update-task` 改内容、`work/remove-dependency` 去掉依赖、\n   `work/archive-task` 归档。归档或改状态时用 `work/add-comment` 留一句原因。\n5. 正在被 Agent 执行的任务不要动，只告诉用户。\n6. 最后说明处理了几项、留给用户决定的有哪些。"
+              "authored_instructions": "> 这是 OC 的动作 `work/tidy`。OC 自己不做任何事，下面每一步都由你通过 OC 的工具完成。\n> 开始前用一句话告诉用户你要做什么。写入任何内容之前，先把将要新增、修改的内容完整列给用户，得到明确同意后才写；用户没有同意的部分不写。OC 的工具不能删除内容：需要删除时只列出建议，由用户自己处理。\n> 做完后用几句普通人能看懂的话说明：改了什么、放在哪里、还有什么没做。\n\n# 整理：让任务列表反映真实情况\n\n1. 用 `work/list-tasks` 和 `work/task-graph` 读全部任务和依赖关系，必要时用 `work/get-task` 看单个任务。\n2. 找出这几类：\n   - 实际已经做完、但状态没更新的；\n   - 很久没有动、目的已经不成立的；\n   - 重复的任务；\n   - 已经不成立的依赖关系；\n   - 标题或描述让人看不懂要做什么的。\n3. 给用户一份清单，每一项说明打算怎么处理：更新状态、归档、改写标题描述、去掉依赖。拿不准的列为「请你决定」。\n4. 用户同意后逐项执行：`work/move-task` 改状态、`work/update-task` 改内容、`work/remove-dependency` 去掉依赖、\n   `work/archive-task` 归档。归档或改状态时用 `work/add-comment` 留一句原因。\n   自动执行的任务不能用 `work/move-task` 改成完成：它由领到它的 Agent 提交后才完成，会被拒绝；把这类任务列给用户。\n5. 正在被 Agent 执行的任务不要动，只告诉用户。\n6. 最后说明处理了几项、留给用户决定的有哪些。",
+              "effective_instructions": "> 这是 OC 的动作 `work/tidy`。OC 自己不做任何事，下面每一步都由你通过 OC 的工具完成。\n> 开始前用一句话告诉用户你要做什么。写入任何内容之前，先把将要新增、修改的内容完整列给用户，得到明确同意后才写；用户没有同意的部分不写。OC 的工具不能删除内容：需要删除时只列出建议，由用户自己处理。\n> 做完后用几句普通人能看懂的话说明：改了什么、放在哪里、还有什么没做。\n\n# 整理：让任务列表反映真实情况\n\n1. 用 `work/list-tasks` 和 `work/task-graph` 读全部任务和依赖关系，必要时用 `work/get-task` 看单个任务。\n2. 找出这几类：\n   - 实际已经做完、但状态没更新的；\n   - 很久没有动、目的已经不成立的；\n   - 重复的任务；\n   - 已经不成立的依赖关系；\n   - 标题或描述让人看不懂要做什么的。\n3. 给用户一份清单，每一项说明打算怎么处理：更新状态、归档、改写标题描述、去掉依赖。拿不准的列为「请你决定」。\n4. 用户同意后逐项执行：`work/move-task` 改状态、`work/update-task` 改内容、`work/remove-dependency` 去掉依赖、\n   `work/archive-task` 归档。归档或改状态时用 `work/add-comment` 留一句原因。\n   自动执行的任务不能用 `work/move-task` 改成完成：它由领到它的 Agent 提交后才完成，会被拒绝；把这类任务列给用户。\n5. 正在被 Agent 执行的任务不要动，只告诉用户。\n6. 最后说明处理了几项、留给用户决定的有哪些。"
             },
             "tool": null,
             "uses": [
@@ -4110,7 +3724,7 @@
             "kind": "tool",
             "members": [],
             "name": "list-tasks",
-            "ordinal": 10,
+            "ordinal": 11,
             "parent_ref": "work",
             "plane": "model",
             "presentation": null,
@@ -4160,7 +3774,7 @@
             "kind": "tool",
             "members": [],
             "name": "get-task",
-            "ordinal": 11,
+            "ordinal": 12,
             "parent_ref": "work",
             "plane": "model",
             "presentation": null,
@@ -4204,7 +3818,7 @@
             "kind": "tool",
             "members": [],
             "name": "ready-tasks",
-            "ordinal": 12,
+            "ordinal": 13,
             "parent_ref": "work",
             "plane": "model",
             "presentation": null,
@@ -4248,7 +3862,7 @@
             "kind": "tool",
             "members": [],
             "name": "task-graph",
-            "ordinal": 13,
+            "ordinal": 14,
             "parent_ref": "work",
             "plane": "model",
             "presentation": null,
@@ -4301,7 +3915,7 @@
             "kind": "tool",
             "members": [],
             "name": "create-task",
-            "ordinal": 14,
+            "ordinal": 15,
             "parent_ref": "work",
             "plane": "model",
             "presentation": null,
@@ -4485,7 +4099,7 @@
             "kind": "tool",
             "members": [],
             "name": "update-task",
-            "ordinal": 15,
+            "ordinal": 16,
             "parent_ref": "work",
             "plane": "model",
             "presentation": null,
@@ -4629,7 +4243,7 @@
             "kind": "tool",
             "members": [],
             "name": "move-task",
-            "ordinal": 16,
+            "ordinal": 17,
             "parent_ref": "work",
             "plane": "model",
             "presentation": null,
@@ -4688,7 +4302,7 @@
             "kind": "tool",
             "members": [],
             "name": "add-dependency",
-            "ordinal": 17,
+            "ordinal": 18,
             "parent_ref": "work",
             "plane": "model",
             "presentation": null,
@@ -4736,7 +4350,7 @@
             "kind": "tool",
             "members": [],
             "name": "remove-dependency",
-            "ordinal": 18,
+            "ordinal": 19,
             "parent_ref": "work",
             "plane": "model",
             "presentation": null,
@@ -4784,7 +4398,7 @@
             "kind": "tool",
             "members": [],
             "name": "archive-task",
-            "ordinal": 19,
+            "ordinal": 20,
             "parent_ref": "work",
             "plane": "model",
             "presentation": null,
@@ -4829,7 +4443,7 @@
             "kind": "tool",
             "members": [],
             "name": "add-comment",
-            "ordinal": 20,
+            "ordinal": 21,
             "parent_ref": "work",
             "plane": "model",
             "presentation": null,
@@ -4878,7 +4492,7 @@
             "kind": "tool",
             "members": [],
             "name": "list-comments",
-            "ordinal": 21,
+            "ordinal": 22,
             "parent_ref": "work",
             "plane": "model",
             "presentation": null,
@@ -4924,7 +4538,7 @@
             "kind": "tool",
             "members": [],
             "name": "task-lease",
-            "ordinal": 22,
+            "ordinal": 23,
             "parent_ref": "work",
             "plane": "model",
             "presentation": null,
@@ -4970,7 +4584,7 @@
             "kind": "tool",
             "members": [],
             "name": "control-task",
-            "ordinal": 23,
+            "ordinal": 24,
             "parent_ref": "work",
             "plane": "model",
             "presentation": null,
@@ -5031,7 +4645,7 @@
             "kind": "tool",
             "members": [],
             "name": "answer-task-question",
-            "ordinal": 24,
+            "ordinal": 25,
             "parent_ref": "work",
             "plane": "model",
             "presentation": null,
@@ -5088,7 +4702,7 @@
             "kind": "tool",
             "members": [],
             "name": "dispatch-status",
-            "ordinal": 25,
+            "ordinal": 26,
             "parent_ref": "work",
             "plane": "model",
             "presentation": null,
@@ -5124,7 +4738,7 @@
             "kind": "tool",
             "members": [],
             "name": "set-dispatch-pause",
-            "ordinal": 26,
+            "ordinal": 27,
             "parent_ref": "work",
             "plane": "model",
             "presentation": null,
@@ -5160,154 +4774,6 @@
                 "type": "object"
               },
               "read_only": false
-            },
-            "uses": []
-          },
-          {
-            "dependents": [],
-            "description": "Read Machine identity, platform, trust and recovery declarations.",
-            "extensions": {},
-            "kind": "role",
-            "members": [
-              {
-                "kind": "role",
-                "ref": "infrastructure/machines",
-                "slot": "child"
-              }
-            ],
-            "name": "infrastructure",
-            "ordinal": 4,
-            "parent_ref": null,
-            "plane": "model",
-            "presentation": {
-              "description": "读取机器身份、平台、信任和恢复声明。",
-              "title": "基础设施"
-            },
-            "ref": "infrastructure",
-            "role": {
-              "authored_instructions": "Machine identity is declared by Substrate; OC tracks no live Host or Agent Session.",
-              "effective_instructions": "Machine identity is declared by Substrate; OC tracks no live Host or Agent Session.",
-              "post_process_ref": null,
-              "pre_process_ref": null
-            },
-            "skill": null,
-            "tool": null,
-            "uses": []
-          },
-          {
-            "dependents": [],
-            "description": "Own stable Machine identity, platform, trust boundary, and recovery declarations.",
-            "extensions": {},
-            "kind": "role",
-            "members": [
-              {
-                "kind": "tool",
-                "ref": "infrastructure/machines/list",
-                "slot": "tool"
-              },
-              {
-                "kind": "tool",
-                "ref": "infrastructure/machines/get",
-                "slot": "tool"
-              },
-              {
-                "kind": "tool",
-                "ref": "infrastructure/machines/validate",
-                "slot": "tool"
-              }
-            ],
-            "name": "machines",
-            "ordinal": 0,
-            "parent_ref": "infrastructure",
-            "plane": "model",
-            "presentation": null,
-            "ref": "infrastructure/machines",
-            "role": {
-              "authored_instructions": "Machine declarations are desired identity; live Agent Host state belongs to Runtime.",
-              "effective_instructions": "Machine declarations are desired identity; live Agent Host state belongs to Runtime.",
-              "post_process_ref": null,
-              "pre_process_ref": null
-            },
-            "skill": null,
-            "tool": null,
-            "uses": []
-          },
-          {
-            "dependents": [],
-            "description": "List stable OC Machine declarations.",
-            "extensions": {},
-            "kind": "tool",
-            "members": [],
-            "name": "list",
-            "ordinal": 0,
-            "parent_ref": "infrastructure/machines",
-            "plane": "model",
-            "presentation": null,
-            "ref": "infrastructure/machines/list",
-            "role": null,
-            "skill": null,
-            "tool": {
-              "execution_available": true,
-              "input_schema": {
-                "properties": {},
-                "type": "object"
-              },
-              "read_only": true
-            },
-            "uses": []
-          },
-          {
-            "dependents": [],
-            "description": "Read one stable OC Machine declaration.",
-            "extensions": {},
-            "kind": "tool",
-            "members": [],
-            "name": "get",
-            "ordinal": 1,
-            "parent_ref": "infrastructure/machines",
-            "plane": "model",
-            "presentation": null,
-            "ref": "infrastructure/machines/get",
-            "role": null,
-            "skill": null,
-            "tool": {
-              "execution_available": true,
-              "input_schema": {
-                "properties": {
-                  "ref": {
-                    "type": "string"
-                  }
-                },
-                "required": [
-                  "ref"
-                ],
-                "type": "object"
-              },
-              "read_only": true
-            },
-            "uses": []
-          },
-          {
-            "dependents": [],
-            "description": "Validate infrastructure declarations and return concrete gaps.",
-            "extensions": {},
-            "kind": "tool",
-            "members": [],
-            "name": "validate",
-            "ordinal": 2,
-            "parent_ref": "infrastructure/machines",
-            "plane": "model",
-            "presentation": null,
-            "ref": "infrastructure/machines/validate",
-            "role": null,
-            "skill": null,
-            "tool": {
-              "execution_available": true,
-              "input_schema": {
-                "properties": {},
-                "type": "object"
-              },
-              "read_only": true
             },
             "uses": []
           },
@@ -5524,6 +4990,11 @@
               },
               {
                 "kind": "skill",
+                "ref": "team/capture-member",
+                "slot": "skill"
+              },
+              {
+                "kind": "skill",
                 "ref": "team/hire",
                 "slot": "skill"
               },
@@ -5544,7 +5015,7 @@
               }
             ],
             "name": "team",
-            "ordinal": 5,
+            "ordinal": 4,
             "parent_ref": null,
             "plane": "model",
             "presentation": {
@@ -6590,8 +6061,8 @@
             "presentation": null,
             "ref": "team/HumanAgentCoIntent",
             "role": {
-              "authored_instructions": "# Human / Agent CoIntent\n\nThis Role maintains reviewable alignment between what the code demonstrably\ndoes, what a human has explicitly designed, and what an implementation Agent\nmust change. It owns semantic alignment, not product intent and not code\nimplementation.\n\n1. Treat a Current Observation as current only when it was produced from the\n   selected, immutable code revision and its evidence remains available.\n   Never present a stale or failed observation as current fact.\n2. Treat Target Design as a human-owned immutable revision. It says what the\n   human intends; it does not prove what the code currently does.\n3. Treat Implementation Context as a versioned handoff contract. After code\n   changes, re-observe the resulting revision before claiming that current and\n   target are aligned.\n4. Select the Project or coordinate first, verify observation freshness, then\n   compare Current Observation with the selected Target Design.\n5. Change Target Design only from explicit human intent. Never infer “what the\n   human must have wanted” from existing code and write that inference as the\n   target.\n6. Do not recreate OC Project, Tag, ProjectIntent, or Work objects here.\n   CoIntent owns code-semantic alignment; OC core objects keep their own\n   authority and lifecycle.\n7. Do not implement the code change in this Role. Hand a bounded, versioned\n   Implementation Context to the appropriate development Role, then return\n   here to re-observe and close the verified difference.\n8. When the cointent binding is unavailable or its contract has drifted,\n   report that operational state. Do not replace its evidence with guesses or\n   silently call a private endpoint.",
-              "effective_instructions": "# Human / Agent CoIntent\n\nThis Role maintains reviewable alignment between what the code demonstrably\ndoes, what a human has explicitly designed, and what an implementation Agent\nmust change. It owns semantic alignment, not product intent and not code\nimplementation.\n\n1. Treat a Current Observation as current only when it was produced from the\n   selected, immutable code revision and its evidence remains available.\n   Never present a stale or failed observation as current fact.\n2. Treat Target Design as a human-owned immutable revision. It says what the\n   human intends; it does not prove what the code currently does.\n3. Treat Implementation Context as a versioned handoff contract. After code\n   changes, re-observe the resulting revision before claiming that current and\n   target are aligned.\n4. Select the Project or coordinate first, verify observation freshness, then\n   compare Current Observation with the selected Target Design.\n5. Change Target Design only from explicit human intent. Never infer “what the\n   human must have wanted” from existing code and write that inference as the\n   target.\n6. Do not recreate OC Project, Tag, ProjectIntent, or Work objects here.\n   CoIntent owns code-semantic alignment; OC core objects keep their own\n   authority and lifecycle.\n7. Do not implement the code change in this Role. Hand a bounded, versioned\n   Implementation Context to the appropriate development Role, then return\n   here to re-observe and close the verified difference.\n8. When the cointent binding is unavailable or its contract has drifted,\n   report that operational state. Do not replace its evidence with guesses or\n   silently call a private endpoint.",
+              "authored_instructions": "# Human / Agent CoIntent\n\nThis Role maintains reviewable alignment between what the code demonstrably\ndoes, what a human has explicitly designed, and what an implementation Agent\nmust change. It owns semantic alignment, not product intent and not code\nimplementation.\n\n1. Treat a Current Observation as current only when it was produced from the\n   selected, immutable code revision and its evidence remains available.\n   Never present a stale or failed observation as current fact.\n2. Treat Target Design as a human-owned immutable revision. It says what the\n   human intends; it does not prove what the code currently does.\n3. Treat Implementation Context as a versioned handoff contract. After code\n   changes, re-observe the resulting revision before claiming that current and\n   target are aligned.\n4. Select the Project or coordinate first, verify observation freshness, then\n   compare Current Observation with the selected Target Design.\n5. Change Target Design only from explicit human intent. Never infer “what the\n   human must have wanted” from existing code and write that inference as the\n   target.\n6. Do not recreate OC Project, Tag, or Work objects here.\n   CoIntent owns code-semantic alignment; OC core objects keep their own\n   authority and lifecycle.\n7. Do not implement the code change in this Role. Hand a bounded, versioned\n   Implementation Context to the appropriate development Role, then return\n   here to re-observe and close the verified difference.\n8. When the cointent binding is unavailable or its contract has drifted,\n   report that operational state. Do not replace its evidence with guesses or\n   silently call a private endpoint.",
+              "effective_instructions": "# Human / Agent CoIntent\n\nThis Role maintains reviewable alignment between what the code demonstrably\ndoes, what a human has explicitly designed, and what an implementation Agent\nmust change. It owns semantic alignment, not product intent and not code\nimplementation.\n\n1. Treat a Current Observation as current only when it was produced from the\n   selected, immutable code revision and its evidence remains available.\n   Never present a stale or failed observation as current fact.\n2. Treat Target Design as a human-owned immutable revision. It says what the\n   human intends; it does not prove what the code currently does.\n3. Treat Implementation Context as a versioned handoff contract. After code\n   changes, re-observe the resulting revision before claiming that current and\n   target are aligned.\n4. Select the Project or coordinate first, verify observation freshness, then\n   compare Current Observation with the selected Target Design.\n5. Change Target Design only from explicit human intent. Never infer “what the\n   human must have wanted” from existing code and write that inference as the\n   target.\n6. Do not recreate OC Project, Tag, or Work objects here.\n   CoIntent owns code-semantic alignment; OC core objects keep their own\n   authority and lifecycle.\n7. Do not implement the code change in this Role. Hand a bounded, versioned\n   Implementation Context to the appropriate development Role, then return\n   here to re-observe and close the verified difference.\n8. When the cointent binding is unavailable or its contract has drifted,\n   report that operational state. Do not replace its evidence with guesses or\n   silently call a private endpoint.",
               "post_process_ref": null,
               "pre_process_ref": null
             },
@@ -7447,8 +6918,8 @@
             "presentation": null,
             "ref": "team/windows-vps-operation",
             "role": {
-              "authored_instructions": "# Windows VPS Operation\n\nThis Role operates through a persistent remote Windows workspace. The Role is\na Team responsibility; it is not the Windows Machine object and does not own\nthat machine's provisioning or recovery.\n\n1. For websites and browser applications, enter `browser` first and use its\n   DOM/accessibility-oriented tools.\n2. For native Windows applications, enter `windows-ui` first and use a-win's\n   structured UI Automation and system tools.\n3. Enter `computer-use` only when the structured surfaces cannot identify or\n   reliably operate the target, or when visual evidence is specifically needed.\n4. When switching execution surfaces, observe the current state again. Never\n   reuse an element id, coordinate, or visual assumption from another surface.\n5. Verify results using the same MCP's snapshot, screenshot, application state,\n   or other state-reading tool. A successful invocation alone does not prove\n   the intended UI state was reached.\n6. All tools frozen in each native MCP contract are available in its child\n   Role in this release. There is no separate privileged directory.\n7. Machine creation, login, networking, rebuild, backup, and recovery remain\n   Infrastructure/Operations responsibilities. This Role only uses the\n   execution capability presented by the three MCP bindings.",
-              "effective_instructions": "# Windows VPS Operation\n\nThis Role operates through a persistent remote Windows workspace. The Role is\na Team responsibility; it is not the Windows Machine object and does not own\nthat machine's provisioning or recovery.\n\n1. For websites and browser applications, enter `browser` first and use its\n   DOM/accessibility-oriented tools.\n2. For native Windows applications, enter `windows-ui` first and use a-win's\n   structured UI Automation and system tools.\n3. Enter `computer-use` only when the structured surfaces cannot identify or\n   reliably operate the target, or when visual evidence is specifically needed.\n4. When switching execution surfaces, observe the current state again. Never\n   reuse an element id, coordinate, or visual assumption from another surface.\n5. Verify results using the same MCP's snapshot, screenshot, application state,\n   or other state-reading tool. A successful invocation alone does not prove\n   the intended UI state was reached.\n6. All tools frozen in each native MCP contract are available in its child\n   Role in this release. There is no separate privileged directory.\n7. Machine creation, login, networking, rebuild, backup, and recovery remain\n   Infrastructure/Operations responsibilities. This Role only uses the\n   execution capability presented by the three MCP bindings.",
+              "authored_instructions": "# Windows VPS Operation\n\nThis Role operates through a persistent remote Windows workspace. The Role is\na Team responsibility; it is not the Windows Machine object and does not own\nthat machine's provisioning or recovery.\n\nThe tools this Role needs (a browser, Windows UI automation, computer use)\nare connected by the Agent itself; OC does not provide or bind them.\n\n1. For websites and browser applications, prefer a DOM/accessibility-oriented\n   browser tool.\n2. For native Windows applications, prefer structured UI Automation and system\n   tools.\n3. Use screen-level computer use only when the structured tools cannot identify\n   or reliably operate the target, or when visual evidence is specifically\n   needed.\n4. When switching tools, observe the current state again. Never reuse an\n   element id, coordinate, or visual assumption from another tool.\n5. Verify results by reading state again (snapshot, screenshot, application\n   state). A successful invocation alone does not prove the intended UI state\n   was reached.\n6. Machine creation, login, networking, rebuild, backup, and recovery are not\n   this Role's job. This Role only operates the workspace it is given.",
+              "effective_instructions": "# Windows VPS Operation\n\nThis Role operates through a persistent remote Windows workspace. The Role is\na Team responsibility; it is not the Windows Machine object and does not own\nthat machine's provisioning or recovery.\n\nThe tools this Role needs (a browser, Windows UI automation, computer use)\nare connected by the Agent itself; OC does not provide or bind them.\n\n1. For websites and browser applications, prefer a DOM/accessibility-oriented\n   browser tool.\n2. For native Windows applications, prefer structured UI Automation and system\n   tools.\n3. Use screen-level computer use only when the structured tools cannot identify\n   or reliably operate the target, or when visual evidence is specifically\n   needed.\n4. When switching tools, observe the current state again. Never reuse an\n   element id, coordinate, or visual assumption from another tool.\n5. Verify results by reading state again (snapshot, screenshot, application\n   state). A successful invocation alone does not prove the intended UI state\n   was reached.\n6. Machine creation, login, networking, rebuild, backup, and recovery are not\n   this Role's job. This Role only operates the workspace it is given.",
               "post_process_ref": null,
               "pre_process_ref": null
             },
@@ -7480,8 +6951,8 @@
             "presentation": null,
             "ref": "team/ops",
             "role": {
-              "authored_instructions": "This is a system meta-Role, not an assignable Profile. Contexture declarations remain Team truth; providers can produce evidence and candidates only.",
-              "effective_instructions": "This is a system meta-Role, not an assignable Profile. Contexture declarations remain Team truth; providers can produce evidence and candidates only.",
+              "authored_instructions": "This is a system meta-Role, not an assignable Profile. The Team changes only through a draft the person approves; approval publishes it.",
+              "effective_instructions": "This is a system meta-Role, not an assignable Profile. The Team changes only through a draft the person approves; approval publishes it.",
               "post_process_ref": null,
               "pre_process_ref": null
             },
@@ -7491,7 +6962,7 @@
           },
           {
             "dependents": [],
-            "description": "Read Team declarations and bindings.",
+            "description": "Read the Team members, their Skills and runtimes.",
             "extensions": {},
             "kind": "role",
             "members": [
@@ -7556,8 +7027,8 @@
             "ref": "team/ops/inspect/inspect-team",
             "role": null,
             "skill": {
-              "authored_instructions": "Inspect declarations and bindings before proposing any Team change.",
-              "effective_instructions": "Inspect declarations and bindings before proposing any Team change."
+              "authored_instructions": "Read the current members and their Skills before proposing any Team change.",
+              "effective_instructions": "Read the current members and their Skills before proposing any Team change."
             },
             "tool": null,
             "uses": []
@@ -7596,6 +7067,7 @@
           {
             "dependents": [
               "team/consult",
+              "team/capture-member",
               "team/hire",
               "team/assign",
               "team/organize",
@@ -7638,7 +7110,7 @@
               "team/organize",
               "team/gaps"
             ],
-            "description": "List Team Skills, MCP connectors, and plugins.",
+            "description": "List the Skills and plugins Team members use; suggested external tools are on each member (get-role).",
             "extensions": {},
             "kind": "tool",
             "members": [],
@@ -7729,7 +7201,7 @@
           },
           {
             "dependents": [],
-            "description": "Promote, review, and decide Team changes.",
+            "description": "Draft, preview, and decide Team changes.",
             "extensions": {},
             "kind": "role",
             "members": [
@@ -7781,8 +7253,8 @@
             "presentation": null,
             "ref": "team/ops/govern",
             "role": {
-              "authored_instructions": "Keep candidate promotion separate from the founder's final decision.",
-              "effective_instructions": "Keep candidate promotion separate from the founder's final decision.",
+              "authored_instructions": "Create a draft, preview its exact change, and decide it only as the person decided; approval commits and publishes the change.",
+              "effective_instructions": "Create a draft, preview its exact change, and decide it only as the person decided; approval commits and publishes the change.",
               "post_process_ref": null,
               "pre_process_ref": null
             },
@@ -7792,7 +7264,7 @@
           },
           {
             "dependents": [],
-            "description": "Review evidence, promote candidates, and record human Team decisions.",
+            "description": "Create a Team change draft, preview it, and record the person's decision; approval publishes it.",
             "extensions": {},
             "kind": "skill",
             "members": [],
@@ -7813,6 +7285,7 @@
           {
             "dependents": [
               "team/capture",
+              "team/capture-member",
               "team/hire",
               "team/organize"
             ],
@@ -7846,7 +7319,7 @@
                     "type": "string"
                   },
                   "project": {
-                    "default": "one-creator",
+                    "default": "",
                     "type": "string"
                   },
                   "reason": {
@@ -7876,6 +7349,7 @@
           {
             "dependents": [
               "team/capture",
+              "team/capture-member",
               "team/hire",
               "team/organize"
             ],
@@ -8145,12 +7619,36 @@
           },
           {
             "dependents": [],
+            "description": "Propose adding a method that proved useful to one Team member as a Skill, as a draft the person decides on.",
+            "extensions": {},
+            "kind": "skill",
+            "members": [],
+            "name": "capture-member",
+            "ordinal": 41,
+            "parent_ref": "team",
+            "plane": "model",
+            "presentation": null,
+            "ref": "team/capture-member",
+            "role": null,
+            "skill": {
+              "authored_instructions": "> 这是 OC 的动作 `team/capture-member`。OC 自己不做任何事，下面每一步都由你通过 OC 的工具完成。\n> 开始前用一句话告诉用户你要做什么。写入任何内容之前，先把将要新增、修改的内容完整列给用户，得到明确同意后才写；用户没有同意的部分不写。OC 的工具不能删除内容：需要删除时只列出建议，由用户自己处理。\n> 做完后用几句普通人能看懂的话说明：改了什么、放在哪里、还有什么没做。\n\n# 给它沉淀能力：把证明有用的方法变成这个成员的一项能力的草案\n\n用户点名的就是这一个成员。这个动作只产生一份草案，草案不会直接改动团队；用户在 OC 里批准后，这个成员才多出这项能力。\n做法与 `team/capture` 相同，只是落点固定为这一个成员。\n\n1. 用 `team/ops/inspect/get-role` 读这个成员：它负责什么、已经会哪些能力。找不到就停下来告诉用户。\n2. 和用户确认要沉淀的是哪个方法：它解决什么问题、在什么情况下用、步骤是什么。\n   只在这一次碰巧有用、换个场合不成立的方法，建议用户不要沉淀；明显不属于这个成员职责的方法，建议用户改用 `team/capture`。\n3. 这个成员已有相同或相近的能力时，改写那项能力（`update_skill`），不要再加一项；\n   用 `team/ops/govern/list-drafts` 看是否已有类似的草案，已经有的就告诉用户，不重复提。\n4. 写草案正文。正文必须是下面这种格式的一份 YAML，否则 OC 不接收：\n\n   ```yaml\n   schema: oc.team-graph-draft/1\n   op: add_skill                # 改写已有能力时写 update_skill\n   profile: dev                 # 就是这个成员的名字\n   skill: review-diff           # 能力的名字：小写字母、数字和连字符\n   description: 合并前审一遍改动，找出风险和漏测\n   instructions: |\n     在什么情况下用：……\n     怎么做：\n     1. ……\n     2. ……\n     为什么这样做：……\n     出处：这次会话里证明有效的做法。\n   ```\n\n   不要加这里没有列出的字段。\n5. 把草案完整列给用户：改动的种类、成员、能力名、正文、理由、预期效果。\n6. 用户同意后，用 `team/ops/govern/create-draft` 提交：`body` 填第 4 步的 YAML，`name` 填能力名，\n   `target_scope` 填 `resource`，`kind` 填 `skill`，`title`、`reason`、`effect` 用普通中文写清楚。\n   OC 退回时按它给出的原因改正后再提交。\n7. 告诉用户草案已提交，在 OC 的「团队」页面右侧「待决定」里可以查看并决定；批准前这个成员不会有任何变化。",
+              "effective_instructions": "> 这是 OC 的动作 `team/capture-member`。OC 自己不做任何事，下面每一步都由你通过 OC 的工具完成。\n> 开始前用一句话告诉用户你要做什么。写入任何内容之前，先把将要新增、修改的内容完整列给用户，得到明确同意后才写；用户没有同意的部分不写。OC 的工具不能删除内容：需要删除时只列出建议，由用户自己处理。\n> 做完后用几句普通人能看懂的话说明：改了什么、放在哪里、还有什么没做。\n\n# 给它沉淀能力：把证明有用的方法变成这个成员的一项能力的草案\n\n用户点名的就是这一个成员。这个动作只产生一份草案，草案不会直接改动团队；用户在 OC 里批准后，这个成员才多出这项能力。\n做法与 `team/capture` 相同，只是落点固定为这一个成员。\n\n1. 用 `team/ops/inspect/get-role` 读这个成员：它负责什么、已经会哪些能力。找不到就停下来告诉用户。\n2. 和用户确认要沉淀的是哪个方法：它解决什么问题、在什么情况下用、步骤是什么。\n   只在这一次碰巧有用、换个场合不成立的方法，建议用户不要沉淀；明显不属于这个成员职责的方法，建议用户改用 `team/capture`。\n3. 这个成员已有相同或相近的能力时，改写那项能力（`update_skill`），不要再加一项；\n   用 `team/ops/govern/list-drafts` 看是否已有类似的草案，已经有的就告诉用户，不重复提。\n4. 写草案正文。正文必须是下面这种格式的一份 YAML，否则 OC 不接收：\n\n   ```yaml\n   schema: oc.team-graph-draft/1\n   op: add_skill                # 改写已有能力时写 update_skill\n   profile: dev                 # 就是这个成员的名字\n   skill: review-diff           # 能力的名字：小写字母、数字和连字符\n   description: 合并前审一遍改动，找出风险和漏测\n   instructions: |\n     在什么情况下用：……\n     怎么做：\n     1. ……\n     2. ……\n     为什么这样做：……\n     出处：这次会话里证明有效的做法。\n   ```\n\n   不要加这里没有列出的字段。\n5. 把草案完整列给用户：改动的种类、成员、能力名、正文、理由、预期效果。\n6. 用户同意后，用 `team/ops/govern/create-draft` 提交：`body` 填第 4 步的 YAML，`name` 填能力名，\n   `target_scope` 填 `resource`，`kind` 填 `skill`，`title`、`reason`、`effect` 用普通中文写清楚。\n   OC 退回时按它给出的原因改正后再提交。\n7. 告诉用户草案已提交，在 OC 的「团队」页面右侧「待决定」里可以查看并决定；批准前这个成员不会有任何变化。"
+            },
+            "tool": null,
+            "uses": [
+              "team/ops/inspect/get-role",
+              "team/ops/govern/list-drafts",
+              "team/ops/govern/create-draft"
+            ]
+          },
+          {
+            "dependents": [],
             "description": "Propose a new Team member for a need the person describes, as an add_profile draft they decide on.",
             "extensions": {},
             "kind": "skill",
             "members": [],
             "name": "hire",
-            "ordinal": 41,
+            "ordinal": 42,
             "parent_ref": "team",
             "plane": "model",
             "presentation": null,
@@ -8178,7 +7676,7 @@
             "kind": "skill",
             "members": [],
             "name": "assign",
-            "ordinal": 42,
+            "ordinal": 43,
             "parent_ref": "team",
             "plane": "model",
             "presentation": null,
@@ -8201,7 +7699,7 @@
             "kind": "skill",
             "members": [],
             "name": "organize",
-            "ordinal": 43,
+            "ordinal": 44,
             "parent_ref": "team",
             "plane": "model",
             "presentation": null,
@@ -8227,7 +7725,7 @@
             "kind": "skill",
             "members": [],
             "name": "gaps",
-            "ordinal": 44,
+            "ordinal": 45,
             "parent_ref": "team",
             "plane": "model",
             "presentation": null,
@@ -8247,7 +7745,7 @@
           },
           {
             "dependents": [],
-            "description": "Ingest, enrich, triage and deliver connector events; not document storage.",
+            "description": "Ingest, triage and deliver connector events; not document storage.",
             "extensions": {},
             "kind": "role",
             "members": [
@@ -8268,11 +7766,6 @@
               },
               {
                 "kind": "tool",
-                "ref": "information/enrich-event",
-                "slot": "tool"
-              },
-              {
-                "kind": "tool",
                 "ref": "information/triage-event",
                 "slot": "tool"
               },
@@ -8283,17 +7776,17 @@
               }
             ],
             "name": "information",
-            "ordinal": 6,
+            "ordinal": 5,
             "parent_ref": null,
             "plane": "model",
             "presentation": {
-              "description": "接收、丰富、分流和投递连接器事件；不存储文档。",
+              "description": "接收、分流和投递连接器事件；不存储文档。",
               "title": "信息"
             },
             "ref": "information",
             "role": {
-              "authored_instructions": "This capability is operated by an explicitly connected Information processor. Every transport envelope enters ingest first; Information enrichment only adds evidence; the Officer alone records triage and may then queue an Information Outbox delivery.",
-              "effective_instructions": "This capability is operated by an explicitly connected Information processor. Every transport envelope enters ingest first; Information enrichment only adds evidence; the Officer alone records triage and may then queue an Information Outbox delivery.",
+              "authored_instructions": "This capability is operated by an explicitly connected Information processor. Every transport envelope enters ingest first; the Officer alone records triage and may then queue an Information Outbox delivery.",
+              "effective_instructions": "This capability is operated by an explicitly connected Information processor. Every transport envelope enters ingest first; the Officer alone records triage and may then queue an Information Outbox delivery.",
               "post_process_ref": null,
               "pre_process_ref": null
             },
@@ -8423,43 +7916,12 @@
           },
           {
             "dependents": [],
-            "description": "Run Information's enrichment stage to extract usable text and source evidence.",
-            "extensions": {},
-            "kind": "tool",
-            "members": [],
-            "name": "enrich-event",
-            "ordinal": 3,
-            "parent_ref": "information",
-            "plane": "model",
-            "presentation": null,
-            "ref": "information/enrich-event",
-            "role": null,
-            "skill": null,
-            "tool": {
-              "execution_available": true,
-              "input_schema": {
-                "properties": {
-                  "event_id": {
-                    "type": "string"
-                  }
-                },
-                "required": [
-                  "event_id"
-                ],
-                "type": "object"
-              },
-              "read_only": false
-            },
-            "uses": []
-          },
-          {
-            "dependents": [],
             "description": "Record InfoInteractionOfficer's value, priority and action decision for one event.",
             "extensions": {},
             "kind": "tool",
             "members": [],
             "name": "triage-event",
-            "ordinal": 4,
+            "ordinal": 3,
             "parent_ref": "information",
             "plane": "model",
             "presentation": null,
@@ -8506,7 +7968,7 @@
             "kind": "tool",
             "members": [],
             "name": "queue-delivery",
-            "ordinal": 5,
+            "ordinal": 4,
             "parent_ref": "information",
             "plane": "model",
             "presentation": null,
@@ -8593,7 +8055,7 @@
               }
             ],
             "name": "automation",
-            "ordinal": 7,
+            "ordinal": 6,
             "parent_ref": null,
             "plane": "model",
             "presentation": {
@@ -9301,7 +8763,7 @@
               }
             ],
             "name": "account",
-            "ordinal": 8,
+            "ordinal": 7,
             "parent_ref": null,
             "plane": "model",
             "presentation": {
@@ -9645,7 +9107,7 @@
           },
           {
             "dependents": [],
-            "description": "Manage unattended work and external service connections supplied by persistent Agent providers; not Code Agent Sessions, Machines, or Team tools.",
+            "description": "Manage unattended work supplied by persistent Agent providers; not Code Agent Sessions or Team tools.",
             "extensions": {},
             "kind": "role",
             "members": [
@@ -9660,28 +9122,23 @@
                 "slot": "child"
               },
               {
-                "kind": "role",
-                "ref": "resident/connections",
-                "slot": "child"
-              },
-              {
                 "kind": "tool",
                 "ref": "resident/manifest",
                 "slot": "tool"
               }
             ],
             "name": "resident",
-            "ordinal": 9,
+            "ordinal": 8,
             "parent_ref": null,
             "plane": "model",
             "presentation": {
-              "description": "记录 Agent 自己运行的自动化和外部服务连接；OC 不运行、不触发。",
+              "description": "记录 Agent 自己运行的自动化；OC 不运行、不触发。",
               "title": "常驻能力"
             },
             "ref": "resident",
             "role": {
-              "authored_instructions": "Use providers to inspect which persistent Agent runtimes are bound and what they can currently offer. Use automations for unattended definitions and their runs. Use connections for external channels, data sources, and applications reachable through those providers. Treat every returned ref as opaque. Provider unavailability never proves that its objects do not exist. Read the target and its supported_actions before a write, never send raw credentials, and re-read owner truth after every write receipt. Machine identity belongs to infrastructure, Code Agent Sessions belong to hands, and Team tool routing belongs to agentgateway.",
-              "effective_instructions": "Use providers to inspect which persistent Agent runtimes are bound and what they can currently offer. Use automations for unattended definitions and their runs. Use connections for external channels, data sources, and applications reachable through those providers. Treat every returned ref as opaque. Provider unavailability never proves that its objects do not exist. Read the target and its supported_actions before a write, never send raw credentials, and re-read owner truth after every write receipt. Machine identity belongs to infrastructure, Code Agent Sessions belong to hands, and Team tool routing belongs to agentgateway.",
+              "authored_instructions": "Use providers to inspect which persistent Agent runtimes are bound and what they can currently offer. Use automations for unattended definitions and their runs. Treat every returned ref as opaque. Provider unavailability never proves that its objects do not exist. Read the target and its supported_actions before a write, never send raw credentials, and re-read owner truth after every write receipt. Code Agent Sessions belong to hands; what an Agent is connected to belongs to its self-description.",
+              "effective_instructions": "Use providers to inspect which persistent Agent runtimes are bound and what they can currently offer. Use automations for unattended definitions and their runs. Treat every returned ref as opaque. Provider unavailability never proves that its objects do not exist. Read the target and its supported_actions before a write, never send raw credentials, and re-read owner truth after every write receipt. Code Agent Sessions belong to hands; what an Agent is connected to belongs to its self-description.",
               "post_process_ref": null,
               "pre_process_ref": null
             },
@@ -9792,8 +9249,7 @@
           },
           {
             "dependents": [
-              "resident/providers/diagnose-provider",
-              "resident/connections/diagnose-connection"
+              "resident/providers/diagnose-provider"
             ],
             "description": "Read one provider's declaration, offers, observation evidence, and freshness.",
             "extensions": {},
@@ -10363,235 +9819,12 @@
           },
           {
             "dependents": [],
-            "description": "Inspect external channels, data sources, and applications reachable through Resident providers.",
-            "extensions": {},
-            "kind": "role",
-            "members": [
-              {
-                "kind": "skill",
-                "ref": "resident/connections/diagnose-connection",
-                "slot": "skill"
-              },
-              {
-                "kind": "tool",
-                "ref": "resident/connections/list",
-                "slot": "tool"
-              },
-              {
-                "kind": "tool",
-                "ref": "resident/connections/get",
-                "slot": "tool"
-              },
-              {
-                "kind": "tool",
-                "ref": "resident/connections/report-observation",
-                "slot": "tool"
-              }
-            ],
-            "name": "connections",
-            "ordinal": 2,
-            "parent_ref": "resident",
-            "plane": "model",
-            "presentation": null,
-            "ref": "resident/connections",
-            "role": {
-              "authored_instructions": "A Resident Connection is a provider-facing external integration, not an OC Machine, program credential, or Team tool route. List first, then get the exact connection_ref. Distinguish declaration from live evidence and preserve stale or unavailable state. Never expose raw credentials, never treat a configured file as proof of connectivity, and never infer that an Information event was processed merely because its ingress is connected.",
-              "effective_instructions": "A Resident Connection is a provider-facing external integration, not an OC Machine, program credential, or Team tool route. List first, then get the exact connection_ref. Distinguish declaration from live evidence and preserve stale or unavailable state. Never expose raw credentials, never treat a configured file as proof of connectivity, and never infer that an Information event was processed merely because its ingress is connected.",
-              "post_process_ref": null,
-              "pre_process_ref": null
-            },
-            "skill": null,
-            "tool": null,
-            "uses": []
-          },
-          {
-            "dependents": [],
-            "description": "Determine whether a Resident external connection is usable and why it is not.",
-            "extensions": {},
-            "kind": "skill",
-            "members": [],
-            "name": "diagnose-connection",
-            "ordinal": 0,
-            "parent_ref": "resident/connections",
-            "plane": "model",
-            "presentation": null,
-            "ref": "resident/connections/diagnose-connection",
-            "role": null,
-            "skill": {
-              "authored_instructions": "1. List Connections while preserving source warnings. 2. Get the exact connection_ref and its Provider. 3. Compare declaration, authorization state, last passive evidence, freshness, and supported_actions. 4. Separate provider outage, expired authorization, connector failure, and downstream Information processing failure. 5. Report evidence and the narrowest next action; do not send a test message or change configuration while diagnosing.",
-              "effective_instructions": "1. List Connections while preserving source warnings. 2. Get the exact connection_ref and its Provider. 3. Compare declaration, authorization state, last passive evidence, freshness, and supported_actions. 4. Separate provider outage, expired authorization, connector failure, and downstream Information processing failure. 5. Report evidence and the narrowest next action; do not send a test message or change configuration while diagnosing."
-            },
-            "tool": null,
-            "uses": [
-              "resident/connections/list",
-              "resident/connections/get",
-              "resident/providers/get"
-            ]
-          },
-          {
-            "dependents": [
-              "resident/connections/diagnose-connection"
-            ],
-            "description": "List sanitized Resident external connections without private configuration.",
-            "extensions": {},
-            "kind": "tool",
-            "members": [],
-            "name": "list",
-            "ordinal": 1,
-            "parent_ref": "resident/connections",
-            "plane": "model",
-            "presentation": null,
-            "ref": "resident/connections/list",
-            "role": null,
-            "skill": null,
-            "tool": {
-              "execution_available": true,
-              "input_schema": {
-                "properties": {
-                  "cursor": {
-                    "anyOf": [
-                      {
-                        "type": "string"
-                      },
-                      {
-                        "type": "null"
-                      }
-                    ],
-                    "default": null
-                  },
-                  "direction": {
-                    "default": "",
-                    "type": "string"
-                  },
-                  "kind": {
-                    "default": "",
-                    "type": "string"
-                  },
-                  "limit": {
-                    "default": 100,
-                    "type": "integer"
-                  },
-                  "provider_ref": {
-                    "default": "",
-                    "type": "string"
-                  },
-                  "state": {
-                    "default": "",
-                    "type": "string"
-                  }
-                },
-                "type": "object"
-              },
-              "read_only": true
-            },
-            "uses": []
-          },
-          {
-            "dependents": [
-              "resident/connections/diagnose-connection"
-            ],
-            "description": "Read one Connection's declaration, provider, evidence, freshness, and supported actions.",
-            "extensions": {},
-            "kind": "tool",
-            "members": [],
-            "name": "get",
-            "ordinal": 2,
-            "parent_ref": "resident/connections",
-            "plane": "model",
-            "presentation": null,
-            "ref": "resident/connections/get",
-            "role": null,
-            "skill": null,
-            "tool": {
-              "execution_available": true,
-              "input_schema": {
-                "properties": {
-                  "connection_ref": {
-                    "type": "string"
-                  }
-                },
-                "required": [
-                  "connection_ref"
-                ],
-                "type": "object"
-              },
-              "read_only": true
-            },
-            "uses": []
-          },
-          {
-            "dependents": [],
-            "description": "Report bounded health and authorization evidence for a Connection owned by this Provider principal.",
-            "extensions": {},
-            "kind": "tool",
-            "members": [],
-            "name": "report-observation",
-            "ordinal": 3,
-            "parent_ref": "resident/connections",
-            "plane": "model",
-            "presentation": null,
-            "ref": "resident/connections/report-observation",
-            "role": null,
-            "skill": null,
-            "tool": {
-              "execution_available": true,
-              "input_schema": {
-                "properties": {
-                  "connection_ref": {
-                    "type": "string"
-                  },
-                  "declaration": {
-                    "additionalProperties": true,
-                    "type": "object"
-                  },
-                  "detail_code": {
-                    "type": "string"
-                  },
-                  "evidence_digest": {
-                    "type": "string"
-                  },
-                  "generation": {
-                    "exclusiveMinimum": 0,
-                    "type": "integer"
-                  },
-                  "idempotency_key": {
-                    "type": "string"
-                  },
-                  "observed_at": {
-                    "type": "string"
-                  },
-                  "provider_ref": {
-                    "type": "string"
-                  },
-                  "state": {
-                    "type": "string"
-                  }
-                },
-                "required": [
-                  "provider_ref",
-                  "connection_ref",
-                  "generation",
-                  "observed_at",
-                  "state",
-                  "evidence_digest",
-                  "detail_code",
-                  "declaration",
-                  "idempotency_key"
-                ],
-                "type": "object"
-              },
-              "read_only": false
-            },
-            "uses": []
-          },
-          {
-            "dependents": [],
-            "description": "Read the sanitized Resident provider, offer, automation, and connection summary.",
+            "description": "Read the sanitized Resident provider, offer, and automation summary.",
             "extensions": {},
             "kind": "tool",
             "members": [],
             "name": "manifest",
-            "ordinal": 3,
+            "ordinal": 2,
             "parent_ref": "resident",
             "plane": "model",
             "presentation": null,
@@ -10621,7 +9854,7 @@
               }
             ],
             "name": "audit",
-            "ordinal": 10,
+            "ordinal": 9,
             "parent_ref": null,
             "plane": "model",
             "presentation": {
@@ -10717,7 +9950,6 @@
           "project",
           "reconciliation",
           "work",
-          "infrastructure",
           "team",
           "information",
           "automation",
@@ -10753,9 +9985,9 @@
           "name": "one-creator-architecture",
           "view": "model"
         },
-        "content_digest": "sha256:b415acf0a347c8a6d9b467ad2afd93b63235dadf0c23f64804c743fa58057d87",
+        "content_digest": "sha256:9f8c3957732f25760c3c5641c98f4de2bcb25eb383fd0422d5ab8354fd9e1b93",
         "counts": {
-          "role": 17,
+          "role": 16,
           "skill": 1,
           "tool": 5
         },
@@ -10824,7 +10056,7 @@
             "parent_ref": null,
             "plane": "model",
             "presentation": {
-              "description": "按稳定的产品职责和权威边界阅读 One Creator。",
+              "description": "按稳定的产品职责和权威边界阅读 OC。",
               "title": "系统架构"
             },
             "ref": "one-creator-system",
@@ -11215,8 +10447,8 @@
             "presentation": null,
             "ref": "one-creator-system/resident-capabilities",
             "role": {
-              "authored_instructions": "OC exposes one stable Resident domain for persistent Provider declarations, unattended Automation Definitions and Runs, and external Connections. Providers remain replaceable runtime components: API-managed adapters may execute control commands, while Agent-reported adapters only record bounded observations through OC MCP. Provider instances are dynamic data below the Runtime resident Role, never vendor-specific Architecture Roles. Machine, Hands, Information Event and Team agentgateway authority remain separate.",
-              "effective_instructions": "OC exposes one stable Resident domain for persistent Provider declarations, unattended Automation Definitions and Runs, and external Connections. Providers remain replaceable runtime components: API-managed adapters may execute control commands, while Agent-reported adapters only record bounded observations through OC MCP. Provider instances are dynamic data below the Runtime resident Role, never vendor-specific Architecture Roles. Machine, Hands, Information Event and Team agentgateway authority remain separate.",
+              "authored_instructions": "OC exposes one stable Resident domain for persistent Provider declarations and unattended Automation Definitions and Runs. Providers remain replaceable runtime components: API-managed adapters may execute control commands, while Agent-reported adapters only record bounded observations through OC MCP. Provider instances are dynamic data below the Runtime resident Role, never vendor-specific Architecture Roles. Hands and Information Event authority remain separate.",
+              "effective_instructions": "OC exposes one stable Resident domain for persistent Provider declarations and unattended Automation Definitions and Runs. Providers remain replaceable runtime components: API-managed adapters may execute control commands, while Agent-reported adapters only record bounded observations through OC MCP. Provider instances are dynamic data below the Runtime resident Role, never vendor-specific Architecture Roles. Hands and Information Event authority remain separate.",
               "post_process_ref": null,
               "pre_process_ref": null
             },
@@ -11331,7 +10563,7 @@
                     "classification": "deployment-declaration",
                     "key": "deployment",
                     "owner": "Operations",
-                    "source": "oc_app/modules/operations/adapters/declaration_data/core/deployed_units.yaml"
+                    "source": "tools/architecture/contracts/system/owners.yaml"
                   }
                 ]
               }
@@ -11432,11 +10664,6 @@
               {
                 "kind": "role",
                 "ref": "one-creator-business/work",
-                "slot": "child"
-              },
-              {
-                "kind": "role",
-                "ref": "one-creator-business/infrastructure",
                 "slot": "child"
               },
               {
@@ -11575,39 +10802,6 @@
           },
           {
             "dependents": [],
-            "description": "Own machine identity and assurance exposed to OC business policy.",
-            "extensions": {
-              "one-creator/source": {
-                "items": [
-                  {
-                    "classification": "runtime-domain-projection",
-                    "key": "business-domain-catalog",
-                    "owner": "OC App owner modules",
-                    "source": "oc_app/bootstrap/application.py"
-                  }
-                ]
-              }
-            },
-            "kind": "role",
-            "members": [],
-            "name": "infrastructure",
-            "ordinal": 3,
-            "parent_ref": "one-creator-business",
-            "plane": "model",
-            "presentation": null,
-            "ref": "one-creator-business/infrastructure",
-            "role": {
-              "authored_instructions": "Runtime owner: Infrastructure. Machine declarations are stable authority; live Host and Session readiness belongs to the responsible provider. Representative Runtime capability: `infrastructure/machines/get`. This Architecture node is context only: it has no Binding and cannot invoke the Runtime capability. Execution requires a separate authorized Runtime MCP session.",
-              "effective_instructions": "Runtime owner: Infrastructure. Machine declarations are stable authority; live Host and Session readiness belongs to the responsible provider. Representative Runtime capability: `infrastructure/machines/get`. This Architecture node is context only: it has no Binding and cannot invoke the Runtime capability. Execution requires a separate authorized Runtime MCP session.",
-              "post_process_ref": null,
-              "pre_process_ref": null
-            },
-            "skill": null,
-            "tool": null,
-            "uses": []
-          },
-          {
-            "dependents": [],
             "description": "Own Profiles, Hands, Skills, roster composition, and declaration decisions.",
             "extensions": {
               "one-creator/source": {
@@ -11624,7 +10818,7 @@
             "kind": "role",
             "members": [],
             "name": "team",
-            "ordinal": 4,
+            "ordinal": 3,
             "parent_ref": "one-creator-business",
             "plane": "model",
             "presentation": null,
@@ -11657,7 +10851,7 @@
             "kind": "role",
             "members": [],
             "name": "account",
-            "ordinal": 5,
+            "ordinal": 4,
             "parent_ref": "one-creator-business",
             "plane": "model",
             "presentation": null,
@@ -11690,7 +10884,7 @@
             "kind": "role",
             "members": [],
             "name": "audit",
-            "ordinal": 6,
+            "ordinal": 5,
             "parent_ref": "one-creator-business",
             "plane": "model",
             "presentation": null,

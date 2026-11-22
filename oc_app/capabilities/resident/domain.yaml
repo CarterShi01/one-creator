@@ -1,13 +1,12 @@
 schema_version: 1
 domain: resident
 title: Resident
-summary: Provider-neutral projection of persistent Agent automations and external connections.
+summary: Provider-neutral projection of persistent Agent automations.
 truth:
   kind: aggregate-facade
   owner: resident
   sources:
     - storage://oc.object-db/oc_resident_report
-    - api://information.connections
 invariants:
   - Contexture nodes are static; runtime discovery changes data, never the graph.
   - Every dynamic object is addressed by an opaque canonical ref.

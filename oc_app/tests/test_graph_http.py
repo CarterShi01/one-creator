@@ -69,7 +69,6 @@ async def journey(*, team_root=False):
         patch.dict(os.environ, {
             "OC_RUNTIME_PROFILE": "personal",
             "OC_ACCOUNT_SESSION_SECRET": SECRET,
-            "OC_EXPERTCOMPOSE_URL": "", "OC_EXPERTCOMPOSE_RELEASE_MANIFEST": "",
             "OC_AUTHORIZATION_ENFORCED": "1",
         }),
         FileJournal.open(Path(directory) / "journal", schema=schema) as journal,
@@ -178,14 +177,16 @@ async def journey(*, team_root=False):
 
         services.distribution_api = DistributionApplication(
             MaterialRelease(), services.distribution_api.launcher_renderer,
-            services.distribution_api.audit,
         )
         surface = build_http_api(services, authenticator)
         # Test-only explicit translation to existing owner APIs. Production
         # assignment/material consumers are Work, TeamOps and Distribution.
         surface.module_routes.routes += (
             ApiRoute("GET", "/v1/fixture/assignment", "team_api", "resolve_assignment"),
-            ApiRoute("GET", "/v1/fixture/material", "team_api", "capability_material"),
+            ApiRoute("GET", "/v1/fixture/role", "team_api", "get_role"),
+            # Projects are created by the Agent's project/create action; the
+            # human POST /v1/projects route is gone (round two, 01-4).
+            ApiRoute("POST", "/v1/fixture/project", "project_api", "upsert_project", 201),
         )
         async with bridge.channels.lifespan():
             coordinator = LocalServingCoordinator(
@@ -272,7 +273,7 @@ class ManagedHttpJourneyTests(unittest.IsolatedAsyncioTestCase):
             status, roster = await request(j.app, token=j.token)
             self.assertEqual(status, 200)
             version = roster["roles"][0]["graph_version"]
-            status, project = await request(j.app, method="POST", path="/v1/projects",
+            status, project = await request(j.app, method="POST", path="/v1/fixture/project",
                 token=j.token, body={"slug": "demo", "title": "Demo", "description": "Fixture",
                                      "types": ["worker"]})
             self.assertEqual(status, 201)
@@ -281,18 +282,17 @@ class ManagedHttpJourneyTests(unittest.IsolatedAsyncioTestCase):
                 path="/v1/fixture/assignment?project=demo&assignee=worker")
             self.assertEqual(status, 200)
             self.assertEqual(assignment["profile"]["graph_version"], version)
-            status, material = await request(j.app, token=j.token,
-                path="/v1/fixture/material?kind=role&name=worker")
+            status, role = await request(j.app, token=j.token, path="/v1/fixture/role?name=worker")
             self.assertEqual(status, 200)
-            self.assertGreater(material["bytes"], 0)
+            self.assertEqual(role["graph_version"], version)
             status, _ = await request(j.app, token=j.token, method="POST",
-                path="/v1/projects", body={"slug": "invisible", "expected_revision": 1})
+                path="/v1/fixture/project", body={"slug": "invisible", "expected_revision": 1})
             self.assertEqual(status, 403)
 
     async def test_generation_publish_during_worker_keeps_old_response_then_fresh(self):
         async with journey() as j:
             # Establish the owner-authorized Project used by Distribution.
-            status, _ = await request(j.app, method="POST", path="/v1/projects",
+            status, _ = await request(j.app, method="POST", path="/v1/fixture/project",
                 token=j.token, body={"slug": "demo", "title": "Demo", "description": "Fixture",
                                      "types": ["worker"]})
             self.assertEqual(status, 201)
@@ -441,7 +441,8 @@ class ManagedHttpJourneyTests(unittest.IsolatedAsyncioTestCase):
             status, value = await request(j.app, token=j.token,
                 headers=((b"contexture-select", b"*"), (b"x-graph-selection", b"*")))
             self.assertEqual(status, 200)
-            self.assertEqual(value, {"count": 0, "roles": [], "candidates": [], "groups": {"培养中": 0}})
+            self.assertEqual(value, {"count": 0, "roles": [], "candidates": [],
+                                 "groups": {"内置": 0, "我沉淀的": 0, "培养中": 0}})
 
     async def test_declared_http_consumers_share_scope_and_async_return(self):
         async with journey() as j:
@@ -542,7 +543,7 @@ class ManagedHttpJourneyTests(unittest.IsolatedAsyncioTestCase):
             scopes = [
                 ("GET", "/setup"), ("GET", "/oc"), ("GET", "/v1/account/self"),
                 ("GET", "/v1/notifications/stream"), ("GET", "/v1/messages/stream"),
-                ("POST", "/v1/bootstrap/sessions"),
+                ("POST", "/v1/account/autopilot/registrations"),
             ]
             for method, path in scopes:
                 self.assertFalse(j.app.requires_catalog({"method": method, "path": path}), path)

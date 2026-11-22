@@ -31,7 +31,7 @@ class ReadProjectResource(Tool):
 
 class WriteProjectResource(Tool):
     def __init__(self) -> None:
-        super().__init__(name="write", description="Create or replace one Project Resource with optional etag CAS.")
+        super().__init__(name="write", description="Create one Project Resource; replacing an existing one requires the expected_etag read from it.")
 
     async def invoke(self, project: str, ref: str, body: str,
                      expected_etag: str | None = None) -> dict:
@@ -58,7 +58,7 @@ class ProposeKnowledge(Tool):
     def __init__(self) -> None:
         super().__init__(
             name="propose-knowledge",
-            description="Propose selected Root Task findings for Founder-reviewed Project knowledge.",
+            description="Propose selected Root Task findings as a Project knowledge candidate for the owner to review.",
         )
 
     async def invoke(
@@ -110,7 +110,7 @@ class DecideKnowledgePromotion(Tool):
     def __init__(self) -> None:
         super().__init__(
             name="decide-knowledge-promotion",
-            description="Founder-only approval or rejection of one Project knowledge candidate.",
+            description="Approve or reject one Project knowledge candidate (the owner decides).",
         )
 
     async def invoke(
@@ -138,22 +138,9 @@ class SearchProjectResources(Tool):
         )
 
 
-class IngestProjectAdr(Tool):
-    def __init__(self) -> None:
-        super().__init__(
-            name="ingest-adr",
-            description="Ingest one ADR into an authorized Project's durable Resource tree.",
-        )
-
-    async def invoke(self, project: str, markdown: str) -> dict:
-        return services(self).project_api.ingest_resource_adr(
-            project=project, markdown=markdown,
-        )
-
-
 __all__ = [
     "AppendProjectResource", "DecideKnowledgePromotion", "GetKnowledgePromotion",
-    "IngestProjectAdr", "ListKnowledgePromotions", "ProposeKnowledge",
+    "ListKnowledgePromotions", "ProposeKnowledge",
     "ListProjectResources", "ReadProjectResource", "WriteProjectResource",
     "SearchProjectResources",
 ]

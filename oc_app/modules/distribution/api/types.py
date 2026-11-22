@@ -8,7 +8,6 @@ class DistributionActor:
     principal_id: str
     actor_ref: str
     may_read: bool = False
-    may_write_receipt: bool = False
 
 
 @dataclass(frozen=True, slots=True)

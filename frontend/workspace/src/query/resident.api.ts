@@ -1,12 +1,11 @@
 import type {
   ResidentAutomation,
   ResidentAutomationPage,
-  ResidentConnectionsPage,
   ResidentRunOutput,
   ResidentRunPage,
 } from "@oc/contract/resident";
 import { operationReader } from "./views/client";
-import { residentAutomationDetail, residentAutomations, residentConnections,
+import { residentAutomationDetail, residentAutomations,
   residentRunOutputView, residentRuns } from "./views/routes";
 
 /** Read-only: automations live on Agents; OC records them and never writes or triggers them. */
@@ -16,5 +15,4 @@ export const residentApi = {
   runs: (automationRef: string, signal?: AbortSignal): Promise<ResidentRunPage> => residentRuns(operationReader(), automationRef, signal),
   runOutput: (runRef: string, outputRef = "primary", signal?: AbortSignal): Promise<ResidentRunOutput> =>
     residentRunOutputView(operationReader(), runRef, outputRef, signal),
-  connections: (signal?: AbortSignal): Promise<ResidentConnectionsPage> => residentConnections(operationReader(), signal),
 };

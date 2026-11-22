@@ -83,6 +83,8 @@ NEW_FIXTURE_IDS = {
     "team/assign": "review-fixture-action-team-assign",
     "team/organize": "review-fixture-action-team-organize",
     "team/gaps": "review-fixture-action-team-gaps",
+    # Round two (R1-S6-2): an object-level capture on one member.
+    "team/capture-member": "review-fixture-action-team-capture-member",
 }
 # Roles added after the committed baseline (their bodies are pinned in _PINS).
 NEW_ROLE_FIXTURE_IDS = {
@@ -90,8 +92,15 @@ NEW_ROLE_FIXTURE_IDS = {
     "agent": "review-fixture-added-agent",
     "automation": "review-fixture-added-automation",
     "automation/router": "review-fixture-added-automation-router",
+    # Round two (02-16): the one home of the five Task Context Tools.
+    "work/task-context": "review-fixture-added-work-task-context",
 }
 NEW_TOOL_FIXTURE_IDS = {
+    "work/task-context/list-context": "review-fixture-task-context-list",
+    "work/task-context/read-context": "review-fixture-task-context-read",
+    "work/task-context/append-notes": "review-fixture-task-context-notes",
+    "work/task-context/write-result": "review-fixture-task-context-write-result",
+    "work/task-context/append-result": "review-fixture-task-context-append-result",
     "work/task-lease": "review-fixture-lease-read",
     "work/control-task": "review-fixture-lease-control",
     "work/answer-task-question": "review-fixture-lease-answer",
@@ -145,8 +154,6 @@ def cold_runtime(*, storage_root=None, plan_lease_refresher=None, observed_effec
     with patch.dict(os.environ, {
         "OC_RUNTIME_PROFILE": "personal",
         "OC_ACCOUNT_SESSION_SECRET": "runtime-review-test-session-secret-32-bytes",
-        "OC_EXPERTCOMPOSE_URL": "",
-        "OC_EXPERTCOMPOSE_RELEASE_MANIFEST": "",
     }, clear=False), patch("sqlite3.connect", side_effect=AssertionError("No business SQL")) as sql:
         compiled = compile_application(replace(app, channels=ColdRuntime))
     if observed_effects is not None:
@@ -225,9 +232,9 @@ class RuntimeInstructionReviewTests(unittest.TestCase):
         inventory = review_inventory(compiled, manifest)
         nodes = {ref: node for ref, node in compiled.index.walk() if isinstance(node, (Role, Skill))}
         snapshot = json.loads(INVENTORY.read_text())
-        self.assertEqual(len(nodes), 145)
-        self.assertEqual(len(inventory.source_digests), 145)
-        self.assertEqual(len(inventory.reviews), 145)
+        self.assertEqual(len(nodes), 143)
+        self.assertEqual(len(inventory.source_digests), 143)
+        self.assertEqual(len(inventory.reviews), 143)
         self.assertEqual(set(nodes), set(_PINS))
         self.assertEqual(set(nodes) - {row["ref"] for row in snapshot["programs"]},
                          set(NEW_FIXTURE_IDS) | set(NEW_ROLE_FIXTURE_IDS))
@@ -261,10 +268,10 @@ class RuntimeInstructionReviewTests(unittest.TestCase):
         self.assertTrue(all(count == 0 for count in effects.values()))
         identities = dict(manifest.node_ids)
         self.assertEqual(result.pending_instruction_reviews, ())
-        self.assertEqual(len(result.lowered.literal_inventory), 145)
+        self.assertEqual(len(result.lowered.literal_inventory), 143)
         self.assertTrue(all(row.status == "unreviewed" for row in result.lowered.literal_inventory))
-        self.assertEqual(len(result.plan.definition.nodes), 273)
-        self.assertEqual(len(bridge.execution), 128)
+        self.assertEqual(len(result.plan.definition.nodes), 256)
+        self.assertEqual(len(bridge.execution), 113)
         self.assertEqual(result.plan.definition.as_json()["presentations"]["default_locale"], "zh-CN")
         self.assertEqual(bridge.contracts.locale, "zh-CN")
         for ref, node in compiled.index.walk():
@@ -301,7 +308,7 @@ class RuntimeInstructionReviewTests(unittest.TestCase):
             self.assertEqual(hashlib.sha256(node.instructions.encode()).hexdigest(), _PINS[ref])
         inventory = review_inventory(compiled, manifest)
         result, bridge = cold_shadow(compiled, manifest, catalog, inventory.reviews)
-        self.assertEqual(len(bridge.execution), 128)
+        self.assertEqual(len(bridge.execution), 113)
         self.assertEqual(result.pending_instruction_reviews, ())
         scan = nodes["team/security/secret-scan"]
         assert isinstance(scan, Skill)
@@ -345,7 +352,7 @@ class RuntimeInstructionReviewTests(unittest.TestCase):
             self.assertEqual(rebuilt, node.instructions)
             self.assertTrue(set(targets) <= set(identities.values()))
             converted += len(targets)
-        self.assertEqual(converted, 138)
+        self.assertEqual(converted, 137)
 
     def test_prompt_business_resource_cli_paths_and_external_hand_names_stay_text(self):
         compiled, manifest, _ = cold_runtime()

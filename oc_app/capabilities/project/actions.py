@@ -109,13 +109,23 @@ ACTIONS = (
     Action(
         module="project", name="trash", title="回收", target="project", kind="direct",
         command="project.trash", group="organize", order=60,
-        hint="把当前这一页或目录移进回收站，随后可以恢复。",
+        hint="回收当前这一页或目录：它记进项目的历史，可以从历史恢复。",
     ),
     Action(
-        # The page calls POST /v1/projects/archive (pause and resume sit beside it).
+        # The page calls POST /v1/projects/pause; resume and archive sit beside it.
+        module="project", name="pause", title="暂停", target="project", kind="direct",
+        command="project.pause", group="organize", order=64,
+        hint="暂停这个项目：它不再算作进行中，资料照常可读写，随时可以继续。",
+    ),
+    Action(
+        module="project", name="resume", title="继续", target="project", kind="direct",
+        command="project.resume", group="organize", order=66,
+        hint="让暂停的项目回到进行中。",
+    ),
+    Action(
         module="project", name="archive", title="归档", target="project", kind="direct",
         command="project.archive", group="organize", order=70,
-        hint="把这个项目归档：它不再出现在进行中的项目里，资料保持不变。",
+        hint="把这个项目归档：不能撤回，资料变为只读，它不再出现在进行中的项目里。",
     ),
     Action(
         module="project", name="history", title="历史", target="project", kind="direct",

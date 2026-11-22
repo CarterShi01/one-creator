@@ -30,7 +30,9 @@ class WorkHttpQuery(QueryController):
         values = query_values(scope)
         project = values.get("project") or None
         try:
-            default_limit = 100 if path.endswith("dag") else 20 if path.endswith("board") else 500
+            # ``/context`` reads a byte budget; its default matches the MCP read.
+            default_limit = (100 if path.endswith("dag") else 20 if path.endswith("board")
+                             else 262_144 if path.endswith("context") else 500)
             limit = int(values.get("limit") or default_limit)
         except ValueError:
             await send_json(send, 400, {"error": "invalid_limit"})
@@ -56,7 +58,7 @@ class WorkHttpQuery(QueryController):
                 project=project, include_archived=include_archived, limit=limit,
             )
         else:
-            call = lambda: self.api.get_task(task_id, project=project)
+            call = lambda: self.api.task_view(task_id, project=project)
         await self.invoke(scope, send, call)
         return True
 
