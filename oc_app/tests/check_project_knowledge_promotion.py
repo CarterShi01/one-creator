@@ -73,10 +73,6 @@ def main() -> int:
             context_factory=content.project_context_factory,
             require_content_ready=content.store.require_ready,
             authorize=lambda slug, write: actor[0].principal_id,
-            workspace=lambda _slug: {
-                "workspace_ref": "workspace://demo", "machine_ref": "machine://sg2",
-                "workspace": "/srv/demo", "verification": "confirmed",
-            },
         )
         messages = Messages()
         actor = [ProjectKnowledgeActor("agent", allowed_projects=("demo",))]
@@ -160,37 +156,18 @@ def main() -> int:
             slug="demo", document_policy=policy,
             expected_revision=current["revision"],
         )
-        git_proposal = knowledge.propose(
-            project="demo", task_id=task["id"], genre="design",
-            path="architecture/stable-api.md", title="Stable API design",
-            body="# Design\n\nKeep the boundary small.",
-            source_refs=[findings["ref"]], idempotency_key="stable-api-design-v1",
-        )["promotion"]
-        git_approved = knowledge.decide(
-            git_proposal["promotion_id"], decision="approve",
-            expected_revision=git_proposal["revision"],
-        )["promotion"]
-        assert git_approved["state"] == "approved"
-        manifest = git_approved["application_manifest"]
-        assert manifest["relative_path"] == "docs/design/architecture/stable-api.md"
-        assert manifest["machine_ref"] == "machine://sg2"
-        assert manifest["workspace"] == "/srv/demo"
-        opened = knowledge.get(git_approved["promotion_id"], include_draft=True)
-        assert "OC provenance" in opened["application_body"]
-        receipt = {
-            "schema_version": "oc.project-knowledge-receipt/1",
-            "promotion_id": git_approved["promotion_id"],
-            "manifest_digest": manifest["manifest_digest"],
-            "target_ref": git_approved["target_ref"],
-            "document_digest": manifest["document_digest"],
-            "commit": "abcdef1234567890",
-        }
-        applied = knowledge.record_receipt(
-            git_approved["promotion_id"], receipt=receipt,
-            expected_revision=git_approved["revision"],
-        )["promotion"]
-        assert applied["state"] == "applied"
-        assert applied["receipt"]["commit"] == "abcdef1234567890"
+        # Execution workspaces are gone, so a Git-routed genre has no writable target.
+        try:
+            knowledge.propose(
+                project="demo", task_id=task["id"], genre="design",
+                path="architecture/stable-api.md", title="Stable API design",
+                body="# Design\n\nKeep the boundary small.",
+                source_refs=[findings["ref"]], idempotency_key="stable-api-design-v1",
+            )
+        except RuntimeError as error:
+            assert "no confirmed workspace" in str(error)
+        else:
+            raise AssertionError("a Git-routed promotion was accepted without a workspace")
 
         try:
             knowledge.propose(
@@ -219,7 +196,7 @@ def main() -> int:
         else:
             raise AssertionError("knowledge was proposed into an archived Project")
 
-    print("Project Knowledge: Task draft, Founder decision, Resource apply and Git receipt pass")
+    print("Project Knowledge: Task draft, Founder decision and Resource apply pass")
     return 0
 
 

@@ -7,7 +7,6 @@ does not create the Task under test: that business action must come from the UI.
 from __future__ import annotations
 
 import argparse
-import hashlib
 import os
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -19,14 +18,12 @@ from oc_app.modules.message.domain import canonical_message
 from oc_app.modules.information.adapters import ObjectDbInformationRepository
 from oc_app.modules.information.domain import canonical_event
 from oc_app.modules.project.adapters import ObjectDbKnowledgePromotionRepository
-from oc_app.modules.project.adapters import ObjectDbProjectWorkspaceRepository
 from oc_app.modules.project.adapters.objectdb_repository import ObjectDbProjectRepository
 from oc_app.modules.project.adapters.content_storage import ContentProjectContextStorage
 from oc_app.modules.work.adapters.task_context_storage import ContentTaskContextStorage
 from oc_app.modules.project.context_storage import ProjectContextStorage
 from oc_app.modules.project.domain import KnowledgePromotion
 from oc_app.modules.project.domain.entities import Project
-from oc_app.modules.project.domain.workspace import ProjectWorkspace, WorkspaceInstance, workspace_ref
 from oc_app.modules.project.policies.knowledge_promotion import promotion_decision
 from oc_app.modules.team.adapters.filesystem import JsonDraftRepository
 from oc_app.modules.work.adapters import ObjectDbWorkStore
@@ -122,38 +119,6 @@ def seed(root: Path) -> None:
         "memory.md",
         "当前验收顺序以 Founder 业务递进为准；任务执行材料必须经过人工判断后才能提升为长期项目知识。",
         title="系统 E2E 项目记忆",
-    )
-
-    # The Project Binding an enrolled client normally reports for its workspace.
-    workspace = "/workspaces/system-e2e"
-    root_fingerprint = hashlib.sha256(workspace.encode("utf-8")).hexdigest()
-    workspace_repository = ObjectDbProjectWorkspaceRepository(factory=runtime.relational)
-    ref = workspace_ref(machine_ref, workspace)
-    workspace_repository.put_instance(
-        WorkspaceInstance(
-            workspace_ref=ref,
-            machine_ref=machine_ref,
-            workspace=workspace,
-            project=FIXTURE_PROJECT,
-            root_fingerprint=root_fingerprint,
-            verification="bound",
-            observed_by="project-binding",
-            revision=1,
-            first_seen_at=timestamp,
-            last_seen_at=timestamp,
-        ),
-        expected_revision=None,
-    )
-    workspace_repository.put(
-        ProjectWorkspace(
-            project=FIXTURE_PROJECT, workspace_ref=ref,
-            machine_ref=machine_ref, workspace=workspace,
-            verification="confirmed", root_fingerprint=root_fingerprint,
-            revision=1, created_by=f"principal://{FIXTURE_USER}",
-            updated_by=f"principal://{FIXTURE_USER}",
-            created_at=timestamp, updated_at=timestamp,
-        ),
-        expected_revision=None,
     )
 
     # Knowledge-promotion review begins after an agent has completed a real

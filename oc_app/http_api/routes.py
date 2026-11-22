@@ -60,13 +60,6 @@ HUMAN_ROUTES = (
     ApiRoute("POST", "/v1/reconciliation/binding", "reconciliation_api", "put_binding"),
     ApiRoute("POST", "/v1/reconciliation/binding/state", "reconciliation_api", "set_binding_state"),
     ApiRoute("POST", "/v1/reconciliation/binding/trigger", "reconciliation_api", "trigger_binding", 201),
-    ApiRoute("GET", "/v1/project-workspaces", "project_workspace_api", "list_workspaces"),
-    ApiRoute("GET", "/v1/workspaces", "project_workspace_api", "list_workspace_instances"),
-    ApiRoute("GET", "/v1/project-workspace", "project_workspace_api", "get_workspace"),
-    ApiRoute("POST", "/v1/project-workspace", "project_workspace_api", "set_workspace"),
-    ApiRoute("POST", "/v1/project-workspace/select", "project_workspace_api", "select_workspace"),
-    ApiRoute("POST", "/v1/project-workspace/confirm", "project_workspace_api", "confirm_workspace"),
-    ApiRoute("POST", "/v1/project-workspace/revoke", "project_workspace_api", "revoke_workspace"),
     ApiRoute("GET", "/v1/project-documents/policy", "project_api", "get_document_policy"),
     ApiRoute("POST", "/v1/project-documents/policy", "project_api", "replace_document_policy"),
     ApiRoute("GET", "/v1/project-documents/target", "project_api", "resolve_document_target"),
@@ -166,12 +159,4 @@ HUMAN_ROUTES = (
     ApiRoute("GET", "/v1/operations/validate", "operations_api", "validate"),
 )
 
-# OC Client reports what it observes on its machine with its client-device
-# credential. This narrow surface is not part of the general human route set;
-# the Client credential carries only ``runtime.infrastructure`` here.
-CLIENT_ROUTES = (
-    ApiRoute("POST", "/v1/workspaces/observe", "project_workspace_api", "observe_workspace",
-             public=True),
-)
-
-__all__ = ["CLIENT_ROUTES", "HUMAN_ROUTES", "ApiRoute"]
+__all__ = ["HUMAN_ROUTES", "ApiRoute"]

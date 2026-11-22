@@ -63,7 +63,7 @@ Agent 与机器的边界上维护可授权、可携带、可复用的业务事�
 |---|---|---|---|
 | 获得自己的 OC 实例 | 安装形态、平台与通道决定能否取得可运行产物；连接服务器不等于获得一台执行 Agent | [开始使用](../handbook/00-start-here.md)、[连接与机器](../handbook/02-connect-machine.md) | [实例部署](../design/50-delivery/instance-deployment.md)、[交付门](../design/50-delivery/delivery.md) |
 | 受授权地访问与协作 | 登录、成员/资源授权、程序凭据分别生效；知道地址不等于有权限 | [账号](../handbook/01-account.md)、[所有者管理](../handbook/14-owner-administration.md) | [身份与协作模块](../design/20-modules/collaboration.md)、[授权边界](../design/10-application/security.md) |
-| 组织 Project 与可复用上下文 | 创建交给 Agent；页面整理项目和材料；真实目录需授权与现场证明 | [方向](../handbook/03-direction.md)、[Project](../handbook/04-project.md) | [项目模型](../design/20-modules/portfolio.md)、[目录生命周期](../design/20-modules/project-workspace-lifecycle.md) |
+| 组织 Project 与可复用上下文 | 创建交给 Agent；页面整理项目和材料 | [方向](../handbook/03-direction.md)、[Project](../handbook/04-project.md) | [项目模型](../design/20-modules/portfolio.md) |
 | 规划和跟踪工作 | 页面有「我来推进」「交给 Agent」「自动驾驶」选项；创建等待不代表已执行，自动 Task 的完成受租约和证据约束 | [计划与跟踪](../handbook/07-plan-and-track-work.md)、[选择工作方式](../handbook/05-choose-a-work-mode.md) | [Work](../design/20-modules/work.md) |
 | 在自己的 Agent 中使用 OC | 外部 Agent 接入 Runtime MCP，按身份获得能力；会话、模型和工具由 Agent 自管 | [交互工作](../handbook/08-interactive-work.md) | [MCP](../design/30-interfaces/mcp.md)、[Agent 接入边界](../design/40-runtime/agent-adapters.md) |
 | 让 Agent 领取并交付 Task | 必须有符合资格、主动连接的 Agent；OC App 不代为启动；停止意图不等于强杀 | [自动工作](../handbook/09-automatic-work.md) | [租约与控制 API](../design/30-interfaces/task-automation-api.md)、[租约运行机制](../design/40-runtime/task-automation-runtime.md) |

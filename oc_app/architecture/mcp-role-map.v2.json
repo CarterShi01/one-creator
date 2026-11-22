@@ -1,5 +1,5 @@
 {
-  "content_digest": "sha256:7255fa43a7db1293d2f32c67fc3ceffabd9f3fac9eb45164b3f683431f54f22d",
+  "content_digest": "sha256:387015ac1179c3615df96c807eb77c0b72143eea8ddc6aa02edc164407aecc67",
   "schema": "oc.mcp-role-map/2",
   "surfaces": [
     {
@@ -12,11 +12,11 @@
           "name": "one-creator",
           "view": "model"
         },
-        "content_digest": "sha256:5614aa346df31b10c51d6159870dbd145edf44046499e25372702be2561b7f48",
+        "content_digest": "sha256:5a97c5b6125aabba042da794292947ae34d2efafbbe70ec719d1da6b47c620b1",
         "counts": {
           "role": 76,
           "skill": 67,
-          "tool": 283
+          "tool": 280
         },
         "nodes": [
           {
@@ -97,7 +97,7 @@
           },
           {
             "dependents": [],
-            "description": "Manage the Project tree, lifecycle, resources and workspace bindings; not Tasks.",
+            "description": "Manage the Project tree, lifecycle and resources; not Tasks.",
             "extensions": {},
             "kind": "role",
             "members": [
@@ -169,21 +169,6 @@
               {
                 "kind": "tool",
                 "ref": "project/archive-project",
-                "slot": "tool"
-              },
-              {
-                "kind": "tool",
-                "ref": "project/list-project-workspaces",
-                "slot": "tool"
-              },
-              {
-                "kind": "tool",
-                "ref": "project/select-project-workspace",
-                "slot": "tool"
-              },
-              {
-                "kind": "tool",
-                "ref": "project/revoke-project-workspace",
                 "slot": "tool"
               }
             ],
@@ -1158,7 +1143,7 @@
               "team/area/manage-area-project",
               "team/goal/manage-goal-project"
             ],
-            "description": "Create one Project node after explicit review. A Project may be a durable container without a local workspace; bind one separately only when execution needs it.",
+            "description": "Create one Project node after explicit review.",
             "extensions": {},
             "kind": "tool",
             "members": [],
@@ -1454,141 +1439,6 @@
                 "required": [
                   "slug",
                   "expected_revision"
-                ],
-                "type": "object"
-              },
-              "read_only": false
-            },
-            "uses": []
-          },
-          {
-            "dependents": [],
-            "description": "List observed, bound, stale, and revoked Workspace instances for one Project.",
-            "extensions": {},
-            "kind": "tool",
-            "members": [],
-            "name": "list-project-workspaces",
-            "ordinal": 14,
-            "parent_ref": "project",
-            "plane": "model",
-            "presentation": null,
-            "ref": "project/list-project-workspaces",
-            "role": null,
-            "skill": null,
-            "tool": {
-              "execution_available": true,
-              "input_schema": {
-                "properties": {
-                  "cursor": {
-                    "anyOf": [
-                      {
-                        "type": "string"
-                      },
-                      {
-                        "type": "null"
-                      }
-                    ],
-                    "default": null
-                  },
-                  "limit": {
-                    "default": 50,
-                    "type": "integer"
-                  },
-                  "project": {
-                    "type": "string"
-                  }
-                },
-                "required": [
-                  "project"
-                ],
-                "type": "object"
-              },
-              "read_only": true
-            },
-            "uses": []
-          },
-          {
-            "dependents": [],
-            "description": "Select one active bound Workspace as the Project's default Workspace under CAS.",
-            "extensions": {},
-            "kind": "tool",
-            "members": [],
-            "name": "select-project-workspace",
-            "ordinal": 15,
-            "parent_ref": "project",
-            "plane": "model",
-            "presentation": null,
-            "ref": "project/select-project-workspace",
-            "role": null,
-            "skill": null,
-            "tool": {
-              "execution_available": true,
-              "input_schema": {
-                "properties": {
-                  "expected_revision": {
-                    "anyOf": [
-                      {
-                        "type": "integer"
-                      },
-                      {
-                        "type": "null"
-                      }
-                    ],
-                    "default": null
-                  },
-                  "project": {
-                    "type": "string"
-                  },
-                  "workspace_ref": {
-                    "type": "string"
-                  }
-                },
-                "required": [
-                  "project",
-                  "workspace_ref"
-                ],
-                "type": "object"
-              },
-              "read_only": false
-            },
-            "uses": []
-          },
-          {
-            "dependents": [],
-            "description": "Revoke a Project Workspace binding under CAS, retain audit history, and retire it as the Project's default Workspace.",
-            "extensions": {},
-            "kind": "tool",
-            "members": [],
-            "name": "revoke-project-workspace",
-            "ordinal": 16,
-            "parent_ref": "project",
-            "plane": "model",
-            "presentation": null,
-            "ref": "project/revoke-project-workspace",
-            "role": null,
-            "skill": null,
-            "tool": {
-              "execution_available": true,
-              "input_schema": {
-                "properties": {
-                  "expected_revision": {
-                    "type": "integer"
-                  },
-                  "project": {
-                    "type": "string"
-                  },
-                  "reason": {
-                    "type": "string"
-                  },
-                  "workspace_ref": {
-                    "type": "string"
-                  }
-                },
-                "required": [
-                  "project",
-                  "workspace_ref",
-                  "expected_revision",
-                  "reason"
                 ],
                 "type": "object"
               },

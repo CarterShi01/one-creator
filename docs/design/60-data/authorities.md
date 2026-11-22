@@ -35,14 +35,10 @@ Repository 通过注入的 SQL factory/UoW 执行 owner 事务；
 业务协调经公开面组装，不因同文件可 join 就直接改其他 owner 的私表。
 Task id 是实例全局正整数，Project 为可选关联；任务上下文按 Task id 唯一定位。
 
-## 2. Workspace 是观察和路由，不是另一份项目
+## 2. 不记录执行目录
 
-WorkspaceInstance 表达机器与目录指纹，有 observed/bound、active/revoked 和时间。
-ProjectWorkspace 是 Project 选定的执行机器/根指针，另有确认和路由生命周期。
-Client 的 `.oc/project` 只提供本地提示；可信关联需要 Project Binding 回执证明同机器/根。
-首次合格观察可建立路由，后续观察不静默切换已有路由。
-
-当前路径 schema 接受 `/` 绝对路径，不接受 Windows 盘符路径。
+OC 不保存 Agent 在哪台机器的哪个目录里工作。Project 执行工作区（WorkspaceInstance、ProjectWorkspace）
+和目录绑定票据已于 2026-11 删除，对应的表由 `retired.drop.v3` 删掉。
 “Windows 桌面可运行”不能推导“任意 Windows 执行目录都可绑定”。
 执行根的源码、Git 对象和未跟踪文件仍归用户现场，不归实例 SQL 或安装器所有。
 
@@ -68,6 +64,4 @@ Object DB 备份工具校验结构、完整性和 access-scope 元数据；仅�
 `oc_app/modules/work/adapters/objectdb_store.py:1`、
 `oc_app/modules/work/adapters/objectdb_leases.py:1`、
 `oc_app/modules/account/adapters/sql_store.py:1`、
-`oc_app/modules/project/domain/workspace.py:1`、
-`oc_app/modules/project/application/workspace.py:1`、
 `official/identity/src/home/repository.ts:1`、`storage/sqlite_backup.py:1`。

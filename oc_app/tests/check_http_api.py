@@ -88,19 +88,6 @@ class API:
         self.calls.append(("create_runner", arguments))
         return {"created": True, "runner": {"runner_ref": arguments["runner_ref"]}}
 
-    def set_workspace(self, **arguments):
-        self.calls.append(("set_workspace", arguments))
-        return {"created": True, "workspace": {"project": arguments["project"]}}
-
-    def revoke_workspace(self, project: str, workspace_ref: str,
-                         expected_revision: int, reason: str):
-        arguments = {
-            "project": project, "workspace_ref": workspace_ref,
-            "expected_revision": expected_revision, "reason": reason,
-        }
-        self.calls.append(("revoke_workspace", arguments))
-        return {"changed": True}
-
     def task_lease(self, task_id: str, project: str | None = None, limit: int = 100):
         if self.parallel_barrier is not None:
             self.parallel_barrier.wait(timeout=2)
@@ -280,7 +267,7 @@ async def check() -> None:
         work_api=api, storage_health_api=api, audit_api=api,
         team_ops_api=api,
         infrastructure_api=api, operations_api=api,
-        project_workspace_api=api, work_lease_api=api,
+        work_lease_api=api,
         project_api=api,
         external_tools_api=api,
         actions_api=ActionCatalog(),
@@ -332,19 +319,6 @@ async def check() -> None:
     assert all(set(row) == {"ref", "module", "name", "title", "sentence", "target"}
                for row in work_actions["actions"])
     assert (await request(app, "GET", "/v1/actions"))[1]["count"] == 14
-    workspace = await request(app, "POST", "/v1/project-workspace", body={
-        "project": "demo", "machine_ref": "machine://beijing", "workspace": "/srv/demo",
-    })
-    assert workspace[0] == 200 and workspace[1]["workspace"]["project"] == "demo"
-    revoked = await request(app, "POST", "/v1/project-workspace/revoke", body={
-        "project": "demo", "workspace_ref": "workspace://demo",
-        "expected_revision": 2, "reason": "machine retired",
-    })
-    assert revoked == (200, {"changed": True})
-    assert api.calls[-1] == ("revoke_workspace", {
-        "project": "demo", "workspace_ref": "workspace://demo",
-        "expected_revision": 2, "reason": "machine retired",
-    })
     stopped = await request(app, "POST", "/v1/work/lease/control", body={
         "project": "demo", "task_id": "41", "action": "stop", "note": "wrong approach",
     })

@@ -70,6 +70,9 @@ def assistant_schema_contributions():
 RETIRED_DROPS = (
     # D1: the Project Intent graph.
     ("retired.drop.v2", ("project_intent_node",)),
+    # D2: Project execution workspaces and the old directory-binding tickets.
+    ("retired.drop.v3", ("project_execution_workspace", "workspace_instance",
+                         "project_binding_ticket")),
 )
 
 

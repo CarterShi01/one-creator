@@ -14,12 +14,10 @@ from pathlib import Path
 
 from ..kernel.references import task_ref
 from ..modules.project.adapters import (
-    ObjectDbKnowledgePromotionRepository, ObjectDbProjectBindingRepository, ObjectDbProjectRepository,
-    ObjectDbProjectWorkspaceRepository,
+    ObjectDbKnowledgePromotionRepository, ObjectDbProjectRepository,
 )
 from ..modules.project.application import (
     ProjectApplication, ProjectKnowledgeActor, ProjectKnowledgeApplication,
-    ProjectWorkspaceActor, ProjectWorkspaceApplication,
 )
 from ..modules.project.context_storage import ProjectContextStorage
 from ..modules.project.adapters.content_storage import ContentProjectContextStorage
@@ -193,16 +191,11 @@ class ApplicationServices:
                 principal, slug, collection,
             )
         self.project_repository = ObjectDbProjectRepository(factory=self.relational)
-        self.project_binding_repository = ObjectDbProjectBindingRepository(factory=self.relational)
         self.project_context_storage = ProjectContextStorage(
             authorize=self._project_context_actor,
             context_factory=context_factory,
             require_content_ready=self.content_store.require_ready,
             policy=lambda slug: self.project_repository.project(slug).document_policy,
-            workspace=lambda slug: (
-                self.project_workspace_api.get_workspace(slug).get("workspace")
-                if hasattr(self, "project_workspace_api") else None
-            ),
         )
         self.project_api = ProjectApplication(
             self.project_repository,
@@ -501,32 +494,6 @@ class ApplicationServices:
             ),
         )
         self.team_ops_api.acquisition.target_receipts = self._team_target_receipt
-        self.project_workspace_repository = ObjectDbProjectWorkspaceRepository(factory=self.relational)
-        self.project_workspace_api = ProjectWorkspaceApplication(
-            self.project_workspace_repository,
-            changes=self.resource_changes,
-            actor=lambda: ProjectWorkspaceActor(
-                principal_id=self.caller().principal_id,
-                founder=self.caller().founder,
-                allowed_projects=self.caller().allowed_projects,
-                permissions=self.caller().permissions,
-            ),
-            project_exists=self._project_exists,
-            # A Workspace Machine is either declared infrastructure or a
-            # device-authorized Client Machine of the caller.
-            machine_exists=lambda ref: (
-                ref in self.machine_declarations.machine_refs()
-                or self.account_api.machine_enrolled(self.caller().principal_id, ref)
-            ),
-            clock=self.clock,
-            binding_evidence=self.project_binding_repository.applied_receipt,
-            revoke_binding_evidence=(
-                self.project_binding_repository.revoke_applied_receipts
-            ),
-            runtime_machine_owned=self.account_api.machine_enrolled,
-            access_authorize=self._authorize_project_access,
-            audit=self._audit_workspace,
-        )
         self.work_lease_repository = ObjectDbLeaseRepository(factory=self.relational)
         self.work_lease_api = WorkLeaseApplication(
             self.work_api, self.work_lease_repository,
@@ -671,19 +638,6 @@ class ApplicationServices:
             "agent": (lease.get("holder") or {}).get("agent"),
             "completed_at": (lease.get("close") or {}).get("at"),
         }
-
-    def _audit_workspace(self, event: dict) -> object:
-        canonical = json.dumps(event, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
-        receipt_id = "workspace:" + hashlib.sha256(canonical.encode()).hexdigest()[:32]
-        return self.audit_api.append({
-            "receipt_id": receipt_id,
-            "type": "change",
-            "timestamp": event["timestamp"],
-            "actor": event["actor"],
-            "target_refs": [event["target_ref"]],
-            "outcome": "applied",
-            "evidence_refs": [f"oc-app://project-workspace/revision/{event['revision']}"],
-        })
 
     @staticmethod
     def _credential_facts() -> dict:

@@ -22,8 +22,6 @@ async def check() -> None:
     expected_tools = {
         "project/list-projects", "project/get-project", "project/create-project", "project/update-project", "project/types/resolve", "project/pause-project",
         "project/resume-project", "project/archive-project",
-        "project/list-project-workspaces", "project/select-project-workspace",
-        "project/revoke-project-workspace",
         "project/resource/document-policy", "project/resource/resolve-document",
         "project/resource/update-document-policy",
         "project/resource/list", "project/resource/read", "project/resource/write",

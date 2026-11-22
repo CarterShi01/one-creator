@@ -133,18 +133,6 @@
    "oc.rt.node.683f350867276bc89693"
   ],
   [
-   "project/list-project-workspaces",
-   "oc.rt.node.0c9381a1ea4f52f18530"
-  ],
-  [
-   "project/select-project-workspace",
-   "oc.rt.node.1ff8c975ad774c80982b"
-  ],
-  [
-   "project/revoke-project-workspace",
-   "oc.rt.node.2c607009a81582d74599"
-  ],
-  [
    "reconciliation",
    "oc.rt.node.2f2f99cd103de02e159d"
   ],

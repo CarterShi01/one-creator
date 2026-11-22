@@ -161,8 +161,7 @@ class ManagedHttpApiApplication(HttpApiApplication):
         return any(
             route.method == method and route.path == path and not route.public
             and route.channel in _CATALOG_CHANNELS
-            for routes in (self.module_routes.routes, self.client_routes.routes)
-            for route in routes
+            for route in self.module_routes.routes
         )
 
     async def try_handle(self, scope: dict, receive: Any, send: Any) -> bool:

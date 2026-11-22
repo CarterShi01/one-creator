@@ -24,18 +24,16 @@ last_reconciled: "2026-11-20"
 Agent 接入和独立 Autopilot 有各自平台条件，不能把本机业务 runtime 的依赖结论套到它们身上。
 准确发布状态见[交付分档](delivery.md)，不能从“可构建”写成“用户现可下载”。
 
-## 2. 五个边界
+## 2. 四个边界
 
 | 对象 | 拥有什么 | 不等于 |
 |---|---|---|
 | 官方 Account / Home | 经身份验证的官方账号、实例认领、方案、激活与组件偏好 | 私有业务用户表、Project 内容或可任意登录所有实例的万能 token |
 | 私有实例 Account | 实例自己的用户、凭据、设备会话和授权关系 | 官方 Home session |
 | Project | 业务关联、上下文与访问范围 | 某台机器上的文件夹；Task 也可没有 Project |
-| 执行 Workspace | 某机器上报的根、指纹、绑定证据及 Project 选定路由 | 账户、整个 Storage 或自动备份范围 |
 | Storage | 实例受管路径、SQL、正文和恢复材料的物理保管 | 业务授权或供应商 Home |
 
-官方 Home 的 UI 可能用 Workspace 指代用户工作面；它不是 Project 模块的
-机器执行目录实体。目录观察可未绑定；可信绑定需同机器/根的 Project Binding 回执。
+官方 Home 的 UI 可能用 Workspace 指代用户工作面；OC 不登记机器上的执行目录。
 
 ## 3. 登录、认领与方案
 
@@ -113,5 +111,4 @@ runtime 已验收。结果显式保留这三项未验证标记，失败保留隔
 代码锚点：`desktop/runtime.py:1`、`frontend/client/host/main.cjs:1`、
 `deployment/native/services.py:1`、`deployment/native/lifecycle.py:1`、
 `official/identity/src/home/repository.ts:1`、`official/identity/src/home/handoff.ts:1`、
-`official/identity/src/home/billing.ts:1`、`official/identity/src/home/backup.ts:1`、
-`oc_app/modules/project/domain/workspace.py:1`。
+`official/identity/src/home/billing.ts:1`、`official/identity/src/home/backup.ts:1`。

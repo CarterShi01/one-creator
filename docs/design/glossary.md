@@ -54,11 +54,6 @@ Contexture Runtime 对 Role/Skill 进入和 Tool 调用自动记录的旁路使�
 Operations 内部聚合的物理部署记录，地址为 `deployed-unit://core/...`。`owner_ref` 是归属提示，不保证
 解析为 Contexture Role。它不是 Contexture 节点，也不进入 Disclosure。
 
-### Runtime Placement
-
-Project 的当前可写执行目录与稳定 Machine 的关系。`ProjectWorkspace` 由 Project 拥有，移动后必须经
-同一 Project、Machine、root fingerprint 的 Project Binding 回执重新确认。Task 不保存 placement。
-
 ### Root Task
 
 一件完整工作的最终集成与整体验收 Task，也是其 Work 依赖 DAG 中没有下游的唯一汇点。

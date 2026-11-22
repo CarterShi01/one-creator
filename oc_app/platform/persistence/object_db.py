@@ -52,6 +52,8 @@ CREATE TABLE IF NOT EXISTS focus (
 # Additive subset for Project.  The central legacy schema already owns these
 # exact tables; keeping the DDL here makes a fresh, explicitly configured DB
 # usable without importing Brain's runtime kernel.
+# Round one (2026-11) drops project_binding_ticket with retired.drop.v3; the
+# baseline stays because the migration ledger is append-only.
 PROJECT_SCHEMA_SQL = """
 CREATE TABLE IF NOT EXISTS project (
   slug         TEXT PRIMARY KEY,
@@ -285,6 +287,9 @@ CREATE INDEX IF NOT EXISTS ix_project_automation_enabled
   ON project_automation_policy(enabled, project);
 """
 
+# Project execution workspaces were deleted in 2026-11 (round one);
+# retired.drop.v3 drops both tables. The baseline stays because the migration
+# ledger is append-only.
 PROJECT_EXECUTION_WORKSPACE_SCHEMA_SQL = """
 CREATE TABLE IF NOT EXISTS workspace_instance (
   workspace_ref    TEXT PRIMARY KEY,

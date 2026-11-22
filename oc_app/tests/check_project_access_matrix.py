@@ -105,9 +105,6 @@ def check() -> None:
                 lambda: services.work_api.update_task(loose_task["id"], title="member cannot edit"),
                 lambda: services.work_api.create_task("member cannot create"),
                 lambda: services.work_lease_api.set_dispatch_pause(True, project="apollo"),
-                lambda: services.project_workspace_api.set_workspace(
-                    project="apollo", machine_ref="machine://missing", workspace="/tmp",
-                ),
                 lambda: services.work_lease_api.claim_task("1", "codex", project="apollo"),
                 lambda: services.work_lease_api.claim_task(loose_task["id"], "codex"),
             ):

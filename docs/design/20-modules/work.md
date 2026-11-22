@@ -58,12 +58,10 @@ pause/stop/steer 是服务端控制意图，Holder 通过进度或检查调用�
 不把任务正文或 Token 放进消息。普通 Agent 由人告诉它去领取；只有 OC 自动驾驶自己领取。
 服务端 sweeper 回收过期租约并更新提醒，既不直接运行模型，也不把送达等同领取。
 
-## Workspace
+## 执行目录
 
-ProjectWorkspace 选择一个已确认、active 且当前 eligible 的机器目录，
-WorkspaceInstance 记录实际观察与绑定；详见
-[目录生命周期](project-workspace-lifecycle.md)。
-目录选择不改变 Task、Project、Account 或 Agent 身份。
+OC 不记录 Agent 在哪台机器的哪个目录里工作：Project 执行工作区和目录登记已于 2026-11 删除。
+Agent 在哪里执行由 Agent 自己决定；Task 不保存机器路径。
 
 ## 代码证据
 
@@ -72,5 +70,4 @@ WorkspaceInstance 记录实际观察与绑定；详见
 - `oc_app/modules/work/application/leases.py:1`：领取、注册范围、控制及到期。
 - `oc_app/modules/work/policies/task_lease.py:1`：租约参数和槽位政策。
 - `oc_app/capabilities/work/claim.py:1`：准确的 MCP 工具声明。
-- `oc_app/modules/project/application/workspace.py:1`：项目执行位置。
 - `autopilot/oc_autopilot/driver.py:1`：独立会话驱动。

@@ -5,7 +5,6 @@ from .document_policy import (
 )
 from .entities import Project, Tag
 from .errors import ProjectDomainError
-from .workspace import ProjectWorkspace, WorkspaceInstance, workspace_ref
 from .knowledge_promotion import KnowledgePromotion
 
 __all__ = [
@@ -13,8 +12,5 @@ __all__ = [
     "Project",
     "Tag",
     "ProjectDomainError",
-    "ProjectWorkspace",
-    "WorkspaceInstance",
     "KnowledgePromotion",
-    "workspace_ref",
 ]

@@ -39,7 +39,6 @@ Account、OAuth、Session、Distribution、Message、Notifications、Space 和�
 | `/v1/team/drafts`、`/v1/team/draft-graph/*` | 草稿与受控图接线 | `team_api` |
 | `/v1/messages` | 个人消息及专用处置子路径 | Message 控制器 |
 | `/v1/resident/*` | GET 常驻能力与上报观测 | `resident_api` |
-| `/v1/workspaces/observe` | POST 专用 Client Device 观察 | `project_workspace_api` |
 
 表中通配写法仅概括一组显式路径，不表示服务器接受任意后缀或操作。
 完整 method/path 以代码为准。Human [Task Context](../glossary.md#task-context)

@@ -1411,35 +1411,6 @@ _client_root() {
   fi
 }
 
-cmd_workspace() {
-  case "${1:-}" in
-    observe|register)
-      shift
-      [ $# -eq 0 ] || {
-        echo "用法:oc workspace observe" >&2
-        return 64
-      }
-      local root
-      root="$(_client_root)" || {
-        echo "✗ OC Workspace 组件尚未就绪；先运行 oc sync" >&2
-        return 1
-      }
-      PATH="$HOME/.local/bin${PATH:+:$PATH}" \
-      PYTHONPATH="$root${PYTHONPATH:+:$PYTHONPATH}" \
-        python3 -m distribution.client.workspace_observation \
-          --cwd "$(pwd)" --client-root "${OC_CLIENT_HOME:-$HOME/.oc/client}"
-      ;;
-    ""|-h|--help)
-      echo "用法:oc workspace observe"
-      echo "  登记当前项目根目录，不启动 Agent。目录必须先通过 /project bind 绑定到 Project。"
-      ;;
-    *)
-      echo "未知 Workspace 动词:${1:-}" >&2
-      return 64
-      ;;
-  esac
-}
-
 cmd_chat() {
   echo "OC 产品不提供执行引擎聊天。请在所选外部 Agent 中使用共同 MCP。" >&2
   return 64
@@ -1454,9 +1425,6 @@ OC 命令行
   oc enroll --agent claude --code <浏览器验证码>
                            显示一个 OC 连接链接
   oc join <一次性验证码>   粘贴浏览器验证码，完成安装和连接
-
-登记当前项目目录：
-  oc workspace observe     登记 Workspace，不启动 Agent
 
 日常维护：
   oc sync                  更新本机 OC 组件
@@ -1477,9 +1445,8 @@ case "${1:-}" in
   sync)   shift; cmd_sync "$@" ;;
   doctor) shift; cmd_doctor "$@" ;;
   chat)   shift; cmd_chat "$@" ;;
-  workspace) shift; cmd_workspace "$@" ;;
   mcp) shift; cmd_mcp "$@" ;;
   ""|-h|--help)
     cmd_help ;;
-  *) echo "未知动词:$1(可用:enroll / bootstrap / join / workspace / project / evidence / leave / sync / doctor / mcp)" >&2; exit 2 ;;
+  *) echo "未知动词:$1(可用:enroll / bootstrap / join / project / evidence / leave / sync / doctor / mcp)" >&2; exit 2 ;;
 esac

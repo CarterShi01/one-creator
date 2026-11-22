@@ -75,15 +75,6 @@
    "ref": "project/archive-project"
   },
   {
-   "ref": "project/list-project-workspaces"
-  },
-  {
-   "ref": "project/select-project-workspace"
-  },
-  {
-   "ref": "project/revoke-project-workspace"
-  },
-  {
    "ref": "reconciliation"
   },
   {

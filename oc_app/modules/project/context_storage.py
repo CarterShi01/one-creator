@@ -42,13 +42,11 @@ COLLECTIONS = (*GENRES, "notes", "resources")
 class ProjectContextStorage:
     def __init__(self, *,
                  policy: Callable[[str], ProjectDocumentPolicy] | None = None,
-                 workspace: Callable[[str], dict | None] | None = None,
                  authorize: Callable[[str, bool], str] | None = None,
                  context_factory: Callable[[str, str, str], ContextTree | None] | None = None,
                  require_content_ready: Callable[[], None] | None = None) -> None:
         self._genres = {row["id"]: row for row in GENRE_REGISTRY}
         self._policy = policy or (lambda _slug: default_document_policy())
-        self._workspace = workspace
         self._authorize = authorize
         if context_factory is not None and require_content_ready is None:
             raise ValueError("injected context factory requires a readiness gate")
@@ -149,16 +147,13 @@ class ProjectContextStorage:
                 "storage_ref": f"project://{slug}/context/{genre}" + (f"/{tail}" if tail else ""),
                 "relative_path": resource_path,
             }
-        workspace = self._workspace(slug) if self._workspace is not None else None
+        # Project execution workspaces are gone, so a project-Git target is
+        # never available for writes through OC.
         relative = f"docs/{genre}" + (f"/{tail}" if tail else "")
         return {
             "ref": ref, "genre": genre, "enabled": True,
             "location": "project-git", "access": "agent-native-workspace",
-            "relative_path": relative,
-            "workspace_ref": (workspace or {}).get("workspace_ref"),
-            "machine_ref": (workspace or {}).get("machine_ref"),
-            "workspace": (workspace or {}).get("workspace"),
-            "available": bool(workspace and workspace.get("verification") == "confirmed"),
+            "relative_path": relative, "available": False,
         }
 
     def _route(self, slug: str, path: str, *, principal: str) -> tuple[ContextTree, str]:

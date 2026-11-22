@@ -30,7 +30,7 @@ Claude/Codex 的原生登记与其他 MCP 宿主的外部登记能力不同，�
 [Agent 目录](../40-runtime/agent-adapters.md)。
 
 Client 可变状态默认在用户 `.oc/client` 或 `OC_CLIENT_HOME`，
-包括连接、独立凭据、installed-state、Project Binding 事务和回执。
+包括连接、独立凭据和 installed-state。
 MCP Hand、人类桌面 `app_session` 与 client-device 凭据不能互用；
 退出桌面连接不等于吊销所有 Hand，Hand 授权也不等于获得其他用户数据。
 
@@ -52,12 +52,10 @@ payload 摘要保护下载/准备内容，也不是供应商运行状态证明�
 Claude 的目标还声明 plugin/lifecycle 能力。包内的 bootstrap 来源固定静态接入，
 业务上下文和权限仍由在线 MCP 决定。
 
-## 4. Workspace 与卸载
+## 4. 卸载
 
-Project Binding 先取得 ticket/manifest，在本地选择机器目录并应用，回执证明同机器/根；
-`oc workspace observe` 优先识别本地绑定，否则 Git root，否则当前目录。
-观察请求带机器身份和根指纹，不上传整个源码树，也不使该目录成为 OC Storage。
-关联可信度和固定执行路由由 Project 模块判定。
+Client 不登记本地项目目录：Project 目录绑定和执行工作区（`oc workspace observe`）都已删除，
+OC 不记录 Agent 在哪台机器的哪个目录里工作。
 
 卸载根据 ledger、目标声明的 runtime paths 与受管规则块工作，
 普通项目源码和供应商会话不是安装器认领的内容。
@@ -68,6 +66,5 @@ uninstall、吊销凭据、停止本机实例和删除业务数据是四件不�
 代码锚点：`distribution/client/enrollment.py:1`、
 `distribution/client/state/layout.py:1`、`distribution/client/mcp_registration.py:1`、
 `distribution/apply/package_applier.py:1`、`distribution/apply/uninstall.py:1`、
-`distribution/client/workspace_observation.py:1`、
 `distribution/targets/claude-code.yaml:1`、`distribution/targets/codex.yaml:1`、
 `distribution/tests/selftest_uninstall.py:1`。

@@ -17,7 +17,7 @@ from unittest.mock import patch
 from contexture.server import compile_application
 
 from oc_app.bootstrap.service import build_service_host
-from oc_app.http_api.routes import HUMAN_ROUTES, CLIENT_ROUTES
+from oc_app.http_api.routes import HUMAN_ROUTES
 from oc_app.hosts.service.main import options_from_environment
 from oc_app.tests.content_fixture import content_fixture
 
@@ -76,13 +76,12 @@ def _structure() -> None:
                     ManagedGraphSettings("managed", Path(directory) / "graph")))
     assert compile_spy.call_count == 1
     assert facade.compiled.index.channels.services is facade.http.module_routes.channels
-    assert facade.compiled.index.channels.services is facade.http.client_routes.channels
     human_routes = {(route.method, route.path) for route in HUMAN_ROUTES}
     # The user-facing Automation hub adds thirteen /v1/automation routes plus
     # /v1/attention. Retired execution-plane Hands and Runtime Center routes
     # remain absent; Automation is now a product resource, not that old plane.
-    assert len(HUMAN_ROUTES) == 136
-    assert len(human_routes) == 136
+    assert len(HUMAN_ROUTES) == 129
+    assert len(human_routes) == 129
     assert not any(path.startswith(("/v1/hands/", "/v1/runtime-"))
                    for _, path in human_routes)
     assert {(method, path) for method, path in human_routes
@@ -109,13 +108,11 @@ def _structure() -> None:
             ("GET", "/v1/team/draft-graph/status"),
             ("POST", "/v1/work/tasks/upgrade-profiles")} <= human_routes
     assert ("GET", "/v1/plan") in human_routes
-    assert {("GET", "/v1/work/lease"), ("GET", "/v1/work/dispatch"),
-            ("POST", "/v1/project-workspace/revoke")} <= human_routes
+    assert {("GET", "/v1/work/lease"), ("GET", "/v1/work/dispatch")} <= human_routes
+    assert not any(path.startswith(("/v1/project-workspace", "/v1/workspaces"))
+                   for _, path in human_routes)
     assert ("POST", "/v1/reconciliation/request") in human_routes
     assert ("POST", "/v1/reconciliation/binding/trigger") in human_routes
-    assert [(route.method, route.path) for route in CLIENT_ROUTES] == [
-        ("POST", "/v1/workspaces/observe"),
-    ]
 
 
 def _real_process() -> None:

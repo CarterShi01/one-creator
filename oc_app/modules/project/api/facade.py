@@ -69,20 +69,4 @@ class ProjectAPI(Protocol):
     def ingest_resource_adr(self, *, project: str, markdown: str) -> dict: ...
 
 
-@runtime_checkable
-class ProjectWorkspaceAPI(Protocol):
-    """Shared Workspace lifecycle use cases for HTTP, Cockpit, and MCP."""
-
-    def list_workspace_instances(self, *, machine_ref: str | None = None,
-                                 project: str | None = None,
-                                 cursor: str | None = None,
-                                 limit: int = 50) -> dict: ...
-
-    def select_workspace(self, *, project: str, workspace_ref: str,
-                         expected_revision: int | None = None) -> dict: ...
-
-    def revoke_workspace(self, *, project: str, workspace_ref: str,
-                         expected_revision: int, reason: str) -> dict: ...
-
-
-__all__ = ["ProjectAPI", "ProjectWorkspaceAPI"]
+__all__ = ["ProjectAPI"]

@@ -23,14 +23,14 @@ owns: [mcp-role-map]
 
 | MCP | Endpoint | 执行边界 | Gateway tools | Prompts | Role / Skill / Tool |
 |---|---|---|---|---|---|
-| Runtime MCP | `:8932 /mcp` | `runtime` | `contexture_discover`, `contexture_inspect`, `contexture_open`, `contexture_invoke_read_only`, `contexture_invoke` | `goto` | 76 / 67 / 283 |
+| Runtime MCP | `:8932 /mcp` | `runtime` | `contexture_discover`, `contexture_inspect`, `contexture_open`, `contexture_invoke_read_only`, `contexture_invoke` | `goto` | 76 / 67 / 280 |
 | Architecture MCP | `:8933 /architecture/mcp` | `disclosure-only` | `contexture_discover`, `contexture_inspect`, `contexture_open` | `brain`, `goto` | 17 / 1 / 5 |
 
 ## 2. Runtime MCP
 
 ```text
 ├── `agent` — See which Agents are connected to OC, what each can do and what each runs; not Tasks.
-├── `project` — Manage the Project tree, lifecycle, resources and workspace bindings; not Tasks.
+├── `project` — Manage the Project tree, lifecycle and resources; not Tasks.
 │   ├── `project/types` — Resolve mandatory Project Types to Team Roles before typed work.
 │   └── `project/resource` — Read and govern a Project's Resource tree and promotion queue.
 ├── `reconciliation` — 把 Agent 或人上传的会话内容经审阅更新到 OC。
@@ -110,7 +110,7 @@ owns: [mcp-role-map]
 | Role ref | 功能 | 子 Role | Skills | Tools |
 |---|---|---:|---:|---:|
 | `agent` | See which Agents are connected to OC, what each can do and what each runs; not Tasks. | 0 | 2 | 0 |
-| `project` | Manage the Project tree, lifecycle, resources and workspace bindings; not Tasks. | 2 | 5 | 10 |
+| `project` | Manage the Project tree, lifecycle and resources; not Tasks. | 2 | 5 | 7 |
 | `project/types` | Resolve mandatory Project Types to Team Roles before typed work. | 0 | 0 | 1 |
 | `project/resource` | Read and govern a Project's Resource tree and promotion queue. | 0 | 0 | 13 |
 | `reconciliation` | 把 Agent 或人上传的会话内容经审阅更新到 OC。 | 0 | 0 | 8 |

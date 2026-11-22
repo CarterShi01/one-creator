@@ -9,7 +9,7 @@ owns: [runtime]
 acceptance_questions:
   - "OC App、原生监督器、Autopilot 和外部 Agent 分别拥有什么？"
   - "automatic Task 从 Ready 到完成经过哪些调用？"
-  - "Project、执行 Workspace 和任务正文怎样分开？"
+  - "Project、执行目录和任务正文怎样分开？"
   - "Agent 等人、暂停、停止和崩溃时怎样处理租约？"
   - "后台 Worker、上报记录和本机会话控制怎样区分？"
 ---
@@ -51,12 +51,10 @@ Task 可以关联 Project，也可以没有 Project；后者受全局派发控�
 会话未提交即结束时可继续下一轮；卡住或失败时按本机上限重启或交回。完成仍由 Agent 提交给 Work，
 不是 Autopilot 看到会话 idle 就标为完成。
 
-## 3. Project 与执行 Workspace
+## 3. Project 与执行目录
 
-Project 是业务关联和访问边界；Workspace 是某机器明确上报的执行目录及其指纹。
-目录可以未绑定 Project；一次观察不等于验证。Project Binding 回执证明同机器/根之后，
-Project 才能选择固定执行路由。新观察不会悄悄切换现有路由。
-当前 Workspace schema 要求规范化的 `/` 绝对路径，不能推断支持 Windows 盘符路径。
+Project 是业务关联和访问边界。OC 不登记 Agent 的执行目录：Project 执行工作区和目录绑定已于
+2026-11 删除，Agent 在哪个目录工作由 Agent 自己决定。
 
 Autopilot 的 Project→本机文件夹、Agent allowlist、并发和 `full_access` 来自本机配置；
 OC 不能通过任务正文重配这些设置。工作目录、供应商 Home、实例 Storage 和账户不是同一个根。
@@ -79,5 +77,3 @@ give-back，后续调用/清扫补齐，不承诺单个跨介质事务。默认�
 - `deployment/native/services.py:1`、`deployment/native/supervisor.py:1`。
 - `oc_app/modules/work/application/leases.py:1`、`oc_app/modules/work/policies/task_lease.py:1`。
 - `autopilot/oc_autopilot/driver.py:1`、`autopilot/oc_autopilot/config.py:1`。
-- `oc_app/modules/project/domain/workspace.py:1`、
-  `oc_app/modules/project/application/workspace.py:1`。
