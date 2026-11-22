@@ -143,7 +143,7 @@ def _catalog() -> None:
 async def _served() -> None:
     with tempfile.TemporaryDirectory(prefix="oc-actions-") as directory:
         saved = {key: os.environ.get(key) for key in ("OC_STORAGE_ROOT", "OC_AUTHORIZATION_ENFORCED")}
-        os.environ.update(OC_STORAGE_ROOT=directory, OC_AUTHORIZATION_ENFORCED="0")
+        os.environ.update(OC_STORAGE_ROOT=directory, OC_AUTHORIZATION_ENFORCED="1")
         try:
             from oc_app.bootstrap.storage import storage_runtime
             storage_runtime().initialize()

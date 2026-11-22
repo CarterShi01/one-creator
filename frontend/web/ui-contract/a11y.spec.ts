@@ -35,7 +35,7 @@ for (const viewport of [
     { name: "M6 health", path: "/cockpit?v=system&system=health", readyText: "数据源健康" },
     { name: "Automation schedules", path: "/cockpit?v=automation&automation_view=schedules", readyText: "每日复盘" },
     { name: "M8 Team directory", path: "/cockpit?v=team", readyText: "个内置" },
-    { name: "M8 Team Object", path: "/cockpit?v=team&obj=role%3Aarchitect", readyText: "约束系统边界并审阅演进证据。" },
+    { name: "M8 Team Object", path: "/cockpit?v=team&obj=role%3Aarchitect", readyText: "约束系统边界。" },
     { name: "M8 Architecture", path: "/cockpit?v=system&system=architecture", readyText: "Role 架构与运行边界" },
     { name: "Automation running", path: "/cockpit?v=automation&automation_view=running", readyText: "algorithm_practice · Task #305" },
     { name: "Task lease", path: "/cockpit?v=work&work_view=dag&project=algorithm_practice&task=305&sel=305", readyText: "先复盘哪一道题？" },

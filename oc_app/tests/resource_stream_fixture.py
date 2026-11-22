@@ -27,6 +27,7 @@ from oc_app.modules.message.domain import is_external, module_of
 from oc_app.http_api.space import SpaceHttpApplication
 from oc_app.modules.space.application.watcher import SpaceChangeWatcher
 from oc_app.modules.account.adapters import credentials, users
+from oc_app.modules.account.domain.permissions import effective_permissions
 from oc_app.modules.account.adapters.credentials import AccountCredentialTokenVerifier
 from oc_app.modules.account.adapters.session_tokens import AccountSessionTokenVerifier, CompositeTokenVerifier, issue
 from oc_app.modules.message import BoundMessageSink, MessageActor, MessageApplication, ObjectDbMessageRepository
@@ -179,7 +180,9 @@ async def run(port: int):
                         "login_required": True, "authed": principal is not None,
                         "principal": None if principal is None else {
                             "id": principal.subject, "kind": "account",
-                            "permissions": account["effective_permissions"], "projects": [],
+                            # The account row no longer carries permissions (round two, 06-F16):
+                            # the fixture owner holds every permission of the test composition.
+                            "permissions": sorted(effective_permissions(account)), "projects": [],
                             "permission_revision": 1, "access_revision": 0,
                         },
                     })

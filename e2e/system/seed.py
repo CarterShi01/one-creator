@@ -190,6 +190,24 @@ def seed(root: Path) -> None:
         )
     )
 
+    # What the Project's knowledge projection publishes for a pending promotion
+    # (oc_app/bootstrap/message_integrations.py): the project page's Review rail
+    # shows the promotion from this Message.
+    ObjectDbMessageRepository(factory=runtime.relational).put(canonical_message(
+        {
+            "source_event_key": f"pending:{promotion_id}",
+            "recipient_ref": f"principal://{FIXTURE_USER}",
+            "message_type": "project.knowledge-promotion.pending",
+            "summary": f"{FIXTURE_PROJECT} 有一条 Task 知识等待确认",
+            "instruction": "核对来源与长期价值后，批准写入项目文档或拒绝。",
+            "evidence_refs": [f"project-knowledge://{promotion_id}"],
+            "subject_refs": [f"project://{FIXTURE_PROJECT}", "work://task/9001", f"project-knowledge://{promotion_id}"],
+            "occurred_at": timestamp,
+        },
+        producer_id="project.knowledge-promotion",
+        now=timestamp,
+    ))
+
     # A deterministic, actionable Message is a prerequisite for the Inbox journey.
     message = canonical_message(
         {

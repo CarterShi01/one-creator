@@ -14,6 +14,44 @@ export const quietAttentionFixture = {
   ok: true, schema: "oc.attention/1", items: [], waiting: 0, modules: quietModules, observed_at: "2026-09-01T21:00:00+08:00",
 };
 
+/**
+ * The current setup contract (`oc.agent-setup/3`) as `distribution/bundle/setup.py`
+ * serves it on `/api/setup` and `/v1/distribution/setup`: the exact lines per
+ * known Agent and the one sentence every OC page shows.
+ */
+export function setupContractV3(origin: string) {
+  const endpoint = `${origin}/mcp`;
+  return {
+    schema_version: "oc.agent-setup/3", product: "ContextOctopus", oc_origin: origin,
+    setup_url: `${origin}/setup`, contract_url: `${origin}/api/setup`,
+    connect: { schema: "oc.agent-connect/1", preferred: "direct_mcp",
+      summary: "Connecting an Agent is one MCP endpoint and one browser consent.",
+      steps: [`Add ${endpoint} to this Agent as a streamable-http MCP server named oc.`, "Start the Agent's MCP sign-in.", "Call work/claim/register-agent once."],
+      not_needed: ["OC Client", "a local OC", "a bearer token"] },
+    direct_mcp: { schema: "oc.direct-mcp-setup/1", preferred: true, endpoint, transport: "streamable-http",
+      authorization: "oauth-authorization-code-pkce", browser_confirmation: true,
+      clients: [
+        { id: "claude", label: "Claude Code", connection_name: "oc", add_command: `claude mcp add --transport http oc ${endpoint}`,
+          login_command: "/mcp", completion: "Run /mcp inside Claude Code and authenticate in the browser",
+          lines: [`claude mcp add --transport http oc ${endpoint}`], then: "然后在 Claude Code 里输入 /mcp，选择 oc，在浏览器里同意一次。" },
+        { id: "codex", label: "Codex", connection_name: "oc", add_command: `codex mcp add oc --url ${endpoint}`,
+          login_command: "codex mcp login oc", completion: "codex mcp list reports OAuth",
+          lines: [`codex mcp add oc --url ${endpoint}`, "codex mcp login oc"], then: "第二行会打开浏览器，在里面同意一次。" },
+      ],
+      instruction: `请把你自己接入我的 OC：把 ${endpoint} 添加为名为 oc 的 MCP 服务（streamable-http），然后发起它的 MCP 登录，我会在浏览器里同意一次。连接成功后调用一次 work/claim/register-agent 登记你自己。不要向我要密码或 token；做不到的步骤如实告诉我。完整说明在 ${origin}/setup 。`,
+      generic: "Add the endpoint as a streamable-http MCP server named oc and start the Agent's own MCP sign-in.",
+      after_connect: { tool: "work/claim/register-agent", instruction: "Call register-agent once." } },
+    dispatch: { schema: "oc.agent-dispatch/2", role: "work/claim",
+      tools: { register: "work/claim/register-agent", next: "work/claim/next-task", report: "work/claim/report-progress",
+        ask: "work/claim/ask-human", submit: "work/claim/submit-task", release: "work/claim/release-task" },
+      when: "Only when your person tells you to take work from OC.",
+      instruction: "Open OC through its connector, enter work/claim and call next-task with your agent id." },
+    agents: [{ name: "claude", label: "Claude Code", mcp: "supported" }, { name: "codex", label: "Codex", mcp: "supported" }],
+    consent: { mcp: { required: true, scope: "当前机器和当前 Agent 的 MCP 访问" } },
+    limitations: ["原生 IDE 自动 Session 捕获不支持。"],
+  };
+}
+
 export async function mockProbeApi(page: Page) {
   await page.route("**/v1/changes", (route) => route.fulfill({ status: 503, json: { detail: "UI fixture uses degraded realtime" } }));
   await page.route("**/v1/attention", (route) => route.fulfill({ json: quietAttentionFixture }));
@@ -33,6 +71,8 @@ export async function mockProbeApi(page: Page) {
       official_origin: "https://contextoctopus.example", public_origin: null,
     }),
   }));
+  // The signed-in pages read the setup contract through /v1 (round two, 06-F7).
+  await page.route("**/v1/distribution/setup", (route) => route.fulfill({ json: setupContractV3(new URL(route.request().url()).origin) }));
   await page.route("**/health/live", (route) => route.fulfill({
     contentType: "application/json",
     body: JSON.stringify({ ok: true, facade: "OC App test facade" }),
@@ -140,15 +180,38 @@ export function spaceAuthorityFixture(space: SpaceFixture = m5SpacePageFixture) 
   }
   return {
     projects: { projects },
-    // 「培养中」: a pending draft would add this member.
-    roster: { count: roles.length, roles, groups: { 培养中: 1 }, candidates: [{
-      name: "release-check", description: "发版前逐项核对签名、安装与回滚。", hand: "claude-code", project: "one-creator",
-      group: "培养中", status: "candidate", draft_id: "draft-m8", title: "招新：发布检查", created_at: "2026-09-04T13:00:00+08:00",
-    }] },
+    // Every listed member says where it came from (round two, `origin`); 「培养中」: a pending draft would add this member.
+    roster: { count: roles.length, roles: roles.map((role) => ({ ...role, title: role.name, origin: "builtin" })),
+      groups: { 内置: roles.length, 我沉淀的: 0, 培养中: 1 }, candidates: [M8_CANDIDATE] },
     resources: { resources },
     drafts: { drafts: portal.drafts ?? [] },
     catalog: { buckets, findings: space.infra_findings, health_available: true },
   };
+}
+
+/** A pending add_profile draft: its member is listed as 培养中. */
+const M8_CANDIDATE = {
+  name: "release-check", description: "发版前逐项核对签名、安装与回滚。", hand: "claude-code", project: "one-creator",
+  group: "培养中", status: "candidate", draft_id: "draft-m8", title: "招新：发布检查", created_at: "2026-09-04T13:00:00+08:00",
+};
+
+/**
+ * `GET /v1/team/roster` as the server projects it from an accepted Team tree
+ * (graph_team.TeamGraphProjection): one row per profile, titled by its node
+ * name, `captured` when an approved draft minted it (`oc.rt.profile.*`).
+ */
+export function teamRosterFromTree(tree: { catalog: { nodes: ReadonlyArray<{ ref: string; name: string; kind: string }> };
+  identities: ReadonlyArray<{ ref: string; node_id: string; profile_id?: string }>; roster: ReadonlyArray<Record<string, unknown>> },
+  candidates: ReadonlyArray<Record<string, unknown>> = []) {
+  const roles = tree.roster.map((row) => {
+    const version = row.graph_version as { node_id?: string } | undefined;
+    const identity = tree.identities.find((item) => item.node_id === version?.node_id || item.profile_id === row.name);
+    const node = tree.catalog.nodes.find((item) => item.ref === identity?.ref);
+    const origin = String(identity?.node_id ?? "").startsWith("oc.rt.profile.") ? "captured" : "builtin";
+    return { ...row, title: node?.name ?? String(row.name), origin };
+  });
+  const count = (origin: string) => roles.filter((row) => row.origin === origin).length;
+  return { count: roles.length, roles, groups: { 内置: count("builtin"), 我沉淀的: count("captured"), 培养中: candidates.length }, candidates };
 }
 
 /** Serve the `/v1` reads behind Space pages (`/v1/projects`, Team, Operations catalog). */
@@ -360,8 +423,13 @@ export async function mockM8OperationsApi(page: Page) {
       await route.fulfill({ contentType: "application/json", body: JSON.stringify(m8TeamTreeFixture) });
       return;
     }
-    // Space authorities (`mockSpaceAuthorities`) own the roster, resources and drafts reads.
-    if (route.request().method() === "GET" && /\/v1\/team\/(roster|resources|drafts)$/.test(path)) {
+    // The roster is the accepted tree's members (what the server projects), plus the pending candidate.
+    if (path.endsWith("/roster") && route.request().method() === "GET") {
+      await route.fulfill({ json: teamRosterFromTree(m8TeamTreeFixture, [M8_CANDIDATE]) });
+      return;
+    }
+    // Space authorities (`mockSpaceAuthorities`) own the resources and drafts reads.
+    if (route.request().method() === "GET" && /\/v1\/team\/(resources|drafts)$/.test(path)) {
       await route.fallback();
       return;
     }

@@ -54,7 +54,9 @@ test("an Agent the person allowed is listed at once, marked as not yet registere
   await expect(page.getByText("其中 1 个尚未登记", { exact: false })).toBeVisible();
   await fresh.locator(".oc-agent-card__title").click();
   const detail = page.locator(".oc-agent-object");
-  await expect(detail).toContainText("work/claim/register-agent");
-  await expect(detail).toContainText("成员与凭证");
-  await expect(detail.locator("code")).toHaveCount(0);
+  // One sentence to copy so it registers itself; disconnecting it takes two steps (round two).
+  await expect(detail.locator("code")).toHaveText(["请调用 OC 的 work/claim/register-agent 登记你自己。"]);
+  await detail.getByRole("button", { name: "断开", exact: true }).click();
+  await expect(detail).toContainText("断开后它的访问立即失效");
+  await expect(detail.getByRole("button", { name: "确认断开" })).toBeVisible();
 });

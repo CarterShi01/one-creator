@@ -16,11 +16,11 @@ test("the global handbook entry follows the current product surface", async ({ p
   // The handbook entry lives in the Account menu ("帮助与文档") since the unified identity chrome.
   await page.goto("/");
   await page.getByRole("button", { name: /账户菜单/ }).click();
-  await expect(page.getByRole("link", { name: "帮助与文档" })).toHaveAttribute("href", "/handbook/04-project.html");
+  await expect(page.getByRole("menuitem", { name: "帮助与文档" })).toHaveAttribute("href", "/handbook/04-project.html");
 
   await page.goto("/?v=system&system=settings");
   await page.getByRole("button", { name: /账户菜单/ }).click();
-  await expect(page.getByRole("link", { name: "帮助与文档" })).toHaveAttribute("href", "/handbook/14-owner-administration.html");
+  await expect(page.getByRole("menuitem", { name: "帮助与文档" })).toHaveAttribute("href", "/handbook/14-owner-administration.html");
 
   for (const [route, chapter] of [
     ["/?v=system&system=files", "11-information-and-knowledge"],
@@ -30,7 +30,7 @@ test("the global handbook entry follows the current product surface", async ({ p
   ]) {
     await page.goto(route);
     await page.getByRole("button", { name: /账户菜单/ }).click();
-    await expect(page.getByRole("link", { name: "帮助与文档" })).toHaveAttribute("href", `/handbook/${chapter}.html`);
+    await expect(page.getByRole("menuitem", { name: "帮助与文档" })).toHaveAttribute("href", `/handbook/${chapter}.html`);
   }
 });
 

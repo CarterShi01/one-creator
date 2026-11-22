@@ -81,7 +81,7 @@ def main() -> int:
             "OC_ACCOUNT_SESSION_SECRET": SECRET,
             "OC_PLATFORM_ROOT": directory, "OC_STORAGE_ROOT": directory,
             "OC_CONTENT_PROVIDER": "local",
-            "OC_AUTHORIZATION_ENFORCED": "0",
+            "OC_AUTHORIZATION_ENFORCED": "1",
         })
         environment.pop("OC_APP_TOKEN_VERIFIER", None)
         process = subprocess.Popen(

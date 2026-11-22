@@ -70,9 +70,10 @@ test("navigation is Agent · 项目 · 团队 · 工作 · 自动化 · 系统 a
   const navigation = page.getByRole("navigation", { name: "业务导航" });
   await page.goto("/cockpit?v=work&project=algorithm_practice");
   await expect(navigation.locator(".oc-application-navigation__domains > li > .oc-application-navigation__domain-row > a > span:first-of-type")).toHaveText(["Agent", "项目", "团队", "工作", "自动化", "系统"]);
-  await expect(navigation.locator('.oc-application-navigation__sections[data-depth="1"] > li > .oc-application-navigation__section-row > a')).toHaveText(["看板", "依赖图"]);
+  // 工作 has no sidebar children since round two (08-A7); its page tabs carry 看板 and 依赖图.
+  await expect(navigation.locator('.oc-application-navigation__sections[data-depth="1"] > li > .oc-application-navigation__section-row > a')).toHaveCount(0);
   const taskTabs = page.getByRole("navigation", { name: "工作视图" });
-  await expect(taskTabs.getByRole("link")).toHaveText(["看板", "依赖图", "项目自动化"]);
+  await expect(taskTabs.getByRole("link")).toHaveText(["看板", "依赖图"]);
   await expect(taskTabs.getByRole("link", { name: "看板" })).toHaveAttribute("aria-current", "page");
   await capture(page, "task-board-desktop");
   await page.locator('.oc-m5-board [data-task-row="305"]').click();
@@ -88,11 +89,31 @@ test("navigation is Agent · 项目 · 团队 · 工作 · 自动化 · 系统 a
   await taskTabs.getByRole("link", { name: "看板" }).click();
   await expect(page).toHaveURL(/v=work&project=algorithm_practice&task=305/);
   await page.goto("/cockpit?v=system&system=architecture");
-  await expect(navigation.getByRole("link", { name: "架构" })).toHaveAttribute("aria-current", "page");
+  // 系统 is 文件 · 设置 · 诊断 (round two); 架构 is a page of 诊断.
+  await expect(navigation.getByRole("link", { name: "诊断" })).toHaveAttribute("aria-current", "page");
   await expect(navigation.getByRole("link", { name: "文件" })).toBeVisible();
+  await expect(navigation.getByRole("link", { name: "设置" })).toBeVisible();
   await expect(navigation.getByRole("link", { name: "基础设施" })).toHaveCount(0);
   await expect(navigation.getByRole("link", { name: "信息集成" })).toHaveCount(0);
 });
+
+for (const width of [1000, 760]) {
+  test(`at ${width}px the ribbon's scope and legend wrap instead of being cut off`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto("/cockpit?v=projects&obj=project%3Aalgorithm_practice");
+    await expect(page.getByRole("heading", { level: 1, name: "algorithm_practice" })).toBeVisible();
+    const legend = page.locator(".oc-resource-ribbon__legend");
+    await expect(legend).toContainText("复制一句话给 Agent");
+    await expect(legend).toContainText("直接执行");
+    const box = await legend.boundingBox();
+    const ribbon = await page.locator(".oc-resource-ribbon").boundingBox();
+    expect(box).not.toBeNull(); expect(ribbon).not.toBeNull();
+    // The whole legend sits inside the ribbon's visible box, not behind its horizontal scroll.
+    expect(box!.x).toBeGreaterThanOrEqual(ribbon!.x);
+    expect(box!.x + box!.width).toBeLessThanOrEqual(ribbon!.x + ribbon!.width + 1);
+    await capture(page, `ribbon-legend-${width}`);
+  });
+}
 
 test("Project page: the collection fills the middle, an object narrows it and the rail stays", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 1000 });
@@ -128,19 +149,15 @@ test("a failed task-count read leaves the project page usable", async ({ page })
   await page.route("**/v1/work/board?*", (route) => route.fulfill({ status: 503, contentType: "application/json", body: JSON.stringify({ detail: "authority unavailable" }) }));
   await page.goto("/cockpit?v=projects&obj=project%3Aalgorithm_practice&path=resources");
   await expect(page.getByRole("heading", { level: 1, name: "algorithm_practice" })).toBeVisible();
-  await expect(page.getByRole("link", { name: "进行中 — · 阻塞 — · 就绪 —" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "进行中 — · 卡住 — · 可以开始 — · 待办 —" })).toBeVisible();
   await expect(page.locator('[data-resource-path="resources/memory.md"]')).toBeVisible();
 });
 
-test("Work under a Project filter exposes its local automation definition and Project dispatch", async ({ page }) => {
+test("the retired Work project-automation link opens that project's resources folder", async ({ page }) => {
   await page.goto("/cockpit?v=work&work_view=automation&project=algorithm_practice");
-  const taskTabs = page.getByRole("navigation", { name: "工作视图" });
-  await expect(taskTabs.getByRole("link")).toHaveText(["看板", "依赖图", "项目自动化"]);
-  await expect(taskTabs.getByRole("link", { name: "自动化" })).toHaveAttribute("aria-current", "page");
-  await expect(page.getByRole("heading", { name: /如何持续运行/ })).toBeVisible();
-  await expect(page.getByText("resources/automation.md", { exact: true })).toBeVisible();
-  await expect(page.locator(".oc-project-automation__route")).toHaveCount(0);
-  await expect(page.locator(".oc-project-automation__policy").getByRole("button", { name: "暂停本项目派发" })).toBeVisible();
+  await expect(page).toHaveURL(/\/cockpit\?v=projects&obj=project%3Aalgorithm_practice&path=resources$/);
+  await expect(page.getByRole("navigation", { name: "工作视图" })).toHaveCount(0);
+  await expect(page.getByRole("heading", { level: 1, name: "algorithm_practice" })).toBeVisible();
 });
 
 test("a retired project DAG link opens the Work dependency graph with its Task selected", async ({ page }) => {
@@ -285,10 +302,10 @@ test("Team uses the resource page while Architecture retains persistent split in
 });
 
 test("desktop business tree scrolls independently while the OC version stays fixed", async ({ page }) => {
-  await page.setViewportSize({ width: 1440, height: 560 });
+  await page.setViewportSize({ width: 1440, height: 420 });
   await page.goto("/cockpit?v=team");
   const navigation = page.getByRole("navigation", { name: "业务导航" });
-  for (const label of ["Agent", "系统"]) {
+  for (const label of ["自动化", "系统"]) {
     await navigation.getByRole("button", { name: `展开${label}` }).click();
   }
   const scroll = page.locator(".oc-application-navigation__scroll");

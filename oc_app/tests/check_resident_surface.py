@@ -27,7 +27,7 @@ async def check() -> None:
         previous_root = os.environ.get("OC_STORAGE_ROOT")
         previous_authorization = os.environ.get("OC_AUTHORIZATION_ENFORCED")
         os.environ["OC_STORAGE_ROOT"] = directory
-        os.environ["OC_AUTHORIZATION_ENFORCED"] = "0"
+        os.environ["OC_AUTHORIZATION_ENFORCED"] = "1"
         try:
             from oc_app.bootstrap.storage import storage_runtime
             storage_runtime().initialize()

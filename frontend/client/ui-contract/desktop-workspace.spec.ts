@@ -134,7 +134,7 @@ const scenarios = [
   { name: "project-content", path: "/cockpit?v=projects&obj=project%3Aalgorithm_practice&path=resources&doc=project%3A%2F%2Falgorithm_practice%2Fcontext%2Fresources%2Fmemory.md", surface: "projects.overview", text: "三次卡顿都发生在状态定义阶段。" },
   { name: "project-work", path: "/cockpit?v=work&project=algorithm_practice", surface: "work.board", text: "DP 状态定义复盘" },
   { name: "team-roles", path: "/cockpit?v=team", surface: "team.roles", text: "个内置" },
-  { name: "team-object", path: "/cockpit?v=team&obj=role%3Aarchitect", surface: "team.object", text: "约束系统边界并审阅演进证据。" },
+  { name: "team-object", path: "/cockpit?v=team&obj=role%3Aarchitect", surface: "team.object", text: "约束系统边界。" },
   { name: "architecture", path: "/cockpit?v=system&system=architecture", surface: "system.architecture", text: "Role 架构与运行边界" },
   { name: "system-settings", path: "/cockpit?v=system&system=settings", surface: "system.settings", text: "成员与权限" },
   { name: "system-health", path: "/cockpit?v=system&system=health", surface: "system.health", text: "数据源健康" },
@@ -174,7 +174,7 @@ test("object tabs, Task DAG, history and refresh retain desktop presentation and
   await page.locator('[data-resource-path="resources/memory.md"]').click();
   await expect(page.getByText("三次卡顿都发生在状态定义阶段。")).toBeVisible();
   await expect(page).toHaveURL(/\/cockpit/);
-  await page.getByRole("link", { name: /^进行中 .* 阻塞 .* 就绪/ }).click();
+  await page.getByRole("link", { name: /^进行中 .* 卡住 .* 可以开始/ }).click();
   await expect(page).toHaveURL(/v=work&project=algorithm_practice/);
   await page.locator('.oc-m5-board [data-task-row="305"]').click();
   await page.getByRole("link", { name: "看依赖图 · 3 个 Task" }).click();
@@ -248,7 +248,8 @@ test("palette keyboard, focus containment and persisted collapse do not change b
   const palette = page.getByRole("dialog", { name: "前往工作面" });
   const search = palette.getByRole("combobox");
   await expect(search).toBeFocused();
-  await search.fill("依赖图");
+  // Sidebar destinations only: 依赖图 is a page tab of 工作 since round two (08-A7).
+  await search.fill("定时");
   await expect(palette.getByRole("option")).toHaveCount(1);
   await screenshot(page, "palette");
   await page.keyboard.press("Escape");
@@ -256,15 +257,15 @@ test("palette keyboard, focus containment and persisted collapse do not change b
   await expect(trigger).toBeFocused();
   await page.keyboard.press("Meta+k");
   await expect(search).toBeFocused();
-  await search.fill("工作");
+  await search.fill("自动化");
   await page.keyboard.press("ArrowDown");
   await expect(palette.getByRole("option").nth(1)).toHaveAttribute("aria-selected", "true");
   await page.keyboard.press("Tab");
   await expect(palette.locator(":focus")).toHaveCount(1);
   await search.focus();
-  await search.fill("依赖图");
+  await search.fill("定时");
   await page.keyboard.press("Enter");
-  await expect(page).toHaveURL(/work_view=dag/);
+  await expect(page).toHaveURL(/automation_view=schedules/);
   await page.locator("[data-desktop-collapse]").click();
   await expect(page.locator(shell)).toHaveAttribute("data-sidebar-collapsed", "true");
   await expect.poll(async () => (await page.locator("[data-desktop-sidebar]").boundingBox())?.width).toBe(56);
@@ -274,7 +275,9 @@ test("palette keyboard, focus containment and persisted collapse do not change b
   await page.getByRole("navigation", { name: "业务导航" }).getByRole("link", { name: "Agent", exact: true }).click();
   await expect(page).toHaveURL(/v=agent/);
   await page.locator("[data-desktop-collapse]").click();
-  await expect(page.getByRole("navigation", { name: "业务导航" }).getByRole("link", { name: "接入新 Agent" })).toBeVisible();
+  // Agent has no sidebar children since round two (08-A7): the expanded sidebar is back to full width.
+  await expect.poll(async () => (await page.locator("[data-desktop-sidebar]").boundingBox())?.width ?? 0).toBeGreaterThan(56);
+  await expect(page.getByRole("navigation", { name: "业务导航" }).getByRole("link", { name: "Agent", exact: true })).toHaveAttribute("aria-current", "page");
 });
 
 test("detail split width survives reload after a keyboard resize", async ({ page }) => {

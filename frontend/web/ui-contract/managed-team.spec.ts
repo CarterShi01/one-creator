@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { managedTeamTreeFixture } from "../../contract/fixtures/managed-team-tree.mjs";
-import { mockM5Api, mockM8OperationsApi, mockProbeApi } from "./fixtures";
+import { mockM5Api, mockM8OperationsApi, mockProbeApi, teamRosterFromTree } from "./fixtures";
 
 async function actorProbe(page: import("@playwright/test").Page) {
   await page.route("**/v1/me", (route) => route.fulfill({
@@ -18,6 +18,8 @@ test("accepted Team shows renamed Role, stable Profile, new Skill and exact retu
   let staticReads = 0;
   await page.route("**/v1/system/role-map", (route) => { staticReads += 1; return route.abort(); });
   await page.route("**/v1/team/tree", (route) => route.fulfill({ json: tree }));
+  // The collection reads the roster the server projects from that tree (round two).
+  await page.route("**/v1/team/roster", (route) => route.fulfill({ json: teamRosterFromTree(tree) }));
   await page.goto("/cockpit?v=team");
   await page.locator("[data-member-row]").filter({ hasText: /renamed/ }).click();
   // A renamed Role keeps its profile name as the member's stable key.
@@ -29,7 +31,7 @@ test("accepted Team shows renamed Role, stable Profile, new Skill and exact retu
   expect(staticReads).toBe(0);
 });
 
-test("managed partial payload is unavailable, and fresh reads replace old generation", async ({ page }) => {
+test("an unavailable roster is said, and fresh reads replace old generation", async ({ page }) => {
   await mockProbeApi(page);
   await actorProbe(page);
   await mockM5Api(page);
@@ -37,10 +39,10 @@ test("managed partial payload is unavailable, and fresh reads replace old genera
   let second = false;
   let rejected = false;
   let reads = 0;
-  await page.route("**/v1/team/tree", (route) => {
+  await page.route("**/v1/team/roster", (route) => {
     reads += 1;
-    const value = managedTeamTreeFixture(second);
-    return route.fulfill({ json: rejected ? { ...value, roster: [] } : value });
+    return route.fulfill(rejected ? { status: 503, json: { error: "team_unavailable" } }
+      : { json: teamRosterFromTree(managedTeamTreeFixture(second)) });
   });
   await page.goto("/cockpit?v=team");
   await expect(page.locator("[data-member-row]").filter({ hasText: /worker/ })).toBeVisible();
@@ -65,9 +67,9 @@ test("in-document actor and permission transition clears old managed Team query"
       principal: { kind: "account", id: changed ? "other" : "actor", permissions: ["*"],
         permission_revision: changed ? 2 : 1, access_revision: changed ? 2 : 1 } },
   }));
-  await page.route("**/v1/team/tree", (route) => {
+  await page.route("**/v1/team/roster", (route) => {
     reads += 1;
-    return route.fulfill(changed ? { status: 403, json: { error: "forbidden" } } : { json: managedTeamTreeFixture() });
+    return route.fulfill(changed ? { status: 403, json: { error: "forbidden" } } : { json: teamRosterFromTree(managedTeamTreeFixture()) });
   });
   await page.goto("/cockpit?v=team");
   await expect(page.locator("[data-member-row]").filter({ hasText: /worker/ })).toBeVisible();
@@ -78,7 +80,7 @@ test("in-document actor and permission transition clears old managed Team query"
   expect(reads).toBeGreaterThanOrEqual(2);
 });
 
-test("wrong actor and old generation refs are refused instead of name-retargeted", async ({ page }) => {
+test("a member's tree for another actor is refused, and old generation refs are not addresses", async ({ page }) => {
   await mockProbeApi(page);
   await actorProbe(page);
   await mockM5Api(page);
@@ -88,13 +90,16 @@ test("wrong actor and old generation refs are refused instead of name-retargeted
     const tree = managedTeamTreeFixture(true);
     return route.fulfill({ json: valid ? tree : { ...tree, view: { ...tree.view, actor_id: "other" } } });
   });
-  await page.goto("/cockpit?v=team");
-  await expect(page.getByRole("heading", { name: "团队目录暂时读不到" })).toBeVisible();
-  await expect(page.locator("[data-member-row]").filter({ hasText: /renamed/ })).toHaveCount(0);
+  await page.route("**/v1/team/roster", (route) => route.fulfill({ json: teamRosterFromTree(managedTeamTreeFixture(true)) }));
+  // The opened member reads the tree; another actor's tree lends it no capabilities.
+  await page.goto("/cockpit?v=team&obj=role%3Aworker");
+  await expect(page.getByRole("heading", { level: 1, name: "renamed" })).toBeVisible();
+  await expect(page.locator(".oc-team-capability")).toHaveCount(0);
   valid = true;
   // Old Skill/Tool refs are no longer addresses; the page reads the current authorized tree.
   const oldRef = managedTeamTreeFixture().catalog.nodes[2]!.ref;
   await page.goto(`/cockpit?v=team&team_view=skills&team_item=${encodeURIComponent(oldRef)}`);
   await expect(page).toHaveURL(/\?v=team$/);
-  await expect(page.locator("[data-member-row]").filter({ hasText: /renamed/ })).toBeVisible();
+  await page.locator("[data-member-row]").filter({ hasText: /renamed/ }).click();
+  await expect(page.locator(".oc-team-capability", { hasText: "extra" })).toHaveCount(1);
 });

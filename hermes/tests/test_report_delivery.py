@@ -69,7 +69,7 @@ class DeliveryTests(unittest.TestCase):
         from hermes.mcp_client import MCPClient
 
         with tempfile.TemporaryDirectory() as folder, patch.dict(os.environ,
-                {"OC_STORAGE_ROOT": folder, "OC_AUTHORIZATION_ENFORCED": "0"}):
+                {"OC_STORAGE_ROOT": folder, "OC_AUTHORIZATION_ENFORCED": "1"}):
             from oc_app.bootstrap.storage import storage_runtime
             storage_runtime().initialize()
             api = SystemAPI(compile_application(Contexture(
