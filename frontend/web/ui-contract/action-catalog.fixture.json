@@ -555,7 +555,7 @@
    "target": "task",
    "kind": "direct",
    "group": "organize",
-   "hint": "把这个任务改成待办、进行中、阻塞或完成。",
+   "hint": "把这个任务改成待办、进行中、卡住或完成。",
    "command": "work.change-status",
    "order": 10
   },
@@ -581,7 +581,7 @@
    "target": "task",
    "kind": "direct",
    "group": "organize",
-   "hint": "结束 Agent 对这个任务的这次执行，任务转为阻塞。",
+   "hint": "结束 Agent 对这个任务的这次执行，任务转为卡住。",
    "command": "work.stop",
    "order": 30
   },

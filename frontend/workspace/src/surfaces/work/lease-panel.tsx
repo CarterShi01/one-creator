@@ -37,7 +37,7 @@ export function LeasePanel({ task }: { readonly task: ProjectTask }) {
       {lease ? <>
         <dl className="oc-m5-lease-facts">
           <div><dt>持有者</dt><dd>{lease.holder.machine
-            ? `${lease.holder.agent} · 自动驾驶 · ${lease.holder.machine_label ?? lease.holder.machine}`
+            ? `${lease.holder.agent} · 托管 · ${lease.holder.machine_label ?? lease.holder.machine}`
             : lease.holder.label || lease.holder.agent}</dd></div>
           <div><dt>第几次领取</dt><dd>{lease.attempt_no}</dd></div>
           <div><dt>租约到期</dt><dd>{instantLabel(lease.expires_at)}</dd></div>
@@ -48,14 +48,14 @@ export function LeasePanel({ task }: { readonly task: ProjectTask }) {
         {lease.control.desired === "pause" ? <p className="oc-m5-lease-note">已要求暂停{lease.control.pause_reason ? `：${lease.control.pause_reason}` : ""}</p> : null}
         {lease.control.note ? <p className="oc-m5-lease-note">当前方向：{lease.control.note}</p> : null}
         {lease.control.revision > 0 ? <small>{lease.control_delivered ? "Agent 已收到最新指令。" : lease.holder.machine
-          ? "自动驾驶几秒内会把最新指令交给会话。" : "最新指令会在 Agent 下一次调用 OC 时送达。"}</small> : null}
-        {lease.holder.machine ? <small>自动驾驶：叫停几秒内生效；一轮结束未提交会自动续下一轮，卡住会自动重开会话，这些都会出现在下面的时间线里。</small> : null}
+          ? "托管电脑几秒内会把最新指令交给会话。" : "最新指令会在 Agent 下一次调用 OC 时送达。"}</small> : null}
+        {lease.holder.machine ? <small>托管：叫停几秒内生效；一轮结束未提交会自动续下一轮，卡住会自动重开会话，这些都会出现在下面的时间线里。</small> : null}
         {lease.state === "waiting_human" && lease.question ? <p className="oc-m5-lease-question" role="status">
           <strong>Agent 在等你回答</strong>{lease.question.text}<small>在右侧 Review 里回答 · 提问于 {instantLabel(lease.question.asked_at)}</small></p> : null}
       </> : <p className="oc-m5-lease-empty">尚未被任何 Agent 领取。{task.execution.mode === "automatic"
         ? (task.status === "done" || task.status === "archived" ? ""
-          : task.execution.unattended ? "Task 就绪后，在线的自动驾驶机器会在几秒内领走并开工。"
-          : task.project ? "Task 就绪后，服务这个项目的 Agent 会来领取。" : "Task 就绪后，已接入的 Agent 会来领取。")
+          : task.execution.unattended ? "Task 可以开始后，在线的托管电脑会在几秒内领走并开工。"
+          : task.project ? "Task 可以开始后，服务这个项目的 Agent 会来领取。" : "Task 可以开始后，已接入的 Agent 会来领取。")
         : `在你的 Agent 里说“去做 OC 的 Task #${task.id}”，它就会领取这个 Task。`}</p>}
       {view?.timeline.length ? <details className="oc-m5-lease-timeline" open={Boolean(lease)}><summary>进展时间线 · {view.timeline.length} 条</summary>
         <ol>{view.timeline.map((event) => <li key={event.event_id} data-kind={event.kind}><span>{eventLabel[event.kind] ?? event.kind}</span><p>{event.summary}</p><small>{instantLabel(event.created_at)}{event.actor ? ` · ${event.actor}` : ""}</small></li>)}</ol>

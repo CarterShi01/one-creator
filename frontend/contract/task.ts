@@ -8,6 +8,15 @@ export const TASK_STATUS = [
 ] as const;
 export type TaskStatus = (typeof TASK_STATUS)[number];
 
+/**
+ * The one set of Task status words people see (round two 02-18): the board,
+ * the dependency graph, the project facts and the phone all use these.
+ * 「可以开始」 is derived (a 待办 Task whose dependencies are done).
+ */
+export const TASK_STATUS_LABEL: Readonly<Record<TaskStatus, string>> = {
+  todo: "待办", ready: "可以开始", running: "进行中", blocked: "卡住", done: "完成", archived: "已归档",
+};
+
 export type TaskExecutionMode = "manual" | "automatic";
 
 

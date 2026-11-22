@@ -95,8 +95,9 @@ export function actionCommandDetail(action: OcAction): string {
 }
 
 /**
- * A plain glyph for the ribbon icon. Unknown actions get a neutral dot, so a
- * new catalog row needs no client change.
+ * A plain glyph for the ribbon icon. Every action in the catalog has one; an
+ * unknown (newer server) action gets a neutral dot, so a new catalog row needs
+ * no client change to work.
  */
 const GLYPHS: Readonly<Record<string, string>> = {
   "project/create": "+", "project/save": "✎", "project/organize": "≋", "project/merge": "⇄",
@@ -106,6 +107,10 @@ const GLYPHS: Readonly<Record<string, string>> = {
   "project.trash": "⌫", "project.pause": "‖", "project.resume": "▶", "project.archive": "▣", "project.history": "↺", "work.new-task": "+",
   "work.add-note": "✎", "work.change-status": "◐", "work.upgrade-profiles": "⇡", "work.pause": "‖", "work.stop": "■",
   "work.archive": "▣", "agent.connect": "+", "team.edit": "✐", "team.history": "↺",
+  "agent/archive-session": "▣", "agent/resume": "▶", "agent/organize-sessions": "≋", "agent.rename": "✐",
+  "agent.disconnect": "⊘", "project/create-sub": "+", "project/plan": "≡", "project/organize-all": "≋",
+  "team/capture-member": "◇", "team/hire": "+", "team/assign": "→", "team/organize": "≋", "team/gaps": "?",
+  "work/take-task": "→", "automation/review": "✓",
 };
 export function actionGlyph(action: OcAction): string {
   return GLYPHS[action.command || action.ref] ?? GLYPHS[action.ref] ?? "•";

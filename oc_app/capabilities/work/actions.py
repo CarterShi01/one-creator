@@ -71,7 +71,7 @@ ACTIONS = (
     Action(
         module="work", name="change-status", title="改状态", target="task", kind="direct",
         command="work.change-status", group="organize", order=10,
-        hint="把这个任务改成待办、进行中、阻塞或完成。",
+        hint="把这个任务改成待办、进行中、卡住或完成。",
     ),
     Action(
         module="work", name="pause", title="暂停", target="task", kind="direct",
@@ -81,7 +81,7 @@ ACTIONS = (
     Action(
         module="work", name="stop", title="停止", target="task", kind="direct",
         command="work.stop", group="organize", order=30,
-        hint="结束 Agent 对这个任务的这次执行，任务转为阻塞。",
+        hint="结束 Agent 对这个任务的这次执行，任务转为卡住。",
     ),
     Action(
         # POST /v1/work/tasks/upgrade-profiles; the page offers it only while the

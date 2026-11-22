@@ -4,7 +4,6 @@ export const queryKeys = {
   actionCatalog: () => ["actions", "catalog"] as const,
   probe: {
     all: ["deployment-probe"] as const,
-    health: () => ["deployment-probe", "health"] as const,
     principal: () => ["deployment-probe", "principal"] as const,
   },
   space: {
@@ -76,7 +75,6 @@ export const queryKeys = {
     teamTree: () => ["operations", "team-tree"] as const,
     roster: () => ["operations", "roster"] as const,
     roleMap: () => ["operations", "role-map"] as const,
-    graphHistory: () => ["operations", "graph-history"] as const,
   },
   spaceFiles: {
     all: ["space-files"] as const,

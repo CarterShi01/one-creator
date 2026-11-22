@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import test from "node:test";
 
 import {
@@ -83,4 +84,13 @@ test("palette ids stay inside the command grammar and are unique per action", ()
   assert.equal(actionCommandDetail(catalog[5]), "直接执行");
   assert.equal(actionGlyph(catalog[0]), "+");
   assert.equal(actionGlyph({ ...catalog[0], ref: "x/unknown" }), "•");
+});
+
+test("every action of the served catalog has its own ribbon icon", () => {
+  // The ui-contract fixture is `ActionCatalog().list_actions(kind="all")` from the server.
+  const served = JSON.parse(readFileSync(new URL("../../../web/ui-contract/action-catalog.fixture.json", import.meta.url), "utf8"));
+  const rows = Array.isArray(served) ? served : served.actions;
+  assert.ok(rows.length > 40);
+  const missing = rows.filter((row) => actionGlyph(row) === "•").map((row) => row.command || row.ref);
+  assert.deepEqual(missing, []);
 });

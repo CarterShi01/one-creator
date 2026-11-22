@@ -48,7 +48,7 @@ Root 看板与执行 DAG 不是两个同义列表；前者一张卡对应完整�
 | 家族 | 当前职责与使用 |
 |---|---|
 | F1 attention worklist | 消息队列、方向与详情 |
-| F2 object workspace | 项目概况、Team 对象、项目自动化说明 |
+| F2 object workspace | 项目概况、Team 对象 |
 | F3 list-object / index-reader | 项目目录、项目资料、外部自动化 |
 | F4 hierarchy browser | 角色目录、文件、架构 |
 | F5 dense operations | Agent、派发、健康 |

@@ -638,8 +638,8 @@
     {
       "id": "legacy-project-work-automation",
       "input": "/?v=map&kind=projects&obj=project%3Aalgorithm_practice&ptab=work&work_view=automation",
-      "canonical": "/?v=work&work_view=automation&project=algorithm_practice",
-      "surface": "work.automation",
+      "canonical": "/?v=projects&obj=project%3Aalgorithm_practice&path=resources",
+      "surface": "projects.overview",
       "migration": "replace"
     },
     {
@@ -741,10 +741,11 @@
       "surface": "automation.running"
     },
     {
-      "id": "work-automation",
-      "input": "/?v=work&work_view=automation&project=algorithm_practice",
-      "canonical": "/?v=work&work_view=automation&project=algorithm_practice",
-      "surface": "work.automation"
+      "id": "retired-work-automation",
+      "input": "/?v=work&work_view=automation&project=algorithm_practice&q=x",
+      "canonical": "/?v=projects&obj=project%3Aalgorithm_practice&path=resources",
+      "surface": "projects.overview",
+      "migration": "replace"
     },
     {
       "id": "work-automation-needs-project",

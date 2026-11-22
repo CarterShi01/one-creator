@@ -54,6 +54,18 @@ function ActivityRows({ entries, self, lastCopy }: {
  * Without a selection the collection fills the middle; with one, the
  * collection becomes a narrow column and the object opens in the middle. The
  * ribbon shows the selection's actions and nothing else.
+ *
+ * Rules every page on this template keeps (round two 07-8):
+ * - A write that cannot be undone (archive, stop, remove, disconnect, delete)
+ *   asks first: its handler uses `confirmAndCall` with a `confirm` that names
+ *   the object and says what is lost; reversible writes act at once.
+ * - Waiting and failure are shown, never silent: a read in flight shows its
+ *   pending line, an empty read shows `ResourceEmpty` with the next step, a
+ *   failed read shows a `role="alert"` line with the server's message and keeps
+ *   whatever was already on screen; a failed direct action reports through
+ *   `context.notify(text, true)`.
+ * - Task status words come from `TASK_STATUS_LABEL` (@oc/contract/task); the
+ *   unattended run on a person's computer is called 托管 everywhere on 工作.
  */
 export function ResourcePage({ module, target, scope, tabs, collection, object, onNavigate, label }: {
   readonly module: ResourceModule;

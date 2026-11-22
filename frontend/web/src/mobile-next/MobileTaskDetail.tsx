@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import type { LeaseControlAction } from "@oc/contract/work-dispatch";
+import { TASK_STATUS_LABEL } from "@oc/contract/task";
 import { useOperationMutation } from "@/query/operation-mutation";
 import { invalidateAfterReceipt, instantLabel, leaseStateLabel, taskProjectLabel, workApi, workQueries } from "@/query";
 import { mobileHref, navigateMobileHref } from "./mobile-router";
@@ -10,7 +11,7 @@ import { MobileProjectContext } from "./MobileProjectContext";
 type Action = { readonly kind: "answer"; readonly text: string; readonly question: string }
   | { readonly kind: "control"; readonly action: LeaseControlAction; readonly note: string; readonly revision: number }
   | { readonly kind: "complete"; readonly revision: string };
-const statusNames: Readonly<Record<string, string>> = { todo: "待办", ready: "就绪", running: "进行中", blocked: "阻塞", done: "完成", archived: "归档" };
+const statusNames: Readonly<Record<string, string>> = TASK_STATUS_LABEL;
 const documents: Readonly<Record<string, string>> = { "spec.md": "事项说明", "brief.md": "任务约定", "inherited.md": "上游交接", "notes.md": "续做笔记", "findings.md": "执行发现", "acceptance.md": "验收证据" };
 const events: Readonly<Record<string, string>> = { claimed: "领取", progress: "进展", asked: "提问", answered: "回答", control: "指令", control_acked: "已收到指令", rejected: "提交退回", submitted: "提交", released: "交还", expired: "过期", revoked: "停止" };
 
@@ -73,7 +74,7 @@ export function MobileTaskDetail({ id }: { readonly id: string }) {
             <label>新的方向<textarea maxLength={1000} rows={3} value={note} onChange={(event) => setNote(event.target.value)} /></label>
             <button disabled={mutation.isPending || !note.trim()}>发送方向</button><button type="button" onClick={() => setSteering(false)}>取消</button>
           </form> : null}
-          {confirmStop ? <section aria-label="确认停止执行"><h3>停止这次执行？</h3><p>租约会结束，任务转为阻塞；Agent 按已有控制协议停下。不会删除项目或执行证据。</p>
+          {confirmStop ? <section aria-label="确认停止执行"><h3>停止这次执行？</h3><p>租约会结束，任务转为卡住；Agent 按已有控制协议停下。不会删除项目或执行证据。</p>
             <button type="button" disabled={mutation.isPending} onClick={() => control("stop")}>确认停止</button><button type="button" disabled={mutation.isPending} onClick={() => setConfirmStop(false)}>取消</button>
           </section> : null}
         </> : <p>当前没有 Agent 持有这项任务。</p>}

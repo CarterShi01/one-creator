@@ -526,7 +526,7 @@ export function ProjectsPage({ route, onNavigate }: {
   const collection = slug
     ? <div className="oc-project-narrow">
       <input type="search" aria-label="查找项目" placeholder="搜索" value={directory} onChange={(event) => setDirectory(event.target.value)} />
-      <ProjectDirectory projects={projects} selected={slug} query={directory} showContext={false} includeAll
+      <ProjectDirectory projects={projects} selected={slug} query={directory} includeAll
         onSelect={(next) => onNavigate(projectHref(route, next))} />
     </div>
     : <ProjectCollection projects={projects} total={total} route={route} loading={index.isPending}

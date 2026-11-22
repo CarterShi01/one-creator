@@ -102,7 +102,6 @@ test("active domain, current leaf and component follow the new surfaces", () => 
   assert.equal(domain("/cockpit?v=map&kind=architecture"), "system");
   const work = navigationBranches.find((branch) => branch.id === "work");
   assert.equal(navigationNodeIsCurrent(work, "work.dag"), true);
-  assert.equal(navigationNodeIsCurrent(work, "work.automation"), true);
   const agent = navigationBranches.find((branch) => branch.id === "agent");
   assert.equal(navigationNodeIsCurrent(agent, "agent.connect"), true);
   const system = navigationBranches.find((branch) => branch.id === "system");
@@ -143,7 +142,7 @@ test("handbook help distinguishes observation, execution, files and direction jo
     ["/cockpit?v=onboarding&system=integrations", "13-recovery.html"],
     ["/cockpit?v=system&system=files", "11-information-and-knowledge.html"],
     ["/cockpit?v=system&system=architecture", "12-team.html"],
-    ["/cockpit?v=work&work_view=automation&project=demo", "09-automatic-work.html"],
+    ["/cockpit?v=work&work_view=automation&project=demo", "04-project.html"],
     ["/cockpit?v=system&system=settings", "14-owner-administration.html"],
   ];
   for (const [href, file] of cases) {

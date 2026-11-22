@@ -149,12 +149,6 @@ export class ApiClient {
 
 export const apiClient = new ApiClient();
 
-export interface HealthProbe {
-  ok?: boolean;
-  facade?: string;
-  service?: string;
-}
-
 export interface PrincipalProbe {
   login_required: boolean;
   authed: boolean;
@@ -172,7 +166,6 @@ export interface PrincipalProbe {
 }
 
 export const probeApi = {
-  health: (signal?: AbortSignal) => apiClient.get<HealthProbe>("/health/live", signal),
   principal: (signal?: AbortSignal) => apiClient.get<PrincipalProbe>("/v1/me", signal),
 };
 

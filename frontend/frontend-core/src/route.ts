@@ -286,6 +286,23 @@ function migrateAliases(params: Partial<Record<RouteParam, string>>): void {
   if (params.v === "onboarding" && params.system === "map") params.system = "architecture";
   retiredViews(params);
   onboardingToSystem(params);
+  workAutomationToProject(params);
+}
+
+/**
+ * 工作 › 项目自动化 was removed in round two (07-5): a Project's
+ * `resources/automation.md` is edited on the project page, and its dispatch is
+ * paused there too. Old links open that Project's resources folder.
+ */
+function workAutomationToProject(params: Partial<Record<RouteParam, string>>): void {
+  if (params.v !== "work" || params.work_view !== "automation") return;
+  delete params.work_view;
+  const project = params.project ?? "";
+  if (!/^[A-Za-z0-9._~-]{1,128}$/.test(project) || project === "none") return;
+  params.v = "projects";
+  params.obj = `project:${project}`;
+  params.path = "resources";
+  for (const key of ["project", "q", "task", "sel", "tag", "doc"] as const) delete params[key];
 }
 
 /**
@@ -400,17 +417,10 @@ function applyDefaults(params: Partial<Record<RouteParam, string>>): void {
   }
   if (params.v === "work") {
     if (params.project !== undefined && !/^(none|[A-Za-z0-9._~-]{1,128})$/.test(params.project)) delete params.project;
-    if (!new Set(["board", "dag", "automation"]).has(params.work_view ?? "board")) delete params.work_view;
-    // The automation note lives in one Project's resources; it needs a real Project filter.
-    if (params.work_view === "automation" && (!params.project || params.project === "none")) delete params.work_view;
-    if ((params.work_view ?? "board") === "board") delete params.work_view;
+    if ((params.work_view ?? "board") !== "dag") delete params.work_view;
     if (params.task !== undefined && !/^[0-9]+$/.test(params.task)) delete params.task;
     if (params.sel !== undefined && !/^[0-9]+$/.test(params.sel)) delete params.sel;
     if (params.work_view !== "dag") delete params.sel;
-    if (params.work_view === "automation") {
-      delete params.task;
-      delete params.q;
-    }
   }
   if (params.v === "system") {
     // 系统 is 文件 · 设置 · 诊断 (健康, 架构); 文件 is its first page.

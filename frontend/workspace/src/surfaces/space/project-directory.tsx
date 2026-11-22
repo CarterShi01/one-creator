@@ -1,7 +1,6 @@
 import { useEffect, useMemo } from "react";
 import { buildProjectTree, filterProjectTree, projectBreadcrumb, type ProjectTreeNode } from "@frontend/frontend-core";
 import type { ProjectCard } from "@oc/contract/cockpit";
-import type { ProjectDocumentEntry } from "@oc/contract/project-documents";
 import { useWorkspaceUi } from "@/state";
 import { AccessibleTree, type AccessibleTreeRow } from "@/ui";
 import "./project-directory.css";
@@ -13,17 +12,6 @@ interface ProjectDirectoryProps {
   readonly label?: string;
   readonly includeAll?: boolean;
   readonly compact?: boolean;
-  readonly showContext?: boolean;
-  readonly resources?: {
-    readonly project: string;
-    readonly path: string;
-    readonly selectedRef?: string;
-    readonly entries: readonly ProjectDocumentEntry[];
-    readonly pending?: boolean;
-    readonly error?: string;
-    readonly onPath: (path: string) => void;
-    readonly onOpen: (entry: ProjectDocumentEntry) => void;
-  };
   readonly onSelect: (slug: string) => void;
 }
 
@@ -31,7 +19,7 @@ function contains(nodes: readonly ProjectTreeNode<ProjectCard>[], slug: string):
   return nodes.some((node) => node.project.slug === slug || contains(node.children, slug));
 }
 
-export function ProjectDirectory({ projects, selected = "", query = "", label = "项目目录", includeAll = false, compact = true, showContext = true, resources, onSelect }: ProjectDirectoryProps) {
+export function ProjectDirectory({ projects, selected = "", query = "", label = "项目目录", includeAll = false, compact = true, onSelect }: ProjectDirectoryProps) {
   const tree = useMemo(() => buildProjectTree(projects), [projects]);
   const visible = useMemo(() => filterProjectTree(tree.roots, query,
     (project) => `${project.title} ${project.slug} ${project.description ?? ""} ${project.types.join(" ")} ${project.tags.join(" ")}`), [query, tree.roots]);
@@ -53,8 +41,6 @@ export function ProjectDirectory({ projects, selected = "", query = "", label = 
   };
   append(visible);
 
-  const resourceParts = resources?.path.split("/").filter(Boolean) ?? [];
-  const resourceDepth = (rows.find(({ node }) => node.project.slug === resources?.project)?.node.depth ?? 0) + 1;
   const treeRows: AccessibleTreeRow[] = [];
   const actions = new Map<string, () => void>();
   if (includeAll) {
@@ -63,35 +49,15 @@ export function ProjectDirectory({ projects, selected = "", query = "", label = 
   }
   for (const { node, expanded } of rows) {
     const id = `project:${node.project.slug}`;
-    const hasResourceChildren = resources?.project === node.project.slug;
-    const hasChildren = node.children.length > 0 || hasResourceChildren;
+    const hasChildren = node.children.length > 0;
     const marker = node.detached || node.cyclic ? "!" : node.project.status !== "active" ? node.project.status : node.project.types.includes("goal") ? "目标" : node.project.types.includes("area") ? "领域" : undefined;
-    treeRows.push({ id, depth: node.depth, label: node.project.title, secondary: node.project.slug, expandable: hasChildren, expanded: expanded || hasResourceChildren, selected: selected === node.project.slug && !resources?.selectedRef, current: selected === node.project.slug && !resources?.selectedRef ? "page" : undefined, icon: "□", metadata: marker, className: "oc-project-tree__row", restorationKey: id, dataAttributes: { "data-explorer-row": id, "data-project-row": node.project.slug } });
+    treeRows.push({ id, depth: node.depth, label: node.project.title, secondary: node.project.slug, expandable: hasChildren, expanded, selected: selected === node.project.slug, current: selected === node.project.slug ? "page" : undefined, icon: "□", metadata: marker, className: "oc-project-tree__row", restorationKey: id, dataAttributes: { "data-explorer-row": id, "data-project-row": node.project.slug } });
     actions.set(id, () => { if (hasChildren) setExpanded(id, true); onSelect(node.project.slug); });
-    if (!hasResourceChildren) continue;
-    resourceParts.forEach((part, index) => {
-      const resourcePath = resourceParts.slice(0, index + 1).join("/");
-      const rowId = `path:${resourcePath}`;
-      treeRows.push({ id: rowId, depth: resourceDepth + index, label: part, secondary: "目录", expandable: true, expanded: true, selected: !resources!.selectedRef && index === resourceParts.length - 1, current: !resources!.selectedRef && index === resourceParts.length - 1 ? "page" : undefined, icon: "◇", className: "oc-project-tree__resource", dataAttributes: { "data-explorer-row": rowId, "data-resource-path": resourcePath } });
-      actions.set(rowId, () => resources!.onPath(resourcePath));
-    });
-    if (!resources!.pending && !resources!.error) for (const resource of resources!.entries) {
-      const rowId = `resource:${resource.ref}`;
-      treeRows.push({ id: rowId, depth: resourceDepth + resourceParts.length, label: resource.name, secondary: resource.kind === "file" ? "页面" : "目录", expandable: resource.kind !== "file", expanded: false, selected: resources!.selectedRef === resource.ref, current: resources!.selectedRef === resource.ref ? "page" : undefined, icon: resource.kind === "file" ? "▤" : "◇", className: "oc-project-tree__resource", dataAttributes: { "data-explorer-row": rowId, "data-resource-ref": resource.ref } });
-      actions.set(rowId, () => resources!.onOpen(resource));
-    }
   }
 
   return <section className="oc-project-directory" data-compact={compact || undefined} aria-label={label}>
-    {showContext ? <><header><span>{label}</span><strong>{projects.length}</strong></header>
-      <nav className="oc-project-path" aria-label="项目路径">
-        <button type="button" aria-current={!selected || undefined} onClick={() => onSelect("")}>空间</button>
-        {path.map((project, index) => <button type="button" key={project.slug} aria-current={index === path.length - 1 || undefined} onClick={() => onSelect(project.slug)}><span>/</span>{project.title}</button>)}
-        {resources ? resourceParts.map((part, index) => <button type="button" key={`${part}:${index}`} aria-current={index === resourceParts.length - 1 && !resources.selectedRef || undefined} onClick={() => resources.onPath(resourceParts.slice(0, index + 1).join("/"))}><span>/</span>{part}</button>) : null}
-      </nav></> : null}
     <div className="oc-project-tree">
-      <AccessibleTree rows={treeRows} label={label} onSelect={(id) => actions.get(id)?.()} onToggle={(id, expanded) => { if (id.startsWith("project:")) setExpanded(id, expanded); else if (expanded) actions.get(id)?.(); }} />
-      {resources?.pending ? <p className="oc-project-tree__state">正在读取内容…</p> : resources?.error ? <p className="oc-project-tree__state" role="alert">{resources.error}</p> : null}
+      <AccessibleTree rows={treeRows} label={label} onSelect={(id) => actions.get(id)?.()} onToggle={(id, expanded) => setExpanded(id, expanded)} />
       {!rows.length ? <p>当前范围没有匹配的项目。</p> : null}
     </div>
   </section>;

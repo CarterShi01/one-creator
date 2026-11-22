@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import type { RouteSnapshot } from "@frontend/frontend-core";
 import type { ProjectCard } from "@oc/contract/cockpit";
-import type { ProjectTask, TaskContextDocument, TaskMutationRequest, TaskStatus } from "@oc/contract/task";
+import { TASK_STATUS_LABEL, type ProjectTask, type TaskContextDocument, type TaskMutationRequest, type TaskStatus } from "@oc/contract/task";
 import { ComboBox, VirtualList } from "@/ui/primitives";
 import { ViewNavigation } from "@/ui";
 import {
@@ -15,15 +15,12 @@ import { CreateTask } from "./create-task";
 import { LeasePanel } from "./lease-panel";
 import { useTaskBoard } from "./task-board";
 import { TaskDagCanvas } from "./task-dag";
-import { WorkAutomation } from "./work-automation";
 import "./work-board.css";
 import "./work-page.css";
 
-export type WorkView = "board" | "dag" | "automation";
+export type WorkView = "board" | "dag";
 
-export const statusLabel: Record<TaskStatus, string> = {
-  todo: "待办", ready: "就绪", running: "进行中", blocked: "阻塞", done: "完成", archived: "归档",
-};
+export const statusLabel: Readonly<Record<TaskStatus, string>> = TASK_STATUS_LABEL;
 
 /**
  * A Work route. `project` is a list filter: absent = every visible Task,
@@ -60,7 +57,6 @@ export function WorkTabs({ route, current, task, onNavigate }: {
   return <ViewNavigation label="工作视图" current={current} onNavigate={onNavigate} items={[
     { id: "board", label: "看板", href: workHref({ project, q, task }) },
     { id: "dag", label: "依赖图", href: workHref({ view: "dag", project, q, task }) },
-    ...(project && project !== "none" ? [{ id: "automation", label: "项目自动化", href: workHref({ view: "automation", project }) }] : []),
   ]} />;
 }
 
@@ -71,9 +67,9 @@ export function ProjectFilter({ route, view, projects, onNavigate }: {
   const known = !current || current === "none" || projects.some((item) => item.slug === current);
   return <label className="oc-work-filter"><span>项目</span>
     <ComboBox label="项目" value={current} onChange={(value) => onNavigate(workHref({
-      view: view === "automation" && (!value || value === "none") ? "board" : view,
+      view,
       project: value || undefined,
-      q: view === "board" || view === "dag" ? route.params.q : undefined,
+      q: route.params.q,
     }))} options={[{ value: "", label: "全部项目" }, { value: "none", label: "无项目" },
       ...(!known ? [{ value: current, label: current }] : []), ...projects.map((item) => ({ value: item.slug, label: item.title }))]} /></label>;
 }
@@ -82,7 +78,7 @@ function executionLabel(task: ProjectTask): string {
   if (task.execution.mode !== "automatic") return "我来推进";
   if (!task.execution.unattended) return "交给 Agent";
   const where = task.execution.machine ? task.execution.machine.replace(/^machine:\/\//, "") : "任意机器";
-  return `自动驾驶 · ${where}${task.execution.agent ? ` · ${task.execution.agent}` : ""}`;
+  return `托管 · ${where}${task.execution.agent ? ` · ${task.execution.agent}` : ""}`;
 }
 
 function taskActionLabel(task: ProjectTask, status: "todo" | "running" | "blocked" | "done"): string {
@@ -241,7 +237,7 @@ function TaskObject({ task, relation, mode, filter, onNavigate }: {
       </div>
       <dl className="oc-work-facts">
         <div><dt>项目</dt><dd>{projectHref ? <a href={projectHref} onClick={(event) => { event.preventDefault(); onNavigate(projectHref); }}>{task.project}</a> : "无项目"}</dd></div>
-        <div><dt>谁在做</dt><dd>{open ? open.holder.machine ? `${open.holder.agent} · 自动驾驶 · ${open.holder.machine_label ?? open.holder.machine}` : open.holder.label || open.holder.agent : "还没人领"}</dd></div>
+        <div><dt>谁在做</dt><dd>{open ? open.holder.machine ? `${open.holder.agent} · 托管 · ${open.holder.machine_label ?? open.holder.machine}` : open.holder.label || open.holder.agent : "还没人领"}</dd></div>
         <div><dt>推进方式</dt><dd>{executionLabel(task)}</dd></div>
         <div><dt>要先完成</dt><dd className="oc-work-deps">{task.dependencies.length ? task.dependencies.map((id) => <span key={id}>#{id}
           <button type="button" className="quiet" aria-label={`移除 Task ${id} 依赖`} onClick={() => void mutate({ action: "remove_dependency", task_id: task.id, depends_on: id })}>×</button></span>) : "无"}
@@ -323,13 +319,14 @@ function NoteForm({ task, steer, onDone }: {
   </form>;
 }
 
-function CreateTaskDialog({ project, projects, onDone, onCreated }: {
+function CreateTaskDialog({ project, projects, onDone, onCreated, onNavigate }: {
   readonly project: string; readonly projects: readonly ProjectCard[]; readonly onDone: () => void; readonly onCreated: (id: string) => void;
+  readonly onNavigate: (href: string) => void;
 }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   return <>
-    <CreateTask defaultProject={project} projects={projects} busy={busy} onCancel={onDone} onCreate={(request, target) => {
+    <CreateTask defaultProject={project} projects={projects} busy={busy} onCancel={onDone} onNavigate={(href) => { onDone(); onNavigate(href); }} onCreate={(request, target) => {
       setBusy(true); setError("");
       void workApi.mutate(request, target).then(async (result) => {
         await invalidateAfterReceipt([queryKeys.work.all, queryKeys.space.all]);
@@ -350,8 +347,8 @@ export function WorkPage({ surfaceId, route, onNavigate }: {
 }) {
   const client = useQueryClient();
   const projects = useProjectOptions();
-  const view: WorkView = surfaceId === "work.dag" ? "dag" : surfaceId === "work.automation" ? "automation" : "board";
-  const objectId = view === "board" ? route.params.task ?? "" : view === "dag" ? route.params.sel ?? "" : "";
+  const view: WorkView = surfaceId === "work.dag" ? "dag" : "board";
+  const objectId = view === "board" ? route.params.task ?? "" : route.params.sel ?? "";
   const object = useQuery({ ...workQueries.task(objectId), enabled: Boolean(objectId) });
   const dag = useQuery({ ...workQueries.dag(route.params.task ?? ""), enabled: view === "dag" && Boolean(objectId) && /^\d+$/.test(route.params.task ?? "") });
   const task = object.data;
@@ -372,7 +369,7 @@ export function WorkPage({ surfaceId, route, onNavigate }: {
         const { route: at, projects: options } = live.current;
         const project = at.params.project && at.params.project !== "none" ? at.params.project : "";
         context.open("新建任务", (close) => <CreateTaskDialog project={project} projects={options} onDone={close}
-          onCreated={(id) => onNavigate(workHref({ project: at.params.project || undefined, task: id }))} />);
+          onCreated={(id) => onNavigate(workHref({ project: at.params.project || undefined, task: id }))} onNavigate={onNavigate} />);
       },
       "work.add-note": async (context) => {
         const task = await current(context);
@@ -394,7 +391,7 @@ export function WorkPage({ surfaceId, route, onNavigate }: {
         const resume = lease.control.desired === "pause";
         await workApi.controlLease(task.id, resume ? "resume" : "pause", "", lease.control.revision);
         await refresh(task.id);
-        context.notify(resume ? "已让它继续。" : lease.holder.machine ? "已要求暂停，自动驾驶几秒内会把指令交给会话。" : "已要求暂停，Agent 下一次调用 OC 时停下。");
+        context.notify(resume ? "已让它继续。" : lease.holder.machine ? "已要求暂停，托管电脑几秒内会把指令交给会话。" : "已要求暂停，Agent 下一次调用 OC 时停下。");
       },
       "work.stop": async (context) => {
         const task = await current(context);
@@ -402,7 +399,7 @@ export function WorkPage({ surfaceId, route, onNavigate }: {
         const lease = await heldLease(task.id);
         if (!lease || !["active", "waiting_human"].includes(lease.state)) { context.notify("现在没有 Agent 在做这个任务，没有可停止的。", true); return; }
         await confirmAndCall({
-          confirm: () => ({ title: "停止这次执行？", body: "租约立即结束，任务会被标记为阻塞；Agent 在下一次调用 OC 时停下。之后可以把任务移回待办，让 Agent 重新领取。", confirmLabel: "确认停止", danger: true }),
+          confirm: () => ({ title: "停止这次执行？", body: "租约立即结束，任务会被标记为卡住；Agent 在下一次调用 OC 时停下。之后可以把任务移回待办，让 Agent 重新领取。", confirmLabel: "确认停止", danger: true }),
           call: async () => { await workApi.controlLease(task.id, "stop", "", lease.control.revision); await refresh(task.id); },
           done: "已停止。",
         })(context);
@@ -444,8 +441,6 @@ export function WorkPage({ surfaceId, route, onNavigate }: {
       },
     });
   }, [upgradeRequired]);
-
-  if (view === "automation") return <WorkAutomation route={route} projects={projects} onNavigate={onNavigate} />;
 
   const header = <header className="oc-work-head">
     <h1 tabIndex={-1} data-restoration-key="surface-title">工作</h1>

@@ -148,7 +148,7 @@ test("every frozen route fixture canonicalizes and resolves without UI", async (
 });
 
 test("Surface manifest is complete, unique, portable and matches the control plane", async () => {
-  expect(SURFACE_MANIFEST).toHaveLength(17);
+  expect(SURFACE_MANIFEST).toHaveLength(16);
   expect(validateSurfaceManifest(SURFACE_MANIFEST)).toEqual([]);
   expect(resolveSurface("/?v=agent&agent_view=execution").surfaceId).toBe("automation.running");
   expect(resolveSurface("/").surfaceId).toBe("projects.index");
@@ -178,7 +178,6 @@ test("every product surface resolves to one same-origin handbook journey", () =>
     ["team.object", "12-team.html"],
     ["work.board", "07-plan-and-track-work.html"],
     ["work.dag", "07-plan-and-track-work.html"],
-    ["work.automation", "09-automatic-work.html"],
     ["system.files", "11-information-and-knowledge.html"],
     ["system.settings", "14-owner-administration.html"],
     ["system.health", "13-recovery.html"],

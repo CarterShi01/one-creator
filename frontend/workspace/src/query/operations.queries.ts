@@ -41,10 +41,4 @@ export const operationsQueries = {
     queryFn: ({ signal }) => operationsApi.roleMap(signal),
     staleTime: 300_000,
   }),
-  graphHistory: (enabled: boolean) => queryOptions({
-    queryKey: queryKeys.operations.graphHistory(),
-    queryFn: ({ signal }) => operationsApi.graphHistory(50, signal),
-    staleTime: 0,
-    enabled,
-  }),
 };
