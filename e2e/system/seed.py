@@ -28,8 +28,6 @@ from oc_app.modules.project.domain import KnowledgePromotion
 from oc_app.modules.project.domain.entities import Project
 from oc_app.modules.project.domain.workspace import ProjectWorkspace, WorkspaceInstance, workspace_ref
 from oc_app.modules.project.policies.knowledge_promotion import promotion_decision
-from oc_app.modules.project_intent.adapters import ObjectDbProjectIntentRepository
-from oc_app.modules.project_intent.domain import IntentNode, make_ref
 from oc_app.modules.team.adapters.filesystem import JsonDraftRepository
 from oc_app.modules.work.adapters import ObjectDbWorkStore
 
@@ -116,46 +114,8 @@ def seed(root: Path) -> None:
         expected_revision=None,
     )
 
-    # Current Project deep-management reads are authority-backed and body-on-
-    # demand. Seed a small valid graph plus a durable Project Resource so the browser
-    # proves the real index/detail boundary instead of merely seeing empty tabs.
-    intent_repository = ObjectDbProjectIntentRepository(factory=runtime.relational)
-    project_ref = f"project://{FIXTURE_PROJECT}"
-    intent_ref = make_ref(FIXTURE_PROJECT, "I-000000000013")
-    constraint_ref = make_ref(FIXTURE_PROJECT, "C-000000000013")
-    assumption_ref = make_ref(FIXTURE_PROJECT, "A-000000000013")
-    evidence_ref = make_ref(FIXTURE_PROJECT, "E-000000000013")
-    intent_repository.put(IntentNode(
-        ref=intent_ref, node_id="I-000000000013", project_ref=project_ref,
-        kind="intent", title="验证关键业务路径可以被 Founder 复核",
-        body="系统的关键业务路径必须同时留下自动证据与 Founder 可读证据。",
-        state="accepted", refinement_mode="all",
-        constrained_by=[constraint_ref], supported_by=[evidence_ref], ordinal=10,
-        created_by_ref=f"principal://{FIXTURE_USER}", created_at=timestamp,
-        updated_at=timestamp, revision=1,
-    ), expected_revision=None)
-    intent_repository.put(IntentNode(
-        ref=constraint_ref, node_id="C-000000000013", project_ref=project_ref,
-        kind="constraint", title="不能用合成结果冒充真实 Provider",
-        body="Contract 证据只证明协议装配；真实模型质量必须由候选环境证据裁决。",
-        state="accepted", ordinal=20, created_by_ref=f"principal://{FIXTURE_USER}",
-        created_at=timestamp, updated_at=timestamp, revision=1,
-    ), expected_revision=None)
-    intent_repository.put(IntentNode(
-        ref=assumption_ref, node_id="A-000000000013", project_ref=project_ref,
-        kind="assumption", title="Founder 可以从证据快速定位失败原因",
-        body="这仍是待验证前提，需要通过逐阶段体验审查确认。",
-        state="proposed", truth="unknown", ordinal=30,
-        created_by_ref=f"principal://{FIXTURE_USER}", created_at=timestamp,
-        updated_at=timestamp, revision=1,
-    ), expected_revision=None)
-    intent_repository.put(IntentNode(
-        ref=evidence_ref, node_id="E-000000000013", project_ref=project_ref,
-        kind="evidence", title="系统 E2E Founder Review 收据",
-        body="每个 Checkpoint 同时记录页面可见结论、Authority 摘要与传输结果。",
-        state="accepted", ordinal=40, created_by_ref=f"principal://{FIXTURE_USER}",
-        created_at=timestamp, updated_at=timestamp, revision=1,
-    ), expected_revision=None)
+    # Seed a durable Project Resource so the browser proves the real
+    # index/detail boundary instead of merely seeing empty tabs.
     ContentProjectContextStorage(store).project_context(
         FIXTURE_USER, FIXTURE_PROJECT, "resources",
     ).append(

@@ -3,12 +3,11 @@ import { keepPreviousData, useInfiniteQuery, useQuery, useQueryClient } from "@t
 import { useOperationMutation as useMutation } from "@/query/operation-mutation";
 import { formatRoute, patchRoute, type RouteSnapshot } from "@frontend/frontend-core";
 import type { ProjectCard } from "@oc/contract/cockpit";
-import type { ProjectIntentGraph, ProjectIntentNode } from "@oc/contract/authority-read";
 import type { ResourcePage, SpaceIndexPage, SpacePage } from "@oc/contract/experience";
 import { PROJECT_DOCUMENT_GENRES, type ProjectDocumentEntry, type ProjectDocumentGenre,
   type ProjectDocumentPolicy } from "@oc/contract/project-documents";
 import type { KnowledgePromotion } from "@oc/contract/project-knowledge";
-import { F2ObjectWorkspace, F3IndexReader, F4HierarchyBrowser } from "@/floorplans";
+import { F2ObjectWorkspace, F3IndexReader } from "@/floorplans";
 import { EvidenceFooter, IdentityBand, SectionNavigation, ViewNavigation } from "@/ui";
 import { invalidateAfterReceipt, queryKeys, spaceApi, spaceQueries, useSeen } from "@/query";
 import { ProjectWorkspace } from "./project-directory";
@@ -23,15 +22,6 @@ export interface M5SpaceSurfaceProps {
   readonly onNavigate: (href: string) => void;
 }
 
-const intentKind: Record<ProjectIntentNode["kind"], string> = {
-  intent: "意图", constraint: "约束", assumption: "假设", decision: "决定", evidence: "证据",
-};
-const intentState: Record<ProjectIntentNode["state"], string> = {
-  proposed: "待确认", accepted: "已确认", rejected: "已否决", superseded: "已替代", archived: "已归档",
-};
-const intentTruth: Record<NonNullable<ProjectIntentNode["truth"]>, string> = {
-  unknown: "未验证", supported: "证据支持", refuted: "证据反驳",
-};
 function objectId(route: RouteSnapshot, prefix: string): string {
   const raw = route.params.obj ?? "";
   return raw.startsWith(`${prefix}:`) ? raw.slice(prefix.length + 1) : "";
@@ -51,10 +41,6 @@ function projectHref(slug: string, tab?: "content", detail?: Record<string, stri
   if (tab) params.set("ptab", tab);
   for (const [key, value] of Object.entries(detail ?? {})) if (value) params.set(key, value);
   return `/cockpit?${params.toString()}`;
-}
-
-function projectIntentHref(slug: string, detail?: Record<string, string>, context?: RouteSnapshot): string {
-  return projectHref(slug, undefined, { extension: "intent", ...detail }, context);
 }
 
 function projectIndexHref(context?: RouteSnapshot): string {
@@ -116,15 +102,6 @@ function MaterialNav({ project, route, current, onNavigate }: {
   return <SectionNavigation label="项目页面" current={current} items={tabs.map(([id, label, href]) => ({ id, label, href }))} onNavigate={onNavigate} />;
 }
 
-function OverviewViewTabs({ project, route, current, onNavigate }: {
-  readonly project: string; readonly route: RouteSnapshot; readonly current: "status" | "intent"; readonly onNavigate: (href: string) => void;
-}) {
-  return <ViewNavigation label="概况视图" current={current} onNavigate={onNavigate} items={[
-    { id: "status", label: "状态", href: projectHref(project, undefined, undefined, route) },
-    { id: "intent", label: "意图", href: projectIntentHref(project, undefined, route) },
-  ]} />;
-}
-
 function ContentViewTabs({ project, route, current, onNavigate }: {
   readonly project: string; readonly route: RouteSnapshot; readonly current: "library" | "documents" | "review"; readonly onNavigate: (href: string) => void;
 }) {
@@ -161,7 +138,7 @@ function ProjectOverview({ page, project, route, onNavigate }: { readonly page: 
   const unresolvedTypes = project.types.filter((type) => !publishedRoles.has(type));
   return <F2ObjectWorkspace label="项目概况 · 状态" state={unresolvedTypes.length ? "partial" : sourceState(page)} route={{ canonicalHref: projectHref(project.slug, undefined, undefined, route), restorationKey: "project-object-title", parent: projectParent(route, project.slug) }} onNavigate={onNavigate}
     identity={<ProjectIdentity projects={allProjects(page)} project={project} />}
-    tertiaryNavigation={<div className="oc-project-navigation-stack"><MaterialNav project={project.slug} route={route} current="overview" onNavigate={onNavigate} /><OverviewViewTabs project={project.slug} route={route} current="status" onNavigate={onNavigate} /></div>}
+    tertiaryNavigation={<div className="oc-project-navigation-stack"><MaterialNav project={project.slug} route={route} current="overview" onNavigate={onNavigate} /></div>}
     primary={<article className="oc-m5-project-overview" id="project-object-title" tabIndex={-1}>
       <section className="oc-project-summary"><h2>{project.description ?? "尚未填写项目说明"}</h2><p>{parent ? `${parent.title} / ${project.title}` : project.title}</p></section>
       <section className="oc-m5-readings"><div><small>运行</small><strong>{valueOrUnknown(project.running)}</strong></div><div><small>阻塞</small><strong data-alert={(project.blocked ?? 0) > 0 || undefined}>{valueOrUnknown(project.blocked)}</strong></div><div><small>就绪</small><strong>{valueOrUnknown(project.ready)}</strong></div><div><small>实例</small><strong>{project.instances?.length ?? 0}</strong></div></section>
@@ -169,44 +146,6 @@ function ProjectOverview({ page, project, route, onNavigate }: { readonly page: 
       <aside className="oc-m5-object-facts"><span>目录信息</span><dl><div><dt>上级项目</dt><dd>{parent?.title ?? "根项目"}</dd></div><div><dt>任务</dt><dd><a href={projectWorkHref(project.slug)} onClick={(event) => { event.preventDefault(); onNavigate(projectWorkHref(project.slug)); }}>在工作中查看 →</a></dd></div><div><dt>可见范围</dt><dd>{project.exposure === "private" ? "私有" : project.exposure === "public" ? "公开" : project.exposure ?? "未声明"}</dd></div><div><dt>状态</dt><dd>{project.status === "active" ? "进行中" : project.status === "archived" ? "已归档" : project.status === "paused" ? "已暂停" : project.status}</dd></div></dl><div className="oc-m5-project-tags" aria-label="项目类型">{project.types.length ? project.types.map((type) => publishedRoles.has(type) ? <button key={type} type="button" onClick={() => onNavigate(`/cockpit?v=team&obj=role:${encodeURIComponent(type)}`)}>类型 · {type}</button> : <span key={type} role="status">阻断 · 缺少 team/{type}</span>) : <span>普通项目</span>}</div><div className="oc-m5-project-tags" aria-label="项目标签">{project.tags.length ? project.tags.map((tag) => <button key={tag} type="button" onClick={() => onNavigate(projectTagHref(tag, route))}>#{tag}</button>) : <span>无标签</span>}</div></aside>
     </article>}
     evidence={<EvidenceFooter observedAt={page.observed_at} items={[{ label: "Object", value: `project:${project.slug}` }, { label: "Truth", value: "Authority composition" }]} />} />;
-}
-
-function IntentMaterial({ page, project, route, onNavigate }: { readonly page: ResourcePage; readonly project: ProjectCard; readonly route: RouteSnapshot; readonly onNavigate: (href: string) => void }) {
-  const graph = project.project_intent;
-  const selected = route.params.intent ?? "";
-  const node = graph?.nodes.find((item) => item.ref === selected);
-  const body = useQuery({ ...spaceQueries.intent(selected), enabled: Boolean(node) });
-  if (graph === null) return <F4HierarchyBrowser label="项目概况 · 意图" state="unavailable" route={{ canonicalHref: projectIntentHref(project.slug, undefined, route), restorationKey: "intent-title", parent: projectParent(route, project.slug) }} onNavigate={onNavigate}
-    identity={<ProjectIdentity projects={allProjects(page)} project={project} />}
-    tertiaryNavigation={<div className="oc-project-navigation-stack"><MaterialNav project={project.slug} route={route} current="overview" onNavigate={onNavigate} /><OverviewViewTabs project={project.slug} route={route} current="intent" onNavigate={onNavigate} /></div>}
-    evidence={<EvidenceFooter observedAt={page.observed_at} items={[{ label: "Source", value: "Project Intent authority · unreachable" }]} />} />;
-  const nodes = graph?.nodes ?? [];
-  return <F4HierarchyBrowser label="项目概况 · 意图" state={graph?.errors.length ? "partial" : sourceState(page)} route={{ canonicalHref: projectIntentHref(project.slug, undefined, route), detailParam: "intent", selectionActive: Boolean(selected), restorationKey: "intent-title", parent: projectParent(route, project.slug) }} onNavigate={onNavigate}
-    identity={<ProjectIdentity projects={allProjects(page)} project={project} />}
-    tertiaryNavigation={<div className="oc-project-navigation-stack"><MaterialNav project={project.slug} route={route} current="overview" onNavigate={onNavigate} /><OverviewViewTabs project={project.slug} route={route} current="intent" onNavigate={onNavigate} /></div>}
-    toolbar={<div className="oc-m5-inline-stats"><span>{nodes.length} 节点</span><span>{graph?.root_intents.length ?? 0} 根意图</span><span>{nodes.filter((item) => item.kind === "assumption" && item.truth !== "supported").length} 待裁决</span></div>}
-    primary={<IntentGraph graph={graph} selected={selected} project={project.slug} route={route} onNavigate={onNavigate} />}
-    detail={<BodyReader label={node ? `${intentKind[node.kind]} · ${node.title}` : "节点正文"} query={body} empty="选择一个节点，正文才会按需读取。" />}
-    evidence={<EvidenceFooter observedAt={page.observed_at} items={[{ label: "Index", value: graph?.fingerprint ?? "confirmed empty" }, { label: "Body", value: "on-demand authority read" }]} />} />;
-}
-
-function IntentGraph({ graph, selected, project, route, onNavigate }: { readonly graph: ProjectIntentGraph | undefined; readonly selected: string; readonly project: string; readonly route: RouteSnapshot; readonly onNavigate: (href: string) => void }) {
-  const [visibleCount, setVisibleCount] = useState(200);
-  useEffect(() => setVisibleCount(200), [graph?.fingerprint]);
-  if (!graph?.nodes.length) return <p className="oc-m5-empty">权威确认这个项目还没有意图节点。</p>;
-  const edgeCount = new Map<string, number>();
-  for (const edge of graph.edges) edgeCount.set(edge.source, (edgeCount.get(edge.source) ?? 0) + 1);
-  const visible = graph.nodes.slice(0, visibleCount);
-  const selectedNode = selected && !visible.some((node) => node.ref === selected) ? graph.nodes.find((node) => node.ref === selected) : undefined;
-  return <div className="oc-m5-intent-graph" id="intent-title" tabIndex={-1}>{graph.errors.map((error) => <p key={error} role="alert">图自检：{error}</p>)}
-    {[...visible, ...(selectedNode ? [selectedNode] : [])].map((node, index) => <button key={node.ref} type="button" aria-current={selected === node.ref || undefined}
-      onClick={() => onNavigate(projectIntentHref(project, { intent: node.ref }, route))} data-unsettled={node.kind === "assumption" && node.truth !== "supported" || undefined}>
-      <span>{String(index + 1).padStart(2, "0")}</span><div><small>{intentKind[node.kind]} · {intentState[node.state]}{node.truth ? ` · ${intentTruth[node.truth]}` : ""}</small><strong>{node.title}</strong></div><em>{edgeCount.get(node.ref) ?? 0} 条关系</em></button>)}
-    {visibleCount < graph.nodes.length ? <div className="oc-m5-intent-window" role="status"><span>已载入 {visible.length} / {graph.nodes.length} 节点</span><button type="button" onClick={() => setVisibleCount((count) => Math.min(count + 200, graph.nodes.length))}>继续载入 200 个</button></div> : null}</div>;
-}
-
-function BodyReader({ label, query, empty }: { readonly label: string; readonly query: { isPending: boolean; isError: boolean; error: unknown; data: { content: string; truncated: boolean } | undefined }; readonly empty: string }) {
-  return <article className="oc-m5-reader"><h2>{label}</h2>{query.isPending ? <p>{empty}</p> : query.isError ? <p role="alert">{query.error instanceof Error ? query.error.message : "正文读取失败"}</p> : query.data?.content ? <pre>{query.data.content}</pre> : <p>这份材料没有正文。</p>}{query.data?.truncated ? <small>正文已由权威按预算截断。</small> : null}</article>;
 }
 
 const documentGenreLabels = {
@@ -398,7 +337,6 @@ function ProjectSurface({ page, route, surfaceId, onNavigate }: { readonly page:
   // Opening a project is looking at it: its "an Agent changed something" dot goes out.
   useSeen("project", project ? `project://${project.slug}` : null);
   if (!project) return <PageFailure error={new Error(`Project ${slug} 不存在或当前身份不可见。`)} onRetry={() => onNavigate("/cockpit?v=projects")} />;
-  if (surfaceId === "projects.intent-extension") return <IntentMaterial page={page} project={project} route={route} onNavigate={onNavigate} />;
   if (surfaceId === "projects.content") return route.params.content_view === "review" ? <ProjectKnowledgeMaterial page={page} project={project} route={route} onNavigate={onNavigate} /> : <ProjectResourcesMaterial page={page} project={project} route={route} onNavigate={onNavigate} />;
   return <ProjectOverview page={page} project={project} route={route} onNavigate={onNavigate} />;
 }

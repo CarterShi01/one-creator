@@ -3,7 +3,7 @@ as_of: 2026-11-06
 compiled_baseline:
   git_sha: 627ea899+hermes-core-exit
   command: uv run contexture inspect --all --json
-  expected_tool_count: 296
+  expected_tool_count: 283
 derivation:
   id: "tool://<current_ref>"
   current_ref/route: "each tools[].ref; host routes are enumerated separately"
@@ -20,7 +20,6 @@ derivation:
   status: current
 aliases:
   work: {target_capability: project_task, target_module: work}
-  project-intent: {target_capability: project_intent, target_module: project_intent}
 profile_delegated_tools:
   selector: current_ref starts with team/ and is not under team/ops/
   target_capability: team/<profile>
@@ -97,19 +96,6 @@ tools:
   - {ref: reconciliation/request-reconciliation, read_only: false}
   - {ref: reconciliation/resume-reconciliation, read_only: false}
   - {ref: reconciliation/set-sync-binding-state, read_only: false}
-  - {ref: project-intent/accept-intent-node, read_only: false}
-  - {ref: project-intent/archive-intent-node, read_only: false}
-  - {ref: project-intent/ask-intent-context, read_only: true}
-  - {ref: project-intent/create-intent-node, read_only: false}
-  - {ref: project-intent/dream-intent-graph, read_only: true}
-  - {ref: project-intent/get-intent-node, read_only: true}
-  - {ref: project-intent/patch-intent-node, read_only: false}
-  - {ref: project-intent/query-intent-graph, read_only: true}
-  - {ref: project-intent/read-intent-graph, read_only: true}
-  - {ref: project-intent/reject-intent-node, read_only: false}
-  - {ref: project-intent/replace-intent-links, read_only: false}
-  - {ref: project-intent/supersede-intent-node, read_only: false}
-  - {ref: project-intent/validate-intent-graph, read_only: true}
   - {ref: project/archive-project, read_only: false}
   - {ref: project/create-project, read_only: false}
   - {ref: project/get-project, read_only: true}

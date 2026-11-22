@@ -84,48 +84,6 @@
    "ref": "project/revoke-project-workspace"
   },
   {
-   "ref": "project-intent"
-  },
-  {
-   "ref": "project-intent/get-intent-node"
-  },
-  {
-   "ref": "project-intent/read-intent-graph"
-  },
-  {
-   "ref": "project-intent/query-intent-graph"
-  },
-  {
-   "ref": "project-intent/validate-intent-graph"
-  },
-  {
-   "ref": "project-intent/ask-intent-context"
-  },
-  {
-   "ref": "project-intent/dream-intent-graph"
-  },
-  {
-   "ref": "project-intent/create-intent-node"
-  },
-  {
-   "ref": "project-intent/patch-intent-node"
-  },
-  {
-   "ref": "project-intent/replace-intent-links"
-  },
-  {
-   "ref": "project-intent/accept-intent-node"
-  },
-  {
-   "ref": "project-intent/reject-intent-node"
-  },
-  {
-   "ref": "project-intent/archive-intent-node"
-  },
-  {
-   "ref": "project-intent/supersede-intent-node"
-  },
-  {
    "ref": "reconciliation"
   },
   {
@@ -1184,12 +1142,6 @@
    "ref": "project/resource",
    "instructions": "Use this Role for durable Project Resources: read ordinary pages, memory and curated documents, inspect or change the six-genre storage policy, review pending candidates, and close approved Project Git manifests with matching receipts. Stable project:// refs do not change when routing changes. Project Resource is the central atomic target; project-git is edited with native filesystem and Git tools in the confirmed workspace and is never mirrored into Project Resource. New candidates are created by a Root Task's ProjectKnowledgePublication, not by copying arbitrary Task Context or transcripts. Archived Projects are read-only.",
    "source_sha256": "a17fe1f7becd8398230aa592754c21c6c09a60c2606e348c60d0eb2d29cbefdf",
-   "uses": []
-  },
-  {
-   "ref": "project-intent",
-   "instructions": "Treat graph errors as evidence, never silently repair graph truth. Writes require approval and the revision read.",
-   "source_sha256": "ff72b23a660f3e86062c1ac01d7a168081908605f5124f7e350806f20de2d316",
    "uses": []
   },
   {

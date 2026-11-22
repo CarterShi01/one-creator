@@ -6,7 +6,6 @@ rule: >-
   effects and queries never leak repositories.
 dependencies:
   - {source_module: account, target_module: project, contract: ProjectVisibilityQuery, interaction: query, required_consistency: request}
-  - {source_module: project_intent, target_module: project, contract: ProjectExistenceQuery, interaction: query, required_consistency: request}
   - {source_module: work, target_module: project, contract: ProjectVisibilityQuery, interaction: query, required_consistency: request}
   - {source_module: work, target_module: message, contract: WorkDispatchMessageSink, interaction: event, required_consistency: idempotent-projection}
   - {source_module: message, target_module: account, contract: PrincipalExistenceQuery, interaction: query, required_consistency: request}

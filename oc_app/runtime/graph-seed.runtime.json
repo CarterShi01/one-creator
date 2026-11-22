@@ -145,62 +145,6 @@
    "oc.rt.node.2c607009a81582d74599"
   ],
   [
-   "project-intent",
-   "oc.rt.node.876a754ae63cb50ed4e1"
-  ],
-  [
-   "project-intent/get-intent-node",
-   "oc.rt.node.acc162b3e5b9c93bc96f"
-  ],
-  [
-   "project-intent/read-intent-graph",
-   "oc.rt.node.e9e1fadc2c1de194656a"
-  ],
-  [
-   "project-intent/query-intent-graph",
-   "oc.rt.node.15158edf972320cc16c4"
-  ],
-  [
-   "project-intent/validate-intent-graph",
-   "oc.rt.node.be1ecb146218e223ab0c"
-  ],
-  [
-   "project-intent/ask-intent-context",
-   "oc.rt.node.f4407d3a0be48fc2337e"
-  ],
-  [
-   "project-intent/dream-intent-graph",
-   "oc.rt.node.31cd6c7d8e0b30689bdc"
-  ],
-  [
-   "project-intent/create-intent-node",
-   "oc.rt.node.8d7e7ea60579f24e8da5"
-  ],
-  [
-   "project-intent/patch-intent-node",
-   "oc.rt.node.4e06f176de963266d227"
-  ],
-  [
-   "project-intent/replace-intent-links",
-   "oc.rt.node.02a90c0ca5cf29607705"
-  ],
-  [
-   "project-intent/accept-intent-node",
-   "oc.rt.node.1568e994e39c344af70c"
-  ],
-  [
-   "project-intent/reject-intent-node",
-   "oc.rt.node.69ca6bd8800293fa0071"
-  ],
-  [
-   "project-intent/archive-intent-node",
-   "oc.rt.node.2132ce1d827a591f07be"
-  ],
-  [
-   "project-intent/supersede-intent-node",
-   "oc.rt.node.c252023ac07959998d43"
-  ],
-  [
    "reconciliation",
    "oc.rt.node.2f2f99cd103de02e159d"
   ],

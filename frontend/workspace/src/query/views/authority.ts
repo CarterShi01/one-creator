@@ -7,30 +7,6 @@ const SLUG = /^[a-z0-9](?:[a-z0-9._-]{0,62}[a-z0-9])?$/;
 
 export type PrincipalScope = { kind: string; id: string; projects?: string[] };
 
-/**
- * A Project Intent node read request (ADR 0109).
- *
- * The ref pattern mirrors the private side's own `_REF_RE` in
- * `oc_app/modules/project_intent/domain/entities.py` — slug plus a `[ICADE]-` prefixed 12-hex node id.
- * Loosening it here would let a traversal-shaped ref reach the tool call.
- *
- * The Panel validates only syntax and bounds. OC App resolves the caller's
- * live Project membership and deliberately maps inaccessible refs to not found.
- */
-export function projectIntentReadRequest(
-  url: URL,
-  _principal: PrincipalScope,
-): { ref: string; byteBudget: number } | { error: string } {
-  const ref = (url.searchParams.get("ref") ?? "").trim();
-  const budget = Number(url.searchParams.get("byte_budget") ?? "65536");
-  if (!Number.isInteger(budget) || budget < 1 || budget > MAX_ON_DEMAND_BODY_BYTES) {
-    return { error: "invalid_byte_budget" };
-  }
-  const match = /^project-intent:\/\/([^/?#]+)\/([ICADE]-[A-F0-9]{12})$/.exec(ref);
-  if (!match || !SLUG.test(match[1]!)) return { error: "not_found" };
-  return { ref, byteBudget: budget };
-}
-
 /** Validate an on-demand read inside one canonical Project Resource tree. */
 export function projectResourceReadRequest(
   url: URL,

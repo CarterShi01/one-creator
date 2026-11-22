@@ -8,7 +8,7 @@ import { spaceIndexPage, spacePage, spaceResourcePage } from "./views/space";
 import {
   decideKnowledgePromotion, knowledgePromotion,
   knowledgePromotions, listProjectDocuments, listProjectResources, mutateProjectResource,
-  projectDocumentPolicy, projectDocumentTarget, readProjectDocument, readProjectIntentNode,
+  projectDocumentPolicy, projectDocumentTarget, readProjectDocument,
   readProjectResource, searchProjectResources, updateProjectDocumentPolicy,
 } from "./views/work";
 
@@ -63,6 +63,4 @@ export const spaceApi = {
   decideKnowledgePromotion: (project: string, promotionId: string, decision: "approve" | "reject", expectedRevision: number, note = "") =>
     decideKnowledgePromotion<KnowledgePromotionDetail>(operationReader(), project, promotionId,
       { decision, expected_revision: expectedRevision, note }),
-  intent: (ref: string, signal?: AbortSignal) =>
-    readProjectIntentNode(operationReader(), ref, 65536, signal) as unknown as Promise<ProjectDocumentBody>,
 };

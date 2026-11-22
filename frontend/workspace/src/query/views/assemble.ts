@@ -106,17 +106,6 @@ export async function assembleAuthorityReadSet(
   ]);
   const rawProjects = rows(projectDoc, "projects");
   if (sources.projects?.ok) sources.projects.state = rawProjects.length ? "ok" : "empty";
-  // Project intent graphs are detail resources and are fetched only when a
-  // project workspace opens its Intent tab.
-  const intentPairs: readonly (readonly [string, unknown])[] = [];
-  if (take("projects")) {
-    sources.project_intents = {
-      ok: projectDoc != null,
-      state: projectDoc == null ? "unavailable" : "empty",
-      fetched_at: now(),
-      error: projectDoc == null ? "project_source_unavailable" : null,
-    };
-  }
   const team = projectTeam(rosterDoc, resourceDoc, draftDoc, teamOpsDoc);
   const rosterRows = rows(rosterDoc, "roles");
   const resourceRows = rows(resourceDoc, "resources");
@@ -188,9 +177,6 @@ export async function assembleAuthorityReadSet(
     },
     projects: rawProjects as unknown as AuthorityReadSet["projects"],
     storage: storageDoc == null ? null : storage as unknown as NonNullable<AuthorityReadSet["storage"]>,
-    project_intents: projectDoc == null ? null : Object.fromEntries(
-      intentPairs.filter((entry): entry is NonNullable<typeof entry> => entry != null),
-    ) as AuthorityReadSet["project_intents"],
     team,
     opportunity: [],
   }) as AuthorityReadSet;

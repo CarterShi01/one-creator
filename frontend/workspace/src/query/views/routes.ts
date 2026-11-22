@@ -1,10 +1,9 @@
 /**
  * The remaining Panel product routes, ported as browser-side compositions:
  * resident automations (read-only records), information, messages,
- * actions catalog, intents, audit-record retry, Team tree, hands and members.
+ * actions catalog, audit-record retry, Team tree, hands and members.
  */
 import type { ActionFlowDescriptor } from "@oc/contract/action-flow";
-import type { Intent } from "@oc/contract/intent";
 import type { MessagePage, MessageView } from "@oc/contract/message";
 import type { AuditStatus, RecordAppendRequest } from "@oc/contract/receipt";
 import type { ResidentAutomation, ResidentAutomationPage,
@@ -12,10 +11,9 @@ import type { ResidentAutomation, ResidentAutomationPage,
 import { NAV_KEYS, type NavKey } from "@oc/contract/surface";
 import type { ManagedTeamTreeSnapshot } from "@oc/contract/team-tree";
 import { actionFlowsFor } from "./actions";
-import { accept } from "./intents";
 import { messagePage, messageView } from "./messages";
 import { rejected, type OcReader } from "./reader";
-import { acceptRecordSource, appendRecord, intentRecord } from "./records";
+import { appendRecord } from "./records";
 import { residentAutomation, residentAutomationPage,
   residentConnectionsPage, residentRunOutput, residentRunPage, validResidentRef } from "./resident";
 import type { ViewPrincipal } from "./space";
@@ -107,68 +105,7 @@ export function actionCatalog(principal: ViewPrincipal, view: string | null): { 
   return { flows: actionFlowsFor(audience, selected) };
 }
 
-// ---- Intents and audit-record retry ---------------------------------------------
-
-function applyIntent(reader: OcReader, intent: Intent): Promise<unknown> {
-  // A deliberate submission is the human confirmation boundary; every target
-  // below has a native OC App authority.
-  if (intent.target === "resource") {
-    return reader.post("/v1/project-resources/append", {
-      subject_ref: `project://${intent.slug}`,
-      destination: intent.destination ?? "resources/notes.md",
-      body: intent.content, title: intent.title,
-    });
-  }
-  if (intent.target === "team") {
-    return reader.post("/v1/team/drafts", {
-      kind: intent.scope === "role" ? "role_candidate" : "scope_change",
-      title: intent.title ?? `${intent.scope}:${intent.slug}`,
-      reason: "cockpit 提交的 team 声明变更;按新架构先进入候选审批队列。",
-      effect: "批准后经 team_upsert 写入 Team/Capability 声明源并运行 validate_roster。",
-      name: intent.slug,
-      target_scope: intent.scope,
-      body: intent.content,
-      project: "one-creator",
-    });
-  }
-  throw new Error(`unsupported native intent target: ${intent.target}`);
-}
-
-function evidenceFor(intent: Intent): { label: string; href: string }[] {
-  const slug = intent.slug ?? "unknown";
-  if (intent.target === "resource") return [{ label: `${slug} 项目资源`, href: `project://${slug}/context/${intent.destination ?? "resources/notes.md"}` }];
-  if (intent.target === "project") return [{ label: `${slug} 项目`, href: `project://${slug}` }];
-  const href = intent.scope === "role"
-    ? "repo://one-creator/oc_app/capabilities/team/profiles"
-    : "repo://one-creator/capability/core/catalog.yaml";
-  return [{ label: `${slug} 团队声明`, href }];
-}
-
-/** Formerly `POST /api/intent`. */
-export async function submitIntent(reader: OcReader, body: Record<string, unknown>): Promise<{
-  readonly id: string; readonly state: "submitted" | "applied"; readonly result: unknown; readonly audit: AuditStatus;
-}> {
-  const checked = accept(body);
-  if (!checked.ok) throw rejected(400, "rejected", checked.reason);
-  if (checked.intent.target === "project") {
-    throw rejected(409, "agent_only_project_creation", "Project 必须由 Agent 在目标机器确认并绑定目录后创建。");
-  }
-  const source = acceptRecordSource(body.source_ref);
-  if (!source.ok) throw rejected(400, "bad_source_ref", source.reason);
-  if (source.ref && checked.intent.target !== "resource") {
-    throw rejected(400, "bad_source_ref", "source_ref 只用于 Project Resource 候选");
-  }
-  let out: unknown;
-  try {
-    out = await applyIntent(reader, checked.intent);
-  } catch (error) {
-    if ((error as { status?: unknown }).status === 0) throw error;
-    throw rejected(422, "rejected_by_authority", (error as Error).message);
-  }
-  const evidence = [...evidenceFor(checked.intent), ...(source.ref ? [{ label: source.ref, href: source.ref }] : [])];
-  const status = await audit(reader, intentRecord(checked.intent, evidence));
-  return { id: checked.intent.id, state: checked.intent.target === "team" ? "submitted" : "applied", result: out, audit: status };
-}
+// ---- Audit-record retry ----------------------------------------------------------
 
 /**
  * Formerly `POST /api/records/retry`. Retrying is re-posting the same record

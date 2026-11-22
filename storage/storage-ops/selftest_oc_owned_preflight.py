@@ -86,12 +86,19 @@ class PreflightTests(unittest.TestCase):
                        and any(isinstance(target, ast.Name) and target.id == "RETIRED_TABLES"
                                for target in node.targets))
         tables.difference_update(ast.literal_eval(retired))
+        # The round-one drops (retired.drop.v2 onward) are a closed tuple too.
+        retired_text = (p.REPO / "oc_app/bootstrap/retired_schemas.py").read_text(encoding="utf-8")
+        drops = next(node.value for node in ast.parse(retired_text).body if isinstance(node, ast.Assign)
+                     and any(isinstance(target, ast.Name) and target.id == "RETIRED_DROPS"
+                             for target in node.targets))
+        for _, names in ast.literal_eval(drops):
+            tables.difference_update(names)
         self.assertEqual(declared, tables)
         # The source inventory includes retained append-only schemas, but removes
-        # the five tables retired.drop.v1 explicitly drops before comparing it
-        # with the registry. The Storage migration ledger remains excluded.
-        self.assertEqual(len(tables), 55)
-        self.assertEqual(len(declared), 55)
+        # the tables retired.drop.v1 and later drops explicitly remove before
+        # comparing it with the registry. The Storage migration ledger remains excluded.
+        self.assertEqual(len(tables), 54)
+        self.assertEqual(len(declared), 54)
 
     def test_account_registry_exposes_only_passwordless_identity_storage(self):
         account = next(row for row in self.document["datasets"] if row["dataset_id"] == "sql.account")

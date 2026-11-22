@@ -1,5 +1,5 @@
 {
-  "content_digest": "sha256:ca354059c2bd40b25b076752f8f59872998538ef1571013d55aee8031f1c82f2",
+  "content_digest": "sha256:7255fa43a7db1293d2f32c67fc3ceffabd9f3fac9eb45164b3f683431f54f22d",
   "schema": "oc.mcp-role-map/2",
   "surfaces": [
     {
@@ -12,11 +12,11 @@
           "name": "one-creator",
           "view": "model"
         },
-        "content_digest": "sha256:947d92afa0fa05a03e2289a8d218d051bda31bfaf38cc0816956b42c2501225f",
+        "content_digest": "sha256:5614aa346df31b10c51d6159870dbd145edf44046499e25372702be2561b7f48",
         "counts": {
-          "role": 77,
+          "role": 76,
           "skill": 67,
-          "tool": 296
+          "tool": 283
         },
         "nodes": [
           {
@@ -1598,802 +1598,6 @@
           },
           {
             "dependents": [],
-            "description": "Manage a Project's normative decisions, constraints, links and review states.",
-            "extensions": {},
-            "kind": "role",
-            "members": [
-              {
-                "kind": "tool",
-                "ref": "project-intent/get-intent-node",
-                "slot": "tool"
-              },
-              {
-                "kind": "tool",
-                "ref": "project-intent/read-intent-graph",
-                "slot": "tool"
-              },
-              {
-                "kind": "tool",
-                "ref": "project-intent/query-intent-graph",
-                "slot": "tool"
-              },
-              {
-                "kind": "tool",
-                "ref": "project-intent/validate-intent-graph",
-                "slot": "tool"
-              },
-              {
-                "kind": "tool",
-                "ref": "project-intent/ask-intent-context",
-                "slot": "tool"
-              },
-              {
-                "kind": "tool",
-                "ref": "project-intent/dream-intent-graph",
-                "slot": "tool"
-              },
-              {
-                "kind": "tool",
-                "ref": "project-intent/create-intent-node",
-                "slot": "tool"
-              },
-              {
-                "kind": "tool",
-                "ref": "project-intent/patch-intent-node",
-                "slot": "tool"
-              },
-              {
-                "kind": "tool",
-                "ref": "project-intent/replace-intent-links",
-                "slot": "tool"
-              },
-              {
-                "kind": "tool",
-                "ref": "project-intent/accept-intent-node",
-                "slot": "tool"
-              },
-              {
-                "kind": "tool",
-                "ref": "project-intent/reject-intent-node",
-                "slot": "tool"
-              },
-              {
-                "kind": "tool",
-                "ref": "project-intent/archive-intent-node",
-                "slot": "tool"
-              },
-              {
-                "kind": "tool",
-                "ref": "project-intent/supersede-intent-node",
-                "slot": "tool"
-              }
-            ],
-            "name": "project-intent",
-            "ordinal": 2,
-            "parent_ref": null,
-            "plane": "model",
-            "presentation": {
-              "description": "管理项目内的规范性决策、约束、关系和评审状态。",
-              "title": "项目意图"
-            },
-            "ref": "project-intent",
-            "role": {
-              "authored_instructions": "Treat graph errors as evidence, never silently repair graph truth. Writes require approval and the revision read.",
-              "effective_instructions": "Treat graph errors as evidence, never silently repair graph truth. Writes require approval and the revision read.",
-              "post_process_ref": null,
-              "pre_process_ref": null
-            },
-            "skill": null,
-            "tool": null,
-            "uses": []
-          },
-          {
-            "dependents": [],
-            "description": "Read a Project Intent node by stable ref.",
-            "extensions": {},
-            "kind": "tool",
-            "members": [],
-            "name": "get-intent-node",
-            "ordinal": 0,
-            "parent_ref": "project-intent",
-            "plane": "model",
-            "presentation": null,
-            "ref": "project-intent/get-intent-node",
-            "role": null,
-            "skill": null,
-            "tool": {
-              "execution_available": true,
-              "input_schema": {
-                "properties": {
-                  "node_ref": {
-                    "type": "string"
-                  }
-                },
-                "required": [
-                  "node_ref"
-                ],
-                "type": "object"
-              },
-              "read_only": true
-            },
-            "uses": []
-          },
-          {
-            "dependents": [],
-            "description": "Read a Project Intent graph and its deterministic errors.",
-            "extensions": {},
-            "kind": "tool",
-            "members": [],
-            "name": "read-intent-graph",
-            "ordinal": 1,
-            "parent_ref": "project-intent",
-            "plane": "model",
-            "presentation": null,
-            "ref": "project-intent/read-intent-graph",
-            "role": null,
-            "skill": null,
-            "tool": {
-              "execution_available": true,
-              "input_schema": {
-                "properties": {
-                  "project": {
-                    "type": "string"
-                  }
-                },
-                "required": [
-                  "project"
-                ],
-                "type": "object"
-              },
-              "read_only": true
-            },
-            "uses": []
-          },
-          {
-            "dependents": [],
-            "description": "Read a bounded Project Intent subgraph.",
-            "extensions": {},
-            "kind": "tool",
-            "members": [],
-            "name": "query-intent-graph",
-            "ordinal": 2,
-            "parent_ref": "project-intent",
-            "plane": "model",
-            "presentation": null,
-            "ref": "project-intent/query-intent-graph",
-            "role": null,
-            "skill": null,
-            "tool": {
-              "execution_available": true,
-              "input_schema": {
-                "properties": {
-                  "depth": {
-                    "default": 1,
-                    "type": "integer"
-                  },
-                  "kinds": {
-                    "anyOf": [
-                      {
-                        "items": {
-                          "type": "string"
-                        },
-                        "type": "array"
-                      },
-                      {
-                        "type": "null"
-                      }
-                    ],
-                    "default": null
-                  },
-                  "project": {
-                    "type": "string"
-                  },
-                  "start_refs": {
-                    "anyOf": [
-                      {
-                        "items": {
-                          "type": "string"
-                        },
-                        "type": "array"
-                      },
-                      {
-                        "type": "null"
-                      }
-                    ],
-                    "default": null
-                  },
-                  "states": {
-                    "anyOf": [
-                      {
-                        "items": {
-                          "type": "string"
-                        },
-                        "type": "array"
-                      },
-                      {
-                        "type": "null"
-                      }
-                    ],
-                    "default": null
-                  }
-                },
-                "required": [
-                  "project"
-                ],
-                "type": "object"
-              },
-              "read_only": true
-            },
-            "uses": []
-          },
-          {
-            "dependents": [],
-            "description": "Validate one Project Intent graph without repair.",
-            "extensions": {},
-            "kind": "tool",
-            "members": [],
-            "name": "validate-intent-graph",
-            "ordinal": 3,
-            "parent_ref": "project-intent",
-            "plane": "model",
-            "presentation": null,
-            "ref": "project-intent/validate-intent-graph",
-            "role": null,
-            "skill": null,
-            "tool": {
-              "execution_available": true,
-              "input_schema": {
-                "properties": {
-                  "project": {
-                    "type": "string"
-                  }
-                },
-                "required": [
-                  "project"
-                ],
-                "type": "object"
-              },
-              "read_only": true
-            },
-            "uses": []
-          },
-          {
-            "dependents": [],
-            "description": "Read deterministic normative material for a Project Intent Ask.",
-            "extensions": {},
-            "kind": "tool",
-            "members": [],
-            "name": "ask-intent-context",
-            "ordinal": 4,
-            "parent_ref": "project-intent",
-            "plane": "model",
-            "presentation": null,
-            "ref": "project-intent/ask-intent-context",
-            "role": null,
-            "skill": null,
-            "tool": {
-              "execution_available": true,
-              "input_schema": {
-                "properties": {
-                  "project": {
-                    "type": "string"
-                  }
-                },
-                "required": [
-                  "project"
-                ],
-                "type": "object"
-              },
-              "read_only": true
-            },
-            "uses": []
-          },
-          {
-            "dependents": [],
-            "description": "Produce propose-only Project Intent graph findings.",
-            "extensions": {},
-            "kind": "tool",
-            "members": [],
-            "name": "dream-intent-graph",
-            "ordinal": 5,
-            "parent_ref": "project-intent",
-            "plane": "model",
-            "presentation": null,
-            "ref": "project-intent/dream-intent-graph",
-            "role": null,
-            "skill": null,
-            "tool": {
-              "execution_available": true,
-              "input_schema": {
-                "properties": {
-                  "project": {
-                    "type": "string"
-                  }
-                },
-                "required": [
-                  "project"
-                ],
-                "type": "object"
-              },
-              "read_only": true
-            },
-            "uses": []
-          },
-          {
-            "dependents": [],
-            "description": "Create one Project Intent node with request-id identity.",
-            "extensions": {},
-            "kind": "tool",
-            "members": [],
-            "name": "create-intent-node",
-            "ordinal": 6,
-            "parent_ref": "project-intent",
-            "plane": "model",
-            "presentation": null,
-            "ref": "project-intent/create-intent-node",
-            "role": null,
-            "skill": null,
-            "tool": {
-              "execution_available": true,
-              "input_schema": {
-                "properties": {
-                  "body": {
-                    "anyOf": [
-                      {
-                        "type": "string"
-                      },
-                      {
-                        "type": "null"
-                      }
-                    ],
-                    "default": null
-                  },
-                  "kind": {
-                    "type": "string"
-                  },
-                  "ordinal": {
-                    "anyOf": [
-                      {
-                        "type": "integer"
-                      },
-                      {
-                        "type": "null"
-                      }
-                    ],
-                    "default": null
-                  },
-                  "project_ref": {
-                    "type": "string"
-                  },
-                  "refinement_mode": {
-                    "anyOf": [
-                      {
-                        "type": "string"
-                      },
-                      {
-                        "type": "null"
-                      }
-                    ],
-                    "default": null
-                  },
-                  "request_id": {
-                    "anyOf": [
-                      {
-                        "type": "string"
-                      },
-                      {
-                        "type": "null"
-                      }
-                    ],
-                    "default": null
-                  },
-                  "title": {
-                    "type": "string"
-                  },
-                  "truth": {
-                    "anyOf": [
-                      {
-                        "type": "string"
-                      },
-                      {
-                        "type": "null"
-                      }
-                    ],
-                    "default": null
-                  }
-                },
-                "required": [
-                  "project_ref",
-                  "kind",
-                  "title"
-                ],
-                "type": "object"
-              },
-              "read_only": false
-            },
-            "uses": []
-          },
-          {
-            "dependents": [],
-            "description": "CAS-update mutable semantics of a proposed Project Intent node.",
-            "extensions": {},
-            "kind": "tool",
-            "members": [],
-            "name": "patch-intent-node",
-            "ordinal": 7,
-            "parent_ref": "project-intent",
-            "plane": "model",
-            "presentation": null,
-            "ref": "project-intent/patch-intent-node",
-            "role": null,
-            "skill": null,
-            "tool": {
-              "execution_available": true,
-              "input_schema": {
-                "properties": {
-                  "body": {
-                    "anyOf": [
-                      {
-                        "type": "string"
-                      },
-                      {
-                        "type": "null"
-                      }
-                    ],
-                    "default": null
-                  },
-                  "expected_revision": {
-                    "type": "integer"
-                  },
-                  "node_ref": {
-                    "type": "string"
-                  },
-                  "ordinal": {
-                    "anyOf": [
-                      {
-                        "type": "integer"
-                      },
-                      {
-                        "type": "null"
-                      }
-                    ],
-                    "default": null
-                  },
-                  "refinement_mode": {
-                    "anyOf": [
-                      {
-                        "type": "string"
-                      },
-                      {
-                        "type": "null"
-                      }
-                    ],
-                    "default": null
-                  },
-                  "title": {
-                    "anyOf": [
-                      {
-                        "type": "string"
-                      },
-                      {
-                        "type": "null"
-                      }
-                    ],
-                    "default": null
-                  },
-                  "truth": {
-                    "anyOf": [
-                      {
-                        "type": "string"
-                      },
-                      {
-                        "type": "null"
-                      }
-                    ],
-                    "default": null
-                  }
-                },
-                "required": [
-                  "node_ref",
-                  "expected_revision"
-                ],
-                "type": "object"
-              },
-              "read_only": false
-            },
-            "uses": []
-          },
-          {
-            "dependents": [],
-            "description": "CAS-replace explicit typed links on one Project Intent node.",
-            "extensions": {},
-            "kind": "tool",
-            "members": [],
-            "name": "replace-intent-links",
-            "ordinal": 8,
-            "parent_ref": "project-intent",
-            "plane": "model",
-            "presentation": null,
-            "ref": "project-intent/replace-intent-links",
-            "role": null,
-            "skill": null,
-            "tool": {
-              "execution_available": true,
-              "input_schema": {
-                "properties": {
-                  "conflicts_with": {
-                    "anyOf": [
-                      {
-                        "items": {
-                          "type": "string"
-                        },
-                        "type": "array"
-                      },
-                      {
-                        "type": "null"
-                      }
-                    ],
-                    "default": null
-                  },
-                  "constrained_by": {
-                    "anyOf": [
-                      {
-                        "items": {
-                          "type": "string"
-                        },
-                        "type": "array"
-                      },
-                      {
-                        "type": "null"
-                      }
-                    ],
-                    "default": null
-                  },
-                  "expected_revision": {
-                    "type": "integer"
-                  },
-                  "node_ref": {
-                    "type": "string"
-                  },
-                  "refined_by": {
-                    "anyOf": [
-                      {
-                        "items": {
-                          "type": "string"
-                        },
-                        "type": "array"
-                      },
-                      {
-                        "type": "null"
-                      }
-                    ],
-                    "default": null
-                  },
-                  "supersedes": {
-                    "anyOf": [
-                      {
-                        "items": {
-                          "type": "string"
-                        },
-                        "type": "array"
-                      },
-                      {
-                        "type": "null"
-                      }
-                    ],
-                    "default": null
-                  },
-                  "supported_by": {
-                    "anyOf": [
-                      {
-                        "items": {
-                          "type": "string"
-                        },
-                        "type": "array"
-                      },
-                      {
-                        "type": "null"
-                      }
-                    ],
-                    "default": null
-                  }
-                },
-                "required": [
-                  "node_ref",
-                  "expected_revision"
-                ],
-                "type": "object"
-              },
-              "read_only": false
-            },
-            "uses": []
-          },
-          {
-            "dependents": [],
-            "description": "Accept a graph-valid proposed node.",
-            "extensions": {},
-            "kind": "tool",
-            "members": [],
-            "name": "accept-intent-node",
-            "ordinal": 9,
-            "parent_ref": "project-intent",
-            "plane": "model",
-            "presentation": null,
-            "ref": "project-intent/accept-intent-node",
-            "role": null,
-            "skill": null,
-            "tool": {
-              "execution_available": true,
-              "input_schema": {
-                "properties": {
-                  "expected_revision": {
-                    "type": "integer"
-                  },
-                  "node_ref": {
-                    "type": "string"
-                  },
-                  "replacement_ref": {
-                    "anyOf": [
-                      {
-                        "type": "string"
-                      },
-                      {
-                        "type": "null"
-                      }
-                    ],
-                    "default": null
-                  }
-                },
-                "required": [
-                  "node_ref",
-                  "expected_revision"
-                ],
-                "type": "object"
-              },
-              "read_only": false
-            },
-            "uses": []
-          },
-          {
-            "dependents": [],
-            "description": "Reject a proposed node.",
-            "extensions": {},
-            "kind": "tool",
-            "members": [],
-            "name": "reject-intent-node",
-            "ordinal": 10,
-            "parent_ref": "project-intent",
-            "plane": "model",
-            "presentation": null,
-            "ref": "project-intent/reject-intent-node",
-            "role": null,
-            "skill": null,
-            "tool": {
-              "execution_available": true,
-              "input_schema": {
-                "properties": {
-                  "expected_revision": {
-                    "type": "integer"
-                  },
-                  "node_ref": {
-                    "type": "string"
-                  },
-                  "replacement_ref": {
-                    "anyOf": [
-                      {
-                        "type": "string"
-                      },
-                      {
-                        "type": "null"
-                      }
-                    ],
-                    "default": null
-                  }
-                },
-                "required": [
-                  "node_ref",
-                  "expected_revision"
-                ],
-                "type": "object"
-              },
-              "read_only": false
-            },
-            "uses": []
-          },
-          {
-            "dependents": [],
-            "description": "Archive a terminal or proposed node.",
-            "extensions": {},
-            "kind": "tool",
-            "members": [],
-            "name": "archive-intent-node",
-            "ordinal": 11,
-            "parent_ref": "project-intent",
-            "plane": "model",
-            "presentation": null,
-            "ref": "project-intent/archive-intent-node",
-            "role": null,
-            "skill": null,
-            "tool": {
-              "execution_available": true,
-              "input_schema": {
-                "properties": {
-                  "expected_revision": {
-                    "type": "integer"
-                  },
-                  "node_ref": {
-                    "type": "string"
-                  },
-                  "replacement_ref": {
-                    "anyOf": [
-                      {
-                        "type": "string"
-                      },
-                      {
-                        "type": "null"
-                      }
-                    ],
-                    "default": null
-                  }
-                },
-                "required": [
-                  "node_ref",
-                  "expected_revision"
-                ],
-                "type": "object"
-              },
-              "read_only": false
-            },
-            "uses": []
-          },
-          {
-            "dependents": [],
-            "description": "Mark an accepted node superseded by an accepted replacement.",
-            "extensions": {},
-            "kind": "tool",
-            "members": [],
-            "name": "supersede-intent-node",
-            "ordinal": 12,
-            "parent_ref": "project-intent",
-            "plane": "model",
-            "presentation": null,
-            "ref": "project-intent/supersede-intent-node",
-            "role": null,
-            "skill": null,
-            "tool": {
-              "execution_available": true,
-              "input_schema": {
-                "properties": {
-                  "expected_revision": {
-                    "type": "integer"
-                  },
-                  "node_ref": {
-                    "type": "string"
-                  },
-                  "replacement_ref": {
-                    "anyOf": [
-                      {
-                        "type": "string"
-                      },
-                      {
-                        "type": "null"
-                      }
-                    ],
-                    "default": null
-                  }
-                },
-                "required": [
-                  "node_ref",
-                  "expected_revision"
-                ],
-                "type": "object"
-              },
-              "read_only": false
-            },
-            "uses": []
-          },
-          {
-            "dependents": [],
             "description": "把 Agent 或人上传的会话内容经审阅更新到 OC。",
             "extensions": {},
             "kind": "role",
@@ -2440,7 +1644,7 @@
               }
             ],
             "name": "reconciliation",
-            "ordinal": 3,
+            "ordinal": 2,
             "parent_ref": null,
             "plane": "model",
             "presentation": {
@@ -2992,7 +2196,7 @@
               }
             ],
             "name": "work",
-            "ordinal": 4,
+            "ordinal": 3,
             "parent_ref": null,
             "plane": "model",
             "presentation": {
@@ -6275,7 +5479,7 @@
               }
             ],
             "name": "infrastructure",
-            "ordinal": 5,
+            "ordinal": 4,
             "parent_ref": null,
             "plane": "model",
             "presentation": {
@@ -6628,7 +5832,7 @@
               }
             ],
             "name": "team",
-            "ordinal": 6,
+            "ordinal": 5,
             "parent_ref": null,
             "plane": "model",
             "presentation": {
@@ -16211,7 +15415,7 @@
               }
             ],
             "name": "information",
-            "ordinal": 7,
+            "ordinal": 6,
             "parent_ref": null,
             "plane": "model",
             "presentation": {
@@ -16521,7 +15725,7 @@
               }
             ],
             "name": "automation",
-            "ordinal": 8,
+            "ordinal": 7,
             "parent_ref": null,
             "plane": "model",
             "presentation": {
@@ -17229,7 +16433,7 @@
               }
             ],
             "name": "account",
-            "ordinal": 9,
+            "ordinal": 8,
             "parent_ref": null,
             "plane": "model",
             "presentation": {
@@ -17599,7 +16803,7 @@
               }
             ],
             "name": "resident",
-            "ordinal": 10,
+            "ordinal": 9,
             "parent_ref": null,
             "plane": "model",
             "presentation": {
@@ -18549,7 +17753,7 @@
               }
             ],
             "name": "audit",
-            "ordinal": 11,
+            "ordinal": 10,
             "parent_ref": null,
             "plane": "model",
             "presentation": {
@@ -18643,7 +17847,6 @@
         "roots": [
           "agent",
           "project",
-          "project-intent",
           "reconciliation",
           "work",
           "infrastructure",
@@ -18682,9 +17885,9 @@
           "name": "one-creator-architecture",
           "view": "model"
         },
-        "content_digest": "sha256:d853a611520f710a7b5fd3105e72bcd3336ae29517d03aa188960259bbd872cd",
+        "content_digest": "sha256:a24a55dee2f5ecb0922088de741bd1346c0a37dfb1b80ff4c2a451b096cb50f7",
         "counts": {
-          "role": 18,
+          "role": 17,
           "skill": 1,
           "tool": 5
         },
@@ -19355,11 +18558,6 @@
               },
               {
                 "kind": "role",
-                "ref": "one-creator-business/project-intent",
-                "slot": "child"
-              },
-              {
-                "kind": "role",
                 "ref": "one-creator-business/reconciliation",
                 "slot": "child"
               },
@@ -19443,39 +18641,6 @@
           },
           {
             "dependents": [],
-            "description": "Own the typed normative intent graph inside a Project.",
-            "extensions": {
-              "one-creator/source": {
-                "items": [
-                  {
-                    "classification": "runtime-domain-projection",
-                    "key": "business-domain-catalog",
-                    "owner": "OC App owner modules",
-                    "source": "oc_app/bootstrap/application.py"
-                  }
-                ]
-              }
-            },
-            "kind": "role",
-            "members": [],
-            "name": "project-intent",
-            "ordinal": 1,
-            "parent_ref": "one-creator-business",
-            "plane": "model",
-            "presentation": null,
-            "ref": "one-creator-business/project-intent",
-            "role": {
-              "authored_instructions": "Runtime owner: Project Intent. Intent records accepted or proposed product truth; graph errors remain evidence and are never silently repaired. Representative Runtime capability: `project-intent/read-intent-graph`. This Architecture node is context only: it has no Binding and cannot invoke the Runtime capability. Execution requires a separate authorized Runtime MCP session.",
-              "effective_instructions": "Runtime owner: Project Intent. Intent records accepted or proposed product truth; graph errors remain evidence and are never silently repaired. Representative Runtime capability: `project-intent/read-intent-graph`. This Architecture node is context only: it has no Binding and cannot invoke the Runtime capability. Execution requires a separate authorized Runtime MCP session.",
-              "post_process_ref": null,
-              "pre_process_ref": null
-            },
-            "skill": null,
-            "tool": null,
-            "uses": []
-          },
-          {
-            "dependents": [],
             "description": "Reconcile evidence that Agents or people upload into reviewable OC owner plans.",
             "extensions": {
               "one-creator/source": {
@@ -19492,7 +18657,7 @@
             "kind": "role",
             "members": [],
             "name": "reconciliation",
-            "ordinal": 2,
+            "ordinal": 1,
             "parent_ref": "one-creator-business",
             "plane": "model",
             "presentation": null,
@@ -19525,7 +18690,7 @@
             "kind": "role",
             "members": [],
             "name": "work",
-            "ordinal": 3,
+            "ordinal": 2,
             "parent_ref": "one-creator-business",
             "plane": "model",
             "presentation": null,
@@ -19558,7 +18723,7 @@
             "kind": "role",
             "members": [],
             "name": "infrastructure",
-            "ordinal": 4,
+            "ordinal": 3,
             "parent_ref": "one-creator-business",
             "plane": "model",
             "presentation": null,
@@ -19591,7 +18756,7 @@
             "kind": "role",
             "members": [],
             "name": "team",
-            "ordinal": 5,
+            "ordinal": 4,
             "parent_ref": "one-creator-business",
             "plane": "model",
             "presentation": null,
@@ -19624,7 +18789,7 @@
             "kind": "role",
             "members": [],
             "name": "account",
-            "ordinal": 6,
+            "ordinal": 5,
             "parent_ref": "one-creator-business",
             "plane": "model",
             "presentation": null,
@@ -19657,7 +18822,7 @@
             "kind": "role",
             "members": [],
             "name": "audit",
-            "ordinal": 7,
+            "ordinal": 6,
             "parent_ref": "one-creator-business",
             "plane": "model",
             "presentation": null,

@@ -2,7 +2,6 @@
 .oc-m5-state > span,
 .oc-m5-object-facts > span,
 .oc-m5-instance-list > span,
-.oc-m5-reader > span,
 .oc-m5-create-task > span,
 .oc-m5-task-detail > span,
 .oc-m5-lease > header > span { color: var(--oc-color-trace); font: 650 var(--oc-font-size-utility)/1 var(--oc-font-data); }
@@ -45,24 +44,6 @@
 
 .oc-m5-inline-stats { display: flex; gap: var(--oc-space-4); color: var(--oc-color-steel); font: var(--oc-font-size-utility)/1 var(--oc-font-data); }
 .oc-m5-inline-stats span + span { padding-left: var(--oc-space-4); border-left: 1px solid var(--oc-color-line-strong); }
-.oc-m5-intent-graph { display: grid; align-content: start; }
-.oc-m5-intent-graph > p { margin: 0; padding: var(--oc-space-3) var(--oc-page-gutter); border-bottom: 1px solid var(--oc-color-critical); color: var(--oc-color-critical); }
-.oc-m5-intent-graph button { display: grid; min-height: 76px; grid-template-columns: 36px minmax(0, 1fr) auto; gap: var(--oc-space-3); align-items: center; padding: var(--oc-space-3) var(--oc-page-gutter); border: 0; border-bottom: 1px solid var(--oc-color-line); background: transparent; text-align: left; }
-.oc-m5-intent-graph button { content-visibility: auto; contain-intrinsic-size: auto 76px; }
-.oc-m5-intent-graph button:hover,
-.oc-m5-intent-graph button[aria-current="true"] { background: var(--oc-color-trace-soft); box-shadow: inset 3px 0 var(--oc-color-trace); }
-.oc-m5-intent-graph button[data-unsettled="true"] { box-shadow: inset 3px 0 var(--oc-color-attention); }
-.oc-m5-intent-graph button > span,
-.oc-m5-intent-graph button em { color: var(--oc-color-steel); font: normal .6875rem/1 var(--oc-font-data); }
-.oc-m5-intent-graph button div { display: grid; gap: var(--oc-space-1); }
-.oc-m5-intent-graph button small { color: var(--oc-color-steel); }
-.oc-m5-intent-window { display: flex; min-height: 64px; align-items: center; justify-content: space-between; gap: var(--oc-space-3); padding: var(--oc-space-3) var(--oc-page-gutter); border-bottom: 1px solid var(--oc-color-line-strong); color: var(--oc-color-steel); font-size: .8125rem; }
-.oc-m5-intent-window button { display: block; min-height: 40px; padding: 0 var(--oc-space-3); border: 1px solid var(--oc-color-trace); color: var(--oc-color-trace); background: transparent; font-weight: 650; }
-.oc-m5-reader { display: grid; align-content: start; gap: var(--oc-space-4); min-height: 100%; padding: var(--oc-space-8) var(--oc-page-gutter); }
-.oc-m5-reader h2 { margin: 0; font: 620 1.25rem/1.3 var(--oc-font-display); }
-.oc-m5-reader p { margin: 0; color: var(--oc-color-steel); }
-.oc-m5-reader pre { overflow: auto; max-width: var(--oc-reader-measure); margin: 0; color: var(--oc-color-graphite); font: .875rem/1.75 var(--oc-font-body); white-space: pre-wrap; overflow-wrap: anywhere; }
-.oc-m5-reader small { color: var(--oc-color-attention); }
 .oc-m5-resource-tree { display: grid; align-content: start; gap: var(--oc-space-3); padding: var(--oc-space-5); }
 .oc-m5-resource-tree > header { display: flex; flex-wrap: wrap; gap: var(--oc-space-1); padding-bottom: var(--oc-space-3); border-bottom: 1px solid var(--oc-color-line-strong); }
 .oc-m5-resource-tree > header button { padding: 0; border: 0; color: var(--oc-color-trace); background: transparent; font: 650 .75rem/1.4 var(--oc-font-data); text-align: left; }
@@ -352,7 +333,6 @@
   .oc-m5-board > section { min-height: 0; }
   .oc-m5-board > section:has(> header + button) { display: block; }
   .oc-m5-task-toolbar > span { display: none; }
-  .oc-m5-reader { min-height: 45dvh; padding-top: var(--oc-space-6); }
   .oc-m6-promotion-detail > header { display: grid; }
   .oc-m6-promotion-detail > header code { max-width: none; }
   .oc-m6-promotion-detail dl { grid-template-columns: 1fr; }

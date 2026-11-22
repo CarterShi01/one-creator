@@ -49,5 +49,4 @@ export const spaceQueries = {
     queryFn: ({ signal }) => spaceApi.knowledgePromotion(project, promotionId, signal),
     staleTime: 5_000,
   }),
-  intent: (ref: string) => queryOptions({ queryKey: queryKeys.space.intent(ref), queryFn: ({ signal }) => spaceApi.intent(ref, signal), staleTime: 60_000 }),
 };

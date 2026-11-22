@@ -26,7 +26,6 @@ _PINS = {
     "project": "b6c9c22318bfd973001cea724ec87233a1cbc6bb296ea742e3e29a9bd09013a7",
     "project/types": "22a69d3d6d2788f69ec26b22e6035428e5fe1abce61f27e963f5b3d1549d28aa",
     "project/resource": "a17fe1f7becd8398230aa592754c21c6c09a60c2606e348c60d0eb2d29cbefdf",
-    "project-intent": "ff72b23a660f3e86062c1ac01d7a168081908605f5124f7e350806f20de2d316",
     "reconciliation": "2f14dfc8a2d3aee200dc696c4059435ca86c586821831dfdf485b53127a8b2c5",
     "work": "3b78021b5bb5babeaf6a36ca3c5dfddf221321fdab18ff805d8faaf8303ecfa3",
     "work/claim": "8ac766aa7fabbbae2c38c54e10ec091112c50b5dc940b15fa7c6927b9b948aae",

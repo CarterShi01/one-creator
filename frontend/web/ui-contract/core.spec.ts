@@ -175,7 +175,6 @@ test("every product surface resolves to one same-origin handbook journey", () =>
     ["agent.knowledge", "11-information-and-knowledge.html"],
     ["projects.index", "04-project.html"],
     ["projects.overview", "04-project.html"],
-    ["projects.intent-extension", "03-direction.html"],
     ["projects.content", "11-information-and-knowledge.html"],
     ["team.roles", "12-team.html"],
     ["team.build", "12-team.html"],

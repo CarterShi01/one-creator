@@ -20,6 +20,7 @@ def registered_schemas():
     from oc_app.bootstrap.retired_schemas import (
         assistant_schema_contributions,
         hands_host_link_schema_contributions as hands_schemas,
+        retired_drop_contributions,
         schedule_schema_contributions as schedule_schemas,
     )
     from oc_app.modules.resident.adapters.reports import schema_contributions as resident_schemas
@@ -49,6 +50,7 @@ def registered_schemas():
         work_tasks_schema_contribution(), retired_notebook_contribution(),
         work_leases_schema_contribution(), work_planning_v2_schema_contribution(),
         work_tasks_v2_schema_contribution(), *automation_schemas(),
+        *retired_drop_contributions(),
     )
 
 

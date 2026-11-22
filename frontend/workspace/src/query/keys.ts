@@ -20,7 +20,6 @@ export const queryKeys = {
     resourceSearch: (project: string, query: string) => ["space", "project", project, "resources", "search", query] as const,
     knowledgePromotions: (project: string, state: string) => ["space", "project", project, "knowledge", state] as const,
     knowledgePromotion: (project: string, promotionId: string) => ["space", "project", project, "knowledge", promotionId] as const,
-    intent: (ref: string) => ["space", "intent", ref] as const,
   },
   /** Work Tasks are addressed by their global id; the Project is only a list filter. */
   work: {

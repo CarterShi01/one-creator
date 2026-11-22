@@ -25,8 +25,6 @@ from ..modules.project.context_storage import ProjectContextStorage
 from ..modules.project.adapters.content_storage import ContentProjectContextStorage
 from ..modules.project.adapters.resource_search import ProjectResourceSearch
 from ..modules.project.adapters.declarations import catalog as project_declarations
-from ..modules.project_intent.adapters import ObjectDbProjectIntentRepository
-from ..modules.project_intent.application import ProjectIntentApplication
 from ..modules.reconciliation.adapters import ObjectDbReconciliationRepository
 from ..modules.reconciliation.application import ReconciliationApplication
 from ..modules.account.adapters import users as account_users
@@ -139,7 +137,6 @@ class ApplicationServices:
                  clock=None,
                  storage_root: str | Path | None = None, principal: str | None = None,
                  allowed_projects: tuple[str, ...] | None = None, founder: bool | None = None,
-                 project_intent_clock=None,
                  permissions: frozenset[str] | None = None,
                  storage_catalog=None, sql_runtime=None,
                  content_store=None,
@@ -195,7 +192,6 @@ class ApplicationServices:
             return self.project_content_repository.project_context(
                 principal, slug, collection,
             )
-        self.project_intent_clock = project_intent_clock or self.clock
         self.project_repository = ObjectDbProjectRepository(factory=self.relational)
         self.project_binding_repository = ObjectDbProjectBindingRepository(factory=self.relational)
         self.project_context_storage = ProjectContextStorage(
@@ -480,15 +476,6 @@ class ApplicationServices:
         self.project_api.knowledge = self.project_knowledge_api
         self.team_ops_api.acquisition.delivery_receipts = lambda: (
             self.audit_api.list_receipts(500)["records"]
-        )
-        self.project_intent_repository = ObjectDbProjectIntentRepository(factory=self.relational)
-        self.project_intent_api = ProjectIntentApplication(
-            self.project_intent_repository,
-            self.project_api,
-            changes=self.resource_changes,
-            actor_ref=lambda: self.caller().ref,
-            clock=self.project_intent_clock,
-            authorize_project=self._authorize_project_access,
         )
         if personal:
             personal_declarations = (
@@ -937,10 +924,6 @@ class ApplicationServices:
             slug = value.removeprefix("project://").split("/", 1)[0]
             self.project_api.get_project(slug)
             return
-        if value.startswith("project-intent://"):
-            slug = value.removeprefix("project-intent://").split("/", 1)[0]
-            self.project_api.get_project(slug)
-            return
         if value.startswith("information://event/"):
             self.information_api.get_event(value.removeprefix("information://event/"))
             return
@@ -1019,10 +1002,6 @@ class ApplicationServices:
             test_permissions=self._test_permissions,
             access_resolver=self.access_resolver if self._authorization_enforced else None,
         )
-
-    @property
-    def project_intent_created_by_ref(self) -> str:
-        return self.caller().ref
 
 # Compatibility name for focused tests and older bootstrap helpers. It remains
 # a plain in-process service graph; only OcApplicationRuntime is a Channel.

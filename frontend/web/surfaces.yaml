@@ -65,26 +65,13 @@ surfaces:
   - id: projects.overview
     title: Project / 概览
     canonical_route: "/?v=projects&obj=project%3A%7Bid%7D"
-    legacy_match: "v=map&kind=projects&obj=project:*&ptab absent|overview"
+    legacy_match: "v=map&kind=projects&obj=project:*&ptab absent|overview|intent|v=projects&obj=project:*&extension=intent"
     route_params: [v, obj, ptab]
     platforms: [desktop, web]
     floorplan: F2-object-workspace
     reads: [resource]
     actions: [ui.reveal-evidence]
     priority: 1
-    migration: migrate
-    status: complete
-
-  - id: projects.intent-extension
-    title: Project / 结构化意图扩展
-    canonical_route: "/?v=projects&obj=project%3A%7Bid%7D&extension=intent"
-    legacy_match: "v=map&kind=projects&obj=project:*&ptab=intent"
-    route_params: [v, obj, extension, intent]
-    platforms: [desktop, web]
-    floorplan: F4-hierarchy-browser
-    reads: [resource, project-intent.node]
-    actions: [intent.submit]
-    priority: 2
     migration: migrate
     status: complete
 

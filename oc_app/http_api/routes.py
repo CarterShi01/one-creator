@@ -159,8 +159,6 @@ HUMAN_ROUTES = (
     ApiRoute("POST", "/v1/automation/work/confirm", "automation_api", "confirm_work"),
     ApiRoute("GET", "/v1/automation/task-origin", "automation_api", "task_origin"),
     ApiRoute("GET", "/v1/storage/health", "storage_health_api", "storage_health"),
-    ApiRoute("GET", "/v1/project-intent/read", "project_intent_api", "get_node"),
-    ApiRoute("GET", "/v1/project-intent/graph", "project_intent_api", "read_graph"),
     ApiRoute("GET", "/v1/infrastructure/machines/validate", "infrastructure_api", "validate"),
     ApiRoute("GET", "/v1/operations/catalog", "operations_api", "catalog"),
     ApiRoute("GET", "/v1/operations/status", "operations_api", "status"),

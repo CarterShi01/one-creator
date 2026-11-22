@@ -95,7 +95,6 @@ def check() -> None:
             assert services.project_api.get_project("apollo")["slug"] == "apollo"
             for operation in (
                 lambda: services.project_api.get_project("secret"),
-                lambda: services.project_intent_api.read_graph("secret"),
                 lambda: services.project_api.revise_project(
                     slug="apollo", expected_revision=1, title="Denied",
                 ),

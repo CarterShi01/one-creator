@@ -34,12 +34,6 @@ def build_project_suggestions_writer(*, storage_catalog=None, sql_runtime=None, 
     )
 
 
-def build_project_intent_dream_command() -> Callable[..., int]:
-    from ..modules.project_intent.application import dream
-
-    return dream.main
-
-
 def build_team_operations(*, storage_catalog=None, sql_runtime=None, storage_root=None):
     from ..modules.team.adapters import (
         otel_usage, suggestion_projection, usage, usage_sweep,
@@ -100,7 +94,6 @@ def _team_role_counts(*, storage_catalog=None, sql_runtime=None):
 
 
 __all__ = [
-    "build_project_intent_dream_command",
     "build_project_portfolio",
     "build_project_suggestions_writer",
     "build_team_operations",

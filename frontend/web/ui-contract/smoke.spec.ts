@@ -967,10 +967,6 @@ test("M5 completes the Project materials reading journey and continues into its 
   await expect(page.getByRole("heading", { level: 1, name: "algorithm_practice" })).toBeVisible();
   await expect(page.getByText("建立可复盘的算法训练闭环。").first()).toBeVisible();
 
-  await page.getByRole("navigation", { name: "概况视图" }).getByRole("link", { name: "意图" }).click();
-  await page.getByRole("button", { name: /瓶颈主要发生在状态定义/ }).click();
-  await expect(page.getByText("记录状态选择、转移推导、实现和调试四段耗时。")).toBeVisible();
-
   await page.getByRole("navigation", { name: "项目页面" }).getByRole("link", { name: "内容" }).click();
   await expect(page.getByRole("navigation", { name: "内容视图" }).getByRole("link")).toHaveText(["项目资料", "长期文档", "沉淀审核"]);
   await page.getByRole("button", { name: /resources/ }).click();
@@ -986,24 +982,6 @@ test("M5 completes the Project materials reading journey and continues into its 
   const lease = page.locator(".oc-m5-lease");
   await expect(lease).toContainText("Claude Code · Singapore 2");
   await expect(lease.getByRole("button", { name: "停止" })).toBeVisible();
-});
-
-test("M5 intent index keeps a 1000-node authority graph responsive", async ({ page }) => {
-  const large = structuredClone(m5SpacePageFixture);
-  const project = large.projects[0]!.projects.find((item) => item.slug === "algorithm_practice")!;
-  project.project_intent.nodes = Array.from({ length: 1000 }, (_, index) => ({
-    ref: `project-intent://algorithm_practice/assumption-${index + 1}`,
-    kind: "assumption" as const, state: "proposed" as const, title: `验证前提 ${index + 1}`, truth: "unknown" as const,
-  }));
-  project.project_intent.edges = [];
-  project.project_intent.root_intents = [project.project_intent.nodes[0]!.ref];
-  await mockSpaceAuthorities(page, large);
-  await page.goto("/cockpit?v=projects&obj=project%3Aalgorithm_practice&ptab=intent");
-  const started = Date.now();
-  await expect(page.locator(".oc-m5-intent-graph > button")).toHaveCount(200);
-  await expect(page.getByText("已载入 200 / 1000 节点")).toBeVisible();
-  expect(Date.now() - started).toBeLessThan(12000);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
 });
 
 test("M4 mobile shell opens a focused business navigator", async ({ page }) => {

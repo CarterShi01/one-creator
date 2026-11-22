@@ -24,7 +24,6 @@ acceptance_questions:
 | 事实 | 业务 owner / 公开面 | 边界 |
 |---|---|---|
 | 项目树、类型、标签、状态、内容政策 | Project | 项目不是机器目录 |
-| 项目内意图与规范图 | Project Intent | 不拥有 Task 的依赖 |
 | 来源覆盖、审阅计划与应用回执 | Reconciliation | 不建立第二份会话数据库 |
 | Task、依赖、分配、Context、租约与 presence | Work | Task 可以没有 Project |
 | Profile、资源、团队草稿与能力建设 | Team | Profile 不是运行中的 Agent |

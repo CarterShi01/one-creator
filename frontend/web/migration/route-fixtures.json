@@ -303,17 +303,17 @@
       "migration": "replace"
     },
     {
-      "id": "project-intent",
+      "id": "retired-project-intent-legacy",
       "input": "/?v=map&kind=projects&obj=project%3Aalgorithm_practice&ptab=intent&intent=node-1",
-      "canonical": "/?v=projects&obj=project%3Aalgorithm_practice&extension=intent&intent=node-1",
-      "surface": "projects.intent-extension",
+      "canonical": "/?v=projects&obj=project%3Aalgorithm_practice",
+      "surface": "projects.overview",
       "migration": "replace"
     },
     {
-      "id": "project-intent-exclusive",
-      "input": "/?v=map&kind=projects&obj=project%3Aalgorithm_practice&ptab=intent&intent=node-1&doc=stale&task=305&sel=305",
-      "canonical": "/?v=projects&obj=project%3Aalgorithm_practice&extension=intent&intent=node-1",
-      "surface": "projects.intent-extension",
+      "id": "retired-project-intent",
+      "input": "/?v=projects&obj=project%3Aalgorithm_practice&extension=intent&intent=project-intent%3A%2F%2Falgorithm_practice%2FI-0123456789AB&doc=stale&task=305&sel=305",
+      "canonical": "/?v=projects&obj=project%3Aalgorithm_practice",
+      "surface": "projects.overview",
       "migration": "replace"
     },
     {

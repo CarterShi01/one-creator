@@ -96,17 +96,14 @@ export async function spaceResourcePage(
   const value = await readAuthorityResources(reader, principal, spaceObjectResources(kind));
   const page = resourcePageOf(value, kind, id);
   if (projectResource && !identityOnly) {
-    let graph: unknown = null;
     let taskCounts: { running: number; blocked: number; ready: number } | null = null;
     try {
       const encoded = encodeURIComponent(id);
-      const [intentValue, runningValue, blockedValue, readyValue, todoValue] = await Promise.all([
-        reader.get(`/v1/project-intent/graph?project=${encoded}`),
-        ...["running", "blocked", "ready", "todo"].map((status) => reader.get(
+      const [runningValue, blockedValue, readyValue, todoValue] = await Promise.all(
+        ["running", "blocked", "ready", "todo"].map((status) => reader.get(
           `/v1/work/board?project=${encoded}&status=${status}&limit=1`,
         ).catch((error) => (statusOf(error) === 404 ? null : Promise.reject(error)))),
-      ]);
-      graph = intentValue;
+      );
       const total = (row: unknown) => row != null && typeof row === "object"
         && !Array.isArray(row) ? Number((row as Record<string, unknown>).total) || 0 : 0;
       taskCounts = {
@@ -120,8 +117,7 @@ export async function spaceResourcePage(
     page.projects = page.projects.map((group) => ({
       ...group,
       projects: group.projects.map((project) => project.slug === id
-        ? { ...project, project_intent: graph as typeof project.project_intent,
-            ...(taskCounts ?? {}) } as typeof project
+        ? { ...project, ...(taskCounts ?? {}) } as typeof project
         : project),
     }));
   }

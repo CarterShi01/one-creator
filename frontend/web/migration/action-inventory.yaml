@@ -61,7 +61,6 @@ actions:
   - { id: project.resources.trash, surface: projects.content, kind: write, method: POST, endpoint: "/v1/project-resources/trash", authority: project-module, risk: critical, migration: migrate }
   - { id: project.resources.restore, surface: projects.content, kind: write, method: POST, endpoint: "/v1/project-resources/restore", authority: project-module, risk: high, migration: migrate }
 
-  - { id: intent.submit, surface: shared.intent, kind: write, method: POST, endpoint: "/v1/project-resources/append | /v1/team/drafts | /v1/projects", authority: intent-owner, risk: high, migration: migrate }
   - { id: record.retry, surface: shared.audit-receipt, kind: write, method: POST, endpoint: "/v1/receipts", authority: records-owner, risk: high, migration: migrate }
 
   - { id: team.draft-decision, surface: team.governance, kind: write, method: POST, endpoint: "/v1/team/draft-decision", authority: team-module, risk: high, migration: migrate }

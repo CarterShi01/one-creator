@@ -128,7 +128,7 @@ test("handbook help distinguishes observation, execution, files and direction jo
     ["/cockpit?v=automation&automation_view=running", "09-automatic-work.html"],
     ["/cockpit?v=automation&automation_view=schedules", "10-agent-and-automation.html"],
     ["/cockpit?v=agent", "02-connect-machine.html"],
-    ["/cockpit?v=projects&obj=project%3Ademo&extension=intent", "03-direction.html"],
+    ["/cockpit?v=projects&obj=project%3Ademo&extension=intent", "04-project.html"],
     ["/cockpit?v=projects&obj=project%3Ademo&ptab=content", "11-information-and-knowledge.html"],
     ["/cockpit?v=agent&agent_view=providers", "10-agent-and-automation.html"],
     ["/cockpit?v=onboarding&system=integrations", "10-agent-and-automation.html"],

@@ -63,4 +63,28 @@ def assistant_schema_contributions():
     ),)
 
 
-__all__ = ["assistant_schema_contributions", "hands_host_link_schema_contributions"]
+#: Tables of features deleted in the 2026-11 simplification (round one). Each
+#: entry is one append-only migration ``retired.drop.v<N>`` that follows every
+#: earlier migration; existing rows were test data and are not preserved. Append
+#: a new entry for each later deletion, never edit an applied one.
+RETIRED_DROPS = (
+    # D1: the Project Intent graph.
+    ("retired.drop.v2", ("project_intent_node",)),
+)
+
+
+def retired_drop_contributions(after: str = "retired.drop.v1"):
+    """Return the round-one drop migrations, each depending on the one before."""
+    migrations = []
+    previous = after
+    for migration_id, tables in RETIRED_DROPS:
+        version = int(migration_id.rsplit(".v", 1)[1])
+        sql = "\n".join(f"DROP TABLE IF EXISTS {name};" for name in tables)
+        migrations.append(Migration(migration_id, "retired.drop", version, sql,
+                                    (previous,), baseline=False))
+        previous = migration_id
+    return tuple(migrations)
+
+
+__all__ = ["RETIRED_DROPS", "assistant_schema_contributions",
+           "hands_host_link_schema_contributions", "retired_drop_contributions"]

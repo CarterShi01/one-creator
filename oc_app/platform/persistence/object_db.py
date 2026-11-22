@@ -116,6 +116,8 @@ CREATE INDEX IF NOT EXISTS ix_project_knowledge_task
   ON project_knowledge_promotion(project,task_id,created_at DESC);
 """
 
+# The Project Intent graph was deleted in 2026-11 (round one); retired.drop.v2
+# drops this table. The baseline stays because the migration ledger is append-only.
 PROJECT_INTENT_SCHEMA_SQL = """
 CREATE TABLE IF NOT EXISTS project_intent_node (
   project     TEXT NOT NULL,

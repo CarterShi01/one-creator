@@ -16,7 +16,7 @@ from oc_app.app import app
 async def check() -> None:
     expected = {
         "audit", "infrastructure",
-        "project", "project-intent", "reconciliation", "team", "work",
+        "project", "reconciliation", "team", "work",
         "account", "resident", "information", "automation", "agent",
     }
     expected_tools = {
@@ -31,11 +31,6 @@ async def check() -> None:
         "project/resource/list-knowledge-promotions", "project/resource/get-knowledge-promotion",
         "project/resource/decide-knowledge-promotion",
         "project/resource/record-knowledge-receipt",
-        "project-intent/get-intent-node", "project-intent/read-intent-graph", "project-intent/query-intent-graph",
-        "project-intent/validate-intent-graph", "project-intent/ask-intent-context", "project-intent/dream-intent-graph",
-        "project-intent/create-intent-node", "project-intent/patch-intent-node", "project-intent/replace-intent-links",
-        "project-intent/accept-intent-node", "project-intent/reject-intent-node", "project-intent/archive-intent-node",
-        "project-intent/supersede-intent-node",
         "reconciliation/list-sources", "reconciliation/get-reconciliation",
         "reconciliation/request-reconciliation", "reconciliation/decide-reconciliation",
         "reconciliation/resume-reconciliation", "reconciliation/list-sync-bindings",

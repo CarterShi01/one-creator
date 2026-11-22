@@ -26,7 +26,6 @@ const surfaces = [
   ["agent.knowledge", "F5-dense-operations", ["v", "agent_view", "agent", "run", "binding"]],
   ["projects.index", "F3-list-object", ["v", "tag", "dim", "group", "q", "obj"]],
   ["projects.overview", "F2-object-workspace", ["v", "obj", "ptab"]],
-  ["projects.intent-extension", "F4-hierarchy-browser", ["v", "obj", "extension", "intent"]],
   ["projects.content", "F3-index-reader", ["v", "obj", "ptab", "content_view", "path", "doc", "promotion", "q"]],
   ["team.roles", "F4-hierarchy-browser", ["v", "q", "team_node", "team_view", "team_item"]],
   ["team.build", "F5-dense-operations", ["v", "team_area", "team_task"]],
@@ -112,7 +111,6 @@ function surfaceId(route: RouteSnapshot): string {
   }
   if (!p.v || p.v === "projects") {
     if (!p.obj?.startsWith("project:")) return "projects.index";
-    if (p.extension === "intent") return "projects.intent-extension";
     if (p.ptab === "content") return "projects.content";
     return "projects.overview";
   }
@@ -151,7 +149,7 @@ export function resolveSurface(input: string | URL): SurfaceResolution {
   if (!definition) throw new Error(`Surface manifest is missing ${id}`);
   const context = (["v", "agent_view", "automation_view", "obj", "ptab", "team_area", "team_node", "team_view", "work_view", "system", "knowledge"] as const)
     .flatMap((key) => route.params[key] ? [{ key, value: route.params[key] }] : []);
-  const detailKey = (["session", "agent", "run", "binding", "project", "job", "msg", "task", "intent", "doc", "promotion", "desk_path", "role_ref", "runtime_resource", "capability", "team_item", "obj"] as const)
+  const detailKey = (["session", "agent", "run", "binding", "project", "job", "msg", "task", "doc", "promotion", "desk_path", "role_ref", "runtime_resource", "capability", "team_item", "obj"] as const)
     .find((key) => route.params[key]);
   const detail = detailKey ? { kind: detailKey, value: route.params[detailKey]! } : undefined;
   const support = definition.support;

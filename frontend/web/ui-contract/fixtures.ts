@@ -45,14 +45,6 @@ export const m5ProjectFixture = {
   types: ["goal"], tags: ["knowledge"], description: "建立可复盘的算法训练闭环。", exposure: "private",
   running: 1, blocked: 1, ready: 2,
   attention: { severity: "high", note: "DP 状态定义仍是当前训练瓶颈" },
-  project_intent: {
-    project_ref: "project:algorithm_practice", fingerprint: "intent-fixture", root_intents: ["project-intent://algorithm_practice/I-00000000A001"], errors: [],
-    nodes: [
-      { ref: "project-intent://algorithm_practice/I-00000000A001", kind: "intent", state: "accepted", title: "形成稳定的算法推导能力", refinement_mode: "all" },
-      { ref: "project-intent://algorithm_practice/A-00000000A002", kind: "assumption", state: "proposed", title: "瓶颈主要发生在状态定义", truth: "unknown" },
-    ],
-    edges: [{ source: "project-intent://algorithm_practice/I-00000000A001", relation: "refined_by", target: "project-intent://algorithm_practice/A-00000000A002" }],
-  },
   instances: [{ kind: "card", name: "Task #305", state: "blocked", detail: "DP 状态定义复盘" }],
 };
 
@@ -119,8 +111,7 @@ const INFRA_DOMAIN_KEY: Record<string, string> = {
  */
 export function spaceAuthorityFixture(space: SpaceFixture = m5SpacePageFixture) {
   const cards = space.projects.flatMap((group) => group.projects) as Row[];
-  const projects = cards.map(({ running: _running, blocked: _blocked, ready: _ready, attention: _attention, project_intent: _intent, ...rest }) => rest);
-  const intents = Object.fromEntries(cards.filter((card) => card.project_intent).map((card) => [card.slug, card.project_intent]));
+  const projects = cards.map(({ running: _running, blocked: _blocked, ready: _ready, attention: _attention, ...rest }) => rest);
   const portal = space.team.portal as unknown as Row & { roster: Row[]; resources: Row[]; drafts?: Row[]; ops?: Row };
   const names = (role: Row, kind: string) => ((role.resources as { kind: string; names: string[] }[] | undefined) ?? [])
     .find((group) => group.kind === kind)?.names ?? [];
@@ -142,7 +133,6 @@ export function spaceAuthorityFixture(space: SpaceFixture = m5SpacePageFixture) 
   }
   return {
     projects: { projects },
-    intents: intents as Record<string, unknown>,
     roster: { roles },
     resources: { resources },
     drafts: { drafts: portal.drafts ?? [] },
@@ -151,7 +141,7 @@ export function spaceAuthorityFixture(space: SpaceFixture = m5SpacePageFixture) 
   };
 }
 
-/** Serve the `/v1` reads behind Space pages (`/v1/projects`, Team, Operations catalog, Project intent graph). */
+/** Serve the `/v1` reads behind Space pages (`/v1/projects`, Team, Operations catalog). */
 export async function mockSpaceAuthorities(page: Page, space: SpaceFixture = m5SpacePageFixture) {
   const raw = spaceAuthorityFixture(space);
   const json = (body: unknown) => ({ contentType: "application/json", body: JSON.stringify(body) });
@@ -162,10 +152,6 @@ export async function mockSpaceAuthorities(page: Page, space: SpaceFixture = m5S
   await page.route("**/v1/team/drafts", get(() => raw.drafts));
   await page.route("**/v1/team/ops/overview", (route) => raw.ops ? route.fulfill(json(raw.ops)) : route.fulfill({ status: 404, ...json({ error: "not_found" }) }));
   await page.route("**/v1/operations/catalog", get(() => raw.catalog));
-  await page.route("**/v1/project-intent/graph?*", (route) => {
-    const graph = raw.intents[new URL(route.request().url()).searchParams.get("project") ?? ""];
-    return graph ? route.fulfill(json(graph)) : route.fulfill({ status: 404, ...json({ error: "not_found" }) });
-  });
 }
 
 export async function mockM5Api(page: Page) {
@@ -223,9 +209,6 @@ export async function mockM5Api(page: Page) {
   await page.route("**/v1/project-documents/policy?*", (route) => route.fulfill({ contentType: "application/json", body: JSON.stringify({
     project_ref: "project://algorithm_practice", revision: 1,
     document_policy: { enabled: true, product: { enabled: true, location: "project-resource" }, design: { enabled: true, location: "project-resource" }, adr: { enabled: true, location: "project-resource" }, research: { enabled: true, location: "project-resource" }, runbook: { enabled: true, location: "project-resource" }, reference: { enabled: true, location: "project-resource" } },
-  }) }));
-  await page.route("**/v1/project-intent/read?*", (route) => route.fulfill({ contentType: "application/json", body: JSON.stringify({
-    ref: "project-intent://algorithm_practice/A-00000000A002", body: "记录状态选择、转移推导、实现和调试四段耗时。",
   }) }));
   await page.route("**/v1/work/tasks?*", (route) => route.fulfill({ contentType: "application/json", body: JSON.stringify({
     observed_at: "2026-09-01T20:11:00+08:00", project: "algorithm_practice",
@@ -538,7 +521,7 @@ export async function mockM6TodayApi(page: Page) {
     source_event_key: "fixture-health", message_type: "operations.component.red",
     kind: "action_required", priority: "high", summary: "决定是否调整动态规划训练配比",
     instruction: "核对三道题的状态定义耗时，再记录判断。",
-    subject_refs: ["project://algorithm_practice"], evidence_refs: ["project-intent://algorithm_practice/A-00000000A002"],
+    subject_refs: ["project://algorithm_practice"], evidence_refs: ["project://algorithm_practice/context/resources/notes.md"],
     completion_policy: "source", state: "open", occurred_at: "2026-09-01T20:30:00+08:00",
     received_at: "2026-09-01T20:30:01+08:00", resolved_at: null, withdrawn_at: null,
     withdraw_reason: null, revision: 1, payload_digest: "a".repeat(64),

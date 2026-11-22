@@ -109,7 +109,7 @@ export function buildFocus(
 export function buildProjects(reads: AuthorityReadSet): ProjectGroup[] {
   const cards = (reads.projects ?? [])
     .filter((project) => project.status !== "archived")
-    .map((project) => toProjectCard(project, reads));
+    .map((project) => toProjectCard(project));
   const bySlug = new Map(cards.map((project) => [project.slug, project]));
   const children = new Map<string, ProjectCard[]>();
   for (const project of cards) {
@@ -136,10 +136,7 @@ export function buildProjects(reads: AuthorityReadSet): ProjectGroup[] {
   return groups;
 }
 
-function toProjectCard(
-  rec: ProjectRecord,
-  reads: AuthorityReadSet,
-): ProjectCard {
+function toProjectCard(rec: ProjectRecord): ProjectCard {
   const counts: Pick<ProjectCard, "running" | "blocked" | "ready"> = {
     running: null, blocked: null, ready: null,
   };
@@ -166,18 +163,6 @@ function toProjectCard(
       detail: i.detail,
       ref: typeof i.ref === "string" ? i.ref : undefined,
     })) as ProjectInstance[] | undefined,
-    // The intent graph index (ADR 0109).
-    //
-    // Three distinct upstream states collapse to exactly two rendered ones,
-    // and the collapse is deliberate: the whole source being unreachable and
-    // this one project's graph failing to read are both "can't know" (null),
-    // while an entry that is actually present is the only thing allowed to
-    // mean "confirmed". Never let a missing key become an empty graph — that
-    // would render an unbound store as "this project has no intent", the same
-    // lie as reporting an unwired board as zero cards.
-    project_intent: reads.project_intents == null
-      ? null
-      : reads.project_intents[rec.slug] ?? null,
   } as unknown as ProjectCard;
 }
 

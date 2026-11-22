@@ -27,7 +27,7 @@ facts:
     authority_kind: oc-authority
     authority_location: storage://oc.object-db#project plus provider://openviking/content/projects/<project>
     writer: project application and its Project Resource adapter
-    readers: [account, work, project-intent, cockpit-read-models]
+    readers: [account, work, cockpit-read-models]
     transaction: repository unit of work or one atomic Resource mutation
     cas/idempotency: project revision and Resource etag
     projection: nested Project and Resource tree
@@ -35,16 +35,6 @@ facts:
     migration_shadow: oc_app/modules/project/adapters/declarations/data/*.yaml
     shadow_mode: read-only compatibility seed/catalog; never a production writer
     deletion_gate: all declaration consumers query ProjectAPI and bootstrap data has an explicit migration path
-  - fact: project-intent-graph
-    owner_module: project_intent
-    authority_kind: oc-authority
-    authority_location: storage://oc.object-db#project_intent
-    writer: project-intent application
-    readers: [project, reconciliation, cockpit-read-models]
-    transaction: node and edge graph commit
-    cas/idempotency: node revision and request id
-    projection: intent graph view
-    recovery: graph rebuild from authoritative records
   - fact: source-reconciliation-plan-and-coverage
     owner_module: reconciliation
     authority_kind: oc-authority

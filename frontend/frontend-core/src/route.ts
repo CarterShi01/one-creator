@@ -1,5 +1,6 @@
 // Legacy-only parameters (workbench, runtime_view, runtime_resource, automation_view,
-// session, origin, lane, entry) stay parseable so that old links can be rewritten.
+// session, origin, lane, entry, extension, intent) stay parseable so that old links
+// can be rewritten.
 export const ROUTE_PARAM_ORDER = [
   "v", "assistant", "assistant_target", "provider_target", "agent_view", "automation_view", "agent", "run", "binding", "job", "capability", "workbench", "session", "project", "task", "task_project", "task_scope", "origin", "lane", "entry",
   "kind", "tag", "obj", "dim", "group", "q", "ptab", "content_view", "work_view", "extension", "task_view", "intent", "doc", "promotion", "root", "path", "today_view", "act", "f", "mode", "msg",
@@ -63,7 +64,7 @@ function surfaceParamKeys(params: Partial<Record<RouteParam, string>>): readonly
     if (params.agent_view === "knowledge") return ["v", "agent_view", "agent", "run", "binding"];
     return ["v", "agent_view", "agent"];
   }
-  if (v === "projects") return ["v", "tag", "obj", "dim", "group", "q", "ptab", "content_view", "extension", "intent", "doc", "promotion", "path"];
+  if (v === "projects") return ["v", "tag", "obj", "dim", "group", "q", "ptab", "content_view", "doc", "promotion", "path"];
   if (v === "team") return ["v", "team_area", "q", "division", "team_node", "team_view", "team_item", "team_task", "obj"];
   if (v === "work") return ["v", "work_view", "project", "q", "task", "sel"];
   if (v === "onboarding") return params.system === "infra"
@@ -263,10 +264,8 @@ function migrateAliases(params: Partial<Record<RouteParam, string>>): void {
       params.ptab = "content";
       params.content_view = "review";
     }
-    if (params.ptab === "intent") {
-      delete params.ptab;
-      params.extension = "intent";
-    }
+    // The Project Intent tab left the product; its old links land on the overview.
+    if (params.ptab === "intent") delete params.ptab;
   }
   if (params.v === "memory") {
     // Notebook left the product; its old links land on the home page.
@@ -365,15 +364,17 @@ function applyDefaults(params: Partial<Record<RouteParam, string>>): void {
     if (params.ptab !== "content") delete params.content_view;
     else if (!new Set(["library", "documents", "review"]).has(params.content_view ?? "library")) delete params.content_view;
     if ((params.content_view ?? "library") === "library") delete params.content_view;
-    if (!new Set(["intent"]).has(params.extension ?? "")) delete params.extension;
-    if (params.extension !== "intent") delete params.intent;
-    else {
+    // The Project Intent tab (`extension=intent`) left the product in round one;
+    // its old links land on the project overview.
+    if (params.extension === "intent") {
       delete params.ptab;
       delete params.content_view;
       delete params.doc;
       delete params.promotion;
       delete params.path;
     }
+    delete params.extension;
+    delete params.intent;
     if (params.ptab !== "content") {
       delete params.doc;
       delete params.promotion;
@@ -382,8 +383,6 @@ function applyDefaults(params: Partial<Record<RouteParam, string>>): void {
     if (!params.obj) {
       delete params.ptab;
       delete params.content_view;
-      delete params.extension;
-      delete params.intent;
       delete params.doc;
       delete params.promotion;
       delete params.path;

@@ -1,14 +1,14 @@
 ---
 doc: design
-title: "Project、项目意图与来源核对"
+title: "Project 与来源核对"
 status: current
-summary: "Project 组织长期上下文，Project Intent 维护项目内规范图，Reconciliation 将有授权的来源证据转换为可审阅 owner 操作。"
+summary: "Project 组织长期上下文，Reconciliation 将有授权的来源证据转换为可审阅 owner 操作。"
 canon_ref: modules
-last_reconciled: "2026-11-12"
-owns: [project, project-intent, reconciliation]
+last_reconciled: "2026-11-22"
+owns: [project, reconciliation]
 ---
 
-# Project、项目意图与来源核对
+# Project 与来源核对
 
 Project 是业务组织容器，不是执行目录；
 [authority](../glossary.md#authority) 由模块而不是文件或外部 Agent 决定。
@@ -30,19 +30,10 @@ parent 不能指向自己，types 和 tags 要唯一且排序稳定。
 Project 内容、文档政策和知识提升通过同一公开面访问；
 Workspace 绑定是独立的执行位置合同，不是 Project 身份。
 
-## 2. Project Intent
+项目的决策、约束和依据写在项目内容（资料与长期文档）里；
+原「项目意图图」（Project Intent）已在 2026-11 的精简中删除，没有单独的规范图对象。
 
-`project-intent://<slug>/<node-id>` 标识项目内节点。
-节点 kind 为 `intent/constraint/assumption/decision/evidence`；
-state 为 `proposed/accepted/rejected/superseded/archived`。
-assumption 必须带 truth，intent 必须带 refinement_mode；
-链接有唯一性、自环和引用格式校验。
-
-公开面有节点读取、图读取/验证/查询、上下文询问、dream、节点与链接变更及状态转换。
-Intent 的关系不是 [Task DAG](../glossary.md#task-dag) 依赖：
-它解释“意图与证据”，Work 解释“谁先完成、谁领取执行”。
-
-## 3. Reconciliation
+## 2. Reconciliation
 
 SourceSelector 明确 session、agent、all 或 upload；范围有会话数和条目预算。
 运行保存有界摘要、coverage checkpoint、plan_digest、审阅决定和 owner 操作回执，
@@ -58,7 +49,5 @@ SyncBinding 保存授权、来源和触发引用；binding 存在不等于外部
 - `oc_app/modules/project/domain/entities.py:1`：项目模型。
 - `oc_app/modules/project/application/service.py:1`：授权、Type 和导航用例。
 - `oc_app/modules/project/api/facade.py:1`：项目公开面。
-- `oc_app/modules/project_intent/domain/entities.py:1`：意图节点不变量。
-- `oc_app/modules/project_intent/api/facade.py:1`：图公开合同。
 - `oc_app/modules/reconciliation/domain/model.py:1`：来源、计划、覆盖和绑定。
 - `oc_app/modules/reconciliation/application/service.py:1`：审阅与应用。

@@ -49,7 +49,6 @@ TEST_MODULES = (
     "check_project_resources",
     "check_project_tree_cutover",
     "check_project_access_matrix",
-    "check_project_intent_domain",
     "check_reconciliation_contract",
     "check_reconciliation_saga",
     "check_work",

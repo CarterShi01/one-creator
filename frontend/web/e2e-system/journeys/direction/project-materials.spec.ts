@@ -5,7 +5,7 @@ import { clickMutationWithIdentityRetry } from "../../support/mutation";
 import { enter, mode, persona, reloadVerified } from "../../support/persona";
 
 test("J02 Founder 在统一 Project 树中复核目标、资源与策略", journey({
-  id: "J02", area: "direction", risk: "high", cases: ["C010", "C011", "C012", "C013", "C014", "C015"],
+  id: "J02", area: "direction", risk: "high", cases: ["C010", "C011", "C012", "C014", "C015"],
 }), async ({ page }, testInfo) => {
   test.setTimeout(600_000);
   const timeline: JourneyCheckpoint[] = [];
@@ -69,22 +69,6 @@ test("J02 Founder 在统一 Project 树中复核目标、资源与策略", journ
       });
     });
 
-    await test.step("C013 打开当前 Project Intent 图并按需读取节点正文", async () => {
-      await page.getByRole("navigation", { name: "概况视图" }).getByRole("link", { name: "意图" }).click();
-      await expect(page.getByText("4 节点", { exact: true })).toBeVisible();
-      await expect(page.getByText("1 根意图", { exact: true })).toBeVisible();
-      await expect(page.getByText("1 待裁决", { exact: true })).toBeVisible();
-      await page.getByRole("button", { name: /验证关键业务路径可以被 Founder 复核/ }).click();
-      const body = page.locator("article.oc-m5-reader");
-      await expect(body).toContainText("关键业务路径必须同时留下自动证据与 Founder 可读证据");
-      await reloadVerified(page);
-      await expect(body).toContainText("关键业务路径必须同时留下自动证据与 Founder 可读证据");
-      await checkpoint(page, testInfo, timeline, {
-        case_id: "C013", step: "project-intent-body-restored", visible: "Project Intent 仍保留意图、约束、前提与证据治理，模型简化没有删除项目内能力",
-        authority: { project: persona.project, intent_ref: "project-intent://system-e2e/I-000000000013", nodes: 4, roots: 1, unsettled: 1 }, founder_review: "Intent 作为 Project 内部能力而非顶层概念是否清楚",
-      });
-    });
-
     await test.step("C014 从同一 Project Resource 树打开原长期记忆并刷新恢复", async () => {
       await page.getByRole("navigation", { name: "项目页面" }).getByRole("link", { name: "内容" }).click();
       await page.getByRole("button", { name: /resources/ }).click();
@@ -130,10 +114,8 @@ test("J02 Founder 在统一 Project 树中复核目标、资源与策略", journ
     });
 
     expect(transport).toEqual(expect.arrayContaining([
-      // The Project object page is composed in the browser from the Project list and its Intent graph.
+      // The Project object page is composed in the browser from the Project list and Work board totals.
       expect.objectContaining({ method: "GET", path: "/v1/projects", status: 200 }),
-      expect.objectContaining({ method: "GET", path: "/v1/project-intent/graph", status: 200 }),
-      expect.objectContaining({ method: "GET", path: "/v1/project-intent/read", status: 200 }),
       expect.objectContaining({ method: "GET", path: "/v1/project-resources/read", status: 200 }),
       expect.objectContaining({ method: "GET", path: "/v1/project-documents/policy", status: 200 }),
       expect.objectContaining({ method: "POST", path: "/v1/project-documents/policy", status: 200 }),

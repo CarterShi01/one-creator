@@ -165,7 +165,6 @@ const scenarios = [
   { name: "schedules", path: "/cockpit?v=automation&automation_view=schedules", surface: "automation.schedules", text: "每日复盘" },
   { name: "projects", path: "/cockpit?v=projects", surface: "projects.index", text: "选择一个项目" },
   { name: "project-overview", path: "/cockpit?v=projects&obj=project%3Aalgorithm_practice", surface: "projects.overview", text: "建立可复盘的算法训练闭环。" },
-  { name: "project-intent", path: "/cockpit?v=projects&obj=project%3Aalgorithm_practice&extension=intent", surface: "projects.intent-extension", text: "形成稳定的算法推导能力" },
   { name: "project-content", path: "/cockpit?v=projects&obj=project%3Aalgorithm_practice&ptab=content", surface: "projects.content", text: "项目资料" },
   { name: "project-work", path: "/cockpit?v=work&project=algorithm_practice", surface: "work.board", text: "DP 状态定义复盘" },
   { name: "team-roles", path: "/cockpit?v=team", surface: "team.roles", text: "2 / 2 Roles" },

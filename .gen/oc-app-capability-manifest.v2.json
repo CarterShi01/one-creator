@@ -648,7 +648,7 @@
       "server": "mcp-server://oc-app"
     }
   ],
-  "content_digest": "sha256:5246f28ded286a44e7c315e981b7e3ede268a94d8f58ea996a70e236271be0b5",
+  "content_digest": "sha256:f3c8773168feb97746e626a41c909cbed1d5ca3ae598fc08a825e9427e9f234f",
   "operations": [
     {
       "contexture_ref": "account/account-session-epoch",
@@ -919,110 +919,6 @@
       "primitive": "tool",
       "read_only": true,
       "ref": "oc-app://tool/infrastructure/machines/validate",
-      "server": "mcp-server://oc-app",
-      "wire_name": "contexture_invoke_read_only"
-    },
-    {
-      "contexture_ref": "project-intent/accept-intent-node",
-      "primitive": "tool",
-      "read_only": false,
-      "ref": "oc-app://tool/project-intent/accept-intent-node",
-      "server": "mcp-server://oc-app",
-      "wire_name": "contexture_invoke"
-    },
-    {
-      "contexture_ref": "project-intent/archive-intent-node",
-      "primitive": "tool",
-      "read_only": false,
-      "ref": "oc-app://tool/project-intent/archive-intent-node",
-      "server": "mcp-server://oc-app",
-      "wire_name": "contexture_invoke"
-    },
-    {
-      "contexture_ref": "project-intent/ask-intent-context",
-      "primitive": "tool",
-      "read_only": true,
-      "ref": "oc-app://tool/project-intent/ask-intent-context",
-      "server": "mcp-server://oc-app",
-      "wire_name": "contexture_invoke_read_only"
-    },
-    {
-      "contexture_ref": "project-intent/create-intent-node",
-      "primitive": "tool",
-      "read_only": false,
-      "ref": "oc-app://tool/project-intent/create-intent-node",
-      "server": "mcp-server://oc-app",
-      "wire_name": "contexture_invoke"
-    },
-    {
-      "contexture_ref": "project-intent/dream-intent-graph",
-      "primitive": "tool",
-      "read_only": true,
-      "ref": "oc-app://tool/project-intent/dream-intent-graph",
-      "server": "mcp-server://oc-app",
-      "wire_name": "contexture_invoke_read_only"
-    },
-    {
-      "contexture_ref": "project-intent/get-intent-node",
-      "primitive": "tool",
-      "read_only": true,
-      "ref": "oc-app://tool/project-intent/get-intent-node",
-      "server": "mcp-server://oc-app",
-      "wire_name": "contexture_invoke_read_only"
-    },
-    {
-      "contexture_ref": "project-intent/patch-intent-node",
-      "primitive": "tool",
-      "read_only": false,
-      "ref": "oc-app://tool/project-intent/patch-intent-node",
-      "server": "mcp-server://oc-app",
-      "wire_name": "contexture_invoke"
-    },
-    {
-      "contexture_ref": "project-intent/query-intent-graph",
-      "primitive": "tool",
-      "read_only": true,
-      "ref": "oc-app://tool/project-intent/query-intent-graph",
-      "server": "mcp-server://oc-app",
-      "wire_name": "contexture_invoke_read_only"
-    },
-    {
-      "contexture_ref": "project-intent/read-intent-graph",
-      "primitive": "tool",
-      "read_only": true,
-      "ref": "oc-app://tool/project-intent/read-intent-graph",
-      "server": "mcp-server://oc-app",
-      "wire_name": "contexture_invoke_read_only"
-    },
-    {
-      "contexture_ref": "project-intent/reject-intent-node",
-      "primitive": "tool",
-      "read_only": false,
-      "ref": "oc-app://tool/project-intent/reject-intent-node",
-      "server": "mcp-server://oc-app",
-      "wire_name": "contexture_invoke"
-    },
-    {
-      "contexture_ref": "project-intent/replace-intent-links",
-      "primitive": "tool",
-      "read_only": false,
-      "ref": "oc-app://tool/project-intent/replace-intent-links",
-      "server": "mcp-server://oc-app",
-      "wire_name": "contexture_invoke"
-    },
-    {
-      "contexture_ref": "project-intent/supersede-intent-node",
-      "primitive": "tool",
-      "read_only": false,
-      "ref": "oc-app://tool/project-intent/supersede-intent-node",
-      "server": "mcp-server://oc-app",
-      "wire_name": "contexture_invoke"
-    },
-    {
-      "contexture_ref": "project-intent/validate-intent-graph",
-      "primitive": "tool",
-      "read_only": true,
-      "ref": "oc-app://tool/project-intent/validate-intent-graph",
       "server": "mcp-server://oc-app",
       "wire_name": "contexture_invoke_read_only"
     },
@@ -3056,5 +2952,5 @@
       ]
     }
   ],
-  "source_revision": "sha256:75833799bf37f8ccdaf6fec54ba1318d62052bf40b0c8f5423ce135e8749bc11"
+  "source_revision": "sha256:dd5a033c49941faa261220f196dc9d14f5fe3a96536f5b17d469ad3d2de2bd0a"
 }

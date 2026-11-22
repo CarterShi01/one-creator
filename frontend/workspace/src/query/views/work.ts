@@ -1,20 +1,18 @@
 /**
  * Work and Project Content views, ported from the Panel routes
- * `/api/tasks/*`, `/api/projects/:p/{tasks,resources,documents,knowledge}*`,
- * `/api/project-intent/read`.
+ * `/api/tasks/*`, `/api/projects/:p/{tasks,resources,documents,knowledge}*`.
  *
  * Local checks are the same syntax/bounds checks Panel performed (fail fast
  * with the same error code); OC App remains the authorization authority and
  * its rejections pass through unchanged.
  */
 import type { ProjectTask, TaskBoardColumnPage, TaskDagPage } from "@oc/contract/task";
-import { boundedText, MAX_ON_DEMAND_BODY_BYTES, MAX_RESOURCE_WRITE_BYTES, projectResourceReadRequest, resourcePath } from "./authority";
+import { MAX_RESOURCE_WRITE_BYTES, projectResourceReadRequest, resourcePath } from "./authority";
 import { acceptTaskMutation, normalizeTask, taskBoardColumn, taskDag, taskMutationTarget } from "./project-tasks";
 import { rejected, type OcReader } from "./reader";
 
 const PROJECT = /^[A-Za-z0-9._~-]{1,128}$/;
 const TASK = /^[0-9]+$/;
-const SLUG = /^[a-z0-9](?:[a-z0-9._-]{0,62}[a-z0-9])?$/;
 
 function requireProject(project: string): string {
   if (!PROJECT.test(project)) throw rejected(404, "not_found");
@@ -275,27 +273,4 @@ export function decideKnowledgePromotion<T>(reader: OcReader, project: string, p
     promotion_id: promotionId, decision: row.decision,
     expected_revision: row.expected_revision, note: row.note ?? "",
   }) as Promise<T>;
-}
-
-// ---- Project Intent node bodies -------------------------------------------
-
-/** `/api/project-intent/read`: one node body, bounded to the requested byte budget. */
-export async function readProjectIntentNode(reader: OcReader, rawRef: string, byteBudget = 65536, signal?: AbortSignal): Promise<{
-  readonly ref: string; readonly content: string; readonly bytes: number; readonly size: number; readonly truncated: boolean;
-}> {
-  const ref = rawRef.trim();
-  if (!Number.isInteger(byteBudget) || byteBudget < 1 || byteBudget > MAX_ON_DEMAND_BODY_BYTES) {
-    throw rejected(400, "invalid_byte_budget");
-  }
-  const match = /^project-intent:\/\/([^/?#]+)\/([ICADE]-[A-F0-9]{12})$/.exec(ref);
-  if (!match || !SLUG.test(match[1]!)) throw rejected(404, "not_found");
-  let node: Record<string, unknown> | null;
-  try {
-    node = await reader.get(`/v1/project-intent/read?node_ref=${encodeURIComponent(ref)}`, signal) as Record<string, unknown> | null;
-  } catch {
-    // Panel collapsed every upstream rejection to "not found" (no existence oracle).
-    throw rejected(404, "not_found");
-  }
-  // A node with no body is legitimate (title-only): empty text is a real answer.
-  return { ref, ...boundedText(String(node?.body ?? ""), byteBudget) };
 }

@@ -142,7 +142,7 @@ test("Project navigation keeps the directory and page chrome while only the cont
   let releaseEntry!: () => void;
   const entryReady = new Promise<void>((resolve) => { releaseEntry = resolve; });
   let entryRequested = false;
-  await page.route(/\/v1\/project-intent\/graph\?project=algorithm_practice$/, async (route) => {
+  await page.route(/\/v1\/work\/board\?project=algorithm_practice&status=running&limit=1$/, async (route) => {
     entryRequested = true;
     await entryReady;
     await route.fallback();
@@ -194,7 +194,7 @@ test("Project navigation keeps the directory and page chrome while only the cont
   let releaseProject!: () => void;
   const projectReady = new Promise<void>((resolve) => { releaseProject = resolve; });
   let projectRequested = false;
-  await page.route("**/v1/project-intent/graph?project=learning", async (route) => {
+  await page.route("**/v1/work/board?project=learning&status=running&limit=1", async (route) => {
     projectRequested = true;
     await projectReady;
     await route.fallback();
