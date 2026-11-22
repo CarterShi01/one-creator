@@ -13,7 +13,9 @@ from oc_app.platform.change_emission import emit_change
 from oc_app.platform.resource_changes import ChangePublisher
 
 from ..domain import ACCOUNT_MANAGE, AccountActor
-from .ports import AccountStore, CredentialStore, DeviceAuthorizationStore, SessionTokenIssuer
+from .ports import (
+    AccountStore, CredentialStore, DeviceAuthorizationStore, OAuthClientStore, SessionTokenIssuer,
+)
 
 
 @dataclass(slots=True)
@@ -30,6 +32,10 @@ class AccountApplication:
     changes: ChangePublisher | None = None
     #: Authorization's capability catalog, the only one (06-F16).
     capability_catalog: Callable[[], dict] | None = None
+    #: OAuth clients: one per connected Agent (disconnect, rename).
+    oauth_clients: OAuthClientStore | None = None
+    #: Told after an Agent is disconnected (owner, client_id); Work drops its presence.
+    agent_disconnected: Callable[[str, str], object] | None = None
 
     def _audit_lifecycle(
         self, actor: AccountActor, action: str, target: str, revision: int,
@@ -228,6 +234,33 @@ class AccountApplication:
         return self._with_lifecycle_receipt(
             result, actor, "credential-revoked", user_id,
         )
+
+    def disconnect_agent(self, client_id: str) -> dict:
+        """Cut one OAuth-connected Agent off: its access and refresh tokens stop working.
+
+        Only the caller's own authorization from that client is revoked; the
+        Account epoch, other Agents and devices are untouched.
+        """
+        if self.oauth_clients is None:
+            raise RuntimeError("oauth_unavailable")
+        owner = self.actor().principal_id
+        result = self.oauth_clients.revoke_client(str(client_id or ""), owner=owner)
+        if result.get("ok") is True:
+            if self.agent_disconnected is not None:
+                self.agent_disconnected(owner, result["client_id"])
+            emit_change(self.changes, "account", f"principal://{owner}", outcome=result)
+        return result
+
+    def rename_agent(self, client_id: str, name: str) -> dict:
+        """The name this person sees for one OAuth-connected Agent."""
+        if self.oauth_clients is None:
+            raise RuntimeError("oauth_unavailable")
+        owner = self.actor().principal_id
+        result = self.oauth_clients.rename_client(str(client_id or ""), owner=owner, name=name)
+        if result.get("ok") is True:
+            emit_change(self.changes, "account", f"principal://{owner}", outcome=result)
+            emit_change(self.changes, "work", f"principal://{owner}")
+        return result
 
     def get_account(self, user_id: str) -> dict | None:
         return self.accounts.get(user_id)

@@ -6,7 +6,7 @@ generated_from:
   - ../../workspace/src/query/views/cron.ts
   - ../../workspace/src/query/views/runtime.ts
   - ../../workspace/src/query/views/space.ts
-updated_at: "2026-11-15"
+updated_at: "2026-11-22"
 default_authority: "Browser or client -> OC App /v1 human API -> owner Module (the Panel BFF is retired)"
 
 actions:
@@ -31,6 +31,8 @@ actions:
 
   - { id: reconciliation.decision, surface: agent.connections, kind: write, method: POST, endpoint: "/v1/reconciliation/decision", authority: reconciliation-module, risk: high, migration: migrate, note: "Exact plan digest required; owner writes happen only on approval." }
   - { id: reconciliation.resume, surface: agent.connections, kind: write, method: POST, endpoint: "/v1/reconciliation/resume", authority: reconciliation-module, risk: high, migration: migrate }
+  - { id: agent.rename, surface: agent.connections, kind: write, method: POST, endpoint: "/v1/account/agents/rename", authority: account-oauth, risk: low, migration: migrate, note: "Sets the name the person sees for one OAuth client; empty restores the registered name." }
+  - { id: agent.disconnect, surface: agent.connections, kind: write, method: POST, endpoint: "/v1/account/agents/disconnect", authority: account-oauth, risk: high, migration: migrate, note: "Revokes that client's access and refresh tokens and retires it; the epoch and other Agents are untouched." }
 
 
   - { id: project.resources.write, surface: projects.overview, kind: write, method: POST, endpoint: "/v1/project-resources/write", authority: project-module, risk: high, migration: migrate }

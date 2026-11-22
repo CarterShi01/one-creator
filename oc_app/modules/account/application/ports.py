@@ -33,6 +33,11 @@ class SessionTokenIssuer(Protocol):
     def revoke_session(self, token: str, *, secret: str) -> bool: ...
 
 
+class OAuthClientStore(Protocol):
+    def revoke_client(self, client_id: str, *, owner: str) -> dict: ...
+    def rename_client(self, client_id: str, *, owner: str, name: str) -> dict: ...
+
+
 class DeviceAuthorizationStore(Protocol):
     def start(self, **facts: object) -> dict: ...
     def get(self, user_code: str) -> dict: ...
@@ -42,5 +47,6 @@ class DeviceAuthorizationStore(Protocol):
 
 
 __all__ = [
-    "AccountStore", "CredentialStore", "DeviceAuthorizationStore", "SessionTokenIssuer",
+    "AccountStore", "CredentialStore", "DeviceAuthorizationStore", "OAuthClientStore",
+    "SessionTokenIssuer",
 ]

@@ -393,7 +393,7 @@ def decode(table, row):
 WRITES = frozenset({'set_permissions', 'set_status','revoke_sessions','ensure_owner',
                    'issue','revoke','revoke_oauth_client','start','approve','exchange',
                    'register_client','authorize','exchange_code','exchange_refresh',
-                   'revoke_token', 'revoke_session',
+                   'revoke_token', 'revoke_session', 'revoke_client', 'rename_client',
                    'invite_identity',
                    'bootstrap_identity_owner',
                    'authorize_identity','authenticate_identity','unlink_identity'})

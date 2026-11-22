@@ -381,6 +381,33 @@ class AccountHttpApplication:
                         {"ok": True} if found else {"error": "not_found"})
             return
 
+        if method == "POST" and path in {"/v1/account/agents/disconnect",
+                                         "/v1/account/agents/rename"}:
+            # One OAuth-connected Agent, by its client id (06-F3 / CN-N3):
+            # disconnect revokes its access and refresh tokens; rename sets the
+            # name this person sees. Only the person, never an Agent itself.
+            if not account_session:
+                await _json(send, 403, {"error": "account_session_required"})
+                return
+            try:
+                body = await _body(receive)
+                client_id = str(body.get("client_id") or "").strip()
+                if not client_id:
+                    raise ValueError("client_id_required")
+                if path.endswith("/disconnect"):
+                    result = _invoke_as(principal, lambda: self.account_api.disconnect_agent(client_id))
+                else:
+                    result = _invoke_as(principal, lambda: self.account_api.rename_agent(
+                        client_id, str(body.get("name") or "")))
+            except ValueError as error:
+                await _json(send, 422, {"error": str(error)})
+                return
+            except RuntimeError as error:
+                await _json(send, 503, {"error": str(error)})
+                return
+            await _json(send, 200 if result.get("ok") else 404, result)
+            return
+
         # Machine workloads have their own explicit protocol surfaces.  They do
         # not inherit Account introspection merely because the bearer verifier
         # can identify their owner.

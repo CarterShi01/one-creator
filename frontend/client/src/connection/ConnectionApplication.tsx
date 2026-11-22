@@ -250,17 +250,16 @@ export function ConnectionApplication({ host }: { host: NativeHost }) {
   const enterWorkspace = () => { finishOnboarding(); navigateClient("/cockpit"); };
 
   useEffect(() => {
-    // An Agent that completed MCP authorization (or a classic enrollment)
-    // holds an Agent credential of this Account: show it as connected.
+    // The same roster the Workspace Agent page shows (05-F3 / 08-A3): every
+    // Agent the person allowed, from /v1/work/dispatch; never a credential count.
     if (!signedIn || !reachable) return;
     let stopped = false;
     const check = async () => {
       try {
-        const response = await host.api.request({ path: "/v1/account/hands" });
+        const response = await host.api.request({ path: "/v1/work/dispatch" });
         if (response.status !== 200) { if (!stopped) setConnectedAgents((value) => value ?? 0); return; }
-        const hands = (JSON.parse(response.body)?.hands ?? []) as { kind?: string; revoked?: boolean }[];
-        const count = hands.filter((row) => (row.kind === "oauth_mcp" || row.kind === "hand") && !row.revoked).length;
-        if (!stopped) setConnectedAgents(count);
+        const agents = (JSON.parse(response.body)?.agents ?? []) as unknown[];
+        if (!stopped) setConnectedAgents(Array.isArray(agents) ? agents.length : 0);
       } catch { if (!stopped) setConnectedAgents((value) => value ?? 0); }
     };
     void check();

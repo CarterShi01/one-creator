@@ -326,6 +326,7 @@ class ApplicationServices:
             audit=self._audit_account_lifecycle,
             changes=self.resource_changes,
             capability_catalog=catalog_projection,
+            oauth_clients=self.account_oauth,
         )
         self.authorization_repository = SqlAuthorizationRepository(factory=self.relational)
         self.authorization_api = AuthorizationService(
@@ -477,6 +478,7 @@ class ApplicationServices:
             connections=self._authorized_agents,
         )
         self.work_api.task_closed = self.work_lease_api.end_task_leases
+        self.account_api.agent_disconnected = self.work_lease_api.forget_client
         from ..modules.automation import AutomationActor, AutomationApplication
         from ..modules.message.domain import is_external, module_of
         self.automation_api = AutomationApplication(
@@ -653,7 +655,11 @@ class ApplicationServices:
                 entry["last_seen_at"] = seen
         for client, entry in latest.items():
             registered = self.account_oauth.get_client(client) or {}
-            entry["label"] = str(registered.get("client_name") or "")
+            # The name the person gave it wins over the one its client registered.
+            renamed = str(registered.get("display_name") or "")
+            entry["label"] = renamed or str(registered.get("client_name") or "")
+            if renamed:
+                entry["display_name"] = renamed
         return list(latest.values())
 
     def _information_notice(self, event: dict) -> object:

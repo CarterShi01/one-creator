@@ -65,8 +65,8 @@ async function scriptedHost(page: Page, script: HostScript = {}) {
       oc: {
         platform: "linux",
         api: {
-          request: async ({ path }: { path: string }) => path === "/v1/account/hands"
-            ? { status: 200, headers: {}, body: JSON.stringify({ hands: Array.from({ length: read().agents }, () => ({ kind: "oauth_mcp", revoked: false })) }) }
+          request: async ({ path }: { path: string }) => path === "/v1/work/dispatch"
+            ? { status: 200, headers: {}, body: JSON.stringify({ agents: Array.from({ length: read().agents }, (_, index) => ({ agent_key: `agent-${index}`, agent: "mcp" })) }) }
             : { status: 404, headers: {}, body: "{}" },
         },
         auth: {
