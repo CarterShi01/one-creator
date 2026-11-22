@@ -4,7 +4,7 @@ title: "Cockpit 页面结构与恢复"
 status: current
 summary: "共享路由清单将对象选择映射到页面家族；URL、局部状态、焦点和端限制分别控制刷新恢复、详情呈现与可用性。"
 canon_ref: interfaces
-last_reconciled: "2026-11-12"
+last_reconciled: "2026-11-22"
 owns: []
 ---
 
@@ -91,8 +91,8 @@ partial 仍保留已读内容，其他中断态显示状态面板。具体来源
 
 全局层级固定为消息、Agent、项目、团队、工作、系统。二级导航来自同一分支模型；
 组件开关和平台支持决定可见分支，对象自己的分区与视角仍由工作面提供。
-每个 surface 当前声明 desktop/web 支持，mobile 清单只保留消息、Agent 运行/外部 Agent、
-工作看板/依赖图/派发和文件，共 7 面。清单不替代细粒度写权限，也不保证所有手机控件均可写。
+每个 surface 当前声明 desktop/web 支持，mobile 清单只保留消息、执行、
+工作看板/依赖图和文件，共 5 面（`frontend/frontend-core/src/surface.ts` 的 `MOBILE_SURFACES`）。清单不替代细粒度写权限，也不保证所有手机控件均可写。
 
 `/m` 不复刻整套桌面布局：独立壳只有消息、Agent、工作，任务深入链接进入共享工作面；
 其中 Agent 页是 Provider 观察，不是 F8 聊天。

@@ -5,7 +5,6 @@ import { fallbackPoll } from "@/query/resource-changes";
 import type { SpacePage } from "@oc/contract/experience";
 import type { AcquisitionResult, AcquisitionSummary, AcquisitionTask, CapabilityCandidate, ConstructionDraft } from "@oc/contract/team-acquisition";
 import { acquisitionApi, acquisitionKeys, operationsApi, queryKeys } from "@/query";
-import { ProviderSurface } from "../agent/provider-surface";
 import { currentPatch, errorText } from "./team-shared";
 import "./team-acquisition.css";
 import { Dialog } from "@/ui/primitives";
@@ -41,7 +40,6 @@ function EvidenceRail({ task }: { readonly task: AcquisitionTask }) {
 function TeamAssistant({ task }: { readonly task: AcquisitionTask }) {
   return <aside className="oc-acq-assistant" aria-label="团队 Agent 协作">
     <p>建设记录：<code>{task.task_id}</code>。任何获准 Agent 都可通过共同 MCP 读取、更新此记录并提交审核；执行会话属于外部 Provider。</p>
-    <ProviderSurface />
   </aside>;
 }
 

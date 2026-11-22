@@ -1,6 +1,6 @@
 // Legacy-only parameters (workbench, runtime_view, runtime_resource, automation_view,
-// session, origin, lane, entry, extension, intent, binding) stay parseable so that old
-// links can be rewritten.
+// session, origin, lane, entry, extension, intent, binding, provider_target) stay
+// parseable so that old links can be rewritten.
 export const ROUTE_PARAM_ORDER = [
   "v", "assistant", "assistant_target", "provider_target", "agent_view", "automation_view", "agent", "run", "binding", "job", "capability", "workbench", "session", "project", "task", "task_project", "task_scope", "origin", "lane", "entry",
   "kind", "tag", "obj", "dim", "group", "q", "ptab", "content_view", "work_view", "extension", "task_view", "intent", "doc", "promotion", "root", "path", "today_view", "act", "f", "mode", "msg",
@@ -60,7 +60,6 @@ function surfaceParamKeys(params: Partial<Record<RouteParam, string>>): readonly
     return ["v", "automation_view"];
   }
   if (v === "agent") {
-    if (params.agent_view === "providers") return ["v", "agent_view", "provider_target"];
     if (params.agent_view === "knowledge") return ["v", "agent_view", "agent", "run"];
     return ["v", "agent_view", "agent"];
   }
@@ -289,9 +288,11 @@ function migrateAliases(params: Partial<Record<RouteParam, string>>): void {
 
 /** `v=map&kind=*` and `v=chat` left the product; move them to the current views. */
 function retiredViews(params: Partial<Record<RouteParam, string>>): void {
+  // The 外部 Agent page (agent_view=providers) was removed; its old links,
+  // including the retired chat forms, land on Agent.
   if (params.v === "chat") {
     params.v = "agent";
-    params.agent_view = "providers";
+    delete params.agent_view;
     return;
   }
   if (params.v !== "map") return;
@@ -338,7 +339,7 @@ function applyDefaults(params: Partial<Record<RouteParam, string>>): void {
       && !/^(none|[A-Za-z0-9._~-]{1,128})$/.test(params.project)) delete params.project;
   }
   if (params.v === "agent") {
-    if (!new Set(["connections", "providers", "knowledge"]).has(params.agent_view ?? "connections")) params.agent_view = "connections";
+    if (!new Set(["connections", "knowledge"]).has(params.agent_view ?? "connections")) params.agent_view = "connections";
     if ((params.agent_view ?? "connections") === "connections") delete params.agent_view;
   }
   if (params.v === "team") {

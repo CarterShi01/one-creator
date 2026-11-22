@@ -27,8 +27,8 @@ async function capture(page: Page, name: string) {
 
 test("desktop shell reserves a compact level-zero bar and a 224px unified navigation", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 1000 });
-  await page.goto("/cockpit?v=agent&agent_view=providers");
-  await expect(page.getByRole("heading", { name: "Agent 能力", exact: true })).toBeVisible();
+  await page.goto("/cockpit?v=agent");
+  await expect(page.getByRole("heading", { level: 1, name: "Agent 与连接" })).toBeVisible();
 
   const topbar = page.locator(".oc-system-top-bar");
   const navigation = page.locator(".oc-context-shell__navigation");
@@ -45,7 +45,7 @@ test("desktop shell reserves a compact level-zero bar and a 224px unified naviga
   await expect(page.getByRole("button", { name: "展开业务导航" })).toBeVisible();
   await expect.poll(async () => Math.round((await navigation.boundingBox())?.width ?? 0)).toBe(64);
   await expect.poll(async () => Math.round((await workspace.boundingBox())?.width ?? 0)).toBe(1376);
-  await expect(page).toHaveURL(/v=agent&agent_view=providers/);
+  await expect(page).toHaveURL(/v=agent$/);
 });
 
 test("Team cross-role work unfolds in recursive A0 and the selected Role owns one A2 row", async ({ page }) => {
@@ -261,23 +261,6 @@ test("mobile Team keeps the selected Role page in the reading flow", async ({ pa
   await expect(page.getByRole("navigation", { name: "operator Role 分区" }).getByRole("link")).toHaveText(["概况", "Skills 1", "MCP 0", "Tools 1"]); // managed metadata here carries no MCP bindings
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
   await capture(page, "team-role-mobile");
-});
-
-test("Provider observations stay in the workspace without a native session index", async ({ page }) => {
-  await page.setViewportSize({ width: 1440, height: 1000 });
-  await page.goto("/cockpit?v=agent&agent_view=providers");
-  const observations = page.getByRole("region", { name: "外部 Agent 能力", exact: true });
-  await expect(observations).toBeVisible();
-  await expect(page.getByRole("navigation", { name: "Agent 工作视角" }).getByRole("link", { name: "外部 Agent" })).toHaveAttribute("aria-current", "page");
-  await expect(page.locator(".oc-m7-session-index")).toHaveCount(0);
-  await expect(observations.getByRole("textbox")).toHaveCount(0);
-  const workspace = page.locator(".oc-context-shell__workspace");
-  const [providerBox, workspaceBox] = await Promise.all([observations.boundingBox(), workspace.boundingBox()]);
-  expect(providerBox).not.toBeNull();
-  expect(workspaceBox).not.toBeNull();
-  expect(providerBox!.x).toBeGreaterThanOrEqual(workspaceBox!.x);
-  expect(providerBox!.x + providerBox!.width).toBeLessThanOrEqual(workspaceBox!.x + workspaceBox!.width + 1);
-  await capture(page, "provider-observations-desktop");
 });
 
 test("compact shell opens the same business tree as a modal sheet", async ({ page }) => {

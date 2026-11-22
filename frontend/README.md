@@ -19,7 +19,7 @@ Web / Client → workspace/（视图层 query/views）→ OC App /v1/* → Modul
 服务端部署见 `deployment/server`（Edge 只提供网页版静态文件并把 `/v1`、`/mcp`、分发路径转给 OC App）；
 官方账号与身份服务见 `official/identity`。
 
-两端保留“消息 / 外部 Agent / Agent / 空间 / 系统”五个一级入口与所有现有子工作面，展示 OC 拥有的事实与治理。
+两端的一级入口为 Agent、项目、团队、工作、自动化、系统（ADR 0161），展示 OC 拥有的事实与治理。
 外部 Agent 在自己的客户端管理模型、Session、MCP 和 Connector；Cockpit 不提供供应商聊天 relay。
 
 权威设计见 [`docs/design/30-interfaces/cockpit.md`](../docs/design/30-interfaces/cockpit.md) 与

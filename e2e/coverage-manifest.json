@@ -147,7 +147,7 @@
       "id": "J02",
       "area": "direction",
       "title": "Direction to project material lifecycle",
-      "coverage_change": { "archive": "hermes/ui/legacy/tests/product-e2e-system--journeys--direction--project-materials.spec.ts.txt", "note": "C015 now checks public-provider context without writes; it no longer proves native approved Project creation. Archived native assertions are not passed coverage." },
+      "coverage_change": { "archive": "hermes/ui/legacy/tests/product-e2e-system--journeys--direction--project-materials.spec.ts.txt", "note": "C015 (public Provider observation) was removed with the Agent › 外部 Agent page in 2026-11; it never proved native approved Project creation. Archived native assertions are not passed coverage." },
       "risk": "high",
       "modes": ["contract"],
       "evidence": "contract",
@@ -155,8 +155,7 @@
       "cases": [
         { "id": "C010", "title": "project hierarchy and tag navigation preserve identity", "state": "covered" },
         { "id": "C011", "title": "Cockpit preserves the Agent-only project creation boundary", "state": "covered" },
-        { "id": "C014", "title": "project resource index and on-demand body survive reload", "state": "covered" },
-        { "id": "C015", "title": "public Provider observation preserves Project context without native chat or Authority writes", "state": "covered" }
+        { "id": "C014", "title": "project resource index and on-demand body survive reload", "state": "covered" }
       ],
       "paths": ["oc_app/modules/project/**", "frontend/workspace/src/query/views/project*.ts", "frontend/web/src/surfaces/space/**"]
     },

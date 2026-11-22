@@ -156,15 +156,15 @@
     {
       "id": "legacy-assistant-chat",
       "input": "/?v=assistant&assistant=chat",
-      "canonical": "/?v=agent&agent_view=providers",
-      "surface": "agent.providers",
+      "canonical": "/?v=agent",
+      "surface": "agent.connections",
       "migration": "replace"
     },
     {
       "id": "legacy-assistant-target",
       "input": "/?v=chat&assistant_target=project%3A%2F%2Flegacy",
-      "canonical": "/?v=agent&agent_view=providers&provider_target=project%3A%2F%2Flegacy",
-      "surface": "agent.providers",
+      "canonical": "/?v=agent",
+      "surface": "agent.connections",
       "migration": "replace"
     },
     {
@@ -727,23 +727,24 @@
       "migration": "replace"
     },
     {
-      "id": "agent-providers",
+      "id": "retired-agent-providers",
       "input": "/?v=agent&agent_view=providers&provider_target=project%3A%2F%2Fone",
-      "canonical": "/?v=agent&agent_view=providers&provider_target=project%3A%2F%2Fone",
-      "surface": "agent.providers"
+      "canonical": "/?v=agent",
+      "surface": "agent.connections",
+      "migration": "replace"
     },
     {
       "id": "legacy-chat",
       "input": "/?v=chat",
-      "canonical": "/?v=agent&agent_view=providers",
-      "surface": "agent.providers",
+      "canonical": "/?v=agent",
+      "surface": "agent.connections",
       "migration": "replace"
     },
     {
       "id": "legacy-act",
       "input": "/?v=act&provider_target=project%3A%2F%2Fone",
-      "canonical": "/?v=agent&agent_view=providers&provider_target=project%3A%2F%2Fone",
-      "surface": "agent.providers",
+      "canonical": "/?v=agent",
+      "surface": "agent.connections",
       "migration": "replace"
     },
     {

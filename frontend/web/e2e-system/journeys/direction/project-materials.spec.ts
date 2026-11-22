@@ -4,32 +4,13 @@ import { journey } from "../../support/metadata";
 import { enter, mode, persona, reloadVerified } from "../../support/persona";
 
 test("J02 Founder 在统一 Project 树中复核目标、资源与策略", journey({
-  id: "J02", area: "direction", risk: "high", cases: ["C010", "C011", "C014", "C015"],
+  id: "J02", area: "direction", risk: "high", cases: ["C010", "C011", "C014"],
 }), async ({ page }, testInfo) => {
   test.setTimeout(600_000);
   const timeline: JourneyCheckpoint[] = [];
   const transport: TransportEntry[] = [];
   observeTransport(page, transport);
   try {
-    await test.step("C015 通用 Provider 观察面保留 Project 上下文但不代写 Authority", async () => {
-      await enter(page, "/?v=projects", "项目");
-      await expect(page.getByRole("link", { name: /Founder 批准的 Goal/ })).toHaveCount(0);
-
-      await enter(page, "/?v=agent&agent_view=providers&provider_target=project%3A%2F%2Ffounder-approved-goal", "Agent 能力");
-      const providers = page.getByRole("region", { name: "外部 Agent 能力", exact: true });
-      await expect(providers).toContainText("project://founder-approved-goal");
-      await expect(providers).toContainText("此处只展示 Provider 上报事实");
-      await expect(providers.getByRole("textbox")).toHaveCount(0);
-      await checkpoint(page, testInfo, timeline, {
-        case_id: "C015", step: "project-context-at-generic-provider-boundary", visible: "项目上下文进入通用 Provider 观察面，不在产品中代发原生聊天或批准写入",
-        authority: { target: "project://founder-approved-goal", write_performed: false, execution_owner: "external-provider" }, founder_review: "是否区分通用接入与外部 Agent 的实际执行",
-      });
-      await enter(page, "/?v=projects", "项目");
-      await page.getByRole("searchbox", { name: "查找项目" }).fill("Founder 批准的 Goal");
-      const goal = page.getByRole("treeitem", { name: /Founder 批准的 Goal/ });
-      await expect(goal).toHaveCount(0);
-    });
-
     await test.step("C011 Cockpit 只呈现 Agent 创建入口说明和已有 Project", async () => {
       await enter(page, "/?v=projects", "项目");
       const origin = page.locator(".oc-project-index-welcome aside");

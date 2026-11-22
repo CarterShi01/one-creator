@@ -13,26 +13,13 @@ surfaces:
   - id: agent.connections
     title: Agent / Agent 与连接
     canonical_route: "/?v=agent"
-    legacy_match: "v=workbench&runtime_view=resources|v=onboarding&connection_view=machines|add"
+    legacy_match: "v=workbench&runtime_view=resources|v=onboarding&connection_view=machines|add|v=agent&agent_view=providers|v=chat|v=assistant&assistant=chat|v=assistant|v=act"
     route_params: [v, agent_view, agent]
     platforms: [desktop, web]
     floorplan: F5-dense-operations
     reads: [work.dispatch, server-info]
     actions: [ui.select-object]
     priority: 41
-    migration: migrate
-    status: complete
-
-  - id: agent.providers
-    title: Agent / 外部 Agent
-    canonical_route: "/?v=agent&agent_view=providers"
-    legacy_match: "v=chat|v=assistant&assistant=chat|v=assistant|v=act"
-    route_params: [v, agent_view, provider_target]
-    platforms: [desktop, web, mobile]
-    floorplan: F5-dense-operations
-    reads: [resident.providers, resident.connections]
-    actions: []
-    priority: 40
     migration: migrate
     status: complete
 

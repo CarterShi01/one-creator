@@ -496,9 +496,9 @@ test("Provider API authentication failure refreshes the principal instead of pre
     loginReturn = new URL(route.request().url()).searchParams.get("return_to") ?? "";
     return route.fulfill({ contentType: "text/html", body: "<h1>Identity provider</h1>" });
   });
-  await page.goto("/cockpit?v=agent&agent_view=providers");
+  await page.goto("/cockpit?v=onboarding&system=integrations");
   await expect(page.getByRole("heading", { name: "Identity provider" })).toBeVisible();
-  await expect.poll(() => loginReturn).toBe("/cockpit?v=agent&agent_view=providers");
+  await expect.poll(() => loginReturn).toBe("/cockpit?v=onboarding&system=integrations");
   expect(probes).toBeGreaterThanOrEqual(2);
 });
 
@@ -769,7 +769,7 @@ test("M9 Agent domain answers only who can reach the space; running work lives u
   await page.goto("/cockpit?v=agent");
   await expect(page.getByRole("heading", { level: 1, name: "Agent 与连接" })).toBeVisible();
   const views = page.getByRole("navigation", { name: "Agent 工作视角" });
-  await expect(views.getByRole("link")).toHaveText(["Agent 与连接", "外部 Agent", "知识同步"]);
+  await expect(views.getByRole("link")).toHaveText(["Agent 与连接", "知识同步"]);
   const global = page.getByRole("navigation", { name: "业务导航" });
   await expect(global.getByRole("link", { name: "Agent", exact: true })).toBeVisible();
   const primaryLinks = global.locator(".oc-application-navigation__domain-row > a");

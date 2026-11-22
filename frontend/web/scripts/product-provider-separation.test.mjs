@@ -5,17 +5,15 @@ import { readFileSync, existsSync } from "node:fs";
 const sourceUrl = (path) => new URL(path.replace(/^\.\.\/src\/(?:surfaces|query)\//, (prefix) => prefix.replace("../src/", "../../workspace/src/")), import.meta.url);
 const read = (path) => readFileSync(sourceUrl(path), "utf8");
 test("product entrypoints do not import native conversations", () => {
-  for (const path of ["../src/surfaces/agent/provider-observation-surface.tsx",
+  for (const path of ["../src/surfaces/agent/agent-surface.tsx",
     "../src/mobile-next/MobileNextApplication.tsx",
     "../src/surfaces/operations/team-acquisition.tsx"]) {
     const source = read(path);
     assert.doesNotMatch(source, /ChatSurface|MobileResidentChatSurface|acquisitionApi\.assistant/);
   }
-  for (const path of ["../src/surfaces/agent/provider-observation-surface.tsx",
-    "../src/surfaces/operations/team-acquisition.tsx"]) {
-    const source = read(path);
-    assert.match(source, /ProviderSurface/);
-  }
+  // The 外部 Agent page was removed; Provider reports stay readable on 系统 › 信息集成 and the phone.
+  assert.equal(existsSync(sourceUrl("../src/surfaces/agent/provider-surface.tsx")), false);
+  assert.equal(existsSync(sourceUrl("../src/surfaces/agent/provider-observation-surface.tsx")), false);
   assert.match(read("../src/mobile-next/MobileNextApplication.tsx"), /MobileAgentSurface/);
   assert.match(read("../src/mobile-next/MobileAgentSurface.tsx"), /residentApi\.connections/);
   assert.equal(existsSync(sourceUrl("../src/surfaces/knowledge")), false);
@@ -23,12 +21,12 @@ test("product entrypoints do not import native conversations", () => {
   assert.equal(existsSync(sourceUrl("../src/surfaces/assistant")), false);
   assert.doesNotMatch(read("../src/query/index.ts"), /speech\.api|speechApi/);
 });
-test("Provider surface reads common observations, never controls native engines", () => {
-  const source = read("../src/surfaces/agent/provider-surface.tsx");
-  assert.match(source, /residentApi\.connections/);
-  assert.match(source, /尚未连接外部 Agent/);
-  assert.match(source, /Provider 上报暂不可达/);
-  assert.doesNotMatch(source, /assistantApi|EventSource|streamAssistantEvents|automationAction/);
+test("Provider reports are read as common observations, never control native engines", () => {
+  for (const path of ["../src/mobile-next/MobileAgentSurface.tsx", "../src/query/information.queries.ts"]) {
+    const source = read(path);
+    assert.match(source, /residentApi\.connections/);
+    assert.doesNotMatch(source, /assistantApi|EventSource|streamAssistantEvents|automationAction/);
+  }
 });
 test("product views layer does not relay private assistant HTTP or SSE", () => {
   const source = read("../../workspace/src/query/views/routes.ts");

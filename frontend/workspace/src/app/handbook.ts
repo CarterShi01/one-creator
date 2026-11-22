@@ -27,7 +27,6 @@ function chapterFor(surfaceId: string): HandbookChapter {
   if (surfaceId === "automation.router" || surfaceId === "automation.messages") return chapters.automation;
   if (surfaceId === "automation.running") return chapters.automatic;
   if (surfaceId === "automation.schedules") return chapters.assistant;
-  if (surfaceId === "agent.providers") return chapters.assistant;
   if (surfaceId === "agent.connections") return chapters.machine;
   if (surfaceId === "agent.knowledge") return chapters.knowledge;
   if (surfaceId === "projects.content") return chapters.knowledge;

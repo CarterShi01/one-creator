@@ -22,7 +22,6 @@ export interface SurfaceDefinition {
 
 const surfaces = [
   ["agent.connections", "F5-dense-operations", ["v", "agent_view", "agent"]],
-  ["agent.providers", "F5-dense-operations", ["v", "agent_view", "provider_target"]],
   ["agent.knowledge", "F5-dense-operations", ["v", "agent_view", "agent", "run"]],
   ["projects.index", "F3-list-object", ["v", "tag", "dim", "group", "q", "obj"]],
   ["projects.overview", "F2-object-workspace", ["v", "obj", "ptab"]],
@@ -48,12 +47,13 @@ const surfaces = [
 ] as const;
 
 /**
- * Surfaces offered by the installed phone app (messages, running work, Agent,
- * Work and a read-only Files view). Every surface is offered on desktop and
- * web; the product narrows these lists later without touching routing.
+ * Surfaces offered by the installed phone app (messages, running work, Work
+ * and a read-only Files view; the phone's own Agent tab is not a Cockpit
+ * surface). Every surface is offered on desktop and web; the product narrows
+ * these lists later without touching routing.
  */
 const MOBILE_SURFACES: ReadonlySet<string> = new Set([
-  "automation.messages", "automation.running", "agent.providers", "work.board", "work.dag", "system.files",
+  "automation.messages", "automation.running", "work.board", "work.dag", "system.files",
 ]);
 
 const supportBySurface: Readonly<Record<string, SupportState>> = Object.fromEntries(
@@ -97,7 +97,6 @@ function surfaceId(route: RouteSnapshot): string {
     return "automation.router";
   }
   if (p.v === "agent") {
-    if (p.agent_view === "providers") return "agent.providers";
     if (p.agent_view === "knowledge") return "agent.knowledge";
     return "agent.connections";
   }

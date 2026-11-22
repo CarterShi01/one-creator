@@ -29,7 +29,7 @@ test("one desktop sidebar contains all registered primary and nested product des
   await expect(page.locator(".oc-system-top-bar, .oc-next-mobile-nav")).toHaveCount(0);
   const navigation = page.getByRole("navigation", { name: "业务导航", exact: true });
   await expect(navigation).toHaveCount(1);
-  const ids = ["agent", "projects", "team", "work", "automation", "system", "agent-connections", "agent-providers", "agent-knowledge", "team-roles", "team-build", "team-governance", "team-learning", "work-board", "work-dag", "automation-router", "automation-messages", "automation-running", "automation-schedules", "connections", "integrations", "health", "infrastructure", "files", "architecture"];
+  const ids = ["agent", "projects", "team", "work", "automation", "system", "agent-connections", "agent-knowledge", "team-roles", "team-build", "team-governance", "team-learning", "work-board", "work-dag", "automation-router", "automation-messages", "automation-running", "automation-schedules", "connections", "integrations", "health", "infrastructure", "files", "architecture"];
   const found = new Set<string>();
   const collect = async () => {
     for (const destination of await navigation.locator("[data-navigation-id]:visible").all()) {
@@ -79,14 +79,14 @@ test("domain navigation remains available when the sidebar or its branch is coll
   await expect(views).toBeHidden();
   await navigation.getByRole("button", { name: "收起Agent", exact: true }).click();
   await expect(views).toBeVisible();
-  await expect(views.getByRole("link")).toHaveText(["Agent 与连接", "外部 Agent", "知识同步"]);
+  await expect(views.getByRole("link")).toHaveText(["Agent 与连接", "知识同步"]);
   await views.getByRole("link", { name: "知识同步", exact: true }).click();
   await expect(navigation.getByRole("link", { name: "知识同步", exact: true })).toBeVisible();
   await expect(views).toBeHidden();
   await page.locator("[data-desktop-collapse]").click();
   await expect(views).toBeVisible();
-  await views.getByRole("link", { name: "外部 Agent", exact: true }).click();
-  await expect(page.getByRole("region", { name: "外部 Agent 能力", exact: true })).toBeVisible();
+  await views.getByRole("link", { name: "Agent 与连接", exact: true }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Agent 与连接" })).toBeVisible();
   // 自动化 keeps its own four views in the same place when its branch is collapsed.
   await page.goto(desktop("/cockpit?v=automation&automation_view=schedules"));
   await expect(page.getByRole("heading", { name: "定时", exact: true, level: 1 })).toBeVisible();
@@ -158,7 +158,6 @@ const scenarios = [
   { name: "home", path: "/cockpit", surface: "projects.index", text: "选择一个项目" },
   { name: "messages", path: "/cockpit?v=automation&automation_view=messages", surface: "automation.messages", text: "决定是否调整动态规划训练配比" },
   { name: "router", path: "/cockpit?v=automation", surface: "automation.router", text: "三步设好中控" },
-  { name: "external-agent", path: "/cockpit?v=agent&agent_view=providers", surface: "agent.providers", text: "此处只展示 Provider 上报事实，不接管原生会话。" },
   { name: "running", path: "/cockpit?v=automation&automation_view=running", surface: "automation.running", text: "algorithm_practice · Task #305" },
   { name: "agent-connections", path: "/cockpit?v=agent", surface: "agent.connections", text: "Claude Code · Singapore 2" },
   { name: "agent-knowledge", path: "/cockpit?v=agent&agent_view=knowledge", surface: "agent.knowledge", text: "会话内容" },
