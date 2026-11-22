@@ -581,6 +581,11 @@ try {
     env: safeEnvironment({
       ...contentEnvironment,
       PYTHONPATH: `${repo}:${contextureSource}`,
+      // The seed exercises real Work lease attention before the serving
+      // process starts. Bind that producer to the same explicit Account
+      // principal the live stack uses; otherwise the lease is stored but its
+      // Review card is deliberately dropped by the best-effort observer.
+      OC_MESSAGE_RECIPIENT_REF: "principal://e2e-owner",
     }),
   });
 

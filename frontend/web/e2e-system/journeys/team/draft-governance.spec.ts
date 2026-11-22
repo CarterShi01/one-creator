@@ -32,7 +32,7 @@ test("J07 Founder 在团队名册里找到成员的做法，并看到待决定�
       const skill = page.locator(".oc-team-capability").filter({ hasText: "write-design-doc" });
       await expect(skill).toBeVisible();
       await skill.locator("summary").click();
-      await expect(skill.locator(".oc-team-capability summary span").first()).toHaveText("做法");
+      await expect(skill.locator("summary span").first()).toHaveText("做法");
       await expect(skill).toHaveAttribute("open", "");
       await enter(page, page.url(), "architect");
       await expect(page.locator(".oc-team-capability").filter({ hasText: "write-design-doc" })).toBeVisible();

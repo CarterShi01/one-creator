@@ -478,7 +478,11 @@ export function ProjectsPage({ route, onNavigate }: {
         if (!await context.confirm({ title: `回收「${name}」？`, body: "回收的内容记在这个项目的历史里，可以从历史恢复。", confirmLabel: "回收", danger: true })) return;
         try {
           const parent = parentOf(rel);
-          const listing = await client.fetchQuery({ ...spaceQueries.resources(current, parent), staleTime: 0 });
+          // This read is part of one mutation, not a render subscription. A
+          // resource-stream invalidation may cancel an in-flight React Query
+          // fetch; use the direct reader so confirmation cannot surface a
+          // library CancelledError before the write is even attempted.
+          const listing = await spaceApi.resources(current, parent);
           const etag = listing.entries.find((entry) => relative(current, entry.ref) === rel)?.etag;
           if (!etag) throw new Error("这一项已经变了，请刷新后再试。");
           const result = await spaceApi.trashResource(current, rel, etag);

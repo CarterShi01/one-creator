@@ -57,7 +57,6 @@ def seed(root: Path) -> None:
     # resolve-only discovery needs no separate provider or network fixture.
     initialize_empty(dataset='account',factory=runtime.relational)
     initialize_empty(dataset='team',factory=runtime.relational)
-    initialize_empty(dataset='usage',factory=runtime.relational)
 
     account_store = AccountStore(factory=runtime.relational)
     result = account_store.adapter(users).ensure_owner(

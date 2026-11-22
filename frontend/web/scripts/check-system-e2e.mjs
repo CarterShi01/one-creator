@@ -24,6 +24,13 @@ const systemFiles = (await filesBelow(systemRoot)).filter((path) => /\.(?:ts|tsx
 const systemHarnessFiles = (await filesBelow(resolve(repo, "e2e/system")))
   .filter((path) => /\.(?:py|js|mjs|ts)$/.test(path));
 const stackSource = await readFile(resolve(repo, "e2e/system/stack.mjs"), "utf8");
+const seedSource = await readFile(resolve(repo, "e2e/system/seed.py"), "utf8");
+if (/initialize_empty\s*\(\s*dataset\s*=\s*["']usage["']/.test(seedSource)) {
+  failures.push("e2e/system/seed.py: retired Team usage dataset must not be initialized");
+}
+if (!stackSource.includes('OC_MESSAGE_RECIPIENT_REF: "principal://e2e-owner"')) {
+  failures.push("e2e/system/stack.mjs: seed and serving stack must bind one explicit Message recipient");
+}
 if (!stackSource.includes("ops/source_manager.py") || !stackSource.includes('materializedSource("contexture")')) {
   failures.push("e2e/system/stack.mjs: Contexture must use the current managed patched source materialization");
 }
