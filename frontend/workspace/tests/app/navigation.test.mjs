@@ -23,7 +23,7 @@ test("every frozen route fixture, including each retired alias, canonicalizes to
 test("retired link forms land on 项目 / 团队 / 工作 / Agent / 系统", () => {
   const cases = [
     ["/?v=map&kind=projects", "/?v=projects"],
-    ["/?v=map&kind=projects&obj=project%3Ademo&ptab=content", "/?v=projects&obj=project%3Ademo&ptab=content"],
+    ["/?v=map&kind=projects&obj=project%3Ademo&ptab=content", "/?v=projects&obj=project%3Ademo"],
     ["/?v=map&kind=projects&obj=project%3Ademo&ptab=work", "/?v=work&project=demo"],
     ["/?v=map&kind=projects&obj=project%3Ademo&ptab=work&work_view=dag&task=9&sel=10", "/?v=work&work_view=dag&project=demo&task=9&sel=10"],
     ["/?v=map&kind=tasks&task_view=dag&task=9", "/?v=work&work_view=dag&task=9"],
@@ -125,7 +125,6 @@ test("handbook help distinguishes observation, execution, files and direction jo
     ["/cockpit?v=automation&automation_view=schedules", "10-agent-and-automation.html"],
     ["/cockpit?v=agent", "02-connect-machine.html"],
     ["/cockpit?v=projects&obj=project%3Ademo&extension=intent", "04-project.html"],
-    ["/cockpit?v=projects&obj=project%3Ademo&ptab=content", "11-information-and-knowledge.html"],
     ["/cockpit?v=onboarding&system=integrations", "10-agent-and-automation.html"],
     ["/cockpit?v=onboarding&system=files", "11-information-and-knowledge.html"],
     ["/cockpit?v=work&work_view=automation&project=demo", "09-automatic-work.html"],

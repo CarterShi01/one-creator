@@ -21,7 +21,7 @@ for (const viewport of [
   { name: "mobile", width: 390, height: 844 },
 ]) {
   for (const scenario of [
-    { name: "Home is Projects", path: "/", readyText: "选择一个项目" },
+    { name: "Home is Projects", path: "/", readyText: "全部项目" },
     { name: "Automation messages", path: "/cockpit?v=automation&automation_view=messages", readyText: "决定是否调整动态规划训练配比" },
     { name: "Automation message detail", path: "/cockpit?v=automation&automation_view=messages&msg=msg_0123456789abcdef01234567", readyText: "处理经过" },
     { name: "Automation router", path: "/cockpit?v=automation", readyText: "三步设好中控" },
@@ -29,7 +29,7 @@ for (const viewport of [
     { name: "M5 project", path: "/cockpit?v=projects&obj=project%3Aalgorithm_practice", readyText: "建立可复盘的算法训练闭环。" },
     { name: "M5 project work", path: "/cockpit?v=work&project=algorithm_practice", readyText: "DP 状态定义复盘" },
     { name: "M5 project DAG", path: "/cockpit?v=work&work_view=dag&project=algorithm_practice&task=305", readyText: "执行 TASK #305 · 最终集成" },
-    { name: "Project Content", path: "/cockpit?v=projects&obj=project%3Aalgorithm_practice&ptab=content", readyText: "项目资料" },
+    { name: "Project Content", path: "/cockpit?v=projects&obj=project%3Aalgorithm_practice&path=resources&doc=project%3A%2F%2Falgorithm_practice%2Fcontext%2Fresources%2Fmemory.md", readyText: "三次卡顿都发生在状态定义阶段。" },
     { name: "Agent connections", path: "/cockpit?v=agent", readyText: "Agent 与连接" },
     { name: "M6 program access", path: "/cockpit?v=onboarding&connection_view=programs", readyText: "外部程序凭据" },
     { name: "M6 health", path: "/cockpit?v=onboarding&system=health", readyText: "数据源健康" },

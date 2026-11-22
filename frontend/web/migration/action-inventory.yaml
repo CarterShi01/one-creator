@@ -34,9 +34,9 @@ actions:
   - { id: reconciliation.resume, surface: agent.knowledge, kind: write, method: POST, endpoint: "/v1/reconciliation/resume", authority: reconciliation-module, risk: high, migration: migrate }
 
 
-  - { id: project.resources.write, surface: projects.content, kind: write, method: POST, endpoint: "/v1/project-resources/write", authority: project-module, risk: high, migration: migrate }
-  - { id: project.resources.append, surface: projects.content, kind: write, method: POST, endpoint: "/v1/project-resources/append", authority: project-module, risk: high, migration: migrate }
-  - { id: project.knowledge-decision, surface: projects.content, kind: write, method: POST, endpoint: "/v1/project-knowledge/decision", authority: project-module, risk: high, migration: migrate }
+  - { id: project.resources.write, surface: projects.overview, kind: write, method: POST, endpoint: "/v1/project-resources/write", authority: project-module, risk: high, migration: migrate }
+  - { id: project.resources.append, surface: projects.overview, kind: write, method: POST, endpoint: "/v1/project-resources/append", authority: project-module, risk: high, migration: migrate }
+  - { id: project.knowledge-decision, surface: projects.overview, kind: write, method: POST, endpoint: "/v1/project-knowledge/decision", authority: project-module, risk: high, migration: migrate }
   - { id: task.mutate, surface: work.board, kind: write, method: POST, endpoint: "/v1/work/tasks | /v1/work/tasks/move | /v1/work/tasks/archive | /v1/work/dependencies/{add,remove}", authority: project-task-module, risk: high, migration: migrate }
 
   - { id: dispatch.pause, surface: automation.running, kind: write, method: POST, endpoint: "/v1/work/dispatch/pause", authority: work-dispatch, risk: high, migration: migrate, note: "Without a project it is owner-only; OC answers 403 otherwise." }
@@ -53,11 +53,11 @@ actions:
   - { id: hand.issue, surface: system.connections, kind: write, method: POST, endpoint: "/v1/account/hands", authority: connection-owner, risk: critical, migration: migrate, note: "One-time token material; never persist in Zustand or logs." }
   - { id: hand.revoke, surface: system.connections, kind: write, method: DELETE, endpoint: "/v1/account/hands/{label}", authority: connection-owner, risk: critical, migration: migrate }
 
-  - { id: project.resources.upload, surface: projects.content, kind: write, method: POST, endpoint: "/v1/project-resources/upload", authority: project-module, risk: high, migration: migrate }
-  - { id: project.resources.mkdir, surface: projects.content, kind: write, method: POST, endpoint: "/v1/project-resources/mkdir", authority: project-module, risk: medium, migration: migrate }
-  - { id: project.resources.move, surface: projects.content, kind: write, method: POST, endpoint: "/v1/project-resources/move", authority: project-module, risk: high, migration: migrate }
-  - { id: project.resources.trash, surface: projects.content, kind: write, method: POST, endpoint: "/v1/project-resources/trash", authority: project-module, risk: critical, migration: migrate }
-  - { id: project.resources.restore, surface: projects.content, kind: write, method: POST, endpoint: "/v1/project-resources/restore", authority: project-module, risk: high, migration: migrate }
+  - { id: project.resources.upload, surface: projects.overview, kind: write, method: POST, endpoint: "/v1/project-resources/upload", authority: project-module, risk: high, migration: migrate }
+  - { id: project.resources.mkdir, surface: projects.overview, kind: write, method: POST, endpoint: "/v1/project-resources/mkdir", authority: project-module, risk: medium, migration: migrate }
+  - { id: project.resources.move, surface: projects.overview, kind: write, method: POST, endpoint: "/v1/project-resources/move", authority: project-module, risk: high, migration: migrate }
+  - { id: project.resources.trash, surface: projects.overview, kind: write, method: POST, endpoint: "/v1/project-resources/trash", authority: project-module, risk: critical, migration: migrate }
+  - { id: project.resources.restore, surface: projects.overview, kind: write, method: POST, endpoint: "/v1/project-resources/restore", authority: project-module, risk: high, migration: migrate }
 
   - { id: record.retry, surface: shared.audit-receipt, kind: write, method: POST, endpoint: "/v1/receipts", authority: records-owner, risk: high, migration: migrate }
 

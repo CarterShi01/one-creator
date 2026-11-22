@@ -93,47 +93,16 @@ test("domain navigation remains available when the sidebar or its branch is coll
   await expect(page.getByRole("navigation", { name: "自动化类型" })).toHaveCount(0);
 });
 
-test("wide project directory is optional and releases at least 200 pixels without losing entity tabs", async ({ page }) => {
+test("the project page keeps its project tree in the narrow collection, not in a header drawer", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto(desktop("/cockpit?v=projects&obj=project%3Aalgorithm_practice"));
-  const panel = page.locator("#project-directory-panel");
-  const trigger = page.locator("[data-desktop-project-directory-trigger]");
-  await expect(panel).toBeHidden();
-  const focused = (await page.locator(".oc-project-main").boundingBox())?.width;
-  await trigger.click();
-  await expect(panel).toBeVisible();
-  await expect(panel.getByRole("tree", { name: "项目目录" })).toBeVisible();
-  const browsing = (await page.locator(".oc-project-main").boundingBox())?.width;
-  if (!focused || !browsing) throw new Error("The Project page must have measurable bounds in both modes.");
-  expect(focused - browsing).toBeGreaterThanOrEqual(200);
-  await panel.getByRole("button", { name: "关闭项目目录", exact: true }).click();
-  await expect(panel).toBeHidden();
-  await expect(trigger).toBeFocused();
-  await expect(page.getByRole("navigation", { name: "项目页面" }).getByRole("link")).toHaveText(["概况", "内容"]);
-  await page.getByRole("navigation", { name: "项目页面" }).getByRole("link", { name: "内容", exact: true }).click();
-  await expect(page).toHaveURL(/ptab=content/);
-  await expect(panel).toBeHidden();
-  await screenshot(page, "1440-focused-project-content");
-});
-
-test("narrow project chooser is modal and restores context and focus on Escape", async ({ page }) => {
+  await expect(page.locator("[data-desktop-project-directory-trigger]")).toHaveCount(0);
+  await expect(page.getByRole("tree", { name: "项目目录" })).toBeVisible();
+  await expect(page.getByRole("navigation", { name: "项目内容目录" })).toBeVisible();
+  await screenshot(page, "1440-project-object");
   await page.setViewportSize({ width: 900, height: 664 });
-  await page.goto(desktop("/cockpit?v=projects&obj=project%3Aalgorithm_practice&ptab=content"));
-  const before = page.url();
-  const trigger = page.locator("[data-desktop-project-directory-trigger]");
-  await trigger.click();
-  const dialog = page.getByRole("dialog", { name: "项目目录", exact: true });
-  await expect(dialog).toBeVisible();
-  await expect(dialog.getByRole("searchbox", { name: "查找项目" })).toBeFocused();
-  await page.keyboard.press("Tab");
-  await expect(dialog.locator(":focus")).toHaveCount(1);
-  await screenshot(page, "900-project-chooser");
-  await page.keyboard.press("Escape");
-  await expect(dialog).toBeHidden();
-  await expect(trigger).toBeFocused();
-  await expect(page).toHaveURL(before);
-  await expect(page.locator(".oc-project-main")).toBeInViewport();
-  expect(await page.locator(".oc-project-main").evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(true);
+  await expect(page.getByRole("heading", { level: 1, name: "algorithm_practice" })).toBeInViewport();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
 });
 
 test("desktop Messages omits browser Push enrollment while retaining the actual disposition mutation", async ({ page }) => {
@@ -155,16 +124,16 @@ test("desktop Messages omits browser Push enrollment while retaining the actual 
 });
 
 const scenarios = [
-  { name: "home", path: "/cockpit", surface: "projects.index", text: "选择一个项目" },
+  { name: "home", path: "/cockpit", surface: "projects.index", text: "全部项目" },
   { name: "messages", path: "/cockpit?v=automation&automation_view=messages", surface: "automation.messages", text: "决定是否调整动态规划训练配比" },
   { name: "router", path: "/cockpit?v=automation", surface: "automation.router", text: "三步设好中控" },
   { name: "running", path: "/cockpit?v=automation&automation_view=running", surface: "automation.running", text: "algorithm_practice · Task #305" },
   { name: "agent-connections", path: "/cockpit?v=agent", surface: "agent.connections", text: "Claude Code · Singapore 2" },
   { name: "agent-knowledge", path: "/cockpit?v=agent&agent_view=knowledge", surface: "agent.knowledge", text: "会话内容" },
   { name: "schedules", path: "/cockpit?v=automation&automation_view=schedules", surface: "automation.schedules", text: "每日复盘" },
-  { name: "projects", path: "/cockpit?v=projects", surface: "projects.index", text: "选择一个项目" },
+  { name: "projects", path: "/cockpit?v=projects", surface: "projects.index", text: "全部项目" },
   { name: "project-overview", path: "/cockpit?v=projects&obj=project%3Aalgorithm_practice", surface: "projects.overview", text: "建立可复盘的算法训练闭环。" },
-  { name: "project-content", path: "/cockpit?v=projects&obj=project%3Aalgorithm_practice&ptab=content", surface: "projects.content", text: "项目资料" },
+  { name: "project-content", path: "/cockpit?v=projects&obj=project%3Aalgorithm_practice&path=resources&doc=project%3A%2F%2Falgorithm_practice%2Fcontext%2Fresources%2Fmemory.md", surface: "projects.overview", text: "三次卡顿都发生在状态定义阶段。" },
   { name: "project-work", path: "/cockpit?v=work&project=algorithm_practice", surface: "work.board", text: "DP 状态定义复盘" },
   { name: "team-roles", path: "/cockpit?v=team", surface: "team.roles", text: "2 / 2 Roles" },
   { name: "team-object", path: "/cockpit?v=team&obj=role%3Aarchitect", surface: "team.object", text: "约束系统边界并审阅演进证据。" },
@@ -205,15 +174,11 @@ for (const scenario of scenarios.filter((item) => ["messages", "running", "proje
 test("object tabs, Task DAG, history and refresh retain desktop presentation and selected context", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto(desktop("/cockpit?v=projects&obj=project%3Aalgorithm_practice"));
-  const tabs = page.getByRole("navigation", { name: "项目页面" });
-  await expect(tabs.getByRole("link")).toHaveText(["概况", "内容"]);
-  await tabs.getByRole("link", { name: "内容", exact: true }).click();
-  await page.getByRole("button", { name: /resources/ }).click();
-  await page.getByRole("button", { name: /^文件 memory\.md/ }).click();
+  await page.locator('[data-resource-path="resources"]').click();
+  await page.locator('[data-resource-path="resources/memory.md"]').click();
   await expect(page.getByText("三次卡顿都发生在状态定义阶段。")).toBeVisible();
   await expect(page).toHaveURL(/\/cockpit/);
-  await tabs.getByRole("link", { name: "概况", exact: true }).click();
-  await page.getByRole("link", { name: "在工作中查看 →" }).click();
+  await page.getByRole("link", { name: /^进行中 .* 阻塞 .* 就绪/ }).click();
   await expect(page).toHaveURL(/v=work&project=algorithm_practice/);
   await page.getByRole("button", { name: /任务 #305.*DP 状态定义复盘/ }).click();
   await page.getByRole("button", { name: "进入依赖图 · 3 个 Task →" }).click();

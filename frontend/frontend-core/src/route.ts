@@ -1,6 +1,6 @@
 // Legacy-only parameters (workbench, runtime_view, runtime_resource, automation_view,
 // session, origin, lane, entry, extension, intent, binding, provider_target, lens,
-// team_area, team_task) stay parseable so that old links can be rewritten.
+// team_area, team_task, ptab, content_view, promotion) stay parseable so that old links can be rewritten.
 export const ROUTE_PARAM_ORDER = [
   "v", "assistant", "assistant_target", "provider_target", "agent_view", "automation_view", "agent", "run", "binding", "job", "capability", "workbench", "session", "project", "task", "task_project", "task_scope", "origin", "lane", "entry",
   "kind", "tag", "obj", "dim", "group", "q", "ptab", "content_view", "work_view", "extension", "task_view", "intent", "doc", "promotion", "root", "path", "today_view", "act", "f", "mode", "msg",
@@ -63,7 +63,7 @@ function surfaceParamKeys(params: Partial<Record<RouteParam, string>>): readonly
     if (params.agent_view === "knowledge") return ["v", "agent_view", "agent", "run"];
     return ["v", "agent_view", "agent"];
   }
-  if (v === "projects") return ["v", "tag", "obj", "dim", "group", "q", "ptab", "content_view", "doc", "promotion", "path"];
+  if (v === "projects") return ["v", "tag", "obj", "dim", "group", "q", "path", "doc"];
   if (v === "team") return ["v", "q", "division", "team_node", "team_view", "team_item", "obj"];
   if (v === "work") return ["v", "work_view", "project", "q", "task", "sel"];
   if (v === "onboarding") return params.system === "infra"
@@ -356,32 +356,16 @@ function applyDefaults(params: Partial<Record<RouteParam, string>>): void {
   }
   if (params.v === "projects") {
     if (params.dim === "category") delete params.dim;
-    if (!new Set(["overview", "content"]).has(params.ptab ?? "overview")) delete params.ptab;
-    if ((params.ptab ?? "overview") === "overview") delete params.ptab;
-    if (params.ptab !== "content") delete params.content_view;
-    else if (!new Set(["library", "documents", "review"]).has(params.content_view ?? "library")) delete params.content_view;
-    if ((params.content_view ?? "library") === "library") delete params.content_view;
-    // The Project Intent tab (`extension=intent`) left the product in round one;
-    // its old links land on the project overview.
+    // One project page since round one (S6): the 概况 / 内容 tabs, the 长期文档 and
+    // 沉淀审核 views (now the Review rail) and the Project Intent tab are gone.
+    // Old content links keep the folder and page they pointed at.
     if (params.extension === "intent") {
-      delete params.ptab;
-      delete params.content_view;
       delete params.doc;
-      delete params.promotion;
       delete params.path;
     }
-    delete params.extension;
-    delete params.intent;
-    if (params.ptab !== "content") {
-      delete params.doc;
-      delete params.promotion;
-      delete params.path;
-    }
+    for (const key of ["ptab", "content_view", "promotion", "extension", "intent"] as const) delete params[key];
     if (!params.obj) {
-      delete params.ptab;
-      delete params.content_view;
       delete params.doc;
-      delete params.promotion;
       delete params.path;
     }
   }

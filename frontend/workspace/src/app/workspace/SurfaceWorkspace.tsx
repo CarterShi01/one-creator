@@ -1,6 +1,6 @@
 import { lazy, Suspense, useEffect } from "react";
 import { formatRoute, resolveSurface, surfaceSupportsPlatform, type RouteSnapshot } from "@frontend/frontend-core";
-import { AutomationHubSurface, M5SpaceSurface, M6SystemSurface } from "@/surfaces";
+import { AutomationHubSurface, M6SystemSurface, ProjectsPage } from "@/surfaces";
 import { UnsupportedSurfaceHandoff } from "@/ui";
 import { activeNavigationLeaf, navigationBranches, type DomainId } from "@/app/navigation/navigation.model";
 import { PRODUCT_NAME } from "@/platform/product-entry";
@@ -54,7 +54,7 @@ export function SurfaceWorkspace({ route, active }: {
       : isM8Operations ? <Suspense fallback={fallback}><M8OperationsSurface {...props} /></Suspense>
       : isAutomation ? <AutomationHubSurface {...props} showBrowserPushSetup={!desktop} />
       : isM6System ? <M6SystemSurface {...props} />
-      : isM5Space ? <M5SpaceSurface {...props} />
+      : isM5Space ? <ProjectsPage {...props} />
       : <UnsupportedSurfaceHandoff title={title} reason="这个产品面尚未开放。当前位置已保留，请从可用导航继续。" />}</SurfaceErrorBoundary>
   </div>;
 }

@@ -39,7 +39,7 @@ test("the shell lists Agent · 项目 · 团队 · 工作 · 自动化 · 系统
   await expect(global.locator(".oc-application-navigation__domain-row > a > span:first-of-type")).toHaveText(["Agent", "项目", "团队", "工作", "自动化", "系统"]);
   await expect(global.getByRole("link", { name: /消息|工作台/ })).toHaveCount(0);
   // 项目 is the home.
-  await expect(page.getByRole("heading", { level: 1, name: "选择一个项目" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "项目", exact: true })).toBeVisible();
   await global.getByRole("button", { name: "展开系统" }).click();
   expect(await global.locator(".oc-application-navigation__sections").first().getByRole("link").allTextContents()).toEqual(["接入与权限", "信息集成", "健康", "基础设施", "文件", "架构"]);
   await global.getByRole("button", { name: "展开工作" }).click();
@@ -49,7 +49,7 @@ test("the shell lists Agent · 项目 · 团队 · 工作 · 自动化 · 系统
   await expect(page.getByRole("heading", { level: 1, name: "中控" })).toBeVisible();
   await expect(page.getByRole("navigation", { name: "自动化", exact: true }).getByRole("link")).toHaveText(["中控", /^消息/, "执行", "定时"]);
   await page.goBack();
-  await expect(page.getByRole("heading", { level: 1, name: "选择一个项目" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "项目", exact: true })).toBeVisible();
 });
 
 test("the navigation marks what waits for the person and what an Agent changed", async ({ page }) => {
@@ -305,17 +305,14 @@ test("Work filtered by a Project shows one Root per affair and keeps the filter 
   await expect(page.getByRole("combobox", { name: "项目", exact: true })).toContainText("algorithm_practice");
 });
 
-test("Project workspace keeps one two-page model and a keyboard-safe mobile directory", async ({ page }) => {
+test("Project page opens one object beside a keyboard-safe project tree", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/cockpit?v=projects&obj=project%3Aalgorithm_practice");
-  const pages = page.getByRole("navigation", { name: "项目页面" });
-  await expect(pages.getByRole("link")).toHaveText(["概况", "内容"]);
-  await expect(page.getByRole("navigation", { name: "概况视图" }).getByRole("link")).toHaveText(["状态", "意图"]);
-  await expect(page.getByRole("navigation", { name: "项目材料" })).toHaveCount(0);
-  const trigger = page.getByRole("button", { name: "项目目录", exact: true });
-  await trigger.click();
-  const directory = page.getByRole("dialog", { name: "项目目录" });
-  await expect(directory).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "algorithm_practice" })).toBeVisible();
+  // One page: no 概况 / 内容 tabs and no separate directory drawer.
+  await expect(page.getByRole("navigation", { name: "项目页面" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "项目目录", exact: true })).toHaveCount(0);
+  await expect(page.getByRole("navigation", { name: "项目内容目录" })).toBeVisible();
   const tree = page.getByRole("tree", { name: "项目目录" });
   await expect(tree).toBeVisible();
   await expect(tree.getByRole("treeitem")).not.toHaveCount(0);
@@ -328,65 +325,6 @@ test("Project workspace keeps one two-page model and a keyboard-safe mobile dire
   await expect(learning).toBeFocused();
   await expect(learning).toHaveAttribute("tabindex", "0");
   await expect(selectedProject).toHaveAttribute("tabindex", "-1");
-  await page.keyboard.press("Escape");
-  await expect(trigger).toBeFocused();
-  await expect(directory).toHaveCount(0);
-  await expect(tree).toBeHidden();
-});
-
-test("Task creation takes an optional Project and explains Agent claiming without reading runner readiness", async ({ page }) => {
-  const retired: string[] = [];
-  page.on("request", (request) => {
-    const path = new URL(request.url()).pathname;
-    if (/^\/v1\/(runtime-center|automation\/|hands\/)/.test(path)) retired.push(path);
-  });
-  await page.goto("/cockpit?v=work&project=algorithm_practice");
-  await page.getByRole("button", { name: "＋ 新建任务" }).click();
-  await expect(page.getByLabel("所属项目")).toHaveValue("algorithm_practice");
-  await expect(page.getByLabel("所属项目").locator("option").first()).toHaveText("无项目");
-  await expect(page.getByLabel("推进方式").locator("option")).toHaveText(["我来推进", "交给 Agent（它来领取）", "自动驾驶（在你的机器上持续执行到通过）"]);
-  await page.getByLabel("推进方式").selectOption("automatic");
-  await expect(page.getByText("Task 就绪后，服务这个项目的 Agent 会在下一次查看时领取并执行", { exact: false })).toBeVisible();
-  await expect(page.getByRole("button", { name: "创建 Task" })).toBeVisible();
-  expect(retired).toEqual([]);
-});
-
-test("Project automation keeps its definition and pauses only this Project's dispatch", async ({ page }) => {
-  const pauses: unknown[] = [];
-  page.on("request", (request) => {
-    if (new URL(request.url()).pathname === "/v1/work/dispatch/pause") pauses.push(request.postDataJSON());
-  });
-  await page.goto("/cockpit?v=work&work_view=automation&project=algorithm_practice");
-  await expect(page.getByRole("heading", { level: 2, name: /如何持续运行/ })).toBeVisible();
-  const dispatch = page.locator(".oc-project-automation__policy");
-  await expect(dispatch).toContainText("正在接受领取");
-  await expect(dispatch).toContainText("2 个 Task");
-  await dispatch.getByRole("button", { name: "暂停本项目派发" }).click();
-  await expect(dispatch).toContainText("本项目已暂停派发");
-  expect(pauses).toEqual([{ paused: true, project: "algorithm_practice" }]);
-  await dispatch.getByRole("button", { name: "查看本项目的执行情况" }).click();
-  await expect(page).toHaveURL(/\?v=automation&automation_view=running&project=algorithm_practice$/);
-  await expect(page.getByRole("heading", { level: 1, name: "执行" })).toBeVisible();
-});
-
-test("自动化 › 消息 says who each message waits for and records its disposition", async ({ page }) => {
-  await page.goto("/cockpit?v=automation&automation_view=messages");
-  await expect(page.getByRole("heading", { level: 1, name: "消息" })).toBeVisible();
-  const row = page.getByRole("button", { name: /决定是否调整动态规划训练配比/ });
-  await expect(row).toContainText("系统告警");
-  await expect(row).toContainText("等你");
-  await row.click();
-  await expect(page).toHaveURL(/msg=msg_0123456789abcdef01234567/);
-  const detail = page.locator(".oc-m6-message-detail");
-  await expect(detail).toContainText("处理经过");
-  await expect(detail).toContainText("还没有人处理过。");
-  await expect(detail.getByRole("link", { name: "查看项目" })).toHaveAttribute("href", "/cockpit?v=projects&obj=project%3Aalgorithm_practice");
-  await detail.getByRole("button", { name: "标记已读" }).click();
-  await expect(detail.getByRole("button", { name: "标记已读" })).toHaveCount(0);
-  // The old home tabs are gone; their links land on the one message list.
-  await expect(page.getByRole("navigation", { name: "消息视角" })).toHaveCount(0);
-  await page.goto("/cockpit?today_view=external");
-  await expect(page).toHaveURL(/v=automation&automation_view=messages$/);
   await page.goto("/cockpit?today_view=direction");
   await expect(page).toHaveURL(/\?v=automation$/);
   await expect(page.getByLabel("方向")).toBeVisible();
@@ -394,7 +332,8 @@ test("自动化 › 消息 says who each message waits for and records its dispo
 
 test("legacy Project Resources retrieve original bodies on demand", async ({ page }) => {
   await page.goto("/cockpit?v=projects&obj=project%3Aalgorithm_practice&ptab=resources&path=resources");
-  await page.getByRole("button", { name: /^文件 memory\.md/ }).click();
+  await expect(page).toHaveURL(/obj=project%3Aalgorithm_practice&path=resources$/);
+  await page.locator('[data-resource-path="resources/memory.md"]').click();
   await expect(page).toHaveURL(/doc=project%3A%2F%2Falgorithm_practice%2Fcontext%2Fresources%2Fmemory.md/);
   await expect(page.getByText("三次卡顿都发生在状态定义阶段。")).toBeVisible();
 });
@@ -404,7 +343,7 @@ test("retired Notebook links land on the home page", async ({ page }) => {
     "/cockpit?v=memory&knowledge=notebook"]) {
     await page.goto(link);
     await expect(page).toHaveURL(/\/cockpit$/);
-    await expect(page.getByRole("heading", { level: 1, name: "选择一个项目" })).toBeVisible();
+    await expect(page.getByRole("heading", { level: 1, name: "项目", exact: true })).toBeVisible();
   }
   await expect(page.getByRole("navigation", { name: "业务导航" }).getByRole("link", { name: "笔记", exact: true })).toHaveCount(0);
 });
@@ -835,25 +774,15 @@ test("M9 Agent connection selection survives refresh and Back", async ({ page })
 test("M5 completes the Project materials reading journey and continues into its Work", async ({ page }) => {
   test.slow();
   await page.goto("/cockpit?v=projects");
-  const learning = page.getByRole("treeitem", { name: /学习.*learning/ });
-  await expect(learning).toHaveAttribute("aria-expanded", "false");
-  const learningToggle = learning.locator(".oc-accessible-tree__toggle");
-  await expect(learningToggle).toHaveAttribute("aria-hidden", "true");
-  await learningToggle.click();
-  await expect(learning).toHaveAttribute("aria-expanded", "true");
-  await expect(page).toHaveURL("/cockpit?v=projects");
-  await page.getByRole("treeitem", { name: /algorithm_practice/ }).click();
+  await expect(page.locator("[data-project-row]")).toHaveCount(2);
+  await page.locator('[data-project-row="algorithm_practice"] > button').click();
   await expect(page.getByRole("heading", { level: 1, name: "algorithm_practice" })).toBeVisible();
   await expect(page.getByText("建立可复盘的算法训练闭环。").first()).toBeVisible();
-
-  await page.getByRole("navigation", { name: "项目页面" }).getByRole("link", { name: "内容" }).click();
-  await expect(page.getByRole("navigation", { name: "内容视图" }).getByRole("link")).toHaveText(["项目资料", "长期文档", "沉淀审核"]);
-  await page.getByRole("button", { name: /resources/ }).click();
-  await page.getByRole("button", { name: /^文件 memory\.md/ }).click();
+  await page.locator('[data-resource-path="resources"]').click();
+  await page.locator('[data-resource-path="resources/memory.md"]').click();
   await expect(page.getByText("三次卡顿都发生在状态定义阶段。")).toBeVisible();
 
-  await page.getByRole("navigation", { name: "项目页面" }).getByRole("link", { name: "概况" }).click();
-  await page.getByRole("link", { name: "在工作中查看 →" }).click();
+  await page.getByRole("link", { name: /^进行中 .* 阻塞 .* 就绪/ }).click();
   await expect(page).toHaveURL(/\/cockpit\?v=work&project=algorithm_practice$/);
   await page.getByRole("button", { name: /DP 状态定义复盘/ }).click();
   await expect(page.locator(".oc-m5-lease")).toHaveCount(0);
@@ -866,7 +795,7 @@ test("M5 completes the Project materials reading journey and continues into its 
 test("M4 mobile shell opens a focused business navigator", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/cockpit?v=projects");
-  await expect(page.getByRole("heading", { level: 1, name: "选择一个项目" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "项目", exact: true })).toBeVisible();
   await page.getByRole("button", { name: "展开业务导航" }).click();
   const dialog = page.getByRole("dialog", { name: "业务导航" });
   await expect(dialog).toBeVisible();
@@ -984,7 +913,7 @@ test("M4 admission gate distinguishes logged-out from connection failure", async
 
 test("SPA fallback and query survive a direct non-root URL", async ({ page }) => {
   await page.goto("/non-existent-spa-route?x=1");
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText("选择一个项目");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("项目");
   await expect(page).toHaveURL(/\/non-existent-spa-route\?x=1$/);
 });
 

@@ -323,24 +323,24 @@
       "migration": "replace"
     },
     {
-      "id": "project-memory",
+      "id": "retired-project-content-memory",
       "input": "/?v=map&kind=projects&obj=project%3Aalgorithm_practice&ptab=memory&doc=repo%3A%2F%2Fmemory",
-      "canonical": "/?v=projects&obj=project%3Aalgorithm_practice&ptab=content&doc=repo%3A%2F%2Fmemory",
-      "surface": "projects.content",
+      "canonical": "/?v=projects&obj=project%3Aalgorithm_practice&doc=repo%3A%2F%2Fmemory",
+      "surface": "projects.overview",
       "migration": "replace"
     },
     {
-      "id": "project-documents",
+      "id": "retired-project-content-documents",
       "input": "/?v=map&kind=projects&obj=project%3Aalgorithm_practice&ptab=documents",
-      "canonical": "/?v=projects&obj=project%3Aalgorithm_practice&ptab=content",
-      "surface": "projects.content",
+      "canonical": "/?v=projects&obj=project%3Aalgorithm_practice",
+      "surface": "projects.overview",
       "migration": "replace"
     },
     {
-      "id": "project-knowledge-promotion",
+      "id": "retired-project-knowledge-review",
       "input": "/?v=map&kind=projects&obj=project%3Aalgorithm_practice&ptab=knowledge&promotion=kpr_0123456789abcdef0123456789abcdef",
-      "canonical": "/?v=projects&obj=project%3Aalgorithm_practice&ptab=content&content_view=review&promotion=kpr_0123456789abcdef0123456789abcdef",
-      "surface": "projects.content",
+      "canonical": "/?v=projects&obj=project%3Aalgorithm_practice",
+      "surface": "projects.overview",
       "migration": "replace"
     },
     {
@@ -583,10 +583,11 @@
       "surface": "projects.index"
     },
     {
-      "id": "project-content-path",
+      "id": "retired-project-content-tab",
       "input": "/?v=projects&obj=project%3Aalgorithm_practice&ptab=content&path=resources",
-      "canonical": "/?v=projects&obj=project%3Aalgorithm_practice&ptab=content&path=resources",
-      "surface": "projects.content"
+      "canonical": "/?v=projects&obj=project%3Aalgorithm_practice&path=resources",
+      "surface": "projects.overview",
+      "migration": "replace"
     },
     {
       "id": "legacy-projects-view-work-tab",
@@ -835,6 +836,12 @@
       "input": "/?today_view=updates&f=update",
       "canonical": "/?v=automation&automation_view=messages",
       "surface": "automation.messages"
+    },
+    {
+      "id": "project-page-document",
+      "input": "/?v=projects&obj=project%3Aalgorithm_practice&path=notes&doc=project%3A%2F%2Falgorithm_practice%2Fcontext%2Fnotes%2Fa.md",
+      "canonical": "/?v=projects&obj=project%3Aalgorithm_practice&path=notes&doc=project%3A%2F%2Falgorithm_practice%2Fcontext%2Fnotes%2Fa.md",
+      "surface": "projects.overview"
     }
   ]
 }

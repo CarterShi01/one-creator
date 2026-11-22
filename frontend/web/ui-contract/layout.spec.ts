@@ -104,131 +104,42 @@ test("navigation is Agent · 项目 · 团队 · 工作 · 自动化 · 系统 a
   await expect(navigation.getByRole("link", { name: "信息集成" })).toBeVisible();
 });
 
-test("Project overview uses the workspace width and keeps directory facts in the reading flow", async ({ page }) => {
-  await page.setViewportSize({ width: 1440, height: 1000 });
-  await page.goto("/cockpit?v=projects&obj=project%3Aalgorithm_practice");
-  const overview = page.locator(".oc-m5-project-overview");
-  const summary = overview.locator(".oc-project-summary");
-  const facts = overview.locator("aside.oc-m5-object-facts");
-  const [overviewBox, summaryBox, factsBox] = await Promise.all([overview.boundingBox(), summary.boundingBox(), facts.boundingBox()]);
-  expect(overviewBox).not.toBeNull();
-  expect(summaryBox).not.toBeNull();
-  expect(factsBox).not.toBeNull();
-  expect(overviewBox!.width).toBeGreaterThan(800);
-  expect(summaryBox!.width).toBeGreaterThan(480);
-  expect(factsBox!.x).toBeGreaterThan(summaryBox!.x + summaryBox!.width - 1);
-  await expect(facts.getByText("目录信息")).toBeVisible();
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
-  await capture(page, "project-overview-desktop");
-
-  await page.setViewportSize({ width: 390, height: 844 });
-  await expect(facts).toBeVisible();
-  const [mobileSummary, mobileFacts] = await Promise.all([summary.boundingBox(), facts.boundingBox()]);
-  expect(mobileSummary).not.toBeNull();
-  expect(mobileFacts).not.toBeNull();
-  expect(mobileFacts!.y).toBeGreaterThan(mobileSummary!.y + mobileSummary!.height);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
-  await capture(page, "project-overview-mobile");
-});
-
-test("Project navigation keeps the directory and page chrome while only the content canvas reloads", async ({ page }) => {
+test("Project page: the collection fills the middle, an object narrows it and the rail stays", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 1000 });
   await page.goto("/cockpit?v=projects");
-  await expect(page.getByRole("heading", { level: 1, name: "选择一个项目" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "项目", exact: true })).toBeVisible();
+  const region = page.locator(".oc-resource-page[data-module=\"project\"]");
+  await expect(region).toHaveAttribute("data-selected", "false");
+  await expect(page.getByRole("group", { name: "功能区" }).getByRole("button", { name: /新建项目/ })).toBeVisible();
+  await expect(page.getByRole("complementary", { name: "待决定与改动记录" })).toBeVisible();
+  await capture(page, "project-collection-desktop");
 
-  let releaseEntry!: () => void;
-  const entryReady = new Promise<void>((resolve) => { releaseEntry = resolve; });
-  let entryRequested = false;
-  await page.route(/\/v1\/work\/board\?project=algorithm_practice&status=running&limit=1$/, async (route) => {
-    entryRequested = true;
-    await entryReady;
-    await route.fallback();
-  });
-  try {
-    await page.locator('button[data-restoration-key="project:learning"]').locator("..").locator(".oc-accessible-tree__toggle").click();
-    await page.locator('[data-project-row="algorithm_practice"]').click();
-    await expect.poll(() => entryRequested).toBe(true);
-    await expect(page.locator(".oc-project-rail")).toBeVisible();
-    await expect(page.locator('[data-project-row="algorithm_practice"]')).toBeVisible();
-    await expect(page.getByRole("heading", { level: 1, name: "algorithm_practice" })).toBeVisible();
-    await expect(page.getByRole("navigation", { name: "项目页面" })).toBeVisible();
-    await expect(page.getByText("正在读取工作面")).toBeVisible();
-    await capture(page, "project-entry-transition");
-  } finally {
-    releaseEntry();
-  }
-  await expect(page.getByText("建立可复盘的算法训练闭环。").first()).toBeVisible();
+  await page.locator('[data-project-row="algorithm_practice"] > button').click();
+  await expect(page.getByRole("heading", { level: 1, name: "algorithm_practice" })).toBeVisible();
+  await expect(region).toHaveAttribute("data-selected", "true");
+  // The ribbon now holds the object's actions; the collection's 新建项目 is gone, not greyed.
+  const ribbon = page.getByRole("group", { name: "功能区" });
+  await expect(ribbon.getByRole("button", { name: /新建项目/ })).toHaveCount(0);
+  await expect(ribbon.getByRole("button", { name: /新建一页/ })).toBeVisible();
+  await expect(page.getByRole("tree", { name: "项目目录" })).toBeVisible();
+  await expect(page.getByRole("navigation", { name: "项目内容目录" })).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
+  await capture(page, "project-object-desktop");
 
-  let releaseIdentity!: () => void;
-  const identityReady = new Promise<void>((resolve) => { releaseIdentity = resolve; });
-  let identityRequested = false;
-  // The identity-scoped Project read composes from `/v1/projects` only.
-  await page.route("**/v1/projects", async (route) => {
-    identityRequested = true;
-    await identityReady;
-    await route.fallback();
-  });
-
-  try {
-    await page.getByRole("navigation", { name: "项目页面" }).getByRole("link", { name: "内容" }).click();
-    await expect.poll(() => identityRequested).toBe(true);
-    await expect(page.locator(".oc-project-rail")).toBeVisible();
-    await expect(page.locator('[data-project-row="algorithm_practice"]')).toBeVisible();
-    await expect(page.getByRole("navigation", { name: "项目页面" })).toBeVisible();
-    await expect(page.getByRole("navigation", { name: "项目页面" }).getByRole("link", { name: "内容" })).toHaveAttribute("aria-current", "page");
-    await expect(page.getByRole("navigation", { name: "业务导航" }).getByRole("link", { name: /团队/ })).toBeVisible();
-    await expect(page.getByText("正在读取工作面")).toBeVisible();
-    await expect(page.getByRole("heading", { name: "正在组合工作面" })).toHaveCount(0);
-    await capture(page, "project-content-transition");
-  } finally {
-    releaseIdentity();
-  }
-  await expect(page.getByRole("navigation", { name: "内容视图" }).getByRole("link", { name: "项目资料" })).toHaveAttribute("aria-current", "page");
-
-  await page.getByRole("navigation", { name: "项目页面" }).getByRole("link", { name: "概况" }).click();
-  await expect(page.getByText("建立可复盘的算法训练闭环。").first()).toBeVisible();
-
-  let releaseProject!: () => void;
-  const projectReady = new Promise<void>((resolve) => { releaseProject = resolve; });
-  let projectRequested = false;
-  await page.route("**/v1/work/board?project=learning&status=running&limit=1", async (route) => {
-    projectRequested = true;
-    await projectReady;
-    await route.fallback();
-  });
-  try {
-    await page.locator('[data-project-row="learning"]').click();
-    await expect.poll(() => projectRequested).toBe(true);
-    await expect(page.locator(".oc-project-rail")).toBeVisible();
-    await expect(page.locator('[data-project-row="algorithm_practice"]')).toBeVisible();
-    await expect(page.getByRole("heading", { level: 1, name: "学习" })).toBeVisible();
-    await expect(page.getByRole("navigation", { name: "项目页面" })).toBeVisible();
-    await expect(page.getByText("正在读取工作面")).toBeVisible();
-    await capture(page, "project-selection-transition");
-  } finally {
-    releaseProject();
-  }
-  await expect(page.getByText("持续建立可迁移能力。").first()).toBeVisible();
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(page.getByRole("heading", { level: 1, name: "algorithm_practice" })).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
+  await capture(page, "project-object-mobile");
 });
 
-test("a failed Project route refresh keeps its directory and page chrome retryable", async ({ page }) => {
+test("a failed task-count read leaves the project page usable", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 1000 });
-  await page.goto("/cockpit?v=projects&obj=project%3Aalgorithm_practice&ptab=content");
-  await expect(page.getByRole("navigation", { name: "内容视图" }).getByRole("link", { name: "项目资料" })).toHaveAttribute("aria-current", "page");
-  // The Project overview composes Work board counts; an Authority failure there fails the route read.
-  await page.route("**/v1/work/board?*", async (route) => {
-    await route.fulfill({ status: 503, contentType: "application/json", body: JSON.stringify({ detail: "authority unavailable" }) });
-  });
-
-  await page.getByRole("navigation", { name: "项目页面" }).getByRole("link", { name: "概况" }).click();
-
-  await expect(page.locator(".oc-project-rail")).toBeVisible();
-  await expect(page.locator('[data-project-row="algorithm_practice"]')).toBeVisible();
+  // The project facts compose Work board counts; an Authority failure there shows unknown counts, not an error page.
+  await page.route("**/v1/work/board?*", (route) => route.fulfill({ status: 503, contentType: "application/json", body: JSON.stringify({ detail: "authority unavailable" }) }));
+  await page.goto("/cockpit?v=projects&obj=project%3Aalgorithm_practice&path=resources");
   await expect(page.getByRole("heading", { level: 1, name: "algorithm_practice" })).toBeVisible();
-  await expect(page.getByRole("navigation", { name: "项目页面" }).getByRole("link", { name: "概况" })).toHaveAttribute("aria-current", "page");
-  await expect(page.getByRole("alert").getByText("工作面没有载入")).toBeVisible();
-  await expect(page.getByRole("button", { name: "重新载入" })).toBeVisible();
-  await expect(page.getByRole("heading", { name: "权威数据没有到达" })).toHaveCount(0);
+  await expect(page.getByRole("link", { name: "进行中 — · 阻塞 — · 就绪 —" })).toBeVisible();
+  await expect(page.locator('[data-resource-path="resources/memory.md"]')).toBeVisible();
 });
 
 test("Work under a Project filter exposes its local automation definition and Project dispatch", async ({ page }) => {
@@ -272,40 +183,25 @@ test("compact shell opens the same business tree as a modal sheet", async ({ pag
 });
 
 test("Project hierarchy and tags replace Goal and Area navigation", async ({ page }) => {
-  test.slow();
   await page.setViewportSize({ width: 1440, height: 1000 });
   await page.goto("/cockpit?v=projects");
-  const learning = page.locator('button[data-restoration-key="project:learning"]');
-  await expect(learning).toBeVisible();
-  await learning.locator("..").locator(".oc-accessible-tree__toggle").click();
-  await expect(page.getByRole("treeitem", { name: /algorithm_practice/ })).toBeVisible();
+  // A child project sits under its parent in the one list.
+  await expect(page.locator("[data-project-row]")).toHaveText([/学习/, /algorithm_practice/]);
+  await expect(page.locator('[data-project-row="algorithm_practice"]')).toHaveAttribute("style", /--depth: 1/);
   await page.goto("/cockpit?v=projects&tag=knowledge");
-  await expect(page.getByText("#knowledge")).toBeVisible();
-  await expect(page.getByRole("treeitem", { name: /algorithm_practice/ })).toBeVisible();
-  await expect(page.locator('button[data-restoration-key="project:learning"]')).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "#knowledge ✕" })).toBeVisible();
+  await expect(page.locator("[data-project-row]")).toHaveText([/algorithm_practice/]);
   await capture(page, "project-tree-desktop");
 });
 
-test("object headers return to their semantic parent and preserve index context", async ({ page }) => {
-  test.slow();
+test("an opened project returns to the collection with its tag filter", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 1000 });
-  await page.goto("/cockpit?v=projects&tag=knowledge&q=algorithm");
-  await expect(page.getByRole("link", { name: "返回项目" })).toHaveCount(0);
-  const project = page.getByRole("treeitem", { name: /algorithm_practice/ });
-  await project.click();
-
-  const back = page.getByRole("link", { name: "返回项目" });
-  await expect(back).toHaveAttribute("href", "/cockpit?v=projects&tag=knowledge&q=algorithm");
-  await expect.poll(async () => Math.round((await back.boundingBox())?.width ?? 0)).toBe(36);
-  await page.getByRole("navigation", { name: "概况视图" }).getByRole("link", { name: "意图" }).click();
-  await expect(back).toHaveAttribute("href", "/cockpit?v=projects&tag=knowledge&q=algorithm");
-  await capture(page, "project-object-semantic-back");
-  await page.setViewportSize({ width: 390, height: 844 });
-  await capture(page, "project-object-semantic-back-mobile");
-  await page.setViewportSize({ width: 1440, height: 1000 });
-  await back.click();
-  await expect(page).toHaveURL(/\?v=projects&tag=knowledge&q=algorithm$/);
-  await expect(project).toBeFocused();
+  await page.goto("/cockpit?v=projects&tag=knowledge");
+  await page.locator('[data-project-row="algorithm_practice"] > button').click();
+  await expect(page).toHaveURL(/\?v=projects&tag=knowledge&obj=project%3Aalgorithm_practice$/);
+  await page.getByRole("tree", { name: "项目目录" }).getByRole("treeitem", { name: /全部项目/ }).click();
+  await expect(page).toHaveURL(/\?v=projects&tag=knowledge$/);
+  await expect(page.locator("[data-project-row]")).toHaveText([/algorithm_practice/]);
 });
 
 test("自动化 › 执行 and Infra expose stable focused work modes", async ({ page }) => {

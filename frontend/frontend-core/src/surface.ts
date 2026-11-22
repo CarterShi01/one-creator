@@ -24,8 +24,7 @@ const surfaces = [
   ["agent.connections", "F5-dense-operations", ["v", "agent_view", "agent"]],
   ["agent.knowledge", "F5-dense-operations", ["v", "agent_view", "agent", "run"]],
   ["projects.index", "F3-list-object", ["v", "tag", "dim", "group", "q", "obj"]],
-  ["projects.overview", "F2-object-workspace", ["v", "obj", "ptab"]],
-  ["projects.content", "F3-index-reader", ["v", "obj", "ptab", "content_view", "path", "doc", "promotion", "q"]],
+  ["projects.overview", "F2-object-workspace", ["v", "tag", "obj", "path", "doc", "q"]],
   ["team.roles", "F4-hierarchy-browser", ["v", "q", "team_node", "team_view", "team_item"]],
   ["team.object", "F2-object-workspace", ["v", "obj"]],
   ["work.board", "F6-board-task-object", ["v", "work_view", "project", "q", "task"]],
@@ -107,7 +106,6 @@ function surfaceId(route: RouteSnapshot): string {
   }
   if (!p.v || p.v === "projects") {
     if (!p.obj?.startsWith("project:")) return "projects.index";
-    if (p.ptab === "content") return "projects.content";
     return "projects.overview";
   }
   if (p.v === "team") {

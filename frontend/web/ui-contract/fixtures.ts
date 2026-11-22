@@ -1,5 +1,11 @@
 import { sealTeamTree } from "../../contract/fixtures/managed-team-tree.mjs";
 import type { Page, Route } from "@playwright/test";
+import { readFileSync } from "node:fs";
+
+/** The server's action catalog (`GET /v1/actions?kind=all`), dumped from oc_app/capabilities/action_catalog.py. */
+const actionCatalog = JSON.parse(readFileSync(new URL("./action-catalog.fixture.json", import.meta.url), "utf8")) as {
+  readonly actions: ReadonlyArray<{ readonly kind: string }>;
+};
 
 const quietModules = Object.fromEntries(["project", "work", "team", "system", "automation"].map((name) => [name, { waiting: 0, unseen: 0 }]));
 
@@ -11,6 +17,14 @@ export const quietAttentionFixture = {
 export async function mockProbeApi(page: Page) {
   await page.route("**/v1/changes", (route) => route.fulfill({ status: 503, json: { detail: "UI fixture uses degraded realtime" } }));
   await page.route("**/v1/attention", (route) => route.fulfill({ json: quietAttentionFixture }));
+  // The ribbon reads the whole catalog (`kind=all`); older callers get the Agent actions only.
+  await page.route((url) => url.pathname === "/v1/actions", (route) => {
+    const url = new URL(route.request().url());
+    const kind = url.searchParams.get("kind") ?? "agent";
+    const actions = actionCatalog.actions.filter((action) => kind === "all" || action.kind === kind);
+    return route.fulfill({ json: { actions, count: actions.length } });
+  });
+  await page.route((url) => url.pathname === "/v1/space/history", (route) => route.fulfill({ json: { entries: [], next_cursor: null } }));
   await page.route("**/v1/automation/seen", (route) => route.fulfill({ json: { ok: true, changed: false, marked: 0 } }));
   await page.route("**/v1/server-info", (route) => route.fulfill({
     contentType: "application/json",

@@ -50,28 +50,15 @@ surfaces:
     status: complete
 
   - id: projects.overview
-    title: Project / 概览
+    title: 项目 / 一个项目
     canonical_route: "/?v=projects&obj=project%3A%7Bid%7D"
-    legacy_match: "v=map&kind=projects&obj=project:*&ptab absent|overview|intent|v=projects&obj=project:*&extension=intent"
-    route_params: [v, obj, ptab]
+    legacy_match: "v=map&kind=projects&obj=project:*|v=projects&obj=project:*&ptab=overview|content|v=projects&obj=project:*&content_view=documents|review|v=projects&obj=project:*&extension=intent"
+    route_params: [v, tag, obj, path, doc, q]
     platforms: [desktop, web]
     floorplan: F2-object-workspace
-    reads: [resource]
-    actions: [ui.reveal-evidence]
-    priority: 1
-    migration: migrate
-    status: complete
-
-  - id: projects.content
-    title: Project / 内容
-    canonical_route: "/?v=projects&obj=project%3A%7Bid%7D&ptab=content"
-    legacy_match: "v=map&kind=projects&obj=project:*&ptab=memory|documents|resources|knowledge"
-    route_params: [v, obj, ptab, content_view, path, doc, promotion, q]
-    platforms: [desktop, web]
-    floorplan: F3-index-reader
-    reads: [resource, project.resources.list, project.resources.read, project.resources.search, project.documents.policy, project.knowledge.promotions, task.context]
+    reads: [resource, project.resources.list, project.resources.read, project.resources.search, project.knowledge.promotions, actions.catalog, attention, space.history]
     actions: [project.resources.write, project.resources.upload, project.resources.mkdir, project.resources.move, project.resources.trash, project.resources.restore, project.knowledge-decision]
-    priority: 3
+    priority: 1
     migration: migrate
     status: complete
 
