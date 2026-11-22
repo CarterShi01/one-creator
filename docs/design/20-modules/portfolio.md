@@ -27,11 +27,16 @@ parent 不能指向自己，types 和 tags 要唯一且排序稳定。
 不能靠删标签式修改绕开项目操作规则。
 导航 snapshot/review/commit 是显式公开合同；managed 导航未绑定时返回不可用。
 
-Project 内容和知识提升通过同一公开面访问；
-Workspace 绑定是独立的执行位置合同，不是 Project 身份。
+Project 内容和知识提升通过同一公开面访问；OC 不登记 Agent 在哪个目录为某个 Project 工作。
 
-项目的决策、约束和依据写在项目内容（资料与长期文档）里；
-原「项目意图图」（Project Intent）已在 2026-11 的精简中删除，没有单独的规范图对象。
+暂停、恢复、归档在 Agent 一侧是 MCP `project/pause-project`、`resume-project`、`archive-project`，
+在页面一侧是 `POST /v1/projects/pause`、`resume`、`archive`（带 `slug` 与 `expected_revision`；
+修订号过期返回 409，非法转换返回 422）。资料的移动和回收只有页面接口，Agent 侧没有对应 Tool。
+Project 的交给 Agent 的动作：集合上「新建项目」`project/create`、「整理全部」`project/organize-all`；
+项目上「记下对话」`project/save`、「新建子项目」`project/create-sub`、「带上开工」`project/use`、
+「拆成任务」`project/plan`（过程转入 Work 的规划）、「整理」「合并」「提炼」。
+
+项目的决策、约束和依据写在项目内容（资料与长期文档）里，没有单独的规范图对象。
 
 ## 2. Reconciliation
 
@@ -42,10 +47,10 @@ Workspace 绑定是独立的执行位置合同，不是 Project 身份。
 
 计划中的每项 operation 指向目标 owner；decide/resume 按精确计划应用，
 而不是让来源文本直接修改项目或团队。
-没有持续同步：同步绑定、覆盖记录和定时落点已在 2026-11 的精简中删除；需要定期更新时由 Agent 自己排程，
+没有持续同步，也没有同步绑定、覆盖记录或定时落点；需要定期更新时由 Agent 自己排程，
 每次上传都生成一份待审计划。上传、受审计划和目标应用有各自门禁。
 
-### 2.1 会话记录（2026-11 起）
+### 2.1 会话记录
 
 对用户来说，一次运行就是一段「会话」，不另建存储。运行在创建时记下上传它的 Agent 连接
 （`requested_by`：凭据的 client_id、名称、种类）、会话时间 `session_at` 和一句概括 `summary`（≤ 280 字）；
@@ -65,7 +70,7 @@ Agent 盘点后自己报告的「会什么」「连着什么」存成空间文�
 身份取自调用凭据，可带 `expected_etag` 防覆盖，密钥类文本会被遮蔽）；
 读：MCP `agent/read-self-description`，页面 `GET /v1/agent/self?client_id=`。定时任务不写在这里，
 仍走常驻上报，只在自动化 › 定时里显示。每次写入发一条 `agent` 资源变更与 `agent.change` 消息。
-这一页暂不出现在 系统 › 文件 的树、历史与导出中（那几处只认 projects/team/work 三个区域），留给第二轮。
+这一页不出现在 系统 › 文件 的树、历史与导出中（那几处只认 projects/team/work 三个区域），写入也因此没有文件历史。
 
 ## 代码证据
 

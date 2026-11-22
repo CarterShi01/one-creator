@@ -124,3 +124,4 @@
 | [07-frontend-project-work-team.md](07-frontend-project-work-team.md) | 前端项目、工作、团队三个 tab 的视图和控件 |
 | [08-frontend-agent-automation-system-client.md](08-frontend-agent-automation-system-client.md) | 前端 Agent、自动化、系统三个 tab、外壳、客户端连接旅程 |
 | [09-appendix-skeletons.md](09-appendix-skeletons.md) | 机器生成的全量骨架：通用路由、建表语句、440 个 MCP 节点 |
+| [10-skeletons-after-round1.md](10-skeletons-after-round1.md) | 第一轮之后重新生成的骨架：通用路由、迁移后的表、273 个 MCP 节点、动作登记 |

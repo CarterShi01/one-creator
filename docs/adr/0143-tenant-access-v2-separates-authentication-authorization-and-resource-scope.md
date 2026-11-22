@@ -5,7 +5,7 @@ status: accepted
 date: 2026-10-15
 decision: "新增唯一 Authorization owner Module；Account 只拥有认证身份与凭据，Authorization 统一拥有 Tenant Membership、Capability assignment、Project role binding、ResourceScope 与 AccessDecision，所有业务入口按同一请求身份和资源作用域授权。"
 why: "当前账号与身份传播已存在，但 shared-team-v1 让 active 成员共享核心业务数据，Account role/permission、Project.members、Token project claims 和各模块局部 owner 检查形成多处授权真相；多人使用要求个人数据严格隔离、项目数据按成员协作、组织数据按角色治理，同时不能改变既有 Cockpit 空间、知识和 Message 产品结构。"
-design_refs: [security, composition, modules, collaboration, message, knowledge, project-workspace-lifecycle, http, runtime, authorities, storage, cockpit, e2e]
+design_refs: [security, composition, modules, collaboration, message, knowledge, http, runtime, authorities, storage, cockpit, e2e]
 deciders: [founder, architect]
 tags: [authorization, tenancy, identity, access-control, data-isolation, migration]
 project: "one-creator"

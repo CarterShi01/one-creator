@@ -40,7 +40,10 @@ Account、OAuth、Session、Distribution、Message、Notifications、Space 和�
 | `/v1/work/comments` | POST 补充说明（任务无需被领用）；GET 读出，供进展时间线 | `work_api` |
 | `/v1/reconciliation/sessions` | GET 会话记录，可按 `client_id` 筛一个 Agent | `reconciliation_api` |
 | `/v1/agent/self` | GET 一个 Agent 的自述页（`client_id`） | `agent_self_api` |
+| `/v1/reconciliation/request`、`decision` | POST 提交一次会话（正文 ≤ 64 KiB，可带 `summary`、`session_at`）与批准归档方案 | `reconciliation_api` |
 | `/v1/team/drafts`、`/v1/team/draft-graph/*` | 草稿与受控图接线 | `team_api` |
+| `/v1/team/draft-decision` | POST 批准或拒绝草稿；未带审查摘要的批准由服务端先补做审查 | `team_api` |
+| `/v1/team/roster` | GET 成员名册，另带 `candidates`（「培养中」）与 `groups` | `team_api` |
 | `/v1/messages` | 个人消息及专用处置子路径 | Message 控制器 |
 | `/v1/resident/*` | GET 常驻能力与上报观测 | `resident_api` |
 

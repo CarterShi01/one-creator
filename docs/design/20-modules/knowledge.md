@@ -4,7 +4,7 @@ title: "项目内容、知识提升与文件视图"
 status: current
 summary: "Project 管笔记、资源及六文种长期文档，Work 管独立 Task Context，Space 提供回 owner 的文件视图而非另一份知识权威。"
 canon_ref: modules
-last_reconciled: "2026-11-12"
+last_reconciled: "2026-11-22"
 owns: [project-content, notebook]
 ---
 
@@ -35,7 +35,7 @@ resources 支持文本、二进制上传、目录、移动、回收、恢复和�
 
 ## 2. 六文种与知识提升
 
-六文种都只保存在项目内容里。按文种选择保存位置的「文档政策」和「项目 Git」目标已于 2026-11 删除。
+六文种都只保存在项目内容里，没有按文种选择保存位置的规则，也没有「项目 Git」目标。
 
 **沉淀的固定写入位置。** 一条知识提升（Knowledge Promotion）提议时给出文种 `genre` 和相对路径
 `path`（安全的 `.md` 相对路径）；批准后总是写到
@@ -49,8 +49,8 @@ project://<slug>/context/<genre>/<path>
 `expected_target_etag`，否则批准会被拒绝。
 
 Knowledge Promotion 保存任务来源、草稿、目标、审核与应用收据。批准即写入并变为 `applied`；
-拒绝变为 `rejected`。proposal 本身不能替代 applied 状态。2026-11 之前写下、目标为项目 Git 的旧候选
-只能读取或拒绝，不能再批准。
+拒绝变为 `rejected`。proposal 本身不能替代 applied 状态。目标位置为 `project-git` 的旧候选
+只能读取或拒绝，批准时要求重新提出。
 
 ## 3. Task Context 独立于项目
 

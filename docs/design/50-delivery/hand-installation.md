@@ -54,7 +54,7 @@ Claude 的目标还声明 plugin/lifecycle 能力。包内的 bootstrap 来源�
 
 ## 4. 卸载
 
-Client 不登记本地项目目录：Project 目录绑定和执行工作区（`oc workspace observe`）都已删除，
+Client 不登记本地项目目录：没有 Project 目录绑定，也没有执行工作区或 `oc workspace observe`，
 OC 不记录 Agent 在哪台机器的哪个目录里工作。
 
 卸载根据 ledger、目标声明的 runtime paths 与受管规则块工作，

@@ -4,7 +4,7 @@ title: "Object DB 与外部 Authority"
 status: current
 summary: "单实例 Object DB 由模块分别解释，业务正文在 local 树；官方 Home、机器执行目录和 Agent 会话保留各自权威，投影或收据不复制控制权。"
 canon_ref: data
-last_reconciled: "2026-11-12"
+last_reconciled: "2026-11-22"
 owns: [object-db, external-authorities]
 ---
 
@@ -37,8 +37,8 @@ Task id 是实例全局正整数，Project 为可选关联；任务上下文按 
 
 ## 2. 不记录执行目录
 
-OC 不保存 Agent 在哪台机器的哪个目录里工作。Project 执行工作区（WorkspaceInstance、ProjectWorkspace）
-和目录绑定票据已于 2026-11 删除，对应的表由 `retired.drop.v3` 删掉。
+OC 不保存 Agent 在哪台机器的哪个目录里工作，没有 Project 执行工作区或目录绑定票据；
+对应的表由 `retired.drop.v3` 去掉。
 “Windows 桌面可运行”不能推导“任意 Windows 执行目录都可绑定”。
 执行根的源码、Git 对象和未跟踪文件仍归用户现场，不归实例 SQL 或安装器所有。
 

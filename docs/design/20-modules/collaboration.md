@@ -4,7 +4,7 @@ title: "身份、授权、团队与审计"
 status: current
 summary: "Account 管身份凭据，Authorization 管实时资源裁决，Team 管可复用能力与审核草稿，Audit 管收据。"
 canon_ref: modules
-last_reconciled: "2026-11-12"
+last_reconciled: "2026-11-22"
 owns: [account, authorization, team, audit]
 ---
 
@@ -49,18 +49,24 @@ review（propose + review），再按该摘要批准；带了摘要则只批准�
 团队名册读取（`GET /v1/team/roster`、`list_roster`）另带 `candidates`：由待决的 add_profile 草稿在读取时算出的
 「培养中」成员（只给有 `team.govern` 权限的人），不建表。托管图的版本历史、差异与回滚接口（`/v1/graph/history`、
 `/v1/graph/diff`、`/v1/graph/revert`）保留，目前没有页面使用，以后接到成员对象的「历史版本」。
-能力建设（外部来源搜索、固定、检查、目标验证与送审）与团队「能力建设」「治理」页（含结构体检）已于 2026-11 删除；
-草稿只经 MCP（`team/capture`、`team/ops/govern`）和知识同步产生。桌面端目前没有审阅 Draft 的页面（S6 的 Review 栏）。
-能力优化（SkillOpt 评测任务集、Skill 演化运行与每日例行任务）已于 2026-11 删除，
-OC 不再安装、运行或回读任何 Team 定时任务。**以前用「例行任务」创建过的主机定时条目不会被自动移除**：
-SkillOpt 把它们写进了主机的 crontab（Windows 上是计划任务），每条运行 `python -m skillopt_sleep`；
-请在主机上用 `crontab -l` 找到这些行并手工删除（Windows 在「任务计划程序」里删除），否则它们会继续按时启动并失败。
+草稿只经 MCP（`team/capture`、`team/hire`、`team/organize` 与 `team/ops/govern`）和知识同步产生；
+Team 没有外部来源搜索、候选检查或送审流水线，也没有 Skill 评测与演化。
+OC 不安装、运行或回读任何 Team 定时任务。主机上由更早版本写入、运行 `python -m skillopt_sleep` 的 crontab 行
+（Windows 上是计划任务）不会被自动移除，需要在主机上手工删除，否则会继续按时启动并失败。
+内置成员保留职责、[Skill](../glossary.md#skill) 与做法，名下没有转发外部服务的 Tool；系统 › 外部工具因此显示为空。
+
+Team 的动作（`oc_app/capabilities/team/actions.py`）：集合上「招新成员」`team/hire`（写一份 add_profile 草稿）、
+「沉淀能力」`team/capture`、「问问谁合适」`team/consult`、「整理团队」`team/organize`（update_profile /
+update_skill 草稿）、「盘点缺什么」`team/gaps`（只读）；成员对象上「让它来做」`team/assign`（只读，打开该成员照它的说明做），
+以及两个直接执行的动作「编辑」`team.edit`（新建草稿）和「历史版本」`team.history`（托管图历史）。
 代码存在这些操作不等于任一后端支持全部操作：managed Graph 与目标验证
 各有显式合同，失败时应返回不支持或不可用，不能把草稿存在显示成已生效。
 
 ## 4. Agent 不是 Team Profile
 
-`agent` 入口提供 `inventory` 动作，组合读取：
+`agent` 入口的动作都作用于一个选中的 Agent（集合上只有直接执行的「接入 Agent」`agent.connect`）：
+「盘点自己」`agent/inventory`、「归档这次会话」`agent/archive-session`、「接着上次干」`agent/resume`、
+「整理会话」`agent/organize-sessions`。`agent/inventory` 组合读取
 Work 的注册、机器、可达性与持有任务，Resident 的常驻能力/日程/连接报告，
 以及 Account 的请求身份。盘点把「会什么」「连着什么」写成这个 Agent 的自述页
 （`agent/write-self-description`，见 [portfolio §2.2](portfolio.md)）；定时任务照旧记到常驻上报，

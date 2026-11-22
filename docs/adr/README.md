@@ -148,3 +148,4 @@
 | [0164](0164-an-agent-takes-work-when-its-person-says-so.md) | 普通 Agent 只在人让它去时领取任务；OC 不提供任何让 Agent 自我唤醒的途径 | ✅ accepted | 2026-11-20 | founder, architect |  |
 | [0165](0165-macos-client-follows-its-platform-and-updates-by-replacing-the-application.md) | Mac 客户端按 Mac 的习惯做：关窗口不退出，应用内更新是换掉整个应用、失败就换回 | 🟡 proposed | 2026-11-20 | founder, architect |  |
 | [0166](0166-hosting-agents-is-part-of-the-oc-application.md) | 托管 Agent 是 OC 应用的一部分：一个按钮开启，不再是需要另行安装的独立产品 | ✅ accepted | 2026-11-20 | founder, architect |  |
+| [0167](0167-data-and-actions-are-the-one-abstraction.md) | 数据 + 动作是 OC 唯一的抽象：功能区由动作登记生成，手工操作也是动作 | ✅ accepted | 2026-11-22 | founder, architect |  |

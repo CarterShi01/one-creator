@@ -4,6 +4,79 @@
 > 输入：[代码级盘点](oc-data-action-inventory/README.md)（盘点自身的基线是 master `37e73a45e`，2026-11-21）和
 > [第一轮设计稿](data-action-outside-in-design.md)。
 > 本文没有读代码，也没有运行任何东西；全部内容来自这两份文档。盘点里标了「未核实」「按代码推断未运行」的地方，本文原样保留。
+> **2026-11-22 增补**：第〇节是第一轮实施后的实际结果，依据是实施记录和当时的代码；第三至十节表格里凡是与实际不同的行，
+> 在「第一轮之后的状态」一列开头加了「**第一轮实际：…**」，其后是原来的预判。第十二节的统计仍是实施前的预判。
+
+## 〇、第一轮实际结果
+
+分支 `feat/data-action-round1`（从 master `e426e5aa6` 分出）。后端 S1（删除，包 D1–D10）、S2（动作登记）、S3（后端补齐）、
+S4（新动作）已提交；前端通用部件 S5 与四个资源的迁移 S6 在另一分支 `feat/data-action-round1-fe` 上进行，写本节时尚未合入。
+决策记录：[ADR 0167](../adr/0167-data-and-actions-are-the-one-abstraction.md)。设计稿与实现不同的地方见设计稿开头的「实施后的更正」。
+第一轮之后的路由、表、MCP 节点与动作登记全表见 [10-skeletons-after-round1.md](oc-data-action-inventory/10-skeletons-after-round1.md)
+（基线骨架 `09-appendix-skeletons.md` 未改动）。
+
+### 0.1 数字
+
+| | 第一轮前 | S1 删除后 | 现在（S4 之后） |
+|---|---|---|---|
+| Runtime MCP 节点 Role / Skill / Tool | 77 / 67 / 296（440） | 69 / 62 / 125（256） | 69 / 76 / 128（273） |
+| Architecture MCP 节点 Role / Skill / Tool | 18 / 1 / 5 | 17 / 1 / 5 | 17 / 1 / 5 |
+| 有指令的程序（Role + Skill） | 144 | 131 | 145 |
+| 通用 HTTP 路由（`HUMAN_ROUTES`） | 138 | 87 | 94（S3 加 7 条） |
+| 客户端专用路由（`CLIENT_ROUTES`） | 1 | 0（整组删除） | 0 |
+| 迁移 | 39 | 44 | 44（`retired.drop.v2`–`v6`） |
+| 迁移后的表（含迁移账本） | 70 | 57 | 57 |
+| 声明为 OC 自有的表 | 54 | 44 | 44 |
+| 动作登记 | 14（全部交给 Agent） | 12 | 26 交给 Agent + 18 直接执行（16 个进目录） |
+
+删掉的 13 张表：`project_intent_node`；`project_execution_workspace`、`workspace_instance`、`project_binding_ticket`；
+`project_adoption_run`、`_checkpoint`、`_receipt`；`reconcile_binding`、`reconcile_coverage`；`oc_usage_event`、`_cursor`、`_status`、`_authority`。
+依赖：`skillopt` 及只由它带进来的 15 个包从 `pyproject.toml`、`uv.lock`、Dockerfile 移除。
+
+### 0.2 各包实际删了什么
+
+| 包 | 删除 | 没删、或与计划不同 |
+|---|---|---|
+| D1 意图图 | 模块、Role `project-intent` 与 13 个 Tool、Architecture 业务域、2 条路由、1 张表、项目页「意图」 | `team/HumanAgentCoIntent` 正文里还提到 ProjectIntent（只是文字） |
+| D2 执行工作区 | `workspace.py`、`binding.py` 等 5 个文件、3 个 Tool、7 条页面路由、客户端上报路由 `/v1/workspaces/observe`（`CLIENT_ROUTES` 整组）、命令 `oc workspace observe`、3 张表 | 计划说「没有命令调用上报」是错的，`distribution/cli/oc` 有这个命令，一并删了 |
+| D3 重复接口与残留表 | `/v1/project-context/list`、`/read`、死代码 `capabilities/context.py`、`project_adoption_*` 3 张表 | **`project_member` 没删**：它在客户端升级检查的持久表里 |
+| D4 文档保存规则 | 规则、项目 Git 目标、7 个 Tool、4 条路由、页面面板 | 沉淀改为固定写入 `projects/<slug>/documents/<genre>/<path>`；旧的 `project-git` 候选仍能读出，批准时要求重新提出 |
+| D5 知识同步绑定 | 3 个 Tool、4 条路由、2 张表、页面绑定与排程表单、状态 `needs_rebase` | 删表前先重建 `reconcile_run` 等三张表去掉外键（删除迁移可以带一段前置 SQL） |
+| D6 Agent 能力页 | 只删前端两个文件和导航 | 常驻上报后端、查询全部保留 |
+| D7 能力优化 | SkillOpt 模块、14 个 MCP 节点、13 条路由、依赖 | 原本在迁移里删的团队记录行已撤回（见 0.3） |
+| D8 能力建设与治理页 | 建设流水线、19 个 MCP 节点、15 条路由、两页 | 草案、名册、图历史与回滚接口保留 |
+| D9 外部工具转发 | 116 个 Tool、`windows-vps-operation` 的 3 个子角色、成员 `team/mcp-canary`（共 120 个节点）、网关通道与绑定 | 系统 › 外部工具保留，恒为空；部署层的网关配置未动 |
+| D10 零散残留 | 用量账本 4 张表及其全部写入方、建议集、2 个重复 `read-context` 节点、3 条路由、3 个查询路径、动作 `work/next`、`agent/overview`、「机器上的定时」、团队 Skill/Tool 对象页 | **`work_board` 没删**；`POST /v1/work/tasks/upgrade-profiles` 保留；建议集的行不删 |
+| S2 动作登记 | — | 新字段 `kind`、`group`、`hint`、`command`、`order`、`available`；`/v1/actions` 默认只返回交给 Agent 的动作 |
+| S3 后端补齐 | — | 新增路由：会话列表、自述读取、项目暂停/恢复/归档、任务补充说明的写与读；新增 Tool：`reconciliation/list-sessions`、`agent/read-self-description`、`agent/write-self-description` |
+| S4 新动作 | — | 14 个新动作；「全部盘点」「给它加能力」没有登记 |
+
+### 0.3 第一轮新发现、留给第二轮的事
+
+| 编号 | 问题 | 证据 | 建议 | 涉及范围 |
+|---|---|---|---|---|
+| R1-1 | `ApplicationServices._credential_facts` 用 `isinstance(principal.claims, dict)` 判断，而 Contexture 总把 claims 冻结成 MappingProxyType，所以 `kind`、`label` 恒为空：自动化永远认不出调用方是 Agent，工作名册上的 Agent 显示为 client id。S3 另写了 `_calling_credential` 绕开，没有修原处 | `oc_app/bootstrap/services.py:610-616` | 修。一行改成判断 Mapping；会改变自动化的行为，所以留到自动化那一轮 | 自动化 |
+| R1-2 | Agent 的自述页不在 系统 › 文件 的目录、历史和导出里：空间只认 `projects`、`team`、`work` 三块，自述写入因此也没有文件历史 | `oc_app/modules/space/domain/paths.py:14`；`content/agents/<agent_key>/self.md`（`oc_app/modules/reconciliation/application/self_description.py`） | 修。空间加一块 `agents`，或者把自述挪进已有的一块 | 系统 |
+| R1-3 | `work_board` 的写入保留：`work_task`、`work_task_lease` 以外键引用它，去掉 `INSERT OR IGNORE` 会让每个带项目的任务创建失败；它还在客户端持久表里 | `oc_app/modules/work/adapters/objectdb_store.py:30,69,102,285`；`objectdb_leases.py:27` | 删。要重建 Work 的表去掉外键，并先让客户端升级检查不再要求这张表 | 否 |
+| R1-4 | `POST /v1/work/tasks/upgrade-profiles` 没有页面或 MCP 调用方，但它是清除 `upgrade_required` 派发阻塞的唯一途径 | `oc_app/http_api/routes.py:39` | 待定。要么登记成任务上的一个直接执行动作，要么连同 `upgrade_required` 一起去掉 | 否 |
+| R1-5 | 删掉工作 › 项目自动化里的「机器上的定时」后，托管电脑本机配置的定时在 OC 里没有任何地方显示，接口仍返回 | `/v1/work/dispatch` 的 `machines[].schedules`：`oc_app/modules/work/application/leases.py:527-551` | 与 05-F4 一起定：并进自动化 › 定时，或者不再上报 | 自动化 |
+| R1-6 | 权限 `team.optimize` 的说明还写「运行 Team Ops、Skill 演化和例程」；它现在只管 `submit_draft`（知识同步的团队落点） | `oc_app/modules/authorization/domain/capabilities.py:46`；`oc_app/modules/account/domain/permissions.py:62` | 改说明，或者并进 `team.govern` | 连接 |
+| R1-7 | 部署层还给 OC 传 `OC_GATEWAY_URL`、`OC_GATEWAY_TOKEN`，OC 已经不读；`ops/deploy/provision_external_tools.py` 还在准备网关令牌和 Cointent 令牌；agentgateway 的 compose 文件、`substrate/tool_access/providers/`（github、lark、playwright）、`tools/architecture/contracts/system/owners.yaml` 的 `github-mcp`、`playwright` 两行也还在 | `oc_app/runtime/compose.yaml:36-37`；`ops/compose/stack.yml:141-142`；`ops/deploy/provision_external_tools.py`；`substrate/tool_access/providers/` | 删。整个外部工具网关在 OC 侧已经没有使用者 | 系统 |
+| R1-8 | 团队记录 `oc_team_record` 里退役类型的行（演化运行、例行任务、送审、评测任务集、能力建设、建议集等）留着不读。客户端升级脚本发现持久表行数变少就判为数据丢失并回退升级，所以迁移不能删这些行 | `frontend/client/host/scripts/windows-apply-update.ps1:66-70,179-183`（`windows-field-upgrade.ps1`、`mac-apply-update.sh` 同）；`oc_app/modules/team/adapters/sql_state.py` 的 `RECORD_KINDS` | 待定。先决定客户端检查要不要允许行数按已知的退役清理减少；改了脚本、所有客户端都升级之后再清行。`work_board`、`project_member` 的删表同理 | 系统（客户端更新） |
+| R1-9 | 成员 `team/windows-vps-operation` 的正文还让 Agent 先进入 `browser`、`windows-ui`、`computer-use` 三个子角色，它们已经删了 | `oc_app/capabilities/team/profiles/windows-vps-operation.md:7-11` | 改正文 | 否 |
+| R1-10 | `docs/codex-onboarding-runbook.md` 还在讲 Project Binding、`/project bind`、`/adopt` | `docs/codex-onboarding-runbook.md:5,48,64` | 改写或删 | 连接 |
+| R1-11 | Playwright 界面合同用例（`frontend/web/ui-contract/`、`frontend/client/ui-contract/`）在第一轮每个包都改过，但一次都没跑过；`actions.spec.ts` 还在模拟旧的 `agent/inventory` 集合按钮 | 实施记录每个包的「检查」一栏 | 在能跑浏览器的机器上跑一遍再修 | 否 |
+| R1-12 | 系统 › 外部工具保留，后端恒返回 `count: 0`，页面显示空状态，底部说明仍写「Team McpBinding + runtime registry」；Playwright 夹具还模拟两个绑定。`ProfileDescriptor.mcp_bindings` 与存储里的 `mcp_bindings` 字段恒为空，因为已存的托管图元数据要求有这个字段 | `oc_app/platform/connectors/agent_gateway/`（`ExternalToolsProjection`、`ExternalToolStatusRegistry`） | 删整页及其后端，或者说明它以后显示什么 | 系统 |
+| R1-13 | 待批准的会话不是「等你」条目，不进 `/v1/attention`；Agent 页的 Review 要单独读 `GET /v1/reconciliation/sessions` | `oc_app/modules/reconciliation/domain/sessions.py` | 待定。与 08-A1「等你处理的事只留一个主入口」一起定 | 自动化 |
+| R1-14 | `reconciliation/list-sources` 返回的 `agents`、`sources` 恒为空 | `oc_app/modules/reconciliation/application/service.py:125-140`（`overview`） | 删这两个键 | 否 |
+| R1-15 | `submit_draft` 仍接受 `team-construction:` 来源（能力建设已删），只因系统端到端的种子数据和一个外部检查还在用 | `oc_app/modules/team/application/service.py`；`e2e/system/seed.py` | 与 03-5.5-2 一起并掉 | 否 |
+| R1-16 | 沉淀候选的 `target_location` 仍接受 `"project-git"`，只为读出旧行；批准这种旧行会要求重新提出 | `oc_app/modules/project/policies/knowledge_promotion.py` | 确认没有旧行后删这个取值 | 否 |
+| R1-17 | 「改名」「断开」登记为 `available=False`，页面不显示；单独断开一个 OAuth 接入的 Agent 仍做不到 | `oc_app/capabilities/agent/actions.py` | 随连接那一轮（第十一节第 2 项） | 连接 |
+| R1-18 | 手动清理项：主机上 SkillOpt 写入的定时条目（`python -m skillopt_sleep`）、Agent 机器上指向 `:4318` 的 Claude Code `OTEL_*` 导出设置，都不会被自动移除 | `docs/design/20-modules/collaboration.md` §3；`docs/design/40-runtime/integrations.md` | 在发布说明里写明 | 系统 |
+| R1-19 | 桌面端在 S6 合入之前没有批准团队草案的页面（只有 MCP 和手机审阅），团队图的历史与回滚接口也没有页面用 | `frontend/workspace/src/surfaces/operations/`（D8 后） | S6 的 Review 与「历史版本」 | 否 |
+| R1-20 | 驾驶舱在手机平台上不再有 Agent 分支（已经没有可在手机上显示的 Agent 页面）；手机应用自己的 Agent 页签不变 | `frontend/frontend-core/src/surface.ts` 的 `MOBILE_SURFACES` | 与 07-14 手机端一起定 | 否 |
+| R1-21 | `tools/verification/deployment_contract/wire-baseline.json` 只能对着活的服务重新生成，第一轮是手工删的；它本来就缺 reconciliation 和 agent 的条目 | `tools/verification/deployment_contract/wire-baseline.json` | 在测试机上重新生成一次 | 系统 |
+| R1-22 | 测试机上还没做的验收：每个新动作在真实 Agent（至少 Claude Code、Codex）里完整执行一次；已有实例从旧版本升级（删除迁移与图节点退役）；旧客户端连新服务端；客户端带着持久表的升级 | 实施计划第十三节 | 交测试机 | 系统 |
 
 ## 一、背景
 
@@ -95,12 +168,12 @@
 
 | 编号 | 问题 | 证据 | 第一轮之后的状态 | 第二轮建议 | 涉及范围 |
 |---|---|---|---|---|---|
-| 01-1 | 目录绑定已停用，但依赖它的「执行工作目录」整套还在；新登记的目录永远停在 `observed`，选择和确认必然失败 | `adapters/objectdb_binding_repository.py:1-6`；`application/workspace.py:129-133,145`、`:287-291`、`:323-331`；`distribution/cli/oc:1419-1433` | 部分解决。设计稿 8.2「执行工作区（2 张表、3 个 Tool、8 条路由）」和残留表 `project_binding_ticket` 删除。设计稿没有点名的：`domain/binding.py` 的两个类、`record-knowledge-receipt`、命令行 `oc workspace observe` | 删。核对这三样是否一并消失，没有就补删 | 否 |
-| 01-2 | 有几张表只有建表语句，没有读写或只读不写 | `object_db.py:172-205`；`account/adapters/project_view.py:29`；`object_db.py:274`；`automation/adapters/sql_repository.py:49-57` | 部分解决。`project_adoption_*`、`project_member` 随设计稿 8.2「残留表」删除。剩下：`project_automation_policy`（先建后删的建表语句）、`project_tree_cutover`（一次性迁移标记） | 删建表语句；迁移标记待定，看老库升级是否还要它 | 否 |
-| 01-3 | 一批代码没有任何调用方，其中两个方法一调用就报错 | `adapters/documents.py`、`adapters/resources.py`；`capabilities/context.py`；`application/workspace.py:219`、`:234`；`application/service.py:44-55`；`domain/policies.py:70`；`capabilities/project/domain.yaml:18` | 部分解决。`workspace.py` 的两个函数应随执行工作区删除（设计稿 8.2，需核对）。其余不在设计稿里 | 删。都是死代码 | 否 |
-| 01-4 | 一批 HTTP 路由没有前端调用；Agent 的令牌又被这些路由拒绝，所以没有任何使用者 | `space.api.ts:28`；`space.queries.ts:20-25`；`query/views/work.ts:143`；`http_api/application.py:146-148` | 部分解决。工作区相关的路由和 `project-context` 两条随设计稿 8.2 删除。剩下：`POST /v1/projects`、`POST /v1/project-knowledge/promotions`、`POST /v1/project-knowledge/receipt`、`GET /v1/project-documents/target`、`POST /v1/project-resources/ingest-adr` | 删，或者明确给谁用。`POST /v1/projects` 见 01-6 | 否 |
+| 01-1 | 目录绑定已停用，但依赖它的「执行工作目录」整套还在；新登记的目录永远停在 `observed`，选择和确认必然失败 | `adapters/objectdb_binding_repository.py:1-6`；`application/workspace.py:129-133,145`、`:287-291`、`:323-331`；`distribution/cli/oc:1419-1433` | **第一轮实际：已全部消失：`domain/binding.py`、`record-knowledge-receipt`、`oc workspace observe` 也已删除（D2、D4）。** 部分解决。设计稿 8.2「执行工作区（2 张表、3 个 Tool、8 条路由）」和残留表 `project_binding_ticket` 删除。设计稿没有点名的：`domain/binding.py` 的两个类、`record-knowledge-receipt`、命令行 `oc workspace observe` | 删。核对这三样是否一并消失，没有就补删 | 否 |
+| 01-2 | 有几张表只有建表语句，没有读写或只读不写 | `object_db.py:172-205`；`account/adapters/project_view.py:29`；`object_db.py:274`；`automation/adapters/sql_repository.py:49-57` | **第一轮实际：`project_adoption_*` 已删；`project_member` 没删（客户端升级检查的持久表），只删了读取方。** 部分解决。`project_adoption_*`、`project_member` 随设计稿 8.2「残留表」删除。剩下：`project_automation_policy`（先建后删的建表语句）、`project_tree_cutover`（一次性迁移标记） | 删建表语句；迁移标记待定，看老库升级是否还要它 | 否 |
+| 01-3 | 一批代码没有任何调用方，其中两个方法一调用就报错 | `adapters/documents.py`、`adapters/resources.py`；`capabilities/context.py`；`application/workspace.py:219`、`:234`；`application/service.py:44-55`；`domain/policies.py:70`；`capabilities/project/domain.yaml:18` | **第一轮实际：`capabilities/context.py` 与 `workspace.py` 已删（D2、D3）。** 部分解决。`workspace.py` 的两个函数应随执行工作区删除（设计稿 8.2，需核对）。其余不在设计稿里 | 删。都是死代码 | 否 |
+| 01-4 | 一批 HTTP 路由没有前端调用；Agent 的令牌又被这些路由拒绝，所以没有任何使用者 | `space.api.ts:28`；`space.queries.ts:20-25`；`query/views/work.ts:143`；`http_api/application.py:146-148` | **第一轮实际：`POST /v1/project-knowledge/receipt`、`GET /v1/project-documents/target` 已删（D4）；剩 `POST /v1/projects`、`POST /v1/project-knowledge/promotions`、`ingest-adr`。** 部分解决。工作区相关的路由和 `project-context` 两条随设计稿 8.2 删除。剩下：`POST /v1/projects`、`POST /v1/project-knowledge/promotions`、`POST /v1/project-knowledge/receipt`、`GET /v1/project-documents/target`、`POST /v1/project-resources/ingest-adr` | 删，或者明确给谁用。`POST /v1/projects` 见 01-6 | 否 |
 | 01-5 | 同一批项目文件有四条读路径、四个名字（Context / Resource / Document / Space file），路径写法也有三种 | `application/service.py:208-209`、`:206-207`；`adapters/content_storage.py:52`；`space/domain/paths.py:62-71` | 部分解决。`project-context` 这组重复接口随设计稿 8.2 删除。还剩三条：MCP `project/resource`、HTTP `/v1/project-resources`、HTTP `/v1/space/tree` 和 `/file`。设计稿第十二节把它列为未覆盖 | 并。定一个名字、一种路径写法；空间直读是否保留要单独决定 | 否 |
-| 01-6 | 页面和 Agent 能做的事不对称：删除、移动、建目录、上传只有页面能做；暂停、恢复只有 Agent 能做；新建项目的 HTTP 路由存在但前端主动拒绝，提示语还在讲已停用的目录绑定 | `actions/organize.md:13`；`query/views/routes.ts:153-154`；`capabilities/project/role.py:47-72` | 部分解决。归档补页面接口（设计稿 5.1、第十节第 3 点）；意图图删除后那一项不对称消失；工作区命名错位随执行工作区消失。剩下：移动和回收归谁（设计稿只说「给 Agent 或明确只归页面」）、暂停和恢复没有页面入口、新建项目的拒绝提示语、`exposure` 参数只有 HTTP 能设 | 修。逐项定归属，改掉过时提示语 | 否 |
+| 01-6 | 页面和 Agent 能做的事不对称：删除、移动、建目录、上传只有页面能做；暂停、恢复只有 Agent 能做；新建项目的 HTTP 路由存在但前端主动拒绝，提示语还在讲已停用的目录绑定 | `actions/organize.md:13`；`query/views/routes.ts:153-154`；`capabilities/project/role.py:47-72` | **第一轮实际：暂停、恢复、归档已有页面接口 `POST /v1/projects/pause`、`resume`、`archive`（S3）；移动、回收仍只有页面能做。** 部分解决。归档补页面接口（设计稿 5.1、第十节第 3 点）；意图图删除后那一项不对称消失；工作区命名错位随执行工作区消失。剩下：移动和回收归谁（设计稿只说「给 Agent 或明确只归页面」）、暂停和恢复没有页面入口、新建项目的拒绝提示语、`exposure` 参数只有 HTTP 能设 | 修。逐项定归属，改掉过时提示语 | 否 |
 | 01-8 | Agent 写文件不带 etag 时会直接覆盖，说明里却写的是「可选的冲突检查」；二进制上传不带 etag 时反而是「只能新建」，两种写法语义相反 | `adapters/project_files.py:397-413`；`platform/context_storage.py:101-113`、`:133` | 仍然存在 | 修。第一轮之后正文可以在页面就地编辑，人和 Agent 同时改的机会变多，覆盖风险更高 | 否 |
 | 01-9 | 删除后找回有两套：项目回收站和空间历史。删一个文件同时进两处；回收站不能清空，还占配额 | `project_files.py:279-306` | 仍然存在。设计稿第十二节把它列为未覆盖；设计稿 5.1 保留了「回收」和「历史」两个动作 | 并。留一套 | 否 |
 | 01-10 | 哪些目录可以编辑，三处定义不一致（空间视图、前端、服务端） | `space/domain/paths.py:17`；`query/views/work.ts:162-193`；`application/service.py:305-307` | 仍然存在（不确定）。第一轮把内容并成一棵目录树，必须给出一个答案，但设计稿没有写是哪一个 | 修。以服务端为准定一处，前端不再自己校验。与 07-1 一起做 | 否 |
@@ -136,13 +209,13 @@
 | 02-2 | 4 张旧表已被迁移删除，但建表语句还留在基线里：`task_session_binding`、`automation_attempt_binding`、`automation_runner`、`automation_lane` | `platform/persistence/object_db.py:210-273, 387-389`；`modules/automation/adapters/sql_repository.py:50-67` | 仍然存在 | 删。与 04-16、05-F10 是同一批表 | 自动化 |
 | 02-4 | 已退役的三个路由字段 `lane_ref`、`hand_ref`、`host_selector` 还在签名和元数据里，每次编辑都写三个空串 | `service.py:872-873, 1026-1028, 1672-1678`、`:1718-1721`；`projection.py:17-19` | 仍然存在 | 删 | 否 |
 | 02-5 | 页面建任务能传 Agent 传不了的内部参数，因为通用路由把请求体原样传进去 | `http_api/routing.py:112-114`；`service.py:863-880`；`capabilities/work/role.py:57-77` | 仍然存在。「新建任务」在第一轮登记为直接执行的动作，仍然走这条路由 | 修。HTTP 入参加白名单 | 否 |
-| 02-6 | 完成任务有两套规则：自动任务必须有结果和 PASS 行，人不能手动完成；手动任务只看权限，不看任何证据。其中「证据闸门」分支永远走不到 | `service.py:1119-1130`；`bootstrap/services.py:349` | 部分解决。走不到的分支随设计稿 8.2「走不到的完成规则分支」删除。两套规则本身还在 | 待定。先定手动任务完成要不要看证据 | 否 |
+| 02-6 | 完成任务有两套规则：自动任务必须有结果和 PASS 行，人不能手动完成；手动任务只看权限，不看任何证据。其中「证据闸门」分支永远走不到 | `service.py:1119-1130`；`bootstrap/services.py:349` | **第一轮实际：走不到的分支已删（D10）。** 部分解决。走不到的分支随设计稿 8.2「走不到的完成规则分支」删除。两套规则本身还在 | 待定。先定手动任务完成要不要看证据 | 否 |
 | 02-7 | 卡住的任务不能直接标完成，报错说「依赖没完成」，有误导 | `service.py:1131-1132, 1645-1651` | 仍然存在。第一轮任务对象有「改状态」动作，会直接碰到 | 修 | 否 |
 | 02-8 | 「卡住」消息写「把任务移回待办即可重新派发」，但手动移回待办并不会解决这条消息 | `application/lease_messages.py:117`；`leases.py:723, 947`；`service.py:1106-1137` | 仍然存在 | 修。改文案或让移回待办真的解决消息 | 自动化（消息） |
 | 02-9 | 人手动关掉任务时，Agent 手里的租约不会立刻结束；如果正在等人回答，它会在「正在执行」里最多挂 7 天 | `leases.py:386-389, 472-473, 482-495`；`policies/task_lease.py:69`；`leases.py:888` | 仍然存在 | 修。关任务时同时收回租约 | 否 |
 | 02-10 | 两个标着「只读」的操作其实会写：`dispatch-status` 会让租约过期并发提醒消息，`task-lease` 会让租约过期 | `leases.py:1182, 1189`、`:992`；`role.py:152-158, 193-199` | 仍然存在 | 修。要么改标记，要么把写入挪走 | 否 |
 | 02-11 | 同一批任务有 9 种读法；看板、记录页、完整图只有页面有，Agent 没有看板 | `http_api/work.py:25-29` | 仍然存在。设计稿第十二节把它列为未覆盖。删除无调用方路由后（02-12）数量可能减少，以代码为准 | 并 | 否 |
-| 02-12 | 7 条路由没有前端调用。后果：页面看不到也写不了评论，改不了任务标题和描述 | `changes.py:132` | 部分解决。无调用方的路由随设计稿 8.2「无调用方的路由」删除。剩下的问题：第一轮任务对象有「补充说明」动作，它是不是评论、标题和描述能不能改，设计稿没有写 | 待定。核对「补充说明」落在哪条接口；定标题和描述由谁改 | 否 |
+| 02-12 | 7 条路由没有前端调用。后果：页面看不到也写不了评论，改不了任务标题和描述 | `changes.py:132` | **第一轮实际：「补充说明」= `POST /v1/work/comments`（S3 新加，任务不必被持有）；`POST /v1/work/tasks/update` 已删（D10），页面不能改标题和描述。** 部分解决。无调用方的路由随设计稿 8.2「无调用方的路由」删除。剩下的问题：第一轮任务对象有「补充说明」动作，它是不是评论、标题和描述能不能改，设计稿没有写 | 待定。核对「补充说明」落在哪条接口；定标题和描述由谁改 | 否 |
 | 02-13 | 页面和 Agent 能做的事不对称：规划和整套领取协议只有 Agent 有；升级团队档案版本、手动清扫、移除机器、看板、完整图只有页面有 | `routes.py:40`、`:52`、`:53` | 仍然存在。设计稿第十节第 3 点只点名了项目的不对称 | 待定。逐项定归属 | 否（移除机器涉及自动化） |
 | 02-14 | `GET /v1/work/context` 默认只读 500 字节；前端显式传了大数所以没暴露 | `http_api/work.py:35-36, 58` | 仍然存在 | 修 | 否 |
 | 02-15 | 同一域内无权限的错误码不一致：专用控制器回 404，通用路由回 403 | `http_api/query.py:36-37`；`http_api/routing.py:124-125` | 仍然存在 | 修。与 01-18 同一处 | 否 |
@@ -152,7 +225,7 @@
 | 02-20 | 回答问题、下指令各有 3 个入口（Agent 的 Tool、页面路由、中控的转达）；建任务也有 3 个入口，中控那个默认值不同 | `role.py:164-190`；`modules/automation/application/service.py:545-566`、`:483` | 仍然存在。Review 用的是页面那一个入口（设计稿第六节） | 并。中控的入口随自动化那一轮定 | 自动化（中控） |
 | 02-21 | Agent 的在场记录只增不减：普通 Agent 自报后永远留在名册里；名册另一半来自账号授权，两处拼接 | `leases.py:1267-1274`、`:1087-1121`；`bootstrap/services.py:562` 与 `:576` | 仍然存在。与 05-F3 是同一件事 | 修。给在场记录一个过期或删除途径 | 连接 |
 | 02-22 | 评论分不清是人写的还是 Agent 代写的 | `service.py:1274-1276`；`leases.py:218-228` | 仍然存在 | 修。Activity 要显示「谁」，评论应记来源 | 否 |
-| 02-23 | 动作的步骤和实际规则对不上：`work/tidy` 让 Agent 手动标完成，但自动任务会被拒绝；`work/explain` 读不到真正的结果文件；`work/next` 用了低效的读法 | `actions/tidy.md`；`service.py:1114-1118`；`actions.py:20-21` | 部分解决。`work/next` 随设计稿 8.2 取消。`work/tidy` 和 `work/explain` 两处仍在；设计稿保留了这两个动作，没有说改写 | 修这两份步骤文档 | 否 |
+| 02-23 | 动作的步骤和实际规则对不上：`work/tidy` 让 Agent 手动标完成，但自动任务会被拒绝；`work/explain` 读不到真正的结果文件；`work/next` 用了低效的读法 | `actions/tidy.md`；`service.py:1114-1118`；`actions.py:20-21` | **第一轮实际：`work/next` 已删（D10）；`work/tidy`、`work/explain` 的步骤没改。** 部分解决。`work/next` 随设计稿 8.2 取消。`work/tidy` 和 `work/explain` 两处仍在；设计稿保留了这两个动作，没有说改写 | 修这两份步骤文档 | 否 |
 | 02-24 | 规划提交不是一个事务，任务逐个创建，中途失败靠重试去重；`brief.md` 小节名和实际写入的内容对不上 | `service.py:779-850`、`:783, 927, 1537` | 仍然存在 | 修或写明限制 | 否 |
 | 02-25 | 旧时代用语残留：「Task Sessions」、`SPRITE_ONLINE_SECONDS`、`cockpit://work/dispatch`、`task://lease/…` 与 `work://task/…` 两种引用 | `role.py:230-232`；`application/task_context.py:80`；`publication.py:22-25`；`leases.py:54`；`bootstrap/services.py:842`；`domain.yaml:19`；`lease_messages.py:40` | 仍然存在 | 修。放在命名统一那一批里 | 否 |
 | 02-26 | 租约事件的种类没有约束：常量定义了 11 种，表里是自由文本，写入不校验 | `policies/task_lease.py:38-41`；`objectdb_leases.py:236-245` | 仍然存在。任务对象的「进展」时间线读这些事件 | 修 | 否 |
@@ -164,8 +237,8 @@
 
 | 编号 | 问题 | 证据 | 第一轮之后的状态 | 第二轮建议 | 涉及范围 |
 |---|---|---|---|---|---|
-| 02-3 | `work_board` 表只写不读 | `objectdb_store.py:284-287` | 随第一轮消失。设计稿 8.2「残留表：`work_board`」。注意原文说它还是外键目标 | 核对已删，外键已处理 | 否 |
-| 02-16 | 13 个上下文 Tool 节点只有 5 个实现，同一个 Tool 挂了 2 到 4 处 | `capabilities/work/execution.py:28-29`；`publication.py:31, 51` | 随第一轮消失。设计稿 8.2「重复的上下文 Tool 节点」 | 核对节点数。普通任务和 Root 任务两套执行角色是否也并了，设计稿没有说 | 否 |
+| 02-3 | `work_board` 表只写不读 | `objectdb_store.py:284-287` | **第一轮实际：表没删：`work_task`、`work_task_lease` 以外键引用它，且它在客户端升级检查的持久表里；写入保留。见 0.3 节。** 随第一轮消失。设计稿 8.2「残留表：`work_board`」。注意原文说它还是外键目标 | 核对已删，外键已处理 | 否 |
+| 02-16 | 13 个上下文 Tool 节点只有 5 个实现，同一个 Tool 挂了 2 到 4 处 | `capabilities/work/execution.py:28-29`；`publication.py:31, 51` | **第一轮实际：只删了 2 个重复的 `read-context` 节点（D10）；普通与 Root 两套执行角色仍各挂 list/read/append-notes 与 write/append-result（10 个节点对应 5 个实现）。** 随第一轮消失。设计稿 8.2「重复的上下文 Tool 节点」 | 核对节点数。普通任务和 Root 任务两套执行角色是否也并了，设计稿没有说 | 否 |
 
 ## 五、团队
 
@@ -180,27 +253,27 @@
 |---|---|---|---|---|---|
 | 03-5.1-1（自编） | 花名册只读的 5 个 Tool 和 3 条路由是必需的 | `oc_app/modules/work/application/service.py:1402-1404`；`oc_app/capabilities/project/type_role.py:29-33` | 仍然存在。这是保留项，设计稿 5.4 的成员列表靠它 | 留。两种读法是否合并见 03-5.5-9 | 否 |
 | 03-5.1-2（自编） | 角色 `area`、`goal` 是必需的，项目类型靠它们解析 | `mod/application/service.py:73-111` | 仍然存在。保留项 | 留。与 01-15 的旧字段兼容层一起看项目类型到底从哪里来 | 否 |
-| 03-5.1-3（自编） | 草案的 5 个 Tool 和 5 条路由是「改团队」唯一的受审入口 | 见原文 | 部分解决。审核入口并进 Review，要求只留一处批准（设计稿第六节）。Tool 和路由保留 | 留。核对批准确实只剩一处 | 否 |
-| 03-5.1-4（自编） | 版本的 4 条路由（`/v1/graph/status`、`history`、`diff`、`revert`）是否必需，取决于团队能不能在运行期改 | `ops/team-versions.tsx` | 部分解决。治理页删除，回滚变成成员对象上的「历史版本」动作（设计稿 8.1、8.2）。4 条路由保留 | 留 | 否 |
+| 03-5.1-3（自编） | 草案的 5 个 Tool 和 5 条路由是「改团队」唯一的受审入口 | 见原文 | **第一轮实际：批准只剩一条路径（S3）。** 部分解决。审核入口并进 Review，要求只留一处批准（设计稿第六节）。Tool 和路由保留 | 留。核对批准确实只剩一处 | 否 |
+| 03-5.1-4（自编） | 版本的 4 条路由（`/v1/graph/status`、`history`、`diff`、`revert`）是否必需，取决于团队能不能在运行期改 | `ops/team-versions.tsx` | **第一轮实际：4 条路由保留；页面接入要等 S6 的「历史版本」。** 部分解决。治理页删除，回滚变成成员对象上的「历史版本」动作（设计稿 8.1、8.2）。4 条路由保留 | 留 | 否 |
 | 03-5.1-5（自编） | 两个引导动作 `team/consult`、`team/capture` 是必需的 | `cap/actions.py:4-21` | 仍然存在。保留项；`team/consult` 的按钮名改为「问问谁合适」 | 留 | 否 |
-| 03-5.1-8（自编） | 用量统计（3 张 `oc_usage_*` 表、2 个后台进程、1 个命令行）没有任何界面或 Agent 入口能读到 | 见原文 | 部分解决。三张表随设计稿 8.2「残留」删除。设计稿没有点名写入方：2 个后台进程、1 个命令行、遥测接收服务 | 删。核对写入方已一并删除，否则会往不存在的表里写 | 否 |
+| 03-5.1-8（自编） | 用量统计（3 张 `oc_usage_*` 表、2 个后台进程、1 个命令行）没有任何界面或 Agent 入口能读到 | 见原文 | **第一轮实际：表和写入方（定时、遥测接收、命令行）都已删（D10）。** 部分解决。三张表随设计稿 8.2「残留」删除。设计稿没有点名写入方：2 个后台进程、1 个命令行、遥测接收服务 | 删。核对写入方已一并删除，否则会往不存在的表里写 | 否 |
 | 03-5.1-10（自编） | 39 个业务角色里有 37 个不是产品必需的，是自带的岗位模板；它们的 116 个工具全部要外部服务才能用 | 见原文 | 部分解决。116 个工具随设计稿 8.2 删除；角色按已定结论保留。设计稿第十一节第 3 点未决：是否还显示「它原本配套的工具」 | 待定。37 个角色之间的近似重复见 03-5.5-7 | 否 |
-| 03-5.2-1 | 多数草案在服务器上无法批准：批准前必须做图审查，图审查只接受 `oc.team-graph-draft/1` 格式，而自动产生草案的路径写的都不是这个格式，动作说明也没告诉 Agent 这个格式 | `mod/application/service.py:361-364`；`oc_app/bootstrap/graph_team_drafts.py:192-195`；`mod/application/ops_service.py:256-266`；`mod/application/acquisition.py:571-581`；`oc_app/modules/reconciliation/application/service.py:722-732` | 部分解决。设计稿第六节和第十节第 7 点要求 `team/capture` 和「招新成员」产出能通过的格式；演化运行和能力建设两条产生草案的路径随 8.2 删除。剩下：知识同步（对账）产生的团队草案，会话归档后是否还产生、格式是否修了，设计稿没有写 | 修。核对三件事：`team/capture` 的草案能批准、「招新成员」的草案能批准、会话归档不再产生批不了的草案 | 否 |
+| 03-5.2-1 | 多数草案在服务器上无法批准：批准前必须做图审查，图审查只接受 `oc.team-graph-draft/1` 格式，而自动产生草案的路径写的都不是这个格式，动作说明也没告诉 Agent 这个格式 | `mod/application/service.py:361-364`；`oc_app/bootstrap/graph_team_drafts.py:192-195`；`mod/application/ops_service.py:256-266`；`mod/application/acquisition.py:571-581`；`oc_app/modules/reconciliation/application/service.py:722-732` | **第一轮实际：S3 已修：托管团队拒收非 `oc.team-graph-draft/1` 的草案（含知识同步的团队落点），`team/capture`、`team/hire`、`team/organize` 的过程写明了格式；没在真实 Agent 上跑过。** 部分解决。设计稿第六节和第十节第 7 点要求 `team/capture` 和「招新成员」产出能通过的格式；演化运行和能力建设两条产生草案的路径随 8.2 删除。剩下：知识同步（对账）产生的团队草案，会话归档后是否还产生、格式是否修了，设计稿没有写 | 修。核对三件事：`team/capture` 的草案能批准、「招新成员」的草案能批准、会话归档不再产生批不了的草案 | 否 |
 | 03-5.2-2 | `team/ops/govern` 的说明写「批准不改线上团队」，实际批准后同一请求内就发布到运行图 | `cap/ops.py:60`；`service.py:388-391`；`graph_team_drafts.py:230` | 仍然存在（不确定）。治理页面删除，但这个 MCP 角色和它的说明是否保留，设计稿没有写；批准接口本身保留 | 修说明。Review 里的 Accept 文案也要说清「立即生效」 | 否 |
-| 03-5.2-3 | 两处界面批准时不做图审查，选「批准」会报错：建设记录页和手机审阅页 | `frontend/workspace/src/surfaces/operations/team-acquisition.tsx:100`；`frontend/web/src/mobile-next/MobileReviewsSurface.tsx:135`；`team-operations.tsx:295-301` | 部分解决。建设记录页随设计稿 8.2 删除；桌面统一到 Review。手机审阅页没有设计（设计稿第十一节第 4 点） | 修手机审阅页，或在手机上暂时去掉批准 | 否 |
+| 03-5.2-3 | 两处界面批准时不做图审查，选「批准」会报错：建设记录页和手机审阅页 | `frontend/workspace/src/surfaces/operations/team-acquisition.tsx:100`；`frontend/web/src/mobile-next/MobileReviewsSurface.tsx:135`；`team-operations.tsx:295-301` | **第一轮实际：手机审阅已改走同一条批准路径（S3）。** 部分解决。建设记录页随设计稿 8.2 删除；桌面统一到 Review。手机审阅页没有设计（设计稿第十一节第 4 点） | 修手机审阅页，或在手机上暂时去掉批准 | 否 |
 | 03-5.2-4 | `list-resources` 的说明多写了一项（MCP connectors），实现只返回 skill 和 cc-plugin | `cap/ops.py:82`；`service.py:113-124` | 仍然存在 | 修说明 | 否 |
 | 03-5.2-5 | `create-draft` 的 `project` 默认值写死 `one-creator` | `cap/ops.py:124`；`service.py:205,221`；`mod/domain/ops.py:42`；`mod/application/ops_service.py:153` | 仍然存在。任务集里的 `one-creator-team` 随演化删除，`create-draft` 这处还在 | 修。对别的用户没有意义。与 05-F6 同名问题一起做 | 否 |
-| 03-5.2-7 | 界面提交团队意图时的文案还是旧架构，提到已不存在的 `team_upsert` 和 `validate_roster` | `frontend/workspace/src/query/views/routes.ts:126-127` | 仍然存在（不确定）。团队页面重做，这段是否还用，设计稿没有提 | 删或改文案 | 否 |
-| 03-5.3-5（自编） | 用量采集依赖外部的网关指标端口和宿主机 cron，遥测接收是独立服务，都不在 OC 进程内 | 见原文 | 部分解决。同 03-5.1-8：表删了，采集方设计稿没有点名 | 删。与 03-5.1-8 一起核对 | 否 |
+| 03-5.2-7 | 界面提交团队意图时的文案还是旧架构，提到已不存在的 `team_upsert` 和 `validate_roster` | `frontend/workspace/src/query/views/routes.ts:126-127` | **第一轮实际：这段文案已随 `query/views/intents.ts` 删除（D1）。** 仍然存在（不确定）。团队页面重做，这段是否还用，设计稿没有提 | 删或改文案 | 否 |
+| 03-5.3-5（自编） | 用量采集依赖外部的网关指标端口和宿主机 cron，遥测接收是独立服务，都不在 OC 进程内 | 见原文 | **第一轮实际：已删（D10）。** 部分解决。同 03-5.1-8：表删了，采集方设计稿没有点名 | 删。与 03-5.1-8 一起核对 | 否 |
 | 03-5.3-6（自编） | ExpertCompose：服务进程设了相关变量会拒绝启动；614 行的写入器在服务里永远不会被构造 | `services.py:240-242`；`mod/adapters/expertcompose.py:192` | 仍然存在 | 删。只留一次性导入真正需要的读取部分，或者整个删 | 否 |
-| 03-5.4-6（自编） | 飞书（lark）绑定：合同、24 个生成类、网关目标都在，没有任何角色引用 | `cap/external_mcp/contracts/lark.json`；`generated/lark.py`；`targets.yaml`；`channel.py:61` | 仍然存在（不确定）。设计稿 8.2 删的是「116 个 Tool、7 个外部绑定」，lark 不在这 7 个里 | 删。应该和外部绑定一起清掉 | 否 |
-| 03-5.4-7（自编） | 3 个生成的代理模块（29 个类）运行期没人导入 | `cap/external_mcp/generated/context7.py`、`playwright.py`、`github_mcp.py` | 仍然存在（不确定）。它们不在 116 个运行节点里，设计稿没有点名 | 删。核对 `cap/external_mcp/` 整个目录是否还有存在理由 | 否 |
-| 03-5.4-8（自编） | 旧路由对照表和白名单函数没有调用方 | `cap/tools/__init__.py:29-66` | 仍然存在（不确定）。`cap/tools/` 是外部工具的手写包装，按理随 116 个工具删除，设计稿没有点名 | 删 | 否 |
+| 03-5.4-6（自编） | 飞书（lark）绑定：合同、24 个生成类、网关目标都在，没有任何角色引用 | `cap/external_mcp/contracts/lark.json`；`generated/lark.py`；`targets.yaml`；`channel.py:61` | **第一轮实际：`lark.json` 等已随外部工具转发删除（D9）。** 仍然存在（不确定）。设计稿 8.2 删的是「116 个 Tool、7 个外部绑定」，lark 不在这 7 个里 | 删。应该和外部绑定一起清掉 | 否 |
+| 03-5.4-7（自编） | 3 个生成的代理模块（29 个类）运行期没人导入 | `cap/external_mcp/generated/context7.py`、`playwright.py`、`github_mcp.py` | **第一轮实际：已删（D9，整个 `external_mcp/`）。** 仍然存在（不确定）。它们不在 116 个运行节点里，设计稿没有点名 | 删。核对 `cap/external_mcp/` 整个目录是否还有存在理由 | 否 |
+| 03-5.4-8（自编） | 旧路由对照表和白名单函数没有调用方 | `cap/tools/__init__.py:29-66` | **第一轮实际：已删（D9，整个 `capabilities/team/tools/`）。** 仍然存在（不确定）。`cap/tools/` 是外部工具的手写包装，按理随 116 个工具删除，设计稿没有点名 | 删 | 否 |
 | 03-5.4-9（自编） | 角色地图导出只能当命令行跑，产品内没有调用方 | `cap/source_pack.py` | 仍然存在 | 删，或移到开发工具目录 | 否 |
 | 03-5.4-10（自编） | Skill `finding-unknowns` 没有角色使用，不出现在节点里 | `cap/skills/knowledge.py:18-31` | 仍然存在 | 删 | 否 |
-| 03-5.4-11（自编） | `mod/adapters/` 下 5 个文件只有一行别名，名字叫文件系统，实际指向 SQL 实现 | `filesystem.py`、`ops_filesystem.py`、`acquisition_filesystem.py`、`learning_filesystem.py`、`usage.py` | 仍然存在（不确定）。其中几个对应的功能（演化、建设、学习、用量）在第一轮删除，别名文件是否跟着删，设计稿没有说 | 删 | 否 |
+| 03-5.4-11（自编） | `mod/adapters/` 下 5 个文件只有一行别名，名字叫文件系统，实际指向 SQL 实现 | `filesystem.py`、`ops_filesystem.py`、`acquisition_filesystem.py`、`learning_filesystem.py`、`usage.py` | **第一轮实际：四个已删；只剩 `filesystem.py` 一个别名。** 仍然存在（不确定）。其中几个对应的功能（演化、建设、学习、用量）在第一轮删除，别名文件是否跟着删，设计稿没有说 | 删 | 否 |
 | 03-5.4-12（自编） | 产品源清单里有陈旧条目，列着不存在的文件 | `deployment/product-source-manifest.json:77`、`:249` | 仍然存在 | 修。第一轮删了很多文件，清单要整体重对一遍 | 否 |
-| 03-5.4-13（自编） | 用量里 4 种「漏斗」事件只在定义和自测里出现，没人写入 | `mod/domain/usage.py:9-11` | 仍然存在（不确定）。同 03-5.1-8，设计稿只点名了表 | 删 | 否 |
+| 03-5.4-13（自编） | 用量里 4 种「漏斗」事件只在定义和自测里出现，没人写入 | `mod/domain/usage.py:9-11` | **第一轮实际：已删（D10）。** 仍然存在（不确定）。同 03-5.1-8，设计稿只点名了表 | 删 | 否 |
 | 03-5.5-2（自编） | 建草案有两个入口 `create_draft` 和 `submit_draft`，字段几乎相同，权限和来源限制不同 | `service.py:203-249` | 仍然存在。`submit_draft` 的来源只允许 construction 或 reconciliation，建设流水线删除后只剩一个来源 | 并 | 否 |
 | 03-5.5-7（自编） | 角色之间近似重复：`dev` 与 `dev-codex`、`code-reviewer` 与 `code-reviewer-codex` 只差运行时；4 个 `*-operator` 只差运行时；`team-consult` 角色与 `team/consult` 动作同题 | 见原文 | 仍然存在。内置成员按已定结论保留；去掉外部工具后，这些成员之间的差别更小 | 并。用户在成员列表里会直接看到这些重复 | 否 |
 | 03-5.5-8（自编） | 角色地图有两个数据源：静态文件和运行图实时片段，现场拼 | `oc_app/http_api/server_info.py:38-51` | 仍然存在 | 并 | 系统 |
@@ -242,7 +315,7 @@
 | 05-F2 | 移除托管电脑时吊销凭据的路径写错，服务器回 404，客户端把错误吞掉。机器从名单消失，凭据仍然有效，还会作为一条「未登记」Agent 重新出现。（按代码推断，未实际运行验证） | `http_api/account.py:428-436`；`frontend/workspace/src/query/agent.api.ts:25`；`frontend/client/host/main.cjs:381` | 仍然存在。设计稿第九节第 4 点：不处理，但不应被遗忘 | 修。两处调用改成 `/v1/account/hands/<label>`；客户端不要吞错误。同 06-F4、08-B1 | 连接 |
 | 05-F3 | 「一个 Agent」没有单一身份：名单行由凭据加在场记录拼成；换一把凭据就多一行，旧行永远留着。同一批 Agent 显示在五处 | `leases.py:1274`；`agent-connections.tsx`；`provider-surface.tsx`；`system-surface.tsx:195`；`machines.tsx`；`ConnectionApplication.tsx:255`；`capabilities/agent/role.py:3-7` | 部分解决。「外部 Agent」页删除，Agent 集合页成为主入口（设计稿 5.3、8.1、8.2）。剩下：身份仍由两处拼成，在场记录没有删除途径，另外三处（程序访问、托管中的电脑、客户端引导计数）仍各读各的 | 并。先给 Agent 一个稳定的身份，再让各处读同一份。与 02-21、08-A3 一起做 | 连接、自动化 |
 | 05-F4 | 「定时任务」有两套互不相通的记录：Agent 自报的显示在定时页；托管程序本机配置里的显示在机器卡片上，只能用命令行配 | `schedules-surface.tsx`；`leases.py:1290-1310` | 部分解决。工作 › 项目自动化页里「机器上的定时」一块删除（设计稿 8.2 最后一行）。两套记录本身都还在；机器卡片在自动化 › 执行页，属于自动化页签之内 | 并。按已定结论，定时只在自动化 › 定时出现，机器卡片上的那套应并进去或删 | 自动化 |
-| 05-F6 | 知识同步里的一批残留：没人写的状态 `needs_rebase`；对唯一来源恒拒绝却仍然列出的 `request_changes`；已退役的排程落点；不返回覆盖记录的 `list-sources`；没人读的参数；覆盖记录的来源键；变更事件发在 `work` 域；草稿项目名写死 `one-creator` | `domain/model.py:171`；`service.py:237-241`、`:208`；`domain/model.py:96, 110, 137, 139`；`service.py:66-71, 733-735`；`frontend/workspace/src/surfaces/agent/agent-knowledge.tsx:109-112, 145, 158-160, 189`；`service.py:98-117`、`:162-163`、`:160, 454-457`、`:91-92`；`domain/model.py:93` | 部分解决。页面、排程、覆盖记录随设计稿 8.2 删除；归档完成后要发 Agent 资源的变更通知（设计稿第七节、第十节第 6 点）。决定接口 `/v1/reconciliation/decision` 保留，会话记录可能在现有运行记录上收窄（设计稿第十节第 4 点），所以 `needs_rebase`、`request_changes`、选择器的无用取值、写死的 `one-creator` 是否还在，取决于实现 | 删。逐项核对；会话记录定型后，把只为旧表单存在的字段全部去掉 | 否 |
+| 05-F6 | 知识同步里的一批残留：没人写的状态 `needs_rebase`；对唯一来源恒拒绝却仍然列出的 `request_changes`；已退役的排程落点；不返回覆盖记录的 `list-sources`；没人读的参数；覆盖记录的来源键；变更事件发在 `work` 域；草稿项目名写死 `one-creator` | `domain/model.py:171`；`service.py:237-241`、`:208`；`domain/model.py:96, 110, 137, 139`；`service.py:66-71, 733-735`；`frontend/workspace/src/surfaces/agent/agent-knowledge.tsx:109-112, 145, 158-160, 189`；`service.py:98-117`、`:162-163`、`:160, 454-457`、`:91-92`；`domain/model.py:93` | **第一轮实际：`needs_rebase`、排程落点、覆盖记录已删（D5）；`request_changes`、`list-sources` 恒空的 `agents`/`sources`、写死的 `one-creator` 还在。** 部分解决。页面、排程、覆盖记录随设计稿 8.2 删除；归档完成后要发 Agent 资源的变更通知（设计稿第七节、第十节第 6 点）。决定接口 `/v1/reconciliation/decision` 保留，会话记录可能在现有运行记录上收窄（设计稿第十节第 4 点），所以 `needs_rebase`、`request_changes`、选择器的无用取值、写死的 `one-creator` 是否还在，取决于实现 | 删。逐项核对；会话记录定型后，把只为旧表单存在的字段全部去掉 | 否 |
 | 05-F7 | 常驻上报里的一批残留：永远为空的绑定表；恒返回「不支持」的运行输出接口；没有实现的「受管 Provider」分支；无调用方的函数；一个写 Tool 有 7 到 11 个必填参数；没有任何删除，Agent 删了定时任务，OC 里记录永远留着 | `adapters/reports.py:73`；`schedules-surface.tsx:90`；`adapters/reported.py:102-104`；`application/service.py:467`、`:148-149`；`domain/model.py:28, 33, 40`；`capabilities/resident/domain.yaml:10` | 部分解决。只删「外部连接」一类（设计稿 8.2）。其余都在，因为定时页保留 | 修。定时页要用起来，上报必须简化：减少必填参数，允许删除，去掉空表和假接口。与 05-F1 一起做 | 自动化 |
 | 05-F8 | 唤醒阶梯的残留：`WAKE_LEVELS` 和旧值折叠；`reachability` 只是一个布尔值却返回 4 个字段；常量叫 `SPRITE_ONLINE_SECONDS`；一份 README 还在讲三种唤醒和不存在的文件；托管程序多传一个 `detail` 参数（是否被拒绝未核实） | `modules/work/policies/task_lease.py:32, 137-145`；`leases.py:54`；`integrations/desktop-agents/README.md:33-47`；`autopilot/oc_autopilot/oc.py:230`；`capabilities/work/claim.py:17-20` | 仍然存在。Agent 卡片仍显示「领任务方式」（设计稿 5.3） | 修。收成一个布尔值；删 README 里过时的部分；核实 `detail` 参数 | 自动化 |
 | 05-F9 | 未登记 Agent 的 `connected_at` 恒为空；种类固定写成 `mcp`，来源里的种类被丢弃 | `leases.py:1118`；`bootstrap/services.py:795-797` | 仍然存在。Agent 卡片会显示这些字段 | 修 | 连接 |
@@ -252,11 +325,11 @@
 | 05-F13 | 厂商通知适配器（WorkBuddy、Grok Bot、DuMate、QwenWork）实际没有接线，仓库里没有任何部署配置启用它们；其中一个连投递方法都没有 | `modules/notifications/adapters/agent_plugins.py:16-21`；`integrations/agent_adapters/providers.py:149-164` | 仍然存在 | 删。已定结论是 OC 不触发 Agent | 自动化 |
 | 05-F14 | 基础设施机器声明对产品用户没有意义：5 台机器是开发者自己的环境；3 个 Tool 加 1 条路由，没有前端调用 | `substrate/machines/adapters/declaration_data/core/machines.yaml` | 仍然存在 | 删。与 06-F38 一起做 | 系统 |
 | 08-A3 | 「已连接的 Agent」有三个口径（Agent 页、客户端引导、系统 › 程序访问），中控候选是第四份 | `agent-connections.tsx:102`；`ConnectionApplication.tsx:255-258`；`system-surface.tsx:195,212`；`router-surface.tsx:154` | 仍然存在。Agent 页重做但仍读同一来源，另外三处没动 | 并。与 05-F3 一起做 | 连接、系统、自动化 |
-| 08-A4 | Provider 上报在三处展示（Agent › 外部 Agent、系统 › 信息集成、手机 `/m/chat`），用了两个不同的查询键；定时页再读一次 | `provider-surface.tsx:11`；`information-connections.tsx:65`；`MobileAgentSurface.tsx:5`；`ws/query/views/routes.ts:32,64` | 部分解决。「外部 Agent」页删除。**有一处要先确认**：设计稿 8.2 说「外部连接」只有 Agent 能力页读，据此删除 `resident/connections` 的节点和 2 条路由；但本条和 04-13 写明系统 › 信息集成、手机 `/m/chat` 也读它 | 修。第一轮实施时如果只删了路由没改这两页，它们会读取失败；第二轮先核对，再决定这两页的去留 | 系统 |
+| 08-A4 | Provider 上报在三处展示（Agent › 外部 Agent、系统 › 信息集成、手机 `/m/chat`），用了两个不同的查询键；定时页再读一次 | `provider-surface.tsx:11`；`information-connections.tsx:65`；`MobileAgentSurface.tsx:5`；`ws/query/views/routes.ts:32,64` | **第一轮实际：已核实：常驻上报后端没删（D6 只删页面），系统 › 信息集成和手机端仍能读到。** 部分解决。「外部 Agent」页删除。**有一处要先确认**：设计稿 8.2 说「外部连接」只有 Agent 能力页读，据此删除 `resident/connections` 的节点和 2 条路由；但本条和 04-13 写明系统 › 信息集成、手机 `/m/chat` 也读它 | 修。第一轮实施时如果只删了路由没改这两页，它们会读取失败；第二轮先核对，再决定这两页的去留 | 系统 |
 | 08-A5 | 知识同步的计划审批有两套界面：桌面（批准 / 标记已阅 / 终止 / 继续）和手机审阅（批准 / 驳回 / 重试，多一步确认） | `agent-knowledge.tsx:70-75`；`MobileReviewsSurface.tsx:66-78` | 部分解决。桌面页面删除，批准进 Review（设计稿 8.1、8.2）。手机审阅 ›「精确更新」没有设计 | 修手机端，与手机整体一起定 | 否 |
 | 08-C4 | Agent 接入后页面用两个内部状态描述它（「由你提醒」对「自动领取 · 托管中」），并四处重复「在这个 Agent 里说“去 OC 领任务”」。这是让用户理解拉取式领任务的机制 | `agent-connections.tsx:36,83-93,119`；`dispatch.ts:108-110` | 部分解决。「去领任务」登记成动作，有按钮和那句话（设计稿 5.2）。Agent 卡片和概况仍显示「领任务方式」 | 待定。看「领任务方式」能不能换成用户的话，或者不显示 | 自动化 |
 | 08-C5 | 「让 Agent 自己干活」有三个名字：托管、自动驾驶、`oc-autopilot`。开启按钮在执行页中部，要先滚过三个任务区块；开启后还必须加项目文件夹才会领任务，只有一行提示 | `machines.tsx:64,92,149,183`；`running-surface.tsx:29,106`；`DeviceSetupApplication.tsx:10` | 仍然存在 | 修。只留「托管」一个名字；把开启放到执行页顶部 | 自动化 |
-| 08-D1 | `ProviderObservationSurface` 组件被导出但没有任何地方渲染；同文件的 `providerObservationHref` 也没有调用者 | `ws/surfaces/agent/provider-observation-surface.tsx:5-9,17-19`；`ws/surfaces/agent/index.ts:2` | 仍然存在（不确定）。Agent 页面重做时可能顺手删掉，设计稿没有点名；同文件的 `automationHref` 仍被定时页使用 | 删 | 否 |
+| 08-D1 | `ProviderObservationSurface` 组件被导出但没有任何地方渲染；同文件的 `providerObservationHref` 也没有调用者 | `ws/surfaces/agent/provider-observation-surface.tsx:5-9,17-19`；`ws/surfaces/agent/index.ts:2` | **第一轮实际：已删（D6）。** 仍然存在（不确定）。Agent 页面重做时可能顺手删掉，设计稿没有点名；同文件的 `automationHref` 仍被定时页使用 | 删 | 否 |
 
 ### 6.2 随第一轮消失
 
@@ -282,7 +355,7 @@
 | 04-6 | 说明书里的选项多于服务端真正识别的：`handling` 四个取值里 `tell` 与 `ask` 等价；`autonomy` 三个取值里 `relay` 与 `ask` 等价。差别只是给中控 Agent 的文字提示 | `model.py:287`；`service.py:465`、`:466` | 仍然存在 | 并。只留服务端真区分的取值 | 自动化 |
 | 04-7 | 决定的 `outcome=attach` 被用成两种意思：把消息并入已有任务，以及转达回答或控制任务的留痕 | `service.py:555,564` | 仍然存在 | 修。分成两个取值 | 自动化 |
 | 04-8 | 消息有两套并行的归类：写死的 `module`（决定圆点在哪个模块）和可编辑的 `type`（决定怎么处理）。用户能改后者，改不了前者 | `catalog.py:14-16` | 仍然存在 | 并 | 自动化 |
-| 04-9 | 人在页面上读「等我处理的」和 Agent 读到的可能不是同一份清单：页面读带归属判断的接口，动作 `automation/review` 读原始消息。另有 `work/next` 与它措辞几乎相同 | `capabilities/automation/inbox.py:15-17,25` | 部分解决。`work/next` 随设计稿 8.2 取消。`automation/review` 仍读原始消息；设计稿第六节只要求 Review 和页面「等你」同源，没有改这个动作 | 修。让 `automation/review` 读同一个接口 | 自动化 |
+| 04-9 | 人在页面上读「等我处理的」和 Agent 读到的可能不是同一份清单：页面读带归属判断的接口，动作 `automation/review` 读原始消息。另有 `work/next` 与它措辞几乎相同 | `capabilities/automation/inbox.py:15-17,25` | **第一轮实际：`work/next` 已删（D10）。** 部分解决。`work/next` 随设计稿 8.2 取消。`automation/review` 仍读原始消息；设计稿第六节只要求 Review 和页面「等你」同源，没有改这个动作 | 修。让 `automation/review` 读同一个接口 | 自动化 |
 | 04-10 | 消息页的读和写走两套路径：读走 `/v1/automation/…`，写（已读、推迟、确认）走 `/v1/messages/{id}/…`。原始读路由前端不用，但被 `/v1/changes` 内部使用，不能直接删 | `frontend/workspace/src/query/message.queries.ts:6`；`http_api/changes.py:118-120` | 仍然存在 | 并。统一到一套路径 | 自动化 |
 | 04-11 | 没有前端调用的路由：`GET /v1/automation/definition`、`GET /v1/automation/task-origin`、全部 8 条 `/v1/information/*` | `query/hub.api.ts:38`；`query/hub.queries.ts:27` | 仍然存在 | 删 | 自动化 |
 | 04-12 | 信息事件整条管线在原生产品里两头都是空的：入口处理器固定为空，出口进程不启动，前端零调用，默认配置指向旧容器主机名。涉及表 `information_event`、`oc_outbox`、`oc_inbox`，其中 `oc_inbox` 没有写入方 | `bootstrap/services.py:417`；`information/adapters/material_extractor.py:22`；`information/api/facade.py:18`；`outbox.py:11`；`domain/model.py:54`；`application/delivery.py:40` | 仍然存在 | 删。整条管线 | 自动化 |
@@ -401,12 +474,12 @@
 
 | 编号 | 问题 | 证据 | 第一轮之后的状态 | 第二轮建议 | 涉及范围 |
 |---|---|---|---|---|---|
-| 07-4 | 其他走不到或没人用的前端代码：`ProjectDirectory` 的三个分支；`spaceQueries.documents` 等几个查询；`acquisitionApi.promote`；`operationsApi.drafts` 只有手机用 | PD:19-28、PD:58-93、PD:182；`query/space.queries.ts:19-24`；`query/space.api.ts:28-33`；`query/acquisition.api.ts:26`；MR:131 | 部分解决。`acquisitionApi.promote` 随能力建设删除；`project-context` 的查询随接口删除（设计稿 8.2）。`ProjectDirectory` 的分支和 `documentTarget` 是否清掉，取决于页面怎么重做 | 删。重做后全仓搜一遍没人用的查询 | 否 |
+| 07-4 | 其他走不到或没人用的前端代码：`ProjectDirectory` 的三个分支；`spaceQueries.documents` 等几个查询；`acquisitionApi.promote`；`operationsApi.drafts` 只有手机用 | PD:19-28、PD:58-93、PD:182；`query/space.queries.ts:19-24`；`query/space.api.ts:28-33`；`query/acquisition.api.ts:26`；MR:131 | **第一轮实际：`acquisitionApi`、`spaceQueries.documents`、`documentTarget` 已删（D3、D4、D8）。** 部分解决。`acquisitionApi.promote` 随能力建设删除；`project-context` 的查询随接口删除（设计稿 8.2）。`ProjectDirectory` 的分支和 `documentTarget` 是否清掉，取决于页面怎么重做 | 删。重做后全仓搜一遍没人用的查询 | 否 |
 | 07-5 | 同一件事有多套实现，文案和校验强度不一致：团队草案审批三处；沉淀审核桌面和手机各一套；执行控制桌面和手机各写一遍；任务状态按钮两组；`resources/automation.md` 两个编辑入口；SkillOpt 表单出现两次 | TOp:290-309；TA:99-100；MR:134-135；SS:392；MR:116-122；LP:27-64；MT:58-78；WS:174、WS:271；MT:48；WS:334；TOp:150-190、TOp:625-658 | 部分解决。桌面的草案审批、沉淀审核统一到 Review（设计稿第六节）；任务状态按钮并进任务对象（设计稿 8.1）；SkillOpt 表单删除（设计稿 8.2）。剩下：所有「桌面一套、手机一套」的地方；`automation.md` 的两个编辑入口（工作 › 项目自动化页整体的去留，设计稿只写了删其中「机器上的定时」一块） | 并。手机端与 07-14 一起定；核对工作 › 项目自动化页还在不在 | 否（`automation.md` 涉及自动化） |
 | 07-6 | 路由核对结果：这三个页签调用的路径在服务端全部存在，没有发现调用不存在路由的控件 | `oc_app/http_api/project.py:14`；`oc_app/http_api/work.py:26-27`；`oc_app/http_api/team.py:19-20`；`oc_app/bootstrap/graph_http.py:99`；`oc_app/bootstrap/graph_managed.py:857-868`；`query/operations.queries.ts:52`；`oc_app/http_api/distribution.py:95` | 仍然存在。这一条不是问题，是一次核对的结论。第一轮删了很多路由，结论已经过期 | 修。第一轮之后把这个核对重做一遍，范围扩大到全部页签（见 08-A4 的冲突） | 否 |
 | 07-7 | `frontend/web/surfaces.yaml` 与代码不符：版式、读取的接口、动作都有写错的 | SS:442-451；SS:174-206；`query/operations.api.ts:105-111` | 仍然存在（不确定）。涉及的几个页面都被第一轮重做或删除，这份登记必须跟着改，设计稿没有提 | 修，或者删掉这份登记改为从代码生成。与 08-D9 一起做 | 否 |
 | 07-8 | 三个页签对同一类东西的布局不一致：子导航、详情呈现、「交给 Agent」的位置、成功反馈、危险操作的确认、等待和失败页、叫法 | SS:164；WS:66-68；TSh:40；TP:181；SS:184；WS:221、WS:292；TO:108；WS:93；TSh:43-68；SS:95-104；TSf:29-31；FP:136-151；TSh:39；TOp:530、TOp:566；WS:24；TD:6；SS:387、SS:391；WS:118-119 | 部分解决。统一页面模板解决了子导航、详情呈现、「交给 Agent」的位置、成功反馈（设计稿第四节、第七节）。设计稿没有写的：危险操作要不要确认、等待和失败页用哪一套、任务状态在看板和依赖图上的两套叫法、「自动驾驶」与「托管」混用 | 修。把这四项补进页面模板的规则 | 否（托管叫法涉及自动化） |
-| 07-10 | 两个链接用普通 `<a href>`，会整页加载：工作页里指向「自动化 → 执行」的链接，和建设记录里的「查看 Agent 接入」。（在桌面客户端里的表现未核实） | WS:119；`provider-surface.tsx:29`；TA:44 | 部分解决。建设记录页删除，第二个链接消失。第一个是否还在取决于工作页重做 | 修。核对 | 否 |
+| 07-10 | 两个链接用普通 `<a href>`，会整页加载：工作页里指向「自动化 → 执行」的链接，和建设记录里的「查看 Agent 接入」。（在桌面客户端里的表现未核实） | WS:119；`provider-surface.tsx:29`；TA:44 | **第一轮实际：第二个链接随能力建设页删除（D8）；第一个取决于 S6。** 部分解决。建设记录页删除，第二个链接消失。第一个是否还在取决于工作页重做 | 修。核对 | 否 |
 | 07-14 | 手机端覆盖面很窄：项目和团队没有浏览页，只有审阅；不能新建任务、改依赖、归档；没有任何「交给 Agent」按钮 | 见原文 | 仍然存在。设计稿第十一节第 4 点：手机端沿用同一套登记表，版式另定，没有设计 | 待定。先定手机要做到什么程度。与 08-A9 一起做 | 否 |
 | 08-A7 | 一级页签下的子项重复两次：侧栏导航子项和页内页签是同一组链接（Agent 3、自动化 4） | `navigation.model.ts:26-49`；`agent-surface.tsx:17-21`；`hub-surface.tsx:15-20` | 部分解决。Agent 的子页签重做成「已连接 · 接入新 Agent」（设计稿 4.2）；侧栏是否还列子项，设计稿的版式图里没有。自动化的 4 个没动 | 并。侧栏只列一级 | 自动化 |
 | 08-A9 | 手机有两套并行界面：`/cockpit` 的响应式外壳和独立的 `/m`，底栏不同；推送订阅各记一个入口，所以两边各有一个接收通知的开关 | `CockpitNextApplication.tsx:27-36`；`MobileNextApplication.tsx:23`；`notification-setup.tsx:15`；`MobileNotifications.tsx:17` | 仍然存在 | 并。留一套 | 否 |

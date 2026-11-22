@@ -4,7 +4,7 @@ title: "运行时架构"
 status: current
 summary: "OC App 持有业务与租约，原生实例监督服务进程；独立 Autopilot 在 Agent 机器轮询租约并驱动本机会话。"
 canon: runtime
-last_reconciled: "2026-11-12"
+last_reconciled: "2026-11-22"
 owns: [runtime]
 acceptance_questions:
   - "OC App、原生监督器、Autopilot 和外部 Agent 分别拥有什么？"
@@ -53,8 +53,8 @@ Task 可以关联 Project，也可以没有 Project；后者受全局派发控�
 
 ## 3. Project 与执行目录
 
-Project 是业务关联和访问边界。OC 不登记 Agent 的执行目录：Project 执行工作区和目录绑定已于
-2026-11 删除，Agent 在哪个目录工作由 Agent 自己决定。
+Project 是业务关联和访问边界。OC 不登记 Agent 的执行目录，没有 Project 执行工作区或目录绑定；
+Agent 在哪个目录工作由 Agent 自己决定。
 
 Autopilot 的 Project→本机文件夹、Agent allowlist、并发和 `full_access` 来自本机配置；
 OC 不能通过任务正文重配这些设置。工作目录、供应商 Home、实例 Storage 和账户不是同一个根。

@@ -27,7 +27,7 @@ URL 保存用户能复原的对象与视角，局部存储只保存允许的偏�
 |---|---|---|
 | 消息 | `today_view`、`msg`、`f`、`act` | 视角、消息选择和筛选 |
 | Agent | `v=agent`、`agent_view`、`agent`、`run`、`job` | 连接、知识计划或外部自动化选择 |
-| Project | `v=projects`、`obj=project:…`、`ptab`、`extension` | 项目、概况/意图/内容 |
+| Project | `v=projects`、`obj=project:…`、`ptab` | 项目、概况/内容 |
 | Project 内容 | `content_view`、`path`、`doc`、`promotion` | 目录、正文或候选审核 |
 | Work | `v=work`、`project`、`work_view`、`task`、`sel` | 项目筛选、Root 与执行节点 |
 | Team | `v=team`、`team_node`、`team_view` | 目录与精确节点 |
@@ -50,8 +50,8 @@ Root 看板与执行 DAG 不是两个同义列表；前者一张卡对应完整�
 | F1 attention worklist | 消息队列、方向与详情 |
 | F2 object workspace | 项目概况、Team 对象、项目自动化说明 |
 | F3 list-object / index-reader | 项目目录、项目资料、外部自动化 |
-| F4 hierarchy browser | 意图、角色目录、信息集成、文件、架构 |
-| F5 dense operations | Agent、派发、健康、基础设施、受控团队操作 |
+| F4 hierarchy browser | 角色目录、信息集成、文件、架构 |
+| F5 dense operations | Agent、派发、健康、基础设施 |
 | F6 board-task-object | Root Task 分列看板及事项详情 |
 | F7 graph-object-detail | Task DAG、节点与执行详情 |
 | F8 conversation | 框架保留的布局类型；没有当前注册的原生聊天 surface |
