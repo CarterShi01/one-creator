@@ -13,6 +13,7 @@
 .oc-combobox__options { min-width: var(--radix-select-trigger-width); max-height: var(--radix-select-content-available-height); }
 .oc-tooltip { z-index: 120; max-width: 22rem; padding: var(--oc-space-2) var(--oc-space-3); border: 1px solid var(--oc-color-line-strong); border-radius: var(--oc-radius-small); color: var(--oc-color-graphite); background: var(--oc-color-instrument); box-shadow: var(--oc-elevation-surface); font-size: .75rem; }
 .oc-tooltip__arrow { fill: var(--oc-color-instrument); }
+.oc-hover-card { z-index: 120; width: min(26rem, calc(100vw - 24px)); padding: var(--oc-space-3) var(--oc-space-4); border-radius: var(--oc-radius-large); color: var(--oc-color-canvas); background: var(--oc-color-graphite); box-shadow: var(--oc-elevation-detail); font-size: .8125rem; line-height: 1.55; }
 .oc-virtual-list { position: relative; height: min(65dvh, 44rem); min-height: 160px; overflow: auto; overflow-anchor: none; contain: strict; }
 .oc-virtual-list__space { position: relative; width: 100%; }
 .oc-virtual-list__item { position: absolute; top: 0; left: 0; width: 100%; }
@@ -22,8 +23,6 @@
 .oc-split__separator:focus-visible::after, .oc-split__separator[data-separator="hover"]::after { width: 3px; background: var(--oc-color-trace); }
 .oc-inline-edit { display: grid; gap: var(--oc-space-2); }
 .oc-inline-edit > button { text-align: start; white-space: normal; }
-.oc-dialog.oc-project-rail { z-index: 101; inset: 0 auto 0 0; width: min(340px, calc(100vw - 32px)); max-height: 100dvh; margin: 0; padding: 0; visibility: visible; transform: none; border-radius: 0; }
-.oc-dialog.oc-project-rail .oc-project-directory-content { min-height: 100%; }
 .oc-floorplan__canvas:has(> .oc-split) { grid-template-columns: minmax(0, 1fr); align-items: stretch; }
 .oc-floorplan__canvas > .oc-split { min-height: 420px; }
 .oc-split [data-panel] > :is(.oc-floorplan__main, .oc-floorplan__detail) { height: 100%; overflow: auto; }

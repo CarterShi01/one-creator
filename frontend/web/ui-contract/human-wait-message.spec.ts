@@ -26,7 +26,7 @@ test("waiting-lease navigation rejects ambiguous, malformed and unrelated messag
     { subject_refs: ["kanban://algorithm_practice/_work/305"] },
   ]) expect(messageTaskLink({ ...message, ...changes } as Message)).toBeNull();
   expect(messageTaskLink({ ...message, subject_refs: [...message.subject_refs, ...message.subject_refs] })).toEqual(messageTaskLink(message));
-  expect(messageTaskLink(message)?.href).toBe("/cockpit?v=work&work_view=dag&task=305");
+  expect(messageTaskLink(message)?.href).toBe("/cockpit?v=work&work_view=dag&task=305&sel=305");
   expect(messageTaskLink({ ...message, state: "resolved" })?.label).toBe("查看 Task");
 });
 
@@ -77,7 +77,7 @@ for (const entry of [MESSAGES, "/m"]) test(`waiting lease message from ${entry} 
   }
   expect(url.searchParams.get("task")).toBe("305");
   const question = entry === "/m" ? page.getByRole("form", { name: "回答 Agent 的问题" })
-    : page.locator(".oc-m5-lease").getByRole("form", { name: "回答 Agent 的问题" });
+    : page.locator('.oc-resource-review[data-kind="question"]');
   await expect(question).toContainText("先复盘哪一道题？");
   expect(writes).toEqual([]);
 });

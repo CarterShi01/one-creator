@@ -1,18 +1,19 @@
 import { expect, test } from "@playwright/test";
 import { m9DispatchFixture, mockDispatchApi, mockM5Api, mockProbeApi } from "./fixtures";
 
-test("the Agent setup drawer leads with the exact commands and offers no launcher or Host commands", async ({ page }) => {
+test("the 接入新 Agent tab leads with the exact commands and offers no launcher or Host commands", async ({ page }) => {
   await mockProbeApi(page);
   await mockM5Api(page);
   await mockDispatchApi(page);
   const retired: string[] = [];
   page.on("request", (request) => {
     const path = new URL(request.url()).pathname;
-    if (/^\/v1\/(hands|runtime-center|automation)\b/.test(path)) retired.push(path);
+    // The page's Activity rail reads the change notices (/v1/automation/messages); nothing else under 自动化.
+    if (/^\/v1\/(hands|runtime-center)\b|^\/v1\/automation\/(?!messages$)/.test(path)) retired.push(path);
   });
   await page.goto("/cockpit?v=agent&agent_view=connections");
-  await page.getByRole("button", { name: "＋ 接入 Agent" }).click();
-  const drawer = page.getByRole("complementary", { name: "接入 Agent" });
+  await page.getByRole("group", { name: "功能区" }).getByRole("button", { name: "接入 Agent", exact: true }).click();
+  const drawer = page.getByRole("region", { name: "接入 Agent" });
   // Connecting is said for what it is, and the command a person runs comes first.
   await expect(drawer).toContainText("一个 MCP 地址，和你在浏览器里同意一次");
   await expect(drawer.locator(".oc-agent-setup-command")).toHaveCount(3);
@@ -52,7 +53,7 @@ test("an Agent the person allowed is listed at once, marked as not yet registere
   await expect(page.getByRole("button", { name: "叫一声" })).toHaveCount(0);
   await expect(page.getByText("其中 1 个尚未登记", { exact: false })).toBeVisible();
   await fresh.locator(".oc-agent-card__title").click();
-  const detail = page.locator(".oc-agent-detail");
+  const detail = page.locator(".oc-agent-object");
   await expect(detail).toContainText("work/claim/register-agent");
   await expect(detail).toContainText("成员与凭证");
   await expect(detail.locator("code")).toHaveCount(0);

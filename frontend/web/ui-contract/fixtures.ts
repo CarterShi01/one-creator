@@ -1,5 +1,11 @@
 import { sealTeamTree } from "../../contract/fixtures/managed-team-tree.mjs";
 import type { Page, Route } from "@playwright/test";
+import { readFileSync } from "node:fs";
+
+/** The server's action catalog (`GET /v1/actions?kind=all`), dumped from oc_app/capabilities/action_catalog.py. */
+const actionCatalog = JSON.parse(readFileSync(new URL("./action-catalog.fixture.json", import.meta.url), "utf8")) as {
+  readonly actions: ReadonlyArray<{ readonly kind: string }>;
+};
 
 const quietModules = Object.fromEntries(["project", "work", "team", "system", "automation"].map((name) => [name, { waiting: 0, unseen: 0 }]));
 
@@ -11,6 +17,14 @@ export const quietAttentionFixture = {
 export async function mockProbeApi(page: Page) {
   await page.route("**/v1/changes", (route) => route.fulfill({ status: 503, json: { detail: "UI fixture uses degraded realtime" } }));
   await page.route("**/v1/attention", (route) => route.fulfill({ json: quietAttentionFixture }));
+  // The ribbon reads the whole catalog (`kind=all`); older callers get the Agent actions only.
+  await page.route((url) => url.pathname === "/v1/actions", (route) => {
+    const url = new URL(route.request().url());
+    const kind = url.searchParams.get("kind") ?? "agent";
+    const actions = actionCatalog.actions.filter((action) => kind === "all" || action.kind === kind);
+    return route.fulfill({ json: { actions, count: actions.length } });
+  });
+  await page.route((url) => url.pathname === "/v1/space/history", (route) => route.fulfill({ json: { entries: [], next_cursor: null } }));
   await page.route("**/v1/automation/seen", (route) => route.fulfill({ json: { ok: true, changed: false, marked: 0 } }));
   await page.route("**/v1/server-info", (route) => route.fulfill({
     contentType: "application/json",
@@ -126,7 +140,11 @@ export function spaceAuthorityFixture(space: SpaceFixture = m5SpacePageFixture) 
   }
   return {
     projects: { projects },
-    roster: { roles },
+    // 「培养中」: a pending draft would add this member.
+    roster: { count: roles.length, roles, groups: { 培养中: 1 }, candidates: [{
+      name: "release-check", description: "发版前逐项核对签名、安装与回滚。", hand: "claude-code", project: "one-creator",
+      group: "培养中", status: "candidate", draft_id: "draft-m8", title: "招新：发布检查", created_at: "2026-09-04T13:00:00+08:00",
+    }] },
     resources: { resources },
     drafts: { drafts: portal.drafts ?? [] },
     catalog: { buckets, findings: space.infra_findings, health_available: true },
@@ -210,6 +228,16 @@ export async function mockM5Api(page: Page) {
     execution: { mode: "manual", hand: "claude-code" }, revision: "rev-305",
   }) }));
   await mockLeaseApi(page);
+  // 补充说明: the Task's notes, appended by the page and read back for its 进展 timeline.
+  const notes: { comment_id: string; author: string; body: string; created_at: string }[] = [];
+  await page.route((url) => url.pathname === "/v1/work/comments", (route) => {
+    if (route.request().method() === "POST") {
+      const body = route.request().postDataJSON() as { body: string };
+      notes.push({ comment_id: `c-${notes.length + 1}`, author: "你", body: body.body, created_at: "2026-09-04T14:02:00+08:00" });
+      return route.fulfill({ status: 201, json: { ok: true, comment_id: `c-${notes.length}` } });
+    }
+    return route.fulfill({ json: { project: "algorithm_practice", task_id: "305", count: notes.length, comments: notes } });
+  });
   await page.route("**/v1/work/context?*", (route) => route.fulfill({ contentType: "application/json", body: JSON.stringify({
     schema_version: "oc.task-context-view/2", task_ref: "work://task/305",
     root_task_id: "305", scope: "task", trust: "working", context_ref: "work://task/305/context",
@@ -317,6 +345,15 @@ export function managedM8TeamTree(source: { surfaces: { id: string; catalog: { n
 export const m8TeamTreeFixture = managedM8TeamTree();
 
 export async function mockM8OperationsApi(page: Page) {
+  // A member's versions: two revisions changed it; the graph history carries why.
+  await page.route((url) => url.pathname === "/v1/graph/node-history", (route) => route.fulfill({ json: {
+    graph_id: "oc.runtime", node_id: new URL(route.request().url()).searchParams.get("node_id"), revisions: ["1", "3"] } }));
+  await page.route((url) => url.pathname === "/v1/graph/history", (route) => route.fulfill({ json: {
+    graph_id: "oc.runtime", head: "3", revisions: [
+      { revision: "3", journal_seq: "3", type: "commit", reason: "收紧来源核验", definition_digest: "sha256:3" },
+      { revision: "1", journal_seq: "1", type: "seed", reason: null, definition_digest: "sha256:1" },
+    ] } }));
+  await page.route((url) => url.pathname === "/v1/graph/revert", (route) => route.fulfill({ json: { committed: true } }));
   await page.route("**/v1/system/role-map", (route) => route.fulfill({ contentType: "application/json", body: JSON.stringify(m8RoleMapFixture) }));
   await page.route("**/v1/team/**", async (route) => {
     const path = new URL(route.request().url()).pathname;
@@ -416,10 +453,10 @@ export const m9DispatchFixture = {
   agents: [
     { agent_key: "agent-claude-studio", agent: "claude", label: "Claude Code · Singapore 2",
       projects: ["algorithm_practice"], state: "on_call", wake_level: "resident",
-      last_seen_at: "2026-09-04T13:40:00+08:00", idle_seconds: 1200, registered: true },
+      last_seen_at: "2026-09-04T13:40:00+08:00", idle_seconds: 1200, registered: true, client_id: "oc-hand-claude" },
     { agent_key: "agent-codex-laptop", agent: "codex", label: "Codex",
       projects: [], state: "needs_reminder", wake_level: "human",
-      last_seen_at: null, idle_seconds: null, registered: true },
+      last_seen_at: null, idle_seconds: null, registered: true, client_id: "oc-hand-codex" },
   ],
   settings: { lease_seconds: 900, report_every_seconds: 300, unclaimed_after_seconds: 3600 },
   observed_at: "2026-09-04T14:00:00+08:00",
@@ -479,6 +516,33 @@ export async function mockM9AgentApi(page: Page) {
         receipts: [{ operation_id: `rop_${"3".repeat(32)}`, outcome: "ok", result: { ref: "project://algorithm_practice/context/resources/agent-context/update.md" } }] };
     }
     return route.fulfill({ contentType: "application/json", body: JSON.stringify(knowledgeRun) });
+  });
+  // Sessions: one Claude Code session waits for the person (its plan is the run above), one is archived.
+  const claude = { client_id: "oc-hand-claude", label: "Claude Code · Singapore 2", kind: "agent", agent_key: "agent-claude-studio" };
+  const sessions = () => {
+    const decided = knowledgeRun?.state === "finalized";
+    return [
+      { session_ref: `rrun_${"1".repeat(32)}`, title: "DP 复盘会话", session_at: "2026-11-05T08:00:00Z", agent: claude,
+        project: "algorithm_practice", summary: "比较三道题的状态定义耗时", outputs: [{ kind: "page", ref: null, title: "复盘", state: decided ? "written" : "planned" }],
+        status: decided ? "archived" : "pending", status_label: decided ? "已归档" : "待你批准", state: decided ? "finalized" : "awaiting_review",
+        plan_digest: "a".repeat(64), allowed_decisions: decided ? [] : ["approve_exact", "dismiss", "request_changes", "abort"],
+        created_at: "2026-11-05T08:00:00Z", updated_at: "2026-11-05T08:00:01Z" },
+      { session_ref: `rrun_${"4".repeat(32)}`, title: "随手问的 Git 用法", session_at: "2026-11-01T08:00:00Z", agent: claude,
+        project: null, summary: "没有值得留下的内容", outputs: [], status: "not_archived", status_label: "不归档", state: "dismissed",
+        plan_digest: null, allowed_decisions: [], created_at: "2026-11-01T08:00:00Z", updated_at: "2026-11-01T08:00:00Z" },
+    ];
+  };
+  await page.route((url) => url.pathname === "/v1/reconciliation/sessions", (route) => {
+    const client = new URL(route.request().url()).searchParams.get("client_id") ?? "";
+    const rows = sessions().filter((row) => !client || row.agent.client_id === client);
+    return route.fulfill({ json: { schema_version: "oc.agent-sessions/1", client_id: client || null, agent_key: null, count: rows.length, sessions: rows } });
+  });
+  await page.route((url) => url.pathname === "/v1/agent/self", (route) => {
+    const client = new URL(route.request().url()).searchParams.get("client_id") ?? "";
+    const known = client === "oc-hand-claude";
+    return route.fulfill({ json: { schema_version: "oc.agent-self-description/1", client_id: client, agent_key: known ? "agent-claude-studio" : "",
+      path: "agents/agent-claude-studio/self.md", exists: known, text: "", skills: known ? "代码评审、写测试、前端设计" : "",
+      connections: known ? "GitHub、浏览器、这台电脑的文件" : "", etag: known ? "self-1" : null, modified_at: known ? "2026-11-04T08:00:00Z" : null } });
   });
   await mockDispatchApi(page);
 }

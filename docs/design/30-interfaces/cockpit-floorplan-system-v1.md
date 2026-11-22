@@ -41,7 +41,7 @@ Root 看板与执行 DAG 不是两个同义列表；前者一张卡对应完整�
 `frontend/frontend-core/src/route.ts:3`、
 `frontend/frontend-core/src/route.ts:427`、
 `frontend/frontend-core/src/surface.ts:147`、
-`frontend/workspace/src/surfaces/work/work-surface.tsx:30`。
+`frontend/workspace/src/surfaces/work/work-page.tsx`。
 
 ## 已注册的页面家族
 

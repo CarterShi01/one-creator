@@ -71,7 +71,7 @@ test("ordinary cold and warm routes stay bounded and do not fetch the graph engi
   expect(cold.load).toBeLessThan(10_000);
   expect(cold.resources.some((resource) => resource.includes("cytoscape"))).toBe(false);
 
-  await page.goto("/?v=projects&obj=project%3Aalgorithm_practice&ptab=resources", { waitUntil: "networkidle" });
+  await page.goto("/?v=projects&obj=project%3Aalgorithm_practice&path=resources", { waitUntil: "networkidle" });
   const warm = await page.evaluate(() => {
     const navigation = performance.getEntriesByType("navigation")[0] as PerformanceNavigationTiming;
     const memory = (performance as Performance & { memory?: { usedJSHeapSize: number } }).memory;

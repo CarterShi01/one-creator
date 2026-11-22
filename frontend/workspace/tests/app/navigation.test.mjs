@@ -23,7 +23,7 @@ test("every frozen route fixture, including each retired alias, canonicalizes to
 test("retired link forms land on 项目 / 团队 / 工作 / Agent / 系统", () => {
   const cases = [
     ["/?v=map&kind=projects", "/?v=projects"],
-    ["/?v=map&kind=projects&obj=project%3Ademo&ptab=content", "/?v=projects&obj=project%3Ademo&ptab=content"],
+    ["/?v=map&kind=projects&obj=project%3Ademo&ptab=content", "/?v=projects&obj=project%3Ademo"],
     ["/?v=map&kind=projects&obj=project%3Ademo&ptab=work", "/?v=work&project=demo"],
     ["/?v=map&kind=projects&obj=project%3Ademo&ptab=work&work_view=dag&task=9&sel=10", "/?v=work&work_view=dag&project=demo&task=9&sel=10"],
     ["/?v=map&kind=tasks&task_view=dag&task=9", "/?v=work&work_view=dag&task=9"],
@@ -61,9 +61,9 @@ test("retired link forms land on 项目 / 团队 / 工作 / Agent / 系统", () 
 test("navigation reads Agent · 项目 · 团队 · 工作 · 自动化 · 系统 with the agreed sub-items", () => {
   assert.deepEqual(navigationBranches.map((branch) => branch.label), ["Agent", "项目", "团队", "工作", "自动化", "系统"]);
   const children = Object.fromEntries(navigationBranches.map((branch) => [branch.id, branch.children.map((node) => node.label)]));
-  assert.deepEqual(children.agent, ["Agent 与连接", "知识同步"]);
+  assert.deepEqual(children.agent, ["已连接", "接入新 Agent"]);
   assert.deepEqual(children.projects, []);
-  assert.deepEqual(children.team, ["角色与能力"]);
+  assert.deepEqual(children.team, []);
   assert.deepEqual(children.work, ["看板", "依赖图"]);
   assert.deepEqual(children.automation, ["中控", "消息", "执行", "定时"]);
   // The modules whose waiting items and unseen changes show beside their entry.
@@ -83,7 +83,7 @@ test("active domain, current leaf and component follow the new surfaces", () => 
   assert.equal(domain("/cockpit"), "projects");
   assert.equal(domain("/cockpit?v=automation&automation_view=messages"), "automation");
   assert.equal(domain("/cockpit?msg=msg_0123456789abcdef01234567"), "automation");
-  assert.equal(domain("/cockpit?v=agent&agent_view=knowledge"), "agent");
+  assert.equal(domain("/cockpit?v=agent&agent_view=connect"), "agent");
   assert.equal(domain("/cockpit?v=projects&obj=project%3Ademo"), "projects");
   assert.equal(domain("/cockpit?v=team&obj=role%3Apm"), "team");
   assert.equal(domain("/cockpit?v=work&work_view=dispatch"), "automation");
@@ -94,7 +94,7 @@ test("active domain, current leaf and component follow the new surfaces", () => 
   assert.deepEqual(activeNavigationPath(work, "work.dag").map((node) => node.id), ["work-dag"]);
   assert.deepEqual(activeNavigationPath(work, "work.automation").map((node) => node.id), ["work-board"]);
   const team = navigationBranches.find((branch) => branch.id === "team");
-  assert.equal(navigationNodeIsCurrent(team.children[0], "team.object"), true);
+  assert.equal(navigationNodeIsCurrent(team, "team.object"), true);
   const automation = navigationBranches.find((branch) => branch.id === "automation");
   assert.deepEqual(activeNavigationPath(automation, "automation.running").map((node) => node.id), ["automation-running"]);
   assert.deepEqual(activeNavigationPath(automation, "automation.router").map((node) => node.id), ["automation-router"]);
@@ -125,7 +125,6 @@ test("handbook help distinguishes observation, execution, files and direction jo
     ["/cockpit?v=automation&automation_view=schedules", "10-agent-and-automation.html"],
     ["/cockpit?v=agent", "02-connect-machine.html"],
     ["/cockpit?v=projects&obj=project%3Ademo&extension=intent", "04-project.html"],
-    ["/cockpit?v=projects&obj=project%3Ademo&ptab=content", "11-information-and-knowledge.html"],
     ["/cockpit?v=onboarding&system=integrations", "10-agent-and-automation.html"],
     ["/cockpit?v=onboarding&system=files", "11-information-and-knowledge.html"],
     ["/cockpit?v=work&work_view=automation&project=demo", "09-automatic-work.html"],

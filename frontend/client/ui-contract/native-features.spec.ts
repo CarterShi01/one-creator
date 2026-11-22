@@ -82,8 +82,8 @@ test("actual file drop waits for confirmation and uses the existing Project owne
     uploads.push({ body: route.request().postDataJSON(), operation: route.request().headers()["x-request-id"] });
     await route.fulfill({ json: { ok: true, ref, etag: "uploaded" } });
   });
-  await page.goto("/cockpit?v=projects&obj=project%3Aalgorithm_practice&ptab=content&path=resources");
-  await expect(page.getByText("上传内容", { exact: true })).toBeVisible();
+  await page.goto("/cockpit?v=projects&obj=project%3Aalgorithm_practice&path=resources");
+  await expect(page.locator('[data-resource-path="resources/memory.md"]')).toBeVisible();
   const files = await page.evaluateHandle(() => {
     const transfer = new DataTransfer();
     transfer.items.add(new File(["dropped body"], "dropped.txt", { type: "text/plain" }));
@@ -91,7 +91,7 @@ test("actual file drop waits for confirmation and uses the existing Project owne
   });
   await page.locator("[data-desktop-canvas]").dispatchEvent("drop", { dataTransfer: files });
   const confirmation = page.getByRole("dialog", { name: "确认导入文件", exact: true });
-  await expect(confirmation).toContainText("algorithm_practice / resources");
+  await expect(confirmation).toContainText("algorithm_practice / 资料");
   expect(uploads).toEqual([]);
   await confirmation.getByRole("button", { name: "确认导入", exact: true }).click();
   await expect.poll(() => uploads.length).toBe(1);

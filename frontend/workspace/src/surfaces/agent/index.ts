@@ -1,1 +1,1 @@
-export { AgentSurface } from "./agent-surface";
+export { AgentPage } from "./agent-page";

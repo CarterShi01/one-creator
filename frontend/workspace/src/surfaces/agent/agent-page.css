@@ -1,0 +1,60 @@
+/* Agent on the resource template. Tokens only; cards, chips and the connect steps keep agent-surface.css. */
+.oc-agent-head { display: flex; gap: var(--oc-space-3); align-items: baseline; margin-bottom: var(--oc-space-3); }
+.oc-agent-head h1 { margin: 0; font-size: 1.25rem; outline: none; }
+.oc-agent-head span { color: var(--oc-color-steel); font-size: .8125rem; }
+.oc-agent-cards { margin-top: var(--oc-space-4); }
+.oc-agent-card__title i, .oc-agent-object__title i, .oc-agent-list i {
+  display: grid; flex: none; place-items: center; width: 32px; height: 32px; border-radius: var(--oc-radius-medium);
+  color: var(--oc-color-instrument); background: var(--oc-color-graphite); font-style: normal; font-size: .8125rem;
+}
+.oc-resource-page .oc-agent-card__title i { width: 32px; height: 32px; }
+.oc-agent-card__title > span { display: grid; gap: 1px; }
+.oc-agent-card__title small { color: var(--oc-color-steel); font-size: .75rem; font-weight: 400; }
+.oc-agent-connect { display: grid; gap: var(--oc-space-3); max-width: 46rem; margin-top: var(--oc-space-4); }
+.oc-agent-connect h2 { margin: 0; font-size: 1rem; }
+.oc-agent-connect > p { margin: 0; color: var(--oc-color-steel); }
+.oc-agent-connect > button { justify-self: start; }
+.oc-agent-state { display: grid; gap: var(--oc-space-2); justify-items: start; padding: var(--oc-space-5) var(--oc-space-6); }
+
+.oc-agent-list { display: grid; gap: 2px; }
+.oc-agent-list button {
+  display: flex; gap: var(--oc-space-2); align-items: center; padding: 6px 8px; border: 1px solid transparent;
+  border-radius: var(--oc-radius-medium); color: inherit; background: transparent; font: inherit; font-size: .875rem; text-align: left; cursor: pointer;
+}
+.oc-agent-list button:first-child { color: var(--oc-color-steel); font-size: .8125rem; }
+.oc-agent-list button[aria-current="true"] { border-color: var(--oc-color-line); color: var(--oc-color-trace-strong); background: var(--oc-color-instrument); font-weight: 600; }
+.oc-agent-list i { width: 24px; height: 24px; font-size: .75rem; }
+
+.oc-agent-object { display: grid; align-content: start; }
+.oc-agent-object__head { display: grid; gap: var(--oc-space-3); padding: var(--oc-space-5) var(--oc-space-6) var(--oc-space-4); border-bottom: 1px solid var(--oc-color-line); }
+.oc-agent-object__head > p { margin: 0; font-size: .8125rem; }
+.oc-agent-object__title { display: flex; gap: var(--oc-space-3); align-items: center; }
+.oc-agent-object__title h1 { margin: 0; font-size: 1.35rem; outline: none; }
+.oc-agent-facts, .oc-agent-self { display: flex; flex-wrap: wrap; gap: var(--oc-space-3) var(--oc-space-6); margin: 0; font-size: .875rem; }
+.oc-agent-facts dt, .oc-agent-self dt { color: var(--oc-color-steel); font-size: .75rem; }
+.oc-agent-facts dd, .oc-agent-self dd { margin: 2px 0 0; white-space: pre-wrap; }
+.oc-agent-self > div { flex: 1 1 16rem; }
+.oc-agent-section { display: grid; gap: var(--oc-space-2); padding: var(--oc-space-4) var(--oc-space-6); }
+.oc-agent-section h2 { display: flex; gap: var(--oc-space-2); align-items: baseline; margin: 0; color: var(--oc-color-steel); font-size: .8125rem; font-weight: 600; }
+.oc-agent-section h2 small { font-weight: 400; }
+.oc-agent-sessions {
+  margin: 0; padding: 0; list-style: none; border: 1px solid var(--oc-color-line); border-radius: var(--oc-radius-large);
+  background: var(--oc-color-instrument);
+}
+.oc-agent-sessions li {
+  display: grid; grid-template-columns: minmax(0, 1fr) 6rem 7rem auto; gap: var(--oc-space-3); align-items: center;
+  padding: 10px var(--oc-space-4); font-size: .8125rem;
+}
+.oc-agent-sessions li + li { border-top: 1px solid var(--oc-color-line); }
+.oc-agent-sessions li > div { display: grid; gap: 2px; }
+.oc-agent-sessions strong { font-size: .875rem; }
+.oc-agent-sessions small, .oc-agent-sessions span { color: var(--oc-color-steel); }
+.oc-agent-sessions .oc-agent-status {
+  padding: 2px 10px; border-radius: 12px; color: var(--oc-color-steel);
+  background: color-mix(in srgb, var(--oc-color-steel) 7%, var(--oc-color-instrument));
+}
+.oc-agent-sessions .oc-agent-status[data-tone="waiting"] { color: var(--oc-color-attention); background: color-mix(in srgb, var(--oc-color-attention) 12%, var(--oc-color-instrument)); }
+.oc-agent-sessions .oc-agent-status[data-tone="done"] { color: var(--oc-color-success); background: color-mix(in srgb, var(--oc-color-success) 12%, var(--oc-color-instrument)); }
+@media (max-width: 900px) {
+  .oc-agent-sessions li { grid-template-columns: minmax(0, 1fr) auto; }
+}

@@ -1,7 +1,6 @@
 import type {
   AgentKnowledgePage,
   ReconciliationDecisionRequest,
-  ReconciliationRequest,
   ReconciliationRun,
 } from "@oc/contract/agent-knowledge";
 import type { AgentSelfDescription, AgentSessionPage } from "@oc/contract/agent-records";
@@ -22,9 +21,6 @@ export const agentKnowledgeApi = {
   ),
   run: (runRef: string, signal?: AbortSignal) => apiClient.get<ReconciliationRun>(
     `/v1/reconciliation/run?run_ref=${encodeURIComponent(runRef)}`, signal,
-  ),
-  request: (request: ReconciliationRequest) => post<ReconciliationRun>(
-    "/v1/reconciliation/request", request as unknown as Readonly<Record<string, unknown>>,
   ),
   decide: (runRef: string, request: ReconciliationDecisionRequest) => post<ReconciliationRun>(
     "/v1/reconciliation/decision",

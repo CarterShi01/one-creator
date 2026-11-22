@@ -1,1 +1,1 @@
-export { WorkSurface, workHref } from "./work-surface";
+export { WorkPage, workHref } from "./work-page";

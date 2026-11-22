@@ -24,13 +24,11 @@ export interface NavigationBranch extends NavigationNode {
 
 export const navigationBranches: readonly NavigationBranch[] = [
   { id: "agent", label: "Agent", href: "/cockpit?v=agent", icon: "agent", component: "work", children: [
-    { id: "agent-connections", label: "Agent 与连接", href: "/cockpit?v=agent" },
-    { id: "agent-knowledge", label: "知识同步", href: "/cockpit?v=agent&agent_view=knowledge" },
+    { id: "agent-connections", label: "已连接", href: "/cockpit?v=agent" },
+    { id: "agent-connect", label: "接入新 Agent", href: "/cockpit?v=agent&agent_view=connect" },
   ] },
   { id: "projects", label: "项目", href: "/cockpit?v=projects", icon: "projects", component: "projects", attention: "project", children: [] },
-  { id: "team", label: "团队", href: "/cockpit?v=team", icon: "team", component: "expert_teams", attention: "team", children: [
-    { id: "team-roles", label: "角色与能力", href: "/cockpit?v=team" },
-  ] },
+  { id: "team", label: "团队", href: "/cockpit?v=team", icon: "team", component: "expert_teams", attention: "team", children: [] },
   { id: "work", label: "工作", href: "/cockpit?v=work", icon: "work", component: "work", attention: "work", children: [
     { id: "work-board", label: "看板", href: "/cockpit?v=work" },
     { id: "work-dag", label: "依赖图", href: "/cockpit?v=work&work_view=dag" },
@@ -89,7 +87,7 @@ export function navigationNodeIsCurrent(item: NavigationNode, currentSurfaceId: 
   if (item.children?.some((child) => navigationNodeIsCurrent(child, currentSurfaceId))) return true;
   const target = resolveSurface(item.href).surfaceId;
   if (target === currentSurfaceId) return true;
-  if (item.id === "team-roles" && currentSurfaceId === "team.object") return true;
+  if (item.id === "team" && currentSurfaceId === "team.object") return true;
   return item.id === "work-board" && currentSurfaceId === "work.automation";
 }
 

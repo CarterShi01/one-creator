@@ -22,12 +22,11 @@ export interface SurfaceDefinition {
 
 const surfaces = [
   ["agent.connections", "F5-dense-operations", ["v", "agent_view", "agent"]],
-  ["agent.knowledge", "F5-dense-operations", ["v", "agent_view", "agent", "run"]],
+  ["agent.connect", "F10-settings-admission", ["v", "agent_view"]],
   ["projects.index", "F3-list-object", ["v", "tag", "dim", "group", "q", "obj"]],
-  ["projects.overview", "F2-object-workspace", ["v", "obj", "ptab"]],
-  ["projects.content", "F3-index-reader", ["v", "obj", "ptab", "content_view", "path", "doc", "promotion", "q"]],
-  ["team.roles", "F4-hierarchy-browser", ["v", "q", "team_node", "team_view", "team_item"]],
-  ["team.object", "F2-object-workspace", ["v", "obj"]],
+  ["projects.overview", "F2-object-workspace", ["v", "tag", "obj", "path", "doc", "q"]],
+  ["team.roles", "F3-list-object", ["v", "q"]],
+  ["team.object", "F2-object-workspace", ["v", "q", "obj"]],
   ["work.board", "F6-board-task-object", ["v", "work_view", "project", "q", "task"]],
   ["work.dag", "F7-graph-object-detail", ["v", "work_view", "project", "q", "task", "sel"]],
   ["work.automation", "F2-object-workspace", ["v", "work_view", "project"]],
@@ -94,7 +93,7 @@ function surfaceId(route: RouteSnapshot): string {
     return "automation.router";
   }
   if (p.v === "agent") {
-    if (p.agent_view === "knowledge") return "agent.knowledge";
+    if (p.agent_view === "connect") return "agent.connect";
     return "agent.connections";
   }
   if (p.v === "onboarding") {
@@ -107,11 +106,10 @@ function surfaceId(route: RouteSnapshot): string {
   }
   if (!p.v || p.v === "projects") {
     if (!p.obj?.startsWith("project:")) return "projects.index";
-    if (p.ptab === "content") return "projects.content";
     return "projects.overview";
   }
   if (p.v === "team") {
-    if (p.obj) return "team.object";
+    if (p.obj?.startsWith("role:")) return "team.object";
     return "team.roles";
   }
   if (p.v === "work") {

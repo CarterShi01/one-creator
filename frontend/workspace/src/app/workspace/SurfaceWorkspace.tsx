@@ -1,6 +1,6 @@
 import { lazy, Suspense, useEffect } from "react";
 import { formatRoute, resolveSurface, surfaceSupportsPlatform, type RouteSnapshot } from "@frontend/frontend-core";
-import { AutomationHubSurface, M5SpaceSurface, M6SystemSurface } from "@/surfaces";
+import { AutomationHubSurface, M6SystemSurface, ProjectsPage } from "@/surfaces";
 import { UnsupportedSurfaceHandoff } from "@/ui";
 import { activeNavigationLeaf, navigationBranches, type DomainId } from "@/app/navigation/navigation.model";
 import { PRODUCT_NAME } from "@/platform/product-entry";
@@ -11,8 +11,8 @@ import { registerCommands } from "../commands";
 import { queryClient } from "../../query/client";
 
 const M8OperationsSurface = lazy(() => import("@/surfaces/operations").then((module) => ({ default: module.M8OperationsSurface })));
-const AgentSurface = lazy(() => import("@/surfaces/agent").then((module) => ({ default: module.AgentSurface })));
-const WorkSurface = lazy(() => import("@/surfaces/work").then((module) => ({ default: module.WorkSurface })));
+const AgentPage = lazy(() => import("@/surfaces/agent").then((module) => ({ default: module.AgentPage })));
+const WorkPage = lazy(() => import("@/surfaces/work").then((module) => ({ default: module.WorkPage })));
 
 export function SurfaceWorkspace({ route, active }: {
   readonly route: RouteSnapshot;
@@ -49,12 +49,12 @@ export function SurfaceWorkspace({ route, active }: {
   const props = { surfaceId: surface.surfaceId, route, onNavigate: navigateWorkspace };
   return <div className="oc-next-surface" data-workspace-surface={surface.surfaceId}>
     {!desktop ? <header className="oc-next-mobile-bar"><strong>{title}</strong></header> : null}
-    <SurfaceErrorBoundary resetKey={formatRoute(route)}>{isAgent ? <Suspense fallback={fallback}><AgentSurface {...props} /></Suspense>
-      : isWork ? <Suspense fallback={fallback}><WorkSurface {...props} /></Suspense>
+    <SurfaceErrorBoundary resetKey={formatRoute(route)}>{isAgent ? <Suspense fallback={fallback}><AgentPage {...props} /></Suspense>
+      : isWork ? <Suspense fallback={fallback}><WorkPage {...props} /></Suspense>
       : isM8Operations ? <Suspense fallback={fallback}><M8OperationsSurface {...props} /></Suspense>
       : isAutomation ? <AutomationHubSurface {...props} showBrowserPushSetup={!desktop} />
       : isM6System ? <M6SystemSurface {...props} />
-      : isM5Space ? <M5SpaceSurface {...props} />
+      : isM5Space ? <ProjectsPage {...props} />
       : <UnsupportedSurfaceHandoff title={title} reason="这个产品面尚未开放。当前位置已保留，请从可用导航继续。" />}</SurfaceErrorBoundary>
   </div>;
 }

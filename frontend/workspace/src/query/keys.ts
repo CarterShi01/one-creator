@@ -1,6 +1,7 @@
 export const queryKeys = {
   serverInfo: () => ["server-info"] as const,
   actions: () => ["actions"] as const,
+  actionCatalog: () => ["actions", "catalog"] as const,
   probe: {
     all: ["deployment-probe"] as const,
     health: () => ["deployment-probe", "health"] as const,

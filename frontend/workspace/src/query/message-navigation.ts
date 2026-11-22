@@ -37,11 +37,8 @@ export function messageTarget(message: Message, hrefForTask = taskDetailHref): {
   const project = refs.find((ref) => ref.startsWith("project://"))?.slice("project://".length).split("/", 1)[0];
   if (project) {
     const params = new URLSearchParams({ v: "projects", obj: `project:${project}` });
-    if (message.message_type === "project.knowledge-promotion.pending") {
-      params.set("ptab", "content");
-      params.set("content_view", "review");
-      return { href: `/cockpit?${params}`, label: "去确认" };
-    }
+    // The project page shows what waits for a decision in its Review rail.
+    if (message.message_type === "project.knowledge-promotion.pending") return { href: `/cockpit?${params}`, label: "去确认" };
     return { href: `/cockpit?${params}`, label: "查看项目" };
   }
   if (message.message_type.startsWith("team.")) return { href: TEAM_HREF, label: "查看团队" };

@@ -2,7 +2,7 @@ import { useEffect, useId, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { beginOperation } from "../../platform/diagnostics";
 import { searchCommandContent } from "../../query/command-search";
-import { executeCommand, useCommands } from "../commands";
+import { commandDetail, executeCommand, useCommands } from "../commands";
 import { closeCommandPalette, commandPaletteOpen, restoreCommandPaletteFocus } from "../workspace/commands";
 import { navigateWorkspace } from "../workspace/workspace-route";
 import { useRecentDestinations } from "../workspace/history";
@@ -30,7 +30,7 @@ export function WorkspaceCommandPalette() {
       run: () => { beginOperation({ event: "command", control: "keyboard", name: "前往" }); navigateWorkspace(result.href, true); },
     })) : []),
     ...commands.filter((command) => command.id !== "app.palette" && command.enabled && `${command.label} ${command.id}`.toLocaleLowerCase().includes(text))
-      .map((command) => ({ id: command.id, label: command.label, detail: command.shortcut ?? "命令",
+      .map((command) => ({ id: command.id, label: command.label, detail: command.shortcut ?? commandDetail(command.id) ?? "命令",
         run: () => { void executeCommand(command.id); } })),
     ...(debounced === query.trim() ? search.data?.matches ?? [] : []).map((result) => ({
       ...result, run: () => { beginOperation({ event: "command", control: "keyboard", name: "前往" }); navigateWorkspace(result.href, true); },

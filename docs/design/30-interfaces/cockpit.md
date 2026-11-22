@@ -57,8 +57,8 @@ code 换出设备凭据且宿主已封存。
 
 | 域 | 当前页面与动作 | 不承担什么 |
 |---|---|---|
-| Agent | 接入及响应探测、显式上传知识计划（会话归档方案在这里批准） | 普通接入按钮不扫描/启动 Agent；只回答谁能连进这个空间 |
-| 项目 | 目录/标签筛选、概况、资料写入与沉淀审核 | 目录没有通用创建/接管表单；创建与结构修改交已授权 Agent |
+| Agent | 已连接 · 接入新 Agent；一个 Agent 的概况、会话与自述；归档方案在 Review | 普通接入按钮不扫描/启动 Agent；只回答谁能连进这个空间 |
+| 项目 | 项目列表/标签筛选；一个项目的概况与内容（目录树加正文、就地编辑）；沉淀在 Review | 目录没有通用创建/接管表单；创建与结构修改交已授权 Agent |
 | 工作 | 三种推进方式创建 Task、Root 看板、依赖图和项目自动化说明；租约问答与控制 | 自动 Task 不靠人点“完成”绕过验收 |
 | 自动化 | 中控（指定、说明书、自主程度、暂停）、消息（每条写明在等谁，含处理经过）、执行（正在做的任务、等待领取、派发暂停、自动驾驶机器）、定时（Agent 上报的排期） | 排在五个资源之后，不设置也可用；已读不替代来源完成；OC 不运行中控的循环，也不控制 Agent 的原生 cron；派发暂停不停止已有租约 |
 | 团队 | 当前授权目录与精确节点（只读；草稿经 Agent 或手机审阅决定） | Draft 未批准前都不是已生效；批准只授权后续实施，精确引用不能由旧名称替代 |
@@ -72,7 +72,7 @@ Agent 登录与项目目录。机器在线与真正完成一次验收分别证�
 代码锚点：
 `frontend/workspace/src/app/navigation/navigation.model.ts:23`、
 `frontend/workspace/src/app/workspace/SurfaceWorkspace.tsx:16`、
-`frontend/workspace/src/surfaces/work/work-surface.tsx:137`、
+`frontend/workspace/src/surfaces/work/work-page.tsx`、
 `frontend/workspace/src/surfaces/automation/hub-surface.tsx:1`、
 `frontend/workspace/src/surfaces/automation/machines.tsx:38`。
 
@@ -83,7 +83,7 @@ Agent 登录与项目目录。机器在线与真正完成一次验收分别证�
 Project 目录按页读取；资料正文按选择读取。来源不可达、部分成功与确认空数据保留不同状态。
 
 写入用明确业务 API 和其修订/摘要/幂等合同。界面收到成功回执后重读相关查询，
-不以按钮点击代替持久化。知识同步先生成精确计划，再批准特定摘要；
+不以按钮点击代替持久化。会话归档先生成精确方案，在 Review 里批准特定摘要；
 没有持续同步，也不自动捕获原生日常对话。
 文件编辑只在允许的项目资料文本范围开放；工作记录只读，团队写入经草稿批准。
 
@@ -92,10 +92,16 @@ Project 目录按页读取；资料正文按选择读取。来源不可达、部
 当前页面的按钮只取交给 Agent 的动作：项目目录与项目页、工作页头与任务详情、团队页头各显示该位置登记的动作；
 Agent 页的动作都登记在单个 Agent 上，当前页面没有选中 Agent 的位置，所以暂不显示。
 
+资源页模板（`frontend/workspace/src/surfaces/resource/`）的功能区读 `/v1/actions?kind=all`：按选中的
+集合或对象取动作，按 New / Use / Organize / Review 分块，没有的动作不显示、不变灰；交给 Agent 的命令带青色圆点，
+点击复制那句话并在功能区下方提示；直接执行的命令经 `command` 查处理表，没有处理的命令不出现。右栏 Review 读
+`/v1/attention` 的同一份数据（归档方案、团队草案读各自列表），Activity 读空间改动历史并以 Agent 改动通知标出回执。
+命令面板同时收录当前选中对象的动作。
+
 代码锚点：
 `frontend/workspace/src/query/views/work.ts:59`、
-`frontend/workspace/src/surfaces/actions/module-actions.tsx:17`、
-`frontend/workspace/src/surfaces/agent/agent-knowledge.tsx:141`、
+`frontend/workspace/src/surfaces/resource/resource-page.tsx`、
+`frontend/workspace/src/surfaces/agent/agent-page.tsx`、
 `frontend/workspace/src/surfaces/system/files-surface.tsx:102`。
 
 ## 资源页模板（设计目标）

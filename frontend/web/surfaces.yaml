@@ -11,27 +11,27 @@ support_states: [pending, skeleton, read, write-preview, complete, default-next,
 
 surfaces:
   - id: agent.connections
-    title: Agent / Agent 与连接
+    title: Agent / 已连接
     canonical_route: "/?v=agent"
-    legacy_match: "v=workbench&runtime_view=resources|v=onboarding&connection_view=machines|add|v=agent&agent_view=providers|v=chat|v=assistant&assistant=chat|v=assistant|v=act"
+    legacy_match: "v=workbench&runtime_view=resources|v=onboarding&connection_view=machines|add|v=agent&agent_view=providers|knowledge|v=chat|v=assistant&assistant=chat|v=assistant|v=act"
     route_params: [v, agent_view, agent]
     platforms: [desktop, web]
     floorplan: F5-dense-operations
-    reads: [work.dispatch, server-info]
-    actions: [ui.select-object]
+    reads: [work.dispatch, reconciliation.sessions, agent.self, actions.catalog, attention]
+    actions: [ui.select-object, reconciliation.decision]
     priority: 41
     migration: migrate
     status: complete
 
-  - id: agent.knowledge
-    title: Agent / 知识同步
-    canonical_route: "/?v=agent&agent_view=knowledge"
+  - id: agent.connect
+    title: Agent / 接入新 Agent
+    canonical_route: "/?v=agent&agent_view=connect"
     legacy_match: "new"
-    route_params: [v, agent_view, agent, run]
+    route_params: [v, agent_view]
     platforms: [desktop, web]
-    floorplan: F5-dense-operations
-    reads: [agent-knowledge, reconciliation.run]
-    actions: [reconciliation.request, reconciliation.decision, reconciliation.resume]
+    floorplan: F10-settings-admission
+    reads: [server-info]
+    actions: [ui.reveal-evidence]
     priority: 42
     migration: migrate
     status: complete
@@ -50,53 +50,40 @@ surfaces:
     status: complete
 
   - id: projects.overview
-    title: Project / 概览
+    title: 项目 / 一个项目
     canonical_route: "/?v=projects&obj=project%3A%7Bid%7D"
-    legacy_match: "v=map&kind=projects&obj=project:*&ptab absent|overview|intent|v=projects&obj=project:*&extension=intent"
-    route_params: [v, obj, ptab]
+    legacy_match: "v=map&kind=projects&obj=project:*|v=projects&obj=project:*&ptab=overview|content|v=projects&obj=project:*&content_view=documents|review|v=projects&obj=project:*&extension=intent"
+    route_params: [v, tag, obj, path, doc, q]
     platforms: [desktop, web]
     floorplan: F2-object-workspace
-    reads: [resource]
-    actions: [ui.reveal-evidence]
+    reads: [resource, project.resources.list, project.resources.read, project.resources.search, project.knowledge.promotions, actions.catalog, attention, space.history]
+    actions: [project.resources.write, project.resources.upload, project.resources.mkdir, project.resources.move, project.resources.trash, project.resources.restore, project.knowledge-decision]
     priority: 1
     migration: migrate
     status: complete
 
-  - id: projects.content
-    title: Project / 内容
-    canonical_route: "/?v=projects&obj=project%3A%7Bid%7D&ptab=content"
-    legacy_match: "v=map&kind=projects&obj=project:*&ptab=memory|documents|resources|knowledge"
-    route_params: [v, obj, ptab, content_view, path, doc, promotion, q]
-    platforms: [desktop, web]
-    floorplan: F3-index-reader
-    reads: [resource, project.resources.list, project.resources.read, project.resources.search, project.documents.policy, project.knowledge.promotions, task.context]
-    actions: [project.resources.write, project.resources.upload, project.resources.mkdir, project.resources.move, project.resources.trash, project.resources.restore, project.knowledge-decision]
-    priority: 3
-    migration: migrate
-    status: complete
-
   - id: team.roles
-    title: 团队 / 角色与能力
+    title: 团队 / 整个团队
     canonical_route: "/?v=team"
-    legacy_match: "v=map&kind=team&lens absent|panorama|run|build|review|governance|drafts|health|capability-optimization|v=team&team_area=learning|build|governance"
-    route_params: [v, q, team_node, team_view, team_item]
+    legacy_match: "v=map&kind=team&lens absent|panorama|run|build|review|governance|drafts|health|capability-optimization|v=team&team_area=learning|build|governance|v=team&team_node|team_view|team_item|v=team&obj=skill:*|tool:*|team-resource:*"
+    route_params: [v, q]
     platforms: [desktop, web]
-    floorplan: F4-hierarchy-browser
-    reads: [space, system.role-map]
-    actions: [ui.select-object]
+    floorplan: F3-list-object
+    reads: [space, team.tree, team.roster, team.drafts, actions.catalog, attention, space.history]
+    actions: [ui.select-object, team.draft-decision]
     priority: 30
     migration: migrate
     status: complete
 
   - id: team.object
-    title: Role / Resource 对象
-    canonical_route: "/?v=team&obj=%7Brole-or-resource%7D%3A%7Bid%7D"
-    legacy_match: "v=map&kind=team&obj=role:*|team-resource:*"
-    route_params: [v, obj]
+    title: 团队 / 一个成员
+    canonical_route: "/?v=team&obj=role%3A%7Bname%7D"
+    legacy_match: "v=map&kind=team&obj=role:*"
+    route_params: [v, q, obj]
     platforms: [desktop, web]
     floorplan: F2-object-workspace
-    reads: [resource]
-    actions: []
+    reads: [space, team.tree, graph.node-history, graph.history]
+    actions: [team.draft-create, graph.revert]
     priority: 34
     migration: migrate
     status: complete

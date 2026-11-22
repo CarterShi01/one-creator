@@ -8,6 +8,9 @@ import { Popover } from "@/ui/primitives";
 import "./module-actions.css";
 
 /**
+ * Retired by the ribbon of the resource page (`surfaces/resource`); kept only
+ * until S6 moves the last caller onto the template.
+ *
  * Buttons that hand work to the person's own Agent.
  *
  * OC performs nothing here: a button copies one sentence, and the person says
