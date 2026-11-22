@@ -4,12 +4,12 @@ title: "运行时架构"
 status: current
 summary: "OC App 持有业务与租约，原生实例监督服务进程；独立 Autopilot 在 Agent 机器轮询租约并驱动本机会话。"
 canon: runtime
-last_reconciled: "2026-11-12"
+last_reconciled: "2026-11-22"
 owns: [runtime]
 acceptance_questions:
   - "OC App、原生监督器、Autopilot 和外部 Agent 分别拥有什么？"
   - "automatic Task 从 Ready 到完成经过哪些调用？"
-  - "Project、执行 Workspace 和任务正文怎样分开？"
+  - "Project、执行目录和任务正文怎样分开？"
   - "Agent 等人、暂停、停止和崩溃时怎样处理租约？"
   - "后台 Worker、上报记录和本机会话控制怎样区分？"
 ---
@@ -35,7 +35,7 @@ acceptance_questions:
 
 原生本机 placement 只有 `oc-app` 服务进程，默认回环端口 `8787`，正文为 local content。
 Linux 公网 placement 增加 Caddy `edge`，业务进程仍只监听回环。
-仓库内部 core compose 还声明独立 Architecture、通知/用量等组件，不等于每个用户实例都运行它们。
+仓库内部 core compose 还声明独立 Architecture、通知等组件，不等于每个用户实例都运行它们。
 Architecture 只披露结构，不是业务运行时指挥进程。部署细节见
 [实例部署](../50-delivery/instance-deployment.md)。
 
@@ -51,12 +51,10 @@ Task 可以关联 Project，也可以没有 Project；后者受全局派发控�
 会话未提交即结束时可继续下一轮；卡住或失败时按本机上限重启或交回。完成仍由 Agent 提交给 Work，
 不是 Autopilot 看到会话 idle 就标为完成。
 
-## 3. Project 与执行 Workspace
+## 3. Project 与执行目录
 
-Project 是业务关联和访问边界；Workspace 是某机器明确上报的执行目录及其指纹。
-目录可以未绑定 Project；一次观察不等于验证。Project Binding 回执证明同机器/根之后，
-Project 才能选择固定执行路由。新观察不会悄悄切换现有路由。
-当前 Workspace schema 要求规范化的 `/` 绝对路径，不能推断支持 Windows 盘符路径。
+Project 是业务关联和访问边界。OC 不登记 Agent 的执行目录，没有 Project 执行工作区或目录绑定；
+Agent 在哪个目录工作由 Agent 自己决定。
 
 Autopilot 的 Project→本机文件夹、Agent allowlist、并发和 `full_access` 来自本机配置；
 OC 不能通过任务正文重配这些设置。工作目录、供应商 Home、实例 Storage 和账户不是同一个根。
@@ -79,5 +77,3 @@ give-back，后续调用/清扫补齐，不承诺单个跨介质事务。默认�
 - `deployment/native/services.py:1`、`deployment/native/supervisor.py:1`。
 - `oc_app/modules/work/application/leases.py:1`、`oc_app/modules/work/policies/task_lease.py:1`。
 - `autopilot/oc_autopilot/driver.py:1`、`autopilot/oc_autopilot/config.py:1`。
-- `oc_app/modules/project/domain/workspace.py:1`、
-  `oc_app/modules/project/application/workspace.py:1`。

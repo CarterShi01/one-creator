@@ -5,7 +5,7 @@ status: accepted
 date: 2026-10-20
 decision: "以带 parent、types 与 tags 的 Project 树统一 Area、Goal、Knowledge 与长期 Memory；Project 内的页面和文件统称 Resource；行为型差异由 types[] 强制解析 Team Role，普通 tags[] 只分类；Agent 与 Team 保持独立，Notebook 本轮不迁移。"
 why: "Area、Goal、Project、Knowledge 与 Memory 当前分别拥有模型、入口、导航和上下文树，但它们实际都在表达可嵌套、可归属、可长期积累内容的工作容器；独立类型造成多套生命周期、投影与界面，且 Goal 的期限和成功判据、Memory 的检索和追加能力都可以由普通 Project 内容承载，不需要独立 owner model。"
-design_refs: [system, application, capabilities, composition, context, modules, governance, knowledge, portfolio, project-workspace-lifecycle, cockpit, http, mcp-role-map, authorities, storage, e2e]
+design_refs: [system, application, capabilities, composition, context, modules, governance, knowledge, portfolio, cockpit, http, mcp-role-map, authorities, storage, e2e]
 deciders: [founder, architect]
 tags: [project, resource, tags, hierarchy, simplification, memory, goal, area, team]
 project: "one-creator"

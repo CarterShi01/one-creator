@@ -6,7 +6,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from oc_app.platform.http import BearerAuthenticator, CredentialKindAuthenticator, send_json
-from .routes import CLIENT_ROUTES, HUMAN_ROUTES
+from .routes import HUMAN_ROUTES
 from .routing import ModuleRouteHttpApplication
 from .project import ProjectHttpQuery
 from .team import TeamHttpQuery
@@ -62,7 +62,6 @@ class HttpApiApplication:
 
     module_queries: ModuleQueryHttpApplication
     module_routes: ModuleRouteHttpApplication
-    client_routes: ModuleRouteHttpApplication
     account: AccountHttpApplication
     oauth: OAuthHttpApplication
     distribution: DistributionHttpApplication
@@ -115,8 +114,6 @@ class HttpApiApplication:
             return True
         if self.space is not None and await self.space.try_handle(scope, receive, send):
             return True
-        if await self.client_routes.try_handle(scope, receive, send):
-            return True
         if await self.module_routes.try_handle(scope, receive, send):
             return True
         if path.startswith("/v1/"):
@@ -146,15 +143,9 @@ def build_http_api(channels: Any, authenticate: BearerAuthenticator) -> HttpApiA
     human = CredentialKindAuthenticator(
         authenticate, denied=frozenset({"bootstrap", "client", "oauth_mcp"}),
     )
-    client = CredentialKindAuthenticator(
-        authenticate, denied=frozenset({"bootstrap", "oauth_mcp"}),
-    )
     return HttpApiApplication(
         module_queries=build_module_query_api(channels, human),
         module_routes=build_module_route_api(channels, human),
-        client_routes=ModuleRouteHttpApplication(
-            client, channels, CLIENT_ROUTES,
-        ),
         account=AccountHttpApplication(
             authenticate, channels.account_api,
             access_administration=(

@@ -78,13 +78,6 @@ stores:
     backend: {kind: filesystem, format: json-document, versioning: git}
     custody: {role: authority, durability: authoritative, normal_read: true, secret_policy: scan}
     recovery: {strategy: git-push}
-  - id: project.suggestions
-    authority: project
-    scope: project
-    path: durable/git/projects/{project}/suggestions.json
-    backend: {kind: filesystem, format: json-document, versioning: git}
-    custody: {role: recovery, durability: recoverable, normal_read: false, secret_policy: scan}
-    recovery: {strategy: git-push}
   - id: project.memory
     authority: memory
     scope: project
@@ -149,13 +142,6 @@ stores:
     backend: {kind: filesystem, format: json-document, versioning: git}
     custody: {role: authority, durability: authoritative, normal_read: true, secret_policy: scan}
     recovery: {strategy: git-push}
-  - id: ledger.usage
-    authority: oc
-    scope: global
-    path: durable/git/ledgers/usage
-    backend: {kind: filesystem, format: json-document, versioning: git}
-    custody: {role: recovery, durability: recoverable, normal_read: false, secret_policy: scan}
-    recovery: {strategy: git-push}
   - id: team.operations
     authority: team
     scope: global
@@ -177,14 +163,6 @@ stores:
     backend: {kind: filesystem, format: arbitrary-files, versioning: git}
     custody: {role: recovery, durability: recoverable, normal_read: false, secret_policy: scan}
     recovery: {strategy: git-push}
-  - id: provider.skillopt-sleep.home
-    authority: provider-skillopt-sleep
-    scope: provider
-    path: providers/skillopt-sleep/home
-    backend: {kind: filesystem, format: provider-native, versioning: provider}
-    custody: {role: authority, durability: recoverable, normal_read: false, secret_policy: scan}
-    recovery: {strategy: provider-policy}
-    provider: skillopt-sleep
   - id: cache.local
     authority: cache
     scope: global

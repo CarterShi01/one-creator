@@ -4,7 +4,7 @@ title: "Work：任务、依赖与执行租约"
 status: current
 summary: "Work 拥有可无项目的 Task、DAG、分配、独立 Context 和执行租约；Agent 经领取合同执行，Autopilot 是独立会话驱动进程。"
 canon_ref: modules
-last_reconciled: "2026-11-12"
+last_reconciled: "2026-11-22"
 owns: [work, hands, workspace]
 ---
 
@@ -52,18 +52,28 @@ pause/stop/steer 是服务端控制意图，Holder 通过进度或检查调用�
 机器槽位上限为 8，实际并发还受租约政策约束。
 独立 Autopilot 可以启动/停止会话和按本地日程创建任务；这些执行不发生在 OC App 的 Work 服务内。
 
+## 动作与补充说明
+
+Work 的交给 Agent 的动作：集合上「规划」`work/plan`、「去领任务」`work/take`（先 `next-task`，
+没有自动任务时用 `ready-tasks` + `claim-task`）、「整理」`work/tidy`；任务上「领这个任务」`work/take-task`、
+「拆成子任务」`work/split`、「讲讲结果」`work/explain`。两个领取动作都要求 Agent 先把任务和打算告诉人，
+提交 `submit-task` 前先给人看结果。页面直接执行的动作：「新建任务」、「补充说明」、「改状态」、「暂停」、「停止」、「归档」。
+
+补充说明是任务评论：`POST /v1/work/comments` 追加一条（任务不必被持有），`GET /v1/work/comments?task_id=` 按时间读出，
+存于 `work_task_comment`，只追加。手动任务的状态经 `move`；自动任务只经持租约者 `submit-task` 带证据完成，
+没有「结果等你确认」这一状态。Autopilot 机器声明的本地 schedules 仍随 `GET /v1/work/dispatch` 的 `machines[]` 返回，
+页面不显示它们。
+
 ## 派发提醒
 
 `work.dispatch` 经 Message 向人提示有任务、无人领取、等待人、阻塞与完成，
 不把任务正文或 Token 放进消息。普通 Agent 由人告诉它去领取；只有 OC 自动驾驶自己领取。
 服务端 sweeper 回收过期租约并更新提醒，既不直接运行模型，也不把送达等同领取。
 
-## Workspace
+## 执行目录
 
-ProjectWorkspace 选择一个已确认、active 且当前 eligible 的机器目录，
-WorkspaceInstance 记录实际观察与绑定；详见
-[目录生命周期](project-workspace-lifecycle.md)。
-目录选择不改变 Task、Project、Account 或 Agent 身份。
+OC 不记录 Agent 在哪台机器的哪个目录里工作，没有 Project 执行工作区或目录登记。
+Agent 在哪里执行由 Agent 自己决定；Task 不保存机器路径。
 
 ## 代码证据
 
@@ -72,5 +82,4 @@ WorkspaceInstance 记录实际观察与绑定；详见
 - `oc_app/modules/work/application/leases.py:1`：领取、注册范围、控制及到期。
 - `oc_app/modules/work/policies/task_lease.py:1`：租约参数和槽位政策。
 - `oc_app/capabilities/work/claim.py:1`：准确的 MCP 工具声明。
-- `oc_app/modules/project/application/workspace.py:1`：项目执行位置。
 - `autopilot/oc_autopilot/driver.py:1`：独立会话驱动。

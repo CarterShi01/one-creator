@@ -8,7 +8,7 @@ const chapters = {
   start: { file: "00-start-here.html", title: "从这里开始" },
   account: { file: "01-account.html", title: "账号、身份与登录" },
   machine: { file: "02-connect-machine.html", title: "连接 OC 与 Agent" },
-  direction: { file: "03-direction.html", title: "查看方向与项目意图" },
+  direction: { file: "03-direction.html", title: "查看方向" },
   project: { file: "04-project.html", title: "打开 Project" },
   workMode: { file: "05-choose-a-work-mode.html", title: "选择推进方式" },
   automation: { file: "06-daily-loop.html", title: "自动化：中控、消息与执行" },
@@ -27,11 +27,8 @@ function chapterFor(surfaceId: string): HandbookChapter {
   if (surfaceId === "automation.router" || surfaceId === "automation.messages") return chapters.automation;
   if (surfaceId === "automation.running") return chapters.automatic;
   if (surfaceId === "automation.schedules") return chapters.assistant;
-  if (surfaceId === "agent.providers") return chapters.assistant;
   if (surfaceId === "agent.connections") return chapters.machine;
-  if (surfaceId === "agent.knowledge") return chapters.knowledge;
-  if (surfaceId === "projects.intent-extension") return chapters.direction;
-  if (surfaceId === "projects.content") return chapters.knowledge;
+  if (surfaceId === "agent.connect") return chapters.machine;
   if (surfaceId.startsWith("projects.")) return chapters.project;
   if (surfaceId === "work.automation") return chapters.automatic;
   if (surfaceId.startsWith("work.")) return chapters.planning;

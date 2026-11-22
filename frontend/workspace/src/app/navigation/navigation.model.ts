@@ -24,17 +24,11 @@ export interface NavigationBranch extends NavigationNode {
 
 export const navigationBranches: readonly NavigationBranch[] = [
   { id: "agent", label: "Agent", href: "/cockpit?v=agent", icon: "agent", component: "work", children: [
-    { id: "agent-connections", label: "Agent 与连接", href: "/cockpit?v=agent" },
-    { id: "agent-providers", label: "外部 Agent", href: "/cockpit?v=agent&agent_view=providers" },
-    { id: "agent-knowledge", label: "知识同步", href: "/cockpit?v=agent&agent_view=knowledge" },
+    { id: "agent-connections", label: "已连接", href: "/cockpit?v=agent" },
+    { id: "agent-connect", label: "接入新 Agent", href: "/cockpit?v=agent&agent_view=connect" },
   ] },
   { id: "projects", label: "项目", href: "/cockpit?v=projects", icon: "projects", component: "projects", attention: "project", children: [] },
-  { id: "team", label: "团队", href: "/cockpit?v=team", icon: "team", component: "expert_teams", attention: "team", children: [
-    { id: "team-roles", label: "角色与能力", href: "/cockpit?v=team" },
-    { id: "team-build", label: "能力建设", href: "/cockpit?v=team&team_area=build" },
-    { id: "team-governance", label: "治理", href: "/cockpit?v=team&team_area=governance" },
-    { id: "team-learning", label: "能力优化", href: "/cockpit?v=team&team_area=learning" },
-  ] },
+  { id: "team", label: "团队", href: "/cockpit?v=team", icon: "team", component: "expert_teams", attention: "team", children: [] },
   { id: "work", label: "工作", href: "/cockpit?v=work", icon: "work", component: "work", attention: "work", children: [
     { id: "work-board", label: "看板", href: "/cockpit?v=work" },
     { id: "work-dag", label: "依赖图", href: "/cockpit?v=work&work_view=dag" },
@@ -79,13 +73,6 @@ export function navigationBranchesFor(
       ? { ...branch, href: branch.children[0]!.href } : branch);
 }
 
-export function componentForSurface(surfaceId: string): HomeComponentId {
-  if (surfaceId.startsWith("automation.") || surfaceId.startsWith("agent.") || surfaceId.startsWith("work.")) return "work";
-  if (surfaceId.startsWith("team.")) return "expert_teams";
-  if (surfaceId.startsWith("projects.") || surfaceId === "system.architecture") return "projects";
-  return "core";
-}
-
 const domainByView: Readonly<Record<string, DomainId>> = {
   agent: "agent", projects: "projects", team: "team", work: "work", automation: "automation",
   onboarding: "system",
@@ -100,7 +87,7 @@ export function navigationNodeIsCurrent(item: NavigationNode, currentSurfaceId: 
   if (item.children?.some((child) => navigationNodeIsCurrent(child, currentSurfaceId))) return true;
   const target = resolveSurface(item.href).surfaceId;
   if (target === currentSurfaceId) return true;
-  if (item.id === "team-roles" && currentSurfaceId === "team.object") return true;
+  if (item.id === "team" && currentSurfaceId === "team.object") return true;
   return item.id === "work-board" && currentSurfaceId === "work.automation";
 }
 

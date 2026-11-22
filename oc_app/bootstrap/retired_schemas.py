@@ -63,4 +63,57 @@ def assistant_schema_contributions():
     ),)
 
 
-__all__ = ["assistant_schema_contributions", "hands_host_link_schema_contributions"]
+#: Tables of features deleted in the 2026-11 simplification (round one). Each
+#: entry is one append-only migration ``retired.drop.v<N>`` that follows every
+#: earlier migration; existing rows were test data and are not preserved. Append
+#: a new entry for each later deletion, never edit an applied one. An optional
+#: third item names SQL that runs before the drops (a name, so the tuple stays a
+#: literal that the storage selftests can read without importing the app).
+RETIRED_DROPS = (
+    # D1: the Project Intent graph.
+    ("retired.drop.v2", ("project_intent_node",)),
+    # D2: Project execution workspaces and the old directory-binding tickets.
+    ("retired.drop.v3", ("project_execution_workspace", "workspace_instance",
+                         "project_binding_ticket")),
+    # D3: Project Adoption, removed by ADR 0158, left only its three tables.
+    ("retired.drop.v4", ("project_adoption_receipt", "project_adoption_checkpoint",
+                         "project_adoption_run")),
+    # D5: knowledge-sync bindings and Coverage. ``reconcile_run`` referenced
+    # ``reconcile_binding``, so the run tables are rebuilt first (third item).
+    ("retired.drop.v5", ("reconcile_binding", "reconcile_coverage"),
+     "reconciliation:RETIRE_BINDING_AND_COVERAGE_SQL"),
+    # D7/D8 (SkillOpt, capability construction) drop no table and delete no
+    # rows: ``oc_team_record`` is on the desktop client's durable-table list,
+    # whose update check treats any drop in its row count as data loss. Rows of
+    # the retired kinds stay in place, unread.
+    # D10: the Team usage ledger; its gateway sweep, OTEL receiver and CLI are gone.
+    ("retired.drop.v6", ("oc_usage_event", "oc_usage_cursor", "oc_usage_status",
+                         "oc_usage_authority")),
+)
+
+
+def _prelude(name: str) -> str:
+    """SQL an entry runs before its drops, e.g. to rebuild a table that referenced one."""
+    if name == "reconciliation:RETIRE_BINDING_AND_COVERAGE_SQL":
+        from oc_app.modules.reconciliation.adapters.schema import RETIRE_BINDING_AND_COVERAGE_SQL
+        return RETIRE_BINDING_AND_COVERAGE_SQL
+    raise KeyError(name)
+
+
+def retired_drop_contributions(after: str = "retired.drop.v1"):
+    """Return the round-one drop migrations, each depending on the one before."""
+    migrations = []
+    previous = after
+    for migration_id, tables, *before in RETIRED_DROPS:
+        version = int(migration_id.rsplit(".v", 1)[1])
+        sql = "\n".join(f"DROP TABLE IF EXISTS {name};" for name in tables)
+        if before:
+            sql = _prelude(before[0]) + sql
+        migrations.append(Migration(migration_id, "retired.drop", version, sql,
+                                    (previous,), baseline=False))
+        previous = migration_id
+    return tuple(migrations)
+
+
+__all__ = ["RETIRED_DROPS", "assistant_schema_contributions",
+           "hands_host_link_schema_contributions", "retired_drop_contributions"]

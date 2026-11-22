@@ -1,4 +1,4 @@
-import type { ProjectDocumentGenre, ProjectDocumentLocation, ProjectDocumentTarget } from "./project-documents.js";
+import type { ProjectDocumentGenre } from "./project-documents.js";
 
 export type KnowledgePromotionState = "pending" | "rejected" | "approved" | "applied";
 
@@ -17,8 +17,9 @@ export interface KnowledgePromotion {
   draft_ref: string;
   source_refs: string[];
   target_ref: string;
-  target_location: ProjectDocumentLocation;
-  target: ProjectDocumentTarget;
+  /** Always "project-resource" for new rows; "project-git" only on rows from before 2026-11. */
+  target_location: "project-resource" | "project-git";
+  target: { ref: string; genre: ProjectDocumentGenre; location: string; relative_path: string };
   policy: { policy_id: string; version: number; approval: string };
   requested_by: string;
   created_at: string;
@@ -26,10 +27,6 @@ export interface KnowledgePromotion {
   decided_by?: string | null;
   decided_at?: string | null;
   decision_note?: string | null;
-  application_manifest?: null | {
-    manifest_digest: string; relative_path: string; workspace_ref?: string | null;
-    machine_ref?: string | null; workspace?: string | null; document_digest: string;
-  };
   receipt?: Record<string, unknown> | null;
 }
 

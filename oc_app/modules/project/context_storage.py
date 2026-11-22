@@ -9,7 +9,6 @@ import yaml
 from storage.model import validate_scope_value
 
 from oc_app.platform.context_storage import ContextTree
-from .domain import ProjectDocumentPolicy, default_document_policy
 
 
 _GENRE_IDS = ("product", "design", "adr", "research", "runbook", "reference")
@@ -41,14 +40,10 @@ COLLECTIONS = (*GENRES, "notes", "resources")
 
 class ProjectContextStorage:
     def __init__(self, *,
-                 policy: Callable[[str], ProjectDocumentPolicy] | None = None,
-                 workspace: Callable[[str], dict | None] | None = None,
                  authorize: Callable[[str, bool], str] | None = None,
                  context_factory: Callable[[str, str, str], ContextTree | None] | None = None,
                  require_content_ready: Callable[[], None] | None = None) -> None:
         self._genres = {row["id"]: row for row in GENRE_REGISTRY}
-        self._policy = policy or (lambda _slug: default_document_policy())
-        self._workspace = workspace
         self._authorize = authorize
         if context_factory is not None and require_content_ready is None:
             raise ValueError("injected context factory requires a readiness gate")
@@ -76,12 +71,6 @@ class ProjectContextStorage:
             return {"ref": f"project://{slug}/context", "kind": "listing",
                     "entries": [self._collection_entry(slug, name)
                                 for name in COLLECTIONS[:limit]]}
-        collection, separator, tail = path.partition("/")
-        if collection in GENRES and self._genre_policy(slug, collection).location == "project-git":
-            return {
-                "ref": f"project://{slug}/context/{path}", "kind": "external-listing",
-                "entries": [], "target": self._resolve_authorized(slug, collection, tail if separator else ""),
-            }
         tree, relative = self._route(slug, path, principal=principal)
         return tree.list(relative, limit=limit)
 
@@ -128,66 +117,16 @@ class ProjectContextStorage:
         )
         return tree.move(relative_source, relative_target, expected_etag=expected_etag)
 
-    def resolve(self, slug: str, genre: str, path: str = "") -> dict:
-        # Routing metadata is authorized discovery, not a physical file read.
-        # Keep it usable before file cutover and for native project-Git routes.
-        self._access(slug, require_files=False)
-        return self._resolve_authorized(slug, genre, path)
-
-    def _resolve_authorized(self, slug: str, genre: str, path: str = "") -> dict:
-        """Only callers that already passed _access may use this branch."""
-        if genre not in GENRES:
-            raise ValueError(f"unknown Project document genre: {genre}")
-        policy = self._genre_policy(slug, genre)
-        tail = str(path or "").strip("/")
-        ref = f"project://{slug}/context/{genre}" + (f"/{tail}" if tail else "")
-        if policy.location == "project-resource":
-            resource_path = f"documents/{genre}" + (f"/{tail}" if tail else "")
-            return {
-                "ref": ref, "genre": genre, "enabled": True,
-                "location": "project-resource", "access": "project-context-api",
-                "storage_ref": f"project://{slug}/context/{genre}" + (f"/{tail}" if tail else ""),
-                "relative_path": resource_path,
-            }
-        workspace = self._workspace(slug) if self._workspace is not None else None
-        relative = f"docs/{genre}" + (f"/{tail}" if tail else "")
-        return {
-            "ref": ref, "genre": genre, "enabled": True,
-            "location": "project-git", "access": "agent-native-workspace",
-            "relative_path": relative,
-            "workspace_ref": (workspace or {}).get("workspace_ref"),
-            "machine_ref": (workspace or {}).get("machine_ref"),
-            "workspace": (workspace or {}).get("workspace"),
-            "available": bool(workspace and workspace.get("verification") == "confirmed"),
-        }
-
     def _route(self, slug: str, path: str, *, principal: str) -> tuple[ContextTree, str]:
         collection, separator, tail = path.strip("/").partition("/")
         if collection not in COLLECTIONS:
             raise ValueError(f"unknown ProjectContext collection: {collection}")
-        if collection in GENRES:
-            policy = self._genre_policy(slug, collection)
-            if policy.location == "project-git":
-                target = self._resolve_authorized(slug, collection, tail if separator else "")
-                raise ValueError(
-                    "Project document is routed to project Git; use native workspace path "
-                    + str(target["relative_path"])
-                )
         if self._context_factory is None:
             raise RuntimeError("Project content storage is not ready")
         tree = self._context_factory(principal, slug, collection)
         if tree is None:
             raise RuntimeError("Project content route is unavailable")
         return tree, tail if separator else ""
-
-    def _genre_policy(self, slug: str, genre: str):
-        policy = self._policy(slug)
-        if not policy.enabled:
-            raise PermissionError(f"Project documents are disabled: project://{slug}")
-        selected = policy.genre(genre)
-        if not selected.enabled:
-            raise PermissionError(f"Project document genre is disabled: {genre}")
-        return selected
 
     def trash(self, slug: str, path: str, *, expected_etag: str) -> dict:
         tree, relative = self._route(slug, path, principal=self._access(slug, True))
@@ -198,15 +137,9 @@ class ProjectContextStorage:
         return tree.restore(trash_id)
 
     def _collection_entry(self, slug: str, name: str) -> dict:
-        entry = {"ref": f"project://{slug}/context/{name}",
-                 "name": name, "kind": "collection",
-                 "genre": self._genres.get(name)}
-        if name in GENRES:
-            policy = self._policy(slug)
-            selected = policy.genre(name)
-            entry.update(enabled=policy.enabled and selected.enabled,
-                         location=selected.location)
-        return entry
+        return {"ref": f"project://{slug}/context/{name}",
+                "name": name, "kind": "collection",
+                "genre": self._genres.get(name)}
 
 
 __all__ = ["COLLECTIONS", "GENRES", "GENRE_REGISTRY", "ProjectContextStorage", "load_genres"]

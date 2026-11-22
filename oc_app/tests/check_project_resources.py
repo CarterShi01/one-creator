@@ -49,7 +49,6 @@ def main() -> int:
             created_at=NOW, updated_at=NOW,
         ), expected_revision=None)
         context = ProjectContextStorage(
-            policy=lambda slug: projects.project(slug).document_policy,
             context_factory=content.project_context_factory,
             require_content_ready=content.store.require_ready,
             authorize=lambda slug, write: "founder",

@@ -87,6 +87,19 @@ export function Tooltip({ children, text }: { readonly children: ReactElement; r
     </TooltipBehavior.Content></TooltipBehavior.Portal>
   </TooltipBehavior.Root></TooltipBehavior.Provider>;
 }
+/**
+ * A tooltip with structured content: opens on hover and on keyboard focus,
+ * never takes focus, and is described to assistive technology by its trigger.
+ */
+export function HoverCard({ children, content, className = "", label }: {
+  readonly children: ReactElement; readonly content: ReactNode; readonly className?: string; readonly label?: string;
+}) {
+  return <TooltipBehavior.Provider delayDuration={300} skipDelayDuration={200}><TooltipBehavior.Root>
+    <TooltipBehavior.Trigger asChild>{children}</TooltipBehavior.Trigger>
+    <TooltipBehavior.Portal><TooltipBehavior.Content className={`oc-hover-card ${className}`} aria-label={label}
+      side="bottom" align="start" sideOffset={6} collisionPadding={12}>{content}</TooltipBehavior.Content></TooltipBehavior.Portal>
+  </TooltipBehavior.Root></TooltipBehavior.Provider>;
+}
 export function ComboBox({ label, value, options, onChange, disabled }: {
   readonly label: string; readonly value: string;
   readonly options: readonly { readonly value: string; readonly label: string; readonly disabled?: boolean }[];

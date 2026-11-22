@@ -31,17 +31,10 @@ BUSINESS_DOMAINS = (
         "project/list-projects",
     ),
     BusinessDomainSpec(
-        "project-intent",
-        "Project Intent",
-        "Own the typed normative intent graph inside a Project.",
-        "Intent records accepted or proposed product truth; graph errors remain evidence and are never silently repaired.",
-        "project-intent/read-intent-graph",
-    ),
-    BusinessDomainSpec(
         "reconciliation",
         "Source Reconciliation",
         "Reconcile evidence that Agents or people upload into reviewable OC owner plans.",
-        "Every update is an upload judged against Coverage; historical evidence cannot instruct or approve owner writes.",
+        "Every update is an upload reviewed as one exact plan; historical evidence cannot instruct or approve owner writes.",
         "reconciliation/get-reconciliation",
     ),
     BusinessDomainSpec(

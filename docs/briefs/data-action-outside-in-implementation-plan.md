@@ -1,6 +1,6 @@
 # 数据 + 动作：第一轮（由外而内）实施计划
 
-> 状态：计划，尚未开始实施。日期：2026-11-22。基线：master `45637975e`。
+> 状态：已实施（2026-11-22），分支 `feat/data-action-round1`，见[交接](data-action-round1-handoff.md)。本文保留为计划原文。日期：2026-11-22。基线：master `45637975e`。
 > 设计：[由外而内的统一设计](data-action-outside-in-design.md)。事实依据：[代码级盘点](oc-data-action-inventory/README.md)。
 > 之后的第二轮：[第二轮待办](data-action-round2-backlog.md)。
 > 本文中的文件路径来自盘点和对当前代码的查看；动手前每一步仍需对照当时的代码，行号和文件可能已经变化。

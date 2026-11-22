@@ -8,6 +8,11 @@ export interface WorkspaceCommand {
   readonly label: string;
   readonly group: CommandGroup;
   readonly shortcut?: string;
+  /**
+   * What the command palette shows beside the label (e.g. 「复制给 Agent」).
+   * Palette-only: it is not part of the metadata published to the host menu.
+   */
+  readonly detail?: string;
   readonly available?: () => boolean;
   run(): void | Promise<unknown>;
 }
@@ -49,6 +54,11 @@ export function commandMetadata(): readonly CommandMetadata[] {
     ...(command.shortcut ? { shortcut: command.shortcut } : {}),
     enabled: command.available?.() ?? true,
   }));
+}
+
+/** The palette-only description of a registered command, if it has one. */
+export function commandDetail(id: string): string | undefined {
+  return commands.get(id)?.command.detail;
 }
 
 export function useCommands(): readonly CommandMetadata[] {

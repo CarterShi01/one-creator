@@ -110,17 +110,6 @@ components:
     migration_wave: W7
     status: migrated
 
-  - id: otel-ingest
-    class: shared-substrate
-    lifecycle_owner: substrate/observability/telemetry-ingest
-    authority: Cross-product telemetry ingestion
-    consumers: [oc-app, interactive-hands]
-    state_custody: [ephemeral-telemetry-buffer]
-    current_paths: [substrate/observability/telemetry_ingest]
-    target_paths: [substrate/observability/telemetry_ingest]
-    migration_wave: W8
-    status: migrated
-
   - id: shared-ingress
     class: shared-substrate
     lifecycle_owner: substrate/connectivity/ingress

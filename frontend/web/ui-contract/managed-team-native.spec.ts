@@ -27,10 +27,8 @@ test("actual native accepted HTTP and BFF wires project and render the released 
   }));
   await page.route("**/v1/team/tree", (route) => route.fulfill({ json: after }));
   await page.goto("/cockpit?v=team");
-  await expect(page.getByRole("treeitem", { name: /renamed/ })).toBeVisible();
-  await page.getByRole("treeitem", { name: /renamed/ }).click();
-  await expect(page.getByText("Node · profile-id · Revision · 2")).toBeVisible();
-  await page.getByRole("link", { name: "Skills 2" }).click();
-  await page.getByRole("button", { name: /skill.*extra/ }).click();
-  await expect(page.getByRole("heading", { name: "extra", exact: true })).toBeVisible();
+  await expect(page.locator("[data-member-row]").filter({ hasText: /renamed/ })).toBeVisible();
+  await page.locator("[data-member-row]").filter({ hasText: /renamed/ }).click();
+  await expect(page.locator(".oc-team-facts")).toContainText("修订 2");
+  await expect(page.locator(".oc-team-capability", { hasText: "extra" })).toHaveCount(1);
 });

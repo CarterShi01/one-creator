@@ -1,6 +1,5 @@
 import { TASK_STATUS, type ProjectTask, type ProjectTaskPage,
-  type TaskBoardColumnPage, type TaskDagPage, type TaskMutationRequest,
-  type TaskRecordPage } from "@oc/contract/task";
+  type TaskBoardColumnPage, type TaskDagPage, type TaskMutationRequest } from "@oc/contract/task";
 
 const ID = /^[0-9]+$/;
 const REQUEST_ID = /^[A-Za-z0-9][A-Za-z0-9._~-]{0,127}$/;
@@ -85,20 +84,6 @@ export function taskBoardColumn(value: unknown): TaskBoardColumnPage {
     level: source.level === "all" ? "all" : "root",
     status: status as TaskBoardColumnPage["status"],
     project: typeof source.project === "string" && source.project ? source.project : null,
-    query: String(source.query ?? ""), count: tasks.length,
-    total: Math.max(tasks.length, Number(source.total) || 0), tasks,
-    next_cursor: typeof source.next_cursor === "string" && source.next_cursor
-      ? source.next_cursor : null,
-  };
-}
-
-export function taskRecordPage(project: string | null, value: unknown): TaskRecordPage {
-  const source = record(value);
-  const tasks = Array.isArray(source.tasks)
-    ? source.tasks.flatMap((item) => { const task = normalizeTask(item); return task ? [task] : []; })
-    : [];
-  return {
-    schema_version: "oc.task-record-page/1", project,
     query: String(source.query ?? ""), count: tasks.length,
     total: Math.max(tasks.length, Number(source.total) || 0), tasks,
     next_cursor: typeof source.next_cursor === "string" && source.next_cursor
@@ -198,12 +183,6 @@ export function acceptTaskMutation(value: unknown):
       : { ok: false, reason: "invalid depends_on" };
   }
   if (action === "archive") return { ok: true, value: { action, task_id: taskId } };
-  if (action === "comment") {
-    const body = String(row.body ?? "").trim();
-    return body && body.length <= 100_000
-      ? { ok: true, value: { action, task_id: taskId, body } }
-      : { ok: false, reason: "invalid comment" };
-  }
   return { ok: false, reason: "invalid action" };
 }
 
@@ -225,7 +204,6 @@ export function taskMutationTarget(project: string | null, request: TaskMutation
   const path = action === "move" ? "/v1/work/tasks/move"
     : action === "add_dependency" ? "/v1/work/dependencies/add"
     : action === "remove_dependency" ? "/v1/work/dependencies/remove"
-    : action === "archive" ? "/v1/work/tasks/archive"
-    : "/v1/work/comments";
+    : "/v1/work/tasks/archive";
   return { path, body: { ...values } };
 }

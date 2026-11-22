@@ -1,5 +1,3 @@
-import type { ProjectIntentGraph } from "./authority-read.js";
-
 /**
  * Read-model 契约(脊柱)—— 逐字落自
  * one-creator: docs/briefs/oc-cockpit-frontend-v2-spec-and-plan.md §3。
@@ -8,13 +6,6 @@ import type { ProjectIntentGraph } from "./authority-read.js";
  *
  * 页面契约只消费按资源组合的投影；不写任何真相源(§0 法则 2)。
  */
-
-/**
- * Project Intent 的三个形状原生住在 authority read contract。
- * 在此再导出一次,是因为前端的契约入口 `web/src/types.ts` 只 re-export
- * 本文件 —— 让意图页不必绕过入口去直接 import authority read 契约。
- */
-export type { ProjectIntentEdge, ProjectIntentGraph, ProjectIntentNode } from "./authority-read.js";
 
 export interface FocusFrame {
   mainline: string;
@@ -72,17 +63,6 @@ export interface ProjectCard {
    * (基础设施只回答"我有没有 cron 这项能力")。
    */
   instances?: ProjectInstance[];
-  /**
-   * 该项目的**意图图索引**(ADR 0109)—— 这个项目想逼近什么、哪些边界不可破、
-   * 哪些判断还只是前提、哪些决定已经生效。metadata-only,不含节点正文。
-   *
-   * ★ `null` = **读不到**(源不可达 / 未绑 `$OC_PROJECT_INTENT_STORE` / 越权);
-   *   `{nodes: []}` = 权威确认这个项目一条意图都没有。**二者渲染必须不同** ——
-   *   与 `running` 的 null/0 同一条纪律。
-   *
-   * 这是 Project 内部的规范图；声明写提案走独立写接口，不进入页面读模型。
-   */
-  project_intent?: ProjectIntentGraph | null;
 }
 
 export interface ProjectInstance {
@@ -118,79 +98,9 @@ export interface TeamPortal {
 	  roster: TeamRole[];
 	  resources: TeamResource[];
 	  drafts?: TeamResourceDraft[];
-	  ops?: TeamOpsOverview;
 	  /** 已归一成"需要你处理"的治理项(L6 体检)——团队频道唯一的异常来源。 */
 	  health: TeamHealthItem[];
 	}
-
-export interface TeamOpsOverview {
-  providers: TeamOpsProvider[];
-  runs: TeamOpsRun[];
-  routines: TeamOpsRoutine[];
-  tasksets: TeamOpsTaskset[];
-  stats: { candidates: number; active_routines: number; reviewed_tasksets: number };
-}
-
-export interface TeamOpsProvider {
-  name: string;
-  kind: string;
-  status: string;
-  capabilities: string[];
-  authority_ceiling: string;
-  scheduler: string;
-  scheduler_available: boolean;
-  adopt_exposed: boolean;
-}
-
-export interface TeamOpsRun {
-  run_id: string;
-  provider: string;
-  operation: string;
-  skill: string;
-  taskset_id?: string | null;
-  routine_id?: string | null;
-  status: string;
-  accepted: boolean;
-  gate_action?: string | null;
-  baseline?: number | null;
-  candidate?: number | null;
-  n_tasks?: number | null;
-  n_sessions?: number | null;
-  started_at?: string | null;
-  ended_at?: string | null;
-  requested_by?: string | null;
-  has_proposal: boolean;
-  draft_id?: string | null;
-}
-
-export interface TeamOpsRoutine {
-  routine_id: string;
-  name: string;
-  operation: string;
-  provider: string;
-  skill: string;
-  taskset_id: string;
-  backend: string;
-  model?: string;
-  max_tasks: number;
-  edit_budget: number;
-  schedule: { kind: "daily"; hour: number; minute: number };
-  authority_ceiling: string;
-  status: string;
-  created_by?: string;
-  created_at?: string;
-}
-
-export interface TeamOpsTaskset {
-  taskset_id: string;
-  skill: string;
-  reviewed: boolean;
-  reviewed_by?: string;
-  reviewed_at?: string;
-  note?: string;
-  n_sessions: number;
-  task_count: number;
-}
 
 export interface TeamResourceDraft {
   draft_id: string;

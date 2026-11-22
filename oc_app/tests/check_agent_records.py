@@ -1,0 +1,242 @@
+"""An Agent's session records and self-description, from the Agent's write to the page's read.
+
+The Agent writes over MCP with its own credential; the person reads the same
+records over the human HTTP routes. Both ends run through the real composition.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import json
+import os
+import tempfile
+from pathlib import Path
+from unittest.mock import patch
+
+from contexture import Principal, current_principal
+from contexture.core.model.system_api import SystemAPI
+from contexture.core.principal import bound
+from contexture.server.application import compile_parts
+
+from oc_app.capabilities.agent import AgentRole
+from oc_app.capabilities.reconciliation import ReconciliationRole
+from oc_app.http_api.application import build_module_route_api
+from oc_app.modules.account.adapters import users
+from oc_app.modules.project.adapters import ObjectDbProjectRepository
+from oc_app.modules.project.domain import Project
+from oc_app.modules.reconciliation.domain import MAX_UPLOAD_BYTES, agent_key
+from oc_app.tests.account_sql_fixture import account_store, bind
+from oc_app.tests.content_fixture import content_fixture
+
+NOW = "2026-11-22T08:00:00+00:00"
+CLAUDE = Principal(subject="alice", client_id="oauth-client-claude",
+                   claims={"credential_kind": "oauth_mcp", "hand": "Claude Code"})
+CODEX = Principal(subject="alice", client_id="oauth-client-codex",
+                  claims={"credential_kind": "oauth_mcp", "hand": "Codex"})
+PERSON = Principal(subject="alice", claims={"credential_kind": "account_session"})
+
+
+async def call(api, ref, arguments):
+    """Invoke as the principal the test bound, the way an MCP request carries it."""
+    return await api.invoke(ref, arguments, principal=current_principal())
+
+
+async def read(api, ref, arguments):
+    return await api.invoke_read_only(ref, arguments, principal=current_principal())
+
+
+class Auth:
+    async def __call__(self, request):
+        return PERSON if request.headers.get("authorization") == "Bearer human" else None
+
+
+async def http(app, target: str) -> tuple[int, dict]:
+    path, _, query = target.partition("?")
+    sent: list[dict] = []
+
+    async def receive():
+        return {"type": "http.request", "body": b"", "more_body": False}
+
+    async def send(message):
+        sent.append(message)
+
+    handled = await app.try_handle({
+        "type": "http", "method": "GET", "path": path, "query_string": query.encode(),
+        "headers": [(b"authorization", b"Bearer human")],
+    }, receive, send)
+    assert handled, target
+    body = b"".join(message.get("body", b"") for message in sent if message["type"] == "http.response.body")
+    return sent[0]["status"], json.loads(body)
+
+
+async def check() -> None:
+    with (tempfile.TemporaryDirectory(prefix="oc-agent-records-") as directory,
+          content_fixture(directory) as content):
+        path = Path(directory) / "object.db"
+        store = account_store(path)
+        with bind(store):
+            users.ensure_owner("alice")
+        ObjectDbProjectRepository(factory=store.factory).put(Project.model_validate({
+            "slug": "apollo", "title": "Apollo", "tags": [], "description": "Apollo.",
+            "owner_ref": "principal://alice", "revision": 1, "created_at": NOW, "updated_at": NOW,
+        }), expected_revision=None)
+        environment = {**content.environment, "OC_RUNTIME_PROFILE": "personal",
+                       "OC_ACCOUNT_SESSION_SECRET": "agent-records-session-secret-32b",
+                       "OC_MESSAGE_RECIPIENT_REF": "principal://alice"}
+        with patch.dict(os.environ, environment, clear=False), bind(store):
+            from oc_app.bootstrap.services import ApplicationServices
+
+            services = ApplicationServices(goal_db_path=path, storage_root=directory,
+                                           principal="alice", founder=True)
+            changes = []
+            services.resource_changes.observe(changes.append)
+            compiled = compile_parts(name="agent-records", roots=(AgentRole, ReconciliationRole),
+                                     channels=services)
+            api = SystemAPI(compiled.disclosure)
+            web = build_module_route_api(services, Auth())
+            claude_key = agent_key(CLAUDE.client_id)
+
+            # -- sessions: the Agent uploads a summary, the person archives it --------
+            with bound(CLAUDE):
+                too_big = "x" * (MAX_UPLOAD_BYTES + 1)
+                try:
+                    await call(api, "reconciliation/request-reconciliation", {
+                        "idempotency_key": "too-big", "selector": {"kind": "upload"},
+                        "upload": {"name": "whole transcript", "content": too_big},
+                    })
+                except Exception as error:
+                    assert "never a full transcript" in str(error.__cause__ or error), error
+                else:
+                    raise AssertionError("a transcript-sized upload must be refused")
+                planned = await call(api, "reconciliation/request-reconciliation", {
+                    "idempotency_key": "session-1", "selector": {"kind": "upload"},
+                    "target_policy": {"project_ref": "project://apollo"},
+                    "upload": {"name": "定价讨论", "summary": "定下了三档定价\n和试用期",
+                               "session_at": "2026-11-21T09:30:00Z",
+                               "content": "决定：三档定价，试用 14 天。"},
+                })
+                assert planned["session"]["status"] == "pending"
+                assert planned["session"]["status_label"] == "待你批准"
+                own = await read(api, "reconciliation/list-sessions", {})
+                assert own["client_id"] == CLAUDE.client_id and own["agent_key"] == claude_key, own
+                [session] = own["sessions"]
+                assert session["title"] == "定价讨论" and session["summary"] == "定下了三档定价 和试用期"
+                assert session["session_at"] == "2026-11-21T09:30:00Z" and session["project"] == "apollo"
+                assert session["agent"]["label"] == "Claude Code"
+                assert [(row["kind"], row["state"]) for row in session["outputs"]] == [("page", "planned")]
+            with bound(CODEX):
+                dismissed = await call(api, "reconciliation/request-reconciliation", {
+                    "idempotency_key": "session-2", "selector": {"kind": "upload"},
+                    "target_policy": {"project_ref": "project://apollo"},
+                    "upload": {"name": "闲聊", "summary": "没什么要留的", "content": "随便聊聊"},
+                })
+                await call(api, "reconciliation/decide-reconciliation", {
+                    "run_ref": dismissed["run_ref"], "plan_digest": dismissed["plan_digest"],
+                    "decision": "dismiss",
+                })
+                assert [row["title"] for row in (await read(api, 
+                    "reconciliation/list-sessions", {}))["sessions"]] == ["闲聊"]
+
+            changes.clear()
+            with bound(PERSON):
+                await services.reconciliation_api.decide(
+                    run_ref=planned["run_ref"], plan_digest=planned["plan_digest"],
+                    decision="approve_exact")
+            assert [(row.resource, row.resource_id) for row in changes if row.resource == "agent"] == [
+                ("agent", f"agent://{claude_key}")]
+
+            status, page = await http(web, f"/v1/reconciliation/sessions?client_id={CLAUDE.client_id}")
+            assert status == 200, page
+            [archived] = page["sessions"]
+            assert archived["status"] == "archived" and archived["status_label"] == "已归档"
+            assert [row["state"] for row in archived["outputs"]] == ["written"]
+            assert archived["outputs"][0]["ref"].startswith("project://apollo/context/resources/")
+            status, everyone = await http(web, "/v1/reconciliation/sessions")
+            assert status == 200 and {row["status_label"] for row in everyone["sessions"]} == {
+                "已归档", "不归档"}
+            with store.factory.read() as connection:
+                docs = " ".join(row[0] for row in connection.execute("SELECT doc FROM reconcile_run"))
+            assert "三档定价，试用 14 天" not in docs, "the upload itself is never stored"
+
+            # -- self-description: the Agent writes its own page, the person reads it --
+            with bound(PERSON):
+                try:
+                    services.agent_self_api.write(skills="- x", connections="- y")
+                except PermissionError:
+                    pass
+                else:
+                    raise AssertionError("only an Agent writes its own self-description")
+            changes.clear()
+            with bound(CLAUDE):
+                empty = await read(api, "agent/read-self-description", {})
+                assert empty["exists"] is False and empty["agent_key"] == claude_key
+                written = await call(api, "agent/write-self-description", {
+                    "skills": "- 写代码\n- 审查改动", "connections": "- GitHub（api_key=abcdefgh12345678）",
+                })
+                assert written["exists"] and written["path"] == f"agents/{claude_key}/self.md"
+                assert "abcdefgh12345678" not in written["text"]
+                try:
+                    await call(api, "agent/write-self-description", {
+                        "skills": "- 写代码", "connections": "- GitHub", "expected_etag": "0" * 64})
+                except Exception as error:
+                    assert "changed" in str(error.__cause__ or error), error
+                else:
+                    raise AssertionError("a stale etag must not overwrite the page")
+                await call(api, "agent/write-self-description", {
+                    "skills": "- 写代码\n- 审查改动\n- 写测试", "connections": "- GitHub",
+                    "expected_etag": written["etag"]})
+            assert [row.resource_id for row in changes if row.resource == "agent"] == [
+                f"agent://{claude_key}", f"agent://{claude_key}"]
+            on_disk = content.store.read(f"content/agents/{claude_key}/self.md")["data"].decode()
+            assert "## 会什么" in on_disk and "## 连着什么" in on_disk and "写测试" in on_disk
+            status, mine = await http(web, f"/v1/agent/self?client_id={CLAUDE.client_id}")
+            assert status == 200 and mine["skills"] == "- 写代码\n- 审查改动\n- 写测试"
+            assert mine["connections"] == "- GitHub" and mine["modified_at"]
+            status, other = await http(web, f"/v1/agent/self?client_id={CODEX.client_id}")
+            assert status == 200 and other["exists"] is False
+            status, _ = await http(web, "/v1/agent/self")
+            assert status == 422, "a person names the Agent whose page to read"
+
+            # Both Agent writes leave one durable notice for their person.
+            notices = [row["message"] for row in services.message_api.list_messages()["messages"]
+                       if row["message"]["message_type"] == "agent.change"]
+            assert [row["subject_refs"] for row in notices] == [[f"agent://{claude_key}"]], services.message_api.list_messages()
+            modules = services.automation_api.attention()["modules"]
+            # The notice lands on the Agent page's dot, not on 自动化.
+            assert sum(modules["agent"].values()) == 1 and not sum(modules["automation"].values()), modules
+
+
+async def check_stream_visibility() -> None:
+    """/v1/changes carries an Agent change to whoever can read that Agent's records."""
+    from oc_app.http_api.changes import ChangeStreamHttpApplication
+    from oc_app.platform.resource_changes import ChangePublisher, ResourceChange
+
+    stream = ChangeStreamHttpApplication(Auth(), ChangePublisher())
+    reads = []
+
+    async def read(token, path, query=None):
+        reads.append((path, query))
+        return (200, {}) if path.startswith("/v1/reconciliation/") else (403, {})
+
+    stream._read = read
+    archived = ResourceChange("agent", "agent://connection-abc", 1, {
+        "read_path": "/v1/reconciliation/sessions", "query": {"client_id": "c"}, "aggregate": True})
+    assert await stream._visible(archived, "token", "principal://alice")
+    assert reads == [("/v1/reconciliation/sessions", {"client_id": "c"})]
+    self_page = ResourceChange("agent", "agent://connection-abc", 2, {
+        "read_path": "/v1/agent/self", "query": {"client_id": "c"}, "aggregate": True})
+    assert not await stream._visible(self_page, "token", "principal://alice")
+    foreign = ResourceChange("agent", "agent://connection-abc", 3, {
+        "read_path": "/v1/account/me", "aggregate": True})
+    assert not await stream._visible(foreign, "token", "principal://alice")
+
+
+def main() -> int:
+    asyncio.run(check())
+    asyncio.run(check_stream_visibility())
+    print("Agent records: sessions and self-description from Agent write to page read pass")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

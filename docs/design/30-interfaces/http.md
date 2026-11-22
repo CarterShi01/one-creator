@@ -29,17 +29,23 @@ Account、OAuth、Session、Distribution、Message、Notifications、Space 和�
 
 | 路径 | 方法与用途 | 直接目标 |
 |---|---|---|
-| `/v1/actions` | GET 动作按钮；可按 module 筛选 | `actions_api.list_actions`，只读 |
+| `/v1/actions` | GET 动作按钮；可按 module、target、kind 筛选 | `actions_api.list_actions`，只读 |
 | `/v1/projects` | GET 列项目；POST 创建/更新 | `project_api` |
+| `/v1/projects/pause`、`resume`、`archive` | POST 页面上的暂停、继续、归档（带 `slug`、`expected_revision`） | `project_api` |
 | `/v1/project-resources/*` | 列、读、搜、写、上传、移动、回收、恢复 | `project_api` |
 | `/v1/work/tasks` | GET 列任务；POST 创建 | `work_api` |
-| `/v1/work/task`、`board`、`dag`、`records`、`context` | GET 组合视图 | `work_api` |
+| `/v1/work/task`、`board`、`dag`、`context` | GET 组合视图 | `work_api` |
 | `/v1/work/lease`、`/v1/work/dispatch` | GET 当前租约与派发视图 | `work_lease_api` |
 | `/v1/work/lease/control`、`answer` | POST 控制意图与回答 | `work_lease_api` |
+| `/v1/work/comments` | POST 补充说明（任务无需被领用）；GET 读出，供进展时间线 | `work_api` |
+| `/v1/reconciliation/sessions` | GET 会话记录，可按 `client_id` 筛一个 Agent | `reconciliation_api` |
+| `/v1/agent/self` | GET 一个 Agent 的自述页（`client_id`） | `agent_self_api` |
+| `/v1/reconciliation/request`、`decision` | POST 提交一次会话（正文 ≤ 64 KiB，可带 `summary`、`session_at`）与批准归档方案 | `reconciliation_api` |
 | `/v1/team/drafts`、`/v1/team/draft-graph/*` | 草稿与受控图接线 | `team_api` |
+| `/v1/team/draft-decision` | POST 批准或拒绝草稿；未带审查摘要的批准由服务端先补做审查 | `team_api` |
+| `/v1/team/roster` | GET 成员名册，另带 `candidates`（「培养中」）与 `groups` | `team_api` |
 | `/v1/messages` | 个人消息及专用处置子路径 | Message 控制器 |
 | `/v1/resident/*` | GET 常驻能力与上报观测 | `resident_api` |
-| `/v1/workspaces/observe` | POST 专用 Client Device 观察 | `project_workspace_api` |
 
 表中通配写法仅概括一组显式路径，不表示服务器接受任意后缀或操作。
 完整 method/path 以代码为准。Human [Task Context](../glossary.md#task-context)
@@ -48,8 +54,11 @@ Account、OAuth、Session、Distribution、Message、Notifications、Space 和�
 
 ## 3. 动作不是执行 HTTP
 
-`GET /v1/actions` 返回 `ref/module/name/title/sentence/target`，
-不返回过程正文，不创建运行。客户端把如 `project/organize` 的短句交给 Agent，
+`GET /v1/actions` 返回 `ref/module/name/title/sentence/target`，另附功能区字段
+`kind/group/hint/command/order`；不返回过程正文，不创建运行。`target` 为空表示集合，
+`project/task/agent/member` 表示选中的对象。不带 `kind` 时只返回 `agent` 动作，
+旧客户端看到的按钮不变；功能区用 `kind=all` 同时取得页面自己执行的 `direct` 动作，
+它们只有 `command`（如 `project.archive`），由客户端调用对应 owner 的操作。客户端把如 `project/organize` 的短句交给 Agent，
 由 Agent 经 MCP 打开所属 [Skill](../glossary.md#skill)。
 项目资源写、Task 变更、Team 草稿和消息处置仍分别走各自 owner 的明确操作。
 

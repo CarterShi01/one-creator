@@ -148,7 +148,7 @@ test("every frozen route fixture canonicalizes and resolves without UI", async (
 });
 
 test("Surface manifest is complete, unique, portable and matches the control plane", async () => {
-  expect(SURFACE_MANIFEST).toHaveLength(25);
+  expect(SURFACE_MANIFEST).toHaveLength(19);
   expect(validateSurfaceManifest(SURFACE_MANIFEST)).toEqual([]);
   expect(resolveSurface("/?v=agent&agent_view=execution").surfaceId).toBe("automation.running");
   expect(resolveSurface("/").surfaceId).toBe("projects.index");
@@ -171,16 +171,10 @@ test("every product surface resolves to one same-origin handbook journey", () =>
     ["automation.running", "09-automatic-work.html"],
     ["automation.schedules", "10-agent-and-automation.html"],
     ["agent.connections", "02-connect-machine.html"],
-    ["agent.providers", "10-agent-and-automation.html"],
-    ["agent.knowledge", "11-information-and-knowledge.html"],
+    ["agent.connect", "02-connect-machine.html"],
     ["projects.index", "04-project.html"],
     ["projects.overview", "04-project.html"],
-    ["projects.intent-extension", "03-direction.html"],
-    ["projects.content", "11-information-and-knowledge.html"],
     ["team.roles", "12-team.html"],
-    ["team.build", "12-team.html"],
-    ["team.governance", "12-team.html"],
-    ["team.learning", "12-team.html"],
     ["team.object", "12-team.html"],
     ["work.board", "07-plan-and-track-work.html"],
     ["work.dag", "07-plan-and-track-work.html"],
@@ -215,7 +209,7 @@ test("route patches apply the registered history policy", () => {
   expect(canonicalizeRoute("/?v=onboarding&connection_view=connected").href).toBe("/?v=onboarding&connection_view=programs");
   expect(canonicalizeRoute("/?v=onboarding&system=health&connection_view=machines").href).toBe("/?v=onboarding&system=health");
   expect(canonicalizeRoute("/?v=onboarding&system=health&health_view=connections").href).toBe("/?v=onboarding&system=health");
-  expect(patchRoute("/?v=agent", { agent_view: "providers" })).toEqual({ href: "/?v=agent&agent_view=providers", history: "replace" });
+  expect(patchRoute("/?v=agent", { agent_view: "connect" })).toEqual({ href: "/?v=agent&agent_view=connect", history: "replace" });
   expect(patchRoute("/?v=automation", { automation_view: "messages" })).toEqual({ href: "/?v=automation&automation_view=messages", history: "replace" });
   expect(patchRoute("/?v=onboarding&connection_view=programs", { connection_view: "members" })).toEqual({ href: "/?v=onboarding&connection_view=members", history: "push" });
   expect(patchRoute("/?v=projects", { q: "agent" })).toEqual({
@@ -227,7 +221,7 @@ test("route patches apply the registered history policy", () => {
     history: "push",
   });
   // Team, architecture and infrastructure patch the live URL; the old map form still lands on the new view.
-  expect(patchRoute("/?v=map&kind=team", { team_area: "build" }).href).toBe("/?v=team&team_area=build");
+  expect(patchRoute("/?v=map&kind=team", { team_area: "build" }).href).toBe("/?v=team");
   expect(patchRoute("/?v=onboarding&system=architecture", { role_ref: "role:pm" }).href).toBe("/?v=onboarding&system=architecture&role_ref=role%3Apm");
   expect(patchRoute("/?v=work&project=one", { task: "7" })).toEqual({ href: "/?v=work&project=one&task=7", history: "push" });
   expect(patchRoute("/?v=work&work_view=dag&task=7", { sel: "8" })).toEqual({ href: "/?v=work&work_view=dag&task=7&sel=8", history: "replace" });

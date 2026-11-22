@@ -49,7 +49,7 @@ test("系统 › 文件 browses the space folder, renders Markdown safely and ma
   expect(await page.evaluate(() => (window as typeof window & { __xss?: boolean }).__xss)).toBeUndefined();
   await expect(page.locator(".oc-files-document a[href^='javascript:']")).toHaveCount(0);
   await expect(page.getByRole("button", { name: "编辑" })).toBeVisible();
-  await expect(page.getByRole("link", { name: "在团队治理中查看版本 →" })).toHaveAttribute("href", "/cockpit?v=team&team_area=governance");
+  await expect(page.getByRole("link", { name: "打开团队 →" })).toHaveAttribute("href", "/cockpit?v=team");
   await page.goto("/cockpit?v=onboarding&system=files&path=work");
   await expect(page.getByText("工作记录只读")).toBeVisible();
 });

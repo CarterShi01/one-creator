@@ -22,17 +22,11 @@ export interface SurfaceDefinition {
 
 const surfaces = [
   ["agent.connections", "F5-dense-operations", ["v", "agent_view", "agent"]],
-  ["agent.providers", "F5-dense-operations", ["v", "agent_view", "provider_target"]],
-  ["agent.knowledge", "F5-dense-operations", ["v", "agent_view", "agent", "run", "binding"]],
+  ["agent.connect", "F10-settings-admission", ["v", "agent_view"]],
   ["projects.index", "F3-list-object", ["v", "tag", "dim", "group", "q", "obj"]],
-  ["projects.overview", "F2-object-workspace", ["v", "obj", "ptab"]],
-  ["projects.intent-extension", "F4-hierarchy-browser", ["v", "obj", "extension", "intent"]],
-  ["projects.content", "F3-index-reader", ["v", "obj", "ptab", "content_view", "path", "doc", "promotion", "q"]],
-  ["team.roles", "F4-hierarchy-browser", ["v", "q", "team_node", "team_view", "team_item"]],
-  ["team.build", "F5-dense-operations", ["v", "team_area", "team_task"]],
-  ["team.governance", "F5-dense-operations", ["v", "team_area", "obj"]],
-  ["team.learning", "F5-dense-operations", ["v", "team_area"]],
-  ["team.object", "F2-object-workspace", ["v", "obj"]],
+  ["projects.overview", "F2-object-workspace", ["v", "tag", "obj", "path", "doc", "q"]],
+  ["team.roles", "F3-list-object", ["v", "q"]],
+  ["team.object", "F2-object-workspace", ["v", "q", "obj"]],
   ["work.board", "F6-board-task-object", ["v", "work_view", "project", "q", "task"]],
   ["work.dag", "F7-graph-object-detail", ["v", "work_view", "project", "q", "task", "sel"]],
   ["work.automation", "F2-object-workspace", ["v", "work_view", "project"]],
@@ -49,12 +43,13 @@ const surfaces = [
 ] as const;
 
 /**
- * Surfaces offered by the installed phone app (messages, running work, Agent,
- * Work and a read-only Files view). Every surface is offered on desktop and
- * web; the product narrows these lists later without touching routing.
+ * Surfaces offered by the installed phone app (messages, running work, Work
+ * and a read-only Files view; the phone's own Agent tab is not a Cockpit
+ * surface). Every surface is offered on desktop and web; the product narrows
+ * these lists later without touching routing.
  */
 const MOBILE_SURFACES: ReadonlySet<string> = new Set([
-  "automation.messages", "automation.running", "agent.providers", "work.board", "work.dag", "system.files",
+  "automation.messages", "automation.running", "work.board", "work.dag", "system.files",
 ]);
 
 const supportBySurface: Readonly<Record<string, SupportState>> = Object.fromEntries(
@@ -98,8 +93,7 @@ function surfaceId(route: RouteSnapshot): string {
     return "automation.router";
   }
   if (p.v === "agent") {
-    if (p.agent_view === "providers") return "agent.providers";
-    if (p.agent_view === "knowledge") return "agent.knowledge";
+    if (p.agent_view === "connect") return "agent.connect";
     return "agent.connections";
   }
   if (p.v === "onboarding") {
@@ -112,15 +106,10 @@ function surfaceId(route: RouteSnapshot): string {
   }
   if (!p.v || p.v === "projects") {
     if (!p.obj?.startsWith("project:")) return "projects.index";
-    if (p.extension === "intent") return "projects.intent-extension";
-    if (p.ptab === "content") return "projects.content";
     return "projects.overview";
   }
   if (p.v === "team") {
-    if (p.obj) return "team.object";
-    if (p.team_area === "build") return "team.build";
-    if (p.team_area === "governance") return "team.governance";
-    if (p.team_area === "learning") return "team.learning";
+    if (p.obj?.startsWith("role:")) return "team.object";
     return "team.roles";
   }
   if (p.v === "work") {
@@ -149,9 +138,9 @@ export function resolveSurface(input: string | URL): SurfaceResolution {
   const id = surfaceId(route);
   const definition = SURFACE_MANIFEST.find((surface) => surface.id === id);
   if (!definition) throw new Error(`Surface manifest is missing ${id}`);
-  const context = (["v", "agent_view", "automation_view", "obj", "ptab", "team_area", "team_node", "team_view", "work_view", "system", "knowledge"] as const)
+  const context = (["v", "agent_view", "automation_view", "obj", "ptab", "team_node", "team_view", "work_view", "system", "knowledge"] as const)
     .flatMap((key) => route.params[key] ? [{ key, value: route.params[key] }] : []);
-  const detailKey = (["session", "agent", "run", "binding", "project", "job", "msg", "task", "intent", "doc", "promotion", "desk_path", "role_ref", "runtime_resource", "capability", "team_item", "obj"] as const)
+  const detailKey = (["session", "agent", "run", "project", "job", "msg", "task", "doc", "promotion", "desk_path", "role_ref", "runtime_resource", "capability", "team_item", "obj"] as const)
     .find((key) => route.params[key]);
   const detail = detailKey ? { kind: detailKey, value: route.params[detailKey]! } : undefined;
   const support = definition.support;

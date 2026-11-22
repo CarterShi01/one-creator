@@ -54,11 +54,6 @@ Contexture Runtime 对 Role/Skill 进入和 Tool 调用自动记录的旁路使�
 Operations 内部聚合的物理部署记录，地址为 `deployed-unit://core/...`。`owner_ref` 是归属提示，不保证
 解析为 Contexture Role。它不是 Contexture 节点，也不进入 Disclosure。
 
-### Runtime Placement
-
-Project 的当前可写执行目录与稳定 Machine 的关系。`ProjectWorkspace` 由 Project 拥有，移动后必须经
-同一 Project、Machine、root fingerprint 的 Project Binding 回执重新确认。Task 不保存 placement。
-
 ### Root Task
 
 一件完整工作的最终集成与整体验收 Task，也是其 Work 依赖 DAG 中没有下游的唯一汇点。
@@ -78,11 +73,6 @@ Work 控制生命周期的 Task 范围 Markdown 执行记录，以
 Work 按 Task DAG 管理 `spec/brief/inherited`；Task Context 自身不拥有状态、DAG 或租约。
 其 trust 为 working/archived，不自动等于可供其它任务默认相信的长期知识。
 
-### Project Document Policy
-
-Project 对 product、design、adr、research、runbook、reference 六文种的 revisioned 路由声明。每个文种
-可以关闭，或单写到中央私有 Desk / 已确认 ProjectWorkspace 的原生 Git；不允许双写镜像。
-
 ### Task Lease
 
 Work 授予一个 Agent 对一个 Task 的排他执行权。Agent 经 MCP `work/claim` 的 `next-task` 或 `claim-task`
@@ -101,7 +91,7 @@ Work 授予一个 Agent 对一个 Task 的排他执行权。Agent 经 MCP `work/
 ### Substrate
 
 被至少两个产品域消费、没有业务 authority、具有独立合同与生命周期的共享技术底座。当前包括 Machine
-catalog、inference router、tool access、connectivity 与 telemetry ingest。Substrate 不是 `common/`；
+catalog、inference router、tool access 与 connectivity。Substrate 不是 `common/`；
 owner-local `runtime.yaml` 不编译为 Contexture Role。
 
 ### Managed Unit

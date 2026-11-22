@@ -75,7 +75,6 @@ class Space:
         self.repository = ObjectDbProjectRepository(factory=runtime.relational)
         content = ContentProjectContextStorage(self.store, history=self.history)
         context = ProjectContextStorage(
-            policy=lambda slug: self.repository.project(slug).document_policy,
             context_factory=lambda principal, slug, collection: content.project_context(
                 principal, slug, collection),
             require_content_ready=self.store.require_ready,

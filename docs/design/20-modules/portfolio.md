@@ -1,14 +1,14 @@
 ---
 doc: design
-title: "Project、项目意图与来源核对"
+title: "Project 与来源核对"
 status: current
-summary: "Project 组织长期上下文，Project Intent 维护项目内规范图，Reconciliation 将有授权的来源证据转换为可审阅 owner 操作。"
+summary: "Project 组织长期上下文，Reconciliation 将有授权的来源证据转换为可审阅 owner 操作。"
 canon_ref: modules
-last_reconciled: "2026-11-12"
-owns: [project, project-intent, reconciliation]
+last_reconciled: "2026-11-22"
+owns: [project, reconciliation]
 ---
 
-# Project、项目意图与来源核对
+# Project 与来源核对
 
 Project 是业务组织容器，不是执行目录；
 [authority](../glossary.md#authority) 由模块而不是文件或外部 Agent 决定。
@@ -17,7 +17,7 @@ Project 是业务组织容器，不是执行目录；
 ## 1. Project 的实际模型
 
 `Project` 含 slug、title、description、parent、types、tags、exposure、status、
-document_policy、owner_ref、revision 和时间字段。
+owner_ref、revision 和时间字段。
 status 是 `active/paused/archived`，exposure 是 `private/public`；
 parent 不能指向自己，types 和 tags 要唯一且排序稳定。
 这些声明不绕过模块对父树、类型责任与权限的进一步校验。
@@ -27,38 +27,57 @@ parent 不能指向自己，types 和 tags 要唯一且排序稳定。
 不能靠删标签式修改绕开项目操作规则。
 导航 snapshot/review/commit 是显式公开合同；managed 导航未绑定时返回不可用。
 
-Project 内容、文档政策和知识提升通过同一公开面访问；
-Workspace 绑定是独立的执行位置合同，不是 Project 身份。
+Project 内容和知识提升通过同一公开面访问；OC 不登记 Agent 在哪个目录为某个 Project 工作。
 
-## 2. Project Intent
+暂停、恢复、归档在 Agent 一侧是 MCP `project/pause-project`、`resume-project`、`archive-project`，
+在页面一侧是 `POST /v1/projects/pause`、`resume`、`archive`（带 `slug` 与 `expected_revision`；
+修订号过期返回 409，非法转换返回 422）。资料的移动和回收只有页面接口，Agent 侧没有对应 Tool。
+Project 的交给 Agent 的动作：集合上「新建项目」`project/create`、「整理全部」`project/organize-all`；
+项目上「记下对话」`project/save`、「新建子项目」`project/create-sub`、「带上开工」`project/use`、
+「拆成任务」`project/plan`（过程转入 Work 的规划）、「整理」「合并」「提炼」。
 
-`project-intent://<slug>/<node-id>` 标识项目内节点。
-节点 kind 为 `intent/constraint/assumption/decision/evidence`；
-state 为 `proposed/accepted/rejected/superseded/archived`。
-assumption 必须带 truth，intent 必须带 refinement_mode；
-链接有唯一性、自环和引用格式校验。
+项目的决策、约束和依据写在项目内容（资料与长期文档）里，没有单独的规范图对象。
 
-公开面有节点读取、图读取/验证/查询、上下文询问、dream、节点与链接变更及状态转换。
-Intent 的关系不是 [Task DAG](../glossary.md#task-dag) 依赖：
-它解释“意图与证据”，Work 解释“谁先完成、谁领取执行”。
+## 2. Reconciliation
 
-## 3. Reconciliation
-
-SourceSelector 明确 session、agent、all 或 upload；范围有会话数和条目预算。
-运行保存有界摘要、coverage checkpoint、plan_digest、审阅决定和 owner 操作回执，
-不建立第二份完整外部会话库。
+来源只接受上传（selector `upload`）：OC 不读取 Agent 会话，范围有条目预算。
+运行保存有界摘要、plan_digest、审阅决定和 owner 操作回执，
+不建立第二份完整外部会话库，也不记录「哪些内容已处理过」；同一内容再传一次会得到相同的确定性操作，
+批准时目标已存在相同内容即视为完成。
 
 计划中的每项 operation 指向目标 owner；decide/resume 按精确计划应用，
 而不是让来源文本直接修改项目或团队。
-SyncBinding 保存授权、来源和触发引用；binding 存在不等于外部触发器或 Provider 在线。
-上传、外部来源读取、受审计划和目标应用有各自门禁。
+没有持续同步，也没有同步绑定、覆盖记录或定时落点；需要定期更新时由 Agent 自己排程，
+每次上传都生成一份待审计划。上传、受审计划和目标应用有各自门禁。
+
+### 2.1 会话记录
+
+对用户来说，一次运行就是一段「会话」，不另建存储。运行在创建时记下上传它的 Agent 连接
+（`requested_by`：凭据的 client_id、名称、种类）、会话时间 `session_at` 和一句概括 `summary`（≤ 280 字）；
+标题取上传的 `name`，归属项目取 `target_policy.project_ref`，产出取计划里的写页面与团队草案操作及其回执。
+状态由运行状态换算：待审（含收集中、应用中、可重试失败）为「待你批准」，`finalized` 且有写入回执为「已归档」，
+其余终态（驳回、中止、无可写内容）为「不归档」；原始 `state` 一并返回。
+读接口：`GET /v1/reconciliation/sessions?client_id=&limit=` 与 MCP `reconciliation/list-sessions`
+（Agent 不带 client_id 时列自己的）。OC 只保存概括和提炼结果：单次上传正文上限 64 KiB，原文不落库。
+会话被批准归档时发一条 `agent` 资源变更（`agent://<agent_key>`），由 Agent 凭据完成的归档另留一条
+`agent.change` 消息。用户看到的词是「会话」「归档」，模块名保持 reconciliation。
+
+### 2.2 Agent 自述
+
+Agent 盘点后自己报告的「会什么」「连着什么」存成空间文件夹里的一页：
+`content/agents/<agent_key>/self.md`（`agent_key` = `connection-` + client_id 的 SHA-256 前 24 位，
+与 Agent 名册里未自报连接的 key 相同）。只有该 Agent 连接本身能写（MCP `agent/write-self-description`，
+身份取自调用凭据，可带 `expected_etag` 防覆盖，密钥类文本会被遮蔽）；
+读：MCP `agent/read-self-description`，页面 `GET /v1/agent/self?client_id=`。定时任务不写在这里，
+仍走常驻上报，只在自动化 › 定时里显示。每次写入发一条 `agent` 资源变更与 `agent.change` 消息。
+这一页不出现在 系统 › 文件 的树、历史与导出中（那几处只认 projects/team/work 三个区域），写入也因此没有文件历史。
 
 ## 代码证据
 
 - `oc_app/modules/project/domain/entities.py:1`：项目模型。
 - `oc_app/modules/project/application/service.py:1`：授权、Type 和导航用例。
 - `oc_app/modules/project/api/facade.py:1`：项目公开面。
-- `oc_app/modules/project_intent/domain/entities.py:1`：意图节点不变量。
-- `oc_app/modules/project_intent/api/facade.py:1`：图公开合同。
-- `oc_app/modules/reconciliation/domain/model.py:1`：来源、计划、覆盖和绑定。
+- `oc_app/modules/reconciliation/domain/model.py:1`：来源、范围、计划和运行。
 - `oc_app/modules/reconciliation/application/service.py:1`：审阅与应用。
+- `oc_app/modules/reconciliation/domain/sessions.py:1`：会话记录与状态换算。
+- `oc_app/modules/reconciliation/application/self_description.py:1`：Agent 自述页。

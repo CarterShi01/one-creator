@@ -12,8 +12,18 @@ import re
 from storage.relational import SQLiteRepository, SqlStorageError
 from storage.migrations import Migration
 
+# Every kind the Team schema ever held; the migration SQL below is generated
+# from it, so it never shrinks. ``RECORD_KINDS`` are the kinds still in use.
 KINDS = ('draft', 'run', 'routine', 'promotion', 'taskset', 'acquisition',
          'learning_task', 'learning_batch', 'recommendation', 'suggestion')
+# SkillOpt runs, routines, promotions and tasksets and the old learning records
+# were removed in 2026-11 (round one, D7), capability-construction (acquisition)
+# records in D8. Their rows are kept, unread: ``oc_team_record`` is on the desktop
+# client's durable-table list, whose update check rejects any drop in row count.
+# Suggestion sets (written by two CLIs, never read) went in D10; their rows are not
+# deleted because installed desktop clients fail an update when ``oc_team_record``
+# shrinks (DurableTables check in the client update scripts). Nothing loads them.
+RECORD_KINDS = ('draft',)
 LEGACY_SQL = """
 CREATE TABLE oc_team_authority (
  id INTEGER PRIMARY KEY CHECK(id=1), state TEXT NOT NULL CHECK(state IN ('verified','active')),
@@ -38,7 +48,6 @@ CREATE TABLE oc_team_record (
 ) + '\n' + '\n'.join(f"DROP TABLE oc_team_{kind};" for kind in KINDS)
 
 TABLES = ('oc_team_record',)
-
 
 def schema_contributions():
     return (
@@ -100,7 +109,7 @@ class TeamState(SQLiteRepository):
             raise SqlStorageError('Team authority is not explicitly activated')
 
     def load(self, c, kind):
-        if kind not in KINDS:
+        if kind not in RECORD_KINDS:
             raise ValueError('unknown Team record kind')
         self.require_active(c)
         return [dict(r) for r in c.execute(
@@ -144,162 +153,3 @@ class SqlDraftRepository(TeamState):
             raise ValueError('Team draft save requires a versioned snapshot')
         with self._write() as c:
             self.replace(c, 'draft', rows, 'draft_id', rows.baseline)
-
-
-class SqlTeamOpsRepository(TeamState):
-    def __init__(self, *, factory, connection=None, exports=None, session=None):
-        super().__init__(factory=factory, connection=connection, session=session)
-        self.exports = exports
-
-    def state(self):
-        with self._read() as c:
-            baseline = {k: self.load(c, k) for k in ('run', 'routine', 'promotion')}
-        value = VersionedDict(schema_version=1,
-            runs=[json.loads(r['payload']) for r in baseline['run']],
-            routines=[json.loads(r['payload']) for r in baseline['routine']],
-            promotions={r['id']: json.loads(r['payload'])['draft_id'] for r in baseline['promotion']})
-        value.baseline = baseline
-        value.factory = self.factory
-        return value
-
-    def save_state(self, value):
-        if not hasattr(value, 'baseline') or value.factory is not self.factory:
-            raise ValueError('Team ops save requires a versioned snapshot')
-        with self._write() as c:
-            for kind, rows, key in (
-                ('run', value['runs'], 'run_id'), ('routine', value['routines'], 'routine_id'),
-                ('promotion', [{'run_id': k, 'draft_id': v} for k, v in value['promotions'].items()], 'run_id')):
-                self.replace(c, kind, rows, key, value.baseline[kind])
-
-    def put_taskset(self, taskset_id, value):
-        if value.get('taskset_id') != taskset_id:
-            raise ValueError('taskset identity mismatch')
-        with self._write() as c:
-            rows = self.load(c, 'taskset')
-            previous = next((r for r in rows if r['id'] == taskset_id), None)
-            if previous:
-                if previous['payload'] != canonical(value):
-                    raise ValueError('reviewed taskset is immutable')
-                return
-            c.execute('INSERT INTO oc_team_record(kind,id,revision,position,payload) VALUES (\'taskset\',?,1,?,?)',
-                      (taskset_id, len(rows), canonical(value)))
-
-    def get_taskset(self, taskset_id):
-        with self._read() as c:
-            return next((json.loads(r['payload']) for r in self.load(c, 'taskset') if r['id'] == taskset_id), None)
-
-    def list_tasksets(self):
-        with self._read() as c:
-            return [json.loads(r['payload']) for r in sorted(self.load(c, 'taskset'), key=lambda r: r['id'], reverse=True)]
-
-    def taskset_path(self, taskset_id):
-        """SQL -> provider input only; exported JSON is never read as state."""
-        if not re.fullmatch(r'tset_[A-Za-z0-9_-]+', taskset_id) or self.exports is None:
-            raise ValueError('explicit taskset export capability required')
-        value = self.get_taskset(taskset_id)
-        if value is None:
-            raise KeyError(taskset_id)
-        relative = 'sql-exports/tasksets/' + taskset_id + '.json'
-        self.exports.write(relative, (canonical(value) + '\n').encode(), mode=0o400)
-        return self.exports.root / relative
-
-
-class SqlAcquisitionRepository(TeamState):
-    @staticmethod
-    def validate_id(task_id):
-        if not re.fullmatch(r'ta_[a-f0-9]{24}', task_id):
-            raise ValueError('invalid Team acquisition id')
-
-    def get(self, task_id):
-        self.validate_id(task_id)
-        with self._read() as c:
-            row = next((r for r in self.load(c, 'acquisition') if r['id'] == task_id), None)
-            if row is None:
-                raise ValueError('团队建设任务不存在')
-            return json.loads(row['payload'])
-
-    def list(self):
-        with self._read() as c:
-            return sorted((json.loads(r['payload']) for r in self.load(c, 'acquisition')),
-                          key=lambda r: r['updated_at'], reverse=True)[:100]
-
-    @contextmanager
-    def edit(self, task_id, *, create=None):
-        self.validate_id(task_id)
-        with self._write() as c:
-            baseline = self.load(c, 'acquisition')
-            values = [json.loads(r['payload']) for r in baseline]
-            value = next((r for r in values if r['task_id'] == task_id), None)
-            if value is None:
-                if create is None:
-                    raise ValueError('团队建设任务不存在')
-                value = copy.deepcopy(create)
-                values.append(value)
-            yield value
-            if value.get('task_id') != task_id:
-                raise ValueError('acquisition identity cannot change')
-            self.replace(c, 'acquisition', values, 'task_id', baseline)
-
-    def create_idempotent(self, value, request_key=''):
-        self.validate_id(value['task_id'])
-        with self._write() as c:
-            baseline = self.load(c, 'acquisition')
-            values = [json.loads(r['payload']) for r in baseline]
-            if request_key:
-                previous = next((r for r in values if r.get('request_key') == request_key), None)
-                if previous:
-                    return previous, False
-            if any(r['task_id'] == value['task_id'] for r in values):
-                raise ValueError('团队建设任务已存在')
-            values.append(value)
-            self.replace(c, 'acquisition', values, 'task_id', baseline)
-            return copy.deepcopy(value), True
-
-
-class SqlLearningRepository(TeamState):
-    PARTS = (('tasks', 'learning_task', 'task_id'), ('batches', 'learning_batch', 'batch_id'),
-             ('recommendations', 'recommendation', 'recommendation_id'))
-
-    def _snapshot(self, c):
-        baseline = {kind: self.load(c, kind) for _, kind, _ in self.PARTS}
-        return {'schema_version': 1, **{name: [json.loads(r['payload']) for r in baseline[kind]]
-                                       for name, kind, _ in self.PARTS}}, baseline
-
-    def read(self):
-        with self._read() as c:
-            return self._snapshot(c)[0]
-
-    snapshot = read
-
-    @contextmanager
-    def edit(self):
-        with self._write() as c:
-            value, baseline = self._snapshot(c)
-            yield value
-            for name, kind, key in self.PARTS:
-                self.replace(c, kind, value[name], key, baseline[kind])
-
-
-class SqlSuggestions(TeamState):
-    """Latest validated recommendation set, SQL authority; exports are disposable."""
-    def read(self, scope='team'):
-        with self._read() as c:
-            rows = self.load(c, 'suggestion')
-            return next((json.loads(r['payload'])['document'] for r in rows if r['id'] == scope), [])
-
-    def write(self, scope, document):
-        if scope == 'team':
-            from .suggestion_projection import validate
-        elif isinstance(scope, str) and scope.startswith('project:'):
-            from ..api import project_suggestion_scope, validate_project_suggestions as validate
-            if scope != project_suggestion_scope(scope.removeprefix('project:')):
-                raise ValueError('invalid suggestion scope')
-        else:
-            raise ValueError('invalid suggestion scope')
-        validate(document)
-        with self._write() as c:
-            rows = self.load(c, 'suggestion')
-            values = [json.loads(r['payload']) for r in rows if r['id'] != scope]
-            values.append({'scope': scope, 'document': document})
-            self.replace(c, 'suggestion', values, 'scope', rows)
-        return 'sql:team-suggestions:' + scope

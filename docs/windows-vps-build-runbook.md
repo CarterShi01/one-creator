@@ -12,10 +12,10 @@ last_reconciled: "2026-09-20"
 > **传输已定 = B · Tailscale**(命脉机选最高安全:**零公网面 + 端到端 WireGuard 加密 + 第三方看不到流量**;详见决策 §5)。⚠️ 原 Cloudflare A 方案因 `enjoyapier.cloud` 的 DNS 在 **DNSPod(腾讯云)非 Cloudflare** 走不通,且公网面/第三方终止 TLS 对命脉机不利,故弃用。
 > 配套:[`bridge-setup-vps.md`](bridge-setup-vps.md)(**Tailscale 容器→tailnet 接线机制,本文大量引用**)· [`research/remote-hand-bridge.md`](research/remote-hand-bridge.md)(蓝图/四层/坑)。
 >
-> **OC 接入更新（2026-09-20，ADR-0140）：** 下文 Windows 端口、Tailscale 与 bridge 仍是 leaf
-> 运行事实；§6 的旧 Hand 双注册方式已被取代。a-browser/a-win/a-cu 现在由
-> `team/windows-vps-operation` 声明，经 `OC App → AgentGatewayChannel → agentgateway → bridge → Windows MCP`
-> 调用。Hand 只配置 OC App MCP，不再直接配置三个 a-* endpoint。
+> **OC 接入更新（2026-11）：** OC 已不再转发这三个 MCP：`team/windows-vps-operation` 下的
+> browser/windows-ui/computer-use 工具容器、a-browser/a-win/a-cu 绑定和 gateway 目标随外部工具转发一起删除，
+> 成员本身（职责正文）保留。下文 Windows 端口、Tailscale 与 bridge 仍是 leaf 运行事实；
+> 需要这些工具的 Agent 直接在自己的机器上配置三个 a-* endpoint。
 
 ---
 
@@ -139,6 +139,9 @@ socat TCP-LISTEN:8931,fork,reuseaddr TCP:<WIN_TS_IP>:8931 &
 ---
 
 ## 6. OC 与 agentgateway 注册（在大脑端）
+
+> **已废止（2026-11）：** OC 不再经 agentgateway 转发 a-browser/a-win/a-cu，本节的绑定、gateway 目标与
+> `/bindings/a-*` 路由均已删除，仅作历史记录保留。需要这些工具的 Agent 直接配置 Windows leaf endpoint。
 
 > 本节以 2026-09-20 的当前架构取代旧的 Hermes/CC 双注册步骤。Windows leaf 自身仍只暴露在 tailnet，
 > 但 OC 到 agentgateway 使用独立 `OC_GATEWAY_TOKEN`；私网 ACL 不能替代这段应用层认证。

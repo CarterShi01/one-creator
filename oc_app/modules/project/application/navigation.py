@@ -56,14 +56,13 @@ def navigation_snapshot(api: ProjectNavigationReader) -> dict:
                     raise ValueError("project_navigation_invalid: Resource path")
                 seen.add(ref)
                 entry = {name: row[name] for name in (
-                    "ref", "name", "kind", "etag", "bytes", "enabled", "location",
+                    "ref", "name", "kind", "etag", "bytes",
                 ) if name in row}
                 entries.append(entry)
                 total += 1
                 if total > 10000:
                     raise ValueError("project_navigation_limit: at most 10000 Resource entries")
-                if (kind in {"collection", "directory"} and row.get("enabled") is not False
-                        and row.get("location") != "project-git"):
+                if kind in {"collection", "directory"}:
                     pending.append(relative)
         metadata["resources"] = sorted(entries, key=lambda row: row["ref"])
         projects.append(metadata)

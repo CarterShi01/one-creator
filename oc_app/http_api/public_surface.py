@@ -19,7 +19,7 @@ import json
 from dataclasses import dataclass
 from typing import Literal
 
-from .routes import CLIENT_ROUTES, HUMAN_ROUTES
+from .routes import HUMAN_ROUTES
 
 
 @dataclass(frozen=True, slots=True)
@@ -94,7 +94,7 @@ def public_surface() -> tuple[PublicPath, ...]:
 
     seen: set[str] = set()
     rows: list[PublicPath] = []
-    for route in (*CLIENT_ROUTES, *HUMAN_ROUTES):
+    for route in HUMAN_ROUTES:
         if route.public and route.path not in seen:
             seen.add(route.path)
             rows.append(PublicPath(route.path, f"{route.channel}.{route.operation}"))

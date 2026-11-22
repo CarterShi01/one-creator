@@ -47,7 +47,7 @@ Task 可以无 Project。注册中的非空 projects 能收窄默认领取；
 ## 人侧与独立 worker
 
 人通过 `/v1/work/lease`、`/v1/work/dispatch` 查看，
-经 `/v1/work/lease/control`、`answer` 和 dispatch pause/sweep 操作对应公开面。
+经 `/v1/work/lease/control`、`answer` 和 dispatch pause 操作对应公开面（立即清扫只由服务内的派发清扫线程执行）。
 这些入口不接纳 Agent 的租约 Token 代替人类认证。
 
 Autopilot 是独立进程：`wake=resident` 注册 machine/capacity/version/schedules，

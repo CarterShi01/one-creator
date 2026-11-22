@@ -27,12 +27,6 @@
       "profiles": []
     },
     {
-      "unit_ref": "deployed-unit://core/otel-ingest",
-      "kind": "compose-health",
-      "service": "otel-ingest",
-      "profiles": []
-    },
-    {
       "unit_ref": "deployed-unit://core/oc-app",
       "kind": "compose-health",
       "service": "oc-app",

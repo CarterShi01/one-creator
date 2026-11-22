@@ -49,8 +49,7 @@ OC App `/mcp` 可达就认为结构服务也已经部署或获授权；原生包
 ## 本地目录与机器身份
 
 本机安装 OC Runtime 与在机器上托管 Agent 是两件事。Agent 是否安装、怎样启动、使用什么模型由用户及
-Agent 自身决定。Project Binding 证明目录授权；WorkspaceInstance 描述目录现场；ProjectWorkspace 描述
-项目当前选择，不能把连接一台机器写成自动获得执行能力。
+Agent 自身决定。OC 不登记 Agent 的本地执行目录，也不把连接一台机器写成自动获得执行能力。
 
 OC 数据写入 Storage 解析的根，Object DB 保存 owner 模块的结构化事实；共享 SQLite 文件不允许模块越过
 公开 API 读取别人的私有表。Task 不通过保存一条机器绝对路径来获得执行资格。

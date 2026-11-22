@@ -18,6 +18,8 @@ LEGACY_PATTERNS = (
     # Notebook and Omnigent left the product; their lines are still removed from older hosts.
     "notebook-backup.sh", "omnigent-backup.sh", "oc_app.hosts.workers.message_conditions",
     "ops/recovery/cli.py",
+    # The Team usage sweep left the product in 2026-11; its old managed line is dropped too.
+    "oc_app.hosts.workers.team_usage",
 )
 
 
@@ -63,8 +65,6 @@ def managed_block(env_file: Path = ROOT / ".env", *, recovery=None) -> str:
         BEGIN,
         "# Learning watchdog stays outside external schedulers so their failure remains observable.",
         f"30 9 * * * {storage_env} OC_HB_BACKUP_MAX_S=10800 /bin/bash {repo}/storage/storage-ops/learning_heartbeat.sh >> /tmp/learning-heartbeat.log 2>&1",
-        "# Pull telemetry in OC App: it owns the usage ledger; external Agent observations use public APIs.",
-        "45 9 * * * docker exec oc-app python3 -m oc_app.hosts.workers.team_usage >> /tmp/oc-usage-sweep.log 2>&1",
         "# Slow-changing infrastructure health projection and daily alert.",
         f"0 * * * * {storage_env} python3 {repo}/ops/observe/doctor.py >> /tmp/oc-doctor-refresh.log 2>&1",
         *([recovery] if recovery else []),

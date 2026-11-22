@@ -2,9 +2,9 @@
 doc: design
 title: "项目内容、知识提升与文件视图"
 status: current
-summary: "Project 管笔记、资源及六文种路由，Work 管独立 Task Context，Space 提供回 owner 的文件视图而非另一份知识权威。"
+summary: "Project 管笔记、资源及六文种长期文档，Work 管独立 Task Context，Space 提供回 owner 的文件视图而非另一份知识权威。"
 canon_ref: modules
-last_reconciled: "2026-11-12"
+last_reconciled: "2026-11-22"
 owns: [project-content, notebook]
 ---
 
@@ -24,7 +24,7 @@ project://<slug>/context/resources/<path>
 project://<slug>/context/<genre>/<path>
 ```
 
-`ProjectContextStorage` 统一做授权、readiness gate、collection 路由与文档政策检查。
+`ProjectContextStorage` 统一做授权、readiness gate 和 collection 路由。
 内容适配器使用共享 Content Store，隐藏内部 metadata 路径；
 resources 支持文本、二进制上传、目录、移动、回收、恢复和搜索，
 不只是一组 prompt 字符串。
@@ -35,13 +35,22 @@ resources 支持文本、二进制上传、目录、移动、回收、恢复和�
 
 ## 2. 六文种与知识提升
 
-revisioned `document_policy` 为每个文种选择 `project-resource` 或 `project-git`。
-中央目标由 Project API 读写；Git 目标返回已确认 ProjectWorkspace 中的相对地址，
-由目标执行环境编辑原生 Git，不在中心镜像正文或自动双写。
+六文种都只保存在项目内容里，没有按文种选择保存位置的规则，也没有「项目 Git」目标。
 
-Knowledge Promotion 保存任务来源、草稿、目标、政策快照、审核与应用证据。
-批准中央目标后应用资源写入；Git 目标通过不可变 manifest 和匹配 receipt 完成。
-有 proposal、approved 决策或文件变更中的任一项，均不能单独替代最终 applied 状态。
+**沉淀的固定写入位置。** 一条知识提升（Knowledge Promotion）提议时给出文种 `genre` 和相对路径
+`path`（安全的 `.md` 相对路径）；批准后总是写到
+
+```text
+project://<slug>/context/<genre>/<path>
+```
+
+物理位置是项目内容树里的 `projects/<slug>/documents/<genre>/<path>`。规则由
+`policies/knowledge_promotion.py` 的 `promotion_target` 给出，没有其他配置。目标已存在时，提议须带
+`expected_target_etag`，否则批准会被拒绝。
+
+Knowledge Promotion 保存任务来源、草稿、目标、审核与应用收据。批准即写入并变为 `applied`；
+拒绝变为 `rejected`。proposal 本身不能替代 applied 状态。目标位置为 `project-git` 的旧候选
+只能读取或拒绝，批准时要求重新提出。
 
 ## 3. Task Context 独立于项目
 
@@ -62,7 +71,8 @@ Space 的版本记录不能等同于外部 Notebook Vault 的 Git 同步承诺�
 
 ## 代码证据
 
-- `oc_app/modules/project/context_storage.py:1`：collection、权限与政策路由。
+- `oc_app/modules/project/context_storage.py:1`：collection 与权限路由。
+- `oc_app/modules/project/policies/knowledge_promotion.py:1`：沉淀的固定写入位置与来源规则。
 - `oc_app/modules/project/adapters/content_storage.py:1`：共享 Store 适配。
 - `oc_app/modules/project/application/knowledge_promotion.py:1`：提升状态与应用。
 - `oc_app/modules/work/adapters/task_context_storage.py:1`：独立任务内容目录。

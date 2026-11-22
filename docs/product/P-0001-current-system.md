@@ -4,7 +4,7 @@ title: "One Creator 当前系统：定位、能力与边界"
 status: accepted
 date: "2026-11-12"
 need: "超级个体需要在人、Agent 和机器之间保有连续、可授权、不过载的项目与工作上下文。"
-outcome: "用户可以从项目意图到工作证据形成可追踪闭环，更换 Agent 不丢失业务事实。"
+outcome: "用户可以从项目目标到工作证据形成可追踪闭环，更换 Agent 不丢失业务事实。"
 owner: founder
 personas: [超级个体, 被授权协作者, 私有实例所有者]
 success_metrics:
@@ -22,7 +22,7 @@ tags: [current-system, context, project, work, agent]
 超级个体同时管理个人成长、日常事务、知识和业务项目，工作发生在多个 Agent、机器与会话里。难点不是
 缺少一个会执行工具的 Agent，而是意图、材料、权限、工作状态和交付证据分散，切换接收者时不断丢失上下文。
 
-OC 是**超级个体的上下文操作系统**：以 Project 组织意图与长期材料，以 Work 追踪工作与完成证据，在人、
+OC 是**超级个体的上下文操作系统**：以 Project 组织目标、决策与长期材料，以 Work 追踪工作与完成证据，在人、
 Agent 与机器的边界上维护可授权、可携带、可复用的业务事实。面向人减少需要判断的信息；面向 Agent 按需
 给出足够保真的工作上下文。创业和一人公司只是输入场景，不是系统的唯一服务对象。
 
@@ -42,11 +42,11 @@ Agent 与机器的边界上维护可授权、可携带、可复用的业务事�
 |---|---|
 | OC 实例 | 用户自己的业务事实与数据运行边界；本机或私有服务器均是实例，不是两个产品 |
 | Account | 访问身份与凭据；官方账户和私有实例的授权不是同一个数据保管边界 |
-| Project | 组织结构、意图、材料与目录关系的上下文边界；目标和日常也用 Project 表达 |
+| Project | 组织结构、材料与决策的上下文边界；目标和日常也用 Project 表达 |
 | Work / Task | Work 是工作模块；Task 是工作节点，依赖组成 DAG；Root 是最后的集成验收节点，不是另一种事项容器 |
 | Task Lease | Agent 领取 Task 后的有期限执行权；不是 OC 托管的进程 |
 | Agent / Hand | 用户实际使用的外部执行者；Hand 强调执行角色，不代表另一类 OC 内置运行时 |
-| Workspace | Agent 侧执行目录与现场；OC 保存经过授权的目录身份、可用性和项目选择，不接管全部现场 |
+| Workspace | Agent 侧执行目录与现场；由 Agent 自己决定和管理，OC 不登记目录，也不接管现场 |
 | Team / Profile / Role | 工作能力、协作职责和上下文选择，不是 OC 供应商账号池 |
 | Task Context / 长期材料 | 前者是工作的上下文与证据，后者是 Project 内受治理的可复用材料；完成 Task 不等于自动取得长期信任 |
 | Storage | OC 数据的物理保管、备份与恢复边界，不包含所有外部 Agent 私有状态 |
@@ -63,13 +63,14 @@ Agent 与机器的边界上维护可授权、可携带、可复用的业务事�
 |---|---|---|---|
 | 获得自己的 OC 实例 | 安装形态、平台与通道决定能否取得可运行产物；连接服务器不等于获得一台执行 Agent | [开始使用](../handbook/00-start-here.md)、[连接与机器](../handbook/02-connect-machine.md) | [实例部署](../design/50-delivery/instance-deployment.md)、[交付门](../design/50-delivery/delivery.md) |
 | 受授权地访问与协作 | 登录、成员/资源授权、程序凭据分别生效；知道地址不等于有权限 | [账号](../handbook/01-account.md)、[所有者管理](../handbook/14-owner-administration.md) | [身份与协作模块](../design/20-modules/collaboration.md)、[授权边界](../design/10-application/security.md) |
-| 组织 Project 与可复用上下文 | 创建交给 Agent；页面整理项目和材料；真实目录需授权与现场证明 | [方向](../handbook/03-direction.md)、[Project](../handbook/04-project.md) | [项目模型](../design/20-modules/portfolio.md)、[目录生命周期](../design/20-modules/project-workspace-lifecycle.md) |
+| 组织 Project 与可复用上下文 | 新建、整理、合并、提炼交给 Agent；页面读写资料、移动和回收；决策写进项目内容，没有单独的意图图 | [方向](../handbook/03-direction.md)、[Project](../handbook/04-project.md) | [项目模型](../design/20-modules/portfolio.md) |
 | 规划和跟踪工作 | 页面有「我来推进」「交给 Agent」「自动驾驶」选项；创建等待不代表已执行，自动 Task 的完成受租约和证据约束 | [计划与跟踪](../handbook/07-plan-and-track-work.md)、[选择工作方式](../handbook/05-choose-a-work-mode.md) | [Work](../design/20-modules/work.md) |
 | 在自己的 Agent 中使用 OC | 外部 Agent 接入 Runtime MCP，按身份获得能力；会话、模型和工具由 Agent 自管 | [交互工作](../handbook/08-interactive-work.md) | [MCP](../design/30-interfaces/mcp.md)、[Agent 接入边界](../design/40-runtime/agent-adapters.md) |
+| 从页面把一件事交给 Agent | 每个按钮只复制一句话，发给哪个 Agent 由你决定；Agent 经 MCP 打开同名动作，先说方案、你同意后才写入；页面自己能做的操作与这些按钮登记在同一张动作表里 | [交互工作](../handbook/08-interactive-work.md) | [能力声明](../design/10-application/capabilities.md)、[HTTP](../design/30-interfaces/http.md)、[Cockpit](../design/30-interfaces/cockpit.md) |
 | 让 Agent 领取并交付 Task | 必须有符合资格、主动连接的 Agent；OC App 不代为启动；停止意图不等于强杀 | [自动工作](../handbook/09-automatic-work.md) | [租约与控制 API](../design/30-interfaces/task-automation-api.md)、[租约运行机制](../design/40-runtime/task-automation-runtime.md) |
 | 查看 Agent 与自动化事实 | 注册、观测和外部自动化记录可供判断；声明不是实时验证，记录不是 OC App 运行的 cron | [Agent 与自动化](../handbook/10-agent-and-automation.md) | [运行时边界](../design/40-runtime/runtime.md)、[集成边界](../design/40-runtime/integrations.md) |
-| 处理信息并保留知识 | 信息入口与外部连接器需接入和授权；工作证据需显式治理才成为长期材料 | [信息与知识](../handbook/11-information-and-knowledge.md) | [Information](../design/20-modules/information.md)、[知识与材料](../design/20-modules/knowledge.md) |
-| 组织可复用 Team 能力 | Profile、Role 与资源帮助选择和组织工作，不托管供应商模型、Session 或 MCP 凭据 | [Team](../handbook/12-team.md) | [协作模块](../design/20-modules/collaboration.md)、[规划披露](../design/20-modules/work-planning-two-stage-disclosure.md) |
+| 处理信息并保留知识 | 信息入口与外部连接器需接入和授权；工作证据需显式治理才成为长期材料；Agent 会话只保存概括与提炼结果，归档方案经你批准才写入 | [信息与知识](../handbook/11-information-and-knowledge.md) | [Information](../design/20-modules/information.md)、[知识与材料](../design/20-modules/knowledge.md) |
+| 组织可复用 Team 能力 | 成员（Profile）、Role 与资源帮助选择和组织工作；新成员与能力变更都以固定格式的草稿提出，批准后生效；不托管供应商模型、Session 或 MCP 凭据，也不转发外部工具 | [Team](../handbook/12-team.md) | [协作模块](../design/20-modules/collaboration.md)、[规划披露](../design/20-modules/work-planning-two-stage-disclosure.md) |
 | 保管数据与恢复现场 | 恢复范围以 OC 自有状态、文件和实际备份为准；外部仓库、凭据与 Agent 状态需独立恢复 | [恢复](../handbook/13-recovery.md)、[所有者管理](../handbook/14-owner-administration.md) | [数据权威](../design/60-data/authorities.md)、[Storage](../design/60-data/storage.md) |
 <!-- CAPABILITY-MAP:END -->
 

@@ -22,7 +22,7 @@ Agent 不是使用消息、项目资料和手动任务的前提。交互会话�
 | 打开工作区，确认自己在哪个 OC | [从这里开始](00-start-here.md) |
 | 登录、退出，处理邮箱未获授权 | [账号、身份与登录](01-account.md) |
 | 连接已有 OC、启动本机 OC、接入 Agent | [连接 OC 与 Agent](02-connect-machine.md) |
-| 查看今日方向、项目层级与意图 | [查看方向与项目意图](03-direction.md) |
+| 查看今日方向和项目层级 | [查看方向](03-direction.md) |
 | 找到项目、切换概况和内容 | [打开 Project](04-project.md) |
 | 分清手动推进、Agent 领取和自动驾驶 | [选择推进方式](05-choose-a-work-mode.md) |
 | 设置中控、处理等你的事、查看执行 | [自动化：中控、消息与执行](06-daily-loop.md) |

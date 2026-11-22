@@ -21,25 +21,21 @@ for (const viewport of [
   { name: "mobile", width: 390, height: 844 },
 ]) {
   for (const scenario of [
-    { name: "Home is Projects", path: "/", readyText: "选择一个项目" },
+    { name: "Home is Projects", path: "/", readyText: "全部项目" },
     { name: "Automation messages", path: "/cockpit?v=automation&automation_view=messages", readyText: "决定是否调整动态规划训练配比" },
     { name: "Automation message detail", path: "/cockpit?v=automation&automation_view=messages&msg=msg_0123456789abcdef01234567", readyText: "处理经过" },
     { name: "Automation router", path: "/cockpit?v=automation", readyText: "三步设好中控" },
     { name: "machine link", path: "/link?request=ABCD-EFGH", readyText: "允许连接这台机器？" },
     { name: "M5 project", path: "/cockpit?v=projects&obj=project%3Aalgorithm_practice", readyText: "建立可复盘的算法训练闭环。" },
     { name: "M5 project work", path: "/cockpit?v=work&project=algorithm_practice", readyText: "DP 状态定义复盘" },
-    { name: "M5 project DAG", path: "/cockpit?v=work&work_view=dag&project=algorithm_practice&task=305", readyText: "执行 TASK #305 · 最终集成" },
-    { name: "Project Content", path: "/cockpit?v=projects&obj=project%3Aalgorithm_practice&ptab=content", readyText: "项目资料" },
-    { name: "Agent connections", path: "/cockpit?v=agent", readyText: "Agent 与连接" },
+    { name: "M5 project DAG", path: "/cockpit?v=work&work_view=dag&project=algorithm_practice&task=305&sel=305", readyText: "这是最后一步" },
+    { name: "Project Content", path: "/cockpit?v=projects&obj=project%3Aalgorithm_practice&path=resources&doc=project%3A%2F%2Falgorithm_practice%2Fcontext%2Fresources%2Fmemory.md", readyText: "三次卡顿都发生在状态定义阶段。" },
+    { name: "Agent connections", path: "/cockpit?v=agent", readyText: "个 Agent 连着你的 OC" },
     { name: "M6 program access", path: "/cockpit?v=onboarding&connection_view=programs", readyText: "外部程序凭据" },
     { name: "M6 health", path: "/cockpit?v=onboarding&system=health", readyText: "数据源健康" },
-    { name: "generic Provider observations", path: "/cockpit?v=agent&agent_view=providers", readyText: "此处只展示 Provider 上报事实，不接管原生会话。" },
     { name: "Automation schedules", path: "/cockpit?v=automation&automation_view=schedules", readyText: "每日复盘" },
     { name: "M6 Information integrations", path: "/cockpit?v=onboarding&system=integrations", readyText: "这里展示常驻 Agent 能提供的系统能力和外部连接；业务信息仍由 Information 管理。" },
-    { name: "M8 Team directory", path: "/cockpit?v=team", readyText: "2 / 2 Roles" },
-    { name: "M8 Team Build", path: "/cockpit?v=team&lens=build", readyText: "告诉团队，你希望它接下来会什么" },
-    { name: "M8 Team Review", path: "/cockpit?v=team&lens=review", readyText: "从候选判断到声明治理" },
-    { name: "M8 Team Run", path: "/cockpit?v=team&lens=run", readyText: "能力优化任务" },
+    { name: "M8 Team directory", path: "/cockpit?v=team", readyText: "个内置" },
     { name: "M8 Team Object", path: "/cockpit?v=team&obj=role%3Aarchitect", readyText: "约束系统边界并审阅演进证据。" },
     { name: "M8 Infra", path: "/cockpit?v=onboarding&system=infra", readyText: "基础设施承重图" },
     { name: "M8 Architecture", path: "/cockpit?v=onboarding&system=architecture", readyText: "Role 架构与运行边界" },
@@ -77,8 +73,8 @@ test("mobile Mobile Next messages has no critical or serious axe violations", as
 test("Task lease stop confirmation has no critical or serious axe violations", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 960 });
   await page.goto("/cockpit?v=work&work_view=dag&project=algorithm_practice&task=305&sel=305");
-  await page.locator(".oc-m5-lease").getByRole("button", { name: "停止" }).click();
-  await expect(page.getByRole("alertdialog", { name: "确认停止" })).toBeVisible();
+  await page.getByRole("group", { name: "功能区" }).getByRole("button", { name: "停止", exact: true }).click();
+  await expect(page.getByRole("alertdialog", { name: "停止这次执行？" })).toBeVisible();
   await page.addScriptTag({ content: axe.source });
   const violations = await page.evaluate(async () => {
     const runner = (window as unknown as { axe: { run: () => Promise<{ violations: Array<{ id: string; impact: string | null }> }> } }).axe;

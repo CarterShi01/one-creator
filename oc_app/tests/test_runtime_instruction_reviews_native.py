@@ -58,7 +58,7 @@ def native_fixture(test_name):
     # not fake application services or a second capability roster.
     compiled, manifest, catalog = cold_runtime(
         storage_root=str(root / "storage"),
-        gateway=object(), plan_lease_refresher=object(),
+        plan_lease_refresher=object(),
     )
     inventory = review_inventory(compiled, manifest)
     result, bridge = cold_shadow(compiled, manifest, catalog, inventory.reviews)
@@ -84,7 +84,7 @@ class RuntimeInstructionReviewNativeTests(unittest.IsolatedAsyncioTestCase):
     async def test_exact_approved_seed_reopens_all_144_templates_and_zero_review_gaps(self):
         root, compiled, manifest, _, inventory, result, _ = native_fixture("reopen")
         self.assertEqual(result.pending_instruction_reviews, ())
-        self.assertEqual(len(inventory.reviews), 144)
+        self.assertEqual(len(inventory.reviews), 131)
         host = Host()
         with patch("sqlite3.connect", side_effect=AssertionError("No business SQL")):
             with FileJournal.open(root / "journal", schema=journal_schema()) as journal:
@@ -102,7 +102,7 @@ class RuntimeInstructionReviewNativeTests(unittest.IsolatedAsyncioTestCase):
                 try:
                     restored = owner.read(manifest.graph_id)
                     self.assertEqual(restored.definition_digest, result.plan.definition_digest)
-                    self.assertEqual(len(restored.definition.nodes), 440)
+                    self.assertEqual(len(restored.definition.nodes), 273)
                     for identity, review in inventory.reviews.items():
                         self.assertEqual(restored.definition.nodes[identity].instruction_template, review.template)
                     self.assertEqual(reviewed_instructions(compiled, manifest), inventory.reviews)

@@ -53,11 +53,7 @@ def main() -> int:
             assert services.operations_declarations.findings() == []
             assert not hasattr(services, "hands_provider")
             assert not hasattr(services, "runtime_center_api")
-            assert not hasattr(services.team_ops_api, "collaborator")
-            assert services.team_ops_api.executions.descriptors() == []
-            assert "skill-hub" not in {
-                row["id"] for row in services.team_ops_api.acquisition.sources.descriptors()
-            }
+            assert not hasattr(services, "team_ops_api")
             assert services.resident_api.registrations == ()
             assert not hasattr(services, "assistant_api")
             assert not hasattr(services, "notebook_assistant_api")

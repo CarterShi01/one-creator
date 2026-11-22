@@ -55,8 +55,8 @@ test("phone exact review confirms only the previewed digest and never silently a
   let digest = "a".repeat(64), finalized = false;
   const decisions: { plan_digest: string; decision: string; idempotency_key: string }[] = [];
   const run = (): ReconciliationRun => ({
-    schema_version: "oc.reconciliation-view/1", run_ref: "reconciliation://run/phone-review", binding_ref: null,
-    selector: { kind: "upload" }, scope: { coverage: "uncovered" }, target_policy: { project_ref: "project://algorithm_practice" },
+    schema_version: "oc.reconciliation-view/1", run_ref: "reconciliation://run/phone-review",
+    selector: { kind: "upload" }, scope: {}, target_policy: { project_ref: "project://algorithm_practice" },
     state: finalized ? "finalized" : "awaiting_review", revision: 1, source_summary: [], plan_digest: digest,
     allowed_decisions: finalized ? [] : ["approve_exact", "dismiss"], receipts: finalized ? [{ receipt_ref: "project-receipt://phone", applied: true }] : [],
     created_at: "2026-11-12T10:00:00Z", updated_at: "2026-11-12T10:00:00Z",
@@ -107,7 +107,7 @@ test("phone Team review retains owner authority and never presents approval as a
   await page.getByRole("button", { name: "批准进入实施" }).click();
   await page.getByRole("textbox", { name: "审核说明" }).fill("仅批准预览的检查规则。");
   await page.getByRole("button", { name: "确认", exact: true }).click();
-  await expect(page.getByText("审核已记录。批准只授权后续实施，不表示改动已经生效。")).toBeVisible();
+  await expect(page.getByText("审核已记录。批准的改动会自动发布到团队，稍后生效。")).toBeVisible();
   expect(writes).toEqual([{ draft_id: "phone-draft", decision: "approve", note: "仅批准预览的检查规则。" }]);
   await expect(page).toHaveURL(/\/m\/review/);
 });
@@ -122,8 +122,8 @@ test("phone Project knowledge review previews the draft and submits the exact ow
       genre: "design", path: "design/phone.md", title: "保存任务核对结论",
       draft_ref: "project://algorithm_practice/context/resources/draft.md", source_refs: ["work://task/305"],
       target_ref: "project://algorithm_practice/context/design/phone.md", target_location: "project-resource",
-      target: { ref: "project://algorithm_practice/context/design/phone.md", genre: "design", enabled: true,
-        location: "project-resource", access: "project-context-api", relative_path: "design/phone.md" },
+      target: { ref: "project://algorithm_practice/context/design/phone.md", genre: "design",
+        location: "project-resource", relative_path: "documents/design/phone.md" },
       policy: { policy_id: "policy-phone", version: 1, approval: "required" }, requested_by: "e2e",
       created_at: "2026-11-12T10:00:00Z", updated_at: "2026-11-12T10:00:00Z",
       ...(state === "applied" ? { receipt: { ref: "project-receipt://phone", state: "applied" } } : {}),

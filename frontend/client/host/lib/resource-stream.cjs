@@ -2,7 +2,7 @@
 
 const { randomUUID } = require("node:crypto");
 
-const RESOURCES = new Set(["message", "work", "project", "space", "team", "account", "information", "resident", "automation", "system"]);
+const RESOURCES = new Set(["message", "agent", "work", "project", "space", "team", "account", "information", "resident", "automation", "system"]);
 
 function object(value, keys) {
   return value && typeof value === "object" && !Array.isArray(value)

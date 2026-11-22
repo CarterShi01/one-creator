@@ -80,6 +80,7 @@ class ChangeStreamHttpApplication:
             path = change.scope["read_path"]
             allowed = {
                 "team": ("/v1/team/", "/v1/graph/"),
+                "agent": ("/v1/agent/", "/v1/reconciliation/"),
                 "account": ("/v1/account/",),
                 "information": ("/v1/information/",),
                 "resident": ("/v1/resident/",),
@@ -106,8 +107,8 @@ class ChangeStreamHttpApplication:
                 if isinstance(value, dict):
                     return any(
                         (key in {"id", "ref", "user_id", "principal_ref", "event_id", "slug",
-                                 "task_id", "acquisition_id", "provider_ref", "connection_ref",
-                                 "automation_ref", "draft_id", "run_id", "routine_id", "taskset_id"}
+                                 "task_id", "provider_ref", "connection_ref",
+                                 "automation_ref", "draft_id", "run_id"}
                          and isinstance(item, str) and item in identifiers)
                         or (isinstance(item, (list, dict)) and contains(item))
                         for key, item in value.items()

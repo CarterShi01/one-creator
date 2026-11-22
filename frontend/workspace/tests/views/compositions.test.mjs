@@ -3,7 +3,7 @@ import test from "node:test";
 
 import { spaceIndexPage, spaceResourcePage } from "../../src/query/views/space.ts";
 import { actionCatalog, handInstallCommand, issueHand, retryRecord } from "../../src/query/views/routes.ts";
-import { readProjectIntentNode, taskBoardColumnPage } from "../../src/query/views/work.ts";
+import { taskBoardColumnPage } from "../../src/query/views/work.ts";
 
 function fakeReader(routes, posts = []) {
   return {
@@ -42,11 +42,10 @@ test("space index filters by tag, orders by slug and pages by slug cursor", asyn
   await assert.rejects(spaceIndexPage(reader, founder, { kind: "roles" }), (error) => error.status === 400);
 });
 
-test("project resource page tolerates a missing intent graph and counts board totals", async () => {
+test("project resource page counts board totals", async () => {
   const reader = fakeReader({
     "/v1/projects": projects,
     "/v1/team/roster": { roles: [] },
-    "/v1/project-intent/graph": null,
     "/v1/work/board": (path) => ({ total: path.includes("status=running") ? 2 : path.includes("status=todo") ? 3 : 1 }),
   });
   const page = await spaceResourcePage(reader, founder, "project", "alpha");
@@ -54,7 +53,6 @@ test("project resource page tolerates a missing intent graph and counts board to
   assert.equal(alpha.running, 2);
   assert.equal(alpha.blocked, 1);
   assert.equal(alpha.ready, 4);
-  assert.equal(alpha.project_intent, null);
 });
 
 test("task board keeps Panel query bounds and maps to the root-level work board", async () => {
@@ -63,16 +61,6 @@ test("task board keeps Panel query bounds and maps to the root-level work board"
   await taskBoardColumnPage(reader, { status: "running", project: "alpha", q: "x" });
   assert.match(seen[0], /^\/v1\/work\/board\?status=running&limit=20&level=root&project=alpha&query=x$/);
   await assert.rejects(taskBoardColumnPage(reader, { status: "weird" }), (error) => error.status === 400);
-});
-
-test("project intent reads are bounded and never become existence oracles", async () => {
-  const reader = fakeReader({ "/v1/project-intent/read": { body: "héllo" } });
-  const node = await readProjectIntentNode(reader, "project-intent://alpha/I-0123456789AB", 2);
-  assert.equal(node.content, "h");
-  assert.equal(node.truncated, true);
-  await assert.rejects(readProjectIntentNode(reader, "project-intent://../x"), (error) => error.status === 404);
-  const failing = fakeReader({ "/v1/project-intent/read": Object.assign(new Error("forbidden"), { status: 403 }) });
-  await assert.rejects(readProjectIntentNode(failing, "project-intent://alpha/I-0123456789AB"), (error) => error.status === 404);
 });
 
 test("audit retry re-posts the same record to /v1/receipts with the caller credential", async () => {

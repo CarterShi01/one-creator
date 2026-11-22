@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import type { WorkspaceShellProps } from "@frontend/workspace";
-import { DESKTOP_PROJECT_DIRECTORY_NODE, selectContextNavCollapsed, usePreferences, useWorkspaceUi } from "@/state";
+import { selectContextNavCollapsed, usePreferences, useWorkspaceUi } from "@/state";
 import { ApplicationNavigation } from "@/app/navigation/ApplicationNavigation";
 import { activeNavigationPath, type DomainId } from "@/app/navigation/navigation.model";
 import { AccountMenu } from "@/app/chrome/AccountMenu";
@@ -21,21 +21,18 @@ import { nativeHost } from "../../native";
 import "./desktop-workspace-shell.css";
 
 export function DesktopWorkspaceShell({ principal, onLogout, controller }: WorkspaceShellProps) {
-  const { surface, active, branches, enabledComponents, online } = controller;
+  const { surface, active, branches, online } = controller;
   const collapsed = usePreferences(selectContextNavCollapsed);
   const setCollapsed = usePreferences((state) => state.setContextNavCollapsed);
   const paletteOpen = useCommandPaletteOpen();
   const diagnostics = getPlatformBridge().diagnostics;
   const [expandedDomain, setExpandedDomain] = useState<DomainId | undefined>(active);
   const expandedNodes = useWorkspaceUi((state) => state.expandedNodeIds);
-  const setNodeExpanded = useWorkspaceUi((state) => state.setNodeExpanded);
   const branch = branches.find((item) => item.id === active);
   const localPath = branch ? activeNavigationPath(branch, surface.surfaceId) : [];
   const path = branch ? [branch, ...localPath] : [];
   const activeNavigationVisible = !collapsed && expandedDomain === active
     && localPath.slice(0, -1).every((node) => expandedNodes.has(`navigation:${active}:${node.id}`));
-  const hasProjectDirectory = surface.surfaceId.startsWith("projects.") && enabledComponents.has("projects");
-  const directoryOpen = expandedNodes.has(DESKTOP_PROJECT_DIRECTORY_NODE);
   const handbook = handbookLink(surface.surfaceId, surface.route);
   // Only the native client has its own connection screen; elsewhere these controls would be inert.
   const connectionSettings = getPlatformBridge().capabilities.connectionSettings;
@@ -60,9 +57,6 @@ export function DesktopWorkspaceShell({ principal, onLogout, controller }: Works
         <button type="button" className="oc-desktop-workspace__collapse" data-desktop-collapse aria-label={collapsed ? "展开侧栏" : "收起侧栏"} aria-expanded={!collapsed} onClick={() => setCollapsed(!collapsed)}>
           <svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><rect x="2.5" y="3.5" width="15" height="13" rx="2" /><path d="M7 4v12" /></svg>
         </button>
-        {hasProjectDirectory ? <button type="button" className="oc-desktop-workspace__directory" data-desktop-project-directory-trigger aria-expanded={directoryOpen} aria-controls="project-directory-panel" onClick={() => setNodeExpanded(DESKTOP_PROJECT_DIRECTORY_NODE, !directoryOpen)}>
-          项目目录<span aria-hidden="true">{directoryOpen ? "‹" : "›"}</span>
-        </button> : null}
         <nav aria-label="工作面路径" className="oc-desktop-workspace__breadcrumb">
           {path.map((node, index) => <span key={node.id}>{index ? <i aria-hidden="true">/</i> : null}{index === path.length - 1 ? <strong aria-current="page">{node.label}</strong> : <WorkspaceLink href={node.href}>{node.label}</WorkspaceLink>}</span>)}
         </nav>
@@ -82,7 +76,7 @@ export function DesktopWorkspaceShell({ principal, onLogout, controller }: Works
       <QueryCacheStatus />
       {!online ? <div className="oc-desktop-workspace__offline" role="status">当前离线，可继续查看上次读取的内容，写入不会提交。{connectionSettings ? <button type="button" onClick={() => { void getPlatformBridge().openConnection(); }}>检查连接</button> : null}</div> : null}
       <div id="oc-next-workspace" className="oc-desktop-workspace__canvas" data-desktop-canvas tabIndex={-1}>
-        <SurfaceWorkspace route={surface.route} active={active} enabledComponents={enabledComponents} />
+        <SurfaceWorkspace route={surface.route} active={active} />
       </div>
     </div>
   </div>;

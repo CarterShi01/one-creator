@@ -7,10 +7,9 @@ from .expertcompose import (
     published_blueprint_loader,
 )
 from .filesystem import JsonDraftRepository
-from .ops_filesystem import JsonTeamOpsRepository
 
 __all__ = [
     "ContextureProfileCatalog", "ExpertComposeTeamWriter", "ExpertComposeUnavailableError",
-    "ExpertNetProfileCatalog", "JsonDraftRepository", "JsonTeamOpsRepository",
+    "ExpertNetProfileCatalog", "JsonDraftRepository",
     "expertcompose_catalog_loader", "published_blueprint_loader",
 ]

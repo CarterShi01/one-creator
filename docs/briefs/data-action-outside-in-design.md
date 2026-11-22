@@ -7,6 +7,54 @@
 > 方法：这一轮从前端出发，先定用户看到的统一形态，再反推后端该留什么、删什么。
 > 之后还有一轮由内而外的复查，输入见[第二轮待办](data-action-round2-backlog.md)；实施步骤见[实施计划](data-action-outside-in-implementation-plan.md)。
 
+## 实施后的更正（2026-11-22）
+
+本稿已按第一轮实施（分支 `feat/data-action-round1`，后端 S1–S4 已提交，前端 S6 另行进行），决策记录是
+[ADR 0167](../adr/0167-data-and-actions-are-the-one-abstraction.md)。下文正文保持讨论时的原样；
+实施中与正文不同的地方以本节为准。
+
+1. **Review 里的「确认结果」** 是自动化中控的工作确认（`/v1/attention` 里 `decision.confirm` 为 pending 的条目，
+   用 `POST /v1/automation/work/confirm` 处理）。工作里没有「结果等你确认」这种状态：自动任务只经 `submit-task`
+   带证据完成。第 5.2 节对象 Review 里的「确认结果」按此理解；示意图上的「结果等你确认」卡片是编造的。
+2. **「全部盘点」没有登记。** 一条动作声明只有一个作用位置，同一个动作不能同时放在集合和对象上。
+   `agent/inventory` 放在选中的 Agent 上，叫「盘点自己」（Agent 集合上只剩直接执行的「接入 Agent」）；
+   要盘点全部，就在每个 Agent 里各说一遍那句话。
+3. **成员对象的「给它加能力」没有新增**（实施计划第八节没有它）。给成员加能力走直接执行的「编辑」`team.edit`，写一份草案。
+4. **对象上的同名动作是独立的动作。** 「新建子项目」是 `project/create-sub`（上级固定为选中的项目），
+   「领这个任务」是 `work/take-task`（集合上的是 `work/take`），项目上的「拆成任务」是 `project/plan`
+   （过程里交给工作的规划流程），不是带参数的 `project/create` 或 `work/plan`。
+5. **常驻上报的后端整体保留**，只删了 Agent 能力页面（第 8.2 节第 4 行已如此写，第 8.2 节第 3 行据此理解）。
+   「外部连接」一类也没删。
+6. **桌面客户端升级检查的持久表不删表、也不删行。** 升级脚本会比对这些表是否存在以及行数是否减少，任何一项不符就回退升级。
+   因此 `project_member`（8.2「残留表」）和 `work_board`（8.2「残留表」）保留；`work_board` 的写入也保留，
+   因为 `work_task`、`work_task_lease` 以外键引用它。团队记录 `oc_team_record` 里退役类型（演化运行、例行任务、送审、
+   评测任务集、能力建设、建议集）的行不删，只是不再读取。
+7. **`GET /v1/actions` 不带 `kind` 时只返回交给 Agent 的动作**，已安装的旧客户端因此不会把直接执行的动作画成复制按钮；
+   功能区请求 `kind=all`。暂时做不到的「改名」「断开」登记为 `available=False`，不进目录、不显示
+   （第 5.3 节原写「保留按钮位置」）。
+8. **会话 = 一次知识同步运行**（第十节第 4 点的决定）。运行记录增加 `requested_by`、`session_at`、`summary`；
+   状态映射为待你批准 / 已归档 / 不归档；上传正文上限 64 KiB，原文不落盘。读接口 `GET /v1/reconciliation/sessions`。
+   待批准的会话不是「等你」条目，Agent 页的 Review 直接读这个接口。
+9. **自述**（第十节第 5 点的决定）存在空间文件夹 `content/agents/connection-<sha256(client_id) 前 24 位>/self.md`，
+   两节「会什么」「连着什么」，按 etag 防冲突，只有该 Agent 的凭据能写（Tool `agent/write-self-description`），
+   页面读 `GET /v1/agent/self`。它目前不出现在 系统 › 文件 的目录、历史和导出里。
+10. **Agent 的变更**（第七节）：新增资源种类 `agent`（`agent://<agent_key>`）；由 Agent 凭据完成的会话归档或自述写入
+    另发消息 `agent.change`。人在页面上批准归档只产生资源变更，不发消息。
+11. **团队草案**（第六节）：托管团队的草案正文必须是 `oc.team-graph-draft/1`，自由格式的草案在创建时就被拒绝
+    （包括知识同步的团队落点）；批准只有一条路径，没带审查摘要的批准由服务端先补做审查。手机审阅改走同一路径。
+12. **沉淀的目标位置固定**为 `projects/<slug>/documents/<genre>/<path>`（原默认的项目资料位置），批准即写入。
+13. **项目的暂停、恢复、归档** 有了页面接口（`POST /v1/projects/pause|resume|archive`）；移动和回收仍只有页面能做（登记为直接执行的动作，Agent 侧没有对应 Tool）。
+14. **任务的「补充说明」** 落在 `POST /v1/work/comments`（任务不必被持有），进展时间线读 `GET /v1/work/comments`。
+15. **删除规模与第八节的出入**：知识同步删了 2 张表（`reconcile_binding`、`reconcile_coverage`）；执行工作区删了
+    3 张表、7 条页面路由、客户端上报路由 `/v1/workspaces/observe` 和命令 `oc workspace observe`；外部工具转发删了
+    116 个 Tool 外加 `team/windows-vps-operation` 的 3 个子角色和成员 `team/mcp-canary`；用量账本是 4 张表，
+    连同写入方（主机定时、遥测接收服务）一起删。保留的有 `POST /v1/work/tasks/upgrade-profiles`
+    （清除「需要升级」派发阻塞的唯一途径）。
+16. **按钮名**：`project/save` 叫「记下对话」，`team/consult` 叫「问问谁合适」。
+17. **规模（第 8.3 节）实际值**：Runtime MCP 节点 440 → 273；通用 HTTP 路由 138 → 94；迁移后的表 70 → 57（含迁移账本）；
+    动作 14 → 26 个交给 Agent + 18 个直接执行（其中 16 个进目录）。页面视图数以 S6 为准。
+18. **定时**：自动化 › 定时页不变；托管电脑本机配置里的定时，在删掉工作 › 项目自动化的「机器上的定时」后，页面上已没有地方显示（接口仍返回）。
+
 ## 一、结论先行
 
 1. **产品只有一个抽象：数据 + 动作。** 每个资源由若干种数据类型组成；每种数据类型登记若干个动作。

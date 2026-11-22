@@ -55,7 +55,6 @@ deployment:
       - OC_TS_IP
       - OC_STORAGE_ROOT
       - OC_TENANT_ID
-      - OC_USAGE_OTEL_SOURCE
       - OC_OPENVIKING_URL
       - OC_OPENVIKING_API_KEY
       - OC_OPENVIKING_ROOT_URI
@@ -95,7 +94,6 @@ deployment:
     - {id: router-models, project: one-creator, kind: http, url: "http://127.0.0.1:8317/v1/models", statuses: [200], headers: {Authorization: "Bearer ${OC_ROUTER_HEALTH_KEY:-local-router-key}"}}
     - {id: playwright-mcp, project: one-creator, kind: mcp, url: "http://127.0.0.1:8931/mcp", statuses: [200]}
     - {id: lark-mcp, project: one-creator, kind: mcp, url: "http://127.0.0.1:3001/mcp", statuses: [200]}
-    - {id: otel-port, project: one-creator, kind: tcp, host: 127.0.0.1, port: 4318}
     - {id: agentgateway-playwright, project: agentgateway, kind: mcp, url: "http://127.0.0.1:8955/bindings/playwright", statuses: [200], headers: {Authorization: "Bearer ${OC_GATEWAY_TOKEN:?OC_GATEWAY_TOKEN required}"}}
     # Cointent is a remote-backed binding and has occasionally completed just
     # beyond the default 8 s MCP probe window. Keep every local probe strict;
@@ -134,7 +132,6 @@ units:
   - {id: substrate/tool-access/playwright, fragment: substrate/tool_access/providers/playwright/compose.yaml}
   - {id: substrate/tool-access/github, fragment: substrate/tool_access/providers/github/compose.yaml}
   - {id: substrate/tool-access/lark, fragment: substrate/tool_access/providers/lark/compose.yaml}
-  - {id: substrate/observability/telemetry-ingest, fragment: substrate/observability/telemetry_ingest/compose.yaml}
   - id: oc-app
     fragment: oc_app/runtime/compose.yaml
     recovery: {recipe: storage/storage-ops/recovery.json, enabled: true, required: true}

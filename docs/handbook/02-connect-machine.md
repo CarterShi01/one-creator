@@ -30,7 +30,7 @@
 接入一个 Agent 只有两样东西：这个 OC 的 MCP 地址（`<OC 地址>/mcp`），和你在浏览器里同意一次。
 在 Agent 所在的机器上做即可；那台机器不需要安装 OC 应用，接入也不经过 OC 应用。
 
-1. 进入「Agent → Agent 与连接」，点击「接入 Agent」；或在客户端的「连接 Agent」一步里选择你的 Agent。
+1. 进入「Agent → 接入新 Agent」（或在 Agent 页功能区点「接入 Agent」）；或在客户端的「连接 Agent」一步里选择你的 Agent。
 2. Claude Code：运行 `claude mcp add --transport http oc <OC 地址>/mcp`，然后在 Claude Code 里输入 `/mcp` 并在浏览器同意。
    Codex：运行 `codex mcp add oc --url <OC 地址>/mcp`，再运行 `codex mcp login oc`。
    其他支持 MCP 的 Agent：复制页面给出的那句话发给它。

@@ -13,7 +13,10 @@ import yaml
 from oc_app.platform.invocation.permissions import require_permission
 
 from ..api.types import HandDescriptor, ProfileDescriptor, ResourceDescriptor
-from ..domain import decide_draft, matches, parse_selector, project_slug, validate_draft
+from ..domain import (
+    DRAFT_SCHEMA, decide_draft, is_candidate_member, matches, parse_graph_draft,
+    parse_selector, project_slug, validate_draft,
+)
 from .graph_authoring import ManagedTeamAuthoring, require_managed
 from .ports import DraftRepository, ExpertComposeWriter, ProfileCatalog
 from oc_app.platform.change_emission import emit_change
@@ -59,9 +62,64 @@ class TeamApplication:
         return self.catalog.hands()
 
     def list_roster(self) -> dict:
+        """The members, plus the candidates (「培养中」) that pending drafts would add.
+
+        Candidates are computed from pending ``add_profile`` drafts on every
+        read; nothing is stored for them. Only a person who decides drafts sees
+        them.
+        """
         self.require_tenant("read")
         rows = [profile.to_dict() for profile in self.catalog.profiles()]
-        return {"count": len(rows), "roles": rows}
+        candidates = self._candidates()
+        return {"count": len(rows), "roles": rows,
+                "candidates": candidates, "groups": {"培养中": len(candidates)}}
+
+    def _candidates(self) -> list[dict]:
+        try:
+            require_permission(self.actor().permissions, "team.govern")
+        except PermissionError:
+            return []
+        try:
+            drafts = self.drafts.rows()
+        except Exception:
+            # The roster never fails because the draft store is unavailable
+            # (e.g. a Team authority that is not activated): no candidates then.
+            return []
+        rows = []
+        for draft in drafts:
+            if draft.get("status") != "pending":
+                continue
+            try:
+                spec = parse_graph_draft(str(draft.get("body") or ""))
+            except ValueError:
+                continue
+            if not is_candidate_member(spec):
+                continue
+            rows.append({"name": spec["profile"], "description": spec["description"],
+                         "hand": spec["hand"], "project": spec.get("project", "one-creator"),
+                         "group": "培养中", "status": "candidate",
+                         "draft_id": draft["draft_id"], "title": draft.get("title") or spec["profile"],
+                         "created_at": draft.get("created_at")})
+        return rows
+
+    def check_draft_body(self, body: str) -> None:
+        """Refuse a draft body this Team could never apply.
+
+        The product's managed Team translates only typed
+        ``oc.team-graph-draft/1`` documents (its port says so with
+        ``requires_typed_drafts``), so a free-form draft would wait for an
+        approval that cannot happen. Without such a port (static catalogs, an
+        operator port that registers explicit proposals) any non-empty body is
+        still accepted.
+        """
+        if not getattr(self.managed_authoring, "requires_typed_drafts", False):
+            return
+        if parse_graph_draft(str(body or "")) is None:
+            raise ValueError(
+                f"Team draft body must be an {DRAFT_SCHEMA} YAML document "
+                "(op: add_skill, update_skill, add_profile, update_profile or bind_tool); "
+                "free-form drafts cannot be approved. See the team/capture procedure for an example"
+            )
 
     def get_role(self, name: str) -> dict:
         self.require_tenant("read")
@@ -207,6 +265,7 @@ class TeamApplication:
         require_permission(actor.permissions, "team.govern")
         self.require_tenant("create")
         validate_draft(name=name, target_scope=target_scope, body=body)
+        self.check_draft_body(body)
         row = {"draft_id": self.draft_id(), "kind": str(kind), "status": "pending",
                "title": str(title or name), "reason": str(reason or ""),
                "effect": str(effect or ""), "name": name, "target_scope": target_scope,
@@ -230,6 +289,7 @@ class TeamApplication:
         if len(key) > 256:
             raise ValueError("draft idempotency_key must be at most 256 characters")
         validate_draft(name=name, target_scope=target_scope, body=body)
+        self.check_draft_body(body)
         rows = self.drafts.rows()
         if key:
             existing = next((row for row in rows
@@ -261,19 +321,6 @@ class TeamApplication:
         row = next((row for row in self.drafts.rows() if row.get("draft_id") == draft_id), None)
         return ({"ok": True, "draft": self._public_draft(row, detail=True)} if row
                 else {"ok": False, "error": "not_found"})
-
-    def construction_drafts(self, task_id: str) -> list[dict]:
-        """Project Draft state back to the construction that submitted it.
-
-        Builders need to know whether their own proposal is pending, returned,
-        or approved so they can continue the same record.  This deliberately
-        exposes no other Draft and does not grant decision authority.
-        """
-        require_permission(self.actor().permissions, "team.optimize")
-        self.require_tenant("read")
-        source = "team-construction:" + str(task_id)
-        return [self._public_draft(row) for row in self.drafts.rows()
-                if row.get("source") == source]
 
     def decide_draft(self, *, draft_id: str, decision: str,
                      note: str | None = None, reviewed_digest: str = "",
@@ -355,15 +402,29 @@ class TeamApplication:
     def _decide_managed(self, rows: list[dict], index: int, *, decision: str,
                         note: str | None, reviewed_digest: str, approval_ref: str,
                         release_approval_ref: str) -> dict:
+        """The one approval path for every caller (page, phone, Agent).
+
+        Approving reviews the draft's exact graph change itself when the caller
+        brings no digest (or the draft has no review yet), then approves that
+        digest. A caller that showed a review passes its ``reviewed_digest`` and
+        approves exactly that one.
+        """
         row = rows[index]
+        if decision == "approve":
+            port = require_managed(self.managed_authoring)
+            port.require_actor(self.actor().principal_id)
+            graph = row.get("graph")
+            reviewed = isinstance(graph, dict) and isinstance(graph.get("review"), dict)
+            propose = getattr(port, "propose", None)
+            if (not reviewed_digest or not reviewed) and propose is not None:
+                review = port.review(row, propose(row))
+                row["graph"] = graph = {"review": review, "outbox": "unapproved"}
+                reviewed_digest = reviewed_digest or str(review["review_digest"])
+            elif not reviewed:
+                raise ValueError("exact_graph_review_required")
         updated = decide_draft(row, decision=decision,
             decided_by=self.actor().principal_id, at=self.clock(), note=note)
         if decision == "approve":
-            graph = row.get("graph")
-            if not isinstance(graph, dict) or not isinstance(graph.get("review"), dict):
-                raise ValueError("exact_graph_review_required")
-            port = require_managed(self.managed_authoring)
-            port.require_actor(self.actor().principal_id)
             mint = getattr(port, "mint_approvals", None)
             if not approval_ref and not release_approval_ref and mint is not None:
                 # One decision approves the exact change and its release.

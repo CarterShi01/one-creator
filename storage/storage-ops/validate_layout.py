@@ -50,7 +50,7 @@ def _selftest(document):
         lambda p: store(p, "recovery.record-export")["custody"].update(normal_read=True),
         "custody.normal_read=false")
     red("两个 store 不得写同一路径",
-        lambda p: store(p, "ledger.usage").update(path="durable/git/ledgers/audit"),
+        lambda p: store(p, "team.operations").update(path="durable/git/ledgers/audit"),
         "physical path collides")
     red("Desk 必须是 global/filesystem/git",
         lambda p: store(p, "desk.files")["backend"].update(versioning="none"),

@@ -1,10 +1,11 @@
-import { SLUG_RE } from "./intent.js";
+/** Slug: alphanumeric at both ends, only [a-z0-9._-] in between, at most 64 characters. */
+const SLUG_RE = /^[a-z0-9](?:[a-z0-9._-]{0,62}[a-z0-9])?$/;
 
 /**
  * The named-profile dispatch contract. The private side is the authority;
  * this file is its TS mirror.
  *
- * The same discipline as intent.ts: every allowed set here must match the
+ * Every allowed set here must match the
  * private side exactly, never invented on the public side. This has broken
  * once already — the public side used one shape, the private side expected
  * another, so the public side's self-test passed while the private side

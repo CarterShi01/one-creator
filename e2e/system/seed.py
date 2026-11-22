@@ -7,7 +7,6 @@ does not create the Task under test: that business action must come from the UI.
 from __future__ import annotations
 
 import argparse
-import hashlib
 import os
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -19,17 +18,12 @@ from oc_app.modules.message.domain import canonical_message
 from oc_app.modules.information.adapters import ObjectDbInformationRepository
 from oc_app.modules.information.domain import canonical_event
 from oc_app.modules.project.adapters import ObjectDbKnowledgePromotionRepository
-from oc_app.modules.project.adapters import ObjectDbProjectWorkspaceRepository
 from oc_app.modules.project.adapters.objectdb_repository import ObjectDbProjectRepository
 from oc_app.modules.project.adapters.content_storage import ContentProjectContextStorage
 from oc_app.modules.work.adapters.task_context_storage import ContentTaskContextStorage
-from oc_app.modules.project.context_storage import ProjectContextStorage
 from oc_app.modules.project.domain import KnowledgePromotion
 from oc_app.modules.project.domain.entities import Project
-from oc_app.modules.project.domain.workspace import ProjectWorkspace, WorkspaceInstance, workspace_ref
-from oc_app.modules.project.policies.knowledge_promotion import promotion_decision
-from oc_app.modules.project_intent.adapters import ObjectDbProjectIntentRepository
-from oc_app.modules.project_intent.domain import IntentNode, make_ref
+from oc_app.modules.project.policies.knowledge_promotion import promotion_decision, promotion_target
 from oc_app.modules.team.adapters.filesystem import JsonDraftRepository
 from oc_app.modules.work.adapters import ObjectDbWorkStore
 
@@ -116,84 +110,14 @@ def seed(root: Path) -> None:
         expected_revision=None,
     )
 
-    # Current Project deep-management reads are authority-backed and body-on-
-    # demand. Seed a small valid graph plus a durable Project Resource so the browser
-    # proves the real index/detail boundary instead of merely seeing empty tabs.
-    intent_repository = ObjectDbProjectIntentRepository(factory=runtime.relational)
-    project_ref = f"project://{FIXTURE_PROJECT}"
-    intent_ref = make_ref(FIXTURE_PROJECT, "I-000000000013")
-    constraint_ref = make_ref(FIXTURE_PROJECT, "C-000000000013")
-    assumption_ref = make_ref(FIXTURE_PROJECT, "A-000000000013")
-    evidence_ref = make_ref(FIXTURE_PROJECT, "E-000000000013")
-    intent_repository.put(IntentNode(
-        ref=intent_ref, node_id="I-000000000013", project_ref=project_ref,
-        kind="intent", title="验证关键业务路径可以被 Founder 复核",
-        body="系统的关键业务路径必须同时留下自动证据与 Founder 可读证据。",
-        state="accepted", refinement_mode="all",
-        constrained_by=[constraint_ref], supported_by=[evidence_ref], ordinal=10,
-        created_by_ref=f"principal://{FIXTURE_USER}", created_at=timestamp,
-        updated_at=timestamp, revision=1,
-    ), expected_revision=None)
-    intent_repository.put(IntentNode(
-        ref=constraint_ref, node_id="C-000000000013", project_ref=project_ref,
-        kind="constraint", title="不能用合成结果冒充真实 Provider",
-        body="Contract 证据只证明协议装配；真实模型质量必须由候选环境证据裁决。",
-        state="accepted", ordinal=20, created_by_ref=f"principal://{FIXTURE_USER}",
-        created_at=timestamp, updated_at=timestamp, revision=1,
-    ), expected_revision=None)
-    intent_repository.put(IntentNode(
-        ref=assumption_ref, node_id="A-000000000013", project_ref=project_ref,
-        kind="assumption", title="Founder 可以从证据快速定位失败原因",
-        body="这仍是待验证前提，需要通过逐阶段体验审查确认。",
-        state="proposed", truth="unknown", ordinal=30,
-        created_by_ref=f"principal://{FIXTURE_USER}", created_at=timestamp,
-        updated_at=timestamp, revision=1,
-    ), expected_revision=None)
-    intent_repository.put(IntentNode(
-        ref=evidence_ref, node_id="E-000000000013", project_ref=project_ref,
-        kind="evidence", title="系统 E2E Founder Review 收据",
-        body="每个 Checkpoint 同时记录页面可见结论、Authority 摘要与传输结果。",
-        state="accepted", ordinal=40, created_by_ref=f"principal://{FIXTURE_USER}",
-        created_at=timestamp, updated_at=timestamp, revision=1,
-    ), expected_revision=None)
+    # Seed a durable Project Resource so the browser proves the real
+    # index/detail boundary instead of merely seeing empty tabs.
     ContentProjectContextStorage(store).project_context(
         FIXTURE_USER, FIXTURE_PROJECT, "resources",
     ).append(
         "memory.md",
         "当前验收顺序以 Founder 业务递进为准；任务执行材料必须经过人工判断后才能提升为长期项目知识。",
         title="系统 E2E 项目记忆",
-    )
-
-    # The Project Binding an enrolled client normally reports for its workspace.
-    workspace = "/workspaces/system-e2e"
-    root_fingerprint = hashlib.sha256(workspace.encode("utf-8")).hexdigest()
-    workspace_repository = ObjectDbProjectWorkspaceRepository(factory=runtime.relational)
-    ref = workspace_ref(machine_ref, workspace)
-    workspace_repository.put_instance(
-        WorkspaceInstance(
-            workspace_ref=ref,
-            machine_ref=machine_ref,
-            workspace=workspace,
-            project=FIXTURE_PROJECT,
-            root_fingerprint=root_fingerprint,
-            verification="bound",
-            observed_by="project-binding",
-            revision=1,
-            first_seen_at=timestamp,
-            last_seen_at=timestamp,
-        ),
-        expected_revision=None,
-    )
-    workspace_repository.put(
-        ProjectWorkspace(
-            project=FIXTURE_PROJECT, workspace_ref=ref,
-            machine_ref=machine_ref, workspace=workspace,
-            verification="confirmed", root_fingerprint=root_fingerprint,
-            revision=1, created_by=f"principal://{FIXTURE_USER}",
-            updated_by=f"principal://{FIXTURE_USER}",
-            created_at=timestamp, updated_at=timestamp,
-        ),
-        expected_revision=None,
     )
 
     # Knowledge-promotion review begins after an agent has completed a real
@@ -236,22 +160,13 @@ def seed(root: Path) -> None:
         "# 来源核验规则\n\n项目研究结论必须引用一手来源；无法核验时明确标记未知。\n",
         expected_etag=None,
     )
-    def authorize_fixture_project(slug: str, _write: bool) -> str:
-        if slug != FIXTURE_PROJECT:
-            raise PermissionError("system E2E fixture only authorizes its seeded project")
-        return FIXTURE_USER
 
-    project_context = ProjectContextStorage(
-        policy=lambda slug: project_repository.project(slug).document_policy,
-        authorize=authorize_fixture_project,
-    )
-    target = project_context.resolve(FIXTURE_PROJECT, "product", "source-policy.md")
+    target = promotion_target(project=FIXTURE_PROJECT, genre="product", path="source-policy.md")
     policy = promotion_decision(
         task_id="9001",
         genre="product",
         path="source-policy.md",
         source_refs=[findings["ref"]],
-        target=target,
     )
     ObjectDbKnowledgePromotionRepository(factory=runtime.relational).put(
         KnowledgePromotion(
@@ -266,7 +181,7 @@ def seed(root: Path) -> None:
             draft_ref=draft["ref"],
             source_refs=(findings["ref"],),
             target_ref=target["ref"],
-            target_location="desk",
+            target_location="project-resource",
             target=target,
             policy=policy,
             requested_by="system-e2e-agent",

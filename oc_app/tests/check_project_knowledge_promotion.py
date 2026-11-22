@@ -69,14 +69,9 @@ def main() -> int:
             body="The stable API uses one reviewed entry point.\n",
         )
         project_context = ProjectContextStorage(
-            policy=lambda slug: project_repository.project(slug).document_policy,
             context_factory=content.project_context_factory,
             require_content_ready=content.store.require_ready,
             authorize=lambda slug, write: actor[0].principal_id,
-            workspace=lambda _slug: {
-                "workspace_ref": "workspace://demo", "machine_ref": "machine://sg2",
-                "workspace": "/srv/demo", "verification": "confirmed",
-            },
         )
         messages = Messages()
         actor = [ProjectKnowledgeActor("agent", allowed_projects=("demo",))]
@@ -153,44 +148,26 @@ def main() -> int:
         assert findings["ref"] in document["content"]
         assert messages.resolved_ids == [promotion["promotion_id"]]
 
-        current = projects.get_project("demo")
-        policy = current["document_policy"]
-        policy["design"]["location"] = "project-git"
-        projects.replace_document_policy(
-            slug="demo", document_policy=policy,
-            expected_revision=current["revision"],
-        )
-        git_proposal = knowledge.propose(
+        # Every genre is written to the Project's own documents; there is no
+        # policy or Git target any more.
+        assert approved["target_ref"] == "project://demo/context/product/stable-api.md"
+        assert approved["target_location"] == "project-resource"
+        stored = content.store.read("content/projects/demo/documents/product/stable-api.md")["data"]
+        assert stored.decode() == document["content"]
+        design = knowledge.propose(
             project="demo", task_id=task["id"], genre="design",
             path="architecture/stable-api.md", title="Stable API design",
             body="# Design\n\nKeep the boundary small.",
             source_refs=[findings["ref"]], idempotency_key="stable-api-design-v1",
         )["promotion"]
-        git_approved = knowledge.decide(
-            git_proposal["promotion_id"], decision="approve",
-            expected_revision=git_proposal["revision"],
-        )["promotion"]
-        assert git_approved["state"] == "approved"
-        manifest = git_approved["application_manifest"]
-        assert manifest["relative_path"] == "docs/design/architecture/stable-api.md"
-        assert manifest["machine_ref"] == "machine://sg2"
-        assert manifest["workspace"] == "/srv/demo"
-        opened = knowledge.get(git_approved["promotion_id"], include_draft=True)
-        assert "OC provenance" in opened["application_body"]
-        receipt = {
-            "schema_version": "oc.project-knowledge-receipt/1",
-            "promotion_id": git_approved["promotion_id"],
-            "manifest_digest": manifest["manifest_digest"],
-            "target_ref": git_approved["target_ref"],
-            "document_digest": manifest["document_digest"],
-            "commit": "abcdef1234567890",
-        }
-        applied = knowledge.record_receipt(
-            git_approved["promotion_id"], receipt=receipt,
-            expected_revision=git_approved["revision"],
+        assert design["target_ref"] == "project://demo/context/design/architecture/stable-api.md"
+        applied = knowledge.decide(
+            design["promotion_id"], decision="approve",
+            expected_revision=design["revision"],
         )["promotion"]
         assert applied["state"] == "applied"
-        assert applied["receipt"]["commit"] == "abcdef1234567890"
+        assert "OC provenance" in project_context.read(
+            "demo", "design/architecture/stable-api.md", byte_budget=10000)["content"]
 
         try:
             knowledge.propose(
@@ -219,7 +196,7 @@ def main() -> int:
         else:
             raise AssertionError("knowledge was proposed into an archived Project")
 
-    print("Project Knowledge: Task draft, Founder decision, Resource apply and Git receipt pass")
+    print("Project Knowledge: Task draft, Founder decision and Resource apply pass")
     return 0
 
 

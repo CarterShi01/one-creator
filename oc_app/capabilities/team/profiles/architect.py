@@ -12,7 +12,6 @@ from ..skills.design import (
     WriteAdrFromDecision,
 )
 from ..skills.engineering import SoftwareDevelopment
-from ..tools.docs import LookUpLibraryDocs, ResolveLibraryId
 
 
 class Architect(Profile):
@@ -33,10 +32,6 @@ class Architect(Profile):
                 WriteADesignDoc(),
                 WriteAdrFromDecision(),
                 ThreatModeling(),
-            ],
-            tools=[
-                LookUpLibraryDocs(),
-                ResolveLibraryId(),
             ],
         )
 

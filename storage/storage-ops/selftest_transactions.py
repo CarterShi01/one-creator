@@ -34,10 +34,7 @@ from oc_app.platform.messaging import SqliteMessageStore, OutboxMessage, OutboxW
 
 REPOSITORIES = (
     ("oc_app.modules.project.adapters", "ObjectDbProjectRepository", "projects", ()),
-    ("oc_app.modules.project.adapters", "ObjectDbProjectBindingRepository", "has_applied_receipt", None),
     ("oc_app.modules.project.adapters", "ObjectDbKnowledgePromotionRepository", "get", ("missing",)),
-    ("oc_app.modules.project.adapters", "ObjectDbProjectWorkspaceRepository", "workspaces", ()),
-    ("oc_app.modules.project_intent.adapters", "ObjectDbProjectIntentRepository", "nodes", ("test",)),
     ("oc_app.modules.audit.adapters", "ObjectDbReceiptRepository", "list", ("owner",)),
     ("oc_app.modules.work.adapters", "ObjectDbPlanReceiptRepository", "get_commit", ("test", "digest")),
     ("oc_app.modules.information.adapters", "ObjectDbInformationRepository", "counts", ()),
@@ -391,8 +388,8 @@ class TransactionTests(unittest.TestCase):
             repositories += [services.work_api.plan_receipts, services.audit_api.repository,
                              services.information_api.repository]
             # Existing repositories plus Account, Notifications, Authorization,
-            # Work leases and the Resident report ledger.
-            self.assertEqual(len(repositories), 15)
+            # Work leases and the Resident report ledger (Project Intent left in round one).
+            self.assertEqual(len(repositories), 12)
             self.assertTrue(all(repo.factory is self.factory for repo in repositories))
             self.assertIs(services._storage_catalog, self.catalog)
             with self.assertRaises(ValueError):

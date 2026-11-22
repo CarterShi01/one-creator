@@ -32,7 +32,6 @@ from .goal import Goal
 from .growth import Growth
 from .human_agent_co_intent import HumanAgentCoIntent
 from .marketing_lead import MarketingLead
-from .mcp_canary import McpCanary
 from .mongolist import Mongolist
 from .oc_revolution import OcRevolution
 from .office_docs_codex import OfficeDocsCodex
@@ -74,7 +73,6 @@ ROSTER: tuple[type, ...] = (
     Growth,
     HumanAgentCoIntent,
     MarketingLead,
-    McpCanary,
     Mongolist,
     OcRevolution,
     OfficeDocsCodex,

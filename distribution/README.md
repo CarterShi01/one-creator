@@ -78,7 +78,6 @@ Pi/Copilot 复用服务器既有 `mcp` credential kind，但拥有独立 Hand la
 Copilot 首次设备批准也使用既有 generic-MCP grant，不新增授权种类。
 
 不要求 Project、Task、Runner；Machine 使用设备授权已经获准的 identity。
-需要登记某个项目目录时，在该目录运行 `oc workspace observe`；它只登记 Workspace，不启动 Agent。
 
 聚焦验证命令（POSIX Python 3.12；测试自有 scratch 在 `distribution/.gen/`）：
 `TMPDIR="$PWD/distribution/.gen" python3.12 -B -m unittest distribution.tests.selftest_agent_enrollment
@@ -119,8 +118,8 @@ Agent 种类统一声明于 `hands/adapters/agents.json`（`oc.agent-adapters/2`
 未发布前的本机验证可将标准 bundle 安装到独立 lib 根及独立安装账本，在 MCP 启动进程
 设置 `OC_CLIENT_LIB_ROOT` 指向该根；不要修改共享安装文件，也不要对该验证根运行远端 sync。
 
-Project 的目录绑定（binding ticket、`oc project apply`、`/project bind`）已于 2026-11-12 删除；`oc workspace observe`
-仍可登记一个目录为 `observed` Workspace。
+Project 的目录绑定（binding ticket、`oc project apply`、`/project bind`）已于 2026-11-12 删除；登记执行目录的
+`oc workspace observe` 和 Project 执行工作区也已删除，OC 不记录 Agent 在哪个本地目录工作。
 仅有 Pi、或暂时没有 Claude Code/Codex 的机器也能完成 Client bootstrap；不会伪造 Pi 的 MCP adapter。
 直接运行 `pi` / `codex` / `claude` 是正常用法：Agent 经 MCP 领取并提交 Task，OC 不扫描、不接管它的会话。
 
@@ -137,7 +136,7 @@ agent 接口内容(profiles、commands、skills、operation filter、披露)**�
 
 ```text
 cli/         curl bootstrap 与 Agent/hook 调用的 Client primitives
-client/      Connection/credential/managed-unit state、enrollment、Project Binding/Adoption
+client/      Connection/credential/managed-unit state、enrollment、Adoption
 targets/     CC/Codex 引导描述符:mcp_registration · lifecycle · project_context · install/uninstall
 resolve/     读 capability manifest → 唯一的 oc-app MCP server
 plan/        target policy → 无文件 bytes 的 InstallationPlan(仅 MCP 注册 + lifecycle + conformance)

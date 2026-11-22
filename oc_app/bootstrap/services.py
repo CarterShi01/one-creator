@@ -6,6 +6,7 @@ use case invokes them, so Contexture check/list remain I/O-free.
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from datetime import datetime, timezone
 import hashlib
 import json
@@ -14,21 +15,19 @@ from pathlib import Path
 
 from ..kernel.references import task_ref
 from ..modules.project.adapters import (
-    ObjectDbKnowledgePromotionRepository, ObjectDbProjectBindingRepository, ObjectDbProjectRepository,
-    ObjectDbProjectWorkspaceRepository,
+    ObjectDbKnowledgePromotionRepository, ObjectDbProjectRepository,
 )
 from ..modules.project.application import (
     ProjectApplication, ProjectKnowledgeActor, ProjectKnowledgeApplication,
-    ProjectWorkspaceActor, ProjectWorkspaceApplication,
 )
 from ..modules.project.context_storage import ProjectContextStorage
 from ..modules.project.adapters.content_storage import ContentProjectContextStorage
 from ..modules.project.adapters.resource_search import ProjectResourceSearch
 from ..modules.project.adapters.declarations import catalog as project_declarations
-from ..modules.project_intent.adapters import ObjectDbProjectIntentRepository
-from ..modules.project_intent.application import ProjectIntentApplication
 from ..modules.reconciliation.adapters import ObjectDbReconciliationRepository
-from ..modules.reconciliation.application import ReconciliationApplication
+from ..modules.reconciliation.application import (
+    AgentSelfDescriptionApplication, ReconciliationApplication,
+)
 from ..modules.account.adapters import users as account_users
 from ..modules.account.application import AccountApplication
 from ..modules.account.domain import AccountActor, PERMISSION_IDS
@@ -51,19 +50,10 @@ from ..modules.work.application.lease_messages import PRODUCER_ID as WORK_DISPAT
 from ..modules.work.policies import LeaseSettings
 from ..modules.team.adapters import (
     ContextureProfileCatalog, ExpertComposeTeamWriter, ExpertNetProfileCatalog,
-    JsonDraftRepository,
-    JsonTeamOpsRepository, expertcompose_catalog_loader, published_blueprint_loader,
+    JsonDraftRepository, expertcompose_catalog_loader, published_blueprint_loader,
 )
-from ..modules.team.application import TeamActor, TeamApplication, TeamOpsApplication
+from ..modules.team.application import TeamActor, TeamApplication
 from ..modules.team.application.ports import ProfileCatalog
-from ..modules.team.providers.skillopt_sleep import SkillOptSleepMCPProvider
-from ..modules.team.providers.discovery import DiscoverySources
-from ..modules.team.application.acquisition import TeamAcquisition
-from ..modules.team.adapters.acquisition_filesystem import AcquisitionRepository
-from ..modules.team.providers.capability_checks import CapabilityCheckers
-from ..modules.team.providers.capability_registry import (
-    CapabilityExecutionAdapter, CapabilityExecutionRegistry,
-)
 from ..modules.plan import PlanAccess
 from ..modules.space.adapters import ContentSpaceFolder
 from ..modules.space.application import SpaceApplication
@@ -139,7 +129,6 @@ class ApplicationServices:
                  clock=None,
                  storage_root: str | Path | None = None, principal: str | None = None,
                  allowed_projects: tuple[str, ...] | None = None, founder: bool | None = None,
-                 project_intent_clock=None,
                  permissions: frozenset[str] | None = None,
                  storage_catalog=None, sql_runtime=None,
                  content_store=None,
@@ -149,8 +138,8 @@ class ApplicationServices:
                  external_tool_status_registry: ExternalToolStatusRegistry | None = None,
                  team_catalog: ProfileCatalog | None = None) -> None:
         if external_tool_status_registry is None:
-            from ..capabilities.team.external_mcp.catalog import declared_bindings
-            external_tool_status_registry = ExternalToolStatusRegistry(declared_bindings())
+            # Team external-tool bindings were removed in 2026-11: nothing to list.
+            external_tool_status_registry = ExternalToolStatusRegistry(())
         self.external_tools_api = ExternalToolsProjection(external_tool_status_registry)
         from ..capabilities.action_catalog import ActionCatalog
         self.actions_api = ActionCatalog()
@@ -195,18 +184,11 @@ class ApplicationServices:
             return self.project_content_repository.project_context(
                 principal, slug, collection,
             )
-        self.project_intent_clock = project_intent_clock or self.clock
         self.project_repository = ObjectDbProjectRepository(factory=self.relational)
-        self.project_binding_repository = ObjectDbProjectBindingRepository(factory=self.relational)
         self.project_context_storage = ProjectContextStorage(
             authorize=self._project_context_actor,
             context_factory=context_factory,
             require_content_ready=self.content_store.require_ready,
-            policy=lambda slug: self.project_repository.project(slug).document_policy,
-            workspace=lambda slug: (
-                self.project_workspace_api.get_workspace(slug).get("workspace")
-                if hasattr(self, "project_workspace_api") else None
-            ),
         )
         self.project_api = ProjectApplication(
             self.project_repository,
@@ -305,31 +287,6 @@ class ApplicationServices:
         # Project Types are mandatory Team Role contracts. The selected local
         # or ExpertCompose-backed catalog is the only resolver authority.
         self.project_api.type_role_resolver = self.team_api.resolve_project_types
-        team_executions = CapabilityExecutionRegistry()
-        self.team_ops_api = TeamOpsApplication(
-            changes=self.resource_changes,
-            catalog=team_catalog,
-            team=self.team_api,
-            repository=JsonTeamOpsRepository(factory=self.relational,
-                exports=self.storage_runtime.files("team.operations")),
-            provider=SkillOptSleepMCPProvider(),
-            provider_root=catalog.provider_home("skillopt-sleep").path,
-            actor=lambda: TeamActor(
-                principal_id=self.caller().principal_id,
-                founder=self.caller().founder,
-                allowed_projects=self.caller().allowed_projects,
-                permissions=self.caller().permissions,
-            ),
-            clock=self.clock,
-            executions=team_executions,
-        )
-        self.team_ops_api.acquisition = TeamAcquisition(
-            changes=self.resource_changes,
-            repository=AcquisitionRepository(factory=self.relational, session=team_session),
-            sources=DiscoverySources(),
-            checkers=CapabilityCheckers(), team=self.team_api,
-            actor=self.team_ops_api.actor, clock=self.clock,
-        )
         project_declarations.configure_team_view(self.team_api)
         self.work_api = WorkApplication(
             ObjectDbWorkStore(factory=self.relational),
@@ -478,18 +435,6 @@ class ApplicationServices:
             )),
         )
         self.project_api.knowledge = self.project_knowledge_api
-        self.team_ops_api.acquisition.delivery_receipts = lambda: (
-            self.audit_api.list_receipts(500)["records"]
-        )
-        self.project_intent_repository = ObjectDbProjectIntentRepository(factory=self.relational)
-        self.project_intent_api = ProjectIntentApplication(
-            self.project_intent_repository,
-            self.project_api,
-            changes=self.resource_changes,
-            actor_ref=lambda: self.caller().ref,
-            clock=self.project_intent_clock,
-            authorize_project=self._authorize_project_access,
-        )
         if personal:
             personal_declarations = (
                 Path(__file__).resolve().parents[1]
@@ -512,33 +457,6 @@ class ApplicationServices:
             authorize=lambda action: self._authorize_tenant_resource(
                 action, "operations.deployed-unit-health",
             ),
-        )
-        self.team_ops_api.acquisition.target_receipts = self._team_target_receipt
-        self.project_workspace_repository = ObjectDbProjectWorkspaceRepository(factory=self.relational)
-        self.project_workspace_api = ProjectWorkspaceApplication(
-            self.project_workspace_repository,
-            changes=self.resource_changes,
-            actor=lambda: ProjectWorkspaceActor(
-                principal_id=self.caller().principal_id,
-                founder=self.caller().founder,
-                allowed_projects=self.caller().allowed_projects,
-                permissions=self.caller().permissions,
-            ),
-            project_exists=self._project_exists,
-            # A Workspace Machine is either declared infrastructure or a
-            # device-authorized Client Machine of the caller.
-            machine_exists=lambda ref: (
-                ref in self.machine_declarations.machine_refs()
-                or self.account_api.machine_enrolled(self.caller().principal_id, ref)
-            ),
-            clock=self.clock,
-            binding_evidence=self.project_binding_repository.applied_receipt,
-            revoke_binding_evidence=(
-                self.project_binding_repository.revoke_applied_receipts
-            ),
-            runtime_machine_owned=self.account_api.machine_enrolled,
-            access_authorize=self._authorize_project_access,
-            audit=self._audit_workspace,
         )
         self.work_lease_repository = ObjectDbLeaseRepository(factory=self.relational)
         self.work_lease_api = WorkLeaseApplication(
@@ -591,6 +509,11 @@ class ApplicationServices:
             project_api=self.project_api,
             team_api=self.team_api,
             clock=self.clock,
+            requester=self._calling_credential,
+        )
+        self.agent_self_api = AgentSelfDescriptionApplication(
+            self.content_store, credential=self._calling_credential,
+            clock=self.clock, changes=self.resource_changes,
         )
         reported_declarations = reported_provider_declarations()
         configured_bindings = tuple(
@@ -624,7 +547,7 @@ class ApplicationServices:
 
         def documents(api, subject_ref: str) -> dict:
             nonlocal remaining
-            rows, external, queue, visited = [], [], [""], set()
+            rows, queue, visited = [], [""], set()
             try:
                 while queue and remaining > 0:
                     path = queue.pop(0)
@@ -632,9 +555,6 @@ class ApplicationServices:
                         continue
                     visited.add(path)
                     listing = api.list_context(subject_ref, path=path, limit=200)
-                    if listing.get("kind") == "external-listing":
-                        external.append(listing.get("target"))
-                        continue
                     prefix = subject_ref.rstrip("/") + "/context/"
                     for entry in listing.get("entries", []):
                         ref = str(entry.get("ref") or "")
@@ -656,8 +576,8 @@ class ApplicationServices:
                         rows.append(selected)
             except (FileNotFoundError, PermissionError, RuntimeError, ValueError) as error:
                 return {"available": False, "error": str(error),
-                        "documents": rows, "external": external}
-            return {"available": True, "documents": rows, "external": external,
+                        "documents": rows}
+            return {"available": True, "documents": rows,
                     "truncated": remaining == 0}
 
         return {
@@ -668,35 +588,23 @@ class ApplicationServices:
     def _project_exists(self, slug: str) -> bool:
         return self.project_repository.project(str(slug)) is not None
 
-    def _team_target_receipt(self, run_ref: str) -> dict:
-        """Verify that construction evidence names a Work lease that finished its Task.
+    @staticmethod
+    def _calling_credential() -> dict:
+        """The calling credential's facts, reading the claims Contexture freezes.
 
-        The target Hand proves the change by completing a Task under a lease;
-        ``run_ref`` is that lease as ``task://lease/<id>`` (or the bare id).
+        ``Principal.claims`` is always a read-only mapping, so this reads it as
+        one; an Agent's sessions and self-description are keyed by it.
         """
-        lease_id = str(run_ref or "").strip().removeprefix("task://lease/")
-        lease = self.work_lease_repository.get(lease_id) if lease_id.startswith("wl_") else None
-        if lease is None or lease.get("state") != "succeeded":
-            return {}
-        return {
-            "ref": f"task://lease/{lease_id}",
-            "project": lease["project"], "task_id": lease["task_id"],
-            "agent": (lease.get("holder") or {}).get("agent"),
-            "completed_at": (lease.get("close") or {}).get("at"),
-        }
 
-    def _audit_workspace(self, event: dict) -> object:
-        canonical = json.dumps(event, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
-        receipt_id = "workspace:" + hashlib.sha256(canonical.encode()).hexdigest()[:32]
-        return self.audit_api.append({
-            "receipt_id": receipt_id,
-            "type": "change",
-            "timestamp": event["timestamp"],
-            "actor": event["actor"],
-            "target_refs": [event["target_ref"]],
-            "outcome": "applied",
-            "evidence_refs": [f"oc-app://project-workspace/revision/{event['revision']}"],
-        })
+        principal = current_principal()
+        if principal is None:
+            return {}
+        claims = principal.claims if isinstance(principal.claims, Mapping) else {}
+        return {
+            "client_id": str(principal.client_id or ""),
+            "label": str(claims.get("hand") or principal.client_id or ""),
+            "kind": str(claims.get("credential_kind") or ""),
+        }
 
     @staticmethod
     def _credential_facts() -> dict:
@@ -937,10 +845,6 @@ class ApplicationServices:
             slug = value.removeprefix("project://").split("/", 1)[0]
             self.project_api.get_project(slug)
             return
-        if value.startswith("project-intent://"):
-            slug = value.removeprefix("project-intent://").split("/", 1)[0]
-            self.project_api.get_project(slug)
-            return
         if value.startswith("information://event/"):
             self.information_api.get_event(value.removeprefix("information://event/"))
             return
@@ -1019,10 +923,6 @@ class ApplicationServices:
             test_permissions=self._test_permissions,
             access_resolver=self.access_resolver if self._authorization_enforced else None,
         )
-
-    @property
-    def project_intent_created_by_ref(self) -> str:
-        return self.caller().ref
 
 # Compatibility name for focused tests and older bootstrap helpers. It remains
 # a plain in-process service graph; only OcApplicationRuntime is a Channel.

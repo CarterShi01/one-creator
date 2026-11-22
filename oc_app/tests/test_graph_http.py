@@ -441,7 +441,7 @@ class ManagedHttpJourneyTests(unittest.IsolatedAsyncioTestCase):
             status, value = await request(j.app, token=j.token,
                 headers=((b"contexture-select", b"*"), (b"x-graph-selection", b"*")))
             self.assertEqual(status, 200)
-            self.assertEqual(value, {"count": 0, "roles": []})
+            self.assertEqual(value, {"count": 0, "roles": [], "candidates": [], "groups": {"培养中": 0}})
 
     async def test_declared_http_consumers_share_scope_and_async_return(self):
         async with journey() as j:
@@ -450,7 +450,7 @@ class ManagedHttpJourneyTests(unittest.IsolatedAsyncioTestCase):
                 ("POST", "/v1/work/tasks"),
                 ("POST", "/v1/work/lease/control"),
                 ("GET", "/v1/work/lease"),
-                ("GET", "/v1/team/ops/providers"),
+                ("GET", "/v1/team/drafts"),
                 ("GET", "/v1/work/context"),
                 ("GET", "/v1/distribution/targets/worker/manifest"),
                 ("HEAD", "/v1/distribution/artifacts/fixture"),

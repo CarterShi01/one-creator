@@ -13,21 +13,21 @@ const message = (patch) => ({
 
 test("a message opens where its matter is settled, never the message list", () => {
   assert.deepEqual(messageTarget(message({ subject_refs: ["project://site", "work://task/7", "task://lease/l1"] })),
-    { href: "/cockpit?v=work&work_view=dag&task=7", label: "去回答问题" });
+    { href: "/cockpit?v=work&work_view=dag&task=7&sel=7", label: "去回答问题" });
   assert.deepEqual(messageTarget(message({ producer_id: "work.changes", message_type: "work.change", subject_refs: ["work://task/9"] })),
-    { href: "/cockpit?v=work&work_view=dag&task=9", label: "查看任务" });
+    { href: "/cockpit?v=work&work_view=dag&task=9&sel=9", label: "查看任务" });
   assert.deepEqual(messageTarget(message({ producer_id: "project.changes", message_type: "project.change", subject_refs: ["project://site"] })),
     { href: "/cockpit?v=projects&obj=project%3Asite", label: "查看项目" });
   assert.deepEqual(messageTarget(message({
     producer_id: "project.knowledge-promotion", message_type: "project.knowledge-promotion.pending",
     subject_refs: ["project://site", "project-knowledge://p1"],
-  })), { href: "/cockpit?v=projects&obj=project%3Asite&ptab=content&content_view=review", label: "去确认" });
+  })), { href: "/cockpit?v=projects&obj=project%3Asite", label: "去确认" });
   assert.equal(messageTarget(message({ producer_id: "team.changes", message_type: "team.change", subject_refs: ["oc-app://team"] })).href, "/cockpit?v=team");
   assert.equal(messageTarget(message({ producer_id: "operations.health", message_type: "operations.component.red", subject_refs: ["operations://component/db"] })).href,
     "/cockpit?v=onboarding&system=health");
   // Outside content has nothing in OC to open; the bell falls back to the message itself.
   assert.equal(messageTarget(message({ producer_id: "information.ingress", message_type: "information.event.received", subject_refs: ["information://event/e1"] })), null);
-  for (const href of [messageHref("msg_0123456789abcdef01234567"), "/cockpit?v=projects&obj=project%3Asite&ptab=content&content_view=review"]) {
+  for (const href of [messageHref("msg_0123456789abcdef01234567"), "/cockpit?v=projects&obj=project%3Asite"]) {
     assert.equal(canonicalizeRoute(href).href, href, "targets are canonical routes");
   }
   assert.equal(resolveSurface(messageHref("msg_0123456789abcdef01234567")).surfaceId, "automation.messages");

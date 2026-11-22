@@ -54,48 +54,6 @@ class AppendProjectResource(Tool):
         )
 
 
-class GetDocumentPolicy(Tool):
-    def __init__(self) -> None:
-        super().__init__(
-            name="document-policy",
-            description="Read the Project's six-genre storage policy.",
-            read_only=True,
-        )
-
-    async def invoke(self, slug: str) -> dict:
-        return services(self).project_api.get_document_policy(slug=slug)
-
-
-class ResolveDocumentTarget(Tool):
-    def __init__(self) -> None:
-        super().__init__(
-            name="resolve-document",
-            description="Resolve one stable Project document ref to Project Resource or Project Git.",
-            read_only=True,
-        )
-
-    async def invoke(self, slug: str, genre: str, path: str = "") -> dict:
-        return services(self).project_api.resolve_document_target(
-            slug=slug, genre=genre, path=path,
-        )
-
-
-class UpdateDocumentPolicy(Tool):
-    def __init__(self) -> None:
-        super().__init__(
-            name="update-document-policy",
-            description="Replace the complete six-genre storage policy under Project CAS.",
-        )
-
-    async def invoke(
-        self, slug: str, document_policy: dict, expected_revision: int,
-    ) -> dict:
-        return services(self).project_api.replace_document_policy(
-            slug=slug, document_policy=document_policy,
-            expected_revision=expected_revision,
-        )
-
-
 class ProposeKnowledge(Tool):
     def __init__(self) -> None:
         super().__init__(
@@ -165,21 +123,6 @@ class DecideKnowledgePromotion(Tool):
         )
 
 
-class RecordKnowledgeReceipt(Tool):
-    def __init__(self) -> None:
-        super().__init__(
-            name="record-knowledge-receipt",
-            description="Record the Git commit receipt for an approved knowledge manifest.",
-        )
-
-    async def invoke(
-        self, promotion_id: str, receipt: dict, expected_revision: int,
-    ) -> dict:
-        return services(self).project_api.record_knowledge_promotion_receipt(
-            promotion_id, receipt=receipt, expected_revision=expected_revision,
-        )
-
-
 class SearchProjectResources(Tool):
     def __init__(self) -> None:
         super().__init__(
@@ -209,9 +152,8 @@ class IngestProjectAdr(Tool):
 
 
 __all__ = [
-    "AppendProjectResource", "DecideKnowledgePromotion", "GetDocumentPolicy", "GetKnowledgePromotion",
-    "IngestProjectAdr", "ListKnowledgePromotions", "ProposeKnowledge", "RecordKnowledgeReceipt",
+    "AppendProjectResource", "DecideKnowledgePromotion", "GetKnowledgePromotion",
+    "IngestProjectAdr", "ListKnowledgePromotions", "ProposeKnowledge",
     "ListProjectResources", "ReadProjectResource", "WriteProjectResource",
-    "ResolveDocumentTarget", "UpdateDocumentPolicy",
     "SearchProjectResources",
 ]

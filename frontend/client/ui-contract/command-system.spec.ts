@@ -34,13 +34,14 @@ test("the shared palette finds bounded owner content rather than navigation labe
 
 test("a surface registers and unregisters its own command", async ({ page }) => {
   await page.goto("/cockpit?v=work");
-  await expect(page.getByRole("button", { name: "＋ 新建任务" })).toBeVisible();
+  await expect(page.getByRole("group", { name: "功能区" }).getByRole("button", { name: "新建任务", exact: true })).toBeVisible();
   await page.keyboard.press("Control+k");
   const palette = page.getByRole("dialog", { name: "前往工作面" });
   await palette.getByRole("combobox").fill("新建任务");
   await expect(palette.getByRole("option", { name: /^新建任务/ })).toHaveCount(1);
   await palette.getByRole("option", { name: /^新建任务/ }).click();
-  await expect(page.getByRole("button", { name: "取消", exact: true })).toBeVisible();
+  await expect(page.getByRole("dialog", { name: "新建任务" }).getByRole("button", { name: "取消", exact: true })).toBeVisible();
+  await page.getByRole("dialog", { name: "新建任务" }).getByRole("button", { name: "取消", exact: true }).click();
   await page.getByRole("navigation", { name: "业务导航" }).getByRole("link", { name: "自动化", exact: true }).click();
   await page.keyboard.press("Control+k");
   await palette.getByRole("combobox").fill("新建任务");

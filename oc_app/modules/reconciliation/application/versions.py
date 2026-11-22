@@ -53,6 +53,6 @@ class ReconciliationVersionSource(Protocol):
     def hold(self, target: TargetPolicy, expected: ReconciliationTargetVersion
              ) -> AbstractAsyncContextManager[None]:
         """Fence current source/identity/policy/versions across async Owner writes
-        AND the final Coverage transaction. Stored evidence cannot implement it.
+        AND the final run commit. Stored evidence cannot implement it.
         """
         ...

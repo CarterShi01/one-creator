@@ -52,6 +52,11 @@ CREATE TABLE IF NOT EXISTS focus (
 # Additive subset for Project.  The central legacy schema already owns these
 # exact tables; keeping the DDL here makes a fresh, explicitly configured DB
 # usable without importing Brain's runtime kernel.
+# Round one (2026-11) drops project_binding_ticket with retired.drop.v3; the
+# baseline stays because the migration ledger is append-only.
+# project_member has no reader or writer any more (Authorization owns Project
+# scope), but it stays: installed desktop update scripts count it as a durable
+# table and would treat its disappearance as data loss.
 PROJECT_SCHEMA_SQL = """
 CREATE TABLE IF NOT EXISTS project (
   slug         TEXT PRIMARY KEY,
@@ -116,6 +121,8 @@ CREATE INDEX IF NOT EXISTS ix_project_knowledge_task
   ON project_knowledge_promotion(project,task_id,created_at DESC);
 """
 
+# The Project Intent graph was deleted in 2026-11 (round one); retired.drop.v2
+# drops this table. The baseline stays because the migration ledger is append-only.
 PROJECT_INTENT_SCHEMA_SQL = """
 CREATE TABLE IF NOT EXISTS project_intent_node (
   project     TEXT NOT NULL,
@@ -169,6 +176,9 @@ CREATE INDEX IF NOT EXISTS ix_work_plan_change_task
   ON work_plan_change_evidence(project, task_id, seq DESC);
 """
 
+# Project Adoption was removed by ADR 0158; retired.drop.v4 (2026-11, round one)
+# drops its three tables. The baseline stays because the migration ledger is
+# append-only.
 PROJECT_ADOPTION_SCHEMA_SQL = """
 CREATE TABLE IF NOT EXISTS project_adoption_run (
   run_id      TEXT PRIMARY KEY,
@@ -283,6 +293,9 @@ CREATE INDEX IF NOT EXISTS ix_project_automation_enabled
   ON project_automation_policy(enabled, project);
 """
 
+# Project execution workspaces were deleted in 2026-11 (round one);
+# retired.drop.v3 drops both tables. The baseline stays because the migration
+# ledger is append-only.
 PROJECT_EXECUTION_WORKSPACE_SCHEMA_SQL = """
 CREATE TABLE IF NOT EXISTS workspace_instance (
   workspace_ref    TEXT PRIMARY KEY,

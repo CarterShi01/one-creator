@@ -1,36 +1,16 @@
-import { expect, test, type Response } from "@playwright/test";
+import { expect, test } from "@playwright/test";
 import { attachJourneyEvidence, checkpoint, observeTransport, type JourneyCheckpoint, type TransportEntry } from "../../support/evidence";
 import { journey } from "../../support/metadata";
-import { clickMutationWithIdentityRetry } from "../../support/mutation";
 import { enter, mode, persona, reloadVerified } from "../../support/persona";
 
 test("J02 Founder 在统一 Project 树中复核目标、资源与策略", journey({
-  id: "J02", area: "direction", risk: "high", cases: ["C010", "C011", "C012", "C013", "C014", "C015"],
+  id: "J02", area: "direction", risk: "high", cases: ["C010", "C011", "C014"],
 }), async ({ page }, testInfo) => {
   test.setTimeout(600_000);
   const timeline: JourneyCheckpoint[] = [];
   const transport: TransportEntry[] = [];
   observeTransport(page, transport);
   try {
-    await test.step("C015 通用 Provider 观察面保留 Project 上下文但不代写 Authority", async () => {
-      await enter(page, "/?v=projects", "项目");
-      await expect(page.getByRole("link", { name: /Founder 批准的 Goal/ })).toHaveCount(0);
-
-      await enter(page, "/?v=agent&agent_view=providers&provider_target=project%3A%2F%2Ffounder-approved-goal", "Agent 能力");
-      const providers = page.getByRole("region", { name: "外部 Agent 能力", exact: true });
-      await expect(providers).toContainText("project://founder-approved-goal");
-      await expect(providers).toContainText("此处只展示 Provider 上报事实");
-      await expect(providers.getByRole("textbox")).toHaveCount(0);
-      await checkpoint(page, testInfo, timeline, {
-        case_id: "C015", step: "project-context-at-generic-provider-boundary", visible: "项目上下文进入通用 Provider 观察面，不在产品中代发原生聊天或批准写入",
-        authority: { target: "project://founder-approved-goal", write_performed: false, execution_owner: "external-provider" }, founder_review: "是否区分通用接入与外部 Agent 的实际执行",
-      });
-      await enter(page, "/?v=projects", "项目");
-      await page.getByRole("searchbox", { name: "查找项目" }).fill("Founder 批准的 Goal");
-      const goal = page.getByRole("treeitem", { name: /Founder 批准的 Goal/ });
-      await expect(goal).toHaveCount(0);
-    });
-
     await test.step("C011 Cockpit 只呈现 Agent 创建入口说明和已有 Project", async () => {
       await enter(page, "/?v=projects", "项目");
       const origin = page.locator(".oc-project-index-welcome aside");
@@ -69,22 +49,6 @@ test("J02 Founder 在统一 Project 树中复核目标、资源与策略", journ
       });
     });
 
-    await test.step("C013 打开当前 Project Intent 图并按需读取节点正文", async () => {
-      await page.getByRole("navigation", { name: "概况视图" }).getByRole("link", { name: "意图" }).click();
-      await expect(page.getByText("4 节点", { exact: true })).toBeVisible();
-      await expect(page.getByText("1 根意图", { exact: true })).toBeVisible();
-      await expect(page.getByText("1 待裁决", { exact: true })).toBeVisible();
-      await page.getByRole("button", { name: /验证关键业务路径可以被 Founder 复核/ }).click();
-      const body = page.locator("article.oc-m5-reader");
-      await expect(body).toContainText("关键业务路径必须同时留下自动证据与 Founder 可读证据");
-      await reloadVerified(page);
-      await expect(body).toContainText("关键业务路径必须同时留下自动证据与 Founder 可读证据");
-      await checkpoint(page, testInfo, timeline, {
-        case_id: "C013", step: "project-intent-body-restored", visible: "Project Intent 仍保留意图、约束、前提与证据治理，模型简化没有删除项目内能力",
-        authority: { project: persona.project, intent_ref: "project-intent://system-e2e/I-000000000013", nodes: 4, roots: 1, unsettled: 1 }, founder_review: "Intent 作为 Project 内部能力而非顶层概念是否清楚",
-      });
-    });
-
     await test.step("C014 从同一 Project Resource 树打开原长期记忆并刷新恢复", async () => {
       await page.getByRole("navigation", { name: "项目页面" }).getByRole("link", { name: "内容" }).click();
       await page.getByRole("button", { name: /resources/ }).click();
@@ -100,43 +64,10 @@ test("J02 Founder 在统一 Project 树中复核目标、资源与策略", journ
       });
     });
 
-    await test.step("C012 资源页内的长期文档策略经过 CAS 保存并恢复原值", async () => {
-      await page.getByRole("navigation", { name: "内容视图" }).getByRole("link", { name: "长期文档" }).click();
-      await page.getByText("长期文档保存规则", { exact: true }).click();
-      const enabled = page.getByLabel("启用长期文档分类");
-      await expect(enabled).toBeVisible();
-      const original = await enabled.isChecked();
-      await enabled.setChecked(!original);
-      const policyWrite = (response: Response) => response.request().method() === "POST"
-        && new URL(response.url()).pathname === "/v1/project-documents/policy"
-        && response.request().postDataJSON()?.slug === persona.project;
-      const saved = await clickMutationWithIdentityRetry(
-        page, policyWrite, () => page.getByRole("button", { name: "保存规则" }).click(),
-      );
-      expect(saved.status()).toBe(200);
-      await expect(page.getByRole("button", { name: "规则已保存" })).toBeDisabled();
-      await reloadVerified(page);
-      await page.getByText("长期文档保存规则", { exact: true }).click();
-      await expect(page.getByLabel("启用长期文档分类")).toBeChecked({ checked: !original });
-      await checkpoint(page, testInfo, timeline, {
-        case_id: "C012", step: "resource-policy-persisted", visible: "原文档策略作为资源页设置保留，保存后整页刷新仍为新值",
-        authority: { project: persona.project, enabled: !original }, founder_review: "能力是否保留但不再占据独立文档页面",
-      });
-      await page.getByLabel("启用长期文档分类").setChecked(original);
-      const restored = await clickMutationWithIdentityRetry(
-        page, policyWrite, () => page.getByRole("button", { name: "保存规则" }).click(),
-      );
-      expect(restored.status()).toBe(200);
-    });
-
     expect(transport).toEqual(expect.arrayContaining([
-      // The Project object page is composed in the browser from the Project list and its Intent graph.
+      // The Project object page is composed in the browser from the Project list and Work board totals.
       expect.objectContaining({ method: "GET", path: "/v1/projects", status: 200 }),
-      expect.objectContaining({ method: "GET", path: "/v1/project-intent/graph", status: 200 }),
-      expect.objectContaining({ method: "GET", path: "/v1/project-intent/read", status: 200 }),
       expect.objectContaining({ method: "GET", path: "/v1/project-resources/read", status: 200 }),
-      expect.objectContaining({ method: "GET", path: "/v1/project-documents/policy", status: 200 }),
-      expect.objectContaining({ method: "POST", path: "/v1/project-documents/policy", status: 200 }),
     ]));
     // A Goal is a Project, never a separate top-level object read.
     expect(transport.some((item) => item.method === "GET" && item.path.startsWith("/v1/goal"))).toBe(false);

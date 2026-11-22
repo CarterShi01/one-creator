@@ -4,7 +4,7 @@ title: "Cockpit 人类界面"
 status: current
 summary: "Client 与 Web 复用 Workspace 路由、查询和业务工作面；人类操作经 /v1 到 owner，界面声明、交付产物和实例可用性分别验证。"
 canon_ref: interfaces
-last_reconciled: "2026-11-20"
+last_reconciled: "2026-11-22"
 owns: [cockpit]
 ---
 
@@ -57,11 +57,11 @@ code 换出设备凭据且宿主已封存。
 
 | 域 | 当前页面与动作 | 不承担什么 |
 |---|---|---|
-| Agent | 接入及响应探测、Provider 观察、显式上传知识计划 | 普通接入按钮不扫描/启动 Agent；只回答谁能连进这个空间 |
-| 项目 | 目录/标签筛选、概况/意图、资料写入、长期文档政策与沉淀审核 | 目录没有通用创建/接管表单；创建与结构修改交已授权 Agent |
+| Agent | 已连接 · 接入新 Agent；一个 Agent 的概况、会话与自述；归档方案在 Review | 普通接入按钮不扫描/启动 Agent；只回答谁能连进这个空间 |
+| 项目 | 项目列表/标签筛选；一个项目的概况与内容（目录树加正文、就地编辑）；沉淀在 Review | 目录没有通用创建/接管表单；创建与结构修改交已授权 Agent |
 | 工作 | 三种推进方式创建 Task、Root 看板、依赖图和项目自动化说明；租约问答与控制 | 自动 Task 不靠人点“完成”绕过验收 |
 | 自动化 | 中控（指定、说明书、自主程度、暂停）、消息（每条写明在等谁，含处理经过）、执行（正在做的任务、等待领取、派发暂停、自动驾驶机器）、定时（Agent 上报的排期） | 排在五个资源之后，不设置也可用；已读不替代来源完成；OC 不运行中控的循环，也不控制 Agent 的原生 cron；派发暂停不停止已有租约 |
-| 团队 | 当前授权目录、受控建设、治理、能力优化与版本 | 候选、mock 演练或批准 Draft 都不是已生效；批准只授权后续实施，精确引用不能由旧名称替代 |
+| 团队 | 当前授权目录与精确节点（只读；草稿经 Agent 或手机审阅决定） | Draft 未批准前都不是已生效；批准只授权后续实施，精确引用不能由旧名称替代 |
 | 系统 | 程序访问、成员权限、受管地址、工具台账、信息集成、健康、基础设施、文件与架构 | 架构树是结构读取，不是任意工具执行器；空间 ZIP 不是全实例备份 |
 
 独立自动驾驶程序会在执行机器启动 Agent 会话；“服务端不启动 Agent”不能扩成所有交付组件均不启动。
@@ -72,7 +72,7 @@ Agent 登录与项目目录。机器在线与真正完成一次验收分别证�
 代码锚点：
 `frontend/workspace/src/app/navigation/navigation.model.ts:23`、
 `frontend/workspace/src/app/workspace/SurfaceWorkspace.tsx:16`、
-`frontend/workspace/src/surfaces/work/work-surface.tsx:137`、
+`frontend/workspace/src/surfaces/work/work-page.tsx`、
 `frontend/workspace/src/surfaces/automation/hub-surface.tsx:1`、
 `frontend/workspace/src/surfaces/automation/machines.tsx:38`。
 
@@ -80,21 +80,58 @@ Agent 登录与项目目录。机器在线与真正完成一次验收分别证�
 
 `query/views` 通过有界资源查询组装页面，不提供新的后台聚合服务。
 看板各列以 `level=root` 和游标读取；单 Task 直接按 ID 恢复，选择后才读取 DAG、上下文与租约。
-Project 目录按页读取；意图和资料正文按选择读取。来源不可达、部分成功与确认空数据保留不同状态。
+Project 目录按页读取；资料正文按选择读取。来源不可达、部分成功与确认空数据保留不同状态。
 
 写入用明确业务 API 和其修订/摘要/幂等合同。界面收到成功回执后重读相关查询，
-不以按钮点击代替持久化。知识同步先生成精确计划，再批准特定摘要；现有绑定可暂停/撤销，
-不提供新建持续绑定或自动捕获所有原生日常对话。
-文件编辑只在允许的项目资料文本范围开放；工作记录只读，团队写入经治理。
+不以按钮点击代替持久化。会话归档先生成精确方案，在 Review 里批准特定摘要；
+没有持续同步，也不自动捕获原生日常对话。
+文件编辑只在允许的项目资料文本范围开放；工作记录只读，团队写入经草稿批准。
 
 “交给 Agent”读取 `/v1/actions` 目录、生成带对象上下文的指令并复制。它不在浏览器执行 Skill，
 也不自动派发或创建会话。没有动作目录时按钮不显示，其他页面功能不因此失效。
+当前页面的按钮只取交给 Agent 的动作：项目目录与项目页、工作页头与任务详情、团队页头各显示该位置登记的动作；
+Agent 页的动作都登记在单个 Agent 上，当前页面没有选中 Agent 的位置，所以暂不显示。
+
+资源页模板（`frontend/workspace/src/surfaces/resource/`）的功能区读 `/v1/actions?kind=all`：按选中的
+集合或对象取动作，按 New / Use / Organize / Review 分块，没有的动作不显示、不变灰；交给 Agent 的命令带青色圆点，
+点击复制那句话并在功能区下方提示；直接执行的命令经 `command` 查处理表，没有处理的命令不出现。右栏 Review 读
+`/v1/attention` 的同一份数据（归档方案、团队草案读各自列表），Activity 读空间改动历史并以 Agent 改动通知标出回执。
+命令面板同时收录当前选中对象的动作。
 
 代码锚点：
 `frontend/workspace/src/query/views/work.ts:59`、
-`frontend/workspace/src/surfaces/actions/module-actions.tsx:17`、
-`frontend/workspace/src/surfaces/agent/agent-knowledge.tsx:141`、
+`frontend/workspace/src/surfaces/resource/resource-page.tsx`、
+`frontend/workspace/src/surfaces/agent/agent-page.tsx`、
 `frontend/workspace/src/surfaces/system/files-surface.tsx:102`。
+
+## 资源页模板（设计目标）
+
+Agent、项目、工作、团队四个资源统一成一个页面模板；它是四个资源页的设计目标，
+四个页签迁到该模板随前端阶段 S6 落地，在此之前上面「导航与当前工作面」描述的仍是现行页面。
+
+- **版式。** 顶部功能区，下方左侧集合、中间对象、右栏。没选对象时集合占满中间；选了对象，集合收成窄列，
+  对象在中间打开，不用抽屉、弹窗或独立页面。二级页签只有两处：Agent 的「已连接 · 接入新 Agent」，工作的「看板 · 依赖图」。
+- **功能区。** 读 `GET /v1/actions?kind=all`，按模块与 `target` 取出当前选中数据的动作（没选对象取 `target` 为空的集合动作），
+  按 `group` 分成 New / Use / Organize / Review 四块，块内按 `order`。没有的动作不显示、不变灰，空的块不出现。
+  交给 Agent 的动作带圆点，悬停显示名称、`hint` 和将复制的那句话，点击复制并在功能区下方出现提示条
+  （已复制、那句话、「粘贴到你的任意 Agent 里发送」）；直接执行的动作按 `command` 找到页面处理，
+  前端不认识的 `command` 不显示。选中对象的动作同时进入命令面板。
+- **Review（右栏上半）。** 等你决定的改动，就地 Accept、Reject 或回答：项目的沉淀候选、Agent 会话的归档方案、
+  团队草稿、任务提问，以及自动化中控待你确认的工作。数据来自 `GET /v1/attention`，Agent 页另读
+  `GET /v1/reconciliation/sessions` 里待批准的会话，团队页另读 `/v1/team/drafts`；各卡片调用各自 owner 已有的决定接口，
+  不新建第三套「等我处理的」读法。
+- **Activity（右栏下半）。** 谁、何时、做了哪个动作、改了什么；Agent 写入后顶部出现回执，对象里新增或改动的内容带「新」标记。
+  数据来自 `GET /v1/space/history` 与变更消息（`project.change`、`work.change`、`team.change`、`agent.change`），不建新表。
+- **空状态。** 不放插图，直接给出集合上最早的那句交给 Agent 的话和复制按钮。
+
+各资源在模板里的对象内容：项目是概况与一棵目录树加正文；工作是任务概况、协作材料与进展时间线（含补充说明）；
+Agent 是概况、会话列表与自述；团队是成员概况、正文与能力。各位置登记的动作见
+[能力声明](../10-application/capabilities.md) 第 2 节。
+
+代码锚点：
+`oc_app/capabilities/actions.py:60`、
+`oc_app/capabilities/action_catalog.py:19`、
+`oc_app/http_api/routes.py:31`。
 
 ## 身份恢复、帮助与可用性
 

@@ -9,7 +9,6 @@ from ..skills.security import (
     SanitizeAClaudeCodeHost,
     SecretScan,
 )
-from ..tools.docs import LookUpLibraryDocs, ResolveLibraryId
 
 
 class Security(Profile):
@@ -29,10 +28,6 @@ class Security(Profile):
                 ReviewAgainstOwaspAsvs(),
                 SoftwareDevelopment(),
                 SecretScan(),
-            ],
-            tools=[
-                LookUpLibraryDocs(),
-                ResolveLibraryId(),
             ],
         )
 

@@ -1,4 +1,4 @@
-"""One reviewed Source Reconciliation workflow for Agent, Web and triggers."""
+"""One reviewed Source Reconciliation workflow for Agents and the Web."""
 
 from __future__ import annotations
 from oc_app.platform.change_emission import emit_change
@@ -6,7 +6,6 @@ from oc_app.platform.resource_changes import ChangePublisher
 
 import hashlib
 import json
-import re
 import uuid
 from collections.abc import Callable
 from dataclasses import dataclass
@@ -14,17 +13,21 @@ from datetime import datetime, timezone
 from typing import Any
 
 from ..domain import (
-    CoverageCheckpoint,
+    MAX_UPLOAD_BYTES,
     ReconcileOperation,
     ReconcilePlan,
     ReconcileRun,
     ReconcileScope,
     SourceSelector,
-    SyncBinding,
+    SessionAgent,
     TargetPolicy,
+    agent_key,
     canonical_digest,
+    session_view,
 )
+from ..domain.sessions import ARCHIVED, session_status
 from .ports import ReconciliationRepository
+from .redaction import redact_sensitive_text as _redact_sensitive_text
 from .versions import (
     VERSION_FIELD,
     ReconciliationTargetVersion,
@@ -40,36 +43,7 @@ def _identifier(prefix: str) -> str:
     return f"{prefix}_{uuid.uuid4().hex}"
 
 
-_PRIVATE_KEY = re.compile(
-    r"-----BEGIN [^-\n]*PRIVATE KEY-----.*?-----END [^-\n]*PRIVATE KEY-----",
-    re.IGNORECASE | re.DOTALL,
-)
-_BEARER = re.compile(r"(?i)\b(bearer\s+)[A-Za-z0-9._~+/=-]{12,}")
-_ASSIGNED_SECRET = re.compile(
-    r"(?i)\b(api[_-]?key|access[_-]?token|refresh[_-]?token|password|secret)"
-    r"(\s*[:=]\s*[\"']?)[^\s\"',;]{8,}",
-)
-_PROVIDER_TOKEN = re.compile(
-    r"\b(?:sk-[A-Za-z0-9_-]{12,}|ghp_[A-Za-z0-9_-]{12,}|"
-    r"github_pat_[A-Za-z0-9_-]{12,})\b"
-)
-
-
-def _redact_sensitive_text(value: str) -> str:
-    value = _PRIVATE_KEY.sub("[REDACTED PRIVATE KEY]", value)
-    value = _BEARER.sub(r"\1[REDACTED]", value)
-    value = _ASSIGNED_SECRET.sub(r"\1\2[REDACTED]", value)
-    return _PROVIDER_TOKEN.sub("[REDACTED TOKEN]", value)
-
-
-
-def _new_target(target_policy: dict | None) -> TargetPolicy:
-    """A new target may not ask OC to create a schedule; stored ones still load."""
-    target = TargetPolicy.model_validate(target_policy or {})
-    if target.schedule_candidate is not None:
-        raise ValueError("schedule-retired: OC does not create schedules; the Agent schedules its own work")
-    return target
-
+_AGENT_CREDENTIALS = frozenset({"hand", "oauth_mcp"})
 
 _UPLOAD_ONLY = (
     "only uploaded sources can be reconciled: OC does not read Agent Sessions. "
@@ -87,16 +61,69 @@ class ReconciliationApplication:
     target_versions: ReconciliationVersionSource | None = None
     managed_targets: bool = False
     changes: ChangePublisher | None = None
+    #: Facts of the calling credential (``client_id``, ``label``, ``kind``):
+    #: which Agent connection uploads a session.
+    requester: Callable[[], dict] | None = None
 
     def _changed(self, owner_ref: str) -> None:
         emit_change(self.changes, "work", owner_ref)
+
+    def _requesting_agent(self) -> SessionAgent | None:
+        facts = dict(self.requester() or {}) if self.requester is not None else {}
+        if str(facts.get("kind") or "") not in _AGENT_CREDENTIALS or not facts.get("client_id"):
+            return None
+        return SessionAgent(client_id=str(facts["client_id"])[:200],
+                            label=str(facts.get("label") or "")[:120],
+                            kind=str(facts["kind"]))
+
+    def _archived(self, run: ReconcileRun) -> None:
+        """Tell the Agent's page that one of its sessions was archived."""
+        agent = run.requested_by
+        if agent is None or not agent.client_id or session_status(run) != ARCHIVED:
+            return
+        emit_change(self.changes, "agent", f"agent://{agent_key(agent.client_id)}", scope={
+            "read_path": "/v1/reconciliation/sessions", "query": {"client_id": agent.client_id},
+            "aggregate": True, "event": "session-archived", "session_ref": run.run_ref,
+        })
+
+    def list_sessions(self, client_id: str = "", limit: int = 50) -> dict:
+        """The person's Agent sessions, newest first; one Agent's when ``client_id`` is given.
+
+        An Agent that passes no ``client_id`` lists its own sessions. Only the
+        session record is returned: never the uploaded text or evidence.
+        """
+        owner = self.actor_ref()
+        selected = str(client_id or "").strip()
+        if not selected:
+            agent = self._requesting_agent()
+            selected = agent.client_id if agent is not None else ""
+        bounded = max(1, min(int(limit), 200))
+        sessions = []
+        for run in self.repository.list_runs(owner, 200):
+            if selected and (run.requested_by is None or run.requested_by.client_id != selected):
+                continue
+            plan = None
+            if run.plan_digest:
+                try:
+                    plan = self.repository.plan(run.run_ref, run.plan_digest)
+                except KeyError:
+                    plan = None
+            sessions.append(session_view(run, plan))
+            if len(sessions) >= bounded:
+                break
+        return {
+            "schema_version": "oc.agent-sessions/1",
+            "client_id": selected or None,
+            "agent_key": agent_key(selected) if selected else None,
+            "count": len(sessions), "sessions": sessions,
+        }
 
     def _save_run(self, run: ReconcileRun, *, expected_revision: int | None) -> None:
         self.repository.put_run(run, expected_revision=expected_revision)
         self._changed(run.owner_ref)
 
     def overview(self, agent_ref: str = "", limit: int = 100) -> dict:
-        """Projects, runs and bindings; OC reads no Agent Sessions.
+        """Projects and recent runs; OC reads no Agent Sessions.
 
         Evidence reaches OC only when an Agent or a person uploads it, so
         there is no session inventory to list. ``agent_ref`` and ``limit``
@@ -112,7 +139,6 @@ class ReconciliationApplication:
             "agents": [],
             "sources": [],
             "projects": projects.get("projects") or [],
-            "bindings": [row.model_dump(mode="json") for row in self.repository.list_bindings(owner)],
             "runs": [self._run_view(row, include_plan=False) for row in self.repository.list_runs(owner, 50)],
         }
 
@@ -123,7 +149,7 @@ class ReconciliationApplication:
     def request(
         self, *, selector: dict | None = None, scope: dict | None = None,
         target_policy: dict | None = None, idempotency_key: str,
-        binding_ref: str | None = None, upload: dict | None = None,
+        upload: dict | None = None,
     ) -> dict:
         owner = self.actor_ref()
         key = str(idempotency_key or "").strip()
@@ -143,34 +169,35 @@ class ReconciliationApplication:
                 return self._prepare_run(collecting, upload=upload)
             return self._run_view(replay, include_plan=True)
 
-        binding = None
-        if binding_ref:
-            binding = self.repository.binding(str(binding_ref), owner)
-            if binding.state != "active":
-                raise ValueError("sync binding is not active")
-            selector_model = binding.selector
-            scope_model = binding.scope_policy
-            target_model = binding.target_policy
-        else:
-            selector_value = dict(selector or {})
-            if selector_value.get("kind") == "upload" and upload is not None:
-                raw = str(upload.get("content") or "")
-                if not raw or len(raw.encode("utf-8")) > 2 * 1024 * 1024:
-                    raise ValueError("upload content must contain 1 byte through 2 MiB")
-                selector_value["upload_ref"] = "upload://" + hashlib.sha256(raw.encode()).hexdigest()
-            selector_model = SourceSelector.model_validate(selector_value)
-            if selector_model.kind != "upload":
-                raise ValueError(_UPLOAD_ONLY)
-            scope_model = ReconcileScope.model_validate(scope or {})
-            target_model = _new_target(target_policy)
+        selector_value = dict(selector or {})
+        if selector_value.get("kind") == "upload" and upload is not None:
+            raw = str(upload.get("content") or "")
+            if not raw or len(raw.encode("utf-8")) > MAX_UPLOAD_BYTES:
+                raise ValueError(
+                    f"upload content must contain 1 byte through {MAX_UPLOAD_BYTES // 1024} KiB: "
+                    "upload a summary and the excerpts worth keeping, never a full transcript"
+                )
+            selector_value["upload_ref"] = "upload://" + hashlib.sha256(raw.encode()).hexdigest()
+        selector_model = SourceSelector.model_validate(selector_value)
+        if selector_model.kind != "upload":
+            raise ValueError(_UPLOAD_ONLY)
+        scope_model = ReconcileScope.model_validate(scope or {})
+        target_model = TargetPolicy.model_validate(target_policy or {})
+        check_team_body = getattr(self.team_api, "check_draft_body", None)
+        if target_model.team_candidate is not None and check_team_body is not None:
+            # Refuse now a Team change the Team could never apply after review.
+            check_team_body(target_model.team_candidate.body)
 
         stamp = self.clock()
         run_ref = _identifier("rrun")
+        details = upload or {}
         run = ReconcileRun(
             run_ref=run_ref, owner_ref=owner,
-            binding_ref=binding.binding_ref if binding else None,
             idempotency_key=key, selector=selector_model, scope=scope_model,
             target_policy=target_model, state="collecting", revision=1,
+            requested_by=self._requesting_agent(),
+            session_at=str(details.get("session_at") or "").strip() or None,
+            summary=" ".join(str(details.get("summary") or "").split()),
             created_at=stamp, updated_at=stamp,
         )
         self._save_run(run, expected_revision=None)
@@ -180,7 +207,7 @@ class ReconciliationApplication:
         """Collect and freeze a plan for a new or source-retry run."""
         try:
             evidence, summaries, candidates = self._collect(
-                run.owner_ref, run.selector, run.scope, upload=upload,
+                run.selector, run.scope, upload=upload,
             )
             plan = self._compile(run, evidence, candidates)
             self.repository.put_plan(plan)
@@ -196,9 +223,7 @@ class ReconciliationApplication:
                     "plan_digest": plan.plan_digest,
                     "allowed_decisions": [], "updated_at": self.clock(),
                 })
-                self.repository.finalize(
-                    terminal, [], expected_revision=run.revision,
-                )
+                self._save_run(terminal, expected_revision=run.revision)
                 return self._run_view(terminal, include_plan=True)
             ready = run.model_copy(update={
                 "state": "awaiting_review", "revision": run.revision + 1,
@@ -277,7 +302,6 @@ class ReconciliationApplication:
         return await self._decide_verified(current, plan, decision)
 
     async def _decide_verified(self, current: ReconcileRun, plan: ReconcilePlan, decision: str) -> dict:
-        owner = current.owner_ref
         receipts = list(current.receipts)
         applying = current
         if decision == "approve_exact":
@@ -326,16 +350,12 @@ class ReconciliationApplication:
 
         terminal_state = "finalized" if decision == "approve_exact" else "dismissed"
         base = applying if decision == "approve_exact" else current
-        stamp = self.clock()
         terminal = base.model_copy(update={
             "state": terminal_state, "revision": base.revision + 1,
-            "receipts": receipts, "allowed_decisions": [], "updated_at": stamp,
+            "receipts": receipts, "allowed_decisions": [], "updated_at": self.clock(),
         })
-        checkpoints = self._committed_checkpoints(
-            owner, plan.candidate_coverage, terminal.run_ref, stamp,
-        )
-        self.repository.finalize(terminal, checkpoints, expected_revision=base.revision)
-        self._changed(terminal.owner_ref)
+        self._save_run(terminal, expected_revision=base.revision)
+        self._archived(terminal)
         return self._run_view(terminal, include_plan=True)
 
     async def resume(self, run_ref: str, plan_digest: str) -> dict:
@@ -346,103 +366,16 @@ class ReconciliationApplication:
             run_ref=run_ref, plan_digest=plan_digest, decision="approve_exact",
         )
 
-    def list_bindings(self) -> dict:
-        owner = self.actor_ref()
-        return {
-            "bindings": [row.model_dump(mode="json")
-                         for row in self.repository.list_bindings(owner)],
-        }
-
-    async def put_binding(
-        self, *, selector: dict, scope_policy: dict | None = None,
-        target_policy: dict | None = None, authorization_ref: str,
-        trigger: dict | None = None, binding_ref: str | None = None,
-        expected_revision: int | None = None,
-    ) -> dict:
-        if SourceSelector.model_validate(dict(selector or {})).kind != "upload":
-            raise ValueError(_UPLOAD_ONLY)
-        owner = self.actor_ref()
-        selected_trigger = dict(trigger or {"kind": "manual"})
-        if selected_trigger.get("kind") != "manual":
-            # OC never schedules: an Agent that wants a periodic sync runs its
-            # own scheduled task and calls trigger-binding.
-            raise ValueError("binding trigger kind must be manual; OC does not schedule syncs")
-        stamp = self.clock()
-        current = None
-        if binding_ref:
-            try:
-                current = self.repository.binding(str(binding_ref), owner)
-            except KeyError:
-                if expected_revision is not None:
-                    raise ValueError("a new binding cannot have expected_revision")
-            if current is not None and expected_revision != current.revision:
-                raise ValueError("expected_revision does not match the current binding")
-            if current is not None and current.state == "revoked":
-                raise ValueError("a revoked sync binding cannot be revised or reactivated")
-        ref = current.binding_ref if current else str(binding_ref or _identifier("rbind"))
-        if not re.fullmatch(r"rbind_[a-f0-9]{32}", ref):
-            raise ValueError("binding_ref is invalid")
-        trigger_ref = current.trigger_ref if current else None
-        if current is not None and str(current.trigger.get("kind") or "manual") != "manual":
-            # A binding stored with a retired schedule trigger keeps its record;
-            # revising it makes it manual and forgets the scheduler job ref.
-            trigger_ref = None
-        binding = SyncBinding(
-            binding_ref=ref, owner_ref=owner,
-            selector=SourceSelector.model_validate(selector),
-            scope_policy=ReconcileScope.model_validate(scope_policy or {}),
-            target_policy=_new_target(target_policy),
-            authorization_ref=str(authorization_ref),
-            state=current.state if current else "active",
-            trigger=selected_trigger, trigger_ref=trigger_ref,
-            revision=(current.revision + 1 if current else 1),
-            created_at=current.created_at if current else stamp, updated_at=stamp,
-        )
-        self.repository.put_binding(binding, expected_revision=current.revision if current else None)
-        self._changed(binding.owner_ref)
-        return {"binding": binding.model_dump(mode="json")}
-
-    async def set_binding_state(
-        self, *, binding_ref: str, state: str, expected_revision: int,
-    ) -> dict:
-        if state not in {"active", "paused", "revoked"}:
-            raise ValueError("binding state must be active, paused, or revoked")
-        owner = self.actor_ref()
-        current = self.repository.binding(str(binding_ref), owner)
-        if current.revision != int(expected_revision):
-            raise ValueError("expected_revision does not match the current binding")
-        if current.state == "revoked" and state != "revoked":
-            raise ValueError("a revoked sync binding cannot be reactivated")
-        if current.state == state:
-            return {"binding": current.model_dump(mode="json")}
-        updated = current.model_copy(update={
-            "state": state, "revision": current.revision + 1,
-            "updated_at": self.clock(),
-            **({"trigger_ref": None} if state == "revoked" else {}),
-        })
-        self.repository.put_binding(updated, expected_revision=current.revision)
-        self._changed(updated.owner_ref)
-        return {"binding": updated.model_dump(mode="json")}
-
-    def trigger_binding(self, binding_ref: str, occurrence_id: str) -> dict:
-        occurrence = str(occurrence_id or "").strip()
-        if not occurrence or len(occurrence) > 200:
-            raise ValueError("occurrence_id is required and must be at most 200 characters")
-        return self.request(
-            binding_ref=binding_ref,
-            idempotency_key=f"binding:{binding_ref}:{occurrence}",
-        )
-
     def _collect(
-        self, owner: str, selector: SourceSelector, scope: ReconcileScope,
+        self, selector: SourceSelector, scope: ReconcileScope,
         *, upload: dict | None,
     ) -> tuple[list[dict], list[dict], dict[str, list[str]]]:
         if selector.kind == "upload":
-            return self._collect_upload(owner, selector, scope, upload)
+            return self._collect_upload(selector, scope, upload)
         raise ValueError(_UPLOAD_ONLY)
 
     def _collect_upload(
-        self, owner: str, selector: SourceSelector, scope: ReconcileScope,
+        self, selector: SourceSelector, scope: ReconcileScope,
         upload: dict | None,
     ) -> tuple[list[dict], list[dict], dict[str, list[str]]]:
         if upload is None:
@@ -454,8 +387,6 @@ class ReconciliationApplication:
         source_ref = selector.upload_ref
         if source_ref is None:
             raise ValueError("upload source ref is required")
-        checkpoint = self.repository.coverage(owner, source_ref)
-        committed = set(checkpoint.committed_item_refs if checkpoint else ())
         evidence = []
         candidates = []
         uploaded_items = self._upload_items(
@@ -465,15 +396,12 @@ class ReconciliationApplication:
             row = self._safe_item(source_ref, item)
             if row is None or not self._kind_selected(row, scope.kinds):
                 continue
-            if scope.coverage == "uncovered" and row["evidence_ref"] in committed:
-                continue
             evidence.append(row)
             candidates.append(row["evidence_ref"])
         return evidence, [{
             "source_ref": source_ref,
             "title": str(upload.get("name") or "Uploaded conversation")[:200],
             "candidate_items": len(candidates),
-            "committed_items": len(checkpoint.committed_item_refs) if checkpoint else 0,
             "has_more": len(uploaded_items) > scope.max_items_per_session,
             "text_truncated": False,
             "observed_at": self.clock(),
@@ -605,18 +533,13 @@ class ReconciliationApplication:
                 "reason": "将明确选择的 Agent 上下文沉淀为可追溯 Project 资料",
             })
         if evidence and target.team_candidate is not None:
+            # The requested change is the draft body itself (a Team graph draft);
+            # the evidence stays in the plan, and the draft names how much backs it.
             team_payload = target.team_candidate.model_dump(mode="json")
-            team_payload["body"] = json.dumps({
-                "source": "reconciliation",
-                "status": "candidate",
-                "authority": "team-draft",
-                "requested_change": team_payload["body"],
-                "evidence": [{
-                    "ref": row["evidence_ref"],
-                    "role": row.get("role") or "evidence",
-                    "highlight": str(row.get("text") or "")[:800],
-                } for row in evidence[:30]],
-            }, ensure_ascii=False, sort_keys=True, indent=2)
+            backing = f"依据这次会话上传的 {len(evidence)} 段内容。"
+            team_payload["effect"] = (
+                f"{team_payload['effect']}\n{backing}" if team_payload["effect"] else backing
+            )[:2_000]
             operations.append({
                 "owner": "team", "action": "create_team_draft",
                 "target_ref": target.team_candidate.target_scope,
@@ -650,7 +573,7 @@ class ReconciliationApplication:
                 **operation,
                 # Stable across equivalent runs, not just retries of one run.
                 # Owner APIs can therefore reuse an already applied exact
-                # operation after an explicit all-available rescan.
+                # operation when the same content is uploaded again.
                 "operation_id": f"rop_{canonical_digest(operation)[:32]}",
             }))
         stamp = self.clock()
@@ -730,40 +653,14 @@ class ReconciliationApplication:
             payload["source"] = f"reconciliation:{run.run_ref}"
             payload["idempotency_key"] = operation.operation_id
             return self.team_api.submit_draft(**payload)
-        if operation.action == "create_schedule":
-            # Plans recorded before Schedule retired may still hold this step.
-            raise ValueError("schedule-retired: OC no longer creates schedules")
         raise ValueError(f"unsupported reconciliation operation: {operation.action}")
-
-    def _committed_checkpoints(
-        self, owner: str, candidates: dict[str, list[str]], run_ref: str, stamp: str,
-    ) -> list[CoverageCheckpoint]:
-        checkpoints = []
-        for source_ref, refs in candidates.items():
-            if not refs:
-                continue
-            previous = self.repository.coverage(owner, source_ref)
-            committed = list(previous.committed_item_refs if previous else ())
-            for ref in refs:
-                if ref not in committed:
-                    committed.append(ref)
-            committed = committed[-2_000:]
-            checkpoints.append(CoverageCheckpoint(
-                owner_ref=owner, source_ref=source_ref,
-                source_epoch=previous.source_epoch if previous else "provider-current",
-                committed_item_refs=committed,
-                head_ref=refs[0] if refs else (previous.head_ref if previous else None),
-                revision=(previous.revision + 1 if previous else 1),
-                last_receipt_ref=f"reconciliation://{run_ref}", updated_at=stamp,
-            ))
-        return checkpoints
 
     def _run_view(self, run: ReconcileRun, *, include_plan: bool) -> dict:
         value = run.model_dump(mode="json")
-        if include_plan and run.plan_digest:
-            value["plan"] = self.repository.plan(
-                run.run_ref, run.plan_digest,
-            ).model_dump(mode="json")
+        plan = self.repository.plan(run.run_ref, run.plan_digest) if run.plan_digest else None
+        if include_plan and plan is not None:
+            value["plan"] = plan.model_dump(mode="json")
+        value["session"] = session_view(run, plan)
         value["schema_version"] = "oc.reconciliation-view/1"
         return value
 

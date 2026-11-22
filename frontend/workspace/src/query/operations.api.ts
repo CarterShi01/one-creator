@@ -1,38 +1,9 @@
 import type { McpRoleMap } from "@oc/contract/role-map";
-import { parseManagedTeamTree, type TeamTreeSnapshot } from "@oc/contract/team-tree";
+import { parseManagedTeamTree, type TeamRoster, type TeamTreeSnapshot } from "@oc/contract/team-tree";
 import { apiClient } from "./api-client";
 import { currentPrincipal, operationReader } from "./views/client";
 import { teamTree } from "./views/routes";
 import type { TeamResourceDraft } from "@oc/contract/cockpit";
-
-export interface TeamTasksetRequest {
-  readonly skill: string;
-  readonly tasks: readonly Record<string, unknown>[];
-  readonly reviewed: boolean;
-  readonly note?: string;
-}
-
-export interface TeamEvolutionRequest {
-  readonly skill: string;
-  readonly taskset_id: string;
-  readonly backend?: string;
-  readonly model?: string;
-  readonly max_tasks?: number;
-  readonly edit_budget?: number;
-  readonly dry_run?: boolean;
-}
-
-export interface TeamRoutineRequest {
-  readonly name: string;
-  readonly skill: string;
-  readonly taskset_id: string;
-  readonly hour: number;
-  readonly minute: number;
-  readonly backend?: string;
-  readonly model?: string;
-  readonly max_tasks?: number;
-  readonly edit_budget?: number;
-}
 
 function post<T>(path: string, body: unknown): Promise<T> {
   return apiClient.request<T>(path, {
@@ -77,21 +48,6 @@ export interface GraphDiff {
   readonly diff: Readonly<Record<string, readonly Record<string, unknown>[]>>;
 }
 
-export interface TeamGraphReview {
-  readonly schema: "oc.team-graph-review/v1";
-  readonly proposal_id: string;
-  readonly review_digest: string;
-  readonly subject_digest: string;
-  readonly release_digest: string;
-  readonly evaluation: Readonly<Record<string, unknown>>;
-}
-
-export interface TeamGraphReviewResult {
-  readonly ok: boolean;
-  readonly draft_id: string;
-  readonly review: TeamGraphReview;
-}
-
 export const operationsApi = {
   drafts: (signal?: AbortSignal) => apiClient.get<{ readonly drafts: readonly TeamResourceDraft[] }>("/v1/team/drafts", signal),
   graphStatus: (signal?: AbortSignal) => apiClient.get<GraphStatus | null>("/v1/graph/status", signal),
@@ -99,8 +55,13 @@ export const operationsApi = {
     apiClient.get<GraphHistory>(`/v1/graph/history?limit=${encodeURIComponent(String(limit))}`, signal),
   graphDiff: (from: string, to: string, signal?: AbortSignal) =>
     apiClient.get<GraphDiff>(`/v1/graph/diff?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`, signal),
-  graphRevert: (targetRevision: string, reason: string) =>
-    post<Record<string, unknown>>("/v1/graph/revert", { target_revision: targetRevision, reason }),
+  /** Revisions that changed one node (a member), oldest first. */
+  nodeHistory: (nodeId: string, signal?: AbortSignal) =>
+    apiClient.get<{ readonly graph_id: string; readonly node_id: string; readonly revisions: readonly string[] }>(
+      `/v1/graph/node-history?node_id=${encodeURIComponent(nodeId)}`, signal),
+  /** Revert the graph, or only `nodeIds`, to `targetRevision` (a person: one decision commits and publishes). */
+  graphRevert: (targetRevision: string, reason: string, nodeIds?: readonly string[]) =>
+    post<Record<string, unknown>>("/v1/graph/revert", { target_revision: targetRevision, reason, ...(nodeIds?.length ? { node_ids: nodeIds } : {}) }),
   roleMap: (signal?: AbortSignal) => apiClient.get<McpRoleMap>("/v1/system/role-map", signal),
   teamTree: async (signal?: AbortSignal): Promise<TeamTreeSnapshot> => {
     const reader = operationReader();
@@ -110,8 +71,17 @@ export const operationsApi = {
     if (tree.schema !== "oc.team-tree/2") throw new Error("Unsupported Team source");
     return parseManagedTeamTree(tree);
   },
-  reviewDraftGraph: (id: string) =>
-    post<TeamGraphReviewResult>("/v1/team/draft-graph/review", { draft_id: id }),
+  /** Members plus 「培养中」 candidates computed from pending add_profile drafts. */
+  /** A person's Team draft (`oc.team-graph-draft/1` body); it waits in Review until decided. */
+  createDraft: (draft: {
+    readonly kind: string; readonly target_scope: "role" | "resource"; readonly name: string;
+    readonly title: string; readonly reason: string; readonly body: string; readonly effect?: string;
+  }) => post<{ readonly ok: boolean; readonly draft: TeamResourceDraft }>("/v1/team/drafts", draft),
+  roster: (signal?: AbortSignal) => apiClient.get<TeamRoster>("/v1/team/roster", signal),
+  /**
+   * The one approval path (page, phone and Agent): approving reviews the exact
+   * change on the server when no digest is passed, then commits and publishes it.
+   */
   decideDraft: async (id: string, decision: "approve" | "dismiss" | "revise", note = "", reviewedDigest = "") => {
     const result = await post<unknown>("/v1/team/draft-decision", {
       draft_id: id,
@@ -121,10 +91,4 @@ export const operationsApi = {
     });
     return { draft_id: id, decision, result } as Record<string, unknown>;
   },
-  submitTaskset: (request: TeamTasksetRequest) => post<Record<string, unknown>>("/v1/team/ops/tasksets", request),
-  runEvolution: (request: TeamEvolutionRequest) => post<Record<string, unknown>>("/v1/team/ops/runs", request),
-  promoteRun: (id: string, reason: string) => post<Record<string, unknown>>("/v1/team/ops/run/promote", { run_id: id, reason: String(reason).slice(0, 2000) }),
-  createRoutine: (request: TeamRoutineRequest) => post<Record<string, unknown>>("/v1/team/ops/routines", request),
-  changeRoutine: (id: string, action: "disable" | "restore" | "run", dryRun = false) =>
-    post<Record<string, unknown>>(`/v1/team/ops/routine/${action}`, { routine_id: id, ...(action === "run" ? { dry_run: dryRun } : {}) }),
 };

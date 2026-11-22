@@ -15,14 +15,13 @@ from contexture.server.instructions import INSTRUCTIONS_LIMIT, ROSTER_BUDGET, bu
 from oc_app.app import app
 
 ROOT_REFS = (
-    "agent", "project", "project-intent", "reconciliation", "work",
+    "agent", "project", "reconciliation", "work",
     "infrastructure", "team", "information", "automation",
     "account", "resident", "audit",
 )
 
 ROUTING_DESCRIPTIONS = {
     "project": "管理项目树、生命周期、资源和工作区绑定；不管理任务。",
-    "project-intent": "管理项目内的规范性决策、约束、关系和评审状态。",
     "work": "管理任务、状态、依赖、计划和执行租约；不管理项目方向或身份。",
     "infrastructure": "读取机器身份、平台、信任和恢复声明。",
     "information": "接收、丰富、分流和投递连接器事件；不存储文档。",
@@ -30,7 +29,7 @@ ROUTING_DESCRIPTIONS = {
     "resident": "记录 Agent 自己运行的自动化和外部服务连接；OC 不运行、不触发。",
 }
 
-EXPECTED_COUNTS = {"role": 77, "skill": 67, "tool": 296}
+EXPECTED_COUNTS = {"role": 69, "skill": 76, "tool": 128}
 RETIRED_PASSWORD_TOOLS = frozenset({
     "account/authenticate-account",
     "account/invite-account",
@@ -38,7 +37,7 @@ RETIRED_PASSWORD_TOOLS = frozenset({
     "account/pending-password-resets",
 })
 ROOT_TITLES_ZH = (
-    "Agent", "项目", "项目意图", "知识同步", "工作", "基础设施",
+    "Agent", "项目", "知识同步", "工作", "基础设施",
     "团队", "信息", "自动化", "账户", "常驻能力",
     "审计",
 )

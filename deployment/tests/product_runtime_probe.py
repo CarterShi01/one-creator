@@ -43,7 +43,7 @@ with tempfile.TemporaryDirectory() as temporary, patch.dict(os.environ, {
     # Explicit initialization ONLY in disposable storage, never startup migration.
     app.storage_runtime.initialize()
     from oc_app.bootstrap.owner_import import initialize_empty
-    for dataset in ("account", "team", "usage"):
+    for dataset in ("account", "team"):
         initialize_empty(dataset=dataset, factory=app.relational)
     from oc_app.modules.project.domain.entities import Project
     fixture = Project(slug="minimal", title="Minimal", description="Offline initialization fixture",
@@ -53,7 +53,4 @@ with tempfile.TemporaryDirectory() as temporary, patch.dict(os.environ, {
     assert app.project_repository.project("minimal").title == "Minimal"
     import storage.files
     import oc_app.bootstrap.owner_import
-    from oc_app.modules.team.providers.discovery import DiscoverySources
-    assert {row["id"] for row in DiscoverySources().descriptors()} == {
-        "team-curated", "mcp-registry", "github", "npm-registry", "url"}
-    print("THREE_OWNER_AND_MINIMAL_PROJECT_INITIALIZATION_PASS", flush=True)
+    print("OWNER_AND_MINIMAL_PROJECT_INITIALIZATION_PASS", flush=True)

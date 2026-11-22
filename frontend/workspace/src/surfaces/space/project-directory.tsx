@@ -1,11 +1,9 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { buildProjectTree, filterProjectTree, projectBreadcrumb, type ProjectTreeNode, type RouteSnapshot } from "@frontend/frontend-core";
+import { useEffect, useMemo } from "react";
+import { buildProjectTree, filterProjectTree, projectBreadcrumb, type ProjectTreeNode } from "@frontend/frontend-core";
 import type { ProjectCard } from "@oc/contract/cockpit";
 import type { ProjectDocumentEntry } from "@oc/contract/project-documents";
-import { DESKTOP_PROJECT_DIRECTORY_NODE, useWorkspaceUi } from "@/state";
-import { getWorkspacePresentation } from "@/platform/presentation";
+import { useWorkspaceUi } from "@/state";
 import { AccessibleTree, type AccessibleTreeRow } from "@/ui";
-import { Dialog } from "@/ui/primitives";
 import "./project-directory.css";
 
 interface ProjectDirectoryProps {
@@ -79,7 +77,7 @@ export function ProjectDirectory({ projects, selected = "", query = "", label = 
     });
     if (!resources!.pending && !resources!.error) for (const resource of resources!.entries) {
       const rowId = `resource:${resource.ref}`;
-      treeRows.push({ id: rowId, depth: resourceDepth + resourceParts.length, label: resource.name, secondary: resource.enabled === false ? "未启用" : resource.kind === "file" ? "页面" : "目录", expandable: resource.kind !== "file", expanded: false, selected: resources!.selectedRef === resource.ref, current: resources!.selectedRef === resource.ref ? "page" : undefined, disabled: resource.enabled === false, icon: resource.kind === "file" ? "▤" : "◇", className: "oc-project-tree__resource", dataAttributes: { "data-explorer-row": rowId, "data-resource-ref": resource.ref } });
+      treeRows.push({ id: rowId, depth: resourceDepth + resourceParts.length, label: resource.name, secondary: resource.kind === "file" ? "页面" : "目录", expandable: resource.kind !== "file", expanded: false, selected: resources!.selectedRef === resource.ref, current: resources!.selectedRef === resource.ref ? "page" : undefined, icon: resource.kind === "file" ? "▤" : "◇", className: "oc-project-tree__resource", dataAttributes: { "data-explorer-row": rowId, "data-resource-ref": resource.ref } });
       actions.set(rowId, () => resources!.onOpen(resource));
     }
   }
@@ -97,98 +95,4 @@ export function ProjectDirectory({ projects, selected = "", query = "", label = 
       {!rows.length ? <p>当前范围没有匹配的项目。</p> : null}
     </div>
   </section>;
-}
-
-function selectedHref(slug: string, route: RouteSnapshot): string {
-  const params = new URLSearchParams({ v: "projects", obj: `project:${slug}` });
-  for (const key of ["tag", "dim", "group", "q"] as const) {
-    const value = route.params[key];
-    if (value) params.set(key, value);
-  }
-  if (route.params.ptab === "content") params.set("ptab", route.params.ptab);
-  return `/cockpit?${params.toString()}`;
-}
-
-export function ProjectWorkspace({ projects, selected, route, onNavigate, children }: {
-  readonly projects: readonly ProjectCard[];
-  readonly selected: string;
-  readonly route: RouteSnapshot;
-  readonly onNavigate: (href: string) => void;
-  readonly children: ReactNode;
-}) {
-  const desktop = getWorkspacePresentation() === "desktop";
-  const [localOpen, setLocalOpen] = useState(false);
-  const [overlay, setOverlay] = useState(false);
-  const expandedNodes = useWorkspaceUi((state) => state.expandedNodeIds);
-  const setNodeExpanded = useWorkspaceUi((state) => state.setNodeExpanded);
-  const open = desktop ? expandedNodes.has(DESKTOP_PROJECT_DIRECTORY_NODE) : localOpen;
-  const setOpen = useCallback((value: boolean) => {
-    if (desktop) setNodeExpanded(DESKTOP_PROJECT_DIRECTORY_NODE, value);
-    else setLocalOpen(value);
-  }, [desktop, setNodeExpanded]);
-  const [query, setQuery] = useState("");
-  const trigger = useRef<HTMLButtonElement>(null);
-  const workspace = useRef<HTMLDivElement>(null);
-  const primary = useRef<HTMLElement>(null);
-  const search = useRef<HTMLInputElement>(null);
-  const dismiss = useCallback(() => {
-    setOpen(false);
-    window.requestAnimationFrame(() => {
-      const target = desktop ? document.querySelector<HTMLButtonElement>("[data-desktop-project-directory-trigger]") : trigger.current;
-      target?.focus({ preventScroll: true });
-    });
-  }, [desktop, setOpen]);
-  useLayoutEffect(() => {
-    const root = workspace.current;
-    if (!root) return;
-    const threshold = desktop ? 960 : 767;
-    let compact = root.getBoundingClientRect().width <= threshold;
-    setOverlay(compact);
-    setOpen(!selected && !compact);
-    const observer = new ResizeObserver(([entry]) => {
-      if (!entry) return;
-      const next = entry.contentRect.width <= threshold;
-      if (next === compact) return;
-      compact = next;
-      setOverlay(next);
-      if (next) setOpen(false);
-    });
-    observer.observe(root);
-    return () => observer.disconnect();
-  }, [desktop, selected, setOpen]);
-  useEffect(() => {
-    const restore = (event?: Event) => {
-      let pending: string | null = null;
-      try { pending = window.sessionStorage.getItem("oc.floorplan.return-focus"); } catch { /* URL navigation still works without storage. */ }
-      const requested = event instanceof CustomEvent && typeof event.detail?.key === "string" ? event.detail.key : pending;
-      if (!requested) return;
-      const target = workspace.current?.querySelector<HTMLElement>(`[data-restoration-key="${CSS.escape(requested)}"]`);
-      target?.focus({ preventScroll: true });
-      if (target && requested === pending) {
-        try { window.sessionStorage.removeItem("oc.floorplan.return-focus"); } catch { /* Storage is optional. */ }
-      }
-    };
-    restore(); window.addEventListener("cockpit-focus-restoration", restore);
-    return () => window.removeEventListener("cockpit-focus-restoration", restore);
-  }, [projects]);
-  const onSelect = (slug: string) => {
-    onNavigate(slug ? selectedHref(slug, route) : "/cockpit?v=projects");
-    setOpen(false);
-    if (desktop) window.requestAnimationFrame(() => primary.current?.focus({ preventScroll: true }));
-  };
-  const contents = <div className="oc-project-directory-content">
-      <header><button type="button" onClick={() => onSelect("")}><strong>全部项目</strong></button><button type="button" aria-label="关闭项目目录" onClick={dismiss}>×</button></header>
-      <label className="oc-project-tree-search"><span>查找项目</span><input ref={search} type="search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="名称、路径、类型或标签" /></label>
-      <ProjectDirectory projects={projects} selected={selected} query={query} showContext={false} onSelect={onSelect} />
-    </div>;
-  return <div ref={workspace} className="oc-project-workspace" data-desktop-directory={desktop || undefined} data-directory-open={desktop ? open : undefined} data-directory-overlay={desktop ? overlay : undefined}>
-    {!desktop ? <button ref={trigger} type="button" className="oc-project-directory-trigger" aria-expanded={open} aria-controls="project-directory-panel" onClick={() => setOpen(!open)}>项目目录</button> : null}
-    {overlay ? <Dialog open={open} onOpenChange={(value) => { if (!value) dismiss(); }} title="项目目录" container={workspace.current}
-      initialFocus={search} id="project-directory-panel" className="oc-project-rail">
-      {contents}
-    </Dialog> : <aside id="project-directory-panel" className="oc-project-rail" data-open={open || undefined} hidden={desktop && !open} aria-label="项目目录">
-      {contents}
-    </aside>}
-    <main ref={primary} className="oc-project-main" tabIndex={-1} aria-label="项目工作面">{children}</main>
-  </div>;
 }

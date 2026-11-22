@@ -48,8 +48,7 @@
       "oc_app/bootstrap/services.py",
       "oc_app/runtime/graph-seed.runtime.json",
       "storage/core/layout.yaml",
-      "hands/adapters/agents.json",
-      "docs/reference/team-sources/sources.yaml"
+      "hands/adapters/agents.json"
     ],
     "native": [
       "deployment/native/__main__.py",
@@ -164,8 +163,7 @@
         "oc_app/modules/**/declaration_data/personal/*.yaml",
         "oc_app/modules/project/context_genres.yaml",
         "storage/core/layout.yaml",
-        "storage/core/layout.schema.json",
-        "docs/reference/team-sources/sources.yaml"
+        "storage/core/layout.schema.json"
       ]
     },
     "native": {

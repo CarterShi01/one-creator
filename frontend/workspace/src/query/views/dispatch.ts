@@ -89,8 +89,9 @@ export function taskFromRef(ref: string | null | undefined): { readonly taskId: 
  * filter is kept only when the caller is already filtering by one.
  */
 export function taskDetailHref(taskId: string, project?: string | null): string {
+  // The Task opens as the selected object beside its dependency graph.
   return `/cockpit?${new URLSearchParams({
-    v: "work", work_view: "dag", ...(project ? { project } : {}), task: taskId,
+    v: "work", work_view: "dag", ...(project ? { project } : {}), task: taskId, sel: taskId,
   }).toString()}`;
 }
 

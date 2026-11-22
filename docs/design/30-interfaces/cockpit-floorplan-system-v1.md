@@ -4,7 +4,7 @@ title: "Cockpit 页面结构与恢复"
 status: current
 summary: "共享路由清单将对象选择映射到页面家族；URL、局部状态、焦点和端限制分别控制刷新恢复、详情呈现与可用性。"
 canon_ref: interfaces
-last_reconciled: "2026-11-12"
+last_reconciled: "2026-11-22"
 owns: []
 ---
 
@@ -27,10 +27,10 @@ URL 保存用户能复原的对象与视角，局部存储只保存允许的偏�
 |---|---|---|
 | 消息 | `today_view`、`msg`、`f`、`act` | 视角、消息选择和筛选 |
 | Agent | `v=agent`、`agent_view`、`agent`、`run`、`job` | 连接、知识计划或外部自动化选择 |
-| Project | `v=projects`、`obj=project:…`、`ptab`、`extension` | 项目、概况/意图/内容 |
+| Project | `v=projects`、`obj=project:…`、`ptab` | 项目、概况/内容 |
 | Project 内容 | `content_view`、`path`、`doc`、`promotion` | 目录、正文或候选审核 |
 | Work | `v=work`、`project`、`work_view`、`task`、`sel` | 项目筛选、Root 与执行节点 |
-| Team | `v=team`、`team_area`、`team_node`、`team_view` | 目录、建设/治理/优化与精确节点 |
+| Team | `v=team`、`team_node`、`team_view` | 目录与精确节点 |
 | System | `v=onboarding`、`system` 和页面参数 | 权限、健康、文件、架构等对象 |
 
 `project` 不选表示所有可见任务，`none` 表示无项目任务，不强制每个 Task 都属于 Project。
@@ -41,7 +41,7 @@ Root 看板与执行 DAG 不是两个同义列表；前者一张卡对应完整�
 `frontend/frontend-core/src/route.ts:3`、
 `frontend/frontend-core/src/route.ts:427`、
 `frontend/frontend-core/src/surface.ts:147`、
-`frontend/workspace/src/surfaces/work/work-surface.tsx:30`。
+`frontend/workspace/src/surfaces/work/work-page.tsx`。
 
 ## 已注册的页面家族
 
@@ -50,8 +50,8 @@ Root 看板与执行 DAG 不是两个同义列表；前者一张卡对应完整�
 | F1 attention worklist | 消息队列、方向与详情 |
 | F2 object workspace | 项目概况、Team 对象、项目自动化说明 |
 | F3 list-object / index-reader | 项目目录、项目资料、外部自动化 |
-| F4 hierarchy browser | 意图、角色目录、信息集成、文件、架构 |
-| F5 dense operations | Agent、派发、健康、基础设施、受控团队操作 |
+| F4 hierarchy browser | 角色目录、信息集成、文件、架构 |
+| F5 dense operations | Agent、派发、健康、基础设施 |
 | F6 board-task-object | Root Task 分列看板及事项详情 |
 | F7 graph-object-detail | Task DAG、节点与执行详情 |
 | F8 conversation | 框架保留的布局类型；没有当前注册的原生聊天 surface |
@@ -91,8 +91,8 @@ partial 仍保留已读内容，其他中断态显示状态面板。具体来源
 
 全局层级固定为消息、Agent、项目、团队、工作、系统。二级导航来自同一分支模型；
 组件开关和平台支持决定可见分支，对象自己的分区与视角仍由工作面提供。
-每个 surface 当前声明 desktop/web 支持，mobile 清单只保留消息、Agent 运行/外部 Agent、
-工作看板/依赖图/派发和文件，共 7 面。清单不替代细粒度写权限，也不保证所有手机控件均可写。
+每个 surface 当前声明 desktop/web 支持，mobile 清单只保留消息、执行、
+工作看板/依赖图和文件，共 5 面（`frontend/frontend-core/src/surface.ts` 的 `MOBILE_SURFACES`）。清单不替代细粒度写权限，也不保证所有手机控件均可写。
 
 `/m` 不复刻整套桌面布局：独立壳只有消息、Agent、工作，任务深入链接进入共享工作面；
 其中 Agent 页是 Provider 观察，不是 F8 聊天。

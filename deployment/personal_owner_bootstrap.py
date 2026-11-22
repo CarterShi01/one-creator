@@ -9,7 +9,7 @@ from oc_app.bootstrap.owner_import import initialize_empty
 from oc_app.bootstrap.storage import configure_storage
 
 BOOTSTRAP_SCHEMA = "contextoctopus.personal-sql-owners/1"
-PERSONAL_SQL_OWNERS = ("account", "team", "usage")
+PERSONAL_SQL_OWNERS = ("account", "team")
 
 
 class PersonalOwnerBootstrapError(RuntimeError):

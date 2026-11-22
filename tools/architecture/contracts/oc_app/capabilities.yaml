@@ -3,7 +3,7 @@ as_of: 2026-11-06
 compiled_baseline:
   git_sha: 627ea899+hermes-core-exit
   command: uv run contexture inspect --all --json
-  expected_tool_count: 296
+  expected_tool_count: 128
 derivation:
   id: "tool://<current_ref>"
   current_ref/route: "each tools[].ref; host routes are enumerated separately"
@@ -20,7 +20,6 @@ derivation:
   status: current
 aliases:
   work: {target_capability: project_task, target_module: work}
-  project-intent: {target_capability: project_intent, target_module: project_intent}
 profile_delegated_tools:
   selector: current_ref starts with team/ and is not under team/ops/
   target_capability: team/<profile>
@@ -38,14 +37,19 @@ policy_exceptions:
   - refs: [project/knowledge/decide-knowledge-promotion]
     scope: founder-only Project knowledge decision
     approval: privileged command policy plus promotion revision CAS
-  - refs: [reconciliation/list-sources, reconciliation/get-reconciliation, reconciliation/list-sync-bindings]
+  - refs: [reconciliation/list-sources, reconciliation/list-sessions, reconciliation/get-reconciliation]
     scope: authenticated principal plus Provider and Project visibility
     approval: none
     audit: metadata and bounded summaries only; never unrestricted transcript or hidden reasoning
-  - refs: [reconciliation/request-reconciliation, reconciliation/decide-reconciliation, reconciliation/resume-reconciliation, reconciliation/put-sync-binding, reconciliation/set-sync-binding-state]
-    scope: authenticated principal plus exact selector, target and binding ownership
-    approval: exact plan digest for owner writes; explicit authorization for persistent bindings
-    audit: append-only plan and operation receipts; Coverage commits only at a terminal decision
+  - refs: [agent/read-self-description, agent/write-self-description]
+    principal: authenticated Agent credential
+    scope: the calling Agent connection's own self-description page; a person reads any of their Agents' pages over HTTP
+    approval: none; the Agent lists the change to the person before writing
+    audit: resource change and one low-priority Message; secrets redacted; no schedules
+  - refs: [reconciliation/request-reconciliation, reconciliation/decide-reconciliation, reconciliation/resume-reconciliation]
+    scope: authenticated principal plus exact selector and target
+    approval: exact plan digest for owner writes
+    audit: append-only plan and operation receipts; the run turns terminal only at a decision
   - refs: [automation/router/check-in, automation/router/inbox, automation/router/decide, automation/router/open-work, automation/router/status, automation/router/relay-answer, automation/router/control, automation/router/recall, automation/router/definition]
     scope: the one Agent connection its owner named as their router; every other connection is refused
     approval: none for reads; open-work, relay-answer and control quote the person and obey the saved definition
@@ -65,21 +69,13 @@ tools:
   - {ref: account/revoke-account-sessions, read_only: false}
   - {ref: account/set-account-permissions, read_only: false}
   - {ref: account/set-account-status, read_only: false}
+  - {ref: agent/read-self-description, read_only: true}
+  - {ref: agent/write-self-description, read_only: false}
   - {ref: audit/append, read_only: false}
-  - {ref: information/enrich-event, read_only: false}
-  - {ref: information/get-event, read_only: true}
-  - {ref: information/ingest-event, read_only: false}
-  - {ref: information/list-events, read_only: true}
-  - {ref: information/queue-delivery, read_only: false}
-  - {ref: information/triage-event, read_only: false}
-  - {ref: infrastructure/machines/validate, read_only: true}
-  - {ref: infrastructure/machines/get, read_only: true}
-  - {ref: infrastructure/machines/list, read_only: true}
   - {ref: automation/acknowledge-message, read_only: false}
   - {ref: automation/get-message, read_only: true}
   - {ref: automation/list-messages, read_only: true}
   - {ref: automation/mark-message-read, read_only: false}
-  - {ref: automation/snooze-message, read_only: false}
   - {ref: automation/router/check-in, read_only: false}
   - {ref: automation/router/control, read_only: false}
   - {ref: automation/router/decide, read_only: false}
@@ -89,51 +85,39 @@ tools:
   - {ref: automation/router/recall, read_only: true}
   - {ref: automation/router/relay-answer, read_only: false}
   - {ref: automation/router/status, read_only: true}
-  - {ref: reconciliation/decide-reconciliation, read_only: false}
-  - {ref: reconciliation/get-reconciliation, read_only: true}
-  - {ref: reconciliation/list-sources, read_only: true}
-  - {ref: reconciliation/list-sync-bindings, read_only: true}
-  - {ref: reconciliation/put-sync-binding, read_only: false}
-  - {ref: reconciliation/request-reconciliation, read_only: false}
-  - {ref: reconciliation/resume-reconciliation, read_only: false}
-  - {ref: reconciliation/set-sync-binding-state, read_only: false}
-  - {ref: project-intent/accept-intent-node, read_only: false}
-  - {ref: project-intent/archive-intent-node, read_only: false}
-  - {ref: project-intent/ask-intent-context, read_only: true}
-  - {ref: project-intent/create-intent-node, read_only: false}
-  - {ref: project-intent/dream-intent-graph, read_only: true}
-  - {ref: project-intent/get-intent-node, read_only: true}
-  - {ref: project-intent/patch-intent-node, read_only: false}
-  - {ref: project-intent/query-intent-graph, read_only: true}
-  - {ref: project-intent/read-intent-graph, read_only: true}
-  - {ref: project-intent/reject-intent-node, read_only: false}
-  - {ref: project-intent/replace-intent-links, read_only: false}
-  - {ref: project-intent/supersede-intent-node, read_only: false}
-  - {ref: project-intent/validate-intent-graph, read_only: true}
+  - {ref: automation/snooze-message, read_only: false}
+  - {ref: information/enrich-event, read_only: false}
+  - {ref: information/get-event, read_only: true}
+  - {ref: information/ingest-event, read_only: false}
+  - {ref: information/list-events, read_only: true}
+  - {ref: information/queue-delivery, read_only: false}
+  - {ref: information/triage-event, read_only: false}
+  - {ref: infrastructure/machines/get, read_only: true}
+  - {ref: infrastructure/machines/list, read_only: true}
+  - {ref: infrastructure/machines/validate, read_only: true}
   - {ref: project/archive-project, read_only: false}
   - {ref: project/create-project, read_only: false}
   - {ref: project/get-project, read_only: true}
-  - {ref: project/list-project-workspaces, read_only: true}
   - {ref: project/list-projects, read_only: true}
   - {ref: project/pause-project, read_only: false}
-  - {ref: project/resume-project, read_only: false}
   - {ref: project/resource/append, read_only: false}
   - {ref: project/resource/decide-knowledge-promotion, read_only: false}
-  - {ref: project/resource/document-policy, read_only: true}
   - {ref: project/resource/get-knowledge-promotion, read_only: true}
   - {ref: project/resource/ingest-adr, read_only: false}
   - {ref: project/resource/list, read_only: true}
   - {ref: project/resource/list-knowledge-promotions, read_only: true}
   - {ref: project/resource/read, read_only: true}
-  - {ref: project/resource/record-knowledge-receipt, read_only: false}
-  - {ref: project/resource/resolve-document, read_only: true}
   - {ref: project/resource/search, read_only: true}
-  - {ref: project/resource/update-document-policy, read_only: false}
   - {ref: project/resource/write, read_only: false}
-  - {ref: project/revoke-project-workspace, read_only: false}
-  - {ref: project/select-project-workspace, read_only: false}
+  - {ref: project/resume-project, read_only: false}
   - {ref: project/types/resolve, read_only: true}
   - {ref: project/update-project, read_only: false}
+  - {ref: reconciliation/decide-reconciliation, read_only: false}
+  - {ref: reconciliation/get-reconciliation, read_only: true}
+  - {ref: reconciliation/list-sessions, read_only: true}
+  - {ref: reconciliation/list-sources, read_only: true}
+  - {ref: reconciliation/request-reconciliation, read_only: false}
+  - {ref: reconciliation/resume-reconciliation, read_only: false}
   - {ref: resident/automations/definitions/get, read_only: true}
   - {ref: resident/automations/definitions/list, read_only: true}
   - {ref: resident/automations/definitions/report, read_only: false}
@@ -148,161 +132,18 @@ tools:
   - {ref: resident/providers/get, read_only: true}
   - {ref: resident/providers/list, read_only: true}
   - {ref: resident/providers/report-observation, read_only: false}
-  - {ref: team/architect/look-up-library-docs, read_only: true}
-  - {ref: team/architect/resolve-library-id, read_only: true}
-  - {ref: team/code-reviewer-codex/look-up-library-docs, read_only: true}
-  - {ref: team/code-reviewer-codex/resolve-library-id, read_only: true}
-  - {ref: team/code-reviewer/list-pull-request-files, read_only: true}
-  - {ref: team/code-reviewer/list-pull-requests, read_only: true}
-  - {ref: team/code-reviewer/look-up-library-docs, read_only: true}
-  - {ref: team/code-reviewer/read-file, read_only: true}
-  - {ref: team/code-reviewer/read-pull-request, read_only: true}
-  - {ref: team/code-reviewer/read-pull-request-diff, read_only: true}
-  - {ref: team/code-reviewer/resolve-library-id, read_only: true}
-  - {ref: team/code-reviewer/search-code, read_only: true}
-  - {ref: team/code-reviewer/start-pull-request-review, read_only: false}
-  - {ref: team/code-reviewer/submit-pull-request-review, read_only: false}
-  - {ref: team/dev-codex/look-up-library-docs, read_only: true}
-  - {ref: team/dev-codex/resolve-library-id, read_only: true}
-  - {ref: team/dev/list-commits, read_only: true}
-  - {ref: team/dev/list-issues, read_only: true}
-  - {ref: team/dev/list-pull-requests, read_only: true}
-  - {ref: team/dev/look-up-library-docs, read_only: true}
-  - {ref: team/dev/open-pull-request, read_only: false}
-  - {ref: team/dev/read-file, read_only: true}
-  - {ref: team/dev/read-issue, read_only: true}
-  - {ref: team/dev/read-pull-request, read_only: true}
-  - {ref: team/dev/resolve-library-id, read_only: true}
-  - {ref: team/dev/search-code, read_only: true}
-  - {ref: team/devops/list-commits, read_only: true}
-  - {ref: team/devops/list-workflow-jobs, read_only: true}
-  - {ref: team/devops/list-workflow-runs, read_only: true}
-  - {ref: team/devops/look-up-library-docs, read_only: true}
-  - {ref: team/devops/read-file, read_only: true}
-  - {ref: team/devops/read-job-logs, read_only: true}
-  - {ref: team/devops/read-pull-request, read_only: true}
-  - {ref: team/devops/read-workflow-run, read_only: true}
-  - {ref: team/devops/resolve-library-id, read_only: true}
-  - {ref: team/frontend/click, read_only: false}
-  - {ref: team/frontend/fill-form, read_only: false}
-  - {ref: team/frontend/hover, read_only: false}
-  - {ref: team/frontend/look-up-library-docs, read_only: true}
-  - {ref: team/frontend/navigate, read_only: false}
-  - {ref: team/frontend/navigate-back, read_only: false}
-  - {ref: team/frontend/press-key, read_only: false}
-  - {ref: team/frontend/resize-viewport, read_only: false}
-  - {ref: team/frontend/resolve-library-id, read_only: true}
-  - {ref: team/frontend/select-option, read_only: false}
-  - {ref: team/frontend/take-page-snapshot, read_only: true}
-  - {ref: team/frontend/take-screenshot, read_only: true}
-  - {ref: team/frontend/type-text, read_only: false}
-  - {ref: team/frontend/wait-for, read_only: false}
-  - {ref: team/ops/develop/check-capability, read_only: false}
-  - {ref: team/ops/develop/close-capability-construction, read_only: false}
-  - {ref: team/ops/develop/list-tasksets, read_only: true}
-  - {ref: team/ops/develop/prepare-capability-change, read_only: false}
-  - {ref: team/ops/develop/record-target-validation, read_only: false}
-  - {ref: team/ops/develop/run-skill-evolution, read_only: false}
-  - {ref: team/ops/develop/stage-capability, read_only: false}
-  - {ref: team/ops/develop/submit-capability-change, read_only: false}
-  - {ref: team/ops/develop/submit-taskset, read_only: false}
-  - {ref: team/ops/discover/acquisition-sources, read_only: true}
-  - {ref: team/ops/discover/control-capability-construction, read_only: false}
-  - {ref: team/ops/discover/create-acquisition, read_only: false}
-  - {ref: team/ops/discover/get-acquisition, read_only: true}
-  - {ref: team/ops/discover/import-capability, read_only: false}
-  - {ref: team/ops/discover/list-acquisitions, read_only: true}
-  - {ref: team/ops/discover/refine-capability-construction, read_only: false}
-  - {ref: team/ops/discover/search-capabilities, read_only: false}
   - {ref: team/ops/govern/create-draft, read_only: false}
   - {ref: team/ops/govern/decide-draft, read_only: false}
   - {ref: team/ops/govern/dispatch-draft-graph, read_only: false}
   - {ref: team/ops/govern/draft-graph-status, read_only: true}
   - {ref: team/ops/govern/get-draft, read_only: true}
   - {ref: team/ops/govern/list-drafts, read_only: true}
-  - {ref: team/ops/govern/promote-capability, read_only: false}
-  - {ref: team/ops/govern/promote-run, read_only: false}
   - {ref: team/ops/govern/review-draft-graph, read_only: false}
   - {ref: team/ops/inspect/get-role, read_only: true}
   - {ref: team/ops/inspect/list-hands, read_only: true}
   - {ref: team/ops/inspect/list-resources, read_only: true}
   - {ref: team/ops/inspect/list-roster, read_only: true}
   - {ref: team/ops/inspect/scope-roster, read_only: true}
-  - {ref: team/ops/operate/create-routine, read_only: false}
-  - {ref: team/ops/operate/disable-routine, read_only: false}
-  - {ref: team/ops/operate/get-run, read_only: true}
-  - {ref: team/ops/operate/list-providers, read_only: true}
-  - {ref: team/ops/operate/list-routines, read_only: true}
-  - {ref: team/ops/operate/list-runs, read_only: true}
-  - {ref: team/ops/operate/restore-routine, read_only: false}
-  - {ref: team/ops/operate/run-routine-now, read_only: false}
-  - {ref: team/pm/comment-on-issue, read_only: false}
-  - {ref: team/pm/list-issues, read_only: true}
-  - {ref: team/pm/list-pull-requests, read_only: true}
-  - {ref: team/pm/open-issue, read_only: false}
-  - {ref: team/pm/read-issue, read_only: true}
-  - {ref: team/pm/search-issues, read_only: true}
-  - {ref: team/pm/update-issue, read_only: false}
-  - {ref: team/qa/click, read_only: false}
-  - {ref: team/qa/fill-form, read_only: false}
-  - {ref: team/qa/hover, read_only: false}
-  - {ref: team/qa/look-up-library-docs, read_only: true}
-  - {ref: team/qa/navigate, read_only: false}
-  - {ref: team/qa/navigate-back, read_only: false}
-  - {ref: team/qa/press-key, read_only: false}
-  - {ref: team/qa/resize-viewport, read_only: false}
-  - {ref: team/qa/resolve-library-id, read_only: true}
-  - {ref: team/qa/select-option, read_only: false}
-  - {ref: team/qa/take-page-snapshot, read_only: true}
-  - {ref: team/qa/take-screenshot, read_only: true}
-  - {ref: team/qa/type-text, read_only: false}
-  - {ref: team/qa/wait-for, read_only: false}
-  - {ref: team/security/look-up-library-docs, read_only: true}
-  - {ref: team/security/resolve-library-id, read_only: true}
-  - {ref: team/HumanAgentCoIntent/contexture_discover, read_only: true}
-  - {ref: team/HumanAgentCoIntent/contexture_invoke, read_only: false}
-  - {ref: team/HumanAgentCoIntent/contexture_invoke_read_only, read_only: true}
-  - {ref: team/HumanAgentCoIntent/contexture_open, read_only: true}
-  - {ref: team/windows-vps-operation/browser/browser_click, read_only: false}
-  - {ref: team/windows-vps-operation/browser/browser_fill_form, read_only: false}
-  - {ref: team/windows-vps-operation/browser/browser_hover, read_only: false}
-  - {ref: team/windows-vps-operation/browser/browser_navigate, read_only: false}
-  - {ref: team/windows-vps-operation/browser/browser_navigate_back, read_only: false}
-  - {ref: team/windows-vps-operation/browser/browser_press_key, read_only: false}
-  - {ref: team/windows-vps-operation/browser/browser_resize, read_only: false}
-  - {ref: team/windows-vps-operation/browser/browser_select_option, read_only: false}
-  - {ref: team/windows-vps-operation/browser/browser_snapshot, read_only: true}
-  - {ref: team/windows-vps-operation/browser/browser_take_screenshot, read_only: true}
-  - {ref: team/windows-vps-operation/browser/browser_type, read_only: false}
-  - {ref: team/windows-vps-operation/browser/browser_wait_for, read_only: true}
-  - {ref: team/windows-vps-operation/computer-use/click, read_only: false}
-  - {ref: team/windows-vps-operation/computer-use/drag, read_only: false}
-  - {ref: team/windows-vps-operation/computer-use/get_app_state, read_only: true}
-  - {ref: team/windows-vps-operation/computer-use/list_apps, read_only: true}
-  - {ref: team/windows-vps-operation/computer-use/perform_secondary_action, read_only: false}
-  - {ref: team/windows-vps-operation/computer-use/press_key, read_only: false}
-  - {ref: team/windows-vps-operation/computer-use/scroll, read_only: false}
-  - {ref: team/windows-vps-operation/computer-use/set_value, read_only: false}
-  - {ref: team/windows-vps-operation/computer-use/type_text, read_only: false}
-  - {ref: team/windows-vps-operation/windows-ui/App, read_only: false}
-  - {ref: team/windows-vps-operation/windows-ui/Click, read_only: false}
-  - {ref: team/windows-vps-operation/windows-ui/Clipboard, read_only: false}
-  - {ref: team/windows-vps-operation/windows-ui/FileSystem, read_only: false}
-  - {ref: team/windows-vps-operation/windows-ui/Move, read_only: false}
-  - {ref: team/windows-vps-operation/windows-ui/MultiEdit, read_only: false}
-  - {ref: team/windows-vps-operation/windows-ui/MultiSelect, read_only: false}
-  - {ref: team/windows-vps-operation/windows-ui/Notification, read_only: false}
-  - {ref: team/windows-vps-operation/windows-ui/PowerShell, read_only: false}
-  - {ref: team/windows-vps-operation/windows-ui/Process, read_only: false}
-  - {ref: team/windows-vps-operation/windows-ui/Registry, read_only: false}
-  - {ref: team/windows-vps-operation/windows-ui/Scrape, read_only: true}
-  - {ref: team/windows-vps-operation/windows-ui/Screenshot, read_only: true}
-  - {ref: team/windows-vps-operation/windows-ui/Scroll, read_only: false}
-  - {ref: team/windows-vps-operation/windows-ui/Shortcut, read_only: false}
-  - {ref: team/windows-vps-operation/windows-ui/Snapshot, read_only: true}
-  - {ref: team/windows-vps-operation/windows-ui/Type, read_only: false}
-  - {ref: team/windows-vps-operation/windows-ui/Wait, read_only: true}
-  - {ref: team/windows-vps-operation/windows-ui/WaitFor, read_only: true}
   - {ref: work/add-comment, read_only: false}
   - {ref: work/add-dependency, read_only: false}
   - {ref: work/answer-task-question, read_only: false}
@@ -318,24 +159,6 @@ tools:
   - {ref: work/control-task, read_only: false}
   - {ref: work/create-task, read_only: false}
   - {ref: work/dispatch-status, read_only: true}
-  - {ref: work/root-task-execution/append-notes, read_only: false}
-  - {ref: work/root-task-execution/list-context, read_only: true}
-  - {ref: work/root-task-execution/read-context, read_only: true}
-  - {ref: work/root-task-execution/root-task-result/project-knowledge/document-policy, read_only: true}
-  - {ref: work/root-task-execution/root-task-result/project-knowledge/get-knowledge-promotion, read_only: true}
-  - {ref: work/root-task-execution/root-task-result/project-knowledge/list-knowledge-promotions, read_only: true}
-  - {ref: work/root-task-execution/root-task-result/project-knowledge/propose-knowledge, read_only: false}
-  - {ref: work/root-task-execution/root-task-result/project-knowledge/record-knowledge-receipt, read_only: false}
-  - {ref: work/root-task-execution/root-task-result/project-knowledge/resolve-document, read_only: true}
-  - {ref: work/root-task-execution/root-task-result/task-result/append-result, read_only: false}
-  - {ref: work/root-task-execution/root-task-result/task-result/read-context, read_only: true}
-  - {ref: work/root-task-execution/root-task-result/task-result/write-result, read_only: false}
-  - {ref: work/task-execution/append-notes, read_only: false}
-  - {ref: work/task-execution/list-context, read_only: true}
-  - {ref: work/task-execution/read-context, read_only: true}
-  - {ref: work/task-execution/task-result/append-result, read_only: false}
-  - {ref: work/task-execution/task-result/read-context, read_only: true}
-  - {ref: work/task-execution/task-result/write-result, read_only: false}
   - {ref: work/get-task, read_only: true}
   - {ref: work/list-comments, read_only: true}
   - {ref: work/list-tasks, read_only: true}
@@ -347,7 +170,20 @@ tools:
   - {ref: work/planning/validate-plan, read_only: true}
   - {ref: work/ready-tasks, read_only: true}
   - {ref: work/remove-dependency, read_only: false}
+  - {ref: work/root-task-execution/append-notes, read_only: false}
+  - {ref: work/root-task-execution/list-context, read_only: true}
+  - {ref: work/root-task-execution/read-context, read_only: true}
+  - {ref: work/root-task-execution/root-task-result/project-knowledge/get-knowledge-promotion, read_only: true}
+  - {ref: work/root-task-execution/root-task-result/project-knowledge/list-knowledge-promotions, read_only: true}
+  - {ref: work/root-task-execution/root-task-result/project-knowledge/propose-knowledge, read_only: false}
+  - {ref: work/root-task-execution/root-task-result/task-result/append-result, read_only: false}
+  - {ref: work/root-task-execution/root-task-result/task-result/write-result, read_only: false}
   - {ref: work/set-dispatch-pause, read_only: false}
+  - {ref: work/task-execution/append-notes, read_only: false}
+  - {ref: work/task-execution/list-context, read_only: true}
+  - {ref: work/task-execution/read-context, read_only: true}
+  - {ref: work/task-execution/task-result/append-result, read_only: false}
+  - {ref: work/task-execution/task-result/write-result, read_only: false}
   - {ref: work/task-graph, read_only: true}
   - {ref: work/task-lease, read_only: true}
   - {ref: work/update-task, read_only: false}

@@ -11,7 +11,7 @@ from oc_app.bootstrap.storage import storage_runtime
 def main(argv=None):
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument('operation',nargs='?',default='plan',choices=('plan','apply','verify','activate'))
-    parser.add_argument('--dataset',required=True,choices=('account','team','usage'))
+    parser.add_argument('--dataset',required=True,choices=('account','team'))
     parser.add_argument('--database',required=True,type=Path)
     parser.add_argument('--source',action='append',default=[],metavar='NAME=ABSOLUTE_PATH')
     parser.add_argument('--empty',action='store_true',help='Explicit new deployment; no source files')

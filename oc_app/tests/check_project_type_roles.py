@@ -72,10 +72,6 @@ class Knowledge:
         self.mutations += 1
         return command
 
-    def record_receipt(self, promotion_id: str, **command):
-        self.mutations += 1
-        return command
-
 
 def main() -> int:
     team = TeamApplication(
@@ -152,7 +148,6 @@ def main() -> int:
         for mutation in (
             lambda: blocked.propose_knowledge(project="research"),
             lambda: blocked.decide_knowledge_promotion("kpr_test"),
-            lambda: blocked.record_knowledge_promotion_receipt("kpr_test"),
         ):
             try:
                 mutation()

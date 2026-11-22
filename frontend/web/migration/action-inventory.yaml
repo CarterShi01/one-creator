@@ -29,17 +29,14 @@ actions:
   - { id: automation.definition-save, surface: automation.router, kind: write, method: POST, endpoint: "/v1/automation/definition", authority: automation, risk: medium, migration: migrate, note: "Saves a new immutable version at the caller's base version." }
   - { id: automation.definition-restore, surface: automation.router, kind: write, method: POST, endpoint: "/v1/automation/definition/restore", authority: automation, risk: medium, migration: migrate }
 
-  - { id: reconciliation.request, surface: agent.knowledge, kind: write, method: POST, endpoint: "/v1/reconciliation/request", authority: reconciliation-module, risk: medium, migration: migrate, note: "Creates an exact review plan; does not advance Coverage." }
-  - { id: reconciliation.decision, surface: agent.knowledge, kind: write, method: POST, endpoint: "/v1/reconciliation/decision", authority: reconciliation-module, risk: high, migration: migrate, note: "Exact plan digest required; Coverage commits only after terminal decision." }
-  - { id: reconciliation.resume, surface: agent.knowledge, kind: write, method: POST, endpoint: "/v1/reconciliation/resume", authority: reconciliation-module, risk: high, migration: migrate }
-  - { id: sync-binding.state, surface: agent.knowledge, kind: write, method: POST, endpoint: "/v1/reconciliation/binding/state", authority: reconciliation-module, risk: high, migration: migrate }
+  - { id: reconciliation.decision, surface: agent.connections, kind: write, method: POST, endpoint: "/v1/reconciliation/decision", authority: reconciliation-module, risk: high, migration: migrate, note: "Exact plan digest required; owner writes happen only on approval." }
+  - { id: reconciliation.resume, surface: agent.connections, kind: write, method: POST, endpoint: "/v1/reconciliation/resume", authority: reconciliation-module, risk: high, migration: migrate }
 
 
-  - { id: project.documents.policy-update, surface: projects.content, kind: write, method: POST, endpoint: "/v1/project-documents/policy", authority: project-module, risk: high, migration: migrate }
-  - { id: project.resources.write, surface: projects.content, kind: write, method: POST, endpoint: "/v1/project-resources/write", authority: project-module, risk: high, migration: migrate }
-  - { id: project.resources.append, surface: projects.content, kind: write, method: POST, endpoint: "/v1/project-resources/append", authority: project-module, risk: high, migration: migrate }
-  - { id: project.knowledge-decision, surface: projects.content, kind: write, method: POST, endpoint: "/v1/project-knowledge/decision", authority: project-module, risk: high, migration: migrate }
-  - { id: task.mutate, surface: work.board, kind: write, method: POST, endpoint: "/v1/work/tasks | /v1/work/tasks/move | /v1/work/tasks/archive | /v1/work/comments | /v1/work/dependencies/{add,remove}", authority: project-task-module, risk: high, migration: migrate }
+  - { id: project.resources.write, surface: projects.overview, kind: write, method: POST, endpoint: "/v1/project-resources/write", authority: project-module, risk: high, migration: migrate }
+  - { id: project.resources.append, surface: projects.overview, kind: write, method: POST, endpoint: "/v1/project-resources/append", authority: project-module, risk: high, migration: migrate }
+  - { id: project.knowledge-decision, surface: projects.overview, kind: write, method: POST, endpoint: "/v1/project-knowledge/decision", authority: project-module, risk: high, migration: migrate }
+  - { id: task.mutate, surface: work.board, kind: write, method: POST, endpoint: "/v1/work/tasks | /v1/work/tasks/move | /v1/work/tasks/archive | /v1/work/dependencies/{add,remove}", authority: project-task-module, risk: high, migration: migrate }
 
   - { id: dispatch.pause, surface: automation.running, kind: write, method: POST, endpoint: "/v1/work/dispatch/pause", authority: work-dispatch, risk: high, migration: migrate, note: "Without a project it is owner-only; OC answers 403 otherwise." }
   - { id: autopilot.registration, surface: automation.running, kind: write, method: POST, endpoint: "/v1/account/autopilot/registrations", authority: account, risk: medium, migration: migrate, note: "A one-time OC Autopilot install code for Add machine (ADR 0155); spent once by the install command." }
@@ -55,23 +52,18 @@ actions:
   - { id: hand.issue, surface: system.connections, kind: write, method: POST, endpoint: "/v1/account/hands", authority: connection-owner, risk: critical, migration: migrate, note: "One-time token material; never persist in Zustand or logs." }
   - { id: hand.revoke, surface: system.connections, kind: write, method: DELETE, endpoint: "/v1/account/hands/{label}", authority: connection-owner, risk: critical, migration: migrate }
 
-  - { id: project.resources.upload, surface: projects.content, kind: write, method: POST, endpoint: "/v1/project-resources/upload", authority: project-module, risk: high, migration: migrate }
-  - { id: project.resources.mkdir, surface: projects.content, kind: write, method: POST, endpoint: "/v1/project-resources/mkdir", authority: project-module, risk: medium, migration: migrate }
-  - { id: project.resources.move, surface: projects.content, kind: write, method: POST, endpoint: "/v1/project-resources/move", authority: project-module, risk: high, migration: migrate }
-  - { id: project.resources.trash, surface: projects.content, kind: write, method: POST, endpoint: "/v1/project-resources/trash", authority: project-module, risk: critical, migration: migrate }
-  - { id: project.resources.restore, surface: projects.content, kind: write, method: POST, endpoint: "/v1/project-resources/restore", authority: project-module, risk: high, migration: migrate }
+  - { id: project.resources.upload, surface: projects.overview, kind: write, method: POST, endpoint: "/v1/project-resources/upload", authority: project-module, risk: high, migration: migrate }
+  - { id: project.resources.mkdir, surface: projects.overview, kind: write, method: POST, endpoint: "/v1/project-resources/mkdir", authority: project-module, risk: medium, migration: migrate }
+  - { id: project.resources.move, surface: projects.overview, kind: write, method: POST, endpoint: "/v1/project-resources/move", authority: project-module, risk: high, migration: migrate }
+  - { id: project.resources.trash, surface: projects.overview, kind: write, method: POST, endpoint: "/v1/project-resources/trash", authority: project-module, risk: critical, migration: migrate }
+  - { id: project.resources.restore, surface: projects.overview, kind: write, method: POST, endpoint: "/v1/project-resources/restore", authority: project-module, risk: high, migration: migrate }
 
-  - { id: intent.submit, surface: shared.intent, kind: write, method: POST, endpoint: "/v1/project-resources/append | /v1/team/drafts | /v1/projects", authority: intent-owner, risk: high, migration: migrate }
+  - { id: team.draft-decision, surface: team.roles, kind: write, method: POST, endpoint: "/v1/team/draft-decision", authority: team-module, risk: high, migration: migrate, note: "The single approval path: without a digest the server reviews the exact change, then commits and publishes it." }
+  - { id: team.draft-create, surface: team.object, kind: write, method: POST, endpoint: "/v1/team/drafts", authority: team-module, risk: medium, migration: migrate, note: "An oc.team-graph-draft/1 update_profile body; nothing changes until the draft is approved." }
+  - { id: graph.revert, surface: team.object, kind: write, method: POST, endpoint: "/v1/graph/revert", authority: team-graph, risk: high, migration: migrate, note: "Reverts one member (node_ids) to an earlier revision; a person's call commits and publishes." }
+
   - { id: record.retry, surface: shared.audit-receipt, kind: write, method: POST, endpoint: "/v1/receipts", authority: records-owner, risk: high, migration: migrate }
 
-  - { id: team.draft-decision, surface: team.governance, kind: write, method: POST, endpoint: "/v1/team/draft-decision", authority: team-module, risk: high, migration: migrate }
-  - { id: team.taskset-submit, surface: team.build, kind: write, method: POST, endpoint: "/v1/team/ops/tasksets", authority: team-ops, risk: high, migration: migrate }
-  - { id: team.evolution-run, surface: team.build, kind: write, method: POST, endpoint: "/v1/team/ops/runs", authority: team-ops, risk: high, migration: migrate }
-  - { id: team.run-promote, surface: team.governance, kind: write, method: POST, endpoint: "/v1/team/ops/run/promote", authority: team-ops, risk: critical, migration: migrate }
-  - { id: team.routine-create, surface: team.learning, kind: write, method: POST, endpoint: "/v1/team/ops/routines", authority: team-ops, risk: high, migration: migrate }
-  - { id: team.routine-disable, surface: team.learning, kind: write, method: POST, endpoint: "/v1/team/ops/routine/disable", authority: team-ops, risk: high, migration: migrate }
-  - { id: team.routine-restore, surface: team.learning, kind: write, method: POST, endpoint: "/v1/team/ops/routine/restore", authority: team-ops, risk: high, migration: migrate }
-  - { id: team.routine-run, surface: team.learning, kind: write, method: POST, endpoint: "/v1/team/ops/routine/run", authority: team-ops, risk: high, migration: migrate }
 
   - { id: ui.navigate, surface: shared.navigation, kind: client, method: HISTORY, endpoint: URL, authority: route-codec, risk: low, migration: migrate }
   - { id: ui.select-object, surface: shared.navigation, kind: client, method: HISTORY, endpoint: URL, authority: route-codec, risk: low, migration: migrate }

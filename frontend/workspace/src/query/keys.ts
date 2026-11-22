@@ -1,6 +1,7 @@
 export const queryKeys = {
   serverInfo: () => ["server-info"] as const,
   actions: () => ["actions"] as const,
+  actionCatalog: () => ["actions", "catalog"] as const,
   probe: {
     all: ["deployment-probe"] as const,
     health: () => ["deployment-probe", "health"] as const,
@@ -12,15 +13,11 @@ export const queryKeys = {
     index: (tag: string, query: string) => ["space", "index", "projects", tag, query] as const,
     resource: (kind: "project" | "role" | "team-resource" | "infra", id: string, scope?: "identity") =>
       ["space", "resource", kind, id, ...(scope ? [scope] : [])] as const,
-    documentPolicy: (project: string) => ["space", "project", project, "documents", "policy"] as const,
-    documents: (project: string, path: string) => ["space", "project", project, "documents", "list", path] as const,
-    document: (project: string, ref: string) => ["space", "project", project, "documents", "read", ref] as const,
     resources: (project: string, path: string) => ["space", "project", project, "resources", "list", path] as const,
     resourceBody: (project: string, ref: string) => ["space", "project", project, "resources", "read", ref] as const,
     resourceSearch: (project: string, query: string) => ["space", "project", project, "resources", "search", query] as const,
     knowledgePromotions: (project: string, state: string) => ["space", "project", project, "knowledge", state] as const,
     knowledgePromotion: (project: string, promotionId: string) => ["space", "project", project, "knowledge", promotionId] as const,
-    intent: (ref: string) => ["space", "intent", ref] as const,
   },
   /** Work Tasks are addressed by their global id; the Project is only a list filter. */
   work: {
@@ -31,6 +28,7 @@ export const queryKeys = {
     dag: (taskId: string) => ["work", "dag", taskId] as const,
     lease: (taskId: string) => ["work", "task", taskId, "lease"] as const,
     context: (taskId: string) => ["work", "task", taskId, "context"] as const,
+    notes: (taskId: string) => ["work", "task", taskId, "notes"] as const,
   },
   message: {
     all: ["message"] as const,
@@ -75,10 +73,13 @@ export const queryKeys = {
     autopilotSetup: () => ["agent", "autopilot-setup"] as const,
     knowledge: (agentRef = "") => ["agent", "knowledge", agentRef] as const,
     reconciliation: (runRef: string) => ["agent", "knowledge", "run", runRef] as const,
+    sessions: (clientId = "") => ["agent", "sessions", clientId] as const,
+    selfDescription: (clientId: string) => ["agent", "self-description", clientId] as const,
   },
   operations: {
     all: ["operations"] as const,
     teamTree: () => ["operations", "team-tree"] as const,
+    roster: () => ["operations", "roster"] as const,
     roleMap: () => ["operations", "role-map"] as const,
     graphStatus: () => ["operations", "graph-status"] as const,
     graphHistory: () => ["operations", "graph-history"] as const,

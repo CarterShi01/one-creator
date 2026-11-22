@@ -1,5 +1,11 @@
 import { sealTeamTree } from "../../contract/fixtures/managed-team-tree.mjs";
 import type { Page, Route } from "@playwright/test";
+import { readFileSync } from "node:fs";
+
+/** The server's action catalog (`GET /v1/actions?kind=all`), dumped from oc_app/capabilities/action_catalog.py. */
+const actionCatalog = JSON.parse(readFileSync(new URL("./action-catalog.fixture.json", import.meta.url), "utf8")) as {
+  readonly actions: ReadonlyArray<{ readonly kind: string }>;
+};
 
 const quietModules = Object.fromEntries(["project", "work", "team", "system", "automation"].map((name) => [name, { waiting: 0, unseen: 0 }]));
 
@@ -11,6 +17,14 @@ export const quietAttentionFixture = {
 export async function mockProbeApi(page: Page) {
   await page.route("**/v1/changes", (route) => route.fulfill({ status: 503, json: { detail: "UI fixture uses degraded realtime" } }));
   await page.route("**/v1/attention", (route) => route.fulfill({ json: quietAttentionFixture }));
+  // The ribbon reads the whole catalog (`kind=all`); older callers get the Agent actions only.
+  await page.route((url) => url.pathname === "/v1/actions", (route) => {
+    const url = new URL(route.request().url());
+    const kind = url.searchParams.get("kind") ?? "agent";
+    const actions = actionCatalog.actions.filter((action) => kind === "all" || action.kind === kind);
+    return route.fulfill({ json: { actions, count: actions.length } });
+  });
+  await page.route((url) => url.pathname === "/v1/space/history", (route) => route.fulfill({ json: { entries: [], next_cursor: null } }));
   await page.route("**/v1/automation/seen", (route) => route.fulfill({ json: { ok: true, changed: false, marked: 0 } }));
   await page.route("**/v1/server-info", (route) => route.fulfill({
     contentType: "application/json",
@@ -45,14 +59,6 @@ export const m5ProjectFixture = {
   types: ["goal"], tags: ["knowledge"], description: "建立可复盘的算法训练闭环。", exposure: "private",
   running: 1, blocked: 1, ready: 2,
   attention: { severity: "high", note: "DP 状态定义仍是当前训练瓶颈" },
-  project_intent: {
-    project_ref: "project:algorithm_practice", fingerprint: "intent-fixture", root_intents: ["project-intent://algorithm_practice/I-00000000A001"], errors: [],
-    nodes: [
-      { ref: "project-intent://algorithm_practice/I-00000000A001", kind: "intent", state: "accepted", title: "形成稳定的算法推导能力", refinement_mode: "all" },
-      { ref: "project-intent://algorithm_practice/A-00000000A002", kind: "assumption", state: "proposed", title: "瓶颈主要发生在状态定义", truth: "unknown" },
-    ],
-    edges: [{ source: "project-intent://algorithm_practice/I-00000000A001", relation: "refined_by", target: "project-intent://algorithm_practice/A-00000000A002" }],
-  },
   instances: [{ kind: "card", name: "Task #305", state: "blocked", detail: "DP 状态定义复盘" }],
 };
 
@@ -85,13 +91,6 @@ export const m5SpacePageFixture = {
       ],
       drafts: [{ draft_id: "draft-m8", kind: "team_resource", status: "candidate", source: "evolution-run", created_at: "2026-09-04T13:00:00+08:00", created_by: "founder", title: "收紧 source-grounding 边界", reason: "跨来源读取缺少拒绝态证据。", effect: "加入 fail-closed 评测。", targets: [{ object_ref: "team-resource:source-grounding" }] }],
       health: [{ kind: "orphan", name: "unused-tool", detail: "声明存在但没有 Role 消费。", severity: "high" }, { kind: "thin_role", name: "operator", detail: "只有两项能力绑定。", severity: "info" }],
-      ops: {
-        providers: [{ name: "external-evolution", kind: "resident", status: "ready", capabilities: ["skill.optimize"], authority_ceiling: "proposal-only", scheduler: "provider-cron", scheduler_available: true, adopt_exposed: false }],
-        runs: [{ run_id: "run-m8", provider: "external-evolution", operation: "evolve", skill: "source-grounding", taskset_id: "taskset-m8", routine_id: null, status: "candidate", accepted: false, gate_action: "review", baseline: 0.72, candidate: 0.88, n_tasks: 8, n_sessions: 4, started_at: "2026-09-04T12:00:00+08:00", ended_at: "2026-09-04T12:30:00+08:00", requested_by: "founder", has_proposal: true, draft_id: "draft-m8" }],
-        routines: [{ routine_id: "routine-m8", name: "每日能力检查", operation: "evolve", provider: "external-evolution", skill: "source-grounding", taskset_id: "taskset-m8", backend: "codex", max_tasks: 8, edit_budget: 2, schedule: { kind: "daily", hour: 9, minute: 30 }, authority_ceiling: "proposal-only", status: "active", created_by: "founder", created_at: "2026-09-01T10:00:00+08:00" }],
-        tasksets: [{ taskset_id: "taskset-m8", skill: "source-grounding", reviewed: true, reviewed_by: "founder", reviewed_at: "2026-09-03T10:00:00+08:00", note: "8 条 fail-closed 评测", n_sessions: 4, task_count: 8 }],
-        stats: { candidates: 1, active_routines: 1, reviewed_tasksets: 1 },
-      },
     },
   },
   infra: [
@@ -119,9 +118,8 @@ const INFRA_DOMAIN_KEY: Record<string, string> = {
  */
 export function spaceAuthorityFixture(space: SpaceFixture = m5SpacePageFixture) {
   const cards = space.projects.flatMap((group) => group.projects) as Row[];
-  const projects = cards.map(({ running: _running, blocked: _blocked, ready: _ready, attention: _attention, project_intent: _intent, ...rest }) => rest);
-  const intents = Object.fromEntries(cards.filter((card) => card.project_intent).map((card) => [card.slug, card.project_intent]));
-  const portal = space.team.portal as unknown as Row & { roster: Row[]; resources: Row[]; drafts?: Row[]; ops?: Row };
+  const projects = cards.map(({ running: _running, blocked: _blocked, ready: _ready, attention: _attention, ...rest }) => rest);
+  const portal = space.team.portal as unknown as Row & { roster: Row[]; resources: Row[]; drafts?: Row[] };
   const names = (role: Row, kind: string) => ((role.resources as { kind: string; names: string[] }[] | undefined) ?? [])
     .find((group) => group.kind === kind)?.names ?? [];
   const roles = portal.roster.map((role) => ({
@@ -142,16 +140,18 @@ export function spaceAuthorityFixture(space: SpaceFixture = m5SpacePageFixture) 
   }
   return {
     projects: { projects },
-    intents: intents as Record<string, unknown>,
-    roster: { roles },
+    // 「培养中」: a pending draft would add this member.
+    roster: { count: roles.length, roles, groups: { 培养中: 1 }, candidates: [{
+      name: "release-check", description: "发版前逐项核对签名、安装与回滚。", hand: "claude-code", project: "one-creator",
+      group: "培养中", status: "candidate", draft_id: "draft-m8", title: "招新：发布检查", created_at: "2026-09-04T13:00:00+08:00",
+    }] },
     resources: { resources },
     drafts: { drafts: portal.drafts ?? [] },
-    ops: portal.ops ?? null,
     catalog: { buckets, findings: space.infra_findings, health_available: true },
   };
 }
 
-/** Serve the `/v1` reads behind Space pages (`/v1/projects`, Team, Operations catalog, Project intent graph). */
+/** Serve the `/v1` reads behind Space pages (`/v1/projects`, Team, Operations catalog). */
 export async function mockSpaceAuthorities(page: Page, space: SpaceFixture = m5SpacePageFixture) {
   const raw = spaceAuthorityFixture(space);
   const json = (body: unknown) => ({ contentType: "application/json", body: JSON.stringify(body) });
@@ -160,12 +160,7 @@ export async function mockSpaceAuthorities(page: Page, space: SpaceFixture = m5S
   await page.route("**/v1/team/roster", get(() => raw.roster));
   await page.route("**/v1/team/resources", get(() => raw.resources));
   await page.route("**/v1/team/drafts", get(() => raw.drafts));
-  await page.route("**/v1/team/ops/overview", (route) => raw.ops ? route.fulfill(json(raw.ops)) : route.fulfill({ status: 404, ...json({ error: "not_found" }) }));
   await page.route("**/v1/operations/catalog", get(() => raw.catalog));
-  await page.route("**/v1/project-intent/graph?*", (route) => {
-    const graph = raw.intents[new URL(route.request().url()).searchParams.get("project") ?? ""];
-    return graph ? route.fulfill(json(graph)) : route.fulfill({ status: 404, ...json({ error: "not_found" }) });
-  });
 }
 
 export async function mockM5Api(page: Page) {
@@ -220,13 +215,6 @@ export async function mockM5Api(page: Page) {
     content: "# 训练判断\n\n三次卡顿都发生在状态定义阶段。", encoding: "utf-8",
     bytes: 54, etag: "resource-memory", truncated: false,
   }) }));
-  await page.route("**/v1/project-documents/policy?*", (route) => route.fulfill({ contentType: "application/json", body: JSON.stringify({
-    project_ref: "project://algorithm_practice", revision: 1,
-    document_policy: { enabled: true, product: { enabled: true, location: "project-resource" }, design: { enabled: true, location: "project-resource" }, adr: { enabled: true, location: "project-resource" }, research: { enabled: true, location: "project-resource" }, runbook: { enabled: true, location: "project-resource" }, reference: { enabled: true, location: "project-resource" } },
-  }) }));
-  await page.route("**/v1/project-intent/read?*", (route) => route.fulfill({ contentType: "application/json", body: JSON.stringify({
-    ref: "project-intent://algorithm_practice/A-00000000A002", body: "记录状态选择、转移推导、实现和调试四段耗时。",
-  }) }));
   await page.route("**/v1/work/tasks?*", (route) => route.fulfill({ contentType: "application/json", body: JSON.stringify({
     observed_at: "2026-09-01T20:11:00+08:00", project: "algorithm_practice",
     tasks: [{ id: "305", ref: "work://task/305", project: "algorithm_practice", title: "DP 状态定义复盘",
@@ -240,6 +228,16 @@ export async function mockM5Api(page: Page) {
     execution: { mode: "manual", hand: "claude-code" }, revision: "rev-305",
   }) }));
   await mockLeaseApi(page);
+  // 补充说明: the Task's notes, appended by the page and read back for its 进展 timeline.
+  const notes: { comment_id: string; author: string; body: string; created_at: string }[] = [];
+  await page.route((url) => url.pathname === "/v1/work/comments", (route) => {
+    if (route.request().method() === "POST") {
+      const body = route.request().postDataJSON() as { body: string };
+      notes.push({ comment_id: `c-${notes.length + 1}`, author: "你", body: body.body, created_at: "2026-09-04T14:02:00+08:00" });
+      return route.fulfill({ status: 201, json: { ok: true, comment_id: `c-${notes.length}` } });
+    }
+    return route.fulfill({ json: { project: "algorithm_practice", task_id: "305", count: notes.length, comments: notes } });
+  });
   await page.route("**/v1/work/context?*", (route) => route.fulfill({ contentType: "application/json", body: JSON.stringify({
     schema_version: "oc.task-context-view/2", task_ref: "work://task/305",
     root_task_id: "305", scope: "task", trust: "working", context_ref: "work://task/305/context",
@@ -347,6 +345,15 @@ export function managedM8TeamTree(source: { surfaces: { id: string; catalog: { n
 export const m8TeamTreeFixture = managedM8TeamTree();
 
 export async function mockM8OperationsApi(page: Page) {
+  // A member's versions: two revisions changed it; the graph history carries why.
+  await page.route((url) => url.pathname === "/v1/graph/node-history", (route) => route.fulfill({ json: {
+    graph_id: "oc.runtime", node_id: new URL(route.request().url()).searchParams.get("node_id"), revisions: ["1", "3"] } }));
+  await page.route((url) => url.pathname === "/v1/graph/history", (route) => route.fulfill({ json: {
+    graph_id: "oc.runtime", head: "3", revisions: [
+      { revision: "3", journal_seq: "3", type: "commit", reason: "收紧来源核验", definition_digest: "sha256:3" },
+      { revision: "1", journal_seq: "1", type: "seed", reason: null, definition_digest: "sha256:1" },
+    ] } }));
+  await page.route((url) => url.pathname === "/v1/graph/revert", (route) => route.fulfill({ json: { committed: true } }));
   await page.route("**/v1/system/role-map", (route) => route.fulfill({ contentType: "application/json", body: JSON.stringify(m8RoleMapFixture) }));
   await page.route("**/v1/team/**", async (route) => {
     const path = new URL(route.request().url()).pathname;
@@ -354,17 +361,9 @@ export async function mockM8OperationsApi(page: Page) {
       await route.fulfill({ contentType: "application/json", body: JSON.stringify(m8TeamTreeFixture) });
       return;
     }
-    // Space authorities (`mockSpaceAuthorities`) own the roster, resources, drafts and ops reads.
-    if (route.request().method() === "GET" && /\/v1\/team\/(roster|resources|drafts|ops\/overview)$/.test(path)) {
+    // Space authorities (`mockSpaceAuthorities`) own the roster, resources and drafts reads.
+    if (route.request().method() === "GET" && /\/v1\/team\/(roster|resources|drafts)$/.test(path)) {
       await route.fallback();
-      return;
-    }
-    if (path.endsWith("/acquisition-sources")) {
-      await route.fulfill({ contentType: "application/json", body: JSON.stringify({ sources: [], checkers: [], executors: [] }) });
-      return;
-    }
-    if (path.endsWith("/acquisitions") && route.request().method() === "GET") {
-      await route.fulfill({ contentType: "application/json", body: JSON.stringify({ tasks: [] }) });
       return;
     }
     if (path.endsWith("/draft-graph/review")) {
@@ -379,16 +378,7 @@ export async function mockM8OperationsApi(page: Page) {
       } });
       return;
     }
-    if (path.endsWith("/learning") && route.request().method() === "GET") {
-      await route.fulfill({ contentType: "application/json", body: JSON.stringify({
-        tasks: [], recommendations: [],
-        sources: [{ id: "resident-assistant", label: "聊天 Tab 历史 Session", status: "ready" }],
-        scheduler: { name: "external-team-ops", status: "configured", resident: false },
-      }) });
-      return;
-    }
-    const id = path.includes("tasksets") ? "taskset-new" : path.includes("/routine") ? "routine-new" : path.includes("runs") ? "run-new" : "team-write";
-    await route.fulfill({ status: path.endsWith("/runs") || path.endsWith("/routines") ? 201 : 200, contentType: "application/json", body: JSON.stringify({ ok: true, [path.includes("tasksets") ? "taskset_id" : path.includes("/routine") ? "routine_id" : path.includes("runs") ? "run_id" : "decision"]: id, audit: { state: "recorded", receipt_id: `m8-${id}` } }) });
+    await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ ok: true, decision: "team-write", audit: { state: "recorded", receipt_id: "m8-team-write" } }) });
   });
 }
 
@@ -463,10 +453,10 @@ export const m9DispatchFixture = {
   agents: [
     { agent_key: "agent-claude-studio", agent: "claude", label: "Claude Code · Singapore 2",
       projects: ["algorithm_practice"], state: "on_call", wake_level: "resident",
-      last_seen_at: "2026-09-04T13:40:00+08:00", idle_seconds: 1200, registered: true },
+      last_seen_at: "2026-09-04T13:40:00+08:00", idle_seconds: 1200, registered: true, client_id: "oc-hand-claude" },
     { agent_key: "agent-codex-laptop", agent: "codex", label: "Codex",
       projects: [], state: "needs_reminder", wake_level: "human",
-      last_seen_at: null, idle_seconds: null, registered: true },
+      last_seen_at: null, idle_seconds: null, registered: true, client_id: "oc-hand-codex" },
   ],
   settings: { lease_seconds: 900, report_every_seconds: 300, unclaimed_after_seconds: 3600 },
   observed_at: "2026-09-04T14:00:00+08:00",
@@ -487,10 +477,10 @@ export async function mockDispatchApi(page: Page, dispatch: typeof m9DispatchFix
 
 const m9KnowledgeRun = {
   schema_version: "oc.reconciliation-view/1", run_ref: `rrun_${"1".repeat(32)}`,
-  owner_ref: "principal://e2e", binding_ref: null, idempotency_key: "fixture-request",
+  owner_ref: "principal://e2e", idempotency_key: "fixture-request",
   selector: { kind: "upload" },
-  scope: { coverage: "uncovered", max_sessions: 20, max_items_per_session: 100, kinds: ["human", "assistant"] },
-  target_policy: { project_ref: "project://algorithm_practice", team_candidate: null, schedule_candidate: null },
+  scope: { max_sessions: 20, max_items_per_session: 100, kinds: ["human", "assistant"] },
+  target_policy: { project_ref: "project://algorithm_practice", team_candidate: null },
   state: "awaiting_review", revision: 2,
   source_summary: [{ source_ref: "upload://fixture-conversation", title: "DP 复盘会话", candidate_items: 2 }],
   candidate_coverage: { "upload://fixture-conversation": ["evidence-1", "evidence-2"] },
@@ -507,7 +497,7 @@ const m9KnowledgeRun = {
 export const m9AgentKnowledgeFixture = {
   schema_version: "oc.agent-knowledge/1", observed_at: "2026-11-05T08:00:00Z", availability: "upload-only",
   agents: [], sources: [],
-  projects: [{ slug: "algorithm_practice", title: "algorithm_practice" }], bindings: [], runs: [],
+  projects: [{ slug: "algorithm_practice", title: "algorithm_practice" }], runs: [],
 } as const;
 
 export async function mockM9AgentApi(page: Page) {
@@ -527,6 +517,33 @@ export async function mockM9AgentApi(page: Page) {
     }
     return route.fulfill({ contentType: "application/json", body: JSON.stringify(knowledgeRun) });
   });
+  // Sessions: one Claude Code session waits for the person (its plan is the run above), one is archived.
+  const claude = { client_id: "oc-hand-claude", label: "Claude Code · Singapore 2", kind: "agent", agent_key: "agent-claude-studio" };
+  const sessions = () => {
+    const decided = knowledgeRun?.state === "finalized";
+    return [
+      { session_ref: `rrun_${"1".repeat(32)}`, title: "DP 复盘会话", session_at: "2026-11-05T08:00:00Z", agent: claude,
+        project: "algorithm_practice", summary: "比较三道题的状态定义耗时", outputs: [{ kind: "page", ref: null, title: "复盘", state: decided ? "written" : "planned" }],
+        status: decided ? "archived" : "pending", status_label: decided ? "已归档" : "待你批准", state: decided ? "finalized" : "awaiting_review",
+        plan_digest: "a".repeat(64), allowed_decisions: decided ? [] : ["approve_exact", "dismiss", "request_changes", "abort"],
+        created_at: "2026-11-05T08:00:00Z", updated_at: "2026-11-05T08:00:01Z" },
+      { session_ref: `rrun_${"4".repeat(32)}`, title: "随手问的 Git 用法", session_at: "2026-11-01T08:00:00Z", agent: claude,
+        project: null, summary: "没有值得留下的内容", outputs: [], status: "not_archived", status_label: "不归档", state: "dismissed",
+        plan_digest: null, allowed_decisions: [], created_at: "2026-11-01T08:00:00Z", updated_at: "2026-11-01T08:00:00Z" },
+    ];
+  };
+  await page.route((url) => url.pathname === "/v1/reconciliation/sessions", (route) => {
+    const client = new URL(route.request().url()).searchParams.get("client_id") ?? "";
+    const rows = sessions().filter((row) => !client || row.agent.client_id === client);
+    return route.fulfill({ json: { schema_version: "oc.agent-sessions/1", client_id: client || null, agent_key: null, count: rows.length, sessions: rows } });
+  });
+  await page.route((url) => url.pathname === "/v1/agent/self", (route) => {
+    const client = new URL(route.request().url()).searchParams.get("client_id") ?? "";
+    const known = client === "oc-hand-claude";
+    return route.fulfill({ json: { schema_version: "oc.agent-self-description/1", client_id: client, agent_key: known ? "agent-claude-studio" : "",
+      path: "agents/agent-claude-studio/self.md", exists: known, text: "", skills: known ? "代码评审、写测试、前端设计" : "",
+      connections: known ? "GitHub、浏览器、这台电脑的文件" : "", etag: known ? "self-1" : null, modified_at: known ? "2026-11-04T08:00:00Z" : null } });
+  });
   await mockDispatchApi(page);
 }
 
@@ -538,7 +555,7 @@ export async function mockM6TodayApi(page: Page) {
     source_event_key: "fixture-health", message_type: "operations.component.red",
     kind: "action_required", priority: "high", summary: "决定是否调整动态规划训练配比",
     instruction: "核对三道题的状态定义耗时，再记录判断。",
-    subject_refs: ["project://algorithm_practice"], evidence_refs: ["project-intent://algorithm_practice/A-00000000A002"],
+    subject_refs: ["project://algorithm_practice"], evidence_refs: ["project://algorithm_practice/context/resources/notes.md"],
     completion_policy: "source", state: "open", occurred_at: "2026-09-01T20:30:00+08:00",
     received_at: "2026-09-01T20:30:01+08:00", resolved_at: null, withdrawn_at: null,
     withdraw_reason: null, revision: 1, payload_digest: "a".repeat(64),

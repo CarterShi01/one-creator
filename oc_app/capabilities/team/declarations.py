@@ -2,11 +2,7 @@
 
 from functools import cache
 
-from oc_app.modules.team.api import (
-    HandDescriptor,
-    McpBindingDescriptor,
-    ProfileDescriptor,
-)
+from oc_app.modules.team.api import HandDescriptor, ProfileDescriptor
 
 from . import bodies
 from .hands import HANDS
@@ -21,7 +17,6 @@ def profile_descriptors() -> tuple[ProfileDescriptor, ...]:
 def profile_descriptor(profile) -> ProfileDescriptor:
     """Project an existing compiled/authored Profile without constructing another."""
     declared = type(profile)
-    bindings = tuple(binding.to_dict() for binding in declared.mcp_bindings)
     return ProfileDescriptor(
             name=profile.name,
             hand=declared.hand.name,
@@ -32,12 +27,9 @@ def profile_descriptor(profile) -> ProfileDescriptor:
             fallback_hands=tuple(hand.name for hand in declared.fallback_hands),
             skills=tuple(sorted(skill.name for skill in profile.skills)),
             connectors=tuple(sorted(declared.connectors)),
-            mcp_bindings=tuple(McpBindingDescriptor(
-                binding_id=item["binding_id"], target=item["target"],
-                route=item["route"], role_ref=item["role_ref"],
-                contract_digest=item["contract_digest"], tool_count=item["tool_count"],
-                exposure=item["exposure"], required=item["required"],
-            ) for item in bindings),
+            # External MCP bindings were removed in 2026-11; the field stays
+            # (always empty) because stored Profile metadata requires it.
+            mcp_bindings=(),
             plugins=tuple(sorted(declared.plugins)),
             is_orchestrator=any(skill.name == "kanban-orchestrator" for skill in profile.skills),
             compatible_harnesses=tuple(sorted(declared.hand.harnesses)),

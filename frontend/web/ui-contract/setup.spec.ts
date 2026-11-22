@@ -172,7 +172,7 @@ for (const fixture of ["missing", "html-fallback", "cross-origin", "credential-u
   });
 }
 
-test("private Agent drawer uses its configured selected OC, with no hardcoded official-instance fallback", async ({ page }) => {
+test("private 接入新 Agent tab uses its configured selected OC, with no hardcoded official-instance fallback", async ({ page }) => {
   await mockProbeApi(page);
   await mockM5Api(page);
   // The selected OC is the deployment's announced public origin (`/v1/server-info`).
@@ -181,9 +181,8 @@ test("private Agent drawer uses its configured selected OC, with no hardcoded of
     official_origin: "https://contextoctopus.example", public_origin: "https://selected.example.test",
   } }));
   await mockDispatchApi(page);
-  await page.goto("/cockpit?v=agent&agent_view=connections");
-  await page.getByRole("button", { name: "＋ 接入 Agent" }).click();
-  const drawer = page.getByRole("complementary", { name: "接入 Agent" });
+  await page.goto("/cockpit?v=agent&agent_view=connect");
+  const drawer = page.getByRole("region", { name: "接入 Agent" });
   // The exact commands come first, built from the selected OC's own address.
   await expect(drawer.locator('[data-agent="claude"] code')).toHaveText("claude mcp add --transport http oc https://selected.example.test/mcp");
   await expect(drawer.locator('[data-agent="codex"] code')).toContainText("codex mcp add oc --url https://selected.example.test/mcp");

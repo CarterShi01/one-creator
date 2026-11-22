@@ -1,4 +1,4 @@
-"""Unified scope, exact review and Coverage commit contract."""
+"""Upload-only scope and exact review contract."""
 
 from __future__ import annotations
 
@@ -68,7 +68,6 @@ async def check() -> None:
         upload = {"name": "design.json", "content": conversation()}
         preview = service.request(
             selector={"kind": "upload"}, upload=upload,
-            scope={"coverage": "uncovered"},
             target_policy={"project_ref": "project://one-creator"},
             idempotency_key="request-1",
         )
@@ -79,7 +78,9 @@ async def check() -> None:
         with runtime.relational.read() as connection:
             run_doc = connection.execute("SELECT doc FROM reconcile_run").fetchone()["doc"]
             assert "Update this session" not in run_doc
-            assert connection.execute("SELECT count(*) FROM reconcile_coverage").fetchone()[0] == 0
+            tables = {row[0] for row in connection.execute(
+                "SELECT name FROM sqlite_master WHERE type='table'")}
+            assert not tables & {"reconcile_binding", "reconcile_coverage"}
 
         try:
             await service.decide(run_ref=preview["run_ref"], plan_digest="0" * 64,
@@ -107,28 +108,33 @@ async def check() -> None:
         )
         assert replay["run_ref"] == preview["run_ref"]
 
-        incremental = service.request(
+        # Uploading the same content again plans the same exact operation, and
+        # applying it finds the deterministic artifact instead of writing twice.
+        again = service.request(
             selector={"kind": "upload"}, upload=upload,
             target_policy={"project_ref": "project://one-creator"},
             idempotency_key="request-2",
         )
-        assert incremental["state"] == "finalized"
-        assert incremental["plan"]["operations"][0]["action"] == "skip_evidence"
-        checkpoint = service.repository.coverage("principal://founder", source_ref)
-        assert checkpoint is not None and len(checkpoint.committed_item_refs) == 2
-
-        rescan = service.request(
-            selector={"kind": "upload"}, upload=upload,
-            scope={"coverage": "all_available"},
-            target_policy={"project_ref": "project://one-creator"},
-            idempotency_key="request-all-available",
-        )
-        rescanned = await service.decide(
-            run_ref=rescan["run_ref"], plan_digest=rescan["plan_digest"],
+        assert again["state"] == "awaiting_review"
+        assert again["plan"]["operations"] == preview["plan"]["operations"]
+        reapplied = await service.decide(
+            run_ref=again["run_ref"], plan_digest=again["plan_digest"],
             decision="approve_exact",
         )
         assert len(projects.resources) == 1
-        assert rescanned["receipts"][0]["result"]["deduped"] is True
+        assert reapplied["receipts"][0]["result"]["deduped"] is True
+
+        # An upload with nothing selectable finishes without a review.
+        hidden_only = json.dumps({"mapping": {"sys": {"message": {
+            "id": "sys", "author": {"role": "system"},
+            "content": {"parts": ["private chain"]}, "create_time": 0}}}})
+        empty = service.request(
+            selector={"kind": "upload"}, upload={"name": "hidden.json", "content": hidden_only},
+            target_policy={"project_ref": "project://one-creator"},
+            idempotency_key="request-empty",
+        )
+        assert empty["state"] == "finalized"
+        assert empty["plan"]["operations"][0]["payload"]["reason"] == "no-new-evidence"
 
         # OC reads no Agent Sessions: every other source kind is refused.
         for selector in ({"kind": "session", "session_ref": "session-1"},
@@ -141,6 +147,7 @@ async def check() -> None:
                 raise AssertionError(f"a {selector['kind']} source was accepted")
         overview = service.overview()
         assert overview["availability"] == "upload-only" and overview["sources"] == []
+        assert "bindings" not in overview and overview["runs"]
 
         chatgpt = json.dumps({"mapping": {
             "sys": {"message": {"id": "sys", "author": {"role": "system"},
@@ -150,10 +157,10 @@ async def check() -> None:
                                    "content": {"parts": ["Design a durable knowledge sync."]},
                                    "create_time": 1}},
             "assistant": {"message": {"id": "assistant", "author": {"role": "assistant"},
-                                        "content": {"parts": ["Use Coverage checkpoints."]},
+                                        "content": {"parts": ["Use exact review plans."]},
                                         "create_time": 2}},
         }})
-        # OC does not create schedules: a target that asks for one is refused.
+        # OC does not create schedules: a target that asks for one is not accepted.
         try:
             service.request(
                 selector={"kind": "upload"},
@@ -165,7 +172,7 @@ async def check() -> None:
                 idempotency_key="chatgpt-upload-0",
             )
         except ValueError as error:
-            assert "schedule-retired" in str(error)
+            assert "schedule_candidate" in str(error)
         else:
             raise AssertionError("a schedule candidate must be refused")
         uploaded = service.request(
@@ -176,7 +183,7 @@ async def check() -> None:
         )
         body = uploaded["plan"]["operations"][0]["payload"]["body"]
         assert "Design a durable knowledge sync" in body
-        assert "Use Coverage checkpoints" in body
+        assert "Use exact review plans" in body
         assert "hidden instruction" not in body
         assert uploaded["source_summary"][0]["retention"].startswith("request-scoped")
         assert [row["action"] for row in uploaded["plan"]["operations"]] == [
@@ -199,24 +206,28 @@ async def check() -> None:
         )
         assert uploaded_final["state"] == "finalized"
         assert service.team_api.drafts[0]["source"].startswith("reconciliation:")
-        assert "Design a durable knowledge sync" in service.team_api.drafts[0]["body"]
-        assert "hidden instruction" not in service.team_api.drafts[0]["body"]
+        # The Team draft carries only the requested change (a Team graph draft in
+        # a managed Team); the uploaded evidence stays in the reviewed plan.
+        assert service.team_api.drafts[0]["body"] == "source: reconciliation\nstatus: candidate\n"
+        assert "依据这次会话上传的" in service.team_api.drafts[0]["effect"]
+        assert "Design a durable knowledge sync" not in service.team_api.drafts[0]["body"]
 
+        # A managed Team refuses a Team change it could never apply, before any plan exists.
+        service.team_api.check_draft_body = lambda body: (_ for _ in ()).throw(
+            ValueError("Team draft body must be an oc.team-graph-draft/1 YAML document"))
         try:
-            await service.put_binding(
-                selector={"kind": "agent", "agent_ref": "codex"},
-                target_policy={"project_ref": "project://one-creator"},
-                authorization_ref="authorization://founder/reconciliation",
-            )
+            service.request(selector={"kind": "upload"}, upload={"name": "x", "content": "y"},
+                            target_policy={"team_candidate": {}}, idempotency_key="free-form-team")
         except ValueError as error:
-            assert "only uploaded sources" in str(error)
+            assert "oc.team-graph-draft/1" in str(error)
         else:
-            raise AssertionError("a continuous binding to Agent Sessions was accepted")
+            raise AssertionError("an unapplicable Team change must be refused up front")
+        assert service.repository.replay("principal://founder", "free-form-team") is None
 
 
 def main() -> int:
     asyncio.run(check())
-    print("reconciliation contract: unified scope, exact review and Coverage commit pass")
+    print("reconciliation contract: upload-only scope and exact review pass")
     return 0
 
 

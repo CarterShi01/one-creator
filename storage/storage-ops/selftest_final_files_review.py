@@ -1,14 +1,11 @@
 """P5 real local File/Usage contracts, including unprivileged bind-RO reads."""
-import json
 import os
 from pathlib import Path
 import subprocess
 import sys
 import tempfile
-import threading
 import unittest
 from unittest.mock import patch
-from http.server import BaseHTTPRequestHandler, HTTPServer
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
@@ -101,104 +98,6 @@ class FilesReview(unittest.TestCase):
         self.assertEqual((self.root / 'a').stat().st_ino, receipt['source_identity'][1])
         with self.assertRaises(FileExistsError): files.move('a', 'b')
         self.assertEqual(files.read('b')['data'], b'body')
-
-    def test_public_resolver_authorized_once_no_metadata_on_denial(self):
-        from oc_app.modules.project.context_storage import ProjectContextStorage
-        calls = []
-        def deny(*args):
-            raise PermissionError('denied')
-        denied = ProjectContextStorage(authorize=deny,
-            policy=lambda s: self.fail('policy metadata leaked'), workspace=lambda s: self.fail('workspace leaked'))
-        with self.assertRaises(PermissionError): denied.resolve('demo', 'design')
-        allowed = ProjectContextStorage(authorize=lambda *args: calls.append(args) or 'founder',
-            require_content_ready=lambda: self.fail('metadata resolution required content readiness'))
-        self.assertEqual(allowed.resolve('demo', 'design')['location'], 'project-resource')
-        self.assertEqual(calls, [('demo', False)])
-
-    def test_public_discovery_without_file_activation_and_internal_authorize_once(self):
-        from oc_app.tests.content_fixture import content_fixture
-        from oc_app.modules.project.context_storage import ProjectContextStorage
-        from oc_app.modules.project.domain import ProjectDocumentPolicy
-        from oc_app.modules.project.application import ProjectApplication
-        from oc_app.capabilities.project.knowledge_tools import ResolveDocumentTarget
-        from types import SimpleNamespace
-        import asyncio
-        before = sorted(str(p) for p in self.root.rglob('*'))
-        calls = []
-        policy = ProjectDocumentPolicy(design={'location':'project-git'})
-        store = ProjectContextStorage(authorize=lambda *args: calls.append(args) or 'founder',
-                    policy=lambda slug:policy, workspace=lambda slug:{'workspace':'/native/demo', 'verification':'confirmed'})
-        app = ProjectApplication(None, context_storage=store)
-        tool = ResolveDocumentTarget(); tool.channels = SimpleNamespace(project_api=app)
-        self.assertEqual(asyncio.run(tool.invoke('demo', 'design', 'a.md'))['relative_path'], 'docs/design/a.md')
-        self.assertEqual(calls, [('demo', False)])
-        calls.clear()
-        with self.assertRaisesRegex(RuntimeError, 'content storage is not ready'):
-            store.read('demo', 'design/a.md', byte_budget=10)
-        self.assertEqual(calls, [('demo', False)])
-        self.assertEqual(before, sorted(str(p) for p in self.root.rglob('*')))
-        with content_fixture(self.root / 'content') as content:
-            store = ProjectContextStorage(
-                authorize=lambda *args: calls.append(args) or 'founder',
-                policy=lambda slug: policy,
-                workspace=lambda slug: {'workspace': '/native/demo', 'verification': 'confirmed'},
-                context_factory=content.project_context_factory,
-                require_content_ready=content.store.require_ready)
-            calls.clear()
-            self.assertEqual(store.list('demo', 'design')['target']['workspace'], '/native/demo')
-            self.assertEqual(calls, [('demo', False)])
-            calls.clear()
-            with self.assertRaisesRegex(ValueError, 'native workspace'):
-                store.read('demo', 'design/a.md', byte_budget=10)
-            self.assertEqual(calls, [('demo', False)])
-
-    def test_counters_partial_full_observed_reset_and_stale_generation(self):
-        from oc_app.tests.team_sql_fixture import fixture
-        from oc_app.modules.team.adapters.sql_usage import UsageStore
-        with fixture() as runtime:
-            store = UsageStore(factory=runtime.relational)
-            def collect(value):
-                return store.counters(source='explicit-instance', observed=store.cursor('explicit-instance'),
-                                      current=value, kind='skill', hand='fixture')
-            collect({'a':5, 'b':8}); collect({'a':6}); collect({})
-            self.assertEqual(collect({'a':6, 'b':10}), {'b':2})
-            self.assertEqual(collect({'a':1, 'b':2}), {'a':1, 'b':2})
-            self.assertEqual(store.usage_counts(), {'a':7, 'b':12})
-            stale = store.cursor('explicit-instance'); collect({'a':2})
-            with self.assertRaises(ValueError):
-                store.counters(source='explicit-instance', observed=stale, current={'a':0}, kind='skill', hand='fixture')
-            self.assertEqual(store.usage_counts(), {'a':8, 'b':12})
-
-    def test_real_public_http_composition_frozen_and_multisource(self):
-        from oc_app.tests.team_sql_fixture import fixture
-        from oc_app.bootstrap.operations import build_team_operations
-        from oc_app.modules.team.adapters import otel_usage
-        class Handler(BaseHTTPRequestHandler):
-            def do_GET(self):
-                assert self.path == '/v1/usage/skills'
-                self.send_response(200); self.end_headers()
-                self.wfile.write(json.dumps({'ok':True,'profiles':{'base':{'skill':{'use_count':4}}}}).encode())
-            def log_message(self, *args): pass
-        server = HTTPServer(('127.0.0.1', 0), Handler)
-        thread = threading.Thread(target=server.serve_forever); thread.start()
-        try:
-            with fixture() as runtime:
-                env = {'OC_HERMES_PROVIDER_URL':f'http://127.0.0.1:{server.server_port}', 'OC_USAGE_HERMES_SOURCE':'instance-a'}
-                with patch.dict(os.environ, env, clear=True):
-                    a = build_team_operations(storage_catalog=runtime.catalog, sql_runtime=runtime)
-                    os.environ['OC_USAGE_HERMES_SOURCE'] = 'instance-b'
-                    b = build_team_operations(storage_catalog=runtime.catalog, sql_runtime=runtime)
-                    os.environ['OC_HERMES_PROVIDER_URL'] = 'http://127.0.0.1:1'
-                    self.assertNotIn('hermes', dict(a.usage_sweep.adapters))
-                    self.assertNotIn('hermes', dict(b.usage_sweep.adapters))
-                with patch.dict(os.environ, {}, clear=True):
-                    missing = build_team_operations(storage_catalog=runtime.catalog, sql_runtime=runtime)
-                    self.assertNotIn('hermes', dict(missing.usage_sweep.adapters))
-                    with self.assertRaises(ValueError): missing.run_otel_ingest([])
-                with self.assertRaises(ValueError): otel_usage.ingest({}, store=a.usage)
-        finally:
-            server.shutdown(); thread.join(10); server.server_close()
-            self.assertFalse(thread.is_alive())
 
 
 if __name__ == '__main__':

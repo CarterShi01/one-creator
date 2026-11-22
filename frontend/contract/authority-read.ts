@@ -59,15 +59,6 @@ export interface AuthorityReadSet {
   means a sick service (go restart it). Different fixes, kept apart. */
   infra: { buckets: Record<string, InfraAtom[]>; findings?: string[] };
   projects: ProjectRecord[];
-  /**
-   * Per-project intent graph index, keyed by project slug (ADR 0109).
-   *
-   * Absent or `null` means the whole source is unreachable; `{}` means it was
-   * queried and no project's graph could be read (an unbound store lands here);
-   * a slug missing from a present record means that one project is unreadable.
-   * An entry with `nodes: []` is the only shape meaning "confirmed empty".
-   */
-  project_intents?: Record<string, ProjectIntentGraph> | null;
   /** Receipt-only Storage administration health; Doctor is never run by page requests. */
   storage?: StorageHealthProjection | null;
   team: {
@@ -94,62 +85,6 @@ export interface SchedulerProjection {
   ticker_alive: boolean;
   last_tick_at: number | null;
   running_count: number;
-}
-
-/**
- * One Project Intent node, index row only (ADR 0109).
- *
- * `body` is deliberately absent and must stay absent: it is the node's prose,
- * and putting it here would broadcast every node's full text on every page query
- * refresh. Bodies
- * travel one node at a time through the on-demand read endpoint.
- */
-export interface ProjectIntentNode {
-  /** `project-intent://<project>/<node-id>`; the id prefix encodes the kind. */
-  ref: string;
-  kind: "intent" | "constraint" | "assumption" | "decision" | "evidence";
-  state: "proposed" | "accepted" | "rejected" | "superseded" | "archived";
-  title: string;
-  /** Assumption-only. An `unknown` or `refuted` premise is the single most
-  decision-worthy thing on this surface. */
-  truth?: "unknown" | "supported" | "refuted";
-  /** Intent-only. */
-  refinement_mode?: "all" | "any";
-  /** Display order among siblings; expresses neither dependency nor authority. */
-  ordinal?: number;
-  /** Server-side CAS version, starting at 1. */
-  revision?: number;
-}
-
-export interface ProjectIntentEdge {
-  source: string;
-  relation: "refined_by" | "constrained_by" | "supported_by" | "conflicts_with" | "supersedes";
-  target: string;
-}
-
-/**
- * One Project's intent graph index (ADR 0109) — what this project is trying to
- * approach, which boundaries are inviolable, which judgements are still only
- * premises, and which decisions have taken effect.
- *
- * Declaration-write proposals use a separate command contract and never enter
- * this metadata graph.
- *
- * A project **missing from the containing record** means its graph could not be
- * read (unreachable source, unbound store, or out of scope). An entry present
- * with `nodes: []` means the authority confirms this project has no intent
- * nodes. The two must render differently: showing "unreadable" as "has no
- * intent" is the same class of lie as reporting an unwired board as zero cards.
- */
-export interface ProjectIntentGraph {
-  project_ref: string;
-  fingerprint: string;
-  nodes: ProjectIntentNode[];
-  edges: ProjectIntentEdge[];
-  /** Accepted intents nothing else refines — the roots to render the tree from. */
-  root_intents: string[];
-  /** Graph self-check failures: cycles, cross-project edges, illegal target kinds. */
-  errors: string[];
 }
 
 export interface StorageHealthItem {
@@ -210,21 +145,12 @@ export interface TeamPortalRaw {
 	  roles?: TeamRoleRaw[];
 	  resources?: TeamResourceRaw[];
 	  drafts?: TeamResourceDraftRaw[];
-	  ops?: TeamOpsRaw;
 	  health?: {
     orphans?: string[];
     thin_roles?: { name: string; len: number }[];
     no_desc?: string[];
     dup_desc?: string[];
   };
-}
-
-export interface TeamOpsRaw {
-  providers?: Array<Record<string, unknown>>;
-  runs?: Array<Record<string, unknown>>;
-  routines?: Array<Record<string, unknown>>;
-  tasksets?: Array<Record<string, unknown>>;
-  stats?: { candidates?: number; active_routines?: number; reviewed_tasksets?: number };
 }
 
 export interface TeamResourceDraftRaw {

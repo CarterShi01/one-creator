@@ -46,7 +46,7 @@ export async function searchCommandContent(query: string, signal: AbortSignal): 
       matches.set(resource.ref, {
         id: resource.ref, label: resource.name, detail: "项目资料",
         href: task ? taskDetailHref(task[1]!) : `/cockpit?${new URLSearchParams({
-          v: "projects", obj: `project:${resource.project}`, ptab: "content", doc: resource.ref,
+          v: "projects", obj: `project:${resource.project}`, doc: resource.ref,
         })}`,
       });
     }

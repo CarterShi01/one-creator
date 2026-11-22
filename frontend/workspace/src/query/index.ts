@@ -7,6 +7,20 @@ export { queryKeys } from "./keys";
 export { actionsApi, actionsQueries } from "./actions.api";
 export { actionSentence, actionsFor, actionTargetLabel } from "./views/agent-actions";
 export type { ActionTarget } from "./views/agent-actions";
+export {
+  actionCommandDetail, actionCommandId, actionGlyph, actionGroupOf, actionKindOf, actionOrderOf,
+  emptyStateAction, ribbonActions, ribbonGroups, ribbonSentence, RIBBON_GROUP_LABELS,
+} from "./views/resource-actions";
+export type { ResourceModule, RibbonGroup } from "./views/resource-actions";
+export {
+  filterReview, REVIEW_KIND_LABELS, reviewFromAttention, reviewFromDrafts, reviewFromSessions,
+} from "./views/resource-review";
+export type { ReviewItem, ReviewKind, ReviewObject } from "./views/resource-review";
+export {
+  activityFromAgentChanges, activityFromHistory, activityPath, actorLabel, changeNotices, filterActivity,
+  freshPaths, markReceipts, whenLabel,
+} from "./views/resource-activity";
+export type { ActivityEntry, ChangeNotice } from "./views/resource-activity";
 export { probeQueries } from "./probe.queries";
 export { spaceApi } from "./space.api";
 export { spaceQueries } from "./space.queries";
@@ -31,9 +45,8 @@ export { agentKnowledgeQueries } from "./agent-knowledge.queries";
 export { notificationsApi } from "./notifications.api";
 export type { NotificationCapabilities, NotificationSubscriptionSummary } from "./notifications.api";
 export { operationsApi } from "./operations.api";
-export { acquisitionApi, acquisitionKeys } from "./acquisition.api";
 export { operationsQueries } from "./operations.queries";
-export type { GraphDiff, GraphHistory, GraphRevision, GraphStatus, TeamEvolutionRequest, TeamGraphReview, TeamGraphReviewResult, TeamRoutineRequest, TeamTasksetRequest } from "./operations.api";
+export type { GraphDiff, GraphHistory, GraphRevision, GraphStatus } from "./operations.api";
 export { agentConnectCommands, agentConnectSentence, autopilotInstallCommand, durationLabel, instantLabel, leaseStateLabel, machineLoadLabel, reachabilityLabel, taskDetailHref, taskFromRef, taskProjectLabel, unattendedMachines, type AgentConnectCommand } from "./views/dispatch";
 export { mobileNextQueries } from "./mobile-next.queries";
 export type { MutationReceipt, RemoteState } from "@frontend/frontend-core";

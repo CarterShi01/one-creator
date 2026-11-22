@@ -1,20 +1,28 @@
 from .model import (
-    CoverageCheckpoint,
+    MAX_SUMMARY_CHARS,
+    MAX_UPLOAD_BYTES,
     ReconcileOperation,
     ReconcilePlan,
     ReconcileRun,
     ReconcileScope,
-    ScheduleCandidatePolicy,
+    SessionAgent,
     SourceSelector,
-    SyncBinding,
     TargetPolicy,
     TeamCandidatePolicy,
     canonical_digest,
 )
+from .sessions import agent_key, session_view
+from .self_description import (
+    MAX_SECTION_CHARS,
+    parse_self_description,
+    render_self_description,
+    self_description_path,
+)
 
 __all__ = [
-    "CoverageCheckpoint", "ReconcileOperation", "ReconcilePlan", "ReconcileRun",
-    "ReconcileScope", "ScheduleCandidatePolicy", "SourceSelector", "SyncBinding",
-    "TargetPolicy", "TeamCandidatePolicy",
-    "canonical_digest",
+    "MAX_SECTION_CHARS", "MAX_SUMMARY_CHARS", "MAX_UPLOAD_BYTES",
+    "ReconcileOperation", "ReconcilePlan", "ReconcileRun", "ReconcileScope",
+    "SessionAgent", "SourceSelector", "TargetPolicy", "TeamCandidatePolicy",
+    "agent_key", "canonical_digest", "parse_self_description",
+    "render_self_description", "self_description_path", "session_view",
 ]

@@ -95,7 +95,6 @@ def check() -> None:
             assert services.project_api.get_project("apollo")["slug"] == "apollo"
             for operation in (
                 lambda: services.project_api.get_project("secret"),
-                lambda: services.project_intent_api.read_graph("secret"),
                 lambda: services.project_api.revise_project(
                     slug="apollo", expected_revision=1, title="Denied",
                 ),
@@ -106,9 +105,6 @@ def check() -> None:
                 lambda: services.work_api.update_task(loose_task["id"], title="member cannot edit"),
                 lambda: services.work_api.create_task("member cannot create"),
                 lambda: services.work_lease_api.set_dispatch_pause(True, project="apollo"),
-                lambda: services.project_workspace_api.set_workspace(
-                    project="apollo", machine_ref="machine://missing", workspace="/tmp",
-                ),
                 lambda: services.work_lease_api.claim_task("1", "codex", project="apollo"),
                 lambda: services.work_lease_api.claim_task(loose_task["id"], "codex"),
             ):

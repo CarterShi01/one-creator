@@ -17,16 +17,10 @@ import storage  # noqa: E402
 
 def paths(*, catalog=None, runtime=None):
     from oc_app.bootstrap.storage import configure_storage
-    from oc_app.modules.team.adapters.sql_usage import UsageStore
     catalog, runtime = configure_storage(catalog=catalog, runtime=runtime,
         path=runtime.relational.path if runtime is not None else None)
-    results, at = UsageStore(factory=runtime.relational).read_state()
-    # A failed probe is not a healthy fresh sweep.
-    healthy = results is not None and not any('__error__' in v for v in results.values())
-    return (
-        catalog.location("storage.repository", purpose="admin").path,
-        str(int(at) if healthy else 0),
-    )
+    # The usage sweep this heartbeat also watched was removed in 2026-11 (round one, D10).
+    return (catalog.location("storage.repository", purpose="admin").path,)
 
 
 def main():

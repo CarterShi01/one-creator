@@ -19,6 +19,15 @@ test("a page offers its module's own actions, or those of the selected resource"
   assert.deepEqual(actionsFor(actions, "message"), []);
 });
 
+test("direct actions never become copy buttons", () => {
+  const withDirect = [...actions,
+    { ref: "project/archive", module: "project", name: "archive", title: "归档", target: "project", sentence: "",
+      kind: "direct", group: "organize", hint: "", command: "project.archive", order: 70 },
+    { ...actions[0], kind: "agent", group: "organize", hint: "", command: "", order: 10 }];
+  assert.deepEqual(actionsFor(withDirect, "project", { kind: "project", id: "oc" }).map((action) => action.name),
+    ["organize", "organize"]);
+});
+
 test("the sentence names the resource by title and identifier", () => {
   const target = { kind: "project", id: "one-creator", title: "One Creator" };
   assert.equal(actionTargetLabel(target), "One Creator（one-creator）");

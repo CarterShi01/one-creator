@@ -12,7 +12,7 @@ class MessageDefinition:
     priority: str
     completion_policy: str
     #: The module whose page a person opens to deal with it: ``work``,
-    #: ``project``, ``team``, ``system`` or ``automation``.
+    #: ``project``, ``team``, ``agent``, ``system`` or ``automation``.
     module: str = "automation"
     #: True when the content came from outside OC. Such text is data only.
     external: bool = False
@@ -48,6 +48,10 @@ MESSAGE_TYPES: dict[str, MessageDefinition] = {
     "work.change": MessageDefinition(
         "work.changes", "update", "low", "acknowledge", "work",
     ),
+    # An Agent archived one of its sessions or rewrote its self-description.
+    "agent.change": MessageDefinition(
+        "agent.changes", "update", "low", "acknowledge", "agent",
+    ),
     "operations.component.red": MessageDefinition(
         "operations.health", "action_required", "high", "source", "system",
     ),
@@ -65,7 +69,7 @@ MESSAGE_TYPES: dict[str, MessageDefinition] = {
 KINDS = frozenset({"action_required", "update"})
 PRIORITIES = frozenset({"urgent", "high", "normal", "low"})
 STATES = frozenset({"open", "resolved", "withdrawn"})
-MODULES = frozenset({"work", "project", "team", "system", "automation"})
+MODULES = frozenset({"work", "project", "team", "agent", "system", "automation"})
 
 
 def definition_for(message_type: str, producer_id: str) -> MessageDefinition:

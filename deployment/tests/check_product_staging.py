@@ -75,11 +75,10 @@ def main():
                 compile((destination / name).read_bytes(), name, "exec")
         for name in ["storage/adapters/filesystem.py", "storage/files.py",
                      "oc_app/bootstrap/owner_import.py", "oc_app/modules/account/adapters/migration.py",
-                     "oc_app/modules/team/adapters/migration.py", "oc_app/modules/team/adapters/usage_migration.py",
+                     "oc_app/modules/team/adapters/migration.py",
                      "oc_app/modules/project/context_genres.yaml", "hands/adapters/agents.json",
                      "oc_app/runtime/graph-seed.runtime.json",
-                     "storage/core/layout.yaml", "storage/core/layout.schema.json",
-                     "docs/reference/team-sources/sources.yaml"]:
+                     "storage/core/layout.yaml", "storage/core/layout.schema.json"]:
             assert name in receipt["files"], name
         sys.path.insert(0, str(ROOT / "tools/verification"))
         from product_artifact_gate import inspect_files

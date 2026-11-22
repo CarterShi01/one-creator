@@ -12,7 +12,7 @@ from oc_app.platform.resource_changes import ChangePublisher
 
 from ..domain.knowledge_promotion import KnowledgePromotion
 from ..policies.knowledge_promotion import (
-    application_manifest, promotion_decision, provenance_body,
+    promotion_decision, promotion_target, provenance_body,
 )
 
 
@@ -77,11 +77,11 @@ class ProjectKnowledgeApplication:
         selected_title = str(title or "").strip()
         if not selected_title:
             raise ValueError("knowledge promotion title is required")
-        target = self.project_context.resolve(slug, str(genre), str(path))
         decision = promotion_decision(
             task_id=str(task["id"]), genre=str(genre), path=str(path),
-            source_refs=source_refs, target=target,
+            source_refs=source_refs,
         )
+        target = promotion_target(project=slug, genre=str(genre), path=decision["path"])
         task_ref = str(task["ref"])
         for source_ref in decision["source_refs"]:
             source = self.work.read_context(task_ref, ref=source_ref)
@@ -165,60 +165,26 @@ class ProjectKnowledgeApplication:
             "decision_note": str(note or "").strip() or None,
         }
         if action == "approve":
+            if value.target_location != "project-resource":
+                # Only rows written before 2026-11 can carry the retired Git target.
+                raise RuntimeError("the Project Git document target was removed; propose again")
             content = self._application_body(value)
-            if value.target_location == "project-resource":
-                self._write_project_resource(value, content)
-                changes.update({
-                    "state": "applied",
-                    "receipt": {
-                        "schema_version": "oc.project-knowledge-receipt/1",
-                        "promotion_id": value.promotion_id,
-                        "target_ref": value.target_ref,
-                        "document_digest": hashlib.sha256(content.encode()).hexdigest(),
-                        "applied_by": actor.principal_id, "applied_at": stamp,
-                        "location": "project-resource",
-                    },
-                })
-            else:
-                changes["application_manifest"] = application_manifest(
-                    promotion_id=value.promotion_id, project=value.project,
-                    target=value.target, content=content, source_refs=value.source_refs,
-                )
+            self._write_project_resource(value, content)
+            changes.update({
+                "state": "applied",
+                "receipt": {
+                    "schema_version": "oc.project-knowledge-receipt/1",
+                    "promotion_id": value.promotion_id,
+                    "target_ref": value.target_ref,
+                    "document_digest": hashlib.sha256(content.encode()).hexdigest(),
+                    "applied_by": actor.principal_id, "applied_at": stamp,
+                    "location": "project-resource",
+                },
+            })
         updated = KnowledgePromotion.model_validate(value.model_copy(update=changes).model_dump())
         self.repository.update(updated, expected_revision=value.revision)
         emit_change(self.changes, "project", f"project://{value.project}")
         self._resolve_message(updated)
-        return self._result(updated, deduped=False, ensure_message=False)
-
-    def record_receipt(self, promotion_id: str, *, receipt: dict,
-                       expected_revision: int) -> dict:
-        value = self._promotion(promotion_id, write=True)
-        if value.state != "approved" or value.target_location != "project-git":
-            raise RuntimeError("only an approved Project Git promotion accepts a receipt")
-        if value.revision != int(expected_revision):
-            raise RuntimeError("knowledge promotion revision conflict")
-        manifest = dict(value.application_manifest or {})
-        document = dict(receipt or {})
-        checks = {
-            "schema_version": "oc.project-knowledge-receipt/1",
-            "promotion_id": value.promotion_id,
-            "manifest_digest": manifest.get("manifest_digest"),
-            "target_ref": value.target_ref,
-            "document_digest": manifest.get("document_digest"),
-        }
-        if any(document.get(name) != expected for name, expected in checks.items()):
-            raise ValueError("knowledge promotion receipt does not match its manifest")
-        commit = str(document.get("commit") or "").strip()
-        if not commit or len(commit) > 128:
-            raise ValueError("knowledge promotion receipt requires a Git commit")
-        stamp = self.clock()
-        normalized = {**document, "applied_at": str(document.get("applied_at") or stamp)}
-        updated = KnowledgePromotion.model_validate(value.model_copy(update={
-            "state": "applied", "receipt": normalized,
-            "revision": value.revision + 1, "updated_at": stamp,
-        }).model_dump())
-        self.repository.update(updated, expected_revision=value.revision)
-        emit_change(self.changes, "project", f"project://{value.project}")
         return self._result(updated, deduped=False, ensure_message=False)
 
     def _write_project_resource(self, value: KnowledgePromotion, content: str) -> None:

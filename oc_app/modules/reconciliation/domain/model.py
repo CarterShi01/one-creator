@@ -14,6 +14,13 @@ from typing import Literal
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 
+#: OC keeps a summary and distilled excerpts of a session, never a transcript:
+#: one upload is at most this many bytes of UTF-8 text.
+MAX_UPLOAD_BYTES = 64 * 1024
+#: The one-line summary of a session.
+MAX_SUMMARY_CHARS = 280
+
+
 def canonical_digest(value: object) -> str:
     encoded = json.dumps(
         value, ensure_ascii=False, sort_keys=True, separators=(",", ":"),
@@ -57,7 +64,6 @@ class SourceSelector(BaseModel):
 class ReconcileScope(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    coverage: Literal["uncovered", "all_available"] = "uncovered"
     max_sessions: int = Field(default=20, ge=1, le=50)
     # The Provider page is 20 items, but one reviewed run may advance through
     # multiple pages. This remains a hard collection budget, not an assertion
@@ -93,51 +99,19 @@ class TeamCandidatePolicy(BaseModel):
     project: str = Field(default="one-creator", min_length=1, max_length=128)
 
 
-class ScheduleCandidatePolicy(BaseModel):
-    model_config = ConfigDict(extra="forbid")
-
-    prompt: str = Field(min_length=1, max_length=4_000)
-    schedule: str = Field(min_length=1, max_length=200)
-    name: str = Field(default="OC reconciliation schedule", min_length=1, max_length=80)
-
-
 class TargetPolicy(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     project_ref: str | None = Field(default=None, pattern=r"^project://[A-Za-z0-9._~-]{1,128}$")
     team_candidate: TeamCandidatePolicy | None = None
-    #: Accepted only so plans stored before Schedule retired still load.
-    schedule_candidate: ScheduleCandidatePolicy | None = None
-
-
-class CoverageCheckpoint(BaseModel):
-    model_config = ConfigDict(extra="forbid")
-
-    owner_ref: str
-    source_ref: str
-    source_epoch: str = "provider-current"
-    committed_item_refs: list[str] = Field(default_factory=list, max_length=2_000)
-    head_ref: str | None = None
-    revision: int = Field(default=1, ge=1)
-    last_receipt_ref: str | None = None
-    updated_at: str
-
-    @field_validator("committed_item_refs")
-    @classmethod
-    def refs_are_unique(cls, value: list[str]) -> list[str]:
-        if len(value) != len(set(value)):
-            raise ValueError("committed coverage refs must be unique")
-        return value
 
 
 class ReconcileOperation(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     operation_id: str = Field(pattern=r"^rop_[a-f0-9]{32}$")
-    owner: Literal["project", "team", "schedule", "reconciliation"]
-    action: Literal[
-        "write_project_context", "create_team_draft", "create_schedule", "skip_evidence",
-    ]
+    owner: Literal["project", "team", "reconciliation"]
+    action: Literal["write_project_context", "create_team_draft", "skip_evidence"]
     target_ref: str | None = Field(default=None, max_length=400)
     payload: dict = Field(default_factory=dict)
     evidence_refs: list[str] = Field(default_factory=list, max_length=1_000)
@@ -156,19 +130,28 @@ class ReconcilePlan(BaseModel):
     created_at: str
 
 
+class SessionAgent(BaseModel):
+    """The Agent connection that uploaded a session (its credential, never a secret)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    client_id: str = Field(default="", max_length=200)
+    label: str = Field(default="", max_length=120)
+    kind: str = Field(default="", max_length=40)
+
+
 class ReconcileRun(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     run_ref: str = Field(pattern=r"^rrun_[a-f0-9]{32}$")
     owner_ref: str
-    binding_ref: str | None = Field(default=None, pattern=r"^rbind_[a-f0-9]{32}$")
     idempotency_key: str = Field(min_length=1, max_length=256)
     selector: SourceSelector
     scope: ReconcileScope
     target_policy: TargetPolicy
     state: Literal[
         "collecting", "awaiting_review", "applying", "failed_retriable",
-        "finalized", "dismissed", "aborted", "needs_rebase",
+        "finalized", "dismissed", "aborted",
     ]
     revision: int = Field(ge=1)
     source_summary: list[dict] = Field(default_factory=list, max_length=100)
@@ -176,32 +159,18 @@ class ReconcileRun(BaseModel):
     plan_digest: str | None = Field(default=None, pattern=r"^[a-f0-9]{64}$")
     allowed_decisions: list[str] = Field(default_factory=list)
     receipts: list[dict] = Field(default_factory=list)
-    created_at: str
-    updated_at: str
-
-
-class SyncBinding(BaseModel):
-    model_config = ConfigDict(extra="forbid")
-
-    binding_ref: str = Field(pattern=r"^rbind_[a-f0-9]{32}$")
-    owner_ref: str
-    selector: SourceSelector
-    scope_policy: ReconcileScope
-    target_policy: TargetPolicy
-    authorization_ref: str = Field(
-        pattern=r"^authorization://[A-Za-z0-9._~:/-]{1,360}$", max_length=400,
-    )
-    state: Literal["active", "paused", "revoked"] = "active"
-    trigger: dict = Field(default_factory=lambda: {"kind": "manual"})
-    trigger_ref: str | None = Field(default=None, max_length=400)
-    revision: int = Field(ge=1)
+    # A run is one Agent session record: who uploaded it, when the session
+    # took place and one line saying what it was about. Older runs have none.
+    requested_by: SessionAgent | None = None
+    session_at: str | None = Field(default=None, max_length=64)
+    summary: str = Field(default="", max_length=MAX_SUMMARY_CHARS)
     created_at: str
     updated_at: str
 
 
 __all__ = [
-    "CoverageCheckpoint", "ReconcileOperation", "ReconcilePlan", "ReconcileRun",
-    "ReconcileScope", "ScheduleCandidatePolicy", "SourceSelector", "SyncBinding",
-    "TargetPolicy", "TeamCandidatePolicy",
+    "MAX_SUMMARY_CHARS", "MAX_UPLOAD_BYTES",
+    "ReconcileOperation", "ReconcilePlan", "ReconcileRun", "ReconcileScope",
+    "SessionAgent", "SourceSelector", "TargetPolicy", "TeamCandidatePolicy",
     "canonical_digest",
 ]

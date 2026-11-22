@@ -32,10 +32,6 @@ RUNTIME_PRESENTATION = PresentationCatalog(
                     title="项目",
                     description="管理项目树、生命周期、资源和工作区绑定；不管理任务。",
                 ),
-                "project-intent": NodePresentation(
-                    title="项目意图",
-                    description="管理项目内的规范性决策、约束、关系和评审状态。",
-                ),
                 "reconciliation": NodePresentation(
                     title="知识同步",
                     description="把授权的 Session、Agent、上传会话与持续来源更新到 OC。",
@@ -96,10 +92,6 @@ RUNTIME_PRESENTATION = PresentationCatalog(
                 "project": NodePresentation(
                     title="Projects",
                     description="Manage the Project tree, lifecycle, resources, and workspace bindings; not Tasks.",
-                ),
-                "project-intent": NodePresentation(
-                    title="Project intent",
-                    description="Manage a Project's normative decisions, constraints, links, and review states.",
                 ),
                 "reconciliation": NodePresentation(
                     title="Knowledge sync",

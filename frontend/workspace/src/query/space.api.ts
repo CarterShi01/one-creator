@@ -1,15 +1,14 @@
 import type { ResourcePage, SpaceIndexPage, SpacePage } from "@oc/contract/experience";
-import type { ProjectDocumentBody, ProjectDocumentGenre, ProjectDocumentListing,
-  ProjectDocumentPolicy, ProjectDocumentPolicyView, ProjectDocumentTarget,
-  ProjectResourceMutation, ProjectResourceSearch } from "@oc/contract/project-documents";
+import type { ProjectDocumentBody, ProjectDocumentListing, ProjectLifecycleAction,
+  ProjectLifecycleResult, ProjectResourceMutation, ProjectResourceSearch } from "@oc/contract/project-documents";
 import type { KnowledgePromotionDetail, KnowledgePromotionPage } from "@oc/contract/project-knowledge";
+import { apiClient } from "./api-client";
 import { currentPrincipal, operationReader } from "./views/client";
 import { spaceIndexPage, spacePage, spaceResourcePage } from "./views/space";
 import {
   decideKnowledgePromotion, knowledgePromotion,
-  knowledgePromotions, listProjectDocuments, listProjectResources, mutateProjectResource,
-  projectDocumentPolicy, projectDocumentTarget, readProjectDocument, readProjectIntentNode,
-  readProjectResource, searchProjectResources, updateProjectDocumentPolicy,
+  knowledgePromotions, listProjectResources, mutateProjectResource,
+  readProjectResource, searchProjectResources,
 } from "./views/work";
 
 
@@ -21,16 +20,6 @@ export const spaceApi = {
   resource: async (kind: "project" | "role" | "team-resource" | "infra", id: string,
                    scope?: "identity", signal?: AbortSignal): Promise<ResourcePage> =>
     spaceResourcePage(operationReader(), await currentPrincipal(signal), kind, id, scope),
-  documentPolicy: (project: string, signal?: AbortSignal) =>
-    projectDocumentPolicy<ProjectDocumentPolicyView>(operationReader(), project, signal),
-  updateDocumentPolicy: (project: string, policy: ProjectDocumentPolicy, expectedRevision: number) =>
-    updateProjectDocumentPolicy<ProjectDocumentPolicyView>(operationReader(), project, policy, expectedRevision),
-  documentTarget: (project: string, genre: ProjectDocumentGenre, path = "", signal?: AbortSignal) =>
-    projectDocumentTarget<ProjectDocumentTarget>(operationReader(), project, genre, path, signal),
-  documents: (project: string, path = "", signal?: AbortSignal) =>
-    listProjectDocuments<ProjectDocumentListing>(operationReader(), project, path, signal),
-  document: (project: string, ref: string, signal?: AbortSignal) =>
-    readProjectDocument<ProjectDocumentBody>(operationReader(), project, ref, signal),
   resources: (project: string, path = "", signal?: AbortSignal) =>
     listProjectResources<ProjectDocumentListing>(operationReader(), project, path, signal),
   resourceBody: (project: string, ref: string, signal?: AbortSignal) =>
@@ -63,6 +52,17 @@ export const spaceApi = {
   decideKnowledgePromotion: (project: string, promotionId: string, decision: "approve" | "reject", expectedRevision: number, note = "") =>
     decideKnowledgePromotion<KnowledgePromotionDetail>(operationReader(), project, promotionId,
       { decision, expected_revision: expectedRevision, note }),
-  intent: (ref: string, signal?: AbortSignal) =>
-    readProjectIntentNode(operationReader(), ref, 65536, signal) as unknown as Promise<ProjectDocumentBody>,
+  /** The stored revision of one Project, read fresh before a lifecycle change. */
+  projectRevision: async (project: string, signal?: AbortSignal): Promise<number> => {
+    const value = await operationReader().get("/v1/projects", signal) as { projects?: { slug?: string; revision?: number }[] };
+    const row = value.projects?.find((item) => item.slug === project);
+    if (!row || typeof row.revision !== "number") throw new Error("这个项目现在读不到，请刷新后再试。");
+    return row.revision;
+  },
+  /** 归档 / 暂停 / 继续 one Project; `expectedRevision` is the revision the page read. */
+  projectLifecycle: (project: string, action: ProjectLifecycleAction, expectedRevision: number) =>
+    apiClient.request<ProjectLifecycleResult>(`/v1/projects/${action}`, {
+      method: "POST", headers: { "content-type": "application/json" },
+      body: JSON.stringify({ slug: project, expected_revision: expectedRevision }),
+    }),
 };

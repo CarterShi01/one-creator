@@ -9,8 +9,13 @@ import type {
 import { F3IndexReader } from "@/floorplans";
 import { EvidenceFooter, IdentityBand } from "@/ui";
 import { automationQueries } from "@/query";
-import { automationHref } from "../agent/provider-observation-surface";
 import "./schedules-surface.css";
+
+function automationHref(detail?: { key: string; value: string }): string {
+  const params = new URLSearchParams({ v: "automation", automation_view: "schedules" });
+  if (detail?.value) params.set(detail.key, detail.value);
+  return `/cockpit?${params.toString()}`;
+}
 
 function when(value: string | number | null | undefined): string {
   if (value == null || value === "") return "—";

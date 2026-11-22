@@ -156,15 +156,15 @@
     {
       "id": "legacy-assistant-chat",
       "input": "/?v=assistant&assistant=chat",
-      "canonical": "/?v=agent&agent_view=providers",
-      "surface": "agent.providers",
+      "canonical": "/?v=agent",
+      "surface": "agent.connections",
       "migration": "replace"
     },
     {
       "id": "legacy-assistant-target",
       "input": "/?v=chat&assistant_target=project%3A%2F%2Flegacy",
-      "canonical": "/?v=agent&agent_view=providers&provider_target=project%3A%2F%2Flegacy",
-      "surface": "agent.providers",
+      "canonical": "/?v=agent",
+      "surface": "agent.connections",
       "migration": "replace"
     },
     {
@@ -220,10 +220,18 @@
       "surface": "automation.running"
     },
     {
-      "id": "agent-knowledge-run",
+      "id": "retired-agent-knowledge-run",
       "input": "/?v=agent&agent_view=knowledge&agent=codex&run=rrun_0123456789abcdef0123456789abcdef",
-      "canonical": "/?v=agent&agent_view=knowledge&agent=codex&run=rrun_0123456789abcdef0123456789abcdef",
-      "surface": "agent.knowledge"
+      "canonical": "/?v=agent",
+      "surface": "agent.connections",
+      "migration": "replace"
+    },
+    {
+      "id": "retired-knowledge-sync-binding",
+      "input": "/?v=agent&agent_view=knowledge&binding=rbind_0123456789abcdef0123456789abcdef",
+      "canonical": "/?v=agent",
+      "surface": "agent.connections",
+      "migration": "replace"
     },
     {
       "id": "agent-project-automation",
@@ -303,38 +311,38 @@
       "migration": "replace"
     },
     {
-      "id": "project-intent",
+      "id": "retired-project-intent-legacy",
       "input": "/?v=map&kind=projects&obj=project%3Aalgorithm_practice&ptab=intent&intent=node-1",
-      "canonical": "/?v=projects&obj=project%3Aalgorithm_practice&extension=intent&intent=node-1",
-      "surface": "projects.intent-extension",
+      "canonical": "/?v=projects&obj=project%3Aalgorithm_practice",
+      "surface": "projects.overview",
       "migration": "replace"
     },
     {
-      "id": "project-intent-exclusive",
-      "input": "/?v=map&kind=projects&obj=project%3Aalgorithm_practice&ptab=intent&intent=node-1&doc=stale&task=305&sel=305",
-      "canonical": "/?v=projects&obj=project%3Aalgorithm_practice&extension=intent&intent=node-1",
-      "surface": "projects.intent-extension",
+      "id": "retired-project-intent",
+      "input": "/?v=projects&obj=project%3Aalgorithm_practice&extension=intent&intent=project-intent%3A%2F%2Falgorithm_practice%2FI-0123456789AB&doc=stale&task=305&sel=305",
+      "canonical": "/?v=projects&obj=project%3Aalgorithm_practice",
+      "surface": "projects.overview",
       "migration": "replace"
     },
     {
-      "id": "project-memory",
+      "id": "retired-project-content-memory",
       "input": "/?v=map&kind=projects&obj=project%3Aalgorithm_practice&ptab=memory&doc=repo%3A%2F%2Fmemory",
-      "canonical": "/?v=projects&obj=project%3Aalgorithm_practice&ptab=content&doc=repo%3A%2F%2Fmemory",
-      "surface": "projects.content",
+      "canonical": "/?v=projects&obj=project%3Aalgorithm_practice&doc=repo%3A%2F%2Fmemory",
+      "surface": "projects.overview",
       "migration": "replace"
     },
     {
-      "id": "project-documents",
+      "id": "retired-project-content-documents",
       "input": "/?v=map&kind=projects&obj=project%3Aalgorithm_practice&ptab=documents",
-      "canonical": "/?v=projects&obj=project%3Aalgorithm_practice&ptab=content",
-      "surface": "projects.content",
+      "canonical": "/?v=projects&obj=project%3Aalgorithm_practice",
+      "surface": "projects.overview",
       "migration": "replace"
     },
     {
-      "id": "project-knowledge-promotion",
+      "id": "retired-project-knowledge-review",
       "input": "/?v=map&kind=projects&obj=project%3Aalgorithm_practice&ptab=knowledge&promotion=kpr_0123456789abcdef0123456789abcdef",
-      "canonical": "/?v=projects&obj=project%3Aalgorithm_practice&ptab=content&content_view=review&promotion=kpr_0123456789abcdef0123456789abcdef",
-      "surface": "projects.content",
+      "canonical": "/?v=projects&obj=project%3Aalgorithm_practice",
+      "surface": "projects.overview",
       "migration": "replace"
     },
     {
@@ -373,37 +381,44 @@
       "migration": "replace"
     },
     {
-      "id": "team-build",
+      "id": "retired-team-build",
       "input": "/?v=map&kind=team&lens=build",
-      "canonical": "/?v=team&team_area=build",
-      "surface": "team.build",
+      "canonical": "/?v=team",
+      "surface": "team.roles",
       "migration": "replace"
     },
     {
-      "id": "team-review",
+      "id": "retired-team-review",
       "input": "/?v=map&kind=team&lens=review",
-      "canonical": "/?v=team&team_area=governance",
-      "surface": "team.governance",
+      "canonical": "/?v=team",
+      "surface": "team.roles",
       "migration": "replace"
     },
     {
-      "id": "legacy-team-health",
+      "id": "retired-team-health",
       "input": "/?v=map&kind=team&lens=health",
-      "canonical": "/?v=team&team_area=governance",
-      "surface": "team.governance",
+      "canonical": "/?v=team",
+      "surface": "team.roles",
       "migration": "replace"
     },
     {
-      "id": "team-run",
+      "id": "retired-team-run",
       "input": "/?v=map&kind=team&lens=run",
-      "canonical": "/?v=team&team_area=learning",
-      "surface": "team.learning",
+      "canonical": "/?v=team",
+      "surface": "team.roles",
       "migration": "replace"
     },
     {
-      "id": "team-tool-object",
+      "id": "retired-team-skill-object",
+      "input": "/?v=team&obj=skill%3Aarchitecture-review",
+      "canonical": "/?v=team",
+      "surface": "team.roles",
+      "migration": "replace"
+    },
+    {
+      "id": "retired-team-tool-object",
       "input": "/?v=map&kind=team&obj=tool%3Arecords.read",
-      "canonical": "/?v=team&team_view=tools&team_item=tool%3Arecords.read",
+      "canonical": "/?v=team",
       "surface": "team.roles",
       "migration": "replace"
     },
@@ -570,10 +585,11 @@
       "surface": "projects.index"
     },
     {
-      "id": "project-content-path",
+      "id": "retired-project-content-tab",
       "input": "/?v=projects&obj=project%3Aalgorithm_practice&ptab=content&path=resources",
-      "canonical": "/?v=projects&obj=project%3Aalgorithm_practice&ptab=content&path=resources",
-      "surface": "projects.content"
+      "canonical": "/?v=projects&obj=project%3Aalgorithm_practice&path=resources",
+      "surface": "projects.overview",
+      "migration": "replace"
     },
     {
       "id": "legacy-projects-view-work-tab",
@@ -624,23 +640,24 @@
       "surface": "team.roles"
     },
     {
-      "id": "team-governance",
+      "id": "retired-team-governance",
       "input": "/?v=team&team_area=governance",
-      "canonical": "/?v=team&team_area=governance",
-      "surface": "team.governance"
-    },
-    {
-      "id": "legacy-team-view-lens",
-      "input": "/?v=team&lens=build",
-      "canonical": "/?v=team&team_area=build",
-      "surface": "team.build",
+      "canonical": "/?v=team",
+      "surface": "team.roles",
       "migration": "replace"
     },
     {
-      "id": "legacy-map-team-area",
+      "id": "retired-team-view-lens",
+      "input": "/?v=team&lens=build",
+      "canonical": "/?v=team",
+      "surface": "team.roles",
+      "migration": "replace"
+    },
+    {
+      "id": "retired-team-learning",
       "input": "/?v=map&kind=team&team_area=learning",
-      "canonical": "/?v=team&team_area=learning",
-      "surface": "team.learning",
+      "canonical": "/?v=team",
+      "surface": "team.roles",
       "migration": "replace"
     },
     {
@@ -721,23 +738,24 @@
       "migration": "replace"
     },
     {
-      "id": "agent-providers",
+      "id": "retired-agent-providers",
       "input": "/?v=agent&agent_view=providers&provider_target=project%3A%2F%2Fone",
-      "canonical": "/?v=agent&agent_view=providers&provider_target=project%3A%2F%2Fone",
-      "surface": "agent.providers"
+      "canonical": "/?v=agent",
+      "surface": "agent.connections",
+      "migration": "replace"
     },
     {
       "id": "legacy-chat",
       "input": "/?v=chat",
-      "canonical": "/?v=agent&agent_view=providers",
-      "surface": "agent.providers",
+      "canonical": "/?v=agent",
+      "surface": "agent.connections",
       "migration": "replace"
     },
     {
       "id": "legacy-act",
       "input": "/?v=act&provider_target=project%3A%2F%2Fone",
-      "canonical": "/?v=agent&agent_view=providers&provider_target=project%3A%2F%2Fone",
-      "surface": "agent.providers",
+      "canonical": "/?v=agent",
+      "surface": "agent.connections",
       "migration": "replace"
     },
     {
@@ -820,6 +838,44 @@
       "input": "/?today_view=updates&f=update",
       "canonical": "/?v=automation&automation_view=messages",
       "surface": "automation.messages"
+    },
+    {
+      "id": "project-page-document",
+      "input": "/?v=projects&obj=project%3Aalgorithm_practice&path=notes&doc=project%3A%2F%2Falgorithm_practice%2Fcontext%2Fnotes%2Fa.md",
+      "canonical": "/?v=projects&obj=project%3Aalgorithm_practice&path=notes&doc=project%3A%2F%2Falgorithm_practice%2Fcontext%2Fnotes%2Fa.md",
+      "surface": "projects.overview"
+    },
+    {
+      "id": "agent-connect",
+      "input": "/?v=agent&agent_view=connect",
+      "canonical": "/?v=agent&agent_view=connect",
+      "surface": "agent.connect"
+    },
+    {
+      "id": "agent-object",
+      "input": "/?v=agent&agent=connection-0123456789abcdef01234567",
+      "canonical": "/?v=agent&agent=connection-0123456789abcdef01234567",
+      "surface": "agent.connections"
+    },
+    {
+      "id": "retired-team-role-tree",
+      "input": "/?v=team&team_node=role%3Aoc.runtime%3Ateam%252Farchitect&team_view=skills&team_item=skill%3Ax",
+      "canonical": "/?v=team",
+      "surface": "team.roles",
+      "migration": "replace"
+    },
+    {
+      "id": "retired-team-resource-object",
+      "input": "/?v=team&obj=team-resource%3Aarchitecture-review",
+      "canonical": "/?v=team",
+      "surface": "team.roles",
+      "migration": "replace"
+    },
+    {
+      "id": "team-member-filter",
+      "input": "/?v=team&q=review",
+      "canonical": "/?v=team&q=review",
+      "surface": "team.roles"
     }
   ]
 }

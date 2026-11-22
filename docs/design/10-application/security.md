@@ -43,7 +43,7 @@ Account 负责账号、身份链接、凭据和 Session 生命周期。
 - schema、路径规范化、正文预算和 secret 字段拒绝约束输入。
 - revision / ETag / digest 检查防止用过时预览覆盖现场。
 - 幂等键约束可重试操作；不同模块各自定义其键和冲突语义。
-- Team draft、Knowledge Promotion、Project Binding 具有各自审核或应用门。
+- Team draft、Knowledge Promotion 具有各自审核或应用门。
 - 审计收据保留操作证据，但不替目标 owner 执行操作。
 
 动作入口要求 Agent 写前列出内容并取得同意，这只是过程要求，不能冒充已持久化审批。
