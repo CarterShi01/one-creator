@@ -1,5 +1,5 @@
 import type { McpRoleMap } from "@oc/contract/role-map";
-import { parseManagedTeamTree, type TeamTreeSnapshot } from "@oc/contract/team-tree";
+import { parseManagedTeamTree, type TeamRoster, type TeamTreeSnapshot } from "@oc/contract/team-tree";
 import { apiClient } from "./api-client";
 import { currentPrincipal, operationReader } from "./views/client";
 import { teamTree } from "./views/routes";
@@ -81,8 +81,14 @@ export const operationsApi = {
     if (tree.schema !== "oc.team-tree/2") throw new Error("Unsupported Team source");
     return parseManagedTeamTree(tree);
   },
+  /** Members plus 「培养中」 candidates computed from pending add_profile drafts. */
+  roster: (signal?: AbortSignal) => apiClient.get<TeamRoster>("/v1/team/roster", signal),
   reviewDraftGraph: (id: string) =>
     post<TeamGraphReviewResult>("/v1/team/draft-graph/review", { draft_id: id }),
+  /**
+   * The one approval path (page, phone and Agent): approving reviews the exact
+   * change on the server when no digest is passed, then commits and publishes it.
+   */
   decideDraft: async (id: string, decision: "approve" | "dismiss" | "revise", note = "", reviewedDigest = "") => {
     const result = await post<unknown>("/v1/team/draft-decision", {
       draft_id: id,

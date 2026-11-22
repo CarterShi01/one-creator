@@ -54,6 +54,9 @@ def _declarations() -> None:
         built = import_module(f"oc_app.capabilities.{module}.actions").action_skills()
         assert [skill.name for skill in built] == [
             action.name for action in AGENT if action.module == module], module
+    # Cold-start archiving never covers all history: the person fills in a scope.
+    sessions = next(action for action in ACTIONS if action.ref == "agent/organize-sessions")
+    assert "项目：" in sessions.sentence and "时间：" in sessions.sentence
     # The one automation action predates the ribbon and keeps the defaults.
     review = next(action for action in ACTIONS if action.ref == "automation/review")
     assert (review.kind, review.group, review.hint, review.command, review.order) == ("agent", "use", "", "", 0)
@@ -97,7 +100,8 @@ def _catalog() -> None:
     assert everything["count"] == len(AGENT)
     assert {row["kind"] for row in everything["actions"]} == {"agent"}
     project = catalog.list_actions("project")["actions"]
-    assert [row["name"] for row in project] == ["save", "organize", "merge", "distill", "create"]
+    assert [row["name"] for row in project] == [
+        "save", "organize", "merge", "distill", "create", "create-sub", "use", "plan", "organize-all"]
     assert all("instructions" not in row and "uses" not in row for row in everything["actions"])
     assert catalog.list_actions("unknown") == {"actions": [], "count": 0}
     # A ribbon asks for both kinds; declared-but-unavailable buttons stay out.
@@ -107,12 +111,24 @@ def _catalog() -> None:
     assert all(row["command"] for row in catalog.list_actions(kind="direct")["actions"])
     # Collection buttons (target "") are listed apart from a selected object's.
     collection = catalog.list_actions("project", target="", kind="all")["actions"]
-    assert [row["ref"] for row in collection] == ["project/create"]
+    assert [row["ref"] for row in collection] == ["project/create", "project/organize-all"]
     selected = catalog.list_actions("project", target="project", kind="all")["actions"]
     assert "project/create" not in {row["ref"] for row in selected}
-    assert {"project/save", "project/archive", "project/history"} <= {row["ref"] for row in selected}
-    assert [row["ref"] for row in catalog.list_actions("agent", target="agent", kind="all")["actions"]] == []
-    assert catalog.list_actions("work", target="task")["count"] == 1
+    assert {"project/save", "project/create-sub", "project/use", "project/plan", "project/archive",
+            "project/history"} <= {row["ref"] for row in selected}
+    # One Agent's own sessions and self-description; rename/disconnect are not available yet.
+    assert [row["ref"] for row in catalog.list_actions("agent", target="agent", kind="all")["actions"]] == [
+        "agent/archive-session", "agent/inventory", "agent/resume", "agent/organize-sessions"]
+    assert [row["ref"] for row in catalog.list_actions("agent", target="", kind="all")["actions"]] == [
+        "agent/connect"]
+    assert [row["ref"] for row in catalog.list_actions("work", target="task")["actions"]] == [
+        "work/take-task", "work/split", "work/explain"]
+    assert [row["ref"] for row in catalog.list_actions("work", target="")["actions"]] == [
+        "work/plan", "work/take", "work/tidy"]
+    assert [row["ref"] for row in catalog.list_actions("team", target="")["actions"]] == [
+        "team/consult", "team/capture", "team/hire", "team/organize", "team/gaps"]
+    assert [row["ref"] for row in catalog.list_actions("team", target="member")["actions"]] == [
+        "team/assign"]
     for wrong in (dict(target="file"), dict(kind="manual")):
         try:
             catalog.list_actions(**wrong)

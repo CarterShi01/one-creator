@@ -23,6 +23,21 @@ class ListSources(Tool):
         return _api(self).overview(agent_ref=agent_ref, limit=limit)
 
 
+class ListSessions(Tool):
+    def __init__(self) -> None:
+        super().__init__(
+            name="list-sessions", read_only=True,
+            description=(
+                "List session records, newest first: title, time, Agent, Project, one-line summary, "
+                "outputs and status (pending approval, archived, not archived). Without client_id an "
+                "Agent lists its own sessions."
+            ),
+        )
+
+    async def invoke(self, client_id: str = "", limit: int = 50) -> dict:
+        return _api(self).list_sessions(client_id=client_id, limit=limit)
+
+
 class GetReconciliation(Tool):
     def __init__(self) -> None:
         super().__init__(
@@ -38,7 +53,13 @@ class RequestReconciliation(Tool):
     def __init__(self) -> None:
         super().__init__(
             name="request-reconciliation",
-            description="Collect an authorized scope and create one exact reviewed plan without applying it.",
+            description=(
+                "Record one session and create one exact reviewed plan without applying it. "
+                "upload = {name: session title, summary: one line (at most 280 characters), "
+                "session_at: when the session took place, content: the summary and the excerpts worth "
+                "keeping}. content is at most 64 KiB: OC stores a summary and distilled results, "
+                "never a full transcript."
+            ),
         )
 
     async def invoke(
@@ -96,7 +117,7 @@ class ReconciliationRole(Role):
                 "8/Privacy: never copy hidden reasoning, system/developer messages, tool calls, tool results, credentials or an unrestricted raw transcript into OC."
             ),
             tools=[
-                ListSources(), GetReconciliation(), RequestReconciliation(),
+                ListSources(), ListSessions(), GetReconciliation(), RequestReconciliation(),
                 DecideReconciliation(), ResumeReconciliation(),
             ],
         )

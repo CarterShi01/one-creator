@@ -6,7 +6,6 @@ from oc_app.platform.resource_changes import ChangePublisher
 
 import hashlib
 import json
-import re
 import uuid
 from collections.abc import Callable
 from dataclasses import dataclass
@@ -14,15 +13,21 @@ from datetime import datetime, timezone
 from typing import Any
 
 from ..domain import (
+    MAX_UPLOAD_BYTES,
     ReconcileOperation,
     ReconcilePlan,
     ReconcileRun,
     ReconcileScope,
     SourceSelector,
+    SessionAgent,
     TargetPolicy,
+    agent_key,
     canonical_digest,
+    session_view,
 )
+from ..domain.sessions import ARCHIVED, session_status
 from .ports import ReconciliationRepository
+from .redaction import redact_sensitive_text as _redact_sensitive_text
 from .versions import (
     VERSION_FIELD,
     ReconciliationTargetVersion,
@@ -38,28 +43,7 @@ def _identifier(prefix: str) -> str:
     return f"{prefix}_{uuid.uuid4().hex}"
 
 
-_PRIVATE_KEY = re.compile(
-    r"-----BEGIN [^-\n]*PRIVATE KEY-----.*?-----END [^-\n]*PRIVATE KEY-----",
-    re.IGNORECASE | re.DOTALL,
-)
-_BEARER = re.compile(r"(?i)\b(bearer\s+)[A-Za-z0-9._~+/=-]{12,}")
-_ASSIGNED_SECRET = re.compile(
-    r"(?i)\b(api[_-]?key|access[_-]?token|refresh[_-]?token|password|secret)"
-    r"(\s*[:=]\s*[\"']?)[^\s\"',;]{8,}",
-)
-_PROVIDER_TOKEN = re.compile(
-    r"\b(?:sk-[A-Za-z0-9_-]{12,}|ghp_[A-Za-z0-9_-]{12,}|"
-    r"github_pat_[A-Za-z0-9_-]{12,})\b"
-)
-
-
-def _redact_sensitive_text(value: str) -> str:
-    value = _PRIVATE_KEY.sub("[REDACTED PRIVATE KEY]", value)
-    value = _BEARER.sub(r"\1[REDACTED]", value)
-    value = _ASSIGNED_SECRET.sub(r"\1\2[REDACTED]", value)
-    return _PROVIDER_TOKEN.sub("[REDACTED TOKEN]", value)
-
-
+_AGENT_CREDENTIALS = frozenset({"hand", "oauth_mcp"})
 
 _UPLOAD_ONLY = (
     "only uploaded sources can be reconciled: OC does not read Agent Sessions. "
@@ -77,9 +61,62 @@ class ReconciliationApplication:
     target_versions: ReconciliationVersionSource | None = None
     managed_targets: bool = False
     changes: ChangePublisher | None = None
+    #: Facts of the calling credential (``client_id``, ``label``, ``kind``):
+    #: which Agent connection uploads a session.
+    requester: Callable[[], dict] | None = None
 
     def _changed(self, owner_ref: str) -> None:
         emit_change(self.changes, "work", owner_ref)
+
+    def _requesting_agent(self) -> SessionAgent | None:
+        facts = dict(self.requester() or {}) if self.requester is not None else {}
+        if str(facts.get("kind") or "") not in _AGENT_CREDENTIALS or not facts.get("client_id"):
+            return None
+        return SessionAgent(client_id=str(facts["client_id"])[:200],
+                            label=str(facts.get("label") or "")[:120],
+                            kind=str(facts["kind"]))
+
+    def _archived(self, run: ReconcileRun) -> None:
+        """Tell the Agent's page that one of its sessions was archived."""
+        agent = run.requested_by
+        if agent is None or not agent.client_id or session_status(run) != ARCHIVED:
+            return
+        emit_change(self.changes, "agent", f"agent://{agent_key(agent.client_id)}", scope={
+            "read_path": "/v1/reconciliation/sessions", "query": {"client_id": agent.client_id},
+            "aggregate": True, "event": "session-archived", "session_ref": run.run_ref,
+        })
+
+    def list_sessions(self, client_id: str = "", limit: int = 50) -> dict:
+        """The person's Agent sessions, newest first; one Agent's when ``client_id`` is given.
+
+        An Agent that passes no ``client_id`` lists its own sessions. Only the
+        session record is returned: never the uploaded text or evidence.
+        """
+        owner = self.actor_ref()
+        selected = str(client_id or "").strip()
+        if not selected:
+            agent = self._requesting_agent()
+            selected = agent.client_id if agent is not None else ""
+        bounded = max(1, min(int(limit), 200))
+        sessions = []
+        for run in self.repository.list_runs(owner, 200):
+            if selected and (run.requested_by is None or run.requested_by.client_id != selected):
+                continue
+            plan = None
+            if run.plan_digest:
+                try:
+                    plan = self.repository.plan(run.run_ref, run.plan_digest)
+                except KeyError:
+                    plan = None
+            sessions.append(session_view(run, plan))
+            if len(sessions) >= bounded:
+                break
+        return {
+            "schema_version": "oc.agent-sessions/1",
+            "client_id": selected or None,
+            "agent_key": agent_key(selected) if selected else None,
+            "count": len(sessions), "sessions": sessions,
+        }
 
     def _save_run(self, run: ReconcileRun, *, expected_revision: int | None) -> None:
         self.repository.put_run(run, expected_revision=expected_revision)
@@ -135,21 +172,32 @@ class ReconciliationApplication:
         selector_value = dict(selector or {})
         if selector_value.get("kind") == "upload" and upload is not None:
             raw = str(upload.get("content") or "")
-            if not raw or len(raw.encode("utf-8")) > 2 * 1024 * 1024:
-                raise ValueError("upload content must contain 1 byte through 2 MiB")
+            if not raw or len(raw.encode("utf-8")) > MAX_UPLOAD_BYTES:
+                raise ValueError(
+                    f"upload content must contain 1 byte through {MAX_UPLOAD_BYTES // 1024} KiB: "
+                    "upload a summary and the excerpts worth keeping, never a full transcript"
+                )
             selector_value["upload_ref"] = "upload://" + hashlib.sha256(raw.encode()).hexdigest()
         selector_model = SourceSelector.model_validate(selector_value)
         if selector_model.kind != "upload":
             raise ValueError(_UPLOAD_ONLY)
         scope_model = ReconcileScope.model_validate(scope or {})
         target_model = TargetPolicy.model_validate(target_policy or {})
+        check_team_body = getattr(self.team_api, "check_draft_body", None)
+        if target_model.team_candidate is not None and check_team_body is not None:
+            # Refuse now a Team change the Team could never apply after review.
+            check_team_body(target_model.team_candidate.body)
 
         stamp = self.clock()
         run_ref = _identifier("rrun")
+        details = upload or {}
         run = ReconcileRun(
             run_ref=run_ref, owner_ref=owner,
             idempotency_key=key, selector=selector_model, scope=scope_model,
             target_policy=target_model, state="collecting", revision=1,
+            requested_by=self._requesting_agent(),
+            session_at=str(details.get("session_at") or "").strip() or None,
+            summary=" ".join(str(details.get("summary") or "").split()),
             created_at=stamp, updated_at=stamp,
         )
         self._save_run(run, expected_revision=None)
@@ -307,6 +355,7 @@ class ReconciliationApplication:
             "receipts": receipts, "allowed_decisions": [], "updated_at": self.clock(),
         })
         self._save_run(terminal, expected_revision=base.revision)
+        self._archived(terminal)
         return self._run_view(terminal, include_plan=True)
 
     async def resume(self, run_ref: str, plan_digest: str) -> dict:
@@ -484,18 +533,13 @@ class ReconciliationApplication:
                 "reason": "将明确选择的 Agent 上下文沉淀为可追溯 Project 资料",
             })
         if evidence and target.team_candidate is not None:
+            # The requested change is the draft body itself (a Team graph draft);
+            # the evidence stays in the plan, and the draft names how much backs it.
             team_payload = target.team_candidate.model_dump(mode="json")
-            team_payload["body"] = json.dumps({
-                "source": "reconciliation",
-                "status": "candidate",
-                "authority": "team-draft",
-                "requested_change": team_payload["body"],
-                "evidence": [{
-                    "ref": row["evidence_ref"],
-                    "role": row.get("role") or "evidence",
-                    "highlight": str(row.get("text") or "")[:800],
-                } for row in evidence[:30]],
-            }, ensure_ascii=False, sort_keys=True, indent=2)
+            backing = f"依据这次会话上传的 {len(evidence)} 段内容。"
+            team_payload["effect"] = (
+                f"{team_payload['effect']}\n{backing}" if team_payload["effect"] else backing
+            )[:2_000]
             operations.append({
                 "owner": "team", "action": "create_team_draft",
                 "target_ref": target.team_candidate.target_scope,
@@ -613,10 +657,10 @@ class ReconciliationApplication:
 
     def _run_view(self, run: ReconcileRun, *, include_plan: bool) -> dict:
         value = run.model_dump(mode="json")
-        if include_plan and run.plan_digest:
-            value["plan"] = self.repository.plan(
-                run.run_ref, run.plan_digest,
-            ).model_dump(mode="json")
+        plan = self.repository.plan(run.run_ref, run.plan_digest) if run.plan_digest else None
+        if include_plan and plan is not None:
+            value["plan"] = plan.model_dump(mode="json")
+        value["session"] = session_view(run, plan)
         value["schema_version"] = "oc.reconciliation-view/1"
         return value
 

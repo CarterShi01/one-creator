@@ -1,7 +1,8 @@
 import type { ResourcePage, SpaceIndexPage, SpacePage } from "@oc/contract/experience";
-import type { ProjectDocumentBody, ProjectDocumentListing,
-  ProjectResourceMutation, ProjectResourceSearch } from "@oc/contract/project-documents";
+import type { ProjectDocumentBody, ProjectDocumentListing, ProjectLifecycleAction,
+  ProjectLifecycleResult, ProjectResourceMutation, ProjectResourceSearch } from "@oc/contract/project-documents";
 import type { KnowledgePromotionDetail, KnowledgePromotionPage } from "@oc/contract/project-knowledge";
+import { apiClient } from "./api-client";
 import { currentPrincipal, operationReader } from "./views/client";
 import { spaceIndexPage, spacePage, spaceResourcePage } from "./views/space";
 import {
@@ -51,4 +52,10 @@ export const spaceApi = {
   decideKnowledgePromotion: (project: string, promotionId: string, decision: "approve" | "reject", expectedRevision: number, note = "") =>
     decideKnowledgePromotion<KnowledgePromotionDetail>(operationReader(), project, promotionId,
       { decision, expected_revision: expectedRevision, note }),
+  /** 归档 / 暂停 / 继续 one Project; `expectedRevision` is the revision the page read. */
+  projectLifecycle: (project: string, action: ProjectLifecycleAction, expectedRevision: number) =>
+    apiClient.request<ProjectLifecycleResult>(`/v1/projects/${action}`, {
+      method: "POST", headers: { "content-type": "application/json" },
+      body: JSON.stringify({ slug: project, expected_revision: expectedRevision }),
+    }),
 };

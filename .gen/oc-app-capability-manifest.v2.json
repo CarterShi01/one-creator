@@ -3,7 +3,7 @@
     "max_reader": 1,
     "min_reader": 1
   },
-  "content_digest": "sha256:501d8f96326327805fc89c284ca56f3cb835915bd0611f91d75bb1285bc2d5c4",
+  "content_digest": "sha256:4cc40fb1ad62dbd22aab8533dc0ff2581318f926172dd1efe6d635d6a18c4028",
   "operations": [
     {
       "contexture_ref": "account/account-session-epoch",
@@ -82,6 +82,22 @@
       "primitive": "tool",
       "read_only": false,
       "ref": "oc-app://tool/account/set-account-status",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke"
+    },
+    {
+      "contexture_ref": "agent/read-self-description",
+      "primitive": "tool",
+      "read_only": true,
+      "ref": "oc-app://tool/agent/read-self-description",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke_read_only"
+    },
+    {
+      "contexture_ref": "agent/write-self-description",
+      "primitive": "tool",
+      "read_only": false,
+      "ref": "oc-app://tool/agent/write-self-description",
       "server": "mcp-server://oc-app",
       "wire_name": "contexture_invoke"
     },
@@ -426,6 +442,14 @@
       "primitive": "tool",
       "read_only": true,
       "ref": "oc-app://tool/reconciliation/get-reconciliation",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke_read_only"
+    },
+    {
+      "contexture_ref": "reconciliation/list-sessions",
+      "primitive": "tool",
+      "read_only": true,
+      "ref": "oc-app://tool/reconciliation/list-sessions",
       "server": "mcp-server://oc-app",
       "wire_name": "contexture_invoke_read_only"
     },
@@ -1043,5 +1067,5 @@
       ]
     }
   ],
-  "source_revision": "sha256:6d9bc9e60aa1102754ee359d220fd999960300bad4ad6fb590ee41ef293968b6"
+  "source_revision": "sha256:23872c9fb2e4996e65b5b53d6e6f15b50b120326850af7bcc2576bae7814e501"
 }

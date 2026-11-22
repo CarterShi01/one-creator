@@ -18,21 +18,22 @@ A Team Draft targets the managed graph when its body is a typed
 The translation is deterministic and closed: it produces ordinary previewed,
 admitted graph commands and never evaluates source or binds code. Barriers,
 locks and approvals are enforced by the graph owner and ``OCHostPolicy``.
-Free-form drafts (no schema) keep the code-release path.
+A managed Team refuses free-form drafts (no schema) when they are created: they could
+never be approved here. The format itself lives in ``oc_app.modules.team.domain.graph_draft``.
 """
 
 from __future__ import annotations
 
 import hashlib
-import re
 from contextlib import contextmanager
 from threading import RLock
 from typing import Any, Iterator, Mapping
 
-import yaml
-
 from contexture.core.graph.canonical import canonical_json
 from contexture.core.graph.errors import GraphError
+
+# The draft format is a Team domain rule; it is re-exported here for older importers.
+from oc_app.modules.team.domain.graph_draft import DRAFT_SCHEMA, OPS, parse_graph_draft  # noqa: F401
 
 from .graph_authoring import (
     AuthoringFence,
@@ -41,50 +42,6 @@ from .graph_authoring import (
     digest,
     draft_subject,
 )
-
-DRAFT_SCHEMA = "oc.team-graph-draft/1"
-OPS = frozenset({"add_skill", "update_skill", "add_profile", "update_profile", "bind_tool"})
-_REF = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]*(/[A-Za-z0-9][A-Za-z0-9._-]*)*$")
-_NAME = re.compile(r"^[a-z0-9][a-z0-9-]{0,63}$")
-_MAX_TEXT = 64 * 1024
-
-
-def parse_graph_draft(body: str) -> dict[str, str] | None:
-    """The typed graph draft, ``None`` for a free-form draft, or ValueError."""
-    try:
-        value = yaml.safe_load(body)
-    except yaml.YAMLError:
-        return None
-    if not isinstance(value, dict) or value.get("schema") != DRAFT_SCHEMA:
-        return None
-    op = value.get("op")
-    if op not in OPS:
-        raise ValueError("graph draft op must be one of " + ", ".join(sorted(OPS)))
-    required = ({"op", "profile", "description"} | ({"skill"} if "skill" in op else set())
-                | ({"hand"} if op == "add_profile" else set())
-                | ({"tool", "binding_of"} if op == "bind_tool" else set()))
-    allowed = required | {"schema", "instructions"} | ({"project"} if op == "add_profile" else set())
-    if not required <= set(value) or not set(value) <= allowed:
-        raise ValueError("graph draft fields: " + ", ".join(sorted(allowed)))
-    result = {key: value[key] for key in value if key != "schema"}
-    for key in ("profile", "skill", "hand", "tool"):
-        if key in result and (not isinstance(result[key], str) or not _NAME.fullmatch(result[key])):
-            raise ValueError(f"graph draft {key} must be a lowercase name")
-    for key in ("description", "instructions"):
-        if key in result and (not isinstance(result[key], str) or not result[key].strip()
-                              or len(result[key]) > _MAX_TEXT):
-            raise ValueError(f"graph draft {key} must be non-empty text")
-    if "binding_of" in result and (not isinstance(result["binding_of"], str)
-                                   or not _REF.fullmatch(result["binding_of"])):
-        raise ValueError("graph draft binding_of must be an existing Tool path")
-    if op == "bind_tool" and "instructions" in result:
-        raise ValueError("bound Tools take no instructions")
-    if "project" in result and not isinstance(result["project"], str):
-        raise ValueError("graph draft project must be text")
-    if op in {"add_skill", "add_profile"} and "instructions" not in result:
-        raise ValueError("new Skills and Profiles need instructions")
-    return result
-
 
 def _paths(definition) -> dict[str, str]:
     paths: dict[str, str] = {}
@@ -228,6 +185,8 @@ class ManagedTeamDrafts(NativeTeamAuthoring):
     """Team authoring port: propose, one approval, commit and auto release."""
 
     auto_dispatch = True
+    #: Only typed drafts can be proposed here, so Team refuses others at creation.
+    requires_typed_drafts = True
 
     def __init__(self, graph, releases):
         self.graph = graph

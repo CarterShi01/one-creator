@@ -32,6 +32,7 @@ _LOGGER = logging.getLogger(__name__)
 _RESOURCES = frozenset(
     {
         "message",
+        "agent",
         "work",
         "project",
         "space",

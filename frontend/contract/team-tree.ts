@@ -222,3 +222,24 @@ export function parseManagedTeamTree(raw: unknown): ManagedTeamTreeSnapshot {
     },
   };
 }
+
+/** A member a pending add_profile draft would add (「培养中」); computed, never stored. */
+export interface TeamCandidateMember {
+  readonly name: string;
+  readonly description: string;
+  readonly hand: string;
+  readonly project: string;
+  readonly group: "培养中";
+  readonly status: "candidate";
+  readonly draft_id: string;
+  readonly title: string;
+  readonly created_at: string | null;
+}
+
+/** GET /v1/team/roster: members plus candidates (only for a person who decides drafts). */
+export interface TeamRoster {
+  readonly count: number;
+  readonly roles: readonly Readonly<Record<string, unknown>>[];
+  readonly candidates?: readonly TeamCandidateMember[];
+  readonly groups?: Readonly<Record<string, number>>;
+}

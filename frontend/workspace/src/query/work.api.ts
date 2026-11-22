@@ -1,5 +1,7 @@
-import type { ProjectTask, TaskBoardColumnPage, TaskContextView, TaskDagPage, TaskMutationRequest } from "@oc/contract/task";
+import type { ProjectTask, TaskBoardColumnPage, TaskContextView, TaskDagPage, TaskMutationRequest,
+  TaskNotePage } from "@oc/contract/task";
 import type { LeaseControlAction } from "@oc/contract/work-dispatch";
+import { apiClient } from "./api-client";
 import { operationReader } from "./views/client";
 import { mutateWorkTask, readTaskDag, taskBoardColumnPage, taskContext, workTask } from "./views/work";
 import { answerLease, controlLease, taskLease } from "./views/dispatch";
@@ -24,4 +26,12 @@ export const workApi = {
     controlLease(operationReader(), taskId, action, { note, ...(expectedControlRevision === undefined ? {} : { expectedControlRevision }) }),
   answerLease: (taskId: string, answer: string, questionId?: string) => answerLease(operationReader(), taskId, answer, questionId),
   context: (taskId: string, signal?: AbortSignal) => taskContext<TaskContextView>(operationReader(), taskId, signal),
+  /** 补充说明: append one note to a Task, held or not. */
+  addNote: (taskId: string, body: string) => apiClient.request<{ ok: boolean; comment_id: string }>("/v1/work/comments", {
+    method: "POST", headers: { "content-type": "application/json" },
+    body: JSON.stringify({ task_id: taskId, body: String(body).slice(0, 100_000) }),
+  }),
+  /** The Task's notes, oldest first, for its progress timeline. */
+  notes: (taskId: string, signal?: AbortSignal) =>
+    apiClient.get<TaskNotePage>(`/v1/work/comments?task_id=${encodeURIComponent(taskId)}`, signal),
 };

@@ -126,6 +126,16 @@ class ProjectApplication:
         emit_change(self.changes, "project", f"project://{slug}", outcome=result)
         return result
 
+    # The page's lifecycle buttons: the same transition the Agent Tools use.
+    def pause_project(self, *, slug: str, expected_revision: int) -> dict:
+        return self.transition_project(slug=slug, expected_revision=expected_revision, to="paused")
+
+    def resume_project(self, *, slug: str, expected_revision: int) -> dict:
+        return self.transition_project(slug=slug, expected_revision=expected_revision, to="active")
+
+    def archive_project(self, *, slug: str, expected_revision: int) -> dict:
+        return self.transition_project(slug=slug, expected_revision=expected_revision, to="archived")
+
     def propose_knowledge(self, **command: Any) -> dict:
         slug = str(command.get("project") or "").removeprefix("project://").strip()
         if slug:

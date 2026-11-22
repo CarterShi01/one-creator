@@ -28,6 +28,7 @@ export const queryKeys = {
     dag: (taskId: string) => ["work", "dag", taskId] as const,
     lease: (taskId: string) => ["work", "task", taskId, "lease"] as const,
     context: (taskId: string) => ["work", "task", taskId, "context"] as const,
+    notes: (taskId: string) => ["work", "task", taskId, "notes"] as const,
   },
   message: {
     all: ["message"] as const,
@@ -72,10 +73,13 @@ export const queryKeys = {
     autopilotSetup: () => ["agent", "autopilot-setup"] as const,
     knowledge: (agentRef = "") => ["agent", "knowledge", agentRef] as const,
     reconciliation: (runRef: string) => ["agent", "knowledge", "run", runRef] as const,
+    sessions: (clientId = "") => ["agent", "sessions", clientId] as const,
+    selfDescription: (clientId: string) => ["agent", "self-description", clientId] as const,
   },
   operations: {
     all: ["operations"] as const,
     teamTree: () => ["operations", "team-tree"] as const,
+    roster: () => ["operations", "roster"] as const,
     roleMap: () => ["operations", "role-map"] as const,
     graphStatus: () => ["operations", "graph-status"] as const,
     graphHistory: () => ["operations", "graph-history"] as const,

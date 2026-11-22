@@ -177,9 +177,18 @@ async def check_project_optional_work() -> None:
     status, demo = await query(reads, "/v1/work/tasks?project=demo")
     assert [row["id"] for row in demo["tasks"]] == [scoped[1]["task"]["id"]]
 
-    # Editing and commenting are Agent (MCP) operations; the HTTP routes left in round one.
-    assert not {("POST", "/v1/work/tasks/update"), ("POST", "/v1/work/comments"),
-                ("GET", "/v1/work/comments"), ("POST", "/v1/work/dispatch/sweep")} & {
+    # 补充说明: the page appends a note to a Task and reads it back in its timeline.
+    noted = await request(app, "POST", "/v1/work/comments", body={
+        "task_id": loose_id, "body": "Two options left",
+    })
+    assert noted[0] == 201
+    status, notes = await request(app, "GET", f"/v1/work/comments?task_id={loose_id}")
+    assert status == 200 and notes["project"] is None and notes["count"] == 1
+    assert notes["comments"][0]["body"] == "Two options left"
+    empty = await request(app, "POST", "/v1/work/comments", body={"task_id": loose_id, "body": " "})
+    assert empty[0] == 422
+    # Editing a Task stays an Agent (MCP) operation; these HTTP routes left in round one.
+    assert not {("POST", "/v1/work/tasks/update"), ("POST", "/v1/work/dispatch/sweep")} & {
         (route.method, route.path) for route in HUMAN_ROUTES}
     for path in ("/v1/work/ready", "/v1/work/graph", "/v1/work/records"):
         assert not await reads.try_handle({"type": "http", "method": "GET", "path": path,
@@ -288,16 +297,17 @@ async def check() -> None:
     )
     # Clients get the buttons and the one sentence, never the procedure.
     status, work_actions = await request(app, "GET", "/v1/actions?module=work")
-    assert status == 200 and work_actions["count"] == 3
+    assert status == 200 and work_actions["count"] == 6
     assert {row["ref"] for row in work_actions["actions"]} == {
-        "work/plan", "work/explain", "work/tidy"}
+        "work/plan", "work/take", "work/take-task", "work/split", "work/explain", "work/tidy"}
     # The original six keys keep their meaning; the ribbon fields are added.
     assert all(set(row) == {"ref", "module", "name", "title", "sentence", "target",
                             "kind", "group", "hint", "command", "order"}
                for row in work_actions["actions"])
-    assert (await request(app, "GET", "/v1/actions"))[1]["count"] == 12
+    assert (await request(app, "GET", "/v1/actions"))[1]["count"] == 26
     status, collection = await request(app, "GET", "/v1/actions?module=project&target=&kind=all")
-    assert status == 200 and [row["ref"] for row in collection["actions"]] == ["project/create"]
+    assert status == 200 and [row["ref"] for row in collection["actions"]] == [
+        "project/create", "project/organize-all"]
     status, task_direct = await request(app, "GET", "/v1/actions?module=work&target=task&kind=direct")
     assert status == 200 and {row["command"] for row in task_direct["actions"]} == {
         "work.add-note", "work.change-status", "work.pause", "work.stop", "work.archive"}

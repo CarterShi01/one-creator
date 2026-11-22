@@ -31,11 +31,15 @@ Account、OAuth、Session、Distribution、Message、Notifications、Space 和�
 |---|---|---|
 | `/v1/actions` | GET 动作按钮；可按 module、target、kind 筛选 | `actions_api.list_actions`，只读 |
 | `/v1/projects` | GET 列项目；POST 创建/更新 | `project_api` |
+| `/v1/projects/pause`、`resume`、`archive` | POST 页面上的暂停、继续、归档（带 `slug`、`expected_revision`） | `project_api` |
 | `/v1/project-resources/*` | 列、读、搜、写、上传、移动、回收、恢复 | `project_api` |
 | `/v1/work/tasks` | GET 列任务；POST 创建 | `work_api` |
 | `/v1/work/task`、`board`、`dag`、`context` | GET 组合视图 | `work_api` |
 | `/v1/work/lease`、`/v1/work/dispatch` | GET 当前租约与派发视图 | `work_lease_api` |
 | `/v1/work/lease/control`、`answer` | POST 控制意图与回答 | `work_lease_api` |
+| `/v1/work/comments` | POST 补充说明（任务无需被领用）；GET 读出，供进展时间线 | `work_api` |
+| `/v1/reconciliation/sessions` | GET 会话记录，可按 `client_id` 筛一个 Agent | `reconciliation_api` |
+| `/v1/agent/self` | GET 一个 Agent 的自述页（`client_id`） | `agent_self_api` |
 | `/v1/team/drafts`、`/v1/team/draft-graph/*` | 草稿与受控图接线 | `team_api` |
 | `/v1/messages` | 个人消息及专用处置子路径 | Message 控制器 |
 | `/v1/resident/*` | GET 常驻能力与上报观测 | `resident_api` |

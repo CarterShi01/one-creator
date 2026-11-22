@@ -9,8 +9,28 @@
    "oc.rt.node.d4f0bc5a29de06b510f9"
   ],
   [
+   "agent/archive-session",
+   "oc.rt.node.c448ce676ec5802c78a9"
+  ],
+  [
    "agent/inventory",
    "oc.rt.node.149d73f311e211167d48"
+  ],
+  [
+   "agent/resume",
+   "oc.rt.node.e5995e1e133f1653629e"
+  ],
+  [
+   "agent/organize-sessions",
+   "oc.rt.node.a1edd89219f02d75925e"
+  ],
+  [
+   "agent/read-self-description",
+   "oc.rt.node.fae5d8b46cc80f35fa9e"
+  ],
+  [
+   "agent/write-self-description",
+   "oc.rt.node.4a7d97f4b583a354f0b9"
   ],
   [
    "project",
@@ -85,6 +105,22 @@
    "oc.rt.node.e09f545c82672725844e"
   ],
   [
+   "project/create-sub",
+   "oc.rt.node.7c6337562288fadeacbc"
+  ],
+  [
+   "project/use",
+   "oc.rt.node.6b012d7612047f79404a"
+  ],
+  [
+   "project/plan",
+   "oc.rt.node.2d0aa410df41afc9321c"
+  ],
+  [
+   "project/organize-all",
+   "oc.rt.node.38ea9855ec6c6c108b43"
+  ],
+  [
    "project/list-projects",
    "oc.rt.node.30df09fe77ca6330222b"
   ],
@@ -119,6 +155,10 @@
   [
    "reconciliation/list-sources",
    "oc.rt.node.56ff154a5b4a184c7f62"
+  ],
+  [
+   "reconciliation/list-sessions",
+   "oc.rt.node.edc2c063369c0e24f906"
   ],
   [
    "reconciliation/get-reconciliation",
@@ -299,6 +339,18 @@
   [
    "work/plan",
    "oc.rt.node.a3eee28e73cc5d75a2fa"
+  ],
+  [
+   "work/take",
+   "oc.rt.node.74f24ecaefd3291e3f23"
+  ],
+  [
+   "work/take-task",
+   "oc.rt.node.742621963fca4e5a12e7"
+  ],
+  [
+   "work/split",
+   "oc.rt.node.4722019513dee6f54a61"
   ],
   [
    "work/explain",
@@ -787,6 +839,22 @@
   [
    "team/capture",
    "oc.rt.node.a531e8fa849278a37729"
+  ],
+  [
+   "team/hire",
+   "oc.rt.node.e98e82bf6cac73468fcb"
+  ],
+  [
+   "team/assign",
+   "oc.rt.node.3bddf8d4033c1ada4983"
+  ],
+  [
+   "team/organize",
+   "oc.rt.node.e00209287714c0cf67d2"
+  ],
+  [
+   "team/gaps",
+   "oc.rt.node.3e39c0781a0fd1b827c7"
   ],
   [
    "information",

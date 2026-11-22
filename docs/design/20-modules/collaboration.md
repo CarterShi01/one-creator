@@ -37,11 +37,20 @@ Team 的 Profile 是可分配的能力声明；[Hand](../glossary.md#hand) 是�
 规划先读取 Profile description，再检查候选结构，最后将 0/1/N Profile 分配写入 Task。
 Profile ref、责任和版本由 Work 保存为分配证据；机器与会话不写进能力定义。
 
-Team 的草稿流程提供创建、列表、读取、Graph review、决策和 dispatch/status；批准必须先有 Graph review，
-批准后在同一请求内提交到托管运行图并请求发布。托管图的版本历史、差异与回滚接口（`/v1/graph/history`、
+Team 的草稿流程提供创建、列表、读取、Graph review、决策和 dispatch/status。
+**草稿正文只有一种格式**：一份 `oc.team-graph-draft/1` YAML（`op` 为 add_skill、update_skill、add_profile、
+update_profile 或 bind_tool；格式规则在 `oc_app/modules/team/domain/graph_draft.py`，例子在 `team/capture` 过程里）。
+托管团队只能把这种正文翻译成精确的图事务，所以自由文本草稿在创建时（`create_draft`、`submit_draft`，
+包括知识同步的团队落点）就被拒绝并说明原因，不再接受一份永远批不了的草稿；没有托管团队的静态目录和测试端口仍接受任意非空正文。
+**批准只有一条路径**：`decide_draft(approve)` 在调用方没带 `reviewed_digest`（或草稿还没有 review）时自己先做
+review（propose + review），再按该摘要批准；带了摘要则只批准那一份。页面、手机和 Agent 都调用同一个
+`POST /v1/team/draft-decision` / `team/ops/govern/decide-draft`，不需要先单独调 review。
+批准后在同一请求内提交到托管运行图并请求发布。
+团队名册读取（`GET /v1/team/roster`、`list_roster`）另带 `candidates`：由待决的 add_profile 草稿在读取时算出的
+「培养中」成员（只给有 `team.govern` 权限的人），不建表。托管图的版本历史、差异与回滚接口（`/v1/graph/history`、
 `/v1/graph/diff`、`/v1/graph/revert`）保留，目前没有页面使用，以后接到成员对象的「历史版本」。
 能力建设（外部来源搜索、固定、检查、目标验证与送审）与团队「能力建设」「治理」页（含结构体检）已于 2026-11 删除；
-草稿只经 MCP（`team/capture`、`team/ops/govern`）和知识同步产生。桌面端目前没有审阅 Draft 的页面。
+草稿只经 MCP（`team/capture`、`team/ops/govern`）和知识同步产生。桌面端目前没有审阅 Draft 的页面（S6 的 Review 栏）。
 能力优化（SkillOpt 评测任务集、Skill 演化运行与每日例行任务）已于 2026-11 删除，
 OC 不再安装、运行或回读任何 Team 定时任务。**以前用「例行任务」创建过的主机定时条目不会被自动移除**：
 SkillOpt 把它们写进了主机的 crontab（Windows 上是计划任务），每条运行 `python -m skillopt_sleep`；
@@ -51,9 +60,11 @@ SkillOpt 把它们写进了主机的 crontab（Windows 上是计划任务），�
 
 ## 4. Agent 不是 Team Profile
 
-`agent` 入口提供 `inventory`、`overview` 动作，组合读取：
+`agent` 入口提供 `inventory` 动作，组合读取：
 Work 的注册、机器、可达性与持有任务，Resident 的常驻能力/日程/连接报告，
-以及 Account 的请求身份。当前盘点过程明确指出技能和工具连接不能仅凭口述就当成已持久保存。
+以及 Account 的请求身份。盘点把「会什么」「连着什么」写成这个 Agent 的自述页
+（`agent/write-self-description`，见 [portfolio §2.2](portfolio.md)）；定时任务照旧记到常驻上报，
+只在 自动化 › 定时 里显示。Agent 的会话记录见 [portfolio §2.1](portfolio.md)。
 OC App 不保存通用 Agent 聊天会话；独立 Autopilot 的驱动状态属于其执行进程。
 
 ## 5. Audit

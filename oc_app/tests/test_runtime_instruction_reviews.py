@@ -69,6 +69,20 @@ NEW_FIXTURE_IDS = {
     "work/explain": "review-fixture-action-work-explain",
     "work/tidy": "review-fixture-action-work-tidy",
     "automation/review": "review-fixture-action-automation-review",
+    "project/create-sub": "review-fixture-action-project-create-sub",
+    "project/use": "review-fixture-action-project-use",
+    "project/plan": "review-fixture-action-project-plan",
+    "project/organize-all": "review-fixture-action-project-organize-all",
+    "work/take": "review-fixture-action-work-take",
+    "work/take-task": "review-fixture-action-work-take-task",
+    "work/split": "review-fixture-action-work-split",
+    "agent/archive-session": "review-fixture-action-agent-archive-session",
+    "agent/resume": "review-fixture-action-agent-resume",
+    "agent/organize-sessions": "review-fixture-action-agent-organize-sessions",
+    "team/hire": "review-fixture-action-team-hire",
+    "team/assign": "review-fixture-action-team-assign",
+    "team/organize": "review-fixture-action-team-organize",
+    "team/gaps": "review-fixture-action-team-gaps",
 }
 # Roles added after the committed baseline (their bodies are pinned in _PINS).
 NEW_ROLE_FIXTURE_IDS = {
@@ -108,6 +122,9 @@ NEW_TOOL_FIXTURE_IDS = {
     "automation/router/control": "review-fixture-router-control",
     "automation/router/recall": "review-fixture-router-recall",
     "automation/router/definition": "review-fixture-router-definition",
+    "agent/read-self-description": "review-fixture-agent-read-self-description",
+    "agent/write-self-description": "review-fixture-agent-write-self-description",
+    "reconciliation/list-sessions": "review-fixture-reconciliation-list-sessions",
 }
 
 
@@ -208,9 +225,9 @@ class RuntimeInstructionReviewTests(unittest.TestCase):
         inventory = review_inventory(compiled, manifest)
         nodes = {ref: node for ref, node in compiled.index.walk() if isinstance(node, (Role, Skill))}
         snapshot = json.loads(INVENTORY.read_text())
-        self.assertEqual(len(nodes), 131)
-        self.assertEqual(len(inventory.source_digests), 131)
-        self.assertEqual(len(inventory.reviews), 131)
+        self.assertEqual(len(nodes), 145)
+        self.assertEqual(len(inventory.source_digests), 145)
+        self.assertEqual(len(inventory.reviews), 145)
         self.assertEqual(set(nodes), set(_PINS))
         self.assertEqual(set(nodes) - {row["ref"] for row in snapshot["programs"]},
                          set(NEW_FIXTURE_IDS) | set(NEW_ROLE_FIXTURE_IDS))
@@ -244,10 +261,10 @@ class RuntimeInstructionReviewTests(unittest.TestCase):
         self.assertTrue(all(count == 0 for count in effects.values()))
         identities = dict(manifest.node_ids)
         self.assertEqual(result.pending_instruction_reviews, ())
-        self.assertEqual(len(result.lowered.literal_inventory), 131)
+        self.assertEqual(len(result.lowered.literal_inventory), 145)
         self.assertTrue(all(row.status == "unreviewed" for row in result.lowered.literal_inventory))
-        self.assertEqual(len(result.plan.definition.nodes), 256)
-        self.assertEqual(len(bridge.execution), 125)
+        self.assertEqual(len(result.plan.definition.nodes), 273)
+        self.assertEqual(len(bridge.execution), 128)
         self.assertEqual(result.plan.definition.as_json()["presentations"]["default_locale"], "zh-CN")
         self.assertEqual(bridge.contracts.locale, "zh-CN")
         for ref, node in compiled.index.walk():
@@ -284,7 +301,7 @@ class RuntimeInstructionReviewTests(unittest.TestCase):
             self.assertEqual(hashlib.sha256(node.instructions.encode()).hexdigest(), _PINS[ref])
         inventory = review_inventory(compiled, manifest)
         result, bridge = cold_shadow(compiled, manifest, catalog, inventory.reviews)
-        self.assertEqual(len(bridge.execution), 125)
+        self.assertEqual(len(bridge.execution), 128)
         self.assertEqual(result.pending_instruction_reviews, ())
         scan = nodes["team/security/secret-scan"]
         assert isinstance(scan, Skill)

@@ -21,7 +21,10 @@ from contexture import current_principal
 from ..modules.message.application import MessageApplication
 
 _AGENT_CREDENTIALS = frozenset({"hand", "oauth_mcp"})
-_PRODUCERS = {"project": "project.changes", "team": "team.changes", "work": "work.changes"}
+_PRODUCERS = {"project": "project.changes", "team": "team.changes", "work": "work.changes",
+              "agent": "agent.changes"}
+#: What an Agent did to its own record, by the change's ``event``.
+_AGENT_EVENTS = {"session-archived": "Agent 归档了一段会话", "self-description": "Agent 更新了自述"}
 #: Everything in the Team area shares one dot; its ids are drafts and runs.
 TEAM_SUBJECT = "oc-app://team"
 
@@ -32,6 +35,9 @@ def _subject(resource: str, identity: str, scope: object) -> tuple[str, str] | N
         return (f"project://{slug}", f"项目「{slug}」里有 Agent 做的改动") if slug else None
     if resource == "team":
         return TEAM_SUBJECT, "团队里有 Agent 做的改动"
+    if resource == "agent" and identity.startswith("agent://"):
+        event = scope.get("event") if isinstance(scope, Mapping) else None
+        return identity, _AGENT_EVENTS.get(str(event), "Agent 的记录有新的改动")
     if resource == "work" and identity.isdigit():
         # Only a Task's own content. Lease heartbeats and progress are not news.
         if not isinstance(scope, Mapping) or scope.get("origin") != "task":

@@ -25,3 +25,13 @@ export interface ProjectResourceHit {
 export interface ProjectResourceSearch {
   query: string; mode: "semantic"; hits: ProjectResourceHit[]; count: number;
 }
+
+/** The page's lifecycle buttons for one Project (POST /v1/projects/{pause,resume,archive}). */
+export type ProjectLifecycleAction = "pause" | "resume" | "archive";
+
+export interface ProjectLifecycleResult {
+  readonly ok: boolean;
+  readonly slug: string;
+  readonly status: "active" | "paused" | "archived";
+  readonly revision: number;
+}
