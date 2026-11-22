@@ -463,7 +463,9 @@ export function ProjectsPage({ route, onNavigate }: {
           note="写新的路径，例如 notes/归档/旧会议.md；只写名字就是改名。"
           submit={async (value) => {
             const destination = value.includes("/") ? value : `${parentOf(page.rel)}/${value}`;
-            const body = await client.fetchQuery(spaceQueries.resourceBody(current, page.ref));
+            // Moving is one write transaction; do not couple its etag read to
+            // a render query that the resource stream may cancel mid-submit.
+            const body = await spaceApi.resourceBody(current, page.ref);
             const result = await spaceApi.moveResource(current, page.rel, destination, body.etag);
             await refresh(parentOf(page.rel), parentOf(destination));
             onNavigate(projectHref(at, current, { path: parentOf(destination), doc: result.ref }));

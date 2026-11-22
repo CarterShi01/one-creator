@@ -947,6 +947,7 @@ class ServerInstallTest(_Directory):
         self.assertIn("deployment.native.server", self.system.command_path.read_text())
         self.assertIn("update --automatic", self.system.update_unit_path.read_text())
         self.assertIn("NoNewPrivileges=true", self.system.update_unit_path.read_text())
+        self.assertIn("TimeoutStartSec=3h", self.system.update_unit_path.read_text())
         self.assertIn("OnUnitActiveSec=6h", self.system.update_timer_path.read_text())
         self.assertIn(str(self.system.update_request), self.system.update_path_unit_path.read_text())
         self.assertIn(f"OC_SERVER_UPDATE_ROOT={self.system.update_state}", unit)

@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import {
-  agentKnowledgeApi, agentKnowledgeQueries, hubApi, invalidateAfterReceipt, operationsApi, queryClient,
+  agentKnowledgeApi, agentKnowledgeQueries, hubApi, invalidateAfterReceipt, operationsApi,
   REVIEW_KIND_LABELS, spaceApi, spaceQueries, workApi, workQueries,
 } from "@/query";
 import type { ReviewItem } from "@/query";
@@ -20,7 +20,9 @@ function failure(error: unknown, fallback: string): string {
 
 /** 沉淀 → `POST /v1/project-knowledge/decision`, at the revision the person saw (or the current one). */
 export async function decidePromotion(item: Of<"promotion">, decision: "approve" | "reject", revision?: number) {
-  const seen = revision ?? (await queryClient.fetchQuery(spaceQueries.knowledgePromotion(item.project, item.promotionId))).promotion.revision;
+  // A decision needs one fresh optimistic-concurrency value. A render-query
+  // fetch may be cancelled by the same resource stream that updates Review.
+  const seen = revision ?? (await spaceApi.knowledgePromotion(item.project, item.promotionId)).promotion.revision;
   return spaceApi.decideKnowledgePromotion(item.project, item.promotionId, decision, seen);
 }
 

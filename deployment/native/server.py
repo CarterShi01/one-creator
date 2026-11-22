@@ -367,7 +367,10 @@ Wants=network-online.target
 [Service]
 Type=oneshot
 ExecStart={system.command_path} update --automatic
-TimeoutStartSec=45min
+# A signed runtime is roughly 50–60 MB. Domestic or metered links can be much
+# slower than 25 KB/s; keep one resumable transfer alive long enough to finish
+# instead of making systemd interrupt it every 45 minutes.
+TimeoutStartSec=3h
 Nice=10
 IOSchedulingClass=best-effort
 IOSchedulingPriority=7

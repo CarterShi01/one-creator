@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import type { RouteSnapshot } from "@frontend/frontend-core";
 import type { ProjectCard } from "@oc/contract/cockpit";
 import { TASK_STATUS_LABEL, type ProjectTask, type TaskContextDocument, type TaskMutationRequest, type TaskStatus } from "@oc/contract/task";
@@ -345,7 +345,6 @@ function CreateTaskDialog({ project, projects, onDone, onCreated, onNavigate }: 
 export function WorkPage({ surfaceId, route, onNavigate }: {
   readonly surfaceId: string; readonly route: RouteSnapshot; readonly onNavigate: (href: string) => void;
 }) {
-  const client = useQueryClient();
   const projects = useProjectOptions();
   const view: WorkView = surfaceId === "work.dag" ? "dag" : "board";
   const objectId = view === "board" ? route.params.task ?? "" : route.params.sel ?? "";
@@ -360,9 +359,13 @@ export function WorkPage({ surfaceId, route, onNavigate }: {
     const current = async (context: DirectActionContext): Promise<ProjectTask | null> => {
       const id = context.target?.kind === "task" ? context.target.id : "";
       if (!id) return null;
-      return client.fetchQuery({ ...workQueries.task(id), staleTime: 0 });
+      // A ribbon action needs one mutation-bound snapshot. Resource-stream
+      // invalidation is allowed to cancel render queries, so using fetchQuery
+      // here could surface TanStack's CancelledError after the person clicked
+      // an action but before its confirmation dialog opened.
+      return workApi.task(id);
     };
-    const heldLease = async (id: string) => (await client.fetchQuery({ ...workQueries.lease(id), staleTime: 0 })).lease;
+    const heldLease = async (id: string) => (await workApi.lease(id)).lease;
     const refresh = (id: string) => invalidateAfterReceipt([queryKeys.work.lease(id), queryKeys.work.task(id), queryKeys.work.board(), queryKeys.agent.all, queryKeys.hub.all]);
     const handlers: Record<string, DirectActionHandler> = {
       "work.new-task": (context) => {
@@ -420,7 +423,7 @@ export function WorkPage({ surfaceId, route, onNavigate }: {
       },
     };
     return registerDirectActions("work", handlers);
-  }, [client, onNavigate, view]);
+  }, [onNavigate, view]);
 
   // 换到当前版本 exists only while the selected Task reports upgrade_required (R1-4).
   const upgradeRequired = task?.upgrade_required === true;
