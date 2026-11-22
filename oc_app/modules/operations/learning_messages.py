@@ -25,7 +25,7 @@ class LearningObservabilityMessages:
                 source_event_key=f"learning-stale:{observed_at}",
                 message_type="operations.learning_observability.stale",
                 summary="学习可观测性回执已陈旧或从未产生",
-                instruction="检查 Storage 备份与 usage sweep 的独立宿主定时任务，恢复后本条自动解决。",
+                instruction="检查 Storage 备份的独立宿主定时任务，恢复后本条自动解决。",
                 evidence_refs=("repo://one-creator/storage/storage-ops/learning_heartbeat.sh",),
                 subject_refs=(_SUBJECT,),
                 occurred_at=observed_at,

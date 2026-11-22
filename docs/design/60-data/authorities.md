@@ -28,7 +28,7 @@ owns: [object-db, external-authorities]
 | 私有用户、凭据、设备会话与身份关联 | Account | Object DB |
 | Tenant、资源 scope、成员、能力授予与访问修订 | Authorization | Object DB |
 | Message 与投递/outbox、Information 记录 | 各自业务模块和消息基础能力 | Object DB |
-| Team 设置/用量、Resident 上报、Reconciliation 状态 | 各所属模块 | Object DB 或各自声明持久面 |
+| Team 设置与草案、Resident 上报、Reconciliation 状态 | 各所属模块 | Object DB 或各自声明持久面 |
 | Project/Task 正文与文件版本 | Project、Work、Space 的内容适配面 | 选定 local store，不在租约 JSON 正文中 |
 
 Repository 通过注入的 SQL factory/UoW 执行 owner 事务；

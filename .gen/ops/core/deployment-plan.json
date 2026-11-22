@@ -21,7 +21,6 @@
       "OC_TS_IP",
       "OC_STORAGE_ROOT",
       "OC_TENANT_ID",
-      "OC_USAGE_OTEL_SOURCE",
       "OC_OPENVIKING_URL",
       "OC_OPENVIKING_API_KEY",
       "OC_OPENVIKING_ROOT_URI",
@@ -133,13 +132,6 @@
       "statuses": [
         200
       ]
-    },
-    {
-      "id": "otel-port",
-      "project": "one-creator",
-      "kind": "tcp",
-      "host": "127.0.0.1",
-      "port": 4318
     },
     {
       "id": "agentgateway-playwright",

@@ -10,8 +10,7 @@ from oc_app.bootstrap.owner_import import initialize_empty
 def initialize(path):
     runtime = storage_runtime(Path(path))
     runtime.initialize()
-    for dataset in ('team','usage'):
-        initialize_empty(dataset=dataset, factory=runtime.relational)
+    initialize_empty(dataset='team', factory=runtime.relational)
     return runtime
 
 
@@ -20,6 +19,5 @@ def fixture():
     with tempfile.TemporaryDirectory(prefix='oc-team-sql-', dir='/tmp') as directory:
         _, runtime = configure_storage(storage_root=directory)
         runtime.initialize()
-        for dataset in ('team','usage'):
-            initialize_empty(dataset=dataset, factory=runtime.relational)
+        initialize_empty(dataset='team', factory=runtime.relational)
         yield runtime

@@ -343,6 +343,12 @@ function applyDefaults(params: Partial<Record<RouteParam, string>>): void {
     // The Team areas 能力建设, 治理 and 能力优化 were removed in 2026-11.
     delete params.team_area;
     delete params.team_task;
+    // The Skill / Tool object page was removed in 2026-11; old links open the item in the roster.
+    if (params.obj?.startsWith("skill:") || params.obj?.startsWith("tool:")) {
+      params.team_item = params.obj;
+      params.team_view = params.obj.startsWith("skill:") ? "skills" : "tools";
+      delete params.obj;
+    }
     if (!new Set(["overview", "skills", "mcp", "tools"]).has(params.team_view ?? "overview")) delete params.team_view;
     if ((params.team_view ?? "overview") === "overview") delete params.team_view;
     if ((params.team_view ?? "overview") === "overview") delete params.team_item;

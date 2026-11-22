@@ -97,8 +97,8 @@ _CATALOG_CHANNELS = frozenset({
 })
 _QUERY_PATHS = frozenset({
     "/v1/team/roster", "/v1/team/resources", "/v1/team/tree",
-    "/v1/work/tasks", "/v1/work/task", "/v1/work/ready", "/v1/work/graph",
-    "/v1/work/context", "/v1/work/board", "/v1/work/dag", "/v1/work/records",
+    "/v1/work/tasks", "/v1/work/task",
+    "/v1/work/context", "/v1/work/board", "/v1/work/dag",
 })
 
 

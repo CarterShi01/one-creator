@@ -70,8 +70,8 @@ async def check() -> None:
             "work/task-execution/append-notes",
         }
         publication = await api.open("work/task-execution/task-result")
+        # Reading the Task Context stays with the execution Role (one read-context per Role).
         assert {tool["ref"] for tool in publication["tools"]} == {
-            "work/task-execution/task-result/read-context",
             "work/task-execution/task-result/write-result",
             "work/task-execution/task-result/append-result",
         }
@@ -164,7 +164,7 @@ async def check() -> None:
 
         application.remove_dependency(other_id, task_id)
         application.archive_task(task_id)
-        historical = application.task_records(project="demo")
+        historical = application.list_tasks(project="demo", include_archived=True)
         archived_row = next(task for task in historical["tasks"] if task["id"] == task_id)
         assert archived_row["status"] == "archived"
         assert application.context_view(task_id)["trust"] == "archived"

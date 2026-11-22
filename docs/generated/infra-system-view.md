@@ -13,7 +13,6 @@
 | `host-cron-doctor` | mechanism | substrate |  | ops/observe/doctor.py | 运行 python3 ops/deploy/reconcile_host_cron.py，恢复每小时 Doctor 与 Message 条件协调任务 |
 | `host-cron-learning-heartbeat` | mechanism | learning | ★ | storage/storage-ops/learning_heartbeat.sh | python3 ops/deploy/reconcile_host_cron.py |
 | `nginx` | mechanism | deploy |  | ops/host/nginx | 宿主 nginx + certbot;cp ops/host/nginx/*.conf 模板(见 remote-access runbook) |
-| `usage-sweep` | mechanism | usage |  | oc_app/hosts/workers/team_usage.py | python3 ops/deploy/reconcile_host_cron.py |
 
 ### L1 常驻栈
 
@@ -33,12 +32,6 @@
 | `lark-mcp` | mechanism | info-gateway |  | substrate/tool_access/providers/lark/compose.yaml | ops/deploy/up.sh --image one-creator/lark-mcp:1 |
 | `oc-app` | mechanism | application | ★ | oc_app/runtime/compose.yaml | ops/deploy/up.sh --image one-creator/oc-app:0119 |
 | `oc-architecture` | mechanism | generated |  | oc_app/runtime/compose.yaml | reconcile owner runtime fragment |
-| `oc-prefect` | mechanism | generated |  | automation/runtime/compose.yaml | reconcile owner runtime fragment |
-| `oc-prefect-postgres` | mechanism | generated |  | automation/runtime/compose.yaml | reconcile owner runtime fragment |
-| `oc-work-automation` | mechanism | execution |  | automation/runtime/compose.yaml | 启动 work-v1 profile；检查 Kanboard、Prefect 与 Omnigent 健康 |
-| `omnigent-postgres` | mechanism | generated |  | hands/providers/omnigent/compose.yaml | reconcile owner runtime fragment |
-| `omnigent-server` | mechanism | generated |  | hands/providers/omnigent/compose.yaml | reconcile owner runtime fragment |
-| `otel-ingest` | mechanism | usage |  | substrate/observability/telemetry_ingest/compose.yaml | ops/deploy/up.sh --image one-creator/oc-app:0119 |
 | `playwright-mcp` | mechanism | hands |  | substrate/tool_access/providers/playwright/compose.yaml | ops/deploy/up.sh --image mcr.microsoft.com/playwright/mcp@sha256:d238ec7bc98cc4e22df0696d6031dad5b8a4b46781f4f0abaa3bfadeedb43b9a |
 
 ### L2 容器内动态

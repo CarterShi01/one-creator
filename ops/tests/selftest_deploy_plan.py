@@ -52,7 +52,6 @@ def main() -> int:
         "OC_TS_IP", "OC_STORAGE_ROOT", "HANDS_WORKSPACE",
         "OC_IDENTITY_ASSERTION_SECRET",
         "OC_WINDOWS_HAND_IP",
-        "OC_USAGE_OTEL_SOURCE",
         "OC_OPENVIKING_URL", "OC_OPENVIKING_API_KEY", "OC_OPENVIKING_ROOT_URI",
         "OC_OPENVIKING_CONFIG_FILE", "OC_OPENVIKING_UID", "OC_OPENVIKING_GID",
     }
@@ -561,7 +560,7 @@ def main() -> int:
     stack = yaml.safe_load(next(
         content for path, content in outputs.items() if path.endswith("ops/compose/stack.yml")
     ))
-    assert "./hands:/one-creator/hands:ro" in stack["services"]["otel-ingest"]["volumes"]
+    assert "otel-ingest" not in stack["services"]
     assert "./hands:/one-creator/hands:ro" in stack["services"]["information-delivery-worker"]["volumes"]
     assert set(stack["networks"]) == {"oc-runtime-net"}
     assert not any("hermes" in name or name == "n8n" for name in stack["services"])

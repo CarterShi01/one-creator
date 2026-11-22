@@ -4,7 +4,7 @@ import test from "node:test";
 
 import { canonicalizeRoute, resolveSurface, SURFACE_MANIFEST } from "@frontend/frontend-core";
 import {
-  activeDomain, activeNavigationPath, componentForSurface, navigationBranches, navigationBranchesFor, navigationNodeIsCurrent,
+  activeDomain, activeNavigationPath, navigationBranches, navigationBranchesFor, navigationNodeIsCurrent,
 } from "../../src/app/navigation/navigation.model.ts";
 import { handbookLink } from "../../src/app/handbook.ts";
 
@@ -95,15 +95,9 @@ test("active domain, current leaf and component follow the new surfaces", () => 
   assert.deepEqual(activeNavigationPath(work, "work.automation").map((node) => node.id), ["work-board"]);
   const team = navigationBranches.find((branch) => branch.id === "team");
   assert.equal(navigationNodeIsCurrent(team.children[0], "team.object"), true);
-  assert.equal(componentForSurface("work.board"), "work");
-  assert.equal(componentForSurface("automation.messages"), "work");
   const automation = navigationBranches.find((branch) => branch.id === "automation");
   assert.deepEqual(activeNavigationPath(automation, "automation.running").map((node) => node.id), ["automation-running"]);
   assert.deepEqual(activeNavigationPath(automation, "automation.router").map((node) => node.id), ["automation-router"]);
-  assert.equal(componentForSurface("projects.content"), "projects");
-  assert.equal(componentForSurface("team.object"), "expert_teams");
-  assert.equal(componentForSurface("system.architecture"), "projects");
-  assert.equal(componentForSurface("system.files"), "core");
 });
 
 test("components and platforms narrow the branches without losing a landing page", () => {

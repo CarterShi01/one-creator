@@ -82,16 +82,6 @@ export interface TaskBoardColumnPage {
   next_cursor: string | null;
 }
 
-export interface TaskRecordPage {
-  schema_version: "oc.task-record-page/1";
-  project: string | null;
-  query: string;
-  count: number;
-  total: number;
-  tasks: ProjectTask[];
-  next_cursor: string | null;
-}
-
 export interface TaskDagPage {
   schema_version: "oc.task-dag/2";
   /** The selected Task's Project, or null. */
@@ -140,5 +130,4 @@ export type TaskMutationRequest =
   | { action: "move"; task_id: string; status: "todo" | "running" | "blocked" | "done";
       expected_revision?: string }
   | { action: "add_dependency" | "remove_dependency"; task_id: string; depends_on: string }
-  | { action: "archive"; task_id: string }
-  | { action: "comment"; task_id: string; body: string };
+  | { action: "archive"; task_id: string };

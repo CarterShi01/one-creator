@@ -94,9 +94,6 @@ def owner_contract(dataset):
     elif dataset == 'team':
         from oc_app.modules.team.adapters.migration import convert
         from oc_app.modules.team.adapters.sql_state import TABLES as tables
-    elif dataset == 'usage':
-        from oc_app.modules.team.adapters.usage_migration import convert
-        from oc_app.modules.team.adapters.sql_usage import TABLES as tables
     else:
         raise ValueError('unknown owner dataset')
     return convert,tables,'oc_'+dataset+'_authority'
@@ -130,29 +127,19 @@ def source_data(dataset, sources, *, empty=False):
         return {t:[] for t in tables}, fingerprint([dataset,'explicit-empty',VERSION])
     if not sources: raise ValueError('explicit source paths required; missing is not empty')
     documents, hashes = {}, {}
-    usage_files = set()
     for name,path in sorted(sources.items()):
         selected=Path(path)
         if not selected.is_absolute() or selected.is_symlink():
             raise ValueError('source must be explicit absolute regular file, not a symlink')
         # No lock-file creation: frozen sources must remain usable on ro media.
         with _opened_regular(selected) as (fd, before):
-            if dataset == 'usage' and name.startswith('events:'):
-                identity = (before.st_dev, before.st_ino)
-                if identity in usage_files:
-                    raise ValueError('same frozen event file declared more than once')
-                usage_files.add(identity)
             if before.st_size>64*1024*1024:raise ValueError('source exceeds reviewed import size budget')
             with os.fdopen(fd,'rb',closefd=False) as stream:data=stream.read(64*1024*1024+1)
             after=os.fstat(fd)
             if (before.st_ino,before.st_size,before.st_mtime_ns)!=(after.st_ino,after.st_size,after.st_mtime_ns):
                 raise ValueError('source changed while reading')
         hashes[name]=hashlib.sha256(data).hexdigest()
-        if dataset == 'usage':
-            from oc_app.modules.team.adapters.usage_migration import decode
-            documents[name]=decode(name,data,hashes[name],strict_json)
-        else:
-            documents[name]=strict_json(data)
+        documents[name]=strict_json(data)
     try:
         rows=convert(documents)
     except (KeyError,TypeError,ValueError,RuntimeError):
@@ -248,10 +235,6 @@ def verify(plan, *, factory):
         marker=c.execute(f'SELECT * FROM {authority} WHERE id=1').fetchone()
         if marker is None or marker['source_digest']!=plan.source_digest or not equal(snapshot(c,tables),rows):
             raise ValueError('owner equivalence verification failed')
-        if plan.dataset == 'usage':
-            from oc_app.modules.team.adapters.usage_migration import totals
-            if totals(snapshot(c,tables)['oc_usage_event']) != totals(rows['oc_usage_event']):
-                raise ValueError('usage source/owner/hour totals mismatch')
     return {**plan.receipt(),'status':'equivalent'}
 
 

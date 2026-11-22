@@ -82,7 +82,7 @@ export function DesktopWorkspaceShell({ principal, onLogout, controller }: Works
       <QueryCacheStatus />
       {!online ? <div className="oc-desktop-workspace__offline" role="status">当前离线，可继续查看上次读取的内容，写入不会提交。{connectionSettings ? <button type="button" onClick={() => { void getPlatformBridge().openConnection(); }}>检查连接</button> : null}</div> : null}
       <div id="oc-next-workspace" className="oc-desktop-workspace__canvas" data-desktop-canvas tabIndex={-1}>
-        <SurfaceWorkspace route={surface.route} active={active} enabledComponents={enabledComponents} />
+        <SurfaceWorkspace route={surface.route} active={active} />
       </div>
     </div>
   </div>;

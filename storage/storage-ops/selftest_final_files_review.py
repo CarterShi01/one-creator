@@ -1,14 +1,11 @@
 """P5 real local File/Usage contracts, including unprivileged bind-RO reads."""
-import json
 import os
 from pathlib import Path
 import subprocess
 import sys
 import tempfile
-import threading
 import unittest
 from unittest.mock import patch
-from http.server import BaseHTTPRequestHandler, HTTPServer
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
@@ -101,54 +98,6 @@ class FilesReview(unittest.TestCase):
         self.assertEqual((self.root / 'a').stat().st_ino, receipt['source_identity'][1])
         with self.assertRaises(FileExistsError): files.move('a', 'b')
         self.assertEqual(files.read('b')['data'], b'body')
-
-    def test_counters_partial_full_observed_reset_and_stale_generation(self):
-        from oc_app.tests.team_sql_fixture import fixture
-        from oc_app.modules.team.adapters.sql_usage import UsageStore
-        with fixture() as runtime:
-            store = UsageStore(factory=runtime.relational)
-            def collect(value):
-                return store.counters(source='explicit-instance', observed=store.cursor('explicit-instance'),
-                                      current=value, kind='skill', hand='fixture')
-            collect({'a':5, 'b':8}); collect({'a':6}); collect({})
-            self.assertEqual(collect({'a':6, 'b':10}), {'b':2})
-            self.assertEqual(collect({'a':1, 'b':2}), {'a':1, 'b':2})
-            self.assertEqual(store.usage_counts(), {'a':7, 'b':12})
-            stale = store.cursor('explicit-instance'); collect({'a':2})
-            with self.assertRaises(ValueError):
-                store.counters(source='explicit-instance', observed=stale, current={'a':0}, kind='skill', hand='fixture')
-            self.assertEqual(store.usage_counts(), {'a':8, 'b':12})
-
-    def test_real_public_http_composition_frozen_and_multisource(self):
-        from oc_app.tests.team_sql_fixture import fixture
-        from oc_app.bootstrap.operations import build_team_operations
-        from oc_app.modules.team.adapters import otel_usage
-        class Handler(BaseHTTPRequestHandler):
-            def do_GET(self):
-                assert self.path == '/v1/usage/skills'
-                self.send_response(200); self.end_headers()
-                self.wfile.write(json.dumps({'ok':True,'profiles':{'base':{'skill':{'use_count':4}}}}).encode())
-            def log_message(self, *args): pass
-        server = HTTPServer(('127.0.0.1', 0), Handler)
-        thread = threading.Thread(target=server.serve_forever); thread.start()
-        try:
-            with fixture() as runtime:
-                env = {'OC_HERMES_PROVIDER_URL':f'http://127.0.0.1:{server.server_port}', 'OC_USAGE_HERMES_SOURCE':'instance-a'}
-                with patch.dict(os.environ, env, clear=True):
-                    a = build_team_operations(storage_catalog=runtime.catalog, sql_runtime=runtime)
-                    os.environ['OC_USAGE_HERMES_SOURCE'] = 'instance-b'
-                    b = build_team_operations(storage_catalog=runtime.catalog, sql_runtime=runtime)
-                    os.environ['OC_HERMES_PROVIDER_URL'] = 'http://127.0.0.1:1'
-                    self.assertNotIn('hermes', dict(a.usage_sweep.adapters))
-                    self.assertNotIn('hermes', dict(b.usage_sweep.adapters))
-                with patch.dict(os.environ, {}, clear=True):
-                    missing = build_team_operations(storage_catalog=runtime.catalog, sql_runtime=runtime)
-                    self.assertNotIn('hermes', dict(missing.usage_sweep.adapters))
-                    with self.assertRaises(ValueError): missing.run_otel_ingest([])
-                with self.assertRaises(ValueError): otel_usage.ingest({}, store=a.usage)
-        finally:
-            server.shutdown(); thread.join(10); server.server_close()
-            self.assertFalse(thread.is_alive())
 
 
 if __name__ == '__main__':

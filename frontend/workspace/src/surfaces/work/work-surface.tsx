@@ -9,7 +9,7 @@ import { F2ObjectWorkspace, F6BoardTaskObject, F7GraphObjectDetail } from "@/flo
 import { EvidenceFooter, IdentityBand, ViewNavigation } from "@/ui";
 import { ComboBox, ContextMenu, VirtualList } from "@/ui/primitives";
 import {
-  agentApi, agentQueries, instantLabel, invalidateAfterReceipt, machineLoadLabel, queryKeys, spaceApi, spaceQueries,
+  agentApi, agentQueries, invalidateAfterReceipt, machineLoadLabel, queryKeys, spaceApi, spaceQueries,
   taskProjectLabel, unattendedMachines, workApi, workQueries, useSeen } from "@/query";
 import { useTaskBoard } from "./task-board";
 import { ModuleActions } from "../actions";
@@ -317,10 +317,6 @@ function WorkAutomation({ route, projects, onNavigate }: { readonly route: Route
   });
   const row = dispatch.data?.projects.find((item) => item.project === slug);
   const held = dispatch.data?.held.filter((lease) => lease.project === slug) ?? [];
-  // Schedules live on OC Autopilot machines; OC only shows what they report (ADR 0155).
-  const schedules = (dispatch.data?.machines ?? []).flatMap((machine) => machine.schedules
-    .filter((schedule) => schedule.project === slug)
-    .map((schedule) => ({ ...schedule, machine: machine.label, online: machine.online })));
   const pause = useMutation({
     mutationFn: (paused: boolean) => agentApi.pause({ paused, project: slug }),
     onSuccess: async () => invalidateAfterReceipt([queryKeys.agent.all]),
@@ -334,9 +330,6 @@ function WorkAutomation({ route, projects, onNavigate }: { readonly route: Route
         {editing ? <><textarea aria-label="自动化说明" rows={16} value={draft} onChange={(event) => setDraft(event.target.value)} /><div><button type="button" disabled={saveDefinition.isPending || !draft.trim()} onClick={() => saveDefinition.mutate()}>保存项目定义</button><button type="button" onClick={() => { setEditing(false); setDraft(definition.data?.content ?? draft); }}>取消</button></div></> : definition.isPending ? <p>正在读取项目定义…</p> : definition.data ? <pre>{definition.data.content}</pre> : <p>尚未定义。这里先用普通项目文本描述触发条件、动作、验收与人工介入，不引入新的自动化模型。</p>}
         {saveDefinition.isError ? <p role="alert">{saveDefinition.error instanceof Error ? saveDefinition.error.message : "自动化说明保存失败"}</p> : null}
       </article>
-      {schedules.length ? <article className="oc-project-automation__definition"><header><div><span>机器上的定时</span><strong>由 OC 自动驾驶在各自机器上运行，这里只显示</strong></div></header>
-        <ul>{schedules.map((schedule) => <li key={`${schedule.machine}:${schedule.id}`}><strong>{schedule.title}</strong> · {schedule.every} · {schedule.machine}{schedule.online ? "" : "（离线）"}<small>上次 {instantLabel(schedule.last_run_at)} · 下次 {instantLabel(schedule.next_run_at)}</small></li>)}</ul>
-        <p>改定时请在那台机器上用 <code>oc-autopilot schedule</code>。到点时自动驾驶会在本项目建一张自动驾驶任务并自己领走。</p></article> : null}
     </section>}
     detail={<aside className="oc-project-automation__policy"><span>任务派发</span>{dispatch.isPending ? <p>正在读取派发状态…</p> : (dispatch.isError && dispatch.data === undefined) || !row ? <p role="alert">{dispatch.error instanceof Error ? dispatch.error.message : "派发状态暂不可达。"}</p> : <><strong>{row.paused ? "本项目已暂停派发" : row.accepting ? "正在接受领取" : "全局派发已暂停"}</strong><dl><div><dt>等待领取</dt><dd>{row.waiting} 个 Task</dd></div><div><dt>正在进行</dt><dd>{held.length} 个 Task</dd></div></dl><button type="button" disabled={pause.isPending} onClick={() => pause.mutate(!row.paused)}>{row.paused ? "恢复本项目派发" : "暂停本项目派发"}</button><p>暂停只影响新的领取；已经被领取的 Task 继续进行。</p></>}{pause.isError ? <p role="alert">{pause.error instanceof Error ? pause.error.message : "派发状态未能更新"}</p> : null}<button type="button" onClick={() => onNavigate(`/cockpit?v=automation&automation_view=running&project=${encodeURIComponent(slug)}`)}>查看本项目的执行情况</button></aside>}
     evidence={<EvidenceFooter {...(dispatch.data ? { observedAt: dispatch.data.observed_at } : {})} items={[{ label: "Definition", value: definitionRef }, { label: "Dispatch", value: row ? (row.paused ? "paused" : "accepting") : "unknown" }]} />} />;

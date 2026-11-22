@@ -91,7 +91,7 @@ Work 授予一个 Agent 对一个 Task 的排他执行权。Agent 经 MCP `work/
 ### Substrate
 
 被至少两个产品域消费、没有业务 authority、具有独立合同与生命周期的共享技术底座。当前包括 Machine
-catalog、inference router、tool access、connectivity 与 telemetry ingest。Substrate 不是 `common/`；
+catalog、inference router、tool access 与 connectivity。Substrate 不是 `common/`；
 owner-local `runtime.yaml` 不编译为 Contexture Role。
 
 ### Managed Unit

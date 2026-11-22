@@ -1,5 +1,5 @@
 {
-  "content_digest": "sha256:24a0ff21f5152b6c5faf78ce5c489781b26ccece36064caf3d114b91762bc207",
+  "content_digest": "sha256:3eb956696d873b23d7627e29cdd2cfb167fb94d9f05f57e1c7ab9cc3c0ca0fe6",
   "schema": "oc.mcp-role-map/2",
   "surfaces": [
     {
@@ -12,11 +12,11 @@
           "name": "one-creator",
           "view": "model"
         },
-        "content_digest": "sha256:607e82ca618112cb9b2dcfd8df1934bbcd9016dfce5ea49ba1abff95f791a6fb",
+        "content_digest": "sha256:752cf7d530bff05524fd599d887ee570db81fe8cc27252e842a56322f8018928",
         "counts": {
           "role": 69,
-          "skill": 64,
-          "tool": 127
+          "skill": 62,
+          "tool": 125
         },
         "nodes": [
           {
@@ -28,11 +28,6 @@
               {
                 "kind": "skill",
                 "ref": "agent/inventory",
-                "slot": "skill"
-              },
-              {
-                "kind": "skill",
-                "ref": "agent/overview",
                 "slot": "skill"
               }
             ],
@@ -46,8 +41,8 @@
             },
             "ref": "agent",
             "role": {
-              "authored_instructions": "An Agent is a person's own assistant connected to OC over MCP. OC records what Agents report and never starts, schedules or controls them. Reachability and the Tasks an Agent holds are read with work/dispatch-status; an Agent declares itself with work/claim/register-agent. Scheduled work an Agent runs on its own platform and the external services it reaches are recorded under resident. Open `inventory` to record what this Agent is and runs, and `overview` to tell the person about all connected Agents.",
-              "effective_instructions": "An Agent is a person's own assistant connected to OC over MCP. OC records what Agents report and never starts, schedules or controls them. Reachability and the Tasks an Agent holds are read with work/dispatch-status; an Agent declares itself with work/claim/register-agent. Scheduled work an Agent runs on its own platform and the external services it reaches are recorded under resident. Open `inventory` to record what this Agent is and runs, and `overview` to tell the person about all connected Agents.",
+              "authored_instructions": "An Agent is a person's own assistant connected to OC over MCP. OC records what Agents report and never starts, schedules or controls them. Reachability and the Tasks an Agent holds are read with work/dispatch-status; an Agent declares itself with work/claim/register-agent. Scheduled work an Agent runs on its own platform and the external services it reaches are recorded under resident. Open `inventory` to record what this Agent is and runs.",
+              "effective_instructions": "An Agent is a person's own assistant connected to OC over MCP. OC records what Agents report and never starts, schedules or controls them. Reachability and the Tasks an Agent holds are read with work/dispatch-status; an Agent declares itself with work/claim/register-agent. Scheduled work an Agent runs on its own platform and the external services it reaches are recorded under resident. Open `inventory` to record what this Agent is and runs.",
               "post_process_ref": null,
               "pre_process_ref": null
             },
@@ -71,26 +66,6 @@
             "skill": {
               "authored_instructions": "> 这是 OC 的动作 `agent/inventory`。OC 自己不做任何事，下面每一步都由你通过 OC 的工具完成。\n> 开始前用一句话告诉用户你要做什么。写入任何内容之前，先把将要新增、修改的内容完整列给用户，得到明确同意后才写；用户没有同意的部分不写。OC 的工具不能删除内容：需要删除时只列出建议，由用户自己处理。\n> 做完后用几句普通人能看懂的话说明：改了什么、放在哪里、还有什么没做。\n\n# 盘点这个 Agent：把你自己的情况记到 OC\n\n盘点的对象是你自己（当前这个 Agent），不是别的 Agent。只记录你确实能查到的事实，查不到的写「未知」。\n\n1. 查清你自己：\n   - 你是哪一种 Agent、什么版本、运行在哪台机器上；\n   - 你装了哪些技能、插件和工具连接（只列名称和一句话用途）；\n   - 你那边有哪些定时任务或自动运行的流程：做什么、什么时候跑。\n   任何密钥、令牌、账号密码都不要读出来，也不要记录。\n2. 把盘点结果列给用户看，问用户有没有不想记到 OC 的内容。\n3. 用户同意后：\n   - 打开 `work/claim`，用其中的 `register-agent` 登记你是谁、在哪台机器上、怎样得知有事要做；\n   - 打开 `resident/automations/definitions`，先用其中的 `list` 看 OC 里已有的记录，\n     再对每一个定时任务打开 `record-automation` 按它的流程登记。已有的更新，不要重复登记。\n4. OC 只记录这些定时任务，不会运行或触发它们；它们仍然由你那边运行。\n5. 告诉用户登记了什么。技能和工具连接目前只能在这次回答里列给用户，OC 还没有保存它们的地方，要如实说明。",
               "effective_instructions": "> 这是 OC 的动作 `agent/inventory`。OC 自己不做任何事，下面每一步都由你通过 OC 的工具完成。\n> 开始前用一句话告诉用户你要做什么。写入任何内容之前，先把将要新增、修改的内容完整列给用户，得到明确同意后才写；用户没有同意的部分不写。OC 的工具不能删除内容：需要删除时只列出建议，由用户自己处理。\n> 做完后用几句普通人能看懂的话说明：改了什么、放在哪里、还有什么没做。\n\n# 盘点这个 Agent：把你自己的情况记到 OC\n\n盘点的对象是你自己（当前这个 Agent），不是别的 Agent。只记录你确实能查到的事实，查不到的写「未知」。\n\n1. 查清你自己：\n   - 你是哪一种 Agent、什么版本、运行在哪台机器上；\n   - 你装了哪些技能、插件和工具连接（只列名称和一句话用途）；\n   - 你那边有哪些定时任务或自动运行的流程：做什么、什么时候跑。\n   任何密钥、令牌、账号密码都不要读出来，也不要记录。\n2. 把盘点结果列给用户看，问用户有没有不想记到 OC 的内容。\n3. 用户同意后：\n   - 打开 `work/claim`，用其中的 `register-agent` 登记你是谁、在哪台机器上、怎样得知有事要做；\n   - 打开 `resident/automations/definitions`，先用其中的 `list` 看 OC 里已有的记录，\n     再对每一个定时任务打开 `record-automation` 按它的流程登记。已有的更新，不要重复登记。\n4. OC 只记录这些定时任务，不会运行或触发它们；它们仍然由你那边运行。\n5. 告诉用户登记了什么。技能和工具连接目前只能在这次回答里列给用户，OC 还没有保存它们的地方，要如实说明。"
-            },
-            "tool": null,
-            "uses": []
-          },
-          {
-            "dependents": [],
-            "description": "Tell the person which Agents are connected to OC, what each is doing and what each runs.",
-            "extensions": {},
-            "kind": "skill",
-            "members": [],
-            "name": "overview",
-            "ordinal": 1,
-            "parent_ref": "agent",
-            "plane": "model",
-            "presentation": null,
-            "ref": "agent/overview",
-            "role": null,
-            "skill": {
-              "authored_instructions": "> 这是 OC 的动作 `agent/overview`。OC 自己不做任何事，下面每一步都由你通过 OC 的工具完成。\n> 开始前用一句话告诉用户你要做什么。写入任何内容之前，先把将要新增、修改的内容完整列给用户，得到明确同意后才写；用户没有同意的部分不写。OC 的工具不能删除内容：需要删除时只列出建议，由用户自己处理。\n> 做完后用几句普通人能看懂的话说明：改了什么、放在哪里、还有什么没做。\n\n# 看看全部 Agent：现在有哪些 Agent 连着 OC\n\n这个动作只读，不改任何东西。\n\n1. 打开 `work` 模块，用其中的 `dispatch-status` 看有哪些 Agent 登记过、各自是否联系得上、手上有没有正在做的任务。\n2. 打开 `resident` 模块：`providers` 下的 `list` 看有哪些长期运行的 Agent；`automations/definitions` 下的 `list`\n   看各个 Agent 登记过的定时任务；`connections` 下的 `list` 看它们连着哪些外部服务。\n3. 按 Agent 逐个告诉用户：它是谁、在哪台机器上、最近是否在线、正在做什么、有哪些定时任务。\n4. 信息是 Agent 自己上报的，可能不是最新。看到很久没有更新的记录要说明「这是它上次上报的情况」。\n5. 发现某个 Agent 从没盘点过，告诉用户可以在那个 Agent 里用 `agent/inventory`。",
-              "effective_instructions": "> 这是 OC 的动作 `agent/overview`。OC 自己不做任何事，下面每一步都由你通过 OC 的工具完成。\n> 开始前用一句话告诉用户你要做什么。写入任何内容之前，先把将要新增、修改的内容完整列给用户，得到明确同意后才写；用户没有同意的部分不写。OC 的工具不能删除内容：需要删除时只列出建议，由用户自己处理。\n> 做完后用几句普通人能看懂的话说明：改了什么、放在哪里、还有什么没做。\n\n# 看看全部 Agent：现在有哪些 Agent 连着 OC\n\n这个动作只读，不改任何东西。\n\n1. 打开 `work` 模块，用其中的 `dispatch-status` 看有哪些 Agent 登记过、各自是否联系得上、手上有没有正在做的任务。\n2. 打开 `resident` 模块：`providers` 下的 `list` 看有哪些长期运行的 Agent；`automations/definitions` 下的 `list`\n   看各个 Agent 登记过的定时任务；`connections` 下的 `list` 看它们连着哪些外部服务。\n3. 按 Agent 逐个告诉用户：它是谁、在哪台机器上、最近是否在线、正在做什么、有哪些定时任务。\n4. 信息是 Agent 自己上报的，可能不是最新。看到很久没有更新的记录要说明「这是它上次上报的情况」。\n5. 发现某个 Agent 从没盘点过，告诉用户可以在那个 Agent 里用 `agent/inventory`。"
             },
             "tool": null,
             "uses": []
@@ -1593,11 +1568,6 @@
               },
               {
                 "kind": "skill",
-                "ref": "work/next",
-                "slot": "skill"
-              },
-              {
-                "kind": "skill",
                 "ref": "work/explain",
                 "slot": "skill"
               },
@@ -2285,11 +2255,6 @@
             "members": [
               {
                 "kind": "tool",
-                "ref": "work/task-execution/task-result/read-context",
-                "slot": "tool"
-              },
-              {
-                "kind": "tool",
                 "ref": "work/task-execution/task-result/write-result",
                 "slot": "tool"
               },
@@ -2306,8 +2271,8 @@
             "presentation": null,
             "ref": "work/task-execution/task-result",
             "role": {
-              "authored_instructions": "Publish the selected Task's result into its existing Task Context; do not create another mailbox, lifecycle, or parallel record. Read brief.md and the current result documents when needed. Write concise, durable findings: outcomes, decisions, changed refs, evidence links, blockers, and unexpected discoveries that a person or direct dependent Task can use. Record evidence against every brief acceptance criterion in acceptance.md. Add the exact standalone line `OC-ACCEPTANCE: PASS` only after every criterion has actually passed. During automatic execution, judge those criteria from the requested deliverable and observable evidence, not from the Task's lifecycle status: the automation evidence check owns the later transition to done. Do not call move-task, and do not withhold the PASS line merely because the Task is not done yet or a direct lifecycle mutation is refused. Partial evidence, an out-of-workspace workaround, or a genuine deliverable blocker must not include that line. Report the actual publication state before finishing.",
-              "effective_instructions": "Publish the selected Task's result into its existing Task Context; do not create another mailbox, lifecycle, or parallel record. Read brief.md and the current result documents when needed. Write concise, durable findings: outcomes, decisions, changed refs, evidence links, blockers, and unexpected discoveries that a person or direct dependent Task can use. Record evidence against every brief acceptance criterion in acceptance.md. Add the exact standalone line `OC-ACCEPTANCE: PASS` only after every criterion has actually passed. During automatic execution, judge those criteria from the requested deliverable and observable evidence, not from the Task's lifecycle status: the automation evidence check owns the later transition to done. Do not call move-task, and do not withhold the PASS line merely because the Task is not done yet or a direct lifecycle mutation is refused. Partial evidence, an out-of-workspace workaround, or a genuine deliverable blocker must not include that line. Report the actual publication state before finishing.",
+              "authored_instructions": "Publish the selected Task's result into its existing Task Context; do not create another mailbox, lifecycle, or parallel record. Read brief.md and the current result documents through the execution Role's Task Context reader when needed. Write concise, durable findings: outcomes, decisions, changed refs, evidence links, blockers, and unexpected discoveries that a person or direct dependent Task can use. Record evidence against every brief acceptance criterion in acceptance.md. Add the exact standalone line `OC-ACCEPTANCE: PASS` only after every criterion has actually passed. During automatic execution, judge those criteria from the requested deliverable and observable evidence, not from the Task's lifecycle status: the automation evidence check owns the later transition to done. Do not call move-task, and do not withhold the PASS line merely because the Task is not done yet or a direct lifecycle mutation is refused. Partial evidence, an out-of-workspace workaround, or a genuine deliverable blocker must not include that line. Report the actual publication state before finishing.",
+              "effective_instructions": "Publish the selected Task's result into its existing Task Context; do not create another mailbox, lifecycle, or parallel record. Read brief.md and the current result documents through the execution Role's Task Context reader when needed. Write concise, durable findings: outcomes, decisions, changed refs, evidence links, blockers, and unexpected discoveries that a person or direct dependent Task can use. Record evidence against every brief acceptance criterion in acceptance.md. Add the exact standalone line `OC-ACCEPTANCE: PASS` only after every criterion has actually passed. During automatic execution, judge those criteria from the requested deliverable and observable evidence, not from the Task's lifecycle status: the automation evidence check owns the later transition to done. Do not call move-task, and do not withhold the PASS line merely because the Task is not done yet or a direct lifecycle mutation is refused. Partial evidence, an out-of-workspace workaround, or a genuine deliverable blocker must not include that line. Report the actual publication state before finishing.",
               "post_process_ref": null,
               "pre_process_ref": null
             },
@@ -2317,51 +2282,12 @@
           },
           {
             "dependents": [],
-            "description": "Read one selected Task Context document.",
-            "extensions": {},
-            "kind": "tool",
-            "members": [],
-            "name": "read-context",
-            "ordinal": 0,
-            "parent_ref": "work/task-execution/task-result",
-            "plane": "model",
-            "presentation": null,
-            "ref": "work/task-execution/task-result/read-context",
-            "role": null,
-            "skill": null,
-            "tool": {
-              "execution_available": true,
-              "input_schema": {
-                "properties": {
-                  "byte_budget": {
-                    "default": 262144,
-                    "type": "integer"
-                  },
-                  "ref": {
-                    "type": "string"
-                  },
-                  "subject_ref": {
-                    "type": "string"
-                  }
-                },
-                "required": [
-                  "subject_ref",
-                  "ref"
-                ],
-                "type": "object"
-              },
-              "read_only": true
-            },
-            "uses": []
-          },
-          {
-            "dependents": [],
             "description": "Create or replace findings.md or acceptance.md under optional etag CAS.",
             "extensions": {},
             "kind": "tool",
             "members": [],
             "name": "write-result",
-            "ordinal": 1,
+            "ordinal": 0,
             "parent_ref": "work/task-execution/task-result",
             "plane": "model",
             "presentation": null,
@@ -2411,7 +2337,7 @@
             "kind": "tool",
             "members": [],
             "name": "append-result",
-            "ordinal": 2,
+            "ordinal": 1,
             "parent_ref": "work/task-execution/task-result",
             "plane": "model",
             "presentation": null,
@@ -2684,11 +2610,6 @@
             "members": [
               {
                 "kind": "tool",
-                "ref": "work/root-task-execution/root-task-result/task-result/read-context",
-                "slot": "tool"
-              },
-              {
-                "kind": "tool",
                 "ref": "work/root-task-execution/root-task-result/task-result/write-result",
                 "slot": "tool"
               },
@@ -2705,8 +2626,8 @@
             "presentation": null,
             "ref": "work/root-task-execution/root-task-result/task-result",
             "role": {
-              "authored_instructions": "Publish the selected Task's result into its existing Task Context; do not create another mailbox, lifecycle, or parallel record. Read brief.md and the current result documents when needed. Write concise, durable findings: outcomes, decisions, changed refs, evidence links, blockers, and unexpected discoveries that a person or direct dependent Task can use. Record evidence against every brief acceptance criterion in acceptance.md. Add the exact standalone line `OC-ACCEPTANCE: PASS` only after every criterion has actually passed. During automatic execution, judge those criteria from the requested deliverable and observable evidence, not from the Task's lifecycle status: the automation evidence check owns the later transition to done. Do not call move-task, and do not withhold the PASS line merely because the Task is not done yet or a direct lifecycle mutation is refused. Partial evidence, an out-of-workspace workaround, or a genuine deliverable blocker must not include that line. Report the actual publication state before finishing.",
-              "effective_instructions": "Publish the selected Task's result into its existing Task Context; do not create another mailbox, lifecycle, or parallel record. Read brief.md and the current result documents when needed. Write concise, durable findings: outcomes, decisions, changed refs, evidence links, blockers, and unexpected discoveries that a person or direct dependent Task can use. Record evidence against every brief acceptance criterion in acceptance.md. Add the exact standalone line `OC-ACCEPTANCE: PASS` only after every criterion has actually passed. During automatic execution, judge those criteria from the requested deliverable and observable evidence, not from the Task's lifecycle status: the automation evidence check owns the later transition to done. Do not call move-task, and do not withhold the PASS line merely because the Task is not done yet or a direct lifecycle mutation is refused. Partial evidence, an out-of-workspace workaround, or a genuine deliverable blocker must not include that line. Report the actual publication state before finishing.",
+              "authored_instructions": "Publish the selected Task's result into its existing Task Context; do not create another mailbox, lifecycle, or parallel record. Read brief.md and the current result documents through the execution Role's Task Context reader when needed. Write concise, durable findings: outcomes, decisions, changed refs, evidence links, blockers, and unexpected discoveries that a person or direct dependent Task can use. Record evidence against every brief acceptance criterion in acceptance.md. Add the exact standalone line `OC-ACCEPTANCE: PASS` only after every criterion has actually passed. During automatic execution, judge those criteria from the requested deliverable and observable evidence, not from the Task's lifecycle status: the automation evidence check owns the later transition to done. Do not call move-task, and do not withhold the PASS line merely because the Task is not done yet or a direct lifecycle mutation is refused. Partial evidence, an out-of-workspace workaround, or a genuine deliverable blocker must not include that line. Report the actual publication state before finishing.",
+              "effective_instructions": "Publish the selected Task's result into its existing Task Context; do not create another mailbox, lifecycle, or parallel record. Read brief.md and the current result documents through the execution Role's Task Context reader when needed. Write concise, durable findings: outcomes, decisions, changed refs, evidence links, blockers, and unexpected discoveries that a person or direct dependent Task can use. Record evidence against every brief acceptance criterion in acceptance.md. Add the exact standalone line `OC-ACCEPTANCE: PASS` only after every criterion has actually passed. During automatic execution, judge those criteria from the requested deliverable and observable evidence, not from the Task's lifecycle status: the automation evidence check owns the later transition to done. Do not call move-task, and do not withhold the PASS line merely because the Task is not done yet or a direct lifecycle mutation is refused. Partial evidence, an out-of-workspace workaround, or a genuine deliverable blocker must not include that line. Report the actual publication state before finishing.",
               "post_process_ref": null,
               "pre_process_ref": null
             },
@@ -2716,51 +2637,12 @@
           },
           {
             "dependents": [],
-            "description": "Read one selected Task Context document.",
-            "extensions": {},
-            "kind": "tool",
-            "members": [],
-            "name": "read-context",
-            "ordinal": 0,
-            "parent_ref": "work/root-task-execution/root-task-result/task-result",
-            "plane": "model",
-            "presentation": null,
-            "ref": "work/root-task-execution/root-task-result/task-result/read-context",
-            "role": null,
-            "skill": null,
-            "tool": {
-              "execution_available": true,
-              "input_schema": {
-                "properties": {
-                  "byte_budget": {
-                    "default": 262144,
-                    "type": "integer"
-                  },
-                  "ref": {
-                    "type": "string"
-                  },
-                  "subject_ref": {
-                    "type": "string"
-                  }
-                },
-                "required": [
-                  "subject_ref",
-                  "ref"
-                ],
-                "type": "object"
-              },
-              "read_only": true
-            },
-            "uses": []
-          },
-          {
-            "dependents": [],
             "description": "Create or replace findings.md or acceptance.md under optional etag CAS.",
             "extensions": {},
             "kind": "tool",
             "members": [],
             "name": "write-result",
-            "ordinal": 1,
+            "ordinal": 0,
             "parent_ref": "work/root-task-execution/root-task-result/task-result",
             "plane": "model",
             "presentation": null,
@@ -2810,7 +2692,7 @@
             "kind": "tool",
             "members": [],
             "name": "append-result",
-            "ordinal": 2,
+            "ordinal": 1,
             "parent_ref": "work/root-task-execution/root-task-result/task-result",
             "plane": "model",
             "presentation": null,
@@ -3708,37 +3590,12 @@
           },
           {
             "dependents": [],
-            "description": "Tell the person which Tasks are waiting for them right now, and why.",
-            "extensions": {},
-            "kind": "skill",
-            "members": [],
-            "name": "next",
-            "ordinal": 5,
-            "parent_ref": "work",
-            "plane": "model",
-            "presentation": null,
-            "ref": "work/next",
-            "role": null,
-            "skill": {
-              "authored_instructions": "> 这是 OC 的动作 `work/next`。OC 自己不做任何事，下面每一步都由你通过 OC 的工具完成。\n> 开始前用一句话告诉用户你要做什么。写入任何内容之前，先把将要新增、修改的内容完整列给用户，得到明确同意后才写；用户没有同意的部分不写。OC 的工具不能删除内容：需要删除时只列出建议，由用户自己处理。\n> 做完后用几句普通人能看懂的话说明：改了什么、放在哪里、还有什么没做。\n\n# 等我处理的：现在有哪些事在等用户\n\n这个动作只读，不改任何东西。\n\n1. 用 `work/list-tasks` 读任务，用 `work/ready-tasks` 看哪些已经可以开始。\n2. 按这个顺序整理给用户：\n   - 被卡住的任务：用 `work/list-comments` 找到卡住的原因；\n   - 需要用户自己动手、且已经可以开始的任务；\n   - 交给 Agent 的任务里，有 Agent 在等用户回答问题的（用 `work/task-lease` 查看）。\n3. 每一项用一句话说清：是什么事、等用户做什么。正常进行中的任务不要列出来。\n4. 没有任何需要用户处理的事，就明确说「现在没有需要你处理的事」。",
-              "effective_instructions": "> 这是 OC 的动作 `work/next`。OC 自己不做任何事，下面每一步都由你通过 OC 的工具完成。\n> 开始前用一句话告诉用户你要做什么。写入任何内容之前，先把将要新增、修改的内容完整列给用户，得到明确同意后才写；用户没有同意的部分不写。OC 的工具不能删除内容：需要删除时只列出建议，由用户自己处理。\n> 做完后用几句普通人能看懂的话说明：改了什么、放在哪里、还有什么没做。\n\n# 等我处理的：现在有哪些事在等用户\n\n这个动作只读，不改任何东西。\n\n1. 用 `work/list-tasks` 读任务，用 `work/ready-tasks` 看哪些已经可以开始。\n2. 按这个顺序整理给用户：\n   - 被卡住的任务：用 `work/list-comments` 找到卡住的原因；\n   - 需要用户自己动手、且已经可以开始的任务；\n   - 交给 Agent 的任务里，有 Agent 在等用户回答问题的（用 `work/task-lease` 查看）。\n3. 每一项用一句话说清：是什么事、等用户做什么。正常进行中的任务不要列出来。\n4. 没有任何需要用户处理的事，就明确说「现在没有需要你处理的事」。"
-            },
-            "tool": null,
-            "uses": [
-              "work/list-tasks",
-              "work/ready-tasks",
-              "work/task-lease",
-              "work/list-comments"
-            ]
-          },
-          {
-            "dependents": [],
             "description": "Explain one Task's outcome to the person in plain words, from its record.",
             "extensions": {},
             "kind": "skill",
             "members": [],
             "name": "explain",
-            "ordinal": 6,
+            "ordinal": 5,
             "parent_ref": "work",
             "plane": "model",
             "presentation": null,
@@ -3763,7 +3620,7 @@
             "kind": "skill",
             "members": [],
             "name": "tidy",
-            "ordinal": 7,
+            "ordinal": 6,
             "parent_ref": "work",
             "plane": "model",
             "presentation": null,
@@ -3787,7 +3644,6 @@
           },
           {
             "dependents": [
-              "work/next",
               "work/tidy"
             ],
             "description": "List visible Tasks, optionally of one Project or (project=none) of no Project.",
@@ -3795,7 +3651,7 @@
             "kind": "tool",
             "members": [],
             "name": "list-tasks",
-            "ordinal": 8,
+            "ordinal": 7,
             "parent_ref": "work",
             "plane": "model",
             "presentation": null,
@@ -3842,7 +3698,7 @@
             "kind": "tool",
             "members": [],
             "name": "get-task",
-            "ordinal": 9,
+            "ordinal": 8,
             "parent_ref": "work",
             "plane": "model",
             "presentation": null,
@@ -3878,15 +3734,13 @@
             "uses": []
           },
           {
-            "dependents": [
-              "work/next"
-            ],
+            "dependents": [],
             "description": "List Tasks whose dependencies are complete.",
             "extensions": {},
             "kind": "tool",
             "members": [],
             "name": "ready-tasks",
-            "ordinal": 10,
+            "ordinal": 9,
             "parent_ref": "work",
             "plane": "model",
             "presentation": null,
@@ -3929,7 +3783,7 @@
             "kind": "tool",
             "members": [],
             "name": "task-graph",
-            "ordinal": 11,
+            "ordinal": 10,
             "parent_ref": "work",
             "plane": "model",
             "presentation": null,
@@ -3980,7 +3834,7 @@
             "kind": "tool",
             "members": [],
             "name": "create-task",
-            "ordinal": 12,
+            "ordinal": 11,
             "parent_ref": "work",
             "plane": "model",
             "presentation": null,
@@ -4164,7 +4018,7 @@
             "kind": "tool",
             "members": [],
             "name": "update-task",
-            "ordinal": 13,
+            "ordinal": 12,
             "parent_ref": "work",
             "plane": "model",
             "presentation": null,
@@ -4308,7 +4162,7 @@
             "kind": "tool",
             "members": [],
             "name": "move-task",
-            "ordinal": 14,
+            "ordinal": 13,
             "parent_ref": "work",
             "plane": "model",
             "presentation": null,
@@ -4365,7 +4219,7 @@
             "kind": "tool",
             "members": [],
             "name": "add-dependency",
-            "ordinal": 15,
+            "ordinal": 14,
             "parent_ref": "work",
             "plane": "model",
             "presentation": null,
@@ -4413,7 +4267,7 @@
             "kind": "tool",
             "members": [],
             "name": "remove-dependency",
-            "ordinal": 16,
+            "ordinal": 15,
             "parent_ref": "work",
             "plane": "model",
             "presentation": null,
@@ -4461,7 +4315,7 @@
             "kind": "tool",
             "members": [],
             "name": "archive-task",
-            "ordinal": 17,
+            "ordinal": 16,
             "parent_ref": "work",
             "plane": "model",
             "presentation": null,
@@ -4505,7 +4359,7 @@
             "kind": "tool",
             "members": [],
             "name": "add-comment",
-            "ordinal": 18,
+            "ordinal": 17,
             "parent_ref": "work",
             "plane": "model",
             "presentation": null,
@@ -4546,7 +4400,6 @@
           },
           {
             "dependents": [
-              "work/next",
               "work/explain"
             ],
             "description": "Read a Task's comments oldest first, with author and time; use it to follow replies.",
@@ -4554,7 +4407,7 @@
             "kind": "tool",
             "members": [],
             "name": "list-comments",
-            "ordinal": 19,
+            "ordinal": 18,
             "parent_ref": "work",
             "plane": "model",
             "presentation": null,
@@ -4591,7 +4444,6 @@
           },
           {
             "dependents": [
-              "work/next",
               "work/explain"
             ],
             "description": "Read who holds a Task, its earlier attempts and its progress timeline.",
@@ -4599,7 +4451,7 @@
             "kind": "tool",
             "members": [],
             "name": "task-lease",
-            "ordinal": 20,
+            "ordinal": 19,
             "parent_ref": "work",
             "plane": "model",
             "presentation": null,
@@ -4645,7 +4497,7 @@
             "kind": "tool",
             "members": [],
             "name": "control-task",
-            "ordinal": 21,
+            "ordinal": 20,
             "parent_ref": "work",
             "plane": "model",
             "presentation": null,
@@ -4706,7 +4558,7 @@
             "kind": "tool",
             "members": [],
             "name": "answer-task-question",
-            "ordinal": 22,
+            "ordinal": 21,
             "parent_ref": "work",
             "plane": "model",
             "presentation": null,
@@ -4763,7 +4615,7 @@
             "kind": "tool",
             "members": [],
             "name": "dispatch-status",
-            "ordinal": 23,
+            "ordinal": 22,
             "parent_ref": "work",
             "plane": "model",
             "presentation": null,
@@ -4799,7 +4651,7 @@
             "kind": "tool",
             "members": [],
             "name": "set-dispatch-pause",
-            "ordinal": 24,
+            "ordinal": 23,
             "parent_ref": "work",
             "plane": "model",
             "presentation": null,

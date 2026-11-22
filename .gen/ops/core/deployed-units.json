@@ -1,7 +1,7 @@
 {
   "schema": "oc.operations-projection/2",
   "environment": "core",
-  "source_digest": "sha256:ff5d0591843ccae6c85bfeea5cf058b69d6ae52d96b3d02ad6fff2048eb804b7",
+  "source_digest": "sha256:cc1ea1658d694ec2385ed0794d1a3b976385191d39da9a434183228fc215ab43",
   "units": [
     {
       "ref": "deployed-unit://core/cli-proxy-api",
@@ -25,12 +25,6 @@
       "ref": "deployed-unit://core/lark-mcp",
       "unit_id": "substrate/tool-access/lark",
       "service": "lark-mcp",
-      "machine_ref": "machine://core-host"
-    },
-    {
-      "ref": "deployed-unit://core/otel-ingest",
-      "unit_id": "substrate/observability/telemetry-ingest",
-      "service": "otel-ingest",
       "machine_ref": "machine://core-host"
     },
     {

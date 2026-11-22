@@ -164,30 +164,7 @@ deployed_units:
     critical: true
     doctor: { check: "container:oc-cli-proxy-api" }
     recovery: { how: "ops/deploy/up.sh --image eceasy/cli-proxy-api@sha256:f204cbf810cf1140bb8cf1fd114ad05306bd78b564a3388891b12a3f18f4afe3", data: "substrate/inference/router/config.yaml(gitignored,含 key)" }
-  - name: usage-sweep
-    owner_ref: team/ops
-    layer: host
-    area: usage
-    category: mechanism
-    domain: scheduling
-    declared_in: oc_app/hosts/workers/team_usage.py
-    critical: false   # 采集断了修剪数据变陈,但不影响系统运行;doctor 报即可
-    doctor: { check: "host-cron:oc_app.hosts.workers.team_usage" }
-    # ★ 2026-07-27:座舱快照的 usage 源已改成**读**这条 cron 落的盘。
-    #   原来是每个快照请求直接调 sweep() —— 而 sweep 会推进 last-seen 游标,
-    #   于是面板和这条 cron **抢同一份增量**,谁先跑谁消费掉(账本可能因为有人开面板而少记)。
-    #   现在只有这条 cron 会推进游标;它断了 = 座舱的用量数字变陈(会带过期标注),不是变 0。
-    recovery: { how: "python3 ops/deploy/reconcile_host_cron.py", data: "探头 side-state + 采集结果落 Storage ledger.usage" }
-  - name: otel-ingest
-    owner_ref: operations/telemetry
-    layer: compose
-    area: usage
-    category: mechanism
-    domain: io-access
-    declared_in: ops/compose/stack.yml
-    critical: false
-    doctor: { check: "container:oc-otel-ingest" }
-    recovery: { how: "ops/deploy/up.sh --image one-creator/oc-app:0119", data: none }
+  # 删于 2026-11-22（第一轮 D10）：`usage-sweep`（宿主 cron）与 `otel-ingest`（遥测接收容器），用量账本无人读取。
   - name: agentgateway
     owner_ref: substrate/tool_access/gateway
     layer: compose

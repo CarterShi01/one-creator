@@ -32,12 +32,13 @@ Service Host 组装 MCP、HTTP、认证、来源检查和限流；`/health/live`
 | `oc_app/hosts/service/dispatch_sweeper.py` | 回收到期租约，检查长期无人领取的 Task 并发布关注消息 | Service main 启动的 daemon thread |
 | `oc_app/hosts/workers/information_delivery.py` | 消费 Information outbox，经 Feishu dispatcher 投递并记回执 | 独立 asyncio 进程，显式配置与启动 |
 | `oc_app/hosts/workers/idea_top3.py` | 从配置源读取日报，以稳定日期/版本提交内部消息命令 | 单次命令，需外部调度 |
-| `oc_app/hosts/workers/team_usage.py` | 运行 Team 用量收集 sweep | 单次 worker 入口 |
-| `oc_app/hosts/workers/team_otel.py` | Team 遥测接入 | 独立入口，不能从存在源码推断已启用 |
 | `autopilot/oc_autopilot/driver.py` | 本机看护租约和 Agent 会话，执行本机定时任务 | 托管组件：有桌面的电脑由 OC 应用启停（`frontend/client/host/lib/hosting.cjs`），无桌面的服务器由本机服务启停 |
 
 原生 `build_services()` 没有自动附加上述全部独立 worker，也不打包所有 core compose 组件。
 Information 投递是带 outbox/确认的可重试外部效果，不是与供应商网络请求原子提交。
+Team 用量收集（网关计数 sweep、OTEL 接收器、用量命令行）与建议集命令行已于 2026-11 删除：没有任何界面或
+Agent 读取它们的数据；`oc_usage_*` 四张表由 `retired.drop.v8` 删除。core 主机上 `reconcile_host_cron.py`
+下次运行会移除旧的 sweep 定时行；在 Agent 机器上为 Claude Code 配置过 `OTEL_*` 导出到 4318 端口的，需要手工删掉这些环境变量。
 
 ## 3. Provider 与凭据
 
@@ -60,7 +61,7 @@ OpenViking adapter、恢复程序与 core 运维声明存在，但不能据此�
 ## 5. 证据入口
 
 - `oc_app/hosts/service/application.py:1`、`oc_app/bootstrap/background_workers.py:1`。
-- `oc_app/hosts/workers/information_delivery.py:1`、`oc_app/hosts/workers/team_usage.py:1`。
+- `oc_app/hosts/workers/information_delivery.py:1`。
 - `oc_app/modules/resident/adapters/reported.py:1`。
 - `deployment/native/services.py:1`、`storage/api.py:1`。
 - `official/identity/src/home/handoff.ts:1`、`ops/environments/core.yaml:1`。

@@ -1,11 +1,10 @@
 """Strict offline Team conversion. Explicit files only; never scan a live root.
 
-Required source name: drafts; optional suggestions:team,
-suggestions:project:<slug>. Empty categories must still be supplied as valid
+Required source name: drafts. Empty categories must still be supplied as valid
 empty documents (or explicit empty deployment). The retired sources ops,
-learning, taskset:<id> and acquisition:<id> (SkillOpt runs, routines, tasksets,
-the old learning records and capability-construction records, removed in
-2026-11) are accepted and not imported.
+learning, taskset:<id>, acquisition:<id> and suggestions:<scope> (SkillOpt runs,
+routines, tasksets, the old learning records, capability-construction records
+and suggestion sets, removed in 2026-11) are accepted and not imported.
 """
 from .sql_state import TABLES, canonical
 
@@ -42,20 +41,9 @@ def convert(documents):
                 or not isinstance(row.get('body'), str) or not isinstance(row.get('created_at'), str)):
             raise ValueError('invalid draft state')
     add('draft', drafts, 'draft_id')
-    for name, document in sorted(documents.items()):
-        if name in {'drafts','ops','learning'} or name.startswith(('taskset:', 'acquisition:')):
+    for name in sorted(documents):
+        if (name in {'drafts','ops','learning'}
+                or name.startswith(('taskset:', 'acquisition:', 'suggestions:'))):
             continue
-        if name.startswith('suggestions:'):
-            scope = name.removeprefix('suggestions:')
-            if scope == 'team':
-                from .suggestion_projection import validate
-            elif scope.startswith('project:'):
-                from ..api import project_suggestion_scope, validate_project_suggestions as validate
-                if scope != project_suggestion_scope(scope.removeprefix('project:')):
-                    raise ValueError('invalid suggestion scope')
-            else:
-                raise ValueError('invalid suggestion scope')
-            add('suggestion', [{'scope':scope, 'document':validate(document)}], 'scope')
-        else:
-            raise ValueError('unknown Team source')
+        raise ValueError('unknown Team source')
     return result

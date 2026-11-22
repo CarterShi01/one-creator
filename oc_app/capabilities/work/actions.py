@@ -9,12 +9,6 @@ ACTIONS = (
         uses=("work/planning/plan-work",),
     ),
     Action(
-        module="work", name="next", title="等我处理的",
-        description="Tell the person which Tasks are waiting for them right now, and why.",
-        sentence="请用 OC 的 work/next 告诉我现在有哪些事在等我处理。",
-        uses=("work/list-tasks", "work/ready-tasks", "work/task-lease", "work/list-comments"),
-    ),
-    Action(
         module="work", name="explain", title="讲讲结果", target="task",
         description="Explain one Task's outcome to the person in plain words, from its record.",
         sentence="请用 OC 的 work/explain 给我讲讲任务「{target}」的结果。",

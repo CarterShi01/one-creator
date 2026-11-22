@@ -194,19 +194,13 @@
 .oc-m8-object-actions, .oc-m8-object-relations > div { display: flex; flex-wrap: wrap; gap: var(--oc-space-2); }
 .oc-m8-object-relations button { display: grid; min-width: 180px; min-height: 62px; align-content: center; gap: 5px; text-align: left; }
 .oc-m8-object-relations button span { color: var(--oc-color-steel); font: .6875rem/1 var(--oc-font-data); }
-.oc-m8-capability-object { gap: var(--oc-space-7); }
-.oc-m8-team-object .oc-m8-disclosure-path, .oc-m8-role-detail .oc-m8-disclosure-path { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); margin: 0; padding: 0; border: 1px solid var(--oc-color-line-strong); list-style: none; background: var(--oc-color-instrument); }
+.oc-m8-role-detail .oc-m8-disclosure-path { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); margin: 0; padding: 0; border: 1px solid var(--oc-color-line-strong); list-style: none; background: var(--oc-color-instrument); }
 .oc-m8-disclosure-path li { position: relative; display: grid; min-width: 0; gap: 6px; padding: var(--oc-space-3) var(--oc-space-4); border-right: 1px solid var(--oc-color-line); }
 .oc-m8-disclosure-path li:last-child { border-right: 0; }
 .oc-m8-disclosure-path li:not(:last-child)::after { position: absolute; z-index: 1; top: 50%; right: -6px; width: 11px; height: 11px; border-top: 1px solid var(--oc-color-line-strong); border-right: 1px solid var(--oc-color-line-strong); background: var(--oc-color-instrument); content: ""; transform: translateY(-50%) rotate(45deg); }
 .oc-m8-disclosure-path span { color: var(--oc-color-trace); font: 650 .6875rem/1 var(--oc-font-data); }
 .oc-m8-disclosure-path strong { overflow-wrap: anywhere; font: 630 .8125rem/1.2 var(--oc-font-display); }
 .oc-m8-disclosure-path small { color: var(--oc-color-steel); font: .61rem/1.3 var(--oc-font-data); }
-.oc-m8-team-object .oc-m8-capability-content { display: grid; gap: var(--oc-space-5); padding: var(--oc-space-5); border: 1px solid var(--oc-color-line-strong); border-top: 4px solid var(--oc-color-graphite); background: var(--oc-color-instrument); }
-.oc-m8-capability-content > header { display: grid; max-width: 74ch; gap: 7px; }
-.oc-m8-capability-content > header > span { color: var(--oc-color-trace); font: 650 .6875rem/1 var(--oc-font-data); }
-.oc-m8-capability-content > header h2 { margin: 0; font: 640 1.12rem/1.2 var(--oc-font-display); }
-.oc-m8-capability-content > header p, .oc-m8-capability-missing { margin: 0; color: var(--oc-color-steel); line-height: 1.6; }
 .oc-m8-procedure-document { display: grid; max-width: var(--oc-reader-measure); gap: var(--oc-space-3); color: var(--oc-color-graphite); }
 .oc-m8-procedure-document h2, .oc-m8-procedure-document h3, .oc-m8-procedure-document h4 { margin: var(--oc-space-4) 0 0; color: var(--oc-color-graphite); font-family: var(--oc-font-display); line-height: 1.3; }
 .oc-m8-procedure-document h2 { padding-bottom: var(--oc-space-2); border-bottom: 2px solid var(--oc-color-graphite); font-size: 1.2rem; }
@@ -236,7 +230,6 @@
 .oc-m8-tool-contract details[open] summary { margin-bottom: var(--oc-space-2); }
 .oc-m8-capability-code-list { display: grid; gap: 5px; min-width: 0; }
 .oc-m8-capability-code-list code { display: block; }
-.oc-m8-capability-provenance { border-top: 4px solid var(--oc-color-trace); }
 .oc-m8-architecture-description { display: grid; gap: var(--oc-space-2); padding: var(--oc-space-3); border-left: 3px solid var(--oc-color-trace); background: var(--oc-color-trace-soft); }
 .oc-m8-architecture-description h3, .oc-m8-architecture-description p { margin: 0; }
 .oc-m8-architecture-description p { color: var(--oc-color-graphite); line-height: 1.6; }
@@ -265,11 +258,10 @@
   .oc-m8-infra-backing > section { grid-template-columns: 1fr; }
   .oc-m8-infra-backing section > div { border-left: 0; }
   .oc-m8-architecture-tools nav { grid-column: 1 / -1; }.oc-m8-role-tree, .oc-m8-role-detail { max-height: none; }.oc-m8-role-detail { padding: var(--oc-space-4); }
-  .oc-m8-team-object .oc-m8-disclosure-path, .oc-m8-role-detail .oc-m8-disclosure-path { grid-template-columns: 1fr; }
+  .oc-m8-role-detail .oc-m8-disclosure-path { grid-template-columns: 1fr; }
   .oc-m8-disclosure-path li { border-right: 0; border-bottom: 1px solid var(--oc-color-line); }
   .oc-m8-disclosure-path li:last-child { border-bottom: 0; }
   .oc-m8-disclosure-path li:not(:last-child)::after { top: auto; right: var(--oc-space-4); bottom: -6px; transform: rotate(135deg); }
-  .oc-m8-team-object .oc-m8-capability-content { padding: var(--oc-space-4); }
   .oc-m8-tool-parameters { grid-template-columns: 1fr; }
 }
 @media (prefers-reduced-motion: reduce) { .oc-m8-graph-canvas { scroll-behavior: auto; } }

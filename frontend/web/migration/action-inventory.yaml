@@ -37,7 +37,7 @@ actions:
   - { id: project.resources.write, surface: projects.content, kind: write, method: POST, endpoint: "/v1/project-resources/write", authority: project-module, risk: high, migration: migrate }
   - { id: project.resources.append, surface: projects.content, kind: write, method: POST, endpoint: "/v1/project-resources/append", authority: project-module, risk: high, migration: migrate }
   - { id: project.knowledge-decision, surface: projects.content, kind: write, method: POST, endpoint: "/v1/project-knowledge/decision", authority: project-module, risk: high, migration: migrate }
-  - { id: task.mutate, surface: work.board, kind: write, method: POST, endpoint: "/v1/work/tasks | /v1/work/tasks/move | /v1/work/tasks/archive | /v1/work/comments | /v1/work/dependencies/{add,remove}", authority: project-task-module, risk: high, migration: migrate }
+  - { id: task.mutate, surface: work.board, kind: write, method: POST, endpoint: "/v1/work/tasks | /v1/work/tasks/move | /v1/work/tasks/archive | /v1/work/dependencies/{add,remove}", authority: project-task-module, risk: high, migration: migrate }
 
   - { id: dispatch.pause, surface: automation.running, kind: write, method: POST, endpoint: "/v1/work/dispatch/pause", authority: work-dispatch, risk: high, migration: migrate, note: "Without a project it is owner-only; OC answers 403 otherwise." }
   - { id: autopilot.registration, surface: automation.running, kind: write, method: POST, endpoint: "/v1/account/autopilot/registrations", authority: account, risk: medium, migration: migrate, note: "A one-time OC Autopilot install code for Add machine (ADR 0155); spent once by the install command." }

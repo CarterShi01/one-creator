@@ -13,10 +13,6 @@
    "oc.rt.node.149d73f311e211167d48"
   ],
   [
-   "agent/overview",
-   "oc.rt.node.a3e710ce3168d49157c6"
-  ],
-  [
    "project",
    "oc.rt.node.244210e48437b6556980"
   ],
@@ -197,10 +193,6 @@
    "oc.rt.node.43a23d5d9724a863dd6a"
   ],
   [
-   "work/task-execution/task-result/read-context",
-   "oc.rt.node.c9defbde04fcac23dd19"
-  ],
-  [
    "work/task-execution/task-result/write-result",
    "oc.rt.node.df3e967b188c2fa86671"
   ],
@@ -231,10 +223,6 @@
   [
    "work/root-task-execution/root-task-result/task-result",
    "oc.rt.node.ab36c79fadb80df1fbcc"
-  ],
-  [
-   "work/root-task-execution/root-task-result/task-result/read-context",
-   "oc.rt.node.d72ec1799af8758f7996"
   ],
   [
    "work/root-task-execution/root-task-result/task-result/write-result",
@@ -311,10 +299,6 @@
   [
    "work/plan",
    "oc.rt.node.a3eee28e73cc5d75a2fa"
-  ],
-  [
-   "work/next",
-   "oc.rt.node.ef34c7208d2882fcaa01"
   ],
   [
    "work/explain",

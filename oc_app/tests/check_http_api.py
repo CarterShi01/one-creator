@@ -177,18 +177,15 @@ async def check_project_optional_work() -> None:
     status, demo = await query(reads, "/v1/work/tasks?project=demo")
     assert [row["id"] for row in demo["tasks"]] == [scoped[1]["task"]["id"]]
 
-    updated = await request(app, "POST", "/v1/work/tasks/update", body={
-        "task_id": loose_id, "title": "Book the venue for June",
-    })
-    assert updated[0] == 200 and updated[1]["task"]["title"] == "Book the venue for June"
-    commented = await request(app, "POST", "/v1/work/comments", body={
-        "task_id": loose_id, "body": "Two options left",
-    })
-    assert commented[0] == 201
-    comments = await request(app, "GET", f"/v1/work/comments?task_id={loose_id}")
-    assert comments[1]["project"] is None and comments[1]["count"] == 1
+    # Editing and commenting are Agent (MCP) operations; the HTTP routes left in round one.
+    assert not {("POST", "/v1/work/tasks/update"), ("POST", "/v1/work/comments"),
+                ("GET", "/v1/work/comments"), ("POST", "/v1/work/dispatch/sweep")} & {
+        (route.method, route.path) for route in HUMAN_ROUTES}
+    for path in ("/v1/work/ready", "/v1/work/graph", "/v1/work/records"):
+        assert not await reads.try_handle({"type": "http", "method": "GET", "path": path,
+                                           "query_string": b""}, None)
     status, task = await query(reads, f"/v1/work/task?task_id={loose_id}")
-    assert status == 200 and task["title"] == "Book the venue for June"
+    assert status == 200 and task["title"] == "Book the venue"
     status, _ = await query(reads, f"/v1/work/task?task_id={loose_id}&project=demo")
     assert status == 404, "a project given with a Task id must be the Task's own"
     mismatched = await request(app, "POST", "/v1/work/tasks/move", body={
@@ -291,12 +288,12 @@ async def check() -> None:
     )
     # Clients get the buttons and the one sentence, never the procedure.
     status, work_actions = await request(app, "GET", "/v1/actions?module=work")
-    assert status == 200 and work_actions["count"] == 4
+    assert status == 200 and work_actions["count"] == 3
     assert {row["ref"] for row in work_actions["actions"]} == {
-        "work/plan", "work/next", "work/explain", "work/tidy"}
+        "work/plan", "work/explain", "work/tidy"}
     assert all(set(row) == {"ref", "module", "name", "title", "sentence", "target"}
                for row in work_actions["actions"])
-    assert (await request(app, "GET", "/v1/actions"))[1]["count"] == 14
+    assert (await request(app, "GET", "/v1/actions"))[1]["count"] == 12
     stopped = await request(app, "POST", "/v1/work/lease/control", body={
         "project": "demo", "task_id": "41", "action": "stop", "note": "wrong approach",
     })

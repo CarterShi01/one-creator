@@ -33,7 +33,7 @@ Account、OAuth、Session、Distribution、Message、Notifications、Space 和�
 | `/v1/projects` | GET 列项目；POST 创建/更新 | `project_api` |
 | `/v1/project-resources/*` | 列、读、搜、写、上传、移动、回收、恢复 | `project_api` |
 | `/v1/work/tasks` | GET 列任务；POST 创建 | `work_api` |
-| `/v1/work/task`、`board`、`dag`、`records`、`context` | GET 组合视图 | `work_api` |
+| `/v1/work/task`、`board`、`dag`、`context` | GET 组合视图 | `work_api` |
 | `/v1/work/lease`、`/v1/work/dispatch` | GET 当前租约与派发视图 | `work_lease_api` |
 | `/v1/work/lease/control`、`answer` | POST 控制意图与回答 | `work_lease_api` |
 | `/v1/team/drafts`、`/v1/team/draft-graph/*` | 草稿与受控图接线 | `team_api` |

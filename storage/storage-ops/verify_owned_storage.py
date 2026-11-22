@@ -101,10 +101,7 @@ def cases(tier="full"):
         add("OpenViking/content", "-m", name)
     for name in TEAM_CHECKS:
         add("TeamUsage", "-m", "oc_app.tests." + name)
-    for filename in ("selftest_team_usage.py", "selftest_suggestion_writers.py"):
-        add("TeamUsage", "storage/storage-ops/" + filename)
-    for name in ("usage", "gateway_usage", "otel_usage", "usage_sweep"):
-        add("TeamUsage", "-m", "oc_app.modules.team.adapters." + name, "--selftest")
+    add("TeamUsage", "storage/storage-ops/selftest_team_usage.py")
     for name in ACCOUNT_CHECKS:
         add("Account/HTTP", "-m", "oc_app.tests." + name)
     for name in ("selftest_recovery", "selftest_final_recovery_review", "selftest_openviking_recovery_dispatch", "selftest_host_cron",

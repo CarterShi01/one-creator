@@ -10,14 +10,11 @@ REPO=Path(__file__).resolve().parents[2]
 
 
 def main():
-    cases=[('p3b-contracts',[str(REPO/'storage/storage-ops/selftest_team_usage.py')]),
-           ('suggestions',[str(REPO/'storage/storage-ops/selftest_suggestion_writers.py')])]
+    cases=[('p3b-contracts',[str(REPO/'storage/storage-ops/selftest_team_usage.py')])]
     cases.extend((name,['-m','oc_app.tests.'+name]) for name in (
-        'check_team_drafts','check_team_learning',
+        'check_team_drafts',
         'check_team_domain','check_team_assignment','check_team_selectors','check_operational_hosts',
         'check_product_topology'))
-    cases.extend((name,['-m','oc_app.modules.team.adapters.'+name,'--selftest'])
-                 for name in ('usage','gateway_usage','otel_usage','usage_sweep'))
     failed=[]
     with tempfile.TemporaryDirectory(prefix='oc-team-usage-batch-',dir='/tmp') as tmp:
         env={k:v for k,v in os.environ.items() if not k.startswith(('OC_','HERMES_'))}

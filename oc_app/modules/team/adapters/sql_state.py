@@ -19,7 +19,10 @@ KINDS = ('draft', 'run', 'routine', 'promotion', 'taskset', 'acquisition',
 # SkillOpt runs, routines, promotions and tasksets and the old learning records
 # were removed in 2026-11 (round one, D7); ``retired.drop.v6`` deleted their rows.
 # Capability-construction (acquisition) records followed in D8 (``retired.drop.v7``).
-RECORD_KINDS = ('draft', 'suggestion')
+# Suggestion sets (written by two CLIs, never read) went in D10; their rows are not
+# deleted because installed desktop clients fail an update when ``oc_team_record``
+# shrinks (DurableTables check in the client update scripts). Nothing loads them.
+RECORD_KINDS = ('draft',)
 LEGACY_SQL = """
 CREATE TABLE oc_team_authority (
  id INTEGER PRIMARY KEY CHECK(id=1), state TEXT NOT NULL CHECK(state IN ('verified','active')),
@@ -159,28 +162,3 @@ class SqlDraftRepository(TeamState):
             raise ValueError('Team draft save requires a versioned snapshot')
         with self._write() as c:
             self.replace(c, 'draft', rows, 'draft_id', rows.baseline)
-
-
-class SqlSuggestions(TeamState):
-    """Latest validated recommendation set, SQL authority; exports are disposable."""
-    def read(self, scope='team'):
-        with self._read() as c:
-            rows = self.load(c, 'suggestion')
-            return next((json.loads(r['payload'])['document'] for r in rows if r['id'] == scope), [])
-
-    def write(self, scope, document):
-        if scope == 'team':
-            from .suggestion_projection import validate
-        elif isinstance(scope, str) and scope.startswith('project:'):
-            from ..api import project_suggestion_scope, validate_project_suggestions as validate
-            if scope != project_suggestion_scope(scope.removeprefix('project:')):
-                raise ValueError('invalid suggestion scope')
-        else:
-            raise ValueError('invalid suggestion scope')
-        validate(document)
-        with self._write() as c:
-            rows = self.load(c, 'suggestion')
-            values = [json.loads(r['payload']) for r in rows if r['id'] != scope]
-            values.append({'scope': scope, 'document': document})
-            self.replace(c, 'suggestion', values, 'scope', rows)
-        return 'sql:team-suggestions:' + scope

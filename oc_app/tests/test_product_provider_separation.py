@@ -14,8 +14,6 @@ from unittest.mock import patch
 from contexture import Principal
 from contexture.core.principal import bound
 from oc_app.bootstrap.services import ApplicationServices
-from oc_app.bootstrap.operations import build_team_operations
-from oc_app.bootstrap.storage import configure_storage
 from oc_app.modules.resident.domain import automation_ref, connection_ref, run_ref
 from oc_app.bootstrap.optional_providers import OptionalProviderUnavailable
 
@@ -77,12 +75,6 @@ class ProductCompositionTests(unittest.TestCase):
         self.assertEqual(set(compose["services"]), {"oc-app", "information-delivery-worker", "oc-architecture"})
         self.assertNotIn("hermes", json.dumps(compose).lower())
         self.assertNotIn("depends_on", compose["services"]["oc-app"])
-
-    def test_usage_ledger_retained_without_vendor_collector(self):
-        catalog, runtime = configure_storage(storage_root=self.root)
-        app = build_team_operations(storage_catalog=catalog, sql_runtime=runtime)
-        self.assertIsNotNone(app.usage)
-        self.assertEqual([name for name, _ in app.usage_sweep.adapters], ["gateway"])
 
 
 class OrdinaryReportedReceiverTests(unittest.TestCase):

@@ -7,7 +7,7 @@ const actions = [
   { ref: "project/create", module: "project", name: "create", title: "新建项目", target: "", sentence: "请用 OC 的 project/create 帮我新建一个项目。" },
   { ref: "work/plan", module: "work", name: "plan", title: "规划", target: "", sentence: "请用 OC 的 work/plan 帮我把一件事拆成任务。" },
   { ref: "work/explain", module: "work", name: "explain", title: "讲讲结果", target: "task", sentence: "请用 OC 的 work/explain 给我讲讲任务「{target}」的结果。" },
-  { ref: "agent/overview", module: "agent", name: "overview", title: "看全部", target: "", sentence: "请用 OC 的 agent/overview 告诉我现在有哪些 Agent 连着 OC、各自在做什么。" },
+  { ref: "agent/inventory", module: "agent", name: "inventory", title: "盘点", target: "", sentence: "请用 OC 的 agent/inventory 盘点你自己：你会什么、连着什么、有哪些定时任务，并记到 OC。" },
 ];
 
 test.beforeEach(async ({ page, context }) => {
@@ -48,7 +48,7 @@ test("the Agent page offers its own actions beside connecting an Agent", async (
   await page.route((url) => url.pathname === "/v1/actions", (route) => route.fulfill({ json: { actions, count: actions.length } }));
   await page.goto("/cockpit?v=agent&agent_view=connections");
   const group = page.getByRole("group", { name: "交给 Agent 做" });
-  await expect(group.getByRole("button")).toHaveText(["看全部"]);
+  await expect(group.getByRole("button")).toHaveText(["盘点"]);
   await expect(page.getByRole("button", { name: "＋ 接入 Agent" })).toBeVisible();
 });
 

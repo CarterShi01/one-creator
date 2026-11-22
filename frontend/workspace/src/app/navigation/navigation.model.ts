@@ -75,13 +75,6 @@ export function navigationBranchesFor(
       ? { ...branch, href: branch.children[0]!.href } : branch);
 }
 
-export function componentForSurface(surfaceId: string): HomeComponentId {
-  if (surfaceId.startsWith("automation.") || surfaceId.startsWith("agent.") || surfaceId.startsWith("work.")) return "work";
-  if (surfaceId.startsWith("team.")) return "expert_teams";
-  if (surfaceId.startsWith("projects.") || surfaceId === "system.architecture") return "projects";
-  return "core";
-}
-
 const domainByView: Readonly<Record<string, DomainId>> = {
   agent: "agent", projects: "projects", team: "team", work: "work", automation: "automation",
   onboarding: "system",

@@ -407,6 +407,13 @@
       "migration": "replace"
     },
     {
+      "id": "retired-team-skill-object",
+      "input": "/?v=team&obj=skill%3Aarchitecture-review",
+      "canonical": "/?v=team&team_view=skills&team_item=skill%3Aarchitecture-review",
+      "surface": "team.roles",
+      "migration": "replace"
+    },
+    {
       "id": "team-tool-object",
       "input": "/?v=map&kind=team&obj=tool%3Arecords.read",
       "canonical": "/?v=team&team_view=tools&team_item=tool%3Arecords.read",

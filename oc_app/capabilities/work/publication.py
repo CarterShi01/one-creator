@@ -4,7 +4,7 @@ from contexture import PostProcess
 
 from oc_app.capabilities.project.publication import ProjectKnowledgePublication
 
-from .tools import AppendTaskResult, ReadTaskContext, WriteTaskResult
+from .tools import AppendTaskResult, WriteTaskResult
 
 
 class TaskPublication(PostProcess):
@@ -15,7 +15,8 @@ class TaskPublication(PostProcess):
             instructions=(
                 "Publish the selected Task's result into its existing Task Context; "
                 "do not create another mailbox, lifecycle, or parallel record. Read brief.md and "
-                "the current result documents when needed. Write concise, durable findings: "
+                "the current result documents through the execution Role's Task Context "
+                "reader when needed. Write concise, durable findings: "
                 "outcomes, decisions, changed refs, evidence links, blockers, and unexpected "
                 "discoveries that a person or direct dependent Task can use. Record evidence "
                 "against every brief acceptance criterion in acceptance.md. Add the exact "
@@ -28,7 +29,7 @@ class TaskPublication(PostProcess):
                 "out-of-workspace workaround, or a genuine deliverable blocker must not include "
                 "that line. Report the actual publication state before finishing."
             ),
-            tools=[ReadTaskContext(), WriteTaskResult(), AppendTaskResult()],
+            tools=[WriteTaskResult(), AppendTaskResult()],
         )
 
 

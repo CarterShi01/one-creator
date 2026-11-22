@@ -2,7 +2,7 @@
   "schema": "oc.runtime-build/1",
   "environment": "core",
   "source": "ops/environments/core.yaml",
-  "content_digest": "sha256:ff5d0591843ccae6c85bfeea5cf058b69d6ae52d96b3d02ad6fff2048eb804b7",
+  "content_digest": "sha256:cc1ea1658d694ec2385ed0794d1a3b976385191d39da9a434183228fc215ab43",
   "provenance": [
     {
       "unit": "substrate/inference/router",
@@ -23,11 +23,6 @@
       "unit": "substrate/tool-access/lark",
       "fragment": "substrate/tool_access/providers/lark/compose.yaml",
       "sha256": "7d535dfc68bd860b8c2b3c4acd0632b4c935ad5b43e34be8736cc9555ebebff7"
-    },
-    {
-      "unit": "substrate/observability/telemetry-ingest",
-      "fragment": "substrate/observability/telemetry_ingest/compose.yaml",
-      "sha256": "7f03622939ea30e8bfcd901f4e178b72090ce6c895884ad255ab08f7a043ac63"
     },
     {
       "unit": "oc-app",

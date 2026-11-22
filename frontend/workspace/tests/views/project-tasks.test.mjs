@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
-  acceptTaskMutation, normalizeTask, taskMutationTarget, taskRecordPage,
+  acceptTaskMutation, normalizeTask, taskMutationTarget,
 } from "../../src/query/views/project-tasks.ts";
 import { projectResourceReadRequest } from "../../src/query/views/authority.ts";
 
@@ -13,15 +13,15 @@ test("automatic Task normalization fails legacy material state closed", () => {
   assert.equal(task?.execution.materials_committed, false);
 });
 
-test("Task record projection retains archived Root Tasks", () => {
-  const page = taskRecordPage("demo", { total: 1, tasks: [{
+test("Task normalization retains archived Root Tasks", () => {
+  const task = normalizeTask({
     id: "9", ref: "work://task/9", project: "demo",
     title: "Released affair", status: "archived", execution: { mode: "manual" },
     dag: { role: "root", root_id: "9", root_ids: ["9"], size: 3 },
-  }] });
-  assert.equal(page.tasks[0]?.status, "archived");
-  assert.equal(page.tasks[0]?.context_ref, "work://task/9/context");
-  assert.equal(page.tasks[0]?.project, "demo");
+  });
+  assert.equal(task?.status, "archived");
+  assert.equal(task?.context_ref, "work://task/9/context");
+  assert.equal(task?.project, "demo");
 });
 
 test("Project Resource boundary no longer accepts the retired Task context tree and rejects traversal", () => {

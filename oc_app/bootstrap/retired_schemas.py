@@ -87,6 +87,9 @@ RETIRED_DROPS = (
     ("retired.drop.v6", (), "team:RETIRE_SKILLOPT_RECORDS_SQL"),
     # D8: Team capability construction (acquisition records); no table is dropped.
     ("retired.drop.v7", (), "team:RETIRE_ACQUISITION_RECORDS_SQL"),
+    # D10: the Team usage ledger; its gateway sweep, OTEL receiver and CLI are gone.
+    ("retired.drop.v8", ("oc_usage_event", "oc_usage_cursor", "oc_usage_status",
+                         "oc_usage_authority")),
 )
 
 

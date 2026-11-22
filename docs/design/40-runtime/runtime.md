@@ -35,7 +35,7 @@ acceptance_questions:
 
 原生本机 placement 只有 `oc-app` 服务进程，默认回环端口 `8787`，正文为 local content。
 Linux 公网 placement 增加 Caddy `edge`，业务进程仍只监听回环。
-仓库内部 core compose 还声明独立 Architecture、通知/用量等组件，不等于每个用户实例都运行它们。
+仓库内部 core compose 还声明独立 Architecture、通知等组件，不等于每个用户实例都运行它们。
 Architecture 只披露结构，不是业务运行时指挥进程。部署细节见
 [实例部署](../50-delivery/instance-deployment.md)。
 

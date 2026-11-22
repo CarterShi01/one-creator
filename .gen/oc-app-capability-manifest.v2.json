@@ -3,7 +3,7 @@
     "max_reader": 1,
     "min_reader": 1
   },
-  "content_digest": "sha256:655aebfa9a719509bf4787adb55e702d2aa0bccdaf0e80b711cd03e93d9c2c16",
+  "content_digest": "sha256:501d8f96326327805fc89c284ca56f3cb835915bd0611f91d75bb1285bc2d5c4",
   "operations": [
     {
       "contexture_ref": "account/account-session-epoch",
@@ -926,14 +926,6 @@
       "wire_name": "contexture_invoke"
     },
     {
-      "contexture_ref": "work/root-task-execution/root-task-result/task-result/read-context",
-      "primitive": "tool",
-      "read_only": true,
-      "ref": "oc-app://tool/work/root-task-execution/root-task-result/task-result/read-context",
-      "server": "mcp-server://oc-app",
-      "wire_name": "contexture_invoke_read_only"
-    },
-    {
       "contexture_ref": "work/root-task-execution/root-task-result/task-result/write-result",
       "primitive": "tool",
       "read_only": false,
@@ -980,14 +972,6 @@
       "ref": "oc-app://tool/work/task-execution/task-result/append-result",
       "server": "mcp-server://oc-app",
       "wire_name": "contexture_invoke"
-    },
-    {
-      "contexture_ref": "work/task-execution/task-result/read-context",
-      "primitive": "tool",
-      "read_only": true,
-      "ref": "oc-app://tool/work/task-execution/task-result/read-context",
-      "server": "mcp-server://oc-app",
-      "wire_name": "contexture_invoke_read_only"
     },
     {
       "contexture_ref": "work/task-execution/task-result/write-result",
@@ -1059,5 +1043,5 @@
       ]
     }
   ],
-  "source_revision": "sha256:4805b4808a7a75b262ab910935d92e9e737b5cdd9b1a95c4407c6518c8bdecbb"
+  "source_revision": "sha256:6d9bc9e60aa1102754ee359d220fd999960300bad4ad6fb590ee41ef293968b6"
 }

@@ -193,38 +193,6 @@ class WorkApplication:
             ),
         }
 
-    def task_records(self, *, project: str | None = None, query: str = "",
-                     cursor: str | None = None, limit: int = 30) -> dict:
-        """Page Root Tasks, including archived affairs, for Task Context browsing.
-
-        OC Work remains the lifecycle authority. This projection only helps a
-        person find a Task's Markdown context.
-        """
-        scopes = self._scopes(project)
-        needle = str(query or "").strip().casefold()
-        rows: list[dict] = []
-        for task in self._scoped_tasks(scopes, include_archived=True):
-            if (task.get("dag") or {}).get("role") != "root":
-                continue
-            if needle and needle not in self._search_text(task):
-                continue
-            rows.append(task)
-        rows.sort(key=self._board_sort_key, reverse=True)
-        if cursor:
-            marker = self._decode_board_cursor(cursor)
-            rows = [row for row in rows if self._board_sort_key(row) < marker]
-        bounded = max(1, min(int(limit), 50))
-        page = rows[:bounded]
-        return {
-            "schema_version": "oc.task-record-page/1",
-            "project": self._label(project), "query": query,
-            "count": len(page), "total": len(rows), "tasks": page,
-            "next_cursor": (
-                self._encode_board_cursor(self._board_sort_key(page[-1]))
-                if len(rows) > bounded else None
-            ),
-        }
-
     def task_dag(self, task_id: str, *, project: str | None = None,
                  limit: int = 100) -> dict:
         """Load one structurally complete Root Task DAG; never guess or truncate it."""
@@ -1116,18 +1084,11 @@ class WorkApplication:
             raise PermissionError(
                 "an automatic Task is completed by its lease holder through submit-task"
             )
-        if target == "done" and self.access_authorize is not None:
+        if target == "done":
             # Completion is an explicit approval action at the Task's scope.
             # Tenant-wide owner/founder status is irrelevant for a Project
             # Task; the Project role decides.
-            self.access_authorize(selected.get("project"), "approve")
-        elif target == "done" and not self.actor().founder:
-            decision = self.completion_decision(str(selected["id"]))
-            if not decision["allowed"]:
-                raise ValueError(
-                    "Task completion evidence is incomplete: "
-                    + ", ".join(decision["missing"])
-                )
+            self._authorize_scope(selected.get("project"), "approve")
         if target in {"running", "done"}:
             self._require_dependencies_done(selected)
         result = self.store.move_task(

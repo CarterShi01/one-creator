@@ -23,8 +23,7 @@ class AgentRole(Role):
                 "Tasks an Agent holds are read with work/dispatch-status; an Agent declares itself "
                 "with work/claim/register-agent. Scheduled work an Agent runs on its own platform "
                 "and the external services it reaches are recorded under resident. Open `inventory` "
-                "to record what this Agent is and runs, and `overview` to tell the person about all "
-                "connected Agents."
+                "to record what this Agent is and runs."
             ),
             skills=action_skills(),
         )
