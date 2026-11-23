@@ -541,12 +541,6 @@
   },
   {
    "ref": "resident/manifest"
-  },
-  {
-   "ref": "audit"
-  },
-  {
-   "ref": "audit/append"
   }
  ],
  "programs": [
@@ -1223,12 +1217,6 @@
    "ref": "resident/automations/runs",
    "instructions": "The owning Agent reports each Run state transition. List bounded Run metadata before reading an output body; never infer business completion from provider success alone, and keep unknown when the Agent has not reported a terminal state. OC cannot start or retry a Run.",
    "source_sha256": "6fc334d110e244213d9b874b86d4e65f25b20e584b64c35a58b6af5debb0fda2",
-   "uses": []
-  },
-  {
-   "ref": "audit",
-   "instructions": "Receipt bodies never contain business content; owner identity is host-derived.",
-   "source_sha256": "8bcfac6bd975f290d829b29c84c0502c3198e5e727b544947b4d64c598981e3f",
    "uses": []
   }
  ]

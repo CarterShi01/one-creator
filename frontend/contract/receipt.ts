@@ -15,18 +15,6 @@ export interface RecordProjection {
   resource?: Ref;
 }
 
-/** Exact private record_append wire payload. It intentionally has no body/result field. */
-export interface RecordAppendRequest {
-  receipt_id: string;
-  type: RecordType;
-  timestamp: string;
-  actor: string;
-  target_refs: string[];
-  outcome: RecordOutcome;
-  evidence_refs: string[];
-  resource_ref?: string;
-}
-
 export type ApprovalSource = `command:/${string}` | `cockpit:${string}`;
 
 /** Exact approval_prepare wire payload. draft_payload is used only for stable hashing; it is not stored. */
@@ -65,13 +53,3 @@ export interface ApprovalBindingPrepareResponse extends ApprovalPrepareResponse 
   command_digest: string;
   expires_at: string;
 }
-
-export type AuditStatus =
-  | { state: "recorded"; receipt_id: string; ref: Ref }
-  | {
-      state: "pending";
-      receipt_id: string;
-      detail: string;
-      /** Retrying re-posts this exact record to `/v1/receipts` with the caller's own credential. */
-      record: RecordAppendRequest;
-    };

@@ -23,8 +23,8 @@ owns: [mcp-role-map]
 
 | MCP | Endpoint | 执行边界 | Gateway tools | Prompts | Role / Skill / Tool |
 |---|---|---|---|---|---|
-| Runtime MCP | `:8932 /mcp` | `runtime` | `contexture_discover`, `contexture_inspect`, `contexture_open`, `contexture_invoke_read_only`, `contexture_invoke` | `goto` | 67 / 76 / 113 |
-| Architecture MCP | `:8933 /architecture/mcp` | `disclosure-only` | `contexture_discover`, `contexture_inspect`, `contexture_open` | `brain`, `goto` | 16 / 1 / 5 |
+| Runtime MCP | `:8932 /mcp` | `runtime` | `contexture_discover`, `contexture_inspect`, `contexture_open`, `contexture_invoke_read_only`, `contexture_invoke` | `goto` | 66 / 76 / 112 |
+| Architecture MCP | `:8933 /architecture/mcp` | `disclosure-only` | `contexture_discover`, `contexture_inspect`, `contexture_open` | `brain`, `goto` | 15 / 1 / 5 |
 
 ## 2. Runtime MCP
 
@@ -90,12 +90,11 @@ owns: [mcp-role-map]
 ├── `automation` — What waits for this person, and the router that keeps watch for them.
 │   └── `automation/router` — Stand watch for one person: read what arrives in OC, tell them what matters, hand work to worker Agents.
 ├── `account` — Manage accounts, admission, permissions and session revocation.
-├── `resident` — Manage unattended work supplied by persistent Agent providers; not Code Agent Sessions or Team tools.
-│   ├── `resident/providers` — Inspect persistent Agent provider bindings, capability offers, and observed readiness.
-│   └── `resident/automations` — Records of automations that Agents run on their own platforms.
-│       ├── `resident/automations/definitions` — Read and report the automations Agents run on their own platforms.
-│       └── `resident/automations/runs` — Read and report the runs of automations Agents run themselves.
-└── `audit` — Maintain metadata-only change receipts.
+└── `resident` — Manage unattended work supplied by persistent Agent providers; not Code Agent Sessions or Team tools.
+    ├── `resident/providers` — Inspect persistent Agent provider bindings, capability offers, and observed readiness.
+    └── `resident/automations` — Records of automations that Agents run on their own platforms.
+        ├── `resident/automations/definitions` — Read and report the automations Agents run on their own platforms.
+        └── `resident/automations/runs` — Read and report the runs of automations Agents run themselves.
 ```
 
 | Role ref | 功能 | 子 Role | Skills | Tools |
@@ -166,7 +165,6 @@ owns: [mcp-role-map]
 | `resident/automations` | Records of automations that Agents run on their own platforms. | 2 | 0 | 0 |
 | `resident/automations/definitions` | Read and report the automations Agents run on their own platforms. | 0 | 1 | 3 |
 | `resident/automations/runs` | Read and report the runs of automations Agents run themselves. | 0 | 0 | 4 |
-| `audit` | Maintain metadata-only change receipts. | 0 | 0 | 1 |
 
 ## 3. Architecture MCP
 
@@ -185,8 +183,7 @@ owns: [mcp-role-map]
     ├── `one-creator-business/reconciliation` — Reconcile evidence that Agents or people upload into reviewable OC owner plans.
     ├── `one-creator-business/work` — Own Project Tasks, their lifecycle, and the single business dependency DAG.
     ├── `one-creator-business/team` — Own Profiles, Hands, Skills, roster composition, and declaration decisions.
-    ├── `one-creator-business/account` — Own platform accounts, session epoch, and admission credentials.
-    └── `one-creator-business/audit` — Own metadata-only, owner-scoped change receipts.
+    └── `one-creator-business/account` — Own platform accounts, session epoch, and admission credentials.
 ```
 
 | Role ref | 功能 | 子 Role | Skills | Tools |
@@ -200,13 +197,12 @@ owns: [mcp-role-map]
 | `one-creator-system/resident-capabilities` | Describe the provider-neutral boundary for persistent Agent capabilities. | 0 | 0 | 2 |
 | `one-creator-system/knowledge-context` | Own durable Project Resources. | 0 | 0 | 0 |
 | `one-creator-system/deployment-boundaries` | Explain declared deployed units without turning them into product owners. | 0 | 0 | 0 |
-| `one-creator-business` | Read OC App through its real business-domain ownership boundaries. | 6 | 0 | 0 |
+| `one-creator-business` | Read OC App through its real business-domain ownership boundaries. | 5 | 0 | 0 |
 | `one-creator-business/project` | Own the nested Project tree, inert Tags, lifecycle, access, and Project Resources. | 0 | 0 | 0 |
 | `one-creator-business/reconciliation` | Reconcile evidence that Agents or people upload into reviewable OC owner plans. | 0 | 0 | 0 |
 | `one-creator-business/work` | Own Project Tasks, their lifecycle, and the single business dependency DAG. | 0 | 0 | 0 |
 | `one-creator-business/team` | Own Profiles, Hands, Skills, roster composition, and declaration decisions. | 0 | 0 | 0 |
 | `one-creator-business/account` | Own platform accounts, session epoch, and admission credentials. | 0 | 0 | 0 |
-| `one-creator-business/audit` | Own metadata-only, owner-scoped change receipts. | 0 | 0 | 0 |
 
 ## 使用方式
 

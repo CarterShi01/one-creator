@@ -3,7 +3,7 @@
     "max_reader": 1,
     "min_reader": 1
   },
-  "content_digest": "sha256:3d6073560a2972871e74dd522801b50a3d85fb5665b71e2638f5e7c622aba1b1",
+  "content_digest": "sha256:90216791773d06e47589b28f2f1eaeea9d5eed856970800273764ccdb8bb6587",
   "operations": [
     {
       "contexture_ref": "account/account-session-epoch",
@@ -98,14 +98,6 @@
       "primitive": "tool",
       "read_only": false,
       "ref": "oc-app://tool/agent/write-self-description",
-      "server": "mcp-server://oc-app",
-      "wire_name": "contexture_invoke"
-    },
-    {
-      "contexture_ref": "audit/append",
-      "primitive": "tool",
-      "read_only": false,
-      "ref": "oc-app://tool/audit/append",
       "server": "mcp-server://oc-app",
       "wire_name": "contexture_invoke"
     },
@@ -947,5 +939,5 @@
       ]
     }
   ],
-  "source_revision": "sha256:ed38c427aa6b4121ad30f4120cd8a4271d37bfc4603ea2c2483a1cb250e34a1e"
+  "source_revision": "sha256:654be1d8bc224fddc3813413a32293f4e36e003923122a040e8dd108d230ff52"
 }

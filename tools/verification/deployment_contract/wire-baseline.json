@@ -13,7 +13,6 @@
     "account/set-account-status",
     "agent/read-self-description",
     "agent/write-self-description",
-    "audit/append",
     "automation/acknowledge-message",
     "automation/get-message",
     "automation/list-messages",

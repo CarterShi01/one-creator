@@ -19,7 +19,6 @@ ROOT_REFS = (
     "automation",
     "account",
     "resident",
-    "audit",
 )
 ROOT_TITLES_ZH = (
     "Agent",
@@ -31,7 +30,6 @@ ROOT_TITLES_ZH = (
     "自动化",
     "账户",
     "常驻能力",
-    "审计",
 )
 ROOT_TITLES_EN = (
     "Agents",
@@ -43,7 +41,6 @@ ROOT_TITLES_EN = (
     "Automation",
     "Accounts",
     "Resident capabilities",
-    "Audit",
 )
 
 

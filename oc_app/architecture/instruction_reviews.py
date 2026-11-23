@@ -27,7 +27,6 @@ _PINS = {
     "one-creator-business/work": "34f6ff60842bc00207e564b8081cafc93c2ecf58aa72554339c31856c9766fbe",
     "one-creator-business/team": "d88b50e18e06207c6e1df61a7dcc4877d68b895830f6f414d5bdaf91080155de",
     "one-creator-business/account": "bf3e00255c80cce4f3a2dd6db9a10e513e3a0b9a5c5a743b71bad7a9d085e8a5",
-    "one-creator-business/audit": "97b77ae13688a997cb202a2e15e83e4935df7eea233d241fdc3629d7edc17e1d",
 }
 
 _NAVIGATION = {

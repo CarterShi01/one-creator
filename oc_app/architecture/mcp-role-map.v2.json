@@ -1,5 +1,5 @@
 {
-  "content_digest": "sha256:27ec979927d03ab9a0b7d027c5396d8bbd02faec60f44f710628d32f6d10aca2",
+  "content_digest": "sha256:16bfef393e1152da5d330bdafca50b4d4f6cbee016012780c22c3c5ab7fa06f7",
   "schema": "oc.mcp-role-map/2",
   "surfaces": [
     {
@@ -12,11 +12,11 @@
           "name": "one-creator",
           "view": "model"
         },
-        "content_digest": "sha256:70a690fd6a9a5d68bece3bd39646b63e2263c3fb3e2995056fc0cff4b10ded1f",
+        "content_digest": "sha256:bd0dbb15bd2170a82b87f63549573215d82ede733397250937ee0190eced7be2",
         "counts": {
-          "role": 67,
+          "role": 66,
           "skill": 76,
-          "tool": 113
+          "tool": 112
         },
         "nodes": [
           {
@@ -9840,109 +9840,6 @@
               "read_only": true
             },
             "uses": []
-          },
-          {
-            "dependents": [],
-            "description": "Maintain metadata-only change receipts.",
-            "extensions": {},
-            "kind": "role",
-            "members": [
-              {
-                "kind": "tool",
-                "ref": "audit/append",
-                "slot": "tool"
-              }
-            ],
-            "name": "audit",
-            "ordinal": 9,
-            "parent_ref": null,
-            "plane": "model",
-            "presentation": {
-              "description": "维护不含业务内容的变更回执元数据。",
-              "title": "审计"
-            },
-            "ref": "audit",
-            "role": {
-              "authored_instructions": "Receipt bodies never contain business content; owner identity is host-derived.",
-              "effective_instructions": "Receipt bodies never contain business content; owner identity is host-derived.",
-              "post_process_ref": null,
-              "pre_process_ref": null
-            },
-            "skill": null,
-            "tool": null,
-            "uses": []
-          },
-          {
-            "dependents": [],
-            "description": "Append one owner-scoped metadata-only receipt idempotently.",
-            "extensions": {},
-            "kind": "tool",
-            "members": [],
-            "name": "append",
-            "ordinal": 0,
-            "parent_ref": "audit",
-            "plane": "model",
-            "presentation": null,
-            "ref": "audit/append",
-            "role": null,
-            "skill": null,
-            "tool": {
-              "execution_available": true,
-              "input_schema": {
-                "properties": {
-                  "actor": {
-                    "type": "string"
-                  },
-                  "evidence_refs": {
-                    "items": {
-                      "type": "string"
-                    },
-                    "type": "array"
-                  },
-                  "outcome": {
-                    "type": "string"
-                  },
-                  "receipt_id": {
-                    "type": "string"
-                  },
-                  "resource_ref": {
-                    "anyOf": [
-                      {
-                        "type": "string"
-                      },
-                      {
-                        "type": "null"
-                      }
-                    ],
-                    "default": null
-                  },
-                  "target_refs": {
-                    "items": {
-                      "type": "string"
-                    },
-                    "type": "array"
-                  },
-                  "timestamp": {
-                    "type": "string"
-                  },
-                  "type": {
-                    "type": "string"
-                  }
-                },
-                "required": [
-                  "receipt_id",
-                  "type",
-                  "timestamp",
-                  "actor",
-                  "target_refs",
-                  "outcome",
-                  "evidence_refs"
-                ],
-                "type": "object"
-              },
-              "read_only": false
-            },
-            "uses": []
           }
         ],
         "roots": [
@@ -9954,8 +9851,7 @@
           "information",
           "automation",
           "account",
-          "resident",
-          "audit"
+          "resident"
         ],
         "schema": "contexture.node-catalog/v1"
       },
@@ -9985,9 +9881,9 @@
           "name": "one-creator-architecture",
           "view": "model"
         },
-        "content_digest": "sha256:9f8c3957732f25760c3c5641c98f4de2bcb25eb383fd0422d5ab8354fd9e1b93",
+        "content_digest": "sha256:1f57eda9f0bc4cf49931c9e41171071499c1246a57baee5207be6cbf1f1727b5",
         "counts": {
-          "role": 16,
+          "role": 15,
           "skill": 1,
           "tool": 5
         },
@@ -10675,11 +10571,6 @@
                 "kind": "role",
                 "ref": "one-creator-business/account",
                 "slot": "child"
-              },
-              {
-                "kind": "role",
-                "ref": "one-creator-business/audit",
-                "slot": "child"
               }
             ],
             "name": "one-creator-business",
@@ -10859,39 +10750,6 @@
             "role": {
               "authored_instructions": "Runtime owner: Account. Authentication establishes request identity; Project membership still owns business-object visibility. Representative Runtime capability: `account/get-my-account`. This Architecture node is context only: it has no Binding and cannot invoke the Runtime capability. Execution requires a separate authorized Runtime MCP session.",
               "effective_instructions": "Runtime owner: Account. Authentication establishes request identity; Project membership still owns business-object visibility. Representative Runtime capability: `account/get-my-account`. This Architecture node is context only: it has no Binding and cannot invoke the Runtime capability. Execution requires a separate authorized Runtime MCP session.",
-              "post_process_ref": null,
-              "pre_process_ref": null
-            },
-            "skill": null,
-            "tool": null,
-            "uses": []
-          },
-          {
-            "dependents": [],
-            "description": "Own metadata-only, owner-scoped change receipts.",
-            "extensions": {
-              "one-creator/source": {
-                "items": [
-                  {
-                    "classification": "runtime-domain-projection",
-                    "key": "business-domain-catalog",
-                    "owner": "OC App owner modules",
-                    "source": "oc_app/bootstrap/application.py"
-                  }
-                ]
-              }
-            },
-            "kind": "role",
-            "members": [],
-            "name": "audit",
-            "ordinal": 5,
-            "parent_ref": "one-creator-business",
-            "plane": "model",
-            "presentation": null,
-            "ref": "one-creator-business/audit",
-            "role": {
-              "authored_instructions": "Runtime owner: Audit. Receipts point to targets and evidence without duplicating business content or replacing domain ledgers. Representative Runtime capability: `audit/append`. This Architecture node is context only: it has no Binding and cannot invoke the Runtime capability. Execution requires a separate authorized Runtime MCP session.",
-              "effective_instructions": "Runtime owner: Audit. Receipts point to targets and evidence without duplicating business content or replacing domain ledgers. Representative Runtime capability: `audit/append`. This Architecture node is context only: it has no Binding and cannot invoke the Runtime capability. Execution requires a separate authorized Runtime MCP session.",
               "post_process_ref": null,
               "pre_process_ref": null
             },

@@ -133,7 +133,6 @@ _PINS = {
     "resident/automations/definitions": "9c374afec189e17571bcf90560adb187290b451abe11bc759fe5708f38ddcb49",
     "resident/automations/definitions/record-automation": "24357c3df011d56d32fae02e3ceda3260a13f2b0d66180d87f4ad9fc5a89fd3a",
     "resident/automations/runs": "6fc334d110e244213d9b874b86d4e65f25b20e584b64c35a58b6af5debb0fda2",
-    "audit": "8bcfac6bd975f290d829b29c84c0502c3198e5e727b544947b4d64c598981e3f",
     "team/architect/write-adr-from-decision": "f779b7542bfeca1671caa4e5013a149891421a5f05a9972b6ca204eb2685cd9c",
     "team/architect/threat-modeling": "3637b876b5470059a8412515487753646f52581a38acb1b8ae75a0c448bf0e74",
     "team/security/secret-scan": "64eecaafc95a7337131e130c525c0d0ec9d17c9a219c9a6175619435c5dd7fc6",

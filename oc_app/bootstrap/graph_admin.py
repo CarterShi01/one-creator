@@ -117,10 +117,14 @@ def compatibility(graph: ManagedOCGraph) -> dict:
     try:
         graph.provider.compile(head)
     except GraphError as error:
+        migratable = error.code in CORE_MIGRATION_ERRORS
+        # A retired seeded Tool fails compile (binding_not_found) before the
+        # retirement check below; still name what a core upgrade will drop.
         return {"ok": True, "compatible": False, "initialized": True,
-                "migratable": error.code in CORE_MIGRATION_ERRORS,
+                "migratable": migratable,
                 "graph_id": graph.graph_id, "revision": head.revision,
-                "error": error.code, "bound_to_retired": []}
+                "error": error.code, "bound_to_retired": [],
+                **({"core_nodes_retired": graph.retired_core_ids()} if migratable else {})}
     retired = graph.retired_core_ids()
     if retired:
         return {"ok": True, "compatible": False, "initialized": True,

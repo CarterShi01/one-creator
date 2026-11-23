@@ -15,7 +15,6 @@ from oc_app.app import app
 
 async def check() -> None:
     expected = {
-        "audit",
         "project", "reconciliation", "team", "work",
         "account", "resident", "information", "automation", "agent",
     }
@@ -45,7 +44,6 @@ async def check() -> None:
         "work/root-task-execution/root-task-result/project-knowledge/propose-knowledge",
         "work/root-task-execution/root-task-result/project-knowledge/list-knowledge-promotions",
         "work/root-task-execution/root-task-result/project-knowledge/get-knowledge-promotion",
-        "audit/append",
         "account/get-my-account", "account/account-session-epoch", "account/my-projects",
         "account/get-account-permissions", "account/permission-catalog", "account/set-account-permissions",
         "account/list-accounts", "account/invite-identity-account",
@@ -66,7 +64,6 @@ async def check() -> None:
         "automation/router/open-work", "automation/router/status",
         "automation/router/relay-answer", "automation/router/control",
         "automation/router/recall", "automation/router/definition",
-        "audit/append",
     }
     assert {factory().name for factory in app.roots} == expected
     assert len(app.roots) == len(expected)

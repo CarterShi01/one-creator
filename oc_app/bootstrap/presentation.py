@@ -60,10 +60,6 @@ RUNTIME_PRESENTATION = PresentationCatalog(
                     title="常驻能力",
                     description="记录 Agent 自己运行的自动化；OC 不运行、不触发。",
                 ),
-                "audit": NodePresentation(
-                    title="审计",
-                    description="维护不含业务内容的变更回执元数据。",
-                ),
             },
         ),
         "en": Presentation(
@@ -116,10 +112,6 @@ RUNTIME_PRESENTATION = PresentationCatalog(
                 "resident": NodePresentation(
                     title="Resident capabilities",
                     description="Records of automations that Agents run themselves; OC never runs or triggers them.",
-                ),
-                "audit": NodePresentation(
-                    title="Audit",
-                    description="Maintain metadata-only change receipts.",
                 ),
             },
         ),

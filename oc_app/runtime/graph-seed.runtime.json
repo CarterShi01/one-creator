@@ -1019,14 +1019,6 @@
   [
    "resident/manifest",
    "oc.rt.node.f73b4327d1258ddcb089"
-  ],
-  [
-   "audit",
-   "oc.rt.node.b81f37a043a6f767e7c9"
-  ],
-  [
-   "audit/append",
-   "oc.rt.node.4dbde91b00aa7eef0a68"
   ]
  ],
  "publication_ids": [

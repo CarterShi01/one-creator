@@ -136,7 +136,7 @@ facts:
     owner_module: audit
     authority_kind: oc-authority
     authority_location: append-only metadata receipt store
-    writer: audit sink through invocation policy
+    writer: owner modules through the internal ReceiptWriter port (work lease, message disposition, account lifecycle)
     readers: [cockpit-read-models, operators]
     transaction: business commit and outbox delivery
     cas/idempotency: stable audit event id

@@ -1,6 +1,6 @@
 """Production managed composition (P1): seed -> serve -> change -> hot release.
 
-Uses the real cold-compiled OC Runtime (256 nodes), the reviewed seed
+Uses the real cold-compiled OC Runtime (254 nodes), the reviewed seed
 manifest, the production OCHostPolicy and the native bridge. Only request
 identities are constructed here (as an authenticated transport would).
 No business Tool is invoked.
@@ -139,7 +139,7 @@ class ManagedCompositionTests(unittest.IsolatedAsyncioTestCase):
                 head = self.graph.head()
                 self.assertEqual(head.revision, "1")
                 nodes = head.definition.nodes
-                self.assertEqual(len(nodes), 256)
+                self.assertEqual(len(nodes), 254)
                 self.assertIs(nodes[self.ids["work"]].mutable, False)
                 self.assertIs(nodes[self.ids["account"]].mutable, False)
                 self.assertIs(nodes[self.ids["team/ops"]].mutable, False)
@@ -155,7 +155,7 @@ class ManagedCompositionTests(unittest.IsolatedAsyncioTestCase):
     async def test_first_start_seeds_an_empty_store_once(self):
         async with self.graph.serving():
             first = self.graph.head()
-            self.assertEqual((first.revision, len(first.definition.nodes)), ("1", 256))
+            self.assertEqual((first.revision, len(first.definition.nodes)), ("1", 254))
         with patch.object(ManagedOCGraph, "seed", side_effect=AssertionError("re-seed")):
             async with self.graph.serving():
                 self.assertEqual(self.graph.head().definition_digest, first.definition_digest)
@@ -258,7 +258,7 @@ class ManagedCompositionTests(unittest.IsolatedAsyncioTestCase):
             again = await graph_admin.run("seed", self.settings, compiled=self.compiled)
             self.assertEqual((again["seeded"], again["revision"]), (False, "1"))
             status = await graph_admin.run("status", self.settings, compiled=self.compiled)
-            self.assertEqual((status["ok"], status["nodes"]), (True, 256))
+            self.assertEqual((status["ok"], status["nodes"]), (True, 254))
             compatible = await graph_admin.run(
                 "compatibility", self.settings, compiled=self.compiled)
             self.assertTrue(compatible["compatible"], compatible)
@@ -268,8 +268,9 @@ class ManagedCompositionTests(unittest.IsolatedAsyncioTestCase):
                     "compatibility", self.settings, compiled=self.compiled)
             self.assertEqual(
                 (incompatible["ok"], incompatible["compatible"],
-                 incompatible["migratable"], incompatible["error"]),
-                (True, False, True, "binding_not_found"),
+                 incompatible["migratable"], incompatible["error"],
+                 incompatible["core_nodes_retired"]),
+                (True, False, True, "binding_not_found", []),
             )
             checked = await graph_admin.run("doctor", self.settings)
             self.assertEqual((checked["ok"], checked["storage_verified"]), (True, True), checked)

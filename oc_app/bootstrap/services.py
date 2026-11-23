@@ -8,12 +8,9 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 from datetime import datetime, timezone
-import hashlib
-import json
 import os
 from pathlib import Path
 
-from ..kernel.references import task_ref
 from ..modules.project.adapters import (
     ObjectDbKnowledgePromotionRepository, ObjectDbProjectRepository,
 )
@@ -68,6 +65,9 @@ from ..modules.distribution.application import DistributionApplication
 from ..modules.audit.adapters import ObjectDbReceiptRepository
 from ..modules.audit.application import AuditApplication
 from ..modules.audit.api import AuditActor
+from ..modules.account.adapters.lifecycle_receipts import AccountLifecycleReceipts
+from ..modules.message.adapters.receipts import MessageReceipts
+from ..modules.work.adapters.lease_receipts import WorkLeaseReceipts
 from ..modules.information.adapters import InformationConnectionCatalog, LazySqliteOutboxStore
 from ..modules.information.application import ContentOutgressApplication
 from ..modules.information.adapters import ObjectDbInformationRepository
@@ -254,7 +254,9 @@ class ApplicationServices:
             ),
             session_tokens=self.account_store.adapter(account_session_tokens),
             device_authorizations=self.account_store.adapter(account_device_authorizations),
-            audit=self._audit_account_lifecycle,
+            audit=AccountLifecycleReceipts(
+                self.audit_api, caller_ref=lambda: self.caller().ref, clock=lambda: self.clock(),
+            ),
             changes=self.resource_changes,
             capability_catalog=catalog_projection,
             oauth_clients=self.account_oauth,
@@ -331,7 +333,7 @@ class ApplicationServices:
             clock=self.clock,
             principal_exists=self.account_api.principal_exists,
             notification_observer=self.notification_fanout.publish,
-            audit=self._audit_message,
+            audit=MessageReceipts(self.audit_api),
             changes=self.resource_changes,
         )
         self.information_api.notify = self._information_notice
@@ -382,7 +384,7 @@ class ApplicationServices:
             )),
             agent_aliases=self._agent_kind_aliases,
             project_slugs=lambda: tuple(row.slug for row in self.project_repository.projects()),
-            audit=self._audit_work_lease,
+            audit=WorkLeaseReceipts(self.audit_api, owner_ref=lambda: self.caller().ref),
             connections=self._authorized_agents,
         )
         self.work_api.task_closed = self.work_lease_api.end_task_leases
@@ -657,54 +659,6 @@ class ApplicationServices:
             if agent in identifiers:
                 return identifiers
         return frozenset()
-
-    def _audit_work_lease(self, event: dict) -> object:
-        canonical = json.dumps(event, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
-        receipt_id = "work-lease:" + hashlib.sha256(canonical.encode()).hexdigest()[:32]
-        target = task_ref(event["task_id"]) if event.get("task_id") else "work://dispatch"
-        return self.audit_api.append({
-            "receipt_id": receipt_id,
-            "type": "change",
-            "timestamp": event["occurred_at"],
-            "actor": event["actor"],
-            "target_refs": [target],
-            "outcome": "applied",
-            "evidence_refs": [f"oc-app://work-lease/{event['action']}"],
-        })
-
-    def _audit_message(self, event: dict) -> object:
-        canonical = json.dumps(event, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
-        receipt_id = "message:" + hashlib.sha256(canonical.encode()).hexdigest()[:32]
-        return self.audit_api.append_owned(str(event["actor"]), {
-            "receipt_id": receipt_id,
-            "type": "change",
-            "timestamp": event["timestamp"],
-            "actor": event["actor"],
-            "target_refs": [event["message_ref"]],
-            "outcome": event["outcome"],
-            "evidence_refs": [event["receipt_ref"]],
-        })
-
-    def _audit_account_lifecycle(self, event: dict) -> object:
-        observed = {**event, "timestamp": self.clock()}
-        canonical = json.dumps(observed, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
-        receipt_id = "account:" + hashlib.sha256(canonical.encode()).hexdigest()[:32]
-        payload = {
-            "receipt_id": receipt_id,
-            "type": "change",
-            "timestamp": observed["timestamp"],
-            "actor": event["actor"],
-            "target_refs": [f"cockpit://account/{event['target']}"],
-            "outcome": "applied",
-            "evidence_refs": [
-                f"oc-app://account-lifecycle/{event['action']}/{event['revision']}"
-            ],
-        }
-        owner_ref = event.get("owner_ref")
-        return (
-            self.audit_api.append_owned(str(owner_ref), payload)
-            if owner_ref is not None else self.audit_api.append(payload)
-        )
 
     def _authorize_tenant_resource(
         self, action: str, resource_type: str = "goal.organization",

@@ -78,7 +78,6 @@ HUMAN_ROUTES = (
     ApiRoute("GET", "/v1/project-knowledge/promotions", "project_api", "list_knowledge_promotions"),
     ApiRoute("GET", "/v1/project-knowledge/promotion", "project_api", "get_knowledge_promotion"),
     ApiRoute("POST", "/v1/project-knowledge/decision", "project_api", "decide_knowledge_promotion"),
-    ApiRoute("POST", "/v1/receipts", "audit_api", "append", 201, "payload"),
     ApiRoute("GET", "/v1/receipts", "audit_api", "list_receipts"),
     ApiRoute("GET", "/v1/information/events", "information_api", "overview"),
     ApiRoute("GET", "/v1/information/connections", "information_api", "connections"),

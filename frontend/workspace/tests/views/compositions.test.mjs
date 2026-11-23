@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import { spaceIndexPage, spaceResourcePage } from "../../src/query/views/space.ts";
-import { actionCatalog, allowedAccess, retryRecord } from "../../src/query/views/routes.ts";
+import { actionCatalog, allowedAccess } from "../../src/query/views/routes.ts";
 import { taskBoardColumnPage } from "../../src/query/views/work.ts";
 
 function fakeReader(routes, posts = []) {
@@ -61,19 +61,6 @@ test("task board keeps Panel query bounds and maps to the root-level work board"
   await taskBoardColumnPage(reader, { status: "running", project: "alpha", q: "x" });
   assert.match(seen[0], /^\/v1\/work\/board\?status=running&limit=20&level=root&project=alpha&query=x$/);
   await assert.rejects(taskBoardColumnPage(reader, { status: "weird" }), (error) => error.status === 400);
-});
-
-test("audit retry re-posts the same record to /v1/receipts with the caller credential", async () => {
-  const posts = [];
-  const record = { receipt_id: "r1", type: "change", timestamp: "t", actor: "cockpit", target_refs: [], outcome: "applied", evidence_refs: [] };
-  const reader = fakeReader({ "POST /v1/receipts": { ok: true, ref: "records://r1" } }, posts);
-  const status = await retryRecord(reader, record);
-  assert.deepEqual(posts, [["/v1/receipts", record]]);
-  assert.equal(status.state, "recorded");
-  const failed = await retryRecord(fakeReader({ "POST /v1/receipts": { ok: false } }), record);
-  assert.equal(failed.state, "pending");
-  assert.deepEqual(failed.record, record);
-  assert.equal("retry_token" in failed, false);
 });
 
 test("the allowed list shows one line per OAuth Agent, device sessions and older keys only", () => {

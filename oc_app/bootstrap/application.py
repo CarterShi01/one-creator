@@ -4,7 +4,6 @@ from contexture import Contexture, Resource
 
 from ..capabilities.account import AccountRole
 from ..capabilities.agent import AgentRole
-from ..capabilities.audit import AuditRole
 from ..capabilities.information import InformationRole
 from ..capabilities.automation import AutomationRole
 from ..capabilities.project import ProjectRole
@@ -45,7 +44,6 @@ app = Contexture(
         AutomationRole,
         AccountRole,
         ResidentRole,
-        AuditRole,
     ),
     channels=OcApplicationRuntime,
     resources=(ProjectIndexResource, ResidentManifestResource),

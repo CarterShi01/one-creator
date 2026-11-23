@@ -1,11 +1,10 @@
 /**
  * The remaining Panel product routes, ported as browser-side compositions:
  * resident automations (read-only records), information, messages,
- * actions catalog, audit-record retry, Team tree, allowed access and members.
+ * actions catalog, Team tree, allowed access and members.
  */
 import type { ActionFlowDescriptor } from "@oc/contract/action-flow";
 import type { MessagePage, MessageView } from "@oc/contract/message";
-import type { AuditStatus, RecordAppendRequest } from "@oc/contract/receipt";
 import type { ResidentAutomation, ResidentAutomationPage,
   ResidentRunOutput, ResidentRunPage } from "@oc/contract/resident";
 import { NAV_KEYS, type NavKey } from "@oc/contract/surface";
@@ -13,15 +12,10 @@ import type { ManagedTeamTreeSnapshot } from "@oc/contract/team-tree";
 import { actionFlowsFor } from "./actions";
 import { messagePage, messageView } from "./messages";
 import { rejected, type OcReader } from "./reader";
-import { appendRecord } from "./records";
 import { residentAutomation, residentAutomationPage,
   residentRunOutput, residentRunPage, validResidentRef } from "./resident";
 import type { ViewPrincipal } from "./space";
 import { readTeamTreeSnapshot } from "./team-tree";
-
-function audit(reader: OcReader, entry: RecordAppendRequest): Promise<AuditStatus> {
-  return appendRecord(entry, (path, body) => reader.post(path, body));
-}
 
 // ---- Resident automations / information -----------------------------------
 
@@ -95,17 +89,6 @@ export function actionCatalog(principal: ViewPrincipal, view: string | null): { 
   const selected = (NAV_KEYS as readonly string[]).includes(view ?? "") ? view as NavKey : null;
   const audience = principal.kind === "founder" ? "founder" : "partner";
   return { flows: actionFlowsFor(audience, selected) };
-}
-
-// ---- Audit-record retry ----------------------------------------------------------
-
-/**
- * Formerly `POST /api/records/retry`. Retrying is re-posting the same record
- * to `/v1/receipts` with the caller's own credential; the HMAC retry token of
- * the Panel process is gone because no intermediary writes on the user's behalf.
- */
-export function retryRecord(reader: OcReader, entry: RecordAppendRequest): Promise<AuditStatus> {
-  return audit(reader, entry);
 }
 
 // ---- Team tree ----------------------------------------------------------------

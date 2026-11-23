@@ -1,4 +1,4 @@
-from .facade import AuditAPI
+from .facade import AuditAPI, ReceiptWriter
 from .types import AuditActor
 
-__all__ = ["AuditAPI", "AuditActor"]
+__all__ = ["AuditAPI", "AuditActor", "ReceiptWriter"]

@@ -58,13 +58,6 @@ BUSINESS_DOMAINS = (
         "Authentication establishes request identity; Project membership still owns business-object visibility.",
         "account/get-my-account",
     ),
-    BusinessDomainSpec(
-        "audit",
-        "Audit",
-        "Own metadata-only, owner-scoped change receipts.",
-        "Receipts point to targets and evidence without duplicating business content or replacing domain ledgers.",
-        "audit/append",
-    ),
 )
 
 
