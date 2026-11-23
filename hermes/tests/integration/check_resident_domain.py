@@ -5,8 +5,8 @@ from __future__ import annotations
 import asyncio
 
 from hermes.compat.oc_app.modules.resident.adapters.hermes import HERMES_PROVIDER_REF, HermesResidentProvider
-from oc_app.modules.resident.application import ResidentApplication, ResidentProviderRegistration
-from oc_app.modules.resident.domain import (
+from oc_app.modules.automation.reports.application import ResidentApplication, ResidentProviderRegistration
+from oc_app.modules.automation.reports.domain import (
     automation_ref, parse_ref, run_ref,
 )
 

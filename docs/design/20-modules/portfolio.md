@@ -2,9 +2,9 @@
 doc: design
 title: "Project 与来源核对"
 status: current
-summary: "Project 组织长期上下文，Reconciliation 将有授权的来源证据转换为可审阅 owner 操作。"
+summary: "Project 组织长期上下文；Agent 模块的会话把有授权的来源证据转换为可审阅 owner 操作。"
 canon_ref: modules
-last_reconciled: "2026-11-22"
+last_reconciled: "2026-11-23"
 owns: [project, reconciliation]
 ---
 
@@ -43,7 +43,7 @@ Project 的交给 Agent 的动作：集合上「新建项目」`project/create`�
 
 项目的决策、约束和依据写在项目内容（资料与长期文档）里，没有单独的规范图对象。
 
-## 2. Reconciliation
+## 2. Agent 会话：上传、方案、批准、应用
 
 来源只接受上传（selector `upload`）：OC 不读取 Agent 会话，范围有条目预算。
 运行保存有界摘要、plan_digest、审阅决定和 owner 操作回执，
@@ -55,7 +55,7 @@ Project 的交给 Agent 的动作：集合上「新建项目」`project/create`�
 没有持续同步，也没有同步绑定、覆盖记录或定时落点；需要定期更新时由 Agent 自己排程，
 每次上传都生成一份待审计划。上传、受审计划和目标应用有各自门禁。
 决定只有批准、驳回、中止三种：要换目标就带着上传内容和新的 target_policy 重新提交一次（没有「要求修改」）。
-`overview`（`GET /v1/reconciliation/overview`、MCP `list-sources`）只返回目标项目和最近的运行，不带参数；
+`overview`（`GET /v1/agent/overview`、MCP `agent/list-session-targets`）只返回目标项目和最近的运行，不带参数；
 会话列表是 `list-sessions`。运行的每次变化发 `agent` 资源变更（有上传它的 Agent 时，`agent://<agent_key>`，
 只刷新页面、不留消息）或目标项目的 `project` 变更（人上传时），不再发 `work`。
 团队落点（`team_candidate`）的 `body` 必填（`oc.team-graph-draft/1`），经 `team_api.create_draft` 以
@@ -68,10 +68,11 @@ Project 的交给 Agent 的动作：集合上「新建项目」`project/create`�
 标题取上传的 `name`，归属项目取 `target_policy.project_ref`，产出取计划里的写页面与团队草案操作及其回执。
 状态由运行状态换算：待审（含收集中、应用中、可重试失败）为「待你批准」，`finalized` 且有写入回执为「已归档」，
 其余终态（驳回、中止、无可写内容）为「不归档」；原始 `state` 一并返回。
-读接口：`GET /v1/reconciliation/sessions?client_id=&limit=` 与 MCP `reconciliation/list-sessions`
+读接口：`GET /v1/agent/sessions?client_id=&limit=` 与 MCP `agent/list-sessions`
 （Agent 不带 client_id 时列自己的；按 Agent 筛选在仓储里做，更早的会话也能翻到）。OC 只保存概括和提炼结果：单次上传正文上限 64 KiB，原文不落库。
 会话被批准归档时发一条 `agent` 资源变更（`agent://<agent_key>`），由 Agent 凭据完成的归档另留一条
-`agent.change` 消息。用户看到的词是「会话」「归档」，模块名保持 reconciliation。
+`agent.change` 消息。用户看到的词是「会话」「归档」。会话属于 Agent 模块（`oc_app/modules/agent`，`AgentSessions`）；
+表仍是 `reconcile_*`，`/v1/reconciliation/*` 是 `/v1/agent/*` 的别名，客户端仍用前者。
 
 ### 2.2 Agent 自述
 
@@ -90,7 +91,7 @@ Agent 盘点后自己报告的「会什么」「连着什么」存成空间文�
 - `oc_app/modules/project/domain/entities.py:1`：项目模型。
 - `oc_app/modules/project/application/service.py:1`：授权、Type 和导航用例。
 - `oc_app/modules/project/api/facade.py:1`：项目公开面。
-- `oc_app/modules/reconciliation/domain/model.py:1`：来源、范围、计划和运行。
-- `oc_app/modules/reconciliation/application/service.py:1`：审阅与应用。
-- `oc_app/modules/reconciliation/domain/sessions.py:1`：会话记录与状态换算。
-- `oc_app/modules/reconciliation/application/self_description.py:1`：Agent 自述页。
+- `oc_app/modules/agent/domain/model.py:1`：来源、范围、计划和运行。
+- `oc_app/modules/agent/application/sessions.py:1`：审阅与应用。
+- `oc_app/modules/agent/domain/sessions.py:1`：会话记录与状态换算。
+- `oc_app/modules/agent/application/self_description.py:1`：Agent 自述页。

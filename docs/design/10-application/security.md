@@ -64,4 +64,4 @@ Account 负责账号、身份链接、凭据和 Session 生命周期。
 - `oc_app/platform/invocation/principal.py:1`：无环境回退的身份解析。
 - `oc_app/modules/authorization/application/service.py:1`：授权用例。
 - `oc_app/http_api/public_surface.py:1`：公开路径闭集。
-- `oc_app/modules/resident/application/service.py:1`：上报闭集与敏感字段拒绝。
+- `oc_app/modules/automation/reports/application/service.py:1`：上报闭集与敏感字段拒绝。

@@ -4,7 +4,7 @@ title: "应用组合与请求生命周期"
 status: current
 summary: "ApplicationServices 共享模块用例，OcApplicationRuntime 管连接生命周期；HTTP 和 Runtime MCP 是平级入站适配器。"
 canon_ref: application
-last_reconciled: "2026-11-12"
+last_reconciled: "2026-11-23"
 owns: [composition]
 ---
 
@@ -18,8 +18,12 @@ owns: [composition]
 
 [Contexture](../glossary.md#contexture) 的 `bootstrap/application.py` 声明 Runtime 树。
 `ApplicationServices` 组装
-Project、Work、Team、Account、Authorization、Information、Message、Resident 等服务，
+Project、Work、Team、Agent、Account、Authorization、Audit、Automation、System 等模块，
 并暴露对应 `*_api`。它是普通 Python 对象图，不拥有独立监听端口。
+Agent 模块是一个 `AgentModule`（会话、自述、名册、断开协调）；Automation 由一次 `assemble_automation(...)`
+造出五个组件并在模块内接线，组合根只传入跨模块端口。通道属性名沿用组件的旧名
+（`message_api`、`notification_api`、`information_api`、`resident_api`、`automation_api`、`reconciliation_api`），
+HTTP 路由表因此不随模块收拢而变。
 
 `OcApplicationRuntime(Channels)` 包含该对象图、Plan lease refresher 和空间目录观察器。
 `open()` 通过框架生命周期进入这些连接，关闭时由已登记的上下文退出。
@@ -54,6 +58,8 @@ Graph 配置决定声明树、shadow 或 managed 绑定方式；显式合同和�
 
 - `oc_app/bootstrap/services.py:1`：对象图与公开面装配。
 - `oc_app/bootstrap/runtime.py:1`：Channels 生命周期。
+- `oc_app/modules/automation/assembly.py:1`：Automation 的模块内组装。
+- `oc_app/modules/agent/application/module.py:1`：Agent 模块对象。
 - `oc_app/hosts/service/application.py:1`：入站分派顺序。
 - `oc_app/http_api/routing.py:1`：认证调用和错误映射。
 - `oc_app/hosts/architecture/service.py:1`：独立 Host。

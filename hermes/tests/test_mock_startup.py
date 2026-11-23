@@ -15,7 +15,7 @@ from hermes.reported import EvidenceOutbox, migrate_legacy_instance
 class StartupTests(unittest.TestCase):
     def test_role_profiles_keep_valid_contexture_selection(self):
         selections = {"cron": "team,work,project/resource/read", "team": "team",
-                      "information": "information,team,project,work"}
+                      "information": "automation/sources,team,project,work"}
         with tempfile.TemporaryDirectory() as folder:
             for role, selection in selections.items():
                 home = Path(folder) / role
@@ -53,7 +53,7 @@ class StartupTests(unittest.TestCase):
             value = yaml.safe_load((home / "config.yaml").read_text())
             self.assertEqual(value["user_setting"], {"preserve": True})
             validate_contexture_surface(value["mcp_servers"]["oc-app"],
-                                       selection="information,team,project,work", instance="information")
+                                       selection="automation/sources,team,project,work", instance="information")
             pending = EvidenceOutbox(
                 state / "receipts/provider-evidence.sqlite3", "hermes-mock", "information"
             ).pending()

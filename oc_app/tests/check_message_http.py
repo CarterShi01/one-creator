@@ -9,7 +9,7 @@ from tempfile import TemporaryDirectory
 from contexture import Principal
 
 from oc_app.http_api.message import MessageHttpApplication
-from oc_app.modules.message import (
+from oc_app.modules.automation.inbox import (
     BoundMessageSink, MessageActor, MessageApplication, ObjectDbMessageRepository,
 )
 from oc_app.platform.invocation import caller_from_current_principal

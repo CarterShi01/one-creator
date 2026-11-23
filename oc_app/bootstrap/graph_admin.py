@@ -105,20 +105,35 @@ def compatibility(graph: ManagedOCGraph) -> dict:
         return {"ok": True, "compatible": True, "initialized": False,
                 "graph_id": graph.graph_id, "reason": "not_seeded"}
     head = graph.head()
+    # A user Tool copied from a Tool this build retires would migrate into a
+    # Tool whose every call fails; refuse and name it (checked before compile,
+    # whose binding_not_found would otherwise read as migratable).
+    bound = graph.bound_to_retired()
+    if bound:
+        return {"ok": True, "compatible": False, "initialized": True,
+                "migratable": False, "graph_id": graph.graph_id,
+                "revision": head.revision, "error": "bound_to_retired",
+                "bound_to_retired": bound}
     try:
         graph.provider.compile(head)
     except GraphError as error:
+        migratable = error.code in CORE_MIGRATION_ERRORS
+        # A retired seeded Tool fails compile (binding_not_found) before the
+        # retirement check below; still name what a core upgrade will drop.
         return {"ok": True, "compatible": False, "initialized": True,
-                "migratable": error.code in CORE_MIGRATION_ERRORS,
+                "migratable": migratable,
                 "graph_id": graph.graph_id, "revision": head.revision,
-                "error": error.code}
-    if graph.retired_core_ids():
+                "error": error.code, "bound_to_retired": [],
+                **({"core_nodes_retired": graph.retired_core_ids()} if migratable else {})}
+    retired = graph.retired_core_ids()
+    if retired:
         return {"ok": True, "compatible": False, "initialized": True,
                 "migratable": True, "graph_id": graph.graph_id,
-                "revision": head.revision, "error": "core_nodes_retired"}
+                "revision": head.revision, "error": "core_nodes_retired",
+                "core_nodes_retired": retired, "bound_to_retired": []}
     return {"ok": True, "compatible": True, "initialized": True,
             "graph_id": graph.graph_id, "revision": head.revision,
-            "definition_digest": head.definition_digest}
+            "definition_digest": head.definition_digest, "bound_to_retired": []}
 
 
 def _unused_sibling(store: Path, label: str, release_id: str) -> Path:

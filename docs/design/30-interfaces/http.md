@@ -4,7 +4,7 @@ title: "Human HTTP：显式业务公开面"
 status: current
 summary: "HTTP 由闭集路由与专用控制器组成，直接调用模块 API；动作目录只返回 owner-local Skill 的按钮元数据。"
 canon_ref: interfaces
-last_reconciled: "2026-11-12"
+last_reconciled: "2026-11-23"
 owns: [human-http]
 ---
 
@@ -20,7 +20,7 @@ HTTP 和 MCP 是同一 [Application](../glossary.md#application) 的平级入口
 `ModuleRouteHttpApplication` 匹配精确路径，认证后解析 GET query 或 POST JSON，
 通过 `execute_operation` 绑定请求 [principal](../glossary.md#principal)，再调用模块。
 
-Account、OAuth、Session、Distribution、Message、Notifications、Space 和部分查询
+Account、OAuth、Session、Distribution、收件箱（`/v1/messages`）、推送设置（`/v1/notifications/*`）、Space 和部分查询
 由专用控制器处理，因此 `routes.py` 不是全部 HTTP 路径清单。
 `path_owner` 明确 Account、OAuth、Distribution 的路径前缀归属；
 公开 gateway 另以 `public_surface.py` 定义准许透传的机器入口。
@@ -38,14 +38,16 @@ Account、OAuth、Session、Distribution、Message、Notifications、Space 和�
 | `/v1/work/lease`、`/v1/work/dispatch` | GET 当前租约与派发视图 | `work_lease_api` |
 | `/v1/work/lease/control`、`answer` | POST 控制意图与回答 | `work_lease_api` |
 | `/v1/work/comments` | POST 补充说明（任务无需被领用）；GET 读出，供进展时间线 | `work_api` |
-| `/v1/reconciliation/sessions` | GET 会话记录，可按 `client_id` 筛一个 Agent | `reconciliation_api` |
+| `/v1/agent/overview`、`session`、`sessions` | GET 会话目标与最近运行、一次会话、会话记录（可按 `client_id` 筛一个 Agent） | `reconciliation_api`（Agent 模块的会话） |
+| `/v1/agent/sessions`、`session/decision`、`session/resume` | POST 提交一次会话（正文 ≤ 64 KiB，可带 `summary`、`session_at`，201）、批准归档方案、恢复 | `reconciliation_api` |
+| `/v1/reconciliation/*` | 上面六条的别名（`ApiRoute.alias_of`），同一操作、同一返回；客户端仍用这组路径 | `reconciliation_api` |
 | `/v1/agent/self` | GET 一个 Agent 的自述页（`client_id`） | `agent_self_api` |
-| `/v1/reconciliation/request`、`decision` | POST 提交一次会话（正文 ≤ 64 KiB，可带 `summary`、`session_at`）与批准归档方案 | `reconciliation_api` |
-| `/v1/team/drafts`、`/v1/team/draft`、`/v1/team/draft-decision` | 草稿与决定（预览、补发与状态只走 MCP `team/ops/govern`） | `team_api` |
+| `/v1/team/drafts`、`/v1/team/draft`、`/v1/team/draft-decision` | 草稿与决定（预览、补发与状态只走 MCP `team/review-draft-graph`、`team/dispatch-draft-graph`、`team/draft-graph-status`） | `team_api` |
 | `/v1/team/draft-decision` | POST 批准或拒绝草稿；未带审查摘要的批准由服务端先补做审查 | `team_api` |
 | `/v1/team/roster` | GET 成员名册，另带 `candidates`（「培养中」）与 `groups` | `team_api` |
-| `/v1/messages` | 个人消息及专用处置子路径 | Message 控制器 |
-| `/v1/resident/*` | GET 常驻能力与上报观测 | `resident_api` |
+| `/v1/messages` | 个人消息及专用处置子路径 | 收件箱控制器（Automation 的 inbox） |
+| `/v1/resident/*` | GET Agent 上报的 Provider、定时定义与运行 | `resident_api`（Automation 的 reports） |
+| `/v1/receipts` | GET 业务与安全回执；没有写入路由，回执由 owner 在用例里写 | `audit_api` |
 
 表中通配写法仅概括一组显式路径，不表示服务器接受任意后缀或操作。
 完整 method/path 以代码为准。Human [Task Context](../glossary.md#task-context)

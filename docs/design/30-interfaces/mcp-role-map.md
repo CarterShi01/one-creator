@@ -23,17 +23,16 @@ owns: [mcp-role-map]
 
 | MCP | Endpoint | 执行边界 | Gateway tools | Prompts | Role / Skill / Tool |
 |---|---|---|---|---|---|
-| Runtime MCP | `:8932 /mcp` | `runtime` | `contexture_discover`, `contexture_inspect`, `contexture_open`, `contexture_invoke_read_only`, `contexture_invoke` | `goto` | 67 / 76 / 113 |
-| Architecture MCP | `:8933 /architecture/mcp` | `disclosure-only` | `contexture_discover`, `contexture_inspect`, `contexture_open` | `brain`, `goto` | 16 / 1 / 5 |
+| Runtime MCP | `:8932 /mcp` | `runtime` | `contexture_discover`, `contexture_inspect`, `contexture_open`, `contexture_invoke_read_only`, `contexture_invoke` | `goto` | 58 / 79 / 112 |
+| Architecture MCP | `:8933 /architecture/mcp` | `disclosure-only` | `contexture_discover`, `contexture_inspect`, `contexture_open` | `brain`, `goto` | 15 / 1 / 5 |
 
 ## 2. Runtime MCP
 
 ```text
-├── `agent` — See which Agents are connected to OC, what each can do and what each runs; not Tasks.
+├── `agent` — See which Agents are connected to OC, what each can do and runs, and archive their sessions; not Tasks.
 ├── `project` — Manage the Project tree, lifecycle and resources; not Tasks.
 │   ├── `project/types` — Resolve mandatory Project Types to Team Roles before typed work.
 │   └── `project/resource` — Read and govern a Project's Resource tree and promotion queue.
-├── `reconciliation` — 把 Agent 或人上传的会话内容经审阅更新到 OC。
 ├── `work` — Manage Tasks, status, dependencies, plans and leases; not Project direction or identity.
 │   ├── `work/planning` — Inspect Team candidates, preview, and idempotently commit an allocated Task DAG.
 │   ├── `work/task-execution` — Execute one ordinary Task from its managed inputs.
@@ -69,9 +68,7 @@ owns: [mcp-role-map]
 │   ├── `team/mongolist` — 传统蒙文(Hudum)编码/整形/转写专家:Unicode 整形 · FVS/MVS · Menksoft 互操作;编码回归 block merge(仅 monge-ai 投影)
 │   ├── `team/oc-revolution` — OC 自我进化架构师:持有 OC 的 mission/架构原理/升级手册(真相源 docs/design/ · docs/adr/ · README · docs/*runboo…
 │   ├── `team/office-docs-codex` — Office 文档产出(Codex 原生 $slides/$doc/$pdf/$spreadsheet system skills,零安装):把素材/大纲/数据变成排版好的 pp…
-│   ├── `team/personal-assistant` — 个人助理：可由任一已授权 Agent 显式调用的个人生产力查询角色
 │   ├── `team/pm` — 产品经理:需求澄清、优先级、写清票;不实现
-│   ├── `team/project-learner` — Project 组合审查者：按树、tag 与当前 Work 事实提出继续、暂停、拆分或合并建议
 │   ├── `team/qa` — 测试/质量保障:复现用户缺陷与偶发故障、回归验证,审 PR 的 build/健康/运行正确性→人话总结,如实报失败(测运行行为,不评代码质量)
 │   ├── `team/researcher` — 深度研究:对一个明确问题做多源检索+对抗核验+带引用综合(含市场/竞品/用户调研与分析,已并入 market-researcher),产出独立研究报告;只供证据不替人决策
 │   ├── `team/ruthless-vc` — 毒辣早期投资人(项目级:idea-factory):对一条创业 idea 做 founder-fit 优先的极限拷打,默认拒投,挑致命毛病
@@ -80,31 +77,24 @@ owns: [mcp-role-map]
 │   ├── `team/seo` — SEO/ASO:搜索/应用商店排名、竞品排名变化、关键词、内容结构与优化
 │   ├── `team/social-media` — 社媒运营:小红书/抖音/视频号/公众号的发布、评论区互动与回复、种草与社区(中国平台);【不做】跨渠道客服分类与升级(support)
 │   ├── `team/support` — 客服:意图分类、回复草稿、升级规则
-│   ├── `team/team-consult` — 团队咨询顾问：读实时花名册，给一件事推荐最合适的身份与配套装备，并指出能力缺口。只读，不落卡。
-│   ├── `team/team-discuss` — 议事主持：中立挑 panel，组织多个身份就一个开放问题轮流辩论，收敛成纪要。不产可执行卡。
-│   ├── `team/windows-vps-operation` — 通过持久登录的远端 Windows 工作环境完成网页与原生桌面应用操作；统一组织结构化浏览器、Windows UI Automation 和视觉 Computer Use 三个执行面，选择最可靠、最可审查的路径完成操作。不负责机器生命周期、基础设施维护、代码开发或业务内容决策。
-│   └── `team/ops` — Internal Role for inspecting and governing Team itself.
-│       ├── `team/ops/inspect` — Read the Team members, their Skills and runtimes.
-│       └── `team/ops/govern` — Draft, preview, and decide Team changes.
-├── `information` — Ingest, triage and deliver connector events; not document storage.
-├── `automation` — What waits for this person, and the router that keeps watch for them.
-│   └── `automation/router` — Stand watch for one person: read what arrives in OC, tell them what matters, hand work to worker Agents.
-├── `account` — Manage accounts, admission, permissions and session revocation.
-├── `resident` — Manage unattended work supplied by persistent Agent providers; not Code Agent Sessions or Team tools.
-│   ├── `resident/providers` — Inspect persistent Agent provider bindings, capability offers, and observed readiness.
-│   └── `resident/automations` — Records of automations that Agents run on their own platforms.
-│       ├── `resident/automations/definitions` — Read and report the automations Agents run on their own platforms.
-│       └── `resident/automations/runs` — Read and report the runs of automations Agents run themselves.
-└── `audit` — Maintain metadata-only change receipts.
+│   └── `team/windows-vps-operation` — 通过持久登录的远端 Windows 工作环境完成网页与原生桌面应用操作；统一组织结构化浏览器、Windows UI Automation 和视觉 Computer Use 三个执行面，选择最可靠、最可审查的路径完成操作。不负责机器生命周期、基础设施维护、代码开发或业务内容决策。
+├── `automation` — What waits for this person and the router that keeps watch for them; also the events outside channels send in and the automations Agents report.
+│   ├── `automation/inbox` — The messages addressed to this person: read them and record what they did with each.
+│   ├── `automation/router` — Stand watch for one person: read what arrives in OC, tell them what matters, hand work to worker Agents.
+│   ├── `automation/sources` — Ingest, triage and deliver connector events; not document storage.
+│   └── `automation/reports` — What Agents report about the unattended work they run on their own platforms: providers, definitions and runs; not Code Agent Sessions or Team tools.
+│       ├── `automation/reports/providers` — Inspect persistent Agent provider bindings, capability offers, and observed readiness.
+│       ├── `automation/reports/definitions` — Read and report the automations Agents run on their own platforms.
+│       └── `automation/reports/runs` — Read and report the runs of automations Agents run themselves.
+└── `account` — Manage accounts, admission, permissions and session revocation.
 ```
 
 | Role ref | 功能 | 子 Role | Skills | Tools |
 |---|---|---:|---:|---:|
-| `agent` | See which Agents are connected to OC, what each can do and what each runs; not Tasks. | 0 | 4 | 2 |
-| `project` | Manage the Project tree, lifecycle and resources; not Tasks. | 2 | 9 | 7 |
+| `agent` | See which Agents are connected to OC, what each can do and runs, and archive their sessions; not Tasks. | 0 | 4 | 8 |
+| `project` | Manage the Project tree, lifecycle and resources; not Tasks. | 2 | 10 | 7 |
 | `project/types` | Resolve mandatory Project Types to Team Roles before typed work. | 0 | 0 | 1 |
 | `project/resource` | Read and govern a Project's Resource tree and promotion queue. | 0 | 0 | 8 |
-| `reconciliation` | 把 Agent 或人上传的会话内容经审阅更新到 OC。 | 0 | 0 | 6 |
 | `work` | Manage Tasks, status, dependencies, plans and leases; not Project direction or identity. | 5 | 6 | 17 |
 | `work/planning` | Inspect Team candidates, preview, and idempotently commit an allocated Task DAG. | 0 | 5 | 3 |
 | `work/task-execution` | Execute one ordinary Task from its managed inputs. | 1 | 0 | 0 |
@@ -115,7 +105,7 @@ owns: [mcp-role-map]
 | `work/root-task-execution/root-task-result/project-knowledge` | Contribute selected Root findings to curated Project knowledge. | 0 | 0 | 3 |
 | `work/task-context` | Read one Task's Context and write its notes and results. | 0 | 0 | 5 |
 | `work/claim` | Claim, report on and submit one Task under an exclusive lease. | 0 | 0 | 8 |
-| `team` | 谁来做：业务身份、它们会什么、够得到什么。 | 39 | 7 | 0 |
+| `team` | 谁来做：业务身份、它们会什么、够得到什么。 | 34 | 10 | 12 |
 | `team/area` | Area Project 的强制 Type Role：定义长期责任域的边界、标准、Resource 和审查方法。 | 0 | 1 | 0 |
 | `team/automation-operator` | 自动执行员:领取已通过 Project Policy 准入的 Task，在指定工作区内执行，需要判断或授权时经 ask-human 交还人工。 | 0 | 0 | 0 |
 | `team/architect` | 系统架构师：选型、接口契约、技术路线、架构评审。不写实现，不 merge。 | 0 | 7 | 0 |
@@ -140,9 +130,7 @@ owns: [mcp-role-map]
 | `team/mongolist` | 传统蒙文(Hudum)编码/整形/转写专家:Unicode 整形 · FVS/MVS · Menksoft 互操作;编码回归 block merge(仅 monge-ai 投影) | 0 | 0 | 0 |
 | `team/oc-revolution` | OC 自我进化架构师:持有 OC 的 mission/架构原理/升级手册(真相源 docs/design/ · docs/adr/ · README · docs/*runboo… | 0 | 2 | 0 |
 | `team/office-docs-codex` | Office 文档产出(Codex 原生 $slides/$doc/$pdf/$spreadsheet system skills,零安装):把素材/大纲/数据变成排版好的 pp… | 0 | 0 | 0 |
-| `team/personal-assistant` | 个人助理：可由任一已授权 Agent 显式调用的个人生产力查询角色 | 0 | 0 | 0 |
 | `team/pm` | 产品经理:需求澄清、优先级、写清票;不实现 | 0 | 3 | 0 |
-| `team/project-learner` | Project 组合审查者：按树、tag 与当前 Work 事实提出继续、暂停、拆分或合并建议 | 0 | 0 | 0 |
 | `team/qa` | 测试/质量保障:复现用户缺陷与偶发故障、回归验证,审 PR 的 build/健康/运行正确性→人话总结,如实报失败(测运行行为,不评代码质量) | 0 | 1 | 0 |
 | `team/researcher` | 深度研究:对一个明确问题做多源检索+对抗核验+带引用综合(含市场/竞品/用户调研与分析,已并入 market-researcher),产出独立研究报告;只供证据不替人决策 | 0 | 1 | 0 |
 | `team/ruthless-vc` | 毒辣早期投资人(项目级:idea-factory):对一条创业 idea 做 founder-fit 优先的极限拷打,默认拒投,挑致命毛病 | 0 | 0 | 0 |
@@ -151,22 +139,16 @@ owns: [mcp-role-map]
 | `team/seo` | SEO/ASO:搜索/应用商店排名、竞品排名变化、关键词、内容结构与优化 | 0 | 2 | 0 |
 | `team/social-media` | 社媒运营:小红书/抖音/视频号/公众号的发布、评论区互动与回复、种草与社区(中国平台);【不做】跨渠道客服分类与升级(support) | 0 | 0 | 0 |
 | `team/support` | 客服:意图分类、回复草稿、升级规则 | 0 | 1 | 0 |
-| `team/team-consult` | 团队咨询顾问：读实时花名册，给一件事推荐最合适的身份与配套装备，并指出能力缺口。只读，不落卡。 | 0 | 0 | 0 |
-| `team/team-discuss` | 议事主持：中立挑 panel，组织多个身份就一个开放问题轮流辩论，收敛成纪要。不产可执行卡。 | 0 | 0 | 0 |
 | `team/windows-vps-operation` | 通过持久登录的远端 Windows 工作环境完成网页与原生桌面应用操作；统一组织结构化浏览器、Windows UI Automation 和视觉 Computer Use 三个执行面，选择最可靠、最可审查的路径完成操作。不负责机器生命周期、基础设施维护、代码开发或业务内容决策。 | 0 | 0 | 0 |
-| `team/ops` | Internal Role for inspecting and governing Team itself. | 2 | 0 | 0 |
-| `team/ops/inspect` | Read the Team members, their Skills and runtimes. | 0 | 1 | 5 |
-| `team/ops/govern` | Draft, preview, and decide Team changes. | 0 | 1 | 7 |
-| `information` | Ingest, triage and deliver connector events; not document storage. | 0 | 0 | 5 |
-| `automation` | What waits for this person, and the router that keeps watch for them. | 1 | 1 | 5 |
+| `automation` | What waits for this person and the router that keeps watch for them; also the events outside channels send in and the automations Agents report. | 4 | 2 | 0 |
+| `automation/inbox` | The messages addressed to this person: read them and record what they did with each. | 0 | 0 | 5 |
 | `automation/router` | Stand watch for one person: read what arrives in OC, tell them what matters, hand work to worker Agents. | 0 | 0 | 9 |
+| `automation/sources` | Ingest, triage and deliver connector events; not document storage. | 0 | 0 | 5 |
+| `automation/reports` | What Agents report about the unattended work they run on their own platforms: providers, definitions and runs; not Code Agent Sessions or Team tools. | 3 | 0 | 1 |
+| `automation/reports/providers` | Inspect persistent Agent provider bindings, capability offers, and observed readiness. | 0 | 1 | 3 |
+| `automation/reports/definitions` | Read and report the automations Agents run on their own platforms. | 0 | 1 | 3 |
+| `automation/reports/runs` | Read and report the runs of automations Agents run themselves. | 0 | 0 | 4 |
 | `account` | Manage accounts, admission, permissions and session revocation. | 0 | 0 | 10 |
-| `resident` | Manage unattended work supplied by persistent Agent providers; not Code Agent Sessions or Team tools. | 2 | 0 | 1 |
-| `resident/providers` | Inspect persistent Agent provider bindings, capability offers, and observed readiness. | 0 | 1 | 3 |
-| `resident/automations` | Records of automations that Agents run on their own platforms. | 2 | 0 | 0 |
-| `resident/automations/definitions` | Read and report the automations Agents run on their own platforms. | 0 | 1 | 3 |
-| `resident/automations/runs` | Read and report the runs of automations Agents run themselves. | 0 | 0 | 4 |
-| `audit` | Maintain metadata-only change receipts. | 0 | 0 | 1 |
 
 ## 3. Architecture MCP
 
@@ -182,11 +164,10 @@ owns: [mcp-role-map]
 │   └── `one-creator-system/deployment-boundaries` — Explain declared deployed units without turning them into product owners.
 └── `one-creator-business` — Read OC App through its real business-domain ownership boundaries.
     ├── `one-creator-business/project` — Own the nested Project tree, inert Tags, lifecycle, access, and Project Resources.
-    ├── `one-creator-business/reconciliation` — Reconcile evidence that Agents or people upload into reviewable OC owner plans.
+    ├── `one-creator-business/agent` — Own the connected Agents' roster, self-descriptions and session records reviewed into OC owner plans.
     ├── `one-creator-business/work` — Own Project Tasks, their lifecycle, and the single business dependency DAG.
     ├── `one-creator-business/team` — Own Profiles, Hands, Skills, roster composition, and declaration decisions.
-    ├── `one-creator-business/account` — Own platform accounts, session epoch, and admission credentials.
-    └── `one-creator-business/audit` — Own metadata-only, owner-scoped change receipts.
+    └── `one-creator-business/account` — Own platform accounts, session epoch, and admission credentials.
 ```
 
 | Role ref | 功能 | 子 Role | Skills | Tools |
@@ -200,13 +181,12 @@ owns: [mcp-role-map]
 | `one-creator-system/resident-capabilities` | Describe the provider-neutral boundary for persistent Agent capabilities. | 0 | 0 | 2 |
 | `one-creator-system/knowledge-context` | Own durable Project Resources. | 0 | 0 | 0 |
 | `one-creator-system/deployment-boundaries` | Explain declared deployed units without turning them into product owners. | 0 | 0 | 0 |
-| `one-creator-business` | Read OC App through its real business-domain ownership boundaries. | 6 | 0 | 0 |
+| `one-creator-business` | Read OC App through its real business-domain ownership boundaries. | 5 | 0 | 0 |
 | `one-creator-business/project` | Own the nested Project tree, inert Tags, lifecycle, access, and Project Resources. | 0 | 0 | 0 |
-| `one-creator-business/reconciliation` | Reconcile evidence that Agents or people upload into reviewable OC owner plans. | 0 | 0 | 0 |
+| `one-creator-business/agent` | Own the connected Agents' roster, self-descriptions and session records reviewed into OC owner plans. | 0 | 0 | 0 |
 | `one-creator-business/work` | Own Project Tasks, their lifecycle, and the single business dependency DAG. | 0 | 0 | 0 |
 | `one-creator-business/team` | Own Profiles, Hands, Skills, roster composition, and declaration decisions. | 0 | 0 | 0 |
 | `one-creator-business/account` | Own platform accounts, session epoch, and admission credentials. | 0 | 0 | 0 |
-| `one-creator-business/audit` | Own metadata-only, owner-scoped change receipts. | 0 | 0 | 0 |
 
 ## 使用方式
 

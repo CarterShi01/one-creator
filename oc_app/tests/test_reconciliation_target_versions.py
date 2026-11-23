@@ -6,7 +6,7 @@ import unittest
 from contextlib import asynccontextmanager
 from pathlib import Path
 
-from oc_app.modules.reconciliation.application.versions import (
+from oc_app.modules.agent.application.versions import (
     VERSION_FIELD,
     GraphPin,
     ReconciliationTargetVersion,

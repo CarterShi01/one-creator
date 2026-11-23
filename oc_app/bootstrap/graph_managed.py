@@ -44,8 +44,134 @@ SEED_SCHEMA = "oc.graph-seed/1"
 TOOL_INTERFACE = "oc-native-tools/1"
 # Decision 4: Team Profiles are editable; work, operations and the security and
 # release chain are mutable=false barriers. Every other root stays locked.
-BARRIER_PATHS = ("team/ops", "team/security")
+BARRIER_PATHS = ("team/security",)
 OPEN_ROOT = "team"
+
+
+def bound_to_retired(seed, head, current_ids) -> list[dict[str, str]]:
+    """Head nodes outside the seed whose binding is the binding of a retired seeded Tool."""
+    from .graph_team_drafts import _paths
+
+    retired = {node.binding.binding_id: identity for identity, node in seed.nodes.items()
+               if identity not in current_ids and node.kind == "tool"
+               and getattr(node, "binding", None) is not None}
+    if not retired:
+        return []
+    refs = {identity: ref for ref, identity in _paths(head).items()}
+    seed_refs = {identity: ref for ref, identity in _paths(seed).items()}
+    found = []
+    for identity, node in head.nodes.items():
+        binding = getattr(node, "binding", None)
+        if identity in seed.nodes or node.kind != "tool" or binding is None:
+            continue
+        if binding.binding_id in retired:
+            source = retired[binding.binding_id]
+            found.append({"node_id": identity, "ref": refs.get(identity, ""),
+                          "binding_id": binding.binding_id,
+                          "retired_node_id": source, "retired_ref": seed_refs.get(source, "")})
+    return sorted(found, key=lambda item: (item["ref"], item["node_id"]))
+
+
+_MEMBER_LISTS = ("children", "skills", "tools")
+_MEMBER_SINGLES = ("pre_process", "post_process")
+
+
+def keep_edited_retirements(base: Mapping[str, Any], ours: Mapping[str, Any], theirs: Mapping[str, Any]
+                            ) -> tuple[dict[str, Any], list[str]]:
+    """Approved edits win over a core retirement (module consolidation §4.3).
+
+    ``base`` is the old seed, ``ours`` the new build's seed and ``theirs`` the
+    old head (definition wires). A seeded node the new build no longer ships
+    but the old head changed (an approved update, a Skill or Tool added under
+    it, an edited descendant) would be a delete/modify conflict and stall the
+    whole upgrade. Instead it is kept as the owner's own node: it, the old
+    seed's subtree under it and any retired ancestors it needs to stay attached
+    are put back into ``ours`` exactly as the old seed had them, so the
+    three-way merge applies the owner's edits on top. A reference from a kept
+    node to a node that still retires becomes plain text. Unedited retirements
+    still go. Returns the rewritten ``ours`` and the kept ids.
+    """
+    from contexture.core.graph.canonical import canonical_json
+
+    old = {node["node_id"]: node for node in base["nodes"]}
+    head = {node["node_id"]: node for node in theirs["nodes"]}
+    present = {node["node_id"] for node in ours["nodes"]}
+    retired = set(old) - present
+
+    def members(node) -> list[str]:
+        slots = node.get("members") or {}
+        return [*(item for slot in _MEMBER_LISTS for item in slots.get(slot, [])),
+                *(slots[slot] for slot in _MEMBER_SINGLES if slots.get(slot))]
+
+    parent = {child: identity for identity, node in old.items() for child in members(node)}
+    edited = sorted(identity for identity in retired & set(head)
+                    if canonical_json(old[identity]) != canonical_json(head[identity]))
+    kept: set[str] = set()
+    for identity in edited:
+        pending = [identity]
+        while pending:  # the edited node and the seeded subtree under it
+            current = pending.pop()
+            if current in retired and current not in kept:
+                kept.add(current)
+                pending.extend(members(old[current]))
+        ancestor = parent.get(identity)
+        while ancestor in retired and ancestor not in kept:  # keep it attached
+            kept.add(ancestor)
+            ancestor = parent.get(ancestor)
+    if not kept:
+        return dict(ours), []
+    survivors = present | kept
+    rewritten = json.loads(json.dumps(ours))
+
+    def detached(node: dict) -> dict:
+        node = json.loads(json.dumps(node))
+        node["uses"] = [ref for ref in node.get("uses", []) if ref in survivors]
+        template = node.get("instruction_template")
+        if template:
+            parts: list[dict] = []
+            for part in template["parts"]:
+                if part.get("kind") == "NodeRef" and part["target_id"] not in survivors:
+                    target = old.get(part["target_id"], {})
+                    part = {"kind": "Text", "text": part.get("label") or target.get("name", "")}
+                if part.get("kind") == "Text" and parts and parts[-1].get("kind") == "Text":
+                    parts[-1] = {"kind": "Text", "text": parts[-1]["text"] + part["text"]}
+                else:
+                    parts.append(part)
+            template["parts"] = parts
+        slots = node.get("members")
+        if slots:
+            for slot in _MEMBER_LISTS:
+                if slot in slots:
+                    slots[slot] = [item for item in slots[slot] if item in survivors]
+            for slot in _MEMBER_SINGLES:
+                if slots.get(slot) and slots[slot] not in survivors:
+                    del slots[slot]
+        return node
+
+    rewritten["nodes"].extend(detached(old[identity]) for identity in sorted(kept))
+    by_id = {node["node_id"]: node for node in rewritten["nodes"]}
+    for identity in sorted(kept):
+        owner = parent.get(identity)
+        if owner is None or owner in kept:
+            continue  # a kept parent already lists it
+        slot = next(name for name in (*_MEMBER_LISTS, *_MEMBER_SINGLES)
+                    if identity == (old[owner].get("members") or {}).get(name)
+                    or identity in ((old[owner].get("members") or {}).get(name) or []))
+        slots = by_id[owner].setdefault("members", {})
+        if slot in _MEMBER_SINGLES:
+            slots[slot] = identity
+            continue
+        siblings = old[owner]["members"][slot]
+        current = slots.setdefault(slot, [])
+        before = [sibling for sibling in siblings[:siblings.index(identity)] if sibling in current]
+        current.insert(current.index(before[-1]) + 1 if before else 0, identity)
+    old_entries = {catalog["locale"]: {entry["node_id"]: entry for entry in catalog["entries"]}
+                   for catalog in (base.get("presentations") or {}).get("catalogs", [])}
+    for catalog in (rewritten.get("presentations") or {}).get("catalogs", []):
+        catalog["entries"].extend(old_entries.get(catalog["locale"], {})[identity]
+                                  for identity in sorted(kept)
+                                  if identity in old_entries.get(catalog["locale"], {}))
+    return rewritten, sorted(kept)
 
 
 @dataclass(frozen=True)
@@ -168,7 +294,7 @@ class ManagedReconciliationVersions:
             [list(pair) for pair in graph.manifest.node_ids], separators=(",", ":")).encode()).hexdigest()
 
     def capture(self, target):
-        from oc_app.modules.reconciliation.application.versions import GraphPin, ReconciliationTargetVersion
+        from oc_app.modules.agent.application.versions import GraphPin, ReconciliationTargetVersion
         head = self.graph.head()
         return ReconciliationTargetVersion(
             source_digest=self.graph.build, identity_digest=self.identity_digest,
@@ -391,6 +517,18 @@ class ManagedOCGraph:
         current = {identity for _, identity in self.manifest.node_ids}
         return sorted((set(seed.nodes) & set(head.nodes)) - current)
 
+    def bound_to_retired(self) -> list[dict[str, str]]:
+        """User Tools whose binding was copied from a seeded Tool this build no longer ships.
+
+        A core upgrade would carry such a Tool over with a binding nothing
+        registers any more, so every call would fail. The upgrade is refused
+        and the operator removes the listed Tools first.
+        """
+        with self.policy.deployment("check bindings to retired core"):
+            seed = self.owner.read(self.graph_id, "1").definition
+            head = self.owner.read(self.graph_id).definition
+        return bound_to_retired(seed, head, {identity for _, identity in self.manifest.node_ids})
+
     def migration_bundle(self) -> dict:
         """Old store side: its reviewed seed and accepted head (definitions only)."""
         with self.policy.deployment("export core migration"):
@@ -407,8 +545,10 @@ class ManagedOCGraph:
         Locked core nodes cannot change through transactions, so a build that
         changes them is deployed into a fresh store seeded from the new build;
         this three-way merge (old seed -> new seed, old seed -> old head)
-        re-applies the governed Team edits. Conflicts are reported, nothing is
-        committed until they are resolved explicitly.
+        re-applies the governed Team edits. A retired seeded node the owner had
+        edited is kept as their own node (``keep_edited_retirements``). Other
+        conflicts are reported, nothing is committed until they are resolved
+        explicitly.
         """
         from contexture.core.graph.merge import merge
         from contexture.core.graph.model import GraphDefinition
@@ -416,13 +556,15 @@ class ManagedOCGraph:
         from .graph_policy import later, utc_now
         if bundle.get("schema") != "oc.graph-migration/1" or bundle.get("graph_id") != self.graph_id:
             raise ValueError("an oc.graph-migration/1 bundle of this graph is required")
-        base = GraphDefinition.from_json(bundle["seed"], verify_contracts=False)
         theirs = GraphDefinition.from_json(bundle["head"], verify_contracts=False)
         with self.policy.deployment("core migration"):
             head = self.owner.read(self.graph_id)
             if head.revision != "1":
                 raise GraphError("revision_conflict", "Core migration targets a freshly seeded store")
-            result = merge(base, head.definition, theirs, resolutions=resolutions)
+            base = GraphDefinition.from_json(bundle["seed"], verify_contracts=False)
+            ours, kept = keep_edited_retirements(bundle["seed"], head.definition.as_json(), bundle["head"])
+            ours = GraphDefinition.from_json(ours, verify_contracts=False) if kept else head.definition
+            result = merge(base, ours, theirs, resolutions=resolutions)
             if result.candidate is None:
                 return {"ok": False, "migrated": False,
                         "conflicts": [conflict.as_json() for conflict in result.conflicts]}
@@ -441,7 +583,8 @@ class ManagedOCGraph:
                                       "payload": {"inline": result.candidate.as_json()}}]}
             preview = self.owner.preview(envelope, expires_at=later(utc_now(), 300))
             committed = self.owner.commit(preview, approval_ref="oc.deployment.migrate")
-        return {"ok": True, "migrated": True, "revision": committed.get("revision")}
+        return {"ok": True, "migrated": True, "revision": committed.get("revision"),
+                "kept_retired": kept}
 
     # -- serving ----------------------------------------------------------
 

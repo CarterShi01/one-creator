@@ -26,15 +26,11 @@ RUNTIME_PRESENTATION = PresentationCatalog(
             nodes={
                 "agent": NodePresentation(
                     title="Agent",
-                    description="查看有哪些 Agent 连着 OC、各自会什么、在运行什么；不管理任务。",
+                    description="查看有哪些 Agent 连着 OC、各自会什么、在运行什么，并归档它们的会话；不管理任务。",
                 ),
                 "project": NodePresentation(
                     title="项目",
                     description="管理项目树、生命周期、资源和工作区绑定；不管理任务。",
-                ),
-                "reconciliation": NodePresentation(
-                    title="知识同步",
-                    description="把授权的 Session、Agent、上传会话与持续来源更新到 OC。",
                 ),
                 "work": NodePresentation(
                     title="工作",
@@ -44,25 +40,13 @@ RUNTIME_PRESENTATION = PresentationCatalog(
                     title="团队",
                     description="了解谁来做、业务身份具备哪些能力，以及它们可以访问什么。",
                 ),
-                "information": NodePresentation(
-                    title="信息",
-                    description="接收、分流和投递连接器事件；不存储文档。",
-                ),
                 "automation": NodePresentation(
                     title="自动化",
-                    description="读取并处理等这个人处理的事；被指定为中控的 Agent 在这里替他值守。",
+                    description="读取并处理等这个人处理的事；被指定为中控的 Agent 在这里替他值守；也记录外部渠道送来的事件和 Agent 自己运行的自动化。",
                 ),
                 "account": NodePresentation(
                     title="账户",
                     description="管理账户、准入、权限和会话撤销。",
-                ),
-                "resident": NodePresentation(
-                    title="常驻能力",
-                    description="记录 Agent 自己运行的自动化；OC 不运行、不触发。",
-                ),
-                "audit": NodePresentation(
-                    title="审计",
-                    description="维护不含业务内容的变更回执元数据。",
                 ),
             },
         ),
@@ -83,15 +67,11 @@ RUNTIME_PRESENTATION = PresentationCatalog(
             nodes={
                 "agent": NodePresentation(
                     title="Agents",
-                    description="See which Agents are connected to OC, what each can do and what each runs; not Tasks.",
+                    description="See which Agents are connected to OC, what each can do and runs, and archive their sessions; not Tasks.",
                 ),
                 "project": NodePresentation(
                     title="Projects",
                     description="Manage the Project tree, lifecycle, resources, and workspace bindings; not Tasks.",
-                ),
-                "reconciliation": NodePresentation(
-                    title="Knowledge sync",
-                    description="Update authorized Sessions, Agents, uploads, and continuous sources into OC.",
                 ),
                 "work": NodePresentation(
                     title="Work",
@@ -101,25 +81,13 @@ RUNTIME_PRESENTATION = PresentationCatalog(
                     title="Team",
                     description="Understand who does the work, what each business identity can do, and what it can reach.",
                 ),
-                "information": NodePresentation(
-                    title="Information",
-                    description="Ingest, triage, and deliver connector events; not document storage.",
-                ),
                 "automation": NodePresentation(
                     title="Automation",
-                    description="Read and settle what waits for this person; the Agent they named their router keeps watch here.",
+                    description="Read and settle what waits for this person; the Agent they named their router keeps watch here; also the events outside channels send in and the automations Agents report.",
                 ),
                 "account": NodePresentation(
                     title="Accounts",
                     description="Manage accounts, admission, permissions, and session revocation.",
-                ),
-                "resident": NodePresentation(
-                    title="Resident capabilities",
-                    description="Records of automations that Agents run themselves; OC never runs or triggers them.",
-                ),
-                "audit": NodePresentation(
-                    title="Audit",
-                    description="Maintain metadata-only change receipts.",
                 ),
             },
         ),

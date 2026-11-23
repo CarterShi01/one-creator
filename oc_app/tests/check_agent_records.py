@@ -19,12 +19,11 @@ from contexture.core.principal import bound
 from contexture.server.application import compile_parts
 
 from oc_app.capabilities.agent import AgentRole
-from oc_app.capabilities.reconciliation import ReconciliationRole
 from oc_app.http_api.application import build_module_route_api
 from oc_app.modules.account.adapters import users
 from oc_app.modules.project.adapters import ObjectDbProjectRepository
 from oc_app.modules.project.domain import Project
-from oc_app.modules.reconciliation.domain import MAX_UPLOAD_BYTES, agent_key
+from oc_app.modules.agent.domain import MAX_UPLOAD_BYTES, agent_key
 from oc_app.tests.account_sql_fixture import account_store, bind
 from oc_app.tests.content_fixture import content_fixture
 
@@ -92,7 +91,7 @@ async def check() -> None:
                                            principal="alice", founder=True)
             changes = []
             services.resource_changes.observe(changes.append)
-            compiled = compile_parts(name="agent-records", roots=(AgentRole, ReconciliationRole),
+            compiled = compile_parts(name="agent-records", roots=(AgentRole,),
                                      channels=services)
             api = SystemAPI(compiled.disclosure)
             web = build_module_route_api(services, Auth())
@@ -102,7 +101,7 @@ async def check() -> None:
             with bound(CLAUDE):
                 too_big = "x" * (MAX_UPLOAD_BYTES + 1)
                 try:
-                    await call(api, "reconciliation/request-reconciliation", {
+                    await call(api, "agent/submit-session", {
                         "idempotency_key": "too-big", "selector": {"kind": "upload"},
                         "upload": {"name": "whole transcript", "content": too_big},
                     })
@@ -110,7 +109,7 @@ async def check() -> None:
                     assert "never a full transcript" in str(error.__cause__ or error), error
                 else:
                     raise AssertionError("a transcript-sized upload must be refused")
-                planned = await call(api, "reconciliation/request-reconciliation", {
+                planned = await call(api, "agent/submit-session", {
                     "idempotency_key": "session-1", "selector": {"kind": "upload"},
                     "target_policy": {"project_ref": "project://apollo"},
                     "upload": {"name": "定价讨论", "summary": "定下了三档定价\n和试用期",
@@ -119,7 +118,7 @@ async def check() -> None:
                 })
                 assert planned["session"]["status"] == "pending"
                 assert planned["session"]["status_label"] == "待你批准"
-                own = await read(api, "reconciliation/list-sessions", {})
+                own = await read(api, "agent/list-sessions", {})
                 assert own["client_id"] == CLAUDE.client_id and own["agent_key"] == claude_key, own
                 [session] = own["sessions"]
                 assert session["title"] == "定价讨论" and session["summary"] == "定下了三档定价 和试用期"
@@ -127,17 +126,17 @@ async def check() -> None:
                 assert session["agent"]["label"] == "Claude Code"
                 assert [(row["kind"], row["state"]) for row in session["outputs"]] == [("page", "planned")]
             with bound(CODEX):
-                dismissed = await call(api, "reconciliation/request-reconciliation", {
+                dismissed = await call(api, "agent/submit-session", {
                     "idempotency_key": "session-2", "selector": {"kind": "upload"},
                     "target_policy": {"project_ref": "project://apollo"},
                     "upload": {"name": "闲聊", "summary": "没什么要留的", "content": "随便聊聊"},
                 })
-                await call(api, "reconciliation/decide-reconciliation", {
+                await call(api, "agent/decide-session", {
                     "run_ref": dismissed["run_ref"], "plan_digest": dismissed["plan_digest"],
                     "decision": "dismiss",
                 })
                 assert [row["title"] for row in (await read(api, 
-                    "reconciliation/list-sessions", {}))["sessions"]] == ["闲聊"]
+                    "agent/list-sessions", {}))["sessions"]] == ["闲聊"]
 
             changes.clear()
             with bound(PERSON):
@@ -257,9 +256,121 @@ async def check_stream_visibility() -> None:
     assert not await stream._visible(foreign, "token", "principal://alice")
 
 
+#: Each /v1/agent/* route and the /v1/reconciliation/* path it replaces.
+AGENT_PATHS = {
+    "overview": ("/v1/agent/overview", "/v1/reconciliation/overview"),
+    "session": ("/v1/agent/session", "/v1/reconciliation/run"),
+    "sessions": ("/v1/agent/sessions", "/v1/reconciliation/sessions"),
+    "request": ("/v1/agent/sessions", "/v1/reconciliation/request"),
+    "decision": ("/v1/agent/session/decision", "/v1/reconciliation/decision"),
+    "resume": ("/v1/agent/session/resume", "/v1/reconciliation/resume"),
+}
+
+
+async def send(app, method: str, target: str, body: dict | None = None) -> tuple[int, dict]:
+    path, _, query = target.partition("?")
+    sent: list[dict] = []
+    payload = json.dumps(body or {}).encode()
+
+    async def receive():
+        return {"type": "http.request", "body": payload, "more_body": False}
+
+    async def respond(message):
+        sent.append(message)
+
+    handled = await app.try_handle({
+        "type": "http", "method": method, "path": path, "query_string": query.encode(),
+        "headers": [(b"authorization", b"Bearer human")],
+    }, receive, respond)
+    assert handled, target
+    data = b"".join(message.get("body", b"") for message in sent if message["type"] == "http.response.body")
+    return sent[0]["status"], json.loads(data)
+
+
+async def _session_walk(which: int) -> list[tuple[str, int, dict]]:
+    """One person's session lifecycle over HTTP, on path set ``which`` (0 new, 1 old).
+
+    Ids and clock are fixed so two walks on fresh stores are comparable byte for byte.
+    """
+    paths = {name: pair[which] for name, pair in AGENT_PATHS.items()}
+    counter = iter(range(1, 1000))
+    with (tempfile.TemporaryDirectory(prefix="oc-agent-paths-") as directory,
+          content_fixture(directory) as content,
+          patch("uuid.uuid4", lambda: __import__("uuid").UUID(int=next(counter)))):
+        path = Path(directory) / "object.db"
+        store = account_store(path)
+        with bind(store):
+            users.ensure_owner("alice")
+        ObjectDbProjectRepository(factory=store.factory).put(Project.model_validate({
+            "slug": "apollo", "title": "Apollo", "tags": [], "description": "Apollo.",
+            "owner_ref": "principal://alice", "revision": 1, "created_at": NOW, "updated_at": NOW,
+        }), expected_revision=None)
+        environment = {**content.environment, "OC_RUNTIME_PROFILE": "personal",
+                       "OC_ACCOUNT_SESSION_SECRET": "agent-records-session-secret-32b",
+                       "OC_MESSAGE_RECIPIENT_REF": "principal://alice"}
+        with patch.dict(os.environ, environment, clear=False), bind(store):
+            from oc_app.bootstrap.services import ApplicationServices
+
+            services = ApplicationServices(goal_db_path=path, storage_root=directory,
+                                           principal="alice", founder=True, clock=lambda: NOW)
+            web = build_module_route_api(services, Auth())
+            upload = {"idempotency_key": "pair-1", "selector": {"kind": "upload"},
+                      "target_policy": {"project_ref": "project://apollo"},
+                      "upload": {"name": "定价讨论", "summary": "三档定价",
+                                 "content": "决定：三档定价。"}}
+            seen: list[tuple[str, int, dict]] = []
+
+            async def step(name, method, target, body=None):
+                status, value = await send(web, method, target, body)
+                seen.append((name, status, value))
+                return value
+
+            planned = await step("request", "POST", paths["request"], upload)
+            await step("request-replay", "POST", paths["request"], upload)
+            await step("request-invalid", "POST", paths["request"], {"idempotency_key": ""})
+            run, digest = planned["run_ref"], planned["plan_digest"]
+            await step("session", "GET", f"{paths['session']}?run_ref={run}")
+            await step("session-missing", "GET", f"{paths['session']}?run_ref=rrun_{'0' * 32}")
+            await step("overview", "GET", paths["overview"])
+            await step("sessions", "GET", f"{paths['sessions']}?limit=10")
+            await step("decision", "POST", paths["decision"], {
+                "run_ref": run, "plan_digest": digest, "decision": "approve_exact"})
+            await step("decision-again", "POST", paths["decision"], {
+                "run_ref": run, "plan_digest": digest, "decision": "approve_exact"})
+            await step("resume", "POST", paths["resume"], {"run_ref": run, "plan_digest": digest})
+            await step("sessions-after", "GET", paths["sessions"])
+            return seen
+
+
+async def check_agent_paths_match_reconciliation_aliases() -> None:
+    """The same request on /v1/agent/* and on its /v1/reconciliation/* alias answers the same."""
+    from oc_app.http_api.routes import HUMAN_ROUTES
+
+    routes = {(route.method, route.path): route for route in HUMAN_ROUTES}
+    for name, (new, old) in AGENT_PATHS.items():
+        method = "POST" if name in {"request", "decision", "resume"} else "GET"
+        fresh, alias = routes[(method, new)], routes[(method, old)]
+        assert alias.alias_of == new and fresh.alias_of is None, name
+        assert (fresh.channel, fresh.operation, fresh.status) == (
+            alias.channel, alias.operation, alias.status), name
+    assert {path for (_, path), route in routes.items() if path.startswith("/v1/reconciliation/")} == {
+        old for _, old in AGENT_PATHS.values()}
+    assert all(route.alias_of for (_, path), route in routes.items()
+               if path.startswith("/v1/reconciliation/"))
+    new = await _session_walk(0)
+    old = await _session_walk(1)
+    assert [row[:2] for row in new] == [
+        ("request", 201), ("request-replay", 201), ("request-invalid", 422), ("session", 200),
+        ("session-missing", 404), ("overview", 200), ("sessions", 200), ("decision", 200),
+        ("decision-again", 422), ("resume", 200), ("sessions-after", 200)], [row[:2] for row in new]
+    for fresh, alias in zip(new, old, strict=True):
+        assert fresh == alias, (fresh, alias)
+
+
 def main() -> int:
     asyncio.run(check())
     asyncio.run(check_stream_visibility())
+    asyncio.run(check_agent_paths_match_reconciliation_aliases())
     print("Agent records: sessions and self-description from Agent write to page read pass")
     return 0
 

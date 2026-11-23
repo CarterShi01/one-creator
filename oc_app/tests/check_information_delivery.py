@@ -5,7 +5,7 @@ from __future__ import annotations
 
 import asyncio
 
-from oc_app.modules.information.adapters import FeishuInformationDispatcher
+from oc_app.modules.automation.sources.adapters import FeishuInformationDispatcher
 
 
 async def check() -> None:

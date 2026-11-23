@@ -77,7 +77,7 @@ async def check(root: Path) -> None:
         listed = await (await client.get("/v1/schedules")).json()
         assert listed["ok"] is True and listed["result"][0]["id"] == "daily-1"
         made = await (await client.post("/v1/schedules", json={
-            "name": "Changed", "schedule": "@daily", "prompt": "Open team/ops"})).json()
+            "name": "Changed", "schedule": "@daily", "prompt": "Open team"})).json()
         assert made["result"]["name"] == "Changed"
         assert (await client.post("/v1/schedules/daily-1/pause", json={})).status == 200
         assert (await client.post("/v1/schedules/daily-1/resume", json={})).status == 200

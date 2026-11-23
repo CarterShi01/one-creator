@@ -33,4 +33,4 @@
 - 子 Goal 和其他下级方向使用 Project `parent` 表达，不建立 Area 专用关系表。
 - 审查边界是否重叠、standards 是否可判断、长期约束是否仍有效，以及下级 Project 是否仍属于该责任域。
 - 不自动创建 Goal、不自动分配预算、不因一段时间没有 Work 就判定 Area 无效。
-- 需要组合取舍时可请 `project-learner`，需要拆卡派活时交给 `cto`；二者都不能替代本 Type Role。
+- 需要组合取舍时可用 `project/review-portfolio`，需要拆卡派活时交给 `cto`；二者都不能替代本 Type Role。

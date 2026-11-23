@@ -35,7 +35,7 @@ def information_provider_contract() -> dict[str, object]:
         "state_store": "provider.hermes-information.home",
         "business_write_via": "oc-app",
         "external_delivery_via": "information-outbox",
-        "allowed_role_refs": ["information", "team", "goal", "project", "work", "memory"],
+        "allowed_role_refs": ["automation/sources", "team", "goal", "project", "work", "memory"],
         "forbidden_authorities": ["business-orchestrator", "kanboard-task", "oc-memory"],
     }
 

@@ -23,10 +23,10 @@ sys.path.insert(0, str(REPO))
 from storage.api import StorageCatalog, StorageRuntime, SchemaMismatch, TransactionError
 from storage.relational import ClosingConnection
 from oc_app.bootstrap.storage import configure_storage, registered_schemas, storage_runtime
-from oc_app.modules.information.adapters.objectdb_repository import ObjectDbInformationRepository
-from oc_app.modules.information.adapters.outbox import SqliteInformationUnitOfWork
-from oc_app.modules.information.api import InformationActor
-from oc_app.modules.information.application import InformationApplication, ContentOutgressApplication
+from oc_app.modules.automation.sources.adapters.objectdb_repository import ObjectDbInformationRepository
+from oc_app.modules.automation.sources.adapters.outbox import SqliteInformationUnitOfWork
+from oc_app.modules.automation.sources.api import InformationActor
+from oc_app.modules.automation.sources.application import InformationApplication, ContentOutgressApplication
 from oc_app.modules.project.adapters import ObjectDbProjectRepository
 from oc_app.tests.check_project_repository import make_project
 from oc_app.platform.messaging import SqliteMessageStore, OutboxMessage, OutboxWorker, utc_now
@@ -36,8 +36,8 @@ REPOSITORIES = (
     ("oc_app.modules.project.adapters", "ObjectDbProjectRepository", "projects", ()),
     ("oc_app.modules.project.adapters", "ObjectDbKnowledgePromotionRepository", "get", ("missing",)),
     ("oc_app.modules.audit.adapters", "ObjectDbReceiptRepository", "list", ("owner",)),
-    ("oc_app.modules.information.adapters", "ObjectDbInformationRepository", "counts", ()),
-    ("oc_app.modules.message.adapters", "ObjectDbMessageRepository", "get", ("missing",)),
+    ("oc_app.modules.automation.sources.adapters", "ObjectDbInformationRepository", "counts", ()),
+    ("oc_app.modules.automation.inbox.adapters", "ObjectDbMessageRepository", "get", ("missing",)),
 )
 
 
@@ -385,7 +385,8 @@ class TransactionTests(unittest.TestCase):
             self.assertIs(worker.store._factory, self.factory)
             repositories = [value for value in vars(services).values() if hasattr(value, "factory")]
             repositories += [services.audit_api.repository,
-                             services.information_api.repository]
+                             services.information_api.repository,
+                             services.notification_api.repository]
             # Existing repositories plus Account, Notifications, Authorization,
             # Work leases and the Resident report ledger (Project Intent left in round
             # one, Work plan receipts in round two).

@@ -5,6 +5,11 @@ A selector is an exact node path (``team/dev``) or a direct-children pattern
 The token claim ``contexture_select`` is the principal's ceiling; a request's
 ``Contexture-Select`` header may only attenuate it. Unknown selectors fail
 closed, as in the static gateway.
+
+Selectors written before the module consolidation (ADR 0169) name roots and
+paths that moved. Issued tokens and old clients may still carry them, so both
+the claim and the header go through ``SELECTOR_ALIASES`` first; the aliases
+never appear in the disclosed tree.
 """
 
 from __future__ import annotations
@@ -16,6 +21,58 @@ from contexture.core.graph.errors import GraphError
 SELECT_HEADER = "contexture-select"
 LEGACY_HEADER = "contexture-roots"
 MAX_SELECTORS = 128
+
+#: Old selector prefix -> the path it became; ``None`` drops the selector (the
+#: node is gone). The longest matching prefix wins, on whole path segments, and
+#: the rest of the selector is kept: ``resident/providers/list`` becomes
+#: ``automation/reports/providers/list``. Shared with ``hosts/service/mcp.py``.
+SELECTOR_ALIASES: dict[str, str | None] = {
+    "information": "automation/sources",
+    "resident": "automation/reports",
+    "resident/automations": "automation/reports",
+    **{f"automation/{name}": f"automation/inbox/{name}" for name in (
+        "list-messages", "get-message", "mark-message-read", "snooze-message",
+        "acknowledge-message")},
+    "reconciliation": "agent",
+    "reconciliation/list-sources": "agent/list-session-targets",
+    "reconciliation/list-sessions": "agent/list-sessions",
+    "reconciliation/get-reconciliation": "agent/get-session",
+    "reconciliation/request-reconciliation": "agent/submit-session",
+    "reconciliation/decide-reconciliation": "agent/decide-session",
+    "reconciliation/resume-reconciliation": "agent/resume-session",
+    "team/ops": "team",
+    "team/ops/inspect": "team",
+    "team/ops/govern": "team",
+    "audit": None,
+}
+
+
+def alias_selector(selector: str) -> str | None:
+    """The current spelling of one selector; ``None`` when it named a removed node."""
+    selector = selector.strip()
+    for prefix in sorted(SELECTOR_ALIASES, key=len, reverse=True):
+        if selector == prefix or selector.startswith(prefix + "/"):
+            target = SELECTOR_ALIASES[prefix]
+            if target is None:
+                return None
+            return target + selector[len(prefix):]
+    return selector
+
+
+def alias_selectors(selectors: Iterable[str]) -> list[str]:
+    """Rewrite old selectors in order, dropping those that named removed nodes.
+
+    A non-empty list whose every selector was dropped fails closed.
+    """
+    given = list(selectors)
+    result: list[str] = []
+    for selector in given:
+        aliased = alias_selector(selector)
+        if aliased is not None and aliased not in result:
+            result.append(aliased)
+    if given and not result:
+        raise GraphError("permission_denied", "Unknown Contexture selector")
+    return result
 
 
 def _paths(definition) -> dict[str, str]:
@@ -35,8 +92,7 @@ def anchors(definition, selectors: Iterable[str]) -> frozenset[str]:
     """Node IDs of the subtree roots named by ``selectors`` (fail closed)."""
     paths = _paths(definition)
     result: set[str] = set()
-    for selector in selectors:
-        selector = selector.strip()
+    for selector in alias_selectors(selectors):
         segments = selector.split("/")
         if not selector or any(not part for part in segments) or (
                 "*" in selector and not (selector == "*" or (selector.endswith("/*") and "*" not in selector[:-2]))):
@@ -93,4 +149,5 @@ def header_selectors(headers) -> list[str] | None:
     return parts
 
 
-__all__ = ["anchors", "header_selectors", "principal_ceiling", "subtree_ids"]
+__all__ = ["SELECTOR_ALIASES", "alias_selector", "alias_selectors", "anchors", "header_selectors",
+           "principal_ceiling", "subtree_ids"]

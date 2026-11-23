@@ -1,4 +1,4 @@
-"""The router's Tools: what the person's resident Agent does while it holds the seat.
+"""The router's Tools: what the Agent the person named their router does while it holds the seat.
 
 The router talks and dispatches; it does not do the work. It has no Tool that
 edits a project, a team or a file, and no Tool that claims a Task.

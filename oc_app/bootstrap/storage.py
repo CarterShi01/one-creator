@@ -23,18 +23,18 @@ def registered_schemas():
         retired_drop_contributions,
         schedule_schema_contributions as schedule_schemas,
     )
-    from oc_app.modules.resident.adapters.reports import schema_contributions as resident_schemas
+    from oc_app.modules.automation.reports.adapters.reports import schema_contributions as resident_schemas
     from oc_app.modules.team.adapters.sql_state import schema_contributions as team_schemas
     from oc_app.modules.team.adapters.sql_usage import schema_contributions as usage_schemas
     from oc_app.modules.account.adapters.sql_store import recovery_schema_contributions
     from oc_app.modules.account.adapters.sql_store import identity_schema_contributions
     from oc_app.modules.account.adapters.sql_store import passwordless_schema_contributions
     from oc_app.modules.account.adapters.sql_store import oauth_schema_contributions
-    from oc_app.modules.notifications.adapters import schema_contributions as notification_schemas
-    from oc_app.modules.message.adapters import schema_contributions as message_schemas
-    from oc_app.modules.message.adapters import retired_notebook_contribution
-    from oc_app.modules.reconciliation.adapters import schema_contributions as reconciliation_schemas
-    from oc_app.modules.automation.adapters import schema_contributions as automation_schemas
+    from oc_app.modules.automation.delivery.adapters import schema_contributions as notification_schemas
+    from oc_app.modules.automation.inbox.adapters import schema_contributions as message_schemas
+    from oc_app.modules.automation.inbox.adapters import retired_notebook_contribution
+    from oc_app.modules.agent.adapters import schema_contributions as reconciliation_schemas
+    from oc_app.modules.automation.router.adapters import schema_contributions as automation_schemas
     # The registry order is an append-only production contract.  New owners
     # must follow the complete historical prefix even when their dependencies
     # would permit an earlier topological position.

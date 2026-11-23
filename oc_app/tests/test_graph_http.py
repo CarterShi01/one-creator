@@ -45,7 +45,7 @@ from oc_app.modules.authorization.adapters import (
     LegacyAccountImporter,
     SqlAuthorizationRepository,
 )
-from oc_app.modules.distribution.application.service import DistributionApplication
+from oc_app.modules.system.distribution.application.service import DistributionApplication
 from oc_app.modules.project.adapters.objectdb_repository import (
     ObjectDbProjectRepository,
 )

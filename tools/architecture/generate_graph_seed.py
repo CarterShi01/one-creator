@@ -8,6 +8,13 @@ only assigns IDs to refs that appeared in source since the last review and
 reports refs that disappeared; ``--check`` fails when the committed manifest
 does not cover the current static application exactly.
 
+A node that MOVES to a new ref (same Tool/Role, new path) must keep its old ID,
+because user bindings copied from it carry that ID as ``binding_id``. Before
+running ``--write`` for such a move, add ``old ref -> new ref`` to
+``RENAMED_REFS``; the new ref then inherits the old ID and the old ref is
+reported under ``renamed``, not ``removed``. Entries are harmless once the seed
+holds the new ref, so they stay as a record.
+
     python tools/architecture/generate_graph_seed.py --check
     python tools/architecture/generate_graph_seed.py --write
 """
@@ -30,6 +37,42 @@ if str(ROOT) not in sys.path:
 SEED = ROOT / "oc_app/runtime/graph-seed.runtime.json"
 SCHEMA = "oc.graph-seed/1"
 GRAPH_ID = "oc.runtime.main"
+
+# old ref -> new ref for nodes that moved; the new ref keeps the old node ID.
+RENAMED_REFS: dict[str, str] = {
+    # P4: the reconciliation root's session Tools moved under `agent` (ADR 0169).
+    "reconciliation/list-sources": "agent/list-session-targets",
+    "reconciliation/list-sessions": "agent/list-sessions",
+    "reconciliation/get-reconciliation": "agent/get-session",
+    "reconciliation/request-reconciliation": "agent/submit-session",
+    "reconciliation/decide-reconciliation": "agent/decide-session",
+    "reconciliation/resume-reconciliation": "agent/resume-session",
+    # P5: Team management flattened from team/ops/{inspect,govern} onto the team root.
+    **{f"team/ops/inspect/{name}": f"team/{name}" for name in (
+        "inspect-team", "list-roster", "get-role", "list-resources", "scope-roster", "list-hands")},
+    **{f"team/ops/govern/{name}": f"team/{name}" for name in (
+        "govern-team-change", "create-draft", "list-drafts", "get-draft", "decide-draft",
+        "review-draft-graph", "dispatch-draft-graph", "draft-graph-status")},
+    # P12: one `automation` root. The message Tools move under automation/inbox; the
+    # `information` and `resident` roots become automation/sources and automation/reports
+    # (the resident/automations layer is gone).
+    **{f"automation/{name}": f"automation/inbox/{name}" for name in (
+        "list-messages", "get-message", "mark-message-read", "snooze-message", "acknowledge-message")},
+    "information": "automation/sources",
+    **{f"information/{name}": f"automation/sources/{name}" for name in (
+        "list-events", "get-event", "ingest-event", "triage-event", "queue-delivery")},
+    "resident": "automation/reports",
+    "resident/manifest": "automation/reports/manifest",
+    "resident/providers": "automation/reports/providers",
+    **{f"resident/providers/{name}": f"automation/reports/providers/{name}" for name in (
+        "diagnose-provider", "list", "get", "report-observation")},
+    "resident/automations/definitions": "automation/reports/definitions",
+    **{f"resident/automations/definitions/{name}": f"automation/reports/definitions/{name}" for name in (
+        "record-automation", "list", "get", "report")},
+    "resident/automations/runs": "automation/reports/runs",
+    **{f"resident/automations/runs/{name}": f"automation/reports/runs/{name}" for name in (
+        "list", "get", "get-output", "report")},
+}
 
 
 def _stable(prefix: str, key: str) -> str:
@@ -70,17 +113,36 @@ def load() -> dict | None:
     return json.loads(SEED.read_text(encoding="utf-8")) if SEED.is_file() else None
 
 
-def build(compiled, previous: dict | None) -> tuple[dict, list[str], list[str]]:
+def renamed(table: dict[str, str], known: dict[str, str], present: set[str]) -> list[tuple[str, str]]:
+    """The rename entries that apply to this seed: old ref still in it, new ref new to it."""
+    applied = []
+    for old, new in table.items():
+        if old not in known or new in known:
+            continue  # already applied in an earlier --write, or never seeded
+        if old in present:
+            raise SystemExit(f"RENAMED_REFS: {old} still exists in the application; it did not move")
+        if new not in present:
+            raise SystemExit(f"RENAMED_REFS: {new} does not exist in the application")
+        applied.append((old, new))
+    return applied
+
+
+def build(compiled, previous: dict | None, renamed_refs: dict[str, str] | None = None
+          ) -> tuple[dict, list[str], list[str], list[tuple[str, str]]]:
     refs, publications = current(compiled)
     known = dict(previous["node_ids"]) if previous else {}
     known_pubs = dict(previous["publication_ids"]) if previous else {}
+    present = set(refs)
+    moves = renamed(RENAMED_REFS if renamed_refs is None else renamed_refs, known, present)
+    for old, new in moves:
+        known[new] = known.pop(old)
     added = [ref for ref in refs if ref not in known]
-    removed = sorted(set(known) - set(refs))
+    removed = sorted(set(known) - present)
     nodes = [[ref, known.get(ref) or _stable("oc.rt.node", ref)] for ref in refs]
     pubs = [[key, known_pubs.get(key) or _stable("oc.rt.pub", key)] for key in publications]
     value = {"schema": SCHEMA, "dataset": "runtime", "graph_id": GRAPH_ID,
              "application_name": compiled.name, "node_ids": nodes, "publication_ids": pubs}
-    return value, added, removed
+    return value, added, removed, moves
 
 
 def manifest(value: dict):
@@ -100,7 +162,7 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
     compiled = compile_runtime()
     previous = load()
-    value, added, removed = build(compiled, previous)
+    value, added, removed, moves = build(compiled, previous)
     ids = [identity for _, identity in value["node_ids"]]
     if len(set(ids)) != len(ids):
         raise SystemExit("duplicate stable identity; resolve before committing")
@@ -108,10 +170,12 @@ def main(argv: list[str] | None = None) -> int:
     if args.write:
         SEED.write_text(json.dumps(value, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
         print(json.dumps({"written": str(SEED.relative_to(ROOT)), "nodes": len(ids),
-                          "added": added, "removed": removed}, ensure_ascii=False))
+                          "added": added, "removed": removed,
+                          "renamed": [f"{old} -> {new}" for old, new in moves]}, ensure_ascii=False))
         return 0
     if previous != value:
         print(json.dumps({"ok": False, "added": added, "removed": removed,
+                          "renamed": [f"{old} -> {new}" for old, new in moves],
                           "hint": "review, then run --write"}, ensure_ascii=False))
         return 1
     print(json.dumps({"ok": True, "nodes": len(ids)}))

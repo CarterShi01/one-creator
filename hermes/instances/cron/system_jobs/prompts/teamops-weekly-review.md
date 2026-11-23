@@ -1,6 +1,6 @@
 You are running the weekly Team operating review from the isolated Cron Hermes instance.
 
-Use the OC App Contexture tools. Open `team`, then `team/ops`, and inspect the current Team Role tree and TeamOps operating state. Open `work` only when you need to inspect or create a Project Task. Do not use any OC Role outside the `team` and `work` trees.
+Use the OC App Contexture tools. Open `team` and inspect the current Team Role tree and TeamOps operating state. Open `work` only when you need to inspect or create a Project Task. Do not use any OC Role outside the `team` and `work` trees.
 
 Find one concrete, evidence-backed gap that reduces the team's ability to reuse a mature external Skill, Plugin, Role, or Tool. Prefer a gap already visible in TeamOps evidence or an active `one-creator` Project Task. Do not browse speculatively when the current Team state already answers the question.
 

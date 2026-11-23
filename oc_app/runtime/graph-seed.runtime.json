@@ -33,6 +33,30 @@
    "oc.rt.node.4a7d97f4b583a354f0b9"
   ],
   [
+   "agent/list-session-targets",
+   "oc.rt.node.56ff154a5b4a184c7f62"
+  ],
+  [
+   "agent/list-sessions",
+   "oc.rt.node.edc2c063369c0e24f906"
+  ],
+  [
+   "agent/get-session",
+   "oc.rt.node.cb37fcb568f37be90fd4"
+  ],
+  [
+   "agent/submit-session",
+   "oc.rt.node.a9656d32ef80a62246c2"
+  ],
+  [
+   "agent/decide-session",
+   "oc.rt.node.25e7e0074c818f688020"
+  ],
+  [
+   "agent/resume-session",
+   "oc.rt.node.689f4499b70afebb426e"
+  ],
+  [
    "project",
    "oc.rt.node.244210e48437b6556980"
   ],
@@ -117,6 +141,10 @@
    "oc.rt.node.38ea9855ec6c6c108b43"
   ],
   [
+   "project/review-portfolio",
+   "oc.rt.node.e484c11947ef4d95b5e2"
+  ],
+  [
    "project/list-projects",
    "oc.rt.node.30df09fe77ca6330222b"
   ],
@@ -143,34 +171,6 @@
   [
    "project/archive-project",
    "oc.rt.node.683f350867276bc89693"
-  ],
-  [
-   "reconciliation",
-   "oc.rt.node.2f2f99cd103de02e159d"
-  ],
-  [
-   "reconciliation/list-sources",
-   "oc.rt.node.56ff154a5b4a184c7f62"
-  ],
-  [
-   "reconciliation/list-sessions",
-   "oc.rt.node.edc2c063369c0e24f906"
-  ],
-  [
-   "reconciliation/get-reconciliation",
-   "oc.rt.node.cb37fcb568f37be90fd4"
-  ],
-  [
-   "reconciliation/request-reconciliation",
-   "oc.rt.node.a9656d32ef80a62246c2"
-  ],
-  [
-   "reconciliation/decide-reconciliation",
-   "oc.rt.node.25e7e0074c818f688020"
-  ],
-  [
-   "reconciliation/resume-reconciliation",
-   "oc.rt.node.689f4499b70afebb426e"
   ],
   [
    "work",
@@ -605,10 +605,6 @@
    "oc.rt.node.5f30790dfeee901b9153"
   ],
   [
-   "team/personal-assistant",
-   "oc.rt.node.8382599ff2e10c2bdf7e"
-  ],
-  [
    "team/pm",
    "oc.rt.node.2bf306dd1550dcb5eb50"
   ],
@@ -623,10 +619,6 @@
   [
    "team/pm/write-prd",
    "oc.rt.node.9ce2d453661b26704c90"
-  ],
-  [
-   "team/project-learner",
-   "oc.rt.node.9ad0809b8b86e8ec3b0a"
   ],
   [
    "team/qa",
@@ -705,88 +697,16 @@
    "oc.rt.node.78573fb037d776de1e2a"
   ],
   [
-   "team/team-consult",
-   "oc.rt.node.47a76bd43224b2289419"
-  ],
-  [
-   "team/team-discuss",
-   "oc.rt.node.7a47f9d6b5eb1e565d62"
-  ],
-  [
    "team/windows-vps-operation",
    "oc.rt.node.78e80b6ed94005411194"
   ],
   [
-   "team/ops",
-   "oc.rt.node.694fb4aa0780877efcaf"
-  ],
-  [
-   "team/ops/inspect",
-   "oc.rt.node.388cdfda2eb007fca1f4"
-  ],
-  [
-   "team/ops/inspect/inspect-team",
-   "oc.rt.node.579d02089f88825f6925"
-  ],
-  [
-   "team/ops/inspect/list-roster",
-   "oc.rt.node.b7eeb0f0122f921798f4"
-  ],
-  [
-   "team/ops/inspect/get-role",
-   "oc.rt.node.649be0b3eaab53326969"
-  ],
-  [
-   "team/ops/inspect/list-resources",
-   "oc.rt.node.5c0382ab3918d9e618e0"
-  ],
-  [
-   "team/ops/inspect/scope-roster",
-   "oc.rt.node.5c403f8b0df4c1144feb"
-  ],
-  [
-   "team/ops/inspect/list-hands",
-   "oc.rt.node.fd38aecf96dde8a4a3f3"
-  ],
-  [
-   "team/ops/govern",
-   "oc.rt.node.5d6f460f5e2f24e2ad47"
-  ],
-  [
-   "team/ops/govern/govern-team-change",
-   "oc.rt.node.268aefbc50766746771c"
-  ],
-  [
-   "team/ops/govern/create-draft",
-   "oc.rt.node.5ad62f44f45912183847"
-  ],
-  [
-   "team/ops/govern/list-drafts",
-   "oc.rt.node.8aa6681556ea63192009"
-  ],
-  [
-   "team/ops/govern/get-draft",
-   "oc.rt.node.3b3350664121b58ef0b1"
-  ],
-  [
-   "team/ops/govern/decide-draft",
-   "oc.rt.node.c17b6dd586fa49c89957"
-  ],
-  [
-   "team/ops/govern/review-draft-graph",
-   "oc.rt.node.9d3797100b212cf5ce67"
-  ],
-  [
-   "team/ops/govern/dispatch-draft-graph",
-   "oc.rt.node.4023f4ab0a863a5f9602"
-  ],
-  [
-   "team/ops/govern/draft-graph-status",
-   "oc.rt.node.d71e126bedb85429a7fb"
-  ],
-  [
    "team/consult",
    "oc.rt.node.c230a895594400e38711"
+  ],
+  [
+   "team/discuss",
+   "oc.rt.node.6a423d6fe70834d2477c"
   ],
   [
    "team/capture",
@@ -813,32 +733,88 @@
    "oc.rt.node.3e39c0781a0fd1b827c7"
   ],
   [
-   "information",
-   "oc.rt.node.dea7111a8406e27cfc8b"
+   "team/inspect-team",
+   "oc.rt.node.579d02089f88825f6925"
   ],
   [
-   "information/list-events",
-   "oc.rt.node.05576cccb2afb6407f4b"
+   "team/govern-team-change",
+   "oc.rt.node.268aefbc50766746771c"
   ],
   [
-   "information/get-event",
-   "oc.rt.node.d3bd7ace939269c08a00"
+   "team/list-roster",
+   "oc.rt.node.b7eeb0f0122f921798f4"
   ],
   [
-   "information/ingest-event",
-   "oc.rt.node.d26764b85c89aa981789"
+   "team/get-role",
+   "oc.rt.node.649be0b3eaab53326969"
   ],
   [
-   "information/triage-event",
-   "oc.rt.node.7ca2930ccf97e0b9b50c"
+   "team/list-resources",
+   "oc.rt.node.5c0382ab3918d9e618e0"
   ],
   [
-   "information/queue-delivery",
-   "oc.rt.node.010dadf4c911e2c3d873"
+   "team/scope-roster",
+   "oc.rt.node.5c403f8b0df4c1144feb"
+  ],
+  [
+   "team/list-hands",
+   "oc.rt.node.fd38aecf96dde8a4a3f3"
+  ],
+  [
+   "team/create-draft",
+   "oc.rt.node.5ad62f44f45912183847"
+  ],
+  [
+   "team/list-drafts",
+   "oc.rt.node.8aa6681556ea63192009"
+  ],
+  [
+   "team/get-draft",
+   "oc.rt.node.3b3350664121b58ef0b1"
+  ],
+  [
+   "team/decide-draft",
+   "oc.rt.node.c17b6dd586fa49c89957"
+  ],
+  [
+   "team/review-draft-graph",
+   "oc.rt.node.9d3797100b212cf5ce67"
+  ],
+  [
+   "team/dispatch-draft-graph",
+   "oc.rt.node.4023f4ab0a863a5f9602"
+  ],
+  [
+   "team/draft-graph-status",
+   "oc.rt.node.d71e126bedb85429a7fb"
   ],
   [
    "automation",
    "oc.rt.node.6d65ed5c750019a199c6"
+  ],
+  [
+   "automation/inbox",
+   "oc.rt.node.18eb769e522ff9e8df54"
+  ],
+  [
+   "automation/inbox/list-messages",
+   "oc.rt.node.6793e4de90da629fdccf"
+  ],
+  [
+   "automation/inbox/get-message",
+   "oc.rt.node.f79bdbf8d65e3e425fba"
+  ],
+  [
+   "automation/inbox/mark-message-read",
+   "oc.rt.node.894241b5635ac358c7d9"
+  ],
+  [
+   "automation/inbox/snooze-message",
+   "oc.rt.node.71f3b39977b816e8f284"
+  ],
+  [
+   "automation/inbox/acknowledge-message",
+   "oc.rt.node.a5fbc4ed3af8931e4f09"
   ],
   [
    "automation/router",
@@ -881,28 +857,104 @@
    "oc.rt.node.bb150e84ba4e9381c908"
   ],
   [
+   "automation/sources",
+   "oc.rt.node.dea7111a8406e27cfc8b"
+  ],
+  [
+   "automation/sources/list-events",
+   "oc.rt.node.05576cccb2afb6407f4b"
+  ],
+  [
+   "automation/sources/get-event",
+   "oc.rt.node.d3bd7ace939269c08a00"
+  ],
+  [
+   "automation/sources/ingest-event",
+   "oc.rt.node.d26764b85c89aa981789"
+  ],
+  [
+   "automation/sources/triage-event",
+   "oc.rt.node.7ca2930ccf97e0b9b50c"
+  ],
+  [
+   "automation/sources/queue-delivery",
+   "oc.rt.node.010dadf4c911e2c3d873"
+  ],
+  [
+   "automation/reports",
+   "oc.rt.node.84816ff383c826e9c11e"
+  ],
+  [
+   "automation/reports/providers",
+   "oc.rt.node.213430d12764a7d78165"
+  ],
+  [
+   "automation/reports/providers/diagnose-provider",
+   "oc.rt.node.1744a0f072d9878e3ef9"
+  ],
+  [
+   "automation/reports/providers/list",
+   "oc.rt.node.6242b7ee3c036c30b425"
+  ],
+  [
+   "automation/reports/providers/get",
+   "oc.rt.node.1b6f762ad163f069b628"
+  ],
+  [
+   "automation/reports/providers/report-observation",
+   "oc.rt.node.366a4c3f054997d98fdf"
+  ],
+  [
+   "automation/reports/definitions",
+   "oc.rt.node.9caaf35c7eeae9a2d670"
+  ],
+  [
+   "automation/reports/definitions/record-automation",
+   "oc.rt.node.dfa8ea0ca705b6963d29"
+  ],
+  [
+   "automation/reports/definitions/list",
+   "oc.rt.node.39f2257f7e64817d1ff9"
+  ],
+  [
+   "automation/reports/definitions/get",
+   "oc.rt.node.ef3c03e87713bef852c9"
+  ],
+  [
+   "automation/reports/definitions/report",
+   "oc.rt.node.e8714606e32ed717333c"
+  ],
+  [
+   "automation/reports/runs",
+   "oc.rt.node.944a6ac5b20eb395b54f"
+  ],
+  [
+   "automation/reports/runs/list",
+   "oc.rt.node.950f551a38be920ac040"
+  ],
+  [
+   "automation/reports/runs/get",
+   "oc.rt.node.6d46c46a564ba57e4df7"
+  ],
+  [
+   "automation/reports/runs/get-output",
+   "oc.rt.node.f96744a704988d14c3df"
+  ],
+  [
+   "automation/reports/runs/report",
+   "oc.rt.node.0ac7cd7fb4d361b4369a"
+  ],
+  [
+   "automation/reports/manifest",
+   "oc.rt.node.f73b4327d1258ddcb089"
+  ],
+  [
    "automation/review",
    "oc.rt.node.4790602b027017ed465f"
   ],
   [
-   "automation/list-messages",
-   "oc.rt.node.6793e4de90da629fdccf"
-  ],
-  [
-   "automation/get-message",
-   "oc.rt.node.f79bdbf8d65e3e425fba"
-  ],
-  [
-   "automation/mark-message-read",
-   "oc.rt.node.894241b5635ac358c7d9"
-  ],
-  [
-   "automation/snooze-message",
-   "oc.rt.node.71f3b39977b816e8f284"
-  ],
-  [
-   "automation/acknowledge-message",
-   "oc.rt.node.a5fbc4ed3af8931e4f09"
+   "automation/personal-assistant",
+   "oc.rt.node.adf2096061f29f0528dd"
   ],
   [
    "account",
@@ -947,86 +999,6 @@
   [
    "account/set-account-permissions",
    "oc.rt.node.8bc138a1a9e5732d0b90"
-  ],
-  [
-   "resident",
-   "oc.rt.node.84816ff383c826e9c11e"
-  ],
-  [
-   "resident/providers",
-   "oc.rt.node.213430d12764a7d78165"
-  ],
-  [
-   "resident/providers/diagnose-provider",
-   "oc.rt.node.1744a0f072d9878e3ef9"
-  ],
-  [
-   "resident/providers/list",
-   "oc.rt.node.6242b7ee3c036c30b425"
-  ],
-  [
-   "resident/providers/get",
-   "oc.rt.node.1b6f762ad163f069b628"
-  ],
-  [
-   "resident/providers/report-observation",
-   "oc.rt.node.366a4c3f054997d98fdf"
-  ],
-  [
-   "resident/automations",
-   "oc.rt.node.5d71c4d5d46507852487"
-  ],
-  [
-   "resident/automations/definitions",
-   "oc.rt.node.9caaf35c7eeae9a2d670"
-  ],
-  [
-   "resident/automations/definitions/record-automation",
-   "oc.rt.node.dfa8ea0ca705b6963d29"
-  ],
-  [
-   "resident/automations/definitions/list",
-   "oc.rt.node.39f2257f7e64817d1ff9"
-  ],
-  [
-   "resident/automations/definitions/get",
-   "oc.rt.node.ef3c03e87713bef852c9"
-  ],
-  [
-   "resident/automations/definitions/report",
-   "oc.rt.node.e8714606e32ed717333c"
-  ],
-  [
-   "resident/automations/runs",
-   "oc.rt.node.944a6ac5b20eb395b54f"
-  ],
-  [
-   "resident/automations/runs/list",
-   "oc.rt.node.950f551a38be920ac040"
-  ],
-  [
-   "resident/automations/runs/get",
-   "oc.rt.node.6d46c46a564ba57e4df7"
-  ],
-  [
-   "resident/automations/runs/get-output",
-   "oc.rt.node.f96744a704988d14c3df"
-  ],
-  [
-   "resident/automations/runs/report",
-   "oc.rt.node.0ac7cd7fb4d361b4369a"
-  ],
-  [
-   "resident/manifest",
-   "oc.rt.node.f73b4327d1258ddcb089"
-  ],
-  [
-   "audit",
-   "oc.rt.node.b81f37a043a6f767e7c9"
-  ],
-  [
-   "audit/append",
-   "oc.rt.node.4dbde91b00aa7eef0a68"
   ]
  ],
  "publication_ids": [

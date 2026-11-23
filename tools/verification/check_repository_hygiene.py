@@ -23,7 +23,7 @@ RETIRED_PATHS = (
     "docs/reference/team-sources/product-manager-skills",
     "external/tools/chubbyskills/upstream",
     "oc_app/domains",
-    "oc_app/modules/information/providers/chubbyskills",
+    "oc_app/modules/automation/sources/providers/chubbyskills",
     "oc_app/read_models",
     "oc_app/tests/migration",
     "e2e/runner",

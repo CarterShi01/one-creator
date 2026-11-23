@@ -78,12 +78,12 @@ class BridgeTests(unittest.TestCase):
         import runpy
         from hermes.resident_sender import report, digest
         root = Path(__file__).resolve().parents[2]
-        source = ast.parse((root/"oc_app/modules/resident/application/service.py").read_text())
+        source = ast.parse((root/"oc_app/modules/automation/reports/application/service.py").read_text())
         from datetime import datetime, timezone
         namespace = {"re": re, "datetime": datetime, "timezone": timezone,
                  "_SECRET_FIELDS": frozenset({"token", "secret", "api_key"})}
         for name in ("refs.py", "model.py"):
-            namespace.update(runpy.run_path(str(root/"oc_app/modules/resident/domain"/name)))
+            namespace.update(runpy.run_path(str(root/"oc_app/modules/automation/reports/domain"/name)))
         for node in source.body:
             if isinstance(node, ast.FunctionDef):
                 exec(compile(ast.Module(body=[node], type_ignores=[]), "resident-functions", "exec"), namespace)
@@ -118,13 +118,13 @@ class BridgeTests(unittest.TestCase):
                 pass
             def call(self, name, args):
                 nodes = {
-                    "root": {"roles": [{"name": "providers", "ref": "p"}, {"name": "automations", "ref": "a"}]},
+                    "root": {"roles": [{"name": "providers", "ref": "p"}, {"name": "definitions", "ref": "d"},
+                                       {"name": "runs", "ref": "r"}]},
                     "p": {"tools": [{"name": "report-observation", "ref": "opaque-provider"}]},
-                    "a": {"roles": [{"name": "definitions", "ref": "d"}, {"name": "runs", "ref": "r"}]},
                     "d": {"tools": [{"name": "report", "ref": "opaque-definition"}]},
                     "r": {"tools": [{"name": "report", "ref": "opaque-run"}]},
                 }
-                return {"structuredContent": ({"roles": [{"name": "resident", "ref": "root"}]}
+                return {"structuredContent": ({"roles": [{"name": "reports", "ref": "root"}]}
                     if name == "contexture_discover" else nodes[args["ref"]])}
         self.assertEqual(Client().report_refs(), {k: "opaque-" + v for k, v in {
             "capability": "provider", "definition": "definition", "run": "run"}.items()})

@@ -14,14 +14,14 @@ received → enriched → triaged → actioned → delivered → archived
 ```
 
 1. **收取**：核对来源、发送者、时间、线程、幂等键和已有处理状态。
-2. **富化**：材料不足以判断时调用 Information 的 `enrich-event`；链接、截图、音视频和正文都转换为带来源证据的内容。
+2. **富化**：材料不足以判断时调用 `automation/sources` 的 `enrich-event`；链接、截图、音视频和正文都转换为带来源证据的内容。
 3. **判断**：记录价值、可信度、时效、优先级和处理决定。普通信息流优先合并成主题或摘要，避免逐条启动工作。
 4. **行动**：
    - 简单问答或明确消息：形成回复；
    - 内容素材：调用内容分析能力；
    - 开放任务：通过 OC App 调用 Project、Work 或 Team；方向分类使用 Project Tag；
    - 噪音和重复项：归档或丢弃，并写明理由。
-5. **送达**：调用 Information 的 `queue-delivery`。回复保持原平台、原会话和原线程；主动外发使用批准的目标。
+5. **送达**：调用 `automation/sources` 的 `queue-delivery`。回复保持原平台、原会话和原线程；主动外发使用批准的目标。
 6. **归档**：保存摘要、证据、业务对象 ref、发送结果和后续时间。
 
 ## 调用边界

@@ -54,7 +54,7 @@ test("only the bundled app main frame receives product IPC", () => {
 
 test("data requests are limited to /v1 of the connected server", () => {
   assert.deepEqual(apiRequest({ path: "/v1/me" }), { path: "/v1/me", method: "GET", headers: {}, body: undefined });
-  const post = apiRequest({ path: "/v1/receipts", method: "post", headers: { "Content-Type": "application/json", Cookie: "x", Authorization: "Bearer y" }, body: "{}" });
+  const post = apiRequest({ path: "/v1/automation/seen", method: "post", headers: { "Content-Type": "application/json", Cookie: "x", Authorization: "Bearer y" }, body: "{}" });
   assert.deepEqual(post.headers, { "content-type": "application/json" });
   for (const bad of [
     { path: "https://evil.example/v1/me" }, { path: "/api/me" }, { path: "//evil.example/v1" },

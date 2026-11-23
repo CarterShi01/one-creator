@@ -43,13 +43,15 @@ class EnvironmentTokenVerifier(TokenVerifier):
         return None
 
 
-#: The whole surface a router connection may reach while it holds the seat.
-ROUTER_SURFACE = ("automation",)
+#: The whole surface a router connection may reach while it holds the seat: the
+#: person's messages, the router's own Tools and the review action. Exact paths,
+#: so the rest of ``automation`` (outside events, Agent reports) stays out of reach.
+ROUTER_SURFACE = ("automation/inbox", "automation/router", "automation/review")
 _AGENT_CREDENTIALS = frozenset({"hand", "oauth_mcp"})
 
 
 class RouterCeilingVerifier(TokenVerifier):
-    """Bind the connection a person named their router to the Automation Role.
+    """Bind the connection a person named their router to its part of the Automation Role.
 
     Every credential acts as its owner, so without a ceiling the person's
     resident Agent could reach everything the person can. The seat is a server
@@ -73,24 +75,6 @@ class RouterCeilingVerifier(TokenVerifier):
             subject=principal.subject, client_id=principal.client_id, scopes=principal.scopes,
             claims={**principal.claims, "contexture_select": list(ROUTER_SURFACE)},
         )
-
-
-def _router_seats(relational):
-    """Read the seat table directly; Automation's use cases need a caller."""
-
-    import sqlite3
-
-    from ..modules.automation.adapters import SqlAutomationRepository
-    repository = SqlAutomationRepository(factory=relational)
-
-    def is_router(subject: str, client_id: str) -> bool:
-        ref = subject if subject.startswith("principal://") else f"principal://{subject}"
-        try:
-            return repository.seat_for_client(ref, client_id) is not None
-        except sqlite3.OperationalError:
-            # A database older than the seat table has no router.
-            return False
-    return is_router
 
 
 def configured_auth(*, issuer: str, resource: str, storage_catalog=None,
@@ -156,7 +140,8 @@ def configured_auth(*, issuer: str, resource: str, storage_catalog=None,
         )
     verifier = verifiers[0] if len(verifiers) == 1 else CompositeTokenVerifier(tuple(verifiers))
     if relational is not None:
-        verifier = RouterCeilingVerifier(verifier, _router_seats(relational))
+        from ..modules.automation.assembly import router_connection_check
+        verifier = RouterCeilingVerifier(verifier, router_connection_check(relational))
     return Auth(verifier=verifier, issuer=issuer, resource=resource)
 
 

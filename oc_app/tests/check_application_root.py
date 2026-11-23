@@ -15,9 +15,8 @@ from oc_app.app import app
 
 async def check() -> None:
     expected = {
-        "audit",
-        "project", "reconciliation", "team", "work",
-        "account", "resident", "information", "automation", "agent",
+        "project", "team", "work",
+        "account", "automation", "agent",
     }
     expected_tools = {
         "project/list-projects", "project/get-project", "project/create-project", "project/update-project", "project/types/resolve", "project/pause-project",
@@ -26,10 +25,9 @@ async def check() -> None:
         "project/resource/append", "project/resource/search",
         "project/resource/list-knowledge-promotions", "project/resource/get-knowledge-promotion",
         "project/resource/decide-knowledge-promotion",
-        "reconciliation/list-sources", "reconciliation/list-sessions", "reconciliation/get-reconciliation",
+        "agent/list-session-targets", "agent/list-sessions", "agent/get-session",
         "agent/read-self-description", "agent/write-self-description",
-        "reconciliation/request-reconciliation", "reconciliation/decide-reconciliation",
-        "reconciliation/resume-reconciliation",
+        "agent/submit-session", "agent/decide-session", "agent/resume-session",
         "work/list-tasks", "work/get-task", "work/ready-tasks", "work/task-graph",
         "work/create-task", "work/update-task", "work/move-task", "work/add-dependency",
         "work/remove-dependency", "work/archive-task", "work/add-comment", "work/list-comments",
@@ -45,28 +43,26 @@ async def check() -> None:
         "work/root-task-execution/root-task-result/project-knowledge/propose-knowledge",
         "work/root-task-execution/root-task-result/project-knowledge/list-knowledge-promotions",
         "work/root-task-execution/root-task-result/project-knowledge/get-knowledge-promotion",
-        "audit/append",
         "account/get-my-account", "account/account-session-epoch", "account/my-projects",
         "account/get-account-permissions", "account/permission-catalog", "account/set-account-permissions",
         "account/list-accounts", "account/invite-identity-account",
         "account/set-account-status", "account/revoke-account-sessions",
-        "resident/manifest", "resident/providers/list", "resident/providers/get",
-        "resident/providers/report-observation",
-        "resident/automations/definitions/list", "resident/automations/definitions/get",
-        "resident/automations/definitions/report",
-        "resident/automations/runs/list", "resident/automations/runs/get",
-        "resident/automations/runs/get-output",
-        "resident/automations/runs/report",
-        "information/list-events", "information/get-event",
-        "information/ingest-event",
-        "information/triage-event", "information/queue-delivery",
-        "automation/list-messages", "automation/get-message", "automation/mark-message-read",
-        "automation/snooze-message", "automation/acknowledge-message",
+        "automation/reports/manifest", "automation/reports/providers/list",
+        "automation/reports/providers/get", "automation/reports/providers/report-observation",
+        "automation/reports/definitions/list", "automation/reports/definitions/get",
+        "automation/reports/definitions/report",
+        "automation/reports/runs/list", "automation/reports/runs/get",
+        "automation/reports/runs/get-output", "automation/reports/runs/report",
+        "automation/sources/list-events", "automation/sources/get-event",
+        "automation/sources/ingest-event",
+        "automation/sources/triage-event", "automation/sources/queue-delivery",
+        "automation/inbox/list-messages", "automation/inbox/get-message",
+        "automation/inbox/mark-message-read", "automation/inbox/snooze-message",
+        "automation/inbox/acknowledge-message",
         "automation/router/check-in", "automation/router/inbox", "automation/router/decide",
         "automation/router/open-work", "automation/router/status",
         "automation/router/relay-answer", "automation/router/control",
         "automation/router/recall", "automation/router/definition",
-        "audit/append",
     }
     assert {factory().name for factory in app.roots} == expected
     assert len(app.roots) == len(expected)
@@ -123,15 +119,15 @@ async def check() -> None:
         "missing": sorted(expected_tools - non_team_tools), "extra": sorted(non_team_tools - expected_tools),
     }
     team_tools = actual_tools - non_team_tools
-    team_ops = {
-        "team/ops/inspect/get-role", "team/ops/inspect/list-hands",
-        "team/ops/inspect/list-resources", "team/ops/inspect/list-roster",
-        "team/ops/inspect/scope-roster", "team/ops/govern/create-draft",
-        "team/ops/govern/decide-draft", "team/ops/govern/get-draft",
-        "team/ops/govern/list-drafts",
+    # Team management is ordinary Tools directly under ``team`` (no ``team/ops`` Role).
+    team_management = {
+        "team/list-roster", "team/get-role", "team/list-resources", "team/scope-roster",
+        "team/list-hands", "team/create-draft", "team/list-drafts", "team/get-draft",
+        "team/decide-draft", "team/review-draft-graph", "team/dispatch-draft-graph",
+        "team/draft-graph-status",
     }
-    assert team_ops <= team_tools, sorted(team_ops - team_tools)
-    assert not {ref for ref in team_tools if ref.startswith("team/") and ref.count("/") == 1}, team_tools
+    assert {ref for ref in team_tools if ref.count("/") == 1} == team_management, team_tools
+    assert not any(ref.startswith("team/ops") for ref, _ in compiled.index.walk())
 
 
 def main() -> int:

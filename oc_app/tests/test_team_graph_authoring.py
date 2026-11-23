@@ -66,7 +66,7 @@ from oc_app.bootstrap.graph_team import (
     CatalogEvidence,
 )
 from oc_app.capabilities.team.hands import Hand
-from oc_app.capabilities.team.ops import (
+from oc_app.capabilities.team.management import (
     CreateDraft,
     DecideDraft,
     DispatchDraftGraph,

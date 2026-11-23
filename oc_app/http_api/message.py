@@ -10,7 +10,7 @@ from urllib.parse import parse_qs
 
 from contexture.core.principal import bound
 
-from oc_app.modules.message.api import MessageAPI, MessageConflict
+from oc_app.modules.automation.inbox.api import InboxAPI, MessageConflict
 from oc_app.platform.http import BearerAuthenticator, send_json, web_request
 
 
@@ -41,7 +41,7 @@ async def _json_body(receive: Any) -> dict[str, Any]:
 
 
 class MessageHttpApplication:
-    def __init__(self, authenticate: BearerAuthenticator, api: MessageAPI) -> None:
+    def __init__(self, authenticate: BearerAuthenticator, api: InboxAPI) -> None:
         self.authenticate = authenticate
         self.api = api
 

@@ -175,13 +175,13 @@ def check() -> None:
             assert status == 200 and body["schema"] == "oc.mcp-role-map/2", status
 
             # A cookie-authenticated state change needs a same-origin proof.
-            record = {"kind": "note", "summary": "facade check"}
-            status, body, _ = _request(app_base + "/v1/receipts", method="POST", body=record, cookie=cookie)
+            seen = {"subject_ref": "project://facade-check"}
+            status, body, _ = _request(app_base + "/v1/automation/seen", method="POST", body=seen, cookie=cookie)
             assert status == 403 and body["error"] == "cross_site_request", (status, body)
-            status, body, _ = _request(app_base + "/v1/receipts", method="POST", body=record, cookie=cookie,
+            status, body, _ = _request(app_base + "/v1/automation/seen", method="POST", body=seen, cookie=cookie,
                                        headers={"Origin": "https://evil.example"})
             assert status == 403, (status, body)
-            status, body, _ = _request(app_base + "/v1/receipts", method="POST", body=record, cookie=cookie,
+            status, body, _ = _request(app_base + "/v1/automation/seen", method="POST", body=seen, cookie=cookie,
                                        headers={"Origin": app_base})
             assert status != 403, (status, body)
 

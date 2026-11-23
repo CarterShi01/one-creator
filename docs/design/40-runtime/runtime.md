@@ -4,7 +4,7 @@ title: "运行时架构"
 status: current
 summary: "OC App 持有业务与租约，原生实例监督服务进程；独立 Autopilot 在 Agent 机器轮询租约并驱动本机会话。"
 canon: runtime
-last_reconciled: "2026-11-22"
+last_reconciled: "2026-11-23"
 owns: [runtime]
 acceptance_questions:
   - "OC App、原生监督器、Autopilot 和外部 Agent 分别拥有什么？"
@@ -31,7 +31,7 @@ acceptance_questions:
 | 原生 supervisor | 启停、健康等待、日志和服务进程重启 | Task 业务判定 |
 | 独立 OC Autopilot | 本机配置、机器/并发槽、任务轮询、定时创建任务、会话轮次与重启 | 另一张 Task DAG、代替 Agent 提交验收 |
 | 本机 Omnigent / 供应商 Agent | 会话、harness、模型登录、实际命令执行 | OC 业务状态最终判定 |
-| Resident | Provider、自动化与连接的上报账和新鲜度 | 托管所有 Provider 的调度时钟 |
+| Automation 的 reports | Provider 与定时的上报账和新鲜度 | 托管所有 Provider 的调度时钟 |
 
 原生本机 placement 只有 `oc-app` 服务进程，默认回环端口 `8787`，正文为 local content。
 Linux 公网 placement 增加 Caddy `edge`，业务进程仍只监听回环。

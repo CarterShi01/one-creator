@@ -64,4 +64,4 @@ OC App 运行的是这些确定性业务规则，不是 Agent 的任务执行。
 
 代码锚点：`oc_app/modules/work/application/service.py:1`、
 `oc_app/modules/work/application/leases.py:1`、`oc_app/modules/work/policies/task_lease.py:1`、
-`oc_app/hosts/service/dispatch_sweeper.py:1`、`oc_app/modules/resident/application/service.py:1`。
+`oc_app/hosts/service/dispatch_sweeper.py:1`、`oc_app/modules/automation/reports/application/service.py:1`。

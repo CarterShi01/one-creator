@@ -75,14 +75,14 @@
     {
       "id": "agent-automation-records",
       "title": "Agent 自动化记录与无接入边界",
-      "paths": ["oc_app/modules/resident/**", "frontend/workspace/src/query/views/agent-center.ts", "frontend/workspace/src/surfaces/automation/schedules-surface.tsx"],
+      "paths": ["oc_app/modules/automation/reports/**", "frontend/workspace/src/query/views/agent-center.ts", "frontend/workspace/src/surfaces/automation/schedules-surface.tsx"],
       "journeys": ["J15"],
       "review_journeys": []
     },
     {
       "id": "resident-assistant",
       "title": "外部 Agent 公共 Provider 观察与项目上下文",
-      "paths": ["oc_app/modules/resident/**", "frontend/workspace/src/query/views/agent-center.ts", "frontend/web/src/surfaces/agent/provider-*.tsx", "frontend/web/src/platform/provider-*.ts"],
+      "paths": ["oc_app/modules/automation/reports/**", "frontend/workspace/src/query/views/agent-center.ts", "frontend/web/src/surfaces/agent/provider-*.tsx", "frontend/web/src/platform/provider-*.ts"],
       "journeys": ["J02", "J14"],
       "review_journeys": [],
       "retired_journeys": ["J05"],
@@ -91,7 +91,7 @@
     {
       "id": "conversation-control",
       "title": "公共 Provider 接入与通用执行现场控制",
-      "paths": ["oc_app/modules/resident/**", "frontend/workspace/src/query/views/agent-center.ts", "frontend/web/src/surfaces/agent/provider-*.tsx", "frontend/web/src/surfaces/today/**"],
+      "paths": ["oc_app/modules/automation/reports/**", "frontend/workspace/src/query/views/agent-center.ts", "frontend/web/src/surfaces/agent/provider-*.tsx", "frontend/web/src/surfaces/today/**"],
       "journeys": ["J14"],
       "review_journeys": [],
       "retired_journeys": ["J05", "J13"],
@@ -100,7 +100,7 @@
     {
       "id": "information-lifecycle",
       "title": "信息分诊与知识沉淀",
-      "paths": ["oc_app/modules/information/**", "oc_app/modules/project/application/knowledge_promotion.py", "frontend/web/src/surfaces/today/**", "frontend/web/src/surfaces/knowledge/**"],
+      "paths": ["oc_app/modules/automation/sources/**", "oc_app/modules/project/application/knowledge_promotion.py", "frontend/web/src/surfaces/today/**", "frontend/web/src/surfaces/knowledge/**"],
       "journeys": ["J06"],
       "review_journeys": []
     },
@@ -121,7 +121,7 @@
     {
       "id": "system-diagnosis",
       "title": "系统健康与连接诊断",
-      "paths": ["oc_app/modules/operations/**", "oc_app/architecture/**", "frontend/web/src/surfaces/operations/**", "frontend/web/src/surfaces/system/**"],
+      "paths": ["oc_app/modules/system/**", "oc_app/architecture/**", "frontend/web/src/surfaces/operations/**", "frontend/web/src/surfaces/system/**"],
       "journeys": ["J10"],
       "review_journeys": ["J10"]
     }
@@ -192,7 +192,7 @@
         { "id": "C053", "title": "approve a project knowledge promotion from the project page's Review rail", "state": "covered" },
         { "id": "C055", "title": "unconnected processor performs no enrichment or delivery and retains its authority event", "state": "covered" }
       ],
-      "paths": ["oc_app/modules/information/**", "oc_app/modules/project/application/knowledge_promotion.py", "frontend/workspace/src/surfaces/resource/review-rail.tsx", "frontend/workspace/src/surfaces/space/project-page.tsx"]
+      "paths": ["oc_app/modules/automation/sources/**", "oc_app/modules/project/application/knowledge_promotion.py", "frontend/workspace/src/surfaces/resource/review-rail.tsx", "frontend/workspace/src/surfaces/space/project-page.tsx"]
     },
     {
       "id": "J07",
@@ -254,7 +254,7 @@
         { "id": "C091", "title": "connection diagnosis renders observed authority and fails closed when empty or unreachable", "state": "covered" },
         { "id": "C092", "title": "architecture and runtime role maps remain separated", "state": "covered" }
       ],
-      "paths": ["oc_app/modules/operations/**", "oc_app/architecture/**", "frontend/web/src/surfaces/operations/**", "frontend/web/src/surfaces/system/**"]
+      "paths": ["oc_app/modules/system/**", "oc_app/architecture/**", "frontend/web/src/surfaces/operations/**", "frontend/web/src/surfaces/system/**"]
     },
     {
       "id": "J14",
@@ -289,7 +289,7 @@
         { "id": "C143", "title": "no native pause or resume authority is offered", "state": "covered" },
         { "id": "C144", "title": "reload preserves empty Provider state without scheduler writes", "state": "covered" }
       ],
-      "paths": ["oc_app/modules/resident/**", "frontend/workspace/src/query/views/agent-center.ts", "frontend/workspace/src/surfaces/automation/schedules-surface.tsx"]
+      "paths": ["oc_app/modules/automation/reports/**", "frontend/workspace/src/query/views/agent-center.ts", "frontend/workspace/src/surfaces/automation/schedules-surface.tsx"]
     },
     {
       "id": "J16",

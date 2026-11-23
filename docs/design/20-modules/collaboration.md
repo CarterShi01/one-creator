@@ -4,7 +4,7 @@ title: "身份、授权、团队与审计"
 status: current
 summary: "Account 管身份凭据，Authorization 管实时资源裁决，Team 管可复用能力与审核草稿，Audit 管收据。"
 canon_ref: modules
-last_reconciled: "2026-11-22"
+last_reconciled: "2026-11-23"
 owns: [account, authorization, team, audit]
 ---
 
@@ -46,7 +46,7 @@ update_profile 或 bind_tool；格式规则在 `oc_app/modules/team/domain/graph
 包括知识同步的团队落点）就被拒绝并说明原因，不再接受一份永远批不了的草稿；没有托管团队的静态目录和测试端口仍接受任意非空正文。
 **批准只有一条路径**：`decide_draft(approve)` 在调用方没带 `reviewed_digest`（或草稿还没有 review）时自己先做
 review（propose + review），再按该摘要批准；带了摘要则只批准那一份。页面、手机和 Agent 都调用同一个
-`POST /v1/team/draft-decision` / `team/ops/govern/decide-draft`，不需要先单独调 review。
+`POST /v1/team/draft-decision` / `team/decide-draft`，不需要先单独调 review。
 批准后在同一请求内提交到托管运行图并请求发布。
 团队名册读取（`GET /v1/team/roster`、`list_roster`）另带 `candidates`：由待决的 add_profile 草稿在读取时算出的
 「培养中」成员（只给有 `team.govern` 权限的人），不建表；每个成员带 `origin`（`builtin`：种子或核心升级带入的节点；
@@ -55,7 +55,7 @@ review（propose + review），再按该摘要批准；带了摘要则只批准�
 团队历史条目（`/v1/space/history?path=team`）对草稿提交带 `profile`、`draft_id`，前端据此把它归到成员的 Activity。托管图的版本历史与回滚接口（`/v1/graph/history`、
 `/v1/graph/revert`）保留（`/v1/graph/status`、`/v1/graph/diff` 没有页面使用，已删）；团队页成员对象的「历史版本」用 `/v1/graph/node-history` 列出改过该成员的修订，
 并用带 `node_ids` 的 `/v1/graph/revert` 只退回这个成员。
-草稿经 MCP（`team/capture`、`team/hire`、`team/organize` 与 `team/ops/govern`）、会话归档方案和团队页的「编辑」产生，
+草稿经 MCP（`team/capture`、`team/hire`、`team/organize` 与 `team/create-draft`）、会话归档方案和团队页的「编辑」产生，
 在团队页右栏 Review 里决定；页面、手机审阅页和 MCP 走同一条决定路径。
 Team 没有外部来源搜索、候选检查或送审流水线，也没有 Skill 评测与演化。
 OC 不安装、运行或回读任何 Team 定时任务。主机上由更早版本写入、运行 `python -m skillopt_sleep` 的 crontab 行
@@ -63,8 +63,12 @@ OC 不安装、运行或回读任何 Team 定时任务。主机上由更早版�
 否则会继续按时启动并失败。
 内置成员保留职责、[Skill](../glossary.md#skill) 与做法，名下没有转发外部服务的 Tool。
 
+团队只是领域专家的名册。团队管理是 `team` 根下的普通 Tool（`team/list-roster`、`team/get-role`、`team/create-draft`、
+`team/decide-draft` 等，`oc_app/capabilities/team/management.py`）与两个 Skill `team/inspect-team`、`team/govern-team-change`，
+它们不是成员，团队页不把它们列成成员，也不能被草案当作成员修改。
+
 Team 的动作（`oc_app/capabilities/team/actions.py`）：集合上「招新成员」`team/hire`（写一份 add_profile 草稿）、
-「沉淀能力」`team/capture`、「问问谁合适」`team/consult`、「整理团队」`team/organize`（update_profile /
+「沉淀能力」`team/capture`、「问问谁合适」`team/consult`、「组织讨论」`team/discuss`（只读，主持几位成员轮流发言并收敛成纪要）、「整理团队」`team/organize`（update_profile /
 update_skill 草稿）、「盘点缺什么」`team/gaps`（只读）；成员对象上「让它来做」`team/assign`（只读，打开该成员照它的说明做）、「给它沉淀能力」`team/capture-member`（给这一个成员的
 add_skill / update_skill 草稿），
 以及两个直接执行的动作「编辑」`team.edit`（提交一份 update_profile 草稿）和「历史版本」`team.history`（该成员的托管图历史与退回）。
@@ -76,7 +80,7 @@ add_skill / update_skill 草稿），
 `agent` 入口的动作都作用于一个选中的 Agent（集合上只有直接执行的「接入 Agent」`agent.connect`）：
 「盘点自己」`agent/inventory`、「归档这次会话」`agent/archive-session`、「接着上次干」`agent/resume`、
 「整理会话」`agent/organize-sessions`。`agent/inventory` 组合读取
-Work 的注册、机器、可达性与持有任务，Resident 的常驻能力/日程/连接报告，
+Work 的注册、机器、可达性与持有任务，Automation reports 组件的常驻能力与日程报告，
 以及 Account 的请求身份。盘点把「会什么」「连着什么」写成这个 Agent 的自述页
 （`agent/write-self-description`，见 [portfolio §2.2](portfolio.md)）；定时任务照旧记到常驻上报，
 只在 自动化 › 定时 里显示。Agent 的会话记录见 [portfolio §2.1](portfolio.md)。

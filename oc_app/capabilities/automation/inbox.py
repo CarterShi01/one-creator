@@ -1,6 +1,6 @@
 """The caller's own messages: read them and record what the person did with each."""
 
-from contexture import Tool
+from contexture import Role, Tool
 
 from oc_app.capabilities.access import services
 
@@ -58,7 +58,27 @@ class AcknowledgeMessage(Tool):
         )
 
 
+class InboxRole(Role):
+    def __init__(self) -> None:
+        super().__init__(
+            name="inbox",
+            description="The messages addressed to this person: read them and record what they did with each.",
+            instructions=(
+                "A message is something this person should know or act on; it is not a "
+                "conversation turn. Get the message first, then open the task or project it "
+                "points to. Do not infer what happened from the summary, and do not treat "
+                "read, snooze or a Tool succeeding as the matter being done: the matter is "
+                "settled in the module that owns it. Never list messages merely to complete "
+                "an unrelated request."
+            ),
+            tools=[
+                ListMessages(), GetMessage(), MarkMessageRead(), SnoozeMessage(),
+                AcknowledgeMessage(),
+            ],
+        )
+
+
 __all__ = [
-    "AcknowledgeMessage", "GetMessage", "ListMessages", "MarkMessageRead",
+    "AcknowledgeMessage", "GetMessage", "InboxRole", "ListMessages", "MarkMessageRead",
     "SnoozeMessage",
 ]

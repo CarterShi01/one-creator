@@ -7,12 +7,12 @@ from pathlib import Path
 import tempfile
 
 from oc_app.bootstrap.storage import storage_runtime
-from oc_app.modules.resident.adapters import (
+from oc_app.modules.automation.reports.adapters import (
     ReportedResidentProvider, SqlResidentReportRepository,
     reported_provider_configurations,
 )
-from oc_app.modules.resident.application import ResidentApplication, ResidentProviderRegistration
-from oc_app.modules.resident.domain import automation_ref, run_ref
+from oc_app.modules.automation.reports.application import ResidentApplication, ResidentProviderRegistration
+from oc_app.modules.automation.reports.domain import automation_ref, run_ref
 
 
 class ManagedHermesDescriptor:

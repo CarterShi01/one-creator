@@ -33,11 +33,11 @@ facts:
     projection: nested Project and Resource tree
     recovery: object database plus Project Resource provider backup
   - fact: source-reconciliation-plan
-    owner_module: reconciliation
+    owner_module: agent
     authority_kind: oc-authority
     authority_location: storage://oc.object-db#reconcile_run,reconcile_plan,reconcile_operation_receipt
-    writer: reconciliation application only
-    readers: [reconciliation, cockpit-agent-knowledge]
+    writer: agent sessions application only
+    readers: [agent, cockpit-agent-knowledge]
     transaction: append-only exact plan plus owner operation receipts; terminal run state written under run revision CAS
     cas/idempotency: run revision CAS, principal-scoped request key, plan digest and deterministic operation id
     projection: exact review plan and metadata-only owner receipts
@@ -83,11 +83,11 @@ facts:
     projection: composition-bound Message event and Project knowledge promotion queue
     recovery: Object DB and Project Resource backup; exact provenance body or Git receipt resumes partial application
   - fact: principal-addressed-message
-    owner_module: message
+    owner_module: automation
     authority_kind: oc-authority
     authority_location: storage://oc.object-db#message plus message_disposition and message_command_receipt
     writer: composition-bound deterministic producers; authenticated recipient disposition commands
-    readers: [message, cockpit-read-models, authenticated-agent-tools]
+    readers: [automation, cockpit-read-models, authenticated-agent-tools]
     transaction: Message lifecycle CAS and disposition receipt commit atomically in Object DB
     cas/idempotency: producer plus source event key; recipient plus command idempotency key; revision CAS
     projection: Human HTTP and Contexture Message Role share one MessageView assembler
@@ -113,7 +113,7 @@ facts:
     projection: ProfileDescriptor catalog
     recovery: git history
   - fact: distribution-bundle
-    owner_module: distribution
+    owner_module: system
     authority_kind: mixed
     authority_location: compiled artifact store
     writer: distribution application
@@ -123,11 +123,11 @@ facts:
     projection: target manifest
     recovery: rebuild artifact
   - fact: resident-provider-observation-ledger
-    owner_module: resident
+    owner_module: automation
     authority_kind: oc-observation-authority
     authority_location: storage://oc.object-db#resident_report plus configured reporter bindings
     writer: authenticated provider host through Resident report MCP Tools
-    readers: [resident, cockpit-read-models, authenticated-agent-tools]
+    readers: [automation, cockpit-read-models, authenticated-agent-tools]
     transaction: one append-only Provider, Automation, Run, or Connection observation
     cas/idempotency: bound provider plus reporter principal; monotonic target sequence; reporter idempotency key
     projection: freshness-bounded Resident Provider capability tree; never host live-state authority
@@ -136,7 +136,7 @@ facts:
     owner_module: audit
     authority_kind: oc-authority
     authority_location: append-only metadata receipt store
-    writer: audit sink through invocation policy
+    writer: owner modules through the internal ReceiptWriter port (work lease, message disposition, account lifecycle)
     readers: [cockpit-read-models, operators]
     transaction: business commit and outbox delivery
     cas/idempotency: stable audit event id

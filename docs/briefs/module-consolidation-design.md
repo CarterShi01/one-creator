@@ -1,8 +1,59 @@
 # 模块收拢：设计稿
 
-> 日期：2026-11-23。基于 master `d762a8af0`（第二轮合入之后）。产品负责人 2026-11-23 批准 A–E 五项。
+> 状态：已实施（见下方「实施结果」）。日期：2026-11-23。基于 master `d762a8af0`（第二轮合入之后）。产品负责人 2026-11-23 批准 A–E 五项。
 > 实施计划：[module-consolidation-plan.md](module-consolidation-plan.md)（附 ADR 0169 草稿）。
 > 本文的数字都是在上述提交上从代码量出来的（行数含空行和注释，`find … -name '*.py' | xargs wc -l`）。
+
+## 实施结果（2026-11-23）
+
+P0–P13 已在分支 `feat/module-consolidation` 上实施完（未推送、未合入 master）。各包提交、开发机验证与测试机清单见
+[交接](module-consolidation-handoff.md)；逐包记录见[实施日志](module-consolidation-log.md)；决策见
+[ADR 0169](../adr/0169-modules-follow-the-entries-ten-modules-six-mcp-roots.md)；现行模块地图见
+[`docs/design/20-modules/modules.md`](../design/20-modules/modules.md)。本稿正文保留为实施前的设计，下面是与正文不一样的地方。
+
+**规模（第十节的实际值）**
+
+| 项 | 之前 | 估计 | 实际 |
+|---|---|---|---|
+| 业务模块目录 | 16 | 10 | 10（另有单文件别名 `oc_app/modules/notifications.py`，不算模块） |
+| Runtime MCP 根 | 10 | 6 | 6 |
+| Runtime MCP 节点（Role / Skill / Tool） | 256（67 / 76 / 113） | 约 249（58 / 78 / 113） | 249（58 / 79 / 112）：个人助理做成 Skill，不是 Tool（附五点第 1 条） |
+| Architecture MCP | 16 / 1 / 5 | 15 / 1 / 5 | 15 / 1 / 5 |
+| `HUMAN_ROUTES` | 78 | 83 | 83（其中 6 条 `/v1/reconciliation/*` 带 `alias_of`） |
+| 表（含迁移账本） / 迁移 | 51 / 49 | 51 / 49 | 51 / 49；49 条迁移身份逐条比对通过，`RETIRED_DROPS` 只有 `_prelude` 的一个 import 路径变化 |
+| 动作（交给 Agent / 直接执行） | 48（27 / 21） | 50（29 / 21） | 50（29 / 21） |
+| 团队成员（内置） | 37 | 33 | 34（之前实为 38，−4 正确，估计少数了一个） |
+| 资源登记表声明的 SQL 表 | 38 | 43 | 43 |
+| 指令程序（`_PINS`） | 143 | — | 137 |
+| workspace 单元测试 | 116 | 115 | 116（P1 −1，P5 新增团队页不把根上 Tool 列成成员的测试 +1） |
+
+**与正文做法不同或需要说明的地方**
+
+| 处 | 实际 |
+|---|---|
+| §3.1 | 没有 `api/types.py`，也没有 `AgentActor`（没有用处）；`AgentModule` 在 `agent/application/module.py`。`sessions.py` 里留了 `ReconciliationApplication = AgentSessions` 一个别名；检查与测试文件名 `check_reconciliation_*` 不改 |
+| §3.5 | 会话变更事件的 `read_path` 仍是 `/v1/reconciliation/sessions`（前端照旧读，行为冻结） |
+| §4.1 | 草案里写旧路径的绑定（`team/ops/inspect/get-role` 等 12 个）经 `graph_team_drafts.BINDING_ALIASES` 解析：先按原样找，找不到再按别名找，未升级的头版本仍能用旧路径 |
+| §4.3 | 「已批准改动优先」没有用 Contexture 的 resolution，而是在 OC 的 `graph_managed.keep_edited_retirements` 里先把旧头改过的退役节点（连同其旧种子子树）放回新种子一侧，再做普通三方合并；Contexture 不改。结果里多一个 `kept_retired` |
+| §5.1 | `health` 只有 application 层；`instance` 有 api（Protocol）与 application 两层。一个指向早已删除文件的 `OperationsMessages` 证据 ref 改指 `system/health/application/messages.py`；消息类型 `operations.*` 不变 |
+| §6.2 | `graph_admin.compatibility` 的可迁移编译错误分支（如 `binding_not_found`）也带上 `core_nodes_retired` 列表：退役的种子 Tool 会先让编译失败，否则看不到这张列表 |
+| §7.2 | `delivery` 保留了 `domain/`（里面有 `SEVERITIES`，并不空）；Agent 唤醒插件的四个类型放在 `delivery/api/agent_notifications.py`（插件只依赖 api） |
+| §7.5 | 「模块外不再 import 收件箱内部」按生产代码执行；测试、存储自测与 `e2e/system/seed.py` 为造夹具仍 import 收件箱内部 |
+| §7.6 | 个人助理是 Skill `automation/personal-assistant`，挂在 `automation` 根上，不进动作目录（动作仍 50 条）。别名表还包括 `automation/<消息 Tool>` → `automation/inbox/<Tool>` 与会话 6 个 Tool 的改名；按最长整段前缀匹配、余下部分保留；非空列表全部被丢弃时拒绝（不放大到全量）。静态 Host 的请求头经 `AliasedHeaderSurfaceSelector` 同样改写 |
+| §7.6 | 旧 Hermes 连新 OC 报「Resident root not uniquely disclosed」：别名把 `resident` 映射到 `automation/reports`，其根名是 `reports`。Hermes 必须与 OC 一起升级（发布说明已写） |
+| §7.6 | 唤醒载荷的指令、`reply` 里的 Role 与 Tool 改为 `automation/inbox/...`；中控令牌的 `contexture_select` 从 `automation` 变成三个精确路径。除这两处与下一行外，自动化、推送、信息、常驻的同输出夹具与收拢前逐字节相同 |
+| §7.8 | `GET /v1/information/connections` 返回的 `source_ref` 字符串指向新文件路径（4 处，状态不变）：保留旧字符串会指向已删除的文件 |
+| §7.10 | `hermes/compat/oc_app/modules/resident/**` 是 Hermes 自己的归档兼容包，不是 OC 的模块，未改 |
+| 检查 | `check_oc_app_architecture` 从 `check_domain_layout` 读组件表，按 `<模块>/<组件>` 检查分层；`check_automation` 新增组件 import 方向检查 |
+
+**第六节最终验收（开发机，P13）**：后端全量检查 130 个，失败 5 个，都在基线里（`check_domain_layout` 修好）；
+`selftest_relational` 28、`selftest_oc_owned_preflight` 32 通过，`selftest_transactions` 失败 3 个，是基线 4 个的子集；
+B0 托管图存储升级（§4.3 四种改动）通过，从已删 Tool 绑出的存储被拒；前端与文档检查全部通过。
+**没能在开发机上证明的**：从 `team/get-role` 绑出的工具在升级后的「已认证调用」——夹具里绑出的工具和核心 `team/get-role`
+都停在同一个授权错误（`authorization_authority_inactive`，收拢前的提交上也一样），只证明两者走同一个处理函数。留给测试机。
+
+**留到以后**：第十一节 F1–F10 不变；`/v1/reconciliation/*`、`oc_app/modules/notifications.py`、`graph_team_drafts.BINDING_ALIASES`
+与选择器别名表在测试机确认后再删；`ApiRoute.adapter == "payload"` 分支已无路由使用，留着。
 
 ## 〇、结论先行
 

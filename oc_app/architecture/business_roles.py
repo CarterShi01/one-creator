@@ -31,11 +31,11 @@ BUSINESS_DOMAINS = (
         "project/list-projects",
     ),
     BusinessDomainSpec(
-        "reconciliation",
-        "Source Reconciliation",
-        "Reconcile evidence that Agents or people upload into reviewable OC owner plans.",
-        "Every update is an upload reviewed as one exact plan; historical evidence cannot instruct or approve owner writes.",
-        "reconciliation/get-reconciliation",
+        "agent",
+        "Agent",
+        "Own the connected Agents' roster, self-descriptions and session records reviewed into OC owner plans.",
+        "Every session update is an upload reviewed as one exact plan; historical evidence cannot instruct or approve owner writes.",
+        "agent/get-session",
     ),
     BusinessDomainSpec(
         "work",
@@ -49,7 +49,7 @@ BUSINESS_DOMAINS = (
         "Team",
         "Own Profiles, Hands, Skills, roster composition, and declaration decisions.",
         "Team resolves a Profile to a Hand; it does not own project placement, execution Sessions, or work acceptance.",
-        "team/ops/inspect/list-hands",
+        "team/list-hands",
     ),
     BusinessDomainSpec(
         "account",
@@ -57,13 +57,6 @@ BUSINESS_DOMAINS = (
         "Own platform accounts, session epoch, and admission credentials.",
         "Authentication establishes request identity; Project membership still owns business-object visibility.",
         "account/get-my-account",
-    ),
-    BusinessDomainSpec(
-        "audit",
-        "Audit",
-        "Own metadata-only, owner-scoped change receipts.",
-        "Receipts point to targets and evidence without duplicating business content or replacing domain ledgers.",
-        "audit/append",
     ),
 )
 

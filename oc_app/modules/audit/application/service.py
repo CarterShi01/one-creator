@@ -13,13 +13,14 @@ class AuditApplication:
     actor: Callable[[], AuditActor]
     read_authorize: Callable[[str], None] | None = None
 
-    def append(self, payload: dict) -> dict:
-        return self.append_owned(self.actor().owner_ref, payload)
-
     def append_owned(self, owner_ref: str, payload: dict) -> dict:
         if not str(owner_ref).startswith("principal://"):
             raise PermissionError("audit owner must be a principal ref")
         return self.repository.append(owner_ref, receipt_document(payload))
+
+    def record(self, owner_ref: str, payload: dict) -> dict:
+        """``ReceiptWriter``: the internal port owners write their receipts through."""
+        return self.append_owned(owner_ref, payload)
 
     def list_receipts(self, limit: int = 200) -> dict:
         """Return shared-team business receipts without Account security events."""

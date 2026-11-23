@@ -6,14 +6,10 @@ use case invokes them, so Contexture check/list remain I/O-free.
 
 from __future__ import annotations
 
-from collections.abc import Mapping
 from datetime import datetime, timezone
-import hashlib
-import json
 import os
 from pathlib import Path
 
-from ..kernel.references import task_ref
 from ..modules.project.adapters import (
     ObjectDbKnowledgePromotionRepository, ObjectDbProjectRepository,
 )
@@ -23,10 +19,8 @@ from ..modules.project.application import (
 from ..modules.project.context_storage import ProjectContextStorage
 from ..modules.project.adapters.content_storage import ContentProjectContextStorage
 from ..modules.project.adapters.resource_search import ProjectResourceSearch
-from ..modules.reconciliation.adapters import ObjectDbReconciliationRepository
-from ..modules.reconciliation.application import (
-    AgentSelfDescriptionApplication, ReconciliationApplication,
-)
+from ..modules.agent import AgentModule, calling_credential, kind_aliases
+from ..modules.agent.adapters import ObjectDbReconciliationRepository
 from ..modules.account.adapters import users as account_users
 from ..modules.account.application import AccountApplication
 from ..modules.account.domain import AccountActor
@@ -51,51 +45,32 @@ from ..modules.work.policies import LeaseSettings
 from ..modules.team.adapters import ContextureProfileCatalog, SqlDraftRepository
 from ..modules.team.application import TeamActor, TeamApplication
 from ..modules.team.application.ports import ProfileCatalog
-from ..modules.plan import PlanAccess
+from ..modules.system.plan import PlanAccess
 from ..modules.space.adapters import ContentSpaceFolder
 from ..modules.space.application import SpaceApplication
 from ..platform.file_history import FileHistory
 from .space import ProjectSpacePort, WorkSpacePort
-from ..modules.resident.adapters.reports import SqlResidentReportRepository
-from ..modules.resident.adapters.configuration import (
-    reported_provider_configurations, reported_provider_declarations,
-)
-from ..modules.resident.application import ResidentApplication, ResidentProviderRegistration
-from ..modules.distribution.adapters import (
+from ..modules.system.distribution.adapters import (
     PrebuiltReleaseCatalog, ShellLauncherRenderer,
 )
-from ..modules.distribution.application import DistributionApplication
+from ..modules.system.distribution.application import DistributionApplication
 from ..modules.audit.adapters import ObjectDbReceiptRepository
 from ..modules.audit.application import AuditApplication
 from ..modules.audit.api import AuditActor
-from ..modules.information.adapters import InformationConnectionCatalog, LazySqliteOutboxStore
-from ..modules.information.application import ContentOutgressApplication
-from ..modules.information.adapters import ObjectDbInformationRepository
-from ..modules.information.api import InformationActor
-from ..modules.information.application import InformationApplication
-from ..modules.message import (
-    BoundMessageSink, MessageActor, MessageApplication, ObjectDbMessageRepository,
-)
-from ..modules.notifications import (
-    NotificationActor, NotificationApplication, NotificationFanout, NotificationPublisher,
-    ObjectDbNotificationRepository, PyWebPushProvider,
-)
-from ..modules.notifications.adapters.agent_plugins import configured_agent_notification_publisher
+from ..modules.account.adapters.lifecycle_receipts import AccountLifecycleReceipts
+from ..modules.work.adapters.lease_receipts import WorkLeaseReceipts
+from ..modules.automation.assembly import assemble_automation
 from ..capabilities.team import declarations as team_declarations
-from ..modules.operations.application import InstanceAddress, InstanceUpdate
-from .message_integrations import (
-    ProjectKnowledgeMessageProjection,
-    configured_message_recipient_ref,
-)
+from ..modules.system.instance.application import InstanceAddress, InstanceUpdate
+from .message_integrations import ProjectKnowledgeMessageProjection
 from storage.api import content_store_from_env
 from .storage import configure_storage
-from ..modules.information.adapters.outbox import SqliteInformationUnitOfWork
 from ..platform.invocation.principal import (
     Caller,
     caller_from_current_principal,
 )
 from contexture import current_principal
-from ..platform.storage_health import StorageHealthApplication
+from ..modules.system.health.application import StorageHealthApplication
 from .live_access import LiveAccessResolver
 from .access_administration import ProjectAccessAdministration, TenantAccessAdministration
 from .runtime_profile import selected_runtime_profile
@@ -231,7 +206,7 @@ class ApplicationServices:
             planning_context_reader=self._planning_context_closure,
             clock=self.clock,
             access_authorize=self._authorize_work_access,
-            credential=self._calling_credential,
+            credential=calling_credential,
         )
         self.space_api.work = WorkSpacePort(self.work_api)
         self.account_store = AccountStore(factory=self.relational, project_api=self.project_api)
@@ -254,7 +229,9 @@ class ApplicationServices:
             ),
             session_tokens=self.account_store.adapter(account_session_tokens),
             device_authorizations=self.account_store.adapter(account_device_authorizations),
-            audit=self._audit_account_lifecycle,
+            audit=AccountLifecycleReceipts(
+                self.audit_api, caller_ref=lambda: self.caller().ref, clock=lambda: self.clock(),
+            ),
             changes=self.resource_changes,
             capability_catalog=catalog_projection,
             oauth_clients=self.account_oauth,
@@ -289,58 +266,28 @@ class ApplicationServices:
             caller=self.caller,
             clock=self.clock,
         )
-        information_repository = ObjectDbInformationRepository(factory=self.relational)
-        information_store = LazySqliteOutboxStore(factory=self.relational)
-        self.information_api = InformationApplication(
-            changes=self.resource_changes,
-            repository=information_repository,
-            outgress=ContentOutgressApplication(information_store, clock=self.clock),
-            actor=lambda: InformationActor(
-                principal_id=self.caller().principal_id,
-                permissions=self.caller().permissions,
-            ),
+        # Builds the Inbox, Delivery (push and Agent wake-ups), Sources (external
+        # events) and the Router's store, and subscribes the Agent-change
+        # notices. The Router itself is attached once Work exists.
+        self.automation = assemble_automation(
+            relational=self.relational,
             clock=self.clock,
-            processor=None,
-            catalog=InformationConnectionCatalog(),
-            uow=lambda: SqliteInformationUnitOfWork(self.relational, clock=self.clock),
-            authorize=lambda action: self._authorize_tenant_resource(
+            caller_id=lambda: self.caller().principal_id,
+            caller_founder=lambda: self.caller().founder,
+            caller_permissions=lambda: self.caller().permissions,
+            principal_exists=self.account_api.principal_exists,
+            receipts=self.audit_api,
+            changes=self.resource_changes,
+            authorize_sources=lambda action: self._authorize_tenant_resource(
                 action, "information.connector-event-pipeline",
             ),
         )
-        self.notification_repository = ObjectDbNotificationRepository(factory=self.relational)
-        self.notification_publisher = NotificationPublisher(
-            self.notification_repository, PyWebPushProvider.from_environment(), self.clock,
-        )
-        self.agent_notification_publisher = configured_agent_notification_publisher(clock=self.clock)
-        from ..modules.automation import RouterWakeGate, SqlAutomationRepository
-        self.automation_repository = SqlAutomationRepository(factory=self.relational)
-        self.notification_fanout = NotificationFanout((
-            self.notification_publisher.publish,
-            # While a router is on duty it is rung once, not once per Message.
-            RouterWakeGate(self.agent_notification_publisher.publish,
-                           self.automation_repository, self.clock).publish,
-        ))
-        self.notification_api = NotificationApplication(
-            self.notification_repository, self.notification_publisher,
-            actor=lambda: NotificationActor(self.caller().principal_id, self.caller().founder), clock=self.clock,
-        )
-        self.message_repository = ObjectDbMessageRepository(factory=self.relational)
-        self.message_api = MessageApplication(
-            repository=self.message_repository,
-            actor=lambda: MessageActor(principal_id=self.caller().principal_id),
-            clock=self.clock,
-            principal_exists=self.account_api.principal_exists,
-            notification_observer=self.notification_fanout.publish,
-            audit=self._audit_message,
-            changes=self.resource_changes,
-        )
-        self.information_api.notify = self._information_notice
-        from .change_notices import AgentChangeNotices
-        self.resource_changes.observe(AgentChangeNotices(self.message_api, self.clock))
-        self.idea_top3_message_sink = BoundMessageSink(
-            self.message_api, "idea_factory.daily",
-            configured_message_recipient_ref, self.clock,
-        )
+        self.automation_repository = self.automation.router_repository
+        # HTTP and MCP keep reaching the Inbox and Delivery through these channel names.
+        self.message_api = self.automation.inbox
+        self.notification_api = self.automation.delivery
+        self.information_api = self.automation.sources
+        self.idea_top3_message_sink = self.automation.message_sink("idea_factory.daily")
         self.project_knowledge_repository = ObjectDbKnowledgePromotionRepository(factory=self.relational)
         self.project_knowledge_api = ProjectKnowledgeApplication(
             changes=self.resource_changes,
@@ -358,12 +305,29 @@ class ApplicationServices:
             decision_authorize=(
                 self._authorize_project_admin if self._authorization_enforced else None
             ),
-            messages=ProjectKnowledgeMessageProjection(BoundMessageSink(
-                self.message_api, "project.knowledge-promotion",
-                configured_message_recipient_ref, self.clock,
-            )),
+            messages=ProjectKnowledgeMessageProjection(
+                self.automation.message_sink("project.knowledge-promotion"),
+            ),
         )
         self.project_api.knowledge = self.project_knowledge_api
+        self.reconciliation_repository = ObjectDbReconciliationRepository(factory=self.relational)
+        self.agent = AgentModule(
+            sessions=self.reconciliation_repository,
+            project=self.project_api,
+            team=self.team_api,
+            credentials=self.account_api,
+            clients=self.account_oauth,
+            content_store=self.content_store,
+            owner_ref=lambda: self.caller().ref,
+            owner_id=lambda: self.caller().principal_id,
+            clock=self.clock,
+            renewal_horizon_seconds=account_oauth.REFRESH_TTL_SECONDS,
+            changes=self.resource_changes,
+            history=self.file_history,
+        )
+        # HTTP and MCP keep reaching the Agent module through these channel names.
+        self.reconciliation_api = self.agent.sessions
+        self.agent_self_api = self.agent.self_description
         self.work_lease_repository = ObjectDbLeaseRepository(factory=self.relational)
         self.work_lease_api = WorkLeaseApplication(
             self.work_api, self.work_lease_repository,
@@ -374,32 +338,25 @@ class ApplicationServices:
                 allowed_projects=self.caller().allowed_projects,
             ),
             clock=self.clock,
-            credential=self._calling_credential,
+            credential=calling_credential,
             settings=LeaseSettings.from_environment(),
-            attention=LeaseMessages(BoundMessageSink(
-                self.message_api, WORK_DISPATCH_PRODUCER,
-                configured_message_recipient_ref, self.clock,
-            )),
-            agent_aliases=self._agent_kind_aliases,
+            attention=LeaseMessages(self.automation.message_sink(WORK_DISPATCH_PRODUCER)),
+            agent_aliases=kind_aliases,
             project_slugs=lambda: tuple(row.slug for row in self.project_repository.projects()),
-            audit=self._audit_work_lease,
-            connections=self._authorized_agents,
+            audit=WorkLeaseReceipts(self.audit_api, owner_ref=lambda: self.caller().ref),
+            connections=self.agent.roster.authorized_agents,
         )
         self.work_api.task_closed = self.work_lease_api.end_task_leases
-        self.account_api.agent_disconnected = self.work_lease_api.forget_client
-        from ..modules.automation import AutomationActor, AutomationApplication
-        from ..modules.message.domain import is_external, module_of
-        self.automation_api = AutomationApplication(
-            repository=self.automation_repository,
-            messages=self.message_api,
+        self.agent.presence = self.work_lease_api
+        self.account_api.agent_disconnected = self.agent.disconnected
+        from ..modules.automation.router.api import AutomationActor
+        # HTTP and MCP keep reaching the Router through this channel name.
+        self.automation_api = self.automation.attach_router(
             work=self.work_api,
             leases=self.work_lease_api,
             actor=self._automation_actor(AutomationActor),
-            clock=self.clock,
-            module_of=module_of,
-            external=is_external,
             readers={"work": self._recall_task, "project": self._recall_project},
-            connections=self._agent_connections,
+            connections=self.agent.roster.router_candidates,
             changes=self.resource_changes,
         )
         self.plan_api = PlanAccess.from_environment()
@@ -409,41 +366,14 @@ class ApplicationServices:
         self.instance_update_api = InstanceUpdate.from_environment(
             actor=self._human_caller, changes=self.resource_changes,
         )
-        self.reconciliation_repository = ObjectDbReconciliationRepository(factory=self.relational)
-        self.reconciliation_api = ReconciliationApplication(
-            self.reconciliation_repository,
-            changes=self.resource_changes,
-            actor_ref=lambda: self.caller().ref,
-            project_api=self.project_api,
-            team_api=self.team_api,
-            clock=self.clock,
-            requester=self._calling_credential,
-        )
-        self.agent_self_api = AgentSelfDescriptionApplication(
-            self.content_store, credential=self._calling_credential,
-            clock=self.clock, changes=self.resource_changes, history=self.file_history,
-        )
-        reported_declarations = reported_provider_declarations()
-        configured_bindings = tuple(
-            (f"resident-provider://{item.provider_id}", principal_id)
-            for item in reported_declarations
-            for principal_id in item.reporter_principal_ids
-        )
-        self.resident_report_repository = SqlResidentReportRepository(
-            factory=self.relational, configured_bindings=configured_bindings,
-        )
-        # Rebuild the cold descriptors with the repository that will retain
-        # their reports.  Configuration parsing itself performs no database I/O.
-        reported = reported_provider_configurations(
-            self.resident_report_repository, clock=self.clock,
-            declarations=reported_declarations,
-        )
-        resident_registrations = [item.registration for item in reported]
-        self.resident_api = ResidentApplication(
-            resident_registrations, clock=self.clock, reports=self.resident_report_repository,
-            changes=self.resource_changes,
+        # HTTP and MCP keep reaching Reports through this channel name.
+        self.resident_api = self.automation.attach_reports(
+            relational=self.relational,
             reporter=lambda: self.caller().principal_id,
-            result_ref_authorize=self._authorize_resident_result_ref)
+            project_read=lambda slug: self.project_api.get_project(slug),
+            changes=self.resource_changes,
+        )
+        self.resident_report_repository = self.resident_api.reports
         self.distribution_api = DistributionApplication(
             PrebuiltReleaseCatalog(), ShellLauncherRenderer(),
         )
@@ -497,24 +427,6 @@ class ApplicationServices:
         return self.project_repository.project(str(slug)) is not None
 
     @staticmethod
-    def _calling_credential() -> dict:
-        """The calling credential's facts, reading the claims Contexture freezes.
-
-        ``Principal.claims`` is always a read-only mapping, so this reads it as
-        one; an Agent's sessions and self-description are keyed by it.
-        """
-
-        principal = current_principal()
-        if principal is None:
-            return {}
-        claims = principal.claims if isinstance(principal.claims, Mapping) else {}
-        return {
-            "client_id": str(principal.client_id or ""),
-            "label": str(claims.get("hand") or principal.client_id or ""),
-            "kind": str(claims.get("credential_kind") or ""),
-        }
-
-    @staticmethod
     def _credential_facts() -> dict:
         """Which credential is calling, so two Agents of one person stay distinct."""
 
@@ -527,68 +439,6 @@ class ApplicationServices:
             "label": str(claims.get("hand") or principal.client_id or ""),
             "kind": str(claims.get("credential_kind") or ""),
         }
-
-    def _authorized_agents(self) -> list[dict]:
-        """The caller's Agents that hold a live MCP authorization, one per OAuth client.
-
-        An authorization is live while its access credential is not revoked and
-        could still be renewed.  The name is the one the Agent's client gave
-        when it registered itself for OAuth; no credential leaves this method.
-        """
-
-        owner = str(self.caller().principal_id)
-        horizon = account_oauth.REFRESH_TTL_SECONDS
-
-        def instant(value: object) -> datetime:
-            parsed = datetime.fromisoformat(str(value).strip().replace("Z", "+00:00"))
-            return parsed if parsed.tzinfo else parsed.replace(tzinfo=timezone.utc)
-
-        now = instant(self.clock())
-        latest: dict[str, dict] = {}
-        for row in self.account_api.list_credentials(owner):
-            client = str(row.get("oauth_client_id") or "")
-            issued = str(row.get("issued_at") or "")
-            if row.get("kind") != "oauth_mcp" or row.get("revoked") or not client or not issued:
-                continue
-            try:
-                if (now - instant(issued)).total_seconds() > horizon:
-                    continue
-            except (TypeError, ValueError):
-                continue
-            entry = latest.setdefault(client, {"client_id": client, "connected_at": issued,
-                                               "last_seen_at": None})
-            entry["connected_at"] = min(entry["connected_at"], issued)
-            seen = row.get("last_seen")
-            if isinstance(seen, str) and seen and (entry["last_seen_at"] is None or seen > entry["last_seen_at"]):
-                entry["last_seen_at"] = seen
-        for client, entry in latest.items():
-            registered = self.account_oauth.get_client(client) or {}
-            # The name the person gave it wins over the one its client registered.
-            renamed = str(registered.get("display_name") or "")
-            entry["label"] = renamed or str(registered.get("client_name") or "")
-            # The registered client name tells the roster the Agent's kind (05-F9).
-            entry["client_name"] = str(registered.get("client_name") or "")
-            if renamed:
-                entry["display_name"] = renamed
-        return list(latest.values())
-
-    def _information_notice(self, event: dict) -> object:
-        """One message per event received from outside, for whoever let it in."""
-
-        payload = event.get("payload") if isinstance(event.get("payload"), dict) else {}
-        said = next((str(payload[key]).strip() for key in ("text", "title", "subject", "url")
-                     if isinstance(payload.get(key), str) and payload[key].strip()), "")
-        said = " ".join(said.split())[:160]
-        source = str(event.get("source") or "外部")
-        return self.message_api.publish(
-            "information.ingress",
-            source_event_key=f"event:{event['event_id']}",
-            recipient_ref=self.caller().ref,
-            message_type="information.event.received",
-            summary=f"{source}：{said}" if said else f"{source} 发来一条消息",
-            instruction="", subject_refs=(f"information://event/{event['event_id']}",),
-            occurred_at=str(event.get("received_at") or event.get("created_at") or self.clock()),
-        )
 
     def _automation_actor(self, actor_type):
         """Who calls Automation, and whether through an Agent connection."""
@@ -603,21 +453,6 @@ class ApplicationServices:
                 kind="agent" if is_agent else "person",
             )
         return resolve
-
-    def _agent_connections(self) -> list[dict]:
-        """The caller's live Agent credentials, as router candidates."""
-
-        rows = []
-        for row in self.account_api.list_credentials(self.caller().principal_id):
-            kind = str(row.get("kind") or "")
-            if row.get("revoked") or kind not in {"hand", "oauth_mcp"}:
-                continue
-            client = (str(row.get("oauth_client_id") or "") if kind == "oauth_mcp"
-                      else f"oc-{kind}-{row.get('label')}")
-            rows.append({"client_id": client, "label": str(row.get("label") or ""),
-                         "agent": str(row.get("engine") or ""),
-                         "last_seen_at": row.get("last_seen")})
-        return rows
 
     def _recall_task(self, ref: str, byte_budget: int) -> dict:
         from oc_app.kernel.references import task_id_from_ref
@@ -645,66 +480,6 @@ class ApplicationServices:
             "name": project.get("name") or slug, "status": project.get("status"),
             "summary": str(project.get("summary") or project.get("description") or "")[:byte_budget],
         }, "related": []}
-
-    @staticmethod
-    def _agent_kind_aliases(agent: str) -> frozenset[str]:
-        """Every id the adapter catalog gives the same Agent kind."""
-
-        from hands.adapters.catalog import adapters
-
-        for row in adapters():
-            identifiers = frozenset({row.id, row.name, *row.aliases})
-            if agent in identifiers:
-                return identifiers
-        return frozenset()
-
-    def _audit_work_lease(self, event: dict) -> object:
-        canonical = json.dumps(event, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
-        receipt_id = "work-lease:" + hashlib.sha256(canonical.encode()).hexdigest()[:32]
-        target = task_ref(event["task_id"]) if event.get("task_id") else "work://dispatch"
-        return self.audit_api.append({
-            "receipt_id": receipt_id,
-            "type": "change",
-            "timestamp": event["occurred_at"],
-            "actor": event["actor"],
-            "target_refs": [target],
-            "outcome": "applied",
-            "evidence_refs": [f"oc-app://work-lease/{event['action']}"],
-        })
-
-    def _audit_message(self, event: dict) -> object:
-        canonical = json.dumps(event, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
-        receipt_id = "message:" + hashlib.sha256(canonical.encode()).hexdigest()[:32]
-        return self.audit_api.append_owned(str(event["actor"]), {
-            "receipt_id": receipt_id,
-            "type": "change",
-            "timestamp": event["timestamp"],
-            "actor": event["actor"],
-            "target_refs": [event["message_ref"]],
-            "outcome": event["outcome"],
-            "evidence_refs": [event["receipt_ref"]],
-        })
-
-    def _audit_account_lifecycle(self, event: dict) -> object:
-        observed = {**event, "timestamp": self.clock()}
-        canonical = json.dumps(observed, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
-        receipt_id = "account:" + hashlib.sha256(canonical.encode()).hexdigest()[:32]
-        payload = {
-            "receipt_id": receipt_id,
-            "type": "change",
-            "timestamp": observed["timestamp"],
-            "actor": event["actor"],
-            "target_refs": [f"cockpit://account/{event['target']}"],
-            "outcome": "applied",
-            "evidence_refs": [
-                f"oc-app://account-lifecycle/{event['action']}/{event['revision']}"
-            ],
-        }
-        owner_ref = event.get("owner_ref")
-        return (
-            self.audit_api.append_owned(str(owner_ref), payload)
-            if owner_ref is not None else self.audit_api.append(payload)
-        )
 
     def _authorize_tenant_resource(
         self, action: str, resource_type: str = "goal.organization",
@@ -750,19 +525,6 @@ class ApplicationServices:
         )
         if not decision.allowed:
             raise PermissionError("project_not_found")
-
-    def _authorize_resident_result_ref(self, ref: str) -> None:
-        """Resolve a reported result ref through its existing owner read gate."""
-
-        value = str(ref or "").strip()
-        if value.startswith("project://"):
-            slug = value.removeprefix("project://").split("/", 1)[0]
-            self.project_api.get_project(slug)
-            return
-        if value.startswith("information://event/"):
-            self.information_api.get_event(value.removeprefix("information://event/"))
-            return
-        raise ValueError("Resident Run result_ref is not recognized by an OC owner")
 
     def _authorize_space_admin(self) -> None:
         """Whole-space export, import, work records and history: the Founder only."""

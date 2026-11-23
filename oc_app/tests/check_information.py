@@ -4,14 +4,14 @@
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-from oc_app.modules.information.application import ContentOutgressApplication
-from oc_app.modules.information.adapters import InformationConnectionCatalog, LazySqliteOutboxStore
+from oc_app.modules.automation.sources.application import ContentOutgressApplication
+from oc_app.modules.automation.sources.adapters import InformationConnectionCatalog, LazySqliteOutboxStore
 from oc_app.platform.messaging import OutboxMessage
-from oc_app.modules.information.adapters import ObjectDbInformationRepository
-from oc_app.modules.information.api import InformationActor
-from oc_app.modules.information.application import InformationApplication
+from oc_app.modules.automation.sources.adapters import ObjectDbInformationRepository
+from oc_app.modules.automation.sources.api import InformationActor
+from oc_app.modules.automation.sources.application import InformationApplication
 from oc_app.platform.messaging import SqliteMessageStore
-from oc_app.modules.information.adapters.outbox import SqliteInformationUnitOfWork
+from oc_app.modules.automation.sources.adapters.outbox import SqliteInformationUnitOfWork
 
 
 class FakeProcessor:

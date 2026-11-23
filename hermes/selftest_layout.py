@@ -135,7 +135,7 @@ def main() -> int:
     if '"apply", "--check"' not in source_manager or "check=True" not in source_manager:
         failures.append("Resident Hermes patch drift does not fail source preparation closed")
 
-    personal = (ROOT / "oc_app/capabilities/team/profiles/personal-assistant.md").read_text(encoding="utf-8")
+    personal = (ROOT / "oc_app/capabilities/automation/personal_assistant.md").read_text(encoding="utf-8")
     if "Hermes" in personal or "外部 Agent" not in personal:
         failures.append("Core personal-assistant is not provider-neutral")
     information = (ROOT / "hermes/profiles/info-interaction-officer.md").read_text(encoding="utf-8")

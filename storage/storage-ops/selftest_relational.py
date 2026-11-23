@@ -9,6 +9,7 @@ import ast
 import asyncio
 import multiprocessing
 import importlib
+import json
 import os
 from pathlib import Path
 import sqlite3
@@ -27,6 +28,21 @@ from storage.api import (Migration, MigrationRegistry, SchemaMismatch, SQLitePol
 from storage.migrations import LEDGER, _migration_lock, statements
 from oc_app.bootstrap.storage import registered_schemas, storage_runtime
 from oc_app.platform.messaging import SqliteMessageStore, OutboxMessage
+
+
+IDENTITIES = Path(__file__).with_name("migration-identities.json")
+
+
+def identity_drift(migrations):
+    """Differences between the given migrations (in ledger order) and the frozen identity list."""
+    frozen = [tuple(row) for row in json.loads(IDENTITIES.read_text(encoding="utf-8"))["migrations"]]
+    current = [(*migration.identity(), migration.baseline)
+               for migration in MigrationRegistry(migrations).migrations]
+    drift = [f"#{index}: frozen={old} current={new}"
+             for index, (old, new) in enumerate(zip(frozen, current)) if old != new]
+    if len(frozen) != len(current):
+        drift.append(f"count: frozen={len(frozen)} current={len(current)}")
+    return drift
 
 
 def concurrent_init(path, output):
@@ -74,13 +90,20 @@ class RelationalTests(unittest.TestCase):
             connection.execute("CREATE TABLE unknown_payload(id TEXT PRIMARY KEY, value BLOB)")
             connection.execute("INSERT INTO unknown_payload VALUES ('old', x'001122')")
 
+    def test_registered_migration_identities_match_the_frozen_list(self):
+        self.assertEqual(identity_drift(registered_schemas()), [])
+        schemas = registered_schemas()
+        renamed = (*schemas[:5], replace(schemas[5], owner=schemas[5].owner + "x"), *schemas[6:])
+        self.assertTrue(identity_drift(renamed))
+        self.assertTrue(identity_drift(schemas[:-1]))
+
     def test_cold_construct_and_missing_database(self):
         modules = (
             ("oc_app.modules.project.adapters", "ObjectDbProjectRepository"),
             ("oc_app.modules.project.adapters", "ObjectDbKnowledgePromotionRepository"),
             ("oc_app.modules.audit.adapters", "ObjectDbReceiptRepository"),
-            ("oc_app.modules.information.adapters", "ObjectDbInformationRepository"),
-            ("oc_app.modules.message.adapters", "ObjectDbMessageRepository"),
+            ("oc_app.modules.automation.sources.adapters", "ObjectDbInformationRepository"),
+            ("oc_app.modules.automation.inbox.adapters", "ObjectDbMessageRepository"),
         )
         constructors = [getattr(importlib.import_module(module), name) for module, name in modules]
         from oc_app.bootstrap.background_workers import build_information_delivery_worker

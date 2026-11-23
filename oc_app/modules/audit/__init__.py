@@ -1,3 +1,3 @@
-from .api import AuditAPI, AuditActor
+from .api import AuditAPI, AuditActor, ReceiptWriter
 
-__all__ = ["AuditAPI", "AuditActor"]
+__all__ = ["AuditAPI", "AuditActor", "ReceiptWriter"]

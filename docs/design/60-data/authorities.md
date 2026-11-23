@@ -4,7 +4,7 @@ title: "Object DB 与外部 Authority"
 status: current
 summary: "单实例 Object DB 由模块分别解释，业务正文在 local 树；官方 Home、机器执行目录和 Agent 会话保留各自权威，投影或收据不复制控制权。"
 canon_ref: data
-last_reconciled: "2026-11-22"
+last_reconciled: "2026-11-23"
 owns: [object-db, external-authorities]
 ---
 
@@ -27,8 +27,8 @@ owns: [object-db, external-authorities]
 | Task、依赖、分配、评论、计划、租约/时间线/presence | Work | Object DB |
 | 私有用户、凭据、设备会话与身份关联 | Account | Object DB |
 | Tenant、资源 scope、成员、能力授予与访问修订 | Authorization | Object DB |
-| Message 与投递/outbox、Information 记录 | 各自业务模块和消息基础能力 | Object DB |
-| Team 设置与草案、Resident 上报、Reconciliation 状态 | 各所属模块 | Object DB 或各自声明持久面 |
+| 收件箱与推送订阅、外部事件与 outbox | Automation（inbox / delivery / sources）和消息基础能力 | Object DB |
+| Team 设置与草案、Agent 上报（Automation 的 reports）、Agent 会话状态 | 各所属模块 | Object DB 或各自声明持久面 |
 | Project/Task 正文与文件版本 | Project、Work、Space 的内容适配面 | 选定 local store，不在租约 JSON 正文中 |
 
 Repository 通过注入的 SQL factory/UoW 执行 owner 事务；

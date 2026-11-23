@@ -115,7 +115,32 @@ async def _selected(url: str, token: str, selection: str, outside_ref: str) -> t
     return roots, bool(refused.is_error and "permission_denied" in _text(refused))
 
 
+async def _surface(url: str, token: str, selection: str | None, outside_ref: str) -> tuple[set[str], bool]:
+    """Names a caller's discover shows, and whether opening an outside ref is refused."""
+    headers = {"Authorization": f"Bearer {token}",
+               **({"Contexture-Select": selection} if selection else {})}
+    async with httpx2.AsyncClient(timeout=REQUEST_TIMEOUT, headers=headers) as client:
+        async with streamable_http_client(url, http_client=client) as streams:
+            async with ClientSession(streams[0], streams[1]) as session:
+                await session.initialize()
+                discovered = json.loads(_text(await session.call_tool("contexture_discover", {})))
+                refused = await session.call_tool("contexture_open", {"ref": outside_ref})
+    return ({row["name"] for row in _entries(discovered)},
+            bool(refused.is_error and "permission_denied" in _text(refused)))
+
+
+async def _resource(url: str, token: str, uri: str) -> dict:
+    async with httpx2.AsyncClient(timeout=REQUEST_TIMEOUT, headers={"Authorization": f"Bearer {token}"}) as client:
+        async with streamable_http_client(url, http_client=client) as streams:
+            async with ClientSession(streams[0], streams[1]) as session:
+                await session.initialize()
+                result = await session.read_resource(uri)
+    return json.loads("".join(getattr(block, "text", "") for block in result.contents))
+
+
 def check() -> None:
+    from oc_app.bootstrap.authentication import ROUTER_SURFACE
+
     port = _port()
     url = f"http://127.0.0.1:{port}/mcp"
     with tempfile.TemporaryDirectory(prefix="oc-app-http-") as directory:
@@ -158,6 +183,18 @@ def check() -> None:
                         "contexture_select": ["automation"],
                     },
                 },
+                # The claim RouterCeilingVerifier adds to the connection holding the seat.
+                "router-token": {
+                    "subject": "founder", "scopes": ["oc:mcp"],
+                    "claims": {"credential_kind": "hand",
+                               "contexture_select": list(ROUTER_SURFACE)},
+                },
+                # Issued before the module consolidation: names the old roots.
+                "legacy-token": {
+                    "subject": "founder", "scopes": ["oc:mcp"],
+                    "claims": {"credential_kind": "hand",
+                               "contexture_select": ["information", "audit"]},
+                },
             }),
             "OC_PLATFORM_ROOT": directory,
             "OC_STORAGE_ROOT": directory,
@@ -195,6 +232,23 @@ def check() -> None:
             roots, sibling_refused = asyncio.run(_selected(url, "message-token", "automation,team", architect_ref))
             assert "automation" in roots and "team" not in roots, roots
             assert sibling_refused
+            # The router sees exactly its three paths of `automation`, never the
+            # outside events or Agent reports beside them (ADR 0169).
+            sources_ref, reports_ref = asyncio.run(_refs(
+                url, "founder-token", "automation/sources", "automation/reports"))
+            names, sources_refused = asyncio.run(_surface(url, "router-token", None, sources_ref))
+            assert {"inbox", "router", "review"} <= names, names
+            assert not names & {"sources", "reports", "personal-assistant", "project", "team"}, names
+            assert sources_refused
+            # Old root names in an issued claim or a request header resolve to the new paths.
+            names, reports_refused = asyncio.run(_surface(url, "legacy-token", None, reports_ref))
+            assert "sources" in names and not names & {"reports", "inbox", "router", "project"}, names
+            assert reports_refused
+            names, sources_refused = asyncio.run(_surface(url, "founder-token", "resident", sources_ref))
+            assert "reports" in names and "sources" not in names, names
+            assert sources_refused
+            manifest = asyncio.run(_resource(url, "founder-token", "resident://manifest"))
+            assert "providers" in manifest, manifest
         finally:
             process.terminate()
             try:

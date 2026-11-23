@@ -23,7 +23,7 @@ class Hand:
 
     name: str
     display: str
-    #: What this runtime is reached for, in one line. Read by `team/ops/inspect/list-hands`.
+    #: What this runtime is reached for, in one line. Read by `team/list-hands`.
     when_to_use: str
     #: Which kinds of equipment the seat can carry.
     supports: frozenset[str] = field(default_factory=frozenset)

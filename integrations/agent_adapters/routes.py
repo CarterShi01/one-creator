@@ -5,7 +5,7 @@ import json
 import re
 from pathlib import Path
 
-from oc_app.modules.notifications import AgentNotificationPublisher, AgentNotificationRoute
+from oc_app.modules.automation.delivery.api import AgentNotificationPublisher, AgentNotificationRoute
 
 from .providers import (
     DuMateSessionEventAdapter, GrokStandardWebhookAdapter, WorkBuddyLocalAssistantAdapter,

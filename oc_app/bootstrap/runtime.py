@@ -7,7 +7,7 @@ from typing import Any
 
 from contexture import Channels
 
-from ..modules.plan import PlanLeaseRefresher
+from ..modules.system.plan import PlanLeaseRefresher
 from .services import ApplicationServices
 
 

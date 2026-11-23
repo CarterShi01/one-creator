@@ -11,7 +11,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 from oc_app.kernel.references import task_ref
-from oc_app.modules.message.api import MessageSink
+from oc_app.modules.automation.api import MessageSink
 
 from ..policies.task_lease import WAKE_INSTRUCTION
 

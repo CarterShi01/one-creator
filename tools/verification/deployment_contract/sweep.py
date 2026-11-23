@@ -86,7 +86,7 @@ def collect_tools(ep):
                 t.get("read_only"), t.get("input_schema") or {}, None,
             ))
         # Team is intentionally fanned out into seat-specific projections. They
-        # still are public tools (and team/ops owns unique control operations),
+        # still are public tools (and the team management Tools own unique control operations),
         # so a release sweep must walk them instead of treating roster size as
         # a substitute for capability coverage.
         for c in children:

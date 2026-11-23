@@ -1,4 +1,4 @@
-"""Resident is a stable, progressively disclosed Contexture surface."""
+"""Agent reports (ex Resident) are a stable, progressively disclosed surface under automation/reports."""
 
 from __future__ import annotations
 
@@ -12,13 +12,12 @@ from contexture.server.application import compile_application
 from oc_app.app import app
 
 
+ROOT = "automation/reports"
 EXPECTED = {
-    "resident/manifest",
-    "resident/providers/list", "resident/providers/get", "resident/providers/report-observation",
-    "resident/automations/definitions/list", "resident/automations/definitions/get",
-    "resident/automations/definitions/report",
-    "resident/automations/runs/list", "resident/automations/runs/get",
-    "resident/automations/runs/get-output", "resident/automations/runs/report",
+    f"{ROOT}/manifest",
+    f"{ROOT}/providers/list", f"{ROOT}/providers/get", f"{ROOT}/providers/report-observation",
+    f"{ROOT}/definitions/list", f"{ROOT}/definitions/get", f"{ROOT}/definitions/report",
+    f"{ROOT}/runs/list", f"{ROOT}/runs/get", f"{ROOT}/runs/get-output", f"{ROOT}/runs/report",
 }
 
 
@@ -35,30 +34,33 @@ async def check() -> None:
             api = SystemAPI(compiled.disclosure)
             refs = {
                 ref for ref, node in compiled.index.walk()
-                if ref.startswith("resident/") and node.kind == "tool"
+                if ref.startswith(ROOT + "/") and node.kind == "tool"
             }
             assert refs == EXPECTED
+            assert not any(ref == "resident" or ref.startswith("resident/")
+                           for ref, _ in compiled.index.walk())
 
-            root = await api.open("resident")
+            root = await api.open(ROOT)
             assert {item["ref"] for item in root["roles"]} == {
-                "resident/providers", "resident/automations",
+                f"{ROOT}/providers", f"{ROOT}/definitions", f"{ROOT}/runs",
             }
-            assert {item["ref"] for item in root["tools"]} == {"resident/manifest"}
-            assert "resident/automations/definitions/create" not in str(root)
+            assert {item["ref"] for item in root["tools"]} == {f"{ROOT}/manifest"}
+            assert f"{ROOT}/definitions/create" not in str(root)
 
-            providers = await api.open("resident/providers")
+            providers = await api.open(f"{ROOT}/providers")
             assert {item["ref"] for item in providers["tools"]} == {
-                "resident/providers/list", "resident/providers/get",
-                "resident/providers/report-observation",
+                f"{ROOT}/providers/list", f"{ROOT}/providers/get",
+                f"{ROOT}/providers/report-observation",
             }
-            definitions = await api.open("resident/automations/definitions")
+            definitions = await api.open(f"{ROOT}/definitions")
             assert {item["ref"] for item in definitions["tools"]} == {
-                ref for ref in EXPECTED if ref.startswith("resident/automations/definitions/")
+                ref for ref in EXPECTED if ref.startswith(f"{ROOT}/definitions/")
             }
 
+            # The Resource URI predates the move and stays; it now opens the new path.
             resources = compiled.resources
             manifest = next(item for item in resources if item.uri == "resident://manifest")
-            assert manifest.opens == "resident/manifest"
+            assert manifest.opens == f"{ROOT}/manifest"
         finally:
             if previous_root is None:
                 os.environ.pop("OC_STORAGE_ROOT", None)
@@ -72,7 +74,7 @@ async def check() -> None:
 
 def main() -> int:
     asyncio.run(check())
-    print("Resident Contexture surface: fixed tree, disclosure, and manifest resource pass")
+    print("automation/reports Contexture surface: fixed tree, disclosure, and manifest resource pass")
     return 0
 
 

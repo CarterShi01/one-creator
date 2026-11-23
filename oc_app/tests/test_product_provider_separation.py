@@ -14,7 +14,7 @@ from unittest.mock import patch
 from contexture import Principal
 from contexture.core.principal import bound
 from oc_app.bootstrap.services import ApplicationServices
-from oc_app.modules.resident.domain import automation_ref, run_ref
+from oc_app.modules.automation.reports.domain import automation_ref, run_ref
 from oc_app.bootstrap.optional_providers import OptionalProviderUnavailable
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -69,7 +69,7 @@ class ProductCompositionTests(unittest.TestCase):
         self.assertGreater(len(selected), 500)
         self.assertFalse(any(n.startswith("hermes/") for n in selected))
         self.assertNotIn("storage/provider_home.py", selected)
-        self.assertIn("oc_app/modules/resident/adapters/reports.py", selected)
+        self.assertIn("oc_app/modules/automation/reports/adapters/reports.py", selected)
         import yaml
         compose = yaml.safe_load((ROOT / "oc_app/runtime/compose.yaml").read_text())
         self.assertEqual(set(compose["services"]), {"oc-app", "information-delivery-worker", "oc-architecture"})
@@ -129,12 +129,12 @@ class OrdinaryReportedReceiverTests(unittest.TestCase):
         provider = "resident-provider://hermes"
         automation = automation_ref("hermes", "daily")
         run = run_ref("hermes", "daily", "run-1")
-        from oc_app.capabilities.resident.providers import ReportProviderObservation
-        from oc_app.capabilities.resident.automations import ReportAutomationDefinition, ReportAutomationRun
+        from oc_app.capabilities.automation.reports.providers import ReportProviderObservation
+        from oc_app.capabilities.automation.reports.automations import ReportAutomationDefinition, ReportAutomationRun
         async def exercise():
-            with patch("oc_app.capabilities.resident.providers.services", return_value=app):
+            with patch("oc_app.capabilities.automation.reports.providers.services", return_value=app):
                 await ReportProviderObservation().invoke(provider, 1, NOW, "ready", ["automation.schedule"], "a" * 64, "provider")
-            with patch("oc_app.capabilities.resident.automations.services", return_value=app):
+            with patch("oc_app.capabilities.automation.reports.automations.services", return_value=app):
                 await ReportAutomationDefinition().invoke(provider, automation, 1, NOW, {
                     "name": "Daily", "state": "enabled", "trigger": {"type": "schedule", "expression": "@daily"},
                 }, "b" * 64, "definition")

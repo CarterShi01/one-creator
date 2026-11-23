@@ -15,20 +15,20 @@ from contexture.server.instructions import INSTRUCTIONS_LIMIT, ROSTER_BUDGET, bu
 from oc_app.app import app
 
 ROOT_REFS = (
-    "agent", "project", "reconciliation", "work",
-    "team", "information", "automation",
-    "account", "resident", "audit",
+    "agent", "project", "work",
+    "team", "automation", "account",
 )
 
 ROUTING_DESCRIPTIONS = {
     "project": "管理项目树、生命周期、资源和工作区绑定；不管理任务。",
     "work": "管理任务、状态、依赖、计划和执行租约；不管理项目方向或身份。",
-    "information": "接收、分流和投递连接器事件；不存储文档。",
-    "automation": "读取并处理等这个人处理的事；被指定为中控的 Agent 在这里替他值守。",
-    "resident": "记录 Agent 自己运行的自动化；OC 不运行、不触发。",
+    "automation": (
+        "读取并处理等这个人处理的事；被指定为中控的 Agent 在这里替他值守；"
+        "也记录外部渠道送来的事件和 Agent 自己运行的自动化。"
+    ),
 }
 
-EXPECTED_COUNTS = {"role": 67, "skill": 76, "tool": 113}
+EXPECTED_COUNTS = {"role": 58, "skill": 79, "tool": 112}
 RETIRED_PASSWORD_TOOLS = frozenset({
     "account/authenticate-account",
     "account/invite-account",
@@ -36,9 +36,8 @@ RETIRED_PASSWORD_TOOLS = frozenset({
     "account/pending-password-resets",
 })
 ROOT_TITLES_ZH = (
-    "Agent", "项目", "知识同步", "工作",
-    "团队", "信息", "自动化", "账户", "常驻能力",
-    "审计",
+    "Agent", "项目", "工作",
+    "团队", "自动化", "账户",
 )
 FIXTURE = Path(__file__).with_name("fixtures") / "routing_cases.v1.json"
 

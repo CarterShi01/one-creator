@@ -1,6 +1,6 @@
 """Production managed composition (P1): seed -> serve -> change -> hot release.
 
-Uses the real cold-compiled OC Runtime (256 nodes), the reviewed seed
+Uses the real cold-compiled OC Runtime (249 nodes), the reviewed seed
 manifest, the production OCHostPolicy and the native bridge. Only request
 identities are constructed here (as an authenticated transport would).
 No business Tool is invoked.
@@ -71,6 +71,97 @@ class ManagedSettingsTests(unittest.TestCase):
         manifest.validate(compiled, "runtime")
         self.assertEqual(manifest.graph_id, "oc.runtime.main")
 
+    def test_seed_generator_keeps_the_old_id_for_a_renamed_ref(self):
+        from tools.architecture import generate_graph_seed as seed
+
+        def compiled(*refs):
+            return SimpleNamespace(name="oc", prompts=(), resources=(),
+                                   index=SimpleNamespace(walk=lambda: [(ref, None) for ref in refs]))
+
+        previous, *_ = seed.build(compiled("team", "team/ops", "team/ops/get-role", "audit"), None,
+                                  renamed_refs={})
+        old = dict(previous["node_ids"])
+        moved = compiled("team", "team/get-role")
+        written, added, removed, moves = seed.build(
+            moved, previous, renamed_refs={"team/ops/get-role": "team/get-role"})
+        self.assertEqual(dict(written["node_ids"]), {"team": old["team"],
+                                                   "team/get-role": old["team/ops/get-role"]})
+        self.assertEqual((added, removed, moves),
+                         ([], ["audit", "team/ops"], [("team/ops/get-role", "team/get-role")]))
+        # Without the table the move is a retirement plus a fresh ID.
+        fresh, added, removed, _ = seed.build(moved, previous, renamed_refs={})
+        self.assertNotEqual(dict(fresh["node_ids"])["team/get-role"], old["team/ops/get-role"])
+        self.assertEqual((added, removed), (["team/get-role"], ["audit", "team/ops", "team/ops/get-role"]))
+        # Once written, the entry is inert; an entry whose old ref still exists is refused.
+        again, _, removed, moves = seed.build(
+            moved, written, renamed_refs={"team/ops/get-role": "team/get-role"})
+        self.assertEqual((again, removed, moves), (written, [], []))
+        with self.assertRaises(SystemExit):
+            seed.build(compiled("team", "team/ops/get-role", "team/get-role"), previous,
+                       renamed_refs={"team/ops/get-role": "team/get-role"})
+
+
+    def test_old_selectors_in_tokens_and_headers_name_the_moved_paths(self):
+        from oc_app.bootstrap.graph_selection import alias_selector, alias_selectors
+        for old, new in (
+                ("information", "automation/sources"),
+                ("information/get-event", "automation/sources/get-event"),
+                ("resident", "automation/reports"),
+                ("resident/providers/list", "automation/reports/providers/list"),
+                ("resident/automations/definitions", "automation/reports/definitions"),
+                ("resident/*", "automation/reports/*"),
+                ("automation/get-message", "automation/inbox/get-message"),
+                ("automation", "automation"),
+                ("automation/router", "automation/router"),
+                ("reconciliation", "agent"),
+                ("reconciliation/get-reconciliation", "agent/get-session"),
+                ("team/ops", "team"),
+                ("team/ops/inspect/get-role", "team/get-role"),
+                ("team/opsx", "team/opsx"),
+                ("audit", None), ("audit/append", None)):
+            self.assertEqual(alias_selector(old), new, old)
+        self.assertEqual(alias_selectors(["audit", "information", "automation/sources"]),
+                         ["automation/sources"])
+        with self.assertRaises(GraphError):
+            alias_selectors(["audit"])
+
+    def test_an_edited_retired_node_is_kept_as_the_owners_node(self):
+        from oc_app.bootstrap.graph_managed import keep_edited_retirements
+
+        def role(node_id, description="", children=(), skills=(), refs=()):
+            node = {"node_id": node_id, "kind": "role", "name": node_id, "description": description,
+                    "uses": [], "members": {"children": list(children), "skills": list(skills)}}
+            if refs:
+                node["instruction_template"] = {"parts": [
+                    {"kind": "Text", "text": "ask "}, *({"kind": "NodeRef", "target_id": ref} for ref in refs)]}
+            return node
+        skill = {"node_id": "s-seed", "kind": "skill", "name": "s-seed", "description": "", "uses": []}
+
+        def graph(*nodes):
+            return {"nodes": list(nodes), "presentations": {"catalogs": [{"locale": "zh-CN", "entries": [
+                {"node_id": node["node_id"]} for node in nodes if node["kind"] == "role"]}]}}
+        base = graph(role("team", children=("cto", "consult", "discuss", "learner")), role("cto"),
+                     role("consult", skills=("s-seed",), refs=("discuss",)), skill, role("discuss"),
+                     role("learner"))
+        # The new build retires consult (and its Skill), discuss and learner.
+        ours = graph(role("team", children=("cto",)), role("cto"))
+        added = {"node_id": "s-user", "kind": "skill", "name": "s-user", "description": "", "uses": []}
+        theirs = graph(role("team", children=("cto", "consult", "discuss", "learner")), role("cto"),
+                       role("consult", skills=("s-seed", "s-user"), refs=("discuss",)), skill, added,
+                       role("discuss"), role("learner"))
+        rewritten, kept = keep_edited_retirements(base, ours, theirs)
+        # consult got a Skill: it stays with its seeded subtree; discuss and learner were never
+        # touched and retire as planned, so consult's link to discuss becomes plain text.
+        self.assertEqual(kept, ["consult", "s-seed"])
+        nodes = {node["node_id"]: node for node in rewritten["nodes"]}
+        self.assertEqual(sorted(nodes), ["consult", "cto", "s-seed", "team"])
+        self.assertEqual(nodes["team"]["members"]["children"], ["cto", "consult"])
+        self.assertEqual(nodes["consult"]["instruction_template"]["parts"], [{"kind": "Text", "text": "ask discuss"}])
+        self.assertEqual([entry["node_id"] for entry in rewritten["presentations"]["catalogs"][0]["entries"]],
+                         ["team", "cto", "consult"])
+        self.assertEqual(ours["nodes"][0]["members"]["children"], ["cto"])  # inputs untouched
+        self.assertEqual(keep_edited_retirements(base, ours, base), (ours, []))
+
 
 class ManagedCompositionTests(unittest.IsolatedAsyncioTestCase):
     def setUp(self):
@@ -110,10 +201,10 @@ class ManagedCompositionTests(unittest.IsolatedAsyncioTestCase):
                 head = self.graph.head()
                 self.assertEqual(head.revision, "1")
                 nodes = head.definition.nodes
-                self.assertEqual(len(nodes), 256)
+                self.assertEqual(len(nodes), 249)
                 self.assertIs(nodes[self.ids["work"]].mutable, False)
                 self.assertIs(nodes[self.ids["account"]].mutable, False)
-                self.assertIs(nodes[self.ids["team/ops"]].mutable, False)
+                self.assertIs(nodes[self.ids["team/security"]].mutable, False)
                 self.assertIs(nodes[self.ids["team/dev"]].mutable, True)
                 self.assertEqual(nodes[self.ids["team"]].mutable, "inherit")
                 digest = head.definition_digest
@@ -126,7 +217,7 @@ class ManagedCompositionTests(unittest.IsolatedAsyncioTestCase):
     async def test_first_start_seeds_an_empty_store_once(self):
         async with self.graph.serving():
             first = self.graph.head()
-            self.assertEqual((first.revision, len(first.definition.nodes)), ("1", 256))
+            self.assertEqual((first.revision, len(first.definition.nodes)), ("1", 249))
         with patch.object(ManagedOCGraph, "seed", side_effect=AssertionError("re-seed")):
             async with self.graph.serving():
                 self.assertEqual(self.graph.head().definition_digest, first.definition_digest)
@@ -229,7 +320,7 @@ class ManagedCompositionTests(unittest.IsolatedAsyncioTestCase):
             again = await graph_admin.run("seed", self.settings, compiled=self.compiled)
             self.assertEqual((again["seeded"], again["revision"]), (False, "1"))
             status = await graph_admin.run("status", self.settings, compiled=self.compiled)
-            self.assertEqual((status["ok"], status["nodes"]), (True, 256))
+            self.assertEqual((status["ok"], status["nodes"]), (True, 249))
             compatible = await graph_admin.run(
                 "compatibility", self.settings, compiled=self.compiled)
             self.assertTrue(compatible["compatible"], compatible)
@@ -239,8 +330,9 @@ class ManagedCompositionTests(unittest.IsolatedAsyncioTestCase):
                     "compatibility", self.settings, compiled=self.compiled)
             self.assertEqual(
                 (incompatible["ok"], incompatible["compatible"],
-                 incompatible["migratable"], incompatible["error"]),
-                (True, False, True, "binding_not_found"),
+                 incompatible["migratable"], incompatible["error"],
+                 incompatible["core_nodes_retired"]),
+                (True, False, True, "binding_not_found", []),
             )
             checked = await graph_admin.run("doctor", self.settings)
             self.assertEqual((checked["ok"], checked["storage_verified"]), (True, True), checked)
@@ -279,8 +371,49 @@ class ManagedCompositionTests(unittest.IsolatedAsyncioTestCase):
             finally:
                 self.graph.manifest = shipped
         self.assertEqual(
-            (checked["compatible"], checked["migratable"], checked["error"]),
-            (False, True, "core_nodes_retired"),
+            (checked["compatible"], checked["migratable"], checked["error"],
+             checked["core_nodes_retired"], checked["bound_to_retired"]),
+            (False, True, "core_nodes_retired", [dropped], []),
+        )
+
+    async def test_user_tool_bound_to_a_retired_tool_refuses_the_core_upgrade(self):
+        from dataclasses import replace as replace_fields
+
+        import yaml
+
+        from oc_app.bootstrap import graph_admin
+        from oc_app.bootstrap.graph_team_drafts import draft_commands, parse_graph_draft
+
+        retired_ref = "team/get-role"
+        async with self.graph.administration():
+            self.graph.seed()
+            spec = parse_graph_draft(yaml.safe_dump({
+                "schema": "oc.team-graph-draft/1", "op": "bind_tool", "profile": "qa",
+                "tool": "read-team-role", "binding_of": retired_ref,
+                "description": "Read one Team Role while testing"}))
+            with bound(FOUNDER):
+                commands = draft_commands({"draft_id": "trd_bound"}, spec, self.graph.head().definition)
+                receipt = self.preview(commands, "bind-retired")
+                self.graph.owner.commit(receipt, approval_ref=self.policy.approve(
+                    receipt.prepared.approval_subject_digest))
+            user_tool = commands[0]["node"]["node_id"]
+            self.assertEqual(self.graph.bound_to_retired(), [])
+            self.assertTrue(graph_admin.compatibility(self.graph)["compatible"])
+            shipped = self.graph.manifest
+            self.graph.manifest = replace_fields(shipped, node_ids=tuple(
+                pair for pair in shipped.node_ids if pair[0] != retired_ref))
+            try:
+                bound_tools = self.graph.bound_to_retired()
+                checked = graph_admin.compatibility(self.graph)
+            finally:
+                self.graph.manifest = shipped
+        self.assertEqual(bound_tools, [{
+            "node_id": user_tool, "ref": "team/qa/read-team-role",
+            "binding_id": self.ids[retired_ref], "retired_node_id": self.ids[retired_ref],
+            "retired_ref": retired_ref}])
+        self.assertEqual(
+            (checked["compatible"], checked["migratable"], checked["error"], checked["bound_to_retired"]),
+            (False, False, "bound_to_retired", bound_tools),
         )
 
     async def test_core_upgrade_swaps_journals_and_restores_on_conflict(self):
@@ -439,6 +572,32 @@ class ManagedCompositionTests(unittest.IsolatedAsyncioTestCase):
             status, missing = await call("GET", "/v1/graph/node-history", "founder")
             self.assertEqual(status, 400)
 
+    async def test_team_management_tools_on_the_root_are_not_editable_members(self):
+        """P5: team/<tool> sits directly under the team root and is no Profile."""
+        import yaml
+
+        from oc_app.bootstrap.graph_team_drafts import draft_commands, parse_graph_draft
+        async with self.graph.administration():
+            self.graph.seed()
+            nodes = self.graph.head().definition.nodes
+            for ref in ("team/list-roster", "team/create-draft", "team/inspect-team"):
+                self.assertNotEqual(nodes[self.ids[ref]].mutable, True, ref)
+            spec = parse_graph_draft(yaml.safe_dump({
+                "schema": "oc.team-graph-draft/1", "op": "update_profile", "profile": "list-roster",
+                "description": "Rewrite the roster Tool"}))
+            with bound(FOUNDER):
+                commands = draft_commands({"draft_id": "trd_roster"}, spec, self.graph.head().definition)
+                self.assertEqual(commands[0]["node_id"], self.ids["team/list-roster"])
+                with self.assertRaises(GraphError) as refused:
+                    self.preview(commands, "edit-list-roster")
+            self.assertEqual(refused.exception.code, "mutation_protected")
+            # add_profile cannot shadow a management Tool either.
+            with self.assertRaises(GraphError) as taken:
+                draft_commands({"draft_id": "trd_shadow"}, parse_graph_draft(yaml.safe_dump({
+                    "schema": "oc.team-graph-draft/1", "op": "add_profile", "profile": "get-role",
+                    "hand": "codex", "description": "shadow", "instructions": "x"})), self.graph.head().definition)
+            self.assertEqual(taken.exception.code, "identity_conflict")
+
     async def test_runtime_tool_reuses_a_deployed_binding_without_restart(self):
         import yaml
 
@@ -448,10 +607,12 @@ class ManagedCompositionTests(unittest.IsolatedAsyncioTestCase):
         async with self.graph.serving():
             spec = parse_graph_draft(yaml.safe_dump({
                 "schema": "oc.team-graph-draft/1", "op": "bind_tool", "profile": "qa",
+                # A draft written before P5 names the old path; it resolves to team/get-role.
                 "tool": "read-team-role", "binding_of": "team/ops/inspect/get-role",
                 "description": "Read one Team Role while testing"}))
             with bound(FOUNDER):
                 commands = draft_commands({"draft_id": "trd_tool"}, spec, self.graph.head().definition)
+                self.assertEqual(commands[0]["node"]["binding"]["binding_id"], self.ids["team/get-role"])
                 receipt = self.preview(commands, "bind-tool")
                 self.graph.owner.commit(receipt, approval_ref=self.policy.approve(
                     receipt.prepared.approval_subject_digest))
@@ -746,7 +907,7 @@ class ManagedCompositionTests(unittest.IsolatedAsyncioTestCase):
             "name": "team", "children": [
                 role("dev", "codex", "Backend implementation (ExpertCompose)", ["review-diff"]),
                 role("writer-bot", "codex", "Writes release notes", ["release-notes"]),
-                role("ops", "codex", "Should not change: ops is a barrier", []),
+                role("security", "codex", "Should not change: security is a barrier", []),
             ]}]}
         path = self.root / "blueprint.json"
         path.write_text(json.dumps(blueprint), encoding="utf-8")
@@ -761,7 +922,7 @@ class ManagedCompositionTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn(("add_profile", "writer-bot", None), applied)
         self.assertIn(("add_skill", "writer-bot", "release-notes"), applied)
         self.assertEqual([(row["profile"], row["reason"]) for row in result["skipped"]],
-                         [("ops", "mutation_protected")])
+                         [("security", "mutation_protected")])
         async with self.graph.administration():
             nodes = self.graph.head().definition.nodes
             dev = nodes[self.ids["team/dev"]]

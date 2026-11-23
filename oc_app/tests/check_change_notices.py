@@ -7,8 +7,8 @@ from tempfile import TemporaryDirectory
 from contexture import Principal
 from contexture.core.principal import bound
 
-from oc_app.bootstrap.change_notices import TEAM_SUBJECT, AgentChangeNotices
-from oc_app.modules.message import MessageActor, MessageApplication, ObjectDbMessageRepository
+from oc_app.modules.automation.inbox.adapters.change_notices import TEAM_SUBJECT, AgentChangeNotices
+from oc_app.modules.automation.inbox import MessageActor, MessageApplication, ObjectDbMessageRepository
 from oc_app.platform.resource_changes import ChangePublisher
 
 

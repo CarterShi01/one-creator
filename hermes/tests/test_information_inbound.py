@@ -56,7 +56,7 @@ class InformationInboundTest(TestCase):
         _, payload, options = calls[1]
         self.assertEqual(payload["source"], "information-inbound")
         self.assertEqual(payload["toolsets"], ["oc-app", "web"])
-        self.assertIn("must first invoke\ninformation/ingest-event", payload["instructions"])
+        self.assertIn("must first invoke\nautomation/sources/ingest-event", payload["instructions"])
         self.assertNotIn("/v1/information/events", payload["instructions"])
         self.assertEqual(options["idempotency_key"], envelope["envelope_id"])
 

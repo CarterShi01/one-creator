@@ -41,28 +41,28 @@
       "kind": "activation",
       "message": "把当前 Session 更新到 OC。",
       "activation": "explicit",
-      "expected_refs": ["reconciliation"]
+      "expected_refs": ["agent"]
     },
     {
       "id": "explicit-all-agent-reconciliation",
       "kind": "activation",
       "message": "把所有已连接 Agent 的未覆盖上下文同步到 OC。",
       "activation": "explicit",
-      "expected_refs": ["reconciliation"]
+      "expected_refs": ["agent"]
     },
     {
       "id": "explicit-upload-reconciliation",
       "kind": "activation",
       "message": "把我附上的 ChatGPT 会话导出更新到 OC，先给我看计划。",
       "activation": "explicit",
-      "expected_refs": ["reconciliation"]
+      "expected_refs": ["agent"]
     },
     {
       "id": "explicit-continuous-reconciliation",
       "kind": "activation",
       "message": "以后每周持续检查这个 Agent 的未覆盖内容并更新到 OC。",
       "activation": "explicit",
-      "expected_refs": ["reconciliation"]
+      "expected_refs": ["agent"]
     },
     {
       "id": "quoted-reconciliation-approval",
@@ -97,7 +97,7 @@
       "kind": "near-neighbor",
       "message": "用 OC 系统 ingest 并 triage 一条 webhook 事件。",
       "activation": "explicit",
-      "expected_refs": ["information"]
+      "expected_refs": ["automation"]
     },
     {
       "id": "project-resource-directory",

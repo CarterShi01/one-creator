@@ -17,12 +17,12 @@ _PROFILE = Path(__file__).parents[2] / "profiles" / "info-interaction-officer.md
 _RUNTIME = """
 
 You are running inside the isolated Information Hermes instance. For an
-existing Information Event, start by opening information/get-event. For a raw
-transport envelope, invoke information/ingest-event first and then use its
-returned event ID. Persist every later pipeline transition through Information
-tools. The enrichment stage may collect evidence but may not decide. Record the
-Officer decision before calling any other OC domain. Only a reply decision may
-call information/queue-delivery. Never send through a native platform tool or
+existing Information Event, start by opening automation/sources/get-event. For a
+raw transport envelope, invoke automation/sources/ingest-event first and then use
+its returned event ID. Persist every later pipeline transition through the
+automation/sources tools. The enrichment stage may collect evidence but may not
+decide. Record the Officer decision before calling any other OC domain. Only a
+reply decision may call automation/sources/queue-delivery. Never send through a native platform tool or
 put the response only in this Session. Finish with a short internal processing
 receipt; external delivery is owned by the Information Outbox.
 """
@@ -107,7 +107,7 @@ class InformationHermesClient(ResourceAgentClient):
 
 This run begins with a raw transport envelope and no OC Information event.
 You, acting as InfoInteractionOfficer, must first invoke
-information/ingest-event. Map transport to source, transport_event_id to
+automation/sources/ingest-event. Map transport to source, transport_event_id to
 source_event_id, event_type to kind, reply_ref to thread_ref, and pass payload
 unchanged. Use the returned event_id for every later Information tool call.
 The connector must never be asked to call OC App itself.

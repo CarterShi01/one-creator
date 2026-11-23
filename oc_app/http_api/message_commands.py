@@ -8,7 +8,7 @@ import json
 import re
 from typing import Any
 
-from oc_app.modules.message.api import MessageConflict, MessageSink
+from oc_app.modules.automation.api import MessageConflict, MessageSink
 from oc_app.platform.http import BearerAuthenticator, send_json, web_request
 
 

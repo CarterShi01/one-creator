@@ -60,7 +60,7 @@ class ResidentCapabilities(Role):
                 "unattended Automation Definitions and Runs. Providers "
                 "remain replaceable runtime components: API-managed adapters may execute control "
                 "commands, while Agent-reported adapters only record bounded observations through "
-                "OC MCP. Provider instances are dynamic data below the Runtime resident Role, never "
+                "OC MCP. Provider instances are dynamic data below the Runtime automation/reports Role, never "
                 "vendor-specific Architecture Roles. Hands and Information Event authority "
                 "remain separate."
             ),

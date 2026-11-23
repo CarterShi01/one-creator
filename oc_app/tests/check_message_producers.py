@@ -3,8 +3,8 @@
 
 from __future__ import annotations
 
-from oc_app.modules.operations.messages import OperationsMessages
-from oc_app.modules.operations.learning_messages import LearningObservabilityMessages
+from oc_app.modules.system.health.application.messages import OperationsMessages
+from oc_app.modules.system.health.application.learning_messages import LearningObservabilityMessages
 
 
 class Sink:

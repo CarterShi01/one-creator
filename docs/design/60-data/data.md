@@ -4,7 +4,7 @@ title: "数据、存储与权威"
 status: current
 summary: "业务模块解释事实，Storage 管物理边界；当前产品以单实例 SQLite 和 local 正文组合，账户、Project、执行 Workspace 与外部会话不混存为同一种数据。"
 canon: data
-last_reconciled: "2026-11-12"
+last_reconciled: "2026-11-23"
 acceptance_questions:
   - "业务权威、物理 custody 和执行 Workspace 分别回答什么？"
   - "Object DB、正文树、运行图和客户端状态实际放在哪里？"
@@ -63,7 +63,7 @@ Project 是业务关联和授权范围，执行 Workspace 是机器目录/路由
 ## 4. 当前状态、历史与恢复材料
 
 Work 租约和任务状态在 SQL，正文通过内容接口按需读。文件历史保存变更证据和可恢复版本，
-不成为另一份访问授权。Resident 上报带新鲜度，stale 不等于对象消失。
+不成为另一份访问授权。Automation reports 组件的上报带新鲜度，stale 不等于对象消失。
 Catalog 标为 `normal_read: false` 的 store 只能用于其声明用途，不能作为运行时 fallback。
 
 跨 SQL、文件、审计和外部网络不构成一笔原子事务。

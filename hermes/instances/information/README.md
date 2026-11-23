@@ -6,7 +6,7 @@ Team 树中的 `InfoInteractionOfficer`，处理 `Information Event` 的富化�
 实例复用 `one-creator/hermes-agent:cc` 镜像，不复制 Hermes 底座；`Home`、Session、workspace、API key
 和 token 位于 `OC_INFORMATION_STATE_ROOT`，可单独构建、重启和回滚。连接器只向该实例的
 `POST /information/inbound` 写传输信封。实例先持久化信封，再启动 Officer Run；Officer 的第一个动作
-是通过 OC App Contexture 的 `information/ingest-event` 建立规范 Information Event。
+是通过 OC App Contexture 的 `automation/sources/ingest-event` 建立规范 Information Event。
 
 启用前：
 

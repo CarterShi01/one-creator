@@ -2,11 +2,11 @@
 
 from __future__ import annotations
 
-from ..modules.information.adapters import (
+from ..modules.automation.sources.adapters import (
     FeishuInformationDispatcher, ObjectDbInformationRepository,
 )
-from ..modules.information.api import InformationActor
-from ..modules.information.application import InformationApplication
+from ..modules.automation.sources.api import InformationActor
+from ..modules.automation.sources.application import InformationApplication
 from ..platform.messaging import OutboxWorker, SqliteMessageStore, utc_now
 from .storage import configure_storage
 

@@ -9,7 +9,7 @@ A Team Draft targets the managed graph when its body is a typed
     hand: claude-code        # add_profile only: the runtime Hand that runs it
     project: one-creator     # add_profile only (optional)
     tool: read-repo-file     # bind_tool: the new Tool's name in this Profile
-    binding_of: team/ops/inspect/get-role   # bind_tool: an existing deployed Tool (by path)
+    binding_of: team/get-role   # bind_tool: an existing deployed Tool (by path)
     skill: review-diff       # add_skill / update_skill only
     description: Review a diff before merge
     instructions: |          # literal text (a Text-only instruction template)
@@ -57,6 +57,18 @@ def _paths(definition) -> dict[str, str]:
     return paths
 
 
+#: Team management Tools moved from ``team/ops/{inspect,govern}/<tool>`` to
+#: ``team/<tool>`` (same node ids). A draft written before the move still names
+#: the old path in ``binding_of``; it resolves to the new one.
+BINDING_ALIASES = {
+    **{f"team/ops/inspect/{name}": f"team/{name}" for name in (
+        "list-roster", "get-role", "list-resources", "scope-roster", "list-hands")},
+    **{f"team/ops/govern/{name}": f"team/{name}" for name in (
+        "create-draft", "list-drafts", "get-draft", "decide-draft", "review-draft-graph",
+        "dispatch-draft-graph", "draft-graph-status")},
+}
+
+
 def _template(text: str) -> dict[str, Any]:
     return {"parts": [{"kind": "Text", "text": text}]}
 
@@ -95,7 +107,7 @@ def draft_commands(draft: Mapping[str, Any], spec: Mapping[str, str], definition
     if op == "bind_tool":
         # B8: reuse a deployed binding (no code upload); a new Tool node with the
         # same exact binding descriptor executes without a restart.
-        source = paths.get(spec["binding_of"])
+        source = paths.get(spec["binding_of"]) or paths.get(BINDING_ALIASES.get(spec["binding_of"], ""))
         node = definition.nodes.get(source) if source else None
         if node is None or node.kind != "tool" or getattr(node, "binding", None) is None:
             raise GraphError("reference_not_found", "Unknown deployed Tool: " + spec["binding_of"])

@@ -80,8 +80,10 @@ def _structure() -> None:
     # The user-facing Automation hub adds thirteen /v1/automation routes plus
     # /v1/attention. Retired execution-plane Hands and Runtime Center routes
     # remain absent; Automation is now a product resource, not that old plane.
-    assert len(HUMAN_ROUTES) == 78
-    assert len(human_routes) == 78
+    # The Agent module adds six /v1/agent/* paths; the /v1/reconciliation/*
+    # paths stay as their aliases until clients move over.
+    assert len(HUMAN_ROUTES) == 83
+    assert len(human_routes) == 83
     assert not any(path.startswith(("/v1/hands/", "/v1/runtime-"))
                    for _, path in human_routes)
     assert {(method, path) for method, path in human_routes
@@ -111,6 +113,11 @@ def _structure() -> None:
     assert not any(path.startswith(("/v1/project-workspace", "/v1/workspaces"))
                    for _, path in human_routes)
     assert ("POST", "/v1/reconciliation/request") in human_routes
+    assert ("POST", "/v1/agent/sessions") in human_routes
+    aliases = {route.path: route.alias_of for route in HUMAN_ROUTES if route.alias_of}
+    assert set(aliases) == {path for _, path in human_routes if path.startswith("/v1/reconciliation/")}
+    assert all(target.startswith("/v1/agent/") and any(path == target for _, path in human_routes)
+               for target in aliases.values())
     assert not any(path.startswith("/v1/reconciliation/binding") for _, path in human_routes)
 
 
