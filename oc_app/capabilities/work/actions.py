@@ -5,16 +5,23 @@ ACTIONS = (
     Action(
         module="work", name="plan", title="规划",
         group="new", order=10,
-        hint="让 Agent 把你想做的一件事拆成几个任务。任务要你同意后才建。",
-        description="Turn one thing the person wants done into a small set of Tasks they approve.",
+        hint="让 Agent 把你想做的一件事拆成几个能单独验收的任务。你同意预览后才建。",
+        description=(
+            "Turn one thing the person wants done into a few independently verifiable Tasks they "
+            "approve as a preview; then record the session."
+        ),
         sentence="请用 OC 的 work/plan 帮我把一件事拆成任务。",
-        uses=("work/planning/plan-work",),
+        uses=("work/planning/plan-work", "work/planning/validate-plan",
+              "work/planning/commit-plan"),
     ),
     Action(
         module="work", name="take", title="去领任务",
         group="use", order=10,
-        hint="把这句话发给一个 Agent，它会到 OC 领一个能做的任务，告诉你之后再开始做。",
-        description="Claim the next Task this Agent may run, tell the person what it is, then carry it out under the lease.",
+        hint="把这句话发给一个 Agent，它到 OC 领一个能做的任务，先告诉你是什么，你同意后再动手。",
+        description=(
+            "Claim the next Task this Agent may run, tell the person what it is, then carry it out "
+            "under the lease."
+        ),
         sentence="请用 OC 的 work/take 去 OC 领一个任务来做。",
         uses=("work/ready-tasks", "work/get-task", "work/claim/register-agent",
               "work/claim/next-task", "work/claim/claim-task", "work/claim/report-progress",
@@ -23,8 +30,11 @@ ACTIONS = (
     Action(
         module="work", name="take-task", title="领这个任务", target="task",
         group="use", order=10,
-        hint="让 Agent 领下这个任务来做。它会先说打算怎么做，你同意后再开始。",
-        description="Claim one named Task for this Agent and carry it out under the lease, after the person agrees.",
+        hint="让 Agent 领下这个任务。它先说打算怎么做，你同意后才开始，做完先给你看再提交。",
+        description=(
+            "Claim one named Task for this Agent and carry it out under the lease, after the person "
+            "agrees to the approach."
+        ),
         sentence="请用 OC 的 work/take-task 领任务「{target}」来做。",
         uses=("work/get-task", "work/task-lease", "work/claim/register-agent",
               "work/claim/claim-task", "work/claim/report-progress", "work/claim/ask-human",
@@ -33,8 +43,11 @@ ACTIONS = (
     Action(
         module="work", name="split", title="拆成子任务", target="task",
         group="new", order=10,
-        hint="让 Agent 把这个任务拆成几个更小的任务，原任务等它们做完再继续。要你同意后才建。",
-        description="Split one Task into a few smaller Tasks it then depends on, after the person approves.",
+        hint="让 Agent 把这个任务拆成几个小任务，原任务等它们做完再继续。你同意后才建。",
+        description=(
+            "Split one Task into a few smaller, independently verifiable Tasks it then waits for, "
+            "after the person approves."
+        ),
         sentence="请用 OC 的 work/split 把任务「{target}」拆成几个子任务。",
         uses=("work/get-task", "work/list-comments", "work/task-graph", "work/task-lease",
               "work/create-task", "work/add-dependency", "work/add-comment"),
@@ -42,8 +55,11 @@ ACTIONS = (
     Action(
         module="work", name="explain", title="讲讲结果", target="task",
         group="use", order=20,
-        hint="让 Agent 根据这个任务的记录，用普通话讲清楚它做成了什么、还差什么。",
-        description="Explain one Task's outcome to the person in plain words, from its record.",
+        hint="让 Agent 照这个任务的记录，用大白话讲清它做成了什么、凭什么算做成、还差什么。只读。",
+        description=(
+            "Explain one Task's outcome to the person in plain words, strictly from its record; read "
+            "only."
+        ),
         sentence="请用 OC 的 work/explain 给我讲讲任务「{target}」的结果。",
         uses=("work/get-task", "work/task-lease", "work/list-comments", "work/task-graph",
               "work/task-context/list-context", "work/task-context/read-context"),
@@ -51,11 +67,15 @@ ACTIONS = (
     Action(
         module="work", name="tidy", title="整理",
         group="organize", order=10,
-        hint="让 Agent 清理任务列表：已完成的、过时的、重复的任务，以及不再成立的依赖。",
-        description="Tidy the Task list: finished, stale and duplicate Tasks, and dependencies that no longer hold.",
+        hint="让 Agent 清理任务列表：做完没更新的、不再成立的、重复的。每一项先给你看再动。",
+        description=(
+            "Tidy the Task list: finished, stale and duplicate Tasks and dependencies that no longer "
+            "hold, each change shown first."
+        ),
         sentence="请用 OC 的 work/tidy 整理我的任务。",
-        uses=("work/list-tasks", "work/task-graph", "work/get-task", "work/update-task",
-              "work/move-task", "work/archive-task", "work/remove-dependency", "work/add-comment"),
+        uses=("work/list-tasks", "work/task-graph", "work/get-task", "work/task-lease",
+              "work/update-task", "work/move-task", "work/archive-task",
+              "work/remove-dependency", "work/add-comment"),
     ),
     # What the page does itself: no sentence, no Skill, no MCP node.
     Action(

@@ -1,12 +1,22 @@
-# 提炼：从一个项目里抽出可以复用的经验
+# Draw reusable lessons from one Project
 
-提炼的是下次还能用的东西：做法、判断标准、踩过的坑、检查清单。不是把资料再抄一遍的总结。
+A lesson is something to follow the next time the same situation comes up: a way of doing it, a criterion, a
+trap, a checklist. A summary that retells the material is not a lesson.
 
-1. 用 `project/resource/list` 和 `project/resource/read` 读项目资料；再打开 `work` 模块，
-   用其中的 `list-tasks` 和 `get-task` 看这个项目已完成的任务及其结果。
-2. 找出反复出现或代价很高的事：同一个问题解决了不止一次、某个决定后来被证明对或错、某种做法明显省事。
-   每一条经验都要能指回具体的资料或任务；指不回去的不要写。
-3. 把每条经验写成：在什么情况下、怎么做、为什么、出处。只适用于这个项目的写清楚适用范围。
-4. 把草稿列给用户，说明打算写到哪一页（已有经验页就追加，没有就新建一页）。
-5. 用户同意后用 `project/resource/append` 或 `project/resource/write` 写入。
-6. 如果某条经验明显跨项目通用，告诉用户可以再用 `team/capture` 把它沉淀成团队能力；不要自己去做。
+1. Read the primary record: the Project's pages with `project/resource/list` and `project/resource/read`; then
+   open `work`, list this Project's finished Tasks with `work/list-tasks`, and read the ones whose results
+   matter with `work/get-task`.
+2. Look for candidates of four kinds:
+   - recurring: the same problem was solved more than once;
+   - costly: a detour, or a decision that later proved wrong;
+   - clearly easier: a way of working that turned out faster or steadier than the earlier one;
+   - criterion: what a choice was actually based on.
+   Every candidate needs a source (which page, which Task); drop any without one. If none is left, tell the
+   person this Project yielded no reusable lesson, and stop.
+3. Write each lesson in four lines: when it applies, what to do, why, source. If it holds only inside this
+   Project, the first line says so.
+4. Show them to the person ordered by how much effort each saves next time, and say where they will go: the
+   Project's existing lessons page if there is one, otherwise a new lessons page under `notes/`.
+5. Write the ones the person picks: `project/resource/append` to add, `project/resource/write` for a new page.
+6. Tell the person how many were written and on which page. Point out each lesson that would hold in other
+   Projects too: the 沉淀能力 button on the Team page (`team/capture`) turns it into a Team ability.

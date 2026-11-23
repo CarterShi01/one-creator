@@ -1,15 +1,22 @@
-# 整理：让任务列表反映真实情况
+# Make the Task list match reality
 
-1. 用 `work/list-tasks` 和 `work/task-graph` 读全部任务和依赖关系，必要时用 `work/get-task` 看单个任务。
-2. 找出这几类：
-   - 实际已经做完、但状态没更新的；
-   - 很久没有动、目的已经不成立的；
-   - 重复的任务；
-   - 已经不成立的依赖关系；
-   - 标题或描述让人看不懂要做什么的。
-3. 给用户一份清单，每一项说明打算怎么处理：更新状态、归档、改写标题描述、去掉依赖。拿不准的列为「请你决定」。
-4. 用户同意后逐项执行：`work/move-task` 改状态、`work/update-task` 改内容、`work/remove-dependency` 去掉依赖、
-   `work/archive-task` 归档。归档或改状态时用 `work/add-comment` 留一句原因。
-   自动执行的任务不能用 `work/move-task` 改成完成：它由领到它的 Agent 提交后才完成，会被拒绝；把这类任务列给用户。
-5. 正在被 Agent 执行的任务不要动，只告诉用户。
-6. 最后说明处理了几项、留给用户决定的有哪些。
+1. Read Tasks and dependencies with `work/list-tasks` and `work/task-graph`; look closer with `work/get-task`
+   where unsure, and check with `work/task-lease` whether an Agent holds a Task. If the person named a Project,
+   look only at that Project.
+2. Put every Task in exactly one class; each class has one handling:
+   - fine: leave it;
+   - held by an Agent: leave it, and only tell the person;
+   - finished but not marked: move it to done;
+   - purpose no longer holds: archive it;
+   - duplicate of another Task: keep the clearer one and archive the other;
+   - a dependency that no longer holds: remove that dependency;
+   - title or description does not say what to do: rewrite it.
+   Every judgement needs evidence (which entry of the Task's record, or which Task already covers it); without
+   evidence, list the Task for the person to decide.
+3. Show the person a list, one line per Task to change: its class, the evidence, the handling; for a rewrite,
+   the full new text. If every Task is fine, say so and stop.
+4. After the person agrees, carry out each line: `work/move-task` for status, `work/update-task` for content,
+   `work/remove-dependency`, `work/archive-task`; with every status change or archive, leave the reason with
+   `work/add-comment`. An automatic Task becomes done only when the Agent that claimed it submits it; you
+   cannot move it and OC refuses, so list such Tasks for the person.
+5. Tell the person how many Tasks you handled and which are left for them to decide.

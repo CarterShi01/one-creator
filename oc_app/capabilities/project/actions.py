@@ -5,26 +5,36 @@ ACTIONS = (
     Action(
         module="project", name="save", title="记下对话", target="project",
         group="new", order=10,
-        hint="让你的 Agent 把这次对话里值得留下的内容存进这个项目。写入前它会先列给你看。",
-        description="Save what is worth keeping from the current conversation into one Project.",
+        hint="把这次对话里值得留的内容存进这个项目。Agent 先把要写的全文列给你，同意后才写。",
+        description=(
+            "Save what is worth keeping from the current conversation into one Project, after the "
+            "person sees the full text; then record the session."
+        ),
         sentence="请用 OC 的 project/save，把这次对话里值得留下的内容存进项目「{target}」。",
-        uses=("project/get-project", "project/resource/list", "project/resource/read",
+        uses=("project/get-project", "project/list-projects", "project/resource/list",
+              "project/resource/search", "project/resource/read",
               "project/resource/write", "project/resource/append"),
     ),
     Action(
         module="project", name="organize", title="整理", target="project",
         group="organize", order=10,
-        hint="让 Agent 理顺这个项目的资料：结构清楚、内容是最新的，并有一页人能读懂的索引。",
-        description="Tidy one Project's resources: clear structure, current pages, an index a person can read.",
+        hint="让 Agent 理顺这个项目的资料：标出过时的、列出重复的、补一页总览。改动先给你看。",
+        description=(
+            "Tidy one Project's resources: mark stale pages, list duplicates, add an overview page; "
+            "moves and recycling stay with the person."
+        ),
         sentence="请用 OC 的 project/organize 整理项目「{target}」的资料。",
         uses=("project/get-project", "project/resource/list", "project/resource/read",
-              "project/resource/search", "project/resource/write", "project/resource/append"),
+              "project/resource/write", "project/resource/append"),
     ),
     Action(
         module="project", name="merge", title="合并", target="project",
         group="organize", order=20,
-        hint="让 Agent 把这个项目里重复或互相矛盾的几页合成一页最新的。",
-        description="Merge pages of one Project that repeat or contradict each other into one current page.",
+        hint="让 Agent 把讲同一件事的几页并成一页。互相矛盾的地方它会停下来问你。",
+        description=(
+            "Merge pages of one Project that say the same thing into one current page; contradictions "
+            "go to the person."
+        ),
         sentence="请用 OC 的 project/merge 合并项目「{target}」里重复的资料。",
         uses=("project/resource/list", "project/resource/read", "project/resource/search",
               "project/resource/write", "project/resource/append"),
@@ -32,17 +42,22 @@ ACTIONS = (
     Action(
         module="project", name="distill", title="提炼", target="project",
         group="organize", order=30,
-        hint="让 Agent 从这个项目的资料和做完的工作里总结出可以复用的经验和方法。",
-        description="Abstract reusable lessons and methods from one Project's resources and finished work.",
+        hint="让 Agent 从这个项目的资料和做完的任务里挑出下次还能照着做的经验，由你选哪些留下。",
+        description=(
+            "Draw reusable lessons, each with its source, from one Project's resources and finished "
+            "Tasks; the person picks which to keep."
+        ),
         sentence="请用 OC 的 project/distill，从项目「{target}」里提炼可以复用的经验。",
-        uses=("project/resource/list", "project/resource/read", "project/resource/search",
-              "project/resource/write", "project/resource/append"),
+        uses=("project/resource/list", "project/resource/read", "project/resource/write",
+              "project/resource/append"),
     ),
     Action(
         module="project", name="create", title="新建项目",
         group="new", order=10,
-        hint="让 Agent 帮你新建一个项目。它会先和你确认名称、目的和放在哪个上级项目下。",
-        description="Create a Project after the person confirms its name, purpose and place in the tree.",
+        hint="让 Agent 帮你新建一个项目。它带着建议问清目的、名称和放在哪，你点头后才建。",
+        description=(
+            "Create a Project after the person confirms its purpose, name and place in the tree."
+        ),
         sentence="请用 OC 的 project/create 帮我新建一个项目。",
         uses=("project/list-projects", "project/types/resolve", "project/create-project"),
     ),
@@ -51,8 +66,10 @@ ACTIONS = (
         # selected Project is its own action with the parent fixed.
         module="project", name="create-sub", title="新建子项目", target="project",
         group="new", order=15,
-        hint="让 Agent 在这个项目下面新建一个子项目。它会先和你确认名称和目的。",
-        description="Create a Project under one existing Project after the person confirms its name and purpose.",
+        hint="让 Agent 在这个项目下面建一个子项目。它带着建议问清目的和名称，你点头后才建。",
+        description=(
+            "Create a Project under one named Project after the person confirms its purpose and name."
+        ),
         sentence="请用 OC 的 project/create-sub 在项目「{target}」下新建一个子项目。",
         uses=("project/get-project", "project/list-projects", "project/types/resolve",
               "project/create-project"),
@@ -60,8 +77,11 @@ ACTIONS = (
     Action(
         module="project", name="use", title="带上开工", target="project",
         group="use", order=10,
-        hint="让 Agent 开始干活前先读入这个项目的总览和关键资料，按项目已有的内容来做。",
-        description="Read one Project's overview and key pages and keep them as working context; writes nothing.",
+        hint="让 Agent 开工前先读这个项目的总览、决定和没做完的任务，再告诉你它读到了什么。只读。",
+        description=(
+            "Read one Project's overview, decisions and open Tasks and keep them as working context; "
+            "read only."
+        ),
         sentence="请用 OC 的 project/use 读入项目「{target}」，带上它开始干活。",
         uses=("project/get-project", "project/list-projects", "project/resource/list",
               "project/resource/read", "project/resource/search"),
@@ -70,16 +90,22 @@ ACTIONS = (
         # Tasks belong to Work: the procedure hands over to work/planning by name.
         module="project", name="plan", title="拆成任务", target="project",
         group="use", order=20,
-        hint="让 Agent 把这个项目要做的一件事拆成几个任务，挂在这个项目下。任务要你同意后才建。",
-        description="Turn one thing to be done in one Project into a small set of Tasks of that Project, after approval.",
+        hint="让 Agent 把这个项目要做的一件事拆成几个任务，挂在这个项目下。你同意预览后才建。",
+        description=(
+            "Settle which one thing of one Project to plan, then hand over to work/plan so its Tasks "
+            "belong to that Project."
+        ),
         sentence="请用 OC 的 project/plan 把项目「{target}」要做的事拆成任务。",
         uses=("project/get-project", "project/resource/list", "project/resource/read"),
     ),
     Action(
         module="project", name="organize-all", title="整理全部",
         group="organize", order=10,
-        hint="让 Agent 把全部项目过一遍：目的不清、挂错位置、已经结束的，再由你挑出要细整理的。",
-        description="Review all Projects as a tree, fix descriptions and parents, and tidy the ones the person picks.",
+        hint="让 Agent 把全部项目过一遍，指出描述不清、位置不对、像是结束了的，再由你挑要细整理的。",
+        description=(
+            "Review all Projects as a tree, fix descriptions and parents the person agrees to, and "
+            "tidy the Projects they pick."
+        ),
         sentence="请用 OC 的 project/organize-all 整理我的全部项目。",
         uses=("project/list-projects", "project/get-project", "project/update-project",
               "project/resource/list", "project/organize"),
@@ -88,10 +114,10 @@ ACTIONS = (
         # Work is another module: the procedure opens work/list-tasks by name.
         module="project", name="review-portfolio", title="组合审查",
         group="review", order=10,
-        hint="让 Agent 看一遍全部项目，提出哪些该继续、暂停、拆分或合并。只提建议，不改项目。",
+        hint="让 Agent 看一遍全部项目，建议哪些该继续、暂停、拆分或合并。只提建议，不改项目。",
         description=(
-            "Review the whole Project tree and suggest which Projects to continue, pause, split, merge "
-            "or redescribe; read only, changes nothing."
+            "Review the whole Project tree and suggest which Projects to continue, pause, split, "
+            "merge or redescribe; read only."
         ),
         sentence="请用 OC 的 project/review-portfolio 帮我审查全部项目。",
         uses=("project/list-projects", "project/get-project"),

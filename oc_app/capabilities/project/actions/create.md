@@ -1,9 +1,16 @@
-# 新建项目
+# Create a Project
 
-1. 问清楚用户：这个项目是做什么的。一句话说不清目的时先帮用户说清楚，再往下走。
-2. 用 `project/list-projects` 看现有项目，避免重复；如果已有相近的项目，先问用户是不是要用那个。
-3. 拟定：名称、英文短标识（slug）、一句话描述、挂在哪个上级项目下（没有就不挂）。
-   需要项目类型时用 `project/types/resolve` 确认类型存在，不要自造类型。
-4. 把这些列给用户确认。
-5. 用户同意后调用 `project/create-project`。
-6. 告诉用户项目已建好，接下来可以用 `project/save` 把相关内容存进来。
+1. Read the Project tree with `project/list-projects`. If a Project with a similar name or purpose exists, tell
+   the person and ask whether to use that one; if yes, stop.
+2. Ask everything still unanswered in one round, each question with the answer you recommend, so the person can
+   simply agree. Do not ask what they already said:
+   - what the Project is to achieve, in one sentence;
+   - its name;
+   - which Project it goes under, or none (recommend from the tree).
+   Go on only when all three have an answer.
+3. Show the person the name, the one-sentence description and the parent. You choose the slug from the name
+   (lowercase letters, digits, hyphens). Set a type only if the person asked for one, after
+   `project/types/resolve` confirms the type exists.
+4. After the person agrees, call `project/create-project`.
+5. Tell the person the Project exists and where it sits in the tree. If this conversation already holds material
+   for it, mention the 记下对话 button on that Project (`project/save`).

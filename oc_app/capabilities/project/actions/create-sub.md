@@ -1,12 +1,21 @@
-# 新建子项目：在一个项目下面新建一个项目
+# Create a Project under the named Project
 
-上级项目就是用户点名的那个项目，不要换成别的。
+The parent is the Project the person named.
 
-1. 用 `project/get-project` 读上级项目，确认它存在、没有归档；找不到就用 `project/list-projects` 列出相近的项目让用户选。
-2. 问清楚用户：这个子项目是做什么的，和上级项目是什么关系。一句话说不清目的时先帮用户说清楚，再往下走。
-3. 用 `project/list-projects` 看上级项目下已有的子项目，避免重复；已有相近的就先问用户是不是要用那个。
-4. 拟定：名称、英文短标识（slug）、一句话描述；上级填用户点名的项目。
-   需要项目类型时用 `project/types/resolve` 确认类型存在，不要自造类型。
-5. 把这些列给用户确认。
-6. 用户同意后调用 `project/create-project`，`parent` 填上级项目的 slug。
-7. 告诉用户子项目已建好、挂在哪个项目下，接下来可以用 `project/save` 把相关内容存进来。
+1. Read the parent with `project/get-project`. If it is not found, list the closest names from
+   `project/list-projects` and let the person pick. If it is archived, tell the person nothing can be created
+   under it, and stop.
+2. Look at its existing children in `project/list-projects`. If one has a similar name or purpose, tell the
+   person and ask whether to use that one; if yes, stop.
+3. Ask everything still unanswered in one round, each question with the answer you recommend, so the person can
+   simply agree. Do not ask what they already said:
+   - what the sub-Project is to achieve, in one sentence;
+   - its name;
+   - how it relates to the parent: a phase of it, a part of it, or a branch.
+   Go on only when all three have an answer.
+4. Show the person the name and the one-sentence description. You choose the slug from the name (lowercase
+   letters, digits, hyphens). Set a type only if the person asked for one, after `project/types/resolve`
+   confirms the type exists.
+5. After the person agrees, call `project/create-project` with `parent` set to the parent's slug.
+6. Tell the person the sub-Project exists and which Project it is under. If this conversation already holds
+   material for it, mention the 记下对话 button on it (`project/save`).

@@ -1,13 +1,22 @@
-# 存入：把这次对话里值得留下的内容存进项目
+# Save this conversation into a Project
 
-目标是让用户以后不用再翻聊天记录：决定、结论、背景、约定和还没解决的问题，都留在项目里。
+What you keep should spare the person from ever rereading the chat. Work only from what this conversation
+already said; ask the person for nothing new.
 
-1. 用 `project/get-project` 确认项目存在；找不到就用 `project/list-projects` 列出相近的项目让用户选，不要自己猜。
-2. 只看当前这次对话。挑出以后还用得上的内容：做了什么决定和为什么、确认下来的事实和约束、
-   形成的做法、留下的问题。闲聊、试错过程、工具输出和任何密码密钥都不要存。
-3. 用 `project/resource/list` 看项目现有的资料结构，必要时用 `project/resource/read` 读相关页面，
-   判断每条内容是补进已有页面，还是需要新的一页。优先补进已有页面，避免同一件事出现两处。
-4. 把计划列给用户：每一条写到哪一页、是追加还是新建、写入的完整文字。没有值得存的内容就直接说没有，不要硬凑。
-5. 用户同意后才写：追加用 `project/resource/append`，新建或整页改写用 `project/resource/write`
-   （改写已有页面时带上读到的 etag）。
-6. 写完重新读一遍确认内容在，然后告诉用户存了几条、分别在哪一页。
+1. Read the named Project with `project/get-project`. If it is not found, list the closest names from
+   `project/list-projects` and let the person pick. If it is archived, tell the person it can only be read, and stop.
+2. Pick what will still be useful later, in four kinds: decisions with their reasons, facts and constraints that
+   were confirmed, ways of working that took shape, and questions left open. Trial and error, tool output and
+   small talk do not count. If nothing qualifies, tell the person this conversation has nothing worth keeping, and stop.
+3. Look at the Project's pages with `project/resource/list`, and find pages that already cover each item with
+   `project/resource/search` and `project/resource/read`. Sort every item into exactly one case:
+   - an existing page is about the same thing: add the item to that page;
+   - the Project already says the same: write nothing, and tell the person which page holds it;
+   - no page fits: a new page under `notes/`, a `.md` file whose name says what it holds.
+   Where a new item contradicts an existing page, show the person both and let them decide which stands.
+4. Show the person the plan, one line per item: the page, added or new, and the full text. Each text ends with a
+   source line naming today's date and this conversation with you.
+5. After the person agrees, write: `project/resource/append` to add to a page, `project/resource/write` for a new page.
+6. Open `agent` and call `agent/record-session`: a title, one line, and one output per page you just wrote.
+   If this conversation was recorded before, pass the same `session_key`.
+7. Tell the person how many items were saved and on which pages, and list the open questions separately.

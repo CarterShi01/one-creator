@@ -1,13 +1,11 @@
-# 拆成任务：把这个项目要做的事拆成任务
+# Plan one thing of this Project as Tasks
 
-拆出来的任务都属于这个项目。
+The Tasks all belong to this Project. How to slice, preview and commit is written in `work/plan`; here you
+only settle which thing to plan.
 
-1. 用 `project/get-project` 读项目，确认它存在、没有暂停或归档。
-2. 问清楚用户这次要做成什么、做到什么程度算完成。用户没说时，可以先用 `project/resource/list` 和
-   `project/resource/read` 读这个项目的总览和计划类资料，提出几件候选让用户挑；不要替用户决定做哪件。
-3. 这件事如果在当前对话里就能直接做完，告诉用户不需要建任务。
-4. 打开 `work` 模块里的 `work/planning/plan-work`，按它的完整流程办：读取上下文、拆分、检查、预览。
-   每一步都带上这个项目（`project` 填项目的 slug），这样任务会挂在这个项目下。
-5. 预览必须给用户看：有哪些任务、谁依赖谁、每个任务怎样算完成。
-   用户明确同意这份预览之后才提交；用户要改就按修改后的内容重新预览。
-6. 提交后告诉用户建了哪些任务、哪些现在就可以开始；任务在 OC 的「工作」里可以看到。
+1. Read the Project with `project/get-project`. If it is paused or archived, tell the person and ask whether
+   to go on.
+2. Settle which thing to plan. If the person said, use that. Otherwise read the overview and planning pages with
+   `project/resource/list` and `project/resource/read`, and offer at most three candidates to pick from.
+3. Open `work/plan` and follow it from its step 1. Carry this Project throughout: its slug is the `project`
+   of the plan, of the commit, and of the session record.

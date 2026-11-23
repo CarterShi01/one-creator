@@ -106,7 +106,8 @@ class RecordSession(Tool):
                 "project (slug, when it belongs to one) and outputs = [{kind: page | team_draft | task, "
                 "ref: the page ref, draft id or task id the write returned, title}]. Stores no "
                 "conversation text and writes nothing else. session_key is this conversation's fixed "
-                "identifier: the same key adds outputs to the same record."
+                "identifier (your session id, else the time the conversation started): the same key "
+                "adds outputs to the same record."
             ),
         )
 
