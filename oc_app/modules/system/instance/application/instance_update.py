@@ -14,7 +14,7 @@ from collections.abc import Callable, Iterable
 from pathlib import Path
 from typing import Any, Protocol
 
-from ....kernel.permissions import require_permission
+from oc_app.kernel.permissions import require_permission
 from oc_app.platform.change_emission import emit_change
 from oc_app.platform.resource_changes import ChangePublisher
 

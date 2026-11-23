@@ -7,7 +7,7 @@ from ..modules.account.adapters.sql_store import AccountStore
 from ..modules.message import (
     BoundMessageSink, MessageActor, MessageApplication, ObjectDbMessageRepository,
 )
-from ..modules.operations.learning_messages import (
+from ..modules.system.health.application.learning_messages import (
     LearningObservabilityMessages,
 )
 from .message_integrations import configured_message_recipient_ref

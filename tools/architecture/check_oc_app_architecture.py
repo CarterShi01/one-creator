@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import argparse
 import ast
+import importlib.util
 import re
 import sys
 import tempfile
@@ -50,6 +51,20 @@ LEGACY_TOP_LEVEL = frozenset(
     }
 )
 MODULE_LAYERS = frozenset({"api", "application", "domain", "adapters"})
+
+
+def _component_modules() -> dict[str, dict[str, tuple[str, ...]]]:
+    """The component-module table, owned by tools/verification/check_domain_layout.py."""
+    path = REPO / "tools/verification/check_domain_layout.py"
+    spec = importlib.util.spec_from_file_location("_oc_domain_layout", path)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return dict(module.COMPONENT_MODULES)
+
+
+#: A component module (System, later Automation) has no layers of its own; each
+#: component is checked as a module named ``<module>/<component>``.
+COMPONENT_MODULES = _component_modules()
 GROUPED_CAPABILITIES = frozenset(
     {"portfolio", "knowledge", "operations", "content", "identity"}
 )
@@ -108,7 +123,24 @@ def _target_module(name: str) -> tuple[str, str | None] | None:
     parts = name.split(".")
     if len(parts) < 3 or parts[:2] != ["oc_app", "modules"]:
         return None
+    components = COMPONENT_MODULES.get(parts[2])
+    if components is not None and len(parts) >= 4 and parts[3] in components:
+        return f"{parts[2]}/{parts[3]}", parts[4] if len(parts) >= 5 else None
     return parts[2], parts[3] if len(parts) >= 4 else None
+
+
+def _owner_modules(modules: Path) -> Iterable[tuple[str, Path, frozenset[str]]]:
+    """Every checked module as (name, directory, required layers)."""
+    for module_dir in sorted(
+        path for path in modules.iterdir()
+        if path.is_dir() and not path.name.startswith("__")
+    ):
+        components = COMPONENT_MODULES.get(module_dir.name)
+        if components is None:
+            yield module_dir.name, module_dir, MODULE_LAYERS
+            continue
+        for component, layers in sorted(components.items()):
+            yield f"{module_dir.name}/{component}", module_dir / component, frozenset(layers)
 
 
 def _add(errors: list[str], repo: Path, path: Path, ref: ImportRef, reason: str) -> None:
@@ -124,13 +156,12 @@ def _check_module_imports(repo: Path, app: Path, errors: list[str]) -> set[tuple
     modules = app / "modules"
     if not modules.exists():
         return edges
-    for module_dir in sorted(
-        path for path in modules.iterdir()
-        if path.is_dir() and not path.name.startswith("__")
-    ):
-        module = module_dir.name
+    for module, module_dir, required_layers in _owner_modules(modules):
+        if not module_dir.is_dir():
+            errors.append(f"oc_app/modules/{module}: missing component")
+            continue
         present_layers = {path.name for path in module_dir.iterdir() if path.is_dir()}
-        missing = sorted(MODULE_LAYERS - present_layers)
+        missing = sorted(required_layers - present_layers)
         if missing:
             errors.append(f"oc_app/modules/{module}: missing final layers {missing}")
         for path in _python_files(module_dir):

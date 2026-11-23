@@ -52,9 +52,9 @@ Account 的设备、OAuth 与托管电脑的 [Hand](../glossary.md#hand) 凭据�
 
 ## 代码证据
 
-- `oc_app/modules/operations/application/instance_address.py:1`：实例地址。
-- `oc_app/modules/operations/application/instance_update.py:1`：实例更新。
+- `oc_app/modules/system/instance/application/instance_address.py:1`：实例地址。
+- `oc_app/modules/system/instance/application/instance_update.py:1`：实例更新。
 - `oc_app/modules/resident/application/service.py:1`：上报校验和聚合。
-- `oc_app/modules/distribution/api/facade.py:1`：交付合同。
+- `oc_app/modules/system/distribution/api/facade.py:1`：交付合同。
 - `oc_app/http_api/public_surface.py:1`：公开安装和接入路径。
 - `autopilot/oc_autopilot/driver.py:1`：独立会话驱动边界。

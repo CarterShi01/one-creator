@@ -113,7 +113,7 @@ facts:
     projection: ProfileDescriptor catalog
     recovery: git history
   - fact: distribution-bundle
-    owner_module: distribution
+    owner_module: system
     authority_kind: mixed
     authority_location: compiled artifact store
     writer: distribution application

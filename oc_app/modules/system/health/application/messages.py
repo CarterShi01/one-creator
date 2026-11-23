@@ -33,7 +33,7 @@ class OperationsMessages:
                         message_type="operations.component.red",
                         summary=f"{name} 的运行健康检查为红",
                         instruction=str(recovery.get("how") or "按 Operations 声明中的 recovery 指引恢复该组件。"),
-                        evidence_refs=(subject, "repo://one-creator/oc_app/modules/operations/adapters/declaration_data/core/deployed_units.yaml"),
+                        evidence_refs=(subject, "repo://one-creator/oc_app/modules/system/health/application/messages.py"),
                         subject_refs=(subject,),
                         occurred_at=observed_at,
                     )
