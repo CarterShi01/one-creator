@@ -39,7 +39,7 @@ Architecture 的 `brain` 打开 `one-creator-system/brain` 供架构阅读，
 Work 的任务、规划、领取和执行分开披露，不能把它们称为另一个 Task API 或 Brain 命令总线。
 
 - `agent`：Agent 的名册、自述与会话（`agent/list-session-targets`、`list-sessions`、`get-session`、
-  `submit-session`、`decide-session`、`resume-session`）。
+  `submit-session`、`decide-session`、`resume-session`；对话当场写完后用 `record-session` 登记这次会话产出了什么）。
 - `team`：团队管理是根下的普通 Tool（`team/list-roster`、`team/get-role` 等）与两个 Skill
   `team/inspect-team`、`team/govern-team-change`；成员是子 Role。
 - `automation`：子 Role `inbox`（消息与处置）、`router`（中控）、`sources`（外部事件）、

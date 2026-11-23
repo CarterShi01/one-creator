@@ -138,7 +138,7 @@ P14 keep what OC holds trustworthy.
 | P7 | Never settle a contradiction for the person | On conflicting material the procedure has the Agent show both sides with their sources and wait |
 | P8 | No secrets, no transcripts | Passwords, keys, tokens, system prompts, tool output and full conversations never enter OC; a session keeps a summary and distilled results |
 | P9 | Say where things landed and what is left | The closing step names each page, Task and draft, where in OC the person sees it, and what the person still has to do |
-| P10 | A read-only action says so first | The procedure starts with `Read only.` and the routing card contains `read only` |
+| P10 | A read-only action says so first | The procedure starts with `Read only.` and the routing card contains `read only`; `check_actions` requires the two together |
 | P11 | Name only what is used and can be verified | Every Tool of the action's own module that the procedure names is in `uses`, and every `uses` entry is named; another module's Tool is named by full ref after `open <module>`; every ref exists; `check_actions` enforces all of this. No claim the Tools' results cannot confirm |
 | P12 | Report a refusal, never work around it | When OC refuses (content changed, no permission, state not allowed) the Agent reports the reason; it does not reach the same effect with another Tool |
 | P13 | The person sets the scope | A batch action handles only the scope the person names; with no scope it asks, and never assumes "everything" |

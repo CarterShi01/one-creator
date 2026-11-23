@@ -128,6 +128,9 @@ def _named_refs(action: Action, nodes: dict) -> None:
     """P11: a procedure names real nodes, binds its own module's Tools, and binds nothing it does not name."""
     body = (Path(actions_module.__file__).parent / action.module / "actions" / f"{action.name}.md").read_text(
         encoding="utf-8")
+    # P10: a read-only action says so first, and its routing card says so too.
+    opening = body.split("\n\n", 2)[1]
+    assert opening.startswith("Read only.") == ("read only" in action.description), action.ref
     named = set(_REF.findall(body))
     assert named <= set(nodes), (action.ref, named - set(nodes))
     own_tools = {ref for ref in named

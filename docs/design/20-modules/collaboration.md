@@ -84,6 +84,9 @@ Work 的注册、机器、可达性与持有任务，Automation reports 组件�
 以及 Account 的请求身份。盘点把「会什么」「连着什么」写成这个 Agent 的自述页
 （`agent/write-self-description`，见 [portfolio §2.2](portfolio.md)）；定时任务照旧记到常驻上报，
 只在 自动化 › 定时 里显示。Agent 的会话记录见 [portfolio §2.1](portfolio.md)。
+「归档这次会话」是对话结束时的唯一入口：Agent 把对话的产出分成项目资料、可复用的方法、要做的事三栏，
+用户在对话里同意后分别落到项目、团队（草案）和工作，再用 `agent/record-session` 登记；
+「整理会话」是补录旧会话的批量版，只处理用户点名的项目和时间段，逐份经 Review 批准。
 OC App 不保存通用 Agent 聊天会话；独立 Autopilot 的驱动状态属于其执行进程。
 
 ## 5. Audit
