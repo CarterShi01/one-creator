@@ -372,7 +372,7 @@ class RuntimeInstructionReviewTests(unittest.TestCase):
                 if part["kind"] == "Text"
             )
 
-        for literal in ("project/organize", "project/resource/write", "OC 自己不做任何事"):
+        for literal in ("project/organize", "project/resource/write", "你在执行 OC 的动作"):
             self.assertIn(literal, text("project/organize"))
         for literal in ("contexture_inspect", "root_key", "plan_digest"):
             self.assertIn(literal, text("work/planning/plan-work"))

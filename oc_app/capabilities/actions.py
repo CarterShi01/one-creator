@@ -37,13 +37,18 @@ from contexture import Skill
 
 _FRONTMATTER = re.compile(r"\A---\n.*?\n---\n+", re.DOTALL)
 
-#: Opens every procedure. It is the contract a person relies on when they hand
-#: an action to an Agent: nothing is written before they have seen and agreed.
+#: Opens every procedure: what a person relies on whichever action they hand to
+#: an Agent. Rules written here are not repeated in the procedures
+#: (docs/design/30-interfaces/action-writing.md).
 ENTRY = (
-    "> 这是 OC 的动作 `{ref}`。OC 自己不做任何事，下面每一步都由你通过 OC 的工具完成。\n"
-    "> 开始前用一句话告诉用户你要做什么。写入任何内容之前，先把将要新增、修改的内容完整列给用户，"
-    "得到明确同意后才写；用户没有同意的部分不写。OC 的工具不能删除内容：需要删除时只列出建议，由用户自己处理。\n"
-    "> 做完后用几句普通人能看懂的话说明：改了什么、放在哪里、还有什么没做。\n\n"
+    "> 你在执行 OC 的动作 `{ref}`。用户只说了一句话，不需要懂 OC 的内部：对用户只说项目、资料页、任务、团队成员"
+    "这些他看得见的东西；工具名、ref 和各种 id 只在调用时用。\n"
+    "> 写入前，把要写的每一处列给用户：落在哪里、新增还是修改、完整文字。得到明确同意后，只写同意的部分。\n"
+    "> 只陈述工具返回的事实，没读到的直说没读到。密码、密钥和对话全文不写进 OC。"
+    "OC 的工具不能删除：该删的列成建议，留给用户。\n"
+    "> OC 拒绝时，把原因用平常的话告诉用户：内容被别人改过，就重读、重新给用户看；格式被退回，就照原因改正后再交；"
+    "其余情况停下，不换别的办法绕过。\n"
+    "> 结束时用几句话说清：做了什么、每样东西落在 OC 的哪里、还有什么留给用户。\n\n"
 )
 
 
