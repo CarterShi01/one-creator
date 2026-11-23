@@ -49,6 +49,7 @@ class PreflightTests(unittest.TestCase):
                     "oc_app/modules/account/adapters/sql_store.py",
                     "oc_app/modules/message/adapters/migrations.py",
                     "oc_app/modules/automation/adapters/sql_repository.py",
+                    "oc_app/modules/agent/adapters/schema.py",
                     "oc_app/modules/work/adapters/objectdb_store.py",
                     "oc_app/modules/work/adapters/objectdb_leases.py"):
             text = (p.REPO / ref).read_text(encoding="utf-8")
@@ -97,8 +98,8 @@ class PreflightTests(unittest.TestCase):
         # The source inventory includes retained append-only schemas, but removes
         # the tables retired.drop.v1 and later drops explicitly remove before
         # comparing it with the registry. The Storage migration ledger remains excluded.
-        self.assertEqual(len(tables), 38)
-        self.assertEqual(len(declared), 38)
+        self.assertEqual(len(tables), 41)
+        self.assertEqual(len(declared), 41)
 
     def test_account_registry_exposes_only_passwordless_identity_storage(self):
         account = next(row for row in self.document["datasets"] if row["dataset_id"] == "sql.account")

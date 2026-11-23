@@ -1,9 +1,11 @@
-"""Public Reconciliation use-case contract shared by Agent and Web adapters."""
+"""Public Agent module contracts shared by Agent (MCP) and Web adapters."""
 
 from typing import Protocol
 
 
-class ReconciliationAPI(Protocol):
+class AgentSessionsAPI(Protocol):
+    """An Agent's sessions: upload -> reviewed plan -> approval -> owner writes."""
+
     def overview(self) -> dict: ...
     def list_sessions(self, client_id: str = "", limit: int = 50) -> dict: ...
     def get(self, run_ref: str) -> dict: ...
@@ -19,4 +21,12 @@ class AgentSelfDescriptionAPI(Protocol):
     def read(self, client_id: str = "") -> dict: ...
 
 
-__all__ = ["AgentSelfDescriptionAPI", "ReconciliationAPI"]
+class AgentRosterAPI(Protocol):
+    """Which Agents the calling person has connected."""
+
+    def authorized_agents(self) -> list[dict]: ...
+    def router_candidates(self) -> list[dict]: ...
+    def kind_aliases(self, agent: str) -> frozenset[str]: ...
+
+
+__all__ = ["AgentRosterAPI", "AgentSelfDescriptionAPI", "AgentSessionsAPI"]

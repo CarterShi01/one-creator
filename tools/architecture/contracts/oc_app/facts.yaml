@@ -33,11 +33,11 @@ facts:
     projection: nested Project and Resource tree
     recovery: object database plus Project Resource provider backup
   - fact: source-reconciliation-plan
-    owner_module: reconciliation
+    owner_module: agent
     authority_kind: oc-authority
     authority_location: storage://oc.object-db#reconcile_run,reconcile_plan,reconcile_operation_receipt
-    writer: reconciliation application only
-    readers: [reconciliation, cockpit-agent-knowledge]
+    writer: agent sessions application only
+    readers: [agent, cockpit-agent-knowledge]
     transaction: append-only exact plan plus owner operation receipts; terminal run state written under run revision CAS
     cas/idempotency: run revision CAS, principal-scoped request key, plan digest and deterministic operation id
     projection: exact review plan and metadata-only owner receipts

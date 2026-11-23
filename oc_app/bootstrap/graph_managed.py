@@ -192,7 +192,7 @@ class ManagedReconciliationVersions:
             [list(pair) for pair in graph.manifest.node_ids], separators=(",", ":")).encode()).hexdigest()
 
     def capture(self, target):
-        from oc_app.modules.reconciliation.application.versions import GraphPin, ReconciliationTargetVersion
+        from oc_app.modules.agent.application.versions import GraphPin, ReconciliationTargetVersion
         head = self.graph.head()
         return ReconciliationTargetVersion(
             source_digest=self.graph.build, identity_digest=self.identity_digest,

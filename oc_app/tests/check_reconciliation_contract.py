@@ -8,8 +8,8 @@ import tempfile
 from pathlib import Path
 
 from oc_app.bootstrap.storage import storage_runtime
-from oc_app.modules.reconciliation.adapters import ObjectDbReconciliationRepository
-from oc_app.modules.reconciliation.application import ReconciliationApplication
+from oc_app.modules.agent.adapters import ObjectDbReconciliationRepository
+from oc_app.modules.agent.application import AgentSessions
 
 
 NOW = "2026-11-05T00:00:00Z"
@@ -57,7 +57,7 @@ def application(path: Path):
     runtime = storage_runtime(path)
     runtime.initialize()
     projects = Projects()
-    service = ReconciliationApplication(
+    service = AgentSessions(
         ObjectDbReconciliationRepository(factory=runtime.relational),
         actor_ref=lambda: "principal://founder",
         project_api=projects, team_api=Team(),

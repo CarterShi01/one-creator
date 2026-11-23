@@ -1,4 +1,8 @@
-"""Append-only Object DB contribution for Source Reconciliation."""
+"""Append-only Object DB contribution for Agent sessions (formerly Source Reconciliation).
+
+The migration keeps its id and owner, ``reconciliation.v1`` / ``reconciliation``:
+both are in every installed ledger and frozen in migration-identities.json.
+"""
 
 from storage.migrations import Migration
 

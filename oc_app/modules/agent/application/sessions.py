@@ -1,4 +1,8 @@
-"""One reviewed Source Reconciliation workflow for Agents and the Web."""
+"""An Agent's sessions: upload -> reviewed plan -> approval -> owner writes.
+
+The workflow was Source Reconciliation; its tables, migration and record
+shapes keep that name (``reconcile_*``, ``reconciliation.v1``).
+"""
 
 from __future__ import annotations
 from oc_app.platform.change_emission import emit_change
@@ -26,7 +30,7 @@ from ..domain import (
     session_view,
 )
 from ..domain.sessions import ARCHIVED, session_status
-from .ports import ReconciliationRepository
+from .ports import SessionRepository
 from .redaction import redact_sensitive_text as _redact_sensitive_text
 from .versions import (
     VERSION_FIELD,
@@ -52,8 +56,8 @@ _UPLOAD_ONLY = (
 
 
 @dataclass(slots=True)
-class ReconciliationApplication:
-    repository: ReconciliationRepository
+class AgentSessions:
+    repository: SessionRepository
     actor_ref: Callable[[], str]
     project_api: Any
     team_api: Any
@@ -650,4 +654,7 @@ class ReconciliationApplication:
         return value
 
 
-__all__ = ["ReconciliationApplication"]
+#: The name the class had in the Reconciliation module.
+ReconciliationApplication = AgentSessions
+
+__all__ = ["AgentSessions", "ReconciliationApplication"]

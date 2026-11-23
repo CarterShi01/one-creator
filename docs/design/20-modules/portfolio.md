@@ -90,7 +90,7 @@ Agent 盘点后自己报告的「会什么」「连着什么」存成空间文�
 - `oc_app/modules/project/domain/entities.py:1`：项目模型。
 - `oc_app/modules/project/application/service.py:1`：授权、Type 和导航用例。
 - `oc_app/modules/project/api/facade.py:1`：项目公开面。
-- `oc_app/modules/reconciliation/domain/model.py:1`：来源、范围、计划和运行。
-- `oc_app/modules/reconciliation/application/service.py:1`：审阅与应用。
-- `oc_app/modules/reconciliation/domain/sessions.py:1`：会话记录与状态换算。
-- `oc_app/modules/reconciliation/application/self_description.py:1`：Agent 自述页。
+- `oc_app/modules/agent/domain/model.py:1`：来源、范围、计划和运行。
+- `oc_app/modules/agent/application/sessions.py:1`：审阅与应用。
+- `oc_app/modules/agent/domain/sessions.py:1`：会话记录与状态换算。
+- `oc_app/modules/agent/application/self_description.py:1`：Agent 自述页。

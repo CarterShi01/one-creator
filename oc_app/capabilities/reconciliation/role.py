@@ -2,13 +2,15 @@
 
 from __future__ import annotations
 
+from typing import Any
+
 from contexture import Role, Tool
 
 from oc_app.capabilities.access import services
-from oc_app.modules.reconciliation.api import ReconciliationAPI
 
 
-def _api(tool: Tool) -> ReconciliationAPI:
+def _api(tool: Tool) -> Any:
+    """The Agent module's sessions (``AgentSessionsAPI``); this root moves under ``agent`` next."""
     return services(tool).reconciliation_api
 
 

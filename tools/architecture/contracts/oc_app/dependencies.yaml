@@ -17,3 +17,7 @@ dependencies:
   - {source_module: system, target_module: account, contract: AdmissionCredentialCommand, interaction: command, required_consistency: request}
   - {source_module: system, target_module: team, contract: ProfileCatalogQuery, interaction: query, required_consistency: compiled-snapshot}
   - {source_module: resident, target_module: information, contract: InformationAPI, interaction: query, required_consistency: request}
+  - {source_module: agent, target_module: account, contract: AccountCredentials, interaction: query, required_consistency: request}
+  - {source_module: agent, target_module: work, contract: WorkPresence, interaction: command, required_consistency: request}
+  - {source_module: agent, target_module: project, contract: ProjectWriter, interaction: command, required_consistency: request}
+  - {source_module: agent, target_module: team, contract: TeamDrafts, interaction: command, required_consistency: request}

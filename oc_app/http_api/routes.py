@@ -24,6 +24,9 @@ class ApiRoute:
     #: The body fields a write accepts, when its operation also takes
     #: internal parameters a caller must not set (``None``: every public one).
     accepts: tuple[str, ...] | None = None
+    #: The path this route is an older name of: same operation, same answer.
+    #: For documentation and checks only; routing treats both alike.
+    alias_of: str | None = None
 
     @property
     def read_only(self) -> bool:
@@ -56,13 +59,28 @@ HUMAN_ROUTES = (
     ApiRoute("GET", "/v1/work/dispatch", "work_lease_api", "dispatch_status"),
     ApiRoute("POST", "/v1/work/dispatch/pause", "work_lease_api", "set_dispatch_pause"),
     ApiRoute("POST", "/v1/work/machines/remove", "work_lease_api", "forget_machine"),
-    ApiRoute("GET", "/v1/reconciliation/overview", "reconciliation_api", "overview"),
-    ApiRoute("GET", "/v1/reconciliation/run", "reconciliation_api", "get"),
-    ApiRoute("GET", "/v1/reconciliation/sessions", "reconciliation_api", "list_sessions"),
+    # The Agent module: sessions and self-description. The channel keeps its
+    # old name (``reconciliation_api``). The /v1/reconciliation/* paths stay
+    # as aliases while clients still call them.
+    ApiRoute("GET", "/v1/agent/overview", "reconciliation_api", "overview"),
+    ApiRoute("GET", "/v1/agent/session", "reconciliation_api", "get"),
+    ApiRoute("GET", "/v1/agent/sessions", "reconciliation_api", "list_sessions"),
     ApiRoute("GET", "/v1/agent/self", "agent_self_api", "read"),
-    ApiRoute("POST", "/v1/reconciliation/request", "reconciliation_api", "request", 201),
-    ApiRoute("POST", "/v1/reconciliation/decision", "reconciliation_api", "decide"),
-    ApiRoute("POST", "/v1/reconciliation/resume", "reconciliation_api", "resume"),
+    ApiRoute("POST", "/v1/agent/sessions", "reconciliation_api", "request", 201),
+    ApiRoute("POST", "/v1/agent/session/decision", "reconciliation_api", "decide"),
+    ApiRoute("POST", "/v1/agent/session/resume", "reconciliation_api", "resume"),
+    ApiRoute("GET", "/v1/reconciliation/overview", "reconciliation_api", "overview",
+             alias_of="/v1/agent/overview"),
+    ApiRoute("GET", "/v1/reconciliation/run", "reconciliation_api", "get",
+             alias_of="/v1/agent/session"),
+    ApiRoute("GET", "/v1/reconciliation/sessions", "reconciliation_api", "list_sessions",
+             alias_of="/v1/agent/sessions"),
+    ApiRoute("POST", "/v1/reconciliation/request", "reconciliation_api", "request", 201,
+             alias_of="/v1/agent/sessions"),
+    ApiRoute("POST", "/v1/reconciliation/decision", "reconciliation_api", "decide",
+             alias_of="/v1/agent/session/decision"),
+    ApiRoute("POST", "/v1/reconciliation/resume", "reconciliation_api", "resume",
+             alias_of="/v1/agent/session/resume"),
     ApiRoute("GET", "/v1/project-resources/list", "project_api", "list_resources"),
     ApiRoute("GET", "/v1/project-resources/read", "project_api", "read_resource"),
     ApiRoute("GET", "/v1/project-resources/search", "project_api", "search_resources"),

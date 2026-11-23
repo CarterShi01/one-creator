@@ -123,7 +123,7 @@ def _prelude(name: str) -> str:
         from oc_app.modules.project.adapters.objectdb_repository import LEGACY_PROJECT_FIELDS_SQL
         return LEGACY_PROJECT_FIELDS_SQL
     if name == "reconciliation:RETIRE_BINDING_AND_COVERAGE_SQL":
-        from oc_app.modules.reconciliation.adapters.schema import RETIRE_BINDING_AND_COVERAGE_SQL
+        from oc_app.modules.agent.adapters.schema import RETIRE_BINDING_AND_COVERAGE_SQL
         return RETIRE_BINDING_AND_COVERAGE_SQL
     raise KeyError(name)
 

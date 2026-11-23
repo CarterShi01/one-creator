@@ -16,9 +16,9 @@ REPO = Path(__file__).resolve().parents[2]
 ROOT = REPO / "oc_app" / "modules"
 LAYERS = ("api", "application", "domain", "adapters")
 MODULES = frozenset({
-    "account", "audit", "authorization", "information",
+    "account", "agent", "audit", "authorization", "information",
     "automation", "message", "notifications",
-    "project", "reconciliation", "resident", "space",
+    "project", "resident", "space",
     "team", "work",
 })
 # module -> {component: required layers}; the component set must match the
