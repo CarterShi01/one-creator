@@ -1,6 +1,6 @@
 """Production managed composition (P1): seed -> serve -> change -> hot release.
 
-Uses the real cold-compiled OC Runtime (253 nodes), the reviewed seed
+Uses the real cold-compiled OC Runtime (250 nodes), the reviewed seed
 manifest, the production OCHostPolicy and the native bridge. Only request
 identities are constructed here (as an authenticated transport would).
 No business Tool is invoked.
@@ -139,10 +139,10 @@ class ManagedCompositionTests(unittest.IsolatedAsyncioTestCase):
                 head = self.graph.head()
                 self.assertEqual(head.revision, "1")
                 nodes = head.definition.nodes
-                self.assertEqual(len(nodes), 253)
+                self.assertEqual(len(nodes), 250)
                 self.assertIs(nodes[self.ids["work"]].mutable, False)
                 self.assertIs(nodes[self.ids["account"]].mutable, False)
-                self.assertIs(nodes[self.ids["team/ops"]].mutable, False)
+                self.assertIs(nodes[self.ids["team/security"]].mutable, False)
                 self.assertIs(nodes[self.ids["team/dev"]].mutable, True)
                 self.assertEqual(nodes[self.ids["team"]].mutable, "inherit")
                 digest = head.definition_digest
@@ -155,7 +155,7 @@ class ManagedCompositionTests(unittest.IsolatedAsyncioTestCase):
     async def test_first_start_seeds_an_empty_store_once(self):
         async with self.graph.serving():
             first = self.graph.head()
-            self.assertEqual((first.revision, len(first.definition.nodes)), ("1", 253))
+            self.assertEqual((first.revision, len(first.definition.nodes)), ("1", 250))
         with patch.object(ManagedOCGraph, "seed", side_effect=AssertionError("re-seed")):
             async with self.graph.serving():
                 self.assertEqual(self.graph.head().definition_digest, first.definition_digest)
@@ -258,7 +258,7 @@ class ManagedCompositionTests(unittest.IsolatedAsyncioTestCase):
             again = await graph_admin.run("seed", self.settings, compiled=self.compiled)
             self.assertEqual((again["seeded"], again["revision"]), (False, "1"))
             status = await graph_admin.run("status", self.settings, compiled=self.compiled)
-            self.assertEqual((status["ok"], status["nodes"]), (True, 253))
+            self.assertEqual((status["ok"], status["nodes"]), (True, 250))
             compatible = await graph_admin.run(
                 "compatibility", self.settings, compiled=self.compiled)
             self.assertTrue(compatible["compatible"], compatible)
@@ -322,7 +322,7 @@ class ManagedCompositionTests(unittest.IsolatedAsyncioTestCase):
         from oc_app.bootstrap import graph_admin
         from oc_app.bootstrap.graph_team_drafts import draft_commands, parse_graph_draft
 
-        retired_ref = "team/ops/inspect/get-role"
+        retired_ref = "team/get-role"
         async with self.graph.administration():
             self.graph.seed()
             spec = parse_graph_draft(yaml.safe_dump({
@@ -510,6 +510,32 @@ class ManagedCompositionTests(unittest.IsolatedAsyncioTestCase):
             status, missing = await call("GET", "/v1/graph/node-history", "founder")
             self.assertEqual(status, 400)
 
+    async def test_team_management_tools_on_the_root_are_not_editable_members(self):
+        """P5: team/<tool> sits directly under the team root and is no Profile."""
+        import yaml
+
+        from oc_app.bootstrap.graph_team_drafts import draft_commands, parse_graph_draft
+        async with self.graph.administration():
+            self.graph.seed()
+            nodes = self.graph.head().definition.nodes
+            for ref in ("team/list-roster", "team/create-draft", "team/inspect-team"):
+                self.assertNotEqual(nodes[self.ids[ref]].mutable, True, ref)
+            spec = parse_graph_draft(yaml.safe_dump({
+                "schema": "oc.team-graph-draft/1", "op": "update_profile", "profile": "list-roster",
+                "description": "Rewrite the roster Tool"}))
+            with bound(FOUNDER):
+                commands = draft_commands({"draft_id": "trd_roster"}, spec, self.graph.head().definition)
+                self.assertEqual(commands[0]["node_id"], self.ids["team/list-roster"])
+                with self.assertRaises(GraphError) as refused:
+                    self.preview(commands, "edit-list-roster")
+            self.assertEqual(refused.exception.code, "mutation_protected")
+            # add_profile cannot shadow a management Tool either.
+            with self.assertRaises(GraphError) as taken:
+                draft_commands({"draft_id": "trd_shadow"}, parse_graph_draft(yaml.safe_dump({
+                    "schema": "oc.team-graph-draft/1", "op": "add_profile", "profile": "get-role",
+                    "hand": "codex", "description": "shadow", "instructions": "x"})), self.graph.head().definition)
+            self.assertEqual(taken.exception.code, "identity_conflict")
+
     async def test_runtime_tool_reuses_a_deployed_binding_without_restart(self):
         import yaml
 
@@ -519,10 +545,12 @@ class ManagedCompositionTests(unittest.IsolatedAsyncioTestCase):
         async with self.graph.serving():
             spec = parse_graph_draft(yaml.safe_dump({
                 "schema": "oc.team-graph-draft/1", "op": "bind_tool", "profile": "qa",
+                # A draft written before P5 names the old path; it resolves to team/get-role.
                 "tool": "read-team-role", "binding_of": "team/ops/inspect/get-role",
                 "description": "Read one Team Role while testing"}))
             with bound(FOUNDER):
                 commands = draft_commands({"draft_id": "trd_tool"}, spec, self.graph.head().definition)
+                self.assertEqual(commands[0]["node"]["binding"]["binding_id"], self.ids["team/get-role"])
                 receipt = self.preview(commands, "bind-tool")
                 self.graph.owner.commit(receipt, approval_ref=self.policy.approve(
                     receipt.prepared.approval_subject_digest))
@@ -817,7 +845,7 @@ class ManagedCompositionTests(unittest.IsolatedAsyncioTestCase):
             "name": "team", "children": [
                 role("dev", "codex", "Backend implementation (ExpertCompose)", ["review-diff"]),
                 role("writer-bot", "codex", "Writes release notes", ["release-notes"]),
-                role("ops", "codex", "Should not change: ops is a barrier", []),
+                role("security", "codex", "Should not change: security is a barrier", []),
             ]}]}
         path = self.root / "blueprint.json"
         path.write_text(json.dumps(blueprint), encoding="utf-8")
@@ -832,7 +860,7 @@ class ManagedCompositionTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn(("add_profile", "writer-bot", None), applied)
         self.assertIn(("add_skill", "writer-bot", "release-notes"), applied)
         self.assertEqual([(row["profile"], row["reason"]) for row in result["skipped"]],
-                         [("ops", "mutation_protected")])
+                         [("security", "mutation_protected")])
         async with self.graph.administration():
             nodes = self.graph.head().definition.nodes
             dev = nodes[self.ids["team/dev"]]

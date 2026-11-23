@@ -23,7 +23,7 @@ owns: [mcp-role-map]
 
 | MCP | Endpoint | 执行边界 | Gateway tools | Prompts | Role / Skill / Tool |
 |---|---|---|---|---|---|
-| Runtime MCP | `:8932 /mcp` | `runtime` | `contexture_discover`, `contexture_inspect`, `contexture_open`, `contexture_invoke_read_only`, `contexture_invoke` | `goto` | 65 / 76 / 112 |
+| Runtime MCP | `:8932 /mcp` | `runtime` | `contexture_discover`, `contexture_inspect`, `contexture_open`, `contexture_invoke_read_only`, `contexture_invoke` | `goto` | 62 / 76 / 112 |
 | Architecture MCP | `:8933 /architecture/mcp` | `disclosure-only` | `contexture_discover`, `contexture_inspect`, `contexture_open` | `brain`, `goto` | 15 / 1 / 5 |
 
 ## 2. Runtime MCP
@@ -81,10 +81,7 @@ owns: [mcp-role-map]
 │   ├── `team/support` — 客服:意图分类、回复草稿、升级规则
 │   ├── `team/team-consult` — 团队咨询顾问：读实时花名册，给一件事推荐最合适的身份与配套装备，并指出能力缺口。只读，不落卡。
 │   ├── `team/team-discuss` — 议事主持：中立挑 panel，组织多个身份就一个开放问题轮流辩论，收敛成纪要。不产可执行卡。
-│   ├── `team/windows-vps-operation` — 通过持久登录的远端 Windows 工作环境完成网页与原生桌面应用操作；统一组织结构化浏览器、Windows UI Automation 和视觉 Computer Use 三个执行面，选择最可靠、最可审查的路径完成操作。不负责机器生命周期、基础设施维护、代码开发或业务内容决策。
-│   └── `team/ops` — Internal Role for inspecting and governing Team itself.
-│       ├── `team/ops/inspect` — Read the Team members, their Skills and runtimes.
-│       └── `team/ops/govern` — Draft, preview, and decide Team changes.
+│   └── `team/windows-vps-operation` — 通过持久登录的远端 Windows 工作环境完成网页与原生桌面应用操作；统一组织结构化浏览器、Windows UI Automation 和视觉 Computer Use 三个执行面，选择最可靠、最可审查的路径完成操作。不负责机器生命周期、基础设施维护、代码开发或业务内容决策。
 ├── `information` — Ingest, triage and deliver connector events; not document storage.
 ├── `automation` — What waits for this person, and the router that keeps watch for them.
 │   └── `automation/router` — Stand watch for one person: read what arrives in OC, tell them what matters, hand work to worker Agents.
@@ -112,7 +109,7 @@ owns: [mcp-role-map]
 | `work/root-task-execution/root-task-result/project-knowledge` | Contribute selected Root findings to curated Project knowledge. | 0 | 0 | 3 |
 | `work/task-context` | Read one Task's Context and write its notes and results. | 0 | 0 | 5 |
 | `work/claim` | Claim, report on and submit one Task under an exclusive lease. | 0 | 0 | 8 |
-| `team` | 谁来做：业务身份、它们会什么、够得到什么。 | 39 | 7 | 0 |
+| `team` | 谁来做：业务身份、它们会什么、够得到什么。 | 38 | 9 | 12 |
 | `team/area` | Area Project 的强制 Type Role：定义长期责任域的边界、标准、Resource 和审查方法。 | 0 | 1 | 0 |
 | `team/automation-operator` | 自动执行员:领取已通过 Project Policy 准入的 Task，在指定工作区内执行，需要判断或授权时经 ask-human 交还人工。 | 0 | 0 | 0 |
 | `team/architect` | 系统架构师：选型、接口契约、技术路线、架构评审。不写实现，不 merge。 | 0 | 7 | 0 |
@@ -151,9 +148,6 @@ owns: [mcp-role-map]
 | `team/team-consult` | 团队咨询顾问：读实时花名册，给一件事推荐最合适的身份与配套装备，并指出能力缺口。只读，不落卡。 | 0 | 0 | 0 |
 | `team/team-discuss` | 议事主持：中立挑 panel，组织多个身份就一个开放问题轮流辩论，收敛成纪要。不产可执行卡。 | 0 | 0 | 0 |
 | `team/windows-vps-operation` | 通过持久登录的远端 Windows 工作环境完成网页与原生桌面应用操作；统一组织结构化浏览器、Windows UI Automation 和视觉 Computer Use 三个执行面，选择最可靠、最可审查的路径完成操作。不负责机器生命周期、基础设施维护、代码开发或业务内容决策。 | 0 | 0 | 0 |
-| `team/ops` | Internal Role for inspecting and governing Team itself. | 2 | 0 | 0 |
-| `team/ops/inspect` | Read the Team members, their Skills and runtimes. | 0 | 1 | 5 |
-| `team/ops/govern` | Draft, preview, and decide Team changes. | 0 | 1 | 7 |
 | `information` | Ingest, triage and deliver connector events; not document storage. | 0 | 0 | 5 |
 | `automation` | What waits for this person, and the router that keeps watch for them. | 1 | 1 | 5 |
 | `automation/router` | Stand watch for one person: read what arrives in OC, tell them what matters, hand work to worker Agents. | 0 | 0 | 9 |

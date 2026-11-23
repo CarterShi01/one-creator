@@ -25,7 +25,7 @@ _PINS = {
     "one-creator-business/project": "22b2f7484e845169474a45c69f01e9551b11271d1a4da1d3a6beec4a1a7ca6de",
     "one-creator-business/agent": "7ddd8b874212b473809273c663ed78ff02492b5a4e20abf239fdf12c20833d35",
     "one-creator-business/work": "34f6ff60842bc00207e564b8081cafc93c2ecf58aa72554339c31856c9766fbe",
-    "one-creator-business/team": "d88b50e18e06207c6e1df61a7dcc4877d68b895830f6f414d5bdaf91080155de",
+    "one-creator-business/team": "a94261a9404792992ce6d261c6b27c59a59d65a3fc3d3864c5fd0efb3bc0d048",
     "one-creator-business/account": "bf3e00255c80cce4f3a2dd6db9a10e513e3a0b9a5c5a743b71bad7a9d085e8a5",
 }
 

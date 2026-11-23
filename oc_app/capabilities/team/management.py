@@ -1,6 +1,11 @@
-"""Contexture-native Team Ops tree over the Team API."""
+"""Team management: ordinary Tools and Skills directly under the ``team`` root.
 
-from contexture import Role, Skill, Tool
+They read the Team and govern changes through drafts the person approves. They
+used to sit under the ``team/ops/{inspect,govern}`` Roles; they kept their seed
+node ids when they moved, so bindings copied from them still resolve.
+"""
+
+from contexture import Skill, Tool
 
 from oc_app.capabilities.access import services
 
@@ -116,30 +121,14 @@ class DraftGraphStatus(Tool):
         return services(self).team_api.draft_graph_status(draft_id=draft_id)
 
 
-class Inspect(Role):
-    def __init__(self) -> None:
-        super().__init__(name="inspect", description="Read the Team members, their Skills and runtimes.",
-            instructions="Open this Role when you need the current declared Team shape.",
-            skills=[InspectTeam()], tools=[ListRoster(), GetRole(), ListResources(),
-                                          ScopeRoster(), ListHands()])
+def management_skills() -> list[Skill]:
+    return [InspectTeam(), GovernTeam()]
 
 
-class Govern(Role):
-    def __init__(self) -> None:
-        super().__init__(name="govern", description="Draft, preview, and decide Team changes.",
-            instructions=("Create a draft, preview its exact change, and decide it only as the person "
-                          "decided; approval commits and publishes the change."),
-            skills=[GovernTeam()], tools=[CreateDraft(), ListDrafts(), GetDraft(),
-                                         DecideDraft(), ReviewDraftGraph(), DispatchDraftGraph(), DraftGraphStatus()])
+def management_tools() -> list[Tool]:
+    return [ListRoster(), GetRole(), ListResources(), ScopeRoster(), ListHands(),
+            CreateDraft(), ListDrafts(), GetDraft(), DecideDraft(), ReviewDraftGraph(),
+            DispatchDraftGraph(), DraftGraphStatus()]
 
 
-class TeamOps(Role):
-    def __init__(self) -> None:
-        super().__init__(name="ops",
-            description="Internal Role for inspecting and governing Team itself.",
-            instructions=("This is a system meta-Role, not an assignable Profile. The Team changes only "
-                          "through a draft the person approves; approval publishes it."),
-            children=[Inspect(), Govern()])
-
-
-__all__ = ["TeamOps"]
+__all__ = ["management_skills", "management_tools"]

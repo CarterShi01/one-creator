@@ -2,8 +2,8 @@
 
 这个动作只读，不改任何东西，也不提交草案。
 
-1. 用 `team/ops/inspect/list-roster` 读全部成员，用 `team/ops/inspect/list-resources` 看团队已有的能力，
-   用 `team/ops/inspect/list-hands` 看能运行成员的 Agent 种类；需要时用 `team/ops/inspect/get-role` 细看某个成员。
+1. 用 `team/list-roster` 读全部成员，用 `team/list-resources` 看团队已有的能力，
+   用 `team/list-hands` 看能运行成员的 Agent 种类；需要时用 `team/get-role` 细看某个成员。
 2. 看用户实际在做什么：打开 `project` 模块，用其中的 `list-projects` 看用户的项目；再打开 `work` 模块，
    用其中的 `list-tasks` 看任务，特别是没有分配成员、或标明缺少某种能力的任务。用户点名了范围就只看那一部分。
 3. 对照两边，找出：

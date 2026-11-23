@@ -1,5 +1,5 @@
 {
-  "content_digest": "sha256:1cc2b005a09ecf2ebd150bc54c5cfa711ed419292b744df5f99df21c70669b13",
+  "content_digest": "sha256:18375ccca9e7d146cae8e03f9e0af16696470a1a4d012a9281f095e9be9071cb",
   "schema": "oc.mcp-role-map/2",
   "surfaces": [
     {
@@ -12,9 +12,9 @@
           "name": "one-creator",
           "view": "model"
         },
-        "content_digest": "sha256:84f7e64e3fabeee372a8c093fdaea5bca76dc45ead2c6499d3ac91649962f51d",
+        "content_digest": "sha256:47748697ad341792e04d141ec40748926b789bade9d542bfe104f2f043d592d7",
         "counts": {
-          "role": 65,
+          "role": 62,
           "skill": 76,
           "tool": 112
         },
@@ -4968,11 +4968,6 @@
                 "slot": "child"
               },
               {
-                "kind": "role",
-                "ref": "team/ops",
-                "slot": "child"
-              },
-              {
                 "kind": "skill",
                 "ref": "team/consult",
                 "slot": "skill"
@@ -5006,6 +5001,76 @@
                 "kind": "skill",
                 "ref": "team/gaps",
                 "slot": "skill"
+              },
+              {
+                "kind": "skill",
+                "ref": "team/inspect-team",
+                "slot": "skill"
+              },
+              {
+                "kind": "skill",
+                "ref": "team/govern-team-change",
+                "slot": "skill"
+              },
+              {
+                "kind": "tool",
+                "ref": "team/list-roster",
+                "slot": "tool"
+              },
+              {
+                "kind": "tool",
+                "ref": "team/get-role",
+                "slot": "tool"
+              },
+              {
+                "kind": "tool",
+                "ref": "team/list-resources",
+                "slot": "tool"
+              },
+              {
+                "kind": "tool",
+                "ref": "team/scope-roster",
+                "slot": "tool"
+              },
+              {
+                "kind": "tool",
+                "ref": "team/list-hands",
+                "slot": "tool"
+              },
+              {
+                "kind": "tool",
+                "ref": "team/create-draft",
+                "slot": "tool"
+              },
+              {
+                "kind": "tool",
+                "ref": "team/list-drafts",
+                "slot": "tool"
+              },
+              {
+                "kind": "tool",
+                "ref": "team/get-draft",
+                "slot": "tool"
+              },
+              {
+                "kind": "tool",
+                "ref": "team/decide-draft",
+                "slot": "tool"
+              },
+              {
+                "kind": "tool",
+                "ref": "team/review-draft-graph",
+                "slot": "tool"
+              },
+              {
+                "kind": "tool",
+                "ref": "team/dispatch-draft-graph",
+                "slot": "tool"
+              },
+              {
+                "kind": "tool",
+                "ref": "team/draft-graph-status",
+                "slot": "tool"
               }
             ],
             "name": "team",
@@ -5018,8 +5083,8 @@
             },
             "ref": "team",
             "role": {
-              "authored_instructions": "每个 Profile 子节点本身就是 Contexture Role 声明，不复制为业务实体。内部 Team 运营沿 ops 的 inspect/govern 渐进披露；Task 自动领取仍由 Automation Policy 管理。",
-              "effective_instructions": "每个 Profile 子节点本身就是 Contexture Role 声明，不复制为业务实体。内部 Team 运营沿 ops 的 inspect/govern 渐进披露；Task 自动领取仍由 Automation Policy 管理。",
+              "authored_instructions": "每个 Profile 子节点本身就是 Contexture Role 声明，不复制为业务实体。读团队用 `inspect-team` 与 list-roster、get-role 等 Tool；改团队只经人批准的草案，按 `govern-team-change` 办；Task 自动领取仍由 Automation Policy 管理。",
+              "effective_instructions": "每个 Profile 子节点本身就是 Contexture Role 声明，不复制为业务实体。读团队用 `inspect-team` 与 list-roster、get-role 等 Tool；改团队只经人批准的草案，按 `govern-team-change` 办；Task 自动领取仍由 Automation Policy 管理。",
               "post_process_ref": null,
               "pre_process_ref": null
             },
@@ -6923,89 +6988,180 @@
           },
           {
             "dependents": [],
-            "description": "Internal Role for inspecting and governing Team itself.",
+            "description": "Help the person decide who in the Team suits a piece of work and what is missing.",
             "extensions": {},
-            "kind": "role",
-            "members": [
-              {
-                "kind": "role",
-                "ref": "team/ops/inspect",
-                "slot": "child"
-              },
-              {
-                "kind": "role",
-                "ref": "team/ops/govern",
-                "slot": "child"
-              }
-            ],
-            "name": "ops",
+            "kind": "skill",
+            "members": [],
+            "name": "consult",
             "ordinal": 38,
             "parent_ref": "team",
             "plane": "model",
             "presentation": null,
-            "ref": "team/ops",
-            "role": {
-              "authored_instructions": "This is a system meta-Role, not an assignable Profile. The Team changes only through a draft the person approves; approval publishes it.",
-              "effective_instructions": "This is a system meta-Role, not an assignable Profile. The Team changes only through a draft the person approves; approval publishes it.",
-              "post_process_ref": null,
-              "pre_process_ref": null
+            "ref": "team/consult",
+            "role": null,
+            "skill": {
+              "authored_instructions": "> 这是 OC 的动作 `team/consult`。OC 自己不做任何事，下面每一步都由你通过 OC 的工具完成。\n> 开始前用一句话告诉用户你要做什么。写入任何内容之前，先把将要新增、修改的内容完整列给用户，得到明确同意后才写；用户没有同意的部分不写。OC 的工具不能删除内容：需要删除时只列出建议，由用户自己处理。\n> 做完后用几句普通人能看懂的话说明：改了什么、放在哪里、还有什么没做。\n\n# 问问团队：这件事适合由谁来做\n\n这个动作只读，不改任何东西，也不建任务。\n\n1. 问清楚用户要做的是什么事。\n2. 用 `team/list-roster` 看团队里有哪些角色；范围明确时用 `team/scope-roster` 缩小。\n3. 对最相关的两三个角色，用 `team/get-role` 看它会什么，\n   用 `team/list-resources` 和 `team/list-hands` 看它用得上什么。\n4. 告诉用户：最合适的是谁、为什么；有没有需要搭配的角色；团队现在缺什么。\n   没有合适的角色就直说，不要硬配一个。\n5. 用户想把这件事落成任务时，告诉用户可以用 `work/plan`。",
+              "effective_instructions": "> 这是 OC 的动作 `team/consult`。OC 自己不做任何事，下面每一步都由你通过 OC 的工具完成。\n> 开始前用一句话告诉用户你要做什么。写入任何内容之前，先把将要新增、修改的内容完整列给用户，得到明确同意后才写；用户没有同意的部分不写。OC 的工具不能删除内容：需要删除时只列出建议，由用户自己处理。\n> 做完后用几句普通人能看懂的话说明：改了什么、放在哪里、还有什么没做。\n\n# 问问团队：这件事适合由谁来做\n\n这个动作只读，不改任何东西，也不建任务。\n\n1. 问清楚用户要做的是什么事。\n2. 用 `team/list-roster` 看团队里有哪些角色；范围明确时用 `team/scope-roster` 缩小。\n3. 对最相关的两三个角色，用 `team/get-role` 看它会什么，\n   用 `team/list-resources` 和 `team/list-hands` 看它用得上什么。\n4. 告诉用户：最合适的是谁、为什么；有没有需要搭配的角色；团队现在缺什么。\n   没有合适的角色就直说，不要硬配一个。\n5. 用户想把这件事落成任务时，告诉用户可以用 `work/plan`。"
             },
-            "skill": null,
             "tool": null,
-            "uses": []
+            "uses": [
+              "team/list-roster",
+              "team/scope-roster",
+              "team/get-role",
+              "team/list-resources",
+              "team/list-hands"
+            ]
           },
           {
             "dependents": [],
-            "description": "Read the Team members, their Skills and runtimes.",
+            "description": "Propose turning a method that proved useful into a Team ability, as a draft the person decides on.",
             "extensions": {},
-            "kind": "role",
-            "members": [
-              {
-                "kind": "skill",
-                "ref": "team/ops/inspect/inspect-team",
-                "slot": "skill"
-              },
-              {
-                "kind": "tool",
-                "ref": "team/ops/inspect/list-roster",
-                "slot": "tool"
-              },
-              {
-                "kind": "tool",
-                "ref": "team/ops/inspect/get-role",
-                "slot": "tool"
-              },
-              {
-                "kind": "tool",
-                "ref": "team/ops/inspect/list-resources",
-                "slot": "tool"
-              },
-              {
-                "kind": "tool",
-                "ref": "team/ops/inspect/scope-roster",
-                "slot": "tool"
-              },
-              {
-                "kind": "tool",
-                "ref": "team/ops/inspect/list-hands",
-                "slot": "tool"
-              }
-            ],
-            "name": "inspect",
-            "ordinal": 0,
-            "parent_ref": "team/ops",
+            "kind": "skill",
+            "members": [],
+            "name": "capture",
+            "ordinal": 39,
+            "parent_ref": "team",
             "plane": "model",
             "presentation": null,
-            "ref": "team/ops/inspect",
-            "role": {
-              "authored_instructions": "Open this Role when you need the current declared Team shape.",
-              "effective_instructions": "Open this Role when you need the current declared Team shape.",
-              "post_process_ref": null,
-              "pre_process_ref": null
+            "ref": "team/capture",
+            "role": null,
+            "skill": {
+              "authored_instructions": "> 这是 OC 的动作 `team/capture`。OC 自己不做任何事，下面每一步都由你通过 OC 的工具完成。\n> 开始前用一句话告诉用户你要做什么。写入任何内容之前，先把将要新增、修改的内容完整列给用户，得到明确同意后才写；用户没有同意的部分不写。OC 的工具不能删除内容：需要删除时只列出建议，由用户自己处理。\n> 做完后用几句普通人能看懂的话说明：改了什么、放在哪里、还有什么没做。\n\n# 沉淀能力：把证明有用的方法变成团队能力的草案\n\n这个动作只产生一份草案。草案不会直接改动团队，要由用户在 OC 里决定是否采纳；用户批准后，改动才生效。\n\n1. 和用户确认要沉淀的是哪个方法：它解决什么问题、在什么情况下用、步骤是什么。\n   只在这一次碰巧有用、换个场合不成立的方法，建议用户不要沉淀。\n2. 用 `team/list-roster` 和 `team/list-resources` 看团队是否已经有相同或相近的能力；\n   用 `team/list-drafts` 看是否已有类似的草案。已经有的就告诉用户，不重复提。\n3. 决定草案做哪一种改动，优先前两种：\n   - `add_skill`：给已有成员加一项能力；\n   - `update_skill`：改写已有成员的一项能力；\n   - `add_profile`：新增一个成员（它会以「培养中」出现在团队列表里，批准后成为正式成员）。\n4. 写草案正文。正文必须是下面这种格式的一份 YAML，否则 OC 不接收：\n\n   ```yaml\n   schema: oc.team-graph-draft/1\n   op: add_skill\n   profile: dev                 # 成员名，用 list-roster 里的名字\n   skill: review-diff           # 新能力的名字：小写字母、数字和连字符\n   description: 合并前审一遍改动，找出风险和漏测\n   instructions: |\n     在什么情况下用：……\n     怎么做：\n     1. ……\n     2. ……\n     为什么这样做：……\n     出处：这次会话里证明有效的做法。\n   ```\n\n   - `update_skill` 的字段和 `add_skill` 相同，`skill` 写已有能力的名字，`description`、`instructions` 写改后的全文；\n   - `add_profile` 不写 `skill`，写 `profile`（新成员名）、`hand`（由哪种 Agent 来做，如 `claude-code`、`codex`）、\n     `description`、`instructions`，可选 `project`；\n   - 不要加这里没有列出的字段。\n5. 把草案完整列给用户：改动的种类、成员、名称、正文、理由、预期效果。\n6. 用户同意后，用 `team/create-draft` 提交：`body` 填第 4 步的 YAML，`name` 填能力名或新成员名，\n   `target_scope` 填 `resource`（加能力、改能力）或 `role`（新成员），`kind` 填 `skill` 或 `role`，\n   `title`、`reason`、`effect` 用普通中文写清楚。OC 退回时按它给出的原因改正后再提交。\n7. 告诉用户草案已提交，在 OC 的「团队」页面右侧「待决定」里可以查看并决定；批准前团队不会有任何变化。",
+              "effective_instructions": "> 这是 OC 的动作 `team/capture`。OC 自己不做任何事，下面每一步都由你通过 OC 的工具完成。\n> 开始前用一句话告诉用户你要做什么。写入任何内容之前，先把将要新增、修改的内容完整列给用户，得到明确同意后才写；用户没有同意的部分不写。OC 的工具不能删除内容：需要删除时只列出建议，由用户自己处理。\n> 做完后用几句普通人能看懂的话说明：改了什么、放在哪里、还有什么没做。\n\n# 沉淀能力：把证明有用的方法变成团队能力的草案\n\n这个动作只产生一份草案。草案不会直接改动团队，要由用户在 OC 里决定是否采纳；用户批准后，改动才生效。\n\n1. 和用户确认要沉淀的是哪个方法：它解决什么问题、在什么情况下用、步骤是什么。\n   只在这一次碰巧有用、换个场合不成立的方法，建议用户不要沉淀。\n2. 用 `team/list-roster` 和 `team/list-resources` 看团队是否已经有相同或相近的能力；\n   用 `team/list-drafts` 看是否已有类似的草案。已经有的就告诉用户，不重复提。\n3. 决定草案做哪一种改动，优先前两种：\n   - `add_skill`：给已有成员加一项能力；\n   - `update_skill`：改写已有成员的一项能力；\n   - `add_profile`：新增一个成员（它会以「培养中」出现在团队列表里，批准后成为正式成员）。\n4. 写草案正文。正文必须是下面这种格式的一份 YAML，否则 OC 不接收：\n\n   ```yaml\n   schema: oc.team-graph-draft/1\n   op: add_skill\n   profile: dev                 # 成员名，用 list-roster 里的名字\n   skill: review-diff           # 新能力的名字：小写字母、数字和连字符\n   description: 合并前审一遍改动，找出风险和漏测\n   instructions: |\n     在什么情况下用：……\n     怎么做：\n     1. ……\n     2. ……\n     为什么这样做：……\n     出处：这次会话里证明有效的做法。\n   ```\n\n   - `update_skill` 的字段和 `add_skill` 相同，`skill` 写已有能力的名字，`description`、`instructions` 写改后的全文；\n   - `add_profile` 不写 `skill`，写 `profile`（新成员名）、`hand`（由哪种 Agent 来做，如 `claude-code`、`codex`）、\n     `description`、`instructions`，可选 `project`；\n   - 不要加这里没有列出的字段。\n5. 把草案完整列给用户：改动的种类、成员、名称、正文、理由、预期效果。\n6. 用户同意后，用 `team/create-draft` 提交：`body` 填第 4 步的 YAML，`name` 填能力名或新成员名，\n   `target_scope` 填 `resource`（加能力、改能力）或 `role`（新成员），`kind` 填 `skill` 或 `role`，\n   `title`、`reason`、`effect` 用普通中文写清楚。OC 退回时按它给出的原因改正后再提交。\n7. 告诉用户草案已提交，在 OC 的「团队」页面右侧「待决定」里可以查看并决定；批准前团队不会有任何变化。"
             },
-            "skill": null,
             "tool": null,
-            "uses": []
+            "uses": [
+              "team/list-roster",
+              "team/list-resources",
+              "team/list-drafts",
+              "team/create-draft"
+            ]
+          },
+          {
+            "dependents": [],
+            "description": "Propose adding a method that proved useful to one Team member as a Skill, as a draft the person decides on.",
+            "extensions": {},
+            "kind": "skill",
+            "members": [],
+            "name": "capture-member",
+            "ordinal": 40,
+            "parent_ref": "team",
+            "plane": "model",
+            "presentation": null,
+            "ref": "team/capture-member",
+            "role": null,
+            "skill": {
+              "authored_instructions": "> 这是 OC 的动作 `team/capture-member`。OC 自己不做任何事，下面每一步都由你通过 OC 的工具完成。\n> 开始前用一句话告诉用户你要做什么。写入任何内容之前，先把将要新增、修改的内容完整列给用户，得到明确同意后才写；用户没有同意的部分不写。OC 的工具不能删除内容：需要删除时只列出建议，由用户自己处理。\n> 做完后用几句普通人能看懂的话说明：改了什么、放在哪里、还有什么没做。\n\n# 给它沉淀能力：把证明有用的方法变成这个成员的一项能力的草案\n\n用户点名的就是这一个成员。这个动作只产生一份草案，草案不会直接改动团队；用户在 OC 里批准后，这个成员才多出这项能力。\n做法与 `team/capture` 相同，只是落点固定为这一个成员。\n\n1. 用 `team/get-role` 读这个成员：它负责什么、已经会哪些能力。找不到就停下来告诉用户。\n2. 和用户确认要沉淀的是哪个方法：它解决什么问题、在什么情况下用、步骤是什么。\n   只在这一次碰巧有用、换个场合不成立的方法，建议用户不要沉淀；明显不属于这个成员职责的方法，建议用户改用 `team/capture`。\n3. 这个成员已有相同或相近的能力时，改写那项能力（`update_skill`），不要再加一项；\n   用 `team/list-drafts` 看是否已有类似的草案，已经有的就告诉用户，不重复提。\n4. 写草案正文。正文必须是下面这种格式的一份 YAML，否则 OC 不接收：\n\n   ```yaml\n   schema: oc.team-graph-draft/1\n   op: add_skill                # 改写已有能力时写 update_skill\n   profile: dev                 # 就是这个成员的名字\n   skill: review-diff           # 能力的名字：小写字母、数字和连字符\n   description: 合并前审一遍改动，找出风险和漏测\n   instructions: |\n     在什么情况下用：……\n     怎么做：\n     1. ……\n     2. ……\n     为什么这样做：……\n     出处：这次会话里证明有效的做法。\n   ```\n\n   不要加这里没有列出的字段。\n5. 把草案完整列给用户：改动的种类、成员、能力名、正文、理由、预期效果。\n6. 用户同意后，用 `team/create-draft` 提交：`body` 填第 4 步的 YAML，`name` 填能力名，\n   `target_scope` 填 `resource`，`kind` 填 `skill`，`title`、`reason`、`effect` 用普通中文写清楚。\n   OC 退回时按它给出的原因改正后再提交。\n7. 告诉用户草案已提交，在 OC 的「团队」页面右侧「待决定」里可以查看并决定；批准前这个成员不会有任何变化。",
+              "effective_instructions": "> 这是 OC 的动作 `team/capture-member`。OC 自己不做任何事，下面每一步都由你通过 OC 的工具完成。\n> 开始前用一句话告诉用户你要做什么。写入任何内容之前，先把将要新增、修改的内容完整列给用户，得到明确同意后才写；用户没有同意的部分不写。OC 的工具不能删除内容：需要删除时只列出建议，由用户自己处理。\n> 做完后用几句普通人能看懂的话说明：改了什么、放在哪里、还有什么没做。\n\n# 给它沉淀能力：把证明有用的方法变成这个成员的一项能力的草案\n\n用户点名的就是这一个成员。这个动作只产生一份草案，草案不会直接改动团队；用户在 OC 里批准后，这个成员才多出这项能力。\n做法与 `team/capture` 相同，只是落点固定为这一个成员。\n\n1. 用 `team/get-role` 读这个成员：它负责什么、已经会哪些能力。找不到就停下来告诉用户。\n2. 和用户确认要沉淀的是哪个方法：它解决什么问题、在什么情况下用、步骤是什么。\n   只在这一次碰巧有用、换个场合不成立的方法，建议用户不要沉淀；明显不属于这个成员职责的方法，建议用户改用 `team/capture`。\n3. 这个成员已有相同或相近的能力时，改写那项能力（`update_skill`），不要再加一项；\n   用 `team/list-drafts` 看是否已有类似的草案，已经有的就告诉用户，不重复提。\n4. 写草案正文。正文必须是下面这种格式的一份 YAML，否则 OC 不接收：\n\n   ```yaml\n   schema: oc.team-graph-draft/1\n   op: add_skill                # 改写已有能力时写 update_skill\n   profile: dev                 # 就是这个成员的名字\n   skill: review-diff           # 能力的名字：小写字母、数字和连字符\n   description: 合并前审一遍改动，找出风险和漏测\n   instructions: |\n     在什么情况下用：……\n     怎么做：\n     1. ……\n     2. ……\n     为什么这样做：……\n     出处：这次会话里证明有效的做法。\n   ```\n\n   不要加这里没有列出的字段。\n5. 把草案完整列给用户：改动的种类、成员、能力名、正文、理由、预期效果。\n6. 用户同意后，用 `team/create-draft` 提交：`body` 填第 4 步的 YAML，`name` 填能力名，\n   `target_scope` 填 `resource`，`kind` 填 `skill`，`title`、`reason`、`effect` 用普通中文写清楚。\n   OC 退回时按它给出的原因改正后再提交。\n7. 告诉用户草案已提交，在 OC 的「团队」页面右侧「待决定」里可以查看并决定；批准前这个成员不会有任何变化。"
+            },
+            "tool": null,
+            "uses": [
+              "team/get-role",
+              "team/list-drafts",
+              "team/create-draft"
+            ]
+          },
+          {
+            "dependents": [],
+            "description": "Propose a new Team member for a need the person describes, as an add_profile draft they decide on.",
+            "extensions": {},
+            "kind": "skill",
+            "members": [],
+            "name": "hire",
+            "ordinal": 41,
+            "parent_ref": "team",
+            "plane": "model",
+            "presentation": null,
+            "ref": "team/hire",
+            "role": null,
+            "skill": {
+              "authored_instructions": "> 这是 OC 的动作 `team/hire`。OC 自己不做任何事，下面每一步都由你通过 OC 的工具完成。\n> 开始前用一句话告诉用户你要做什么。写入任何内容之前，先把将要新增、修改的内容完整列给用户，得到明确同意后才写；用户没有同意的部分不写。OC 的工具不能删除内容：需要删除时只列出建议，由用户自己处理。\n> 做完后用几句普通人能看懂的话说明：改了什么、放在哪里、还有什么没做。\n\n# 招新成员：按用户说的需要，提一个新成员的草案\n\n这个动作只产生一份草案。新成员会以「培养中」出现在团队列表里，用户在 OC 里批准后才成为正式成员。\n\n1. 问清楚用户缺的是什么样的成员：要它做哪类事、在什么情况下找它、做到什么程度算好、由哪种 Agent 来做。\n2. 用 `team/list-roster` 看团队现有成员；用 `team/scope-roster` 缩小范围，\n   对最相近的两三个用 `team/get-role` 看它会什么。用 `team/list-drafts` 看是否已有类似的草案。\n3. 已经有相近的成员时先告诉用户：也许给它加一项能力就够了（那用 `team/capture`），问用户还要不要新招。\n   已有类似草案时告诉用户去决定那一份，不重复提。\n4. 用 `team/list-hands` 看有哪些可以运行成员的 Agent 种类，`hand` 只能从里面选。\n   需要现成的技能或工具时，用 `team/list-resources` 查团队里已有的，写进说明里，不要编造。\n5. 写草案正文。正文必须是下面这种格式的一份 YAML，否则 OC 不接收：\n\n   ```yaml\n   schema: oc.team-graph-draft/1\n   op: add_profile\n   profile: market-analyst       # 新成员名：小写字母、数字和连字符，不能和现有成员重名\n   hand: claude-code             # 由哪种 Agent 来做，用 list-hands 里的名字\n   description: 做市场和竞品分析，给出有出处的结论\n   instructions: |\n     职责：……\n     什么时候找它：……\n     怎么做：\n     1. ……\n     2. ……\n     不做什么：……\n   ```\n\n   可选 `project`（只服务某个项目时写项目的 slug）。不要加这里没有列出的字段。\n6. 把草案完整列给用户：成员名、由谁来做、职责、什么时候用、正文、为什么需要它。\n7. 用户同意后，用 `team/create-draft` 提交：`body` 填第 5 步的 YAML，`name` 填新成员名，\n   `target_scope` 填 `role`，`kind` 填 `role`，`title`、`reason`、`effect` 用普通中文写清楚。\n   OC 退回时按它给出的原因改正后再提交。\n8. 告诉用户：新成员以「培养中」出现在 OC 的「团队」列表里，在右侧「待决定」里批准后成为正式成员；批准前团队不会有任何变化。",
+              "effective_instructions": "> 这是 OC 的动作 `team/hire`。OC 自己不做任何事，下面每一步都由你通过 OC 的工具完成。\n> 开始前用一句话告诉用户你要做什么。写入任何内容之前，先把将要新增、修改的内容完整列给用户，得到明确同意后才写；用户没有同意的部分不写。OC 的工具不能删除内容：需要删除时只列出建议，由用户自己处理。\n> 做完后用几句普通人能看懂的话说明：改了什么、放在哪里、还有什么没做。\n\n# 招新成员：按用户说的需要，提一个新成员的草案\n\n这个动作只产生一份草案。新成员会以「培养中」出现在团队列表里，用户在 OC 里批准后才成为正式成员。\n\n1. 问清楚用户缺的是什么样的成员：要它做哪类事、在什么情况下找它、做到什么程度算好、由哪种 Agent 来做。\n2. 用 `team/list-roster` 看团队现有成员；用 `team/scope-roster` 缩小范围，\n   对最相近的两三个用 `team/get-role` 看它会什么。用 `team/list-drafts` 看是否已有类似的草案。\n3. 已经有相近的成员时先告诉用户：也许给它加一项能力就够了（那用 `team/capture`），问用户还要不要新招。\n   已有类似草案时告诉用户去决定那一份，不重复提。\n4. 用 `team/list-hands` 看有哪些可以运行成员的 Agent 种类，`hand` 只能从里面选。\n   需要现成的技能或工具时，用 `team/list-resources` 查团队里已有的，写进说明里，不要编造。\n5. 写草案正文。正文必须是下面这种格式的一份 YAML，否则 OC 不接收：\n\n   ```yaml\n   schema: oc.team-graph-draft/1\n   op: add_profile\n   profile: market-analyst       # 新成员名：小写字母、数字和连字符，不能和现有成员重名\n   hand: claude-code             # 由哪种 Agent 来做，用 list-hands 里的名字\n   description: 做市场和竞品分析，给出有出处的结论\n   instructions: |\n     职责：……\n     什么时候找它：……\n     怎么做：\n     1. ……\n     2. ……\n     不做什么：……\n   ```\n\n   可选 `project`（只服务某个项目时写项目的 slug）。不要加这里没有列出的字段。\n6. 把草案完整列给用户：成员名、由谁来做、职责、什么时候用、正文、为什么需要它。\n7. 用户同意后，用 `team/create-draft` 提交：`body` 填第 5 步的 YAML，`name` 填新成员名，\n   `target_scope` 填 `role`，`kind` 填 `role`，`title`、`reason`、`effect` 用普通中文写清楚。\n   OC 退回时按它给出的原因改正后再提交。\n8. 告诉用户：新成员以「培养中」出现在 OC 的「团队」列表里，在右侧「待决定」里批准后成为正式成员；批准前团队不会有任何变化。"
+            },
+            "tool": null,
+            "uses": [
+              "team/list-roster",
+              "team/scope-roster",
+              "team/get-role",
+              "team/list-resources",
+              "team/list-hands",
+              "team/list-drafts",
+              "team/create-draft"
+            ]
+          },
+          {
+            "dependents": [],
+            "description": "Do the person's piece of work as one Team member, following that member's instructions.",
+            "extensions": {},
+            "kind": "skill",
+            "members": [],
+            "name": "assign",
+            "ordinal": 42,
+            "parent_ref": "team",
+            "plane": "model",
+            "presentation": null,
+            "ref": "team/assign",
+            "role": null,
+            "skill": {
+              "authored_instructions": "> 这是 OC 的动作 `team/assign`。OC 自己不做任何事，下面每一步都由你通过 OC 的工具完成。\n> 开始前用一句话告诉用户你要做什么。写入任何内容之前，先把将要新增、修改的内容完整列给用户，得到明确同意后才写；用户没有同意的部分不写。OC 的工具不能删除内容：需要删除时只列出建议，由用户自己处理。\n> 做完后用几句普通人能看懂的话说明：改了什么、放在哪里、还有什么没做。\n\n# 让它来做：请团队里的这个成员来做用户手上的事\n\n用户点名的就是这一个成员。你以这个成员的身份、按它的说明去做；这个动作本身不改 OC 里的任何东西。\n\n1. 用 `team/get-role` 读这个成员：它负责什么、什么时候用、会哪些能力、由哪种 Agent 来做。\n   找不到就用 `team/list-roster` 列出相近的成员让用户选。\n2. 问清楚用户要它做的是什么事。这件事明显不在它的职责里时直说，建议用户用 `team/consult` 问问谁更合适。\n3. 打开这个成员（`team/<成员名>`），读它的完整说明；做事时用到它的哪项能力，就打开那项能力，照着做。\n   成员的说明和用户这次的要求冲突时，先问用户。\n4. 开始前告诉用户你将以这个成员的方式怎么做；用户同意后再动手。\n5. 这件事大到要分几步、或要交给别的 Agent 接着做时，告诉用户可以用 `work/plan` 把它拆成任务并指定这个成员；不要自己建任务。\n6. 做完后说明：做了什么、结果在哪里、还有什么没做完。",
+              "effective_instructions": "> 这是 OC 的动作 `team/assign`。OC 自己不做任何事，下面每一步都由你通过 OC 的工具完成。\n> 开始前用一句话告诉用户你要做什么。写入任何内容之前，先把将要新增、修改的内容完整列给用户，得到明确同意后才写；用户没有同意的部分不写。OC 的工具不能删除内容：需要删除时只列出建议，由用户自己处理。\n> 做完后用几句普通人能看懂的话说明：改了什么、放在哪里、还有什么没做。\n\n# 让它来做：请团队里的这个成员来做用户手上的事\n\n用户点名的就是这一个成员。你以这个成员的身份、按它的说明去做；这个动作本身不改 OC 里的任何东西。\n\n1. 用 `team/get-role` 读这个成员：它负责什么、什么时候用、会哪些能力、由哪种 Agent 来做。\n   找不到就用 `team/list-roster` 列出相近的成员让用户选。\n2. 问清楚用户要它做的是什么事。这件事明显不在它的职责里时直说，建议用户用 `team/consult` 问问谁更合适。\n3. 打开这个成员（`team/<成员名>`），读它的完整说明；做事时用到它的哪项能力，就打开那项能力，照着做。\n   成员的说明和用户这次的要求冲突时，先问用户。\n4. 开始前告诉用户你将以这个成员的方式怎么做；用户同意后再动手。\n5. 这件事大到要分几步、或要交给别的 Agent 接着做时，告诉用户可以用 `work/plan` 把它拆成任务并指定这个成员；不要自己建任务。\n6. 做完后说明：做了什么、结果在哪里、还有什么没做完。"
+            },
+            "tool": null,
+            "uses": [
+              "team/get-role",
+              "team/list-roster"
+            ]
+          },
+          {
+            "dependents": [],
+            "description": "Tidy the Team: overlapping members, unclear or stale instructions, as drafts the person decides on.",
+            "extensions": {},
+            "kind": "skill",
+            "members": [],
+            "name": "organize",
+            "ordinal": 43,
+            "parent_ref": "team",
+            "plane": "model",
+            "presentation": null,
+            "ref": "team/organize",
+            "role": null,
+            "skill": {
+              "authored_instructions": "> 这是 OC 的动作 `team/organize`。OC 自己不做任何事，下面每一步都由你通过 OC 的工具完成。\n> 开始前用一句话告诉用户你要做什么。写入任何内容之前，先把将要新增、修改的内容完整列给用户，得到明确同意后才写；用户没有同意的部分不写。OC 的工具不能删除内容：需要删除时只列出建议，由用户自己处理。\n> 做完后用几句普通人能看懂的话说明：改了什么、放在哪里、还有什么没做。\n\n# 整理团队：让成员和能力清楚、不重复\n\n改动都以草案提出，用户在 OC 里批准后才生效。OC 的工具不能删除成员或能力，需要删除的只列出建议。\n\n1. 用 `team/list-roster` 读全部成员，对需要细看的用 `team/get-role` 读它的说明和能力；\n   用 `team/list-resources` 看团队里的能力和工具；用 `team/list-drafts` 看还在等决定的草案。\n2. 找出这几类问题：\n   - 两个成员职责重叠，或者同一项能力写在几个成员名下又各说各的；\n   - 说明写不清楚：看不出负责什么、什么时候该找它；\n   - 能力的说明过时，或和成员的职责对不上；\n   - 已经没人用、或指向不存在的东西的成员和能力。\n3. 给用户一份整理方案，每一项说明：是哪个成员或能力、有什么问题、打算怎么改。只改需要改的，不为整齐而重写。\n   拿不准的列为「请你决定」；要删除的只写建议。\n4. 用户同意后，每一项改动提交一份草案，用 `team/create-draft`。正文是一份 YAML，格式必须是：\n   - 改成员的说明：`schema: oc.team-graph-draft/1`、`op: update_profile`、`profile`（成员名）、`description`、`instructions`（改后的全文）；\n   - 改一项能力：`schema: oc.team-graph-draft/1`、`op: update_skill`、`profile`、`skill`（已有能力名）、`description`、`instructions`（改后的全文）。\n   不要加别的字段。`name` 填成员名或能力名，`target_scope` 填 `role`（改成员）或 `resource`（改能力），\n   `kind` 填 `role` 或 `skill`，`title`、`reason`、`effect` 用普通中文写清楚。OC 退回时按它给出的原因改正后再提交。\n5. 告诉用户提交了几份草案，在 OC 的「团队」页面右侧「待决定」里逐份决定；还列出建议用户自己处理的删除项。",
+              "effective_instructions": "> 这是 OC 的动作 `team/organize`。OC 自己不做任何事，下面每一步都由你通过 OC 的工具完成。\n> 开始前用一句话告诉用户你要做什么。写入任何内容之前，先把将要新增、修改的内容完整列给用户，得到明确同意后才写；用户没有同意的部分不写。OC 的工具不能删除内容：需要删除时只列出建议，由用户自己处理。\n> 做完后用几句普通人能看懂的话说明：改了什么、放在哪里、还有什么没做。\n\n# 整理团队：让成员和能力清楚、不重复\n\n改动都以草案提出，用户在 OC 里批准后才生效。OC 的工具不能删除成员或能力，需要删除的只列出建议。\n\n1. 用 `team/list-roster` 读全部成员，对需要细看的用 `team/get-role` 读它的说明和能力；\n   用 `team/list-resources` 看团队里的能力和工具；用 `team/list-drafts` 看还在等决定的草案。\n2. 找出这几类问题：\n   - 两个成员职责重叠，或者同一项能力写在几个成员名下又各说各的；\n   - 说明写不清楚：看不出负责什么、什么时候该找它；\n   - 能力的说明过时，或和成员的职责对不上；\n   - 已经没人用、或指向不存在的东西的成员和能力。\n3. 给用户一份整理方案，每一项说明：是哪个成员或能力、有什么问题、打算怎么改。只改需要改的，不为整齐而重写。\n   拿不准的列为「请你决定」；要删除的只写建议。\n4. 用户同意后，每一项改动提交一份草案，用 `team/create-draft`。正文是一份 YAML，格式必须是：\n   - 改成员的说明：`schema: oc.team-graph-draft/1`、`op: update_profile`、`profile`（成员名）、`description`、`instructions`（改后的全文）；\n   - 改一项能力：`schema: oc.team-graph-draft/1`、`op: update_skill`、`profile`、`skill`（已有能力名）、`description`、`instructions`（改后的全文）。\n   不要加别的字段。`name` 填成员名或能力名，`target_scope` 填 `role`（改成员）或 `resource`（改能力），\n   `kind` 填 `role` 或 `skill`，`title`、`reason`、`effect` 用普通中文写清楚。OC 退回时按它给出的原因改正后再提交。\n5. 告诉用户提交了几份草案，在 OC 的「团队」页面右侧「待决定」里逐份决定；还列出建议用户自己处理的删除项。"
+            },
+            "tool": null,
+            "uses": [
+              "team/list-roster",
+              "team/get-role",
+              "team/list-resources",
+              "team/list-drafts",
+              "team/create-draft"
+            ]
+          },
+          {
+            "dependents": [],
+            "description": "Compare the Team with the person's Projects and Tasks and report missing members and abilities; read only.",
+            "extensions": {},
+            "kind": "skill",
+            "members": [],
+            "name": "gaps",
+            "ordinal": 44,
+            "parent_ref": "team",
+            "plane": "model",
+            "presentation": null,
+            "ref": "team/gaps",
+            "role": null,
+            "skill": {
+              "authored_instructions": "> 这是 OC 的动作 `team/gaps`。OC 自己不做任何事，下面每一步都由你通过 OC 的工具完成。\n> 开始前用一句话告诉用户你要做什么。写入任何内容之前，先把将要新增、修改的内容完整列给用户，得到明确同意后才写；用户没有同意的部分不写。OC 的工具不能删除内容：需要删除时只列出建议，由用户自己处理。\n> 做完后用几句普通人能看懂的话说明：改了什么、放在哪里、还有什么没做。\n\n# 盘点缺什么：看看团队还缺哪些成员和能力\n\n这个动作只读，不改任何东西，也不提交草案。\n\n1. 用 `team/list-roster` 读全部成员，用 `team/list-resources` 看团队已有的能力，\n   用 `team/list-hands` 看能运行成员的 Agent 种类；需要时用 `team/get-role` 细看某个成员。\n2. 看用户实际在做什么：打开 `project` 模块，用其中的 `list-projects` 看用户的项目；再打开 `work` 模块，\n   用其中的 `list-tasks` 看任务，特别是没有分配成员、或标明缺少某种能力的任务。用户点名了范围就只看那一部分。\n3. 对照两边，找出：\n   - 经常要做、却没有成员负责的事；\n   - 有成员负责、但缺少关键能力的；\n   - 只有一种 Agent 能做、换个 Agent 就没人做的。\n   每一条都要能指回具体的项目或任务；指不回去的不要写。\n4. 告诉用户缺什么、为什么这么判断、先补哪个最值。没有明显缺口就直说。\n5. 用户想补的时候，告诉用户：缺成员用 `team/hire`，缺能力用 `team/capture`；不要自己去做。",
+              "effective_instructions": "> 这是 OC 的动作 `team/gaps`。OC 自己不做任何事，下面每一步都由你通过 OC 的工具完成。\n> 开始前用一句话告诉用户你要做什么。写入任何内容之前，先把将要新增、修改的内容完整列给用户，得到明确同意后才写；用户没有同意的部分不写。OC 的工具不能删除内容：需要删除时只列出建议，由用户自己处理。\n> 做完后用几句普通人能看懂的话说明：改了什么、放在哪里、还有什么没做。\n\n# 盘点缺什么：看看团队还缺哪些成员和能力\n\n这个动作只读，不改任何东西，也不提交草案。\n\n1. 用 `team/list-roster` 读全部成员，用 `team/list-resources` 看团队已有的能力，\n   用 `team/list-hands` 看能运行成员的 Agent 种类；需要时用 `team/get-role` 细看某个成员。\n2. 看用户实际在做什么：打开 `project` 模块，用其中的 `list-projects` 看用户的项目；再打开 `work` 模块，\n   用其中的 `list-tasks` 看任务，特别是没有分配成员、或标明缺少某种能力的任务。用户点名了范围就只看那一部分。\n3. 对照两边，找出：\n   - 经常要做、却没有成员负责的事；\n   - 有成员负责、但缺少关键能力的；\n   - 只有一种 Agent 能做、换个 Agent 就没人做的。\n   每一条都要能指回具体的项目或任务；指不回去的不要写。\n4. 告诉用户缺什么、为什么这么判断、先补哪个最值。没有明显缺口就直说。\n5. 用户想补的时候，告诉用户：缺成员用 `team/hire`，缺能力用 `team/capture`；不要自己去做。"
+            },
+            "tool": null,
+            "uses": [
+              "team/list-roster",
+              "team/get-role",
+              "team/list-resources",
+              "team/list-hands"
+            ]
           },
           {
             "dependents": [],
@@ -7014,15 +7170,35 @@
             "kind": "skill",
             "members": [],
             "name": "inspect-team",
-            "ordinal": 0,
-            "parent_ref": "team/ops/inspect",
+            "ordinal": 45,
+            "parent_ref": "team",
             "plane": "model",
             "presentation": null,
-            "ref": "team/ops/inspect/inspect-team",
+            "ref": "team/inspect-team",
             "role": null,
             "skill": {
               "authored_instructions": "Read the current members and their Skills before proposing any Team change.",
               "effective_instructions": "Read the current members and their Skills before proposing any Team change."
+            },
+            "tool": null,
+            "uses": []
+          },
+          {
+            "dependents": [],
+            "description": "Create a Team change draft, preview it, and record the person's decision; approval publishes it.",
+            "extensions": {},
+            "kind": "skill",
+            "members": [],
+            "name": "govern-team-change",
+            "ordinal": 46,
+            "parent_ref": "team",
+            "plane": "model",
+            "presentation": null,
+            "ref": "team/govern-team-change",
+            "role": null,
+            "skill": {
+              "authored_instructions": "A Team change is a draft whose body is one oc.team-graph-draft/1 YAML document (op add_skill, update_skill, add_profile, update_profile or bind_tool); other bodies are refused. A draft changes nothing until the person approves it. Approval reviews the exact change, then commits and publishes it; record a decision only when the person made it.",
+              "effective_instructions": "A Team change is a draft whose body is one oc.team-graph-draft/1 YAML document (op add_skill, update_skill, add_profile, update_profile or bind_tool); other bodies are refused. A draft changes nothing until the person approves it. Approval reviews the exact change, then commits and publishes it; record a decision only when the person made it."
             },
             "tool": null,
             "uses": []
@@ -7041,11 +7217,11 @@
             "kind": "tool",
             "members": [],
             "name": "list-roster",
-            "ordinal": 1,
-            "parent_ref": "team/ops/inspect",
+            "ordinal": 47,
+            "parent_ref": "team",
             "plane": "model",
             "presentation": null,
-            "ref": "team/ops/inspect/list-roster",
+            "ref": "team/list-roster",
             "role": null,
             "skill": null,
             "tool": {
@@ -7072,11 +7248,11 @@
             "kind": "tool",
             "members": [],
             "name": "get-role",
-            "ordinal": 2,
-            "parent_ref": "team/ops/inspect",
+            "ordinal": 48,
+            "parent_ref": "team",
             "plane": "model",
             "presentation": null,
-            "ref": "team/ops/inspect/get-role",
+            "ref": "team/get-role",
             "role": null,
             "skill": null,
             "tool": {
@@ -7109,11 +7285,11 @@
             "kind": "tool",
             "members": [],
             "name": "list-resources",
-            "ordinal": 3,
-            "parent_ref": "team/ops/inspect",
+            "ordinal": 49,
+            "parent_ref": "team",
             "plane": "model",
             "presentation": null,
-            "ref": "team/ops/inspect/list-resources",
+            "ref": "team/list-resources",
             "role": null,
             "skill": null,
             "tool": {
@@ -7141,11 +7317,11 @@
             "kind": "tool",
             "members": [],
             "name": "scope-roster",
-            "ordinal": 4,
-            "parent_ref": "team/ops/inspect",
+            "ordinal": 50,
+            "parent_ref": "team",
             "plane": "model",
             "presentation": null,
-            "ref": "team/ops/inspect/scope-roster",
+            "ref": "team/scope-roster",
             "role": null,
             "skill": null,
             "tool": {
@@ -7176,11 +7352,11 @@
             "kind": "tool",
             "members": [],
             "name": "list-hands",
-            "ordinal": 5,
-            "parent_ref": "team/ops/inspect",
+            "ordinal": 51,
+            "parent_ref": "team",
             "plane": "model",
             "presentation": null,
-            "ref": "team/ops/inspect/list-hands",
+            "ref": "team/list-hands",
             "role": null,
             "skill": null,
             "tool": {
@@ -7191,89 +7367,6 @@
               },
               "read_only": true
             },
-            "uses": []
-          },
-          {
-            "dependents": [],
-            "description": "Draft, preview, and decide Team changes.",
-            "extensions": {},
-            "kind": "role",
-            "members": [
-              {
-                "kind": "skill",
-                "ref": "team/ops/govern/govern-team-change",
-                "slot": "skill"
-              },
-              {
-                "kind": "tool",
-                "ref": "team/ops/govern/create-draft",
-                "slot": "tool"
-              },
-              {
-                "kind": "tool",
-                "ref": "team/ops/govern/list-drafts",
-                "slot": "tool"
-              },
-              {
-                "kind": "tool",
-                "ref": "team/ops/govern/get-draft",
-                "slot": "tool"
-              },
-              {
-                "kind": "tool",
-                "ref": "team/ops/govern/decide-draft",
-                "slot": "tool"
-              },
-              {
-                "kind": "tool",
-                "ref": "team/ops/govern/review-draft-graph",
-                "slot": "tool"
-              },
-              {
-                "kind": "tool",
-                "ref": "team/ops/govern/dispatch-draft-graph",
-                "slot": "tool"
-              },
-              {
-                "kind": "tool",
-                "ref": "team/ops/govern/draft-graph-status",
-                "slot": "tool"
-              }
-            ],
-            "name": "govern",
-            "ordinal": 1,
-            "parent_ref": "team/ops",
-            "plane": "model",
-            "presentation": null,
-            "ref": "team/ops/govern",
-            "role": {
-              "authored_instructions": "Create a draft, preview its exact change, and decide it only as the person decided; approval commits and publishes the change.",
-              "effective_instructions": "Create a draft, preview its exact change, and decide it only as the person decided; approval commits and publishes the change.",
-              "post_process_ref": null,
-              "pre_process_ref": null
-            },
-            "skill": null,
-            "tool": null,
-            "uses": []
-          },
-          {
-            "dependents": [],
-            "description": "Create a Team change draft, preview it, and record the person's decision; approval publishes it.",
-            "extensions": {},
-            "kind": "skill",
-            "members": [],
-            "name": "govern-team-change",
-            "ordinal": 0,
-            "parent_ref": "team/ops/govern",
-            "plane": "model",
-            "presentation": null,
-            "ref": "team/ops/govern/govern-team-change",
-            "role": null,
-            "skill": {
-              "authored_instructions": "A Team change is a draft whose body is one oc.team-graph-draft/1 YAML document (op add_skill, update_skill, add_profile, update_profile or bind_tool); other bodies are refused. A draft changes nothing until the person approves it. Approval reviews the exact change, then commits and publishes it; record a decision only when the person made it.",
-              "effective_instructions": "A Team change is a draft whose body is one oc.team-graph-draft/1 YAML document (op add_skill, update_skill, add_profile, update_profile or bind_tool); other bodies are refused. A draft changes nothing until the person approves it. Approval reviews the exact change, then commits and publishes it; record a decision only when the person made it."
-            },
-            "tool": null,
             "uses": []
           },
           {
@@ -7288,11 +7381,11 @@
             "kind": "tool",
             "members": [],
             "name": "create-draft",
-            "ordinal": 1,
-            "parent_ref": "team/ops/govern",
+            "ordinal": 52,
+            "parent_ref": "team",
             "plane": "model",
             "presentation": null,
-            "ref": "team/ops/govern/create-draft",
+            "ref": "team/create-draft",
             "role": null,
             "skill": null,
             "tool": {
@@ -7352,11 +7445,11 @@
             "kind": "tool",
             "members": [],
             "name": "list-drafts",
-            "ordinal": 2,
-            "parent_ref": "team/ops/govern",
+            "ordinal": 53,
+            "parent_ref": "team",
             "plane": "model",
             "presentation": null,
-            "ref": "team/ops/govern/list-drafts",
+            "ref": "team/list-drafts",
             "role": null,
             "skill": null,
             "tool": {
@@ -7381,11 +7474,11 @@
             "kind": "tool",
             "members": [],
             "name": "get-draft",
-            "ordinal": 3,
-            "parent_ref": "team/ops/govern",
+            "ordinal": 54,
+            "parent_ref": "team",
             "plane": "model",
             "presentation": null,
-            "ref": "team/ops/govern/get-draft",
+            "ref": "team/get-draft",
             "role": null,
             "skill": null,
             "tool": {
@@ -7412,11 +7505,11 @@
             "kind": "tool",
             "members": [],
             "name": "decide-draft",
-            "ordinal": 4,
-            "parent_ref": "team/ops/govern",
+            "ordinal": 55,
+            "parent_ref": "team",
             "plane": "model",
             "presentation": null,
-            "ref": "team/ops/govern/decide-draft",
+            "ref": "team/decide-draft",
             "role": null,
             "skill": null,
             "tool": {
@@ -7470,11 +7563,11 @@
             "kind": "tool",
             "members": [],
             "name": "review-draft-graph",
-            "ordinal": 5,
-            "parent_ref": "team/ops/govern",
+            "ordinal": 56,
+            "parent_ref": "team",
             "plane": "model",
             "presentation": null,
-            "ref": "team/ops/govern/review-draft-graph",
+            "ref": "team/review-draft-graph",
             "role": null,
             "skill": null,
             "tool": {
@@ -7505,11 +7598,11 @@
             "kind": "tool",
             "members": [],
             "name": "dispatch-draft-graph",
-            "ordinal": 6,
-            "parent_ref": "team/ops/govern",
+            "ordinal": 57,
+            "parent_ref": "team",
             "plane": "model",
             "presentation": null,
-            "ref": "team/ops/govern/dispatch-draft-graph",
+            "ref": "team/dispatch-draft-graph",
             "role": null,
             "skill": null,
             "tool": {
@@ -7536,11 +7629,11 @@
             "kind": "tool",
             "members": [],
             "name": "draft-graph-status",
-            "ordinal": 7,
-            "parent_ref": "team/ops/govern",
+            "ordinal": 58,
+            "parent_ref": "team",
             "plane": "model",
             "presentation": null,
-            "ref": "team/ops/govern/draft-graph-status",
+            "ref": "team/draft-graph-status",
             "role": null,
             "skill": null,
             "tool": {
@@ -7559,183 +7652,6 @@
               "read_only": true
             },
             "uses": []
-          },
-          {
-            "dependents": [],
-            "description": "Help the person decide who in the Team suits a piece of work and what is missing.",
-            "extensions": {},
-            "kind": "skill",
-            "members": [],
-            "name": "consult",
-            "ordinal": 39,
-            "parent_ref": "team",
-            "plane": "model",
-            "presentation": null,
-            "ref": "team/consult",
-            "role": null,
-            "skill": {
-              "authored_instructions": "> 这是 OC 的动作 `team/consult`。OC 自己不做任何事，下面每一步都由你通过 OC 的工具完成。\n> 开始前用一句话告诉用户你要做什么。写入任何内容之前，先把将要新增、修改的内容完整列给用户，得到明确同意后才写；用户没有同意的部分不写。OC 的工具不能删除内容：需要删除时只列出建议，由用户自己处理。\n> 做完后用几句普通人能看懂的话说明：改了什么、放在哪里、还有什么没做。\n\n# 问问团队：这件事适合由谁来做\n\n这个动作只读，不改任何东西，也不建任务。\n\n1. 问清楚用户要做的是什么事。\n2. 用 `team/ops/inspect/list-roster` 看团队里有哪些角色；范围明确时用 `team/ops/inspect/scope-roster` 缩小。\n3. 对最相关的两三个角色，用 `team/ops/inspect/get-role` 看它会什么，\n   用 `team/ops/inspect/list-resources` 和 `team/ops/inspect/list-hands` 看它用得上什么。\n4. 告诉用户：最合适的是谁、为什么；有没有需要搭配的角色；团队现在缺什么。\n   没有合适的角色就直说，不要硬配一个。\n5. 用户想把这件事落成任务时，告诉用户可以用 `work/plan`。",
-              "effective_instructions": "> 这是 OC 的动作 `team/consult`。OC 自己不做任何事，下面每一步都由你通过 OC 的工具完成。\n> 开始前用一句话告诉用户你要做什么。写入任何内容之前，先把将要新增、修改的内容完整列给用户，得到明确同意后才写；用户没有同意的部分不写。OC 的工具不能删除内容：需要删除时只列出建议，由用户自己处理。\n> 做完后用几句普通人能看懂的话说明：改了什么、放在哪里、还有什么没做。\n\n# 问问团队：这件事适合由谁来做\n\n这个动作只读，不改任何东西，也不建任务。\n\n1. 问清楚用户要做的是什么事。\n2. 用 `team/ops/inspect/list-roster` 看团队里有哪些角色；范围明确时用 `team/ops/inspect/scope-roster` 缩小。\n3. 对最相关的两三个角色，用 `team/ops/inspect/get-role` 看它会什么，\n   用 `team/ops/inspect/list-resources` 和 `team/ops/inspect/list-hands` 看它用得上什么。\n4. 告诉用户：最合适的是谁、为什么；有没有需要搭配的角色；团队现在缺什么。\n   没有合适的角色就直说，不要硬配一个。\n5. 用户想把这件事落成任务时，告诉用户可以用 `work/plan`。"
-            },
-            "tool": null,
-            "uses": [
-              "team/ops/inspect/list-roster",
-              "team/ops/inspect/scope-roster",
-              "team/ops/inspect/get-role",
-              "team/ops/inspect/list-resources",
-              "team/ops/inspect/list-hands"
-            ]
-          },
-          {
-            "dependents": [],
-            "description": "Propose turning a method that proved useful into a Team ability, as a draft the person decides on.",
-            "extensions": {},
-            "kind": "skill",
-            "members": [],
-            "name": "capture",
-            "ordinal": 40,
-            "parent_ref": "team",
-            "plane": "model",
-            "presentation": null,
-            "ref": "team/capture",
-            "role": null,
-            "skill": {
-              "authored_instructions": "> 这是 OC 的动作 `team/capture`。OC 自己不做任何事，下面每一步都由你通过 OC 的工具完成。\n> 开始前用一句话告诉用户你要做什么。写入任何内容之前，先把将要新增、修改的内容完整列给用户，得到明确同意后才写；用户没有同意的部分不写。OC 的工具不能删除内容：需要删除时只列出建议，由用户自己处理。\n> 做完后用几句普通人能看懂的话说明：改了什么、放在哪里、还有什么没做。\n\n# 沉淀能力：把证明有用的方法变成团队能力的草案\n\n这个动作只产生一份草案。草案不会直接改动团队，要由用户在 OC 里决定是否采纳；用户批准后，改动才生效。\n\n1. 和用户确认要沉淀的是哪个方法：它解决什么问题、在什么情况下用、步骤是什么。\n   只在这一次碰巧有用、换个场合不成立的方法，建议用户不要沉淀。\n2. 用 `team/ops/inspect/list-roster` 和 `team/ops/inspect/list-resources` 看团队是否已经有相同或相近的能力；\n   用 `team/ops/govern/list-drafts` 看是否已有类似的草案。已经有的就告诉用户，不重复提。\n3. 决定草案做哪一种改动，优先前两种：\n   - `add_skill`：给已有成员加一项能力；\n   - `update_skill`：改写已有成员的一项能力；\n   - `add_profile`：新增一个成员（它会以「培养中」出现在团队列表里，批准后成为正式成员）。\n4. 写草案正文。正文必须是下面这种格式的一份 YAML，否则 OC 不接收：\n\n   ```yaml\n   schema: oc.team-graph-draft/1\n   op: add_skill\n   profile: dev                 # 成员名，用 list-roster 里的名字\n   skill: review-diff           # 新能力的名字：小写字母、数字和连字符\n   description: 合并前审一遍改动，找出风险和漏测\n   instructions: |\n     在什么情况下用：……\n     怎么做：\n     1. ……\n     2. ……\n     为什么这样做：……\n     出处：这次会话里证明有效的做法。\n   ```\n\n   - `update_skill` 的字段和 `add_skill` 相同，`skill` 写已有能力的名字，`description`、`instructions` 写改后的全文；\n   - `add_profile` 不写 `skill`，写 `profile`（新成员名）、`hand`（由哪种 Agent 来做，如 `claude-code`、`codex`）、\n     `description`、`instructions`，可选 `project`；\n   - 不要加这里没有列出的字段。\n5. 把草案完整列给用户：改动的种类、成员、名称、正文、理由、预期效果。\n6. 用户同意后，用 `team/ops/govern/create-draft` 提交：`body` 填第 4 步的 YAML，`name` 填能力名或新成员名，\n   `target_scope` 填 `resource`（加能力、改能力）或 `role`（新成员），`kind` 填 `skill` 或 `role`，\n   `title`、`reason`、`effect` 用普通中文写清楚。OC 退回时按它给出的原因改正后再提交。\n7. 告诉用户草案已提交，在 OC 的「团队」页面右侧「待决定」里可以查看并决定；批准前团队不会有任何变化。",
-              "effective_instructions": "> 这是 OC 的动作 `team/capture`。OC 自己不做任何事，下面每一步都由你通过 OC 的工具完成。\n> 开始前用一句话告诉用户你要做什么。写入任何内容之前，先把将要新增、修改的内容完整列给用户，得到明确同意后才写；用户没有同意的部分不写。OC 的工具不能删除内容：需要删除时只列出建议，由用户自己处理。\n> 做完后用几句普通人能看懂的话说明：改了什么、放在哪里、还有什么没做。\n\n# 沉淀能力：把证明有用的方法变成团队能力的草案\n\n这个动作只产生一份草案。草案不会直接改动团队，要由用户在 OC 里决定是否采纳；用户批准后，改动才生效。\n\n1. 和用户确认要沉淀的是哪个方法：它解决什么问题、在什么情况下用、步骤是什么。\n   只在这一次碰巧有用、换个场合不成立的方法，建议用户不要沉淀。\n2. 用 `team/ops/inspect/list-roster` 和 `team/ops/inspect/list-resources` 看团队是否已经有相同或相近的能力；\n   用 `team/ops/govern/list-drafts` 看是否已有类似的草案。已经有的就告诉用户，不重复提。\n3. 决定草案做哪一种改动，优先前两种：\n   - `add_skill`：给已有成员加一项能力；\n   - `update_skill`：改写已有成员的一项能力；\n   - `add_profile`：新增一个成员（它会以「培养中」出现在团队列表里，批准后成为正式成员）。\n4. 写草案正文。正文必须是下面这种格式的一份 YAML，否则 OC 不接收：\n\n   ```yaml\n   schema: oc.team-graph-draft/1\n   op: add_skill\n   profile: dev                 # 成员名，用 list-roster 里的名字\n   skill: review-diff           # 新能力的名字：小写字母、数字和连字符\n   description: 合并前审一遍改动，找出风险和漏测\n   instructions: |\n     在什么情况下用：……\n     怎么做：\n     1. ……\n     2. ……\n     为什么这样做：……\n     出处：这次会话里证明有效的做法。\n   ```\n\n   - `update_skill` 的字段和 `add_skill` 相同，`skill` 写已有能力的名字，`description`、`instructions` 写改后的全文；\n   - `add_profile` 不写 `skill`，写 `profile`（新成员名）、`hand`（由哪种 Agent 来做，如 `claude-code`、`codex`）、\n     `description`、`instructions`，可选 `project`；\n   - 不要加这里没有列出的字段。\n5. 把草案完整列给用户：改动的种类、成员、名称、正文、理由、预期效果。\n6. 用户同意后，用 `team/ops/govern/create-draft` 提交：`body` 填第 4 步的 YAML，`name` 填能力名或新成员名，\n   `target_scope` 填 `resource`（加能力、改能力）或 `role`（新成员），`kind` 填 `skill` 或 `role`，\n   `title`、`reason`、`effect` 用普通中文写清楚。OC 退回时按它给出的原因改正后再提交。\n7. 告诉用户草案已提交，在 OC 的「团队」页面右侧「待决定」里可以查看并决定；批准前团队不会有任何变化。"
-            },
-            "tool": null,
-            "uses": [
-              "team/ops/inspect/list-roster",
-              "team/ops/inspect/list-resources",
-              "team/ops/govern/list-drafts",
-              "team/ops/govern/create-draft"
-            ]
-          },
-          {
-            "dependents": [],
-            "description": "Propose adding a method that proved useful to one Team member as a Skill, as a draft the person decides on.",
-            "extensions": {},
-            "kind": "skill",
-            "members": [],
-            "name": "capture-member",
-            "ordinal": 41,
-            "parent_ref": "team",
-            "plane": "model",
-            "presentation": null,
-            "ref": "team/capture-member",
-            "role": null,
-            "skill": {
-              "authored_instructions": "> 这是 OC 的动作 `team/capture-member`。OC 自己不做任何事，下面每一步都由你通过 OC 的工具完成。\n> 开始前用一句话告诉用户你要做什么。写入任何内容之前，先把将要新增、修改的内容完整列给用户，得到明确同意后才写；用户没有同意的部分不写。OC 的工具不能删除内容：需要删除时只列出建议，由用户自己处理。\n> 做完后用几句普通人能看懂的话说明：改了什么、放在哪里、还有什么没做。\n\n# 给它沉淀能力：把证明有用的方法变成这个成员的一项能力的草案\n\n用户点名的就是这一个成员。这个动作只产生一份草案，草案不会直接改动团队；用户在 OC 里批准后，这个成员才多出这项能力。\n做法与 `team/capture` 相同，只是落点固定为这一个成员。\n\n1. 用 `team/ops/inspect/get-role` 读这个成员：它负责什么、已经会哪些能力。找不到就停下来告诉用户。\n2. 和用户确认要沉淀的是哪个方法：它解决什么问题、在什么情况下用、步骤是什么。\n   只在这一次碰巧有用、换个场合不成立的方法，建议用户不要沉淀；明显不属于这个成员职责的方法，建议用户改用 `team/capture`。\n3. 这个成员已有相同或相近的能力时，改写那项能力（`update_skill`），不要再加一项；\n   用 `team/ops/govern/list-drafts` 看是否已有类似的草案，已经有的就告诉用户，不重复提。\n4. 写草案正文。正文必须是下面这种格式的一份 YAML，否则 OC 不接收：\n\n   ```yaml\n   schema: oc.team-graph-draft/1\n   op: add_skill                # 改写已有能力时写 update_skill\n   profile: dev                 # 就是这个成员的名字\n   skill: review-diff           # 能力的名字：小写字母、数字和连字符\n   description: 合并前审一遍改动，找出风险和漏测\n   instructions: |\n     在什么情况下用：……\n     怎么做：\n     1. ……\n     2. ……\n     为什么这样做：……\n     出处：这次会话里证明有效的做法。\n   ```\n\n   不要加这里没有列出的字段。\n5. 把草案完整列给用户：改动的种类、成员、能力名、正文、理由、预期效果。\n6. 用户同意后，用 `team/ops/govern/create-draft` 提交：`body` 填第 4 步的 YAML，`name` 填能力名，\n   `target_scope` 填 `resource`，`kind` 填 `skill`，`title`、`reason`、`effect` 用普通中文写清楚。\n   OC 退回时按它给出的原因改正后再提交。\n7. 告诉用户草案已提交，在 OC 的「团队」页面右侧「待决定」里可以查看并决定；批准前这个成员不会有任何变化。",
-              "effective_instructions": "> 这是 OC 的动作 `team/capture-member`。OC 自己不做任何事，下面每一步都由你通过 OC 的工具完成。\n> 开始前用一句话告诉用户你要做什么。写入任何内容之前，先把将要新增、修改的内容完整列给用户，得到明确同意后才写；用户没有同意的部分不写。OC 的工具不能删除内容：需要删除时只列出建议，由用户自己处理。\n> 做完后用几句普通人能看懂的话说明：改了什么、放在哪里、还有什么没做。\n\n# 给它沉淀能力：把证明有用的方法变成这个成员的一项能力的草案\n\n用户点名的就是这一个成员。这个动作只产生一份草案，草案不会直接改动团队；用户在 OC 里批准后，这个成员才多出这项能力。\n做法与 `team/capture` 相同，只是落点固定为这一个成员。\n\n1. 用 `team/ops/inspect/get-role` 读这个成员：它负责什么、已经会哪些能力。找不到就停下来告诉用户。\n2. 和用户确认要沉淀的是哪个方法：它解决什么问题、在什么情况下用、步骤是什么。\n   只在这一次碰巧有用、换个场合不成立的方法，建议用户不要沉淀；明显不属于这个成员职责的方法，建议用户改用 `team/capture`。\n3. 这个成员已有相同或相近的能力时，改写那项能力（`update_skill`），不要再加一项；\n   用 `team/ops/govern/list-drafts` 看是否已有类似的草案，已经有的就告诉用户，不重复提。\n4. 写草案正文。正文必须是下面这种格式的一份 YAML，否则 OC 不接收：\n\n   ```yaml\n   schema: oc.team-graph-draft/1\n   op: add_skill                # 改写已有能力时写 update_skill\n   profile: dev                 # 就是这个成员的名字\n   skill: review-diff           # 能力的名字：小写字母、数字和连字符\n   description: 合并前审一遍改动，找出风险和漏测\n   instructions: |\n     在什么情况下用：……\n     怎么做：\n     1. ……\n     2. ……\n     为什么这样做：……\n     出处：这次会话里证明有效的做法。\n   ```\n\n   不要加这里没有列出的字段。\n5. 把草案完整列给用户：改动的种类、成员、能力名、正文、理由、预期效果。\n6. 用户同意后，用 `team/ops/govern/create-draft` 提交：`body` 填第 4 步的 YAML，`name` 填能力名，\n   `target_scope` 填 `resource`，`kind` 填 `skill`，`title`、`reason`、`effect` 用普通中文写清楚。\n   OC 退回时按它给出的原因改正后再提交。\n7. 告诉用户草案已提交，在 OC 的「团队」页面右侧「待决定」里可以查看并决定；批准前这个成员不会有任何变化。"
-            },
-            "tool": null,
-            "uses": [
-              "team/ops/inspect/get-role",
-              "team/ops/govern/list-drafts",
-              "team/ops/govern/create-draft"
-            ]
-          },
-          {
-            "dependents": [],
-            "description": "Propose a new Team member for a need the person describes, as an add_profile draft they decide on.",
-            "extensions": {},
-            "kind": "skill",
-            "members": [],
-            "name": "hire",
-            "ordinal": 42,
-            "parent_ref": "team",
-            "plane": "model",
-            "presentation": null,
-            "ref": "team/hire",
-            "role": null,
-            "skill": {
-              "authored_instructions": "> 这是 OC 的动作 `team/hire`。OC 自己不做任何事，下面每一步都由你通过 OC 的工具完成。\n> 开始前用一句话告诉用户你要做什么。写入任何内容之前，先把将要新增、修改的内容完整列给用户，得到明确同意后才写；用户没有同意的部分不写。OC 的工具不能删除内容：需要删除时只列出建议，由用户自己处理。\n> 做完后用几句普通人能看懂的话说明：改了什么、放在哪里、还有什么没做。\n\n# 招新成员：按用户说的需要，提一个新成员的草案\n\n这个动作只产生一份草案。新成员会以「培养中」出现在团队列表里，用户在 OC 里批准后才成为正式成员。\n\n1. 问清楚用户缺的是什么样的成员：要它做哪类事、在什么情况下找它、做到什么程度算好、由哪种 Agent 来做。\n2. 用 `team/ops/inspect/list-roster` 看团队现有成员；用 `team/ops/inspect/scope-roster` 缩小范围，\n   对最相近的两三个用 `team/ops/inspect/get-role` 看它会什么。用 `team/ops/govern/list-drafts` 看是否已有类似的草案。\n3. 已经有相近的成员时先告诉用户：也许给它加一项能力就够了（那用 `team/capture`），问用户还要不要新招。\n   已有类似草案时告诉用户去决定那一份，不重复提。\n4. 用 `team/ops/inspect/list-hands` 看有哪些可以运行成员的 Agent 种类，`hand` 只能从里面选。\n   需要现成的技能或工具时，用 `team/ops/inspect/list-resources` 查团队里已有的，写进说明里，不要编造。\n5. 写草案正文。正文必须是下面这种格式的一份 YAML，否则 OC 不接收：\n\n   ```yaml\n   schema: oc.team-graph-draft/1\n   op: add_profile\n   profile: market-analyst       # 新成员名：小写字母、数字和连字符，不能和现有成员重名\n   hand: claude-code             # 由哪种 Agent 来做，用 list-hands 里的名字\n   description: 做市场和竞品分析，给出有出处的结论\n   instructions: |\n     职责：……\n     什么时候找它：……\n     怎么做：\n     1. ……\n     2. ……\n     不做什么：……\n   ```\n\n   可选 `project`（只服务某个项目时写项目的 slug）。不要加这里没有列出的字段。\n6. 把草案完整列给用户：成员名、由谁来做、职责、什么时候用、正文、为什么需要它。\n7. 用户同意后，用 `team/ops/govern/create-draft` 提交：`body` 填第 5 步的 YAML，`name` 填新成员名，\n   `target_scope` 填 `role`，`kind` 填 `role`，`title`、`reason`、`effect` 用普通中文写清楚。\n   OC 退回时按它给出的原因改正后再提交。\n8. 告诉用户：新成员以「培养中」出现在 OC 的「团队」列表里，在右侧「待决定」里批准后成为正式成员；批准前团队不会有任何变化。",
-              "effective_instructions": "> 这是 OC 的动作 `team/hire`。OC 自己不做任何事，下面每一步都由你通过 OC 的工具完成。\n> 开始前用一句话告诉用户你要做什么。写入任何内容之前，先把将要新增、修改的内容完整列给用户，得到明确同意后才写；用户没有同意的部分不写。OC 的工具不能删除内容：需要删除时只列出建议，由用户自己处理。\n> 做完后用几句普通人能看懂的话说明：改了什么、放在哪里、还有什么没做。\n\n# 招新成员：按用户说的需要，提一个新成员的草案\n\n这个动作只产生一份草案。新成员会以「培养中」出现在团队列表里，用户在 OC 里批准后才成为正式成员。\n\n1. 问清楚用户缺的是什么样的成员：要它做哪类事、在什么情况下找它、做到什么程度算好、由哪种 Agent 来做。\n2. 用 `team/ops/inspect/list-roster` 看团队现有成员；用 `team/ops/inspect/scope-roster` 缩小范围，\n   对最相近的两三个用 `team/ops/inspect/get-role` 看它会什么。用 `team/ops/govern/list-drafts` 看是否已有类似的草案。\n3. 已经有相近的成员时先告诉用户：也许给它加一项能力就够了（那用 `team/capture`），问用户还要不要新招。\n   已有类似草案时告诉用户去决定那一份，不重复提。\n4. 用 `team/ops/inspect/list-hands` 看有哪些可以运行成员的 Agent 种类，`hand` 只能从里面选。\n   需要现成的技能或工具时，用 `team/ops/inspect/list-resources` 查团队里已有的，写进说明里，不要编造。\n5. 写草案正文。正文必须是下面这种格式的一份 YAML，否则 OC 不接收：\n\n   ```yaml\n   schema: oc.team-graph-draft/1\n   op: add_profile\n   profile: market-analyst       # 新成员名：小写字母、数字和连字符，不能和现有成员重名\n   hand: claude-code             # 由哪种 Agent 来做，用 list-hands 里的名字\n   description: 做市场和竞品分析，给出有出处的结论\n   instructions: |\n     职责：……\n     什么时候找它：……\n     怎么做：\n     1. ……\n     2. ……\n     不做什么：……\n   ```\n\n   可选 `project`（只服务某个项目时写项目的 slug）。不要加这里没有列出的字段。\n6. 把草案完整列给用户：成员名、由谁来做、职责、什么时候用、正文、为什么需要它。\n7. 用户同意后，用 `team/ops/govern/create-draft` 提交：`body` 填第 5 步的 YAML，`name` 填新成员名，\n   `target_scope` 填 `role`，`kind` 填 `role`，`title`、`reason`、`effect` 用普通中文写清楚。\n   OC 退回时按它给出的原因改正后再提交。\n8. 告诉用户：新成员以「培养中」出现在 OC 的「团队」列表里，在右侧「待决定」里批准后成为正式成员；批准前团队不会有任何变化。"
-            },
-            "tool": null,
-            "uses": [
-              "team/ops/inspect/list-roster",
-              "team/ops/inspect/scope-roster",
-              "team/ops/inspect/get-role",
-              "team/ops/inspect/list-resources",
-              "team/ops/inspect/list-hands",
-              "team/ops/govern/list-drafts",
-              "team/ops/govern/create-draft"
-            ]
-          },
-          {
-            "dependents": [],
-            "description": "Do the person's piece of work as one Team member, following that member's instructions.",
-            "extensions": {},
-            "kind": "skill",
-            "members": [],
-            "name": "assign",
-            "ordinal": 43,
-            "parent_ref": "team",
-            "plane": "model",
-            "presentation": null,
-            "ref": "team/assign",
-            "role": null,
-            "skill": {
-              "authored_instructions": "> 这是 OC 的动作 `team/assign`。OC 自己不做任何事，下面每一步都由你通过 OC 的工具完成。\n> 开始前用一句话告诉用户你要做什么。写入任何内容之前，先把将要新增、修改的内容完整列给用户，得到明确同意后才写；用户没有同意的部分不写。OC 的工具不能删除内容：需要删除时只列出建议，由用户自己处理。\n> 做完后用几句普通人能看懂的话说明：改了什么、放在哪里、还有什么没做。\n\n# 让它来做：请团队里的这个成员来做用户手上的事\n\n用户点名的就是这一个成员。你以这个成员的身份、按它的说明去做；这个动作本身不改 OC 里的任何东西。\n\n1. 用 `team/ops/inspect/get-role` 读这个成员：它负责什么、什么时候用、会哪些能力、由哪种 Agent 来做。\n   找不到就用 `team/ops/inspect/list-roster` 列出相近的成员让用户选。\n2. 问清楚用户要它做的是什么事。这件事明显不在它的职责里时直说，建议用户用 `team/consult` 问问谁更合适。\n3. 打开这个成员（`team/<成员名>`），读它的完整说明；做事时用到它的哪项能力，就打开那项能力，照着做。\n   成员的说明和用户这次的要求冲突时，先问用户。\n4. 开始前告诉用户你将以这个成员的方式怎么做；用户同意后再动手。\n5. 这件事大到要分几步、或要交给别的 Agent 接着做时，告诉用户可以用 `work/plan` 把它拆成任务并指定这个成员；不要自己建任务。\n6. 做完后说明：做了什么、结果在哪里、还有什么没做完。",
-              "effective_instructions": "> 这是 OC 的动作 `team/assign`。OC 自己不做任何事，下面每一步都由你通过 OC 的工具完成。\n> 开始前用一句话告诉用户你要做什么。写入任何内容之前，先把将要新增、修改的内容完整列给用户，得到明确同意后才写；用户没有同意的部分不写。OC 的工具不能删除内容：需要删除时只列出建议，由用户自己处理。\n> 做完后用几句普通人能看懂的话说明：改了什么、放在哪里、还有什么没做。\n\n# 让它来做：请团队里的这个成员来做用户手上的事\n\n用户点名的就是这一个成员。你以这个成员的身份、按它的说明去做；这个动作本身不改 OC 里的任何东西。\n\n1. 用 `team/ops/inspect/get-role` 读这个成员：它负责什么、什么时候用、会哪些能力、由哪种 Agent 来做。\n   找不到就用 `team/ops/inspect/list-roster` 列出相近的成员让用户选。\n2. 问清楚用户要它做的是什么事。这件事明显不在它的职责里时直说，建议用户用 `team/consult` 问问谁更合适。\n3. 打开这个成员（`team/<成员名>`），读它的完整说明；做事时用到它的哪项能力，就打开那项能力，照着做。\n   成员的说明和用户这次的要求冲突时，先问用户。\n4. 开始前告诉用户你将以这个成员的方式怎么做；用户同意后再动手。\n5. 这件事大到要分几步、或要交给别的 Agent 接着做时，告诉用户可以用 `work/plan` 把它拆成任务并指定这个成员；不要自己建任务。\n6. 做完后说明：做了什么、结果在哪里、还有什么没做完。"
-            },
-            "tool": null,
-            "uses": [
-              "team/ops/inspect/get-role",
-              "team/ops/inspect/list-roster"
-            ]
-          },
-          {
-            "dependents": [],
-            "description": "Tidy the Team: overlapping members, unclear or stale instructions, as drafts the person decides on.",
-            "extensions": {},
-            "kind": "skill",
-            "members": [],
-            "name": "organize",
-            "ordinal": 44,
-            "parent_ref": "team",
-            "plane": "model",
-            "presentation": null,
-            "ref": "team/organize",
-            "role": null,
-            "skill": {
-              "authored_instructions": "> 这是 OC 的动作 `team/organize`。OC 自己不做任何事，下面每一步都由你通过 OC 的工具完成。\n> 开始前用一句话告诉用户你要做什么。写入任何内容之前，先把将要新增、修改的内容完整列给用户，得到明确同意后才写；用户没有同意的部分不写。OC 的工具不能删除内容：需要删除时只列出建议，由用户自己处理。\n> 做完后用几句普通人能看懂的话说明：改了什么、放在哪里、还有什么没做。\n\n# 整理团队：让成员和能力清楚、不重复\n\n改动都以草案提出，用户在 OC 里批准后才生效。OC 的工具不能删除成员或能力，需要删除的只列出建议。\n\n1. 用 `team/ops/inspect/list-roster` 读全部成员，对需要细看的用 `team/ops/inspect/get-role` 读它的说明和能力；\n   用 `team/ops/inspect/list-resources` 看团队里的能力和工具；用 `team/ops/govern/list-drafts` 看还在等决定的草案。\n2. 找出这几类问题：\n   - 两个成员职责重叠，或者同一项能力写在几个成员名下又各说各的；\n   - 说明写不清楚：看不出负责什么、什么时候该找它；\n   - 能力的说明过时，或和成员的职责对不上；\n   - 已经没人用、或指向不存在的东西的成员和能力。\n3. 给用户一份整理方案，每一项说明：是哪个成员或能力、有什么问题、打算怎么改。只改需要改的，不为整齐而重写。\n   拿不准的列为「请你决定」；要删除的只写建议。\n4. 用户同意后，每一项改动提交一份草案，用 `team/ops/govern/create-draft`。正文是一份 YAML，格式必须是：\n   - 改成员的说明：`schema: oc.team-graph-draft/1`、`op: update_profile`、`profile`（成员名）、`description`、`instructions`（改后的全文）；\n   - 改一项能力：`schema: oc.team-graph-draft/1`、`op: update_skill`、`profile`、`skill`（已有能力名）、`description`、`instructions`（改后的全文）。\n   不要加别的字段。`name` 填成员名或能力名，`target_scope` 填 `role`（改成员）或 `resource`（改能力），\n   `kind` 填 `role` 或 `skill`，`title`、`reason`、`effect` 用普通中文写清楚。OC 退回时按它给出的原因改正后再提交。\n5. 告诉用户提交了几份草案，在 OC 的「团队」页面右侧「待决定」里逐份决定；还列出建议用户自己处理的删除项。",
-              "effective_instructions": "> 这是 OC 的动作 `team/organize`。OC 自己不做任何事，下面每一步都由你通过 OC 的工具完成。\n> 开始前用一句话告诉用户你要做什么。写入任何内容之前，先把将要新增、修改的内容完整列给用户，得到明确同意后才写；用户没有同意的部分不写。OC 的工具不能删除内容：需要删除时只列出建议，由用户自己处理。\n> 做完后用几句普通人能看懂的话说明：改了什么、放在哪里、还有什么没做。\n\n# 整理团队：让成员和能力清楚、不重复\n\n改动都以草案提出，用户在 OC 里批准后才生效。OC 的工具不能删除成员或能力，需要删除的只列出建议。\n\n1. 用 `team/ops/inspect/list-roster` 读全部成员，对需要细看的用 `team/ops/inspect/get-role` 读它的说明和能力；\n   用 `team/ops/inspect/list-resources` 看团队里的能力和工具；用 `team/ops/govern/list-drafts` 看还在等决定的草案。\n2. 找出这几类问题：\n   - 两个成员职责重叠，或者同一项能力写在几个成员名下又各说各的；\n   - 说明写不清楚：看不出负责什么、什么时候该找它；\n   - 能力的说明过时，或和成员的职责对不上；\n   - 已经没人用、或指向不存在的东西的成员和能力。\n3. 给用户一份整理方案，每一项说明：是哪个成员或能力、有什么问题、打算怎么改。只改需要改的，不为整齐而重写。\n   拿不准的列为「请你决定」；要删除的只写建议。\n4. 用户同意后，每一项改动提交一份草案，用 `team/ops/govern/create-draft`。正文是一份 YAML，格式必须是：\n   - 改成员的说明：`schema: oc.team-graph-draft/1`、`op: update_profile`、`profile`（成员名）、`description`、`instructions`（改后的全文）；\n   - 改一项能力：`schema: oc.team-graph-draft/1`、`op: update_skill`、`profile`、`skill`（已有能力名）、`description`、`instructions`（改后的全文）。\n   不要加别的字段。`name` 填成员名或能力名，`target_scope` 填 `role`（改成员）或 `resource`（改能力），\n   `kind` 填 `role` 或 `skill`，`title`、`reason`、`effect` 用普通中文写清楚。OC 退回时按它给出的原因改正后再提交。\n5. 告诉用户提交了几份草案，在 OC 的「团队」页面右侧「待决定」里逐份决定；还列出建议用户自己处理的删除项。"
-            },
-            "tool": null,
-            "uses": [
-              "team/ops/inspect/list-roster",
-              "team/ops/inspect/get-role",
-              "team/ops/inspect/list-resources",
-              "team/ops/govern/list-drafts",
-              "team/ops/govern/create-draft"
-            ]
-          },
-          {
-            "dependents": [],
-            "description": "Compare the Team with the person's Projects and Tasks and report missing members and abilities; read only.",
-            "extensions": {},
-            "kind": "skill",
-            "members": [],
-            "name": "gaps",
-            "ordinal": 45,
-            "parent_ref": "team",
-            "plane": "model",
-            "presentation": null,
-            "ref": "team/gaps",
-            "role": null,
-            "skill": {
-              "authored_instructions": "> 这是 OC 的动作 `team/gaps`。OC 自己不做任何事，下面每一步都由你通过 OC 的工具完成。\n> 开始前用一句话告诉用户你要做什么。写入任何内容之前，先把将要新增、修改的内容完整列给用户，得到明确同意后才写；用户没有同意的部分不写。OC 的工具不能删除内容：需要删除时只列出建议，由用户自己处理。\n> 做完后用几句普通人能看懂的话说明：改了什么、放在哪里、还有什么没做。\n\n# 盘点缺什么：看看团队还缺哪些成员和能力\n\n这个动作只读，不改任何东西，也不提交草案。\n\n1. 用 `team/ops/inspect/list-roster` 读全部成员，用 `team/ops/inspect/list-resources` 看团队已有的能力，\n   用 `team/ops/inspect/list-hands` 看能运行成员的 Agent 种类；需要时用 `team/ops/inspect/get-role` 细看某个成员。\n2. 看用户实际在做什么：打开 `project` 模块，用其中的 `list-projects` 看用户的项目；再打开 `work` 模块，\n   用其中的 `list-tasks` 看任务，特别是没有分配成员、或标明缺少某种能力的任务。用户点名了范围就只看那一部分。\n3. 对照两边，找出：\n   - 经常要做、却没有成员负责的事；\n   - 有成员负责、但缺少关键能力的；\n   - 只有一种 Agent 能做、换个 Agent 就没人做的。\n   每一条都要能指回具体的项目或任务；指不回去的不要写。\n4. 告诉用户缺什么、为什么这么判断、先补哪个最值。没有明显缺口就直说。\n5. 用户想补的时候，告诉用户：缺成员用 `team/hire`，缺能力用 `team/capture`；不要自己去做。",
-              "effective_instructions": "> 这是 OC 的动作 `team/gaps`。OC 自己不做任何事，下面每一步都由你通过 OC 的工具完成。\n> 开始前用一句话告诉用户你要做什么。写入任何内容之前，先把将要新增、修改的内容完整列给用户，得到明确同意后才写；用户没有同意的部分不写。OC 的工具不能删除内容：需要删除时只列出建议，由用户自己处理。\n> 做完后用几句普通人能看懂的话说明：改了什么、放在哪里、还有什么没做。\n\n# 盘点缺什么：看看团队还缺哪些成员和能力\n\n这个动作只读，不改任何东西，也不提交草案。\n\n1. 用 `team/ops/inspect/list-roster` 读全部成员，用 `team/ops/inspect/list-resources` 看团队已有的能力，\n   用 `team/ops/inspect/list-hands` 看能运行成员的 Agent 种类；需要时用 `team/ops/inspect/get-role` 细看某个成员。\n2. 看用户实际在做什么：打开 `project` 模块，用其中的 `list-projects` 看用户的项目；再打开 `work` 模块，\n   用其中的 `list-tasks` 看任务，特别是没有分配成员、或标明缺少某种能力的任务。用户点名了范围就只看那一部分。\n3. 对照两边，找出：\n   - 经常要做、却没有成员负责的事；\n   - 有成员负责、但缺少关键能力的；\n   - 只有一种 Agent 能做、换个 Agent 就没人做的。\n   每一条都要能指回具体的项目或任务；指不回去的不要写。\n4. 告诉用户缺什么、为什么这么判断、先补哪个最值。没有明显缺口就直说。\n5. 用户想补的时候，告诉用户：缺成员用 `team/hire`，缺能力用 `team/capture`；不要自己去做。"
-            },
-            "tool": null,
-            "uses": [
-              "team/ops/inspect/list-roster",
-              "team/ops/inspect/get-role",
-              "team/ops/inspect/list-resources",
-              "team/ops/inspect/list-hands"
-            ]
           },
           {
             "dependents": [],
@@ -9874,7 +9790,7 @@
           "name": "one-creator-architecture",
           "view": "model"
         },
-        "content_digest": "sha256:672e35c7d95613dec964a2a32982a5ffa0e332cb913eec0716feba54c886d782",
+        "content_digest": "sha256:ccba1f290477b625bfa66f5e58bddfe3db0778769b3929558305345e23ab686b",
         "counts": {
           "role": 15,
           "skill": 1,
@@ -10708,8 +10624,8 @@
             "presentation": null,
             "ref": "one-creator-business/team",
             "role": {
-              "authored_instructions": "Runtime owner: Team. Team resolves a Profile to a Hand; it does not own project placement, execution Sessions, or work acceptance. Representative Runtime capability: `team/ops/inspect/list-hands`. This Architecture node is context only: it has no Binding and cannot invoke the Runtime capability. Execution requires a separate authorized Runtime MCP session.",
-              "effective_instructions": "Runtime owner: Team. Team resolves a Profile to a Hand; it does not own project placement, execution Sessions, or work acceptance. Representative Runtime capability: `team/ops/inspect/list-hands`. This Architecture node is context only: it has no Binding and cannot invoke the Runtime capability. Execution requires a separate authorized Runtime MCP session.",
+              "authored_instructions": "Runtime owner: Team. Team resolves a Profile to a Hand; it does not own project placement, execution Sessions, or work acceptance. Representative Runtime capability: `team/list-hands`. This Architecture node is context only: it has no Binding and cannot invoke the Runtime capability. Execution requires a separate authorized Runtime MCP session.",
+              "effective_instructions": "Runtime owner: Team. Team resolves a Profile to a Hand; it does not own project placement, execution Sessions, or work acceptance. Representative Runtime capability: `team/list-hands`. This Architecture node is context only: it has no Binding and cannot invoke the Runtime capability. Execution requires a separate authorized Runtime MCP session.",
               "post_process_ref": null,
               "pre_process_ref": null
             },

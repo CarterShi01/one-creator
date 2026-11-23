@@ -713,74 +713,6 @@
    "oc.rt.node.78e80b6ed94005411194"
   ],
   [
-   "team/ops",
-   "oc.rt.node.694fb4aa0780877efcaf"
-  ],
-  [
-   "team/ops/inspect",
-   "oc.rt.node.388cdfda2eb007fca1f4"
-  ],
-  [
-   "team/ops/inspect/inspect-team",
-   "oc.rt.node.579d02089f88825f6925"
-  ],
-  [
-   "team/ops/inspect/list-roster",
-   "oc.rt.node.b7eeb0f0122f921798f4"
-  ],
-  [
-   "team/ops/inspect/get-role",
-   "oc.rt.node.649be0b3eaab53326969"
-  ],
-  [
-   "team/ops/inspect/list-resources",
-   "oc.rt.node.5c0382ab3918d9e618e0"
-  ],
-  [
-   "team/ops/inspect/scope-roster",
-   "oc.rt.node.5c403f8b0df4c1144feb"
-  ],
-  [
-   "team/ops/inspect/list-hands",
-   "oc.rt.node.fd38aecf96dde8a4a3f3"
-  ],
-  [
-   "team/ops/govern",
-   "oc.rt.node.5d6f460f5e2f24e2ad47"
-  ],
-  [
-   "team/ops/govern/govern-team-change",
-   "oc.rt.node.268aefbc50766746771c"
-  ],
-  [
-   "team/ops/govern/create-draft",
-   "oc.rt.node.5ad62f44f45912183847"
-  ],
-  [
-   "team/ops/govern/list-drafts",
-   "oc.rt.node.8aa6681556ea63192009"
-  ],
-  [
-   "team/ops/govern/get-draft",
-   "oc.rt.node.3b3350664121b58ef0b1"
-  ],
-  [
-   "team/ops/govern/decide-draft",
-   "oc.rt.node.c17b6dd586fa49c89957"
-  ],
-  [
-   "team/ops/govern/review-draft-graph",
-   "oc.rt.node.9d3797100b212cf5ce67"
-  ],
-  [
-   "team/ops/govern/dispatch-draft-graph",
-   "oc.rt.node.4023f4ab0a863a5f9602"
-  ],
-  [
-   "team/ops/govern/draft-graph-status",
-   "oc.rt.node.d71e126bedb85429a7fb"
-  ],
-  [
    "team/consult",
    "oc.rt.node.c230a895594400e38711"
   ],
@@ -807,6 +739,62 @@
   [
    "team/gaps",
    "oc.rt.node.3e39c0781a0fd1b827c7"
+  ],
+  [
+   "team/inspect-team",
+   "oc.rt.node.579d02089f88825f6925"
+  ],
+  [
+   "team/govern-team-change",
+   "oc.rt.node.268aefbc50766746771c"
+  ],
+  [
+   "team/list-roster",
+   "oc.rt.node.b7eeb0f0122f921798f4"
+  ],
+  [
+   "team/get-role",
+   "oc.rt.node.649be0b3eaab53326969"
+  ],
+  [
+   "team/list-resources",
+   "oc.rt.node.5c0382ab3918d9e618e0"
+  ],
+  [
+   "team/scope-roster",
+   "oc.rt.node.5c403f8b0df4c1144feb"
+  ],
+  [
+   "team/list-hands",
+   "oc.rt.node.fd38aecf96dde8a4a3f3"
+  ],
+  [
+   "team/create-draft",
+   "oc.rt.node.5ad62f44f45912183847"
+  ],
+  [
+   "team/list-drafts",
+   "oc.rt.node.8aa6681556ea63192009"
+  ],
+  [
+   "team/get-draft",
+   "oc.rt.node.3b3350664121b58ef0b1"
+  ],
+  [
+   "team/decide-draft",
+   "oc.rt.node.c17b6dd586fa49c89957"
+  ],
+  [
+   "team/review-draft-graph",
+   "oc.rt.node.9d3797100b212cf5ce67"
+  ],
+  [
+   "team/dispatch-draft-graph",
+   "oc.rt.node.4023f4ab0a863a5f9602"
+  ],
+  [
+   "team/draft-graph-status",
+   "oc.rt.node.d71e126bedb85429a7fb"
   ],
   [
    "information",

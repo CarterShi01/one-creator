@@ -47,6 +47,12 @@ RENAMED_REFS: dict[str, str] = {
     "reconciliation/request-reconciliation": "agent/submit-session",
     "reconciliation/decide-reconciliation": "agent/decide-session",
     "reconciliation/resume-reconciliation": "agent/resume-session",
+    # P5: Team management flattened from team/ops/{inspect,govern} onto the team root.
+    **{f"team/ops/inspect/{name}": f"team/{name}" for name in (
+        "inspect-team", "list-roster", "get-role", "list-resources", "scope-roster", "list-hands")},
+    **{f"team/ops/govern/{name}": f"team/{name}" for name in (
+        "govern-team-change", "create-draft", "list-drafts", "get-draft", "decide-draft",
+        "review-draft-graph", "dispatch-draft-graph", "draft-graph-status")},
 }
 
 

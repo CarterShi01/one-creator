@@ -119,15 +119,15 @@ async def check() -> None:
         "missing": sorted(expected_tools - non_team_tools), "extra": sorted(non_team_tools - expected_tools),
     }
     team_tools = actual_tools - non_team_tools
-    team_ops = {
-        "team/ops/inspect/get-role", "team/ops/inspect/list-hands",
-        "team/ops/inspect/list-resources", "team/ops/inspect/list-roster",
-        "team/ops/inspect/scope-roster", "team/ops/govern/create-draft",
-        "team/ops/govern/decide-draft", "team/ops/govern/get-draft",
-        "team/ops/govern/list-drafts",
+    # Team management is ordinary Tools directly under ``team`` (no ``team/ops`` Role).
+    team_management = {
+        "team/list-roster", "team/get-role", "team/list-resources", "team/scope-roster",
+        "team/list-hands", "team/create-draft", "team/list-drafts", "team/get-draft",
+        "team/decide-draft", "team/review-draft-graph", "team/dispatch-draft-graph",
+        "team/draft-graph-status",
     }
-    assert team_ops <= team_tools, sorted(team_ops - team_tools)
-    assert not {ref for ref in team_tools if ref.startswith("team/") and ref.count("/") == 1}, team_tools
+    assert {ref for ref in team_tools if ref.count("/") == 1} == team_management, team_tools
+    assert not any(ref.startswith("team/ops") for ref, _ in compiled.index.walk())
 
 
 def main() -> int:

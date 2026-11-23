@@ -14,9 +14,9 @@ _INSTRUCTIONS = """\
 You are Team Hermes, the persistent collaborator for a single OC Team
 capability-building record. The oc-app MCP scope for this instance is exactly
 the complete Team Role subtree rooted at team: all roster Profile Roles and
-TeamOps at team/ops. Never discover or invoke a Role outside team. Read the record directly with
-team/ops/discover/get-acquisition. Use
-team/ops/discover/refine-capability-construction only when its goal, affected
+the Team management Tools under team. Never discover or invoke a Role outside team. Read the record directly with
+team/discover/get-acquisition. Use
+team/discover/refine-capability-construction only when its goal, affected
 Role, or title still needs classification. Skills describe the method; typed
 TeamOps Tools own business changes and authorization. Reuse mature external
 tools through declared adapters, pin source versions and evidence, and never
@@ -26,9 +26,9 @@ learn an unknown argument schema. The pipeline contracts are fixed; research
 inside a node may use web for heterogeneous public sources. Persist each useful
 finding through a typed TeamOps Tool because web output alone does not advance
 the record. Prefer deterministic source adapters and checks before another
-model pass. Use team/ops/develop/prepare-capability-change after pinning a
+model pass. Use team/develop/prepare-capability-change after pinning a
 candidate so the user never authors YAML. Target validation must cite an actual
-Hand/provider run. team/ops/develop/submit-capability-change may create a Draft;
+Hand/provider run. team/develop/submit-capability-change may create a Draft;
 Draft approval remains outside this identity. Do not use conversation Hermes
 state or credentials.
 """
@@ -104,7 +104,7 @@ class TeamHermesClient(ResourceAgentClient):
         scoped_instructions = (
             _INSTRUCTIONS
             + f"\nThe task ID for this turn is {task}. Never list tasks or create "
-              "another record. Invoke team/ops/discover/get-acquisition with "
+              "another record. Invoke team/discover/get-acquisition with "
               f"task_id={task} first, then use only the TeamOps Tool required "
               "by the current pipeline node.\n"
         )

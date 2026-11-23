@@ -71,7 +71,7 @@ async def check(root):
         assert identity["tool_plane"]["oc-app"]["status"] == "unavailable"
         assert identity["execution_budget"]["interactive_reserve"] == 1
         scheduled = await client.post("/api/jobs", json={"name": "team-operations:reviewed-taskset-fixture",
-            "schedule": "15 3 * * 2", "prompt": "Open team/ops and optimize one fixed reviewed Taskset.",
+            "schedule": "15 3 * * 2", "prompt": "Open team and optimize one fixed reviewed Taskset.",
             "deliver": "local"})
         assert scheduled.status == 200
         job_id = (await scheduled.json())["job"]["id"]
@@ -84,7 +84,7 @@ async def check(root):
         unavailable = await client.post("/v1/runs", json={"input": "inspect",
             "source": "oc-team-ops", "session_id": session,
             "workspace": str(workspaces / task), "toolsets": ["oc-app", "web"],
-            "instructions": "Open team/ops", "metadata": {"team_task_id": task}})
+            "instructions": "Open team", "metadata": {"team_task_id": task}})
         assert unavailable.status == 503
         assert (await unavailable.json())["error"] == "resource_tool_plane_unavailable"
         adapter.tool_plane = lambda: {"oc-app": {"status": "ready", "tool_count": 7}}
@@ -92,7 +92,7 @@ async def check(root):
         async def turn(message):
             return await client.post("/v1/runs", json={"input": message, "source": "oc-team-ops",
                 "session_id": session, "workspace": str(workspaces / task),
-                "toolsets": ["oc-app", "web"], "instructions": "Open team/ops",
+                "toolsets": ["oc-app", "web"], "instructions": "Open team",
                 "metadata": {"team_task_id": task}})
 
         bad = await client.post("/v1/runs", json={"input": "bad", "source": "oc-team-ops",
@@ -126,7 +126,7 @@ async def check(root):
         background = await client.post("/v1/runs", json={"input": "background",
             "source": "oc-team-ops", "session_id": session,
             "workspace": str(workspaces / task), "toolsets": ["oc-app"],
-            "instructions": "Open team/ops",
+            "instructions": "Open team",
             "metadata": {"team_task_id": task, "workload": "background"}})
         assert background.status == 429
         denied = await background.json()

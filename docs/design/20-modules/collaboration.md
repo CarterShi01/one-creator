@@ -46,7 +46,7 @@ update_profile 或 bind_tool；格式规则在 `oc_app/modules/team/domain/graph
 包括知识同步的团队落点）就被拒绝并说明原因，不再接受一份永远批不了的草稿；没有托管团队的静态目录和测试端口仍接受任意非空正文。
 **批准只有一条路径**：`decide_draft(approve)` 在调用方没带 `reviewed_digest`（或草稿还没有 review）时自己先做
 review（propose + review），再按该摘要批准；带了摘要则只批准那一份。页面、手机和 Agent 都调用同一个
-`POST /v1/team/draft-decision` / `team/ops/govern/decide-draft`，不需要先单独调 review。
+`POST /v1/team/draft-decision` / `team/decide-draft`，不需要先单独调 review。
 批准后在同一请求内提交到托管运行图并请求发布。
 团队名册读取（`GET /v1/team/roster`、`list_roster`）另带 `candidates`：由待决的 add_profile 草稿在读取时算出的
 「培养中」成员（只给有 `team.govern` 权限的人），不建表；每个成员带 `origin`（`builtin`：种子或核心升级带入的节点；
@@ -55,7 +55,7 @@ review（propose + review），再按该摘要批准；带了摘要则只批准�
 团队历史条目（`/v1/space/history?path=team`）对草稿提交带 `profile`、`draft_id`，前端据此把它归到成员的 Activity。托管图的版本历史与回滚接口（`/v1/graph/history`、
 `/v1/graph/revert`）保留（`/v1/graph/status`、`/v1/graph/diff` 没有页面使用，已删）；团队页成员对象的「历史版本」用 `/v1/graph/node-history` 列出改过该成员的修订，
 并用带 `node_ids` 的 `/v1/graph/revert` 只退回这个成员。
-草稿经 MCP（`team/capture`、`team/hire`、`team/organize` 与 `team/ops/govern`）、会话归档方案和团队页的「编辑」产生，
+草稿经 MCP（`team/capture`、`team/hire`、`team/organize` 与 `team/create-draft`）、会话归档方案和团队页的「编辑」产生，
 在团队页右栏 Review 里决定；页面、手机审阅页和 MCP 走同一条决定路径。
 Team 没有外部来源搜索、候选检查或送审流水线，也没有 Skill 评测与演化。
 OC 不安装、运行或回读任何 Team 定时任务。主机上由更早版本写入、运行 `python -m skillopt_sleep` 的 crontab 行

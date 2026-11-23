@@ -396,46 +396,37 @@
    "ref": "team/windows-vps-operation"
   },
   {
-   "ref": "team/ops"
+   "ref": "team/inspect-team"
   },
   {
-   "ref": "team/ops/inspect"
+   "ref": "team/list-roster"
   },
   {
-   "ref": "team/ops/inspect/inspect-team"
+   "ref": "team/get-role"
   },
   {
-   "ref": "team/ops/inspect/list-roster"
+   "ref": "team/list-resources"
   },
   {
-   "ref": "team/ops/inspect/get-role"
+   "ref": "team/scope-roster"
   },
   {
-   "ref": "team/ops/inspect/list-resources"
+   "ref": "team/list-hands"
   },
   {
-   "ref": "team/ops/inspect/scope-roster"
+   "ref": "team/govern-team-change"
   },
   {
-   "ref": "team/ops/inspect/list-hands"
+   "ref": "team/create-draft"
   },
   {
-   "ref": "team/ops/govern"
+   "ref": "team/list-drafts"
   },
   {
-   "ref": "team/ops/govern/govern-team-change"
+   "ref": "team/get-draft"
   },
   {
-   "ref": "team/ops/govern/create-draft"
-  },
-  {
-   "ref": "team/ops/govern/list-drafts"
-  },
-  {
-   "ref": "team/ops/govern/get-draft"
-  },
-  {
-   "ref": "team/ops/govern/decide-draft"
+   "ref": "team/decide-draft"
   },
   {
    "ref": "information"
@@ -649,8 +640,8 @@
   },
   {
    "ref": "team",
-   "instructions": "每个 Profile 子节点本身就是 Contexture Role 声明，不复制为业务实体。内部 Team 运营沿 ops 的 inspect/govern 渐进披露；Task 自动领取仍由 Automation Policy 管理。",
-   "source_sha256": "f5a97e94a9ecc9f823d55ba571fadf706a83daaf0fe70dbf0cb9e6d1a0707fea",
+   "instructions": "每个 Profile 子节点本身就是 Contexture Role 声明，不复制为业务实体。读团队用 `inspect-team` 与 list-roster、get-role 等 Tool；改团队只经人批准的草案，按 `govern-team-change` 办；Task 自动领取仍由 Automation Policy 管理。",
+   "source_sha256": "11c89bbe199011ea693790f8e3b60c89f8232cdc581466d6f12722d4da1d45a5",
    "uses": []
   },
   {
@@ -1130,31 +1121,13 @@
    "uses": []
   },
   {
-   "ref": "team/ops",
-   "instructions": "This is a system meta-Role, not an assignable Profile. The Team changes only through a draft the person approves; approval publishes it.",
-   "source_sha256": "e63cd65602e658f8fb4387d1b4e01a1473ac49f6cf5ac2a582c6a18c904fbe53",
-   "uses": []
-  },
-  {
-   "ref": "team/ops/inspect",
-   "instructions": "Open this Role when you need the current declared Team shape.",
-   "source_sha256": "29037eef0f3517f4900ce89830aef2df1da35360bfc9a13f0498be63558f921a",
-   "uses": []
-  },
-  {
-   "ref": "team/ops/inspect/inspect-team",
+   "ref": "team/inspect-team",
    "instructions": "Read the current members and their Skills before proposing any Team change.",
    "source_sha256": "6bf1d3addadd2a54dde2532724f524c0d8e9ef95784f6025b85cf2f0f052d28d",
    "uses": []
   },
   {
-   "ref": "team/ops/govern",
-   "instructions": "Create a draft, preview its exact change, and decide it only as the person decided; approval commits and publishes the change.",
-   "source_sha256": "04727ad70411947a9dab889064e34eca5e661d25d805cecb7b68292f2102a6cd",
-   "uses": []
-  },
-  {
-   "ref": "team/ops/govern/govern-team-change",
+   "ref": "team/govern-team-change",
    "instructions": "A Team change is a draft whose body is one oc.team-graph-draft/1 YAML document (op add_skill, update_skill, add_profile, update_profile or bind_tool); other bodies are refused. A draft changes nothing until the person approves it. Approval reviews the exact change, then commits and publishes it; record a decision only when the person made it.",
    "source_sha256": "113408bb65a6d02c9832fba127c0e7d1c6ac5be110f85f2086bb2f7869d8dcb6",
    "uses": []

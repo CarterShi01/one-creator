@@ -44,7 +44,7 @@ SEED_SCHEMA = "oc.graph-seed/1"
 TOOL_INTERFACE = "oc-native-tools/1"
 # Decision 4: Team Profiles are editable; work, operations and the security and
 # release chain are mutable=false barriers. Every other root stays locked.
-BARRIER_PATHS = ("team/ops", "team/security")
+BARRIER_PATHS = ("team/security",)
 OPEN_ROOT = "team"
 
 

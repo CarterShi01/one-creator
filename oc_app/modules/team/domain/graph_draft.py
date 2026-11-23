@@ -11,7 +11,7 @@ draft body must be one typed document (YAML)::
     hand: claude-code        # add_profile only: the runtime that runs the new member
     project: my-project      # add_profile only (optional)
     tool: read-repo-file     # bind_tool only
-    binding_of: team/ops/inspect/get-role   # bind_tool only: an existing deployed Tool
+    binding_of: team/get-role   # bind_tool only: an existing deployed Tool
     description: Review a diff before merge
     instructions: |
       Read the diff, then ...

@@ -114,9 +114,9 @@ NEW_TOOL_FIXTURE_IDS = {
     "work/claim/ask-human": "review-fixture-claim-ask",
     "work/claim/submit-task": "review-fixture-claim-submit",
     "work/claim/release-task": "review-fixture-claim-release",
-    "team/ops/govern/review-draft-graph": "review-fixture-authoring-review",
-    "team/ops/govern/dispatch-draft-graph": "review-fixture-authoring-dispatch",
-    "team/ops/govern/draft-graph-status": "review-fixture-authoring-status",
+    "team/review-draft-graph": "review-fixture-authoring-review",
+    "team/dispatch-draft-graph": "review-fixture-authoring-dispatch",
+    "team/draft-graph-status": "review-fixture-authoring-status",
     "automation/list-messages": "review-fixture-automation-list-messages",
     "automation/get-message": "review-fixture-automation-get-message",
     "automation/mark-message-read": "review-fixture-automation-mark-message-read",
@@ -232,9 +232,9 @@ class RuntimeInstructionReviewTests(unittest.TestCase):
         inventory = review_inventory(compiled, manifest)
         nodes = {ref: node for ref, node in compiled.index.walk() if isinstance(node, (Role, Skill))}
         snapshot = json.loads(INVENTORY.read_text())
-        self.assertEqual(len(nodes), 141)
-        self.assertEqual(len(inventory.source_digests), 141)
-        self.assertEqual(len(inventory.reviews), 141)
+        self.assertEqual(len(nodes), 138)
+        self.assertEqual(len(inventory.source_digests), 138)
+        self.assertEqual(len(inventory.reviews), 138)
         self.assertEqual(set(nodes), set(_PINS))
         self.assertEqual(set(nodes) - {row["ref"] for row in snapshot["programs"]},
                          set(NEW_FIXTURE_IDS) | set(NEW_ROLE_FIXTURE_IDS))
@@ -268,9 +268,9 @@ class RuntimeInstructionReviewTests(unittest.TestCase):
         self.assertTrue(all(count == 0 for count in effects.values()))
         identities = dict(manifest.node_ids)
         self.assertEqual(result.pending_instruction_reviews, ())
-        self.assertEqual(len(result.lowered.literal_inventory), 141)
+        self.assertEqual(len(result.lowered.literal_inventory), 138)
         self.assertTrue(all(row.status == "unreviewed" for row in result.lowered.literal_inventory))
-        self.assertEqual(len(result.plan.definition.nodes), 253)
+        self.assertEqual(len(result.plan.definition.nodes), 250)
         self.assertEqual(len(bridge.execution), 112)
         self.assertEqual(result.plan.definition.as_json()["presentations"]["default_locale"], "zh-CN")
         self.assertEqual(bridge.contracts.locale, "zh-CN")
@@ -352,7 +352,7 @@ class RuntimeInstructionReviewTests(unittest.TestCase):
             self.assertEqual(rebuilt, node.instructions)
             self.assertTrue(set(targets) <= set(identities.values()))
             converted += len(targets)
-        self.assertEqual(converted, 137)
+        self.assertEqual(converted, 136)
 
     def test_prompt_business_resource_cli_paths_and_external_hand_names_stay_text(self):
         compiled, manifest, _ = cold_runtime()

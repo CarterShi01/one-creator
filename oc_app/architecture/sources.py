@@ -53,7 +53,7 @@ CONTRACTS = (
         "Account + Team",
         "owner-module-contract",
         "docs/design/20-modules/collaboration.md",
-        ("account/get-my-account", "team/ops/inspect/list-hands"),
+        ("account/get-my-account", "team/list-hands"),
     ),
     SourceContract(
         "task-work",

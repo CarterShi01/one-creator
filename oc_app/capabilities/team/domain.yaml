@@ -7,8 +7,8 @@ truth:
   owner: team
   paths: [oc_app/capabilities/team/**/*.py, oc_app/modules/team/**/*.py]
 operations:
-  contexture_root: team/ops
-  roles: [inspect, govern]
+  contexture_root: team
+  skills: [inspect-team, govern-team-change]
   entrances: [agent-tools, cockpit-http]
   invariants:
     - a Team change reaches the live Team only through a reviewed draft and a founder decision

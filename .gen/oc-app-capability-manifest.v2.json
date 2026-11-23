@@ -3,7 +3,7 @@
     "max_reader": 1,
     "min_reader": 1
   },
-  "content_digest": "sha256:0ed7b657824f94014f9080a844caf33412a622473ac37821afc04bf79f17b8af",
+  "content_digest": "sha256:3ae49421b39817c6192b6118b55a7da724a609fdef94205e163c32794bb03ecb",
   "operations": [
     {
       "contexture_ref": "account/account-session-epoch",
@@ -518,98 +518,98 @@
       "wire_name": "contexture_invoke"
     },
     {
-      "contexture_ref": "team/ops/govern/create-draft",
+      "contexture_ref": "team/create-draft",
       "primitive": "tool",
       "read_only": false,
-      "ref": "oc-app://tool/team/ops/govern/create-draft",
+      "ref": "oc-app://tool/team/create-draft",
       "server": "mcp-server://oc-app",
       "wire_name": "contexture_invoke"
     },
     {
-      "contexture_ref": "team/ops/govern/decide-draft",
+      "contexture_ref": "team/decide-draft",
       "primitive": "tool",
       "read_only": false,
-      "ref": "oc-app://tool/team/ops/govern/decide-draft",
+      "ref": "oc-app://tool/team/decide-draft",
       "server": "mcp-server://oc-app",
       "wire_name": "contexture_invoke"
     },
     {
-      "contexture_ref": "team/ops/govern/dispatch-draft-graph",
+      "contexture_ref": "team/dispatch-draft-graph",
       "primitive": "tool",
       "read_only": false,
-      "ref": "oc-app://tool/team/ops/govern/dispatch-draft-graph",
+      "ref": "oc-app://tool/team/dispatch-draft-graph",
       "server": "mcp-server://oc-app",
       "wire_name": "contexture_invoke"
     },
     {
-      "contexture_ref": "team/ops/govern/draft-graph-status",
+      "contexture_ref": "team/draft-graph-status",
       "primitive": "tool",
       "read_only": true,
-      "ref": "oc-app://tool/team/ops/govern/draft-graph-status",
+      "ref": "oc-app://tool/team/draft-graph-status",
       "server": "mcp-server://oc-app",
       "wire_name": "contexture_invoke_read_only"
     },
     {
-      "contexture_ref": "team/ops/govern/get-draft",
+      "contexture_ref": "team/get-draft",
       "primitive": "tool",
       "read_only": true,
-      "ref": "oc-app://tool/team/ops/govern/get-draft",
+      "ref": "oc-app://tool/team/get-draft",
       "server": "mcp-server://oc-app",
       "wire_name": "contexture_invoke_read_only"
     },
     {
-      "contexture_ref": "team/ops/govern/list-drafts",
+      "contexture_ref": "team/get-role",
       "primitive": "tool",
       "read_only": true,
-      "ref": "oc-app://tool/team/ops/govern/list-drafts",
+      "ref": "oc-app://tool/team/get-role",
       "server": "mcp-server://oc-app",
       "wire_name": "contexture_invoke_read_only"
     },
     {
-      "contexture_ref": "team/ops/govern/review-draft-graph",
+      "contexture_ref": "team/list-drafts",
+      "primitive": "tool",
+      "read_only": true,
+      "ref": "oc-app://tool/team/list-drafts",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke_read_only"
+    },
+    {
+      "contexture_ref": "team/list-hands",
+      "primitive": "tool",
+      "read_only": true,
+      "ref": "oc-app://tool/team/list-hands",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke_read_only"
+    },
+    {
+      "contexture_ref": "team/list-resources",
+      "primitive": "tool",
+      "read_only": true,
+      "ref": "oc-app://tool/team/list-resources",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke_read_only"
+    },
+    {
+      "contexture_ref": "team/list-roster",
+      "primitive": "tool",
+      "read_only": true,
+      "ref": "oc-app://tool/team/list-roster",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke_read_only"
+    },
+    {
+      "contexture_ref": "team/review-draft-graph",
       "primitive": "tool",
       "read_only": false,
-      "ref": "oc-app://tool/team/ops/govern/review-draft-graph",
+      "ref": "oc-app://tool/team/review-draft-graph",
       "server": "mcp-server://oc-app",
       "wire_name": "contexture_invoke"
     },
     {
-      "contexture_ref": "team/ops/inspect/get-role",
+      "contexture_ref": "team/scope-roster",
       "primitive": "tool",
       "read_only": true,
-      "ref": "oc-app://tool/team/ops/inspect/get-role",
-      "server": "mcp-server://oc-app",
-      "wire_name": "contexture_invoke_read_only"
-    },
-    {
-      "contexture_ref": "team/ops/inspect/list-hands",
-      "primitive": "tool",
-      "read_only": true,
-      "ref": "oc-app://tool/team/ops/inspect/list-hands",
-      "server": "mcp-server://oc-app",
-      "wire_name": "contexture_invoke_read_only"
-    },
-    {
-      "contexture_ref": "team/ops/inspect/list-resources",
-      "primitive": "tool",
-      "read_only": true,
-      "ref": "oc-app://tool/team/ops/inspect/list-resources",
-      "server": "mcp-server://oc-app",
-      "wire_name": "contexture_invoke_read_only"
-    },
-    {
-      "contexture_ref": "team/ops/inspect/list-roster",
-      "primitive": "tool",
-      "read_only": true,
-      "ref": "oc-app://tool/team/ops/inspect/list-roster",
-      "server": "mcp-server://oc-app",
-      "wire_name": "contexture_invoke_read_only"
-    },
-    {
-      "contexture_ref": "team/ops/inspect/scope-roster",
-      "primitive": "tool",
-      "read_only": true,
-      "ref": "oc-app://tool/team/ops/inspect/scope-roster",
+      "ref": "oc-app://tool/team/scope-roster",
       "server": "mcp-server://oc-app",
       "wire_name": "contexture_invoke_read_only"
     },
@@ -939,5 +939,5 @@
       ]
     }
   ],
-  "source_revision": "sha256:9b8df9ac7e92d5a8d7ffbb88372ad6bca059929a72731829030131dbe08d2bfb"
+  "source_revision": "sha256:3aede930ad198b4c6179ca70599b35e4fb2e260ec3baa1cf776236e19b3c90a0"
 }

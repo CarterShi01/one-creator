@@ -21,7 +21,7 @@ derivation:
 aliases:
   work: {target_capability: project_task, target_module: work}
 profile_delegated_tools:
-  selector: current_ref starts with team/ and is not under team/ops/
+  selector: current_ref starts with team/<profile>/ (a Tool under a Profile Role, not a Team management Tool directly under team)
   target_capability: team/<profile>
   target_module: null
   execution_owner: platform/invocation external Tool gateway
@@ -119,18 +119,18 @@ tools:
   - {ref: resident/providers/get, read_only: true}
   - {ref: resident/providers/list, read_only: true}
   - {ref: resident/providers/report-observation, read_only: false}
-  - {ref: team/ops/govern/create-draft, read_only: false}
-  - {ref: team/ops/govern/decide-draft, read_only: false}
-  - {ref: team/ops/govern/dispatch-draft-graph, read_only: false}
-  - {ref: team/ops/govern/draft-graph-status, read_only: true}
-  - {ref: team/ops/govern/get-draft, read_only: true}
-  - {ref: team/ops/govern/list-drafts, read_only: true}
-  - {ref: team/ops/govern/review-draft-graph, read_only: false}
-  - {ref: team/ops/inspect/get-role, read_only: true}
-  - {ref: team/ops/inspect/list-hands, read_only: true}
-  - {ref: team/ops/inspect/list-resources, read_only: true}
-  - {ref: team/ops/inspect/list-roster, read_only: true}
-  - {ref: team/ops/inspect/scope-roster, read_only: true}
+  - {ref: team/create-draft, read_only: false}
+  - {ref: team/decide-draft, read_only: false}
+  - {ref: team/dispatch-draft-graph, read_only: false}
+  - {ref: team/draft-graph-status, read_only: true}
+  - {ref: team/get-draft, read_only: true}
+  - {ref: team/get-role, read_only: true}
+  - {ref: team/list-drafts, read_only: true}
+  - {ref: team/list-hands, read_only: true}
+  - {ref: team/list-resources, read_only: true}
+  - {ref: team/list-roster, read_only: true}
+  - {ref: team/review-draft-graph, read_only: false}
+  - {ref: team/scope-roster, read_only: true}
   - {ref: work/add-comment, read_only: false}
   - {ref: work/add-dependency, read_only: false}
   - {ref: work/answer-task-question, read_only: false}
