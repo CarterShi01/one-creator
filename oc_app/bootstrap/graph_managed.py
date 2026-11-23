@@ -48,6 +48,30 @@ BARRIER_PATHS = ("team/ops", "team/security")
 OPEN_ROOT = "team"
 
 
+def bound_to_retired(seed, head, current_ids) -> list[dict[str, str]]:
+    """Head nodes outside the seed whose binding is the binding of a retired seeded Tool."""
+    from .graph_team_drafts import _paths
+
+    retired = {node.binding.binding_id: identity for identity, node in seed.nodes.items()
+               if identity not in current_ids and node.kind == "tool"
+               and getattr(node, "binding", None) is not None}
+    if not retired:
+        return []
+    refs = {identity: ref for ref, identity in _paths(head).items()}
+    seed_refs = {identity: ref for ref, identity in _paths(seed).items()}
+    found = []
+    for identity, node in head.nodes.items():
+        binding = getattr(node, "binding", None)
+        if identity in seed.nodes or node.kind != "tool" or binding is None:
+            continue
+        if binding.binding_id in retired:
+            source = retired[binding.binding_id]
+            found.append({"node_id": identity, "ref": refs.get(identity, ""),
+                          "binding_id": binding.binding_id,
+                          "retired_node_id": source, "retired_ref": seed_refs.get(source, "")})
+    return sorted(found, key=lambda item: (item["ref"], item["node_id"]))
+
+
 @dataclass(frozen=True)
 class ManagedGraphSettings:
     mode: str = "managed"
@@ -390,6 +414,18 @@ class ManagedOCGraph:
             head = self.owner.read(self.graph_id).definition
         current = {identity for _, identity in self.manifest.node_ids}
         return sorted((set(seed.nodes) & set(head.nodes)) - current)
+
+    def bound_to_retired(self) -> list[dict[str, str]]:
+        """User Tools whose binding was copied from a seeded Tool this build no longer ships.
+
+        A core upgrade would carry such a Tool over with a binding nothing
+        registers any more, so every call would fail. The upgrade is refused
+        and the operator removes the listed Tools first.
+        """
+        with self.policy.deployment("check bindings to retired core"):
+            seed = self.owner.read(self.graph_id, "1").definition
+            head = self.owner.read(self.graph_id).definition
+        return bound_to_retired(seed, head, {identity for _, identity in self.manifest.node_ids})
 
     def migration_bundle(self) -> dict:
         """Old store side: its reviewed seed and accepted head (definitions only)."""
