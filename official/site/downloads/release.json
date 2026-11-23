@@ -2,11 +2,11 @@
   "schemaVersion": 2,
   "product": "OC",
   "scope": "windows-first",
-  "version": "0.4.25",
+  "version": "0.5.0",
   "channel": "dev-preview",
   "label": "DEV PREVIEW",
   "releaseNotes": [
-    "Windows x64 0.4.25 is available to invited testers through the official website preview gate; the Client and updater use the official signed descriptor and immutable download path.",
+    "Windows x64 0.5.0 is available to invited testers through the official website preview gate; the Client and updater use the official signed descriptor and immutable download path.",
     "The redesigned account and device journey returns browser sign-in to the Client and keeps one OC account across local and remote-center use.",
     "Connecting to an existing OC now verifies the center and its device authorization contract before opening the Workspace.",
     "The product core is consolidated into ten business modules and six Agent-facing MCP roots while preserving the old selector aliases during upgrade.",
@@ -23,9 +23,9 @@
     {
       "platform": "windows",
       "arch": "x64",
-      "filename": "OC-0.4.25-win-x64.exe",
-      "size": 158676241,
-      "sha256": "064b777080a2cbc196f0375f377bb1aa15897d7751f5b3a9a5f94d233a0cafd9",
+      "filename": "OC-0.5.0-win-x64.exe",
+      "size": 158686484,
+      "sha256": "02823f5c90ad87367d448b44a9de13046762d5225f71aa98a3fea1d6d3801fe6",
       "contentType": "application/vnd.microsoft.portable-executable",
       "signing": "unsigned",
       "available": true
