@@ -5,8 +5,8 @@ import unittest
 from unittest.mock import patch
 
 from oc_app.http_api.distribution import DistributionHttpApplication
-from oc_app.modules.distribution.adapters.releases import ShellLauncherRenderer
-from oc_app.modules.distribution.application.service import DistributionApplication
+from oc_app.modules.system.distribution.adapters.releases import ShellLauncherRenderer
+from oc_app.modules.system.distribution.application.service import DistributionApplication
 
 
 class WindowsEntrypointTests(unittest.TestCase):

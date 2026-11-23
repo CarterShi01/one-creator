@@ -126,7 +126,7 @@ enforcement stamp are the `protection` section of
 `--source-product` keeps the sources for development; every release path
 refuses such a bundle. In a protected build the Plan is always enforced and a
 paid lease is accepted only when signed by an official key pinned in
-`oc_app/modules/plan/application/access.py`. The key pair exists for paid
+`oc_app/modules/system/plan/application/access.py`. The key pair exists for paid
 plans only: the official service signs a lease after payment, the product
 verifies it; Free never involves it. `protect.py new-activation-key` creates a
 key outside the repository and prints its entry; `protect.py pin` prints the

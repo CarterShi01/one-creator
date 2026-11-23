@@ -11,7 +11,7 @@ from contexture.web import WebRequest
 
 from oc_app.platform.http import HUMAN_SESSION_KINDS, BearerAuthenticator
 from oc_app.platform.http.operations import execute_operation
-from oc_app.modules.distribution.api import DistributionAPI, DistributionActor
+from oc_app.modules.system.distribution.api import DistributionAPI, DistributionActor
 
 
 def _headers(scope: dict) -> dict[str, str]:

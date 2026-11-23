@@ -196,7 +196,7 @@
       "contexture/server/surface/resources.py"
     ],
     "require_native": [
-      "oc_app/modules/plan/**",
+      "oc_app/modules/system/plan/**",
       "oc_app/bootstrap/services.py",
       "deployment/pairing.py",
       "deployment/native/release.py"
@@ -204,7 +204,7 @@
     "max_interpreted_line_share": 0.05,
     "stamps": [
       {
-        "path": "oc_app/modules/plan/application/access.py",
+        "path": "oc_app/modules/system/plan/application/access.py",
         "line": "_PROTECTED_BUILD = False  # stamped by deployment.native.protect",
         "replacement": "_PROTECTED_BUILD = True"
       }

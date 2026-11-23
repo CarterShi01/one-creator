@@ -1,7 +1,7 @@
 {
   "version": 1,
   "entries": [
-    {"path":"oc_app/modules/distribution/adapters/capability_manifest.py","line":65,"rule":"literal-storage-root","fingerprint":"sha256:4abd6eba8c2b53dd","owner":"distribution","reason":"The deterministic manifest compiler uses a fresh disposable root and never opens production storage."},
+    {"path":"oc_app/modules/system/distribution/adapters/capability_manifest.py","line":37,"rule":"literal-storage-root","fingerprint":"sha256:4abd6eba8c2b53dd","owner":"system","reason":"The deterministic manifest compiler uses a fresh disposable root and never opens production storage."},
     {"path":"tools/architecture/generate_mcp_role_map.py","line":58,"rule":"literal-storage-root","fingerprint":"sha256:4abd6eba8c2b53dd","owner":"architecture","reason":"The deterministic role-map compiler uses a fresh disposable root and never opens production storage."}
   ]
 }

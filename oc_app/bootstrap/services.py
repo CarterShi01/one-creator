@@ -51,7 +51,7 @@ from ..modules.work.policies import LeaseSettings
 from ..modules.team.adapters import ContextureProfileCatalog, SqlDraftRepository
 from ..modules.team.application import TeamActor, TeamApplication
 from ..modules.team.application.ports import ProfileCatalog
-from ..modules.plan import PlanAccess
+from ..modules.system.plan import PlanAccess
 from ..modules.space.adapters import ContentSpaceFolder
 from ..modules.space.application import SpaceApplication
 from ..platform.file_history import FileHistory
@@ -61,10 +61,10 @@ from ..modules.resident.adapters.configuration import (
     reported_provider_configurations, reported_provider_declarations,
 )
 from ..modules.resident.application import ResidentApplication, ResidentProviderRegistration
-from ..modules.distribution.adapters import (
+from ..modules.system.distribution.adapters import (
     PrebuiltReleaseCatalog, ShellLauncherRenderer,
 )
-from ..modules.distribution.application import DistributionApplication
+from ..modules.system.distribution.application import DistributionApplication
 from ..modules.audit.adapters import ObjectDbReceiptRepository
 from ..modules.audit.application import AuditApplication
 from ..modules.audit.api import AuditActor
@@ -82,7 +82,7 @@ from ..modules.notifications import (
 )
 from ..modules.notifications.adapters.agent_plugins import configured_agent_notification_publisher
 from ..capabilities.team import declarations as team_declarations
-from ..modules.operations.application import InstanceAddress, InstanceUpdate
+from ..modules.system.instance.application import InstanceAddress, InstanceUpdate
 from .message_integrations import (
     ProjectKnowledgeMessageProjection,
     configured_message_recipient_ref,
@@ -95,7 +95,7 @@ from ..platform.invocation.principal import (
     caller_from_current_principal,
 )
 from contexture import current_principal
-from ..platform.storage_health import StorageHealthApplication
+from ..modules.system.health.application import StorageHealthApplication
 from .live_access import LiveAccessResolver
 from .access_administration import ProjectAccessAdministration, TenantAccessAdministration
 from .runtime_profile import selected_runtime_profile

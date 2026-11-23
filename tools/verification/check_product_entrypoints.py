@@ -8,10 +8,10 @@ ROOT = Path(__file__).resolve().parents[2]
 FILES = [
     "tools/verification/agent_interface_gate.py",
     "tools/verification/check_product_entrypoints.py", "oc_app/http_api/distribution.py",
-    "oc_app/modules/distribution/adapters/releases.py",
-    "oc_app/modules/distribution/api/facade.py",
-    "oc_app/modules/distribution/application/ports.py",
-    "oc_app/modules/distribution/application/service.py",
+    "oc_app/modules/system/distribution/adapters/releases.py",
+    "oc_app/modules/system/distribution/api/facade.py",
+    "oc_app/modules/system/distribution/application/ports.py",
+    "oc_app/modules/system/distribution/application/service.py",
     "oc_app/tests/test_distribution_entrypoints.py",
     "oc_app/tests/check_distribution_facade.py", "oc_app/tests/check_product_topology.py",
 ]

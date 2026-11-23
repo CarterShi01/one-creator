@@ -9,8 +9,8 @@ dependencies:
   - {source_module: work, target_module: project, contract: ProjectVisibilityQuery, interaction: query, required_consistency: request}
   - {source_module: work, target_module: message, contract: WorkDispatchMessageSink, interaction: event, required_consistency: idempotent-projection}
   - {source_module: message, target_module: account, contract: PrincipalExistenceQuery, interaction: query, required_consistency: request}
-  - {source_module: operations, target_module: message, contract: OperationsMessageSink, interaction: event, required_consistency: idempotent-projection}
+  - {source_module: system, target_module: message, contract: OperationsMessageSink, interaction: event, required_consistency: idempotent-projection}
   - {source_module: team, target_module: account, contract: PrincipalAccountQuery, interaction: query, required_consistency: request}
-  - {source_module: distribution, target_module: account, contract: AdmissionCredentialCommand, interaction: command, required_consistency: request}
-  - {source_module: distribution, target_module: team, contract: ProfileCatalogQuery, interaction: query, required_consistency: compiled-snapshot}
+  - {source_module: system, target_module: account, contract: AdmissionCredentialCommand, interaction: command, required_consistency: request}
+  - {source_module: system, target_module: team, contract: ProfileCatalogQuery, interaction: query, required_consistency: compiled-snapshot}
   - {source_module: resident, target_module: information, contract: InformationAPI, interaction: query, required_consistency: request}

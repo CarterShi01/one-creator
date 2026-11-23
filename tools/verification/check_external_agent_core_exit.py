@@ -33,7 +33,7 @@ ACTIVE_SOURCES = (
     "oc_app/http_api/application.py",
     "oc_app/http_api/routes.py",
     "oc_app/modules/account/adapters/credentials.py",
-    "oc_app/modules/distribution/domain/policies.py",
+    "oc_app/modules/system/distribution/domain/policies.py",
     "distribution/client/connection.py",
     "distribution/client/state/migrate.py",
     "distribution/cli/oc",

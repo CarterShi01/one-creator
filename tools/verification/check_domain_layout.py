@@ -17,13 +17,20 @@ ROOT = REPO / "oc_app" / "modules"
 LAYERS = ("api", "application", "domain", "adapters")
 MODULES = frozenset({
     "account", "audit", "authorization", "information",
-    "automation", "distribution", "message", "notifications", "operations",
-    "plan", "project", "reconciliation", "resident", "space",
+    "automation", "message", "notifications",
+    "project", "reconciliation", "resident", "space",
     "team", "work",
 })
 # module -> {component: required layers}; the component set must match the
 # subpackages found exactly.
-COMPONENT_MODULES: dict[str, dict[str, tuple[str, ...]]] = {}
+COMPONENT_MODULES: dict[str, dict[str, tuple[str, ...]]] = {
+    "system": {
+        "instance": ("api", "application"),
+        "health": ("application",),
+        "distribution": LAYERS,
+        "plan": LAYERS,
+    },
+}
 
 
 def tracked_files() -> list[str]:

@@ -19,7 +19,7 @@ ROOT = Path(__file__).resolve().parents[2]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from oc_app.modules.plan import PlanAccess, PlanLeaseRefresher
+from oc_app.modules.system.plan import PlanAccess, PlanLeaseRefresher
 
 
 NOW = datetime.datetime(2026, 10, 31, 8, 0, tzinfo=datetime.UTC)
@@ -106,7 +106,7 @@ async def check_background_refresh(instance_root: Path) -> None:
 
 def check_pinned_trust(path: Path, official_key: Ed25519PrivateKey) -> None:
     """Only pinned keys verify a lease; a protected build cannot be switched off."""
-    from oc_app.modules.plan.application import access
+    from oc_app.modules.system.plan.application import access
 
     def instance(**options) -> PlanAccess:
         return PlanAccess(path, official_home=OFFICIAL_HOME, instance_id=INSTANCE_ID,

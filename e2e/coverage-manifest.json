@@ -121,7 +121,7 @@
     {
       "id": "system-diagnosis",
       "title": "系统健康与连接诊断",
-      "paths": ["oc_app/modules/operations/**", "oc_app/architecture/**", "frontend/web/src/surfaces/operations/**", "frontend/web/src/surfaces/system/**"],
+      "paths": ["oc_app/modules/system/**", "oc_app/architecture/**", "frontend/web/src/surfaces/operations/**", "frontend/web/src/surfaces/system/**"],
       "journeys": ["J10"],
       "review_journeys": ["J10"]
     }
@@ -254,7 +254,7 @@
         { "id": "C091", "title": "connection diagnosis renders observed authority and fails closed when empty or unreachable", "state": "covered" },
         { "id": "C092", "title": "architecture and runtime role maps remain separated", "state": "covered" }
       ],
-      "paths": ["oc_app/modules/operations/**", "oc_app/architecture/**", "frontend/web/src/surfaces/operations/**", "frontend/web/src/surfaces/system/**"]
+      "paths": ["oc_app/modules/system/**", "oc_app/architecture/**", "frontend/web/src/surfaces/operations/**", "frontend/web/src/surfaces/system/**"]
     },
     {
       "id": "J14",

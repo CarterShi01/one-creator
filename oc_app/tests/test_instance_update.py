@@ -12,7 +12,7 @@ from types import SimpleNamespace
 from contexture import Principal
 
 from oc_app.http_api.application import build_module_route_api
-from oc_app.modules.operations.application import InstanceUpdate, UpdateRejected
+from oc_app.modules.system.instance.application import InstanceUpdate, UpdateRejected
 from oc_app.platform.invocation.permissions import PermissionRequired
 
 
