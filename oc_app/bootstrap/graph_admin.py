@@ -3,7 +3,7 @@
 Run with the service stopped (the journal has a single owner)::
 
     OC_STORAGE_ROOT=/srv/oc \\
-        python -m oc_app.bootstrap.graph_admin seed      # once, from the reviewed seed
+        python -m oc_app.hosts.cli.graph_admin seed      # once, from the reviewed seed
     ... graph_admin status                               # head, nodes, release state
     ... graph_admin doctor                               # verify chain, receipts, replay
     ... graph_admin export > team.bundle.json            # C3: bundle of the accepted head
@@ -21,14 +21,12 @@ existing graph.
 
 from __future__ import annotations
 
-import argparse
 import asyncio
 from dataclasses import replace
 import json
 import os
 from pathlib import Path
 import re
-import sys
 
 from .graph_managed import ManagedGraphSettings, ManagedOCGraph
 from .graph_policy import OCHostPolicy
@@ -253,29 +251,3 @@ async def run(command: str, settings: ManagedGraphSettings, compiled=None, *,
         return {"ok": True, "graph_id": graph.graph_id, "revision": head.revision,
                 "definition_digest": head.definition_digest, "nodes": len(head.definition.nodes),
                 "watermark": graph.journal.watermark}
-
-
-def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description="Managed Runtime graph administration")
-    parser.add_argument("command", choices=("seed", "status", "doctor", "export", "promote",
-                                             "migration-export", "migrate", "import-expertcompose",
-                                             "compatibility", "upgrade-core"))
-    parser.add_argument("--bundle", help="promote: bundle file from another instance")
-    parser.add_argument("--base", default="1", help="promote: common base revision (default: seed)")
-    parser.add_argument("--release-id", help="upgrade-core: bounded product release id")
-    args = parser.parse_args(argv)
-    settings = ManagedGraphSettings.from_env()
-    if settings.mode != "managed":
-        print(json.dumps({"ok": False, "error": "configure OC_GRAPH_STORE or the Storage Catalog root"}))
-        return 2
-    result = asyncio.run(run(args.command, settings, bundle_path=args.bundle, base=args.base,
-                             release_id=args.release_id))
-    if args.command in {"export", "migration-export"} and result.get("ok"):
-        print(json.dumps(result["bundle"], ensure_ascii=False, sort_keys=True))
-        return 0
-    print(json.dumps(result, ensure_ascii=False, sort_keys=True))
-    return 0 if result.get("ok") else 1
-
-
-if __name__ == "__main__":
-    sys.exit(main())

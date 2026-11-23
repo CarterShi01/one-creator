@@ -341,7 +341,10 @@ class TransactionTests(unittest.TestCase):
             self.assertEqual(catalog.location("oc.object-db").path, runtime.relational.path)
 
     def test_all_owner_repositories_borrow_without_open_commit_or_close(self):
-        self.assertEqual(len(REPOSITORIES), 9)
+        # Module consolidation retired four duplicate owner repositories; keep
+        # this explicit inventory so every remaining SQL participant exercises
+        # the shared transaction contract.
+        self.assertEqual(len(REPOSITORIES), 5)
         with self.factory.uow() as unit:
             connection = unit.connection
             with patch.object(self.factory, "connect", side_effect=AssertionError("participant opened connection")), \
@@ -422,11 +425,9 @@ class TransactionTests(unittest.TestCase):
         current = storage_runtime(legacy_path)
         with self.assertRaises(SchemaMismatch):
             current.check()
-        # Includes Team consolidation, Account recovery/identity/passwordless,
-        # Notifications, Message, Assistant bindings, Authorization, Project
-        # Tree, Resident reports, Reconciliation state, Work Tasks, the
-        # Notebook Message retirement and Work leases.
-        self.assertEqual(current.upgrade()["registered"], 20)
+        # Every migration after the frozen image must be registered; the exact
+        # count grows append-only as owners evolve.
+        self.assertEqual(current.upgrade()["registered"], len(schemas) - len(frozen))
         with current.relational.read() as conn:
             upgraded = dict(conn.execute('SELECT migration_id,checksum FROM oc_storage_migration'))
             self.assertEqual({key:upgraded[key] for key in checksums}, checksums)
@@ -459,7 +460,7 @@ class TransactionTests(unittest.TestCase):
         self.assertEqual(seen, ["worker", "worker"])
 
     def test_auth_bootstrap_pins_project_factory_not_global(self):
-        from oc_app.bootstrap.authentication import configured_auth
+        from oc_app.bootstrap.authentication import configured_auth, RouterCeilingVerifier
         from oc_app.modules.account.adapters.sql_store import AccountStore
         from oc_app.modules.account.adapters import credentials, session_tokens
         with patch.dict(os.environ, {}, clear=True), \
@@ -468,7 +469,9 @@ class TransactionTests(unittest.TestCase):
                 patch("sqlite3.connect", side_effect=AssertionError("cold auth DB")):
             auth = configured_auth(issuer="https://issuer.test", resource="https://resource.test",
                                    storage_catalog=self.catalog, sql_runtime=self.runtime)
-        verifiers = auth.verifier.verifiers
+        self.assertIsInstance(auth.verifier, RouterCeilingVerifier)
+        self.assertIsInstance(auth.verifier.inner, session_tokens.CompositeTokenVerifier)
+        verifiers = auth.verifier.inner.verifiers
         self.assertEqual(len(verifiers), 2)
         for verifier in verifiers:
             self.assertIs(verifier.project_api.factory, self.factory)

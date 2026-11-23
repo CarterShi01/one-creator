@@ -117,7 +117,7 @@ def _ensure_pre_update_backup(root: Path, bundle: RuntimeBundle) -> Path:
 def _activate_runtime_graph(root: Path, bundle: RuntimeBundle) -> None:
     """Migrate a durable Runtime graph when this build removed locked core."""
     checked = _core_command(
-        root, bundle, ["-m", "oc_app.bootstrap.graph_admin", "compatibility"],
+        root, bundle, ["-m", "oc_app.hosts.cli.graph_admin", "compatibility"],
         check=False,
     )
     if not checked.get("ok"):
@@ -131,7 +131,7 @@ def _activate_runtime_graph(root: Path, bundle: RuntimeBundle) -> None:
     _ensure_pre_update_backup(root, bundle)
     upgraded = _core_command(
         root, bundle,
-        ["-m", "oc_app.bootstrap.graph_admin", "upgrade-core",
+        ["-m", "oc_app.hosts.cli.graph_admin", "upgrade-core",
          "--release-id", bundle.release_id],
         timeout=900.0, check=False,
     )

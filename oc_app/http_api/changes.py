@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 import json
 import logging
+import re
 from collections.abc import Mapping
 from typing import Any
 
@@ -17,9 +18,36 @@ from oc_app.platform.http.internal import Handler, internal_request
 from oc_app.platform.resource_changes import (
     ChangePublisher, ChangeSourceUnavailable, ResourceChange, StreamResyncRequired,
 )
-from oc_app.modules.space.domain import parse_space_path
-
 _LOG = logging.getLogger("oc.resource-stream")
+_SPACE_AREAS = frozenset({"projects", "team", "work", "agents"})
+_PROJECT_SLUG = re.compile(r"^[a-z0-9](?:[a-z0-9._-]{0,30}[a-z0-9])?$")
+
+
+def _space_change_location(identity: str) -> tuple[str | None, str | None, str]:
+    """Parse the public Space change identity without reaching into its domain.
+
+    Change identities are a wire contract between the publisher and this HTTP
+    adapter.  They deliberately carry only the area, optional Project slug and
+    normalized path needed for visibility checks.
+    """
+    text = str(identity or "").replace("\\", "/").strip("/")
+    parts = [part for part in text.split("/") if part]
+    if any(part in {".", ".."} or any(ord(char) < 32 for char in part) for part in parts):
+        raise ValueError("invalid Space change identity")
+    path = "/".join(parts)
+    if not path:
+        return None, None, ""
+    area, _, rest = path.partition("/")
+    if area not in _SPACE_AREAS:
+        raise ValueError("unknown Space change area")
+    if area != "projects" or not rest:
+        return area, None, path
+    slug, _, inner = rest.partition("/")
+    if _PROJECT_SLUG.fullmatch(slug) is None or any(
+        part.startswith(".") for part in inner.split("/") if part
+    ):
+        raise ValueError("invalid Project Space change identity")
+    return area, slug, path
 
 
 class ChangeStreamHttpApplication:
@@ -137,12 +165,13 @@ class ChangeStreamHttpApplication:
                                              {"task_id": identity.removeprefix("work://task/")})
         elif change.resource == "space":
             try:
-                where = parse_space_path(identity)
+                area, slug, path = _space_change_location(identity)
             except ValueError:
                 return False
-            if where.area == "projects" and where.slug:
-                return await self._visible(ResourceChange("project", f"project://{where.slug}", change.ordinal), token, subject)
-            status, _ = await self._read(token, "/v1/space/tree", {"path": "work" if where.area is None else where.path})
+            if area == "projects" and slug:
+                return await self._visible(ResourceChange("project", f"project://{slug}", change.ordinal), token, subject)
+            status, _ = await self._read(token, "/v1/space/tree",
+                                         {"path": "work" if area is None else path})
         elif change.resource == "account" and identity == f"principal://{subject.removeprefix('principal://')}":
             return True
         else:

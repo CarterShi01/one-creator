@@ -98,7 +98,8 @@ def main() -> int:
             assert b'$script:DefaultAgent = "mcp"' in windows_launcher
             windows_claude = _request(base + "/v1/bootstrap/oc.ps1?agent=claude").read()
             assert b'$script:DefaultAgent = "claude"' in windows_claude
-            assert b"/v1/bootstrap/oc.ps1?agent=claude" in windows_claude
+            assert b"/oc.ps1?agent=claude" in windows_claude
+            assert b"/v1/bootstrap/oc.ps1?agent=claude" not in windows_claude
             assert _request(base + "/oc.ps1").read() == windows_launcher
             windows_codex = _request(base + "/v1/bootstrap/oc-codex.ps1").read()
             assert b'$script:DefaultAgent = "codex"' in windows_codex
@@ -107,10 +108,10 @@ def main() -> int:
             assert b'$script:DefaultAgent = "mcp"' in windows_mcp
             assert b'oc.host-mcp-registration/1' in windows_mcp
             setup = _request(base + "/setup").read()
-            assert b"--agent pi" in setup and base.encode() in setup
-            assert b"--agent codex" in setup and b"config.toml" in setup
-            assert b"--agent mcp" in setup and b"mcp-registration.json" in setup
-            assert b"oc.ps1" in setup and b"windows-vscode" not in setup
+            assert base.encode() + b"/mcp" in setup
+            assert b"claude mcp add --transport http oc" in setup
+            assert b"codex mcp add oc --url" in setup and b"codex mcp login oc" in setup
+            assert b"--agent" not in setup and b"oc.ps1" not in setup
             # After connecting, the guide tells the Agent how to take work;
             # it never offers managed execution.
             assert b'id="dispatch"' in setup and b"work/claim/register-agent" in setup

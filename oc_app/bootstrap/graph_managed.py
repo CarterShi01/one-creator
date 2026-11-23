@@ -7,7 +7,7 @@ journal (``OC_GRAPH_STORE``, default: the Storage Catalog's oc.runtime-graph):
 * governance is :class:`~oc_app.bootstrap.graph_policy.OCHostPolicy`;
 * Tools execute through the captured native bridge (no business code in the graph);
 * an empty store is seeded once from the reviewed seed of the running build
-  (first start, or offline by ``python -m oc_app.bootstrap.graph_admin seed``);
+  (first start, or offline by ``python -m oc_app.hosts.cli.graph_admin seed``);
   an existing graph is never re-seeded or overwritten;
 * each start releases the accepted head against the running build, so a code
   deploy is pinned in the release manifest without a graph transaction.
