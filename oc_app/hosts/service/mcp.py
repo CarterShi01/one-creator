@@ -6,9 +6,12 @@ from dataclasses import dataclass
 from typing import Any
 
 from contexture import Principal
+from contexture.core.graph.errors import GraphError
 from contexture.core.model import SurfaceSelection
 from contexture.core.model.root_selection import SurfaceSelectionError
 from contexture.server import ContextureOptions, HeaderSurfaceSelector
+
+from oc_app.bootstrap.graph_selection import alias_selectors
 
 
 @dataclass(frozen=True, slots=True)
@@ -36,7 +39,34 @@ def _principal_surface_ceiling(principal: Principal | None) -> SurfaceSelection:
         raise SurfaceSelectionError(
             "contexture_select claim must be a non-empty list of selectors"
         )
-    return SurfaceSelection.only(selectors)
+    try:
+        return SurfaceSelection.only(alias_selectors(selectors))
+    except GraphError:
+        raise SurfaceSelectionError("Unknown or empty Contexture selector") from None
+
+
+_SELECT_HEADERS = frozenset({"contexture-select", "contexture-roots"})
+
+
+@dataclass(frozen=True, slots=True)
+class AliasedHeaderSurfaceSelector:
+    """``HeaderSurfaceSelector`` after rewriting pre-consolidation selector names."""
+
+    inner: HeaderSurfaceSelector
+
+    def select(self, index, headers, principal) -> SurfaceSelection:
+        if headers is not None:
+            rewritten = dict(headers.items())
+            for name, value in headers.items():
+                if name.lower() in _SELECT_HEADERS:
+                    try:
+                        rewritten[name] = ",".join(alias_selectors(
+                            part.strip() for part in value.split(",")))
+                    except GraphError:
+                        raise SurfaceSelectionError(
+                            "Unknown or empty Contexture selector") from None
+            headers = rewritten
+        return self.inner.select(index, headers, principal)
 
 
 def build_mcp_surface(
@@ -50,7 +80,8 @@ def build_mcp_surface(
     # Contexture-Select, including individually promoted deep profiles.
     server = compiled.server(
         locale=locale,
-        surface_selector=HeaderSurfaceSelector(ceiling=_principal_surface_ceiling)
+        surface_selector=AliasedHeaderSurfaceSelector(
+            HeaderSurfaceSelector(ceiling=_principal_surface_ceiling)),
     )
     wire = server.build(auth=options.auth)
     transport = options.transport_kwargs()
@@ -62,4 +93,5 @@ def build_mcp_surface(
     )
 
 
-__all__ = ["McpSurface", "_principal_surface_ceiling", "build_mcp_surface"]
+__all__ = ["AliasedHeaderSurfaceSelector", "McpSurface", "_principal_surface_ceiling",
+           "build_mcp_surface"]

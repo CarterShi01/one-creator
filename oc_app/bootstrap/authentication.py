@@ -43,13 +43,15 @@ class EnvironmentTokenVerifier(TokenVerifier):
         return None
 
 
-#: The whole surface a router connection may reach while it holds the seat.
-ROUTER_SURFACE = ("automation",)
+#: The whole surface a router connection may reach while it holds the seat: the
+#: person's messages, the router's own Tools and the review action. Exact paths,
+#: so the rest of ``automation`` (outside events, Agent reports) stays out of reach.
+ROUTER_SURFACE = ("automation/inbox", "automation/router", "automation/review")
 _AGENT_CREDENTIALS = frozenset({"hand", "oauth_mcp"})
 
 
 class RouterCeilingVerifier(TokenVerifier):
-    """Bind the connection a person named their router to the Automation Role.
+    """Bind the connection a person named their router to its part of the Automation Role.
 
     Every credential acts as its owner, so without a ceiling the person's
     resident Agent could reach everything the person can. The seat is a server

@@ -1,6 +1,6 @@
-"""Contexture projection of SourcesAPI for InfoInteractionOfficer."""
+"""External events: the Contexture projection of SourcesAPI for InfoInteractionOfficer."""
 
-from contexture import Tool
+from contexture import Role, Tool
 
 from oc_app.capabilities.access import services
 
@@ -58,7 +58,24 @@ class QueueInformationDelivery(Tool):
         )
 
 
+class SourcesRole(Role):
+    def __init__(self) -> None:
+        super().__init__(
+            name="sources",
+            description="Ingest, triage and deliver connector events; not document storage.",
+            instructions=(
+                "This capability is operated by an explicitly connected Information processor. "
+                "Every transport envelope enters ingest first; "
+                "the Officer alone records triage and may then queue an Information Outbox delivery."
+            ),
+            tools=[
+                ListInformationEvents(), GetInformationEvent(), IngestInformationEvent(),
+                TriageInformationEvent(), QueueInformationDelivery(),
+            ],
+        )
+
+
 __all__ = [
     "GetInformationEvent", "IngestInformationEvent",
-    "ListInformationEvents", "QueueInformationDelivery", "TriageInformationEvent",
+    "ListInformationEvents", "QueueInformationDelivery", "SourcesRole", "TriageInformationEvent",
 ]

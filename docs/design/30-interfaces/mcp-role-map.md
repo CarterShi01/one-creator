@@ -23,7 +23,7 @@ owns: [mcp-role-map]
 
 | MCP | Endpoint | 执行边界 | Gateway tools | Prompts | Role / Skill / Tool |
 |---|---|---|---|---|---|
-| Runtime MCP | `:8932 /mcp` | `runtime` | `contexture_discover`, `contexture_inspect`, `contexture_open`, `contexture_invoke_read_only`, `contexture_invoke` | `goto` | 58 / 78 / 112 |
+| Runtime MCP | `:8932 /mcp` | `runtime` | `contexture_discover`, `contexture_inspect`, `contexture_open`, `contexture_invoke_read_only`, `contexture_invoke` | `goto` | 58 / 79 / 112 |
 | Architecture MCP | `:8933 /architecture/mcp` | `disclosure-only` | `contexture_discover`, `contexture_inspect`, `contexture_open` | `brain`, `goto` | 15 / 1 / 5 |
 
 ## 2. Runtime MCP
@@ -78,15 +78,15 @@ owns: [mcp-role-map]
 │   ├── `team/social-media` — 社媒运营:小红书/抖音/视频号/公众号的发布、评论区互动与回复、种草与社区(中国平台);【不做】跨渠道客服分类与升级(support)
 │   ├── `team/support` — 客服:意图分类、回复草稿、升级规则
 │   └── `team/windows-vps-operation` — 通过持久登录的远端 Windows 工作环境完成网页与原生桌面应用操作；统一组织结构化浏览器、Windows UI Automation 和视觉 Computer Use 三个执行面，选择最可靠、最可审查的路径完成操作。不负责机器生命周期、基础设施维护、代码开发或业务内容决策。
-├── `information` — Ingest, triage and deliver connector events; not document storage.
-├── `automation` — What waits for this person, and the router that keeps watch for them.
-│   └── `automation/router` — Stand watch for one person: read what arrives in OC, tell them what matters, hand work to worker Agents.
-├── `account` — Manage accounts, admission, permissions and session revocation.
-└── `resident` — Manage unattended work supplied by persistent Agent providers; not Code Agent Sessions or Team tools.
-    ├── `resident/providers` — Inspect persistent Agent provider bindings, capability offers, and observed readiness.
-    └── `resident/automations` — Records of automations that Agents run on their own platforms.
-        ├── `resident/automations/definitions` — Read and report the automations Agents run on their own platforms.
-        └── `resident/automations/runs` — Read and report the runs of automations Agents run themselves.
+├── `automation` — What waits for this person and the router that keeps watch for them; also the events outside channels send in and the automations Agents report.
+│   ├── `automation/inbox` — The messages addressed to this person: read them and record what they did with each.
+│   ├── `automation/router` — Stand watch for one person: read what arrives in OC, tell them what matters, hand work to worker Agents.
+│   ├── `automation/sources` — Ingest, triage and deliver connector events; not document storage.
+│   └── `automation/reports` — What Agents report about the unattended work they run on their own platforms: providers, definitions and runs; not Code Agent Sessions or Team tools.
+│       ├── `automation/reports/providers` — Inspect persistent Agent provider bindings, capability offers, and observed readiness.
+│       ├── `automation/reports/definitions` — Read and report the automations Agents run on their own platforms.
+│       └── `automation/reports/runs` — Read and report the runs of automations Agents run themselves.
+└── `account` — Manage accounts, admission, permissions and session revocation.
 ```
 
 | Role ref | 功能 | 子 Role | Skills | Tools |
@@ -140,15 +140,15 @@ owns: [mcp-role-map]
 | `team/social-media` | 社媒运营:小红书/抖音/视频号/公众号的发布、评论区互动与回复、种草与社区(中国平台);【不做】跨渠道客服分类与升级(support) | 0 | 0 | 0 |
 | `team/support` | 客服:意图分类、回复草稿、升级规则 | 0 | 1 | 0 |
 | `team/windows-vps-operation` | 通过持久登录的远端 Windows 工作环境完成网页与原生桌面应用操作；统一组织结构化浏览器、Windows UI Automation 和视觉 Computer Use 三个执行面，选择最可靠、最可审查的路径完成操作。不负责机器生命周期、基础设施维护、代码开发或业务内容决策。 | 0 | 0 | 0 |
-| `information` | Ingest, triage and deliver connector events; not document storage. | 0 | 0 | 5 |
-| `automation` | What waits for this person, and the router that keeps watch for them. | 1 | 1 | 5 |
+| `automation` | What waits for this person and the router that keeps watch for them; also the events outside channels send in and the automations Agents report. | 4 | 2 | 0 |
+| `automation/inbox` | The messages addressed to this person: read them and record what they did with each. | 0 | 0 | 5 |
 | `automation/router` | Stand watch for one person: read what arrives in OC, tell them what matters, hand work to worker Agents. | 0 | 0 | 9 |
+| `automation/sources` | Ingest, triage and deliver connector events; not document storage. | 0 | 0 | 5 |
+| `automation/reports` | What Agents report about the unattended work they run on their own platforms: providers, definitions and runs; not Code Agent Sessions or Team tools. | 3 | 0 | 1 |
+| `automation/reports/providers` | Inspect persistent Agent provider bindings, capability offers, and observed readiness. | 0 | 1 | 3 |
+| `automation/reports/definitions` | Read and report the automations Agents run on their own platforms. | 0 | 1 | 3 |
+| `automation/reports/runs` | Read and report the runs of automations Agents run themselves. | 0 | 0 | 4 |
 | `account` | Manage accounts, admission, permissions and session revocation. | 0 | 0 | 10 |
-| `resident` | Manage unattended work supplied by persistent Agent providers; not Code Agent Sessions or Team tools. | 2 | 0 | 1 |
-| `resident/providers` | Inspect persistent Agent provider bindings, capability offers, and observed readiness. | 0 | 1 | 3 |
-| `resident/automations` | Records of automations that Agents run on their own platforms. | 2 | 0 | 0 |
-| `resident/automations/definitions` | Read and report the automations Agents run on their own platforms. | 0 | 1 | 3 |
-| `resident/automations/runs` | Read and report the runs of automations Agents run themselves. | 0 | 0 | 4 |
 
 ## 3. Architecture MCP
 

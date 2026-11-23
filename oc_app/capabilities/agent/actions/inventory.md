@@ -14,7 +14,7 @@
    - 用 `agent/write-self-description` 写入你的自述：`skills` 写「会什么」，`connections` 写「连着什么」，
      各是一份简短的 Markdown 列表；`expected_etag` 填第 2 步读到的 etag。自述只放这两样，不写定时任务；
    - 打开 `work/claim`，用其中的 `register-agent` 登记你是谁、在哪台机器上、怎样得知有事要做；
-   - 定时任务照旧记到常驻上报：打开 `resident/automations/definitions`，先用其中的 `list` 看 OC 里已有的记录，
+   - 定时任务照旧记到自动化的上报记录：打开 `automation/reports/definitions`，先用其中的 `list` 看 OC 里已有的记录，
      再对每一个定时任务打开 `record-automation` 按它的流程登记。已有的更新，不要重复登记。
      它们只显示在 OC 的「自动化 › 定时」里，不显示在 Agent 页面上。
 4. OC 只记录这些内容，不会运行或触发你的定时任务；它们仍然由你那边运行。

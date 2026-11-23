@@ -417,22 +417,22 @@
    "ref": "team/decide-draft"
   },
   {
-   "ref": "information"
+   "ref": "automation/sources"
   },
   {
-   "ref": "information/list-events"
+   "ref": "automation/sources/list-events"
   },
   {
-   "ref": "information/get-event"
+   "ref": "automation/sources/get-event"
   },
   {
-   "ref": "information/ingest-event"
+   "ref": "automation/sources/ingest-event"
   },
   {
-   "ref": "information/triage-event"
+   "ref": "automation/sources/triage-event"
   },
   {
-   "ref": "information/queue-delivery"
+   "ref": "automation/sources/queue-delivery"
   },
   {
    "ref": "account"
@@ -468,55 +468,52 @@
    "ref": "account/set-account-permissions"
   },
   {
-   "ref": "resident"
+   "ref": "automation/reports"
   },
   {
-   "ref": "resident/providers"
+   "ref": "automation/reports/providers"
   },
   {
-   "ref": "resident/providers/diagnose-provider"
+   "ref": "automation/reports/providers/diagnose-provider"
   },
   {
-   "ref": "resident/providers/list"
+   "ref": "automation/reports/providers/list"
   },
   {
-   "ref": "resident/providers/get"
+   "ref": "automation/reports/providers/get"
   },
   {
-   "ref": "resident/providers/report-observation"
+   "ref": "automation/reports/providers/report-observation"
   },
   {
-   "ref": "resident/automations"
+   "ref": "automation/reports/definitions"
   },
   {
-   "ref": "resident/automations/definitions"
+   "ref": "automation/reports/definitions/list"
   },
   {
-   "ref": "resident/automations/definitions/list"
+   "ref": "automation/reports/definitions/get"
   },
   {
-   "ref": "resident/automations/definitions/get"
+   "ref": "automation/reports/definitions/report"
   },
   {
-   "ref": "resident/automations/definitions/report"
+   "ref": "automation/reports/runs"
   },
   {
-   "ref": "resident/automations/runs"
+   "ref": "automation/reports/runs/list"
   },
   {
-   "ref": "resident/automations/runs/list"
+   "ref": "automation/reports/runs/get"
   },
   {
-   "ref": "resident/automations/runs/get"
+   "ref": "automation/reports/runs/get-output"
   },
   {
-   "ref": "resident/automations/runs/get-output"
+   "ref": "automation/reports/runs/report"
   },
   {
-   "ref": "resident/automations/runs/report"
-  },
-  {
-   "ref": "resident/manifest"
+   "ref": "automation/reports/manifest"
   }
  ],
  "programs": [
@@ -1097,7 +1094,7 @@
    "uses": []
   },
   {
-   "ref": "information",
+   "ref": "automation/sources",
    "instructions": "This capability is operated by an explicitly connected Information processor. Every transport envelope enters ingest first; the Officer alone records triage and may then queue an Information Outbox delivery.",
    "source_sha256": "3898697a2fb4e772f6b61a93166137b57e30d177c7c324a4ea6ef1054c2b8d76",
    "uses": []
@@ -1109,40 +1106,34 @@
    "uses": []
   },
   {
-   "ref": "resident",
-   "instructions": "Use providers to inspect which persistent Agent runtimes are bound and what they can currently offer. Use automations for unattended definitions and their runs. Treat every returned ref as opaque. Provider unavailability never proves that its objects do not exist. Read the target and its supported_actions before a write, never send raw credentials, and re-read owner truth after every write receipt. Code Agent Sessions belong to hands; what an Agent is connected to belongs to its self-description.",
-   "source_sha256": "181b49b4e05f4aaefe6933153d907ee463e59179fdffdd28b1b203fa3a2bad45",
+   "ref": "automation/reports",
+   "instructions": "Use providers to inspect which persistent Agent runtimes are bound and what they can currently offer. Automation does not belong to OC: Agents run their own scheduled tasks and report them here, and OC only keeps the record. Open definitions for what an automation does and its declared schedule; open runs for what it reported. A Definition is not a Run, and a Run is not a Work Task. Treat every returned ref as opaque. Provider unavailability never proves that its objects do not exist. Read the target and its supported_actions before a write, never send raw credentials, and re-read owner truth after every write receipt. Code Agent Sessions belong to hands; what an Agent is connected to belongs to its self-description.",
+   "source_sha256": "afb1a1686676f4700cf5ee64f48ace3e30e87c147a90845da3d9d7017ac7795f",
    "uses": []
   },
   {
-   "ref": "resident/providers",
+   "ref": "automation/reports/providers",
    "instructions": "A Provider is the persistent runtime that executes Resident work; it is not an OC Machine or a Hands Session. List before selecting, then get the chosen Provider for evidence, freshness, offers, and supported actions. Distinguish declared, ready, degraded, unavailable, and stale. Never infer readiness from a configured URL or installed file, and never expose provider credentials or private runtime metadata.",
    "source_sha256": "707e71cc0d5a85d5f8a83dffb4af06b6e0bc23d3a5c04132411837b554777f17",
    "uses": []
   },
   {
-   "ref": "resident/providers/diagnose-provider",
+   "ref": "automation/reports/providers/diagnose-provider",
    "instructions": "1. List providers and preserve partial-source warnings. 2. Get the exact provider_ref; do not choose by display name alone. 3. Compare the requested capability with offers and required evidence. 4. Treat stale evidence as unknown, not ready, and distinguish provider outage from an unsupported capability. 5. Report the evidence and the narrowest safe next action; do not change an Automation or Connection while diagnosing.",
    "source_sha256": "76e37f500a3829969f4dc8c4b4aaa881422ae4d2002a47c939f79fdeb84aecc9",
    "uses": [
-    "resident/providers/list",
-    "resident/providers/get"
+    "automation/reports/providers/list",
+    "automation/reports/providers/get"
    ]
   },
   {
-   "ref": "resident/automations",
-   "instructions": "Automation does not belong to OC: Agents run their own scheduled tasks and report them here, and OC only keeps the record. Open definitions for what an automation does and its declared schedule; open runs for what it reported. A Definition is not a Run, and a Run is not a Work Task.",
-   "source_sha256": "c8ba9bc84e2b156772d87f56d5adc77851f97553be8cb941cd27a35682bce421",
-   "uses": []
-  },
-  {
-   "ref": "resident/automations/definitions",
+   "ref": "automation/reports/definitions",
    "instructions": "These are records. The Agent that owns an automation creates, changes, and runs it on its own platform and reports its current Definition here; OC never creates, changes, pauses, or triggers it. List without instruction bodies, then get one automation_ref for detail.",
    "source_sha256": "9c374afec189e17571bcf90560adb187290b451abe11bc759fe5708f38ddcb49",
    "uses": []
   },
   {
-   "ref": "resident/automations/runs",
+   "ref": "automation/reports/runs",
    "instructions": "The owning Agent reports each Run state transition. List bounded Run metadata before reading an output body; never infer business completion from provider success alone, and keep unknown when the Agent has not reported a terminal state. OC cannot start or retry a Run.",
    "source_sha256": "6fc334d110e244213d9b874b86d4e65f25b20e584b64c35a58b6af5debb0fda2",
    "uses": []

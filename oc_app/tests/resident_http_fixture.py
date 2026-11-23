@@ -7,7 +7,7 @@ class MCPError(RuntimeError):
     pass
 
 class MCPClient:
-    def __init__(self, url, token, *, selection="resident"):
+    def __init__(self, url, token, *, selection="automation/reports"):
         self.url, self.token, self.selection = url, token, selection
         self._session_id = None
         self._initialized = False
@@ -70,10 +70,10 @@ class MCPClient:
 
     def report_refs(self):
         root = self.content(self.call("contexture_discover", {}))
-        queue = [(r["ref"], ()) for r in root["roles"] if r["name"] == "resident"]
+        queue = [(r["ref"], ()) for r in root["roles"] if r["name"] == "reports"]
         expected = {("providers", "report-observation"): "capability",
-            ("automations", "definitions", "report"): "definition",
-            ("automations", "runs", "report"): "run"}
+            ("definitions", "report"): "definition",
+            ("runs", "report"): "run"}
         found = {}
         while queue:
             ref, path = queue.pop(0)

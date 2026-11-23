@@ -14,7 +14,7 @@ capabilities:
     label: 跨域行动
     description: 由 Officer 通过 OC App Contexture 调用项目、目标、任务和团队能力。
     requires_processor: true
-    source_ref: oc_app/capabilities/information/role.py
+    source_ref: oc_app/capabilities/automation/sources.py
   - id: reliable-delivery
     label: 可靠送达
     description: 经 Information Outbox 排队、重试并记录外部送达回执。

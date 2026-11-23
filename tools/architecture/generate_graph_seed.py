@@ -53,6 +53,25 @@ RENAMED_REFS: dict[str, str] = {
     **{f"team/ops/govern/{name}": f"team/{name}" for name in (
         "govern-team-change", "create-draft", "list-drafts", "get-draft", "decide-draft",
         "review-draft-graph", "dispatch-draft-graph", "draft-graph-status")},
+    # P12: one `automation` root. The message Tools move under automation/inbox; the
+    # `information` and `resident` roots become automation/sources and automation/reports
+    # (the resident/automations layer is gone).
+    **{f"automation/{name}": f"automation/inbox/{name}" for name in (
+        "list-messages", "get-message", "mark-message-read", "snooze-message", "acknowledge-message")},
+    "information": "automation/sources",
+    **{f"information/{name}": f"automation/sources/{name}" for name in (
+        "list-events", "get-event", "ingest-event", "triage-event", "queue-delivery")},
+    "resident": "automation/reports",
+    "resident/manifest": "automation/reports/manifest",
+    "resident/providers": "automation/reports/providers",
+    **{f"resident/providers/{name}": f"automation/reports/providers/{name}" for name in (
+        "diagnose-provider", "list", "get", "report-observation")},
+    "resident/automations/definitions": "automation/reports/definitions",
+    **{f"resident/automations/definitions/{name}": f"automation/reports/definitions/{name}" for name in (
+        "record-automation", "list", "get", "report")},
+    "resident/automations/runs": "automation/reports/runs",
+    **{f"resident/automations/runs/{name}": f"automation/reports/runs/{name}" for name in (
+        "list", "get", "get-output", "report")},
 }
 
 

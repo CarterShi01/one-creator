@@ -55,7 +55,7 @@ NEW_FIXTURE_IDS = {
     "team/architect/write-adr-from-decision": "review-fixture-added-adr",
     "team/architect/threat-modeling": "review-fixture-added-threat-model",
     "team/security/secret-scan": "review-fixture-added-secret-scan",
-    "resident/automations/definitions/record-automation": "review-fixture-added-record-automation",
+    "automation/reports/definitions/record-automation": "review-fixture-added-record-automation",
     # Actions of the five first-level resources (capabilities/<module>/actions).
     "agent/inventory": "review-fixture-action-agent-inventory",
     "project/save": "review-fixture-action-project-save",
@@ -87,6 +87,8 @@ NEW_FIXTURE_IDS = {
     "team/capture-member": "review-fixture-action-team-capture-member",
     "team/discuss": "review-fixture-action-team-discuss",
     "project/review-portfolio": "review-fixture-action-project-review-portfolio",
+    # Module consolidation P12: the procedure that replaced the personal-assistant member.
+    "automation/personal-assistant": "review-fixture-added-personal-assistant",
 }
 # Roles added after the committed baseline (their bodies are pinned in _PINS).
 NEW_ROLE_FIXTURE_IDS = {
@@ -94,6 +96,7 @@ NEW_ROLE_FIXTURE_IDS = {
     "agent": "review-fixture-added-agent",
     "automation": "review-fixture-added-automation",
     "automation/router": "review-fixture-added-automation-router",
+    "automation/inbox": "review-fixture-added-automation-inbox",
     # Round two (02-16): the one home of the five Task Context Tools.
     "work/task-context": "review-fixture-added-work-task-context",
 }
@@ -119,11 +122,11 @@ NEW_TOOL_FIXTURE_IDS = {
     "team/review-draft-graph": "review-fixture-authoring-review",
     "team/dispatch-draft-graph": "review-fixture-authoring-dispatch",
     "team/draft-graph-status": "review-fixture-authoring-status",
-    "automation/list-messages": "review-fixture-automation-list-messages",
-    "automation/get-message": "review-fixture-automation-get-message",
-    "automation/mark-message-read": "review-fixture-automation-mark-message-read",
-    "automation/snooze-message": "review-fixture-automation-snooze-message",
-    "automation/acknowledge-message": "review-fixture-automation-acknowledge-message",
+    "automation/inbox/list-messages": "review-fixture-automation-list-messages",
+    "automation/inbox/get-message": "review-fixture-automation-get-message",
+    "automation/inbox/mark-message-read": "review-fixture-automation-mark-message-read",
+    "automation/inbox/snooze-message": "review-fixture-automation-snooze-message",
+    "automation/inbox/acknowledge-message": "review-fixture-automation-acknowledge-message",
     "automation/router/check-in": "review-fixture-router-check-in",
     "automation/router/inbox": "review-fixture-router-inbox",
     "automation/router/decide": "review-fixture-router-decide",
@@ -234,9 +237,9 @@ class RuntimeInstructionReviewTests(unittest.TestCase):
         inventory = review_inventory(compiled, manifest)
         nodes = {ref: node for ref, node in compiled.index.walk() if isinstance(node, (Role, Skill))}
         snapshot = json.loads(INVENTORY.read_text())
-        self.assertEqual(len(nodes), 136)
-        self.assertEqual(len(inventory.source_digests), 136)
-        self.assertEqual(len(inventory.reviews), 136)
+        self.assertEqual(len(nodes), 137)
+        self.assertEqual(len(inventory.source_digests), 137)
+        self.assertEqual(len(inventory.reviews), 137)
         self.assertEqual(set(nodes), set(_PINS))
         self.assertEqual(set(nodes) - {row["ref"] for row in snapshot["programs"]},
                          set(NEW_FIXTURE_IDS) | set(NEW_ROLE_FIXTURE_IDS))
@@ -270,9 +273,9 @@ class RuntimeInstructionReviewTests(unittest.TestCase):
         self.assertTrue(all(count == 0 for count in effects.values()))
         identities = dict(manifest.node_ids)
         self.assertEqual(result.pending_instruction_reviews, ())
-        self.assertEqual(len(result.lowered.literal_inventory), 136)
+        self.assertEqual(len(result.lowered.literal_inventory), 137)
         self.assertTrue(all(row.status == "unreviewed" for row in result.lowered.literal_inventory))
-        self.assertEqual(len(result.plan.definition.nodes), 248)
+        self.assertEqual(len(result.plan.definition.nodes), 249)
         self.assertEqual(len(bridge.execution), 112)
         self.assertEqual(result.plan.definition.as_json()["presentations"]["default_locale"], "zh-CN")
         self.assertEqual(bridge.contracts.locale, "zh-CN")
@@ -354,7 +357,7 @@ class RuntimeInstructionReviewTests(unittest.TestCase):
             self.assertEqual(rebuilt, node.instructions)
             self.assertTrue(set(targets) <= set(identities.values()))
             converted += len(targets)
-        self.assertEqual(converted, 130)
+        self.assertEqual(converted, 129)
 
     def test_prompt_business_resource_cli_paths_and_external_hand_names_stay_text(self):
         compiled, manifest, _ = cold_runtime()
@@ -381,7 +384,7 @@ class RuntimeInstructionReviewTests(unittest.TestCase):
         self.assertEqual(list(compiled.prompts), [])
         self.assertEqual(
             [(resource.uri, resource.opens) for resource in compiled.resources],
-            [("project://index", "project/list-projects"), ("resident://manifest", "resident/manifest")],
+            [("project://index", "project/list-projects"), ("resident://manifest", "automation/reports/manifest")],
         )
 
     def test_all_144_templates_render_exact_refs_and_formal_processes_without_execution(self):

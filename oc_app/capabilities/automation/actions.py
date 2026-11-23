@@ -6,9 +6,9 @@ ACTIONS = (
         module="automation", name="review", title="审阅",
         description="Walk the person through what is waiting for them, one item at a time, and record what they decide.",
         sentence="请用 OC 的 automation/review 带我过一遍等我处理的事。",
-        uses=("automation/list-messages", "automation/get-message",
-              "automation/mark-message-read", "automation/acknowledge-message",
-              "automation/snooze-message"),
+        uses=("automation/inbox/list-messages", "automation/inbox/get-message",
+              "automation/inbox/mark-message-read", "automation/inbox/acknowledge-message",
+              "automation/inbox/snooze-message"),
     ),
 )
 

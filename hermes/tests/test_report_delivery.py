@@ -65,7 +65,7 @@ class DeliveryTests(unittest.TestCase):
         from contexture.core.model.system_api import SystemAPI
         from contexture.server.application import compile_application
         from contexture import Contexture
-        from oc_app.capabilities.resident import ResidentRole
+        from oc_app.capabilities.automation import AutomationRole
         from hermes.mcp_client import MCPClient
 
         with tempfile.TemporaryDirectory() as folder, patch.dict(os.environ,
@@ -73,7 +73,7 @@ class DeliveryTests(unittest.TestCase):
             from oc_app.bootstrap.storage import storage_runtime
             storage_runtime().initialize()
             api = SystemAPI(compile_application(Contexture(
-                name="resident-contract", roots=(ResidentRole,))).disclosure)
+                name="resident-contract", roots=(AutomationRole,))).disclosure)
             class ActualDisclosure(MCPClient):
                 def __init__(self):
                     pass
@@ -83,9 +83,9 @@ class DeliveryTests(unittest.TestCase):
                     return {"structuredContent": value}
             refs = ActualDisclosure().report_refs()
             self.assertEqual(refs, {
-                "capability": "resident/providers/report-observation",
-                "definition": "resident/automations/definitions/report",
-                "run": "resident/automations/runs/report"})
+                "capability": "automation/reports/providers/report-observation",
+                "definition": "automation/reports/definitions/report",
+                "run": "automation/reports/runs/report"})
 
     def populate(self, box):
         box.put("provider", "capability", "cron", {"state": "ready"})

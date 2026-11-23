@@ -12,7 +12,7 @@ class MCPError(RuntimeError):
 
 
 class MCPClient:
-    def __init__(self, url: str, token: str, *, selection: str = "resident", timeout=30):
+    def __init__(self, url: str, token: str, *, selection: str = "automation/reports", timeout=30):
         parsed = urlparse(url)
         if (parsed.scheme not in {"http", "https"} or not parsed.hostname or parsed.username
             or parsed.password or parsed.query or parsed.fragment):
@@ -104,34 +104,40 @@ class MCPClient:
         return value
 
     def report_refs(self) -> dict[str, str]:
-        """Walk only disclosed Resident roles; never construct operation refs."""
+        """Walk only the disclosed report roles; never construct operation refs.
+
+        Agent reports live at ``automation/reports``. With the default selection
+        that node is the disclosed root; with a wider one the walk enters it from
+        the ``automation`` root.
+        """
         root = self.content(self.call("contexture_discover", {}))
-        roles = [r for r in root.get("roles", []) if r.get("name") == "resident"]
+        roles = [r for r in root.get("roles", []) if r.get("name") in {"reports", "automation"}]
         if len(roles) != 1:
-            raise MCPError("Resident root not uniquely disclosed")
+            raise MCPError("Report root not uniquely disclosed")
+        prefix = ("reports",) if roles[0]["name"] == "automation" else ()
         queue = [(roles[0]["ref"], ())]
         expected = {
-            ("providers", "report-observation"): "capability",
-            ("automations", "definitions", "report"): "definition",
-            ("automations", "runs", "report"): "run",
+            (*prefix, "providers", "report-observation"): "capability",
+            (*prefix, "definitions", "report"): "definition",
+            (*prefix, "runs", "report"): "run",
         }
         found, seen = {}, set()
         while queue:
             ref, path = queue.pop(0)
             if ref in seen or len(seen) >= 16:
-                raise MCPError("invalid Resident role graph")
+                raise MCPError("invalid report role graph")
             seen.add(ref)
             node = self.content(self.call("contexture_open", {"ref": ref}))
             for tool in node.get("tools", []):
                 kind = expected.get((*path, tool.get("name")))
                 if kind:
                     if kind in found or not tool.get("ref"):
-                        raise MCPError("ambiguous Resident report tool")
+                        raise MCPError("ambiguous report tool")
                     found[kind] = tool["ref"]
             for role in node.get("roles", []):
                 child = (*path, role.get("name"))
                 if any(key[:len(child)] == child for key in expected):
                     queue.append((role["ref"], child))
         if set(found) != set(expected.values()):
-            raise MCPError("Resident report permissions/tools are unavailable")
+            raise MCPError("Report permissions/tools are unavailable")
         return found

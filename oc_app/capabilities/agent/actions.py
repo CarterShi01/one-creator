@@ -23,7 +23,7 @@ ACTIONS = (
         hint="把这句话发给这个 Agent，它会说明自己会什么、连着什么，写成它在 OC 里的自述。",
         description=(
             "Have this Agent write what it can do and what it is connected to as its self-description "
-            "in OC, and record its schedules under resident."
+            "in OC, and record its schedules under automation/reports."
         ),
         uses=("agent/read-self-description", "agent/write-self-description"),
         sentence="请用 OC 的 agent/inventory 盘点你（{target}）自己：会什么、连着什么、有哪些定时任务。",

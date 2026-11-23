@@ -75,8 +75,8 @@ CONTRACTS = (
         "owner-module-contract",
         "docs/design/40-runtime/integrations.md",
         (
-            "resident/manifest", "resident/providers/list",
-            "resident/automations/definitions/list",
+            "automation/reports/manifest", "automation/reports/providers/list",
+            "automation/reports/definitions/list",
         ),
     ),
     SourceContract(

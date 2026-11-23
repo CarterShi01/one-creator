@@ -38,7 +38,7 @@ class AgentNotificationEvent:
     title: str = "One Creator has durable attention"
     instruction: str = (
         "Use the connected OC MCP. If this person named you their router, enter "
-        "automation/router and call inbox. Otherwise open automation, get this "
+        "automation/router and call inbox. Otherwise open automation/inbox, get this "
         "message, verify the facts it points to, and record what was done through "
         "OC. Delivery is not completion."
     )
@@ -68,10 +68,11 @@ class AgentNotificationEvent:
             "dedupe_key": self.notification_id,
             "reply": {
                 "channel": "oc-mcp",
-                "role": "automation",
-                "read_tool": "automation/get-message",
-                "disposition_tools": ["automation/mark-message-read", "automation/snooze-message",
-                                      "automation/acknowledge-message"],
+                "role": "automation/inbox",
+                "read_tool": "automation/inbox/get-message",
+                "disposition_tools": ["automation/inbox/mark-message-read",
+                                      "automation/inbox/snooze-message",
+                                      "automation/inbox/acknowledge-message"],
                 "router_tool": "automation/router/inbox",
             },
         }

@@ -1,4 +1,4 @@
-"""Contexture projection of Resident provider declarations and observations."""
+"""Contexture projection of reported provider declarations and observations."""
 
 from contexture import Role, Skill, Tool
 from typing import Annotated
@@ -60,7 +60,7 @@ class DiagnoseProvider(Skill):
                 "from an unsupported capability. 5. Report the evidence and the narrowest safe "
                 "next action; do not change an Automation or Connection while diagnosing."
             ),
-            uses=("resident/providers/list", "resident/providers/get"),
+            uses=("automation/reports/providers/list", "automation/reports/providers/get"),
         )
 
 

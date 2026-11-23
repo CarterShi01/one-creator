@@ -129,12 +129,12 @@ class OrdinaryReportedReceiverTests(unittest.TestCase):
         provider = "resident-provider://hermes"
         automation = automation_ref("hermes", "daily")
         run = run_ref("hermes", "daily", "run-1")
-        from oc_app.capabilities.resident.providers import ReportProviderObservation
-        from oc_app.capabilities.resident.automations import ReportAutomationDefinition, ReportAutomationRun
+        from oc_app.capabilities.automation.reports.providers import ReportProviderObservation
+        from oc_app.capabilities.automation.reports.automations import ReportAutomationDefinition, ReportAutomationRun
         async def exercise():
-            with patch("oc_app.capabilities.resident.providers.services", return_value=app):
+            with patch("oc_app.capabilities.automation.reports.providers.services", return_value=app):
                 await ReportProviderObservation().invoke(provider, 1, NOW, "ready", ["automation.schedule"], "a" * 64, "provider")
-            with patch("oc_app.capabilities.resident.automations.services", return_value=app):
+            with patch("oc_app.capabilities.automation.reports.automations.services", return_value=app):
                 await ReportAutomationDefinition().invoke(provider, automation, 1, NOW, {
                     "name": "Daily", "state": "enabled", "trigger": {"type": "schedule", "expression": "@daily"},
                 }, "b" * 64, "definition")

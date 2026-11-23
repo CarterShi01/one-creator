@@ -97,7 +97,7 @@
       "kind": "near-neighbor",
       "message": "用 OC 系统 ingest 并 triage 一条 webhook 事件。",
       "activation": "explicit",
-      "expected_refs": ["information"]
+      "expected_refs": ["automation"]
     },
     {
       "id": "project-resource-directory",

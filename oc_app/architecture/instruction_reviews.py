@@ -17,7 +17,7 @@ _PINS = {
     "one-creator-system/work-lifecycle": "538a2748ca1e086e442a717503f5c4506a9714356cc7de128bb5612c0065b2f7",
     "one-creator-system/work-lifecycle/task-authority": "9b96cee832d9285229bac8e8d89357a462ca3c5af17f595133b3f31e53cb742e",
     "one-creator-system/work-lifecycle/task-automation": "4643ad5ba06c550a1feb8c802712b250071934be3dcd8c278e6f8604c498ae57",
-    "one-creator-system/resident-capabilities": "2267928fe955c95bd60fd62d2cb63b12c4f93dd7b00d3235040d6905345f2ec8",
+    "one-creator-system/resident-capabilities": "df46a84f16f7ddfbe1c3a1c07607221710712ef84246cc8729d2e03c65f7f933",
     "one-creator-system/knowledge-context": "35a9cf0236399651135b0534c8759cdc3b04ef6ff97830fc89b15482482d0b5b",
     "one-creator-system/deployment-boundaries": "b32988f2c678239509f35f7d8fd5bf4c4de0ad75f02c25ca58da02a0faf43cb6",
     "one-creator-system/brain": "69697daa1812ad942a3d7656a5d8e9c17e7f064bd92f602a7a26e713aa9a9261",

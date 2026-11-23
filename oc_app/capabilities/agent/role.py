@@ -59,7 +59,7 @@ class AgentRole(Role):
                 "with work/claim/register-agent. What an Agent can do and what it is connected to "
                 "is its own self-description page: read it with read-self-description and replace "
                 "it with write-self-description. Scheduled work an Agent runs on its own platform "
-                "is recorded under resident. Open `inventory` to record what this Agent is and "
+                "is recorded under automation/reports. Open `inventory` to record what this Agent is and "
                 "runs. " + PROTOCOL
             ),
             skills=action_skills(),

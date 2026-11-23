@@ -134,7 +134,7 @@ class SeparationTests(unittest.TestCase):
                 self.assertTrue(box.deliver_one(client, REFS, "hermes-mock-test"))
                 self.assertFalse(box.deliver_one(client, REFS, "hermes-mock-test"))
                 self.assertEqual(len(receipts), 1)
-                self.assertEqual(calls, [("resident", "tools/call")])
+                self.assertEqual(calls, [("automation/reports", "tools/call")])
         finally:
             server.shutdown()
             thread.join()

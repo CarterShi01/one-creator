@@ -1,4 +1,4 @@
-"""Contexture projection of provider-neutral Resident automations."""
+"""Contexture projection of the automations Agents report: definitions and runs."""
 
 from contexture import Role, Skill, Tool
 from typing import Annotated
@@ -54,8 +54,8 @@ class RecordAutomation(Skill):
                 "confirm it matches what your platform now holds."
             ),
             uses=(
-                "resident/automations/definitions/report",
-                "resident/automations/definitions/get",
+                "automation/reports/definitions/report",
+                "automation/reports/definitions/get",
             ),
         )
 
@@ -140,19 +140,4 @@ class AutomationRunsRole(Role):
         )
 
 
-class AutomationsRole(Role):
-    def __init__(self) -> None:
-        super().__init__(
-            name="automations",
-            description="Records of automations that Agents run on their own platforms.",
-            instructions=(
-                "Automation does not belong to OC: Agents run their own scheduled tasks and report "
-                "them here, and OC only keeps the record. Open definitions for what an automation "
-                "does and its declared schedule; open runs for what it reported. A Definition is "
-                "not a Run, and a Run is not a Work Task."
-            ),
-            children=[AutomationDefinitionsRole(), AutomationRunsRole()],
-        )
-
-
-__all__ = ["AutomationsRole"]
+__all__ = ["AutomationDefinitionsRole", "AutomationRunsRole"]

@@ -4,10 +4,8 @@ from contexture import Contexture, Resource
 
 from ..capabilities.account import AccountRole
 from ..capabilities.agent import AgentRole
-from ..capabilities.information import InformationRole
 from ..capabilities.automation import AutomationRole
 from ..capabilities.project import ProjectRole
-from ..capabilities.resident import ResidentRole
 from ..capabilities.team import Team
 from ..capabilities.work import WorkRole
 from .presentation import RUNTIME_PRESENTATION
@@ -23,10 +21,13 @@ class ProjectIndexResource(Resource):
 
 
 class ResidentManifestResource(Resource):
-    """Stable host address for the sanitized Resident capability manifest."""
+    """Stable host address for the sanitized Resident capability manifest.
+
+    The URI predates the move under ``automation/reports`` and stays: Agents may hold it.
+    """
 
     def __init__(self) -> None:
-        super().__init__(opens="resident/manifest", uri="resident://manifest",
+        super().__init__(opens="automation/reports/manifest", uri="resident://manifest",
                          mime_type="application/json",
                          description="Current sanitized Resident capability manifest.")
 
@@ -38,10 +39,8 @@ app = Contexture(
         ProjectRole,
         WorkRole,
         Team,
-        InformationRole,
         AutomationRole,
         AccountRole,
-        ResidentRole,
     ),
     channels=OcApplicationRuntime,
     resources=(ProjectIndexResource, ResidentManifestResource),

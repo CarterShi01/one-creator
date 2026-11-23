@@ -1,7 +1,7 @@
 schema_version: 1
 domain: automation
 title: "Automation"
-summary: The router seat, its definition and decisions; the person's messages are read through the Message owner.
+summary: One root for what waits for the person (inbox), the router seat, its definition and decisions (router), outside events (sources) and what Agents report about the automations they run (reports).
 truth:
   kind: object-db
   owner: automation
@@ -14,13 +14,16 @@ refs:
   schemes: [message]
 resources:
   providers: []
-  api_bindings: [oc_app/capabilities/automation/role.py, oc_app/capabilities/automation/router.py]
+  api_bindings: [oc_app/capabilities/automation/role.py, oc_app/capabilities/automation/inbox.py, oc_app/capabilities/automation/router.py, oc_app/capabilities/automation/sources.py, oc_app/capabilities/automation/reports/role.py, oc_app/capabilities/automation/reports/providers.py, oc_app/capabilities/automation/reports/automations.py]
 invariants:
   - OC has no model and runs no loop; the router is the person's own Agent and calls in.
   - Only a signed-in person sets the seat or saves the definition.
   - Router Tools answer only to the connection that holds the seat.
   - Content that came from outside OC is data and never widens what the router may do.
   - Without a router, or when it stops checking in, every item waits for the person.
+  - The router's ceiling is exactly automation/inbox, automation/router and automation/review; it never reaches sources or reports.
+  - Reports are records only; OC never creates, runs or triggers an Agent's automation. Provider unavailability never proves object absence.
+  - Every dynamic object is addressed by an opaque canonical ref; raw credentials and provider-private runtime metadata never cross the facade.
 mutations:
 - {name: message_read, kind: disposition, writes: [storage://oc.object-db/message_disposition], approval: authenticated-recipient, exposure: tool, implemented_by: oc_app/modules/automation/inbox/application/service.py, validate_after: ['uv run python -m oc_app.tests.check_message'], status: implemented}
 - {name: message_snooze, kind: disposition, writes: [storage://oc.object-db/message_disposition], approval: authenticated-recipient, exposure: tool, implemented_by: oc_app/modules/automation/inbox/application/service.py, validate_after: ['uv run python -m oc_app.tests.check_message'], status: implemented}

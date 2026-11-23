@@ -18,7 +18,7 @@ import uvicorn
 
 from oc_app.bootstrap.services import ApplicationServices
 from oc_app.capabilities.account import AccountRole
-from oc_app.capabilities.resident import ResidentRole
+from oc_app.capabilities.automation import AutomationRole
 from oc_app.hosts.service.mcp import build_mcp_surface
 from oc_app.modules.account.adapters import credentials, users
 from oc_app.modules.account.adapters.credentials import AccountCredentialTokenVerifier
@@ -60,7 +60,7 @@ def public_server(declarations=True, *, json_response=True):
             def __init__(self):
                 self.services = services
         compiled = compile_application(Contexture(name="resident-public-fixture",
-            roots=(ResidentRole, AccountRole), channels=Runtime))
+            roots=(AutomationRole, AccountRole), channels=Runtime))
         sock = socket.socket()
         sock.bind(("127.0.0.1", 0))
         url = f"http://127.0.0.1:{sock.getsockname()[1]}/mcp"
@@ -148,7 +148,7 @@ class PublicResidentMcpTests(unittest.TestCase):
             self.assertIsNone(client._session_id)  # Contexture deliberately serves stateless HTTP.
             self.assertIn(b"text/event-stream", trace[0][b"accept"])
             self.assertNotIn(b"mcp-protocol-version", trace[0])
-            self.assertTrue(all(h[b"contexture-select"] == b"resident" for h in trace))
+            self.assertTrue(all(h[b"contexture-select"] == b"automation/reports" for h in trace))
             self.assertTrue(all(b"mcp-protocol-version" in h for h in trace[1:]))
             self.assertTrue(all(b"mcp-session-id" not in h for h in trace))
 
@@ -207,7 +207,7 @@ class PublicResidentMcpTests(unittest.TestCase):
                 "idempotency_key": "rollback"}, services, kind, target)
             services.resident_api.registrations[0].descriptor.clock = lambda: "2026-11-05T11:00:00Z"
             view = client.content(client.call("contexture_invoke_read_only", {
-                "ref": "resident/providers/get", "arguments": {"provider_ref": provider["provider_ref"]}}))
+                "ref": "automation/reports/providers/get", "arguments": {"provider_ref": provider["provider_ref"]}}))
             self.assertNotEqual(view["provider"]["state"], "ready")
             self.assertEqual(view["provider"]["freshness"]["state"], "stale")
 
@@ -216,14 +216,18 @@ class PublicResidentMcpTests(unittest.TestCase):
             client = MCPClient(url, tokens["reporter"])
             refs = client.report_refs()
             root = client.content(client.call("contexture_discover", {}))
-            self.assertEqual([r["name"] for r in root["roles"]], ["resident"])
+            self.assertEqual([r["name"] for r in root["roles"]], ["reports"])
+            # A client still sending the pre-consolidation root name gets the same subtree.
+            legacy = MCPClient(url, tokens["reporter"], selection="resident")
+            self.assertEqual([r["ref"] for r in legacy.content(legacy.call(
+                "contexture_discover", {}))["roles"]], ["automation/reports"])
             with self.assertRaises(MCPError):
                 client.content(client.call("contexture_open", {"ref": "account"}))
-            narrowed = MCPClient(url, tokens["reporter"], selection="resident/providers")
+            narrowed = MCPClient(url, tokens["reporter"], selection="automation/reports/providers")
             visible = narrowed.content(narrowed.call("contexture_discover", {}))
             self.assertTrue(visible["roles"])
             with self.assertRaises(MCPError):
-                narrowed.content(narrowed.call("contexture_open", {"ref": "resident/automations"}))
+                narrowed.content(narrowed.call("contexture_open", {"ref": "automation/reports/definitions"}))
             row = {"kind": "capability", "subject": "cron", "facts": {"state": "ready"},
                    "sequence": 1, "instance": "cron", "observed_at": NOW,
                    "digest": "a" * 64, "event_id": "revoked"}
@@ -244,7 +248,7 @@ class PublicResidentMcpTests(unittest.TestCase):
             client = MCPClient(url, tokens["reporter"])
             refs = client.report_refs()
             listed = client.content(client.call("contexture_invoke_read_only", {
-                "ref": "resident/providers/list", "arguments": {}}))
+                "ref": "automation/reports/providers/list", "arguments": {}}))
             self.assertEqual(listed["providers"], [])
             self.rejected(client, refs["capability"], args, services, kind, target)
 

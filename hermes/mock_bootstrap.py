@@ -9,7 +9,7 @@ import subprocess
 
 CONTEXTURE_SELECTIONS = {
     "cron": "team,work,project/resource/read",
-    "information": "information,team,project,work",
+    "information": "automation/sources,team,project,work",
     "team": "team",
 }
 CONTEXTURE_GATEWAY_TOOLS = [

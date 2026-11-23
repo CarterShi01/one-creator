@@ -48,9 +48,9 @@ OC_RESIDENT_REPORTED_PROVIDERS_JSON=[
 
 宿主只需要现有 OC Runtime MCP、自己的 credential，以及以下三个 typed Tool：
 
-- `resident/providers/report-observation`
-- `resident/automations/definitions/report`
-- `resident/automations/runs/report`
+- `automation/reports/providers/report-observation`
+- `automation/reports/definitions/report`
+- `automation/reports/runs/report`
 
 OC 不收外部连接上报；宿主连着什么，由它在自己的自述（`agent/inventory`）里说明。
 
@@ -77,9 +77,9 @@ OC 不收外部连接上报；宿主连着什么，由它在自己的自述（`a
 
 先在隔离 credential 下依次完成：
 
-1. Provider observation 从 `declared` 收敛到 `ready`，`resident/providers/get` 显示正确 principal 产生的
+1. Provider observation 从 `declared` 收敛到 `ready`，`automation/reports/providers/get` 显示正确 principal 产生的
    observation、offers 和 fresh TTL。
-2. 上报一个无副作用 Definition，`resident/automations/definitions/list|get` 可按
+2. 上报一个无副作用 Definition，`automation/reports/definitions/list|get` 可按
    `resident-automation://muse/<encoded-id>` 回读；Cockpit 显示 `AGENT REPORTED`，不出现暂停、删除、立即运行
    等伪控制按钮。
 3. 对同一 Run 上报 running → succeeded，验证乱序、同序号异 digest、终态回退和跨 Provider ref 全被拒绝。

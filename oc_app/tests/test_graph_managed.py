@@ -1,6 +1,6 @@
 """Production managed composition (P1): seed -> serve -> change -> hot release.
 
-Uses the real cold-compiled OC Runtime (248 nodes), the reviewed seed
+Uses the real cold-compiled OC Runtime (249 nodes), the reviewed seed
 manifest, the production OCHostPolicy and the native bridge. Only request
 identities are constructed here (as an authenticated transport would).
 No business Tool is invoked.
@@ -101,6 +101,30 @@ class ManagedSettingsTests(unittest.TestCase):
                        renamed_refs={"team/ops/get-role": "team/get-role"})
 
 
+    def test_old_selectors_in_tokens_and_headers_name_the_moved_paths(self):
+        from oc_app.bootstrap.graph_selection import alias_selector, alias_selectors
+        for old, new in (
+                ("information", "automation/sources"),
+                ("information/get-event", "automation/sources/get-event"),
+                ("resident", "automation/reports"),
+                ("resident/providers/list", "automation/reports/providers/list"),
+                ("resident/automations/definitions", "automation/reports/definitions"),
+                ("resident/*", "automation/reports/*"),
+                ("automation/get-message", "automation/inbox/get-message"),
+                ("automation", "automation"),
+                ("automation/router", "automation/router"),
+                ("reconciliation", "agent"),
+                ("reconciliation/get-reconciliation", "agent/get-session"),
+                ("team/ops", "team"),
+                ("team/ops/inspect/get-role", "team/get-role"),
+                ("team/opsx", "team/opsx"),
+                ("audit", None), ("audit/append", None)):
+            self.assertEqual(alias_selector(old), new, old)
+        self.assertEqual(alias_selectors(["audit", "information", "automation/sources"]),
+                         ["automation/sources"])
+        with self.assertRaises(GraphError):
+            alias_selectors(["audit"])
+
     def test_an_edited_retired_node_is_kept_as_the_owners_node(self):
         from oc_app.bootstrap.graph_managed import keep_edited_retirements
 
@@ -177,7 +201,7 @@ class ManagedCompositionTests(unittest.IsolatedAsyncioTestCase):
                 head = self.graph.head()
                 self.assertEqual(head.revision, "1")
                 nodes = head.definition.nodes
-                self.assertEqual(len(nodes), 248)
+                self.assertEqual(len(nodes), 249)
                 self.assertIs(nodes[self.ids["work"]].mutable, False)
                 self.assertIs(nodes[self.ids["account"]].mutable, False)
                 self.assertIs(nodes[self.ids["team/security"]].mutable, False)
@@ -193,7 +217,7 @@ class ManagedCompositionTests(unittest.IsolatedAsyncioTestCase):
     async def test_first_start_seeds_an_empty_store_once(self):
         async with self.graph.serving():
             first = self.graph.head()
-            self.assertEqual((first.revision, len(first.definition.nodes)), ("1", 248))
+            self.assertEqual((first.revision, len(first.definition.nodes)), ("1", 249))
         with patch.object(ManagedOCGraph, "seed", side_effect=AssertionError("re-seed")):
             async with self.graph.serving():
                 self.assertEqual(self.graph.head().definition_digest, first.definition_digest)
@@ -296,7 +320,7 @@ class ManagedCompositionTests(unittest.IsolatedAsyncioTestCase):
             again = await graph_admin.run("seed", self.settings, compiled=self.compiled)
             self.assertEqual((again["seeded"], again["revision"]), (False, "1"))
             status = await graph_admin.run("status", self.settings, compiled=self.compiled)
-            self.assertEqual((status["ok"], status["nodes"]), (True, 248))
+            self.assertEqual((status["ok"], status["nodes"]), (True, 249))
             compatible = await graph_admin.run(
                 "compatibility", self.settings, compiled=self.compiled)
             self.assertTrue(compatible["compatible"], compatible)

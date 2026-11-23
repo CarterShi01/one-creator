@@ -25,7 +25,7 @@ class Reporter:
                 self.status = "unconfigured"
             else:
                 try:
-                    client = MCPClient(self.url, self.token, selection="resident")
+                    client = MCPClient(self.url, self.token, selection="automation/reports")
                     refs = await asyncio.to_thread(client.report_refs)
                     for _ in range(100):
                         if not await asyncio.to_thread(self.outbox.deliver_one, client, refs, self.provider_id):

@@ -13,7 +13,7 @@ from oc_app.platform.connectors.oc_app_client import invoke
 
 async def run(*, app: str, event_id: str) -> dict:
     await invoke(
-        "information/triage-event",
+        "automation/sources/triage-event",
         {
             "event_id": event_id,
             "decision": "reply",
@@ -23,7 +23,7 @@ async def run(*, app: str, event_id: str) -> dict:
         url=app,
     )
     await invoke(
-        "information/queue-delivery",
+        "automation/sources/queue-delivery",
         {
             "event_id": event_id,
             "channel": "feishu",
@@ -38,7 +38,7 @@ async def run(*, app: str, event_id: str) -> dict:
     deadline = time.monotonic() + 60
     while time.monotonic() < deadline:
         result = await invoke(
-            "information/get-event", {"event_id": event_id}, url=app, read_only=True,
+            "automation/sources/get-event", {"event_id": event_id}, url=app, read_only=True,
         )
         event = result.get("event") if isinstance(result, dict) else None
         if isinstance(event, dict) and event.get("stage") == "delivered":

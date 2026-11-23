@@ -14,30 +14,24 @@ ROOT_REFS = (
     "project",
     "work",
     "team",
-    "information",
     "automation",
     "account",
-    "resident",
 )
 ROOT_TITLES_ZH = (
     "Agent",
     "项目",
     "工作",
     "团队",
-    "信息",
     "自动化",
     "账户",
-    "常驻能力",
 )
 ROOT_TITLES_EN = (
     "Agents",
     "Projects",
     "Work",
     "Team",
-    "Information",
     "Automation",
     "Accounts",
-    "Resident capabilities",
 )
 
 

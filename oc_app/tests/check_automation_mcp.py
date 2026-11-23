@@ -10,10 +10,13 @@ from types import SimpleNamespace
 from contexture import Principal
 from contexture.core.model.system_api import SystemAPI
 from contexture.server import TokenVerifier
+from contexture.core.model.root_selection import SurfaceSelection
 from contexture.server.application import compile_parts
 
 from oc_app.bootstrap.authentication import ROUTER_SURFACE, RouterCeilingVerifier
 from oc_app.capabilities.automation import AutomationRole
+from oc_app.hosts.service.mcp import _principal_surface_ceiling
+from oc_app.modules.automation.delivery.api import AgentNotificationEvent
 from oc_app.modules.automation.router import (
     AutomationActor, AutomationApplication, SqlAutomationRepository,
 )
@@ -23,6 +26,12 @@ from oc_app.modules.automation.inbox import (
 from oc_app.modules.automation.inbox.domain import is_external, module_of
 from oc_app.platform.http.authentication import CredentialKindAuthenticator
 from oc_app.tests.check_automation import Leases, Work
+
+
+INBOX_TOOLS = tuple(f"automation/inbox/{name}" for name in (
+    "list-messages", "get-message", "mark-message-read", "snooze-message", "acknowledge-message"))
+ROUTER_TOOLS = ("check-in", "inbox", "decide", "open-work", "status", "relay-answer", "control",
+                "recall", "definition")
 
 
 class Tokens(TokenVerifier):
@@ -66,29 +75,53 @@ async def check() -> None:
         discovered = await api.discover()
         assert [row["ref"] for row in discovered["roles"]] == ["automation"]
         opened = await api.open("automation")
-        assert {row["ref"] for row in opened["tools"]} == {
-            "automation/list-messages", "automation/get-message",
-            "automation/mark-message-read", "automation/snooze-message",
-            "automation/acknowledge-message",
+        assert {row["ref"] for row in opened["roles"]} == {
+            "automation/inbox", "automation/router", "automation/sources", "automation/reports",
         }
-        serialized = json.dumps(opened, sort_keys=True)
-        assert "automation/review" in serialized and "automation/router" in serialized
+        assert {row["ref"] for row in opened["skills"]} == {
+            "automation/review", "automation/personal-assistant",
+        }
+        assert not opened.get("tools")
+        inbox = await api.open("automation/inbox")
+        assert {row["ref"] for row in inbox["tools"]} == set(INBOX_TOOLS)
+        serialized = json.dumps(inbox, sort_keys=True)
         assert not any(field in serialized for field in (
             "session_id", "run_id", "agent_ref", "handler_ref", "claimed_by",
         ))
-        page = await api.invoke_read_only("automation/list-messages")
+        page = await api.invoke_read_only("automation/inbox/list-messages")
         assert page["messages"][0]["message"]["message_id"] == message["message_id"]
-        changed = await api.invoke("automation/mark-message-read", {
+        changed = await api.invoke("automation/inbox/mark-message-read", {
             "message_ref": message["ref"], "expected_revision": 0,
             "idempotency_key": "mcp-read",
         })
         assert changed["effective_disposition"] == "read"
 
+        # The router's ceiling is three exact paths: the same Tools and Skill it saw
+        # when it was the whole `automation` root, and none of sources/reports.
+        surface = SurfaceSelection.only(ROUTER_SURFACE).resolve(compiled.index)
+        reachable = {ref: node.kind for ref, node in compiled.index.walk() if surface.contains_ref(ref)}
+        assert {ref for ref, kind in reachable.items() if kind == "tool"} == {
+            *INBOX_TOOLS, *(f"automation/router/{name}" for name in ROUTER_TOOLS)}
+        assert {ref for ref, kind in reachable.items() if kind == "skill"} == {"automation/review"}
+        assert not surface.contains_ref("automation/sources/queue-delivery")
+        assert not surface.contains_ref("automation/reports/manifest")
+        assert not surface.contains_ref("automation/personal-assistant")
+        # Every ref a wake payload names opens on this tree.
+        reply = AgentNotificationEvent(
+            notification_id="ntf_" + "0" * 32, event_type="work.lease.blocked",
+            message_ref=message["ref"], priority="high", created_at="2026-11-13T10:00:00Z",
+        ).public()["reply"]
+        for ref in (reply["role"], reply["read_tool"], *reply["disposition_tools"],
+                    reply["router_tool"]):
+            assert (await api.open(ref))["ref"] == ref, ref
+        # A token issued with the old root names still resolves (and `audit` is dropped).
+        legacy = _principal_surface_ceiling(Principal(subject="carter", claims={
+            "contexture_select": ["information", "resident/automations/runs", "audit"]}))
+        assert legacy.resolve(compiled.index).names == frozenset({
+            "automation/sources", "automation/reports/runs"})
+
         router = await api.open("automation/router")
-        assert {row["ref"].rsplit("/", 1)[1] for row in router["tools"]} == {
-            "check-in", "inbox", "decide", "open-work", "status", "relay-answer", "control",
-            "recall", "definition",
-        }
+        assert {row["ref"].rsplit("/", 1)[1] for row in router["tools"]} == set(ROUTER_TOOLS)
         # No router Tool edits a resource or claims a Task.
         assert not any(word in json.dumps(router["tools"]) for word in (
             "write-resource", "claim-task", "next-task", "update-task",
