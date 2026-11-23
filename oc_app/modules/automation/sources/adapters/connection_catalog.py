@@ -16,7 +16,7 @@ _GROUPS = frozenset({"inbound", "agent", "processing", "outbound"})
 class InformationConnectionCatalog:
     def __init__(self, path: Path | None = None, *, repo: Path | None = None) -> None:
         self.path = path or Path(__file__).resolve().parents[1] / "declaration_data/topology.yaml"
-        self.repo = repo or Path(__file__).resolve().parents[4]
+        self.repo = repo or Path(__file__).resolve().parents[5]
 
     def _document(self) -> dict:
         value = yaml.safe_load(self.path.read_text(encoding="utf-8")) or {}

@@ -100,7 +100,7 @@
     {
       "id": "information-lifecycle",
       "title": "信息分诊与知识沉淀",
-      "paths": ["oc_app/modules/information/**", "oc_app/modules/project/application/knowledge_promotion.py", "frontend/web/src/surfaces/today/**", "frontend/web/src/surfaces/knowledge/**"],
+      "paths": ["oc_app/modules/automation/sources/**", "oc_app/modules/project/application/knowledge_promotion.py", "frontend/web/src/surfaces/today/**", "frontend/web/src/surfaces/knowledge/**"],
       "journeys": ["J06"],
       "review_journeys": []
     },
@@ -192,7 +192,7 @@
         { "id": "C053", "title": "approve a project knowledge promotion from the project page's Review rail", "state": "covered" },
         { "id": "C055", "title": "unconnected processor performs no enrichment or delivery and retains its authority event", "state": "covered" }
       ],
-      "paths": ["oc_app/modules/information/**", "oc_app/modules/project/application/knowledge_promotion.py", "frontend/workspace/src/surfaces/resource/review-rail.tsx", "frontend/workspace/src/surfaces/space/project-page.tsx"]
+      "paths": ["oc_app/modules/automation/sources/**", "oc_app/modules/project/application/knowledge_promotion.py", "frontend/workspace/src/surfaces/resource/review-rail.tsx", "frontend/workspace/src/surfaces/space/project-page.tsx"]
     },
     {
       "id": "J07",

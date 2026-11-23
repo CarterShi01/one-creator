@@ -1,4 +1,4 @@
-"""Public Information application contract."""
+"""Public Sources contract: external events, triage and outbound delivery."""
 
 from dataclasses import dataclass
 from typing import Protocol
@@ -10,7 +10,7 @@ class InformationActor:
     permissions: frozenset[str]
 
 
-class InformationAPI(Protocol):
+class SourcesAPI(Protocol):
     def overview(self, status: str = "", limit: int = 100) -> dict: ...
     def connections(self) -> dict: ...
     def get_event(self, event_id: str) -> dict: ...
@@ -21,4 +21,4 @@ class InformationAPI(Protocol):
     def record_delivery(self, **command: object) -> dict: ...
 
 
-__all__ = ["InformationAPI", "InformationActor"]
+__all__ = ["InformationActor", "SourcesAPI"]

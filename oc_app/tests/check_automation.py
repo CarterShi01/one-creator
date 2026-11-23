@@ -70,6 +70,8 @@ COMPONENT_IMPORTS: dict[str, frozenset[str]] = {
     # its RouterWakeGate implements Delivery's WakeGate port.
     "router": frozenset({"delivery"}),
     "delivery": frozenset(),
+    # Sources writes its event notice through api.producer like any producer.
+    "sources": frozenset(),
 }
 
 

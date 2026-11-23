@@ -16,7 +16,7 @@ REPO = Path(__file__).resolve().parents[2]
 ROOT = REPO / "oc_app" / "modules"
 LAYERS = ("api", "application", "domain", "adapters")
 MODULES = frozenset({
-    "account", "agent", "audit", "authorization", "information",
+    "account", "agent", "audit", "authorization",
     "project", "resident", "space",
     "team", "work",
 })
@@ -28,6 +28,7 @@ COMPONENT_MODULES: dict[str, dict[str, tuple[str, ...]]] = {
         "inbox": LAYERS,
         "router": LAYERS,
         "delivery": LAYERS,
+        "sources": LAYERS,
     },
     "system": {
         "instance": ("api", "application"),

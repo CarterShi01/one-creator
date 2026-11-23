@@ -4,7 +4,8 @@ The composition root passes only cross-module ports (Account, Audit, the
 change publisher, the storage factory, the clock and the caller); the lines
 between Automation's own components are drawn here: the Inbox's publish
 observer is Delivery's fanout (browser push, then the Agent notification
-publisher behind the Router's wake gate).
+publisher behind the Router's wake gate), and Sources leaves one Message per
+received event through an ordinary producer sink.
 """
 
 from __future__ import annotations
@@ -33,6 +34,14 @@ from .inbox.api import MessageActor
 from .inbox.application import MessageApplication
 from .inbox.domain import is_external, module_of
 from .router.adapters import SqlAutomationRepository
+from .sources.adapters import (
+    InformationConnectionCatalog, LazySqliteOutboxStore, ObjectDbInformationRepository,
+)
+from .sources.adapters.outbox import SqliteInformationUnitOfWork
+from .sources.api import InformationActor
+from .sources.application import (
+    EVENT_NOTICE_PRODUCER, ContentOutgressApplication, EventNotice, InformationApplication,
+)
 from .router.api import AutomationActor
 from .router.application import (
     AutomationApplication, LeaseReader, RouterConnections, RouterWakeGate, WorkWriter,
@@ -50,19 +59,14 @@ class Automation:
     delivery: NotificationApplication
     #: Every new Message goes out through this: push, then the gated Agent wake.
     fanout: NotificationFanout
+    #: External events (``SourcesAPI``).
+    sources: InformationApplication
     #: Set by :meth:`attach_router` once Work exists (Work needs the Inbox first).
     router: AutomationApplication | None = None
 
     def message_sink(self, producer_id: str,
                      recipient: Literal["caller"] | None = None) -> MessageSink:
-        if recipient is None:
-            resolver = configured_recipient_ref
-        elif recipient == "caller":
-            actor = self.inbox.actor
-            resolver = lambda: actor().ref
-        else:
-            raise ValueError("recipient must be None or 'caller'")
-        return BoundMessageSink(self.inbox, producer_id, resolver, self.clock)
+        return _bound_sink(self.inbox, producer_id, recipient, self.clock)
 
     def is_router_connection(self, principal_ref: str, client_id: str) -> bool:
         return _is_router(RouterConnections(self.router_repository), principal_ref, client_id)
@@ -89,6 +93,18 @@ class Automation:
         return self.router
 
 
+def _bound_sink(inbox: MessageApplication, producer_id: str,
+                recipient: Literal["caller"] | None, clock: Callable[[], str]) -> MessageSink:
+    if recipient is None:
+        resolver = configured_recipient_ref
+    elif recipient == "caller":
+        actor = inbox.actor
+        resolver = lambda: actor().ref
+    else:
+        raise ValueError("recipient must be None or 'caller'")
+    return BoundMessageSink(inbox, producer_id, resolver, clock)
+
+
 def _is_router(connections: RouterConnections, principal_ref: str, client_id: str) -> bool:
     try:
         return connections.is_router_connection(principal_ref, client_id)
@@ -107,13 +123,15 @@ def router_connection_check(relational) -> Callable[[str, str], bool]:
 def assemble_automation(*, relational, clock: Callable[[], str],
                         caller_id: Callable[[], str],
                         caller_founder: Callable[[], bool],
+                        caller_permissions: Callable[[], frozenset[str]],
                         principal_exists: Callable[[str], bool],
                         receipts: ReceiptWriter | None = None,
                         changes: ChangePublisher | None = None,
                         push: PushProvider | None = None,
                         agent_notifications: AgentNotificationPublisher | None = None,
+                        authorize_sources: Callable[[str], None] | None = None,
                         ) -> Automation:
-    """Build the Inbox, Delivery and the Router's store and wire them.
+    """Build the Inbox, Delivery, Sources and the Router's store and wire them.
 
     ``push`` and ``agent_notifications`` default to what the environment
     configures (``OC_WEB_PUSH_*``, ``OC_AGENT_NOTIFICATION_PLUGIN``).
@@ -148,9 +166,21 @@ def assemble_automation(*, relational, clock: Callable[[], str],
     )
     if changes is not None:
         changes.observe(AgentChangeNotices(inbox, clock))
+    sources = InformationApplication(
+        changes=changes,
+        repository=ObjectDbInformationRepository(factory=relational),
+        outgress=ContentOutgressApplication(LazySqliteOutboxStore(factory=relational), clock=clock),
+        actor=lambda: InformationActor(principal_id=caller_id(), permissions=caller_permissions()),
+        clock=clock,
+        processor=None,
+        catalog=InformationConnectionCatalog(),
+        uow=lambda: SqliteInformationUnitOfWork(relational, clock=clock),
+        authorize=authorize_sources,
+        notify=EventNotice(_bound_sink(inbox, EVENT_NOTICE_PRODUCER, "caller", clock), clock),
+    )
     return Automation(
         inbox=inbox, router_repository=router_repository, clock=clock,
-        delivery=delivery, fanout=fanout,
+        delivery=delivery, fanout=fanout, sources=sources,
     )
 
 

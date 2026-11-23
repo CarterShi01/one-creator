@@ -21,7 +21,7 @@ ACTIVE_DECLARATIONS = (
     "ops/compose/stack.yml",
     "oc_app/runtime/compose.yaml",
     "tools/architecture/contracts/system/owners.yaml",
-    "oc_app/modules/information/declaration_data/topology.yaml",
+    "oc_app/modules/automation/sources/declaration_data/topology.yaml",
     "oc_app/capabilities/schedule/domain.yaml",
     "hands/adapters/agents.json",
     "storage/core/oc-owned-resources.json",

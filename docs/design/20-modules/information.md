@@ -49,9 +49,9 @@ Runtime MCP 和 Human HTTP 都通过 Information 公开面修改事件。
 
 ## 代码证据
 
-- `oc_app/modules/information/domain/model.py:1`：事件和完整转换表。
-- `oc_app/modules/information/application/service.py:1`：授权、处理器状态和用例。
-- `oc_app/modules/information/api/facade.py:1`：公开操作闭集。
-- `oc_app/modules/information/adapters/outbox.py:1`：事务送达适配。
+- `oc_app/modules/automation/sources/domain/model.py:1`：事件和完整转换表。
+- `oc_app/modules/automation/sources/application/service.py:1`：授权、处理器状态和用例。
+- `oc_app/modules/automation/sources/api/facade.py:1`：公开操作闭集。
+- `oc_app/modules/automation/sources/adapters/outbox.py:1`：事务送达适配。
 - `oc_app/hosts/workers/information_delivery.py:1`：实际投递 worker。
 - `oc_app/modules/resident/application/service.py:1`：不同的上报 owner。

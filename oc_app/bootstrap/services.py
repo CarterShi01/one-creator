@@ -64,18 +64,12 @@ from ..modules.audit.application import AuditApplication
 from ..modules.audit.api import AuditActor
 from ..modules.account.adapters.lifecycle_receipts import AccountLifecycleReceipts
 from ..modules.work.adapters.lease_receipts import WorkLeaseReceipts
-from ..modules.information.adapters import InformationConnectionCatalog, LazySqliteOutboxStore
-from ..modules.information.application import ContentOutgressApplication
-from ..modules.information.adapters import ObjectDbInformationRepository
-from ..modules.information.api import InformationActor
-from ..modules.information.application import InformationApplication
 from ..modules.automation.assembly import assemble_automation
 from ..capabilities.team import declarations as team_declarations
 from ..modules.system.instance.application import InstanceAddress, InstanceUpdate
 from .message_integrations import ProjectKnowledgeMessageProjection
 from storage.api import content_store_from_env
 from .storage import configure_storage
-from ..modules.information.adapters.outbox import SqliteInformationUnitOfWork
 from ..platform.invocation.principal import (
     Caller,
     caller_from_current_principal,
@@ -277,44 +271,27 @@ class ApplicationServices:
             caller=self.caller,
             clock=self.clock,
         )
-        information_repository = ObjectDbInformationRepository(factory=self.relational)
-        information_store = LazySqliteOutboxStore(factory=self.relational)
-        self.information_api = InformationApplication(
-            changes=self.resource_changes,
-            repository=information_repository,
-            outgress=ContentOutgressApplication(information_store, clock=self.clock),
-            actor=lambda: InformationActor(
-                principal_id=self.caller().principal_id,
-                permissions=self.caller().permissions,
-            ),
-            clock=self.clock,
-            processor=None,
-            catalog=InformationConnectionCatalog(),
-            uow=lambda: SqliteInformationUnitOfWork(self.relational, clock=self.clock),
-            authorize=lambda action: self._authorize_tenant_resource(
-                action, "information.connector-event-pipeline",
-            ),
-        )
-        # Builds the Inbox, Delivery (push and Agent wake-ups) and the Router's
-        # store, and subscribes the Agent-change notices. The Router itself is
-        # attached once Work exists.
+        # Builds the Inbox, Delivery (push and Agent wake-ups), Sources (external
+        # events) and the Router's store, and subscribes the Agent-change
+        # notices. The Router itself is attached once Work exists.
         self.automation = assemble_automation(
             relational=self.relational,
             clock=self.clock,
             caller_id=lambda: self.caller().principal_id,
             caller_founder=lambda: self.caller().founder,
+            caller_permissions=lambda: self.caller().permissions,
             principal_exists=self.account_api.principal_exists,
             receipts=self.audit_api,
             changes=self.resource_changes,
+            authorize_sources=lambda action: self._authorize_tenant_resource(
+                action, "information.connector-event-pipeline",
+            ),
         )
         self.automation_repository = self.automation.router_repository
         # HTTP and MCP keep reaching the Inbox and Delivery through these channel names.
         self.message_api = self.automation.inbox
         self.notification_api = self.automation.delivery
-        self._information_sink = self.automation.message_sink(
-            "information.ingress", recipient="caller",
-        )
-        self.information_api.notify = self._information_notice
+        self.information_api = self.automation.sources
         self.idea_top3_message_sink = self.automation.message_sink("idea_factory.daily")
         self.project_knowledge_repository = ObjectDbKnowledgePromotionRepository(factory=self.relational)
         self.project_knowledge_api = ProjectKnowledgeApplication(
@@ -480,22 +457,6 @@ class ApplicationServices:
             "label": str(claims.get("hand") or principal.client_id or ""),
             "kind": str(claims.get("credential_kind") or ""),
         }
-
-    def _information_notice(self, event: dict) -> object:
-        """One message per event received from outside, for whoever let it in."""
-
-        payload = event.get("payload") if isinstance(event.get("payload"), dict) else {}
-        said = next((str(payload[key]).strip() for key in ("text", "title", "subject", "url")
-                     if isinstance(payload.get(key), str) and payload[key].strip()), "")
-        said = " ".join(said.split())[:160]
-        source = str(event.get("source") or "外部")
-        return self._information_sink.publish(
-            source_event_key=f"event:{event['event_id']}",
-            message_type="information.event.received",
-            summary=f"{source}：{said}" if said else f"{source} 发来一条消息",
-            instruction="", subject_refs=(f"information://event/{event['event_id']}",),
-            occurred_at=str(event.get("received_at") or event.get("created_at") or self.clock()),
-        )
 
     def _automation_actor(self, actor_type):
         """Who calls Automation, and whether through an Agent connection."""

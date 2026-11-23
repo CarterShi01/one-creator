@@ -4,12 +4,12 @@ capabilities:
     label: 外部事件接入
     description: 接收外部 Agent 提交的传输信封，持久化后交给显式配置的 Information processor。
     requires_processor: true
-    source_ref: oc_app/modules/information/application/service.py
+    source_ref: oc_app/modules/automation/sources/application/service.py
   - id: officer-triage
     label: Officer 判断
     description: InfoInteractionOfficer 识别价值、优先级和下一步行动。
     requires_processor: true
-    source_ref: oc_app/modules/information/application/service.py
+    source_ref: oc_app/modules/automation/sources/application/service.py
   - id: cross-domain-action
     label: 跨域行动
     description: 由 Officer 通过 OC App Contexture 调用项目、目标、任务和团队能力。
@@ -19,7 +19,7 @@ capabilities:
     label: 可靠送达
     description: 经 Information Outbox 排队、重试并记录外部送达回执。
     requires_processor: false
-    source_ref: oc_app/modules/information/application/delivery.py
+    source_ref: oc_app/modules/automation/sources/application/delivery.py
 
 connections:
   - id: oc-app
@@ -36,5 +36,5 @@ connections:
     kind: connector
     provider: Feishu OpenAPI
     description: 消费 Information Outbox，在原消息线程回复或向目标群发送通知。
-    source_ref: oc_app/modules/information/adapters/feishu_delivery.py
-    presence_path: oc_app/modules/information/adapters/feishu_delivery.py
+    source_ref: oc_app/modules/automation/sources/adapters/feishu_delivery.py
+    presence_path: oc_app/modules/automation/sources/adapters/feishu_delivery.py

@@ -1,4 +1,4 @@
-"""Contexture projection of InformationAPI for InfoInteractionOfficer."""
+"""Contexture projection of SourcesAPI for InfoInteractionOfficer."""
 
 from contexture import Tool
 

@@ -23,10 +23,10 @@ sys.path.insert(0, str(REPO))
 from storage.api import StorageCatalog, StorageRuntime, SchemaMismatch, TransactionError
 from storage.relational import ClosingConnection
 from oc_app.bootstrap.storage import configure_storage, registered_schemas, storage_runtime
-from oc_app.modules.information.adapters.objectdb_repository import ObjectDbInformationRepository
-from oc_app.modules.information.adapters.outbox import SqliteInformationUnitOfWork
-from oc_app.modules.information.api import InformationActor
-from oc_app.modules.information.application import InformationApplication, ContentOutgressApplication
+from oc_app.modules.automation.sources.adapters.objectdb_repository import ObjectDbInformationRepository
+from oc_app.modules.automation.sources.adapters.outbox import SqliteInformationUnitOfWork
+from oc_app.modules.automation.sources.api import InformationActor
+from oc_app.modules.automation.sources.application import InformationApplication, ContentOutgressApplication
 from oc_app.modules.project.adapters import ObjectDbProjectRepository
 from oc_app.tests.check_project_repository import make_project
 from oc_app.platform.messaging import SqliteMessageStore, OutboxMessage, OutboxWorker, utc_now
@@ -36,7 +36,7 @@ REPOSITORIES = (
     ("oc_app.modules.project.adapters", "ObjectDbProjectRepository", "projects", ()),
     ("oc_app.modules.project.adapters", "ObjectDbKnowledgePromotionRepository", "get", ("missing",)),
     ("oc_app.modules.audit.adapters", "ObjectDbReceiptRepository", "list", ("owner",)),
-    ("oc_app.modules.information.adapters", "ObjectDbInformationRepository", "counts", ()),
+    ("oc_app.modules.automation.sources.adapters", "ObjectDbInformationRepository", "counts", ()),
     ("oc_app.modules.automation.inbox.adapters", "ObjectDbMessageRepository", "get", ("missing",)),
 )
 
