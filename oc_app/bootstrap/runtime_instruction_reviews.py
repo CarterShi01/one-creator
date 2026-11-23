@@ -41,8 +41,8 @@ _PINS = {
     "work/root-task-execution/root-task-result/task-result": "b7716f8907b3e3a344fd034a82d91e509d5f78af5a508f2cb5ec5eddb38714f8",
     "work/root-task-execution/root-task-result/project-knowledge": "7bcaed2084aee124d396547268744e295f5a36729445102a74c0f71a619f1cfc",
     "team": "11c89bbe199011ea693790f8e3b60c89f8232cdc581466d6f12722d4da1d45a5",
-    "team/area": "1660a8a3e68c911a962737a6d820cad250da6a395810b929ad851e7ce6c39bc3",
-    "team/area/manage-area-project": "ff84d5ae9574ce085b3dd8f74c4188bb747d71f8826414fa10c0d5431d0a3e56",
+    "team/area": "1831aa062d917178ca2bd8eff73928ce0e28f711086b5f25ebff86738fa9f9fa",
+    "team/area/manage-area-project": "d82d4882a4d30eb52aa28b9e0c71e1abbdabd0e43b306184a4c9f23eb856c57c",
     "team/automation-operator": "f68c4bf7e0376f34232ba985c7ccfab0009a2fec6084619a9330c8ff711895c7",
     "team/architect": "35993142a9596e3b918a508e61c7133cf51d6b21009766543f47b325f408d0a6",
     "team/architect/software-development": "e7135d4d984280f78040de979858281caab1416293dc84eb7047c44fca3ecd42",
@@ -76,7 +76,7 @@ _PINS = {
     "team/frontend": "3cae7eb29caba85a67fbf68d8f7f2ea77f1d77a30da7cd67f2f0b2ff468e08e5",
     "team/frontend/software-development": "e7135d4d984280f78040de979858281caab1416293dc84eb7047c44fca3ecd42",
     "team/goal": "6df5f33e91f160a972243836323e75a46ad4ae3e8de7deab3d883cd651547cc7",
-    "team/goal/manage-goal-project": "7e927a4f08930295ab402cac1d6d07b21f6232474f8de6220e141ab5ce457d85",
+    "team/goal/manage-goal-project": "8eab2a18026295da80761d21e9beb54e42c87fb36c84224437aa26608ba2b144",
     "team/growth": "151c739a951844a659eb54774e31b252f5685b61b2fda3e3b90694d83f7e0b2c",
     "team/growth/productivity": "ae46f4ee5c458f1b65f12b0e09693c1dd503091d06b6951739c95e891958d4e3",
     "team/growth/research": "3342e9220dcecad87587b7cb971c5dc148ec9beea398652acf3b5847cb7ad54e",
@@ -89,12 +89,10 @@ _PINS = {
     "team/oc-revolution/research": "3342e9220dcecad87587b7cb971c5dc148ec9beea398652acf3b5847cb7ad54e",
     "team/oc-revolution/software-development": "e7135d4d984280f78040de979858281caab1416293dc84eb7047c44fca3ecd42",
     "team/office-docs-codex": "109ce7875432ddfe5ee794d702a76c5be160f1f68d6f501bdf67baf13c8cb435",
-    "team/personal-assistant": "87d5aed80b7da0d0ed83f5a66da0dd57337a06878dfa47f36a82c67105e6f5d7",
     "team/pm": "a338eb1d0899758456883cd23ff861ba848e0ece180476c155199de1e475e6f5",
     "team/pm/productivity": "ae46f4ee5c458f1b65f12b0e09693c1dd503091d06b6951739c95e891958d4e3",
     "team/pm/research": "3342e9220dcecad87587b7cb971c5dc148ec9beea398652acf3b5847cb7ad54e",
     "team/pm/write-prd": "d4bf084e975fe68c6334c2a3c769b1f7b6c4805cd5b32a2a1af76960b25d3801",
-    "team/project-learner": "499d45f53ab707a27ff04e352104251e2456e7123b43abad53dc638b24db3ab1",
     "team/qa": "166d3249fba84d8f7c8928151f0aabcb3550ee70c0d2a05816d1da45d9c52a9c",
     "team/qa/software-development": "e7135d4d984280f78040de979858281caab1416293dc84eb7047c44fca3ecd42",
     "team/researcher": "1a4645b0db70cca511f3617123894a68dfb798d0d2c0932516106a6635af8020",
@@ -113,8 +111,6 @@ _PINS = {
     "team/social-media": "65c530a0ea609bd0266b4f7d2a0a882f94f4c2653f3284f793bf0187dc9a4691",
     "team/support": "a6b705c4b5f407d9b75fffd93589d0cdb41e9f100a65905da570baf1f3bd4fa3",
     "team/support/productivity": "ae46f4ee5c458f1b65f12b0e09693c1dd503091d06b6951739c95e891958d4e3",
-    "team/team-consult": "ef73a1a5a17a81b753de49d5b797ed310843418626a8b7a5414451a39f38247c",
-    "team/team-discuss": "bdc07e7669229100e27c9396c9b0ad10dcc5549e2c59cbdae637eae69b24584e",
     "team/windows-vps-operation": "66f9f2ffd2eb6517c725131f0e6ed6bf62eb55d65cb8c9f499481f561c70c5ba",
     "team/inspect-team": "6bf1d3addadd2a54dde2532724f524c0d8e9ef95784f6025b85cf2f0f052d28d",
     "team/govern-team-change": "113408bb65a6d02c9832fba127c0e7d1c6ac5be110f85f2086bb2f7869d8dcb6",
@@ -161,6 +157,8 @@ _PINS = {
     "team/gaps": "6929c11d295e311c83b6040e77d2072a72616790cde39240bba3e8547be2e0b0",
     "work/task-context": "68abbc96e8009d21fe11047f6d60c601d6bb5363119e92a6944ff134449983ac",
     "team/capture-member": "86135060a2cc72006e6a8db190692aed5c257d75800d2a7bf85266fc48ae8a75",
+    "team/discuss": "338375e489c65e873ed69d3b310cdf9ca1b069af2b780a28961d1c6eaa41bbdd",
+    "project/review-portfolio": "4f21dfef2634cec3c19f0e91e96419cc67f35d1f07ca2c8ce497809ce9d1f491",
 }
 
 # Exact surrounding spans distinguish navigation from names in comparisons,
@@ -212,11 +210,11 @@ _NAVIGATION = {
     ),
     "team/area": (
         ("打开 `manage-area-project`", "manage-area-project", "team/area/manage-area-project"),
-        ("`project-learner` 可以提供", "project-learner", "team/project-learner"),
+        ("`project/review-portfolio` 可以提供", "project/review-portfolio", "project/review-portfolio"),
     ),
     "team/area/manage-area-project": (
         ("调用 `project/types/resolve`", "project/types/resolve", "project/types/resolve"),
-        ("可请 `project-learner`", "project-learner", "team/project-learner"),
+        ("可用 `project/review-portfolio`", "project/review-portfolio", "project/review-portfolio"),
         ("交给 `cto`", "cto", "team/cto"),
     ),
     "team/architect": (
@@ -294,7 +292,7 @@ _NAVIGATION = {
     "team/goal/manage-goal-project": (
         ("调用 `project/types/resolve`", "project/types/resolve", "project/types/resolve"),
         ("交给 `cto`", "cto", "team/cto"),
-        ("可请 `project-learner`", "project-learner", "team/project-learner"),
+        ("可用 `project/review-portfolio`", "project/review-portfolio", "project/review-portfolio"),
     ),
     "team/growth": (
         ("内容/文案创作 → content-writer", "content-writer", "team/content-writer"),
@@ -312,9 +310,6 @@ _NAVIGATION = {
     "team/mongolist": (
         ("委派 dev,", "dev", "team/dev"),
     ),
-    "team/personal-assistant": (
-        ("那是 [[cto]] 的活", "cto", "team/cto"),
-    ),
     "team/pm": (
         ("用 `write-prd` skill", "write-prd", "team/pm/write-prd"),
         ("写完票交给 dev/frontend", "dev", "team/dev"),
@@ -324,11 +319,6 @@ _NAVIGATION = {
     ),
     "team/pm/write-prd": (
         ("向外取证 defer researcher", "researcher", "team/researcher"),
-    ),
-    "team/project-learner": (
-        ("拆卡与派活 → `cto`", "cto", "team/cto"),
-        ("项目内部技术质量 → `architect`", "architect", "team/architect"),
-        ("项目内部技术质量 → `architect` / `code-reviewer`", "code-reviewer", "team/code-reviewer"),
     ),
     "team/qa": (
         ("交给 `code-reviewer`", "code-reviewer", "team/code-reviewer"),
@@ -373,12 +363,6 @@ _NAVIGATION = {
     ),
     "team/support": (
         ("产品决策交给 pm", "pm", "team/pm"),
-    ),
-    "team/team-consult": (
-        ("要多角色围坐辩论找 `team-discuss`", "team-discuss", "team/team-discuss"),
-    ),
-    "team/team-discuss": (
-        ("那是 `team-consult` 的活", "team-consult", "team/team-consult"),
     ),
     "resident": (
         ("Use providers to inspect", "providers", "resident/providers"),

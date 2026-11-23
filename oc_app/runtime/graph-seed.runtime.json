@@ -141,6 +141,10 @@
    "oc.rt.node.38ea9855ec6c6c108b43"
   ],
   [
+   "project/review-portfolio",
+   "oc.rt.node.e484c11947ef4d95b5e2"
+  ],
+  [
    "project/list-projects",
    "oc.rt.node.30df09fe77ca6330222b"
   ],
@@ -601,10 +605,6 @@
    "oc.rt.node.5f30790dfeee901b9153"
   ],
   [
-   "team/personal-assistant",
-   "oc.rt.node.8382599ff2e10c2bdf7e"
-  ],
-  [
    "team/pm",
    "oc.rt.node.2bf306dd1550dcb5eb50"
   ],
@@ -619,10 +619,6 @@
   [
    "team/pm/write-prd",
    "oc.rt.node.9ce2d453661b26704c90"
-  ],
-  [
-   "team/project-learner",
-   "oc.rt.node.9ad0809b8b86e8ec3b0a"
   ],
   [
    "team/qa",
@@ -701,20 +697,16 @@
    "oc.rt.node.78573fb037d776de1e2a"
   ],
   [
-   "team/team-consult",
-   "oc.rt.node.47a76bd43224b2289419"
-  ],
-  [
-   "team/team-discuss",
-   "oc.rt.node.7a47f9d6b5eb1e565d62"
-  ],
-  [
    "team/windows-vps-operation",
    "oc.rt.node.78e80b6ed94005411194"
   ],
   [
    "team/consult",
    "oc.rt.node.c230a895594400e38711"
+  ],
+  [
+   "team/discuss",
+   "oc.rt.node.6a423d6fe70834d2477c"
   ],
   [
    "team/capture",

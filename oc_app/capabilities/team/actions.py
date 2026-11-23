@@ -13,6 +13,17 @@ ACTIONS = (
               "team/list-hands"),
     ),
     Action(
+        module="team", name="discuss", title="组织讨论",
+        group="use", order=20,
+        hint="让 Agent 请几位团队成员就一个问题轮流发言，收敛成一份纪要。只出纪要，不派活。",
+        description=(
+            "Chair a discussion among a few Team members on one open question and converge on a memo "
+            "(consensus, disagreements, recommendations); assigns no work."
+        ),
+        sentence="请用 OC 的 team/discuss 组织团队成员讨论这个问题。",
+        uses=("team/list-roster", "team/get-role"),
+    ),
+    Action(
         module="team", name="capture", title="沉淀能力",
         group="new", order=20,
         hint="让 Agent 把这次证明好用的方法写成团队能力的草案，由你决定是否采纳。",

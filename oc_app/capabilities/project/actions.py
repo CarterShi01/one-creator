@@ -84,6 +84,18 @@ ACTIONS = (
         uses=("project/list-projects", "project/get-project", "project/update-project",
               "project/resource/list", "project/organize"),
     ),
+    Action(
+        # Work is another module: the procedure opens work/list-tasks by name.
+        module="project", name="review-portfolio", title="组合审查",
+        group="review", order=10,
+        hint="让 Agent 看一遍全部项目，提出哪些该继续、暂停、拆分或合并。只提建议，不改项目。",
+        description=(
+            "Review the whole Project tree and suggest which Projects to continue, pause, split, merge "
+            "or redescribe; read only, changes nothing."
+        ),
+        sentence="请用 OC 的 project/review-portfolio 帮我审查全部项目。",
+        uses=("project/list-projects", "project/get-project"),
+    ),
     # What the page does itself: no sentence, no Skill, no MCP node. The client
     # carries out ``command``; a command it does not know is not shown.
     Action(

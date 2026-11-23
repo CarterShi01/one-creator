@@ -1,6 +1,6 @@
 """Production managed composition (P1): seed -> serve -> change -> hot release.
 
-Uses the real cold-compiled OC Runtime (250 nodes), the reviewed seed
+Uses the real cold-compiled OC Runtime (248 nodes), the reviewed seed
 manifest, the production OCHostPolicy and the native bridge. Only request
 identities are constructed here (as an authenticated transport would).
 No business Tool is invoked.
@@ -101,6 +101,44 @@ class ManagedSettingsTests(unittest.TestCase):
                        renamed_refs={"team/ops/get-role": "team/get-role"})
 
 
+    def test_an_edited_retired_node_is_kept_as_the_owners_node(self):
+        from oc_app.bootstrap.graph_managed import keep_edited_retirements
+
+        def role(node_id, description="", children=(), skills=(), refs=()):
+            node = {"node_id": node_id, "kind": "role", "name": node_id, "description": description,
+                    "uses": [], "members": {"children": list(children), "skills": list(skills)}}
+            if refs:
+                node["instruction_template"] = {"parts": [
+                    {"kind": "Text", "text": "ask "}, *({"kind": "NodeRef", "target_id": ref} for ref in refs)]}
+            return node
+        skill = {"node_id": "s-seed", "kind": "skill", "name": "s-seed", "description": "", "uses": []}
+
+        def graph(*nodes):
+            return {"nodes": list(nodes), "presentations": {"catalogs": [{"locale": "zh-CN", "entries": [
+                {"node_id": node["node_id"]} for node in nodes if node["kind"] == "role"]}]}}
+        base = graph(role("team", children=("cto", "consult", "discuss", "learner")), role("cto"),
+                     role("consult", skills=("s-seed",), refs=("discuss",)), skill, role("discuss"),
+                     role("learner"))
+        # The new build retires consult (and its Skill), discuss and learner.
+        ours = graph(role("team", children=("cto",)), role("cto"))
+        added = {"node_id": "s-user", "kind": "skill", "name": "s-user", "description": "", "uses": []}
+        theirs = graph(role("team", children=("cto", "consult", "discuss", "learner")), role("cto"),
+                       role("consult", skills=("s-seed", "s-user"), refs=("discuss",)), skill, added,
+                       role("discuss"), role("learner"))
+        rewritten, kept = keep_edited_retirements(base, ours, theirs)
+        # consult got a Skill: it stays with its seeded subtree; discuss and learner were never
+        # touched and retire as planned, so consult's link to discuss becomes plain text.
+        self.assertEqual(kept, ["consult", "s-seed"])
+        nodes = {node["node_id"]: node for node in rewritten["nodes"]}
+        self.assertEqual(sorted(nodes), ["consult", "cto", "s-seed", "team"])
+        self.assertEqual(nodes["team"]["members"]["children"], ["cto", "consult"])
+        self.assertEqual(nodes["consult"]["instruction_template"]["parts"], [{"kind": "Text", "text": "ask discuss"}])
+        self.assertEqual([entry["node_id"] for entry in rewritten["presentations"]["catalogs"][0]["entries"]],
+                         ["team", "cto", "consult"])
+        self.assertEqual(ours["nodes"][0]["members"]["children"], ["cto"])  # inputs untouched
+        self.assertEqual(keep_edited_retirements(base, ours, base), (ours, []))
+
+
 class ManagedCompositionTests(unittest.IsolatedAsyncioTestCase):
     def setUp(self):
         self.root = storage_root()
@@ -139,7 +177,7 @@ class ManagedCompositionTests(unittest.IsolatedAsyncioTestCase):
                 head = self.graph.head()
                 self.assertEqual(head.revision, "1")
                 nodes = head.definition.nodes
-                self.assertEqual(len(nodes), 250)
+                self.assertEqual(len(nodes), 248)
                 self.assertIs(nodes[self.ids["work"]].mutable, False)
                 self.assertIs(nodes[self.ids["account"]].mutable, False)
                 self.assertIs(nodes[self.ids["team/security"]].mutable, False)
@@ -155,7 +193,7 @@ class ManagedCompositionTests(unittest.IsolatedAsyncioTestCase):
     async def test_first_start_seeds_an_empty_store_once(self):
         async with self.graph.serving():
             first = self.graph.head()
-            self.assertEqual((first.revision, len(first.definition.nodes)), ("1", 250))
+            self.assertEqual((first.revision, len(first.definition.nodes)), ("1", 248))
         with patch.object(ManagedOCGraph, "seed", side_effect=AssertionError("re-seed")):
             async with self.graph.serving():
                 self.assertEqual(self.graph.head().definition_digest, first.definition_digest)
@@ -258,7 +296,7 @@ class ManagedCompositionTests(unittest.IsolatedAsyncioTestCase):
             again = await graph_admin.run("seed", self.settings, compiled=self.compiled)
             self.assertEqual((again["seeded"], again["revision"]), (False, "1"))
             status = await graph_admin.run("status", self.settings, compiled=self.compiled)
-            self.assertEqual((status["ok"], status["nodes"]), (True, 250))
+            self.assertEqual((status["ok"], status["nodes"]), (True, 248))
             compatible = await graph_admin.run(
                 "compatibility", self.settings, compiled=self.compiled)
             self.assertTrue(compatible["compatible"], compatible)

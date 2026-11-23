@@ -45,4 +45,4 @@
 4. parent 和其他 Type 是否仍合理；
 5. 最小的下一项人工决定是什么。
 
-不要从 Work 数量推导完成度，不要自动完成、归档或重写成功条件。需要拆卡与派活时交给 `cto`；组合层取舍可请 `project-learner`，但它们不能替代本 Type Role。
+不要从 Work 数量推导完成度，不要自动完成、归档或重写成功条件。需要拆卡与派活时交给 `cto`；组合层取舍可用 `project/review-portfolio`，但它们不能替代本 Type Role。

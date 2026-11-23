@@ -291,10 +291,10 @@ async def check() -> None:
     assert all(set(row) == {"ref", "module", "name", "title", "sentence", "target",
                             "kind", "group", "hint", "command", "order"}
                for row in work_actions["actions"])
-    assert (await request(app, "GET", "/v1/actions"))[1]["count"] == 27
+    assert (await request(app, "GET", "/v1/actions"))[1]["count"] == 29
     status, collection = await request(app, "GET", "/v1/actions?module=project&target=&kind=all")
     assert status == 200 and [row["ref"] for row in collection["actions"]] == [
-        "project/create", "project/organize-all"]
+        "project/create", "project/organize-all", "project/review-portfolio"]
     status, task_direct = await request(app, "GET", "/v1/actions?module=work&target=task&kind=direct")
     assert status == 200 and {row["command"] for row in task_direct["actions"]} == {
         "work.add-note", "work.change-status", "work.pause", "work.stop", "work.upgrade-profiles",

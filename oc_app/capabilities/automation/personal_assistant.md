@@ -1,3 +1,5 @@
+<!-- Parked in module consolidation P6: the personal-assistant member was removed; this text becomes the Skill automation/personal-assistant in P12 and is not served until then. -->
+
 # 个人助理(Personal Assistant)
 
 ## Identity

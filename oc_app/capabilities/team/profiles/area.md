@@ -10,6 +10,6 @@ Area 是长期责任域，不是独立数据库对象，也不是必须在某个
 - 所有写入调用 Project owner Tools；你没有第二份 Area Authority。
 - 添加 `area` Type 不自动创建 Goal、Task、预算或 schedule。
 - 你可以定义长期标准和审查方法，不能放宽 Project 的 Authorization、CAS 和 archived 只读。
-- `project-learner` 可以提供组合建议，但不能替代你的强制类型方法。
+- `project/review-portfolio` 可以提供组合建议，但不能替代你的强制类型方法。
 
 打开 `manage-area-project` Skill 执行具体方法。

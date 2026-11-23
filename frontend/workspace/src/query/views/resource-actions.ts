@@ -110,7 +110,7 @@ const GLYPHS: Readonly<Record<string, string>> = {
   "agent/archive-session": "▣", "agent/resume": "▶", "agent/organize-sessions": "≋", "agent.rename": "✐",
   "agent.disconnect": "⊘", "project/create-sub": "+", "project/plan": "≡", "project/organize-all": "≋",
   "team/capture-member": "◇", "team/hire": "+", "team/assign": "→", "team/organize": "≋", "team/gaps": "?",
-  "work/take-task": "→", "automation/review": "✓",
+  "work/take-task": "→", "automation/review": "✓", "team/discuss": "⇆", "project/review-portfolio": "⌕",
 };
 export function actionGlyph(action: OcAction): string {
   return GLYPHS[action.command || action.ref] ?? GLYPHS[action.ref] ?? "•";

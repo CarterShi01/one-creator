@@ -209,6 +209,19 @@
    "order": 10
   },
   {
+   "ref": "project/review-portfolio",
+   "module": "project",
+   "name": "review-portfolio",
+   "title": "组合审查",
+   "sentence": "请用 OC 的 project/review-portfolio 帮我审查全部项目。",
+   "target": "",
+   "kind": "agent",
+   "group": "review",
+   "hint": "让 Agent 看一遍全部项目，提出哪些该继续、暂停、拆分或合并。只提建议，不改项目。",
+   "command": "",
+   "order": 10
+  },
+  {
    "ref": "project/new-page",
    "module": "project",
    "name": "new-page",
@@ -337,6 +350,19 @@
    "hint": "让 Agent 帮你看看一件事适合交给团队里的哪个成员，还缺什么。",
    "command": "",
    "order": 10
+  },
+  {
+   "ref": "team/discuss",
+   "module": "team",
+   "name": "discuss",
+   "title": "组织讨论",
+   "sentence": "请用 OC 的 team/discuss 组织团队成员讨论这个问题。",
+   "target": "",
+   "kind": "agent",
+   "group": "use",
+   "hint": "让 Agent 请几位团队成员就一个问题轮流发言，收敛成一份纪要。只出纪要，不派活。",
+   "command": "",
+   "order": 20
   },
   {
    "ref": "team/capture",
@@ -625,5 +651,5 @@
    "order": 0
   }
  ],
- "count": 48
+ "count": 50
 }

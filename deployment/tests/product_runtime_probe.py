@@ -34,10 +34,10 @@ with tempfile.TemporaryDirectory() as temporary, patch.dict(os.environ, {
     for module in ["oc_app.capabilities.team.profiles.info_interaction_officer",
                    "oc_app.capabilities.team.profiles.notebook_editor"]:
         assert not (root / (module.replace(".", "/") + ".py")).exists()
-    from oc_app.capabilities.team.profiles.personal_assistant import PersonalAssistant
-    from oc_app.capabilities.team.profiles.team_consult import TeamConsult
-    assert PersonalAssistant().hand.name == "external-agent"
-    assert TeamConsult().hand.name == "external-agent"
+    from oc_app.capabilities.team.profiles.area import Area
+    from oc_app.capabilities.team.profiles.cto import Cto
+    assert Area().hand.name == "external-agent"
+    assert Cto().hand.name == "external-agent"
     assert not any(n == "hermes" or n.startswith("hermes.") for n in sys.modules)
     print("PROVIDER_NEUTRAL_ROLE_CONTENT_PASS", flush=True)
     # Explicit initialization ONLY in disposable storage, never startup migration.

@@ -35,9 +35,7 @@ from .marketing_lead import MarketingLead
 from .mongolist import Mongolist
 from .oc_revolution import OcRevolution
 from .office_docs_codex import OfficeDocsCodex
-from .personal_assistant import PersonalAssistant
 from .pm import Pm
-from .project_learner import ProjectLearner
 from .qa import Qa
 from .researcher import Researcher
 from .ruthless_vc import RuthlessVc
@@ -46,8 +44,6 @@ from .security import Security
 from .seo import Seo
 from .social_media import SocialMedia
 from .support import Support
-from .team_consult import TeamConsult
-from .team_discuss import TeamDiscuss
 from .windows_vps_operation import WindowsVpsOperation
 
 #: Every declared profile. One class per identity.
@@ -76,9 +72,7 @@ ROSTER: tuple[type, ...] = (
     Mongolist,
     OcRevolution,
     OfficeDocsCodex,
-    PersonalAssistant,
     Pm,
-    ProjectLearner,
     Qa,
     Researcher,
     RuthlessVc,
@@ -87,8 +81,6 @@ ROSTER: tuple[type, ...] = (
     Seo,
     SocialMedia,
     Support,
-    TeamConsult,
-    TeamDiscuss,
     WindowsVpsOperation,
 )
 

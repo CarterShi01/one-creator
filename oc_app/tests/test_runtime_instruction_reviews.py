@@ -85,6 +85,8 @@ NEW_FIXTURE_IDS = {
     "team/gaps": "review-fixture-action-team-gaps",
     # Round two (R1-S6-2): an object-level capture on one member.
     "team/capture-member": "review-fixture-action-team-capture-member",
+    "team/discuss": "review-fixture-action-team-discuss",
+    "project/review-portfolio": "review-fixture-action-project-review-portfolio",
 }
 # Roles added after the committed baseline (their bodies are pinned in _PINS).
 NEW_ROLE_FIXTURE_IDS = {
@@ -232,9 +234,9 @@ class RuntimeInstructionReviewTests(unittest.TestCase):
         inventory = review_inventory(compiled, manifest)
         nodes = {ref: node for ref, node in compiled.index.walk() if isinstance(node, (Role, Skill))}
         snapshot = json.loads(INVENTORY.read_text())
-        self.assertEqual(len(nodes), 138)
-        self.assertEqual(len(inventory.source_digests), 138)
-        self.assertEqual(len(inventory.reviews), 138)
+        self.assertEqual(len(nodes), 136)
+        self.assertEqual(len(inventory.source_digests), 136)
+        self.assertEqual(len(inventory.reviews), 136)
         self.assertEqual(set(nodes), set(_PINS))
         self.assertEqual(set(nodes) - {row["ref"] for row in snapshot["programs"]},
                          set(NEW_FIXTURE_IDS) | set(NEW_ROLE_FIXTURE_IDS))
@@ -268,9 +270,9 @@ class RuntimeInstructionReviewTests(unittest.TestCase):
         self.assertTrue(all(count == 0 for count in effects.values()))
         identities = dict(manifest.node_ids)
         self.assertEqual(result.pending_instruction_reviews, ())
-        self.assertEqual(len(result.lowered.literal_inventory), 138)
+        self.assertEqual(len(result.lowered.literal_inventory), 136)
         self.assertTrue(all(row.status == "unreviewed" for row in result.lowered.literal_inventory))
-        self.assertEqual(len(result.plan.definition.nodes), 250)
+        self.assertEqual(len(result.plan.definition.nodes), 248)
         self.assertEqual(len(bridge.execution), 112)
         self.assertEqual(result.plan.definition.as_json()["presentations"]["default_locale"], "zh-CN")
         self.assertEqual(bridge.contracts.locale, "zh-CN")
@@ -352,7 +354,7 @@ class RuntimeInstructionReviewTests(unittest.TestCase):
             self.assertEqual(rebuilt, node.instructions)
             self.assertTrue(set(targets) <= set(identities.values()))
             converted += len(targets)
-        self.assertEqual(converted, 136)
+        self.assertEqual(converted, 130)
 
     def test_prompt_business_resource_cli_paths_and_external_hand_names_stay_text(self):
         compiled, manifest, _ = cold_runtime()
@@ -375,7 +377,6 @@ class RuntimeInstructionReviewTests(unittest.TestCase):
             self.assertIn(literal, text("team/dev"))
         for literal in ("$slides", "$doc", "$pdf", "$spreadsheet", "AppleScript/iwork-mcp"):
             self.assertIn(literal, text("team/office-docs-codex"))
-        self.assertIn("ticnote-api", text("team/personal-assistant"))
         self.assertIn("team://surface/{project}", text("team/cto"))
         self.assertEqual(list(compiled.prompts), [])
         self.assertEqual(
