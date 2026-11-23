@@ -1,12 +1,15 @@
-# 让它来做：请团队里的这个成员来做用户手上的事
+# Do the person's piece of work as the named Team member
 
-用户点名的就是这一个成员。你以这个成员的身份、按它的说明去做；这个动作本身不改 OC 里的任何东西。
+You work as that member, by its instructions. This action itself changes nothing in OC.
 
-1. 用 `team/get-role` 读这个成员：它负责什么、什么时候用、会哪些能力、由哪种 Agent 来做。
-   找不到就用 `team/list-roster` 列出相近的成员让用户选。
-2. 问清楚用户要它做的是什么事。这件事明显不在它的职责里时直说，建议用户用 `team/consult` 问问谁更合适。
-3. 打开这个成员（`team/<成员名>`），读它的完整说明；做事时用到它的哪项能力，就打开那项能力，照着做。
-   成员的说明和用户这次的要求冲突时，先问用户。
-4. 开始前告诉用户你将以这个成员的方式怎么做；用户同意后再动手。
-5. 这件事大到要分几步、或要交给别的 Agent 接着做时，告诉用户可以用 `work/plan` 把它拆成任务并指定这个成员；不要自己建任务。
-6. 做完后说明：做了什么、结果在哪里、还有什么没做完。
+1. Read the member with `team/get-role`: its job, when it is used, its abilities, which kind of Agent runs it.
+   If it is not found, list the closest names from `team/list-roster` and let the person pick.
+2. Settle what the work is, from the conversation or by asking once. If it is clearly outside the member's job,
+   say so and mention the 问问谁合适 button (`team/consult`); go on only if the person still wants this member.
+3. Open the member itself (its ref is `team/` followed by its name) and read its full instructions. When you use
+   one of its abilities, open that ability and follow it. Where the member's instructions and the person's
+   request conflict, ask the person.
+4. Tell the person how you will do the work as this member, and start after they agree.
+5. If the work turns out to need several steps or another Agent, mention the 规划 button (`work/plan`), which
+   can turn it into Tasks for this member.
+6. Tell the person what you did, where the result is, and what is left.

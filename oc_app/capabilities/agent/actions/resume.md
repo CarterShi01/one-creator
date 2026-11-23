@@ -1,13 +1,17 @@
-# 接着上次干：从上次会话留下的记录接着做
+# Pick up where the last session left off
 
-这个动作只读，不改任何东西。会话记录用本模块（`agent`）的工具；项目和任务要打开 `project` 和 `work`，下面写明在哪一步。
+Read only.
 
-1. 用 `agent/list-sessions` 读你自己的会话记录（不填 `client_id` 就是你自己的），从最近的看起。
-   用户点名了项目或某次会话，就找那一段；没点名就取最近一段，并告诉用户你取的是哪一段。
-   一条记录都没有就直说，并告诉用户以后可以在会话结束时用 `agent/archive-session` 把它归档。
-2. 读这段会话留下的东西：它的一句概括和产出。产出是项目资料页时，打开 `project`，用 `project/resource/read` 读那一页；
-   再用 `project/get-project` 和 `project/resource/list` 看这个项目现在的样子，必要时读总览页。
-   会话还在「待你批准」时，它的产出还没写进项目，只能以概括为准，并提醒用户去批准。
-3. 打开 `work`，用其中的 `list-tasks` 带上这个项目，看和上次相关的任务现在是什么状态。
-4. 用几句话告诉用户：上次做到哪、定下了什么、留下了什么没做完，以及你建议这次从哪里接着做。
-   等用户确认方向后再开始；之后的工作以读到的记录为准，记录和用户的说法冲突时先问用户。
+1. Read your own session records with `agent/list-sessions`, newest first. If the person named a Project or a
+   session, take that one; otherwise take the latest, and tell the person which one you took. If there is no
+   record, say so, mention the 归档这次会话 button (`agent/archive-session`) for the end of a conversation, and stop.
+2. Read what that session left: its one line and its outputs. Follow every output to where it is now:
+   - a page: open `project` and read it with `project/resource/read`;
+   - a Task: open `work` and read it with `work/get-task`;
+   - a Team draft: note that it exists; the person decides it on the Team page.
+   A session still awaiting approval has written nothing yet: go by its one line and remind the person to approve it.
+   Then read how things stand today: the Project with `project/get-project`, and its unfinished Tasks with
+   `work/list-tasks`.
+3. Tell the person in a few sentences: where the last session stopped, what was decided, what is left, and
+   where you would continue. Start only after they confirm the direction. Where the record and the person
+   disagree, say what the record holds and follow the person.

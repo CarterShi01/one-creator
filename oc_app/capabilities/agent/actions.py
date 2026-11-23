@@ -9,21 +9,23 @@ ACTIONS = (
     Action(
         module="agent", name="archive-session", title="归档这次会话", target="agent",
         group="new", order=10,
-        hint="把这句话发给这个 Agent，它会把这次对话的概括和产出交给 OC，你批准后才写入项目。",
+        hint="发给这个 Agent：它把这次对话的产出分成项目资料、可复用的方法、要做的事，你同意后分别存好。",
         description=(
-            "Submit this conversation's summary and distilled results as a session archive plan; "
-            "the person approves it in OC before anything is written."
+            "Sort what this conversation produced into Project material, reusable methods and things "
+            "to do; after the person agrees in the conversation, write each where it belongs and "
+            "record the session."
         ),
-        uses=("agent/list-session-targets", "agent/list-sessions", "agent/submit-session"),
+        uses=("agent/list-session-targets", "agent/record-session"),
         sentence="请用 OC 的 agent/archive-session，把你（{target}）这次的会话归档到 OC。",
     ),
     Action(
         module="agent", name="inventory", title="盘点自己", target="agent",
         group="new", order=20,
-        hint="把这句话发给这个 Agent，它会说明自己会什么、连着什么，写成它在 OC 里的自述。",
+        hint="发给这个 Agent：它查清自己会什么、连着什么、跑着哪些定时任务，给你看过后记到 OC。",
         description=(
-            "Have this Agent write what it can do and what it is connected to as its self-description "
-            "in OC, and record its schedules under automation/reports."
+            "Have this Agent record what it can do and what it is connected to as its "
+            "self-description, and its scheduled jobs under automation/reports, after the person sees "
+            "the changes."
         ),
         uses=("agent/read-self-description", "agent/write-self-description"),
         sentence="请用 OC 的 agent/inventory 盘点你（{target}）自己：会什么、连着什么、有哪些定时任务。",
@@ -31,18 +33,21 @@ ACTIONS = (
     Action(
         module="agent", name="resume", title="接着上次干", target="agent",
         group="use", order=10,
-        hint="把这句话发给这个 Agent，它会读上次会话留下的记录和资料，说清做到哪，再接着做。",
-        description="Pick up from this Agent's last session record: what was done, what it produced, what is left.",
+        hint="发给这个 Agent：它读上次会话的记录和产出，说清做到哪、还剩什么，你确认后接着做。只读。",
+        description=(
+            "Pick up from this Agent's last session record: what was done, what it produced, what is "
+            "left; read only."
+        ),
         uses=("agent/list-sessions",),
         sentence="请用 OC 的 agent/resume，接着你（{target}）上次的会话继续干。",
     ),
     Action(
         module="agent", name="organize-sessions", title="整理会话", target="agent",
         group="organize", order=10,
-        hint="填上项目和时间段再发给这个 Agent，它只整理这个范围里的旧会话，逐份等你批准。",
+        hint="填上项目和时间段再发给这个 Agent：它只整理这个范围里的旧会话，每一份都等你在 OC 批准。",
         description=(
-            "Archive this Agent's past sessions within the project and time range the person names, "
-            "one plan per session; never all history."
+            "Submit this Agent's past sessions within the Project and period the person names, one "
+            "archive plan per session for the person to approve in OC; never all history."
         ),
         uses=("agent/list-session-targets", "agent/list-sessions", "agent/submit-session"),
         sentence="请用 OC 的 agent/organize-sessions 整理你（{target}）的会话。项目：＿，时间：＿。",

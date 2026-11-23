@@ -1,33 +1,25 @@
-# 给它沉淀能力：把证明有用的方法变成这个成员的一项能力的草案
+# Turn a method that worked into an ability of the named member, as a draft
 
-用户点名的就是这一个成员。这个动作只产生一份草案，草案不会直接改动团队；用户在 OC 里批准后，这个成员才多出这项能力。
-做法与 `team/capture` 相同，只是落点固定为这一个成员。
+The member is the one the person named. You produce one draft, and it changes nothing: the person accepts or
+dismisses it in the 待决定 panel of the Team page.
 
-1. 用 `team/get-role` 读这个成员：它负责什么、已经会哪些能力。找不到就停下来告诉用户。
-2. 和用户确认要沉淀的是哪个方法：它解决什么问题、在什么情况下用、步骤是什么。
-   只在这一次碰巧有用、换个场合不成立的方法，建议用户不要沉淀；明显不属于这个成员职责的方法，建议用户改用 `team/capture`。
-3. 这个成员已有相同或相近的能力时，改写那项能力（`update_skill`），不要再加一项；
-   用 `team/list-drafts` 看是否已有类似的草案，已经有的就告诉用户，不重复提。
-4. 写草案正文。正文必须是下面这种格式的一份 YAML，否则 OC 不接收：
-
-   ```yaml
-   schema: oc.team-graph-draft/1
-   op: add_skill                # 改写已有能力时写 update_skill
-   profile: dev                 # 就是这个成员的名字
-   skill: review-diff           # 能力的名字：小写字母、数字和连字符
-   description: 合并前审一遍改动，找出风险和漏测
-   instructions: |
-     在什么情况下用：……
-     怎么做：
-     1. ……
-     2. ……
-     为什么这样做：……
-     出处：这次会话里证明有效的做法。
-   ```
-
-   不要加这里没有列出的字段。
-5. 把草案完整列给用户：改动的种类、成员、能力名、正文、理由、预期效果。
-6. 用户同意后，用 `team/create-draft` 提交：`body` 填第 4 步的 YAML，`name` 填能力名，
-   `target_scope` 填 `resource`，`kind` 填 `skill`，`title`、`reason`、`effect` 用普通中文写清楚。
-   OC 退回时按它给出的原因改正后再提交。
-7. 告诉用户草案已提交，在 OC 的「团队」页面右侧「待决定」里可以查看并决定；批准前这个成员不会有任何变化。
+1. Read the member with `team/get-role`: its job and the abilities it has. If it is not found, tell the person
+   and stop.
+2. Settle which method. Take it from this conversation: the problem it solves, when it applies, its steps, and
+   why they work. If it only worked by chance here, advise against keeping it. If it is clearly outside this
+   member's job, say so and mention the 沉淀能力 button (`team/capture`), which finds the right member. In
+   either case stop if the person agrees.
+3. Choose the change: `update_skill` when the member already has the same or a close ability, rewriting it in
+   full; otherwise `add_skill`. Check `team/list-drafts` for a pending draft like it; if there is one, tell the
+   person to decide that one, and stop.
+4. Write the ability's instructions in four parts: when to use it, the steps, why it is done this way, and its
+   source (this conversation, with its date). An Agent that was not here must be able to follow them. Where the
+   Agent that runs the member may have a skill of its own for part of the method, the instructions tell it to
+   use that skill; the skill's content is not copied in.
+5. Show the person the whole draft: the kind of change, the member, the ability's name, the full text, the
+   reason, the expected effect.
+6. After the person agrees, submit it with `team/create-draft`, the body in the format that Tool describes.
+7. Open `agent` and call `agent/record-session`: a title, one line, and one output for the draft. If this
+   conversation was recorded before, pass the same `session_key`.
+8. Tell the person the draft waits in the 待决定 panel of the Team page, and that the member is unchanged until
+   they accept it.

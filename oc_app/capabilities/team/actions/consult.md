@@ -1,11 +1,11 @@
-# 问问团队：这件事适合由谁来做
+# Say which Team member suits a piece of work
 
-这个动作只读，不改任何东西，也不建任务。
+Read only. You assign nothing and create no Task.
 
-1. 问清楚用户要做的是什么事。
-2. 用 `team/list-roster` 看团队里有哪些角色；范围明确时用 `team/scope-roster` 缩小。
-3. 对最相关的两三个角色，用 `team/get-role` 看它会什么，
-   用 `team/list-resources` 和 `team/list-hands` 看它用得上什么。
-4. 告诉用户：最合适的是谁、为什么；有没有需要搭配的角色；团队现在缺什么。
-   没有合适的角色就直说，不要硬配一个。
-5. 用户想把这件事落成任务时，告诉用户可以用 `work/plan`。
+1. Settle what the work is, from the conversation or by asking once.
+2. Read the Team with `team/list-roster`; when the work clearly belongs to one area, narrow with `team/scope-roster`.
+3. For the two or three closest members, read what each does with `team/get-role`, and what the Team has to work
+   with using `team/list-resources` and `team/list-hands`.
+4. Tell the person: who suits best and why; whether a second member should work alongside; what the Team lacks
+   for this work. If no member suits, say so instead of naming the nearest.
+5. If the person wants the work to become Tasks, mention the 规划 button on the Work page (`work/plan`).

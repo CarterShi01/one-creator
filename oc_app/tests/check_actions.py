@@ -4,16 +4,19 @@ from __future__ import annotations
 
 import asyncio
 import os
+import re
 import tempfile
 from importlib import import_module
+from pathlib import Path
 
-from contexture import Skill
+from contexture import Skill, Tool
 from contexture.core.model.system_api import SystemAPI
 from contexture.server.application import compile_application
 
 from oc_app.app import app
 from oc_app.capabilities.action_catalog import ACTIONS, ActionCatalog
-from oc_app.capabilities.actions import GROUPS, Action
+from oc_app.capabilities import actions as actions_module
+from oc_app.capabilities.actions import ENTRY, GROUPS, Action
 from oc_app.http_api.routes import HUMAN_ROUTES
 
 MODULES = ("agent", "project", "team", "work", "automation")
@@ -99,6 +102,45 @@ def _declarations() -> None:
     Action(module="project", name="x", title="x", kind="direct", command="project.x", target="member")
 
 
+#: A node ref written in a procedure: `module/...` in backticks.
+_REF = re.compile(r"`((?:%s)(?:/[a-z0-9-]+)+)`" % "|".join(MODULES))
+_CJK = re.compile(r"[\u3400-\u9fff]+")
+#: Client labels a procedure may name besides button titles: the review panel, a member
+#: in training, and the page and tab that list schedules.
+UI_LABELS = {"待决定", "培养中", "自动化", "定时"}
+
+
+def _language() -> None:
+    """An Agent reads English; a person reads the client's Chinese (action-writing.md, section 1)."""
+    assert not _CJK.search(ENTRY)
+    titles = {action.title for action in ACTIONS} | UI_LABELS
+    for action in AGENT:
+        assert not _CJK.search(action.description), action.ref
+        assert _CJK.search(action.title) and _CJK.search(action.sentence), action.ref
+        body = (Path(actions_module.__file__).parent / action.module / "actions" / f"{action.name}.md").read_text(
+            encoding="utf-8")
+        # The only Chinese in a procedure is a button or panel the person is pointed to.
+        foreign = set(_CJK.findall(body)) - titles
+        assert not foreign, (action.ref, foreign)
+
+
+def _named_refs(action: Action, nodes: dict) -> None:
+    """P11: a procedure names real nodes, binds its own module's Tools, and binds nothing it does not name."""
+    body = (Path(actions_module.__file__).parent / action.module / "actions" / f"{action.name}.md").read_text(
+        encoding="utf-8")
+    named = set(_REF.findall(body))
+    assert named <= set(nodes), (action.ref, named - set(nodes))
+    own_tools = {ref for ref in named
+                 if ref.startswith(action.module + "/") and isinstance(nodes[ref], Tool)}
+    assert own_tools <= set(action.uses), (action.ref, own_tools - set(action.uses))
+    assert set(action.uses) <= named, (action.ref, set(action.uses) - named)
+    for ref in named:
+        module = ref.split("/", 1)[0]
+        if module != action.module and isinstance(nodes[ref], Tool):
+            # Another module's Tool is reached by opening that module first.
+            assert f"`{module}`" in body, (action.ref, ref)
+
+
 def _catalog() -> None:
     catalog = ActionCatalog()
     # A client that predates direct actions asks without ``kind`` and gets only
@@ -167,6 +209,7 @@ async def _served() -> None:
                 assert isinstance(node, Skill), action.ref
                 # Every step the procedure names is a real node of the served tree.
                 assert set(action.uses) <= set(nodes), (action.ref, set(action.uses) - set(nodes))
+                _named_refs(action, nodes)
                 opened = await api.open_for_person(action.ref)
                 assert action.ref in opened["instructions"]
                 # The shared opening contract (ENTRY) leads every procedure.
@@ -187,6 +230,7 @@ async def _served() -> None:
 def main() -> int:
     _declarations()
     _catalog()
+    _language()
     asyncio.run(_served())
     print(f"oc_app actions: {len(AGENT)} Agent and {len(DIRECT)} direct actions across {len(MODULES)} modules pass")
     return 0

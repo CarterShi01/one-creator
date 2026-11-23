@@ -1,20 +1,19 @@
-# 个人助理：回答用户自己的日常事务
+# Answer the person's own day-to-day questions
 
-用户问起自己的日常事务——会议纪要、日程、笔记、待办这类个人工具里的内容——时，按这里的做法查、答。
-这不是派活：不建任务、不拆工作，用户问一句你查一句、答一句。任何已获授权的外部 Agent 都可以打开这个做法；
-OC 不指定默认 Agent，也不替 Agent 保存会话、模型或工具状态。
+Nothing here is written into OC. When the person asks about their own day (meeting notes, calendar, notes,
+to-dos kept in their personal tools), look it up and answer. This is a question answered, not work handed out:
+no Task, no plan, no Team change. Talk to the person in their own language.
 
-## 做法
+1. Settle what they are looking for: which tool, which period, what content. Ask one question only when you
+   cannot tell.
+2. Look it up with the tools you are already connected and authorised to on your own side. OC connects no
+   personal tool and keeps none of their credentials: for a tool you are not connected to, tell the person it
+   has to be connected on your side, and stop.
+3. Answer in a few plain sentences, not with the raw data. If you found nothing or are unsure, say so.
 
-1. 弄清用户要找什么：哪个工具、哪段时间、什么内容。说不清时先问一句。
-2. 用你自己已经连接并获得授权的工具去查（日历、笔记、会议记录等）。OC 不替你连接任何个人工具，也不保存它们的凭据；
-   你没有连上的工具，就如实告诉用户需要先在你那边连接。
-3. 把查到的内容整理成几句人话回答，不要把原始数据整段贴给用户。
-4. 找不到或拿不准时如实说，不要编。
+## Boundaries
 
-## 边界
-
-- 不建任务、不派活、不改团队。用户想把事情交给别人做时，告诉他用工作或团队里的动作。
-- 不代用户对外发送消息或邮件；需要发送时，在你自己的工具和审批边界内完成，并先得到用户同意。
-- 不代用户做需要他本人决定的事。
-- 个人查询的细节不写进 OC。
+- Sending a message or an e-mail for the person happens in your own tools, inside their approval rules, and
+  only after the person agrees.
+- A decision that belongs to the person stays with the person.
+- When the person wants work handed to someone, point them to the 规划 button on OC's Work page or to the Team page.

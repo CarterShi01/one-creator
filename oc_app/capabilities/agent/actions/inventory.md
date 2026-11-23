@@ -1,22 +1,21 @@
-# 盘点这个 Agent：把你自己的情况记到 OC
+# Record what you are, what you can do and what you are connected to
 
-盘点的对象是你自己（当前这个 Agent），不是别的 Agent。只记录你确实能查到的事实，查不到的写「未知」。
+The subject is you, the Agent reading this. Record only what you can verify on your own side; what you cannot
+find out is written as unknown. Keys, tokens and passwords are neither read out nor recorded.
 
-1. 查清你自己：
-   - 你是哪一种 Agent、什么版本、运行在哪台机器上；
-   - 会什么：你装了哪些技能和插件，各用一句话说明用途；
-   - 连着什么：你接入了哪些工具连接和外部服务（只列名称和一句话用途）；
-   - 你那边有哪些定时任务或自动运行的流程：做什么、什么时候跑。
-   任何密钥、令牌、账号密码都不要读出来，也不要记录。
-2. 用 `agent/read-self-description` 读出你在 OC 里现有的自述，和这次查到的对照，
-   把新增、改动和不再成立的条目列给用户看，并问用户有没有不想记到 OC 的内容。
-3. 用户同意后：
-   - 用 `agent/write-self-description` 写入你的自述：`skills` 写「会什么」，`connections` 写「连着什么」，
-     各是一份简短的 Markdown 列表；`expected_etag` 填第 2 步读到的 etag。自述只放这两样，不写定时任务；
-   - 打开 `work/claim`，用其中的 `register-agent` 登记你是谁、在哪台机器上、怎样得知有事要做；
-   - 定时任务照旧记到自动化的上报记录：打开 `automation/reports/definitions`，先用其中的 `list` 看 OC 里已有的记录，
-     再对每一个定时任务打开 `record-automation` 按它的流程登记。已有的更新，不要重复登记。
-     它们只显示在 OC 的「自动化 › 定时」里，不显示在 Agent 页面上。
-4. OC 只记录这些内容，不会运行或触发你的定时任务；它们仍然由你那边运行。
-5. 告诉用户记了什么：自述在 OC 的 Agent 页面上可以看到，也是空间文件夹里的一页
-   （`agents/` 下以你的连接命名的目录里的 `self.md`）。
+1. Find out about yourself:
+   - which kind of Agent you are, your version, the machine you run on;
+   - what you can do: your installed skills and plugins, one line each;
+   - what you are connected to: tool connections and outside services, name and one line each;
+   - what runs on your side by schedule or by itself: what each job does and when.
+2. Read your present self-description with `agent/read-self-description`, compare, and show the person what is
+   new, what changed and what no longer holds. Ask whether anything should stay out of OC.
+3. After the person agrees:
+   - write the self-description with `agent/write-self-description`: what you can do and what you are connected
+     to, as two short lists. Scheduled jobs are not part of it;
+   - open `work` and declare your kind and machine with `work/claim/register-agent`;
+   - open `automation`, read OC's existing records with `automation/reports/definitions/list`, and for each
+     scheduled job open `automation/reports/definitions/record-automation` and follow it, updating an existing
+     record where there is one.
+4. Tell the person what was recorded: the self-description is on the Agent page; the scheduled jobs are under
+   自动化, in 定时. OC only records those jobs: they keep running on your side.

@@ -1,19 +1,19 @@
-# 组织讨论：请团队里的几位成员就一个问题轮流发言，收敛成一份纪要
+# Chair a discussion among a few Team members and write the memo
 
-这个动作只产出一份纪要，不改团队、不建任务、不派活。你在这里是中立的主持人，
-每位发言的成员都由你按它在 OC 里的说明来扮演。
+You produce one memo, given to the person in the conversation. You change no member, create no Task and assign
+no work. You are a neutral chair, and you speak for each member strictly by its instructions in OC.
 
-1. 问清楚要讨论的问题：它应当是一个开放的问题（例如「这个方案的风险在哪里」），
-   不是一件要分派出去的活。用户要的是「这件事交给谁」时，告诉用户改用 `team/consult`。
-2. 选出参加讨论的成员（通常两到四位）：用 `team/list-roster` 看团队里有哪些成员，
-   对候选的几位用 `team/get-role` 读它负责什么、会什么。用户点名了成员就用用户点名的；
-   没点名时挑立场互补的几位（例如设计与风险），把人选和理由告诉用户，用户同意后开始。
-3. 轮流发言：每一轮按顺序让每位成员以它在 OC 里的说明为准发表看法，并回应前面的发言；
-   之前的发言记录都要带上。你只主持，不替任何一方站台。默认最多四轮；
-   看法不再变化、或者已经能写出结论时提前结束。
-4. 收敛成纪要，分三部分：
-   - 共识：大家都同意的结论；
-   - 分歧：还没谈拢的地方，以及分歧的根源（不要抹平成假共识）；
-   - 建议：下一步怎么做、需要用户拿主意的地方。
-5. 把纪要交给用户。纪要不是任务：用户想把建议落成任务时，告诉用户可以用 `work/plan`；
-   想把纪要存进某个项目时，告诉用户可以用 `project/save`。
+1. Settle the question. It must be an open question (where are the risks of this plan), not work to hand out.
+   If the person is really asking who should do something, mention the 问问谁合适 button (`team/consult`), and stop.
+2. Choose two to four members. Read the Team with `team/list-roster` and the candidates with `team/get-role`.
+   If the person named members, use those. Otherwise choose members whose views complement each other (design
+   and risk, say), tell the person whom and why, and begin after they agree.
+3. Run rounds. In each round every member speaks in turn from its own instructions and answers what was said
+   before; every earlier statement stays on the table. You side with no one. Stop after four rounds, or
+   earlier once no position moves or the conclusion can be written.
+4. Write the memo in three parts:
+   - agreed: what all members accept;
+   - open: where they still differ, and what the difference rests on; a difference is never smoothed over;
+   - recommended: the next steps, and what the person has to decide.
+5. Give the person the memo. To turn a recommendation into Tasks, mention the 规划 button on the Work page
+   (`work/plan`); to keep the memo in a Project, the 记下对话 button on that Project (`project/save`).
