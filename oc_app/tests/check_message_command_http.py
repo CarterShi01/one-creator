@@ -11,9 +11,9 @@ from tempfile import TemporaryDirectory
 from contexture import Principal
 
 from oc_app.http_api.message_commands import MessageCommandHttpApplication
-from oc_app.modules.message.adapters import BoundMessageSink, ObjectDbMessageRepository
-from oc_app.modules.message.api import MessageActor
-from oc_app.modules.message.application import MessageApplication
+from oc_app.modules.automation.inbox.adapters import BoundMessageSink, ObjectDbMessageRepository
+from oc_app.modules.automation.inbox.api import MessageActor
+from oc_app.modules.automation.inbox.application import MessageApplication
 
 
 class Auth:

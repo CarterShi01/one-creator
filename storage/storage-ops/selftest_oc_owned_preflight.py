@@ -47,7 +47,7 @@ class PreflightTests(unittest.TestCase):
         for ref in ("oc_app/platform/persistence/object_db.py", "oc_app/bootstrap/retired_schemas.py",
                     "oc_app/platform/messaging/sqlite_store.py",
                     "oc_app/modules/account/adapters/sql_store.py",
-                    "oc_app/modules/message/adapters/migrations.py",
+                    "oc_app/modules/automation/inbox/adapters/migrations.py",
                     "oc_app/modules/automation/adapters/sql_repository.py",
                     "oc_app/modules/agent/adapters/schema.py",
                     "oc_app/modules/work/adapters/objectdb_store.py",

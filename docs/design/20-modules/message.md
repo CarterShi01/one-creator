@@ -51,9 +51,9 @@ MCP 只有被 Agent 调用时才把内容带入上下文，不会自动向任意
 
 ## 代码证据
 
-- `oc_app/modules/message/domain/model.py:1`：引用、正文和状态约束。
-- `oc_app/modules/message/application/service.py:1`：持久收件与处置。
-- `oc_app/modules/message/adapters/objectdb_repository.py:1`：存储适配。
+- `oc_app/modules/automation/inbox/domain/model.py:1`：引用、正文和状态约束。
+- `oc_app/modules/automation/inbox/application/service.py:1`：持久收件与处置。
+- `oc_app/modules/automation/inbox/adapters/objectdb_repository.py:1`：存储适配。
 - `oc_app/http_api/message.py:1`：个人 HTTP 合同。
 - `oc_app/http_api/message_commands.py:1`：受控 Producer 命令。
 - `oc_app/modules/work/application/lease_messages.py:1`：派发提示来源。

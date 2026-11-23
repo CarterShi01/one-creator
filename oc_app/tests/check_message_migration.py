@@ -7,7 +7,7 @@ from tempfile import TemporaryDirectory
 
 from oc_app.bootstrap.message_migration import commit_message_cutover
 from oc_app.bootstrap.storage import registered_schemas, storage_runtime
-from oc_app.modules.message.adapters.migration_report import inspect_predecessor
+from oc_app.modules.automation.inbox.adapters.migration_report import inspect_predecessor
 from storage.api import StorageRuntime
 from storage.relational import immediate_transaction
 

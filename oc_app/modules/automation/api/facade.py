@@ -3,7 +3,9 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Protocol
+from typing import Literal, Protocol
+
+from .producer import MessageSink
 
 
 @dataclass(frozen=True, slots=True)
@@ -61,4 +63,21 @@ class AutomationAPI(Protocol):
     def definition_for_router(self) -> dict: ...
 
 
-__all__ = ["AutomationAPI", "AutomationActor", "AutomationConflict"]
+class AutomationModule(Protocol):
+    """What the composition root holds of Automation (built by ``assembly``)."""
+
+    #: The Inbox component's API (``InboxAPI``), for its HTTP and MCP adapters.
+    inbox: object
+
+    def message_sink(self, producer_id: str,
+                     recipient: Literal["caller"] | None = None) -> MessageSink:
+        """A sink bound to one producer.
+
+        ``recipient=None`` addresses the deployment-configured recipient
+        (``OC_MESSAGE_RECIPIENT_REF``); ``"caller"`` addresses whoever is making
+        the current request.
+        """
+        ...
+
+
+__all__ = ["AutomationAPI", "AutomationActor", "AutomationConflict", "AutomationModule"]

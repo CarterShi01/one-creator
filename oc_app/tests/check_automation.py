@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Automation: the router seat, its definition, decisions and who an item waits for."""
 
+import ast
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
@@ -8,10 +9,10 @@ from oc_app.modules.automation import (
     AutomationActor, AutomationApplication, AutomationConflict, SqlAutomationRepository,
 )
 from oc_app.modules.automation.domain import DAILY_WORK_LIMIT, default_definition
-from oc_app.modules.message import (
+from oc_app.modules.automation.inbox import (
     BoundMessageSink, MessageActor, MessageApplication, ObjectDbMessageRepository,
 )
-from oc_app.modules.message.domain import is_external, module_of
+from oc_app.modules.automation.inbox.domain import is_external, module_of
 from oc_app.platform.resource_changes import ChangePublisher
 
 
@@ -58,6 +59,77 @@ class Leases:
         return {"ok": True, "lease": {"task_id": task_id}}
 
 
+AUTOMATION = Path(__file__).resolve().parents[1] / "modules" / "automation"
+#: Component -> the other components whose ``api`` it may import. Every
+#: component may import the module api (``automation.api``); no component may
+#: import ``assembly`` or the package root, and ``automation.api`` imports
+#: nothing under ``oc_app.modules`` except itself.
+COMPONENT_IMPORTS: dict[str, frozenset[str]] = {
+    "inbox": frozenset(),
+}
+
+
+def _imported(path: Path, root: Path) -> list[tuple[int, str]]:
+    package = ["oc_app", "modules", "automation", *path.relative_to(root).parent.parts]
+    found = []
+    for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
+        if isinstance(node, ast.Import):
+            found.extend((node.lineno, alias.name) for alias in node.names)
+        elif isinstance(node, ast.ImportFrom):
+            if node.level:
+                base = package[:len(package) - node.level + 1]
+                name = ".".join([*base, *(node.module.split(".") if node.module else ())])
+            else:
+                name = node.module or ""
+            found.append((node.lineno, name))
+    return found
+
+
+def import_direction_errors(root: Path = AUTOMATION) -> list[str]:
+    errors = []
+    for path in sorted(root.rglob("*.py")):
+        if "__pycache__" in path.parts:
+            continue
+        relative = path.relative_to(root)
+        top = relative.parts[0] if len(relative.parts) > 1 else relative.stem
+        for line, name in _imported(path, root):
+            parts = name.split(".")
+            if parts[:2] != ["oc_app", "modules"]:
+                continue
+            own = parts[:3] == ["oc_app", "modules", "automation"]
+            target = parts[3:]
+            label = f"automation/{relative}:{line}: {name}"
+            if top == "api":
+                if not (own and target[:1] == ["api"]):
+                    errors.append(f"{label} (automation.api must stay a leaf)")
+            elif top in COMPONENT_IMPORTS and own:
+                if not target:
+                    errors.append(f"{label} (a component imports the package root)")
+                elif target[0] in {top, "api"}:
+                    continue
+                elif target[0] in COMPONENT_IMPORTS[top] and target[1:2] == ["api"]:
+                    continue
+                else:
+                    errors.append(f"{label} (component {top!r} may not import it)")
+    return errors
+
+
+def check_import_direction() -> None:
+    errors = import_direction_errors()
+    assert not errors, "\n".join(errors)
+    # The rule is live: a component importing another's internals is caught.
+    with TemporaryDirectory() as directory:
+        fake = Path(directory) / "automation"
+        (fake / "inbox" / "application").mkdir(parents=True)
+        (fake / "api").mkdir()
+        (fake / "inbox" / "application" / "bad.py").write_text(
+            "from oc_app.modules.automation.assembly import Automation\n", encoding="utf-8")
+        (fake / "api" / "bad.py").write_text(
+            "from oc_app.modules.work.api import WorkActor\n", encoding="utf-8")
+        found = import_direction_errors(fake)
+        assert len(found) == 2, found
+
+
 def refused(call, error=PermissionError) -> None:
     try:
         call()
@@ -67,6 +139,7 @@ def refused(call, error=PermissionError) -> None:
 
 
 def main() -> None:
+    check_import_direction()
     with TemporaryDirectory(prefix="oc-automation-") as directory:
         path = Path(directory) / "object.db"
         from oc_app.bootstrap.storage import storage_runtime

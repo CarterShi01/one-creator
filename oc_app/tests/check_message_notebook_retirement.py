@@ -6,7 +6,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 
 from oc_app.bootstrap.storage import registered_schemas
-from oc_app.modules.message.adapters import ObjectDbMessageRepository
+from oc_app.modules.automation.inbox.adapters import ObjectDbMessageRepository
 from storage.api import StorageRuntime
 from storage.relational import immediate_transaction
 

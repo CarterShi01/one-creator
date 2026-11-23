@@ -103,7 +103,7 @@ class RelationalTests(unittest.TestCase):
             ("oc_app.modules.project.adapters", "ObjectDbKnowledgePromotionRepository"),
             ("oc_app.modules.audit.adapters", "ObjectDbReceiptRepository"),
             ("oc_app.modules.information.adapters", "ObjectDbInformationRepository"),
-            ("oc_app.modules.message.adapters", "ObjectDbMessageRepository"),
+            ("oc_app.modules.automation.inbox.adapters", "ObjectDbMessageRepository"),
         )
         constructors = [getattr(importlib.import_module(module), name) for module, name in modules]
         from oc_app.bootstrap.background_workers import build_information_delivery_worker

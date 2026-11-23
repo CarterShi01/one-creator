@@ -17,10 +17,10 @@ from oc_app.capabilities.automation import AutomationRole
 from oc_app.modules.automation import (
     AutomationActor, AutomationApplication, SqlAutomationRepository,
 )
-from oc_app.modules.message import (
+from oc_app.modules.automation.inbox import (
     BoundMessageSink, MessageActor, MessageApplication, ObjectDbMessageRepository,
 )
-from oc_app.modules.message.domain import is_external, module_of
+from oc_app.modules.automation.inbox.domain import is_external, module_of
 from oc_app.platform.http.authentication import CredentialKindAuthenticator
 from oc_app.tests.check_automation import Leases, Work
 

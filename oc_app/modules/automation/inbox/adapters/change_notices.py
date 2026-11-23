@@ -2,7 +2,7 @@
 
 A committed write already publishes a resource change so open pages refresh.
 That signal has no memory: a person who was not looking never learns of it.
-This composition adapter turns the same signal into one durable, low-priority
+This adapter turns the same signal into one durable, low-priority
 Message per changed thing, addressed to the person whose Agent made the write.
 It stays open until they look, so a run of edits is one dot, not a hundred.
 
@@ -18,7 +18,7 @@ from dataclasses import dataclass
 
 from contexture import current_principal
 
-from ..modules.message.application import MessageApplication
+from ..application import MessageApplication
 
 _AGENT_CREDENTIALS = frozenset({"hand", "oauth_mcp"})
 _PRODUCERS = {"project": "project.changes", "team": "team.changes", "work": "work.changes",
