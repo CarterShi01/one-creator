@@ -1,14 +1,9 @@
-"""Automation owner module public composition surface."""
+"""Automation: one module, components ``inbox`` and ``router`` behind one facade.
 
-from .adapters import SqlAutomationRepository, schema_contributions
-from .api import (
-    AutomationAPI, AutomationActor, AutomationConflict, AutomationModule, MessageConflict,
-    MessageSink,
-)
-from .application import AutomationApplication, RouterWakeGate
+Other modules import only ``automation.api`` (the ``MessageSink`` producer
+port); the composition root builds the module with ``automation.assembly``.
+"""
 
-__all__ = [
-    "AutomationAPI", "AutomationActor", "AutomationApplication", "AutomationConflict",
-    "AutomationModule", "MessageConflict", "MessageSink", "RouterWakeGate",
-    "SqlAutomationRepository", "schema_contributions",
-]
+from .api import AutomationModule, MessageConflict, MessageSink
+
+__all__ = ["AutomationModule", "MessageConflict", "MessageSink"]

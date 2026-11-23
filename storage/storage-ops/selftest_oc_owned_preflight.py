@@ -48,7 +48,7 @@ class PreflightTests(unittest.TestCase):
                     "oc_app/platform/messaging/sqlite_store.py",
                     "oc_app/modules/account/adapters/sql_store.py",
                     "oc_app/modules/automation/inbox/adapters/migrations.py",
-                    "oc_app/modules/automation/adapters/sql_repository.py",
+                    "oc_app/modules/automation/router/adapters/sql_repository.py",
                     "oc_app/modules/agent/adapters/schema.py",
                     "oc_app/modules/work/adapters/objectdb_store.py",
                     "oc_app/modules/work/adapters/objectdb_leases.py"):
@@ -79,7 +79,7 @@ class PreflightTests(unittest.TestCase):
         # retired.drop.v1 builds its DROP statements from a closed tuple rather
         # than spelling the table names in SQL. Read that source declaration
         # without importing the application module, then remove the exact five.
-        automation_text = (p.REPO / "oc_app/modules/automation/adapters/sql_repository.py").read_text(
+        automation_text = (p.REPO / "oc_app/modules/automation/router/adapters/sql_repository.py").read_text(
             encoding="utf-8"
         )
         automation_tree = ast.parse(automation_text)

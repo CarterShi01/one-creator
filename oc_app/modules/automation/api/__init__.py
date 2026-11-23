@@ -1,7 +1,4 @@
-from .facade import AutomationAPI, AutomationActor, AutomationConflict, AutomationModule
+from .facade import AutomationModule
 from .producer import MessageConflict, MessageSink
 
-__all__ = [
-    "AutomationAPI", "AutomationActor", "AutomationConflict", "AutomationModule",
-    "MessageConflict", "MessageSink",
-]
+__all__ = ["AutomationModule", "MessageConflict", "MessageSink"]

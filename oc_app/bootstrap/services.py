@@ -305,19 +305,8 @@ class ApplicationServices:
             self.notification_repository, PyWebPushProvider.from_environment(), self.clock,
         )
         self.agent_notification_publisher = configured_agent_notification_publisher(clock=self.clock)
-        from ..modules.automation import RouterWakeGate, SqlAutomationRepository
-        self.automation_repository = SqlAutomationRepository(factory=self.relational)
-        self.notification_fanout = NotificationFanout((
-            self.notification_publisher.publish,
-            # While a router is on duty it is rung once, not once per Message.
-            RouterWakeGate(self.agent_notification_publisher.publish,
-                           self.automation_repository, self.clock).publish,
-        ))
-        self.notification_api = NotificationApplication(
-            self.notification_repository, self.notification_publisher,
-            actor=lambda: NotificationActor(self.caller().principal_id, self.caller().founder), clock=self.clock,
-        )
-        # Builds the Inbox and subscribes its Agent-change notices.
+        # Builds the Inbox and the Router's store, and subscribes the
+        # Agent-change notices. The Router itself is attached once Work exists.
         self.automation = assemble_automation(
             relational=self.relational,
             clock=self.clock,
@@ -325,7 +314,17 @@ class ApplicationServices:
             principal_exists=self.account_api.principal_exists,
             receipts=self.audit_api,
             changes=self.resource_changes,
-            notification_observer=self.notification_fanout.publish,
+            notification_observer=lambda message: self.notification_fanout.publish(message),
+        )
+        self.automation_repository = self.automation.router_repository
+        self.notification_fanout = NotificationFanout((
+            self.notification_publisher.publish,
+            # While a router is on duty it is rung once, not once per Message.
+            self.automation.wake_gate(self.agent_notification_publisher.publish).publish,
+        ))
+        self.notification_api = NotificationApplication(
+            self.notification_repository, self.notification_publisher,
+            actor=lambda: NotificationActor(self.caller().principal_id, self.caller().founder), clock=self.clock,
         )
         # HTTP and MCP keep reaching the Inbox through this channel name.
         self.message_api = self.automation.inbox
@@ -395,17 +394,12 @@ class ApplicationServices:
         self.work_api.task_closed = self.work_lease_api.end_task_leases
         self.agent.presence = self.work_lease_api
         self.account_api.agent_disconnected = self.agent.disconnected
-        from ..modules.automation import AutomationActor, AutomationApplication
-        from ..modules.automation.inbox.domain import is_external, module_of
-        self.automation_api = AutomationApplication(
-            repository=self.automation_repository,
-            messages=self.message_api,
+        from ..modules.automation.router.api import AutomationActor
+        # HTTP and MCP keep reaching the Router through this channel name.
+        self.automation_api = self.automation.attach_router(
             work=self.work_api,
             leases=self.work_lease_api,
             actor=self._automation_actor(AutomationActor),
-            clock=self.clock,
-            module_of=module_of,
-            external=is_external,
             readers={"work": self._recall_task, "project": self._recall_project},
             connections=self.agent.roster.router_candidates,
             changes=self.resource_changes,

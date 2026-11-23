@@ -75,24 +75,6 @@ class RouterCeilingVerifier(TokenVerifier):
         )
 
 
-def _router_seats(relational):
-    """Read the seat table directly; Automation's use cases need a caller."""
-
-    import sqlite3
-
-    from ..modules.automation.adapters import SqlAutomationRepository
-    repository = SqlAutomationRepository(factory=relational)
-
-    def is_router(subject: str, client_id: str) -> bool:
-        ref = subject if subject.startswith("principal://") else f"principal://{subject}"
-        try:
-            return repository.seat_for_client(ref, client_id) is not None
-        except sqlite3.OperationalError:
-            # A database older than the seat table has no router.
-            return False
-    return is_router
-
-
 def configured_auth(*, issuer: str, resource: str, storage_catalog=None,
                     sql_runtime=None, project_api=None, account_store=None,
                     account_session_secret=None) -> Auth | None:
@@ -156,7 +138,8 @@ def configured_auth(*, issuer: str, resource: str, storage_catalog=None,
         )
     verifier = verifiers[0] if len(verifiers) == 1 else CompositeTokenVerifier(tuple(verifiers))
     if relational is not None:
-        verifier = RouterCeilingVerifier(verifier, _router_seats(relational))
+        from ..modules.automation.assembly import router_connection_check
+        verifier = RouterCeilingVerifier(verifier, router_connection_check(relational))
     return Auth(verifier=verifier, issuer=issuer, resource=resource)
 
 

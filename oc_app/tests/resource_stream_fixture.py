@@ -22,7 +22,7 @@ from oc_app.http_api.message import MessageHttpApplication
 from oc_app.http_api.project import ProjectHttpQuery
 from oc_app.http_api.routes import HUMAN_ROUTES
 from oc_app.http_api.routing import ModuleRouteHttpApplication
-from oc_app.modules.automation import AutomationActor, AutomationApplication, SqlAutomationRepository
+from oc_app.modules.automation.router import AutomationActor, AutomationApplication, SqlAutomationRepository
 from oc_app.modules.automation.inbox.domain import is_external, module_of
 from oc_app.http_api.space import SpaceHttpApplication
 from oc_app.modules.space.application.watcher import SpaceChangeWatcher

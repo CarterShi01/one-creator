@@ -5,10 +5,10 @@ import ast
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-from oc_app.modules.automation import (
+from oc_app.modules.automation.router import (
     AutomationActor, AutomationApplication, AutomationConflict, SqlAutomationRepository,
 )
-from oc_app.modules.automation.domain import DAILY_WORK_LIMIT, default_definition
+from oc_app.modules.automation.router.domain import DAILY_WORK_LIMIT, default_definition
 from oc_app.modules.automation.inbox import (
     BoundMessageSink, MessageActor, MessageApplication, ObjectDbMessageRepository,
 )
@@ -66,6 +66,8 @@ AUTOMATION = Path(__file__).resolve().parents[1] / "modules" / "automation"
 #: nothing under ``oc_app.modules`` except itself.
 COMPONENT_IMPORTS: dict[str, frozenset[str]] = {
     "inbox": frozenset(),
+    # The Router reads the Inbox through callables injected by ``assembly``.
+    "router": frozenset(),
 }
 
 
@@ -361,7 +363,7 @@ def main() -> None:
         assert app.remove_seat()["changed"] and app.overview()["health"] == "none"
 
         # ---- one ring per watch: no second wake before the router checks in
-        from oc_app.modules.automation import RouterWakeGate
+        from oc_app.modules.automation.router import RouterWakeGate
         rings: list[str] = []
 
         def ring(message):

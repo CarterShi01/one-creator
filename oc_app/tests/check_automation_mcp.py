@@ -14,7 +14,7 @@ from contexture.server.application import compile_parts
 
 from oc_app.bootstrap.authentication import ROUTER_SURFACE, RouterCeilingVerifier
 from oc_app.capabilities.automation import AutomationRole
-from oc_app.modules.automation import (
+from oc_app.modules.automation.router import (
     AutomationActor, AutomationApplication, SqlAutomationRepository,
 )
 from oc_app.modules.automation.inbox import (

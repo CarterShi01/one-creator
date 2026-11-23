@@ -17,13 +17,18 @@ ROOT = REPO / "oc_app" / "modules"
 LAYERS = ("api", "application", "domain", "adapters")
 MODULES = frozenset({
     "account", "agent", "audit", "authorization", "information",
-    "automation", "notifications",
+    "notifications",
     "project", "resident", "space",
     "team", "work",
 })
 # module -> {component: required layers}; the component set must match the
 # subpackages found exactly.
 COMPONENT_MODULES: dict[str, dict[str, tuple[str, ...]]] = {
+    "automation": {
+        "api": (),
+        "inbox": LAYERS,
+        "router": LAYERS,
+    },
     "system": {
         "instance": ("api", "application"),
         "health": ("application",),
