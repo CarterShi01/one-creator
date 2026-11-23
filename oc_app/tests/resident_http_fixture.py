@@ -92,7 +92,7 @@ class MCPClient:
 
 def report(row, provider_id):
     """Explicit four-contract fixtures, not a native evidence translator."""
-    from oc_app.modules.resident.domain import automation_ref, provider_ref, run_ref
+    from oc_app.modules.automation.reports.domain import automation_ref, provider_ref, run_ref
     provider = provider_ref(provider_id)
     kind, facts = row["kind"], row["facts"]
     common = dict(provider_ref=provider, observed_at=row["observed_at"],

@@ -2,7 +2,8 @@
 
 A leaf like ``producer.py``: Protocols only, nothing under ``oc_app.modules``.
 The components' own APIs (``inbox.api.InboxAPI``, ``router.api.RouterAPI``,
-``delivery.api.DeliveryAPI``, ``sources.api.SourcesAPI``) serve their HTTP and MCP adapters.
+``delivery.api.DeliveryAPI``, ``sources.api.SourcesAPI``,
+``reports.api.ReportsAPI``) serve their HTTP and MCP adapters.
 """
 
 from __future__ import annotations
@@ -23,6 +24,8 @@ class AutomationModule(Protocol):
     delivery: object
     #: The Sources component (``SourcesAPI``): events received from outside.
     sources: object
+    #: The Reports component (``ReportsAPI``), once attached.
+    reports: object
 
     def message_sink(self, producer_id: str,
                      recipient: Literal["caller"] | None = None) -> MessageSink:

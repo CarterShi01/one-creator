@@ -16,8 +16,8 @@ METHODS = {"capability": "report_provider_observation",
 
 def receiver(path):
     from oc_app.bootstrap.storage import storage_runtime
-    from oc_app.modules.resident.adapters import ReportedResidentProvider, SqlResidentReportRepository
-    from oc_app.modules.resident.application import ResidentApplication, ResidentProviderRegistration
+    from oc_app.modules.automation.reports.adapters import ReportedResidentProvider, SqlResidentReportRepository
+    from oc_app.modules.automation.reports.application import ResidentApplication, ResidentProviderRegistration
     runtime = storage_runtime(Path(path))
     runtime.initialize()
     repo = SqlResidentReportRepository(factory=runtime.relational)

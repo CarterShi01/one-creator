@@ -2,8 +2,14 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Protocol
+
+
+#: Resolves one reported result ref through its owner's read gate; raises when
+#: the ref is unknown or not readable by the reporter. Built by ``assembly``.
+ResultRefCheck = Callable[[str], None]
 
 
 class ResidentProviderDescriptor(Protocol):
@@ -30,5 +36,5 @@ class ResidentProviderRegistration:
 
 __all__ = [
     "ResidentAutomationBackend",
-    "ResidentProviderDescriptor", "ResidentProviderRegistration",
+    "ResidentProviderDescriptor", "ResidentProviderRegistration", "ResultRefCheck",
 ]

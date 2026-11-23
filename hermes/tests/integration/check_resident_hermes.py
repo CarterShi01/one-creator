@@ -10,7 +10,7 @@ import threading
 from urllib.parse import urlsplit
 
 from hermes.compat.oc_app.modules.resident.adapters.hermes import HermesResidentProvider
-from oc_app.modules.resident.application import ResidentApplication, ResidentProviderRegistration
+from oc_app.modules.automation.reports.application import ResidentApplication, ResidentProviderRegistration
 from hermes.compat.oc_app.modules.schedule.adapters.hermes import HermesScheduleProvider
 from oc_app.modules.schedule.application import ScheduleActor, ScheduleApplication
 

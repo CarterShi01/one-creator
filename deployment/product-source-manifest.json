@@ -68,7 +68,7 @@
     "oc_app/http_api/assistant.py",
     "oc_app/modules/speech/**",
     "oc_app/http_api/speech.py",
-    "oc_app/modules/resident/adapters/hermes.py",
+    "oc_app/modules/automation/reports/adapters/hermes.py",
     "oc_app/modules/schedule/adapters/hermes.py",
     "oc_app/modules/schedule/adapters/adopt_system_jobs.py",
     "oc_app/modules/schedule/adapters/jobs.py",

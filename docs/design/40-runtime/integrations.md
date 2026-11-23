@@ -62,6 +62,6 @@ OpenViking adapter、恢复程序与 core 运维声明存在，但不能据此�
 
 - `oc_app/hosts/service/application.py:1`、`oc_app/bootstrap/background_workers.py:1`。
 - `oc_app/hosts/workers/information_delivery.py:1`。
-- `oc_app/modules/resident/adapters/reported.py:1`。
+- `oc_app/modules/automation/reports/adapters/reported.py:1`。
 - `deployment/native/services.py:1`、`storage/api.py:1`。
 - `official/identity/src/home/handoff.ts:1`、`ops/environments/core.yaml:1`。

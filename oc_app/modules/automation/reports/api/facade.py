@@ -1,9 +1,9 @@
-"""Public consumer-neutral Resident application contract."""
+"""Public Reports contract: what Agents report about their providers, automations and runs."""
 
 from typing import Protocol
 
 
-class ResidentAPI(Protocol):
+class ReportsAPI(Protocol):
     async def manifest(self) -> dict: ...
     async def list_providers(self, state: str = "", offer: str = "") -> dict: ...
     async def get_provider(self, provider_ref: str) -> dict: ...
@@ -31,4 +31,4 @@ class ResidentAPI(Protocol):
     ) -> dict: ...
 
 
-__all__ = ["ResidentAPI"]
+__all__ = ["ReportsAPI"]

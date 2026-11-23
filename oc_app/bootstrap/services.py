@@ -50,11 +50,6 @@ from ..modules.space.adapters import ContentSpaceFolder
 from ..modules.space.application import SpaceApplication
 from ..platform.file_history import FileHistory
 from .space import ProjectSpacePort, WorkSpacePort
-from ..modules.resident.adapters.reports import SqlResidentReportRepository
-from ..modules.resident.adapters.configuration import (
-    reported_provider_configurations, reported_provider_declarations,
-)
-from ..modules.resident.application import ResidentApplication, ResidentProviderRegistration
 from ..modules.system.distribution.adapters import (
     PrebuiltReleaseCatalog, ShellLauncherRenderer,
 )
@@ -371,27 +366,14 @@ class ApplicationServices:
         self.instance_update_api = InstanceUpdate.from_environment(
             actor=self._human_caller, changes=self.resource_changes,
         )
-        reported_declarations = reported_provider_declarations()
-        configured_bindings = tuple(
-            (f"resident-provider://{item.provider_id}", principal_id)
-            for item in reported_declarations
-            for principal_id in item.reporter_principal_ids
-        )
-        self.resident_report_repository = SqlResidentReportRepository(
-            factory=self.relational, configured_bindings=configured_bindings,
-        )
-        # Rebuild the cold descriptors with the repository that will retain
-        # their reports.  Configuration parsing itself performs no database I/O.
-        reported = reported_provider_configurations(
-            self.resident_report_repository, clock=self.clock,
-            declarations=reported_declarations,
-        )
-        resident_registrations = [item.registration for item in reported]
-        self.resident_api = ResidentApplication(
-            resident_registrations, clock=self.clock, reports=self.resident_report_repository,
-            changes=self.resource_changes,
+        # HTTP and MCP keep reaching Reports through this channel name.
+        self.resident_api = self.automation.attach_reports(
+            relational=self.relational,
             reporter=lambda: self.caller().principal_id,
-            result_ref_authorize=self._authorize_resident_result_ref)
+            project_read=lambda slug: self.project_api.get_project(slug),
+            changes=self.resource_changes,
+        )
+        self.resident_report_repository = self.resident_api.reports
         self.distribution_api = DistributionApplication(
             PrebuiltReleaseCatalog(), ShellLauncherRenderer(),
         )
@@ -543,19 +525,6 @@ class ApplicationServices:
         )
         if not decision.allowed:
             raise PermissionError("project_not_found")
-
-    def _authorize_resident_result_ref(self, ref: str) -> None:
-        """Resolve a reported result ref through its existing owner read gate."""
-
-        value = str(ref or "").strip()
-        if value.startswith("project://"):
-            slug = value.removeprefix("project://").split("/", 1)[0]
-            self.project_api.get_project(slug)
-            return
-        if value.startswith("information://event/"):
-            self.information_api.get_event(value.removeprefix("information://event/"))
-            return
-        raise ValueError("Resident Run result_ref is not recognized by an OC owner")
 
     def _authorize_space_admin(self) -> None:
         """Whole-space export, import, work records and history: the Founder only."""

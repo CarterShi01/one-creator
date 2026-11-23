@@ -91,7 +91,7 @@ fixture、测试模式和浏览器自动化不能当普通用户手工完成 OS 
 本次只核验源码/manifest/workflow 与文档门，没有生产健康、签名产物或真人验收回执。
 
 代码锚点：`oc_app/hosts/service/health.py:1`、`deployment/native/control.py:1`、
-`storage/health.py:1`、`oc_app/modules/resident/adapters/reported.py:1`、
+`storage/health.py:1`、`oc_app/modules/automation/reports/adapters/reported.py:1`、
 `oc_app/modules/work/policies/task_lease.py:1`、
 `official/identity/src/home/service.ts:1`、
 `frontend/client/host/lib/interactive-acceptance.cjs:1`。

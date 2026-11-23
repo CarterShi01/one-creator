@@ -54,4 +54,4 @@ Runtime MCP 和 Human HTTP 都通过 Information 公开面修改事件。
 - `oc_app/modules/automation/sources/api/facade.py:1`：公开操作闭集。
 - `oc_app/modules/automation/sources/adapters/outbox.py:1`：事务送达适配。
 - `oc_app/hosts/workers/information_delivery.py:1`：实际投递 worker。
-- `oc_app/modules/resident/application/service.py:1`：不同的上报 owner。
+- `oc_app/modules/automation/reports/application/service.py:1`：不同的上报 owner。

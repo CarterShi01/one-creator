@@ -72,6 +72,8 @@ COMPONENT_IMPORTS: dict[str, frozenset[str]] = {
     "delivery": frozenset(),
     # Sources writes its event notice through api.producer like any producer.
     "sources": frozenset(),
+    # Reports checks result refs through a closure ``assembly`` injects.
+    "reports": frozenset(),
 }
 
 

@@ -23,7 +23,7 @@ def registered_schemas():
         retired_drop_contributions,
         schedule_schema_contributions as schedule_schemas,
     )
-    from oc_app.modules.resident.adapters.reports import schema_contributions as resident_schemas
+    from oc_app.modules.automation.reports.adapters.reports import schema_contributions as resident_schemas
     from oc_app.modules.team.adapters.sql_state import schema_contributions as team_schemas
     from oc_app.modules.team.adapters.sql_usage import schema_contributions as usage_schemas
     from oc_app.modules.account.adapters.sql_store import recovery_schema_contributions

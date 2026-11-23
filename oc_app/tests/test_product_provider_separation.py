@@ -14,7 +14,7 @@ from unittest.mock import patch
 from contexture import Principal
 from contexture.core.principal import bound
 from oc_app.bootstrap.services import ApplicationServices
-from oc_app.modules.resident.domain import automation_ref, run_ref
+from oc_app.modules.automation.reports.domain import automation_ref, run_ref
 from oc_app.bootstrap.optional_providers import OptionalProviderUnavailable
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -69,7 +69,7 @@ class ProductCompositionTests(unittest.TestCase):
         self.assertGreater(len(selected), 500)
         self.assertFalse(any(n.startswith("hermes/") for n in selected))
         self.assertNotIn("storage/provider_home.py", selected)
-        self.assertIn("oc_app/modules/resident/adapters/reports.py", selected)
+        self.assertIn("oc_app/modules/automation/reports/adapters/reports.py", selected)
         import yaml
         compose = yaml.safe_load((ROOT / "oc_app/runtime/compose.yaml").read_text())
         self.assertEqual(set(compose["services"]), {"oc-app", "information-delivery-worker", "oc-architecture"})

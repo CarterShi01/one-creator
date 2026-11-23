@@ -13,7 +13,7 @@ from oc_app.platform.resource_changes import ChangePublisher
 from ..domain import (
     PROVIDER_STATES, RUN_STATES, parse_ref,
 )
-from .ports import ResidentProviderRegistration
+from .ports import ResidentProviderRegistration, ResultRefCheck
 
 
 def _cursor_offset(cursor: str | None) -> int:
@@ -117,13 +117,13 @@ class ResidentApplication:
     clock: Callable[[], str]
     reports: object | None
     reporter: Callable[[], str]
-    result_ref_authorize: Callable[[str], None] | None
+    result_ref_authorize: ResultRefCheck | None
     changes: ChangePublisher | None
 
     def __init__(self, registrations: Iterable[ResidentProviderRegistration],
                  *, clock: Callable[[], str], reports=None,
                  reporter: Callable[[], str] | None = None,
-                 result_ref_authorize: Callable[[str], None] | None = None,
+                 result_ref_authorize: ResultRefCheck | None = None,
                  changes: ChangePublisher | None = None) -> None:
         values = tuple(registrations)
         refs = [item.descriptor.provider_ref for item in values]

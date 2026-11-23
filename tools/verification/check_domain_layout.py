@@ -17,7 +17,7 @@ ROOT = REPO / "oc_app" / "modules"
 LAYERS = ("api", "application", "domain", "adapters")
 MODULES = frozenset({
     "account", "agent", "audit", "authorization",
-    "project", "resident", "space",
+    "project", "space",
     "team", "work",
 })
 # module -> {component: required layers}; the component set must match the
@@ -29,6 +29,7 @@ COMPONENT_MODULES: dict[str, dict[str, tuple[str, ...]]] = {
         "router": LAYERS,
         "delivery": LAYERS,
         "sources": LAYERS,
+        "reports": LAYERS,
     },
     "system": {
         "instance": ("api", "application"),

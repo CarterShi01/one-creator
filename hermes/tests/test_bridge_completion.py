@@ -78,12 +78,12 @@ class BridgeTests(unittest.TestCase):
         import runpy
         from hermes.resident_sender import report, digest
         root = Path(__file__).resolve().parents[2]
-        source = ast.parse((root/"oc_app/modules/resident/application/service.py").read_text())
+        source = ast.parse((root/"oc_app/modules/automation/reports/application/service.py").read_text())
         from datetime import datetime, timezone
         namespace = {"re": re, "datetime": datetime, "timezone": timezone,
                  "_SECRET_FIELDS": frozenset({"token", "secret", "api_key"})}
         for name in ("refs.py", "model.py"):
-            namespace.update(runpy.run_path(str(root/"oc_app/modules/resident/domain"/name)))
+            namespace.update(runpy.run_path(str(root/"oc_app/modules/automation/reports/domain"/name)))
         for node in source.body:
             if isinstance(node, ast.FunctionDef):
                 exec(compile(ast.Module(body=[node], type_ignores=[]), "resident-functions", "exec"), namespace)

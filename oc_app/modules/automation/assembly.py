@@ -5,7 +5,9 @@ change publisher, the storage factory, the clock and the caller); the lines
 between Automation's own components are drawn here: the Inbox's publish
 observer is Delivery's fanout (browser push, then the Agent notification
 publisher behind the Router's wake gate), and Sources leaves one Message per
-received event through an ordinary producer sink.
+received event through an ordinary producer sink. Reports checks a run's
+result refs through a closure drawn here (Sources' events, the Project read
+gate), so Reports itself depends on no other component.
 """
 
 from __future__ import annotations
@@ -33,6 +35,11 @@ from .inbox.adapters import (
 from .inbox.api import MessageActor
 from .inbox.application import MessageApplication
 from .inbox.domain import is_external, module_of
+from .reports.adapters import (
+    SqlResidentReportRepository, reported_provider_configurations,
+    reported_provider_declarations,
+)
+from .reports.application import ResidentApplication, ResultRefCheck
 from .router.adapters import SqlAutomationRepository
 from .sources.adapters import (
     InformationConnectionCatalog, LazySqliteOutboxStore, ObjectDbInformationRepository,
@@ -63,6 +70,8 @@ class Automation:
     sources: InformationApplication
     #: Set by :meth:`attach_router` once Work exists (Work needs the Inbox first).
     router: AutomationApplication | None = None
+    #: Set by :meth:`attach_reports` (``ReportsAPI``).
+    reports: ResidentApplication | None = None
 
     def message_sink(self, producer_id: str,
                      recipient: Literal["caller"] | None = None) -> MessageSink:
@@ -70,6 +79,35 @@ class Automation:
 
     def is_router_connection(self, principal_ref: str, client_id: str) -> bool:
         return _is_router(RouterConnections(self.router_repository), principal_ref, client_id)
+
+    def attach_reports(self, *, relational, reporter: Callable[[], str],
+                       project_read: Callable[[str], object],
+                       changes: ChangePublisher | None = None) -> ResidentApplication:
+        """Build Reports over the providers the deployment declares.
+
+        ``reporter`` is the calling principal id; ``project_read`` is the
+        Project owner's read gate for ``project://`` result refs.
+        """
+        declarations = reported_provider_declarations()
+        bindings = tuple(
+            (f"resident-provider://{item.provider_id}", principal_id)
+            for item in declarations
+            for principal_id in item.reporter_principal_ids
+        )
+        repository = SqlResidentReportRepository(
+            factory=relational, configured_bindings=bindings,
+        )
+        # Rebuild the cold descriptors with the repository that will retain
+        # their reports.  Configuration parsing itself performs no database I/O.
+        reported = reported_provider_configurations(
+            repository, clock=self.clock, declarations=declarations,
+        )
+        self.reports = ResidentApplication(
+            [item.registration for item in reported], clock=self.clock, reports=repository,
+            changes=changes, reporter=reporter,
+            result_ref_authorize=_result_ref_check(self.sources, project_read),
+        )
+        return self.reports
 
     def attach_router(self, *, work: WorkWriter, leases: LeaseReader,
                       actor: Callable[[], AutomationActor],
@@ -91,6 +129,24 @@ class Automation:
             changes=changes,
         )
         return self.router
+
+
+def _result_ref_check(sources: InformationApplication,
+                      project_read: Callable[[str], object]) -> ResultRefCheck:
+    """Resolve a reported result ref through its existing owner read gate."""
+
+    def check(ref: str) -> None:
+        value = str(ref or "").strip()
+        if value.startswith("project://"):
+            slug = value.removeprefix("project://").split("/", 1)[0]
+            project_read(slug)
+            return
+        if value.startswith("information://event/"):
+            sources.get_event(value.removeprefix("information://event/"))
+            return
+        raise ValueError("Resident Run result_ref is not recognized by an OC owner")
+
+    return check
 
 
 def _bound_sink(inbox: MessageApplication, producer_id: str,
