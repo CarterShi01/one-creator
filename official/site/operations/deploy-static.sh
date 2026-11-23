@@ -15,7 +15,13 @@ esac
 
 command -v npm >/dev/null 2>&1 || { echo "npm is required" >&2; exit 1; }
 command -v ssh >/dev/null 2>&1 || { echo "ssh is required" >&2; exit 1; }
-command -v tar >/dev/null 2>&1 || { echo "tar is required" >&2; exit 1; }
+command -v rsync >/dev/null 2>&1 || { echo "rsync is required" >&2; exit 1; }
+
+# The private release route can be bandwidth constrained.  Keep the transport
+# alive and retain verified partial files so a transient disconnect never
+# restarts a large Windows installer from byte zero.
+SSH_ARGS=(-o ServerAliveInterval=15 -o ServerAliveCountMax=20)
+RSYNC_RSH="ssh -o ServerAliveInterval=15 -o ServerAliveCountMax=20"
 
 cd "$HERE"
 npm ci --ignore-scripts
@@ -28,21 +34,30 @@ test -f dist/privacy.html
 test -f dist/preview-access.html
 test -f dist/preview-access.js
 
-REMOTE_STAGE="$(ssh "$DEPLOY_HOST" 'mktemp -d /home/deploy/contextoctopus-upload.XXXXXX')"
+REMOTE_STAGE="$(ssh "${SSH_ARGS[@]}" "$DEPLOY_HOST" 'mktemp -d /home/deploy/contextoctopus-upload.XXXXXX')"
 case "$REMOTE_STAGE" in
   /home/deploy/contextoctopus-upload.*) ;;
   *) echo "unexpected remote staging path: $REMOTE_STAGE" >&2; exit 3 ;;
 esac
 
 cleanup() {
-  ssh "$DEPLOY_HOST" "find '$REMOTE_STAGE' -mindepth 1 -delete && rmdir '$REMOTE_STAGE'" >/dev/null 2>&1 || true
+  ssh "${SSH_ARGS[@]}" "$DEPLOY_HOST" "find '$REMOTE_STAGE' -mindepth 1 -delete && rmdir '$REMOTE_STAGE'" >/dev/null 2>&1 || true
 }
 trap cleanup EXIT
 
-tar -C dist -czf - . | ssh "$DEPLOY_HOST" "tar -xzf - -C '$REMOTE_STAGE'"
-ssh "$DEPLOY_HOST" "test -f '$REMOTE_STAGE/index.html' && test -f '$REMOTE_STAGE/account.html' && test -f '$REMOTE_STAGE/privacy.html' && test -f '$REMOTE_STAGE/preview-access.html' && test -f '$REMOTE_STAGE/preview-access.js'"
+uploaded=0
+for attempt in 1 2 3 4 5; do
+  if rsync -a --partial --append-verify --timeout=300 -e "$RSYNC_RSH" \
+      dist/ "$DEPLOY_HOST:$REMOTE_STAGE/"; then
+    uploaded=1
+    break
+  fi
+  echo "website upload interrupted; resuming ($attempt/5)" >&2
+done
+test "$uploaded" = 1 || { echo "website upload did not complete" >&2; exit 4; }
+ssh "${SSH_ARGS[@]}" "$DEPLOY_HOST" "test -f '$REMOTE_STAGE/index.html' && test -f '$REMOTE_STAGE/account.html' && test -f '$REMOTE_STAGE/privacy.html' && test -f '$REMOTE_STAGE/preview-access.html' && test -f '$REMOTE_STAGE/preview-access.js'"
 
-ssh "$DEPLOY_HOST" \
+ssh "${SSH_ARGS[@]}" "$DEPLOY_HOST" \
   "docker run --rm -e RELEASE_ID='$RELEASE_ID' -v '$REMOTE_STAGE:/source:ro' -v /var/www/contextoctopus:/target '$ALPINE_IMAGE' sh -ec '
     install -d -m 0755 /target/releases
     test ! -e \"/target/releases/\$RELEASE_ID\"
