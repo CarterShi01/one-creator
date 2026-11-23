@@ -119,9 +119,9 @@ class PreflightTests(unittest.TestCase):
 
     def test_notification_owner_registration_and_whole_db_backup(self):
         row = next(row for row in self.document["datasets"] if row["dataset_id"] == "sql.notifications")
-        adapter = "oc_app/modules/notifications/adapters/push.py"
+        adapter = "oc_app/modules/automation/delivery/adapters/push.py"
         for key, expected in {
-            "owner": "notification", "schema_or_format": ["notification_subscription"],
+            "owner": "automation", "schema_or_format": ["notification_subscription"],
             "store_ids": ["oc.object-db"], "resource_ids": ["store:oc.object-db"],
             "authority_kind": "authority", "media": "sqlite", "backup_recipe": "sqlite",
             "sensitivity": "secret", "evidence_refs": ["app"],
@@ -135,14 +135,14 @@ class PreflightTests(unittest.TestCase):
         registration = next(node for node in bootstrap.body if isinstance(node, ast.FunctionDef)
                             and node.name == "registered_schemas")
         self.assertTrue(any(isinstance(node, ast.ImportFrom)
-                            and node.module == "oc_app.modules.notifications.adapters"
+                            and node.module == "oc_app.modules.automation.delivery.adapters"
                             and any(alias.name == "schema_contributions" and alias.asname == "notification_schemas"
                                     for alias in node.names) for node in registration.body))
         returned = next(node.value for node in registration.body if isinstance(node, ast.Return))
         self.assertTrue(any(isinstance(node, ast.Starred) and isinstance(node.value, ast.Call)
                             and isinstance(node.value.func, ast.Name)
                             and node.value.func.id == "notification_schemas" for node in returned.elts))
-        exports = ast.parse((p.REPO / "oc_app/modules/notifications/adapters/__init__.py").read_text(encoding="utf-8"))
+        exports = ast.parse((p.REPO / "oc_app/modules/automation/delivery/adapters/__init__.py").read_text(encoding="utf-8"))
         self.assertTrue(any(isinstance(node, ast.ImportFrom) and node.module == "push" and node.level == 1
                             and any(alias.name == "schema_contributions" and alias.asname is None
                                     for alias in node.names) for node in exports.body))
@@ -152,8 +152,10 @@ class PreflightTests(unittest.TestCase):
         migrations = [node for node in ast.walk(contribution) if isinstance(node, ast.Call)
                       and isinstance(node.func, ast.Name) and node.func.id == "Migration"]
         self.assertEqual(len(migrations), 1)
+        # The ledger owner stays the migration's own byte-identical "notification";
+        # the registry names the business module that owns the table (Automation).
         self.assertEqual([ast.literal_eval(arg) for arg in migrations[0].args[:3]],
-                         [row["migration_batch"], row["owner"], 1])
+                         [row["migration_batch"], "notification", 1])
         self.assertEqual(migrations[0].args[3].id, "NOTIFICATION_SCHEMA_SQL")
 
     def test_duplicate_dataset_rejected(self):

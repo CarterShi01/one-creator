@@ -385,7 +385,8 @@ class TransactionTests(unittest.TestCase):
             self.assertIs(worker.store._factory, self.factory)
             repositories = [value for value in vars(services).values() if hasattr(value, "factory")]
             repositories += [services.audit_api.repository,
-                             services.information_api.repository]
+                             services.information_api.repository,
+                             services.notification_api.repository]
             # Existing repositories plus Account, Notifications, Authorization,
             # Work leases and the Resident report ledger (Project Intent left in round
             # one, Work plan receipts in round two).

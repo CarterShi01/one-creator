@@ -17,7 +17,6 @@ ROOT = REPO / "oc_app" / "modules"
 LAYERS = ("api", "application", "domain", "adapters")
 MODULES = frozenset({
     "account", "agent", "audit", "authorization", "information",
-    "notifications",
     "project", "resident", "space",
     "team", "work",
 })
@@ -28,6 +27,7 @@ COMPONENT_MODULES: dict[str, dict[str, tuple[str, ...]]] = {
         "api": (),
         "inbox": LAYERS,
         "router": LAYERS,
+        "delivery": LAYERS,
     },
     "system": {
         "instance": ("api", "application"),

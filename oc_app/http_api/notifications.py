@@ -9,7 +9,7 @@ from typing import Any
 
 from contexture.core.principal import bound
 
-from oc_app.modules.notifications.api import NotificationAPI
+from oc_app.modules.automation.delivery.api import DeliveryAPI
 from oc_app.platform.http import BearerAuthenticator, send_json, web_request
 
 
@@ -41,7 +41,7 @@ async def _body(receive: Any) -> dict:
 class NotificationHttpApplication:
     route_prefix = "/v1/notifications"
 
-    def __init__(self, authenticate: BearerAuthenticator, api: NotificationAPI) -> None:
+    def __init__(self, authenticate: BearerAuthenticator, api: DeliveryAPI) -> None:
         self.authenticate = authenticate
         self.api = api
 

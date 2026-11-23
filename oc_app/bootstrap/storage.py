@@ -30,7 +30,7 @@ def registered_schemas():
     from oc_app.modules.account.adapters.sql_store import identity_schema_contributions
     from oc_app.modules.account.adapters.sql_store import passwordless_schema_contributions
     from oc_app.modules.account.adapters.sql_store import oauth_schema_contributions
-    from oc_app.modules.notifications.adapters import schema_contributions as notification_schemas
+    from oc_app.modules.automation.delivery.adapters import schema_contributions as notification_schemas
     from oc_app.modules.automation.inbox.adapters import schema_contributions as message_schemas
     from oc_app.modules.automation.inbox.adapters import retired_notebook_contribution
     from oc_app.modules.agent.adapters import schema_contributions as reconciliation_schemas

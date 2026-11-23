@@ -2,7 +2,9 @@
 
 The composition root passes only cross-module ports (Account, Audit, the
 change publisher, the storage factory, the clock and the caller); the lines
-between Automation's own components are drawn here.
+between Automation's own components are drawn here: the Inbox's publish
+observer is Delivery's fanout (browser push, then the Agent notification
+publisher behind the Router's wake gate).
 """
 
 from __future__ import annotations
@@ -16,6 +18,13 @@ from oc_app.modules.audit.api import ReceiptWriter
 from oc_app.platform.resource_changes import ChangePublisher
 
 from .api.producer import MessageSink
+from .delivery.adapters import ObjectDbNotificationRepository, PyWebPushProvider
+from .delivery.adapters.agent_plugins import configured_agent_notification_publisher
+from .delivery.api import AgentNotificationPublisher
+from .delivery.application import (
+    NotificationActor, NotificationApplication, NotificationFanout, NotificationPublisher,
+    PushProvider,
+)
 from .inbox.adapters import (
     AgentChangeNotices, BoundMessageSink, MessageReceipts, ObjectDbMessageRepository,
     configured_recipient_ref,
@@ -37,6 +46,10 @@ class Automation:
     inbox: MessageApplication
     router_repository: SqlAutomationRepository
     clock: Callable[[], str]
+    #: Browser-push subscriptions (``DeliveryAPI``).
+    delivery: NotificationApplication
+    #: Every new Message goes out through this: push, then the gated Agent wake.
+    fanout: NotificationFanout
     #: Set by :meth:`attach_router` once Work exists (Work needs the Inbox first).
     router: AutomationApplication | None = None
 
@@ -53,10 +66,6 @@ class Automation:
 
     def is_router_connection(self, principal_ref: str, client_id: str) -> bool:
         return _is_router(RouterConnections(self.router_repository), principal_ref, client_id)
-
-    def wake_gate(self, deliver: Callable[[dict], dict]) -> RouterWakeGate:
-        """While a router is on duty it is rung once, not once per Message."""
-        return RouterWakeGate(deliver, self.router_repository, self.clock)
 
     def attach_router(self, *, work: WorkWriter, leases: LeaseReader,
                       actor: Callable[[], AutomationActor],
@@ -97,26 +106,51 @@ def router_connection_check(relational) -> Callable[[str, str], bool]:
 
 def assemble_automation(*, relational, clock: Callable[[], str],
                         caller_id: Callable[[], str],
+                        caller_founder: Callable[[], bool],
                         principal_exists: Callable[[str], bool],
                         receipts: ReceiptWriter | None = None,
                         changes: ChangePublisher | None = None,
-                        notification_observer: Callable[[dict], object] | None = None,
+                        push: PushProvider | None = None,
+                        agent_notifications: AgentNotificationPublisher | None = None,
                         ) -> Automation:
-    """Build the Inbox and the Router's store; subscribe the Agent-change notices."""
+    """Build the Inbox, Delivery and the Router's store and wire them.
 
+    ``push`` and ``agent_notifications`` default to what the environment
+    configures (``OC_WEB_PUSH_*``, ``OC_AGENT_NOTIFICATION_PLUGIN``).
+    """
+
+    router_repository = SqlAutomationRepository(factory=relational)
+    notification_repository = ObjectDbNotificationRepository(factory=relational)
+    publisher = NotificationPublisher(
+        notification_repository,
+        PyWebPushProvider.from_environment() if push is None else push,
+        clock,
+    )
+    agents = (configured_agent_notification_publisher(clock=clock)
+              if agent_notifications is None else agent_notifications)
+    fanout = NotificationFanout((
+        publisher.publish,
+        # While a router is on duty it is rung once, not once per Message.
+        RouterWakeGate(agents.publish, router_repository, clock).publish,
+    ))
+    delivery = NotificationApplication(
+        notification_repository, publisher,
+        actor=lambda: NotificationActor(caller_id(), caller_founder()), clock=clock,
+    )
     inbox = MessageApplication(
         repository=ObjectDbMessageRepository(factory=relational),
         actor=lambda: MessageActor(principal_id=caller_id()),
         clock=clock,
         principal_exists=principal_exists,
-        notification_observer=notification_observer,
+        notification_observer=fanout.publish,
         audit=MessageReceipts(receipts) if receipts is not None else None,
         changes=changes,
     )
     if changes is not None:
         changes.observe(AgentChangeNotices(inbox, clock))
     return Automation(
-        inbox=inbox, router_repository=SqlAutomationRepository(factory=relational), clock=clock,
+        inbox=inbox, router_repository=router_repository, clock=clock,
+        delivery=delivery, fanout=fanout,
     )
 
 

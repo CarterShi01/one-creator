@@ -4,7 +4,7 @@
     "oc_app/bootstrap/authentication.py": [
       "module_name"
     ],
-    "oc_app/modules/notifications/adapters/agent_plugins.py": [
+    "oc_app/modules/automation/delivery/adapters/agent_plugins.py": [
       "module_name"
     ],
     "contexture/core/__init__.py": [

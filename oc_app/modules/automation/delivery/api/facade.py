@@ -1,9 +1,9 @@
-"""Public notification contract exposed to human HTTP adapters."""
+"""Public delivery contract exposed to human HTTP adapters."""
 
 from typing import Protocol
 
 
-class NotificationAPI(Protocol):
+class DeliveryAPI(Protocol):
     def capabilities(self) -> dict: ...
     def list_subscriptions(self) -> dict: ...
     def subscribe(self, **command: object) -> dict: ...
@@ -12,4 +12,4 @@ class NotificationAPI(Protocol):
     def test(self, subscription_id: str) -> dict: ...
 
 
-__all__ = ["NotificationAPI"]
+__all__ = ["DeliveryAPI"]

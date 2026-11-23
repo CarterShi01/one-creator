@@ -3,6 +3,9 @@
 This module owns neither supplier credentials nor Agent Sessions.  A route may
 only tell an Agent that a durable Message is available; source truth and the
 acknowledgement path remain the authenticated OC MCP Message capability.
+
+These four types are the contract an operator-installed plugin
+(``OC_AGENT_NOTIFICATION_PLUGIN``) builds against, so they live in the api.
 """
 from __future__ import annotations
 
@@ -155,21 +158,7 @@ class AgentNotificationPublisher:
         }
 
 
-@dataclass(frozen=True, slots=True)
-class NotificationFanout:
-    publishers: tuple[Callable[[dict], dict], ...]
-
-    def publish(self, message: dict) -> dict:
-        results = []
-        for publisher in self.publishers:
-            try:
-                results.append(publisher(message))
-            except Exception:
-                results.append({"error": "notification-observer-failed"})
-        return {"publishers": results}
-
-
 __all__ = [
     "AgentDeliveryReceipt", "AgentNotificationEvent", "AgentNotificationPublisher",
-    "AgentNotificationRoute", "NotificationFanout",
+    "AgentNotificationRoute",
 ]

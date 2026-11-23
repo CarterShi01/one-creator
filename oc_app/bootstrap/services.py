@@ -70,11 +70,6 @@ from ..modules.information.adapters import ObjectDbInformationRepository
 from ..modules.information.api import InformationActor
 from ..modules.information.application import InformationApplication
 from ..modules.automation.assembly import assemble_automation
-from ..modules.notifications import (
-    NotificationActor, NotificationApplication, NotificationFanout, NotificationPublisher,
-    ObjectDbNotificationRepository, PyWebPushProvider,
-)
-from ..modules.notifications.adapters.agent_plugins import configured_agent_notification_publisher
 from ..capabilities.team import declarations as team_declarations
 from ..modules.system.instance.application import InstanceAddress, InstanceUpdate
 from .message_integrations import ProjectKnowledgeMessageProjection
@@ -300,34 +295,22 @@ class ApplicationServices:
                 action, "information.connector-event-pipeline",
             ),
         )
-        self.notification_repository = ObjectDbNotificationRepository(factory=self.relational)
-        self.notification_publisher = NotificationPublisher(
-            self.notification_repository, PyWebPushProvider.from_environment(), self.clock,
-        )
-        self.agent_notification_publisher = configured_agent_notification_publisher(clock=self.clock)
-        # Builds the Inbox and the Router's store, and subscribes the
-        # Agent-change notices. The Router itself is attached once Work exists.
+        # Builds the Inbox, Delivery (push and Agent wake-ups) and the Router's
+        # store, and subscribes the Agent-change notices. The Router itself is
+        # attached once Work exists.
         self.automation = assemble_automation(
             relational=self.relational,
             clock=self.clock,
             caller_id=lambda: self.caller().principal_id,
+            caller_founder=lambda: self.caller().founder,
             principal_exists=self.account_api.principal_exists,
             receipts=self.audit_api,
             changes=self.resource_changes,
-            notification_observer=lambda message: self.notification_fanout.publish(message),
         )
         self.automation_repository = self.automation.router_repository
-        self.notification_fanout = NotificationFanout((
-            self.notification_publisher.publish,
-            # While a router is on duty it is rung once, not once per Message.
-            self.automation.wake_gate(self.agent_notification_publisher.publish).publish,
-        ))
-        self.notification_api = NotificationApplication(
-            self.notification_repository, self.notification_publisher,
-            actor=lambda: NotificationActor(self.caller().principal_id, self.caller().founder), clock=self.clock,
-        )
-        # HTTP and MCP keep reaching the Inbox through this channel name.
+        # HTTP and MCP keep reaching the Inbox and Delivery through these channel names.
         self.message_api = self.automation.inbox
+        self.notification_api = self.automation.delivery
         self._information_sink = self.automation.message_sink(
             "information.ingress", recipient="caller",
         )

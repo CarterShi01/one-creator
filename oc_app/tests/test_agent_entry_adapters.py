@@ -16,11 +16,11 @@ from integrations.agent_adapters import (
     DuMateSessionEventAdapter, GrokStandardWebhookAdapter, QwenWorkHookAdapter,
     WorkBuddyLocalAssistantAdapter, routes_from_file,
 )
-from oc_app.modules.notifications import (
+from oc_app.modules.automation.delivery.api import (
     AgentDeliveryReceipt, AgentNotificationEvent, AgentNotificationPublisher,
     AgentNotificationRoute,
 )
-from oc_app.modules.notifications.adapters.agent_plugins import configured_agent_notification_publisher
+from oc_app.modules.automation.delivery.adapters.agent_plugins import configured_agent_notification_publisher
 
 
 NOW = "2026-11-07T12:00:00Z"
@@ -194,6 +194,37 @@ class AgentNotificationTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "credentials"):
                 routes_from_file(path=path, clock=lambda: NOW,
                                  environment={"WORKBUDDY_TOKEN": "private"})
+
+    def test_a_plugin_importing_the_old_notifications_path_still_loads(self):
+        # Operator-installed plugins written before the module consolidation
+        # import oc_app.modules.notifications; the alias file keeps them working.
+        import sys
+        with TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / "old_path_plugin.py").write_text(
+                "from oc_app.modules.notifications import (\n"
+                "    AgentDeliveryReceipt, AgentNotificationPublisher, AgentNotificationRoute)\n"
+                "def factory(*, path, clock, environment):\n"
+                "    return AgentNotificationPublisher((AgentNotificationRoute(\n"
+                "        'old-path', 'principal://owner', 'fixture',\n"
+                "        lambda event: AgentDeliveryReceipt('provider-accepted', 'p-1'), 'normal'),))\n",
+                encoding="utf-8")
+            routes = root / "routes.json"
+            routes.write_text("{}", encoding="utf-8")
+            sys.path.insert(0, directory)
+            try:
+                configured = configured_agent_notification_publisher(clock=lambda: NOW, environment={
+                    "OC_AGENT_NOTIFICATION_PLUGIN": "old_path_plugin:factory",
+                    "OC_AGENT_NOTIFICATION_ROUTES": str(routes),
+                })
+            finally:
+                sys.path.remove(directory)
+                sys.modules.pop("old_path_plugin", None)
+            result = configured.publish({"message_id": "msg_1", "recipient_ref": "principal://owner",
+                                         "priority": "normal", "created_at": NOW})
+            self.assertEqual(result["accepted"], 1)
+            import oc_app.modules.notifications as alias
+            self.assertIs(alias.AgentNotificationPublisher, AgentNotificationPublisher)
 
 
 if __name__ == "__main__":

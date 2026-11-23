@@ -10,7 +10,7 @@ import os
 from pathlib import Path
 from typing import Any
 
-from ..application.agent_delivery import AgentNotificationPublisher
+from ..api import AgentNotificationPublisher
 
 
 def configured_agent_notification_publisher(*, clock, environment=None) -> AgentNotificationPublisher:

@@ -15,11 +15,10 @@ from cryptography.hazmat.primitives.asymmetric import ec
 from oc_app.bootstrap.storage import registered_schemas, storage_runtime
 from oc_app.http_api.notifications import NotificationHttpApplication
 from oc_app.modules.automation.inbox import MessageActor, MessageApplication, ObjectDbMessageRepository
-from oc_app.modules.notifications import (
+from oc_app.modules.automation.delivery import (
     NotificationActor, NotificationApplication, NotificationPublisher,
-    ObjectDbNotificationRepository, PyWebPushProvider,
+    ObjectDbNotificationRepository, PushDeliveryError, PyWebPushProvider,
 )
-from oc_app.modules.notifications import PushDeliveryError
 from storage.api import StorageRuntime
 
 

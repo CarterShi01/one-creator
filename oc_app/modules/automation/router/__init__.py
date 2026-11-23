@@ -2,9 +2,9 @@
 
 from .adapters import SqlAutomationRepository, schema_contributions
 from .api import AutomationActor, AutomationConflict, RouterAPI
-from .application import AutomationApplication, RouterWakeGate, WakeGate
+from .application import AutomationApplication, RouterWakeGate
 
 __all__ = [
     "AutomationActor", "AutomationApplication", "AutomationConflict", "RouterAPI",
-    "RouterWakeGate", "SqlAutomationRepository", "WakeGate", "schema_contributions",
+    "RouterWakeGate", "SqlAutomationRepository", "schema_contributions",
 ]

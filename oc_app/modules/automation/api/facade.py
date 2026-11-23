@@ -1,8 +1,8 @@
 """The Automation module facade: what the composition root holds of it.
 
 A leaf like ``producer.py``: Protocols only, nothing under ``oc_app.modules``.
-The components' own APIs (``inbox.api.InboxAPI``, ``router.api.RouterAPI``)
-serve their HTTP and MCP adapters.
+The components' own APIs (``inbox.api.InboxAPI``, ``router.api.RouterAPI``,
+``delivery.api.DeliveryAPI``) serve their HTTP and MCP adapters.
 """
 
 from __future__ import annotations
@@ -19,6 +19,8 @@ class AutomationModule(Protocol):
     inbox: object
     #: The Router component (``RouterAPI``), once attached.
     router: object
+    #: The Delivery component (``DeliveryAPI``): browser-push subscriptions.
+    delivery: object
 
     def message_sink(self, producer_id: str,
                      recipient: Literal["caller"] | None = None) -> MessageSink:

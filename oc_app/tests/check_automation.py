@@ -66,8 +66,10 @@ AUTOMATION = Path(__file__).resolve().parents[1] / "modules" / "automation"
 #: nothing under ``oc_app.modules`` except itself.
 COMPONENT_IMPORTS: dict[str, frozenset[str]] = {
     "inbox": frozenset(),
-    # The Router reads the Inbox through callables injected by ``assembly``.
-    "router": frozenset(),
+    # The Router reads the Inbox through callables injected by ``assembly``;
+    # its RouterWakeGate implements Delivery's WakeGate port.
+    "router": frozenset({"delivery"}),
+    "delivery": frozenset(),
 }
 
 

@@ -11,7 +11,7 @@ import json
 import re
 from urllib.parse import urlsplit
 
-from oc_app.modules.notifications import AgentDeliveryReceipt, AgentNotificationEvent
+from oc_app.modules.automation.delivery.api import AgentDeliveryReceipt, AgentNotificationEvent
 
 from .http import JsonTransport
 
