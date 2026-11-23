@@ -622,3 +622,13 @@ Role 的变化：−1 `reconciliation`、−3 `team/ops*`、−4 成员、−1 `
 同步要改的现行文档：`10-application/application.md`（根的清单）、`10-application/capabilities.md`（动作表加两条、`team` 不再有 `ops`）、
 `10-application/composition.md`（对象图列表）、`30-interfaces/mcp.md`（六个根）、`30-interfaces/http.md`（`/v1/agent/*`、删 `POST /v1/receipts`）、
 `20-modules/automation.md`、`message.md`、`information.md`（后两页并入前者或改为指向它）、`glossary.md`（Resident、Information 条目指向新组件）。
+
+## 附：实施前定下的五点（2026-11-23）
+
+设计稿留给产品负责人的五个问题，按「不改变行为、与现有架构一致」的原则定下：
+
+1. **个人助理做成 Skill**（`automation/personal-assistant`），不做成只返回说明文字的 Tool。动作和做法在 OC 里都是 Skill，和其他模块一致。
+2. **被用户编辑过的成员**：退役或移动时以已批准的改动为准，保留为用户成员；P6 先确认 Contexture 的合并支持这种处理。
+3. **收件箱的 Tool 放在 `automation/inbox` 下**，中控的权限范围据此精确限定；旧路径通过别名表继续可用。
+4. **前端这一批仍用 `/v1/reconciliation/*`**，服务端新旧路径并存，保证新客户端连旧服务端不坏；切换与删除别名记入后续待办。
+5. **已签发凭证里的旧根名做别名映射**，不要求重新签发。
