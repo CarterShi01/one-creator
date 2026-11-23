@@ -15,7 +15,7 @@ from contexture.server.instructions import INSTRUCTIONS_LIMIT, ROSTER_BUDGET, bu
 from oc_app.app import app
 
 ROOT_REFS = (
-    "agent", "project", "reconciliation", "work",
+    "agent", "project", "work",
     "team", "information", "automation",
     "account", "resident",
 )
@@ -28,7 +28,7 @@ ROUTING_DESCRIPTIONS = {
     "resident": "记录 Agent 自己运行的自动化；OC 不运行、不触发。",
 }
 
-EXPECTED_COUNTS = {"role": 66, "skill": 76, "tool": 112}
+EXPECTED_COUNTS = {"role": 65, "skill": 76, "tool": 112}
 RETIRED_PASSWORD_TOOLS = frozenset({
     "account/authenticate-account",
     "account/invite-account",
@@ -36,7 +36,7 @@ RETIRED_PASSWORD_TOOLS = frozenset({
     "account/pending-password-resets",
 })
 ROOT_TITLES_ZH = (
-    "Agent", "项目", "知识同步", "工作",
+    "Agent", "项目", "工作",
     "团队", "信息", "自动化", "账户", "常驻能力",
 )
 FIXTURE = Path(__file__).with_name("fixtures") / "routing_cases.v1.json"

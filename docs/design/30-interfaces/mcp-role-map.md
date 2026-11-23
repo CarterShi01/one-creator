@@ -23,17 +23,16 @@ owns: [mcp-role-map]
 
 | MCP | Endpoint | 执行边界 | Gateway tools | Prompts | Role / Skill / Tool |
 |---|---|---|---|---|---|
-| Runtime MCP | `:8932 /mcp` | `runtime` | `contexture_discover`, `contexture_inspect`, `contexture_open`, `contexture_invoke_read_only`, `contexture_invoke` | `goto` | 66 / 76 / 112 |
+| Runtime MCP | `:8932 /mcp` | `runtime` | `contexture_discover`, `contexture_inspect`, `contexture_open`, `contexture_invoke_read_only`, `contexture_invoke` | `goto` | 65 / 76 / 112 |
 | Architecture MCP | `:8933 /architecture/mcp` | `disclosure-only` | `contexture_discover`, `contexture_inspect`, `contexture_open` | `brain`, `goto` | 15 / 1 / 5 |
 
 ## 2. Runtime MCP
 
 ```text
-├── `agent` — See which Agents are connected to OC, what each can do and what each runs; not Tasks.
+├── `agent` — See which Agents are connected to OC, what each can do and runs, and archive their sessions; not Tasks.
 ├── `project` — Manage the Project tree, lifecycle and resources; not Tasks.
 │   ├── `project/types` — Resolve mandatory Project Types to Team Roles before typed work.
 │   └── `project/resource` — Read and govern a Project's Resource tree and promotion queue.
-├── `reconciliation` — 把 Agent 或人上传的会话内容经审阅更新到 OC。
 ├── `work` — Manage Tasks, status, dependencies, plans and leases; not Project direction or identity.
 │   ├── `work/planning` — Inspect Team candidates, preview, and idempotently commit an allocated Task DAG.
 │   ├── `work/task-execution` — Execute one ordinary Task from its managed inputs.
@@ -99,11 +98,10 @@ owns: [mcp-role-map]
 
 | Role ref | 功能 | 子 Role | Skills | Tools |
 |---|---|---:|---:|---:|
-| `agent` | See which Agents are connected to OC, what each can do and what each runs; not Tasks. | 0 | 4 | 2 |
+| `agent` | See which Agents are connected to OC, what each can do and runs, and archive their sessions; not Tasks. | 0 | 4 | 8 |
 | `project` | Manage the Project tree, lifecycle and resources; not Tasks. | 2 | 9 | 7 |
 | `project/types` | Resolve mandatory Project Types to Team Roles before typed work. | 0 | 0 | 1 |
 | `project/resource` | Read and govern a Project's Resource tree and promotion queue. | 0 | 0 | 8 |
-| `reconciliation` | 把 Agent 或人上传的会话内容经审阅更新到 OC。 | 0 | 0 | 6 |
 | `work` | Manage Tasks, status, dependencies, plans and leases; not Project direction or identity. | 5 | 6 | 17 |
 | `work/planning` | Inspect Team candidates, preview, and idempotently commit an allocated Task DAG. | 0 | 5 | 3 |
 | `work/task-execution` | Execute one ordinary Task from its managed inputs. | 1 | 0 | 0 |
@@ -180,7 +178,7 @@ owns: [mcp-role-map]
 │   └── `one-creator-system/deployment-boundaries` — Explain declared deployed units without turning them into product owners.
 └── `one-creator-business` — Read OC App through its real business-domain ownership boundaries.
     ├── `one-creator-business/project` — Own the nested Project tree, inert Tags, lifecycle, access, and Project Resources.
-    ├── `one-creator-business/reconciliation` — Reconcile evidence that Agents or people upload into reviewable OC owner plans.
+    ├── `one-creator-business/agent` — Own the connected Agents' roster, self-descriptions and session records reviewed into OC owner plans.
     ├── `one-creator-business/work` — Own Project Tasks, their lifecycle, and the single business dependency DAG.
     ├── `one-creator-business/team` — Own Profiles, Hands, Skills, roster composition, and declaration decisions.
     └── `one-creator-business/account` — Own platform accounts, session epoch, and admission credentials.
@@ -199,7 +197,7 @@ owns: [mcp-role-map]
 | `one-creator-system/deployment-boundaries` | Explain declared deployed units without turning them into product owners. | 0 | 0 | 0 |
 | `one-creator-business` | Read OC App through its real business-domain ownership boundaries. | 5 | 0 | 0 |
 | `one-creator-business/project` | Own the nested Project tree, inert Tags, lifecycle, access, and Project Resources. | 0 | 0 | 0 |
-| `one-creator-business/reconciliation` | Reconcile evidence that Agents or people upload into reviewable OC owner plans. | 0 | 0 | 0 |
+| `one-creator-business/agent` | Own the connected Agents' roster, self-descriptions and session records reviewed into OC owner plans. | 0 | 0 | 0 |
 | `one-creator-business/work` | Own Project Tasks, their lifecycle, and the single business dependency DAG. | 0 | 0 | 0 |
 | `one-creator-business/team` | Own Profiles, Hands, Skills, roster composition, and declaration decisions. | 0 | 0 | 0 |
 | `one-creator-business/account` | Own platform accounts, session epoch, and admission credentials. | 0 | 0 | 0 |

@@ -39,7 +39,15 @@ SCHEMA = "oc.graph-seed/1"
 GRAPH_ID = "oc.runtime.main"
 
 # old ref -> new ref for nodes that moved; the new ref keeps the old node ID.
-RENAMED_REFS: dict[str, str] = {}
+RENAMED_REFS: dict[str, str] = {
+    # P4: the reconciliation root's session Tools moved under `agent` (ADR 0169).
+    "reconciliation/list-sources": "agent/list-session-targets",
+    "reconciliation/list-sessions": "agent/list-sessions",
+    "reconciliation/get-reconciliation": "agent/get-session",
+    "reconciliation/request-reconciliation": "agent/submit-session",
+    "reconciliation/decide-reconciliation": "agent/decide-session",
+    "reconciliation/resume-reconciliation": "agent/resume-session",
+}
 
 
 def _stable(prefix: str, key: str) -> str:

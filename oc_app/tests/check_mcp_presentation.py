@@ -12,7 +12,6 @@ from oc_app.bootstrap.presentation import RUNTIME_PRESENTATION
 ROOT_REFS = (
     "agent",
     "project",
-    "reconciliation",
     "work",
     "team",
     "information",
@@ -23,7 +22,6 @@ ROOT_REFS = (
 ROOT_TITLES_ZH = (
     "Agent",
     "项目",
-    "知识同步",
     "工作",
     "团队",
     "信息",
@@ -34,7 +32,6 @@ ROOT_TITLES_ZH = (
 ROOT_TITLES_EN = (
     "Agents",
     "Projects",
-    "Knowledge sync",
     "Work",
     "Team",
     "Information",

@@ -15,7 +15,7 @@ from oc_app.app import app
 
 async def check() -> None:
     expected = {
-        "project", "reconciliation", "team", "work",
+        "project", "team", "work",
         "account", "resident", "information", "automation", "agent",
     }
     expected_tools = {
@@ -25,10 +25,9 @@ async def check() -> None:
         "project/resource/append", "project/resource/search",
         "project/resource/list-knowledge-promotions", "project/resource/get-knowledge-promotion",
         "project/resource/decide-knowledge-promotion",
-        "reconciliation/list-sources", "reconciliation/list-sessions", "reconciliation/get-reconciliation",
+        "agent/list-session-targets", "agent/list-sessions", "agent/get-session",
         "agent/read-self-description", "agent/write-self-description",
-        "reconciliation/request-reconciliation", "reconciliation/decide-reconciliation",
-        "reconciliation/resume-reconciliation",
+        "agent/submit-session", "agent/decide-session", "agent/resume-session",
         "work/list-tasks", "work/get-task", "work/ready-tasks", "work/task-graph",
         "work/create-task", "work/update-task", "work/move-task", "work/add-dependency",
         "work/remove-dependency", "work/archive-task", "work/add-comment", "work/list-comments",

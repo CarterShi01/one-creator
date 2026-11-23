@@ -3,9 +3,9 @@ from ..actions import Action, skills
 
 ACTIONS = (
     # Each sentence is said to the Agent it names: the actions act on that
-    # Agent's own sessions and self-description. Session records and Project
-    # pages belong to reconciliation and project, so the procedures open those
-    # modules by name instead of binding their Tools here.
+    # Agent's own sessions and self-description, which are this module's Tools.
+    # Project pages and Tasks belong to project and work, so the procedures open
+    # those modules by name instead of binding their Tools here.
     Action(
         module="agent", name="archive-session", title="归档这次会话", target="agent",
         group="new", order=10,
@@ -14,6 +14,7 @@ ACTIONS = (
             "Submit this conversation's summary and distilled results as a session archive plan; "
             "the person approves it in OC before anything is written."
         ),
+        uses=("agent/list-session-targets", "agent/list-sessions", "agent/submit-session"),
         sentence="请用 OC 的 agent/archive-session，把你（{target}）这次的会话归档到 OC。",
     ),
     Action(
@@ -32,6 +33,7 @@ ACTIONS = (
         group="use", order=10,
         hint="把这句话发给这个 Agent，它会读上次会话留下的记录和资料，说清做到哪，再接着做。",
         description="Pick up from this Agent's last session record: what was done, what it produced, what is left.",
+        uses=("agent/list-sessions",),
         sentence="请用 OC 的 agent/resume，接着你（{target}）上次的会话继续干。",
     ),
     Action(
@@ -42,6 +44,7 @@ ACTIONS = (
             "Archive this Agent's past sessions within the project and time range the person names, "
             "one plan per session; never all history."
         ),
+        uses=("agent/list-session-targets", "agent/list-sessions", "agent/submit-session"),
         sentence="请用 OC 的 agent/organize-sessions 整理你（{target}）的会话。项目：＿，时间：＿。",
     ),
     # What the page does itself: no sentence, no Skill, no MCP node.

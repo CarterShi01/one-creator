@@ -26,15 +26,11 @@ RUNTIME_PRESENTATION = PresentationCatalog(
             nodes={
                 "agent": NodePresentation(
                     title="Agent",
-                    description="查看有哪些 Agent 连着 OC、各自会什么、在运行什么；不管理任务。",
+                    description="查看有哪些 Agent 连着 OC、各自会什么、在运行什么，并归档它们的会话；不管理任务。",
                 ),
                 "project": NodePresentation(
                     title="项目",
                     description="管理项目树、生命周期、资源和工作区绑定；不管理任务。",
-                ),
-                "reconciliation": NodePresentation(
-                    title="知识同步",
-                    description="把授权的 Session、Agent、上传会话与持续来源更新到 OC。",
                 ),
                 "work": NodePresentation(
                     title="工作",
@@ -79,15 +75,11 @@ RUNTIME_PRESENTATION = PresentationCatalog(
             nodes={
                 "agent": NodePresentation(
                     title="Agents",
-                    description="See which Agents are connected to OC, what each can do and what each runs; not Tasks.",
+                    description="See which Agents are connected to OC, what each can do and runs, and archive their sessions; not Tasks.",
                 ),
                 "project": NodePresentation(
                     title="Projects",
                     description="Manage the Project tree, lifecycle, resources, and workspace bindings; not Tasks.",
-                ),
-                "reconciliation": NodePresentation(
-                    title="Knowledge sync",
-                    description="Update authorized Sessions, Agents, uploads, and continuous sources into OC.",
                 ),
                 "work": NodePresentation(
                     title="Work",

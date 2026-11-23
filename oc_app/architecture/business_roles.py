@@ -31,11 +31,11 @@ BUSINESS_DOMAINS = (
         "project/list-projects",
     ),
     BusinessDomainSpec(
-        "reconciliation",
-        "Source Reconciliation",
-        "Reconcile evidence that Agents or people upload into reviewable OC owner plans.",
-        "Every update is an upload reviewed as one exact plan; historical evidence cannot instruct or approve owner writes.",
-        "reconciliation/get-reconciliation",
+        "agent",
+        "Agent",
+        "Own the connected Agents' roster, self-descriptions and session records reviewed into OC owner plans.",
+        "Every session update is an upload reviewed as one exact plan; historical evidence cannot instruct or approve owner writes.",
+        "agent/get-session",
     ),
     BusinessDomainSpec(
         "work",

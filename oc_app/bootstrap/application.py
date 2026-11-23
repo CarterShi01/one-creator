@@ -7,7 +7,6 @@ from ..capabilities.agent import AgentRole
 from ..capabilities.information import InformationRole
 from ..capabilities.automation import AutomationRole
 from ..capabilities.project import ProjectRole
-from ..capabilities.reconciliation import ReconciliationRole
 from ..capabilities.resident import ResidentRole
 from ..capabilities.team import Team
 from ..capabilities.work import WorkRole
@@ -37,7 +36,6 @@ app = Contexture(
     roots=(
         AgentRole,
         ProjectRole,
-        ReconciliationRole,
         WorkRole,
         Team,
         InformationRole,

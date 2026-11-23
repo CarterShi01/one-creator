@@ -3,7 +3,7 @@
     "max_reader": 1,
     "min_reader": 1
   },
-  "content_digest": "sha256:90216791773d06e47589b28f2f1eaeea9d5eed856970800273764ccdb8bb6587",
+  "content_digest": "sha256:0ed7b657824f94014f9080a844caf33412a622473ac37821afc04bf79f17b8af",
   "operations": [
     {
       "contexture_ref": "account/account-session-epoch",
@@ -86,12 +86,60 @@
       "wire_name": "contexture_invoke"
     },
     {
+      "contexture_ref": "agent/decide-session",
+      "primitive": "tool",
+      "read_only": false,
+      "ref": "oc-app://tool/agent/decide-session",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke"
+    },
+    {
+      "contexture_ref": "agent/get-session",
+      "primitive": "tool",
+      "read_only": true,
+      "ref": "oc-app://tool/agent/get-session",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke_read_only"
+    },
+    {
+      "contexture_ref": "agent/list-session-targets",
+      "primitive": "tool",
+      "read_only": true,
+      "ref": "oc-app://tool/agent/list-session-targets",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke_read_only"
+    },
+    {
+      "contexture_ref": "agent/list-sessions",
+      "primitive": "tool",
+      "read_only": true,
+      "ref": "oc-app://tool/agent/list-sessions",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke_read_only"
+    },
+    {
       "contexture_ref": "agent/read-self-description",
       "primitive": "tool",
       "read_only": true,
       "ref": "oc-app://tool/agent/read-self-description",
       "server": "mcp-server://oc-app",
       "wire_name": "contexture_invoke_read_only"
+    },
+    {
+      "contexture_ref": "agent/resume-session",
+      "primitive": "tool",
+      "read_only": false,
+      "ref": "oc-app://tool/agent/resume-session",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke"
+    },
+    {
+      "contexture_ref": "agent/submit-session",
+      "primitive": "tool",
+      "read_only": false,
+      "ref": "oc-app://tool/agent/submit-session",
+      "server": "mcp-server://oc-app",
+      "wire_name": "contexture_invoke"
     },
     {
       "contexture_ref": "agent/write-self-description",
@@ -378,54 +426,6 @@
       "primitive": "tool",
       "read_only": false,
       "ref": "oc-app://tool/project/update-project",
-      "server": "mcp-server://oc-app",
-      "wire_name": "contexture_invoke"
-    },
-    {
-      "contexture_ref": "reconciliation/decide-reconciliation",
-      "primitive": "tool",
-      "read_only": false,
-      "ref": "oc-app://tool/reconciliation/decide-reconciliation",
-      "server": "mcp-server://oc-app",
-      "wire_name": "contexture_invoke"
-    },
-    {
-      "contexture_ref": "reconciliation/get-reconciliation",
-      "primitive": "tool",
-      "read_only": true,
-      "ref": "oc-app://tool/reconciliation/get-reconciliation",
-      "server": "mcp-server://oc-app",
-      "wire_name": "contexture_invoke_read_only"
-    },
-    {
-      "contexture_ref": "reconciliation/list-sessions",
-      "primitive": "tool",
-      "read_only": true,
-      "ref": "oc-app://tool/reconciliation/list-sessions",
-      "server": "mcp-server://oc-app",
-      "wire_name": "contexture_invoke_read_only"
-    },
-    {
-      "contexture_ref": "reconciliation/list-sources",
-      "primitive": "tool",
-      "read_only": true,
-      "ref": "oc-app://tool/reconciliation/list-sources",
-      "server": "mcp-server://oc-app",
-      "wire_name": "contexture_invoke_read_only"
-    },
-    {
-      "contexture_ref": "reconciliation/request-reconciliation",
-      "primitive": "tool",
-      "read_only": false,
-      "ref": "oc-app://tool/reconciliation/request-reconciliation",
-      "server": "mcp-server://oc-app",
-      "wire_name": "contexture_invoke"
-    },
-    {
-      "contexture_ref": "reconciliation/resume-reconciliation",
-      "primitive": "tool",
-      "read_only": false,
-      "ref": "oc-app://tool/reconciliation/resume-reconciliation",
       "server": "mcp-server://oc-app",
       "wire_name": "contexture_invoke"
     },
@@ -939,5 +939,5 @@
       ]
     }
   ],
-  "source_revision": "sha256:654be1d8bc224fddc3813413a32293f4e36e003923122a040e8dd108d230ff52"
+  "source_revision": "sha256:9b8df9ac7e92d5a8d7ffbb88372ad6bca059929a72731829030131dbe08d2bfb"
 }

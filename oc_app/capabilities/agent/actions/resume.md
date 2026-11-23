@@ -1,8 +1,8 @@
 # 接着上次干：从上次会话留下的记录接着做
 
-这个动作只读，不改任何东西。它用到 `reconciliation`、`project` 和 `work` 三个模块，下面写明在哪一步打开。
+这个动作只读，不改任何东西。会话记录用本模块（`agent`）的工具；项目和任务要打开 `project` 和 `work`，下面写明在哪一步。
 
-1. 打开 `reconciliation`，用其中的 `list-sessions` 读你自己的会话记录（不填 `client_id` 就是你自己的），从最近的看起。
+1. 用 `agent/list-sessions` 读你自己的会话记录（不填 `client_id` 就是你自己的），从最近的看起。
    用户点名了项目或某次会话，就找那一段；没点名就取最近一段，并告诉用户你取的是哪一段。
    一条记录都没有就直说，并告诉用户以后可以在会话结束时用 `agent/archive-session` 把它归档。
 2. 读这段会话留下的东西：它的一句概括和产出。产出是项目资料页时，打开 `project`，用 `project/resource/read` 读那一页；

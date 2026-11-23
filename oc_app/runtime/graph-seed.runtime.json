@@ -33,6 +33,30 @@
    "oc.rt.node.4a7d97f4b583a354f0b9"
   ],
   [
+   "agent/list-session-targets",
+   "oc.rt.node.56ff154a5b4a184c7f62"
+  ],
+  [
+   "agent/list-sessions",
+   "oc.rt.node.edc2c063369c0e24f906"
+  ],
+  [
+   "agent/get-session",
+   "oc.rt.node.cb37fcb568f37be90fd4"
+  ],
+  [
+   "agent/submit-session",
+   "oc.rt.node.a9656d32ef80a62246c2"
+  ],
+  [
+   "agent/decide-session",
+   "oc.rt.node.25e7e0074c818f688020"
+  ],
+  [
+   "agent/resume-session",
+   "oc.rt.node.689f4499b70afebb426e"
+  ],
+  [
    "project",
    "oc.rt.node.244210e48437b6556980"
   ],
@@ -143,34 +167,6 @@
   [
    "project/archive-project",
    "oc.rt.node.683f350867276bc89693"
-  ],
-  [
-   "reconciliation",
-   "oc.rt.node.2f2f99cd103de02e159d"
-  ],
-  [
-   "reconciliation/list-sources",
-   "oc.rt.node.56ff154a5b4a184c7f62"
-  ],
-  [
-   "reconciliation/list-sessions",
-   "oc.rt.node.edc2c063369c0e24f906"
-  ],
-  [
-   "reconciliation/get-reconciliation",
-   "oc.rt.node.cb37fcb568f37be90fd4"
-  ],
-  [
-   "reconciliation/request-reconciliation",
-   "oc.rt.node.a9656d32ef80a62246c2"
-  ],
-  [
-   "reconciliation/decide-reconciliation",
-   "oc.rt.node.25e7e0074c818f688020"
-  ],
-  [
-   "reconciliation/resume-reconciliation",
-   "oc.rt.node.689f4499b70afebb426e"
   ],
   [
    "work",

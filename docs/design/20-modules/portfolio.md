@@ -55,7 +55,7 @@ Project 的交给 Agent 的动作：集合上「新建项目」`project/create`�
 没有持续同步，也没有同步绑定、覆盖记录或定时落点；需要定期更新时由 Agent 自己排程，
 每次上传都生成一份待审计划。上传、受审计划和目标应用有各自门禁。
 决定只有批准、驳回、中止三种：要换目标就带着上传内容和新的 target_policy 重新提交一次（没有「要求修改」）。
-`overview`（`GET /v1/reconciliation/overview`、MCP `list-sources`）只返回目标项目和最近的运行，不带参数；
+`overview`（`GET /v1/reconciliation/overview`、MCP `agent/list-session-targets`）只返回目标项目和最近的运行，不带参数；
 会话列表是 `list-sessions`。运行的每次变化发 `agent` 资源变更（有上传它的 Agent 时，`agent://<agent_key>`，
 只刷新页面、不留消息）或目标项目的 `project` 变更（人上传时），不再发 `work`。
 团队落点（`team_candidate`）的 `body` 必填（`oc.team-graph-draft/1`），经 `team_api.create_draft` 以
@@ -68,7 +68,7 @@ Project 的交给 Agent 的动作：集合上「新建项目」`project/create`�
 标题取上传的 `name`，归属项目取 `target_policy.project_ref`，产出取计划里的写页面与团队草案操作及其回执。
 状态由运行状态换算：待审（含收集中、应用中、可重试失败）为「待你批准」，`finalized` 且有写入回执为「已归档」，
 其余终态（驳回、中止、无可写内容）为「不归档」；原始 `state` 一并返回。
-读接口：`GET /v1/reconciliation/sessions?client_id=&limit=` 与 MCP `reconciliation/list-sessions`
+读接口：`GET /v1/reconciliation/sessions?client_id=&limit=` 与 MCP `agent/list-sessions`
 （Agent 不带 client_id 时列自己的；按 Agent 筛选在仓储里做，更早的会话也能翻到）。OC 只保存概括和提炼结果：单次上传正文上限 64 KiB，原文不落库。
 会话被批准归档时发一条 `agent` 资源变更（`agent://<agent_key>`），由 Agent 凭据完成的归档另留一条
 `agent.change` 消息。用户看到的词是「会话」「归档」，模块名保持 reconciliation。

@@ -19,7 +19,6 @@ from contexture.core.principal import bound
 from contexture.server.application import compile_parts
 
 from oc_app.capabilities.agent import AgentRole
-from oc_app.capabilities.reconciliation import ReconciliationRole
 from oc_app.http_api.application import build_module_route_api
 from oc_app.modules.account.adapters import users
 from oc_app.modules.project.adapters import ObjectDbProjectRepository
@@ -92,7 +91,7 @@ async def check() -> None:
                                            principal="alice", founder=True)
             changes = []
             services.resource_changes.observe(changes.append)
-            compiled = compile_parts(name="agent-records", roots=(AgentRole, ReconciliationRole),
+            compiled = compile_parts(name="agent-records", roots=(AgentRole,),
                                      channels=services)
             api = SystemAPI(compiled.disclosure)
             web = build_module_route_api(services, Auth())
@@ -102,7 +101,7 @@ async def check() -> None:
             with bound(CLAUDE):
                 too_big = "x" * (MAX_UPLOAD_BYTES + 1)
                 try:
-                    await call(api, "reconciliation/request-reconciliation", {
+                    await call(api, "agent/submit-session", {
                         "idempotency_key": "too-big", "selector": {"kind": "upload"},
                         "upload": {"name": "whole transcript", "content": too_big},
                     })
@@ -110,7 +109,7 @@ async def check() -> None:
                     assert "never a full transcript" in str(error.__cause__ or error), error
                 else:
                     raise AssertionError("a transcript-sized upload must be refused")
-                planned = await call(api, "reconciliation/request-reconciliation", {
+                planned = await call(api, "agent/submit-session", {
                     "idempotency_key": "session-1", "selector": {"kind": "upload"},
                     "target_policy": {"project_ref": "project://apollo"},
                     "upload": {"name": "定价讨论", "summary": "定下了三档定价\n和试用期",
@@ -119,7 +118,7 @@ async def check() -> None:
                 })
                 assert planned["session"]["status"] == "pending"
                 assert planned["session"]["status_label"] == "待你批准"
-                own = await read(api, "reconciliation/list-sessions", {})
+                own = await read(api, "agent/list-sessions", {})
                 assert own["client_id"] == CLAUDE.client_id and own["agent_key"] == claude_key, own
                 [session] = own["sessions"]
                 assert session["title"] == "定价讨论" and session["summary"] == "定下了三档定价 和试用期"
@@ -127,17 +126,17 @@ async def check() -> None:
                 assert session["agent"]["label"] == "Claude Code"
                 assert [(row["kind"], row["state"]) for row in session["outputs"]] == [("page", "planned")]
             with bound(CODEX):
-                dismissed = await call(api, "reconciliation/request-reconciliation", {
+                dismissed = await call(api, "agent/submit-session", {
                     "idempotency_key": "session-2", "selector": {"kind": "upload"},
                     "target_policy": {"project_ref": "project://apollo"},
                     "upload": {"name": "闲聊", "summary": "没什么要留的", "content": "随便聊聊"},
                 })
-                await call(api, "reconciliation/decide-reconciliation", {
+                await call(api, "agent/decide-session", {
                     "run_ref": dismissed["run_ref"], "plan_digest": dismissed["plan_digest"],
                     "decision": "dismiss",
                 })
                 assert [row["title"] for row in (await read(api, 
-                    "reconciliation/list-sessions", {}))["sessions"]] == ["闲聊"]
+                    "agent/list-sessions", {}))["sessions"]] == ["闲聊"]
 
             changes.clear()
             with bound(PERSON):

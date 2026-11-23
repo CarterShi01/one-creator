@@ -133,7 +133,7 @@ NEW_TOOL_FIXTURE_IDS = {
     "automation/router/definition": "review-fixture-router-definition",
     "agent/read-self-description": "review-fixture-agent-read-self-description",
     "agent/write-self-description": "review-fixture-agent-write-self-description",
-    "reconciliation/list-sessions": "review-fixture-reconciliation-list-sessions",
+    "agent/list-sessions": "review-fixture-reconciliation-list-sessions",
 }
 
 
@@ -232,9 +232,9 @@ class RuntimeInstructionReviewTests(unittest.TestCase):
         inventory = review_inventory(compiled, manifest)
         nodes = {ref: node for ref, node in compiled.index.walk() if isinstance(node, (Role, Skill))}
         snapshot = json.loads(INVENTORY.read_text())
-        self.assertEqual(len(nodes), 142)
-        self.assertEqual(len(inventory.source_digests), 142)
-        self.assertEqual(len(inventory.reviews), 142)
+        self.assertEqual(len(nodes), 141)
+        self.assertEqual(len(inventory.source_digests), 141)
+        self.assertEqual(len(inventory.reviews), 141)
         self.assertEqual(set(nodes), set(_PINS))
         self.assertEqual(set(nodes) - {row["ref"] for row in snapshot["programs"]},
                          set(NEW_FIXTURE_IDS) | set(NEW_ROLE_FIXTURE_IDS))
@@ -268,9 +268,9 @@ class RuntimeInstructionReviewTests(unittest.TestCase):
         self.assertTrue(all(count == 0 for count in effects.values()))
         identities = dict(manifest.node_ids)
         self.assertEqual(result.pending_instruction_reviews, ())
-        self.assertEqual(len(result.lowered.literal_inventory), 142)
+        self.assertEqual(len(result.lowered.literal_inventory), 141)
         self.assertTrue(all(row.status == "unreviewed" for row in result.lowered.literal_inventory))
-        self.assertEqual(len(result.plan.definition.nodes), 254)
+        self.assertEqual(len(result.plan.definition.nodes), 253)
         self.assertEqual(len(bridge.execution), 112)
         self.assertEqual(result.plan.definition.as_json()["presentations"]["default_locale"], "zh-CN")
         self.assertEqual(bridge.contracts.locale, "zh-CN")
