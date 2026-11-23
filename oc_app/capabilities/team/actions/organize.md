@@ -1,19 +1,21 @@
-# 整理团队：让成员和能力清楚、不重复
+# Tidy the Team: clear members, no overlap
 
-改动都以草案提出，用户在 OC 里批准后才生效。OC 的工具不能删除成员或能力，需要删除的只列出建议。
+Every change is a draft the person accepts in the 待决定 panel of the Team page. Removing a member or an ability
+is only ever a suggestion.
 
-1. 用 `team/list-roster` 读全部成员，对需要细看的用 `team/get-role` 读它的说明和能力；
-   用 `team/list-resources` 看团队里的能力和工具；用 `team/list-drafts` 看还在等决定的草案。
-2. 找出这几类问题：
-   - 两个成员职责重叠，或者同一项能力写在几个成员名下又各说各的；
-   - 说明写不清楚：看不出负责什么、什么时候该找它；
-   - 能力的说明过时，或和成员的职责对不上；
-   - 已经没人用、或指向不存在的东西的成员和能力。
-3. 给用户一份整理方案，每一项说明：是哪个成员或能力、有什么问题、打算怎么改。只改需要改的，不为整齐而重写。
-   拿不准的列为「请你决定」；要删除的只写建议。
-4. 用户同意后，每一项改动提交一份草案，用 `team/create-draft`。正文是一份 YAML，格式必须是：
-   - 改成员的说明：`schema: oc.team-graph-draft/1`、`op: update_profile`、`profile`（成员名）、`description`、`instructions`（改后的全文）；
-   - 改一项能力：`schema: oc.team-graph-draft/1`、`op: update_skill`、`profile`、`skill`（已有能力名）、`description`、`instructions`（改后的全文）。
-   不要加别的字段。`name` 填成员名或能力名，`target_scope` 填 `role`（改成员）或 `resource`（改能力），
-   `kind` 填 `role` 或 `skill`，`title`、`reason`、`effect` 用普通中文写清楚。OC 退回时按它给出的原因改正后再提交。
-5. 告诉用户提交了几份草案，在 OC 的「团队」页面右侧「待决定」里逐份决定；还列出建议用户自己处理的删除项。
+1. Read the Team: all members with `team/list-roster`, the ones that need a closer look with `team/get-role`,
+   abilities and tools with `team/list-resources`, and drafts still waiting with `team/list-drafts`.
+2. Put every member and ability in exactly one class:
+   - fine;
+   - overlapping: two members with the same job, or one ability written differently under several members;
+   - unclear: the instructions do not say what it is responsible for or when to turn to it;
+   - stale: an ability whose instructions are out of date or no longer match the member's job;
+   - unused: nothing uses it, or it points at something that does not exist.
+3. Show the person a plan, one line per member or ability that is not fine: which one, its class, the evidence,
+   the change with its full new text. Change only what needs changing. Unused ones are listed as removal
+   suggestions; what you cannot judge is listed for the person to decide; changes a waiting draft already
+   covers are left out. If everything is fine, say so and stop.
+4. After the person agrees, submit one draft per change with `team/create-draft`, the body in the format that
+   Tool describes: `update_profile` for a member's instructions, `update_skill` for an ability.
+5. Tell the person how many drafts wait in the 待决定 panel of the Team page, and list the removals you
+   suggest they consider themselves.

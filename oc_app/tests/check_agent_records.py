@@ -171,6 +171,53 @@ async def check() -> None:
                 docs = " ".join(row[0] for row in connection.execute("SELECT doc FROM reconcile_run"))
             assert "三档定价，试用 14 天" not in docs, "the upload itself is never stored"
 
+            # -- a live conversation: the Agent wrote with the owner Tools, then records it --
+            changes.clear()
+            with bound(CODEX):
+                recorded = await call(api, "agent/record-session", {
+                    "session_key": "codex-live-1", "name": "官网改版讨论",
+                    "summary": "定了首页结构，\n拆出三个任务", "project": "apollo",
+                    "session_at": "2026-11-22T07:00:00Z",
+                    "outputs": [{"kind": "page", "ref": "project://apollo/context/resources/decisions.md",
+                                 "title": "决定记录"}],
+                })
+                assert recorded["added_outputs"] == 1 and recorded["session"]["status"] == "archived"
+                assert recorded["session"]["summary"] == "定了首页结构， 拆出三个任务"
+                # A second action in the same conversation adds to the same record.
+                again = await call(api, "agent/record-session", {
+                    "session_key": "codex-live-1", "name": "",
+                    "outputs": [{"kind": "task", "ref": "T-12", "title": "改首页"},
+                                {"kind": "team_draft", "ref": "draft-7", "title": "改版检查清单"},
+                                {"kind": "page", "ref": "project://apollo/context/resources/decisions.md"}],
+                })
+                assert again["session_ref"] == recorded["session_ref"] and again["added_outputs"] == 2
+                live = (await read(api, "agent/list-sessions", {}))["sessions"][0]
+                assert live["title"] == "官网改版讨论" and live["project"] == "apollo", live
+                assert live["session_at"] == "2026-11-22T07:00:00Z" and live["agent"]["label"] == "Codex"
+                assert [(row["kind"], row["title"], row["state"]) for row in live["outputs"]] == [
+                    ("page", "决定记录", "written"), ("task", "改首页", "written"),
+                    ("team_draft", "改版检查清单", "written")], live["outputs"]
+                assert live["allowed_decisions"] == [] and live["plan_digest"] is None
+                for broken, said in (
+                    ({"session_key": "codex-live-2", "name": ""}, "name is required"),
+                    ({"session_key": "codex-live-1", "name": "x", "summary": "长" * 281}, "one line"),
+                    ({"session_key": "codex-live-1", "name": "x",
+                      "outputs": [{"kind": "transcript", "ref": "x"}]}, "kind"),
+                    ({"session_key": "session-2", "name": "x"}, "submitted for review"),
+                ):
+                    try:
+                        await call(api, "agent/record-session", broken)
+                    except Exception as error:
+                        assert said in str(error.__cause__ or error), (broken, error)
+                    else:
+                        raise AssertionError(f"accepted {broken}")
+            # Recording refreshes the Agent's page; it writes to no other module and tells no one.
+            assert {(row.resource, row.scope["event"]) for row in changes} == {("agent", "session")}, changes
+            assert {row.resource_id for row in changes} == {f"agent://{agent_key(CODEX.client_id)}"}
+            status, page = await http(web, f"/v1/agent/sessions?client_id={CODEX.client_id}")
+            assert status == 200 and [row["title"] for row in page["sessions"]] == ["官网改版讨论", "闲聊"]
+            assert (await http(web, f"/v1/agent/session?run_ref={recorded['session_ref']}"))[0] == 200
+
             # -- self-description: the Agent writes its own page, the person reads it --
             with bound(PERSON):
                 try:

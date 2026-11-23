@@ -1,9 +1,20 @@
-# 合并：把重复或互相矛盾的资料并成一页现行内容
+# Merge pages that say the same thing into one current page
 
-1. 用 `project/resource/list` 和 `project/resource/search` 找出讲同一件事的页面；用户点名了页面就只处理点名的。
-2. 用 `project/resource/read` 读全这些页面。分清三种情况：内容相同、互相补充、互相矛盾。
-3. 互相矛盾时不要自己裁决：把矛盾点和各自的出处列给用户，请用户决定以哪个为准。
-4. 给用户看合并方案：保留哪一页作为现行页、合并后的完整正文、其余页面怎么处理。
-5. 用户同意后：用 `project/resource/write` 写入合并后的现行页（带 etag）；
-   对被合并的其余页面，用 `project/resource/append` 在其中写明「已合并到……」，不要清空它们。
-6. 告诉用户现行页在哪、哪些页面已标记为已合并、建议用户自己删除哪些页面。
+After a merge one page is the current page; the others keep their text and point to it. Contradictions are
+for the person to decide: you never choose between them.
+
+1. Settle which pages to merge. If the person named pages, handle only those. Otherwise find pages about the same
+   thing with `project/resource/list` and `project/resource/search` and group them by subject. If there is no
+   group, tell the person nothing needs merging, and stop.
+2. Read every page of each group in full with `project/resource/read`, and mark each passage as the same,
+   complementary, or contradictory.
+3. On any contradiction, stop here: show the person both statements and the page each is on, and wait until
+   they say which stands.
+4. Show the person a merge plan per group:
+   - which page becomes the current page (the most complete one, or the most recently changed);
+   - the full merged text of the current page, ending with a line that names the pages it was merged from;
+   - for each other page, an entry saying it was merged and which page is current.
+5. After the person agrees, write the current page with `project/resource/write`, and add the entry to each other
+   page with `project/resource/append` (its `title` says "merged" in the page's language).
+6. Tell the person where the current page is and which pages are now marked as merged; they can recycle those
+   on the Project page.

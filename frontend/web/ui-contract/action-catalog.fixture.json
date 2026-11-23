@@ -9,7 +9,7 @@
    "target": "agent",
    "kind": "agent",
    "group": "new",
-   "hint": "把这句话发给这个 Agent，它会把这次对话的概括和产出交给 OC，你批准后才写入项目。",
+   "hint": "发给这个 Agent：它把这次对话的产出分成项目资料、可复用的方法、要做的事，你同意后分别存好。",
    "command": "",
    "order": 10
   },
@@ -22,7 +22,7 @@
    "target": "agent",
    "kind": "agent",
    "group": "new",
-   "hint": "把这句话发给这个 Agent，它会说明自己会什么、连着什么，写成它在 OC 里的自述。",
+   "hint": "发给这个 Agent：它查清自己会什么、连着什么、跑着哪些定时任务，给你看过后记到 OC。",
    "command": "",
    "order": 20
   },
@@ -35,7 +35,7 @@
    "target": "agent",
    "kind": "agent",
    "group": "use",
-   "hint": "把这句话发给这个 Agent，它会读上次会话留下的记录和资料，说清做到哪，再接着做。",
+   "hint": "发给这个 Agent：它读上次会话的记录和产出，说清做到哪、还剩什么，你确认后接着做。只读。",
    "command": "",
    "order": 10
   },
@@ -48,7 +48,7 @@
    "target": "agent",
    "kind": "agent",
    "group": "organize",
-   "hint": "填上项目和时间段再发给这个 Agent，它只整理这个范围里的旧会话，逐份等你批准。",
+   "hint": "填上项目和时间段再发给这个 Agent：它只整理这个范围里的旧会话，每一份都等你在 OC 批准。",
    "command": "",
    "order": 10
   },
@@ -100,7 +100,7 @@
    "target": "project",
    "kind": "agent",
    "group": "new",
-   "hint": "让你的 Agent 把这次对话里值得留下的内容存进这个项目。写入前它会先列给你看。",
+   "hint": "把这次对话里值得留的内容存进这个项目。Agent 先把要写的全文列给你，同意后才写。",
    "command": "",
    "order": 10
   },
@@ -113,7 +113,7 @@
    "target": "project",
    "kind": "agent",
    "group": "organize",
-   "hint": "让 Agent 理顺这个项目的资料：结构清楚、内容是最新的，并有一页人能读懂的索引。",
+   "hint": "让 Agent 理顺这个项目的资料：标出过时的、列出重复的、补一页总览。改动先给你看。",
    "command": "",
    "order": 10
   },
@@ -126,7 +126,7 @@
    "target": "project",
    "kind": "agent",
    "group": "organize",
-   "hint": "让 Agent 把这个项目里重复或互相矛盾的几页合成一页最新的。",
+   "hint": "让 Agent 把讲同一件事的几页并成一页。互相矛盾的地方它会停下来问你。",
    "command": "",
    "order": 20
   },
@@ -139,7 +139,7 @@
    "target": "project",
    "kind": "agent",
    "group": "organize",
-   "hint": "让 Agent 从这个项目的资料和做完的工作里总结出可以复用的经验和方法。",
+   "hint": "让 Agent 从这个项目的资料和做完的任务里挑出下次还能照着做的经验，由你选哪些留下。",
    "command": "",
    "order": 30
   },
@@ -152,7 +152,7 @@
    "target": "",
    "kind": "agent",
    "group": "new",
-   "hint": "让 Agent 帮你新建一个项目。它会先和你确认名称、目的和放在哪个上级项目下。",
+   "hint": "让 Agent 帮你新建一个项目。它带着建议问清目的、名称和放在哪，你点头后才建。",
    "command": "",
    "order": 10
   },
@@ -165,7 +165,7 @@
    "target": "project",
    "kind": "agent",
    "group": "new",
-   "hint": "让 Agent 在这个项目下面新建一个子项目。它会先和你确认名称和目的。",
+   "hint": "让 Agent 在这个项目下面建一个子项目。它带着建议问清目的和名称，你点头后才建。",
    "command": "",
    "order": 15
   },
@@ -178,7 +178,7 @@
    "target": "project",
    "kind": "agent",
    "group": "use",
-   "hint": "让 Agent 开始干活前先读入这个项目的总览和关键资料，按项目已有的内容来做。",
+   "hint": "让 Agent 开工前先读这个项目的总览、决定和没做完的任务，再告诉你它读到了什么。只读。",
    "command": "",
    "order": 10
   },
@@ -191,7 +191,7 @@
    "target": "project",
    "kind": "agent",
    "group": "use",
-   "hint": "让 Agent 把这个项目要做的一件事拆成几个任务，挂在这个项目下。任务要你同意后才建。",
+   "hint": "让 Agent 把这个项目要做的一件事拆成几个任务，挂在这个项目下。你同意预览后才建。",
    "command": "",
    "order": 20
   },
@@ -204,7 +204,7 @@
    "target": "",
    "kind": "agent",
    "group": "organize",
-   "hint": "让 Agent 把全部项目过一遍：目的不清、挂错位置、已经结束的，再由你挑出要细整理的。",
+   "hint": "让 Agent 把全部项目过一遍，指出描述不清、位置不对、像是结束了的，再由你挑要细整理的。",
    "command": "",
    "order": 10
   },
@@ -217,7 +217,7 @@
    "target": "",
    "kind": "agent",
    "group": "review",
-   "hint": "让 Agent 看一遍全部项目，提出哪些该继续、暂停、拆分或合并。只提建议，不改项目。",
+   "hint": "让 Agent 看一遍全部项目，建议哪些该继续、暂停、拆分或合并。只提建议，不改项目。",
    "command": "",
    "order": 10
   },
@@ -347,7 +347,7 @@
    "target": "",
    "kind": "agent",
    "group": "use",
-   "hint": "让 Agent 帮你看看一件事适合交给团队里的哪个成员，还缺什么。",
+   "hint": "让 Agent 帮你看一件事适合交给哪个团队成员、还缺什么。只读。",
    "command": "",
    "order": 10
   },
@@ -360,7 +360,7 @@
    "target": "",
    "kind": "agent",
    "group": "use",
-   "hint": "让 Agent 请几位团队成员就一个问题轮流发言，收敛成一份纪要。只出纪要，不派活。",
+   "hint": "让 Agent 请几位团队成员就一个问题轮流发言，收成一份纪要：共识、分歧、建议。不派活。",
    "command": "",
    "order": 20
   },
@@ -373,7 +373,7 @@
    "target": "",
    "kind": "agent",
    "group": "new",
-   "hint": "让 Agent 把这次证明好用的方法写成团队能力的草案，由你决定是否采纳。",
+   "hint": "让 Agent 把这次对话里证明好用的方法写成团队能力的草案。你在团队页采纳后才生效。",
    "command": "",
    "order": 20
   },
@@ -386,7 +386,7 @@
    "target": "member",
    "kind": "agent",
    "group": "new",
-   "hint": "让 Agent 把这次证明好用的方法写成这个成员的一项能力的草案，由你决定是否采纳。",
+   "hint": "让 Agent 把这次证明好用的方法写成这个成员的一项能力的草案。你采纳后才生效。",
    "command": "",
    "order": 30
   },
@@ -399,7 +399,7 @@
    "target": "",
    "kind": "agent",
    "group": "new",
-   "hint": "让 Agent 按你说的需要拟一个新成员。它先以「培养中」出现，你批准后才成为正式成员。",
+   "hint": "让 Agent 带着建议问清你要什么样的成员，再拟一份草案。它先显示为「培养中」，你采纳后转正。",
    "command": "",
    "order": 10
   },
@@ -412,7 +412,7 @@
    "target": "member",
    "kind": "agent",
    "group": "use",
-   "hint": "让你的 Agent 以这个成员的身份、按它的说明来做你手上的事。",
+   "hint": "让你的 Agent 以这个成员的身份、照它的说明来做你手上的事。动手前它会先说打算怎么做。",
    "command": "",
    "order": 10
   },
@@ -425,7 +425,7 @@
    "target": "",
    "kind": "agent",
    "group": "organize",
-   "hint": "让 Agent 理顺团队：职责重叠、说明不清、过时的能力。改动都是草案，你批准后才生效。",
+   "hint": "让 Agent 理顺团队：职责重叠、说明不清、过时的能力。每项改动都是草案，你采纳后才生效。",
    "command": "",
    "order": 10
   },
@@ -438,7 +438,7 @@
    "target": "",
    "kind": "agent",
    "group": "organize",
-   "hint": "让 Agent 对照你的项目和任务，看看团队还缺哪些成员和能力。只看不改。",
+   "hint": "让 Agent 对照你的项目和任务，看团队还缺哪些成员和能力，并说先补哪个。只读。",
    "command": "",
    "order": 20
   },
@@ -477,7 +477,7 @@
    "target": "",
    "kind": "agent",
    "group": "new",
-   "hint": "让 Agent 把你想做的一件事拆成几个任务。任务要你同意后才建。",
+   "hint": "让 Agent 把你想做的一件事拆成几个能单独验收的任务。你同意预览后才建。",
    "command": "",
    "order": 10
   },
@@ -490,7 +490,7 @@
    "target": "",
    "kind": "agent",
    "group": "use",
-   "hint": "把这句话发给一个 Agent，它会到 OC 领一个能做的任务，告诉你之后再开始做。",
+   "hint": "把这句话发给一个 Agent，它到 OC 领一个能做的任务，先告诉你是什么，你同意后再动手。",
    "command": "",
    "order": 10
   },
@@ -503,7 +503,7 @@
    "target": "task",
    "kind": "agent",
    "group": "use",
-   "hint": "让 Agent 领下这个任务来做。它会先说打算怎么做，你同意后再开始。",
+   "hint": "让 Agent 领下这个任务。它先说打算怎么做，你同意后才开始，做完先给你看再提交。",
    "command": "",
    "order": 10
   },
@@ -516,7 +516,7 @@
    "target": "task",
    "kind": "agent",
    "group": "new",
-   "hint": "让 Agent 把这个任务拆成几个更小的任务，原任务等它们做完再继续。要你同意后才建。",
+   "hint": "让 Agent 把这个任务拆成几个小任务，原任务等它们做完再继续。你同意后才建。",
    "command": "",
    "order": 10
   },
@@ -529,7 +529,7 @@
    "target": "task",
    "kind": "agent",
    "group": "use",
-   "hint": "让 Agent 根据这个任务的记录，用普通话讲清楚它做成了什么、还差什么。",
+   "hint": "让 Agent 照这个任务的记录，用大白话讲清它做成了什么、凭什么算做成、还差什么。只读。",
    "command": "",
    "order": 20
   },
@@ -542,7 +542,7 @@
    "target": "",
    "kind": "agent",
    "group": "organize",
-   "hint": "让 Agent 清理任务列表：已完成的、过时的、重复的任务，以及不再成立的依赖。",
+   "hint": "让 Agent 清理任务列表：做完没更新的、不再成立的、重复的。每一项先给你看再动。",
    "command": "",
    "order": 10
   },

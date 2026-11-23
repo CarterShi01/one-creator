@@ -1,24 +1,36 @@
-# 归档这次会话：把这次对话的概括和产出交给 OC
+# Put this conversation away: sort what it produced into Project, Team and Work
 
-OC 只保存一段会话的概括和提炼出的资料，不保存对话全文。你提交的是一份归档方案；
-用户在 OC 里批准后，内容才写进项目。会话用的是本模块（`agent`）的工具；查项目资料时打开 `project`，下面写明在哪一步。
+One entry for the whole conversation. You sort what it produced into three columns, the person agrees here in
+the conversation, and each column lands where it belongs. OC keeps a summary and what was distilled, never the
+conversation itself.
 
-1. 只看当前这次对话。挑出以后还用得上的：做了什么、做了什么决定和为什么、产出了哪些资料或结论、还留着什么问题。
-   闲聊、试错过程、工具调用和工具输出、系统提示、任何密码密钥都不要放进去。
-2. 确定归到哪个项目：用 `agent/list-session-targets` 列出可以归档到的项目。
-   用户说过就用用户说的；没说就把相近的几个列给用户选，不要自己猜。
-3. 用 `agent/list-sessions` 看你已经提交过的会话。这次会话已经有一份在等批准时，不要重复提交，告诉用户去批准那一份。
-4. 想避免和项目已有资料重复，可以打开 `project`，用 `project/resource/list` 和 `project/resource/read` 看相关页面，
-   已经记过的内容不再放进来。
-5. 拟定归档内容：
-   - 标题：几个字说清这次会话做了什么；
-   - 一句概括：不超过 280 个字符；
-   - 会话时间：这次对话开始的时间；
-   - 正文：概括，加上值得留下的摘录和提炼出的结果，用 Markdown 写，不超过 64 KiB。
-6. 把这些完整列给用户。用户同意后，调用 `agent/submit-session`：
-   `selector` 填 `{"kind": "upload"}`；`target_policy` 填 `{"project_ref": "project://<项目的 slug>"}`；
-   `upload` 填 `name`（标题）、`summary`（一句概括）、`session_at`（会话时间）、`content`（正文）；
-   `idempotency_key` 用这次会话固定的标识（例如会话开始时间加标题），重试时用同一个。
-7. OC 返回的是一份还没写入的方案。不要替用户批准，也不要调用 `agent/decide-session`。
-   告诉用户：在 OC 的 Agent 页面右侧「待决定」里可以看到这份归档方案，批准后内容才写进项目资料；不批准就不归档。
-8. 如果这次对话里有值得变成团队能力的方法，告诉用户可以再用 `team/capture`；不要自己去做。
+1. Go through this conversation only, and sort what is worth keeping into three columns, each item in one column:
+   - project material: decisions with their reasons, confirmed facts and constraints, results produced, questions left open;
+   - reusable methods: a way of doing something that worked here and would work again elsewhere;
+   - things to do: work that was agreed or left unfinished and will not be done in this conversation.
+   Trial and error, tool output, system prompts and small talk belong in no column. If all three are empty, tell
+   the person this conversation has nothing worth keeping, and stop.
+2. Find where the project material goes, looking it up yourself:
+   - the Project: the one the person named; otherwise pick from `agent/list-session-targets`, and when several
+     fit, show the closest and let the person choose;
+   - the pages: open `project`, and with `project/resource/list`, `project/resource/search` and
+     `project/resource/read` sort every item into one case: add to an existing page about the same thing; drop
+     it because the Project already says the same; or a new `.md` page under `notes/`.
+3. Show the person the plan, column by column. A column with nothing says so.
+   - project material: one line per item with the page, added or new, and the full text, each text ending with
+     a source line naming today's date and this conversation with you;
+   - reusable methods: one line per method with what it is for and when it applies;
+   - things to do: one line per thing with what done looks like.
+   Add the session's title (a few words) and its one line (what was done and what is left, at most 280
+   characters). The person may strike or change any line.
+4. After the person agrees, write column by column, only the lines they kept:
+   - project material: `project/resource/append` to add to a page, `project/resource/write` for a new page;
+   - reusable methods: for each one open `team/capture` and follow it from its check of the Team onward, without
+     its session-record step. It shows the person a full draft and submits it; a method becomes a Team ability
+     only when the person accepts that draft on the Team page;
+   - things to do: open `work/plan` and follow it from its slicing step to its commit, without its session-record
+     step. Its preview is what the person agrees to for this column.
+5. Call `agent/record-session` once: the title, the one line, the Project, and one output per page written, per
+   draft submitted and per Task created. If this conversation was recorded before, pass the same `session_key`.
+6. Tell the person, column by column, what landed where: which pages, which drafts waiting in the 待决定 panel
+   of the Team page, which Tasks on the Work page. What they struck was not kept.

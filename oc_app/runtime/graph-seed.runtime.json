@@ -49,6 +49,10 @@
    "oc.rt.node.a9656d32ef80a62246c2"
   ],
   [
+   "agent/record-session",
+   "oc.rt.node.728fd4c510579d951564"
+  ],
+  [
    "agent/decide-session",
    "oc.rt.node.25e7e0074c818f688020"
   ],

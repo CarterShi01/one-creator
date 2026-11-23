@@ -57,9 +57,16 @@ class ListHands(Tool):
 
 class CreateDraft(Tool):
     def __init__(self): super().__init__(name="create-draft", description=(
-        "Propose a Team change for the person to decide. body is one oc.team-graph-draft/1 YAML "
-        "document: schema, op (add_skill | update_skill | add_profile | update_profile | bind_tool), "
-        "profile, description, plus skill / hand / instructions as the op needs."))
+        "Propose a Team change for the person to decide; nothing changes until they accept it. body is "
+        "one YAML document with these keys and no others: schema (oc.team-graph-draft/1), op, profile "
+        "(the member's name), description (one line), instructions (the full text after the change; "
+        "required for add_skill and add_profile). add_skill and update_skill also take skill (the "
+        "ability's name); add_profile also takes hand (a name from list-hands) and may take project (a "
+        "slug); bind_tool takes tool and binding_of (an existing Tool ref) and no instructions. Names "
+        "are lowercase letters, digits and hyphens. op is add_skill | update_skill | add_profile | "
+        "update_profile | bind_tool. For a skill op pass name = the skill, target_scope = resource, "
+        "kind = skill; for a profile op pass name = the member, target_scope = role, kind = role. "
+        "title, reason and effect are what the person reads when deciding."))
     async def invoke(self, kind: str, title: str, reason: str, name: str,
                      target_scope: str, body: str, effect: str = "",
                      project: str = "") -> dict:

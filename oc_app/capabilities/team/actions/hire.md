@@ -1,34 +1,27 @@
-# 招新成员：按用户说的需要，提一个新成员的草案
+# Propose a new Team member, as a draft
 
-这个动作只产生一份草案。新成员会以「培养中」出现在团队列表里，用户在 OC 里批准后才成为正式成员。
+You produce one draft. The new member shows as 培养中 in the Team list and becomes a member only when the
+person accepts the draft in the 待决定 panel of the Team page.
 
-1. 问清楚用户缺的是什么样的成员：要它做哪类事、在什么情况下找它、做到什么程度算好、由哪种 Agent 来做。
-2. 用 `team/list-roster` 看团队现有成员；用 `team/scope-roster` 缩小范围，
-   对最相近的两三个用 `team/get-role` 看它会什么。用 `team/list-drafts` 看是否已有类似的草案。
-3. 已经有相近的成员时先告诉用户：也许给它加一项能力就够了（那用 `team/capture`），问用户还要不要新招。
-   已有类似草案时告诉用户去决定那一份，不重复提。
-4. 用 `team/list-hands` 看有哪些可以运行成员的 Agent 种类，`hand` 只能从里面选。
-   需要现成的技能或工具时，用 `team/list-resources` 查团队里已有的，写进说明里，不要编造。
-5. 写草案正文。正文必须是下面这种格式的一份 YAML，否则 OC 不接收：
-
-   ```yaml
-   schema: oc.team-graph-draft/1
-   op: add_profile
-   profile: market-analyst       # 新成员名：小写字母、数字和连字符，不能和现有成员重名
-   hand: claude-code             # 由哪种 Agent 来做，用 list-hands 里的名字
-   description: 做市场和竞品分析，给出有出处的结论
-   instructions: |
-     职责：……
-     什么时候找它：……
-     怎么做：
-     1. ……
-     2. ……
-     不做什么：……
-   ```
-
-   可选 `project`（只服务某个项目时写项目的 slug）。不要加这里没有列出的字段。
-6. 把草案完整列给用户：成员名、由谁来做、职责、什么时候用、正文、为什么需要它。
-7. 用户同意后，用 `team/create-draft` 提交：`body` 填第 5 步的 YAML，`name` 填新成员名，
-   `target_scope` 填 `role`，`kind` 填 `role`，`title`、`reason`、`effect` 用普通中文写清楚。
-   OC 退回时按它给出的原因改正后再提交。
-8. 告诉用户：新成员以「培养中」出现在 OC 的「团队」列表里，在右侧「待决定」里批准后成为正式成员；批准前团队不会有任何变化。
+1. Ask everything still unanswered in one round, each question with the answer you recommend, so the person can
+   simply agree. Do not ask what they already said:
+   - what kind of work the member takes on;
+   - when to turn to it, and what it leaves to others;
+   - what good work from it looks like;
+   - which kind of Agent runs it (recommend one from `team/list-hands`; only those can be chosen).
+   Go on only when all four have an answer.
+2. Check the Team: `team/list-roster`, narrowed with `team/scope-roster`, and the two or three closest members
+   read with `team/get-role`; `team/list-drafts` for a pending draft like this one. If a close member exists,
+   tell the person that one more ability on it may be enough (the 沉淀能力 button, `team/capture`) and ask
+   whether to hire anyway. If a similar draft is pending, tell the person to decide that one. Stop in either
+   case unless the person wants to go on.
+3. Write the member's instructions in four parts: its job, when to turn to it, how it works step by step, and
+   what it does not do. Name only abilities and tools that `team/list-resources` shows. Where the Agent that
+   runs it may have a skill of its own for part of the job (a code-review or testing skill, say), the
+   instructions tell it to use that skill; the skill's content is not copied in.
+4. Show the person the whole draft: the member's name, who runs it, its job, when to use it, the full text, and
+   why the Team needs it.
+5. After the person agrees, submit it with `team/create-draft` as an `add_profile`, the body in the format that
+   Tool describes.
+6. Tell the person the new member shows as 培养中 in the Team list, and that accepting the draft in the 待决定
+   panel makes it a member; until then the Team is unchanged.

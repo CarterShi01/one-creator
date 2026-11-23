@@ -1,22 +1,29 @@
-# 整理会话：把用户点名范围内的旧会话归档到 OC
+# Put past sessions away, within the scope the person names
 
-只处理用户点名的范围，不处理全部历史。每段会话都是一份单独的归档方案，用户在 OC 里逐份批准后才写入。
-会话用的是本模块（`agent`）的工具；查项目资料时打开 `project`，下面写明在哪一步。
+The batch form of putting one conversation away, for sessions that never were. Each session becomes one archive
+plan; the person approves each plan in the 待决定 panel of the Agent page, and only then does OC write it into
+the Project.
 
-1. 确认范围。用户在这句话里填了项目和时间段（例如「项目：官网改版，时间：上周」）。
-   两样都没填、或者填的是「全部」时，先问用户要哪个项目、哪段时间，范围明确之前什么都不做。
-2. 在你自己能读到的会话记录里，只找这个时间段内、和这个项目有关的会话。读不到的就直说，不要编。
-   超过 20 段时告诉用户，请用户缩小范围。
-3. 用 `agent/list-sessions` 看你已经提交过的会话；已经归档或正在等批准的跳过。
-   用 `agent/list-session-targets` 确认项目存在，并拿到它的 slug。
-4. 逐段判断值不值得留：有决定、结论、产出或没解决的问题的才留；闲聊、试错和重复的标为「不归档」。
-   必要时打开 `project`，用 `project/resource/list` 和 `project/resource/read` 看项目已有资料，已经记过的不再放进来。
-5. 给用户一份清单，每段一行：时间、标题、一句概括、打算留下什么；不归档的写明原因。
-   用户可以删掉或改动任何一行。
-6. 用户同意后，对清单里要归档的每一段各调用一次 `agent/submit-session`：
-   `selector` 填 `{"kind": "upload"}`；`target_policy` 填 `{"project_ref": "project://<项目的 slug>"}`；
-   `upload` 填 `name`（标题）、`summary`（一句概括，不超过 280 个字符）、`session_at`（那段会话的时间）、
-   `content`（概括加值得留下的摘录和提炼结果，不超过 64 KiB）；`idempotency_key` 每段用它自己固定的标识。
-   正文不放对话全文、工具输出、系统提示和任何密码密钥。
-7. 不要替用户批准，也不要调用 `agent/decide-session`。告诉用户提交了几份、跳过了几段，
-   每一份都在 OC 的 Agent 页面右侧「待决定」里，批准后才写进项目资料。
+1. Settle the scope. The sentence carries a Project and a period. If either is missing, or is "everything", ask
+   for it and do nothing until both are given.
+2. In the session records you can read on your own side, find the sessions inside that period that concern that
+   Project. Say plainly what you cannot read. With more than 20, tell the person the count, ask them to narrow
+   the scope, and stop.
+3. Call `agent/list-sessions` and skip every session already archived or awaiting approval. Call
+   `agent/list-session-targets` to confirm the Project and get its slug; if it is not there, show the closest
+   names and let the person pick.
+4. Judge each session. It is kept when it holds a decision, a conclusion, a result or an open question;
+   otherwise mark it not kept, with the reason. Open `project` and compare with `project/resource/list` and
+   `project/resource/read`: what the Project already records is left out.
+5. Show the person the list, one line per session: its date, a title, one line about it, what would be kept;
+   for a session not kept, the reason. The person may strike or change any line.
+6. After the person agrees, call `agent/submit-session` once per kept session with:
+   - `selector`: `{"kind": "upload"}`;
+   - `target_policy`: `{"project_ref": "project://<slug>"}`;
+   - `upload`: `name` (the title), `summary` (the one line, at most 280 characters), `session_at` (when that
+     session took place), `content` (the summary and the distilled results, each with its date; at most 64 KiB;
+     never the conversation, tool output or system prompts);
+   - `idempotency_key`: an identifier fixed for that session, the same on every retry.
+7. Approval is the person's, in OC; you never approve a plan. Tell the person how many plans you submitted and
+   how many sessions you skipped, and that each plan waits in the 待决定 panel of the Agent page. If you noticed
+   a method worth reusing, mention the 沉淀能力 button on the Team page (`team/capture`).

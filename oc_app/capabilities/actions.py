@@ -37,13 +37,23 @@ from contexture import Skill
 
 _FRONTMATTER = re.compile(r"\A---\n.*?\n---\n+", re.DOTALL)
 
-#: Opens every procedure. It is the contract a person relies on when they hand
-#: an action to an Agent: nothing is written before they have seen and agreed.
+#: Opens every procedure: what a person relies on whichever action they hand to
+#: an Agent. Rules written here are not repeated in the procedures
+#: (docs/design/30-interfaces/action-writing.md).
 ENTRY = (
-    "> 这是 OC 的动作 `{ref}`。OC 自己不做任何事，下面每一步都由你通过 OC 的工具完成。\n"
-    "> 开始前用一句话告诉用户你要做什么。写入任何内容之前，先把将要新增、修改的内容完整列给用户，"
-    "得到明确同意后才写；用户没有同意的部分不写。OC 的工具不能删除内容：需要删除时只列出建议，由用户自己处理。\n"
-    "> 做完后用几句普通人能看懂的话说明：改了什么、放在哪里、还有什么没做。\n\n"
+    "> You are carrying out the OC action `{ref}`. The person said one sentence and does not need to know how "
+    "OC works inside: talk to them in their own language about what they can see (projects, pages, tasks, team "
+    "members), and keep tool names, refs and ids to your tool calls. Write content into OC in the language the "
+    "person and the existing material use; never translate their material.\n"
+    "> Before any write, show the person every item you will write: where it lands, whether it is new or a "
+    "change, and its full text. Write only what they explicitly agreed to.\n"
+    "> State only what the Tools returned, and say so when you could not read something. Secrets and transcripts "
+    "never go into OC. OC's Tools cannot delete: list what should go as a suggestion for the person.\n"
+    "> When OC refuses, tell the person why in plain words. If the content changed underneath you, read it again "
+    "and show the person again; if a format was rejected, correct it as OC says and resubmit; otherwise stop. "
+    "Never reach the same effect another way.\n"
+    "> End with a few plain sentences: what you did, where each thing landed in OC, and what is left for the "
+    "person.\n\n"
 )
 
 

@@ -1,20 +1,20 @@
-# 组合审查：看一遍全部项目，提出哪些该继续、暂停、拆分、合并或重写描述
+# Review all Projects and suggest what to continue, pause, split, merge or redescribe
 
-这个动作只读，只提建议，不改任何项目，也不建任务。它用到本模块（`project`）的工具；
-需要看任务时打开 `work`，下面写明在哪一步。
+Read only. You suggest; you change no Project and create no Task.
 
-1. 用 `project/list-projects` 列出全部项目，看清项目树：父子关系、标签、状态和一句话描述。
-   用户点名了某个项目或某类标签（例如 `area`、`goal`）时，只看那一部分。
-   `area`、`goal` 只是普通项目上的标签，层级由上级项目表达；不要把它们当成别的对象。
-2. 对要审查的项目用 `project/get-project` 读它的描述和状态；描述说不清目的、成功条件写在哪里看不出时，
-   记下来。
-3. 需要看项目手上的工作时，打开 `work`，用 `work/list-tasks` 带上这个项目，看任务的数量和状态。
-   只看状态：不要从任务数量推算成本、投入或完成度；没有任务不等于有问题。
-4. 按这几个方面找问题，多个信号指向同一个原因时合成一条：
-   - 结构：孤立的项目、挂错上级、几个项目在做同一件事；
-   - 描述：目的或成功条件不清楚；
-   - 工作：进行中的项目没有和方向相符的任务，或者卡住的任务需要用户拿主意。
-5. 给用户一份建议清单，每条写清：哪个项目、建议怎么做（继续、暂停、拆分、合并、重写描述）、
-   依据、还不知道的地方。不确定的列为「请你决定」。
-6. 不要自己动手改。用户同意某条建议后，告诉用户可以用 `project/organize-all` 或在项目页上操作；
-   要拆成任务时用 `project/plan`。
+1. Read the tree with `project/list-projects`: parents, tags, status, one-line descriptions. If the person named
+   a Project or a tag (for example `area` or `goal`), look only at that part. A tag is a label; hierarchy is the
+   parent Project.
+2. For every Project in scope, read its description and status with `project/get-project`; then open `work` and
+   read the status of its Tasks with `work/list-tasks`. Read status only: the number of Tasks says nothing
+   about effort or progress, and having no Tasks is not a problem by itself.
+3. Look for problems of three kinds, and fold signs that share one cause into one finding:
+   - structure: an isolated Project, a wrong parent, several Projects doing the same thing;
+   - description: it does not say what is to be achieved, or what counts as achieved;
+   - work: an active Project with no Task heading its way, or a blocked Task waiting for the person.
+4. Give the person the suggestions, each with four parts: the Project, the suggestion (continue, pause, split,
+   merge, redescribe), the evidence, and what is still unknown. What you cannot judge is listed for the person
+   to decide. Projects with no finding share one line.
+5. When the person takes up a suggestion, tell them where it is done: descriptions and parents with the 整理全部
+   button (`project/organize-all`), pausing and archiving on the Project page, Tasks with the 拆成任务 button
+   (`project/plan`).

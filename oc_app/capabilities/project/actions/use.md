@@ -1,16 +1,21 @@
-# 带上开工：开始干活前先读入这个项目
+# Read a Project in before starting work
 
-目标是让你接下来的工作以这个项目已有的资料为准，而不是从头猜。这个动作只读，不改任何东西。
+Read only. After this, the Project's material is the basis for the work in this conversation.
 
-1. 用 `project/get-project` 读项目：它是做什么的、现在的状态、上级项目。找不到就用 `project/list-projects`
-   列出相近的项目让用户选，不要自己猜。项目已暂停或已归档时先告诉用户，问还要不要继续。
-2. 用 `project/resource/list` 逐层列出资料目录，先不读正文。
-3. 先读总览：目录里的总览、索引或说明页（名字里常有「总览」「索引」「README」）。没有总览就告诉用户，
-   建议之后用 `project/organize` 补一页。
-4. 再读关键资料：最近改过的页、记录决定和约定的页、和用户这次要做的事直接相关的页。
-   范围不清楚时用 `project/resource/search` 按用户要做的事搜索。一次只读需要的，不要把整个项目读完。
-5. 想知道这个项目还有哪些没做完的任务，可以再打开 `work` 模块，用其中的 `list-tasks` 带上这个项目看。
-6. 用几句话告诉用户你读到了什么：项目的目的、现在进行到哪、已经定下的决定和约定、还没解决的问题，
-   以及你读了哪几页。然后问用户这次要做什么。
-7. 在这次对话接下来的工作里，以读到的资料为准；资料和用户的说法冲突时先问用户。
-   工作中出现值得留下的内容，提醒用户可以用 `project/save` 记下来。
+1. Read the Project with `project/get-project`: its purpose, status and parent. If it is not found, list the
+   closest names from `project/list-projects` and let the person pick. If it is paused or archived, tell the
+   person and ask whether to go on.
+2. List the pages level by level with `project/resource/list`, and read with `project/resource/read` in this
+   order until you can answer the four questions of step 3:
+   - the overview, index or README page;
+   - pages that record decisions and agreements;
+   - the most recently changed pages;
+   - pages that bear on what the person wants to do now (if you cannot tell which, search for it with
+     `project/resource/search`).
+   Then open `work` and list this Project's unfinished Tasks with `work/list-tasks`.
+3. Tell the person in a few sentences: the Project's purpose, where it stands, what is already decided and
+   agreed, and what is still open; then list the pages you read. Where the material has no answer to one of
+   the four, say so. If there is no overview page, mention the 整理 button (`project/organize`), which adds one.
+4. Ask what the person wants to do now. From here on, when the material and the person disagree, name the page
+   and follow the person. When this piece of work winds down, remind them of the 记下对话 button
+   (`project/save`) to put new decisions back into the Project.

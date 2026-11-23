@@ -38,15 +38,19 @@ class SourceSelector(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
 
-    kind: Literal["upload"]
+    #: ``record``: the Agent already wrote with the owning modules' Tools, after
+    #: the person agreed in the conversation, and only reports what it produced.
+    kind: Literal["upload", "record"]
     session_ref: None = None
     agent_ref: None = None
     upload_ref: str | None = Field(default=None, pattern=r"^upload://[a-f0-9]{64}$")
 
     @model_validator(mode="after")
     def exact_identity(self) -> "SourceSelector":
-        if not self.upload_ref:
+        if self.kind == "upload" and not self.upload_ref:
             raise ValueError("upload selector requires its stable ref")
+        if self.kind == "record" and self.upload_ref:
+            raise ValueError("a recorded session carries no upload")
         return self
 
 
@@ -127,6 +131,22 @@ class SessionAgent(BaseModel):
     kind: str = Field(default="", max_length=40)
 
 
+#: What one session can produce: a Project page, a Team draft, a Task.
+OUTPUT_KINDS = ("page", "team_draft", "task")
+#: Outputs one session record keeps (a longer session is several records' worth).
+MAX_SESSION_OUTPUTS = 200
+
+
+class SessionOutput(BaseModel):
+    """One thing a session produced, as the Agent reports it: a pointer, never content."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    kind: Literal["page", "team_draft", "task"]
+    ref: str = Field(min_length=1, max_length=400)
+    title: str = Field(default="", max_length=200)
+
+
 class ReconcileRun(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -151,13 +171,16 @@ class ReconcileRun(BaseModel):
     requested_by: SessionAgent | None = None
     session_at: str | None = Field(default=None, max_length=64)
     summary: str = Field(default="", max_length=MAX_SUMMARY_CHARS)
+    # A recorded session (selector kind ``record``) lists what it produced
+    # itself; an uploaded one derives its outputs from the plan and receipts.
+    outputs: list[SessionOutput] = Field(default_factory=list, max_length=MAX_SESSION_OUTPUTS)
     created_at: str
     updated_at: str
 
 
 __all__ = [
-    "MAX_SUMMARY_CHARS", "MAX_UPLOAD_BYTES",
+    "MAX_SESSION_OUTPUTS", "MAX_SUMMARY_CHARS", "MAX_UPLOAD_BYTES", "OUTPUT_KINDS",
     "ReconcileOperation", "ReconcilePlan", "ReconcileRun", "ReconcileScope",
-    "SessionAgent", "SourceSelector", "TargetPolicy", "TeamCandidatePolicy",
+    "SessionAgent", "SessionOutput", "SourceSelector", "TargetPolicy", "TeamCandidatePolicy",
     "canonical_digest",
 ]

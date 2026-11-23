@@ -74,6 +74,17 @@ Project 的交给 Agent 的动作：集合上「新建项目」`project/create`�
 `agent.change` 消息。用户看到的词是「会话」「归档」。会话属于 Agent 模块（`oc_app/modules/agent`，`AgentSessions`）；
 表仍是 `reconcile_*`，`/v1/reconciliation/*` 是 `/v1/agent/*` 的别名，客户端仍用前者。
 
+#### 当场登记的会话
+
+上面的上传、方案、批准只用于补录用户不在场的旧会话（`agent/organize-sessions`）。用户正在对话时，
+同意发生在对话里：Agent 用所属模块的工具直接写入（项目资料、团队草案、任务），再调用 MCP `agent/record-session`
+登记这次会话。登记只保存标题、一句概括、归属项目和产出指向（`outputs`：`page`、`team_draft`、`task` 各带 ref 与标题），
+不保存对话内容，不生成方案，也不向别的模块写入。它是一条 selector 为 `record` 的运行，创建即 `finalized`，
+状态显示为「已归档」，产出存在运行文档的 `outputs` 字段里（没有新表和迁移；团队草案仍在团队页待决定）。
+同一个 `session_key` 再次登记时产出并入同一条记录（按种类与 ref 去重，最多 200 项），所以一次对话里先后用了几个动作，
+会话列表上仍是一段会话；这个 key 已属于一份待审上传时拒绝。登记只发 `agent` 资源变更刷新页面，不留消息；没有对应的 HTTP 写入口。
+哪些动作会登记、同意在哪里取得，见[动作写作规范 §6](../30-interfaces/action-writing.md)。
+
 ### 2.2 Agent 自述
 
 Agent 盘点后自己报告的「会什么」「连着什么」存成空间文件夹里的一页：

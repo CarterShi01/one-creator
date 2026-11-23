@@ -26,7 +26,9 @@ OC 不转发外部 MCP 工具：内置成员名下没有经 gateway 转发到外
 
 ## 2. 模块内动作
 
-动作定义分成 `capabilities/<module>/actions.py` 与邻接的 `actions/<name>.md`：
+动作定义分成 `capabilities/<module>/actions.py` 与邻接的 `actions/<name>.md`，怎样写见
+[动作写作规范](../30-interfaces/action-writing.md)：Agent 读的文字（共用开头 `ENTRY`、流程、`description`）是英文，
+客户端显示的 `title`、`hint`、`sentence` 是中文；流程点名的本模块 Tool 必须都在 `uses` 里，`check_actions` 检查。
 声明提供 `ref/module/name/title/sentence/target`，正文是 Agent 打开后读取的操作过程。
 `Action.__post_init__` 检查短句包含稳定 ref、目标占位符匹配，并禁止跨模块 `uses`。
 同一个声明同时进入所属 Role 和 `GET /v1/actions` 的按钮目录。

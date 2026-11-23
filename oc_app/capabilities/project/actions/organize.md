@@ -1,13 +1,24 @@
-# 整理：让一个项目的资料清楚、当前、好找
+# Tidy one Project's pages
 
-1. 用 `project/get-project` 读项目，再用 `project/resource/list` 逐层列出资料目录；先不读正文。
-2. 按需用 `project/resource/read` 读正文，找出这几类问题：
-   - 过时：内容已被后来的决定推翻，却没有说明；
-   - 重复：同一件事写在多处（留给 `project/merge` 处理，这里只列出）；
-   - 放错位置或标题说不清内容；
-   - 缺一页总览：新来的人或 Agent 不知道从哪读起。
-3. 给用户一份整理方案，每一项说明：是哪一页、有什么问题、打算怎么改。只改需要改的，不为整齐而重写。
-4. 用户同意后逐项执行：改写用 `project/resource/write`（带 etag），补充说明用 `project/resource/append`。
-   过时的页面不要清空，在开头写明「已过时，现行内容见……」。
-5. 如果项目没有总览页，征得同意后新建一页：这个项目是什么、现在进行到哪、关键资料各在哪里。
-6. 最后列出：改了哪些页、建议用户自己移动或回收的内容。移动和回收只在 OC 的项目页上做（打开那一页，用「移动」「回收」），你的工具不移动也不删除。
+Change only the pages that need it; never rewrite for neatness. Moving and recycling pages is done by the
+person on the Project page, so here you only suggest it.
+
+1. Read the Project with `project/get-project` and list its pages level by level with `project/resource/list`.
+   With more than 50 pages, tell the person the count and ask which folder to start with. Then read the pages you
+   cannot place with `project/resource/read`, until every page is in exactly one class:
+   - fine;
+   - stale: a later decision overturned it and the page does not say so;
+   - duplicate: another page covers the same thing;
+   - hard to find: wrong place, or a name that does not say what it holds.
+   Also check for an overview page: one that tells a newcomer, human or Agent, what the Project is, where it
+   stands and which page holds what.
+2. Show the person a plan, one line per page that is not fine: the page, its class, the evidence, the handling.
+   What you cannot judge is listed for the person to decide. If every page is fine, say so and stop. Handling:
+   - stale: add an entry to that page saying it is superseded and which page is current; its text stays;
+   - duplicate: list it only, and leave it to the 合并 button (`project/merge`);
+   - hard to find: suggest where the person should move it or what to rename it;
+   - no overview: a new overview page under `notes/`, its full text shown with the plan.
+3. After the person agrees, carry out each line: `project/resource/append` for a superseded entry (its `title`
+   says "superseded" in the page's language), `project/resource/write` for the overview page.
+4. Tell the person which pages changed, which duplicates wait for 合并, and which pages you suggest they move or
+   recycle on the Project page.

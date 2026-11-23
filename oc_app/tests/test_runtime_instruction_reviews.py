@@ -106,6 +106,8 @@ NEW_TOOL_FIXTURE_IDS = {
     "work/task-context/append-notes": "review-fixture-task-context-notes",
     "work/task-context/write-result": "review-fixture-task-context-write-result",
     "work/task-context/append-result": "review-fixture-task-context-append-result",
+    # Action prompts: what a live conversation produced, recorded after the writes.
+    "agent/record-session": "review-fixture-agent-record-session",
     "work/task-lease": "review-fixture-lease-read",
     "work/control-task": "review-fixture-lease-control",
     "work/answer-task-question": "review-fixture-lease-answer",
@@ -275,8 +277,8 @@ class RuntimeInstructionReviewTests(unittest.TestCase):
         self.assertEqual(result.pending_instruction_reviews, ())
         self.assertEqual(len(result.lowered.literal_inventory), 137)
         self.assertTrue(all(row.status == "unreviewed" for row in result.lowered.literal_inventory))
-        self.assertEqual(len(result.plan.definition.nodes), 249)
-        self.assertEqual(len(bridge.execution), 112)
+        self.assertEqual(len(result.plan.definition.nodes), 250)
+        self.assertEqual(len(bridge.execution), 113)
         self.assertEqual(result.plan.definition.as_json()["presentations"]["default_locale"], "zh-CN")
         self.assertEqual(bridge.contracts.locale, "zh-CN")
         for ref, node in compiled.index.walk():
@@ -313,7 +315,7 @@ class RuntimeInstructionReviewTests(unittest.TestCase):
             self.assertEqual(hashlib.sha256(node.instructions.encode()).hexdigest(), _PINS[ref])
         inventory = review_inventory(compiled, manifest)
         result, bridge = cold_shadow(compiled, manifest, catalog, inventory.reviews)
-        self.assertEqual(len(bridge.execution), 112)
+        self.assertEqual(len(bridge.execution), 113)
         self.assertEqual(result.pending_instruction_reviews, ())
         scan = nodes["team/security/secret-scan"]
         assert isinstance(scan, Skill)
@@ -357,7 +359,7 @@ class RuntimeInstructionReviewTests(unittest.TestCase):
             self.assertEqual(rebuilt, node.instructions)
             self.assertTrue(set(targets) <= set(identities.values()))
             converted += len(targets)
-        self.assertEqual(converted, 129)
+        self.assertEqual(converted, 130)
 
     def test_prompt_business_resource_cli_paths_and_external_hand_names_stay_text(self):
         compiled, manifest, _ = cold_runtime()
@@ -372,7 +374,7 @@ class RuntimeInstructionReviewTests(unittest.TestCase):
                 if part["kind"] == "Text"
             )
 
-        for literal in ("project/organize", "project/resource/write", "OC 自己不做任何事"):
+        for literal in ("project/organize", "project/resource/write", "You are carrying out the OC action"):
             self.assertIn(literal, text("project/organize"))
         for literal in ("contexture_inspect", "root_key", "plan_digest"):
             self.assertIn(literal, text("work/planning/plan-work"))

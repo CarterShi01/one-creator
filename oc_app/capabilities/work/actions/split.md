@@ -1,15 +1,20 @@
-# 拆成子任务：把一个任务拆成几个更小的任务
+# Split one Task into a few smaller Tasks
 
-拆出来的子任务做完，原来的任务才能继续：原任务会依赖这些子任务。
+The original Task then waits until all of them are done.
 
-1. 用 `work/get-task` 读任务，用 `work/list-comments` 读补充说明，用 `work/task-graph` 看它的上下游。
-   用 `work/task-lease` 看是否有 Agent 正在做；正在做的任务不要拆，告诉用户先暂停或停止它。
-2. 判断值不值得拆：能一次做完、拆开也不能并行或分别验收的，告诉用户不需要拆。
-3. 拟定子任务，一般两到五个。每个写清：标题、要做成什么、怎样算完成、是否依赖另一个子任务。
-   子任务和原任务属于同一个项目。
-4. 把方案列给用户：有哪些子任务、谁依赖谁、原任务在子任务都完成后还剩什么要做。
-5. 用户同意后：
-   - 用 `work/create-task` 逐个新建子任务，`project` 填原任务的项目，子任务之间的依赖填在 `dependencies`；
-   - 用 `work/add-dependency` 让原任务依赖每个子任务（`task_id` 填原任务，`depends_on` 填子任务）；
-   - 用 `work/add-comment` 在原任务上留一句：拆成了哪几个子任务、为什么。
-6. 告诉用户建了哪些子任务、哪些现在就可以开始。
+1. Read the Task with `work/get-task`, its notes with `work/list-comments`, its neighbours with
+   `work/task-graph`, and whether an Agent holds it with `work/task-lease`. A Task being worked on is not split:
+   tell the person to pause or stop it on the Task first, and stop.
+2. Judge whether to split. If the parts could neither be done in parallel nor verified separately, tell the
+   person this Task needs no split, and stop.
+3. Draft two to five sub-Tasks, each with a title, what it delivers and what done looks like. Hold to three rules:
+   - each delivers one result that can be verified by itself;
+   - one Agent can finish each in one go;
+   - one depends on another only when it cannot start without that one's output.
+4. Show the person the plan: the sub-Tasks, which blocks which, and what remains of the original Task once they
+   are all done.
+5. After the person agrees:
+   - create each sub-Task with `work/create-task` in the original Task's Project, blockers first;
+   - make the original wait for each with `work/add-dependency` (`task_id` is the original, `depends_on` the sub-Task);
+   - leave one comment on the original with `work/add-comment`: which sub-Tasks, and why it was split.
+6. Tell the person which sub-Tasks exist now and which can start.
