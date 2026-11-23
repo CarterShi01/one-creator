@@ -63,16 +63,13 @@ from ..modules.audit.adapters import ObjectDbReceiptRepository
 from ..modules.audit.application import AuditApplication
 from ..modules.audit.api import AuditActor
 from ..modules.account.adapters.lifecycle_receipts import AccountLifecycleReceipts
-from ..modules.message.adapters.receipts import MessageReceipts
 from ..modules.work.adapters.lease_receipts import WorkLeaseReceipts
 from ..modules.information.adapters import InformationConnectionCatalog, LazySqliteOutboxStore
 from ..modules.information.application import ContentOutgressApplication
 from ..modules.information.adapters import ObjectDbInformationRepository
 from ..modules.information.api import InformationActor
 from ..modules.information.application import InformationApplication
-from ..modules.message import (
-    BoundMessageSink, MessageActor, MessageApplication, ObjectDbMessageRepository,
-)
+from ..modules.automation.assembly import assemble_automation
 from ..modules.notifications import (
     NotificationActor, NotificationApplication, NotificationFanout, NotificationPublisher,
     ObjectDbNotificationRepository, PyWebPushProvider,
@@ -80,10 +77,7 @@ from ..modules.notifications import (
 from ..modules.notifications.adapters.agent_plugins import configured_agent_notification_publisher
 from ..capabilities.team import declarations as team_declarations
 from ..modules.system.instance.application import InstanceAddress, InstanceUpdate
-from .message_integrations import (
-    ProjectKnowledgeMessageProjection,
-    configured_message_recipient_ref,
-)
+from .message_integrations import ProjectKnowledgeMessageProjection
 from storage.api import content_store_from_env
 from .storage import configure_storage
 from ..modules.information.adapters.outbox import SqliteInformationUnitOfWork
@@ -311,35 +305,34 @@ class ApplicationServices:
             self.notification_repository, PyWebPushProvider.from_environment(), self.clock,
         )
         self.agent_notification_publisher = configured_agent_notification_publisher(clock=self.clock)
-        from ..modules.automation import RouterWakeGate, SqlAutomationRepository
-        self.automation_repository = SqlAutomationRepository(factory=self.relational)
+        # Builds the Inbox and the Router's store, and subscribes the
+        # Agent-change notices. The Router itself is attached once Work exists.
+        self.automation = assemble_automation(
+            relational=self.relational,
+            clock=self.clock,
+            caller_id=lambda: self.caller().principal_id,
+            principal_exists=self.account_api.principal_exists,
+            receipts=self.audit_api,
+            changes=self.resource_changes,
+            notification_observer=lambda message: self.notification_fanout.publish(message),
+        )
+        self.automation_repository = self.automation.router_repository
         self.notification_fanout = NotificationFanout((
             self.notification_publisher.publish,
             # While a router is on duty it is rung once, not once per Message.
-            RouterWakeGate(self.agent_notification_publisher.publish,
-                           self.automation_repository, self.clock).publish,
+            self.automation.wake_gate(self.agent_notification_publisher.publish).publish,
         ))
         self.notification_api = NotificationApplication(
             self.notification_repository, self.notification_publisher,
             actor=lambda: NotificationActor(self.caller().principal_id, self.caller().founder), clock=self.clock,
         )
-        self.message_repository = ObjectDbMessageRepository(factory=self.relational)
-        self.message_api = MessageApplication(
-            repository=self.message_repository,
-            actor=lambda: MessageActor(principal_id=self.caller().principal_id),
-            clock=self.clock,
-            principal_exists=self.account_api.principal_exists,
-            notification_observer=self.notification_fanout.publish,
-            audit=MessageReceipts(self.audit_api),
-            changes=self.resource_changes,
+        # HTTP and MCP keep reaching the Inbox through this channel name.
+        self.message_api = self.automation.inbox
+        self._information_sink = self.automation.message_sink(
+            "information.ingress", recipient="caller",
         )
         self.information_api.notify = self._information_notice
-        from .change_notices import AgentChangeNotices
-        self.resource_changes.observe(AgentChangeNotices(self.message_api, self.clock))
-        self.idea_top3_message_sink = BoundMessageSink(
-            self.message_api, "idea_factory.daily",
-            configured_message_recipient_ref, self.clock,
-        )
+        self.idea_top3_message_sink = self.automation.message_sink("idea_factory.daily")
         self.project_knowledge_repository = ObjectDbKnowledgePromotionRepository(factory=self.relational)
         self.project_knowledge_api = ProjectKnowledgeApplication(
             changes=self.resource_changes,
@@ -357,10 +350,9 @@ class ApplicationServices:
             decision_authorize=(
                 self._authorize_project_admin if self._authorization_enforced else None
             ),
-            messages=ProjectKnowledgeMessageProjection(BoundMessageSink(
-                self.message_api, "project.knowledge-promotion",
-                configured_message_recipient_ref, self.clock,
-            )),
+            messages=ProjectKnowledgeMessageProjection(
+                self.automation.message_sink("project.knowledge-promotion"),
+            ),
         )
         self.project_api.knowledge = self.project_knowledge_api
         self.reconciliation_repository = ObjectDbReconciliationRepository(factory=self.relational)
@@ -393,10 +385,7 @@ class ApplicationServices:
             clock=self.clock,
             credential=calling_credential,
             settings=LeaseSettings.from_environment(),
-            attention=LeaseMessages(BoundMessageSink(
-                self.message_api, WORK_DISPATCH_PRODUCER,
-                configured_message_recipient_ref, self.clock,
-            )),
+            attention=LeaseMessages(self.automation.message_sink(WORK_DISPATCH_PRODUCER)),
             agent_aliases=kind_aliases,
             project_slugs=lambda: tuple(row.slug for row in self.project_repository.projects()),
             audit=WorkLeaseReceipts(self.audit_api, owner_ref=lambda: self.caller().ref),
@@ -405,17 +394,12 @@ class ApplicationServices:
         self.work_api.task_closed = self.work_lease_api.end_task_leases
         self.agent.presence = self.work_lease_api
         self.account_api.agent_disconnected = self.agent.disconnected
-        from ..modules.automation import AutomationActor, AutomationApplication
-        from ..modules.message.domain import is_external, module_of
-        self.automation_api = AutomationApplication(
-            repository=self.automation_repository,
-            messages=self.message_api,
+        from ..modules.automation.router.api import AutomationActor
+        # HTTP and MCP keep reaching the Router through this channel name.
+        self.automation_api = self.automation.attach_router(
             work=self.work_api,
             leases=self.work_lease_api,
             actor=self._automation_actor(AutomationActor),
-            clock=self.clock,
-            module_of=module_of,
-            external=is_external,
             readers={"work": self._recall_task, "project": self._recall_project},
             connections=self.agent.roster.router_candidates,
             changes=self.resource_changes,
@@ -522,10 +506,8 @@ class ApplicationServices:
                      if isinstance(payload.get(key), str) and payload[key].strip()), "")
         said = " ".join(said.split())[:160]
         source = str(event.get("source") or "外部")
-        return self.message_api.publish(
-            "information.ingress",
+        return self._information_sink.publish(
             source_event_key=f"event:{event['event_id']}",
-            recipient_ref=self.caller().ref,
             message_type="information.event.received",
             summary=f"{source}：{said}" if said else f"{source} 发来一条消息",
             instruction="", subject_refs=(f"information://event/{event['event_id']}",),

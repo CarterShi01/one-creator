@@ -10,8 +10,19 @@ from __future__ import annotations
 
 from collections.abc import Callable
 from dataclasses import dataclass
+from typing import Protocol
 
 from .ports import AutomationRepository
+
+
+class WakeGate(Protocol):
+    """Decides whether one Message rings the recipient's Agents.
+
+    Delivery's port; it moves to ``automation.delivery.api`` with the
+    notifications code. Router implements it with :class:`RouterWakeGate`.
+    """
+
+    def publish(self, message: dict) -> dict: ...
 
 
 @dataclass(frozen=True, slots=True)
@@ -40,4 +51,4 @@ class RouterWakeGate:
         return result
 
 
-__all__ = ["RouterWakeGate"]
+__all__ = ["RouterWakeGate", "WakeGate"]

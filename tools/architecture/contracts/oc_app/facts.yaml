@@ -83,11 +83,11 @@ facts:
     projection: composition-bound Message event and Project knowledge promotion queue
     recovery: Object DB and Project Resource backup; exact provenance body or Git receipt resumes partial application
   - fact: principal-addressed-message
-    owner_module: message
+    owner_module: automation
     authority_kind: oc-authority
     authority_location: storage://oc.object-db#message plus message_disposition and message_command_receipt
     writer: composition-bound deterministic producers; authenticated recipient disposition commands
-    readers: [message, cockpit-read-models, authenticated-agent-tools]
+    readers: [automation, cockpit-read-models, authenticated-agent-tools]
     transaction: Message lifecycle CAS and disposition receipt commit atomically in Object DB
     cas/idempotency: producer plus source event key; recipient plus command idempotency key; revision CAS
     projection: Human HTTP and Contexture Message Role share one MessageView assembler

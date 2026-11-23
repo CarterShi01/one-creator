@@ -5,8 +5,8 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest.mock import patch
 
-from oc_app.bootstrap.message_integrations import configured_message_recipient_ref
-from oc_app.modules.message import (
+from oc_app.modules.automation.inbox.adapters.recipient import configured_recipient_ref
+from oc_app.modules.automation.inbox import (
     BoundMessageSink, MessageActor, MessageApplication, MessageConflict,
     ObjectDbMessageRepository,
 )
@@ -14,10 +14,10 @@ from oc_app.modules.message import (
 
 def main() -> None:
     with patch.dict("os.environ", {"OC_MESSAGE_RECIPIENT_REF": "principal://carter"}, clear=True):
-        assert configured_message_recipient_ref() == "principal://carter"
+        assert configured_recipient_ref() == "principal://carter"
     with patch.dict("os.environ", {}, clear=True):
         try:
-            configured_message_recipient_ref()
+            configured_recipient_ref()
         except RuntimeError:
             pass
         else:

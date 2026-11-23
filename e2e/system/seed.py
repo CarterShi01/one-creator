@@ -13,8 +13,8 @@ from pathlib import Path
 
 from oc_app.modules.account.adapters import credentials, users
 from oc_app.modules.account.application.service import client_credential_label
-from oc_app.modules.message import ObjectDbMessageRepository
-from oc_app.modules.message.domain import canonical_message
+from oc_app.modules.automation.inbox import ObjectDbMessageRepository
+from oc_app.modules.automation.inbox.domain import canonical_message
 from oc_app.modules.information.adapters import ObjectDbInformationRepository
 from oc_app.modules.information.domain import canonical_event
 from oc_app.modules.project.adapters import ObjectDbKnowledgePromotionRepository

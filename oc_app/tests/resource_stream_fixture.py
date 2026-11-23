@@ -22,15 +22,15 @@ from oc_app.http_api.message import MessageHttpApplication
 from oc_app.http_api.project import ProjectHttpQuery
 from oc_app.http_api.routes import HUMAN_ROUTES
 from oc_app.http_api.routing import ModuleRouteHttpApplication
-from oc_app.modules.automation import AutomationActor, AutomationApplication, SqlAutomationRepository
-from oc_app.modules.message.domain import is_external, module_of
+from oc_app.modules.automation.router import AutomationActor, AutomationApplication, SqlAutomationRepository
+from oc_app.modules.automation.inbox.domain import is_external, module_of
 from oc_app.http_api.space import SpaceHttpApplication
 from oc_app.modules.space.application.watcher import SpaceChangeWatcher
 from oc_app.modules.account.adapters import credentials, users
 from oc_app.modules.account.domain.permissions import effective_permissions
 from oc_app.modules.account.adapters.credentials import AccountCredentialTokenVerifier
 from oc_app.modules.account.adapters.session_tokens import AccountSessionTokenVerifier, CompositeTokenVerifier, issue
-from oc_app.modules.message import BoundMessageSink, MessageActor, MessageApplication, ObjectDbMessageRepository
+from oc_app.modules.automation.inbox import BoundMessageSink, MessageActor, MessageApplication, ObjectDbMessageRepository
 from oc_app.platform.http import BearerAuthenticator, send_json, web_request
 from oc_app.platform.http.authentication import request_credential
 from oc_app.platform.resource_changes import ChangePublisher

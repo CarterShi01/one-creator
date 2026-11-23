@@ -37,7 +37,7 @@ REPOSITORIES = (
     ("oc_app.modules.project.adapters", "ObjectDbKnowledgePromotionRepository", "get", ("missing",)),
     ("oc_app.modules.audit.adapters", "ObjectDbReceiptRepository", "list", ("owner",)),
     ("oc_app.modules.information.adapters", "ObjectDbInformationRepository", "counts", ()),
-    ("oc_app.modules.message.adapters", "ObjectDbMessageRepository", "get", ("missing",)),
+    ("oc_app.modules.automation.inbox.adapters", "ObjectDbMessageRepository", "get", ("missing",)),
 )
 
 

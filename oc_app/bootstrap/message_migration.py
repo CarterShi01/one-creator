@@ -8,7 +8,7 @@ from pathlib import Path
 def inspect_message_predecessor(
     path: str | Path, *, recipient_ref: str | None = None,
 ) -> dict:
-    from oc_app.modules.message.adapters.migration_report import inspect_predecessor
+    from oc_app.modules.automation.inbox.adapters.migration_report import inspect_predecessor
 
     return inspect_predecessor(path, recipient_ref=recipient_ref)
 

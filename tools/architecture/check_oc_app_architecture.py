@@ -62,7 +62,7 @@ def _component_modules() -> dict[str, dict[str, tuple[str, ...]]]:
     return dict(module.COMPONENT_MODULES)
 
 
-#: A component module (System, later Automation) has no layers of its own; each
+#: A component module (System, Automation) has no layers of its own; each
 #: component is checked as a module named ``<module>/<component>``.
 COMPONENT_MODULES = _component_modules()
 GROUPED_CAPABILITIES = frozenset(
@@ -124,6 +124,9 @@ def _target_module(name: str) -> tuple[str, str | None] | None:
     if len(parts) < 3 or parts[:2] != ["oc_app", "modules"]:
         return None
     components = COMPONENT_MODULES.get(parts[2])
+    if components is not None and len(parts) >= 4 and parts[3] == "api" and "api" in components:
+        # The module-level facade package is itself the api of the module.
+        return f"{parts[2]}/api", "api"
     if components is not None and len(parts) >= 4 and parts[3] in components:
         return f"{parts[2]}/{parts[3]}", parts[4] if len(parts) >= 5 else None
     return parts[2], parts[3] if len(parts) >= 4 else None

@@ -7,7 +7,7 @@ import unittest
 from unittest.mock import patch
 
 from oc_app.bootstrap.storage import storage_runtime
-from oc_app.modules.message import BoundMessageSink, MessageActor, MessageApplication, ObjectDbMessageRepository
+from oc_app.modules.automation.inbox import BoundMessageSink, MessageActor, MessageApplication, ObjectDbMessageRepository
 from oc_app.modules.project.adapters import ObjectDbProjectRepository
 from oc_app.modules.project.adapters.objectdb_repository import ProjectConflictError
 from oc_app.modules.project.application import ProjectApplication

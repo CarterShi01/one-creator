@@ -31,7 +31,7 @@ Automation 经 `MessageApplication` 和 Work 的公开接口读取与写入，�
 ## 每条消息在等谁
 
 不单独存储，由消息状态、最后一条处理记录和席位状态算出，且只有一个答案
-（`oc_app/modules/automation/domain/model.py` 的 `waiting_on`）：
+（`oc_app/modules/automation/router/domain/model.py` 的 `waiting_on`）：
 
 | 结果 | 条件 |
 |---|---|
@@ -79,7 +79,7 @@ OC 无法验证"用户明确说了"是否属实，因为那句话发生在中控
 
 ## 资料变更与叫醒
 
-- `oc_app/bootstrap/change_notices.py`：项目、团队、任务内容被 Agent 连接写入后，给该 Agent 的所有者发一条
+- `oc_app/modules/automation/inbox/adapters/change_notices.py`：项目、团队、任务内容被 Agent 连接写入后，给该 Agent 的所有者发一条
   低优先级的变更消息；同一对象在用户看过之前只保留一条。租约心跳和进展汇报不算，用户自己的修改不算。
 - `RouterWakeGate`：新消息仍经已有的通知适配器送给 Agent；中控值守时，在它上次签到之后只叫一次。
   叫醒不带消息正文。
@@ -91,6 +91,6 @@ OC 无法验证"用户明确说了"是否属实，因为那句话发生在中控
 - 收件人：变更消息发给写入的 Agent 的所有者，其余确定性生产者发给部署指定的一个人。多人共用一个 OC 时的分发规则不在本模块。
 - 中控值守时，系统通知和浏览器推送照常立即发出，不按"先等中控"延后。
 
-代码锚点：`oc_app/modules/automation/application/service.py:1`、
-`oc_app/modules/automation/domain/model.py:1`、`oc_app/capabilities/automation/router.py:1`、
-`oc_app/bootstrap/authentication.py:1`、`oc_app/bootstrap/change_notices.py:1`。
+代码锚点：`oc_app/modules/automation/router/application/service.py:1`、
+`oc_app/modules/automation/router/domain/model.py:1`、`oc_app/capabilities/automation/router.py:1`、
+`oc_app/bootstrap/authentication.py:1`、`oc_app/modules/automation/inbox/adapters/change_notices.py:1`。
