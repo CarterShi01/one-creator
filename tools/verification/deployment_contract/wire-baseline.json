@@ -16,6 +16,7 @@
     "agent/list-session-targets",
     "agent/list-sessions",
     "agent/read-self-description",
+    "agent/record-session",
     "agent/resume-session",
     "agent/submit-session",
     "agent/write-self-description",

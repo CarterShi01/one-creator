@@ -17,6 +17,8 @@ from datetime import datetime, timezone
 from typing import Any
 
 from ..domain import (
+    MAX_SESSION_OUTPUTS,
+    MAX_SUMMARY_CHARS,
     MAX_UPLOAD_BYTES,
     ReconcileOperation,
     ReconcilePlan,
@@ -24,6 +26,7 @@ from ..domain import (
     ReconcileScope,
     SourceSelector,
     SessionAgent,
+    SessionOutput,
     TargetPolicy,
     agent_key,
     canonical_digest,
@@ -213,6 +216,83 @@ class AgentSessions:
         )
         self._save_run(run, expected_revision=None)
         return self._prepare_run(run, upload=upload)
+
+    def record(
+        self, *, session_key: str, name: str, summary: str = "",
+        outputs: list[dict] | None = None, project: str = "", session_at: str = "",
+    ) -> dict:
+        """Record what the current conversation produced, after the writes are done.
+
+        The Agent wrote with the owning modules' Tools once the person agreed in
+        the conversation; this keeps only the session's title, one line about it
+        and pointers to what it produced. Nothing is planned, reviewed or
+        written to another module, and no conversation text is stored. The same
+        ``session_key`` adds to the same record, so several actions used in one
+        conversation show as one session.
+        """
+        owner = self.actor_ref()
+        key = str(session_key or "").strip()
+        if not key or len(key) > 256:
+            raise ValueError("session_key is required and must be at most 256 characters")
+        title = " ".join(str(name or "").split())[:200]
+        line = " ".join(str(summary or "").split())
+        if len(line) > MAX_SUMMARY_CHARS:
+            raise ValueError(f"summary must be one line of at most {MAX_SUMMARY_CHARS} characters")
+        produced = [SessionOutput.model_validate(row) for row in (outputs or [])]
+        slug = str(project or "").strip().removeprefix("project://")
+        stamp = self.clock()
+        current = self.repository.replay(owner, key)
+        if current is None:
+            if not title:
+                raise ValueError("name is required: a few words saying what the session did")
+            merged = self._merged_outputs([], produced)
+            run = ReconcileRun(
+                run_ref=_identifier("rrun"), owner_ref=owner, idempotency_key=key,
+                selector=SourceSelector(kind="record"), scope=ReconcileScope(),
+                target_policy=TargetPolicy(project_ref=f"project://{slug}" if slug else None),
+                state="finalized", revision=1,
+                source_summary=[{"title": title, "observed_at": stamp,
+                                 "retention": "summary and output refs only; no conversation text"}],
+                requested_by=self._requesting_agent(),
+                session_at=str(session_at or "").strip() or None,
+                summary=line, outputs=merged, created_at=stamp, updated_at=stamp,
+            )
+            self._save_run(run, expected_revision=None)
+            return self._recorded(run, added=len(merged))
+        if current.selector.kind != "record":
+            raise ValueError(
+                "session_key already names a session submitted for review; "
+                "record this conversation under another session_key"
+            )
+        merged = self._merged_outputs(current.outputs, produced)
+        update: dict[str, Any] = {
+            "outputs": merged, "revision": current.revision + 1, "updated_at": stamp,
+        }
+        if title:
+            update["source_summary"] = [{**(current.source_summary[0] if current.source_summary else {}),
+                                         "title": title}]
+        if line:
+            update["summary"] = line
+        if slug and not current.target_policy.project_ref:
+            update["target_policy"] = TargetPolicy(project_ref=f"project://{slug}")
+        run = current.model_copy(update=update)
+        self._save_run(run, expected_revision=current.revision)
+        return self._recorded(run, added=len(merged) - len(current.outputs))
+
+    @staticmethod
+    def _merged_outputs(kept: list[SessionOutput], produced: list[SessionOutput]) -> list[SessionOutput]:
+        """Earlier outputs first; a repeated (kind, ref) keeps its place and takes the newer title."""
+        rows = {(row.kind, row.ref): row for row in kept}
+        for row in produced:
+            earlier = rows.get((row.kind, row.ref))
+            rows[(row.kind, row.ref)] = row if row.title or earlier is None else earlier
+        if len(rows) > MAX_SESSION_OUTPUTS:
+            raise ValueError(f"one session record keeps at most {MAX_SESSION_OUTPUTS} outputs")
+        return list(rows.values())
+
+    def _recorded(self, run: ReconcileRun, *, added: int) -> dict:
+        return {"schema_version": "oc.agent-session-record/1", "session_ref": run.run_ref,
+                "added_outputs": added, "session": session_view(run, None)}
 
     def _prepare_run(self, run: ReconcileRun, *, upload: dict | None) -> dict:
         """Collect and freeze a plan for a new or source-retry run."""

@@ -31,6 +31,10 @@ def agent_key(client_id: str) -> str:
 
 
 def session_status(run: ReconcileRun) -> str:
+    if run.selector.kind == "record":
+        # Recorded after the writes: nothing waits on the person here. A Team
+        # draft among its outputs still waits in the Team's own review.
+        return ARCHIVED
     if run.state == "finalized":
         written = any(
             receipt.get("outcome") == "ok" and receipt.get("action") in _OUTPUT_KINDS
@@ -45,6 +49,9 @@ def session_status(run: ReconcileRun) -> str:
 
 
 def _outputs(run: ReconcileRun, plan: ReconcilePlan | None) -> list[dict]:
+    if run.selector.kind == "record":
+        return [{"kind": row.kind, "ref": row.ref, "title": row.title or None, "state": "written"}
+                for row in run.outputs]
     done = {str(receipt.get("operation_id")): receipt for receipt in run.receipts
             if receipt.get("outcome") == "ok"}
     rows = []

@@ -128,7 +128,7 @@ _PINS = {
     "team/architect/write-adr-from-decision": "f779b7542bfeca1671caa4e5013a149891421a5f05a9972b6ca204eb2685cd9c",
     "team/architect/threat-modeling": "3637b876b5470059a8412515487753646f52581a38acb1b8ae75a0c448bf0e74",
     "team/security/secret-scan": "64eecaafc95a7337131e130c525c0d0ec9d17c9a219c9a6175619435c5dd7fc6",
-    "agent": "483f7b1d38192beca2b64e8eadb372b21f28fb679dc0012f839c36bda4186f1d",
+    "agent": "ab575a63b36d884978a605bb01db243a4100e49bfa377a3c9f7fb3ba34e06a2a",
     "agent/inventory": "a0eb2a9bee7985ee7370d1fb1d1ed92229d71e209ba69b74fb060bda501ec74a",
     "project/save": "7502a7f88389d45a765f0be58dfef99f115c34e260417085b399bb0b6760eaae",
     "project/organize": "6ef94bf058f7af6c3282d2cdeccd8d60799a56a34ee0d62ff8b4f34744e2f2bc",
@@ -170,6 +170,7 @@ _NAVIGATION = {
         ("`resource` child Role", "resource", "project/resource"),
     ),
     "agent": (
+        ("call record-session to", "record-session", "agent/record-session"),
         ("or list-session-targets;", "list-session-targets", "agent/list-session-targets"),
         ("call submit-session once", "submit-session", "agent/submit-session"),
         ("use decide-session for", "decide-session", "agent/decide-session"),

@@ -3,7 +3,8 @@
  *
  * A session is one Reconciliation run read as a person sees it (「会话」,
  * archived = 「归档」). OC stores a title, a one-line summary and what the
- * session produced, never the transcript. The self-description is one page in
+ * session produced, never the transcript. A session the Agent recorded after
+ * writing in a live conversation is 「已归档」 at once and has no plan. The self-description is one page in
  * the space folder that the Agent writes about itself: what it can do
  * (「会什么」) and what it is connected to (「连着什么」).
  */
@@ -20,8 +21,8 @@ export interface AgentSessionAgent {
 }
 
 export interface AgentSessionOutput {
-  readonly kind: "page" | "team_draft";
-  /** A Project page ref, or the Team draft id once it exists. */
+  readonly kind: "page" | "team_draft" | "task";
+  /** A Project page ref, the Team draft id once it exists, or a Task id. */
   readonly ref: string | null;
   readonly title: string | null;
   readonly state: "planned" | "written";

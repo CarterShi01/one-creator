@@ -170,7 +170,8 @@ function SessionRows({ sessions, pending }: { readonly sessions: readonly AgentS
   return <ol className="oc-agent-sessions">{sessions.map((session) => {
     const pages = session.outputs.filter((output) => output.kind === "page").length;
     const drafts = session.outputs.filter((output) => output.kind === "team_draft").length;
-    const made = [pages ? `${pages} 页` : "", drafts ? `${drafts} 份团队草案` : ""].filter(Boolean).join("、");
+    const tasks = session.outputs.filter((output) => output.kind === "task").length;
+    const made = [pages ? `${pages} 页` : "", drafts ? `${drafts} 份团队草案` : "", tasks ? `${tasks} 个任务` : ""].filter(Boolean).join("、");
     return <li key={session.session_ref} data-session={session.session_ref}>
       <div><strong>{session.title}</strong>
         <small>{session.summary}{made ? ` · ${session.status === "archived" ? "产出" : "将产出"} ${made}` : ""}</small></div>
